@@ -46,6 +46,23 @@ const EMPTY_PROBABILITY: IBatchWinProbability = {
   draw: 0,
 };
 
+/**
+ * The report with only the events the summary counts. A batch keeps the report
+ * of every run until its end, and a full battle log has hundreds of events.
+ */
+export function withCountedEventsOnly(
+  report: IPostBattleReport,
+): IPostBattleReport {
+  return {
+    ...report,
+    log: report.log.filter(
+      ({ type }) =>
+        type === GameEventType.ShutdownCheck ||
+        type === GameEventType.UnitDestroyed,
+    ),
+  };
+}
+
 type SuccessfulOutcome = {
   report: IPostBattleReport;
 };

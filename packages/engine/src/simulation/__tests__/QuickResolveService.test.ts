@@ -38,6 +38,7 @@ import {
   DEFAULT_RUN_COUNT,
   ERR_INVALID_RUN_COUNT,
   ERR_SYSTEMIC_FAILURE,
+  playRun,
   QuickResolveService,
   QuickResolveSystemicFailure,
   runBatch,
@@ -305,6 +306,17 @@ describe('QuickResolveService', () => {
       // The longest run stays inside the engine's turn limit.
       expect(result.turnCount.max).toBeLessThanOrEqual(8);
     });
+  });
+
+  it('does not keep the battle log of a finished run', () => {
+    const { report } = playRun(battleConfig, 999, 0);
+    // The movement and attacks of up to eight turns are gone.
+    expect(report?.turnCount).toBeGreaterThan(0);
+    expect(
+      report?.log.filter(
+        ({ type }) => type !== 'shutdown_check' && type !== 'unit_destroyed',
+      ),
+    ).toEqual([]);
   });
 
   describe('per-run error isolation', () => {

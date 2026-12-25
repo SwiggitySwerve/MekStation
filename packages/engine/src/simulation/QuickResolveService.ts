@@ -22,7 +22,10 @@ import { derivePostBattleReport } from '@/utils/gameplay/postBattleReport';
 
 import type { IBatchOutcome, IBatchResult } from './batchOutcome';
 
-import { aggregateBatchOutcomes } from './aggregateBatchOutcomes';
+import {
+  aggregateBatchOutcomes,
+  withCountedEventsOnly,
+} from './aggregateBatchOutcomes';
 
 // =============================================================================
 // Constants
@@ -184,7 +187,7 @@ export function playRun(
       cloneForEngine(battle.opponentUnits),
       cloneForEngine(battle.gameUnits),
     );
-    const report = derivePostBattleReport(session);
+    const report = withCountedEventsOnly(derivePostBattleReport(session));
     return {
       runIndex,
       seed,

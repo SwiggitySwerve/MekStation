@@ -14,7 +14,7 @@ import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import type { QuickResolveWorkerMessage } from '../quickResolve.worker';
 
 import locust from '../../../../public/data/units/battlemechs/1-age-of-war/standard/Locust LCT-1V.json';
-import { playRunsInWorkers } from '../quickResolveWorkers';
+import { loadWorkerEarly, playRunsInWorker } from '../playRunsInWorker';
 
 const design = JSON.parse(JSON.stringify(locust));
 const sides = [
@@ -79,13 +79,10 @@ class TestWorker {
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
-const busy = () =>
-  TestWorker.all.filter((w) => w.run !== undefined && !w.terminated);
 
-/** The last worker to be given a run always ends first. */
-async function finishAll() {
-  for (let left = busy(); left.length > 0; left = busy()) {
-    left.sort((a, b) => b.run! - a.run!)[0].finish();
+async function finishRuns(count: number) {
+  for (let left = count; left > 0; left--) {
+    TestWorker.all[0].finish();
     await settle();
   }
 }
@@ -107,16 +104,16 @@ afterEach(() => {
   else Reflect.deleteProperty(globalThis, 'Worker');
 });
 
-describe('playRunsInWorkers', () => {
-  it('gives the result and progress of the page, whichever run ends first', async () => {
+describe('playRunsInWorker', () => {
+  it('gives the result and progress of the page from one worker', async () => {
     const progress: number[] = [];
     const pending = runBatch(battle, {
       ...batch,
-      playRuns: playRunsInWorkers,
+      playRuns: playRunsInWorker,
       onProgress: ({ runsCompleted }) => progress.push(runsCompleted),
     });
-    expect(TestWorker.all.length).toBeGreaterThan(1);
-    await finishAll();
+    await finishRuns(batch.runs);
+    expect(TestWorker.all).toHaveLength(1);
     expect(await pending).toEqual(await runBatch(battle, batch));
     expect(progress).toEqual(Array.from({ length: 12 }, (_, i) => i + 1));
     expect(TestWorker.all.every((worker) => worker.terminated)).toBe(true);
@@ -127,14 +124,11 @@ describe('playRunsInWorkers', () => {
     let reported = 0;
     const pending = runBatch(battle, {
       ...batch,
-      playRuns: playRunsInWorkers,
+      playRuns: playRunsInWorker,
       signal: controller.signal,
       onProgress: ({ runsCompleted }) => (reported = runsCompleted),
     });
-    for (const run of [0, 1, 3]) {
-      TestWorker.all.find((worker) => worker.run === run)!.finish();
-      await settle();
-    }
+    await finishRuns(2);
     controller.abort();
     const result = await pending;
     expect(reported).toBe(2);
@@ -147,11 +141,10 @@ describe('playRunsInWorkers', () => {
     async (event) => {
       const pending = runBatch(battle, {
         ...batch,
-        playRuns: playRunsInWorkers,
+        playRuns: playRunsInWorker,
       });
-      TestWorker.all[0].finish();
-      await settle();
-      TestWorker.all[1][event]?.();
+      await finishRuns(1);
+      TestWorker.all[0][event]?.();
       expect(await pending).toEqual(await runBatch(battle, batch));
       expect(TestWorker.all.every((worker) => worker.terminated)).toBe(true);
     },
@@ -162,7 +155,7 @@ describe('playRunsInWorkers', () => {
     async (refuse) => {
       TestWorker.refuse = refuse;
       expect(
-        await runBatch(battle, { ...batch, playRuns: playRunsInWorkers }),
+        await runBatch(battle, { ...batch, playRuns: playRunsInWorker }),
       ).toEqual(await runBatch(battle, batch));
       expect(TestWorker.all.every((worker) => worker.terminated)).toBe(true);
     },
@@ -171,8 +164,38 @@ describe('playRunsInWorkers', () => {
   it('plays on the page where there are no workers', async () => {
     Reflect.deleteProperty(globalThis, 'Worker');
     expect(
-      await runBatch(battle, { ...batch, playRuns: playRunsInWorkers }),
+      await runBatch(battle, { ...batch, playRuns: playRunsInWorker }),
     ).toEqual(await runBatch(battle, batch));
+  });
+
+  it('uses the worker that loaded early, once', async () => {
+    const drop = loadWorkerEarly();
+    const [early] = TestWorker.all;
+    for (const workers of [1, 2]) {
+      const pending = runBatch(battle, {
+        ...batch,
+        runs: 1,
+        playRuns: playRunsInWorker,
+      });
+      TestWorker.all.at(-1)!.finish();
+      await pending;
+      expect(TestWorker.all).toHaveLength(workers);
+    }
+    expect(early.terminated).toBe(true);
+    drop();
+  });
+
+  it('drops an early worker that no batch used or that did not load', () => {
+    loadWorkerEarly()();
+    expect(TestWorker.all[0].terminated).toBe(true);
+
+    const drop = loadWorkerEarly();
+    TestWorker.all[1].onerror?.();
+    expect(TestWorker.all[1].terminated).toBe(true);
+    drop();
+
+    TestWorker.refuse = 'start';
+    expect(loadWorkerEarly).not.toThrow();
   });
 
   it('fails a batch of broken battles after the same ten runs', async () => {
@@ -184,9 +207,9 @@ describe('playRunsInWorkers', () => {
     });
     const failure = runBatch(battle, {
       ...batch,
-      playRuns: playRunsInWorkers,
+      playRuns: playRunsInWorker,
     }).catch((error: unknown) => error);
-    await finishAll();
+    await finishRuns(10);
     const error = await failure;
     expect(error).toBeInstanceOf(QuickResolveSystemicFailure);
     const { partialOutcomes } = error as QuickResolveSystemicFailure;

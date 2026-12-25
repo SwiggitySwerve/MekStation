@@ -30,7 +30,10 @@ export interface IBatchOutcome {
   readonly seed: number;
   /** Wall-clock duration in milliseconds. */
   readonly durationMs: number;
-  /** Per-run post-battle report (omitted when the run errored). */
+  /**
+   * Per-run post-battle report (omitted when the run errored). Its log holds
+   * only the events that `aggregateBatchOutcomes` counts.
+   */
   readonly report?: IPostBattleReport;
   /** Error message captured if `runToCompletion` threw. */
   readonly error?: string;

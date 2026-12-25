@@ -24,7 +24,10 @@ import {
 
 import type { IBatchOutcome } from '../batchOutcome';
 
-import { aggregateBatchOutcomes } from '../aggregateBatchOutcomes';
+import {
+  aggregateBatchOutcomes,
+  withCountedEventsOnly,
+} from '../aggregateBatchOutcomes';
 
 // =============================================================================
 // Test fixtures
@@ -311,6 +314,32 @@ describe('aggregateBatchOutcomes', () => {
   });
 
   // ---- Base seed round-trip -----------------------------------------------
+  it('gives the same summary from a report without the events it never counts', () => {
+    const counted = makeReport({
+      winner: GameSide.Player,
+      turnCount: 9,
+      units: [
+        { id: 'p1', side: GameSide.Player },
+        { id: 'o1', side: GameSide.Opponent },
+      ],
+      shutdownUnitIds: ['p1'],
+      destroyedUnitIds: ['o1'],
+    });
+    const full = {
+      ...counted,
+      log: [
+        makeEvent(GameEventType.TurnStarted, {}, 100),
+        ...counted.log,
+        makeEvent(GameEventType.TurnEnded, {}, 101),
+      ],
+    };
+
+    expect(withCountedEventsOnly(full)).toEqual(counted);
+    expect(aggregateBatchOutcomes([makeOutcome(0, 1, counted)])).toEqual(
+      aggregateBatchOutcomes([makeOutcome(0, 1, full)]),
+    );
+  });
+
   describe('baseSeed reporting', () => {
     it('includes the supplied baseSeed verbatim', () => {
       const result = aggregateBatchOutcomes([], 9183);

@@ -22,7 +22,10 @@ import type {
   IQuickResolveProgress,
 } from '@/simulation/QuickResolveService';
 
-import { playRunsInWorkers } from '@/lib/encounters/quickResolveWorkers';
+import {
+  loadWorkerEarly,
+  playRunsInWorker,
+} from '@/lib/encounters/playRunsInWorker';
 import {
   DEFAULT_RUN_COUNT,
   QuickResolveSystemicFailure,
@@ -110,6 +113,9 @@ export function useQuickResolve(
     };
   }, []);
 
+  // The engine loads while the player picks a batch size.
+  useEffect(loadWorkerEarly, []);
+
   const reset = useCallback(() => {
     abortRef.current?.abort();
     abortRef.current = null;
@@ -139,7 +145,7 @@ export function useQuickResolve(
           runs: args?.runs,
           baseSeed: args?.baseSeed,
           signal: controller.signal,
-          playRuns: playRunsInWorkers,
+          playRuns: playRunsInWorker,
           onProgress: (progress) => {
             if (
               !mountedRef.current ||
