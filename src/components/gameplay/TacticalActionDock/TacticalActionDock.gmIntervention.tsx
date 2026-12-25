@@ -93,7 +93,7 @@ export function GmInterventionConfirmationPanel({
       aria-describedby={
         approvalIssueId ? `${detailId} ${approvalIssueId}` : detailId
       }
-      className="border-border-theme bg-surface-raised max-w-md rounded border p-3 text-sm shadow outline-none"
+      className="border-border-theme bg-surface-raised max-w-md rounded border p-3 text-sm shadow outline-none [&_:is(input,select)]:scroll-mb-20"
       data-testid="gm-intervention-confirmation"
       data-gm-preview-status={preview.status}
     >

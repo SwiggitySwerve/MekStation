@@ -102,14 +102,20 @@ function HitRows({
     );
   return (
     <>
+      {/* Once above the rows; each field has its own name for screen readers. */}
+      <div className="-mb-1 flex w-full gap-2 text-sm" aria-hidden="true">
+        <span className="flex-1">{place}</span>
+        <span className="w-24">Points Lost</span>
+        {several && <span className="w-[44px]" />}
+      </div>
       <ul className="flex w-full flex-col gap-1" data-testid="gm-attack-hits">
         {rows.map((row, index) => (
-          <li key={index} className="flex items-end gap-2">
+          <li key={index} className="flex items-center gap-2">
             <div className="min-w-0 flex-1">
               <ChoiceField
                 name="location"
                 label={name(place, index)}
-                hideLabel={index > 0}
+                hideLabel
                 wide
                 value={row.location}
                 options={locations
@@ -127,7 +133,7 @@ function HitRows({
             <NumberField
               name="damage"
               label={name('Points Lost', index)}
-              hideLabel={index > 0}
+              hideLabel
               min={1}
               value={row.damage}
               onEdit={(damage) => set(index, { damage })}

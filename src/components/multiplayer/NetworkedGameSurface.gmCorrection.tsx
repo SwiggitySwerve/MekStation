@@ -174,7 +174,7 @@ function CorrectionForm({
       role="group"
       aria-label="Correct a Value"
       tabIndex={-1}
-      className="flex scroll-mt-12 flex-col gap-2 outline-none"
+      className="flex scroll-mt-12 flex-col gap-2 outline-none [&_:is(input,select)]:scroll-mb-24"
     >
       {closed ? (
         <p className="text-text-theme-secondary text-xs">{closed}</p>
@@ -221,10 +221,10 @@ function CorrectionForm({
             </Notice>
           )}
           {/* In reach however long the form is. */}
-          <div className="bg-surface-base sticky bottom-0 flex flex-col gap-2 py-2">
+          <div className="bg-surface-base sticky bottom-0 -mx-3 -mb-3 flex flex-row-reverse items-center justify-end gap-3 border-t border-violet-700/60 px-3 py-2">
             <p
               role="status"
-              className="text-text-theme-secondary min-h-4 text-xs"
+              className="text-text-theme-secondary min-w-0 flex-1 text-xs"
               data-testid="gm-correction-status"
             >
               {paused
@@ -244,7 +244,6 @@ function CorrectionForm({
             <Button
               type="button"
               variant="primary"
-              className="self-start"
               disabled={paused || payloads.length === 0}
               onClick={() => {
                 setSent({
