@@ -85,6 +85,11 @@ export interface ICriticalEdgeOptions {
   readonly turn?: number;
   readonly unitId?: string;
   readonly criticalHitModifier?: number;
+  /** The armor each location has left; none when left out. */
+  readonly armor?: Readonly<Record<string, number>>;
+  readonly destroyedLocations?: readonly string[];
+  /** No location when left out. */
+  readonly lostThisPhase?: import('./phaseLosses').LostThisPhase;
   readonly optionalRules?: readonly string[];
   readonly secondaryEffects?: boolean;
 }
