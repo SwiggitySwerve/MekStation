@@ -145,6 +145,8 @@ export default function PilotRosterPage(): React.ReactElement {
   }, [loadPilots]);
 
   const isReady = isInitialized && !isLoading;
+  // Nothing is known about the roster then, so the page must not call it empty.
+  const loadFailed = !!error && pilots.length === 0;
 
   return (
     <PageLayout
@@ -181,13 +183,26 @@ export default function PilotRosterPage(): React.ReactElement {
               className="shrink-0 whitespace-nowrap"
             />
           </div>
-          <p className="text-text-theme-secondary mb-4 text-sm">
-            Showing {filteredPilots.length} pilot
-            {filteredPilots.length !== 1 ? 's' : ''}
-            {isFiltered && <span className="text-accent ml-1">(filtered)</span>}
-          </p>
+          {!loadFailed && (
+            <p className="text-text-theme-secondary mb-4 text-sm">
+              Showing {filteredPilots.length} pilot
+              {filteredPilots.length !== 1 ? 's' : ''}
+              {isFiltered && (
+                <span className="text-accent ml-1">(filtered)</span>
+              )}
+            </p>
+          )}
 
-          <Notice className="mb-6">{error}</Notice>
+          <Notice
+            className="mb-6"
+            action={
+              loadFailed && (
+                <Button onClick={() => void loadPilots()}>Try Again</Button>
+              )
+            }
+          >
+            {error}
+          </Notice>
 
           {pilots.length > 0 && (
             <FolderBar
@@ -200,7 +215,7 @@ export default function PilotRosterPage(): React.ReactElement {
             />
           )}
 
-          {filteredPilots.length === 0 ? (
+          {loadFailed ? null : filteredPilots.length === 0 ? (
             <EmptyState
               icon={<AppIcon name="pilot" size="feature" />}
               title={

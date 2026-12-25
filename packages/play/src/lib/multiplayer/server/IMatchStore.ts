@@ -46,6 +46,7 @@ import type { IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
 import type { RecordedHouseRules } from '@/types/gameplay/HouseRules';
 import type { IMatchSeat, TeamLayout } from '@/types/multiplayer/Lobby';
 import type { MatchStatus } from '@/types/multiplayer/MatchStatus';
+import type { IUnitPick } from '@/types/multiplayer/UnitPick';
 import type { EncounterMission } from '@/types/scenario/BattleMission';
 import type { IMinefieldSetting } from '@/utils/gameplay/minefields/minefieldSetting';
 import type { PilotAbilityProjection } from '@/utils/gameplay/pilotAbilityProjection';
@@ -129,6 +130,15 @@ export interface IMatchUnitBootstrapEntry extends Omit<
   readonly startHex?: IHexCoordinate;
 }
 
+/** A unit chosen in a lobby whose players choose their own. */
+export interface ISealedPick {
+  /** Who chose it, and the only one who may read it before the launch. */
+  readonly playerId: string;
+  /** The computer seat it is for; absent for the player's own seat. */
+  readonly slotId?: string;
+  readonly unit: IUnitPick;
+}
+
 /**
  * Durable snapshot needed to rebuild the server-resident campaign host from
  * the match store. The WebSocket server may run through a separate module
@@ -186,6 +196,11 @@ export interface IMatchMeta {
   readonly layout?: TeamLayout;
   readonly seats?: readonly IMatchSeat[];
   readonly unitBootstrap?: readonly IMatchUnitBootstrapEntry[];
+  /**
+   * With hidden information: what the players chose so far, until the launch
+   * turns it into `unitBootstrap`. No request or message may show it.
+   */
+  readonly sealedPicks?: readonly ISealedPick[];
   readonly coopCampaign?: IMatchCoopCampaignRegistration;
   readonly coopMission?: IMatchCoopMission;
   /**
@@ -228,6 +243,7 @@ export type IMatchMetaPatch = Partial<
     | 'seats'
     | 'layout'
     | 'unitBootstrap'
+    | 'sealedPicks'
     | 'coopSessionEndedAt'
   >
 > & {

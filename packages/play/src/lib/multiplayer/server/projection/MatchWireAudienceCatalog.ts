@@ -66,7 +66,8 @@ const SEALED_TO_ACTOR_UNTIL_REVEALED = Object.freeze({
 
 /**
  * Exhaustive v2 map: only tactical declaration events are sealed, and unit
- * orders, of which `isSecretOrder` names the ones that stay so.
+ * orders: `isMatchWireSealedDeclaration` names those revealed with the shots,
+ * `isSecretOrder` those that stay sealed.
  */
 export const MATCH_WIRE_V2_DECISIONS = {
   [GameEventType.GameCreated]: PUBLIC,

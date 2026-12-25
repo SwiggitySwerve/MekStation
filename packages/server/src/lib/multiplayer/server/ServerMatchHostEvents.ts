@@ -15,6 +15,7 @@ import {
   type AuthorizedViewerResolver,
   type IAuthorizedViewer,
 } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
+import { MembershipSourceUnavailableError } from '@/lib/multiplayer/server/authorization/MatchSeatMembershipSource';
 import { refuseFogSocket } from '@/lib/multiplayer/server/fogMatchAdmission';
 import { readReadableRevealedDeclarations } from '@/lib/multiplayer/server/MatchPublicationReadability';
 import { createMatchWireSealedChoiceAudienceContext } from '@/lib/multiplayer/server/projection/MatchWireSealedChoices';
@@ -385,8 +386,8 @@ function sendNumberedLiveFrame(
 /**
  * Resolves one attached socket's viewer per broadcast, cached by
  * playerId so a player with two sockets is looked up once.
- * Resolve failure means the socket is not an admitted member: send
- * nothing (no raw fallback).
+ * A refusal means the socket is not an admitted member: send nothing (no raw
+ * fallback).
  */
 async function resolveViewerForBroadcast(
   resolver: AuthorizedViewerResolver,
@@ -403,7 +404,10 @@ async function resolveViewerForBroadcast(
     );
     cache.set(playerId, viewer);
     return viewer;
-  } catch {
+  } catch (error) {
+    // Nobody knows whether they are a member, so nothing is sent yet: skipped,
+    // they would never learn of it. The host tries again.
+    if (error instanceof MembershipSourceUnavailableError) throw error;
     cache.set(playerId, null);
     return null;
   }

@@ -1,26 +1,16 @@
 import type { IGameState, IUnitToken, IWeaponStatus } from '@/types/gameplay';
 
-import { VehicleLocation } from '@/types/construction/UnitLocation';
 import {
   Facing,
-  FiringArc,
   GamePhase,
   GameSide,
   GameStatus,
   MovementType,
-  TerrainType,
   TokenUnitType,
 } from '@/types/gameplay';
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
-import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
-import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
 
-import { deriveCombatRangeHexes } from '../combatProjection';
 import { deriveValidWeaponTargetIds } from '../combatTargetIds';
-import {
-  HULL_DOWN_FRONT_WEAPON_BLOCKED_REASON,
-  HULL_DOWN_LEG_WEAPON_BLOCKED_REASON,
-} from '../hullDownRestrictions';
 
 function makeToken(overrides: Partial<IUnitToken>): IUnitToken {
   return {

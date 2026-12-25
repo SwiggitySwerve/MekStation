@@ -20,21 +20,30 @@ import {
   type IGameEvent,
   type IGameSession,
   type IGameUnit,
+  type IPhaseChangedPayload,
 } from '@/types/gameplay';
 import { createDamageAppliedEvent } from '@/utils/gameplay/gameEvents';
+import { deriveState } from '@/utils/gameplay/gameState';
 
 import type { IAdaptedUnit } from '../types';
 
 import { GameEngine } from '../GameEngine';
 
-function weapon(id: string): IWeapon {
+/** What the two 'Mechs hit with; a gun without a location bars kicks. */
+interface IForce {
+  readonly damage?: number;
+  readonly tonnage?: number;
+  readonly location?: string;
+}
+
+function weapon(id: string, damage: number): IWeapon {
   return {
     id,
     name: id,
     shortRange: 1,
     mediumRange: 1,
     longRange: 1,
-    damage: 1,
+    damage,
     heat: 0,
     minRange: 0,
     ammoPerTon: -1,
@@ -42,7 +51,11 @@ function weapon(id: string): IWeapon {
   };
 }
 
-function adapted(id: string, side: GameSide): IAdaptedUnit {
+function adapted(
+  id: string,
+  side: GameSide,
+  { damage = 1, tonnage, location }: IForce = {},
+): IAdaptedUnit {
   return {
     id,
     side,
@@ -78,14 +91,15 @@ function adapted(id: string, side: GameSide): IAdaptedUnit {
     pilotConscious: true,
     destroyed: false,
     lockState: LockState.Pending,
-    weapons: [weapon(`${id}-laser`)],
+    weapons: [{ ...weapon(`${id}-laser`, damage), location }],
+    ...(tonnage !== undefined && { tonnage }),
     walkMP: 4,
     runMP: 6,
     jumpMP: 0,
   };
 }
 
-function gameUnit(id: string, side: GameSide): IGameUnit {
+function gameUnit(id: string, side: GameSide, tonnage?: number): IGameUnit {
   return {
     id,
     name: id,
@@ -94,17 +108,21 @@ function gameUnit(id: string, side: GameSide): IGameUnit {
     pilotRef: 'default',
     gunnery: 4,
     piloting: 5,
+    ...(tonnage !== undefined && { tonnage }),
   };
 }
 
 /** The C4 auto-resolve baseline setup: one Mek per side, 1-damage 1-hex lasers. */
-function play(seed: number, mapRadius = 7): IGameSession {
-  const player = adapted('player-1', GameSide.Player);
-  const opponent = adapted('opponent-1', GameSide.Opponent);
+function play(seed: number, mapRadius = 7, force: IForce = {}): IGameSession {
+  const player = adapted('player-1', GameSide.Player, force);
+  const opponent = adapted('opponent-1', GameSide.Opponent, force);
   return new GameEngine({ seed, turnLimit: 20, mapRadius }).runToCompletion(
     [player],
     [opponent],
-    [gameUnit(player.id, player.side), gameUnit(opponent.id, opponent.side)],
+    [
+      gameUnit(player.id, player.side, force.tonnage),
+      gameUnit(opponent.id, opponent.side, force.tonnage),
+    ],
   );
 }
 
@@ -217,6 +235,40 @@ describe('GameEngine.runToCompletion End-phase PSR drain', () => {
     }
     expect(queued).toBeGreaterThan(0);
   });
+
+  // TWGameManager.java:17837-17860 asks after weapons and after melee alike.
+  it.each([
+    ['weapon', GamePhase.WeaponAttack, { damage: 20 }],
+    [
+      'melee',
+      GamePhase.PhysicalAttack,
+      { tonnage: 100, location: 'center_torso' },
+    ],
+  ] as const)(
+    'asks for the roll after 20 %s damage in one phase',
+    (_cause, phase, force) => {
+      let owed = 0;
+      for (const seed of [1, 2, 3]) {
+        const { id, events } = play(seed, 1, force);
+        events.forEach((event, index) => {
+          if (event.type !== GameEventType.PhaseChanged) return;
+          const { fromPhase } = event.payload as IPhaseChangedPayload;
+          if (fromPhase !== phase) return;
+          const { units } = deriveState(id, events.slice(0, index));
+          for (const unit of Object.values(units)) {
+            // Only a standing 'Mech can fall.
+            if (unit.destroyed || unit.prone) continue;
+            if ((unit.damageThisPhase ?? 0) < 20) continue;
+            owed++;
+            expect(unit.pendingPSRs?.map((psr) => psr.reasonCode)).toContain(
+              PSRTrigger.PhaseDamage20Plus,
+            );
+          }
+        });
+      }
+      expect(owed).toBeGreaterThan(0);
+    },
+  );
 
   it.each([7, 1])(
     'T-D2 the drain draws from the seeded stream, so a seed repeats exactly (radius %i)',

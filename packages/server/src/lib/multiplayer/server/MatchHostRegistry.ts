@@ -22,6 +22,7 @@ import type {
 } from './MatchRecovery';
 
 import { getDefaultMatchStore } from './getDefaultMatchStore';
+import { picksUnitsInLobby } from './lobby/sealedPicks';
 import { repairHostedEncounterCompletions } from './matchCompletion';
 import { recoverActiveMatches } from './MatchRecovery';
 import { buildMatchHostBootstrapFromMeta } from './matchUnitBootstrap';
@@ -170,7 +171,10 @@ export class MatchHostRegistry {
         diceSeed: options.diceSeed,
       });
       if (generation !== this.generation) return null;
-      host = ServerMatchHost.create(matchId, this.store, bootstrap);
+      host = ServerMatchHost.create(matchId, this.store, {
+        ...bootstrap,
+        opensAtLaunch: picksUnitsInLobby(meta),
+      });
       // A host whose opening events were refused has closed itself and
       // must never be registered or handed to a socket.
       await host.whenOpeningSaved();

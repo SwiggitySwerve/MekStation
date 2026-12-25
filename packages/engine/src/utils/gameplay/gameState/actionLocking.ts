@@ -13,6 +13,7 @@ import {
   LockState,
   MovementType,
 } from '@/types/gameplay';
+import { withStoresLoaded } from '@/utils/gameplay/aerospace/bombs';
 import { withStrike } from '@/utils/gameplay/aerospace/flightAttack';
 import {
   accumulatedAltitudeControlMovementPatch,
@@ -108,7 +109,14 @@ export function applyMovementDeclared(
   );
 
   return releaseChainWhipOnMove(
-    { ...state, units: { ...state.units, [payload.unitId]: updatedUnit } },
+    {
+      ...state,
+      units: withStoresLoaded(
+        { ...state.units, [payload.unitId]: updatedUnit },
+        payload.unitId,
+        payload.flight?.bombs,
+      ),
+    },
     payload.unitId,
     payload.mpUsed,
   );

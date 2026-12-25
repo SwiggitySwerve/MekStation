@@ -254,6 +254,7 @@ export const CAMPAIGN_OPTION_SECTIONS: readonly IOptionSection[] = [
       { key: 'coreImmobileCharge' },
       { key: 'coreSeatbelt' },
       { key: 'coreWater' },
+      { key: 'coreArtillery' },
       { key: 'walkBackwardsLevels' },
       { key: 'proneFireWithOneArm' },
       { key: 'ecmLineEndsOnly' },

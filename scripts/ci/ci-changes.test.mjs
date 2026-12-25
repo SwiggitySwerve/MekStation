@@ -21,6 +21,7 @@ import {
 } from './ci-changes.mjs';
 import { importClosure } from './import-closure.cjs';
 import { modelTestFiles, selectModelFiles } from './miniature-model-tests.mjs';
+import { readWorkflow } from './workflow-graph.mjs';
 
 const root = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -582,4 +583,47 @@ test('the compilers gate follows manifests, the lockfile, any tsconfig and the c
     'docs/tsconfig.md',
   ])
     assert.equal(gate(file), false, file);
+});
+
+test('the simulation job runs on a pull request only for what it packs, compiles or times', () => {
+  const simulation = (file) => decide(root, [file]).gates.simulation;
+  for (const file of [
+    'desktop/src/main.ts',
+    'package-lock.json',
+    'tsconfig.json',
+    'packages/engine/src/simulation/runner/SimulationRunner.ts',
+    'config/jest/perf-sensitive.js',
+    'scripts/qc/validate-combat-simulation-coverage.mjs',
+  ])
+    assert.equal(simulation(file), true, file);
+  for (const file of [
+    'packages/engine/src/utils/uuid.ts',
+    'src/components/Nav.tsx',
+    'public/data/units/battlemechs/x.json',
+    'e2e/customizer.spec.ts',
+    'docs/readme.md',
+  ])
+    assert.equal(simulation(file), false, file);
+  // Every timing test the job names starts it, wherever the test moves to.
+  const { steps } = readWorkflow(root).jobs['simulation-checks'];
+  const named = steps
+    .flatMap(({ run = '' }) => run.match(/\S+\.test\.tsx?\b/g) ?? [])
+    .filter((file) => fs.existsSync(path.join(root, file)));
+  assert.ok(named.length > 0);
+  for (const file of named) assert.equal(simulation(file), true, file);
+});
+
+test('E2E starts for code or e2e files, and the play tests start their shared job', () => {
+  for (const [file, browser] of [
+    ['docs/readme.md', false],
+    ['e2e/customizer.spec.ts', true],
+    ['src/components/Nav.tsx', true],
+  ])
+    assert.equal(decide(root, [file]).gates.browser, browser, file);
+  const { gates } = decide(root, [
+    'packages/play/src/lib/campaign/battleUnitManifest.ts',
+  ]);
+  assert.equal(gates.play, true);
+  assert.equal(gates.suites, true);
+  assert.equal(decide(root, ['docs/readme.md']).gates.suites, false);
 });

@@ -32,8 +32,10 @@ import type { IDayEvent } from '../dayPipeline';
 import type { ISkippedNonFiniteUnitLocation } from './postBattleProcessor.helpers';
 
 import { withAppliedOn, withoutStoredLog } from '../appliedOutcomes';
+import { withoutUsedBombs } from '../battle/bombStores';
 import { planOutcomeUnitWrites } from '../battleUnitManifest';
 import { offerBattleLosses } from '../contracts/battleLossCompensation';
+import { offerFollowUp } from '../contracts/followUpContract';
 import { personnelNews } from '../dayPipeline';
 import {
   applyContractStanding,
@@ -260,6 +262,10 @@ export function planBattleOutcome({
     nowIso,
     plan.appliedManifest,
   );
+  const partsInventory = withoutUsedBombs(
+    campaign.partsInventory,
+    outcome.unitDeltas,
+  );
   const contractClosure = terminalContract
     ? applyContractClosure(campaign, terminalContract, nowIso)
     : null;
@@ -284,6 +290,7 @@ export function planBattleOutcome({
     pendingBattleOutcomes: remainingQueue,
     processedBattleIds: [...processed, outcome.matchId],
     unitCombatStates: unitStates,
+    ...(partsInventory && { partsInventory }),
     unitPrestige: updatedPrestige,
     recentlyAppliedOutcomes: recentlyApplied,
     ...unapplied.campaignFields,
@@ -309,6 +316,10 @@ export function planBattleOutcome({
         plan,
       })
     : { campaign: updatedCampaign, events: [] };
+  const followUp =
+    writesVault && terminalContract
+      ? offerFollowUp(losses.campaign, terminalContract)
+      : { campaign: losses.campaign, events: [] };
   const mission = missions.get(outcome.contractId ?? '');
   const events: IDayEvent[] = [
     {
@@ -386,7 +397,7 @@ export function planBattleOutcome({
       ),
     );
   }
-  events.push(...losses.events);
+  events.push(...followUp.events, ...losses.events);
   for (const entry of roster) {
     const patch = pilotPatches.get(entry.pilotId);
     const killed =
@@ -432,7 +443,7 @@ export function planBattleOutcome({
     );
   }
   return {
-    campaign: losses.campaign,
+    campaign: followUp.campaign,
     summary: {
       matchId: outcome.matchId,
       pilotsUpdated,

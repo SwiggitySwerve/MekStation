@@ -8,6 +8,8 @@ import {
   type IEncounter,
 } from '@/types/encounter';
 
+import type { EncounterEdit } from '../useEncounterEdits';
+
 import { EncounterRulesSection } from '../EncounterRulesSection';
 
 const encounter: IEncounter = {
@@ -94,4 +96,84 @@ it('sets up a mission with a turn limit, and shows it again', async () => {
   expect(screen.getByTestId('mission-summary')).toHaveTextContent(
     'Keep your base',
   );
+});
+
+it('keeps what was typed when the page is left and opened again', async () => {
+  const finish: (() => void)[] = [];
+  let stored = encounter;
+  const onSave = jest.fn(async (edit: EncounterEdit) => {
+    await new Promise<void>((resolve) => finish.push(resolve));
+    stored = { ...stored, ...edit } as IEncounter;
+  });
+  const open = () => {
+    const page = render(
+      <EncounterRulesSection encounter={stored} onSave={onSave} />,
+    );
+    fireEvent.click(screen.getByText('Edit Victory Conditions and Rules'));
+    return page;
+  };
+  const type = (value: string) =>
+    act(async () => {
+      fireEvent.change(screen.getByLabelText('Max Turns'), {
+        target: { value },
+      });
+    });
+
+  const first = open();
+  await type('1');
+  await type('12');
+  await type('123');
+  await type('12');
+  first.unmount();
+
+  open();
+  expect(screen.getByLabelText('Max Turns')).toHaveValue(12);
+  await type('8');
+
+  // Let the saves finish in the worst order: the newest request first.
+  while (finish.length > 0) await act(async () => finish.pop()?.());
+  expect(stored).toMatchObject(destroyAllWithin(8));
+  // Texts typed while a save runs go out as one save.
+  expect(onSave).toHaveBeenCalledTimes(2);
+});
+
+it.each([
+  [
+    'Cripple Threshold %',
+    [{ type: VictoryConditionType.Cripple, threshold: 50 }],
+  ],
+  [
+    'Max Turns',
+    [
+      {
+        type: VictoryConditionType.Mission,
+        mission: { kind: 'base' as const, attacker: 'opponent' as const },
+      },
+      { type: VictoryConditionType.TurnLimit, turnLimit: 50 },
+    ],
+  ],
+])('lets %s be emptied and typed again', async (label, victoryConditions) => {
+  const onSave = jest.fn(() => new Promise<void>(() => {}));
+  render(
+    <EncounterRulesSection
+      encounter={{ ...encounter, id: label, victoryConditions }}
+      onSave={onSave}
+    />,
+  );
+  fireEvent.click(screen.getByText('Edit Victory Conditions and Rules'));
+  const field = screen.getByLabelText(label);
+
+  fireEvent.change(field, { target: { value: '' } });
+  expect(field).toHaveValue(null);
+  // Left empty, the field shows the stored number again.
+  fireEvent.blur(field);
+  expect(field).toHaveValue(50);
+  expect(onSave).not.toHaveBeenCalled();
+
+  fireEvent.change(field, { target: { value: '' } });
+  fireEvent.change(field, { target: { value: '75' } });
+  expect(field).toHaveValue(75);
+  fireEvent.change(field, { target: { value: '750' } });
+  fireEvent.blur(field);
+  expect(field).toHaveValue(label === 'Max Turns' ? 99 : 100);
 });

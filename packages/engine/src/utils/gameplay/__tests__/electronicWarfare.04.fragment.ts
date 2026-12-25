@@ -1,25 +1,15 @@
 import type { IHexCoordinate } from '@/types/gameplay';
 
 import {
-  isInECMBubble,
-  getFriendlyECMSources,
-  getEnemyECMSources,
-  getFriendlyECCMSources,
   calculateECCMCountering,
   resolveECMStatus,
-  isAttackECMProtected,
-  calculateStealthArmorModifier,
-  getECMProtectedFlag,
   createEmptyEWState,
   createEWState,
   addECMSuite,
   addActiveProbe,
-  ECM_RADIUS,
-  STEALTH_ARMOR_MODIFIERS,
   resolveC3ECMDisruption,
   type IECMSuite,
   type IActiveProbe,
-  IElectronicWarfareState,
 } from '../electronicWarfare';
 
 function makeECM(

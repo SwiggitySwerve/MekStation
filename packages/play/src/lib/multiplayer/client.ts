@@ -521,6 +521,7 @@ const SERVER_MESSAGE_HANDLERS: Record<
     );
     emit('event', message);
   },
+  OwnPicks: forwardFrame,
   MatchPaused: forwardFrame,
   MatchResumed: forwardFrame,
   SeatTimedOut: forwardFrame,
@@ -535,8 +536,10 @@ const SERVER_MESSAGE_HANDLERS: Record<
   CampaignGrantDelivery: forwardFrame,
   CampaignGrantRebaseline: forwardFrame,
   CampaignGrantSnapshot: forwardFrame,
-  // A bare re-read prompt: no sequence, so nothing to apply or acknowledge.
+  // Bare notices: no sequence, so nothing to apply or acknowledge.
   CampaignRulesChanged: forwardFrame,
+  CampaignForcesChanged: forwardFrame,
+  GameMasterActed: forwardFrame,
 };
 
 interface IApplyQueuedEventsContext {

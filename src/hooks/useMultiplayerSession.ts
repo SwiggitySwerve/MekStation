@@ -48,6 +48,7 @@ import type {
   IAdvancePhaseIntent,
   IIntentPayload,
   ILobbyUpdated,
+  IOwnPicks,
   MatchPauseReason,
 } from '@/types/multiplayer/Protocol';
 
@@ -135,6 +136,8 @@ export interface IUseMultiplayerSessionOptions {
 export interface IUseMultiplayerSessionResult {
   readonly status: MultiplayerStatus;
   readonly lobbyState: ILobbyUpdated | null;
+  /** The units this player chose in the lobby; the server tells nobody else. */
+  readonly ownPicks: IOwnPicks | null;
   readonly events: readonly unknown[];
   readonly error: IMultiplayerError | null;
   readonly sendIntent: (intent: IIntentPayload) => void;
@@ -215,6 +218,7 @@ export function useMultiplayerSession(
 ): IUseMultiplayerSessionResult {
   const [status, setStatus] = useState<MultiplayerStatus>('idle');
   const [lobbyState, setLobbyState] = useState<ILobbyUpdated | null>(null);
+  const [ownPicks, setOwnPicks] = useState<IOwnPicks | null>(null);
   const [events, setEvents] = useState<readonly unknown[]>([]);
   const [error, setError] = useState<IMultiplayerError | null>(null);
   const [lastSeq, setLastSeq] = useState<number>(-1);
@@ -270,6 +274,7 @@ export function useMultiplayerSession(
       setLastSeq,
       setLobbyState,
       setMirrorLog,
+      setOwnPicks,
       setPausedInfo,
       setProjectionSignal,
       setStatus,
@@ -340,6 +345,7 @@ export function useMultiplayerSession(
         : 'error'
       : status,
     lobbyState,
+    ownPicks,
     events,
     error: mirrorBlocked
       ? {

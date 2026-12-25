@@ -9,12 +9,7 @@ import {
   ARTILLERY_SUPPORT,
   ENEMY_ARTILLERY,
 } from './equipmentModifiers';
-import {
-  AMBUSH,
-  SENSOR_GHOSTS,
-  INTEL_ADVANTAGE,
-  DAMAGED_UNITS,
-} from './forceModifiers';
+import { AMBUSH, DAMAGED_UNITS } from './forceModifiers';
 import { TIME_PRESSURE, EXTENDED_ENGAGEMENT } from './objectiveModifiers';
 import {
   ENEMY_REINFORCEMENTS,
@@ -40,8 +35,6 @@ export const BATTLE_MODIFIERS: readonly IBattleModifier[] = [
   ARTILLERY_SUPPORT,
   ENEMY_ARTILLERY,
   AMBUSH,
-  SENSOR_GHOSTS,
-  INTEL_ADVANTAGE,
   DAMAGED_UNITS,
   TIME_PRESSURE,
   EXTENDED_ENGAGEMENT,

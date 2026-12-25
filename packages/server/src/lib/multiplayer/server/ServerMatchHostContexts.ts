@@ -77,6 +77,7 @@ export interface IServerMatchHostInternals extends IServerMatchHostCaptureContex
   readonly takeOverSeat: IServerMatchHostLobbyContext['takeOverSeat'];
   readonly noteSeatReplaced: IServerMatchHostLobbyContext['noteSeatReplaced'];
   readonly commitConcession: IServerMatchHostLobbyContext['commitConcession'];
+  readonly prepareBattle: IServerMatchHostLobbyContext['prepareBattle'];
   readonly queueTimeout: IServerMatchHostReconnectContext['queueTimeout'];
   readonly unattendedSlots: readonly string[];
   readonly isConnected: IServerMatchHostLobbyContext['isConnected'];
@@ -225,6 +226,7 @@ export function buildLobbyContext(
     takeOverSeat: host.takeOverSeat,
     noteSeatReplaced: host.noteSeatReplaced,
     commitConcession: host.commitConcession,
+    prepareBattle: host.prepareBattle,
     unattendedSlots: host.unattendedSlots,
     isConnected: host.isConnected,
     installFreshCapture: host.installFreshCapture,

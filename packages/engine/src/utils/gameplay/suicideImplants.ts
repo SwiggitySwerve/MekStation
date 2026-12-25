@@ -33,7 +33,7 @@ import {
 } from './gameSessionPhysicalLocationDamage';
 import { coordToKey } from './hexMath';
 import { determineHitLocation } from './hitLocation';
-import { carriesSuicideImplants } from './infantry/identity';
+import { carriesSuicideImplants, isDetonationOrder } from './infantry/identity';
 import {
   livingTrooperLocations,
   livingTroopers,
@@ -195,10 +195,7 @@ export function resolveDetonations<Log extends ICombatLog>(
     if (event.type !== GameEventType.UnitOrderGiven || event.turn !== turn)
       return [];
     const { unitId, order } = event.payload as IUnitOrderGivenPayload;
-    if (
-      (order !== 'detonate' && order !== 'detonate-half') ||
-      event.phase !== GamePhase.WeaponAttack
-    )
+    if (!isDetonationOrder(order) || event.phase !== GamePhase.WeaponAttack)
       return [];
     const alive = livingTroopers(
       entryAt(log.currentState.units, unitId).structure,

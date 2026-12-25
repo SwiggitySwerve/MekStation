@@ -276,6 +276,25 @@ describe('home door without a session', () => {
     expect(served).toEqual([]);
   });
 
+  it('fills in the code of a scanned link and still asks for it', async () => {
+    const { port, code } = await open();
+    const link = `/?code=${code}`;
+    // A scanner app may hand the link over from a page of its own.
+    for (const site of ['none', 'cross-site']) {
+      const page = await send(port, 'GET', link, { 'Sec-Fetch-Site': site });
+      expect(page.status).toBe(200);
+      expect(page.body).toContain(`value="${code}"`);
+      expect(page.headers['set-cookie']).toBeUndefined();
+    }
+    const odd = await send(port, 'GET', '/?code=%22%3E%3Cb%3E');
+    expect(odd.body).not.toContain('value=');
+    const away = { Host: 'evil.example' };
+    expect((await send(port, 'GET', link, away)).status).toBe(403);
+    const cookie = await session(port, code);
+    const again = await send(port, 'GET', link, { Cookie: cookie });
+    expect(again.headers.location).toBe('/multiplayer/lobby/ABC234');
+  });
+
   it('checks Host, Origin and fetch site before anything else', async () => {
     const { port, code } = await open();
     const refused: Record<string, string>[] = [

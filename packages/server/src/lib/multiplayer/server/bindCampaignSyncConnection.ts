@@ -16,12 +16,12 @@ import {
   captureCampaignConnectionBaseline,
 } from '@/lib/multiplayer/server/authorizeCampaignParticipation';
 import { campaignEventWireFrame } from '@/lib/multiplayer/server/campaignEventWireFrame';
+import { campaignNoticeHub } from '@/lib/multiplayer/server/campaignNotices';
 import { savedCampaignStaysHome } from '@/lib/multiplayer/server/campaignParticipationFreshness';
 import {
   formatCampaignProgressionRefusalReason,
   PROGRESSION_BLOCKED_BEHIND,
 } from '@/lib/multiplayer/server/CampaignProgressionGate';
-import { campaignRulesNoticeHub } from '@/lib/multiplayer/server/campaignRulesNotice';
 import { ServerMatchBroadcaster } from '@/lib/multiplayer/server/ServerMatchBroadcaster';
 import { ServerMatchSocketLifecycle } from '@/lib/multiplayer/server/ServerMatchSocketLifecycle';
 import { normalizeRoomCode } from '@/lib/p2p/roomCodes';
@@ -1055,7 +1055,7 @@ async function handleCampaignJoin({
   const role: 'host' | 'guest' =
     verifiedPlayerId === entry.hostPlayerId ? 'host' : 'guest';
   // Every accepted arm below ends here, so this is also where the socket
-  // starts hearing public rules changes.
+  // starts hearing the campaign's notices.
   const acknowledge = (): void => {
     captureCampaignConnectionBaseline(socket, {
       playerId: verifiedPlayerId,
@@ -1063,7 +1063,7 @@ async function handleCampaignJoin({
       revision: entry.revision,
     });
     cleanupFns.add(
-      admitRulesNotice(entry, matchId, socket, verifiedPlayerId, membership),
+      admitNotices(entry, matchId, socket, verifiedPlayerId, membership),
     );
   };
   if (role === 'host') {
@@ -1529,18 +1529,18 @@ function broadcast(matchId: string, message: IServerMessage): void {
 }
 
 /**
- * Send this admitted socket a bare `CampaignRulesChanged` whenever the
- * public battle rules move or a member reviews them, while its seat stays active. Its rules panel
- * re-reads over the authenticated route; the frame itself carries nothing.
+ * Send this admitted socket each campaign notice as a bare frame while its
+ * seat stays active. The game master hears only those about the rules: the
+ * forces and the private acts are their own.
  */
-function admitRulesNotice(
+function admitNotices(
   entry: ICampaignHostRegistryEntry,
   matchId: string,
   socket: IWireCampaignSocket,
   participantId: string,
   membership?: ICampaignSessionMembershipPort | null,
 ): () => void {
-  const hub = campaignRulesNoticeHub(entry, {
+  const hub = campaignNoticeHub(entry, {
     subscribe: entry.host.subscribe,
     readHistory: () => entry.host.getEventLog().getCampaignEvents(0),
   });
@@ -1548,8 +1548,14 @@ function admitRulesNotice(
     admitted: () =>
       !membership ||
       membership.isActive(entry.campaignId, matchId, participantId),
-    notify: () =>
-      send(socket, { kind: 'CampaignRulesChanged', matchId, ts: nowIso() }),
+    notify: (kind) => {
+      if (
+        kind !== 'CampaignRulesChanged' &&
+        participantId === entry.hostPlayerId
+      )
+        return;
+      send(socket, { kind, matchId, ts: nowIso() });
+    },
   });
 }
 

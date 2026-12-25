@@ -65,6 +65,7 @@ import {
   FOG_REFUSAL,
   socketRefusal,
 } from './fogMatchAdmission';
+import { ownPicks, picksUnitsInLobby } from './lobby/sealedPicks';
 import { lobbyUpdate } from './lobbyUpdate';
 
 /** Reads the peers a match was logged with. */
@@ -504,6 +505,8 @@ function sendLobbyBaseline(
     return false;
   }
   if (guarded.kind === 'send') ctx.safeSend(socket, guarded.value);
+  if (picksUnitsInLobby(meta))
+    ctx.safeSend(socket, ownPicks(meta, viewer.principalId));
   return true;
 }
 
