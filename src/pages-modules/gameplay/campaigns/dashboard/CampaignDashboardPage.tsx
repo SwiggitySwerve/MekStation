@@ -48,6 +48,7 @@ import {
 import { syncLaunchedMission } from '@/pages-modules/gameplay/campaigns/missionLaunchPage.launch';
 import { installCampaignPersistenceWiring } from '@/stores/campaign/campaignPersistenceWiring';
 import { generateId } from '@/stores/campaign/campaignRosterStore.helpers';
+import { withRoomAdvice } from '@/stores/campaign/campaignStorageFull';
 import { forgetUnsavedCopy } from '@/stores/campaign/campaignWindowCopies';
 import { clearLiveCampaign } from '@/stores/campaign/coopSessionActions';
 import {
@@ -310,7 +311,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
         reportLaunchConflict(failure.conflict);
         return;
       }
-      setMissionGenerationError(failure.message);
+      setMissionGenerationError(withRoomAdvice(failure.message));
     } finally {
       setIsGenerating(false);
     }

@@ -5,6 +5,7 @@ import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { toast } from '@/components/shared/Toast';
 import { CAMPAIGN_STORE_PERSIST_NAME } from '@/lib/campaign/persistence/lifecycleStorage';
+import { isStorageFull } from '@/stores/utils/clientSafeStorage';
 import { lifecycleAwareStorage } from '@/stores/utils/lifecycleAwareStorage';
 
 interface IQueuedResults {
@@ -17,6 +18,10 @@ const HOW_TO_MAKE_ROOM =
 
 /** What a player can do about a full browser storage. */
 export const MAKE_ROOM = `Keep this page open and make room: ${HOW_TO_MAKE_ROOM}`;
+
+/** A refusal, with what to do about it when a full storage is the reason. */
+export const withRoomAdvice = (message: string): string =>
+  isStorageFull(message) ? `${message}. ${MAKE_ROOM} Then try again.` : message;
 
 /** Whether a queued battle result is missing from the browser's copy. */
 export function lacksStoredResult({

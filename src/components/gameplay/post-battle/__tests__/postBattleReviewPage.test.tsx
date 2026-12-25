@@ -101,6 +101,9 @@ function makeOutcome(): ICombatOutcome {
   });
 }
 
+// Each row is a new page: a save the last one started is not its own.
+beforeEach(() => useCampaignPersistenceStore.getState().reset());
+
 describe('PostBattleReviewPage — Return to Campaign CTA', () => {
   afterEach(() => jest.restoreAllMocks());
   beforeEach(() => {

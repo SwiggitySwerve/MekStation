@@ -148,6 +148,21 @@ const isResultOf = (
   scenarioId: string | null,
 ): boolean => !!scenarioId && (id === scenarioId || encounterId === scenarioId);
 
+/** The contract battle a result decided, or the one with `battleId`. */
+export const battleOfResult = (
+  mission: IMission | undefined,
+  outcome: { readonly matchId: string; readonly scenarioId: string | null },
+  battleId?: string,
+): IContractBattle | undefined =>
+  mission && isContract(mission)
+    ? mission.battles?.find(
+        (battle) =>
+          battle.id === battleId ||
+          battle.matchId === outcome.matchId ||
+          isResultOf(battle, outcome.scenarioId),
+      )
+    : undefined;
+
 /**
  * The battle's result among those not yet applied to the campaign. While there
  * is one the battle was fought, though it still reads as open.

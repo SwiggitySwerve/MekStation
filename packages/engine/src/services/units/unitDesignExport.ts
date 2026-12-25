@@ -26,6 +26,7 @@ import { namesUnknownToMegaMek } from '@/services/conversion/exportedItemName';
 import { getMTFExportService } from '@/services/conversion/MTFExportService';
 import { isSavedDesignVersion } from '@/types/unit/UnitDefinition';
 import { isUnitFamily, type UnitFamily } from '@/types/unit/UnitIndex';
+import { tooManyFieldGunRounds } from '@/utils/construction/infantry/fieldGuns';
 import {
   getEditorSaveEra,
   serializeCustomUnitState,
@@ -415,13 +416,18 @@ export async function exportSavedUnitDesign(
     format === UnitDesignExportFormat.MTF
       ? await importMTFDefinition(content)
       : await importBLKDefinition(content);
-  if (!imported.success)
+  if (!imported.success) {
+    const rounds = tooManyFieldGunRounds(plan.state);
     return refused(
       UnitDesignExportRefusal.READ_BACK_FAILED,
-      'MekStation could not read back the file it wrote, so the download was stopped.',
-      [imported.error.message, ...(imported.error.validationErrors ?? [])],
+      rounds ??
+        'MekStation could not read back the file it wrote, so the download was stopped.',
+      rounds
+        ? []
+        : [imported.error.message, ...(imported.error.validationErrors ?? [])],
       format,
     );
+  }
   const mismatch = identityMismatch(
     imported.data.definition,
     source,
