@@ -1,6 +1,6 @@
 /**
  * Games List Page
- * Browse completed battles.
+ * Go back to a battle, or look at a completed one.
  */
 import Link from 'next/link';
 import { useRouter } from 'next/router';
@@ -19,6 +19,7 @@ import {
   Input,
   LoadingCards,
   Notice,
+  Disclosure,
 } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { LogSign } from '@/components/ui/Log';
@@ -26,6 +27,7 @@ import { KindSign } from '@/components/ui/LogKind';
 import { isModeDisabled } from '@/lib/multiplayer/modeAvailability';
 import { normalizeRoomCode } from '@/lib/p2p/roomCodes';
 import { useSyncRoomSelector } from '@/lib/p2p/useSyncRoomStore';
+import { UnfinishedBattleList } from '@/pages-modules/gameplay/games/UnfinishedBattleList';
 import {
   useMatchHistory,
   type GameSummary,
@@ -166,7 +168,7 @@ export default function GamesListPage(): React.ReactElement {
   return (
     <PageLayout
       title="Games"
-      subtitle="Completed battles and their replays"
+      subtitle="Your battles and their replays"
       maxWidth="wide"
       headerContent={
         <div className="flex flex-wrap gap-2">
@@ -193,12 +195,34 @@ export default function GamesListPage(): React.ReactElement {
         </div>
       }
     >
-      <section className="border-border-theme-subtle bg-surface-deep mb-6 rounded-lg border p-4">
+      <UnfinishedBattleList />
+
+      {/* Games Grid */}
+      {history.status === 'loading' ? (
+        <LoadingCards count={3} className={GRID_COLUMNS} />
+      ) : history.status === 'error' ? (
+        <Notice>Failed to load games</Notice>
+      ) : history.games.length === 0 ? (
+        <EmptyState
+          data-testid="games-empty-state"
+          icon={<AppIcon name="play" size="feature" />}
+          title="No Finished Games Yet"
+          message="A battle played to its end is kept here with its replay"
+        />
+      ) : (
+        <div className={`grid grid-cols-1 gap-4 ${GRID_COLUMNS}`}>
+          {history.games.map((game) => (
+            <GameCard key={game.id} game={game} />
+          ))}
+        </div>
+      )}
+
+      <Disclosure
+        title="Networked 1v1"
+        className="border-border-theme-subtle bg-surface-deep mt-8 rounded-lg border"
+      >
         <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
           <div>
-            <h2 className="text-text-theme-primary text-lg font-semibold">
-              Networked 1v1
-            </h2>
             <ModeAvailabilityNotice
               mode="p2p"
               sentenceId={availabilityReasonId}
@@ -241,27 +265,7 @@ export default function GamesListPage(): React.ReactElement {
           </div>
         </div>
         <Notice className="mt-3">{networkError}</Notice>
-      </section>
-
-      {/* Games Grid */}
-      {history.status === 'loading' ? (
-        <LoadingCards count={3} className={GRID_COLUMNS} />
-      ) : history.status === 'error' ? (
-        <Notice>Failed to load games</Notice>
-      ) : history.games.length === 0 ? (
-        <EmptyState
-          data-testid="games-empty-state"
-          icon={<AppIcon name="play" size="feature" />}
-          title="No Games Yet"
-          message="Start a new game or complete a match to build your history"
-        />
-      ) : (
-        <div className={`grid grid-cols-1 gap-4 ${GRID_COLUMNS}`}>
-          {history.games.map((game) => (
-            <GameCard key={game.id} game={game} />
-          ))}
-        </div>
-      )}
+      </Disclosure>
 
       {/* Navigation links */}
       <div className="border-border-theme-subtle mt-8 flex flex-wrap gap-2 border-t pt-6">

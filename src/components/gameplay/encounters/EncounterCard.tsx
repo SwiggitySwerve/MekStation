@@ -20,7 +20,9 @@
  * slot populated by `loadEncounters()`.
  */
 
-import { Badge, Card } from '@/components/ui';
+import Link from 'next/link';
+
+import { Badge, buttonClasses, Card } from '@/components/ui';
 import {
   encounterBrokenRefs,
   type IRawForceIds,
@@ -31,6 +33,11 @@ import { getStatusColor, getStatusLabel } from '@/utils/encounterStatus';
 
 export interface EncounterCardProps {
   readonly encounter: IEncounter;
+  /** The encounter's page. */
+  readonly href: string;
+  readonly onOpen?: () => void;
+  /** Its running battle, when this browser holds one. */
+  readonly battleHref?: string;
   /**
    * Raw stored force-id strings for this encounter. When `null` the card
    * defaults to "no missing refs" — useful for callers (older server
@@ -49,6 +56,9 @@ const EMPTY_RAW_IDS: IRawForceIds = {
 
 export function EncounterCard({
   encounter,
+  href,
+  onOpen,
+  battleHref,
   rawForceIds,
 }: EncounterCardProps): React.ReactElement {
   const template = encounter.template
@@ -66,7 +76,7 @@ export function EncounterCard({
   return (
     <Card
       variant="interactive"
-      className="h-full"
+      className="relative h-full"
       data-testid={`encounter-card-${encounter.id}`}
     >
       <div className="mb-3 flex items-start justify-between gap-2">
@@ -74,7 +84,15 @@ export function EncounterCard({
           className="text-text-theme-primary min-w-0 font-semibold [overflow-wrap:anywhere]"
           data-testid="encounter-name"
         >
-          {encounter.name}
+          {/* The link covers the card; Continue Battle lies above it. */}
+          <Link
+            prefetch={false}
+            href={href}
+            onClick={onOpen}
+            className="after:absolute after:inset-0 after:rounded-xl"
+          >
+            {encounter.name}
+          </Link>
         </h2>
         <Badge
           variant={getStatusColor(encounter.status)}
@@ -134,6 +152,15 @@ export function EncounterCard({
       <div className="border-border-theme-subtle text-text-theme-muted mt-3 border-t pt-3 text-xs">
         Updated: {new Date(encounter.updatedAt).toLocaleDateString()}
       </div>
+      {battleHref && (
+        <Link
+          prefetch={false}
+          href={battleHref}
+          className={`${buttonClasses('primary')} relative z-10 mt-3`}
+        >
+          Continue Battle
+        </Link>
+      )}
     </Card>
   );
 }

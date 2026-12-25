@@ -39,6 +39,7 @@ describe('EncounterCard force pills', () => {
   it('names both forces when both slots hold one', () => {
     render(
       <EncounterCard
+        href="/gameplay/encounters/enc-1"
         encounter={{
           ...encounter,
           opponentForce: {
@@ -58,6 +59,7 @@ describe('EncounterCard force pills', () => {
   it('reports a generated opponent instead of an empty slot', () => {
     render(
       <EncounterCard
+        href="/gameplay/encounters/enc-1"
         encounter={{
           ...encounter,
           opForConfig: {
@@ -75,7 +77,9 @@ describe('EncounterCard force pills', () => {
 
 describe('EncounterCard text on a phone', () => {
   it('wraps a long force name instead of leaving the card', () => {
-    render(<EncounterCard encounter={encounter} />);
+    render(
+      <EncounterCard href="/gameplay/encounters/enc-1" encounter={encounter} />,
+    );
 
     expect(screen.getByText('Player: Alpha Lance')).toHaveClass(
       '!whitespace-normal',
@@ -89,6 +93,7 @@ describe('EncounterCard text on a phone', () => {
   ])('leaves the internal id %s out of a campaign mission', (id) => {
     render(
       <EncounterCard
+        href="/gameplay/encounters/enc-1"
         encounter={{
           ...encounter,
           description: `Campaign mission ${id} for The Long Way Home.`,
@@ -103,8 +108,32 @@ describe('EncounterCard text on a phone', () => {
 
   it('shows a description somebody wrote as it is', () => {
     const description = 'Campaign mission 3 for the contract-holders.';
-    render(<EncounterCard encounter={{ ...encounter, description }} />);
+    render(
+      <EncounterCard
+        href="/gameplay/encounters/enc-1"
+        encounter={{ ...encounter, description }}
+      />,
+    );
 
     expect(screen.getByText(description)).toBeInTheDocument();
   });
+});
+
+it('goes back into the running battle this browser holds', () => {
+  const card = (battleHref?: string) => (
+    <EncounterCard
+      href="/gameplay/encounters/enc-1"
+      encounter={encounter}
+      battleHref={battleHref}
+    />
+  );
+  const { rerender } = render(card());
+  expect(screen.getAllByRole('link')).toEqual([
+    screen.getByRole('link', { name: 'Ridge Skirmish' }),
+  ]);
+  rerender(card('/gameplay/games/battle-1'));
+  expect(screen.getByRole('link', { name: 'Continue Battle' })).toHaveAttribute(
+    'href',
+    '/gameplay/games/battle-1',
+  );
 });

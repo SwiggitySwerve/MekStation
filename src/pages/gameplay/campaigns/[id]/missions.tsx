@@ -41,6 +41,7 @@ import {
   contractTermFacts,
 } from '@/pages-modules/gameplay/campaigns/missionContractDisplay';
 import { RentFacilitiesButton } from '@/pages-modules/gameplay/campaigns/RentFacilitiesButton';
+import { useUnfinishedBattles } from '@/pages-modules/gameplay/games/useUnfinishedBattles';
 import {
   contractInertReason,
   hasContractStarted,
@@ -114,6 +115,11 @@ export function MissionCard({
   const inertReason = contract ? contractInertReason(contract) : null;
 
   const running = isRunning(mission);
+  const offersBattles = openBattles(mission).length > 0;
+  // An offered battle is continued in its own row.
+  const started = useUnfinishedBattles({
+    encounterIds: running && !offersBattles ? mission.scenarioIds : [],
+  })?.[0];
   const waiting =
     running &&
     contract !== null &&
@@ -222,29 +228,29 @@ export function MissionCard({
         />
       )}
 
-      {running &&
-        (contract || (openBattles(mission).length === 0 && !battleOpen)) && (
-          <div className="border-border-theme mt-4 flex flex-wrap justify-end gap-2 border-t pt-3 empty:hidden">
-            {contract && (
-              <EndContractButton contract={contract} battleOpen={battleOpen} />
-            )}
-            {contract && !waiting && (
-              <RentFacilitiesButton contract={contract} />
-            )}
-            {openBattles(mission).length === 0 && !battleOpen && !waiting && (
-              <Link
-                prefetch={false}
-                className={buttonClasses(next ? 'primary' : 'secondary')}
-                href={`/gameplay/campaigns/${encodeURIComponent(
+      {running && (contract || (!offersBattles && !battleOpen)) && (
+        <div className="border-border-theme mt-4 flex flex-wrap justify-end gap-2 border-t pt-3 empty:hidden">
+          {contract && (
+            <EndContractButton contract={contract} battleOpen={battleOpen} />
+          )}
+          {contract && !waiting && <RentFacilitiesButton contract={contract} />}
+          {!offersBattles && !battleOpen && !waiting && (
+            <Link
+              prefetch={false}
+              className={buttonClasses(next ? 'primary' : 'secondary')}
+              href={
+                started?.href ??
+                `/gameplay/campaigns/${encodeURIComponent(
                   campaignId,
-                )}/missions/${encodeURIComponent(mission.id)}/launch`}
-                data-testid={`mission-launch-${mission.id}`}
-              >
-                Launch
-              </Link>
-            )}
-          </div>
-        )}
+                )}/missions/${encodeURIComponent(mission.id)}/launch`
+              }
+              data-testid={`mission-launch-${mission.id}`}
+            >
+              {started ? 'Continue Battle' : 'Launch'}
+            </Link>
+          )}
+        </div>
+      )}
     </CampaignPanel>
   );
 }

@@ -8,6 +8,7 @@ import type { IContractBattle } from '@/types/campaign/ContractBattle';
 import type { IContract, IMission } from '@/types/campaign/Mission';
 
 import { isContractInert } from '@/types/campaign/ContractLifecycleRules';
+import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { isContract } from '@/types/campaign/Mission';
 
 /** A battle offered as a day closes can be fought on the seven days after it. */
@@ -129,6 +130,18 @@ export const isBattleEncounter = (
   !!mission &&
   isContract(mission) &&
   !!mission.battles?.some((battle) => battle.encounterId === encounterId);
+
+/**
+ * Whether the mission still waits for the battle fought in this encounter: it
+ * is active, and a battle the contract offered was neither declined nor counted.
+ */
+export const awaitsBattle = (
+  mission: IMission | undefined,
+  encounterId: string,
+): boolean =>
+  mission?.status === MissionStatus.ACTIVE &&
+  (!isBattleEncounter(mission, encounterId) ||
+    openBattles(mission).some((battle) => battle.encounterId === encounterId));
 
 /** Links the encounter opened for a battle, so its result finds the way back. */
 export function linkBattleEncounter<T extends IMission>(

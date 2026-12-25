@@ -16,6 +16,7 @@ import {
 import { declineContractBattle } from '@/stores/campaign/contractBattleActions';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 
+import { useUnfinishedBattles } from '../games/useUnfinishedBattles';
 import { battleFacts } from './missionContractDisplay';
 import { SettleBattleButton } from './SettleBattleButton';
 
@@ -37,6 +38,9 @@ export function ContractBattleList({
   const [error, setError] = useState<string | null>(null);
   const [declining, setDeclining] = useState<string | null>(null);
   const battles = openBattles(contract);
+  const running = useUnfinishedBattles({
+    encounterIds: battles.flatMap(({ encounterId }) => encounterId ?? []),
+  });
   if (battles.length === 0) return null;
   const guest = campaign?.coopSession?.mode === 'guest';
   const launchHref = `/gameplay/campaigns/${encodeURIComponent(
@@ -58,6 +62,9 @@ export function ContractBattleList({
           // A fought battle offers only its result, which the settle button
           // links to.
           const fought = waitingResult(battle, outcomes) !== undefined;
+          const started = running?.find(
+            ({ encounterId }) => encounterId === battle.encounterId,
+          );
           return (
             <li
               key={battle.id}
@@ -84,7 +91,10 @@ export function ContractBattleList({
                     className={buttonClasses(
                       next && index === 0 ? 'primary' : 'secondary',
                     )}
-                    href={`${launchHref}?battle=${encodeURIComponent(battle.id)}`}
+                    href={
+                      started?.href ??
+                      `${launchHref}?battle=${encodeURIComponent(battle.id)}`
+                    }
                     data-testid={
                       index === 0
                         ? `mission-launch-${contract.id}`
@@ -92,7 +102,7 @@ export function ContractBattleList({
                     }
                   >
                     <AppIcon name="swords" size="inline" />
-                    Fight
+                    {started ? 'Continue Battle' : 'Fight'}
                   </Link>
                 )}
               </div>

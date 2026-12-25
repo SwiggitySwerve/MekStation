@@ -17,7 +17,7 @@ function closesBattle(contents: Electron.WebContents): boolean {
     title: 'MekStation',
     message: 'Close the Running Battle?',
     detail:
-      'Every order you gave is saved. An order you are still choosing is lost.',
+      'The battle is saved. Continue it under Games. An order you are still choosing is lost.',
     buttons: ['Stay', 'Close'],
     defaultId: 0,
     cancelId: 0,
