@@ -332,13 +332,16 @@ export function gmCorrectionText(
   }
 }
 
-/** What a taser or a discharge did, and for how many turns. */
-export const shockOutcome = ({
-  effect,
-  turns,
-  location,
-}: IUnitShockedPayload): string => {
-  const lasting = turns ? ` for ${plural(turns, 'turn')}` : '';
+/**
+ * What a taser or a discharge did, and for how many turns: `before` and `after`
+ * stand around the number.
+ */
+export const shockOutcome = (
+  { effect, turns, location }: IUnitShockedPayload,
+  before: string,
+  after: string,
+): string => {
+  const lasting = turns ? before + turns + after : '';
   switch (effect) {
     case 'none':
       return 'no effect';
@@ -676,7 +679,7 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.UnitShocked]: condition<IUnitShockedPayload>(
     'Shocked',
     (p) =>
-      `${p.source === 'discharge-armor' ? 'Discharge' : 'Taser'}: ${p.effect ? shockOutcome(p) : 'effect not known'}${rollComparison(p.roll + (p.modifier ?? 0))}`,
+      `${p.source === 'discharge-armor' ? 'Discharge' : 'Taser'}: ${p.effect ? shockOutcome(p, ' for ', p.turns === 1 ? ' turn' : ' turns') : 'effect not known'}${rollComparison(p.roll + (p.modifier ?? 0))}`,
   ),
   [GameEventType.UnitStuck]: condition('Stuck in the terrain'),
   [GameEventType.AircraftCrashed]: condition<IAircraftCrashedPayload>(

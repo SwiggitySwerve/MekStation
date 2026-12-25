@@ -331,7 +331,7 @@ function buildRow(
         actor,
         text: p.source === 'discharge-armor' ? 'Discharge' : 'Taser',
         roll: rolled(p.roll + (p.modifier ?? 0)),
-        result: p.effect ? shockOutcome(p) : undefined,
+        result: p.effect ? shockOutcome(p, ', turns: ', '') : undefined,
       };
     }
     case GameEventType.WeaponJamChanged: {

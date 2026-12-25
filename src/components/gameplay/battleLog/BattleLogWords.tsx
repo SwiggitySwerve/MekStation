@@ -224,6 +224,10 @@ const SIGNS: Readonly<Record<string, ISign>> = {
   'Shut down': { icon: 'power', className: WARNING },
   'shut down': { icon: 'power', className: WARNING },
   shutdown: { icon: 'power', className: WARNING },
+  // A taser's effects, each before the turns it lasts.
+  'shut down, turns:': { icon: 'power', className: WARNING },
+  'systems disrupted, turns:': { icon: 'shock', className: WARNING },
+  'feedback, turns:': { icon: 'shock', className: WARNING },
   'came to': { icon: 'check', className: GOOD, when: 'came to(?= \\(|$)' },
   'Pilot ejected': LOG_KINDS.ejected,
 

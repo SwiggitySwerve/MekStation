@@ -150,7 +150,7 @@ it.each<[GameEventType, unknown, string]>([
       effect: 'interference',
       turns: 3,
     },
-    '<shock> Atlas Taser <roll>7 systems disrupted for 3 turns',
+    '<shock> Atlas Taser <roll>7 <shock> 3',
   ],
   [
     T.UnitShocked,
