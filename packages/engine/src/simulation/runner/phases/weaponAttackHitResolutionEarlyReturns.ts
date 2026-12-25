@@ -23,10 +23,7 @@ import type { IWeapon } from '../../ai/types';
 
 import { appendAttackResolvedEvent } from './utils';
 import { applyDamageableCoverProviderHit } from './weaponAttackDamageableCover';
-import {
-  emitDesignatorMarkerApplied,
-  emitZeroDamageDesignatorHit,
-} from './weaponAttackDesignatorMarkers';
+import { emitDesignatorMarkerApplied } from './weaponAttackDesignatorMarkers';
 import {
   consumeWeaponAmmo,
   emitCoveredLegMiss,
@@ -243,19 +240,26 @@ function emitMarkerHit(
   options: IResolveWeaponHitEarlyOptions,
   currentState: IGameState,
 ): void {
-  emitZeroDamageDesignatorHit({
+  appendAttackResolvedEvent({
     events: options.events,
     gameId: options.gameId,
     turn: currentState.turn,
-    unitId: options.unitId,
-    targetId: options.targetId,
-    weaponId: options.weaponId,
-    attackRoll: options.attackRoll,
-    toHitNumber: options.toHitNumber,
-    location: options.location,
-    weapon: options.weapon,
-    projectileCount: options.projectileCount,
-    firingArc: options.firingArc,
+    payload: {
+      attackerId: options.unitId,
+      targetId: options.targetId,
+      weaponId: options.weaponId,
+      roll: options.attackRoll,
+      toHitNumber: options.toHitNumber,
+      hit: true,
+      location: options.location,
+      damage: 0,
+      heat: options.weapon.heat,
+      ...(options.projectileCount !== undefined
+        ? { projectileCount: options.projectileCount }
+        : {}),
+      attackerArc: options.firingArc,
+    },
+    actorId: options.unitId,
   });
 }
 
