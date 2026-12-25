@@ -44,6 +44,7 @@ import {
 } from './physicalAttacks/lancePenetration';
 import { destroysVtolRotor } from './physicalAttacks/rotorStrike';
 import { getWeakLegsCriticalLocations } from './quirkModifiers';
+import { chargerHitLocation } from './shields';
 
 type SessionUnitState = IGameSession['currentState']['units'][string];
 
@@ -272,6 +273,7 @@ function appendChargeAttackerDamageEvents(
   options: IAppendPhysicalAttackDamageEventsOptions,
 ): IGameSession {
   const { payload, result } = options;
+  const { attackerId } = payload;
   if (
     !result.hit ||
     payload.attackType !== 'charge' ||
@@ -287,16 +289,13 @@ function appendChargeAttackerDamageEvents(
   const arc = chargeAttackerHitArc(options.attackerState, options.targetState);
   const native = appendNativeMeleeDamage(
     options,
-    payload.attackerId,
+    attackerId,
     attackerClusters,
     arc,
   );
   if (native) return native;
   for (const clusterDamage of attackerClusters) {
-    let attacker = entryAt(
-      currentSession.currentState.units,
-      payload.attackerId,
-    );
+    let attacker = entryAt(currentSession.currentState.units, attackerId);
     const { location, edge } = rollMeleeHitLocation(
       result.hitTable ?? 'punch',
       {
@@ -308,23 +307,23 @@ function appendChargeAttackerDamageEvents(
     );
     const spiked = appendSpikeRetaliation(
       { ...options, session: currentSession },
-      payload.attackerId,
+      attackerId,
       location,
       clusterDamage,
     );
     currentSession = spiked.session;
-    attacker = entryAt(currentSession.currentState.units, payload.attackerId);
+    attacker = entryAt(currentSession.currentState.units, attackerId);
     currentSession = appendPhysicalLocationDamage({
       session: currentSession,
       turn: options.turn,
-      unitId: payload.attackerId,
-      sourceUnitId: payload.attackerId,
+      unitId: attackerId,
+      sourceUnitId: attackerId,
       d6Roller: options.d6Roller,
       edge,
       damageResult: resolvePhysicalLocationDamage(
         currentSession,
         withEdgeSpent(attacker, edge),
-        location,
+        chargerHitLocation(attacker, location, currentSession.config),
         spiked.damage,
         options.d6Roller,
       ),

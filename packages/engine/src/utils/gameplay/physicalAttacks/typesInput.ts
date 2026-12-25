@@ -173,6 +173,8 @@ export interface IPhysicalAttackInput {
    */
   readonly targetMovementComplete?: boolean;
   readonly targetImmobile?: boolean;
+  /** A superheavy or large support target (`toHit/largeTarget.ts`). */
+  readonly targetIsLarge?: boolean;
   /** What a dodging target's Dodge Maneuver adds. */
   readonly targetDodgeModifier?: number;
   /**
@@ -365,6 +367,10 @@ export interface IPhysicalAttackInput {
    */
   /** Arms holding a raised shield. */
   readonly raisedShieldArms?: readonly ('left_arm' | 'right_arm')[];
+  /** What each working shield adds to its arm's punch under the Core rules. */
+  readonly shieldPunchBonus?: Readonly<
+    Partial<Record<'left_arm' | 'right_arm', number>>
+  >;
   readonly leftArmHasClaw?: boolean;
   readonly rightArmHasClaw?: boolean;
   /**

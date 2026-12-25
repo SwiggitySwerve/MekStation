@@ -15,11 +15,14 @@ import { ATM_GROUPS_OF_SIX } from '../clusterWeapons/atmGroups';
 import {
   CORE_ARTILLERY,
   CORE_IMMOBILE_CHARGE,
+  CORE_LARGE_IN_MELEE,
   CORE_LEG_DAMAGE,
   CORE_LEG_ROLLS,
   CORE_LEGLESS_IMMOBILE,
   CORE_SEATBELT,
+  CORE_SHIELD_BLOWS,
   CORE_STANDING_UP,
+  CORE_STRIKE_PRONE,
   CORE_WATER,
 } from '../coreRules';
 import { GHOST_TARGETS } from '../electronicWarfare/ghostTargets';
@@ -55,6 +58,9 @@ const RULE_OF_OPTION = {
   coreStandingUp: CORE_STANDING_UP,
   coreLegRolls: CORE_LEG_ROLLS,
   coreLeglessImmobile: CORE_LEGLESS_IMMOBILE,
+  coreStrikeProne: CORE_STRIKE_PRONE,
+  coreLargeInMelee: CORE_LARGE_IN_MELEE,
+  coreShieldBlows: CORE_SHIELD_BLOWS,
   walkBackwardsLevels: WALK_BACKWARDS_LEVELS,
   tacopsSprint: TACOPS_SPRINT,
   proneFireWithOneArm: PRONE_FIRE_ONE_ARM,

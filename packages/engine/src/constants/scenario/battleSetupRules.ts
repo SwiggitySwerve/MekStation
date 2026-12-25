@@ -9,11 +9,14 @@ import { ATM_GROUPS_OF_SIX } from '@/utils/gameplay/clusterWeapons/atmGroups';
 import {
   CORE_ARTILLERY,
   CORE_IMMOBILE_CHARGE,
+  CORE_LARGE_IN_MELEE,
   CORE_LEG_DAMAGE,
   CORE_LEG_ROLLS,
   CORE_LEGLESS_IMMOBILE,
   CORE_SEATBELT,
+  CORE_SHIELD_BLOWS,
   CORE_STANDING_UP,
+  CORE_STRIKE_PRONE,
   CORE_WATER,
 } from '@/utils/gameplay/coreRules';
 import { GHOST_TARGETS } from '@/utils/gameplay/electronicWarfare/ghostTargets';
@@ -122,6 +125,27 @@ export const LEGLESS_IMMOBILE: IBattleSetupRule = {
     "A 'Mech that lost two legs, or all four of four, counts as an immobile target, which is easier to hit.",
 };
 
+export const STRIKE_PRONE: IBattleSetupRule = {
+  id: CORE_STRIKE_PRONE,
+  label: "Hatchets Reach Prone 'Mechs",
+  description:
+    "Hatchets, swords and other hand weapons can hit a prone 'Mech on the same level, not only one standing a level higher.",
+};
+
+export const LARGE_IN_MELEE: IBattleSetupRule = {
+  id: CORE_LARGE_IN_MELEE,
+  label: 'Large Targets Are Easier in Melee',
+  description:
+    'Superheavy units and large support vehicles are 1 easier to hit with punches, kicks and hand weapons, as they are with guns.',
+};
+
+export const SHIELD_BLOWS: IBattleSetupRule = {
+  id: CORE_SHIELD_BLOWS,
+  label: 'Shields in Melee',
+  description:
+    'A working shield adds 1, 2 or 3 damage by its size to punches of its arm, and a raised shield takes the damage its own charge does to the charger.',
+};
+
 export const BACKWARDS_BETWEEN_LEVELS: IBattleSetupRule = {
   id: WALK_BACKWARDS_LEVELS,
   label: 'Walk Backwards Between Levels',
@@ -160,6 +184,9 @@ export const CORE_RULES: readonly IBattleSetupRule[] = [
   EASIER_STANDING,
   ONE_ROLL_PER_LEG,
   LEGLESS_IMMOBILE,
+  STRIKE_PRONE,
+  LARGE_IN_MELEE,
+  SHIELD_BLOWS,
   BACKWARDS_BETWEEN_LEVELS,
   PRONE_ONE_ARM,
   ECM_ENDS_ONLY,

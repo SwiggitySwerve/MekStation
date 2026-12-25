@@ -11,6 +11,9 @@ export const CORE_ARTILLERY = 'core_artillery';
 export const CORE_STANDING_UP = 'core_standing_up';
 export const CORE_LEG_ROLLS = 'core_leg_rolls';
 export const CORE_LEGLESS_IMMOBILE = 'core_legless_immobile';
+export const CORE_STRIKE_PRONE = 'core_strike_prone';
+export const CORE_LARGE_IN_MELEE = 'core_large_in_melee';
+export const CORE_SHIELD_BLOWS = 'core_shield_blows';
 
 /** Whether a destroyed hip costs 1 MP and a 'Mech short a leg can still run. */
 export function usesCoreLegDamage(
@@ -59,6 +62,27 @@ export function usesCoreLeglessImmobile(
   optionalRules: readonly string[] | undefined,
 ): boolean {
   return optionalRules?.includes(CORE_LEGLESS_IMMOBILE) ?? false;
+}
+
+/** Whether a hand weapon reaches a prone 'Mech on the attacker's own level. */
+export function usesCoreStrikeProne(
+  optionalRules: readonly string[] | undefined,
+): boolean {
+  return optionalRules?.includes(CORE_STRIKE_PRONE) ?? false;
+}
+
+/** Whether a large target gets its -1 in melee too. */
+export function usesCoreLargeInMelee(
+  optionalRules: readonly string[] | undefined,
+): boolean {
+  return optionalRules?.includes(CORE_LARGE_IN_MELEE) ?? false;
+}
+
+/** Whether shields strengthen punches and take a charger's own damage. */
+export function usesCoreShieldBlows(
+  optionalRules: readonly string[] | undefined,
+): boolean {
+  return optionalRules?.includes(CORE_SHIELD_BLOWS) ?? false;
 }
 
 /** Whether the Core water rules apply. */

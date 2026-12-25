@@ -1,5 +1,6 @@
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import { FiringArc } from '@/types/gameplay';
+import { usesCoreStrikeProne } from '@/utils/gameplay/coreRules';
 import { hasNoArms } from '@/utils/gameplay/quirkModifiers';
 
 import {
@@ -115,7 +116,8 @@ export function meleeWeaponArcRestriction(
 
 /**
  * The target must reach the attacker's levels (ClubAttackAction.java:476-485),
- * and a prone one must stand a level higher (TWRulesPhysical.java:362-366).
+ * and a prone one must stand a level higher (TWRulesPhysical.java:362-366), or
+ * under the Core house rule on the same one (CoreRulesPhysical.java:285).
  */
 export function meleeWeaponElevationRestriction(
   input: IPhysicalAttackInput,
@@ -130,7 +132,9 @@ export function meleeWeaponElevationRestriction(
     (input.targetIsAirborneVTOLorWIGE
       ? (difference ?? 0) < 0 || (difference ?? 0) > 3
       : !verticalBandsOverlap({ ...input, elevationDifference: difference })) ||
-    (input.targetProne === true && (difference ?? 0) !== 1);
+    (input.targetProne === true &&
+      (difference ?? 0) !== 1 &&
+      !((difference ?? 0) === 0 && usesCoreStrikeProne(input.optionalRules)));
   return outOfReach
     ? blocked('Target elevation not in range', 'TargetElevationNotInRange')
     : undefined;
