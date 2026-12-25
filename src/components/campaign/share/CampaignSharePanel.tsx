@@ -1,5 +1,5 @@
 /**
- * Campaign share panel (task 2.2).
+ * Campaign share panel.
  *
  * Lets the owner of a campaign hand out scoped access, see who currently
  * holds it, and withdraw it.
@@ -33,9 +33,9 @@ import { Badge, Button, Notice } from '@/components/ui';
 
 export interface CampaignSharePanelProps {
   /**
-   * Stored D2 authority for the campaign being viewed. Null for a legacy
+   * Stored authority for the campaign being viewed. Null for a legacy
    * browser copy, which has no server record and therefore no authority
-   * to report - inventing `source` for it is the exact guess D2 removes.
+   * to report; it must not be guessed to be `source`.
    */
   readonly authority: CampaignAuthority | null;
   /** Grants the server reported, newest first; revoked ones included. */
@@ -48,7 +48,7 @@ export interface CampaignSharePanelProps {
    */
   readonly playersInSession?: readonly string[];
   /**
-   * True for a browser copy this server has never held (D8). Such a copy
+   * True for a browser copy this server has never held. Such a copy
    * is perfectly readable and is NOT an error, but it cannot be shared:
    * there is no source instance to hand access to.
    */

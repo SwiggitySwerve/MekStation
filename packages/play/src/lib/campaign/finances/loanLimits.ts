@@ -14,7 +14,7 @@ import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import { formatCBills } from '@/types/campaign/Money';
 
-import { averageExperience } from '../turnover/modifiers';
+import { unitRating } from '../turnover/modifiers';
 import { companyValue } from './companyValue';
 
 const DAYS_PER_YEAR = 365;
@@ -48,7 +48,7 @@ const ELITE: ITerms = {
   percentPerLess: 1,
 };
 
-/** By `averageExperience`, which has no Ultra-Green people here. */
+/** By `unitRating`, which has no Ultra-Green people here. */
 const NAMES = ['', '', 'Green', 'Regular', 'Veteran', 'Elite'];
 
 export interface ILoanLimits {
@@ -74,7 +74,7 @@ export function loanLimits(
   pilots: ReadonlyMap<string, IPilot>,
 ): ILoanLimits | undefined {
   if (!campaign.options.loanLimits) return undefined;
-  const rating = averageExperience(roster, pilots);
+  const rating = unitRating(roster, pilots);
   const terms = rating < 1 ? NOBODY : rating < 5 ? COMMON : ELITE;
   const [lowest, usual] = terms.interest;
   const [leastSecurity, usualSecurity] = terms.security;

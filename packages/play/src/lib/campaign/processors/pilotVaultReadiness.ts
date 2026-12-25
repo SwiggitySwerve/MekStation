@@ -23,6 +23,34 @@ export function writesPilotVault(campaign: ICampaign): boolean {
 }
 
 /**
+ * True while playing days would miss the pilots' records: training, ageing,
+ * awards and the like pass over a pilot whose record is not there.
+ */
+export function daysAwaitPilotVault(
+  campaign: ICampaign,
+  stores: ICampaignDayStores,
+): boolean {
+  return (
+    writesPilotVault(campaign) &&
+    !stores.vault.getState().vaultLoaded &&
+    stores.roster.getState().pilots.length > 0
+  );
+}
+
+/**
+ * Load the vault before days are played, when they need it. Null when there is
+ * nothing to wait for. After a load that failed `daysAwaitPilotVault` stays true.
+ */
+export function loadPilotVaultForDays(
+  campaign: ICampaign,
+  stores: ICampaignDayStores,
+): Promise<void> | null {
+  return daysAwaitPilotVault(campaign, stores)
+    ? stores.vault.getState().loadPilots()
+    : null;
+}
+
+/**
  * True when applying `outcomes` now would miss a pilot's record: no list load
  * has applied, and a delta resolves to a roster entry whose pilot the vault
  * does not hold. A vault that loaded empty has applied a list, so it is ready;

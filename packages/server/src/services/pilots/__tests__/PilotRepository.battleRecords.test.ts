@@ -114,6 +114,35 @@ describe('PilotRepository battle records', () => {
     expect(getPilotRepository().list()[0].battleRecords).toEqual(RECORDS);
   });
 
+  it('adds what a page sends to what a day it does not know of has stored', async () => {
+    const id = createPilot();
+    const award = (awardId: string, timesEarned: number) => ({
+      awardId,
+      earnedAt: '3025-06-01T00:00:00.000Z',
+      context: {},
+      timesEarned,
+    });
+    getPilotRepository().update(id, {
+      awards: [award('day', 1), award('both', 2)],
+      battleRecords: [RECORDS[0]],
+    });
+
+    const page = {
+      awards: [award('both', 1), award('page', 1)],
+      battleRecords: [RECORDS[1]],
+    };
+    expect(await putPilot(id, page)).toBe(200);
+    expect(await putPilot(id, page)).toBe(200);
+
+    const pilot = getPilotRepository().getById(id);
+    expect(pilot?.awards).toEqual([
+      award('day', 1),
+      award('both', 2),
+      award('page', 1),
+    ]);
+    expect(pilot?.battleRecords).toEqual(RECORDS);
+  });
+
   it('reads a new pilot as having no records', () => {
     const id = createPilot();
     expect(getPilotRepository().getById(id)?.battleRecords).toEqual([]);

@@ -396,4 +396,6 @@ export interface ICampaignOptions
   readonly useHRStrain?: boolean;
   /** Reasons to leave that come from factions count; absent means they do. */
   readonly useFactionModifiers?: boolean;
+  /** A recent promotion makes leaving less likely; absent means it does. */
+  readonly useRecentPromotionModifier?: boolean;
 }

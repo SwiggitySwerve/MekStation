@@ -144,6 +144,8 @@ export function extremeGravityEvents(
           location,
           damage,
           d6Roller,
+          // `appendPhysicalLocationDamage` rolls for them.
+          { rollCriticalHits: false },
         ),
       });
     }

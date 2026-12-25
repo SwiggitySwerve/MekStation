@@ -11,6 +11,7 @@ import { allUnitsLocked } from './gameState';
 
 type RevealEligibleUnit = Pick<
   IUnitGameState,
+  | 'cameOffHost'
   | 'destroyed'
   | 'hasEjected'
   | 'hasRetreated'
@@ -74,6 +75,7 @@ function isActiveWeaponPhaseUnit(unit: RevealEligibleUnit): boolean {
     unit.shutdown !== true &&
     !unit.hasRetreated &&
     !unit.hasEjected &&
+    !unit.cameOffHost &&
     unit.pilotConscious
   );
 }

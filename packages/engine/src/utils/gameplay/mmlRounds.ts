@@ -10,6 +10,7 @@ import type { IUnitGameState, IWeaponStatus } from '@/types/gameplay';
 import type { IWeaponFiringModes } from '@/types/gameplay/CombatWeaponTypes';
 import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 
+import { flightRanges } from './aerospace/flightRanges';
 import { findAvailableAmmoBin } from './ammoTracking/state';
 import { atmLoad } from './clusterWeapons/atmRounds';
 import { iNarcLoadedStatus } from './designatorMarkers';
@@ -28,6 +29,12 @@ const LONG_RANGE_MISSILES = {
   mediumRange: 14,
   longRange: 21,
 } as const;
+
+/** The same from an aircraft in flight (WeaponType.java:1119-1127). */
+const LONG_RANGE_MISSILES_IN_FLIGHT = flightRanges('long');
+
+const longRangeLoad = (weapon: { readonly inFlight?: boolean }) =>
+  weapon.inFlight ? LONG_RANGE_MISSILES_IN_FLIGHT : LONG_RANGE_MISSILES;
 
 function rackOf(weaponId: string, weaponName?: string): number | undefined {
   const rack = MML.exec(weaponTypeText(weaponId, weaponName))?.[1];
@@ -115,9 +122,13 @@ export function mmlFiringModes(weapon: {
   readonly damage: number;
   readonly heat: number;
   readonly longRange: number;
+  readonly inFlight?: boolean;
 }): IWeaponFiringModes | undefined {
   const rack = rackOf(weapon.id, weapon.name);
-  if (rack === undefined || weapon.longRange === LONG_RANGE_MISSILES.longRange)
+  if (
+    rack === undefined ||
+    weapon.longRange === longRangeLoad(weapon).longRange
+  )
     return undefined;
   const load = (id: string, damage: number, kind: 'srm' | 'lrm') => ({
     id,
@@ -146,6 +157,7 @@ export function loadedWeapon<
     readonly shortRange: number;
     readonly mediumRange: number;
     readonly longRange: number;
+    readonly inFlight?: boolean;
     readonly ammoWeaponType?: string;
     readonly firingModes?: unknown;
   },
@@ -156,7 +168,7 @@ export function loadedWeapon<
   if (rack === undefined) return weapon;
   return {
     ...weapon,
-    ...LONG_RANGE_MISSILES,
+    ...longRangeLoad(weapon),
     damage: rack,
     ammoWeaponType: `mml-${rack}-lrm`,
     firingModes: undefined,
@@ -178,6 +190,6 @@ export function loadedStatus(
   return {
     ...weapon,
     damage: rack,
-    ranges: weaponRangeProfile(LONG_RANGE_MISSILES),
+    ranges: weaponRangeProfile(longRangeLoad(weapon)),
   };
 }

@@ -72,7 +72,7 @@ function charged(campaign: ICampaign): number {
   expect(
     selectDailyCostProjection(campaign, [], new Map()).perDay.find(
       ({ id }) => id === 'maintenance',
-    )?.amount,
+    )?.amount ?? 0,
   ).toBe(Math.round(exact));
   return exact;
 }

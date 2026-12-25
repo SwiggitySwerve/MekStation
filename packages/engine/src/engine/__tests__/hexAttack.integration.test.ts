@@ -6,6 +6,8 @@ import { COMBAT_RANGED_BASELINE_SCHEMA_PACK } from '@/lib/events/replay/CombatRa
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { GameEventType, GamePhase, TerrainType } from '@/types/gameplay';
 import { deriveTurnWeaponUsage } from '@/utils/gameplay/attackResolutionLifecycle';
+import { createPhysicalAttackDeclaredEvent } from '@/utils/gameplay/gameEvents';
+import { createEventBase } from '@/utils/gameplay/gameEvents/base';
 import { deriveState } from '@/utils/gameplay/gameState/gameStateReducer';
 import { START_FIRES } from '@/utils/gameplay/hexFireId';
 import { coordToKey, hexNeighbor } from '@/utils/gameplay/hexMath';
@@ -26,6 +28,7 @@ import {
   target,
   units,
 } from './damageableCover.test-helpers';
+import { recordEvent } from './recordEvent';
 
 const woods: IHexTerrain = {
   coordinate: adjacent,
@@ -519,6 +522,50 @@ describe('shooting at a hex in a battle', () => {
     );
     strike('strike:punch:rightArm');
     expect(types(armed.live)).toContain(GameEventType.AttackLocked);
+  });
+
+  it.each<[string, (live: InteractiveSession) => void]>([
+    [
+      'an early melee attack',
+      (live) =>
+        recordEvent(live, ({ id, currentState }, sequence) =>
+          createPhysicalAttackDeclaredEvent(
+            id,
+            sequence,
+            currentState.turn,
+            'attacker',
+            'target',
+            'punch',
+            7,
+          ),
+        ),
+    ],
+    [
+      'a dodge',
+      (live) =>
+        recordEvent(
+          live,
+          ({ id, currentState: { turn, phase } }, sequence) => ({
+            ...createEventBase(
+              id,
+              sequence,
+              GameEventType.UnitOrderGiven,
+              turn,
+              phase,
+              'attacker',
+            ),
+            payload: { unitId: 'attacker', order: 'dodge' },
+          }),
+        ),
+    ],
+  ])('refuses a strike after %s of the same turn', (_, melee) => {
+    const { live, hex } = besideDepot([]);
+    melee(live);
+    const kick = { ...order('building', ['strike:kick:rightLeg']), hex };
+    expect(() => live.applyHexAttack(kick)).toThrow('Invalid weapon selection');
+    // It may still shoot at the building.
+    live.applyHexAttack({ ...order('building'), hex });
+    expect(types(live)).toContain(GameEventType.HexAttackDeclared);
   });
 
   it('refuses two strikes, one with a firing arm and one from afar', () => {

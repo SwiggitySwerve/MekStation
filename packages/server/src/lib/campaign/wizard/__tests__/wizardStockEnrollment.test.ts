@@ -11,6 +11,7 @@ import type { SoloEnrollment } from '@/types/campaign/SoloEnrollment';
 import { buildSoloEnrollment } from '@/lib/campaign/authority/soloEnrollment';
 import { WIZARD_REPRESENTATIVE_UNITS } from '@/lib/campaign/wizard/representativeUnits';
 import { CANONICAL_LIBRARY_SOURCE_VERSION } from '@/lib/game-plugin/mekstationGamePlugin';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -22,6 +23,11 @@ import { CampaignPreset } from '@/types/campaign/CampaignPreset';
 import { CampaignType } from '@/types/campaign/CampaignType';
 
 let directory: string;
+// Enrolling rolls the first market, whose factory needs to know who holds the system.
+beforeAll(async () => {
+  await loadStarMap();
+});
+
 beforeEach(() => {
   directory = mkdtempSync(join(tmpdir(), 'mekstation-wizard-stock-'));
   resetSQLiteService();

@@ -7,7 +7,6 @@ import { describeBattleConditions } from '@/constants/scenario/battleConditions'
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import {
   alliesLost,
-  battleAllies,
   refusalCounts,
   refusedBattles,
 } from '@/lib/campaign/contracts/contractBattles';
@@ -136,14 +135,14 @@ function battleGoalLabel(battle: IContractBattle): string {
 /** What the player knows about an open battle before fighting it. */
 export function battleFacts(
   battle: IContractBattle,
-  campaign: Pick<ICampaign, 'coopSession'> & {
+  campaign: {
     readonly forces: ReadonlyMap<string, Pick<IForce, 'name'>>;
   },
   /** The words for the ground, where it is not simply the battle's own. */
   groundText = (own: string) => own,
 ): readonly { readonly label: string; readonly value: string }[] {
   const { terrain, conditions } = battleSetup(battle).mapConfig;
-  const allies = battleAllies(campaign, battle);
+  const allies = battle.allies ?? [];
   const role = FORCE_ROLES.find(({ value }) => value === battle.role)?.label;
   return [
     { label: 'Battle', value: formatScenarioType(battle.scenarioType) },
