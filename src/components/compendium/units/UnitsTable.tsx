@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import type { DataColumn } from '@/components/ui';
 
 import {
+  AppIcon,
   Badge,
   Card,
   DataTable,
@@ -38,13 +39,15 @@ function unitColumns(
       key: 'chassis',
       header: 'Chassis',
       sortable: true,
+      lead: true,
       cell: (unit) => <UnitDetailLink unit={unit} />,
     },
     {
       key: 'variant',
       header: 'Model',
       sortable: true,
-      className: 'whitespace-nowrap',
+      lead: true,
+      className: '@min-[34rem]:whitespace-nowrap',
       cell: (unit) => unit.variant,
     },
     {
@@ -53,6 +56,7 @@ function unitColumns(
       sortable: true,
       numeric: true,
       className: 'w-20 whitespace-nowrap',
+      mark: <AppIcon name="weight" size="inline" />,
       cell: (unit) => (unit.tonnage > 0 ? `${unit.tonnage} t` : '—'),
     },
     {
@@ -61,6 +65,7 @@ function unitColumns(
       sortable: true,
       numeric: true,
       className: 'w-16',
+      mark: <AppIcon name="calendar" size="inline" />,
       cell: (unit) => unit.year ?? '—',
     },
     {
@@ -109,9 +114,12 @@ function unitColumns(
     {
       key: 'bv',
       header: 'BV',
+      mark: 'BV',
+      lead: true,
       sortable: true,
       numeric: true,
-      className: 'w-16 whitespace-nowrap',
+      // On a phone it stands right, so the values of a list compare at a glance.
+      className: 'w-16 whitespace-nowrap @max-[34rem]:ml-auto',
       cell: (unit) => (
         <span className="text-accent font-medium">
           {unit.bv?.toLocaleString() ?? (bvPending ? 'Pending' : '—')}
@@ -146,8 +154,8 @@ export function UnitsTable({
         sort={sort}
         onSort={onSort}
         empty="No units found matching your filters"
-        // A phone keeps the columns close, so the model is next to the chassis.
-        className="min-w-max md:min-w-[1000px]"
+        lines
+        className="min-w-max md:min-w-[1000px] @max-[34rem]:min-w-0"
       />
     </Card>
   );
@@ -166,7 +174,7 @@ function UnitDetailLink({
       href={href}
       className="group flex items-center pointer-coarse:min-h-11"
     >
-      <span className="text-text-theme-primary group-hover:text-accent text-sm font-medium whitespace-nowrap transition-colors">
+      <span className="text-text-theme-primary group-hover:text-accent text-sm font-medium transition-colors @min-[34rem]:whitespace-nowrap">
         {fullChassis(unit)}
       </span>
     </Link>

@@ -57,10 +57,13 @@ export function UnitsFilters({
   counts,
   children,
 }: UnitsFiltersProps): React.ReactElement {
+  // A phone keeps these behind the Filters button too, so the list starts higher.
+  const folded = showAdvancedFilters ? '' : 'max-md:hidden';
+  const advanced = ADVANCED_FILTERS.filter((key) => filters[key]).length;
   return (
-    <Card className="mb-6">
+    <Card className="mb-6 max-md:mb-3">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))_auto]">
-        <div className="col-span-2 md:col-span-4 xl:col-span-1">
+        <div className="col-span-2 max-md:order-first md:col-span-4 xl:col-span-1">
           <SearchField
             label="Search units"
             placeholder="Search chassis, model, or variant..."
@@ -69,34 +72,47 @@ export function UnitsFilters({
           />
         </div>
 
-        {/* A phone gives the family names, the longest here, a whole row. */}
-        <div className="col-span-2 md:col-span-1">{children}</div>
+        <div className="max-md:order-first">{children}</div>
 
-        <Select
-          value={filters.techBase}
-          onChange={(e) => onFilterChange('techBase', e.target.value)}
-          options={TECH_BASE_OPTIONS}
-          aria-label="Filter by tech base"
-        />
+        <div className={folded}>
+          <Select
+            value={filters.techBase}
+            onChange={(e) => onFilterChange('techBase', e.target.value)}
+            options={TECH_BASE_OPTIONS}
+            aria-label="Filter by tech base"
+          />
+        </div>
 
-        <Select
-          value={filters.weightClass}
-          onChange={(e) => onFilterChange('weightClass', e.target.value)}
-          options={WEIGHT_CLASS_OPTIONS}
-          aria-label="Filter by weight class"
-        />
+        <div className={folded}>
+          <Select
+            value={filters.weightClass}
+            onChange={(e) => onFilterChange('weightClass', e.target.value)}
+            options={WEIGHT_CLASS_OPTIONS}
+            aria-label="Filter by weight class"
+          />
+        </div>
 
-        <Select
-          value={filters.rulesLevel}
-          onChange={(e) => onFilterChange('rulesLevel', e.target.value)}
-          options={RULES_LEVEL_OPTIONS}
-          aria-label="Filter by rules level"
-        />
+        <div className={folded}>
+          <Select
+            value={filters.rulesLevel}
+            onChange={(e) => onFilterChange('rulesLevel', e.target.value)}
+            options={RULES_LEVEL_OPTIONS}
+            aria-label="Filter by rules level"
+          />
+        </div>
 
-        <div className="flex flex-wrap items-center gap-2 md:col-span-4 xl:col-span-1">
+        <div className="flex flex-wrap items-center gap-2 max-md:order-first md:col-span-4 xl:col-span-1">
           <FiltersButton
             open={showAdvancedFilters}
-            count={ADVANCED_FILTERS.filter((key) => filters[key]).length}
+            count={advanced}
+            phoneCount={
+              advanced +
+              [
+                filters.techBase,
+                filters.weightClass,
+                filters.rulesLevel,
+              ].filter(Boolean).length
+            }
             onToggle={onToggleAdvancedFilters}
             className="flex-1"
           />
@@ -200,7 +216,7 @@ export function UnitsFilters({
       )}
 
       {counts && (
-        <div className="text-text-theme-secondary mt-4 text-sm">
+        <div className="text-text-theme-secondary mt-4 text-sm max-md:mt-2">
           Showing {counts.displayed} of {counts.filtered.toLocaleString()}{' '}
           results
           {counts.filtered !== counts.total && (
