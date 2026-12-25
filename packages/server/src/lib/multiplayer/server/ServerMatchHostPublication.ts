@@ -378,11 +378,9 @@ export interface IResumePendingPublicationsDeps {
  * closing it properly needs the per-viewer delivery cursors the outbox
  * record deliberately does not carry yet (see `IMatchPublication`).
  *
- * The fresh-delivery-number question this used to flag is answered by
- * the caller's choice of broadcast: production routes the drain through
- * the undelivered-only variant, whose per-viewer cursor check skips
- * anyone already holding the frame, so no cursor ever advances past a
- * frame its viewer did not receive. The dep stays a plain broadcast
+ * Production routes the drain through the undelivered-only variant, whose
+ * per-viewer cursor check skips anyone already holding the frame, so no
+ * cursor ever advances past a frame its viewer did not receive. The dep stays a plain broadcast
  * function so the unit suites can observe the sends directly.
  */
 export async function resumePendingPublications(

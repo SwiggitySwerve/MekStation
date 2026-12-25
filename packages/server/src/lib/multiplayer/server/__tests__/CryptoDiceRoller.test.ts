@@ -24,10 +24,6 @@ describe('CryptoDiceRoller', () => {
     }
   });
 
-  // De-flaked 2026-04-25: tolerance widened from 2% (~2.8σ) to 3% (~4.2σ)
-  // per face. The original tolerance fired once every few hundred CI runs.
-  // 3% still detects a broken rejection-sampling path (which would skew at
-  // least one face by 16%+) but pushes the flake rate to effectively zero.
   it('100k rolls show uniform distribution within 3% of expected', () => {
     const roller = new CryptoDiceRoller();
     const SAMPLES = 100_000;
@@ -36,11 +32,7 @@ describe('CryptoDiceRoller', () => {
       counts[roller.d6() - 1] += 1;
     }
     const expected = SAMPLES / 6;
-    // 3% tolerance per face. Multinomial std dev for one face at this
-    // sample size is sqrt(N * p * (1-p)) ≈ 117.85, so 3% (≈500) is
-    // ~4.2 standard deviations — effectively zero false-positive rate
-    // under CI noise while still tight enough to catch a broken
-    // rejection-sampling path (which would skew at least one face by 16%+).
+    // Standard deviation of one face: sqrt(N * p * (1-p)) ≈ 117.85.
     const tolerance = expected * 0.03;
     for (let face = 0; face < 6; face += 1) {
       expect(Math.abs(counts[face] - expected)).toBeLessThan(tolerance);

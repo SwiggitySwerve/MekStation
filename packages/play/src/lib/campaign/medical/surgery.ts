@@ -31,14 +31,6 @@ import { roll2d6, type RandomFn } from './standardMedical';
  * `surgeonPilot = null` for NPC surgeons; identity resolves from
  * `surgeonEntry.pilotId`. NPC patients resolve identity from
  * `patientEntry.pilotId`.
- *
- * @param patientEntry - The injured person's roster entry
- * @param injury - The permanent injury being treated
- * @param surgeonEntry - The surgeon's roster entry
- * @param surgeonPilot - The surgeon's vault pilot (null for NPCs)
- * @param options - Campaign options
- * @param random - Injectable random function (0-1)
- * @returns Surgery result
  */
 export function performSurgery(
   patientEntry: ICampaignRosterEntry,

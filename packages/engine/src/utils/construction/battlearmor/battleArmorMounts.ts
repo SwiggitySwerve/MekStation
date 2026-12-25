@@ -263,7 +263,6 @@ export function projectBAMounts(
   nativeEquipment: BANativeEquipmentMount[];
   ammo: BAAmmoBVMount[];
   unresolvedEquipment: string[];
-  hasMagneticClamp: boolean;
   defensiveEquipmentBV: number;
   offensiveEquipmentBV: number;
   ammoAvailableBVByPool: Record<string, number>;
@@ -429,7 +428,6 @@ export function projectBAMounts(
     nativeEquipment,
     ammo,
     unresolvedEquipment,
-    hasMagneticClamp: equipment.some((m) => isMagneticClamp(m.equipmentId)),
     defensiveEquipmentBV,
     offensiveEquipmentBV,
     // Pre-cap pools: the Java trace reports ammoMap and weaponsForExcessiveAmmo.

@@ -100,22 +100,6 @@ export function resolveEditorInstallationBreakdown(
   };
 }
 
-/** Resolve the live editor selections before describing installed equipment
- * to construction. The original movement summary remains available for play. */
-export function resolveEditorInstallation(
-  tonnage: number,
-  selections: EditorWeightSelections,
-  configuration: MechConfiguration = MechConfiguration.BIPED,
-): {
-  engineWeight: number;
-  retainedEquipmentWeight: number;
-  components: StructuralComponents;
-} {
-  const { engineWeight, retainedEquipmentWeight, components } =
-    resolveEditorInstallationBreakdown(tonnage, selections, configuration);
-  return { engineWeight, retainedEquipmentWeight, components };
-}
-
 export function getEditorMechWeightBreakdown(
   tonnage: number,
   selections: EditorWeightSelections,

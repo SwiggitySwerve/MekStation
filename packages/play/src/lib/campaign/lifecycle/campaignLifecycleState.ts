@@ -342,10 +342,7 @@ const RECOVERIES: Readonly<
  * The recovery a refusal actually offers.
  *
  * The server"s named action is carried VERBATIM into `serverAction` and
- * deliberately NOT onto the `label`. Cut A put it on the label, which made
- * the button read `resync-to-active-head` while its handler only cleared a
- * local hint - the button promised a movement pressing it cannot perform
- * (finding #93). The server names WHAT SHOULD HAPPEN; the label names WHAT
+ * deliberately NOT onto the `label`. The server names WHAT SHOULD HAPPEN; the label names WHAT
  * THIS CONTROL DOES; they are only the same sentence when the client can
  * actually carry the instruction out, and today it cannot.
  */
@@ -399,10 +396,6 @@ export function campaignRefusalFromServerErrorCode(
   };
 }
 
-/**
- * Maps a refusal to its posture. Shared by both surfaces so a refusal
- * never reads as one thing to a guest and another to the host.
- */
 /**
  * The three postures a refusal can produce. Declared rather than widened
  * to `LifecycleState` so the GM posture's narrowed `state` accepts this

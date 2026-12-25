@@ -21,16 +21,10 @@ import {
 } from '@/api-routes/routeHelpers';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 
-interface ApiResponse {
-  success: boolean;
-  data?: unknown;
-  error?: string;
-  count?: number;
+type EquipmentCatalogApiResponse = ApiDataResponse & {
   /** Data source used: 'json' for runtime-loaded JSON, 'fallback' for hardcoded constants */
   dataSource?: 'json' | 'fallback';
-}
-
-type EquipmentCatalogApiResponse = ApiResponse;
+};
 
 /**
  * Interface for equipment items with name property

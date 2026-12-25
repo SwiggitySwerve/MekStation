@@ -58,10 +58,6 @@ const LEGACY_ARC_LOCATION_MAP: Readonly<Partial<Record<string, AerospaceArc>>> =
     Wings: AerospaceArc.FUSELAGE,
   };
 
-// ============================================================================
-// Arc-Pool Fire Weighting
-// ============================================================================
-
 /**
  * Map a raw location string onto an `AerospaceArc` value.
  * Small Craft "Hull" falls through to FUSELAGE.
@@ -81,10 +77,6 @@ export function normalizeArcLocation(
   }
   return arc;
 }
-
-// ============================================================================
-// Offensive BV (Arc Fire Pool)
-// ============================================================================
 
 interface IAerospaceWeaponBV {
   equipmentIndex: number;

@@ -76,7 +76,7 @@ Entries go from the host to a friend only. A friend's device does not yet pass i
 - The entries are checked with the same code that checks a record at a restart, and written all together or not at all. An entry the device already has is compared and skipped.
 - The host's home connection names the key it signs with when a friend joins. Their device keeps that key for the game and takes no entry signed by another one. A game that went on under another key is refused until an entry can say so.
 - When the host's record no longer continues a friend's copy, because the game master went back, the copy is deleted and taken again from the start. All of it must again be signed by the same key.
-- Hidden parts cannot be locked yet, so a record that hides anything is neither sent nor taken, and the refusal says so: a match with fog of war, or with hidden minefields. An order that is not shown yet holds back everything from that order on until it is shown. This also keeps back the state fingerprints that cover it.
+- Hidden parts cannot be locked yet, so while the battle runs a record that hides anything is neither sent nor taken, and the refusal says so: a match with fog of war, or with hidden minefields. Once the battle has ended and is closed, the whole record is passed on. An order that is not shown yet holds back everything from that order on until it is shown. This also keeps back the state fingerprints that cover it.
 - It is for a copy nobody on this device is playing, because a running game keeps its own state.
 
 For a long campaign a device can start from a signed snapshot and fetch the older entries later. A replay is only offered for the part a device really holds.

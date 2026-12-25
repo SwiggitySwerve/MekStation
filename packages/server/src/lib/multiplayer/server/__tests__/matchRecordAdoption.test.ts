@@ -384,6 +384,111 @@ describe('keeping the record of a match another device leads', () => {
     ).toEqual([]);
   });
 
+  const fogTheMatch = () =>
+    leader
+      .getDatabase()
+      .prepare(
+        `UPDATE mp_matches
+            SET meta_json = json_set(meta_json, '$.config.fogOfWar', json('true'))`,
+      )
+      .run();
+  const layHiddenMines = () =>
+    leader.appendEvent(
+      MATCH,
+      createMinefieldChangedEvent(MATCH, next(), 2, GamePhase.Movement, {
+        operation: 'set',
+        hex: { q: 0, r: 0 },
+        reason: 'scenario_setup',
+        minefield: { damagePerLeg: 6, hidden: true },
+      }),
+    );
+  /** The leader's answers, whole or from any entry on, hold no entry. */
+  const tellsNothing = () => {
+    for (const answer of [
+      leader.matchRecordPage(MATCH, 0),
+      leader.matchRecordPage(MATCH, next() - 1),
+      leader.copyMatchRecord(MATCH),
+    ]) {
+      expect(answer).toEqual({
+        kind: 'refused',
+        reason: 'hidden-information',
+        sequence: null,
+        message: expect.stringContaining('before the battle is over'),
+      });
+    }
+  };
+
+  it.each<[string, () => unknown]>([
+    ['is played with hidden information', fogTheMatch],
+    ['has hidden mines that never went off', layHiddenMines],
+  ])(
+    'hands out nothing of a battle that %s before its end, and all of it after',
+    async (_, hide) => {
+      await hide();
+      tellsNothing();
+      await end();
+      // The last entry is written, but the match is not closed yet.
+      tellsNothing();
+
+      await leader.closeMatch(MATCH);
+      const page = pageOf(leader);
+      expect(page).toMatchObject({ more: false, finished: true });
+      expect(
+        friend.adoptMatchRecord({ ...offer(), finished: page.finished }),
+      ).toMatchObject({ kind: 'accepted', added: next() });
+      expect(rowsOf(friend)).toEqual(rowsOf(leader));
+      expect(friend.checkMatchRecord(MATCH)).toMatchObject({ kind: 'intact' });
+    },
+  );
+
+  it.each<[string, () => unknown]>([
+    ['is played with hidden information', fogTheMatch],
+    ['has hidden mines', layHiddenMines],
+  ])(
+    'keeps a battle that %s to itself when it was closed without an end',
+    async (_, hide) => {
+      await hide();
+      await leader.closeMatch(MATCH);
+      tellsNothing();
+    },
+  );
+
+  it('takes a battle with hidden information only when its leader says it is over', () => {
+    const { header, entries } = offer();
+    const opening = entries[0]!.event;
+    const payload = opening.payload as IGameCreatedPayload;
+    const fogged = resigned(header, [
+      {
+        ...entries[0]!,
+        event: {
+          ...opening,
+          payload: {
+            ...payload,
+            config: { ...payload.config, fogOfWar: true },
+          },
+        },
+      },
+      ...entries.slice(1),
+    ]);
+    // Page after page: the rest is judged with what is already kept.
+    const page = (from: number, to: number) => ({
+      ...offer(fogged.entries.slice(from, to)),
+      expectedSigner: fogged.signer,
+    });
+    const refusal = { kind: 'refused', reason: 'hidden-information' };
+    expect(friend.adoptMatchRecord(page(0, 5))).toMatchObject(refusal);
+    expect(rowsOf(friend)).toEqual([]);
+    expect(
+      friend.adoptMatchRecord({ ...page(0, 5), finished: true }),
+    ).toMatchObject({ kind: 'accepted', added: 5 });
+    expect(friend.adoptMatchRecord(page(5, 9))).toMatchObject(refusal);
+    expect(
+      friend.adoptMatchRecord({ ...page(5, 9), finished: true }),
+    ).toMatchObject({ kind: 'accepted', added: 4 });
+    // A copy without its end is passed on to nobody.
+    expect(friend.copyMatchRecord(MATCH)).toMatchObject(refusal);
+  });
+
   it('hands a long finished record out whole, a secret order in its first page', async () => {
     const PAGE = 500;
     const secret = next();

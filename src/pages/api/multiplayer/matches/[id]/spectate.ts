@@ -18,8 +18,13 @@
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
+import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IPlayerRef } from '@/types/multiplayer/Player';
 
+import {
+  matchSocketUrl,
+  sendMatchLoadError,
+} from '@/api-routes/multiplayerMatchReplies';
 import { refuseNewerMatchData } from '@/api-routes/refuseNewerMatchData';
 import {
   rejectMissingQueryString,
@@ -28,10 +33,6 @@ import {
 import { authenticateRequest } from '@/lib/multiplayer/server/auth';
 import { usesRosterMembership } from '@/lib/multiplayer/server/authorization/MatchSeatMembershipSource';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
-import {
-  isMatchNotFound,
-  type IMatchMeta,
-} from '@/lib/multiplayer/server/IMatchStore';
 import { getDefaultPlayerStore } from '@/lib/multiplayer/server/InMemoryPlayerStore';
 import { updateMatchSeats } from '@/lib/multiplayer/server/lobby/seatUpdate';
 import {
@@ -55,20 +56,6 @@ interface ISpectateResponse {
 
 interface IErrorResponse {
   readonly error: string;
-}
-
-// =============================================================================
-// Helpers
-// =============================================================================
-
-/** Build the spectator WebSocket URL — same shape as `POST /matches`. */
-function buildWsUrl(req: NextApiRequest, matchId: string): string {
-  const host = req.headers.host ?? 'localhost:3600';
-  const proto =
-    (req.headers['x-forwarded-proto'] as string | undefined) === 'https'
-      ? 'wss'
-      : 'ws';
-  return `${proto}://${host}/api/multiplayer/socket?matchId=${encodeURIComponent(matchId)}`;
 }
 
 // =============================================================================
@@ -101,13 +88,7 @@ async function handler(
   try {
     meta = await store.getMatchMeta(id);
   } catch (e) {
-    if (isMatchNotFound(e)) {
-      res.status(404).json({ error: e.message });
-      return;
-    }
-    res.status(500).json({
-      error: e instanceof Error ? e.message : 'Failed to load match',
-    });
+    sendMatchLoadError(res, e);
     return;
   }
 
@@ -177,11 +158,15 @@ async function handler(
   }
 
   const seat = findSpectatorSeat(result.meta.seats ?? [], auth.playerId);
+  if (!seat) {
+    res.status(500).json({ error: 'Failed to add spectator seat' });
+    return;
+  }
 
   res.status(201).json({
-    slotId: seat?.slotId ?? '',
+    slotId: seat.slotId,
     matchId: id,
-    wsUrl: buildWsUrl(req, id),
+    wsUrl: matchSocketUrl(req, id),
   });
 }
 

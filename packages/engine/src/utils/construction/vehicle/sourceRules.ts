@@ -20,6 +20,7 @@ import {
 import type { VehicleSlotUnit } from './itemSlots';
 
 import { mixedTechnologyErrors } from '../mixedTechnology';
+import { VTOL_MAX_ROTOR_ARMOR } from './armorLimits';
 import { validateVehicleEngine } from './engine';
 import {
   validateCombatVehicleEquipment,
@@ -252,10 +253,11 @@ function vtolRules(
     ),
   );
 
-  // Rotor cannot be armored beyond 2 points
   const rotorArmor = unit.armorByLocation?.[VTOLLocation.ROTOR] || 0;
-  if (rotorArmor > 2) {
-    warnings.push('VTOL rotor armor exceeds typical maximum of 2 points');
+  if (rotorArmor > VTOL_MAX_ROTOR_ARMOR) {
+    warnings.push(
+      `VTOL rotor armor exceeds typical maximum of ${VTOL_MAX_ROTOR_ARMOR} points`,
+    );
   }
 
   return { errors, warnings };

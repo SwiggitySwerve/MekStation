@@ -435,6 +435,27 @@ export function validateTurretEligibility(
   };
 }
 
+/** The error when the mechanism or the declared turret mass cannot be compared. */
+export function unusableTurretMassErrors(
+  turretType: TurretType,
+  currentTurretWeight: number | null,
+  issues: readonly string[],
+): Array<{ ruleId: string; message: string }> {
+  const usable =
+    !issues.length &&
+    (turretType === TurretType.NONE ||
+      currentTurretWeight === null ||
+      isValidWeight(currentTurretWeight));
+  return usable
+    ? []
+    : [
+        {
+          ruleId: 'VAL-VEHICLE-TURRET',
+          message: `Turret mass is incomplete or invalid${issues.length ? `: ${issues.join('; ')}` : ''}`,
+        },
+      ];
+}
+
 /**
  * Validate the 10% turret weight rule for a turret configuration.
  *
@@ -456,19 +477,12 @@ export function validateTurretWeight(
     equipmentWeight,
   });
   const expected = result.weight;
-  if (
-    result.issues.length ||
-    (turretType !== TurretType.NONE &&
-      currentTurretWeight !== null &&
-      !isValidWeight(currentTurretWeight))
-  ) {
-    return [
-      {
-        ruleId: 'VAL-VEHICLE-TURRET',
-        message: `Turret mass is incomplete or invalid${result.issues.length ? `: ${result.issues.join('; ')}` : ''}`,
-      },
-    ];
-  }
+  const unusable = unusableTurretMassErrors(
+    turretType,
+    currentTurretWeight,
+    result.issues,
+  );
+  if (unusable.length) return unusable;
   if (turretType === TurretType.NONE) return errors;
   // MekStation local policy override: compare mechanism tonnage in integer
   // hundredths rather than an ad-hoc 0.001 t epsilon (packages/engine/src/utils/physical/tonnage.ts).

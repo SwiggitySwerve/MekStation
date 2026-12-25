@@ -76,11 +76,8 @@ export function revisionForMatchSequence(sequence: number): number {
  * The sequence the next match event takes, given the highest LIVE
  * sequence the store holds (`null` when it holds none).
  *
- * This is the same off-by-one read from the other end, and naming it
- * here is the point: `DurableMatchStore`'s commit-time check and
- * `InMemoryMatchStore`'s head both computed it inline, so an editor
- * who moved the offset at one site got no signal that the others
- * carry it too.
+ * The same off-by-one read from the other end. Every store calls this, so
+ * the offset has one owner.
  */
 export function nextMatchSequenceAfter(
   lastLiveSequence: number | null,
