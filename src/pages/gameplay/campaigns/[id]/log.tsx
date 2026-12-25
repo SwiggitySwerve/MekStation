@@ -38,7 +38,10 @@ export default function CampaignActivityLogPage(): React.ReactElement {
   const campaignId =
     shell.routeCampaignId ?? (typeof shell.id === 'string' ? shell.id : '');
   const feed = useCampaignActivityFeed(campaignId);
-  const rows = displayRowsFromCampaignActivityFeed(feed);
+  const rows = displayRowsFromCampaignActivityFeed(
+    feed,
+    shell.campaign?.campaignStartDate,
+  );
   const notice = campaignActivityFeedNotice(feed);
   const sourceLabel = feed.source === 'local' ? feed.sourceLabel : undefined;
   const [category, setCategory] = useState<ActivityLogCategory | 'all'>('all');
@@ -136,7 +139,7 @@ export default function CampaignActivityLogPage(): React.ReactElement {
                 <React.Fragment key={entry.id}>
                   {entry.campaignDay !== filtered[index - 1]?.campaignDay && (
                     <LogHeading>
-                      <KindSign kind="date" /> {entry.campaignDay}
+                      <KindSign kind="date" /> {entry.date ?? entry.campaignDay}
                     </LogHeading>
                   )}
                   <CampaignLogRow

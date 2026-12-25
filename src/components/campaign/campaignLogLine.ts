@@ -198,6 +198,15 @@ const WORD_KINDS: readonly (readonly [RegExp, LogKind | undefined, string?])[] =
       'unit',
     ],
     [/(?<=^Daily costs: .* personnel), /, undefined, ''],
+    [/(?<=^Daily costs: .*[(,] ?)salaries (?=\d)/, 'salary'],
+    [/(?<=^Daily costs: .*[(,] ?)maintenance (?=\d)/, 'maintenance'],
+    [/(?<=^Daily costs: .*[(,] ?)loans (?=\d)/, 'loan'],
+    [/(?<=^Daily costs: .*[(,] ?)other bills (?=\d)/, 'finances', 'other'],
+    [
+      /(?<=^Daily costs: .* C-bills), (?=(?:maintenance|loans|other bills) \d)/,
+      undefined,
+      ' ',
+    ],
     [/^Monthly payment (?=\d+ for contract )/, 'date', 'Month'],
     [/(?<=^Monthly payment \d+) for contract /, 'contract'],
     [/^Monthly (?=overhead \()/, 'date', 'Month ·'],
@@ -274,7 +283,10 @@ const WORD_KINDS: readonly (readonly [RegExp, LogKind | undefined, string?])[] =
     // Units, stores and parts.
     [/^Sold /, 'sold'],
     [/^(?:Bought|Purchased) /, 'bought'],
-    [/(?<=^Bought .*), arrives (?=\d)/, 'travel'],
+    [
+      /(?<=^(?:Bought .*|Acquisition successful: .+ \(\d+x\))), arrives (?=\d)/,
+      'travel',
+    ],
     [/^Acquisition (?:successful|failed): (?=.+ \(\d+x\))/, 'bought'],
     [/^Searched for (?=.+ \(\d+x\))/, 'search'],
     [/^(?:Delivery arrived|Delivered): /, 'delivered'],
