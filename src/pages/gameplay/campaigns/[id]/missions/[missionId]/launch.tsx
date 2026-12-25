@@ -349,6 +349,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
             battle={battle}
             campaign={loadedCampaign}
             arrivalOf={arrivalOf}
+            units={readinessProjection.units}
             canLaunch={readinessProjection.canLaunch}
             battleHref={(id) =>
               `/gameplay/campaigns/${encodeURIComponent(loadedCampaign.id)}/missions/${encodeURIComponent(missionKey ?? '')}/launch?battle=${encodeURIComponent(id)}`

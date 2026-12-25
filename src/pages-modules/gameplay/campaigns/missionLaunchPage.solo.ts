@@ -30,6 +30,7 @@ import { buildEncounterDetailHref } from '@/lib/encounters/encounterRouteIdentit
 import { commandRoster } from '@/stores/campaign/campaignForceActions';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
+import { writeIfRoom } from '@/stores/utils/clientSafeStorage';
 import { getAllUnits } from '@/types/campaign/Force';
 
 import type { ILaunchMissionInput } from './missionLaunchPage.launch';
@@ -146,13 +147,13 @@ async function rollReinforcements(
   const forces = terms ? forcesToRoll(terms, sent) : [];
   if (!mission || !battle || forces.length === 0) return [];
   const rolled = withReinforcementRolls(battle, terms, sent);
-  useCampaignRosterStore.getState().applyPilotPatches(
-    evasionFatigue(
-      campaign,
-      forces.filter((force) => rolled.reinforcements?.[force]?.evaded),
-      commandRoster(),
-    ),
+  const tired = evasionFatigue(
+    campaign,
+    forces.filter((force) => rolled.reinforcements?.[force]?.evaded),
+    commandRoster(),
   );
+  // With a full browser storage the save below still keeps both.
+  writeIfRoom(() => useCampaignRosterStore.getState().applyPilotPatches(tired));
   await saveSoloMission(
     campaign,
     withInterceptions(keepReinforcements(mission, rolled), rolled, campaign),
