@@ -16,6 +16,7 @@ import {
   getUnitRepository,
   resetUnitRepository,
 } from '@/services/units/UnitRepository';
+import { TerrainPreset } from '@/types/encounter';
 import { GameEventType } from '@/types/gameplay/GameSessionInterfaces';
 import { defaultSeats, type TeamLayout } from '@/types/multiplayer/Lobby';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionCore';
@@ -267,6 +268,7 @@ it('tells a guest the setup and the unit each seat starts with', async () => {
     buildMatchRoster('2v2', { 'alpha-2': { unitRef: 'locust-lct-1v' } }, 8),
   );
   await openLobby('2v2', 'alpha-1', roster, {
+    terrain: TerrainPreset.HeavyWoods,
     customObjective: 'Reach the bridge',
     optionalRules: ['quirks_off'],
     environmentalConditions: battleConditions({ light: 'night' }),
@@ -287,7 +289,12 @@ it('tells a guest the setup and the unit each seat starts with', async () => {
   expect(setup).toEqual({
     mapRadius: 8,
     goal: 'Custom Objective · 5\u00a0Turns',
-    rules: ['Reach the bridge', 'Use Design Quirks: Off', 'Full Moon, Clear'],
+    rules: [
+      'Heavy Woods Terrain',
+      'Reach the bridge',
+      'Use Design Quirks: Off',
+      'Full Moon, Clear',
+    ],
     units: {
       'alpha-1': ['Atlas AS7-D'],
       'alpha-2': ['Locust LCT-1V'],
