@@ -246,6 +246,7 @@
   "packages/engine/src/engine/__tests__/customCombatRecovery.recordedSnapshot.test.ts",
   "packages/engine/src/engine/__tests__/customUnitCriticalManifest.l006.test.ts",
   "packages/engine/src/engine/__tests__/damageableCover.integration.test.ts",
+  "packages/engine/src/engine/__tests__/deadCrew.scenario.test.ts",
   "packages/engine/src/engine/__tests__/demoBattle.test.ts",
   "packages/engine/src/engine/__tests__/demolitionCharges.test.ts",
   "packages/engine/src/engine/__tests__/ejectionRoll.scenario.test.ts",
