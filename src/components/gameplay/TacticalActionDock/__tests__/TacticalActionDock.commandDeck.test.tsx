@@ -503,3 +503,30 @@ describe('GameplayActionDockSlot', () => {
     expect(screen.getByTestId('concede-button')).toBeInTheDocument();
   });
 });
+
+it('says under the order that a LandAirMech in Fighter Mode only taxis', () => {
+  render(
+    <TacticalActionDock
+      shellMode="combat"
+      ctx={makeCtx({
+        phase: GamePhase.Movement,
+        activeUnitProne: false,
+        activeUnitConversionMode: 'airmek',
+        movementCapability: {
+          walkMP: 15,
+          runMP: 23,
+          jumpMP: 5,
+          unitHeight: 1,
+          unitHeightProfile: { kind: 'lam', standingHeight: 1 },
+        },
+      })}
+      onAction={jest.fn()}
+    />,
+  );
+  expect(
+    screen.getByRole('button', { name: 'Fighter Mode' }),
+  ).toHaveAccessibleDescription('Only taxis: it cannot take off yet');
+  expect(
+    screen.getByRole('button', { name: 'Mek Mode' }),
+  ).not.toHaveAccessibleDescription('Only taxis: it cannot take off yet');
+});

@@ -117,7 +117,12 @@ export function gameUnitsWithAdaptedCombatSeeds(
 
     assertSurvivesAir(unit.name, adapted, conditions);
     const patch = adaptedCombatSeedPatch(unit, adapted);
-    return patch ? { ...unit, ...patch } : unit;
+    const { airSeal } = adapted;
+    return {
+      ...unit,
+      ...patch,
+      ...(conditions?.taintKind && airSeal && { airSeal }),
+    };
   });
 }
 

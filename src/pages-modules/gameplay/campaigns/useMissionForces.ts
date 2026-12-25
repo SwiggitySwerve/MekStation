@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IMissionForceChosenPayload } from '@/types/campaign/CampaignSync';
 
+import { promptsBattlesRead } from '@/components/campaign/coop/useCoopBattles';
 import { promptsRulesRead } from '@/components/campaign/coop/useSharedBattleRules';
 import { connectStoredCampaignSyncTransport } from '@/lib/campaign/coop/campaignSyncTransport';
 import {
@@ -71,6 +72,8 @@ export function useMissionForces(
   readonly unconfirmed: boolean;
   /** Counts the frames after which the shared rules are read again. */
   readonly rulesPrompts: number;
+  /** Counts the frames after which the session's battles are read again. */
+  readonly battlePrompts: number;
   readonly choose: (playerId: string, pick: MissionForcePick) => void;
 } {
   const session = campaign?.coopSession;
@@ -109,6 +112,7 @@ export function useMissionForces(
   const [unconfirmed, setUnconfirmed] = useState(false);
   const [othersUnconfirmed, setOthersUnconfirmed] = useState(false);
   const [rulesPrompts, setRulesPrompts] = useState(0);
+  const [battlePrompts, setBattlePrompts] = useState(0);
 
   const showLocalPick = useCallback((pick: MissionForcePick): void => {
     localPickRef.current = pick;
@@ -209,6 +213,8 @@ export function useMissionForces(
           const offFrame = transport.onFrame((message) => {
             if (promptsRulesRead(message, matchId))
               setRulesPrompts((count) => count + 1);
+            if (promptsBattlesRead(message))
+              setBattlePrompts((count) => count + 1);
             const reason =
               message.kind === 'Error'
                 ? participationRefusalReason(message, matchId)
@@ -338,6 +344,7 @@ export function useMissionForces(
     refusal,
     unconfirmed: unconfirmed || othersUnconfirmed,
     rulesPrompts,
+    battlePrompts,
     choose,
   };
 }

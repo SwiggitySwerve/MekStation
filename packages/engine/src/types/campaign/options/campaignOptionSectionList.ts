@@ -111,6 +111,7 @@ export const CAMPAIGN_OPTION_SECTIONS: readonly IOptionSection[] = [
       { key: 'turnoverCommanderImmune', whenAbsent: false, ...on.leaving },
       { key: 'useHRStrain', whenAbsent: false, ...on.leaving },
       { key: 'useFactionModifiers', whenAbsent: true, ...on.leaving },
+      { key: 'useRecentPromotionModifier', whenAbsent: true, ...on.leaving },
       { key: 'useFatigue', whenAbsent: false },
       { key: 'fatigueRate', ...on.tires },
       { key: 'fatigueLeaveThreshold', whenAbsent: 0, ...on.tires },

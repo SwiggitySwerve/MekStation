@@ -15,11 +15,16 @@ export function largestEnemy(playerUnits: number): number {
   return playerUnits + Math.max(2, Math.floor(playerUnits / 2));
 }
 
+/** Most units an employer sends to one battle (`employerAllies.ts`). */
+export const EMPLOYER_UNIT_LIMIT = 2;
+
 /**
  * Most units one co-op mission match holds, the enemy included: every place
- * taken by a full force, and the largest enemy they can meet with a convoy.
+ * taken by a full force, the employer's units, and the largest enemy the
+ * players can meet with a convoy.
  */
 export const COOP_MISSION_UNIT_LIMIT =
   MISSION_DEPLOY_LIMIT * COOP_FORCE_UNIT_LIMIT +
+  EMPLOYER_UNIT_LIMIT +
   largestEnemy(MISSION_DEPLOY_LIMIT * COOP_FORCE_UNIT_LIMIT) +
   CONVOY_SIZE;

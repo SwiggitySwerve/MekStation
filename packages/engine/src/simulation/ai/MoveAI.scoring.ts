@@ -129,7 +129,7 @@ export function weaponBearingShares(unit: IAIUnitState): IBearingShares {
 
 export function scoreMove(move: IMove, ctx: IScoreMoveContext): number {
   return (
-    scoreDestination(move, ctx) + scoreFacing(move, ctx) - (move.wallCost ?? 0)
+    scoreDestination(move, ctx) + scoreFacing(move, ctx) - (move.wayCost ?? 0)
   );
 }
 
