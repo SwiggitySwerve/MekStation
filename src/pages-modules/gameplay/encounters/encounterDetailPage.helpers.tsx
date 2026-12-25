@@ -85,16 +85,17 @@ export function EncounterDetailHeaderActions({
         gameSessionId={hasReplay ? gameSessionId : undefined}
       />
 
-      <Button
-        variant="secondary"
-        onClick={onCopy}
-        data-testid="copy-encounter-btn"
-      >
-        Copy Encounter
-      </Button>
-
       {!isBattleLocked && (
         <>
+          <Button
+            variant="primary"
+            disabled={!canLaunch}
+            onClick={onLaunch}
+            aria-describedby={notReady ? reasonId : undefined}
+            data-testid="launch-encounter-btn"
+          >
+            Launch Battle
+          </Button>
           <Button
             variant="secondary"
             disabled={!canLaunch || isPreparingBattle}
@@ -105,21 +106,21 @@ export function EncounterDetailHeaderActions({
           >
             {isPreparingBattle ? 'Preparing...' : 'Quick Resolve'}
           </Button>
-          <Button
-            variant="primary"
-            disabled={!canLaunch}
-            onClick={onLaunch}
-            aria-describedby={notReady ? reasonId : undefined}
-            data-testid="launch-encounter-btn"
-          >
-            Launch Battle
-          </Button>
-          {notReady && (
-            <p id={reasonId} className="text-text-theme-secondary text-sm">
-              Finish the setup below first.
-            </p>
-          )}
         </>
+      )}
+
+      <Button
+        variant="secondary"
+        onClick={onCopy}
+        data-testid="copy-encounter-btn"
+      >
+        Copy Encounter
+      </Button>
+
+      {notReady && (
+        <p id={reasonId} className="text-text-theme-secondary text-sm">
+          Finish the setup below first.
+        </p>
       )}
     </div>
   );

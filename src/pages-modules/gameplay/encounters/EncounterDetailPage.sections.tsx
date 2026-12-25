@@ -26,6 +26,7 @@ import {
 import { victoryConditionLabel } from '@/lib/encounters/victoryConditionLabel';
 import { settingLabel } from '@/pages-modules/gameplay/encounters/settingLabel';
 import { victoryDecidedByNote } from '@/types/encounter';
+import { encounterForceName } from '@/utils/encounterForceName';
 import { plural } from '@/utils/formatting/plural';
 
 export function EncounterDetailLoadingState(): React.ReactElement {
@@ -171,7 +172,7 @@ export function EncounterForcesCard({
               className="text-text-theme-primary font-medium"
               data-testid="player-force-name"
             >
-              {encounter.playerForce.forceName || 'Selected'}
+              {encounterForceName(encounter, 'player') || 'Selected'}
             </div>
             <div
               className="text-text-theme-muted mt-1 text-sm"
@@ -214,7 +215,7 @@ export function EncounterForcesCard({
               className="text-text-theme-primary font-medium"
               data-testid="opponent-force-name"
             >
-              {encounter.opponentForce.forceName || 'Selected'}
+              {encounterForceName(encounter, 'opponent') || 'Selected'}
             </div>
             <div
               className="text-text-theme-muted mt-1 text-sm"
