@@ -8,7 +8,10 @@
  * Side-torso crit slots come from the engine definition (0 for std, 3 for IS XL, etc.).
  */
 
-import { EngineType } from '@/types/construction/EngineType';
+import {
+  EngineType,
+  getEngineSideTorsoSlots,
+} from '@/types/construction/EngineType';
 
 import {
   calculateEngineRating,
@@ -17,9 +20,6 @@ import {
   calculateWalkMP,
   getBaseEngineWeight,
   getEngineCTSlots,
-  getEngineSideTorsoSlots,
-  isFusionEngine,
-  validateEngineForTonnage,
   validateEngineRating,
 } from '../engineCalculations';
 
@@ -166,38 +166,6 @@ describe('calculateIntegralHeatSinks (floor(rating/25) for fusion)', () => {
   });
 });
 
-describe('validateEngineForTonnage', () => {
-  it('flags engine too small (walk < 1)', () => {
-    // 100 t with rating 50 → walkMP 0 → invalid
-    const r = validateEngineForTonnage(50, 100);
-    expect(r.isValid).toBe(false);
-  });
-
-  it('flags engine too large (walk > 20)', () => {
-    // 5 t with rating 500 → walkMP = floor(500/5) = 100 → invalid
-    const r = validateEngineForTonnage(500, 5);
-    expect(r.isValid).toBe(false);
-    expect(r.errors.some((e) => /too high/.test(e))).toBe(true);
-  });
-
-  it('passes for legal engine/tonnage combinations', () => {
-    expect(validateEngineForTonnage(200, 50).isValid).toBe(true);
-  });
-});
-
-describe('isFusionEngine', () => {
-  it('returns true for fusion family', () => {
-    expect(isFusionEngine(EngineType.STANDARD)).toBe(true);
-    expect(isFusionEngine(EngineType.XL_IS)).toBe(true);
-  });
-
-  it('returns false for ICE / fuel cell / fission', () => {
-    expect(isFusionEngine(EngineType.ICE)).toBe(false);
-    expect(isFusionEngine(EngineType.FUEL_CELL)).toBe(false);
-    expect(isFusionEngine(EngineType.FISSION)).toBe(false);
-  });
-});
-
 describe('engine table rows and fallbacks', () => {
   it.each([
     [10, 0.5],
@@ -213,9 +181,5 @@ describe('engine table rows and fallbacks', () => {
     const unknown = 'INVALID' as unknown as EngineType;
     expect(calculateEngineWeight(250, unknown)).toBe(getBaseEngineWeight(250));
     expect(getEngineCTSlots(250, unknown)).toBe(6);
-  });
-
-  it('passes rating errors on to the tonnage check', () => {
-    expect(validateEngineForTonnage(503, 50).isValid).toBe(false);
   });
 });

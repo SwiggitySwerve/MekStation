@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { withBrowserDiagnostics } from './helpers';
+import { withBrowserDiagnostics } from './helpers/browserDiagnostics';
 import { expectNoHorizontalOverflow } from './helpers/layout';
 
 interface StepperMetrics {

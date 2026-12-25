@@ -124,9 +124,7 @@ export function VolleyResolver({
             <button
               type="button"
               disabled={!fireEnabled}
-              onClick={() => {
-                if (fireEnabled) onFire();
-              }}
+              onClick={onFire}
               data-testid="volley-fire-button"
               data-primary-action="true"
               aria-disabled={!fireEnabled}

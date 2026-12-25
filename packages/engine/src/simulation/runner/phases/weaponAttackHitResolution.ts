@@ -11,12 +11,14 @@ import type {
   CalledShot,
 } from '@/types/gameplay/CombatLocationTypes';
 import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
+import type { UnitDestroyedCause } from '@/types/gameplay/UnitDestroyedCause';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
 import type { ILOSDamageableCoverProvider } from '@/utils/gameplay/lineOfSight';
 
 import { GamePhase } from '@/types/gameplay';
 import { atmRound } from '@/utils/gameplay/ammoTracking/state';
 import { armorPiercingCriticalModifier } from '@/utils/gameplay/armorPiercing';
+import { buildDefaultComponentDamageState } from '@/utils/gameplay/componentDamage';
 import {
   checkTACTrigger,
   processTAC,
@@ -33,7 +35,6 @@ import { withImpHits } from '@/utils/gameplay/damage/improvedMagneticPulse';
 import { resolveNeuralFeedback } from '@/utils/gameplay/damage/neuralFeedback';
 import { weaponHitKind } from '@/utils/gameplay/damage/specialArmor';
 import { hitEffect, withTargetHeat } from '@/utils/gameplay/damage/targetHeat';
-import { buildDefaultComponentDamageState } from '@/utils/gameplay/gameSessionAttackResolutionHelpers';
 import {
   determineCalledHitLocation,
   determineHitLocation,
@@ -59,7 +60,6 @@ import {
 import { shelterRunnerBlows } from './weaponAttackDamageableCover';
 import { emitCritEvents, toFiringArc } from './weaponAttackHelpers';
 import {
-  type DestructionCause,
   applyDamageThresholdPSR,
   consumeWeaponAmmo,
   emitDamageChainEvents,
@@ -594,7 +594,7 @@ export function resolveWeaponHit(options: {
   // LocationDestroyed → TransferDamage) and BEFORE the `UnitDestroyed`
   // event emitted below.
   let critUnitDestroyed = false;
-  let critDestructionCause: DestructionCause | undefined = undefined;
+  let critDestructionCause: UnitDestroyedCause | undefined = undefined;
   if (damageResultForCriticals.criticalEvents) {
     const emitted = emitCritEvents({
       events,

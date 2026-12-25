@@ -38,11 +38,6 @@ import {
   type BattleArmorWeightClassCode,
 } from './weightClass';
 
-export {
-  computeBattleArmorStructureWeightTons,
-  computeBattleArmorTurretWeightTons,
-};
-
 /** Structural parsed-BLK input satisfied directly by `IBlkDocument`. */
 export type BattleArmorBlkSource = Pick<
   IBlkDocument,
@@ -89,7 +84,6 @@ export interface ParsedBAHeader {
   readonly modularTurret: boolean;
   readonly turretGap?: string;
   readonly miscTurretWeight?: number;
-  readonly miscTurretGap?: string;
 }
 
 export type BAHeaderParseResult =
@@ -365,7 +359,6 @@ export function parseBattleArmorBlkHeader(
           turret.modularTurret,
         )
       : undefined;
-  const miscTurretGap = turret.gap;
 
   return {
     ok: true,
@@ -394,7 +387,6 @@ export function parseBattleArmorBlkHeader(
       modularTurret: turret.modularTurret,
       turretGap: turret.gap,
       miscTurretWeight,
-      miscTurretGap,
     },
   };
 }

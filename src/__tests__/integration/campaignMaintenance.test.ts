@@ -24,9 +24,9 @@ import {
   deserializeCampaignBody,
   serializeCampaign,
 } from '@/lib/campaign/persistence/serializeCampaign';
-import { isBeyondRepair } from '@/lib/campaign/repair/beyondRepair';
 import { buildTicketsFromUnitState } from '@/lib/campaign/repair/repairQueueBuilder';
 import { completeRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
+import { isBeyondRepair } from '@/lib/finances/beyondRepair';
 import {
   resetCampaignStore,
   useCampaignStore as campaignStore,
@@ -63,6 +63,8 @@ function seed(
     .addForce({ ...root, unitIds: [...unitIds] });
   store.getState().updateCampaign({
     currentDate: DAY,
+    // The same dice in every run.
+    rngSeed: 1,
     forces: new Map([[root.id, { ...root, unitIds: [...unitIds] }]]),
     options: {
       ...live().options,

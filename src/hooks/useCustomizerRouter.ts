@@ -6,7 +6,7 @@
  *
  * URL Structure:
  * - /customizer - Main customizer (redirects to active unit or shows empty state)
- * - /customizer/[unitId] - Specific unit (defaults to structure tab)
+ * - /customizer/[unitId] - Specific unit (its last tab, or `openingTab`)
  * - /customizer/[unitId]/[tabId] - Specific unit and tab
  */
 
@@ -15,6 +15,7 @@ import type { ParsedUrlQuery } from 'querystring';
 import { useRouter } from 'next/router';
 import { useCallback, useMemo } from 'react';
 
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { logger } from '@/utils/logger';
 import { isValidUUID } from '@/utils/uuid';
 
@@ -22,9 +23,7 @@ import { isValidUUID } from '@/utils/uuid';
 // Types
 // =============================================================================
 
-/**
- * Valid customizer tab identifiers
- */
+/** The tabs of the 'Mech editor. */
 export type CustomizerTabId =
   | 'overview'
   | 'structure'
@@ -35,9 +34,31 @@ export type CustomizerTabId =
   | 'fluff'
   | 'preview';
 
-/**
- * All valid tab IDs for validation
- */
+/** The tabs only the editors of the other unit families have. */
+const FAMILY_TAB_IDS = [
+  'turret',
+  'velocity',
+  'bombs',
+  'chassis',
+  'squad',
+  'manipulators',
+  'modularWeapons',
+  'apWeapons',
+  'jumpUMU',
+  'platoon',
+  'primaryWeapon',
+  'secondaryWeapons',
+  'fieldGuns',
+  'specialization',
+  'mainGun',
+] as const;
+
+/** Every tab a customizer address can name. */
+export type CustomizerRouteTabId =
+  | CustomizerTabId
+  | (typeof FAMILY_TAB_IDS)[number];
+
+/** The 'Mech editor's tabs. */
 export const VALID_TAB_IDS: readonly CustomizerTabId[] = [
   'overview',
   'structure',
@@ -54,6 +75,25 @@ export const VALID_TAB_IDS: readonly CustomizerTabId[] = [
  */
 export const DEFAULT_TAB: CustomizerTabId = 'structure';
 
+/** The tab a newly opened unit starts on. */
+export function openingTab(
+  unitType: UnitType | undefined,
+): CustomizerRouteTabId {
+  switch (unitType) {
+    case UnitType.BATTLE_ARMOR:
+      return 'chassis';
+    case UnitType.INFANTRY:
+      return 'platoon';
+    case UnitType.DROPSHIP:
+    case UnitType.JUMPSHIP:
+    case UnitType.WARSHIP:
+    case UnitType.SPACE_STATION:
+      return 'overview';
+    default:
+      return DEFAULT_TAB;
+  }
+}
+
 type CustomizerRouteQuery = ParsedUrlQuery | undefined;
 
 /**
@@ -63,7 +103,7 @@ export interface CustomizerRouteParams {
   /** Unit UUID from URL */
   unitId: string | null;
   /** Tab ID from URL */
-  tabId: CustomizerTabId;
+  tabId: CustomizerRouteTabId;
   /** Whether the URL explicitly supplied a valid tab segment */
   hasExplicitTab: boolean;
   /** Whether the route is valid */
@@ -85,11 +125,11 @@ export interface CustomizerRouteParams {
  */
 export interface CustomizerRouterActions {
   /** Navigate to a specific unit */
-  navigateToUnit: (unitId: string, tabId?: CustomizerTabId) => void;
+  navigateToUnit: (unitId: string, tabId?: CustomizerRouteTabId) => void;
   /** Navigate to the customizer index */
   navigateToIndex: () => void;
   /** Update URL without navigation (for syncing state) */
-  syncUrl: (unitId: string, tabId: CustomizerTabId) => void;
+  syncUrl: (unitId: string, tabId: CustomizerRouteTabId) => void;
 }
 
 /**
@@ -103,16 +143,23 @@ export interface CustomizerRouterResult
 // =============================================================================
 
 /**
- * Check if a string is a valid tab ID
+ * Check if a string is a tab ID of any unit family's editor
  */
-export function isValidTabId(id: string): id is CustomizerTabId {
-  return VALID_TAB_IDS.includes(id as CustomizerTabId);
+export function isValidTabId(id: string): id is CustomizerRouteTabId {
+  return isMechTabId(id) || (FAMILY_TAB_IDS as readonly string[]).includes(id);
+}
+
+/** Check if a string is a tab ID of the 'Mech editor. */
+export function isMechTabId(id: string): id is CustomizerTabId {
+  return (VALID_TAB_IDS as readonly string[]).includes(id);
 }
 
 /**
  * Parse and validate tab ID from route
  */
-function parseTabId(rawTabId: string | string[] | undefined): CustomizerTabId {
+function parseTabId(
+  rawTabId: string | string[] | undefined,
+): CustomizerRouteTabId {
   if (!rawTabId) return DEFAULT_TAB;
 
   const tabId = Array.isArray(rawTabId) ? rawTabId[0] : rawTabId;
@@ -266,7 +313,7 @@ export function useCustomizerRouter(): CustomizerRouterResult {
   // ==========================================================================
 
   const navigateToUnit = useCallback(
-    (unitId: string, tabId: CustomizerTabId = DEFAULT_TAB) => {
+    (unitId: string, tabId: CustomizerRouteTabId = DEFAULT_TAB) => {
       if (!isValidUUID(unitId)) {
         logger.warn('navigateToUnit: Invalid unit ID', unitId);
         return;
@@ -286,7 +333,7 @@ export function useCustomizerRouter(): CustomizerRouterResult {
   }, [router]);
 
   const syncUrl = useCallback(
-    (unitId: string, tabId: CustomizerTabId) => {
+    (unitId: string, tabId: CustomizerRouteTabId) => {
       if (!isValidUUID(unitId) || !isValidTabId(tabId)) {
         return;
       }
@@ -321,7 +368,7 @@ export function useCustomizerRouter(): CustomizerRouterResult {
  */
 export function buildCustomizerUrl(
   unitId: string,
-  tabId?: CustomizerTabId,
+  tabId?: CustomizerRouteTabId,
   query?: CustomizerRouteQuery,
 ): string {
   if (tabId && isValidTabId(tabId)) {

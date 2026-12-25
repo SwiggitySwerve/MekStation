@@ -62,7 +62,6 @@
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
-import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IMatchJournalEnvelope } from '@/lib/multiplayer/server/MatchStreamJournalMirror';
 import type { IGmAuthorityContext } from '@/types/interventions';
 
@@ -72,6 +71,7 @@ import {
   isPreviewBody,
   readEffectiveRevision,
   refused,
+  refuseReplacementEvents,
   statusForRefusal,
   viewerIdsFor,
 } from '@/api-routes/rewindPreviewRouteSupport';
@@ -101,6 +101,10 @@ import {
 } from '@/lib/multiplayer/server/history/GmCombatRewindPreview';
 import { GmPrivatePreviewRecordWriter } from '@/lib/multiplayer/server/history/GmPrivatePreviewRecordWriter';
 import { matchJournalBranchSegmentReader } from '@/lib/multiplayer/server/history/matchJournalBranchSegmentReader';
+import {
+  isMatchNotFound,
+  type IMatchMeta,
+} from '@/lib/multiplayer/server/IMatchStore';
 import { combatViewerProbe } from '@/lib/multiplayer/server/projection/combatViewerProbe';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { nowIso } from '@/types/multiplayer/Protocol';
@@ -131,20 +135,7 @@ export default async function handler(
   }
 
   const body = req.body as unknown;
-  // Refused, never stripped: a client that sent replacement events and
-  // got a preview back would believe they had been previewed.
-  if (
-    typeof body === 'object' &&
-    body !== null &&
-    'replacementEvents' in body
-  ) {
-    res.status(400).json({
-      error:
-        'this rewind truncates history; replacement events are not accepted',
-      reason: 'replacement-events-unsupported',
-    });
-    return;
-  }
+  if (refuseReplacementEvents(body, res)) return;
   if (!isPreviewBody(body)) {
     res.status(400).json({ error: 'missing or invalid request body' });
     return;
@@ -163,7 +154,8 @@ export default async function handler(
     let meta: IMatchMeta;
     try {
       meta = await store.getMatchMeta(matchId);
-    } catch {
+    } catch (error) {
+      if (!isMatchNotFound(error)) throw error;
       res.status(404).json({ error: 'unknown match', reason: 'unknown-match' });
       return;
     }

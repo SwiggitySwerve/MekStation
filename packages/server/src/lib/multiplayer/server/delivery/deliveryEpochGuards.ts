@@ -10,9 +10,9 @@ import { randomBytes } from 'node:crypto';
 
 import type { IAuthorizedViewer } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 
+import { isNonempty } from '@/lib/events/audit/actionAuditGuards';
 import { isAuthorizedViewer } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 import {
-  DELIVERY_EPOCH_ID_PATTERN,
   DELIVERY_EPOCH_MESSAGES,
   DELIVERY_EPOCH_STALE_MESSAGE,
   DeliveryEpochError,
@@ -58,16 +58,6 @@ export interface IDeliveryEpochTuple {
 
 const MAX_SEQUENCE_ALLOC_ATTEMPTS = 8;
 const MAX_EPOCH_ID_ATTEMPTS = 5;
-
-/** True when a string has non-whitespace content. */
-export function isNonempty(value: string): boolean {
-  return value.trim().length > 0;
-}
-
-/** True when value is a 32-char lowercase hex opaque epoch id. */
-export function isOpaqueEpochId(value: string): boolean {
-  return DELIVERY_EPOCH_ID_PATTERN.test(value);
-}
 
 /**
  * True when the unique failure is the (epoch, identity) mapping key.

@@ -20,8 +20,9 @@ import {
   isInfernoBin,
 } from '../ammoTracking/state';
 import { missileRackSize } from '../clusterWeapons/missileRack';
-import { isDropShipUnit } from '../lineOfSight.terrain';
+import { hasPlaytest3Rule } from '../optionalRuleKeys';
 import { isMissileWeapon } from '../specialWeaponMechanics/missileMechanics';
+import { isDropShipUnit } from '../unitFootprint';
 import { weaponTypeText } from '../weaponTypeText';
 import {
   averagePlasmaDamage,
@@ -32,8 +33,6 @@ import {
 import { absorbWithArmor, hitKindArmorFor } from './specialArmor';
 
 const EXTERNAL_HEAT_CAP_PER_TURN = 15;
-
-const PLAYTEST_3 = /^playtest[_-]?3$/i;
 
 interface IHeatShot {
   readonly weaponId: string;
@@ -224,7 +223,7 @@ export function hitEffect(
             heat,
             armorType,
             isMissileWeapon(shot.weaponName),
-            optionalRules?.some((rule) => PLAYTEST_3.test(rule)) ?? false,
+            hasPlaytest3Rule(optionalRules),
           )
         : heat,
   };

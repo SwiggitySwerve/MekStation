@@ -1,9 +1,9 @@
 import type { StateCreator, StoreApi } from 'zustand';
 
-import type { DayReport } from '@/lib/campaign/dayAdvancement';
+import type { DayReport } from '@/lib/campaign/dayReportTypes';
 import type { ICampaignCacheKey } from '@/lib/campaign/persistence/campaignCacheKey';
 import type { IPendingWrite } from '@/lib/campaign/persistence/campaignPendingWrite';
-import type { IStarmapTravelPreview } from '@/lib/starmap/starmapTravelPreview';
+import type { IStarmapTravelPreview } from '@/lib/starmap/starmapTravelTypes';
 import type { IActivityLogEntry } from '@/types/campaign/ActivityLog';
 import type { ICampaign, ICampaignOptions } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
@@ -183,12 +183,13 @@ export interface CampaignActions {
   getOutcomeApplyErrors: () => Readonly<Record<string, string>>;
   retryOutcomeApplication: (matchId: string) => MaybePromise<boolean>;
   /**
-   * Append an activity log entry, evicting the oldest entry when the
+   * Append activity log entries in order and in one store write, which puts
+   * the whole campaign into browser storage. Evicts the oldest entry when the
    * cap (`ACTIVITY_LOG_MAX_ENTRIES`) would be exceeded. FIFO,
    * last-write-wins on id collisions
    * (`add-campaign-command-center` Wave 6.1.B, task 1.2).
    */
-  appendActivityLogEntry: (entry: IActivityLogEntry) => void;
+  appendActivityLogEntry: (...entries: IActivityLogEntry[]) => void;
   /**
    * Preview campaign travel to a different star system.
    *

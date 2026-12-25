@@ -14,17 +14,15 @@ it('offers no hexes to a unit that turns while prone', () => {
       movementType: MovementType.Walk,
     },
   ];
+  const resolveMovementHover = () => ({
+    movementRange,
+    hoverMovementInfo: movementRange[0],
+    highlightPath: [{ q: 1, r: 0 }],
+    hoverMpCost: 3,
+    hoverUnreachable: true,
+  });
   const { result } = renderHook(() =>
-    useGameplayLayoutHover({
-      resolveMovementHover: undefined,
-      hoveredHex: null,
-      onHexHover: undefined,
-      movementRange,
-      hoverMovementInfo: movementRange[0],
-      highlightPath: [{ q: 1, r: 0 }],
-      hoverMpCost: 3,
-      hoverUnreachable: true,
-    }),
+    useGameplayLayoutHover(resolveMovementHover),
   );
   expect(result.current.movementRange).toHaveLength(1);
   act(() => useGameplayStore.getState().addPostureAction('TURN_PRONE', 0));

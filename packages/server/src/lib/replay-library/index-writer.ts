@@ -19,8 +19,6 @@
  *     module-level `Map` keyed by absolute path. Cross-process safety is
  *     out of scope — the swarm runner and quick-game persistence both run
  *     in the same Node process.
- *
- * PR 2 is Node-only; PR 5 will introduce env-aware abstraction for browser builds.
  */
 
 import { randomBytes } from 'node:crypto';
@@ -99,11 +97,6 @@ async function runSerialized<T>(
     return await task();
   } finally {
     release?.();
-    // If we are the current tail, clear the slot so the map does not grow
-    // unbounded on long-running processes.
-    if (writeQueues.get(key) === previous.then(() => next)) {
-      writeQueues.delete(key);
-    }
   }
 }
 

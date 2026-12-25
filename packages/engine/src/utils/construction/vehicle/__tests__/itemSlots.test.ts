@@ -8,12 +8,12 @@ import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { projectEditorVehicleSourceRuleInput } from '../editorSourceRules';
+import { validateSupportVehicleEquipment } from '../equipmentValidation';
 import {
   combatVehicleSlotErrors,
   supportVehicleSlotErrors,
   type VehicleSlotUnit,
 } from '../itemSlots';
-import { validateSupportVehicleEquipment } from '../vehicleValidation';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
   readJsonFile: async (file: string) =>

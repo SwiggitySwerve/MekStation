@@ -23,6 +23,7 @@ export {
   calculateHullDownModifier,
   calculateEnhancedImagingTerrainModifier,
   calculateInterveningTerrainModifier,
+  calculateStrafingTerrainModifier,
   calculateTargetTerrainModifier,
   calculateTargetTerrainModifierFromHex,
   targetHeights,
@@ -56,9 +57,4 @@ export {
 } from './stateHydration';
 export { calculateToHitWithC3 } from './c3';
 
-export {
-  buildToHitForecast,
-  getTwoD6HitProbability,
-  TWO_D6_HIT_PROBABILITY,
-  type IForecastInput,
-} from './forecast';
+export { getTwoD6HitProbability } from './forecast';

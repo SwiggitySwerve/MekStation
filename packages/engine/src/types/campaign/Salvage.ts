@@ -2,9 +2,8 @@
  * Salvage Types
  *
  * Salvage = the right to recover battlefield equipment after a contract
- * battle. Phase 3 Wave 3 (`add-salvage-rules-engine`) introduces the
- * canonical post-battle data shapes used by the salvage engine and the
- * day-pipeline `salvageProcessor`.
+ * battle. These are the post-battle data shapes used by the salvage engine
+ * and the day-pipeline `salvageProcessor`.
  *
  * Reading order:
  *
@@ -50,7 +49,7 @@ export enum DamageLevel {
  *   converted into inventory by the processor.
  * - `accepted` — the player took this part and it went into stores. Whole
  *   units stay `awarded`; force or roster membership shows they were taken.
- * - `declined` — candidate has been deliberately skipped (Wave 4 UI).
+ * - `declined` — candidate has been deliberately skipped.
  */
 export type SalvageStatus =
   | 'pending'
@@ -108,8 +107,8 @@ export const RECOVERY_PERCENTAGE_BY_DAMAGE: Readonly<
 
 /**
  * Canonical Campaign Ops C-Bills-per-ton repair cost factor by damage
- * level. These are MVP placeholders sized so unit tests have stable
- * arithmetic; Wave 4 / repair pipeline will tune to canon tables.
+ * level. These are placeholders sized so unit tests have stable
+ * arithmetic, not the values of the canon tables.
  */
 export const REPAIR_COST_PER_TON_BY_DAMAGE: Readonly<
   Record<DamageLevel, number>

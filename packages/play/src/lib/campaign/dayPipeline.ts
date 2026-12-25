@@ -22,10 +22,6 @@ import { logger } from '@/utils/logger';
 
 import { nextCampaignDay } from './campaignCalendar';
 
-// =============================================================================
-// Pipeline Phase Enum
-// =============================================================================
-
 /**
  * Phases for day advancement processing.
  *
@@ -61,10 +57,6 @@ export enum DayPhase {
   CLEANUP = 900,
 }
 
-// =============================================================================
-// Pipeline Event Types
-// =============================================================================
-
 export type { IDayEvent };
 
 /** The event type the day report lists under Personnel News. */
@@ -83,10 +75,6 @@ export function personnelNews(
     data: { ...data, personId },
   };
 }
-
-// =============================================================================
-// Processor Interface
-// =============================================================================
 
 /**
  * Result returned by a single day processor.
@@ -136,10 +124,6 @@ export interface IDayProcessor {
    */
   process(campaign: ICampaign, date: Date): IDayProcessorResult;
 }
-
-// =============================================================================
-// Pipeline Result
-// =============================================================================
 
 /**
  * The processor that threw during a day, and what it threw.
@@ -191,10 +175,6 @@ export function describeDayProcessorFailure(
       : String(failure.error);
   return `day processor "${failure.processorId}" (${failure.displayName}) failed: ${reason}`;
 }
-
-// =============================================================================
-// Pipeline Registry
-// =============================================================================
 
 /**
  * Registry and orchestrator for day processors.
@@ -337,10 +317,6 @@ export class DayPipelineRegistry {
   };
 }
 
-// =============================================================================
-// Singleton Instance
-// =============================================================================
-
 const pipelineRegistry = createSingleton(() => new DayPipelineRegistry());
 
 /**
@@ -356,10 +332,6 @@ export function getDayPipeline(): DayPipelineRegistry {
 export function _resetDayPipeline(): void {
   pipelineRegistry.reset();
 }
-
-// =============================================================================
-// Day-Event Accumulator Access
-// =============================================================================
 
 /**
  * Read the events produced earlier in the same day's pipeline run.
@@ -381,10 +353,6 @@ export function getDayEventsSoFar(campaign: ICampaign): readonly IDayEvent[] {
   };
   return transient._dayEventsSoFar ?? [];
 }
-
-// =============================================================================
-// Date Helper Functions
-// =============================================================================
 
 /**
  * Check if a date is the first day of the month.

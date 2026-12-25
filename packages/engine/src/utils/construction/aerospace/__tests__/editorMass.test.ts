@@ -71,13 +71,11 @@ describe('computeAerospaceEditorMass', () => {
       expect(result.remaining).toBe(0);
     });
 
-    it('preserves source-only VSTOL on ConventionalFighter when supplied', () => {
+    it('charges the VSTOL gear of a ConventionalFighter', () => {
       const { state } = loadCatalogAerospaceState(
         'Bluehawk Combat Support Fighter MSF-42.json',
       );
-      const result = computeAerospaceEditorMass(state, {
-        sourceOnly: { vstol: true },
-      });
+      const result = computeAerospaceEditorMass({ ...state, vstol: true });
 
       expect(result.available).toBe(true);
       if (!result.available) return;

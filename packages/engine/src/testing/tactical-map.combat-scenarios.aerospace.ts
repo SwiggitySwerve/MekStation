@@ -4,11 +4,10 @@ import type { IGameState, IUnitGameState, IUnitToken } from '@/types/gameplay';
 import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
 import { Facing, GameSide } from '@/types/gameplay';
 import { createAerospaceCombatState } from '@/utils/gameplay/aerospace/state';
-import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
 import { entryAt } from '@/utils/indexed';
 
+import { tacticalMapCombatProjection } from './tactical-map.arc-scenario-helpers';
 import {
-  requireCombatProjection,
   tacticalMapCombatSession,
   tacticalMapOutOfRangeAttacker,
   tacticalMapOutOfRangeGrid,
@@ -93,28 +92,17 @@ export const tacticalMapAirborneAerospaceMinimumRangeCombatState: IGameState = {
 };
 
 export const tacticalMapAirborneAerospaceMinimumRangeCombatProjection =
-  requireCombatProjection(
-    deriveCombatRangeHexes({
-      attacker: tacticalMapOutOfRangeAttacker,
-      targetUnitId: tacticalMapAirborneAerospaceMinimumRangeTargetId,
-      hexes: Array.from(
-        tacticalMapOutOfRangeGrid.hexes.values(),
-        (hex) => hex.coord,
-      ),
-      grid: tacticalMapOutOfRangeGrid,
-      tokens: tacticalMapAirborneAerospaceMinimumRangeTokens,
-      weapons: tacticalMapSelectedWeapons(
-        tacticalMapAirborneAerospaceMinimumRangeSelectedWeaponIds,
-      ),
-      combatState: tacticalMapAirborneAerospaceMinimumRangeCombatState,
-    }).find(
-      (projection) =>
-        projection.hex.q ===
-          tacticalMapAirborneAerospaceMinimumRangeTargetHex.q &&
-        projection.hex.r ===
-          tacticalMapAirborneAerospaceMinimumRangeTargetHex.r,
+  tacticalMapCombatProjection({
+    attacker: tacticalMapOutOfRangeAttacker,
+    targetUnitId: tacticalMapAirborneAerospaceMinimumRangeTargetId,
+    targetHex: tacticalMapAirborneAerospaceMinimumRangeTargetHex,
+    grid: tacticalMapOutOfRangeGrid,
+    tokens: tacticalMapAirborneAerospaceMinimumRangeTokens,
+    weapons: tacticalMapSelectedWeapons(
+      tacticalMapAirborneAerospaceMinimumRangeSelectedWeaponIds,
     ),
-  );
+    combatState: tacticalMapAirborneAerospaceMinimumRangeCombatState,
+  });
 
 const tacticalMapAirborneAerospaceIndirectWeapons = tacticalMapSelectedWeapons(
   tacticalMapAirborneAerospaceIndirectSelectedWeaponIds,
@@ -131,26 +119,15 @@ export const tacticalMapAirborneAerospaceIndirectUnitWeapons: typeof tacticalMap
   };
 
 export const tacticalMapAirborneAerospaceIndirectCombatProjection =
-  requireCombatProjection(
-    deriveCombatRangeHexes({
-      attacker: tacticalMapOutOfRangeAttacker,
-      targetUnitId: tacticalMapAirborneAerospaceMinimumRangeTargetId,
-      hexes: Array.from(
-        tacticalMapOutOfRangeGrid.hexes.values(),
-        (hex) => hex.coord,
-      ),
-      grid: tacticalMapOutOfRangeGrid,
-      tokens: tacticalMapAirborneAerospaceMinimumRangeTokens,
-      weapons: tacticalMapAirborneAerospaceIndirectWeapons,
-      combatState: tacticalMapAirborneAerospaceMinimumRangeCombatState,
-    }).find(
-      (projection) =>
-        projection.hex.q ===
-          tacticalMapAirborneAerospaceMinimumRangeTargetHex.q &&
-        projection.hex.r ===
-          tacticalMapAirborneAerospaceMinimumRangeTargetHex.r,
-    ),
-  );
+  tacticalMapCombatProjection({
+    attacker: tacticalMapOutOfRangeAttacker,
+    targetUnitId: tacticalMapAirborneAerospaceMinimumRangeTargetId,
+    targetHex: tacticalMapAirborneAerospaceMinimumRangeTargetHex,
+    grid: tacticalMapOutOfRangeGrid,
+    tokens: tacticalMapAirborneAerospaceMinimumRangeTokens,
+    weapons: tacticalMapAirborneAerospaceIndirectWeapons,
+    combatState: tacticalMapAirborneAerospaceMinimumRangeCombatState,
+  });
 
 export function tacticalMapAirborneAerospaceMinimumRangeCommitInput(): IApplyAttackInput {
   return {

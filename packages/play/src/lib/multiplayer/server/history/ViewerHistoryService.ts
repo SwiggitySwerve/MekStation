@@ -1,14 +1,14 @@
 /**
- * Viewer history, timeline, and export application service
+ * Viewer timeline and export application service
  * (authority-audit PR 9, design D2/D4/D5).
  *
  * Server application functions later HTTP routes will call. This module
  * does not register routes. Every public entrypoint:
- *   1. Calls authorizeHumanAction (fresh resolve, kinds history-read /
- *      timeline / export).
+ *   1. Calls authorizeHumanAction (fresh resolve, kinds timeline /
+ *      export).
  *   2. Brand-checks the returned viewer (property reads are not
  *      authorization).
- *   3. Delegates to existing seams (projectWithCursor, projection.project,
+ *   3. Delegates to existing seams (projection.project,
  *      auditRepo.readBySession, privateRepo.exportView).
  *
  * MembershipSourceUnavailableError and AuthorizedViewerError propagate
@@ -25,12 +25,11 @@ import type {
   IPrivateRecordPrivateExportView,
   IPrivateRecordRepository,
 } from '@/lib/events/privacy/IPrivateRecordRepository';
-import type { IDeliveryEpochStore } from '@/lib/multiplayer/server/delivery/IDeliveryEpochStore';
 import type { ViewerProjectionService } from '@/lib/multiplayer/server/projection/ViewerProjectionService';
 
 import {
-  isPrivateRecordError,
   PRIVATE_RECORD_ACCESS_DENIED_CODE,
+  PrivateRecordError,
 } from '@/lib/events/privacy/IPrivateRecordRepository';
 import {
   isAuthorizedViewer,
@@ -42,18 +41,15 @@ import {
   HumanActionAuthorizationError,
   type IHumanStreamActionRequest,
 } from '@/lib/multiplayer/server/authorization/HumanActionAuthorizationGate';
-import { projectWithCursor } from '@/lib/multiplayer/server/delivery/projectWithDelivery';
 
 import type {
   IGmTimelineEntry,
   IPlayerTimelineEntry,
   IViewerHistoryExport,
   IViewerHistoryExportRequest,
-  IViewerHistoryReadRequest,
   IViewerTimelineEntry,
   IViewerTimelineReadRequest,
   ViewerHistoryPrivateRecord,
-  ViewerHistoryReadResult,
 } from './ViewerHistoryTypes';
 
 import { viewerTimelineDigest } from './viewerTimelineDigest';
@@ -64,46 +60,21 @@ const SAFE_REFUSAL = 'Authorization refused';
 export interface IViewerHistoryServiceDeps {
   readonly resolver: AuthorizedViewerResolver;
   readonly projection: ViewerProjectionService;
-  readonly epochStore: IDeliveryEpochStore;
   readonly auditRepo: IActionAuditRepository;
   readonly privateRepo: IPrivateRecordRepository;
 }
 
 /**
- * Composes gated history, timeline, and export reads. Construction
- * injects the existing PR 3/4/5/6/7/8 seams; this class adds no store.
+ * Composes gated timeline and export reads. Construction injects the
+ * resolver, projection, and repositories; this class adds no store.
  */
 export class ViewerHistoryService {
   /**
-   * Binds resolver, projection, delivery epochs, action audit, and
-   * private records. All five are required so there is no path that
-   * can skip the gate or invent a second private-payload reader.
+   * Binds resolver, projection, action audit, and private records.
+   * All four are required so there is no path that can skip the gate
+   * or invent a second private-payload reader.
    */
   public constructor(private readonly deps: IViewerHistoryServiceDeps) {}
-
-  /**
-   * Gated journal-backed history page. Returns exactly the
-   * projectWithCursor result so later routes cannot observe shape
-   * drift: gating is the only addition.
-   */
-  public async readHistory(
-    principalId: string,
-    matchId: string,
-    request: IViewerHistoryReadRequest,
-  ): Promise<ViewerHistoryReadResult> {
-    const viewer = await this.authorize(principalId, matchId, {
-      kind: 'history-read',
-      streamType: request.streamType,
-      streamId: request.streamId,
-    });
-    return projectWithCursor(
-      this.deps.projection,
-      this.deps.epochStore,
-      viewer,
-      { streamType: request.streamType, streamId: request.streamId },
-      request.cursor,
-    );
-  }
 
   /**
    * Gated action-audit timeline. Scope law: the requested
@@ -329,7 +300,7 @@ async function exportOnePrivateRef(
     });
   } catch (error) {
     if (
-      isPrivateRecordError(error) &&
+      error instanceof PrivateRecordError &&
       error.code === PRIVATE_RECORD_ACCESS_DENIED_CODE
     ) {
       return privateRepo.exportView({ opaqueRef });

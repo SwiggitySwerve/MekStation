@@ -7,8 +7,10 @@
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
-import type { IForceOperationResult } from '@/services/forces/ForceRepository';
-
+import {
+  withChangedForces,
+  type ForceChangeResponse,
+} from '@/api-routes/changedForces';
 import {
   assignmentsHoldSoloLink,
   forceHoldsSoloLink,
@@ -22,8 +24,8 @@ import {
   sendOperationFailure as sendAssignmentFailure,
   type ApiErrorResponse,
 } from '@/api-routes/routeHelpers';
+import { getForceRepository } from '@/services/forces/ForceRepository';
 import { getForceService } from '@/services/forces/ForceService';
-import { findAssignmentForce } from '@/services/forces/ForceService.utils';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { ForcePosition } from '@/types/force';
 
@@ -44,7 +46,7 @@ const FORCES_ASSIGNMENTS_ID_TS_FAILED_TO_CLEAR_ASSIGNMENT_6 =
 // Response Types
 // =============================================================================
 
-type OperationResponse = IForceOperationResult;
+type OperationResponse = ForceChangeResponse;
 
 // =============================================================================
 // Request Types
@@ -137,7 +139,7 @@ function handlePut(
     }
     // A new lead also changes the old one, which may be any slot of the force.
     if (body.position === ForcePosition.Lead) {
-      const force = findAssignmentForce(assignmentId);
+      const force = getForceRepository().getForceByAssignmentId(assignmentId);
       if (force && forceHoldsSoloLink(db, force.id)) {
         return res.status(403).json({ error: SOLO_WORKSPACE_REFUSAL });
       }
@@ -152,7 +154,7 @@ function handlePut(
         ...rosterUnitIdArg(body),
       );
       if (result.success) {
-        return res.status(200).json(result);
+        return res.status(200).json(withChangedForces(result, [assignmentId]));
       } else {
         sendAssignmentFailure(
           res,
@@ -167,7 +169,7 @@ function handlePut(
     if (body.pilotId !== undefined) {
       const result = forceService.assignPilot(assignmentId, body.pilotId);
       if (result.success) {
-        return res.status(200).json(result);
+        return res.status(200).json(withChangedForces(result, [assignmentId]));
       } else {
         sendAssignmentFailure(
           res,
@@ -186,7 +188,7 @@ function handlePut(
         ...rosterUnitIdArg(body),
       );
       if (result.success) {
-        return res.status(200).json(result);
+        return res.status(200).json(withChangedForces(result, [assignmentId]));
       } else {
         sendAssignmentFailure(
           res,
@@ -204,7 +206,7 @@ function handlePut(
         body.position,
       );
       if (result.success) {
-        return res.status(200).json(result);
+        return res.status(200).json(withChangedForces(result, [assignmentId]));
       } else {
         sendAssignmentFailure(
           res,
@@ -244,7 +246,7 @@ function handleDelete(
     const result = forceService.clearAssignment(assignmentId);
 
     if (result.success) {
-      return res.status(200).json(result);
+      return res.status(200).json(withChangedForces(result, [assignmentId]));
     } else {
       sendAssignmentFailure(
         res,

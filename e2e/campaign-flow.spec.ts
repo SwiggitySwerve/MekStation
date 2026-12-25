@@ -18,20 +18,11 @@ import {
   request as playwrightRequest,
 } from '@playwright/test';
 
-import { deleteCampaign, saveCampaignInContext } from './fixtures/campaign';
-import { withBrowserDiagnostics } from './helpers';
+import { saveCampaignInContext } from './fixtures/campaign';
+import { withBrowserDiagnostics } from './helpers/browserDiagnostics';
 import { clearLiveCampaignClientState } from './helpers/campaignClientState';
-import { getStoreState } from './helpers/store';
 
 const persistedCampaignIds = new Set<string>();
-
-interface CampaignStoreState {
-  readonly campaign: {
-    readonly id: string;
-    readonly name: string;
-    readonly status: string;
-  } | null;
-}
 
 interface CampaignContractSnapshot {
   readonly campaignId: string | null;
@@ -128,6 +119,7 @@ async function createRosteredCampaignViaWizard(page: Page): Promise<string> {
 
   const campaignId = page.url().match(/\/gameplay\/campaigns\/([^/?#]+)/)?.[1];
   expect(campaignId).toBeTruthy();
+  persistedCampaignIds.add(campaignId!);
   return campaignId!;
 }
 
@@ -618,18 +610,6 @@ test.afterAll(async ({}, testInfo) => {
 
 test.describe('Campaign Flow - Creation', () => {
   test(
-    'creates a rostered campaign through the wizard',
-    { tag: ['@campaign', '@smoke'] },
-    async ({ page }) => {
-      const campaignId = await createRosteredCampaignViaWizard(page);
-      expect(campaignId).toBeTruthy();
-      await expect(page).toHaveURL(
-        new RegExp(`/gameplay/campaigns/${campaignId}$`),
-      );
-    },
-  );
-
-  test(
     'requires a campaign name before leaving the first wizard step',
     { tag: ['@campaign', '@smoke'] },
     async ({ page }) => {
@@ -669,7 +649,6 @@ test.describe('Campaign Flow - Roster', () => {
     { tag: ['@campaign'] },
     async ({ page }) => {
       const campaignId = await createRosteredCampaignViaWizard(page);
-      persistedCampaignIds.add(campaignId);
       type Roster = { units: { unitId: string; pilotId?: string }[] };
       const path = `/api/campaigns/${campaignId}`;
       const record = (await (await page.request.get(path)).json()) as {
@@ -990,19 +969,6 @@ test.describe('Campaign Flow - Damage Carry-Forward', () => {
 });
 
 test.describe('Campaign Flow - Store State', () => {
-  test(
-    'exposes the created campaign in the campaign store',
-    { tag: ['@campaign', '@smoke'] },
-    async ({ page }) => {
-      const campaignId = await createRosteredCampaignViaWizard(page);
-      const state = await getStoreState<CampaignStoreState>(page, 'campaign');
-
-      expect(state).toBeTruthy();
-      expect(state.campaign).toBeDefined();
-      expect(state.campaign?.id).toBe(campaignId);
-    },
-  );
-
   test(
     'saves a wizard campaign and reloads it from the server campaign list',
     { tag: ['@campaign', '@smoke', '@strict'] },

@@ -7,10 +7,6 @@
 
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 
-// ============================================================================
-// LOCATION NAME MAPPINGS
-// ============================================================================
-
 /**
  * Map of all possible location name variations to MechLocation enum
  * Supports both biped and quad configurations

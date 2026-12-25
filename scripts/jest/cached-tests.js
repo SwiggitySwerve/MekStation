@@ -994,10 +994,8 @@ function createKeyer({
   }
 
   // Many test closures share a file, so each is linked once. Any change to the
-  // index (a competing extension added, an import removed) drops every link; an
-  // index that does not count its changes is linked anew every time.
+  // index (a competing extension added, an import removed) drops every link.
   function link(rel) {
-    if (index.version === undefined) return linkFile(rel);
     if (index.version !== linkedAt) {
       links.clear();
       linkedAt = index.version;
@@ -1153,13 +1151,6 @@ function createStore(dir) {
     // unwritable: put() fails open later, and the dir holds no entries
   }
   const entryPath = (key) => path.join(dir, key.slice(0, 2), `${key}.json`);
-  const writeEntry = (key, entry) => {
-    fs.mkdirSync(path.dirname(entryPath(key)), { recursive: true });
-    fs.writeFileSync(
-      entryPath(key),
-      JSON.stringify({ ...entry, key, version: KEY_VERSION }),
-    );
-  };
   return {
     get(key) {
       try {
@@ -1170,7 +1161,11 @@ function createStore(dir) {
       }
     },
     put(key, entry) {
-      writeEntry(key, entry);
+      fs.mkdirSync(path.dirname(entryPath(key)), { recursive: true });
+      fs.writeFileSync(
+        entryPath(key),
+        JSON.stringify({ ...entry, key, version: KEY_VERSION }),
+      );
     },
     touch(key) {
       const now = new Date();
@@ -1261,6 +1256,7 @@ async function runCached({
     stale: [],
     exitCode: 0,
   };
+  const passed = new Set(hits);
 
   if (misses.length > 0) {
     const run = await execute(misses.map((k) => k.file));
@@ -1270,11 +1266,13 @@ async function runCached({
     // open handles), and a pass from such a run must never be reused.
     if (run.exitCode === 0 && mode !== 'off') {
       for (const k of misses) {
-        if (k.key && run.results.get(k.file) === 'passed')
+        if (k.key && run.results.get(k.file) === 'passed') {
           store.put(k.key, {
             file: k.file,
             passedAt: new Date().toISOString(),
           });
+          passed.add(k);
+        }
       }
     }
     if (run.exitCode !== 0) return report; // a real failure: do not spend time verifying
@@ -1300,6 +1298,11 @@ async function runCached({
     if (report.stale.length > 0 || rerun.exitCode !== 0)
       report.exitCode = rerun.exitCode || 1;
   }
+  // For main, when it skips the tests this run passed (keep-jest-results.mjs).
+  if (report.exitCode === 0)
+    report.passes = keyed
+      .filter((k) => passed.has(k))
+      .map(({ file, key }) => ({ file, key }));
   return report;
 }
 

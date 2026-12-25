@@ -11,6 +11,7 @@ import { MovementType } from '@/types/gameplay/HexGridInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { isGyroDestroyedForType } from './gyroRules';
+import { hasPlaytest2Rule } from './optionalRuleKeys';
 import {
   calculatePSRModifiers,
   createStandingUpPSR,
@@ -36,8 +37,6 @@ const MEK_STAND_UNIT_TYPES = new Set<UnitType | undefined>([
   UnitType.OMNIMECH,
   UnitType.INDUSTRIALMECH,
 ]);
-
-const PLAYTEST_2_OPTIONAL_RULE_KEY = 'playtest2';
 
 export interface IStandUpRuleOptions {
   readonly optionalRules?: readonly string[];
@@ -110,17 +109,15 @@ export function projectStandUpPsr({
   readonly optionalRules?: readonly string[];
 }): IStandUpPsrProjection {
   const psr = createStandingUpPSR(unitState.id);
-  const modifiers = calculatePSRModifiers(
+  const modifiers = calculatePSRModifiers({
     psr,
-    unitState.componentDamage ?? DEFAULT_COMPONENT_DAMAGE,
-    unitState.pilotWounds,
-    {
-      ...buildPsrUnitModifierInputs(unitState),
-      optionalRules,
-      unitType: unitState.unitType ?? unitType,
-      pilotingSkill: unitPiloting,
-    },
-  );
+    componentDamage: unitState.componentDamage ?? DEFAULT_COMPONENT_DAMAGE,
+    pilotWounds: unitState.pilotWounds,
+    ...buildPsrUnitModifierInputs(unitState),
+    optionalRules,
+    unitType: unitState.unitType ?? unitType,
+    pilotingSkill: unitPiloting,
+  });
   const playtest2Modifiers = playtest2TryingToStandModifiers(optionalRules);
   const representedStandUpModifiers = representedStandUpCapabilityModifiers(
     unitState,
@@ -179,22 +176,9 @@ export function projectStandUpPsr({
 function playtest2TryingToStandModifiers(
   optionalRules: readonly string[],
 ): readonly IStandUpPsrModifier[] {
-  return hasOptionalRule(optionalRules, PLAYTEST_2_OPTIONAL_RULE_KEY)
+  return hasPlaytest2Rule(optionalRules)
     ? [{ name: 'Trying to stand', value: -1 }]
     : [];
-}
-
-function hasOptionalRule(
-  optionalRules: readonly string[],
-  expectedKey: string,
-): boolean {
-  return optionalRules.some(
-    (rule) => normalizedOptionalRuleKey(rule) === expectedKey,
-  );
-}
-
-function normalizedOptionalRuleKey(rule: string): string {
-  return rule.toLowerCase().replace(/[^a-z0-9]+/g, '');
 }
 
 function shouldApplyCarefulStandModifier(

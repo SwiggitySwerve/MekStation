@@ -8,7 +8,7 @@ import { GameSide } from '@/types/gameplay';
 
 import type { HexMapDisplayProps } from './HexMapDisplay.types';
 
-import { useBattleSurface, BattleOutlet } from '../compactBattle/BattleSurface';
+import { useBattleSurface } from '../compactBattle/BattleSurface';
 import { isTokenVisibleToViewer } from '../fogVisibility';
 import sightStyles from '../overlays/LineOfSightArea.module.css';
 import { BOARD_SURROUND_BACKDROP } from './HexMapDisplay.boardSurroundLayer';
@@ -20,12 +20,11 @@ import {
 import { MapControls } from './HexMapDisplay.controls';
 import { IsometricSceneLayer } from './HexMapDisplay.isometricSceneLayer';
 import { TerrainOverlayLayers, UnitTokensLayer } from './HexMapDisplay.layers';
-import { MapMovementPointLegend } from './HexMapDisplay.mpLegend';
+import { MapLegends } from './HexMapDisplay.legends';
 import {
   OptionalLayers,
   useLayerAvailability,
 } from './HexMapDisplay.optionalLayers';
-import { MapPaintKey } from './HexMapDisplay.paintKey';
 import { isometricSvgCameraControlAttributes } from './HexMapDisplay.projectionControls';
 import {
   TabletopMovementPrices,
@@ -39,7 +38,7 @@ import {
   TabletopDefs,
 } from './HexMapDisplay.tabletop';
 import { MapHtmlOverlays } from './HexMapDisplay.tooltips';
-import { TerrainPatternDefs } from './Overlays';
+import { TerrainPatternDefs } from './Overlays.patternDefs';
 import { BoardProjectionProvider } from './TabletopContext';
 import { useMapMenuTrigger } from './useMapMenuTrigger';
 import { useTabletopCursor } from './useTabletopCursor';
@@ -138,14 +137,17 @@ export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
     props.mission,
   );
 
-  const paintKey = !boardOverridden && (
-    <MapPaintKey
-      svgRef={interaction.svgRef}
-      viewportWidth={interaction.viewportSize?.width}
-      inMovementLegend={Boolean(mpLegend)}
-      startsFolded={mpLegend !== undefined && !mpLegend.keyOnly}
-    />
-  );
+  // Stamped on both the container and the projection layer.
+  const frameAttributes = {
+    'data-tactical-projection-frame-source': tacticalProjectionFrameSource,
+    'data-tactical-projection-frame-hex-count': tacticalProjectionFrameHexCount,
+    'data-tactical-projection-missing-hexes':
+      tacticalProjectionMissingHexKeys.length > 0
+        ? tacticalProjectionMissingHexKeys.join('|')
+        : undefined,
+    'data-tactical-projection-coverage-status':
+      tacticalProjectionMissingHexKeys.length > 0 ? 'partial' : 'complete',
+  };
 
   return (
     <BoardProjectionProvider
@@ -159,18 +161,7 @@ export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
         data-testid="hex-map-container"
         data-screen-shake-active={screenShake.isShaking ? 'true' : undefined}
         data-screen-shake-transform={screenShake.transform}
-        data-tactical-projection-frame-source={tacticalProjectionFrameSource}
-        data-tactical-projection-frame-hex-count={
-          tacticalProjectionFrameHexCount
-        }
-        data-tactical-projection-missing-hexes={
-          tacticalProjectionMissingHexKeys.length > 0
-            ? tacticalProjectionMissingHexKeys.join('|')
-            : undefined
-        }
-        data-tactical-projection-coverage-status={
-          tacticalProjectionMissingHexKeys.length > 0 ? 'partial' : 'complete'
-        }
+        {...frameAttributes}
         // The surround paints to the horizon; this dark backdrop only shows
         // before the first measure, never a pale blank band.
         style={{
@@ -241,22 +232,7 @@ export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
               data-testid="map-projection-layer"
               data-projection-mode={interaction.projectionMode}
               data-isometric-rotation-step={interaction.isometricRotationStep}
-              data-tactical-projection-frame-source={
-                tacticalProjectionFrameSource
-              }
-              data-tactical-projection-frame-hex-count={
-                tacticalProjectionFrameHexCount
-              }
-              data-tactical-projection-missing-hexes={
-                tacticalProjectionMissingHexKeys.length > 0
-                  ? tacticalProjectionMissingHexKeys.join('|')
-                  : undefined
-              }
-              data-tactical-projection-coverage-status={
-                tacticalProjectionMissingHexKeys.length > 0
-                  ? 'partial'
-                  : 'complete'
-              }
+              {...frameAttributes}
               transform={projectionTransform}
             >
               <MapSurround
@@ -340,9 +316,6 @@ export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
                   combatProjectionValidTargetUnitIds={
                     combatProjectionValidTargetUnitIds
                   }
-                  isometricOcclusionInfoByUnit={
-                    isometricTerrainOcclusionInfoByUnit
-                  }
                   tacticalMapProjectionLookup={tacticalMapProjectionLookup}
                 />
               )}
@@ -387,17 +360,7 @@ export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
           {screenShake.liveMessage}
           {cursor.announcement}
         </div>
-        {compact ? (
-          mpLegend && (
-            <BattleOutlet into="legend">
-              <MapMovementPointLegend
-                {...mpLegend}
-                onMovementModeSelect={onMovementModeSelect}
-                paintKey={paintKey}
-              />
-            </BattleOutlet>
-          )
-        ) : (
+        {!compact && (
           <MapHtmlOverlays
             compactTabletop={compactTabletop}
             tokens={tokens}
@@ -408,12 +371,15 @@ export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
             hoverTerrainInfo={hoverTerrainInfo}
             hoverProjectionInfo={hoverProjectionInfo}
             hoverIsometricOccluderInfo={hoverIsometricOccluderInfo}
-            mpLegend={mpLegend}
-            onMovementModeSelect={onMovementModeSelect}
-            paintKey={paintKey}
           />
         )}
-        {!mpLegend && paintKey}
+        <MapLegends
+          boardOverridden={boardOverridden}
+          mpLegend={mpLegend}
+          onMovementModeSelect={onMovementModeSelect}
+          svgRef={interaction.svgRef}
+          viewportWidth={interaction.viewportSize?.width}
+        />
         <MapControls
           edgeControls={props.edgeControls}
           interaction={interaction}

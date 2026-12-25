@@ -31,7 +31,7 @@ import {
   readServerCustomCombatDefinition,
   readServerCustomCombatDefinitionVersion,
 } from '@/services/units/serverCustomCombatDefinition';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { GameSide, GameStatus } from '@/types/gameplay';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 

@@ -4,15 +4,12 @@ import type { IInjury } from '@/types/campaign/Person';
 
 import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { createInjury } from '@/types/campaign/Person';
 
-import {
-  standardMedicalCheck,
-  naturalHealing,
-  roll2d6,
-} from '../standardMedical';
+import { roll2d6 } from '../../utils/campaignDice';
+import { standardMedicalCheck, naturalHealing } from '../standardMedical';
 
 /**
  * Mock RandomFn for deterministic testing

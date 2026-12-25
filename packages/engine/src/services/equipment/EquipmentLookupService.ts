@@ -11,6 +11,7 @@ import {
   createSingleton,
   type SingletonFactory,
 } from '@/services/core/createSingleton';
+import { isAvailableInYear } from '@/types/core/ITemporalEntity';
 import {
   EquipmentCategory,
   type IEquipmentItem,
@@ -28,7 +29,6 @@ import {
 import { AMS_WEAPON_IDS } from '@/utils/equipment/equipmentConstants';
 import { isOfTechBase } from '@/utils/equipment/equipmentTechSide';
 import { logger } from '@/utils/logger';
-import { isAvailableInYear } from '@/utils/temporal/availabilityUtils';
 
 import type { IEquipmentQueryCriteria } from '../core/types';
 
@@ -161,8 +161,8 @@ export class EquipmentLookupService implements IEquipmentLookupService {
     const loaded = getEquipmentLoader().getIsLoaded();
     this.initialized = loaded;
     if (!loaded) {
-      // Allow subsequent initialize() calls to retry after a failed or
-      // interrupted load rather than latching the failed promise forever.
+      // Allow subsequent initialize() calls to retry after a failed
+      // load rather than latching the failed promise forever.
       this.initPromise = null;
     }
     // Clear caches so next access rebuilds with the live source.

@@ -48,7 +48,6 @@ import {
   IRecordSheetData,
   IMechRecordSheetData,
   MechRecordSheetCrewSchema,
-  INonMechRecordSheetData,
   PaperSize,
   PAPER_DIMENSIONS,
   PDF_DPI_MULTIPLIER,
@@ -67,11 +66,7 @@ import { SVG_TEMPLATES, SVG_TEMPLATES_A4 } from './recordSheetTemplates';
 import { SVGRecordSheetRenderer } from './svgRecordSheetRenderer';
 import { renderToCanvasHighDPI } from './svgRecordSheetRenderer/canvas';
 import { renderCapitalSheetPages } from './svgRecordSheetRenderer/capitalRenderer';
-import { renderRecordSheetSVG } from './svgRecordSheetRenderer/renderer';
-import {
-  isTemplatedUnit,
-  renderTemplated,
-} from './svgRecordSheetRenderer/renderTemplated';
+import { renderTemplated } from './svgRecordSheetRenderer/renderTemplated';
 import { readSvgRootSize } from './svgRecordSheetRenderer/svgGeometry';
 
 /** Payload mech types whose configuration has a native crew type. */
@@ -82,9 +77,6 @@ const NATIVE_CREW_CONFIGURATION: Readonly<
   quadvee: MechConfiguration.QUADVEE,
   lam: MechConfiguration.LAM,
 };
-
-export type { IUnitConfig };
-export type { RecordSheetPrintableData } from '@/services/printing/recordsheet/dispatchTarget';
 
 /** The PDF page in points. A4 is 210 x 297 mm, not the whole 595 x 842. */
 const PDF_PAGE_BOXES = {
@@ -280,7 +272,7 @@ export class RecordSheetService {
 
     switch (target.kind) {
       case 'mech':
-        return this.extractMechData(target.unit, pilotAbilities);
+        return this.extractMechData(target.unit, specialAbilities);
       case 'vehicle':
         return extractVehicleData(target.unit, specialAbilities);
       case 'aerospace':
@@ -306,12 +298,8 @@ export class RecordSheetService {
    */
   private extractMechData(
     unit: IUnitConfig,
-    pilotAbilities?: readonly IPilotAbilityRef[],
+    specialAbilities: IMechRecordSheetData['specialAbilities'],
   ): IMechRecordSheetData {
-    const spaBlock = pilotAbilities
-      ? buildSPASection(pilotAbilities)
-      : { entries: [], hasContent: false };
-
     const mechType = getMechType(unit.configuration);
     // One native default: the 'Mech and its cockpit fix the crew type
     // (getMechCrewType), so without an explicit roster it is extracted with
@@ -340,7 +328,7 @@ export class RecordSheetService {
       criticals: extractCriticals(unit),
       pilot: undefined,
       ...(crew === undefined ? {} : { crew }),
-      specialAbilities: spaBlock.hasContent ? spaBlock.entries : undefined,
+      specialAbilities,
       mechType,
     };
   }
@@ -390,7 +378,7 @@ export class RecordSheetService {
     if (data.unitType === 'mech') {
       return this.getMechSVGString(data, paperSize);
     }
-    return this.buildNonMechSVG(data, paperSize);
+    return renderTemplated(data, paperSize);
   };
 
   /**
@@ -452,26 +440,6 @@ export class RecordSheetService {
       data.mechType,
     );
     return renderer.getSVGString();
-  }
-
-  /**
-   * Build an SVG string for any non-mech unit type.
-   *
-   * Every customizer-editable non-mech family — vehicle / aerospace /
-   * protomech (Wave 1) and infantry / battle armor (Wave 2) — renders
-   * through the canonical mm-data template path (`renderTemplated`),
-   * which falls back to the family skeleton renderer on any failure.
-   * `renderRecordSheetSVG` remains the skeleton-only path used by the
-   * fallback and by any unit type not yet templated.
-   */
-  private async buildNonMechSVG(
-    data: INonMechRecordSheetData,
-    paperSize: PaperSize,
-  ): Promise<string> {
-    if (isTemplatedUnit(data)) {
-      return renderTemplated(data, paperSize);
-    }
-    return renderRecordSheetSVG(data);
   }
 
   // ── Print helpers ────────────────────────────────────────────────────────

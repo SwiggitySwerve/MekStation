@@ -44,6 +44,7 @@ export {
   createSwampUnstuckPSR,
   createAirMekLandingPSR,
   createBuildingCollapsePSR,
+  createEnteringBuildingPSR,
 } from './environmentFactories';
 
 export {

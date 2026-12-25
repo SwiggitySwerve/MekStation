@@ -35,7 +35,6 @@ import {
   type IGmTacticalInterventionSurface,
 } from './TacticalActionDock';
 import { describeDockInstruction } from './TacticalActionDock/TacticalActionDock.model';
-import { ShellSlot } from './TacticalCommandShell';
 
 // Interactive sessions host Concede and Withdraw as trailing controls wired
 // to the session (WithdrawalTrailingActions). The registry copies would
@@ -56,7 +55,6 @@ export function GameplayActionDockSlot({
   attackComposerContext,
   interactivePhase,
   isPlayerTurn,
-  canUndo,
   interactiveSession,
   sessionId,
   playerSide,
@@ -76,7 +74,6 @@ export function GameplayActionDockSlot({
   readonly attackComposerContext: IAttackComposerContext | undefined;
   readonly interactivePhase: InteractivePhase | undefined;
   readonly isPlayerTurn: boolean;
-  readonly canUndo: boolean;
   readonly interactiveSession:
     | (IGameplaySessionPort & IGameplaySessionIntents)
     | undefined;
@@ -117,28 +114,26 @@ export function GameplayActionDockSlot({
   // shortcuts and session-mutating utility commands stay out of this dock.
   if (serverBattle)
     return (
-      <ShellSlot id="bottom-dock" ownerId="TacticalActionDock">
-        <div
-          data-testid="tactical-action-dock"
-          role="toolbar"
-          aria-label="Tactical action dock"
-        >
-          {composerDockContext?.active && (
-            <MovementIntentComposer context={composerDockContext} />
-          )}
-          {flightOrders}
-          {attackComposerContext?.active && !surface?.shooting && (
-            <AttackIntentComposer context={attackComposerContext} />
-          )}
-          <ServerSystemOrders
-            session={serverBattle.source.getSession()}
-            unitId={selectedUnit?.side === playerSide ? selectedUnit.id : null}
-            ctx={actionContext}
-            commandGate={commandGate}
-            onAction={onAction}
-          />
-        </div>
-      </ShellSlot>
+      <div
+        data-testid="tactical-action-dock"
+        role="toolbar"
+        aria-label="Tactical action dock"
+      >
+        {composerDockContext?.active && (
+          <MovementIntentComposer context={composerDockContext} />
+        )}
+        {flightOrders}
+        {attackComposerContext?.active && !surface?.shooting && (
+          <AttackIntentComposer context={attackComposerContext} />
+        )}
+        <ServerSystemOrders
+          session={serverBattle.source.getSession()}
+          unitId={selectedUnit?.side === playerSide ? selectedUnit.id : null}
+          ctx={actionContext}
+          commandGate={commandGate}
+          onAction={onAction}
+        />
+      </div>
     );
   const trailing = interactiveSession ? (
     <WithdrawalTrailingActions
@@ -155,7 +150,7 @@ export function GameplayActionDockSlot({
       ? { ...actionContext, selectedUnitId: selectedUnit.id }
       : actionContext;
   return (
-    <ShellSlot id="bottom-dock" ownerId="TacticalActionDock">
+    <>
       <TacticalActionDock
         ctx={ctx}
         shellMode={shellMode}
@@ -200,12 +195,12 @@ export function GameplayActionDockSlot({
       <div className="hidden" data-testid="legacy-action-bar-mount">
         <ActionBar
           phase={actionContext.phase}
-          canUndo={canUndo}
+          canUndo={false}
           canAct={isPlayerTurn && commandGate?.available !== false}
           enterOwnedByRail={hasPhaseAdvanceControl}
           onAction={onAction}
         />
       </div>
-    </ShellSlot>
+    </>
   );
 }

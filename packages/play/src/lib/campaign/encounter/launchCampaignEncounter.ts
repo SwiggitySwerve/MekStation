@@ -21,10 +21,6 @@ import type { IEncounterOperationResult } from '@/services/encounter/encounterOp
 
 import { EncounterStatus, type IEncounter } from '@/types/encounter';
 
-// =============================================================================
-// Result
-// =============================================================================
-
 /**
  * Outcome of a campaign-linked encounter launch.
  */
@@ -42,10 +38,6 @@ export interface ILaunchCampaignEncounterResult {
 export interface ICampaignEncounterLaunchProgress {
   encounterId?: string;
 }
-
-// =============================================================================
-// Service Surface (injectable for tests)
-// =============================================================================
 
 /**
  * The slice of `EncounterService` the launch path depends on. Declared
@@ -84,10 +76,6 @@ export interface ICampaignEncounterLauncherService {
   ): Awaitable<IEncounterOperationResult>;
   getEncounter(id: string): Awaitable<IEncounter | null>;
 }
-
-// =============================================================================
-// Launch Path
-// =============================================================================
 
 /**
  * Launch a campaign-generated encounter into a campaign-linked

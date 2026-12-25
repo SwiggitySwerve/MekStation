@@ -3,22 +3,15 @@ import type { IUnitGameState } from '@/types/gameplay/GameSessionInterfaces';
 import type { IHexGrid } from '@/types/gameplay/HexGridInterfaces';
 import type { IGeneratedMap } from '@/types/gameplay/TerrainTypes';
 
-import { projectAIUnit } from '@/simulation/ai/AIUnitProjection';
+import {
+  projectAIUnit,
+  type RosterOpening,
+} from '@/simulation/ai/AIUnitProjection';
 import { withFireModes } from '@/simulation/ai/AIWeaponFireModes';
 import { centeredScenarioTiles } from '@/utils/gameplay/scenarioTerrain';
-import {
-  createGridFromHexTerrain,
-  createMinimalGrid,
-} from '@/utils/gameplay/sessionTerrain';
+import { createGridFromHexTerrain } from '@/utils/gameplay/sessionTerrain';
 
-export { createGridFromHexTerrain, createMinimalGrid };
-export {
-  createEncounterGrid,
-  createGridFromTerrainPreset,
-  hexTerrainFromGrid,
-  seedHexTerrainFromGrid,
-} from '@/utils/gameplay/sessionTerrain';
-export { toMovementCapability } from '@/utils/gameplay/adaptedUnitProjection';
+export { createMinimalGrid } from '@/utils/gameplay/sessionTerrain';
 
 export function createGridFromGeneratedMap(
   radius: number,
@@ -38,6 +31,8 @@ interface IToAIUnitStateOptions {
    * `TurnStep.java:78`, `MoveStep.java:575`).
    */
   readonly hasJustStood?: boolean;
+  /** Given for a possible target, so the computer sees how hurt it is. */
+  readonly opening?: RosterOpening;
 }
 
 export function toAIUnitState(
@@ -52,6 +47,7 @@ export function toAIUnitState(
       weapons.map((weapon) => withFireModes(weapon, unit)),
       gunnery,
       unit.ammo,
+      options?.opening,
     ),
     ...(options?.hasJustStood === true && unit.prone !== true
       ? { hasJustStood: true }

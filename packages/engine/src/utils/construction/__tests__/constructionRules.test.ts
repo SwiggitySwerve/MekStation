@@ -341,28 +341,24 @@ describe('Construction Rules', () => {
   describe('calculateArmor', () => {
     it('should calculate standard armor weight', () => {
       // Standard armor: 16 points per ton
-      const result = calculateArmor(ArmorTypeEnum.STANDARD, 160, 50);
+      const result = calculateArmor(ArmorTypeEnum.STANDARD, 160);
       expect(result.weight).toBe(10); // 160 / 16 = 10
       expect(result.isValid).toBe(true);
     });
 
     it('should calculate ferro-fibrous armor weight', () => {
       // Ferro-fibrous: ~12% lighter
-      const result = calculateArmor(ArmorTypeEnum.FERRO_FIBROUS_IS, 160, 50);
+      const result = calculateArmor(ArmorTypeEnum.FERRO_FIBROUS_IS, 160);
       expect(result.weight).toBeLessThan(10);
     });
 
     it('should include armor critical slots', () => {
-      const ferroResult = calculateArmor(
-        ArmorTypeEnum.FERRO_FIBROUS_IS,
-        160,
-        50,
-      );
+      const ferroResult = calculateArmor(ArmorTypeEnum.FERRO_FIBROUS_IS, 160);
       expect(ferroResult.criticalSlots).toBe(14);
     });
 
     it('should return step 7', () => {
-      const result = calculateArmor(ArmorTypeEnum.STANDARD, 100, 50);
+      const result = calculateArmor(ArmorTypeEnum.STANDARD, 100);
       expect(result.step).toBe(7);
       expect(result.name).toBe('Armor');
     });

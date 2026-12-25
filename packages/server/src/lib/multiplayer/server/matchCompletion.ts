@@ -17,15 +17,13 @@ import { hasCommittedGameEnded } from '@/lib/multiplayer/server/matchTerminalEve
 import {
   completeHostedEncounter,
   type HostedEncounterCompletion,
-  listUnfinishedHostedEncounterMatchIds,
 } from '@/services/encounter/hostedEncounterCompletion';
+import { listUnfinishedHostedEncounterMatchIds } from '@/services/encounter/hostedEncounterLinkTable';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { logger } from '@/utils/logger';
 
 import { matchStreamRef } from './history/GmCombatRewindPreview';
 import { consultMatchRecoveryJournalHead } from './MatchRecoveryJournalHead';
-
-export { hasCommittedGameEnded };
 
 /**
  * Never call with speculative engine events: the whole command must be durable.

@@ -20,7 +20,7 @@ function source(family: string, code?: number) {
 <Name>Cockpit source fixture</Name><type>IS Level 2</type><year>3060</year>
 <tonnage>${family === 'SmallCraft' ? 200 : 50}</tonnage>
 <SafeThrust>5</SafeThrust><structural_integrity>10</structural_integrity>
-<heatsinks>10</heatsinks><sink_type>0</sink_type><fuel>400</fuel>
+<heatsinks>10</heatsinks><sink_type>0</sink_type><fuel>400</fuel><crew>3</crew>
 <engine_type>0</engine_type><armor>10\n10\n10\n10</armor>
 ${code === undefined ? '' : `<cockpit_type>${code}</cockpit_type>`}`;
 }

@@ -16,11 +16,7 @@ import type {
   IBANativeWeaponValue,
 } from '@/types/unit/BVBreakdownTypes';
 
-import {
-  BAArmorType,
-  BAManipulator,
-  BAWeightClass,
-} from '@/types/unit/BattleArmorInterfaces';
+import { BAArmorType, BAManipulator } from '@/types/unit/BattleArmorInterfaces';
 import { getPilotSkillModifier } from '@/types/validation/BattleValue';
 
 import {
@@ -121,8 +117,6 @@ export interface BAManipulatorConfig {
  * calculator accepts a single trooper's configuration plus the squad size.
  */
 export interface IBattleArmorBVInput {
-  /** Retained input for compatibility; defense does not depend on class. */
-  weightClass: BAWeightClass;
   /** Number of troopers (1–6). */
   squadSize: number;
 
@@ -146,8 +140,6 @@ export interface IBattleArmorBVInput {
   /** Ammo bins per trooper. */
   ammo?: readonly BAAmmoBVMount[];
 
-  /** Retained equipment fact; clamps do not add defensive BV. */
-  hasMagneticClamp?: boolean;
   /** Camouflage adds 0.2 to the defensive factor, independently of armor. */
   hasCamoSystem?: boolean;
   /** Per-trooper sensor/ECM/AMS bonus, added before the defensive factor. */

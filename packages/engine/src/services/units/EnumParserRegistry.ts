@@ -11,9 +11,9 @@ import {
   createSingleton,
   type SingletonFactory,
 } from '@/services/core/createSingleton';
-import { ALL_ERAS, Era, isYearInEra } from '@/types/enums/Era';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
+import { ALL_ERAS, Era, isYearInEra } from '@/types/temporal/Era';
 
 import { getUnitIndexWeightClass } from './unitWeightClass';
 

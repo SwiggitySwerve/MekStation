@@ -1,10 +1,10 @@
 import type { IPlannedMovement } from '@/lib/battle-session/planning/plannedOrders';
+import type { ISelectedUnitProjection } from '@/lib/battle-session/planning/selectedUnit';
 import type {
   IGameSession,
   IHexCoordinate,
   IMovementCapability,
   IMovementRangeHex,
-  IMovementRangeModeOption,
 } from '@/types/gameplay';
 import type {
   MapMovementKind,
@@ -12,8 +12,9 @@ import type {
 } from '@/types/gameplay/MapMovementLegend';
 
 import { getHeatMovementPenalty } from '@/constants/heat';
+import { movementRangeOptionFor } from '@/lib/battle-session/planning/movementRangeOptions';
 import { GamePhase, GameSide, MovementType } from '@/types/gameplay';
-import { coordToKey } from '@/utils/gameplay/hexMath';
+import { coordToKey, hexEquals } from '@/utils/gameplay/hexMath';
 import {
   getMaxMP,
   movementDeclarationLockInvalidState,
@@ -202,34 +203,6 @@ export function movementPathFromRangeHex(
   return [origin, movementRangeHex.hex];
 }
 
-function movementRangeModeOptionFor(
-  movementRangeHex: IMovementRangeHex,
-): IMovementRangeModeOption {
-  return {
-    movementType: movementRangeHex.movementType,
-    movementMode: movementRangeHex.movementMode,
-    reachable: movementRangeHex.reachable,
-    mpCost: movementRangeHex.mpCost,
-    terrainCost: movementRangeHex.terrainCost,
-    turningCost: movementRangeHex.turningCost,
-    elevationDelta: movementRangeHex.elevationDelta,
-    elevationCost: movementRangeHex.elevationCost,
-    heatGenerated: movementRangeHex.heatGenerated,
-    conversionStepCount: movementRangeHex.conversionStepCount,
-    conversionMpCost: movementRangeHex.conversionMpCost,
-    altitudeControlStepCount: movementRangeHex.altitudeControlStepCount,
-    altitudeControlMpCost: movementRangeHex.altitudeControlMpCost,
-    altitudeControlRequired: movementRangeHex.altitudeControlRequired,
-    altitudeControlMode: movementRangeHex.altitudeControlMode,
-    altitudeControlAltitude: movementRangeHex.altitudeControlAltitude,
-    hullDownExitRequired: movementRangeHex.hullDownExitRequired,
-    hullDownExitCost: movementRangeHex.hullDownExitCost,
-    blockedReason: movementRangeHex.blockedReason,
-    movementInvalidReason: movementRangeHex.movementInvalidReason,
-    movementInvalidDetails: movementRangeHex.movementInvalidDetails,
-  };
-}
-
 function chooseGroundOverlayPrimary(
   candidates: readonly IMovementRangeHex[],
   preferred: MovementType.Walk | MovementType.Run,
@@ -260,8 +233,22 @@ function withPrimaryMovementOptions(
   ];
   return {
     ...primary,
-    movementModeOptions: ordered.map(movementRangeModeOptionFor),
+    movementModeOptions: ordered.map(movementRangeOptionFor),
   };
+}
+
+/** The entries of each hex, in the order the lists give them. */
+function groupByHex(
+  ...lists: readonly (readonly IMovementRangeHex[])[]
+): Map<string, IMovementRangeHex[]> {
+  const grouped = new Map<string, IMovementRangeHex[]>();
+  for (const movementRangeHex of lists.flat()) {
+    const key = coordToKey(movementRangeHex.hex);
+    const entries = grouped.get(key);
+    if (entries) entries.push(movementRangeHex);
+    else grouped.set(key, [movementRangeHex]);
+  }
+  return grouped;
 }
 
 export function mergeRunMovementRangeHexes(
@@ -269,21 +256,7 @@ export function mergeRunMovementRangeHexes(
   walk: readonly IMovementRangeHex[],
   preferred: MovementType.Walk | MovementType.Run = MovementType.Run,
 ): readonly IMovementRangeHex[] {
-  const grouped = new Map<string, IMovementRangeHex[]>();
-  const addRangeHex = (movementRangeHex: IMovementRangeHex): void => {
-    const key = coordToKey(movementRangeHex.hex);
-    const entries = grouped.get(key);
-    if (entries) {
-      entries.push(movementRangeHex);
-      return;
-    }
-    grouped.set(key, [movementRangeHex]);
-  };
-
-  for (const movementRangeHex of run) addRangeHex(movementRangeHex);
-  for (const movementRangeHex of walk) addRangeHex(movementRangeHex);
-
-  return Array.from(grouped.values(), (candidates) =>
+  return Array.from(groupByHex(run, walk).values(), (candidates) =>
     withPrimaryMovementOptions(
       chooseGroundOverlayPrimary(candidates, preferred),
       candidates,
@@ -296,19 +269,7 @@ export function mergeJumpMovementRangeHexes(
   run: readonly IMovementRangeHex[],
   walk: readonly IMovementRangeHex[],
 ): readonly IMovementRangeHex[] {
-  const alternativeOptions = new Map<string, IMovementRangeHex[]>();
-  const addAlternative = (movementRangeHex: IMovementRangeHex): void => {
-    const key = coordToKey(movementRangeHex.hex);
-    const entries = alternativeOptions.get(key);
-    if (entries) {
-      entries.push(movementRangeHex);
-      return;
-    }
-    alternativeOptions.set(key, [movementRangeHex]);
-  };
-
-  for (const movementRangeHex of run) addAlternative(movementRangeHex);
-  for (const movementRangeHex of walk) addAlternative(movementRangeHex);
+  const alternativeOptions = groupByHex(run, walk);
 
   return jump.map((jumpRangeHex) => {
     const candidates = [
@@ -364,5 +325,32 @@ export function buildMovementPlan({
     turningCost: projectedMovement.turningCost,
     elevationDelta: projectedMovement.elevationDelta,
     elevationCost: projectedMovement.elevationCost,
+  };
+}
+
+interface MovementPlanMetrics {
+  readonly movementType: MovementType;
+  readonly mpCost: number;
+  readonly jumpHexes?: number;
+}
+
+export function isMovementPlanReady(
+  plannedMovement: IPlannedMovement | null,
+  selected: ISelectedUnitProjection | null,
+): boolean {
+  if (!plannedMovement || !selected) return false;
+  return !hexEquals(plannedMovement.destination, selected.state.position);
+}
+
+export function movementPlanMetrics(
+  plannedMovement: IPlannedMovement | null,
+): MovementPlanMetrics {
+  const movementType = plannedMovement?.movementType ?? MovementType.Walk;
+  const mpCost = plannedMovement?.mpCost ?? plannedMovement?.path.length ?? 0;
+
+  return {
+    movementType,
+    mpCost,
+    jumpHexes: movementType === MovementType.Jump ? mpCost : undefined,
   };
 }

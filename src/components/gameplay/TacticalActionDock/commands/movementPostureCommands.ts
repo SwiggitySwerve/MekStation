@@ -1,4 +1,5 @@
 import { getHeatMovementPenalty } from '@/constants/heat';
+import { runtimeStateUnavailableReason } from '@/lib/battle-session/planning/runtimeMovementStateAvailability';
 import {
   GamePhase,
   MovementType,
@@ -15,7 +16,6 @@ import { carefulStandRefusal } from '@/utils/gameplay/movement/movingOnAfterFall
 import { proneTurnRefusal } from '@/utils/gameplay/movement/proneTurn';
 
 import { commitStaticAction } from './commandDescriptorHelpers';
-import { movementActiveTurnUnavailableReason } from './movementCommandAvailability';
 
 const MovementStandCommand: ITacticalCommand = {
   id: 'movement.stand',
@@ -25,7 +25,7 @@ const MovementStandCommand: ITacticalCommand = {
   requiresConfirmation: false,
   undoable: true,
   availability(ctx) {
-    const unavailable = movementActiveTurnUnavailableReason(ctx);
+    const unavailable = runtimeStateUnavailableReason(ctx);
     if (unavailable) return { available: false, reason: unavailable };
     if (ctx.activeUnitProne !== true && ctx.activeUnitHullDown !== true) {
       return { available: false, reason: 'Unit is not prone or hull-down.' };
@@ -133,7 +133,7 @@ const MovementHullDownCommand: ITacticalCommand = {
   requiresConfirmation: false,
   undoable: true,
   availability(ctx) {
-    const unavailable = movementActiveTurnUnavailableReason(ctx);
+    const unavailable = runtimeStateUnavailableReason(ctx);
     if (unavailable) return { available: false, reason: unavailable };
     if (ctx.activeUnitHullDown === true) {
       return { available: false, reason: 'Unit is already hull-down.' };
@@ -192,7 +192,7 @@ const MovementGoProneCommand: ITacticalCommand = {
   requiresConfirmation: false,
   undoable: true,
   availability(ctx) {
-    const unavailable = movementActiveTurnUnavailableReason(ctx);
+    const unavailable = runtimeStateUnavailableReason(ctx);
     if (unavailable) return { available: false, reason: unavailable };
     if (ctx.activeUnitProne === true) {
       return { available: false, reason: 'Unit is already prone.' };
@@ -222,7 +222,7 @@ const MovementGoProneCommand: ITacticalCommand = {
 export const turnWhileProneAvailability: ITacticalCommand['availability'] = (
   ctx,
 ) => {
-  const unavailable = movementActiveTurnUnavailableReason(ctx);
+  const unavailable = runtimeStateUnavailableReason(ctx);
   if (unavailable) return { available: false, reason: unavailable };
   if (ctx.activeUnitProne !== true) {
     return {

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 
 import type {
+  GameSide,
   IGameEvent,
   IGameUnit,
   IUnitGameState,
@@ -98,20 +99,11 @@ export function useResponsiveRecordSheet(): {
   const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
     const mq = window.matchMedia('(max-width: 1023.98px)');
     const update = () => setIsNarrow(mq.matches);
     update();
-    if (typeof mq.addEventListener === 'function') {
-      mq.addEventListener('change', update);
-      return () => mq.removeEventListener('change', update);
-    }
-    const legacy = mq as MediaQueryList & {
-      addListener?: (cb: () => void) => void;
-      removeListener?: (cb: () => void) => void;
-    };
-    legacy.addListener?.(update);
-    return () => legacy.removeListener?.(update);
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
   }, []);
 
   useEffect(() => {
@@ -188,7 +180,7 @@ interface RecordSheetBodyProps {
   readonly selectedUnit: IUnitGameState | null;
   readonly selectedUnitInfo: {
     readonly name: string;
-    readonly side: unknown;
+    readonly side: GameSide;
   } | null;
   readonly selectedUnitFromSession: IGameUnit | null;
   /** Set when fog hides the selected unit; `selectedUnit` is then null. */
@@ -242,6 +234,8 @@ export function RecordSheetBody({
   const unitId = selectedUnitId ?? '';
   return (
     <RecordSheetDisplay
+      // A new sheet per unit, so its counts start at that unit's history.
+      key={unitId}
       unitName={selectedUnitInfo.name}
       designation={selectedUnitFromSession.unitRef}
       state={selectedUnit}
@@ -262,8 +256,7 @@ export function RecordSheetBody({
         selectedUnitFromSession,
         selectedUnit,
       )}
-      side={selectedUnitInfo.side as never}
-      chassis={selectedUnitInfo.name}
+      side={selectedUnitInfo.side}
       spas={selectedUnitId ? (unitSpas[selectedUnitId] ?? []) : []}
       unitId={selectedUnitId ?? undefined}
       events={visibleEvents}
@@ -354,7 +347,7 @@ export interface WithdrawalTrailingActionsProps {
   /** Session id used to build the post-battle / victory route. */
   readonly sessionId: string;
   /** Side this UI player controls. */
-  readonly playerSide: import('@/types/gameplay').GameSide;
+  readonly playerSide: GameSide;
   /** Currently selected unit, or `null` / `undefined` when none. */
   readonly selectedUnit: IUnitGameState | null | undefined;
   /** Whether it is the player's turn to act. */
@@ -387,7 +380,6 @@ export function WithdrawalTrailingActions({
           unitId={selectedUnit.id}
           isWithdrawing
           edge={selectedUnit.retreatTargetEdge}
-          enabled={false}
           onDeclareWithdrawal={() => {}}
         />
       )}

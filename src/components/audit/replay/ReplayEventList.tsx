@@ -11,7 +11,7 @@ import {
   replayLog,
   type IReplayLogRow,
 } from '@/components/gameplay/battleLog/replayLogRows';
-import { getIconColor } from '@/components/gameplay/EventLogDisplay.helpers';
+import { getIconColor } from '@/components/gameplay/EventLogDisplay.formatters';
 import { RollText } from '@/components/gameplay/RollText';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { LogHeading } from '@/components/ui/Log';

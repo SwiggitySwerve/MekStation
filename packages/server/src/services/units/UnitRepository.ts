@@ -41,25 +41,7 @@ import { LOOK_UP_ONLY_REFUSAL } from '@/types/unit/UnitIndex';
 import { generateUUID } from '@/utils/uuid';
 
 import { getSQLiteService } from '../persistence/SQLiteService';
-
-/**
- * Unit Repository interface
- */
-export interface IUnitRepository {
-  create(request: ICreateUnitRequest): IUnitOperationResult;
-  update(id: string, request: IUpdateUnitRequest): IUnitOperationResult;
-  checkUpdateAllowed(
-    current: ICustomUnitRecord,
-    proposedData: unknown,
-  ): IUnitOperationResult;
-  delete(id: string): IUnitOperationResult;
-  getById(id: string): ICustomUnitRecord | null;
-  findByName(chassis: string, variant: string): ICustomUnitRecord | null;
-  list(): readonly ICustomUnitIndexEntry[];
-  exists(id: string): boolean;
-  nameExists(chassis: string, variant: string): boolean;
-  suggestCloneName(chassis: string, variant: string): ICloneNameSuggestion;
-}
+import { pruneUnitVersions } from './pruneUnitVersions';
 
 /** Shared error result when stored unit or version JSON cannot be parsed. */
 export function malformedStoredUnitDataResult(): IUnitOperationResult {
@@ -88,7 +70,7 @@ function lookUpOnlyResult(data: unknown): IUnitOperationResult | undefined {
 /**
  * Unit Repository implementation
  */
-export class UnitRepository implements IUnitRepository {
+export class UnitRepository {
   /** One write-access boundary shared by updates and history reverts. */
   checkUpdateAllowed = (
     current: ICustomUnitRecord,
@@ -291,7 +273,11 @@ export class UnitRepository implements IUnitRepository {
           request.notes || null,
         );
 
-        this.pruneVersions(id);
+        pruneUnitVersions(
+          db,
+          id,
+          getSQLiteService().getConfig().maxVersionHistory,
+        );
         return { success: true, data: { id, version: newVersion } };
       });
 
@@ -352,26 +338,6 @@ export class UnitRepository implements IUnitRepository {
   };
 
   /**
-   * Find a custom unit by chassis and variant
-   */
-  findByName = (chassis: string, variant: string): ICustomUnitRecord | null => {
-    const db = getSQLiteService().getDatabase();
-
-    const row = db
-      .prepare(`
-      SELECT * FROM custom_units 
-      WHERE LOWER(chassis) = LOWER(?) AND LOWER(variant) = LOWER(?)
-    `)
-      .get(chassis, variant) as CustomUnitRow | undefined;
-
-    if (!row) {
-      return null;
-    }
-
-    return mapCustomUnitRowToRecord(row);
-  };
-
-  /**
    * List all custom units as index entries
    */
   list = (): readonly (ICustomUnitIndexEntry &
@@ -407,17 +373,6 @@ export class UnitRepository implements IUnitRepository {
       if (row.unreadable) throw new Error('stored data is not readable JSON');
       return mapCustomUnitRowToIndexEntry(row);
     });
-  };
-
-  /**
-   * Check if a unit exists by ID
-   */
-  exists = (id: string): boolean => {
-    const db = getSQLiteService().getDatabase();
-    const result = db
-      .prepare('SELECT 1 FROM custom_units WHERE id = ?')
-      .get(id);
-    return result !== undefined;
   };
 
   /**
@@ -458,40 +413,6 @@ export class UnitRepository implements IUnitRepository {
       suggestedVariant,
     };
   };
-
-  /**
-   * Prune old versions beyond the configured limit
-   */
-  private pruneVersions(unitId: string): void {
-    const db = getSQLiteService().getDatabase();
-    const config = getSQLiteService().getConfig();
-    const maxVersions = config.maxVersionHistory;
-
-    // Get version count
-    const countResult = db
-      .prepare(`
-      SELECT COUNT(*) as count FROM unit_versions WHERE unit_id = ?
-    `)
-      .get(unitId) as { count: number };
-
-    if (countResult.count <= maxVersions) {
-      return;
-    }
-
-    // Delete oldest versions beyond limit
-    const deleteOld = db.prepare(`
-      DELETE FROM unit_versions
-      WHERE unit_id = ?
-      AND version NOT IN (
-        SELECT version FROM unit_versions
-        WHERE unit_id = ?
-        ORDER BY version DESC
-        LIMIT ?
-      )
-    `);
-
-    deleteOld.run(unitId, unitId, maxVersions);
-  }
 }
 
 // Singleton instance

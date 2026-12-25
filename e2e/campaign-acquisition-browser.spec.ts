@@ -10,7 +10,7 @@
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { withBrowserDiagnostics } from './helpers';
+import { withBrowserDiagnostics } from './helpers/browserDiagnostics';
 
 const CAMPAIGN_ACQUISITION_NAVIGATION_TIMEOUT_MS = 90_000;
 
@@ -33,6 +33,7 @@ async function waitForCampaignStoresReady(page: Page): Promise<void> {
       };
       return Boolean(win.__ZUSTAND_STORES__?.campaign);
     },
+    undefined,
     { timeout: 15_000 },
   );
 }

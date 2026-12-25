@@ -153,13 +153,13 @@ import {
 import { MatchReplayMarks } from './DurableMatchStore.replays';
 import {
   COMBAT_OUTCOME_COLUMNS,
-  EVENTS_SUPERSEDED_TABLE,
   deleteSupersededRowsForMatches,
   migrateMatchStoreSupersession,
   supersedeMatchStoreFrom,
 } from './DurableMatchStore.supersede';
 import {
   insertViewerDeliveryRecord,
+  insertViewerDeliveryRecords,
   selectViewerDeliveryRecords,
   VIEWER_DELIVERY_ACK_SCHEMA_SQL,
   VIEWER_DELIVERY_SCHEMA_SQL,
@@ -193,6 +193,12 @@ import {
   resolveMatchCommitExpectedRevision,
   storeExpectedRevision,
 } from './matchCommitJournalHead';
+import {
+  defaultDbPath,
+  EVENTS_SUPERSEDED_TABLE,
+  STALE_LOBBY_AGE_MS,
+  STALE_LOBBY_SQL,
+} from './matchDatabaseFile';
 import { lobbyMatchMeta, metaRevision, patchMatchMeta } from './matchRoomCodes';
 import {
   mirrorMatchBatchToJournal,
@@ -203,13 +209,6 @@ import { digestCommandPostState } from './ServerMatchHostDecision';
 // =============================================================================
 // Constants
 // =============================================================================
-
-/**
- * How long a lobby that never started stays after its last change before
- * `removeStaleLobbies` removes it. Finished and running matches have no age
- * limit.
- */
-export const STALE_LOBBY_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
  * Removes matches with all their rows. The foreign keys cascade from
@@ -223,15 +222,6 @@ function removeMatchRows(
   deleteSupersededRowsForMatches(db, matchIds);
   const remove = db.prepare('DELETE FROM mp_matches WHERE match_id = ?');
   for (const matchId of matchIds) remove.run(matchId);
-}
-
-/**
- * Default on-disk location for the multiplayer match database.
- * Resolved lazily (not at module-eval time) so a test or deploy can
- * set `MULTIPLAYER_DB_PATH` before the first store is constructed.
- */
-export function defaultDbPath(): string {
-  return process.env.MULTIPLAYER_DB_PATH || './data/multiplayer-matches.db';
 }
 
 // =============================================================================
@@ -305,26 +295,6 @@ const SCHEMA_SQL = `
     ON mp_combat_outcome_outbox(match_id, published_at);
 `;
 
-/** The lobbies `removeStaleLobbies` may remove; `?` is the age cutoff. */
-const STALE_LOBBY_SQL = `
-  SELECT match_id FROM mp_matches AS m
-  WHERE status = 'lobby' AND updated_at < ?
-    AND json_extract(meta_json, '$.coopCampaign') IS NULL
-    AND json_extract(meta_json, '$.coopMission') IS NULL
-    AND NOT EXISTS (
-      SELECT 1 FROM mp_match_events AS e
-      WHERE e.match_id = m.match_id
-        AND COALESCE(json_extract(e.event_json, '$.type'), '')
-          NOT IN ('${GameEventType.GameCreated}', '${GameEventType.GameStarted}')
-    )
-    AND NOT EXISTS (
-      SELECT 1 FROM ${EVENTS_SUPERSEDED_TABLE} AS s WHERE s.match_id = m.match_id
-    )
-    AND NOT EXISTS (
-      SELECT 1 FROM mp_combat_outcome_outbox AS o WHERE o.match_id = m.match_id
-    )
-`;
-
 // =============================================================================
 // Row shapes
 // =============================================================================
@@ -396,23 +366,18 @@ interface ICombatOutcomeOutboxRow {
 // =============================================================================
 
 let failAtHeadUpdateForTests = false;
-let failAtHeadUpdateOnce = false;
 export type E2EFaultKind =
   | 'append-event-insert'
   | 'append-outbox-insert'
   | 'append-head-update'
   | 'process-exit-before-commit'
   | 'process-exit-after-commit'
-  | 'correction-exit-after-source'
-  | 'correction-exit-after-target-mint'
   | 'post-commit-send';
 
 /**
  * Every fault kind the lever can arm. Append kinds follow batch
- * lifecycle; process-exit kinds kill the e2e process; correction-exit
- * kinds are the 17.4 crash windows (unit form throws, e2e form would
- * exit — `throwForE2EFault` does not call `process.exit`);
- * post-commit-send throws once at one per-viewer live send.
+ * lifecycle; process-exit kinds kill the e2e process; post-commit-send
+ * throws once at one per-viewer live send.
  * LAW-40: a new union member without a list entry is a length drift.
  */
 export const E2E_FAULT_KINDS: readonly E2EFaultKind[] = [
@@ -421,8 +386,6 @@ export const E2E_FAULT_KINDS: readonly E2EFaultKind[] = [
   'append-head-update',
   'process-exit-before-commit',
   'process-exit-after-commit',
-  'correction-exit-after-source',
-  'correction-exit-after-target-mint',
   'post-commit-send',
 ];
 
@@ -469,8 +432,6 @@ const armedE2EFaults: Record<E2EFaultKind, IE2EFaultScope | null> = {
   'append-head-update': null,
   'process-exit-before-commit': null,
   'process-exit-after-commit': null,
-  'correction-exit-after-source': null,
-  'correction-exit-after-target-mint': null,
   'post-commit-send': null,
 };
 let exitProcessForE2EFault: (code: number) => void = process.exit;
@@ -601,7 +562,6 @@ export function _resetE2EFaultsForTests(): void {
       // A missing sentinel is already reset.
     }
   }
-  failAtHeadUpdateOnce = false;
   exitProcessForE2EFault = process.exit;
 }
 
@@ -613,25 +573,14 @@ export function exitForE2EFault(kind: E2EFaultKind, matchId: string): void {
 }
 
 /**
- * Unit form of a correction-exit kind: consume both arms (in-graph +
- * sentinel) at the firing point, then throw. The e2e form of these
- * kinds would `process.exit` the way `process-exit-*` does via
- * `exitForE2EFault`. That is not wired here so a jest worker can
- * observe the crash window and retry.
- */
-export function throwForE2EFault(kind: E2EFaultKind, matchId: string): void {
-  if (!consumeE2EFault(kind, matchId)) return;
-  throw new Error(`test-${kind}`);
-}
-
-/**
  * WHAT: consume the one-shot post-commit send arm and throw.
  * WHY: ServerMatchHostEvents must fail exactly one per-viewer live
  * send when armed, without adding a participant field to the
  * match-scoped lever.
  */
 export function throwForPostCommitSendFault(matchId: string): void {
-  throwForE2EFault('post-commit-send', matchId);
+  if (!consumeE2EFault('post-commit-send', matchId)) return;
+  throw new Error('test-post-commit-send');
 }
 
 /** Test-only: crash the batch transaction at the head-update statement. */
@@ -648,11 +597,7 @@ export function _setFailAtHeadUpdateForTests(fail: boolean): void {
  * the module that just closed it.
  */
 export function _isFailAtHeadUpdateArmed(): boolean {
-  return (
-    failAtHeadUpdateOnce ||
-    failAtHeadUpdateForTests ||
-    _isE2EFaultArmed('append-head-update')
-  );
+  return failAtHeadUpdateForTests || _isE2EFaultArmed('append-head-update');
 }
 
 export interface IDurableMatchStoreOptions {
@@ -1033,14 +978,12 @@ export class DurableMatchStore
       // Umbrella 3.2's named crash seam: die between the receipt insert
       // and the head update, proving the transaction takes everything
       // above down with it. Test-only, same pattern as the other seams.
-      // Evaluate EVERY arm before deciding - the route arms both the
-      // module flag and the cross-graph sentinel, and one fault must
-      // consume them together or the survivor fires a second time.
+      // Consume the one-shot arm before deciding: when the module flag
+      // is set too, one fault must spend both or the survivor fires a
+      // second time.
       exitForE2EFault('process-exit-before-commit', matchId);
-      const armedOnce = failAtHeadUpdateOnce;
       const armedFault = consumeE2EFault('append-head-update', matchId);
-      if (failAtHeadUpdateForTests || armedOnce || armedFault) {
-        failAtHeadUpdateOnce = false;
+      if (failAtHeadUpdateForTests || armedFault) {
         throw new Error('test-crash-at-head-update');
       }
       this.db
@@ -1764,6 +1707,12 @@ export class DurableMatchStore
     record: IViewerDeliveryRecord,
   ): Promise<void> => {
     insertViewerDeliveryRecord(this.db, record);
+  };
+
+  appendViewerDeliveryRecords = async (
+    records: readonly IViewerDeliveryRecord[],
+  ): Promise<void> => {
+    insertViewerDeliveryRecords(this.db, records);
   };
 
   listViewerDeliveryRecords = async (

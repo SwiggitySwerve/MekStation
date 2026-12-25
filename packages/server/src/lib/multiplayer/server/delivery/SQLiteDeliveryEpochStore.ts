@@ -20,6 +20,7 @@ import type Database from 'better-sqlite3';
 
 import type { IAuthorizedViewer } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 
+import { isNonempty } from '@/lib/events/audit/actionAuditGuards';
 import {
   type DeliveryCursorValidation,
   type DeliveryEpochClock,
@@ -43,8 +44,6 @@ import {
   hydrateMappingRow,
   invalidRequest,
   isIdentityUniqueViolation,
-  isNonempty,
-  isOpaqueEpochId,
   isSequenceUniqueViolation,
   staleEpochResult,
   MAX_EPOCH_ID_ATTEMPTS,
@@ -286,9 +285,6 @@ export class SQLiteDeliveryEpochStore implements IDeliveryEpochStore {
   ): IDeliveryEpochBaseline {
     for (let attempt = 0; attempt < MAX_EPOCH_ID_ATTEMPTS; attempt += 1) {
       const deliveryEpochId = generateOpaqueEpochId();
-      if (!isOpaqueEpochId(deliveryEpochId)) {
-        continue;
-      }
       try {
         this.db
           .prepare(INSERT_EPOCH_SQL)

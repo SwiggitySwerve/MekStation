@@ -266,7 +266,7 @@ describe('20-design representative probe — contract, editor, sheet, save/reope
       expect(calculateInfantryTransportWeight(state)).toBe(expectedDesign);
 
       // 3. Record sheet builder -> extractor -> bindings
-      const sheetInput = buildInfantryUnitObject({ ...state, source: state });
+      const sheetInput = buildInfantryUnitObject(state);
       expect(sheetInput.tonnage).toBe(expectedDesign);
       const sheetData = extractInfantryData(sheetInput);
       const bound = bindInfantry(sheetData);
@@ -320,7 +320,7 @@ describe('20-design representative probe — contract, editor, sheet, save/reope
   );
 });
 
-describe('formatInfantrySheetTransportWeight & partial buildInfantryUnitObject', () => {
+describe('formatInfantrySheetTransportWeight', () => {
   it('formats finite positive weights to "%.1f tons" and non-finite/non-positive to unavailable', () => {
     expect(formatInfantrySheetTransportWeight(3)).toBe('3.0 tons');
     expect(formatInfantrySheetTransportWeight(6.5)).toBe('6.5 tons');
@@ -332,35 +332,6 @@ describe('formatInfantrySheetTransportWeight & partial buildInfantryUnitObject',
       TRANSPORT_WEIGHT_UNAVAILABLE_TEXT,
     );
     expect(formatInfantrySheetTransportWeight(-2)).toBe(
-      TRANSPORT_WEIGHT_UNAVAILABLE_TEXT,
-    );
-  });
-
-  it('leaves transport tonnage unavailable when buildInfantryUnitObject receives partial input without source', () => {
-    const s = createDefaultInfantryState();
-    const unitObject = buildInfantryUnitObject({
-      id: s.id,
-      name: s.name,
-      chassis: s.chassis,
-      model: s.model,
-      techBase: s.techBase,
-      rulesLevel: s.rulesLevel,
-      year: s.year,
-      platoonComposition: s.platoonComposition,
-      infantryMotive: s.infantryMotive,
-      armorKit: s.armorKit,
-      primaryWeapon: s.primaryWeapon,
-      primaryWeaponId: s.primaryWeaponId,
-      secondaryWeapon: s.secondaryWeapon,
-      secondaryWeaponId: s.secondaryWeaponId,
-      secondaryWeaponCount: s.secondaryWeaponCount,
-      fieldGuns: s.fieldGuns,
-      specialization: s.specialization,
-      hasAntiMechTraining: s.hasAntiMechTraining,
-    });
-    expect(Number.isNaN(unitObject.tonnage)).toBe(true);
-    const bound = bindInfantry(extractInfantryData(unitObject));
-    expect(bound.texts[INFANTRY_TEMPLATE_IDS.transportWt]).toBe(
       TRANSPORT_WEIGHT_UNAVAILABLE_TEXT,
     );
   });
@@ -543,9 +514,7 @@ describe('direct pinned mm-data@50f7efef BLK parity', () => {
       expect(calculateInfantryTransportWeight(state)).toBe(expectedDesign);
 
       const bound = bindInfantry(
-        extractInfantryData(
-          buildInfantryUnitObject({ ...state, source: state }),
-        ),
+        extractInfantryData(buildInfantryUnitObject(state)),
       );
       expect(bound.texts[INFANTRY_TEMPLATE_IDS.transportWt]).toBe(
         expectedSheet,

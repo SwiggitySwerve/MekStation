@@ -11,6 +11,7 @@ import { createContext, useContext } from 'react';
 import { create, StoreApi, useStore } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 
+import { DRAFT_PREFIX } from '@/services/persistence/customizerDraftKeys';
 import { clientSafeStorage } from '@/stores/utils/clientSafeStorage';
 import { withUnitLibraryReceipt } from '@/unit-editor/unitDraftPersistence';
 import { getEditableUnitSnapshot } from '@/unit-editor/unitEditSnapshot';
@@ -52,7 +53,7 @@ function pickPersistedUnitState(state: UnitStore): UnitState {
 
 function unitStorePersistOptions(initialState: UnitState) {
   return {
-    name: `megamek-unit-${initialState.id}`,
+    name: `${DRAFT_PREFIX.unit}-${initialState.id}`,
     storage: createJSONStorage(() => clientSafeStorage),
     skipHydration: true,
     partialize: withUnitLibraryReceipt(pickPersistedUnitState),
@@ -90,11 +91,11 @@ export function createUnitStore(initialState: UnitState): StoreApi<UnitStore> {
         // Compose action slices
         ...wrapUnitEditActions(
           {
-            ...createArmorSlice(set, get),
+            ...createArmorSlice(set),
             ...createEquipmentSlice(set, get),
             ...createCrewSlice(set, get),
             ...createFluffSlice(set),
-            ...createStructureSlice(set, get),
+            ...createStructureSlice(set),
             ...createTechBaseSlice(set, get),
           },
           () => store,

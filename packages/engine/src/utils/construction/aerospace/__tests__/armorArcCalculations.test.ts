@@ -57,14 +57,10 @@ describe('maxArcArmorPoints — ASF/CF', () => {
   ])(
     'has no independent per-arc cap on valid %s arcs (MML UnitUtil.getMaxArmor:900-916)',
     (subType) => {
-      expect(maxArcArmorPoints(AerospaceArc.NOSE, 50, subType)).toBeNull();
-      expect(maxArcArmorPoints(AerospaceArc.NOSE, 100, subType)).toBeNull();
-      expect(maxArcArmorPoints(AerospaceArc.LEFT_WING, 50, subType)).toBeNull();
-      expect(
-        maxArcArmorPoints(AerospaceArc.RIGHT_WING, 75, subType),
-      ).toBeNull();
-      expect(maxArcArmorPoints(AerospaceArc.AFT, 50, subType)).toBeNull();
-      expect(maxArcArmorPoints(AerospaceArc.AFT, 100, subType)).toBeNull();
+      expect(maxArcArmorPoints(AerospaceArc.NOSE, subType)).toBeNull();
+      expect(maxArcArmorPoints(AerospaceArc.LEFT_WING, subType)).toBeNull();
+      expect(maxArcArmorPoints(AerospaceArc.RIGHT_WING, subType)).toBeNull();
+      expect(maxArcArmorPoints(AerospaceArc.AFT, subType)).toBeNull();
     },
   );
 
@@ -73,9 +69,9 @@ describe('maxArcArmorPoints — ASF/CF', () => {
       AerospaceSubType.AEROSPACE_FIGHTER,
       AerospaceSubType.CONVENTIONAL_FIGHTER,
     ]) {
-      expect(maxArcArmorPoints(AerospaceArc.LEFT_SIDE, 50, subType)).toBe(0);
-      expect(maxArcArmorPoints(AerospaceArc.RIGHT_SIDE, 50, subType)).toBe(0);
-      expect(maxArcArmorPoints(AerospaceArc.FUSELAGE, 50, subType)).toBe(0);
+      expect(maxArcArmorPoints(AerospaceArc.LEFT_SIDE, subType)).toBe(0);
+      expect(maxArcArmorPoints(AerospaceArc.RIGHT_SIDE, subType)).toBe(0);
+      expect(maxArcArmorPoints(AerospaceArc.FUSELAGE, subType)).toBe(0);
     }
   });
 });
@@ -84,13 +80,13 @@ describe('maxArcArmorPoints — small craft', () => {
   const subType = AerospaceSubType.SMALL_CRAFT;
 
   it('has no independent limit on small-craft sides', () => {
-    expect(maxArcArmorPoints(AerospaceArc.LEFT_SIDE, 200, subType)).toBeNull();
-    expect(maxArcArmorPoints(AerospaceArc.RIGHT_SIDE, 200, subType)).toBeNull();
+    expect(maxArcArmorPoints(AerospaceArc.LEFT_SIDE, subType)).toBeNull();
+    expect(maxArcArmorPoints(AerospaceArc.RIGHT_SIDE, subType)).toBeNull();
   });
 
   it('returns 0 for wings on small craft', () => {
-    expect(maxArcArmorPoints(AerospaceArc.LEFT_WING, 200, subType)).toBe(0);
-    expect(maxArcArmorPoints(AerospaceArc.RIGHT_WING, 200, subType)).toBe(0);
+    expect(maxArcArmorPoints(AerospaceArc.LEFT_WING, subType)).toBe(0);
+    expect(maxArcArmorPoints(AerospaceArc.RIGHT_WING, subType)).toBe(0);
   });
 });
 
@@ -125,15 +121,13 @@ describe('every arc of a sub-type', () => {
       AerospaceSubType.CONVENTIONAL_FIGHTER,
     ]) {
       for (const arc of ASF_CF_ARCS)
-        expect(maxArcArmorPoints(arc, 50, subType)).toBeNull();
+        expect(maxArcArmorPoints(arc, subType)).toBeNull();
     }
   });
 
   it('exposes no independent small-craft arc limits', () => {
     for (const arc of SMALL_CRAFT_ARCS)
-      expect(
-        maxArcArmorPoints(arc, 200, AerospaceSubType.SMALL_CRAFT),
-      ).toBeNull();
+      expect(maxArcArmorPoints(arc, AerospaceSubType.SMALL_CRAFT)).toBeNull();
   });
 });
 
@@ -173,10 +167,10 @@ describe('maxArcArmorPointsForLocation — pinned MML no-location-cap behavior',
         AerospaceLocation.RIGHT_WING,
         AerospaceLocation.AFT,
       ]) {
-        expect(maxArcArmorPointsForLocation(location, 50, subType)).toBeNull();
+        expect(maxArcArmorPointsForLocation(location, subType)).toBeNull();
       }
       expect(
-        maxArcArmorPointsForLocation(AerospaceLocation.FUSELAGE, 50, subType),
+        maxArcArmorPointsForLocation(AerospaceLocation.FUSELAGE, subType),
       ).toBe(0);
     }
   });
@@ -201,11 +195,7 @@ describe('maxArcArmorPointsForLocation — pinned MML no-location-cap behavior',
       AerospaceLocation.AFT,
     ]) {
       expect(
-        maxArcArmorPointsForLocation(
-          location,
-          200,
-          AerospaceSubType.SMALL_CRAFT,
-        ),
+        maxArcArmorPointsForLocation(location, AerospaceSubType.SMALL_CRAFT),
       ).toBeNull();
     }
   });

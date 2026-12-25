@@ -4,6 +4,7 @@ import { HEX_COLORS } from '@/constants/hexMap';
 import { TERRAIN_COLORS, WATER_DEPTH_COLORS } from '@/constants/terrain';
 import { TerrainType } from '@/types/gameplay';
 import { coordToKey } from '@/utils/gameplay/hexMath';
+import { getPrimaryTerrainFeature } from '@/utils/gameplay/terrainMovementCost';
 import { viewerKnownTokenPosition } from '@/utils/gameplay/viewerTokenVisibility';
 
 import {
@@ -16,9 +17,7 @@ import {
   getIsometricTerrainEffectiveHeight,
   isometricDepthKey,
 } from './projection';
-import { getPrimaryTerrainFeature, hexToPixel } from './renderHelpers';
-
-export { getCameraFacingExtrusionFaces, ISOMETRIC_ELEVATION_UNIT };
+import { hexToPixel } from './renderHelpers';
 
 const ISOMETRIC_TOKEN_DEPTH_OFFSET = 5;
 const ISOMETRIC_DEPTH_SCALE = 10;

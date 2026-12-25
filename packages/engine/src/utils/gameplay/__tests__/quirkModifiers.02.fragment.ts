@@ -1,4 +1,5 @@
 import { MovementType } from '@/types/gameplay';
+import { parseMtfWeaponQuirkLines } from '@/utils/serialization/weaponQuirkParsing';
 
 import {
   UNIT_QUIRK_IDS,
@@ -15,7 +16,6 @@ import {
   calculateStableWeaponModifier,
   getWeaponCoolingHeatModifier,
   getWeaponQuirks,
-  parseWeaponQuirksFromMTF,
 } from '../quirkModifiers';
 
 // =============================================================================
@@ -293,7 +293,7 @@ describe('Weapon Quirk Parsing — MTF', () => {
       'weapon_quirk:inaccurate:PPC:RT',
       'quirk:command_mech',
     ];
-    const result = parseWeaponQuirksFromMTF(lines);
+    const result = parseMtfWeaponQuirkLines(lines);
     expect(result['Medium Laser']).toEqual(['accurate']);
     expect(result['PPC']).toEqual(['inaccurate']);
   });
@@ -303,19 +303,19 @@ describe('Weapon Quirk Parsing — MTF', () => {
       'weapon_quirk:accurate:Large Laser:RA',
       'weapon_quirk:stable_weapon:Large Laser:RA',
     ];
-    const result = parseWeaponQuirksFromMTF(lines);
+    const result = parseMtfWeaponQuirkLines(lines);
     expect(result['Large Laser']).toEqual(['accurate', 'stable_weapon']);
   });
 
   it('skips malformed lines', () => {
     const lines = ['weapon_quirk:', 'weapon_quirk:accurate', 'not_a_quirk'];
-    const result = parseWeaponQuirksFromMTF(lines);
+    const result = parseMtfWeaponQuirkLines(lines);
     expect(Object.keys(result)).toHaveLength(0);
   });
 
   it('returns empty object for no weapon quirks', () => {
     const lines = ['quirk:command_mech'];
-    const result = parseWeaponQuirksFromMTF(lines);
+    const result = parseMtfWeaponQuirkLines(lines);
     expect(Object.keys(result)).toHaveLength(0);
   });
 });

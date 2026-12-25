@@ -17,7 +17,7 @@ import {
   soloDatabase,
 } from '@/lib/campaign/authority/soloAuthority';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { GameSide, GameStatus } from '@/types/gameplay';
 
 import { campaignOutcome } from '../campaignBattle';
@@ -86,7 +86,7 @@ it('plays the same damaging battle in both storage modes, redeploys the survivor
     const { access, enrolled, enrolledCareers, first, firstFinal } =
       await findSoloBattle({
         needs: 'alpha damaged, still deployable and its pilot unwounded',
-        firstSeed: 13,
+        firstSeed: 16,
         play: (seed) => fightOnce(mode, seed),
         fits: ({ firstFinal }) => damagedButDeployable(firstFinal),
       });

@@ -343,7 +343,19 @@ describe('QuickGameResults', () => {
     });
 
     it('explains the result end condition and destroyed-unit basis', () => {
-      render(<QuickGameResults />);
+      render(
+        <BattleSummary
+          outcome={makeOutcome({
+            winner: 'player',
+            description: 'all enemies destroyed',
+            playerUnitsDestroyed: 1,
+            opponentUnitsDestroyed: 1,
+            turnsPlayed: 5,
+          })}
+          combatStats={null}
+          keyMoments={[]}
+        />,
+      );
 
       expect(screen.getByText('Result Explanation')).toBeInTheDocument();
       expect(
@@ -474,7 +486,7 @@ describe('QuickGameResults', () => {
 
       await user.click(screen.getByRole('tab', { name: 'Damage' }));
 
-      expect(screen.getByText('No damage dealt')).toBeInTheDocument();
+      expect(screen.getByText('No Damage Dealt')).toBeInTheDocument();
     });
   });
 
@@ -855,5 +867,16 @@ describe('QuickGameResults', () => {
         ).toHaveTextContent(/replay save failed/i);
       });
     });
+  });
+});
+
+describe('BattleSummary without a session', () => {
+  it('claims no loss count it cannot know', () => {
+    setMockGameState(createMockGame());
+    render(<BattleSummary outcome={null} combatStats={null} keyMoments={[]} />);
+
+    for (const label of ['Your Losses', 'Enemy Losses', 'Destroyed Units']) {
+      expect(screen.getByText(label).parentElement).not.toHaveTextContent(/\d/);
+    }
   });
 });

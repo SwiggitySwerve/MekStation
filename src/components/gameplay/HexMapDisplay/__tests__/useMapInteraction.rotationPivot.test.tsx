@@ -13,6 +13,7 @@ import type {
 } from '@/types/gameplay';
 
 import { hexToPixel } from '@/constants/hexMap';
+import { useAccessibilityStore } from '@/stores/useAccessibilityStore';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import { projectMapPoint } from '../projection';
@@ -198,5 +199,34 @@ describe('camera rotation pivot', () => {
     expect(result.current.isometricRotationStep).toBe(0);
     expect(result.current.pan).toEqual({ x: 0, y: 0 });
     expect(result.current.zoom).toBe(1);
+  });
+});
+
+describe('camera keys and motion preference', () => {
+  it('leaves a modified Q or E to the browser', () => {
+    const { result } = mount('isometric2d');
+    for (const modifier of ['ctrlKey', 'metaKey', 'altKey']) {
+      const preventDefault = jest.fn();
+      act(() =>
+        result.current.handleKeyDown({
+          key: 'e',
+          [modifier]: true,
+          preventDefault,
+          stopPropagation: jest.fn(),
+        } as unknown as React.KeyboardEvent),
+      );
+      expect(preventDefault).not.toHaveBeenCalled();
+    }
+    expect(result.current.isometricRotationStep).toBe(0);
+  });
+
+  it('centres at once when reduced motion is asked for, even if told to ease', () => {
+    act(() => useAccessibilityStore.setState({ reduceMotion: true }));
+    const { result } = mount('isometric2d');
+    act(() => result.current.zoomTo(2));
+    const before = result.current.pan;
+    act(() => result.current.centerOn(hill, { animate: true }));
+    expect(result.current.pan).not.toEqual(before);
+    act(() => useAccessibilityStore.setState({ reduceMotion: false }));
   });
 });

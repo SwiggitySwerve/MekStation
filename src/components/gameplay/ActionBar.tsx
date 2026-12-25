@@ -3,7 +3,7 @@
  * Phase-specific action buttons for the gameplay view.
  */
 
-import React, { useCallback } from 'react';
+import React from 'react';
 
 import { GamePhase, getPhaseActions, IPhaseAction } from '@/types/gameplay';
 
@@ -28,16 +28,6 @@ export interface ActionBarProps {
   enterOwnedByRail?: boolean;
   /** Callback when an action is triggered */
   onAction: (actionId: string) => void;
-  /** Optional additional info to display */
-  infoText?: string;
-  /**
-   * Optional content rendered in the top-right of the bar (e.g. the
-   * always-visible Concede button). Kept as an opaque slot so the
-   * action bar does not need to know about session/router internals.
-   */
-  trailingActions?: React.ReactNode;
-  /** Optional className for styling */
-  className?: string;
 }
 
 // =============================================================================
@@ -102,20 +92,8 @@ export function ActionBar({
   canAct,
   enterOwnedByRail = false,
   onAction,
-  infoText,
-  trailingActions,
-  className = '',
 }: ActionBarProps): React.ReactElement {
   const actions = getPhaseActions(phase, canUndo);
-
-  const handleAction = useCallback(
-    (actionId: string) => {
-      if (canAct) {
-        onAction(actionId);
-      }
-    },
-    [canAct, onAction],
-  );
 
   // Handle keyboard shortcuts
   React.useEffect(() => {
@@ -162,7 +140,7 @@ export function ActionBar({
 
   return (
     <div
-      className={`bg-surface-base border-border-theme flex items-center justify-between border-t px-4 py-3 ${className}`}
+      className="bg-surface-base border-border-theme flex items-center justify-between border-t px-4 py-3"
       role="toolbar"
       aria-label="Game actions"
       data-testid="action-bar"
@@ -172,26 +150,10 @@ export function ActionBar({
           <ActionButton
             key={action.id}
             action={action}
-            onClick={() => handleAction(action.id)}
+            onClick={() => onAction(action.id)}
             disabled={!canAct}
           />
         ))}
-      </div>
-      <div className="flex items-center gap-3">
-        {infoText && (
-          <div className="text-text-theme-secondary text-sm">{infoText}</div>
-        )}
-        {/* Trailing slot — used by GameplayLayout to mount the always-visible
-            Concede button (and any future high-priority controls) without
-            forcing a new prop-cascade through every action-bar consumer. */}
-        {trailingActions && (
-          <div
-            className="flex items-center gap-2"
-            data-testid="action-bar-trailing"
-          >
-            {trailingActions}
-          </div>
-        )}
       </div>
     </div>
   );

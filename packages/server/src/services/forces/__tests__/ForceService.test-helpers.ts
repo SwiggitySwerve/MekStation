@@ -80,8 +80,6 @@ jest.mock('../ForceRepository', () => ({
       return null;
     },
     getAllForces: () => Array.from(mockForces.values()),
-    getRootForces: () =>
-      Array.from(mockForces.values()).filter((f) => !f.parentId),
     getChildForces: (parentId: string) =>
       Array.from(mockForces.values()).filter((f) => f.parentId === parentId),
     findDuplicatePilotSlot: (assignmentId: string, pilotId: string) => {
@@ -387,6 +385,26 @@ describe('ForceService', () => {
       expect(service.updateForce(lance, { parentId: company }).success).toBe(
         true,
       );
+    });
+
+    it('refuses a type without sub-forces while the force has some', () => {
+      const company = newForce(ForceType.Company);
+      const lance = newForce(ForceType.Lance);
+      service.updateForce(lance, { parentId: company });
+
+      expect(
+        service.updateForce(company, { forceType: ForceType.Lance }),
+      ).toEqual({ success: false, error: 'lance cannot have sub-forces' });
+      expect(service.getForce(company)?.forceType).toBe(ForceType.Company);
+      expect(
+        service.updateForce(company, { forceType: ForceType.Battalion })
+          .success,
+      ).toBe(true);
+
+      service.updateForce(lance, { parentId: null });
+      expect(
+        service.updateForce(company, { forceType: ForceType.Lance }).success,
+      ).toBe(true);
     });
   });
 

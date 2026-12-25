@@ -31,8 +31,7 @@
  *   folded.
  * - **The reader never hands out state.** `offer` returns an OFFER - the
  *   stored metadata, the stored bytes, and the expectation the CURRENT
- *   pipeline holds - which only `recoverState` (or, on the activation
- *   path, `verifyCandidatePath`, whose offer type this is) may turn into
+ *   pipeline holds - which only `recoverState` may turn into
  *   state. The source-tail expectation is read from LIVE history and
  *   never defaulted from the row's own claim, which would forge the
  *   `digestsVerified` flag the whole contract rests on.
@@ -44,18 +43,8 @@
  * refuses to return it - a base that verified and then failed is a typed
  * `accelerated-recovery-rejected`, never a state.
  *
- Both root pins are now lifted - the journal's by migration 26 and this
- * table's by migration 27 - so a checkpoint on a candidate branch is
- * storable, and the branch in the derived key is what keeps two branches'
- * caches apart at the same head. That was unobservable while the pin
- * stood: with only `root` storable, dropping the branch from the key
- * changed nothing, which is why the mutant for it was equivalent and is
- * not any more.
- *
- * NOT claimed: anything PRODUCES a candidate-branch checkpoint. Recording
- * one is a caller's act, and the caller that will is the retroactive
- * rebuild's replay; nothing on either side of this module records for a
- * branch it did not first activate.
+ * The branch is part of the derived key, so two branches cache the same head
+ * apart.
  */
 
 import type Database from 'better-sqlite3';

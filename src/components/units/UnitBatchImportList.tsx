@@ -125,7 +125,7 @@ function BatchLineItem({
           disabled={batch.running}
           onClick={() => void batch.retry(line.key)}
         >
-          Retry
+          Try Again
         </Button>
       )}
     </li>

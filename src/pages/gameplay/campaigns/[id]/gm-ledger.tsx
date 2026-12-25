@@ -50,7 +50,7 @@ export default function GmLedgerPage(): React.ReactElement {
   const frame = {
     title: 'GM Ledger',
     subtitle: canUseGmControls
-      ? `${campaign.name} — correct funds, repairs, salvage or time`
+      ? `${campaign.name} — correct funds, repairs, salvage, time or a battle`
       : `${campaign.name} — corrections the GM has made`,
     currentPage: 'gm-ledger',
   } as const;

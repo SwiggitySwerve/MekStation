@@ -8,7 +8,6 @@ const {
   fireEvent,
   makeCombatInfo,
   makeCtx,
-  makeWeapon,
   render,
   screen,
 } = H;
@@ -421,7 +420,6 @@ describe('TacticalActionDock', () => {
         onAction={onAction}
         previewInputs={{
           combatInfo: makeCombatInfo(),
-          weaponStatuses: [makeWeapon()],
         }}
       />,
     );

@@ -2,7 +2,7 @@ import type { ParsedUrlQuery } from 'querystring';
 
 import {
   DEFAULT_TAB,
-  type CustomizerTabId,
+  type CustomizerRouteTabId,
   isValidTabId,
 } from '@/hooks/useCustomizerRouter';
 import { RulesLevel, ALL_RULES_LEVELS } from '@/types/enums/RulesLevel';
@@ -29,7 +29,7 @@ export interface BuildCampaignCustomizerHrefOptions extends Omit<
   CampaignCustomizerRouteState,
   'mode'
 > {
-  readonly tabId?: CustomizerTabId;
+  readonly tabId?: CustomizerRouteTabId;
 }
 
 function firstQueryValue(value: string | string[] | undefined): string | null {

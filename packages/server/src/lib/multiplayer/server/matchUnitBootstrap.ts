@@ -20,18 +20,15 @@ import {
   adaptUnit,
   adaptUnitFromData,
 } from '@/engine/adapters/CompendiumAdapter';
-import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { InteractiveSession } from '@/engine/InteractiveSession';
-import {
-  deriveAdaptedUnitsFromSession,
-  isCustomCombatUnitRef,
-} from '@/engine/InteractiveSession.recovery';
+import { deriveAdaptedUnitsFromSession } from '@/engine/InteractiveSession.recovery';
 import { battleCondition } from '@/lib/campaign/battle/battleCondition';
 import { buildMatchRoster } from '@/lib/multiplayer/matchRoster';
 import {
   buildHostGameUnitFromAdapted,
   parseBootstrapEnvironmentalConditions,
 } from '@/lib/multiplayer/server/matchHostBootstrapSeeds';
+import { isCustomCombatReference } from '@/services/units/customCombatDefinition';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import {
   readServerCustomCombatDefinition,
@@ -66,6 +63,7 @@ import { customVictoryToken } from '@/utils/gameplay/objectives/customCondition'
 import { missionVictoryToken } from '@/utils/gameplay/objectives/missionCondition';
 import { RETREAT_VICTORY_TOKEN } from '@/utils/gameplay/objectives/retreatCondition';
 import { withForceLeaders } from '@/utils/gameplay/pilotAbilityProjection';
+import { createEncounterGrid } from '@/utils/gameplay/sessionTerrain';
 import { logger } from '@/utils/logger';
 
 import type { CoopUnitRecord, CoopUnitRecords } from './coopMissionAdmission';
@@ -293,7 +291,8 @@ export async function buildMatchHostBootstrapFromMeta(
     .filter((entry) => entry.gameUnit.side !== GameSide.Player)
     .map((entry) => entry.adapted);
 
-  const grid = createMinimalGrid(meta.config.mapRadius);
+  const { mapRadius, terrain, board } = meta.config;
+  const grid = createEncounterGrid({ radius: mapRadius, terrain, board });
   const deployRow = meta.config.fogOfWar
     ? hiddenDeployRow(meta.config.mapRadius)
     : undefined;
@@ -364,7 +363,7 @@ export async function buildMatchHostBootstrapFromMeta(
 function isEngineRecoveredUnit(gameUnit: IGameUnit): boolean {
   return (
     gameUnit.customUnitDefinition !== undefined ||
-    isCustomCombatUnitRef(gameUnit.unitRef)
+    isCustomCombatReference(gameUnit.unitRef)
   );
 }
 

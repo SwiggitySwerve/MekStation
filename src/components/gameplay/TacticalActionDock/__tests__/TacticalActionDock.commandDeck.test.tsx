@@ -19,7 +19,6 @@ import { GamePhase, GameSide, type IUnitGameState } from '@/types/gameplay';
 import { BattleSurface } from '../../compactBattle/BattleSurface';
 import { GameplayActionDockSlot } from '../../GameplayLayout.actionDockSlot';
 import { WithdrawalTrailingActions } from '../../GameplayLayout.sections';
-import { TacticalCommandShell } from '../../TacticalCommandShell';
 import { TacticalActionDock } from '../TacticalActionDock';
 import { CommandDeck } from '../TacticalActionDock.deck';
 import {
@@ -512,25 +511,22 @@ describe('GameplayActionDockSlot', () => {
     readonly interactive?: boolean;
   }) {
     return render(
-      <TacticalCommandShell viewerPlayerId="p1" shellMode="combat">
-        <GameplayActionDockSlot
-          actionContext={makeCtx({ phase: GamePhase.End, activeUnitId: null })}
-          shellMode="combat"
-          gmIntervention={undefined}
-          onAction={jest.fn()}
-          commandPreviewInputs={{}}
-          composerDockContext={undefined}
-          attackComposerContext={undefined}
-          interactivePhase={InteractivePhase.SelectUnit}
-          isPlayerTurn
-          canUndo={false}
-          interactiveSession={props.interactive ? makeSession() : undefined}
-          sessionId="s-1"
-          playerSide={GameSide.Player}
-          selectedUnit={null}
-          hasPhaseAdvanceControl={props.hasPhaseAdvanceControl}
-        />
-      </TacticalCommandShell>,
+      <GameplayActionDockSlot
+        actionContext={makeCtx({ phase: GamePhase.End, activeUnitId: null })}
+        shellMode="combat"
+        gmIntervention={undefined}
+        onAction={jest.fn()}
+        commandPreviewInputs={{}}
+        composerDockContext={undefined}
+        attackComposerContext={undefined}
+        interactivePhase={InteractivePhase.SelectUnit}
+        isPlayerTurn
+        interactiveSession={props.interactive ? makeSession() : undefined}
+        sessionId="s-1"
+        playerSide={GameSide.Player}
+        selectedUnit={null}
+        hasPhaseAdvanceControl={props.hasPhaseAdvanceControl}
+      />,
     );
   }
 

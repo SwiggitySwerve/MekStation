@@ -49,9 +49,9 @@ export default async function handler(
 
     switch (req.method) {
       case 'GET':
-        return handleList(req, res, vaultService);
+        return await handleList(req, res, vaultService);
       case 'POST':
-        return handleCreate(req, res, vaultService);
+        return await handleCreate(req, res, vaultService);
       default:
         return res.status(405).json({ error: 'Method not allowed' });
     }

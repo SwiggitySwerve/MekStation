@@ -66,22 +66,14 @@ function databaseFailure(
   };
 }
 
-// =============================================================================
-// Result Types
-// =============================================================================
-
 // Re-exported from PilotRepository.types so existing consumers that import
 // these from `@/services/pilots/PilotRepository` (or via the pilots barrel
 // index) keep working unchanged.
 export { PilotErrorCode };
 export type { IPilotOperationResult };
 
-// =============================================================================
-// Repository Interface
-// =============================================================================
-
 export interface IPilotRepository {
-  create(options: ICreatePilotOptions): IPilotOperationResult;
+  create(options: ICreatePilotOptions, id?: string): IPilotOperationResult;
   update(id: string, updates: Partial<IPilot>): IPilotOperationResult;
   delete(id: string): IPilotOperationResult;
   getById(id: string): IPilotWithHistory | null;
@@ -109,18 +101,16 @@ export interface IPilotRepository {
   spendXp(pilotId: string, amount: number): IPilotOperationResult;
 }
 
-// =============================================================================
-// Repository Implementation
-// =============================================================================
-
 export class PilotRepository implements IPilotRepository {
   /**
-   * Create a new pilot
+   * Create a new pilot, under a random id unless the caller already has one
    */
-  create = (options: ICreatePilotOptions): IPilotOperationResult => {
+  create = (
+    options: ICreatePilotOptions,
+    id = `pilot-${generateUUID()}`,
+  ): IPilotOperationResult => {
     const db = getSQLiteService().getDatabase();
     const now = new Date().toISOString();
-    const id = `pilot-${generateUUID()}`;
 
     const skills = options.skills || DEFAULT_PILOT_SKILLS;
 

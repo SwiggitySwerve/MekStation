@@ -9,77 +9,26 @@ import {
   createSingleton,
   type SingletonFactory,
 } from '@/services/core/createSingleton';
+import { type IForceOperationResult } from '@/services/forces/ForceRepository.types';
 import {
   type IForce,
-  type IForceWithHierarchy,
-  type IForceSummary,
   type IForceValidation,
   type ICreateForceRequest,
   type IUpdateForceRequest,
+  type ForceType,
   ForcePosition,
   canHaveSubForces,
 } from '@/types/force';
 import { itemAt } from '@/utils/indexed';
 
 import { getPilotRepository } from '../pilots/PilotRepository';
-import {
-  getForceRepository,
-  type ForceRepository,
-  type IForceOperationResult,
-} from './ForceRepository';
-import {
-  buildForceHierarchy,
-  buildForceSummaries,
-  findAssignmentForce,
-  findDuplicatePilotSlot,
-} from './ForceService.utils';
+import { getForceRepository, type ForceRepository } from './ForceRepository';
 import {
   validatePilotAvailability,
   validateForce as validateForceImpl,
 } from './ForceService.validation';
 
-export interface IForceService {
-  createForce(request: ICreateForceRequest): IForceOperationResult;
-  getForce(id: string): IForce | null;
-  getAllForces(): readonly IForce[];
-  updateForce(id: string, request: IUpdateForceRequest): IForceOperationResult;
-  deleteForce(id: string): IForceOperationResult;
-
-  getRootForces(): readonly IForce[];
-  getChildForces(parentId: string): readonly IForce[];
-  getForceHierarchy(id: string): IForceWithHierarchy | null;
-  getForceSummaries(): readonly IForceSummary[];
-
-  assignPilot(assignmentId: string, pilotId: string): IForceOperationResult;
-  assignUnit(
-    assignmentId: string,
-    unitId: string,
-    rosterUnitId?: string,
-    campaignId?: string,
-  ): IForceOperationResult;
-  assignPilotAndUnit(
-    assignmentId: string,
-    pilotId: string,
-    unitId: string,
-    rosterUnitId?: string,
-    campaignId?: string,
-  ): IForceOperationResult;
-  clearAssignment(assignmentId: string): IForceOperationResult;
-  swapAssignments(
-    assignmentId1: string,
-    assignmentId2: string,
-  ): IForceOperationResult;
-  setAssignmentPosition(
-    assignmentId: string,
-    position: ForcePosition,
-  ): IForceOperationResult;
-  promoteToLead(assignmentId: string): IForceOperationResult;
-
-  validateForce(id: string): IForceValidation;
-  cloneForce(id: string, newName: string): IForceOperationResult;
-}
-
-export class ForceService implements IForceService {
+export class ForceService {
   private readonly repository: ForceRepository;
 
   constructor() {
@@ -98,14 +47,14 @@ export class ForceService implements IForceService {
     if (!parent) {
       return { success: false, error: 'Parent force not found' };
     }
-    if (!canHaveSubForces(parent.forceType)) {
-      return {
-        success: false,
-        error: `${parent.forceType} cannot have sub-forces`,
-      };
-    }
-    return null;
+    return this.refuseSubForces(parent.forceType);
   };
+
+  /** The refusal for sub-forces under a force of this type, or null. */
+  private refuseSubForces = (type: ForceType): IForceOperationResult | null =>
+    canHaveSubForces(type)
+      ? null
+      : { success: false, error: `${type} cannot have sub-forces` };
 
   createForce = (request: ICreateForceRequest): IForceOperationResult => {
     const refused =
@@ -137,7 +86,10 @@ export class ForceService implements IForceService {
     // An update is checked for the fields it carries.
     const refused =
       (request.name !== undefined ? this.refuseName(request.name) : null) ??
-      (request.parentId ? this.refuseParent(request.parentId) : null);
+      (request.parentId ? this.refuseParent(request.parentId) : null) ??
+      (request.forceType && this.repository.getChildForces(id).length > 0
+        ? this.refuseSubForces(request.forceType)
+        : null);
     return refused ?? this.repository.updateForce(id, request);
   };
 
@@ -151,26 +103,6 @@ export class ForceService implements IForceService {
     }
 
     return this.repository.deleteForce(id);
-  };
-
-  getRootForces = (): readonly IForce[] => {
-    return this.repository.getRootForces();
-  };
-
-  getChildForces = (parentId: string): readonly IForce[] => {
-    return this.repository.getChildForces(parentId);
-  };
-
-  getForceHierarchy = (id: string): IForceWithHierarchy | null => {
-    const force = this.repository.getForceById(id);
-    if (!force) {
-      return null;
-    }
-    return buildForceHierarchy(force);
-  };
-
-  getForceSummaries = (): readonly IForceSummary[] => {
-    return buildForceSummaries();
   };
 
   private validatePilotAssignment = (
@@ -194,10 +126,9 @@ export class ForceService implements IForceService {
       };
     }
 
-    const duplicateSlot = findDuplicatePilotSlot(
+    const duplicateSlot = this.repository.findDuplicatePilotSlot(
       assignmentId,
       pilotId,
-      this.repository,
     );
     if (duplicateSlot !== null) {
       return {
@@ -275,7 +206,7 @@ export class ForceService implements IForceService {
     assignmentId: string,
     position: ForcePosition,
   ): IForceOperationResult => {
-    const force = findAssignmentForce(assignmentId, this.repository);
+    const force = this.repository.getForceByAssignmentId(assignmentId);
     if (!force) {
       return {
         success: false,
@@ -300,7 +231,7 @@ export class ForceService implements IForceService {
   };
 
   promoteToLead = (assignmentId: string): IForceOperationResult => {
-    const force = findAssignmentForce(assignmentId, this.repository);
+    const force = this.repository.getForceByAssignmentId(assignmentId);
     if (!force) {
       return {
         success: false,

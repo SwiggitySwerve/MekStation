@@ -51,7 +51,7 @@ _Source:_ `openspec/planning/2026-09-12-roadmap-completion/roadmap.json`, `OD-mv
 - **Units per hex follow MegaMek** (24 December 2026): two per side and four in all, with its exceptions. Two 'Mechs never share a hex unless grappled. When a hex gets too full, the unit that came last leaves, where MegaMek rolls a die (chosen by an agent).
 - **One record for each piece of equipment** (24 December 2026). Of a doubled pair one record goes and its id stays as another name.
 - **A company may be hired against its own faction for now** (24 December 2026), until there is data on wars and alliances.
-- **A battle the campaign has already counted is corrected from the save before it** (24 December 2026). The corrected result is applied to that save, and the screen says first that everything played since is lost. Not built.
+- **A battle the campaign has already counted is corrected from the save before it** (24 December 2026). The corrected result is applied to that save, and the screen says first that everything played since is lost. Built, for campaigns played alone and co-op campaigns, but not in Solo operations; the last ten battles can be corrected (25 December 2026).
 - **A successful contract leads to a follow-up offer** (24 December 2026) from the same employer, with a 50% chance and at 10% more pay. MekHQ has only story arcs written by hand. The 10% is on the pay for each month, because the length differs with the work (chosen by an agent).
 - **Bombs of a company's aircraft come out of its stores** (24 December 2026), at 5,000 C-bills for each high-explosive bomb and 8,000 for each cluster bomb, MegaMek's prices.
 - **The campaign wizard asks a House Command campaign which House it serves** (24 December 2026). Built; a campaign made without an answer names its House on the Options page.
@@ -64,6 +64,8 @@ _Source:_ `openspec/planning/2026-09-12-roadmap-completion/roadmap.json`, `OD-mv
 - **A new campaign saves a recovery file** (24 December 2026). Opening the file signs the owner in again on another device or after the browser's data is lost. Built for solo campaigns, the only ones with an owner's sign-in. On another computer the file works only if that computer has the same campaign data.
 - **A new Solo company's first unit offers are there on its start date** (24 December 2026). Kept as built.
 - **A battle does not start before its pilots are loaded** (24 December 2026). The screen says why and offers to try again.
+- **A finished battle is copied in full to a friend's device** (25 December 2026), also when it hid something, such as mines that never went off. Nothing hidden leaves the leading device before the end. Built; both devices need this version.
+- **Only a player with a seat may file a co-op proposal** (25 December 2026). Knowing the match is not enough. Built.
 
 ## Gun emplacements are for look-up only
 
@@ -79,6 +81,11 @@ Later the same day the owner also approved the 106 buildings and 32 handheld wea
 
 - **No backups in the desktop app.** 25 October 2026: "I would guess that we don't need to be making backups and just have things saved properly the first time inside the app ecosystem". On 22 December 2026 the owner chose "Remove, add export": remove the feature, add a plain "Export Data", and leave existing backup files alone. _Source:_ `PROGRESS.md` and `units.json`, `DESKTOP-DATA-OWN-2`, `DESKTOP-DATA-EXPORT-1`.
 - **Several windows, one state.** 25 October 2026: "We should be able to open multiple windows and have the same state registered and available at all times to interact with different sections if needed. Not blocking". _An agent added:_ until it is built, a save from a window without the session token is refused with a clear reason and unsaved changes are kept. _Source:_ `units.json`, `ownerRuling20261025ReleaseBlockingSet`, decision 6.
+- **An unsaved draft goes when its customizer tab is closed** (25 December 2026), after the app has asked about the unsaved changes. Built.
+
+## Customizer
+
+- **An underweight 'Mech gets a warning, never an error** (25 December 2026). MegaMek has the same check and leaves it switched off. Built.
 
 ## Miniatures
 
@@ -106,7 +113,7 @@ Answers of 22 December 2026. The result is described in [Packages](../packages/R
 
 - 22 December 2026: "fix whatever you have to, we don't need to keep existing recordings, just recreate them afterwards". Ultra and rotary autocannons make one attack roll, initiative ties are rolled again and moving spotters follow MegaMek. Finished replays must still show what happened.
 - **Skidding follows MegaMek.** 24 December 2026: a turn in the last hex rolls only if the unit then leaves the hex (`Entity.java:9512`). This replaces the instruction of 18 December 2026 to roll there too.
-- **Impossible start hexes.** 24 December 2026: a unit whose start hex on a loaded board is impossible, such as deep water or the inside of a building, starts in the nearest allowed hex. For new battles only, behind a new release rule. Not built.
+- **Impossible start hexes.** 24 December 2026: a unit whose start hex on a loaded board is impossible, such as deep water or the inside of a building, starts in the nearest allowed hex. For new battles only: the opening of a battle records the start hex (`startHex`), and a battle without it starts as before. Built.
 - **Ghost Targets.** 24 December 2026: build MegaMek's advanced ECM option (`GhostTargetHelper.java`, `GhostTargetAction.java`, `ComputeTargetToHitMods.java:170-203`) as a battle option, off by default. Built.
 - **No Sensor Ghosts or Intel Advantage.** 24 December 2026: remove these two unused battle modifiers. The 'Mech quirk `sensor_ghosts` stays.
 - **Kept as built, though MegaMek differs.** 24 December 2026: a vehicle that fails to back over a level stays in its hex; indirect artillery is ordered in the weapon phase; Artillery Support is one Thumper with six shells, one a turn.
@@ -141,3 +148,14 @@ Answers of 24 December 2026.
 - **GitHub stays on the Free plan.**
 - **The largest code files are split after the landing** (#4007), in one go, when no other work is open.
 - **Junk found by the code audit is removed in small steps by type,** unused code first. Miniature files stay untouched.
+
+Answers of 25 December 2026.
+
+- **Faster campaign saves keep the check for damaged data** (#3972), even if they gain less speed.
+- **The match server is loaded only when somebody plays online.** Built.
+- **A sign-in token issued later than it expires is refused.** Built.
+- **Copied sign-in and permission code is joined** without a change in behavior, in a pull request of its own with a separate review. Built.
+- **Unused sign-in, permission and migration helpers are removed, and so are the unused vault versions and public routes.** Their table and data stay. Built.
+- **Finished migrations may be tidied** if every old database still ends the same. Built once, for the database clean-up (#4035); the yes covered that change only.
+- **The clean-up job may delete GitHub's build caches of finished branches.** Built.
+- **The 58 old branches that were never merged stay for now.**

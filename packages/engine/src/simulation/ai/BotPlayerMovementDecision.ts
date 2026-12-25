@@ -27,6 +27,7 @@ import type { IAIUnitState } from './types';
 
 import { evaluateJump } from './AIJumpTactics';
 import { scoreTarget } from './AttackAI';
+import { objectiveMoveFields } from './BotPlayerObjectiveDecision';
 import { retreatMovementType } from './RetreatAI';
 
 const JUMP_TACTICS_THRESHOLD = 150;
@@ -395,20 +396,4 @@ function selectHighestThreat(
     }
   }
   return best;
-}
-
-function objectiveMoveFields(
-  unitId: string,
-  lanceContext?: IAILanceContext,
-): Partial<Pick<IScoreMoveContext, 'objectiveRole' | 'objectiveHex'>> {
-  const objectivePlan = lanceContext?.plan.objectivePlan;
-  if (!objectivePlan) return {};
-
-  const role = objectivePlan.roles.get(unitId);
-  if (!role || role === 'screen') return {};
-
-  const hex = objectivePlan.targetHexes.get(unitId);
-  if (!hex) return {};
-
-  return { objectiveRole: role, objectiveHex: hex };
 }

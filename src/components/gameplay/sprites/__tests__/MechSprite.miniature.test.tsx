@@ -1,5 +1,5 @@
 /**
- * MechSprite miniature art — the full-zoom body is a drawn top-down tabletop
+ * MechSprite miniature art — the body is a drawn top-down tabletop
  * piece rather than a front-on stick figure.
  *
  * Covers the visual contract the tactical map relies on:
@@ -37,13 +37,10 @@ function makeToken(overrides: Partial<TokenShape> = {}): TokenShape {
   };
 }
 
-function renderSprite(
-  overrides: Partial<TokenShape> = {},
-  zoom = 1,
-): SVGSVGElement {
+function renderSprite(overrides: Partial<TokenShape> = {}): SVGSVGElement {
   const { container } = render(
     <svg>
-      <MechSprite token={makeToken(overrides)} zoom={zoom} />
+      <MechSprite token={makeToken(overrides)} />
     </svg>,
   );
   return container.querySelector('svg')!;
@@ -127,14 +124,6 @@ describe('MechSprite miniature — drawn layers', () => {
       </svg>,
     );
     expect(container.querySelectorAll('[id]')).toHaveLength(0);
-  });
-
-  it('keeps the low-zoom glyph fallback free of the miniature layers', () => {
-    const svg = renderSprite({}, 0.4);
-    expect(svg.querySelector("[data-testid='mech-sprite-glyph']")).not.toBe(
-      null,
-    );
-    expect(part(svg, 'hull')).toBeNull();
   });
 });
 

@@ -1,6 +1,7 @@
 import type { IHexGrid } from '@/types/gameplay';
 
 import { BASE_HEAT_SINKS } from '@/constants/heat';
+import { calculateMovementHeat } from '@/utils/gameplay/movement';
 import { weaponAttackDistance } from '@/utils/gameplay/weaponAttackDistance';
 import { itemAt } from '@/utils/indexed';
 
@@ -17,7 +18,6 @@ import {
   type IFireListEntry,
 } from './AttackAI';
 import { selectPlannableWeapons } from './AttackAIWeaponSelection';
-import { computeMovementHeat } from './BotPlayerRetreatSignals';
 import { heatBudgetBeforeSinks } from './RetreatAI';
 
 export interface IVolleyRules {
@@ -112,7 +112,7 @@ export function planVolley(
   // The heat budget: what the sinks remove plus the heat left over that
   // this behavior accepts.
   const movementHeat =
-    computeMovementHeat(attacker.movementType, attacker.hexesMoved) +
+    calculateMovementHeat(attacker.movementType, attacker.hexesMoved) +
     (attacker.standUpHeatThisTurn ?? 0);
   const baseThreshold = heatBudgetBeforeSinks(attacker, behavior);
 

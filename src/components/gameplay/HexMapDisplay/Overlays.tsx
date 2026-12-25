@@ -10,6 +10,10 @@ import type {
 
 import { MAP_COVER_RIM } from '@/constants/mapOverlays';
 import { CoverLevel } from '@/types/gameplay/TerrainTypes';
+import {
+  getPrimaryTerrainFeature,
+  getTerrainMovementCost,
+} from '@/utils/gameplay/terrainMovementCost';
 
 import {
   coverProjectionOverlayAttributes,
@@ -31,12 +35,7 @@ import {
   overlayHexCenter,
   useOverlayTabletopProjection,
 } from './Overlays.tabletopAnchor';
-import {
-  getPrimaryTerrainFeature,
-  getTerrainMovementCost,
-  getTerrainCoverLevel,
-  hexPath,
-} from './renderHelpers';
+import { getTerrainCoverLevel, hexPath } from './renderHelpers';
 
 // Terrain surcharges sit off centre, leaving the route price and facing clear.
 const TERRAIN_SLOT_X = 14;
@@ -296,5 +295,3 @@ export const LOSLine = React.memo(function LOSLine({
     />
   );
 });
-
-export { TerrainPatternDefs } from './Overlays.patternDefs';

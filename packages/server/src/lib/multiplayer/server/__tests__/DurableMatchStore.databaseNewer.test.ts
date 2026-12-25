@@ -13,8 +13,8 @@ import path from 'node:path';
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 
 import { DurableMatchStore } from '@/lib/multiplayer/server/DurableMatchStore';
-import { MATCH_STORE_USER_VERSION } from '@/lib/multiplayer/server/DurableMatchStore.supersede';
 import { _resetDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
+import { MATCH_STORE_USER_VERSION } from '@/lib/multiplayer/server/matchDatabaseFile';
 import {
   _resetMatchHostRegistry,
   bootstrapMultiplayerServer,

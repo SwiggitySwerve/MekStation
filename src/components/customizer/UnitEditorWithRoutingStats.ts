@@ -2,7 +2,6 @@ import { useMemo } from 'react';
 
 import type { MobileLoadoutStats } from '@/components/customizer/mobile';
 import type { IMechBVContext } from '@/services/construction/editableMechProjection';
-import type { IArmorAllocation } from '@/types/construction/ArmorAllocation';
 import type { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import type { CockpitType } from '@/types/construction/CockpitType';
 import type { EngineType } from '@/types/construction/EngineType';
@@ -25,6 +24,10 @@ import { UnitValidationState } from '@/hooks/useUnitValidation';
 import { getCalculationService } from '@/services/construction/CalculationService';
 import { projectEditableMech } from '@/services/construction/editableMechProjection';
 import {
+  getTotalAllocatedArmor,
+  type IArmorAllocation,
+} from '@/types/construction/ArmorAllocation';
+import {
   getLocationsForConfig,
   getLocationSlotCount,
 } from '@/types/construction/MechConfigurationSystem';
@@ -33,7 +36,6 @@ import {
   isEffectivelyMixed,
 } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';
-import { getTotalAllocatedArmor } from '@/unit-editor/unitState';
 import { getMaxTotalArmor } from '@/utils/construction/armorCalculations';
 import {
   calculateMaxRunMPWithModifiers,
@@ -211,8 +213,12 @@ export function useUnitEditorRoutingStats(
   const maxRunMP = useMemo(() => {
     const equipmentNames = equipment.map((item) => item.name);
     const modifiers = getMovementModifiersFromEquipment(equipmentNames);
-    return calculateMaxRunMPWithModifiers(calculations.walkMP, modifiers);
-  }, [equipment, calculations.walkMP]);
+    return calculateMaxRunMPWithModifiers(
+      calculations.walkMP,
+      modifiers,
+      armorType,
+    );
+  }, [equipment, calculations.walkMP, armorType]);
 
   const effectiveTechBaseMode = useMemo(() => {
     if (isEffectivelyMixed(componentTechBases)) {

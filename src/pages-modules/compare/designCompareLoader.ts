@@ -31,8 +31,6 @@ import {
 } from './designDiff';
 import { recordFamily } from './recordFamily';
 
-export type { CompareFetch } from './compareFetch';
-
 export type CompareLoadErrorKind =
   | 'not-found'
   | 'version-missing'

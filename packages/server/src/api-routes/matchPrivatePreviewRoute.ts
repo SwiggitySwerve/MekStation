@@ -44,7 +44,6 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 
 import type { IViewerHistoryExport } from '@/lib/multiplayer/server/history/ViewerHistoryTypes';
-import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 
 import { HostAsGmMembershipSource } from '@/api-routes/hostAsGmMembershipSource';
 import {
@@ -56,6 +55,10 @@ import {
 import { rejectMissingQueryString } from '@/api-routes/routeHelpers';
 import { MatchSeatMembershipSource } from '@/lib/multiplayer/server/authorization/MatchSeatMembershipSource';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
+import {
+  isMatchNotFound,
+  type IMatchMeta,
+} from '@/lib/multiplayer/server/IMatchStore';
 import { nowIso } from '@/types/multiplayer/Protocol';
 
 type ResponseBody = IViewerHistoryExport | { readonly error: string };
@@ -79,7 +82,15 @@ export default async function handler(
   let meta: IMatchMeta;
   try {
     meta = await store.getMatchMeta(caller.matchId);
-  } catch {
+  } catch (error) {
+    if (!isMatchNotFound(error)) {
+      rejectMatchHistoryFailure(
+        res,
+        error,
+        'failed to read the private preview',
+      );
+      return;
+    }
     // Same answer the rewind preview gives, and reachable only by a
     // caller already holding a bearer scoped to this very match id.
     res.status(404).json({ error: 'unknown match' });

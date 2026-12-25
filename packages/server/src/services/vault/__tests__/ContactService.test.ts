@@ -8,14 +8,6 @@ import { ContactService } from '@/services/vault/ContactService';
 
 import { MockContactRepository } from './contactService.test-helpers';
 
-// =============================================================================
-// Mock Repository
-// =============================================================================
-
-// =============================================================================
-// Mock Identity Repository
-// =============================================================================
-
 const mockIdentityRepo = {
   getActive: jest.fn().mockResolvedValue(null),
 };
@@ -23,10 +15,6 @@ const mockIdentityRepo = {
 jest.mock('@/services/vault/IdentityRepository', () => ({
   getIdentityRepository: () => mockIdentityRepo,
 }));
-
-// =============================================================================
-// Tests
-// =============================================================================
 
 describe('ContactService', () => {
   let service: ContactService;
@@ -37,10 +25,6 @@ describe('ContactService', () => {
     service = new ContactService(mockRepo as never);
     mockIdentityRepo.getActive.mockResolvedValue(null);
   });
-
-  // ===========================================================================
-  // Adding Contacts
-  // ===========================================================================
 
   describe('addContact', () => {
     it('should add a contact with valid friend code', async () => {
@@ -90,6 +74,16 @@ describe('ContactService', () => {
       if (!result.success) {
         expect(result.error.errorCode).toBe('SELF_ADD');
       }
+    });
+
+    it('reports a database error instead of skipping the check for adding self', async () => {
+      mockIdentityRepo.getActive.mockRejectedValueOnce(
+        new Error('database is locked'),
+      );
+
+      await expect(
+        service.addContact({ friendCode: 'ABCD-EFGH-JKLM-NPQR' }),
+      ).rejects.toThrow('database is locked');
     });
 
     it('should prevent adding duplicate contact', async () => {
@@ -142,10 +136,6 @@ describe('ContactService', () => {
     });
   });
 
-  // ===========================================================================
-  // Getting Contacts
-  // ===========================================================================
-
   describe('getAllContacts', () => {
     it('should return empty array when no contacts', async () => {
       const contacts = await service.getAllContacts();
@@ -160,10 +150,6 @@ describe('ContactService', () => {
       expect(contacts).toHaveLength(2);
     });
   });
-
-  // ===========================================================================
-  // Updating Contacts
-  // ===========================================================================
 
   describe('setNickname', () => {
     it('should update nickname', async () => {
@@ -228,10 +214,6 @@ describe('ContactService', () => {
       expect(contact?.notes).toBe('These are my notes');
     });
   });
-
-  // ===========================================================================
-  // Removing Contacts
-  // ===========================================================================
 
   describe('removeContact', () => {
     it('should remove contact by ID', async () => {

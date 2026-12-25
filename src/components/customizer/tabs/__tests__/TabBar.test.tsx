@@ -2,7 +2,8 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 
-import { TabBar, TabDisplayInfo } from '@/components/customizer/tabs/TabBar';
+import { TabBar } from '@/components/customizer/tabs/TabBar';
+import { TabDisplayInfo } from '@/components/customizer/tabs/tabTypes';
 
 // Mock UnitTab component
 jest.mock('@/components/customizer/tabs/UnitTab', () => ({

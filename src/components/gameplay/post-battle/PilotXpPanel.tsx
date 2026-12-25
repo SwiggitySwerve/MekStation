@@ -1,14 +1,12 @@
 /**
  * PilotXpPanel
  *
- * Per-pilot summary card. Shows the pilot's name, wound state, KIA/MIA flags, and a heuristic XP gain
- * derived from the outcome (scenario base + kill count delta).
+ * Per-pilot summary card: name, wound state, KIA/MIA status and the XP that
+ * applying the outcome will add under the campaign's options.
  *
- * The processor is the source of truth for actual XP / wound mutation;
- * this panel previews what *will* happen when the player taps "Apply
- * outcome". For MVP we surface the engine's reported wound count and
- * final status verbatim and approximate XP using the same scenario +
- * kill heuristic the processor uses.
+ * The processor writes the XP and wounds; this panel previews them. Wounds and
+ * final status are the engine's, and XP comes from `battleXP`, which the
+ * processor reads too.
  *
  * @module components/gameplay/post-battle/PilotXpPanel
  */
@@ -17,6 +15,11 @@ import React from 'react';
 
 import { Badge } from '@/components/ui/Badge';
 import { Card, CardSection } from '@/components/ui/Card';
+import { battleXP } from '@/lib/campaign/progression/xpAwards';
+import {
+  createDefaultCampaignOptions,
+  type ICampaignOptions,
+} from '@/types/campaign/Campaign';
 import {
   type ICombatOutcome,
   type IUnitCombatDelta,
@@ -31,10 +34,10 @@ export interface PilotXpPanelProps {
   readonly playerSide?: GameSide;
   /** Pilot name lookup keyed by unit id. */
   readonly pilotNames?: Readonly<Record<string, string>>;
-  /** Scenario XP base (defaults to 1 — matches awardScenarioXP). */
-  readonly scenarioXpBase?: number;
-  /** Kill XP per kill (defaults to 1). */
-  readonly killXpPerKill?: number;
+  /** Each unit's pilot's career kills before this battle; 0 when left out. */
+  readonly careerKills?: Readonly<Record<string, number>>;
+  /** The campaign's options; its XP amounts default as the apply step's do. */
+  readonly options?: ICampaignOptions;
 }
 
 function pilotStatusBadge(status: PilotFinalStatus): {
@@ -59,28 +62,24 @@ function pilotStatusBadge(status: PilotFinalStatus): {
   }
 }
 
-/**
- * Estimate XP for a pilot. Mirrors the processor's heuristic:
- *   - Scenario participation always awards `scenarioXpBase`.
- *   - Player-side survivors who fought and won earn `killXpPerKill`
- *     per kill recorded in the report.
- */
-function estimateXpGain(
+/** The XP applying the outcome will add for this delta's pilot (`battleXP`). */
+function xpGain(
   outcome: ICombatOutcome,
   delta: IUnitCombatDelta,
-  scenarioXpBase: number,
-  killXpPerKill: number,
+  options: ICampaignOptions,
+  campaignKills: number,
 ): number {
-  let total = scenarioXpBase;
-  const playerWon = outcome.report.winner === delta.side;
-  if (playerWon) {
-    const reportEntry = outcome.report.units.find(
-      (u) => u.unitId === delta.unitId,
-    );
-    const kills = reportEntry?.kills ?? 0;
-    total += kills * killXpPerKill;
-  }
-  return total;
+  const kills = outcome.report.units.find(
+    (u) => u.unitId === delta.unitId,
+  )?.kills;
+  return battleXP(
+    { pilotId: delta.pilotRef ?? delta.unitId, campaignKills },
+    options,
+    {
+      killed: delta.pilotState.finalStatus === PilotFinalStatus.KIA,
+      kills: kills ?? 0,
+    },
+  );
 }
 
 function unnamedPilot(outcome: ICombatOutcome, delta: IUnitCombatDelta) {
@@ -92,21 +91,18 @@ function PilotRow({
   outcome,
   delta,
   pilotNames,
-  scenarioXpBase,
-  killXpPerKill,
+  careerKills,
+  options,
 }: {
   readonly outcome: ICombatOutcome;
   readonly delta: IUnitCombatDelta;
   readonly pilotNames: Readonly<Record<string, string>>;
-  readonly scenarioXpBase: number;
-  readonly killXpPerKill: number;
+  readonly careerKills: Readonly<Record<string, number>>;
+  readonly options: ICampaignOptions;
 }): React.ReactElement {
   const { variant, label } = pilotStatusBadge(delta.pilotState.finalStatus);
   const displayName = pilotNames[delta.unitId] ?? unnamedPilot(outcome, delta);
-  const xp = estimateXpGain(outcome, delta, scenarioXpBase, killXpPerKill);
-  // KIA pilots do not receive posthumous XP per campaign rules — the
-  // panel hides the XP estimate row for them and shows only the wound
-  // tracker + status badge.
+  const xp = xpGain(outcome, delta, options, careerKills[delta.unitId] ?? 0);
   const isKia = delta.pilotState.finalStatus === PilotFinalStatus.KIA;
   // Clamp wounds to the 0..6 tracker capacity so junk data never
   // produces 7+ filled dots.
@@ -140,18 +136,17 @@ function PilotRow({
             {wounds}/6
           </span>
         </div>
-        {isKia ? (
+        {isKia && (
           <div
             className="mt-1 text-xs text-red-400"
             data-testid={`pilot-kia-notice-${delta.unitId}`}
           >
-            KIA — no posthumous XP awarded.
-          </div>
-        ) : (
-          <div className="text-text-theme-secondary mt-1 text-xs">
-            XP Gain: <span className="text-emerald-400">+{xp}</span>
+            KIA, so no scenario XP. Kills still count.
           </div>
         )}
+        <div className="text-text-theme-secondary mt-1 text-xs">
+          XP Gain: <span className="text-emerald-400">+{xp}</span>
+        </div>
       </div>
       <Badge
         variant={variant}
@@ -168,8 +163,8 @@ export function PilotXpPanel({
   outcome,
   playerSide = GameSide.Player,
   pilotNames = {},
-  scenarioXpBase = 1,
-  killXpPerKill = 1,
+  careerKills = {},
+  options = createDefaultCampaignOptions(),
 }: PilotXpPanelProps): React.ReactElement {
   const playerDeltas = outcome.unitDeltas.filter((d) => d.side === playerSide);
 
@@ -191,8 +186,8 @@ export function PilotXpPanel({
                 outcome={outcome}
                 delta={delta}
                 pilotNames={pilotNames}
-                scenarioXpBase={scenarioXpBase}
-                killXpPerKill={killXpPerKill}
+                careerKills={careerKills}
+                options={options}
               />
             ))}
           </ul>

@@ -1,9 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 
-import {
-  getCustomizerDraftStorageKey,
-  useAutoSaveIndicator,
-} from '@/hooks/useAutoSaveIndicator';
+import { useAutoSaveIndicator } from '@/hooks/useAutoSaveIndicator';
+import { getCustomizerDraftStorageKey } from '@/services/persistence/customizerDraftKeys';
 import { clientSafeStorage } from '@/stores/utils/clientSafeStorage';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 

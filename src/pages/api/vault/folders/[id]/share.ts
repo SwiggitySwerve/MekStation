@@ -16,6 +16,7 @@ import {
   sendLoggedApiError,
   type ApiErrorResponse,
 } from '@/api-routes/routeHelpers';
+import { isPermissionLevel } from '@/api-routes/vaultRequestGuards';
 import { getVaultService } from '@/services/vault/VaultService';
 
 // =============================================================================
@@ -78,14 +79,14 @@ export default async function handler(
       return res.status(404).json({ error: 'Folder not found' });
     }
 
+    // Awaited so a failure reaches the catch below.
     switch (req.method) {
       case 'GET':
-        return handleList(id, res, vaultService);
+        return await handleList(id, res, vaultService);
       case 'POST':
-        // Awaited so a refused grant reaches the catch below.
         return await handleShare(id, req, res, vaultService);
       case 'DELETE':
-        return handleUnshare(id, req, res, vaultService);
+        return await handleUnshare(id, req, res, vaultService);
     }
   } catch (error) {
     sendLoggedApiError(res, 'Folder share API error:', error);
@@ -126,16 +127,15 @@ async function handleShare(
   if ('contacts' in body && Array.isArray(body.contacts)) {
     const results = await Promise.all(
       body.contacts.map(async (contact) => {
-        if (!isValidPermissionLevel(contact.level)) {
+        if (!isPermissionLevel(contact.level)) {
           return false;
         }
         try {
-          await vaultService.shareFolderWithContact(
+          return await vaultService.shareFolderWithContact(
             folderId,
             contact.friendCode,
             contact.level,
           );
-          return true;
         } catch {
           return false;
         }
@@ -155,7 +155,7 @@ async function handleShare(
     return res.status(400).json({ error: 'Contact friend code is required' });
   }
 
-  if (!isValidPermissionLevel(level)) {
+  if (!isPermissionLevel(level)) {
     return res.status(400).json({ error: 'Invalid permission level' });
   }
 
@@ -179,12 +179,4 @@ async function handleUnshare(
   await vaultService.unshareFolder(folderId, contactFriendCode);
 
   return res.status(200).json({ success: true });
-}
-
-// =============================================================================
-// Helpers
-// =============================================================================
-
-function isValidPermissionLevel(level: unknown): level is PermissionLevel {
-  return ['read', 'write', 'admin'].includes(level as string);
 }

@@ -325,21 +325,23 @@ describe('L1-L2: planMovementTerrainEffects handles entered-hex terrain checks o
       }),
     ).toEqual([]);
 
-    // The ground floor of a building carries any load.
+    // The ground floor of a building carries any load; only its wall is rolled.
     const buildingTag = features({
       type: TerrainType.Building,
       level: 2,
       constructionFactor: 40,
     });
     expect(
-      planMovementTerrainEffects({
-        grid: makeGrid({ [coordToKey(LATERAL_RIGHT)]: buildingTag }),
-        unitId: 'm1',
-        unit: { unitType: 'BattleMech', tonnage: 50 },
-        movementType: MovementType.Walk,
-        steps: [lateralStep(0, ORIGIN, LATERAL_RIGHT)],
-      }),
-    ).toEqual([]);
+      effectCodes(
+        planMovementTerrainEffects({
+          grid: makeGrid({ [coordToKey(LATERAL_RIGHT)]: buildingTag }),
+          unitId: 'm1',
+          unit: { unitType: 'BattleMech', tonnage: 50 },
+          movementType: MovementType.Walk,
+          steps: [lateralStep(0, ORIGIN, LATERAL_RIGHT)],
+        }),
+      ),
+    ).toEqual([PSRTrigger.EnteringBuilding]);
 
     // Running lateral step on pavement never skids, and prone / Tank never fall-roll.
     expect(
@@ -390,7 +392,11 @@ describe('L1-L2: planMovementTerrainEffects handles entered-hex terrain checks o
           steps: [lateralStep(0, ORIGIN, LATERAL_RIGHT)],
         }),
       ),
-    ).toEqual([PSRTrigger.EnteringWater, PSRTrigger.EnteringRubble]);
+    ).toEqual([
+      PSRTrigger.EnteringWater,
+      PSRTrigger.EnteringRubble,
+      PSRTrigger.EnteringBuilding,
+    ]);
 
     // 3 running lateral steps followed by a turn on pavement: distance=3 (>2 => modifier 0, not -1).
     const skidEffects = planMovementTerrainEffects({
@@ -606,37 +612,6 @@ describe('L3-L4: eventPathDecomposition authoritative lateral disambiguation, st
       'forward',
       'turn',
     ]);
-
-    // Historical fallback (movementContext omitted): preserves biped and quad MP-based lateral classification.
-    const legacyBiped = decomposeMovementSteps({
-      from: ORIGIN,
-      to: LATERAL_RIGHT,
-      fromFacing: Facing.North,
-      toFacing: Facing.North,
-      movementType: MovementType.Walk,
-      mpUsed: 2,
-      path: [ORIGIN, LATERAL_RIGHT],
-      grid: makeGrid(),
-    });
-    expect(legacyBiped.steps.map((s) => s.kind)).toEqual(['lateral']);
-
-    const legacyQuadWoods = decomposeMovementSteps({
-      from: ORIGIN,
-      to: LATERAL_RIGHT,
-      fromFacing: Facing.North,
-      toFacing: Facing.North,
-      movementType: MovementType.Walk,
-      mpUsed: 2,
-      path: [ORIGIN, LATERAL_RIGHT],
-      grid: makeGrid({ [coordToKey(LATERAL_RIGHT)]: TerrainType.LightWoods }),
-      movementCapability: {
-        walkMP: 4,
-        runMP: 6,
-        jumpMP: 0,
-        mekLegProfile: 'quad',
-      },
-    });
-    expect(legacyQuadWoods.steps.map((s) => s.kind)).toEqual(['lateral']);
   });
 });
 

@@ -107,10 +107,8 @@ export interface IRegardChangeEvent {
  * @returns The corresponding FactionStandingLevel
  */
 export function getStandingLevel(regard: number): FactionStandingLevel {
-  // Clamp regard to valid range
   const clampedRegard = Math.max(-60, Math.min(60, regard));
 
-  // Find the level that contains this regard value
   for (const [level, threshold] of Object.entries(STANDING_LEVEL_THRESHOLDS)) {
     if (clampedRegard >= threshold.min && clampedRegard <= threshold.max) {
       return parseInt(level, 10) as FactionStandingLevel;

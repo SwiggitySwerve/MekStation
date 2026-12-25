@@ -1,12 +1,8 @@
 /**
  * Contract Payment - Payment-terms and contract-record assembly helpers
  *
- * Provides the two pieces of construction logic that every contract generator
- * shared verbatim: deriving outcome payment terms from a base payment via the
- * success/partial/failure multipliers, and assembling an IContract from its
- * resolved attributes plus campaign-relative start/end dates. Extracted from
- * contractMarket.ts to remove four-way / three-way duplication while keeping
- * the exact same arithmetic and field shape.
+ * Derives outcome payment terms from a base payment, and assembles an
+ * IContract from its attributes and campaign-relative start and end dates.
  *
  * @module lib/campaign/contracts/contractPayment
  */
@@ -29,10 +25,6 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 /**
  * Build outcome payment terms from a base payment.
- *
- * Applies the success/partial/failure multipliers to the base payment so every
- * generator derives outcome payments identically instead of repeating the
- * four multiply calls inline.
  *
  * @param basePayment - Base contract payment
  * @param salvagePercent - Salvage percentage for the contract (40-60)
@@ -75,10 +67,6 @@ export interface ContractRecordInput {
 
 /**
  * Assemble a pending IContract from resolved attributes.
- *
- * Centralises the createContract call and the start/end date math so the three
- * contract generators no longer repeat the identical record shape and the
- * day-offset arithmetic.
  *
  * @param input - Resolved contract attributes
  * @returns A new pending contract

@@ -9,28 +9,12 @@
 import React from 'react';
 
 import { useAerospaceStore } from '@/stores/useAerospaceStore';
-import { AerospaceLocation } from '@/types/construction/UnitLocation';
 import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { maxArcArmorPointsForLocation } from '@/utils/construction/aerospace/armorArcCalculations';
 
 import { ArmorLocationBlock } from '../armor/ArmorLocationBlock';
 import { getAerospaceArmorArcs } from './aerospaceLocationLabels';
-
-// =============================================================================
-// Helpers
-// =============================================================================
-
-/**
- * Delegate to the family-aware bridge. Null means no independent location cap.
- */
-function getArcMax(
-  tonnage: number,
-  subType: AerospaceSubType,
-  arc: AerospaceLocation,
-): number | null {
-  return maxArcArmorPointsForLocation(arc, tonnage, subType);
-}
 
 // =============================================================================
 // Types
@@ -57,7 +41,6 @@ export function AerospaceArmorDiagram({
 }: AerospaceArmorDiagramProps): React.ReactElement {
   const state = useAerospaceStore((s) => s);
   const {
-    tonnage,
     aerospaceSubType: subType,
     motionType,
     armorAllocation,
@@ -175,8 +158,8 @@ export function AerospaceArmorDiagram({
       {/* Arc location blocks */}
       <div className="grid grid-cols-2 gap-3">
         {getAerospaceArmorArcs(subType).map(({ arc, label }) => {
-          const current = (armorAllocation as Record<string, number>)[arc] ?? 0;
-          const max = getArcMax(tonnage, subType, arc);
+          const current = armorAllocation[arc] ?? 0;
+          const max = maxArcArmorPointsForLocation(arc, subType);
           return (
             <div key={arc} className="flex flex-col gap-1">
               <ArmorLocationBlock

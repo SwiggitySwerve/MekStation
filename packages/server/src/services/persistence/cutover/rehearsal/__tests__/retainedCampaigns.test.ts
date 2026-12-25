@@ -16,7 +16,6 @@ import { CAMPAIGN_STREAM_TYPE } from '@/lib/campaign/sync/JournalCampaignEventSt
 import { SQLiteActionAuditRepository } from '@/lib/events/audit/SQLiteActionAuditRepository';
 import { generateOpaqueEpochId } from '@/lib/multiplayer/server/delivery/deliveryEpochGuards';
 import { SQLiteDeliveryEpochStore } from '@/lib/multiplayer/server/delivery/SQLiteDeliveryEpochStore';
-import { insertReplacementReceipt } from '@/lib/multiplayer/server/history/CoordinatedOutcomeCorrectionTarget.steps';
 import { persistMatchLog } from '@/services/matchLog/MatchLogService';
 import { GameSide } from '@/types/gameplay';
 import {
@@ -82,16 +81,21 @@ const retained = {
     db: Database.Database,
     campaignId: string,
   ) {
-    insertReplacementReceipt(db, {
-      outcomeId: 'private-outcome-' + campaignId,
-      outcomeVersion: 2,
+    db.exec(`CREATE TABLE IF NOT EXISTS campaign_combat_outcome_replacement (
+      outcome_id TEXT NOT NULL, outcome_version INTEGER NOT NULL,
+      campaign_id TEXT NOT NULL, candidate_branch_id TEXT NOT NULL,
+      command_id TEXT NOT NULL, first_stream_revision INTEGER NOT NULL,
+      last_stream_revision INTEGER NOT NULL, recorded_at TEXT NOT NULL,
+      PRIMARY KEY (outcome_id, outcome_version))`);
+    db.prepare(
+      `INSERT INTO campaign_combat_outcome_replacement
+       VALUES (?, 2, ?, 'private-branch', ?, 1, 2, ?)`,
+    ).run(
+      'private-outcome-' + campaignId,
       campaignId,
-      candidateBranchId: 'private-branch',
-      commandId: 'private-command-' + campaignId,
-      firstStreamRevision: 1,
-      lastStreamRevision: 2,
-      recordedAt: at,
-    });
+      'private-command-' + campaignId,
+      at,
+    );
   },
   campaign_grant(db: Database.Database, campaignId: string) {
     new SQLiteCampaignGrantStore(db).issueGrant({

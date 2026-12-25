@@ -17,6 +17,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useEffect, useId, useMemo, useState } from 'react';
 
+import type { ICampaignOptions } from '@/types/campaign/Campaign';
+import type { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 import type { ISalvageReport } from '@/types/campaign/Salvage';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
@@ -63,11 +65,15 @@ export interface PostBattleReviewScreenProps {
   readonly previewNote?: string | null;
   /** Resolved contract metadata for the contract panel. */
   readonly contractName?: string | null;
-  readonly employerName?: string | null;
+  readonly contractStatus?: MissionStatus | null;
   /** Pilot name lookup keyed by unit id. */
   readonly pilotNames?: Readonly<Record<string, string>>;
+  /** Career kills before this battle, keyed by unit id. */
+  readonly careerKills?: Readonly<Record<string, number>>;
   /** Side this UI player controls. Defaults to Player. */
   readonly playerSide?: GameSide;
+  /** The campaign's options, which the XP preview reads. */
+  readonly campaignOptions?: ICampaignOptions;
   /** Click handler for "Apply Outcome" CTA. */
   readonly onApply?: () => void;
   /** True while the apply action is in flight. */
@@ -78,10 +84,10 @@ export interface PostBattleReviewScreenProps {
    * Per `wire-encounter-to-campaign-round-trip` Wave 5 §11.2: error
    * message recorded by the post-battle processor on its last try to
    * apply this outcome. When set, the screen renders an inline error
-   * panel + a "Retry" CTA.
+   * panel + a "Try Again" button.
    */
   readonly applyError?: string | null;
-  /** Click handler for the "Retry" CTA (Wave 5 §11.3). */
+  /** Click handler for the "Try Again" button (Wave 5 §11.3). */
   readonly onRetry?: () => void;
   /** True while the retry action is in flight. */
   readonly isRetrying?: boolean;
@@ -97,9 +103,11 @@ export function PostBattleReviewScreen({
   repairTickets = null,
   previewNote = null,
   contractName = null,
-  employerName = null,
+  contractStatus = null,
   pilotNames = {},
+  careerKills,
   playerSide = GameSide.Player,
+  campaignOptions,
   onApply,
   isApplying = false,
   applyDisabled = false,
@@ -135,13 +143,14 @@ export function PostBattleReviewScreen({
             outcome={outcome}
             playerSide={playerSide}
             pilotNames={pilotNames}
+            careerKills={careerKills}
+            options={campaignOptions}
           />
           <SalvagePanel report={salvageReport} />
           <ContractPanel
             outcome={outcome}
-            playerSide={playerSide}
+            contractStatus={contractStatus}
             contractName={contractName}
-            employerName={employerName}
           />
           <div className="lg:col-span-2">
             <RepairPreviewPanel tickets={repairTickets} />
@@ -162,7 +171,7 @@ export function PostBattleReviewScreen({
                   disabled={isRetrying}
                   data-testid="retry-application-cta"
                 >
-                  {isRetrying ? 'Retrying…' : 'Retry'}
+                  {isRetrying ? 'Trying Again…' : 'Try Again'}
                 </Button>
               )
             }
@@ -228,6 +237,22 @@ function rosterPilotNames(outcome: ICombatOutcome): Record<string, string> {
     if (pilot) names[unitId] = pilot.pilotName;
   }
   return names;
+}
+
+/** Each unit's pilot's kills before this battle, which counts once applied. */
+function rosterCareerKills(
+  outcome: ICombatOutcome,
+  applied: boolean,
+): Record<string, number> {
+  const { pilots } = useCampaignRosterStore.getState();
+  const kills: Record<string, number> = {};
+  for (const { unitId, pilotRef } of outcome.unitDeltas) {
+    const pilot = pilots.find((p) => p.pilotId === (pilotRef ?? unitId));
+    if (!pilot) continue;
+    const now = outcome.report.units.find((u) => u.unitId === unitId)?.kills;
+    kills[unitId] = pilot.campaignKills - (applied ? (now ?? 0) : 0);
+  }
+  return kills;
 }
 
 export default function PostBattleReviewPage(): React.ReactElement {
@@ -477,7 +502,15 @@ export default function PostBattleReviewPage(): React.ReactElement {
             ? campaign?.missions.get(outcome.contractId)?.name
             : null
         }
+        // Once recorded the campaign has it; until then the preview does.
+        contractStatus={
+          recorded
+            ? campaign?.missions.get(outcome.contractId ?? '')?.status
+            : preview?.contractStatus
+        }
         pilotNames={rosterPilotNames(outcome)}
+        careerKills={rosterCareerKills(outcome, outcomeApplied)}
+        campaignOptions={campaign?.options}
         onApply={handleApply}
         isApplying={isApplying}
         applyDisabled={applied || outcomeApplied}

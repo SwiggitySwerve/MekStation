@@ -30,16 +30,10 @@ import type {
   ICoopRosterChange,
 } from '@/types/campaign/CoopBattleConsequences';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
+import type { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
-import {
-  isSalvageEligibleAfterExit,
-  readDeltaExitReason,
-} from '@/lib/battle-session/outcome/deltaExitReason';
+import { isSalvageFor } from '@/lib/battle-session/outcome/deltaExitReason';
 import { UnitFinalStatus } from '@/types/combat/CombatOutcome';
-
-// =============================================================================
-// Reconciliation
-// =============================================================================
 
 /**
  * The outcome of reconciling a co-op battle into the shared campaign.
@@ -51,7 +45,7 @@ export interface ICoopReconciliationResult {
   readonly events: readonly ICampaignEvent[];
   /** The first failure reason, when `ok` is false. */
   readonly error?: string;
-  /** A later outcome version requires the coordinated-correction boundary. */
+  /** A later outcome version never replaces the accepted one here. */
   readonly conflict?: {
     readonly kind: 'outcome-version-conflict';
     readonly outcomeId: string;
@@ -100,12 +94,6 @@ export async function reconcileCoopBattle(
     return { ok: false, events: [], error: result.reason };
   }
 
-  // The three doors describe ONE battle, so they are committed as one
-  // critical section (finding #78). Through the public doors the walk
-  // was three sections with two gaps, and a writer racing it landed in a
-  // gap - a mirror observed the payout applied with the salvage still
-  // missing. The batch door takes the host's write lock once and hands
-  // this walk the unlocked bodies, so the events are contiguous.
   return host.runBatchExclusive((doors) =>
     walkReconciliationDoors(doors, consequences),
   );
@@ -123,14 +111,8 @@ async function walkReconciliationDoors(
 ): Promise<ICoopReconciliationResult> {
   const committed: ICampaignEvent[] = [];
 
-  // 1. Funds — a mission payout (or net repair cost). A positive delta
-  //    cannot be expressed as a `SpendFunds` intent, so a credit is
-  //    committed directly as a host intent below; CO1's `SpendFunds`
-  //    only debits. We model both directions via the host's hooks:
-  //    a debit is a `SpendFunds`, a credit is a salvage-style allocation
-  //    handled by the caller. To keep reconciliation purely additive on
-  //    CO1's intent set, a credit is folded into the salvage pool path
-  //    and a debit uses `SpendFunds`.
+  // 1. Funds: a debit uses `SpendFunds`, which only debits. A credit is
+  //    added to the salvage pool below.
   if (consequences.fundsDelta < 0) {
     const result = await host.applyHostIntent({
       kind: 'SpendFunds',
@@ -198,10 +180,6 @@ async function walkReconciliationDoors(
   return { ok: true, events: committed };
 }
 
-// =============================================================================
-// Default derivation from a combat outcome
-// =============================================================================
-
 /**
  * Derive a default `ICoopBattleConsequences` from a resolved
  * `ICombatOutcome`. A richer campaign loop may compute its own (mission
@@ -220,7 +198,7 @@ async function walkReconciliationDoors(
 export function deriveCoopBattleConsequences(input: {
   readonly outcome: ICombatOutcome;
   readonly campaignId: string;
-  readonly playerSide: string;
+  readonly playerSide: GameSide;
   readonly missionPayout: number;
   readonly designations: Readonly<Record<string, string>>;
 }): ICoopBattleConsequences {
@@ -230,7 +208,7 @@ export function deriveCoopBattleConsequences(input: {
   // Roster changes — every player-side unit that took damage or was
   // destroyed. An intact unit produces no change event.
   const rosterChanges: ICoopRosterChange[] = [];
-  // Salvage — a coarse estimate from destroyed OpFor units. A richer
+  // Salvage — a coarse estimate from what the OpFor left on the field. A richer
   // loop computes BV-weighted salvage; the default credits a flat
   // per-wreck value so the pool reflects the battle.
   let salvageValue = 0;
@@ -249,14 +227,7 @@ export function deriveCoopBattleConsequences(input: {
             ? 'destroyed'
             : 'damaged',
       });
-    } else if (
-      isSalvageEligibleAfterExit(
-        readDeltaExitReason(outcome, delta),
-        delta.destroyed,
-      )
-    ) {
-      // A destroyed OpFor unit, or one abandoned by ejection, yields
-      // salvage; one that retreated does not.
+    } else if (isSalvageFor(playerSide, outcome, delta)) {
       salvageValue += PER_WRECK_SALVAGE;
     }
   }

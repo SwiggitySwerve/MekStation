@@ -90,7 +90,7 @@ function makeMove(
   };
 }
 
-const ELITE_COORDINATION = getTierParameters('Elite').coordination!;
+const ELITE_COORDINATION = getTierParameters('Elite').coordination;
 
 // =============================================================================
 // Formation Cohesion Movement — scoreMove cohesion term
@@ -184,7 +184,7 @@ describe('scoreMove — formation cohesion term', () => {
     const attacker = unit({ unitId: 'mover', position: { q: 0, r: 0 } });
     // Veteran tier carries `lanceCoordination: false` — even with a centroid
     // and a far destination the cohesion term must be zero.
-    const veteranCoordination = getTierParameters('Veteran').coordination!;
+    const veteranCoordination = getTierParameters('Veteran').coordination;
 
     const withVeteran: IScoreMoveContext = {
       attacker,

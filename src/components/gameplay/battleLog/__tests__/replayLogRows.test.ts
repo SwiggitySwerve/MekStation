@@ -1,4 +1,4 @@
-import { mountKey } from '@/components/gameplay/turnSequence/shotSummary';
+import { mountKey } from '@/lib/battle-session/battleWeaponNames';
 import {
   GameEventType,
   GamePhase,

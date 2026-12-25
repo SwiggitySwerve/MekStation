@@ -33,6 +33,7 @@ import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
 import { isOfTechBase } from '@/utils/equipment/equipmentTechSide';
 import { plural } from '@/utils/formatting/plural';
+import { loadJson } from '@/utils/loadJson';
 
 interface FilterState {
   search: string;
@@ -176,31 +177,26 @@ export default function EquipmentListPage(): React.ReactElement {
   const hasActiveFilters = activeFilterCount > 0;
 
   // Fetch equipment on mount
-  useEffect(() => {
-    async function fetchEquipment() {
-      try {
-        const response = await fetch('/api/equipment/catalog');
-        const data = (await response.json()) as {
-          success: boolean;
-          data?: EquipmentEntry[];
-          error?: string;
-        };
-
-        if (data.success) {
-          setEquipment(data.data || []);
-          setFilteredEquipment(data.data || []);
-        } else {
-          setError(data.error || 'Failed to load equipment');
-        }
-      } catch {
-        setError('Failed to connect to server');
-      } finally {
-        setLoading(false);
-      }
+  const fetchEquipment = useCallback(async () => {
+    setError(null);
+    setLoading(true);
+    try {
+      const { data = [] } = await loadJson<{ data?: EquipmentEntry[] }>(
+        'The equipment could not be loaded',
+        '/api/equipment/catalog',
+      );
+      setEquipment(data);
+      setFilteredEquipment(data);
+    } catch (cause) {
+      setError((cause as Error).message);
+    } finally {
+      setLoading(false);
     }
-
-    fetchEquipment();
   }, []);
+
+  useEffect(() => {
+    void fetchEquipment();
+  }, [fetchEquipment]);
 
   // Apply filters
   const applyFilters = useCallback(() => {
@@ -242,6 +238,7 @@ export default function EquipmentListPage(): React.ReactElement {
         message={error}
         backLink="/compendium"
         backLabel="Back to Compendium"
+        onRetry={() => void fetchEquipment()}
       />
     );
   }

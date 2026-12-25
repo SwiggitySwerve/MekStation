@@ -12,10 +12,14 @@ import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolutio
 import type { ILOSDamageableCoverProvider } from '@/utils/gameplay/lineOfSight';
 
 import { aimedLocationOf } from '@/utils/gameplay/aimedShots';
+import { isLiveWeaponJammed } from '@/utils/gameplay/attackLegality';
+import { buildSecondaryTargetState } from '@/utils/gameplay/attackTargets';
 import { callableShots, struckArc } from '@/utils/gameplay/calledShots';
 import { resolveTargetDamageableCoverProvider } from '@/utils/gameplay/damageableCover';
 import {
   narcHelpsToHit,
+  iNarcHaywireModifier,
+  iNarcHomingModifier,
   narcPodModifier,
 } from '@/utils/gameplay/designatorMarkers';
 import {
@@ -24,6 +28,7 @@ import {
 } from '@/utils/gameplay/electronicWarfare';
 import { type calculateFiringArc } from '@/utils/gameplay/firingArc';
 import { narcPodTeams } from '@/utils/gameplay/missileGuidance';
+import { rangeBracketForLimits } from '@/utils/gameplay/range';
 import { recordedFiringFacts } from '@/utils/gameplay/recordedFiringFacts';
 import { terrainFeaturesAt } from '@/utils/gameplay/sessionTerrain';
 import {
@@ -46,15 +51,9 @@ import type { IAttackEvent } from '../../ai/AIPlayerEvents';
 import type { IWeapon } from '../../ai/types';
 
 import { DEFAULT_GUNNERY } from '../SimulationRunnerConstants';
-import { getRangeBracket } from '../SimulationRunnerSupport';
-import {
-  hydrateC3StateForAttack,
-  iNarcHaywireToHitModifier,
-  iNarcHomingToHitModifier,
-} from './weaponAttackC3';
+import { hydrateC3StateForAttack } from './weaponAttackC3';
 import {
   appendWeaponAttackInvalidEvent,
-  buildSecondaryTargetState,
   weaponAttackRangeInvalidReason,
 } from './weaponAttackContext';
 import { iNarcHomingTeams } from './weaponAttackDesignatorMarkers';
@@ -62,7 +61,6 @@ import { isClusterSlugMode } from './weaponAttackFiringModeClassifiers';
 import {
   type getSelectedFiringMode,
   isSemiGuidedAmmoSelectedForWeapon,
-  isWeaponJammed,
 } from './weaponAttackFiringModes';
 import { validateLineOfSightForAttack } from './weaponAttackLineOfSight';
 import { buildWeaponAttackModifierPayload } from './weaponAttackModifierPayload';
@@ -89,7 +87,7 @@ export function buildWeaponAttackShotContext(options: {
 }):
   | {
       readonly distance: number;
-      readonly rangeBracket: ReturnType<typeof getRangeBracket>;
+      readonly rangeBracket: ReturnType<typeof rangeBracketForLimits>;
       readonly indirectFireResolution: ReturnType<
         typeof validateLineOfSightForAttack
       >['indirectFireResolution'];
@@ -110,7 +108,7 @@ export function buildWeaponAttackShotContext(options: {
     options.attackEvent.payload.teammateCalledShots?.[options.weaponId] ===
     true;
   const distance = weaponAttackDistance(options.attackerNow, options.targetNow);
-  const rangeBracket = getRangeBracket(
+  const rangeBracket = rangeBracketForLimits(
     distance,
     options.baseWeapon.shortRange,
     options.baseWeapon.mediumRange,
@@ -286,9 +284,9 @@ export function buildWeaponAttackShotContext(options: {
     });
     return undefined;
   }
-  const iNarcHomingModifier = iNarcHomingToHitModifier({
+  const homingMark = iNarcHomingModifier({
     attackerTeamId: options.attackerNow.side as string,
-    targetINarcedBy: iNarcHomingTeams(options.targetNow),
+    homingTeams: iNarcHomingTeams(options.targetNow),
     targetEcmProtected,
     weapon: options.baseWeapon,
     ammoState: options.attackerNow.ammoState,
@@ -302,7 +300,6 @@ export function buildWeaponAttackShotContext(options: {
     isIndirect: isIndirectFire,
     ruleOn: narcHelpsToHit(options.optionalRules),
   });
-  const iNarcHaywireModifier = iNarcHaywireToHitModifier(options.attackerNow);
   // The same limits as a player's order; a call that fails them moves nothing.
   const calledShotDirection = callableShots(
     options.optionalRules,
@@ -317,9 +314,9 @@ export function buildWeaponAttackShotContext(options: {
   const declaredAttack = buildWeaponAttackModifierPayload({
     toHitCalc,
     indirectFirePenalty,
-    iNarcHomingModifier,
+    iNarcHomingModifier: homingMark,
     narcPodModifier: narcMark,
-    iNarcHaywireModifier,
+    iNarcHaywireModifier: iNarcHaywireModifier(options.attackerNow),
     grid: options.grid,
     lineOfSight,
     targetPosition: options.targetNow.position,
@@ -333,7 +330,7 @@ export function buildWeaponAttackShotContext(options: {
   });
 
   if (
-    isWeaponJammed(
+    isLiveWeaponJammed(
       entryAt(options.currentState.units, options.unitId),
       options.baseWeapon.id,
     )

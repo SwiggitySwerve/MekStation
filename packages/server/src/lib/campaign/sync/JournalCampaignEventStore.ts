@@ -432,11 +432,6 @@ async function appendControlledCampaignBatch(
   return { kind: 'integrity-conflict' };
 }
 
-export {
-  appendCampaignCombatOutcomeBatch,
-  _setFailReceiptInsertForTests,
-} from './campaignCombatOutcomeInbox';
-
 /**
  * `ICampaignEventStore` over the shared journal. Single-event appends are
  * one-event command batches (commandId = the deterministic event id), so
@@ -499,12 +494,11 @@ export class JournalCampaignEventStore implements ICampaignEventStore {
   }
 
   /**
-   * The D10 batch capability the host's command->append pipeline detects
-   * (task 1.2): one command's whole contiguous event batch plus its
-   * expected post-state digest, committed atomically at the expected head.
-   * Absent on the in-memory store, so a host over it (a caller that passed
-   * no journal) keeps the legacy per-event path. A store a server binder
-   * gave `rewriteRecordAfterCommand` runs it in the append's transaction.
+   * The D10 batch commit the host's command->append pipeline calls (task
+   * 1.2): one command's whole contiguous event batch plus its expected
+   * post-state digest, committed atomically at the expected head. A store a
+   * server binder gave `rewriteRecordAfterCommand` runs it in the append's
+   * transaction.
    */
   appendCommandBatch = async (
     campaignId: string,

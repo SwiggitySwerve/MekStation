@@ -1,6 +1,5 @@
 import Head from 'next/head';
 import { useRouter } from 'next/router';
-import { useMemo } from 'react';
 
 import { GameplayLobbyPanel } from '@/components/gameplay/lobby';
 import { useToast } from '@/components/shared/Toast';
@@ -110,9 +109,7 @@ function AvailableGameplayLobbyPage(): React.ReactElement {
     setSession,
   });
 
-  const pageError = useMemo(() => {
-    return lobbyError ?? syncError ?? loadError;
-  }, [loadError, lobbyError, syncError]);
+  const pageError = lobbyError ?? syncError ?? loadError;
 
   if (!routeRoomCode) {
     return <LobbyShell>Loading lobby...</LobbyShell>;

@@ -42,8 +42,6 @@ export type SalvageRights = 'None' | 'Exchange' | 'Integrated';
  * - House: Employer provides strategic direction, unit handles tactics
  * - Liaison: A liaison officer coordinates with the employer
  * - Integrated: Unit is fully integrated into employer's command structure
- *
- * Recorded on the contract only: no rule reads it yet.
  */
 export type CommandRights = 'Independent' | 'House' | 'Liaison' | 'Integrated';
 
@@ -153,12 +151,11 @@ export interface IContract extends IMission {
 
   /**
    * Numeric mercenary share of salvage (0–100). Optional override layered
-   * on top of `salvageRights`. Wave 3 (`add-salvage-rules-engine`)
-   * introduces this so contracts can express granular splits like 35%
-   * mercenary that the legacy enum can't represent. When omitted, the
-   * salvage engine derives a percent from `salvageRights`:
-   * `None → 0`, `Exchange → 50`, `Integrated → 50` (Wave 3 MVP — Wave 4
-   * UI can refine this). With `Exchange` the share is paid in cash.
+   * on top of `salvageRights`, so contracts can express granular splits
+   * like 35% mercenary that the legacy enum can't represent. When omitted,
+   * the salvage engine derives a percent from `salvageRights`:
+   * `None → 0`, `Exchange → 50`, `Integrated → 50`. With `Exchange` the
+   * share is paid in cash.
    */
   readonly salvagePercent?: number;
 

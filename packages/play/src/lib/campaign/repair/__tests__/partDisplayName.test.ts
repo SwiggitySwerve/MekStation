@@ -5,6 +5,11 @@ describe('displayPartNames', () => {
     ['Ammo Rounds (left_torso-0-ac-20-ammo)', 'AC/20 Ammo, Left Torso'],
     ['Ammo Rounds (lt-1-ammo-lrm-5)', 'LRM 5 Ammo, Left Torso'],
     ['Ammo Rounds (right_torso-10-ac-20-ammo-2)', 'AC/20 Ammo, Right Torso'],
+    ['Ammo Rounds (one-shot-srm-4-1)', 'SRM 4 Ammo'],
+    [
+      'Ammo Rounds (one-shot-no-such-gun-1)',
+      'Ammo Rounds (one-shot-no-such-gun-1)',
+    ],
     ['ammo-left_torso-0-ac-20-ammo', 'AC/20 Ammo, Left Torso'],
     ['Internal Structure (left_leg)', 'Internal Structure, Left Leg'],
     ['Internal Structure (CT)', 'Internal Structure, Center Torso'],

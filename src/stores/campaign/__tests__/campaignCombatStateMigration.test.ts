@@ -121,6 +121,7 @@ describe('ensureCampaignCombatStateMigration', () => {
     const log = useCampaignStore().getState().activityLog;
     expect(log).toHaveLength(1);
     expect(log[0]).toMatchObject({
+      campaignId: campaign.id,
       category: 'technical',
       message: 'Removed 1 enemy-unit combat state written by an earlier bug',
       payload: { event: 'legacy-combat-state-cleanup' },

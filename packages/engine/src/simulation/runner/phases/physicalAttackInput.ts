@@ -11,11 +11,8 @@ import { resolveWeaponsFiredForPhysicalAttack } from '@/utils/gameplay/gameSessi
 import { hexDistance } from '@/utils/gameplay/hexMath';
 import { hasNativeHitTable } from '@/utils/gameplay/nativeAttackHitEvents';
 import {
-  BATTLEMECH_MAX_DISPLACEMENT_ELEVATION_CHANGE,
-  computePushDisplacement,
   isTargetDirectlyAhead,
   isTargetInFrontArc,
-  isValidDisplacement,
   physicalTargetObjectTypeForUnitType,
   thrashBlockingTerrainsForHexTerrain,
   type IPhysicalAttackInput,
@@ -29,6 +26,7 @@ import {
   physicalAttackUnitHeight,
 } from '@/utils/gameplay/physicalAttacks/elevation';
 import { frontLegsFired } from '@/utils/gameplay/physicalAttacks/kickLeg';
+import { physicalAttackPushDestinationValid } from '@/utils/gameplay/physicalAttacks/pushDestination';
 import { physicalFlightFacts } from '@/utils/gameplay/physicalAttacks/targetFlight';
 import { buildPhysicalTerrainContext } from '@/utils/gameplay/physicalAttacks/terrain';
 import { hasMagneticClaws } from '@/utils/gameplay/physicalAttacks/unitState';
@@ -132,7 +130,6 @@ export function buildPhysicalAttackInput(options: {
       leftArmCarryingCargo: unit.leftArmCarryingCargo,
       rightArmCarryingCargo: unit.rightArmCarryingCargo,
       optionalRules,
-      tacOpsGrapplingEnabled: optionalRules?.includes('tacops_grappling'),
       attackerGrappledTargetId: unit.grappledUnitId,
       targetGrappledTargetId: target.grappledUnitId,
       attackerIsGrappleAttacker: unit.isGrappleAttacker,
@@ -146,9 +143,6 @@ export function buildPhysicalAttackInput(options: {
       ),
       thrashBlockingTerrains: thrashBlockingTerrainsForHexTerrain(
         terrainAtPosition(grid, unit.position),
-      ),
-      tacOpsJumpJetAttackEnabled: optionalRules?.includes(
-        'tacops_jump_jet_attack',
       ),
       jumpJetAttackSelectedLeg: 'right',
       rightReadyJumpJetCount: selection.movement.attackerJumpJetMP,
@@ -249,22 +243,4 @@ function physicalAttackWaterDepth(
   return grid === undefined
     ? undefined
     : waterDepthAtPosition(grid, unit.position);
-}
-
-function physicalAttackPushDestinationValid(options: {
-  readonly attackType: PhysicalAttackType;
-  readonly grid?: IHexGrid;
-  readonly target: PhysicalAttackUnit;
-  readonly attackerFacing: PhysicalAttackUnit['facing'];
-}): boolean {
-  if (options.attackType !== 'push' || !options.grid) return true;
-  return isValidDisplacement(
-    options.grid,
-    computePushDisplacement(options.target.position, options.attackerFacing),
-    {
-      excludeUnitId: options.target.id,
-      source: options.target.position,
-      maxElevationChange: BATTLEMECH_MAX_DISPLACEMENT_ELEVATION_CHANGE,
-    },
-  );
 }

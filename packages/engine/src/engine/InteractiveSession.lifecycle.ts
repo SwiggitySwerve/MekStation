@@ -1,8 +1,7 @@
 import type { IGameOutcome } from '@/lib/battle-session/GameOutcomeCalculator';
 import type { IDeriveCombatOutcomeOptions } from '@/lib/battle-session/outcome/combatOutcome';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
-import type { IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
-import type { D6Roller, DiceRoller } from '@/utils/gameplay/diceTypes';
+import type { DiceRoller } from '@/utils/gameplay/diceTypes';
 import type { IPhysicalAttackContext } from '@/utils/gameplay/gameSession';
 
 import {
@@ -21,11 +20,13 @@ import {
   sidesStanding,
 } from '@/utils/gameplay/battleSides';
 import { endGame } from '@/utils/gameplay/gameSession';
+import { getGridTerrainHeatEffect } from '@/utils/gameplay/heat';
 import { withdrawSide } from '@/utils/gameplay/morale/withdrawalProcessing';
 import {
   declareCustomResult,
   type VictoryWinner,
 } from '@/utils/gameplay/objectives/customVictory';
+import { waterDepthAtPosition } from '@/utils/gameplay/waterDepth';
 
 import type { IInteractiveSessionRuntimeContext } from './InteractiveSession.runtime';
 
@@ -35,22 +36,13 @@ import { finalizeSessionOutcome } from './InteractiveSession.outcome';
 import { persistInteractiveOutcomeAcknowledgement } from './InteractiveSession.persistence';
 import { advanceInteractiveSessionPhase } from './InteractiveSession.phases';
 import {
-  d6RollerForResolvers,
   diceRollerForResolvers,
-  environmentHeatEffectAt,
   physicalContextByUnit,
-  waterDepthAt,
 } from './InteractiveSession.resolvers';
 import {
   appendAndPersistInteractiveSessionEvent,
   applyBattlefieldWreckTerrainForNewInteractiveSessionEvents,
 } from './InteractiveSession.sessionEvents';
-
-export function d6RollerForInteractiveSessionResolvers(
-  context: IInteractiveSessionRuntimeContext,
-): D6Roller | undefined {
-  return d6RollerForResolvers(context.d6Roller);
-}
 
 export function diceRollerForInteractiveSessionResolvers(
   context: IInteractiveSessionRuntimeContext,
@@ -70,38 +62,6 @@ export function physicalContextByInteractiveSessionUnit(
   );
 }
 
-function waterDepthAtInteractiveSession(
-  context: IInteractiveSessionRuntimeContext,
-  position: IHexCoordinate,
-): number {
-  return waterDepthAt(context.grid, position);
-}
-
-function environmentHeatEffectAtInteractiveSession(
-  context: IInteractiveSessionRuntimeContext,
-  position: IHexCoordinate,
-): number {
-  return environmentHeatEffectAt(context.grid, position);
-}
-
-export function elevationDifferenceBetweenInteractiveSessionUnits(
-  context: IInteractiveSessionRuntimeContext,
-  attackerId: string,
-  targetId: string,
-): number {
-  const session = context.getSession();
-  const attacker = session.currentState.units[attackerId];
-  const target = session.currentState.units[targetId];
-  if (!attacker || !target) return 0;
-  const attackerHex = context.grid.hexes.get(
-    `${attacker.position.q},${attacker.position.r}`,
-  );
-  const targetHex = context.grid.hexes.get(
-    `${target.position.q},${target.position.r}`,
-  );
-  return (targetHex?.elevation ?? 0) - (attackerHex?.elevation ?? 0);
-}
-
 export function advanceInteractiveSession(
   context: IInteractiveSessionRuntimeContext,
   firstMover?: GameSide,
@@ -111,18 +71,16 @@ export function advanceInteractiveSession(
     {
       getSession: context.getSession,
       setSession: context.setSession,
-      d6RollerForResolvers: () =>
-        d6RollerForInteractiveSessionResolvers(context),
+      d6RollerForResolvers: () => context.d6Roller,
       diceRollerForResolvers: () =>
         diceRollerForInteractiveSessionResolvers(context),
       physicalContextByUnit: () =>
         physicalContextByInteractiveSessionUnit(context),
       grid: () => context.grid,
       weaponRosters: context.weaponsByUnit,
-      waterDepthAt: (position) =>
-        waterDepthAtInteractiveSession(context, position),
+      waterDepthAt: (position) => waterDepthAtPosition(context.grid, position),
       environmentHeatEffectAt: (position) =>
-        environmentHeatEffectAtInteractiveSession(context, position),
+        getGridTerrainHeatEffect(context.grid, position),
       isGameOver: () => isInteractiveSessionGameOver(context),
     },
     firstMover,

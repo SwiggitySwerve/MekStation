@@ -14,6 +14,7 @@ import type { IPlannedMovementTerrainEffect } from './terrainPsrTriggers';
 interface IMovementCheckForecastUnit {
   readonly state: IUnitGameState;
   readonly unit: IGameUnit | undefined;
+  readonly optionalRules: readonly string[] | undefined;
 }
 
 /**
@@ -24,7 +25,9 @@ export function projectMovementCheckForecast(
   planned: readonly IPlannedMovementTerrainEffect[],
   forecastUnit: IMovementCheckForecastUnit,
 ): readonly IMovementCheckForecast[] {
-  return planned.map(({ effect, step }) => {
+  return planned.flatMap(({ effect, step }) => {
+    // No roll, so nothing to forecast.
+    if (effect.kind === 'wall') return [];
     const hex = step.to ?? step.at ?? step.from;
     if (!hex) {
       throw new Error(`Movement step ${step.index} has no hex`);
@@ -60,7 +63,7 @@ export function projectMovementCheckForecast(
  */
 export function forecastPsrTargetNumber(
   psr: IPendingPSR,
-  { state, unit }: IMovementCheckForecastUnit,
+  { state, unit, optionalRules }: IMovementCheckForecastUnit,
 ): number | undefined {
   if (!unit || state.destroyed || !state.pilotConscious) return undefined;
   if (psr.automaticFailure) return undefined;
@@ -72,11 +75,14 @@ export function forecastPsrTargetNumber(
     pilotWounds: state.pilotWounds,
     ...buildPsrUnitModifierInputs(state, unit),
     pilotingSkill: unit.piloting,
+    optionalRules,
   };
   // A QuadVee on its tracks or wheels needs no gyro (Entity.java:8874-8886).
   if (
     input.motiveDamage === undefined &&
-    isGyroDestroyedForType(input.componentDamage, input.gyroType)
+    isGyroDestroyedForType(input.componentDamage, input.gyroType, {
+      optionalRules,
+    })
   )
     return undefined;
   if (legsCannotHold(input)) return undefined;

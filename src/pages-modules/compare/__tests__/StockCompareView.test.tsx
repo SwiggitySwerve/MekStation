@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 
 import { StockCompareView } from '@/pages-modules/compare/StockCompareView';
 import { TechBase } from '@/types/enums/TechBase';
@@ -99,6 +105,56 @@ describe('StockCompareView', () => {
     expect(
       await screen.findByRole('button', { name: /Add Atlas/ }),
     ).toHaveTextContent('100t - Mixed');
+  });
+
+  it('holds four units when a fifth is picked while the fourth loads', async () => {
+    const entries = [1, 2, 3, 4, 5].map((n) => ({
+      ...atlasEntry,
+      id: `atlas-${n}`,
+      name: `Atlas ${n}`,
+      variant: String(n),
+    }));
+    const held: Array<() => void> = [];
+    let hold = false;
+    global.fetch = jest.fn((url: string) => {
+      const respond = () => ({
+        ok: true,
+        status: 200,
+        json: async () =>
+          url.startsWith('/api/catalog')
+            ? { success: true, data: entries }
+            : {
+                success: true,
+                data: {
+                  id: decodeURIComponent(url.split('=')[1]),
+                  name: 'Atlas',
+                  tonnage: 100,
+                  techBase: 'INNER_SPHERE',
+                  movement: { walk: 3, jump: 0 },
+                },
+              },
+      });
+      if (!hold) return Promise.resolve(respond());
+      return new Promise((resolve) => held.push(() => resolve(respond())));
+    }) as unknown as typeof fetch;
+
+    render(<StockCompareView />);
+    const search = () => screen.getByRole('textbox');
+    const add = (n: number) =>
+      screen.findByRole('button', { name: `Add Atlas ${n} to comparison` });
+    for (const n of [1, 2, 3]) {
+      fireEvent.change(search(), { target: { value: 'atl' } });
+      fireEvent.click(await add(n));
+      await waitFor(() => expect(search()).toHaveValue(''));
+    }
+
+    hold = true;
+    fireEvent.change(search(), { target: { value: 'atl' } });
+    fireEvent.click(await add(4));
+    fireEvent.click(await add(5));
+    await act(async () => held.forEach((release) => release()));
+
+    expect(screen.getAllByRole('button', { name: /^Remove / })).toHaveLength(4);
   });
 
   it('still searches the catalog and adds a stock unit', async () => {

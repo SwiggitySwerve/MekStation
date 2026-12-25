@@ -17,6 +17,7 @@ import type { InternalStructureType } from '@/types/construction/InternalStructu
 import type { MovementEnhancementType } from '@/types/construction/MovementEnhancement';
 import type { JumpJetType } from '@/utils/construction/movementCalculations';
 
+import { TechBaseComponent } from '@/types/construction/TechBaseConfiguration';
 import {
   modificationPatch,
   modifiedPatch,
@@ -37,7 +38,7 @@ import {
   removeWeaponQuirk,
 } from '@/utils/serialization/designQuirks';
 
-import type { UnitSliceGetFn, UnitSliceSetFn } from './unitSliceTypes';
+import type { UnitSliceSetFn } from './unitSliceTypes';
 
 import {
   createChassisActions,
@@ -52,6 +53,8 @@ import {
   applyArmorTypeChange,
   applyEnhancementChange,
   applyJumpMPChange,
+  enhancementTechBase,
+  refitJump,
   applyJumpJetTypeChange,
 } from './useUnitStructureStore.helpers';
 import {
@@ -97,7 +100,6 @@ export interface UnitStructureActions extends IdentityActions, ChassisActions {
 
 export function createStructureSlice(
   set: UnitSliceSetFn,
-  _get: UnitSliceGetFn,
 ): UnitStructureActions {
   return {
     ...createIdentityActions(set),
@@ -155,7 +157,7 @@ export function createStructureSlice(
           heatSinkCount: state.heatSinkCount,
           enhancement: state.enhancement,
           tonnage: state.tonnage,
-          techBase: state.techBase,
+          techBase: enhancementTechBase(state),
         });
 
         return modifiedPatch({
@@ -176,12 +178,12 @@ export function createStructureSlice(
           heatSinkCount: state.heatSinkCount,
           enhancement: state.enhancement,
           tonnage: state.tonnage,
-          techBase: state.techBase,
+          techBase: enhancementTechBase(state),
         });
 
         return modifiedPatch({
           engineRating: rating,
-          equipment,
+          ...refitJump(state, { ...state, equipment, engineRating: rating }),
         });
       }),
 
@@ -219,10 +221,14 @@ export function createStructureSlice(
       set((state) =>
         modifiedPatch({
           cockpitType: type,
-          equipment: applyDisplacement(
-            state.equipment,
-            getEquipmentDisplacedByCockpitChange(state, type),
-          ),
+          ...refitJump(state, {
+            ...state,
+            equipment: applyDisplacement(
+              state.equipment,
+              getEquipmentDisplacedByCockpitChange(state, type),
+            ),
+            cockpitType: type,
+          }),
         }),
       ),
 
@@ -302,7 +308,7 @@ export function createStructureSlice(
           state.equipment,
           enhancement,
           state.tonnage,
-          state.techBase,
+          state.componentTechBases[TechBaseComponent.MOVEMENT],
           state.engineRating,
           state.engineType,
         );

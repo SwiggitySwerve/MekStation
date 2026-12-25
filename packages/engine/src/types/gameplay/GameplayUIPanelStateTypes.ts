@@ -158,10 +158,6 @@ export interface IMovementRangeHex {
   readonly movementType: MovementType;
 }
 
-// =============================================================================
-// Attack Preview Types
-// =============================================================================
-
 /**
  * Preview data for a potential attack.
  */
@@ -216,10 +212,6 @@ export interface IWeaponAttackPreview {
   readonly unavailableReason?: string;
 }
 
-// =============================================================================
-// Record Sheet Display Types
-// =============================================================================
-
 /**
  * Weapon status for record sheet display.
  */
@@ -267,8 +259,7 @@ export interface IWeaponStatus {
    */
   readonly ammoMax?: number;
   /**
-   * Per `add-interactive-combat-core-ui` § 7.3: weapons may be jammed
-   * (UAC / RAC jam, or future weapon-specific jam mechanics). Jammed
+   * Weapons may be jammed (UAC / RAC jam). Jammed
    * weapons render disabled with a "JAMMED" badge and never resolve
    * hits this turn. Separate from `destroyed` so a later clear-jam
    * action can transition back.
@@ -302,8 +293,8 @@ export interface IWeaponStatus {
 }
 
 /**
- * Per `add-interactive-combat-core-ui` § 8: compact Special Pilot
- * Ability projection used by the action panel. Full-fat `ISPADesignation`
+ * Compact Special Pilot Ability projection used by the action panel.
+ * Full-fat `ISPADesignation`
  * metadata lives on the pilot record; this shape is the minimum the UI
  * needs to list the ability and surface a description tooltip. Projection
  * happens in the gameplay store so render code stays dumb.
@@ -316,10 +307,6 @@ export interface IPilotSpaSummary {
   /** Short human description rendered as a hover tooltip. */
   readonly description: string;
 }
-
-// =============================================================================
-// Event Log Types
-// =============================================================================
 
 /**
  * Filter options for event log.
@@ -365,10 +352,6 @@ export interface IFormattedEvent {
   /** Timestamp */
   readonly timestamp: string;
 }
-
-// =============================================================================
-// Phase Controls Types
-// =============================================================================
 
 /**
  * Action available in the current phase.
@@ -463,14 +446,6 @@ export function getPhaseActions(
     }
   }
 }
-
-// =============================================================================
-// Replay Types
-// =============================================================================
-
-// =============================================================================
-// Gameplay Store Types
-// =============================================================================
 
 /**
  * UI state for the gameplay view.

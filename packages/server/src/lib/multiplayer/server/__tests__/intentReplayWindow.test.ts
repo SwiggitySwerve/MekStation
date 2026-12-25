@@ -4,16 +4,9 @@
  * design D7). A journaled host acknowledges an exact resend; the older host,
  * without a journal, refuses it as a duplicate.
  *
- * `AcceptedIntentTracker` has its own unit tests, but the DEFENCE it
- * exists for had none: `DUPLICATE_INTENT` appeared nowhere outside
- * production code, and `ServerMatchHost.recover` — the factory that
- * rebuilds the replay window from the durable log on restart — was
- * reached by no test at all.
- *
- * That combination is the dangerous one. A replay window that silently
- * fails to rebuild reopens on every restart, and nothing in the suite
- * would have noticed, because the window's own unit tests keep passing
- * regardless of whether anything wires them up.
+ * `ServerMatchHost.recover` must rebuild the replay window from the durable
+ * log, or it reopens on every restart while the window's own unit tests keep
+ * passing.
  */
 
 import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';

@@ -3,7 +3,7 @@ import type { IGmTimeCascadeProjectedEffect } from '@/types/interventions';
 
 import { toast } from '@/components/shared/Toast';
 import { campaignDay } from '@/lib/campaign/contracts/contractBattles';
-import { DayReport } from '@/lib/campaign/dayAdvancement';
+import { DayReport } from '@/lib/campaign/dayReportTypes';
 import { battlesLostUnseen, openBattleIds } from '@/lib/campaign/dayWarnings';
 import { standingChangesHousingCost } from '@/lib/campaign/factionStanding/housingStanding';
 import { turnoverNeedsStarMap } from '@/lib/campaign/homeFaction';
@@ -55,8 +55,6 @@ type LoadPilotVault = (
 /** loadPilotVaultFor over the app's own stores. */
 const loadPilotVault: LoadPilotVault = (campaign, outcomes) =>
   loadPilotVaultFor(campaign, outcomes, campaignDayStores);
-
-export { COOP_ADVANCE_TIMEOUT_MS } from './coopDayAdvance';
 
 /**
  * Run `run` as the only clock-moving action (day advance, multi-day advance,

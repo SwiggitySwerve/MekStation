@@ -28,8 +28,6 @@ export interface KeyMomentMarkersProps extends IReplayMarkerScale {
    * 0–1 relative position of the clicked event.
    */
   readonly onSeek: (progress: number) => void;
-  /** Optional class names appended to the overlay container. */
-  readonly className?: string;
 }
 
 interface KeyMoment {
@@ -80,7 +78,6 @@ export function KeyMomentMarkers({
   maxSequence,
   positions,
   onSeek,
-  className = '',
 }: KeyMomentMarkersProps): React.ReactElement | null {
   const moments = useMemo<readonly KeyMoment[]>(() => {
     if (events.length === 0) return [];
@@ -103,7 +100,7 @@ export function KeyMomentMarkers({
 
   return (
     <div
-      className={`pointer-events-none absolute inset-0 ${className}`}
+      className="pointer-events-none absolute inset-0"
       data-testid="key-moment-markers"
     >
       {moments.map((moment) => (
@@ -113,7 +110,7 @@ export function KeyMomentMarkers({
           data-testid={`key-moment-marker-${moment.id}`}
           data-event-type={moment.type}
           className={`pointer-events-auto absolute top-0 h-full w-2 cursor-pointer rounded-sm transition-all duration-150 ${
-            MARKER_COLOR[moment.type] ?? 'bg-slate-500'
+            MARKER_COLOR[moment.type]
           } opacity-80 hover:scale-110 hover:opacity-100`}
           style={{
             left: `${moment.position * 100}%`,
@@ -142,16 +139,16 @@ function formatLabel(event: IGameEvent): string {
   const baseLabel = ((): string => {
     switch (event.type) {
       case GameEventType.UnitDestroyed:
-        return 'Unit destroyed';
+        return 'Unit Destroyed';
       case GameEventType.CriticalHit:
       case GameEventType.CriticalHitResolved:
-        return 'Critical hit';
+        return 'Critical Hit';
       case GameEventType.AmmoExplosion:
-        return 'Ammo explosion';
+        return 'Ammo Explosion';
       case GameEventType.PilotHit:
-        return 'Pilot hit';
+        return 'Pilot Hit';
       case GameEventType.UnitFell:
-        return 'Unit fell';
+        return 'Unit Fell';
       default:
         return String(event.type);
     }

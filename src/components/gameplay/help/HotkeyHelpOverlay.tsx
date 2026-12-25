@@ -62,6 +62,17 @@ import {
 const HINT_STORAGE_KEY = 'mekstation.camera.hotkeyHintSeen';
 const COARSE_POINTER_QUERY = '(pointer: coarse)';
 
+/** Records that the camera hint has been seen. */
+function markHintSeen(): void {
+  try {
+    window.localStorage.setItem(HINT_STORAGE_KEY, '1');
+  } catch {
+    // localStorage can throw in locked-down contexts (Safari
+    // private mode, etc.). Ignoring is safe — the worst outcome is
+    // that the hint reappears next session.
+  }
+}
+
 /** 2D pinch/pan (useMapInteraction) and 3D drag orbit (orbitPointer). */
 const TOUCH_CAMERA =
   'On the 2D map, pinch to zoom and drag to pan. In 3D, drag to orbit.';
@@ -268,13 +279,7 @@ export function HotkeyHelpOverlay({
   useEffect(() => {
     if (!open) return;
     if (typeof window === 'undefined') return;
-    try {
-      window.localStorage.setItem(HINT_STORAGE_KEY, '1');
-    } catch {
-      // localStorage can throw in locked-down contexts (Safari
-      // private mode, etc.). Ignoring is safe — the worst outcome is
-      // that the hint reappears next session.
-    }
+    markHintSeen();
   }, [open]);
 
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -421,22 +426,14 @@ export function HotkeyHintBadge(): React.ReactElement | null {
   useEffect(() => {
     if (!shown) return;
     const t = window.setTimeout(() => {
-      try {
-        window.localStorage.setItem(HINT_STORAGE_KEY, '1');
-      } catch {
-        // ignore — see note in HotkeyHelpOverlay useEffect
-      }
+      markHintSeen();
       setVisible(false);
     }, 8000);
     return () => window.clearTimeout(t);
   }, [shown]);
 
   const dismiss = useCallback(() => {
-    try {
-      window.localStorage.setItem(HINT_STORAGE_KEY, '1');
-    } catch {
-      // ignore
-    }
+    markHintSeen();
     setVisible(false);
   }, []);
 

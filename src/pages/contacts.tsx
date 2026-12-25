@@ -126,6 +126,10 @@ export default function ContactsPage(): React.ReactElement {
         message={error}
         backLink="/"
         backLabel="Return Home"
+        onRetry={() => {
+          setLoading(true);
+          void fetchContacts();
+        }}
       />
     );
   }

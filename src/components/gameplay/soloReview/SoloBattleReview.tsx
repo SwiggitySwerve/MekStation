@@ -16,19 +16,21 @@ import { useNamedReport } from '@/components/gameplay/post-battle/useNamedReport
 import { Button, Notice } from '@/components/ui';
 import { soloReplaySource } from '@/hooks/replay/soloReplayOpening';
 import { GameStatus } from '@/types/gameplay';
-import { battleResultForSide } from '@/types/gameplay/BattleResult';
+import {
+  BATTLE_RESULT_LABEL,
+  battleResultForSide,
+} from '@/types/gameplay/BattleResult';
 import { battleEndLabel } from '@/utils/gameplay/postBattleReport';
 import { scrollArrivalToTop } from '@/utils/scrollParent';
 
-import { unitNames } from '../soloUnitDisplay';
+import { panelClass, unitNames } from '../soloUnitDisplay';
 import { VolleyReview } from '../turnSequence/TurnReadout';
 import { SoloBattleReplay } from './SoloBattleReplay';
 import {
-  panelClass,
   SettlementReceiptPanel,
   UnitReportTable,
 } from './SoloBattleReview.sections';
-import { OUTCOME_LABEL, outcomeFor, winnerLabel } from './soloReviewModel';
+import { winnerLabel } from './soloReviewModel';
 import { readSoloReviewRules } from './soloReviewRules';
 
 export interface ISoloBattleReviewProps {
@@ -52,7 +54,7 @@ const OUTCOME_TONE = {
   draw: 'text-text-theme-secondary',
 } as const;
 
-const BATTLE_RULES_TITLE = 'Rules used in this battle';
+const BATTLE_RULES_TITLE = 'Rules Used in This Battle';
 
 /**
  * The battle can end while the page is scrolled down to the orders, so the
@@ -112,7 +114,7 @@ export function SoloBattleReview({
   openingState,
 }: ISoloBattleReviewProps): ReactElement {
   const named = useNamedReport(report);
-  const outcome = outcomeFor(report.winner);
+  const outcome = battleResultForSide(report.winner);
   const complete = session.currentState.status === GameStatus.Completed;
   const receiptMatches = !receipt || receipt.matchId === report.matchId;
   const canApply = complete && !receipt;
@@ -130,14 +132,14 @@ export function SoloBattleReview({
           tabIndex={-1}
           className="text-text-theme-primary focus-visible:ring-text-theme-primary rounded text-xl font-bold focus-visible:ring-2 focus-visible:outline-none"
         >
-          {complete ? 'Battle complete' : 'Battle not finished'}
+          {complete ? 'Battle Complete' : 'Battle Not Finished'}
         </h1>
         <p
           className={`mt-1 text-3xl font-black ${OUTCOME_TONE[outcome]}`}
           data-testid="solo-review-outcome"
           data-outcome={outcome}
         >
-          {OUTCOME_LABEL[outcome]}
+          {BATTLE_RESULT_LABEL[outcome]}
         </p>
         <dl className="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-3">
           <div>
@@ -154,7 +156,7 @@ export function SoloBattleReview({
           </div>
           <div>
             <dt className="text-text-theme-secondary text-xs">
-              {complete ? 'Ended on turn' : 'Current turn'}
+              {complete ? 'Ended on Turn' : 'Current Turn'}
             </dt>
             <dd
               className="text-text-theme-primary text-sm font-medium"
@@ -188,7 +190,7 @@ export function SoloBattleReview({
 
       <div
         role="group"
-        aria-label="Battle result actions"
+        aria-label="Battle Result Actions"
         className="flex flex-wrap items-center gap-3"
       >
         {canApply && (

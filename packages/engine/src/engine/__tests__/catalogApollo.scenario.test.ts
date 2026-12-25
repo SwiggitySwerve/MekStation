@@ -13,14 +13,7 @@ import type {
 import { estimateAIAttackToHit } from '@/simulation/ai/AITargetToHitEstimate';
 import { CriticalEffectType, GameEventType } from '@/types/gameplay';
 import { applyEvent } from '@/utils/gameplay/gameState';
-import {
-  buildWeaponAttackAttackerToHitState,
-  buildWeaponAttackTargetToHitState,
-} from '@/utils/gameplay/toHit';
-import {
-  buildToHitForecast,
-  weaponToForecastInput,
-} from '@/utils/gameplay/toHit/forecast';
+import { buildWeaponAttackAttackerToHitState } from '@/utils/gameplay/toHit';
 
 import { toAIUnitState } from '../GameEngine.helpers';
 import {
@@ -28,6 +21,7 @@ import {
   catalogUnitFiles,
   readCatalogUnit,
 } from './catalogBattle';
+import { composerPreview } from './composerPreview';
 
 const MECH_WITH = 'battlemechs/5-civil-war/standard/Akuma AKU-2XC';
 const HIT = [6, 5];
@@ -40,12 +34,7 @@ function volley(file: string) {
   const { units } = battle.session.getSession().currentState;
   const attacker = units[battle.attacker.id];
   const target = units[battle.target.id];
-  const [preview] = buildToHitForecast(
-    buildWeaponAttackAttackerToHitState(attacker, 4, weapon),
-    buildWeaponAttackTargetToHitState(target, false),
-    [weaponToForecastInput(weapon)],
-    3,
-  );
+  const preview = composerPreview(battle, weapon);
   const computer = estimateAIAttackToHit(
     toAIUnitState(attacker, battle.attacker.weapons, 4),
     toAIUnitState(target, battle.target.weapons, 4),
@@ -64,7 +53,7 @@ function volley(file: string) {
     declared: declared.toHitNumber,
     apollo:
       declared.modifiers.find(({ name }) => name === 'Apollo')?.value ?? 0,
-    preview: preview.finalToHit,
+    preview: preview.toHit,
     computer: computer.finalToHit,
     damage: payload<IAttackResolvedPayload>(GameEventType.AttackResolved)
       .damage,

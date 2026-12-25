@@ -102,7 +102,9 @@ function vaultForce(name: string, pilotId?: string): string {
   return forceId;
 }
 const encounterOf = (encounterId: string) =>
-  getEncounterRepository().getEncounterWithRawIds(encounterId);
+  getEncounterRepository()
+    .getAllEncountersWithRawIds()
+    .find((entry) => entry.encounter.id === encounterId) ?? null;
 function released(access: ReturnType<typeof freshAccess>) {
   const desk = soloOperationDesk(access);
   expect(desk.operation).toBeNull();
@@ -381,12 +383,7 @@ it('retains staging that has no ownership proof', () => {
   const { access, stage, cancel } = staged();
   const db = soloDatabase();
   // A review saved before staging evidence existed has no evidence row.
-  const installed = db
-    .prepare(
-      "SELECT 1 FROM sqlite_master WHERE type='table' AND name='solo_operation_staging'",
-    )
-    .get();
-  if (installed) db.exec('DELETE FROM solo_operation_staging');
+  db.exec('DELETE FROM solo_operation_staging');
   cancel();
   released(access);
   expect(encounterOf(stage.selection.encounterId)).not.toBeNull();

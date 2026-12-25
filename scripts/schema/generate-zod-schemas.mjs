@@ -12,10 +12,6 @@
  * job runs `--check` to hold the generated readers to the
  * canonical JSON Schemas.
  *
- * In PR-A1 only the weapon shape is wired through the full pipeline
- * (round-trip tests, loader integration). The remaining 5 shapes are
- * generated for completeness and consumed by PR-A2.
- *
  * Usage:
  *   node scripts/schema/generate-zod-schemas.mjs           # write to packages/engine/src/types/contracts/generated
  *   node scripts/schema/generate-zod-schemas.mjs --check   # diff-only, no writes
@@ -54,9 +50,6 @@ const OUTPUT_PATH = locate(
 );
 const OUTPUT_DIR = join(REPO_ROOT, OUTPUT_PATH);
 
-// PR-A1 ships only the weapon shape through to consumers; the other
-// shapes still get generated so PR-A2 can wire them with a single edit
-// to the contracts barrel.
 const SHAPES = [
   {
     file: 'technology-advancements-schema.json',
@@ -103,8 +96,7 @@ const HEADER = (
 // Source: ${sourceRel}
 // Regeneration: \`node scripts/schema/generate-zod-schemas.mjs\` (see \`scripts/schema/generate-zod-schemas.mjs\`).
 //
-// PR-A1 ships only the weapon shape through round-trip tests + loader
-// validation; PR-A2 wires the rest. The schema-bridge CI job verifies
+// The schema-bridge CI job verifies
 // these files match the JSON Schema source via \`--check\` mode.
 `;
 
@@ -227,7 +219,6 @@ function writeAll(targetDir) {
 }
 
 function formatFiles(paths) {
-  if (paths.length === 0) return;
   // Use the local oxfmt binary. On Windows the npm shim is `oxfmt.cmd`,
   // which `spawnSync` cannot launch directly without `shell: true`
   // (EINVAL on Node 20+). Pass the directory so oxfmt walks recursively.

@@ -29,6 +29,7 @@ import {
   type IMovementDeclaredPayload,
   type IMovementInvalidPayload,
 } from '@/types/gameplay';
+import { toMovementCapability } from '@/utils/gameplay/adaptedUnitProjection';
 import { hexNeighbor } from '@/utils/gameplay/hexMath';
 import { validateCommittedMovement } from '@/utils/gameplay/movement/commitValidation';
 import {
@@ -38,10 +39,7 @@ import {
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import { projectStandUpPsr } from '@/utils/gameplay/standUpRules';
 
-import {
-  createMinimalGrid,
-  toMovementCapability,
-} from '../../GameEngine.helpers';
+import { createMinimalGrid } from '../../GameEngine.helpers';
 import { InteractiveSession } from '../../InteractiveSession';
 import { gameUnitsWithAdaptedCombatSeeds } from '../../InteractiveSession.setup';
 import { adaptUnitFromData } from '../CompendiumAdapter';
@@ -450,6 +448,33 @@ describe('CompendiumAdapter & InteractiveSession.setup Quad/QuadVee hydration', 
     const convertingMove = commitForwardRightLateralWalk(convertingSession);
     expect(convertingMove.accepted).toBe(true);
     expect(convertingMove.mpUsed).toBe(5);
+  });
+
+  // LandAirMek.java:601-615 and QuadVee.java:378-391 ignore a mode the unit lacks.
+  it.each([
+    [{ conversionMode: 'fighter', mode: 'vehicle' }, 'vehicle', 0],
+    [{ conversionMode: 'fighter' }, 'mek', 1],
+    // QuadVee.java:368-374: a tracked movement mode is the vehicle mode.
+    [{ motionType: 'Tracked' }, 'tracked', 0],
+  ])('reads a QuadVee with %j as %s', (fields, conversionMode, unitHeight) => {
+    const adapted = adaptUnitFromData(
+      { ...loadCatalogJson(ARION_PATH), ...fields },
+      { side: GameSide.Player },
+    );
+    expect(adapted).toMatchObject({ conversionMode, unitHeight });
+  });
+
+  it('skips a vehicle mode on a LAM', () => {
+    const adapted = adaptUnitFromData(
+      {
+        ...loadCatalogJson(MARAUDER_PATH),
+        configuration: 'LAM',
+        conversionMode: 'vehicle',
+        mode: 'AirMek',
+      },
+      { side: GameSide.Player },
+    );
+    expect(adapted.unitHeight).toBe(0);
   });
 
   it('preserves omission on regular Bipeds, preserves Tripod identity/legality, and never tags non-Meks (including Quad BA and Quad ProtoMech) as QuadMeks', () => {

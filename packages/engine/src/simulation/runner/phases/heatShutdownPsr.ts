@@ -17,18 +17,18 @@ export function queueRunnerShutdownPSR(options: {
   const psr = createShutdownPSR(unitId);
 
   events.push(
-    createPSRTriggeredEvent(
+    createPSRTriggeredEvent({
       gameId,
-      events.length,
+      sequence: events.length,
       turn,
-      GamePhase.Heat,
+      phase: GamePhase.Heat,
       unitId,
-      psr.reason,
-      psr.additionalModifier,
-      psr.triggerSource,
-      unit.piloting,
-      psr.reasonCode,
-    ),
+      reason: psr.reason,
+      additionalModifier: psr.additionalModifier,
+      triggerSource: psr.triggerSource,
+      basePilotingSkill: unit.piloting,
+      reasonCode: psr.reasonCode,
+    }),
   );
 
   return {

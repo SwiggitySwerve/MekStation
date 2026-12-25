@@ -19,11 +19,11 @@ import {
 } from '@/types/gameplay/GameSessionInterfaces';
 
 import { DurableMatchStore } from '../DurableMatchStore';
+import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import {
   EVENTS_SUPERSEDED_TABLE,
   MATCH_STORE_USER_VERSION,
-} from '../DurableMatchStore.supersede';
-import { InMemoryMatchStore } from '../InMemoryMatchStore';
+} from '../matchDatabaseFile';
 
 const AT = '2026-09-02T12:00:00.000Z';
 const CUT = 2;

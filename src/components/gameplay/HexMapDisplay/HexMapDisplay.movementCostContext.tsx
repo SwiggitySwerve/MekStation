@@ -3,32 +3,10 @@ import React from 'react';
 import type { IHexCoordinate, IMovementRangeHex } from '@/types/gameplay';
 import type { ITacticalMapHexProjection } from '@/utils/gameplay/tacticalMapProjection';
 
-import {
-  formatElevationLabel,
-  formatMovementModeLabel,
-} from './HexCell.labels';
-import {
-  movementProjectionSourceMetadata,
-  tacticalProjectionDataAttributes,
-} from './HexMapDisplay.tacticalProjectionAttributes';
+import { formatElevationLabel } from './HexCell.labels';
+import { formatMovementModeTitleLabel } from './HexCell.movementOptionSummaries';
+import { movementSourceAttributes } from './HexMapDisplay.tacticalProjectionAttributes';
 import { formatMovementPathSummaryLabel } from './HexMapDisplay.tooltipFormatters';
-
-function movementSourceAttributes(
-  movementInfo: IMovementRangeHex,
-  projection?: ITacticalMapHexProjection,
-): Record<string, string | number | undefined> {
-  const source = movementProjectionSourceMetadata(projection?.sourceReferences);
-
-  return {
-    ...tacticalProjectionDataAttributes(source),
-    'data-movement-reachable': movementInfo.reachable ? 'true' : 'false',
-    'data-movement-type': movementInfo.movementType,
-    'data-movement-mode': movementInfo.movementMode,
-    'data-movement-mp-cost': movementInfo.mpCost,
-    'data-movement-source-refs': source.sourceRefs,
-    'data-movement-rule-refs': source.ruleRefs,
-  };
-}
 
 function movementPathCoordinatesAttribute(
   path: readonly IHexCoordinate[] | undefined,
@@ -43,24 +21,6 @@ interface MovementContextRowProps {
   readonly movementInfo: IMovementRangeHex;
   readonly sourceAttributes: MovementSourceAttributes;
   readonly testIdPrefix: string;
-}
-
-function hasMovementCostContext(
-  movementInfo: IMovementRangeHex,
-  pathSummaryLabel: string | undefined,
-): boolean {
-  return (
-    movementInfo.terrainCost !== undefined ||
-    movementInfo.turningCost !== undefined ||
-    movementInfo.elevationDelta !== undefined ||
-    movementInfo.heatGenerated !== undefined ||
-    movementInfo.conversionStepCount !== undefined ||
-    movementInfo.conversionMpCost !== undefined ||
-    movementInfo.altitudeControlStepCount !== undefined ||
-    movementInfo.altitudeControlMpCost !== undefined ||
-    movementInfo.automaticLandingRequired === true ||
-    Boolean(pathSummaryLabel)
-  );
 }
 
 function formatStepCount(count: number): string {
@@ -226,7 +186,8 @@ function AutomaticLandingContextRow({
       }
       {...sourceAttributes}
     >
-      Automatic {formatMovementModeLabel(movementInfo.automaticLandingMode)}{' '}
+      Automatic{' '}
+      {formatMovementModeTitleLabel(movementInfo.automaticLandingMode ?? '')}{' '}
       landing: {movementInfo.automaticLandingDistance ?? 0}/
       {movementInfo.automaticLandingMinimumDistance ?? 0} hexes
     </div>
@@ -270,12 +231,10 @@ export function MovementCostContextRows({
   readonly movementInfo: IMovementRangeHex;
   readonly projection?: ITacticalMapHexProjection;
   readonly testIdPrefix: string;
-}): React.ReactElement | null {
+}): React.ReactElement {
   const sourceAttributes = movementSourceAttributes(movementInfo, projection);
   const pathSummaryLabel =
     formatMovementPathSummaryLabel(movementInfo) ?? undefined;
-
-  if (!hasMovementCostContext(movementInfo, pathSummaryLabel)) return null;
 
   return (
     <>

@@ -605,7 +605,9 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
     await page.getByTestId('wizard-next-btn').click();
     await page.getByTestId('wizard-submit-btn').click();
     await expect(
-      page.getByTestId('toast-container').getByText('server responded 500'),
+      page
+        .getByTestId('toast-container')
+        .getByText('MekStation answered with error 500'),
     ).toBeVisible();
     phase = 'conflict';
     await page.getByTestId('wizard-submit-btn').click();
@@ -676,7 +678,8 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
     await expect(heading).toHaveAttribute('data-unit-ref', savedId);
     await expect(heading).toHaveText(savedName);
     await expect(row).toHaveText(/70 tons/);
-    await expect(row).toHaveText(/BV: unavailable/);
+    // The value shows once the saved design has loaded; until then it says "unavailable".
+    await expect(row).toHaveText(/BV: [\d,]+ \(available\)/);
     const instanceId = (await row.getAttribute('data-testid'))?.replace(
       'mech-bay-row-',
       '',

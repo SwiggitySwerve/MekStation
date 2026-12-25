@@ -1,14 +1,19 @@
+import type {
+  TerrainGeneratorConfig,
+  BiomeType,
+  IFeatureDirective,
+} from '@/utils/gameplay/terrainGeneratorTypes';
+
 import { TerrainType, type IHexTerrain } from '@/types/gameplay/TerrainTypes';
-import { hexDistance } from '@/utils/gameplay/hexMath';
+import { hexDistance, hexNeighbors } from '@/utils/gameplay/hexMath';
+import {
+  presetFeaturesToDirectives,
+  type IPresetFeature,
+} from '@/utils/gameplay/terrainFeatures';
 import {
   generateTerrain,
   generateTerrainMap,
-  presetFeaturesToDirectives,
-  type TerrainGeneratorConfig,
-  type BiomeType,
   BIOME_WEIGHTS,
-  type IFeatureDirective,
-  type IPresetFeature,
 } from '@/utils/gameplay/terrainGenerator';
 
 describe('grid dimensions', () => {
@@ -641,7 +646,7 @@ it('lays a road without a gap', () => {
 });
 
 // Scenario: Pavement surrounds buildings
-it('paves natural hexes orthogonally adjacent to buildings', () => {
+it('paves natural hexes adjacent to buildings', () => {
   const width = 24;
   const height = 24;
   const grid = generateTerrain({
@@ -666,12 +671,7 @@ it('paves natural hexes orthogonally adjacent to buildings', () => {
 
   // Every natural hex adjacent to a building must be Pavement.
   for (const b of buildingHexes) {
-    const neighbours = [
-      at(b.coordinate.q + 1, b.coordinate.r),
-      at(b.coordinate.q - 1, b.coordinate.r),
-      at(b.coordinate.q, b.coordinate.r + 1),
-      at(b.coordinate.q, b.coordinate.r - 1),
-    ];
+    const neighbours = hexNeighbors(b.coordinate).map(({ q, r }) => at(q, r));
     for (const n of neighbours) {
       if (!n) continue;
       const t = n.features[0].type;
@@ -775,13 +775,9 @@ it('assigns stable ids to connected generated building components', () => {
       expect(buildingId).toBeDefined();
       idsInComponent.add(buildingId ?? '');
 
-      const { q, r } = hex.coordinate;
-      const neighbours = [
-        `${q + 1},${r}`,
-        `${q - 1},${r}`,
-        `${q},${r + 1}`,
-        `${q},${r - 1}`,
-      ];
+      const neighbours = hexNeighbors(hex.coordinate).map(
+        ({ q, r }) => `${q},${r}`,
+      );
       for (const neighbourKey of neighbours) {
         if (!buildingsByKey.has(neighbourKey)) continue;
         if (visited.has(neighbourKey)) continue;

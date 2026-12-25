@@ -19,10 +19,7 @@ import {
   InfantrySpecialization,
 } from '@/types/unit/PersonnelInterfaces';
 
-import {
-  getInfantryKitDivisor,
-  resolveInfantryProtection,
-} from './infantryBVAdapter';
+import { resolveInfantryProtection } from './infantryBVAdapter';
 import {
   hasExplicitInfantryCatalogFacts,
   resolveEffectiveInfantryMotion,
@@ -49,21 +46,11 @@ import {
   parseAugmentationTokens,
   sourceBeastMount,
 } from './libraryMappingHelpers';
-import { resolveInfantryArmorFlags } from './nativeArmorKits';
+import {
+  getInfantryKitDivisor,
+  resolveInfantryArmorFlags,
+} from './nativeArmorKits';
 import { resolveInfantryOffenseSource } from './platoonComposition';
-
-export {
-  AMBIGUOUS_INFANTRY_MECHANIZED_REASON,
-  hasExplicitInfantryCatalogFacts,
-  isScubaMotionDeclaration,
-  lookupDeclaredInfantryMotion,
-  mapFieldGunAssignmentsFromInstallations,
-  MISSING_INFANTRY_BEAST_REASON,
-  resolveEffectiveInfantryMotion,
-  resolveEffectiveSpecializationMask,
-  syncMountedInstallationsAntiMek,
-  syncMountedInstallationsArmorKit,
-} from './infantryMotionFacts';
 
 export interface EffectiveInfantryFacts {
   readonly motion: EffectiveInfantryMotionResolution;
@@ -96,8 +83,11 @@ export interface EffectiveInfantryFacts {
   readonly damageDivisorOverridden: boolean;
 }
 
-function buildEquipmentSource(
-  state: Pick<InfantryState, 'mountedInstallations' | 'librarySource'>,
+/** The edited mounts when there are any, else the library source's equipment. */
+export function buildEquipmentSource(
+  state: Pick<InfantryEquipmentSourceInput, 'mountedInstallations'> & {
+    readonly librarySource?: Pick<InfantryEquipmentSourceInput, 'equipment'>;
+  },
 ): InfantryEquipmentSourceInput | undefined {
   if (state.mountedInstallations !== undefined) {
     return { mountedInstallations: state.mountedInstallations };

@@ -1,3 +1,5 @@
+import { useRouter } from 'next/router';
+
 import type { ViewMode } from '@/pages-modules/shared/pageHelpers';
 import type { ISharedItem } from '@/services/vault/sharedItems';
 
@@ -7,13 +9,13 @@ import {
   getSyncStatusDisplay,
   getTypeDisplay,
 } from '@/pages-modules/shared/helpers';
+import { sharedItemPath } from '@/pages-modules/shared/pageHelpers';
 import { formatDate, formatRelativeTime } from '@/utils/formatting';
 
 interface SharedItemCardProps {
   item: ISharedItem;
   viewMode: ViewMode;
   isProcessing: boolean;
-  onView: () => void;
   onRevoke: () => void;
 }
 
@@ -29,11 +31,12 @@ export function SharedItemCard({
   item,
   viewMode,
   isProcessing,
-  onView,
   onRevoke,
 }: SharedItemCardProps): React.ReactElement {
   const typeDisplay = getTypeDisplay(item.type);
   const syncStatus = getSyncStatusDisplay(item.syncStatus);
+  const path = sharedItemPath(item);
+  const router = useRouter();
 
   return (
     <Card variant="dark">
@@ -100,12 +103,16 @@ export function SharedItemCard({
         </div>
 
         <div className="border-border-theme-subtle/50 mt-4 flex items-center justify-end gap-2 border-t pt-4">
-          <IconButton
-            icon="eye"
-            label="View item"
-            onClick={onView}
-            disabled={isProcessing}
-          />
+          {path && (
+            <IconButton
+              icon="eye"
+              label="View item"
+              onClick={() => {
+                void router.push(path);
+              }}
+              disabled={isProcessing}
+            />
+          )}
           <IconButton
             icon="trash"
             label={

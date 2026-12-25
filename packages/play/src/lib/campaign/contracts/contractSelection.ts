@@ -2,9 +2,7 @@
  * Contract Selection - Random attribute selection for contract generation
  *
  * Provides the pure selection functions that pick a contract's type, employer,
- * target, duration, salvage percentage, name, and ID. Extracted from
- * contractMarket.ts so the main module focuses on assembling IContract objects
- * while these reusable, individually testable pickers live together.
+ * target, duration, salvage percentage, name, and ID.
  *
  * @module lib/campaign/contracts/contractSelection
  */
@@ -103,16 +101,6 @@ export function generateRandomSalvagePercent(
 }
 
 /**
- * Select a random contract type.
- *
- * @param random - Random function (default: Math.random)
- * @returns Random contract type string
- */
-export function randomContractType(random: RandomFn = defaultRandom): string {
-  return pickRandom(CONTRACT_TYPES, random);
-}
-
-/**
  * Select a random target faction different from the employer.
  *
  * The employer is filtered out first so a faction is never contracted to
@@ -183,9 +171,7 @@ export interface FollowupTypeSelection {
  *
  * For AtB contracts it prefers a different type in the same group and only
  * falls back to any other AtB type when the group has a single member; for
- * legacy contracts it picks a different legacy type. Extracted from
- * generateFollowupContract so the type-distinctness rules live with the other
- * selection logic and the generator stays focused on assembly.
+ * legacy contracts it picks a different legacy type.
  *
  * @param completedContract - The contract that was just completed
  * @param random - Random function (default: Math.random)

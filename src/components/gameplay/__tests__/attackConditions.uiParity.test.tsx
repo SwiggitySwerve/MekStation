@@ -8,7 +8,7 @@
  * - `GameplayLayout.tacticalProjection` (`buildGameplayTacticalProjectionFrame`)
  * - `GameplayLayout.commandPreview` (`buildCommandPreviewInputs`)
  * - `HexMapDisplay` (local fallback + `LineOfSightOverlay` hover)
- * - `combatPlan` (`forecastOptionsForAttackPlan`)
+ * - `attackForecast` (`projectComposerAssignments`, the composer's map projection)
  * - `AttackIntentComposer` (primary, secondary, C3 PLAYTEST_3, indirect, F3 cover/category, no-grid)
  * - `GameplayLayout` live render wiring
  *
@@ -29,7 +29,6 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
 import type { InteractiveSession } from '@/engine/InteractiveSession';
-import type { ISelectedUnitProjection } from '@/lib/battle-session/planning/selectedUnit';
 import type { IWeapon } from '@/simulation/ai/types';
 import type {
   IAttackDeclaredPayload,
@@ -44,9 +43,8 @@ import type {
   IWeaponStatus,
 } from '@/types/gameplay';
 
-import { hexTerrainFromGrid } from '@/engine/GameEngine.helpers';
 import { declareInteractiveSessionAttackGroup } from '@/engine/InteractiveSession.actions.attack';
-import { forecastOptionsForAttackPlan } from '@/lib/battle-session/planning/combatPlan';
+import { projectComposerAssignments } from '@/lib/battle-session/planning/attackForecast';
 import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
 import {
   Facing,
@@ -70,19 +68,19 @@ import {
   startGame,
 } from '@/utils/gameplay/gameSession';
 import { appendEvent } from '@/utils/gameplay/gameSessionEvents';
-import { buildToHitForecast } from '@/utils/gameplay/toHit/forecast';
-import { buildUnitInfoLookup } from '@/utils/gameplay/viewerVisibility';
+import { hexTerrainFromGrid } from '@/utils/gameplay/sessionTerrain';
+import {
+  buildUnitInfoLookup,
+  buildGameplayVisibilityState,
+} from '@/utils/gameplay/viewerVisibility';
 import { inferWeaponCategory } from '@/utils/gameplay/weaponAttackBuilder';
 
 import { buildWeaponPaletteRows } from '../AttackIntentComposer/AttackIntentComposer.model';
 import { GameplayLayout } from '../GameplayLayout';
 import { buildCommandPreviewInputs } from '../GameplayLayout.commandPreview';
 import { buildGameplayTacticalProjectionFrame } from '../GameplayLayout.tacticalProjection';
-import {
-  buildGameplayTokenProjection,
-  buildGameplayVisibilityState,
-} from '../GameplayLayout.tokens';
-import { HexMapDisplay } from '../HexMapDisplay';
+import { buildGameplayTokenProjection } from '../GameplayLayout.tokens';
+import { HexMapDisplay } from '../HexMapDisplay/HexMapDisplay';
 import {
   areLineOfSightOverlayPropsEqual,
   LineOfSightOverlay,
@@ -366,14 +364,6 @@ function commitAttackDeclared(params: {
   return event!.payload as IAttackDeclaredPayload;
 }
 
-function selectedFromSession(session: IGameSession): ISelectedUnitProjection {
-  return {
-    id: 'a1',
-    unit: session.units.find((u) => u.id === 'a1')!,
-    state: session.currentState.units.a1!,
-  };
-}
-
 function makeComposerIntent(
   assignments: IAttackIntentState['assignments'],
   focusedTargetId = 't1',
@@ -390,6 +380,30 @@ const MIXED_ENV: IEnvironmentalConditions = createEnvironmentalConditions({
   blowingSand: true, // +1 energy only
   wind: 'strong', // +2 missile only
 });
+
+/** The composer's map projection of these weapons fired at `t1`. */
+function composerCombat(
+  session: IGameSession,
+  weapons: readonly IWeaponStatus[],
+  grid: IHexGrid,
+) {
+  return projectComposerAssignments(
+    makeComposerIntent(
+      weapons.map((weapon) => ({ weaponId: weapon.id, targetId: 't1' })),
+    ),
+    {
+      active: true,
+      attackerId: 'a1',
+      unit: session.currentState.units.a1!,
+      weapons,
+      session,
+      grid,
+      gunnery: 4,
+      heatDissipation: 10,
+      movementHeat: 0,
+    },
+  ).focusedCombat;
+}
 
 describe('Phase 2 UI consumer wiring: optionalRules & environmentalConditions parity', () => {
   describe('LineOfSightOverlay optionalRules & React.memo cache accuracy', () => {
@@ -629,7 +643,7 @@ describe('Phase 2 UI consumer wiring: optionalRules & environmentalConditions pa
     });
   });
 
-  describe('PLAYTEST_3 C3 spotter LOS & environmentalConditions across HexMapDisplay, combatPlan, commandPreview, tacticalProjection & AttackIntentComposer', () => {
+  describe('PLAYTEST_3 C3 spotter LOS & environmentalConditions across HexMapDisplay, commandPreview, tacticalProjection & AttackIntentComposer', () => {
     it('matches committed PLAYTEST_3 C3 spotter LOS gating across all UI preview consumers', () => {
       // Attacker (0,0) C3 Slave -> Target (6,0) distance 6 (Medium +2 for Medium Laser, clear LOS).
       // Spotter (4,2) C3 Master -> Target (6,0) distance 2 (Short +0), blocked by elev-3 hill at (5,1).
@@ -704,21 +718,22 @@ describe('Phase 2 UI consumer wiring: optionalRules & environmentalConditions pa
           expectC3,
         );
 
-        // 2. GameplayLayout.commandPreview (fallback without frame)
+        // 2. GameplayLayout.commandPreview (reads the frame)
         const preview = buildCommandPreviewInputs({
+          tacticalProjectionFrame: frame,
+          physicalAttackOptionsByTargetId: {},
           currentState: session.currentState,
           selectedUnitId: 'a1',
           activeTargetId: 't1',
           tokens,
-          unitBindings: session.units,
-          mapRadius: session.config.mapRadius,
-          grid: c3Grid,
-          unitWeapons,
           hitChance: null,
-          optionalRules: session.config.optionalRules,
-          environmentalConditions: session.config.environmentalConditions,
         });
         expect(preview.combatInfo?.toHitNumber).toBe(committed.toHitNumber);
+
+        // 3. AttackIntentComposer map projection
+        expect(composerCombat(session, [mlStatus], c3Grid)?.toHitNumber).toBe(
+          committed.toHitNumber,
+        );
 
         // 4. AttackIntentComposer.model (primary target)
         const composerRows = buildWeaponPaletteRows(
@@ -808,19 +823,15 @@ describe('Phase 2 UI consumer wiring: optionalRules & environmentalConditions pa
       expect(envFrameByWeapon.get(AC_5.id)).toBe(6);
       expect(envFrameByWeapon.get(LRM_10.id)).toBe(7);
 
-      // 2. GameplayLayout.commandPreview (fallback without frame)
+      // 2. GameplayLayout.commandPreview (reads the frame)
       const preview = buildCommandPreviewInputs({
+        tacticalProjectionFrame: envFrame,
+        physicalAttackOptionsByTargetId: {},
         currentState: session.currentState,
         selectedUnitId: 'a1',
         activeTargetId: 't1',
         tokens,
-        unitBindings: session.units,
-        mapRadius: session.config.mapRadius,
-        grid,
-        unitWeapons,
         hitChance: null,
-        optionalRules: [],
-        environmentalConditions: MIXED_ENV,
       });
       const previewByWeapon = new Map(
         (preview.combatInfo?.weaponRangeOptions ?? []).map((o) => [
@@ -832,47 +843,15 @@ describe('Phase 2 UI consumer wiring: optionalRules & environmentalConditions pa
       expect(previewByWeapon.get(AC_5.id)).toBe(6);
       expect(previewByWeapon.get(LRM_10.id)).toBe(7);
 
-      // 3. combatPlan forecastOptionsForAttackPlan
-      const forecastOpts = forecastOptionsForAttackPlan({
-        isIndirectFire: false,
-        selected: selectedFromSession(session),
-        session,
-        targetUnitId: 't1',
-      });
-      const modalRows = buildToHitForecast(
-        forecastOpts!.attackerForWeapon!({
-          weaponId: MEDIUM_LASER.id,
-          weaponName: MEDIUM_LASER.name,
-          minRange: 0,
-          shortRange: 3,
-          mediumRange: 6,
-          longRange: 9,
-        }),
-        {
-          movementType: MovementType.Stationary,
-          hexesMoved: 0,
-          prone: false,
-          immobile: false,
-          partialCover: false,
-        },
-        weapons.map((w) => ({
-          weaponId: w.id,
-          weaponName: w.name,
-          minRange: w.minRange,
-          shortRange: w.shortRange,
-          mediumRange: w.mediumRange,
-          longRange: w.longRange,
-        })),
-        2,
-        forecastOpts,
+      // 3. AttackIntentComposer map projection
+      const panelByWeapon = new Map(
+        (composerCombat(session, statuses, grid)?.weaponRangeOptions ?? []).map(
+          (o) => [o.weaponId, o.toHitNumber],
+        ),
       );
-      expect(
-        modalRows.find((r) => r.weaponId === MEDIUM_LASER.id)?.finalToHit,
-      ).toBe(6);
-      expect(modalRows.find((r) => r.weaponId === AC_5.id)?.finalToHit).toBe(6);
-      expect(modalRows.find((r) => r.weaponId === LRM_10.id)?.finalToHit).toBe(
-        7,
-      );
+      expect(panelByWeapon.get(MEDIUM_LASER.id)).toBe(6);
+      expect(panelByWeapon.get(AC_5.id)).toBe(6);
+      expect(panelByWeapon.get(LRM_10.id)).toBe(7);
 
       // 4. AttackIntentComposer (primary target, secondary target +1 front arc, and no-grid fallback)
       const primaryRows = buildWeaponPaletteRows(
@@ -990,6 +969,12 @@ describe('Phase 2 UI consumer wiring: optionalRules & environmentalConditions pa
       });
       // Base 4 + Heavy Fog (+1) - Env Specialist (-1) = 4
       expect(envSpecCommitted.toHitNumber).toBe(4);
+      const envSpecPanel = composerCombat(
+        envSpecSession,
+        [weaponToStatus(MEDIUM_LASER)],
+        grid,
+      );
+      expect(envSpecPanel?.toHitNumber).toBe(envSpecCommitted.toHitNumber);
       const envSpecComposer = buildWeaponPaletteRows(
         makeComposerIntent([{ weaponId: MEDIUM_LASER.id, targetId: 't1' }]),
         {

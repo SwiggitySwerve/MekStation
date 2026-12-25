@@ -10,6 +10,7 @@ import type { IPostBattleReport } from '@/utils/gameplay/postBattleReport';
 
 import { UnitEndSign } from '@/components/ui/LogKind';
 import { formatCBills } from '@/types/campaign/Money';
+import { BATTLE_RESULT_LABEL } from '@/types/gameplay/BattleResult';
 import { plural } from '@/utils/formatting/plural';
 
 import {
@@ -17,9 +18,7 @@ import {
   type PilotOrCrewState,
 } from '../recordSheetLiveFacts';
 import { cellClass, panelClass } from '../soloUnitDisplay';
-import { sideLabel, unitStatusLabel, OUTCOME_LABEL } from './soloReviewModel';
-
-export { panelClass } from '../soloUnitDisplay';
+import { sideLabel, unitStatusLabel } from './soloReviewModel';
 
 export function ReviewTableViewport({
   label,
@@ -60,7 +59,7 @@ export function pilotColumn(units: readonly (PilotOrCrewState | undefined)[]): {
   return {
     heading: pilotsOnly ? 'Pilot Wounds' : 'Pilot or Crew',
     cell: (people) => {
-      if (!people) return <NoValue label="No pilot" />;
+      if (!people) return <NoValue label="No Pilot" />;
       if (people.kind === 'crew') return people.text;
       if (pilotsOnly) return people.wounds;
       return people.wounds === 0 ? 'Unhurt' : plural(people.wounds, 'Wound');
@@ -90,9 +89,9 @@ export function UnitReportTable({
       data-testid="solo-review-units"
     >
       <h2 id={headingId} className="text-text-theme-primary font-semibold">
-        Unit results
+        Unit Results
       </h2>
-      <ReviewTableViewport label="Unit results table">
+      <ReviewTableViewport label="Unit Results Table">
         <table className="w-full text-sm">
           <thead className="text-text-theme-secondary text-xs">
             <tr>
@@ -146,7 +145,7 @@ export function UnitReportTable({
                   <td className={numeric}>
                     {state
                       ? people.cell(pilotOrCrewState(state))
-                      : 'Not recorded'}
+                      : 'Not Recorded'}
                   </td>
                   <td className={cellClass}>
                     <UnitEndSign
@@ -176,7 +175,7 @@ export function SettlementReceiptPanel({
 }): ReactElement {
   const headingId = useId();
   const entries: readonly (readonly [string, string])[] = [
-    ['Result', OUTCOME_LABEL[receipt.result]],
+    ['Result', BATTLE_RESULT_LABEL[receipt.result]],
     ['Payment', formatCBills(receipt.payment)],
     ['Salvage Value', formatCBills(receipt.salvageValue)],
     ['Repair Tickets', String(receipt.repairTickets)],
@@ -193,7 +192,7 @@ export function SettlementReceiptPanel({
       data-testid="solo-review-receipt"
     >
       <h2 id={headingId} className="text-text-theme-primary font-semibold">
-        Battle result applied
+        Battle Result Applied
       </h2>
       <dl className="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-3">
         {entries.map(([label, value]) => (

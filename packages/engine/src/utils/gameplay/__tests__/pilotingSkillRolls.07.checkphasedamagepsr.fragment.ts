@@ -47,6 +47,13 @@ describe('Piloting Skill Rolls', () => {
       expect(result!.triggerSource).toBe(PSRTrigger.PhaseDamage20Plus);
     });
 
+    // TWGameManager.java:17885; the steps of one per 20 are an optional rule.
+    it.each([20, 40, 65])('adds 1 to the roll after %i damage', (damage) => {
+      expect(checkPhaseDamagePSR(makeUnitState(damage))).toMatchObject({
+        additionalModifier: 1,
+      });
+    });
+
     it('should return PSR when damageThisPhase > 20', () => {
       const result = checkPhaseDamagePSR(makeUnitState(35));
       expect(result).not.toBeNull();
@@ -83,8 +90,20 @@ describe('Piloting Skill Rolls', () => {
       const roller1 = makeDiceSequence([3, 4]);
       const roller2 = makeDiceSequence([3, 4]);
 
-      const result1 = resolvePSR(5, psr, DEFAULT_COMP_DAMAGE, 0, roller1);
-      const result2 = resolvePSR(5, psr, DEFAULT_COMP_DAMAGE, 0, roller2);
+      const result1 = resolvePSR({
+        pilotingSkill: 5,
+        psr,
+        componentDamage: DEFAULT_COMP_DAMAGE,
+        pilotWounds: 0,
+        diceRoller: roller1,
+      });
+      const result2 = resolvePSR({
+        pilotingSkill: 5,
+        psr,
+        componentDamage: DEFAULT_COMP_DAMAGE,
+        pilotWounds: 0,
+        diceRoller: roller2,
+      });
 
       expect(result1.roll).toBe(result2.roll);
       expect(result1.passed).toBe(result2.passed);

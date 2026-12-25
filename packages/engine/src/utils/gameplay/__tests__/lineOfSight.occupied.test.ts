@@ -49,10 +49,8 @@ import {
 import { createHeatGeneratedEvent } from '@/utils/gameplay/gameEvents';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { calculateLOS } from '@/utils/gameplay/lineOfSight';
-import {
-  resolveOccupiedLineOfSightContext,
-  unitToLosOccupantState,
-} from '@/utils/gameplay/lineOfSight.occupied';
+import { resolveOccupiedLineOfSightContext } from '@/utils/gameplay/lineOfSight.occupied';
+import { unitToLosOccupantState } from '@/utils/gameplay/unitFootprint';
 import {
   buildSessionVisibilityState,
   buildVisibilityState,

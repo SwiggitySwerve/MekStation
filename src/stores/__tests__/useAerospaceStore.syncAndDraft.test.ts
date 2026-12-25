@@ -36,16 +36,18 @@ import {
 } from '@/types/unit/AerospaceInterfaces';
 import { BayType } from '@/types/unit/CapitalShipInterfaces';
 import {
-  aerospaceEngineRatingForDesign,
-  aerospaceEngineTypeForEngine,
-  aerospaceSafeThrustForRating,
   createDefaultAerospaceState,
-  engineTypeForAerospaceEngine,
   type AerospaceState,
 } from '@/unit-editor/aerospaceState';
 import { pickPersistedAerospaceState } from '@/unit-editor/unitDraftPersistence';
 import { getEditorDraftFingerprint } from '@/unit-editor/unitSaveStateAdapters';
 import { computeAerospaceEditorMass } from '@/utils/construction/aerospace/editorMass';
+import {
+  aerospaceEngineRatingForDesign,
+  aerospaceEngineTypeForEngine,
+  aerospaceSafeThrustForRating,
+  engineTypeForAerospaceEngine,
+} from '@/utils/construction/aerospace/engineRating';
 
 function loadCatalogAerospaceState(fileName: string, id?: string) {
   const raw = JSON.parse(

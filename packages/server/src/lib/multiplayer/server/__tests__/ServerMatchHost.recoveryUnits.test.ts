@@ -16,10 +16,8 @@ import type {
 import type { RecordedHouseRules } from '@/types/gameplay/HouseRules';
 import type { D6Roller } from '@/utils/gameplay/diceTypes';
 
-import {
-  deriveAdaptedUnitsFromSession,
-  InteractiveSession,
-} from '@/engine/InteractiveSession';
+import { InteractiveSession } from '@/engine/InteractiveSession';
+import { deriveAdaptedUnitsFromSession } from '@/engine/InteractiveSession.recovery';
 import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
 import { resetCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { resetNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';

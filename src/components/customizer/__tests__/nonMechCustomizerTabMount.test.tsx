@@ -42,6 +42,7 @@ import { InfantryCustomizer } from '@/components/customizer/infantry/InfantryCus
 import { ProtoMechCustomizer } from '@/components/customizer/protomech/ProtoMechCustomizer';
 import { getCustomizerDescriptor } from '@/components/customizer/shared/customizerTypeRegistry';
 import { VehicleCustomizer } from '@/components/customizer/vehicle/VehicleCustomizer';
+import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getRecordSheetService } from '@/services/printing/RecordSheetService';
 import { getAerospaceStore } from '@/stores/aerospaceStoreRegistry';
 import {
@@ -195,8 +196,11 @@ const FIXTURES: TypeFixture[] = [
 // The definitive mount guard — every tab of every non-mech type
 // ---------------------------------------------------------------------------
 
-// These tests only mount; a drawing still running after the last one would ask
-// Jest for modules once the test environment is gone.
+// These tests only mount; a catalog load or a drawing still running after one
+// would ask Jest for modules between the tests.
+beforeAll(async () => {
+  await getEquipmentLookupService().initialize();
+});
 beforeEach(() => {
   jest
     .spyOn(getRecordSheetService(), 'renderPreview')

@@ -19,7 +19,7 @@ import {
 } from '@/lib/campaign/authority/soloAuthority';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
 import { PilotFinalStatus } from '@/types/combat/CombatOutcome';
 import { GameEventType, GameSide } from '@/types/gameplay';
@@ -122,7 +122,7 @@ it('plays the same casualty battle in both storage modes, credits it once and de
   await expectSameSoloPlay(async (mode) => {
     const { access, first, session, final } = await findSoloBattle({
       needs: casualty,
-      firstSeed: 16,
+      firstSeed: 30,
       play: async (seed) => {
         const { opened, ...launched } = await launchPair(mode, seed);
         const { session } = opened;
@@ -308,7 +308,7 @@ it('still reproduces a v3 head-destruction KIA casualty on sequencedTurns=false'
   await expectSameSoloPlay(async (mode) => {
     const { first, final } = await findSoloBattle({
       needs: casualty,
-      firstSeed: 9,
+      firstSeed: 13,
       play: async (seed) => {
         const { first, opened } = await launchPair(mode, seed, 3);
         return { first, final: playCampaignBattle(legacySoloOpening(opened)) };

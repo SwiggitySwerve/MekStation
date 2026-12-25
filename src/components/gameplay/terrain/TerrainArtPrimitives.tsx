@@ -153,7 +153,6 @@ interface StoneProps {
   readonly litPoints: string;
   readonly lit: string;
   readonly dark: string;
-  readonly shadowOffset?: number;
 }
 
 /** Faceted stone or debris chunk with a cast shadow. */
@@ -162,7 +161,6 @@ export function Stone({
   litPoints,
   lit,
   dark,
-  shadowOffset = 3,
 }: StoneProps): React.ReactElement {
   return (
     <g>
@@ -170,7 +168,7 @@ export function Stone({
         points={points}
         fill={ART_SHADOW}
         opacity={0.32}
-        transform={`translate(${shadowOffset} ${shadowOffset * 1.2})`}
+        transform="translate(3 3.6)"
       />
       <polygon
         points={points}

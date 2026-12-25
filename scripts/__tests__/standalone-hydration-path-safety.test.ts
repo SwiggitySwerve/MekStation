@@ -51,9 +51,14 @@ function prepareFixture(root: string): void {
     'socketCredential',
   ])
     writeFile(path.join(root, `packages/server/src/lib/server/${name}.js`));
+  writeFile(path.join(root, 'packages/server/src/lib/server/server.env'));
   // Hydration prebuilds these entries (packages/server/src/lib/server/serverRuntimeBundles.js).
   writeFile(
     path.join(root, 'packages/server/src/lib/api/sameHostGuard.ts'),
+    'export {};',
+  );
+  writeFile(
+    path.join(root, 'packages/server/src/lib/server/soloStart.ts'),
     'export {};',
   );
   writeFile(

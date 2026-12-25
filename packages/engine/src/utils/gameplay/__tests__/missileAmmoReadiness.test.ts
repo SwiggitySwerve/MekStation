@@ -1,10 +1,7 @@
 import type { IWeapon, IAIUnitState } from '@/simulation/ai/types';
 
 import { getWeaponData } from '@/engine/adapters/CompendiumAdapter.weaponData';
-import {
-  ammoFromWeapons,
-  extractWeapons,
-} from '@/engine/adapters/CompendiumAdapter.weapons';
+import { extractWeapons } from '@/engine/adapters/CompendiumAdapter.weapons';
 import { toAIUnitState as toEngineAIUnitState } from '@/engine/GameEngine.helpers';
 import { computeAmmoRunway } from '@/simulation/ai/AIAmmoRunway';
 import { expectedDamage as coordinatedDamage } from '@/simulation/ai/AIFireCoordinator';
@@ -31,6 +28,7 @@ import {
   WeaponCategory,
 } from '@/types/gameplay';
 import { WEAPON_CATALOG_FILES } from '@/utils/construction/equipmentBVCatalogData';
+import { ammoFromWeapons } from '@/utils/gameplay/ammoTracking/weapons';
 
 import { createAttackDeclaredEvent } from '../gameEvents';
 import { createGameSession } from '../gameSession';

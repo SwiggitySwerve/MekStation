@@ -8,20 +8,21 @@ import type {
 
 import { objectiveConfig } from '@/components/multiplayer/matchObjective';
 import { battleConditions } from '@/constants/scenario/battleConditions';
+import { TerrainPreset } from '@/types/encounter';
 import {
   canHideInformation,
   hiddenInformationOf,
 } from '@/utils/gameplay/hiddenInformation';
 import { minefieldSettingOf } from '@/utils/gameplay/minefields/minefieldSetting';
+import { readJson, refusalText, sendRequest } from '@/utils/loadJson';
 
 interface ICreateMatchResponse {
   readonly roomCode?: string;
   readonly meta: { readonly roomCode?: string };
 }
 
-/** Why the server will not start this match, and at which units. */
+/** The units for which the server will not start this match. */
 interface IRefusedMatch {
-  readonly error?: string;
   readonly units?: readonly IRefusedUnit[];
 }
 
@@ -36,11 +37,12 @@ export type CreateMatchResult =
 
 /** The battle the draft describes, as the server stores it. */
 export function matchConfigOf(draft: IMatchDraft): IMatchConfig {
-  const { layout, mapRadius, turnLimit, optionalRules } = draft;
+  const { layout, mapRadius, terrain, turnLimit, optionalRules } = draft;
   const minefields = minefieldSettingOf(draft.minefields ?? '');
   const conditions = draft.conditions ?? {};
   return {
     mapRadius,
+    ...(terrain && terrain !== TerrainPreset.Clear ? { terrain } : {}),
     turnLimit,
     ...hiddenInformationOf(
       canHideInformation(layout) ? (draft.hiddenInformation ?? '') : '',
@@ -64,7 +66,8 @@ export async function createMatch(
   session: MultiplayerTokenState,
   units?: readonly IMatchUnitBootstrapEntry[],
 ): Promise<CreateMatchResult> {
-  const res = await fetch('/api/multiplayer/matches', {
+  const failed = 'The match could not be created';
+  const res = await sendRequest(failed, '/api/multiplayer/matches', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -77,12 +80,15 @@ export async function createMatch(
       unitBootstrap: units,
     }),
   });
-  if (!res.ok) {
-    const data = (await res.json()) as IRefusedMatch;
-    if (data.units) return { refused: data.units };
-    throw new Error(data.error ?? `HTTP ${res.status}`);
+  if (res.status === 400) {
+    const refusal = (await res
+      .json()
+      .catch(() => null)) as IRefusedMatch | null;
+    if (refusal?.units) return { refused: refusal.units };
+    const read = { status: res.status, json: async () => refusal };
+    throw new Error(await refusalText(read, failed));
   }
-  const data = (await res.json()) as ICreateMatchResponse;
+  const data = await readJson<ICreateMatchResponse>(failed, res);
   const roomCode = data.roomCode ?? data.meta.roomCode;
   if (!roomCode) throw new Error("Server didn't return a room code");
   return { roomCode };

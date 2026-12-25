@@ -23,6 +23,27 @@ export function formatProjectionStatusLabel(
   }
 }
 
+/** The data-tactical-tooltip-* attributes of one hex projection. */
+export function tacticalTooltipAttributes(
+  projection: ITacticalMapHexProjection,
+): Readonly<Record<`data-tactical-tooltip-${string}`, string | undefined>> {
+  return {
+    'data-tactical-tooltip-status': projection.status,
+    'data-tactical-tooltip-intent': projection.intent,
+    'data-tactical-tooltip-movement-status': projection.movementStatus,
+    'data-tactical-tooltip-combat-status': projection.combatStatus,
+    'data-tactical-tooltip-blocked-reasons':
+      projection.blockedReasons.join('|'),
+    'data-tactical-tooltip-sources': formatTacticalProjectionSourceReferences(
+      projection.sourceReferences,
+    ),
+    'data-tactical-tooltip-rule-refs': formatTacticalProjectionRuleReferences(
+      projection.sourceReferences,
+    ),
+    'data-tactical-tooltip-explanation': projection.explanation,
+  };
+}
+
 export function ProjectionContextRows({
   projection,
   testIdPrefix,
@@ -36,20 +57,7 @@ export function ProjectionContextRows({
     <div
       className="border-border-theme/70 text-text-theme-primary mt-1 border-t pt-1 text-[11px]"
       data-testid={`${testIdPrefix}-projection-context`}
-      data-tactical-tooltip-status={projection.status}
-      data-tactical-tooltip-intent={projection.intent}
-      data-tactical-tooltip-movement-status={projection.movementStatus}
-      data-tactical-tooltip-combat-status={projection.combatStatus}
-      data-tactical-tooltip-blocked-reasons={projection.blockedReasons.join(
-        '|',
-      )}
-      data-tactical-tooltip-sources={formatTacticalProjectionSourceReferences(
-        projection.sourceReferences,
-      )}
-      data-tactical-tooltip-rule-refs={formatTacticalProjectionRuleReferences(
-        projection.sourceReferences,
-      )}
-      data-tactical-tooltip-explanation={projection.explanation}
+      {...tacticalTooltipAttributes(projection)}
     >
       <div data-testid={`${testIdPrefix}-projection-status`}>
         Projection: {formatProjectionStatusLabel(projection.status)} -{' '}

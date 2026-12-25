@@ -5,6 +5,13 @@
 
 import { AwardRarity } from '@/types/award';
 
+export const RARITY_LABELS: Record<AwardRarity, string> = {
+  [AwardRarity.Common]: 'Common',
+  [AwardRarity.Uncommon]: 'Uncommon',
+  [AwardRarity.Rare]: 'Rare',
+  [AwardRarity.Legendary]: 'Legendary',
+};
+
 export const RARITY_SORT_ORDER: Record<AwardRarity, number> = {
   [AwardRarity.Legendary]: 0,
   [AwardRarity.Rare]: 1,
@@ -26,8 +33,6 @@ export function getRarityBorder(rarity: AwardRarity): string {
       return 'border-blue-500/50 hover:border-blue-400';
     case AwardRarity.Legendary:
       return 'border-amber-500/50 hover:border-amber-400';
-    default:
-      return 'border-border-theme-strong/50';
   }
 }
 
@@ -45,8 +50,6 @@ export function getRarityGlow(rarity: AwardRarity): string {
       return 'shadow-blue-500/30';
     case AwardRarity.Legendary:
       return 'shadow-amber-500/40';
-    default:
-      return '';
   }
 }
 
@@ -66,8 +69,6 @@ export function getRarityBadgeVariant(
       return 'blue';
     case AwardRarity.Legendary:
       return 'amber';
-    default:
-      return 'slate';
   }
 }
 
@@ -85,8 +86,6 @@ export function getRarityRingColor(rarity: AwardRarity): string {
       return 'ring-blue-500/30';
     case AwardRarity.Legendary:
       return 'ring-amber-500/40';
-    default:
-      return 'ring-border-theme/30';
   }
 }
 
@@ -104,8 +103,6 @@ export function getRarityGlowClass(rarity: AwardRarity): string {
       return 'shadow-blue-500/40';
     case AwardRarity.Legendary:
       return 'shadow-amber-500/50';
-    default:
-      return 'shadow-slate-500/20';
   }
 }
 
@@ -123,8 +120,6 @@ export function getRarityBorderClass(rarity: AwardRarity): string {
       return 'border-blue-500/50';
     case AwardRarity.Legendary:
       return 'border-amber-500/60';
-    default:
-      return 'border-border-theme-strong/30';
   }
 }
 
@@ -142,7 +137,5 @@ export function getRarityAccentBg(rarity: AwardRarity): string {
       return 'from-blue-500/10';
     case AwardRarity.Legendary:
       return 'from-amber-500/15';
-    default:
-      return 'from-surface-raised/10';
   }
 }

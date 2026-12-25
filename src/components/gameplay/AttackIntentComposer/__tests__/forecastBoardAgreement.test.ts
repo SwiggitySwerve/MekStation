@@ -2,7 +2,7 @@ import type { IGameSession, IWeaponStatus } from '@/types/gameplay';
 
 import { declareInteractiveSessionAttackGroup } from '@/engine/InteractiveSession.actions.attack';
 import { createRecoveredGridFromSession } from '@/engine/InteractiveSession.recovery';
-import { forecastByWeaponId } from '@/lib/battle-session/planning/attackForecast';
+import { projectComposerAssignments } from '@/lib/battle-session/planning/attackForecast';
 import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
 import {
   Facing,
@@ -135,8 +135,22 @@ function encounter(): IGameSession {
   return advancePhase(session);
 }
 
+function composerContext(session: IGameSession, grid = true) {
+  return {
+    active: true,
+    unit: session.currentState.units.attacker,
+    attackerId: 'attacker',
+    weapons: [weapon, { ...weapon, id: 'second' }],
+    session,
+    grid: grid ? createRecoveredGridFromSession(session) : null,
+    gunnery: 4,
+    heatDissipation: 10,
+    movementHeat: 0,
+  };
+}
+
 function rows(session: IGameSession, grid = true) {
-  return forecastByWeaponId(
+  return projectComposerAssignments(
     {
       focusedTargetId: 'b',
       composedTwist: null,
@@ -145,18 +159,8 @@ function rows(session: IGameSession, grid = true) {
         { weaponId: 'second', targetId: 'b' },
       ],
     },
-    {
-      active: true,
-      unit: session.currentState.units.attacker,
-      attackerId: 'attacker',
-      weapons: [weapon, { ...weapon, id: 'second' }],
-      session,
-      grid: grid ? createRecoveredGridFromSession(session) : null,
-      gunnery: 4,
-      heatDissipation: 10,
-      movementHeat: 0,
-    },
-  );
+    composerContext(session, grid),
+  ).forecasts;
 }
 
 it('charges Forest Ranger alongside woods on the secondary target only', () => {
@@ -192,6 +196,20 @@ it('uses recorded terrain without an attached grid, including the current overri
   const cleared = rows({ ...session, currentState }, false);
   expect(cleared.get('first')?.finalToHit).toBe(6);
   expect(cleared.get('second')?.finalToHit).toBe(7);
+});
+
+it('rebuilds the same planning projection while the map is detached', () => {
+  const session = encounter();
+  const projection = projectComposerAssignments(
+    {
+      focusedTargetId: 'a',
+      composedTwist: null,
+      assignments: [{ weaponId: 'first', targetId: 'a' }],
+    },
+    composerContext(session, false),
+  ).focusedCombat;
+  expect(projection?.toHitNumber).toBe(8);
+  expect(projection?.targetHullDownModifier).toBe(2);
 });
 
 it('charges a second target after a shot at a hex, as the engine does', () => {

@@ -7,10 +7,12 @@ import { useMemo, useState } from 'react';
 import type { IUnitIndexEntry } from '@/services/core/types';
 
 import {
-  CatalogControls,
-  CatalogResults,
   filterCatalog,
   type TonnageFilter,
+} from '@/components/gameplay/UnitPicker.catalog';
+import {
+  CatalogControls,
+  CatalogResults,
 } from '@/components/gameplay/UnitPicker.parts';
 import { Dialog, Notice } from '@/components/ui';
 import { type UnitFamily } from '@/types/unit/UnitIndex';

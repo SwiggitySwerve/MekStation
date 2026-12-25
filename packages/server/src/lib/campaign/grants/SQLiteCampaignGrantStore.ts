@@ -11,8 +11,7 @@
  * fact). DELETE is never issued; the trigger would ABORT it anyway.
  *
  * Times come from the caller. This module never reads the system clock.
- * Server-internal only. Share UI is 2.2, replica store is 2.3, and the
- * campaign-sync channel is 3.3.
+ * Server-internal only.
  */
 
 import type Database from 'better-sqlite3';
@@ -23,6 +22,7 @@ import {
   type ICampaignGrantStore,
   type IIssueCampaignGrant,
 } from '@/lib/campaign/grants/ICampaignGrantStore';
+import { isNonempty } from '@/lib/events/audit/actionAuditGuards';
 import { isSqliteUniqueConstraintError } from '@/services/persistence/sqliteConstraintErrors';
 
 import {
@@ -30,7 +30,6 @@ import {
   canonicalizeGrantScopes,
   generateOpaqueGrantId,
   hydrateCampaignGrantRow,
-  isNonempty,
   isOpaqueGrantId,
   serializeGrantScopes,
   MAX_GRANT_ID_ATTEMPTS,

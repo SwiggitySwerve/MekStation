@@ -4,9 +4,9 @@
  * Domain types for unit search, browsing, and filtering.
  */
 
-import type { Era } from '@/types/enums/Era';
 import type { TechBase } from '@/types/enums/TechBase';
 import type { WeightClass } from '@/types/enums/WeightClass';
+import type { Era } from '@/types/temporal/Era';
 import type { UnitType } from '@/types/unit/BattleMechInterfaces';
 import type { UnitTechLabel } from '@/utils/unit/unitTechLabel';
 

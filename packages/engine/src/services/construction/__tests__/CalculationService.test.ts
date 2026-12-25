@@ -524,15 +524,42 @@ describe('CalculationService', () => {
       expect(profile.netHeat).toBe(-22);
     });
 
-    it('should use running heat (2) with fewer than 3 jump jets', () => {
+    // MegaMek 48fcb2f64 Engine.java:747-752: a jump is at least 3 heat.
+    it.each([1, 2])('gives a jump with %i jet(s) the 3-heat minimum', (n) => {
       const mech = createTestMech({
-        equipment: [
-          createEquipmentSlot('jump-jet', 'leftTorso', 0),
-          createEquipmentSlot('jump-jet', 'rightTorso', 0),
-        ],
+        equipment: Array.from({ length: n }, (_, i) =>
+          createEquipmentSlot('jump-jet', 'leftTorso', i),
+        ),
+      });
+      const profile = service.calculateHeatProfile(mech);
+
+      expect(profile.movementHeat).toBe(3);
+      expect(profile.movementMode).toBe('jumping');
+    });
+
+    // Engine.java:747-751: an XXL engine doubles the jump heat, at least 6.
+    it.each([
+      [2, 6],
+      [4, 8],
+    ])('heats an XXL jump of %i for %i', (jets, heat) => {
+      const mech = createTestMech({
+        engineType: EngineType.XXL,
+        equipment: Array.from({ length: jets }, (_, i) =>
+          createEquipmentSlot('jump-jet', 'leftTorso', i),
+        ),
+      });
+      expect(service.calculateHeatProfile(mech).movementHeat).toBe(heat);
+    });
+
+    // Mek.java:2049-2050: improved jets heat for half the jump MP, rounded up.
+    it('halves the jump heat of improved jets, above the minimum', () => {
+      const mech = createTestMech({
+        equipment: Array.from({ length: 7 }, (_, i) =>
+          createEquipmentSlot('improved-jump-jet', 'leftTorso', i),
+        ),
       });
 
-      expect(service.calculateHeatProfile(mech).heatGenerated).toBe(2);
+      expect(service.calculateHeatProfile(mech).movementHeat).toBe(4);
     });
 
     it('should generate 1 heat per jump jet above the running heat', () => {

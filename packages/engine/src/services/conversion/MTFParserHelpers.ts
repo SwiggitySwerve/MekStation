@@ -11,25 +11,6 @@ import {
   parseMtfInteger,
 } from './MTFParser.types';
 
-export {
-  parseEngine,
-  parseHeatSinks,
-  parseArmor,
-} from './MTFParser.components';
-export {
-  mapEraFromYear,
-  mapTechBase,
-  mapRulesLevel,
-  mapEngineType,
-  mapArmorType,
-  mapGyroType,
-  mapCockpitType,
-  mapHeatSinkType,
-  generateUnitId,
-} from './MTFParser.mapping';
-export { parseField } from './MTFParser.types';
-export { parseMtfWeaponQuirkLines as parseWeaponQuirks } from '@/utils/serialization/weaponQuirkParsing';
-
 const LOCATION_HEADERS: Record<string, string> = {
   'Left Arm:': 'LEFT_ARM',
   'Right Arm:': 'RIGHT_ARM',

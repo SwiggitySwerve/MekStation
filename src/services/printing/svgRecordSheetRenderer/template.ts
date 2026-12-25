@@ -12,8 +12,7 @@ import { footerTranslateForRoot, readSvgRootSize } from './svgGeometry';
  *
  * Validates that the content is real SVG (not an HTML 404 page),
  * parses it with `DOMParser`, and confirms the root is a genuine
- * `SVGSVGElement`. Shared by `loadSVGTemplate` (raw-fetch path) and the
- * shared renderer's `MmDataAssetService.loadParsedSVG` path.
+ * `SVGSVGElement`.
  *
  * @param svgText the raw SVG markup
  * @param sourceLabel a path/identifier for diagnostics in thrown errors

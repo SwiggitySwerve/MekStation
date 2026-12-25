@@ -1,5 +1,7 @@
 import type { MapIsometricRotationStep } from '@/types/gameplay';
 
+import { normalizeRotationStep } from './projection';
+
 const ISOMETRIC_TOUCH_ROTATION_STEP_DEGREES = 60;
 
 type TouchPoint = Pick<Touch, 'clientX' | 'clientY'>;
@@ -26,10 +28,6 @@ export function isometricRotationStepForTouchGesture(
   const rotationDelta =
     rawSteps < 0 ? -Math.round(Math.abs(rawSteps)) : Math.round(rawSteps);
   return normalizeRotationStep(startStep + rotationDelta);
-}
-
-function normalizeRotationStep(step: number): MapIsometricRotationStep {
-  return (((step % 6) + 6) % 6) as MapIsometricRotationStep;
 }
 
 function signedAngleDeltaDegrees(current: number, start: number): number {

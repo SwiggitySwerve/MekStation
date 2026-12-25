@@ -183,7 +183,7 @@ export class ProtoMechUnitHandler extends AbstractUnitTypeHandler<IProtoMech> {
       warnings.push(`${topologyError}; upstream ignores these entries`);
 
     // Special features from raw tags
-    const rawTags = document.rawTags || {};
+    const rawTags = document.rawTags;
     const engineRating = computeProtoEngineRating(
       weightPerUnit,
       cruiseMP,

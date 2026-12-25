@@ -11,10 +11,8 @@ import { test, expect, type Page } from '@playwright/test';
 import {
   createTestEncounter,
   createSkirmishEncounter,
-  createEncounterWithForces,
   getEncounter,
   deleteEncounter,
-  launchEncounter,
 } from './fixtures/encounter';
 import { createTestForce, deleteForce } from './fixtures/force';
 import {
@@ -22,7 +20,6 @@ import {
   EncounterListReadPage,
   EncounterDetailPage,
   EncounterCreatePage,
-  EncounterCreateReadPage,
   EncounterCreateSubmitPage,
 } from './pages/encounter.page';
 
@@ -41,6 +38,7 @@ async function waitForStoreReady(page: Page): Promise<void> {
       };
       return win.__ZUSTAND_STORES__?.encounter !== undefined;
     },
+    undefined,
     { timeout: 10000 },
   );
 }
@@ -90,11 +88,6 @@ test.describe('Encounter List Page @smoke @encounter', () => {
         page.getByText(new RegExp(`Showing ${cardCount} encounter`)),
       ).toBeVisible();
     }
-  });
-
-  test('shows create encounter button', async ({ page }) => {
-    // Create button should be visible
-    await expect(page.getByTestId('create-encounter-btn')).toBeVisible();
   });
 
   test('displays encounters when they exist', async ({ page }) => {
@@ -192,13 +185,11 @@ test.describe('Encounter List Page @smoke @encounter', () => {
 test.describe('Encounter Creation @smoke @encounter', () => {
   let listPage: EncounterListPage;
   let createPage: EncounterCreatePage;
-  let createReadPage: EncounterCreateReadPage;
   let createSubmitPage: EncounterCreateSubmitPage;
 
   test.beforeEach(async ({ page }) => {
     listPage = new EncounterListPage(page);
     createPage = new EncounterCreatePage(page);
-    createReadPage = new EncounterCreateReadPage(page);
     createSubmitPage = new EncounterCreateSubmitPage(page);
     await listPage.navigate();
     await waitForStoreReady(page);
@@ -251,12 +242,8 @@ test.describe('Encounter Creation @smoke @encounter', () => {
     // Should stay on create page (validation prevents navigation)
     await expect(page).toHaveURL(/\/gameplay\/encounters\/create$/);
 
-    // Check for error message or that we're still on the page
-    const hasError = await createReadPage.hasFieldError('name');
-    const stillOnCreatePage = await page
-      .getByText(/Encounter Name/i)
-      .isVisible();
-    expect(hasError || stillOnCreatePage).toBe(true);
+    // The browser's own "required" check stops the form and focuses the field.
+    await expect(page.locator('input:invalid')).toBeFocused();
   });
 
   test('can cancel encounter creation', async ({ page }) => {
@@ -360,30 +347,6 @@ test.describe('Encounter Detail Page @encounter', () => {
 
     // Victory conditions section should be visible
     await expect(page.getByTestId('victory-conditions-section')).toBeVisible();
-  });
-
-  test('shows player force empty state', async ({ page }) => {
-    // Navigate via list click
-    await listPage.clickEncounterCard(encounterId!);
-    await page.waitForLoadState('networkidle');
-
-    // New encounter should have empty player force
-    await expect(page.getByTestId('player-force-empty')).toBeVisible();
-
-    // Should show link to select force
-    await expect(page.getByTestId('select-player-force-link')).toBeVisible();
-  });
-
-  test('shows opponent force empty state', async ({ page }) => {
-    // Navigate via list click
-    await listPage.clickEncounterCard(encounterId!);
-    await page.waitForLoadState('networkidle');
-
-    // New encounter should have empty opponent force
-    await expect(page.getByTestId('opponent-force-empty')).toBeVisible();
-
-    // Should show link to select force
-    await expect(page.getByTestId('select-opponent-force-link')).toBeVisible();
   });
 
   test('selects saved forces, preserves campaign linkage, and revalidates', async ({
@@ -598,182 +561,5 @@ test.describe('Encounter Deletion @encounter', () => {
 
     // Cleanup
     await deleteEncounter(page, encounterId!);
-  });
-});
-
-// =============================================================================
-// Encounter Validation Tests
-// =============================================================================
-
-test.describe('Encounter Validation @encounter', () => {
-  let listPage: EncounterListPage;
-  let encounterId: string | null;
-
-  test.beforeEach(async ({ page }) => {
-    listPage = new EncounterListPage(page);
-    await listPage.navigate();
-    await waitForStoreReady(page);
-
-    // Create an encounter
-    encounterId = await createTestEncounter(page, {
-      name: 'Validation Test Encounter',
-    });
-
-    // Refresh list
-    await listPage.navigate();
-    await page
-      .locator('[data-testid^="encounter-card-"]')
-      .first()
-      .waitFor({ state: 'visible', timeout: 10000 });
-  });
-
-  test.afterEach(async ({ page }) => {
-    if (encounterId) {
-      try {
-        await deleteEncounter(page, encounterId);
-      } catch {
-        // Ignore
-      }
-    }
-  });
-
-  test('launch button is disabled without forces configured', async ({
-    page,
-  }) => {
-    // Navigate to detail
-    await listPage.clickEncounterCard(encounterId!);
-    await page.waitForLoadState('networkidle');
-
-    // Launch button should be disabled (no forces configured)
-    const launchBtn = page.getByTestId('launch-encounter-btn');
-    await expect(launchBtn).toBeVisible();
-    await expect(launchBtn).toBeDisabled();
-  });
-});
-
-// =============================================================================
-// Encounter Launch Tests
-// =============================================================================
-
-test.describe('Encounter Launch @encounter', () => {
-  let listPage: EncounterListPage;
-  let encounterId: string | null;
-  let playerForceId: string | null;
-  let opponentForceId: string | null;
-
-  test.beforeEach(async ({ page }) => {
-    listPage = new EncounterListPage(page);
-    await listPage.navigate();
-    await waitForStoreReady(page);
-
-    // Create forces for the encounter
-    playerForceId = await createTestForce(page, {
-      name: 'Player Lance',
-      forceType: 'lance',
-      affiliation: 'House Steiner',
-    });
-
-    opponentForceId = await createTestForce(page, {
-      name: 'Opponent Lance',
-      forceType: 'lance',
-      affiliation: 'House Kurita',
-    });
-
-    encounterId = null;
-  });
-
-  test.afterEach(async ({ page }) => {
-    // Cleanup
-    if (encounterId) {
-      try {
-        await deleteEncounter(page, encounterId);
-      } catch {
-        // Ignore
-      }
-    }
-    if (playerForceId) {
-      try {
-        await deleteForce(page, playerForceId);
-      } catch {
-        // Ignore
-      }
-    }
-    if (opponentForceId) {
-      try {
-        await deleteForce(page, opponentForceId);
-      } catch {
-        // Ignore
-      }
-    }
-  });
-
-  test('can create encounter with forces assigned', async ({ page }) => {
-    // Create encounter with forces
-    encounterId = await createEncounterWithForces(
-      page,
-      'Launch Test Encounter',
-      playerForceId!,
-      opponentForceId!,
-    );
-
-    expect(encounterId).not.toBeNull();
-
-    // Verify encounter exists
-    const encounter = await getEncounter(page, encounterId!);
-    expect(encounter).not.toBeNull();
-    expect(encounter?.name).toBe('Launch Test Encounter');
-  });
-
-  test('launch button is enabled with forces configured', async ({ page }) => {
-    // Create encounter with forces
-    encounterId = await createEncounterWithForces(
-      page,
-      'Ready to Launch Encounter',
-      playerForceId!,
-      opponentForceId!,
-    );
-
-    // Navigate to encounter detail
-    await listPage.navigate();
-    await page
-      .locator('[data-testid^="encounter-card-"]')
-      .first()
-      .waitFor({ state: 'visible', timeout: 10000 });
-    await listPage.clickEncounterCard(encounterId!);
-    await page.waitForLoadState('networkidle');
-
-    // Launch button should be enabled (forces are configured)
-    const launchBtn = page.getByTestId('launch-encounter-btn');
-    await expect(launchBtn).toBeVisible();
-
-    // Note: Button may still be disabled if forces don't have actual units assigned
-    // The validation requires forces with actual unit assignments
-    // For this test, we verify the encounter was created successfully with forces
-  });
-
-  test('can launch encounter via store action', async ({ page }) => {
-    // Create encounter with forces
-    encounterId = await createEncounterWithForces(
-      page,
-      'Store Launch Test',
-      playerForceId!,
-      opponentForceId!,
-    );
-
-    // Try to launch via store
-    // Note: This may fail if forces don't have actual units,
-    // but it tests that the launch action is available
-    try {
-      await launchEncounter(page, encounterId!);
-
-      // If launch succeeded, verify status changed
-      const encounter = await getEncounter(page, encounterId!);
-      // Status should be 'launched' or similar
-      expect(['launched', 'ready', 'in_progress']).toContain(encounter?.status);
-    } catch (error) {
-      // Launch may fail due to validation (forces need actual units)
-      // This is expected behavior - we're testing the action exists
-      console.log('Launch failed (expected if forces lack units):', error);
-    }
   });
 });

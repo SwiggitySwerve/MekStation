@@ -10,6 +10,7 @@ import { isStandardTSMName } from '../equipment/equipmentNameKeys';
 import {
   calculateMechRunMP,
   calculateMaxRunMPWithModifiers,
+  isHardenedArmor,
   type MovementModifiers,
 } from './mechMovement';
 import { roundSupportComponentWeight } from './vehicle/supportRounding';
@@ -31,7 +32,7 @@ export function calculateRunMP(walkMP: number, mechArmorType?: string): number {
     return 0;
   }
   return calculateMechRunMP(walkMP, {
-    hardenedArmor: mechArmorType?.toLowerCase() === 'hardened',
+    hardenedArmor: isHardenedArmor(mechArmorType),
   });
 }
 
@@ -240,24 +241,4 @@ export function validateJumpConfiguration(
   }
 
   return { isValid: errors.length === 0, errors };
-}
-
-/**
- * @deprecated Use getMovementModifiersFromEquipment + calculateMaxRunMPWithModifiers instead
- */
-export function calculateEnhancedMaxRunMP(
-  walkMP: number,
-  enhancement: string | null | undefined,
-  hasBoth: boolean = false,
-): number | undefined {
-  if (!enhancement && !hasBoth) return undefined;
-
-  const equipmentNames = hasBoth
-    ? ['masc', 'supercharger']
-    : enhancement
-      ? [enhancement]
-      : [];
-
-  const modifiers = getMovementModifiersFromEquipment(equipmentNames);
-  return calculateMaxRunMPWithModifiers(walkMP, modifiers);
 }

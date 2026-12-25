@@ -1,7 +1,6 @@
 import {
   isLamUnitType,
   isMekFamilyUnitTypeKey,
-  isMekUnitType,
   isQuadMekStandUpUnitType,
   isQuadVeeUnitType,
   isTripodMekUnitType,
@@ -15,14 +14,6 @@ import {
   recordField,
   stringField,
 } from './CompendiumAdapter.fields';
-
-export {
-  isLamUnitType,
-  isMekUnitType,
-  isQuadMekStandUpUnitType,
-  isQuadVeeUnitType,
-  isTripodMekUnitType,
-};
 
 const UNIT_TYPE_IDENTITY_FIELDS = [
   'unitType',

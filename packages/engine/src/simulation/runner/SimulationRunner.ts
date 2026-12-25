@@ -26,6 +26,7 @@ import { BotPlayer } from '../ai/BotPlayer';
 import { SideKeyedAIPlayer } from '../ai/SideKeyedAIPlayer';
 import { DEFAULT_BEHAVIOR } from '../ai/types';
 import { SeededRandom } from '../core/SeededRandom';
+import { KeyMomentDetector } from '../detectors/KeyMomentDetector';
 import { InvariantRunner } from '../invariants/InvariantRunner';
 import { determineMatchTerminalState } from './matchTerminalState';
 import {
@@ -63,7 +64,6 @@ import {
   buildKeyMomentBattleState,
   convertAnomaliesToViolations,
   createAnomalyDetectors,
-  createKeyMomentDetector,
   type IAnomalyDetectors,
   runAllAnomalyDetectors,
 } from './SimulationRunnerDetection';
@@ -117,7 +117,7 @@ export class SimulationRunner {
     string,
     IMovementCapability
   >;
-  private readonly keyMomentDetector = createKeyMomentDetector();
+  private readonly keyMomentDetector = new KeyMomentDetector();
   private readonly anomalyDetectors: IAnomalyDetectors =
     createAnomalyDetectors();
 
@@ -588,7 +588,10 @@ export class SimulationRunner {
       haltedByCriticalAnomaly,
     });
 
-    const keyMomentBattleState = buildKeyMomentBattleState(currentState);
+    const keyMomentBattleState = buildKeyMomentBattleState(
+      currentState,
+      this.weaponsByUnit,
+    );
     const anomalyBattleState = buildAnomalyBattleState(currentState);
 
     const keyMoments = this.keyMomentDetector.detect(

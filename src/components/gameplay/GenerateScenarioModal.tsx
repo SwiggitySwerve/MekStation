@@ -53,7 +53,6 @@ export function GenerateScenarioModal({
           playerBV={playerBV}
           playerUnitCount={playerUnitCount}
           onGenerate={handleGenerate}
-          variant="modal"
         />
       ) : (
         <div className="py-8 text-center">

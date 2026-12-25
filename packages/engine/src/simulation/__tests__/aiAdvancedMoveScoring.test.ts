@@ -17,10 +17,7 @@ import type { IElectronicWarfareContext } from '../ai/AIElectronicWarfareAdvisor
 import type { IVisionContext } from '../ai/AIVisionAdvisor';
 import type { IAIUnitState, IMove } from '../ai/types';
 
-import {
-  getTierParameters,
-  resolveAdvancedParameters,
-} from '../ai/AITierRegistry';
+import { getTierParameters } from '../ai/AITierRegistry';
 import { scoreMove, type IScoreMoveContext } from '../ai/MoveAI';
 
 function buildGrid(radius: number): IHexGrid {
@@ -68,10 +65,8 @@ function makeMove(
   };
 }
 
-const ELITE_ADVANCED = resolveAdvancedParameters(getTierParameters('Elite'));
-const VETERAN_ADVANCED = resolveAdvancedParameters(
-  getTierParameters('Veteran'),
-);
+const ELITE_ADVANCED = getTierParameters('Elite').advanced;
+const VETERAN_ADVANCED = getTierParameters('Veteran').advanced;
 
 describe('A4 advanced move scoring — ECM avoidance', () => {
   it('an Elite bot scores a hex outside a hostile ECM bubble higher', () => {

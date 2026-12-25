@@ -12,6 +12,7 @@ import { blkEngineName } from '@/services/conversion/blkEngineIdentity';
 import { VTOLLocation } from '@/types/construction/UnitLocation';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { c3NetworkErrors } from '@/utils/equipment/c3Equipment';
 import {
   nonPositiveTonnageErrors,
   pushTonnageRangeErrors,
@@ -20,6 +21,7 @@ import {
 import type { VehicleSlotUnit } from './itemSlots';
 
 import { mixedTechnologyErrors } from '../mixedTechnology';
+import { VTOL_MAX_ROTOR_ARMOR } from './armorLimits';
 import { validateVehicleEngine } from './engine';
 import {
   validateCombatVehicleEquipment,
@@ -120,15 +122,16 @@ export function getVehicleSourceIssues(
   );
   if (errors.length > 0) return { errors, warnings: [] };
   const result = familyRules(unit, validationYear);
+  const equipment = unit.equipment.map((mount) => mount.equipmentId);
   result.errors.push(
-    ...issues(
-      VehicleSourceField.EQUIPMENT,
-      mixedTechnologyErrors({
+    ...issues(VehicleSourceField.EQUIPMENT, [
+      ...mixedTechnologyErrors({
         rulesLevel: unit.rulesLevel,
         ...resolveVehicleTechSide(unit),
-        equipment: unit.equipment.map((mount) => mount.equipmentId),
+        equipment,
       }),
-    ),
+      ...c3NetworkErrors(equipment),
+    ]),
   );
   return result;
 }
@@ -252,10 +255,11 @@ function vtolRules(
     ),
   );
 
-  // Rotor cannot be armored beyond 2 points
   const rotorArmor = unit.armorByLocation?.[VTOLLocation.ROTOR] || 0;
-  if (rotorArmor > 2) {
-    warnings.push('VTOL rotor armor exceeds typical maximum of 2 points');
+  if (rotorArmor > VTOL_MAX_ROTOR_ARMOR) {
+    warnings.push(
+      `VTOL rotor armor exceeds typical maximum of ${VTOL_MAX_ROTOR_ARMOR} points`,
+    );
   }
 
   return { errors, warnings };

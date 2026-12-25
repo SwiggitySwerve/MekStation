@@ -42,6 +42,26 @@ function heatStatusColor(heat: number): string {
   return heat >= 10 ? 'font-medium text-amber-600' : 'text-text-theme-primary';
 }
 
-export type { FriendlyProjection, TargetProjection, StatusBadgeSpec };
+/** The badges whose `show` holds, in order; nothing when none does. */
+function StatusFlags({
+  badges,
+}: {
+  readonly badges: readonly StatusBadgeSpec[];
+}): React.ReactElement | null {
+  const visibleBadges = badges.filter((badge) => badge.show);
+  if (visibleBadges.length === 0) return null;
 
-export { InfoRow, heatStatusColor };
+  return (
+    <div className="flex flex-wrap gap-1" data-testid="inspector-status-flags">
+      {visibleBadges.map((badge) => (
+        <Badge key={badge.label} size="sm" variant={badge.variant}>
+          {badge.label}
+        </Badge>
+      ))}
+    </div>
+  );
+}
+
+export type { FriendlyProjection, TargetProjection };
+
+export { InfoRow, StatusFlags, heatStatusColor };

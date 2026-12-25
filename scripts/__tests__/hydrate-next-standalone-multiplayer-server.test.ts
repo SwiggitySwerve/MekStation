@@ -71,6 +71,10 @@ function addRuntimeImport(root: string, source: string): void {
 // Hydration prebuilds these entries (packages/server/src/lib/server/serverRuntimeBundles.js).
 function writeServerRuntimeEntries(root: string): void {
   writeFile(
+    path.join(root, 'packages/server/src/lib/server/soloStart.ts'),
+    'export const startWithoutMatchServer = (): boolean => true;',
+  );
+  writeFile(
     path.join(root, 'packages/server/src/lib/api/sameHostGuard.ts'),
     "export const SAME_HOST_REFUSAL_ERROR = 'fixture';",
   );
@@ -114,6 +118,7 @@ function prepareStandaloneFixture(root: string): void {
     'socketCredential',
   ])
     writeFile(path.join(root, `packages/server/src/lib/server/${name}.js`));
+  writeFile(path.join(root, 'packages/server/src/lib/server/server.env'));
   writeFile(path.join(root, 'tsconfig.json'), '{}');
   writeFile(path.join(root, 'public/data/units/battlemechs/index.json'), '[]');
   writeFile(path.join(root, 'src/index.ts'), 'export {};');
@@ -443,6 +448,7 @@ describe('hydrate-next-standalone-multiplayer-server', () => {
     expect(result.status).toBe(0);
     const bundles = [
       path.join('.next', 'standalone', 'server-runtime', 'same-host-guard.cjs'),
+      path.join('.next', 'standalone', 'server-runtime', 'solo-start.cjs'),
       path.join(
         '.next',
         'standalone',
@@ -464,7 +470,7 @@ describe('hydrate-next-standalone-multiplayer-server', () => {
       NODE,
       [
         '-e',
-        'const [g, r] = process.argv.slice(1).map((f) => require(f)); console.log(g.SAME_HOST_REFUSAL_ERROR, r.bootstrapMultiplayerServer());',
+        'const [g, , r] = process.argv.slice(1).map((f) => require(f)); console.log(g.SAME_HOST_REFUSAL_ERROR, r.bootstrapMultiplayerServer());',
         ...bundles.map((bundle) => path.join(root, bundle)),
       ],
       { cwd: path.join(root, '.next/standalone'), encoding: 'utf8' },
@@ -486,7 +492,11 @@ describe('hydrate-next-standalone-multiplayer-server', () => {
     expect(runHydrator(root).status).toBe(0);
 
     const imageDir = fs.realpathSync(path.join(root, '.next/standalone'));
-    for (const output of ['same-host-guard.cjs', 'multiplayer-runtime.cjs']) {
+    for (const output of [
+      'same-host-guard.cjs',
+      'solo-start.cjs',
+      'multiplayer-runtime.cjs',
+    ]) {
       const bundle = path.join(imageDir, 'server-runtime', output);
       const url = fs
         .readFileSync(bundle, 'utf8')
@@ -645,6 +655,7 @@ describe('hydrate-next-standalone-multiplayer-server', () => {
       'packages/server/src/lib/server/devClientMiddlewareManifest.js',
       'packages/server/src/lib/server/multiplayerHttpServer.js',
       'packages/server/src/lib/server/reservedPorts.js',
+      'packages/server/src/lib/server/server.env',
       'packages/server/src/lib/server/serverRuntimeBundles.js',
       'packages/server/src/lib/server/socketCredential.js',
       'src/data/read-at-run-time.json',

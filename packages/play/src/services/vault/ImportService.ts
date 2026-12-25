@@ -68,8 +68,7 @@ export async function importBundle<T>(
   // Parse and verify
   const parsed = await parseAndVerifyBundle<T>(bundle);
 
-  // Check signature if required
-  if (options.verifySignature !== false && !parsed.signatureValid) {
+  if (!parsed.signatureValid) {
     return {
       success: false,
       error: { message: 'Bundle signature verification failed' },

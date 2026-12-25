@@ -17,11 +17,11 @@ import {
   getUnitRepository,
   resetUnitRepository,
 } from '@/services/units/UnitRepository';
-import { Era } from '@/types/enums/Era';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
 import { UnitErrorCode } from '@/types/persistence/UnitPersistence';
+import { Era } from '@/types/temporal/Era';
 import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { logger } from '@/utils/logger';
@@ -799,26 +799,6 @@ describe('UnitRepository', () => {
       const suggestion = repository.suggestCloneName('Atlas', 'AS7-D');
 
       expect(suggestion.suggestedVariant).toBe('AS7-D-Custom-2');
-    });
-  });
-
-  describe('findByName', () => {
-    it('should find unit by name (case-insensitive)', () => {
-      repository.create({
-        chassis: 'Timber Wolf',
-        variant: 'Prime',
-        data: { chassis: 'Timber Wolf', variant: 'Prime', tonnage: 75 },
-      });
-
-      const found = repository.findByName('timber wolf', 'PRIME');
-
-      expect(found).not.toBeNull();
-      expect(found?.chassis).toBe('Timber Wolf');
-    });
-
-    it('should return null for non-existent name', () => {
-      const found = repository.findByName('NonExistent', 'Variant');
-      expect(found).toBeNull();
     });
   });
 });

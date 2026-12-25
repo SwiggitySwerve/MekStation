@@ -126,15 +126,13 @@ export type CampaignSaveSnapshot = ICampaignSaveContext & CampaignSavePosture;
 
 export type CampaignSaveState = CampaignSavePosture['saveState'];
 
-export type CampaignSaveOperation = 'save' | 'load' | 'adopt';
-
 export interface IRecordAdoption {
   readonly record: SerializedCampaign;
   readonly campaign: ICampaign;
 }
 
 export type CampaignSaveEvent =
-  | { type: 'operation-started'; operation: CampaignSaveOperation }
+  | { type: 'operation-started' }
   | ({ type: 'save-acknowledged'; savedEditSeq?: number } & IRecordAdoption)
   | { type: 'older-save-acknowledged' }
   | {
@@ -146,7 +144,6 @@ export type CampaignSaveEvent =
   | { type: 'load-refused'; refusal: ICampaignSaveRefusal }
   | {
       type: 'operation-failed';
-      operation: CampaignSaveOperation;
       message: string;
       /** The store arms a retry for this failure. */
       retries?: boolean;

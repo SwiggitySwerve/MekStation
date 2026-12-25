@@ -66,16 +66,15 @@ const buttonClass =
 /** 13px at the default text size; rem so a larger browser text size scales it. */
 const sizeClass = 'px-3 text-[0.8125rem]';
 /**
- * Phone: a 44px chip filling its stat-strip column, 13px text at the default
- * size. The height stays 44px in px so larger text never pushes the chip out
- * of its 48px band; the text scales and the label truncates (the accessible
- * name and tooltip keep the full words) instead of spilling over its
- * neighbours.
+ * Phone: a 44px chip filling its stat-strip column, 12px text at most. The
+ * column keeps its width at every font size, so larger text would only cut the
+ * label. A label that is still too long truncates; the accessible name and
+ * tooltip keep the full words.
  */
 // Tight 2px gaps and 5px sides let "Runs Hot +11" fit beside its icon and
 // chevron at 390px.
 const compactSizeClass =
-  'h-[44px] w-full overflow-hidden !gap-0.5 !px-[5px] !py-0 !text-[0.8125rem]';
+  'h-[44px] w-full overflow-hidden !gap-0.5 !px-[5px] !py-0 !text-[min(0.8125rem,12px)]';
 /**
  * Preview: the chip shares the section bar with the section switch, so at
  * large text it may shrink (label first) but never takes more than about

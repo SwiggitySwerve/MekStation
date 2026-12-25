@@ -15,14 +15,10 @@ import {
   type IBrowserInventoryItem,
 } from '@/services/persistence/cutover/browser';
 
-import { tally } from '../links/sqliteLinkCollector';
+import { compareText } from '../sqlite/sqliteCanonical';
+import { tally } from '../tally';
 import { joinCampaigns } from './reconcileCampaigns';
-import {
-  block,
-  browserRef,
-  compareText,
-  type IJoinContext,
-} from './reconcileContext';
+import { block, browserRef, type IJoinContext } from './reconcileContext';
 import { joinDesigns } from './reconcileDesigns';
 import {
   assertUsableHandle,
@@ -126,11 +122,6 @@ export function reconcileBrowserLinks(
 ): IBrowserLinkReconciliation {
   const blockers: IReconcileBlocker[] = [];
   const sink = { blockers };
-  if (!input || typeof input !== 'object') {
-    throw new Error(
-      'Supply a snapshot, SQLite link inventory and campaign handle',
-    );
-  }
   assertUsableHandle(input.campaign);
   const sqliteValid = verifySqliteInventory(sink, input.sqlite);
   const reader = sqliteValid

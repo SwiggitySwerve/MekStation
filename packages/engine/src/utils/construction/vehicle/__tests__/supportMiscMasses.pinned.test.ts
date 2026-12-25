@@ -200,7 +200,6 @@ describe('editor path', () => {
       (id, isAmmo) =>
         getEquipmentLookupService().getMountedById(id, isAmmo === true),
     );
-  // Equipment before this change: 25, 55 and 1.03 t (dumpers and ladders 0).
   it.each([
     ['Lesseps Dump Truck.json', 26], // + rear dumper, 5% of the 20 t cargo
     ['Brunel Dump Truck.json', 57.5], // + rear dumper, 5% of the 50 t cargo

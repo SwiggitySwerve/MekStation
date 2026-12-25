@@ -20,9 +20,13 @@ import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import { calculateAge } from '@/lib/campaign/events/eventProbability';
 import { birthDateOf } from '@/lib/campaign/progression/aging';
-import { createDailyRandom } from '@/lib/campaign/utils/campaignRng';
+import { roll2d6 } from '@/lib/campaign/utils/campaignDice';
+import {
+  createDailyRandom,
+  type RandomFn,
+} from '@/lib/campaign/utils/campaignRng';
 import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 
 import type { ICampaignDayStores } from '../campaignDayStores';
@@ -34,21 +38,9 @@ import {
   type IDayEvent,
 } from '../dayPipeline';
 
-type RandomFn = () => number;
-
 // =============================================================================
 // Helper Functions
 // =============================================================================
-
-/**
- * Rolls 2d6 using injectable random function.
- * Each die is rolled independently: Math.floor(random()*6)+1
- */
-function roll2d6(random: RandomFn): number {
-  const die1 = Math.floor(random() * 6) + 1;
-  const die2 = Math.floor(random() * 6) + 1;
-  return die1 + die2;
-}
 
 /**
  * Checks if a roster entry is eligible for vocational training.
@@ -93,16 +85,11 @@ function isEligibleForVocational(
  * roster patches via `applyPilotPatches`. The personnel Map is gone.
  */
 function applyVocationalResults(
-  campaign: ICampaign,
   events: IDayEvent[],
   timerUpdates: ReadonlyMap<string, number>,
   rosterEntries: readonly ICampaignRosterEntry[],
   stores: ICampaignDayStores,
-): ICampaign {
-  if (events.length === 0 && timerUpdates.size === 0) {
-    return campaign;
-  }
-
+): void {
   // Build map of personId -> XP amount to award from events
   const xpAwards = new Map<string, number>();
   for (const event of events) {
@@ -133,8 +120,6 @@ function applyVocationalResults(
   if (patches.size > 0) {
     stores.roster.getState().applyPilotPatches(patches);
   }
-
-  return campaign;
 }
 
 // =============================================================================
@@ -202,15 +187,9 @@ export function processVocationalTraining(
     }
   }
 
-  const updatedCampaign = applyVocationalResults(
-    campaign,
-    events,
-    timerUpdates,
-    rosterEntries,
-    stores,
-  );
+  applyVocationalResults(events, timerUpdates, rosterEntries, stores);
 
-  return { updatedCampaign, events };
+  return { updatedCampaign: campaign, events };
 }
 
 // =============================================================================

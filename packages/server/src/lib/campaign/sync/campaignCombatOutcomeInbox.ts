@@ -1,9 +1,7 @@
 /**
  * Combat-outcome inbox receipts for the journal campaign event store.
  *
- * Extracted from `JournalCampaignEventStore` so that adapter stays under
- * the 400-line lint cap after capability-port field declarations. The
- * inbox is its own write path: consequence events and the outcome
+ * The inbox is its own write path: consequence events and the outcome
  * receipt commit in one transaction, and a replay returns the original
  * range without entering the consequence path.
  */

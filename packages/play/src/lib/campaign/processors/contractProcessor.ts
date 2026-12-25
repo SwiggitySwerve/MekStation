@@ -21,16 +21,20 @@
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { Transaction } from '@/types/campaign/Transaction';
-import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { recordTransaction } from '@/lib/finances/FinanceService';
 import { isContractInert } from '@/types/campaign/ContractLifecycleRules';
 import { isContract, type IMission } from '@/types/campaign/Mission';
 import { logger } from '@/utils/logger';
 
+import type {
+  ICampaignWithBattleState,
+  IPostBattleCampaignExtensions,
+} from './planBattleOutcome';
+
+import { processContracts } from '../contractProcessing';
 import { advanceContract } from '../contracts/advanceContract';
 import { offerFollowUp } from '../contracts/followUpContract';
-import { processContracts } from '../dayAdvancement';
 import {
   type IDayProcessor,
   type IDayProcessorResult,
@@ -46,18 +50,6 @@ import { asEventDataRecord } from '../utils/processorHelpers';
 import { applyContractClosure } from './contractClosure';
 
 // =============================================================================
-// Extension Surface
-// =============================================================================
-
-interface IFulfillmentExtensions {
-  readonly pendingBattleOutcomes?: readonly ICombatOutcome[];
-  readonly pendingFulfilledContractIds?: readonly string[];
-  readonly processedFulfilledContractIds?: readonly string[];
-}
-
-type ICampaignWithFulfillment = ICampaign & IFulfillmentExtensions;
-
-// =============================================================================
 // Day Processor
 // =============================================================================
 
@@ -67,7 +59,7 @@ export const contractProcessor: IDayProcessor = {
   displayName: 'Contract Processing',
 
   process(campaign: ICampaign): IDayProcessorResult {
-    const extended = campaign as ICampaignWithFulfillment;
+    const extended = campaign as ICampaignWithBattleState;
 
     // -----------------------------------------------------------------
     // Step 1 — legacy expiration (endDate → SUCCESS).
@@ -186,7 +178,7 @@ export const contractProcessor: IDayProcessor = {
       ...({
         pendingFulfilledContractIds: remainingPending,
         processedFulfilledContractIds: nextProcessedFulfilled,
-      } satisfies IFulfillmentExtensions),
+      } satisfies IPostBattleCampaignExtensions),
     } as ICampaign;
 
     // Contracts that ended today, by date, by settlement or from the queue.

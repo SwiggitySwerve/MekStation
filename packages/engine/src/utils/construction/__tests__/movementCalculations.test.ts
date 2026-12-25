@@ -1,7 +1,6 @@
 import {
   calculateRunMP,
   getMaxJumpMP,
-  calculateEnhancedMaxRunMP,
   getJumpJetDefinition,
   calculateJumpJetWeight,
   calculateJumpJetSlots,
@@ -129,17 +128,37 @@ describe('movementCalculations', () => {
 
     it('should calculate combined sprint MP (2.5x)', () => {
       const modifiers = { runMultiplierBonus: 1.0, flatMPBonus: 0 };
-      expect(calculateMaxRunMPWithModifiers(5, modifiers)).toBe(12); // floor(5 * 2.5) = 12
+      expect(calculateMaxRunMPWithModifiers(5, modifiers)).toBe(13); // ceil(5 * 2.5) = 13
     });
 
-    it('should calculate TSM bonus (+1 flat)', () => {
+    // Java: +2 walk MP, less 1 for the 9 heat (BipedMek.java:178-188), then
+    // half as much again, rounded up (Entity.java:4015-4016).
+    it.each([
+      [4, 8],
+      [5, 9],
+      [6, 11],
+    ])('runs from the walk MP that hot TSM gives: %i to %i', (walk, run) => {
       const modifiers = { runMultiplierBonus: 0, flatMPBonus: 1 };
-      expect(calculateMaxRunMPWithModifiers(5, modifiers)).toBe(8); // floor(5 * 1.5) + 1 = 8
+      expect(calculateMaxRunMPWithModifiers(walk, modifiers)).toBe(run);
+    });
+
+    it('takes 1 MP off for hardened armor', () => {
+      const modifiers = { runMultiplierBonus: 0.5, flatMPBonus: 0 };
+      expect(calculateMaxRunMPWithModifiers(5, modifiers, 'Hardened')).toBe(9);
     });
 
     it('should return 0 for zero walk MP', () => {
       const modifiers = { runMultiplierBonus: 0.5, flatMPBonus: 0 };
       expect(calculateMaxRunMPWithModifiers(0, modifiers)).toBe(0);
+    });
+
+    it('should handle triple-strength myomer wording', () => {
+      const modifiers = getMovementModifiersFromEquipment([
+        'Triple-Strength Myomer',
+      ]);
+      expect(calculateMaxRunMPWithModifiers(6, modifiers)).toBe(
+        calculateRunMP(6 + 1),
+      );
     });
   });
 
@@ -209,42 +228,6 @@ describe('movementCalculations', () => {
       const result = validateJumpConfiguration(5, 5, JumpJetType.STANDARD);
       expect(result.isValid).toBe(true);
       expect(result.errors).toHaveLength(0);
-    });
-  });
-
-  describe('calculateEnhancedMaxRunMP() [deprecated]', () => {
-    it('should calculate enhanced max run MP with MASC', () => {
-      const enhanced = calculateEnhancedMaxRunMP(5, 'MASC', false);
-      expect(enhanced).toBe(10); // floor(5 * 2) = 10
-    });
-
-    it('should calculate enhanced max run MP with Supercharger', () => {
-      const enhanced = calculateEnhancedMaxRunMP(5, 'Supercharger', false);
-      expect(enhanced).toBe(10); // floor(5 * 2) = 10
-    });
-
-    it('should calculate enhanced max run MP with both MASC and Supercharger', () => {
-      const enhanced = calculateEnhancedMaxRunMP(5, 'MASC', true);
-      expect(enhanced).toBe(12); // floor(5 * 2.5) = 12
-    });
-
-    it('should calculate enhanced run MP with TSM', () => {
-      const enhanced = calculateEnhancedMaxRunMP(5, 'TSM', false);
-      expect(enhanced).toBe(8); // floor(5 * 1.5) + 1 = 8
-    });
-
-    it('should return undefined for no enhancement', () => {
-      expect(calculateEnhancedMaxRunMP(5, null, false)).toBeUndefined();
-      expect(calculateEnhancedMaxRunMP(5, undefined, false)).toBeUndefined();
-    });
-
-    it('should handle triple-strength myomer wording', () => {
-      const enhanced = calculateEnhancedMaxRunMP(
-        6,
-        'Triple-Strength Myomer',
-        false,
-      );
-      expect(enhanced).toBe(calculateRunMP(6) + 1);
     });
   });
 

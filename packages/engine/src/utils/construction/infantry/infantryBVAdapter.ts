@@ -342,8 +342,6 @@ export function calculateInfantryBVFromUnit(
  */
 type SourceTags = Readonly<Record<string, string | string[]>>;
 
-export { getInfantryKitDivisor } from './nativeArmorKits';
-
 function values(tags: SourceTags, key: string): string[] {
   const raw = tags[key];
   return (

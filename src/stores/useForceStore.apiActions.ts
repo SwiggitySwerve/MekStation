@@ -1,8 +1,13 @@
 import type { StateCreator } from 'zustand';
 
-import type { ICreateForceRequest, IUpdateForceRequest } from '@/types/force';
+import type {
+  ICreateForceRequest,
+  IForce,
+  IUpdateForceRequest,
+} from '@/types/force';
 
 import { ForcePosition } from '@/types/force';
+import { loadJson } from '@/utils/loadJson';
 
 import type {
   AssignmentResponse,
@@ -14,31 +19,29 @@ import type {
   ValidateForceResponse,
 } from './useForceStore.types';
 
-import {
-  readJson,
-  runLoadingStoreAction,
-  type LoadingStorePatch,
-} from './utils/apiStoreActions';
+import { readJson, runLoadingStoreAction } from './utils/apiStoreActions';
+import { createChangeOverlap } from './utils/changeOverlap';
 
 type ForceSet = Parameters<StateCreator<ForceStore>>[0];
 type ForceGet = Parameters<StateCreator<ForceStore>>[1];
 
-type ForceActionSet = (patch: LoadingStorePatch) => void;
+const { sendChange, startList } = createChangeOverlap();
 
-function loadingSetter(set: ForceSet): ForceActionSet {
-  return (patch) => set(patch);
-}
-
-function loadForcesAction(set: ForceSet): ForceStore['loadForces'] {
+function loadForcesAction(
+  set: ForceSet,
+  get: ForceGet,
+): ForceStore['loadForces'] {
   return async () => {
     await runLoadingStoreAction(
-      loadingSetter(set),
+      set,
       async () => {
-        const response = await fetch('/api/forces');
-        if (!response.ok) {
-          throw new Error('Failed to load forces');
-        }
-        const data = await readJson<ListForcesResponse>(response);
+        const isStale = startList();
+        const data = await loadJson<ListForcesResponse>(
+          'The forces could not be loaded',
+          '/api/forces',
+        );
+        // The list may have been read before a change that finished meanwhile.
+        if (isStale()) return get().loadForces();
         set({ forces: data.forces, isLoading: false });
       },
       undefined,
@@ -52,7 +55,7 @@ function createForceAction(
 ): ForceStore['createForce'] {
   return async (request: ICreateForceRequest) =>
     runLoadingStoreAction(
-      loadingSetter(set),
+      set,
       async () => {
         const response = await fetch('/api/forces', {
           method: 'POST',
@@ -74,31 +77,62 @@ function createForceAction(
     );
 }
 
+/**
+ * Sends one change of existing forces. The answer carries the changed forces,
+ * so only those are replaced; the whole list is loaded when the answer lacks
+ * one, names one that is not in the list, or another change overlapped.
+ */
+function changeForces<T extends { success: boolean; error?: string }>(
+  set: ForceSet,
+  get: ForceGet,
+  request: () => Promise<Response>,
+  changedForces: (data: T) => readonly IForce[],
+  errorMessage: string,
+): Promise<boolean> {
+  return runLoadingStoreAction(
+    set,
+    async () => {
+      const { data, overlapped } = await sendChange(async () =>
+        readJson<T>(await request()),
+      );
+      if (!data.success) {
+        set({ error: data.error ?? errorMessage, isLoading: false });
+        return false;
+      }
+      const changed = new Map(changedForces(data).map((f) => [f.id, f]));
+      const { forces, loadForces } = get();
+      const known = forces.filter((force) => changed.has(force.id)).length;
+      if (overlapped || known === 0 || known !== changed.size) {
+        await loadForces();
+      } else {
+        set({
+          forces: forces.map((force) => changed.get(force.id) ?? force),
+          isLoading: false,
+        });
+      }
+      return true;
+    },
+    false,
+  );
+}
+
 function updateForceAction(
   set: ForceSet,
   get: ForceGet,
 ): ForceStore['updateForce'] {
-  return async (id: string, request: IUpdateForceRequest) =>
-    runLoadingStoreAction(
-      loadingSetter(set),
-      async () => {
-        const response = await fetch(`/api/forces/${id}`, {
+  return (id: string, request: IUpdateForceRequest) =>
+    changeForces<UpdateForceResponse>(
+      set,
+      get,
+      () =>
+        fetch(`/api/forces/${id}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(request),
-        });
-        const data = await readJson<UpdateForceResponse>(response);
-        if (!data.success) {
-          set({
-            error: data.error ?? 'Failed to update force',
-            isLoading: false,
-          });
-          return false;
-        }
-        await get().loadForces();
-        return true;
-      },
-      false,
+        }),
+      // A new parent also changes the child lists of the old and new parent.
+      ({ force }) => (force && request.parentId === undefined ? [force] : []),
+      'Failed to update force',
     );
 }
 
@@ -108,7 +142,7 @@ function deleteForceAction(
 ): ForceStore['deleteForce'] {
   return async (id: string) =>
     runLoadingStoreAction(
-      loadingSetter(set),
+      set,
       async () => {
         const response = await fetch(`/api/forces/${id}`, { method: 'DELETE' });
         const data = await readJson<DeleteForceResponse>(response);
@@ -135,18 +169,12 @@ function assignmentAction(
   request: () => Promise<Response>,
   errorMessage: string,
 ): Promise<boolean> {
-  return runLoadingStoreAction(
-    loadingSetter(set),
-    async () => {
-      const data = await readJson<AssignmentResponse>(await request());
-      if (!data.success) {
-        set({ error: data.error ?? errorMessage, isLoading: false });
-        return false;
-      }
-      await get().loadForces();
-      return true;
-    },
-    false,
+  return changeForces<AssignmentResponse>(
+    set,
+    get,
+    request,
+    (data) => data.forces ?? [],
+    errorMessage,
   );
 }
 
@@ -294,7 +322,7 @@ function cloneForceAction(
 ): ForceStore['cloneForce'] {
   return async (id: string, newName: string) =>
     runLoadingStoreAction(
-      loadingSetter(set),
+      set,
       async () => {
         const response = await fetch(`/api/forces/${id}/clone`, {
           method: 'POST',
@@ -336,7 +364,7 @@ export function createForceApiActions(
   | 'cloneForce'
 > {
   return {
-    loadForces: loadForcesAction(set),
+    loadForces: loadForcesAction(set, get),
     createForce: createForceAction(set, get),
     updateForce: updateForceAction(set, get),
     deleteForce: deleteForceAction(set, get),

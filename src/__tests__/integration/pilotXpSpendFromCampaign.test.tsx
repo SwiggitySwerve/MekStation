@@ -22,7 +22,7 @@ import {
 } from '@testing-library/react';
 import React from 'react';
 
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { PilotStatus, PilotType, type IPilot } from '@/types/pilot';
 

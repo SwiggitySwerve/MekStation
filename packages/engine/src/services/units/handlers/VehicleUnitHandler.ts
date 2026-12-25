@@ -32,7 +32,7 @@ import {
   type IGroundMovement,
 } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { getTankMaxTotalArmor } from '@/utils/construction/vehicle/armor';
+import { getTankMaxTotalArmor } from '@/utils/construction/vehicle/armorLimits';
 import {
   computeEngineRating,
   computeFlankMP,
@@ -42,7 +42,7 @@ import {
   getSecondaryVehicleTurretConfiguration,
   getVehicleMountFlags,
 } from '@/utils/construction/vehicle/equipmentMounts';
-import { validateVehicleSourceRules } from '@/utils/construction/vehicle/vehicleValidation';
+import { validateVehicleSourceRules } from '@/utils/construction/vehicle/sourceRules';
 import { getVehicleWeightClass } from '@/utils/construction/vehicle/weightClass';
 
 import { AbstractUnitTypeHandler } from './AbstractUnitTypeHandler';
@@ -211,7 +211,7 @@ export class VehicleUnitHandler extends AbstractUnitTypeHandler<IVehicle> {
     // Turret configuration
     const turret = getPrimaryVehicleTurretConfiguration(
       document,
-      this.getStringFromRaw(document.rawTags || {}, 'turrettype'),
+      this.getStringFromRaw(document.rawTags, 'turrettype'),
       layoutArmor,
     );
 
@@ -225,7 +225,7 @@ export class VehicleUnitHandler extends AbstractUnitTypeHandler<IVehicle> {
     );
 
     // Parse raw tags for additional fields
-    const rawTags = document.rawTags || {};
+    const rawTags = document.rawTags;
     const hasEnvironmentalSealing = getBooleanFromRawTags(
       rawTags,
       'environmentalsealing',

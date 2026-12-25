@@ -84,16 +84,17 @@ const app = next({
 });
 const handle = app.getRequestHandler();
 
+let starting = true;
+
 /**
  * A standalone image carries the TypeScript this server loads prebuilt by
  * hydration (packages/server/src/lib/server/serverRuntimeBundles.js): compiling
  * about 1,100 modules at start missed the readiness window under CPU load. The
- * image carries no TypeScript loader, so the server stops when a bundle is
- * missing. Returns null outside an image, as under
- * `npm run dev`, and the caller loads the sources through tsx.
+ * image carries no TypeScript loader, so a missing bundle stops the start. Once
+ * the server listens it only throws: the player who needed the bundle is told,
+ * everybody else plays on, and the next one tries again.
  */
-function requirePrebuiltServerRuntime(name) {
-  if (!isStandaloneRuntime) return null;
+function prebuiltServerRuntimeFile(name) {
   const {
     SERVER_RUNTIME_BUNDLE_DIR,
     SERVER_RUNTIME_BUNDLES,
@@ -104,11 +105,21 @@ function requirePrebuiltServerRuntime(name) {
     SERVER_RUNTIME_BUNDLES[name].output,
   );
   if (!fs.existsSync(file)) {
-    console.error(
-      `[mp-boot] prebuilt server runtime missing: ${file}. This copy of the app is damaged: install it again, or run \`npm run build\` in a checkout.`,
-    );
+    const missing = `[mp-boot] prebuilt server runtime missing: ${file}. This copy of the app is damaged: install it again, or run \`npm run build\` in a checkout.`;
+    if (!starting) throw new Error(missing);
+    console.error(missing);
     process.exit(1);
   }
+  return file;
+}
+
+/**
+ * Load one of the bundles. Returns null outside an image, as under
+ * `npm run dev`, and the caller loads the sources through tsx.
+ */
+function requirePrebuiltServerRuntime(name) {
+  if (!isStandaloneRuntime) return null;
+  const file = prebuiltServerRuntimeFile(name);
   // The bundles have source maps into this image's src/, so stack traces name
   // its source files.
   process.setSourceMapsEnabled(true);
@@ -140,6 +151,17 @@ function loadServerRuntime() {
   if (prebuilt) return prebuilt;
   loadTypeScript();
   return require('./packages/server/src/lib/server/customServerRuntime.ts');
+}
+
+/**
+ * An image starts without the multiplayer runtime when no shared game waits for
+ * it. Asked for here as well, so that a damaged image is refused at start and
+ * not when somebody joins. Sources loaded through tsx take many seconds, longer
+ * than a joining player waits, so `npm run dev` loads the runtime at start.
+ */
+function loadSoloStart() {
+  prebuiltServerRuntimeFile('multiplayerRuntime');
+  return requirePrebuiltServerRuntime('soloStart');
 }
 
 /**
@@ -215,9 +237,13 @@ app
       packaged: isStandaloneRuntime,
       loadSameHostGuard,
       loadServerRuntime,
+      ...(isStandaloneRuntime ? { loadSoloStart } : {}),
       handleRequest,
       handleUpgrade,
     });
+  })
+  .then(() => {
+    starting = false;
   })
   .catch((err) => {
     // eslint-disable-next-line no-console

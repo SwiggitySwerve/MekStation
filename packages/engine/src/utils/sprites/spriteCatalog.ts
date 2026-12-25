@@ -1,7 +1,6 @@
 /**
- * Sprite catalog: the viewBox and anchor of a 'Mech sprite, its catalog key,
- * and the small archetype glyphs shown at low zoom. `MechSprite` draws the
- * full figure with `MechMiniature`.
+ * Sprite catalog: the viewBox and anchor of a 'Mech sprite and its catalog
+ * key. `MechSprite` draws the figure with `MechMiniature`.
  */
 
 import type { ChassisArchetype, SpriteWeightBucket } from '@/types/gameplay';
@@ -17,7 +16,7 @@ export const SPRITE_ANCHOR_X = 100;
 export const SPRITE_ANCHOR_Y = 100;
 
 // =============================================================================
-// Catalog key and low-zoom glyphs
+// Catalog key
 // =============================================================================
 
 /**
@@ -32,17 +31,3 @@ export function spriteId(
 ): string {
   return `${archetype}-${weight}`;
 }
-
-/**
- * Tiny archetype glyph shown at low zoom. Three small SVG primitives,
- * each 24×24 with the side color applied via `currentColor`.
- *
- * @why Below zoom 0.6 the full silhouette is illegible — the glyph keeps
- *      archetype recognisable without stroke-width hacks.
- */
-export const ARCHETYPE_GLYPHS: Readonly<Record<ChassisArchetype, string>> = {
-  humanoid:
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><polygon points="12,3 21,21 3,21" fill="currentColor" stroke="black" stroke-width="1" /></svg>',
-  quad: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" fill="currentColor" stroke="black" stroke-width="1" /></svg>',
-  lam: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><polygon points="12,2 22,12 12,22 2,12" fill="currentColor" stroke="black" stroke-width="1" /></svg>',
-};

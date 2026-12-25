@@ -19,6 +19,7 @@ import {
 import { buildHostGameUnitFromAdapted } from '@/lib/multiplayer/server/matchHostBootstrapSeeds';
 import ChooseUnitsPage from '@/pages/multiplayer/create';
 import { usePilotStore } from '@/stores/usePilotStore';
+import { TerrainPreset } from '@/types/encounter';
 import { GameSide } from '@/types/gameplay';
 import { IPilot, PilotStatus } from '@/types/pilot';
 
@@ -193,6 +194,7 @@ beforeEach(() => {
     }),
   });
   readValues.mockReset().mockImplementation(async (url: string) => ({
+    ok: true,
     json: async () => ({
       success: true,
       data: url.includes('family=vehicles')
@@ -243,6 +245,15 @@ describe('Choose Units', () => {
     expect(body.config.optionalRules).toBeUndefined();
     expect(body.config.environmentalConditions).toBeUndefined();
     expect(router.push).toHaveBeenCalledWith('/multiplayer/lobby/ROOM01');
+  });
+
+  it('sends the chosen terrain with the match, and says so', async () => {
+    await open({ terrain: TerrainPreset.HeavyWoods });
+    expect(screen.getByTestId('match-setup')).toHaveTextContent(
+      'Heavy Woods Terrain',
+    );
+    const body = await create();
+    expect(body.config.terrain).toBe('heavy_woods');
   });
 
   it('sends the chosen minefields with the match, and says so', async () => {
@@ -445,6 +456,27 @@ describe('Choose Units', () => {
     expect(await screen.findByText('Too many lobbies')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Create Match' })).toBeEnabled();
     expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['no connection', () => Promise.reject(new TypeError('Failed to fetch'))],
+    [
+      'a crash',
+      async () => ({
+        ok: false,
+        status: 500,
+        json: async () => ({ error: 'SQLITE_CORRUPT' }),
+      }),
+    ],
+  ])('says what to do after %s', async (_, respond) => {
+    fetchMock.mockImplementation(respond);
+    await open();
+    await create();
+    expect(
+      await screen.findByText(
+        'The match could not be created. Check that MekStation is running, then try again.',
+      ),
+    ).toBeVisible();
   });
 });
 

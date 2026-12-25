@@ -3,8 +3,7 @@
  *
  * Holds the frozen lookup tables (contract types, employers) and the
  * numeric tuning constants (payment rates, duration/salvage ranges, group
- * weights) used across the contract market. Extracted from contractMarket.ts
- * so the generation logic stays small and these magic numbers live in one place.
+ * weights) used across the contract market.
  *
  * @module lib/campaign/contracts/contractMarketConstants
  */
@@ -96,16 +95,6 @@ export function employersOn(date: Date): readonly string[] {
 /** Whether the faction no longer exists on `date`. */
 export const hasEnded = (faction: string, date: Date): boolean =>
   date.getUTCFullYear() > (EMPLOYER_YEARS[faction]?.to ?? Infinity);
-
-/**
- * Placeholder BV per unit (until real BV calculator is integrated).
- */
-export const PLACEHOLDER_BV_PER_UNIT = 1000;
-
-/**
- * Payment rate: C-bills per BV point.
- */
-export const CBILLS_PER_BV = 1000;
 
 /**
  * Placeholder AtB base-pay rates in C-bills per contract month.

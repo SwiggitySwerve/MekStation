@@ -9,6 +9,7 @@ import { plural } from '@/utils/formatting/plural';
 import { formatDisclosedCombatTargets } from '@/utils/gameplay/combatTargetDisclosure';
 import { formatCombatAmmoImpact } from '@/utils/gameplay/tacticalMapProjection.combatExplanation';
 
+import { formatMovementModeTitleLabel } from './HexCell.movementOptionSummaries';
 import { formatCombatC3Label } from './HexMapDisplay.combatC3Context';
 import { terrainCliffExitLabelsAttributeForFeatures } from './HexMapDisplay.terrainMetadata';
 
@@ -53,25 +54,6 @@ export function terrainFeatureLevelsAttribute(
   return displayFeatures
     .map((feature) => `${feature.type}:${feature.level}`)
     .join('|');
-}
-
-export function formatMovementModeLabel(mode: string | undefined): string {
-  switch (mode) {
-    case 'vtol':
-      return 'VTOL';
-    case 'wige':
-      return 'WiGE';
-    case 'umu':
-      return 'UMU';
-    case 'biped_swim':
-      return 'biped swim';
-    case 'quad_swim':
-      return 'quad swim';
-    case undefined:
-      return '';
-    default:
-      return mode.replace(/_/g, ' ');
-  }
 }
 
 export function formatCombatLabel(combatInfo: ICombatRangeHex): string {
@@ -139,14 +121,15 @@ function formatDamageImpactLabel(combatInfo: ICombatRangeHex): string {
   return `, damage ${formatDamageValue(combatInfo.availableWeaponDamage)}${expected}`;
 }
 
-function formatDamageValue(value: number): string {
+/** Damage on the map: a whole number as is, otherwise one decimal. */
+export function formatDamageValue(value: number): string {
   return Number.isInteger(value) ? `${value}` : value.toFixed(1);
 }
 
 function formatMovementModeSuffix(movementInfo: IMovementRangeHex): string {
   return movementInfo.movementMode &&
     movementInfo.movementMode !== movementInfo.movementType
-    ? ` via ${formatMovementModeLabel(movementInfo.movementMode)}`
+    ? ` via ${formatMovementModeTitleLabel(movementInfo.movementMode)}`
     : '';
 }
 
@@ -235,8 +218,8 @@ function formatMovementAutomaticLandingLabel(
   const reason = movementInfo.automaticLandingReason
     ? `: ${movementInfo.automaticLandingReason}`
     : '';
-  return `, automatic ${formatMovementModeLabel(
-    movementInfo.automaticLandingMode,
+  return `, automatic ${formatMovementModeTitleLabel(
+    movementInfo.automaticLandingMode ?? '',
   )} landing ${movementInfo.automaticLandingDistance ?? 0}/${
     movementInfo.automaticLandingMinimumDistance ?? 0
   } hexes${reason}`;
@@ -276,7 +259,7 @@ export function formatMovementLabel(movementInfo: IMovementRangeHex): string {
   )}`;
 }
 
-function sortTerrainFeaturesForDisplay(
+export function sortTerrainFeaturesForDisplay(
   terrainFeatures: readonly ITerrainFeature[],
 ): readonly ITerrainFeature[] {
   return [...terrainFeatures].sort((a, b) => {

@@ -174,10 +174,7 @@ describe('migrateSessionKeyedCombatStates on a save from main 3dcb06123', () => 
   });
 });
 
-// ----------------------------------------------------------------------------
-// Synthetic: nothing is attributed, whatever the evidence
-// ----------------------------------------------------------------------------
-
+// Synthetic: nothing is attributed, whatever the evidence.
 const TEAM = 'team-force-1';
 const TEAM_SCENARIO = `scn-contract-1-3025-06-01-${TEAM}`;
 const SECOND_KEY = 'player-2-atlas-as7-d';

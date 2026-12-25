@@ -5,7 +5,7 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { Money } from '@/types/campaign/Money';
@@ -13,7 +13,8 @@ import { PilotStatus, PilotType } from '@/types/pilot/PilotInterfaces';
 
 import type { RandomFn } from '../turnoverCheck';
 
-import { roll2d6, checkTurnover, runTurnoverChecks } from '../turnoverCheck';
+import { roll2d6 } from '../../utils/campaignDice';
+import { checkTurnover, runTurnoverChecks } from '../turnoverCheck';
 
 function createTestEntry(
   overrides: Partial<ICampaignRosterEntry> = {},

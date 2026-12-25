@@ -19,6 +19,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type {
   IDailyBattleAuditEntry,
+  IDailyBattleAuditExtensions,
   IDailyBattleMatchRef,
 } from '@/types/campaign/IDailyBattleAuditEntry';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
@@ -33,18 +34,13 @@ import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import type { IDayEvent } from './dayPipeline';
 import type { ICampaignWithBattleState } from './processors/postBattleProcessor';
 
-// =============================================================================
-// Public API
-// =============================================================================
-
 /**
  * Aggregate the day's battle-effects events into a single audit entry.
  *
  * @param params.before - Campaign snapshot BEFORE the day pipeline ran.
  * @param params.after - Campaign snapshot AFTER all processors ran.
  * @param params.beforeRoster - Roster pilot snapshot BEFORE the pipeline
- *   ran (per PR4 of `wire-iperson-hard-cutover`: replaces the personnel
- *   Map for XP-delta diffing).
+ *   ran, compared with `afterRoster` for the experience earned.
  * @param params.afterRoster - Roster pilot snapshot AFTER the pipeline ran.
  * @param params.appliedOutcomes - Outcomes the post-battle processor
  *   actually drained from the queue (i.e., `recentlyAppliedOutcomes`).
@@ -156,10 +152,6 @@ export function buildDailyBattleAuditEntry(params: {
   };
 }
 
-// =============================================================================
-// Append helper for callers
-// =============================================================================
-
 /**
  * Append a freshly-built audit entry to the campaign's
  * `dailyBattleAudit` ledger. Returns the campaign as-is when `entry` is
@@ -171,20 +163,13 @@ export function appendDailyBattleAuditEntry(
 ): ICampaign {
   if (!entry) return campaign;
   const ledger =
-    (
-      campaign as ICampaign & {
-        dailyBattleAudit?: readonly IDailyBattleAuditEntry[];
-      }
-    ).dailyBattleAudit ?? [];
+    (campaign as ICampaign & IDailyBattleAuditExtensions).dailyBattleAudit ??
+    [];
   return {
     ...campaign,
     dailyBattleAudit: [...ledger, entry],
   } as ICampaign;
 }
-
-// =============================================================================
-// Helpers
-// =============================================================================
 
 /**
  * Walk `post_battle_applied` events and extract per-match pilot counts.
@@ -228,9 +213,6 @@ function collapsePilotStatuses(
  * Diff roster `campaignXpEarned` across before/after. Negative deltas
  * (XP being spent) are clamped to zero — this entry summarizes XP
  * AWARDED, not net XP.
- *
- * Per PR4 of `wire-iperson-hard-cutover`: roster snapshots are the
- * source of truth for XP attribution since the personnel Map is gone.
  */
 function computeXpDelta(
   beforeRoster: readonly ICampaignRosterEntry[],

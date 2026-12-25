@@ -5,8 +5,6 @@
  * pulling in React, which keeps the type surface clean.
  */
 
-import type { ReactNode } from 'react';
-
 import type { IPhaseQueueProjection } from '@/hooks/gameplay';
 import type {
   GamePhase,
@@ -47,9 +45,6 @@ export interface IRailUnit {
   readonly shortName?: string;
   readonly side: GameSide | null;
   readonly status: UnitRailStatus;
-  /** True when this is the currently-active unit (same as status === 'active'
-   *  but explicit for clarity in template expressions). */
-  readonly isActive: boolean;
   /** Prone units still act (stand attempt); the token flags the posture. */
   readonly prone?: boolean;
 }
@@ -123,10 +118,5 @@ export interface TacticalTurnRailProps {
   readonly phaseAdvanceControl?: PhaseAdvanceControlProps;
   /** In-battle morale per side; rendered compactly beside the force groups. */
   readonly battleMorale?: Readonly<SideRecord<MoraleLevel>>;
-  /**
-   * Host wrapper for the morale readout, used to mount it in the named
-   * `morale-band` ShellSlot while it renders inside the rail.
-   */
-  readonly wrapMorale?: (morale: ReactNode) => ReactNode;
   readonly className?: string;
 }

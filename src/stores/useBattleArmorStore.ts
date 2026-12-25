@@ -8,6 +8,7 @@ import { createContext, useContext } from 'react';
 import { create, StoreApi, useStore } from 'zustand';
 import { persist } from 'zustand/middleware';
 
+import { DRAFT_PREFIX } from '@/services/persistence/customizerDraftKeys';
 import { createUnitStorePersistOptions } from '@/stores/unitStorePersistOptions';
 import {
   BattleArmorState,
@@ -36,6 +37,7 @@ import {
 import {
   createBattleArmorCoreActions,
   createBattleArmorEquipmentActions,
+  type BattleArmorStoreSet,
 } from './useBattleArmorStore.actions';
 
 // Re-export types for convenience
@@ -65,7 +67,7 @@ export function createBattleArmorStore(
         // Every mutation re-derives `bvBreakdown` (and live per-suit mass when
         // construction inputs change) so consumers never see stale BV or stale
         // suit mass after editing armor, weapons, manipulators, class, etc.
-        const set: typeof rawSet = (partial, replace) => {
+        const set: BattleArmorStoreSet = (partial) => {
           const applyAndDerive = (
             state: BattleArmorStore,
           ): BattleArmorStore => {
@@ -93,12 +95,6 @@ export function createBattleArmorStore(
               bvBreakdown: calculateBattleArmorBVFromState(merged),
             };
           };
-          // `replace: true` is unused by our actions (they all pass partials)
-          // but we preserve the signature for safety.
-          if (replace === true) {
-            rawSet(partial as BattleArmorStore, true);
-            return;
-          }
           rawSet((state) => applyAndDerive(state));
         };
 
@@ -119,7 +115,7 @@ export function createBattleArmorStore(
         };
       },
       createUnitStorePersistOptions(
-        `megamek-battlearmor-${initialState.id}`,
+        `${DRAFT_PREFIX.battleArmor}-${initialState.id}`,
         withUnitLibraryReceipt((state: BattleArmorStore) =>
           pickPersistedBattleArmorState(state),
         ),

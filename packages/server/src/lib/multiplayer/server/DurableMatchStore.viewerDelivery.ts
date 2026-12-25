@@ -108,20 +108,50 @@ export function selectViewerDeliveryAcknowledgement(
   };
 }
 
+/** Prepares the insert once and returns a function that stores one record. */
+function viewerDeliveryInsert(
+  db: Database.Database,
+  onConflict = '',
+): (record: IViewerDeliveryRecord) => void {
+  const insert = db.prepare(
+    `INSERT INTO mp_viewer_delivery
+       (match_id, player_id, delivery_sequence, authority_sequence)
+     VALUES (?, ?, ?, ?) ${onConflict}`,
+  );
+  return (record) => {
+    insert.run(
+      record.matchId,
+      record.playerId,
+      record.deliverySequence,
+      record.authoritySequence,
+    );
+  };
+}
+
 export function insertViewerDeliveryRecord(
   db: Database.Database,
   record: IViewerDeliveryRecord,
 ): void {
-  db.prepare(
-    `INSERT INTO mp_viewer_delivery
-       (match_id, player_id, delivery_sequence, authority_sequence)
-     VALUES (?, ?, ?, ?)`,
-  ).run(
-    record.matchId,
-    record.playerId,
-    record.deliverySequence,
-    record.authoritySequence,
+  viewerDeliveryInsert(db)(record);
+}
+
+/**
+ * Stores the records in one transaction. The first failure undoes them all.
+ * A row left by an earlier numbering is replaced: a restart ignores a viewer's
+ * rows when some are missing, and then numbers the viewer from zero again.
+ */
+export function insertViewerDeliveryRecords(
+  db: Database.Database,
+  records: readonly IViewerDeliveryRecord[],
+): void {
+  const insert = viewerDeliveryInsert(
+    db,
+    `ON CONFLICT(match_id, player_id, delivery_sequence)
+     DO UPDATE SET authority_sequence = excluded.authority_sequence`,
   );
+  db.transaction(() => {
+    for (const record of records) insert(record);
+  })();
 }
 
 export function selectViewerDeliveryRecords(
@@ -148,19 +178,37 @@ export function bindViewerDeliveryPersist(
   store: IMatchStore,
 ): ViewerDeliveryPersist | undefined {
   if (!hasViewerDeliveryStore(store)) return undefined;
-  return (playerId, deliverySequence, authoritySequence) => {
-    void store
-      .appendViewerDeliveryRecord({
-        matchId,
-        playerId,
-        deliverySequence,
-        authoritySequence,
-      })
-      .catch((error: unknown) => {
-        logger.warn(
-          '[ViewerDeliveryCursors] persist failed; a missing row falls back to a full replay, which is safer than a shifted cursor',
-          error,
-        );
-      });
+  const warnOnFailure = (write: Promise<void>): void => {
+    void write.catch((error: unknown) => {
+      logger.warn(
+        '[ViewerDeliveryCursors] persist failed; a missing row falls back to a full replay, which is safer than a shifted cursor',
+        error,
+      );
+    });
   };
+  // Set only while `together` runs its synchronous work, so a live send,
+  // which can't run during that work, always writes its row at once.
+  let held: IViewerDeliveryRecord[] | null = null;
+  const persist = (
+    playerId: string,
+    deliverySequence: number,
+    authoritySequence: number,
+  ): void => {
+    const record = { matchId, playerId, deliverySequence, authoritySequence };
+    if (held) held.push(record);
+    else warnOnFailure(store.appendViewerDeliveryRecord(record));
+  };
+  const together = <T>(work: () => T): T => {
+    const records: IViewerDeliveryRecord[] = [];
+    held = records;
+    try {
+      return work();
+    } finally {
+      // The numbers are issued even if `work` threw, so store them.
+      held = null;
+      if (records.length > 0)
+        warnOnFailure(store.appendViewerDeliveryRecords(records));
+    }
+  };
+  return Object.assign(persist, { together });
 }
