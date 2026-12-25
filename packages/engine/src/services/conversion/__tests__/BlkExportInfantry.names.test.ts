@@ -4,6 +4,7 @@
  * platoon as the Clan launcher. The editor's own labels are both.
  */
 
+import { importBlkOrThrow } from '@/services/units/__tests__/infantryBlkRoundTrip.test-helpers';
 import { TechBase } from '@/types/enums/TechBase';
 import { InfantryArmorKit } from '@/types/unit/PersonnelInterfaces';
 import {
@@ -11,6 +12,7 @@ import {
   type InfantryState,
 } from '@/unit-editor/infantryState';
 import { buildInfantryArmorKitPatch } from '@/unit-editor/infantryStatePatches';
+import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import {
   buildFieldGun,
   FIELD_GUN_CATALOG,
@@ -123,4 +125,37 @@ it('writes the ablative kit of a design saved with the old divisor', () => {
   });
   expect(block(state, 'armorKit')).toEqual(['Ablative, Standard']);
   expect(block(state, 'armordivisor')).toEqual([]);
+});
+
+// Players may have files from before the names were corrected.
+it.each(getInfantryWeaponTable().map((weapon) => [weapon.name, weapon.id]))(
+  'imports a file that names the weapon "%s" as the same platoon',
+  async (name, id) => {
+    const file = getBlkExportService().export(
+      platoon({ primaryWeapon: name, primaryWeaponId: id }),
+    ).content;
+    if (!file) throw new Error('no file');
+    const older = file.replace(/<Primary>\n.*\n/, `<Primary>\n${name}\n`);
+    const [was, is] = [
+      await importBlkOrThrow(older),
+      await importBlkOrThrow(file),
+    ];
+    expect(calculateUnitBV(was)).toBe(calculateUnitBV(is));
+    expect(calculateUnitBV(was)).toBeGreaterThan(0);
+  },
+);
+
+it('imports a file that names the field gun "LRM 5"', async () => {
+  const gun = FIELD_GUN_CATALOG.find((entry) => entry.name === 'LRM 5');
+  if (!gun) throw new Error('no LRM 5');
+  const file = getBlkExportService().export(
+    platoon({
+      fieldGuns: [buildFieldGun(gun)] as unknown as InfantryState['fieldGuns'],
+    }),
+  ).content;
+  if (!file) throw new Error('no file');
+  const older = await importBlkOrThrow(file.replace('ISLRM5', 'LRM 5'));
+  expect(calculateUnitBV(older)).toBe(
+    calculateUnitBV(await importBlkOrThrow(file)),
+  );
 });
