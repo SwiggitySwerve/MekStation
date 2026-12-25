@@ -395,9 +395,29 @@ describe('UnitValidationOrchestrator', () => {
   // Category Validation
   // ===========================================================================
 
-  // ===========================================================================
-  // Single Rule Validation
-  // ===========================================================================
+  describe('category filter', () => {
+    it('should validate only rules from specified category', () => {
+      registry.registerUniversalRule(
+        createPassingRule('WEIGHT-001', ValidationCategory.WEIGHT),
+      );
+      registry.registerUniversalRule(
+        createFailingRule(
+          'ARMOR-001',
+          UnitValidationSeverity.ERROR,
+          ValidationCategory.ARMOR,
+        ),
+      );
+
+      const unit = createTestUnit();
+      const result = orchestrator.validate(unit, {
+        categories: [ValidationCategory.WEIGHT],
+      });
+
+      expect(result.isValid).toBe(true);
+      expect(result.results.length).toBe(1);
+      expect(result.results[0].ruleId).toBe('WEIGHT-001');
+    });
+  });
 
   // ===========================================================================
   // Error Handling
@@ -426,10 +446,6 @@ describe('UnitValidationOrchestrator', () => {
       );
     });
   });
-
-  // ===========================================================================
-  // Registry Access
-  // ===========================================================================
 });
 
 // =============================================================================

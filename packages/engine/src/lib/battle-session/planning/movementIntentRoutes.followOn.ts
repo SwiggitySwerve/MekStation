@@ -63,10 +63,6 @@ import {
   singleStepLateralTurningPricing,
 } from './movementIntentRoutes.turnRules';
 
-// ---------------------------------------------------------------------------
-// Per-mode leg inputs
-// ---------------------------------------------------------------------------
-
 export interface IIntentModeLegInputs {
   readonly intent: IMovementIntentState;
   readonly unit: IUnitGameState;
@@ -190,10 +186,6 @@ export function cumulativeIntentMpCost(
 ): number {
   return context.ledgerMp + context.implicitStandingCost + pricedLegMpCost;
 }
-
-// ---------------------------------------------------------------------------
-// Follow-on envelope
-// ---------------------------------------------------------------------------
 
 export interface IFollowOnEnvelopeParams {
   readonly unit: IUnitGameState;
@@ -392,10 +384,6 @@ function followOnCell(
     ...extra,
   };
 }
-
-// ---------------------------------------------------------------------------
-// Hover info
-// ---------------------------------------------------------------------------
 
 /**
  * Legacy reasons that describe the destination itself, so they hold from any
