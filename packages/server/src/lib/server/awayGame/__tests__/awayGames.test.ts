@@ -156,11 +156,13 @@ beforeAll(async () => {
   const store = new DurableMatchStore({ path: playedFile });
   // The record is the match log alone; the leader's journal is not in it.
   _setCombatJournalAuthorityModeForTests('off');
-  await startRewindableDuel(store, false);
+  // Only the record is needed: a host left connected outlives this file.
+  (await startRewindableDuel(store, false)).host.stopServing();
   const turns = createHostedTurnDriver(MATCH);
   const host = (await recoverActiveMatches(store)).hosts.get(MATCH)!;
   await turns.step(host, 'play');
   await turns.driveTo(host, 'play', GamePhase.Movement, 2);
+  host.stopServing();
   _setCombatJournalAuthorityModeForTests(null);
   store.close();
 });
