@@ -1,6 +1,4 @@
 /** Glider wings, powered flight and suicide implants of catalog infantry. */
-import type { IEnvironmentalConditions } from '@/types/gameplay';
-
 import { acceptAttributedReplayEvent } from '@/lib/events/replay/ReplayEventAcceptance';
 import { bindLegacyJsonImage } from '@/lib/events/replay/ReplayLegacySourceAdapters';
 import { applyRunnerImplantReactions } from '@/simulation/runner/phases/implantReactions';
@@ -12,10 +10,10 @@ import {
   type IDamageAppliedPayload,
   type IGameEvent,
 } from '@/types/gameplay';
-import { DEFAULT_ENVIRONMENTAL_CONDITIONS } from '@/utils/gameplay/environmentalModifiers';
 import { createDamageAppliedEvent } from '@/utils/gameplay/gameEvents';
 import { prepareEventForSerialization } from '@/utils/gameplay/gameEvents/serialization';
 import { deriveState } from '@/utils/gameplay/gameState';
+import { withInfantryAbilities } from '@/utils/gameplay/movement/runtimeInfantryMP';
 import { availableUnitOrders } from '@/utils/gameplay/unitOrders';
 
 import { catalogBattle, type ICatalogBattle } from './catalogBattle';
@@ -217,13 +215,6 @@ it('sets the same blast off in the simulator', () => {
 });
 
 describe('prosthetic wings', () => {
-  const conditions = (
-    atmosphere: IEnvironmentalConditions['atmosphere'],
-  ): IEnvironmentalConditions => ({
-    ...DEFAULT_ENVIRONMENTAL_CONDITIONS,
-    atmosphere,
-  });
-
   /**
    * Whether the platoon reaches `steps` hexes ahead, over ground that is
    * `level` high where it starts or where it goes.
@@ -235,15 +226,11 @@ describe('prosthetic wings', () => {
       readonly steps: number;
       readonly from?: number;
       readonly to?: number;
-      readonly air?: IEnvironmentalConditions['atmosphere'];
       readonly type?: MovementType;
     },
   ): boolean {
-    const { steps, from = 0, to = 0, air = 'standard' } = options;
-    const setting = {
-      abilities: { attacker: abilities },
-      conditions: conditions(air),
-    };
+    const { steps, from = 0, to = 0 } = options;
+    const setting = { abilities: { attacker: abilities } };
     // Ten hexes apart is where they deploy, so neither walks in the set-up.
     const { q, r } = units(catalogBattle(platoon, 10, undefined, [], setting))
       .attacker.position;
@@ -278,13 +265,6 @@ describe('prosthetic wings', () => {
     expect(moves(PLATOON, [], drop)).toBe(false);
     expect(moves(PLATOON, ['pl_glider'], drop)).toBe(true);
     expect(moves(PLATOON, ['pl_glider'], { steps: 1, to: 3 })).toBe(false);
-    // ConvInfantry.java:2921-2924: not in a trace atmosphere or less.
-    expect(moves(PLATOON, ['pl_glider'], { ...drop, air: 'trace' })).toBe(
-      false,
-    );
-    expect(moves(PLATOON, ['pl_glider'], { ...drop, air: 'vacuum' })).toBe(
-      false,
-    );
   });
 
   // ConvInfantry.java:1117-1119,1744-1758: VTOL movement on 2 MP.
@@ -295,10 +275,25 @@ describe('prosthetic wings', () => {
     expect(moves(RIFLES, flies, climb)).toBe(true);
     expect(moves(RIFLES, flies, { steps: 2 })).toBe(true);
     expect(moves(RIFLES, flies, { steps: 3 })).toBe(false);
-    expect(moves(RIFLES, flies, { ...climb, air: 'vacuum' })).toBe(false);
     expect(moves(PLATOON, flies, { steps: 2 })).toBe(false);
     expect(moves(PLATOON, [...flies, 'tsm_implant'], { steps: 2 })).toBe(true);
   });
+
+  // ConvInfantry.java:2921-2937. No platoon starts a battle in such air now,
+  // but one saved earlier may be in it.
+  it.each(['trace', 'vacuum'] as const)(
+    'do nothing in %s air',
+    (atmosphere) => {
+      const { session } = catalogBattle(PLATOON, 10);
+      const capability = session.getMovementCapability('attacker')!;
+      for (const wings of ['pl_glider', 'pl_flight']) {
+        const unit = { abilities: [wings] };
+        const here = { ...capability, atmosphere };
+        expect(withInfantryAbilities(unit, here)).toBe(here);
+        expect(withInfantryAbilities(unit, capability)).not.toBe(capability);
+      }
+    },
+  );
 
   // MoveStep.java refuses a jump in VTOL movement.
   it('of powered flight take the place of jump jets', () => {
