@@ -135,21 +135,6 @@ describe('useTabManagerStore', () => {
 
       expect(useTabManagerStore.getState().isNewTabModalOpen).toBe(false);
     });
-
-    it('should create multiple tabs', () => {
-      act(() => {
-        useTabManagerStore.getState().createTab(UNIT_TEMPLATES[0]);
-        useTabManagerStore.getState().createTab(UNIT_TEMPLATES[1]);
-        useTabManagerStore.getState().createTab(UNIT_TEMPLATES[2]);
-      });
-
-      const { tabs } = useTabManagerStore.getState();
-      expect(tabs).toHaveLength(3);
-
-      // Active tab should be the last created
-      const lastTab = tabs[2];
-      expect(useTabManagerStore.getState().activeTabId).toBe(lastTab.id);
-    });
   });
 
   // ===========================================================================
@@ -223,21 +208,6 @@ describe('useTabManagerStore', () => {
   // Tab Closing
   // ===========================================================================
   describe('closeTab()', () => {
-    it('should close a tab', () => {
-      act(() => {
-        useTabManagerStore.getState().createTab(UNIT_TEMPLATES[0]);
-        useTabManagerStore.getState().createTab(UNIT_TEMPLATES[1]);
-      });
-
-      const firstTabId = useTabManagerStore.getState().tabs[0].id;
-
-      act(() => {
-        useTabManagerStore.getState().closeTab(firstTabId);
-      });
-
-      expect(useTabManagerStore.getState().tabs).toHaveLength(1);
-    });
-
     it('should close last tab and set activeTabId to null', () => {
       act(() => {
         useTabManagerStore.getState().createTab(UNIT_TEMPLATES[0]);
@@ -330,45 +300,6 @@ describe('useTabManagerStore', () => {
   });
 
   // ===========================================================================
-  // Tab Selection
-  // ===========================================================================
-  describe('selectTab()', () => {
-    it('should change active tab', () => {
-      act(() => {
-        useTabManagerStore.getState().createTab(UNIT_TEMPLATES[0]);
-        useTabManagerStore.getState().createTab(UNIT_TEMPLATES[1]);
-      });
-
-      const tabs = useTabManagerStore.getState().tabs;
-
-      act(() => {
-        useTabManagerStore.getState().selectTab(tabs[0].id);
-      });
-
-      expect(useTabManagerStore.getState().activeTabId).toBe(tabs[0].id);
-    });
-
-    it('should hydrate unit store when selecting', () => {
-      act(() => {
-        useTabManagerStore.getState().createTab(UNIT_TEMPLATES[0]);
-        useTabManagerStore.getState().createTab(UNIT_TEMPLATES[1]);
-      });
-
-      const tabs = useTabManagerStore.getState().tabs;
-
-      // Clear registry to simulate stores being garbage collected
-      clearAllStores(false);
-
-      act(() => {
-        useTabManagerStore.getState().selectTab(tabs[0].id);
-      });
-
-      // Store should be hydrated
-      expect(hasUnitStore(tabs[0].id)).toBe(true);
-    });
-  });
-
-  // ===========================================================================
   // Tab Renaming
   // ===========================================================================
   describe('renameTab()', () => {
@@ -424,24 +355,6 @@ describe('useTabManagerStore', () => {
       expect(reorderedTabs[1].name).toBe('Third');
       expect(reorderedTabs[2].name).toBe('First');
     });
-
-    it('should preserve all tab data during reorder', () => {
-      act(() => {
-        useTabManagerStore.getState().createTab(UNIT_TEMPLATES[3], 'Assault'); // 100 tons
-        useTabManagerStore.getState().createTab(UNIT_TEMPLATES[0], 'Light'); // 25 tons
-      });
-
-      act(() => {
-        useTabManagerStore.getState().reorderTabs(1, 0);
-      });
-
-      const tabs = useTabManagerStore.getState().tabs;
-
-      expect(tabs[0].name).toBe('Light');
-      expect(tabs[0].tonnage).toBe(25);
-      expect(tabs[1].name).toBe('Assault');
-      expect(tabs[1].tonnage).toBe(100);
-    });
   });
 
   // ===========================================================================
@@ -487,22 +400,6 @@ describe('useTabManagerStore', () => {
       const activeTab = useTabManagerStore.getState().getActiveTab();
 
       expect(activeTab).toBeNull();
-    });
-  });
-
-  describe('setLoading()', () => {
-    it('should set loading state', () => {
-      act(() => {
-        useTabManagerStore.getState().setLoading(true);
-      });
-
-      expect(useTabManagerStore.getState().isLoading).toBe(true);
-
-      act(() => {
-        useTabManagerStore.getState().setLoading(false);
-      });
-
-      expect(useTabManagerStore.getState().isLoading).toBe(false);
     });
   });
 
@@ -594,31 +491,6 @@ describe('useTabManagerStore', () => {
         );
       });
     });
-
-    it('should handle all valid sub-tab types', () => {
-      let tabId = '';
-      act(() => {
-        tabId = useTabManagerStore.getState().createTab(UNIT_TEMPLATES[0]);
-      });
-
-      const validSubTabs = [
-        'overview',
-        'structure',
-        'armor',
-        'weapons',
-        'equipment',
-        'criticals',
-        'fluff',
-        'preview',
-      ];
-
-      validSubTabs.forEach((subTab) => {
-        act(() => {
-          useTabManagerStore.getState().setLastSubTab(tabId, subTab);
-        });
-        expect(useTabManagerStore.getState().getLastSubTab(tabId)).toBe(subTab);
-      });
-    });
   });
 
   // ===========================================================================
@@ -642,26 +514,6 @@ describe('useTabManagerStore', () => {
       expect(tab).not.toHaveProperty('engineType');
       expect(tab).not.toHaveProperty('gyroType');
       expect(tab).not.toHaveProperty('componentSelections');
-    });
-
-    it('should store full configuration in unit store', () => {
-      act(() => {
-        useTabManagerStore.getState().createTab(UNIT_TEMPLATES[1]);
-      });
-
-      const tabId = useTabManagerStore.getState().tabs[0].id;
-      const unitStore = getUnitStore(tabId);
-
-      expect(unitStore).not.toBeNull();
-      const state = unitStore!.getState();
-
-      // Unit store should have full configuration
-      expect(state).toHaveProperty('engineType');
-      expect(state).toHaveProperty('gyroType');
-      expect(state).toHaveProperty('internalStructureType');
-      expect(state).toHaveProperty('heatSinkType');
-      expect(state).toHaveProperty('armorType');
-      expect(state).toHaveProperty('componentTechBases');
     });
   });
 

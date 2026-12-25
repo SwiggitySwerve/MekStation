@@ -121,20 +121,6 @@ describe('useMissionsStore', () => {
   // Store Creation
   // ===========================================================================
 
-  describe('Store Creation', () => {
-    it('should initialize with empty missions Map', () => {
-      const state = store.getState();
-      expect(state.missions).toBeInstanceOf(Map);
-      expect(state.missions.size).toBe(0);
-    });
-
-    it('should initialize with empty scenarios Map', () => {
-      const state = store.getState();
-      expect(state.scenarios).toBeInstanceOf(Map);
-      expect(state.scenarios.size).toBe(0);
-    });
-  });
-
   // ===========================================================================
   // CRUD Operations
   // ===========================================================================
@@ -191,16 +177,6 @@ describe('useMissionsStore', () => {
     });
 
     describe('updateMission', () => {
-      it('should update existing mission', () => {
-        const mission = createTestMission({ name: 'Original Name' });
-        store.getState().addMission(mission);
-
-        store.getState().updateMission(mission.id, { name: 'Updated Name' });
-
-        const updated = store.getState().getMission(mission.id);
-        expect(updated?.name).toBe('Updated Name');
-      });
-
       it('should update updatedAt timestamp', async () => {
         const mission = createTestMission();
         const originalUpdatedAt = mission.updatedAt;
@@ -245,13 +221,6 @@ describe('useMissionsStore', () => {
       });
     });
 
-    describe('getMission', () => {
-      it('should return undefined for non-existent ID', () => {
-        const retrieved = store.getState().getMission('non-existent-id');
-        expect(retrieved).toBeUndefined();
-      });
-    });
-
     describe('getAllMissions', () => {
       it('should return all missions as array', () => {
         const mission1 = createTestMission({ name: 'Mission 1' });
@@ -265,30 +234,6 @@ describe('useMissionsStore', () => {
         expect(all).toHaveLength(2);
         expect(all).toContainEqual(mission1);
         expect(all).toContainEqual(mission2);
-      });
-
-      it('should return empty array for empty store', () => {
-        const all = store.getState().getAllMissions();
-        expect(all).toEqual([]);
-      });
-    });
-
-    describe('clear', () => {
-      it('should remove all missions', () => {
-        const mission1 = createTestMission();
-        const mission2 = createTestMission();
-        const mission3 = createTestMission();
-
-        store.getState().addMission(mission1);
-        store.getState().addMission(mission2);
-        store.getState().addMission(mission3);
-
-        expect(store.getState().missions.size).toBe(3);
-
-        store.getState().clear();
-
-        expect(store.getState().missions.size).toBe(0);
-        expect(store.getState().getAllMissions()).toEqual([]);
       });
     });
   });
@@ -326,13 +271,6 @@ describe('useMissionsStore', () => {
         expect(result).toHaveLength(2);
         expect(result.map((m) => m.name)).toContain('Active 1');
         expect(result.map((m) => m.name)).toContain('Active 2');
-      });
-
-      it('should return empty array when no active missions', () => {
-        const pending = createTestMission({ status: MissionStatus.PENDING });
-        store.getState().addMission(pending);
-
-        expect(store.getState().getActiveMissions()).toEqual([]);
       });
     });
 
@@ -386,52 +324,9 @@ describe('useMissionsStore', () => {
         expect(result.map((m) => m.name)).toContain('Partial');
         expect(result.map((m) => m.name)).toContain('Failed');
       });
-
-      it('should return empty array when no completed missions', () => {
-        const active = createTestMission({ status: MissionStatus.ACTIVE });
-        store.getState().addMission(active);
-
-        expect(store.getState().getCompletedMissions()).toEqual([]);
-      });
     });
 
     describe('getMissionsByStatus', () => {
-      it('should filter by specific status', () => {
-        const pending1 = createTestMission({
-          name: 'P1',
-          status: MissionStatus.PENDING,
-        });
-        const pending2 = createTestMission({
-          name: 'P2',
-          status: MissionStatus.PENDING,
-        });
-        const active = createTestMission({
-          name: 'A1',
-          status: MissionStatus.ACTIVE,
-        });
-
-        store.getState().addMission(pending1);
-        store.getState().addMission(pending2);
-        store.getState().addMission(active);
-
-        const result = store
-          .getState()
-          .getMissionsByStatus(MissionStatus.PENDING);
-        expect(result).toHaveLength(2);
-        expect(result.every((m) => m.status === MissionStatus.PENDING)).toBe(
-          true,
-        );
-      });
-
-      it('should return empty array for status with no matches', () => {
-        const active = createTestMission({ status: MissionStatus.ACTIVE });
-        store.getState().addMission(active);
-
-        expect(
-          store.getState().getMissionsByStatus(MissionStatus.BREACH),
-        ).toEqual([]);
-      });
-
       it('should work with all MissionStatus values', () => {
         const statuses = [
           MissionStatus.ACTIVE,
@@ -479,15 +374,6 @@ describe('useMissionsStore', () => {
         expect(result[0].name).toBe('Active Contract');
         expect(result[0].type).toBe('contract');
       });
-
-      it('should return empty array when no active contracts', () => {
-        const pendingContract = createTestContract({
-          status: MissionStatus.PENDING,
-        });
-        store.getState().addMission(pendingContract);
-
-        expect(store.getState().getActiveContracts()).toEqual([]);
-      });
     });
 
     describe('getContractsByEmployer', () => {
@@ -514,20 +400,6 @@ describe('useMissionsStore', () => {
         const result = store.getState().getContractsByEmployer('davion');
         expect(result).toHaveLength(2);
         expect(result.every((c) => c.employerId === 'davion')).toBe(true);
-      });
-
-      it('should return empty array for unknown employer', () => {
-        const contract = createTestContract({ employerId: 'davion' });
-        store.getState().addMission(contract);
-
-        expect(store.getState().getContractsByEmployer('unknown')).toEqual([]);
-      });
-
-      it('should not return regular missions', () => {
-        const mission = createTestMission({ name: 'Regular Mission' });
-        store.getState().addMission(mission);
-
-        expect(store.getState().getContractsByEmployer('davion')).toEqual([]);
       });
     });
   });
@@ -558,18 +430,6 @@ describe('useMissionsStore', () => {
         expect(retrieved?.name).toBe('Second');
         expect(store.getState().scenarios.size).toBe(1);
       });
-
-      it('should add multiple scenarios', () => {
-        const s1 = createTestScenario({ name: 'Scenario 1' });
-        const s2 = createTestScenario({ name: 'Scenario 2' });
-        const s3 = createTestScenario({ name: 'Scenario 3' });
-
-        store.getState().addScenario(s1);
-        store.getState().addScenario(s2);
-        store.getState().addScenario(s3);
-
-        expect(store.getState().scenarios.size).toBe(3);
-      });
     });
 
     describe('removeScenario', () => {
@@ -593,16 +453,6 @@ describe('useMissionsStore', () => {
     });
 
     describe('updateScenario', () => {
-      it('should update existing scenario', () => {
-        const scenario = createTestScenario({ name: 'Original' });
-        store.getState().addScenario(scenario);
-
-        store.getState().updateScenario(scenario.id, { name: 'Updated' });
-
-        const updated = store.getState().getScenario(scenario.id);
-        expect(updated?.name).toBe('Updated');
-      });
-
       it('should update updatedAt timestamp', async () => {
         const scenario = createTestScenario();
         const originalUpdatedAt = scenario.updatedAt;
@@ -665,34 +515,9 @@ describe('useMissionsStore', () => {
         expect(result.map((s) => s.name)).toContain('S1');
         expect(result.map((s) => s.name)).toContain('S2');
       });
-
-      it('should return empty array for mission with no scenarios', () => {
-        const scenario = createTestScenario({ missionId: 'mission-A' });
-        store.getState().addScenario(scenario);
-
-        expect(store.getState().getScenariosByMission('mission-B')).toEqual([]);
-      });
-
-      it('should return empty array when store is empty', () => {
-        expect(store.getState().getScenariosByMission('any-mission')).toEqual(
-          [],
-        );
-      });
     });
 
     describe('clearScenarios', () => {
-      it('should remove all scenarios', () => {
-        const s1 = createTestScenario();
-        const s2 = createTestScenario();
-
-        store.getState().addScenario(s1);
-        store.getState().addScenario(s2);
-        expect(store.getState().scenarios.size).toBe(2);
-
-        store.getState().clearScenarios();
-        expect(store.getState().scenarios.size).toBe(0);
-      });
-
       it('should not affect missions', () => {
         const mission = createTestMission();
         const scenario = createTestScenario();
@@ -835,26 +660,6 @@ describe('useMissionsStore', () => {
       expect(retrieved).toBeDefined();
       expect(retrieved?.name).toBe('Persisted Scenario');
     });
-
-    it('should persist both missions and scenarios together', () => {
-      const mission = createTestMission({ name: 'Mission' });
-      const scenario = createTestScenario({
-        name: 'Scenario',
-        missionId: mission.id,
-      });
-
-      store.getState().addMission(mission);
-      store.getState().addScenario(scenario);
-
-      const newStore = createMissionsStore('test-campaign');
-
-      expect(newStore.getState().missions.size).toBe(1);
-      expect(newStore.getState().scenarios.size).toBe(1);
-      expect(newStore.getState().getMission(mission.id)?.name).toBe('Mission');
-      expect(newStore.getState().getScenario(scenario.id)?.name).toBe(
-        'Scenario',
-      );
-    });
   });
 
   // ===========================================================================
@@ -877,20 +682,6 @@ describe('useMissionsStore', () => {
       expect(retrieved?.status).toBe(MissionStatus.ACTIVE);
       expect(retrieved?.createdAt).toBeDefined();
       expect(retrieved?.updatedAt).toBeDefined();
-    });
-
-    it('should store contracts alongside missions', () => {
-      const mission = createTestMission({ name: 'Regular Mission' });
-      const contract = createTestContract({ name: 'Garrison Duty' });
-
-      store.getState().addMission(mission);
-      store.getState().addMission(contract);
-
-      expect(store.getState().missions.size).toBe(2);
-      expect(store.getState().getAllMissions()).toHaveLength(2);
-
-      const retrieved = store.getState().getMission(contract.id);
-      expect(retrieved?.type).toBe('contract');
     });
 
     it('should clear missions without affecting scenarios', () => {

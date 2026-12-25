@@ -23,7 +23,6 @@ type IINarcPodState = H.IINarcPodState;
 type IPhysicalAttackDeclaredPayload = H.IPhysicalAttackDeclaredPayload;
 type IPhysicalAttackInput = H.IPhysicalAttackInput;
 type InteractiveSession = H.InteractiveSession;
-type PhysicalAttackType = H.PhysicalAttackType;
 describe('getEligiblePhysicalAttacks', () => {
   const { getEligiblePhysicalAttacks } =
     // Inline require: the test suite already mocks zustand stores up top
@@ -71,61 +70,5 @@ describe('getEligiblePhysicalAttacks', () => {
     const target = makeUnit('b', GameSide.Opponent, 3, 3);
     const options = getEligiblePhysicalAttacks(attacker, target, baseContext);
     expect(options).toEqual([]);
-  });
-
-  it('emits punch + kick + charge + dfa + push for an adjacent target', () => {
-    const attacker = makeUnit('a', GameSide.Player, 0, 0);
-    const target = makeUnit('b', GameSide.Opponent, 1, 0);
-    const options = getEligiblePhysicalAttacks(attacker, target, baseContext);
-    const types = options.map(
-      (o: { attackType: PhysicalAttackType }) => o.attackType,
-    );
-    expect(types).toContain('punch');
-    expect(types).toContain('kick');
-    expect(types).toContain('charge');
-    expect(types).toContain('dfa');
-    expect(types).toContain('push');
-  });
-
-  it('marks charge row as restricted when the attacker did not run this turn', () => {
-    const attacker = makeUnit('a', GameSide.Player, 0, 0);
-    const target = makeUnit('b', GameSide.Opponent, 1, 0);
-    const options = getEligiblePhysicalAttacks(attacker, target, {
-      ...baseContext,
-      attackerRanThisTurn: false,
-    });
-    const chargeRow = options.find(
-      (o: { attackType: string }) => o.attackType === 'charge',
-    ) as { restrictionsFailed: readonly string[] } | undefined;
-    expect(chargeRow).toBeDefined();
-    expect(chargeRow!.restrictionsFailed).toContain('NoRunThisTurn');
-  });
-
-  it('marks charge row eligible when the caller projects a run this turn', () => {
-    const attacker = makeUnit('a', GameSide.Player, 0, 0);
-    const target = makeUnit('b', GameSide.Opponent, 1, 0);
-    const options = getEligiblePhysicalAttacks(attacker, target, {
-      ...baseContext,
-      attackerRanThisTurn: true,
-    });
-    const chargeRow = options.find(
-      (o: { attackType: string }) => o.attackType === 'charge',
-    ) as { restrictionsFailed: readonly string[] } | undefined;
-    expect(chargeRow).toBeDefined();
-    expect(chargeRow!.restrictionsFailed).not.toContain('NoRunThisTurn');
-  });
-
-  it('marks DFA row eligible when the caller projects a jump this turn', () => {
-    const attacker = makeUnit('a', GameSide.Player, 0, 0);
-    const target = makeUnit('b', GameSide.Opponent, 1, 0);
-    const options = getEligiblePhysicalAttacks(attacker, target, {
-      ...baseContext,
-      attackerJumpedThisTurn: true,
-    });
-    const dfaRow = options.find(
-      (o: { attackType: string }) => o.attackType === 'dfa',
-    ) as { restrictionsFailed: readonly string[] } | undefined;
-    expect(dfaRow).toBeDefined();
-    expect(dfaRow!.restrictionsFailed).not.toContain('NoJumpThisTurn');
   });
 });

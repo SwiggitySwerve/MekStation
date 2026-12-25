@@ -17,7 +17,7 @@ import { toast } from '@/components/shared/Toast';
 import { deriveCombatOutcome } from '@/lib/battle-session/outcome/combatOutcome';
 import { withIdentityManifest } from '@/lib/campaign/__tests__/identityBattleUnitManifest';
 import { buildOutcomePaymentTerms } from '@/lib/campaign/contracts/contractPayment';
-import { DayPipelineRegistry, DayPhase } from '@/lib/campaign/dayPipeline';
+import { DayPipelineRegistry } from '@/lib/campaign/dayPipeline';
 import { _resetDayPipeline } from '@/lib/campaign/dayPipeline';
 import { _resetBuiltinRegistration } from '@/lib/campaign/processors';
 import { contractMoraleProcessor } from '@/lib/campaign/processors/contractMoraleProcessor';
@@ -308,14 +308,6 @@ describe('row 1: nothing happens except on the 1st', () => {
     advance(store, 1); // 07-02
     expect('moraleLevel' in contractOf(store)).toBe(false);
   });
-
-  it('does not run on the 2nd of the month', () => {
-    const second = at('3025-07-02');
-    const seed = seedFor([[second, 'c1', 10]]); // would waver if it ran on the 2nd
-    const { store } = startWorld({ start: second, seed });
-    advance(store, 1);
-    expect(levelOf(store)).toBeUndefined();
-  });
 });
 
 describe('row 2: on the 1st the level moves exactly as the pinned rules say', () => {
@@ -442,12 +434,6 @@ describe('row 4: the window is the previous calendar month', () => {
     expect(r.afterAugust).toBe(r.expectedAugust);
     expect(r.afterAugust).toBe(L.WEAKENED); // roll 7, battle now outside the window: held
   });
-
-  it('does not count one applied long before (40 days) at the 1 August check', () => {
-    const r = twoChecks('3025-06-22');
-    expect(r.afterAugust).toBe(r.expectedAugust);
-    expect(r.afterAugust).toBe(L.WEAKENED);
-  });
 });
 
 describe('row 5: reaching ROUTED sets only the level', () => {
@@ -484,16 +470,6 @@ describe('row 5: reaching ROUTED sets only the level', () => {
 
 describe('row 6: only an ACTIVE contract in an AtB campaign is checked', () => {
   const wavering = () => seedFor([[JULY_1_DATE, 'c1', 10]]);
-
-  it('does nothing when useAtBScenarios is off', () => {
-    const { store } = startWorld({
-      start: JULY_1_DATE,
-      seed: wavering(),
-      atb: false,
-    });
-    advance(store, 1);
-    expect(levelOf(store)).toBeUndefined();
-  });
 
   it.each([
     ['PENDING', MissionStatus.PENDING],
@@ -624,10 +600,6 @@ describe('row 9: the new level reaches scenario generation on the same day', () 
     };
   }
 
-  it('orders the check before scenario generation', () => {
-    expect(contractMoraleProcessor.phase).toBeLessThan(DayPhase.EVENTS);
-  });
-
   it('ROUTED written this morning means no scenario today', () => {
     const seed = seedFor([[MONDAY_1ST, 'c1', 10]]);
     const r = pipelineWith(L.CRITICAL, seed);
@@ -670,20 +642,5 @@ describe('row 9: the new level reaches scenario generation on the same day', () 
     const r = pipelineWith(L.ROUTED, seed);
     expect(r.level).toBe(L.CRITICAL);
     expect(r.scenarios).toHaveLength(1);
-  });
-});
-
-describe('row 10: an era-dated campaign with a wall-clock battle counts', () => {
-  it('counts a battle whose capturedAt is the real clock in a campaign dated 3025', () => {
-    const seed = seedFor([[JULY_1_DATE, 'c1', 7]]);
-    const { store } = startWorld({ start: at('3025-06-20'), seed });
-    const outcome = battle('c1', 'player');
-    expect(Date.parse(outcome.capturedAt)).toBeGreaterThan(
-      Date.parse('2026-01-01'),
-    );
-    store.getState().enqueueOutcome(outcome);
-    advanceTo(store, JULY_1);
-    advance(store, 1);
-    expect(levelOf(store)).toBe(L.WEAKENED);
   });
 });

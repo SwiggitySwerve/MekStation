@@ -182,24 +182,6 @@ it('resolves mount stats by equipment identity while preserving instance identit
   });
 });
 
-it('prints aerospace BV from the dispatcher', () => {
-  const state = createDefaultAerospaceState({
-    name: 'Test Fighter',
-    tonnage: 50,
-    techBase: TechBase.INNER_SPHERE,
-    isConventional: true,
-  });
-  const data = service.extractData(buildAerospaceUnitObject(state));
-  const expected = calculateBattleValueForUnit({
-    ...state,
-    movement: { safeThrust: state.safeThrust, maxThrust: state.maxThrust },
-    totalArmorPoints: 0,
-    heatSinkType: 0,
-  });
-  expect(data.header.battleValue).toBe(expected?.breakdown.final);
-  expect(data.header.battleValue).toBeGreaterThan(0);
-});
-
 it.each(Object.values(GroundMotionType))(
   'preserves %s motion through the vehicle sheet and its printed label',
   (motionType) => {

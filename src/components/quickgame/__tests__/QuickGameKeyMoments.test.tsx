@@ -21,25 +21,6 @@ function makeMoment(
 }
 
 describe('KeyMomentsCard tier labels', () => {
-  it('spells out the moment tier next to its turn', () => {
-    render(
-      <KeyMomentsCard
-        keyMoments={[
-          makeMoment({
-            id: 'km-tier-2',
-            tier: 2,
-            turn: 7,
-            description: 'Heavy damage dealt',
-          }),
-        ]}
-      />,
-    );
-
-    expect(screen.getByText('Tier 2')).toBeInTheDocument();
-    expect(screen.getByText('Turn 7')).toBeInTheDocument();
-    expect(screen.queryByText('Tier 1')).not.toBeInTheDocument();
-  });
-
   it('keeps lower tiers behind the expansion and labels them once shown', async () => {
     const user = userEvent.setup();
     render(

@@ -28,6 +28,11 @@ describe('eventProbability', () => {
   // ===========================================================================
 
   describe('isBirthday', () => {
+    it('works with Date object as birthDate', () => {
+      const birth = new Date(Date.UTC(3000, 5, 15));
+      expect(isBirthday(birth, '3025-06-15')).toBe(true);
+    });
+
     it('returns false when month differs', () => {
       expect(isBirthday('3000-06-15', '3025-07-15')).toBe(false);
     });

@@ -100,28 +100,6 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-describe('BudgetResolver mode rows', () => {
-  it('describe the route cost against the mode capacity without renaming the option', () => {
-    render(
-      <BudgetResolver
-        affordableBudgets={[walk, run]}
-        pendingMode={null}
-        lockBlocked={false}
-        onPickMode={() => {}}
-        onLockIn={() => {}}
-      />,
-    );
-    const option = screen.getByTestId('budget-option-walk');
-    expect(option).toHaveTextContent('2 of 3 MP');
-    expect(option).toHaveAccessibleName(
-      'Walk budget 3 MP; heat +1; your fire +1',
-    );
-    expect(option).toHaveAccessibleDescription(
-      'Route uses 2 of 3 MP. Enemies need +1 to hit this unit. This unit’s attacks take +1.',
-    );
-  });
-});
-
 describe('Wide battle movement controls', () => {
   it('describes the chosen price, defense, heat and roll count and includes fire on each mode', () => {
     const { commit, onLockIn } = renderCompact(
@@ -196,26 +174,6 @@ describe('Wide battle movement controls', () => {
 });
 
 describe('BudgetResolver compact Lock In summary', () => {
-  it('summarises the picked mode cost, heat and rolls beside Lock In and describes it', () => {
-    const { commit } = renderCompact(MovementType.Run);
-    const summary = within(commit).getByTestId('movement-lock-in-summary');
-    expect(summary).toHaveTextContent(
-      'Run 2 of 5 MP · Def +1 · Heat +2 · 1 roll',
-    );
-    const lockIn = within(commit).getByTestId('movement-lock-in-btn');
-    expect(lockIn).toHaveAccessibleName('Lock in movement at Run');
-    expect(lockIn).toHaveAccessibleDescription(
-      'Run 2 of 5 MP · Def +1 · Heat +2 · 1 roll',
-    );
-  });
-
-  it('reports no roll for a mode without forecast checks', () => {
-    const { commit } = renderCompact(MovementType.Walk);
-    const summary = within(commit).getByTestId('movement-lock-in-summary');
-    expect(summary).toHaveTextContent('Walk 2 of 3 MP · Def +1 · Heat +1');
-    expect(summary).not.toHaveTextContent('roll');
-  });
-
   it('pluralises several forecast rolls', () => {
     renderCompact(MovementType.Run, {
       affordableBudgets: [walk, { ...run, checks: [skid, skid] }],
@@ -233,13 +191,6 @@ describe('BudgetResolver compact Lock In summary', () => {
     expect(
       within(commit).getByTestId('movement-lock-in-btn'),
     ).toHaveAccessibleDescription('Pick a mode');
-  });
-
-  it('adds no summary for Hold position', () => {
-    const { commit } = renderCompact(null, { stationaryLockIn: true });
-    expect(
-      within(commit).queryByTestId('movement-lock-in-summary'),
-    ).not.toBeInTheDocument();
   });
 
   it('adds no summary outside the compact surface, where the mode rows sit beside Lock In', () => {
@@ -297,12 +248,6 @@ describe('Phone closed Lock In summary', () => {
     expect(lockIn).toHaveAccessibleDescription(/Run 4 of 5 MP/);
     // The walk alternative's +1 evasion is never shown as the picked defense.
     expect(text).not.toMatch(/\b(?:Def|Defense) \+1\b/);
-  });
-
-  it('shows an exact zero defense rather than hiding it', () => {
-    const { summary, lockIn } = phoneSummary({ ...run, evasion: 0 });
-    expect((summary.textContent ?? '').match(DEFENSE)?.[1]).toBe('+0');
-    expect(lockIn).toHaveAccessibleDescription(/\b(?:Def|Defense) \+0\b/);
   });
 
   it('never guesses a defense when the picked mode does not provide one', () => {

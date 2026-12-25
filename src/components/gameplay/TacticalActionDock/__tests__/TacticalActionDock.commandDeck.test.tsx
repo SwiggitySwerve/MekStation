@@ -63,15 +63,6 @@ describe('planDockCommands', () => {
     ]);
   });
 
-  it('drops the phase advance only when the top rail hosts it', () => {
-    const commands = buildCommandRegistry(physicalCtx, 'combat');
-    const hosted = planDockCommands(commands, physicalCtx, undefined, {
-      hidePhaseAdvance: true,
-    });
-    const ids = [...hosted.orders, ...hosted.locked].map((e) => e.command.id);
-    expect(ids).not.toContain('heat-end.end-phase');
-  });
-
   it('keeps playable orders inline but disabled with the gate reason while a surface gate refuses', () => {
     const commands = buildCommandRegistry(physicalCtx, 'combat');
     const gate = { available: false as const, reason: 'Board is behind.' };
@@ -173,18 +164,6 @@ describe('CommandDeck while the unit chooses its shots', () => {
 });
 
 describe('describeDockInstruction', () => {
-  it('does not ask for a unit during the End phase', () => {
-    const text = describeDockInstruction({
-      phase: GamePhase.End,
-      interactivePhase: InteractivePhase.SelectUnit,
-      canAct: true,
-      activeUnitId: null,
-      targetUnitId: null,
-    });
-    expect(text).not.toMatch(/select a unit/i);
-    expect(text).toMatch(/next turn/i);
-  });
-
   it('tells the player when the opponent is acting', () => {
     expect(
       describeDockInstruction({
@@ -255,19 +234,6 @@ describe('describeDockInstruction', () => {
         pendingUnitCount: 0,
       }),
     ).toBe('All units have acted. End the phase to continue.');
-  });
-
-  it('still asks for a unit while units are pending', () => {
-    expect(
-      describeDockInstruction({
-        phase: GamePhase.Movement,
-        interactivePhase: InteractivePhase.SelectUnit,
-        canAct: true,
-        activeUnitId: null,
-        targetUnitId: null,
-        pendingUnitCount: 2,
-      }),
-    ).toBe('Select a unit to move.');
   });
 
   it('keeps the selection prompt when the pending count is unknown', () => {

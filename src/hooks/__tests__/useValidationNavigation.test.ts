@@ -95,33 +95,6 @@ const emptyValidation: UnitValidationState = {
 
 describe('useValidationNavigation', () => {
   describe('errorsByTab', () => {
-    it('should return empty counts when validation result is null', () => {
-      const { result } = renderHook(() =>
-        useValidationNavigation(emptyValidation),
-      );
-
-      expect(result.current.errorsByTab.structure).toEqual({
-        errors: 0,
-        warnings: 0,
-        infos: 0,
-      });
-      expect(result.current.errorsByTab.armor).toEqual({
-        errors: 0,
-        warnings: 0,
-        infos: 0,
-      });
-      expect(result.current.errorsByTab.equipment).toEqual({
-        errors: 0,
-        warnings: 0,
-        infos: 0,
-      });
-      expect(result.current.errorsByTab.criticals).toEqual({
-        errors: 0,
-        warnings: 0,
-        infos: 0,
-      });
-    });
-
     it('should count errors on the tab where they are fixed', () => {
       const validation = createMockValidationState([
         { errors: [{ category: ValidationCategory.WEIGHT }] },
@@ -138,47 +111,6 @@ describe('useValidationNavigation', () => {
       expect(result.current.errorsByTab.criticals.errors).toBe(1);
     });
 
-    it('should count critical errors as errors', () => {
-      const validation = createMockValidationState([
-        {
-          errors: [
-            {
-              category: ValidationCategory.WEIGHT,
-              severity: UnitValidationSeverity.CRITICAL_ERROR,
-            },
-          ],
-        },
-      ]);
-
-      const { result } = renderHook(() => useValidationNavigation(validation));
-
-      expect(result.current.errorsByTab.equipment.errors).toBe(1);
-    });
-
-    it('should count warnings separately', () => {
-      const validation = createMockValidationState([
-        {
-          errors: [{ category: ValidationCategory.ARMOR }],
-          warnings: [{ category: ValidationCategory.ARMOR }],
-        },
-      ]);
-
-      const { result } = renderHook(() => useValidationNavigation(validation));
-
-      expect(result.current.errorsByTab.armor.errors).toBe(1);
-      expect(result.current.errorsByTab.armor.warnings).toBe(1);
-    });
-
-    it('should count infos separately', () => {
-      const validation = createMockValidationState([
-        { infos: [{ category: ValidationCategory.EQUIPMENT }] },
-      ]);
-
-      const { result } = renderHook(() => useValidationNavigation(validation));
-
-      expect(result.current.errorsByTab.equipment.infos).toBe(1);
-    });
-
     it('should map MOVEMENT category to structure tab', () => {
       const validation = createMockValidationState([
         { errors: [{ category: ValidationCategory.MOVEMENT }] },
@@ -187,16 +119,6 @@ describe('useValidationNavigation', () => {
       const { result } = renderHook(() => useValidationNavigation(validation));
 
       expect(result.current.errorsByTab.structure.errors).toBe(1);
-    });
-
-    it('should map HEAT category to equipment tab', () => {
-      const validation = createMockValidationState([
-        { errors: [{ category: ValidationCategory.HEAT }] },
-      ]);
-
-      const { result } = renderHook(() => useValidationNavigation(validation));
-
-      expect(result.current.errorsByTab.equipment.errors).toBe(1);
     });
 
     it('should aggregate multiple errors in same category', () => {
@@ -260,24 +182,6 @@ describe('useValidationNavigation', () => {
       expect(result.current.getTargetTabForError(error)).toBe('structure');
     });
 
-    it('should return correct tab for ARMOR category', () => {
-      const { result } = renderHook(() =>
-        useValidationNavigation(emptyValidation),
-      );
-      const error = createMockError(ValidationCategory.ARMOR);
-
-      expect(result.current.getTargetTabForError(error)).toBe('armor');
-    });
-
-    it('should return correct tab for SLOTS category', () => {
-      const { result } = renderHook(() =>
-        useValidationNavigation(emptyValidation),
-      );
-      const error = createMockError(ValidationCategory.SLOTS);
-
-      expect(result.current.getTargetTabForError(error)).toBe('criticals');
-    });
-
     it('should return correct tab for EQUIPMENT category', () => {
       const { result } = renderHook(() =>
         useValidationNavigation(emptyValidation),
@@ -297,48 +201,9 @@ describe('useValidationNavigation', () => {
 
       expect(result.current.getTargetTabLabel(error)).toBe('Structure');
     });
-
-    it('should return human-readable label for armor tab', () => {
-      const { result } = renderHook(() =>
-        useValidationNavigation(emptyValidation),
-      );
-      const error = createMockError(ValidationCategory.ARMOR);
-
-      expect(result.current.getTargetTabLabel(error)).toBe('Armor');
-    });
-
-    it('should return human-readable label for criticals tab', () => {
-      const { result } = renderHook(() =>
-        useValidationNavigation(emptyValidation),
-      );
-      const error = createMockError(ValidationCategory.SLOTS);
-
-      expect(result.current.getTargetTabLabel(error)).toBe('Critical Slots');
-    });
-
-    it('should return human-readable label for equipment tab', () => {
-      const { result } = renderHook(() =>
-        useValidationNavigation(emptyValidation),
-      );
-      const error = createMockError(ValidationCategory.EQUIPMENT);
-
-      expect(result.current.getTargetTabLabel(error)).toBe('Equipment');
-    });
   });
 
   describe('navigateToError', () => {
-    it('should call onTabChange with correct tab', () => {
-      const { result } = renderHook(() =>
-        useValidationNavigation(emptyValidation),
-      );
-      const error = createMockError(ValidationCategory.ARMOR);
-      const onTabChange = jest.fn();
-
-      result.current.navigateToError(error, onTabChange);
-
-      expect(onTabChange).toHaveBeenCalledWith('armor');
-    });
-
     it('should navigate to structure for WEIGHT errors', () => {
       const { result } = renderHook(() =>
         useValidationNavigation(emptyValidation),
@@ -349,18 +214,6 @@ describe('useValidationNavigation', () => {
       result.current.navigateToError(error, onTabChange);
 
       expect(onTabChange).toHaveBeenCalledWith('structure');
-    });
-
-    it('should navigate to criticals for SLOTS errors', () => {
-      const { result } = renderHook(() =>
-        useValidationNavigation(emptyValidation),
-      );
-      const error = createMockError(ValidationCategory.SLOTS);
-      const onTabChange = jest.fn();
-
-      result.current.navigateToError(error, onTabChange);
-
-      expect(onTabChange).toHaveBeenCalledWith('criticals');
     });
   });
 

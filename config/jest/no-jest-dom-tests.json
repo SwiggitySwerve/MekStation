@@ -3754,7 +3754,6 @@
   "src/components/customizer/preview/__tests__/recordSheetPreviewZoom.test.ts",
   "src/components/customizer/protomech/__tests__/ProtoMechPreviewTab.test.tsx",
   "src/components/customizer/quirks/__tests__/familyWeaponQuirkEditing.test.tsx",
-  "src/components/customizer/shared/__tests__/ValidationSummaryRows.plural.test.ts",
   "src/components/customizer/shared/__tests__/buildStatusSummary.placement.test.ts",
   "src/components/customizer/shared/__tests__/buildStatusSummary.test.ts",
   "src/components/customizer/shared/__tests__/customizerTypeRegistry.test.tsx",

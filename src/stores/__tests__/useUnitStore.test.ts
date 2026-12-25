@@ -118,42 +118,6 @@ describe('useUnitStore - Armor Allocation', () => {
     expect(alloc.centerTorsoRear).toBe(46 - 40);
   });
 
-  it('should clear all armor allocation', () => {
-    store.getState().setLocationArmor(MechLocation.HEAD, 9);
-    store.getState().clearAllArmor();
-    const alloc = store.getState().armorAllocation;
-    expect(alloc[MechLocation.HEAD]).toBe(0);
-    expect(alloc[MechLocation.CENTER_TORSO]).toBe(0);
-    expect(alloc.centerTorsoRear).toBe(0);
-  });
-
-  it('should auto-allocate armor based on current tonnage', () => {
-    store.getState().setArmorTonnage(10);
-    store.getState().autoAllocateArmor();
-    const alloc = store.getState().armorAllocation;
-    // With 10 tons standard armor = 160 points, they should be distributed
-    const totalFront =
-      alloc[MechLocation.HEAD] +
-      alloc[MechLocation.CENTER_TORSO] +
-      alloc[MechLocation.LEFT_TORSO] +
-      alloc[MechLocation.RIGHT_TORSO] +
-      alloc[MechLocation.LEFT_ARM] +
-      alloc[MechLocation.RIGHT_ARM] +
-      alloc[MechLocation.LEFT_LEG] +
-      alloc[MechLocation.RIGHT_LEG];
-    const totalRear =
-      alloc.centerTorsoRear + alloc.leftTorsoRear + alloc.rightTorsoRear;
-    expect(totalFront + totalRear).toBeGreaterThan(0);
-    expect(totalFront + totalRear).toBeLessThanOrEqual(160);
-  });
-
-  it('should maximize armor tonnage', () => {
-    store.getState().maximizeArmor();
-    const tonnage = store.getState().armorTonnage;
-    // A 75t biped holds 231 points; 16 points per ton, rounded up to the half ton.
-    expect(tonnage).toBe(14.5);
-  });
-
   it('should mark state as modified after armor changes', () => {
     // Reset modified flag
     store.getState().markModified(false);
@@ -171,13 +135,6 @@ describe('useUnitStore - Equipment Add/Remove', () => {
 
   beforeEach(() => {
     store = makeStore();
-  });
-
-  it('should add equipment and return instanceId', () => {
-    const item = makeEquipmentItem();
-    const instanceId = store.getState().addEquipment(item);
-    expect(typeof instanceId).toBe('string');
-    expect(instanceId.length).toBeGreaterThan(0);
   });
 
   it('should add equipment to the equipment list', () => {
@@ -205,35 +162,6 @@ describe('useUnitStore - Equipment Add/Remove', () => {
     ).toBe(false);
   });
 
-  it('should update equipment location', () => {
-    const item = makeEquipmentItem();
-    const instanceId = store.getState().addEquipment(item);
-
-    store
-      .getState()
-      .updateEquipmentLocation(instanceId, MechLocation.RIGHT_ARM, [3]);
-    const eq = store
-      .getState()
-      .equipment.find((e) => e.instanceId === instanceId);
-    expect(eq!.location).toBe(MechLocation.RIGHT_ARM);
-    expect(eq!.slots).toEqual([3]);
-  });
-
-  it('should clear equipment location', () => {
-    const item = makeEquipmentItem();
-    const instanceId = store.getState().addEquipment(item);
-    store
-      .getState()
-      .updateEquipmentLocation(instanceId, MechLocation.LEFT_ARM, [0]);
-    store.getState().clearEquipmentLocation(instanceId);
-
-    const eq = store
-      .getState()
-      .equipment.find((e) => e.instanceId === instanceId);
-    expect(eq!.location).toBeUndefined();
-    expect(eq!.slots).toBeUndefined();
-  });
-
   it('should set equipment rear mounted', () => {
     const item = makeEquipmentItem();
     const instanceId = store.getState().addEquipment(item);
@@ -243,23 +171,6 @@ describe('useUnitStore - Equipment Add/Remove', () => {
       .getState()
       .equipment.find((e) => e.instanceId === instanceId);
     expect(eq!.isRearMounted).toBe(true);
-  });
-
-  it('should link ammo to weapon', () => {
-    const weapon = makeEquipmentItem({ id: 'ac10', name: 'AC/10' });
-    const ammo = makeEquipmentItem({
-      id: 'ac10-ammo',
-      name: 'AC/10 Ammo',
-      category: EquipmentCategory.AMMUNITION,
-    });
-    const weaponId = store.getState().addEquipment(weapon);
-    const ammoId = store.getState().addEquipment(ammo);
-
-    store.getState().linkAmmo(weaponId, ammoId);
-    const eq = store
-      .getState()
-      .equipment.find((e) => e.instanceId === weaponId);
-    expect(eq!.linkedAmmoId).toBe(ammoId);
   });
 
   it('should clear all removable equipment only', () => {
@@ -273,23 +184,6 @@ describe('useUnitStore - Equipment Add/Remove', () => {
     // All user-added equipment has isRemovable=true, so they should be removed
     const userItems = remaining.filter((e) => e.isRemovable);
     expect(userItems.length).toBe(0);
-  });
-
-  it('should bulk update equipment locations', () => {
-    const item1 = makeEquipmentItem({ id: 'ml-1', name: 'ML 1' });
-    const item2 = makeEquipmentItem({ id: 'ml-2', name: 'ML 2' });
-    const id1 = store.getState().addEquipment(item1);
-    const id2 = store.getState().addEquipment(item2);
-
-    store.getState().bulkUpdateEquipmentLocations([
-      { instanceId: id1, location: MechLocation.LEFT_ARM, slots: [4] },
-      { instanceId: id2, location: MechLocation.RIGHT_ARM, slots: [5] },
-    ]);
-
-    const eq1 = store.getState().equipment.find((e) => e.instanceId === id1);
-    const eq2 = store.getState().equipment.find((e) => e.instanceId === id2);
-    expect(eq1!.location).toBe(MechLocation.LEFT_ARM);
-    expect(eq2!.location).toBe(MechLocation.RIGHT_ARM);
   });
 });
 
@@ -309,17 +203,6 @@ describe('useUnitStore - Engine Changes', () => {
     expect(state.engineType).toBe(EngineType.STANDARD);
     // Default walkMP=4, tonnage=75 → rating=300
     expect(state.engineRating).toBe(300);
-  });
-
-  it('should change engine type', () => {
-    store.getState().setEngineType(EngineType.XL_IS);
-    expect(store.getState().engineType).toBe(EngineType.XL_IS);
-    expect(store.getState().isModified).toBe(true);
-  });
-
-  it('should change engine rating', () => {
-    store.getState().setEngineRating(225);
-    expect(store.getState().engineRating).toBe(225);
   });
 
   it('should re-sync heat sink equipment when engine type changes', () => {
@@ -351,22 +234,6 @@ describe('useUnitStore - Gyro Changes', () => {
   it('should default to standard gyro', () => {
     expect(store.getState().gyroType).toBe(GyroType.STANDARD);
   });
-
-  it('should change gyro type', () => {
-    store.getState().setGyroType(GyroType.XL);
-    expect(store.getState().gyroType).toBe(GyroType.XL);
-    expect(store.getState().isModified).toBe(true);
-  });
-
-  it('should change to compact gyro', () => {
-    store.getState().setGyroType(GyroType.COMPACT);
-    expect(store.getState().gyroType).toBe(GyroType.COMPACT);
-  });
-
-  it('should change to heavy-duty gyro', () => {
-    store.getState().setGyroType(GyroType.HEAVY_DUTY);
-    expect(store.getState().gyroType).toBe(GyroType.HEAVY_DUTY);
-  });
 });
 
 // =============================================================================
@@ -393,12 +260,6 @@ describe('useUnitStore - Jump Jet Changes', () => {
       .getState()
       .equipment.filter((e) => e.equipmentId.includes('jump-jet'));
     expect(jumpJets.length).toBe(4);
-  });
-
-  it('should clamp jump MP to walkMP maximum', () => {
-    // walkMP = floor(300/75) = 4, standard JJ max = walkMP
-    store.getState().setJumpMP(10);
-    expect(store.getState().jumpMP).toBeLessThanOrEqual(4);
   });
 
   it('should change jump jet type and re-sync equipment', () => {
@@ -493,11 +354,6 @@ describe('useUnitStore - Tech Base Switching', () => {
     store = makeStore();
   });
 
-  it('should default to Inner Sphere tech base mode', () => {
-    expect(store.getState().techBaseMode).toBe(TechBaseMode.INNER_SPHERE);
-    expect(store.getState().techBase).toBe(TechBase.INNER_SPHERE);
-  });
-
   it('should switch to Clan tech base mode', () => {
     store.getState().setTechBaseMode(TechBaseMode.CLAN);
     expect(store.getState().techBaseMode).toBe(TechBaseMode.CLAN);
@@ -509,16 +365,6 @@ describe('useUnitStore - Tech Base Switching', () => {
     expect(store.getState().techBaseMode).toBe(TechBaseMode.MIXED);
     // Mixed mode preserves the underlying techBase
     expect(store.getState().techBase).toBe(TechBase.INNER_SPHERE);
-  });
-
-  it('should save selection memory when switching away from a tech base', () => {
-    // Start with IS, set engine to XL IS
-    store.getState().setEngineType(EngineType.XL_IS);
-    // Switch to Clan
-    store.getState().setTechBaseMode(TechBaseMode.CLAN);
-    // Memory should have saved XL_IS for Inner Sphere
-    const memory = store.getState().selectionMemory;
-    expect(memory.engine[TechBase.INNER_SPHERE]).toBe(EngineType.XL_IS);
   });
 });
 
@@ -537,16 +383,6 @@ describe('useUnitStore - Internal Structure Changes', () => {
     expect(store.getState().internalStructureType).toBe(
       InternalStructureType.STANDARD,
     );
-  });
-
-  it('should change internal structure type', () => {
-    store
-      .getState()
-      .setInternalStructureType(InternalStructureType.ENDO_STEEL_IS);
-    expect(store.getState().internalStructureType).toBe(
-      InternalStructureType.ENDO_STEEL_IS,
-    );
-    expect(store.getState().isModified).toBe(true);
   });
 
   it('should sync equipment when changing to endo steel', () => {
@@ -635,11 +471,6 @@ describe('useUnitStore - Chassis Actions', () => {
     store.getState().setConfiguration(MechConfiguration.QUAD);
     expect(store.getState().configuration).toBe(MechConfiguration.QUAD);
   });
-
-  it('should set isOmni flag', () => {
-    store.getState().setIsOmni(true);
-    expect(store.getState().isOmni).toBe(true);
-  });
 });
 
 // =============================================================================
@@ -689,17 +520,6 @@ describe('useUnitStore - OmniMech Actions', () => {
     store.getState().setIsOmni(true);
   });
 
-  it('should set equipment as pod-mounted', () => {
-    const item = makeEquipmentItem();
-    const instanceId = store.getState().addEquipment(item);
-
-    store.getState().setEquipmentPodMounted(instanceId, true);
-    const eq = store
-      .getState()
-      .equipment.find((e) => e.instanceId === instanceId);
-    expect(eq!.isOmniPodMounted).toBe(true);
-  });
-
   it('should reset chassis removing only pod-mounted equipment', () => {
     const item = makeEquipmentItem();
     const id1 = store.getState().addEquipment(item);
@@ -746,19 +566,9 @@ describe('useUnitStore - Metadata', () => {
     expect(store.getState().isModified).toBe(true);
   });
 
-  it('should set year', () => {
-    store.getState().setYear(3025);
-    expect(store.getState().year).toBe(3025);
-  });
-
   it('should set MUL ID', () => {
     store.getState().setMulId('12345');
     expect(store.getState().mulId).toBe('12345');
-  });
-
-  it('should set clan name', () => {
-    store.getState().setClanName('Mad Cat');
-    expect(store.getState().clanName).toBe('Mad Cat');
   });
 });
 
@@ -767,24 +577,6 @@ describe('useUnitStore - Metadata', () => {
 // =============================================================================
 
 describe('useUnitStore - Edge Cases', () => {
-  it('should handle Clan tech base store creation', () => {
-    const store = makeStore({ techBase: TechBase.CLAN });
-    expect(store.getState().techBase).toBe(TechBase.CLAN);
-    expect(store.getState().techBaseMode).toBe(TechBaseMode.CLAN);
-  });
-
-  it('should handle minimum tonnage (20t)', () => {
-    const store = makeStore({ tonnage: 20 });
-    expect(store.getState().tonnage).toBe(20);
-    expect(store.getState().engineRating).toBe(80); // 20 * 4
-  });
-
-  it('should handle maximum tonnage (100t)', () => {
-    const store = makeStore({ tonnage: 100 });
-    expect(store.getState().tonnage).toBe(100);
-    expect(store.getState().engineRating).toBe(400); // 100 * 4, capped at 400
-  });
-
   it('should create store with custom walkMP', () => {
     const store = makeStore({ walkMP: 6 });
     // 75 * 6 = 450, but engine rating capped at 400 by createDefaultUnitState

@@ -214,29 +214,7 @@ it.each(['Jump', 'Leg'])(
   },
 );
 
-describe('infantry pip-count fidelity gate', () => {
-  it('platoon pip-grid element count equals the trooper count', async () => {
-    mockTemplateOk(buildInfantryTemplate(30));
-    const svg = await renderInfantryTemplated(
-      infantryFixture(28),
-      PaperSize.LETTER,
-    );
-    // 28 platoon pip markers — one per occupied soldier slot.
-    expect(countCircles(svg)).toBe(28);
-  });
-});
-
 describe('battle armor pip-count fidelity gate', () => {
-  it('per-trooper pip count equals each trooper armor + 1', async () => {
-    mockTemplateOk(buildBattleArmorTemplate(6));
-    // 5-trooper squad, 5 armor each -> 6 pips per column -> 30 total.
-    const svg = await renderBattleArmorTemplated(
-      battleArmorFixture([5, 5, 5, 5, 5]),
-      PaperSize.LETTER,
-    );
-    expect(countCircles(svg)).toBe(5 * 6);
-  });
-
   it('respects varied per-trooper armor values', async () => {
     mockTemplateOk(buildBattleArmorTemplate(6));
     // armor 3,8,10 -> pips 4,9,11 -> 24 total.

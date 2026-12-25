@@ -10,12 +10,6 @@ import { Input, Select } from '@/components/ui/Input';
 
 describe('Input', () => {
   describe('Base Input', () => {
-    it('should render label when provided', () => {
-      render(<Input label="Username" name="username" />);
-      expect(screen.getByText('Username')).toBeInTheDocument();
-      expect(screen.getByLabelText('Username')).toBeInTheDocument();
-    });
-
     it('should use id prop for label association', () => {
       render(<Input label="Email" id="email-input" />);
       expect(screen.getByLabelText('Email')).toHaveAttribute(

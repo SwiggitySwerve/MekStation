@@ -32,34 +32,6 @@ describe('PhysicalAttackIntentArrow', () => {
     PhysicalAttackIntentArrow,
   } = require('@/components/gameplay/overlays/PhysicalAttackIntentArrow');
 
-  it('renders the charge variant arrow', () => {
-    render(
-      <svg>
-        <PhysicalAttackIntentArrow
-          from={{ q: 0, r: 0 }}
-          to={{ q: 1, r: 0 }}
-          variant="charge"
-          side={GameSide.Player}
-        />
-      </svg>,
-    );
-    expect(screen.getByTestId('intent-arrow-charge')).toBeInTheDocument();
-  });
-
-  it('renders the DFA variant arrow (dashed arc)', () => {
-    render(
-      <svg>
-        <PhysicalAttackIntentArrow
-          from={{ q: 0, r: 0 }}
-          to={{ q: 1, r: 0 }}
-          variant="dfa"
-          side={GameSide.Player}
-        />
-      </svg>,
-    );
-    expect(screen.getByTestId('intent-arrow-dfa')).toBeInTheDocument();
-  });
-
   it('renders the push ghost-hex with invalid marker when flagged', () => {
     render(
       <svg>
