@@ -100,6 +100,16 @@ async function enemyOf(matchId: string) {
 const names = (enemy: Awaited<ReturnType<typeof enemyOf>>) =>
   enemy.flatMap(({ unitId, unitRef }) => [unitId, unitRef]);
 
+/**
+ * What no player may read: the enemy, and the launch's fingerprint. That is a
+ * plain hash of units a player knows and the enemy, so guesses can be tested.
+ */
+async function secretsOf(matchId: string): Promise<readonly string[]> {
+  const { coopMission } = await fixture.store.getMatchMeta(matchId);
+  assert(coopMission?.requestFingerprint);
+  return [...names(await enemyOf(matchId)), coopMission.requestFingerprint];
+}
+
 const holds = (text: string, words: readonly string[]) =>
   words.filter((word) => text.includes(word));
 
@@ -107,8 +117,8 @@ describe('what the routes tell of a hidden mission', () => {
   it('tells players who fight nothing of the enemy, the host included', async () => {
     await open();
     const reply = await launch();
-    const enemy = names(await enemyOf(reply.missionMatchId));
-    expect(holds(JSON.stringify(reply), enemy)).toEqual([]);
+    const secrets = await secretsOf(reply.missionMatchId);
+    expect(holds(JSON.stringify(reply), secrets)).toEqual([]);
     expect(reply.meta.unitBootstrap.map(({ side }) => side)).toEqual([
       'player',
       'player',
@@ -117,7 +127,7 @@ describe('what the routes tell of a hidden mission', () => {
       const { status, text } = await get(reply.missionMatchId, player);
       expect(status).toBe(200);
       expect(text).toContain('unit-guest');
-      expect(holds(text, enemy)).toEqual([]);
+      expect(holds(text, secrets)).toEqual([]);
     }
   });
 
@@ -129,8 +139,8 @@ describe('what the routes tell of a hidden mission', () => {
     expect(MissionReplySchema.parse(again.body).missionMatchId).toBe(
       missionMatchId,
     );
-    const enemy = names(await enemyOf(missionMatchId));
-    expect(holds(JSON.stringify(again.body), enemy)).toEqual([]);
+    const secrets = await secretsOf(missionMatchId);
+    expect(holds(JSON.stringify(again.body), secrets)).toEqual([]);
   });
 
   it('tells the guest on the campaign connection neither the enemy nor the seed', async () => {
@@ -140,11 +150,11 @@ describe('what the routes tell of a hidden mission', () => {
     const { missionMatchId } = await launch();
     await announced;
     const late = await fixture.join();
-    const enemy = names(await enemyOf(missionMatchId));
+    const secrets = await secretsOf(missionMatchId);
     for (const each of [socket, late]) {
       const text = JSON.stringify(each.sent);
       expect(text).toContain('unit-guest');
-      expect(holds(text, [...enemy, 'rngSeed', String(SEED)])).toEqual([]);
+      expect(holds(text, [...secrets, 'rngSeed', String(SEED)])).toEqual([]);
     }
     const { text } = await get(missionMatchId, fixture.guest);
     expect(holds(text, ['rngSeed', String(SEED)])).toEqual([]);

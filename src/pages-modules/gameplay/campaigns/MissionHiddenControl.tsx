@@ -29,10 +29,10 @@ export function MissionHiddenControl({
         options={[...HIDDEN_INFORMATION_OPTIONS]}
         description={
           <span className="text-sm">
-            The enemy stays hidden until one of your units sees it. While such a
-            battle runs, it cannot be corrected or rewound. If you deploy
-            nothing, you see everything and can reveal units. If the battle is
-            fought again, the enemy can be the same.
+            When on, the enemy stays hidden until one of your units sees it.
+            While such a battle runs, it cannot be corrected or rewound. If you
+            deploy nothing, you see everything and can reveal units. If the
+            battle is fought again, the enemy can be the same.
           </span>
         }
       />
