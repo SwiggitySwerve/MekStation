@@ -219,7 +219,6 @@ function buildTargetStateFields(
     targetRetreated: targetState?.hasRetreated,
     targetEjected: targetState?.hasEjected,
     targetBoardId: targetState?.boardId,
-    targetIsPassenger: targetState?.isPassenger,
     targetIsSwarming: targetState?.isSwarming,
     targetIsMakingDFA: targetState?.isMakingDFA,
     targetIsMakingDisplacementAttack: targetState?.isMakingDisplacementAttack,

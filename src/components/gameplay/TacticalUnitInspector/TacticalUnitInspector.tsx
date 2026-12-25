@@ -26,6 +26,7 @@ import {
   type UseUnitInspectorProjectionOptions,
 } from '@/hooks/gameplay/useUnitInspectorProjection';
 import { holdStatusLines } from '@/utils/gameplay/battlearmor/swarm';
+import { passengerStatusLines } from '@/utils/gameplay/gameState/passengerState';
 
 import { FoggedContactPanel } from '../FoggedContactPanel';
 import { smallUnitKind, SmallUnitStatus } from '../SmallUnitStatus';
@@ -111,14 +112,18 @@ export function TacticalUnitInspector({
 
   // A rider shares its host's hex, so fog hides both or neither. A viewer the
   // intel policy tells no opponent names is told only of its own units.
-  const swarmLines =
-    state && projection.kind === 'target'
-      ? holdStatusLines(
-          state,
-          session.units.filter(
-            (unit) => unit.side === viewerSide || projection.name !== null,
-          ),
+  const told =
+    projection.kind === 'target'
+      ? session.units.filter(
+          (unit) => unit.side === viewerSide || projection.name !== null,
         )
+      : [];
+  const statusLines =
+    state && projection.kind === 'target'
+      ? [
+          ...holdStatusLines(state, told),
+          ...passengerStatusLines(session.currentState, state.id, told),
+        ]
       : [];
 
   return (
@@ -133,7 +138,7 @@ export function TacticalUnitInspector({
         <TargetView
           projection={projection}
           smallUnit={smallUnit}
-          swarmLines={swarmLines}
+          statusLines={statusLines}
         />
       )}
       {projection.kind === 'redacted' && <RedactedView />}

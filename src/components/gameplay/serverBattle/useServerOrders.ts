@@ -5,15 +5,18 @@ import { useLayoutEffect, useState } from 'react';
 
 import type { CampaignAction } from '@/lib/campaign/battle/campaignAction';
 import type { GameSide, IGameSession } from '@/types/gameplay';
+import type { ExtraMoveOrder } from '@/types/gameplay/CargoOrder';
 
 import {
   INITIAL_ATTACK_INTENT_STATE,
   selectVolleyGroups,
 } from '@/lib/battle-session/planning/attackIntent';
-import { intentToMovementDeclaration } from '@/lib/battle-session/planning/movementIntent';
+import {
+  intentToMovementDeclaration,
+  moveWithOrder,
+} from '@/lib/battle-session/planning/movementIntent';
 import { createBattleDraft } from '@/stores/useGameplayStore';
 import { GamePhase } from '@/types/gameplay';
-import { shakeOffSwarmMove } from '@/utils/gameplay/battlearmor/swarmShakeOff';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 type BattleDraft = ReturnType<typeof createBattleDraft>;
@@ -38,6 +41,13 @@ export function serverOrderKey(
     pendingInitiativeWinner(session),
     activeUnitId && units[activeUnitId]?.movingOnAfterFall?.mpSpent,
   ]);
+}
+
+/** The order as a message holds it. */
+function extraOrder(order: ExtraMoveOrder | undefined) {
+  return order && 'cargo' in order
+    ? { cargo: { ...order.cargo, unitIds: [...order.cargo.unitIds] } }
+    : order;
 }
 
 export function useServerOrders(
@@ -75,7 +85,7 @@ export function useServerOrders(
           mover.position,
           mover.facing,
         );
-        const move = order ? shakeOffSwarmMove(composed, mover) : composed;
+        const move = order ? moveWithOrder(composed, mover, mode) : composed;
         if (!move) return;
         send({
           kind: 'Move',
@@ -89,7 +99,7 @@ export function useServerOrders(
             ? { backwardHexes: [...move.backwardHexes] }
             : {}),
           ...(move.stayProne ? { stayProne: true } : {}),
-          ...order,
+          ...extraOrder(order),
         });
       },
       commitComposedVolley: () => {

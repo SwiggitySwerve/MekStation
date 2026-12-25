@@ -1,4 +1,5 @@
 import type { IPlannedMovement } from '@/lib/battle-session/planning/plannedOrders';
+import type { ExtraMoveOrder } from '@/types/gameplay/CargoOrder';
 import type { IRuntimeMovementStateChangedPayload } from '@/types/gameplay/GameSessionMovementEvents';
 import type { IAircraftOrders } from '@/utils/gameplay/aerospace/flightState';
 
@@ -46,7 +47,7 @@ export function clearPlannedMovementLogic(set: SetFn): void {
 export function commitPlannedMovementLogic(
   get: GetFn,
   set: SetFn,
-  order?: { readonly shakeOffSwarm: true },
+  order?: ExtraMoveOrder,
 ): boolean {
   const { interactiveSession, plannedMovement, session, ui } = get();
   if (!interactiveSession || !plannedMovement || !ui.selectedUnitId) {

@@ -116,6 +116,7 @@ export function isPhaseActivationEligible(
     !unit.hasEjected &&
     unit.pilotConscious &&
     !unit.cameOffHost &&
+    !unit.gotOffThisTurn &&
     // Clearing a jam takes the unit's fire and its physical attack
     // (TWRulesWeapons.java:55, TWRulesGame.java:72-77).
     !(
