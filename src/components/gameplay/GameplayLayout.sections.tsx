@@ -192,6 +192,8 @@ interface RecordSheetBodyProps {
   readonly heatSinks: Record<string, number>;
   readonly unitSpas: Record<string, readonly IPilotSpaSummary[]>;
   readonly visibleEvents: readonly IGameEvent[];
+  /** Heat made this turn that the Heat phase still has to add. */
+  readonly heatToCome?: number;
   /** Every unit of the battle, to name who swarms whom. */
   readonly roster?: readonly IGameUnit[];
 }
@@ -209,6 +211,7 @@ export function RecordSheetBody({
   heatSinks,
   unitSpas,
   visibleEvents,
+  heatToCome,
   roster,
 }: RecordSheetBodyProps): React.ReactElement {
   if (selectedUnitFogContact && selectedUnitInfo) {
@@ -260,6 +263,7 @@ export function RecordSheetBody({
       spas={selectedUnitId ? (unitSpas[selectedUnitId] ?? []) : []}
       unitId={selectedUnitId ?? undefined}
       events={visibleEvents}
+      heatToCome={heatToCome}
       swarmLines={holdStatusLines(selectedUnit, roster ?? [])}
       armorPerTrooper={
         selectedUnitFromSession.battleArmorInit?.armorPointsPerTrooper

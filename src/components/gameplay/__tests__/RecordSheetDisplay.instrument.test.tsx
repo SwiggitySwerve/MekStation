@@ -5,7 +5,7 @@
  * props and live projection as before; only their presentation changed.
  */
 import '@testing-library/jest-dom';
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 
 import {
   createDemoMaxArmor,
@@ -42,6 +42,7 @@ function renderSheet(
   overrides: {
     heat?: number;
     lifeSupport?: number;
+    heatToCome?: number;
     combatState?: IUnitGameState['combatState'];
   } = {},
 ) {
@@ -73,6 +74,7 @@ function renderSheet(
       gunnery={4}
       piloting={5}
       heatSinks={20}
+      heatToCome={overrides.heatToCome}
       side={GameSide.Player}
     />,
   );
@@ -93,6 +95,20 @@ describe('friendly record sheet instrument', () => {
     expect(meter).toHaveAttribute('aria-valuemin', '0');
     expect(meter).toHaveAttribute('aria-valuemax', String(MAX_HEAT));
     expect(meter).toHaveAttribute('aria-valuetext', `9 of ${MAX_HEAT}`);
+  });
+
+  it('shows heat still to come beside the heat, and nothing without it', () => {
+    renderSheet({ heatToCome: 5 });
+    expect(screen.getByTestId('heat-value')).toHaveTextContent(/^9$/);
+    const toCome = screen.getByRole('img', {
+      name: '5 heat still to come this turn',
+    });
+    expect(toCome).toHaveTextContent('+5');
+    expect(toCome.querySelector('[data-icon-name="flame"]')).not.toBeNull();
+
+    cleanup();
+    renderSheet();
+    expect(screen.queryByTestId('heat-to-come')).toBeNull();
   });
 
   it('lays armor, rear armor and structure out as one aligned table', () => {
