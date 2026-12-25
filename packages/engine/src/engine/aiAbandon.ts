@@ -70,6 +70,7 @@ function cannotMove(
       unitState: unit,
       unitPiloting: unit.piloting ?? 5,
       movementCapability: capability,
+      grid,
       optionalRules,
     });
     return impossibleReason !== undefined || targetNumber >= HOPELESS_ROLL;
@@ -83,6 +84,7 @@ function cannotMove(
       piloting: unit.piloting ?? 5,
       componentDamage: unit.componentDamage ?? DEFAULT_COMPONENT_DAMAGE,
       d6Roller: () => 1,
+      grid,
       optionalRules,
     }).targetNumber >= HOPELESS_ROLL
   );
