@@ -100,7 +100,7 @@ describe('CreateMatchForm', () => {
   });
 
   // First, because a drawing that has arrived is kept.
-  it('says when the map drawing did not arrive, and gets it on Retry', async () => {
+  it('says when the map drawing did not arrive, and gets it on Try Again', async () => {
     offline = true;
     renderForm({ mapRadius: 6 });
     openMapBoard();
@@ -108,7 +108,7 @@ describe('CreateMatchForm', () => {
       await screen.findByText('The map preview could not be loaded.'),
     ).toBeInTheDocument();
     offline = false;
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
     expect(await screen.findByText(/^Radius 6 /)).toBeInTheDocument();
   });
 

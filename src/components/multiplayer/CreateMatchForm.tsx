@@ -1,6 +1,3 @@
-import dynamic from 'next/dynamic';
-import { useState } from 'react';
-
 /**
  * What kind of battle it is. The units come on the next page, or in the lobby
  * with hidden information, so this form
@@ -9,13 +6,23 @@ import { useState } from 'react';
  * Sizes come from the layout table the server seats players by, and the
  * limits under a field from the values its control enforces.
  */
+import dynamic from 'next/dynamic';
+import { useState } from 'react';
+
 import type { IMatchDraft } from '@/lib/multiplayer/client/matchDraft';
 import type { TeamLayout } from '@/types/multiplayer/Lobby';
 
 import { BattleConditionsControls } from '@/components/gameplay/BattleConditionsControls';
 import { CoreRuleFolds } from '@/components/gameplay/CoreRuleFolds';
 import { MapBoardControl } from '@/components/gameplay/MapBoardControl';
-import { Button, Checkbox, Input, Notice, Select } from '@/components/ui';
+import {
+  Button,
+  Checkbox,
+  Input,
+  LoadingState,
+  Notice,
+  Select,
+} from '@/components/ui';
 import { Disclosure } from '@/components/ui/Disclosure';
 import { describeBattleConditions } from '@/constants/scenario/battleConditions';
 import {
@@ -54,7 +61,7 @@ import {
 } from './matchObjective';
 import { teamSize } from './teamSize';
 
-/** The map drawing brings the battle map's code, so it comes when it is seen. */
+/** The drawing brings the battle map and rules code, so it comes when opened. */
 const DeploymentZonePreview = dynamic(
   () =>
     import('@/components/gameplay/DeploymentZonePreview').then(
@@ -66,13 +73,15 @@ const DeploymentZonePreview = dynamic(
         <Notice
           action={
             <Button type="button" variant="secondary" onClick={retry}>
-              Retry
+              Try Again
             </Button>
           }
         >
           The map preview could not be loaded.
         </Notice>
-      ) : null,
+      ) : (
+        <LoadingState message="Loading map preview..." />
+      ),
   },
 );
 

@@ -3,11 +3,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { type IEncounter, EncounterStatus } from '@/types/encounter';
 import { logger } from '@/utils/logger';
 
-import {
-  findUnfinishedBattles,
-  type IFoundBattles,
-  type IUnfinishedBattle,
-  type IUnfinishedSearch,
+import type {
+  IFoundBattles,
+  IUnfinishedBattle,
+  IUnfinishedSearch,
 } from './unfinishedBattles';
 
 export interface IUnfinishedBattles {
@@ -34,8 +33,11 @@ export function useUnfinishedBattles({
       let next: IFoundBattles = { battles: [], incomplete: false };
       try {
         // A browser without storage has none.
-        if (only?.length !== 0 && typeof indexedDB !== 'undefined')
+        if (only?.length !== 0 && typeof indexedDB !== 'undefined') {
+          // It brings the campaign store, which the page can draw without.
+          const { findUnfinishedBattles } = await import('./unfinishedBattles');
           next = await findUnfinishedBattles({ limit, encounterIds: only });
+        }
       } catch (error) {
         logger.warn('Could not read the unfinished battles', error);
         next = { battles: [], incomplete: true };
