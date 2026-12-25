@@ -6,7 +6,6 @@ import {
   getFrogmanWaterPSRModifier,
   getMeleeSpecialistDamageBonus,
   getMountaineerRubblePSRModifier,
-  getEffectiveWounds,
   getHotDogHeatTargetNumberModifier,
   getSomeLikeItHotHeatPenaltyReduction,
 } from '../spaModifiers';
@@ -116,24 +115,6 @@ describe('spaModifiers', () => {
 
     it('returns 0 without the ability', () => {
       expect(getMeleeSpecialistDamageBonus([])).toBe(0);
-    });
-  });
-
-  describe('Pain Resistance', () => {
-    it('does not alter ranged to-hit wound penalties', () => {
-      expect(getEffectiveWounds(['pain-resistance'], 1)).toBe(1);
-    });
-
-    it('returns raw wound count for multiple wounds', () => {
-      expect(getEffectiveWounds(['pain-resistance'], 3)).toBe(3);
-    });
-
-    it('does not affect zero wounds', () => {
-      expect(getEffectiveWounds(['pain-resistance'], 0)).toBe(0);
-    });
-
-    it('returns raw wounds without the ability', () => {
-      expect(getEffectiveWounds([], 3)).toBe(3);
     });
   });
 

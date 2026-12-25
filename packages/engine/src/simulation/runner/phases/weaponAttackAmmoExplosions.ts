@@ -238,7 +238,6 @@ export function applyExplosion(
       sourceUnitId: unitId,
       phase,
       totalExplosionDamage: explosion.damage,
-      caseProtection,
       optionalRules: context.optionalRules,
       d6Roller,
     }).currentState;

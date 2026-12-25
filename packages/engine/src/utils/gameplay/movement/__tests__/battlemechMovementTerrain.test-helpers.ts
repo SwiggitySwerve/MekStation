@@ -1,5 +1,3 @@
-import type { UnitMovementType } from '@/utils/gameplay/movement/types';
-
 import {
   Facing,
   GameSide,
@@ -41,7 +39,6 @@ export type {
   IMovementCapability,
   IUnitGameState,
   IUnitPosition,
-  UnitMovementType,
 };
 
 export {

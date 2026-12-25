@@ -16,12 +16,10 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
+import { isRosterPilotPaid } from '@/lib/campaign/personnel/statusRules';
 import { unitPriceMultiplier } from '@/lib/finances/equipmentPrice';
 import { monthlyPeacetimeCosts } from '@/lib/finances/peacetimeCost';
-import {
-  isEligibleForSalary,
-  monthlySalary,
-} from '@/lib/finances/salaryService';
+import { monthlySalary } from '@/lib/finances/salaryService';
 import { unitSaleValue } from '@/lib/finances/unitSaleValue';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { ForceRole } from '@/types/campaign/enums/ForceRole';
@@ -127,7 +125,7 @@ function salaries(
   return entries
     .filter(
       (entry) =>
-        isEligibleForSalary(entry) &&
+        isRosterPilotPaid(entry) &&
         !(
           options.contractPayWithoutInfantry &&
           entry.primaryRole === CampaignPersonnelRole.SOLDIER

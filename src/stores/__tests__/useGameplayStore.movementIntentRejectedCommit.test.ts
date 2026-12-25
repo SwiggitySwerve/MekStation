@@ -137,7 +137,7 @@ function engineBackedSession(initial: IGameSession): InteractiveSession {
     getSession: () => current,
     getState: () => current.currentState,
     getGrid: () => GRID,
-    getAvailableActions: () => ({ validMoves: [], validTargets: [] }),
+    getAvailableActions: () => ({ validTargets: [] }),
   } as unknown as InteractiveSession;
 }
 

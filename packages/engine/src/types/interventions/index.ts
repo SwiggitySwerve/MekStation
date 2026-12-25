@@ -49,8 +49,6 @@ export type {
   IGmTimeCascadePublicEffect,
 } from './GmTimeCascadeInterventionTypes';
 
-export type { IGmUnitReloadInterventionCommandPayload } from './GmUnitReloadInterventionTypes';
-
 export type {
   GmAuthorityDecision,
   IGmAuthorityContext,

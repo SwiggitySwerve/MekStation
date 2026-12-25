@@ -31,6 +31,7 @@ import {
   baAmmoPool,
   getBAAmmoKgPerShot,
 } from './battleArmorMounts';
+import { MYOMER_BOOSTER } from './movement';
 import {
   type BAMountKind,
   type BAMountResolutionResult,
@@ -57,11 +58,6 @@ const AMMO_CATALOG_IDS = new Set<string>(
 // MiscType.java:673-683: BA Mechanical Jump Booster mass (tons) by weight class 0..4.
 const MECHANICAL_JUMP_BOOSTER_TONS = [0.05, 0.05, 0.1, 0.25, 0.5] as const;
 
-const BA_MYOMER_BOOSTER_ALIASES = new Set([
-  'clbamyomerbooster',
-  'clbamb',
-  'bamyomerbooster',
-]);
 const BA_DWP_ALIASES = new Set([
   'isdetachableweaponpack',
   'cldetachableweaponpack',
@@ -193,7 +189,7 @@ export function resolveBattleArmorMount(
       },
     };
   }
-  if (BA_MYOMER_BOOSTER_ALIASES.has(lowerName)) {
+  if (MYOMER_BOOSTER.has(lowerName)) {
     return {
       ok: true,
       mount: {

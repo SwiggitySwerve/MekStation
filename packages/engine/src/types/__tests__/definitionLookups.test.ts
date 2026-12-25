@@ -21,6 +21,7 @@ import {
   EngineType,
   ENGINE_DEFINITIONS,
   getEngineDefinition,
+  isFusionEngineType,
 } from '@/types/construction/EngineType';
 import {
   GyroType,
@@ -113,13 +114,13 @@ describe('Definition Lookups', () => {
         EngineType.XXL_CLAN,
         EngineType.COMPACT,
       ])('%s should be fusion', (type) => {
-        expect(getEngineDefinition(type)?.isFusion).toBe(true);
+        expect(isFusionEngineType(type)).toBe(true);
       });
 
       it.each([EngineType.ICE, EngineType.FUEL_CELL, EngineType.FISSION])(
         '%s should not be fusion',
         (type) => {
-          expect(getEngineDefinition(type)?.isFusion).toBe(false);
+          expect(isFusionEngineType(type)).toBe(false);
         },
       );
     });

@@ -15,7 +15,6 @@ import type {
 import { torsoStructureMirror } from '@/types/gameplay/CombatLocationHelpers';
 
 import {
-  attackResolutionRef,
   buildObjectiveMarkerAfter,
   findObjectiveMarker,
   gameFieldRef,
@@ -29,7 +28,6 @@ import {
   resolveActiveUnitId,
   unitFieldRef,
   unitRef,
-  validateAttackResolutionCorrection,
 } from './GmCombatInterventionPreview.helpers';
 
 export interface IGmCombatProjectedEffectResult {
@@ -55,14 +53,6 @@ export function buildGmCombatProjectedEffect(
     return buildTurnOrderEffect(correction, state, payload.publicSummary);
   }
 
-  if (correction.family === 'attack-resolution') {
-    return buildAttackResolutionEffect(
-      correction,
-      state,
-      payload.publicSummary,
-    );
-  }
-
   if (correction.family === 'objective-state') {
     return buildObjectiveStateEffect(correction, state, payload.publicSummary);
   }
@@ -77,6 +67,12 @@ export function buildGmCombatProjectedEffect(
   }
 
   switch (correction.family) {
+    case 'attack-resolution':
+      return buildAttackResolutionEffect(
+        correction,
+        unit,
+        payload.publicSummary,
+      );
     case 'reposition-facing':
       return buildRepositionFacingEffect(
         correction,
@@ -394,61 +390,30 @@ function buildLifecycleEffect(
 
 function buildAttackResolutionEffect(
   correction: IGmCombatAttackResolutionCorrection,
-  state: IGmCombatInterventionState,
+  unit: IGmCombatInterventionUnitState,
   summaryOverride?: string,
 ): IGmCombatProjectedEffectResult | IGmCombatProjectedEffectFailure {
-  const invalidReason = validateAttackResolutionCorrection(correction);
-  if (invalidReason) {
+  if (correction.changes.length === 0) {
     return {
       code: 'combat-attack-resolution-invalid',
-      reason: invalidReason,
-      affectedRefs: [gameFieldRef(state.gameId, 'attack-resolution')],
+      reason: 'Choose an attack of this turn and change what it did.',
+      affectedRefs: [unitRef(unit.id)],
     };
   }
-
-  if (!state.units[correction.attackerId]) {
-    return {
-      code: 'combat-attack-attacker-not-found',
-      reason: 'The attacker is not in this battle.',
-      affectedRefs: [unitRef(correction.attackerId)],
-    };
-  }
-
-  if (!state.units[correction.targetId]) {
-    return {
-      code: 'combat-attack-target-not-found',
-      reason: 'The target is not in this battle.',
-      affectedRefs: [unitRef(correction.targetId)],
-    };
-  }
-
-  const before = state.attackResolutionCorrections?.[correction.attackId];
+  const { armor, structure } = unit;
   const after = {
-    attackId: correction.attackId,
-    attackerId: correction.attackerId,
-    targetId: correction.targetId,
-    weaponId: correction.weaponId,
-    roll: correction.roll,
-    toHitNumber: correction.toHitNumber,
-    hit: correction.hit,
-    location: correction.location,
-    damage: correction.damage,
-    heat: correction.heat,
-    attackerArc: correction.attackerArc,
-    ammoBinId: correction.ammoBinId,
-    rolls: correction.rolls,
-    relatedEventIds: correction.relatedEventIds,
-    supersededEventIds: correction.supersededEventIds,
+    armor: { ...armor },
+    structure: { ...structure },
   };
-  const changedStateRefs = [
-    gameRef(state.gameId),
-    attackResolutionRef(correction.attackId),
-    unitRef(correction.attackerId),
-    unitRef(correction.targetId),
-  ];
-  const summary =
-    summaryOverride ??
-    `Attack ${correction.attackId} result corrected by the GM.`;
+  for (const change of correction.changes) {
+    after.armor[change.location] = change.armor;
+    Object.assign(
+      after.structure,
+      withTorsoMirrors({ [change.location]: change.structure }),
+    );
+  }
+  const changedStateRefs = [unitRef(unit.id), unitFieldRef(unit.id, 'damage')];
+  const summary = summaryOverride ?? 'An attack was corrected by the GM.';
 
   return {
     summary,
@@ -456,8 +421,9 @@ function buildAttackResolutionEffect(
     effect: {
       type: 'gm.combat.attack_resolution_corrected',
       family: 'attack-resolution',
-      attackId: correction.attackId,
-      before,
+      unitId: unit.id,
+      attackSequence: correction.attackSequence,
+      before: { armor, structure },
       after,
       changedStateRefs,
       publicSummary: summary,

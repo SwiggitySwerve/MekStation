@@ -8,7 +8,7 @@
 import {
   type BlkExportService,
   getBlkExportService,
-} from '@/services/conversion/BlkExportService';
+} from '@/services/conversion/BlkExportServiceCore';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 

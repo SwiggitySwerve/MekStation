@@ -32,8 +32,7 @@ interface PhysicalAttackCommitArgs {
   physicalAttackPlan: IPhysicalAttackPlan;
   interactiveSession: ICommitPhysicalAttackArgs['interactiveSession'] | null;
   attackerTonnage: number;
-  /** Omitted: the commit store's stand-in applies. */
-  targetTonnage?: number;
+  targetTonnage: number;
   attackerWeapons?: ICommitPhysicalAttackArgs['attackerWeapons'];
   commitPhysicalAttack: (
     args: ICommitPhysicalAttackArgs,

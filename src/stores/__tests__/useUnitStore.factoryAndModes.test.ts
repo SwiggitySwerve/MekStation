@@ -18,7 +18,6 @@ import {
 import { TechBase } from '@/types/enums/TechBase';
 import {
   createDefaultUnitState,
-  generateUnitId,
   CreateUnitOptions,
 } from '@/unit-editor/unitState';
 
@@ -40,18 +39,6 @@ describe('Unit Store', () => {
 
   afterEach(() => {
     mockStorage.cleanup();
-  });
-
-  // ===========================================================================
-  // generateUnitId Tests
-  // ===========================================================================
-  describe('generateUnitId()', () => {
-    it('should generate unique IDs', () => {
-      const id1 = generateUnitId();
-      const id2 = generateUnitId();
-
-      expect(id1).not.toBe(id2);
-    });
   });
 
   // ===========================================================================

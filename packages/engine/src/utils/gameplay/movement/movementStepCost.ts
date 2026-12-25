@@ -1,4 +1,8 @@
-import type { IHexCoordinate, IHexGrid } from '@/types/gameplay';
+import type {
+  IHexCoordinate,
+  IHexGrid,
+  MovementTravelMode,
+} from '@/types/gameplay';
 
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { hasSPA } from '@/utils/gameplay/spaModifiers/canonicalize';
@@ -6,7 +10,6 @@ import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 import { getTerrainFeatureMovementCostModifier } from '@/utils/gameplay/terrainMovementCost';
 
 import type { IMovementCostContext } from './costContext';
-import type { UnitMovementType } from './types';
 
 import { getHex } from '../hexGrid';
 import { BACKWARD_LEVEL_BLOCKED, levelsBetween } from './backwardMove';
@@ -100,7 +103,7 @@ export function summarizeMovementTerrain(
 }
 
 export function movementTerrainEntryBlockedReason(input: {
-  readonly movementType: UnitMovementType;
+  readonly movementType: MovementTravelMode;
   readonly terrain: IMovementTerrainSummary;
   readonly elevation: number;
   readonly context: IMovementCostContext;
@@ -151,7 +154,7 @@ export function movementTerrainEntryBlockedReason(input: {
  * 3307-3374). Every unit moves with care here, as MegaMek's default does.
  */
 export function poorVisibilityMovementCost(
-  movementType: UnitMovementType,
+  movementType: MovementTravelMode,
   context: IMovementCostContext,
 ): number {
   const conditions = context.environmentalConditions;
@@ -177,7 +180,7 @@ export function poorVisibilityMovementCost(
 }
 
 export function waterTerrainBlockedReason(input: {
-  readonly movementType: UnitMovementType;
+  readonly movementType: MovementTravelMode;
   readonly terrain: IMovementTerrainSummary;
   readonly context: IMovementCostContext;
 }): string | undefined {
@@ -196,7 +199,7 @@ export function waterTerrainBlockedReason(input: {
 
 export function terrainFeatureMovementCost(input: {
   readonly terrainFeatures: readonly TerrainFeature[];
-  readonly movementType: UnitMovementType;
+  readonly movementType: MovementTravelMode;
   readonly context: IMovementCostContext;
 }): number {
   return input.terrainFeatures.reduce((total, feature) => {
@@ -221,7 +224,7 @@ export function terrainFeatureMovementCost(input: {
  */
 function pilotTerrainRelief(
   terrain: TerrainType,
-  movementType: UnitMovementType,
+  movementType: MovementTravelMode,
   context: IMovementCostContext,
 ): number {
   const abilities = context.pilotAbilities ?? [];
@@ -272,7 +275,7 @@ interface IMovementElevationStepCostInput {
   readonly toCoord: IHexCoordinate;
   readonly toElevation: number;
   readonly terrainFeatures: readonly TerrainFeature[];
-  readonly movementType: UnitMovementType;
+  readonly movementType: MovementTravelMode;
   readonly hasPavementSurfaceFeature: boolean;
   readonly context: IMovementCostContext;
   readonly result: IMutableMovementElevationStepCost;
@@ -373,7 +376,7 @@ export function movementElevationStepCost(
 }
 
 function movementElevationCost(
-  movementType: UnitMovementType,
+  movementType: MovementTravelMode,
   context: IMovementCostContext,
   elevationDelta: number,
   result: IMutableMovementElevationStepCost,
@@ -410,7 +413,7 @@ function movementElevationCost(
 }
 
 function elevationCostMultiplier(
-  movementType: UnitMovementType,
+  movementType: MovementTravelMode,
   context: IMovementCostContext,
 ): number {
   if (
@@ -447,7 +450,7 @@ function hasFrogmanWaterMovement(context: IMovementCostContext): boolean {
   );
 }
 
-function isBattleMechGroundMovement(movementType: UnitMovementType): boolean {
+function isBattleMechGroundMovement(movementType: MovementTravelMode): boolean {
   return movementType === 'walk' || movementType === 'run';
 }
 

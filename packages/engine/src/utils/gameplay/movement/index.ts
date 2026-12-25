@@ -1,5 +1,3 @@
-export type { UnitMovementType } from './types';
-
 export {
   applyActiveMPBoosters,
   applyJumpJetCriticalDamage,

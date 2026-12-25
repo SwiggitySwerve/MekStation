@@ -11,6 +11,7 @@ import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
 import { Era } from '@/types/temporal/Era';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+import { createCalculatedEquipment } from '@/unit-editor/unitEquipmentAddition';
 import { getEquipmentPayloadWeight } from '@/utils/equipment/equipmentWeightAccounting';
 import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
 
@@ -101,6 +102,47 @@ it.each([
     }
   },
 );
+
+// MiscType.java:724-730 (48fcb2f64), on a 55-ton 'Mech.
+it.each([
+  ['droneoperatingsystem', 6],
+  ['boobytrap', 5.5],
+])('a placed %s keeps its weight after saving', (id, expected) => {
+  const doc = JSON.parse(
+    readFileSync(
+      join(
+        process.cwd(),
+        'public/data/units/battlemechs/1-age-of-war/standard/Shadow Hawk SHD-2H.json',
+      ),
+      'utf8',
+    ),
+  );
+  const loader = new UnitLoaderService();
+  const state = loader.mapToUnitState(parseUnit(doc), true);
+  const item = getEquipmentLookupService().getById(id);
+  if (!item) throw new Error('Missing ' + id);
+  const saved = serializeCustomUnitState(
+    {
+      ...state,
+      equipment: [
+        ...state.equipment,
+        {
+          ...createCalculatedEquipment(item, 'added', state),
+          location: MechLocation.LEFT_TORSO,
+          slots: [11],
+        },
+      ],
+    },
+    { id: 'x', chassis: 'A', variant: 'B', era: Era.DARK_AGE },
+  );
+  const reopened = loader.mapToUnitState(
+    parseUnit(JSON.parse(JSON.stringify(saved))),
+    false,
+  );
+  expect(
+    reopened.equipment.find((mount) => mount.equipmentId === id)?.weight,
+  ).toBe(expected);
+});
 
 const { LEFT_ARM, RIGHT_ARM } = MechLocation;
 function cells(location: MechLocation, ...tokens: string[]) {

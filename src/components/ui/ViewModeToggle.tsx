@@ -40,7 +40,7 @@ function ViewModeButton({
       onClick={onClick}
       aria-label={`Switch to ${label} view`}
       aria-pressed={isActive}
-      className={`rounded p-2 transition-all duration-150 ${
+      className={`flex items-center justify-center rounded p-2 transition-all duration-150 pointer-coarse:min-h-11 pointer-coarse:min-w-11 ${
         isActive
           ? 'bg-accent/20 text-accent border-accent/30 border'
           : 'text-text-theme-secondary hover:text-text-theme-primary hover:bg-surface-raised/50 border border-transparent'

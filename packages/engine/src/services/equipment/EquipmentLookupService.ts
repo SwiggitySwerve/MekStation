@@ -20,6 +20,7 @@ import {
 } from '@/types/equipment';
 import { MiscEquipmentCategory } from '@/types/equipment/MiscEquipmentTypes';
 import { retiredEquipment } from '@/utils/construction/equipmentBV/sourceLookupAliases';
+import { isBattleArmorRound } from '@/utils/equipment/ammunitionCompatibility';
 import { weaponCategoryToEquipmentCategory } from '@/utils/equipment/categoryRegistry';
 import {
   getAllAmmunition as getAllAmmunitionFallback,
@@ -57,6 +58,13 @@ function groupById(
     else byId.set(item.id, [item]);
   }
   return byId;
+}
+
+/** A battle armor bin holds single shots; every other bin is sold by the ton. */
+function ammunitionBinTons(ammo: IAmmunition): number {
+  return isBattleArmorRound(ammo) && ammo.kgPerShot !== undefined
+    ? (ammo.kgPerShot * ammo.shotsPerTon) / 1000
+    : ammo.weight;
 }
 
 /**
@@ -217,7 +225,7 @@ export class EquipmentLookupService {
         techBase: ammo.techBase,
         sharedTechBase: ammo.sharedTechBase,
         rulesLevel: ammo.rulesLevel,
-        weight: ammo.weight,
+        weight: ammunitionBinTons(ammo),
         criticalSlots: ammo.criticalSlots,
         costCBills: ammo.costPerTon,
         compatibleWeaponIds: ammo.compatibleWeaponIds,
