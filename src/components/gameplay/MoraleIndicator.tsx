@@ -7,7 +7,7 @@
  * ordinal scale (`ROUTED` … `OVERWHELMING`).
  *
  * This shows IN-BATTLE morale only — it is independent of campaign-layer
- * `Contract Morale Tracking` (design D3).
+ * contract morale tracking.
  */
 
 import React from 'react';

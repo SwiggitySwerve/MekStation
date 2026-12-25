@@ -90,6 +90,10 @@ interface ICoopMissionLaunchSurfaceProps {
   readonly nobodyCanFight: boolean;
   /** Changes when the shared rules should be read again. */
   readonly rulesPrompts?: number;
+  /** For a guest: what became of the mission's last launch, if anything. */
+  readonly battleNotice?: React.ReactNode;
+  /** For a guest: the mission is launched, so there is nothing to wait for. */
+  readonly battleOpen: boolean;
 }
 
 /** Where to go when the air of a battle leaves nobody to send. */
@@ -271,6 +275,8 @@ export function CoopMissionLaunchSurface({
   airBarsForce,
   nobodyCanFight,
   rulesPrompts,
+  battleNotice,
+  battleOpen,
 }: ICoopMissionLaunchSurfaceProps): React.ReactElement {
   const { allChosen, canLaunch, noDeploy, tooManyDeploy } = readiness;
   const sessionId = getCoopMatchId(loadedCampaign.coopSession);
@@ -384,7 +390,8 @@ export function CoopMissionLaunchSurface({
 
         <Notice data-testid="coop-launch-error">{launchError}</Notice>
 
-        {guest ? (
+        {battleNotice}
+        {guest && !battleOpen ? (
           <p className="text-text-theme-secondary text-sm">
             The host starts this mission.
           </p>
@@ -394,27 +401,29 @@ export function CoopMissionLaunchSurface({
             The campaign clock is advancing.
           </p>
         ) : null}
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <Button
-            variant="primary"
-            data-testid={guest ? 'coop-join-mission' : 'coop-launch-mission'}
-            disabled={disabled}
-            isLoading={isLaunching}
-            aria-busy={isLaunching}
-            onClick={onLaunch}
-          >
-            {isLaunching
-              ? guest
-                ? 'Joining Mission...'
-                : 'Launching Mission...'
-              : guest
-                ? 'Join Mission'
-                : 'Launch Mission'}
-          </Button>
-          {!guest && (
-            <SettleCoopBattleButton disabled={disabled} onSettle={onSettle} />
-          )}
-        </div>
+        {!battleOpen && (
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <Button
+              variant="primary"
+              data-testid={guest ? 'coop-join-mission' : 'coop-launch-mission'}
+              disabled={disabled}
+              isLoading={isLaunching}
+              aria-busy={isLaunching}
+              onClick={onLaunch}
+            >
+              {isLaunching
+                ? guest
+                  ? 'Joining Mission...'
+                  : 'Launching Mission...'
+                : guest
+                  ? 'Join Mission'
+                  : 'Launch Mission'}
+            </Button>
+            {!guest && (
+              <SettleCoopBattleButton disabled={disabled} onSettle={onSettle} />
+            )}
+          </div>
+        )}
       </div>
       <CampaignAvailabilityFooter
         campaignId={loadedCampaign.id}

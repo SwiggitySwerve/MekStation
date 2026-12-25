@@ -71,7 +71,7 @@ test('the four packages split the unit tests, each file to its own package', () 
   assert.deepEqual(seen.sort(), all.sort());
 });
 
-// The play tests take under a minute, so they are a step of the suites job.
+// The play tests take under two minutes, so they are a step of the suites job.
 const PACKAGE_JOBS = TEST_PACKAGES.filter((name) => name !== 'play');
 
 test('each package but play has a job whose gate, name, matrix and Jest shard agree', () => {

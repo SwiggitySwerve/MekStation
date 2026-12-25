@@ -142,6 +142,21 @@ export function reviewedUnitNames(
   );
 }
 
+/** The roster's name for each unit's pilot; units without one are left out. */
+export function reviewedPilotNames(
+  outcome: ICombatOutcome,
+  roster: readonly ICampaignRosterEntry[],
+): Readonly<Record<string, string>> {
+  return Object.fromEntries(
+    outcome.unitDeltas.flatMap(({ unitId, pilotRef }) => {
+      const pilot = roster.find(
+        ({ pilotId }) => pilotId === (pilotRef ?? unitId),
+      );
+      return pilot ? [[unitId, pilot.pilotName]] : [];
+    }),
+  );
+}
+
 /**
  * The crews of several people in this battle, by the unit's id in it. Once
  * `applied`, the roster already has the battle's kills. A battle from before

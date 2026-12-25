@@ -74,8 +74,7 @@ export const BattleArmorToken = React.memo(function BattleArmorToken({
 }: BattleArmorTokenProps): React.ReactElement {
   const isDestroyed = token.isDestroyed || eventState.destroyed;
   // trooperCount is wired from IBattleArmorCombatState surviving troopers
-  // via the unitStateToToken adapter (per `wire-combat-behavior-dispatch`,
-  // Council #1 PR7).
+  // via the unitStateToToken adapter.
   const count = Math.max(1, Math.min(6, token.trooperCount));
   const positions = trooperPositions(count);
 
@@ -125,7 +124,7 @@ export const BattleArmorToken = React.memo(function BattleArmorToken({
 
   return (
     <>
-      {/* Selection ring — smaller radius than mech ring (spec §Selection Scaling) */}
+      {/* Selection ring — smaller radius than mech ring */}
       <circle
         r={BA_RING_RADIUS}
         fill="none"

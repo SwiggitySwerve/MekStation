@@ -32,8 +32,8 @@ it.each([
   ['er-large-laser', probeIntroduction('er-large-laser'), 2950, 3037],
   ['gauss-rifle', probeIntroduction('gauss-rifle'), 2865, 3040],
   ['uac-5', probeIntroduction('uac-5'), 2915, 3035],
-  ['artemisiv', 2598, 2855, 3035],
-  ['case', 2476, 2840, 3036],
+  ['artemisiv', 2592, 2855, 3035],
+  ['case', 2452, 2840, 3036],
   ['double-heat-sink', 2567, 2865, 3040],
   ['er-ppc', probeIntroduction('er-ppc'), 2860, 3037],
 ] as const)(

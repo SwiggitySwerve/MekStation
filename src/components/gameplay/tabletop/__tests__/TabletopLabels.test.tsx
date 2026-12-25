@@ -237,6 +237,27 @@ describe('TabletopLabels', () => {
     }
   });
 
+  it('marks and speaks the unit the computer plays, and no other', () => {
+    const { container } = renderLabels([
+      mech({ unitId: 'own' }),
+      mech({
+        unitId: 'ally',
+        name: 'Griffin GRF-1N',
+        playedBy: 'computer',
+        position: { q: 4, r: 0 },
+      }),
+    ]);
+    expect(
+      screen.getByRole('img', {
+        name: /^Griffin GRF-1N, allied, played by the computer, facing north$/,
+      }),
+    ).toHaveTextContent('Griffin (AI)');
+    expect(
+      screen.getByRole('img', { name: /^Wasp WSP-1A, allied, facing north$/ }),
+    ).toBeTruthy();
+    expect(container.textContent?.match(/\(AI\)/g)).toHaveLength(1);
+  });
+
   const renderFromSeat = (viewerSide: GameSide | null) =>
     render(
       <svg>

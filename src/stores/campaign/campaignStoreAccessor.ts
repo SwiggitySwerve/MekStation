@@ -138,3 +138,13 @@ export function installProjectedServerCampaign<
     store.setState({ campaign } as Partial<S>),
   );
 }
+
+/** Installs the open campaign with the waiting results the server has. */
+export function installWaitingResults(campaign: ICampaign): void {
+  const store = getCampaignStoreForRoster();
+  if (!store) return;
+  const { pendingBattleOutcomes } = campaign;
+  duringServerInstall(store, campaign, () =>
+    store.setState({ campaign, pendingBattleOutcomes }),
+  );
+}

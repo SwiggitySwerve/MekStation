@@ -48,7 +48,7 @@ export interface IFactionData {
 }
 
 /** Owners that are no faction (FactionHints.isEmptyFaction). */
-const NO_FACTION = ['ABN', 'UND', 'NONE'];
+export const NO_FACTION: readonly string[] = ['ABN', 'UND', 'NONE'];
 /** The Republic is shut away in these days (MHQConstants.java:603-604). */
 const FORTRESS_REPUBLIC = { from: 31351101, to: 31490101 };
 

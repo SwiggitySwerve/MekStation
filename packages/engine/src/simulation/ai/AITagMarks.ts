@@ -12,7 +12,7 @@ import type {
 } from '@/types/gameplay';
 
 import { GameEventType } from '@/types/gameplay';
-import { hasHomingRounds } from '@/utils/gameplay/artillery/homing';
+import { hasHomingRounds } from '@/utils/gameplay/artillery/rounds';
 import { incomingShells } from '@/utils/gameplay/artilleryFlight';
 import {
   isMarkedFor,
