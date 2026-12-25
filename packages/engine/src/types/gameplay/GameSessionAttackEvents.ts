@@ -601,6 +601,11 @@ export type IPSRTriggeredPayload = {
   readonly fallDrop?: IFallDrop;
   /** Depth of the water entered, which Frogman reads. */
   readonly terrainLevel?: number;
+  /**
+   * The leg an actuator hit was in, written only when the battle asks for one
+   * roll per leg and phase (`coreRules.ts`).
+   */
+  readonly actuatorLeg?: import('./CombatLocationTypes').CombatLocation;
 } & IPSRTriggerTarget;
 
 export type IPSRResolutionTarget =

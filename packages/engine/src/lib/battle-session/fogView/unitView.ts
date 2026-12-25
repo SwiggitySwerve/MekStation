@@ -200,6 +200,7 @@ const STATE_FIELDS = {
   designatedUnitType: 'exact',
   pilotingWeather: 'exact',
   coreLegDamage: 'exact',
+  coreLeglessImmobile: 'exact',
   gravity: 'exact',
   airConditions: 'exact',
   cowlDamage: 'exact',

@@ -10,7 +10,10 @@ import {
   CORE_ARTILLERY,
   CORE_IMMOBILE_CHARGE,
   CORE_LEG_DAMAGE,
+  CORE_LEG_ROLLS,
+  CORE_LEGLESS_IMMOBILE,
   CORE_SEATBELT,
+  CORE_STANDING_UP,
   CORE_WATER,
 } from '@/utils/gameplay/coreRules';
 import { GHOST_TARGETS } from '@/utils/gameplay/electronicWarfare/ghostTargets';
@@ -98,6 +101,27 @@ export const EASIER_ARTILLERY: IBattleSetupRule = {
     'Artillery fired at more than 17 hexes gets +4 to hit instead of +7, the same as at shorter range.',
 };
 
+export const EASIER_STANDING: IBattleSetupRule = {
+  id: CORE_STANDING_UP,
+  label: 'Easier Standing Up',
+  description:
+    "A 'Mech that tries to stand up gets -1 on its piloting roll, which makes the roll easier.",
+};
+
+export const ONE_ROLL_PER_LEG: IBattleSetupRule = {
+  id: CORE_LEG_ROLLS,
+  label: 'One Roll for Each Damaged Leg',
+  description:
+    'Several actuator hits in one leg in the same phase call for one piloting roll, the hardest of them, instead of one for each hit.',
+};
+
+export const LEGLESS_IMMOBILE: IBattleSetupRule = {
+  id: CORE_LEGLESS_IMMOBILE,
+  label: "'Mechs Without Legs Are Immobile",
+  description:
+    "A 'Mech that lost two legs, or all four of four, counts as an immobile target, which is easier to hit.",
+};
+
 export const BACKWARDS_BETWEEN_LEVELS: IBattleSetupRule = {
   id: WALK_BACKWARDS_LEVELS,
   label: 'Walk Backwards Between Levels',
@@ -133,6 +157,9 @@ export const CORE_RULES: readonly IBattleSetupRule[] = [
   SIMPLER_SEATBELT,
   EASIER_WATER,
   EASIER_ARTILLERY,
+  EASIER_STANDING,
+  ONE_ROLL_PER_LEG,
+  LEGLESS_IMMOBILE,
   BACKWARDS_BETWEEN_LEVELS,
   PRONE_ONE_ARM,
   ECM_ENDS_ONLY,

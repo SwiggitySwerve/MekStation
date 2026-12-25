@@ -138,6 +138,7 @@ export function emitCriticalEvents<Log extends ICombatLog>(
           basePilotingSkill: skillsInBattle(currentSession, payload.unitId)
             .piloting,
           reasonCode: payload.reasonCode,
+          actuatorLeg: payload.actuatorLeg,
         }),
       );
       continue;

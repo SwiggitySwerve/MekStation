@@ -236,6 +236,11 @@ export type IPendingPSR = {
    * or water. Without it the unit falls where it stands.
    */
   readonly fallDrop?: IFallDrop;
+  /**
+   * The leg an actuator hit was in, written only when the battle asks for one
+   * roll per leg and phase (`coreRules.ts`).
+   */
+  readonly actuatorLeg?: CombatLocation;
 } & IPSRTriggerTarget;
 
 /**
@@ -822,6 +827,8 @@ export interface IUnitGameState {
   >;
   /** Set only when the battle plays the Core leg damage house rule. */
   readonly coreLegDamage?: true;
+  /** Set only when the battle plays the Core rule for 'Mechs without legs. */
+  readonly coreLeglessImmobile?: true;
   /** The battle's gravity, unless it is 1 G. */
   readonly gravity?: number;
   /** The battle's air, wind and temperature, unless all are ordinary. */

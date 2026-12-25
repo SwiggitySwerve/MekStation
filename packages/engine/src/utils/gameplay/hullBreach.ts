@@ -215,6 +215,7 @@ function breach(
           location,
           unit.componentDamage ?? buildDefaultComponentDamageState(),
           psrs,
+          { optionalRules: session.config.optionalRules },
         );
     }
   }

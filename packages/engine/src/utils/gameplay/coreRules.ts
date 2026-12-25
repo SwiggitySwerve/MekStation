@@ -8,6 +8,9 @@ export const CORE_IMMOBILE_CHARGE = 'core_immobile_charge';
 export const CORE_SEATBELT = 'core_seatbelt';
 export const CORE_WATER = 'core_water';
 export const CORE_ARTILLERY = 'core_artillery';
+export const CORE_STANDING_UP = 'core_standing_up';
+export const CORE_LEG_ROLLS = 'core_leg_rolls';
+export const CORE_LEGLESS_IMMOBILE = 'core_legless_immobile';
 
 /** Whether a destroyed hip costs 1 MP and a 'Mech short a leg can still run. */
 export function usesCoreLegDamage(
@@ -35,6 +38,27 @@ export function usesCoreArtillery(
   optionalRules: readonly string[] | undefined,
 ): boolean {
   return optionalRules?.includes(CORE_ARTILLERY) ?? false;
+}
+
+/** Whether a try to stand up gets -1 to its piloting roll. */
+export function usesCoreStandingUp(
+  optionalRules: readonly string[] | undefined,
+): boolean {
+  return optionalRules?.includes(CORE_STANDING_UP) ?? false;
+}
+
+/** Whether actuator hits call for one piloting roll per leg and phase. */
+export function usesCoreLegRolls(
+  optionalRules: readonly string[] | undefined,
+): boolean {
+  return optionalRules?.includes(CORE_LEG_ROLLS) ?? false;
+}
+
+/** Whether a 'Mech with too few legs left to move is an immobile target. */
+export function usesCoreLeglessImmobile(
+  optionalRules: readonly string[] | undefined,
+): boolean {
+  return optionalRules?.includes(CORE_LEGLESS_IMMOBILE) ?? false;
 }
 
 /** Whether the Core water rules apply. */

@@ -16,7 +16,10 @@ import {
   CORE_ARTILLERY,
   CORE_IMMOBILE_CHARGE,
   CORE_LEG_DAMAGE,
+  CORE_LEG_ROLLS,
+  CORE_LEGLESS_IMMOBILE,
   CORE_SEATBELT,
+  CORE_STANDING_UP,
   CORE_WATER,
 } from '../coreRules';
 import { GHOST_TARGETS } from '../electronicWarfare/ghostTargets';
@@ -49,6 +52,9 @@ const RULE_OF_OPTION = {
   coreSeatbelt: CORE_SEATBELT,
   coreWater: CORE_WATER,
   coreArtillery: CORE_ARTILLERY,
+  coreStandingUp: CORE_STANDING_UP,
+  coreLegRolls: CORE_LEG_ROLLS,
+  coreLeglessImmobile: CORE_LEGLESS_IMMOBILE,
   walkBackwardsLevels: WALK_BACKWARDS_LEVELS,
   tacopsSprint: TACOPS_SPRINT,
   proneFireWithOneArm: PRONE_FIRE_ONE_ARM,

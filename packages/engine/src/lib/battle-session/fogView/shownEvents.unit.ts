@@ -178,6 +178,7 @@ export const UNIT_RULES = {
       reasonCode: 'exact',
       fallDrop: 'exact',
       terrainLevel: 'exact',
+      actuatorLeg: 'exact',
       fixedTargetNumber: 'exact',
       automaticFailure: 'exact',
       noGround: 'exact',
