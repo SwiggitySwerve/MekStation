@@ -33,7 +33,7 @@
  *          second refit for a unit with `REFIT_ALREADY_OPEN`
  *          (`savedRefitRefusal`), and one whose money
  *          does not follow from the stored record with `MONEY_MISMATCH`
- *          (`savedMoneyRefusal`). A host save that moves the date is the
+ *          (`savedMoneyRefusal`, and `savedRefitCheck` for refits). A host save that moves the date is the
  *          day advance (`liveDayAdvance`): it is refused `403` with code
  *          `CAMPAIGN_NOT_CONVERGED` while a guest is behind and
  *          `SYSTEM_CLOSED` for a jump into a closed system. Training paid for in the save takes the
@@ -84,6 +84,7 @@ import { saveOrdinaryCampaign } from '@/lib/campaign/authority/newCampaignRules'
 import { resolveCampaignAuthorityFromStores } from '@/lib/campaign/authority/resolveCampaignAuthorityFromStores';
 import { savedMoneyRefusal } from '@/lib/campaign/finances/savedMoneyRefusal';
 import { savedRefitRefusal } from '@/lib/campaign/refit/refitPipeline';
+import { savedRefitCheck } from '@/lib/campaign/refit/savedRefitCheck';
 import { SOLO_CAMPAIGN_CODE } from '@/lib/campaign/soloRoutes';
 import { isCampaignJournalAuthorityEnabled } from '@/lib/campaign/sync/campaignJournalAuthorityEnabled';
 import { EXPECTED_HEAD_RESYNC_ACTION } from '@/lib/events/journal/EventHistoryExpectedHead';
@@ -97,6 +98,7 @@ import {
 } from '@/services/campaignPersistence/CampaignPersistenceService';
 import { CampaignAssignmentError } from '@/services/campaignPersistence/captureAssignedConstructions';
 import { findSoloWorkspace } from '@/services/campaignPersistence/SoloWorkspaceStore';
+import { storedRefitWork } from '@/services/campaignPersistence/storedRefitWork';
 import { storedSalePrice } from '@/services/campaignPersistence/storedSalePrice';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import {
@@ -517,6 +519,13 @@ export default async function handler(
         });
       if (moneyRefusal) {
         refuseMoney(moneyRefusal);
+        return;
+      }
+      const refitClaimRefusal =
+        base &&
+        (await savedRefitCheck(id, base, body.envelope.body, storedRefitWork));
+      if (refitClaimRefusal) {
+        refuseMoney(refitClaimRefusal);
         return;
       }
 

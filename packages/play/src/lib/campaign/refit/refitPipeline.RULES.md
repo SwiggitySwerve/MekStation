@@ -43,8 +43,9 @@ use its predicates instead of repeating status classifications.
   The refit bar, the editor's issue list and the order read the same answer.
   In a campaign refit it takes the place of the editor's check against the
   design's own year (`BattleMechIntroductionYear`), so with the campaign's year
-  limit off no year is asked about. A running order is not asked again. The server has no refit
-  admission check.
+  limit off no year is asked about. A running order is not asked again. The server does not ask it
+  either; it checks the work and the price
+  ([what it checks](../finances/savedMoneyRefusal.RULES.md)).
 - Old saves may contain duplicate open orders. Reads and serialization
   preserve every order. The day processor pauses all orders for that unit,
   reports a warning and continues unrelated units. Explicit cancellation
