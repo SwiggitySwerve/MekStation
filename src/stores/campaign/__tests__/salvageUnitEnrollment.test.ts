@@ -248,6 +248,26 @@ it('orders repairs for a wreck, with everything its lost locations held', async 
           right_arm: 0,
         },
         destroyedLocations: ['right_torso', 'right_arm'],
+        // An arm blown off is hit in every slot; its shoulder is no part.
+        destroyedComponents: [
+          {
+            location: 'right_arm',
+            slot: 0,
+            componentType: 'actuator',
+            name: 'Shoulder',
+            destroyedAt: original.destroyedFromBattle,
+            hits: [
+              {
+                location: 'right_arm',
+                slotIndex: 0,
+                componentType: 'actuator',
+                componentName: 'Shoulder',
+                effect: 'Actuator destroyed',
+                destroyed: true,
+              },
+            ],
+          },
+        ],
       },
     },
   };
