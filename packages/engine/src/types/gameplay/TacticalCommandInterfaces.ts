@@ -40,7 +40,7 @@
 import type {
   IPhysicalAttackOption,
   PhysicalAttackInvalidReason,
-  PhysicalAttackLimb,
+  PhysicalOrderLimb,
   PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks/types';
 
@@ -370,7 +370,7 @@ export interface IPhysicalAttackCommandPreview {
   readonly targetUnitId: string;
   readonly attackType: PhysicalAttackType;
   /** Selected limb for punch/kick rows and limb-specific restrictions. */
-  readonly limb?: PhysicalAttackLimb | null;
+  readonly limb?: PhysicalOrderLimb | null;
   /** True when the physical-attack projection says this row can commit. */
   readonly attackable: boolean;
   readonly toHit: number | null;

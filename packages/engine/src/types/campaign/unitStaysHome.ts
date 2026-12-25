@@ -19,7 +19,7 @@
  * - an aircraft's safe thrust, by 2 for each engine hit, or by 1 on a small
  *   craft (Aero.java:477-481).
  * Limits saved without the value are not judged by it. A small craft takes six
- * engine hits (SmallCraft.java:809), but a battle here destroys it at three.
+ * engine hits (SmallCraft.java:809).
  * ProtoMechs (torso gone in MekHQ) cannot fight in a campaign, so they have no
  * record.
  *
@@ -63,7 +63,7 @@ const isSystem = (
 const STRUCTURAL_INTEGRITY = 'si';
 
 /** A vehicle can lose these and still be functional (VehicleLocations.java). */
-const TURRETS_AND_ROTOR: ReadonlySet<string> = new Set([
+export const TURRETS_AND_ROTOR: ReadonlySet<string> = new Set([
   VehicleLocation.TURRET,
   VehicleLocation.TURRET_2,
   VTOLLocation.ROTOR,

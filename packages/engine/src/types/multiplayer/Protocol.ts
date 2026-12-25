@@ -33,7 +33,7 @@ import {
   CALLED_SHOTS_DIRECTIONS,
 } from '@/types/gameplay/CombatLocationTypes';
 import { FOG_DETAILS } from '@/types/gameplay/FogView';
-import { PHYSICAL_ATTACK_LIMBS } from '@/types/gameplay/GameSessionAttackEvents';
+import { PHYSICAL_ORDER_LIMBS } from '@/types/gameplay/GameSessionAttackEvents';
 import { GamePhase, GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { UNIT_ORDERS } from '@/types/gameplay/GameSessionMovementEvents';
 import { gmCorrectionSchema } from '@/types/gameplay/GmCorrectionSchema';
@@ -346,7 +346,7 @@ export const PhysicalIntentSchema = z.object({
   attackerId: z.string().min(1),
   targetId: z.string().min(1),
   attackType: z.enum(SUPPORTED_PHYSICAL_ATTACK_TYPES),
-  limb: z.enum(PHYSICAL_ATTACK_LIMBS).optional(),
+  limb: z.enum(PHYSICAL_ORDER_LIMBS).optional(),
   /** Swung with both hands (Zweihander). */
   twoHandedZweihander: z.literal(true).optional(),
 });

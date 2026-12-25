@@ -18,7 +18,7 @@ import {
   type SideRecord,
 } from '@/types/gameplay';
 import { isUnitCrippled } from '@/utils/gameplay/crippledUnit';
-import { isRetreatVictory } from '@/utils/gameplay/objectives/retreatVictory';
+import { isRetreatVictory } from '@/utils/gameplay/objectives/retreatCondition';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 
 import { FORCED_WITHDRAWAL } from './forcedWithdrawalId';

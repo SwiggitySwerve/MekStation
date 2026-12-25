@@ -2,8 +2,9 @@ import type { IComponentDamageState } from '@/types/gameplay';
 
 import {
   physicalAttackTypeLabel,
+  type IPhysicalDamageResult,
   type PhysicalAttackInvalidReason,
-  type PhysicalAttackLimb,
+  type PhysicalOrderLimb,
   type PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks/types';
 
@@ -143,7 +144,7 @@ export const REASON_COPY: Record<PhysicalAttackInvalidReason, string> = {
 
 export function attackTypeLabel(
   attackType: PhysicalAttackType,
-  limb?: PhysicalAttackLimb,
+  limb?: PhysicalOrderLimb,
 ): string {
   // Hand weapons are named by their one owner.
   const base: Partial<Record<PhysicalAttackType, string>> = {
@@ -161,7 +162,7 @@ export function attackTypeLabel(
   };
   const label = base[attackType] ?? physicalAttackTypeLabel(attackType);
   if (!limb) return label;
-  const limbLabel: Record<PhysicalAttackLimb, string> = {
+  const limbLabel: Record<PhysicalOrderLimb, string> = {
     leftArm: 'L Arm',
     rightArm: 'R Arm',
     leftLeg: 'L Leg',
@@ -169,6 +170,7 @@ export function attackTypeLabel(
     leftTorso: 'L Torso',
     rightTorso: 'R Torso',
     centerTorso: 'C Torso',
+    bothArms: 'Both Arms',
   };
   return `${label} (${limbLabel[limb]})`;
 }
@@ -197,6 +199,17 @@ export const needsNoRoll = (
   toHit?: number | null,
 ): boolean =>
   attackType === 'stop-swarm' || (attackType === 'find-club' && toHit === 0);
+
+/** What a location with spikes takes; clusters of a charge one by one. */
+export const spikeDamageText = ({
+  damageOnSpikes,
+  spikesPerCluster,
+}: IPhysicalDamageResult): string | undefined => {
+  if (damageOnSpikes === undefined) return undefined;
+  return spikesPerCluster === undefined
+    ? String(damageOnSpikes)
+    : `${damageOnSpikes} of every ${spikesPerCluster}`;
+};
 
 /**
  * A swarm order damages nothing itself: attaching is DAMAGE_NONE

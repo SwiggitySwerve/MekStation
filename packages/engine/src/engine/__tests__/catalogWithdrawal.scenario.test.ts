@@ -14,10 +14,8 @@ import {
 import { deriveState } from '@/utils/gameplay/gameState';
 import { FORCED_WITHDRAWAL } from '@/utils/gameplay/morale';
 import { battleGoal } from '@/utils/gameplay/objectives/crippleVictory';
-import {
-  evaluateRetreatVictory,
-  RETREAT_VICTORY_TOKEN,
-} from '@/utils/gameplay/objectives/retreatVictory';
+import { RETREAT_VICTORY_TOKEN } from '@/utils/gameplay/objectives/retreatCondition';
+import { evaluateRetreatVictory } from '@/utils/gameplay/objectives/retreatVictory';
 
 import { adapted, catalogBattle, pilot } from './catalogBattle';
 

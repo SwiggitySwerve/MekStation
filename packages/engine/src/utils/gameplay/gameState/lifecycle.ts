@@ -17,7 +17,7 @@ import { seedEcmLineRule } from '../electronicWarfare/lineRule';
 import { seedProbeWoodsRule } from '../electronicWarfare/probeWoodsRule';
 import { withBattleCoreLegDamage } from '../movement/runtimeLegDamage';
 import { seedCrippleVictory } from '../objectives/crippleVictory';
-import { seedRetreatVictory } from '../objectives/retreatVictory';
+import { seedRetreatVictory } from '../objectives/retreatCondition';
 import { withBattleConditions } from '../pilotingSkillRolls/weatherModifiers';
 import { withBattleQuirks } from '../quirkModifiers/battleQuirks';
 import { withSearchlights } from '../searchlights';

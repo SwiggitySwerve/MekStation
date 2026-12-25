@@ -22,7 +22,7 @@ import {
   type IGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { type IHexGrid } from '@/types/gameplay/HexGridInterfaces';
-import { resolveJumpShakeOff } from '@/utils/gameplay/battlearmor/swarmSession';
+import { resolveSwarmsAfterMovement } from '@/utils/gameplay/battlearmor/swarmAfterMove';
 import { ALL_GAME_SIDES, lastSideStanding } from '@/utils/gameplay/battleSides';
 import { collapseBuildings } from '@/utils/gameplay/buildingCollapse';
 import { type D6Roller, diceRollerFromD6 } from '@/utils/gameplay/diceTypes';
@@ -245,7 +245,7 @@ export class GameEngine {
         gunneryByUnit,
         d6Roller,
       );
-      session = resolveJumpShakeOff(session, { d6Roller, grid });
+      session = resolveSwarmsAfterMovement(session, { d6Roller, grid });
       session = searchForMines(session, d6Roller);
       session = burnUnitsInFire(session, d6Roller, grid);
       session = checkSearchlights(session, diceRoller);

@@ -95,9 +95,14 @@ it('applies active TSM to runner physical damage', () => {
   });
 });
 
-it('derives underwater physical damage from water terrain', () => {
+it.each([
+  { wet: 'target', damage: 13 },
+  { wet: 'attacker', damage: 7 },
+])('a kick with the $wet in water does $damage', ({ wet, damage }) => {
   const { events } = runPhase('kick', {
-    grid: createPhysicalGrid({ waterTarget: true }),
+    grid: createPhysicalGrid(
+      wet === 'target' ? { waterTarget: true } : { waterAttackerDepth: 1 },
+    ),
   });
 
   expect(resolvedPayload(events)).toMatchObject({
@@ -105,7 +110,7 @@ it('derives underwater physical damage from water terrain', () => {
     roll: 8,
     toHitNumber: 3,
     hit: true,
-    damage: 6,
+    damage,
   });
 });
 

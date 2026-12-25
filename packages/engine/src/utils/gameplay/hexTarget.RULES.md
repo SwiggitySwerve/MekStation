@@ -19,7 +19,7 @@ damage does. MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`.
   (`ComputeToHitIsImpossible.java:439-445`). At a building next door every
   trooper hits (`InfantryWeaponHandler.java:112-115`, `WeaponHandler.java:578`).
 - A 'Mech can strike a building next door with a punch, kick, hand weapon, tool
-  or club (`buildingStrike.ts`). It always hits and does the attack's full
+  or club, or with both fists (`buildingStrike.ts`). It always hits and does the attack's full
   damage; a tool adds dice (`TWGameManager.java:29626-29645`). Elevation, arcs
   and a limb whose weapons fire count as against a unit, so a standing 'Mech
   cannot punch a one-story building.
@@ -36,8 +36,8 @@ With Starting Fires a hex can also be lit: [hexFire.RULES.md](hexFire.RULES.md).
 What the building does for the units inside it, and to them:
 [buildingOccupants.RULES.md](buildingOccupants.RULES.md).
 
-Limits. No charge, death from above or two-armed punch at a building; the
-computer strikes none. No jungle, ice or magma clearing, building armour or
+Limits. No charge or death from above at a building; the computer strikes
+none. No jungle, ice or magma clearing, building armour or
 damage scaling, or fuel tanks. Ultra heavy woods do not exist here. A shot at a
 hex is never indirect and has no chosen fire mode. Aircraft cannot shoot at a
 hex. A strike ends the unit's fire.

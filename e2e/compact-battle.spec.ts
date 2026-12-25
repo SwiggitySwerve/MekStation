@@ -2825,7 +2825,9 @@ test('empty hex taps and rotation preserve the melee target and a single confirm
   await target.tap();
   await expect(target).toBeChecked();
   const option = panel(page)
-    .locator('[data-testid^="physical-attack-preview-toggle-"]:enabled')
+    .locator(
+      '[data-testid^="physical-attack-preview-toggle-"]:enabled:not([data-testid$="-bothArms"])',
+    )
     .first();
   await option.tap();
   const preview = panel(page).getByTestId('physical-attack-preview');
