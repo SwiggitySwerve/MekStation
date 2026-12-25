@@ -361,6 +361,7 @@ describe('buildTokens3D', () => {
     expect(contact.shape).toBe('contact');
     expect(contact.rotationY).toBe(0);
     expect(contact.scale).not.toBe(visible.scale);
+    expect(contact.hasShoulderPods).toBe(false);
     expect(contact.bodyColour).not.toBe(visible.bodyColour);
     expect(contact.selectionRingColour).toBeNull();
     expect(contact.targetMark).toBeNull();
@@ -391,7 +392,7 @@ describe('buildTokens3D', () => {
     },
   );
 
-  it('scales by weight class and turns with facing', () => {
+  it('scales by weight class, adds pods to heavies and turns with facing', () => {
     const [light, assault] = buildTokens3D(
       [
         token({ unitId: 'l', weightClass: WeightClass.LIGHT }),
@@ -404,6 +405,8 @@ describe('buildTokens3D', () => {
       board,
     );
     expect(light.scale).toBeLessThan(assault.scale);
+    expect(light.hasShoulderPods).toBe(false);
+    expect(assault.hasShoulderPods).toBe(true);
     expect(assault.rotationY).toBeCloseTo(-Math.PI);
   });
 

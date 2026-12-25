@@ -415,6 +415,7 @@ describe('Orbit sculpt selection', () => {
     rotationY: 0,
     scale: 1,
     shape,
+    hasShoulderPods: false,
     bodyColour: '#ffffff',
     selectionRingColour: null,
     targetMark: null,
