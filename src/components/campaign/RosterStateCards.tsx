@@ -103,7 +103,9 @@ export function computeDamagePercent(
   let lostPoints = 0;
   // A limb that was blown off keeps its points, but the unit is without it.
   const held = (points: Record<string, number>, location: string) =>
-    combatState.destroyedLocations.includes(location) ? 0 : points[location];
+    combatState.destroyedLocations.includes(location.replace(/_rear$/, ''))
+      ? 0
+      : points[location];
 
   for (const [location, max] of Object.entries(maxState.maxArmorPerLocation)) {
     if (max <= 0) continue;

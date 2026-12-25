@@ -1,10 +1,11 @@
 /**
  * An arm, leg or head that was blown off whole. The record lists it as lost but
  * keeps the structure it had, where a destroyed one has none. The workshop puts
- * it back on; what was mounted in it is replaced. Rules: repair/RULES.md.
+ * it back on, with what was mounted in it. Rules: repair/RULES.md.
  */
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 import type { IUnitCombatState } from '@/types/campaign/UnitCombatState';
+import type { IUnitCombatDelta } from '@/types/combat/CombatOutcome';
 
 const HEAD = 'head';
 
@@ -29,6 +30,24 @@ export function blownOffLimbs({
       (place === HEAD || /_(arm|leg)$/.test(place)) &&
       (structure[place] ?? 0) > 0,
   );
+}
+
+/**
+ * The result for a side that does not hold the field: its limbs were not found,
+ * so they are destroyed (MekHQ e7adc2c6f ResolveScenarioTracker.java:792-818).
+ */
+export function withLimbsLeftBehind(delta: IUnitCombatDelta): IUnitCombatDelta {
+  const none = Object.fromEntries(
+    blownOffLimbs({
+      destroyedLocations: delta.destroyedLocations,
+      currentStructurePerLocation: delta.internalsRemaining,
+    }).map((place) => [place, 0]),
+  );
+  return {
+    ...delta,
+    armorRemaining: { ...delta.armorRemaining, ...none },
+    internalsRemaining: { ...delta.internalsRemaining, ...none },
+  };
 }
 
 /** The record with this ticket's limb back on; the same one for other work. */

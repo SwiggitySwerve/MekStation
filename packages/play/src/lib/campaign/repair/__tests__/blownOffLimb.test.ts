@@ -18,6 +18,7 @@ import { battleCondition } from '../../battle/battleCondition';
 import { unitMaxStateFromAdapted } from '../../maxState/unitMaxStateResolver';
 import { applyUnitDelta } from '../../processors/postBattleProcessor.helpers';
 import { classifyDamageLevel } from '../../salvage/salvageEngine';
+import { withLimbsLeftBehind } from '../blownOffLimb';
 import { buildTicketsFromUnitState } from '../repairQueueBuilder';
 import { subtractOutstandingRepairWork } from '../repairQueueBuilder.reconcile';
 import { applyCompletedRepair } from '../repairTicketLifecycle';
@@ -72,7 +73,7 @@ const repaired = (state: IUnitCombatState, ticket: IRepairTicket) =>
 const named = (tickets: readonly IRepairTicket[], name: string) =>
   tickets.find(({ componentName, kind }) => (componentName ?? kind) === name)!;
 
-it('goes back on in three hours without a part, its laser and actuators replaced', () => {
+it('goes back on in three hours without a part, with all that was in it', () => {
   const tickets = ticketsFor(after(armOff(STRUCTURE)));
   expect(named(tickets, BLOWN_OFF_LIMB)).toMatchObject({
     location: 'left_arm',
@@ -82,6 +83,14 @@ it('goes back on in three hours without a part, its laser and actuators replaced
   expect(tickets.map((each) => each.componentName ?? each.kind)).toEqual([
     'armor',
     BLOWN_OFF_LIMB,
+  ]);
+});
+
+it('is rebuilt with a new laser and actuators when the field was lost', () => {
+  const tickets = ticketsFor(after(withLimbsLeftBehind(armOff(STRUCTURE))));
+  expect(tickets.map((each) => each.componentName ?? each.kind)).toEqual([
+    'armor',
+    'structure',
     'Upper Arm Actuator',
     'Lower Arm Actuator',
     'Hand Actuator',

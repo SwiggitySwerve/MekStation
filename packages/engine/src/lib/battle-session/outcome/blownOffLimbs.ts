@@ -3,9 +3,14 @@
  * 48fcb2f64 keeps its armor and structure (Entity.java:13871-13892), so the
  * workshop can put it back on. Its state in the battle has none, as for a limb
  * shot to nothing, so the log is asked.
+ *
+ * The battle hits every slot of the limb as it comes off, which puts what was
+ * mounted there out of use. MegaMek only marks it missing
+ * (Entity.java:13871-13892), so an outcome does not name those hits.
  */
 import {
   GameEventType,
+  type ICriticalHitResolvedPayload,
   type IDamageAppliedPayload,
   type IGameSession,
   type IGmCorrectionAppliedPayload,
@@ -18,13 +23,18 @@ interface IPoints {
   readonly structure: number;
 }
 
+export interface IBlownOffLimb extends IPoints {
+  /** The events that hit its slots as it came off. */
+  readonly slotHits: readonly number[];
+}
+
 /** Each unit's limbs that were blown off and are not back, by location. */
 export function blownOffLimbs({
   events,
   units,
 }: Pick<IGameSession, 'events' | 'units'>): ReadonlyMap<
   string,
-  ReadonlyMap<string, IPoints>
+  ReadonlyMap<string, IBlownOffLimb>
 > {
   const held = new Map(
     units.map((unit) => {
@@ -42,15 +52,21 @@ export function blownOffLimbs({
       ];
     }),
   );
-  const off = new Map<string, Map<string, IPoints>>();
+  const off = new Map<string, Map<string, IBlownOffLimb>>();
+  /** The slots hit since the unit last took damage, which is what cost it. */
+  const hits = new Map<string, { location: string; sequence: number }[]>();
   /** The location has these points now, so it is on the unit or destroyed. */
   const set = (unitId: string, location: string, points: IPoints): void => {
     held.get(unitId)?.set(location, points);
     off.get(unitId)?.delete(location);
   };
-  for (const { type, payload } of events) {
-    if (type === GameEventType.DamageApplied) {
+  for (const { type, payload, sequence } of events) {
+    if (type === GameEventType.CriticalHitResolved) {
+      const { unitId, location } = payload as ICriticalHitResolvedPayload;
+      hits.set(unitId, [...(hits.get(unitId) ?? []), { location, sequence }]);
+    } else if (type === GameEventType.DamageApplied) {
       const hit = payload as IDamageAppliedPayload;
+      if (!hit.locationDestroyed) hits.delete(hit.unitId);
       // The loss itself follows as an event that says how the location went.
       if (!hit.locationDestroyed)
         set(hit.unitId, hit.location, {
@@ -73,8 +89,11 @@ export function blownOffLimbs({
       const limb = takenOffWhole(loss);
       const left = limb && held.get(loss.unitId)?.get(limb);
       if (limb && left && left.structure > 0) {
-        const limbs = off.get(loss.unitId) ?? new Map<string, IPoints>();
-        off.set(loss.unitId, limbs.set(limb, left));
+        const limbs = off.get(loss.unitId) ?? new Map<string, IBlownOffLimb>();
+        const slotHits = (hits.get(loss.unitId) ?? [])
+          .filter(({ location }) => location === limb)
+          .map(({ sequence: at }) => at);
+        off.set(loss.unitId, limbs.set(limb, { ...left, slotHits }));
       }
       for (const gone of [loss.location, limb])
         if (gone) held.get(loss.unitId)?.delete(gone);

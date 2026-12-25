@@ -62,7 +62,7 @@ import { derivePostBattleReport } from '@/utils/gameplay/postBattleReport';
 import { lostLocationsByName } from '@/utils/gameplay/torsoLoss';
 import { getUnitExitReason } from '@/utils/gameplay/unitOperability';
 
-import { blownOffLimbs } from './blownOffLimbs';
+import { blownOffLimbs, type IBlownOffLimb } from './blownOffLimbs';
 
 /** Options consumed by `deriveCombatOutcome`. */
 export interface IDeriveCombatOutcomeOptions {
@@ -237,9 +237,13 @@ function aircraftSystemHits({
   });
 }
 
-/** Each unit's critical hits that outlast the battle, in recorded order. */
+/**
+ * Each unit's critical hits that outlast the battle, in recorded order, without
+ * those in `spared`.
+ */
 function lastingCriticalHits(
   events: readonly IGameEvent[],
+  spared: ReadonlySet<number>,
 ): ReadonlyMap<string, CarriedCriticalHit[]> {
   const byUnit = new Map<string, CarriedCriticalHit[]>();
   const keep = (unitId: string, hits: readonly CarriedCriticalHit[]): void => {
@@ -274,7 +278,11 @@ function lastingCriticalHits(
         ]);
       continue;
     }
-    if (type !== GameEventType.CriticalHitResolved || taken.has(sequence))
+    if (
+      type !== GameEventType.CriticalHitResolved ||
+      taken.has(sequence) ||
+      spared.has(sequence)
+    )
       continue;
     const hit = payload as ICriticalHitResolvedPayload;
     if (PASSING_EFFECTS.has(hit.effect)) continue;
@@ -350,7 +358,8 @@ function unitToDelta(
   state: IUnitGameState | undefined,
   criticalHits: readonly CarriedCriticalHit[] | undefined,
   loaded: IBombLoad | undefined,
-  limbs: NonNullable<ReturnType<ReturnType<typeof blownOffLimbs>['get']>>,
+  limbs: ReadonlyMap<string, IBlownOffLimb>,
+  sparedNames: ReadonlySet<string>,
   neverArrived: boolean,
 ): IUnitCombatDelta {
   const used = bombsUsed(loaded, state);
@@ -411,7 +420,11 @@ function unitToDelta(
     ),
     internalsRemaining: structure,
     destroyedLocations: lostLocationsByName(state?.destroyedLocations ?? []),
-    destroyedComponents: state?.destroyedEquipment ?? [],
+    destroyedComponents: (state?.destroyedEquipment ?? []).filter(
+      (name) =>
+        !sparedNames.has(name) ||
+        criticalHits?.some((hit) => hit.componentName === name),
+    ),
     ...(unit.campaignCondition && {
       openingCondition: unit.campaignCondition,
     }),
@@ -436,9 +449,22 @@ function unitToDelta(
 export function deriveUnitCombatDeltas(
   session: IGameSession,
 ): IUnitCombatDelta[] {
-  const criticalHits = lastingCriticalHits(session.events);
-  const loaded = bombsLoaded(session);
   const limbs = blownOffLimbs(session);
+  const spared = new Set(
+    [...limbs.values()].flatMap((off) =>
+      [...off.values()].flatMap(({ slotHits }) => slotHits),
+    ),
+  );
+  const criticalHits = lastingCriticalHits(session.events, spared);
+  const sparedNames = (unitId: string): ReadonlySet<string> =>
+    new Set(
+      session.events.flatMap(({ payload, sequence }) => {
+        if (!spared.has(sequence)) return [];
+        const hit = payload as ICriticalHitResolvedPayload;
+        return hit.unitId === unitId ? [hit.componentName] : [];
+      }),
+    );
+  const loaded = bombsLoaded(session);
   return session.units.map((unit) =>
     unitToDelta(
       unit,
@@ -446,6 +472,7 @@ export function deriveUnitCombatDeltas(
       criticalHits.get(unit.id),
       loaded.get(unit.id),
       limbs.get(unit.id) ?? new Map(),
+      sparedNames(unit.id),
       unit.id in (session.currentState.reinforcements ?? {}),
     ),
   );

@@ -1,6 +1,7 @@
 /** What an outcome says is left of a limb or head the battle took off. */
 import { GameSide, type IGameSession } from '@/types/gameplay';
 import {
+  createCriticalHitResolvedEvent,
   createDamageAppliedEvent,
   createLocationDestroyedEvent,
 } from '@/utils/gameplay/gameEvents';
@@ -62,7 +63,7 @@ const givenBack: Step = (session) =>
     } as never),
   );
 
-function leftOf(location: string, steps: readonly Step[]) {
+function deltaAfter(steps: readonly Step[]) {
   const session = steps.reduce(
     (held, step) => step(held),
     startGame(
@@ -77,9 +78,13 @@ function leftOf(location: string, steps: readonly Step[]) {
       GameSide.Player,
     ),
   );
-  const delta = deriveUnitCombatDeltas(session).find(
+  return deriveUnitCombatDeltas(session).find(
     ({ unitId }) => unitId === PLAYER,
   )!;
+}
+
+function leftOf(location: string, steps: readonly Step[]) {
+  const delta = deltaAfter(steps);
   return [
     delta.destroyedLocations.includes(location) ? 'off' : 'on',
     delta.armorRemaining[location],
@@ -113,6 +118,38 @@ it.each<[string, readonly Step[], (string | number)[]]>([
   ],
 ])('an arm %s', (_what, steps, left) => {
   expect(leftOf('left_arm', steps)).toEqual(left);
+});
+
+it('keeps what a hit broke before the arm came off', () => {
+  const slot = (slotIndex: number, name: string) => (session: IGameSession) =>
+    appendEvent(
+      session,
+      createCriticalHitResolvedEvent(
+        session.id,
+        session.events.length,
+        session.currentState.turn,
+        session.currentState.phase,
+        PLAYER,
+        'left_arm',
+        slotIndex,
+        'equipment',
+        name,
+        'equipment_destroyed',
+        true,
+      ),
+    );
+  const { criticalHits, destroyedComponents } = deltaAfter([
+    hit('left_arm', 0, 6),
+    slot(3, 'Hatchet'),
+    hit('left_arm', 0, 5),
+    slot(1, 'Guardian ECM Suite'),
+    slot(2, 'TAG'),
+    ...blownOff,
+  ]);
+  expect(criticalHits?.map(({ componentName }) => componentName)).toEqual([
+    'Hatchet',
+  ]);
+  expect(destroyedComponents).toEqual(['Hatchet']);
 });
 
 it('a head blown off after a hit', () => {

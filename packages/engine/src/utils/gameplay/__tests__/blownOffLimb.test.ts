@@ -6,6 +6,7 @@
 import type { IWeapon } from '@/simulation/ai/types';
 import type { IGameEvent, IUnitGameState } from '@/types/gameplay';
 
+import { deriveUnitCombatDeltas } from '@/lib/battle-session/outcome/combatOutcome';
 import { resolveWeaponHit } from '@/simulation/runner/phases/weaponAttackHitResolution';
 import { createMinimalUnitState } from '@/simulation/runner/SimulationRunnerSupport';
 import {
@@ -156,6 +157,12 @@ function shootInBattle(criticalRoll: readonly [number, number]) {
     target: after.currentState.units.target,
     lost: lostLocations(after.events),
     whole: takenOffWhole(after.events),
+    slotHits: after.events.filter(
+      ({ type }) => type === GameEventType.CriticalHitResolved,
+    ).length,
+    outcome: deriveUnitCombatDeltas(after).find(
+      ({ unitId }) => unitId === 'target',
+    )!,
   };
 }
 
@@ -236,8 +243,15 @@ describe('a limb blown off by a weapon critical', () => {
     expect(damaged.target.structure.left_leg).toBe(16);
   });
 
-  it('is marked as taken off whole in a battle', () => {
-    expect(shootInBattle([6, 6]).whole).toEqual([true]);
+  it('leaves a battle whole, with nothing in it broken', () => {
+    const { whole, slotHits, outcome } = shootInBattle([6, 6]);
+    expect(whole).toEqual([true]);
+    // The battle itself counts every slot of the leg as hit.
+    expect(slotHits).toBeGreaterThan(0);
+    expect(outcome.destroyedLocations).toEqual(['left_leg']);
+    expect(outcome.internalsRemaining.left_leg).toBe(16);
+    expect(outcome.criticalHits).toBeUndefined();
+    expect(outcome.destroyedComponents).toEqual([]);
   });
 
   it('takes its armor along when an armor-piercing round finds it', () => {

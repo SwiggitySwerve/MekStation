@@ -66,7 +66,8 @@ A gyro, cockpit or frame that a refit took off has a name that says what it fits
 An arm, leg or head taken off whole, by a critical roll of 12 or an arm with its side torso, keeps the armor and structure it had (MegaMek 48fcb2f64 `Entity.java:13871-13892`, [`blownOffLimbs.ts`](../../../../../engine/src/lib/battle-session/outcome/blownOffLimbs.ts)). The record lists it as lost and keeps its structure points, which is what tells it from a destroyed one; results from before December 2026 say 0 and stay rebuilt.
 
 - Putting it back on takes 180 minutes, 200 for a head, and no part (`MekLocation.java:494-500`). Its armor and structure are repaired separately, and that work does not put it back on ([`blownOffLimb.ts`](blownOffLimb.ts)).
-- What was mounted in it is replaced, as in a destroyed location (`EquipmentPart.java:466-469`, `MekActuator.java:206-209`).
+- Whoever holds the field finds the limb, and what was mounted in it works again with it. Only what a hit broke before is repaired or replaced (`ResolveScenarioTracker.java:792-818`). The winner stands for whoever holds the field, as for wrecks.
+- Otherwise it is lost like a destroyed location: a new limb and new parts, also for a unit that got away.
 - Until then every battle starts without it.
 
 ## Battle wrecks
