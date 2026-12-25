@@ -304,10 +304,8 @@ export interface IAIUnitState {
    * scoring — full-health units are bigger threats than crippled
    * ones. Clamped to `[0, 1]`.
    *
-   * Optional for backward compat: callers that do not supply it
-   * get a default of `1.0` (treat as undamaged), which preserves
-   * the pre-change scoring for legacy wiring paths that have not
-   * been updated yet.
+   * Set on a possible target. Absent, the unit counts as undamaged: its
+   * battle did not record the armor it opened with.
    */
   readonly remainingHpFraction?: number;
 
@@ -361,12 +359,8 @@ export interface IAIUnitState {
    * stripped armour and prior internal damage is one good roll from a
    * crippling critical.
    *
-   * Optional for backward compatibility: a unit without this field
-   * contributes a zero crit-seeking bonus (treated as fully armoured), so
-   * legacy `IAIUnitState` fixtures and the `Green`/`Regular` tiers — which
-   * zero `critSeekingWeight` anyway — keep the pre-change `scoreTarget`
-   * output exactly. Production `toAIUnitState` populates it from
-   * `IUnitGameState` armour / structure maps.
+   * Set as `remainingHpFraction` is. Without it the bonus is zero. The
+   * `Green` and `Regular` tiers weigh it at zero.
    */
   readonly structureState?: IAIStructureState;
 

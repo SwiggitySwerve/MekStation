@@ -32,10 +32,6 @@ import {
   type IAerospaceArmorProfile,
 } from './armor';
 
-// ============================================================================
-// Arc Set per Sub-Type
-// ============================================================================
-
 /** Arcs used by ASF and conventional fighters */
 export const ASF_CF_ARCS: readonly AerospaceArc[] = [
   AerospaceArc.NOSE,
@@ -62,10 +58,6 @@ export function getArcsForSubType(
     ? SMALL_CRAFT_ARCS
     : ASF_CF_ARCS;
 }
-
-// ============================================================================
-// Calculation Functions
-// ============================================================================
 
 /**
  * Per-arc armor cap: null for every valid armor arc (no independent per-arc
@@ -98,10 +90,6 @@ export function maxTotalArmorPoints(
     subType === AerospaceSubType.CONVENTIONAL_FIGHTER,
   );
 }
-
-// ============================================================================
-// Enum Bridge
-// ============================================================================
 
 /**
  * Bridge AerospaceLocation (used by the customizer UI) to AerospaceArc
@@ -142,10 +130,6 @@ export function maxArcArmorPointsForLocation(
 ): number | null {
   return maxArcArmorPoints(mapAerospaceLocationToArc(loc, subType), subType);
 }
-
-// ============================================================================
-// Fighter Armor Limits (ASF & Conventional Fighter)
-// ============================================================================
 
 function fighterPointsPerTon(armorType: ArmorTypeEnum): number {
   const { code, techLevel } = resolveFighterArmor(armorType);

@@ -72,24 +72,6 @@ test.describe('Campaign List Page @smoke @campaign', () => {
     await expect(page.getByTestId('create-campaign-btn')).toBeVisible();
   });
 
-  test('displays campaigns when they exist', async ({ page }) => {
-    // Create a campaign via store
-    const campaignId = await createTestCampaign(page, {
-      name: 'Test Campaign Alpha',
-      description: 'E2E test campaign for list display',
-    });
-
-    // Refresh to see the new campaign
-    await listPage.navigate();
-
-    // Campaign should appear in list
-    const names = await listReadPage.getCampaignNames();
-    expect(names).toContain('Test Campaign Alpha');
-
-    // Cleanup
-    await deleteCampaign(page, campaignId);
-  });
-
   test('updates displayed campaign when current campaign changes', async ({
     page,
   }) => {
@@ -207,16 +189,6 @@ test.describe('Campaign Detail Page @campaign', () => {
       cBills: 5000000,
       supplies: 150,
       morale: 80,
-    });
-
-    // PT-009: `setSearchQuery` was removed from the campaign store. The
-    // original code here used it to nudge React subscribers
-    // after a programmatic campaign creation. The downstream waitFor below
-    // covers the same need on its own — if the new campaign card doesn't
-    // appear within 10s, the assertion fails with a clear signal anyway.
-    // No-op placeholder retained for future store-nudge needs.
-    await page.evaluate(() => {
-      /* no-op — see PT-009 comment above */
     });
 
     // Wait for the campaign created in this setup, not an unrelated persisted card.

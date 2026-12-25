@@ -32,22 +32,10 @@ export function emitHeatThresholdEvents(options: {
   readonly turn: number;
   readonly events: IGameEvent[];
   readonly gameId: string;
-  readonly shutdownCheckThreshold?: number;
 }): void {
-  const {
-    events,
-    gameId,
-    heat,
-    shutdownCheckThreshold = 14,
-    turn,
-    unitId,
-  } = options;
+  const { events, gameId, heat, turn, unitId } = options;
 
-  for (const entry of HEAT_THRESHOLD_LADDER) {
-    const threshold =
-      entry.effect === 'shutdown_check'
-        ? shutdownCheckThreshold
-        : entry.threshold;
+  for (const { effect, threshold } of HEAT_THRESHOLD_LADDER) {
     if (heat < threshold) continue;
     events.push(
       createGameEvent(
@@ -59,7 +47,7 @@ export function emitHeatThresholdEvents(options: {
         {
           unitId,
           threshold,
-          effect: entry.effect,
+          effect,
           heatLevel: heat,
         },
         unitId,

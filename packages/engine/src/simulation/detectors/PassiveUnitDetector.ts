@@ -39,8 +39,6 @@ const DEFAULT_INACTIVITY_THRESHOLD = 5;
 // =============================================================================
 
 interface DetectorTrackingState {
-  /** Inactivity counter per unit (turn number -> count) */
-  inactivityCounter: Map<string, number>;
   /** Last turn a unit was active (moved or attacked) */
   lastActiveByUnit: Map<string, number>;
   /** Units that have already triggered an anomaly for current inactivity period */
@@ -89,15 +87,15 @@ export class PassiveUnitDetector {
     [GameEventType.TurnEnded]: (event, battleState, state, threshold) =>
       this.processTurnEnded(event, battleState, state, threshold),
     [GameEventType.MovementDeclared]: (event, _battleState, state) =>
-      this.processMovement(event, state),
+      this.markActive(event, state),
     [GameEventType.MovementLocked]: (event, _battleState, state) =>
-      this.processMovement(event, state),
+      this.markActive(event, state),
     [GameEventType.AttackDeclared]: (event, _battleState, state) =>
-      this.processAttack(event, state),
+      this.markActive(event, state),
     [GameEventType.AttackLocked]: (event, _battleState, state) =>
-      this.processAttack(event, state),
+      this.markActive(event, state),
     [GameEventType.AttackResolved]: (event, _battleState, state) =>
-      this.processAttack(event, state),
+      this.markActive(event, state),
     [GameEventType.UnitDestroyed]: (event, _battleState, state) =>
       this.processUnitDestroyed(event, state),
     [GameEventType.ShutdownCheck]: (event, _battleState, state) =>
@@ -135,17 +133,14 @@ export class PassiveUnitDetector {
   private initializeTrackingState(
     battleState: BattleState,
   ): DetectorTrackingState {
-    const inactivityCounter = new Map<string, number>();
     const lastActiveByUnit = new Map<string, number>();
 
-    // Initialize all units with 0 inactivity counter and turn 0 as last active
+    // Every unit counts as last active on turn 0
     for (const unit of battleState.units) {
-      inactivityCounter.set(unit.id, 0);
       lastActiveByUnit.set(unit.id, 0);
     }
 
     return {
-      inactivityCounter,
       lastActiveByUnit,
       anomalyTriggeredForUnit: new Set(),
       destroyedUnits: new Set(),
@@ -193,11 +188,8 @@ export class PassiveUnitDetector {
 
       // If unit has been inactive for threshold turns or more
       if (turnsSinceActive >= threshold) {
-        const counter = (state.inactivityCounter.get(unit.id) || 0) + 1;
-        state.inactivityCounter.set(unit.id, counter);
-
-        // Create anomaly when counter reaches threshold (only once per inactivity period)
-        if (counter === 1 && !state.anomalyTriggeredForUnit.has(unit.id)) {
+        // Only once per inactivity period
+        if (!state.anomalyTriggeredForUnit.has(unit.id)) {
           const anomaly = this.createAnomaly(
             event,
             unit.id,
@@ -210,28 +202,13 @@ export class PassiveUnitDetector {
           state.anomalyTriggeredForUnit.add(unit.id);
         }
       } else {
-        // Reset counter if unit was active recently
-        state.inactivityCounter.set(unit.id, 0);
         state.anomalyTriggeredForUnit.delete(unit.id);
       }
     }
   }
 
-  private processMovement(
-    event: IGameEvent,
-    state: DetectorTrackingState,
-  ): void {
-    if (event.actorId) {
-      state.lastActiveByUnit.set(event.actorId, event.turn);
-      state.inactivityCounter.set(event.actorId, 0);
-    }
-  }
-
-  private processAttack(event: IGameEvent, state: DetectorTrackingState): void {
-    if (event.actorId) {
-      state.lastActiveByUnit.set(event.actorId, event.turn);
-      state.inactivityCounter.set(event.actorId, 0);
-    }
+  private markActive(event: IGameEvent, state: DetectorTrackingState): void {
+    if (event.actorId) state.lastActiveByUnit.set(event.actorId, event.turn);
   }
 
   private processUnitDestroyed(

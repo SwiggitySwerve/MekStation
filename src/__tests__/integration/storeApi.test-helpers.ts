@@ -1,0 +1,73 @@
+/**
+ * Sends the force and encounter stores' requests to the real API handlers. A URL with no
+ * route file answers 404, as the app does.
+ */
+import type { NextApiHandler, NextApiRequest, NextApiResponse } from 'next';
+
+import encounterHandler from '@/pages/api/encounters/[id]';
+import opponentHandler from '@/pages/api/encounters/[id]/opponent-force';
+import playerHandler from '@/pages/api/encounters/[id]/player-force';
+import templateHandler from '@/pages/api/encounters/[id]/template';
+import encountersHandler from '@/pages/api/encounters/index';
+import forceHandler from '@/pages/api/forces/[id]';
+import cloneHandler from '@/pages/api/forces/[id]/clone';
+import validateHandler from '@/pages/api/forces/[id]/validate';
+import assignmentHandler from '@/pages/api/forces/assignments/[id]';
+import swapHandler from '@/pages/api/forces/assignments/swap';
+import forcesHandler from '@/pages/api/forces/index';
+import pilotsHandler from '@/pages/api/pilots/index';
+
+const ROUTES: readonly [RegExp, NextApiHandler][] = [
+  [/^\/api\/encounters$/, encountersHandler],
+  [/^\/api\/encounters\/([^/]+)\/player-force$/, playerHandler],
+  [/^\/api\/encounters\/([^/]+)\/opponent-force$/, opponentHandler],
+  [/^\/api\/encounters\/([^/]+)\/template$/, templateHandler],
+  [/^\/api\/encounters\/([^/]+)$/, encounterHandler],
+  [/^\/api\/pilots$/, pilotsHandler],
+  [/^\/api\/forces$/, forcesHandler],
+  [/^\/api\/forces\/assignments\/swap$/, swapHandler],
+  [/^\/api\/forces\/assignments\/([^/]+)$/, assignmentHandler],
+  [/^\/api\/forces\/([^/]+)\/clone$/, cloneHandler],
+  [/^\/api\/forces\/([^/]+)\/validate$/, validateHandler],
+  [/^\/api\/forces\/([^/]+)$/, forceHandler],
+];
+
+export async function appFetch(
+  url: string,
+  init?: RequestInit,
+): Promise<Response> {
+  let status = 200;
+  let payload = JSON.stringify({ error: 'Not Found' });
+  const route = ROUTES.find(([pattern]) => pattern.test(url));
+  const reply = () =>
+    ({
+      ok: status < 300,
+      status,
+      json: async () => JSON.parse(payload),
+    }) as Response;
+  if (!route) {
+    status = 404;
+    return reply();
+  }
+  const res = {
+    status(code: number) {
+      status = code;
+      return res;
+    },
+    json(body: unknown) {
+      payload = JSON.stringify(body);
+      return res;
+    },
+    setHeader: () => res,
+  };
+  await route[1](
+    {
+      method: init?.method ?? 'GET',
+      query: { id: route[0].exec(url)?.[1] },
+      headers: Object.fromEntries(new Headers(init?.headers)),
+      body: init?.body ? JSON.parse(String(init.body)) : undefined,
+    } as unknown as NextApiRequest,
+    res as unknown as NextApiResponse,
+  );
+  return reply();
+}

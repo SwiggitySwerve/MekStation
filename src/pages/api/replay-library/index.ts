@@ -18,7 +18,10 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 
 import type { IReplayManifestEntry } from '@/lib/replay-library/types';
 
-import { type ApiErrorResponse } from '@/api-routes/routeHelpers';
+import {
+  rejectUnexpectedMethod,
+  type ApiErrorResponse,
+} from '@/api-routes/routeHelpers';
 import { readReplayIndex } from '@/lib/replay-library/index-reader';
 import { logger } from '@/utils/logger';
 
@@ -45,11 +48,7 @@ export default async function handler(
   req: NextApiRequest,
   res: NextApiResponse<ListResponse | ApiErrorResponse>,
 ): Promise<void> {
-  if (req.method !== 'GET') {
-    res.setHeader('Allow', ['GET']);
-    res.status(405).json({ error: `Method ${req.method} Not Allowed` });
-    return;
-  }
+  if (rejectUnexpectedMethod(req, res, ['GET'])) return;
 
   try {
     const entries = await readReplayIndex({ repairStored: true });

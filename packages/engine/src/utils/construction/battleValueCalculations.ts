@@ -124,7 +124,6 @@ export type {
 export {
   buildBattleArmorBVInput,
   calculateBattleArmorBVFromState,
-  partitionBAEquipment,
 } from './battlearmor/battleArmorBVAdapter';
 
 // Infantry BV — separate calculator for conventional infantry platoons.

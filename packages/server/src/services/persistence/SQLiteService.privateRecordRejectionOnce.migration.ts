@@ -9,10 +9,6 @@
  * The INSERT trigger requires a nonempty command_id only for
  * rejection-detail. No UPDATE trigger is added: erase and redact must
  * keep working through the shipped private_record_no_rewrite.
- *
- * Residual 5 is closed by receipt, not by a table: campaign delivery is
- * journal plus delivery-epoch plus live subscribe. Nothing would consume
- * a campaign-session outbox, so this file does not create one.
  */
 export const PRIVATE_RECORD_REJECTION_ONCE_MIGRATION = {
   version: 29,

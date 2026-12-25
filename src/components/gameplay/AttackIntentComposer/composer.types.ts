@@ -8,7 +8,7 @@
  * Ledger, the Twist Control, and the Volley Resolver, reading the
  * `attackIntent` store slice + the phase-1 derive layer. Every to-hit /
  * heat / penalty value it renders originates from existing calculators
- * (`buildToHitForecast`, `deriveCombatWeaponRangeOptions`,
+ * (`projectComposerAssignments`, `deriveCombatWeaponRangeOptions`,
  * `packages/engine/src/constants/heat.ts`) — there is NO UI-local attack math in this
  * component tree.
  */

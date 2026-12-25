@@ -12,10 +12,6 @@ import {
 } from '@/types/gameplay/GameSessionInterfaces';
 import { REPLAY_CHUNK_SIZE } from '@/types/multiplayer/Protocol';
 
-// =============================================================================
-// Helpers
-// =============================================================================
-
 function fakeEvent(seq: number): IGameEvent {
   // We only need the `sequence` field for these tests; the rest can
   // be a permissive cast since the helper treats events as opaque.
@@ -26,10 +22,6 @@ function fakeEvent(seq: number): IGameEvent {
     payload: {},
   } as unknown as IGameEvent;
 }
-
-// =============================================================================
-// Tests
-// =============================================================================
 
 describe('streamReplay', () => {
   it('emits start, one chunk, and end with toSeq=fromSeq for an empty list', () => {

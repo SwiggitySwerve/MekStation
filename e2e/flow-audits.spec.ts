@@ -43,14 +43,11 @@ import {
   openContractMarketAction,
   openLaunchBriefingAction,
   openMissionListAction,
-  type CampaignFlowRecorder,
 } from './helpers/campaignFlow';
 import { seedHiringHall } from './helpers/campaignSeeders';
 import {
   createWalkthroughRecorder,
-  type WalkthroughFindingRecord,
   type WalkthroughRecorder,
-  type WalkthroughStepOptions,
 } from './helpers/uxWalkthrough';
 import { assertNoMekStationLoading } from './helpers/wait';
 
@@ -116,41 +113,6 @@ function resolveViewport(raw: string | null): ResolvedViewport {
 const RESOLVED_VIEWPORT = resolveViewport(FLOW_VIEWPORT_RAW);
 
 // =============================================================================
-// Recorder adapter
-// =============================================================================
-
-interface FlowRecorder extends CampaignFlowRecorder {
-  checkpoint(
-    name: string,
-    action: (page: Page) => Promise<void>,
-    options?: WalkthroughStepOptions,
-  ): Promise<number>;
-  markCheckpointNotRun(name: string): void;
-  finding(input: WalkthroughFindingRecord): void;
-  registerEntity(kind: string, id: string): void;
-  registerHoldUrl(label: string, url: string): void;
-  finish(): void;
-}
-
-/**
- * Wrap `WalkthroughRecorder` so campaign flow helpers share one recorder with
- * the flow checkpoints. The adapter forwards recorder-assigned step indexes
- * without keeping a parallel counter that could desynchronize.
- */
-function createFlowRecorder(recorder: WalkthroughRecorder): FlowRecorder {
-  return {
-    step: (title, action) => recorder.step(title, action),
-    checkpoint: (name, action, options) =>
-      recorder.checkpoint(name, action, options),
-    markCheckpointNotRun: (name) => recorder.markCheckpointNotRun(name),
-    finding: (input) => recorder.finding(input),
-    registerEntity: (kind, id) => recorder.registerEntity(kind, id),
-    registerHoldUrl: (label, url) => recorder.registerHoldUrl(label, url),
-    finish: () => recorder.finish(),
-  };
-}
-
-// =============================================================================
 // Shared flow context + small UI helpers
 // =============================================================================
 
@@ -164,7 +126,7 @@ interface FlowRunContext {
 }
 
 interface FlowRunEnv {
-  readonly fr: FlowRecorder;
+  readonly fr: WalkthroughRecorder;
   readonly page: Page;
   readonly ctx: FlowRunContext;
 }
@@ -503,9 +465,8 @@ const FLOW_STAGES: Record<string, Record<string, FlowStageRunner>> = {
     'pre-battle-roster': async (env) => {
       const { fr, page, ctx } = env;
       await openMissionLaunchBriefing(env);
-      const { observation } = await launchMissionToPreBattle(fr, page, {});
-      ctx.encounterId = observation.encounterId;
-      fr.registerEntity('encounter', observation.encounterId);
+      ctx.encounterId = await launchMissionToPreBattle(fr, page);
+      fr.registerEntity('encounter', ctx.encounterId);
       await fr.checkpoint('pre-battle-roster', async (p) => {
         await expect(p.getByTestId('pre-battle-page')).toBeVisible({
           timeout: 20_000,
@@ -985,13 +946,12 @@ test.describe('flow audits', () => {
         },
       } as unknown as TestInfo;
 
-      const recorder = createWalkthroughRecorder(
+      const fr = createWalkthroughRecorder(
         page,
         flow.id,
         flow.description,
         recorderTestInfo,
       );
-      const fr = createFlowRecorder(recorder);
       const ctx: FlowRunContext = { flow, hold: FLOW_HOLD };
       const env: FlowRunEnv = { fr, page, ctx };
 

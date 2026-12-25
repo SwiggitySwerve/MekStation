@@ -13,7 +13,6 @@ import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import {
   getEditorMechWeight,
   getEditorMechWeightBreakdown,
-  resolveEditorInstallation,
   resolveEditorInstallationBreakdown,
   type EditorWeightSelections,
 } from '../editorMechWeight';
@@ -201,7 +200,7 @@ describe('BattleMech retained weight additive breakdown seams (refactor proof)',
     });
   });
 
-  it('preserves retained equipment, resolveEditorInstallation, and getEditorMechWeight totals and shapes', () => {
+  it('preserves retained equipment and getEditorMechWeight totals and shapes', () => {
     const laser = makeMount({
       equipmentId: 'medium-laser',
       name: 'Medium Laser',
@@ -281,21 +280,11 @@ describe('BattleMech retained weight additive breakdown seams (refactor proof)',
         retBreak.terms.armoredComponents,
     ).toBe(retBreak.retainedEquipmentWeight);
 
-    const installBase = resolveEditorInstallation(
-      50,
-      selections,
-      MechConfiguration.BIPED,
-    );
     const installBreak = resolveEditorInstallationBreakdown(
       50,
       selections,
       MechConfiguration.BIPED,
     );
-    expect(installBase).toEqual({
-      engineWeight: installBreak.engineWeight,
-      retainedEquipmentWeight: installBreak.retainedEquipmentWeight,
-      components: installBreak.components,
-    });
     expect(installBreak.retainedTerms).toEqual({
       miscEquipment: 0.5, // 1 UMU on 50t mech = 0.5t
       ammo: 1, // ISFluidGun Ammo = 1t

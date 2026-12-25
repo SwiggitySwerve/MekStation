@@ -8,10 +8,6 @@ import type { IEntity } from '../core/IEntity';
 import type { BattleResult } from '../gameplay/BattleResult';
 import type { ISPADesignation } from './SPADesignation';
 
-// =============================================================================
-// Enums
-// =============================================================================
-
 /**
  * Pilot type determines persistence and tracking behavior.
  */
@@ -46,10 +42,6 @@ export enum PilotExperienceLevel {
   Veteran = 'veteran',
   Elite = 'elite',
 }
-
-// =============================================================================
-// Core Interfaces
-// =============================================================================
 
 /**
  * Pilot combat skills.
@@ -238,10 +230,6 @@ export interface IPilotWithHistory extends IPilot {
   readonly career?: IPilotCareerHistory;
 }
 
-// =============================================================================
-// Creation Types
-// =============================================================================
-
 /**
  * Options for creating a new pilot.
  */
@@ -275,10 +263,6 @@ export interface IPilotTemplate {
   /** Description */
   readonly description: string;
 }
-
-// =============================================================================
-// Statblock Type (Inline Pilot Definition)
-// =============================================================================
 
 /**
  * Minimal pilot definition for quick NPC creation.

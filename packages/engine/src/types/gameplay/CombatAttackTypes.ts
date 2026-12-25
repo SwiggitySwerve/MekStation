@@ -31,10 +31,6 @@ export function combatLocationToMechLocation(
   return map[loc];
 }
 
-// =============================================================================
-// Enums
-// =============================================================================
-
 /**
  * Attack result types.
  */
@@ -56,10 +52,6 @@ export enum CriticalSeverity {
   /** Limb blown off */
   LimbBlownOff = 'limb_blown_off',
 }
-
-// =============================================================================
-// Attack Declaration
-// =============================================================================
 
 /**
  * Weapon used in an attack.
@@ -162,10 +154,6 @@ export interface IAttackValidation {
   readonly warnings: readonly string[];
 }
 
-// =============================================================================
-// To-Hit Calculation
-// =============================================================================
-
 /**
  * To-hit modifier source categories.
  */
@@ -214,10 +202,6 @@ export interface IToHitCalculation {
   /** Probability of success (2d6 >= finalToHit) */
   readonly probability: number;
 }
-
-// =============================================================================
-// Attack Resolution
-// =============================================================================
 
 /**
  * Dice roll result.

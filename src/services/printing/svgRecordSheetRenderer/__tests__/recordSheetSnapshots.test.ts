@@ -47,7 +47,6 @@ function makeHeader(
 }
 
 describe('Record sheet SVG snapshots — per unit type', () => {
-  // ── Task 3.7 ─────────────────────────────────────────────────────────────
   it('renders a 50t tracked tank vehicle record sheet', () => {
     const data: IVehicleRecordSheetData = {
       unitType: 'vehicle',
@@ -114,7 +113,6 @@ describe('Record sheet SVG snapshots — per unit type', () => {
     expect(renderVehicleSVG(data)).toMatchSnapshot();
   });
 
-  // ── Task 4.8 ─────────────────────────────────────────────────────────────
   it('renders a Shilone aerospace fighter record sheet', () => {
     const data: IAerospaceRecordSheetData = {
       unitType: 'aerospace',
@@ -172,7 +170,6 @@ describe('Record sheet SVG snapshots — per unit type', () => {
     expect(renderAerospaceSVG(data)).toMatchSnapshot();
   });
 
-  // ── Task 5.8 ─────────────────────────────────────────────────────────────
   it('renders an Elemental BattleArmor point record sheet', () => {
     const data: IBattleArmorRecordSheetData = {
       unitType: 'battlearmor',
@@ -203,7 +200,6 @@ describe('Record sheet SVG snapshots — per unit type', () => {
     expect(renderBattleArmorSVG(data)).toMatchSnapshot();
   });
 
-  // ── Task 6.8 ─────────────────────────────────────────────────────────────
   it('renders a Foot rifle infantry platoon record sheet', () => {
     const data: IInfantryRecordSheetData = {
       unitType: 'infantry',
@@ -235,7 +231,6 @@ describe('Record sheet SVG snapshots — per unit type', () => {
     expect(renderInfantrySVG(data)).toMatchSnapshot();
   });
 
-  // ── Task 7.7 ─────────────────────────────────────────────────────────────
   it('renders a Roc ProtoMech point record sheet', () => {
     const data: IProtoMechRecordSheetData = {
       unitType: 'protomech',

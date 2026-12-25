@@ -35,10 +35,6 @@ export const DEFAULT_LAYOUT_CONFIG: ILayoutConfig = {
   minPanelWidth: 300,
 };
 
-// =============================================================================
-// Tactical Map View Types
-// =============================================================================
-
 /**
  * Render-only presentation mode for the tactical map. BattleTech rules remain
  * anchored to axial hex coordinates; projection mode only changes how the SVG
@@ -150,10 +146,6 @@ export function getLayoutForPhase(phase: GamePhase): Partial<ILayoutConfig> {
       return { emphasis: 'map', mapPanelWidth: 70 };
   }
 }
-
-// =============================================================================
-// Unit Token Types
-// =============================================================================
 
 /**
  * Unit type discriminator for per-type token rendering.

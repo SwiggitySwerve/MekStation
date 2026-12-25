@@ -106,7 +106,6 @@ describe('Simulation Integration Tests', () => {
         SIMULATION_COUNT,
         config,
         undefined,
-        undefined,
         createInvariantRunner(),
       );
     }, 60000);

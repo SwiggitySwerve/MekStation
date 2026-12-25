@@ -288,6 +288,15 @@ describe('GET /api/matches/:id/private-preview', () => {
     return result;
   }
 
+  it('answers 500, not 404, when the match cannot be read', async () => {
+    jest
+      .spyOn(store, 'getMatchMeta')
+      .mockRejectedValueOnce(new Error('disk I/O error'));
+    const result = await getPrivatePreview(host.wire, draft.opaqueRef);
+    expect(result.statusCode).toBe(500);
+    expect(result.body).toStrictEqual({ error: 'disk I/O error' });
+  });
+
   it('gives the GM the draft payload and records the granted access', async () => {
     const result = await getPrivatePreview(host.wire, draft.opaqueRef);
 

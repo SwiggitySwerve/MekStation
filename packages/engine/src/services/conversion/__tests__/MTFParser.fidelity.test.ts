@@ -16,21 +16,13 @@ import fixtures from './MTFParser.fidelity-sources.json';
 
 // Original mm-data 50f7efe bytes, one unit per source string (and per explicit
 // case). Each row pins the strict converter's output for the fields this suite
-// covers (`converter`, from the unmodified origin/main export) next to the
-// unit's committed catalog JSON. The importer must equal the converter on every
-// covered field and the catalog on gyro and heat sinks.
-//
-// The catalog is not the reference for `rulesLevel` or Wildfire P1-WF's
-// cockpit: the committed JSON still holds the pre-#3129 rules-level decode
-// (`rules level:2` -> ADVANCED; 4,253 of 4,263 mechs differ) and a STANDARD
-// cockpit where the converter now emits VRRP. Catalog regeneration is a
-// separate decision, so the real-route comparison overlays the converter's
-// values on the catalog unit. Later PRs (m2-m4) append rows and fields; the
-// census over all 4,263 MTFs is the full proof.
-// Validity differences that are not m1's. Scarecrow UCU-F4's Compact gyro now
-// imports; the parser's B-Pod equipment id still resolves to a different catalog
-// item (report cause 3, fixed by m3). Its 3 t of missing probe and IS CASE II
-// belong to FU-101 PR-D and are not asserted here.
+// covers (`converter`) next to the unit's committed catalog JSON. The importer
+// must equal the converter on every covered field and the catalog on gyro and
+// heat sinks.
+
+// Known validity differences: the parser's B-Pod equipment id resolves to a
+// different catalog item. Scarecrow UCU-F4's 3 t of missing probe and IS CASE
+// II are not asserted here.
 const VALIDITY_RESIDUAL: Record<string, string[]> = {
   'data/mekfiles/meks/3145/Davion/Scarecrow UCU-F4.mtf': [
     'VAL-UNIV-015: Anti-BattleArmor Pods (B-Pods) in Left Leg needs 1 distinct critical slots.',
@@ -114,8 +106,7 @@ describe('MTF import fidelity to the committed catalog (m1 fields)', () => {
     const canonicalValidity = captureMechValidity(canonical, row.path);
     const residual = VALIDITY_RESIDUAL[row.path];
     if (residual) {
-      // Owned by a later PR: assert the exact current errors so that PR must
-      // delete this entry when it lands.
+      // Assert the exact current errors, so the fix must delete this entry.
       expect(canonicalValidity.isValid).toBe(true);
       expect(importedValidity.errors).toEqual(residual);
     } else {

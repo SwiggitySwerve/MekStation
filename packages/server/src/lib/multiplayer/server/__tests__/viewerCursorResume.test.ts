@@ -1,12 +1,6 @@
 /**
- * A client resumes by quoting its OWN delivery cursor.
- *
- * This is what lets the authority sequence eventually leave player
- * frames. Today a resuming client quotes `lastSeq`, which is an
- * authority sequence — a number it can only have because the server
- * hands it one, and handing it one is exactly the leak
- * `fogStreams` measures. A client that resumes on
- * its own numbering does not need that number at all.
+ * A client resumes by quoting its OWN delivery cursor, so player frames need
+ * no authority sequence.
  *
  * The translation lives on the server, where the viewer's delivery
  * record is: cursor N means "the first authority event after the Nth
