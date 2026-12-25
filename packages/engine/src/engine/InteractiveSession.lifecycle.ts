@@ -76,6 +76,7 @@ export function advanceInteractiveSession(
       physicalContextByUnit: () =>
         physicalContextByInteractiveSessionUnit(context),
       grid: () => context.grid,
+      movementByUnit: context.movementByUnit,
       weaponRosters: context.weaponsByUnit,
       environmentHeatEffectAt: (position) =>
         getGridTerrainHeatEffect(context.grid, position),

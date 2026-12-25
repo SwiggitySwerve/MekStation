@@ -20,6 +20,7 @@ import {
   learnableTrades,
   tradeCost,
 } from '@/lib/campaign/personnel/tradeTraining';
+import { heldTrade } from '@/lib/campaign/personnel/vehicleCrew';
 import { staffTraining } from '@/lib/campaign/progression/serviceExperience';
 import {
   type CommandSkill,
@@ -168,9 +169,11 @@ export function chooseSecondJob(
       return 'They no longer serve here.';
     if (job !== undefined && !secondJobsFor(entry).includes(job))
       return 'They cannot take that second job.';
-    const { units } = useCampaignRosterStore.getState();
+    const { units, pilots } = useCampaignRosterStore.getState();
     const seat = units.find((unit) => crewOf(unit).includes(pilotId));
-    const trade = seat && campaign.unitMaxStates?.[seat.unitId]?.crewRole;
+    const trade =
+      seat &&
+      heldTrade(seat, campaign.unitMaxStates?.[seat.unitId], pilots, pilotId);
     return trade &&
       hasCrewTrade(entry, trade) &&
       !hasCrewTrade({ ...entry, secondaryRole: job }, trade)

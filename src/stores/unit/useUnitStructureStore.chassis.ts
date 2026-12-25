@@ -26,6 +26,7 @@ import {
   hasHybridStructure,
   setFrankenDonorTonnage,
 } from '@/utils/construction/frankenMek';
+import { fitSpreadItem } from '@/utils/construction/slotOperations/spreadAllocation';
 import { syncFrankenStructureToChassis } from '@/utils/construction/structureCalculations';
 import { STRUCTURE_TYPE } from '@/utils/serialization/CustomUnitSerializer';
 import { isStillUnofficial } from '@/utils/serialization/unofficialRulesLevel';
@@ -165,9 +166,17 @@ export function createChassisActions(set: UnitSliceSetFn): ChassisActions {
                 )
               : armorAllocation,
           equipment: state.equipment.map((item) =>
-            item.location && !locations.has(item.location as MechLocation)
-              ? { ...item, location: undefined, slots: [] }
-              : item,
+            fitSpreadItem(
+              item.location && !locations.has(item.location as MechLocation)
+                ? {
+                    ...item,
+                    location: undefined,
+                    slots: [],
+                    spreadSlots: undefined,
+                  }
+                : item,
+              configuration,
+            ),
           ),
           isModified: true,
           lastModifiedAt: Date.now(),
