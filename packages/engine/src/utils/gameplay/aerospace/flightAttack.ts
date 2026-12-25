@@ -429,7 +429,7 @@ export function afterStrike<T extends Pick<IUnitGameState, 'combatState'>>(
   };
 }
 
-/** The units after a whole weapon phase in which `shots` were declared. */
+/** The units after a weapon phase with these `shots` and any bombing. */
 export function afterStrikes(
   units: Units,
   shots: readonly { readonly attackerId: string; readonly targetId: string }[],
@@ -439,9 +439,7 @@ export function afterStrikes(
       withStrike(board, attackerId, targetId),
     units,
   );
-  return struck === units
-    ? units
-    : Object.fromEntries(
-        Object.entries(struck).map(([id, unit]) => [id, afterStrike(unit)]),
-      );
+  return Object.fromEntries(
+    Object.entries(struck).map(([id, unit]) => [id, afterStrike(unit)]),
+  );
 }

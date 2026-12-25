@@ -44,7 +44,7 @@ import {
 } from './gameSessionActivation';
 import { appendEvent, lockAttack } from './gameSessionCore';
 import { isAirborneGameUnit } from './groundToGround';
-import { cannotFireReason } from './hexAttack';
+import { cannotFireReason, type IHexFireLog } from './hexAttack';
 import { coordToKey, hexEquals } from './hexMath';
 import { computeHexTargetTerrainChange } from './hexTarget';
 import { isFuelTankFeature } from './lineOfSight.terrain';
@@ -85,7 +85,7 @@ export type BombingPlan =
  * 243-252). A hex to bomb does not count as immobile (HexTarget.java:139-141).
  */
 function bombingToHit(
-  session: IGameSession,
+  session: IHexFireLog,
   attacker: IUnitGameState,
   gunnery: number,
   bombing: BombingKind,
@@ -146,12 +146,14 @@ function bombingToHit(
 
 /** What the run would be declared as, or why it cannot be flown. */
 export function planBombing(
-  session: IGameSession,
+  session: IHexFireLog,
   { attackerId, bombing, drops }: IBombOrder,
 ): BombingPlan {
   const refused = (reason: string): BombingPlan => ({ ok: false, reason });
   const attacker = session.currentState.units[attackerId];
-  const gunnery = session.units.find(({ id }) => id === attackerId)?.gunnery;
+  const gunnery =
+    session.units?.find(({ id }) => id === attackerId)?.gunnery ??
+    attacker?.gunnery;
   const idle = cannotFireReason(session, attackerId);
   if (idle || !attacker || gunnery === undefined)
     return refused(idle ?? 'This unit cannot fire');
@@ -185,9 +187,17 @@ export function declareBombing(
   order: IBombOrder,
 ): IGameSession {
   assertActiveUnit(session, order.attackerId);
+  return lockAttack(appendBombing(session, order), order.attackerId);
+}
+
+/** Add a checked run to a log, one declaration for each hex. */
+export function appendBombing<Log extends IHexFireLog>(
+  session: Log,
+  order: IBombOrder,
+): Log {
   const plan = planBombing(session, order);
   if (!plan.ok) throw new GameplayActionRefused(plan.reason);
-  const declared = plan.declarations.reduce(
+  return plan.declarations.reduce(
     (board, payload) =>
       appendEvent(board, {
         ...createEventBase(
@@ -202,7 +212,6 @@ export function declareBombing(
       }),
     session,
   );
-  return lockAttack(declared, order.attackerId);
 }
 
 const terrainAt = (grid: IHexGrid, hex: IHexCoordinate) =>

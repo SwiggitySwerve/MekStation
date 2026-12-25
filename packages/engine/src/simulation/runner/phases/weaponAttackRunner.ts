@@ -34,6 +34,7 @@ import { createD6Roller, resetPhaseDamage } from './utils';
 import { assignRunnerAMS } from './weaponAttackAMS';
 import {
   declareRunnerArtillery,
+  declareRunnerBombing,
   resolveRunnerArtillery,
 } from './weaponAttackArtillery';
 import { clearRunnerJams } from './weaponAttackJams';
@@ -150,6 +151,12 @@ export function runAttackPhase(options: {
     Object.keys(currentState.units),
     (id) => currentState.units[id],
   )) {
+    // Bombs are the only fire of an aircraft that drops any.
+    const bombing = declareRunnerBombing(currentState, options, unitId);
+    if (bombing !== currentState) {
+      currentState = bombing;
+      continue;
+    }
     // An aircraft fires, and is fired at, where it passes.
     const { state: shown, mayTarget } = fireChoice(currentState, unitId);
     const allAIUnits = Object.values(shown.units)
@@ -213,11 +220,11 @@ export function runAttackPhase(options: {
       ),
     currentState,
   );
+  currentState = resolveRunnerArtillery(currentState, options, d6Roller);
   currentState = {
     ...currentState,
     units: afterStrikes(currentState.units, shots),
   };
-  currentState = resolveRunnerArtillery(currentState, options, d6Roller);
   currentState = dropRunnerRiders(
     beforeFire,
     currentState,
