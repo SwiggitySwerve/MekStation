@@ -55,7 +55,7 @@ const recordIds = (pilotId: string) => ({
 /** The battle queued for the vault pilot, on a page where the vault never loaded. */
 async function buildUnloadedWorld() {
   const world = await buildBattleWorld('single');
-  usePilotStore.setState({ pilots: [] });
+  usePilotStore.setState({ pilots: [], vaultLoaded: false });
   return world;
 }
 

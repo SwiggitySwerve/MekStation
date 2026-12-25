@@ -1,10 +1,9 @@
-import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 import type { IGmTimeCascadeProjectedEffect } from '@/types/interventions';
 
 import { toast } from '@/components/shared/Toast';
 import { addCampaignDays } from '@/lib/campaign/campaignCalendar';
 import { DayReport } from '@/lib/campaign/dayReportTypes';
-import { loadPilotVaultFor } from '@/lib/campaign/processors/pilotVaultReadiness';
+import { loadPilotVaultForDays } from '@/lib/campaign/processors/pilotVaultReadiness';
 import { loadWreckDesigns } from '@/lib/campaign/salvage/wreckDesigns';
 import { isStarMapLoaded } from '@/lib/starmap/starMap';
 import {
@@ -40,14 +39,11 @@ import { isPromiseLike } from './maybePromise';
 import { finishOwedDays } from './owedDayCommit';
 import { daysNeedStarMap, withStarMap } from './withStarMap';
 
-type LoadPilotVault = (
-  campaign: ICampaign,
-  outcomes: readonly ICombatOutcome[],
-) => Promise<void> | null;
+type LoadPilotVault = (campaign: ICampaign) => Promise<void> | null;
 
-/** loadPilotVaultFor over the app's own stores. */
-const loadPilotVault: LoadPilotVault = (campaign, outcomes) =>
-  loadPilotVaultFor(campaign, outcomes, campaignDayStores);
+/** loadPilotVaultForDays over the app's own stores. */
+const loadPilotVault: LoadPilotVault = (campaign) =>
+  loadPilotVaultForDays(campaign, campaignDayStores);
 
 /**
  * Run `run` as the only clock-moving action (day advance, multi-day advance,
@@ -109,12 +105,12 @@ function advanceDayAction(
  * lock already held by the caller. A guest
  * mirror refuses: it cannot save, and the host's clock is the only one, so
  * running the pipeline there would only diverge the mirror from the host.
- * When a queued battle needs the pilot vault and it never loaded, the vault
- * loads first (`loadVault`, loadPilotVaultFor by default); if that fails the
- * battle stays queued. The designs its wrecks are named and priced by load at
- * the same time. A co-op campaign's save moves the shared clock
- * (advanceCoopDay); a host whose socket is not up then warns that guests may
- * need to refetch.
+ * When the company has pilots and the pilot vault never loaded, the vault
+ * loads first (`loadVault`, loadPilotVaultForDays by default); if that fails
+ * the day passes without the records and a queued battle stays queued. The
+ * designs the wrecks of queued battles are named and priced by load at the
+ * same time. A co-op campaign's save moves the shared clock (advanceCoopDay);
+ * a host whose socket is not up then warns that guests may need to refetch.
  * Days that need the star map (daysNeedStarMap) load it first. A campaign
  * opened while the map or the vault loads is left alone.
  */
@@ -151,7 +147,7 @@ function advanceOneDay(
     );
   }
   const queued = get().pendingBattleOutcomes;
-  const loads = [loadVault(campaign, queued), loadWreckDesigns(queued)].filter(
+  const loads = [loadVault(campaign), loadWreckDesigns(queued)].filter(
     (load) => load !== null,
   );
   if (loads.length > 0) {
@@ -188,7 +184,7 @@ function advanceHostOrLocalDay(
 }
 
 /**
- * loadPilotVaultFor for one multi-day run: after the run's first load, every
+ * loadPilotVaultForDays for one multi-day run: after the run's first load, every
  * later day skips it. A load that failed would fail again, and each attempt
  * at an API that never answers waits out its abort (PILOT_REQUEST_TIMEOUT_MS)
  * with the clock lock held. The battle stays queued: applyOutcome refuses it
@@ -196,9 +192,9 @@ function advanceHostOrLocalDay(
  */
 function loadVaultOncePerRun(): LoadPilotVault {
   let tried = false;
-  return (campaign, outcomes) => {
+  return (campaign) => {
     if (tried) return null;
-    const load = loadPilotVault(campaign, outcomes);
+    const load = loadPilotVault(campaign);
     tried = load !== null;
     return load;
   };

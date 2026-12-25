@@ -60,7 +60,7 @@ const vaultErrorToasts = (): unknown[] =>
 /** The battle queued for the vault pilot, on a page where the vault never loaded. */
 async function buildUnloadedWorld() {
   const world = await buildBattleWorld('single');
-  usePilotStore.setState({ pilots: [] });
+  usePilotStore.setState({ pilots: [], vaultLoaded: false });
   jest.mocked(toast).mockClear();
   return world;
 }
