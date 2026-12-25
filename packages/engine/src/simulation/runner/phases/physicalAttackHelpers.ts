@@ -73,9 +73,3 @@ export function removeOneBrushOffINarcPod(
     },
   };
 }
-
-export function physicalDeclarationSelectedINarcPod(payload: {
-  readonly selectedINarcPod?: PhysicalAttackINarcPodSelection;
-}): PhysicalAttackINarcPodSelection | undefined {
-  return payload.selectedINarcPod;
-}

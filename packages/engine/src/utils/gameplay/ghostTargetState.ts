@@ -5,6 +5,8 @@
 import type { IGameState, IUnitGameState } from '@/types/gameplay';
 import type { IGhostTargetRolledPayload } from '@/types/gameplay/GameSessionStatusEvents';
 
+import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
+
 import {
   GHOST_TARGET_CAP,
   type GhostTargetGear,
@@ -15,6 +17,9 @@ import {
 const PREFIX = 'ghost:';
 /** The `weaponId` of the order that switches gear over: `ghost-gear:<gear>`. */
 const SWITCH_PREFIX = 'ghost-gear:';
+
+/** Stands for the choice in the order the other side is told of. */
+const SECRET = '?';
 
 export function ghostTargetSwitchId(gear: GhostTargetSwitch): string {
   return `${SWITCH_PREFIX}${gear}`;
@@ -41,19 +46,68 @@ export function ghostTargetOrderId(
   return `${PREFIX}${gear}:${targetId}`;
 }
 
+interface IGhostTargetOrder {
+  readonly gear: string;
+  readonly targetId: string | null;
+  /** The reader is not told whom the unit chose, or whether it chose one. */
+  readonly secret?: true;
+}
+
 /** The gear and target of a ghost target order; undefined for any other. */
 export function ghostTargetOrder(
   weaponId: string | undefined,
-): { readonly gear: string; readonly targetId: string | null } | undefined {
+): IGhostTargetOrder | undefined {
   if (!weaponId?.startsWith(PREFIX)) return undefined;
-  const [gear = '', ...target] = weaponId.slice(PREFIX.length).split(':');
-  return { gear, targetId: target.join(':') || null };
+  const [gear = '', ...rest] = weaponId.slice(PREFIX.length).split(':');
+  const target = rest.join(':');
+  return target === SECRET
+    ? { gear, targetId: null, secret: true }
+    : { gear, targetId: target || null };
 }
 
-/** Folds an order: the target named, or null for none. */
+/** The gear of an event that names a ghost target, or passes. */
+function chosenGear({
+  type,
+  payload,
+}: {
+  readonly type?: unknown;
+  readonly payload?: unknown;
+}): string | undefined {
+  if (type !== GameEventType.EquipmentSwitched) return undefined;
+  const { weaponId } = payload as { readonly weaponId?: string };
+  return ghostTargetOrder(weaponId)?.gear;
+}
+
+export function isGhostTargetChoice(event: {
+  readonly type?: unknown;
+  readonly payload?: unknown;
+}): boolean {
+  return chosenGear(event) !== undefined;
+}
+
+/**
+ * The event as the other side is told of it: that the gear is done, which it
+ * needs to know whose turn it is, and not whom the unit chose. The roll tells
+ * that. Any other event comes back as it is.
+ */
+export function withoutGhostTarget<
+  T extends { readonly type: unknown; readonly payload: unknown },
+>(event: T): T {
+  const gear = chosenGear(event);
+  if (gear === undefined) return event;
+  return {
+    ...event,
+    payload: {
+      ...(event.payload as object),
+      weaponId: `${PREFIX}${gear}:${SECRET}`,
+    },
+  };
+}
+
+/** Folds an order: the target named, or null for none and for a secret one. */
 export function withGhostTargetOrder(
   unit: IUnitGameState,
-  { gear, targetId }: NonNullable<ReturnType<typeof ghostTargetOrder>>,
+  { gear, targetId }: IGhostTargetOrder,
 ): IUnitGameState {
   return {
     ...unit,
@@ -79,9 +133,10 @@ export function withGhostTargetSwitch(
 
 /** What a ghost target order reads as in the event log. */
 export function ghostTargetOrderText(
-  targetId: string | null,
+  { targetId, secret }: IGhostTargetOrder,
   nameOf: (unitId: string) => string,
 ): string {
+  if (secret) return 'has chosen its ghost target';
   return targetId === null
     ? 'makes no ghost target'
     : `aims a ghost target at ${nameOf(targetId)}`;

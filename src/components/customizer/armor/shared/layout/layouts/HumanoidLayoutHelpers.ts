@@ -50,22 +50,8 @@ export function edgeAnchor(
   return { id, position, edgePosition: { edge, at } };
 }
 
-export function rectangularPart({
-  id,
-  baseWidth,
-  baseHeight,
-  anchors,
-  isRoot,
-}: RectangularPartInput): PartDefinition {
-  return {
-    id,
-    baseWidth,
-    baseHeight,
-    shape: 'path',
-    anchors,
-    pathTemplate: RECTANGULAR_PART_PATH,
-    ...(isRoot ? { isRoot: true } : {}),
-  };
+export function rectangularPart(input: RectangularPartInput): PartDefinition {
+  return pathPart({ ...input, pathTemplate: RECTANGULAR_PART_PATH });
 }
 
 export function pathPart({

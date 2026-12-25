@@ -129,11 +129,22 @@ const RIGHT_LEG: PartDefinition = rectangularPart({
   ],
 });
 
+/** The parts other humanoid layouts draw the same way. */
+export const BIPED_PARTS = {
+  LEFT_TORSO,
+  RIGHT_TORSO,
+  LEFT_ARM,
+  RIGHT_ARM,
+  LEFT_LEG,
+  RIGHT_LEG,
+};
+
 // ============================================================================
 // Layout Constraints
 // ============================================================================
 
-const BIPED_CONSTRAINTS: LayoutConstraint[] = [
+/** How head, torsos, arms and the two outer legs join on a humanoid. */
+export const HUMANOID_JOINTS: LayoutConstraint[] = [
   // Head connects to center torso neck
   connectAnchors(
     'head-to-neck',
@@ -219,7 +230,7 @@ export const GEOMETRIC_BIPED_LAYOUT: MechLayoutConfig = layoutConfig({
     LEFT_LEG,
     RIGHT_LEG,
   ],
-  constraints: BIPED_CONSTRAINTS,
+  constraints: HUMANOID_JOINTS,
   minGap: 5,
 });
 
@@ -240,7 +251,7 @@ export const REALISTIC_BIPED_LAYOUT: MechLayoutConfig = layoutConfig({
     resizePart(LEFT_LEG, 55, 150),
     resizePart(RIGHT_LEG, 55, 150),
   ],
-  constraints: BIPED_CONSTRAINTS,
+  constraints: HUMANOID_JOINTS,
   minGap: 5,
 });
 
@@ -261,6 +272,6 @@ export const BATTLEMECH_BIPED_LAYOUT: MechLayoutConfig = layoutConfig({
     resizePart(LEFT_LEG, 46, 110),
     resizePart(RIGHT_LEG, 46, 110),
   ],
-  constraints: BIPED_CONSTRAINTS,
+  constraints: HUMANOID_JOINTS,
   minGap: 2, // Compact layout allows tighter spacing
 });

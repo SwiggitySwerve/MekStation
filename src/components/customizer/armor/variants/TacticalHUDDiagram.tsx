@@ -2,8 +2,6 @@ import React from 'react';
 
 import type { MechConfigType } from '@/types/construction/MechConfigType';
 
-import { ARMOR_STATUS } from '@/constants/armorStatus';
-
 import type { ConfigurableArmorDiagramProps } from '../shared/ArmorVariantRenderHelpers';
 
 import { ArmorDiagramQuickSettings } from '../ArmorDiagramQuickSettings';
@@ -14,6 +12,7 @@ import {
   renderArmorLocationStates,
   useArmorVariantLayout,
 } from '../shared/ArmorVariantRenderHelpers';
+import { ArmorLegendSwatches } from '../shared/VariantStyles';
 import { BipedArmorDiagram } from './BipedArmorDiagram';
 import { TacticalLocation } from './TacticalHUDDiagram.parts';
 
@@ -73,7 +72,6 @@ function ConfiguredTacticalHUDDiagram(
               {...renderState}
               onClick={() => onLocationClick(loc)}
               onHover={(hovered) => setHoveredLocation(hovered ? loc : null)}
-              configType={mechConfigType}
             />
           ),
         )}
@@ -103,42 +101,10 @@ function ConfiguredTacticalHUDDiagram(
       </ArmorDiagramSvgFrame>
 
       <div className="mt-3 flex justify-center gap-3 font-mono text-xs">
-        <div className="flex items-center gap-1.5">
-          <div
-            className="h-2.5 w-2.5 rounded-sm"
-            style={{ backgroundColor: ARMOR_STATUS.HEALTHY.color }}
-          />
-          <span className="text-text-theme-muted">
-            {Math.round(ARMOR_STATUS.HEALTHY.min * 100)}%+
-          </span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <div
-            className="h-2.5 w-2.5 rounded-sm"
-            style={{ backgroundColor: ARMOR_STATUS.MODERATE.color }}
-          />
-          <span className="text-text-theme-muted">
-            {Math.round(ARMOR_STATUS.MODERATE.min * 100)}%+
-          </span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <div
-            className="h-2.5 w-2.5 rounded-sm"
-            style={{ backgroundColor: ARMOR_STATUS.LOW.color }}
-          />
-          <span className="text-text-theme-muted">
-            {Math.round(ARMOR_STATUS.LOW.min * 100)}%+
-          </span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <div
-            className="h-2.5 w-2.5 rounded-sm"
-            style={{ backgroundColor: ARMOR_STATUS.CRITICAL.color }}
-          />
-          <span className="text-text-theme-muted">
-            &lt;{Math.round(ARMOR_STATUS.LOW.min * 100)}%
-          </span>
-        </div>
+        <ArmorLegendSwatches
+          dotClass="h-2.5 w-2.5 rounded-sm"
+          textClass="text-text-theme-muted"
+        />
       </div>
 
       <div className="bg-surface-base/50 mt-3 flex items-center justify-between rounded px-2 py-1.5 font-mono text-xs">

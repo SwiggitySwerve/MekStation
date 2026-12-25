@@ -95,6 +95,18 @@ function arePartsConnected(
   );
 }
 
+/** Every two placed parts, each pair once. */
+function* partPairs(
+  layout: ResolvedLayout,
+): Generator<[MechLocation, ResolvedPosition, MechLocation, ResolvedPosition]> {
+  const placed = Object.entries(layout.positions) as Array<
+    [MechLocation, ResolvedPosition]
+  >;
+  for (const [i, [loc1, pos1]] of placed.entries())
+    for (const [loc2, pos2] of placed.slice(i + 1))
+      if (pos1 && pos2) yield [loc1, pos1, loc2, pos2];
+}
+
 // ============================================================================
 // Validation Checks
 // ============================================================================
@@ -107,30 +119,20 @@ function checkOverlaps(
   config: MechLayoutConfig,
 ): ValidationError[] {
   const errors: ValidationError[] = [];
-  const positions = Object.entries(layout.positions) as Array<
-    [MechLocation, ResolvedPosition]
-  >;
 
-  for (let i = 0; i < positions.length; i++) {
-    for (let j = i + 1; j < positions.length; j++) {
-      const [loc1, pos1] = positions[i];
-      const [loc2, pos2] = positions[j];
+  for (const [loc1, pos1, loc2, pos2] of partPairs(layout)) {
+    const box1 = toBoundingBox(pos1);
+    const box2 = toBoundingBox(pos2);
 
-      if (!pos1 || !pos2) continue;
+    // Allow small overlaps for connected parts
+    const tolerance = arePartsConnected(config, loc1, loc2) ? 2 : 0;
 
-      const box1 = toBoundingBox(pos1);
-      const box2 = toBoundingBox(pos2);
-
-      // Allow small overlaps for connected parts
-      const tolerance = arePartsConnected(config, loc1, loc2) ? 2 : 0;
-
-      if (boxesOverlap(box1, box2, tolerance)) {
-        errors.push({
-          type: 'overlap',
-          parts: [loc1, loc2],
-          message: `Parts ${loc1} and ${loc2} overlap`,
-        });
-      }
+    if (boxesOverlap(box1, box2, tolerance)) {
+      errors.push({
+        type: 'overlap',
+        parts: [loc1, loc2],
+        message: `Parts ${loc1} and ${loc2} overlap`,
+      });
     }
   }
 
@@ -145,31 +147,21 @@ function checkGapViolations(
   config: MechLayoutConfig,
 ): ValidationError[] {
   const errors: ValidationError[] = [];
-  const positions = Object.entries(layout.positions) as Array<
-    [MechLocation, ResolvedPosition]
-  >;
 
-  for (let i = 0; i < positions.length; i++) {
-    for (let j = i + 1; j < positions.length; j++) {
-      const [loc1, pos1] = positions[i];
-      const [loc2, pos2] = positions[j];
+  for (const [loc1, pos1, loc2, pos2] of partPairs(layout)) {
+    // Skip connected parts - they have their own gap rules
+    if (arePartsConnected(config, loc1, loc2)) continue;
 
-      if (!pos1 || !pos2) continue;
+    const box1 = toBoundingBox(pos1);
+    const box2 = toBoundingBox(pos2);
+    const gap = calculateGap(box1, box2);
 
-      // Skip connected parts - they have their own gap rules
-      if (arePartsConnected(config, loc1, loc2)) continue;
-
-      const box1 = toBoundingBox(pos1);
-      const box2 = toBoundingBox(pos2);
-      const gap = calculateGap(box1, box2);
-
-      if (gap >= 0 && gap < config.minGap) {
-        errors.push({
-          type: 'gap_violation',
-          parts: [loc1, loc2],
-          message: `Gap between ${loc1} and ${loc2} is ${gap.toFixed(1)}px, minimum is ${config.minGap}px`,
-        });
-      }
+    if (gap >= 0 && gap < config.minGap) {
+      errors.push({
+        type: 'gap_violation',
+        parts: [loc1, loc2],
+        message: `Gap between ${loc1} and ${loc2} is ${gap.toFixed(1)}px, minimum is ${config.minGap}px`,
+      });
     }
   }
 

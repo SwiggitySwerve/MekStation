@@ -59,15 +59,6 @@ export interface IActiveProbeMount {
   readonly sourceLocation?: string;
 }
 
-export interface IECMStatus {
-  readonly ecmProtected: boolean;
-  readonly ecmDisrupted: boolean;
-  readonly electronicsNullified: boolean;
-  readonly friendlyECMSources: readonly string[];
-  readonly enemyECMSources: readonly string[];
-  readonly eccmSources: readonly string[];
-}
-
 export interface IElectronicWarfareState {
   readonly ecmSuites: readonly IECMSuite[];
   readonly activeProbes: readonly IActiveProbe[];

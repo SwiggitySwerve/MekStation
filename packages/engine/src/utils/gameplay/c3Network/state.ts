@@ -59,7 +59,7 @@ export function c3CompanyHead(network: IC3Network): string | undefined {
 
 /**
  * Update a unit's ECM disruption status.
- * Called after resolving ECM via {@link resolveECMStatus} from electronicWarfare.ts.
+ * Called after resolving ECM via {@link isECMDisrupted}.
  */
 export function updateC3UnitECMStatus(
   state: IC3NetworkState,

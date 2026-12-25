@@ -2,14 +2,10 @@ import type { IHexCoordinate } from '@/types/gameplay';
 
 import {
   calculateECCMCountering,
-  resolveECMStatus,
-  createEmptyEWState,
-  createEWState,
-  addECMSuite,
-  addActiveProbe,
+  isECMDisrupted,
+  getFriendlyECMSources,
   resolveC3ECMDisruption,
   type IECMSuite,
-  type IActiveProbe,
 } from '../electronicWarfare';
 
 function makeECM(
@@ -24,66 +20,31 @@ function makeECM(
   };
 }
 
-function makeProbe(
-  overrides: Partial<IActiveProbe> & Pick<IActiveProbe, 'entityId' | 'teamId'>,
-): IActiveProbe {
-  return {
-    type: 'beagle',
-    operational: true,
-    position: { q: 0, r: 0 },
-    ...overrides,
-  };
-}
-
 // =============================================================================
 // 14.1: ECM Bubble Tracking
 // =============================================================================
 
 describe('EW State Management', () => {
-  it('createEmptyEWState should return empty state', () => {
-    const state = createEmptyEWState();
-    expect(state.ecmSuites).toEqual([]);
-    expect(state.activeProbes).toEqual([]);
-  });
-
-  it('addECMSuite should append to state immutably', () => {
-    const state = createEmptyEWState();
-    const ecm = makeECM({ entityId: 'e1', teamId: 'A' });
-    const newState = addECMSuite(state, ecm);
-    expect(newState.ecmSuites.length).toBe(1);
-    expect(state.ecmSuites.length).toBe(0);
-  });
-
-  it('addActiveProbe should append to state immutably', () => {
-    const state = createEmptyEWState();
-    const probe = makeProbe({ entityId: 'p1', teamId: 'A' });
-    const newState = addActiveProbe(state, probe);
-    expect(newState.activeProbes.length).toBe(1);
-    expect(state.activeProbes.length).toBe(0);
-  });
-
   it('destroyed ECM should not provide protection', () => {
-    const state = createEWState(
-      [makeECM({ entityId: 'e1', teamId: 'A', operational: false })],
-      [],
-    );
-    const status = resolveECMStatus({ q: 0, r: 0 }, 'A', 'unit1', state);
-    expect(status.ecmProtected).toBe(false);
+    const state = {
+      ecmSuites: [makeECM({ entityId: 'e1', teamId: 'A', operational: false })],
+      activeProbes: [],
+    };
+    expect(getFriendlyECMSources({ q: 0, r: 0 }, 'A', state)).toEqual([]);
   });
 });
 
 describe('Complex Multi-ECM Scenarios', () => {
   it('overlapping friendly + enemy ECM: unit is both protected and disrupted', () => {
-    const state = createEWState(
-      [
+    const state = {
+      ecmSuites: [
         makeECM({ entityId: 'friend', teamId: 'A', position: { q: 0, r: 0 } }),
         makeECM({ entityId: 'enemy', teamId: 'B', position: { q: 5, r: 0 } }),
       ],
-      [],
-    );
-    const status = resolveECMStatus({ q: 3, r: 0 }, 'A', 'unit1', state);
-    expect(status.ecmProtected).toBe(true);
-    expect(status.ecmDisrupted).toBe(true);
+      activeProbes: [],
+    };
+    expect(getFriendlyECMSources({ q: 3, r: 0 }, 'A', state)).toHaveLength(1);
+    expect(isECMDisrupted({ q: 3, r: 0 }, 'A', state)).toBe(true);
   });
 
   it('Angel ECM resists Guardian ECCM but falls to Angel ECCM', () => {
@@ -115,16 +76,16 @@ describe('Complex Multi-ECM Scenarios', () => {
 
 describe('resolveC3ECMDisruption', () => {
   it('should mark members inside enemy ECM as disrupted', () => {
-    const ewState = createEWState(
-      [
+    const ewState = {
+      ecmSuites: [
         makeECM({
           entityId: 'enemy_ecm',
           teamId: 'B',
           position: { q: 5, r: 0 },
         }),
       ],
-      [],
-    );
+      activeProbes: [],
+    };
     const members = [
       {
         entityId: 'c3_1',
@@ -143,7 +104,7 @@ describe('resolveC3ECMDisruption', () => {
   });
 
   it('should return false for all members when no enemy ECM present', () => {
-    const ewState = createEmptyEWState();
+    const ewState = { ecmSuites: [], activeProbes: [] };
     const members = [
       {
         entityId: 'c3_1',
@@ -162,7 +123,7 @@ describe('resolveC3ECMDisruption', () => {
   });
 
   it('should mark members carrying iNARC ECM pods as C3-disrupted', () => {
-    const ewState = createEmptyEWState();
+    const ewState = { ecmSuites: [], activeProbes: [] };
     const members = [
       {
         entityId: 'c3_1',
@@ -192,8 +153,8 @@ describe('resolveC3ECMDisruption', () => {
   });
 
   it('should account for ECCM countering enemy ECM', () => {
-    const ewState = createEWState(
-      [
+    const ewState = {
+      ecmSuites: [
         makeECM({
           entityId: 'enemy_ecm',
           teamId: 'B',
@@ -206,8 +167,8 @@ describe('resolveC3ECMDisruption', () => {
           position: { q: 3, r: 0 },
         }),
       ],
-      [],
-    );
+      activeProbes: [],
+    };
     const members = [
       {
         entityId: 'c3_1',

@@ -15,14 +15,10 @@
 
 import { MechLocation } from '@/types/construction';
 
-import type {
-  LayoutConstraint,
-  MechLayoutConfig,
-  PartDefinition,
-} from '../LayoutTypes';
+import type { MechLayoutConfig, PartDefinition } from '../LayoutTypes';
 
+import { HUMANOID_JOINTS } from './BipedLayout';
 import {
-  connectAnchors,
   edgeAnchor,
   layoutConfig,
   offsetAnchor,
@@ -104,75 +100,6 @@ const RIGHT_LEG: PartDefinition = rectangularPart({
 });
 
 // ============================================================================
-// Layout Constraints
-// ============================================================================
-
-const LAM_CONSTRAINTS: LayoutConstraint[] = [
-  // Head connects to center torso neck
-  connectAnchors(
-    'head-to-neck',
-    { part: MechLocation.HEAD, anchor: 'bottom' },
-    { part: MechLocation.CENTER_TORSO, anchor: 'neck' },
-    5,
-    100,
-  ),
-
-  // Left torso flanks center torso on the left
-  connectAnchors(
-    'left-torso-to-center',
-    { part: MechLocation.LEFT_TORSO, anchor: 'inner' },
-    { part: MechLocation.CENTER_TORSO, anchor: 'left_side' },
-    0,
-    90,
-  ),
-
-  // Right torso flanks center torso on the right
-  connectAnchors(
-    'right-torso-to-center',
-    { part: MechLocation.RIGHT_TORSO, anchor: 'inner' },
-    { part: MechLocation.CENTER_TORSO, anchor: 'right_side' },
-    0,
-    90,
-  ),
-
-  // Left arm connects to left torso
-  connectAnchors(
-    'left-arm-to-torso',
-    { part: MechLocation.LEFT_ARM, anchor: 'shoulder' },
-    { part: MechLocation.LEFT_TORSO, anchor: 'arm_mount' },
-    0,
-    80,
-  ),
-
-  // Right arm connects to right torso
-  connectAnchors(
-    'right-arm-to-torso',
-    { part: MechLocation.RIGHT_ARM, anchor: 'shoulder' },
-    { part: MechLocation.RIGHT_TORSO, anchor: 'arm_mount' },
-    0,
-    80,
-  ),
-
-  // Left leg connects to center torso hip
-  connectAnchors(
-    'left-leg-to-hip',
-    { part: MechLocation.LEFT_LEG, anchor: 'hip' },
-    { part: MechLocation.CENTER_TORSO, anchor: 'left_hip' },
-    5,
-    70,
-  ),
-
-  // Right leg connects to center torso hip
-  connectAnchors(
-    'right-leg-to-hip',
-    { part: MechLocation.RIGHT_LEG, anchor: 'hip' },
-    { part: MechLocation.CENTER_TORSO, anchor: 'right_hip' },
-    5,
-    70,
-  ),
-];
-
-// ============================================================================
 // Layout Configuration
 // ============================================================================
 
@@ -193,7 +120,7 @@ export const GEOMETRIC_LAM_LAYOUT: MechLayoutConfig = layoutConfig({
     LEFT_LEG,
     RIGHT_LEG,
   ],
-  constraints: LAM_CONSTRAINTS,
+  constraints: HUMANOID_JOINTS,
   minGap: 5,
 });
 
@@ -214,6 +141,6 @@ export const BATTLEMECH_LAM_LAYOUT: MechLayoutConfig = layoutConfig({
     resizePart(LEFT_LEG, 40, 105),
     resizePart(RIGHT_LEG, 40, 105),
   ],
-  constraints: LAM_CONSTRAINTS,
+  constraints: HUMANOID_JOINTS,
   minGap: 4,
 });

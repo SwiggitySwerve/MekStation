@@ -24,7 +24,10 @@ import {
 } from '@/utils/gameplay/physicalAttacks';
 import { carriedWeaponLimb } from '@/utils/gameplay/physicalAttacks/carriedWeapons';
 import { physicalAttackCircumstances } from '@/utils/gameplay/physicalAttacks/circumstances';
-import { physicalAttackUnitHeight } from '@/utils/gameplay/physicalAttacks/elevation';
+import {
+  elevationDifferenceBetween,
+  physicalAttackUnitHeight,
+} from '@/utils/gameplay/physicalAttacks/elevation';
 import { frontLegsFired } from '@/utils/gameplay/physicalAttacks/kickLeg';
 import { physicalFlightFacts } from '@/utils/gameplay/physicalAttacks/targetFlight';
 import { buildPhysicalTerrainContext } from '@/utils/gameplay/physicalAttacks/terrain';
@@ -39,7 +42,6 @@ import {
   DEFAULT_PILOTING,
   DEFAULT_TONNAGE,
 } from '../SimulationRunnerConstants';
-import { elevationDifferenceBetween } from './physicalAttackDisplacement';
 import {
   armForPhysicalLimb,
   defaultPhysicalAttackLimb,
