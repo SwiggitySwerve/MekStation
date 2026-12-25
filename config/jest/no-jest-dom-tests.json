@@ -2113,6 +2113,7 @@
   "packages/play/src/lib/campaign/maintenance/__tests__/maintenanceToday.test.ts",
   "packages/play/src/lib/campaign/maintenance/__tests__/repairSite.test.ts",
   "packages/play/src/lib/campaign/markets/__tests__/contractMarketEnhancement.test.ts",
+  "packages/play/src/lib/campaign/markets/__tests__/factoryMarket.test.ts",
   "packages/play/src/lib/campaign/markets/__tests__/hirePrice.test.ts",
   "packages/play/src/lib/campaign/markets/__tests__/hiredRecruit.test.ts",
   "packages/play/src/lib/campaign/markets/__tests__/initialPersonnelMarket.test.ts",
