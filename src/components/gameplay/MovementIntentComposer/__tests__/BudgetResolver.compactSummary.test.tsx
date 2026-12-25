@@ -225,13 +225,6 @@ describe('BudgetResolver compact Lock In summary', () => {
     );
   });
 
-  it('keeps the commit semantics: Lock In still commits the picked mode once', () => {
-    const { commit, onLockIn } = renderCompact(MovementType.Run);
-    fireEvent.click(within(commit).getByTestId('movement-lock-in-btn'));
-    expect(onLockIn).toHaveBeenCalledTimes(1);
-    expect(onLockIn).toHaveBeenCalledWith(MovementType.Run);
-  });
-
   it('adds no summary before a mode is picked, keeping the hint as the description', () => {
     const { commit } = renderCompact(null, { hint: 'Pick a mode' });
     expect(

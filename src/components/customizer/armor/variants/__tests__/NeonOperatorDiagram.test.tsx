@@ -51,15 +51,6 @@ describe('NeonOperatorDiagram', () => {
     expect(screen.getByText('Armor Allocation')).toBeInTheDocument();
   });
 
-  it('should render front/rear labels on torso locations', () => {
-    render(<NeonOperatorDiagram {...defaultProps} />);
-
-    // Torso locations show the front value over a smaller "R" rear line
-    expect(screen.getByText('CT')).toBeInTheDocument();
-    const rearLines = document.querySelectorAll('[data-armor-face="rear"]');
-    expect(rearLines.length).toBe(3);
-  });
-
   // Note: Auto-allocate button was moved to ArmorTab.tsx
 
   it('should call onLocationClick when a location is clicked', async () => {

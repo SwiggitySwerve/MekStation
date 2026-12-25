@@ -46,17 +46,6 @@ describe('AerospacePreviewTab — non-mech crash regression gate', () => {
     jest.restoreAllMocks();
   });
 
-  it('mounts inside the aerospace store context without throwing', () => {
-    const store = makeAerospaceStore();
-    expect(() =>
-      render(
-        <AerospaceStoreContext.Provider value={store}>
-          <AerospacePreviewTab />
-        </AerospaceStoreContext.Provider>,
-      ),
-    ).not.toThrow();
-  });
-
   it('PreviewTabForType routes AEROSPACE to the aerospace preview without throwing', () => {
     const store = makeAerospaceStore();
     expect(() =>

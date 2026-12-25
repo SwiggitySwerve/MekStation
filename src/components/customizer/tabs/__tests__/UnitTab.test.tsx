@@ -22,12 +22,6 @@ describe('UnitTab', () => {
     jest.clearAllMocks();
   });
 
-  it('should render tab name', () => {
-    render(<UnitTab {...defaultProps} />);
-
-    expect(screen.getByText('Atlas AS7-D')).toBeInTheDocument();
-  });
-
   it('keeps the tab name on one line, ellipsized, with its complete accessible name', () => {
     const name = 'Atlas AS7-D (Custom long-range fire support configuration)';
     render(

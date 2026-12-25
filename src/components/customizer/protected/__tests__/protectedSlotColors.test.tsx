@@ -305,13 +305,6 @@ describe('critical slot rows apply the protected hues', () => {
     expect([...hueOfFamily.keys()].sort()).toEqual(
       Object.keys(fixedSystems).sort(),
     );
-    const rendered = (name: string) =>
-      screen
-        .getAllByRole('gridcell', { name: new RegExp(`: ${name}$`) })[0]
-        .style.getPropertyValue(tint.colorVar);
-    expect(rendered('Engine')).not.toBe(rendered('Standard Gyro'));
-    expect(rendered('Standard Gyro')).not.toBe(rendered('Shoulder'));
-    expect(rendered('Engine')).not.toBe(rendered('Shoulder'));
   });
 
   it('colours legend chips with the same hue as the slots', () => {

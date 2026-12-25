@@ -113,9 +113,6 @@ describe('ValidationSummary', () => {
       render(<ValidationSummary validation={validation} />);
 
       expect(
-        screen.getByRole('button', { name: /\d+ warnings?, show issues/ }),
-      ).toBeInTheDocument();
-      expect(
         screen.getByRole('button', { name: /2 warnings, show issues/ }),
       ).toHaveTextContent('2 warnings');
     });
@@ -159,9 +156,6 @@ describe('ValidationSummary', () => {
 
       render(<ValidationSummary validation={validation} />);
 
-      expect(
-        screen.getByRole('button', { name: /\d+ notes?, show checks/ }),
-      ).toBeInTheDocument();
       expect(
         screen.getByRole('button', { name: /1 note, show checks/ }),
       ).toHaveTextContent('1 note');

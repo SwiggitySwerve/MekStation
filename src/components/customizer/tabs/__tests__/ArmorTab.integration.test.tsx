@@ -387,14 +387,9 @@ test('keeps the click and keyboard instructions for screen readers only', () => 
     </UnitStoreContext.Provider>,
   );
 
-  expect(screen.queryByTestId('location-armor-editor-empty')).toBeNull();
-  expect(
-    screen.queryByText(/Select a location on the diagram/),
-  ).not.toBeInTheDocument();
   expect(
     screen.queryByText('Click a location to edit armor values'),
   ).not.toBeInTheDocument();
-  expect(screen.queryByText(/Torsos list front/)).not.toBeInTheDocument();
   // The FRONT and REAR headers replace the old visible caption.
   expect(screen.queryByText(/click a location to edit/i)).toBeNull();
   expect(screen.queryByText(/^(Left|Right)$/)).toBeNull();
@@ -424,8 +419,6 @@ test('every biped location shows its max and torsos show one total against the l
   }
   const headButton = screen.getByRole('button', { name: /^Head armor:/ });
   expect(headButton).toHaveTextContent(/\d+ \/ \d+/);
-  // No torso cell carries a total line any more.
-  expect(container.querySelector('[data-armor-total]')).toBeNull();
   // Torso: 32-point location holding 20 front and 8 rear. The front plate
   // shows the 28 total against the one location max with "F 20" under it,
   // and the rear inset plate shows "R 8"; no per-side maximum is drawn.

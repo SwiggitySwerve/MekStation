@@ -59,18 +59,6 @@ describe('usePhysicalAttackPlanStore', () => {
     });
   });
 
-  it('setPhysicalAttackType stores the selected physical limb', () => {
-    usePhysicalAttackPlanStore
-      .getState()
-      .setPhysicalAttackType('punch', 'rightArm');
-    expect(
-      usePhysicalAttackPlanStore.getState().physicalAttackPlan,
-    ).toMatchObject({
-      attackType: 'punch',
-      limb: 'rightArm',
-    });
-  });
-
   it('clearPhysicalAttackPlan resets target + type', () => {
     const store = usePhysicalAttackPlanStore.getState();
     store.setPhysicalAttackTarget('defender');

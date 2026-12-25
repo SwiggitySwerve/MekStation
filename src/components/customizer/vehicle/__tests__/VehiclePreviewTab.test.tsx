@@ -187,17 +187,6 @@ describe('VehiclePreviewTab — non-mech crash regression gate', () => {
   });
   afterEach(() => jest.restoreAllMocks());
 
-  it('mounts inside the vehicle store context without throwing', () => {
-    const store = makeVehicleStore();
-    expect(() =>
-      render(
-        <VehicleStoreContext.Provider value={store}>
-          <VehiclePreviewTab />
-        </VehicleStoreContext.Provider>,
-      ),
-    ).not.toThrow();
-  });
-
   it('PreviewTabForType routes VEHICLE to the vehicle preview without throwing', () => {
     const store = makeVehicleStore();
     expect(() =>

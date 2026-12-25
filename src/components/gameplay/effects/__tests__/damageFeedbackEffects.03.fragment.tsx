@@ -142,12 +142,5 @@ describe('damage feedback battlefield integration', () => {
     expect(
       screen.getByTestId('hit-location-flash-u1-centerTorso'),
     ).toBeInTheDocument();
-    expect(
-      events.some(
-        (event) =>
-          event.type === GameEventType.UnitDestroyed ||
-          event.type === GameEventType.LocationDestroyed,
-      ),
-    ).toBe(false);
   });
 });

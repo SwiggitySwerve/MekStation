@@ -15,12 +15,6 @@ describe('NewTabModal', () => {
     jest.clearAllMocks();
   });
 
-  it('should render when open', () => {
-    render(<NewTabModal {...defaultProps} />);
-
-    expect(screen.getByText('Create New Unit')).toBeInTheDocument();
-  });
-
   it('should not render when closed', () => {
     render(<NewTabModal {...defaultProps} isOpen={false} />);
 

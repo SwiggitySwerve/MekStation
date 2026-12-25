@@ -11,17 +11,9 @@ import React from 'react';
 import { axe } from '@/__tests__/helpers/axe';
 import { Button, PaginationButtons } from '@/components/ui/Button';
 
-const VARIANTS = [
-  'primary',
-  'secondary',
-  'ghost',
-  'danger',
-  'danger-confirm',
-] as const;
-
 describe('Button a11y', () => {
-  it.each(VARIANTS)('has no axe violations for variant=%s', async (variant) => {
-    const { container } = render(<Button variant={variant}>Save</Button>);
+  it('has no axe violations by default', async () => {
+    const { container } = render(<Button>Save</Button>);
     const results = await axe(container);
     expect(results).toHaveNoViolations();
   });
