@@ -11,6 +11,7 @@ import { toast } from '@/components/shared/Toast';
 import { applyPostBattle } from '@/lib/campaign/processors/postBattleProcessor';
 import { resetEventStore } from '@/lib/events/EventStoreService';
 import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
+import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { createCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { MissionStatus } from '@/types/campaign/enums';
 import { createContract, type IContract } from '@/types/campaign/Mission';
@@ -96,6 +97,8 @@ function statusIn(
 
 beforeEach(() => {
   jest.mocked(toast).mockClear();
+  // An applied outcome is saved at once; that save must not reach the next test.
+  useCampaignPersistenceStore.getState().reset();
   localStorage.clear();
   resetEventStore();
   resetSequence(0);
