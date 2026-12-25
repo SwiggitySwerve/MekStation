@@ -1,5 +1,6 @@
 /**
- * A guest on Forces or Missions has the live link of the other campaign pages:
+ * A guest on Forces, Missions or the GM Ledger has the live link of the other
+ * campaign pages:
  * the page says whether it is in step with the host, and a day the host
  * advances arrives without leaving the page.
  */
@@ -14,6 +15,7 @@ import {
 import { storeCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
 import ForcesPage from '@/pages/gameplay/campaigns/[id]/forces';
+import GmLedgerPage from '@/pages/gameplay/campaigns/[id]/gm-ledger';
 import MissionsPage from '@/pages/gameplay/campaigns/[id]/missions';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import {
@@ -95,6 +97,7 @@ beforeEach(() => {
 it.each([
   ['Forces', ForcesPage],
   ['Missions', MissionsPage],
+  ['GM Ledger', GmLedgerPage],
 ])('%s follows the day of the host and says so', async (_name, Page) => {
   campaignStore()
     .getState()

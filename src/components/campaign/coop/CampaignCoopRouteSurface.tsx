@@ -75,7 +75,7 @@ import { useGuestProposals } from './useGuestProposals';
  * Mirrors the 5 mutation-surface sub-routes called out by task 2.2
  * (`personnel`, `mech-bay`, `hiring`, `contract-market`, `finances`),
  * plus the dashboard which is host-side-only, and the starmap, repair bay,
- * unit market, forces and missions, where the host's changes need its
+ * unit market, forces, missions and GM ledger, where the host's changes need its
  * connection, a guest follows them, and guests have no proposal.
  */
 export type CampaignCoopRouteId =
@@ -89,7 +89,8 @@ export type CampaignCoopRouteId =
   | 'repair-bay'
   | 'unit-market'
   | 'forces'
-  | 'missions';
+  | 'missions'
+  | 'gm-ledger';
 
 /**
  * Build the proposal actions for a given campaign sub-route. Each action
@@ -177,6 +178,7 @@ function buildActionsForRoute(
       return [];
     case 'forces':
     case 'missions':
+    case 'gm-ledger':
       // A guest only follows the host here.
       return [];
     default: {
