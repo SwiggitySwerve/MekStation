@@ -141,8 +141,7 @@ const PHYSICAL_DAMAGE_RESOLVERS = {
     }),
   lance: (input) =>
     noDamageResult(input, {
-      // Per task 9.4: charge-double is applied by the resolution layer.
-      targetDamage: calculateLanceDamage(input, false),
+      targetDamage: calculateLanceDamage(input),
     }),
   'retractable-blade': (input) =>
     noDamageResult(input, {
