@@ -1,38 +1,37 @@
 import { useEffect, useMemo, useState } from 'react';
 
-import type { IContractBattle } from '@/types/campaign/ContractBattle';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
 import {
   type AirRefusals,
-  harmfulAir,
+  type BattleAir,
   NO_AIR_REFUSALS,
   readAirRefusals,
 } from '@/lib/campaign/readiness/airReadiness';
 
 /**
- * The units that cannot go into the battle's air, or null while their designs
+ * The units that cannot go into this harmful air, or null while their designs
  * are read. A design that cannot be read bars nobody here; the launch reads
  * them again.
  */
 export function useAirRefusals(
   units: readonly IRosterUnitProjection[],
-  battle: IContractBattle | undefined,
+  air: BattleAir | undefined,
 ): AirRefusals | null {
   // One string carries everything read, so an equal roster never rereads.
+  const { atmosphere, taint } = air ?? {};
   const key = useMemo(() => {
-    const air = harmfulAir(battle);
-    return air
+    return atmosphere
       ? JSON.stringify([
           units.map(({ unitId, unitRef, sourceVersion }) => ({
             unitId,
             unitRef,
             sourceVersion,
           })),
-          air,
+          { atmosphere, taint },
         ])
       : undefined;
-  }, [units, battle]);
+  }, [units, atmosphere, taint]);
   const [read, setRead] = useState<{
     readonly key: string;
     readonly refusals: AirRefusals;

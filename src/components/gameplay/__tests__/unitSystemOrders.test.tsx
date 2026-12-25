@@ -10,7 +10,8 @@ import React from 'react';
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 
 import { useGameplayStore } from '@/stores/useGameplayStore';
-import { GamePhase, GameSide } from '@/types/gameplay';
+import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
+import { livingTroopers } from '@/utils/gameplay/infantry/smallUnitLocations';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import { TacticalActionDock } from '../TacticalActionDock';
@@ -18,6 +19,7 @@ import { GameplayLayout } from './addInteractiveCombatCoreUI.smoke.test-helpers'
 import {
   ACTOR,
   actor,
+  implantBattle,
   jamTurret,
   stealthBattle,
   tankBattle,
@@ -174,6 +176,50 @@ describe.each(['dock', 'board'] as const)('on the %s', (surface) => {
         'ECM Suite: ECM, ECCM from next turn',
       );
     }
+  });
+
+  it('sets off as many implants as the player says, and tells what that does', async () => {
+    const battle = implantBattle('platoon');
+    const men = livingTroopers(actor(battle).structure);
+    open(battle);
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Detonate Implants' }),
+    );
+    expect(question()).toHaveTextContent(
+      `All ${men} troopers die and the unit is destroyed.`,
+    );
+    const number = within(question()).getByRole('spinbutton', {
+      name: 'Troopers',
+    });
+    await userEvent.clear(number);
+    await userEvent.type(number, '3');
+    expect(question()).toHaveTextContent(
+      `3 of ${men} troopers die. The other ${men - 3} make no attack this turn. No other unit is harmed.`,
+    );
+    await userEvent.click(
+      within(question()).getByRole('button', {
+        name: 'Confirm Detonate Implants',
+      }),
+    );
+    const [order] = battle
+      .getSession()
+      .events.filter(({ type }) => type === GameEventType.UnitOrderGiven);
+    expect(order?.payload).toMatchObject({
+      unitId: ACTOR,
+      order: 'detonate',
+      troopers: 3,
+    });
+  });
+
+  it('tells a crew that it dies, and asks for no number', async () => {
+    open(implantBattle('mek'));
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Detonate Implants' }),
+    );
+    expect(question()).toHaveTextContent(
+      "The pilot dies and the 'Mech is out of the battle.",
+    );
+    expect(within(question()).queryByRole('spinbutton')).toBeNull();
   });
 
   it('offers neither to a tank whose turret turns freely', () => {

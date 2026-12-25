@@ -7,30 +7,15 @@ import type { IGameState, IMovementCapability } from '@/types/gameplay';
 import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 import type { D6Roller } from '@/utils/gameplay/diceTypes';
 
-import {
-  GameEventType,
-  GamePhase,
-  MovementType,
-  type Facing,
-  type IMovementDeclaredPayload,
-} from '@/types/gameplay';
 import { resolveSwarmsAfterMovement } from '@/utils/gameplay/battlearmor/swarmAfterMove';
 import { dislodgeFromDownedFlyers } from '@/utils/gameplay/battlearmor/swarmDislodge';
 import { resolveSwarmDamage } from '@/utils/gameplay/battlearmor/swarmSession';
-import {
-  appendShakeOffSwarm,
-  shakeOffSwarmBlockedReason,
-  shakeOffSwarmMpCost,
-  worthShakingOff,
-} from '@/utils/gameplay/battlearmor/swarmShakeOff';
+import { appendShakeOffSwarm } from '@/utils/gameplay/battlearmor/swarmShakeOff';
 
-import { applyMovementEvent } from '../SimulationRunnerState';
 import {
   applyRunnerCombatLog,
-  runnerCombatLog,
   type IRunnerFallContext,
 } from './runnerUnitFall';
-import { createGameEvent } from './utils';
 
 type Capabilities = ReadonlyMap<string, IMovementCapability>;
 
@@ -103,58 +88,20 @@ export function dropRunnerRiders(
   );
 }
 
-/**
- * A swarmed vehicle spends its move shaking the riders off, or undefined when
- * it cannot or has no reason to. In a played battle the computer also drives
- * on while it does; here it stays in its hex.
- */
+/** Roll the shake-off that the vehicle's move, just made, carried. */
 export function shakeOffRunnerSwarm(
   state: IGameState,
   context: IRunnerFallContext,
   unitId: string,
-  capability: IMovementCapability,
   d6Roller: D6Roller,
   capabilities?: Capabilities,
-): IGameState | undefined {
-  const unit = state.units[unitId];
-  if (
-    !unit ||
-    shakeOffSwarmBlockedReason(unit, capability) !== null ||
-    !worthShakingOff(runnerCombatLog(state, context), {
-      unitId,
-      grid: context.grid,
-    })
-  )
-    return undefined;
-  const { position } = unit;
-  const move: IMovementDeclaredPayload = {
-    unitId,
-    from: position,
-    to: position,
-    facing: unit.facing as Facing,
-    movementType: MovementType.Run,
-    path: [position],
-    shakeOffSwarm: true,
-    mpUsed: shakeOffSwarmMpCost(unit, capability),
-    heatGenerated: 0,
-    hexesMoved: 0,
-  };
-  context.events.push(
-    createGameEvent(
-      context.gameId,
-      context.events.length,
-      GameEventType.MovementDeclared,
-      state.turn,
-      GamePhase.Movement,
-      move,
-      unitId,
-    ),
-  );
-  return withSwarms(applyMovementEvent(state, unitId, move), context, (log) =>
+): IGameState {
+  const squadId = state.units[unitId]?.swarmedByUnitId ?? '';
+  return withSwarms(state, context, (log) =>
     appendShakeOffSwarm(log, {
       unitId,
       grid: context.grid,
-      squadFlies: flier(capabilities)(unit.swarmedByUnitId ?? ''),
+      squadFlies: flier(capabilities)(squadId),
       d6Roller,
     }),
   );

@@ -9,10 +9,11 @@
 import {
   GamePhase,
   type ITacticalCommand,
+  type ICommandAmount,
   type ITacticalCommandContext,
+  type OfferedUnitOrder,
   type IEquipmentOrder,
   type IWeaponJamOrder,
-  type UnitOrder,
 } from '@/types/gameplay';
 import { ammoDumpOrderId } from '@/types/gameplay/GameSessionStatusEvents';
 
@@ -58,6 +59,7 @@ export function buildUnitSystemCommands(
     | 'activeUnitStealthArmorOrder'
     | 'activeUnitEquipmentOrders'
     | 'activeUnitOrders'
+    | 'activeUnitDetonation'
   >,
 ): readonly ITacticalCommand[] {
   return [
@@ -67,14 +69,22 @@ export function buildUnitSystemCommands(
       ? [stealthArmorCommand(ctx.activeUnitStealthArmorOrder)]
       : []),
     ...(ctx?.activeUnitEquipmentOrders ?? []).map(equipmentCommand),
-    ...(ctx?.activeUnitOrders ?? []).map(unitOrderCommand),
+    ...(ctx?.activeUnitOrders ?? []).map((order) =>
+      unitOrderCommand(
+        order,
+        order === 'detonate' ? ctx?.activeUnitDetonation : undefined,
+      ),
+    ),
   ];
 }
 
 /** Each ECM, shutdown, startup or dodge order has this id followed by it. */
 export const UNIT_ORDER_COMMAND = 'facing.order';
 
-function unitOrderCommand(order: UnitOrder): ITacticalCommand {
+function unitOrderCommand(
+  order: OfferedUnitOrder,
+  amount?: ICommandAmount,
+): ITacticalCommand {
   const { label, detail } = UNIT_ORDER_TEXT[order];
   return {
     ...ClearTurretJamCommand,
@@ -86,7 +96,11 @@ function unitOrderCommand(order: UnitOrder): ITacticalCommand {
       GamePhase.PhysicalAttack,
     ],
     confirmationDetail: detail,
-    commit: commitStaticAction('unit-order', { order }),
+    confirmationAmount: amount,
+    commit: (_ctx, troopers) => ({
+      actionId: 'unit-order',
+      payload: { order, ...(troopers !== undefined && { troopers }) },
+    }),
   };
 }
 
