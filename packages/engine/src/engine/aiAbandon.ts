@@ -15,6 +15,7 @@ import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { DEFAULT_COMPONENT_DAMAGE } from '@/utils/gameplay/componentDamage';
 import { ejectionEvents, hasEjectionSystem } from '@/utils/gameplay/ejection';
 import { appendEvent } from '@/utils/gameplay/gameSession';
+import { engineHitHeat } from '@/utils/gameplay/heat';
 import { getHeatAdjustedMovementCapability } from '@/utils/gameplay/movement/movementCapability';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import {
@@ -38,14 +39,17 @@ export interface IAbandonBattle {
   readonly movementByUnit?: ReadonlyMap<string, IMovementCapability>;
 }
 
-/** Whether only heat holds the unit and its sinks win (Princess.java:3345-3377). */
+/**
+ * Whether only heat holds the unit and its sinks win (Princess.java:3345-3377).
+ * Heat it can switch off, as that of stealth armor, does not count (:3387-3420).
+ */
 function willCool(
   unit: IUnitGameState,
   cool: IMovementCapability,
   grid: IHexGrid | undefined,
 ): boolean {
   if (cool.runMP < 1) return false;
-  const spare = heatDissipationForAI(unit);
+  const spare = heatDissipationForAI(unit, engineHitHeat(unit));
   const inFire = terrainFeaturesAt(grid, unit.position).some(
     ({ type }) => type === TerrainType.Fire,
   );
