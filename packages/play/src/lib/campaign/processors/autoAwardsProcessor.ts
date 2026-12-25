@@ -24,7 +24,7 @@ import {
  * save, or a rollback of the day, they are marked unsaved
  * (`markUnsavedPilotAwards`), so a list load keeps them.
  *
- * Council #2 ruling: vault is the single source of truth for awards. We
+ * The vault is the single source of truth for awards. We
  * write directly to the vault via `setState` (mirrors the pattern
  * used by `useCampaignRosterStore.applyPilotPatches`) so the change is
  * observable synchronously by selectors and tests.

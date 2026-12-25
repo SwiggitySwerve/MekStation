@@ -294,7 +294,7 @@ export function selectPlannableWeapons(
 }
 
 /**
- * Per task 5: apply the heat budget to a sorted weapon list.
+ * Apply the heat budget to a sorted weapon list.
  *
  * Heat projection, which must match how the resolver counts heat:
  *
@@ -323,8 +323,7 @@ export function applyHeatBudget(
   while (projected() > safeHeatThreshold && result.some((w) => w.heat > 0)) {
     // Find the weapon with lowest efficiency in the result list.
     // This drops from the TAIL of the sorted list — preserving the
-    // descending-efficiency invariant from `orderWeaponsByEfficiency`
-    // (task 5.3: removal comes from the tail of the sorted list).
+    // descending-efficiency invariant from `orderWeaponsByEfficiency`.
     let worstIdx = 0;
     let worst: IWeapon | undefined;
     for (const [i, weapon] of result.entries()) {

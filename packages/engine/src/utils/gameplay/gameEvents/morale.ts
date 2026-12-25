@@ -2,7 +2,7 @@
  * Combat morale and withdrawal event creators.
  *
  * Factory functions for the three event types added by
- * `add-combat-morale-and-withdrawal`: `MoraleShifted`,
+ * `MoraleShifted`,
  * `WithdrawalDeclared`, and `ForcedWithdrawalTriggered`.
  */
 
@@ -31,7 +31,7 @@ interface ICreateMoraleShiftedEventInput {
 }
 
 /**
- * Per `add-combat-morale-and-withdrawal` (D2 / D8): emitted when a
+ * Emitted when a
  * side's `battleMorale` changes. `from` / `to` make the event
  * self-describing so replay consumers need not re-fold the log.
  */
@@ -58,7 +58,7 @@ export function createMoraleShiftedEvent(
 }
 
 /**
- * Per `add-combat-morale-and-withdrawal` (D4 / D8): emitted when a unit
+ * Emitted when a unit
  * is flagged to withdraw. `declaredBy: 'player'` is a human-declared
  * withdrawal; `declaredBy: 'forced'` is the Forced Withdrawal rule.
  * The reducer latches `isWithdrawing` and stores `retreatTargetEdge`.
@@ -92,7 +92,7 @@ export function createWithdrawalDeclaredEvent(
 }
 
 /**
- * Per `add-combat-morale-and-withdrawal` (D5 / D8): emitted by the
+ * Emitted by the
  * end-of-phase Forced Withdrawal check for each unit it compels to
  * withdraw. Always paired with a `WithdrawalDeclared` event
  * (`declaredBy: 'forced'`) for the same unit.

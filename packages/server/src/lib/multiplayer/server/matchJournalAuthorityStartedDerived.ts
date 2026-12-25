@@ -1,7 +1,6 @@
 /**
- * S3-a of `adopt-combat-journal-cutover-and-gm-rewind` (task 1.3, first
- * sub-prefix): answer "has journal authority started for this match
- * stream?" from S1's real journal state.
+ * Answer "has journal authority started for this match stream?" from
+ * the real journal state.
  *
  * Started means the stream has an effective head in
  * `event_history_effective_heads`, not a separate started marker.

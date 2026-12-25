@@ -270,7 +270,7 @@ export function applyInteractiveSessionAttackCommand(
 }
 
 /**
- * Composed-volley commit (change `attack-phase-intent-composer`, design D2):
+ * Composed-volley commit (change `attack-phase-intent-composer`):
  * declares one attack group per target, primary first, then locks the
  * attacker once — an empty `groups` array is the explicit Hold Fire
  * (lock-only, no declarations). Per-group target hexes resolve from live

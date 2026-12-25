@@ -1,6 +1,5 @@
 /**
- * S4 of `adopt-combat-journal-cutover-and-gm-rewind` (task 1.4): the
- * ORDINARY restart-recovery path's journal-head consult.
+ * The ORDINARY restart-recovery path's journal-head consult.
  *
  * WHAT THE JOURNAL DECIDES HERE. Whether the stream is journal-started
  * (the derived head — S3's single source of "started", never the

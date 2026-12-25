@@ -84,8 +84,12 @@ export function computerAttacks({ session, attacker }: MeleeBattle) {
 }
 
 /** Adjacent, neither having moved, the target's activation passed. */
-export function duel(attacker: string, target = ATLAS): MeleeBattle {
-  const battle = closeQuarters(attacker, target);
+export function duel(
+  attacker: string,
+  target = ATLAS,
+  setting?: ICatalogBattleSetting,
+): MeleeBattle {
+  const battle = closeQuarters(attacker, target, setting);
   for (const id of ['target', 'attacker']) {
     hasMoved(battle.session, id, MovementType.Stationary, 0);
   }
@@ -99,9 +103,10 @@ export function strike(
   attackType: PhysicalAttackType,
   dice: readonly number[] = [],
   limb?: PhysicalAttackLimb,
+  context?: Parameters<MeleeBattle['session']['applyPhysicalAttack']>[4],
 ) {
   const from = session.getSession().events.length;
-  session.applyPhysicalAttack('attacker', 'target', attackType, limb);
+  session.applyPhysicalAttack('attacker', 'target', attackType, limb, context);
   // The battle takes the first face of each pair of dice.
   load(dice.flatMap((die) => [die, 3]));
   session.advancePhase();

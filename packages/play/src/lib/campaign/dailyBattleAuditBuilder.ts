@@ -1,8 +1,7 @@
 /**
  * Daily Battle Audit Builder
  *
- * Per `wire-encounter-to-campaign-round-trip` Wave 5 spec task §7:
- * aggregates the effects produced by the three battle-effects processors
+ * Aggregates the effects produced by the three battle-effects processors
  * (`postBattleProcessor`, `salvageProcessor`,
  * `repairQueueBuilderProcessor`) and emits a single
  * `IDailyBattleAuditEntry` for the day. The entry is appended to the
@@ -76,9 +75,7 @@ export function buildDailyBattleAuditEntry(params: {
     return null;
   }
 
-  // ---------------------------------------------------------------------
   // Matches + per-match summary
-  // ---------------------------------------------------------------------
   const pilotCounts = pilotsTouchedPerOutcome(events);
   const matches: IDailyBattleMatchRef[] = appliedOutcomes.map((outcome) =>
     buildMatchRef(outcome, pilotCounts.get(outcome.matchId) ?? 0),
@@ -110,9 +107,8 @@ export function buildDailyBattleAuditEntry(params: {
   // ---------------------------------------------------------------------
   // XP — diff roster `campaignXpEarned` across before/after. Defensive: if
   // a pilot exists only in `after` (newly recruited mid-pipeline, etc.),
-  // we treat its delta as zero so we don't surface phantom XP. Per PR4
-  // of `wire-iperson-hard-cutover`: roster snapshots replace the legacy
-  // personnel-Map diff.
+  // we treat its delta as zero so we don't surface phantom XP. Roster snapshots
+  // replace the legacy personnel-Map diff.
   // ---------------------------------------------------------------------
   const totalXpAwarded = computeXpDelta(beforeRoster, afterRoster);
 
@@ -123,9 +119,7 @@ export function buildDailyBattleAuditEntry(params: {
   // ---------------------------------------------------------------------
   const salvageValueSecured = sumSalvageValue(events);
 
-  // ---------------------------------------------------------------------
   // Repair tickets — sum across `repair-tickets-created` events.
-  // ---------------------------------------------------------------------
   const repairTicketsCreated = sumRepairTickets(events);
 
   // ---------------------------------------------------------------------

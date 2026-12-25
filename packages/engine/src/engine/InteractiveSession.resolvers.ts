@@ -55,7 +55,7 @@ export const missingDiceRoller = (): never => {
 /**
  * Build the per-unit `IPhysicalAttackContext` map the physical-attack
  * resolver needs (attacker tonnage, piloting skill, hexes moved this
- * turn). Falls back to the Phase 1 defaults (65t / piloting 5) for any
+ * turn). Falls back to the defaults (65t / piloting 5) for any
  * unit missing from the cached maps — same defaults the class used.
  */
 export function physicalContextByUnit(

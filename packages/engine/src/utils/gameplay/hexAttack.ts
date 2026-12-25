@@ -126,6 +126,8 @@ export interface IHexAttackOrder {
   readonly weaponIds: readonly string[];
   /** Fire rounds that follow a TAG mark, from the bins that hold them. */
   readonly homing?: true;
+  /** The enemy such a round follows if TAG marks several. */
+  readonly homingTargetId?: string;
   /** The unit's other weapons still get a target of their own. */
   readonly keepsFiring?: true;
   /** Turn the torso, or a tank's main turret, to this facing before firing. */
@@ -667,7 +669,14 @@ export function appendHexAttack<Log extends IHexFireLog>(
   grid: IHexGrid,
   tonnage?: number,
 ): Log {
-  const { attackerId, hex, targetKind, weaponIds, homing } = order;
+  const { attackerId, hex, targetKind, weaponIds, homing, homingTargetId } =
+    order;
+  const { units } = session.currentState;
+  if (homingTargetId !== undefined) {
+    const side = units[homingTargetId]?.side;
+    if (!homing || !side || side === units[attackerId]?.side)
+      throw new GameplayActionRefused('Homing rounds follow an enemy unit');
+  }
   const preview = previewHexAttack({
     session,
     grid,
@@ -682,7 +691,10 @@ export function appendHexAttack<Log extends IHexFireLog>(
   const shots = weaponIds.map((id) => {
     const strike = preview.strikes.find((each) => each.id === id);
     if (strike) return strike.reasons.length ? undefined : strikeShot(strike);
-    return preview.weapons.find((weapon) => weapon.weaponId === id)?.shot;
+    const shot = preview.weapons.find((weapon) => weapon.weaponId === id)?.shot;
+    return shot && homingTargetId !== undefined
+      ? { ...shot, homingTargetId }
+      : shot;
   });
   const accepted = shots.filter((shot) => shot !== undefined);
   if (

@@ -1,5 +1,5 @@
 /**
- * Legacy source-format adapters (replay-safety PR 2).
+ * Legacy source-format adapters.
  *
  * A versionless legacy event may receive baseline schema v1 ONLY through one
  * of the named adapters below — never through a global implicit version
@@ -32,9 +32,9 @@ export interface ILegacySourceFormat {
 }
 
 /**
- * The complete inventory of currently readable versionless sources (task
- * 2.1). Anything absent from this table is an unknown source format and is
- * rejected — replay never assumes baseline v1 for it.
+ * The complete inventory of currently readable versionless sources. Anything
+ * absent from this table is an unknown source format and is rejected — replay
+ * never assumes baseline v1 for it.
  */
 export const LEGACY_SOURCE_FORMATS: readonly ILegacySourceFormat[] =
   Object.freeze([
@@ -59,7 +59,6 @@ export const LEGACY_SOURCE_FORMATS: readonly ILegacySourceFormat[] =
       description:
         'Versionless ICampaignEvent envelopes delivered over the co-op campaign-sync transport',
     }),
-    // Registered by replay-safety PR 19B (live catch-up integration).
     Object.freeze({
       formatId: 'match-broadcast',
       formatVersion: 1,

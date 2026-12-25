@@ -13,9 +13,7 @@ import {
   type ICombatTeam,
 } from '@/types/campaign/scenario/scenarioTypes';
 
-// =============================================================================
 // Random Function Type
-// =============================================================================
 
 /**
  * Injectable random function for deterministic testing.
@@ -29,9 +27,7 @@ import {
  */
 export type RandomFn = () => number;
 
-// =============================================================================
 // Base Battle Chance Constants
-// =============================================================================
 
 /**
  * Base battle chance percentage for each combat role.
@@ -55,9 +51,7 @@ export const BASE_BATTLE_CHANCE: Record<CombatRole, number> = {
   [CombatRole.RESERVE]: 0,
 };
 
-// =============================================================================
 // Scenario-Type Roll Offset
-// =============================================================================
 
 /**
  * The fixed amount added to the scenario-type roll (see `selectScenarioType`).
@@ -79,9 +73,7 @@ export const BASE_BATTLE_CHANCE: Record<CombatRole, number> = {
  */
 export const SCENARIO_TYPE_ROLL_OFFSET = 1;
 
-// =============================================================================
 // Battle Check Function
-// =============================================================================
 
 /**
  * Check if a battle occurs for a combat team.

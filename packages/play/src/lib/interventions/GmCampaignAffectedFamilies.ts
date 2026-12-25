@@ -1,15 +1,14 @@
 /**
- * The affected-family vocabulary a campaign correction declares
- * (umbrella task 16.1).
+ * The affected-family vocabulary a campaign correction declares.
  *
- * A correction already carries two things, and neither answers 16.1's
- * question. `correction.family` says what KIND of correction it is
- * (time-advance, salvage-allocation, ...); `changedStateRefs` says which
- * refs moved, as opaque `campaign:<id>:<field>` strings. What a reviewer
- * - and, later, a rebuild - needs is the SET OF DOMAINS the correction
- * affects, named from a closed vocabulary, so that "what does this
- * break?" has an answer that does not depend on knowing that `finances`
- * is a money field and `repairQueue` is not.
+ * A correction already carries two things, and neither is enough.
+ * `correction.family` says what KIND of correction it is (time-advance,
+ * salvage-allocation, ...); `changedStateRefs` says which refs moved, as
+ * opaque `campaign:<id>:<field>` strings. What a reviewer - and, later, a
+ * rebuild - needs is the SET OF DOMAINS the correction affects, named
+ * from a closed vocabulary, so that "what does this break?" has an answer
+ * that does not depend on knowing that `finances` is a money field and
+ * `repairQueue` is not.
  *
  * Two properties this file exists to hold:
  *
@@ -26,16 +25,16 @@
  * TWO HONEST LIMITS, both pinned by tests rather than left to be
  * rediscovered:
  *
- * 1. The letter names eighteen families. The preview compares eleven root
- *    fields, so ten families - transactions, reputation, rewards, salvage,
- *    roster, receipts, scenario-artifacts, activity, audit and
- *    viewer-projection - CANNOT be derived from a field diff today. They
- *    are declared in `UNDERIVABLE_AFFECTED_FAMILIES` and asserted, so the
- *    residue is a fact under test. Deriving them needs sources the
- *    preview does not read (the activity log, the audit projection, the
- *    outcome receipts), which is work beyond this seam.
- * 2. `location` is an EXTENSION beyond the letter's list. The preview
- *    compares `currentSystemId`, and no family in the letter covers where
+ * 1. The preview compares eleven root fields, so ten of the eighteen
+ *    families - transactions, reputation, rewards, salvage, roster,
+ *    receipts, scenario-artifacts, activity, audit and viewer-projection
+ *    - CANNOT be derived from a field diff today. They are declared in
+ *    `UNDERIVABLE_AFFECTED_FAMILIES` and asserted, so the residue is a
+ *    fact under test. Deriving them needs sources the preview does not
+ *    read (the activity log, the audit projection, the outcome receipts),
+ *    which is work beyond this seam.
+ * 2. `location` is an EXTENSION beyond those eighteen. The preview
+ *    compares `currentSystemId`, and none of the eighteen covers where
  *    the campaign is. Mapping it onto `date` because a time cascade moves
  *    both would be inventing a classification; naming it is honest and
  *    keeps the map total.
@@ -64,9 +63,8 @@ export const CAMPAIGN_ROOT_FIELDS = [
 ] as const;
 
 /**
- * The closed vocabulary. The eighteen families task 16.1 names, plus
- * `location` (see limit 2 above). Ordered as the letter lists them so the
- * two can be read side by side.
+ * The closed vocabulary. Eighteen families, plus `location` (see limit 2
+ * above).
  */
 export const CAMPAIGN_AFFECTED_FAMILIES = [
   'date',

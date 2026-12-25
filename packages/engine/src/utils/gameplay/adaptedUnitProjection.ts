@@ -80,7 +80,7 @@ export function toMovementCapability(
   };
 }
 
-/** Catalog tonnage when it is usable; otherwise the Phase 1 65t stand-in
+/** Catalog tonnage when it is usable; otherwise the 65t stand-in
  * that missing and legacy fixtures still rely on. */
 function representedTonnage(tonnage: number | undefined): number {
   return tonnage !== undefined && Number.isFinite(tonnage) && tonnage > 0

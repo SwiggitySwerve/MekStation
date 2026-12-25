@@ -1,13 +1,13 @@
 /**
- * Legacy migration for session-keyed combat states (T1).
+ * Legacy migration for session-keyed combat states.
  *
  * Before the launch manifest, `postBattleProcessor` wrote
  * `unitCombatStates[<session unit id>]` (`player-1-atlas-as7-d`), a key no
  * reader looks up; opponents got entries too. Pure and idempotent: once no
  * session-keyed entry is left it returns null.
  *
- * Legacy damage is never attributed to a roster unit (owner ruling
- * PARITY-PLAN §186.4). Nothing is rebuilt or mapped: every player entry is
+ * Legacy damage is never attributed to a roster unit (owner ruling).
+ * Nothing is rebuilt or mapped: every player entry is
  * removed from the payload, its original goes to a quarantine record the
  * caller stores outside the campaign payload, and it is flagged. Opponent
  * entries are pruned.

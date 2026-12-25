@@ -107,11 +107,11 @@ interface ICreateLocationDestroyedEventInput extends ICombatEventContext {
 }
 
 /**
- * Per `integrate-damage-pipeline`: location's internal structure reached
+ * Location's internal structure reached
  * zero. Optionally carries `cascadedTo` when destruction triggered a
  * linked-location destruction (side torso -> arm cascade).
  *
- * Per `add-combat-fidelity-suite` Phase 2: `viaTransfer` distinguishes
+ * `viaTransfer` distinguishes
  * direct destruction (`false`) from cascade destruction (`true` - residual
  * damage flowed in from a previous destroyed location).
  */
@@ -159,7 +159,7 @@ interface ICreateTransferDamageEventInput extends ICombatEventContext {
 }
 
 /**
- * Per `integrate-damage-pipeline`: damage transferred from a destroyed
+ * Damage transferred from a destroyed
  * `fromLocation` to its canonical `toLocation`. Multiple events may fire in
  * sequence for a single shot (arm -> side torso -> center torso).
  */
@@ -197,7 +197,7 @@ export function createTransferDamageEvent(
 }
 
 /**
- * Per `integrate-damage-pipeline`: a specific component has been destroyed by
+ * A specific component has been destroyed by
  * a critical-hit roll. Provides slot index for UI highlight and
  * `componentType` for icon selection.
  */

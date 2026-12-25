@@ -116,7 +116,7 @@ export function planVolley(
     (attacker.standUpHeatThisTurn ?? 0);
   const baseThreshold = heatBudgetBeforeSinks(attacker, behavior);
 
-  // Per `add-ai-resource-planning` (A2) design D2: plan the fire list with
+  // Plan the fire list with
   // ammo-runway conservation and weapon-mode selection. For the inert
   // `Green`/`Regular` block this is the legacy `selectWeapons` order with
   // every weapon in its default mode — byte-identical to pre-A2.
@@ -133,7 +133,7 @@ export function planVolley(
     return { planned, weapons: [] };
   }
 
-  // Per `add-ai-resource-planning` (A2) design D1: multi-turn heat
+  // Multi-turn heat
   // projection. `planEffectiveThreshold` projects the heat curve assuming
   // the planned fire list repeats each turn and lowers the budget if a
   // shutdown is predicted. `heatLookaheadTurns: 0` (Green/Regular) returns
@@ -152,7 +152,7 @@ export function planVolley(
   );
 
   // Per `improve-bot-basic-combat-competence` task 5: the single-turn
-  // trim still runs each turn (design D1) — now against the possibly
+  // trim still runs each turn — now against the possibly
   // lowered `effectiveThreshold`. `applyHeatBudget` operates on the
   // efficiency-sorted weapon list; the planned modes' heat is folded in
   // via a synthetic weapon list so the trim sees mode-adjusted heat.
@@ -167,7 +167,7 @@ export function planVolley(
     movementHeat,
     effectiveThreshold,
   );
-  // Per `add-ai-resource-planning` (A2) scenario "Veteran bot throttles
+  // Scenario "Veteran bot throttles
   // before shutdown": the heat planner culls lower-efficiency weapons, it
   // does not silence the unit — if the planner's lowered budget leaves no
   // weapon that makes heat but the legacy `baseThreshold` would have kept

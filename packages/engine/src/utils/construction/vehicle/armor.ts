@@ -102,9 +102,7 @@ export function getTotalVehicleArmor(
   );
 }
 
-// =============================================================================
 // BAR Armor Table (ArmorType.java:1840-2100, TM p.134)
-// =============================================================================
 
 /**
  * Tons per armor point of BAR 2-10 support vehicle armor by armor tech rating
@@ -193,9 +191,7 @@ export function computeSupportVehicleBarArmorPointsFromTonnage(
   return Math.min(Math.floor(weight / perPoint), maxPoints);
 }
 
-// =============================================================================
 // Armor Weight Calculation
-// =============================================================================
 
 /** Uniform armor uses the common points-per-ton owner (Entity.java:13160-13162). */
 export function computeVehicleArmorWeight(
@@ -377,9 +373,7 @@ export function syncVehicleArmorTonnageAfterPointEdit(
   return nextGrams > prevGrams ? nextAllocated : paid;
 }
 
-// =============================================================================
 // Per-Location Armor Validation
-// =============================================================================
 
 export interface ArmorLocationViolation {
   ruleId: string;

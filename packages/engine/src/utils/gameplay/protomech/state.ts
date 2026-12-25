@@ -14,9 +14,7 @@ import {
   type ProtoLocation,
 } from '@/types/unit/ProtoMechInterfaces';
 
-// =============================================================================
 // Per-location combat slots
-// =============================================================================
 
 /**
  * Armor / structure value slot for a single proto location. Partial so a
@@ -27,9 +25,7 @@ import {
  */
 export type ProtoLocationSlotMap = Partial<Record<ProtoLocation, number>>;
 
-// =============================================================================
 // Combat state
-// =============================================================================
 
 /**
  * Proto combat state carried for the duration of a battle.
@@ -94,9 +90,7 @@ export interface IProtoMechCombatState {
     | 'glider_fall';
 }
 
-// =============================================================================
 // State constructor
-// =============================================================================
 
 /**
  * Construction parameters for a fresh proto combat state.

@@ -1,5 +1,5 @@
 /**
- * Room-code guest hydration helpers (task 3.5).
+ * Room-code guest hydration helpers.
  *
  * These helpers seed the guest snapshot from the host-log genesis state
  * the shared baseline law admits to a room-code guest (a campaign-scope

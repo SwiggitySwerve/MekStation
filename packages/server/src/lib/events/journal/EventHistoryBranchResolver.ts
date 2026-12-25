@@ -1,6 +1,5 @@
 /**
- * Prior-head resolver (add-authoritative-history-branches task 1.3;
- * design D1).
+ * Prior-head resolver.
  *
  * Resolving a head means answering "what history does this branch hold at
  * this revision?" - and the honest answer is a VERIFIED PARENT PREFIX

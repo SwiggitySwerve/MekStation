@@ -1,5 +1,5 @@
 /**
- * Server-side composition of per-campaign authority (task 5.7).
+ * Server-side composition of per-campaign authority.
  *
  * Reads the durable marker and asks the journal whether this campaign
  * actually has a stream, then hands both to the pure resolver. Kept

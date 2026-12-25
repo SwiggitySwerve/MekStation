@@ -184,7 +184,7 @@ export function firedWeaponIdsFromMountedLeg(
 }
 
 /**
- * Per `implement-physical-attack-phase` task 3.8: project a
+ * Project a
  * restriction result's reason code to the canonical trigger source
  * consumed by the PSR queue. Used only for `AttackerProne` and
  * `LimbMissing` today; unknown codes fall through to a generic
