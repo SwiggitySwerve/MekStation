@@ -231,7 +231,8 @@ export function parseCriticalSlots(
       }
     }
 
-    if (currentLocation && !line.endsWith(':') && line.trim() !== '') {
+    // MegaMek trims every line before reading it (MtfFile.java:737).
+    if (currentLocation && !line.trim().endsWith(':') && line.trim() !== '') {
       const slotContent = line.trim();
 
       if (slotContent.startsWith('#')) {
