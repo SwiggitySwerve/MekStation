@@ -5,7 +5,7 @@ import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { toast } from '@/components/shared/Toast';
 import { CAMPAIGN_STORE_PERSIST_NAME } from '@/lib/campaign/persistence/lifecycleStorage';
-import { safeGetItem } from '@/stores/utils/clientSafeStorage';
+import { lifecycleAwareStorage } from '@/stores/utils/lifecycleAwareStorage';
 
 interface IQueuedResults {
   readonly campaign: ICampaign | null;
@@ -23,9 +23,10 @@ export function lacksStoredResult({
 }: IQueuedResults): boolean {
   if (typeof window === 'undefined' || !campaign) return false;
   if (pendingBattleOutcomes.length === 0) return false;
-  const copy = JSON.parse(
-    safeGetItem(CAMPAIGN_STORE_PERSIST_NAME) ?? 'null',
-  ) as {
+  const raw = lifecycleAwareStorage.getItem(CAMPAIGN_STORE_PERSIST_NAME) as
+    | string
+    | null;
+  const copy = JSON.parse(raw ?? 'null') as {
     state?: { campaign?: Partial<IQueuedResults> | null };
   } | null;
   const stored = new Set(
