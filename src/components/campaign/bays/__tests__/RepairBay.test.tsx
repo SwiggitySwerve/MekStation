@@ -223,6 +223,31 @@ describe('RepairBay', () => {
       expect(button).toHaveAccessibleDescription(/not enough funds/);
     });
 
+    it('calls nothing ordered when two jobs wait for a part it may not order', () => {
+      render(
+        <RepairBay
+          units={[]}
+          onReorder={jest.fn()}
+          repairBay={bay.slice(1).map((ticket) => ({
+            ...ticket,
+            partsReady: false,
+          }))}
+          orderFor={() => ({
+            ...order,
+            parts: [],
+            price: 0,
+            barred: ['Autocannon/20'],
+          })}
+        />,
+      );
+      const { textContent } = screen.getByTestId(/^repair-unit-group-/);
+      expect(textContent).toContain('2 without parts');
+      expect(textContent).toContain(
+        'Cannot be ordered in this campaign: Autocannon/20.',
+      );
+      expect(textContent).not.toMatch(/on order/i);
+    });
+
     it('says what is on order and when it arrives', () => {
       render(
         <RepairBay

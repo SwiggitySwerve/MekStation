@@ -11,6 +11,7 @@ import React, { useState } from 'react';
 
 import { RepairBay } from '@/components/campaign/bays/RepairBay';
 import { Notice } from '@/components/ui';
+import { ordersAsShown } from '@/lib/campaign/acquisition/heldDeliveries';
 import { unitPartsOrder } from '@/lib/campaign/acquisition/unitPartsOrder';
 import { selectRepairBay } from '@/lib/campaign/bays/campaignBaySelectors';
 import {
@@ -83,7 +84,7 @@ export default function RepairBayPage(): React.ReactElement {
           onOrder={ticketsOnOrder(
             campaign.repairQueue,
             campaign.partsInventory,
-            campaign.shoppingList,
+            ordersAsShown(campaign),
             campaign.options.compatibleAmmunition,
           )}
           hoursLeft={

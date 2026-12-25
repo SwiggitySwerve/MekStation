@@ -21,10 +21,8 @@ import {
   Notice,
   Select,
 } from '@/components/ui';
-import {
-  AvailabilityRating,
-  UNRATED_PART_AVAILABILITY,
-} from '@/types/campaign/acquisition/acquisitionTypes';
+import { DEFAULT_PART_AVAILABILITY } from '@/lib/campaign/acquisition/shoppingList';
+import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 import { formatCBills } from '@/types/campaign/Money';
 
 import { NameSearch } from '../NameSearch';
@@ -96,7 +94,7 @@ export function AcquisitionsPanel({
   const [partId, setPartId] = useState('medium-laser');
   const [quantity, setQuantity] = useState('1');
   const [availability, setAvailability] = useState<AvailabilityRating>(
-    UNRATED_PART_AVAILABILITY,
+    DEFAULT_PART_AVAILABILITY,
   );
   const items = useMemo(
     () =>
