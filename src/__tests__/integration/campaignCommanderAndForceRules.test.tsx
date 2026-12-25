@@ -12,7 +12,7 @@ import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjectio
 import { CampaignOptionsPanel } from '@/components/campaign/command/CampaignOptionsPanel';
 import { ServicePanel } from '@/components/campaign/personnel/ServicePanel';
 import { holdsCommand } from '@/lib/campaign/personnel/statusRules';
-import { ForceAssignments } from '@/pages-modules/gameplay/campaigns/ForceAssignments';
+import { ForceTree } from '@/pages-modules/gameplay/campaigns/ForceTree';
 import {
   addForce,
   moveUnitToForce,
@@ -278,7 +278,12 @@ describe('force rules', () => {
   it('only warns while the rules are not enforced', async () => {
     changeCampaignOption('allowMixedFormations', false);
     expect(await fill('a', 'b', 'c', 'd', 'wolf')).toEqual(Array(5).fill(null));
-    render(<ForceAssignments campaign={live()} />);
+    render(
+      <ForceTree
+        campaign={live()}
+        root={live().forces.get(live().rootForceId)!}
+      />,
+    );
     expect(
       screen.getByText('Alpha: 5 units, and a lance holds at most 4.'),
     ).toBeInTheDocument();

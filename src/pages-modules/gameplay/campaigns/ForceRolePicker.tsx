@@ -7,6 +7,7 @@ import { useState } from 'react';
 import type { ICommandActionResult } from '@/stores/campaign/campaignCommandActions';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IForce } from '@/types/campaign/Force';
+import type { CombatRole } from '@/types/campaign/scenario/scenarioTypes';
 
 import { Notice, Select } from '@/components/ui';
 import { selectSignedContracts } from '@/lib/campaign/campaignCommandSelectors';
@@ -23,44 +24,51 @@ import { FORCE_ROLES } from './missionContractDisplay';
 
 const FORCE_TYPES = [ForceRole.STANDARD, ForceRole.SECURITY] as const;
 
-export function ForceRolePicker({
-  campaign,
-  force,
-  indent,
-}: {
-  readonly campaign: ICampaign;
-  readonly force: IForce;
-  readonly indent: number;
-}): React.ReactElement | null {
-  const [error, setError] = useState<string | null>(null);
-  const security = force.forceType === ForceRole.SECURITY;
+interface IForceDuty {
+  readonly fights: boolean;
+  readonly typed: boolean;
+  readonly role: CombatRole;
+  readonly contractId?: string;
+}
+
+/** What can be set for a force, and the contract role it has. */
+export function forceDuty(campaign: ICampaign, force: IForce): IForceDuty {
   // Only a combat force with units can be met by the enemy.
-  const fights =
-    campaign.options.useAtBScenarios &&
-    force.forceType === ForceRole.STANDARD &&
-    force.unitIds.length > 0;
-  // A security force stays listed, so that it can be turned back.
-  const typed =
-    security ||
-    (force.forceType === ForceRole.STANDARD &&
-      force.unitIds.length > 0 &&
-      campaign.options.usePrisonerEvents !== false);
-  if (!fights && !typed) return null;
+  const combat =
+    force.forceType === ForceRole.STANDARD && force.unitIds.length > 0;
   const team = campaign.combatTeams?.find(
     ({ forceId }) => forceId === force.id,
   );
-  const role = team?.role ?? DEFAULT_FORCE_ROLE;
+  return {
+    fights: campaign.options.useAtBScenarios === true && combat,
+    // A security force stays listed, so that it can be turned back.
+    typed:
+      force.forceType === ForceRole.SECURITY ||
+      (combat && campaign.options.usePrisonerEvents !== false),
+    role: team?.role ?? DEFAULT_FORCE_ROLE,
+    contractId: team?.contractId,
+  };
+}
+
+export function ForceRolePicker({
+  campaign,
+  force,
+}: {
+  readonly campaign: ICampaign;
+  readonly force: IForce;
+}): React.ReactElement | null {
+  const [error, setError] = useState<string | null>(null);
+  const security = force.forceType === ForceRole.SECURITY;
+  const { fights, typed, role, contractId } = forceDuty(campaign, force);
+  if (!fights && !typed) return null;
   const contracts = selectSignedContracts(campaign);
-  const sentTo = contracts.find(({ id }) => id === team?.contractId)?.id ?? '';
+  const sentTo = contracts.find(({ id }) => id === contractId)?.id ?? '';
   const guest = campaign.coopSession?.mode === 'guest';
   const show = ({ applied, reason }: ICommandActionResult): void =>
     setError(applied ? null : (reason ?? null));
 
   return (
-    <div
-      className="flex flex-wrap items-start gap-3 px-3 pb-3"
-      style={{ paddingLeft: `${indent + 40}px` }}
-    >
+    <>
       {typed && (
         <div className="w-60 max-w-full">
           <Select
@@ -130,6 +138,6 @@ export function ForceRolePicker({
         </div>
       )}
       <Notice className="w-full">{error}</Notice>
-    </div>
+    </>
   );
 }
