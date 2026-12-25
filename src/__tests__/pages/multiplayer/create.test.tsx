@@ -193,6 +193,7 @@ beforeEach(() => {
     }),
   });
   readValues.mockReset().mockImplementation(async (url: string) => ({
+    ok: true,
     json: async () => ({
       success: true,
       data: url.includes('family=vehicles')

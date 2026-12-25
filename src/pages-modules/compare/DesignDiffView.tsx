@@ -24,6 +24,7 @@ type Ready = Extract<DesignComparisonResult, { status: 'ready' }>;
 
 const cell = 'px-1 py-1 align-top sm:px-3';
 const labelCell = cell + ' text-text-theme-secondary text-left font-normal';
+const changedCell = cell + ' text-accent font-semibold';
 const table =
   styles.table +
   ' w-full table-fixed text-right text-sm leading-snug tabular-nums';
@@ -125,7 +126,7 @@ function ChangeRow({
 
 function ChangeValue({ delta, changed }: { delta?: number; changed: boolean }) {
   return (
-    <td className={cell + (changed ? 'text-accent font-semibold' : '')}>
+    <td className={changed ? changedCell : cell}>
       {delta === undefined || !changed ? null : delta === 0 && changed ? (
         <span title="Redistributed">
           <AppIcon name="swap" size="inline" />

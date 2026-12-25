@@ -129,4 +129,17 @@ describe('useSpectatorRegistration', () => {
     );
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
+
+  it('reports the status of a refusal whose body is not JSON', async () => {
+    fetchMock.mockResolvedValueOnce({
+      ok: false,
+      status: 502,
+      json: async () => {
+        throw new SyntaxError('Unexpected token <');
+      },
+    });
+    const { result } = mount();
+
+    await waitFor(() => expect(result.current.registerError).toBe('HTTP 502'));
+  });
 });

@@ -21,7 +21,7 @@ import React, { useMemo } from 'react';
 import type { ISPADesignation } from '@/types/pilot/SPADesignation';
 
 import {
-  SPA_CATEGORY_COLORS,
+  SPA_CATEGORY_DOT_CLASSES,
   SPA_CATEGORY_LABELS,
 } from '@/components/spa/SPAPicker';
 import { getOwnedSPADefinition, spaNoEffect } from '@/lib/spa';
@@ -73,13 +73,13 @@ export function SPABadge({
   const spa = useMemo(() => getOwnedSPADefinition(spaId), [spaId]);
   if (!spa) return null;
 
-  const colorSlug = SPA_CATEGORY_COLORS[spa.category] ?? 'slate';
+  const dotClass = SPA_CATEGORY_DOT_CLASSES[spa.category] ?? 'bg-slate-400';
   const categoryLabel = SPA_CATEGORY_LABELS[spa.category] ?? spa.category;
   const designationLabel = formatDesignation(designation);
   const noEffect = spaNoEffect(spaId);
 
-  // Compose the pill body. The category accent dot uses the same Tailwind
-  // color slug as the SPAPicker for visual continuity.
+  // Compose the pill body. The category accent dot uses the same dot
+  // colour as the SPAPicker for visual continuity.
   const pill = (
     <span
       data-testid={`spa-badge-${spa.id}`}
@@ -89,7 +89,7 @@ export function SPABadge({
     >
       <span
         aria-label={`Category: ${categoryLabel}`}
-        className={`inline-block h-1.5 w-1.5 rounded-full bg-${colorSlug}-400`}
+        className={`inline-block h-1.5 w-1.5 rounded-full ${dotClass}`}
       />
       <span>{spa.displayName}</span>
       {designationLabel && (

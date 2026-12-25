@@ -7,6 +7,8 @@ import {
 
 import type { IHexCoordinate } from '@/types/gameplay';
 
+import { getPrefersReducedMotion } from '@/hooks/useReducedMotion';
+
 import type { MapGesturePreview } from './useMapInteraction.gesturePreview';
 import type { MapDragRefs } from './useMapInteraction.refs';
 import type { IMapLayerInteractionState } from './useMapLayerState';
@@ -185,7 +187,7 @@ export function useMapCameraActions({
       hex: IHexCoordinate,
       opts?: { animate?: boolean; bumpLowZoom?: boolean },
     ) => {
-      const animate = opts?.animate ?? true;
+      const animate = (opts?.animate ?? true) && !getPrefersReducedMotion();
       const bumpLowZoom = opts?.bumpLowZoom ?? true;
 
       if (easeRafRef.current !== null) {

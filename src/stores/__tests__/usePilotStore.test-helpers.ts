@@ -836,6 +836,15 @@ describe('useFilteredPilots', () => {
     expect(result.current).toHaveLength(2);
   });
 
+  it('should ignore spaces around the search query', () => {
+    usePilotStore.setState({ searchQuery: ' viper ' });
+
+    const { result } = renderHook(() => useFilteredPilots());
+
+    expect(result.current).toHaveLength(1);
+    expect(result.current[0].callsign).toBe('Viper');
+  });
+
   it('should handle empty search query', () => {
     usePilotStore.setState({ searchQuery: '   ' });
 

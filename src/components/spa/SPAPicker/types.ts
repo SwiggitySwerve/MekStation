@@ -86,17 +86,20 @@ export const SPA_CATEGORY_LABELS: Record<string, string> = {
   miscellaneous: 'Miscellaneous',
 };
 
-/** Tailwind accent color slug per category. */
-export const SPA_CATEGORY_COLORS: Record<string, string> = {
-  gunnery: 'rose',
-  piloting: 'cyan',
-  defensive: 'emerald',
-  toughness: 'amber',
-  tactical: 'violet',
-  infantry: 'orange',
-  bioware: 'fuchsia',
-  edge: 'yellow',
-  miscellaneous: 'slate',
+/**
+ * The dot colour of each category. Each class is written out in full: Tailwind
+ * makes only the classes it finds whole in a source file.
+ */
+export const SPA_CATEGORY_DOT_CLASSES: Record<string, string> = {
+  gunnery: 'bg-rose-400',
+  piloting: 'bg-cyan-400',
+  defensive: 'bg-emerald-400',
+  toughness: 'bg-amber-400',
+  tactical: 'bg-violet-400',
+  infantry: 'bg-orange-400',
+  bioware: 'bg-fuchsia-400',
+  edge: 'bg-yellow-400',
+  miscellaneous: 'bg-slate-400',
 };
 
 /** All sources we render chips for, in display order. */
