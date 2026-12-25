@@ -232,7 +232,12 @@ export function createBattleActions(
         );
         const session = interactiveSession.getSession();
 
-        await battle.persistInteractiveLaunchRecoveryLog(session);
+        await battle.persistInteractiveLaunchRecoveryLog(
+          session,
+          undefined,
+          undefined,
+          true,
+        );
         battle.useGameplayStore
           .getState()
           .setSpectatorMode(interactiveSession, {

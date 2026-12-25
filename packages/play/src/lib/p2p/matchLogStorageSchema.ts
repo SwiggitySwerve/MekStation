@@ -27,6 +27,8 @@ export interface IMatchEventRecord {
 }
 
 export interface IMatchMetadataRecord {
+  /** The computer plays every side; the player watches. */
+  readonly watched?: true;
   readonly assignedCatalogUnits?: readonly IAssignedCatalogUnit[];
   readonly matchId: string;
   readonly hostPeerId: string | null;
@@ -36,6 +38,7 @@ export interface IMatchMetadataRecord {
 }
 
 export interface IMatchMetadataUpsert {
+  readonly watched?: true;
   readonly assignedCatalogUnits?: readonly IAssignedCatalogUnit[];
   readonly matchId: string;
   readonly hostPeerId?: string | null;
