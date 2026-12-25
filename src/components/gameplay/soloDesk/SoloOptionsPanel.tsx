@@ -51,7 +51,7 @@ export function SoloOptionsPanel({
   return (
     <CampaignPanel
       title="Campaign Options"
-      note="This desk has no doctors: wounds heal with rest or clinic care."
+      note="Wounds heal with rest or clinic care. A hired doctor also treats them on the days your orders take, except in older campaigns."
       data-testid="solo-options"
     >
       <div className="space-y-4">

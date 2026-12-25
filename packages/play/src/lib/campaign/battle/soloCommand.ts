@@ -26,6 +26,7 @@ import {
 } from '@/types/campaign/SoloOperations';
 import { soloOptionsSchema } from '@/types/campaign/SoloOptions';
 import { soloRecoverySchema } from '@/types/campaign/SoloRecovery';
+import { soloUnitPurchaseSchema } from '@/types/campaign/SoloUnitPurchase';
 
 const position = {
   matchId: soloRequestIdSchema,
@@ -41,6 +42,7 @@ export const soloCommandSchema = z.discriminatedUnion('kind', [
   soloAssignmentSchema,
   soloUnassignmentSchema,
   soloHiringSchema,
+  soloUnitPurchaseSchema,
   soloOptionsSchema,
   soloRecoverySchema,
   z.strictObject({ kind: z.literal('Prepare'), input: soloOperationSchema }),
