@@ -55,7 +55,7 @@ export function applyAirMekLandingControlPSR(
     componentDamage,
     pilotWounds: unitState.pilotWounds,
     diceRoller,
-    ...buildPsrUnitModifierInputs(unitState, unit),
+    ...buildPsrUnitModifierInputs(unitState, null, unit),
     optionalRules: session.config.optionalRules,
   });
 

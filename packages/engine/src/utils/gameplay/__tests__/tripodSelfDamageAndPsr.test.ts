@@ -301,6 +301,7 @@ describe('S3: tripod PSR bonus (-1 while no leg is bad)', () => {
   it('reaches the runner stuck-recovery PSR and the interactive stand-up projection', () => {
     const tripod = runnerTripod();
     const stuck = rollStuckRecoveryPSR({
+      grid: undefined,
       unit: tripod,
       psr,
       piloting: 5,
@@ -311,6 +312,7 @@ describe('S3: tripod PSR bonus (-1 while no leg is bad)', () => {
     expect(stuck.targetNumber).toBe(4);
 
     const projection = projectStandUpPsr({
+      grid: undefined,
       unitState: tripod,
       unitPiloting: 5,
     });
@@ -318,6 +320,7 @@ describe('S3: tripod PSR bonus (-1 while no leg is bad)', () => {
       true,
     );
     const legless = projectStandUpPsr({
+      grid: undefined,
       unitState: { ...tripod, destroyedLocations: ['center_leg'] },
       unitPiloting: 5,
     });
@@ -591,6 +594,7 @@ describe('Round 2: the tripod PSR bonus reaches both PSR batches', () => {
   it('runner batch (resolveRunnerPSRs) applies the -1 leg bonus with every leg intact and +5 once a leg is destroyed', () => {
     const batch = (unit: IUnitGameState) =>
       resolveRunnerPSRs({
+        grid: undefined,
         unit,
         pendingPSRs: [psr],
         componentDamage: DEFAULT_COMPONENT_DAMAGE,

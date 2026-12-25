@@ -2,6 +2,10 @@ import { formatUnitReference } from '@/types/unit/UnitIndex';
 import { composeUnitName } from '@/utils/unit/composeUnitName';
 
 import {
+  CONVENTIONAL_FIGHTER_MARKET_DESIGNS,
+  SMALL_CRAFT_MARKET_DESIGNS,
+} from './unitMarketAircraftDesigns';
+import {
   CIVILIAN_MARKET_DESIGNS,
   FIGHTER_MARKET_DESIGNS,
 } from './unitMarketCraftDesigns';
@@ -12,8 +16,9 @@ import {
 
 /**
  * The units the unit market sells, each from the year it was introduced:
- * 'Mechs and combat vehicles here, aircraft and civilian support vehicles in
- * `unitMarketCraftDesigns`, platoons and squads in `unitMarketTroopDesigns`.
+ * 'Mechs and combat vehicles here, aerospace fighters and civilian support
+ * vehicles in `unitMarketCraftDesigns`, other aircraft in
+ * `unitMarketAircraftDesigns`, platoons and squads in `unitMarketTroopDesigns`.
  * Its general lists are well known designs, the Clan ones only for a Clan
  * company.
  * An employer or salvage roll for a faction with a unit table of its own draws
@@ -34,6 +39,8 @@ export interface IUnitMarketDesign {
     | 'BattleMech'
     | 'Vehicle'
     | 'Aerospace'
+    | 'Conventional Fighter'
+    | 'Small Craft'
     | 'Support Vehicle'
     | 'Infantry'
     | 'BattleArmor';
@@ -47,6 +54,8 @@ export interface IUnitMarketDesign {
     | 'mech'
     | 'vehicle'
     | 'fighter'
+    | 'conventionalFighter'
+    | 'smallCraft'
     | 'civilian'
     | 'infantry'
     | 'battleArmor';
@@ -618,6 +627,8 @@ export const UNIT_MARKET_DESIGNS: readonly IUnitMarketDesign[] = [
     true,
   ),
   ...FIGHTER_MARKET_DESIGNS,
+  ...CONVENTIONAL_FIGHTER_MARKET_DESIGNS,
+  ...SMALL_CRAFT_MARKET_DESIGNS,
   ...CIVILIAN_MARKET_DESIGNS,
   ...BATTLE_ARMOR_MARKET_DESIGNS,
   ...INFANTRY_MARKET_DESIGNS,
