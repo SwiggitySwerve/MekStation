@@ -38,6 +38,7 @@ import {
   applyTonnageChange,
   enhancementTechBase,
   fitHeatSinks,
+  refitJump,
 } from './useUnitStructureStore.helpers';
 
 export interface ChassisActions {
@@ -74,7 +75,7 @@ export function createChassisActions(set: UnitSliceSetFn): ChassisActions {
   return {
     setTonnage: (tonnage) =>
       set((state) => {
-        const { equipment, engineRating, jumpMP } = applyTonnageChange({
+        const { equipment, engineRating } = applyTonnageChange({
           equipment: state.equipment,
           oldTonnage: state.tonnage,
           newTonnage: tonnage,
@@ -84,8 +85,12 @@ export function createChassisActions(set: UnitSliceSetFn): ChassisActions {
           cockpitType: state.cockpitType,
           enhancement: state.enhancement,
           techBase: enhancementTechBase(state),
-          jumpMP: state.jumpMP,
-          jumpJetType: state.jumpJetType,
+        });
+        const jump = refitJump(state, {
+          equipment,
+          tonnage,
+          engineRating,
+          cockpitType: state.cockpitType,
         });
 
         const frankenStructure =
@@ -112,10 +117,11 @@ export function createChassisActions(set: UnitSliceSetFn): ChassisActions {
                 ? GyroType.STANDARD
                 : state.gyroType,
           engineRating,
-          jumpMP,
+          jumpMP: jump.jumpMP,
+          jumpJetType: jump.jumpJetType,
           // The new engine may hold more or fewer heat sinks.
           equipment: fitHeatSinks(
-            equipment,
+            jump.equipment,
             engineRating,
             state.engineType,
             state.heatSinkType,

@@ -15,7 +15,6 @@ import type { MechConfiguration } from '@/types/construction/MechConfigurationSy
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 import type { ISerializedStructure } from '@/types/unit/UnitSerialization';
 import type { UnitState } from '@/unit-editor/unitState';
-import type { JumpJetType } from '@/utils/construction/movementCalculations';
 
 import { getArmorDefinition } from '@/types/construction/ArmorType';
 import { MovementEnhancementType } from '@/types/construction/MovementEnhancement';
@@ -27,6 +26,7 @@ import {
   getEquipmentDisplacedByGyroChange,
   applyDisplacement,
 } from '@/utils/construction/displacementUtils';
+import { resolveEditorInstallationBreakdown } from '@/utils/construction/editorMechWeight';
 import {
   calculateIntegralHeatSinks,
   calculateEngineRating,
@@ -38,7 +38,10 @@ import {
   getWalkMPRange,
   MAX_ENGINE_RATING,
 } from '@/utils/construction/mechWalkRange';
-import { getMaxJumpMP } from '@/utils/construction/movementCalculations';
+import {
+  getMaxJumpMP,
+  JumpJetType,
+} from '@/utils/construction/movementCalculations';
 import { sizeRoboticControl } from '@/utils/construction/roboticControl';
 import { getEnhancementEquipmentId } from '@/utils/equipment/enhancementEquipmentUtils';
 import {
@@ -344,27 +347,66 @@ export function applyJumpMPChange(
   };
 }
 
+type JumpChassis = Pick<
+  UnitState,
+  'equipment' | 'tonnage' | 'engineRating' | 'cockpitType'
+>;
+
+const ratedWalk = (chassis: JumpChassis): number =>
+  calculateRatedWalkMP(
+    chassis.engineRating,
+    chassis.tonnage,
+    chassis.cockpitType,
+  );
+
 /**
- * The jump MP and jets after a change that can lower the walk: a jump the new
- * walk does not allow drops to its limit (MegaMek TestMek.java:140-154,717-725).
+ * The jump after an engine, cockpit or tonnage change. A lower walk lowers the
+ * jets to what it allows for their type (MegaMek TestMek.java:140-154,717-725).
+ * A stock design names its jets only by its critical slots, and a partial wing's
+ * bonus is no jet, so both come from the installed jets, not from the jump MP.
  */
-export function lowerJumpToWalk(
+export function refitJump(
+  before: UnitState,
+  after: JumpChassis,
+): Pick<UnitState, 'equipment' | 'jumpMP' | 'jumpJetType'> {
+  const { jumpMP: count, jumpJetType: type = JumpJetType.STANDARD } =
+    resolveEditorInstallationBreakdown(
+      before.tonnage,
+      before,
+      before.configuration,
+    ).components;
+  const walk = ratedWalk(after);
+  const limit =
+    walk < ratedWalk(before) ? getMaxJumpMP(walk, type) : Number.MAX_VALUE;
+  if (count > limit) {
+    return {
+      equipment: resizeJumpJetEquipment(
+        after.equipment,
+        after.tonnage,
+        limit,
+        type,
+      ),
+      jumpMP: limit,
+      jumpJetType: type,
+    };
+  }
+  return {
+    equipment: resizeMountedJumpJets(after.equipment, after.tonnage, type),
+    jumpMP: before.jumpMP,
+    jumpJetType: before.jumpJetType,
+  };
+}
+
+/** Mounted jets in the size of the tonnage class; jets of the same size stay. */
+function resizeMountedJumpJets(
   equipment: readonly IMountedEquipmentInstance[],
   tonnage: number,
-  engineRating: number,
-  jumpJetType: JumpJetType,
-  jumpMP: number,
-  cockpitType: CockpitType,
-): { equipment: readonly IMountedEquipmentInstance[]; jumpMP: number } {
-  const lowered = applyJumpMPChange(
-    equipment,
-    tonnage,
-    engineRating,
-    jumpJetType,
-    jumpMP,
-    cockpitType,
-  );
-  return lowered.jumpMP < jumpMP ? lowered : { equipment, jumpMP };
+  type: JumpJetType,
+): readonly IMountedEquipmentInstance[] {
+  const mounted = equipment.length - filterOutJumpJets(equipment).length;
+  return mounted === 0
+    ? equipment
+    : resizeJumpJetEquipment(equipment, tonnage, mounted, type);
 }
 
 export function applyJumpJetTypeChange(
@@ -404,8 +446,6 @@ interface TonnageChangeInput {
   cockpitType: CockpitType;
   enhancement: MovementEnhancementType | null;
   techBase: TechBase;
-  jumpMP: number;
-  jumpJetType: JumpJetType;
 }
 
 export function applyTonnageChange({
@@ -418,12 +458,9 @@ export function applyTonnageChange({
   cockpitType,
   enhancement,
   techBase,
-  jumpMP,
-  jumpJetType,
 }: TonnageChangeInput): {
   equipment: readonly IMountedEquipmentInstance[];
   engineRating: number;
-  jumpMP: number;
 } {
   // Keep the walk: read it with the cockpit rule (Mek.java:1720-1734), then size the
   // engine for the new tonnage the way MegaMekLab does (BMStructureTab.java:618-622).
@@ -442,7 +479,7 @@ export function applyTonnageChange({
   // Re-sync enhancement equipment since MASC depends on tonnage
   const engineWeight = calculateEngineWeight(newEngineRating, engineType);
 
-  let updatedEquipment = filterOutEnhancementEquipment(
+  const updatedEquipment = filterOutEnhancementEquipment(
     displaceForRating(
       equipment,
       engineType,
@@ -451,7 +488,6 @@ export function applyTonnageChange({
       gyroType,
     ),
   );
-  updatedEquipment = filterOutJumpJets(updatedEquipment);
 
   const enhancementEquipment = createEnhancementEquipmentList(
     enhancement,
@@ -460,23 +496,11 @@ export function applyTonnageChange({
     engineWeight,
   );
 
-  // Recreate jump jet equipment (weight varies by tonnage class), with the jump
-  // held to what the new walk allows.
-  const jump = applyJumpMPChange(
-    [
+  return {
+    equipment: [
       ...updatedEquipment.map((item) => sizeRoboticControl(item, newTonnage)),
       ...enhancementEquipment,
     ],
-    newTonnage,
-    newEngineRating,
-    jumpJetType,
-    jumpMP,
-    cockpitType,
-  );
-
-  return {
-    equipment: jump.equipment,
     engineRating: newEngineRating,
-    jumpMP: jump.jumpMP,
   };
 }
