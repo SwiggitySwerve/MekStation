@@ -268,7 +268,7 @@ export function CreateMatchForm({
       >
         <div className="space-y-4">{HOSTED_BATTLE_RULES.map(ruleBox)}</div>
       </Disclosure>
-      <CoreRuleFolds stored={optionalRules} renderRule={ruleBox} />
+      <CoreRuleFolds folded stored={optionalRules} renderRule={ruleBox} />
       <Notice>{error}</Notice>
       <Button
         type="submit"

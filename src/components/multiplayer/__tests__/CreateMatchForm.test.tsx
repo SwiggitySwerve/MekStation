@@ -199,18 +199,23 @@ describe('CreateMatchForm', () => {
     expect(onSubmit).toHaveBeenCalledTimes(1);
   });
 
-  it('offers the Core rules in closed folds, all off at first', () => {
+  it('keeps the Core rules in one closed row, all off at first', () => {
     const { onChange } = renderForm();
-    const heading = screen.getByRole('heading', { name: 'Core Rules' });
-    expect(heading.closest('details')).toBeNull();
-    const fold = screen.getByText('Movement and Falls').closest('details');
-    expect(fold).not.toHaveAttribute('open');
+    const row = screen.getByText('Core Rules').closest('details');
+    expect(row).not.toHaveAttribute('open');
+    expect(row).toContainElement(screen.getByLabelText('Search Core rules'));
+    expect(row).toContainElement(screen.getByText('Movement and Falls'));
     const rule = screen.getByRole('checkbox', { name: 'Lighter Leg Damage' });
     expect(rule).not.toBeChecked();
     fireEvent.click(rule);
     expect(onChange).toHaveBeenLastCalledWith({
       optionalRules: ['core_leg_damage'],
     });
+  });
+
+  it('counts the Core rules that are on', () => {
+    renderForm({ optionalRules: ['core_leg_damage', 'core_flamers'] });
+    expect(screen.getByText('Core Rules · 2 On')).toBeVisible();
   });
 
   it('has no axe violations', async () => {
