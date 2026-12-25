@@ -64,25 +64,31 @@ function withEagerFlag(result, source, lazy) {
 /** This file's text: a change here must not meet results it made before. */
 const SELF = createHash('sha1').update(readFileSync(__filename)).digest('hex');
 
+/**
+ * Source maps go into their own file, which Jest opens for a stack trace. Left
+ * inside the code, as `@swc/jest` does by default, they are two thirds of the
+ * text that every test file reads, checks and compiles again. A coverage run
+ * keeps them inside: the instrumenter finds the map only there, and without it
+ * stack traces name the wrong lines.
+ */
 function createTransformer(options) {
   const eager = swcJest.createTransformer(options);
-  const transformerFor = (lazy) =>
-    lazy.length === 0
-      ? eager
-      : swcJest.createTransformer({
-          ...options,
-          module: { ...options.module, lazy },
-        });
+  const transformerFor = (lazy, jest) =>
+    swcJest.createTransformer({
+      ...options,
+      ...(lazy.length > 0 && { module: { ...options.module, lazy } }),
+      ...(!jest.instrument && { sourceMaps: true }),
+    });
   return {
     canInstrument: eager.canInstrument,
     process(source, file, jest) {
       const lazy = lazySpecifiers(source, file);
-      const result = transformerFor(lazy).process(source, file, jest);
+      const result = transformerFor(lazy, jest).process(source, file, jest);
       return withEagerFlag(result, source, lazy);
     },
     async processAsync(source, file, jest) {
       const lazy = lazySpecifiers(source, file);
-      const result = await transformerFor(lazy).processAsync(
+      const result = await transformerFor(lazy, jest).processAsync(
         source,
         file,
         jest,
@@ -91,7 +97,7 @@ function createTransformer(options) {
     },
     // The specifiers are part of the options, so they are in the key too.
     getCacheKey: (source, file, jest) =>
-      transformerFor(lazySpecifiers(source, file)).getCacheKey(
+      transformerFor(lazySpecifiers(source, file), jest).getCacheKey(
         source,
         file,
         jest,
