@@ -1,27 +1,64 @@
-import type { IGameConfig, IGameState } from '@/types/gameplay';
+import type { GamePhase, IGameConfig, IGameState } from '@/types/gameplay';
+import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
+import { withAbandonedUnits } from '@/engine/aiAbandon';
+import { withRetreats } from '@/engine/GameEngine.retreat';
 import { applyEvent } from '@/utils/gameplay/gameState';
 import {
   forcedWithdrawalApplies,
   runMoraleAndWithdrawalPass,
 } from '@/utils/gameplay/morale';
+import { applyWithdrawalEdgeExits } from '@/utils/gameplay/morale/withdrawalProcessing';
+
+import type { IAIPlayer } from '../../ai/IAIPlayer';
 
 import { type IRunnerFallContext, runnerCombatLog } from './runnerUnitFall';
 
+/** The state after what `rule` adds to the battle's log. */
+function afterRule(
+  state: IGameState,
+  context: IRunnerFallContext,
+  config: IGameConfig,
+  rule: (log: ICombatLog) => ICombatLog,
+): IGameState {
+  const log = { ...runnerCombatLog(state, context), config };
+  const written = rule(log).events.slice(context.events.length);
+  context.events.push(...written);
+  return written.reduce(applyEvent, state);
+}
+
 /**
- * Let the shared rule move morale, make units withdraw and take those that
- * reached their edge off the map. Without forced withdrawal nothing happens.
+ * Take the units that reached their edge off the map. With forced withdrawal
+ * the shared rule first moves morale and makes units withdraw.
  */
 export function runWithdrawalPhase(
   state: IGameState,
   context: IRunnerFallContext,
   config: IGameConfig,
 ): IGameState {
-  if (!forcedWithdrawalApplies(config)) return state;
-  const log = { ...runnerCombatLog(state, context), config };
-  const written = runMoraleAndWithdrawalPass(log).events.slice(
-    context.events.length,
+  return afterRule(
+    state,
+    context,
+    config,
+    forcedWithdrawalApplies(config)
+      ? runMoraleAndWithdrawalPass
+      : applyWithdrawalEdgeExits,
   );
-  context.events.push(...written);
-  return written.reduce(applyEvent, state);
+}
+
+/**
+ * Withdraw the units that were crippled before this phase, and as they move
+ * give up those that cannot.
+ */
+export function runRetreatTriggers(
+  state: IGameState,
+  phase: GamePhase,
+  context: IRunnerFallContext,
+  config: IGameConfig,
+  botPlayer: IAIPlayer,
+  battle: Parameters<typeof withAbandonedUnits>[1] = {},
+): IGameState {
+  return afterRule({ ...state, phase }, context, config, (log) =>
+    withAbandonedUnits(withRetreats(log, botPlayer), battle),
+  );
 }

@@ -8,11 +8,7 @@
  * factory without invoking any real AI logic.
  */
 
-import type {
-  IGameSession,
-  IHexGrid,
-  IMovementCapability,
-} from '@/types/gameplay';
+import type { IHexGrid, IMovementCapability } from '@/types/gameplay';
 
 import type {
   IAttackEvent,
@@ -35,10 +31,7 @@ export class StandStillAIPlayer implements IAIPlayer {
   /**
    * Never retreat — always return null.
    */
-  evaluateRetreat(
-    _unit: IAIUnitState,
-    _session: IGameSession,
-  ): IRetreatEvent | null {
+  evaluateRetreat(): IRetreatEvent | null {
     return null;
   }
 

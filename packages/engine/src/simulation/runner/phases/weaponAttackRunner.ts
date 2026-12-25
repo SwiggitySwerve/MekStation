@@ -165,6 +165,7 @@ export function runAttackPhase(options: {
       d6Roller,
       grid,
       weaponsByUnit,
+      movementCapabilitiesByUnit,
       manifestsByUnit,
       getOrSeedManifest,
       environmentalConditions,
@@ -172,7 +173,7 @@ export function runAttackPhase(options: {
     });
     currentState = withPlacesOf(currentState, declared.state);
     // An anti-'Mech order or a shot at a building is the unit's only one.
-    if (!declared.antiMek && !declared.shelled)
+    if (!declared.antiMek && !declared.shelled && !declared.holdsFire)
       currentState = declareRunnerArtillery(currentState, options, unitId);
     shots.push(...declared.shots);
     if (declared.antiMek) {

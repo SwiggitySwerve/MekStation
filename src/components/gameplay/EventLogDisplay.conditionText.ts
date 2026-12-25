@@ -606,13 +606,13 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.GroundObjectPickedUp]: condition('Picked up an object'),
   [GameEventType.GroundObjectDropped]: condition('Dropped an object'),
   [GameEventType.RetreatTriggered]: condition<IRetreatTriggeredPayload>(
-    'Began to retreat',
-    (p) => `Began to retreat toward the ${p.edge} edge`,
+    'Withdrawing',
+    // Of an enemy only that it leaves is known, not where to.
+    (p) => (p.edge ? `Withdrawing: ${p.edge}` : 'Withdrawing'),
   ),
   [GameEventType.WithdrawalDeclared]: condition<IWithdrawalDeclaredPayload>(
     'Withdrawing',
-    (p) =>
-      `${p.declaredBy === 'forced' ? 'Forced to withdraw' : 'Withdrawing'} toward the ${p.edge} edge`,
+    (p) => (p.edge ? `Withdrawing: ${p.edge}` : 'Withdrawing'),
   ),
   [GameEventType.ForcedWithdrawalTriggered]:
     condition<IForcedWithdrawalTriggeredPayload>(

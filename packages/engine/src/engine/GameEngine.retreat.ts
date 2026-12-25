@@ -1,45 +1,47 @@
-import type { BotPlayer } from '@/simulation/ai/BotPlayer';
-import type { IWeapon } from '@/simulation/ai/types';
-import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
+import type { IAIPlayer } from '@/simulation/ai/IAIPlayer';
+import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
 import { createRetreatTriggeredEvent } from '@/utils/gameplay/gameEvents';
 import { appendEvent } from '@/utils/gameplay/gameSession';
-import { entryAt } from '@/utils/indexed';
 
-import { toAIUnitState } from './GameEngine.helpers';
 import { canUnitAct } from './GameEngine.phaseGuards';
 
 /**
- * Per `wire-bot-ai-helpers-and-capstone`: invoke the bot's retreat
- * evaluator for each living unit and append any RetreatTriggered events.
+ * The log with a `RetreatTriggered` event for each of the units that can act
+ * and that the computer now withdraws.
  */
-export function emitRetreatTriggers(
-  session: IGameSession,
-  botPlayer: BotPlayer,
-  weaponsByUnit: Map<string, readonly IWeapon[]>,
-  gunneryByUnit: Map<string, number>,
-): IGameSession {
-  let updated = session;
-  for (const unitId of Object.keys(updated.currentState.units)) {
-    const unit = entryAt(updated.currentState.units, unitId);
-    if (!canUnitAct(unit)) continue;
-    const weapons = weaponsByUnit.get(unitId) ?? [];
-    const gunnery = gunneryByUnit.get(unitId) ?? 4;
-    const aiUnit = toAIUnitState(unit, weapons, gunnery);
-    const evt = botPlayer.evaluateRetreat(aiUnit, updated);
-    if (!evt) continue;
-    const sequence = updated.events.length;
+export function withRetreats<Log extends ICombatLog>(
+  log: Log,
+  botPlayer: Pick<IAIPlayer, 'evaluateRetreat'>,
+  unitIds: readonly string[] = Object.keys(log.currentState.units),
+): Log {
+  let updated = log;
+  for (const unitId of unitIds) {
+    const unit = updated.currentState.units[unitId];
+    if (!unit || !canUnitAct(unit)) continue;
+    const order = botPlayer.evaluateRetreat(
+      {
+        unitId,
+        position: unit.position,
+        destroyed: unit.destroyed,
+        // Forced withdrawal has already turned it to an edge.
+        isRetreating: unit.isRetreating || unit.isWithdrawing,
+      },
+      updated,
+    );
+    if (!order) continue;
+    const { edge, reason } = order.payload;
     const { turn, phase } = updated.currentState;
     updated = appendEvent(
       updated,
       createRetreatTriggeredEvent(
         updated.id,
-        sequence,
+        updated.events.length,
         turn,
         phase,
-        evt.payload.unitId,
-        evt.payload.edge,
-        evt.payload.reason,
+        unitId,
+        edge,
+        reason,
       ),
     );
   }
