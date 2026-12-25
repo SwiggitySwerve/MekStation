@@ -1,7 +1,7 @@
 /**
  * A journey asks first when a contract battle's last day falls within the
  * days it takes, and leaves at once when nothing does. A closed system is
- * not offered.
+ * not offered, and the system the company is in is no journey to preview.
  */
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -19,6 +19,11 @@ import { createCampaign } from '@/types/campaign/Campaign';
 import { MissionStatus } from '@/types/campaign/enums';
 import { createContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
+import {
+  disableDiagnosticCapture,
+  enableDiagnosticCapture,
+  getCapturedDiagnostics,
+} from '@/utils/logger';
 
 jest.mock('@/components/campaign/StarmapDisplay', () => ({
   StarmapDisplay: () => null,
@@ -117,4 +122,28 @@ it('says why a system is closed and does not offer the jump', async () => {
   );
   expect(screen.getByTestId('starmap-travel-btn')).toBeDisabled();
   expect(travelToSystem).not.toHaveBeenCalled();
+});
+
+it('opens on the current system without asking for a journey to it', async () => {
+  enableDiagnosticCapture();
+  try {
+    show();
+    expect(await screen.findByTestId('starmap-route-status')).toHaveTextContent(
+      'at destination',
+    );
+    expect(screen.getByTestId('starmap-arrival-date')).toHaveTextContent(
+      '3025-01-02 (now)',
+    );
+    expect(
+      screen.getByTestId('starmap-travel-action-reason'),
+    ).toHaveTextContent(
+      'Terra is already the campaign location. Choose another system to plan a journey.',
+    );
+    expect(screen.getByTestId('starmap-travel-btn')).toBeDisabled();
+    expect(getCapturedDiagnostics().map(({ event }) => event)).not.toContain(
+      'command_preview_rejected',
+    );
+  } finally {
+    disableDiagnosticCapture(true);
+  }
 });

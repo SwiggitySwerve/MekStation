@@ -117,13 +117,13 @@ function TemplateSelector({
             type="button"
             aria-pressed={isSelected}
             onClick={() => onChange(level)}
-            className={`rounded-lg border-2 p-4 text-left ${
+            className={`flex flex-col items-start rounded-lg border-2 p-4 text-left ${
               isSelected
                 ? 'border-accent bg-accent/10'
                 : 'border-border-theme-subtle bg-surface-raised/30 hover:border-border-theme'
             }`}
           >
-            <div className="mb-2 flex items-center justify-between">
+            <div className="mb-2 flex w-full items-center justify-between">
               <h4
                 className={`font-semibold ${isSelected ? 'text-accent' : 'text-text-theme-primary'}`}
               >
