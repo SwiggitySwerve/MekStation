@@ -48,11 +48,28 @@ export function extractArmor(unit: IUnitConfig): IRecordSheetArmor {
     },
   ];
 
+  // Only these may be absent. An absent arm or leg stays undefined, which
+  // armorValueGuard.ts refuses to print.
+  const {
+    frontLeftLeg = 0,
+    frontRightLeg = 0,
+    rearLeftLeg = 0,
+    rearRightLeg = 0,
+    centerLeg = 0,
+  } = armor.allocation;
+  const limbArmor = {
+    ...armor.allocation,
+    frontLeftLeg,
+    frontRightLeg,
+    rearLeftLeg,
+    rearRightLeg,
+    centerLeg,
+  };
   const limbLocations = mechLimbs(configuration).map(
     ({ location, abbreviation, armorKey, part }): ILocationArmor => ({
       location,
       abbreviation,
-      current: armor.allocation[armorKey] ?? 0,
+      current: limbArmor[armorKey],
       maximum: structurePoints[part] * 2,
     }),
   );

@@ -74,7 +74,7 @@ export enum ScenarioTemplateType {
 }
 
 /**
- * Terrain preset types (MVP: clear only).
+ * Terrain preset types.
  */
 export enum TerrainPreset {
   /** No terrain features */

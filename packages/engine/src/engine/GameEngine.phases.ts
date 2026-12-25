@@ -8,6 +8,7 @@ import type {
 
 import { withAttackSight } from '@/simulation/ai/AIAttackSight';
 import { homingGunsLast } from '@/simulation/ai/AITagMarks';
+import { openingOf } from '@/simulation/ai/AIUnitProjection';
 import { placeOf } from '@/utils/gameplay/aerospace/flightAttack';
 import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
 import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
@@ -156,8 +157,11 @@ function toAIStates(
   weapons: ReadonlyMap<string, readonly IWeapon[]>,
   gunnery: ReadonlyMap<string, number>,
 ) {
+  const opening = openingOf(session.units);
   return Object.entries(session.currentState.units).map(([id, unit]) =>
-    toAIUnitState(unit, weapons.get(id) ?? [], gunnery.get(id) ?? 4),
+    toAIUnitState(unit, weapons.get(id) ?? [], gunnery.get(id) ?? 4, {
+      opening,
+    }),
   );
 }
 
