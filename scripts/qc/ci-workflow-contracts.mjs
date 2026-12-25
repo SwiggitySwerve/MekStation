@@ -16,7 +16,7 @@
  */
 import { CI_SUITES } from '../playwright/ci-e2e-plan.mjs';
 
-const prShards = [1, 2, 3, 4, 5, 6, 7, 8];
+const prShards = [1, 2, 3];
 const prShard = '${{ matrix.shard }}/' + prShards.length;
 const gates = CI_SUITES.find(({ name }) => name === 'gates');
 

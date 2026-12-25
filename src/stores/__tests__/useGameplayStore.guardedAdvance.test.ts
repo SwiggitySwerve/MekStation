@@ -35,7 +35,6 @@ import {
   MovementType,
   type IGameUnit,
 } from '@/types/gameplay';
-import { defaultD6Roller } from '@/utils/gameplay/diceTypes';
 import { createUnitDestroyedEvent } from '@/utils/gameplay/gameEvents';
 import { createEventBase } from '@/utils/gameplay/gameEvents/base';
 import { declareMovement } from '@/utils/gameplay/gameSession';
@@ -45,6 +44,9 @@ import {
   advanceInteractivePhaseLogic,
   InteractivePhase,
 } from '../useGameplayStore.helpers';
+
+/** Every roll is an 8: a fall that ends the battle is not what is tested. */
+const steadyD6 = () => 4;
 
 const MAP_RADIUS = 5;
 const PLAYER = 'unit-player';
@@ -153,7 +155,7 @@ function makeSession(): InteractiveSession {
     [adapted(OPPONENT, GameSide.Opponent)],
     gameUnits(),
     {},
-    defaultD6Roller,
+    steadyD6,
   );
 }
 
@@ -222,7 +224,7 @@ function makeAdjacentSessionInPhysicalAttack(): InteractiveSession {
       [unit.position, destination],
     );
   }
-  const session = InteractiveSession.fromSession(replayable, defaultD6Roller);
+  const session = InteractiveSession.fromSession(replayable, steadyD6);
   session.advancePhase(); // Movement -> WeaponAttack
   session.advancePhase(); // WeaponAttack -> PhysicalAttack
   return session;

@@ -34,6 +34,7 @@ import {
   unitTechSideFromIdentity,
   type IUnitTechSide,
 } from '../equipmentIntroduction';
+import { mixedTechnologyErrors } from '../mixedTechnology';
 import {
   decodeBlkUnitTechnology,
   UnitTechnologyDecodeError,
@@ -254,6 +255,22 @@ function aerospaceEngineIntroErrors(
     return [];
   }
   return [`${intro.name} has intro date of ${intro.year}`];
+}
+
+/** Clan equipment an Introductory craft of any family may not carry. */
+export function aerospaceSourceMixedTechnologyErrors(source: Source): string[] {
+  let rulesLevel: string;
+  try {
+    rulesLevel = decodeBlkUnitTechnology(source.type, 3025).rulesLevel;
+  } catch (error) {
+    if (!(error instanceof UnitTechnologyDecodeError)) throw error;
+    return [];
+  }
+  return mixedTechnologyErrors({
+    rulesLevel,
+    ...resolveAerospaceSourceTechSide(source),
+    equipment: collectSourceEquipmentLines(source),
+  });
 }
 
 /**

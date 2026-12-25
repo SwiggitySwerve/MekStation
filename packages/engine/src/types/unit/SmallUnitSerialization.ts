@@ -38,6 +38,9 @@ const common = z.object({
   rulesLevel: z.enum(RulesLevel),
   techBase: z.enum(TechBase),
   librarySource: UnitContract.optional(),
+  // The design's own lists, present once edited; they overrule the source's.
+  quirks: z.array(z.string()).optional(),
+  weaponQuirks: z.record(z.string(), z.array(z.string())).optional(),
 });
 const mount = z.object({
   id: z.string(),

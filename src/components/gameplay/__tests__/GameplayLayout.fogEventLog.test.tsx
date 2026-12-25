@@ -185,7 +185,7 @@ function renderLog(session: IGameSession): string[] {
 }
 
 describe('live battle event log under fog of war', () => {
-  it('shows no hidden-enemy movement, heat or damage, and a reduced destruction', () => {
+  it('shows nothing of a hidden enemy, its destruction included', () => {
     const session = buildSession(true);
     const storedEvents = session.events;
     const rows = renderLog(session).join('\n');
@@ -195,7 +195,7 @@ describe('live battle event log under fog of war', () => {
     expect(rows).not.toMatch(/Heat \+7/);
     expect(rows).not.toMatch(/total: 17/);
     expect(rows).not.toMatch(/took 9 damage/);
-    expect(rows).toMatch(/Hunchback HBK-4G destroyed/);
+    expect(rows).not.toMatch(/Hunchback HBK-4G/);
     expect(rows).not.toMatch(/cumulative damage|undefined/);
 
     // The count badge counts only what the viewer may see.

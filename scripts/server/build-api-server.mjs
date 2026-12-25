@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 import { buildIdentity } from '../next/build-identity.mjs';
 import { bundleServerRuntime } from '../next/server-runtime-bundle.mjs';
+import { keepBattleValues } from '../next/store-battle-values.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const { version } = JSON.parse(
@@ -59,11 +60,16 @@ function entrySource(routes) {
 const routes = listRoutes();
 fs.rmSync(outDir, { recursive: true, force: true });
 fs.mkdirSync(outDir, { recursive: true });
+const build = buildIdentity(root);
 fs.writeFileSync(
   identity,
   `Object.assign(process.env, ${JSON.stringify({
     NEXT_PUBLIC_APP_VERSION: version,
-    ...buildIdentity(root),
+    ...build,
+    STORED_BATTLE_VALUES_FILE: await keepBattleValues(
+      root,
+      build.CATALOG_FINGERPRINT ?? '',
+    ),
   })});\n`,
 );
 fs.writeFileSync(entry, entrySource(routes));

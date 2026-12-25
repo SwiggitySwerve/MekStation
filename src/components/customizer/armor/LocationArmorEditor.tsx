@@ -8,7 +8,7 @@
  * Total line. Front and rear share that maximum, so no per-side max is shown.
  */
 
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback } from 'react';
 
 import type { LocationArmorData } from '@/types/construction/LocationArmorData';
 
@@ -17,7 +17,6 @@ import { Input } from '@/components/ui/Input';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { FRONT_ARMOR_COLOR, REAR_ARMOR_COLOR } from '@/utils/armor/armorColors';
 import { getArmorFaceMaximums } from '@/utils/armor/armorFaceMaximums';
-import { getMaxArmorForLocation } from '@/utils/construction/armorCalculations';
 
 import { customizerStyles as cs } from '../styles';
 
@@ -30,8 +29,6 @@ interface LocationArmorEditorProps {
   location: MechLocation;
   /** Current armor data for the location */
   data: LocationArmorData;
-  /** Unit tonnage (for max calculations) */
-  tonnage: number;
   /** Read-only mode */
   readOnly?: boolean;
   /** Called when armor values change */
@@ -78,17 +75,13 @@ function getLocationName(location: MechLocation): string {
 export function LocationArmorEditor({
   location,
   data,
-  tonnage,
   readOnly = false,
   onChange,
   onClose,
   embedded = false,
 }: LocationArmorEditorProps): React.ReactElement {
   const showRear = hasRearArmor(location);
-  const maxArmor = useMemo(
-    () => getMaxArmorForLocation(tonnage, location),
-    [tonnage, location],
-  );
+  const maxArmor = data.maximum;
 
   const front = data.current;
   const rear = data.rear ?? 0;

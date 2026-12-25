@@ -333,7 +333,7 @@ export const MONEY_SECTIONS: readonly IOptionSection[] = [
         ...on.checked,
       },
       { key: 'maintenanceByQuality', about: UNITS, ...on.checked },
-      { key: 'useEraMods', about: UNITS, ...on.checked },
+      { key: 'useEraMods', about: UNITS },
       { key: 'gentleMaintenanceDamage', about: UNITS, ...on.checked },
       { key: 'logMaintenance', about: UNITS, ...on.checked },
       { key: 'qualityNamesReversed', about: UNITS },

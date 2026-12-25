@@ -6,7 +6,9 @@ import {
   type IGameEvent,
   type IGameState,
   type IHexGrid,
+  type ITerrainChangedPayload,
 } from '@/types/gameplay';
+import { shelterBlows } from '@/utils/gameplay/buildingShelter';
 import { computeDamageableCoverTerrainChange } from '@/utils/gameplay/damageableCover';
 import { applyTerrainChanged } from '@/utils/gameplay/gameState/terrainReducer';
 import { coordToKey } from '@/utils/gameplay/hexMath';
@@ -44,23 +46,80 @@ export function applyDamageableCoverProviderHit(options: {
     attackerId,
     damage,
   });
-  if (!payload || !grid) return options.currentState;
+  return recordRunnerTerrainChange(
+    options.currentState,
+    events,
+    { gameId, grid, attackerId, phase: GamePhase.WeaponAttack },
+    payload,
+  );
+}
+
+/** Log one hex's change and put it on the runner's board and state. */
+function recordRunnerTerrainChange(
+  state: IGameState,
+  events: IGameEvent[],
+  context: {
+    readonly gameId: string;
+    readonly grid: IHexGrid | undefined;
+    readonly attackerId: string;
+    readonly phase: GamePhase;
+  },
+  payload: ITerrainChangedPayload | undefined,
+): IGameState {
+  const { attackerId, gameId, grid, phase } = context;
+  if (!payload || !grid) return state;
 
   const key = coordToKey(payload.hex);
   const hex = grid.hexes.get(key);
-  if (!hex) return options.currentState;
+  if (!hex) return state;
 
   events.push(
     createGameEvent(
       gameId,
       events.length,
       GameEventType.TerrainChanged,
-      options.currentState.turn,
-      GamePhase.WeaponAttack,
+      state.turn,
+      phase,
       payload,
       attackerId,
     ),
   );
   grid.hexes.set(key, { ...hex, terrain: payload.terrain });
-  return applyTerrainChanged(options.currentState, payload);
+  return applyTerrainChanged(state, payload);
+}
+
+/**
+ * `shelterBlows` in the simulator: what reaches a unit inside a building, with
+ * the building's loss logged.
+ */
+export function shelterRunnerBlows(options: {
+  readonly state: IGameState;
+  readonly events: IGameEvent[];
+  readonly gameId: string;
+  readonly grid: IHexGrid | undefined;
+  readonly phase: GamePhase;
+  readonly attackerId: string;
+  readonly targetId: string;
+  readonly physicalAttack?: string;
+  readonly damages: readonly number[];
+}): { readonly state: IGameState; readonly damages: readonly number[] } {
+  const { attackerId, events, grid, phase, physicalAttack, state } = options;
+  const { damages, change } = shelterBlows(
+    { events, turn: state.turn, phase, units: state.units, board: grid },
+    {
+      targetId: options.targetId,
+      damages: options.damages,
+      // A physical attack is shielded even from inside the same building.
+      ...(physicalAttack === undefined ? { attackerId } : { physicalAttack }),
+    },
+  );
+  return {
+    damages,
+    state: recordRunnerTerrainChange(
+      state,
+      events,
+      { gameId: options.gameId, grid, attackerId, phase },
+      change,
+    ),
+  };
 }

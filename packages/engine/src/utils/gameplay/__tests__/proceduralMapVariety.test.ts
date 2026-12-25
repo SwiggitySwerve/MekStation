@@ -165,6 +165,27 @@ describe('Requirement: Preset Map Distinctness', () => {
   });
 });
 
+describe('procedural map variety — buildings', () => {
+  it('gives each building one construction factor from 10 to 100', () => {
+    const factors = new Map<string | undefined, Set<number | undefined>>();
+    for (const { features } of generate(INDUSTRIAL_COMPLEX).grid) {
+      for (const { type, buildingId, constructionFactor } of features) {
+        if (type !== TerrainType.Building) continue;
+        const own = factors.get(buildingId) ?? new Set();
+        factors.set(buildingId, own.add(constructionFactor));
+      }
+    }
+
+    const perBuilding = Array.from(factors.values(), (own) => Array.from(own));
+    expect(perBuilding.length).toBeGreaterThan(1);
+    expect(perBuilding.every((own) => own.length === 1)).toBe(true);
+    const all = perBuilding.flat().map((factor) => factor ?? 0);
+    expect(new Set(all).size).toBeGreaterThan(1);
+    expect(Math.min(...all)).toBeGreaterThanOrEqual(10);
+    expect(Math.max(...all)).toBeLessThanOrEqual(100);
+  });
+});
+
 describe('procedural map variety — determinism', () => {
   it('regenerating the same preset at the same seed is byte-identical', () => {
     const a = generate(INDUSTRIAL_COMPLEX);
