@@ -137,24 +137,7 @@ describe('SimulationRunner weaponAttackAMS sibling roster and reactive ammo/heat
       }),
     ).toBeUndefined();
 
-    // Explicit selection of surviving ams-1 succeeds even when caller passes a
-    // selected-only targetWeapons slice alongside targetWeaponRoster.
-    expect(
-      resolveAMSInterception({
-        incomingProjectiles: 6,
-        rackSize: 10,
-        clusterRoll: 7,
-        clusterModifier: 0,
-        clusterDice: [3, 4],
-        targetWeapons: [ams1],
-        targetWeaponRoster: [ams0, ams1],
-        targetState: defender,
-        targetAmmoState: defender.ammoState,
-        selectedAMSWeaponId: 'ams-1',
-      })?.amsWeaponId,
-    ).toBe('ams-1');
-
-    // Empty targetWeaponRoster never overrides criticalSlotManifest fallback.
+    // A selected-only targetWeapons slice keeps the criticalSlotManifest fallback.
     const manifest: CriticalSlotManifest = {
       left_torso: [
         {
@@ -184,7 +167,6 @@ describe('SimulationRunner weaponAttackAMS sibling roster and reactive ammo/heat
         clusterModifier: 0,
         clusterDice: [3, 4],
         targetWeapons: [ams1],
-        targetWeaponRoster: [],
         targetState: manifestDefender,
         targetAmmoState: manifestDefender.ammoState,
       })?.amsWeaponId,

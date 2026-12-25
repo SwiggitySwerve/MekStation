@@ -2,8 +2,8 @@ import type { ICampaignDayStores } from '@/lib/campaign/campaignDayStores';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 import type {
+  IInterventionConflict,
   IGmTimeCascadeInterventionCommandPayload,
-  IGmTimeCascadeInterventionConflictInput,
   IGmTimeCascadeInterventionState,
   IGmTimeCascadeProjectedEffect,
 } from '@/types/interventions';
@@ -22,7 +22,7 @@ export interface IGmTimeCascadeProjectedEffectResult {
   readonly effect: IGmTimeCascadeProjectedEffect;
   readonly changedStateRefs: readonly string[];
   readonly summary: string;
-  readonly conflicts: readonly IGmTimeCascadeInterventionConflictInput[];
+  readonly conflicts: readonly IInterventionConflict[];
 }
 
 export interface IGmTimeCascadeProjectedEffectFailure {
@@ -190,7 +190,7 @@ function depart(
 
 function normalizeConflicts(
   conflicts: IGmTimeCascadeInterventionCommandPayload['conflicts'] | undefined,
-): readonly IGmTimeCascadeInterventionConflictInput[] {
+): readonly IInterventionConflict[] {
   return (conflicts ?? []).filter(
     (conflict) =>
       isNonEmptyString(conflict.code) && isNonEmptyString(conflict.message),

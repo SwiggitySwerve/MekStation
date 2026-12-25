@@ -28,6 +28,7 @@ import { Facing, MovementType } from '@/types/gameplay/HexGridInterfaces';
 
 import type { IReplayEventSchemaRegistration } from './ReplaySchemaRegistry';
 
+import { baselinePack, combatBaselineSchemaId } from './baselinePack';
 import {
   hexCoordinateSchema,
   movementConversionModeSchema,
@@ -458,24 +459,4 @@ export const COMBAT_MOVEMENT_EVENT_TYPES: readonly GameEventType[] =
  * into a `ReplaySchemaRegistry`.
  */
 export const COMBAT_MOVEMENT_BASELINE_SCHEMA_PACK: readonly IReplayEventSchemaRegistration[] =
-  Object.freeze(
-    (
-      Object.entries(COMBAT_MOVEMENT_PAYLOAD_SCHEMAS) as readonly [
-        GameEventType,
-        z.ZodType,
-      ][]
-    ).map(([eventType, schema]) =>
-      Object.freeze({
-        eventType,
-        targetSchemaVersion: 1,
-        schemas: [
-          {
-            schemaVersion: 1,
-            schemaId: `combat.${eventType}.v1`,
-            parse: (payload: unknown) => schema.parse(payload),
-          },
-        ],
-        transitions: [],
-      }),
-    ),
-  );
+  baselinePack(COMBAT_MOVEMENT_PAYLOAD_SCHEMAS, combatBaselineSchemaId);

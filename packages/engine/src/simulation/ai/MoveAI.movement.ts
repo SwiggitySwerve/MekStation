@@ -285,17 +285,16 @@ export function enrichScoreContext(
   const tierAdvanced = tierParams.advanced;
 
   const shares = weaponBearingShares(ctx.attacker);
-  if (!tierMovement.pathfinderEnabled) {
-    return {
-      ...ctx,
-      bearingShares: shares,
-      rangeEstimates: new RangeEstimates(ctx.attacker),
-      tierMovement,
-      tierCoordination,
-      tierObjective,
-      tierAdvanced,
-    };
-  }
+  const enriched = {
+    ...ctx,
+    bearingShares: shares,
+    rangeEstimates: new RangeEstimates(ctx.attacker),
+    tierMovement,
+    tierCoordination,
+    tierObjective,
+    tierAdvanced,
+  };
+  if (!tierMovement.pathfinderEnabled) return enriched;
 
   const movementType = itemAt(moves, 0).movementType;
   const capability = ctx.capability ?? deriveCapability(moves, movementType);
@@ -306,16 +305,7 @@ export function enrichScoreContext(
     capability,
   );
 
-  return {
-    ...ctx,
-    bearingShares: shares,
-    rangeEstimates: new RangeEstimates(ctx.attacker),
-    tierMovement,
-    tierCoordination,
-    tierObjective,
-    tierAdvanced,
-    pathByDestination,
-  };
+  return { ...enriched, pathByDestination };
 }
 
 function deriveCapability(

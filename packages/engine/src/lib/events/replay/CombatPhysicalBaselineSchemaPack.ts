@@ -31,6 +31,7 @@ import { PSRTrigger } from '@/types/gameplay/PSRTriggerCodes';
 
 import type { IReplayEventSchemaRegistration } from './ReplaySchemaRegistry';
 
+import { baselinePack } from './baselinePack';
 import { hexCoordinateSchema } from './CombatLifecycleSharedSchemas';
 import { representedGroundObjectStateSchema } from './CombatLifecycleSharedSchemas';
 
@@ -375,24 +376,4 @@ export const COMBAT_PHYSICAL_EVENT_TYPES: readonly GameEventType[] =
  * ready for composition into a `ReplaySchemaRegistry`.
  */
 export const COMBAT_PHYSICAL_BASELINE_SCHEMA_PACK: readonly IReplayEventSchemaRegistration[] =
-  Object.freeze(
-    (
-      Object.entries(COMBAT_PHYSICAL_PAYLOAD_SCHEMAS) as readonly [
-        GameEventType,
-        z.ZodType,
-      ][]
-    ).map(([eventType, schema]) =>
-      Object.freeze({
-        eventType,
-        targetSchemaVersion: 1,
-        schemas: [
-          {
-            schemaVersion: 1,
-            schemaId: combatPhysicalSchemaId(eventType),
-            parse: (payload: unknown) => schema.parse(payload),
-          },
-        ],
-        transitions: [],
-      }),
-    ),
-  );
+  baselinePack(COMBAT_PHYSICAL_PAYLOAD_SCHEMAS, combatPhysicalSchemaId);

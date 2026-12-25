@@ -26,6 +26,7 @@ import type { IThreatEntry } from './AIThreatMap';
 import type { IAIUnitState } from './types';
 
 import {
+  clamp01,
   estimateAIAttackToHit,
   type IAITargetEstimateOptions,
 } from './AITargetToHitEstimate';
@@ -113,11 +114,6 @@ export function remainingDurability(target: IAIUnitState): number {
 
 /** Canonical armour+internal total used when a unit has no structure data. */
 const REFERENCE_DURABILITY = 150;
-
-function clamp01(n: number): number {
-  if (Number.isNaN(n)) return 0;
-  return Math.max(0, Math.min(1, n));
-}
 
 /**
  * Assign friendly lance units to targets, concentrating fire to finish

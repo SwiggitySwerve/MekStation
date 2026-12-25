@@ -15,7 +15,7 @@ import type {
 import type { TeamLayout } from '@/types/multiplayer/Lobby';
 import type { D6Roller } from '@/utils/gameplay/diceTypes';
 
-import { adaptAssignedDesign } from '@/engine/adapters/adaptAssignedDesign';
+import { adaptAssignedConstruction } from '@/engine/adapters/adaptAssignedDesign';
 import {
   adaptUnit,
   adaptUnitFromData,
@@ -148,7 +148,7 @@ async function adaptBootstrapUnit(
     piloting: record?.skills?.piloting ?? entry.piloting,
   };
   const adapted = assigned
-    ? await adaptAssignedDesign(entry.unitRef, assigned, options)
+    ? adaptAssignedConstruction(entry.unitRef, assigned, options)
     : await adaptUnit(entry.unitRef, options, readCustom);
   if (!adapted) {
     throw new MatchUnitReferenceError(entry.unitRef);
@@ -422,10 +422,9 @@ export async function deriveServerAdaptedUnits(
     }
     const copy = assigned.get(gameUnit.id);
     if (copy) {
-      const unit = await adaptAssignedDesign(gameUnit.unitRef, copy, {
+      const unit = adaptAssignedConstruction(gameUnit.unitRef, copy, {
         side: gameUnit.side,
       });
-      if (!unit) throw new MatchUnitReferenceError(gameUnit.unitRef);
       adapted.push({ ...unit, id: gameUnit.id });
       continue;
     }

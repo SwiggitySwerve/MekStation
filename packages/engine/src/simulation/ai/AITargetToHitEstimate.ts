@@ -131,7 +131,8 @@ const FALLBACK_MEDIUM_RANGE = 6;
 const FALLBACK_LONG_RANGE = 9;
 const IMPOSSIBLE_TO_HIT = 13;
 
-function clamp01(n: number): number {
+/** `n` kept within 0 and 1; 0 for NaN. */
+export function clamp01(n: number): number {
   if (Number.isNaN(n)) return 0;
   return Math.max(0, Math.min(1, n));
 }
