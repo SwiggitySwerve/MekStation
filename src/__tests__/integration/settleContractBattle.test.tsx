@@ -50,6 +50,7 @@ import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersis
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { useGameplayStore } from '@/stores/useGameplayStore';
+import { usePilotStore } from '@/stores/usePilotStore';
 import { createHostCoopSession } from '@/types/campaign/CoopSession';
 import { CombatRole } from '@/types/campaign/scenario/scenarioTypes';
 import { PilotType } from '@/types/pilot';
@@ -614,14 +615,17 @@ async function seedSent(
   await useCampaignPersistenceStore.getState().loadCampaign(campaignId);
   const store = useCampaignStore().getState();
   const campaign = store.campaign!;
+  const forces = new Map(
+    Array.from(campaign.forces, ([id, force]) => [
+      id,
+      { ...force, unitIds: [...(unitIds[id] ?? force.unitIds)] },
+    ]),
+  );
+  // A later save reads the forces from their own store.
+  store.forcesStore!.setState({ forces: new Map(forces) });
   await store.updateCampaign({
     options: { ...campaign.options, reinforcementsArriveLater: true },
-    forces: new Map(
-      Array.from(campaign.forces, ([id, force]) => [
-        id,
-        { ...force, unitIds: [...(unitIds[id] ?? force.unitIds)] },
-      ]),
-    ),
+    forces,
   });
   return { campaignId, contract };
 }
@@ -659,6 +663,53 @@ it('sends the reinforcements of an earlier launch too, and they arrive late', as
     ],
   });
 }, 120_000);
+
+it('takes the commander by the skills on record, though no page has read them', async () => {
+  const { contract } = await seedSent('late', {
+    'ff-team-force-1': ['ff-roster-unit-1', 'ff-roster-unit-3'],
+    'ff-team-force-3': [],
+  });
+  const store = useCampaignStore();
+  const { units, pilots } = useCampaignRosterStore.getState();
+  const better = units.find(({ unitId }) => unitId === 'ff-roster-unit-3')!;
+  getPilotRepository().update(better.pilotId!, {
+    skills: { gunnery: 2, piloting: 3 },
+  });
+  const arrival = async (strategy: number) => {
+    useCampaignRosterStore.setState({
+      pilots: pilots.map((one) =>
+        one.pilotId === better.pilotId ? { ...one, strategy } : one,
+      ),
+    });
+    usePilotStore.setState({ pilots: [], vaultLoaded: false });
+    const campaign = store.getState().campaign!;
+    const { mapConfig } = await prepareContractBattleSettlement({
+      campaign,
+      missionId: contract.id,
+      battle: (campaign.missions.get(contract.id) as IContract).battles![0],
+      selectedRosterUnitIds: ['ff-roster-unit-1', 'ff-roster-unit-3'],
+      router: { push: mockPush } as never,
+    });
+    const [turn] = Object.values(mapConfig?.arrivals ?? {});
+    return turn;
+  };
+  const turn = await arrival(0);
+  expect(await arrival(1)).toBe(turn - 1);
+}, 60_000);
+
+it('refuses a chosen unit that was turned back after the list was read', async () => {
+  const { contract } = await seedSent('turnedBack');
+  const campaign = useCampaignStore().getState().campaign!;
+  await expect(
+    prepareContractBattleSettlement({
+      campaign,
+      missionId: contract.id,
+      battle: (campaign.missions.get(contract.id) as IContract).battles![0],
+      selectedRosterUnitIds: ['ff-roster-unit-1', 'ff-roster-unit-2'],
+      router: { push: mockPush } as never,
+    }),
+  ).rejects.toThrow('The units that can go have changed.');
+});
 
 it.each([
   ['turnedBack', /was turned back and cannot reach this battle/],
