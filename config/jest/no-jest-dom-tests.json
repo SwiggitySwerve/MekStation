@@ -3710,6 +3710,7 @@
   "src/__tests__/integration/withdrawnUnitLeavesMap.test.ts",
   "src/__tests__/pages/_app.matchLogs.test.tsx",
   "src/__tests__/pages/app-shell-routes.test.ts",
+  "src/__tests__/pages/compendiumRules.jumpJets.test.tsx",
   "src/__tests__/pages/dataRestore.test.tsx",
   "src/__tests__/pages/gameplay/campaigns/gm-ledger.coop.test.tsx",
   "src/__tests__/pages/gameplay/campaigns/gm-ledger.inflight.test.tsx",
