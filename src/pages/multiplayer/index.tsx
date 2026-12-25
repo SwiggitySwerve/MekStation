@@ -184,7 +184,7 @@ export default function MultiplayerHubPage(): React.ReactElement {
         </Card>
       )}
 
-      {/* On a phone Create comes before the list, which can be long. */}
+      {/* On a phone Create comes before the longer parts. */}
       <div className="grid items-start gap-6 md:grid-cols-2 md:grid-rows-[auto_auto_1fr]">
         <Card as="section">
           <h2 className="text-text-theme-primary mb-4 text-lg font-semibold">
@@ -195,12 +195,6 @@ export default function MultiplayerHubPage(): React.ReactElement {
             busy={busy === 'join'}
             error={errorOf('join')}
           />
-        </Card>
-        <Card as="section">
-          <h2 className="text-text-theme-primary mb-4 text-lg font-semibold">
-            Join a Friend at Home
-          </h2>
-          <AwayGames />
         </Card>
         <Card
           as="section"
@@ -222,6 +216,12 @@ export default function MultiplayerHubPage(): React.ReactElement {
             defaultName={tokenState?.displayName}
             secondary={!tokenState}
           />
+        </Card>
+        <Card as="section">
+          <h2 className="text-text-theme-primary mb-4 text-lg font-semibold">
+            Join a Friend at Home
+          </h2>
+          <AwayGames />
         </Card>
         <div className="grid gap-6">
           <Card as="section">

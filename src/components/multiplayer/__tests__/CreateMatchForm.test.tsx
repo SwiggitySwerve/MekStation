@@ -59,6 +59,16 @@ describe('CreateMatchForm', () => {
     expect(onChange).toHaveBeenLastCalledWith({ minefields: 'few' });
   });
 
+  it('says on the folded conditions what is set in them', () => {
+    const { unmount } = renderForm();
+    expect(screen.getByText('Battle Conditions')).toBeInTheDocument();
+    unmount();
+    renderForm({ minefields: 'few', conditions: { gravity: 0.5 } });
+    expect(
+      screen.getByText(/^Battle Conditions · Few Minefields · .*0\.5 G$/),
+    ).toBeInTheDocument();
+  });
+
   it('lets the host choose battle conditions', () => {
     const { onChange } = renderForm();
     fireEvent.change(screen.getByLabelText('Temperature'), {

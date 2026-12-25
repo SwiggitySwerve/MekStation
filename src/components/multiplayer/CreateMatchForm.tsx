@@ -12,6 +12,10 @@ import { BattleConditionsControls } from '@/components/gameplay/BattleConditions
 import { Button, Checkbox, Input, Notice, Select } from '@/components/ui';
 import { Disclosure } from '@/components/ui/Disclosure';
 import {
+  battleConditions,
+  describeBattleConditions,
+} from '@/constants/scenario/battleConditions';
+import {
   CORE_RULES,
   CORE_RULES_HEADING,
   HOSTED_BATTLE_RULES,
@@ -36,6 +40,8 @@ import {
 import {
   MINEFIELD_HELP,
   MINEFIELD_OPTIONS,
+  minefieldSettingOf,
+  minefieldSummary,
 } from '@/utils/gameplay/minefields/minefieldSetting';
 
 import {
@@ -74,6 +80,17 @@ const PLAYER_LIMITS = `${Math.min(...SEATS)} to ${Math.max(...SEATS)} seats, up 
 
 const MAP_RADIUS = { min: 4, max: 20 };
 const TURN_LIMIT = { min: 5, max: 50 };
+
+/** The heading of the folded conditions, with what is set in them. */
+function conditionsTitle({ conditions, minefields }: IMatchDraft): string {
+  const chosen = [
+    minefieldSummary(minefieldSettingOf(minefields ?? '')),
+    Object.keys(conditions ?? {}).length > 0
+      ? describeBattleConditions(battleConditions(conditions ?? {}))
+      : null,
+  ].filter(Boolean);
+  return ['Battle Conditions', ...chosen].join(' · ');
+}
 
 export function CreateMatchForm({
   draft,
@@ -176,20 +193,22 @@ export function CreateMatchForm({
           onChange={(e) => onChange({ customObjective: e.target.value })}
         />
       )}
-      <Select
-        id="cm-minefields"
-        label="Minefields"
-        description={<span className="text-sm">{MINEFIELD_HELP}</span>}
-        variant="compact"
-        value={draft.minefields ?? ''}
-        onChange={(e) => onChange({ minefields: e.target.value })}
-        options={[...MINEFIELD_OPTIONS]}
-      />
-      <Disclosure title="Battle Conditions">
-        <BattleConditionsControls
-          conditions={draft.conditions}
-          onChange={(conditions) => onChange({ conditions })}
-        />
+      <Disclosure title={conditionsTitle(draft)}>
+        <div className="space-y-4">
+          <Select
+            id="cm-minefields"
+            label="Minefields"
+            description={<span className="text-sm">{MINEFIELD_HELP}</span>}
+            variant="compact"
+            value={draft.minefields ?? ''}
+            onChange={(e) => onChange({ minefields: e.target.value })}
+            options={[...MINEFIELD_OPTIONS]}
+          />
+          <BattleConditionsControls
+            conditions={draft.conditions}
+            onChange={(conditions) => onChange({ conditions })}
+          />
+        </div>
       </Disclosure>
       <Select
         id="cm-hiddenInformation"
