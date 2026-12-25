@@ -209,6 +209,29 @@ describe('Post-battle review panels', () => {
     expect(row().textContent?.split(recorded)).toHaveLength(2);
   });
 
+  it('CasualtyPanel names a unit the roster does not have by its design', () => {
+    const { report } = makeOutcome();
+    const units = [
+      { id: 'unit-player-1', name: 'Ari Voss', unitRef: 'atlas-as7-d' },
+    ];
+    render(
+      <CasualtyPanel
+        outcome={makeOutcome({
+          report: {
+            ...report,
+            units: [{ ...report.units[0], designation: 'Ari Voss' }],
+            log: [{ type: 'game_created', payload: { units } }] as never,
+          },
+        })}
+        pilotNames={{ 'unit-player-1': 'Ari Voss' }}
+      />,
+    );
+    // The pilot stands in the name, so not once more below it.
+    expect(screen.getByTestId('casualty-row-unit-player-1')).toHaveTextContent(
+      /^Atlas AS7-D \(Ari Voss\)Damaged/,
+    );
+  });
+
   it('CasualtyPanel shows empty state when no units took damage', () => {
     const outcome = makeOutcome({
       unitDeltas: [

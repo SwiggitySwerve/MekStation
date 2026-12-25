@@ -5,6 +5,8 @@
  * was there.
  */
 
+import { withPackedLogs } from '@/lib/campaign/persistence/waitingLogs';
+
 import {
   openExistingDatabase,
   openFreshOrSameVersion,
@@ -91,8 +93,9 @@ async function replaceDatabase(
 
 /**
  * Makes browser storage hold what the snapshot holds. Running it again after
- * an interruption gives the same result. A full localStorage is left as it
- * was.
+ * an interruption gives the same result. Entries that do not fit are written
+ * with the logs of waiting battles packed, as the app stores them itself. A
+ * localStorage too full for that is left as it was.
  */
 export async function replaceBrowserStores(
   snapshot: IBrowserStoreSnapshot,
@@ -113,12 +116,20 @@ export async function replaceBrowserStores(
     localStorage.clear();
     for (const [key, value] of entries) localStorage.setItem(key, value);
   };
+  const entries = snapshot.localStorage.entries.map(
+    ({ key, value }) => [key, value] as const,
+  );
   try {
-    write(
-      snapshot.localStorage.entries.map(
-        (entry) => [entry.key, entry.value] as const,
-      ),
-    );
+    try {
+      write(entries);
+    } catch (error) {
+      const smaller = entries.map(
+        ([key, value]) => [key, withPackedLogs(value)] as const,
+      );
+      if (smaller.every(([, value], i) => value === entries[i]?.[1]))
+        throw error;
+      write(smaller);
+    }
   } catch (error) {
     write(before);
     throw error;

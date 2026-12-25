@@ -864,6 +864,8 @@ export interface IUnitGameState {
   };
   /** The phase it was recorded to sit out (`IPhaseChangedPayload.sittingOut`). */
   readonly sitsOutPhase?: GamePhase;
+  /** Infantry that came off a living host this turn does nothing more in it. */
+  readonly cameOffHost?: boolean;
   /** The crew clears them this turn and does not attack. */
   readonly clearingJams?: boolean;
   /** Weapons that are jammed (UAC/RAC jam mechanic) */
@@ -900,6 +902,11 @@ export interface IUnitGameState {
    * amphibious one floats on water.
    */
   readonly terrainGear?: readonly ('bulldozer' | 'cycle' | 'amphibious')[];
+  /**
+   * Battle armor that closes its own holes, or a vehicle without sealing;
+   * recorded only in harmful air.
+   */
+  readonly airSeal?: 'harjel' | 'none';
   /**
    * The unit's searchlight, in a battle that opened with searchlights; absent
    * in any other battle and on a unit that carries none.
