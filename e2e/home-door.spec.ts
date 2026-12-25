@@ -31,6 +31,7 @@ test('a friend joins the battle over the home network with the code', async ({
     deviceScaleFactor: 1,
   });
   const friend = await phone.newPage();
+  const eve = await openContextPage(browser);
   const { id } = await seedIdentity(request, 'Dana', PASSWORD);
   try {
     const auth = await request.post('/api/multiplayer/auth/token', {
@@ -89,6 +90,16 @@ test('a friend joins the battle over the home network with the code', async ({
     await picture(host, info, 'door-open');
     await picture(friend, info, 'friend-lobby');
 
+    // Eve comes in too, but both seats are taken.
+    const enterAsEve = async (at: { url: string; code: string }) => {
+      await eve.goto(at.url);
+      await eve.getByLabel('Code').fill(at.code);
+      await eve.getByLabel('Your Name').fill('Eve');
+      await eve.getByRole('button', { name: 'Join Game' }).click();
+    };
+    await enterAsEve({ url, code });
+    await expect(door).toContainText('Eve');
+
     await markReady(host, 'alpha-1');
     await markReady(friend, 'bravo-1');
     await host.getByRole('button', { name: 'Launch match' }).click();
@@ -107,6 +118,13 @@ test('a friend joins the battle over the home network with the code', async ({
           .first(),
       ).toBeVisible();
 
+    const started =
+      'This battle has already started. Use the browser you joined with.';
+    await picture(eve, info, 'no-seat-running');
+    await eve.goto(url);
+    await expect(eve.getByRole('alert')).toHaveText(started);
+    await picture(eve, info, 'no-seat-started');
+
     // Nothing else of the app is reachable from there.
     const campaigns = await friend.request.get(`${url}/api/campaigns`);
     expect(campaigns.status()).toBe(403);
@@ -117,6 +135,10 @@ test('a friend joins the battle over the home network with the code', async ({
 
     // The battle waits for the friend, so the host can let them back in.
     const again = await openDoor(host);
+    await eve.context().clearCookies();
+    await enterAsEve(again);
+    await expect(eve.getByRole('alert')).toHaveText(started);
+    await picture(eve, info, 'stranger-started');
     await friend.goto(`${again.url}/?code=${again.code.replace(' ', '')}`);
     await friend.getByLabel('Your Name').fill('Robin');
     await friend.getByRole('button', { name: 'Join Game' }).tap();
@@ -127,6 +149,10 @@ test('a friend joins the battle over the home network with the code', async ({
     await expect(host.getByTestId('match-pause-overlay')).toHaveCount(0);
   } finally {
     await deleteIdentities(request, [id]);
-    await Promise.all([host.context().close(), phone.close()]);
+    await Promise.all([
+      host.context().close(),
+      phone.close(),
+      eve.context().close(),
+    ]);
   }
 });
