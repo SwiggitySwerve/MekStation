@@ -595,7 +595,9 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
               !isUnknownMinefield(p.minefield) &&
               p.hex
             ? `Shell cleared the minefield at ${p.hex.q},${p.hex.r}`
-            : 'Minefield changed',
+            : p.reason === 'laid' && p.hex
+              ? `Mines laid at ${p.hex.q},${p.hex.r}, strength ${p.minefield?.density}`
+              : 'Minefield changed',
   ),
   [GameEventType.EmpMinefieldEffectApplied]:
     condition<IEmpMinefieldEffectAppliedPayload>(

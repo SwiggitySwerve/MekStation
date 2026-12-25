@@ -49,6 +49,7 @@ import { isAirborneGameUnit } from './groundToGround';
 import { cannotFireReason } from './hexAttack';
 import { coordToKey, hexEquals } from './hexMath';
 import { computeHexTargetTerrainChange } from './hexTarget';
+import { layThunderMines } from './minefields/thunderMines';
 import { hasGunneryAptitude, rollSkillCheck } from './naturalAptitude';
 import { splitPhysicalDamageIntoClusters } from './physicalAttacks';
 import { effectiveSessionGrid } from './sessionTerrain';
@@ -427,5 +428,7 @@ export function resolveBomb<Log extends ICombatLog>(
       grid,
       diceRoller,
     );
+  if (type === 'thunder')
+    return layThunderMines(session, landed, attackerId, grid);
   return explode(session, attackerId, type, landed, grid, diceRoller);
 }

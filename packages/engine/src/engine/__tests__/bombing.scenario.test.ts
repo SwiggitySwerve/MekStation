@@ -18,6 +18,7 @@ import {
 } from '@/utils/gameplay/bombAttack';
 import { designatorMarkerPayload } from '@/utils/gameplay/designatorMarkers';
 import { createEventBase } from '@/utils/gameplay/gameEvents/base';
+import { createMinefieldChangedEvent } from '@/utils/gameplay/gameEvents/status';
 import {
   appendEvent,
   hydrateGameSessionFromEvents,
@@ -25,6 +26,9 @@ import {
 import { resolveHexAttacks } from '@/utils/gameplay/hexAttackResolution';
 import { endTurnFires, isBurning } from '@/utils/gameplay/hexFire';
 import { START_FIRES } from '@/utils/gameplay/hexFireId';
+import { keyToCoord } from '@/utils/gameplay/hexMath';
+import { enterMinedHex } from '@/utils/gameplay/minefields/mineEntry';
+import { appendMineEffects } from '@/utils/gameplay/minefields/sessionMines';
 import { effectiveSessionGrid } from '@/utils/gameplay/sessionTerrain';
 import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 
@@ -34,7 +38,7 @@ import { overflown } from './strafing.test-helpers';
 
 const FOE = { q: 0, r: 0 };
 const PLACES = { foe: FOE, friend: { q: 1, r: 0 }, far: { q: 0, r: -7 } };
-const LOAD = { he: 3, cluster: 2, laserGuided: 2, inferno: 2 };
+const LOAD = { he: 3, cluster: 2, laserGuided: 2, inferno: 2, thunder: 3 };
 
 const armed = (
   altitude: number,
@@ -216,6 +220,7 @@ it('rolls for each bomb, spends it and takes two altitude for a dive', () => {
     cluster: 1,
     laserGuided: 1,
     inferno: 2,
+    thunder: 3,
   });
   expect(aircraft(session).altitude).toBe(2);
   const stored = session.events.map((event) => JSON.stringify(event));
@@ -370,5 +375,92 @@ describe('an inferno bomb', () => {
       grid,
     );
     expect(burning(later)).toBe(true);
+  });
+});
+
+describe('a Thunder bomb', () => {
+  const densities = ({ currentState }: IGameSession) =>
+    Object.fromEntries(
+      Object.entries(currentState.minefields ?? {}).map(([key, field]) => [
+        key,
+        field.density,
+      ]),
+    );
+  const around = ['0,0', '1,0', '1,-1', '0,-1', '-1,0', '-1,1', '0,1'];
+  const mines = (count: number) =>
+    order('dive-bomb', { hex: FOE, thunder: count });
+
+  it('harms nobody and mines its hex and the six around it', () => {
+    const session = resolved(armed(4), mines(1));
+    expect(harm(session.events)).toEqual([]);
+    expect(densities(session)).toEqual(
+      Object.fromEntries(around.map((key) => [key, 20])),
+    );
+  });
+
+  it('adds to the mines there, up to 30', () => {
+    const session = resolved(armed(4), mines(3));
+    expect(densities(session)['0,0']).toBe(30);
+    // Nothing is told of a hex that takes no more.
+    expect(
+      session.events.filter(
+        ({ type }) => type === GameEventType.MinefieldChanged,
+      ),
+    ).toHaveLength(14);
+  });
+
+  it('leaves a field of another kind as it is', () => {
+    const battle = armed(4);
+    const before = battle.getSession();
+    const vibrabomb = {
+      type: 'vibrabomb',
+      damagePerLeg: 10,
+      setting: 40,
+    } as const;
+    const mined = appendEvent(
+      before,
+      createMinefieldChangedEvent(
+        before.id,
+        before.events.length,
+        before.currentState.turn,
+        before.currentState.phase,
+        {
+          operation: 'add',
+          hex: { q: 1, r: 0 },
+          minefield: vibrabomb,
+          reason: 'scenario_setup',
+        },
+      ),
+    );
+    const { currentState } = resolveHexAttacks(
+      declareBombing(mined, mines(1)),
+      dice(),
+      battle.getGrid(),
+    );
+    expect(currentState.minefields?.['1,0']).toMatchObject(vibrabomb);
+    expect(currentState.minefields?.['0,1']?.density).toBe(20);
+  });
+
+  it('goes off under a unit that walks in, and the battle can be replayed', () => {
+    const battle = armed(4);
+    battle.bomb(mines(1));
+    for (let step = 0; battle.getState().phase !== GamePhase.Heat; step++) {
+      if (step > 10) throw new Error('Never reached heat');
+      battle.advancePhase();
+    }
+    const session = battle.getSession();
+    const stored = session.events.map((event) => JSON.stringify(event));
+    expect(loadReplayLibraryNdjson(stored.join('\n'), 'mines').kind).toBe(
+      'loaded',
+    );
+    const [key] = Object.keys(session.currentState.minefields ?? {});
+    const mined = keyToCoord(key ?? '');
+    const struck = appendMineEffects(
+      session,
+      { grid: battle.getGrid(), d6Roller: () => 6 },
+      GamePhase.Movement,
+      (host) => enterMinedHex(host, 'far', mined),
+    );
+    expect(harmTo(struck.events.slice(session.events.length), 'far')).toBe(20);
   });
 });

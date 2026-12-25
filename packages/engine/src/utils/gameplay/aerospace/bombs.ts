@@ -20,6 +20,7 @@ export const BOMB_TYPES: readonly BombType[] = [
   'cluster',
   'laserGuided',
   'inferno',
+  'thunder',
 ];
 
 /** A bomb as its shots are recorded (BombType.java:486-651). */
@@ -33,7 +34,24 @@ export const BOMBS = {
   },
   // Its harm is that of inferno missiles (`infernoBomb.ts`).
   inferno: { weaponId: 'bomb-inferno', weaponName: 'Inferno Bomb', damage: 0 },
+  // It lays mines (`thunderMines.ts`).
+  thunder: { weaponId: 'bomb-thunder', weaponName: 'Thunder Bomb', damage: 0 },
 } as const satisfies Record<BombType, unknown>;
+
+const BOMB_BATTLE_VALUES: Record<BombType, number> = {
+  he: 12,
+  cluster: 13,
+  laserGuided: 20,
+  inferno: 16,
+  thunder: 112,
+};
+
+/** What a load adds to its aircraft's Battle Value (BVCalculator.java:1459-1480). */
+export const bombBattleValue = (load: IBombLoad): number =>
+  BOMB_TYPES.reduce(
+    (sum, type) => sum + bombsOf(load, type) * BOMB_BATTLE_VALUES[type],
+    0,
+  );
 
 /** A dive starts between these altitudes (MMConstants.java:121-122). */
 export const DIVE_BOMB_ALTITUDES = { min: 3, max: 5 } as const;

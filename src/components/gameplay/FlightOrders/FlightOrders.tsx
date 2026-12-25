@@ -20,6 +20,7 @@ import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { plural } from '@/utils/formatting/plural';
 import {
   BOMB_TYPES,
+  bombBattleValue,
   bombCount,
   bombsOf,
   bombsInStores,
@@ -352,6 +353,8 @@ export function FlightOrders({
           <p className="text-tactical-text-secondary text-xs">
             {bombCount(bombs)} of {bombPlaces} bombs aboard, loaded before this
             first flight only. Each 5 of them, or part of 5, cost 1 safe thrust.
+            {bombCount(bombs) > 0 &&
+              ` They add ${bombBattleValue(bombs)} to its Battle Value.`}
             {stores &&
               ` The company's stores hold ${bombTypes.map((type) => `${bombsOf(stores, type)} ${BOMB_LABELS[type]}`).join(', ')}.`}
           </p>
