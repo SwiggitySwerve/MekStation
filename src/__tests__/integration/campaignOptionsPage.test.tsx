@@ -4,7 +4,7 @@
  */
 import { fireEvent, render, screen, within } from '@testing-library/react';
 
-import type { ICampaign } from '@/types/campaign/Campaign';
+import type { ICampaign, ICampaignOptions } from '@/types/campaign/Campaign';
 
 import { applyPreset, newCampaignOptions } from '@/lib/campaign/presetService';
 import CampaignOptionsPage from '@/pages/gameplay/campaigns/[id]/options';
@@ -159,6 +159,28 @@ describe('the list of options', () => {
     resetCampaignOptions([id]);
     expect(live().options.useRecentPromotionModifier).toBe(false);
     expect(changedIds()).toEqual([]);
+  });
+
+  // What the game does in a campaign that never saved the option.
+  it.each([
+    ['randomUnitQuality', false],
+    ['clanPartsPenalty', false],
+    ['taskXP', 0],
+    ['nTasksXP', 1],
+    ['adminXPPeriod', 1],
+    ['missionFailXP', 0],
+    ['missionSuccessXP', 0],
+    ['missionOutstandingXP', 0],
+  ])('shows and marks what a missing %s does', (id, value) => {
+    const { [id]: _, ...older } = live().options as unknown as Record<
+      string,
+      unknown
+    >;
+    campaignStore()
+      .getState()
+      .updateCampaign({ options: older as unknown as ICampaignOptions });
+    expect(fields().find((field) => field.id === id)).toMatchObject({ value });
+    expect(changedIds()).toEqual([id]);
   });
 
   it.each([CampaignPreset.STANDARD, CampaignPreset.CASUAL])(
