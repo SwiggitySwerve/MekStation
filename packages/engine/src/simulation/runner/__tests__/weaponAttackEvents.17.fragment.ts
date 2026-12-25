@@ -22,6 +22,8 @@ import {
   GameEventType,
 } from '@/types/gameplay';
 
+import type { IWeapon } from '../../ai/types';
+
 import { SeededRandom } from '../../core/SeededRandom';
 import { runHeatPhase } from '../phases/postCombat';
 import {
@@ -31,9 +33,76 @@ import {
   SequenceRandom,
   createAmmoBin,
   ScriptedAttackAI,
+  ScriptedMultiWeaponAttackAI,
   buildScenario,
   runPhaseWithResult,
 } from './weaponAttackEvents.test-helpers';
+
+it('does not treat helper-authored AMS bay metadata as supported same-phase reuse', () => {
+  const firstLrm = createLRM10('lrm-10-first');
+  const secondLrm = createLRM10('lrm-10-second');
+  const ams = createAMS();
+  const bayShapedAMS = {
+    ...ams,
+    amsBay: true,
+    mountingArc: FiringArc.Front,
+  } as IWeapon & { readonly amsBay: true };
+  const amsAmmoBin = createAmmoBin({
+    binId: 'ams-bin',
+    weaponType: 'ams',
+    remainingRounds: 2,
+  });
+  const scenario = buildScenario({
+    attackerWeapons: [firstLrm, secondLrm],
+    attackerPosition: { q: 0, r: -7 },
+    attackerStateOverride: { gunnery: 0 },
+    targetPosition: { q: 0, r: 0 },
+    targetStateOverride: {
+      facing: Facing.North,
+      ammoState: { [amsAmmoBin.binId]: amsAmmoBin },
+    },
+    targetWeapons: [bayShapedAMS],
+  });
+
+  const result = runPhaseWithResult({
+    ...scenario,
+    botPlayer: new ScriptedMultiWeaponAttackAI([firstLrm.id, secondLrm.id]),
+    random: new SequenceRandom([6, 6, 3, 4, 3, 4, 6, 6, 3, 4, 3, 4]),
+  });
+  const interceptions = result.events.filter(
+    (event) => event.type === GameEventType.AMSInterception,
+  );
+  const resolvedPayloads = result.events
+    .filter((event) => event.type === GameEventType.AttackResolved)
+    .map((event) => event.payload as IAttackResolvedPayload);
+
+  expect(interceptions).toHaveLength(1);
+  expect(interceptions[0]?.payload).toMatchObject({
+    incomingWeaponId: firstLrm.id,
+    amsWeaponId: ams.id,
+    projectilesRemaining: 3,
+    ammoRemaining: 1,
+  });
+  expect(resolvedPayloads).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        weaponId: firstLrm.id,
+        projectileCount: 3,
+      }),
+      expect.objectContaining({
+        weaponId: secondLrm.id,
+        projectileCount: 6,
+      }),
+    ]),
+  );
+  expect(
+    result.state.units['opponent-1'].ammoState?.[amsAmmoBin.binId]
+      .remainingRounds,
+  ).toBe(1);
+  expect(result.state.units['opponent-1'].weaponsFiredThisTurn).toEqual([
+    ams.id,
+  ]);
+});
 
 it('runner attack resolution respects target AMS mounted arc when resolving interception', () => {
   const lrm = createLRM10();
