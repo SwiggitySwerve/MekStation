@@ -19,9 +19,11 @@ import {
 import {
   chooseSecondJob,
   learnTrade,
+  trainLeadership,
 } from '@/stores/campaign/campaignPersonnelActions';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { usePilotStore } from '@/stores/usePilotStore';
+import { createGuestCoopSession } from '@/types/campaign/CoopSession';
 import { CampaignPersonnelRole as Role } from '@/types/campaign/enums/CampaignPersonnelRole';
 
 import { ServicePanel } from '../ServicePanel';
@@ -73,6 +75,29 @@ it('spends the record’s experience and makes the trade the second job', async 
   expect(screen.getByLabelText<HTMLSelectElement>('Second Job').value).toBe(
     Role.VEHICLE_DRIVER,
   );
+});
+
+it('sends nothing for a co-op guest, who cannot pay for either', async () => {
+  const world = await openWorld(500);
+  world.store.getState().updateCampaign({
+    coopSession: createGuestCoopSession('match', 'ABCDEF'),
+  });
+  world.held.length = 0;
+  render(<ServicePanel pilotId={world.pilotId} />);
+
+  expect(screen.queryByRole('button', { name: 'Learn Trade' })).toBeNull();
+  await act(async () => {
+    const answers = [
+      learnTrade(world.pilotId, Role.VEHICLE_DRIVER),
+      trainLeadership(world.pilotId),
+    ];
+    await drain(world.held);
+    expect(await Promise.all(answers)).toMatchObject([
+      { applied: false },
+      { applied: false },
+    ]);
+  });
+  expect(world.held).toEqual([]);
 });
 
 it('changes nothing without the experience for it', async () => {
