@@ -302,8 +302,17 @@ function findAffordableEntries({
   cumulativeBV,
 }: IAffordableEntryInput): IUnitIndexEntry[] {
   const deficit = lowerBound - cumulativeBV;
-  const slotMin = deficit > 0 ? deficit / slotsLeft : 0;
-  const slotCap = (remainingBudget / slotsLeft) * 2;
+  const costs = remaining.map((entry) => entry.bv ?? 0).sort((a, b) => a - b);
+  const rest = slotsLeft - 1;
+  const sum = (part: readonly number[]) => part.reduce((a, b) => a + b, 0);
+  // What this slot may cost so the other slots can still reach the window,
+  // judged by the priciest and cheapest entries (the chassis cap is ignored).
+  const priciestRest = sum(costs.slice(Math.max(0, costs.length - rest)));
+  const slotMin = Math.max(0, deficit - priciestRest);
+  const slotCap = Math.min(
+    remainingBudget - sum(costs.slice(0, rest)),
+    (remainingBudget / slotsLeft) * 2,
+  );
   const heuristicMatches = filteredByBVRange(remaining, slotMin, slotCap);
   const budgetMatches = filteredByBVRange(remaining, slotMin, remainingBudget);
 
