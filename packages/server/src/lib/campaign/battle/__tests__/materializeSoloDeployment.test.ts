@@ -22,6 +22,7 @@ import {
   VictoryConditionType,
 } from '@/types/encounter';
 import { ForcePosition, ForceType } from '@/types/force';
+import { UnsupportedBattleUnitError } from '@/types/unit/CombatUnitFamily';
 
 import atlas from '../../../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 import { materializeSoloDeployment } from '../materializeSoloDeployment';
@@ -439,6 +440,8 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
           conditions: { ...battleConditions({}), taint },
         }),
       );
+    // This class carries the sentence to the player.
+    expect(() => deploy('toxic')).toThrow(UnsupportedBattleUnitError);
     expect(() => deploy('toxic')).toThrow(
       /cannot fight in toxic air: it has no environmental sealing\.$/,
     );

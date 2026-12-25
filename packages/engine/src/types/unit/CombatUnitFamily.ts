@@ -165,6 +165,6 @@ export function assertSurvivesAir(
   const why = airRefusal(doom, air);
   if (why)
     throw new UnsupportedBattleUnitError(
-      `${name} ${why}. Choose another unit${isAirless(air?.atmosphere) ? ', or thicker air' : ''}.`,
+      `${name} ${why}. Choose another unit${isAirless(air?.atmosphere) ? ', or thicker air' : air && extremeOf(air) ? ', or a normal temperature' : ''}.`,
     );
 }

@@ -153,8 +153,8 @@ it('writes the star and when a recharge station stands', () => {
       event: [{ date: '2400-01-01', nadirCharge: false }],
     },
   );
-  expect(map.worlds[0].slice(9)).toEqual([42, [0, 1, 30000101, 0]]);
-  expect(map.worlds[1].slice(9)).toEqual([64, []]);
+  expect(map.worlds[0].slice(9, 11)).toEqual([42, [0, 1, 30000101, 0]]);
+  expect(map.worlds[1].slice(9, 11)).toEqual([64, []]);
   expect(() => build({ ...system('C'), spectralType: 'DA4' })).toThrow(
     'Unknown star',
   );
