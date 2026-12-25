@@ -4,6 +4,7 @@ import type {
   MovementPavementRoadBonusProfile,
   MovementTerrainProfile,
   IMovementWaterCapability,
+  IUnitGameState,
 } from '@/types/gameplay';
 
 import { MovementType } from '@/types/gameplay';
@@ -13,6 +14,11 @@ import {
 } from '@/utils/gameplay/environmentalModifiers';
 import { hasQuirk } from '@/utils/gameplay/quirkModifiers/catalog';
 import { hasSPA } from '@/utils/gameplay/spaModifiers/canonicalize';
+
+import {
+  vehicleTerrainFacts,
+  type IVehicleTerrainFacts,
+} from './vehicleTerrain';
 
 /**
  * Explicit typed unit/chassis facts for single-step forward lateral shift
@@ -55,6 +61,10 @@ export interface IMovementCostContext {
   readonly animalMimicGait?: boolean;
   /** What the mover's Environmental Specialist was taken for. */
   readonly environmentalSpecialty?: string;
+  /** The mover's searchlight is on. */
+  readonly searchlightOn?: true;
+  /** Set for a tracked, wheeled or hover vehicle (`vehicleTerrain.ts`). */
+  readonly vehicleTerrain?: IVehicleTerrainFacts;
   readonly unitHeight?: number;
   readonly waterCapability?: IMovementWaterCapability;
   /** What a platoon's motion and beast change about terrain. */
@@ -72,14 +82,22 @@ export function pilotMovementFacts(unit: {
   readonly isQuad?: boolean;
   readonly unitQuirks?: readonly string[];
   readonly designatedEnvironment?: string;
+  readonly unitType?: string;
+  readonly motionType?: string;
+  readonly tonnage?: number;
+  readonly terrainGear?: IUnitGameState['terrainGear'];
 }): Pick<
   IMovementCostContext,
-  'pilotAbilities' | 'animalMimicGait' | 'environmentalSpecialty'
+  | 'pilotAbilities'
+  | 'animalMimicGait'
+  | 'environmentalSpecialty'
+  | 'vehicleTerrain'
 > {
   const specialty = environmentalSpecialtyOf(
     unit.abilities ?? [],
     unit.designatedEnvironment,
   );
+  const vehicleTerrain = vehicleTerrainFacts(unit);
   return {
     pilotAbilities: unit.abilities,
     ...(hasSPA(unit.abilities ?? [], 'animal_mimic') &&
@@ -87,6 +105,7 @@ export function pilotMovementFacts(unit: {
       ? { animalMimicGait: true }
       : {}),
     ...(specialty ? { environmentalSpecialty: specialty } : {}),
+    ...(vehicleTerrain ? { vehicleTerrain } : {}),
   };
 }
 
@@ -99,6 +118,7 @@ type MovementStepContextDefaults = Pick<
   | 'lateralShiftUnit'
   | 'optionalRules'
   | 'pilotAbilities'
+  | 'vehicleTerrain'
 >;
 
 /**
@@ -179,6 +199,7 @@ export function movementCostContextForCapability(
     declaredMovementType: movementType,
     ...(capability.backward ? { backward: true } : {}),
     ...(capability.backwardLevels ? { backwardLevels: true } : {}),
+    ...(capability.searchlightOn ? { searchlightOn: true } : {}),
     ...(capability.landed ? { landedInfantry: true } : {}),
     ...firstHexMaxMP(movementType, capability),
     ...landBudgetFor(movementType, capability),
@@ -205,6 +226,9 @@ export function movementCostContextForCapability(
       : {}),
     ...(stepContext.environmentalSpecialty !== undefined
       ? { environmentalSpecialty: stepContext.environmentalSpecialty }
+      : {}),
+    ...(stepContext.vehicleTerrain !== undefined
+      ? { vehicleTerrain: stepContext.vehicleTerrain }
       : {}),
     ...(stepContext.lateralShiftUnit !== undefined
       ? { lateralShiftUnit: stepContext.lateralShiftUnit }
@@ -247,6 +271,8 @@ export function resolveMovementCostContextForCapability(
     environmentalSpecialty:
       movementContext?.environmentalSpecialty ??
       fallbackStepContext?.environmentalSpecialty,
+    vehicleTerrain:
+      movementContext?.vehicleTerrain ?? fallbackStepContext?.vehicleTerrain,
     lateralShiftUnit:
       movementContext?.lateralShiftUnit ??
       fallbackStepContext?.lateralShiftUnit,

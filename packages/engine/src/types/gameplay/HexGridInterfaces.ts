@@ -351,6 +351,8 @@ export interface IMovementCapability {
   readonly conditionsMPLost?: number;
   /** Jumping MP a platoon loses to the wind, after gravity. */
   readonly windJumpMPLost?: number;
+  /** The unit's searchlight is on: no darkness MP but in pitch black. */
+  readonly searchlightOn?: true;
   /** The battle's air, where not standard: a partial wing lifts less. */
   readonly atmosphere?: 'high' | 'thin' | 'trace' | 'vacuum';
   /** Walking MP */

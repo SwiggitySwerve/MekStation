@@ -36,7 +36,7 @@ export const LIGHT_OPTIONS: readonly IConditionOption<LightCondition>[] = [
   {
     value: 'full_moon',
     label: 'Full Moon',
-    effect: '+2 to hit and 1 extra MP per hex.',
+    effect: '+2 to hit and 1 extra MP per hex; searchlights cancel both.',
   },
   {
     value: 'glare',
@@ -46,7 +46,8 @@ export const LIGHT_OPTIONS: readonly IConditionOption<LightCondition>[] = [
   {
     value: 'moonless',
     label: 'Moonless Night',
-    effect: '+3 to hit, +1 on physical attacks and 2 extra MP per hex.',
+    effect:
+      '+3 to hit, +1 on physical attacks and 2 extra MP per hex; searchlights cancel them.',
   },
   {
     value: 'solar_flare',
@@ -56,7 +57,8 @@ export const LIGHT_OPTIONS: readonly IConditionOption<LightCondition>[] = [
   {
     value: 'pitch_black',
     label: 'Pitch Black',
-    effect: '+4 to hit, +2 on physical attacks and 3 extra MP per hex.',
+    effect:
+      '+4 to hit, +2 on physical attacks and 3 extra MP per hex; searchlights cancel all but +1 to hit and the MP.',
   },
 ];
 

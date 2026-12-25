@@ -67,6 +67,7 @@ it("adds the faction's era modifier when the option is on", () => {
       {
         ...campaign(),
         campaignType: CampaignType.MERCENARY,
+        factionId: 'mercenary',
         currentDate: new Date('3025-01-01'),
         options: { useEraMods },
       } as unknown as ICampaign,

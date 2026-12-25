@@ -88,3 +88,21 @@ it('leaves out a side with no unit in the fight', () => {
     rollFreeForAllInitiative({ ...state, units }, dice(5, 6)).order,
   ).toEqual([Player, Third]);
 });
+
+it('rolls three dice for a side whose commander has Combat Sense', () => {
+  const state = battle();
+  const units = {
+    ...state.units,
+    [Player]: {
+      ...state.units[Player]!,
+      commandsForce: true as const,
+      abilities: ['atow_combat_sense'],
+    },
+  };
+  const queue = [1, 5, 6, 4, 4, 5, 5];
+  const { sideRolls } = rollFreeForAllInitiative(
+    { ...state, units },
+    () => queue.shift() ?? 0,
+  );
+  expect(sideRolls.map(({ rolls }) => rolls)).toEqual([[11], [8], [10]]);
+});

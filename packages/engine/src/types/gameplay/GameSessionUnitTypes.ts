@@ -291,6 +291,10 @@ export interface IGameUnit {
   readonly designatedUnitType?: SPAUnitType;
   /** Unit and weapon quirk ids copied into combat state for modifier resolution. */
   readonly unitQuirks?: readonly string[];
+  /** Set on the unit whose pilot leads the force and rolls its initiative. */
+  readonly commandsForce?: true;
+  /** Set on a Clan unit with Improved Sensors, which reach a hex farther. */
+  readonly clanSensors?: true;
   readonly weaponQuirks?: Readonly<Record<string, readonly string[]>>;
   /**
    * Explicit source-backed per-unit HQ initiative bonus. MegaMek takes the
@@ -341,6 +345,8 @@ export interface IGameUnit {
   readonly hasStealthArmor?: IUnitGameState['hasStealthArmor'];
   readonly hasBlueShield?: IUnitGameState['hasBlueShield'];
   readonly hasRadicalHeatSinks?: IUnitGameState['hasRadicalHeatSinks'];
+  readonly hasSearchlight?: IUnitGameState['hasSearchlight'];
+  readonly terrainGear?: IUnitGameState['terrainGear'];
   readonly capacitorWeaponIds?: IUnitGameState['capacitorWeaponIds'];
   readonly ecmSuites?: IUnitGameState['ecmSuites'];
   readonly activeProbes?: IUnitGameState['activeProbes'];
@@ -391,6 +397,7 @@ export interface IGameUnit {
    * into interactive game sessions. Missing keys mean no CASE protection.
    */
   readonly caseProtection?: Readonly<Record<string, 'case' | 'case_ii'>>;
+  readonly autoEject?: IUnitGameState['autoEject'];
   /**
    * Construction-side `UnitType` (BattleMech / Aerospace / Infantry / Battle
    * Armor / ProtoMech / Vehicle / etc.). Per `wire-combat-behavior-dispatch`

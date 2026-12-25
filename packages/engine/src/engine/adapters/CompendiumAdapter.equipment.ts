@@ -35,6 +35,7 @@ import { isEquipmentLocationCode } from '@/utils/equipment/equipmentLocations';
 import { isPpcWeapon } from '@/utils/gameplay/gameState/switchedEquipmentState';
 import { WEAPON_QUIRK_IDS } from '@/utils/gameplay/quirkModifiers/catalog';
 import { getWeaponCoolingHeatModifier } from '@/utils/gameplay/quirkModifiers/weaponQuirks';
+import { lightsByItself } from '@/utils/gameplay/searchlights';
 import { mountedWeaponQuirks } from '@/utils/serialization/designQuirks';
 import { parseNativeWeaponQuirkKey } from '@/utils/serialization/weaponQuirkParsing';
 
@@ -75,16 +76,40 @@ function mounts(fullUnit: IFullUnit, gear: string): boolean {
   );
 }
 
+/**
+ * Improved Sensors on a Clan unit, or on a mixed one with a Clan chassis,
+ * reach a hex farther (MegaMek 48fcb2f64a1b Entity.java:6952-6956).
+ */
+function hasClanSensors(fullUnit: IFullUnit): boolean {
+  const { techBase, componentTechBases } = fullUnit as Record<string, unknown>;
+  const clan =
+    techBase === 'CLAN' ||
+    (techBase === 'MIXED' &&
+      recordField(componentTechBases)?.chassis === 'CLAN');
+  return (
+    clan && hydrateUnitQuirksFromFullUnit(fullUnit).includes('imp_sensors')
+  );
+}
+
 /** Equipment any unit family can mount. */
 export function unitEquipment(fullUnit: IFullUnit): ConstructionFacts {
   return stated({
     activeProbes: hydrateActiveProbesFromFullUnit(fullUnit),
     hasBlueShield: mounts(fullUnit, 'blueshield'),
     hasRadicalHeatSinks: mounts(fullUnit, 'radicalheatsink'),
+    hasSearchlight:
+      !lightsByItself(fullUnit.unitType) && mounts(fullUnit, 'searchlight'),
+    terrainGear: [
+      ...(mounts(fullUnit, 'bulldozer') ? ['bulldozer' as const] : []),
+      ...(mounts(fullUnit, 'bicycle') || mounts(fullUnit, 'monocycle')
+        ? ['cycle' as const]
+        : []),
+    ],
     ecmSuites: hydrateECMSuitesFromFullUnit(fullUnit),
     targetingComputerEquipment:
       hydrateTargetingComputerEquipmentFromFullUnit(fullUnit),
     unitQuirks: hydrateUnitQuirksFromFullUnit(fullUnit),
+    clanSensors: hasClanSensors(fullUnit) ? true : undefined,
     nonFusionEngine: hasNonFusionEngine(fullUnit) || undefined,
   });
 }
@@ -161,8 +186,14 @@ export function mekEquipment(
   fullUnit: IFullUnit,
   manifest: CriticalSlotManifest | undefined,
 ): ConstructionFacts {
+  const caseProtection = hydrateCASEProtectionFromFullUnit(fullUnit);
   return stated({
-    caseProtection: hydrateCASEProtectionFromFullUnit(fullUnit),
+    caseProtection,
+    // Set to fire only without CASE of any kind (Game.java:1548). An
+    // IndustrialMech has a seat only when it mounts one (Mek.java:4695-4703).
+    autoEject:
+      caseProtection === undefined &&
+      (!hasIndustrialStructure(fullUnit) || mounts(fullUnit, 'ejectionseat')),
     hasMASC: hydrateHasMASCFromFullUnit(fullUnit),
     hasStealthArmor: hydrateHasStealthArmorFromFullUnit(fullUnit),
     hasSupercharger: hydrateHasSuperchargerFromFullUnit(fullUnit),

@@ -10,6 +10,7 @@ import {
   buildEjectIntent,
   buildWithdrawIntent,
 } from '@/lib/p2p/intentTranslationBuilders';
+import { diceRollerFromD6 } from '@/utils/gameplay/diceTypes';
 import { createPhysicalAttackResolvedEvent } from '@/utils/gameplay/gameEvents/statusPhysical';
 import { appendEvent } from '@/utils/gameplay/gameSessionCore';
 import {
@@ -23,12 +24,14 @@ import {
 } from '@/utils/gameplay/gameState/__tests__/unitExitLatch.c11.test-helpers';
 import { deriveState } from '@/utils/gameplay/gameState/gameStateReducer';
 
+const HOST_DICE = { diceRoller: diceRollerFromD6(() => 6) };
+
 describe('C11: unguarded entry paths fall back on the reducer', () => {
   function applyIntent(
     session: IGameSession,
     intent: Parameters<typeof translateIntentToEvents>[0],
   ): IGameSession {
-    const result = translateIntentToEvents(intent, session);
+    const result = translateIntentToEvents(intent, session, HOST_DICE);
     if (!result.ok) throw new Error(`intent rejected: ${result.reason}`);
     return result.events.reduce(appendEvent, session);
   }
@@ -74,6 +77,7 @@ it('C9: P2P ejection releases both grapple participants through the canonical fo
   const translated = translateIntentToEvents(
     buildEjectIntent(GUEST_PEER, { unitId: UNIT }),
     session,
+    HOST_DICE,
   );
   if (!translated.ok) throw new Error('expected owned eject');
   session = translated.events.reduce(appendEvent, session);

@@ -20,7 +20,7 @@ import {
   TerrainPreset,
   VictoryConditionType,
 } from '@/types/encounter';
-import { ForceType } from '@/types/force';
+import { ForcePosition, ForceType } from '@/types/force';
 
 import atlas from '../../../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 import { materializeSoloDeployment } from '../materializeSoloDeployment';
@@ -66,6 +66,7 @@ function setupCampaign(
   mode: 'snapshot' | 'journal',
   extraUnits = 0,
   unitCombatStates = {},
+  commandedUnit?: string,
 ) {
   const base = buildPopulatedCampaign();
   const template = [...base.forces.values()][0];
@@ -145,9 +146,10 @@ function setupCampaign(
     {
       campaignId,
       units,
-      pilots: units.map((unit, index) =>
-        rosterPilot(unit.pilotId, `Pilot ${index}`, unit.unitId),
-      ),
+      pilots: units.map((unit, index) => ({
+        ...rosterPilot(unit.pilotId, `Pilot ${index}`, unit.unitId),
+        ...(unit.unitId === commandedUnit && { isCommander: true }),
+      })),
       missions: [],
       activeMissionId: null,
       missionCount: 0,
@@ -328,6 +330,25 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
       { type: 'mission', mission },
       { type: 'turn_limit', turnLimit: request.turnLimit },
     ]);
+  });
+
+  it.each([
+    ['the commander', 'unit-b', 1],
+    ['the first pilot when the commander stays behind', 'unit-reserve', 0],
+  ])('lets %s lead the deployed force', (_, commandedUnit, leader) => {
+    const { access } = setupCampaign(mode, 0, {}, commandedUnit);
+    const { encounterId } = inCaller(() =>
+      materializeSoloDeployment(access, request),
+    );
+    const { playerForce } = getEncounterService().getEncounter(encounterId)!;
+    const { assignments } = getForceRepository().getForceById(
+      playerForce!.forceId,
+    )!;
+    expect(
+      assignments.flatMap(({ position }, index) =>
+        position === ForcePosition.Lead ? [index] : [],
+      ),
+    ).toEqual([leader]);
   });
 
   it('sizes the opponent to a subset of the force and previews that subset', () => {

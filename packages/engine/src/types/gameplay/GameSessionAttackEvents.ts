@@ -320,6 +320,8 @@ export interface IDamageAppliedPayload extends IHitLocationEdgeSpend {
   readonly phaseDamage?: number;
   /** Damage a Cowl quirk stopped in front of the armor. */
   readonly cowlDamage?: number;
+  /** 2d6 against the location's directional mount; 9 or more jams it. */
+  readonly mountJamRoll?: number;
   /** What shields took of the hit; each costs its shield 1 capacity. */
   readonly shieldAbsorbed?: readonly import('./CombatDamageTypes').IShieldAbsorbedEntry[];
   /** Armor remaining after damage (hardened armor can keep a half point) */
@@ -424,7 +426,8 @@ export interface IPilotHitPayload {
     | 'fall'
     | 'heat'
     | 'neural_feedback'
-    | 'suffocation';
+    | 'suffocation'
+    | 'ejection';
   /** Consciousness check required? */
   readonly consciousnessCheckRequired: boolean;
   /** Consciousness check result (if required) */

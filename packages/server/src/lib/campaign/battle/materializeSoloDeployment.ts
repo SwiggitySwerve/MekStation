@@ -38,6 +38,7 @@ import {
   type SoloEncounterSelection,
 } from '@/types/campaign/SoloEncounter';
 import { VictoryConditionType, type TerrainPreset } from '@/types/encounter';
+import { ForcePosition } from '@/types/force';
 import { PilotType } from '@/types/pilot';
 import { type IMinefieldSetting } from '@/utils/gameplay/minefields/minefieldSetting';
 
@@ -125,16 +126,23 @@ function opponentUnits(
   }).map(({ unitRef }) => ({ unitRef }));
 }
 
+/** `leaderRef` is the pilot who leads the force; without one of them in it,
+ * the first unit leads. */
 function persistForce(
   name: string,
   units: readonly AssignedForceUnit[],
   campaignId?: string,
+  leaderRef?: string,
 ): string {
   const forceType = soloFormationFor(units.length);
   if (!forceType) throw new Error('Too many units for one formation');
   const repository = getForceRepository();
   const forceId = created(repository.createForce({ name, forceType }));
   const slots = repository.getForceById(forceId)?.assignments ?? [];
+  const leader = Math.max(
+    0,
+    units.findIndex(({ pilotRef }) => pilotRef && pilotRef === leaderRef),
+  );
   units.forEach((unit, index) => {
     const slot = slots[index];
     if (!slot) throw new Error('Formation slot is missing');
@@ -142,6 +150,10 @@ function persistForce(
       repository.updateAssignment(slot.id, {
         unitId: unit.unitRef,
         pilotId: unit.pilotRef,
+        ...(leader > 0 && {
+          position:
+            index === leader ? ForcePosition.Lead : ForcePosition.Member,
+        }),
         ...(unit.rosterUnitId && {
           rosterUnitId: unit.rosterUnitId,
           campaignId,
@@ -218,7 +230,14 @@ export function materializeSoloDeployment(
     scenarioId,
     name: mission?.name ?? scenarioId,
   });
-  const playerForceId = persistForce('Campaign deployment', player, campaignId);
+  const playerForceId = persistForce(
+    'Campaign deployment',
+    player,
+    campaignId,
+    source.record.body.rosterProjection?.pilots.find(
+      (pilot) => pilot.isCommander,
+    )?.pilotId,
+  );
   const opponentForceId = persistForce(
     'Opposing force',
     opponentPilots(opponents),

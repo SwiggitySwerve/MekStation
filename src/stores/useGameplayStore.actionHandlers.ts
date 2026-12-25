@@ -21,9 +21,9 @@ import {
 import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
 import { chooseC3Network } from '@/utils/gameplay/c3Network/order';
 import { defaultD6Roller } from '@/utils/gameplay/diceTypes';
+import { ejectionEvents } from '@/utils/gameplay/ejection';
 import { orderEquipmentSwitch } from '@/utils/gameplay/equipmentSwitch';
 import { getTwistedFacing } from '@/utils/gameplay/firingArc';
-import { createUnitEjectedEvent } from '@/utils/gameplay/gameEvents';
 import {
   advancePhase,
   appendEvent,
@@ -194,17 +194,9 @@ function handleEjectAction(context: GameplayActionContext): void {
 
   clearSelectedUnit(
     context,
-    appendEvent(
-      session,
-      createUnitEjectedEvent(
-        session.id,
-        session.events.length,
-        session.currentState.turn,
-        session.currentState.phase,
-        selectedUnitId,
-        'player_declared',
-      ),
-    ),
+    ejectionEvents(session, selectedUnitId, {
+      reason: 'player_declared',
+    }).reduce(appendEvent, session),
   );
 }
 

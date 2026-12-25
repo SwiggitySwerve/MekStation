@@ -82,6 +82,14 @@ const LIGHT_MODIFIERS: Readonly<Record<LightCondition, number>> = {
 };
 
 /**
+ * The lights in which a lit target takes the darkness off: full moon,
+ * moonless and pitch black, not dusk, glare or solar flare. `night` is what
+ * older battles recorded for a full moon.
+ */
+export const SEARCHLIGHT_LIGHTS: ReadonlySet<LightCondition> =
+  new Set<LightCondition>(['night', 'full_moon', 'moonless', 'pitch_black']);
+
+/**
  * Calculate to-hit modifier from light conditions.
  * Weapon light penalties, MegaMek 48fcb2f64 PlanetaryConditions.java:297-309.
  * Dawn counts as dusk and night as a full moon: older battles recorded them.
@@ -383,9 +391,9 @@ export function calculateNightPhysicalModifiers(
       : light === 'moonless' || light === 'solar_flare'
         ? 1
         : 0;
+  // A physical attack's penalty is 1 or 2, so a lit target takes all of it.
   const lit =
-    options.targetIlluminated === true &&
-    (light === 'moonless' || light === 'pitch_black');
+    options.targetIlluminated === true && SEARCHLIGHT_LIGHTS.has(light);
   const value = lit ? 0 : base;
   const modifiers: IToHitModifierDetail[] = [];
   if (value > 0) {
@@ -574,11 +582,25 @@ export function calculateEnvironmentalModifiers(
   const heatMod =
     lightMod &&
     calculateNightHeatModifier(conditions.light, options.targetHeat ?? 0);
+  // A lit target takes up to 3 off the darkness
+  // (AbstractAttackAction.java:165-190).
+  const litMod: IToHitModifierDetail | null =
+    lightMod &&
+    options.targetIlluminated === true &&
+    SEARCHLIGHT_LIGHTS.has(conditions.light)
+      ? {
+          name: 'Target Lit',
+          value: -Math.min(3, lightMod.value),
+          source: 'environmental',
+          description: `Target lit by a searchlight: -${Math.min(3, lightMod.value)}`,
+        }
+      : null;
   if (lightMod) {
     modifiers.push(lightMod);
+    if (litMod) modifiers.push(litMod);
     if (heatMod) modifiers.push(heatMod);
     if (
-      lightMod.value + (heatMod?.value ?? 0) > 0 &&
+      lightMod.value + (litMod?.value ?? 0) + (heatMod?.value ?? 0) > 0 &&
       hasSPA(abilities, 'blind_fighter')
     ) {
       modifiers.push(BLIND_FIGHTER);
@@ -619,7 +641,10 @@ export function calculateEnvironmentalModifiers(
   const weather = modifiers
     .filter(
       (mod) =>
-        mod.source === 'environmental' && mod !== lightMod && mod !== heatMod,
+        mod.source === 'environmental' &&
+        mod !== lightMod &&
+        mod !== litMod &&
+        mod !== heatMod,
     )
     .reduce((total, { value }) => total + value, 0);
   if (weather > 0 && hasSPA(abilities, 'weathered')) {

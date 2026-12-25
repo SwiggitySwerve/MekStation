@@ -148,6 +148,15 @@ export function intactECMSuites(
   return unit.ecmSuites.filter((mount) => !isECMSuiteLost(mount, lost));
 }
 
+/** The unit's active probes that are still there. */
+export function workingActiveProbes(
+  unit: IUnitGameState,
+): readonly IActiveProbeMount[] {
+  if (!unit.activeProbes?.length) return [];
+  const lost = lostEquipment(unit);
+  return unit.activeProbes.filter((mount) => !isActiveProbeLost(mount, lost));
+}
+
 /** A 'Mech, vehicle or fighter; battle armor's stealth is a different rule. */
 export function hasSwitchableStealthArmor(unit: IUnitGameState): boolean {
   return (

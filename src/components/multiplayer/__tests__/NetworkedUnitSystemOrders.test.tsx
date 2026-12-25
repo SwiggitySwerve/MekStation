@@ -10,8 +10,10 @@ import {
   stealthBattle,
   tankBattle,
 } from '@/components/gameplay/__tests__/unitSystemOrders.test-helpers';
+import { pilot } from '@/engine/__tests__/catalogBattle';
 import { deriveTurnOwnership } from '@/lib/multiplayer/turnOwnership';
-import { GamePhase, GameSide } from '@/types/gameplay';
+import { GamePhase, GameSide, type IGameUnit } from '@/types/gameplay';
+import { createGameSession, startGame } from '@/utils/gameplay/gameSessionCore';
 
 import { NetworkedActionBar } from '../NetworkedGameSurface.actionbar';
 import { useNativeDialogStub } from './nativeDialog.test-support';
@@ -119,6 +121,44 @@ describe('unit system orders in the online bar', () => {
       payload: { unitId: ACTOR, enhancement: 'Supercharger' },
     });
     expect(screen.queryByRole('button', { name: 'Activate MASC' })).toBeNull();
+  });
+
+  it('sends the C3 choice from the screen without alternating turns', () => {
+    const unit = (id: string, role: 'master' | 'slave'): IGameUnit => ({
+      ...pilot(id, GameSide.Player),
+      c3Equipment: [{ role, sourceEquipmentId: role }],
+    });
+    const session = startGame(
+      createGameSession(
+        {
+          mapRadius: 8,
+          turnLimit: 10,
+          victoryConditions: ['elimination'],
+          optionalRules: [],
+        },
+        [unit(ACTOR, 'slave'), unit('m1', 'master'), unit('m2', 'master')],
+      ),
+      GameSide.Player,
+    );
+    const onSendIntent = jest.fn();
+    render(
+      <NetworkedActionBar
+        session={session}
+        ownership={deriveTurnOwnership(session, GameSide.Player)}
+        selectedUnitId={ACTOR}
+        selectedHex={null}
+        targetUnitId={null}
+        paused={false}
+        onSendIntent={onSendIntent}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText('C3 Network'), {
+      target: { value: '1' },
+    });
+    expect(onSendIntent.mock.calls[0][0]).toMatchObject({
+      type: 'chooseC3Network',
+      payload: { unitId: ACTOR, peerId: 'm2' },
+    });
   });
 
   it('offers neither to a tank whose turret turns freely', () => {

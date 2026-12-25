@@ -45,11 +45,11 @@ function windLoss(
 
 /**
  * The capability with the battle's gravity, the MP its air and temperature
- * take, and the air a partial wing lifts in; the same object when it already
- * has them. MegaMek 48fcb2f64 PlanetaryConditions.java:592-612: thin air costs
- * hovercraft, VTOLs and WiGEs 2 and high pressure gives them 1; 70 or -50
- * degrees cost vehicles, ProtoMechs and platoons 2, but not a platoon trained
- * for hostile planets.
+ * take, the air a partial wing lifts in and whether the unit's searchlight is
+ * on; the same object when it already has them. MegaMek 48fcb2f64
+ * PlanetaryConditions.java:592-612: thin air costs hovercraft, VTOLs and WiGEs
+ * 2 and high pressure gives them 1; 70 or -50 degrees cost vehicles, ProtoMechs
+ * and platoons 2, but not a platoon trained for hostile planets.
  */
 export function withBattleMovement(
   unit: IUnitGameState,
@@ -58,7 +58,9 @@ export function withBattleMovement(
   const gravity = unit.gravity ?? capability.gravity;
   const air =
     capability.conditionsMPLost === undefined ? unit.airConditions : undefined;
-  if (!air && gravity === capability.gravity) return capability;
+  const lightOn = unit.searchlight === 'on';
+  const relit = lightOn !== (capability.searchlightOn === true);
+  if (!air && !relit && gravity === capability.gravity) return capability;
   const onAir = ['hover', 'vtol', 'wige'].includes(
     capability.movementMode ?? '',
   );
@@ -71,6 +73,7 @@ export function withBattleMovement(
   return {
     ...capability,
     ...(gravity !== undefined ? { gravity } : {}),
+    ...(relit ? { searchlightOn: lightOn ? true : undefined } : {}),
     ...(air
       ? {
           conditionsMPLost:

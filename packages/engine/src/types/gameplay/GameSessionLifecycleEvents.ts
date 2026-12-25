@@ -66,6 +66,11 @@ export interface IGameCreatedPayload {
    * phase. The automatic runner sets this; older logs do not carry it.
    */
   readonly directResolution?: true;
+  /**
+   * A battle fought in the dark that plays searchlights (`searchlights.ts`).
+   * A battle recorded before them does not carry it.
+   */
+  readonly searchlights?: true;
   /** Game configuration */
   readonly config: IGameConfig;
   /** Participating units */
