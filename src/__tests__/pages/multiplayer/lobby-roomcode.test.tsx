@@ -460,7 +460,7 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     ).toBe(mockCapabilities);
     const last = mockCapabilityInputs[mockCapabilityInputs.length - 1];
     expect(last.session).toBe(mockSession.mirrorSession);
-    expect(last.viewer).toBe(GameSide.Player);
+    expect(last.viewer).toEqual([GameSide.Player]);
     expect(last.assigned).toEqual({ kind: 'none' });
   });
 
@@ -480,7 +480,7 @@ describe('Multiplayer lobby page — surface swap on status', () => {
 
     await screen.findByTestId('networked-game-surface');
     const last = mockCapabilityInputs[mockCapabilityInputs.length - 1];
-    expect(last.viewer).toBeNull();
+    expect(last.viewer).toEqual([]);
   });
 
   it('shows a terminal Reload action instead of Joining for an unsupported reader', async () => {

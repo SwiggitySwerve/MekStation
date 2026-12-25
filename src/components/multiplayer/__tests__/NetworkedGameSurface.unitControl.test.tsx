@@ -303,12 +303,13 @@ describe('two players on one side of a hosted match', () => {
     ...(player ? {} : { aiProfile: 'basic' }),
   });
   // Atlas and Awesome belong to Dana's seat, Locust to Bea's.
-  const seats = [
+  const everyone = [
     seat('alpha-1', 'Alpha', ['pid_dana', 'Dana']),
     seat('alpha-2', 'Alpha', ['pid_bea', 'Bea']),
     seat('bravo-1', 'Bravo', ['pid_cal', 'Cal']),
     seat('bravo-2', 'Bravo', null),
   ];
+  let seats = everyone;
   const battle = crewBattle();
   const pausedFor = (...pendingSlots: string[]): IMatchPausedInfo => ({
     reason: 'peer-pending',
@@ -319,7 +320,10 @@ describe('two players on one side of a hosted match', () => {
   const onTakeOver = jest.fn();
   const onMarkSeatAi = jest.fn();
   const onSendGameIntent = jest.fn(() => true);
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => {
+    jest.clearAllMocks();
+    seats = everyone;
+  });
 
   function show(
     playerId: string,
@@ -455,6 +459,27 @@ describe('two players on one side of a hosted match', () => {
       expect(screen.getByTestId('match-pause-overlay')).toHaveTextContent(
         'their side loses the battle',
       );
+    });
+
+    it('names a player on two sides once and takes over on the shared one', () => {
+      seats = [
+        seat('alpha-1', 'Alpha', ['pid_cal', 'Cal']),
+        seat('alpha-2', 'Alpha', ['pid_dana', 'Dana']),
+        seat('bravo-1', 'Bravo', ['pid_cal', 'Cal']),
+      ];
+      show('pid_dana', battle, pausedFor('bravo-1', 'alpha-1'));
+      expect(screen.getByTestId('match-pause-overlay')).toHaveTextContent(
+        'Waiting for Cal to reconnect.',
+      );
+      fireEvent.click(
+        overlay().getByRole('button', { name: 'Take Over For Cal' }),
+      );
+      expect(onTakeOver).toHaveBeenCalledWith('alpha-1');
+      expect(
+        overlay().getByRole('button', {
+          name: 'Let The Computer Play For Cal',
+        }),
+      ).toBeEnabled();
     });
 
     it('offers nothing to a player who is not the host', () => {

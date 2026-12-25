@@ -2833,6 +2833,7 @@
   "packages/server/src/lib/multiplayer/server/__tests__/matchUnitBootstrap.recoveryReaders.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/matchmaking.integration.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/missionHosted.test.ts",
+  "packages/server/src/lib/multiplayer/server/__tests__/oneComputer.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/outboxPublicationLive.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/phase4Multiplayer.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/privateActNotice.socket.test.ts",
