@@ -54,10 +54,12 @@ const numbers = (text: string): number[] =>
     .filter((value) => !Number.isNaN(value));
 
 /** What a table is about: a tank's holds VTOLs too (RG:727). */
-export type TableKind = 'mechs' | 'vehicles';
+export type TableKind = 'mechs' | 'vehicles' | 'infantry' | 'battleArmor';
 const UNIT_TYPES: Readonly<Record<TableKind, readonly string[]>> = {
   mechs: ['Mek'],
   vehicles: ['Tank', 'VTOL'],
+  infantry: ['Infantry'],
+  battleArmor: ['BattleArmor'],
 };
 
 /** FactionRecord.loadEra (FR:761-834), the parts a table of `kind` uses. */
@@ -71,11 +73,14 @@ function readEraFaction(node: Element, kind: TableKind): IRatEraFaction {
       case 'pctOmni':
       case 'pctClan':
       case 'pctSL':
-        // Vehicles are not balanced by OmniVehicles (RG:1083).
+        // Vehicles are not balanced by OmniVehicles (RG:1083), and infantry is
+        // not balanced at all (RG:989).
         if (
           kind === 'vehicles'
             ? unitType === 'Vehicle' && child.nodeName !== 'pctOmni'
-            : unitType !== 'AeroSpaceFighter' && unitType !== 'Vehicle'
+            : kind === 'mechs' &&
+              unitType !== 'AeroSpaceFighter' &&
+              unitType !== 'Vehicle'
         ) {
           block[child.nodeName] = numbers(text);
         }

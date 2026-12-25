@@ -14,6 +14,7 @@ import {
   loadVehicleForces,
 } from '../factionForces';
 import { encodeShare } from '../factionForcesFile';
+import troopSpace from '../seed/troop-space.json';
 
 const catalog = new Map(
   (
@@ -189,6 +190,31 @@ describe('the committed file', () => {
         ),
       ).toEqual([]);
     }
+  });
+
+  it('gives the troops a vehicle carries, with their weight and value', async () => {
+    await loadVehicleForces();
+    const troops = (
+      kind: 'infantry' | 'battleArmor',
+      code: string,
+      year: number,
+    ) => factionVehicleEntries(code, year, 2, kind);
+    const kurita = troops('infantry', 'DC', 3028);
+    expect(kurita.map(({ designation }) => designation)).toContain(
+      'Foot Platoon (DCMS) (Rifle 2620+)',
+    );
+    // Nobody in the Inner Sphere has battle armor yet; the Clans do.
+    expect(troops('battleArmor', 'DC', 3028)).toEqual([]);
+    const wolf = troops('battleArmor', 'CW', 3052);
+    expect(wolf.map(({ chassis }) => chassis)).toContain(
+      'Elemental Battle Armor',
+    );
+    const most = Math.max(...Object.values(troopSpace.vehicles).flat());
+    expect(
+      [...kurita, ...wolf].filter(
+        ({ bv, tonnage }) => bv <= 0 || tonnage <= 0 || tonnage > most,
+      ),
+    ).toEqual([]);
   });
 
   it('names only units of the catalog', () => {

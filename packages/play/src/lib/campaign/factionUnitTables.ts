@@ -48,13 +48,17 @@ export function fieldedUnitTable(
   );
 }
 
-/** The same for its vehicles, which it may have none of (loadVehicleForces). */
+/**
+ * The same for its vehicles or the troops in them, which it may have none of
+ * (loadVehicleForces).
+ */
 export const fieldedVehicleTable = (
   faction: string,
   year: number,
   rating?: number,
+  kind?: Parameters<typeof factionVehicleEntries>[3],
 ): IUnitTable => ({
-  entries: factionVehicleEntries(fieldedCode(faction), year, rating),
+  entries: factionVehicleEntries(fieldedCode(faction), year, rating, kind),
 });
 
 /** The table a market sells from in a faction's name; undefined without one. */

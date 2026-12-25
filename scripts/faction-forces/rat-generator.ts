@@ -1,6 +1,6 @@
 /**
- * MegaMek's force generator table (ratgenerator at 48fcb2f64) for BattleMeks
- * or for vehicles, with no roles and no network. "RG" below is RATGenerator.java, "FR"
+ * MegaMek's force generator table (ratgenerator at 48fcb2f64) for one
+ * kind of unit, with no roles and no network. "RG" below is RATGenerator.java, "FR"
  * FactionRecord.java, "AR" AvailabilityRating.java, "CR" ChassisRecord.java and
  * "AU" AbstractUnitRecord.java.
  */
@@ -42,8 +42,11 @@ export interface IRatModel {
   readonly clanOrMixed: boolean;
   /** Star League or later technology on a unit that is not Clan. */
   readonly starLeague: boolean;
-  /** A trailer: it has its weight in the table and is never drawn. */
-  readonly cannotMove?: boolean;
+  /**
+   * It has its weight in the table and is never drawn: a trailer, or troops too
+   * heavy for every vehicle.
+   */
+  readonly neverDrawn?: boolean;
 }
 
 export interface IRatChassis {
@@ -174,6 +177,8 @@ function calcAvailability(
  */
 export const MECH_WEIGHTS = [19, 35, 55, 75, 100];
 export const VEHICLE_WEIGHTS = [0, 39, 59, 79, 100];
+/** Infantry has no weight classes: all of it is in the first. */
+export const TROOP_WEIGHTS = [0];
 
 /** Light to assault: what an ordinary force draws from. */
 const WEIGHT_CLASSES = [1, 2, 3, 4];

@@ -3,7 +3,7 @@
  * faction and data year, the share of every design in the table a force of that
  * faction draws from, salvage included. faction-forces.json holds an ordinary
  * force, faction-forces-rated.json what differs from it for each equipment
- * rating; the vehicles have both in faction-forces-vehicles.json.
+ * rating; the vehicles and the troops they carry have both in one file.
  */
 import {
   encodeShare,
@@ -12,7 +12,7 @@ import {
   type IFactionForcesFile,
   type IFactionForcesTables,
   type IRatedForcesFile,
-  type IVehicleForcesFile,
+  type IWholeForcesFile,
 } from '../../packages/engine/src/constants/scenario/rats/factionForcesFile';
 import {
   createRatGenerator,
@@ -73,7 +73,7 @@ const activeIn = (faction: IRatFaction, year: number): boolean =>
       (end === undefined || end >= year),
   );
 
-const drawn = (model: IRatModel): boolean => !model.cannotMove;
+const drawn = (model: IRatModel): boolean => !model.neverDrawn;
 
 const sum = <T>(rows: readonly (readonly [T, number])[]): number =>
   rows.reduce((total, [, weight]) => total + weight, 0);
@@ -134,7 +134,7 @@ export function buildFactionForces(input: IFactionForcesInput): {
   readonly ordinary: IFactionForcesFile;
   readonly rated: IRatedForcesFile;
   /** Both in one file. */
-  readonly whole: IVehicleForcesFile;
+  readonly whole: IWholeForcesFile;
 } {
   const generator = createRatGenerator(input.source, input.classWeights);
   // The data years from `firstYear` on, and the one before to lean on.

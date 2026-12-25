@@ -15,6 +15,7 @@ export interface ICatalogUnit {
 }
 
 interface IUnitFile {
+  readonly unitType?: string;
   readonly engine: { readonly type: string };
   readonly gyro?: { readonly type: string };
   /** The next three are a 'Mech's. */
@@ -70,11 +71,24 @@ function hasAdvancedTech(
   );
 }
 
+const isTroops = ({ unitType }: IUnitFile): boolean =>
+  unitType === 'Infantry' || unitType === 'BattleArmor';
+
 /**
  * How the vehicles of a table move (IUnitGenerator.MIXED_TANK_VTOL): no rails
  * and nothing that floats.
  */
 const GROUND_AND_VTOL = ['Tracked', 'Wheeled', 'Hover', 'WiGE', 'VTOL'];
+/** What infantry on foot never uses (IUnitGenerator.ALL_INFANTRY_MODES). */
+const NOT_FOR_INFANTRY = ['SUBMARINE', 'VTOL'];
+
+/** Whether MekHQ draws a unit that moves like this one. */
+function movesRight({ unitType, motionType }: IUnitFile): boolean {
+  if (!motionType || unitType === 'BattleArmor') return true;
+  return unitType === 'Infantry'
+    ? !NOT_FOR_INFANTRY.includes(motionType)
+    : GROUND_AND_VTOL.includes(motionType);
+}
 
 const normal = (name: string): string =>
   name.replace(/["']/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -99,6 +113,8 @@ export function createUnitMatcher(input: {
   readonly introductory: ReadonlySet<string>;
   /** What the report calls them. */
   readonly kind: string;
+  /** A heavier unit is never drawn. */
+  readonly mostTons?: number;
 }) {
   const byName = new Map<string, ICatalogUnit>();
   for (const unit of input.catalog) {
@@ -132,9 +148,9 @@ export function createUnitMatcher(input: {
       .find((candidate) => candidate !== undefined);
     let facts: IRatModel | undefined;
     const file = unit && input.readUnit(unit);
-    const { motionType, movement } = file ?? {};
+
     if (!unit || !file) missing.add(key);
-    else if (!motionType || GROUND_AND_VTOL.includes(motionType)) {
+    else if (movesRight(file)) {
       // A mixed unit on a Clan chassis is a Clan unit to the Java.
       const clan =
         unit.techBase === 'CLAN' || file.componentTechBases?.chassis === 'CLAN';
@@ -143,8 +159,11 @@ export function createUnitMatcher(input: {
         introYear: unit.year,
         tonnage: unit.tonnage,
         clanOrMixed: unit.techBase !== 'INNER_SPHERE',
-        starLeague: !clan && hasAdvancedTech(file, input.introductory),
-        ...(movement?.cruiseMP === 0 && { cannotMove: true }),
+        // It only serves the balance of technologies, which leaves troops out.
+        starLeague:
+          !clan && !isTroops(file) && hasAdvancedTech(file, input.introductory),
+        ...((file.movement?.cruiseMP === 0 ||
+          unit.tonnage > (input.mostTons ?? Infinity)) && { neverDrawn: true }),
       };
     }
     found.set(key, facts);
