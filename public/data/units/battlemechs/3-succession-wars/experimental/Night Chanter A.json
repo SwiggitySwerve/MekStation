@@ -185,5 +185,7 @@
   },
   "mulId": 9233,
   "role": "Sniper",
-  "source": "TP:Foster"
+  "source": "TP:Foster",
+  "isOmni": true,
+  "baseChassisHeatSinks": 9
 }

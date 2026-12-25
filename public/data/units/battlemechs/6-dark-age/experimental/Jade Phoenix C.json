@@ -74,6 +74,12 @@
     {
       "id": "er-medium-laser",
       "location": "CENTER_TORSO"
+    },
+    {
+      "id": "talons",
+      "location": "LEFT_LEG",
+      "slots": [4, 5],
+      "isOmniPodMounted": true
     }
   ],
   "criticalSlots": {
@@ -190,5 +196,7 @@
   },
   "mulId": 8401,
   "role": "Skirmisher",
-  "source": "RG22"
+  "source": "RG22",
+  "isOmni": true,
+  "baseChassisHeatSinks": 13
 }

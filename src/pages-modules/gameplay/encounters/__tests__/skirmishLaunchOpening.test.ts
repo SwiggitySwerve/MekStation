@@ -30,9 +30,14 @@ import { Facing, GameSide, LockState, MovementType } from '@/types/gameplay';
 import { battleSeedSchema } from '@/types/gameplay/BattleLimits';
 import { STANDALONE_HOUSE_RULES } from '@/types/gameplay/HouseRules';
 import { CURRENT_REPLAY_FIDELITY_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
+import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { validateBattleFlags } from '@/utils/gameplay/houseRules';
 import { forcedWithdrawalApplies } from '@/utils/gameplay/morale';
-import { seedHexTerrainFromGrid } from '@/utils/gameplay/sessionTerrain';
+import {
+  createEncounterGrid,
+  createRecoveredGridFromSession,
+  seedHexTerrainFromGrid,
+} from '@/utils/gameplay/sessionTerrain';
 
 const mockScaffolds: IGameSession[] = [];
 jest.mock('@/utils/gameplay/preBattleSessionBuilder', () => {
@@ -151,6 +156,7 @@ async function attemptLaunch(options: {
   readonly victoryConditions?: IEncounter['victoryConditions'];
   readonly conditions?: IEncounter['mapConfig']['conditions'];
   readonly minefieldSetting?: IEncounter['mapConfig']['minefields'];
+  readonly board?: IEncounter['mapConfig']['board'];
 }) {
   mockScaffolds.length = 0;
   const base = makeEncounter(options.optionalRules ?? []);
@@ -160,6 +166,7 @@ async function attemptLaunch(options: {
       ...base.mapConfig,
       conditions: options.conditions,
       minefields: options.minefieldSetting,
+      board: options.board,
     },
     ...(options.victoryConditions && {
       victoryConditions: options.victoryConditions,
@@ -193,6 +200,7 @@ async function launch(options: {
   readonly victoryConditions?: IEncounter['victoryConditions'];
   readonly conditions?: IEncounter['mapConfig']['conditions'];
   readonly minefieldSetting?: IEncounter['mapConfig']['minefields'];
+  readonly board?: IEncounter['mapConfig']['board'];
 }): Promise<{ live: IGameSession; scaffold: IGameSession }> {
   const { setInteractiveSession, showToast } = await attemptLaunch(options);
   expect(showToast).not.toHaveBeenCalledWith(
@@ -276,6 +284,32 @@ describe('skirmish launch opening', () => {
     expect(expected.length).toBeGreaterThan(0);
     expect(opening(live).hexTerrain).toEqual(expected);
     expect(opening(scaffold).hexTerrain).toEqual(expected);
+  });
+
+  it('fights on the loaded board instead of the preset, and records it', async () => {
+    const board = {
+      name: 'Ridge',
+      radius: 8,
+      width: 17,
+      height: 17,
+      hexesOutside: 72,
+      hexes: [
+        {
+          coordinate: { q: 0, r: 0 },
+          elevation: 2,
+          features: [{ type: TerrainType.Water, level: 0 }],
+        },
+      ],
+      leftOut: [],
+      simplified: [],
+    };
+    const { live, scaffold } = await launch({ seedOverride: 5, board });
+    for (const session of [scaffold, live]) {
+      expect(opening(session).hexTerrain).toEqual(board.hexes);
+    }
+    expect(createRecoveredGridFromSession(live).hexes).toEqual(
+      createEncounterGrid({ radius: 8, board }).hexes,
+    );
   });
 
   it('records the configured scenario flags and nothing else', async () => {

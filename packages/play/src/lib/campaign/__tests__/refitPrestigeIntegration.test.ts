@@ -27,7 +27,7 @@ import { InternalStructureType } from '@/types/construction/InternalStructureTyp
 import { _resetDayPipeline, getDayPipeline } from '../dayPipeline';
 import { applyOutcomePrestige } from '../prestige/applyOutcomePrestige';
 import { moraleProcessor } from '../processors/moraleProcessor';
-import { refitProcessor } from '../processors/refitProcessor';
+import { createRefitProcessor } from '../processors/refitProcessor';
 import { advanceRefitOrder, createRefitOrder } from '../refit/refitPipeline';
 
 const TEST_DATE = new Date('3025-02-01T00:00:00.000Z');
@@ -77,7 +77,17 @@ const UNIT_1_MANIFEST = { 'unit-1': { rosterUnitId: 'unit-1' } };
 describe('refit integration — launch, advance, swap (task 9.1)', () => {
   beforeEach(() => {
     _resetDayPipeline();
-    getDayPipeline().register(refitProcessor);
+    getDayPipeline().register(
+      createRefitProcessor({
+        roster: {
+          getState: () => ({
+            units: [],
+            pilots: [],
+            applyPilotPatches: () => {},
+          }),
+        },
+      }),
+    );
   });
 
   afterEach(() => {

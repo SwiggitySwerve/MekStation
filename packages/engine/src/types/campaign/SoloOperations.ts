@@ -23,6 +23,7 @@ import type {
   SerializedTransaction,
 } from './SerializedCampaign';
 import type { SoloLaunch } from './SoloEncounter';
+import type { ISoloOptions } from './SoloOptions';
 import type { ISoloRecoveryQuote } from './SoloRecovery';
 import type { SoloSettlementReceipt } from './SoloSettlement';
 import type { IUnitCombatState, IUnitMaxState } from './UnitCombatState';
@@ -82,6 +83,8 @@ export interface ISoloRosterUnit extends IUnitReadiness {
   readonly limits?: IUnitMaxState;
   /** The trade its crew needs; absent when not known. */
   readonly crewRole?: CampaignPersonnelRole;
+  /** A vehicle's full crew; absent for other units and while not known. */
+  readonly crewSize?: number;
 }
 export interface ISoloOperationDesk {
   readonly campaignId: string;
@@ -104,6 +107,8 @@ export interface ISoloOperationDesk {
   }[];
   readonly missions: readonly SerializedCampaignRosterMissionRecord[];
   readonly repairs: readonly IRepairTicket[];
+  /** Only between deployments, when the owner can change them. */
+  readonly options?: ISoloOptions;
   /** Only available between deployments on a source that supports recovery. */
   readonly recovery?: readonly ISoloRecoveryQuote[];
   readonly recoveryUnavailable?: string;

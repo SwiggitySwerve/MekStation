@@ -10,7 +10,7 @@
  * an upstream parity value. Skill costs and vocational XP come from their
  * campaign owners.
  */
-import type { ICampaignOptions } from '@/types/campaign/Campaign';
+import type { ICampaign, ICampaignOptions } from '@/types/campaign/Campaign';
 import type { SerializedCampaignRosterEntry } from '@/types/campaign/SerializedCampaign';
 import type { IPilot, IPilotSkills } from '@/types/pilot/PilotInterfaces';
 
@@ -26,6 +26,7 @@ import {
   hasLeftoverWounds,
   isRosterPilotDeployable,
   isRosterPilotRecovering,
+  recoveryDaysOn,
   RETURNED_TO_DUTY,
 } from '@/lib/campaign/personnel/statusRules';
 import { formatCBills } from '@/types/campaign/Money';
@@ -33,6 +34,7 @@ import { entryAt } from '@/utils/indexed';
 
 import type { ISoloRecoveryWork } from './soloRecoveryWork';
 
+import { addCampaignDays } from '../campaignCalendar';
 import { healInjuries } from '../medical/healing';
 import { deserializeRosterEntry } from '../persistence/rosterEntry';
 import { campaignSkillUpgradeCost } from '../progression/combatSkillUpgrade';
@@ -82,7 +84,9 @@ function returnedToDuty(
  * and injuries drop by the elapsed days: one injury after another, or under
  * Advanced Medical all of them at once, the counter then being the longest
  * one's. No doctor treats anyone here and nothing is rolled: an untreated
- * injury simply rests, it neither stalls nor becomes permanent. Some older
+ * injury simply rests, it neither stalls nor becomes permanent. Under
+ * Alternate Medical no injury heals without a roll, so this changes nothing;
+ * a Solo campaign cannot choose it. Some older
  * saves already restored Active after the last day of recovery but retained
  * the wound count.
  */
@@ -95,6 +99,7 @@ export function recoverPilotOverTime(
     throw new RangeError(`Elapsed days must be a whole number, got ${days}`);
   if (
     days === 0 ||
+    medicalSystem === MedicalSystem.ALTERNATE ||
     (!isRosterPilotRecovering(entry) && !hasLeftoverWounds(entry)) ||
     recoveryBlocker(entry)
   )
@@ -114,23 +119,85 @@ export function recoverPilotOverTime(
       };
 }
 
+/** The dates and options that decide how far a day of rest heals someone. */
+type RestCampaign = Pick<ICampaign, 'options' | 'currentDate'>;
+
+/** Ten years; a longer record is reported by its stored counter. */
+const LONGEST_REST = 3650;
+
+/** Days of recovery made up on the `index`th day from the campaign's date. */
+function healedOn(campaign: RestCampaign, index: number): number {
+  return recoveryDaysOn(
+    campaign.options,
+    addCampaignDays(campaign.currentDate, index),
+  );
+}
+
 /**
- * The clinic takes one day a wound under either medical system and returns
- * the pilot to duty. It is offered only when that beats the rest left, which
- * under Advanced Medical is the longest injury's.
+ * `recoverPilotOverTime` after `days` calendar days from the campaign's date,
+ * each making up what an ordinary campaign day makes up at the healing speed.
+ * Wounds left over from a finished recovery clear on any day.
  */
-function careOrder(entry: SerializedCampaignRosterEntry): ISoloRecoveryWork {
+export function restPilot(
+  entry: SerializedCampaignRosterEntry,
+  campaign: RestCampaign,
+  days: number,
+): SerializedCampaignRosterEntry {
+  let healing = 0;
+  for (let index = 0; index < days; index += 1)
+    healing += healedOn(campaign, index);
+  return recoverPilotOverTime(
+    entry,
+    hasLeftoverWounds(entry) ? days : healing,
+    campaign.options.medicalSystem,
+  );
+}
+
+/**
+ * The calendar days of rest until a recovering pilot is back on duty, at least
+ * one. It counts the injuries still open, which can outlast the stored counter
+ * after a change of medical system.
+ */
+export function restDaysNeeded(
+  entry: SerializedCampaignRosterEntry,
+  campaign: RestCampaign,
+): number {
+  let healing = 0;
+  for (let index = 0; index < LONGEST_REST; index += 1) {
+    healing += healedOn(campaign, index);
+    const rested = recoverPilotOverTime(
+      entry,
+      healing,
+      campaign.options.medicalSystem,
+    );
+    if (rested.status === RETURNED_TO_DUTY.status) return index + 1;
+  }
+  return Math.max(1, entry.recoveryTime);
+}
+
+/**
+ * The clinic takes one day a wound under Standard or Advanced Medical and
+ * returns the pilot to duty. It is offered only when that beats the days of rest left
+ * at the campaign's healing speed.
+ */
+function careOrder(
+  entry: SerializedCampaignRosterEntry,
+  campaign: RestCampaign,
+): ISoloRecoveryWork {
   const base = {
     kind: 'care' as const,
     pilotId: entry.pilotId,
     title: `Clinic care for ${entry.pilotName}`,
     stock: [],
   };
-  const blocker = recoveryBlocker(entry);
+  const blocker =
+    campaign.options.medicalSystem === MedicalSystem.ALTERNATE
+      ? 'The Solo desk cannot roll Alternate Medical checks.'
+      : recoveryBlocker(entry);
   if (blocker)
     return { ...base, days: 0, cost: 0, details: [], blocked: blocker };
-  const { wounds, recoveryTime } = entry;
-  const rest = Math.max(1, recoveryTime);
+  const { wounds } = entry;
+  const rest = restDaysNeeded(entry, campaign);
   const days = Math.max(1, wounds);
   const cost = days * SOLO_PILOT_DAY_PRICE;
   const blocked =
@@ -303,10 +370,11 @@ function trainOrder(
 export function soloPilotOrders(
   entry: SerializedCampaignRosterEntry,
   pilot: IPilot,
-  options: ICampaignOptions,
+  campaign: RestCampaign,
 ): ISoloRecoveryWork[] {
+  const { options } = campaign;
   if (pilot.id !== entry.pilotId) return [];
-  if (isRosterPilotRecovering(entry)) return [careOrder(entry)];
+  if (isRosterPilotRecovering(entry)) return [careOrder(entry, campaign)];
   if (
     !isRosterPilotDeployable(entry) ||
     entry.wounds !== 0 ||

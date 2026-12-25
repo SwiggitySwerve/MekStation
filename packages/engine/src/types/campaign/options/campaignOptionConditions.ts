@@ -74,6 +74,12 @@ export const paysParts = when(
   'payForAmmunition',
 );
 export const paysRefits = turnedOn((o) => o.payForRepairs, 'payForRepairs');
+const cheaperPlanets = turnedOn(
+  (o) => o.usePlanetaryCostReductions === true,
+  'usePlanetaryCostReductions',
+);
+export const cheaperRefits = inOrder(paysRefits, cheaperPlanets);
+export const cheaperUpkeep = inOrder(maintained, cheaperPlanets);
 export const restocks = turnedOn((o) => !!o.restockParts, 'restockParts');
 export const searches = turnedOn(
   (o) => o.useAcquisitionSystem === true,
@@ -129,11 +135,24 @@ export const contractsOffered = turnedOn(
   (o) => o.contractMarketMethod === 'atb_monthly',
   'contractMarketMethod',
 );
-/** Unit prices count: chosen, or as a part of the running costs' base. */
+/** Pay by unit type takes the place of the basis. */
+export const paidByBasis = inOrder(
+  contractsOffered,
+  when(
+    (o) => o.contractPayByUnitType !== true,
+    `Turn off ${label('contractPayByUnitType')} first.`,
+    'contractPayByUnitType',
+  ),
+);
+/**
+ * Unit values count: set ones by type, unit prices chosen, or unit prices as a
+ * part of the running costs' base.
+ */
 export const paidByEquipment = inOrder(
   contractsOffered,
   when(
     (o) =>
+      o.contractPayByUnitType === true ||
       o.contractPayBasis === 'equipment' ||
       (o.contractPayBasis === 'payroll' && o.peacetimeCosts === true),
     `Set ${label('contractPayBasis')} to unit prices first.`,
@@ -144,7 +163,9 @@ export const contractPayBySomething = inOrder(
   contractsOffered,
   when(
     (o) =>
-      o.contractPayBasis === 'equipment' || o.contractPayBasis === 'payroll',
+      o.contractPayByUnitType === true ||
+      o.contractPayBasis === 'equipment' ||
+      o.contractPayBasis === 'payroll',
     `Set ${label('contractPayBasis')} to unit prices or payroll first.`,
     'contractPayBasis',
   ),
@@ -170,6 +191,10 @@ export const clanHarderButFound = inOrder(
     'noClanPartsFromInnerSphere',
   ),
 );
+export const recruitsOffered = turnedOn(
+  (o) => (o.personnelMarketStyle ?? 'disabled') !== 'disabled',
+  'personnelMarketStyle',
+);
 export const unitsOffered = turnedOn(
   (o) => o.unitMarketMethod === 'atb_monthly',
   'unitMarketMethod',
@@ -187,15 +212,29 @@ export const trains = aboveZero((o) => o.vocationalXP !== 0, 'vocationalXP');
 export const worksForXP = aboveZero((o) => o.taskXP !== 0, 'taskXP');
 export const officeXP = aboveZero((o) => !!o.adminXP, 'adminXP');
 export const tires = turnedOn((o) => o.useFatigue === true, 'useFatigue');
+export const theatres = turnedOn(
+  (o) => o.useMASHTheatres === true,
+  'useMASHTheatres',
+);
 export const standardMedicine = when(
-  (o) => o.medicalSystem !== MedicalSystem.ADVANCED,
+  (o) =>
+    o.medicalSystem !== MedicalSystem.ADVANCED &&
+    o.medicalSystem !== MedicalSystem.ALTERNATE,
   `Set ${label('medicalSystem')} to Standard first.`,
+  'medicalSystem',
+);
+/** What Alternate Medical does not read: its injuries heal by the roll. */
+export const restHeals = when(
+  (o) => o.medicalSystem !== MedicalSystem.ALTERNATE,
+  `Set ${label('medicalSystem')} to Standard or Advanced first.`,
   'medicalSystem',
 );
 export const weeklyBattles = turnedOn(
   (o) => o.useAtBScenarios === true,
   'useAtBScenarios',
 );
+/** A force is stood down from the weekly battles, by people who tire. */
+export const standsDown = inOrder(tires, weeklyBattles);
 export const prisoners = turnedOn(
   (o) => o.usePrisonerEvents !== false,
   'usePrisonerEvents',

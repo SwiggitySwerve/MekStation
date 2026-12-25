@@ -136,3 +136,32 @@ describe('maintenance step options', () => {
     ).toContain('quality rose from C to B.');
   });
 });
+
+describe('maintenance time', () => {
+  it('takes that many hours and lowers the number by one for each step', () => {
+    const usual = checked({ defaultMaintenanceTime: undefined })?.lastCheck;
+    const longer = checked({ defaultMaintenanceTime: 4 })?.lastCheck;
+    expect([usual?.shiftHours, usual?.targetNumber]).toEqual([1, 6]);
+    expect([longer?.shiftHours, longer?.targetNumber]).toEqual([4, 3]);
+    // Nobody can give it nine of the workshop's eight hours.
+    const never = checked({ defaultMaintenanceTime: 9 })?.lastCheck;
+    expect([never?.maintained, never?.targetNumber]).toEqual([false, 9]);
+  });
+});
+
+describe('era modifiers', () => {
+  const target = (options: Partial<ICampaign['options']>) =>
+    checked(options)?.lastCheck?.targetNumber;
+
+  it('change nothing while the option is off or absent', () => {
+    expect(target({ useEraMods: false })).toBe(target({}));
+    expect(target({ useEraMods: undefined })).toBe(target({}));
+  });
+
+  it("add the faction's number for the era to a check, by name", () => {
+    // A mercenary in 3025 adds 2.
+    expect(target({ useEraMods: true })).toBe((target({}) as number) + 2);
+    const log = { useEraMods: true, logMaintenance: true };
+    expect(day(log).lines.join()).toContain('Era +2');
+  });
+});

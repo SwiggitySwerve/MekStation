@@ -15,7 +15,7 @@ import { exportData } from '../main.export';
 describe('desktop data export', () => {
   let root: string;
   let destination: string;
-  const mainWindow = {} as never;
+  const ownerWindow = {} as never;
 
   const run = (overrides: object = {}) =>
     exportData({
@@ -26,7 +26,7 @@ describe('desktop data export', () => {
         matches: path.join(root, 'userData', 'data', 'matches.db'),
         olderMatches: [],
       },
-      mainWindow,
+      ownerWindow,
       settings: DEFAULT_DESKTOP_SETTINGS,
       userDataPath: path.join(root, 'userData'),
       ...overrides,
@@ -57,7 +57,7 @@ describe('desktop data export', () => {
       filePath: destination,
     });
     expect(mockShowSaveDialog).toHaveBeenCalledWith(
-      mainWindow,
+      ownerWindow,
       expect.objectContaining({
         title: 'Export Data',
         defaultPath: expect.stringMatching(

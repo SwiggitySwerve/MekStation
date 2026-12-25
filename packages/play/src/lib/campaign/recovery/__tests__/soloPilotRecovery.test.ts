@@ -16,7 +16,9 @@ import { PilotStatus, PilotType } from '@/types/pilot/PilotInterfaces';
 import {
   SOLO_PILOT_DAY_PRICE,
   recoverPilotOverTime,
-  soloPilotOrders,
+  restDaysNeeded,
+  restPilot,
+  soloPilotOrders as soloPilotOrdersOn,
 } from '../soloPilotRecovery';
 
 const entry: SerializedCampaignRosterEntry = {
@@ -74,6 +76,13 @@ function wounded(
     ...patch,
   };
 }
+
+const today = new Date('3025-06-01T00:00:00.000Z');
+const soloPilotOrders = (
+  person: SerializedCampaignRosterEntry,
+  record: IPilot,
+  rules: ICampaignOptions,
+) => soloPilotOrdersOn(person, record, { options: rules, currentDate: today });
 
 const order = (
   orders: ReturnType<typeof soloPilotOrders>,
@@ -189,6 +198,19 @@ describe('recoverPilotOverTime', () => {
       expect(() => recoverPilotOverTime(wounded(), days)).toThrow(RangeError);
     },
   );
+});
+
+it('heals nothing and sells no clinic care under Alternate Medical', () => {
+  const patient = wounded({ injuries: [injury] });
+  expect(recoverPilotOverTime(patient, 30, MedicalSystem.ALTERNATE)).toBe(
+    patient,
+  );
+  const [care] = soloPilotOrders(patient, pilot, {
+    ...options,
+    medicalSystem: MedicalSystem.ALTERNATE,
+  });
+  expect(care?.pilot).toBeUndefined();
+  expect(care?.blocked).toContain('Alternate Medical');
 });
 
 describe('resting under Advanced Medical', () => {
@@ -588,5 +610,58 @@ describe('soloPilotOrders: train', () => {
     const orders = soloPilotOrders({ ...entry, xp: 500 }, broken, options);
     expect(order(orders, 'train', 'gunnery')?.blocked).toMatch(/record/i);
     expect(order(orders, 'train', 'piloting')?.blocked).toMatch(/record/i);
+  });
+});
+
+describe('resting at the campaign healing speed', () => {
+  const at = (healingRateMultiplier: number) => ({
+    options: { ...options, healingRateMultiplier },
+    currentDate: today,
+  });
+
+  it('changes nothing at speed 1', () => {
+    expect(restPilot(wounded(), at(1), 5)).toEqual(
+      recoverPilotOverTime(wounded(), 5),
+    );
+    expect(restDaysNeeded(wounded(), at(1))).toBe(14);
+  });
+
+  it('makes up two days a day at speed 2 and every other day at 0.5', () => {
+    expect(restPilot(wounded(), at(2), 5).recoveryTime).toBe(4);
+    expect(restDaysNeeded(wounded(), at(2))).toBe(7);
+    expect(restPilot(wounded(), at(0.5), 4).recoveryTime).toBe(12);
+    expect(restDaysNeeded(wounded(), at(0.5))).toBe(28);
+    expect(restPilot(wounded(), at(2), 7).status).toBe(
+      CampaignPilotStatus.Active,
+    );
+  });
+
+  it('compares clinic care with the calendar days of rest', () => {
+    const [fast] = soloPilotOrders(
+      wounded({ recoveryTime: 4 }),
+      pilot,
+      at(2).options,
+    );
+    expect(fast.blocked).toBe('Rest alone returns Mara Voss to duty in 2 days');
+    const [slow] = soloPilotOrders(wounded(), pilot, at(0.5).options);
+    expect(slow.details).toContain('2 wounds, 28 days of rest left');
+    expect(slow.blocked).toBeUndefined();
+  });
+
+  it('counts injuries still open after a switch of medical system', () => {
+    // Advanced Medical left the longest injury's days on the clock.
+    const switched = wounded({
+      recoveryTime: 7,
+      injuries: [
+        { ...injury, id: 'a', daysToHeal: 7 },
+        { ...injury, id: 'b', daysToHeal: 7 },
+      ],
+    });
+    expect(restDaysNeeded(switched, at(1))).toBe(14);
+    const advanced = {
+      ...at(1),
+      options: { ...options, medicalSystem: MedicalSystem.ADVANCED },
+    };
+    expect(restDaysNeeded({ ...switched, recoveryTime: 14 }, advanced)).toBe(7);
   });
 });

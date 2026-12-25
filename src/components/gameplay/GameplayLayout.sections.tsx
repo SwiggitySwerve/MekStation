@@ -15,7 +15,7 @@ import type {
 import { IconButton } from '@/components/ui/IconButton';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { DEFAULT_MAP_LAYER_STATE } from '@/types/gameplay';
-import { swarmStatusLines } from '@/utils/gameplay/battlearmor/swarm';
+import { holdStatusLines } from '@/utils/gameplay/battlearmor/swarm';
 import { isPhaseActivationEligible } from '@/utils/gameplay/unitOperability';
 
 import type { IFoggedContact } from './fogVisibility';
@@ -265,7 +265,7 @@ export function RecordSheetBody({
       spas={selectedUnitId ? (unitSpas[selectedUnitId] ?? []) : []}
       unitId={selectedUnitId ?? undefined}
       events={visibleEvents}
-      swarmLines={swarmStatusLines(selectedUnit, roster ?? [])}
+      swarmLines={holdStatusLines(selectedUnit, roster ?? [])}
       armorPerTrooper={
         selectedUnitFromSession.battleArmorInit?.armorPointsPerTrooper
       }

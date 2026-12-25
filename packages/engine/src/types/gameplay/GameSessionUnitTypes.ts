@@ -319,6 +319,7 @@ export interface IGameUnit {
   readonly rightArmHasTalons?: IUnitGameState['rightArmHasTalons'];
   readonly leftArmHasClaw?: IUnitGameState['leftArmHasClaw'];
   readonly rightArmHasClaw?: IUnitGameState['rightArmHasClaw'];
+  readonly nonFusionEngine?: IUnitGameState['nonFusionEngine'];
   readonly hasStealthArmor?: IUnitGameState['hasStealthArmor'];
   readonly hasBlueShield?: IUnitGameState['hasBlueShield'];
   readonly hasRadicalHeatSinks?: IUnitGameState['hasRadicalHeatSinks'];
@@ -535,11 +536,14 @@ export interface IGameUnit {
     readonly hasBodyLauncher?: true;
     readonly cannotClimbLegs?: true;
     readonly hasMagneticClaws?: true;
+    /** The squad has jump MP, so it flies clear of a host downed in the air. */
+    readonly flies?: true;
     readonly swarmDamage?: {
       readonly perTrooper: number;
       readonly flat: number;
     };
     readonly jumpsOnBooster?: true;
+    readonly fireResistant?: true;
     readonly motion?: 'vtol' | 'umu';
   };
   readonly vehicleInit?: {

@@ -16,10 +16,17 @@
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IRefitOrder, ISavedRefitDesign } from '@/types/campaign/Refit';
+import type { UnitState } from '@/unit-editor/unitState';
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
 
 import { wreckClaimRefusal } from '@/lib/campaign/contracts/battleLossCompensation';
 import { resolveUnitConstruction } from '@/lib/campaign/maxState/unitMaxStateResolver';
+import { planetaryCostShare } from '@/lib/campaign/planetaryCostReductions';
+import {
+  loadPublishedDesigns,
+  publishedRefitRefusal,
+} from '@/lib/campaign/refit/publishedRefit';
+import { refitDifficulty, refitTarget } from '@/lib/campaign/refit/refitCheck';
 import { refitCostsQuality } from '@/lib/campaign/refit/refitClass';
 import { refitDesignParts } from '@/lib/campaign/refit/refitDamagedParts';
 import { refitPartsCost } from '@/lib/campaign/refit/refitParts';
@@ -28,6 +35,7 @@ import {
   cancelRefitOrder,
   createRefitOrder,
   getOpenRefitOrders,
+  hasRefitWorkStarted,
   refitPartLimits,
 } from '@/lib/campaign/refit/refitPipeline';
 import {
@@ -43,6 +51,7 @@ import {
   refundOrder,
 } from '@/lib/campaign/repair/orderPayment';
 import { refitPrice } from '@/lib/campaign/repair/supplyPrice';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 
 import { getCampaignStoreForRoster } from './campaignStoreAccessor';
@@ -91,6 +100,8 @@ export interface ICommitRefitParams {
    * admitted and its target is valid; a rejection leaves no order behind.
    */
   readonly saveDesign: () => Promise<ISavedRefitDesign>;
+  /** The design in the editor, read when only published refits are allowed. */
+  readonly design?: UnitState;
 }
 
 /** What a refit takes from this campaign's stores, and what the rest costs. */
@@ -103,7 +114,11 @@ function supplyRefit(campaign: ICampaign, work: IRefitWork) {
     ...work,
     parts: toBuy,
   });
-  const price = refitPrice(campaign.options, estimatedCost);
+  const price = refitPrice(
+    campaign.options,
+    estimatedCost,
+    planetaryCostShare(campaign, 'refit'),
+  );
   // The part limits are about buying: a system from stores is not asked about.
   const has = (parts: IRefitWork['parts'], id: string) =>
     parts.some(({ partId }) => partId === id);
@@ -123,16 +138,40 @@ function supplyRefit(campaign: ICampaign, work: IRefitWork) {
   };
 }
 
+/** Whether the open campaign's refit price depends on the planet it is on. */
+export function refitNeedsStarMap(): boolean {
+  const campaign = getCampaignStoreForRoster()?.getState().campaign;
+  return campaign?.options.usePlanetaryCostReductions === true;
+}
+
 /** What the open campaign pays for a refit, and why it cannot if it cannot. */
-export function quoteRefit(work: IRefitWork): {
+export function quoteRefit(
+  work: IRefitWork,
+  unitId?: string,
+): {
   readonly price: number;
   readonly fromStores: IRefitSupply['fromStores'];
   /** What it may not buy, one sentence a part; part of `refusal`. */
   readonly limits: readonly string[];
   readonly refusal?: string;
+  /** What the technician must roll at the end; absent when nothing is rolled. */
+  readonly target?: number;
 } | null {
   const campaign = getCampaignStoreForRoster()?.getState().campaign;
-  return campaign ? supplyRefit(campaign, work) : null;
+  if (!campaign) return null;
+  const difficulty = work.refitClass && refitDifficulty(work.refitClass);
+  return {
+    ...supplyRefit(campaign, work),
+    ...(unitId !== undefined &&
+      difficulty !== undefined && {
+        target: refitTarget(
+          campaign,
+          useCampaignRosterStore.getState().pilots,
+          unitId,
+          difficulty,
+        ),
+      }),
+  };
 }
 
 function hasOpenRefit(campaign: ICampaign, unitId: string): boolean {
@@ -163,6 +202,8 @@ export async function commitRefitOrder(
   if (!store) {
     return { applied: false, reason: 'No campaign loaded' };
   }
+  // A planet's cost reduction is read from the star map.
+  if (refitNeedsStarMap()) await loadStarMap();
   const campaign = store.getState().campaign as ICampaign | null;
   if (!campaign) {
     return { applied: false, reason: 'No campaign loaded' };
@@ -217,6 +258,13 @@ export async function commitRefitOrder(
   if (advance.advanced) {
     const refused = supplyRefit(campaign, params.work).refusal;
     if (refused) return { applied: false, reason: refused };
+    const unpublished =
+      campaign.options.publishedRefitsOnly &&
+      publishedRefitRefusal(
+        params.design,
+        params.design ? await loadPublishedDesigns(params.design) : [],
+      );
+    if (unpublished) return { applied: false, reason: unpublished };
     const design = await params.saveDesign();
     const construction = await resolveUnitConstruction({
       unitId: params.unitId,
@@ -256,6 +304,7 @@ export async function commitRefitOrder(
       ...(price > 0 ? { price } : {}),
       ...(lots.length > 0 ? { storedParts: lots } : {}),
       ...(refitCostsQuality(refitClass) && { costsQuality: true }),
+      difficulty: refitDifficulty(refitClass),
       targetDesign: {
         ...design,
         limits: construction.limits,
@@ -328,7 +377,7 @@ export async function cancelCampaignRefitOrder(
     refitOrders: orders.map((candidate) =>
       candidate === order ? cancelled : candidate,
     ),
-    ...(order.storedParts && order.hoursCompleted === 0
+    ...(order.storedParts && !hasRefitWorkStarted(order)
       ? {
           partsInventory: returnToStores(
             campaign.partsInventory,
@@ -339,7 +388,7 @@ export async function cancelCampaignRefitOrder(
     // Parts are fitted as work goes on, so only an unstarted refit is refunded.
     finances: refundOrder(campaign, {
       orderId,
-      price: order.hoursCompleted > 0 ? 0 : (order.price ?? 0),
+      price: hasRefitWorkStarted(order) ? 0 : (order.price ?? 0),
       description: 'Cancelled a refit before work started',
     }),
   });

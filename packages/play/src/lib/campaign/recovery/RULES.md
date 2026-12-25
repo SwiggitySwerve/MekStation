@@ -5,10 +5,12 @@
 1. Save a supported custom BattleMech in the editor. Reopen it from the library and use the Solo campaign wizard to add it to a company. The company keeps that revision even if you later change the library copy.
 2. Review and launch a deployment. Play against the AI or simulate the remaining turns. Choose **Apply Battle Result** and return to the campaign.
 3. Check the roster and **Between missions**. If the machine can deploy, you may take its current condition into the next mission. Select a recovery order to review the price, date, stock, effects and readiness. Confirm only the work you want. Each order advances the company clock and replaces the contract offers.
-4. If a pilot is wounded, compare rest with clinic care. For a fit pilot, simulator practice earns campaign XP. To improve Gunnery or Piloting, confirm the skill purchase separately. A lower combat rating is better.
+4. If a pilot is wounded, compare rest with clinic care. With fatigue on, rest is also offered while somebody is tired. For a fit pilot, simulator practice earns campaign XP. To improve Gunnery or Piloting, confirm the skill purchase separately. A lower combat rating is better.
 5. Review the new offers and deploy again. The next opening uses the latest saved condition and pilot. Both settled battles remain available from the campaign history.
 
-An open deployment hides the orders. Cancel an unlaunched review or finish and settle the mission first. If the server reply is lost, retry the same selection or reload and check the ledger. Choosing a fresh quote after a successful order places a new order.
+**Campaign Options** on the desk turns [Advanced Medical and fatigue](../../../../../server/src/lib/campaign/authority/soloOptions.ts) on or off between missions. Nothing else can be changed there. A change spends no time or money and rewrites no pilot: stored injuries, recovery counters and fatigue are read under the new options from the next day.
+
+An open deployment hides the orders and the options. Cancel an unlaunched review or finish and settle the mission first. If the server reply is lost, retry the same selection or reload and check the ledger. Choosing a fresh quote after a successful order places a new order.
 
 ## Prices and time
 
@@ -20,7 +22,7 @@ These are local Solo rules for campaign supplies and paid practice. Replacement 
 | Structure           |        1,250 per point purchased | Workshop time                                                            |
 | Component           |       Catalog price, else 10,000 | Workshop time                                                            |
 | Reload              |    Bin price per round, else 100 | Workshop time                                                            |
-| Rest                |                                0 | One day or until a listed recovery clock expires                         |
+| Rest                |                                0 | One day, until a listed pilot recovers, or to the next Monday when tired |
 | Clinic              |                    1,000 per day | One day per wound, minimum one day, available only when faster than rest |
 | Practice            |                    1,000 per day | One day or enough whole days to reach the next unaffordable skill        |
 | Gunnery or Piloting | 1,000 plus the shown campaign XP | One day per rating improvement                                           |
@@ -33,7 +35,7 @@ These are local Solo rules for campaign supplies and paid practice. Replacement 
 
 ## What is saved
 
-The [planner](../../../../../server/src/lib/campaign/recovery/planSoloRecovery.ts) advances calendar days, cools roster machines, applies passive rest to eligible pilots (injuries one after another, or all at once under Advanced Medical, with no dice), takes [each Monday's fatigue recovery](../fatigue/fatigue.ts) off, checks projected readiness and expires old recent outcomes under the [existing retention rule](../appliedOutcomes.ts). It preserves original mission receipts and processed battle IDs. This clock covers the selected work and passive effects. A Solo campaign cannot yet turn on Advanced Medical or fatigue: enrollment takes its options from a preset and nothing changes them afterwards. It does not run markets, procurement or contract events. The steps that roll dice are described below.
+The [planner](../../../../../server/src/lib/campaign/recovery/planSoloRecovery.ts) advances calendar days, cools roster machines, applies passive rest to eligible pilots at the campaign's healing speed (injuries one after another, or all at once under Advanced Medical, with no dice), takes [each Monday's fatigue recovery](../fatigue/fatigue.ts) off, checks projected readiness and expires old recent outcomes under the [existing retention rule](../appliedOutcomes.ts). It preserves original mission receipts and processed battle IDs. Under Alternate Medical no injury heals without a roll, so rest and clinic care are refused; the Solo desk cannot choose it. This clock covers the selected work and passive effects. It does not run markets, procurement or contract events. The steps that roll dice are described below.
 
 Each day also costs what a day in any campaign costs: pay, the daily maintenance charge and loan repayment, by the same [daily cost](../processors/dailyCostsProcessor.ts) and [payroll](../processors/financialProcessor.ts) steps and under the same payment switches. Role-based pay, overhead, housing and taxes fall on the first of the month. The quote shows them as **Pay and upkeep**, apart from the order's price, and only the price can make an order unaffordable. Every charge carries its own date, so a day is paid once. Campaigns created before this (`soloDailyCosts` absent) spend their days free of charge.
 

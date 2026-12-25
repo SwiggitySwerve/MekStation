@@ -76,6 +76,8 @@ export interface IUnitCombatState {
    * fight is written off, as every destroyed unit was in older saves.
    */
   readonly wreckRecovered?: true;
+  /** True for a wreck left on a field the enemy held. Rules: repair/RULES.md. */
+  readonly leftOnField?: true;
   /** Match id of the most recent applied outcome (null if untouched). */
   readonly lastCombatOutcomeId: string | null;
   /** ISO-8601 timestamp of last update (null if untouched). */
@@ -151,6 +153,12 @@ export interface IUnitUpkeepFacts {
   readonly squads?: number;
   /** Troopers in a battle armor squad. */
   readonly suits?: number;
+  /** A LAM. Absent in older saves. */
+  readonly lam?: true;
+  /** A 'Mech of industrial structure. Absent in older saves. */
+  readonly industrial?: true;
+  /** How a conventional platoon moves; a beast as its mount does. */
+  readonly infantryMotion?: string;
   /** C-bills a month in peacetime, before the campaign's options. */
   readonly runningCosts?: IUnitRunningCosts;
 }
@@ -238,6 +246,19 @@ export interface IUnitMaxState {
    * older saves until a load fills it, and when no trade is known.
    */
   readonly crewRole?: CampaignPersonnelRole;
+  /**
+   * The design's full crew (`designCrewSize`), a vehicle's only. Absent on
+   * older saves until a load fills it, and when it cannot be derived.
+   */
+  readonly crewSize?: number;
+  /**
+   * Field kitchens a vehicle or conventional aircraft mounts
+   * (`facilitiesOf`). Absent on other units, and on older saves until a
+   * load fills it.
+   */
+  readonly fieldKitchens?: number;
+  /** MASH theatres of the same units and of vessels; absent likewise. */
+  readonly mashTheatres?: number;
   /** The design's quirks that the campaign day reads; absent when none. */
   readonly maintenanceQuirks?: readonly string[];
   /**

@@ -8,7 +8,12 @@ import type { IPostBattleReport } from '@/utils/gameplay/postBattleReport';
 import { HEX6_LABELS } from '@/lib/battle-session/facingRules';
 import { GameSide } from '@/types/gameplay';
 import { sumLocationValues } from '@/types/gameplay/CombatLocationHelpers';
+import { tracksHeat } from '@/utils/gameplay/damage/plasmaCannon';
 
+import {
+  pilotOrCrewState,
+  type PilotOrCrewState,
+} from '../recordSheetLiveFacts';
 import { remainingStructure, soloUnitPresentation } from '../soloUnitDisplay';
 import { UNIT_STATUS_LABEL, unitStatusKind } from './unitStatusWording';
 
@@ -37,10 +42,11 @@ export interface IReviewUnitRow {
   readonly side: GameSide;
   readonly hex: string;
   readonly facing: string;
-  readonly heat: number;
+  /** Null for a unit without a heat scale. */
+  readonly heat: number | null;
   readonly armor: number;
   readonly structure: number;
-  readonly pilotWounds: number;
+  readonly pilotOrCrew: PilotOrCrewState | undefined;
   readonly status: string;
 }
 
@@ -72,10 +78,10 @@ function rowFor(
     side: unit.side,
     hex: `${unit.position.q}, ${unit.position.r}`,
     facing: HEX6_LABELS[unit.facing] ?? String(unit.facing),
-    heat: unit.heat,
+    heat: tracksHeat(unit) ? unit.heat : null,
     armor: sumLocationValues(unit.armor),
     structure: remainingStructure(unit, opening),
-    pilotWounds: unit.pilotWounds,
+    pilotOrCrew: pilotOrCrewState(unit),
     status: unitStatusLabel(unit),
   };
 }

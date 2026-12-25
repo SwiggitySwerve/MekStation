@@ -17,10 +17,11 @@ import type {
   IRetreatEvent,
 } from './AIPlayerEvents';
 import type { IAIPlayer, IPhysicalAttackChoice } from './IAIPlayer';
-import type { IBotBehavior, IAIUnitState, IMove } from './types';
+import type { IBotBehavior, IAIUnitState, IMove, IWeapon } from './types';
 
 import { SeededRandom } from '../core/SeededRandom';
-import { chooseAimedLocation } from './AIAimedShot';
+import { chooseAim } from './AIAimedShot';
+import { chooseCalledShots } from './AICalledShot';
 import {
   type IAITierAdvancedParameters,
   type IAITierCoordinationParameters,
@@ -31,7 +32,7 @@ import {
   resolveTierParameters,
 } from './AITierRegistry';
 import { collectWeaponModes } from './AIWeaponModeSelector';
-import { AttackAI } from './AttackAI';
+import { applyHeatBudget, AttackAI } from './AttackAI';
 import { turnTorsoToBestVolley } from './AttackAI.twist';
 import { selectCoordinatedTarget } from './BotPlayerAttackDecision';
 import {
@@ -51,6 +52,7 @@ import {
   weighedAgainstShooting,
 } from './BotPlayerPhysical';
 import {
+  computeMovementHeat,
   computeRetreatSignals,
   createVoluntaryGoProneEvent,
   VITAL_COMPONENT_TYPES,
@@ -59,6 +61,7 @@ import {
   expectedVolleyDamage,
   type IVolleyRules,
   planVolley,
+  weaponsAgainst,
 } from './BotPlayerVolley';
 import { MoveAI } from './MoveAI';
 import { withBackwardWalks } from './MoveAI.movement';
@@ -483,13 +486,10 @@ export class BotPlayer implements IAIPlayer {
     const indirectWeaponIds = indirect?.size
       ? weapons.filter((id) => indirect.has(id))
       : undefined;
-    const aim = chooseAimedLocation({
-      attacker: aimed,
-      target,
-      volley,
-      weaponModes,
-      grid,
-    });
+    const shot = { attacker: aimed, target, volley, weaponModes, grid };
+    const aim = chooseAim(shot);
+    // A volley with a point to aim at calls no shot (Princess.java:1933-1936).
+    const calledShots = aim ? undefined : chooseCalledShots(shot);
 
     return {
       type: GameEventType.AttackDeclared,
@@ -499,7 +499,10 @@ export class BotPlayer implements IAIPlayer {
         weapons,
         ...(indirectWeaponIds?.length ? { indirectWeaponIds } : {}),
         ...(weaponModes ? { weaponModes } : {}),
-        ...(aim ? { aimedLocations: { [target.unitId]: aim } } : {}),
+        ...(aim?.location
+          ? { aimedLocations: { [target.unitId]: aim.location } }
+          : {}),
+        ...(calledShots ? { calledShots } : {}),
         ...(aimed.secondaryFacing !== arcAttacker.secondaryFacing
           ? { secondaryFacing: aimed.secondaryFacing }
           : {}),
@@ -508,6 +511,43 @@ export class BotPlayer implements IAIPlayer {
           : {}),
       },
     };
+  }
+
+  /** What `attack` is expected to do, to compare it with another use of the guns. */
+  volleyWorth(
+    attacker: IAIUnitState,
+    targets: readonly IAIUnitState[],
+    attack: IAttackEvent,
+    grid?: IHexGrid,
+  ): number {
+    const { frontTurretFacing, secondaryFacing, targetId, weapons } =
+      attack.payload;
+    const target = targets.find(({ unitId }) => unitId === targetId);
+    if (!target) return 0;
+    const aimed = {
+      ...attacker,
+      ...(secondaryFacing === undefined ? {} : { secondaryFacing }),
+      ...(frontTurretFacing === undefined ? {} : { frontTurretFacing }),
+    };
+    return expectedVolleyDamage(
+      aimed,
+      target,
+      weaponsAgainst(aimed, target).filter(({ id }) => weapons.includes(id)),
+      grid,
+    );
+  }
+
+  /** The weapons, best first to keep, that this behavior's heat allows. */
+  withinHeat(
+    attacker: IAIUnitState,
+    weapons: readonly IWeapon[],
+  ): readonly IWeapon[] {
+    return applyHeatBudget(
+      weapons,
+      attacker.heat,
+      computeMovementHeat(attacker.movementType, attacker.hexesMoved),
+      heatBudgetBeforeSinks(attacker, this.behavior),
+    );
   }
 
   private get volleyRules(): IVolleyRules {

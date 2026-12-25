@@ -6,7 +6,7 @@
  * written and the app restarts. The next start moves the files before anything
  * opens them (`resumeImport`), and a bare page writes the browser storage
  * before the app's own screens load. A failure at any step puts the old data
- * back.
+ * back. The other windows are closed before anything is written.
  */
 import { app, BrowserWindow, dialog } from 'electron';
 import * as fs from 'fs/promises';
@@ -64,7 +64,8 @@ export interface IDataImportContext {
   readonly databases: () => Promise<IExportDatabases | null>;
   /** Where the app's pages come from; its cookies belong there. */
   readonly appOrigin: string;
-  readonly getMainWindow: () => BrowserWindow | null;
+  /** Closes every other window and returns what lets new ones open again. */
+  readonly holdOtherWindows: (keep: BrowserWindow) => () => void;
   readonly getSettings: () => IDesktopSettings | null;
   readonly applySettings: (
     settings: Partial<IDesktopSettings>,
@@ -99,7 +100,8 @@ export async function serverVersionRefusal(
 
 export class DataImport {
   private busy = false;
-  private inspected = false;
+  /** The window that was shown the checked file; only it may confirm. */
+  private inspected: BrowserWindow | null = null;
 
   constructor(
     private readonly context: IDataImportContext,
@@ -107,11 +109,10 @@ export class DataImport {
   ) {}
 
   /** Lets the player pick a file, checks it and says what both sides hold. */
-  async inspect(): Promise<IImportInspection> {
+  async inspect(window: BrowserWindow | null): Promise<IImportInspection> {
     return this.once(async () => {
-      this.inspected = false;
+      this.inspected = null;
       const { userDataPath } = this.context;
-      const window = this.context.getMainWindow();
       const { main } = await this.replaceableDatabases();
       if (!window) throw new Error(STARTING);
       const { canceled, filePaths } = await dialog.showOpenDialog(window, {
@@ -123,7 +124,7 @@ export class DataImport {
       const staged = await stageImport(filePaths[0], this.staging, {
         versionRefusal: this.context.versionRefusal,
       });
-      this.inspected = true;
+      this.inspected = window;
       return {
         status: 'ready',
         fileName: path.basename(filePaths[0]),
@@ -141,35 +142,47 @@ export class DataImport {
    * The player said to replace everything. `browserData` is the page's
    * current storage, for the backup and for undoing.
    */
-  async apply(browserData: unknown): Promise<IImportStartResult> {
+  async apply(
+    browserData: unknown,
+    window: BrowserWindow | null,
+  ): Promise<IImportStartResult> {
     return this.once(async () => {
       const { appVersion, userDataPath } = this.context;
       const settings = this.context.getSettings();
       const databases = await this.replaceableDatabases();
-      if (!this.inspected) throw new Error('Choose the file to import again.');
+      if (!window || this.inspected !== window) {
+        throw new Error('Choose the file to import again.');
+      }
       if (typeof browserData !== 'string' || !settings) {
         throw new Error('The page data could not be read.');
       }
 
-      const folder = path.join(userDataPath, BACKUPS_DIR);
-      await fs.mkdir(folder, { recursive: true, mode: 0o700 });
-      const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-      const backup = path.join(folder, `before-import-${stamp}.zip`);
-      await exportUserData(
-        { appVersion, browserData, databases, settings, userDataPath },
-        backup,
-        { ownBackup: true },
-      );
-      await fs.writeFile(
-        path.join(this.staging, OLD_BROWSER_DATA),
-        browserData,
-      );
-      await writeJournal(userDataPath, {
-        state: 'apply',
-        items: await planSwap(userDataPath),
-        previous: `previous-data-${stamp}`,
-        backup,
-      });
+      // Nothing else may write once the backup is taken.
+      const release = this.context.holdOtherWindows(window);
+      try {
+        const folder = path.join(userDataPath, BACKUPS_DIR);
+        await fs.mkdir(folder, { recursive: true, mode: 0o700 });
+        const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+        const backup = path.join(folder, `before-import-${stamp}.zip`);
+        await exportUserData(
+          { appVersion, browserData, databases, settings, userDataPath },
+          backup,
+          { ownBackup: true },
+        );
+        await fs.writeFile(
+          path.join(this.staging, OLD_BROWSER_DATA),
+          browserData,
+        );
+        await writeJournal(userDataPath, {
+          state: 'apply',
+          items: await planSwap(userDataPath),
+          previous: `previous-data-${stamp}`,
+          backup,
+        });
+      } catch (error) {
+        release();
+        throw error;
+      }
       this.restart();
       return { status: 'restarting' } as const;
     });
@@ -178,7 +191,7 @@ export class DataImport {
   /** Drops a checked file that the player decided not to import. */
   async cancel(): Promise<void> {
     if (this.busy || (await readJournal(this.context.userDataPath))) return;
-    this.inspected = false;
+    this.inspected = null;
     await fs.rm(this.staging, { recursive: true, force: true });
   }
 

@@ -1,0 +1,43 @@
+# Fire and smoke
+
+The optional rule Starting Fires (`tacops_start_fire`, off by default,
+`GameOptions.java:203`). `hexFire.ts` owns what burns and what the end of a turn
+does; `unitsInFire.ts` owns the harm to units that keep no heat. MegaMek
+`48fcb2f64a1b3f2d575707ce5653dad64927b587`.
+
+- Woods, standing buildings, planted fields and heavy industrial hexes burn
+  (`Hex.java:706-710`). Only woods and buildings can be lit on purpose
+  (`ComputeToHitIsImpossible.java:1547-1560`).
+- A hit meant to light a hex does it no damage and rolls 2d6: flamer 4, PPC and
+  laser 7, other weapons 9; plasma and infernos always do
+  (`WeaponType.java:898-917`). Building, snow and weather change the number
+  (`TWGameManager.java:11980-11998`, `PlanetaryConditions.java:457-490`).
+- Of the arms of infantry and battle armor only a few light anything
+  (`infantry/ignition.ts`).
+- Infernos do 4 a missile to woods and light what is left
+  (`TWGameManager.java:7458-7490`).
+- A shot that misses a unit on the ground may light its hex: 3 or less on 2d6,
+  then the weapon's number +2; not with a building or snow there
+  (`WeaponHandler.java:538-551`).
+- End of the turn (`FireProcessor.java:103-262`): smoke drifts and thins out,
+  burning buildings lose 2, a fire with nothing left goes out, fires from
+  earlier turns spread, every fire makes smoke in the three hexes downwind.
+- A fire heats a 'Mech in it by 5 from the turn after it was lit
+  (`HeatResolver.java:253-270`).
+- Walking out of a burning hex heats a 'Mech by 2; a jump only leaves the hex it
+  started in (`fireCrossing.ts`, `MovePathHandler.java:3954-3990`).
+- At the end of movement a vehicle, ProtoMech or infantry unit in a fire rolls 2d6; below 8
+  the vehicle takes a critical on its front at -2 and the infantry is destroyed.
+  A ProtoMech loses the location it rolls.
+  It rolls as well for each burning hex it walked into.
+  Fire-resistant battle armor is safe (`TWGameManager.java:17570-17690`).
+
+State. A fire and the smoke clouds over a hex are features of its terrain, so
+`TerrainChanged` carries all of it; the wind's direction, one die rolled for the
+first fire, rides on that event into `windDirection`.
+
+Limits. The board records no building class, so the class is read from the
+construction factor. No fuel tanks, melting snow, woods that burn down, or Edge for
+the roll. The rolls for a walk through fire come at the
+end of movement, not on the way. The computer keeps out of fires (`MoveAI.scoring.ts`) but lights
+none.

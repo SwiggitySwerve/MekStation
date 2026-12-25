@@ -24,7 +24,12 @@ import {
   addCampaignDays,
   nextCampaignDay,
 } from '@/lib/campaign/campaignCalendar';
-import { fatigueAfterDays } from '@/lib/campaign/fatigue/fatigue';
+import {
+  effectiveFatigue,
+  fatigueAfterDays,
+  fatigueLevel,
+  fatigueOptions,
+} from '@/lib/campaign/fatigue/fatigue';
 import { soloPersonnelMarket } from '@/lib/campaign/markets/soloPersonnelMarket';
 import { deserializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import {
@@ -39,12 +44,15 @@ import { createDailyCostsProcessor } from '@/lib/campaign/processors/dailyCostsP
 import { createFinancialProcessor } from '@/lib/campaign/processors/financialProcessor';
 import { projectReadinessAuthority } from '@/lib/campaign/readiness/selectUnitReadiness';
 import {
+  fatigueNews,
   previewSoloDayChecks,
   runSoloDayChecks,
   soloDayStores,
 } from '@/lib/campaign/recovery/soloDayChecks';
 import {
   recoverPilotOverTime,
+  restDaysNeeded,
+  restPilot,
   soloPilotOrders,
 } from '@/lib/campaign/recovery/soloPilotRecovery';
 import { soloWorkshopOrders } from '@/lib/campaign/recovery/soloWorkshop';
@@ -80,9 +88,37 @@ export function recoveryTransactionId(
   );
 }
 
+/**
+ * The days of rest up to the first Monday that takes fatigue off somebody who
+ * is at least tired. Undefined with fatigue off or nobody tired.
+ */
+function daysToLessFatigue(
+  campaign: ICampaign,
+  roster: SerializedCampaignRosterState,
+  vault: ReadonlyMap<string, IPilot>,
+): number | undefined {
+  if (!fatigueOptions(campaign).useFatigue) return undefined;
+  const tired = roster.pilots.filter(
+    (entry) =>
+      (isRosterPilotDeployable(entry) || isRosterPilotRecovering(entry)) &&
+      fatigueLevel(
+        effectiveFatigue(
+          deserializeRosterEntry(entry),
+          vault.get(entry.pilotId) ?? null,
+          campaign,
+        ),
+      ) !== null,
+  );
+  // A week holds one Monday.
+  return [1, 2, 3, 4, 5, 6, 7].find((days) =>
+    tired.some((entry) => fatigueAfterDays(entry, campaign, days) !== entry),
+  );
+}
+
 function restOrders(
   campaign: ICampaign,
   roster: SerializedCampaignRosterState,
+  vault: ReadonlyMap<string, IPilot>,
 ): ISoloRecoveryWork[] {
   const days = new Set<number>();
   if (
@@ -108,9 +144,11 @@ function restOrders(
   for (const pilot of roster.pilots) {
     if (recoverPilotOverTime(pilot, 1) === pilot) continue;
     days.add(1);
-    if (Number.isSafeInteger(pilot.recoveryTime) && pilot.recoveryTime > 1)
-      days.add(pilot.recoveryTime);
+    if (isRosterPilotRecovering(pilot))
+      days.add(restDaysNeeded(pilot, campaign));
   }
+  const untired = daysToLessFatigue(campaign, roster, vault);
+  if (untired) days.add(untired);
   return [...days]
     .sort((a, b) => a - b)
     .map((count) => ({
@@ -165,6 +203,7 @@ function projectElapsedDays(
   source: ISoloAuthority,
   campaign: ICampaign,
   roster: SerializedCampaignRosterState,
+  vault: ReadonlyMap<string, IPilot>,
   work: ISoloRecoveryWork,
   endsOn: string,
 ) {
@@ -175,20 +214,18 @@ function projectElapsedDays(
   // Fatigue drops for both.
   const pilots = roster.pilots.map((entry) => {
     const ordered = entry.pilotId === pilot?.pilotId;
-    const healed = ordered
-      ? pilot
-      : recoverPilotOverTime(entry, work.days, body.options.medicalSystem);
+    const healed = ordered ? pilot : restPilot(entry, campaign, work.days);
     if (!ordered && healed !== entry)
       details.push(
-        healed.recoveryTime === 0
-          ? `${entry.pilotName} returns to duty.`
-          : `${entry.pilotName} has ${healed.recoveryTime} days of rest left.`,
+        isRosterPilotRecovering(healed)
+          ? `${entry.pilotName} has ${restDaysNeeded(healed, { ...campaign, currentDate: new Date(endsOn) })} days of rest left.`
+          : `${entry.pilotName} returns to duty.`,
       );
-    const rested = fatigueAfterDays(healed, campaign, work.days);
-    if (rested !== healed)
-      details.push(
-        `${entry.pilotName}'s fatigue drops from ${healed.fatigue} to ${rested.fatigue}.`,
-      );
+    const rested = fatigueAfterDays(healed, campaign, work.days, {
+      ...roster,
+      vaultPilot: (id) => vault.get(id) ?? null,
+    });
+    details.push(...fatigueNews(healed, rested));
     return rested;
   });
   const states = { ...(workshop ?? body).unitCombatStates };
@@ -298,6 +335,7 @@ function projectOrder(
     source,
     campaign,
     roster,
+    vault,
     work,
     endsOn,
   );
@@ -382,11 +420,11 @@ export function planSoloRecovery(
   const campaign = deserializeCampaignBody(body);
   const orders = [
     ...soloWorkshopOrders(campaign, roster.units, verifiedDesigns),
-    ...restOrders(campaign, roster),
+    ...restOrders(campaign, roster, vault),
     ...roster.pilots.flatMap((entry) => {
       const pilot = vault.get(entry.pilotId);
       return pilot && !hasForeignCareer(pilot, body.id)
-        ? soloPilotOrders(entry, pilot, body.options)
+        ? soloPilotOrders(entry, pilot, campaign)
         : [];
     }),
   ];

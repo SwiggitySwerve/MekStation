@@ -6,10 +6,20 @@
  */
 
 import type { RulesLevel } from '@/types/enums/RulesLevel';
+import type { UnitStore } from '@/unit-editor/unitState';
+import type { SourceRulesLevel } from '@/utils/construction/unitTechnologyDecoder';
 
+import { frankenMekRefusal } from '@/utils/construction/frankenMek';
+import {
+  isStillUnofficial,
+  pickedRulesLevelPatch,
+  type IRulesLevelSource,
+} from '@/utils/serialization/unofficialRulesLevel';
 import { composeUnitName } from '@/utils/unit/composeUnitName';
 
 import type { UnitSliceSetFn } from './unitSliceTypes';
+
+import { frankenMekOffPatch } from './useUnitStructureStore.chassis';
 
 export interface IdentityActions {
   setName: (name: string) => void;
@@ -19,6 +29,27 @@ export interface IdentityActions {
   setMulId: (mulId: string) => void;
   setYear: (year: number) => void;
   setRulesLevel: (rulesLevel: RulesLevel) => void;
+  pickRulesLevel: (choice: SourceRulesLevel) => void;
+}
+
+/** A rules level change; a level that allows no FrankenMek ends one
+ * (Mek.java:557-563). */
+function rulesLevelChange(
+  state: UnitStore,
+  patch: IRulesLevelSource,
+): Partial<UnitStore> {
+  const next = { ...state, ...patch } as UnitStore;
+  const refusal = frankenMekRefusal({
+    isOmni: false,
+    rulesLevel: next.rulesLevel,
+    unofficial: isStillUnofficial(next),
+  });
+  return {
+    ...(patch as Partial<UnitStore>),
+    ...(refusal ? frankenMekOffPatch(state) : {}),
+    isModified: true,
+    lastModifiedAt: Date.now(),
+  };
 }
 
 export function createIdentityActions(set: UnitSliceSetFn): IdentityActions {
@@ -68,10 +99,11 @@ export function createIdentityActions(set: UnitSliceSetFn): IdentityActions {
       }),
 
     setRulesLevel: (rulesLevel) =>
-      set({
-        rulesLevel,
-        isModified: true,
-        lastModifiedAt: Date.now(),
-      }),
+      set((state) => rulesLevelChange(state, { rulesLevel })),
+
+    pickRulesLevel: (choice) =>
+      set((state) =>
+        rulesLevelChange(state, pickedRulesLevelPatch(state, choice)),
+      ),
   };
 }

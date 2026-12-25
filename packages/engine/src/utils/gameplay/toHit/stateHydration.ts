@@ -12,14 +12,16 @@ import type { IRecordedFiringFacts } from '@/utils/gameplay/recordedFiringFacts'
 import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
 
 import { processorAims } from '../aimedShots';
-import { findAvailableAmmoBin } from '../ammoTracking/state';
 import { isApolloGuided } from '../apolloGuidance';
 import { armDamageByWeapon } from '../armDamage';
-import { isArmorPiercingBin } from '../armorPiercing';
+import { firesArmorPiercing } from '../armorPiercing';
+import { chainWhipPartnerId } from '../chainWhipHold';
 import { deriveTargetIsAirborne } from '../combatAirborne';
 import { isRepresentedTargetImmobile } from '../combatImmobility';
+import { impToHitModifiers } from '../damage/improvedMagneticPulse';
 import { paysForSpotting } from '../designatorMarkers';
 import { isStealthArmorActive } from '../electronicWarfare/fromUnits';
+import { empToHitModifiers } from '../empInterference';
 import { proneFireModifier } from '../proneFire';
 import { unitSensorHits } from '../sensorDamage';
 import { shieldToHitByWeapon } from '../shields';
@@ -107,6 +109,7 @@ export function buildWeaponAttackAttackerToHitState(
       calledShotOptions.firingFacts?.turretPivotedThisTurn,
     ),
     movementType: unit.movementThisTurn,
+    ...(chainWhipPartnerId(unit) !== undefined && { chainWhipGripped: true }),
     isAirborne: unit.combatState
       ? deriveTargetIsAirborne(unit, calledShotOptions.terrainFeatures)
       : unit.isAirborne,
@@ -115,7 +118,11 @@ export function buildWeaponAttackAttackerToHitState(
         ? unit.combatState.state.outOfControl
         : undefined,
     heat: unit.heat,
-    damageModifiers: rangedCrewHitModifiers(unit),
+    damageModifiers: [
+      ...rangedCrewHitModifiers(unit),
+      ...impToHitModifiers(unit),
+      ...empToHitModifiers(unit),
+    ],
     // CAMPAIGN-HOUSE-RULES.md:21 is a BattleMech ranged-only default.
     // MegaMek 48fcb2f64 ComputeAttackerToHitMods.java:423-451 treats crew roles separately.
     pilotWounds:
@@ -143,13 +150,9 @@ export function buildWeaponAttackAttackerToHitState(
     ...(weapon?.aimedLocation && { aimedLocation: weapon.aimedLocation }),
     // The round of the bin this weapon would draw from now.
     ...(weapon &&
-      isArmorPiercingBin(
-        findAvailableAmmoBin(
-          unit.ammoState ?? {},
-          weapon.name ?? weapon.id,
-          weapon.id,
-        ),
-      ) && { firesArmorPiercingRound: true }),
+      firesArmorPiercing(unit.ammoState, weapon) && {
+        firesArmorPiercingRound: true,
+      }),
     ...prostheticPenalty(unit),
     ...(calledShotOptions.firingFacts?.infantrySecondary && {
       infantrySecondary: calledShotOptions.firingFacts.infantrySecondary,
@@ -201,6 +204,7 @@ export function buildWeaponAttackTargetToHitState(
     // isRepresentedTargetImmobile helper (instead of `unit.shutdown` alone)
     // so the engine commit path and the combat projection agree.
     immobile: isRepresentedTargetImmobile(unit),
+    ...(chainWhipPartnerId(unit) !== undefined && { chainWhipGripped: true }),
     partialCover,
     hullDown: unit.hullDown ?? false,
     ...(unit.isStuck && { stuck: true }),
@@ -217,6 +221,10 @@ export function buildWeaponAttackTargetToHitState(
     abilities: unit.abilities,
     ...(unit.combatState?.kind === 'platoon' &&
       unit.combatState.state.legMasc && { legMasc: true }),
+    ...(unit.combatState?.kind === 'platoon' &&
+      unit.combatState.state.mountSizeToHit && {
+        mountSizeToHit: unit.combatState.state.mountSizeToHit,
+      }),
     isDodging: unit.isDodging,
     isEvading: unit.isEvading,
     evasionBonus: unit.evasionBonus,

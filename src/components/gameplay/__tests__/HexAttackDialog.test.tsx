@@ -3,8 +3,12 @@ import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
+import type { IHexTerrain } from '@/types/gameplay';
+
 import {
   adjacent,
+  depot,
+  placements,
   roster,
   units,
 } from '@/engine/__tests__/damageableCover.test-helpers';
@@ -12,19 +16,27 @@ import { InteractiveSession } from '@/engine/GameEngine';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { GameEventType, TerrainType } from '@/types/gameplay';
+import { START_FIRES } from '@/utils/gameplay/hexFireId';
+import { hexNeighbor } from '@/utils/gameplay/hexMath';
 import { createGridFromHexTerrain } from '@/utils/gameplay/sessionTerrain';
 
 import { useHexAttackPick } from '../HexAttackDialog';
 
-function battle(minRange = 0) {
+function battle(
+  minRange = 0,
+  rules: readonly string[] = [],
+  tiles: readonly IHexTerrain[] = [],
+  weaponCount = 1,
+) {
   const grid = createGridFromHexTerrain(7, [
+    ...tiles,
     {
       coordinate: adjacent,
       elevation: 0,
       features: [{ type: TerrainType.LightWoods, level: 1 }],
     },
   ]);
-  const [shooter, defender] = units(1);
+  const [shooter, defender] = units(weaponCount);
   const attacker = {
     ...shooter,
     weapons: shooter.weapons.map((weapon) => ({ ...weapon, minRange })),
@@ -37,6 +49,9 @@ function battle(minRange = 0) {
     [attacker],
     [defender],
     roster,
+    {},
+    undefined,
+    rules,
   );
   live.advancePhase();
   live.advancePhase();
@@ -94,6 +109,37 @@ it('sends nothing once every weapon is unchecked', () => {
   expect(declared(live)).toEqual([]);
 });
 
+it('strikes a building next door, once the arm holds its fire', () => {
+  const hex = hexNeighbor(placements[0].position, placements[0].facing);
+  const { live, grid } = battle(
+    0,
+    [],
+    [
+      {
+        ...depot,
+        coordinate: hex,
+        features: [{ ...depot.features[0], level: 2 }],
+      },
+    ],
+  );
+  render(<Screen live={live} grid={grid} hex={hex} />);
+  fireEvent.click(screen.getByText('click hex'));
+  fireEvent.click(screen.getByLabelText('Medium Laser'));
+  expect(screen.getByTestId('hex-attack-fire')).toBeDisabled();
+
+  fireEvent.click(screen.getByLabelText('Punch (Left Arm)'));
+  expect(screen.getByLabelText('Punch (Left Arm)')).toBeChecked();
+  fireEvent.click(screen.getByLabelText('Kick (Right Leg)'));
+  expect(screen.getByLabelText('Punch (Left Arm)')).not.toBeChecked();
+  expect(screen.getByLabelText('Kick (Right Leg)')).toHaveAccessibleDescription(
+    'Always hits · Damage 10',
+  );
+  fireEvent.click(screen.getByText('Strike Building'));
+  expect(declared(live)[0]?.payload).toMatchObject({
+    weaponAttacks: [{ weaponId: 'strike:kick:rightLeg' }],
+  });
+});
+
 it('stays closed on a hex with nothing to shoot at', () => {
   const { live, grid } = battle();
   render(<Screen live={live} grid={grid} hex={{ q: 0, r: 0 }} />);
@@ -107,4 +153,32 @@ it('states the chance to hit in percent', () => {
   render(<Screen live={live} grid={grid} hex={adjacent} />);
   fireEvent.click(screen.getByText('click hex'));
   expect(screen.getByText(/To hit 4\+ \(92%\)/)).toBeInTheDocument();
+});
+
+it('offers to set the hex on fire with Starting Fires', () => {
+  const { live, grid } = battle(0, [START_FIRES]);
+  render(<Screen live={live} grid={grid} hex={adjacent} />);
+  fireEvent.click(screen.getByText('click hex'));
+  fireEvent.click(screen.getByRole('button', { name: 'Set on Fire' }));
+  expect(screen.getByText('Set Hex on Fire')).toBeInTheDocument();
+  expect(screen.getByText(/A hit lights it on 7\+/)).toBeInTheDocument();
+  fireEvent.click(screen.getByTestId('hex-attack-fire'));
+  expect(declared(live)[0].payload).toMatchObject({ targetKind: 'ignite' });
+});
+
+it('keeps the unit firing when a weapon is left for another target', () => {
+  const { live, grid } = battle(0, [], [], 2);
+  useGameplayStore.getState().selectUnit('attacker');
+  render(<Screen live={live} grid={grid} hex={adjacent} />);
+  fireEvent.click(screen.getByText('click hex'));
+  expect(
+    screen.queryByRole('button', { name: 'Fire and Keep Shooting' }),
+  ).not.toBeInTheDocument();
+  fireEvent.click(screen.getAllByRole('checkbox')[1]);
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Fire and Keep Shooting' }),
+  );
+  expect(declared(live)).toHaveLength(1);
+  expect(live.getSession().events.at(-1)).toBe(declared(live)[0]);
+  expect(useGameplayStore.getState().ui.selectedUnitId).toBe('attacker');
 });

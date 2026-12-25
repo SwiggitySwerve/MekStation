@@ -67,3 +67,62 @@ it('shows what happened in the last order, even with no order left', () => {
   expect(results).toHaveTextContent('Rest for 14 days · 14 days');
   expect(results).toHaveTextContent('3025-02-01: Ana has deserted.');
 });
+
+it('keeps the results of earlier orders, newest first and at most five in all', async () => {
+  const receipt = (day: number) => ({
+    id: `solo-recovery-${day}`,
+    type: 'expense',
+    amount: 0,
+    date: `3025-02-0${day}T00:00:00.000Z`,
+    description: `Order ${day}`,
+    notes: [`Result ${day}.`],
+  });
+  render(
+    <SoloRecoveryPanel
+      desk={{
+        ...recoveryDesk,
+        recovery: [],
+        transactions: [1, 2, 3, 4, 5, 6, 7].map(receipt),
+      }}
+      busy={false}
+      onRecover={onRecover}
+    />,
+  );
+  const results = screen.getByTestId('recovery-results');
+  expect(results).toHaveTextContent('Result 7.');
+  await userEvent.click(screen.getByText('Earlier Order Results (4)'));
+  const shown = [...results.textContent!.matchAll(/Result (\d)\./g)].map(
+    (match) => match[1],
+  );
+  expect(shown).toEqual(['7', '6', '5', '4', '3']);
+});
+
+it('shows earlier results when the latest order had none', async () => {
+  const older = {
+    id: 'solo-recovery-old',
+    type: 'expense',
+    amount: 0,
+    date: '3025-02-01T00:00:00.000Z',
+    description: 'Older order',
+    notes: ['Something happened.'],
+  };
+  render(
+    <SoloRecoveryPanel
+      desk={{
+        ...recoveryDesk,
+        recovery: [],
+        transactions: [
+          older,
+          { ...older, id: 'solo-recovery-new', notes: undefined },
+        ],
+      }}
+      busy={false}
+      onRecover={onRecover}
+    />,
+  );
+  expect(screen.queryByText('Last Order Results')).not.toBeInTheDocument();
+  await userEvent.click(screen.getByText('Earlier Order Results (1)'));
+  expect(screen.getByTestId('recovery-results')).toHaveTextContent(
+    'Something happened.',
+  );
+});

@@ -7,7 +7,6 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
 import type { IPrisoner } from '@/types/campaign/Prisoner';
 
 import { EVENT_RESPONSES } from '@/lib/campaign/events/prisoner/eventResponses';
-import { recruitRosterEntry } from '@/lib/campaign/markets/hiredRecruit';
 import {
   captiveValue,
   homecoming,
@@ -20,17 +19,11 @@ import {
   responseCost,
 } from '@/lib/campaign/prisoners/decisions';
 import { isBondsman } from '@/lib/campaign/prisoners/fate';
-import {
-  prisonerExperience,
-  prisonerSkills,
-  withoutPrisoners,
-} from '@/lib/campaign/prisoners/ransom';
+import { prisonerEntry } from '@/lib/campaign/prisoners/patients';
+import { withoutPrisoners } from '@/lib/campaign/prisoners/ransom';
 import { recordTransaction } from '@/lib/finances/FinanceService';
-import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
-import { MarketExperienceLevel } from '@/types/campaign/markets/marketTypes';
 import { Money } from '@/types/campaign/Money';
-import { PilotExperienceLevel } from '@/types/pilot';
 import { plural } from '@/utils/formatting/plural';
 
 import type { ICommandActionResult } from './campaignCommandActions';
@@ -38,16 +31,6 @@ import type { ICommandActionResult } from './campaignCommandActions';
 import { syncCampaignPilotRecords } from './campaignPilotRecords';
 import { applyHostChoice } from './contractBattleActions';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
-
-/** The roster counts the levels the hiring market offers. */
-const MARKET_LEVELS: Readonly<
-  Record<PilotExperienceLevel, MarketExperienceLevel>
-> = {
-  [PilotExperienceLevel.Green]: MarketExperienceLevel.GREEN,
-  [PilotExperienceLevel.Regular]: MarketExperienceLevel.REGULAR,
-  [PilotExperienceLevel.Veteran]: MarketExperienceLevel.VETERAN,
-  [PilotExperienceLevel.Elite]: MarketExperienceLevel.ELITE,
-};
 
 const GONE = 'This prisoner is no longer held.';
 
@@ -160,12 +143,11 @@ export function ransomCaptives(pilotId?: string): ICommandActionResult {
 
 /**
  * Takes a willing prisoner or a bondsman into the company, for no hiring fee:
- * the same roster entry and pilot record a hire gets. A bondsman's entry is
- * marked as one.
+ * the same roster entry and pilot record a hire gets, wounds included. A
+ * bondsman's entry is marked as one.
  */
 export function recruitPrisoner(prisonerId: string): ICommandActionResult {
-  let recruit: IPrisoner | undefined;
-  let date = new Date();
+  let recruit: ICampaignRosterEntry | undefined;
   const result = applyHostChoice((campaign) => {
     const prisoner = findPrisoner(campaign, prisonerId);
     if (!prisoner) return GONE;
@@ -176,26 +158,11 @@ export function recruitPrisoner(prisonerId: string): ICommandActionResult {
       return `${prisoner.name} is not willing to join.`;
     if (campaign.coopSession)
       return 'Recruiting prisoners is not available in co-op.';
-    recruit = prisoner;
-    date = campaign.currentDate;
+    recruit = prisonerEntry(campaign, prisoner, campaign.currentDate);
     return withoutPrisoners(campaign, [prisonerId]);
   });
   if (result.applied && recruit) {
-    const entry: ICampaignRosterEntry = {
-      ...recruitRosterEntry(
-        {
-          id: recruit.id,
-          name: recruit.name,
-          role: CampaignPersonnelRole.PILOT,
-          skills: prisonerSkills(recruit),
-          experienceLevel: MARKET_LEVELS[prisonerExperience(recruit)],
-        },
-        date,
-      ),
-      ...(recruit.bondsmanFrom !== undefined && { isBondsman: true }),
-      originFaction: recruit.faction,
-    };
-    useCampaignRosterStore.getState().addPilot(entry);
+    useCampaignRosterStore.getState().addPilot(recruit);
     // Gives the recruit a pilot record; a mission launch tries again if it fails.
     void syncCampaignPilotRecords();
   }

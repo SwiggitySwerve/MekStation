@@ -1,6 +1,7 @@
 import { GamePhase, GameStatus, type IGameSession } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
+import { isHeldByChainWhip } from './chainWhipHold';
 import {
   createGoProneMovementDeclaredEvent,
   createMovementLockedEvent,
@@ -16,9 +17,15 @@ const GO_PRONE_UNIT_TYPES = new Set<string>([
 export function canUnitGoProne(
   unit: Pick<
     IGameSession['currentState']['units'][string],
-    'isStuck' | 'prone' | 'unitType'
+    | 'isStuck'
+    | 'prone'
+    | 'unitType'
+    | 'grappledUnitId'
+    | 'isGrappleAttacker'
+    | 'isChainWhipGrappled'
   >,
 ): boolean {
+  if (isHeldByChainWhip(unit)) return false;
   if (unit.prone === true) return false;
   if (unit.isStuck === true) return false;
   return unit.unitType === undefined || GO_PRONE_UNIT_TYPES.has(unit.unitType);

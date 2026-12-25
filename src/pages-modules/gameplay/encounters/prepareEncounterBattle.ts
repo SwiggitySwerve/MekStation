@@ -9,16 +9,17 @@ import type { IGameConfig } from '@/types/gameplay';
 import type { RecordedHouseRules } from '@/types/gameplay/HouseRules';
 import type { IPilot } from '@/types/pilot';
 
-import { createGridFromTerrainPreset } from '@/engine/GameEngine.helpers';
 import {
   buildPreparedBattleData,
   getAssignedUnitIds,
 } from '@/lib/battle-session/preBattleSessionBuilder';
 import { withCampaignConditions } from '@/lib/campaign/battle/battleCondition';
 import { fetchAssignedDesign } from '@/lib/campaign/fetchAssignedDesign';
+import { withCrewSkills } from '@/lib/campaign/personnel/vehicleCrew';
 import { settleQueuedBattles } from '@/stores/campaign/settleQueuedBattles';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore as getCampaignStore } from '@/stores/campaign/useCampaignStore';
+import { createEncounterGrid } from '@/utils/gameplay/sessionTerrain';
 
 import { linkedCampaignRoster } from './linkedCampaignRoster';
 
@@ -48,7 +49,7 @@ interface IPreparedEncounterBattle {
     readonly mapRadius: number;
     readonly houseRules?: RecordedHouseRules;
     readonly minefieldSetting?: IMapConfiguration['minefields'];
-    readonly grid: ReturnType<typeof createGridFromTerrainPreset>;
+    readonly grid: ReturnType<typeof createEncounterGrid>;
   };
 }
 
@@ -76,10 +77,13 @@ export async function prepareEncounterBattle({
   // what each unit has left, once its finished battles are on them.
   const roster = await linkedCampaignRoster(resolved, playerForce);
   if (roster) await settleQueuedBattles();
+  // The campaign's people and units, when this battle is one of its own.
+  const own = roster ? useCampaignRosterStore.getState() : undefined;
   const prepared = await buildPreparedBattleData({
     playerForce,
     opponentForce,
-    pilots,
+    // A crewed vehicle fights with its crew's skills.
+    pilots: own ? withCrewSkills(pilots, own.units, own.pilots) : pilots,
     campaignRoster: roster,
     readCampaignDesign: campaignId
       ? (unit) => fetchAssignedDesign(campaignId, unit)
@@ -97,6 +101,7 @@ export async function prepareEncounterBattle({
         campaign?.unitCombatStates,
         useCampaignRosterStore.getState().pilots,
         campaign ? { campaign, crew: pilots } : undefined,
+        useCampaignRosterStore.getState().units,
       )
     : prepared.gameUnits;
 
@@ -118,7 +123,11 @@ export async function prepareEncounterBattle({
         gameConfig?.optionalRules &&
         Object.freeze([...gameConfig.optionalRules]),
       environmentalConditions: gameConfig?.environmentalConditions,
-      grid: createGridFromTerrainPreset(mapRadius, mapConfig?.terrain),
+      grid: createEncounterGrid({
+        radius: mapRadius,
+        terrain: mapConfig?.terrain,
+        board: mapConfig?.board,
+      }),
     },
   };
 }

@@ -102,19 +102,14 @@ it('applies represented emp coordinate minefield effects during domino fallout w
   expect(
     events.find((event) => event.type === GameEventType.MinefieldChanged)
       ?.payload,
-  ).toMatchObject({
+  ).toEqual({
     hex: mineCoord,
-    minefield: {
-      ...empMinefield,
-      detonated: true,
-    },
-    operation: 'detonate',
+    operation: 'remove',
     reason: 'movement_detonation',
+    sourceUnitId: 'domino-tail',
   });
-  expect(result.minefields?.['1,3']).toEqual({
-    ...empMinefield,
-    detonated: true,
-  });
+  // One EMP pulse uses the field up (TWGameManager.checkEMPMines :8532-8581).
+  expect(result.minefields?.['1,3']).toBeUndefined();
   expectPendingPSR(result, 'domino-tail', PSRTrigger.DominoEffect, {
     reason: 'Domino effect',
     additionalModifier: 0,

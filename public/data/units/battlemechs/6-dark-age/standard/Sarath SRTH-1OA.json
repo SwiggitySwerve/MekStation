@@ -182,5 +182,7 @@
   "componentTechBases": {
     "chassis": "INNER_SPHERE",
     "engine": "INNER_SPHERE"
-  }
+  },
+  "isOmni": true,
+  "baseChassisHeatSinks": 10
 }

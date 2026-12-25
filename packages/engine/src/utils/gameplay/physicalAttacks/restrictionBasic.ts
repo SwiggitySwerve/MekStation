@@ -27,10 +27,51 @@ import {
   zweihanderDeclarationRestriction,
 } from './restrictionActionValidationHelpers';
 import {
+  canonicalUnitType,
   explicitNonMekUnitType,
   limbConflict,
   sharedPhysicalTargetRestriction,
 } from './restrictionValidationShared';
+
+/** MegaMek's Tank and its subclasses, VTOL and support vehicle. */
+const TANK_UNIT_TYPES: ReadonlySet<string> = new Set([
+  'vehicle',
+  'vtol',
+  'supportvehicle',
+]);
+
+/**
+ * A prone 'Mech punches only a vehicle in its own hex, with both arms still on
+ * (PunchAttackAction.java:265-277).
+ */
+function proneMayPunch(input: IPhysicalAttackInput): boolean {
+  const lost = input.attackerDestroyedLocations ?? [];
+  return (
+    input.targetDistance === 0 &&
+    TANK_UNIT_TYPES.has(canonicalUnitType(input.targetUnitType) ?? '') &&
+    !lost.includes('left_arm') &&
+    !lost.includes('right_arm')
+  );
+}
+
+/**
+ * The target must span the arms' level, which hull down lowers by one
+ * (PunchAttackAction.java:106-110, 171-175), and a prone one must lie one level
+ * above the attacker's base (:176-183). Unchecked when no levels are known.
+ */
+function punchElevationRestriction(input: IPhysicalAttackInput): string | null {
+  const context = input.elevationContext;
+  if (!context) return null;
+  const proneOutOfReach =
+    input.targetProne === true &&
+    context.targetBaseElevation !== context.attackerBaseElevation + 1;
+  if (proneOutOfReach) return 'Target elevation not in range';
+  return physicalElevationRestriction('punch', {
+    ...context,
+    attackerArmElevation:
+      context.attackerArmElevation - (input.attackerHullDown ? 1 : 0),
+  });
+}
 
 export function canPunch(
   input: IPhysicalAttackInput,
@@ -65,9 +106,7 @@ export function canPunch(
     };
   }
 
-  // PunchAttackAction.java:265-277 lets a prone Mek punch only a vehicle in its
-  // own hex, which the distance rule already refuses.
-  if (input.attackerProne) {
+  if (input.attackerProne && !proneMayPunch(input)) {
     return {
       allowed: false,
       reason: 'Cannot punch while prone',
@@ -156,10 +195,7 @@ export function canPunch(
     };
   }
 
-  const elevationRestriction = physicalElevationRestriction(
-    'punch',
-    input.elevationContext,
-  );
+  const elevationRestriction = punchElevationRestriction(input);
   if (elevationRestriction) {
     return {
       allowed: false,
@@ -169,8 +205,9 @@ export function canPunch(
   }
 
   // The torso's facing: each arm reaches forward and to its own side, a
-  // tripod's only forward (PunchAttackAction.java:241-282).
-  const arc = input.targetArcFromTorso;
+  // tripod's only forward (PunchAttackAction.java:241-282). A prone Mek's punch
+  // has no arc (:265-283).
+  const arc = input.attackerProne ? undefined : input.targetArcFromTorso;
   const side =
     selectedArmLocation(input) === 'left_arm'
       ? FiringArc.Left

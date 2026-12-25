@@ -23,6 +23,10 @@ export interface ISmallUnitWeaponFacts {
   readonly mountDamage?: number;
   /** D6 a beast adds at range 0 against conventional infantry. */
   readonly mountBurstDice?: number;
+  /** What grapplers or climbing claws take off a leg or swarm attack. */
+  readonly prostheticAntiMek?: number;
+  /** A weapon that harms only conventional infantry. */
+  readonly nonPenetrating?: true;
   readonly isMissile?: boolean;
   /** Missiles per launcher. */
   readonly rackSize?: number;
