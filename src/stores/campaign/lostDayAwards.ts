@@ -3,8 +3,11 @@
  *
  * Such a day is taken back here although the server may have stored it. Its
  * awards and battle records are not in the campaign's record, so when the page
- * later finds that very save on the server they are put back and sent. They
- * are kept in memory: a page closed in between does not send them.
+ * later finds that very save on the server they are put back and sent. Each
+ * unanswered try at a day is kept, as any of them can be the one the server
+ * took; the others go once one is found, or once the day stands here and has
+ * sent its own. They are kept in memory: a page closed in between does not
+ * send them.
  */
 import type { IDayEvent } from '@/lib/campaign/dayPipeline';
 import type { IPilotAward } from '@/types/award';
@@ -23,19 +26,36 @@ interface IVaultGain {
   readonly records: readonly IPilotBattleRecord[];
 }
 
-/** Stops waiting for the day kept last; a newer one replaces it. */
-let forget: () => void = () => undefined;
+interface ILostDay {
+  readonly campaignId: string;
+  /** The date the day started on. */
+  readonly startedOn: number;
+  readonly stopWaiting: () => void;
+}
+
+let lostDays: readonly ILostDay[] = [];
+
+/** Drop the kept days of a campaign, except those started on `exceptOn`. */
+export function dropLostDayAwards(campaignId: string, exceptOn?: Date): void {
+  lostDays = lostDays.filter((day) => {
+    if (day.campaignId !== campaignId || day.startedOn === exceptOn?.getTime())
+      return true;
+    day.stopWaiting();
+    return false;
+  });
+}
 
 /**
  * Keep what the day wrote to the vault until the campaign's record is the save
- * `sent`, then write and send it once.
+ * `sent`, then write and send it once. A kept day that started on another date
+ * is over.
  */
 export function keepLostDayAwards(
   sent: Pick<ICampaign, 'id' | 'updatedAt'>,
-  { vaultPilots, appliedVaultPilots }: IDayAdvanceSnapshot,
+  { campaign: base, vaultPilots, appliedVaultPilots }: IDayAdvanceSnapshot,
   events: readonly IDayEvent[],
 ): void {
-  forget();
+  dropLostDayAwards(sent.id, base.currentDate);
   const store = getCampaignStoreForRoster();
   const before = new Map(vaultPilots.map((pilot) => [pilot.id, pilot]));
   const gains = new Map(
@@ -45,14 +65,14 @@ export function keepLostDayAwards(
     }),
   );
   if (!store || gains.size === 0) return;
-  forget = store.subscribe(({ campaign, dayAdvanceInFlight }) => {
+  const stopWaiting = store.subscribe(({ campaign, dayAdvanceInFlight }) => {
     if (
       dayAdvanceInFlight ||
       campaign?.id !== sent.id ||
       campaign.updatedAt !== sent.updatedAt
     )
       return;
-    forget();
+    dropLostDayAwards(sent.id);
     usePilotStore.setState((state) => ({
       pilots: state.pilots.map((pilot) => {
         const gain = gains.get(pilot.id);
@@ -61,6 +81,14 @@ export function keepLostDayAwards(
     }));
     sendDayAwards(events);
   });
+  lostDays = [
+    ...lostDays,
+    {
+      campaignId: sent.id,
+      startedOn: base.currentDate.getTime(),
+      stopWaiting,
+    },
+  ];
 }
 
 function vaultGain(

@@ -301,6 +301,18 @@ const currentPilot = (): ICampaignRosterEntry =>
 const vaultAwards = (): number =>
   (usePilotStore.getState().pilots[0]?.awards ?? []).length;
 
+/** How often the pilot earned each award in the vault. */
+const timesEarned = (): (number | undefined)[] =>
+  (usePilotStore.getState().pilots[0]?.awards ?? []).map(
+    (award) => award.timesEarned,
+  );
+
+const refresh = (campaignId: string): Promise<boolean> =>
+  useCampaignPersistenceStore.getState().refreshAfterCommittedCommand({
+    kind: 'committed',
+    state: { campaignId },
+  });
+
 /** 'never' runs clean; 'once' throws on the next run only; 'always' throws. */
 let throwMode: 'never' | 'once' | 'always' = 'never';
 
@@ -874,13 +886,8 @@ describe('a co-op day whose answer is lost', () => {
     }));
 
     server.getMode = 'ok';
-    const refresh = () =>
-      useCampaignPersistenceStore.getState().refreshAfterCommittedCommand({
-        kind: 'committed',
-        state: { campaignId: id },
-      });
-    await refresh();
-    await refresh();
+    await refresh(id);
+    await refresh(id);
     await settle();
 
     expect(
@@ -888,6 +895,67 @@ describe('a co-op day whose answer is lost', () => {
     ).toEqual(['since', 'award-1']);
     expect(pilotPuts(server)).toHaveLength(1);
   });
+
+  it('counts its awards once when the next Advance finds it saved and the campaign is opened again', async () => {
+    const { store, server, id, startVersion } = await buildWorld([
+      outcome('m-1'),
+    ]);
+    server.onDaySave = () => {
+      server.getMode = 'fail';
+      return 'lose reply';
+    };
+    expect(await store.getState().advanceDay()).toBeNull();
+    server.getMode = 'ok';
+    server.onDaySave = undefined;
+    await store.getState().advanceDay();
+    await settle();
+
+    store.getState().createCampaign('Other Co.', 'mercenary');
+    await useCampaignPersistenceStore.getState().loadCampaign(id);
+    await settle();
+
+    expect(store.getState().campaign?.id).toBe(id);
+    expect(server.record!.version).toBe(startVersion + 1);
+    expect(timesEarned()).toEqual([1]);
+    expect(pilotPuts(server)).toHaveLength(1);
+  });
+
+  it.each(['first', 'second'])(
+    'sends its awards once when only the %s of two unanswered tries arrived',
+    async (arrived) => {
+      const { store, server, id, startVersion } = await buildWorld([
+        outcome('m-1'),
+      ]);
+      const online = global.fetch;
+      const offline = (async () => {
+        throw new TypeError('network down');
+      }) as unknown as typeof fetch;
+      server.onDaySave = () => {
+        server.getMode = 'fail';
+        return 'lose reply';
+      };
+      for (const attempt of ['first', 'second']) {
+        global.fetch = attempt === arrived ? online : offline;
+        expect(await store.getState().advanceDay()).toBeNull();
+        await settle();
+      }
+      global.fetch = online;
+      server.getMode = 'ok';
+      server.onDaySave = undefined;
+      expect(vaultAwards()).toBe(0);
+
+      await refresh(id);
+      await settle();
+      store.getState().createCampaign('Other Co.', 'mercenary');
+      await useCampaignPersistenceStore.getState().loadCampaign(id);
+      await settle();
+
+      expect(server.record!.version).toBe(startVersion + 1);
+      expect(currentPilot().xp).toBe(10);
+      expect(timesEarned()).toEqual([1]);
+      expect(pilotPuts(server)).toHaveLength(1);
+    },
+  );
 
   it('is run again when it never arrived', async () => {
     const world = await buildWorld([outcome('m-1')]);

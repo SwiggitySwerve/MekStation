@@ -31,7 +31,7 @@ import {
 import { computeDays } from './campaignDayCompute';
 import { captureDayAdvanceSnapshot } from './dayAdvanceSnapshot';
 import { toastDayAlreadyAdvanced } from './hostClockTurn';
-import { keepLostDayAwards } from './lostDayAwards';
+import { dropLostDayAwards, keepLostDayAwards } from './lostDayAwards';
 import { finishOwedDays } from './owedDayCommit';
 import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
 
@@ -103,7 +103,11 @@ export async function advanceCoopDay(
         failure = why;
       }),
   );
-  if (!report) return saved;
+  if (!report) {
+    // The day stands and has sent its awards.
+    dropLostDayAwards(campaign.id);
+    return saved;
+  }
   const { reason, restoreFailure } = report;
   if (failure?.kind === 'unconfirmed' && failure.sent)
     keepLostDayAwards(failure.sent, snapshot, events);
