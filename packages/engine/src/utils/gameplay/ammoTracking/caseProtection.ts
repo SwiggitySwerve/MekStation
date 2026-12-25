@@ -18,7 +18,7 @@ import { buildDefaultComponentDamageState } from '../componentDamage';
 import { getRearArmorLocation } from '../damage/helpers';
 import { resolveInternalDamage } from '../damage/resolve';
 import { roll2d6 } from '../hitLocation';
-import { getPrototypeCriticalHitModifier } from '../quirkModifiers';
+import { getCriticalRollQuirkModifier } from '../quirkModifiers';
 import { criticalSlotsNow } from '../weaponExplosion';
 import { cappedExplosionDamage, explosionsAreCapped } from './cappedExplosions';
 
@@ -173,10 +173,7 @@ export function resolveExplosionDamage(options: {
         manifest: criticalSlotsNow(unit, options.manifest),
         componentDamage:
           unit.componentDamage ?? buildDefaultComponentDamageState(),
-        criticalHitModifier: getPrototypeCriticalHitModifier(
-          unit.unitQuirks,
-          unit.unitType,
-        ),
+        criticalHitModifier: getCriticalRollQuirkModifier(unit.unitQuirks),
         optionalRules: options.optionalRules,
         gyroType: unit.gyroType,
       },

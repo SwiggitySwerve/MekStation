@@ -139,6 +139,33 @@ describe('resolveAttack vehicle target dispatch', () => {
     ).toBe(1);
   });
 
+  // TWGameManager.java:23254-23259; nothing on a roll of 5, the driver on 6.
+  it.each([
+    [['prototype'], 2],
+    [['poor_work'], 1],
+    [['prototype', 'poor_work'], 3],
+  ])('adds the quirks %j to the critical roll', (unitQuirks, bonus) => {
+    const criticals = (total: number) => {
+      const session = createGameSession(config(), [
+        mechUnit('attacker'),
+        { ...vehicleUnit(), unitQuirks },
+      ]);
+      return resolveAttack(
+        session,
+        attackEvent(session.id),
+        diceRollerFor([
+          [6, 6],
+          [1, 1],
+        ]),
+        d6RollerFor([1, total - 1]),
+      )
+        .events.filter(({ type }) => type === GameEventType.CriticalHitResolved)
+        .map(({ payload }) => (payload as ICriticalHitResolvedPayload).effect);
+    };
+    expect(criticals(5 - bonus)).toEqual([]);
+    expect(criticals(6 - bonus)).toEqual(['driver_hit']);
+  });
+
   it('emits crit-induced ammo explosions for vehicle ammo crits', () => {
     let session = createGameSession(config(), [
       mechUnit('attacker'),

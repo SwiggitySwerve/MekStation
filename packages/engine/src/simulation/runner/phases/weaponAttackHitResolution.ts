@@ -48,7 +48,7 @@ import {
   determineHitLocation,
 } from '@/utils/gameplay/hitLocation';
 import {
-  getPrototypeCriticalHitModifier,
+  getCriticalRollQuirkModifier,
   resolveLowProfileGlancingHit,
 } from '@/utils/gameplay/quirkModifiers';
 import { criticalSlotsNow } from '@/utils/gameplay/weaponExplosion';
@@ -395,10 +395,7 @@ export function resolveWeaponHit(options: {
   const criticalHitModifier =
     lowProfileCriticalHitModifier +
     humanTroCriticalModifier(currentState.units[unitId], targetBefore) +
-    getPrototypeCriticalHitModifier(
-      targetBefore.unitQuirks,
-      targetBefore.unitType,
-    );
+    getCriticalRollQuirkModifier(targetBefore.unitQuirks);
   const damageStateWithCtx = {
     ...damageState,
     turn: currentState.turn,

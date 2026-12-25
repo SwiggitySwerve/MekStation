@@ -25,6 +25,7 @@ export const UNIT_QUIRK_IDS = {
   DISTRACTING: 'distracting',
   LOW_PROFILE: 'low_profile',
   PROTOTYPE: 'prototype',
+  POOR_WORK: 'poor_work',
   WEAK_LEGS: 'weak_legs',
   COWL: 'cowl',
 
@@ -126,7 +127,6 @@ const WITHOUT_EFFECT: readonly (readonly [
   ['large_dropper', 'Large Dropper', false],
   ['non_standard', 'Non-Standard Parts', false, 'campaign'],
   ['poor_sealing', 'Poor Sealing', false],
-  ['poor_work', 'Poor Workmanship', false],
   ['ramshackle', 'Ramshackle', false],
   ['susceptible_cws', 'Susceptible to Centurion Weapon System', false],
   ['unstreamlined', 'Unstreamlined', false],
@@ -338,6 +338,14 @@ export const QUIRK_CATALOG: Record<string, IQuirkCatalogEntry> = {
     category: 'crit',
     pipelines: ['crit'],
     combatEffect: '+2 on critical hit rolls against it',
+    isPositive: false,
+  },
+  [UNIT_QUIRK_IDS.POOR_WORK]: {
+    id: UNIT_QUIRK_IDS.POOR_WORK,
+    name: 'Poor Workmanship',
+    category: 'crit',
+    pipelines: ['crit'],
+    combatEffect: '+1 on critical hit rolls against it',
     isPositive: false,
   },
   // Targeting quirks

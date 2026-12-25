@@ -442,6 +442,25 @@ describe('emitProtoMechAttackHit — head sensors and pilot', () => {
     expect(result.state.structure[ProtoLocation.HEAD]).toBe(1);
   });
 
+  // TWGameManager.java:23254-23259.
+  it.each([
+    [['prototype'], 2],
+    [['poor_work'], 1],
+    [['prototype', 'poor_work'], 3],
+  ])('adds the quirks %j to the critical roll', (unitQuirks, bonus) => {
+    const criticals = (total: number) =>
+      run({
+        target: { ...protoUnitState(), unitQuirks },
+        location: [6, 6],
+        damage: 3,
+        d6: [1, total - 1],
+      }).events.filter(
+        ({ type }) => type === GameEventType.CriticalHitResolved,
+      );
+    expect(criticals(7 - bonus)).toHaveLength(0);
+    expect(criticals(8 - bonus)).toHaveLength(1);
+  });
+
   it('second head critical destroys the head, wounds the pilot once, and the ProtoMech survives', () => {
     const first = run({
       target: protoUnitState(),

@@ -60,7 +60,7 @@ import {
   resolveNativeAttackHitEvents,
 } from './nativeAttackHitEvents';
 import {
-  getPrototypeCriticalHitModifier,
+  getCriticalRollQuirkModifier,
   resolveLowProfileGlancingHit,
 } from './quirkModifiers';
 import { effectiveSessionGrid } from './sessionTerrain';
@@ -584,10 +584,7 @@ function applyHitGroup(
           currentSession.currentState.units[input.attackerId],
           targetForCritical,
         ) +
-        getPrototypeCriticalHitModifier(
-          targetForCritical.unitQuirks,
-          targetForCritical.unitType,
-        ),
+        getCriticalRollQuirkModifier(targetForCritical.unitQuirks),
       optionalRules: currentSession.config.optionalRules,
       gyroType: targetForCritical.gyroType,
     };

@@ -63,6 +63,7 @@ import {
   protoMechLiveProtection,
 } from './protomech/liveProtection';
 import { isSupportedProtoMechDamageState } from './protomech/structure';
+import { getCriticalRollQuirkModifier } from './quirkModifiers/defensiveQuirks';
 import { isMissileWeapon } from './specialWeaponMechanics/missileMechanics';
 
 /** `componentType` of non-Head ProtoMech system criticals. */
@@ -293,7 +294,11 @@ function resolveCriticals(
   const roll = roll2d6(input.d6Roller);
   const applied = applyProtoCriticalHits({
     location,
-    hits: protoCriticalHitCount(roll.total + (input.glancingModifier ?? 0)),
+    hits: protoCriticalHitCount(
+      roll.total +
+        (input.glancingModifier ?? 0) +
+        getCriticalRollQuirkModifier(input.targetState.unitQuirks),
+    ),
     critsHit: live.critsHit[location] ?? 0,
     pilotDamageTaken: pilotDamageTaken(live, location),
   });
