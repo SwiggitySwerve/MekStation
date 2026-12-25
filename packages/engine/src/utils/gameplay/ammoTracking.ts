@@ -10,15 +10,9 @@ export {
   hasAmmoForWeapon,
   getTotalAmmo,
   findAvailableAmmoBin,
-  selectRandomAmmoBin,
   normalizeAmmoWeaponType,
 } from './ammoTracking/state';
-export {
-  resolveAmmoExplosion,
-  getCASEProtection,
-  getHeatAmmoExplosionTN,
-  checkHeatAmmoExplosion,
-} from './ammoTracking/explosions';
+export { resolveAmmoExplosion } from './ammoTracking/explosions';
 export {
   caseProtectionForLocation,
   resolveExplosionDamage,
@@ -32,7 +26,6 @@ export { resolveBattleMechAmmoExplosionPilotDamage } from './ammoTracking/pilotD
 export { firesWithoutAmmo, isEnergyWeapon } from './ammoTracking/weapons';
 export type {
   CASEProtectionLevel,
-  UnitCASEConfig,
   IAmmoConstructionData,
   IAmmoConsumeResult,
   IAmmoExplosionResult,

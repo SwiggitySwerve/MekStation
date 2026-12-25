@@ -15,7 +15,6 @@ import {
 } from '@/utils/construction/battleValueAmmo';
 import { currentEquipmentId } from '@/utils/construction/equipmentBV/sourceLookupAliases';
 import { torpedoMount } from '@/utils/gameplay/underwaterAttacks';
-import { itemAt } from '@/utils/indexed';
 
 import type { IAmmoConstructionData, IAmmoConsumeResult } from './types';
 
@@ -435,23 +434,6 @@ export function getTotalAmmo(
     ),
   );
   return [...rounds.values()].reduce((total, count) => total + count, 0);
-}
-
-/**
- * Select a random non-empty ammo bin for heat-induced explosion.
- */
-export function selectRandomAmmoBin(
-  ammoState: Record<string, IAmmoSlotState>,
-  diceRoller: () => number,
-): string | null {
-  const nonEmptyBins = Object.values(ammoState).filter(
-    (bin) => bin.remainingRounds > 0,
-  );
-  if (nonEmptyBins.length === 0) return null;
-
-  const roll = diceRoller();
-  const index = (roll - 1) % nonEmptyBins.length;
-  return itemAt(nonEmptyBins, index).binId;
 }
 
 /**

@@ -19,9 +19,7 @@ export {
 export {
   addC3Network,
   createEmptyC3State,
-  destroyC3Unit,
   getUnitNetwork,
-  removeC3Network,
   updateC3UnitECMStatus,
 } from './c3Network/state';
 export {
