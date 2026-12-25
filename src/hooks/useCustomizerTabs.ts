@@ -25,7 +25,7 @@ export interface UseCustomizerTabsOptions<TState> {
   /** Current store state snapshot, evaluated against each spec.visibleWhen */
   state: TState;
 
-  /** Tab id to activate initially */
+  /** Tab id to activate; a new value activates that tab */
   initialTabId?: string;
 
   /** Called only when a visible tab change is accepted. */
@@ -95,6 +95,12 @@ export function useCustomizerTabs<TState>({
       : (visibleSpecs[0]?.id ?? '');
 
   const [activeTab, setActiveTabRaw] = useState<string>(defaultTabId);
+  // The address can name another tab later: a link, or the Back button.
+  const [requestedTabId, setRequestedTabId] = useState(initialTabId);
+  if (requestedTabId !== initialTabId) {
+    setRequestedTabId(initialTabId);
+    setActiveTabRaw(defaultTabId);
+  }
   const [dirtyTabs, setDirtyTabs] = useState<Set<string>>(new Set());
 
   const { requestConfirmation } = useCustomizerConfirmation();
