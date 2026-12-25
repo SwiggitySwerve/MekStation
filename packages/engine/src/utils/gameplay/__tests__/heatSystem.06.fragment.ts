@@ -14,6 +14,7 @@ import {
   resolveHeatPhase,
   type DiceRoller,
 } from '../gameSession';
+import { waterUnder } from './waterBoard.test-helpers';
 
 // =============================================================================
 // Test Helpers
@@ -115,14 +116,14 @@ function setUnitHeat(
 // =============================================================================
 
 describe('Water Cooling (Task 5.3)', () => {
-  it('depth-2 water adds +6 dissipation via getWaterDepth option', () => {
+  it('depth-2 water adds +6 dissipation', () => {
     let session = setupGameAtHeatPhase();
     // unit-2 has 10 single HS → base 10 dissipation. With depth 2 water:
     // 10 working sinks plus 6 cooling leave 1 heat from 17.
     session = setUnitHeat(session, 'unit-2', 17);
 
     session = resolveHeatPhase(session, createDiceRoller(12), {
-      getWaterDepth: (unitId) => (unitId === 'unit-2' ? 2 : 0),
+      board: waterUnder(session, 'unit-2', 2),
     });
 
     expect(session.currentState.units['unit-2'].heat).toBe(1);
@@ -143,7 +144,7 @@ describe('Water Cooling (Task 5.3)', () => {
     session = setUnitHeat(session, 'unit-2', 15);
 
     session = resolveHeatPhase(session, createDiceRoller(12), {
-      getWaterDepth: (unitId) => (unitId === 'unit-2' ? 1 : 0),
+      board: waterUnder(session, 'unit-2', 1),
     });
 
     // 10 HS + 2 water = 12 dissipation. 15 - 12 = 3.
@@ -155,7 +156,7 @@ describe('Water Cooling (Task 5.3)', () => {
     expect(payload.breakdown?.waterBonus).toBe(2);
   });
 
-  it('no getWaterDepth option → zero water bonus (back-compat)', () => {
+  it('no board → zero water bonus', () => {
     let session = setupGameAtHeatPhase();
     session = setUnitHeat(session, 'unit-2', 15);
 

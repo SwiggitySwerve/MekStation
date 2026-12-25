@@ -62,11 +62,13 @@ import {
   type UnitOrder,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { flyStraightOn } from '@/utils/gameplay/aerospace/flightAction';
+import { chooseArrivalHex } from '@/utils/gameplay/arrivalHex';
 import {
   dispatchVibroClawAttack,
   type VibroClawDispatchResult,
 } from '@/utils/gameplay/battlearmor/vibroClawDispatch';
 import { assertBattleOpeningMatches } from '@/utils/gameplay/battleOpening';
+import { battleSides, isFreeForAll } from '@/utils/gameplay/battleSides';
 import { chooseC3Network } from '@/utils/gameplay/c3Network/order';
 import { orderEquipmentSwitch } from '@/utils/gameplay/equipmentSwitch';
 import { createGmCorrectionAppliedEvent } from '@/utils/gameplay/gameEvents/gmCorrection';
@@ -921,6 +923,14 @@ export class InteractiveSession
     );
   };
 
+  /** Where a unit still on its way is to arrive (`arrivalHex`). */
+  chooseArrivalHex = (unitId: string, hex: IHexCoordinate | null): void => {
+    this.assertActiveForAction();
+    this.runtimeContext.setSession(
+      chooseArrivalHex(this.session, this.grid, unitId, hex),
+    );
+  };
+
   /** Takes effect next turn; the unit's activation goes on. */
   switchStealthArmor = (unitId: string, on: boolean): void => {
     assertActiveUnit(this.session, unitId);
@@ -1084,20 +1094,30 @@ export class InteractiveSession
     declareInteractiveSessionWithdrawal(this.runtimeContext, unitId, edge);
   };
 
-  /** The game master tells the other side about a unit on the map. */
-  revealUnit = (unitId: string, detail: FogDetail): void => {
+  /**
+   * The game master tells the other side about a unit on the map: `toSide`
+   * where there are several, or all of them without it.
+   */
+  revealUnit = (unitId: string, detail: FogDetail, toSide?: GameSide): void => {
     this.assertActiveForAction();
     const { id, events, currentState, config } = this.getSession();
     const unit = currentState.units[unitId];
     if (config.fogOfWar !== true || !unit || unit.hasRetreated)
       throw new GameplayActionRefused('There is nothing to reveal');
+    const sides = battleSides(currentState.units);
+    if (toSide && (toSide === unit.side || !sides.includes(toSide)))
+      throw new GameplayActionRefused('That side cannot be told of this unit');
     this.appendEvent(
       createUnitRevealedEvent(
         id,
         events.length,
         currentState.turn,
         currentState.phase,
-        { unitId, detail },
+        {
+          unitId,
+          detail,
+          ...(toSide && isFreeForAll(sides) ? { toSide } : {}),
+        },
       ),
     );
   };

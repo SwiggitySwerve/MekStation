@@ -36,8 +36,14 @@ import {
   type TemperatureProtection,
 } from '@/utils/construction/infantry/nativeArmorKits';
 import { isPrimaryWeaponDamageCapped } from '@/utils/construction/infantry/primaryWeaponDamage';
+import { BOMBS } from '@/utils/gameplay/aerospace/bombs';
 import { selectedAmmoWeaponType } from '@/utils/gameplay/ammoTracking/weapons';
 import { artilleryWeapon } from '@/utils/gameplay/artillery/artilleryWeapons';
+import { isMicroBombRack } from '@/utils/gameplay/battlearmor/microBombs';
+import {
+  isPopUpMineLauncher,
+  POP_UP_MINE_DAMAGE,
+} from '@/utils/gameplay/battlearmor/popUpMines';
 import { closeCombatFacts } from '@/utils/gameplay/infantry/closeCombat';
 import { infantryDamagePerTrooper } from '@/utils/gameplay/infantry/platoonFire';
 import { infantryFireTraits } from '@/utils/gameplay/infantry/rangedFlags';
@@ -292,6 +298,24 @@ export function platoonTemperatures(
     effectiveArmorFlags.includes('spacesuit'),
     !state.beastMount && MECHANIZED_MOTION.has(motionType.toUpperCase()),
   );
+}
+
+/** What decides whether a platoon lives where there is no air. */
+export function platoonWithoutAir(fullUnit: IFullUnit): {
+  readonly sealedSuits: boolean;
+  /** On rotors or wings. */
+  readonly flies: boolean;
+} {
+  const { definition, state } = readPlatoon(fullUnit);
+  const { motionType } = infantrySource.parse(definition);
+  const mount = state.beastMount && parseInfantryMount(state.beastMount);
+  return {
+    sealedSuits:
+      resolveEffectiveInfantryFacts(state).effectiveArmorFlags.includes(
+        'spacesuit',
+      ),
+    flies: /vtol/i.test((mount && mount.movementMode) || motionType),
+  };
 }
 
 /**
@@ -592,9 +616,23 @@ export function adaptBattleArmorConstruction(
     }
     const data = getWeaponData(item.id);
     if (data) {
+      // The catalog knows no figure for the damage of a mine or a bomb.
+      const ownHexDamage = isPopUpMineLauncher(item.id)
+        ? POP_UP_MINE_DAMAGE
+        : isMicroBombRack(item.id)
+          ? BOMBS.he.damage
+          : undefined;
       equipment.push({
         id: item.id,
         ...location,
+        ...(ownHexDamage !== undefined && {
+          line: {
+            damage: ownHexDamage,
+            shortRange: 0,
+            mediumRange: 0,
+            longRange: 0,
+          },
+        }),
         fire: {
           carriedBy,
           ...(missileFacts(data.name) ?? {

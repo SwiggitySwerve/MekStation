@@ -44,6 +44,7 @@ export type CombatMissionEventType =
   | GameEventType.EmpMinefieldEffectApplied
   | GameEventType.RetreatTriggered
   | GameEventType.UnitRetreated
+  | GameEventType.ArrivalHexChosen
   | GameEventType.UnitArrived
   | GameEventType.UnitEjected
   | GameEventType.ObjectiveCaptured
@@ -244,6 +245,13 @@ const COMBAT_MISSION_PAYLOAD_SCHEMAS = {
       unitId: z.string(),
       retreatEdge: mapEdgeSchema,
       turn: finiteNumber,
+    })
+    .strict(),
+  [GameEventType.ArrivalHexChosen]: z
+    .object({
+      unitId: z.string(),
+      hex: hexCoordinateSchema.nullable(),
+      taken: z.literal(true).optional(),
     })
     .strict(),
   [GameEventType.UnitArrived]: z

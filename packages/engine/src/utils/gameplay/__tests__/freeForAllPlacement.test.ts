@@ -2,7 +2,9 @@ import { GameSide } from '@/types/gameplay';
 
 import { freeForAllPlacements } from '../freeForAllPlacement';
 import { coordToKey, hexDistance } from '../hexMath';
+import { hiddenDeployRow } from '../hiddenDeployRow';
 import { groundedDropShipFootprint } from '../unitFootprint';
+import { DEFAULT_SENSOR_RANGE } from '../visibility';
 
 const SIDES = Object.values(GameSide);
 const CENTER = { q: 0, r: 0 };
@@ -23,6 +25,23 @@ it.each([3, 4, 5, 6, 7, 8])(
           expect(hexDistance(a.position, b.position)).toBeGreaterThan(1);
   },
 );
+
+it.each([
+  [3, 7],
+  [4, 8],
+  [5, 10],
+  [6, 12],
+  [8, 16],
+])('starts %d sides that hide out of sensor range on radius %d', (count, r) => {
+  const units = SIDES.slice(0, count).map((side) => ({ side }));
+  const row = hiddenDeployRow(r, count);
+  const placed = freeForAllPlacements(units, r, undefined, row);
+  for (const [i, a] of placed.entries())
+    for (const b of placed.slice(i + 1))
+      expect(hexDistance(a.position, b.position)).toBeGreaterThan(
+        DEFAULT_SENSOR_RANGE,
+      );
+});
 
 it('stays on the smallest board', () => {
   const placed = freeForAllPlacements(

@@ -54,7 +54,8 @@ it('names only the first switch that is off, once for the whole run', () => {
     [
       'payForSecondaryRole',
       'overheadPercent',
-      'useFoodAndHousing',
+      'payForFood',
+      'payForHousing',
       'standingChangesHousing',
       'useTaxes',
       'taxRate',
@@ -81,6 +82,7 @@ it('names the next switch once the first is on', () => {
       useRoleBasedSalaries: true,
       useTaxes: false,
       trackFactionStanding: false,
+      payForFood: true,
     }).slice(0, 2),
   ).toEqual([
     [

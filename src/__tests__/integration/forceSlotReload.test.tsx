@@ -40,18 +40,8 @@ jest.mock('@/components/shared/Toast', () => ({
 }));
 jest.mock('@/services/units/UnitSearchService', () => ({
   unitSearchService: {
-    initialize: async () => undefined,
-    getAllUnits: () => [
-      {
-        id: 'atlas-as7-d',
-        name: 'Atlas AS7-D',
-        chassis: 'Atlas',
-        variant: 'AS7-D',
-        tonnage: 100,
-        techBase: 'Inner Sphere',
-        weightClass: 'Assault',
-      },
-    ],
+    getLabels: async () =>
+      new Map([['atlas-as7-d', { name: 'Atlas AS7-D', tonnage: 100 }]]),
   },
 }));
 

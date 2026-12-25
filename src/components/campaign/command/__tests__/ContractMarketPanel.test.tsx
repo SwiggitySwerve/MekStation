@@ -48,7 +48,9 @@ describe('ContractMarketPanel', () => {
     );
     expect(
       screen.getByTestId(`offer-planet-${SAMPLE_OFFERS[0]!.id}`),
-    ).toHaveTextContent('On Ankaa: 0.7 G, Thin Air, Toxic Air, Extreme Heat');
+    ).toHaveTextContent(
+      'On Ankaa: 0.7 G, Thin Air, Poisonous Toxic Air, Extreme Heat',
+    );
 
     act(() =>
       useCampaignRosterStore.setState({ units: [unit('tank', 'Manticore')] }),

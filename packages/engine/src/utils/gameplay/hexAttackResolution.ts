@@ -33,8 +33,9 @@ import {
 } from './artilleryFlight';
 import { ammoFeedFault, explodeOnTwo } from './attackRollExplosion';
 import { jamOnAttackRoll, recordWeaponJam } from './autocannonJam';
-import { resolveBomb } from './bombAttack';
+import { resolveBomb, resolveMicroBomb } from './bombAttack';
 import { harmInfantryInBuilding } from './buildingCollapse';
+import { burnUnitsInBuilding } from './buildingInfernos';
 import { isStrikeId } from './buildingStrikeOrder';
 import {
   clusterRackSize,
@@ -206,6 +207,14 @@ function resolveHexShot<Log extends ICombatLog>(
       spendAmmo(start),
       { attackerId, hex, shot },
       diceRoller,
+    );
+  if (targetKind === 'micro-bomb')
+    return resolveMicroBomb(
+      spendAmmo(start),
+      { ...declared, targetKind },
+      shot,
+      diceRoller,
+      grid,
     );
 
   const roll = rollSkillCheck(
@@ -383,14 +392,19 @@ function resolveHexShot<Log extends ICombatLog>(
   if (targetKind === 'ice' && change)
     session = dropThroughIce(session, hex, { d6Roller: d6, grid });
   // An attack on the building, not one to light it, reaches the infantry inside
-  // (WeaponHandler.java:1897-1922). Infernos burn them by their own rules,
-  // which do not exist here.
-  if (targetKind === 'building' && damage > 0 && !inferno && board)
-    session = harmInfantryInBuilding(
-      session,
-      { hex, attackerId, damage, weaponId, weaponName, board },
-      d6,
-    );
+  // (WeaponHandler.java:1897-1922). Infernos burn everyone in the hex.
+  if (targetKind === 'building' && damage > 0 && board)
+    session = inferno
+      ? burnUnitsInBuilding(
+          session,
+          { hex, attackerId, damage, weaponId, roll, toHitNumber, board },
+          d6,
+        )
+      : harmInfantryInBuilding(
+          session,
+          { hex, attackerId, damage, weaponId, weaponName, board },
+          d6,
+        );
   if (melts) return meltHex(session, hex, attackerId, { d6Roller: d6, grid });
   return ignition?.lit ? lightHex(session, hex, attackerId, grid) : session;
 }

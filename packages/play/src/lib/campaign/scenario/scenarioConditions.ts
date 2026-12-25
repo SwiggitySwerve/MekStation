@@ -86,7 +86,7 @@ export function contractPlanetConditions(
   date: Date,
 ): Pick<
   IScenarioConditions,
-  'gravity' | 'atmosphere' | 'taint' | 'temperature'
+  'gravity' | 'atmosphere' | 'taint' | 'taintKind' | 'temperature'
 > {
   const id = starMap().resolveId(systemId);
   const { gravity, pressure, taint, temperature } = id
@@ -101,6 +101,7 @@ export function contractPlanetConditions(
     ...(taint &&
       !taint.endsWith('_flame') && {
         taint: taint.startsWith('toxic') ? 'toxic' : 'tainted',
+        taintKind: taint.endsWith('_poison') ? 'poison' : 'caustic',
       }),
     ...(temperature !== undefined && { temperature }),
   };

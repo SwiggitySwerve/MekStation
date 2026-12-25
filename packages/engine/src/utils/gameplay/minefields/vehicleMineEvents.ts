@@ -14,7 +14,7 @@ import { FiringArc, GameEventType, type GamePhase } from '@/types/gameplay';
 
 import { DAMAGE_PER_INFERNO_MISSILE } from '../damage/targetHeat';
 import { type D6Roller, roll2d6 } from '../diceTypes';
-import { firingArcToString } from '../gameSessionAttackResolutionHelpers';
+import { firingArcToString } from '../firingArc';
 import {
   emitMotiveDamage,
   emitVehicleInfernoHit,

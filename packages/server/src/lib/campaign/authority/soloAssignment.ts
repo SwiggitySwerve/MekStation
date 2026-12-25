@@ -2,7 +2,8 @@
  * Who sits where, changed between operations: a reserve, or the survivor of a
  * destroyed unit, takes a seat of a roster unit that asks for their trade. A
  * vehicle with a serving driver and a free seat takes them as crew; any other
- * unit changes its pilot. One of a vehicle's crew can also be taken out.
+ * unit changes its pilot. One of a unit's crew can also be taken out, and
+ * the crew can swap seats.
  * Whoever leaves a seat stays on the roster and keeps every campaign and vault
  * record. Battles, injuries and XP are not touched. The roster, record and any
  * journal checkpoint commit together.
@@ -23,7 +24,9 @@ import { crewTradeRefusal } from '@/lib/campaign/personnel/crewTrade';
 import {
   canTakeSeat,
   crewOf,
+  isCrewOf,
   joinCrew,
+  reseatCrew,
   seatPilot,
   unseatPilot,
 } from '@/lib/campaign/personnel/pilotSeats';
@@ -37,6 +40,7 @@ import { readSoloOperation } from '@/services/campaignPersistence/SoloOperationS
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
 import {
   soloAssignmentSchema,
+  soloReseatingSchema,
   soloUnassignmentSchema,
 } from '@/types/campaign/SoloAssignment';
 
@@ -138,7 +142,7 @@ export function assignSoloPilot(
     if (!isRosterPilotDeployable(pilot))
       throw new Error(`${pilot.pilotName} cannot deploy`);
     if (source.journalState && !source.journalState.rosterUnits[unitId])
-      throw new Error('Unit is missing from the authoritative roster');
+      throw new Error("This unit is no longer in the campaign's roster");
     if (isDestroyed(unitId)) throw new SoloOperationConflict('destroyed');
     const limits = soloSeats(db, campaignId, body, unit);
     const refusal = crewTradeRefusal(pilot, unit.unitName, limits.crewRole);
@@ -176,5 +180,28 @@ export function unassignSoloPilot(
         `${unit.unitName} needs someone aboard. Assign another person instead.`,
       );
     return unseatPilot(roster, pilotId);
+  });
+}
+
+/** Gives the people aboard a unit other seats, the first of them driving. */
+export function reseatSoloCrew(
+  access: ISoloCampaignAccess,
+  input: unknown,
+): void {
+  const { expected, unitId, crew } = soloReseatingSchema.parse(input);
+  changeSoloSeats(access, expected, ({ roster, assertOpen }) => {
+    const unit = roster.units.find((u) => u.unitId === unitId);
+    if (!unit) throw new Error('Unit is not on this campaign roster');
+    // Seated so already: a retry after a lost reply. Nothing to write.
+    if (crewOf(unit).join() === crew.join()) return undefined;
+    assertOpen();
+    if (!isCrewOf(unit, crew))
+      throw new SoloSeatRefused(
+        `Only the crew of ${unit.unitName} can swap its seats.`,
+      );
+    return {
+      units: reseatCrew(roster.units, unitId, crew),
+      pilots: roster.pilots,
+    };
   });
 }

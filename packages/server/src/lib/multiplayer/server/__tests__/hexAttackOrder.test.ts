@@ -18,6 +18,7 @@ import { previewHexAttack } from '@/utils/gameplay/hexAttack';
 import { coordToKey, hexNeighbor } from '@/utils/gameplay/hexMath';
 import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 
+import sylph from '../../../../../../../public/data/units/battlearmor/Sylph Battle Armor (Sqd4).json';
 import orca from '../../../../../../../public/data/units/battlemechs/6-dark-age/standard/Orca OC-1X.json';
 import {
   CREW_MATCH,
@@ -193,4 +194,35 @@ it('lands the artillery of the owner', async () => {
     (await log()).find(({ type }) => type === GameEventType.HexAttackResolved)
       ?.payload,
   ).toMatchObject({ targetKind: 'artillery', hex: found.hex });
+});
+
+it('drops the bomb of a flying squad of the owner once', async () => {
+  battle = await CrewBattle.open({
+    authority: false,
+    unitRefs: { 'unit-guest': `battlearmor:${sylph.id}` },
+  });
+  await battle.untilPhase(GamePhase.WeaponAttack);
+  await battle.untilActive('unit-guest');
+  const { position, ammoState } = battle.state.units['unit-guest'];
+  const rack = Object.values(ammoState ?? {}).find(({ weaponType }) =>
+    weaponType.includes('microbomb'),
+  )!;
+  const order = toServerIntent(
+    hostedBattleIntent('peer', {
+      kind: 'HexAttack',
+      attackerId: 'unit-guest',
+      targetKind: 'micro-bomb',
+      hex: position,
+      weaponIds: [rack.weaponId!],
+    }),
+  )!;
+  expect(refusals(await battle.order('guest', order))).toEqual([]);
+  await battle.nextPhase('host');
+  expect(
+    (await log()).find(({ type }) => type === GameEventType.HexAttackResolved)
+      ?.payload,
+  ).toMatchObject({ targetKind: 'micro-bomb', hex: position });
+  expect(
+    battle.state.units['unit-guest'].ammoState?.[rack.binId].remainingRounds,
+  ).toBe(0);
 });

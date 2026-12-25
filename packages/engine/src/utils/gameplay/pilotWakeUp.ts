@@ -15,7 +15,7 @@ import { itemAt } from '@/utils/indexed';
 
 import type { D6Roller } from './diceTypes';
 
-import { crewRoster } from './crewSeats';
+import { crewRoster, extraHitsOf } from './crewSeats';
 import { resolvePilotWakeUpCheck } from './damage/pilot';
 import { createPilotWakeUpRolledEvent } from './gameEvents';
 import { appendEvent } from './gameSessionEvents';
@@ -86,7 +86,8 @@ function rollOne(
   d6Roller: D6Roller,
 ) {
   const check = resolvePilotWakeUpCheck(
-    unit.pilotWounds,
+    // Each by their own hits (TWGameManager.java:19186-19206).
+    unit.pilotWounds + extraHitsOf(unit, role),
     false,
     unit.abilities ?? [],
     d6Roller,

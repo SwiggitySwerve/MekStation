@@ -166,7 +166,7 @@ export function PatientCare({
       )}
       {alive && (recovering || lasting(patient)) && (
         <div className="max-w-md space-y-1">
-          <HostOnly to="choose the doctor">
+          <HostOnly>
             <Select
               variant="compact"
               label="Doctor"
@@ -186,23 +186,26 @@ export function PatientCare({
           </HostOnly>
           {noTheater ? (
             <Notice tone="warning">
-              Doctors need a working MASH theater on this contract. Put one in a
-              force
-              {rentsBeds && (
-                <>
-                  {' '}
-                  or rent one on the{' '}
-                  <Link
-                    href={`/gameplay/campaigns/${campaign.id}/missions`}
-                    prefetch={false}
-                    className="underline"
-                  >
-                    Missions
-                  </Link>{' '}
-                  page
-                </>
-              )}
-              .
+              Doctors need a working MASH theater on this contract.
+              <HostOnly>
+                {' '}
+                Put one in a force
+                {rentsBeds && (
+                  <>
+                    {' '}
+                    or rent one on the{' '}
+                    <Link
+                      href={`/gameplay/campaigns/${campaign.id}/missions`}
+                      prefetch={false}
+                      className="underline"
+                    >
+                      Missions
+                    </Link>{' '}
+                    page
+                  </>
+                )}
+                .
+              </HostOnly>
             </Notice>
           ) : (
             <p className="text-text-theme-secondary text-xs">

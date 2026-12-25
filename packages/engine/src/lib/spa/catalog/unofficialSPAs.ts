@@ -1,5 +1,5 @@
 /**
- * Unofficial / legacy SPAs (11).
+ * Unofficial / legacy SPAs (13).
  * Source: MegaMek OptionsConstants.java — unofficial flags block.
  */
 
@@ -94,5 +94,25 @@ export const UNOFFICIAL_SPAS: readonly ISPADefinition[] = [
     source: 'Unofficial',
     pipelines: ['special'],
     isOriginOnly: true,
+  }),
+  support({
+    id: 'flaw_unfit',
+    displayName: 'Unfit',
+    description: 'In a campaign: twice the fatigue from a battle.',
+    source: 'Unofficial',
+    category: 'toughness',
+    isFlaw: true,
+    xpCost: -40,
+    replaces: 'atow_fit',
+  }),
+  support({
+    id: 'unofficial_hypochondriac',
+    displayName: 'Hypochondriac',
+    description:
+      'In a campaign: injuries are 1 harder to heal under Alternate Medical.',
+    source: 'Unofficial',
+    category: 'toughness',
+    isFlaw: true,
+    xpCost: -20,
   }),
 ];

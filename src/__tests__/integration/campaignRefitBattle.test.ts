@@ -22,6 +22,8 @@ import { deriveAdaptedUnitsFromSession } from '@/engine/InteractiveSession.recov
 import { buildPreparedBattleData } from '@/lib/battle-session/preBattleSessionBuilder';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { serializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
+import { deserializeCampaignBody } from '@/lib/campaign/persistence/serializeCampaign';
+import { makeRosterPilot } from '@/lib/campaign/processors/__tests__/campaignDays.test-helpers';
 import { createRefitProcessor } from '@/lib/campaign/processors/refitProcessor';
 import { STANDARD_50_TON_CONFIGURATION } from '@/lib/campaign/refit/__tests__/standardConfiguration.test-helpers';
 import { refitWait } from '@/lib/campaign/refit/refitDelivery';
@@ -68,6 +70,7 @@ import {
   AvailabilityRating,
   type IAcquisitionRequest,
 } from '@/types/campaign/acquisition/acquisitionTypes';
+import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { Money } from '@/types/campaign/Money';
 import { RefitClass } from '@/types/campaign/Refit';
 import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
@@ -156,6 +159,9 @@ function saveRefitDesign(changes: Partial<typeof atlas> = {}) {
   };
 }
 
+/** The save each refit order makes for itself. */
+const saveOrder = jest.fn();
+
 const orderRefit = (design = saveRefitDesign(), work = WORK) =>
   commitRefitOrder({
     unitId: UNIT,
@@ -238,6 +244,10 @@ beforeEach(() => {
     });
   roster().initRoster(live().id);
   roster().addUnit(atlasUnit);
+  useCampaignPersistenceStore.setState({
+    dirty: false,
+    saveCampaign: saveOrder.mockReset().mockResolvedValue({ status: 'saved' }),
+  });
 });
 
 afterEach(() => {
@@ -502,6 +512,31 @@ describe('with a PPC in stores', () => {
     expect(live().finances.balance.amount).toBe(FUNDS - 200_000);
   });
 
+  it('takes back an order the server refuses, whole, and the campaign plays on', async () => {
+    stock(1);
+    const design = saveRefitDesign();
+    const { finances, partsInventory } = live();
+    const reason = 'The refit was not paid for in full.';
+    saveOrder.mockImplementationOnce(async () => {
+      expect(live()).toMatchObject({
+        refitOrders: [{ status: 'in-progress', price: 200_000 }],
+        shoppingList: { items: [{ partId: 'ppc' }] },
+        partsInventory: [],
+      });
+      return { status: 'error', errorMessage: reason };
+    });
+    expect(await orderRefit(design, work)).toEqual({ applied: false, reason });
+    expect(live().finances).toBe(finances);
+    expect(live().partsInventory).toBe(partsInventory);
+    expect(live().refitOrders ?? []).toEqual([]);
+    expect(live().shoppingList?.items ?? []).toEqual([]);
+
+    await campaignStore().getState().advanceDay();
+    expect(await orderRefit(design, work)).toMatchObject({ applied: true });
+    await workRefit();
+    expect(roster().units[0].unitSource).toBe('custom');
+  });
+
   it('puts it back when the order is cancelled before work starts', async () => {
     stock(5);
     const { order: placed } = await order();
@@ -665,6 +700,31 @@ describe('with PPCs on their way to stores', () => {
     ]);
     expect(orders()).toMatchObject([{ id: 'req-ppc', status: 'delivered' }]);
   });
+});
+
+it.each([
+  ['the technician who is free', true],
+  ['nobody when no technician is hired', false],
+])('records %s with the order and in the save', async (_who, hired) => {
+  if (hired)
+    useCampaignRosterStore.setState((state) => ({
+      pilots: [
+        ...state.pilots,
+        makeRosterPilot('mara', {
+          primaryRole: CampaignPersonnelRole.MEK_TECH,
+        }),
+      ],
+    }));
+  await orderRefit();
+  const technicianId = hired ? 'mara' : null;
+  expect(live().refitOrders).toMatchObject([{ technicianId }]);
+  expect(
+    deserializeCampaignBody(
+      JSON.parse(
+        JSON.stringify(buildSerializedCampaign(live(), 'device', 1).body),
+      ),
+    ).refitOrders,
+  ).toMatchObject([{ technicianId }]);
 });
 
 it('buys a ton of ammunition for a short bin, and stores what is left', async () => {

@@ -52,7 +52,6 @@ describe('damage of a wet limb', () => {
     const at = {
       attackerWaterDepth: depth,
       attackerProne: prone,
-      isUnderwater: true,
     };
     expect(calculatePunchDamage(attack('punch', at))).toBe(punch);
     expect(calculateKickDamage(attack('kick', at))).toBe(kick);
@@ -60,9 +59,7 @@ describe('damage of a wet limb', () => {
 
   it("does not read the target's water", () => {
     const at = { attackerWaterDepth: 0, targetWaterDepth: 2 };
-    expect(
-      calculateKickDamage(attack('kick', { ...at, isUnderwater: true })),
-    ).toBe(13);
+    expect(calculateKickDamage(attack('kick', at))).toBe(13);
   });
 });
 

@@ -17,6 +17,7 @@ import type {
   IGameUnit,
   IHexCoordinate,
   IHexGrid,
+  IUnitGameState,
   MovementTravelMode,
 } from '@/types/gameplay';
 
@@ -170,6 +171,25 @@ function ranks(
   });
 }
 
+/** The hexes a unit covers when it starts in one, and whether it may. */
+export function startNeeds(
+  grid: IHexGrid,
+  unit: IGameUnit,
+  state: IUnitGameState,
+) {
+  const starter = starterOf(unit);
+  const ship = isGroundedDropShipOccupant(state);
+  return {
+    ship,
+    cells: (hex: IHexCoordinate) =>
+      ship ? groundedDropShipFootprint(hex) : [hex],
+    // A unit in the air or carried by another stands on no hex.
+    allows: (hex: IHexCoordinate) =>
+      !isMovementOccupant(state) ||
+      (ship ? canLandOn(grid, hex) : canStartIn(grid, hex, starter)),
+  };
+}
+
 /** The opening's units, each with the hex it starts in where that had to move. */
 export function withStartHexes(
   payload: IGameCreatedPayload,
@@ -186,18 +206,7 @@ export function withStartHexes(
   const facts = units.map((unit, index) => {
     const { position, facing } = itemAt(placements, index);
     const state = createInitialUnitState(unit, position, facing);
-    const starter = starterOf(unit);
-    const ship = isGroundedDropShipOccupant(state);
-    return {
-      position,
-      ship,
-      cells: (hex: IHexCoordinate) =>
-        ship ? groundedDropShipFootprint(hex) : [hex],
-      // A unit in the air or carried by another stands on no hex.
-      allows: (hex: IHexCoordinate) =>
-        !isMovementOccupant(state) ||
-        (ship ? canLandOn(grid, hex) : canStartIn(grid, hex, starter)),
-    };
+    return { position, ...startNeeds(grid, unit, state) };
   });
   const misplaced = [...facts.keys()].filter((index) => {
     const { position, allows } = itemAt(facts, index);

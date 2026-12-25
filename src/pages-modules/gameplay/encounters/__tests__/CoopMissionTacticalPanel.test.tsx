@@ -9,6 +9,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 
 import type { ICoopCampaignStoredToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
+import type { MatchLoadFailure } from '@/lib/multiplayer/client';
 import type { ICoopMissionEntryPorts } from '@/pages-modules/gameplay/encounters/useCoopMissionEntry';
 
 import { CoopMissionTacticalPanel } from '@/pages-modules/gameplay/encounters/CoopMissionTacticalPanel';
@@ -17,10 +18,12 @@ import { EncounterStatus, type IEncounter } from '@/types/encounter';
 import { GameSide, GameStatus } from '@/types/gameplay/GameSessionInterfaces';
 
 const sessionCalls: unknown[][] = [];
+const sendIntent = jest.fn();
 const surfaceProps: Record<string, unknown>[] = [];
 let sessionStatus = 'ready';
 let sessionClosedInfo: { code?: string; reason?: string } | null = null;
 let sessionMirror: unknown = null;
+let sessionLoadFailed: MatchLoadFailure = false;
 const capabilityCalls: Record<string, unknown>[] = [];
 const CAPABILITIES = new Map([['u1', { walkMP: 4, runMP: 6, jumpMP: 0 }]]);
 
@@ -49,7 +52,7 @@ jest.mock('@/hooks/useMultiplayerSession', () => ({
       lobbyState: null,
       events: [],
       error: null,
-      sendIntent: jest.fn(),
+      sendIntent: (intent: unknown) => sendIntent(intent),
       lastSeq: -1,
       mirrorSession: sessionMirror,
       mirrorEvents: [],
@@ -60,6 +63,7 @@ jest.mock('@/hooks/useMultiplayerSession', () => ({
       pausedInfo: null,
       closedInfo: sessionClosedInfo,
       projectionSignal: null,
+      clientLifecycle: { loadFailed: sessionLoadFailed },
     };
   },
 }));
@@ -175,6 +179,7 @@ beforeEach(() => {
   sessionStatus = 'ready';
   sessionClosedInfo = null;
   sessionMirror = null;
+  sessionLoadFailed = false;
   capabilityCalls.length = 0;
   recordOutcome.mockClear();
   mockConnect.mockClear();
@@ -348,6 +353,25 @@ describe('CoopMissionTacticalPanel', () => {
     const props = surfaceProps[surfaceProps.length - 1];
     expect(props.spectator).toBe(true);
     expect(props.verifiedLocalSide).toBeUndefined();
+    (props.onRevealUnit as (...args: string[]) => void)(
+      'enemy-1',
+      'contact',
+      GameSide.Player,
+    );
+    expect(sendIntent).toHaveBeenLastCalledWith({
+      kind: 'RevealUnit',
+      unitId: 'enemy-1',
+      detail: 'contact',
+      toSide: GameSide.Player,
+    });
+  });
+
+  it('gives a player who fights no way to reveal units', async () => {
+    renderPanel({ ports: ports() });
+    await screen.findByTestId('networked-game-surface');
+    const props = surfaceProps[surfaceProps.length - 1];
+    expect(props.verifiedLocalSide).toBe(GameSide.Player);
+    expect(props.onRevealUnit).toBeUndefined();
   });
 
   it('hands the planner capabilities derived with the recorded assigned copies', async () => {
@@ -443,6 +467,18 @@ describe('CoopMissionTacticalPanel', () => {
       expect.stringMatching(/\/campaign-1\/missions$/),
     );
     expect(screen.queryByTestId('networked-game-surface')).toBeNull();
+  });
+
+  it('keeps the battle and links the campaign while the server cannot load it', async () => {
+    sessionStatus = 'connecting';
+    sessionLoadFailed = 'retrying';
+    const p = ports();
+    renderPanel({ ports: p });
+    expect(
+      await screen.findByRole('link', { name: 'Open campaign' }),
+    ).toBeVisible();
+    expect(screen.getByTestId('networked-game-surface')).toBeVisible();
+    expect(p.fetchImpl).toHaveBeenCalledTimes(1);
   });
 
   it('puts the result on the campaign when the battle ends', async () => {
