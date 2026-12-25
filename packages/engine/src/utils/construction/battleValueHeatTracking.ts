@@ -7,7 +7,7 @@ import { isXXLEngineType } from '../../types/construction/EngineType';
 import { calculateAmmoBVPools } from './battleValueAmmo';
 import { calculateOffensiveSpeedFactor } from './battleValueMovement';
 import { applyTargetingComputerBV } from './battleValueWeapons';
-import { getArtemisBVMultiplier } from './equipmentBVResolver';
+import { getWeaponLinkBVMultiplier } from './equipmentBVResolver';
 
 export function applyWeaponBVModifiers(
   weapon: {
@@ -29,7 +29,7 @@ export function applyWeaponBVModifiers(
     modifiedBV *= 0.5;
   }
 
-  modifiedBV *= getArtemisBVMultiplier(weapon.artemisType);
+  modifiedBV *= getWeaponLinkBVMultiplier(weapon.artemisType);
 
   if (hasTC && weapon.isDirectFire) {
     modifiedBV = applyTargetingComputerBV(modifiedBV);

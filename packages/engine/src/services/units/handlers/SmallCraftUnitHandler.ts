@@ -39,6 +39,7 @@ import {
   type UnitFieldParseMessages,
   type UnitValidationMessages,
   combineCommonUnitFields,
+  getRawTagNumber,
   createParseMessages,
   createValidationMessages,
   pushSourceLoadNumberErrors,
@@ -206,11 +207,10 @@ export class SmallCraftUnitHandler extends AbstractUnitTypeHandler<ISmallCraft> 
    */
   private parseCargoCapacity(document: IBlkDocument): number {
     const rawTags = document.rawTags;
-    const cargoStr = rawTags['cargo'] || rawTags['cargocapacity'];
-    if (Array.isArray(cargoStr)) {
-      return parseFloat(String(cargoStr[0])) || 0;
-    }
-    return parseFloat(String(cargoStr)) || 0;
+    return getRawTagNumber(
+      rawTags,
+      rawTags['cargo'] ? 'cargo' : 'cargocapacity',
+    );
   }
 
   /**

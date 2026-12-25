@@ -8,7 +8,6 @@
  */
 
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
-import type { AerospaceState } from '@/unit-editor/aerospaceState';
 
 import { encodeBlkEngine } from '@/services/conversion/blkEngineIdentity';
 import {
@@ -45,11 +44,6 @@ import {
 import { resolveFwsEditorEngineCode } from './fixedWingSupportFuel';
 import { resolveFwsEditorArmorProjection } from './fwsArmorIdentity';
 
-type AerospaceEditorDocumentInput = AerospaceEditorMassState &
-  Partial<
-    Pick<AerospaceState, 'usesBarArmor' | 'barMaterialRating' | 'armorTonnage'>
-  >;
-
 interface SharedProjectionContext {
   readonly typeHeader: string;
   readonly isClanChassis: boolean;
@@ -61,7 +55,7 @@ interface SharedProjectionContext {
 }
 
 function projectFwsDocument(
-  state: AerospaceEditorDocumentInput,
+  state: AerospaceEditorMassState,
   ctx: SharedProjectionContext,
 ): IBlkDocument {
   const { rawTags, gaps } = ctx;
@@ -158,7 +152,7 @@ function projectFwsDocument(
 }
 
 function projectSmallCraftDocument(
-  state: AerospaceEditorDocumentInput,
+  state: AerospaceEditorMassState,
   ctx: SharedProjectionContext,
 ): IBlkDocument {
   const { rawTags } = ctx;
@@ -237,7 +231,7 @@ function projectSmallCraftDocument(
 }
 
 function projectFighterDocument(
-  state: AerospaceEditorDocumentInput,
+  state: AerospaceEditorMassState,
   ctx: SharedProjectionContext,
 ): IBlkDocument {
   const { rawTags } = ctx;
@@ -257,7 +251,7 @@ function projectFighterDocument(
 
   let armorType: number;
   if (state.armorTypeByArc !== undefined) {
-    armorType = 7; // EquipmentType.T_ARMOR_PATCHWORK
+    armorType = JAVA_PATCHWORK_ARMOR_CODE;
     for (const [arcKey, label] of PATCHWORK_TAG_BY_ARC) {
       const code = state.armorTypeByArc[arcKey];
       if (code !== undefined) {
@@ -318,7 +312,7 @@ function projectFighterDocument(
  * Project live `AerospaceState` into a typed `IBlkDocument` and any explicit missing-input gaps.
  */
 export function projectAerospaceEditorMassDocument(
-  state: AerospaceEditorDocumentInput,
+  state: AerospaceEditorMassState,
 ): ProjectedAerospaceEditorDocument {
   const verifier = getAerospaceEditorVerifier(state);
   const gaps: AerospaceEditorMassGap[] = [];

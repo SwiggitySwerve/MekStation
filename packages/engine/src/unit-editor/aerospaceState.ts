@@ -475,8 +475,6 @@ export function unitTypeForAerospaceSubType(
   return UnitType.AEROSPACE;
 }
 
-export const generateAerospaceId = (): string => generateUUID();
-
 export {
   aerospaceEngineRatingForDesign,
   aerospaceEngineTypeForEngine,
@@ -491,7 +489,7 @@ export {
 export function createDefaultAerospaceState(
   options: CreateAerospaceOptions,
 ): AerospaceState {
-  const id = options.id ?? generateAerospaceId();
+  const id = options.id ?? generateUUID();
   const now = Date.now();
   const isConventional = options.isConventional ?? false;
   const isSmallCraft = options.isSmallCraft ?? false;
