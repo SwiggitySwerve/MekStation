@@ -94,6 +94,7 @@
  * is consistent with the `turnoverProcessor` pattern.
  */
 
+import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { RandomEventCategory } from '@/types/campaign/events/randomEventTypes';
 import { Money } from '@/types/campaign/Money';
 
@@ -145,6 +146,36 @@ const NEWS_EVENTS: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * The day's costs with the bills the finance steps tell one by one
+ * (`transaction` events): role-based pay and its maintenance, overhead, food,
+ * taxes, rent and peacetime costs. A bill that could not be paid has no amount.
+ */
+function withBills(
+  costs: DailyCostBreakdown,
+  events: readonly IDayEvent[],
+): DailyCostBreakdown {
+  let { salaries, maintenance, loanRepayment, total } = costs;
+  const otherBills: { type: TransactionType; amount: Money }[] = [];
+  for (const { type: event, data } of events) {
+    if (event !== 'transaction') continue;
+    const { transactionType: type, amount: paid } = asEventDataShape<{
+      readonly transactionType: TransactionType;
+      readonly amount?: number;
+    }>(data);
+    if (!paid) continue;
+    const amount = new Money(paid);
+    total = total.add(amount);
+    if (type === TransactionType.Salary) salaries = salaries.add(amount);
+    else if (type === TransactionType.Maintenance)
+      maintenance = maintenance.add(amount);
+    else if (type === TransactionType.LoanPayment)
+      loanRepayment = loanRepayment.add(amount);
+    else otherBills.push({ type, amount });
+  }
+  return { ...costs, salaries, maintenance, loanRepayment, total, otherBills };
+}
+
+/**
  * Convert a completed registry day into the legacy `DayReport`
  * shape consumed by the campaign store and UI panels. Filters the typed
  * event stream into the per-category arrays the report exposes. A failed
@@ -167,16 +198,19 @@ export function convertToLegacyDayReport(
   const costEvent = result.events.find(
     (e: IDayEvent) => e.type === 'daily_costs',
   );
-  const costs: DailyCostBreakdown = costEvent?.data
-    ? asEventDataShape<DailyCostBreakdown>(costEvent.data)
-    : {
-        salaries: Money.ZERO,
-        maintenance: Money.ZERO,
-        loanRepayment: Money.ZERO,
-        total: Money.ZERO,
-        personnelCount: 0,
-        unitCount: 0,
-      };
+  const costs = withBills(
+    costEvent?.data
+      ? asEventDataShape<DailyCostBreakdown>(costEvent.data)
+      : {
+          salaries: Money.ZERO,
+          maintenance: Money.ZERO,
+          loanRepayment: Money.ZERO,
+          total: Money.ZERO,
+          personnelCount: 0,
+          unitCount: 0,
+        },
+    result.events,
+  );
 
   const turnoverDepartures: TurnoverDepartureEvent[] = result.events
     .filter((e: IDayEvent) => e.type === 'turnover_departure')

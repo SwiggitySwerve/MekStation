@@ -367,7 +367,8 @@ export function unitStateToToken(
     isActiveTarget: flags.isActiveTarget ?? false,
     isSecondaryTarget: flags.isSecondaryTarget ?? false,
     attackInfeasibleReason: flags.attackInfeasibleReason,
-    isDestroyed: state.destroyed,
+    // A unit whose pilot ejected is out of the battle; nothing may aim at it.
+    isDestroyed: state.destroyed || state.hasEjected === true,
     ...(flags.isActiveUnit ? { isActiveUnit: true } : {}),
     // Posture is visible information; a hidden contact keeps none.
     ...(state.prone && !isHidden ? { isProne: true } : {}),
