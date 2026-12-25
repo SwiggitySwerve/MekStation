@@ -472,13 +472,14 @@ test('a guest learns of a hidden enemy only when the game master reveals it', as
       await expect(token(guest, other.unitId)).toHaveCount(0);
     await both(guest, 'revealed');
 
-    // A host who deploys nothing may also correct a value.
+    // A host who deploys nothing may also correct a value. The ally is a 'Mech;
+    // the enemy can be a vehicle, which has no heat.
     const form = host.getByTestId('networked-gm-correction');
     if (!(await form.isVisible()))
       await host.getByRole('button', { name: /Reveal or Correct/ }).click();
     await form.getByText('Correct a Value').click();
     await form.getByLabel('Correction').selectOption({ label: 'Heat or Ammo' });
-    await form.getByLabel('Unit', { exact: true }).selectOption(unitId);
+    await form.getByLabel('Unit', { exact: true }).selectOption(ally);
     await form.getByLabel('Heat', { exact: true }).fill('3');
     await form.getByTestId('gm-correction-apply').click();
     await expect(form.getByTestId('gm-correction-status')).toHaveText(
