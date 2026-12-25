@@ -20,7 +20,7 @@ import { hex6ToRotationDeg } from '@/lib/battle-session/facingRules';
 
 import type { ITokenSharedProps } from './tokenTypes';
 
-import { FrontMarker, tokenFrontPoints } from './FrontMarker';
+import { FrontMarker, TorsoMarker, tokenFrontPoints } from './FrontMarker';
 import {
   DestroyedCrossOverlay,
   TOKEN_BODY_STROKE_WIDTH,
@@ -131,6 +131,9 @@ export const ProtoMechToken = React.memo(function ProtoMechToken({
           points={tokenFrontPoints(HEX_SIZE * 0.8, PROTO_TOKEN_RADIUS)}
           degrees={headingDeg}
         />
+      )}
+      {!isDestroyed && token.secondaryFacing !== undefined && (
+        <TorsoMarker tip={HEX_SIZE * 0.8} facing={token.secondaryFacing} />
       )}
 
       {/* Main gun symbol — small circle overlay at bottom-right of token */}

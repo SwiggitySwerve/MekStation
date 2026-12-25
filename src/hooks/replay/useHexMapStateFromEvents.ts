@@ -36,7 +36,10 @@ import type {
   IUnitToken,
 } from '@/types/gameplay';
 
-import { vehicleTurretFacings } from '@/lib/battle-session/unitStateToToken';
+import {
+  turnedTorsoFacing,
+  vehicleTurretFacings,
+} from '@/lib/battle-session/unitStateToToken';
 import { readBattleOpening } from '@/lib/events/replay/RecordedBattleOpening';
 import {
   GameEventType,
@@ -487,27 +490,37 @@ function applyCriticalHitResolvedEvent(
 }
 
 /**
- * Turrets come from the engine's own fold: what turns them, locks them and
- * brings them back is not repeated here. Only a log with a vehicle pays for it.
+ * Turrets and torsos come from the engine's own fold: what turns them, locks
+ * them and brings them back is not repeated here. Only a log with a vehicle or
+ * a turned unit pays for it.
  */
-function applyVehicleTurrets(
+function applyTurretsAndTorsos(
   events: readonly IGameEvent[],
   currentSequence: number,
   { accumulators }: ReplayProjectionContext,
 ): void {
-  const vehicles = Array.from(accumulators.values()).filter(
-    (acc) => acc.turrets !== undefined,
-  );
-  if (vehicles.length === 0) return;
-  const { units } = deriveState(
-    events[0].gameId,
-    events.filter((event) => event.sequence <= currentSequence),
-  );
-  for (const acc of vehicles) {
-    const unit = units[acc.unitId];
-    if (unit) acc.turrets = vehicleTurretFacings(unit);
+  const units = Array.from(accumulators.values());
+  const shown = events.filter((event) => event.sequence <= currentSequence);
+  if (
+    !units.some((acc) => acc.turrets !== undefined) &&
+    !shown.some((event) => TORSO_EVENTS.has(event.type))
+  ) {
+    return;
+  }
+  const state = deriveState(events[0].gameId, shown);
+  for (const acc of units) {
+    const unit = state.units[acc.unitId];
+    if (!unit) continue;
+    if (acc.turrets) acc.turrets = vehicleTurretFacings(unit);
+    else acc.torso = turnedTorsoFacing(acc.unitId, unit, unit.unitType);
   }
 }
+
+/** Only these turn a torso. */
+const TORSO_EVENTS: ReadonlySet<GameEventType> = new Set([
+  GameEventType.FacingChanged,
+  GameEventType.GmCorrectionApplied,
+]);
 
 const OBJECTIVE_EVENTS: ReadonlySet<GameEventType> = new Set([
   GameEventType.GameCreated,
@@ -552,7 +565,7 @@ function deriveTokens(
     if (event.sequence > currentSequence) break;
     applyReplayEvent(event, context);
   }
-  applyVehicleTurrets(events, currentSequence, context);
+  applyTurretsAndTorsos(events, currentSequence, context);
 
   return {
     tokens: Array.from(context.accumulators.values()).map(accumulatorToToken),

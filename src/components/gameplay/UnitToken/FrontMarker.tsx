@@ -4,6 +4,10 @@
  */
 import React from 'react';
 
+import type { Facing } from '@/types/gameplay';
+
+import { hex6ToRotationDeg } from '@/lib/battle-session/facingRules';
+
 const HALO = '#f8fafc';
 const OUTLINE = '#05090c';
 
@@ -50,6 +54,40 @@ export function FrontMarker({
         pointerEvents="none"
         aria-hidden="true"
       />
+    </g>
+  );
+}
+
+/**
+ * Where a turned torso points: an open arrowhead in the front marker's own
+ * white and dark, so the solid dart stays the legs and the open one the torso.
+ */
+export function TorsoMarker({
+  tip,
+  facing,
+}: {
+  readonly tip: number;
+  readonly facing: Facing;
+}): React.ReactElement {
+  const points = `-10,${9 - tip} 0,${-tip} 10,${9 - tip}`;
+  return (
+    <g
+      transform={`rotate(${hex6ToRotationDeg(facing)})`}
+      pointerEvents="none"
+      aria-hidden="true"
+    >
+      {([OUTLINE, HALO] as const).map((stroke) => (
+        <polyline
+          key={stroke}
+          data-testid={stroke === HALO ? 'torso-marker' : undefined}
+          points={points}
+          fill="none"
+          stroke={stroke}
+          strokeWidth={stroke === HALO ? 4 : 8}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      ))}
     </g>
   );
 }

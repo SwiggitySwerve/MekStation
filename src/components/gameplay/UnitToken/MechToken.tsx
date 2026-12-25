@@ -34,7 +34,7 @@ import type { ITokenSharedProps } from './tokenTypes';
 
 import motion from '../effects/boardMotion.module.css';
 import { MotionClip } from '../effects/MotionClip';
-import { FrontMarker, tokenFrontPoints } from './FrontMarker';
+import { FrontMarker, TorsoMarker, tokenFrontPoints } from './FrontMarker';
 import {
   ACTIVE_TARGET_RING_COLOR,
   DestroyedCrossOverlay,
@@ -193,6 +193,10 @@ export const MechToken = React.memo(function MechToken({
         <>
           {/* Main silhouette (+ selection ring + colorblind shape overlay). */}
           <MechSprite token={token} isSelected={token.isSelected} />
+          {/* On the sprite and inside the pips, so it hides no armour. */}
+          {!isDestroyed && token.secondaryFacing !== undefined && (
+            <TorsoMarker tip={HEX_SIZE * 0.62} facing={token.secondaryFacing} />
+          )}
           {renderDesignation(token.designation)}
         </>
       )}
