@@ -163,7 +163,7 @@ describe('gmTacticalInterventionSurface', () => {
 
     expect(preview.status).toBe('ready');
     expect(preview.publicEffect?.summary).toContain('phase');
-    expect(preview.privateMetadata?.reason).toContain('phase correction');
+    expect(preview.privateMetadata?.reason).toContain('game master correction');
 
     act(() => {
       const approval = surface!.approve?.(preview);

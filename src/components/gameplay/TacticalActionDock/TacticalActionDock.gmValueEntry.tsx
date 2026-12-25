@@ -13,6 +13,7 @@ import { ammoBinLabel } from '@/lib/campaign/repair/partDisplayName';
 import { Facing, GameSide } from '@/types/gameplay';
 import { battleSides } from '@/utils/gameplay/battleSides';
 import {
+  closedToGmCorrections,
   correctableAmmoBins,
   tracksHeat,
 } from '@/utils/gameplay/gmCorrectionRules';
@@ -39,6 +40,8 @@ interface GmValueEntryProps {
     >;
   };
   readonly session: IGameSession;
+  /** Each order carries one value, as in a hosted battle. */
+  readonly oneAtATime?: boolean;
   readonly onChange: OnChange;
 }
 
@@ -66,33 +69,47 @@ function sideOptions(session: IGameSession) {
 }
 
 /**
- * Heat, and the rounds of one of the bins a correction can reach. One event
- * sets one of them, so an edit puts the other field back to what is so.
+ * Heat, and the rounds of one of the bins a correction can reach. A field not
+ * edited shows what is so. When only one value can go at a time, an edit
+ * forgets the other.
  */
 function HeatAmmoEntry({
   session,
   unit,
+  oneAtATime,
   onChange,
-}: UnitEntryProps & BattleEntryProps): React.ReactElement | null {
+}: UnitEntryProps &
+  BattleEntryProps &
+  Pick<GmValueEntryProps, 'oneAtATime'>): React.ReactElement | null {
   const bins = correctableAmmoBins(session, unit.id);
-  const at = (binId: string) => {
-    const bin = bins.find((entry) => entry.binId === binId) ?? bins[0];
-    return {
-      heat: String(unit.heat),
-      binId: bin?.binId ?? '',
-      rounds: String(bin?.remainingRounds ?? ''),
-    };
-  };
-  const [fields, setFields] = useState(() => at(''));
-  const editRounds = (binId: string, rounds: string): void => {
-    setFields({ ...at(binId), rounds });
-    const bin = bins.find((entry) => entry.binId === binId);
-    if (bin)
-      onChange({
-        family: 'heat-ammo',
-        unitId: unit.id,
-        ammoState: { [binId]: { ...bin, remainingRounds: whole(rounds) } },
-      });
+  const [fields, setFields] = useState<{
+    readonly heat?: string;
+    readonly binId?: string;
+    readonly rounds?: string;
+  }>({});
+  const binOf = (binId?: string) =>
+    bins.find((entry) => entry.binId === binId) ?? bins[0];
+  const bin = binOf(fields.binId);
+  const roundsLeft = (binId?: string) =>
+    String(binOf(binId)?.remainingRounds ?? '');
+  const edit = (change: typeof fields): void => {
+    const next = oneAtATime
+      ? { binId: fields.binId, ...change }
+      : { ...fields, ...change };
+    setFields(next);
+    const { heat, rounds } = next;
+    const held = binOf(next.binId);
+    onChange({
+      family: 'heat-ammo',
+      unitId: unit.id,
+      ...(heat !== undefined && { heat: whole(heat) }),
+      ...(held &&
+        rounds !== undefined && {
+          ammoState: {
+            [held.binId]: { ...held, remainingRounds: whole(rounds) },
+          },
+        }),
+    });
   };
   // Two bins can share a name; the later ones are numbered.
   const names = bins.map(ammoBinLabel);
@@ -114,15 +131,8 @@ function HeatAmmoEntry({
           name="heat"
           label="Heat"
           min={0}
-          value={fields.heat}
-          onEdit={(heat) => {
-            setFields({ ...at(fields.binId), heat });
-            onChange({
-              family: 'heat-ammo',
-              unitId: unit.id,
-              heat: whole(heat),
-            });
-          }}
+          value={fields.heat ?? String(unit.heat)}
+          onEdit={(heat) => edit({ heat })}
         />
       )}
       {bins.length > 0 && (
@@ -130,17 +140,17 @@ function HeatAmmoEntry({
           <ChoiceField
             name="bin"
             label="Ammo Bin"
-            value={fields.binId}
+            value={bin?.binId ?? ''}
             options={options}
-            onEdit={(binId) => editRounds(binId, at(binId).rounds)}
+            onEdit={(binId) => edit({ binId, rounds: roundsLeft(binId) })}
           />
           <NumberField
             name="rounds"
             label="Rounds"
             min={0}
-            max={bins.find((bin) => bin.binId === fields.binId)?.maxRounds}
-            value={fields.rounds}
-            onEdit={(rounds) => editRounds(fields.binId, rounds)}
+            max={bin?.maxRounds}
+            value={fields.rounds ?? roundsLeft(fields.binId)}
+            onEdit={(rounds) => edit({ rounds })}
           />
         </>
       )}
@@ -361,8 +371,10 @@ function ObjectiveEntry({
 function entryFor({
   request: { commandId, ctx },
   session,
+  oneAtATime,
   onChange,
 }: GmValueEntryProps): React.ReactElement | null {
+  if (closedToGmCorrections(session)) return null;
   const unitId = ctx.selectedUnitId ?? ctx.activeUnitId;
   const unit = unitId ? session.currentState.units[unitId] : undefined;
   if (commandId === 'gm.set-initiative')
@@ -377,7 +389,12 @@ function entryFor({
   switch (commandId) {
     case 'gm.set-heat-ammo':
       return (
-        <HeatAmmoEntry session={session} unit={unit} onChange={onChange} />
+        <HeatAmmoEntry
+          session={session}
+          unit={unit}
+          oneAtATime={oneAtATime}
+          onChange={onChange}
+        />
       );
     case 'gm.set-position-facing':
       return <PositionEntry unit={unit} onChange={onChange} />;
@@ -392,7 +409,8 @@ function entryFor({
 
 /**
  * The fields of a GM correction, filled with the present values. Each edit
- * asks for a new preview. Commands without a value draw nothing.
+ * asks for a new preview. Commands without a value draw nothing, and so does a
+ * battle that takes no corrections.
  */
 export function GmValueEntry(
   props: GmValueEntryProps,

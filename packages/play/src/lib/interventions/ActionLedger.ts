@@ -1,45 +1,16 @@
 import type {
   GmActionLedgerRecordFromIntervention,
   IActionLedgerAppendInput,
-  IActionLedgerNormalActionInput,
   IActionLedgerRecord,
   IGmVisibleActionLedgerRecord,
   IInterventionLedgerRecord,
   IPlayerVisibleActionLedgerRecord,
-  NormalActionLedgerRecord,
 } from '@/types/interventions';
 
 export class ActionLedger {
   private readonly records: IActionLedgerRecord[] = [];
 
   private nextSequence = 1;
-
-  appendNormalAction<TPublic>(
-    input: IActionLedgerNormalActionInput<TPublic>,
-  ): NormalActionLedgerRecord<TPublic> {
-    const record = this.append({
-      ...input,
-      recordKind: 'normal',
-      actorRole: input.actorRole ?? 'player',
-      status: 'committed',
-    }) as NormalActionLedgerRecord<TPublic>;
-
-    return record;
-  }
-
-  appendSystemAction<TPublic>(
-    input: Omit<
-      IActionLedgerAppendInput<TPublic, undefined, undefined>,
-      'recordKind' | 'actorRole' | 'status'
-    >,
-  ): IActionLedgerRecord<TPublic, undefined, undefined> {
-    return this.append({
-      ...input,
-      recordKind: 'system',
-      actorRole: 'system',
-      status: 'committed',
-    });
-  }
 
   appendGmInterventionRecord<TPrivate, TPublic, TDomainPayload>(
     record: IInterventionLedgerRecord<TPrivate, TPublic, TDomainPayload>,
