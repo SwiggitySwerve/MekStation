@@ -1,3 +1,4 @@
+import { parseMountSourceSize } from '@/utils/equipment/equipmentSize';
 /**
  * Minimum crew, gunners and officers of small craft, DropShips, JumpShips,
  * WarShips and Space Stations, read from the source blocks (MegaMek 48fcb2f64).
@@ -8,7 +9,6 @@ import { itemAt } from '@/utils/indexed';
 import { isNativeMegaMekWeaponMount } from '../catalogWeight';
 import { getCapitalEquipmentBVFacts } from '../equipmentBV/catalogLoader';
 import { getEquipmentEntry } from '../equipmentBVResolver';
-import { getMountSourceSize } from '../vehicle/variableEquipmentMass';
 import { advanced, large, sourceMountLines, type Source } from './sourceWeight';
 
 // Smaller craft keep no minimum crew (TestSmallCraft.java:69,340-342).
@@ -16,7 +16,7 @@ const MINIMUM_CREW_THRESHOLD_TONS = 25;
 
 /** Crew for one mount beyond the class base (TestEntity.java:456-482). */
 function equipmentCrew(id: string, token: string): number {
-  const size = () => Math.trunc(getMountSourceSize(token)) || 0;
+  const size = () => Math.trunc(parseMountSourceSize(token)) || 0;
   switch (id) {
     case 'mobilefieldbase':
       return 5;

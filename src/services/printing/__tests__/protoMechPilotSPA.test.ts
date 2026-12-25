@@ -3,7 +3,7 @@ import type { IPilotAbilityRef } from '@/types/pilot';
 
 import { buildSPASection } from '@/services/printing/recordsheet/spaSection';
 import { RecordSheetService } from '@/services/printing/RecordSheetService';
-import { renderRecordSheetSVG } from '@/services/printing/svgRecordSheetRenderer/renderer';
+import { renderProtoMechSVG } from '@/services/printing/svgRecordSheetRenderer/protoMechRenderer';
 
 const unit: IProtoMechRecordSheetUnitInput = {
   id: 'roc-point',
@@ -37,7 +37,7 @@ describe('ProtoMech supplied pilot SPAs', () => {
     const data = service.extractData(unit, [specialist]);
     if (data.unitType !== 'protomech')
       throw new Error('Expected ProtoMech data');
-    const svg = renderRecordSheetSVG(data);
+    const svg = renderProtoMechSVG(data);
 
     expect(svg).toContain('Weapon Specialist (PPC)');
     expect(data.specialAbilities).toEqual([
@@ -58,8 +58,8 @@ describe('ProtoMech supplied pilot SPAs', () => {
 
     expect(empty).toEqual(legacy);
     expect(legacy.specialAbilities).toBeUndefined();
-    expect(renderRecordSheetSVG(empty)).toBe(renderRecordSheetSVG(legacy));
-    expect(renderRecordSheetSVG(legacy)).not.toContain('Weapon Specialist');
+    expect(renderProtoMechSVG(empty)).toBe(renderProtoMechSVG(legacy));
+    expect(renderProtoMechSVG(legacy)).not.toContain('Weapon Specialist');
   });
 });
 
