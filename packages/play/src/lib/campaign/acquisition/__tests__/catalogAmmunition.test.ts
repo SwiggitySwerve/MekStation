@@ -4,6 +4,7 @@ import type { IPartsInventoryItem } from '@/types/campaign/PartsInventory';
 
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
 import { CampaignType } from '@/types/campaign/CampaignType';
+import { ROUNDS_WITHOUT_RULE } from '@/utils/equipment/roundsWithoutRule';
 
 import { partIdFor } from '../../partIdentity';
 import {
@@ -53,6 +54,23 @@ it('lists catalog ammunition as rounds no bin owns yet', () => {
   // No bin carries a family entry or a capability label.
   expect(ids).not.toContain('ammo-stores-0-lrm-ammo');
   expect(ids.filter((id) => /-capable/.test(id))).toEqual([]);
+});
+
+it('sells no round whose rule is not built', () => {
+  const late = {
+    ...campaign({ useAcquisitionSystem: false }),
+    currentDate: new Date('3150-01-01T00:00:00.000Z'),
+  };
+  const ids = orderableParts(late).map(({ partId }) => partId);
+  expect(ids).toContain('ammo-stores-0-thumperammo');
+  expect(
+    Array.from(ROUNDS_WITHOUT_RULE).filter((id) =>
+      ids.includes(`ammo-stores-0-${id}`),
+    ),
+  ).toEqual([]);
+  expect(partOrderRefusal(late, 'ammo-stores-0-smoke-thumper-ammo')).toBe(
+    'Smoke Thumper Ammo cannot be used in battles yet.',
+  );
 });
 
 it('prices a round as the bin order does', () => {

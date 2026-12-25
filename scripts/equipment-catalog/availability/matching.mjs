@@ -84,7 +84,15 @@ const aliases = {
   'isarrowivclusterammo-registry': 'CLUSTER_MUNITION_MUTATOR',
   'isarrowivhomingammo-registry': 'HOMING_MUNITION_MUTATOR',
   'clarrowivhomingammo-registry': 'CLAN_HOMING_MUNITION_MUTATOR',
+  'arrow-iv-smoke-ammo': 'SMOKE_MUNITION_MUTATOR_FOR_ARROW',
+  'clan-arrow-iv-smoke-ammo': 'CLAN_SMOKE_MUNITION_MUTATOR_FOR_ARROW_IV',
 };
+for (const kind of ['smoke', 'cluster', 'flechette', 'copperhead', 'fascam'])
+  for (const gun of ['long-tom', 'sniper', 'thumper'])
+    aliases[`${kind}-${gun}-ammo`] =
+      `${kind.toUpperCase()}_ARTY_MUNITION_MUTATOR`;
+for (const size of [1, 2, 4, 8])
+  aliases[`is-ammo-sg-mortar-${size}`] = 'SEMI_GUIDED_MORTAR_MUNITION_MUTATOR';
 
 /**
  * Special rounds have no factory of their own: a mutator makes each from the
