@@ -135,19 +135,10 @@ function makeOptions(
 // =============================================================================
 
 describe('awardScenarioXP', () => {
-  it('should award scenario XP to NPC entries (pilot === null) — campaign XP is roster-side', () => {
-    const entry = makeEntry();
-    const options = makeOptions({ scenarioXP: 2 });
-    const event = awardScenarioXP(entry, null, options);
-    expect(event).not.toBeNull();
-    expect(event?.amount).toBe(2);
-  });
-
   it('should return event with scenarioXP amount from options', () => {
     const entry = makeEntry();
-    const pilot = makePilot();
     const options = makeOptions({ scenarioXP: 2 });
-    const event = awardScenarioXP(entry, pilot, options);
+    const event = awardScenarioXP(entry, options);
     expect(event).not.toBeNull();
     expect(event?.personId).toBe('pilot-001');
     expect(event?.source).toBe('scenario');
@@ -157,9 +148,8 @@ describe('awardScenarioXP', () => {
 
   it('should default to 1 if scenarioXP not set', () => {
     const entry = makeEntry();
-    const pilot = makePilot();
     const options = makeOptions({ scenarioXP: undefined });
-    const event = awardScenarioXP(entry, pilot, options);
+    const event = awardScenarioXP(entry, options);
     expect(event?.amount).toBe(1);
   });
 });
@@ -169,27 +159,17 @@ describe('awardScenarioXP', () => {
 // =============================================================================
 
 describe('awardKillXP', () => {
-  it('should award kill XP to NPC entries (pilot === null) — campaign kills are roster-side', () => {
-    const entry = makeEntry();
-    const options = makeOptions({ killsForXP: 2, killXPAward: 1 });
-    const event = awardKillXP(entry, null, 5, options);
-    expect(event).not.toBeNull();
-    expect(event?.amount).toBe(2);
-  });
-
   it('should return null if killCount < threshold', () => {
     const entry = makeEntry();
-    const pilot = makePilot();
     const options = makeOptions({ killsForXP: 2, killXPAward: 1 });
-    expect(awardKillXP(entry, pilot, 1, options)).toBeNull();
+    expect(awardKillXP(entry, 1, options)).toBeNull();
   });
 
   it('should award floor(kills/threshold)*award at threshold', () => {
     const entry = makeEntry();
-    const pilot = makePilot();
     // threshold=2, award=1, kills=2 → floor(2/2)*1 = 1
     const options = makeOptions({ killsForXP: 2, killXPAward: 1 });
-    const event = awardKillXP(entry, pilot, 2, options);
+    const event = awardKillXP(entry, 2, options);
     expect(event?.amount).toBe(1);
     expect(event?.source).toBe('kill');
     expect(event?.description).toBe('2 kills');
@@ -197,28 +177,25 @@ describe('awardKillXP', () => {
 
   it('should calculate floor correctly: kills=5, threshold=2, award=1 → 2', () => {
     const entry = makeEntry();
-    const pilot = makePilot();
     const options = makeOptions({ killsForXP: 2, killXPAward: 1 });
-    const event = awardKillXP(entry, pilot, 5, options);
+    const event = awardKillXP(entry, 5, options);
     expect(event?.amount).toBe(2); // floor(5/2)*1 = 2
   });
 
   it('should scale with killXPAward: kills=4, threshold=2, award=3 → 6', () => {
     const entry = makeEntry();
-    const pilot = makePilot();
     const options = makeOptions({ killsForXP: 2, killXPAward: 3 });
-    const event = awardKillXP(entry, pilot, 4, options);
+    const event = awardKillXP(entry, 4, options);
     expect(event?.amount).toBe(6); // floor(4/2)*3 = 6
   });
 
   it('should default threshold=1 and award=1 if not set', () => {
     const entry = makeEntry();
-    const pilot = makePilot();
     const options = makeOptions({
       killsForXP: undefined,
       killXPAward: undefined,
     });
-    const event = awardKillXP(entry, pilot, 3, options);
+    const event = awardKillXP(entry, 3, options);
     expect(event?.amount).toBe(3); // floor(3/1)*1 = 3
   });
 });

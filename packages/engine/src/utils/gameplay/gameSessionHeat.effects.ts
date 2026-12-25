@@ -6,7 +6,6 @@ import {
 } from '@/constants/heat';
 import {
   GamePhase,
-  type IAmmoSlotState,
   type IGameEvent,
   type IGameSession,
 } from '@/types/gameplay';
@@ -18,6 +17,7 @@ import type {
   HeatPhaseUnitState,
 } from './gameSessionHeat.types';
 
+import { selectHeatExplosionBin } from './ammoTracking/explosions';
 import { crewRoster, techOfficerHeatModifier } from './crewSeats';
 import {
   PILOT_DEATH_WOUND_THRESHOLD,
@@ -168,14 +168,6 @@ function appendShutdownCheckEvents(
     : appendReactorShutdownPsr(checkedSession, context);
 }
 
-function firstExplosiveAmmoBin(
-  ammoState: NonNullable<HeatPhaseUnitState['ammoState']>,
-): IAmmoSlotState | undefined {
-  return Object.values(ammoState).find(
-    (bin) => bin.remainingRounds > 0 && bin.isExplosive,
-  );
-}
-
 function appendHeatAmmoExplosionIfTriggered(
   session: IGameSession,
   context: HeatPhaseUnitContext,
@@ -197,7 +189,10 @@ function appendHeatAmmoExplosionIfTriggered(
     return session;
   }
 
-  const explosiveBin = firstExplosiveAmmoBin(unitAmmoState);
+  const explosiveBin = selectHeatExplosionBin(
+    Object.values(unitAmmoState),
+    (bin) => bin.damagePerRound ?? 0,
+  );
   if (!explosiveBin) {
     return session;
   }

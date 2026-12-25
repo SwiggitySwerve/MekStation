@@ -7,10 +7,7 @@
 
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
-import {
-  type UnitTypeRegistry,
-  getUnitTypeRegistry,
-} from '../../UnitTypeRegistry';
+import { getUnitTypeRegistry } from '../../UnitTypeRegistry';
 import {
   initializeUnitTypeHandlers,
   resetHandlerInitialization,
@@ -99,14 +96,14 @@ const EXPECTED_NATIVE_WEIGHT_BY_UNIT_TYPE: Partial<
 describe('Handler Integration', () => {
   beforeEach(() => {
     // Clear registry before each test
-    const registry = getUnitTypeRegistry() as UnitTypeRegistry;
+    const registry = getUnitTypeRegistry();
     registry.clear();
     resetHandlerInitialization();
   });
 
   afterEach(() => {
     // Clean up
-    const registry = getUnitTypeRegistry() as UnitTypeRegistry;
+    const registry = getUnitTypeRegistry();
     registry.clear();
     resetHandlerInitialization();
   });

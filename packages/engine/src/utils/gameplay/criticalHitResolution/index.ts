@@ -3,7 +3,7 @@ export {
   buildDefaultCriticalSlotManifest,
   buildCriticalSlotManifest,
 } from './manifest';
-export { applyCriticalHitEffect, getActuatorToHitModifier } from './effects';
+export { applyCriticalHitEffect } from './effects';
 export { resolveCriticalHits, checkTACTrigger, processTAC } from './resolver';
 
 export type {

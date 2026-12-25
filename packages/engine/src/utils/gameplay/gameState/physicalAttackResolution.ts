@@ -38,12 +38,11 @@ export function applyPhysicalAttackResolved(
   let units: IGameState['units'] = state.units;
 
   if (payload.hit) {
-    // Sequenced battles and the automatic runner record damage on the location
-    // events that go with this summary. Older battles also charged the summary,
-    // which their replays retain.
+    // The location events that go with this summary already count the damage.
+    // Older battles also charged the summary, which their replays retain.
     units = applyPhysicalHitPayload(
       units,
-      state.sequencedTurns || state.directResolution
+      state.sequencedTurns || state.directResolution || state.meleeDamageOnce
         ? { ...payload, damage: 0 }
         : payload,
     );

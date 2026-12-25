@@ -14,7 +14,6 @@ import { coordToKey } from '@/utils/gameplay/hexMath';
 import {
   calculateLOS,
   parseTerrainFeatures,
-  getBlockingTerrain,
 } from '@/utils/gameplay/lineOfSight';
 
 function createHex(
@@ -1204,34 +1203,6 @@ describe('lineOfSight', () => {
       expect(result.blockedBy).toBeUndefined();
       expect(result.blockingTerrain).toBeUndefined();
       expect(result).not.toHaveProperty('blockingUnit');
-    });
-  });
-
-  describe('getBlockingTerrain()', () => {
-    it('should return undefined for clear terrain', () => {
-      const grid = createGrid([createHex(0, 0, TerrainType.Clear, 0)]);
-      expect(getBlockingTerrain({ q: 0, r: 0 }, grid)).toBeUndefined();
-    });
-
-    it('should return terrain type for direct blocking terrain', () => {
-      const grid = createGrid([createHex(0, 0, TerrainType.Building, 0)]);
-      expect(getBlockingTerrain({ q: 0, r: 0 }, grid)).toBe(
-        TerrainType.Building,
-      );
-    });
-
-    it('should return undefined for cumulative-density terrain without line context', () => {
-      const grid = createGrid([
-        createHex(0, 0, TerrainType.LightWoods, 0),
-        createHex(1, 0, TerrainType.HeavyWoods, 0),
-      ]);
-      expect(getBlockingTerrain({ q: 0, r: 0 }, grid)).toBeUndefined();
-      expect(getBlockingTerrain({ q: 1, r: 0 }, grid)).toBeUndefined();
-    });
-
-    it('should return undefined for missing hex', () => {
-      const grid = createGrid([]);
-      expect(getBlockingTerrain({ q: 99, r: 99 }, grid)).toBeUndefined();
     });
   });
 });

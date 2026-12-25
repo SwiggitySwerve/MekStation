@@ -160,31 +160,6 @@ export function getNearestClusterSize(size: number): ClusterSize {
 }
 
 /**
- * Validation lookup (`DamageSystem.getClusterHits`): a roll outside the table
- * yields 0. A tabulated size reads its own column; otherwise the column is the
- * largest one not above `missileCount` and not above the cap, or the smallest
- * column when every column is above it (including NaN).
- */
-export function lookupClusterHitsFloor(
-  roll: number,
-  missileCount: number,
-): number {
-  const row = CLUSTER_HIT_TABLE[roll];
-  if (!row) return 0;
-
-  const exactSize = exactClusterSize(missileCount);
-  if (exactSize !== undefined) return row[exactSize] ?? 0;
-
-  let column: ClusterSize = CLUSTER_SIZES[0];
-  for (const candidate of CLUSTER_SIZES) {
-    if (candidate > UNTABULATED_COLUMN_CAP) break;
-    if (candidate <= missileCount) column = candidate;
-    else break;
-  }
-  return row[column] ?? 0;
-}
-
-/**
  * Gameplay lookup: rolls outside 2-12 clamp to the nearest end, and the column
  * comes from `getNearestClusterSize`.
  */

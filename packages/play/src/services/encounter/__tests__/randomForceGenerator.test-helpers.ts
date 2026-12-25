@@ -212,52 +212,6 @@ describe('generateRandomForce — chassis cap', () => {
       }
     }
   });
-
-  it('respects explicit duplicateChassisCap override', () => {
-    // Build catalog with 6 distinct chassis (5 units each) so cap=1 still
-    // allows a full force of 6 to be assembled without running out of candidates.
-    const catalog: IUnitIndexEntry[] = [];
-    const chassisNames = [
-      'Atlas',
-      'Marauder',
-      'Warhammer',
-      'Griffin',
-      'Hunchback',
-      'Wolverine',
-    ];
-    for (let i = 0; i < chassisNames.length; i++) {
-      for (let j = 0; j < 5; j++) {
-        catalog.push(
-          makeUnit(`${chassisNames[i]}-${j}`, chassisNames[i], 800 + j * 50),
-        );
-      }
-    }
-
-    const force = generateRandomForce(
-      baseOpts({
-        bvBudget: 6_000,
-        bvTolerance: 0.5,
-        count: 6,
-        duplicateChassisCap: 1,
-        random: new SeededRandom(9999),
-        catalog,
-      }),
-    );
-
-    // With cap=1, each chassis should appear at most once
-    const chassisCounts: Map<string, number> = new Map();
-    for (const a of force.assignments) {
-      const entry = catalog.find((e) => e.id === a.unitId);
-      if (entry)
-        chassisCounts.set(
-          entry.chassis,
-          (chassisCounts.get(entry.chassis) ?? 0) + 1,
-        );
-    }
-    for (const count_ of Array.from(chassisCounts.values())) {
-      expect(count_).toBeLessThanOrEqual(1);
-    }
-  });
 });
 
 // =============================================================================
@@ -511,7 +465,7 @@ describe('generateRandomForce — default bvTolerance is ±5%', () => {
 //
 // Per `polish-wave-6.2-gaps` (gap #11, closes PT-010): when the requested
 // `count` cannot satisfy the BV budget, the generator retries once at
-// `count + 1` before re-throwing. Opt out via `exactUnitCount: true`.
+// `count + 1` before re-throwing.
 // Reproduces the scenario from playtest/ISSUES.md PT-010:
 // 10 000 BV / count=2 — the catalog tops out at ~4500 per unit, so count=2
 // can't reach 9500 (lower bound) but count=3 can hit ~10 000 with three
@@ -542,21 +496,6 @@ describe('generateRandomForce — PT-010 unitCount retry', () => {
 
     // Retry kicked in: caller asked for 2, generator returned 3 (count+1).
     expect(force.assignments).toHaveLength(3);
-  });
-
-  it("exactUnitCount: true still throws when count=2 can't hit 10k BV", () => {
-    expect(() =>
-      generateRandomForce(
-        baseOpts({
-          bvBudget: 10_000,
-          bvTolerance: 0.05,
-          count: 2,
-          catalog: buildPT010Catalog(),
-          random: new SeededRandom(2026),
-          exactUnitCount: true,
-        }),
-      ),
-    ).toThrow(BudgetUnsatisfiableError);
   });
 
   it('re-throws when even count+1 cannot satisfy the budget', () => {

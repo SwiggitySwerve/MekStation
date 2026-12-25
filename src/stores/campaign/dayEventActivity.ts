@@ -10,6 +10,7 @@ import type {
   IActivityAbout,
 } from '@/types/campaign/ActivityLog';
 
+import { INSTALLMENT_PAYMENT } from '@/lib/campaign/contracts/contractPaymentIds';
 import { formatCBills } from '@/types/campaign/Money';
 
 import type { CampaignStore } from './useCampaignStore.types';
@@ -141,7 +142,7 @@ export function dayEventCauses(
   return ({ type, data }) => {
     if (type === 'contract_payment') return fulfilled.get(data?.contractId);
     if (typeof data?.paymentId === 'string') {
-      const installment = data.paymentId.split('tx-contract-installment-')[1];
+      const installment = data.paymentId.split(INSTALLMENT_PAYMENT)[1];
       return installment
         ? installmentEntryId(campaignId, installment)
         : ended.get(data.contractId);

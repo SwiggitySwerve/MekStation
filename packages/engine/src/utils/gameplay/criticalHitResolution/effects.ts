@@ -89,5 +89,3 @@ export function applyCriticalHitEffect(
       : {}),
   };
 }
-
-export { getActuatorToHitModifier } from './actuatorEffects';

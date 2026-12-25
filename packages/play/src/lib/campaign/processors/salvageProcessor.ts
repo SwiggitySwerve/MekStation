@@ -64,10 +64,6 @@ import { wreckFacts } from '../salvage/wreckDesigns';
  * shapes on the same campaign object without conflict.
  */
 export interface ISalvageCampaignExtensions {
-  /** Per-battle salvage allocations, keyed by matchId. */
-  readonly salvageAllocations?: Readonly<Record<string, ISalvageAllocation>>;
-  /** Per-battle salvage reports (UI-facing), keyed by matchId. */
-  readonly salvageReports?: Readonly<Record<string, ISalvageReport>>;
   /** Set of matchIds the salvage processor has already touched. */
   readonly salvageReportedBattleIds?: readonly string[];
 }

@@ -13,16 +13,9 @@ import type {
 } from './types';
 
 import {
-  SHOULDER_TO_HIT_MODIFIER,
-  UPPER_ARM_TO_HIT_MODIFIER,
-  LOWER_ARM_TO_HIT_MODIFIER,
-  HAND_TO_HIT_MODIFIER,
   HIP_PSR_MODIFIER,
-  UPPER_LEG_TO_HIT_MODIFIER,
-  LOWER_LEG_TO_HIT_MODIFIER,
   FOOT_PSR_MODIFIER,
   LEG_ACTUATOR_PSR_MODIFIER,
-  FOOT_TO_HIT_MODIFIER,
 } from './constants';
 
 const COMBAT_LOCATIONS = new Set<string>([
@@ -39,17 +32,6 @@ const COMBAT_LOCATIONS = new Set<string>([
   'right_leg',
   'center_leg',
 ]);
-
-const ACTUATOR_TO_HIT_MODIFIERS: Readonly<Record<ActuatorType, number>> = {
-  [ActuatorType.SHOULDER]: SHOULDER_TO_HIT_MODIFIER,
-  [ActuatorType.UPPER_ARM]: UPPER_ARM_TO_HIT_MODIFIER,
-  [ActuatorType.LOWER_ARM]: LOWER_ARM_TO_HIT_MODIFIER,
-  [ActuatorType.HAND]: HAND_TO_HIT_MODIFIER,
-  [ActuatorType.HIP]: 0,
-  [ActuatorType.UPPER_LEG]: UPPER_LEG_TO_HIT_MODIFIER,
-  [ActuatorType.LOWER_LEG]: LOWER_LEG_TO_HIT_MODIFIER,
-  [ActuatorType.FOOT]: FOOT_TO_HIT_MODIFIER,
-};
 
 export function applyActuatorHit(
   slot: ICriticalSlotEntry,
@@ -139,8 +121,4 @@ export function applyActuatorHit(
  */
 export function asCombatLocation(location: string): CombatLocation | null {
   return COMBAT_LOCATIONS.has(location) ? (location as CombatLocation) : null;
-}
-
-export function getActuatorToHitModifier(actuatorType: ActuatorType): number {
-  return ACTUATOR_TO_HIT_MODIFIERS[actuatorType];
 }

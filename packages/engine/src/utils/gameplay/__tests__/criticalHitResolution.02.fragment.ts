@@ -4,7 +4,6 @@ import {
   DEFAULT_COMPONENT_DAMAGE,
   buildDefaultCriticalSlotManifest,
   applyCriticalHitEffect,
-  getActuatorToHitModifier,
 } from './criticalHitResolution.test-helpers';
 
 describe('cockpit critical effects', () => {
@@ -60,7 +59,7 @@ describe('actuator critical effects', () => {
   const manifest = buildDefaultCriticalSlotManifest();
 
   describe('arm actuators', () => {
-    it('shoulder: +4 to-hit', () => {
+    it('shoulder: records the hit', () => {
       const shoulderSlot = manifest.left_arm[0];
       const result = applyCriticalHitEffect(
         shoulderSlot,
@@ -73,10 +72,9 @@ describe('actuator critical effects', () => {
       expect(
         result.updatedComponentDamage.actuators[ActuatorType.SHOULDER],
       ).toBe(true);
-      expect(getActuatorToHitModifier(ActuatorType.SHOULDER)).toBe(4);
     });
 
-    it('upper arm: +1 to-hit', () => {
+    it('upper arm: records the hit', () => {
       const upperArmSlot = manifest.left_arm[1];
       const result = applyCriticalHitEffect(
         upperArmSlot,
@@ -88,10 +86,9 @@ describe('actuator critical effects', () => {
       expect(
         result.updatedComponentDamage.actuators[ActuatorType.UPPER_ARM],
       ).toBe(true);
-      expect(getActuatorToHitModifier(ActuatorType.UPPER_ARM)).toBe(1);
     });
 
-    it('lower arm: +1 to-hit', () => {
+    it('lower arm: records the hit', () => {
       const lowerArmSlot = manifest.left_arm[2];
       const result = applyCriticalHitEffect(
         lowerArmSlot,
@@ -103,10 +100,9 @@ describe('actuator critical effects', () => {
       expect(
         result.updatedComponentDamage.actuators[ActuatorType.LOWER_ARM],
       ).toBe(true);
-      expect(getActuatorToHitModifier(ActuatorType.LOWER_ARM)).toBe(1);
     });
 
-    it('hand: +1 to-hit', () => {
+    it('hand: records the hit', () => {
       const handSlot = manifest.left_arm[3];
       const result = applyCriticalHitEffect(
         handSlot,
@@ -118,7 +114,6 @@ describe('actuator critical effects', () => {
       expect(result.updatedComponentDamage.actuators[ActuatorType.HAND]).toBe(
         true,
       );
-      expect(getActuatorToHitModifier(ActuatorType.HAND)).toBe(1);
     });
   });
 
@@ -140,7 +135,7 @@ describe('actuator critical effects', () => {
       expect(psrEvent).toBeDefined();
     });
 
-    it('upper leg: +2 kick to-hit, triggers PSR', () => {
+    it('upper leg: records the hit, triggers PSR', () => {
       const upperLegSlot = manifest.left_leg[1];
       const result = applyCriticalHitEffect(
         upperLegSlot,
@@ -157,13 +152,12 @@ describe('actuator critical effects', () => {
           ActuatorType.UPPER_LEG
         ],
       ).toBe(true);
-      expect(getActuatorToHitModifier(ActuatorType.UPPER_LEG)).toBe(2);
 
       const psrEvent = result.events.find((e) => e.type === 'psr_triggered');
       expect(psrEvent).toBeDefined();
     });
 
-    it('lower leg: +2 kick to-hit, triggers PSR', () => {
+    it('lower leg: records the hit, triggers PSR', () => {
       const lowerLegSlot = manifest.left_leg[2];
       const result = applyCriticalHitEffect(
         lowerLegSlot,
@@ -175,13 +169,12 @@ describe('actuator critical effects', () => {
       expect(
         result.updatedComponentDamage.actuators[ActuatorType.LOWER_LEG],
       ).toBe(true);
-      expect(getActuatorToHitModifier(ActuatorType.LOWER_LEG)).toBe(2);
 
       const psrEvent = result.events.find((e) => e.type === 'psr_triggered');
       expect(psrEvent).toBeDefined();
     });
 
-    it('foot: +1 kick to-hit, +1 PSR terrain, triggers PSR', () => {
+    it('foot: records the hit, triggers PSR', () => {
       const footSlot = manifest.left_leg[3];
       const result = applyCriticalHitEffect(
         footSlot,
@@ -193,7 +186,6 @@ describe('actuator critical effects', () => {
       expect(result.updatedComponentDamage.actuators[ActuatorType.FOOT]).toBe(
         true,
       );
-      expect(getActuatorToHitModifier(ActuatorType.FOOT)).toBe(1);
 
       const psrEvent = result.events.find((e) => e.type === 'psr_triggered');
       expect(psrEvent).toBeDefined();

@@ -27,7 +27,6 @@ import {
   allUnitsLocked,
   applyEvent,
   checkVictoryConditions,
-  getUnitsAwaitingAction,
 } from '../gameStateReducer';
 
 function makeUnit(
@@ -109,9 +108,6 @@ describe('turn rotation lifecycle removal predicates', () => {
         .filter((unit) => getUnitOperability(unit).canAct)
         .map((unit) => unit.id),
     ).toEqual(['active']);
-    expect(getUnitsAwaitingAction(state).map((unit) => unit.id)).toEqual([
-      'active',
-    ]);
   });
 
   it('treats shutdown, retreated, and ejected units as no longer blocking all-units-locked checks', () => {
@@ -212,7 +208,6 @@ describe('turn rotation lifecycle removal predicates', () => {
     expect(unit.structure).toEqual({ center_torso: 11 });
     expect(unit.lockState).toBe(LockState.Resolved);
     expect(getUnitOperability(unit).canAct).toBe(false);
-    expect(getUnitsAwaitingAction(next)).toEqual([next.units.opponent]);
   });
 
   it('treats ejected units as non-survivors for terminal force checks', () => {

@@ -18,42 +18,6 @@ import { QUAD_CONFIGURATION } from './quadConfig';
 import { QUADVEE_CONFIGURATION } from './quadVeeConfig';
 import { TRIPOD_CONFIGURATION } from './tripodConfig';
 
-export interface MechConfigurationRegistry {
-  getConfiguration(type: MechConfiguration): IMechConfigurationDefinition;
-  getAllConfigurations(): IMechConfigurationDefinition[];
-  getLocationDefinitions(
-    type: MechConfiguration,
-  ): readonly ILocationDefinition[];
-  getLocationDefinition(
-    type: MechConfiguration,
-    location: MechLocation,
-  ): ILocationDefinition | undefined;
-  hasLocation(type: MechConfiguration, location: MechLocation): boolean;
-  getValidLocations(type: MechConfiguration): MechLocation[];
-  getDiagramComponentName(type: MechConfiguration): string;
-  isQuadConfiguration(type: MechConfiguration): boolean;
-  isTransformingConfiguration(type: MechConfiguration): boolean;
-  isLAMConfiguration(type: MechConfiguration): boolean;
-  getModes(type: MechConfiguration): readonly ILAMModeDefinition[] | undefined;
-  getModeDefinition(
-    type: MechConfiguration,
-    mode: LAMMode,
-  ): ILAMModeDefinition | undefined;
-  getFighterArmorMapping(
-    type: MechConfiguration,
-  ): Readonly<Record<MechLocation, MechLocation>> | undefined;
-  isQuadVeeConfiguration(type: MechConfiguration): boolean;
-  getQuadVeeModes(): readonly IQuadVeeModeDefinition[];
-  getQuadVeeModeDefinition(
-    mode: QuadVeeMode,
-  ): IQuadVeeModeDefinition | undefined;
-  getRequiredEquipment(
-    type: MechConfiguration,
-  ): readonly { equipmentId: string; locations: readonly MechLocation[] }[];
-  getProhibitedEquipment(type: MechConfiguration): readonly string[];
-  getMaxTonnage(type: MechConfiguration): number | undefined;
-}
-
 const configurations = new Map<MechConfiguration, IMechConfigurationDefinition>(
   [
     [MechConfiguration.BIPED, BIPED_CONFIGURATION],
@@ -84,51 +48,67 @@ function getModeDefinition(
   return modes?.find((m) => m.mode === mode);
 }
 
-export const configurationRegistry: MechConfigurationRegistry = {
+export const configurationRegistry = {
   getConfiguration,
 
-  getAllConfigurations: () => Array.from(configurations.values()),
+  getAllConfigurations: (): IMechConfigurationDefinition[] =>
+    Array.from(configurations.values()),
 
-  getLocationDefinitions: (type) => getConfiguration(type).locations,
+  getLocationDefinitions: (
+    type: MechConfiguration,
+  ): readonly ILocationDefinition[] => getConfiguration(type).locations,
 
-  getLocationDefinition: (type, location) =>
+  getLocationDefinition: (
+    type: MechConfiguration,
+    location: MechLocation,
+  ): ILocationDefinition | undefined =>
     getConfiguration(type).locations.find((loc) => loc.id === location),
 
-  hasLocation: (type, location) =>
+  hasLocation: (type: MechConfiguration, location: MechLocation): boolean =>
     getConfiguration(type).locations.some((loc) => loc.id === location),
 
-  getValidLocations: (type) =>
+  getValidLocations: (type: MechConfiguration): MechLocation[] =>
     getConfiguration(type).locations.map((loc) => loc.id),
 
-  getDiagramComponentName: (type) =>
+  getDiagramComponentName: (type: MechConfiguration): string =>
     getConfiguration(type).diagramComponentName,
 
-  isQuadConfiguration: (type) =>
+  isQuadConfiguration: (type: MechConfiguration): boolean =>
     type === MechConfiguration.QUAD || type === MechConfiguration.QUADVEE,
 
-  isTransformingConfiguration: (type) =>
+  isTransformingConfiguration: (type: MechConfiguration): boolean =>
     type === MechConfiguration.LAM || type === MechConfiguration.QUADVEE,
 
-  isLAMConfiguration: (type) => type === MechConfiguration.LAM,
+  isLAMConfiguration: (type: MechConfiguration): boolean =>
+    type === MechConfiguration.LAM,
 
   getModes,
 
   getModeDefinition,
 
-  getFighterArmorMapping: (type) =>
+  getFighterArmorMapping: (
+    type: MechConfiguration,
+  ): ILAMModeDefinition['armorLocationMapping'] =>
     getModeDefinition(type, LAMMode.FIGHTER)?.armorLocationMapping,
 
-  isQuadVeeConfiguration: (type) => type === MechConfiguration.QUADVEE,
+  isQuadVeeConfiguration: (type: MechConfiguration): boolean =>
+    type === MechConfiguration.QUADVEE,
 
-  getQuadVeeModes: () => QUADVEE_MODES,
+  getQuadVeeModes: (): readonly IQuadVeeModeDefinition[] => QUADVEE_MODES,
 
-  getQuadVeeModeDefinition: (mode) =>
+  getQuadVeeModeDefinition: (
+    mode: QuadVeeMode,
+  ): IQuadVeeModeDefinition | undefined =>
     QUADVEE_MODES.find((m) => m.mode === mode),
 
-  getRequiredEquipment: (type) =>
+  getRequiredEquipment: (
+    type: MechConfiguration,
+  ): NonNullable<IMechConfigurationDefinition['requiredEquipment']> =>
     getConfiguration(type).requiredEquipment ?? [],
 
-  getProhibitedEquipment: (type) => getConfiguration(type).prohibitedEquipment,
+  getProhibitedEquipment: (type: MechConfiguration): readonly string[] =>
+    getConfiguration(type).prohibitedEquipment,
 
-  getMaxTonnage: (type) => (type === MechConfiguration.LAM ? 55 : undefined),
+  getMaxTonnage: (type: MechConfiguration): number | undefined =>
+    type === MechConfiguration.LAM ? 55 : undefined,
 };

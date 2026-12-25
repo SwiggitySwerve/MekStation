@@ -144,17 +144,12 @@ describe('CampaignMatchHost single-writer serialization', () => {
 
     await Promise.all([
       host.applyHostIntent(spend(10, 'intent-door')),
-      host.creditSalvagePool(500, 'battle salvage'),
-      host.applyRosterUnitChange(
-        CAMPAIGN_ID,
-        'added',
-        {
-          unitId: 'unit-a',
-          designation: 'Atlas AS7-D',
-          status: 'operational',
-        },
-        'roster-door',
-      ),
+      host.creditSalvagePool(500),
+      host.applyRosterUnitChange(CAMPAIGN_ID, 'added', {
+        unitId: 'unit-a',
+        designation: 'Atlas AS7-D',
+        status: 'operational',
+      }),
     ]);
 
     const committed = await sequences(store);
