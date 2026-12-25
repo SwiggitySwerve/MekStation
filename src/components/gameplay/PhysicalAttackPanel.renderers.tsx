@@ -194,10 +194,6 @@ export function physicalAttackPreviewToggleId(
   return `physical-attack-preview-toggle-${physicalAttackOptionKey(option)}`;
 }
 
-function optionRowKey(option: IPhysicalAttackOption, index: number): string {
-  return `${option.attackType}-${option.limb ?? 'body'}-${index}`;
-}
-
 function optionReasonTooltip(option: IPhysicalAttackOption): string {
   return option.restrictionsFailed
     .map((reason) => REASON_COPY[reason])
@@ -314,7 +310,7 @@ function PhysicalAttackOptionRow({
 
   return (
     <li
-      key={optionRowKey(option, index)}
+      key={`${physicalAttackOptionKey(option)}-${index}`}
       tabIndex={isEligible ? 0 : -1}
       role="group"
       aria-label={optionAriaLabel(option, isEligible, reasonTooltip)}
@@ -400,7 +396,7 @@ export function PhysicalAttackOptionList({
     >
       {options.map((option, index) => (
         <PhysicalAttackOptionRow
-          key={optionRowKey(option, index)}
+          key={`${physicalAttackOptionKey(option)}-${index}`}
           option={option}
           index={index}
           onRowHover={onRowHover}

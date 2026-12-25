@@ -221,6 +221,53 @@ function createAmmoCookoffUnits(
 
 describe('resolveHeatPhase', () => {
   describe('heat-induced ammo explosions with CASE', () => {
+    // MegaMek 48fcb2f64 TWRulesHeat.java:110-150: one rack's damage decides,
+    // a tie goes to the bin with the most damage left.
+    it.each([
+      {
+        name: 'the rack that hits hardest',
+        other: { damagePerRound: 2, maxRounds: 200 },
+        exploded: 'rt-ac20-bin',
+      },
+      {
+        name: 'the fuller of two equal racks',
+        other: { damagePerRound: 20, maxRounds: 4 },
+        exploded: 'rt-ac20-bin',
+      },
+    ])('explodes $name, not the first bin', ({ other, exploded }) => {
+      const units = createAmmoCookoffUnits({ right_torso: 'case' }).map(
+        (unit) => ({
+          ...unit,
+          ammoConstruction: unit.ammoConstruction?.flatMap((bin) => [
+            {
+              ...bin,
+              binId: 'a-first-bin',
+              damagePerRound: other.damagePerRound,
+              maxRounds: other.maxRounds,
+            },
+            bin,
+          ]),
+        }),
+      );
+      let session = setupGameAtHeatPhaseWithUnits(units);
+      session = setUnitHeat(session, 'unit-2', 30);
+      let ammoCheckRolled = false;
+      session = resolveHeatPhase(session, () => {
+        const total = ammoCheckRolled ? 12 : 7;
+        ammoCheckRolled = true;
+        return createDiceRoller(total)();
+      });
+
+      const explosions = session.events.filter(
+        (event) => event.type === GameEventType.AmmoExplosion,
+      );
+      expect(
+        explosions.map(
+          (event) => (event.payload as IAmmoExplosionPayload).binId,
+        ),
+      ).toEqual([exploded]);
+    });
+
     it('routes protected cookoff damage through CASE cap without transfer or unit destruction', () => {
       let session = setupGameAtHeatPhaseWithUnits(
         createAmmoCookoffUnits({ right_torso: 'case' }),

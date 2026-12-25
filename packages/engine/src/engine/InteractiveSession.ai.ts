@@ -24,6 +24,7 @@ import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
 import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
 import { declareBombing } from '@/utils/gameplay/bombAttack';
 import { isHeldByChainWhip } from '@/utils/gameplay/chainWhipHold';
+import { choosesGhostTarget } from '@/utils/gameplay/electronicWarfare/ghostTargets';
 import {
   createRetreatTriggeredEvent,
   createUnitRetreatedEvent,
@@ -36,6 +37,7 @@ import {
 import {
   canActInPhysicalAttack,
   lockPhysicalAttack,
+  passPhaseActivation,
 } from '@/utils/gameplay/gameSessionCore';
 import { declareHexAttack } from '@/utils/gameplay/hexAttack';
 import { isSmallUnit } from '@/utils/gameplay/infantry/identity';
@@ -108,6 +110,13 @@ export function runInteractiveSessionAITurn(
 
   if (phase === GamePhase.Movement) {
     runInteractiveSessionMovementAI(context, sortedEntries);
+    return;
+  }
+
+  // As in MegaMek, the computer makes no ghost targets.
+  if (active && choosesGhostTarget(session, active)) {
+    if (sortedEntries.some(([, , side]) => side === context.side))
+      context.setSession(passPhaseActivation(session, active));
     return;
   }
 

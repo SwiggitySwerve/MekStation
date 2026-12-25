@@ -1,8 +1,6 @@
 import type {
   GmAuthorityDecision,
   IGmAuthorityContext,
-  IGmInterventionRedactionEnvelope,
-  IGmPrivateMetadata,
   IGmPublicEffect,
   IInterventionLedgerCommand,
   IInterventionLedgerPreview,
@@ -31,7 +29,6 @@ export interface IPreviewGmInterventionWithAuthorityInput<
   readonly command: IInterventionLedgerCommand<TCommandPayload>;
   readonly state: TState;
   readonly authority: IGmAuthorityContext;
-  readonly logRejection?: boolean;
 }
 
 export interface IGmInterventionAuthorizationFailureLog {
@@ -88,7 +85,7 @@ export function evaluateGmInterventionAuthority(
 export function previewGmInterventionWithAuthority<TState, TCommandPayload>(
   input: IPreviewGmInterventionWithAuthorityInput<TState, TCommandPayload>,
 ): GmInterventionPreviewWithAuthorityResult {
-  const { authority, command, ledger, logRejection = true, state } = input;
+  const { authority, command, ledger, state } = input;
   const decision = evaluateGmInterventionAuthority(authority, command);
 
   if (decision.status === 'rejected') {
@@ -105,27 +102,12 @@ export function previewGmInterventionWithAuthority<TState, TCommandPayload>(
       targetRefs: command.targetRefs,
     };
 
-    if (logRejection) {
-      logGmInterventionAuthorizationFailure(rejection);
-    }
+    logGmInterventionAuthorizationFailure(rejection);
 
     return rejection;
   }
 
   return ledger.preview(command, state);
-}
-
-export function buildGmInterventionRedactionEnvelope<
-  TPrivate extends IGmPrivateMetadata,
-  TPublic extends IGmPublicEffect,
->(
-  privateMetadata: TPrivate,
-  publicEffect: TPublic,
-): IGmInterventionRedactionEnvelope<TPrivate, TPublic> {
-  return {
-    privateMetadata,
-    publicEffect,
-  };
 }
 
 export function projectInterventionRecordForPlayer<

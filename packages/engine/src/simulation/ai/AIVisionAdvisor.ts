@@ -36,14 +36,7 @@ import type {
   IUnitGameState,
 } from '@/types/gameplay';
 
-import {
-  Facing,
-  GamePhase,
-  GameSide,
-  GameStatus,
-  LockState,
-  MovementType,
-} from '@/types/gameplay';
+import { GamePhase, GameSide, GameStatus, LockState } from '@/types/gameplay';
 import {
   buildVisibilityState,
   canPlayerSeeUnit,
@@ -69,14 +62,6 @@ interface IVisionAdvice {
 
 /** The inert advice — both terms zero. Returned on the disabled / no-data path. */
 const NO_ADVICE: IVisionAdvice = { scoutBonus: 0, losBreakBonus: 0 };
-
-/**
- * The sensor range, in hexes, beyond which a unit cannot spot an enemy even
- * with clear line of sight. Mirrors `DEFAULT_SENSOR_RANGE` in
- * `packages/engine/src/utils/gameplay/visibility.ts` — the fog-of-war baseline `canPlayerSeeUnit`
- * uses — so the advisor's spotting model matches the engine's.
- */
-const SENSOR_RANGE = 10;
 
 /**
  * The full LOS-break bonus is a fraction of the scouting bonus. Per design
@@ -172,61 +157,6 @@ function deduplicateExtraOccupants(
     extra.push(occupant);
   }
   return extra;
-}
-
-/**
- * True when `observer` can spot a unit at `targetPos` — terrain-unblocked
- * line of sight within sensor range. Delegates to the shared authoritative
- * visibility owner (`buildVisibilityState` / `canPlayerSeeUnit`).
- */
-function canSpot(
-  observerPos: IHexCoordinate,
-  targetPos: IHexCoordinate,
-  grid: IHexGrid,
-  optionalRules?: readonly string[],
-  occupants?: readonly IAIUnitState[],
-): boolean {
-  const observer: IUnitGameState = {
-    id: '__observer__',
-    side: GameSide.Player,
-    position: observerPos,
-    facing: Facing.North,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {},
-    structure: {},
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    lockState: LockState.Pending,
-  };
-  const target: IUnitGameState = {
-    ...observer,
-    id: '__target__',
-    side: GameSide.Opponent,
-    position: targetPos,
-  };
-  const extra = deduplicateExtraOccupants(
-    occupants,
-    new Set([observer.id, target.id]),
-  );
-  return canPlayerSeeUnit(
-    GameSide.Player,
-    target.id,
-    buildVisionState(
-      [
-        observer,
-        target,
-        ...extra.map((occ) => aiUnitToVisibilityUnit(occ, GameSide.Opponent)),
-      ],
-      grid,
-      optionalRules,
-    ),
-  );
 }
 
 /**
@@ -375,13 +305,3 @@ export function adviseDestination(
 
   return { scoutBonus, losBreakBonus };
 }
-
-/**
- * Per-change test hook: re-export the spotting model constants so unit tests
- * can pin the vision math. Not part of the public surface.
- */
-export const __testing__ = {
-  SENSOR_RANGE,
-  LOS_BREAK_FRACTION,
-  canSpot,
-};

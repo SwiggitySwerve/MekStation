@@ -11,7 +11,6 @@ import { CampaignPersonnelRole } from '@/types/campaign/enums';
 import { Money } from '@/types/campaign/Money';
 import { logger } from '@/utils/logger';
 
-import { advanceDays } from '../dayAdvancement';
 import {
   campaignDayStores,
   useCampaignRosterStore,
@@ -196,25 +195,6 @@ describe('DayPipelineRegistry', () => {
 
     it('should return empty array when no processors registered', () => {
       expect(registry.getProcessors()).toHaveLength(0);
-    });
-  });
-
-  describe('getProcessorsByPhase', () => {
-    it('should return only processors for specified phase', () => {
-      registry.register(createNoopProcessor('a', DayPhase.PERSONNEL));
-      registry.register(createNoopProcessor('b', DayPhase.FINANCES));
-      registry.register(createNoopProcessor('c', DayPhase.PERSONNEL));
-
-      const personnelProcessors = registry.getProcessorsByPhase(
-        DayPhase.PERSONNEL,
-      );
-      expect(personnelProcessors).toHaveLength(2);
-      expect(personnelProcessors.map((p) => p.id)).toEqual(['a', 'c']);
-    });
-
-    it('should return empty array for phase with no processors', () => {
-      registry.register(createNoopProcessor('a', DayPhase.PERSONNEL));
-      expect(registry.getProcessorsByPhase(DayPhase.FINANCES)).toHaveLength(0);
     });
   });
 
@@ -490,92 +470,5 @@ describe('date helpers', () => {
     it('should return false for other days', () => {
       expect(isFirstOfYear(new Date('3025-06-01T00:00:00Z'))).toBe(false);
     });
-  });
-});
-
-// =============================================================================
-// advanceDays Tests
-// =============================================================================
-
-describe('advanceDays', () => {
-  it('should return N DayReports for N days', () => {
-    const campaign = createTestCampaign();
-    const reports = advanceDays(campaign, 7, campaignDayStores);
-
-    expect(reports).toHaveLength(7);
-  });
-
-  it('should chain campaign state between days', () => {
-    const campaign = createTestCampaign({
-      currentDate: new Date('3025-06-15T00:00:00Z'),
-    });
-
-    const reports = advanceDays(campaign, 3, campaignDayStores);
-
-    expect(reports[0].campaign.currentDate.getUTCDate()).toBe(16);
-    expect(reports[1].campaign.currentDate.getUTCDate()).toBe(17);
-    expect(reports[2].campaign.currentDate.getUTCDate()).toBe(18);
-  });
-
-  it('should advance recovery time and clear injuries when fully healed', () => {
-    // Per PR4 of `wire-iperson-hard-cutover`: roster store is the canonical
-    // personnel source. Seed a wounded pilot with no injuries (so
-    // recoveryTime alone gates the return-to-active flip) and walk
-    // advanceDays until newRecoveryTime hits 0.
-    useCampaignRosterStore.setState({
-      campaignId: 'campaign-001',
-      units: [],
-      pilots: [
-        {
-          pilotId: 'p1',
-          pilotName: 'p1',
-          status: CampaignPilotStatus.Wounded,
-          wounds: 0,
-          recoveryTime: 3,
-          xp: 0,
-          campaignXpEarned: 0,
-          campaignKills: 0,
-          campaignMissions: 0,
-          primaryRole: CampaignPersonnelRole.PILOT,
-          rankIndex: 0,
-          hireDate: new Date('3024-01-01'),
-          injuries: [],
-        },
-      ],
-      missions: [],
-      activeMissionId: null,
-      missionCount: 0,
-    });
-
-    const campaign = createTestCampaign({});
-    // 5 days is enough to drain recoveryTime=3 to 0.
-    const reports = advanceDays(campaign, 5, campaignDayStores);
-
-    const finalEntry = useCampaignRosterStore
-      .getState()
-      .pilots.find((p) => p.pilotId === 'p1');
-    expect(finalEntry).toBeDefined();
-    expect(finalEntry!.recoveryTime).toBe(0);
-    expect(finalEntry!.injuries).toEqual([]);
-    expect(finalEntry!.status).toBe(CampaignPilotStatus.Active);
-    void reports;
-  });
-
-  it('should not stop on negative balance', () => {
-    const campaign = createTestCampaign({
-      finances: { transactions: [], balance: new Money(10) },
-    });
-
-    const reports = advanceDays(campaign, 5, campaignDayStores);
-
-    expect(reports).toHaveLength(5);
-    expect(reports[4].campaign.finances.balance.isNegative()).toBe(true);
-  });
-
-  it('should return empty array for 0 days', () => {
-    const campaign = createTestCampaign();
-    const reports = advanceDays(campaign, 0, campaignDayStores);
-
-    expect(reports).toHaveLength(0);
   });
 });

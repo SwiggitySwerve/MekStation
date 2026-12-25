@@ -19,6 +19,7 @@ import {
   CORE_SEATBELT,
   CORE_WATER,
 } from '../coreRules';
+import { GHOST_TARGETS } from '../electronicWarfare/ghostTargets';
 import { ECM_LINE_ENDS_ONLY } from '../electronicWarfare/lineRule';
 import { PROBES_SEE_THROUGH_WOODS } from '../electronicWarfare/probeWoodsRule';
 import { START_FIRES } from '../hexFireId';
@@ -54,6 +55,7 @@ const RULE_OF_OPTION = {
   proneFireWithOneArm: PRONE_FIRE_ONE_ARM,
   ecmLineEndsOnly: ECM_LINE_ENDS_ONLY,
   probesSeeThroughWoods: PROBES_SEE_THROUGH_WOODS,
+  ghostTargets: GHOST_TARGETS,
 } as const satisfies Partial<Record<keyof ICampaignOptions, string>>;
 
 type RuleOption = keyof typeof RULE_OF_OPTION;

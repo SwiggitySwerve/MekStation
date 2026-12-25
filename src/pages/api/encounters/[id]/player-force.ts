@@ -115,7 +115,7 @@ function handleDelete(
 ) {
   try {
     const result = encounterService.updateEncounter(id, {
-      playerForceId: undefined,
+      playerForceId: null,
     });
 
     if (result.success) {

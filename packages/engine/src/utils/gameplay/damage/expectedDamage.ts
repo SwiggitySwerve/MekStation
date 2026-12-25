@@ -159,12 +159,6 @@ export function averageAutocannonDamage(
 }
 
 /**
- * Public read-only view of the cached cluster-hit variance table.
- */
-export const clusterHitsVariance: Readonly<Record<number, number>> =
-  CLUSTER_HITS_VARIANCE_INTERNAL;
-
-/**
  * Resolve the cluster rack size for an arbitrary weapon. Falls back
  * to the catalog's `getClusterSizeForWeapon` (matches the canonical
  * id list), then to common name patterns, then to `null` for plain

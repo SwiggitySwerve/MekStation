@@ -204,6 +204,31 @@ export function createCorrectionCandidateBranch(
 }
 
 /**
+ * Block a candidate that is still `building`: its correction refused or
+ * failed, so it is dead. Errors are swallowed and nothing is logged (a
+ * caller may not import the logger, which reads `process.env`), because a
+ * failure to block must not replace the refusal or error the caller is
+ * owed. A later stranded-candidate sweep retries it. The correction paths
+ * call it before they release their lease.
+ */
+export function blockBuildingBranch(
+  branches: Pick<
+    SQLiteEventHistoryBranchStore,
+    'readBranch' | 'transitionBranchStatus'
+  >,
+  stream: IEventHistoryStreamRef,
+  branchId: string,
+): void {
+  try {
+    if (branches.readBranch(stream, branchId)?.status === 'building') {
+      branches.transitionBranchStatus(stream, branchId, 'blocked');
+    }
+  } catch {
+    // Left `building`; the next sweep blocks it.
+  }
+}
+
+/**
  * The revision the candidate is cut at, validated against the lease
  * (umbrella 16.2, finding #87).
  *

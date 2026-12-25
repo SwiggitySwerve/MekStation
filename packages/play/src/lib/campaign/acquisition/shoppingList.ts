@@ -131,13 +131,6 @@ export function normalizeShoppingList(
 }
 
 /**
- * Create an empty shopping list
- */
-export function createShoppingList(): IShoppingList {
-  return { items: [] };
-}
-
-/**
  * Add a request to the shopping list
  * Returns a new list with the request appended
  */
@@ -258,14 +251,4 @@ export function getInTransitRequests(
   list: IShoppingList,
 ): readonly IAcquisitionRequest[] {
   return list.items.filter((item) => item.status === 'in_transit');
-}
-
-/**
- * Get all delivered requests
- * Returns a readonly array of requests with status='delivered'
- */
-export function getDeliveredRequests(
-  list: IShoppingList,
-): readonly IAcquisitionRequest[] {
-  return list.items.filter((item) => item.status === 'delivered');
 }

@@ -5,6 +5,7 @@ import type { IStarSystem } from '@/types/starmap/StarSystem';
 
 import { StarSystemSearch } from '@/components/campaign/StarSystemSearch';
 import { Button, Input, Notice, Select } from '@/components/ui';
+import { plural } from '@/utils/formatting/plural';
 
 import type {
   GmRecordFixType,
@@ -187,8 +188,8 @@ export function GmCampaignInterventionActions({
         !tripDays
           ? `No JumpShip can reach ${destination.name}.`
           : tripDays > MAX_DAYS
-            ? `The trip to ${destination.name} takes ${tripDays} days, more than one time jump can hold.`
-            : `The trip to ${destination.name} takes ${tripDays} days. Enter at least that many.`,
+            ? `The trip to ${destination.name} takes ${plural(tripDays, 'day')}, more than one time jump can hold.`
+            : `The trip to ${destination.name} takes ${plural(tripDays, 'day')}. Enter at least that many.`,
       );
     } else if (!why) {
       setError('Write a reason for this correction.');

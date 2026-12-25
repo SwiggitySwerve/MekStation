@@ -70,9 +70,9 @@
  *   hold on HEARTBEAT_TIMEOUT_MS and belongs with the other long holds.
  * - E2E-67 (pre-rewind client cannot diverge) is double-gated: sections
  *   14/16 branch supersession is unbuilt, and finding #38 records that
- *   the combat wire carries no client-claimed expected head, so
- *   `admitStreamCommand`'s STALE_BRANCH arm is unreachable on the socket
- *   path without a new protocol field.
+ *   the combat wire carries no client-claimed expected head, so a
+ *   STALE_BRANCH verdict is unreachable on the socket path without a new
+ *   protocol field.
  * - E2E-68 (corruption quarantines one session) needs a WRITE-capable
  *   corruption fixture, which deliberately does not exist here — the
  *   evidence reader refuses anything but SELECT. Findings #83/#84 also
@@ -943,10 +943,13 @@ test.describe('GM two-player failure pack', () => {
       expect(replayNumbers[0]).toBe(0);
 
       const missed = priorHighWater + 1;
-      expect(
-        flattenDeliveryNumbers(rawFramesOfKind(catchup, 'Event')),
-      ).toContain(missed);
       expect(replayNumbers).toContain(missed);
+      // The old socket hands over the event too when it outlived the outage.
+      // When the outage closed it, the replay is the only copy.
+      const live = flattenDeliveryNumbers(rawFramesOfKind(catchup, 'Event'));
+      expect(
+        live.filter((value) => value === missed).length,
+      ).toBeLessThanOrEqual(1);
     } finally {
       await deleteIdentities(request, identityIds);
       await hostPage.context().close();

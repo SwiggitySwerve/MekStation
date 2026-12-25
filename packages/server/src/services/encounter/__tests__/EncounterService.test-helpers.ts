@@ -54,6 +54,7 @@ const DEFAULT_MAP_CONFIG: IMapConfiguration = {
 jest.mock('@/services/forces/ForceRepository', () => ({
   getForceRepository: () => ({
     getForceById: (id: string) => mockForces.get(id) ?? null,
+    getForcesByIds: () => mockForces,
     getAllForces: () => Array.from(mockForces.values()),
   }),
 }));
@@ -159,7 +160,7 @@ function createMockEncounter(
 }
 
 function forceReferenceFromId(
-  forceId: string | undefined,
+  forceId: string | null,
 ): NonNullable<IEncounter['playerForce']> | undefined {
   if (!forceId) return undefined;
 
@@ -184,16 +185,18 @@ function resolveOpponentForce(
   encounter: IEncounter,
   input: IUpdateEncounterInput,
 ): IEncounter['opponentForce'] {
-  return 'opponentForceId' in input
-    ? forceReferenceFromId(input.opponentForceId)
-    : encounter.opponentForce;
+  return input.opponentForceId === undefined
+    ? encounter.opponentForce
+    : forceReferenceFromId(input.opponentForceId);
 }
 
 function resolveOpForConfig(
   encounter: IEncounter,
   input: IUpdateEncounterInput,
 ): IEncounter['opForConfig'] {
-  return 'opForConfig' in input ? input.opForConfig : encounter.opForConfig;
+  return input.opForConfig === undefined
+    ? encounter.opForConfig
+    : (input.opForConfig ?? undefined);
 }
 
 function encounterStatusFor(updated: IEncounter): EncounterStatus {

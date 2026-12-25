@@ -373,6 +373,15 @@ export async function recoverActiveMatches(
     // runtime co-op rebuild, where a fresh registration must stay.
     if (matchId === undefined) await releaseLeftoverSpectators(store, meta);
     try {
+      // Launched, and stopped before its opening was stored: the units are in
+      // the metadata, so whoever comes first opens the battle from them.
+      if (
+        meta.config.fogOfWar &&
+        meta.unitBootstrap &&
+        !meta.coopMission &&
+        (await store.getEvents(meta.matchId, 0)).length === 0
+      )
+        continue;
       const damage = recordDamage(store, meta.matchId);
       if (damage !== null) {
         failed.push(meta.matchId);

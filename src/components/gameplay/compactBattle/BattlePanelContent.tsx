@@ -10,6 +10,7 @@ import type { IBattleControlsProps } from './PlayableBattle';
 import { viewerSideOf } from '../GameplayLayout.types';
 import { ShellSlot } from '../TacticalCommandShell';
 import { PassActivation } from '../TacticalTurnRail/PassActivation';
+import { shownBattleGoal } from '../turnSequence/shownBattleGoal';
 import {
   EARLY_MELEE_GUIDANCE,
   turnInstruction,
@@ -58,7 +59,14 @@ export function BattlePanelContent({
   } = panels;
   const { panel, activeId: active, focusedId, focusUnit, inspect } = surface;
   const hasOrders = panel === 'orders';
+  const gmTools = view.shellMode === 'gm';
+  const named = gmTools ? (view.selectedUnitId ?? active) : active;
   const tools = panel === 'map' || panel === 'menu';
+  const goal = shownBattleGoal(
+    currentState,
+    session.config.turnLimit,
+    viewerSideOf(view),
+  );
   const slot =
     panel === 'map'
       ? COMPACT_MAP_GROUPS.findIndex((name) => name === surface.mapSection) + 1
@@ -82,7 +90,9 @@ export function BattlePanelContent({
     panel === 'details'
       ? view.serverBattle?.detailsLabel
       : hasOrders
-        ? turnStage(currentState)
+        ? gmTools
+          ? 'Game Master Tools'
+          : turnStage(currentState)
         : panel
           ? PANEL_TITLES[panel]
           : undefined;
@@ -134,8 +144,8 @@ export function BattlePanelContent({
           ) : (
             <>
               <h2>{title}</h2>
-              {hasOrders && active && (
-                <span>{view.eventActorLookup[active]}</span>
+              {hasOrders && named && (
+                <span>{view.eventActorLookup[named]}</span>
               )}
             </>
           )}
@@ -195,11 +205,14 @@ export function BattlePanelContent({
           hidden={!hasOrders || (movement && !quick)}
           className={styles.orderBody}
         >
-          {hasOrders && !passReason && isEarlyPhysical(currentState) && (
-            <p className="text-tactical-text-secondary px-3 py-2 text-xs">
-              {EARLY_MELEE_GUIDANCE}
-            </p>
-          )}
+          {hasOrders &&
+            !gmTools &&
+            !passReason &&
+            isEarlyPhysical(currentState) && (
+              <p className="text-tactical-text-secondary px-3 py-2 text-xs">
+                {EARLY_MELEE_GUIDANCE}
+              </p>
+            )}
           {view.planningPanel}
           {dock}
         </div>
@@ -258,6 +271,12 @@ export function BattlePanelContent({
           )}
         <div hidden={panel !== 'roster'} className={styles.roster}>
           {roster}
+          {/* The pill that opens this list cuts long text off. Below the list: on a
+              short screen the units and their morale fill the panel. */}
+          <p data-testid="battle-goal-full">
+            <strong>{goal.label}</strong>
+            {goal.standing && <span>{goal.standing}</span>}
+          </p>
           {!compact && panel === 'roster' && (
             <p>
               {passReason ?? turnInstruction(currentState, viewerSideOf(view))}

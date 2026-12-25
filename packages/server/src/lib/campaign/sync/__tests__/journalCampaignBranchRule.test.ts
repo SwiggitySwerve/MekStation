@@ -170,9 +170,7 @@ describe('journal campaign branch rule', () => {
       );
 
     // The DISCRIMINANT, not the message and not the class. The campaign
-    // refusal vocabulary and the client's command door
-    // (`campaignRefusalFromCommandRefusal`) both key on this exact
-    // string, so a rename here silently stops a client recognising the
+    // refusal vocabulary keys on this exact string, so a rename here silently stops a client recognising the
     // refusal while every class-level assertion stays green.
     expect(refusal?.code).toStrictEqual('STALE_BRANCH');
     expect(refusal?.effectiveBranchId).toStrictEqual('root');

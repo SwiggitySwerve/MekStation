@@ -105,41 +105,6 @@ export interface IBattleArmorCombatState {
 }
 
 // =============================================================================
-// Squad damage distribution
-// =============================================================================
-
-/**
- * Single atomic hit landed on a surviving trooper.
- */
-export interface IBattleArmorHit {
-  /** Index into `troopers` array (0-based). */
-  readonly trooperIndex: number;
-  /** Damage dealt to this trooper. */
-  readonly damage: number;
-  /** Armor remaining on this trooper after the hit. */
-  readonly armorRemaining: number;
-  /** True when this hit killed the trooper. */
-  readonly killed: boolean;
-}
-
-/**
- * Aggregate result of resolving one damage event against a BA squad.
- *
- * Callers invoke this from the damage-dispatch pipeline when the target is a
- * BA unit. The cluster-hits table (if applicable) has already reduced the
- * shots to a per-hit list before this is called.
- */
-export interface IBattleArmorResolveDamageResult {
-  readonly state: IBattleArmorCombatState;
-  /** Each atomic hit that landed, in order. */
-  readonly hits: readonly IBattleArmorHit[];
-  /** Trooper indices killed by this resolution. */
-  readonly trooperKills: readonly number[];
-  /** True if the whole squad was eliminated by this damage. */
-  readonly squadEliminated: boolean;
-}
-
-// =============================================================================
 // Anti-mech: leg attack
 // =============================================================================
 

@@ -34,58 +34,79 @@
   container-name: battle;
   container-type: size;
 }
-.battle[data-compact-ready] {
+/* Never ask `:has()` of the battle or of anything else that holds the map,
+   nor give it a variable that changes during play. The browser checks such a
+   condition again at every change of the map, and then restyles every element
+   that has a test id if any `:has()` rule on the page ends in one. A changed
+   variable restyles every hex. Put both on the few parts that read them. */
+.battle[data-compact-ready] > .panel {
   --order-rows: 3;
 }
-.battle:has(.bottom .passTurn) {
+.battle[data-pass-beside] > .panel {
   --pass-space: var(--tool-step);
 }
-/* The target list and the map key start above the unit's own system orders. */
-.battle:has(.systems:not([hidden]) button) {
+/* The target list and the map key start above the unit's own system orders.
+   The list stands in the controls, the key beside them. */
+.controls:has(.systems:not([hidden]) button),
+.field
+  [data-testid='map-paint-key']:has(~ .controls .systems:not([hidden]) button) {
   --systems-space: calc(48px + var(--refusal-space, 0px));
 }
-.battle:has(.systems:not([hidden]) > :nth-child(2)) {
+.controls:has(.systems:not([hidden]) > :nth-child(2)),
+.field
+  [data-testid='map-paint-key']:has(
+    ~ .controls .systems:not([hidden]) > :nth-child(2)
+  ) {
   --systems-space: calc(96px + var(--refusal-space, 0px));
 }
-.battle:has(.systems:not([hidden]) > :nth-child(3)) {
+.controls:has(.systems:not([hidden]) > :nth-child(3)),
+.field
+  [data-testid='map-paint-key']:has(
+    ~ .controls .systems:not([hidden]) > :nth-child(3)
+  ) {
   --systems-space: calc(144px + var(--refusal-space, 0px));
 }
-.battle:has(.systems:not([hidden]) > :nth-child(4)) {
+.controls:has(.systems:not([hidden]) > :nth-child(4)),
+.field
+  [data-testid='map-paint-key']:has(
+    ~ .controls .systems:not([hidden]) > :nth-child(4)
+  ) {
   --systems-space: calc(192px + var(--refusal-space, 0px));
 }
-.battle:has(.systems:not([hidden]) > :nth-child(5)) {
+.controls:has(.systems:not([hidden]) > :nth-child(5)),
+.field
+  [data-testid='map-paint-key']:has(
+    ~ .controls .systems:not([hidden]) > :nth-child(5)
+  ) {
   --systems-space: calc(240px + var(--refusal-space, 0px));
 }
 /* An order that is refused has its reason on a line of its own. */
-.battle:has(.systems:not([hidden]) [data-refusal]) {
+.controls:has(.systems:not([hidden]) [data-refusal]),
+.field
+  [data-testid='map-paint-key']:has(
+    ~ .controls .systems:not([hidden]) [data-refusal]
+  ) {
   --refusal-space: 24px;
 }
 /* So does the key above the chips of what the unit's movement did. */
 @container battle (orientation: landscape) {
-  .battle:has(.effectsRow:not([hidden]) [data-effect])
-    .field
-    [data-testid='map-paint-key'] {
+  .field
+    [data-testid='map-paint-key']:has(
+      ~ .controls .effectsRow:not([hidden]) [data-effect]
+    ) {
     --effects-space: 32px;
   }
 }
-/* A chosen shot's modifiers take the target list's corner. */
-.battle:has([data-testid='compact-shot-modifiers'])
-  .field
-  [data-testid='map-paint-key'] {
-  --targets-space: 6.25rem;
-}
 /* The question takes the target list's place until it is answered, and so do
    the dump orders until they are closed. */
-.battle:has(.systems :is([data-order-confirmation], details[open]))
+.controls:has(.systems :is([data-order-confirmation], details[open]))
   [data-testid='compact-targets'] {
   visibility: hidden;
 }
 /* On a phone it needs the room of the orders it came from. They stay
    focusable, for the focus returns there. */
 @container battle (orientation: portrait) {
-  .battle:has(.systems [data-order-confirmation])
-    [data-battle-panel='orders']
-    > div {
+  .battle[data-asking] > .panel[data-battle-panel='orders'] > div {
     opacity: 0;
     pointer-events: none;
   }
@@ -146,7 +167,8 @@
   min-height: 0;
 }
 /* The map key stands on the unit bar; portrait screens stack a second row.
-   While shooting, the target list has that corner and the key moves beside it. */
+   While shooting, the target list or the chosen shot's modifiers have that
+   corner and the key moves beside them. */
 .field [data-testid='map-paint-key'] {
   --key-rows: 1;
   bottom: calc(
@@ -159,7 +181,14 @@
       max(var(--chips-space, 0px), var(--forces-space, 0px))
   );
 }
-.battle:has([data-testid='compact-targets']) {
+.field
+  [data-testid='map-paint-key']:has(
+    ~ .controls
+      :is(
+        [data-testid='compact-targets'],
+        [data-testid='compact-shot-modifiers']
+      )
+  ) {
   --targets-space: 6.25rem;
 }
 /* The open forces list unfolds over that corner: the key stands beside it. */
@@ -177,15 +206,17 @@
     max-width: 7.25rem;
   }
   /* The chips of the unit's movement are a column up the left edge. */
-  .battle:has(.effectsRow:not([hidden]) [data-effect])
-    .field
-    [data-testid='map-paint-key'] {
+  .field
+    [data-testid='map-paint-key']:has(
+      ~ .controls .effectsRow:not([hidden]) [data-effect]
+    ) {
     --chips-space: 48px;
   }
   /* A column of orders would lift the key onto the units: it goes on top. */
-  .battle:has(.systems:not([hidden]) button)
-    .field
-    [data-testid='map-paint-key'] {
+  .field
+    [data-testid='map-paint-key']:has(
+      ~ .controls .systems:not([hidden]) button
+    ) {
     top: calc(
       max(var(--edge), env(safe-area-inset-top)) + var(--camera-space) + 6px
     );
@@ -193,9 +224,10 @@
     left: max(var(--edge), env(safe-area-inset-left));
   }
   /* Folded, it is as narrow as those buttons and covers no framed unit. */
-  .battle:has(.systems:not([hidden]) button)
-    .field
-    [data-testid='map-paint-key']:has([aria-expanded='false']) {
+  .field
+    [data-testid='map-paint-key']:has(
+      ~ .controls .systems:not([hidden]) button
+    ):has([aria-expanded='false']) {
     width: 46px;
     padding-inline: 0;
   }
@@ -205,9 +237,10 @@
     text-align: center;
   }
   /* Beside the folded strip of automatic steps, which has that corner. */
-  .battle:has(.systems:not([hidden]) button):has([data-folded])
-    .field
-    [data-testid='map-paint-key'] {
+  .field
+    [data-testid='map-paint-key']:has(
+      ~ .controls[data-steps-folded] .systems:not([hidden]) button
+    ) {
     left: calc(
       max(var(--edge), env(safe-area-inset-left)) + var(--tool-step) + 4px
     );
@@ -279,8 +312,10 @@
   }
   /* The unit's own orders fill the left half above its name. Moving the
      route higher would cover the mover, so it takes the right half. */
-  .battle:has(.systems:not([hidden]) button)
-    .field
+  .field
+    [data-testid='battle-view-3d']:has(
+      ~ .controls .systems:not([hidden]) button
+    )
     [data-testid='battle-view-3d-route-total'] {
     --route-edge: calc(var(--edge) + var(--tool-step) + 4px);
     right: calc(50% - 50cqw + var(--route-edge));
@@ -855,26 +890,52 @@ section.panel[data-battle-panel='orders'] {
     [data-order-words] {
     display: none;
   }
-  .battle:has(
+  .controls:has(
     .systems:not([hidden])
       > [data-icon-order]:not([open])
       ~ [data-icon-order]:not([open])
-  ) {
+  ),
+  .field
+    [data-testid='map-paint-key']:has(
+      ~ .controls
+        .systems:not([hidden])
+        > [data-icon-order]:not([open])
+        ~ [data-icon-order]:not([open])
+    ) {
     --systems-space: calc(48px + var(--refusal-space, 0px));
   }
-  .battle:has(
+  .controls:has(
       .systems:not([hidden])
         > [data-icon-order]:not([open])
         ~ [data-icon-order]:not([open])
-    ):has(.systems > :is(:not([data-icon-order]), [open])) {
+    ):has(.systems > :is(:not([data-icon-order]), [open])),
+  .field
+    [data-testid='map-paint-key']:has(
+      ~ .controls
+        .systems:not([hidden])
+        > [data-icon-order]:not([open])
+        ~ [data-icon-order]:not([open])
+    ):has(~ .controls .systems > :is(:not([data-icon-order]), [open])) {
     --systems-space: calc(96px + var(--refusal-space, 0px));
   }
-  .battle:has(
+  .controls:has(
       .systems:not([hidden])
         > [data-icon-order]:not([open])
         ~ [data-icon-order]:not([open])
     ):has(
       .systems
+        > :is(:not([data-icon-order]), [open])
+        ~ :is(:not([data-icon-order]), [open])
+    ),
+  .field
+    [data-testid='map-paint-key']:has(
+      ~ .controls
+        .systems:not([hidden])
+        > [data-icon-order]:not([open])
+        ~ [data-icon-order]:not([open])
+    ):has(
+      ~ .controls
+        .systems
         > :is(:not([data-icon-order]), [open])
         ~ :is(:not([data-icon-order]), [open])
     ) {
@@ -1381,6 +1442,15 @@ section.panel .teamList svg {
 .roster p {
   margin: 8px 12px;
   color: var(--tactical-text-secondary);
+}
+.roster [data-testid='battle-goal-full'] {
+  display: grid;
+  gap: 2px;
+  font-size: 12px;
+  line-height: 1.3;
+}
+.roster [data-testid='battle-goal-full'] strong {
+  color: var(--tactical-text);
 }
 .menu {
   padding: 8px;

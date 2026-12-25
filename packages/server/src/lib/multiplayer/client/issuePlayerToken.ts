@@ -26,6 +26,7 @@ import { canonicalTokenPayload } from '@/lib/multiplayer/server/auth';
 import { derivePlayerId } from '@/lib/multiplayer/server/playerIdFromPublicKey';
 import {
   signData,
+  toBase64,
   fromBase64 as vaultFromBase64,
 } from '@/services/vault/IdentityService';
 
@@ -73,21 +74,6 @@ export interface IIssueTokenOptions {
   nowMs?: number;
   /** Socket binding. REST callers omit this (identity token). */
   scope?: IPlayerTokenScope;
-}
-
-/**
- * Convert a Uint8Array to base64. Mirrors `IdentityService.toBase64`
- * but kept inline to avoid widening the surface we depend on.
- */
-function toBase64(bytes: Uint8Array): string {
-  if (typeof Buffer !== 'undefined') {
-    return Buffer.from(bytes).toString('base64');
-  }
-  let binary = '';
-  for (const byte of bytes) {
-    binary += String.fromCharCode(byte);
-  }
-  return btoa(binary);
 }
 
 /**

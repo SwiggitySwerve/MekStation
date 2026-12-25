@@ -8,7 +8,7 @@ import React from 'react';
 import { AppIcon } from '@/components/ui/AppIcon';
 
 import { Breadcrumb, BreadcrumbItem } from './Breadcrumb';
-import { buttonClasses } from './Button';
+import { Button, buttonClasses } from './Button';
 import { Notice } from './Notice';
 
 interface PageLayoutProps {
@@ -126,11 +126,14 @@ export function PageError({
   message,
   backLink,
   backLabel = 'Go Back',
+  onRetry,
 }: {
   title?: string;
   message: string;
   backLink?: string;
   backLabel?: string;
+  /** Offers Try Again: the page may exist, only loading it failed. */
+  onRetry?: () => void;
 }): React.ReactElement {
   return (
     <div className="bg-surface-deep flex min-h-screen items-center justify-center p-8">
@@ -139,10 +142,23 @@ export function PageError({
         asPageHeading
         className="max-w-md"
         action={
-          backLink && (
-            <Link prefetch={false} href={backLink} className={buttonClasses()}>
-              {backLabel}
-            </Link>
+          (backLink || onRetry) && (
+            <div className="flex flex-wrap gap-2">
+              {backLink && (
+                <Link
+                  prefetch={false}
+                  href={backLink}
+                  className={buttonClasses()}
+                >
+                  {backLabel}
+                </Link>
+              )}
+              {onRetry && (
+                <Button variant="primary" onClick={onRetry}>
+                  Try Again
+                </Button>
+              )}
+            </div>
           )
         }
       >

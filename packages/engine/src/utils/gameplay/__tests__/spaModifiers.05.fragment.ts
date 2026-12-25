@@ -1,9 +1,9 @@
 import type { IAttackerState, ITargetState } from '@/types/gameplay';
 
+import { getSPADefinition } from '@/lib/spa';
 import { MovementType, RangeBracket } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 
-import { SPA_CATALOG } from '../spaModifiers';
 import { calculateToHit } from '../toHit';
 
 describe('spaModifiers', () => {
@@ -179,7 +179,7 @@ describe('spaModifiers', () => {
         range,
         expectedFinalToHit,
       }) => {
-        expect(SPA_CATALOG[id].pipelines).toContain('to-hit');
+        expect(getSPADefinition(id)?.pipelines).toContain('to-hit');
 
         const result = calculateToHit(attacker, target, rangeBracket, range);
 

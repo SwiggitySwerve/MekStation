@@ -8,7 +8,6 @@ import type {
   IEventQueryFilters,
   IEventQueryOptions,
   IEventQueryResult,
-  EventCategory,
 } from '@/types/events';
 
 import {
@@ -109,13 +108,6 @@ export class EventStoreService {
   };
 
   /**
-   * Get events in a sequence range (inclusive).
-   */
-  getEventsInRange = (from: number, to: number): readonly IBaseEvent[] => {
-    return this.events.filter((e) => e.sequence >= from && e.sequence <= to);
-  };
-
-  /**
    * Get the latest sequence number.
    */
   getLatestSequence = (): number => {
@@ -134,20 +126,6 @@ export class EventStoreService {
    */
   getAllEvents = (): readonly IBaseEvent[] => {
     return this.events;
-  };
-
-  /**
-   * Get a single event by ID.
-   */
-  getEventById = (id: string): IBaseEvent | undefined => {
-    return this.events.find((e) => e.id === id);
-  };
-
-  /**
-   * Get events caused by a specific event.
-   */
-  getEventsCausedBy = (eventId: string): readonly IBaseEvent[] => {
-    return this.events.filter((e) => e.causedBy?.eventId === eventId);
   };
 
   // ===========================================================================
@@ -257,20 +235,6 @@ export class EventStoreService {
   clear = (): void => {
     this.events = [];
     this.latestSequence = 0;
-  };
-
-  /**
-   * Get events by category.
-   */
-  getEventsByCategory = (category: EventCategory): readonly IBaseEvent[] => {
-    return this.events.filter((e) => e.category === category);
-  };
-
-  /**
-   * Get the last N events.
-   */
-  getRecentEvents = (count: number): readonly IBaseEvent[] => {
-    return this.events.slice(-count);
   };
 }
 
