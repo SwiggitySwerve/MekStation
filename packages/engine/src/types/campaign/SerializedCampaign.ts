@@ -233,8 +233,7 @@ export interface SerializedCampaignBody {
   /** Daily post-battle audit entries shown on the campaign dashboard. */
   readonly dailyBattleAudit?: readonly IDailyBattleAuditEntry[];
   /**
-   * The campaign's loan ledger (CP2b — `add-campaign-command-ui`,
-   * design D4). Optional and absent on pre-CP2b snapshots. Every
+   * The campaign's loan ledger. Optional and absent on older snapshots. Every
    * `ICampaignLoan` field is already a JSON-safe scalar, so the ledger
    * serializes directly with no flattening.
    */
@@ -254,11 +253,11 @@ export interface SerializedCampaignBody {
   // ---------------------------------------------------------------------------
   /** Combat teams for AtB scenario generation. */
   readonly combatTeams?: readonly ICombatTeam[];
-  /** Refit orders (`add-campaign-refit-and-prestige` D2). */
+  /** Refit orders. */
   readonly refitOrders?: readonly IRefitOrder[];
-  /** Per-unit campaign loadouts written by completed refits (D5). */
+  /** Per-unit campaign loadouts written by completed refits. */
   readonly unitConfigurations?: Readonly<Record<string, MechBuildConfig>>;
-  /** Per-unit prestige scores (D7). */
+  /** Per-unit prestige scores. */
   readonly unitPrestige?: readonly IUnitPrestige[];
   /** How well each unit is kept, by unit id. */
   readonly unitMaintenance?: Readonly<Record<string, IUnitMaintenance>>;
@@ -266,13 +265,13 @@ export interface SerializedCampaignBody {
   readonly battleLossOffers?: readonly IBattleLossOffer[];
   /** Results the game master replaced after they had counted, oldest first. */
   readonly battleCorrections?: readonly IBattleCorrectionRecord[];
-  /** Company morale state (D8). */
+  /** Company morale state. */
   readonly moraleState?: MoraleState;
-  /** Company morale transition history (D9). */
+  /** Company morale transition history. */
   readonly moraleTransitions?: readonly IMoraleTransition[];
   /** Match ids of the outcomes company morale has already counted. */
   readonly moraleCountedMatchIds?: readonly string[];
-  /** Starmap "you are here" pin (`wire-starmap-into-campaign`). */
+  /** Starmap "you are here" pin. */
   readonly currentSystemId?: string;
   readonly arrivesOn?: string;
   /** Prisoners of war and the ransom offer open on them (`ICampaign`). */
@@ -283,14 +282,14 @@ export interface SerializedCampaignBody {
   readonly capturedPeople?: readonly ICapturedPerson[];
   readonly capturedRansomOffer?: ICapturedRansomOffer;
   /**
-   * Co-op session metadata (`wire-coop-campaign-route`, Wave 6.1). Absent
-   * on single-player campaigns; present on host or guest mirror campaigns
+   * Co-op session metadata. Absent on single-player campaigns; present on
+   * host or guest mirror campaigns
    * so a server-restored campaign still mounts the co-op surfaces.
    */
   readonly coopSession?: ICoopSession;
-  /** Personnel-market hiring offers (CP2b design D2). */
+  /** Personnel-market hiring offers. */
   readonly personnelMarket?: readonly IPersonnelMarketOffer[];
-  /** Contract-market offers + declined ids (CP2b design D5). */
+  /** Contract-market offers + declined ids. */
   readonly contractMarket?: ICampaignContractMarket;
   /**
    * @deprecated Legacy envelope field retained for read-tolerant loading.
@@ -306,7 +305,7 @@ export interface SerializedCampaignBody {
 }
 
 // =============================================================================
-// Authority metadata (design D2)
+// Authority metadata
 // =============================================================================
 
 /**
@@ -372,10 +371,9 @@ export interface SerializedCampaign {
   /** Stored source/replica fact. Absent on pre-D2 rows until migration. */
   readonly authority: CampaignAuthority;
   /**
-   * The journal revision this row was last MATERIALIZED from by the source
-   * (task 6.1 / P0b). Absent on every row the source has never materialized,
-   * which is every row before its first accepted contract — so no migration
-   * and no new column is required to introduce it.
+   * The journal revision this row was last MATERIALIZED from by the source.
+   * Absent on every row the source has never materialized,
+   * which is every row before its first accepted contract.
    */
   readonly sourceReplayFence?: ICampaignSourceReplayFence;
   /** The JSON-safe campaign body. */
@@ -384,9 +382,8 @@ export interface SerializedCampaign {
 
 /**
  * The durable watermark a source materialization leaves on the `campaigns`
- * row ("Borrowed-handle campaign
- * writes SHALL use CAS and a `sourceReplayFence` that rejects later generic
- * whole-envelope overwrites").
+ * row. Borrowed-handle campaign writes use compare-and-swap and this fence,
+ * which rejects later generic whole-envelope overwrites.
  *
  * One number, because one number is all the two duties need: a replay
  * standing AT it has already been applied, and a replay standing BEHIND it

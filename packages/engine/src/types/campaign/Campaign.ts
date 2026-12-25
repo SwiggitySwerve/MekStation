@@ -240,15 +240,15 @@ export interface ICampaign {
   readonly recentlyAppliedOutcomes?: readonly IAppliedCombatOutcome[];
 
   /**
-   * Refit orders for owned campaign units (`add-campaign-refit-and-prestige`,
-   * design D2). Optional — absent on campaigns created before the change;
-   * defaults to an empty list. Refit processors narrow when they read.
+   * Refit orders for owned campaign units. Optional — absent on older
+   * campaigns; defaults to an empty list. Refit processors narrow when
+   * they read.
    */
   readonly refitOrders?: readonly IRefitOrder[];
 
   /**
-   * Per-unit campaign configuration, keyed by unitId
-   * (`add-campaign-refit-and-prestige`, design D5). The refit day
+   * Per-unit campaign configuration, keyed by unitId.
+   * The refit day
    * processor writes a unit's completed `targetConfiguration` here when a
    * refit finishes — this is the unit's current campaign loadout. Optional
    * and absent on pre-change campaigns.
@@ -256,7 +256,7 @@ export interface ICampaign {
   readonly unitConfigurations?: Readonly<Record<string, MechBuildConfig>>;
 
   /**
-   * Per-unit prestige scores (`add-campaign-refit-and-prestige`, design D7).
+   * Per-unit prestige scores.
    * Optional — absent on pre-change campaigns; defaults to an empty list.
    */
   readonly unitPrestige?: readonly IUnitPrestige[];
@@ -269,15 +269,15 @@ export interface ICampaign {
   readonly battleCorrections?: readonly IBattleCorrectionRecord[];
 
   /**
-   * Company morale state (`add-campaign-refit-and-prestige`, design D8).
+   * Company morale state.
    * Optional — absent on pre-change campaigns; defaults to
    * `MoraleState.Steady`.
    */
   readonly moraleState?: MoraleState;
 
   /**
-   * Ordered company-morale transition history, oldest first
-   * (`add-campaign-refit-and-prestige`, design D9). Optional — defaults to
+   * Ordered company-morale transition history, oldest first.
+   * Optional — defaults to
    * an empty list.
    */
   readonly moraleTransitions?: readonly IMoraleTransition[];
@@ -293,7 +293,7 @@ export interface ICampaign {
   readonly moraleCountedMatchIds?: readonly string[];
 
   /**
-   * Co-op session metadata (`wire-coop-campaign-route`, Wave 6.1).
+   * Co-op session metadata.
    *
    * Absent (the `undefined` case) means single-player — every co-op
    * surface in the campaign page tree SHALL skip render in that case.
@@ -315,7 +315,7 @@ export interface ICampaign {
   readonly rngSeed?: number;
 
   /**
-   * Current star-system location (`wire-starmap-into-campaign`, Wave 6.4).
+   * Current star-system location.
    *
    * The player's "you are here" pin on the starmap. The field is OPTIONAL
    * for backward compatibility — a legacy campaign without the field is
@@ -466,9 +466,9 @@ export function createCampaign(
     campaignStartDate: startDate,
     createdAt: now,
     updatedAt: now,
-    // Per canonicalize-unit-combat-state PR-A: ICampaign owns the
-    // canonical post-deploy combat-state map. Fresh campaigns start
-    // empty; createInitialCombatState writes entries on first deploy.
+    // ICampaign owns the canonical post-deploy combat-state map. Fresh
+    // campaigns start empty; createInitialCombatState writes entries on
+    // first deploy.
     unitCombatStates: {},
     partsInventory: [],
     // Audit D-10 (2026-06-09, W3.4): the only intentionally random step —

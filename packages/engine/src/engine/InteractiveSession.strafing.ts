@@ -34,7 +34,7 @@ import { coordToKey, hexEquals } from '@/utils/gameplay/hexMath';
 import { hexTargetKinds } from '@/utils/gameplay/hexTarget';
 import { isSmallUnit } from '@/utils/gameplay/infantry/identity';
 import {
-  calculateTargetTerrainModifierFromHex,
+  calculateStrafingTerrainModifier,
   targetTopHeight,
 } from '@/utils/gameplay/toHit';
 import {
@@ -141,8 +141,7 @@ export function planStrafe(input: IStrafeInput): StrafeResult {
   for (const hex of hexes) {
     const before = low ? hexBefore(attacker, hex) : undefined;
     const from = before && grid.hexes.get(coordToKey(before));
-    const terrain =
-      calculateTargetTerrainModifierFromHex(from, undefined)?.value ?? 0;
+    const terrain = calculateStrafingTerrainModifier(from);
     const ground = grid.hexes.get(coordToKey(hex))?.elevation ?? 0;
     for (const target of unitsInRun(input, hex)) {
       // A unit the pilot does not see is hit as well, but no refusal names it.

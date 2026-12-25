@@ -24,7 +24,6 @@ interface AwardRibbonProps {
   pilotId: string;
   maxDisplay?: number;
   onAwardClick?: (award: IAward) => void;
-  onOverflowClick?: () => void;
   size?: 'sm' | 'md';
   className?: string;
 }
@@ -101,14 +100,13 @@ export function AwardRibbon({
   pilotId,
   maxDisplay = 5,
   onAwardClick,
-  onOverflowClick,
   size = 'md',
   className = '',
 }: AwardRibbonProps): React.ReactElement {
   const config = sizeConfig[size];
   // A ribbon with no controls (the pilot card, inside its link) is
   // decorative: its letters and "+N" would only clutter the link's name.
-  const decorative = !onAwardClick && !onOverflowClick;
+  const decorative = !onAwardClick;
 
   const vaultAwards = usePilotVaultAwards(pilotId);
 
@@ -153,21 +151,13 @@ export function AwardRibbon({
       ))}
 
       {/* Overflow indicator */}
-      {overflowCount > 0 &&
-        (onOverflowClick ? (
-          <button
-            onClick={onOverflowClick}
-            className={` ${config.overflow} bg-surface-raised/80 border-border-theme-subtle text-text-theme-muted hover:text-text-theme-secondary focus:ring-accent/50 h-full rounded-full border py-0.5 transition-colors focus:ring-2 focus:outline-none`}
-          >
-            +{overflowCount}
-          </button>
-        ) : (
-          <span
-            className={` ${config.overflow} bg-surface-raised/80 border-border-theme-subtle text-text-theme-muted h-full rounded-full border py-0.5`}
-          >
-            +{overflowCount}
-          </span>
-        ))}
+      {overflowCount > 0 && (
+        <span
+          className={` ${config.overflow} bg-surface-raised/80 border-border-theme-subtle text-text-theme-muted h-full rounded-full border py-0.5`}
+        >
+          +{overflowCount}
+        </span>
+      )}
     </div>
   );
 }

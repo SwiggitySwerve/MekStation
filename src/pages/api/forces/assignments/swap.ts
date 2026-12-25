@@ -7,6 +7,10 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 
 import {
+  withChangedForces,
+  type ForceChangeResponse,
+} from '@/api-routes/changedForces';
+import {
   assignmentsHoldSoloLink,
   SOLO_WORKSPACE_REFUSAL,
 } from '@/api-routes/legacySoloWorkspaceGuard';
@@ -17,7 +21,6 @@ import {
   sendOperationFailure,
   type ApiErrorResponse,
 } from '@/api-routes/routeHelpers';
-import { IForceOperationResult } from '@/services/forces/ForceRepository';
 import { getForceService } from '@/services/forces/ForceService';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 
@@ -28,7 +31,7 @@ const FORCES_ASSIGNMENTS_SWAP_TS_FAILED_TO_SWAP_ASSIGNMENTS_1 =
 // Response Types
 // =============================================================================
 
-type SwapResponse = IForceOperationResult;
+type SwapResponse = ForceChangeResponse;
 
 // =============================================================================
 // Request Types
@@ -76,7 +79,11 @@ export default async function handler(
     );
 
     if (result.success) {
-      return res.status(200).json(result);
+      return res
+        .status(200)
+        .json(
+          withChangedForces(result, [body.assignmentId1, body.assignmentId2]),
+        );
     } else {
       sendOperationFailure(
         res,

@@ -88,6 +88,8 @@ jest.mock('next/router', () => ({ useRouter: jest.fn() }));
 jest.mock('@/stores/useTabManagerStore', () => ({
   useTabManagerStore: Object.assign(jest.fn(), {
     persist: { rehydrate: jest.fn(() => Promise.resolve()) },
+    subscribe: () => () => undefined,
+    getState: () => ({ tabs: [] }),
   }),
 }));
 

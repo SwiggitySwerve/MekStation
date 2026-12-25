@@ -120,7 +120,9 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
             { method: 'DELETE' },
           );
           if (!response.ok && response.status !== 404) {
-            throw new Error(`Server responded ${response.status}`);
+            throw new Error(
+              `MekStation answered with error ${response.status}`,
+            );
           }
           savedCampaignId = null;
         }
@@ -373,6 +375,7 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
         isOpen={joinOpen}
         onClose={handleCloseJoinCoop}
         title="Join Co-op Campaign"
+        preventClose={joinBusy}
         hideCloseButton
         className="max-w-md"
         data-testid="join-coop-dialog"

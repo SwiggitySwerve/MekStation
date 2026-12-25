@@ -1,10 +1,10 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 const { hoistUnionBranches, ONCE_DECLARATION } =
   require('../schema/hoist-union-branches.js') as {
-    hoistUnionBranches: (
-      body: string,
-      prefix?: string,
-    ) => { body: string; declarations: string };
+    hoistUnionBranches: (body: string) => {
+      body: string;
+      declarations: string;
+    };
     ONCE_DECLARATION: string;
   };
 

@@ -291,11 +291,9 @@ export function measurePage(): IUiFault[] {
   };
   let deepest = 0;
   let where = '';
-  for (const { el } of [
+  for (const el of [
     ...scope.querySelectorAll('p, span, dd, dt, h2, h3, label'),
-  ]
-    .filter(visible)
-    .map((el) => ({ el }))) {
+  ].filter(visible)) {
     let depth = 0;
     for (let e: Element | null = el; e && e !== scope; e = e.parentElement)
       if (boxed(e)) depth++;

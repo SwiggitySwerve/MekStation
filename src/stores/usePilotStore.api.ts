@@ -19,6 +19,7 @@ import {
   PilotStatus,
   PilotType,
 } from '@/types/pilot';
+import { loadJson } from '@/utils/loadJson';
 
 import type {
   CreatePilotResponse,
@@ -96,13 +97,11 @@ async function applyPilotList(
   set({ isLoading: true, error: null });
 
   try {
-    const response = await fetch('/api/pilots', {
-      signal: AbortSignal.timeout(PILOT_REQUEST_TIMEOUT_MS),
-    });
-    if (!response.ok) {
-      throw new Error(`Failed to load pilots: ${response.statusText}`);
-    }
-    const data = (await response.json()) as ListPilotsResponse;
+    const data = await loadJson<ListPilotsResponse>(
+      'The pilots could not be loaded',
+      '/api/pilots',
+      { signal: AbortSignal.timeout(PILOT_REQUEST_TIMEOUT_MS) },
+    );
     if (load < lastApplied) return latestLoad;
     lastApplied = load;
     const vault = new Map(get().pilots.map((p) => [p.id, p]));
@@ -136,10 +135,10 @@ export async function reloadPilotsAfterMutation(
   get: PilotGetFn,
 ): Promise<boolean> {
   await get().loadPilots();
-  const { error } = get();
-  if (error === null) return true;
+  if (get().error === null) return true;
   set({
-    error: `Pilot saved, but the list could not be refreshed. Reload to see it. ${error}`,
+    error:
+      'Pilot saved, but the list could not be refreshed. Reload to see it.',
     isLoading: false,
   });
   return false;

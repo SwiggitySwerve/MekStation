@@ -761,7 +761,7 @@
   "src/components/customizer/equipment/__tests__/EquipmentCatalogCard.test.tsx": 830,
   "src/components/customizer/infantry/__tests__/InfantryBuildStatus.test.tsx": 3520,
   "src/components/customizer/infantry/__tests__/InfantryCustomizer.carryingWeight.test.tsx": 1300,
-  "src/components/customizer/infantry/__tests__/InfantryCustomizer.confirmation.test.tsx": 780,
+  "src/components/customizer/infantry/__tests__/InfantryCustomizer.navigation.test.tsx": 780,
   "src/components/customizer/infantry/__tests__/InfantryFieldGuns.identity.test.tsx": 3990,
   "src/components/customizer/infantry/__tests__/InfantryPreviewTab.test.tsx": 1900,
   "src/components/customizer/infantry/__tests__/InfantryPreviewTab.unresolvedWeapon.test.tsx": 1540,
@@ -935,8 +935,7 @@
   "src/components/gameplay/TacticalActionDock/__tests__/TacticalActionDock.test.tsx": 3650,
   "src/components/gameplay/TacticalActionDock/__tests__/useCommandRegistry.test.ts": 1890,
   "src/components/gameplay/TacticalActionDock/commands/__tests__/movementCommands.test.ts": 880,
-  "src/components/gameplay/TacticalCommandShell/__tests__/TacticalCommandShell.spotter.test.tsx": 1300,
-  "src/components/gameplay/TacticalCommandShell/__tests__/TacticalCommandShell.test.tsx": 970,
+  "src/components/gameplay/__tests__/electedSpotters.test.tsx": 1300,
   "src/components/gameplay/TacticalTurnRail/__tests__/TacticalTurnRail.compactGrid.test.tsx": 1020,
   "src/components/gameplay/TacticalTurnRail/__tests__/TacticalTurnRail.compactHeader.test.tsx": 1520,
   "src/components/gameplay/TacticalTurnRail/__tests__/TacticalTurnRail.test.tsx": 1210,
@@ -2843,5 +2842,6 @@
   "src/components/customizer/tabs/__tests__/useMultiUnitTabsController.aerospaceSave.test.tsx": 2930,
   "packages/server/src/lib/simulation-files/__tests__/snapshotManager.simulationDevelopmentOpening.test.ts": 3980,
   "packages/server/src/lib/simulation-files/__tests__/integration.reportAndSnapshot.test.ts": 5630,
-  "packages/server/src/services/forces/__tests__/ForceRepository.helpers.server.bvAdapter.catalog.test.ts": 20030
+  "packages/server/src/services/forces/__tests__/ForceRepository.helpers.server.bvAdapter.catalog.test.ts": 20030,
+  "src/__tests__/integration/forceSlotReload.test.tsx": 2800
 }

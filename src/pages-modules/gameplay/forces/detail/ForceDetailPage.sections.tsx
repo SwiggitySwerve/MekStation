@@ -2,19 +2,7 @@ import { Button, LoadingState, Notice, PageLayout } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { IconButton } from '@/components/ui/IconButton';
 
-interface ForceLoadingStateProps {
-  forceLoading: boolean;
-  isInitialized: boolean;
-}
-
-export function ForceLoadingState({
-  forceLoading,
-  isInitialized,
-}: ForceLoadingStateProps): React.ReactElement | null {
-  if (isInitialized && !forceLoading) {
-    return null;
-  }
-
+export function ForceLoadingState(): React.ReactElement {
   return (
     <PageLayout
       title="Loading..."

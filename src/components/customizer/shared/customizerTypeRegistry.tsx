@@ -24,7 +24,6 @@ import type { StoreApi } from 'zustand';
 
 import React, { useMemo } from 'react';
 
-import type { CustomizerTabId } from '@/hooks/useCustomizerRouter';
 import type { ActiveTabInfo } from '@/stores/UnitStoreProvider';
 import type { AerospaceStore } from '@/stores/useAerospaceStore';
 import type { BattleArmorStore } from '@/stores/useBattleArmorStore';
@@ -34,6 +33,11 @@ import type { TabInfo } from '@/stores/useTabManagerStore';
 import type { VehicleStore } from '@/stores/useVehicleStore';
 
 import { ErrorBoundary } from '@/components/common';
+import {
+  type CustomizerRouteTabId,
+  DEFAULT_TAB,
+  isMechTabId,
+} from '@/hooks/useCustomizerRouter';
 import {
   getAerospaceStore,
   hydrateOrCreateAerospace,
@@ -64,9 +68,15 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import type { TabSpec } from './TabSpec';
 
-import { AerospaceCustomizer } from '../aerospace/AerospaceCustomizer';
+import {
+  AerospaceCustomizer,
+  type AerospaceTabId,
+} from '../aerospace/AerospaceCustomizer';
 import { AerospacePreviewTab } from '../aerospace/AerospacePreviewTab';
-import { BattleArmorCustomizer } from '../battlearmor/BattleArmorCustomizer';
+import {
+  BattleArmorCustomizer,
+  type BattleArmorTabId,
+} from '../battlearmor/BattleArmorCustomizer';
 import { BattleArmorPreviewTab } from '../battlearmor/BattleArmorPreviewTab';
 import {
   CAPITAL_SHIP_TABS,
@@ -75,9 +85,15 @@ import {
   CapitalShipShell,
 } from '../capital/CapitalShipCustomizer';
 import { CustomizerLoadingSkeleton } from '../CustomizerLoadingSkeleton';
-import { InfantryCustomizer } from '../infantry/InfantryCustomizer';
+import {
+  InfantryCustomizer,
+  type InfantryTabId,
+} from '../infantry/InfantryCustomizer';
 import { InfantryPreviewTab } from '../infantry/InfantryPreviewTab';
-import { ProtoMechCustomizer } from '../protomech/ProtoMechCustomizer';
+import {
+  ProtoMechCustomizer,
+  type ProtoMechTabId,
+} from '../protomech/ProtoMechCustomizer';
 import { ProtoMechPreviewTab } from '../protomech/ProtoMechPreviewTab';
 import {
   AerospaceOverviewTab,
@@ -89,9 +105,13 @@ import {
 import { OverviewTab } from '../tabs/OverviewTab';
 import { PreviewTab } from '../tabs/PreviewTab';
 import { UnitEditorWithRouting } from '../UnitEditorWithRouting';
-import { VehicleCustomizer } from '../vehicle/VehicleCustomizer';
+import {
+  VehicleCustomizer,
+  type VehicleTabId,
+} from '../vehicle/VehicleCustomizer';
 import { VehiclePreviewTab } from '../vehicle/VehiclePreviewTab';
 import { CustomizerCatalogBoundary } from './CustomizerCatalogBoundary';
+import { tabInFamily } from './tabInFamily';
 import { getTabSpecsForUnitType } from './tabRegistry';
 
 // =============================================================================
@@ -102,10 +122,10 @@ import { getTabSpecsForUnitType } from './tabRegistry';
 export interface CustomizerShellProps {
   /** The active customizer tab (unit identity + type). */
   activeTab: TabInfo;
-  /** The active sub-tab id (mech editor only; non-mech shells self-manage). */
-  activeTabId: CustomizerTabId;
-  /** Sub-tab change callback (mech editor only). */
-  onTabChange: (tabId: CustomizerTabId) => void;
+  /** The sub-tab the address names; it may belong to another unit family. */
+  activeTabId: CustomizerRouteTabId;
+  /** Puts the chosen sub-tab in the address. */
+  onTabChange: (tabId: CustomizerRouteTabId) => void;
 }
 
 /** Props the Overview-tab dispatcher forwards to a descriptor's Overview. */
@@ -154,17 +174,24 @@ export interface CustomizerTypeDescriptor {
  * is the consolidation of the five byte-identical blocks that lived in
  * `UnitTypeRouter`.
  */
-function createNonMechShell<S>(config: {
+function createNonMechShell<S, T extends CustomizerRouteTabId>(config: {
   label: string;
   getStore: (id: string) => StoreApi<S> | undefined;
   hydrateOrCreate: (id: string, tab: TabInfo) => StoreApi<S>;
   StoreContext: React.Context<StoreApi<S> | null>;
-  Customizer: React.ComponentType<{ store: StoreApi<S>; className?: string }>;
+  Customizer: React.ComponentType<{
+    store: StoreApi<S>;
+    initialTab?: T;
+    onTabChange?: (tabId: T) => void;
+    className?: string;
+  }>;
 }): React.FC<CustomizerShellProps> {
   const { label, getStore, hydrateOrCreate, StoreContext, Customizer } = config;
 
   function NonMechShell({
     activeTab,
+    activeTabId,
+    onTabChange,
   }: CustomizerShellProps): React.ReactElement {
     // Reuse a registered store for this unit id, else hydrate/create one.
     const store = useMemo(
@@ -175,7 +202,19 @@ function createNonMechShell<S>(config: {
       <ErrorBoundary key={activeTab.id} componentName={label}>
         <StoreContext.Provider value={store}>
           <CustomizerCatalogBoundary>
-            <Customizer store={store} className="flex-1" />
+            <Customizer
+              store={store}
+              // One of this family's own tabs: its opening tab is one too.
+              initialTab={
+                tabInFamily(
+                  getCustomizerDescriptor(activeTab.unitType).tabs,
+                  activeTab.unitType,
+                  activeTabId,
+                ) as T
+              }
+              onTabChange={onTabChange}
+              className="flex-1"
+            />
           </CustomizerCatalogBoundary>
         </StoreContext.Provider>
       </ErrorBoundary>
@@ -211,7 +250,7 @@ function MechShell({
         <CustomizerCatalogBoundary>
           <UnitEditorWithRouting
             key={activeTab.id}
-            activeTabId={activeTabId}
+            activeTabId={isMechTabId(activeTabId) ? activeTabId : DEFAULT_TAB}
             onTabChange={onTabChange}
           />
         </CustomizerCatalogBoundary>
@@ -248,7 +287,7 @@ function buildDescriptors(): CustomizerTypeDescriptor[] {
     unitTypes: [UnitType.VEHICLE, UnitType.VTOL, UnitType.SUPPORT_VEHICLE],
     label: 'Vehicle',
     tabs: getTabSpecsForUnitType(UnitType.VEHICLE),
-    Shell: createNonMechShell<VehicleStore>({
+    Shell: createNonMechShell<VehicleStore, VehicleTabId>({
       label: 'VehicleCustomizer',
       getStore: getVehicleStore,
       hydrateOrCreate: (id, tab) =>
@@ -276,7 +315,7 @@ function buildDescriptors(): CustomizerTypeDescriptor[] {
     ],
     label: 'Aerospace',
     tabs: getTabSpecsForUnitType(UnitType.AEROSPACE),
-    Shell: createNonMechShell<AerospaceStore>({
+    Shell: createNonMechShell<AerospaceStore, AerospaceTabId>({
       label: 'AerospaceCustomizer',
       getStore: getAerospaceStore,
       hydrateOrCreate: (id, tab) =>
@@ -298,7 +337,7 @@ function buildDescriptors(): CustomizerTypeDescriptor[] {
     unitTypes: [UnitType.BATTLE_ARMOR],
     label: 'BattleArmor',
     tabs: getTabSpecsForUnitType(UnitType.BATTLE_ARMOR),
-    Shell: createNonMechShell<BattleArmorStore>({
+    Shell: createNonMechShell<BattleArmorStore, BattleArmorTabId>({
       label: 'BattleArmorCustomizer',
       getStore: getBattleArmorStore,
       hydrateOrCreate: (id, tab) =>
@@ -317,7 +356,7 @@ function buildDescriptors(): CustomizerTypeDescriptor[] {
     unitTypes: [UnitType.INFANTRY],
     label: 'Infantry',
     tabs: getTabSpecsForUnitType(UnitType.INFANTRY),
-    Shell: createNonMechShell<InfantryStore>({
+    Shell: createNonMechShell<InfantryStore, InfantryTabId>({
       label: 'InfantryCustomizer',
       getStore: getInfantryStore,
       hydrateOrCreate: (id, tab) =>
@@ -336,7 +375,7 @@ function buildDescriptors(): CustomizerTypeDescriptor[] {
     unitTypes: [UnitType.PROTOMECH],
     label: 'ProtoMech',
     tabs: getTabSpecsForUnitType(UnitType.PROTOMECH),
-    Shell: createNonMechShell<ProtoMechStore>({
+    Shell: createNonMechShell<ProtoMechStore, ProtoMechTabId>({
       label: 'ProtoMechCustomizer',
       getStore: getProtoMechStore,
       hydrateOrCreate: (id, tab) =>

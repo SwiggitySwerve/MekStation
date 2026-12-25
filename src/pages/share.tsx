@@ -102,6 +102,7 @@ export default function ManageShareLinksPage(): React.ReactElement {
         message={error}
         backLink="/"
         backLabel="Return Home"
+        onRetry={() => void fetchLinks()}
       />
     );
   }

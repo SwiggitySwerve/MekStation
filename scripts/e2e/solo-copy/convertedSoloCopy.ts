@@ -480,7 +480,7 @@ export async function runConvertedSoloCopyStdin(
   output: NodeJS.WritableStream,
 ): Promise<void> {
   const request = JSON.parse(await readAll(input)) as {
-    readonly op?: 'review' | 'prepare' | 'prepare-playwright';
+    readonly op?: 'review' | 'prepare-playwright';
     readonly selection?: unknown;
     readonly workspaceDir?: string;
     readonly credential?: string;
@@ -499,11 +499,7 @@ export async function runConvertedSoloCopyStdin(
     (request.mode !== 'snapshot' && request.mode !== 'journal')
   )
     refuse('Expected workspaceDir, credential and mode');
-  if (
-    request.op !== undefined &&
-    request.op !== 'prepare' &&
-    request.op !== 'prepare-playwright'
-  )
+  if (request.op !== undefined && request.op !== 'prepare-playwright')
     refuse('Unknown conversion request');
   const workspace = openTestWorkspace(
     request.workspaceDir!,

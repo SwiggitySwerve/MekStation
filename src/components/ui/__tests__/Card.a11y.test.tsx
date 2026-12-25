@@ -15,7 +15,7 @@ const VARIANTS = ['default', 'dark', 'interactive', 'accent-left'] as const;
 describe('Card a11y', () => {
   it.each(VARIANTS)('has no axe violations for variant=%s', async (variant) => {
     const { container } = render(
-      <Card variant={variant} accentColor="amber">
+      <Card variant={variant}>
         <h2>Reactor Status</h2>
         <p>Heat sinks online.</p>
       </Card>,

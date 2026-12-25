@@ -1,7 +1,7 @@
 /**
  * Tactical action menu — Wave 7.2 PR-D end-to-end spec.
  *
- * Verifies the action dock mounts inside the bottom-dock ShellSlot,
+ * Verifies the action dock mounts at the bottom of the battle screen,
  * surfaces phase-appropriate commands grouped by category, and continues
  * to coexist with the legacy ActionBar hidden compat-mount.
  *

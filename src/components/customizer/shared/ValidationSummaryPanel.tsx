@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 
 import { trapFocus } from '@/components/ui/ModalOverlay';
 import { Notice } from '@/components/ui/Notice';
+import { plural } from '@/utils/formatting/plural';
 
 import { type BuildStatusSummary } from './buildStatusSummary';
 import { type StatusPanelLayout } from './statusPanelLayout';
@@ -214,7 +215,8 @@ export function ValidationSummaryPanel({
               onClick={() => onShowAll()}
               className="border-border-theme text-text-theme-primary hover:bg-surface-raised min-h-11 w-full border-b px-4 text-left text-sm"
             >
-              +{totalIssues - shown.length} more issues {'\u00b7'} Show All
+              +{plural(totalIssues - shown.length, 'more issue')} {'\u00b7'}{' '}
+              Show All
             </button>
           )}
           {noteIssues.length > 0 && (

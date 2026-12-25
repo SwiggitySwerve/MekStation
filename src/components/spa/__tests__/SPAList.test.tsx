@@ -4,7 +4,7 @@
  * Covers:
  *   - Empty list renders nothing (no empty container)
  *   - Unknown ids are dropped silently
- *   - Group-by-category renders a section per category
+ *   - Renders a section per category
  */
 
 import { render, screen } from '@testing-library/react';
@@ -27,7 +27,7 @@ describe('SPAList', () => {
     expect(container.firstChild).toBeNull();
   });
 
-  it('renders a flat row of badges for a list of canonical ids', () => {
+  it('renders a badge for each canonical id', () => {
     render(
       <SPAList
         abilities={[
@@ -58,10 +58,9 @@ describe('SPAList', () => {
     expect(screen.queryByText(/fake-id/)).not.toBeInTheDocument();
   });
 
-  it('renders a section per category when groupByCategory is true', () => {
+  it('renders a section per category', () => {
     render(
       <SPAList
-        groupByCategory
         abilities={[
           { abilityId: 'weapon_specialist' }, // gunnery
           { abilityId: 'cluster_hitter' }, // gunnery
