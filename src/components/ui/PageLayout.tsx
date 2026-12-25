@@ -142,22 +142,24 @@ export function PageError({
         asPageHeading
         className="max-w-md"
         action={
-          <>
-            {backLink && (
-              <Link
-                prefetch={false}
-                href={backLink}
-                className={buttonClasses()}
-              >
-                {backLabel}
-              </Link>
-            )}
-            {onRetry && (
-              <Button variant="primary" onClick={onRetry}>
-                Try Again
-              </Button>
-            )}
-          </>
+          (backLink || onRetry) && (
+            <div className="flex flex-wrap gap-2">
+              {backLink && (
+                <Link
+                  prefetch={false}
+                  href={backLink}
+                  className={buttonClasses()}
+                >
+                  {backLabel}
+                </Link>
+              )}
+              {onRetry && (
+                <Button variant="primary" onClick={onRetry}>
+                  Try Again
+                </Button>
+              )}
+            </div>
+          )
         }
       >
         <p>{message}</p>
