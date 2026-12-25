@@ -67,17 +67,18 @@ const breathe = (): Promise<void> =>
 export class SettlementRefusal extends Error {}
 
 /**
- * What a battle still being fought has of a settlement: `open` before the first
- * order, `interrupted` when the server stopped while storing it, and undefined
- * once somebody has given an order in it.
+ * What a battle still being fought has of a settlement: `open` before a player's
+ * first order, `interrupted` when the server stopped while storing it, and
+ * undefined once a player has given an order in it. The computer's own moves
+ * (`server:coop-opponent`) do not count: they come as soon as it is opened.
  */
 export async function settlementOfOpenBattle(
   store: IMatchStore,
   matchId: string,
 ): Promise<'open' | 'interrupted' | undefined> {
-  const last = await store.getLastCommandReceipt?.(matchId);
-  if (last?.actorId === SETTLER) return 'interrupted';
-  return !last || last.commandId === `create:${matchId}` ? 'open' : undefined;
+  const actors = (await store.getCommandActors?.(matchId)) ?? [];
+  if (actors.some((actor) => !actor.startsWith('server:'))) return undefined;
+  return actors.includes(SETTLER) ? 'interrupted' : 'open';
 }
 
 /** Fights one activation, or moves the battle to its next phase. */

@@ -57,3 +57,25 @@ it('is off while a request runs and absent while the desk has no options', () =>
   );
   expect(container).toBeEmptyDOMElement();
 });
+
+it('offers Alternate only where the desk can roll its checks', async () => {
+  const onSave = jest.fn(() => Promise.resolve(true));
+  const { rerender } = render(
+    <SoloOptionsPanel desk={desk} busy={false} onSave={onSave} />,
+  );
+  expect(screen.queryByRole('option', { name: 'Alternate' })).toBeNull();
+  rerender(
+    <SoloOptionsPanel
+      desk={{ ...desk, alternateMedical: true }}
+      busy={false}
+      onSave={onSave}
+    />,
+  );
+  await userEvent.selectOptions(screen.getByRole('combobox'), 'Alternate');
+  expect(onSave).toHaveBeenLastCalledWith({
+    kind: 'SetOptions',
+    expected: desk.head,
+    medicalSystem: MedicalSystem.ALTERNATE,
+    useFatigue: false,
+  });
+});

@@ -11,7 +11,7 @@ import { soloHeadSchema } from './SoloCampaign';
 export const soloOptionsSchema = z.strictObject({
   kind: z.literal('SetOptions'),
   expected: soloHeadSchema,
-  medicalSystem: z.enum([MedicalSystem.STANDARD, MedicalSystem.ADVANCED]),
+  medicalSystem: z.enum(MedicalSystem),
   useFatigue: z.boolean(),
 });
 export type ISoloOptions = Pick<
