@@ -102,6 +102,9 @@ export interface CampaignRosterActions {
   /** Add a person to a unit's crew; they leave any unit they had. */
   joinCrew: (unitId: string, pilotId: string) => void;
 
+  /** Give the people aboard a unit other seats, the first of them driving. */
+  reseatCrew: (unitId: string, crew: readonly string[]) => void;
+
   /** Take a pilot out of their unit. */
   unassignPilot: (pilotId: string) => void;
 

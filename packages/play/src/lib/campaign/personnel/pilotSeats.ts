@@ -141,6 +141,34 @@ export function joinCrew<U extends ISeatUnit, P extends ISeatPilot>(
   };
 }
 
+/** Whether these are the people aboard the unit, in any order. */
+export function isCrewOf(
+  unit: Pick<ISeatUnit, 'pilotId' | 'crewIds'>,
+  people: readonly string[],
+): boolean {
+  const aboard = crewOf(unit);
+  return (
+    people.length === aboard.length &&
+    aboard.every((pilotId) => people.includes(pilotId))
+  );
+}
+
+/**
+ * The units after the people aboard one of them took other seats, the first of
+ * them driving. Nothing changes when they are not its crew.
+ */
+export function reseatCrew<U extends ISeatUnit>(
+  units: readonly U[],
+  unitId: string,
+  crew: readonly string[],
+): U[] {
+  return units.map((unit) =>
+    unit.unitId === unitId && isCrewOf(unit, crew)
+      ? withCrew(unit, crew)
+      : unit,
+  );
+}
+
 /**
  * Takes the people `isGone` names out of every unit that has more than its
  * driver aboard, moving the next one up. A lone driver keeps the seat, and so
