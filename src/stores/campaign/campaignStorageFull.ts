@@ -47,6 +47,14 @@ export function whatIsKept(state: IQueuedResults): string {
     : 'Nothing was lost.';
 }
 
+/** Why a battle is not fought: neither place could take its result. */
+export const battleNotFought = (reason: string): string =>
+  `The battle was not fought: this browser's storage is full, and the server did not take the campaign (${reason}), so the result could not be stored. ${MAKE_ROOM} Then try again.`;
+
+/** A battle that was fought, and whose result neither place took. */
+export const battleNotStored = (reason: string): string =>
+  `The battle is over, but its result is not stored yet: this browser's storage is full, and the server did not take it (${reason}). ${MAKE_ROOM} Then try again: the same result is stored, and no second battle is fought.`;
+
 /** Tell the player that the server alone has the result of the battle. */
 export function toastResultOnServerOnly(): void {
   toast({

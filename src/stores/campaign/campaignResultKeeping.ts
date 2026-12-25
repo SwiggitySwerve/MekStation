@@ -6,7 +6,10 @@
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
+import { hasRoomFor } from '@/stores/utils/clientSafeStorage';
+
 import {
+  battleNotFought,
   toastResultNotStored,
   toastResultOnServerOnly,
 } from './campaignStorageFull';
@@ -81,6 +84,16 @@ export async function saveOpenCampaign(
   if (!dirty) markDirty();
   const saved = await saveCampaign();
   return saved.status === 'saved' ? { record: saved.record } : whyNotSaved();
+}
+
+/** The largest result measured took 485,000 characters. */
+export const RESULT_ROOM = 1_000_000;
+
+/** Why no place could take the result of a battle fought now, or null. */
+export async function whyResultHasNoPlace(): Promise<string | null> {
+  if (hasRoomFor(RESULT_ROOM)) return null;
+  const saved = await saveOpenCampaign();
+  return typeof saved === 'string' ? battleNotFought(saved) : null;
 }
 
 const holds = ({ body }: SerializedCampaign, matchId: string): boolean =>
