@@ -38,6 +38,7 @@ import { entryAt } from '@/utils/indexed';
 
 import { withArtilleryOrder } from './aiArtillery';
 import { declareAuthoritativeAIAttack } from './aiAttackDeclaration';
+import { holdsFireToLeave } from './aiHoldFire';
 import { executeAuthoritativeAIMovement } from './aiMovementResolution';
 import {
   declareAIAntiMekOrder,
@@ -172,6 +173,7 @@ export function runAttackPhase(
     readonly pilotingByUnit: ReadonlyMap<string, number>;
     readonly tonnageByUnit?: ReadonlyMap<string, number>;
   },
+  movementByUnit?: ReadonlyMap<string, IMovementCapability>,
 ): IGameSession {
   // Again: falls, fires and mines may have crippled a unit since.
   let updatedSession = withRetreats(session, botPlayer);
@@ -201,6 +203,10 @@ export function runAttackPhase(
       continue;
     }
     if (!canUnitAct(unit)) continue;
+    if (holdsFireToLeave({ ...updatedSession, grid, movementByUnit }, unitId)) {
+      updatedSession = lockHeldFire(updatedSession, unitId);
+      continue;
+    }
 
     const weapons = weaponsByUnit.get(unitId) ?? [];
     const gunnery = gunneryByUnit.get(unitId) ?? 4;
@@ -312,7 +318,7 @@ export function runPhysicalAttackPhase(input: {
     d6Roller = defaultD6Roller,
     grid,
   } = input;
-  let updatedSession = session;
+  let updatedSession = withRetreats(session, botPlayer);
 
   const allAIUnits = toAIStates(updatedSession, weaponsByUnit, gunneryByUnit);
 
@@ -320,6 +326,13 @@ export function runPhysicalAttackPhase(input: {
     const unit = entryAt(updatedSession.currentState.units, unitId);
     if (isActivationComplete(unit)) continue;
     if (!canUnitAct(unit)) continue;
+    if (
+      holdsFireToLeave(
+        { ...updatedSession, grid, movementByUnit: input.movementByUnit },
+        unitId,
+      )
+    )
+      continue;
 
     updatedSession = declareAIPhysicalAttack({
       session: updatedSession,

@@ -6,6 +6,7 @@ import { weaponFireModesOf } from '@/engine/aiAttackDeclaration';
 import { chooseAIBombing } from '@/engine/aiBombing';
 import { chooseAIFlight } from '@/engine/aiFlight';
 import { giveGearOrder } from '@/engine/aiGearOrders';
+import { holdsFireToLeave } from '@/engine/aiHoldFire';
 import { chooseAIMovement } from '@/engine/aiMovementPlanning';
 import {
   chooseAIPhysicalAttack,
@@ -80,14 +81,12 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
   const gunnery = maps.gunneryByUnit.get(unitId);
   if (gunnery === undefined) throw new Error('Missing campaign pilot');
   // A crippled unit is told to withdraw first; its turn goes on after that.
-  if (phase === GamePhase.Movement || phase === GamePhase.WeaponAttack) {
-    const [order] = withRetreats(session, botPlayer, [unitId]).events.slice(
-      session.events.length,
-    );
-    if (order) {
-      const { edge } = order.payload as IRetreatTriggeredPayload;
-      return { kind: 'Withdraw', unitId, edge };
-    }
+  const [order] = withRetreats(session, botPlayer, [unitId]).events.slice(
+    session.events.length,
+  );
+  if (order) {
+    const { edge } = order.payload as IRetreatTriggeredPayload;
+    return { kind: 'Withdraw', unitId, edge };
   }
   if (phase === GamePhase.Movement && isInFlight(unit)) {
     // A pass flies the aircraft straight on.
@@ -142,6 +141,7 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
       ...(backward ? { backward } : {}),
     };
   }
+  if (holdsFireToLeave({ ...session, ...maps, grid }, unitId)) return pass;
   if (phase === GamePhase.WeaponAttack) {
     const bombing = chooseAIBombing(session, unitId, grid);
     if (bombing)
@@ -204,7 +204,6 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
       ...(frontTurretFacing !== undefined ? { frontTurretFacing } : {}),
     };
   }
-  if (unit.isWithdrawing) return pass;
   const turn = {
     ...context,
     session,

@@ -55,6 +55,7 @@ import { withArtilleryOrder } from './aiArtillery';
 import { declareAuthoritativeAIAttack } from './aiAttackDeclaration';
 import { chooseAIBombing } from './aiBombing';
 import { giveGearOrder } from './aiGearOrders';
+import { holdsFireToLeave } from './aiHoldFire';
 import { visibleOpponents } from './aiMovementPlanning';
 import { executeAuthoritativeAIMovement } from './aiMovementResolution';
 import {
@@ -385,6 +386,10 @@ function runInteractiveSessionWeaponAI(
     if (!refreshedUnit || !canUnitAct(refreshedUnit)) {
       continue;
     }
+    if (holdsFireToLeave({ ...context, ...session }, unitId)) {
+      setSession(lockHeldFire(session, unitId));
+      continue;
+    }
     const bombing = chooseAIBombing(session, unitId, context.grid);
     if (bombing) {
       setSession(declareBombing(session, bombing));
@@ -460,11 +465,13 @@ function runInteractiveSessionPhysicalAI(
     ) {
       continue;
     }
-    if (unit.isWithdrawing) {
+    if (!canActInPhysicalAttack(session, unitId)) continue;
+    emitRetreatIfNeeded(context, unitId);
+    session = context.getSession();
+    if (holdsFireToLeave({ ...context, ...session }, unitId)) {
       setSession(lockPhysicalAttack(session, unitId));
       continue;
     }
-    if (!canActInPhysicalAttack(session, unitId)) continue;
 
     const enemies = buildEnemyAIUnits(context, context.side);
     let declared = physicalAttackDeclarationsForTurn(

@@ -1,6 +1,6 @@
 /** The computer withdraws its crippled units in a campaign battle. */
 import { findBattle } from '@/__tests__/helpers/findBattle';
-import { GameEventType, GameStatus } from '@/types/gameplay';
+import { GameEventType, GamePhase, GameStatus } from '@/types/gameplay';
 import { isUnitCrippled } from '@/utils/gameplay/crippledUnit';
 import { entryAt } from '@/utils/indexed';
 
@@ -14,7 +14,7 @@ import { battleOf } from './systemOrders.test-helpers';
 
 const COLOSSUS = 'battlemechs/4-clan-invasion/standard/Colossus CLS-5S';
 
-it('orders a crippled unit to withdraw once, and the unit leaves the map', async () => {
+it('orders a crippled unit to withdraw once, and the unit leaves the map in peace', async () => {
   const left = ({ session }: ICampaignBattle) =>
     session.events.some(({ type }) => type === GameEventType.UnitRetreated);
   const battle = await findBattle({
@@ -35,6 +35,12 @@ it('orders a crippled unit to withdraw once, and the unit leaves the map', async
             ),
           ).toBe(true);
         live = stepCampaignAutomation(live);
+        // It goes in peace: nothing hit it since the order.
+        if (
+          order.kind === 'Withdraw' &&
+          live.session.currentState.phase !== GamePhase.Movement
+        )
+          expect(chooseCampaignAction(live).kind).toBe('Pass');
       }
       return live;
     },

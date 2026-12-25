@@ -436,7 +436,13 @@ export class SimulationRunner {
       phaseStart = events.length;
       currentState = runPhysicalAttackPhase({
         ...meleeContext,
-        state: currentState,
+        state: runRetreatTriggers(
+          currentState,
+          GamePhase.PhysicalAttack,
+          fallContext,
+          settings,
+          botPlayer,
+        ),
       });
       currentState = runCollapses(
         currentState,

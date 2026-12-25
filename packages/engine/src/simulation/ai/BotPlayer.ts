@@ -604,13 +604,6 @@ export class BotPlayer implements IAIPlayer {
     options: IPhysicalAttackChoice = {},
   ): IPhysicalAttackEvent | null {
     if (attacker.destroyed) return null;
-    // Per `add-bot-retreat-behavior` § 6.3: retreating units skip
-    // physical attacks entirely. The unit is fleeing — even if a
-    // melee target is adjacent, declaring a punch/kick would commit
-    // the unit to face the target rather than the retreat edge,
-    // contradicting the retreat vector. Skip cleanly so the phase
-    // resolver continues without emitting `PhysicalAttackDeclared`.
-    if (attacker.isRetreating) return null;
     if (targets.length === 0) return null;
 
     const meleeTargets = targets.filter((target) => {
