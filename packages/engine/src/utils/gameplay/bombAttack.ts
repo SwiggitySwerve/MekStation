@@ -31,10 +31,14 @@ import {
   BOMB_TYPES,
   BOMBS,
   bombingBlockedReason,
+  bombsOf,
+  type BombType,
   type IBombDrop,
 } from './aerospace/bombs';
+import { dropInferno } from './aerospace/infernoBomb';
 import { airborneTerrainFeaturesFromSession } from './combatAirborneTerrain';
 import { skillsInBattle } from './crewSeats';
+import { isMarkedFor } from './designatorMarkers';
 import { d6RollerFromDice, type DiceRoller } from './diceTypes';
 import { struckInGroupsEvents } from './fallOnUnit';
 import { createTerrainChangedEvent } from './gameEvents';
@@ -48,7 +52,9 @@ import { isAirborneGameUnit } from './groundToGround';
 import { cannotFireReason, type IHexFireLog } from './hexAttack';
 import { coordToKey, hexEquals } from './hexMath';
 import { computeHexTargetTerrainChange } from './hexTarget';
+import { dropThroughIce } from './iceBreak';
 import { isFuelTankFeature } from './lineOfSight.terrain';
+import { layThunderMines } from './minefields/thunderMines';
 import { hasGunneryAptitude, rollSkillCheck } from './naturalAptitude';
 import { splitPhysicalDamageIntoClusters } from './physicalAttacks';
 import { effectiveSessionGrid } from './sessionTerrain';
@@ -64,6 +70,32 @@ import { standingWaterDepth } from './waterDepth';
 
 /** Hexes a Golden Goose takes off the drift (Scatter.java, CamOps p. 75). */
 const GOLDEN_GOOSE_DRIFT = 2;
+
+/** Off the number of a laser-guided bomb dropped on a marked unit. */
+const LASER_GUIDED_BONUS = 2;
+
+/** What the bomb needs on 2d6; `marked` when TAG marks an enemy in the hex. */
+export const bombNeeds = (
+  type: BombType,
+  toHitNumber: number,
+  marked: boolean,
+): number =>
+  type === 'laserGuided' && marked
+    ? toHitNumber - LASER_GUIDED_BONUS
+    : toHitNumber;
+
+/**
+ * Whether a friend's TAG marked an enemy in the hex; it fires before bombs fall
+ * (BombAttackHandler.java:158-181).
+ */
+const isMarked = (
+  { currentState: { units } }: ICombatLog,
+  hex: IHexCoordinate,
+  side: IUnitGameState['side'],
+): boolean =>
+  Object.values(units).some(
+    (unit) => isMarkedFor(unit, side) && hexEquals(unit.position, hex),
+  );
 
 export interface IBombOrder {
   readonly attackerId: string;
@@ -161,7 +193,7 @@ export function planBombing(
   const toHit = bombingToHit(session, attacker, gunnery, bombing);
   const shots = (load: IBombLoad): readonly IWeaponAttackData[] =>
     BOMB_TYPES.flatMap((type) =>
-      Array.from({ length: load[type] }, () => ({
+      Array.from({ length: bombsOf(load, type) }, () => ({
         ...BOMBS[type],
         heat: 0,
         ...toHit,
@@ -291,7 +323,7 @@ function reachedUnits(
 function explode<Log extends ICombatLog>(
   start: Log,
   sourceId: string,
-  type: (typeof BOMB_TYPES)[number],
+  type: BombType,
   center: IHexCoordinate,
   grid: IHexGrid,
   diceRoller: DiceRoller,
@@ -308,18 +340,18 @@ function explode<Log extends ICombatLog>(
     const features = terrainAt(board(), hex);
     const building = features.find((it) => it.type === TerrainType.Building);
     const step = level - ground.elevation;
-    for (const kind of ['woods', 'building'] as const) {
+    for (const kind of ['woods', 'ice', 'building'] as const) {
       const reached =
-        kind === 'woods'
-          ? step === 0
-          : building && step >= 0 && step < building.level;
+        kind === 'building'
+          ? building && step >= 0 && step < building.level
+          : step === 0;
       const change =
         reached &&
         computeHexTargetTerrainChange({
           grid: board(),
           hex,
           kind,
-          damage: damage * (kind === 'woods' ? 2 : toBuilding),
+          damage: damage * (kind === 'building' ? toBuilding : 2),
           attackerId: sourceId,
         });
       if (change)
@@ -333,6 +365,8 @@ function explode<Log extends ICombatLog>(
             change,
           ),
         );
+      if (change && kind === 'ice')
+        session = dropThroughIce(session, hex, { d6Roller, grid });
     }
     for (const unit of reachedUnits(session, place, board(), struck)) {
       struck.add(unit.id);
@@ -380,7 +414,11 @@ export function resolveBomb<Log extends ICombatLog>(
     diceRoller,
     hasGunneryAptitude(attacker.abilities),
   ).total;
-  const toHitNumber = shot.toHitNumber ?? 0;
+  const toHitNumber = bombNeeds(
+    type,
+    shot.toHitNumber ?? 0,
+    isMarked(start, hex, attacker.side),
+  );
   const hit = roll >= toHitNumber;
   const flight =
     attacker.combatState?.kind === 'aero'
@@ -427,7 +465,17 @@ export function resolveBomb<Log extends ICombatLog>(
       ...(!hit && landed ? { landed: { q: landed.q, r: landed.r } } : {}),
     },
   });
-  return landed
-    ? explode(session, attackerId, type, landed, grid, diceRoller)
-    : session;
+  if (!landed) return session;
+  if (type === 'inferno')
+    return dropInferno(
+      session,
+      attackerId,
+      landed,
+      unitsIn(session, landed),
+      grid,
+      diceRoller,
+    );
+  if (type === 'thunder')
+    return layThunderMines(session, landed, attackerId, grid);
+  return explode(session, attackerId, type, landed, grid, diceRoller);
 }

@@ -20,6 +20,7 @@
 
 import { z } from 'zod';
 
+import { bombLoadShape } from '@/types/gameplay/GameSessionHexAttackEvents';
 import { Facing } from '@/types/gameplay/HexGridInterfaces';
 import {
   AerospaceArc,
@@ -90,8 +91,8 @@ export const aerospaceCombatStateSchema = z
     fuelRemaining: amount,
     fuelRate: z.union([z.literal(1), z.literal(0.5)]).optional(),
     bombCapacity: count.optional(),
-    bombStock: z.object({ he: count, cluster: count }).strict().optional(),
-    bombs: z.object({ he: count, cluster: count }).strict().optional(),
+    bombStock: z.object(bombLoadShape(count)).strict().optional(),
+    bombs: z.object(bombLoadShape(count)).strict().optional(),
     controlRollsFailed: count,
     outOfControl: z.boolean().optional(),
     thrustPenalty: count,

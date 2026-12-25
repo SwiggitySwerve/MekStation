@@ -9,8 +9,8 @@ import type {
   IUnitGameState,
 } from '@/types/gameplay';
 
+import { isMarkedFor } from '../designatorMarkers';
 import { hexDistance } from '../hexMath';
-import { getUnitOperability } from '../unitOperability';
 
 /** How far from the aimed hex a round still finds its mark (Compute.java:147). */
 export const HOMING_RADIUS = 8;
@@ -48,7 +48,7 @@ export function binsForShot(bins: Bins, homing: boolean | undefined): Bins {
 }
 
 /**
- * The enemy unit the round follows: one that TAG marked this turn within 8
+ * The enemy unit the round follows: one its own side marked this turn within 8
  * hexes of the aimed hex. Between several it is the one the order names, else
  * the one nearest to the aimed hex.
  */
@@ -62,9 +62,7 @@ export function homingTarget(
   return Object.values(units)
     .filter(
       (unit) =>
-        unit.tagDesignated &&
-        unit.side !== side &&
-        getUnitOperability(unit).onField &&
+        isMarkedFor(unit, side) &&
         hexDistance(unit.position, hex) <= HOMING_RADIUS,
     )
     .sort(

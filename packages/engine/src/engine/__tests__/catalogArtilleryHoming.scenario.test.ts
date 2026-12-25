@@ -78,7 +78,11 @@ function tagAndResolve(battle: ICatalogBattle, dice: readonly number[]) {
 }
 
 /** TAG marks the unit, by no gun of these battles. */
-function tagMark(log: IGameSession, targetId: string): IGameEvent {
+function tagMark(
+  log: IGameSession,
+  targetId: string,
+  attackerId = 'friend',
+): IGameEvent {
   const { turn } = log.currentState;
   return {
     ...createEventBase(
@@ -87,10 +91,10 @@ function tagMark(log: IGameSession, targetId: string): IGameEvent {
       GameEventType.DesignatorMarkerApplied,
       turn,
       GamePhase.WeaponAttack,
-      'friend',
+      attackerId,
     ),
     payload: {
-      attackerId: 'friend',
+      attackerId,
       targetId,
       weaponId: 'tag',
       marker: 'tag',
@@ -224,6 +228,32 @@ describe('homing Arrow IV', () => {
       ]);
     },
   );
+
+  // ArtilleryWeaponDistantHomingHandler.java:387-392.
+  it.each([
+    ['ignores the mark of another side', ['foe'], {}],
+    [
+      'follows a mark that its own side adds to it',
+      ['foe', 'friend'],
+      { targetId: 'target' },
+    ],
+  ])('%s', (_, taggers, homing) => {
+    const battle = near({ foe: ATLAS });
+    const { session } = battle;
+    order(battle, unit(battle).position, true);
+    for (const tagger of taggers)
+      session.appendEvent(tagMark(session.getSession(), 'target', tagger));
+    battle.load([6, 6]);
+    const from = session.getSession().events.length;
+    session.advancePhase();
+    expect(shots(session.getSession().events.slice(from))).toEqual([
+      expect.objectContaining({ homing }),
+    ]);
+    session.advancePhase();
+    session.advancePhase();
+    session.advancePhase();
+    expect(unit(battle).taggedBy).toBeUndefined();
+  });
 
   it('refuses to follow a friend or a stranger', () => {
     for (const id of ['friend', 'attacker', 'nobody']) {

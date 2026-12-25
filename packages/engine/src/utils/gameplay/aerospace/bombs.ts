@@ -1,7 +1,7 @@
 /**
  * Bombs of an aircraft: what it may carry, and where it may drop them. MegaMek
- * 48fcb2f64. Of its bombs only the high-explosive and the cluster bomb are
- * here; `bombBlast.ts` owns what they do, `bombAttack.ts` the order.
+ * 48fcb2f64. `bombBlast.ts` owns what they do, `bombAttack.ts` the order. No
+ * fuel-air, torpedo or Arrow IV bombs.
  */
 import type {
   BombingKind,
@@ -15,13 +15,43 @@ import type { IAerospaceCombatState } from './state';
 import { hexDistance, hexEquals } from '../hexMath';
 
 export type BombType = keyof IBombLoad;
-export const BOMB_TYPES: readonly BombType[] = ['he', 'cluster'];
+export const BOMB_TYPES: readonly BombType[] = [
+  'he',
+  'cluster',
+  'laserGuided',
+  'inferno',
+  'thunder',
+];
 
-/** A bomb as its shots are recorded (BombType.java:486-593). */
+/** A bomb as its shots are recorded (BombType.java:486-651). */
 export const BOMBS = {
   he: { weaponId: 'bomb-he', weaponName: 'HE Bomb', damage: 10 },
   cluster: { weaponId: 'bomb-cluster', weaponName: 'Cluster Bomb', damage: 5 },
+  laserGuided: {
+    weaponId: 'bomb-laser-guided',
+    weaponName: 'Laser-Guided Bomb',
+    damage: 10,
+  },
+  // Its harm is that of inferno missiles (`infernoBomb.ts`).
+  inferno: { weaponId: 'bomb-inferno', weaponName: 'Inferno Bomb', damage: 0 },
+  // It lays mines (`thunderMines.ts`).
+  thunder: { weaponId: 'bomb-thunder', weaponName: 'Thunder Bomb', damage: 0 },
 } as const satisfies Record<BombType, unknown>;
+
+const BOMB_BATTLE_VALUES: Record<BombType, number> = {
+  he: 12,
+  cluster: 13,
+  laserGuided: 20,
+  inferno: 16,
+  thunder: 112,
+};
+
+/** What a load adds to its aircraft's Battle Value (BVCalculator.java:1459-1480). */
+export const bombBattleValue = (load: IBombLoad): number =>
+  BOMB_TYPES.reduce(
+    (sum, type) => sum + bombsOf(load, type) * BOMB_BATTLE_VALUES[type],
+    0,
+  );
 
 /** A dive starts between these altitudes (MMConstants.java:121-122). */
 export const DIVE_BOMB_ALTITUDES = { min: 3, max: 5 } as const;
@@ -49,9 +79,27 @@ function withState<T extends Carrier>(
   return { ...unit, combatState: { kind: 'aero' as const, state } };
 }
 
+/** Bombs of one type in a load; none without a load. */
+export const bombsOf = (load: IBombLoad | undefined, type: BombType): number =>
+  load?.[type] ?? 0;
+
+/** A load from a count for each type; it names a later type only with some. */
+export function bombLoad(count: (type: BombType) => number): IBombLoad {
+  const {
+    he = 0,
+    cluster = 0,
+    ...later
+  } = Object.fromEntries(
+    BOMB_TYPES.map((type) => [type, count(type)] as const).filter(
+      ([, some]) => some !== 0,
+    ),
+  );
+  return { he, cluster, ...later };
+}
+
 /** Bombs of a load; each fills one bomb point. */
-export function bombCount({ he, cluster }: IBombLoad): number {
-  return he + cluster;
+export function bombCount(load: IBombLoad): number {
+  return BOMB_TYPES.reduce((sum, type) => sum + bombsOf(load, type), 0);
 }
 
 /** The bombs the aircraft still carries, or undefined with none. */
@@ -73,7 +121,10 @@ export function bombsToLoad(
   if (!state || state.flight || state.offMap) return 0;
   const { bombCapacity = 0, bombStock } = state;
   if (!bombStock) return bombCapacity;
-  return Math.min(bombCapacity, type ? bombStock[type] : bombCount(bombStock));
+  return Math.min(
+    bombCapacity,
+    type ? bombsOf(bombStock, type) : bombCount(bombStock),
+  );
 }
 
 /** What the campaign's stores have left, where a battle counts them. */
@@ -91,11 +142,13 @@ export function loadBlockedReason(
   const places = bombsToLoad(unit);
   if (places === 0) return 'It takes no bombs aboard now';
   if (
-    BOMB_TYPES.some((type) => !Number.isInteger(bombs[type]) || bombs[type] < 0)
+    BOMB_TYPES.map((type) => bombsOf(bombs, type)).some(
+      (count) => !Number.isInteger(count) || count < 0,
+    )
   )
     return 'Invalid number of bombs';
   const short = BOMB_TYPES.find(
-    (type) => bombs[type] > bombsToLoad(unit, type),
+    (type) => bombsOf(bombs, type) > bombsToLoad(unit, type),
   );
   if (short && bombCount(bombs) <= places)
     return `The stores hold ${bombsToLoad(unit, short)} of its ${BOMBS[short].weaponName}s`;
@@ -131,10 +184,9 @@ export function withStoresLoaded<
       const state = stateOf(unit);
       const stock = state?.bombStock;
       if (!state || !stock || unit.side !== loader?.side) return [id, unit];
-      const left = {
-        he: Math.max(0, stock.he - bombs.he),
-        cluster: Math.max(0, stock.cluster - bombs.cluster),
-      };
+      const left = bombLoad((type) =>
+        Math.max(0, bombsOf(stock, type) - bombsOf(bombs, type)),
+      );
       return [id, withState(unit, { ...state, bombStock: left })];
     }),
   );
@@ -147,8 +199,8 @@ export function withBombDropped<T extends Carrier>(
 ): T {
   const bombs = carriedBombs(unit);
   const type = BOMB_TYPES.find((each) => BOMBS[each].weaponId === weaponId);
-  return bombs && type && bombs[type] > 0
-    ? withBombs(unit, { ...bombs, [type]: bombs[type] - 1 })
+  return bombs && type && bombsOf(bombs, type) > 0
+    ? withBombs(unit, { ...bombs, [type]: bombsOf(bombs, type) - 1 })
     : unit;
 }
 
@@ -198,7 +250,9 @@ export function bombingBlockedReason(
       return 'The bombed hexes must lie next to each other';
   }
   return BOMB_TYPES.some(
-    (type) => drops.reduce((sum, drop) => sum + drop[type], 0) > carried[type],
+    (type) =>
+      drops.reduce((sum, drop) => sum + bombsOf(drop, type), 0) >
+      bombsOf(carried, type),
   )
     ? 'It does not carry that many bombs'
     : undefined;
