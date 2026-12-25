@@ -226,7 +226,7 @@ describe('mine dispensers', () => {
       /left_leg/.test(location),
     ).length;
     const manifest = unit.criticalSlotManifest!;
-    const hit = {
+    const hit: typeof unit = {
       ...unit,
       criticalSlotManifest: {
         ...manifest,
