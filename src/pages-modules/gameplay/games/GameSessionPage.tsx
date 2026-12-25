@@ -178,6 +178,12 @@ export default function GameSessionPage(): React.ReactElement {
   const isPlayersActivation =
     activeSide === GameSide.Player && !isComputersUnit;
   const pendingWinner = session ? pendingInitiativeWinner(session) : null;
+  // Several unseen enemies may act in a row, each in a new view.
+  const unseenTurn =
+    session?.currentState.fogView?.activeSide === GameSide.Opponent &&
+    !phaseQueueProjection.activeUnitId
+      ? session
+      : null;
   // A local session has a match ID too. Only P2P routes supply a gate.
   const allowLocalAi =
     !routeContext.isSpectatorMode &&
@@ -185,7 +191,7 @@ export default function GameSessionPage(): React.ReactElement {
     commandGate === undefined;
   useEffect(() => {
     if (!allowLocalAi) return;
-    if (isInteractive && pendingWinner === GameSide.Opponent) {
+    if (isInteractive && (pendingWinner === GameSide.Opponent || unseenTurn)) {
       runAITurn();
       return;
     }
@@ -203,6 +209,7 @@ export default function GameSessionPage(): React.ReactElement {
     isInteractive,
     phase,
     pendingWinner,
+    unseenTurn,
     allowLocalAi,
     activeSide,
     activeUnitId,
@@ -340,7 +347,8 @@ export default function GameSessionPage(): React.ReactElement {
             onAction={handleInteractiveAction}
             onHexClick={movement.handleHexClick}
             isPlayerTurn={
-              phaseQueueProjection.unresolvedUnits.length === 0 ||
+              (phaseQueueProjection.unresolvedUnits.length === 0 &&
+                !unseenTurn) ||
               isPlayersActivation
             }
             unitWeapons={unitWeapons}

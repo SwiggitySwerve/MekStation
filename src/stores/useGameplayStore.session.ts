@@ -17,6 +17,7 @@ import {
   InteractiveSessionRecoveryCorruptError,
   InteractiveSessionRecoveryNotFoundError,
 } from '@/engine/InteractiveSession.persistence';
+import { playersBattle } from '@/engine/playersBattle';
 import { UNKNOWN_PILOT_REF } from '@/lib/campaign/pilotRefPlaceholder';
 import { MatchLogStorageUnavailableError } from '@/lib/p2p/matchLogStorage';
 import {
@@ -249,10 +250,12 @@ export function deriveSupplementalDisplayData(
  * but lets the caller override later).
  */
 export function setInteractiveSessionLogic(
-  interactiveSession: InteractiveSession,
+  battle: InteractiveSession,
   set: SetFn,
   pilotNames?: Record<string, string>,
 ): void {
+  // With hidden information the page gets only what the player knows.
+  const interactiveSession = playersBattle(battle);
   const session = interactiveSession.getSession();
   const phase = session.currentState.phase;
 

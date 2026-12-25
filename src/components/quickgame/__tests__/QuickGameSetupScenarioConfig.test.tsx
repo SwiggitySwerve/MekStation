@@ -28,6 +28,23 @@ import { ScenarioObjectiveType } from '@/types/scenario';
 
 import { ScenarioConfigStep } from '../QuickGameSetupScenarioConfig';
 
+it('hides nothing until the player asks for it, and then says what it means', () => {
+  seedGameWithStep();
+  render(<ScenarioConfigStep />);
+  const select = screen.getByLabelText('Hidden Information');
+  const chosen = () =>
+    useQuickGameStore.getState().game?.scenarioConfig.hiddenInformation;
+  expect(select).toHaveValue('');
+  expect(screen.queryByText(/cannot be taken back/)).not.toBeInTheDocument();
+
+  fireEvent.change(select, { target: { value: 'identified' } });
+  expect(chosen()).toBe('identified');
+  expect(screen.getByText(/An order cannot be taken back/)).toBeVisible();
+
+  fireEvent.change(select, { target: { value: '' } });
+  expect(chosen()).toBeUndefined();
+});
+
 function seedGameWithStep() {
   useQuickGameStore.setState({
     game: {

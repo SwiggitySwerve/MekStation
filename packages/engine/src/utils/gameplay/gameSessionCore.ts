@@ -371,8 +371,10 @@ export function canAdvancePhase(session: IGameSession): boolean {
     phase === GamePhase.WeaponAttack ||
     phase === GamePhase.PhysicalAttack
   ) {
+    // In a player's view an enemy whose turn it is may have no name.
     return session.currentState.sequencedTurns
-      ? getActivePhaseUnitId(session) === null
+      ? getActivePhaseUnitId(session) === null &&
+          !session.currentState.fogView?.activeSide
       : allUnitsLocked(session.currentState);
   }
 

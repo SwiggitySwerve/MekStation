@@ -62,6 +62,8 @@ export interface IGameEngineConfig {
   readonly minefieldSetting?: IMinefieldSetting | null;
   /** What to fight over; absent means the enemy force alone. */
   readonly mission?: IBattleMissionSetting | null;
+  /** Each side sees only what its own units see, and starts further back. */
+  readonly hidden?: Pick<IGameConfig, 'fogOfWar' | 'fogDetail' | 'deployRow'>;
   /** When present, stamp the match conditions into GameCreated for replay. */
   readonly environmentalConditions?: IGameConfig['environmentalConditions'];
 }

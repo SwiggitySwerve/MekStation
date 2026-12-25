@@ -132,7 +132,7 @@ export class GameEngine {
   private readonly optionalRules: readonly string[];
   private readonly opening: Pick<
     IGameEngineConfig,
-    'houseRules' | 'minefields' | 'mission' | 'sequencedTurns'
+    'hidden' | 'houseRules' | 'minefields' | 'mission' | 'sequencedTurns'
   >;
   private readonly environmentalConditions?: IGameConfig['environmentalConditions'];
 
@@ -147,16 +147,18 @@ export class GameEngine {
       sequencedTurns: config.sequencedTurns,
       houseRules: config.houseRules,
       mission: config.mission,
+      hidden: config.hidden,
       minefields:
         config.minefields ??
         layMinefields(
           this.grid,
           this.seed,
           config.minefieldSetting,
-          convoyDeployRow(
-            recordedMission(this.victoryConditions),
-            this.mapRadius,
-          ),
+          config.hidden?.deployRow ??
+            convoyDeployRow(
+              recordedMission(this.victoryConditions),
+              this.mapRadius,
+            ),
         ),
     };
     this.optionalRules = [...(config.optionalRules ?? [])];
