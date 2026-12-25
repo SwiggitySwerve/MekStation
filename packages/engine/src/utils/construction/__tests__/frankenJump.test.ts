@@ -19,6 +19,7 @@ import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerial
 
 import { mechJumpMP } from '../frankenJump';
 import { JumpJetType } from '../movementCalculations';
+import { installedJumpJetLocations } from '../retainedEquipmentWeight';
 
 // 65 t, walk 4: two jets in the left torso, one in each leg.
 const temax = () =>
@@ -42,6 +43,22 @@ const save = (state: UnitState) =>
     variant: 'X',
     era: 'DARK_AGE',
   });
+
+it('finds a prototype improved jet, which fills one slot, where it is', () => {
+  // MiscType.java:1954-1960
+  const cell = (slot: number, location: MechLocation) => ({
+    location,
+    slot,
+    kind: 'mobility' as const,
+    text: 'ISPrototypeImprovedJumpJet',
+  });
+  expect(
+    installedJumpJetLocations(
+      [],
+      [cell(4, MechLocation.LEFT_LEG), cell(5, MechLocation.LEFT_LEG)],
+    ),
+  ).toEqual([MechLocation.LEFT_LEG, MechLocation.LEFT_LEG]);
+});
 
 describe('mechJumpMP', () => {
   it.each([

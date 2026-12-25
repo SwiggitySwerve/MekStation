@@ -177,7 +177,8 @@ export function installedJumpJetLocations(
   const source = sourceOnlySlots.flatMap((cell) => {
     if (occupied.get(cell.location)?.has(cell.slot)) return [];
     const name = parseCriticalSlotToken(cell.text).lookupToken.toLowerCase();
-    if (name === 'jump jet') return [cell.location];
+    if (name === 'jump jet' || name === 'isprototypeimprovedjumpjet')
+      return [cell.location];
     if (name !== 'improved jump jet') return [];
     const cells = (improvedCells.get(cell.location) ?? 0) + 1;
     improvedCells.set(cell.location, cells);
