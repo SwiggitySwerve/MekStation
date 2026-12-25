@@ -9,6 +9,7 @@ import { itemAt } from '@/utils/indexed';
 
 import { FUEL_CONSUMPTION } from '../aerospace/fuelId';
 import { CAPPED_AMMO_EXPLOSIONS } from '../ammoTracking/cappedExplosions';
+import { AUTO_EJECT_OFF } from '../autoEjectOff';
 import { CALLED_SHOTS } from '../calledShotsId';
 import { ATM_GROUPS_OF_SIX } from '../clusterWeapons/atmGroups';
 import {
@@ -18,6 +19,7 @@ import {
   CORE_WATER,
 } from '../coreRules';
 import { ECM_LINE_ENDS_ONLY } from '../electronicWarfare/lineRule';
+import { PROBES_SEE_THROUGH_WOODS } from '../electronicWarfare/probeWoodsRule';
 import { START_FIRES } from '../hexFireId';
 import {
   TACOPS_SPRINT,
@@ -49,6 +51,7 @@ const RULE_OF_OPTION = {
   tacopsSprint: TACOPS_SPRINT,
   proneFireWithOneArm: PRONE_FIRE_ONE_ARM,
   ecmLineEndsOnly: ECM_LINE_ENDS_ONLY,
+  probesSeeThroughWoods: PROBES_SEE_THROUGH_WOODS,
 } as const satisfies Partial<Record<keyof ICampaignOptions, string>>;
 
 type RuleOption = keyof typeof RULE_OF_OPTION;
@@ -57,18 +60,23 @@ type RuleOption = keyof typeof RULE_OF_OPTION;
 export const CAMPAIGN_BATTLE_RULES: readonly string[] = [
   ...Object.values(RULE_OF_OPTION),
   EDGE_OFF,
+  AUTO_EJECT_OFF,
 ];
 
 /** The optional rules every battle the campaign starts takes from it. */
 export function campaignOptionalRules(
-  options: Pick<ICampaignOptions, RuleOption | 'useEdge'> | undefined,
+  options:
+    | (Pick<ICampaignOptions, RuleOption | 'useEdge'> &
+        Partial<Pick<ICampaignOptions, 'autoEject'>>)
+    | undefined,
 ): readonly string[] {
   return [
     ...Object.entries(RULE_OF_OPTION)
       .filter(([option]) => options?.[option as RuleOption])
       .map(([, rule]) => rule),
-    // Edge is on unless the campaign says otherwise.
+    // These two are on unless the campaign says otherwise.
     ...(options?.useEdge === false ? [EDGE_OFF] : []),
+    ...(options?.autoEject === false ? [AUTO_EJECT_OFF] : []),
   ];
 }
 

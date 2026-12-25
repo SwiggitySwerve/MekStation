@@ -156,6 +156,7 @@ const damageApplied = partyRule(
     armorRemaining: ON_SHEET,
     structureRemaining: ON_SHEET,
     locationDestroyed: ON,
+    mountJamRoll: ON_SHEET,
     criticals: ON_SHEET,
     sourceUnitId: BY,
     attackId: BETWEEN,

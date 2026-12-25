@@ -356,6 +356,7 @@ export function unitStateToToken(
     ...(state.mountFacings && !isHidden
       ? { mountFacings: state.mountFacings }
       : {}),
+    ...(state.armsFlipped && !isHidden ? { armsFlipped: true } : {}),
     ...(chainWhipPartnerId(state) !== undefined && !isHidden
       ? { chainWhipGripped: true }
       : {}),

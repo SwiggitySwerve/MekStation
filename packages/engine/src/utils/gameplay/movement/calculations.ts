@@ -29,6 +29,7 @@ import {
   isPavementRoadBonusEligibleMode,
   waterMovementCostModifier,
 } from './terrainRules';
+import { vehicleEntryBlockedReason } from './vehicleTerrain';
 
 const PAVEMENT_ROAD_BONUS_MP = 1;
 
@@ -186,17 +187,19 @@ export function getMovementStepCostBreakdown(
 
   waterTerrainBlockedInput.movementType = movementType;
   waterTerrainBlockedInput.context = context;
-  const waterBlockedReason = waterTerrainBlockedReason(
-    waterTerrainBlockedInput,
-  );
-  if (waterBlockedReason) {
+  // Refused here, with the terrain priced: a slide counts that price in hexes
+  // no vehicle may drive into (processSkid :4778).
+  const terrainBlockedReason =
+    waterTerrainBlockedReason(waterTerrainBlockedInput) ??
+    vehicleEntryBlockedReason(waterTerrainBlockedInput);
+  if (terrainBlockedReason) {
     return {
       mpCost: Infinity,
       baseCost,
       terrainCost,
       elevationCost: 0,
       elevationDelta: 0,
-      blockedReason: waterBlockedReason,
+      blockedReason: terrainBlockedReason,
     };
   }
 

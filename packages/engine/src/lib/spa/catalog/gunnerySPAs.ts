@@ -10,9 +10,9 @@ import { gunnery } from './builders';
 export const GUNNERY_SPAS: readonly ISPADefinition[] = [
   gunnery({
     id: 'blood_stalker',
-    missingSystem: 'target_choice',
     displayName: 'Blood Stalker',
-    description: '-1 to-hit vs designated target, +2 vs all others.',
+    description:
+      'Once in a battle, name an enemy: -1 to hit it and +2 to hit any other until it is gone.',
     requiresDesignation: true,
     designationType: 'target',
   }),

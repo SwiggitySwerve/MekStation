@@ -42,11 +42,13 @@ import { getGridTerrainHeatEffect } from '@/utils/gameplay/heat';
 import { endTurnFires } from '@/utils/gameplay/hexFire';
 import { resolveBattleSeed } from '@/utils/gameplay/identitySeed';
 import { layMinefields } from '@/utils/gameplay/minefields/minefieldSetting';
+import { searchForMines } from '@/utils/gameplay/minefields/probeSearch';
 import {
   forcedWithdrawalApplies,
   runMoraleAndWithdrawalPass,
 } from '@/utils/gameplay/morale';
 import { rollSessionPilotWakeUps } from '@/utils/gameplay/pilotWakeUp';
+import { checkSearchlights } from '@/utils/gameplay/searchlights';
 import {
   applyChangedSessionTerrain,
   copySessionGrid,
@@ -244,7 +246,9 @@ export class GameEngine {
         d6Roller,
       );
       session = resolveJumpShakeOff(session, { d6Roller, grid });
+      session = searchForMines(session, d6Roller);
       session = burnUnitsInFire(session, d6Roller, grid);
+      session = checkSearchlights(session, diceRoller);
       if (withdraws) session = runMoraleAndWithdrawalPass(session);
       session = advancePhase(session);
 
@@ -272,6 +276,7 @@ export class GameEngine {
           ),
         grid,
       });
+      session = checkSearchlights(session, diceRoller);
       session = advancePhase(session);
       // Per `wire-bot-ai-helpers-and-capstone`: PhysicalAttack phase
       // body — declare melee attacks via the bot, then resolve them.
@@ -286,6 +291,7 @@ export class GameEngine {
         grid,
         movementByUnit,
       });
+      session = checkSearchlights(session, diceRoller);
       session = advancePhase(session);
       // The heat phase combines water depth with posture and working sinks.
       session = resolveHeatPhase(session, diceRoller, {
@@ -312,6 +318,7 @@ export class GameEngine {
       session = resolvePendingPSRs(session, diceRoller, grid);
       session = rollSessionControlRolls(session, d6Roller, grid);
       session = rollSessionPilotWakeUps(session, d6Roller);
+      session = checkSearchlights(session, diceRoller);
       if (withdraws) session = runMoraleAndWithdrawalPass(session);
       // A building that burned down falls on whoever is in it.
       const burned = collapseBuildings(
