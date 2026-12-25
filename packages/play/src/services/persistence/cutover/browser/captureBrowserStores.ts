@@ -63,6 +63,8 @@ export interface ICaptureOptions {
   readonly write?: WritePart;
   /** Told how many records have been read so far. */
   readonly onProgress?: (records: number) => void;
+  /** What the capture holds for a localStorage value; by default the value. */
+  readonly storedText?: (value: string) => string;
 }
 
 /** What the readers of one capture share. */
@@ -86,6 +88,7 @@ export function errorText(error: unknown): string {
 function captureLocalStorage(
   storage: Storage | null,
   refusals: IBrowserRefusal[],
+  storedText: (value: string) => string,
 ): ICapturedLocalStorage {
   if (!storage) {
     return { present: false, entries: [], proof: localStorageProof(false, []) };
@@ -98,8 +101,8 @@ function captureLocalStorage(
       if (key !== null) keys.push(key);
     }
     for (const key of keys.sort()) {
-      const value = storage.getItem(key);
-      if (value === null) {
+      const stored = storage.getItem(key);
+      if (stored === null) {
         refusals.push({
           code: BrowserRefusalCode.CaptureInterrupted,
           location: 'localStorage',
@@ -108,6 +111,7 @@ function captureLocalStorage(
         });
         continue;
       }
+      const value = storedText(stored);
       entries.push({
         key,
         value,
@@ -300,7 +304,11 @@ export async function captureBrowserStores(
 ): Promise<CaptureResult> {
   const refusals: IBrowserRefusal[] = [];
   const specs = options.databases ?? DEFAULT_BROWSER_DATABASES;
-  const localStorage = captureLocalStorage(handles.localStorage, refusals);
+  const localStorage = captureLocalStorage(
+    handles.localStorage,
+    refusals,
+    options.storedText ?? ((value) => value),
+  );
   const databases: ICapturedDatabase[] = [];
   const text = options.write ? new SnapshotText(options.write) : null;
   let records = 0;

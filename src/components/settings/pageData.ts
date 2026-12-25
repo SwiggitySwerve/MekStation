@@ -24,8 +24,11 @@ export async function sendPageData(
   api: IElectronAPI,
   onPercent: OnPercent,
 ): Promise<void> {
-  const { captureBrowserStores, countBrowserRecords } =
-    await import('@/services/persistence/cutover/browser');
+  const [{ captureBrowserStores, countBrowserRecords }, { withPlainLogs }] =
+    await Promise.all([
+      import('@/services/persistence/cutover/browser'),
+      import('@/lib/campaign/persistence/waitingLogs'),
+    ]);
   const handles = {
     localStorage: window.localStorage,
     indexedDB: window.indexedDB,
@@ -41,6 +44,8 @@ export async function sendPageData(
         if (!added.success) throw new Error(added.error);
       },
       onProgress: (records) => onPercent(percentOf(records, total)),
+      // Every version of the app reads the plain logs of waiting battles.
+      storedText: withPlainLogs,
     });
     if (captured.ok) return;
     const [first] = captured.refusals;
