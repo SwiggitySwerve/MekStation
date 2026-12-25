@@ -6,7 +6,7 @@ const repoRoot = path.resolve(__dirname, '../..');
 const runner = path.join(repoRoot, 'scripts/qc/run-gm-two-player-campaign.mjs');
 const core = require('../qc/gm-two-player-campaign-core.cjs');
 const groups =
-  'fixture-smoke,membership-smoke,evidence-smoke,fault-smoke,smoke,authority-pack1,exactly-once-pack,fault-pack,token-pack,restart-pack,resilience-pack,authority-order,authority-recovery,privacy-pack,proposal-pack,three-context-pack,two-device-pack,authority,visibility,combat-pack1,rewind-pack,combat,campaign,failure,performance,cleanup-ownership,backpressure,lifecycle-pack,conflict-pack,all,traceability,quality,manual-setup,scope'.split(
+  'fixture-smoke,membership-smoke,evidence-smoke,fault-smoke,smoke,authority-pack1,exactly-once-pack,fault-pack,token-pack,restart-pack,resilience-pack,authority-order,authority-recovery,privacy-pack,proposal-pack,three-context-pack,two-device-pack,authority,visibility,combat-pack1,rewind-pack,combat,campaign,failure,performance,cleanup-ownership,backpressure,lifecycle-pack,conflict-pack,liveness-pack,all,traceability,quality,manual-setup,scope'.split(
     ',',
   );
 /** The server command a non-respawning implemented group is planned with. */
@@ -510,6 +510,40 @@ describe('GM and two-player campaign QC runner', () => {
       faultSmokeServerCommand(core, repoRoot),
     );
 
+    // `liveness-pack` (E2E-35/65). Not respawning.
+    const livenessPlan = core.buildRunPlan({
+      group: 'liveness-pack',
+      runId: 'task-22-liveness-pack',
+      repoRoot,
+    });
+    expect(livenessPlan.args).toEqual([
+      path.join(repoRoot, 'scripts/playwright/run-playwright.mjs'),
+      'test',
+      '--project=chromium',
+      'e2e/gm-two-player-liveness.pack.spec.ts',
+      '--workers=1',
+    ]);
+    expect(livenessPlan.environment.MEKSTATION_E2E_SERVER_COMMAND).toBe(
+      faultSmokeServerCommand(core, repoRoot),
+    );
+
+    // `campaign` (E2E-38/54) kills the server, so it needs the wrapper.
+    const campaignPlan = core.buildRunPlan({
+      group: 'campaign',
+      runId: 'task-32-campaign',
+      repoRoot,
+    });
+    expect(campaignPlan.args).toEqual([
+      path.join(repoRoot, 'scripts/playwright/run-playwright.mjs'),
+      'test',
+      '--project=chromium',
+      'e2e/gm-two-player-campaign.pack.spec.ts',
+      '--workers=1',
+    ]);
+    expect(campaignPlan.environment.MEKSTATION_E2E_SERVER_COMMAND).toBe(
+      'node scripts/e2e/relaunching-server.mjs',
+    );
+
     // `all` is the union of every registered SPEC_BY_GROUP entry.
     // Predicted red of this pin today, before `all` had a SPEC_BY_GROUP
     // entry: the group was already in GROUP_CATALOG (owner 34) and
@@ -551,6 +585,8 @@ describe('GM and two-player campaign QC runner', () => {
       'e2e/gm-two-player-evidence.pack.spec.ts',
       'e2e/gm-two-player-lifecycle.pack.spec.ts',
       'e2e/gm-two-player-conflict.pack.spec.ts',
+      'e2e/gm-two-player-liveness.pack.spec.ts',
+      'e2e/gm-two-player-campaign.pack.spec.ts',
       '--grep-invert',
       '@E2E-19|@E2E-25',
       '--workers=1',
@@ -566,8 +602,8 @@ describe('GM and two-player campaign QC runner', () => {
     expect(
       allPlan.followUp.environment.MEKSTATION_E2E_COMBAT_JOURNAL_AUTHORITY_MODE,
     ).toBe('enabled');
-    // restart-pack, resilience-pack, authority-recovery, and the
-    // `authority` union are members, so the composite must use the
+    // restart-pack, resilience-pack, authority-recovery, campaign, and
+    // the `authority` union are members, so the composite must use the
     // relaunching wrapper. `authority`'s eight specs already appear
     // earlier as leaf packs; the Set de-dup keeps each path once. A
     // future member that respawns stays covered by the "any member"
@@ -818,9 +854,7 @@ describe('GM and two-player campaign QC runner', () => {
       'three-context-pack',
       'two-device-pack',
       // 21.4's E2E-01..18 union, 22.2's E2E-61..70 subset, 23.x's
-      // performance pack, and the 22.4 `all` composite. `campaign`
-      // stays unimplemented until a live E2E-46..60 campaign-channel
-      // row exists.
+      // performance pack, and the 22.4 `all` composite.
       'authority',
       'failure',
       'performance',
@@ -838,6 +872,10 @@ describe('GM and two-player campaign QC runner', () => {
       'lifecycle-pack',
       // 22.3's E2E-77 row. Same UNKNOWN_GROUP-before-registration shape.
       'conflict-pack',
+      // E2E-35/65's rows.
+      'liveness-pack',
+      // E2E-38/54's ten missions.
+      'campaign',
       'all',
     ];
     for (const group of groups.filter(
