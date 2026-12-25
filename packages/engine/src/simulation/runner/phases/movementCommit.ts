@@ -361,6 +361,14 @@ export function commitValidatedMovement(
   const reserveOptions = committedMovementDeclaredReserveOptions(
     legContext.committedContext,
   );
+  // The unit it was planned for lay down, and has stood up for this move.
+  const stood = unit.prone
+    ? ({
+        standUpAttempt: true,
+        standUpSucceeded: true,
+        standUpMode: 'normal',
+      } as const)
+    : {};
 
   // A second order of the turn records what it adds to the first.
   const { heatGenerated: heatAdded, ...ofTheTurn } = orderOfTheTurn(
@@ -406,6 +414,7 @@ export function commitValidatedMovement(
         mpUsed: committedPayload.mpUsed,
         heatGenerated: heatAdded,
         ...reserveOptions,
+        ...stood,
         ...ofTheTurn,
         straightHexes: decomposition.straightHexes,
         turningMpCost: decomposition.turningMpCost,
@@ -433,6 +442,7 @@ export function commitValidatedMovement(
       mpUsed: committedPayload.mpUsed,
       heatGenerated: heatAdded,
       path,
+      ...stood,
       ...(payload.backward ? { backward: true } : {}),
       ...(ofTheTurn.afterFall ? ofTheTurn : {}),
     },

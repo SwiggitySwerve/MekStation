@@ -129,7 +129,7 @@ export interface IMovementDeclaredPayload {
 
 /**
  * A move that ended before its declared end. It follows the `MovementDeclared`
- * it corrects, which stays as ordered; MP and heat stay as declared.
+ * it corrects, which stays as ordered.
  */
 export interface IMovementInterruptedPayload {
   readonly unitId: string;
@@ -158,6 +158,13 @@ export interface IMovementInterruptedPayload {
    * order's `mpUsed`. Absent in battles saved before it was recorded.
    */
   readonly mpSpent?: number;
+  /**
+   * The kind of move it counts as, when that is not the declared one
+   * (`movement/kindReached.ts`). Battles saved before it was recorded lack it.
+   */
+  readonly movementType?: MovementType;
+  /** Heat that kind adds to what the declaration recorded; below 0 for less. */
+  readonly heatChange?: number;
   /** Every hex really entered, origin first; `at` may be another one. */
   readonly path: readonly IHexCoordinate[];
   /** Units pushed out of the hex the unit ended in. */

@@ -13,7 +13,7 @@ import type {
 } from '@/types/gameplay';
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { resolveRunnerStandUps } from '@/simulation/runner/phases/movementStandUp';
+import { resolveRunnerStandUp } from '@/simulation/runner/phases/movementStandUp';
 import { runStuckRecoveryRolls } from '@/simulation/runner/phases/movementStuckRecovery';
 import { applyPhysicalCriticalHits } from '@/simulation/runner/phases/physicalAttackDamage';
 import { runPSRPhase } from '@/simulation/runner/phases/postCombatPsr';
@@ -383,7 +383,7 @@ describe('a roll with a damaged heavy-duty gyro under playtest 3', () => {
     },
     'standing up in the simulator': (session) =>
       inSimulator(session, (state, context) =>
-        resolveRunnerStandUps(
+        resolveRunnerStandUp(
           { ...context, currentState: withUnit(state, { prone: true }) },
           walk,
         ),

@@ -5,6 +5,7 @@ import type {
   Facing,
   IMovementCapability,
   IMovementDeclaredPayload,
+  IUnitGameState,
 } from '@/types/gameplay';
 import type { D6Roller } from '@/utils/gameplay/diceTypes';
 
@@ -20,6 +21,7 @@ import {
 } from './gameSessionMidMoveChecks';
 import { minesMetOnTheWay } from './minefields/mineState';
 import { appendMovementMines } from './minefields/sessionMines';
+import { declaredMovementHeatForUnit } from './movement/declaredHeat';
 import {
   planDeclaredExtremeGravity,
   planInteractiveMovement,
@@ -35,6 +37,23 @@ import { type IPlannedMovementTerrainEffect } from './movement/terrainPsrTrigger
 
 export type { IInteractiveMovementTerrainInput } from './movement/interactiveMovementCheckPlan';
 export type { IMovementCheckForecast } from './movement/movementCheckForecast';
+
+/**
+ * The unit with the heat its order was priced at: without that of this turn's
+ * moves, which MegaMek adds in the Heat phase (HeatResolver.java:88-107).
+ */
+function beforeItsHeat(
+  session: IGameSession,
+  unit: IUnitGameState,
+): IUnitGameState {
+  const { turn } = session.currentState;
+  const built =
+    declaredMovementHeatForUnit(
+      session.events.filter((event) => event.turn === turn),
+      unit.id,
+    ) ?? 0;
+  return { ...unit, heat: Math.max(0, unit.heat - built) };
+}
 
 /**
  * The gravity check is rolled at once, with its own trigger event, and a
@@ -176,7 +195,7 @@ export function appendInteractiveMovementTerrainEffects(
       grid,
       d6Roller,
       pricing: {
-        unit: input.mover,
+        unit: beforeItsHeat(session, input.mover),
         capability: options.capability,
         environmentalConditions: session.config.environmentalConditions,
         optionalRules: session.config.optionalRules,

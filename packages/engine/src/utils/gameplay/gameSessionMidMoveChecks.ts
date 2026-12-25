@@ -25,7 +25,10 @@ import type {
   IPlannedMovementTerrainEffect,
   TerrainBearingMovementStep,
 } from './movement/terrainPsrTriggers';
-import type { IPlannedMovementCheck } from './movement/vehicleControlChecks';
+import type {
+  IPlannedMovementCheck,
+  IVehicleControlCheck,
+} from './movement/vehicleControlChecks';
 import type { IMovePricing } from './movement/walkedMp';
 
 import { createPSRTriggeredEvent } from './gameEvents';
@@ -44,6 +47,7 @@ import { landOnWeakRoof } from './gameSessionRoofLanding';
 import { resolveVehicleControl } from './gameSessionVehicleSlide';
 import { coordToKey } from './hexMath';
 import { minesMetOnTheWay } from './minefields/mineState';
+import { countedWhenSkidding } from './movement/kindReached';
 import { hexOfStep } from './movement/movementCheckForecast';
 
 /** The declared move being walked. */
@@ -72,6 +76,24 @@ export interface IMidMoveCheck {
 export interface IMidMoveCheckResult {
   readonly session: IGameSession;
   readonly ended?: IMovementInterruptedPayload;
+}
+
+/** How far a vehicle came, and what its move counts as if it slides now. */
+function walkedUntilSlide(
+  move: IMidMove,
+  { kind, step }: IVehicleControlCheck,
+): ReturnType<typeof walkedTo> {
+  const walked = walkedTo(move, step);
+  return kind === 'skid'
+    ? {
+        ...walked,
+        counted: countedWhenSkidding(
+          move.declared,
+          walked.hexesMoved,
+          move.pricing,
+        ),
+      }
+    : walked;
 }
 
 export type MidMoveCheckHandler = (
@@ -247,7 +269,7 @@ function walkChecks(
       const slid = resolveVehicleControl(current, {
         control,
         move,
-        walked: walkedTo(move, control.step),
+        walked: walkedUntilSlide(move, control),
       });
       current = slid.session;
       if (slid.ended)
