@@ -504,6 +504,7 @@ describe('a host who runs the battle without a side', () => {
     expect(news(MASTER)).toContain(recorded.id);
     expect(news(BLUE)).toContain(UNSEEN);
     expect(news(BLUE)).toContain('Design of red-1');
+    expect(news(BLUE)).toContain('"told":true');
     // How exact its condition is stays hidden, and so does its pilot.
     expect(news(BLUE)).not.toContain('Pilot of red-1');
     expect(news(RED)).toBe('');
