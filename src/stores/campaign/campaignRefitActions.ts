@@ -59,6 +59,7 @@ import { loadStarMap } from '@/lib/starmap/starMap';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 
 import { getCampaignStoreForRoster } from './campaignStoreAccessor';
+import { saveTrade } from './saveTrade';
 import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 // Importing the campaign-store module registers the store accessor as a
@@ -216,7 +217,9 @@ function hasOpenRefit(campaign: ICampaign, unitId: string): boolean {
  * carrying the validation errors so the player can correct the target. A
  * valid order records the saved design the unit will become and is paid for
  * in the same change; one the campaign cannot pay for, or that must buy a part
- * the campaign may not order, is refused.
+ * the campaign may not order, is refused. It is saved on its own (`saveTrade`):
+ * an order the server refuses is taken back before any day can work on it, when
+ * cancelling would return nothing.
  *
  * @param params - the refit parameters
  * @returns the commit result
@@ -278,11 +281,7 @@ export async function commitRefitOrder(
 
   // Gate the proposed → in-progress advance on construction validation.
   const advance = advanceRefitOrder(proposed);
-  let finalOrder = advance.order;
-  let live: ICampaign = campaign;
-  let changes: Partial<
-    Pick<ICampaign, 'finances' | 'partsInventory' | 'shoppingList'>
-  > = {};
+  let targetDesign: IRefitOrder['targetDesign'];
   if (advance.advanced) {
     const refused = supplyRefit(campaign, params.work).refusal;
     if (refused) return { applied: false, reason: refused };
@@ -317,88 +316,99 @@ export async function commitRefitOrder(
       .units.find(({ unitId }) => unitId === params.unitId);
     const before = unit && (await resolveUnitConstruction(unit));
     const parts = refitDesignParts(construction.design, before?.design);
+    targetDesign = {
+      ...design,
+      limits: construction.limits,
+      ...(parts && { parts }),
+    };
+  }
+
+  const place = async (): Promise<ICommitRefitResult> => {
     // Saving the design took time; the campaign may have moved on.
     const latest = store.getState().campaign;
     if (latest?.id !== campaign.id || hasOpenRefit(latest, params.unitId)) {
       return { applied: false, reason: 'Refit order was not saved.' };
     }
-    const {
-      price,
-      estimatedCost,
-      fromStores,
-      onTheWay,
-      leftOver,
-      toBuy,
-      list,
-      refusal,
-    } = supplyRefit(latest, params.work);
-    if (refusal) return { applied: false, reason: refusal };
-    live = latest;
-    const { inventory, lots } = takeFromStores(
-      latest.partsInventory,
-      fromStores,
-    );
-    finalOrder = {
-      ...finalOrder,
-      estimatedCost,
-      ...(price > 0 ? { price } : {}),
-      ...(lots.length > 0 ? { storedParts: lots } : {}),
-      ...(toStores.length + leftOver.length > 0
-        ? { toStores: [...toStores, ...leftOver] }
-        : {}),
-      ...(refitCostsQuality(refitClass) && { costsQuality: true }),
-      difficulty: refitDifficulty(refitClass),
-      targetDesign: {
-        ...design,
-        limits: construction.limits,
-        ...(parts && { parts }),
-      },
-    };
-    const ordered = refitRequests(latest, finalOrder.id, toBuy);
-    const underway = setAsideForRefit(
-      list ?? { items: [] },
-      takeFromStores(sparesOnTheWay(list), onTheWay).lots,
-      finalOrder.id,
-      latest.currentDate,
-    );
-    changes = {
-      ...(lots.length > 0 ? { partsInventory: inventory } : {}),
-      ...(ordered.length + onTheWay.length > 0
-        ? { shoppingList: { items: [...underway.items, ...ordered] } }
-        : {}),
-      finances: payForOrder(latest, {
-        orderId: finalOrder.id,
+    let finalOrder = advance.order;
+    let changes: Partial<
+      Pick<ICampaign, 'finances' | 'partsInventory' | 'shoppingList'>
+    > = {};
+    if (targetDesign) {
+      const {
         price,
-        type: TransactionType.Repair,
-        description: `Refit to ${design.chassis} ${design.variant}`,
-      }),
+        estimatedCost,
+        fromStores,
+        onTheWay,
+        leftOver,
+        toBuy,
+        list,
+        refusal,
+      } = supplyRefit(latest, params.work);
+      if (refusal) return { applied: false, reason: refusal };
+      const { inventory, lots } = takeFromStores(
+        latest.partsInventory,
+        fromStores,
+      );
+      finalOrder = {
+        ...finalOrder,
+        estimatedCost,
+        ...(price > 0 ? { price } : {}),
+        ...(lots.length > 0 ? { storedParts: lots } : {}),
+        ...(toStores.length + leftOver.length > 0
+          ? { toStores: [...toStores, ...leftOver] }
+          : {}),
+        ...(refitCostsQuality(refitClass) && { costsQuality: true }),
+        difficulty: refitDifficulty(refitClass),
+        targetDesign,
+      };
+      const ordered = refitRequests(latest, finalOrder.id, toBuy);
+      const underway = setAsideForRefit(
+        list ?? { items: [] },
+        takeFromStores(sparesOnTheWay(list), onTheWay).lots,
+        finalOrder.id,
+        latest.currentDate,
+      );
+      changes = {
+        ...(lots.length > 0 ? { partsInventory: inventory } : {}),
+        ...(ordered.length + onTheWay.length > 0
+          ? { shoppingList: { items: [...underway.items, ...ordered] } }
+          : {}),
+        finances: payForOrder(latest, {
+          orderId: finalOrder.id,
+          price,
+          type: TransactionType.Repair,
+          description: `Refit to ${targetDesign.chassis} ${targetDesign.variant}`,
+        }),
+      };
+    }
+
+    const nextOrders: readonly IRefitOrder[] = [
+      ...(latest.refitOrders ?? []),
+      finalOrder,
+    ];
+    await store
+      .getState()
+      .updateCampaign({ refitOrders: nextOrders, ...changes });
+    const current = store.getState().campaign;
+    if (
+      current?.id !== campaign.id ||
+      !current.refitOrders?.some(
+        (order) =>
+          order.id === finalOrder.id && order.status === finalOrder.status,
+      )
+    ) {
+      return { applied: false, reason: 'Refit order was not saved.' };
+    }
+    useCampaignPersistenceStore.getState().markDirty();
+
+    return {
+      applied: true,
+      order: finalOrder,
+      validationErrors: advance.advanced ? undefined : advance.errors,
     };
-  }
-
-  const nextOrders: readonly IRefitOrder[] = [
-    ...(live.refitOrders ?? []),
-    finalOrder,
-  ];
-  await store
-    .getState()
-    .updateCampaign({ refitOrders: nextOrders, ...changes });
-  const current = store.getState().campaign;
-  if (
-    current?.id !== campaign.id ||
-    !current.refitOrders?.some(
-      (order) =>
-        order.id === finalOrder.id && order.status === finalOrder.status,
-    )
-  ) {
-    return { applied: false, reason: 'Refit order was not saved.' };
-  }
-  useCampaignPersistenceStore.getState().markDirty();
-
-  return {
-    applied: true,
-    order: finalOrder,
-    validationErrors: advance.advanced ? undefined : advance.errors,
   };
+  // A co-op change is saved, or taken back, as it is made.
+  return campaign.coopSession ? place() : saveTrade(place);
 }
 
 /** Cancel one order, retaining terminal history and the original configuration. */

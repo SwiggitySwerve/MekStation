@@ -483,6 +483,7 @@ describe('co-op host mutation persistence', () => {
       ]),
     };
     useCampaignStore().setState({ campaign: local });
+    await seedPersistedServer(local);
     const results = await Promise.all([
       commitRefitOrder(refitParams),
       commitRefitOrder(refitParams),

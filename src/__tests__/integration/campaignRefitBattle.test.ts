@@ -156,6 +156,9 @@ function saveRefitDesign(changes: Partial<typeof atlas> = {}) {
   };
 }
 
+/** The save each refit order makes for itself. */
+const saveOrder = jest.fn();
+
 const orderRefit = (design = saveRefitDesign(), work = WORK) =>
   commitRefitOrder({
     unitId: UNIT,
@@ -238,6 +241,10 @@ beforeEach(() => {
     });
   roster().initRoster(live().id);
   roster().addUnit(atlasUnit);
+  useCampaignPersistenceStore.setState({
+    dirty: false,
+    saveCampaign: saveOrder.mockReset().mockResolvedValue({ status: 'saved' }),
+  });
 });
 
 afterEach(() => {
@@ -500,6 +507,31 @@ describe('with a PPC in stores', () => {
     });
     expect(live().partsInventory).toEqual([]);
     expect(live().finances.balance.amount).toBe(FUNDS - 200_000);
+  });
+
+  it('takes back an order the server refuses, whole, and the campaign plays on', async () => {
+    stock(1);
+    const design = saveRefitDesign();
+    const { finances, partsInventory } = live();
+    const reason = 'The refit was not paid for in full.';
+    saveOrder.mockImplementationOnce(async () => {
+      expect(live()).toMatchObject({
+        refitOrders: [{ status: 'in-progress', price: 200_000 }],
+        shoppingList: { items: [{ partId: 'ppc' }] },
+        partsInventory: [],
+      });
+      return { status: 'error', errorMessage: reason };
+    });
+    expect(await orderRefit(design, work)).toEqual({ applied: false, reason });
+    expect(live().finances).toBe(finances);
+    expect(live().partsInventory).toBe(partsInventory);
+    expect(live().refitOrders ?? []).toEqual([]);
+    expect(live().shoppingList?.items ?? []).toEqual([]);
+
+    await campaignStore().getState().advanceDay();
+    expect(await orderRefit(design, work)).toMatchObject({ applied: true });
+    await workRefit();
+    expect(roster().units[0].unitSource).toBe('custom');
   });
 
   it('puts it back when the order is cancelled before work starts', async () => {

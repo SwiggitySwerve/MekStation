@@ -188,7 +188,7 @@ export async function savedRefitCheck(
       toStores,
     };
     if (claimsTooMuch(order, due, roundsLeftOver(work)))
-      return `The refit of ${unit.unitName} claims less work than its design needs. Cancel it in the Mech Bay and order it again.`;
+      return `The refit of ${unit.unitName} claims less work than its design needs. Reload the page and order it again.`;
     if (
       stored.currentDate === incoming.currentDate &&
       paidFor(incoming, order) <
@@ -201,7 +201,7 @@ export async function savedRefitCheck(
           ),
         )
     )
-      return `The refit of ${unit.unitName} was not paid for in full. Cancel it in the Mech Bay and order it again.`;
+      return `The refit of ${unit.unitName} was not paid for in full. Reload the page and order it again.`;
   }
   return undefined;
 }

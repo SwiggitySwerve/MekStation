@@ -35,6 +35,9 @@ use its predicates instead of repeating status classifications.
   ([prices](../repair/supplyPrice.ts), [payment](../repair/orderPayment.ts)).
   An order the campaign cannot pay for is refused before its design is saved.
   The order keeps what was paid (`price`); an older order has none.
+  It is saved on its own (`saveTrade`). One the server refuses, or that cannot
+  be saved, is taken back whole: money, stored parts and ordered parts. So no
+  refused order is ever worked on, when cancelling would return nothing.
   Cancelling before any hour of work returns it. Afterwards nothing comes
   back, as in MekHQ. An order takes the stored parts it uses at once.
 - A refit that must still buy a part the campaign may not order is refused,
