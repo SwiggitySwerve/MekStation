@@ -190,7 +190,6 @@ export function usePhysicalAttackDeclaration({
           targetTonnage,
           attackerWeapons,
           commitPhysicalAttack,
-          meleeTargets,
           selectedMeleeTarget: selectCurrentMeleeTarget(meleeTargets, plan),
         }),
         plan,

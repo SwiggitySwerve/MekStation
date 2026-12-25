@@ -10,7 +10,6 @@ import type { IPhysicalAttackContext } from './gameSessionPhysicalHelpers';
 import { createPhysicalAttackResolvedEvent } from './gameEvents';
 import { appendEvent } from './gameSessionCore';
 import {
-  resolveRuntimePhysicalWeaponUsage,
   resolveWeaponsFiredForPhysicalAttack,
   type IRuntimePhysicalWeaponUsage,
 } from './gameSessionPhysicalWeaponUsage';
@@ -22,23 +21,15 @@ import {
 } from './physicalAttacks';
 
 export function weaponsFiredFromArmForAttack(
-  attackerState: IGameSession['currentState']['units'][string],
   attackType: PhysicalAttackType,
   context: IPhysicalAttackContext,
   options: {
     readonly limb?: PhysicalAttackLimb;
     readonly twoHandedZweihander?: boolean;
-    readonly usage?: IRuntimePhysicalWeaponUsage;
-  } = {},
+    readonly usage: IRuntimePhysicalWeaponUsage;
+  },
 ): readonly string[] | undefined {
-  const usage =
-    options.usage ??
-    resolveRuntimePhysicalWeaponUsage({
-      unit: attackerState,
-      weaponLocationById: context.weaponLocationById,
-    });
-
-  return resolveWeaponsFiredForPhysicalAttack(usage, {
+  return resolveWeaponsFiredForPhysicalAttack(options.usage, {
     attackType,
     arm: context.arm,
     limb: options.limb ?? context.limb,
@@ -59,25 +50,18 @@ export function jumpJetAttackSelectedLegForLimb(
 }
 
 export function legWeaponFiredThisTurn(
-  attackerState: IGameSession['currentState']['units'][string],
   context: IPhysicalAttackContext,
   leg: 'left' | 'right',
-  usage?: IRuntimePhysicalWeaponUsage,
+  usage: IRuntimePhysicalWeaponUsage,
 ): boolean | undefined {
   const explicit =
     leg === 'left'
       ? context.leftLegWeaponFiredThisTurn
       : context.rightLegWeaponFiredThisTurn;
   if (explicit !== undefined) return explicit;
-  const resolvedUsage =
-    usage ??
-    resolveRuntimePhysicalWeaponUsage({
-      unit: attackerState,
-      weaponLocationById: context.weaponLocationById,
-    });
   return leg === 'left'
-    ? resolvedUsage.leftLegWeaponFiredThisTurn
-    : resolvedUsage.rightLegWeaponFiredThisTurn;
+    ? usage.leftLegWeaponFiredThisTurn
+    : usage.rightLegWeaponFiredThisTurn;
 }
 
 export function isTargetDirectlyBehindFeet(
