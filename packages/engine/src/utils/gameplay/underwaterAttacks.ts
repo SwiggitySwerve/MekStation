@@ -10,6 +10,7 @@ import { itemAt } from '@/utils/indexed';
 import { hexLine } from './hexMath';
 import { fallWaterDepth } from './movement/fallDrop';
 import { unitSightLevel } from './movement/stacking';
+import { isUnitUnderWater, unitWaterDepth } from './unitInWater';
 import { waterDepthAtPosition } from './waterDepth';
 
 // Source-pinned subset of MegaMek underwater weapon checks:
@@ -25,6 +26,8 @@ interface IRepresentedWaterAttackInput<
   readonly grid: IHexGrid;
   readonly attackerPosition: IHexCoordinate;
   readonly targetPosition: IHexCoordinate;
+  /** The unit that fires, when the caller has it. */
+  readonly attacker?: IUnitGameState;
   /** The unit shot at; undefined for a hex, or a unit nobody can place. */
   readonly target: IUnitGameState | undefined;
   readonly weapons: readonly TWeapon[];
@@ -92,26 +95,36 @@ export function isTorpedoWeapon(weapon: IRepresentedWaterWeapon): boolean {
 }
 
 /**
- * Deep water covers whatever stands on the bottom, not what floats, hovers or
- * flies over it (LosEffects.java:777-782).
+ * Water covers a unit whose top is below the surface: so also a prone 'Mech
+ * or a sealed vehicle in depth 1 (LosEffects.java:777-782). A hex goes by what
+ * would stand in it.
  */
 function isRepresentedUnderwaterTarget(
   grid: IHexGrid,
   position: IHexCoordinate,
   target: IUnitGameState | undefined,
 ): boolean {
-  // What stands on ice is above the water under it.
-  if (fallWaterDepth(grid, position) <= 1) return false;
-  if (!target) return true;
-  const sight = unitSightLevel(target);
-  return sight !== undefined && sight.heldLevel === undefined;
+  return target
+    ? isUnitUnderWater(grid, target, position)
+    : fallWaterDepth(grid, position) > 1;
 }
 
-function isRepresentedWaterTarget(
+/**
+ * Whether a torpedo can leave or reach the unit: it stands in the water, or is
+ * a ship on it. What hovers over the water or stands on ice or a bridge is out
+ * of reach (Compute.java:1391-1465).
+ */
+function isInWater(
   grid: IHexGrid,
   position: IHexCoordinate,
+  unit: IUnitGameState | undefined,
 ): boolean {
-  return waterDepthAtPosition(grid, position) > 0;
+  if (!unit) return fallWaterDepth(grid, position) > 0;
+  return (
+    unitWaterDepth(grid, unit, position) > 0 ||
+    (unitSightLevel(unit)?.naval === true &&
+      waterDepthAtPosition(grid, position) > 0)
+  );
 }
 
 function representedTorpedoPathLeavesWater({
@@ -131,12 +144,12 @@ export function representedWaterAttackInvalidStateForWeapon({
   grid,
   attackerPosition,
   targetPosition,
+  attacker,
   target,
   weapon,
 }: Omit<IRepresentedWaterAttackInput<IRepresentedWaterWeapon>, 'weapons'> & {
   readonly weapon: IRepresentedWaterWeapon;
 }): IRepresentedWaterAttackInvalidState | undefined {
-  const targetIsWater = isRepresentedWaterTarget(grid, targetPosition);
   const targetIsUnderwater = isRepresentedUnderwaterTarget(
     grid,
     targetPosition,
@@ -144,7 +157,10 @@ export function representedWaterAttackInvalidStateForWeapon({
   );
 
   if (isTorpedoWeapon(weapon)) {
-    if (!targetIsWater) {
+    if (
+      !isInWater(grid, attackerPosition, attacker) ||
+      !isInWater(grid, targetPosition, target)
+    ) {
       return {
         reason: 'InvalidTarget',
         details: 'Weapon can only fire underwater.',
@@ -181,6 +197,7 @@ export function representedWaterAttackInvalidState<
   grid,
   attackerPosition,
   targetPosition,
+  attacker,
   target,
   weapons,
 }: IRepresentedWaterAttackInput<TWeapon>):
@@ -194,6 +211,7 @@ export function representedWaterAttackInvalidState<
       grid,
       attackerPosition,
       targetPosition,
+      attacker,
       target,
       weapon,
     });

@@ -38,8 +38,8 @@ import {
   groundedDropShipFootprint,
   groundedDropShipOccupant,
 } from '../unitFootprint';
+import { unitWaterDepth } from '../unitInWater';
 import { getUnitOperability } from '../unitOperability';
-import { parseWaterDepth } from '../waterDepth';
 import { shellBlast } from './blast';
 
 export interface IBlast {
@@ -51,14 +51,15 @@ export interface IBlast {
   readonly spares?: string;
 }
 
-/** Levels a unit fills: its feet and its top, water below 0 of the hex. */
-function levelsOf(unit: IUnitGameState, hex: IHex): readonly [number, number] {
+/** Levels a unit fills in the hex: its feet and its top. */
+function levelsOf(
+  unit: IUnitGameState,
+  grid: IHexGrid,
+  hex: IHex,
+): readonly [number, number] {
   const altitude = unitAltitudeLevels(unit);
-  const floats =
-    unit.combatState?.kind === 'vehicle' ||
-    unit.combatState?.kind === 'platoon';
   const feet =
-    hex.elevation + (altitude || (floats ? 0 : -parseWaterDepth(hex.terrain)));
+    hex.elevation + (altitude || -unitWaterDepth(grid, unit, hex.coord));
   return [feet, feet + physicalAttackUnitHeight(unit)];
 }
 
@@ -149,7 +150,7 @@ export function artilleryBlastEvents(
       const unit = entryAt(units, id);
       if (struck.has(id) || !mayBeStruck(unit) || !occupies(unit, cell.hex))
         continue;
-      const [feet, top] = levelsOf(unit, hex);
+      const [feet, top] = levelsOf(unit, now, hex);
       if (cell.level < feet || cell.level > top) continue;
       struck.add(id);
       current = struckInGroupsEvents(
@@ -191,7 +192,7 @@ export function unitsInBlast(
     const cell = cells.find(({ hex: at, level }) => {
       const hex = grid.hexes.get(coordToKey(at));
       if (!hex || !occupies(unit, at)) return false;
-      const [feet, top] = levelsOf(unit, hex);
+      const [feet, top] = levelsOf(unit, grid, hex);
       return level >= feet && level <= top;
     });
     return cell ? [{ unitId: unit.id, damage: cell.damage }] : [];

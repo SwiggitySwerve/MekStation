@@ -46,6 +46,7 @@ import {
 import { squadAltitude } from './squadFlight';
 import {
   GROUND_MOTION_BY_KEY,
+  NAVAL_MOTIONS,
   SURFACE_MOTIONS,
   TYPE_BUCKET_BY_KEY,
 } from './stackingTables';
@@ -70,7 +71,7 @@ const ALL_ALLOWED: IMovementStackingDecision = Object.freeze({
   canLeaveStart: true,
 });
 
-interface IResolvedUnit {
+interface IResolvedUnit extends IUnitSightLevel {
   readonly unit: IUnitGameState;
   readonly isMek: boolean;
   readonly isLamFighter: boolean;
@@ -79,11 +80,7 @@ interface IResolvedUnit {
   readonly isDropship: boolean;
   readonly isLargeSupportTank: boolean;
   readonly isLargeSupport: boolean;
-  /** Levels above the hex surface; undefined on the ground or the bottom. */
-  readonly heldLevel: number | undefined;
-  readonly hovers: boolean;
   readonly elev: number;
-  readonly height: number;
   readonly stackingLow: number;
   readonly stackingHigh: number;
   readonly enemyLow: number;
@@ -286,7 +283,7 @@ function resolveUnit(
       ? undefined
       : runtimeMovementAltitudeControlContext(unit);
   const ridesSurface =
-    (groundMotion !== undefined && SURFACE_MOTIONS.has(groundMotion)) ||
+    SURFACE_MOTIONS.has(groundMotion) ||
     isVtol ||
     lamMode === 'airmek' ||
     unit.terrainGear?.includes('amphibious') === true ||
@@ -317,6 +314,7 @@ function resolveUnit(
     isLargeSupport: isLargeSupportTank || isDropship || isSuperHeavyMek,
     heldLevel,
     hovers: groundMotion === GroundMotionType.HOVER,
+    naval: NAVAL_MOTIONS.has(groundMotion),
     elev,
     height,
     stackingLow: elev,
@@ -334,8 +332,8 @@ export function unitSightLevel(
   unit: IUnitGameState,
 ): IUnitSightLevel | undefined {
   if (isAirborneAeroOrSpace(unit)) return undefined;
-  const { heldLevel, height, hovers } = resolveUnit({ unit }, 0);
-  return { heldLevel, height, hovers };
+  const { heldLevel, height, hovers, naval } = resolveUnit({ unit }, 0);
+  return { heldLevel, height, hovers, naval };
 }
 
 /**
