@@ -1,10 +1,15 @@
 import { useRouter } from 'next/router';
 import React, { useEffect, useState } from 'react';
 
+import type { IFailedLoadAnswer } from '@/stores/campaign/campaignSaveState.types';
+
 import { isElectron } from '@/components/settings/useElectron';
 import { LoadingCards, PageError, PageLayout } from '@/components/ui';
 import { isLifecycleRefusalCode } from '@/lib/campaign/persistence/lifecycleReaderGate';
-import { soloOperationsPath } from '@/lib/campaign/soloRoutes';
+import {
+  SOLO_CAMPAIGN_CODE,
+  soloOperationsPath,
+} from '@/lib/campaign/soloRoutes';
 import { CAMPAIGN_NOT_FOUND } from '@/stores/campaign/campaignSaveState';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 
@@ -18,15 +23,16 @@ export interface CampaignLoadFailure {
   readonly leadsTo?: string;
 }
 
-/** The HTTP status that failed the last load, if the server answered it. */
-export function useFailedLoadStatus(): number | undefined {
+/** The answer that failed the last load, if the server gave one. */
+export function useFailedLoad(): IFailedLoadAnswer | undefined {
   return useCampaignPersistenceStore((state) =>
-    state.saveState === 'error' ? state.failedLoadStatus : undefined,
+    state.saveState === 'error' ? state.failedLoad : undefined,
   );
 }
 
 /** The same request gets the same answer: a 4xx, except 408 and 429. */
-export function isFinalAnswer(status: number | undefined): boolean {
+export function isFinalAnswer(answer: IFailedLoadAnswer | undefined): boolean {
+  const status = answer?.status;
   return (
     status !== undefined &&
     status >= 400 &&
@@ -54,7 +60,7 @@ export function useCampaignLoadFailure(
   const loadCampaign = useCampaignPersistenceStore(
     (state) => state.loadCampaign,
   );
-  const status = useFailedLoadStatus();
+  const failedLoad = useFailedLoad();
   const [failure, setFailure] = useState<
     (CampaignLoadFailure & { readonly campaignId: string }) | null
   >(null);
@@ -73,13 +79,15 @@ export function useCampaignLoadFailure(
       return;
     }
     const reason = `The campaign could not be read (${errorMessage ?? 'no answer'}).`;
-    if (isFinalAnswer(status)) {
+    if (isFinalAnswer(failedLoad)) {
       setFailure({
         campaignId,
         missing,
         message: reason,
-        // The campaign read answers 403 only for a Solo campaign.
-        leadsTo: status === 403 ? soloOperationsPath(campaignId) : undefined,
+        leadsTo:
+          failedLoad?.code === SOLO_CAMPAIGN_CODE
+            ? soloOperationsPath(campaignId)
+            : undefined,
       });
       return;
     }
@@ -95,11 +103,11 @@ export function useCampaignLoadFailure(
   }, [
     campaignId,
     errorMessage,
+    failedLoad,
     loadCampaign,
     requested,
     saveRefusal,
     saveState,
-    status,
   ]);
 
   return failure?.campaignId === campaignId ? failure : null;

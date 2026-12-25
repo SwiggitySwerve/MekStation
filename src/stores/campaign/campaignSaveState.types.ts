@@ -41,6 +41,13 @@ export interface ICampaignSaveRefusal {
   readonly message: string;
 }
 
+/** What a server that did not hand over the campaign answered instead. */
+export interface IFailedLoadAnswer {
+  readonly status: number;
+  /** The route's own name for the refusal, when it gives one. */
+  readonly code?: string;
+}
+
 export interface ICampaignSaveContext {
   campaignId: string | null;
   dirty: boolean;
@@ -103,8 +110,8 @@ export type CampaignSavePosture =
       saveRefusal: ICampaignSaveRefusal | null;
       /** The store is trying this failed save again by itself. */
       retriesFailedSave: boolean;
-      /** The HTTP status of the answer that failed a load. */
-      failedLoadStatus?: number;
+      /** The server's answer that failed a load. */
+      failedLoad?: IFailedLoadAnswer;
     }
   | {
       saveState: 'conflict';
@@ -143,8 +150,8 @@ export type CampaignSaveEvent =
       message: string;
       /** The store arms a retry for this failure. */
       retries?: boolean;
-      /** The HTTP status of the answer that failed a load. */
-      failedLoadStatus?: number;
+      /** The server's answer that failed a load. */
+      failedLoad?: IFailedLoadAnswer;
     }
   | { type: 'record-missing'; adoptable: boolean }
   | ({

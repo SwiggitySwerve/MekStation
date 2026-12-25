@@ -108,7 +108,7 @@ describe.each([
   });
 
   it('leads a Solo campaign to its own page', async () => {
-    answersWith(403);
+    answersWith(403, { error: 'solo', code: 'SOLO_CAMPAIGN' });
     render(<Page />);
     await settle();
 
@@ -119,6 +119,25 @@ describe.each([
     await settle(20_000);
     expect(mockRouter.replace).toHaveBeenCalledTimes(1);
     expect(reads).toBe(1);
+  });
+
+  it('stays when the home door refuses a guest with its own page', async () => {
+    // An HTML page: reading it as JSON fails.
+    answer = async () =>
+      ({
+        ok: false,
+        status: 403,
+        json: async () => JSON.parse('<h1>Not Available Here</h1>') as unknown,
+      }) as Response;
+    render(<Page />);
+    await settle();
+
+    expect(screen.getByText(/server responded 403/)).toBeInTheDocument();
+    expect(screen.queryByText(/keeps trying/)).toBeNull();
+    expect(
+      screen.getByRole('link', { name: 'Back to Campaigns' }),
+    ).toBeInTheDocument();
+    expect(mockRouter.replace).not.toHaveBeenCalled();
   });
 
   it('does not ask again after an answer that asking again cannot change', async () => {
