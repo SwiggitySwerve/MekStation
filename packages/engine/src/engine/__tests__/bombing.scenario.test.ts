@@ -19,7 +19,10 @@ import {
 } from '@/utils/gameplay/bombAttack';
 import { designatorMarkerPayload } from '@/utils/gameplay/designatorMarkers';
 import { createEventBase } from '@/utils/gameplay/gameEvents/base';
-import { createMinefieldChangedEvent } from '@/utils/gameplay/gameEvents/status';
+import {
+  createMinefieldChangedEvent,
+  createTerrainChangedEvent,
+} from '@/utils/gameplay/gameEvents/status';
 import {
   createUnitEjectedEvent,
   createUnitRetreatedEvent,
@@ -664,6 +667,53 @@ describe('a fuel-air bomb', () => {
   it('leaves infantry alone that no roll could kill', () => {
     const far = { ...PLACES, foe: { q: 8, r: 0 } };
     expect(survival(resolved(fuelAir(PLATOON, far), small))).toEqual([]);
+  });
+
+  it.each([
+    ['was built light', 15, 7],
+    ['was built heavier and stands at the same', 40, 10],
+  ])('hurts a building more only where it %s', (_, built, left) => {
+    const battle = fuelAir();
+    const terrain = (constructionFactor: number) =>
+      JSON.stringify([
+        { type: 'building', level: 1, buildingId: 'b', constructionFactor },
+      ]);
+    const bare = battle.getGrid();
+    const hex = { q: 2, r: 0 };
+    const tile = bare.hexes.get('2,0')!;
+    const grid = {
+      ...bare,
+      hexes: new Map(bare.hexes).set('2,0', {
+        ...tile,
+        terrain: terrain(built),
+      }),
+    };
+    const start = declareBombing(battle.getSession(), small);
+    const session = resolveHexAttacks(
+      appendEvent(
+        start,
+        createTerrainChangedEvent(
+          start.id,
+          start.events.length,
+          start.currentState.turn,
+          start.currentState.phase,
+          {
+            hex,
+            terrain: terrain(15),
+            elevation: tile.elevation,
+            previousTerrain: terrain(built),
+            previousElevation: tile.elevation,
+            reason: 'weapons_fire',
+          },
+        ),
+      ),
+      dice(),
+      grid,
+    );
+    const now = effectiveSessionGrid(session, grid)?.hexes.get('2,0')?.terrain;
+    expect(terrainFeaturesFromString(now ?? '')[0]?.constructionFactor).toBe(
+      left,
+    );
   });
 
   it('lights woods on 7 with Starting Fires on, and clears mines on 10', () => {

@@ -42,7 +42,7 @@ import {
   killInfantryByFuelAir,
 } from './aerospace/fuelAirBomb';
 import { dropInferno } from './aerospace/infernoBomb';
-import { buildingClass } from './buildingShelter';
+import { builtClass } from './buildingShelter';
 import { airborneTerrainFeaturesFromSession } from './combatAirborneTerrain';
 import { skillsInBattle } from './crewSeats';
 import { isMarkedFor } from './designatorMarkers';
@@ -338,8 +338,8 @@ export function unitsUnderMicroBomb(
 /**
  * The bomb goes off: woods and buildings first, then every unit from the front
  * or the back, in groups of 5; each trooper of a squad takes all of it
- * (TWGameManager.java:32093-32262, AreaEffectHelper.java:479-745). A light
- * building takes half as much again from a fuel-air bomb, and that bomb lights
+ * (TWGameManager.java:32093-32262, AreaEffectHelper.java:479-745). A building
+ * built light takes half as much again from a fuel-air bomb, and that bomb lights
  * hexes, clears mines and kills infantry.
  */
 function explode<Log extends ICombatLog>(
@@ -371,10 +371,10 @@ function explode<Log extends ICombatLog>(
     const features = terrainAt(board(), hex);
     const building = features.find((it) => it.type === TerrainType.Building);
     const step = level - ground.elevation;
-    const againstBuilding =
-      fuelAir && buildingClass(building?.constructionFactor ?? 0) === 1
-        ? 1.5
-        : 1;
+    const factor = building?.constructionFactor;
+    const builtLight =
+      factor !== undefined && builtClass(session.events, hex, factor) === 1;
+    const againstBuilding = fuelAir && builtLight ? 1.5 : 1;
     for (const kind of ['woods', 'building'] as const) {
       const reached =
         kind === 'woods'
