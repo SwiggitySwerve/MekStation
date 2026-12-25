@@ -174,7 +174,7 @@ export function GuestProposalSurface({
       {/*
         WHY the controls are withheld, as a real element with a real id
         so `aria-describedby` on each disabled control has something to
-        point at.
+        point at. Read out only: the banner above shows the same words.
         Rendered whenever the controls are withheld - not only on a
         refusal - because the anti-dead-button rule has nothing to do with
         WHICH gate closed. A control disabled by a mid-backfill replica
@@ -186,7 +186,7 @@ export function GuestProposalSurface({
         <p
           id={GUEST_BLOCKED_REASON_ID}
           data-testid="guest-command-blocked-reason"
-          className="mb-2 text-xs text-amber-300"
+          className="sr-only"
         >
           {syncPosture.message}
         </p>
@@ -334,7 +334,9 @@ export function GuestProposalSurface({
                   size="sm"
                 >
                   {tracked.status === 'pending'
-                    ? 'Awaiting GM decision…'
+                    ? syncPosture?.state === 'paused'
+                      ? 'Waits for the GM'
+                      : 'Awaiting GM decision…'
                     : tracked.outcomeLabel}
                 </Badge>
               }

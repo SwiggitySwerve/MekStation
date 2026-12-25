@@ -1,5 +1,5 @@
 /**
- * Server-internal private-record contract (authority-audit PR 5, design D4).
+ * Server-internal private-record contract.
  *
  * Separate storage class from action_audit: this module holds GM-private
  * payload, retention state, and a payload-free access log. Player-safe

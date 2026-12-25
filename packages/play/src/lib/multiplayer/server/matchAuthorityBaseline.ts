@@ -1,6 +1,5 @@
 /**
- * The immutable baseline tuple of a match's retained history
- * (adopt-combat-event-journal-authority task 1.3; design D4), its branch
+ * The immutable baseline tuple of a match's retained history, its branch
  * identities, and the digest of the retained events.
  *
  * A match whose retained log does not begin at the start of the stream is
@@ -42,9 +41,7 @@ export const MATCH_BASELINE_BRANCH_ID = 'main';
 
 /**
  * The generation an imported baseline starts at. It advances only when
- * a rewind supersedes history (sections 14-15 of the umbrella), which
- * does not exist yet — so every import is generation 1, and that is a
- * statement about today rather than a placeholder.
+ * a rewind supersedes history.
  */
 export const MATCH_BASELINE_FIRST_GENERATION = 1;
 

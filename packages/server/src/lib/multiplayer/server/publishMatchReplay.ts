@@ -47,7 +47,8 @@ function replayMarks(
 /**
  * The total of the battle's designs, or undefined when any of them has none:
  * a part of the total would read as the whole. A co-op unit is read as its
- * campaign holds it.
+ * campaign holds it, any other saved design only while it is still the one that
+ * fought.
  */
 function designBattleValue(
   meta: IMatchMeta,
@@ -56,9 +57,13 @@ function designBattleValue(
   const campaignId = meta.coopMission?.campaignId;
   try {
     let total = 0;
-    for (const { id, unitRef } of units) {
+    for (const { id, unitRef, customUnitDefinition } of units) {
       const value = fieldedBattleValue(campaignId ?? '', [
-        { unitRef, ...(campaignId ? { rosterUnitId: id } : {}) },
+        {
+          unitRef,
+          launchedAs: customUnitDefinition ?? null,
+          ...(campaignId ? { rosterUnitId: id } : {}),
+        },
       ]);
       if (value <= 0) return undefined;
       total += value;

@@ -62,6 +62,7 @@ import {
   computeHexTargetTerrainChange,
   hexTargetAllShotsHit,
 } from './hexTarget';
+import { clearMinesByBlast } from './minefields/blastClearing';
 import { missileHitModifier } from './missileGuidance';
 import { rollSkillCheck, hasGunneryAptitude } from './naturalAptitude';
 import { effectiveSessionGrid } from './sessionTerrain';
@@ -346,7 +347,8 @@ function resolveHexShot<Log extends ICombatLog>(
 
 /**
  * The artillery shells that landed from event `since` on do their damage, after
- * all fire of the phase so that a unit shoots back before it is hit.
+ * all fire of the phase so that a unit shoots back before it is hit. A shell
+ * may clear mines, a homing round never does.
  */
 export function resolveLandedShells<Log extends ICombatLog>(
   session: Log,
@@ -368,7 +370,7 @@ export function resolveLandedShells<Log extends ICombatLog>(
           grid,
         }).reduce(appendEvent, board)
       : board;
-    return artilleryBlastEvents(
+    const blasted = artilleryBlastEvents(
       direct,
       {
         shell: payload.homing
@@ -380,6 +382,9 @@ export function resolveLandedShells<Log extends ICombatLog>(
       },
       { d6Roller, grid },
     ).reduce(appendEvent, direct);
+    return payload.homing
+      ? blasted
+      : clearMinesByBlast(blasted, landed, attackerId, d6Roller);
   }, session);
 }
 

@@ -205,7 +205,7 @@ function broadcastPauseSnapshot(ctx: IServerMatchHostReconnectContext): void {
  * can stand in, units change hands instead (`takeOverUnits`), and a co-op
  * mission never gets here.
  *
- * Per `harden-multiplayer-transport` design D5: a server-authoritative
+ * A server-authoritative
  * match must NOT end via the legacy `reason: 'aborted'` abort path.
  * When the grace timer fires we complete the match cleanly through the
  * normal outcome path — the timed-out player's sides are conceded so the

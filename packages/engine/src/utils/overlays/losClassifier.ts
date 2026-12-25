@@ -43,6 +43,7 @@ export interface LOSClassifierOptions {
 const PARTIAL_COVER_TERRAINS: readonly TerrainType[] = [
   TerrainType.LightWoods,
   TerrainType.HeavyWoods,
+  TerrainType.Jungle,
   TerrainType.Smoke,
 ];
 

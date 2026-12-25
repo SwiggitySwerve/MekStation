@@ -18,9 +18,7 @@ import {
   type IMechTemplate,
 } from './unitTemplates';
 
-// =============================================================================
 // Component Selections Interface
-// =============================================================================
 
 /**
  * All component selections for a unit
@@ -52,9 +50,7 @@ export interface IComponentSelections {
   jumpJetType?: JumpJetType;
 }
 
-// =============================================================================
 // Unit Tab Interface
-// =============================================================================
 
 export interface UnitTemplate extends IMechTemplate {
   readonly jumpMP: number;
@@ -68,6 +64,4 @@ function asMultiUnitTemplate(template: IMechTemplate): UnitTemplate {
 export const UNIT_TEMPLATES: readonly UnitTemplate[] =
   MECH_TEMPLATES.map(asMultiUnitTemplate);
 
-// =============================================================================
 // Store State Interface
-// =============================================================================

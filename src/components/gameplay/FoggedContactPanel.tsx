@@ -72,7 +72,7 @@ export function FoggedContactPanel({
   designation,
   contact,
 }: FoggedContactPanelProps): React.ReactElement {
-  const { lastKnown, seenOnTurn, inSight } = contact;
+  const { lastKnown, seenOnTurn, told, inSight } = contact;
   const words = contactWords(contact);
   return (
     <div className="flex flex-col gap-2 p-3" data-testid="fogged-contact-panel">
@@ -109,7 +109,10 @@ export function FoggedContactPanel({
         <div className="text-xs text-amber-300">No last known position.</div>
       )}
       {seenOnTurn !== undefined && (
-        <ContactRow label="Last Seen" testId="fogged-contact-turn">
+        <ContactRow
+          label={told ? 'Shown by the Game Master' : 'Last Seen'}
+          testId="fogged-contact-turn"
+        >
           Turn {seenOnTurn}
         </ContactRow>
       )}

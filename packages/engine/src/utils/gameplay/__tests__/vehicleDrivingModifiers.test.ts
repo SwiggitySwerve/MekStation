@@ -39,6 +39,10 @@ function driver(
   return { unit, vehicle };
 }
 
+const storm = (): Partial<IUnitGameState> => ({
+  pilotingWeather: { precipitation: 'heavy_rain', wind: 'strong' },
+});
+
 const skidTarget = (
   motionType: GroundMotionType,
   overrides: Partial<IUnitGameState>,
@@ -46,6 +50,7 @@ const skidTarget = (
   forecastPsrTargetNumber(createSkiddingPSR('v1', 0, 0), {
     state: driver(motionType, overrides).unit,
     unit: { id: 'v1', piloting: 5 } as IGameUnit,
+    ground: null,
     optionalRules: undefined,
   });
 
@@ -81,5 +86,25 @@ describe('vehicle driving modifiers', () => {
         pilotingWeather: { precipitation: 'none', wind: 'strong' },
       }),
     ).toBe(target);
+  });
+
+  // Extreme gravity, a landing, a skid's way out and shaking off a swarm all
+  // start from this target (Entity.java:8982-9062).
+  it.each<[GroundMotionType, Partial<IUnitGameState>, number]>([
+    [GroundMotionType.TRACKED, storm(), 6],
+    [GroundMotionType.HOVER, storm(), 8],
+    [GroundMotionType.VTOL, storm(), 8],
+    [GroundMotionType.HOVER, { ...storm(), abilities: ['allweather'] }, 5],
+    [
+      GroundMotionType.TRACKED,
+      {
+        ...storm(),
+        abilities: ['env_specialist'],
+        designatedEnvironment: 'rain',
+      },
+      5,
+    ],
+  ])('rain and a strong wind: %s with %j drives at %i', (motion, state, at) => {
+    expect(drivingTarget(driver(motion, state))).toBe(at);
   });
 });

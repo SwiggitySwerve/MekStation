@@ -18,10 +18,6 @@ import { hasRepresentedActiveEI } from '@/lib/spa/neuralInterface';
 
 import { hasSPA } from './spaModifiers/canonicalize';
 
-// =============================================================================
-// Constants
-// =============================================================================
-
 /** Heat dissipation bonus in extreme cold */
 const EXTREME_COLD_HEAT_BONUS = 2;
 
@@ -54,9 +50,7 @@ export function createEnvironmentalConditions(
   };
 }
 
-// =============================================================================
 // Light Condition Modifiers
-// =============================================================================
 
 /** Light condition to-hit modifiers */
 const LIGHT_MODIFIERS: Readonly<Record<LightCondition, number>> = {
@@ -98,9 +92,7 @@ export function calculateLightModifier(
   };
 }
 
-// =============================================================================
 // Precipitation Modifiers
-// =============================================================================
 
 /**
  * Precipitation to-hit modifiers, MegaMek 48fcb2f64
@@ -140,9 +132,7 @@ export function calculatePrecipitationModifier(
   };
 }
 
-// =============================================================================
 // Fog Modifiers
-// =============================================================================
 
 /**
  * Heavy fog adds 1 to energy weapons only; light fog changes no shot
@@ -162,9 +152,7 @@ export function calculateFogModifier(
   };
 }
 
-// =============================================================================
 // Blowing Sand Modifiers
-// =============================================================================
 
 /**
  * Calculate the MegaMek blowing-sand modifier.
@@ -184,9 +172,7 @@ export function calculateBlowingSandModifier(
   };
 }
 
-// =============================================================================
 // Wind Modifiers
-// =============================================================================
 
 /** Wind to-hit modifiers for missile weapons */
 const WIND_MISSILE_MODIFIERS: Readonly<Record<WindCondition, number>> = {
@@ -230,9 +216,7 @@ function calculateWindBallisticModifier(
   };
 }
 
-// =============================================================================
 // Gravity Effects
-// =============================================================================
 
 /**
  * Walking or jumping MP under gravity: divided by it and rounded, a half going
@@ -275,9 +259,7 @@ export function scaleFallDamage(baseDamage: number, gravity: number): number {
   return Math.max(0, Math.round(baseDamage * gravity));
 }
 
-// =============================================================================
 // Temperature Effects
-// =============================================================================
 
 /**
  * Get heat dissipation modifier from temperature extremes. MegaMek changes
@@ -302,9 +284,7 @@ export function getTemperatureHeatModifier(
   }
 }
 
-// =============================================================================
 // Combined Environmental Modifier Calculation
-// =============================================================================
 
 /**
  * Options for calculating environmental modifiers.

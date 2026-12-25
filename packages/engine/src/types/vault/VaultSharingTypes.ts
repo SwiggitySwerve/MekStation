@@ -6,9 +6,7 @@
 
 import type { ResultType } from '@/types/common/result';
 
-// =============================================================================
 // Permission Types
-// =============================================================================
 
 export type PermissionLevel = 'read' | 'write' | 'admin';
 
@@ -40,9 +38,7 @@ export interface IStoredPermission {
   grantee_name: string | null;
 }
 
-// =============================================================================
 // Share Link Types
-// =============================================================================
 
 export interface IShareLink {
   id: string;

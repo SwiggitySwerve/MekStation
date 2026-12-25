@@ -7,6 +7,7 @@ import * as path from 'node:path';
 type Run = {
   exitCode: number;
   results: Map<string, 'passed' | 'failed'>;
+  explained?: boolean;
 };
 type Keyed = {
   key?: string;
@@ -22,6 +23,9 @@ interface Store {
   touch: (key: string) => void;
   remove: (key: string) => void;
   prune: (days: number) => number;
+}
+interface AnalysisStore {
+  save: () => void;
 }
 interface Report {
   mode: string;
@@ -44,7 +48,13 @@ const lib = require('../jest/cached-tests.js') as {
     env?: Record<string, string | undefined>;
     nodeVersion?: string;
     execOptions?: string[];
+    analyses?: AnalysisStore;
   }) => { keyFor: (file: string) => Keyed };
+  createAnalysisStore: (
+    dir: string,
+    index: Map<string, string>,
+    options?: { fresh?: boolean },
+  ) => AnalysisStore;
   createStore: (dir: string) => Store;
   runCached: (opts: {
     files: string[];
@@ -342,6 +352,16 @@ describe('test result cache key', () => {
       keyOf(root, 'src/t.test.ts', { FEATURE_X: '0', UNRELATED: 'zzz' }).key,
     ).toBe(off);
     expect(keyOf(root, 'src/bare.test.ts').unkeyable).toMatch(/process\.env/);
+  });
+
+  it('does not change with next.config.ts, which reaches no test', () => {
+    const root = makeRepo({
+      ...base,
+      'next.config.ts': 'export default {};\n',
+    });
+    const before = keyOf(root, 'src/a.test.ts').key;
+    write(root, { 'next.config.ts': 'export default { a: 1 };\n' });
+    expect(keyOf(root, 'src/a.test.ts').key).toBe(before);
   });
 
   it('changes when the lockfile or jest config changes', () => {
@@ -1036,6 +1056,153 @@ describe('type-only imports in the key', () => {
   });
 });
 
+describe('saved analyses', () => {
+  const test = 'src/a.test.ts';
+  const repo = {
+    [test]: "import './dep';\n",
+    'src/dep.ts': "import './leaf';\nexport const mode = process.env.MODE;\n",
+    'src/leaf.ts': 'export const leaf = 1;\n',
+    'src/other.ts': 'export const other = 1;\n',
+  };
+
+  /** The key of the test with the analyses saved under .cache, and the saved file. */
+  function keyWithStore(
+    root: string,
+    options: { fresh?: boolean; afterIndex?: () => void } = {},
+  ) {
+    const dir = path.join(root, '.cache');
+    const index = lib.buildFileIndex(root, '.cache/');
+    const analyses = lib.createAnalysisStore(dir, index, options);
+    options.afterIndex?.();
+    const env = { MODE: 'x' };
+    const keyed = lib.createKeyer({ root, index, env, analyses }).keyFor(test);
+    analyses.save();
+    const plain = lib.createKeyer({ root, index, env }).keyFor(test);
+    return { keyed, plain, file: path.join(dir, 'analysis.json') };
+  }
+  /** Make the saved entry of src/dep.ts wrong, so that only a reuse can show it. */
+  function plantWrongEntry(file: string, change: Record<string, unknown> = {}) {
+    const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+    saved.files['src/dep.ts'].info.specs = ['./other'];
+    fs.writeFileSync(file, JSON.stringify({ ...saved, ...change }));
+  }
+
+  it('gives the same key as reading every file, before and after a change', () => {
+    const root = makeRepo(repo);
+    const first = keyWithStore(root);
+    expect(first.keyed).toEqual(first.plain);
+    const second = keyWithStore(root);
+    expect(second.keyed).toEqual(first.keyed);
+    write(root, { 'src/dep.ts': "import './other';\n" });
+    const third = keyWithStore(root);
+    expect(third.keyed).toEqual(third.plain);
+    expect(third.keyed.closure).toContain('src/other.ts');
+  });
+
+  it('reuses an entry only for the same content and the same version of this script', () => {
+    const root = makeRepo(repo);
+    const { file } = keyWithStore(root);
+    plantWrongEntry(file);
+    expect(keyWithStore(root).keyed.closure).toContain('src/other.ts');
+    plantWrongEntry(file, { version: 'older' });
+    expect(keyWithStore(root).keyed.closure).not.toContain('src/other.ts');
+    plantWrongEntry(file);
+    write(root, { 'src/dep.ts': `${repo['src/dep.ts']}// changed\n` });
+    expect(keyWithStore(root).keyed.closure).not.toContain('src/other.ts');
+  });
+
+  it('does not keep the analysis of a file edited after the index was built', () => {
+    const root = makeRepo(repo);
+    keyWithStore(root, {
+      afterIndex: () => write(root, { 'src/dep.ts': '// no import\n' }),
+    });
+    write(root, { 'src/dep.ts': repo['src/dep.ts'] });
+    const { keyed, plain } = keyWithStore(root);
+    expect(keyed).toEqual(plain);
+    expect(keyed.closure).toContain('src/leaf.ts');
+  });
+
+  it('keeps the entries of tracked files, whose digest is a git blob id', () => {
+    const root = makeRepo({ ...repo, '.gitignore': '.cache/\n' });
+    for (const args of [
+      ['init', '-q'],
+      ['add', '-A'],
+    ])
+      execFileSync('git', args, { cwd: root, stdio: 'ignore' });
+    const { file } = keyWithStore(root);
+    plantWrongEntry(file);
+    expect(keyWithStore(root).keyed.closure).toContain('src/other.ts');
+  });
+
+  it('replaces what is saved in a fresh run', () => {
+    const root = makeRepo(repo);
+    const { keyed, file } = keyWithStore(root);
+    plantWrongEntry(file);
+    expect(keyWithStore(root, { fresh: true }).keyed).toEqual(keyed);
+    expect(keyWithStore(root).keyed).toEqual(keyed);
+  });
+
+  it('does not keep the analysis of a symlink, whose digest is not that of its text', () => {
+    const root = makeRepo({
+      [test]: repo[test],
+      'src/target.txt': "import './leaf';\n",
+      'src/leaf.ts': repo['src/leaf.ts'],
+      'src/other.ts': repo['src/other.ts'],
+      '.gitignore': '.cache/\n',
+    });
+    fs.symlinkSync('target.txt', path.join(root, 'src/dep.ts'));
+    for (const args of [
+      ['init', '-q'],
+      ['add', '-A'],
+    ])
+      execFileSync('git', args, { cwd: root, stdio: 'ignore' });
+    const { file } = keyWithStore(root);
+    const saved = JSON.parse(fs.readFileSync(file, 'utf8')).files;
+    expect(Object.keys(saved)).toEqual(
+      expect.arrayContaining([test, 'src/leaf.ts']),
+    );
+    expect(saved).not.toHaveProperty(['src/dep.ts']);
+    write(root, { 'src/target.txt': "import './other';\n" });
+    expect(keyWithStore(root).keyed.closure).toContain('src/other.ts');
+  });
+
+  it('keeps nothing when the parser cannot be loaded', () => {
+    const root = makeRepo({ ...repo, [test]: "void import('./dep');\n" });
+    jest.isolateModules(() => {
+      jest.doMock('@swc/core', () => {
+        throw new Error('no native binding');
+      });
+      const bare = require('../jest/cached-tests.js') as typeof lib;
+      const index = bare.buildFileIndex(root, '.cache/');
+      const dir = path.join(root, '.cache');
+      const analyses = bare.createAnalysisStore(dir, index);
+      bare.createKeyer({ root, index, env: {}, analyses }).keyFor(test);
+      analyses.save();
+      expect(fs.existsSync(path.join(dir, 'analysis.json'))).toBe(false);
+    });
+    jest.dontMock('@swc/core');
+  });
+
+  it('keeps a folder that a test reads, also one added later', () => {
+    const root = makeRepo({
+      [test]:
+        "import * as fs from 'node:fs';\nfs.readFileSync('data1/x.json');\nfs.readFileSync('data2/x.json');\n",
+      'data1/x.json': '1',
+    });
+    keyWithStore(root);
+    expect(keyWithStore(root).keyed.domains).toEqual(['data1/']);
+    write(root, { 'data2/x.json': '2' });
+    expect(keyWithStore(root).keyed.domains).toEqual(['data1/', 'data2/']);
+  });
+
+  it('reads every file when the saved file is damaged', () => {
+    const root = makeRepo(repo);
+    const { keyed, file } = keyWithStore(root);
+    fs.writeFileSync(file, '{"version":');
+    expect(keyWithStore(root).keyed).toEqual(keyed);
+  });
+});
+
 describe('runCached', () => {
   const files = ['src/a.test.ts', 'src/b.test.ts', 'src/c.test.ts'];
   const repo = {
@@ -1053,13 +1220,17 @@ describe('runCached', () => {
     const outcome = new Map<string, 'passed' | 'failed'>();
     // Jest can report every suite as passed and still exit non-zero (obsolete
     // snapshot under --ci, coverage threshold); `forceExit` simulates that.
-    const knobs = { forceExit: null as number | null };
+    const knobs = { forceExit: null as number | null, explained: false };
     const execute = async (run: string[]): Promise<Run> => {
       calls.push(run);
       const results = new Map<string, 'passed' | 'failed'>();
       for (const file of run) results.set(file, outcome.get(file) ?? 'passed');
       const failed = [...results.values()].includes('failed');
-      return { exitCode: knobs.forceExit ?? (failed ? 1 : 0), results };
+      return {
+        exitCode: knobs.forceExit ?? (failed ? 1 : 0),
+        results,
+        explained: knobs.explained,
+      };
     };
     const go = (
       overrides: Partial<{
@@ -1148,6 +1319,18 @@ describe('runCached', () => {
     expect(calls[1]).toEqual(files);
     // the clean run did record them
     expect(await go()).toMatchObject({ hits: 3, executed: 0 });
+  });
+
+  it('keeps the passes of a run that only failed tests explain, but not for main to reuse', async () => {
+    const { calls, outcome, knobs, go } = setup();
+    outcome.set('src/c.test.ts', 'failed');
+    knobs.explained = true;
+    const first = await go();
+    expect(first.exitCode).toBe(1);
+    expect(first.passes).toBeUndefined();
+    outcome.clear();
+    expect(await go()).toMatchObject({ hits: 2, executed: 1, exitCode: 0 });
+    expect(calls[1]).toEqual(['src/c.test.ts']);
   });
 
   it('record mode runs everything even with hits, and keeps recording', async () => {
@@ -1382,6 +1565,25 @@ describe('result stores inside the repo never feed the keys', () => {
     // a real input still moves the key
     write(root, { 'other.txt': 'y' });
     expect(key().key).not.toBe(before.key);
+  });
+});
+
+describe('the Jest transform cache of a CI job', () => {
+  it('is ignored by git and never read for a key', () => {
+    const root = makeRepo({
+      'src/a.test.ts':
+        "import * as fs from 'node:fs';\nfs.readFileSync(process.argv[2]);\n",
+      '.gitignore': fs.readFileSync(
+        path.join(__dirname, '../../.gitignore'),
+        'utf8',
+      ),
+    });
+    execFileSync('git', ['init', '-q'], { cwd: root });
+    const before = lib.buildFileIndex(root);
+    write(root, { '.jest-cache/haste/ab/entry': 'compiled' });
+    const after = lib.buildFileIndex(root);
+    expect(after.has('src/a.test.ts')).toBe(true);
+    expect([...after]).toEqual([...before]);
   });
 });
 

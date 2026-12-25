@@ -940,7 +940,6 @@ test.describe('GM campaign ledger control plane @gm-ledger', () => {
       );
       await expect(page.getByTestId('gm-ledger-preview-btn')).toHaveCount(0);
       await expect(page.getByTestId('gm-ledger-approve-btn')).toHaveCount(0);
-      await expect(page.getByTestId('gm-ledger-manual-btn')).toHaveCount(0);
       await expect(page.getByTestId('gm-ledger-private-log')).toHaveCount(0);
       await expect(
         page

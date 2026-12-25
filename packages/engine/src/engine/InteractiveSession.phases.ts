@@ -203,7 +203,7 @@ export function advanceInteractiveSessionPhase(
       context.grid?.(),
     );
     if (shelled !== session) session = settle(checkAndQueueDamagePSRs(shelled));
-    // Per `add-combat-morale-and-withdrawal`: a withdrawing unit that
+    // A withdrawing unit that
     // moved onto its target edge exits here via `UnitRetreated`.
     session = checkFaultsAtPhaseEnd(
       session,
@@ -227,12 +227,12 @@ export function advanceInteractiveSessionPhase(
       grid: context.grid?.(),
     });
     session = settle(session);
-    // Per `wire-piloting-skill-rolls` § 2: after weapon damage has
+    // After weapon damage has
     // accumulated via the reducer, scan every unit and enqueue a
     // `TwentyPlusPhaseDamage` PSR on any that crossed 20 damage.
     // Resolution deliberately waits for the End phase.
     session = checkAndQueueDamagePSRs(session);
-    // Per `add-combat-morale-and-withdrawal`: weapon-phase destruction
+    // Weapon-phase destruction
     // / vital crits feed the morale pass, which may break a side and
     // trip the Forced Withdrawal check.
     session = checkFaultsAtPhaseEnd(
@@ -246,7 +246,7 @@ export function advanceInteractiveSessionPhase(
   }
 
   if (phase === GamePhase.PhysicalAttack) {
-    // Per `wire-bot-ai-helpers-and-capstone`: resolve any
+    // Resolve any
     // PhysicalAttackDeclared events for the current turn before
     // advancing — without this, declarations made by `runAITurn`
     // would silently expire when the phase rolls over.
@@ -258,7 +258,7 @@ export function advanceInteractiveSessionPhase(
       grid,
     );
     session = settle(struck);
-    // Per `wire-piloting-skill-rolls` § 5: physical-attack damage can
+    // Physical-attack damage can
     // also breach the 20+ threshold. Queue any new damage PSRs before
     // the phase flips so they resolve in the End phase.
     session = checkAndQueueDamagePSRs(session);
@@ -273,14 +273,13 @@ export function advanceInteractiveSessionPhase(
   }
 
   if (phase === GamePhase.Heat) {
-    // Per `wire-heat-generation-and-effects` task 5 (water cooling):
     // `resolveHeatPhase` accepts an optional `getWaterDepth`
     // provider. `IHex.terrain` is a plain `string` here (no
     // structured depth), so we parse the `water:N` convention (used
     // by future water-tagged hexes) and return 0 for any terrain
     // that doesn't match. Existing grids use `'clear'` → bonus 0.
     //
-    // Per `add-sp-combat-determinism` design D7: derive the MaxTech
+    // Derive the MaxTech
     // heat-scale critical-location roller from the same injected
     // stream as every other resolver here. When no roller was
     // injected (roller-less direct constructions), pass `undefined`
@@ -321,7 +320,7 @@ export function advanceInteractiveSessionPhase(
     const blown = resolveDemolition(session, grid);
     applyChangedSessionTerrain(grid, session, blown);
     session = blown;
-    // Per `wire-piloting-skill-rolls` § 7: drain the PSR queue for
+    // Drain the PSR queue for
     // every unit. Failures invoke `applyFall` (→ `UnitFell` +
     // `PilotHit`) and clear the remaining queue on that unit.
     // A session with no injected roller cannot resolve a roll: it throws
@@ -345,7 +344,7 @@ export function advanceInteractiveSessionPhase(
       session,
       context.d6RollerForResolvers() ?? missingDiceRoller,
     );
-    // Per `add-combat-morale-and-withdrawal`: the End-phase morale +
+    // The End-phase morale +
     // forced-withdrawal pass runs before the game-over guard so a
     // forced withdrawal that empties the board is reflected in the
     // victory check this same advance.

@@ -99,7 +99,14 @@ function immediateFall(
   return {
     ...details,
     unitId: unit.id,
-    pilotingTarget: pilotingTargetFor(unit, piloting, psr, optionalRules),
+    pilotingTarget: pilotingTargetFor(
+      unit,
+      piloting,
+      psr,
+      optionalRules,
+      // Falls nobody rolled for (TWGameManager.java:9741, 17060, 17265).
+      null,
+    ),
     d6Roller,
     reason: psr.reason,
     reasonCode: psr.reasonCode,

@@ -12,8 +12,10 @@ import {
   type IHexGrid,
   type IMovementDeclaredPayload,
   type IMovementInterruptedPayload,
+  type IUnitGameState,
 } from '@/types/gameplay';
 
+import { hasIntactHeatDissipatingArmor } from './damage/targetHeat';
 import { isBurning } from './hexFire';
 import { terrainFeaturesAt } from './sessionTerrain';
 
@@ -70,21 +72,27 @@ export function firesEntered(
 
 /**
  * The outside heat of the burning hexes a unit left. A jump leaves only the
- * one it started in.
+ * one it started in. Heat-dissipating armor halves each hex's heat
+ * (MovePathHandler.java:3978-3982); the armor counts as it is when the heat is
+ * taken, not as it was during the move.
  */
 export function fireCrossingHeat(
   turnEvents: readonly IGameEvent[],
-  unitId: string,
+  unit: Pick<
+    IUnitGameState,
+    'id' | 'armor' | 'armorTypeByLocation' | 'combatState'
+  >,
   board: IHexGrid | undefined,
 ): number {
+  const perHex = LEAVING_FIRE / (hasIntactHeatDissipatingArmor(unit) ? 2 : 1);
   // A hex a shot lit this turn did not burn yet when the unit moved.
   const burnedThen = (hex: IHexCoordinate) =>
     burnsAt(board)(hex) &&
     !terrainFeaturesAt(board, hex).some(({ justLit }) => justLit);
-  return movesOf(turnEvents, unitId).reduce(
+  return movesOf(turnEvents, unit.id).reduce(
     (total, { path, jumped }) =>
       total +
-      LEAVING_FIRE *
+      perHex *
         path.slice(0, jumped ? 1 : -1).filter(burnedThen).length *
         Number(path.length > 1),
     0,

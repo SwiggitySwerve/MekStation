@@ -2,7 +2,7 @@
  * HostMigration — promote a surviving human seat to `hostPlayerId` when
  * the player holding host privilege loses their connection.
  *
- * Per `harden-multiplayer-transport` design D4: in the
+ * In the
  * server-authoritative model the authoritative `InteractiveSession`
  * lives on the *server*, not on the host's client. The "host" is just
  * the player holding `hostPlayerId` for privileged operations (close
@@ -11,7 +11,7 @@
  * therefore not a state-transfer problem, it is a *privilege
  * reassignment* problem.
  *
- * Algorithm (design D4 + the risk-mitigation in the Risks section):
+ * Algorithm:
  *   1. Only act when the dropped player actually held `hostPlayerId`.
  *   2. Pick the longest-connected surviving human seat — the seat
  *      whose occupying player still has at least one attached socket,
@@ -19,10 +19,10 @@
  *   3. Persist the new `hostPlayerId` via `updateMatchMeta` and
  *      broadcast `HostMigrated` to every connected client.
  *   4. If NO human seat survives, do nothing — the match falls through
- *      to the grace path (design D5) and completes cleanly on grace
+ *      to the grace path and completes cleanly on grace
  *      expiry. The caller runs the grace path independently.
  *
- * Open-Question resolution (design "Open Questions"): a migrated
+ * A migrated
  * `hostPlayerId` STAYS migrated for the rest of the match even if the
  * original host reconnects — promoting back would cause a privilege
  * ping-pong. Reconnect simply re-streams events; it never re-abducts
@@ -128,7 +128,7 @@ export async function migrateHostIfNeeded(
     ctx.connectedSince(),
   );
   if (!successor) {
-    // No surviving human seat — the grace path (design D5) handles it.
+    // No surviving human seat — the grace path handles it.
     return { migrated: false };
   }
 

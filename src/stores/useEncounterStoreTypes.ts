@@ -6,7 +6,6 @@ import type {
   IUpdateEncounterInput,
   EncounterStatus,
 } from '@/types/encounter';
-import type { IGameSession } from '@/types/gameplay';
 
 // =============================================================================
 // API Response Types
@@ -32,22 +31,10 @@ export interface EncounterResponse {
   error?: string;
 }
 
-export interface LaunchResponse {
-  success: boolean;
-  gameSessionId?: string;
-  error?: string;
-}
-
 export interface SeedSamplesResponse {
   success: boolean;
   ids?: readonly string[];
   error?: string;
-}
-
-export interface LaunchEncounterOptions {
-  readonly campaignId?: string | null;
-  readonly contractId?: string | null;
-  readonly scenarioId?: string | null;
 }
 
 export interface ValidationResponse {
@@ -131,12 +118,6 @@ export interface EncounterStoreActions {
   seedSampleEncounters: () => Promise<readonly string[] | null>;
   /** Validate an encounter */
   validateEncounter: (id: string) => Promise<IEncounterValidationResult | null>;
-  /** Launch an encounter — returns gameSessionId on success, null on failure */
-  launchEncounter: (
-    id: string,
-    options?: LaunchEncounterOptions,
-  ) => Promise<string | null>;
-  linkSession: (session: IGameSession) => Promise<boolean>;
   /** Clone an encounter */
   cloneEncounter: (id: string, newName: string) => Promise<string | null>;
   /** Set status filter */

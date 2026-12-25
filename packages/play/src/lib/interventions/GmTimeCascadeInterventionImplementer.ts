@@ -96,7 +96,7 @@ export function createGmTimeCascadeInterventionImplementer(
           projectedEffects: [projected.effect],
         },
         projectedEvents: [projected.effect],
-        conflicts: projected.conflicts,
+        conflicts: [],
       };
     },
     apply(record, state): IGmTimeCascadeInterventionState {

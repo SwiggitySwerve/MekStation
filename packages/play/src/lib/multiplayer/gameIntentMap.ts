@@ -1,7 +1,7 @@
 /**
  * Game Intent Mapping — `IGameIntent` → server `IIntentPayload`.
  *
- * Per `complete-multiplayer-game-surface` D3: a player's tactical-map
+ * A player's tactical-map
  * action is encoded as an `IGameIntent` (the `multiplayer-sync` contract
  * — abstract `type` + `payload`) and forwarded to the server as an
  * `Intent` envelope. The server's wire protocol (`IIntentPayload` in
@@ -57,9 +57,7 @@ import {
 } from '@/utils/gameplay/physicalAttacks/types';
 import { isSupportedPhysicalAttackType } from '@/utils/gameplay/physicalAttacks/types';
 
-// =============================================================================
 // Action payload shapes
-// =============================================================================
 
 /**
  * Movement-declaration payload carried by a `declareMovement`
@@ -188,9 +186,7 @@ export interface IEjectPayload {
 
 export type WithdrawalEdge = 'north' | 'south' | 'east' | 'west';
 
-// =============================================================================
 // Intent constructors
-// =============================================================================
 
 /**
  * Build a typed `IGameIntent` for a tactical-map action. `authorPeerId`
@@ -368,9 +364,7 @@ export function gmCorrectionIntent(
   return { type: 'gmCorrection', payload, authorPeerId };
 }
 
-// =============================================================================
 // Server-wire translation
-// =============================================================================
 
 /**
  * Translate an `IGameIntent` into the server's `IIntentPayload` wire

@@ -5,6 +5,8 @@
  * query methods, scenario management, and persistence coverage.
  */
 
+import type { IScenario } from '@/types/campaign/Scenario';
+
 import { MissionStatus } from '@/types/campaign/enums';
 import { ScenarioStatus } from '@/types/campaign/enums/ScenarioStatus';
 import {
@@ -14,7 +16,6 @@ import {
   createContract,
 } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
-import { IScenario, createScenario } from '@/types/campaign/Scenario';
 
 import { createMissionsStore } from '../useMissionsStore';
 
@@ -69,13 +70,20 @@ const createTestScenario = (overrides?: {
   status?: ScenarioStatus;
   terrainType?: string;
 }): IScenario => {
-  return createScenario({
+  const now = new Date().toISOString();
+  return {
     id: overrides?.id ?? `scenario-${Date.now()}-${scenarioIdCounter++}`,
     name: overrides?.name ?? 'Test Scenario',
     missionId: overrides?.missionId ?? 'mission-1',
-    status: overrides?.status,
-    terrainType: overrides?.terrainType,
-  });
+    status: overrides?.status ?? ScenarioStatus.PENDING,
+    deployedForceIds: [],
+    objectives: [],
+    terrainType: overrides?.terrainType ?? 'Plains',
+    mapSize: { width: 30, height: 20 },
+    opponentForceDescription: 'Unknown forces',
+    createdAt: now,
+    updatedAt: now,
+  };
 };
 
 // =============================================================================

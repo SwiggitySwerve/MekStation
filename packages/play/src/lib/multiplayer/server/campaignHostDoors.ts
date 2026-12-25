@@ -1,5 +1,5 @@
 /**
- * The door surface a multi-door campaign batch drives (finding #78).
+ * The door surface a multi-door campaign batch drives.
  *
  * A post-battle reconcile is three host doors - funds, salvage, roster -
  * that describe ONE battle. Walked through the host's public doors they

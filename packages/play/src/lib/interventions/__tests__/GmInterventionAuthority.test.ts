@@ -61,7 +61,6 @@ const makeRecord = (
     reason: 'Secret scenario correction.',
     defaultOutcome: 'The unit would have been destroyed.',
     hiddenNotes: 'Hidden reinforcements stay unrevealed.',
-    manualTakeoverNotes: 'GM manually chose the least disruptive repair.',
   },
   publicEffect: {
     summary: 'Atlas armor state corrected.',
@@ -209,6 +208,5 @@ describe('GM intervention authority and redaction', () => {
     expect(playerJson).not.toContain('Secret scenario correction');
     expect(playerJson).not.toContain('unit would have been destroyed');
     expect(playerJson).not.toContain('Hidden reinforcements');
-    expect(playerJson).not.toContain('manual');
   });
 });

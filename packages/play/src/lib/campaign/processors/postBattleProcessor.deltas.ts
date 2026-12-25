@@ -188,9 +188,8 @@ export function applyOutcomeDeltas({
     // Opposing units stay in the report and the salvage. Their pilots are not
     // on the roster, and one who is must not be credited for the other side.
     if (delta.side !== GameSide.Player) continue;
-    // Design D9 (`add-campaign-fast-forward-api`, `campaign-combat-loop`
-    // ADDED requirement "Engine-Derived Outcome Pilot Attribution"):
-    // prefer the delta's pilot linkage (the session unit's vault
+    // `campaign-combat-loop` requirement "Engine-Derived Outcome Pilot
+    // Attribution": prefer the delta's pilot linkage (the session unit's vault
     // `pilotRef`) over the session-scoped `unitId` when resolving roster
     // entries and vault pilots — `unitId` is a composite
     // (`${side}-${slot}-${unitRef}`) and was never actually a pilot id;

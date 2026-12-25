@@ -242,3 +242,24 @@ describe('battle armor rounds', () => {
     expect(offered().find((i) => i.id === id)?.weight).toBeCloseTo(tons, 5);
   });
 });
+
+// UnitUtil.canUseAmmo and AmmoType.canAeroUse (48fcb2f64): a fighter takes no
+// inferno or magnetic pulse iATM round and no special Narc pod.
+it.each([
+  ['clan-ammo-iatm-6-iiw', false],
+  ['clan-ammo-iatm-6-he', true],
+  ['inarc-ecm-pods', false],
+])('offers %s to a BattleMech; to a fighter: %s', (id, toFighters) => {
+  expect(offeredTo(id, true)).toContain(BATTLEMECH);
+  expect(offeredTo(id, true).includes(AEROSPACE)).toBe(toFighters);
+});
+
+it('offers a coolant pod to Mechs and fighters, and one Narc pod record', () => {
+  expect(offeredTo('coolant-pod-registry', true)).toEqual([
+    BATTLEMECH,
+    AEROSPACE,
+    CONVENTIONAL_FIGHTER,
+  ]);
+  expect(offeredTo('narc-pods', true)).toEqual([]);
+  expect(offeredTo('narc-ammo', true)).toContain(BATTLEMECH);
+});

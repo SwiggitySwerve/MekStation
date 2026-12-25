@@ -130,7 +130,7 @@ export interface IServerMatchHostIntentContext extends IServerMatchHostCaptureCo
   readonly pauseRefusal?: string;
   readonly sendRefusal: (message: IServerMessage) => void;
   readonly broadcastEvent: (message: IEventMessage) => Promise<void>;
-  /** Undelivered-only broadcast for the outbox resume pass (7.1); optional for test contexts, production always supplies it. */
+  /** Undelivered-only broadcast for the outbox resume pass; optional for test contexts, production always supplies it. */
   readonly broadcastUndeliveredEvent?: (
     message: IEventMessage,
   ) => Promise<void>;
@@ -145,19 +145,19 @@ export interface IServerMatchHostIntentContext extends IServerMatchHostCaptureCo
    */
   readonly viewerResolver: AuthorizedViewerResolver;
   /**
-   * harden-multiplayer-transport (M2) — per-connection token-bucket
-   * rate limiter (design D6). Heartbeats and replay traffic never
+   * Per-connection token-bucket
+   * rate limiter. Heartbeats and replay traffic never
    * reach `handleIntent`, so routing every intent through this limiter
    * exempts them automatically.
    */
   readonly rateLimiter: IntentRateLimiter;
   /**
-   * harden-multiplayer-transport (M2) — per-match accepted-intent-id
-   * set for replay-attack detection (design D7).
+   * Per-match accepted-intent-id
+   * set for replay-attack detection.
    */
   readonly acceptedIntents: AcceptedIntentTracker;
   /**
-   * Append-once rejection-audit sink (umbrella 18.2). Optional because a
+   * Append-once rejection-audit sink. Optional because a
    * host without a durable database - a browser session, a unit-test
    * harness - must still be able to refuse a command; absent means the
    * refusal simply goes unrecorded, never that it is withheld.
@@ -202,7 +202,7 @@ function phaseAlreadyEnded(
  * Apply an intent.
  *
  * `connectionKey` identifies the inbound socket so the per-connection
- * rate limiter (design D6) can debit the right bucket. The WebSocket
+ * rate limiter can debit the right bucket. The WebSocket
  * upgrade handler passes the per-socket identity; tests pass any
  * stable string. When omitted (legacy callers) a shared `'default'`
  * bucket is used — still bounded, just not per-connection.
@@ -251,7 +251,7 @@ export async function handleIntent(
   );
   if (principalMismatch) return principalMismatch;
 
-  // M3 (add-matchmaking-and-spectator) design D5 — a spectator can
+  // A spectator can
   // never produce an `Intent`. The spectator surface renders no intent
   // controls, but the server independently rejects ANY intent from a
   // `kind: 'spectator'` seat — engine-mutating intents AND lobby
@@ -761,7 +761,7 @@ function otherSideCanAnswer(
 }
 
 /**
- * M3 design D5 — reject an intent that originates from a
+ * Reject an intent that originates from a
  * `kind: 'spectator'` seat, except that a game master may reveal a unit.
  * Returns the broadcast `Error` list when the
  * envelope's `playerId` occupies a spectator seat, or `null` when the

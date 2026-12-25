@@ -15,9 +15,7 @@ import {
 
 import { SCENARIO_TYPE_ROLL_OFFSET, type RandomFn } from './battleChance';
 
-// =============================================================================
 // Interface Definition
-// =============================================================================
 
 /**
  * Result of scenario type selection.
@@ -38,9 +36,7 @@ export interface IScenarioTypeResult {
   readonly isAttacker: boolean;
 }
 
-// =============================================================================
 // Maneuver Scenario Table (d40)
-// =============================================================================
 
 /**
  * Select scenario type for Maneuver combat role.
@@ -112,9 +108,7 @@ export function selectManeuverScenario(roll: number): IScenarioTypeResult {
   });
 }
 
-// =============================================================================
 // Patrol Scenario Table (d60)
-// =============================================================================
 
 /**
  * Select scenario type for Patrol combat role.
@@ -186,9 +180,7 @@ export function selectPatrolScenario(roll: number): IScenarioTypeResult {
   });
 }
 
-// =============================================================================
 // Frontline Scenario Table (d20)
-// =============================================================================
 
 /**
  * Select scenario type for Frontline combat role.
@@ -249,9 +241,7 @@ export function selectFrontlineScenario(roll: number): IScenarioTypeResult {
   });
 }
 
-// =============================================================================
 // Training/Cadre Scenario Table (d10)
-// =============================================================================
 
 /**
  * Select scenario type for Training/Cadre combat roles.
@@ -319,9 +309,7 @@ export function selectTrainingScenario(roll: number): IScenarioTypeResult {
   });
 }
 
-// =============================================================================
 // Scenario Type Dispatcher
-// =============================================================================
 
 /**
  * Select scenario type based on combat role.

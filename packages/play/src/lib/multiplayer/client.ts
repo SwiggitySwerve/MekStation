@@ -1,12 +1,11 @@
 /**
  * Multiplayer client wrapper.
  *
- * Framework-agnostic connect-and-listen API around a WebSocket. Wave 5
- * builds the React hook on top of this; Wave 1 only exposes the raw
- * `IMultiplayerClient`. Browser WebSocket and Node `ws.WebSocket` both
- * satisfy the structural `IClientWebSocket` shape used here, so the
- * client works in tests (mock socket), Node (e.g., load test), and the
- * browser without conditional code paths.
+ * Framework-agnostic connect-and-listen API around a WebSocket. Browser
+ * WebSocket and Node `ws.WebSocket` both satisfy the structural
+ * `IClientWebSocket` shape used here, so the client works in tests (mock
+ * socket), Node (e.g., load test), and the browser without conditional
+ * code paths.
  *
  * Behaviour summary:
  *   - On connect, sends `SessionJoin` immediately.
@@ -51,10 +50,6 @@ import { credentialExpired } from './credentialExpiry';
 import { createReconnector, type IReconnector } from './reconnector';
 import { startSilenceDeadline } from './silenceDeadline';
 import { credentialProtocols } from './socketCredentialProtocol';
-
-// =============================================================================
-// Public API
-// =============================================================================
 
 /**
  * Events the client emits to consumers. `event` carries the raw engine
@@ -136,9 +131,7 @@ export interface IConnectOptions {
   reconnect?: boolean;
 }
 
-// =============================================================================
 // Internal state
-// =============================================================================
 
 interface IClientState {
   socket: IClientWebSocket | null;
@@ -555,7 +548,7 @@ const SERVER_MESSAGE_HANDLERS: Record<
   CampaignProposal: forwardFrame,
   CampaignDecision: forwardFrame,
   CampaignParticipation: forwardFrame,
-  // Grant-channel frames (task 3.3): emit as events so a replica client
+  // Grant-channel frames: emit as events so a replica client
   // can apply via applyCampaignGrantDelivery. No room-code lastSeq.
   CampaignGrantDelivery: forwardFrame,
   CampaignGrantRebaseline: forwardFrame,
@@ -735,15 +728,13 @@ interface IClientRuntime {
   readonly state: IClientState;
 }
 
-// =============================================================================
 // Connect
-// =============================================================================
 
 /**
- * Auth blob accepted by `connect`. Wave 2 prefers a structured
- * `IPlayerToken` (signed Ed25519 bearer); a raw `string` is still
- * accepted for backward compatibility with Wave 1 fixtures and unit
- * tests that don't want to mint a real signature.
+ * Auth blob accepted by `connect`. A structured `IPlayerToken` (signed
+ * Ed25519 bearer) is preferred; a raw `string` is still accepted for
+ * backward compatibility with older fixtures and unit tests that don't
+ * want to mint a real signature.
  */
 export type IClientAuth =
   | { playerId: string; token: IPlayerToken }
@@ -888,9 +879,9 @@ function openSocket(runtime: IClientRuntime): void {
     // `SessionJoin` below has already asked about.
     //
     // `deliveryResumeCursor` survives, and that is the whole point of
-    // it. The server does NOT renumber a reconnecting viewer's stream
-    // (`ViewerDeliveryCursors.forget` is teardown-only), so the record
-    // this cursor indexes into is still there to resume against.
+    // it. The server does not renumber a viewer's stream because they
+    // reconnect, so the record this cursor indexes into is still there
+    // to resume against; given another stream, they get it whole.
     // Clearing it would make every reconnect quote no delivery cursor
     // at all and the server would fall back to `lastSeq` - the
     // authority high-water this change exists to stop resuming from -
@@ -1557,19 +1548,16 @@ function stopHeartbeat(runtime: IClientRuntime): void {
 /**
  * Mint the identity the server dedupes on.
  *
- * `Protocol.ts` states that the M2 client always stamps an `intentId`,
- * and until now this function did not: every intent went out unstamped.
- * That is not a cosmetic omission, because the field is optional for
- * pre-M2 clients and the server SKIPS the duplicate check when it is
- * absent — so an unstamped intent is exempt from replay protection, and
- * a replayed envelope could re-trigger a movement or attack, which is
- * the exact thing design D7 exists to prevent.
+ * The field is optional for older clients and the server SKIPS the
+ * duplicate check when it is absent — so an unstamped intent is exempt
+ * from replay protection, and a replayed envelope could re-trigger a
+ * movement or attack.
  *
  * Minted per send rather than per payload: two deliberate identical
  * commands are two commands, and giving them one id would have the
  * server refuse the second as a replay. Reusing an id across a RETRY of
- * the same attempt is the opposite case and is task 5.2, which will
- * hold onto this value rather than mint a new one.
+ * the same attempt is the opposite case: `resendPendingIntents` sends the
+ * held envelope again with its original id.
  */
 function mintIntentId(): string {
   if (
@@ -1699,9 +1687,7 @@ function closeClient(runtime: IClientRuntime): void {
   }
 }
 
-// =============================================================================
 // Default factory
-// =============================================================================
 
 /**
  * Resolve the global WebSocket constructor lazily. Browser code paths

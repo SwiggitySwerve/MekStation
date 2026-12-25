@@ -77,7 +77,7 @@ export interface IContractTypeDefinition {
   /** Typical contract duration in months */
   readonly durationMonths: number;
 
-  /** Operational tempo range (pay multiplier) */
+  /** Operational tempo range (pay multiplier); not connected, no pay uses it. */
   readonly opsTempo: {
     readonly min: number;
     readonly max: number;
@@ -98,9 +98,7 @@ export const CONTRACT_TYPE_DEFINITIONS: Record<
   AtBContractType,
   IContractTypeDefinition
 > = {
-  // =========================================================================
   // Garrison Group (5 types)
-  // =========================================================================
 
   [AtBContractType.GARRISON_DUTY]: {
     name: 'Garrison Duty',
@@ -142,9 +140,7 @@ export const CONTRACT_TYPE_DEFINITIONS: Record<
     opsTempo: { min: 1.3, max: 1.3 },
   },
 
-  // =========================================================================
   // Raid Group (6 types)
-  // =========================================================================
 
   [AtBContractType.DIVERSIONARY_RAID]: {
     name: 'Diversionary Raid',
@@ -194,9 +190,7 @@ export const CONTRACT_TYPE_DEFINITIONS: Record<
     opsTempo: { min: 1.6, max: 1.6 },
   },
 
-  // =========================================================================
   // Guerrilla Group (4 types)
-  // =========================================================================
 
   [AtBContractType.GUERRILLA_WARFARE]: {
     name: 'Guerrilla Warfare',
@@ -230,9 +224,7 @@ export const CONTRACT_TYPE_DEFINITIONS: Record<
     opsTempo: { min: 1.9, max: 1.9 },
   },
 
-  // =========================================================================
   // Special Group (4 types)
-  // =========================================================================
 
   [AtBContractType.PLANETARY_ASSAULT]: {
     name: 'Planetary Assault',

@@ -8,7 +8,7 @@ const digest = (column: string): string =>
   `length(${column}) = 64 AND ${column} NOT GLOB '*[^0-9a-f]*'`;
 
 /**
- * Append-once action-audit provenance (authority-audit PR 4, design D3).
+ * Append-once action-audit provenance.
  *
  * ADDITIVE ONLY: one new table, no foreign keys into journal or
  * checkpoint tables, and no column/trigger changes on them. Audit never
@@ -28,7 +28,7 @@ const digest = (column: string): string =>
  * Failure rows cannot carry a committed range or a published receipt.
  *
  * Safe reason codes are a closed id-free set. Private free-text reasons
- * belong in PR 5's separate storage class (design D4), not this table.
+ * belong in the separate private-record storage class, not this table.
  *
  * This seam is the table plus repository plus proofs. Live intent/command
  * wiring is owned by later PRs.

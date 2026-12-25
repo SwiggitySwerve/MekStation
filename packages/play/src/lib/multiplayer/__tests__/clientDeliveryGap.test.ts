@@ -371,10 +371,9 @@ describe('client delivery cursor across a reconnect', () => {
   });
 
   it('quotes the cursor from before a hole the socket died on', () => {
-    // The server does NOT renumber a reconnecting viewer's stream -
-    // `ViewerDeliveryCursors.forget` is teardown-only and has no
-    // production caller - so the pre-drop cursor still indexes the
-    // record the server will resume against. Dropping it on reconnect
+    // The server does not renumber a viewer's stream because they
+    // reconnect, so the pre-drop cursor still indexes the record the
+    // server will resume against. Dropping it on reconnect
     // would send a `SessionJoin` carrying no delivery cursor at all,
     // the server would fall back to `lastSeq`, and the hole that was
     // open when the socket died would become permanently unaskable:

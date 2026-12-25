@@ -17,12 +17,9 @@ import { TurretType } from '@/types/unit/VehicleInterfaces';
 /**
  * Compute the chin-turret pivot to-hit penalty for a vehicle weapon attack.
  *
- * Per `add-vehicle-combat-behavior` task 9.3 (deferred without pickup) and
- * the Tier 5 audit decision **D2** (IMPLEMENT, not de-scope), a ground
- * vehicle that pivots its chin turret during the current turn incurs a
- * +1 to-hit modifier on every weapon attack from that turret in the same
- * turn. The 360° chin-turret arc shipped in the parent change; only the
- * pivot-penalty modifier was missing.
+ * A ground vehicle that pivots its chin turret during the current turn
+ * incurs a +1 to-hit modifier on every weapon attack from that turret in
+ * the same turn.
  *
  * Returns `null` when no penalty applies (so callers can spread-or-omit
  * cleanly into the modifier accumulator). Returns a +1 modifier with

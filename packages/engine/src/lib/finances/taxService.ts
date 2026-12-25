@@ -40,9 +40,7 @@ import { Money } from '@/types/campaign/Money';
 
 import { calculateTotalMonthlySalary } from './salaryService';
 
-// =============================================================================
 // Food and Housing Costs
-// =============================================================================
 
 /**
  * Food and housing cost tiers per person per month
@@ -59,9 +57,7 @@ export const FOOD_AND_HOUSING_COSTS = {
   prisoner: 348,
 } as const;
 
-// =============================================================================
 // Tax Calculation
-// =============================================================================
 
 /**
  * Calculates the tax still due on the campaign's profits.

@@ -15,10 +15,6 @@ import { logger } from '@/utils/logger';
 import { getCanonicalUnitService } from './CanonicalUnitService';
 import { customUnitApiService } from './CustomUnitApiService';
 
-// =============================================================================
-// Types
-// =============================================================================
-
 /**
  * Result of name validation
  */
@@ -44,10 +40,6 @@ export interface IUnitNameComponents {
   chassis: string;
   variant: string;
 }
-
-// =============================================================================
-// Implementation
-// =============================================================================
 
 class UnitNameValidatorService {
   /**
@@ -235,8 +227,6 @@ class UnitNameValidatorService {
   }
 }
 
-// =============================================================================
 // Singleton Export
-// =============================================================================
 
 export const unitNameValidator = new UnitNameValidatorService();
