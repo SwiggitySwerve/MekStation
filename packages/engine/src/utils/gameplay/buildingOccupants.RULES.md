@@ -91,7 +91,8 @@ through (`shelterAbsorption`), with ATM salvos in groups of five; the computer
 does not weigh it when it moves, and neither does Princess
 (`BasicPathRanker.java:595-600`). In every kind of battle the computer shoots at
 the building instead when that costs the infantry inside more than its best
-volley costs anyone (`aiShelterFire.ts`, `Princess.java:3952-3975`). It turns its torso, turrets,
+volley costs anyone (`aiShelterFire.ts`, `Princess.java:3952-3975`). Next door a
+'Mech also strikes it ([hexTarget.RULES.md](hexTarget.RULES.md)). It turns its torso, turrets,
 arms and directional mounts for that shot as for any other
 (`FireControl.java:3085-3155`). It does not count a collapse; MegaMek's
 Princess does not either.

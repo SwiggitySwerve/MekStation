@@ -210,6 +210,44 @@ describe('after a confirmed save', () => {
     store().setState({ dayAdvanceInFlight: false });
     expectEverythingKept();
   });
+
+  const elsewhere: PutAnswer = (sent) =>
+    conflict({ ...sent, body: { ...sent.body, name: 'Elsewhere' } });
+  it.each<[string, string, PutAnswer]>([
+    ['is still on its way', 'saving', () => new Promise(() => {})],
+    ['failed', 'error', () => answer(500, {})],
+    ['met another version', 'conflict', elsewhere],
+  ])(
+    'keeps everything when a second save %s as that day ends',
+    async (_what, saveState, reply) => {
+      await openOldCampaign();
+      store().setState({ dayAdvanceInFlight: true });
+      await persistence().saveCampaign();
+      answerPut = reply;
+      void persistence().saveCampaign();
+      await jest.advanceTimersByTimeAsync(0);
+      expect(persistence()).toMatchObject({ dirty: false, saveState });
+
+      store().setState({ dayAdvanceInFlight: false });
+      expectEverythingKept();
+    },
+  );
+
+  it('keeps everything when the page has read a newer version by then', async () => {
+    const id = await openOldCampaign();
+    store().setState({ dayAdvanceInFlight: true });
+    await persistence().saveCampaign();
+    row = { ...row!, version: row!.version + 1 };
+    await persistence().loadCampaign(id);
+    expect(persistence()).toMatchObject({
+      dirty: false,
+      saveState: 'saved',
+      baseVersion: row.version,
+    });
+
+    store().setState({ dayAdvanceInFlight: false });
+    expectEverythingKept();
+  });
 });
 
 describe('without a confirmed save of what the page holds', () => {

@@ -22,6 +22,7 @@ import {
   type IGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { type IHexGrid } from '@/types/gameplay/HexGridInterfaces';
+import { weaponsAboard } from '@/utils/gameplay/aerospace/podWeapons';
 import { resolveSwarmsAfterMovement } from '@/utils/gameplay/battlearmor/swarmAfterMove';
 import { ALL_GAME_SIDES, lastSideStanding } from '@/utils/gameplay/battleSides';
 import { collapseBuildings } from '@/utils/gameplay/buildingCollapse';
@@ -196,7 +197,7 @@ export class GameEngine {
     }
     const grid = copySessionGrid(this.grid);
     const {
-      weaponsByUnit,
+      weaponsByUnit: builtWeapons,
       movementByUnit,
       gunneryByUnit,
       pilotingByUnit,
@@ -250,6 +251,11 @@ export class GameEngine {
       withHullBreaches(next, session.events.length, d6Roller);
 
     for (let turn = 0; turn < autoResolveTurnLimit; turn++) {
+      // Ask again after movement once the computer takes off or lands.
+      const weaponsByUnit = weaponsAboard(
+        builtWeapons,
+        session.currentState.units,
+      );
       session = rollInitiative(session, undefined, d6Roller);
       session = advancePhase(session);
       session = rollSessionStuckRecovery(session, grid, d6Roller);

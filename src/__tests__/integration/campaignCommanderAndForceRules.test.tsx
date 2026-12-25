@@ -31,6 +31,7 @@ import {
   resetCampaignStore,
   useCampaignStore as campaignStore,
 } from '@/stores/campaign/useCampaignStore';
+import { usePilotStore } from '@/stores/usePilotStore';
 import { activeAutoAwardConfig } from '@/types/campaign/awards/autoAwardTypes';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignType } from '@/types/campaign/CampaignType';
@@ -107,6 +108,7 @@ beforeEach(() => {
   useCampaignPersistenceStore.getState().reset();
   resetCampaignStore();
   useCampaignRosterStore.getState().reset();
+  usePilotStore.setState({ vaultLoaded: true });
   const id = campaignStore().getState().createCampaign('Rules', 'mercenary');
   useCampaignRosterStore.getState().initRoster(id);
 });
