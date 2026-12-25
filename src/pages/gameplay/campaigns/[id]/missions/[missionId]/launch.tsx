@@ -208,6 +208,14 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
     [campaign, localPick, localPlayerId, others, readiness.allChosen],
   );
 
+  const changeGround = useCallback(
+    (next: MissionGround | null) => {
+      setGround(next);
+      saveMissionGround(groundKey, next);
+    },
+    [groundKey],
+  );
+
   const handleLaunch = useCallback(async () => {
     await launchMissionFromPage({
       campaign,
@@ -223,6 +231,8 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
       setIsLaunching,
       setLaunchError,
       store,
+      // A contract's next battle can have the same link, and its own ground.
+      onLaunched: () => changeGround(null),
     });
   }, [
     campaign,
@@ -233,6 +243,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
     missionKey,
     battleKey,
     ground,
+    changeGround,
     readinessProjection,
     router,
     store,
@@ -271,8 +282,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
       ground={ground}
       onGroundChange={(next) => {
         setLaunchError(null);
-        setGround(next);
-        saveMissionGround(groundKey, next);
+        changeGround(next);
       }}
       hostGround={records.find((record) => record.role === 'host')?.ground}
       breadcrumbs={shell.breadcrumbs}

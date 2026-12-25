@@ -34,6 +34,18 @@ describe('the ground kept for a co-op battle', () => {
     },
   );
 
+  it('does not fall back to an older choice when the new one does not fit', () => {
+    saveMissionGround(battle, { terrain: TerrainPreset.HeavyWoods });
+    const full = jest
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(() => {
+        throw new DOMException('full', 'QuotaExceededError');
+      });
+    saveMissionGround(battle, { board });
+    full.mockRestore();
+    expect(readMissionGround(battle)).toBeNull();
+  });
+
   it('is nothing when the stored text cannot be used', () => {
     saveMissionGround(battle, { board: { ...board, name: '' } });
     expect(readMissionGround(battle)).toBeNull();

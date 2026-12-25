@@ -593,8 +593,9 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
         forceId: 'force-guest',
       });
 
-      await act(async () => {
-        render(<CoopMissionLaunchPage />);
+      const page = await act(async () => render(<CoopMissionLaunchPage />));
+      fireEvent.change(screen.getByLabelText('Terrain'), {
+        target: { value: 'heavy_woods' },
       });
 
       await act(async () => {
@@ -639,6 +640,13 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
       expect(mockRouterPush).toHaveBeenCalledWith(
         '/gameplay/encounters/encounter-coop-1?campaignId=campaign-coop-1&missionId=mission-alpha',
       );
+
+      // The contract's next battle, by the same link, has its own ground.
+      page.unmount();
+      await act(async () => {
+        render(<CoopMissionLaunchPage />);
+      });
+      expect(screen.getByLabelText('Terrain')).toHaveValue('');
     },
   );
 

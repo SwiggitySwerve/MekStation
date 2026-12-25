@@ -73,6 +73,8 @@ export interface ILaunchMissionInput {
   readonly store: CampaignPageStore;
   readonly setLaunchError: (error: string | null) => void;
   readonly setIsLaunching: (isLaunching: boolean) => void;
+  /** Co-op: the battle is on the server and the host is on their way to it. */
+  readonly onLaunched?: () => void;
 }
 
 export interface ICoopLaunchMissionInput extends ILaunchMissionInput {
@@ -278,7 +280,10 @@ async function launchCoopMissionFromPage(
     if (outcome.error instanceof CoopMissionLaunchRefusal) {
       setLaunchError(coopMissionFailureText(outcome.error.message));
     } else surfacePageLaunchFailure(outcome.error, setLaunchError);
-  } else if (outcome.kind === 'complete') setLaunchError(null);
+  } else if (outcome.kind === 'complete') {
+    setLaunchError(null);
+    input.onLaunched?.();
+  }
 }
 
 async function launchSinglePlayerMissionFromPage({
