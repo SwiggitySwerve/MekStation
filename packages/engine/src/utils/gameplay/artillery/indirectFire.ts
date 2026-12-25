@@ -161,7 +161,8 @@ const total = (modifiers: readonly IToHitModifier[]): ITargetNumber => ({
 /**
  * The number when the gun fires: gunnery, +7 (+4 under the Core rule,
  * CoreRulesArtillery.java), the pilot's abilities and the unit's quirks
- * (ComputeToHit.java:1820-1829, 1965-2031). Heat, movement and damage do not count. A hex this unit has hit is hit again.
+ * (ComputeToHit.java:1820-1829, 1965-2031). Heat, movement and damage do not
+ * count. A hex this unit has hit is hit again.
  */
 export function artilleryIndirectToHit(input: {
   readonly attacker: IAttackerState;
