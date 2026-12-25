@@ -21,7 +21,7 @@ import {
 } from '@/api-routes/legacySoloWorkspaceGuard';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotService } from '@/services/pilots';
-import { IPilotAbilityDesignation } from '@/types/pilot';
+import { type IPilot, IPilotAbilityDesignation } from '@/types/pilot';
 
 interface PurchaseRequestBody {
   /** Unified SPA id. */
@@ -40,6 +40,8 @@ type Response = {
   error?: string;
   spaId?: string;
   xpRemaining?: number;
+  /** The pilot as stored after the change. */
+  pilot?: IPilot;
 };
 
 export default async function handler(
@@ -111,6 +113,7 @@ async function handlePurchase(
     success: true,
     spaId: body.spaId,
     xpRemaining: updated?.career?.xp ?? 0,
+    pilot: updated ?? undefined,
   });
 }
 
@@ -145,5 +148,6 @@ async function handleRemove(
     success: true,
     spaId: body.spaId,
     xpRemaining: updated?.career?.xp ?? 0,
+    pilot: updated ?? undefined,
   });
 }

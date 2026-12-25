@@ -14,6 +14,8 @@ import type { IPilot } from '@/types/pilot';
 
 import pilotByIdHandler from '@/pages/api/pilots/[id]';
 import improveGunneryHandler from '@/pages/api/pilots/[id]/improve-gunnery';
+import improvePilotingHandler from '@/pages/api/pilots/[id]/improve-piloting';
+import purchaseAbilityHandler from '@/pages/api/pilots/[id]/purchase-ability';
 import trainLeadershipHandler from '@/pages/api/pilots/[id]/train-leadership';
 import campaignRosterHandler from '@/pages/api/pilots/campaign-roster';
 import pilotsHandler from '@/pages/api/pilots/index';
@@ -46,8 +48,10 @@ export function jsonResponse(status: number, body: unknown): Response {
   } as unknown as Response;
 }
 
+type PilotHandler = (req: NextApiRequest, res: NextApiResponse) => unknown;
+
 async function callPilotHandler(
-  handler: (req: NextApiRequest, res: NextApiResponse) => unknown,
+  handler: PilotHandler,
   method: string,
   query: Record<string, string>,
   body: string | undefined,
@@ -77,6 +81,13 @@ export interface HeldRequest {
   done: boolean;
 }
 
+const ACTION_HANDLERS: Record<string, PilotHandler> = {
+  'improve-gunnery': improveGunneryHandler,
+  'improve-piloting': improvePilotingHandler,
+  'purchase-ability': purchaseAbilityHandler,
+  'train-leadership': trainLeadershipHandler,
+};
+
 function routePilotRequest(request: HeldRequest): Promise<Response> {
   if (request.path === '/api/pilots') {
     return callPilotHandler(pilotsHandler, request.method, {}, request.body);
@@ -90,19 +101,12 @@ function routePilotRequest(request: HeldRequest): Promise<Response> {
     );
   }
   const [, id = '', action] =
-    /^\/api\/pilots\/([^/]+)(\/improve-gunnery|\/train-leadership)?$/.exec(
-      request.path,
-    ) ?? [];
-  return callPilotHandler(
-    action === '/train-leadership'
-      ? trainLeadershipHandler
-      : action
-        ? improveGunneryHandler
-        : pilotByIdHandler,
-    request.method,
-    { id },
-    request.body,
-  );
+    /^\/api\/pilots\/([^/]+)(?:\/([a-z-]+))?$/.exec(request.path) ?? [];
+  const handler: PilotHandler | undefined = action
+    ? ACTION_HANDLERS[action]
+    : pilotByIdHandler;
+  if (!handler) throw new Error(`no handler for ${request.path}`);
+  return callPilotHandler(handler, request.method, { id }, request.body);
 }
 
 /**

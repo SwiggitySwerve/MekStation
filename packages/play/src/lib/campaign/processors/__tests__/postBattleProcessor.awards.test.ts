@@ -249,7 +249,11 @@ function seed(
     missionCount: 0,
   });
   saves = jest.fn(() => Promise.resolve(true));
-  usePilotStore.setState({ pilots: [...vault], savePilotAwards: saves });
+  usePilotStore.setState({
+    pilots: [...vault],
+    vaultLoaded: true,
+    savePilotAwards: saves,
+  });
 }
 
 const awards = (pilotId = VAULT) =>

@@ -205,7 +205,6 @@ export default function PilotDetailPage(): React.ReactElement {
           <PilotOverviewTab
             pilot={pilot}
             pilotId={pilotId!}
-            onUpdate={() => loadPilots()}
             isCreationFlow={creating === '1'}
           />
         ) : (

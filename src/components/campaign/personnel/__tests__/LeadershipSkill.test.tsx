@@ -71,9 +71,15 @@ it('spends a pilot record’s experience for the next level', async () => {
   render(<LeadershipSkill pilotId={world.pilotId} />);
   expect(level()).toHaveTextContent('0');
 
+  world.held.length = 0;
   fireEvent.click(raise('Raise Leadership to 1 (30 XP)'));
   await act(() => drain(world.held));
 
+  // The one pilot is read again, not the list.
+  expect(world.held.map(({ path }) => path)).toEqual([
+    `/api/pilots/${world.pilotId}/train-leadership`,
+    `/api/pilots/${world.pilotId}`,
+  ]);
   expect(level()).toHaveTextContent('1');
   expect(rosterEntry(world.pilotId).leadership).toBe(1);
   expect(serverPilot(world.pilotId)!.career!.xp).toBe(before - 30);

@@ -2,10 +2,10 @@
  * Row 2.3.32: a full pilot list load must not leave the vault on an older
  * list, or drop an award whose save is still landing.
  *
- * Every pilot mutation except award saves reloads the whole list, and pages
- * call `loadPilots()` on mount. On main each load replaced the vault with
- * whatever it got back, in the order the responses arrived:
- * - an older reload answered last left the vault on the older list, and
+ * Pages call `loadPilots()` on mount, while pilots change. Each load once
+ * replaced the vault with whatever it got back, in the order the responses
+ * arrived:
+ * - an older list answered last left the vault on the older list, and
  *   `applyWound` (which counts from the vault) then wrote a wrong `wounds`;
  * - a load the server handled before an award PUT landed replaced the vault
  *   (the authoritative `IPilot.awards`, row 2.3.20) with a list lacking it.
@@ -60,6 +60,7 @@ function buildWorld(names: readonly string[]) {
   const pilotIds = names.map(createVaultPilot);
   const held = holdPilotRequests();
   usePilotStore.setState({
+    vaultLoaded: true,
     pilots: pilotIds.map((id) => {
       const pilot = serverPilot(id);
       if (!pilot) throw new Error(`expected pilot ${id} in SQLite`);
@@ -140,50 +141,50 @@ describe('row 2.3.32: pilot list loads under out-of-order responses', () => {
   beforeEach(resetWorld);
   afterEach(resetWorld);
 
-  it('(a) an older wound reload answered last does not roll the vault back, so the next wound counts right', async () => {
+  it('(a) an older list answered last does not roll the vault back, so the next wound counts right', async () => {
     const { held, pilotIds } = buildWorld(['Alpha']);
     const [id] = pilotIds;
     const store = usePilotStore.getState();
 
-    // Wound 1 lands; the server answers its reload (1 wound), but the
+    // Wound 1 lands; the server answers a page's load (1 wound), but the
     // response is slow to arrive.
     const wound1 = store.applyWound(id);
     await flush();
     await answer(openPutOf(held, id, 'wounds'));
-    const staleReload = openLoad(held);
-    await serve(staleReload);
+    const stalePageLoad = store.loadPilots();
+    await flush();
+    const staleList = openLoad(held);
+    await serve(staleList);
 
-    // A page-mount load brings the vault to 1 wound; wound 2 lands and its
-    // reload brings the vault to 2.
+    // Another page's load brings the vault to 1 wound, and wound 2 to 2.
     const pageLoad = store.loadPilots();
     await flush();
-    await answer(openLoad(held, staleReload));
+    await answer(openLoad(held, staleList));
     const wound2 = store.applyWound(id);
     await flush();
     await answer(openPutOf(held, id, 'wounds'));
-    await answer(openLoad(held, staleReload));
 
-    // Wound 1's reload arrives last.
-    await answer(staleReload);
-    await Promise.all([wound1, pageLoad, wound2]);
-    const vaultAfterStaleReload = vaultPilot(id)?.wounds;
+    // The older list arrives last.
+    await answer(staleList);
+    await Promise.all([wound1, stalePageLoad, pageLoad, wound2]);
+    const vaultAfterStaleList = vaultPilot(id)?.wounds;
 
     const wound3 = usePilotStore.getState().applyWound(id);
     await drain(held);
     await wound3;
 
     expect({
-      vaultAfterStaleReload,
+      vaultAfterStaleList,
       vault: vaultPilot(id)?.wounds,
       sqlite: serverPilot(id)?.wounds,
-    }).toEqual({ vaultAfterStaleReload: 2, vault: 3, sqlite: 3 });
+    }).toEqual({ vaultAfterStaleList: 2, vault: 3, sqlite: 3 });
   });
 
   it.each([
     ['the award save starts first', true],
-    ['the award save starts after the wound reload is sent', false],
+    ['the award save starts after the wound is sent', false],
   ])(
-    '(b) a wound reload handled before an award PUT lands keeps the award: %s',
+    '(b) a wound handled before an award PUT lands keeps the award: %s',
     async (_label, awardFirst) => {
       const { held, pilotIds } = buildWorld(['Alpha']);
       const [id] = pilotIds;
@@ -192,13 +193,11 @@ describe('row 2.3.32: pilot list loads under out-of-order responses', () => {
       if (awardFirst) awardSave = grantAward(id, 'award-june');
       const wound = usePilotStore.getState().applyWound(id);
       await flush();
-      await answer(openPutOf(held, id, 'wounds'));
-      const reload = openLoad(held);
       awardSave ??= grantAward(id, 'award-june');
       await flush();
 
-      // The server handles the reload before the award PUT, then the PUT lands.
-      await answer(reload);
+      // The server handles the wound before the award PUT, then the PUT lands.
+      await answer(openPutOf(held, id, 'wounds'));
       await answer(openPutOf(held, id, 'awards'));
       await drain(held);
       await Promise.all([wound, awardSave]);
@@ -317,17 +316,18 @@ describe('row 2.3.32: pilot list loads under out-of-order responses', () => {
   });
 
   it.each([
-    ['the reload is answered before the page load fails', true],
-    ['the page load fails before the reload is answered', false],
+    ['it is answered before the page load fails', true],
+    ['the page load fails before it is answered', false],
   ])(
-    '(f) a wound reload answered OK still applies when a later page load fails: %s',
+    '(f) a list answered OK still applies when a later page load fails: %s',
     async (_label, reloadFirst) => {
       const { held, pilotIds } = buildWorld(['Alpha']);
       const [id] = pilotIds;
 
-      const wound = usePilotStore.getState().applyWound(id);
+      // Another client wounds the pilot.
+      getPilotRepository().update(id, { wounds: 1 });
+      const earlierLoad = usePilotStore.getState().loadPilots();
       await flush();
-      await answer(openPutOf(held, id, 'wounds'));
       const reload = openLoad(held);
       const pageLoad = usePilotStore.getState().loadPilots();
       await flush();
@@ -340,7 +340,7 @@ describe('row 2.3.32: pilot list loads under out-of-order responses', () => {
         await answerWith500(page);
         await answer(reload);
       }
-      await Promise.all([wound, pageLoad]);
+      await Promise.all([earlierLoad, pageLoad]);
       const afterFailure = {
         vault: vaultPilot(id)?.wounds,
         errorSet: usePilotStore.getState().error !== null,

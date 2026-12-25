@@ -237,7 +237,7 @@ async function payFromRecord(
         applied: false,
         reason: answer.error ?? 'Leadership was not raised.',
       };
-    await usePilotStore.getState().loadPilots();
+    await usePilotStore.getState().refreshPilot(pilotId);
     return await giveLevel();
   } catch {
     await usePilotStore.getState().loadPilots();

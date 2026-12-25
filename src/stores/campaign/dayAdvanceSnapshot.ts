@@ -229,7 +229,7 @@ function restoreRoster(snapshot: IDayAdvanceSnapshot): void {
 
 /**
  * The vault is restored whole when untouched since the attempt. When it was
- * replaced meanwhile (a pilot edit, or the reload after any pilot PUT, does
+ * replaced meanwhile (a pilot edit or a list load does
  * that), only the
  * awards the attempt granted and the battle records it wrote are taken back,
  * so the rest of an entry that was edited in the meantime stays. They are no

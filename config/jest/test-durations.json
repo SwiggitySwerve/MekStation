@@ -2338,6 +2338,7 @@
   "src/stores/__tests__/useLobbyStore.test.ts": 960,
   "src/stores/__tests__/usePilotStore.battleRecords.test.ts": 1210,
   "src/stores/__tests__/usePilotStore.reloadRace.test.ts": 1430,
+  "src/stores/__tests__/usePilotStore.returnedPilot.test.ts": 2500,
   "src/stores/__tests__/usePilotStore.test.ts": 1720,
   "src/stores/__tests__/usePilotStore.unsavedAwardMark.test.ts": 960,
   "src/stores/__tests__/useProtoMechStore.movementLimits.test.ts": 1720,

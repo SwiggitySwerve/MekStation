@@ -155,11 +155,7 @@ describe('the pilot overview (T10, T12)', () => {
 
     render(
       <ToastProvider>
-        <PilotOverviewTab
-          pilot={subject}
-          pilotId={PILOT_ID}
-          onUpdate={() => undefined}
-        />
+        <PilotOverviewTab pilot={subject} pilotId={PILOT_ID} />
       </ToastProvider>,
     );
 

@@ -26,20 +26,17 @@ import { CombatSkills, type SkillName } from './CombatSkills';
 interface PilotProgressionPanelProps {
   /** The pilot to display progression for */
   pilot: IPilot;
-  /** Optional callback when pilot is updated */
-  onUpdate?: () => void;
   /** The campaign the pilot serves in sets the price of an upgrade. */
   campaignTerms?: CampaignSkillTerms;
 }
 
 export function PilotProgressionPanel({
   pilot,
-  onUpdate,
   campaignTerms,
 }: PilotProgressionPanelProps): React.ReactElement {
   const improveGunnery = usePilotSelector((state) => state.improveGunnery);
   const improvePiloting = usePilotSelector((state) => state.improvePiloting);
-  const loadPilots = usePilotSelector((state) => state.loadPilots);
+  const refreshPilot = usePilotSelector((state) => state.refreshPilot);
   const error = usePilotSelector((state) => state.error);
   const [refusal, setRefusal] = useState<string>();
   const [upgrading, setUpgrading] = useState<SkillName | null>(null);
@@ -64,17 +61,12 @@ export function PilotProgressionPanel({
     const improve = skill === 'gunnery' ? improveGunnery : improvePiloting;
     setUpgrading(skill);
     setRefusal(undefined);
-    let success: boolean;
     if (training[skill] > 0) {
       const { applied, reason } = await trainForMoney(pilot, skill);
-      if (applied) await loadPilots();
+      if (applied) await refreshPilot(pilot.id);
       else setRefusal(reason ?? 'The training could not be saved.');
-      success = applied;
-    } else success = await improve(pilot.id, campaignTerms);
+    } else await improve(pilot.id, campaignTerms);
     setUpgrading(null);
-    if (success) {
-      onUpdate?.();
-    }
   };
 
   return (

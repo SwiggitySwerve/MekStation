@@ -25,27 +25,11 @@ export interface ListPilotsResponse {
   count: number;
 }
 
-export interface CreatePilotResponse {
+/** The answer to a change; `pilot` is the pilot as stored after it. */
+export interface PilotChangeResponse {
   success: boolean;
   id?: string;
   pilot?: IPilot;
-  error?: string;
-}
-
-export interface UpdatePilotResponse {
-  success: boolean;
-  pilot?: IPilot;
-  error?: string;
-}
-
-export interface DeletePilotResponse {
-  success: boolean;
-  error?: string;
-}
-
-/** Generic shape for endpoints that just report success/failure. */
-export interface SuccessResponse {
-  success: boolean;
   error?: string;
 }
 
@@ -64,7 +48,8 @@ export interface PilotStoreState {
   error: string | null;
   /**
    * True once a list load has applied in this page session. The store is not
-   * persisted, so an empty vault that never loaded is not an empty vault.
+   * persisted, so an empty vault that never loaded is not an empty vault, and
+   * one that holds only pilots changed on this page is not a complete one.
    */
   vaultLoaded: boolean;
   /** Filter: show only active pilots */
@@ -76,6 +61,8 @@ export interface PilotStoreState {
 export interface PilotStoreActions {
   /** Load all pilots from API */
   loadPilots: () => Promise<void>;
+  /** Read one pilot again after another request changed them on the server */
+  refreshPilot: (id: string) => Promise<void>;
   /** Create a new pilot */
   createPilot: (options: ICreatePilotOptions) => Promise<string | null>;
   /** Create pilot from template */
@@ -118,8 +105,7 @@ export interface PilotStoreActions {
    * Purchase a Phase 5 SPA. Hits the unified endpoint with `spaId`,
    * forwarding the designation; the server decides whether the pilot is
    * still being created. Returns true on
-   * success and refreshes the pilot list so the panel sees the new XP
-   * pool / ability roster.
+   * success, with the new XP pool and abilities in the store.
    */
   purchaseSPA: (
     pilotId: string,
