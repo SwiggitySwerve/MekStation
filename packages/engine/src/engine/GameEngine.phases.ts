@@ -26,6 +26,7 @@ import {
 import {
   isActivationComplete,
   phaseAlternation,
+  sideActingOrder,
 } from '@/utils/gameplay/gameSessionActivation';
 import { applyWithdrawalEdgeExits } from '@/utils/gameplay/morale/withdrawalProcessing';
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
@@ -37,6 +38,7 @@ import { withAbandonedUnits } from './aiAbandon';
 import { withArtilleryOrder } from './aiArtillery';
 import { declareAuthoritativeAIAttack } from './aiAttackDeclaration';
 import { holdsFireToLeave } from './aiHoldFire';
+import { sparedBy } from './aiHonor';
 import { executeAuthoritativeAIMovement } from './aiMovementResolution';
 import {
   declareAIAntiMekOrder,
@@ -47,6 +49,20 @@ import { toAIUnitState } from './GameEngine.helpers';
 import { canUnitAct, canUnitBeTargeted } from './GameEngine.phaseGuards';
 import { withRetreats } from './GameEngine.retreat';
 import { physicalContextByUnit } from './InteractiveSession.resolvers';
+
+/**
+ * Every unit in the order it acts in this phase, one a side in turn, the side
+ * the initiative put first leading. Units that cannot act are in it too.
+ */
+function turnOrder({ currentState }: IGameSession): readonly string[] {
+  const units = Object.values(currentState.units);
+  return phaseAlternation(
+    currentState,
+    ...sideActingOrder(currentState).map((side) =>
+      units.filter((unit) => unit.side === side).map(({ id }) => id),
+    ),
+  );
+}
 
 export function runMovementPhase(
   session: IGameSession,
@@ -64,11 +80,7 @@ export function runMovementPhase(
     d6Roller,
   });
 
-  for (const unitId of phaseAlternation(
-    updatedSession.currentState,
-    Object.keys(updatedSession.currentState.units),
-    [],
-  )) {
+  for (const unitId of turnOrder(updatedSession)) {
     const unit = entryAt(updatedSession.currentState.units, unitId);
     if (unit.destroyed) {
       updatedSession = lockMovement(updatedSession, unitId);
@@ -151,7 +163,7 @@ export function runAttackPhase(
   const allAIUnits = toAIStates(updatedSession, weaponsByUnit, gunneryByUnit);
 
   for (const unitId of homingGunsLast(
-    Object.keys(updatedSession.currentState.units),
+    turnOrder(updatedSession),
     (id) => updatedSession.currentState.units[id],
   )) {
     const unit = entryAt(updatedSession.currentState.units, unitId);
@@ -178,6 +190,7 @@ export function runAttackPhase(
       continue;
     }
 
+    const spared = sparedBy(updatedSession, unit.side);
     const weapons = weaponsByUnit.get(unitId) ?? [];
     const gunnery = gunneryByUnit.get(unitId) ?? 4;
     // An aircraft fires, and is fired at, where it passes.
@@ -193,6 +206,7 @@ export function runAttackPhase(
         return (
           canUnitBeTargeted(target) &&
           target.side !== unit.side &&
+          !spared.has(a.unitId) &&
           mayTarget(a.unitId)
         );
       })
@@ -212,7 +226,10 @@ export function runAttackPhase(
     const antiMek = declareAIAntiMekOrder(
       antiMekTurn,
       Object.values(updatedSession.currentState.units).filter(
-        (target) => canUnitBeTargeted(target) && target.side !== unit.side,
+        (target) =>
+          canUnitBeTargeted(target) &&
+          target.side !== unit.side &&
+          !spared.has(target.id),
       ),
       atkEvt,
     );
@@ -292,7 +309,7 @@ export function runPhysicalAttackPhase(input: {
 
   const allAIUnits = toAIStates(updatedSession, weaponsByUnit, gunneryByUnit);
 
-  for (const unitId of Object.keys(updatedSession.currentState.units)) {
+  for (const unitId of turnOrder(updatedSession)) {
     const unit = entryAt(updatedSession.currentState.units, unitId);
     if (isActivationComplete(unit)) continue;
     if (!canUnitAct(unit)) continue;

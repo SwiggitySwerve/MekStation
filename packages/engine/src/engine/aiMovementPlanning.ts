@@ -50,6 +50,7 @@ import {
 } from '@/utils/gameplay/movement/validation';
 import { viewerKnownSessionUnits } from '@/utils/gameplay/viewerVisibility';
 
+import { sparedBy } from './aiHonor';
 import { toAIUnitState } from './GameEngine.helpers';
 import { canUnitBeTargeted } from './GameEngine.phaseGuards';
 
@@ -129,6 +130,7 @@ export function chooseAIMovement(
     ),
     ...(missionGoal ? { missionGoal } : {}),
   };
+  const spared = sparedBy(session, side);
   // A hidden unit must not show itself by the hexes it blocks either. The
   // move is still checked against the real board before it is committed.
   const grid =
@@ -153,7 +155,7 @@ export function chooseAIMovement(
       weaponsByUnit,
       gunneryByUnit,
       known,
-    ),
+    ).filter((enemy) => !spared.has(enemy.unitId)),
     session.config,
   );
 }

@@ -97,11 +97,11 @@ it('the computer aims at the weakest location of an immobile target', () => {
   // A lost location is not aimed at, and an arm with no big gun is left alone.
   expect(
     computerDeclares({
-      targetStateOverride: { ...shut, destroyedLocations: ['right_torso'] },
-      targetStructureOverride: { right_torso: 0 },
-      targetArmorOverride: { right_arm: 0 },
+      targetStateOverride: { ...shut, destroyedLocations: ['left_leg'] },
+      targetStructureOverride: { left_leg: 0 },
+      targetArmorOverride: { left_leg: 0, right_arm: 0 },
     }),
-  ).toBe('left_torso');
+  ).toBe('right_torso');
 });
 
 it('judges the rear armor of a torso from behind', () => {

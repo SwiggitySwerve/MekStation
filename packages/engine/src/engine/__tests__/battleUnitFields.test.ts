@@ -278,6 +278,7 @@ const SOURCE = {
   hasRetreated: 'battle',
   hasEjected: 'battle',
   isWithdrawing: 'battle',
+  crippledInTurn: 'battle',
   unitHeight: 'battle',
   pendingConversionStepCount: 'battle',
   pendingConversionMpCost: 'battle',
