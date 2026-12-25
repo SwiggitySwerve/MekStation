@@ -47,6 +47,10 @@ An order names no unit. [`unitPartOrder`](supplyPrice.ts) gives an armor point, 
 
 Part ids do not name the unit. A part bought at one unit's price fits any repair that asks for the same id, such as an engine of another rating.
 
+## Spares off a refit
+
+A gyro, cockpit or frame that a refit took off has a name that says what it fits ([`spareSystem.ts`](../../../../../engine/src/lib/unit-cost/spareSystem.ts)). A repair ticket names the one its unit takes (`spare`, from `newPrice.spares`; for a save without those names a load reads them from the design and writes nothing, [`knownSpares.ts`](../maxState/knownSpares.ts)), and that is used before a part of no recorded kind ([`takeSpare`](../partsInventory.ts)). A frame replaces a location that is gone, in place of all its structure points; a damaged location still takes points. Open tickets of older saves name no spare. Left without a frame: a 'Mech built from several, and one whose myomer is not triple-strength.
+
 ## Battle wrecks
 
 [`isBeyondRepair`](../../../../../engine/src/lib/finances/beyondRepair.ts) is the one answer to whether a unit can ever be repaired. Orders, reconciliation and battle loss compensation ask it.

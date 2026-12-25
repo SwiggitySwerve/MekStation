@@ -189,6 +189,7 @@ async function adaptBootstrapUnit(
           name: record.name,
           pilotRef: record.pilotId ?? gameUnit.pilotRef,
           ...record.skills,
+          ...(record.crewSkills && { crewSkills: record.crewSkills }),
           ...record.pilotAbilities,
           ...(record.pilotToughness && {
             pilotToughness: record.pilotToughness,

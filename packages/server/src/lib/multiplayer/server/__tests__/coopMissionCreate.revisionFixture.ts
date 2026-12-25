@@ -88,7 +88,9 @@ export interface IRosterSeed {
   readonly recruit?: IPilotSkills & {
     readonly abilityIds?: readonly string[];
   };
-  /** Offer data of a vehicle's further crew; their ids are `crew-<unit>-<n>`. */
+  /** Gives the unit limits, as an older save has them: a trade, no seats. */
+  readonly crewRole?: CampaignPersonnelRole;
+  /** Offer data of the unit's further crew; their ids are `crew-<unit>-<n>`. */
   readonly crew?: readonly IPilotSkills[];
 }
 
@@ -152,6 +154,27 @@ async function seedCampaign(
     options: {
       ...base.options,
       useFatigue: [...host, ...guest].some((u) => u.fatigue !== undefined),
+    },
+    unitMaxStates: {
+      ...base.unitMaxStates,
+      ...Object.fromEntries(
+        [...host, ...guest].flatMap(({ unitId, crewRole }) =>
+          crewRole
+            ? [
+                [
+                  unitId,
+                  {
+                    unitId,
+                    maxArmorPerLocation: {},
+                    maxStructurePerLocation: {},
+                    maxAmmoPerBin: {},
+                    crewRole,
+                  },
+                ],
+              ]
+            : [],
+        ),
+      ),
     },
     rootForceId: 'force-host',
     forces: new Map([

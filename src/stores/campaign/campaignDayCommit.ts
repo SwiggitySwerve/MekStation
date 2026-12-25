@@ -15,6 +15,7 @@ import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { toast } from '@/components/shared/Toast';
 import { dueUnitDeliveries } from '@/lib/campaign/markets/unitDelivery';
+import { withoutSurplusCrew } from '@/lib/campaign/personnel/vehicleCrew';
 import { persistDayAwardGrants } from '@/lib/campaign/processors';
 import { rosterAfterRefits } from '@/lib/campaign/refit/refitDesign';
 import { isStorageFull } from '@/stores/utils/clientSafeStorage';
@@ -217,20 +218,29 @@ export function commitDay(
 /**
  * Move each unit whose refit finished on any of the advance's days to its new
  * design in the live roster, noted on `snapshot` so a rollback takes it back.
+ * Whoever sat in a seat the new design lacks is left without a unit.
  */
 function installFinishedRefits(
   snapshot: IDayAdvanceSnapshot,
   campaign: ICampaign,
 ): void {
-  const { units, replaceUnitsForCampaign } = useCampaignRosterStore.getState();
+  const { units, pilots, replaceUnitsForCampaign, replacePilotsForCampaign } =
+    useCampaignRosterStore.getState();
   const refitted = rosterAfterRefits(
     units,
     snapshot.campaign.refitOrders,
     campaign.refitOrders,
   );
   if (refitted === units) return;
-  replaceUnitsForCampaign(campaign.id, refitted);
-  snapshot.appliedRosterUnits = refitted;
+  const roster = withoutSurplusCrew(
+    { units: refitted, pilots },
+    campaign.unitMaxStates,
+  );
+  snapshot.appliedRosterUnits = [...roster.units];
+  replaceUnitsForCampaign(campaign.id, snapshot.appliedRosterUnits);
+  if (roster.pilots === pilots) return;
+  snapshot.appliedRosterPilots = [...roster.pilots];
+  replacePilotsForCampaign(campaign.id, snapshot.appliedRosterPilots);
 }
 
 /**
