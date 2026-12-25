@@ -43,7 +43,6 @@ import {
 import { campaignEventEntityRefs } from '@/lib/campaign/sync/campaignEventEntityRefs';
 import {
   CAMPAIGN_APPEND_CONTROLS_UNSUPPORTED,
-  CampaignEventSequenceCollisionError,
   type CampaignCombatOutcomeInboxResult,
   type ICampaignAppendControls,
   type ICampaignAppendRefusal,
@@ -597,23 +596,6 @@ export class JournalCampaignEventStore implements ICampaignEventStore {
       { campaignId, ...input },
       this.rewriteRecordAfterCommand,
     );
-  };
-
-  appendEvent = async (
-    campaignId: string,
-    event: ICampaignEvent,
-  ): Promise<void> => {
-    const result = await appendCampaignCommandBatch(this.journal, {
-      campaignId,
-      branchId: this.resolveBranchId(campaignId),
-      commandId: `campaign-event:${campaignId}:${event.sequence}`,
-      events: [event],
-      // Single-event facade appends carry no derived post-state digest.
-      expectedPostStateDigest: null,
-      intentFingerprint: null,
-    });
-    if (result.kind === 'committed') return;
-    throw new CampaignEventSequenceCollisionError(campaignId, event.sequence);
   };
 
   getEvents = async (

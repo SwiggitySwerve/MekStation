@@ -49,6 +49,7 @@ export function calculateAge(
   return age;
 }
 
+/** Repeatable rolls for the event tests; the game draws from the campaign's own dice. */
 export function createSeededRandom(seed: number): RandomFn {
   let state = seed;
   return () => {

@@ -144,7 +144,7 @@ function buildWeaponAttackSession(options: {
     ({ position: _pos, facing: _facing, ...unit }) => unit,
   );
   const config: IGameSession['config'] = {
-    mapRadius: 12,
+    mapRadius: 5,
     turnLimit: 10,
     victoryConditions: [],
     fogOfWar: options.fogOfWar,
