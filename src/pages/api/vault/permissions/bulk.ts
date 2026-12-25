@@ -16,6 +16,10 @@ import {
   sendLoggedApiError,
   type ApiErrorResponse,
 } from '@/api-routes/routeHelpers';
+import {
+  isContentCategory,
+  isPermissionLevel,
+} from '@/api-routes/vaultRequestGuards';
 import { getVaultService } from '@/services/vault/VaultService';
 
 // =============================================================================
@@ -192,7 +196,7 @@ async function handleShareItemsWithContact(
   if (!body.contactFriendCode) {
     return res.status(400).json({ error: 'Contact friend code is required' });
   }
-  if (!isValidPermissionLevel(body.level)) {
+  if (!isPermissionLevel(body.level)) {
     return res.status(400).json({ error: 'Invalid permission level' });
   }
 
@@ -220,7 +224,7 @@ async function handleShareFolderContents(
   if (!body.contactFriendCode) {
     return res.status(400).json({ error: 'Contact friend code is required' });
   }
-  if (!isValidPermissionLevel(body.level)) {
+  if (!isPermissionLevel(body.level)) {
     return res.status(400).json({ error: 'Invalid permission level' });
   }
 
@@ -247,7 +251,7 @@ async function handleShareCategoryWithContacts(
   res: NextApiResponse<BulkResponse | ApiErrorResponse>,
   vaultService: ReturnType<typeof getVaultService>,
 ) {
-  if (!isValidCategory(body.category)) {
+  if (!isContentCategory(body.category)) {
     return res.status(400).json({ error: 'Invalid category' });
   }
   if (!Array.isArray(body.contacts) || body.contacts.length === 0) {
@@ -309,7 +313,7 @@ async function handleUpdateContactLevel(
   if (!body.contactFriendCode) {
     return res.status(400).json({ error: 'Contact friend code is required' });
   }
-  if (!isValidPermissionLevel(body.newLevel)) {
+  if (!isPermissionLevel(body.newLevel)) {
     return res.status(400).json({ error: 'Invalid permission level' });
   }
 
@@ -325,22 +329,8 @@ async function handleUpdateContactLevel(
   });
 }
 
-// =============================================================================
-// Helpers
-// =============================================================================
-
-function isValidPermissionLevel(level: unknown): level is PermissionLevel {
-  return ['read', 'write', 'admin'].includes(level as string);
-}
-
 function hasValidContactLevels(
   contacts: ReadonlyArray<{ level?: unknown } | null>,
 ): boolean {
-  return contacts.every((contact) => isValidPermissionLevel(contact?.level));
-}
-
-function isValidCategory(category: unknown): category is ContentCategory {
-  return ['units', 'pilots', 'forces', 'encounters'].includes(
-    category as string,
-  );
+  return contacts.every((contact) => isPermissionLevel(contact?.level));
 }

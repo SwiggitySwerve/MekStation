@@ -13,10 +13,9 @@ import type {
 import { INSTALLMENT_PAYMENT } from '@/lib/campaign/contracts/contractPaymentIds';
 import { formatCBills } from '@/types/campaign/Money';
 
-import {
-  type AppendEntry,
-  installmentEntryId,
-} from './contractPaymentActivity';
+import type { CampaignStore } from './useCampaignStore.types';
+
+import { installmentEntryId } from './contractPaymentActivity';
 
 /** Event types the day commit logs with its own entries. */
 const LOGGED_ELSEWHERE: ReadonlySet<string> = new Set([
@@ -162,7 +161,7 @@ export function dayEventCauses(
  * replaces, as the ids stay the same.
  */
 export function appendDayEventActivityEntries(
-  append: AppendEntry,
+  append: CampaignStore['appendActivityLogEntry'],
   events: readonly IDayEvent[],
   day: {
     readonly campaignId: string;

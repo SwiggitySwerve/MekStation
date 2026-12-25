@@ -18,10 +18,8 @@ import {
   ENCOUNTER_OPENINGS_TABLE,
   OpeningRefusal,
 } from '@/services/encounter/EncounterOpeningReceipt';
-import {
-  HOSTED_ENCOUNTER_LINKS_TABLE,
-  hostedEncounterLinkDigest,
-} from '@/services/encounter/HostedEncounterLink';
+import { hostedEncounterLinkDigest } from '@/services/encounter/HostedEncounterLink';
+import { HOSTED_ENCOUNTER_LINKS_TABLE } from '@/services/encounter/hostedEncounterLinkTable';
 import { EncounterStatus } from '@/types/encounter';
 import { itemAt } from '@/utils/indexed';
 

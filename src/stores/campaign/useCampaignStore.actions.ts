@@ -324,17 +324,15 @@ function appendActivityLogEntryAction(
   set: CampaignSet,
   get: CampaignGet,
 ): CampaignStore['appendActivityLogEntry'] {
-  return (...entries: readonly IActivityLogEntry[]) => {
+  return (...entries) => {
     if (entries.length === 0) return;
-    const { activityLog, campaign } = get();
-    // A Map keeps an id where it first stood; deleting it first moves it last.
-    const byId = new Map(activityLog.map((entry) => [entry.id, entry]));
+    const { campaign } = get();
+    let { activityLog } = get();
     for (const entry of entries) {
       const isOpenCampaign =
         campaign && (entry.campaignId ?? campaign.id) === campaign.id;
-      byId.delete(entry.id);
-      byId.set(
-        entry.id,
+      activityLog = [
+        ...activityLog.filter((e) => e.id !== entry.id),
         isOpenCampaign
           ? {
               campaignId: campaign.id,
@@ -342,9 +340,9 @@ function appendActivityLogEntryAction(
               ...entry,
             }
           : entry,
-      );
+      ].slice(-ACTIVITY_LOG_MAX_ENTRIES);
     }
-    set({ activityLog: [...byId.values()].slice(-ACTIVITY_LOG_MAX_ENTRIES) });
+    set({ activityLog });
   };
 }
 

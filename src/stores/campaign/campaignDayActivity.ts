@@ -8,7 +8,6 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import { campaignDaysBetween } from '@/lib/campaign/campaignCalendar';
 import { formatCBills } from '@/types/campaign/Money';
 
-import type { AppendEntry } from './contractPaymentActivity';
 import type { CampaignStore } from './useCampaignStore.types';
 
 import {
@@ -26,20 +25,19 @@ export function campaignDayFor(campaign: ICampaign): number {
   return campaignDaysBetween(startDate, campaign.currentDate);
 }
 
-/** The entries of one day step, oldest first. */
-export function dailyActivityEntries(
+export function emitDailyActivityEntries(
+  write: CampaignStore['appendActivityLogEntry'],
   report: DayReport,
   postPipeline: { readonly dayNumber?: number },
   events: readonly IDayEvent[],
-): readonly IActivityLogEntry[] {
-  const entries: IActivityLogEntry[] = [];
+): void {
   const dayNumber = postPipeline.dayNumber ?? campaignDayFor(report.campaign);
   const dayId =
     postPipeline.dayNumber?.toString() ??
     report.date.toISOString().slice(0, 10);
   const campaignId = report.campaign.id;
-  const append: AppendEntry = (entry) =>
-    entries.push({
+  const append = (entry: IActivityLogEntry) =>
+    write({
       ...entry,
       campaignId,
       campaignDate: report.date.toISOString().slice(0, 10),
@@ -109,7 +107,6 @@ export function dailyActivityEntries(
     useCampaignRosterStore.getState().units,
     causeOf,
   );
-  return entries;
 }
 
 /** The entries of a battle applied outside a day step: review page or Retry. */
@@ -118,9 +115,8 @@ export function emitBattleActivityEntries(
   campaign: ICampaign,
   events: readonly IDayEvent[],
 ): void {
-  const entries: IActivityLogEntry[] = [];
-  const append: AppendEntry = (entry) =>
-    entries.push({
+  const append = (entry: IActivityLogEntry) =>
+    write({
       ...entry,
       campaignId: campaign.id,
       campaignDate: campaign.currentDate.toISOString().slice(0, 10),
@@ -143,11 +139,10 @@ export function emitBattleActivityEntries(
     useCampaignRosterStore.getState().units,
     causeOf,
   );
-  write(...entries);
 }
 
 function emitDailyCostEntry(
-  append: AppendEntry,
+  append: (entry: IActivityLogEntry) => void,
   report: DayReport,
   dayNumber: number,
   dayId: string,

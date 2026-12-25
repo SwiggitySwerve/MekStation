@@ -2,7 +2,7 @@
 
 `npm run typecheck` runs [`tsrs`](https://github.com/oxc-project/tsrs), a Rust
 build of the TypeScript 7 compiler, for every project listed in
-`scripts/qc/typecheck.mjs`, all at once. The
+`scripts/qc/typecheck.mjs`: `root` first, then the others together. The
 pre-commit hook and the pull-request `Type Check` step run the same script.
 Microsoft's compiler stays installed as `typescript7`, and a CI step
 compares the two.

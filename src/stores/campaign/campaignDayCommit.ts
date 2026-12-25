@@ -9,6 +9,7 @@
 
 import type { IDayEvent } from '@/lib/campaign/dayPipeline';
 import type { DayReport } from '@/lib/campaign/dayReportTypes';
+import type { IActivityLogEntry } from '@/types/campaign/ActivityLog';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { toast } from '@/components/shared/Toast';
@@ -26,7 +27,7 @@ import type {
 } from './useCampaignStore.types';
 
 import { restoreBattleOutcomeState } from './campaignBattleOutcomeState';
-import { dailyActivityEntries } from './campaignDayActivity';
+import { emitDailyActivityEntries } from './campaignDayActivity';
 import {
   computeDays,
   ONE_DAY,
@@ -253,11 +254,17 @@ export function installDays(
   }
   installFinishedRefits(snapshot, campaign);
   addMissionsToStore(get().missionsStore, day.report.campaign.missions);
-  get().appendActivityLogEntry(
-    ...days.flatMap((each) =>
-      dailyActivityEntries(each.report, each, each.events),
+  // Every store write puts the whole campaign into browser storage: one write.
+  const entries: IActivityLogEntry[] = [];
+  days.forEach((each) =>
+    emitDailyActivityEntries(
+      (...lines) => entries.push(...lines),
+      each.report,
+      each,
+      each.events,
     ),
   );
+  get().appendActivityLogEntry(...entries);
   advance.arrive?.(days);
   return {
     committedReport: { ...day.report, campaign },

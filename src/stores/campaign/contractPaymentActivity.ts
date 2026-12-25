@@ -1,11 +1,9 @@
 import type { IDayEvent } from '@/lib/campaign/dayPipeline';
-import type { IActivityLogEntry } from '@/types/campaign/ActivityLog';
 import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { formatCBills } from '@/types/campaign/Money';
 
-/** Takes the entries of a day one by one; the caller stores them together. */
-export type AppendEntry = (entry: IActivityLogEntry) => void;
+import type { CampaignStore } from './useCampaignStore.types';
 
 interface IContractPaymentActivityOptions {
   readonly campaignDay: number;
@@ -29,7 +27,7 @@ export function contractPayoutEntryId(
 }
 
 export function appendContractPaymentActivityEntries(
-  append: AppendEntry,
+  append: CampaignStore['appendActivityLogEntry'],
   campaign: ICampaign,
   events: readonly IDayEvent[],
   { campaignDay, dayId, timestamp, causeOf }: IContractPaymentActivityOptions,
