@@ -9,6 +9,7 @@ import {
 } from '@/lib/battle-session/sealedChoices';
 import { type IGameEvent, type IGameState } from '@/types/gameplay';
 import { applyEvent, deriveState } from '@/utils/gameplay/gameState';
+import { battleUnit } from '@/utils/gameplay/gameState/reinforcementState';
 import { isGhostTargetChoice } from '@/utils/gameplay/ghostTargetState';
 export {
   isMatchWireSealedDeclaration,
@@ -101,7 +102,7 @@ export function createMatchWireSealedChoiceAudienceContext(
         );
       }
       const actorId = declarationActorId(event);
-      return actorId !== null && state.units[actorId]?.side === side;
+      return actorId !== null && battleUnit(state, actorId)?.side === side;
     },
   };
 }

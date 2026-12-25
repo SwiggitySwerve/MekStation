@@ -51,6 +51,7 @@ import {
   withholdUnmarkedFogTokens,
 } from './fogVisibility';
 import { HitChancePanel, MapOverlayChildren } from './GameplayLayout.sections';
+import { ArrivalHexLayer } from './HexMapDisplay/ArrivalHexLayer';
 import { HexMapDisplay } from './HexMapDisplay/HexMapDisplay';
 import { useSelectedToken } from './HexMapDisplay/HexMapDisplay.derivedStateHooks';
 import { buildEffectiveHexTerrainFromProjectionFrame } from './HexMapDisplay/HexMapDisplay.stateDefaults';
@@ -150,9 +151,12 @@ export function GameplayMapPanel({
   const openMapMenu = useMapMenu()?.open;
   // The compact melee composer owns the selected actor. An empty map tap
   // has no melee command and must not reach legacy deselection.
+  const picksArrival = controls.arrival?.picking !== undefined;
   const onHexClick =
     gmTools ||
-    (surface && session.currentState.phase === GamePhase.PhysicalAttack)
+    (surface &&
+      !picksArrival &&
+      session.currentState.phase === GamePhase.PhysicalAttack)
       ? undefined
       : controls.handleHexClick;
   const onUnitClick =
@@ -181,7 +185,9 @@ export function GameplayMapPanel({
   // hex, so a click on it goes to the hex while the route can use it.
   const onTokenClick = (id: string): void => {
     const token = mapTokens.find((each) => each.unitId === id);
-    if (
+    // Who stands there now may be gone when the reinforcement comes.
+    if (token && picksArrival) controls.handleHexClick(token.position);
+    else if (
       token &&
       token.unitId !== selectedUnit?.id &&
       intentComposer?.composerActive &&
@@ -442,6 +448,7 @@ export function GameplayMapPanel({
         foregroundSvgChildren={
           <>
             <IncomingArtilleryLayer events={visibleEvents} />
+            <ArrivalHexLayer arrival={controls.arrival} />
             <ToldContactsLayer fogView={session.currentState.fogView} />
             <BattleShotMarkers mapId={session.id} tokens={mapTokens} />
             <MovementCheckMarkers

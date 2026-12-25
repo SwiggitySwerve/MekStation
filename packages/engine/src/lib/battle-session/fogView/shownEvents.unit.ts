@@ -104,13 +104,13 @@ export const UNIT_RULES = {
   [GameEventType.ArrivalHexChosen]: orderRule({
     unitId: 'owner',
     hex: 'owner',
+    taken: 'owner',
   } satisfies Record<keyof IArrivalHexChosenPayload, Field>),
   [GameEventType.UnitArrived]: unitRule({
     unitId: 'contact',
     position: 'contact',
     facing: 'contact',
     turn: 'contact',
-    chosenHexTaken: 'owner',
   } satisfies Record<keyof IUnitArrivedPayload, Field>),
   [GameEventType.UnitEjected]: unitRule({
     unitId: 'contact',

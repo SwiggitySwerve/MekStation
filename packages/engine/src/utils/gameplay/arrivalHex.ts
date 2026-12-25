@@ -10,8 +10,14 @@
  * might not know in a hidden match.
  */
 import type { IGameSession, IHexCoordinate, IHexGrid } from '@/types/gameplay';
+import type { IArrivalHexChosenPayload } from '@/types/gameplay/GameSessionStatusEvents';
 
-import { GameEventType, GameSide, GameStatus } from '@/types/gameplay';
+import {
+  GameEventType,
+  GamePhase,
+  GameSide,
+  GameStatus,
+} from '@/types/gameplay';
 
 import { createEventBase } from './gameEvents/base';
 import { appendEvent } from './gameSessionEvents';
@@ -83,18 +89,40 @@ export function chooseArrivalHex(
       : !held.hex)
   )
     return session;
-  return appendEvent(session, {
+  return recordChoice(session, turn, phase, {
+    unitId,
+    hex: hex && { q: hex.q, r: hex.r },
+  });
+}
+
+/** Records that the unit is due and its chosen hex is not to be had. */
+export const chosenHexGone = (
+  session: IGameSession,
+  unitId: string,
+): IGameSession =>
+  recordChoice(session, session.currentState.turn, GamePhase.Initiative, {
+    unitId,
+    hex: null,
+    taken: true,
+  });
+
+const recordChoice = (
+  session: IGameSession,
+  turn: number,
+  phase: GamePhase,
+  payload: IArrivalHexChosenPayload,
+): IGameSession =>
+  appendEvent(session, {
     ...createEventBase(
       session.id,
       session.events.length,
       GameEventType.ArrivalHexChosen,
       turn,
       phase,
-      unitId,
+      payload.unitId,
     ),
-    payload: { unitId, hex: hex && { q: hex.q, r: hex.r } },
+    payload,
   });
-}
 
 /** The chosen hex, if the unit can take it now that it is due. */
 export function chosenHexIfFree(

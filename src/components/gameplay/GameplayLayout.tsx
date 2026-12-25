@@ -50,6 +50,7 @@ import type { GameplayLayoutProps } from './GameplayLayout.types';
 import type { MapInteractionState } from './HexMapDisplay/useMapInteraction';
 import type { IMovementComposerContext } from './MovementIntentComposer';
 
+import { useArrivalPick } from './ArrivalOrders';
 import { useBattleAutomaticSteps } from './automaticSteps/useAutomaticSteps';
 import { useBattlePresentation } from './compactBattle/BattleLayoutToggle';
 import { fogContactFromToken } from './fogVisibility';
@@ -618,7 +619,17 @@ export function GameplayLayout({
         : null,
     onHexClick,
   });
+  const arrivalPick = useArrivalPick({
+    session,
+    grid: combatGrid,
+    side: shellMode === 'combat' ? playerSide : null,
+    open: commandGate?.available !== false && !serverBattle?.paused,
+    commandedBy: serverBattle?.commandedBy,
+    onAction,
+    onHexClick: hexAttack.onHexClick,
+  });
   const controls = useGameplayLayoutControls({
+    arrival: arrivalPick.arrival,
     // A phone has no room for the minimap in the older layout either.
     compact: compact || phoneLayout,
     battleLayout,
@@ -626,7 +637,7 @@ export function GameplayLayout({
     selectedUnitId,
     mapInteraction,
     onUnitSelect: selectUnit,
-    onHexClick: hexAttack.onHexClick,
+    onHexClick: arrivalPick.onHexClick,
   });
 
   // Movement Intent Composer dock context (tactical-movement-intent-composer,

@@ -15,6 +15,7 @@ import type {
 } from '@/types/gameplay/FogView';
 
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
+import { unitsAndReinforcements } from '@/utils/gameplay/gameState/reinforcementState';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import type { SideKnowledge } from './knowledge';
@@ -251,11 +252,15 @@ function asJson<T>(value: T): T {
 export function buildFogView(source: IFogViewSource): IFogView {
   const { session, audience, contacts } = source;
   const { currentState: state } = session;
-  const own = new Set<string>();
+  // Those still on their way are the side's own too.
+  const own = new Set(
+    Object.values(unitsAndReinforcements(state)).flatMap((unit) =>
+      ownsUnit(audience, unit) ? [unit.id] : [],
+    ),
+  );
   const entries = new Map(session.units.map((unit) => [unit.id, unit]));
   const units: Record<string, IUnitGameState> = {};
   for (const [id, unit] of Object.entries(state.units)) {
-    if (ownsUnit(audience, unit)) own.add(id);
     const shown = own.has(id)
       ? unit
       : unitOnBoard(unit, entries.get(id), contacts[id]);
@@ -326,7 +331,7 @@ export function unknownUnits({
   contacts,
 }: IFogViewSource): ReadonlySet<string> {
   return new Set(
-    Object.values(session.currentState.units)
+    Object.values(unitsAndReinforcements(session.currentState))
       .filter((unit) => !ownsUnit(audience, unit) && !contacts[unit.id])
       .map((unit) => unit.id),
   );

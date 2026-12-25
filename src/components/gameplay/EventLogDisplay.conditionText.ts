@@ -652,17 +652,16 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   ),
   [GameEventType.UnitArrived]: condition<IUnitArrivedPayload>(
     'Reinforcement',
-    (p) =>
-      p.chosenHexTaken
-        ? 'Arrived as a reinforcement. Its chosen hex was not free'
-        : 'Arrived as a reinforcement',
+    () => 'Arrived as a reinforcement',
   ),
   [GameEventType.ArrivalHexChosen]: condition<IArrivalHexChosenPayload>(
     'Arrival hex',
     (p, name) =>
       p.hex
         ? `${name(p.unitId)} is to arrive at ${p.hex.q},${p.hex.r}`
-        : `${name(p.unitId)} arrives at the middle of its edge`,
+        : p.taken
+          ? `The hex chosen for ${name(p.unitId)} is not free. It arrives at the middle of its edge`
+          : `${name(p.unitId)} is to arrive at the middle of its edge`,
   ),
   [GameEventType.UnitEjected]: condition<IUnitEjectedPayload>(
     'Pilot ejected',

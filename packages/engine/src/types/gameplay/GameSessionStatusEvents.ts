@@ -406,6 +406,11 @@ export interface IUnitRetreatedPayload {
 export interface IArrivalHexChosenPayload {
   readonly unitId: string;
   readonly hex: IHexCoordinate | null;
+  /**
+   * The unit is due and could not take the hex, so the rule places it. Told
+   * here and not with the arrival, which others see too.
+   */
+  readonly taken?: true;
 }
 
 /** `UnitArrived` payload: a reinforcement stands on its side's edge. */
@@ -414,8 +419,6 @@ export interface IUnitArrivedPayload {
   readonly position: IHexCoordinate;
   readonly facing: Facing;
   readonly turn: number;
-  /** Its side had chosen a hex that it could not take, so the rule did. */
-  readonly chosenHexTaken?: true;
 }
 
 /**

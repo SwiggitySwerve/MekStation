@@ -37,6 +37,13 @@ export function holdReinforcements(
   };
 }
 
+/** A unit of the battle, on the board or still on its way. */
+export const battleUnit = (
+  { units, reinforcements }: Pick<IGameState, 'units' | 'reinforcements'>,
+  unitId: string,
+): IUnitGameState | undefined =>
+  units[unitId] ?? reinforcements?.[unitId]?.unit;
+
 /** Every unit of the battle, on the board or still on its way. */
 export function unitsAndReinforcements({
   units,

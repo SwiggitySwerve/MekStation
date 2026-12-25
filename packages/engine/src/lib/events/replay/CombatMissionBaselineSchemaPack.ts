@@ -246,7 +246,11 @@ const COMBAT_MISSION_PAYLOAD_SCHEMAS = {
     })
     .strict(),
   [GameEventType.ArrivalHexChosen]: z
-    .object({ unitId: z.string(), hex: hexCoordinateSchema.nullable() })
+    .object({
+      unitId: z.string(),
+      hex: hexCoordinateSchema.nullable(),
+      taken: z.literal(true).optional(),
+    })
     .strict(),
   [GameEventType.UnitArrived]: z
     .object({
@@ -254,7 +258,6 @@ const COMBAT_MISSION_PAYLOAD_SCHEMAS = {
       position: hexCoordinateSchema,
       facing: z.nativeEnum(Facing),
       turn: finiteNumber,
-      chosenHexTaken: z.literal(true).optional(),
     })
     .strict(),
   [GameEventType.UnitEjected]: z

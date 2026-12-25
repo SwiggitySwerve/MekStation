@@ -21,6 +21,7 @@ import { GameEventType } from '@/types/gameplay';
 import { readBattleOpening } from '@/utils/gameplay/battleOpening';
 import { battleSides } from '@/utils/gameplay/battleSides';
 import { applyEvent, createInitialGameState } from '@/utils/gameplay/gameState';
+import { battleUnit } from '@/utils/gameplay/gameState/reinforcementState';
 import { buildVisibilityState } from '@/utils/gameplay/visibility';
 
 import {
@@ -221,7 +222,7 @@ export class FogViewFold {
   ): IFogEventAudience {
     const { units } = this.state;
     const owns = (id: string): boolean => {
-      const unit = units[id];
+      const unit = battleUnit(this.state, id);
       return unit !== undefined && ownsUnit(audience, unit);
     };
     const detail = (id: string): FogDetail | null =>

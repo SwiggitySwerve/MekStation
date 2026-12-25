@@ -9,7 +9,7 @@ import type { IUnitArrivedPayload } from '@/types/gameplay/GameSessionStatusEven
 
 import { Facing, GameEventType, GamePhase } from '@/types/gameplay';
 
-import { arrivesFromSouth, chosenHexIfFree } from './arrivalHex';
+import { arrivesFromSouth, chosenHexGone, chosenHexIfFree } from './arrivalHex';
 import { createEventBase } from './gameEvents/base';
 import { appendEvent } from './gameSessionEvents';
 import { coordToKey } from './hexMath';
@@ -50,12 +50,12 @@ export function bringReinforcements(
         taken,
       );
     if (!position) continue;
+    if (hex && !chosen) next = chosenHexGone(next, unitId);
     const payload: IUnitArrivedPayload = {
       unitId,
       position,
       facing: own ? Facing.North : Facing.South,
       turn,
-      ...(hex && !chosen && { chosenHexTaken: true as const }),
     };
     next = appendEvent(next, {
       ...createEventBase(

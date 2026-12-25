@@ -51,7 +51,7 @@ export function UnitSystemOrders({
   const side = units[id]?.side;
   return (
     <>
-      {/* Only for the sender's own unit; the choice closes on turn 1. */}
+      {/* Only for the sender's own unit; it closes when the side has moved. */}
       {side && (session.sideOwners?.[side] ?? side) === authorPeerId && (
         <C3NetworkOrder
           session={session}
