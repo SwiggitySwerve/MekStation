@@ -94,8 +94,7 @@ const findPilot = (get: PilotGetFn, id: string): IPilot | undefined =>
  *
  * A pilot whose award save may have landed after the server handled the
  * load, or whose vault holds a grant or battle record not yet saved, keeps the
- * vault's awards and battle records: the vault is their authoritative record,
- * and award PUTs carry nothing else. Records an earlier page could not save
+ * vault's awards and battle records beside those of the list. Records an earlier page could not save
  * are put back the same way, and sent again. A pilot changed since the load was
  * sent stays as the change left it, unless the list holds a later state.
  */
@@ -533,7 +532,7 @@ export function resetPilotRequestsForTests(): void {
 
 /**
  * Save the awards and battle records the vault holds for a pilot, without
- * reloading the list. The vault is their authoritative record; a reload
+ * reloading the list. The server adds them to those it has. A reload
  * answered before a sibling pilot's award save landed would replace it with a
  * list that lacks that award (row 2.3.20).
  *
