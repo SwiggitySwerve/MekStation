@@ -18,6 +18,8 @@ interface IWindMover {
   /** A vehicle's motion, or that of a WiGE for an AirMech. */
   readonly motionType?: GroundMotionType;
   readonly aloft?: boolean;
+  /** An AirMech stays a 'Mech; one without a motion is known to be one. */
+  readonly isMech?: boolean;
 }
 
 /** A moderate wind adds 1 for a VTOL or WiGE (PlanetaryConditions.java:378-382). */
@@ -44,6 +46,18 @@ function strongWindPenalty(motionType: GroundMotionType | undefined): number {
     default:
       return 0;
   }
+}
+
+/**
+ * Whether a wind specialist's skill helps: in a moderate wind only in the air,
+ * in a strong one also a 'Mech or a hovercraft on the ground
+ * (Entity.java:9041-9049).
+ */
+function windSkillHelps(
+  strong: boolean,
+  { motionType, aloft = false, isMech = motionType === undefined }: IWindMover,
+): boolean {
+  return aloft || (strong && (isMech || motionType === GroundMotionType.HOVER));
 }
 
 /**
@@ -90,14 +104,14 @@ export function withBattleConditions(
 /**
  * The weather's lines on a piloting roll. All Weather removes them all. An
  * Environmental Specialist takes 1 off the rain penalty, or off the wind
- * penalty when no rain or snow falls, in a moderate wind only while in the air
- * (MegaMek 48fcb2f64 Entity.java:8993-9062).
+ * penalty when no rain or snow falls and `windSkillHelps` (MegaMek 48fcb2f64
+ * Entity.java:8993-9062).
  */
 export function weatherPilotingModifiers(
   weather: IPilotingWeather | undefined,
   pilotAbilities: readonly string[],
   designatedEnvironment: string | undefined,
-  { motionType, aloft }: IWindMover = {},
+  mover: IWindMover = {},
 ): readonly { readonly name: string; readonly value: number }[] {
   if (!weather || hasSPA(pilotAbilities, 'allweather')) return [];
   const specialty = hasSPA(pilotAbilities, 'env_specialist')
@@ -113,9 +127,9 @@ export function weatherPilotingModifiers(
   }
   const strong = weather.wind === 'strong';
   const wind = strong
-    ? strongWindPenalty(motionType)
+    ? strongWindPenalty(mover.motionType)
     : weather.wind === 'moderate'
-      ? moderateWindPenalty(motionType)
+      ? moderateWindPenalty(mover.motionType)
       : 0;
   if (wind > 0) {
     modifiers.push({
@@ -125,7 +139,7 @@ export function weatherPilotingModifiers(
     if (
       specialty === 'wind' &&
       weather.precipitation === 'none' &&
-      (strong || aloft)
+      windSkillHelps(strong, mover)
     ) {
       modifiers.push({ name: 'Environmental Specialist (Wind)', value: -1 });
     }

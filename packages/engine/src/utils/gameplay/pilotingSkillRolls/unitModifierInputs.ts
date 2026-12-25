@@ -57,6 +57,7 @@ function windMover(state: IUnitGameState) {
     ? {
         motionType: GroundMotionType.WIGE,
         aloft: (state.lamAirMekAltitude ?? 0) > 0,
+        isMech: true,
       }
     : {};
 }
