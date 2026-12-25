@@ -1916,6 +1916,7 @@
   "packages/engine/src/utils/gameplay/pilotingSkillRolls/__tests__/unitModifierInputs.test.ts",
   "packages/engine/src/utils/gameplay/protomech/__tests__/criticalHits.test.ts",
   "packages/engine/src/utils/gameplay/protomech/__tests__/damage.test.ts",
+  "packages/engine/src/utils/gameplay/protomech/__tests__/gliderLanding.scenario.test.ts",
   "packages/engine/src/utils/gameplay/protomech/__tests__/hitLocation.test.ts",
   "packages/engine/src/utils/gameplay/protomech/__tests__/quadLocationMapping.test.ts",
   "packages/engine/src/utils/gameplay/protomech/__tests__/sensorRestrictions.test.ts",
