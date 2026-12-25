@@ -7,7 +7,7 @@ import { render, screen } from '@testing-library/react';
 import React from 'react';
 
 import { GameSide, type IGameSession } from '@/types/gameplay';
-import { swarmStatusLines } from '@/utils/gameplay/battlearmor/swarm';
+import { holdStatusLines } from '@/utils/gameplay/battlearmor/swarm';
 
 import { TacticalUnitInspector } from '../TacticalUnitInspector/TacticalUnitInspector';
 
@@ -95,5 +95,5 @@ it('says nothing about a unit that fog hides', () => {
 });
 
 it('leaves out a unit the roster it was given does not hold', () => {
-  expect(swarmStatusLines(session.currentState.units.mech, [])).toEqual([]);
+  expect(holdStatusLines(session.currentState.units.mech, [])).toEqual([]);
 });

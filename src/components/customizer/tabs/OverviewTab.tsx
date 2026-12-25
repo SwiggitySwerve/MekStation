@@ -14,8 +14,12 @@ import { Input, Select } from '@/components/ui/Input';
 import { useTabManagerStore } from '@/stores/useTabManagerStore';
 import { useUnitStore } from '@/stores/useUnitStore';
 import { TECH_BASE_MODE_LABELS } from '@/types/construction/TechBaseConfiguration';
-import { RulesLevel, ALL_RULES_LEVELS } from '@/types/enums/RulesLevel';
 import { MECH_DESIGN_YEAR } from '@/unit-editor/unitTemplates';
+import { type SourceRulesLevel } from '@/utils/construction/unitTechnologyDecoder';
+import {
+  offeredRulesLevels,
+  shownRulesLevel,
+} from '@/utils/serialization/unofficialRulesLevel';
 
 import type { OverviewBuildSummaryData } from './overview/useOverviewBuildSummary';
 
@@ -123,7 +127,8 @@ function IdentityCard({
   const model = useUnitStore((s) => s.model);
   const mulId = useUnitStore((s) => s.mulId);
   const year = useUnitStore((s) => s.year);
-  const rulesLevel = useUnitStore((s) => s.rulesLevel);
+  const rulesLevel = useUnitStore(shownRulesLevel);
+  const rulesLevels = useUnitStore(offeredRulesLevels);
   const techBaseMode = useUnitStore((s) => s.techBaseMode);
 
   const setChassis = useUnitStore((s) => s.setChassis);
@@ -131,7 +136,7 @@ function IdentityCard({
   const setModel = useUnitStore((s) => s.setModel);
   const setMulId = useUnitStore((s) => s.setMulId);
   const setYear = useUnitStore((s) => s.setYear);
-  const setRulesLevel = useUnitStore((s) => s.setRulesLevel);
+  const pickRulesLevel = useUnitStore((s) => s.pickRulesLevel);
 
   const renameTab = useTabManagerStore((s) => s.renameTab);
 
@@ -236,9 +241,9 @@ function IdentityCard({
             variant="compact"
             label="Tech Level"
             value={rulesLevel}
-            onChange={(e) => setRulesLevel(e.target.value as RulesLevel)}
+            onChange={(e) => pickRulesLevel(e.target.value as SourceRulesLevel)}
             disabled={readOnly}
-            options={ALL_RULES_LEVELS.map((level) => ({
+            options={rulesLevels.map((level) => ({
               value: level,
               label: level,
             }))}

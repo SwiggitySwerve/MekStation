@@ -189,6 +189,7 @@ it('sends a hired recruit into battle with the skills of the offer', async () =>
     ],
   } as Partial<ICampaignWithCommand>);
   expect(hireCandidate('offer-1')).toEqual({ applied: true });
+  void syncCampaignPilotRecords();
   await drain(held);
 
   const force = {

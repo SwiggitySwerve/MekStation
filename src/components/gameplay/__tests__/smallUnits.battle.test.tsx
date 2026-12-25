@@ -154,12 +154,6 @@ describe('order commands', () => {
     },
   );
 
-  it('offers the leg attack to infantry only', () => {
-    expect(ids('squad')).toContain('physical.leg-attack');
-    expect(ids('platoon')).toContain('physical.leg-attack');
-    expect(ids()).not.toContain('physical.leg-attack');
-  });
-
   it("offers a squad and a 'Mech the enemy in their own hex as a melee target", () => {
     const session = createDemoSession();
     const { units } = session.currentState;

@@ -16,6 +16,8 @@ import {
   type IINarcPodState,
   type IUnitGameState,
 } from '@/types/gameplay';
+import { chainWhipInputFields } from '@/utils/gameplay/chainWhipHold';
+import { coordToKey, hexDistance } from '@/utils/gameplay/hexMath';
 import { carriedWeaponLimb } from '@/utils/gameplay/physicalAttacks/carriedWeapons';
 import { physicalAttackCircumstances } from '@/utils/gameplay/physicalAttacks/circumstances';
 import {
@@ -295,6 +297,16 @@ export function buildPhysicalAttackForecastInput({
     attackerHeight: physicalAttackUnitHeight(selected.state),
     targetHeight: physicalAttackUnitHeight(targetState),
     attackerProne: selected.state.prone,
+    attackerCarriedClub: selected.state.carriedClub,
+    limbsInAttackerHex:
+      session?.currentState.limbsInHex?.[coordToKey(selected.state.position)],
+    attackerHullDown: selected.state.hullDown,
+    attackerGrappledTargetId: selected.state.grappledUnitId,
+    attackerChainWhipGrappled: selected.state.isChainWhipGrappled,
+    ...(targetState && chainWhipInputFields(selected.state, targetState)),
+    targetDistance: targetState
+      ? hexDistance(selected.state.position, targetState.position)
+      : undefined,
     attackerUnitType: selected.unit.unitType,
     attackerMovementMode: selected.unit.movementMode,
     attackerConversionMode: selected.state.conversionMode,

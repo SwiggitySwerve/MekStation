@@ -31,6 +31,11 @@ import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import { groundToAirIndirectWeaponBlockedReason } from './aerospace/groundToAir';
 import { swarmHostId } from './battlearmor/swarm';
 import {
+  chainWhipArm,
+  chainWhipPartnerId,
+  chainWhipTargetBlockedReason,
+} from './chainWhipHold';
+import {
   analyzeLegacyNameOnlyWeaponEntries,
   buildEffectiveRosterForWeapon,
   buildLegacyWeaponLegalityMatchSets,
@@ -43,6 +48,7 @@ import {
   type IWeaponIdentityCandidate,
   type LegacyNameOnlyMatchPolicy,
 } from './criticalWeaponIdentity';
+import { demolitionBlockedReason } from './demolitionState';
 import { tagTargetBlockedReason } from './designatorMarkers';
 import { stealthSecondaryTargetBlockedReason } from './electronicWarfare/fromUnits';
 import { normalizeWeaponMountLocation } from './hullDownRestrictions';
@@ -98,6 +104,9 @@ export type LiveWeaponLegalityUnitState = Partial<
     | 'shieldModes'
     | 'shutdown'
     | 'pilotConscious'
+    | 'grappledUnitId'
+    | 'grappleSide'
+    | 'isChainWhipGrappled'
   >
 >;
 
@@ -129,6 +138,7 @@ type LiveWeaponInoperableCause =
   | 'jammed'
   | 'capacitor_charging'
   | 'shield_raised'
+  | 'chain_whip_grapple'
   | 'no_working_guns'
   | 'linked_to_array';
 
@@ -263,6 +273,7 @@ const FAILURE_REASONS: Partial<
   linked_to_array: 'InvalidTarget',
   capacitor_charging: 'InvalidTarget',
   shield_raised: 'InvalidTarget',
+  chain_whip_grapple: 'InvalidTarget',
 };
 
 function weaponFailure(
@@ -312,6 +323,21 @@ function behindRaisedShield(
   if (!location) return false;
   const rear = isRearMountedWeapon(unit, id);
   return raisedShieldsCovering(unit, location, rear).length > 0;
+}
+
+/**
+ * In a chain whip grip no rear weapon fires, nor one in the gripped arm
+ * (ComputeToHitIsImpossible.java:285-301).
+ */
+function behindChainWhip(
+  weapon: ILiveWeaponCandidate,
+  unit: LiveWeaponLegalityUnitState,
+  id: string,
+): boolean {
+  if (chainWhipPartnerId(unit) === undefined) return false;
+  if (isRearMountedWeapon(unit, id)) return true;
+  const stored = weapon.location ?? unit.weaponLocationById?.[id];
+  return canonicalWeaponMountLocation(stored) === `${chainWhipArm(unit)}_arm`;
 }
 
 function evaluateSingleWeaponLegality(
@@ -375,6 +401,13 @@ function evaluateSingleWeaponLegality(
       'shield_raised',
       id,
       `Weapon '${id}' is behind a raised shield and cannot fire`,
+    );
+  }
+  if (behindChainWhip(weapon, unit, id)) {
+    return weaponFailure(
+      'chain_whip_grapple',
+      id,
+      `Weapon '${id}' cannot fire in a chain whip grip`,
     );
   }
   return { legal: true };
@@ -577,7 +610,9 @@ export function evaluateAttackDeclaration(input: {
       input.weaponIds[0],
     );
   }
-  const blind = sensorsDestroyedReason(input.attackerUnit);
+  const blind =
+    demolitionBlockedReason(input.attackerUnit) ??
+    sensorsDestroyedReason(input.attackerUnit);
   if (blind) return invalidTargetFailure(blind, input.weaponIds[0]);
   const targetOnField = checkTargetOnField(input.targetId, input.targetUnit);
   if (!targetOnField.onField) {
@@ -585,6 +620,7 @@ export function evaluateAttackDeclaration(input: {
   }
   const [first] = declaredAttacksForTurn(input.session, input.attackerId);
   const unavailable =
+    chainWhipTargetBlockedReason(input.attackerUnit, input.targetId) ??
     nativeDamageTargetBlockedReason(input.targetUnit) ??
     stealthSecondaryTargetBlockedReason(
       input.targetUnit,

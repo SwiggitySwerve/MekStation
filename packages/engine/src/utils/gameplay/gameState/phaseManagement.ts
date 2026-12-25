@@ -16,6 +16,8 @@ import { resetPerTurnUnitFields } from '@/utils/gameplay/perTurnUnitFields';
 import { afterMovementRadicalHeatSinks } from '@/utils/gameplay/radicalHeatSinks';
 import { advanceVehicleCrewStun } from '@/utils/gameplay/vehicleCrewStun';
 
+import { advanceDemolition } from '../demolitionState';
+
 export function applyPhaseChanged(
   state: IGameState,
   event: IGameEvent,
@@ -119,7 +121,7 @@ export function applyTurnStarted(
     // advanceVehicleCrewStun (C14) is its own once-per-round step, not part of
     // the shared per-turn unit fields.
     units[unitId] = advanceVehicleCrewStun(
-      resetPerTurnUnitFields(held, { presence: 'explicit' }),
+      advanceDemolition(resetPerTurnUnitFields(held, { presence: 'explicit' })),
     );
     // A new round counts toward a tired crew's fatigue (Entity.java:8224).
     if (held.crewFatigue)

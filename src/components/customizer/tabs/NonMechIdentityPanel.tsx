@@ -16,8 +16,10 @@
 
 import React from 'react';
 
+import type { SourceRulesLevel } from '@/utils/construction/unitTechnologyDecoder';
+
 import { Input, Select } from '@/components/ui/Input';
-import { ALL_RULES_LEVELS, RulesLevel } from '@/types/enums/RulesLevel';
+import { ALL_RULES_LEVELS } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 
 import {
@@ -46,8 +48,10 @@ export interface NonMechIdentityPanelProps {
   mulId: string;
   /** Introduction year. */
   year: number;
-  /** Rules / tech level. */
-  rulesLevel: RulesLevel;
+  /** Rules / tech level shown; may be the loaded Unofficial. */
+  rulesLevel: SourceRulesLevel;
+  /** The levels the select offers (`offeredRulesLevels`); official by default. */
+  rulesLevels?: readonly SourceRulesLevel[];
   techBase: TechBase;
   /** Tons, on the weight-bearing types. */
   tonnage?: number;
@@ -57,7 +61,7 @@ export interface NonMechIdentityPanelProps {
   onModelChange: (model: string) => void;
   onMulIdChange: (mulId: string) => void;
   onYearChange: (year: number) => void;
-  onRulesLevelChange: (rulesLevel: RulesLevel) => void;
+  onRulesLevelChange: (rulesLevel: SourceRulesLevel) => void;
   /** Without it the tech base is a plain value. */
   onTechBaseChange?: (techBase: TechBase) => void;
 
@@ -82,6 +86,7 @@ export function NonMechIdentityPanel({
   mulId,
   year,
   rulesLevel,
+  rulesLevels = ALL_RULES_LEVELS,
   techBase,
   tonnage,
   onChassisChange,
@@ -154,9 +159,11 @@ export function NonMechIdentityPanel({
             id="nonMechRulesLevel"
             label="Tech Level"
             value={rulesLevel}
-            onChange={(e) => onRulesLevelChange(e.target.value as RulesLevel)}
+            onChange={(e) =>
+              onRulesLevelChange(e.target.value as SourceRulesLevel)
+            }
             disabled={readOnly}
-            options={ALL_RULES_LEVELS.map((level) => ({
+            options={rulesLevels.map((level) => ({
               value: level,
               label: level,
             }))}

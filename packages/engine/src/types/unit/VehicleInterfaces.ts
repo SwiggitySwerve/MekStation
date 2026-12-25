@@ -4,6 +4,8 @@
  * Defines interfaces for combat vehicles, VTOLs, and support vehicles.
  */
 
+import type { IMountedWeaponQuirks } from '@/types/equipment/MountedEquipment';
+
 import type {
   SuperHeavyVehicleLocation,
   VehicleLocation,
@@ -68,6 +70,8 @@ export interface IVehicleAllowanceSourceContext extends IVehicleTurretSourceCont
  * Vehicle-mounted equipment item
  */
 export interface IVehicleMountedEquipment extends IUnitMountedEquipmentIdentity {
+  /** Design quirks of this weapon; see serialization/carriedWeaponQuirks. */
+  readonly weaponQuirks?: IMountedWeaponQuirks;
   /** Preserve source BV identity only while this resolved mount is unchanged. */
   readonly sourceIdentity?: Readonly<VehicleSourceIdentity>;
   /** Explicit kind survives canonical IDs shared by ammunition and launchers. */

@@ -218,9 +218,14 @@ export function isExplicitIndirectWeapon(
   weaponData: IWeaponAttackData | undefined,
   weaponId: string,
 ): boolean {
+  // The declaration is read too: an inferno shot resolves in the Heat mode.
   return (
     weaponData?.mode === 'Indirect' ||
-    payload.weaponModes?.[weaponId] === 'Indirect'
+    payload.weaponModes?.[weaponId] === 'Indirect' ||
+    payload.weaponAttacks?.some(
+      (declared) =>
+        declared.weaponId === weaponId && declared.mode === 'Indirect',
+    ) === true
   );
 }
 
