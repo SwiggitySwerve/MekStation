@@ -153,3 +153,35 @@ export function storedReplayFenceOf(
     .rootPublicRevision;
   return typeof revision === 'number' ? { rootPublicRevision: revision } : null;
 }
+
+/**
+ * The write for a caller that read the row in this same transaction, where no
+ * refusal can happen. Throwing rolls the transaction back, append included,
+ * so a ledger entry never survives a materialization that did not apply.
+ */
+export function applyCampaignSourceRow(
+  db: Database.Database,
+  campaignId: string,
+  context: {
+    readonly fenceRevision: number;
+    readonly sourceRecord: {
+      readonly expectedRowVersion: number;
+      readonly record: SerializedCampaign;
+      readonly version: number;
+    };
+  },
+): void {
+  const { sourceRecord } = context;
+  const materialized = materializeCampaignSourceRow(db, {
+    campaignId,
+    expectedRowVersion: sourceRecord.expectedRowVersion,
+    fenceRevision: context.fenceRevision,
+    record: sourceRecord.record,
+    nextVersion: sourceRecord.version,
+  });
+  if (materialized.kind !== 'ok') {
+    throw new Error(
+      `Source materialization did not apply: ${materialized.kind}`,
+    );
+  }
+}
