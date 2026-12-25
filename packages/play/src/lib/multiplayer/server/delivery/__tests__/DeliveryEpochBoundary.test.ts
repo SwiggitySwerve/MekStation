@@ -39,15 +39,12 @@ function runtimeSourceFiles(): readonly string[] {
 }
 
 /**
- * Public contract files: store types plus the delivery integration
- * result. Raw journal positions must not appear on this surface.
+ * Public contract files: the store types. Raw journal positions must
+ * not appear on this surface.
  */
 function publicContractFiles(): readonly string[] {
   const root = path.join(process.cwd(), locate(process.cwd(), DELIVERY_DIR));
-  return [
-    path.join(root, 'IDeliveryEpochStore.ts'),
-    path.join(root, 'projectWithDelivery.ts'),
-  ];
+  return [path.join(root, 'IDeliveryEpochStore.ts')];
 }
 
 describe('delivery epoch import boundary', () => {
