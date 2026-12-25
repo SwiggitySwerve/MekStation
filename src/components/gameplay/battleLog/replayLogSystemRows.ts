@@ -187,7 +187,7 @@ function switchedRow(
     const [first, ...others] = (litUnitIds ?? []).map(unit);
     return {
       icon: 'status',
-      sign: 'eye',
+      sign: 'searchlight',
       actor: { name: 'Unseen unit' },
       text: 'Searchlight',
       target: first,
@@ -197,12 +197,13 @@ function switchedRow(
     };
   }
   if (weaponId === undefined) return row('Blue Shield', NEXT_TURN);
-  if (weaponId === SEARCHLIGHT_ORDER_ID) return row('Searchlight');
+  if (weaponId === SEARCHLIGHT_ORDER_ID)
+    return { ...row('Searchlight'), sign: 'searchlight' };
   const litId = lightUpTargetOf(weaponId);
   if (litId !== undefined)
     return {
       icon: 'status',
-      sign: 'eye',
+      sign: 'searchlight',
       actor,
       text: 'Searchlight',
       target: unit(litId),
@@ -396,7 +397,7 @@ function buildRow(
       if (typeof p.destroyed !== 'boolean') return undefined;
       return {
         icon: 'status',
-        sign: 'eye',
+        sign: 'searchlight',
         actor,
         text: 'Searchlight',
         roll: rolled(p.roll),
