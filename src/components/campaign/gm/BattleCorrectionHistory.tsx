@@ -8,6 +8,7 @@ import type {
 
 import { LogSign } from '@/components/ui/Log';
 import { KindLogRow, KindSign, type LogKind } from '@/components/ui/LogKind';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { GameSide } from '@/types/gameplay';
 import { plural } from '@/utils/formatting/plural';
 
@@ -110,9 +111,7 @@ export function BattleCorrectionHistory({
       {corrections.toReversed().map((correction) => {
         const { correctedAt, before, after, lost, reason } = correction;
         const [was, is] = [winnerOf(before.winner), winnerOf(after.winner)];
-        const [from, backTo] = [lost.from, lost.backTo].map((iso) =>
-          iso.slice(0, 10),
-        );
+        const [from, backTo] = [lost.from, lost.backTo].map(formatCampaignDate);
         return (
           <KindLogRow
             key={correctedAt}

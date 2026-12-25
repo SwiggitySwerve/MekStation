@@ -21,6 +21,7 @@ import { SoloUnitMarketPanel } from '@/components/gameplay/soloDesk/unitMarket/S
 import { SoloUnitSalePanel } from '@/components/gameplay/soloDesk/unitMarket/SoloUnitSalePanel';
 import { SoloBattleReview } from '@/components/gameplay/soloReview/SoloBattleReview';
 import { Button, LoadingState, Notice, PageLayout } from '@/components/ui';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { GameStatus } from '@/types/gameplay';
 
 import { OpenRecoveryFile, RecoveryFilePanel } from './RecoveryFileControls';
@@ -196,7 +197,7 @@ export function SoloOperationsScreen(props: ISoloScreenProps): ReactElement {
   return (
     <PageLayout
       title={desk.name}
-      subtitle={'Solo Operations · ' + desk.currentDate.slice(0, 10)}
+      subtitle={'Solo Operations · ' + formatCampaignDate(desk.currentDate)}
       backLink="/gameplay/campaigns"
       backLabel="Campaigns"
       maxWidth="wide"

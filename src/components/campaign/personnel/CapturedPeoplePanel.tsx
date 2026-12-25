@@ -11,6 +11,7 @@ import type { ICapturedPeopleView } from '@/types/campaign/Prisoner';
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
 import { Badge, Button } from '@/components/ui';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { formatCBills } from '@/types/campaign/Money';
 
 export function CapturedPeoplePanel({
@@ -75,7 +76,7 @@ export function CapturedPeoplePanel({
                   <>
                     <span>Held by: {faction}</span>
                     <CampaignFact icon="calendar" word="Captured">
-                      {capturedOn}
+                      {formatCampaignDate(capturedOn)}
                     </CampaignFact>
                   </>
                 }
