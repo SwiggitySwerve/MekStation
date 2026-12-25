@@ -228,7 +228,22 @@ test.describe(
           activeMissionId: null,
           missionCount: 0,
         });
+        // The enemy's offer stands only while the contract of its captives runs.
+        const contract = {
+          id: 'contract-running',
+          name: 'Border Watch',
+          status: 'Active',
+          type: 'mission',
+          systemId: 'terra',
+          scenarioIds: [],
+          description: 'The contract both people were taken on.',
+          briefing: '',
+          startDate: today,
+          createdAt: `${today}T00:00:00.000Z`,
+          updatedAt: `${today}T00:00:00.000Z`,
+        };
         stores.campaign.getState().updateCampaign({
+          missions: new Map([[contract.id, contract]]),
           prisoners: [
             {
               id: 'prisoner',
@@ -238,7 +253,7 @@ test.describe(
               piloting: 5,
               capturedOn: today,
               matchId: 'match-past',
-              contractId: 'contract-past',
+              contractId: 'contract-running',
               willingToDefect: false,
             },
           ],
@@ -252,7 +267,7 @@ test.describe(
               pilotId: 'captive',
               faction: 'Draconis Combine',
               capturedOn: today,
-              contractId: 'contract-past',
+              contractId: 'contract-running',
             },
           ],
           capturedRansomOffer: {

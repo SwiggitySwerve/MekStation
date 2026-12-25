@@ -218,7 +218,7 @@ it.each<[GameEventType, unknown, string]>([
   [
     T.UnitOrderGiven,
     { ...unit, order: 'detonate', troopers: 3 },
-    '<ammo-explosion> Atlas Implants detonate 3 troopers',
+    '<ammo-explosion> Atlas Implants detonate 3 <pilot>',
   ],
   [T.UnitOrderGiven, { ...unit, order: 'clear-jam' }, '<jam> Atlas clearing'],
   [T.C3NetworkChosen, { ...unit, peerId: 'o1' }, '<link> Atlas C3 → Locust'],
