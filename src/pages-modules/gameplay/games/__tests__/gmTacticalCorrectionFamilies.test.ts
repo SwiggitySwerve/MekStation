@@ -497,7 +497,7 @@ describe('GM damage, initiative, rescue and objective corrections', () => {
   it('restores what a critical hit destroyed', () => {
     expect(mount().preview('gm.restore-equipment')).toMatchObject({
       status: 'blocked',
-      reason: expect.stringMatching(/^No equipment of this battle/),
+      reason: expect.stringMatching(/^No critical hit of this battle/),
     });
     const battle = liveBattle();
     const hitSequence = recordPayload(
@@ -517,7 +517,7 @@ describe('GM damage, initiative, rescue and objective corrections', () => {
     // Nothing is chosen for the game master.
     expect(preview('gm.restore-equipment')).toMatchObject({
       status: 'blocked',
-      reason: 'Choose equipment that a critical hit destroyed.',
+      reason: 'Choose the critical hit to take back.',
     });
     const value = preview(
       'gm.restore-equipment',

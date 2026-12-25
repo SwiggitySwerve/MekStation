@@ -7,9 +7,9 @@ import {
   captureBrowserStores,
   MEKSTATION_BROWSER_DB_NAME,
   MEKSTATION_BROWSER_DB_VERSION,
-  readImportableSnapshot,
   replaceBrowserStores,
   serializeBrowserSnapshot,
+  type SnapshotSource,
 } from '..';
 import { memoryStorage } from './memoryStorage';
 
@@ -54,14 +54,18 @@ async function textOf(handles: Parameters<typeof captureBrowserStores>[0]) {
   return serializeBrowserSnapshot(captured.snapshot);
 }
 
+function sourceOf(text: string): SnapshotSource {
+  const bytes = new TextEncoder().encode(text);
+  return async (at) => bytes.slice(at);
+}
+
 describe('replaceBrowserStores', () => {
   it('leaves exactly what the snapshot holds, also when run twice', async () => {
     const wanted = await textOf(await profile('atlas'));
     const target = await profile('locust');
 
-    const snapshot = readImportableSnapshot(wanted);
-    await replaceBrowserStores(snapshot, target);
-    await replaceBrowserStores(snapshot, target);
+    await replaceBrowserStores(sourceOf(wanted), target);
+    await replaceBrowserStores(sourceOf(wanted), target);
 
     expect(await textOf(target)).toBe(wanted);
   });
@@ -72,7 +76,7 @@ describe('replaceBrowserStores', () => {
       indexedDB: new IDBFactory(),
       localStorage: memoryStorage(),
     };
-    await replaceBrowserStores(readImportableSnapshot(wanted), target);
+    await replaceBrowserStores(sourceOf(wanted), target);
     expect(await textOf(target)).toBe(wanted);
   });
 
@@ -90,16 +94,8 @@ describe('replaceBrowserStores', () => {
     };
 
     await expect(
-      replaceBrowserStores(readImportableSnapshot(wanted), target),
+      replaceBrowserStores(sourceOf(wanted), target),
     ).rejects.toThrow('Storage is full');
     expect(target.localStorage.getItem('campaign-locust')).toBe('locust');
-  });
-
-  it('refuses damaged text and newer databases', async () => {
-    const wanted = await textOf(await profile('atlas'));
-    expect(() =>
-      readImportableSnapshot(wanted.replace('campaign-atlas', 'campaign-x')),
-    ).toThrow('damaged');
-    expect(() => readImportableSnapshot('{}')).toThrow('damaged');
   });
 });

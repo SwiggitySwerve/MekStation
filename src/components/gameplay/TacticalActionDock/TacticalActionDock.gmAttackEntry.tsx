@@ -42,7 +42,7 @@ export function AttackEntry({
   const choice = choices.find(({ value }) => value === chosen) ?? choices[0];
   const target = choice && session.currentState.units[choice.attack.targetId];
   const held = target && heldDamageValues(target);
-  if (!choice || !held) return null;
+  if (!held) return null;
 
   const { attack } = choice;
   const locations = Object.keys(held.armor);

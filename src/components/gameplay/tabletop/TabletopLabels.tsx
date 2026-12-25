@@ -142,7 +142,8 @@ export function tabletopLabelAccessibleName(
     ? 'destroyed'
     : `facing ${getFacingName(token.facing)?.toLowerCase() ?? 'unknown'}`;
   const target = chosenTarget ? ', chosen target' : '';
-  return `${name.accessible}${ordinal}, ${side}, ${state}${target}`;
+  const player = token.playedBy ? ', played by the computer' : '';
+  return `${name.accessible}${ordinal}, ${side}${player}, ${state}${target}`;
 }
 
 interface ITagProps {

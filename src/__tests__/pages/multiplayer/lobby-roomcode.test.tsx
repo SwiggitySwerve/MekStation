@@ -388,7 +388,11 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     expect(screen.getByLabelText('Vault Password')).toBeInTheDocument();
   });
 
-  it('tells a newcomer that the lobby is full', async () => {
+  it.each([
+    ['', true],
+    ['mekstation_door=1', false],
+  ])('tells a newcomer that the lobby is full: %s', async (cookie, watch) => {
+    jest.spyOn(document, 'cookie', 'get').mockReturnValue(cookie);
     mockReload.mockClear();
     mockSession = {
       ...baseSession('lobby'),
@@ -405,9 +409,12 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     const full = await screen.findByTestId('multiplayer-lobby-full');
     expect(full).toHaveTextContent('Every seat is taken. Ask the host');
     expect(full).not.toHaveTextContent('no longer');
+    // A friend from the home network has no Multiplayer page to go to.
+    expect(/you can watch it/.test(full.textContent ?? '')).toBe(watch);
     expect(screen.queryByText('Joining lobby...')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
     expect(mockReload).toHaveBeenCalledTimes(1);
+    jest.restoreAllMocks();
   });
 
   it.each([
@@ -693,6 +700,7 @@ describe('Multiplayer lobby page — surface swap on status', () => {
       render(<LobbyPage />);
       await unlockVault();
       expect(await screen.findByText(text)).toBeVisible();
+      expect(screen.queryByText('Joining lobby...')).toBeNull();
       expect(
         screen.getAllByRole('link', { name: 'Back to Multiplayer' })[0],
       ).toHaveAttribute('href', '/multiplayer');
@@ -1253,7 +1261,7 @@ describe('Multiplayer lobby page — a dropped player during a battle', () => {
     );
   });
 
-  it('shows who took over as host above the pause', async () => {
+  it('shows who took over as host once, in the pause', async () => {
     mockSession = {
       ...paused(PLAYER_ID),
       intentError: {
@@ -1268,5 +1276,6 @@ describe('Multiplayer lobby page — a dropped player during a battle', () => {
     expect(within(overlay).getByRole('status')).toHaveTextContent(
       'Guest is now the host.',
     );
+    expect(screen.getAllByText('Guest is now the host.')).toHaveLength(1);
   });
 });

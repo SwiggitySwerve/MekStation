@@ -219,6 +219,8 @@ export interface IUnitTokenBase {
   readonly designName?: string;
   /** Side (for coloring) */
   readonly side: GameSide;
+  /** The computer plays it for its side (`IGameUnit.playedBy`). */
+  readonly playedBy?: 'computer';
   /** Current position */
   readonly position: IHexCoordinate;
   /** Last visible position for fog-of-war placeholder rendering. */
@@ -328,6 +330,8 @@ export interface IVehicleToken extends IUnitTokenBase {
   readonly turretFacing?: Facing;
   /** Hex facing of a dual-turret vehicle's front turret. */
   readonly frontTurretFacing?: Facing;
+  /** How many units ride in it; absent when none does. */
+  readonly passengersAboard?: number;
   /**
    * Current altitude level for altitude-tracked vehicle motives such as VTOL
    * and WiGE. Undefined for ground-only vehicles or callers that have not

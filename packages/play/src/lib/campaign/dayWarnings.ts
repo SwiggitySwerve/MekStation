@@ -19,7 +19,7 @@ import { plural } from '@/utils/formatting/plural';
 
 import type { ICampaignDayStores } from './campaignDayStores';
 
-import { addCampaignDays } from './campaignCalendar';
+import { addCampaignDays, formatCampaignDate } from './campaignCalendar';
 import {
   campaignDay,
   costOfMissing,
@@ -100,8 +100,8 @@ function battleWarnings(
           id: `battle-due-${contract.id}`,
           text:
             missed.length === 1
-              ? `${contract.name}: the battle that must be fought by ${firstMissed.dueOn} would be missed. ${costOfMissing(missed)}`
-              : `${contract.name}: ${missed.length} battles would be missed, the first due by ${firstMissed.dueOn}. ${costOfMissing(missed)}`,
+              ? `${contract.name}: the battle that must be fought by ${formatCampaignDate(firstMissed.dueOn)} would be missed. ${costOfMissing(missed)}`
+              : `${contract.name}: ${missed.length} battles would be missed, the first due by ${formatCampaignDate(firstMissed.dueOn)}. ${costOfMissing(missed)}`,
           ...link,
         });
       const end = contract.endDate ? new Date(contract.endDate) : undefined;
@@ -109,7 +109,7 @@ function battleWarnings(
       if (end && end <= lastPassing && stranded > 0)
         warnings.push({
           id: `contract-ending-${contract.id}`,
-          text: `${contract.name} ends on ${campaignDay(end)} with ${plural(stranded, 'battle')} still open. A battle cannot be fought after the contract ends.`,
+          text: `${contract.name} ends on ${formatCampaignDate(end)} with ${plural(stranded, 'battle')} still open. A battle cannot be fought after the contract ends.`,
           ...link,
         });
       return warnings;

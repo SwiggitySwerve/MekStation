@@ -8,7 +8,7 @@ import type { AppWindows } from './main.windows';
 import { RecentFilesService } from '../services/local/RecentFilesService';
 import { SettingsService } from '../services/local/SettingsService';
 import { IDesktopAppConfig } from './main.config';
-import { pendingPageData, restartApp, undoImport } from './main.import';
+import { pendingPageDataFile, restartApp, undoImport } from './main.import';
 import { MATCHES_DIR, prepareMatchStorage } from './main.matchStorage';
 import { adoptOlderReplays } from './main.replayStorage';
 import {
@@ -58,7 +58,8 @@ export async function createMainWindow(
 
   installDesktopSecurityHeaders(config.developmentMode);
   const restoring =
-    !config.developmentMode && (await pendingPageData(userDataPath)) !== null;
+    !config.developmentMode &&
+    (await pendingPageDataFile(userDataPath)) !== null;
 
   const savedBounds = savedWindowBounds(settingsService);
   const mainWindow = buildAppWindow(context, startBounds(config, savedBounds));
@@ -85,6 +86,16 @@ export async function createMainWindow(
       }
     }
   }
+
+  // An import goes on at the next start, so closing its page ends the app on
+  // macOS too.
+  let unfinishedImport = false;
+  mainWindow.webContents.on('did-navigate', (_event, url) => {
+    unfinishedImport = url.endsWith(RESTORE_PATH);
+  });
+  mainWindow.on('closed', () => {
+    if (unfinishedImport) app.quit();
+  });
 
   mainWindow.once('ready-to-show', () => {
     const startMinimized = settingsService?.get('startMinimized') ?? false;
@@ -123,7 +134,8 @@ export async function openAppWindow(
 ): Promise<BrowserWindow | null> {
   const { appPath, config, settingsService, userDataPath, windows } = context;
   const restoring =
-    !config.developmentMode && (await pendingPageData(userDataPath)) !== null;
+    !config.developmentMode &&
+    (await pendingPageDataFile(userDataPath)) !== null;
   if (restoring || windows.held) {
     void dialog.showMessageBox({
       type: 'info',

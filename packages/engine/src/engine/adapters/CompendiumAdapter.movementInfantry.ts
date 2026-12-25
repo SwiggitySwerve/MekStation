@@ -240,6 +240,7 @@ export function squadLoad(unitData: Record<string, unknown>) {
     stringField(unitData, 'motionType', 'motiveType'),
   );
   return {
+    clan,
     equipment,
     mounts,
     motion,

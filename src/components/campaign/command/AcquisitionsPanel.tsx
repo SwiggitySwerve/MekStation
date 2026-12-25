@@ -21,6 +21,7 @@ import {
   Notice,
   Select,
 } from '@/components/ui';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 import { formatCBills } from '@/types/campaign/Money';
 
@@ -329,7 +330,7 @@ export function AcquisitionsPanel({
                 className="text-text-theme-primary tabular-nums"
                 data-testid="acquisition-current-date"
               >
-                {currentDate.toISOString().slice(0, 10)}
+                {formatCampaignDate(currentDate)}
               </span>
             </CampaignFact>
           </div>

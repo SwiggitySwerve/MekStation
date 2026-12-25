@@ -178,7 +178,7 @@ it('counts from the troopers a campaign unit opened the battle with', () => {
   ];
   const { units } = carried[0]!.payload as { units: IGameUnit[] };
   expect(
-    units.map((entry) => accumulatorToToken(seedAccumulator(entry))),
+    units.map((entry) => accumulatorToToken(seedAccumulator(entry), 0)),
   ).toEqual([
     expect.objectContaining({ infantryCount: 24 }),
     expect.objectContaining({ trooperCount: 3 }),

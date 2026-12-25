@@ -195,6 +195,75 @@ test('a joined branch also gets the tests that name no changed file', () => {
   assert.deepEqual(choose('README.md', true), []);
 });
 
+test('a joined branch gets the tests of what uses a changed engine file', () => {
+  const engine = 'packages/engine/src';
+  const sources = {
+    [`${engine}/utils/load.ts`]: '',
+    [`${engine}/units/UnitApi.ts`]: "import '@/utils/load';",
+    [`${engine}/units/__tests__/UnitApi.test.ts`]:
+      "import './UnitApi.test-helpers';",
+    [`${engine}/units/__tests__/UnitApi.test-helpers.ts`]:
+      "import '../UnitApi';",
+    // One of the many tests that only happen to use it.
+    [`${engine}/units/__tests__/screen.test.ts`]: "import '../UnitApi';",
+    [`${engine}/utils/index.ts`]: "export * from './load';",
+    [`${engine}/units/Mount.ts`]: "import '@/utils';",
+    [`${engine}/units/__tests__/Mount.test.ts`]: "import './mounts';",
+  };
+  const choose = (bundle) => [
+    ...chooseTests(
+      [`${engine}/utils/load.ts`],
+      Object.keys(sources),
+      (name) => sources[name],
+      bundle,
+    ).chosen,
+  ];
+  assert.deepEqual(choose(false), []);
+  assert.deepEqual(choose(true), [
+    [
+      `${engine}/units/__tests__/UnitApi.test.ts`,
+      'named after UnitApi.ts, which uses load.ts',
+    ],
+    [
+      `${engine}/units/__tests__/Mount.test.ts`,
+      'named after Mount.ts, which uses load.ts',
+    ],
+  ]);
+});
+
+test('a joined branch gets the tests that name the folder of changed data', () => {
+  const sources = {
+    'public/data/equipment/official/ammunition/other.json': '',
+    'public/data/units/index.json': '',
+    'src/__tests__/count.test.ts':
+      "join(cwd, 'public/data/equipment/official');",
+    'src/__tests__/apart.test.ts': "join(cwd, 'public', 'data', 'equipment');",
+    'src/__tests__/files.test-helpers.ts': "read('public/data/equipment');",
+    'src/__tests__/helped.test.ts': "import './files.test-helpers';",
+    'src/__tests__/units.test.ts': "read('public/data/units');",
+    'src/__tests__/beside.test.ts':
+      "read('public/data/equipment/official/weapons/missile.json');",
+    'src/__tests__/schema.test.ts':
+      "read('public/data/equipment/_schema/unit-schema.json');",
+  };
+  const choose = (bundle) => [
+    ...chooseTests(
+      ['public/data/equipment/official/ammunition/other.json'],
+      Object.keys(sources),
+      (name) => sources[name],
+      bundle,
+    ).chosen,
+  ];
+  const why = 'reads public/data/equipment';
+  assert.deepEqual(choose(false), []);
+  assert.deepEqual(choose(true), [
+    ['src/__tests__/count.test.ts', `${why}/official`],
+    ['src/__tests__/apart.test.ts', why],
+    ['src/__tests__/helped.test.ts', why],
+    ['src/__tests__/beside.test.ts', `${why}/official/weapons/missile.json`],
+  ]);
+});
+
 test('a file split into parts is one step for a joined branch', () => {
   const sources = {
     'src/token/Token.marks.tsx': '',

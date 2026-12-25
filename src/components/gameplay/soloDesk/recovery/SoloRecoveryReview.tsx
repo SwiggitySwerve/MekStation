@@ -12,6 +12,10 @@ import { CampaignFactList } from '@/components/campaign/CampaignFactList';
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { readinessStatusVariant } from '@/components/campaign/missionLaunchReadinessPanel';
 import { Badge } from '@/components/ui';
+import {
+  formatCampaignDate,
+  withCampaignDates,
+} from '@/lib/campaign/campaignCalendar';
 import { displayPartNames } from '@/lib/campaign/repair/partDisplayName';
 import { formatCBills } from '@/types/campaign/Money';
 
@@ -21,7 +25,6 @@ import {
 } from '../deployment/soloDeploymentModel';
 import {
   costLabel,
-  dayOf,
   daysLabel,
   recoveryUnitSuffix,
   stockLine,
@@ -38,8 +41,8 @@ export function SoloRecoveryReview({
   readonly quote: ISoloRecoveryQuote;
 }): ReactElement {
   const pilot = quote.pilotId ? pilotNameFor(desk, quote.pilotId) : undefined;
-  const from = dayOf(desk.currentDate);
-  const to = dayOf(quote.endsOn);
+  const from = formatCampaignDate(desk.currentDate);
+  const to = formatCampaignDate(quote.endsOn);
   const facts: ComponentProps<typeof CampaignFactList>['facts'] = [
     { label: 'Cost', value: costLabel(quote.cost) },
     ...(quote.upkeep > 0
@@ -63,7 +66,7 @@ export function SoloRecoveryReview({
         {quote.details.length > 0 && (
           <ul className="text-text-theme-secondary list-disc space-y-0.5 pl-5 text-sm">
             {quote.details.map((line, index) => (
-              <li key={index}>{line}</li>
+              <li key={index}>{withCampaignDates(line)}</li>
             ))}
           </ul>
         )}
@@ -73,7 +76,7 @@ export function SoloRecoveryReview({
             <h4 className={subheadingClass}>Checks During These Days</h4>
             <ul className="text-text-theme-secondary mt-1 list-disc space-y-0.5 pl-5 text-sm break-words">
               {quote.checks.lines.map((line) => (
-                <li key={line}>{line}</li>
+                <li key={line}>{withCampaignDates(line)}</li>
               ))}
             </ul>
             <p className="text-text-theme-secondary mt-1 text-xs">

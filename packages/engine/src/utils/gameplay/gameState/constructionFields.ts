@@ -50,6 +50,8 @@ export const CONSTRUCTION_FIELDS = [
   'targetingComputerEquipment',
   'unlikeLegsModifier',
   'tonnage',
+  'transportMass',
+  'troopRooms',
   'unitQuirks',
   'clanSensors',
   'weaponFirepowerById',

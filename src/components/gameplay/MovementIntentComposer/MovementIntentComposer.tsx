@@ -23,6 +23,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import type { IMovementIntentState, PostureActionType } from '@/types/gameplay';
 
 import {
+  intentToMovementDeclaration,
   isProneTurnItem,
   selectBudgetOptions,
   selectLedgerTotalMp,
@@ -43,6 +44,7 @@ import {
 
 import type { IMovementComposerContext } from './composer.types';
 
+import { CargoOrders } from '../CargoOrders';
 import { BattleOutlet, useBattleSurface } from '../compactBattle/BattleSurface';
 import { MapMenuOrders } from '../compactBattle/MapMenu';
 import {
@@ -247,6 +249,18 @@ export function MovementIntentComposer({
     [capability, context.commandContext, bestRemainingMp],
   );
 
+  // Whoever gets on or off does so where the draft ends, or here.
+  const cargoMode =
+    effectivePendingMode ?? affordableBudgets[0]?.mode ?? MovementType.Walk;
+  const cargoEnd =
+    unit &&
+    intentToMovementDeclaration(
+      movementIntent,
+      cargoMode,
+      unit.position,
+      unit.facing,
+    )?.destination;
+
   const stayingProne = turnsWhileProne(movementIntent);
   const implicitStandingRow = stayingProne
     ? USED_BEFORE_FALL_ROW
@@ -380,6 +394,21 @@ export function MovementIntentComposer({
 
   const onBackward =
     capability && canWalkBackwards(capability) ? handleBackward : undefined;
+  const cargoOrders = session && unit && (
+    <CargoOrders
+      session={session}
+      unitId={unit.id}
+      to={cargoEnd ?? unit.position}
+      driveMp={ledgerTotalMp}
+      capabilityOf={(id) => context.capabilityOf?.(id) ?? null}
+      commandedBy={context.commandedBy}
+      disabled={blocked || overEveryBudget}
+      onOrder={(cargo) =>
+        commitComposedMovement(movementIntent, cargoMode, { cargo })
+      }
+    />
+  );
+
   return (
     // Compact dock row: posture | cost | mode + Lock In. The dock is
     // PRIMARY-ACTION chrome, not FOCUS, so the row targets ~120-155px at
@@ -425,6 +454,8 @@ export function MovementIntentComposer({
           onAddPosture={handleAddPosture}
         />
       )}
+      {/* The board shows these with the order sheet closed too. */}
+      {surface && cargoOrders}
       <BattleOutlet into="posture">
         <div className="min-w-0 lg:pr-4">
           <PosturePalette
@@ -454,6 +485,7 @@ export function MovementIntentComposer({
               })
             }
           />
+          {!surface && cargoOrders}
         </div>
       </BattleOutlet>
       <BattleOutlet into="ledger">
