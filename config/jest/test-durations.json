@@ -536,6 +536,7 @@
   "src/__tests__/integration/phase3RoundTrip.test.ts": 650,
   "src/__tests__/integration/phase4CampaignRoundTrip.test.ts": 1130,
   "packages/server/src/lib/multiplayer/server/__tests__/fogStreams.test.ts": 7600,
+  "packages/server/src/lib/multiplayer/server/__tests__/fogStreams.freeForAll.test.ts": 20000,
   "packages/server/src/lib/multiplayer/server/__tests__/phase4Multiplayer.test.ts": 1110,
   "src/__tests__/integration/pilotXpSpendFromCampaign.test.tsx": 1090,
   "src/__tests__/integration/rosterEmploymentDerive.test.ts": 630,
