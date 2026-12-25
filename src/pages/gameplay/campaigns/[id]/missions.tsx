@@ -35,6 +35,7 @@ import {
 } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
 import { ContractBattleList } from '@/pages-modules/gameplay/campaigns/ContractBattleList';
 import { EndContractButton } from '@/pages-modules/gameplay/campaigns/EndContractButton';
+import { InterdictConvoyButton } from '@/pages-modules/gameplay/campaigns/InterdictConvoyButton';
 import {
   contractProgress,
   contractSalvageShare,
@@ -119,6 +120,9 @@ export function MissionCard({
     contract !== null &&
     campaign !== undefined &&
     !hasContractStarted(contract, campaign.currentDate);
+
+  // With weekly battles, one the player starts while none is offered is extra.
+  const extra = contract?.battles !== undefined;
 
   return (
     <CampaignPanel
@@ -231,17 +235,30 @@ export function MissionCard({
             {contract && !waiting && (
               <RentFacilitiesButton contract={contract} />
             )}
+            {contract && !battleOpen && !waiting && (
+              <InterdictConvoyButton contract={contract} />
+            )}
             {openBattles(mission).length === 0 && !battleOpen && !waiting && (
-              <Link
-                prefetch={false}
-                className={buttonClasses(next ? 'primary' : 'secondary')}
-                href={`/gameplay/campaigns/${encodeURIComponent(
-                  campaignId,
-                )}/missions/${encodeURIComponent(mission.id)}/launch`}
-                data-testid={`mission-launch-${mission.id}`}
-              >
-                Launch
-              </Link>
+              <>
+                {extra && (
+                  <p className="text-text-theme-secondary order-first w-full text-[13px]">
+                    No battle is offered now. You can fight an extra one, which
+                    counts like any other.
+                  </p>
+                )}
+                <Link
+                  prefetch={false}
+                  className={buttonClasses(
+                    next && !extra ? 'primary' : 'secondary',
+                  )}
+                  href={`/gameplay/campaigns/${encodeURIComponent(
+                    campaignId,
+                  )}/missions/${encodeURIComponent(mission.id)}/launch`}
+                  data-testid={`mission-launch-${mission.id}`}
+                >
+                  {extra ? 'Launch Extra Battle' : 'Launch'}
+                </Link>
+              </>
             )}
           </div>
         )}

@@ -117,6 +117,16 @@ export interface IEquipmentOrder {
   readonly on: boolean;
   readonly label: string;
   readonly detail: string;
+  /** Asks in fewer words than the label, which names the location too. */
+  readonly question?: IOrderQuestion;
+}
+
+/** The heading and the button of an order's confirmation step. */
+export interface IOrderQuestion {
+  readonly title: string;
+  readonly confirm: string;
+  /** Nothing is lost by it, so its button does not warn. */
+  readonly harmless?: boolean;
 }
 
 /**
@@ -484,10 +494,7 @@ export interface ITacticalCommand {
    */
   readonly confirmationDetail?: string;
   /** The heading and the button of that step, where the label is too long. */
-  readonly confirmationWords?: {
-    readonly title: string;
-    readonly confirm: string;
-  };
+  readonly confirmationWords?: IOrderQuestion;
   /** Asks for a number in the confirmation step, and says what each one does. */
   readonly confirmationAmount?: ICommandAmount;
   /** True if the command can be undone after commit. */

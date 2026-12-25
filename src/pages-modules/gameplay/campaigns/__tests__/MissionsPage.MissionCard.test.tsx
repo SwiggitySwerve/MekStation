@@ -33,6 +33,15 @@ describe('MissionCard launch affordance', () => {
     );
   });
 
+  it('says that a battle nobody offered is an extra one', () => {
+    const mission = { ...makeContract(MissionStatus.ACTIVE), battles: [] };
+    render(<MissionCard campaignId="campaign-one" mission={mission} next />);
+    expect(
+      screen.getByRole('link', { name: 'Launch Extra Battle' }),
+    ).toBeVisible();
+    expect(screen.getByText(/^No battle is offered now\./)).toBeVisible();
+  });
+
   it.each([true, false])(
     'ends a contract only without a running battle (running: %s)',
     (battleOpen) => {

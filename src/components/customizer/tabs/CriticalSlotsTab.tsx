@@ -112,15 +112,17 @@ export function CriticalSlotsTab({
       className={`bg-surface-deep flex h-full min-h-0 flex-col max-sm:h-auto max-sm:min-h-[calc(100%+var(--workspace-bottom-gap))] ${className}`}
     >
       <CriticalSlotsToolbar
-        equipmentNames={[
+        equipment={[
           ...locations.flatMap((location) =>
             getLocationData(location).slots.flatMap((slot) =>
               [slot, slot.secondary].flatMap((half) =>
-                half?.type === 'equipment' && half.name ? [half.name] : [],
+                half?.type === 'equipment' && half.name
+                  ? [{ category: half.category, name: half.name }]
+                  : [],
               ),
             ),
           ),
-          ...unassignedEquipment.map((item) => item.name),
+          ...unassignedEquipment,
         ]}
         hasMoreLocationsBelow={hasMoreBelow}
         caption={

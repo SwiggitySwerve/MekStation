@@ -87,7 +87,7 @@ export function GlobalLoadoutTrayEquipmentGroup({
               {count}&times;
             </span>
             <span
-              className={`min-w-0 truncate leading-tight font-medium text-inherit ${trayStyles.text.primary}`}
+              className={`min-w-0 leading-tight font-medium break-words text-inherit ${trayStyles.text.primary}`}
             >
               {representative.name}
             </span>
@@ -96,7 +96,7 @@ export function GlobalLoadoutTrayEquipmentGroup({
             )}
           </span>
           <span
-            className={`text-text-theme-secondary mt-0.5 block truncate leading-tight tabular-nums ${trayStyles.text.secondary}`}
+            className={`text-text-theme-secondary mt-0.5 block leading-tight tabular-nums ${trayStyles.text.secondary}`}
           >
             {formatTons(representative.weight)} &middot;{' '}
             {representative.criticalSlots} slot

@@ -4,9 +4,10 @@
  * except infantry carrying field artillery (`ConvInfantry.java:2148`), which
  * CompendiumAdapter.smallUnits.test.ts checks for the whole catalog.
  */
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it, jest } from '@jest/globals';
 
 import { toMovementCapability } from '@/utils/gameplay/adaptedUnitProjection';
+import { logger } from '@/utils/logger';
 
 import { catalogTurnUnit } from './catalogTurnUnit.test-support';
 
@@ -30,4 +31,14 @@ describe('adapted turnsAreFree', () => {
     expect(turnsAreFree('vehicles/AC-2 Carrier.json')).toBeUndefined();
     expect(turnsAreFree('protomechs/Basilisk 2.json')).toBeUndefined();
   });
+});
+
+it('takes a hatchet for no gun, without a warning', () => {
+  const warn = jest.spyOn(logger, 'warn').mockImplementation(() => undefined);
+  const { weapons } = catalogTurnUnit(
+    'battlemechs/3-succession-wars/standard/Hatchetman HCT-3F.json',
+  );
+  expect(weapons.length).toBeGreaterThan(0);
+  expect(warn).not.toHaveBeenCalled();
+  warn.mockRestore();
 });

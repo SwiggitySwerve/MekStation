@@ -227,6 +227,12 @@ describe('shortUnitLabels with multiword chassis', () => {
     ]);
   });
 
+  it('starts with the name when its brackets hold several words', () => {
+    const platoon = { id: 'p', name: 'Foot Platoon (AFFS) (Sappers 2315+)' };
+    expect(shortUnitLabels([platoon], 'pill').get('p')).toBe('Foot Platoon');
+    expect(shortUnitLabels([platoon]).get('p')).toBe('Foot');
+  });
+
   it('distinguishes repeated multiword chassis by model code', () => {
     const labels = shortUnitLabels([
       { id: 'h1', name: 'Shadow Hawk SHD-2H' },
