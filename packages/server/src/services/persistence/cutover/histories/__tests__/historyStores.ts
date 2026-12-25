@@ -9,7 +9,6 @@
  * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
  */
 import Database from 'better-sqlite3';
-import { copyFileSync } from 'node:fs';
 import path from 'node:path';
 
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
@@ -47,7 +46,7 @@ export interface IHistoryStorePaths {
   readonly soloLive: string;
 }
 
-function rekey(
+export function rekey(
   events: readonly IGameEvent[],
   from: string,
   to: string,
@@ -71,7 +70,7 @@ function legacyOpening(events: IGameEvent[]): IGameEvent[] {
   return [{ ...opening, payload } as IGameEvent, ...rest];
 }
 
-function meta(matchId: string): IMatchMeta {
+export function meta(matchId: string): IMatchMeta {
   return {
     matchId,
     hostPlayerId: 'p1',
@@ -159,58 +158,5 @@ export async function buildHistoryStores(
     campaignId: access.campaignId,
     soloDone,
     soloLive,
-  };
-}
-
-/**
- * Fresh writable copies changed by `mutate` (SQL or a function), then
- * reopened read-only for the inspection.
- */
-export function openHistoryCopies(
-  paths: IHistoryStorePaths,
-  dir: string,
-  mutate: {
-    campaign?: string | ((db: Database.Database) => void);
-    matches?: string | ((db: Database.Database) => void);
-  } = {},
-): {
-  campaign: Database.Database;
-  matches: Database.Database;
-  files: { campaign: string; matches: string };
-  close: () => void;
-} {
-  const files = {
-    campaign: path.join(dir, 'campaign-copy.db'),
-    matches: path.join(dir, 'matches-copy.db'),
-  };
-  copyFileSync(paths.campaignPath, files.campaign);
-  copyFileSync(paths.matchPath, files.matches);
-  for (const key of ['campaign', 'matches'] as const) {
-    const change = mutate[key];
-    if (!change) continue;
-    const writable = new Database(files[key]);
-    try {
-      if (typeof change === 'string') writable.exec(change);
-      else change(writable);
-    } finally {
-      writable.close();
-    }
-  }
-  const campaign = new Database(files.campaign, {
-    readonly: true,
-    fileMustExist: true,
-  });
-  const matches = new Database(files.matches, {
-    readonly: true,
-    fileMustExist: true,
-  });
-  return {
-    campaign,
-    matches,
-    files,
-    close: () => {
-      campaign.close();
-      matches.close();
-    },
   };
 }

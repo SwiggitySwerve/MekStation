@@ -1,4 +1,5 @@
 import type { ICampaignJournalEnvelope } from '@/lib/campaign/sync/JournalCampaignEventStore';
+import type { ICampaign } from '@/types/campaign/Campaign';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 import type { IVaultIdentity } from '@/types/vault';
 
@@ -94,4 +95,23 @@ export async function seedJournalCampaign(
 ): Promise<void> {
   const { marker } = await importBaseline(campaignId, now);
   writeCampaignMigrationMarker({ ...marker, state: 'journal' });
+}
+
+/**
+ * The shared populated fixture under `campaignId`, with one unit per force
+ * (its forces double-claim unit ids, which the genesis projection refuses).
+ */
+export function disjointCampaign(campaignId: string): ICampaign {
+  const campaign = buildPopulatedCampaign();
+  const forces = Array.from(campaign.forces.values());
+  return {
+    ...campaign,
+    id: campaignId,
+    forces: new Map(
+      forces.map((force, index) => [
+        force.id,
+        { ...force, unitIds: [`unit-${index}`] },
+      ]),
+    ),
+  };
 }

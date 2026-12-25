@@ -33,7 +33,6 @@ import {
   appendCampaignGenesis,
   authoritativeStateFromSerializedCampaign,
 } from '@/lib/campaign/authority/campaignSourceGenesis';
-import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { replayCampaignEvents } from '@/lib/campaign/sync/applyCampaignEvent';
 import {
@@ -66,7 +65,11 @@ import { Money } from '@/types/campaign/Money';
 import { createPaymentTerms } from '@/types/campaign/PaymentTerms';
 
 import { useCampaignE2eEnvironment } from './campaignE2eEnvironment';
-import { bearerOf, mintIdentity } from './campaignRouteFixture';
+import {
+  bearerOf,
+  disjointCampaign,
+  mintIdentity,
+} from './campaignRouteFixture';
 
 export const NOW = '3025-07-04T00:00:00.000Z';
 
@@ -148,7 +151,7 @@ export async function postCommand(
   };
 }
 
-export { bearerOf, mintIdentity };
+export { bearerOf, disjointCampaign, mintIdentity };
 
 /**
  * Mints one self-issued bearer token, binds it as a player seat of
@@ -165,25 +168,6 @@ export async function seatedCaller(campaignId: string): Promise<string> {
     boundAt: '2026-09-23T00:00:00.000Z',
   });
   return wire;
-}
-
-/**
- * The shared populated fixture under `campaignId`, with one unit per force
- * (its forces double-claim unit ids, which the genesis projection refuses).
- */
-export function disjointCampaign(campaignId: string): ICampaign {
-  const campaign = buildPopulatedCampaign();
-  const forces = Array.from(campaign.forces.values());
-  return {
-    ...campaign,
-    id: campaignId,
-    forces: new Map(
-      forces.map((force, index) => [
-        force.id,
-        { ...force, unitIds: [`unit-${index}`] },
-      ]),
-    ),
-  };
 }
 
 /** Serializes `campaign` at `version` with a roster naming its units. */
