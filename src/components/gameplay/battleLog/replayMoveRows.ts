@@ -31,7 +31,7 @@ import {
   checkName,
 } from '@/components/gameplay/pilotingReadout';
 import { rollComparison } from '@/components/gameplay/rollReadout';
-import { GameEventType } from '@/types/gameplay';
+import { GameEventType, PSRTrigger } from '@/types/gameplay';
 import { plural } from '@/utils/formatting/plural';
 
 import type { IReplayLogUnit, RowParts } from './replayLogRows';
@@ -136,7 +136,9 @@ export function moveRowParts(
         // The dice say that a booster's row is a check.
         text: boosterCheckName(check.reasonCode)
           ? name.replace(/ check$/, '')
-          : name,
+          : check.reasonCode === PSRTrigger.LegDestroyed
+            ? `${name} · leg destroyed`
+            : name,
         result: [
           roll,
           check.passed ? 'Passed' : 'Failed',

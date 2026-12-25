@@ -15,7 +15,6 @@ import {
   createIcePSR,
   createKickMissPSR,
   createKickedPSR,
-  createLegDamagePSR,
   createMASCFailurePSR,
   createPushedPSR,
   createRubblePSR,
@@ -40,11 +39,6 @@ describe('Piloting Skill Rolls', () => {
         fn: createDamagePSR,
         expectedSource: PSRTrigger.PhaseDamage20Plus,
         expectedMod: 1,
-      },
-      {
-        fn: createLegDamagePSR,
-        expectedSource: PSRTrigger.LegDamage,
-        expectedMod: 0,
       },
       {
         fn: createKickedPSR,

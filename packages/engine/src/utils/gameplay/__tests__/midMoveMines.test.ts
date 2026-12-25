@@ -40,10 +40,12 @@ const FIELD: IRepresentedMinefieldState = {
   type: 'conventional',
   damagePerLeg: 10,
 };
-/** Goes off; neither leg takes a critical hit. */
-const BLAST = [6, 6, 1, 1, 1, 1];
-/** Two rolls passed, or the first failed. A player's die reads a pair. */
-const UP = [6, 6, 6, 6, 6, 6, 6, 6];
+/** One critical hit on the foot of a leg, which asks for a roll. */
+const FOOT = [4, 4, 1, 4];
+/** Goes off; the left foot is hit and the right leg takes no critical hit. */
+const BLAST = [6, 6, ...FOOT, 1, 1];
+/** The roll passed, or failed. A player's die reads a pair. */
+const UP = [6, 6, 6, 6];
 const DOWN = [1, 1, 1, 1];
 /** Hurts both leg structures, and leaves them standing after a fall. */
 const LIGHTER: IRepresentedMinefieldState = { ...FIELD, damagePerLeg: 9 };
@@ -261,19 +263,20 @@ it('makes another unit a vibrabomb catches roll at once too', () => {
     field: { type: 'vibrabomb', density: 45, setting: 10, damagePerLeg: 0 },
   });
 
-  const events = go(5);
+  // Nine blows of five on one leg; the last one reaches the foot.
+  const events = go(5, [...Array<number>(9).fill(3), ...FOOT]);
 
   const rolls = of(events, GameEventType.PSRResolved);
   expect(rolls.length).toBeGreaterThan(0);
   for (const { payload } of rolls)
     expect(payload).toMatchObject({
       unitId: 'target',
-      reasonCode: PSRTrigger.LegDamage,
+      reasonCode: PSRTrigger.FootActuatorHit,
     });
   expect(
     session()
       .currentState.units.target.pendingPSRs?.map((psr) => psr.reasonCode)
-      .filter((code) => code === PSRTrigger.LegDamage),
+      .filter((code) => code === PSRTrigger.FootActuatorHit),
   ).toEqual([]);
   // It went off on the last step, so the Locust is done.
   expect(mover().lockState).toBe(LockState.Locked);
@@ -301,11 +304,11 @@ describe('the roll for extreme gravity', () => {
       at: 4,
       setting: () => half,
     });
-    const events = go(4, [6, 6, ...ones]);
+    const events = go(4, [6, 6, ...FOOT, ...ones]);
 
     expect(codes(events).slice(0, 2)).toEqual([
       PSRTrigger.ExtremeGravity,
-      PSRTrigger.LegDamage,
+      PSRTrigger.FootActuatorHit,
     ]);
     expect(at(events, GameEventType.MinefieldChanged)).toBeGreaterThan(-1);
     expect(
@@ -345,7 +348,7 @@ it('keeps the order of a battle recorded before', () => {
     lockState: LockState.Locked,
   });
   expect(mover().pendingPSRs?.map((psr) => psr.reasonCode)).toEqual(
-    expect.arrayContaining([PSRTrigger.LegDamage]),
+    expect.arrayContaining([PSRTrigger.FootActuatorHit]),
   );
 });
 
@@ -498,7 +501,7 @@ it('has both try again after a failed stand, with the MP it cost gone', () => {
   const sixes = (count: number) => Array<number>(count).fill(6);
   const { played, simulated } = bothDrivers(
     made,
-    [...DOWN, ...sixes(12), 1, 1, 1, 1],
+    [...DOWN, ...sixes(14), 1, 1, 1, 1],
     { seed: 2, simulated: [1, 1, ...sixes(7), 1, 1] },
   );
 

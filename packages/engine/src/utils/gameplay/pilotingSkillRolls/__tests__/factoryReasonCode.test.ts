@@ -21,7 +21,6 @@ import {
 
   // damage family
   createDamagePSR,
-  createLegDamagePSR,
 
   // environment family
   createShutdownPSR,
@@ -130,7 +129,6 @@ describe('PSR factory reasonCode population (PR E)', () => {
         createDamagePSR(ENTITY),
         PSRTrigger.PhaseDamage20Plus,
       ],
-      ['createLegDamagePSR', createLegDamagePSR(ENTITY), PSRTrigger.LegDamage],
     ])('%s populates reasonCode', (_name, psr, expected) => {
       expect(psr.reasonCode).toBe(expected);
       expect(typeof psr.reason).toBe('string');

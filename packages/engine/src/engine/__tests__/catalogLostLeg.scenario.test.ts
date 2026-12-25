@@ -3,6 +3,7 @@
  * (MegaMek 48fcb2f64 Mek.destroyLocation, Mek.java:6279-6284).
  */
 import type {
+  IDamageAppliedPayload,
   IGameEvent,
   IPSRResolvedPayload,
   IUnitFellPayload,
@@ -51,7 +52,6 @@ describe('a lost leg', () => {
     );
     expect(checksAndFalls(events)).toEqual([
       'fails: leg_destroyed',
-      'rolls 0: leg_damage',
       'rolls 0: 20+_damage',
       'falls: leg_destroyed',
     ]);
@@ -91,6 +91,21 @@ describe('a lost leg', () => {
     expect(checksAndFalls(battle.session.getSession().events)).toEqual([
       'rolls 6: 20+_damage',
     ]);
+  });
+
+  // MegaMek has no such roll; a hit actuator or hip still asks for its own.
+  it('is what it takes: a leg with damaged structure asks for no roll', () => {
+    const { events } = catalogBattle(ATLAS, 3, LOCUST).fire(LASERS, [
+      ...HIT,
+      ...LEFT_LEG,
+      ...HIT,
+      ...LEFT_LEG,
+      ...NO_CRITICAL,
+    ]);
+    expect(
+      of<IDamageAppliedPayload>(events, GameEventType.DamageApplied).at(-1),
+    ).toMatchObject({ location: 'left_leg', structureRemaining: 2 });
+    expect(of(events, GameEventType.PSRTriggered)).toEqual([]);
   });
 
   it('causes no second fall in a later phase or turn', () => {

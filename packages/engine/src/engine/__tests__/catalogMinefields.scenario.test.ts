@@ -1,5 +1,9 @@
 /** Minefields in a player's battle: catalog units moved as a player moves them. */
-import type { IGameEvent, IRepresentedMinefieldState } from '@/types/gameplay';
+import type {
+  IDamageAppliedPayload,
+  IGameEvent,
+  IRepresentedMinefieldState,
+} from '@/types/gameplay';
 
 import { applyMovementMinefieldEffects } from '@/simulation/runner/phases/movementMines';
 import {
@@ -139,13 +143,19 @@ describe('a minefield in a player battle', () => {
     expectReplayMatches(battle);
   });
 
-  it('breaches a leg: structure damage rolls criticals and a piloting check', () => {
+  it('damages the structure of a leg without a piloting check', () => {
     const { battle, walkIn } = minedBattle(LOCUST, {
       ...CONVENTIONAL,
-      damagePerLeg: 10,
+      damagePerLeg: 9,
     });
-    const types = walkIn([6, 6]).map((event) => event.type);
-    expect(types).toContain(GameEventType.PSRTriggered);
+    const events = walkIn([6, 6, 1, 1, 1, 1]);
+    const [hit] = events
+      .filter((event) => event.type === GameEventType.DamageApplied)
+      .map((event) => event.payload as IDamageAppliedPayload);
+    expect(hit).toMatchObject({ location: 'left_leg', structureRemaining: 3 });
+    expect(events.map((event) => event.type)).not.toContain(
+      GameEventType.PSRTriggered,
+    );
     expectReplayMatches(battle);
   });
 });

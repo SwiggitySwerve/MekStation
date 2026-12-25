@@ -382,7 +382,7 @@ describe('Center-leg coverage: MASC failure, mines, replay shape', () => {
     }
   });
 
-  it('a minefield damages all three tripod legs and queues the leg-damage PSR from the center leg', () => {
+  it('a minefield damages all three tripod legs, and a hurt structure asks for no roll', () => {
     const tripod = runnerTripod();
     const armorOnlyLegs = {
       ...tripod,
@@ -407,11 +407,7 @@ describe('Center-leg coverage: MASC failure, mines, replay shape', () => {
     expect(next.units.tripod.structure.center_leg).toBe(
       tripod.structure.center_leg - 4,
     );
-    expect(
-      next.units.tripod.pendingPSRs?.some(
-        (p) => p.reasonCode === PSRTrigger.LegDamage,
-      ),
-    ).toBe(true);
+    expect(next.units.tripod.pendingPSRs ?? []).toEqual([]);
   });
 
   it('GameCreated carries isTripod through the replay schema and rebuilds it on replay; non-tripods stay flagless', () => {

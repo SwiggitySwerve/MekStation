@@ -20,16 +20,3 @@ export function createDamagePSR(entityId: string): IPendingPSR {
     triggerSource: PSRTrigger.PhaseDamage20Plus,
   };
 }
-
-/**
- * Create a pending PSR for leg damage (armor breached, structure took damage).
- */
-export function createLegDamagePSR(entityId: string): IPendingPSR {
-  return {
-    entityId,
-    reason: 'Leg damage (internal structure exposed)',
-    reasonCode: PSRTrigger.LegDamage,
-    additionalModifier: 0,
-    triggerSource: PSRTrigger.LegDamage,
-  };
-}
