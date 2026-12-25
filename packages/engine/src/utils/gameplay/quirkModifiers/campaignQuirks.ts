@@ -13,6 +13,7 @@ import { AUTO_EJECT_OFF } from '../autoEjectOff';
 import { CALLED_SHOTS } from '../calledShotsId';
 import { ATM_GROUPS_OF_SIX } from '../clusterWeapons/atmGroups';
 import {
+  CORE_ARTILLERY,
   CORE_IMMOBILE_CHARGE,
   CORE_LEG_DAMAGE,
   CORE_SEATBELT,
@@ -47,6 +48,7 @@ const RULE_OF_OPTION = {
   coreImmobileCharge: CORE_IMMOBILE_CHARGE,
   coreSeatbelt: CORE_SEATBELT,
   coreWater: CORE_WATER,
+  coreArtillery: CORE_ARTILLERY,
   walkBackwardsLevels: WALK_BACKWARDS_LEVELS,
   tacopsSprint: TACOPS_SPRINT,
   proneFireWithOneArm: PRONE_FIRE_ONE_ARM,

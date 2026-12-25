@@ -16,12 +16,13 @@ import { GameEventType, MovementType, RangeBracket } from '@/types/gameplay';
 
 import type { IArtilleryWeapon } from './artilleryWeapons';
 
+import { usesCoreArtillery } from '../coreRules';
 import { hexEquals } from '../hexMath';
 import { hasSPA } from '../spaModifiers';
 import { rangedTargetNumber } from '../toHit/aggregation';
 import { calculateToHit } from '../toHit/calculate';
 import { isSupportShot } from './artillerySupport';
-import { MAP_SHEET } from './artilleryToHit';
+import { DIRECT_FIRE_MODIFIER, MAP_SHEET } from './artilleryToHit';
 
 /** TWRulesArtillery.java: beyond one map sheet. */
 const INDIRECT_FIRE_MODIFIER = 7;
@@ -158,15 +159,16 @@ const total = (modifiers: readonly IToHitModifier[]): ITargetNumber => ({
 });
 
 /**
- * The number when the gun fires: gunnery, +7, the pilot's abilities and the
- * unit's quirks (ComputeToHit.java:1820-1829, 1965-2031). Heat, movement and
- * damage do not count. A hex this unit has hit is hit again.
+ * The number when the gun fires: gunnery, +7 (+4 under the Core rule,
+ * CoreRulesArtillery.java), the pilot's abilities and the unit's quirks
+ * (ComputeToHit.java:1820-1829, 1965-2031). Heat, movement and damage do not count. A hex this unit has hit is hit again.
  */
 export function artilleryIndirectToHit(input: {
   readonly attacker: IAttackerState;
   readonly weaponId: string;
   readonly range: number;
   readonly adjusted: IAdjustedFire;
+  readonly optionalRules: readonly string[] | undefined;
 }): ITargetNumber {
   const { attacker, adjusted } = input;
   if (adjusted.zeroedIn)
@@ -202,6 +204,9 @@ export function artilleryIndirectToHit(input: {
     weaponId: input.weaponId,
   });
   const oblique = hasSPA(attacker.abilities ?? [], 'oblique_attacker');
+  const base = usesCoreArtillery(input.optionalRules)
+    ? DIRECT_FIRE_MODIFIER
+    : INDIRECT_FIRE_MODIFIER;
   return total([
     ...own.map(({ name, value, source, description }) => ({
       name,
@@ -211,7 +216,7 @@ export function artilleryIndirectToHit(input: {
     })),
     {
       name: 'Artillery indirect fire',
-      value: INDIRECT_FIRE_MODIFIER - (oblique ? 1 : 0),
+      value: base - (oblique ? 1 : 0),
       source: 'other',
     },
     ...(adjusted.corrections
