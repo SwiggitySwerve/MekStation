@@ -2,7 +2,7 @@ import {
   hasAmmoForAttack,
   selectedAmmoWeaponType,
 } from '@/utils/gameplay/ammoTracking/weapons';
-import { impLoad } from '@/utils/gameplay/damage/improvedMagneticPulse';
+import { atmLoad } from '@/utils/gameplay/clusterWeapons/atmRounds';
 import { loadedWeapon } from '@/utils/gameplay/mmlRounds';
 
 import type { IAIUnitState, IWeapon } from './types';
@@ -13,8 +13,7 @@ import { MML_LRM_MODE_ID, selectAmmoMode } from './AIWeaponModeSelector';
  * The weapon with the ammunition the computer fires it with at `distance`: a
  * multi-missile launcher past five hexes has the reach, brackets and damage of
  * its long-range missiles while it has any (MegaMek 48fcb2f64a1b Princess
- * FireControl.java:3812-3852). An improved ATM loaded with Improved Magnetic
- * Pulse has those rounds' ranges. Any other weapon is returned as it is.
+ * FireControl.java:3812-3852). An ATM has the reach of the round in its next bin. Any other weapon is returned as it is.
  */
 export function weaponAsFiredAt(
   attacker: Pick<IAIUnitState, 'ammoState'>,
@@ -22,12 +21,12 @@ export function weaponAsFiredAt(
   distance: number,
 ): IWeapon {
   const { firingModes } = weapon;
-  const pulse = impLoad(weapon, attacker.ammoState);
-  if (pulse)
+  const atm = atmLoad(weapon, attacker.ammoState);
+  if (atm)
     // A weapon already loaded keeps the damage worked out for its target.
-    return weapon.longRange === pulse.longRange
+    return weapon.longRange === atm.longRange
       ? weapon
-      : { ...weapon, ...pulse, extremeRange: undefined };
+      : { ...weapon, ...atm, extremeRange: undefined };
   if (firingModes?.kind !== 'ammo-mode') return weapon;
   const mode = selectAmmoMode(firingModes.modes, {
     distance,

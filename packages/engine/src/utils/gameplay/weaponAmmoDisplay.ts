@@ -21,6 +21,7 @@ import type { IUnitGameState, IWeaponStatus } from '@/types/gameplay';
 import { isEnergyWeapon } from './ammoTracking';
 import { binsFeedingWeapon, roundsInBin } from './ammoTracking/state';
 import { isSelfSuppliedArm } from './infantry/ranged';
+import { loadedStatus } from './mmlRounds';
 
 /** The two live ammo sources a unit state may carry. */
 type LiveAmmoSource = Pick<
@@ -29,7 +30,8 @@ type LiveAmmoSource = Pick<
 >;
 
 /**
- * Merge live ammo counters into static display weapon rows.
+ * Merge live ammo counters into static display weapon rows, each with the
+ * range and damage of the round it is loaded with.
  *
  * - Bin state present (`ammoState`): `ammoRemaining` = Σ remainingRounds,
  *   `ammoMax` = Σ maxRounds across the bins feeding that weapon. Ammo-fed
@@ -52,7 +54,8 @@ export function mergeLiveAmmoIntoWeaponStatuses(
   const hasBins = ammoState !== undefined && Object.keys(ammoState).length > 0;
   const legacyAmmo = unitState.ammo;
 
-  return weapons.map((weapon) => {
+  return weapons.map((status) => {
+    const weapon = loadedStatus(status, ammoState);
     const personal = isSelfSuppliedArm(unitState, weapon);
     if (hasBins) {
       const bins = binsFeedingWeapon(ammoState, weapon);

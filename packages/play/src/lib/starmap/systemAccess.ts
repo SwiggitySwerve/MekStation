@@ -16,14 +16,9 @@ import { isContract } from '@/types/campaign/Mission';
 import type { BarredJump, IRechargeStop } from './jumpGraph';
 
 import { isOutlawed } from '../campaign/factionStanding/standingEffects';
+import { factionCodesOf } from './factionNames';
 import { starMap } from './starMap';
-import { CONTRACT_FACTION_CODES } from './starmapTravelLenses';
 import { DEFAULT_STARMAP_TRAVEL_RULES } from './starmapTravelRules';
-
-const CODE_BY_NAME: Readonly<Record<string, string>> = CONTRACT_FACTION_CODES;
-
-const codeOf = (factionName: string): string | undefined =>
-  CODE_BY_NAME[factionName.toLowerCase()];
 
 /**
  * The regard each holder of a system has for the company. A holder no contract
@@ -35,8 +30,12 @@ export function holderRegards(
 ): readonly number[] {
   const standings = Object.entries(campaign.factionStandings ?? {});
   return system.factionCodes.map((code) => {
-    const own = standings.find(([name]) => codeOf(name) === code);
-    return own?.[1].regard ?? 0;
+    const own = standings.filter(([name]) =>
+      factionCodesOf(name).includes(code),
+    );
+    return own.length === 0
+      ? 0
+      : Math.max(...own.map(([, { regard }]) => regard));
   });
 }
 
@@ -73,7 +72,9 @@ function closures(campaign: ICampaign) {
     contracts.map(({ systemId }) => map.resolveId(systemId)),
   );
   const contractCodes = new Set(
-    contracts.flatMap((c) => [c.employerId, c.targetId].map(codeOf)),
+    contracts.flatMap((c) =>
+      [c.employerId, c.targetId].flatMap(factionCodesOf),
+    ),
   );
 
   // A route search asks about the same systems many times.
