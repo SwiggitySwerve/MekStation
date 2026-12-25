@@ -40,6 +40,7 @@ import {
 import { plural } from '@/utils/formatting/plural';
 import { isUnitCrippled } from '@/utils/gameplay/crippledUnit';
 import { PILOT_DEATH_WOUND_THRESHOLD } from '@/utils/gameplay/damage/constants';
+import { isGyroDestroyedForType } from '@/utils/gameplay/gyroRules';
 import { infantryKind } from '@/utils/gameplay/infantry/identity';
 import { mergeLiveAmmoIntoWeaponStatuses } from '@/utils/gameplay/weaponAmmoDisplay';
 import { mapWeightClass } from '@/utils/unit/unitClassNames';
@@ -144,14 +145,12 @@ function buildInspectorWeapons(
 }
 
 function collectCriticalEffects({
-  componentDamage,
-  destroyedLocations,
-  pilotWounds,
-  combatState,
-}: Pick<
-  IUnitGameState,
-  'componentDamage' | 'destroyedLocations' | 'pilotWounds' | 'combatState'
->): readonly string[] {
+  session,
+  gameUnit,
+  unitState,
+}: InspectorProjectionContext): readonly string[] {
+  const { componentDamage, destroyedLocations, pilotWounds, combatState } =
+    unitState;
   const effects: string[] = [];
   // A platoon or squad has no criticals; its dead show trooper by trooper.
   if (infantryKind({ combatStateKind: combatState?.kind })) return effects;
@@ -188,7 +187,15 @@ function collectCriticalEffects({
   }
   if (componentDamage.gyroHits > 0) {
     effects.push(
-      componentDamage.gyroHits === 1 ? 'Gyro Hit' : 'Gyro Destroyed',
+      isGyroDestroyedForType(
+        componentDamage,
+        unitState.gyroType ?? gameUnit.gyroType,
+        { optionalRules: session.config.optionalRules },
+      )
+        ? 'Gyro Destroyed'
+        : componentDamage.gyroHits === 1
+          ? 'Gyro Hit'
+          : `Gyro Hit ×${componentDamage.gyroHits}`,
     );
   }
   if (componentDamage.sensorHits > 0) {
@@ -333,7 +340,7 @@ function buildFriendlyProjection(
         unitState,
       ),
     ),
-    criticalEffects: collectCriticalEffects(unitState),
+    criticalEffects: collectCriticalEffects(context),
     movementThisTurn: unitState.movementThisTurn,
     hexesMoved: unitState.hexesMovedThisTurn,
   };

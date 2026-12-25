@@ -23,6 +23,7 @@ export {
   calculateHullDownModifier,
   calculateEnhancedImagingTerrainModifier,
   calculateInterveningTerrainModifier,
+  calculateStrafingTerrainModifier,
   calculateTargetTerrainModifier,
   calculateTargetTerrainModifierFromHex,
   targetHeights,

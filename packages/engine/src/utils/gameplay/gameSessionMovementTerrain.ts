@@ -112,7 +112,11 @@ export function forecastMovementChecks(
   const unit = session.units.find(
     (entry) => entry.id === input.declared.unitId,
   );
-  return projectMovementCheckForecast(planned, { state: input.mover, unit });
+  return projectMovementCheckForecast(planned, {
+    state: input.mover,
+    unit,
+    optionalRules: session.config.optionalRules,
+  });
 }
 
 /**

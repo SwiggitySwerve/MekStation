@@ -13,6 +13,9 @@ import type {
 } from '@/types/gameplay';
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
+import { applyRunnerExtremeGravity } from '@/simulation/runner/phases/movementExtremeGravity';
+import { resolveRunnerStandUps } from '@/simulation/runner/phases/movementStandUp';
+import { runStuckRecoveryRolls } from '@/simulation/runner/phases/movementStuckRecovery';
 import { applyPhysicalCriticalHits } from '@/simulation/runner/phases/physicalAttackDamage';
 import { runPSRPhase } from '@/simulation/runner/phases/postCombatPsr';
 import {
@@ -20,12 +23,15 @@ import {
   GameEventType,
   GamePhase,
   GameSide,
+  MovementType,
   PSRTrigger,
 } from '@/types/gameplay';
 import { roll2d6 } from '@/utils/gameplay/diceTypes';
+import { extremeGravityEvents } from '@/utils/gameplay/extremeGravityEvents';
 import {
   createCriticalHitResolvedEvent,
   createPSRTriggeredEvent,
+  createUnitStuckEvent,
 } from '@/utils/gameplay/gameEvents';
 import {
   appendEvent,
@@ -33,7 +39,12 @@ import {
   resolvePendingPSRs,
 } from '@/utils/gameplay/gameSession';
 import { appendPhysicalCriticalChecks } from '@/utils/gameplay/gameSessionPhysicalCriticals';
+import { rollSessionStuckRecovery } from '@/utils/gameplay/gameSessionStuckRecovery';
+import { createHexGrid } from '@/utils/gameplay/hexGrid';
 import { createDiceRoll } from '@/utils/gameplay/hitLocation';
+import { forecastPsrTargetNumber } from '@/utils/gameplay/movement/movementCheckForecast';
+import { createSkiddingPSR } from '@/utils/gameplay/pilotingSkillRolls';
+import { projectRosterStandUpPsr } from '@/utils/gameplay/standUpRules';
 
 import { applyInteractiveSessionAttack } from '../InteractiveSession.actions.attack';
 import {
@@ -48,11 +59,16 @@ const HEAVY_DUTY = 'HEAVY_DUTY';
 const laser = makeMediumLaser('laser');
 
 /** The gyro fills slots 3 to 6 of the standard center torso. */
-const EARLIER_HITS = [4, 5, 6];
+const EARLIER_HITS = [4, 5, 6, 3];
 
 /** A weapon phase; the target's gyro lost `hits` slots the turn before. */
-function battle(gyroType: string, hits: number): IGameSession {
+function battle(
+  gyroType: string,
+  hits: number,
+  optionalRules: readonly string[] = [],
+): IGameSession {
   return buildWeaponAttackSession({
+    optionalRules,
     units: [
       {
         id: 'p1',
@@ -253,5 +269,143 @@ describe('a later roll with a damaged gyro', () => {
     const owed = withRollOwed(gyroType, hits);
     expect(target(newEvents(owed, rollInBattle(owed)))).toBe(expected);
     expect(target(rollInSimulator(owed.currentState, []))).toBe(expected);
+  });
+});
+
+/**
+ * Under playtest 3 the fourth hit destroys a heavy-duty gyro, not the third, and
+ * each hit before it adds 1 to every
+ * roll (MegaMek 48fcb2f64 CoreRulesPSR.java:240-264). Every place that rolls or
+ * forecasts must know the rule is on.
+ */
+describe('a roll with a damaged heavy-duty gyro under playtest 3', () => {
+  const board = createHexGrid({ radius: 8 });
+  const walk = { walkMP: 4, runMP: 6, jumpMP: 0 };
+  const skid = createSkiddingPSR(TARGET, 0, 0);
+  const check = { psr: skid, damage: 1 };
+  const six = () => 6;
+  const roster = (session: IGameSession) =>
+    session.units.find(({ id }) => id === TARGET)!;
+
+  /** What the first roll was made against; undefined when it cannot pass. */
+  const rolled = (events: readonly IGameEvent[]) => {
+    const payload = events.find(
+      ({ type }) => type === GameEventType.PSRResolved,
+    )?.payload as IPSRResolvedPayload;
+    return payload.passed ? payload.targetNumber : undefined;
+  };
+  const inSimulator = (
+    { config, currentState, id }: IGameSession,
+    run: (
+      state: IGameSession['currentState'],
+      context: {
+        readonly events: IGameEvent[];
+        readonly gameId: string;
+        readonly grid: typeof board;
+        readonly unitId: string;
+        readonly d6Roller: () => number;
+        readonly optionalRules: readonly string[] | undefined;
+      },
+    ) => unknown,
+  ) => {
+    const events: IGameEvent[] = [];
+    const { optionalRules } = config;
+    run(currentState, {
+      events,
+      gameId: id,
+      grid: board,
+      unitId: TARGET,
+      d6Roller: six,
+      optionalRules,
+    });
+    return rolled(events);
+  };
+  const withUnit = (
+    state: IGameSession['currentState'],
+    change: Partial<IGameSession['currentState']['units'][string]>,
+  ) => ({
+    ...state,
+    units: { ...state.units, [TARGET]: { ...state.units[TARGET]!, ...change } },
+  });
+  const stuck = (session: IGameSession) =>
+    appendEvent(
+      session,
+      createUnitStuckEvent(
+        session.id,
+        session.events.length,
+        session.currentState.turn,
+        session.currentState.phase,
+        TARGET,
+      ),
+    );
+
+  const checks: Readonly<
+    Record<string, (session: IGameSession) => number | undefined>
+  > = {
+    'the forecast of a movement check': (session) =>
+      forecastPsrTargetNumber(skid, {
+        state: session.currentState.units[TARGET]!,
+        unit: roster(session),
+        optionalRules: session.config.optionalRules,
+      }),
+    'extreme gravity in the battle': (session) =>
+      rolled(
+        extremeGravityEvents(session, { unitId: TARGET, check, d6Roller: six }),
+      ),
+    'extreme gravity in the simulator': (session) =>
+      inSimulator(session, (state, context) =>
+        applyRunnerExtremeGravity(withUnit(state, { gravity: 2 }), context, {
+          movementType: MovementType.Run,
+          mpUsed: 9,
+          capability: walk,
+        }),
+      ),
+    'getting unstuck in the battle': (session) => {
+      const start = stuck(session);
+      return rolled(
+        newEvents(start, rollSessionStuckRecovery(start, board, six)),
+      );
+    },
+    'getting unstuck in the simulator': (session) =>
+      inSimulator(session, (_state, context) =>
+        runStuckRecoveryRolls({
+          ...context,
+          currentState: stuck(session).currentState,
+        }),
+      ),
+    'standing up in the battle': (session) => {
+      const { impossibleReason, targetNumber } = projectRosterStandUpPsr(
+        { ...session.currentState.units[TARGET]!, prone: true },
+        roster(session),
+        walk,
+        'normal',
+        session.config.optionalRules,
+      );
+      return impossibleReason ? undefined : targetNumber;
+    },
+    'standing up in the simulator': (session) =>
+      inSimulator(session, (state, context) =>
+        resolveRunnerStandUps(
+          { ...context, currentState: withUnit(state, { prone: true }) },
+          walk,
+        ),
+      ),
+  };
+
+  it.each(Object.entries(checks))('%s', (_name, targetNumber) => {
+    const after = (hits: number, rules: readonly string[]) =>
+      targetNumber(battle(HEAVY_DUTY, hits, rules));
+    const sound = after(0, ['playtest_3'])!;
+    expect([1, 2, 3, 4].map((hits) => after(hits, ['playtest_3']))).toEqual([
+      sound + 1,
+      sound + 2,
+      sound + 3,
+      undefined,
+    ]);
+    expect([1, 2, 3].map((hits) => after(hits, []))).toEqual([
+      sound + 1,
+      sound + 3,
+      undefined,
+    ]);
   });
 });
