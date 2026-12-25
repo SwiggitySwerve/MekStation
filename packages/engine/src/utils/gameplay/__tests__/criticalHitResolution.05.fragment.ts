@@ -103,7 +103,6 @@ describe('Through-Armor Critical', () => {
         manifest,
         DEFAULT_COMPONENT_DAMAGE,
         roller,
-        undefined,
         {
           pilotAbilities: ['edge_when_explosion'],
           edgePointsRemaining: 1,

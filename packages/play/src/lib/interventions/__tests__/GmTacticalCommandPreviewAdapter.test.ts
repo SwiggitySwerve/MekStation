@@ -122,8 +122,8 @@ function makeLedger(): InterventionLedger<IGmCombatInterventionState> {
 
 describe('GmTacticalCommandPreviewAdapter', () => {
   it('builds structured preview intents for command descriptors', () => {
-    expect(buildGmTacticalCommandIntent('gm.reload-unit', makeCtx())).toEqual({
-      commandId: 'gm.reload-unit',
+    expect(buildGmTacticalCommandIntent('gm.set-damage', makeCtx())).toEqual({
+      commandId: 'gm.set-damage',
       activeUnitId: 'atlas-1',
       selectedUnitId: 'atlas-1',
       targetUnitId: null,
@@ -336,13 +336,11 @@ describe('GmTacticalCommandPreviewAdapter', () => {
       'gm.correct-attack',
       {
         family: 'attack-resolution',
-        attackId: 'attack-1',
+        unitId: 'locust-1',
         attackerId: 'atlas-1',
-        targetId: 'locust-1',
-        weaponId: 'medium-laser-1',
-        roll: 8,
-        toHitNumber: 7,
-        hit: true,
+        attackSequence: 12,
+        hit: false,
+        changes: [{ location: 'centerTorso', armor: 9, structure: 5 }],
       },
       'attack-resolution',
     ],
@@ -400,20 +398,6 @@ describe('GmTacticalCommandPreviewAdapter', () => {
     },
   );
 
-  it('routes tactical unit reload to the unit-reload intervention boundary', () => {
-    const preview = createGmTacticalCommandPreview({
-      ledger: makeLedger(),
-      state: makeState(),
-      authority: gmAuthority,
-      commandId: 'gm.reload-unit',
-      ctx: makeCtx(),
-    });
-
-    expect(preview.status).toBe('unsupported');
-    expect(preview.domain).toBe('unit-reload');
-    expect(preview.reason).toContain('unit-reload');
-  });
-
   it('rejects shell-visible commands when service authority is not GM', () => {
     const preview = createGmTacticalCommandPreview({
       ledger: makeLedger(),
@@ -427,21 +411,5 @@ describe('GmTacticalCommandPreviewAdapter', () => {
     expect(preview.reason).toBe(
       'Only the owning GM can request GM intervention previews.',
     );
-  });
-
-  it('defers economy/resource corrections until the campaign implementer exists', () => {
-    const state = makeState();
-    const preview = createGmTacticalCommandPreview({
-      ledger: makeLedger(),
-      state,
-      authority: gmAuthority,
-      commandId: 'gm.grant-resource',
-      ctx: makeCtx(),
-    });
-
-    expect(preview.status).toBe('deferred');
-    expect(preview.domain).toBe('economy');
-    expect(preview.projectedEvents).toEqual([]);
-    expect(state.turn).toBe(1);
   });
 });

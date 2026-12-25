@@ -16,6 +16,7 @@
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
 
 import {
+  FiringArc,
   GameEventType,
   type IAmmoExplosionPayload,
   type ICriticalHitResolvedPayload,
@@ -76,7 +77,7 @@ it('cascades represented RISC Emergency Coolant System critical explosions while
     weapon: createCritProbeWeapon('emergency-coolant-crit-probe'),
     attackRoll: 12,
     toHitNumber: 2,
-    firingArc: 'front',
+    firingArc: FiringArc.Front,
     partialCover: false,
     d6Roller: scriptedRoller([3, 3, 4, 4, 1]),
     getOrSeedManifest: () => manifest,
@@ -156,7 +157,7 @@ it('cascades represented Blue Shield critical explosions through runner damage e
     weapon: createCritProbeWeapon('blue-shield-crit-probe'),
     attackRoll: 12,
     toHitNumber: 2,
-    firingArc: 'front',
+    firingArc: FiringArc.Front,
     partialCover: false,
     // Hit location 3+3 = right_torso, crit trigger 4+4 = one crit.
     d6Roller: scriptedRoller([3, 3, 4, 4, 1]),

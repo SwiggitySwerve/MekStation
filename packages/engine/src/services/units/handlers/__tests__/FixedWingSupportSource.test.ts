@@ -21,7 +21,7 @@ import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCal
 import { contractUnitToBVUnit } from '@/utils/construction/contractBVUnitAdapter';
 import { getAmmunitionEntry } from '@/utils/construction/equipmentBVResolver';
 
-import { createConventionalFighterHandler } from '../ConventionalFighterUnitHandler';
+import { ConventionalFighterUnitHandler } from '../ConventionalFighterUnitHandler';
 import { initializeUnitTypeHandlers } from '../initializeHandlers';
 import fixtures from './fixtures/fixed-wing-support.json';
 
@@ -813,7 +813,7 @@ it.each([0, -1, 200.001, Infinity, NaN])(
   },
 );
 it('retains conventional fighter admission and its five-ton floor', () => {
-  const cf = createConventionalFighterHandler();
+  const cf = new ConventionalFighterUnitHandler();
   expect(
     cf.parse({ ...nativeDocument(), unitType: 'ConvFighter', tonnage: 101 })
       .success,
@@ -884,7 +884,7 @@ it('applies BAR 10 armor technology slots and the floor at the capacity boundary
 it('routes FWS only while the aerospace handler family is registered', () => {
   const registry = new UnitTypeRegistry();
   expect(registry.getHandlerForDocument(nativeDocument())).toBeUndefined();
-  registry.register(createConventionalFighterHandler());
+  registry.register(new ConventionalFighterUnitHandler());
   expect(registry.getHandlerForDocument(nativeDocument())?.displayName).toBe(
     'Fixed-Wing Support',
   );

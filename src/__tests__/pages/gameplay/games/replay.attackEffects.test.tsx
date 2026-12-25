@@ -306,16 +306,17 @@ describe('Standalone replay load recovery', () => {
       toHitNumber: 7,
     };
     const mount = (sequence: number, weaponName: string, reverse = false) =>
-      createAttackDeclaredEvent({
-        ...attack,
+      createAttackDeclaredEvent(
+        attack.gameId,
         sequence,
-        ...(reverse
-          ? { attackerId: attack.targetId, targetId: attack.attackerId }
-          : {}),
-        weapons: ['mount'],
-        modifiers: [],
-        weaponAttacks: [{ weaponId: 'mount', weaponName, damage: 5, heat: 3 }],
-      });
+        attack.turn,
+        reverse ? attack.targetId : attack.attackerId,
+        reverse ? attack.attackerId : attack.targetId,
+        ['mount'],
+        attack.toHitNumber,
+        [],
+        [{ weaponId: 'mount', weaponName, damage: 5, heat: 3 }],
+      );
     const log = [
       ...makeStandardEvents(),
       mount(9, 'Medium Laser'),

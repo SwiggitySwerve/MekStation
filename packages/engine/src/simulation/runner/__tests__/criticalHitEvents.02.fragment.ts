@@ -17,6 +17,7 @@ import type { ICriticalHitPayload } from '@/types/gameplay/GameSessionInterfaces
 import type { IUnitDamageState } from '@/utils/gameplay/damage';
 
 import {
+  FiringArc,
   GameEventType,
   type IComponentDestroyedPayload,
   type ICriticalHitResolvedPayload,
@@ -92,7 +93,7 @@ it('emits PilotHit for VDNI neural feedback after internal structure damage', ()
     weapon: createCritProbeWeapon('neural-feedback-probe'),
     attackRoll: 12,
     toHitNumber: 2,
-    firingArc: 'front',
+    firingArc: FiringArc.Front,
     partialCover: false,
     // Hit location 3+3 = right_torso, crit trigger 3+4 misses,
     // VDNI feedback 4+4 wounds, consciousness 6+6 passes.

@@ -24,16 +24,6 @@ import { isDropShipUnit, isGroundedUnit } from './unitFootprint';
 export const GROUNDED_DROPSHIP_COVER_HEIGHT = 10;
 
 /**
- * Parse terrain features from a hex's terrain string.
- * Handles both simple terrain type strings and JSON-encoded feature arrays.
- */
-export function parseTerrainFeatures(
-  terrainString: string,
-): readonly ITerrainFeature[] {
-  return terrainFeaturesFromString(terrainString);
-}
-
-/**
  * Get the effective height of a terrain feature for LOS blocking.
  * Buildings use encoded height metadata, others use standard losBlockHeight.
  */
@@ -341,7 +331,7 @@ export function terrainFeatureAffectsLOS(options: {
 function buildingFeatureForTerrain(
   terrainString: string | undefined,
 ): ITerrainFeature | undefined {
-  return parseTerrainFeatures(terrainString ?? TerrainType.Clear).find(
+  return terrainFeaturesFromString(terrainString ?? TerrainType.Clear).find(
     (feature) => feature.type === TerrainType.Building,
   );
 }

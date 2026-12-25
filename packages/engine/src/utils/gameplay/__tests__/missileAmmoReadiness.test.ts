@@ -480,17 +480,17 @@ describe('engine and interactive-session live ammunition', () => {
       );
       expect(ai.ammo[weapon.id]).toBe(10);
       expect(new AttackAI().selectWeapons(ai, targetAI)).toEqual(weapons);
-      const event = createAttackDeclaredEvent({
-        gameId: session.id,
-        sequence: session.events.length,
-        turn: 1,
-        attackerId: 'attacker',
-        targetId: 'target',
-        weapons: [weapon.id],
-        toHitNumber: 13,
-        modifiers: [],
-        weaponAttacks: buildWeaponAttacks([weapon.id], weapons, 'attacker'),
-      });
+      const event = createAttackDeclaredEvent(
+        session.id,
+        session.events.length,
+        1,
+        'attacker',
+        'target',
+        [weapon.id],
+        13,
+        [],
+        buildWeaponAttacks([weapon.id], weapons, 'attacker'),
+      );
       const roller = jest.fn(() => ({
         dice: [1, 1] as const,
         total: 2,

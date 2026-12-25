@@ -8,7 +8,7 @@ import {
 } from '@/unit-editor/protoMechState';
 import { computeRunMP } from '@/utils/construction/protomech';
 
-import { BlkExportService } from '../BlkExportService';
+import { BlkExportService } from '../BlkExportServiceCore';
 import { BlkParserService } from '../BlkParserService';
 
 export const exporter = new BlkExportService();

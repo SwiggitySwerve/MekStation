@@ -4,10 +4,7 @@ import {
   type IGameEvent,
   type IGameState,
 } from '@/types/gameplay';
-import {
-  resolveBattleMechAmmoExplosionPilotDamage,
-  type CASEProtectionLevel,
-} from '@/utils/gameplay/ammoTracking';
+import { resolveBattleMechAmmoExplosionPilotDamage } from '@/utils/gameplay/ammoTracking';
 import { clearAttackLinks } from '@/utils/gameplay/attackLinks';
 import { applyPilotDamage } from '@/utils/gameplay/damage';
 
@@ -22,7 +19,6 @@ interface IApplyAmmoExplosionPilotDamageOptions {
   readonly sourceUnitId: string;
   readonly phase: GamePhase;
   readonly totalExplosionDamage: number;
-  readonly caseProtection: CASEProtectionLevel;
   readonly optionalRules?: readonly string[];
   readonly d6Roller: () => number;
 }
@@ -31,7 +27,6 @@ export function applyAmmoExplosionPilotDamage(
   options: IApplyAmmoExplosionPilotDamageOptions,
 ): { readonly currentState: IGameState; readonly pilotDestroyed: boolean } {
   const {
-    caseProtection,
     currentState,
     d6Roller,
     events,
@@ -49,7 +44,6 @@ export function applyAmmoExplosionPilotDamage(
 
   const wounds = resolveBattleMechAmmoExplosionPilotDamage({
     totalDamage: totalExplosionDamage,
-    caseProtection,
     pilotAbilities: target.abilities,
     optionalRules: options.optionalRules,
   });

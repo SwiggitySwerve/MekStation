@@ -1,4 +1,8 @@
-import type { IHexCoordinate, IHexGrid } from '@/types/gameplay';
+import type {
+  IHexCoordinate,
+  IHexGrid,
+  MovementTravelMode,
+} from '@/types/gameplay';
 
 import {
   TerrainType,
@@ -6,8 +10,6 @@ import {
   type ITerrainFeature,
 } from '@/types/gameplay/TerrainTypes';
 import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
-
-import type { UnitMovementType } from './types';
 
 import { getHex } from '../hexGrid';
 import { hexDistance } from '../hexMath';
@@ -41,7 +43,7 @@ export function wigeBuildingClimbModeCost(input: {
   readonly toCoord: IHexCoordinate;
   readonly toElevation: number;
   readonly toTerrainFeatures: readonly ITerrainFeature[];
-  readonly movementType: UnitMovementType;
+  readonly movementType: MovementTravelMode;
 }): number {
   if (input.movementType !== 'wige') return 0;
   if (hexDistance(input.fromCoord, input.toCoord) <= 0) return 0;

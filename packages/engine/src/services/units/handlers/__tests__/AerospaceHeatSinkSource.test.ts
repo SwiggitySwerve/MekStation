@@ -1,7 +1,7 @@
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 
 import { createAerospaceHandler } from '../AerospaceUnitHandler';
-import { createConventionalFighterHandler } from '../ConventionalFighterUnitHandler';
+import { ConventionalFighterUnitHandler } from '../ConventionalFighterUnitHandler';
 
 // MegaMek 48fcb2f6 BLKAeroSpaceFighterFile.java:91-95 and
 // BLKConvFighterFile.java:86-89 read the stated count without replacing zero.
@@ -21,7 +21,7 @@ ${count === undefined ? '' : `<heatsinks>${count}</heatsinks>`}
   if (!document.success) throw new Error(JSON.stringify(document.error));
   const handler =
     family === 'ConvFighter'
-      ? createConventionalFighterHandler()
+      ? new ConventionalFighterUnitHandler()
       : createAerospaceHandler();
   const parsed = handler.parse(document.data.document);
   if (!parsed.success) throw new Error(JSON.stringify(parsed.error));

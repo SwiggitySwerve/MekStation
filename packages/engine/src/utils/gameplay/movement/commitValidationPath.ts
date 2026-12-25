@@ -24,7 +24,7 @@ import {
   movementCostContextForStep,
 } from './calculations';
 import { calculateGroundPathTurningMpCost } from './eventPath';
-import { lateralShiftMpSurcharge } from './eventPathDecomposition';
+import { resolveSingleForwardLateralShiftSurcharge } from './lateralShift';
 import { movementModeForPath } from './mode';
 import {
   canEndMovementAt,
@@ -284,7 +284,7 @@ export function validateSuppliedMovementPath(input: {
 
   const lateralSurcharge = backwardHexes.size
     ? null
-    : lateralShiftMpSurcharge({
+    : resolveSingleForwardLateralShiftSurcharge({
         from: input.from,
         to: input.to,
         fromFacing: input.fromFacing,

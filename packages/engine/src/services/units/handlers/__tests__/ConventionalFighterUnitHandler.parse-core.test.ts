@@ -10,10 +10,7 @@ import { ConventionalFighterEngineType } from '@/types/unit/AerospaceInterfaces'
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
-import {
-  ConventionalFighterUnitHandler,
-  createConventionalFighterHandler,
-} from '../ConventionalFighterUnitHandler';
+import { ConventionalFighterUnitHandler } from '../ConventionalFighterUnitHandler';
 // ============================================================================
 import { createMockBlkDocument } from './ConventionalFighterUnitHandler.test-helpers';
 
@@ -21,7 +18,7 @@ describe('ConventionalFighterUnitHandler', () => {
   let handler: ConventionalFighterUnitHandler;
 
   beforeEach(() => {
-    handler = createConventionalFighterHandler();
+    handler = new ConventionalFighterUnitHandler();
   });
 
   describe('parse', () => {
