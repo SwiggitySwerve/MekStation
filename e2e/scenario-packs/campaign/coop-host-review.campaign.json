@@ -1,58 +1,101 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "campaignId": "pack:coop-host-review:campaign",
-  "savedAt": "2026-09-02T12:00:00.000Z",
-  "originDeviceId": "00000000-0000-4000-8000-00000000c00p",
-  "version": 2,
+  "savedAt": "2026-12-24T20:20:41.241Z",
+  "originDeviceId": "7b0fe46a-25f6-4652-89e7-ce6d624e8671",
+  "version": 6,
   "body": {
     "id": "pack:coop-host-review:campaign",
-    "name": "Co-op host review sweep fixture",
-    "currentDate": "2026-07-11T08:32:51.427Z",
+    "name": "Mint coop-host-review 1798143624284",
+    "currentDate": "3025-01-01T00:00:00.000Z",
     "factionId": "mercenary",
     "forces": [
       [
-        "force-1783758771427-vastc4p",
+        "force-1798143625814-11w15ey",
         {
-          "id": "force-1783758771427-vastc4p",
-          "name": "Mint navigation-briefing 1783758758795",
-          "subForceIds": [],
-          "unitIds": [],
+          "id": "force-1798143625814-11w15ey",
+          "name": "Mint coop-host-review 1798143624284",
+          "subForceIds": ["force-953bd6ec-cb9d-46fd-8bad-a8feb41340e6"],
+          "unitIds": ["unit-1798143625580-lgw69", "unit-1798143625613-eu7m0"],
           "forceType": "Standard",
           "formationLevel": "Regiment",
-          "createdAt": "2026-07-11T08:32:51.427Z",
-          "updatedAt": "2026-07-11T08:32:51.427Z"
+          "createdAt": "2026-12-24T20:20:25.814Z",
+          "updatedAt": "2026-12-24T20:20:29.367Z"
+        }
+      ],
+      [
+        "force-953bd6ec-cb9d-46fd-8bad-a8feb41340e6",
+        {
+          "id": "force-953bd6ec-cb9d-46fd-8bad-a8feb41340e6",
+          "name": "Second Lance",
+          "parentForceId": "force-1798143625814-11w15ey",
+          "subForceIds": [],
+          "unitIds": ["unit-1798143625547-agcsm"],
+          "forceType": "Standard",
+          "formationLevel": "Lance",
+          "createdAt": "2026-12-24T20:20:29.341Z",
+          "updatedAt": "2026-12-24T20:20:29.367Z"
         }
       ]
     ],
-    "rootForceId": "force-1783758771427-vastc4p",
+    "rootForceId": "force-1798143625814-11w15ey",
     "missions": [
       [
-        "contract-1783758772973-vay5je8",
+        "contract-1798143626508-obrtaqw",
         {
-          "id": "contract-1783758772973-vay5je8",
-          "name": "Retainer for House Liao",
+          "id": "contract-1798143626508-obrtaqw",
+          "name": "Security Duty for House Davion",
           "status": "Active",
           "type": "contract",
-          "systemId": "Tharkad",
+          "systemId": "Tentativa",
           "scenarioIds": [],
-          "startDate": "2026-07-11T08:32:51.427Z",
-          "endDate": "2027-04-07T08:32:51.427Z",
-          "employerId": "Liao",
-          "targetId": "Wolf",
+          "startDate": "3025-01-01T00:00:00.000Z",
+          "endDate": "3025-05-31T00:00:00.000Z",
+          "employerId": "Davion",
+          "targetId": "Steiner",
           "paymentTerms": {
-            "basePayment": 990000,
-            "successPayment": 1980000,
-            "partialPayment": 1485000,
-            "failurePayment": 495000,
-            "salvagePercent": 42,
+            "basePayment": 725000,
+            "successPayment": 1450000,
+            "partialPayment": 1087500,
+            "failurePayment": 362500,
+            "salvagePercent": 30,
             "transportPayment": 0,
             "supportPayment": 0
           },
-          "salvageRights": "None",
+          "salvageRights": "Integrated",
           "commandRights": "House",
-          "createdAt": "2026-07-11T08:32:52.973Z",
-          "updatedAt": "2026-07-11T08:32:52.973Z",
-          "atbContractType": "retainer"
+          "createdAt": "2026-12-24T20:20:26.508Z",
+          "updatedAt": "2026-12-24T20:20:26.508Z",
+          "terms": {
+            "offered": {
+              "pay": 7,
+              "command": 5,
+              "salvage": 6,
+              "support": 5,
+              "transport": 7
+            },
+            "agreed": {
+              "pay": 7,
+              "command": 5,
+              "salvage": 6,
+              "support": 5,
+              "transport": 7
+            },
+            "fullPay": 725000,
+            "locked": ["support"]
+          },
+          "salvagePercent": 30,
+          "atbContractType": "security_duty",
+          "battles": [],
+          "lifecycleRulesVersion": 2,
+          "lifecycle": {
+            "termDays": 150,
+            "results": [],
+            "installments": {
+              "paidThrough": 0,
+              "creditedCents": 0
+            }
+          }
         }
       ]
     ],
@@ -60,13 +103,33 @@
       "transactions": [],
       "balance": 5000000
     },
-    "factionStandings": {},
+    "factionStandings": {
+      "Steiner": {
+        "factionId": "Steiner",
+        "regard": -3.0911347833905136,
+        "level": 4,
+        "accoladeLevel": 0,
+        "censureLevel": 0,
+        "history": [
+          {
+            "date": "3025-01-01T00:00:00.000Z",
+            "delta": -3.0911347833905136,
+            "reason": "Contract accepted: Security Duty for House Davion",
+            "previousRegard": 0,
+            "newRegard": -3.0911347833905136,
+            "previousLevel": 4,
+            "newLevel": 4
+          }
+        ],
+        "lastChangeDate": "3025-01-01T00:00:00.000Z"
+      }
+    },
     "options": {
       "healingRateMultiplier": 1,
       "salaryMultiplier": 1,
-      "retirementAge": 65,
       "healingWaitingPeriod": 1,
       "medicalSystem": "standard",
+      "tougherHealing": true,
       "maxPatientsPerDoctor": 25,
       "doctorsUseAdministration": false,
       "xpPerMission": 1,
@@ -78,7 +141,7 @@
       "killXPAward": 1,
       "killsForXP": 1,
       "taskXP": 1,
-      "nTasksXP": 1,
+      "nTasksXP": 25,
       "vocationalXP": 1,
       "vocationalXPTargetNumber": 7,
       "vocationalXPCheckFrequency": 30,
@@ -87,7 +150,7 @@
       "missionFailXP": 1,
       "missionSuccessXP": 3,
       "missionOutstandingXP": 5,
-      "useAgingEffects": true,
+      "useAgingEffects": false,
       "startingFunds": 5000000,
       "maintenanceCostMultiplier": 1,
       "repairCostMultiplier": 1,
@@ -97,6 +160,8 @@
       "payForSalaries": true,
       "payForAmmunition": true,
       "maintenanceCycleDays": 7,
+      "maintenanceCostMethod": "byUnit",
+      "checkMaintenance": true,
       "useLoanSystem": true,
       "useTaxes": false,
       "taxRate": 10,
@@ -104,21 +169,139 @@
       "useRoleBasedSalaries": true,
       "payForSecondaryRole": true,
       "maxLoanPercent": 50,
-      "defaultLoanRate": 5,
+      "defaultLoanRate": 10,
       "taxFrequency": "annually",
       "useFoodAndHousing": true,
-      "clanPriceMultiplier": 2,
-      "mixedTechPriceMultiplier": 1.5,
-      "usedEquipmentMultiplier": 0.5,
+      "innerSphereUnitPriceMultiplier": 1,
+      "clanUnitPriceMultiplier": 1,
+      "mixedTechUnitPriceMultiplier": 1,
+      "innerSpherePartPriceMultiplier": 1,
+      "clanPartPriceMultiplier": 1,
+      "commonPartPriceMultiplier": 1,
+      "mixedTechPartPriceMultiplier": 1,
+      "usedPriceQualityA": 0.1,
+      "usedPriceQualityB": 0.2,
+      "usedPriceQualityC": 0.3,
+      "usedPriceQualityD": 0.5,
+      "usedPriceQualityE": 0.7,
+      "usedPriceQualityF": 0.9,
+      "unrepairablePartsValueMultiplier": 0.1,
+      "cancelledOrderRefundMultiplier": 0.5,
+      "allowInnerSpherePurchases": true,
+      "clanAcquisitionPenalty": 0,
+      "innerSphereAcquisitionPenalty": 0,
+      "maxAcquisitions": 0,
+      "noClanPartsFromInnerSphere": true,
+      "clanPartsFromInnerSpherePenalty": 4,
+      "sellUnits": true,
+      "sellParts": true,
+      "maintenanceOnContract": true,
+      "maintenanceOffContract": true,
+      "maintenanceInTransit": true,
+      "combatMaintenanceCostMultiplier": 0.25,
+      "transitMaintenanceCostMultiplier": 1,
+      "unitMarketRarityModifier": 0,
+      "instantUnitMarketDelivery": false,
+      "payForUnits": true,
+      "payForRecruitment": true,
+      "hirePriceRule": "salary",
+      "hireTrainingMultiplier": 1.5,
+      "trainingCostsMoney": false,
+      "trainingCostMultiplier": 1,
+      "payForTransport": true,
+      "contractBasePayMultiplier": 1,
+      "contractSupportMultiplier": 1,
+      "contractBattleLossMultiplier": 1,
+      "contractTransportMultiplier": 1,
+      "contractSalvageMultiplier": 1,
+      "partSearchSkill": "nobody",
+      "partSearchPeople": "support",
+      "partSearchWaitDays": 7,
+      "noExtinctParts": false,
+      "partSearchJumps": 2,
+      "noClanTradeWithOthers": true,
+      "reportEveryPlanetSearched": false,
+      "holdDeliveriesInTransit": false,
+      "techniciansMaintainInfantry": false,
+      "maintenanceCheckModifier": -1,
+      "maintenanceByQuality": true,
+      "gentleMaintenanceDamage": false,
+      "logMaintenance": false,
+      "qualityNamesReversed": false,
+      "randomUnitQuality": true,
+      "reportMarketRestock": true,
+      "partSearchTechAdvanced": -2,
+      "partSearchTechA": -1,
+      "partSearchTechB": 0,
+      "partSearchTechC": 1,
+      "partSearchTechD": 2,
+      "partSearchTechF": 8,
+      "partSearchIndustryA": 0,
+      "partSearchIndustryB": 0,
+      "partSearchIndustryC": 0,
+      "partSearchIndustryD": 0,
+      "partSearchOutputA": -1,
+      "partSearchOutputB": 0,
+      "partSearchOutputC": 1,
+      "partSearchOutputD": 2,
+      "compatibleAmmunition": false,
+      "baseSalaryMekPilot": 1500,
+      "baseSalaryLamPilot": 2250,
+      "baseSalaryAeroPilot": 1500,
+      "baseSalaryVehicleCrew": 900,
+      "baseSalaryProtoPilot": 960,
+      "baseSalaryBattleArmor": 960,
+      "baseSalarySoldier": 750,
+      "baseSalaryVesselCrew": 1000,
+      "baseSalaryTechnician": 800,
+      "baseSalaryAsTech": 400,
+      "baseSalaryDoctor": 1500,
+      "baseSalaryMedic": 400,
+      "baseSalaryAdministrator": 500,
+      "baseSalaryNoble": 2500,
+      "baseSalaryDependent": 50,
+      "baseSalaryOther": 250,
+      "salaryExperienceRule": "skill",
+      "salaryGreenMultiplier": 0.6,
+      "salaryRegularMultiplier": 1,
+      "salaryVeteranMultiplier": 1.6,
+      "salaryEliteMultiplier": 3.2,
+      "payoutMonthsOfficer": 3,
+      "payoutMonthsOthers": 3,
+      "payoutServiceBonus": true,
+      "payoutServiceBonusPercent": 10,
+      "sharesForAll": true,
+      "peacetimeCosts": false,
+      "peacetimeCostsShown": false,
+      "runningCostsByTechnology": false,
+      "contractPayBasis": "work",
+      "contractEquipmentPercent": 5,
+      "contractDropShipPercent": 1,
+      "contractJumpShipPercent": 0,
+      "contractWarShipPercent": 0,
+      "contractPayBySaleValue": false,
+      "contractPayDiminishing": false,
+      "contractPayWithoutInfantry": false,
+      "battleLossPaysSaleValue": false,
+      "standingChangesHousing": true,
+      "standingChangesUnitMarket": true,
+      "standingChangesContractPay": true,
       "damagedEquipmentMultiplier": 0.33,
-      "useAutoResolve": false,
-      "autoResolveCasualtyRate": 1,
       "allowPilotCapture": true,
-      "useRandomInjuries": true,
-      "pilotDeathChance": 0.1,
       "autoEject": true,
-      "trackAmmunition": true,
-      "useQuirks": false,
+      "playWithoutQuirks": false,
+      "calledShots": false,
+      "cappedAmmoExplosions": false,
+      "coreLegDamage": false,
+      "coreImmobileCharge": false,
+      "coreSeatbelt": false,
+      "coreWater": false,
+      "walkBackwardsLevels": false,
+      "tacopsSprint": false,
+      "narcImprovesToHit": false,
+      "atmGroupsOfSix": false,
+      "proneFireWithOneArm": false,
+      "ecmLineEndsOnly": false,
       "maxUnitsPerLance": 4,
       "maxLancesPerCompany": 3,
       "enforceFormationRules": false,
@@ -127,9 +310,10 @@
       "useCombatTeams": false,
       "dateFormat": "yyyy-MM-dd",
       "useFactionRules": false,
-      "techLevel": 1,
+      "techLevel": 3,
       "limitByYear": true,
-      "allowClanEquipment": false,
+      "allowClanEquipment": true,
+      "partLimitsCount": true,
       "useRandomEvents": true,
       "usePrisonerEvents": true,
       "useLifeEvents": true,
@@ -141,64 +325,986 @@
       "turnoverCheckFrequency": "monthly",
       "turnoverCommanderImmune": true,
       "turnoverPayoutMultiplier": 12,
-      "turnoverUseSkillModifiers": true,
-      "turnoverUseAgeModifiers": true,
-      "turnoverUseMissionStatusModifiers": true,
+      "useFatigue": false,
+      "fatigueRate": 1,
       "trackFactionStanding": true,
       "regardChangeMultiplier": 1,
       "useAcquisitionSystem": false,
-      "usePlanetaryModifiers": true,
+      "planetAffectsParts": false,
       "acquisitionTransitUnit": "month",
       "clanPartsPenalty": true,
+      "restockParts": false,
+      "restockLevelPercent": 100,
+      "restockHeatSinkPercent": 50,
+      "restockMekHeadPercent": 40,
+      "restockMekLocationPercent": 25,
+      "restockNonRepairableLocationPercent": 0,
+      "restockArmorPercent": 100,
+      "restockAmmunitionPercent": 100,
+      "restockActuatorPercent": 100,
+      "restockJumpJetPercent": 50,
+      "restockEnginePercent": 0,
+      "restockWeaponPercent": 50,
+      "restockGyroPercent": 0,
+      "restockHeadComponentPercent": 15,
+      "restockOtherPercent": 0,
       "rankSystemCode": "MERC",
-      "unitMarketMethod": "none",
-      "personnelMarketStyle": "disabled",
-      "contractMarketMethod": "atb_monthly"
+      "unitMarketMethod": "atb_monthly",
+      "personnelMarketStyle": "mekhq",
+      "contractMarketMethod": "atb_monthly",
+      "permanentInjuries": true,
+      "useShareSystem": false,
+      "sharesPercent": 20,
+      "automaticAwards": false,
+      "awardVeterancyAbilities": false,
+      "useHRStrain": false,
+      "useAtBScenarios": true
     },
     "campaignType": "mercenary",
-    "campaignStartDate": "2026-07-11T08:32:51.427Z",
-    "createdAt": "2026-09-02T12:00:00.000Z",
-    "updatedAt": "2026-09-02T12:00:00.000Z",
+    "campaignStartDate": "3025-01-01T00:00:00.000Z",
+    "createdAt": "2026-12-24T20:20:25.814Z",
+    "updatedAt": "2026-12-24T20:20:41.094Z",
     "unitCombatStates": {},
+    "unitMaxStates": {
+      "unit-1798143625547-agcsm": {
+        "unitId": "unit-1798143625547-agcsm",
+        "newPrice": {
+          "cBills": 1512400,
+          "enginePart": "Engine 160 Fusion (20 Tons)",
+          "upkeep": {
+            "tons": 20,
+            "runningCosts": {
+              "spareParts": 200,
+              "fuel": 0,
+              "hydrogenMade": 280,
+              "ammunition": 250
+            }
+          },
+          "partPrices": {
+            "standard-armor": 625,
+            "engine": 213333.33333333334,
+            "gyro": 600000,
+            "cockpit": 200000,
+            "sensors": 40000,
+            "life-support": 50000,
+            "upper-arm-actuator": 2000,
+            "lower-arm-actuator": 1000,
+            "hand-actuator": 1600,
+            "upper-leg-actuator": 3000,
+            "lower-leg-actuator": 1600,
+            "foot-actuator": 2400,
+            "internal-structure-head": 1600,
+            "internal-structure-center-torso": 800,
+            "internal-structure-left-torso": 960,
+            "internal-structure-right-torso": 960,
+            "internal-structure-left-arm": 1600,
+            "internal-structure-right-arm": 1600,
+            "internal-structure-left-leg": 1200,
+            "internal-structure-right-leg": 1200,
+            "internal-structure-center-leg": 1200,
+            "fusion-engine": 213333.33333333334
+          },
+          "priceGroup": "mech/light",
+          "techBase": "INNER_SPHERE"
+        },
+        "crewRole": "Pilot",
+        "maintenanceQuirks": ["ubiquitous_clan", "ubiquitous_is"],
+        "maxArmorPerLocation": {
+          "left_arm": 4,
+          "right_arm": 4,
+          "left_torso": 8,
+          "left_torso_rear": 2,
+          "right_torso": 8,
+          "right_torso_rear": 2,
+          "center_torso": 10,
+          "center_torso_rear": 2,
+          "head": 8,
+          "left_leg": 8,
+          "right_leg": 8
+        },
+        "maxStructurePerLocation": {
+          "head": 3,
+          "center_torso": 6,
+          "left_torso": 5,
+          "right_torso": 5,
+          "left_arm": 3,
+          "right_arm": 3,
+          "left_leg": 4,
+          "right_leg": 4
+        },
+        "maxAmmoPerBin": {
+          "center_torso-11-ammo-mg-full": 200
+        },
+        "mountedParts": [
+          {
+            "location": "head",
+            "slotIndex": 0,
+            "slotCount": 1,
+            "componentType": "life_support",
+            "componentName": "Life Support"
+          },
+          {
+            "location": "head",
+            "slotIndex": 1,
+            "slotCount": 1,
+            "componentType": "sensor",
+            "componentName": "Sensors"
+          },
+          {
+            "location": "head",
+            "slotIndex": 2,
+            "slotCount": 1,
+            "componentType": "cockpit",
+            "componentName": "Cockpit"
+          },
+          {
+            "location": "head",
+            "slotIndex": 4,
+            "slotCount": 1,
+            "componentType": "sensor",
+            "componentName": "Sensors"
+          },
+          {
+            "location": "head",
+            "slotIndex": 5,
+            "slotCount": 1,
+            "componentType": "life_support",
+            "componentName": "Life Support"
+          },
+          {
+            "location": "center_torso",
+            "slotIndex": 0,
+            "slotCount": 1,
+            "componentType": "engine",
+            "componentName": "Fusion Engine"
+          },
+          {
+            "location": "center_torso",
+            "slotIndex": 1,
+            "slotCount": 1,
+            "componentType": "engine",
+            "componentName": "Fusion Engine"
+          },
+          {
+            "location": "center_torso",
+            "slotIndex": 2,
+            "slotCount": 1,
+            "componentType": "engine",
+            "componentName": "Fusion Engine"
+          },
+          {
+            "location": "center_torso",
+            "slotIndex": 3,
+            "slotCount": 1,
+            "componentType": "gyro",
+            "componentName": "Gyro"
+          },
+          {
+            "location": "center_torso",
+            "slotIndex": 4,
+            "slotCount": 1,
+            "componentType": "gyro",
+            "componentName": "Gyro"
+          },
+          {
+            "location": "center_torso",
+            "slotIndex": 5,
+            "slotCount": 1,
+            "componentType": "gyro",
+            "componentName": "Gyro"
+          },
+          {
+            "location": "center_torso",
+            "slotIndex": 6,
+            "slotCount": 1,
+            "componentType": "gyro",
+            "componentName": "Gyro"
+          },
+          {
+            "location": "center_torso",
+            "slotIndex": 7,
+            "slotCount": 1,
+            "componentType": "engine",
+            "componentName": "Fusion Engine"
+          },
+          {
+            "location": "center_torso",
+            "slotIndex": 8,
+            "slotCount": 1,
+            "componentType": "engine",
+            "componentName": "Fusion Engine"
+          },
+          {
+            "location": "center_torso",
+            "slotIndex": 9,
+            "slotCount": 1,
+            "componentType": "engine",
+            "componentName": "Fusion Engine"
+          },
+          {
+            "location": "center_torso",
+            "slotIndex": 10,
+            "slotCount": 1,
+            "componentType": "weapon",
+            "componentName": "Medium Laser",
+            "weaponId": "locust-lct-1v-medium-laser-1"
+          },
+          {
+            "location": "left_arm",
+            "slotIndex": 1,
+            "slotCount": 1,
+            "componentType": "actuator",
+            "componentName": "Upper Arm Actuator"
+          },
+          {
+            "location": "left_arm",
+            "slotIndex": 2,
+            "slotCount": 1,
+            "componentType": "weapon",
+            "componentName": "Machine Gun",
+            "weaponId": "locust-lct-1v-machine-gun-1"
+          },
+          {
+            "location": "right_arm",
+            "slotIndex": 1,
+            "slotCount": 1,
+            "componentType": "actuator",
+            "componentName": "Upper Arm Actuator"
+          },
+          {
+            "location": "right_arm",
+            "slotIndex": 2,
+            "slotCount": 1,
+            "componentType": "weapon",
+            "componentName": "Machine Gun",
+            "weaponId": "locust-lct-1v-machine-gun-2"
+          },
+          {
+            "location": "left_leg",
+            "slotIndex": 1,
+            "slotCount": 1,
+            "componentType": "actuator",
+            "componentName": "Upper Leg Actuator"
+          },
+          {
+            "location": "left_leg",
+            "slotIndex": 2,
+            "slotCount": 1,
+            "componentType": "actuator",
+            "componentName": "Lower Leg Actuator"
+          },
+          {
+            "location": "left_leg",
+            "slotIndex": 3,
+            "slotCount": 1,
+            "componentType": "actuator",
+            "componentName": "Foot Actuator"
+          },
+          {
+            "location": "left_leg",
+            "slotIndex": 4,
+            "slotCount": 1,
+            "componentType": "heat_sink",
+            "componentName": "Heat Sink"
+          },
+          {
+            "location": "left_leg",
+            "slotIndex": 5,
+            "slotCount": 1,
+            "componentType": "heat_sink",
+            "componentName": "Heat Sink"
+          },
+          {
+            "location": "right_leg",
+            "slotIndex": 1,
+            "slotCount": 1,
+            "componentType": "actuator",
+            "componentName": "Upper Leg Actuator"
+          },
+          {
+            "location": "right_leg",
+            "slotIndex": 2,
+            "slotCount": 1,
+            "componentType": "actuator",
+            "componentName": "Lower Leg Actuator"
+          },
+          {
+            "location": "right_leg",
+            "slotIndex": 3,
+            "slotCount": 1,
+            "componentType": "actuator",
+            "componentName": "Foot Actuator"
+          },
+          {
+            "location": "right_leg",
+            "slotIndex": 4,
+            "slotCount": 1,
+            "componentType": "heat_sink",
+            "componentName": "Heat Sink"
+          },
+          {
+            "location": "right_leg",
+            "slotIndex": 5,
+            "slotCount": 1,
+            "componentType": "heat_sink",
+            "componentName": "Heat Sink"
+          }
+        ]
+      },
+      "unit-1798143625580-lgw69": {
+        "unitId": "unit-1798143625580-lgw69",
+        "newPrice": {
+          "cBills": 1512400,
+          "enginePart": "Engine 160 Fusion (20 Tons)",
+          "upkeep": {
+            "tons": 20,
+            "runningCosts": {
+              "spareParts": 200,
+              "fuel": 0,
+              "hydrogenMade": 280,
+              "ammunition": 250
+            }
+          },
+          "partPrices": {
+            "standard-armor": 625,
+            "engine": 213333.33333333334,
+            "gyro": 600000,
+            "cockpit": 200000,
+            "sensors": 40000,
+            "life-support": 50000,
+            "upper-arm-actuator": 2000,
+            "lower-arm-actuator": 1000,
+            "hand-actuator": 1600,
+            "upper-leg-actuator": 3000,
+            "lower-leg-actuator": 1600,
+            "foot-actuator": 2400,
+            "internal-structure-head": 1600,
+            "internal-structure-center-torso": 800,
+            "internal-structure-left-torso": 960,
+            "internal-structure-right-torso": 960,
+            "internal-structure-left-arm": 1600,
+            "internal-structure-right-arm": 1600,
+            "internal-structure-left-leg": 1200,
+            "internal-structure-right-leg": 1200,
+            "internal-structure-center-leg": 1200,
+            "fusion-engine": 213333.33333333334
+          },
+          "priceGroup": "mech/light",
+          "techBase": "INNER_SPHERE"
+        },
+        "crewRole": "Pilot",
+        "maintenanceQuirks": ["ubiquitous_clan", "ubiquitous_is"],
+        "maxArmorPerLocation": {
+          "left_arm": 4,
+          "right_arm": 4,
+          "left_torso": 8,
+          "left_torso_rear": 2,
+          "right_torso": 8,
+          "right_torso_rear": 2,
+          "center_torso": 10,
+          "center_torso_rear": 2,
+          "head": 8,
+          "left_leg": 8,
+          "right_leg": 8
+        },
+        "maxStructurePerLocation": {
+          "head": 3,
+          "center_torso": 6,
+          "left_torso": 5,
+          "right_torso": 5,
+          "left_arm": 3,
+          "right_arm": 3,
+          "left_leg": 4,
+          "right_leg": 4
+        },
+        "maxAmmoPerBin": {
+          "center_torso-11-ammo-mg-full": 200
+        },
+        "mountedParts": [
+          {
+            "location": "head",
+            "slotIndex": 0,
+            "slotCount": 1,
+            "componentType": "life_support",
+            "componentName": "Life Support"
+          },
+          {
+            "location": "head",
+            "slotIndex": 1,
+            "slotCount": 1,
+            "componentType": "sensor",
+            "componentName": "Sensors"
+          },
+          {
+            "location": "head",
+            "slotIndex": 2,
+            "slotCount": 1,
+            "componentType": "cockpit",
+            "componentName": "Cockpit"
+          },
+          {
+            "location": "head",
+            "slotIndex": 4,
+            "slotCount": 1,
+            "componentType": "sensor",
+            "componentName": "Sensors"
+          },
+          {
+            "location": "head",
+            "slotIndex": 5,
+            "slotCount": 1,
+            "componentType": "life_support",
+            "componentName": "Life Support"
+          },
+          {
+            "location": "center_torso",
+            "slotIndex": 0,
+            "slotCount": 1,
+            "componentType": "engine",
+            "componentName": "Fusion Engine"
+          },
+          {
+            "location": "center_torso",
+            "slotIndex": 1,
+            "slotCount": 1,
+            "componentType": "engine",
+            "componentName": "Fusion Engine"
+          },
+          {
+            "location": "center_torso",
+            "slotIndex": 2,
+            "slotCount": 1,
+            "componentType": "engine",
+            "componentName": "Fusion Engine"
+          },
+          {
+            "location": "center_torso",
+            "slotIndex": 3,
+            "slotCount": 1,
+            "componentType": "gyro",
+            "componentName": "Gyro"
+          },
+          {
+            "location": "center_torso",
+            "slotIndex": 4,
+            "slotCount": 1,
+            "componentType": "gyro",
+            "componentName": "Gyro"
+          },
+          {
+            "location": "center_torso",
+            "slotIndex": 5,
+            "slotCount": 1,
+            "componentType": "gyro",
+            "componentName": "Gyro"
+          },
+          {
+            "location": "center_torso",
+            "slotIndex": 6,
+            "slotCount": 1,
+            "componentType": "gyro",
+            "componentName": "Gyro"
+          },
+          {
+            "location": "center_torso",
+            "slotIndex": 7,
+            "slotCount": 1,
+            "componentType": "engine",
+            "componentName": "Fusion Engine"
+          },
+          {
+            "location": "center_torso",
+            "slotIndex": 8,
+            "slotCount": 1,
+            "componentType": "engine",
+            "componentName": "Fusion Engine"
+          },
+          {
+            "location": "center_torso",
+            "slotIndex": 9,
+            "slotCount": 1,
+            "componentType": "engine",
+            "componentName": "Fusion Engine"
+          },
+          {
+            "location": "center_torso",
+            "slotIndex": 10,
+            "slotCount": 1,
+            "componentType": "weapon",
+            "componentName": "Medium Laser",
+            "weaponId": "locust-lct-1v-medium-laser-1"
+          },
+          {
+            "location": "left_arm",
+            "slotIndex": 1,
+            "slotCount": 1,
+            "componentType": "actuator",
+            "componentName": "Upper Arm Actuator"
+          },
+          {
+            "location": "left_arm",
+            "slotIndex": 2,
+            "slotCount": 1,
+            "componentType": "weapon",
+            "componentName": "Machine Gun",
+            "weaponId": "locust-lct-1v-machine-gun-1"
+          },
+          {
+            "location": "right_arm",
+            "slotIndex": 1,
+            "slotCount": 1,
+            "componentType": "actuator",
+            "componentName": "Upper Arm Actuator"
+          },
+          {
+            "location": "right_arm",
+            "slotIndex": 2,
+            "slotCount": 1,
+            "componentType": "weapon",
+            "componentName": "Machine Gun",
+            "weaponId": "locust-lct-1v-machine-gun-2"
+          },
+          {
+            "location": "left_leg",
+            "slotIndex": 1,
+            "slotCount": 1,
+            "componentType": "actuator",
+            "componentName": "Upper Leg Actuator"
+          },
+          {
+            "location": "left_leg",
+            "slotIndex": 2,
+            "slotCount": 1,
+            "componentType": "actuator",
+            "componentName": "Lower Leg Actuator"
+          },
+          {
+            "location": "left_leg",
+            "slotIndex": 3,
+            "slotCount": 1,
+            "componentType": "actuator",
+            "componentName": "Foot Actuator"
+          },
+          {
+            "location": "left_leg",
+            "slotIndex": 4,
+            "slotCount": 1,
+            "componentType": "heat_sink",
+            "componentName": "Heat Sink"
+          },
+          {
+            "location": "left_leg",
+            "slotIndex": 5,
+            "slotCount": 1,
+            "componentType": "heat_sink",
+            "componentName": "Heat Sink"
+          },
+          {
+            "location": "right_leg",
+            "slotIndex": 1,
+            "slotCount": 1,
+            "componentType": "actuator",
+            "componentName": "Upper Leg Actuator"
+          },
+          {
+            "location": "right_leg",
+            "slotIndex": 2,
+            "slotCount": 1,
+            "componentType": "actuator",
+            "componentName": "Lower Leg Actuator"
+          },
+          {
+            "location": "right_leg",
+            "slotIndex": 3,
+            "slotCount": 1,
+            "componentType": "actuator",
+            "componentName": "Foot Actuator"
+          },
+          {
+            "location": "right_leg",
+            "slotIndex": 4,
+            "slotCount": 1,
+            "componentType": "heat_sink",
+            "componentName": "Heat Sink"
+          },
+          {
+            "location": "right_leg",
+            "slotIndex": 5,
+            "slotCount": 1,
+            "componentType": "heat_sink",
+            "componentName": "Heat Sink"
+          }
+        ]
+      },
+      "unit-1798143625613-eu7m0": {
+        "unitId": "unit-1798143625613-eu7m0",
+        "newPrice": {
+          "cBills": 3467875,
+          "enginePart": "Engine 200 Fusion (50 Tons)",
+          "upkeep": {
+            "tons": 50,
+            "runningCosts": {
+              "spareParts": 500,
+              "fuel": 0,
+              "hydrogenMade": 280,
+              "ammunition": 5000
+            }
+          },
+          "partPrices": {
+            "standard-armor": 625,
+            "engine": 666666.6666666666,
+            "gyro": 600000,
+            "cockpit": 200000,
+            "sensors": 100000,
+            "life-support": 50000,
+            "upper-arm-actuator": 5000,
+            "lower-arm-actuator": 2500,
+            "hand-actuator": 4000,
+            "upper-leg-actuator": 7500,
+            "lower-leg-actuator": 4000,
+            "foot-actuator": 6000,
+            "internal-structure-head": 4000,
+            "internal-structure-center-torso": 750,
+            "internal-structure-left-torso": 1000,
+            "internal-structure-right-torso": 1000,
+            "internal-structure-left-arm": 1500,
+            "internal-structure-right-arm": 1500,
+            "internal-structure-left-leg": 1000,
+            "internal-structure-right-leg": 1000,
+            "internal-structure-center-leg": 1000,
+            "fusion-engine": 666666.6666666666
+          },
+          "priceGroup": "mech/medium",
+          "techBase": "INNER_SPHERE"
+        },
+        "crewRole": "Pilot",
+        "maxArmorPerLocation": {
+          "left_arm": 16,
+          "right_arm": 16,
+          "left_torso": 20,
+          "left_torso_rear": 4,
+          "right_torso": 20,
+          "right_torso_rear": 4,
+          "center_torso": 26,
+          "center_torso_rear": 5,
+          "head": 9,
+          "left_leg": 20,
+          "right_leg": 20
+        },
+        "maxStructurePerLocation": {
+          "head": 3,
+          "center_torso": 16,
+          "left_torso": 12,
+          "right_torso": 12,
+          "left_arm": 8,
+          "right_arm": 8,
+          "left_leg": 12,
+          "right_leg": 12
+        },
+        "maxAmmoPerBin": {
+          "left_torso-0-ac-20-ammo": 5,
+          "left_torso-1-ac-20-ammo": 5
+        },
+        "mountedParts": [
+          {
+            "location": "head",
+            "slotIndex": 0,
+            "slotCount": 1,
+            "componentType": "life_support",
+            "componentName": "Life Support"
+          },
+          {
+            "location": "head",
+            "slotIndex": 1,
+            "slotCount": 1,
+            "componentType": "sensor",
+            "componentName": "Sensors"
+          },
+          {
+            "location": "head",
+            "slotIndex": 2,
+            "slotCount": 1,
+            "componentType": "cockpit",
+            "componentName": "Cockpit"
+          },
+          {
+            "location": "head",
+            "slotIndex": 3,
+            "slotCount": 1,
+            "componentType": "weapon",
+            "componentName": "Small Laser",
+            "weaponId": "hunchback-hbk-4g-small-laser-1"
+          },
+          {
+            "location": "head",
+            "slotIndex": 4,
+            "slotCount": 1,
+            "componentType": "sensor",
+            "componentName": "Sensors"
+          },
+          {
+            "location": "head",
+            "slotIndex": 5,
+            "slotCount": 1,
+            "componentType": "life_support",
+            "componentName": "Life Support"
+          },
+          {
+            "location": "center_torso",
+            "slotIndex": 0,
+            "slotCount": 1,
+            "componentType": "engine",
+            "componentName": "Fusion Engine"
+          },
+          {
+            "location": "center_torso",
+            "slotIndex": 1,
+            "slotCount": 1,
+            "componentType": "engine",
+            "componentName": "Fusion Engine"
+          },
+          {
+            "location": "center_torso",
+            "slotIndex": 2,
+            "slotCount": 1,
+            "componentType": "engine",
+            "componentName": "Fusion Engine"
+          },
+          {
+            "location": "center_torso",
+            "slotIndex": 3,
+            "slotCount": 1,
+            "componentType": "gyro",
+            "componentName": "Gyro"
+          },
+          {
+            "location": "center_torso",
+            "slotIndex": 4,
+            "slotCount": 1,
+            "componentType": "gyro",
+            "componentName": "Gyro"
+          },
+          {
+            "location": "center_torso",
+            "slotIndex": 5,
+            "slotCount": 1,
+            "componentType": "gyro",
+            "componentName": "Gyro"
+          },
+          {
+            "location": "center_torso",
+            "slotIndex": 6,
+            "slotCount": 1,
+            "componentType": "gyro",
+            "componentName": "Gyro"
+          },
+          {
+            "location": "center_torso",
+            "slotIndex": 7,
+            "slotCount": 1,
+            "componentType": "engine",
+            "componentName": "Fusion Engine"
+          },
+          {
+            "location": "center_torso",
+            "slotIndex": 8,
+            "slotCount": 1,
+            "componentType": "engine",
+            "componentName": "Fusion Engine"
+          },
+          {
+            "location": "center_torso",
+            "slotIndex": 9,
+            "slotCount": 1,
+            "componentType": "engine",
+            "componentName": "Fusion Engine"
+          },
+          {
+            "location": "center_torso",
+            "slotIndex": 10,
+            "slotCount": 1,
+            "componentType": "heat_sink",
+            "componentName": "Heat Sink"
+          },
+          {
+            "location": "right_torso",
+            "slotIndex": 0,
+            "slotCount": 1,
+            "componentType": "weapon",
+            "componentName": "Autocannon/20",
+            "weaponId": "hunchback-hbk-4g-ac-20-1"
+          },
+          {
+            "location": "left_arm",
+            "slotIndex": 1,
+            "slotCount": 1,
+            "componentType": "actuator",
+            "componentName": "Upper Arm Actuator"
+          },
+          {
+            "location": "left_arm",
+            "slotIndex": 2,
+            "slotCount": 1,
+            "componentType": "actuator",
+            "componentName": "Lower Arm Actuator"
+          },
+          {
+            "location": "left_arm",
+            "slotIndex": 3,
+            "slotCount": 1,
+            "componentType": "actuator",
+            "componentName": "Hand Actuator"
+          },
+          {
+            "location": "left_arm",
+            "slotIndex": 4,
+            "slotCount": 1,
+            "componentType": "weapon",
+            "componentName": "Medium Laser",
+            "weaponId": "hunchback-hbk-4g-medium-laser-1"
+          },
+          {
+            "location": "right_arm",
+            "slotIndex": 1,
+            "slotCount": 1,
+            "componentType": "actuator",
+            "componentName": "Upper Arm Actuator"
+          },
+          {
+            "location": "right_arm",
+            "slotIndex": 2,
+            "slotCount": 1,
+            "componentType": "actuator",
+            "componentName": "Lower Arm Actuator"
+          },
+          {
+            "location": "right_arm",
+            "slotIndex": 3,
+            "slotCount": 1,
+            "componentType": "actuator",
+            "componentName": "Hand Actuator"
+          },
+          {
+            "location": "right_arm",
+            "slotIndex": 4,
+            "slotCount": 1,
+            "componentType": "weapon",
+            "componentName": "Medium Laser",
+            "weaponId": "hunchback-hbk-4g-medium-laser-2"
+          },
+          {
+            "location": "left_leg",
+            "slotIndex": 1,
+            "slotCount": 1,
+            "componentType": "actuator",
+            "componentName": "Upper Leg Actuator"
+          },
+          {
+            "location": "left_leg",
+            "slotIndex": 2,
+            "slotCount": 1,
+            "componentType": "actuator",
+            "componentName": "Lower Leg Actuator"
+          },
+          {
+            "location": "left_leg",
+            "slotIndex": 3,
+            "slotCount": 1,
+            "componentType": "actuator",
+            "componentName": "Foot Actuator"
+          },
+          {
+            "location": "left_leg",
+            "slotIndex": 4,
+            "slotCount": 1,
+            "componentType": "heat_sink",
+            "componentName": "Heat Sink"
+          },
+          {
+            "location": "left_leg",
+            "slotIndex": 5,
+            "slotCount": 1,
+            "componentType": "heat_sink",
+            "componentName": "Heat Sink"
+          },
+          {
+            "location": "right_leg",
+            "slotIndex": 1,
+            "slotCount": 1,
+            "componentType": "actuator",
+            "componentName": "Upper Leg Actuator"
+          },
+          {
+            "location": "right_leg",
+            "slotIndex": 2,
+            "slotCount": 1,
+            "componentType": "actuator",
+            "componentName": "Lower Leg Actuator"
+          },
+          {
+            "location": "right_leg",
+            "slotIndex": 3,
+            "slotCount": 1,
+            "componentType": "actuator",
+            "componentName": "Foot Actuator"
+          },
+          {
+            "location": "right_leg",
+            "slotIndex": 4,
+            "slotCount": 1,
+            "componentType": "heat_sink",
+            "componentName": "Heat Sink"
+          },
+          {
+            "location": "right_leg",
+            "slotIndex": 5,
+            "slotCount": 1,
+            "componentType": "heat_sink",
+            "componentName": "Heat Sink"
+          }
+        ]
+      }
+    },
     "rosterProjection": {
-      "campaignId": "pack:navigation-briefing:campaign",
+      "campaignId": "pack:coop-host-review:campaign",
       "units": [
         {
-          "unitId": "unit-1783758771077-791v4",
+          "unitId": "unit-1798143625547-agcsm",
           "unitName": "Locust LCT-1V",
-          "pilotId": "pilot-a2cb13e0-2594-4586-9834-00de51ea44d8",
+          "pilotId": "pilot-3afef39c-d2c9-4f43-9699-83c7386cf79c",
           "unitRef": "locust-lct-1v",
+          "unitSource": "canonical",
+          "sourceVersion": 1,
           "chassisVariant": "Locust LCT-1V",
-          "readiness": "Ready"
+          "readiness": "Ready",
+          "tonnage": 20
         },
         {
-          "unitId": "unit-1783758771110-4dz6i",
+          "unitId": "unit-1798143625580-lgw69",
+          "unitName": "Locust LCT-1V",
+          "pilotId": "pilot-70c65e72-d8bc-4b29-9da8-1b13ed5a4fab",
+          "unitRef": "locust-lct-1v",
+          "unitSource": "canonical",
+          "sourceVersion": 1,
+          "chassisVariant": "Locust LCT-1V",
+          "readiness": "Ready",
+          "tonnage": 20
+        },
+        {
+          "unitId": "unit-1798143625613-eu7m0",
           "unitName": "Hunchback HBK-4G",
-          "pilotId": "pilot-11634b7d-f73c-47e1-9730-6c4e77dbacd2",
+          "pilotId": "pilot-5c346d58-e413-4dcb-8171-eb5d7fb9be3d",
           "unitRef": "hunchback-hbk-4g",
+          "unitSource": "canonical",
+          "sourceVersion": 1,
           "chassisVariant": "Hunchback HBK-4G",
-          "readiness": "Ready"
-        },
-        {
-          "unitId": "unit-1783758771144-sqg5g",
-          "unitName": "Marauder MAD-3R",
-          "pilotId": "pilot-7c5fb809-6bff-496f-96aa-9df799b42a53",
-          "unitRef": "marauder-mad-3r",
-          "chassisVariant": "Marauder MAD-3R",
-          "readiness": "Ready"
-        },
-        {
-          "unitId": "unit-1783758771178-otmk4",
-          "unitName": "Atlas AS7-D",
-          "pilotId": "pilot-3cd6c2a8-2f25-4e65-a3c2-84184a46df55",
-          "unitRef": "atlas-as7-d",
-          "chassisVariant": "Atlas AS7-D",
-          "readiness": "Ready"
+          "readiness": "Ready",
+          "tonnage": 50
         }
       ],
       "pilots": [
         {
-          "pilotId": "pilot-a2cb13e0-2594-4586-9834-00de51ea44d8",
+          "pilotId": "pilot-3afef39c-d2c9-4f43-9699-83c7386cf79c",
           "pilotName": "MechWarrior 1",
           "status": "active",
           "wounds": 0,
@@ -209,11 +1315,11 @@
           "recoveryTime": 0,
           "primaryRole": "Pilot",
           "rankIndex": 0,
-          "assignedUnitId": "unit-1783758771077-791v4",
-          "hireDate": "2026-07-11T08:32:51.605Z"
+          "assignedUnitId": "unit-1798143625547-agcsm",
+          "hireDate": "3025-01-01T00:00:00.000Z"
         },
         {
-          "pilotId": "pilot-11634b7d-f73c-47e1-9730-6c4e77dbacd2",
+          "pilotId": "pilot-70c65e72-d8bc-4b29-9da8-1b13ed5a4fab",
           "pilotName": "MechWarrior 2",
           "status": "active",
           "wounds": 0,
@@ -224,11 +1330,11 @@
           "recoveryTime": 0,
           "primaryRole": "Pilot",
           "rankIndex": 0,
-          "assignedUnitId": "unit-1783758771110-4dz6i",
-          "hireDate": "2026-07-11T08:32:51.605Z"
+          "assignedUnitId": "unit-1798143625580-lgw69",
+          "hireDate": "3025-01-01T00:00:00.000Z"
         },
         {
-          "pilotId": "pilot-7c5fb809-6bff-496f-96aa-9df799b42a53",
+          "pilotId": "pilot-5c346d58-e413-4dcb-8171-eb5d7fb9be3d",
           "pilotName": "MechWarrior 3",
           "status": "active",
           "wounds": 0,
@@ -239,23 +1345,8 @@
           "recoveryTime": 0,
           "primaryRole": "Pilot",
           "rankIndex": 0,
-          "assignedUnitId": "unit-1783758771144-sqg5g",
-          "hireDate": "2026-07-11T08:32:51.605Z"
-        },
-        {
-          "pilotId": "pilot-3cd6c2a8-2f25-4e65-a3c2-84184a46df55",
-          "pilotName": "MechWarrior 4",
-          "status": "active",
-          "wounds": 0,
-          "xp": 0,
-          "campaignXpEarned": 0,
-          "campaignKills": 0,
-          "campaignMissions": 0,
-          "recoveryTime": 0,
-          "primaryRole": "Pilot",
-          "rankIndex": 0,
-          "assignedUnitId": "unit-1783758771178-otmk4",
-          "hireDate": "2026-07-11T08:32:51.605Z"
+          "assignedUnitId": "unit-1798143625613-eu7m0",
+          "hireDate": "3025-01-01T00:00:00.000Z"
         }
       ],
       "missions": [],
@@ -265,123 +1356,223 @@
     "shoppingList": {
       "items": []
     },
-    "description": "Scenario pack minter capture (generator-minted, never hand-authored).",
+    "description": "Seam trust anchor campaign (mirrored canonical unitRef roster)",
     "partsInventory": [],
+    "pendingBattleOutcomes": [],
+    "processedBattleIds": [],
     "dailyBattleAudit": [],
-    "rngSeed": 4270288621,
+    "rngSeed": 3547325226,
+    "coopSession": {
+      "mode": "host",
+      "roomCode": "79SSYH",
+      "matchId": "dbda050b-8e88-4ef2-b072-ec9119930fdb"
+    },
+    "personnelMarket": [
+      {
+        "id": "pmo-campaign-1798143625814-954ujwe-3547325226-3025-01-01-0",
+        "name": "Melissa Marik",
+        "role": "Soldier",
+        "experienceLevel": "regular",
+        "skills": {
+          "gunnery": 4,
+          "piloting": 4
+        },
+        "hireCost": 1500,
+        "expirationDate": "3025-01-15"
+      }
+    ],
     "contractMarket": {
       "offers": [
         {
-          "id": "contract-1783758772973-dhvb61r",
-          "name": "Diversionary Raid for Kell Hounds",
+          "id": "contract-1798143626510-fjxuqjm",
+          "name": "Observation Raid for Kell Hounds",
           "status": "Pending",
           "type": "contract",
-          "systemId": "Tharkad",
+          "systemId": "Enkoping",
           "scenarioIds": [],
-          "startDate": "2026-07-11T08:32:51.427Z",
-          "endDate": "2026-10-09T08:32:51.427Z",
+          "startDate": "3025-01-01T00:00:00.000Z",
+          "endDate": "3025-04-01T00:00:00.000Z",
           "employerId": "Kell Hounds",
-          "targetId": "Kurita",
-          "paymentTerms": {
-            "basePayment": 780000,
-            "successPayment": 1560000,
-            "partialPayment": 1170000,
-            "failurePayment": 390000,
-            "salvagePercent": 43,
-            "transportPayment": 0,
-            "supportPayment": 0
-          },
-          "salvageRights": "None",
-          "commandRights": "House",
-          "createdAt": "2026-07-11T08:32:52.973Z",
-          "updatedAt": "2026-07-11T08:32:52.973Z",
-          "atbContractType": "diversionary_raid"
-        },
-        {
-          "id": "contract-1783758772973-u7qen7r",
-          "name": "Extraction Raid for Wolf's Dragoons",
-          "status": "Pending",
-          "type": "contract",
-          "systemId": "New Avalon",
-          "scenarioIds": [],
-          "startDate": "2026-07-11T08:32:51.427Z",
-          "endDate": "2026-10-09T08:32:51.427Z",
-          "employerId": "Wolf's Dragoons",
-          "targetId": "Ghost Bear",
+          "targetId": "Steiner",
           "paymentTerms": {
             "basePayment": 720000,
             "successPayment": 1440000,
             "partialPayment": 1080000,
             "failurePayment": 360000,
-            "salvagePercent": 50,
+            "salvagePercent": 10,
             "transportPayment": 0,
             "supportPayment": 0
           },
-          "salvageRights": "None",
+          "salvageRights": "Integrated",
           "commandRights": "House",
-          "createdAt": "2026-07-11T08:32:52.973Z",
-          "updatedAt": "2026-07-11T08:32:52.973Z",
-          "atbContractType": "extraction_raid"
+          "createdAt": "2026-12-24T20:20:26.510Z",
+          "updatedAt": "2026-12-24T20:20:26.510Z",
+          "terms": {
+            "offered": {
+              "pay": 7,
+              "command": 6,
+              "salvage": 4,
+              "support": 3,
+              "transport": 6
+            },
+            "agreed": {
+              "pay": 7,
+              "command": 6,
+              "salvage": 4,
+              "support": 3,
+              "transport": 6
+            },
+            "fullPay": 720000
+          },
+          "salvagePercent": 10,
+          "atbContractType": "observation_raid"
         },
         {
-          "id": "contract-1783758772973-wcuwoz4",
-          "name": "Riot Duty for House Kurita",
+          "id": "contract-1798143626512-dwb8zfm",
+          "name": "Riot Duty for House Davion",
           "status": "Pending",
           "type": "contract",
-          "systemId": "Arc-Royal",
+          "systemId": "Kafr Silim",
           "scenarioIds": [],
-          "startDate": "2026-07-11T08:32:51.427Z",
-          "endDate": "2026-10-09T08:32:51.427Z",
-          "employerId": "Kurita",
-          "targetId": "Steiner",
+          "startDate": "3025-01-01T00:00:00.000Z",
+          "endDate": "3025-04-01T00:00:00.000Z",
+          "employerId": "Davion",
+          "targetId": "Marik",
           "paymentTerms": {
             "basePayment": 390000,
             "successPayment": 780000,
             "partialPayment": 585000,
             "failurePayment": 195000,
-            "salvagePercent": 52,
+            "salvagePercent": 20,
             "transportPayment": 0,
             "supportPayment": 0
           },
-          "salvageRights": "None",
-          "commandRights": "House",
-          "createdAt": "2026-07-11T08:32:52.973Z",
-          "updatedAt": "2026-07-11T08:32:52.973Z",
+          "salvageRights": "Integrated",
+          "commandRights": "Integrated",
+          "createdAt": "2026-12-24T20:20:26.512Z",
+          "updatedAt": "2026-12-24T20:20:26.512Z",
+          "terms": {
+            "offered": {
+              "pay": 7,
+              "command": 1,
+              "salvage": 5,
+              "support": 6,
+              "transport": 8
+            },
+            "agreed": {
+              "pay": 7,
+              "command": 1,
+              "salvage": 5,
+              "support": 6,
+              "transport": 8
+            },
+            "fullPay": 390000
+          },
+          "salvagePercent": 20,
           "atbContractType": "riot_duty"
         },
         {
-          "id": "contract-1783758772973-dtcxxkk",
-          "name": "Extraction Raid for Kell Hounds",
+          "id": "contract-1798143626514-3d7s4cw",
+          "name": "Pirate Hunting for House Marik",
           "status": "Pending",
           "type": "contract",
-          "systemId": "Sian",
+          "systemId": "Lamon",
           "scenarioIds": [],
-          "startDate": "2026-07-11T08:32:51.427Z",
-          "endDate": "2026-10-09T08:32:51.427Z",
-          "employerId": "Kell Hounds",
-          "targetId": "Wolf",
+          "startDate": "3025-01-01T00:00:00.000Z",
+          "endDate": "3025-05-31T00:00:00.000Z",
+          "employerId": "Marik",
+          "targetId": "Steiner",
           "paymentTerms": {
-            "basePayment": 720000,
-            "successPayment": 1440000,
-            "partialPayment": 1080000,
-            "failurePayment": 360000,
-            "salvagePercent": 52,
+            "basePayment": 1100000,
+            "successPayment": 2200000,
+            "partialPayment": 1650000,
+            "failurePayment": 550000,
+            "salvagePercent": 10,
             "transportPayment": 0,
             "supportPayment": 0
           },
-          "salvageRights": "None",
-          "commandRights": "House",
-          "createdAt": "2026-07-11T08:32:52.973Z",
-          "updatedAt": "2026-07-11T08:32:52.973Z",
-          "atbContractType": "extraction_raid"
+          "salvageRights": "Integrated",
+          "commandRights": "Integrated",
+          "createdAt": "2026-12-24T20:20:26.514Z",
+          "updatedAt": "2026-12-24T20:20:26.514Z",
+          "terms": {
+            "offered": {
+              "pay": 7,
+              "command": 2,
+              "salvage": 4,
+              "support": 4,
+              "transport": 5
+            },
+            "agreed": {
+              "pay": 7,
+              "command": 2,
+              "salvage": 4,
+              "support": 4,
+              "transport": 5
+            },
+            "fullPay": 1100000,
+            "locked": ["pay", "transport", "salvage"]
+          },
+          "salvagePercent": 10,
+          "atbContractType": "pirate_hunting"
+        },
+        {
+          "id": "contract-1798143626516-y47u8go",
+          "name": "Mole Hunting for House Davion",
+          "status": "Pending",
+          "type": "contract",
+          "systemId": "Misery",
+          "scenarioIds": [],
+          "startDate": "3025-01-01T00:00:00.000Z",
+          "endDate": "3025-05-31T00:00:00.000Z",
+          "employerId": "Davion",
+          "targetId": "Kurita",
+          "paymentTerms": {
+            "basePayment": 1100000,
+            "successPayment": 2200000,
+            "partialPayment": 1650000,
+            "failurePayment": 550000,
+            "salvagePercent": 20,
+            "transportPayment": 0,
+            "supportPayment": 0
+          },
+          "salvageRights": "Integrated",
+          "commandRights": "Liaison",
+          "createdAt": "2026-12-24T20:20:26.516Z",
+          "updatedAt": "2026-12-24T20:20:26.516Z",
+          "terms": {
+            "offered": {
+              "pay": 7,
+              "command": 8,
+              "salvage": 5,
+              "support": 5,
+              "transport": 9
+            },
+            "agreed": {
+              "pay": 7,
+              "command": 8,
+              "salvage": 5,
+              "support": 5,
+              "transport": 9
+            },
+            "fullPay": 1100000,
+            "locked": ["salvage"]
+          },
+          "salvagePercent": 20,
+          "atbContractType": "mole_hunting"
         }
       ],
       "declinedOfferIds": []
     },
-    "coopSession": {
-      "mode": "host",
-      "roomCode": "SWEEP1",
-      "matchId": "match-coop-host-review"
+    "houseRules": {
+      "baseId": "mekstation",
+      "baseVersion": 1,
+      "overrides": {},
+      "revision": 1
     }
+  },
+  "instanceId": "b8e23b95c66b340b33ed98b477c71dfe",
+  "authority": {
+    "role": "source"
   }
 }
