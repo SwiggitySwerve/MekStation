@@ -23,6 +23,8 @@ type MovementTool = 'ledger' | 'posture' | 'actions' | 'legend';
 export interface IBattlePanels {
   readonly surface: Omit<IBattleSurface, 'hud'>;
   readonly selected: string | null;
+  /** A question about an order stands beside the unit. */
+  readonly asking: boolean;
   readonly allies: ReadonlySet<string>;
   readonly dismiss: () => void;
   readonly show: (
@@ -88,6 +90,7 @@ export function useBattlePanels(
   const { turn, phase } = session.currentState;
   const active = queue.activeUnitId;
   const [turning, setTurning] = useState(false);
+  const [asking, setAsking] = useState(false);
   const [movementTool, setMovementTool] =
     useState<IBattlePanels['movementTool']>(null);
   const [panel, setPanel] = useState<BattlePanel | null>(null);
@@ -316,6 +319,7 @@ export function useBattlePanels(
       legend,
       ledger,
       checks,
+      setAsking,
       inspect,
       activeId: active,
       focusUnit,
@@ -323,6 +327,7 @@ export function useBattlePanels(
       canFocus,
       movementActor,
     },
+    asking,
     selected: inspectedUnit ?? active ?? selectedUnitId,
     allies,
     dismiss,

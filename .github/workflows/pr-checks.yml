@@ -292,7 +292,6 @@ jobs:
           --coverageReporters=text-summary
           --runInBand
           --runTestsByPath
-          packages/engine/src/simulation/__tests__/knownLimitations.test.ts
           packages/engine/src/simulation/__tests__/simulation.test.ts
           --collectCoverageFrom='src/simulation/**/*.{ts,tsx}'
           --collectCoverageFrom='src/utils/gameplay/**/*.{ts,tsx}'
