@@ -65,6 +65,8 @@ const TOWN_SEED = 53;
 const TOWN_BUILDING_SHARE = 0.25;
 /** What a medium building starts with (MegaMek BuildingType.java:45). */
 const TOWN_CONSTRUCTION_FACTOR = 40;
+/** Two levels hide a standing 'Mech, as a building on a level 1 hill would. */
+const TOWN_BUILDING_LEVELS = 2;
 
 /** Keeps the seeds of two map numbers apart at every size and preset. */
 const NUMBER_STEP = 1009;
@@ -267,8 +269,14 @@ function town(
         {
           terrain: isTownRoad(coord)
             ? TerrainType.Road
-            : terrainStringFromFeatures(features),
-          elevation: features[0]?.type === TerrainType.Building ? 1 : 0,
+            : terrainStringFromFeatures(
+                features.map((feature) =>
+                  feature.type === TerrainType.Building
+                    ? { ...feature, level: TOWN_BUILDING_LEVELS }
+                    : feature,
+                ),
+              ),
+          elevation: 0,
         },
       ];
     }),

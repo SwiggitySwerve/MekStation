@@ -216,3 +216,15 @@ it('gives each connected building of a town one id and a factor of 40', () => {
     ).toHaveLength(buildings.size);
   }
 });
+
+it('builds a town two levels high on level ground', () => {
+  for (const { grid } of [
+    ...boards(TerrainPreset.Urban),
+    ...numberedBoards(TerrainPreset.Urban),
+  ])
+    for (const { elevation, terrain } of grid.hexes.values()) {
+      expect(elevation).toBe(0);
+      if (terrain.includes(TerrainType.Building))
+        expect(standingBuildingOf(terrain)?.level).toBe(2);
+    }
+});

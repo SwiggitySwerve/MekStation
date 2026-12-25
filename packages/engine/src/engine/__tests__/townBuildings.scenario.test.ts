@@ -117,12 +117,17 @@ it('are damaged by the charges of a platoon', () => {
   expect(factorAt(battle, 'attacker')).toBe(24);
 });
 
-it('stay as they were in a battle that opened on the old map', () => {
+it('stay as they were in a battle that opened on an older map', () => {
   const old: readonly IHexTerrain[] = [
     {
       coordinate: { q: 1, r: 1 },
       elevation: 1,
       features: [{ type: TerrainType.Building, level: 1 }],
+    },
+    {
+      coordinate: { q: 3, r: 1 },
+      elevation: 1,
+      features: [{ ...features[0]!, level: 1 }],
     },
   ];
   const grid = createGridFromHexTerrain(RADIUS, old);

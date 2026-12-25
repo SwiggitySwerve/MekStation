@@ -1225,7 +1225,7 @@ describe('GameEngine', () => {
         Array.from(grid.hexes.values()).some(
           ({ terrain, elevation }) =>
             terrainFeaturesFromString(terrain)[0]?.type ===
-              TerrainType.Building && elevation === 1,
+              TerrainType.Building && elevation === 0,
         ),
       ).toBe(true);
     });
