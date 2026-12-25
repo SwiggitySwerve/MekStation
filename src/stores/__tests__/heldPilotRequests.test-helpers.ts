@@ -14,7 +14,9 @@ import type { IPilot } from '@/types/pilot';
 
 import pilotByIdHandler from '@/pages/api/pilots/[id]';
 import improveGunneryHandler from '@/pages/api/pilots/[id]/improve-gunnery';
+import improvePilotingHandler from '@/pages/api/pilots/[id]/improve-piloting';
 import learnTradeHandler from '@/pages/api/pilots/[id]/learn-trade';
+import purchaseAbilityHandler from '@/pages/api/pilots/[id]/purchase-ability';
 import trainLeadershipHandler from '@/pages/api/pilots/[id]/train-leadership';
 import campaignRosterHandler from '@/pages/api/pilots/campaign-roster';
 import pilotsHandler from '@/pages/api/pilots/index';
@@ -23,9 +25,11 @@ import { usePilotStore } from '@/stores/usePilotStore';
 import { PilotType } from '@/types/pilot/PilotInterfaces';
 
 const ACTIONS: Readonly<Record<string, NextApiHandler | undefined>> = {
-  '/improve-gunnery': improveGunneryHandler,
-  '/train-leadership': trainLeadershipHandler,
-  '/learn-trade': learnTradeHandler,
+  'improve-gunnery': improveGunneryHandler,
+  'improve-piloting': improvePilotingHandler,
+  'learn-trade': learnTradeHandler,
+  'purchase-ability': purchaseAbilityHandler,
+  'train-leadership': trainLeadershipHandler,
 };
 
 export function createVaultPilot(name: string): string {
@@ -53,8 +57,10 @@ export function jsonResponse(status: number, body: unknown): Response {
   } as unknown as Response;
 }
 
+type PilotHandler = (req: NextApiRequest, res: NextApiResponse) => unknown;
+
 async function callPilotHandler(
-  handler: (req: NextApiRequest, res: NextApiResponse) => unknown,
+  handler: PilotHandler,
   method: string,
   query: Record<string, string>,
   body: string | undefined,
@@ -96,16 +102,13 @@ function routePilotRequest(request: HeldRequest): Promise<Response> {
       request.body,
     );
   }
-  const [, id = '', action = ''] =
-    /^\/api\/pilots\/([^/]+)(\/improve-gunnery|\/train-leadership|\/learn-trade)?$/.exec(
-      request.path,
-    ) ?? [];
-  return callPilotHandler(
-    ACTIONS[action] ?? pilotByIdHandler,
-    request.method,
-    { id },
-    request.body,
-  );
+  const [, id = '', action] =
+    /^\/api\/pilots\/([^/]+)(?:\/([a-z-]+))?$/.exec(request.path) ?? [];
+  const handler: PilotHandler | undefined = action
+    ? ACTIONS[action]
+    : pilotByIdHandler;
+  if (!handler) throw new Error(`no handler for ${request.path}`);
+  return callPilotHandler(handler, request.method, { id }, request.body);
 }
 
 /**
