@@ -272,6 +272,30 @@ describe('campaignBayActions', () => {
       expect(byId.get('ticket-2')).toBe(2);
     });
 
+    it('moves a ticket further with each click and leaves other units in place', () => {
+      const campaign = seedCampaign();
+      const store = getCampaignStore();
+      store.getState().switchCampaign({
+        ...campaign,
+        repairQueue: [
+          makeRepairTicket({ ticketId: 'locust', unitId: 'unit-locust' }),
+          ...(campaign.repairQueue ?? []),
+        ],
+      });
+      const listed = () =>
+        selectRepairBay(store.getState().getCampaign()).map((t) => t.ticketId);
+      const raise = (id: string) => {
+        const ids = listed().filter((other) => other !== 'locust');
+        const at = ids.indexOf(id);
+        [ids[at - 1], ids[at]] = [ids[at], ids[at - 1]];
+        reorderRepairTicketPriority(ids);
+      };
+      raise('ticket-3');
+      expect(listed()).toEqual(['locust', 'ticket-1', 'ticket-3', 'ticket-2']);
+      raise('ticket-3');
+      expect(listed()).toEqual(['locust', 'ticket-3', 'ticket-1', 'ticket-2']);
+    });
+
     it('marks the campaign dirty so the persistence store auto-saves', () => {
       seedCampaign();
       expect(useCampaignPersistenceStore.getState().dirty).toBe(false);

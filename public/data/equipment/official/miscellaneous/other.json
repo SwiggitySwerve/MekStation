@@ -221,7 +221,8 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 3085,
-      "special": ["Variable weight"]
+      "special": ["Variable weight"],
+      "allowedUnitTypes": ["ProtoMech"]
     },
     {
       "id": "vtoljetbooster",
@@ -1183,7 +1184,7 @@
       "name": "Claw",
       "category": "Miscellaneous",
       "techBase": "BOTH",
-      "rulesLevel": "UNOFFICIAL",
+      "rulesLevel": "STANDARD",
       "weight": 0,
       "criticalSlots": 0,
       "vehicleSlots": { "tank": 1, "supportVehicle": null },
@@ -1191,7 +1192,8 @@
       "battleValue": 0,
       "introductionYear": 3045,
       "clanIntroductionYear": 3090,
-      "special": ["Variable weight", "Variable critical slots"]
+      "special": ["Variable weight", "Variable critical slots"],
+      "allowedUnitTypes": ["BattleMech", "IndustrialMech"]
     },
     {
       "id": "flail",
@@ -4535,7 +4537,8 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 2295,
-      "special": ["Variable weight"]
+      "special": ["Variable weight"],
+      "allowedUnitTypes": ["BattleMech", "OmniMech", "IndustrialMech"]
     },
     {
       "id": "flotationhull",

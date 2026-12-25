@@ -18,6 +18,7 @@ import {
   stepsInHand,
   stepsToBetter,
 } from '@/lib/campaign/contracts/contractTerms';
+import { useCompanyReputation } from '@/lib/campaign/hooks/useCompanyReputation';
 import { contractPayTotals } from '@/pages-modules/gameplay/campaigns/missionContractDisplay';
 import {
   agreeContractTerms,
@@ -31,6 +32,7 @@ import {
   type IContractHaggle,
   type IContractTerms,
 } from '@/types/campaign/contracts/contractTerms';
+import { plural } from '@/utils/formatting/plural';
 
 const TERM: Record<
   ContractTerm,
@@ -87,13 +89,15 @@ export function NegotiateDialog({
   const [steps, setSteps] = useState(terms.agreed);
   const [refusal, setRefusal] = useState<string>();
   const negotiator = companyNegotiator(campaignId);
-  const { inHand } = stepsInHand(terms, steps);
+  const reputation = useCompanyReputation();
+  const free = reputation?.freeRaises ?? 0;
+  const { inHand, freeOn } = stepsInHand(terms, steps, free);
   const noHaggle = haggleRefusal({ ...terms, agreed: steps }, negotiator);
   const noException = exceptionRefusal({ ...terms, agreed: steps }, negotiator);
   const fields = contractFieldsFromTerms({ ...terms, agreed: steps });
 
   const move = (term: ContractTerm, direction: 1 | -1): void => {
-    const next = moveTerm(terms, steps, term, direction);
+    const next = moveTerm(terms, steps, term, direction, free);
     if (typeof next === 'string') setRefusal(next);
     else {
       setRefusal(undefined);
@@ -131,6 +135,20 @@ export function NegotiateDialog({
         Give up steps on one or two terms, four steps in all, to raise another.
         Each raise costs two steps, and the employer agrees to two raises.
       </p>
+      {reputation?.counts && (
+        <p
+          className="text-text-theme-primary mt-2 text-sm"
+          data-testid="reputation-raises"
+        >
+          {free > 0
+            ? `Your reputation of ${reputation.score} pays for ${
+                free === 1
+                  ? 'one more raise'
+                  : 'two more raises, each on another term'
+              }. ${plural(free - freeOn.length, 'free raise')} left.`
+            : `Your reputation of ${reputation.score} pays for no raise. It has to be above 0.`}
+        </p>
+      )}
       <ul className="divide-border-theme-subtle mt-3 divide-y">
         {CONTRACT_TERMS.map((term) => {
           const { label, help } = TERM[term];
@@ -149,6 +167,11 @@ export function NegotiateDialog({
                 {locked && (
                   <p className="text-text-theme-primary text-xs font-semibold">
                     Non-Negotiable
+                  </p>
+                )}
+                {freeOn.includes(term) && (
+                  <p className="text-text-theme-primary text-xs font-semibold">
+                    One Raise Free From Reputation
                   </p>
                 )}
                 {better !== undefined && better > 1 && (

@@ -31,7 +31,7 @@ import {
   unseatPilot,
 } from '@/lib/campaign/personnel/pilotSeats';
 import { isRosterPilotDeployable } from '@/lib/campaign/personnel/statusRules';
-import { seatFor } from '@/lib/campaign/personnel/vehicleCrew';
+import { seatFor, seatTrade } from '@/lib/campaign/personnel/vehicleCrew';
 import {
   projectReadinessAuthority,
   selectUnitReadiness,
@@ -145,7 +145,11 @@ export function assignSoloPilot(
       throw new Error("This unit is no longer in the campaign's roster");
     if (isDestroyed(unitId)) throw new SoloOperationConflict('destroyed');
     const limits = soloSeats(db, campaignId, body, unit);
-    const refusal = crewTradeRefusal(pilot, unit.unitName, limits.crewRole);
+    const refusal = crewTradeRefusal(
+      pilot,
+      unit.unitName,
+      seatTrade(unit, limits, pilots),
+    );
     if (refusal) throw new SoloSeatRefused(refusal);
     const seat = seatFor(unit, prior, limits);
     if (seat === 'full')
