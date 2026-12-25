@@ -23,6 +23,7 @@ describe('battle log: who commands a co-op unit', () => {
       'stand-in lost connection, another teammate stands in',
     ],
     ['owner-returned', 'player is back'],
+    ['given-to-computer', 'player lost connection, the computer takes over'],
   ])('says why command changed: %s', (reason, text) => {
     const row = formatEvent({
       ...event,

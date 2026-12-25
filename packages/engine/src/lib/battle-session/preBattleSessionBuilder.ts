@@ -16,6 +16,7 @@ import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import { detachCustomCombatSnapshot } from '@/engine/InteractiveSession.recovery';
 import { UNKNOWN_PILOT_REF } from '@/lib/campaign/pilotRefPlaceholder';
 import { refMatchesRecordedSource } from '@/lib/campaign/readiness/rosterDesignReference';
+import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { isCustomCombatReference } from '@/services/units/customCombatDefinition';
 import { customCombatVersionReader } from '@/services/units/customCombatVersionReader';
 import { GameSide, type IGameUnit } from '@/types/gameplay';
@@ -24,6 +25,7 @@ import { parseUnitReference } from '@/types/unit/UnitIndex';
 import { sameNormalizedUnitIdentity } from '@/types/unit/UnitReference';
 import { projectAssignedPilotAbilities } from '@/utils/gameplay/pilotAbilityProjection';
 import { assertSkirmishUnitReference } from '@/utils/gameplay/preBattleSessionBuilder';
+import { composeUnitName } from '@/utils/unit/composeUnitName';
 
 type ForceAssignment = IForce['assignments'][number];
 type AssignedForceUnit = ForceAssignment & { unitId: string };
@@ -274,12 +276,55 @@ function frozenCustomDefinition(
       };
 }
 
+/** The design's own name; undefined when the catalog does not list it. */
+async function designName(
+  unitRef: string,
+  adapted: IAdaptedUnit | undefined,
+): Promise<string | undefined> {
+  // A small unit's file may say "model" where others say "variant".
+  const custom:
+    | { chassis: string; variant?: string; model?: unknown }
+    | undefined = adapted?.customUnitDefinition;
+  if (custom)
+    return composeUnitName(
+      custom.chassis,
+      String(custom.variant ?? custom.model ?? ''),
+    );
+  const { id, family } = parseUnitReference(unitRef);
+  const index = await getCanonicalUnitService().getIndex(
+    family ? { family } : {},
+  );
+  return index.find((entry) => entry.id === id)?.name;
+}
+
+/**
+ * What the battle records each unit as: its pilot's name, or without a pilot
+ * its design's name. A pilot who cannot be found leaves the unit reference, so
+ * screens do not take the design for a pilot.
+ */
+function recordedNames(
+  assignments: readonly AssignedForceUnit[],
+  adapted: readonly IAdaptedUnit[],
+  pilots: readonly IPilot[],
+): Promise<string[]> {
+  return Promise.all(
+    assignments.map(
+      async ({ pilotId, unitId }, index) =>
+        getAssignedPilotDisplayName(pilotId, pilots) ??
+        (pilotId ? undefined : await designName(unitId, adapted[index])) ??
+        unitId,
+    ),
+  );
+}
+
 function buildGameUnits(
   playerAssignments: readonly AssignedForceUnit[],
   opponentAssignments: readonly AssignedForceUnit[],
   playerAdapted: readonly IAdaptedUnit[],
   opponentAdapted: readonly IAdaptedUnit[],
   pilots: readonly IPilot[],
+  playerNames: readonly string[],
+  opponentNames: readonly string[],
   playerResolvedUnitRefs: readonly (string | undefined)[] = [],
   optionalRules?: readonly string[],
 ): IGameUnit[] {
@@ -288,17 +333,18 @@ function buildGameUnits(
       const pilot = getAssignedPilot(assignment.pilotId, pilots);
       return {
         id: buildSessionUnitId(GameSide.Player, index, assignment.unitId),
-        name:
-          getAssignedPilotDisplayName(assignment.pilotId, pilots) ??
-          assignment.unitId ??
-          `Player Unit ${index + 1}`,
+        name: playerNames[index] ?? assignment.unitId,
         side: GameSide.Player,
         unitRef: playerResolvedUnitRefs[index] ?? assignment.unitId ?? '',
         pilotRef: assignment.pilotId ?? UNKNOWN_PILOT_REF,
         gunnery: getPilotSkills(assignment.pilotId, pilots).gunnery,
         piloting: getPilotSkills(assignment.pilotId, pilots).piloting,
         pilotToughness: getPilotToughness(assignment.pilotId, pilots),
-        ...projectAssignedPilotAbilities(pilot, optionalRules),
+        ...projectAssignedPilotAbilities(
+          pilot,
+          optionalRules,
+          assignment.position,
+        ),
         ...frozenCustomDefinition(playerAdapted[index]),
       };
     }),
@@ -306,17 +352,18 @@ function buildGameUnits(
       const pilot = getAssignedPilot(assignment.pilotId, pilots);
       return {
         id: buildSessionUnitId(GameSide.Opponent, index, assignment.unitId),
-        name:
-          getAssignedPilotDisplayName(assignment.pilotId, pilots) ??
-          assignment.unitId ??
-          `Opponent Unit ${index + 1}`,
+        name: opponentNames[index] ?? assignment.unitId,
         side: GameSide.Opponent,
         unitRef: assignment.unitId ?? '',
         pilotRef: assignment.pilotId ?? UNKNOWN_PILOT_REF,
         gunnery: getPilotSkills(assignment.pilotId, pilots).gunnery,
         piloting: getPilotSkills(assignment.pilotId, pilots).piloting,
         pilotToughness: getPilotToughness(assignment.pilotId, pilots),
-        ...projectAssignedPilotAbilities(pilot, optionalRules),
+        ...projectAssignedPilotAbilities(
+          pilot,
+          optionalRules,
+          assignment.position,
+        ),
         ...frozenCustomDefinition(opponentAdapted[index]),
       };
     }),
@@ -406,6 +453,8 @@ export async function buildPreparedBattleData({
     playerSessionAdapted,
     opponentSessionAdapted,
     pilots,
+    await recordedNames(playerAssignments, playerAdapted, pilots),
+    await recordedNames(opponentAssignments, opponentAdapted, pilots),
     playerResolvedUnitRefs,
     optionalRules,
   );

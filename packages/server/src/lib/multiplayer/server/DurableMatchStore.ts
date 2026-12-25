@@ -50,6 +50,7 @@ import type {
   IHistoryBranchStoreReadiness,
   IParticipantDeliveryCursorPort,
 } from '@/lib/events/storeCapabilityPorts';
+import type { DoorRecordAnswer } from '@/lib/multiplayer/homeDoorGame';
 import type {
   IMatchCommandBatch,
   IMatchCommandReceipt,
@@ -60,6 +61,7 @@ import type {
   IMatchJournalAuthorityStarted,
 } from '@/lib/multiplayer/server/matchJournalAuthority';
 import type {
+  IIntactMatchPart,
   IMatchRecordState,
   IMatchRecordStretch,
   MatchRecordCatchUp,
@@ -79,6 +81,7 @@ import {
   RoomCodeCollisionError,
   MatchNotFoundError,
   MatchStoreSequenceCollisionError,
+  type IHomeGuestBook,
   type IMatchMeta,
   type IMatchMetaPatch,
   type IMatchCombatOutcomeOutbox,
@@ -144,7 +147,10 @@ import {
   MatchRecordBook,
   migrateMatchRecords,
 } from './DurableMatchStore.record';
-import { MatchRecordExchange } from './DurableMatchStore.recordExchange';
+import {
+  MatchRecordExchange,
+  type IAdoptedMatchRecord,
+} from './DurableMatchStore.recordExchange';
 import { MatchReplayMarks } from './DurableMatchStore.replays';
 import {
   COMBAT_OUTCOME_COLUMNS,
@@ -166,6 +172,7 @@ import {
   sameStoredEvents,
 } from './history/activatedRewindPath';
 import { matchStreamRef } from './history/GmCombatRewindPreview';
+import { SqliteHomeGuestBook } from './homeGuestBook';
 import {
   importLegacyMatchEvents,
   type IImportLegacyMatchEventsDeps,
@@ -694,6 +701,7 @@ export class DurableMatchStore
   private readonly db: Database.Database;
   private readonly record: MatchRecordBook;
   private readonly exchange: MatchRecordExchange;
+  readonly homeGuests: IHomeGuestBook;
   /** Which finished matches the Replay Library already has. */
   readonly replayMarks: MatchReplayMarks;
 
@@ -730,6 +738,7 @@ export class DurableMatchStore
     migrateMatchRecords(this.db, ['mp_match_events', EVENTS_SUPERSEDED_TABLE]);
     this.record = new MatchRecordBook(this.db);
     this.exchange = new MatchRecordExchange(this.db, this.record);
+    this.homeGuests = new SqliteHomeGuestBook(this.db);
     this.replayMarks = new MatchReplayMarks(this.db);
     // Capability tables are not in this.db — see durableCapabilityPorts.
     bindDurableCapabilityPorts(this, options);
@@ -1852,6 +1861,28 @@ export class DurableMatchStore
         return result;
       })
       .immediate();
+
+  /** Begins to keep, or catches up, the record of a match another device leads. */
+  adoptMatchRecord = (input: IAdoptedMatchRecord): MatchRecordCatchUp =>
+    this.db
+      .transaction(() => this.exchange.adopt(input, this.receiveMatchRecord))
+      .immediate();
+
+  intactMatchPart = (matchId: string): IIntactMatchPart | null =>
+    this.record.intactPart(matchId);
+
+  /** One page of `copyMatchRecord`, as the home door answers it. */
+  matchRecordPage = (matchId: string, from: number): DoorRecordAnswer =>
+    this.exchange.page(matchId, from);
+
+  /** The public key this computer signs its records with. */
+  recordKey = (): string => this.record.publicKey();
+
+  /** Deletes a kept copy; never a match that is led here. */
+  forgetKeptRecord = (matchId: string): void => this.exchange.forget(matchId);
+
+  /** Where a kept record was taken from; null for a match led here. */
+  keptFrom = (matchId: string): string | null => this.record.keptFrom(matchId);
 
   readMatchRecordState = (matchId: string): IMatchRecordState | null =>
     this.record.lastState(matchId);

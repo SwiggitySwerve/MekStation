@@ -31,6 +31,7 @@ import type {
 } from '@/types/gameplay';
 import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
 
+import { rulesFingerprint } from '@/constants/appVersion';
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import {
   declareAttackIntent,
@@ -347,6 +348,7 @@ async function setupCoverMatch(options: {
     playerId: HOST_PLAYER,
     token: 'tok-host',
     replayFidelityReaderMaxVersion: REPLAY_FIDELITY_READER_MAX_VERSION,
+    rulesFingerprint: rulesFingerprint(),
   });
   guestSocket.inbound({
     kind: 'SessionJoin',
@@ -355,6 +357,7 @@ async function setupCoverMatch(options: {
     playerId: GUEST_PLAYER,
     token: 'tok-guest',
     replayFidelityReaderMaxVersion: REPLAY_FIDELITY_READER_MAX_VERSION,
+    rulesFingerprint: rulesFingerprint(),
   });
   await flushSocketQueue();
 

@@ -2,9 +2,9 @@
  * Complete domain registry composition contract (replay-safety PR 11).
  *
  * Pins: the composed campaign + combat registration set covers EXACTLY
- * the canonical discriminant sets (11 campaign + 94 combat = 105, per the
+ * the canonical discriminant sets (11 campaign + 96 combat = 107, per the
  * amended schema-pack-inventory); the composed fixture index covers the
- * same 105 keys; EVERY discriminant round-trips its valid fixture at
+ * same 107 keys; EVERY discriminant round-trips its valid fixture at
  * baseline v1 and reaches exactly one current target; EVERY
  * discriminant fails typed on an unsupported version and unknown types
  * fail typed - full iteration, no representative sampling; and the

@@ -44,8 +44,10 @@ import { canAdvancePhase } from '@/utils/gameplay/gameSessionCore';
 import { createLocationIndexRollerFromD6 } from '@/utils/gameplay/gameSessionHeat.helpers';
 import { rollSessionStuckRecovery } from '@/utils/gameplay/gameSessionStuckRecovery';
 import { endTurnFires } from '@/utils/gameplay/hexFire';
+import { searchForMines } from '@/utils/gameplay/minefields/probeSearch';
 import { runMoraleAndWithdrawalPass } from '@/utils/gameplay/morale';
 import { rollSessionPilotWakeUps } from '@/utils/gameplay/pilotWakeUp';
+import { checkSearchlights } from '@/utils/gameplay/searchlights';
 import { applyChangedSessionTerrain } from '@/utils/gameplay/sessionTerrain';
 import { hasReachedTurnLimit } from '@/utils/gameplay/turnLimitOutcome';
 import {
@@ -111,15 +113,16 @@ function lockStragglers(
   return next;
 }
 
-/** The rolls the ending phase calls for on a flawed cooling system. */
+/**
+ * The rolls the ending phase calls for: on a searchlight a hit reached, then on
+ * a flawed cooling system.
+ */
 function checkCoolingAtPhaseEnd(
   context: IInteractiveSessionPhaseContext,
   session: IGameSession,
 ): IGameSession {
-  return checkFlawedCooling(
-    session,
-    context.diceRollerForResolvers() ?? missingDiceRoller,
-  );
+  const dice = context.diceRollerForResolvers() ?? missingDiceRoller;
+  return checkFlawedCooling(checkSearchlights(session, dice), dice);
 }
 
 /**
@@ -181,6 +184,10 @@ export function advanceInteractiveSessionPhase(
       d6Roller: context.d6RollerForResolvers() ?? missingDiceRoller,
       grid: context.grid?.(),
     });
+    session = searchForMines(
+      session,
+      context.d6RollerForResolvers() ?? missingDiceRoller,
+    );
     session = burnUnitsInFire(
       session,
       context.d6RollerForResolvers() ?? missingDiceRoller,
@@ -269,6 +276,10 @@ export function advanceInteractiveSessionPhase(
         ? createLocationIndexRollerFromD6(heatD6Roller)
         : undefined,
     });
+    session = checkSearchlights(
+      session,
+      context.diceRollerForResolvers() ?? missingDiceRoller,
+    );
     session = runMoraleAndWithdrawalPass(session);
     session = advancePhase(session);
     context.setSession(session);

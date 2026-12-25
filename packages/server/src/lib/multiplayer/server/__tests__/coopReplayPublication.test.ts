@@ -75,6 +75,8 @@ async function mission(options: {
 async function mission(options?: { linked: false }) {
   const response = await post(missionRequest(fixture.entry), fixture.host);
   assert.equal(response.status, 201, JSON.stringify(response.body));
+  // From here on only the temporary folder is a library.
+  jest.spyOn(process, 'cwd').mockReturnValue(library);
   const { matchId } = MissionReplySchema.parse(response.body);
   const service = getEncounterService();
   const { id } = service.createEncounter({ name: 'Raid on Hesperus II' });
@@ -107,8 +109,6 @@ async function mission(options?: { linked: false }) {
 async function finish(matchId: string): Promise<void> {
   const host = getMatchHostRegistry().get(matchId);
   assert.ok(host);
-  // Only the library write goes to the temporary folder.
-  jest.spyOn(process, 'cwd').mockReturnValue(library);
   jest.replaceProperty(process.env, 'NODE_ENV', 'development');
   await host.handleIntent(
     {

@@ -150,7 +150,7 @@ function deliveredEvents(socket: { sent: unknown[] }): {
   return out;
 }
 
-/** Two seated humans; only pA is attached, so only pA is numbered. */
+/** Two seated humans; only pA records what it is sent. */
 async function seatedHost() {
   const store = new InMemoryMatchStore({ quiet: true });
   const now = new Date().toISOString();
@@ -194,6 +194,8 @@ async function seatedHost() {
   await Promise.resolve();
 
   const sockA = makeSocket();
+  // The battle waits for a seated player who is away.
+  host.attachSocket({ send() {}, close() {}, readyState: 1 }, 'pB');
   expect(await host.admitSocket(sockA, 'pA')).not.toBeNull();
   // Joined as a client is, so its wire names the generation it resumes.
   await host.handleSessionJoin(

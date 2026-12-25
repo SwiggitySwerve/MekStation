@@ -294,6 +294,8 @@ describe('rejected command audit (real host, real SQLite)', () => {
     await Promise.resolve();
     await Promise.resolve();
     const socket = makeProbeSocket(db);
+    // The battle waits for a seated player who is away.
+    host.attachSocket({ send() {}, close() {}, readyState: 1 }, 'pB');
     expect(await host.admitSocket(socket, OWNER, 'conn-a')).not.toBeNull();
     await host.handleSessionJoin(
       socket,

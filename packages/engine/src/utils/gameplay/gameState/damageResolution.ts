@@ -21,6 +21,7 @@ import {
   normalizeLocation,
 } from '../criticalHitResolution/manifest';
 import { addCowlDamage } from '../damage/cowl';
+import { withMountJam } from '../directionalTorsoMounts';
 import { withShieldHits } from '../shields';
 import { applyCriticalHitComponentDamage } from './criticalHitComponentDamage';
 import { applyCriticalHitEquipmentState } from './criticalHitEquipmentState';
@@ -116,6 +117,7 @@ export function applyDamageApplied(
 
   const unitAfterDamage: IUnitGameState = {
     ...unit,
+    ...withMountJam(unit, payload.location, payload.mountJamRoll),
     armor: aerospace ? { ...aerospace.armorByArc } : newArmor,
     structure: aerospace ? { si: aerospace.currentSI } : newStructure,
     // The aircraft's own state does not know of a pilot's death.
@@ -210,7 +212,8 @@ export function applyPilotHit(
           pilotConscious: pilotDead ? false : conscious,
           edgePointsRemaining:
             payload.edgePointsRemaining ?? unit.edgePointsRemaining,
-          ...(pilotDead
+          // A pilot killed on the way out leaves the unit as it stood.
+          ...(pilotDead && payload.source !== 'ejection'
             ? {
                 destroyed: true as const,
                 destructionCause: 'pilot_death' as const,

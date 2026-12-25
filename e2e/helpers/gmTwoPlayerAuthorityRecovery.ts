@@ -14,6 +14,7 @@
 
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
 
+import { rulesFingerprintOf } from '../../scripts/next/build-identity.mjs';
 import { createGmTwoPlayerCampaignFixture } from '../fixtures/gmTwoPlayerCampaign';
 import {
   boundPlayingSeats,
@@ -357,7 +358,7 @@ async function sendMatchIntents(
   intents: readonly Record<string, unknown>[],
 ): Promise<void> {
   const channel = await client.page.evaluateHandle(
-    async ({ identity, matchId, readerVersion }) => {
+    async ({ identity, matchId, readerVersion, rulesFingerprint }) => {
       const received: string[] = [];
       const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
       const token = identity.wireToken
@@ -389,6 +390,7 @@ async function sendMatchIntents(
           playerId: identity.playerId,
           token: identity.wireToken,
           replayFidelityReaderMaxVersion: readerVersion,
+          rulesFingerprint,
         }),
       );
       return { socket, received };
@@ -397,6 +399,7 @@ async function sendMatchIntents(
       identity: client.identity,
       matchId: session.matchId,
       readerVersion: READER_MAX_VERSION,
+      rulesFingerprint: rulesFingerprintOf(process.cwd()),
     },
   );
   const received = () => channel.evaluate((open) => open.received);

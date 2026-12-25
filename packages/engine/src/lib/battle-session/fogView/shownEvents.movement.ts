@@ -29,6 +29,7 @@ import {
   one,
   orderRule,
   unitInSightOrNone,
+  unitsInSight,
   unitRule,
   UNIT,
   type Field,
@@ -226,6 +227,7 @@ export const MOVEMENT_RULES = {
     unitId: 'owner',
     on: 'owner',
     weaponId: 'owner',
+    litUnitIds: unitsInSight,
   } satisfies Record<keyof IEquipmentSwitchedPayload, Field>),
   [GameEventType.UnitOrderGiven]: orderRule({
     unitId: 'owner',

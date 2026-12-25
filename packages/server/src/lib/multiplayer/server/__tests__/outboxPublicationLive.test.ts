@@ -201,6 +201,8 @@ async function seatedDurableHost(matchId: string, store: DurableMatchStore) {
   await Promise.resolve();
   await Promise.resolve();
   const sockA = makeSocket();
+  // The battle waits for a seated player who is away.
+  host.attachSocket({ send() {}, close() {}, readyState: 1 }, 'pB');
   expect(await host.admitSocket(sockA, 'pA', 'conn-a')).not.toBeNull();
   await host.handleSessionJoin(
     sockA,

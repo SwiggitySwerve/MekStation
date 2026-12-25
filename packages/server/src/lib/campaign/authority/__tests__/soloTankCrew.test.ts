@@ -24,7 +24,7 @@ import {
   soloOperationDesk,
 } from '@/lib/campaign/battle/soloOperations';
 import { applySoloBattle } from '@/lib/campaign/battle/soloSettlement';
-import { loadCrewEquipment } from '@/lib/campaign/personnel/vehicleCrew';
+import { loadCrewEquipment } from '@/lib/campaign/personnel/vehicleCrewSize';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { GameSide } from '@/types/gameplay';
 

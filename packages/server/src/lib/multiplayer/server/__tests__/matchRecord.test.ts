@@ -489,6 +489,21 @@ describe('the signed record of a hosted match', () => {
     );
   });
 
+  it('gives the part before the first damaged entry, and none without damage', async () => {
+    expect(store.intactMatchPart(MATCH)).toBeNull();
+    const events = await store.getEvents(MATCH);
+    edit(
+      `UPDATE mp_match_events SET event_json = json_set(event_json, '$.turn', 99)
+        WHERE sequence = 3`,
+    );
+    expect(store.intactMatchPart(MATCH)).toMatchObject({
+      sequence: 3,
+      message: 'Entry 3 was changed after it was written.',
+      events: events.slice(0, 3),
+      header: { matchId: MATCH },
+    });
+  });
+
   it('starts the record when the lobby closes, with the players it then has', async () => {
     const lobby = 'lobby-match';
     const opening = (await store.getEvents(MATCH)).slice(0, 2);

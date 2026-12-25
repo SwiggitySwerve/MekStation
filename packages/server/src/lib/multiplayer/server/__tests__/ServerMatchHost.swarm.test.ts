@@ -8,6 +8,7 @@ import { EventEmitter } from 'node:events';
 import type { IGameIntent } from '@/types/gameplay/GameSessionInterfaces';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
+import { rulesFingerprint } from '@/constants/appVersion';
 import { adapted, pilot } from '@/engine/__tests__/catalogBattle';
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { physicalOptionsByTarget } from '@/lib/battle-session/planning/physicalAttackOptions';
@@ -178,6 +179,7 @@ it.each([
           playerId,
           token: playerId,
           replayFidelityReaderMaxVersion: REPLAY_FIDELITY_READER_MAX_VERSION,
+          rulesFingerprint: rulesFingerprint(),
         }),
       );
     }
