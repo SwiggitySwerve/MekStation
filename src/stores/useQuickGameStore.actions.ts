@@ -13,6 +13,7 @@ import { withConvoyRoad } from '@/lib/quick-game/quickGameConvoyRoad';
 import {
   quickGameConditions,
   quickGameMinefields,
+  quickGameRules,
   quickGameOpponentForce,
   quickGameScenarioRequest,
 } from '@/lib/quick-game/quickGameOpponent';
@@ -74,7 +75,7 @@ function createEngineForQuickGame(
     turnLimit: game.scenario?.turnLimit,
     grid,
     environmentalConditions: quickGameConditions(game),
-    optionalRules: game.scenarioConfig.optionalRules,
+    optionalRules: quickGameRules(game),
     mission: quickGameMission(game),
     minefields: quickGameMinefields(
       game,

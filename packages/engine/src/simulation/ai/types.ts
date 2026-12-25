@@ -186,6 +186,10 @@ export interface IAIUnitState {
 
   /** Available weapons */
   readonly weapons: readonly IWeapon[];
+  /** Its working TAG, kept apart: it does no damage (`AITagMarks.ts`). */
+  readonly tagWeapons?: readonly IWeapon[];
+  /** The targets a friend's homing round would follow a mark to. */
+  readonly targetsToMark?: ReadonlySet<string>;
 
   /** A fire where it ends its move can wreck it. */
   readonly canBurn?: true;

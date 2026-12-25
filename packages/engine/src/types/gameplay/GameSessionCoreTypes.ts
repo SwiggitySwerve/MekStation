@@ -113,6 +113,7 @@ export enum GameEventType {
   SpottingDeclared = 'spotting_declared',
   HexAttackDeclared = 'hex_attack_declared',
   HexAttackResolved = 'hex_attack_resolved',
+  ArtilleryFired = 'artillery_fired',
 
   // Indirect-fire events (Wave 8 PR-K4)
   IndirectFireSpotterSelected = 'indirect_fire_spotter_selected',

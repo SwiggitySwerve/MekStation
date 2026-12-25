@@ -130,6 +130,10 @@ export interface IWeaponAttackData {
   readonly mediumRange?: number;
   /** Per-weapon override; absent legacy events use the volley target number. */
   readonly toHitNumber?: number;
+  /** Indirect artillery comes down after the movement of this turn. */
+  readonly landsTurn?: number;
+  /** An artillery round that follows a TAG mark. */
+  readonly homing?: true;
   /** Modifier details for a per-weapon target number. */
   readonly modifiers?: readonly IToHitModifier[];
   /** Friendly Nemesis-podded units these missiles go for first, in order. */
@@ -143,6 +147,7 @@ export interface IWeaponAttackData {
 export type {
   BombingKind,
   HexTargetKind,
+  IArtilleryFiredPayload,
   IBombLoad,
   IHexAttackDeclaredPayload,
   IHexAttackResolvedPayload,

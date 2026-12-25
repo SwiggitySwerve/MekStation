@@ -54,7 +54,8 @@ export type CombatRangedEventType =
   | GameEventType.DesignatorMarkerApplied
   | GameEventType.WeaponJamChanged
   | GameEventType.HexAttackDeclared
-  | GameEventType.HexAttackResolved;
+  | GameEventType.HexAttackResolved
+  | GameEventType.ArtilleryFired;
 
 const finiteNumber = z.number().finite();
 
@@ -92,6 +93,8 @@ const weaponAttackDataSchema = z
     calledShotDirection: z.enum(CALLED_SHOTS_DIRECTIONS).optional(),
     rangeBracket: z.enum(['short', 'medium', 'long', 'extreme']).optional(),
     toHitNumber: finiteNumber.nullable().optional(),
+    landsTurn: finiteNumber.optional(),
+    homing: z.literal(true).optional(),
     modifiers: z.array(toHitModifierSchema).optional(),
     nemesisShots: z
       .array(
@@ -290,11 +293,22 @@ const COMBAT_RANGED_PAYLOAD_SCHEMAS = {
         'woods',
         'building',
         'ignite',
+        'artillery',
         'dive-bomb',
         'altitude-bomb',
       ]),
       range: finiteNumber,
       weaponAttacks: z.array(weaponAttackDataSchema),
+      spotterIds: z.array(z.string()).optional(),
+    })
+    .strict(),
+  [GameEventType.ArtilleryFired]: z
+    .object({
+      attackerId: z.string(),
+      weaponId: z.string(),
+      weaponName: z.string(),
+      heat: finiteNumber,
+      landsTurn: finiteNumber,
     })
     .strict(),
   [GameEventType.HexAttackResolved]: z
@@ -305,6 +319,7 @@ const COMBAT_RANGED_PAYLOAD_SCHEMAS = {
         'woods',
         'building',
         'ignite',
+        'artillery',
         'dive-bomb',
         'altitude-bomb',
       ]),
@@ -316,9 +331,18 @@ const COMBAT_RANGED_PAYLOAD_SCHEMAS = {
       damage: finiteNumber,
       heat: finiteNumber,
       shotsFired: finiteNumber,
+      landed: hexCoordinateSchema.optional(),
+      firedTurn: finiteNumber.optional(),
+      homing: z.object({ targetId: z.string().optional() }).strict().optional(),
+      spotter: z
+        .object({
+          forwardObserver: z.literal(true).optional(),
+          commImplant: z.literal(true).optional(),
+        })
+        .strict()
+        .optional(),
       ignitionRoll: finiteNumber.optional(),
       ignitionNumber: finiteNumber.optional(),
-      landed: hexCoordinateSchema.optional(),
     })
     .strict(),
   [GameEventType.SpottingDeclared]: z

@@ -245,6 +245,26 @@ it('tells a shot at a hex once its result is in, as with a unit', () => {
   expect(rows.map(({ text }) => text)).toEqual(['Forces deployed', 'LRM 15']);
 });
 
+it('names the unit a homing round follows, or that none was marked', () => {
+  const round = { ...hexShot, targetKind: 'artillery', damage: 20 };
+  const homing = (targetId?: string) => ({ homing: { targetId } });
+  expect(
+    seen([T.HexAttackResolved, { ...round, hit: true, ...homing('o1') }]),
+  ).toMatch(/→ Locust/);
+  expect(
+    seen([T.HexAttackResolved, { ...round, hit: false, ...homing() }]),
+  ).toMatch(/No TAG/);
+});
+
+it('tells when an artillery shell in the air lands', () => {
+  expect(
+    seen([
+      T.ArtilleryFired,
+      { attackerId: 'atlas', weaponName: 'Arrow IV', landsTurn: 5 },
+    ]),
+  ).toMatch(/Arrow IV.*Lands Turn 5/);
+});
+
 it('keeps the plain label for an event a viewer may not read in full', () => {
   for (const type of [
     T.WeaponJamChanged,

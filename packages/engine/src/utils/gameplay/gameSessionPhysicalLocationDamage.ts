@@ -68,7 +68,7 @@ export function resolvePhysicalLocationDamage(
   location: CombatLocation,
   damage: number,
   d6Roller: D6Roller,
-  hitKind: 'physical' | null = 'physical',
+  hitKind: 'physical' | 'area-effect' | null = 'physical',
   attackerPosition?: IHexCoordinate,
 ): PhysicalDamageResult {
   return resolveDamagePipeline(

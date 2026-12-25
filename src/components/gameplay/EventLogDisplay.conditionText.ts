@@ -49,7 +49,9 @@ import {
   type IRetreatTriggeredPayload,
   type IShutdownCheckPayload,
   type ISpottingDeclaredPayload,
+  type IArtilleryFiredPayload,
   type IHexAttackDeclaredPayload,
+  type HexTargetKind,
   type IHexAttackResolvedPayload,
   type IPilotWakeUpRolledPayload,
   type IStartupAttemptPayload,
@@ -163,6 +165,22 @@ function condition<TPayload>(
       ((event, unitName, sides) =>
         text(event.payload as TPayload, unitName, sides)),
   };
+}
+
+const HEX_TARGET: Record<HexTargetKind, string> = {
+  woods: 'woods at',
+  building: 'building at',
+  ignite: 'hex',
+  artillery: 'hex',
+};
+
+/** What a shot at a hex did; an artillery shell that misses lands elsewhere. */
+function hexShotEffect(p: IHexAttackResolvedPayload): string {
+  if (p.homing && !p.homing.targetId) return ': no unit marked by TAG nearby';
+  if (p.homing && !p.hit) return '';
+  if (p.hit) return ` for ${p.damage}`;
+  if (p.landed) return ` and landed at ${p.landed.q},${p.landed.r}`;
+  return p.targetKind === 'artillery' ? ' and landed off the map' : '';
 }
 
 const words = (value: string): string => value.replace(/[_-]/g, ' ');
@@ -390,7 +408,13 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
         ? `${name(p.attackerId)} bombs ${p.hex.q},${p.hex.r}`
         : p.targetKind === 'ignite'
           ? `${name(p.attackerId)} shoots to light ${p.hex.q},${p.hex.r}`
-          : `${name(p.attackerId)} shoots at the ${p.targetKind} at ${p.hex.q},${p.hex.r}`,
+          : `${name(p.attackerId)} shoots at the ${HEX_TARGET[p.targetKind]} ${p.hex.q},${p.hex.r}`,
+    'attackerId',
+  ),
+  [GameEventType.ArtilleryFired]: condition<IArtilleryFiredPayload>(
+    'Artillery fired',
+    (p, name) =>
+      `${name(p.attackerId)} fires its ${p.weaponName}; the shell lands in turn ${p.landsTurn}`,
     'attackerId',
   ),
   [GameEventType.HexAttackResolved]: condition<IHexAttackResolvedPayload>(
@@ -400,7 +424,7 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
         ? `${name(p.attackerId)}: ${bombText(p)}`
         : p.targetKind === 'ignite'
           ? `${name(p.attackerId)}: ${p.weaponName} ${p.hit ? 'hit' : 'missed'} ${p.hex.q},${p.hex.r}${rollComparison(p.roll, p.toHitNumber)}${lightingText(p)}`
-          : `${name(p.attackerId)}: ${p.weaponName} ${p.hit ? `hit the ${p.targetKind} at ${p.hex.q},${p.hex.r} for ${p.damage}` : `missed the ${p.targetKind} at ${p.hex.q},${p.hex.r}`}${p.toHitNumber ? rollComparison(p.roll, p.toHitNumber) : ''}`,
+          : `${name(p.attackerId)}: ${p.weaponName} ${p.hit ? 'hit' : 'missed'} the ${HEX_TARGET[p.targetKind]} ${p.hex.q},${p.hex.r}${hexShotEffect(p)}${p.toHitNumber ? rollComparison(p.roll, p.toHitNumber) : ''}`,
     'attackerId',
   ),
   [GameEventType.SpottingDeclared]: condition<ISpottingDeclaredPayload>(

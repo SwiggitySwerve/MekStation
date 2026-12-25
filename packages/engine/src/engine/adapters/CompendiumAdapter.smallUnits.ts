@@ -32,6 +32,7 @@ import { specializationBitFor } from '@/utils/construction/infantry/libraryMappi
 import { infantryTemperatureProtection } from '@/utils/construction/infantry/nativeArmorKits';
 import { isPrimaryWeaponDamageCapped } from '@/utils/construction/infantry/primaryWeaponDamage';
 import { selectedAmmoWeaponType } from '@/utils/gameplay/ammoTracking/weapons';
+import { artilleryWeapon } from '@/utils/gameplay/artillery/artilleryWeapons';
 import { closeCombatFacts } from '@/utils/gameplay/infantry/closeCombat';
 import { infantryDamagePerTrooper } from '@/utils/gameplay/infantry/platoonFire';
 import { infantryFireTraits } from '@/utils/gameplay/infantry/rangedFlags';
@@ -138,11 +139,13 @@ export function extractSmallUnitWeapons(
         // Neither family has a heat scale (Infantry.java, getHeatCapacity).
         heat: 0,
         // Only launchers count shots; other weapons list no ammunition.
-        ...(!item.fire.isMissile && item.fire.carriedBy !== 'fieldGun'
+        ...(!item.fire.isMissile &&
+        item.fire.carriedBy !== 'fieldGun' &&
+        !artilleryWeapon(weapon.id, weapon.name)
           ? { ammoPerTon: -1 }
           : {}),
         // The launchers of one kind draw on the same rounds.
-        ...(item.fire.isMissile && isReloadable(weapon)
+        ...(item.fire.carriedBy !== 'fieldGun' && isReloadable(weapon)
           ? { ammoWeaponType: weapon.name }
           : {}),
         smallUnit: item.fire,
@@ -157,8 +160,12 @@ function isAmmunition(item: { id: string; name?: string }): boolean {
   return /ammo/i.test(`${item.id} ${item.name ?? ''}`);
 }
 
-/** `SRM 2` of a launcher's name or of `ba-srm2-ammo`; undefined for others. */
+/**
+ * `SRM 2` of a launcher's name or of `ba-srm2-ammo`, and the squad's artillery
+ * tube; undefined for others.
+ */
 function launcherType(name: string): string | undefined {
+  if (/tube ?artillery/i.test(name)) return 'tube-artillery';
   const [, kind, size] = /(srm|lrm|mrm)\D*(\d+)/i.exec(name) ?? [];
   return kind ? `${kind.toLowerCase()}-${size}` : undefined;
 }
@@ -186,10 +193,8 @@ export function squadAmmoState(
     if (!isAmmunition(row) || !row.shots) return;
     const type = launcherType(row.id);
     const launcher = weapons.find(
-      ({ name, ammoWeaponType, smallUnit }) =>
-        smallUnit?.isMissile &&
-        ammoWeaponType === name &&
-        launcherType(name) === type,
+      ({ name, ammoWeaponType }) =>
+        ammoWeaponType === name && launcherType(name) === type,
     );
     if (!launcher) return;
     const binId = `squad-${index}-${row.id}`;
@@ -336,7 +341,7 @@ export function adaptInfantryConstruction(
     if (item.location !== 'FIELD_GUNS' || isAmmunition(item)) continue;
     const data = getWeaponData(item.id);
     const gun = { id: item.id, location: PLATOON_LOCATION };
-    // `extractWeapons` also refuses a known weapon it cannot fire (Long Tom).
+    // `extractWeapons` also refuses a known weapon it cannot fire.
     if (!data || extractWeapons([gun], definition.id, {}).length === 0)
       unresolvedWeapons.push(item.id);
     else

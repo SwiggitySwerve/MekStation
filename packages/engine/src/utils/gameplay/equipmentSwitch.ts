@@ -1,3 +1,5 @@
+import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
+
 /**
  * The orders that charge a PPC capacitor, switch a Blue Shield or vibroblade,
  * or turn a directional torso mount.
@@ -394,12 +396,12 @@ export function chargedPpcLossEvent(
 }
 
 /** The session with a charged PPC lost to an attack roll of 2. */
-export function loseChargedPpcOnTwo(
-  session: IGameSession,
+export function loseChargedPpcOnTwo<Log extends ICombatLog>(
+  session: Log,
   unitId: string,
   weaponId: string,
   attackRoll: number,
-): IGameSession {
+): Log {
   const event = chargedPpcLossEvent(session, unitId, weaponId, attackRoll);
   return event ? appendEvent(session, event) : session;
 }

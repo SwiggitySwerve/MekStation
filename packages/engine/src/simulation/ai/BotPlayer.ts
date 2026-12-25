@@ -29,6 +29,7 @@ import { chooseAim } from './AIAimedShot';
 import { chooseCalledShots } from './AICalledShot';
 import { goalDistance } from './AIMissionGoal';
 import { sprintWhenItCostsNothing } from './AISprint';
+import { tagShotAt } from './AITagMarks';
 import {
   type IAITierAdvancedParameters,
   type IAITierCoordinationParameters,
@@ -483,30 +484,34 @@ export class BotPlayer implements IAIPlayer {
             : 0;
         });
 
-    const target = this.chooseTarget(
-      aimed,
-      disciplinedTargets,
-      this.random,
-      lanceContext,
-      grid,
-    );
+    const target =
+      this.chooseTarget(
+        aimed,
+        disciplinedTargets,
+        this.random,
+        lanceContext,
+        grid,
+      ) ??
+      // Its guns reach nobody; its TAG may.
+      disciplinedTargets.find((enemy) => tagShotAt(aimed, enemy, grid));
     if (!target) {
       return null;
     }
+    const tag = tagShotAt(aimed, target, grid);
     const { planned, weapons: volley } = planVolley(
       aimed,
       target,
       this.volleyRules,
       grid,
     );
-    if (volley.length === 0) {
+    if (volley.length === 0 && !tag) {
       return null;
     }
 
     // Record the selected firing mode for every multi-mode weapon that
     // survived the trim. Single-mode fire lists carry no `weaponModes` map
     // (pre-A2 shape) — see `collectWeaponModes`.
-    const weapons = volley.map((w) => w.id);
+    const weapons = [...volley, ...(tag ? [tag] : [])].map((w) => w.id);
     const weaponModes = collectWeaponModes(planned, weapons);
     const indirect = attacker.sightByTarget?.get(target.unitId)?.indirect;
     const indirectWeaponIds = indirect?.size

@@ -39,6 +39,9 @@ the id of a unit the audience has never had a contact for.
   the attacker.
 - Orders and plans are the owner's alone until the battle rules reveal them.
   A sealed order of the other side gives no frame until then.
+- Artillery that lands on a later turn is ordered in secret, and the turn it
+  lands is not told. Where the shell comes down is told to everyone, without
+  who fired it unless that unit is in sight.
 - Watchers are told what both sides found out.
 - Dice (`rolls`) are told to nobody: the first event of a command carries the
   dice of all its events. The results are told with each event.

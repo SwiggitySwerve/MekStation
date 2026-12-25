@@ -18,6 +18,7 @@ import type { CombatLocation } from '@/types/gameplay/CombatLocationTypes';
 import type {
   IAttackDeclaredPayload,
   IAttackInvalidPayload,
+  IWeaponAttackData,
 } from '@/types/gameplay/GameSessionAttackEvents';
 import type { IHexAttackDeclaredPayload } from '@/types/gameplay/GameSessionHexAttackEvents';
 import type {
@@ -576,6 +577,15 @@ export function* declaredAttacksForTurn(
   }
 }
 
+/** Artillery that lands on a later turn is fired apart from the turn's other fire. */
+export function landsLater({
+  weaponAttacks,
+}: {
+  readonly weaponAttacks?: readonly IWeaponAttackData[];
+}): boolean {
+  return !!weaponAttacks?.some(({ landsTurn }) => landsTurn !== undefined);
+}
+
 /** Every weapon the unit has declared this turn, in order. */
 export function declaredWeaponIdsForTurn(
   session: Pick<IGameSession, 'events' | 'currentState'>,
@@ -637,9 +647,11 @@ export function evaluateAttackDeclaration(input: {
   }
   // Every shot of a strafing run uses the same weapons and none is secondary.
   const strafes = isStrafing(input.attackerUnit);
-  const [first] = strafes
-    ? []
-    : declaredAttacksForTurn(input.session, input.attackerId);
+  const first = strafes
+    ? undefined
+    : [...declaredAttacksForTurn(input.session, input.attackerId)].find(
+        (fire) => !landsLater(fire),
+      );
   const unavailable =
     chainWhipTargetBlockedReason(input.attackerUnit, input.targetId) ??
     nativeDamageTargetBlockedReason(input.targetUnit) ??
