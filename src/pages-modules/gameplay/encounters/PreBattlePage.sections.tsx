@@ -383,7 +383,7 @@ export function MapConfigEditor({
         )}
         <div className="mt-4">
           <h4 className="text-text-theme-secondary mb-2 text-sm font-medium">
-            Map
+            Map Board
           </h4>
           <MapBoardControl
             board={mapConfig.board}
@@ -395,7 +395,7 @@ export function MapConfigEditor({
           />
           {showMap && (
             <Disclosure
-              title="Show Map"
+              title="Map"
               className="border-border-theme-subtle mt-3 max-w-xl rounded border"
             >
               <DeploymentZonePreview

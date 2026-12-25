@@ -214,9 +214,12 @@ export function DeploymentZonePreview({
   const preview = (
     <>
       <div className="mb-3 flex items-center justify-between gap-2">
-        <h3 className="text-text-theme-secondary text-sm font-medium">
-          {zones ? 'Deployment Preview' : 'Map Preview'}
-        </h3>
+        {/* Alone, the map stands in a section that already names it. */}
+        {zones && (
+          <h3 className="text-text-theme-secondary text-sm font-medium">
+            Deployment Preview
+          </h3>
+        )}
         <span className="text-text-theme-muted text-xs">
           Radius {radius} · {plural(hexes.length, 'hex', 'hexes')}
         </span>

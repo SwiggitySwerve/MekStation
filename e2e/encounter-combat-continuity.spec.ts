@@ -1130,7 +1130,7 @@ test.describe('encounter-combat campaign continuity', () => {
       );
       await expect(page.getByTestId('map-info-card')).toContainText('25x25');
       await expect(page.getByTestId('map-info-card')).toContainText('Rough');
-      await page.getByText('Show Map', { exact: true }).click();
+      await page.locator('summary', { hasText: /^Map$/ }).click();
       const roughOnMap = page.locator('[data-terrain="rough"]');
       const drawnRough = async () =>
         roughOnMap.evaluateAll((hexes) =>

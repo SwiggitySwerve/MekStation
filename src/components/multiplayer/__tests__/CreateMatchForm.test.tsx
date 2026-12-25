@@ -109,7 +109,7 @@ describe('CreateMatchForm', () => {
     expect(screen.getByText(/^Radius 5 /)).toBeInTheDocument();
     withBoard.unmount();
     renderForm({ mapRadius: 600 });
-    expect(screen.queryByText('Map Preview')).toBeNull();
+    expect(screen.queryByRole('img', { name: 'Map preview' })).toBeNull();
   });
 
   it('offers no, few or many minefields', () => {

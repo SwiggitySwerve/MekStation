@@ -125,7 +125,10 @@ describe('preview terrain matches the battle grid', () => {
 describe('preview of the map alone', () => {
   it('marks no start hexes when no units are given', () => {
     render(<DeploymentZonePreview radius={5} preset={TerrainPreset.Clear} />);
-    expect(screen.getByText('Map Preview')).toBeInTheDocument();
+    expect(
+      screen.getByRole('img', { name: 'Map preview' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('heading')).toBeNull();
     expect(screen.getByText(/^Radius 5 /)).toHaveTextContent('91 hexes');
     expect(screen.queryByText(/deployment/i)).toBeNull();
   });
