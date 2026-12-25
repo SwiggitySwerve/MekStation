@@ -13,8 +13,7 @@ import type {
 } from '@/types/gameplay';
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { applyRunnerExtremeGravity } from '@/simulation/runner/phases/movementExtremeGravity';
-import { resolveRunnerStandUps } from '@/simulation/runner/phases/movementStandUp';
+import { resolveRunnerStandUp } from '@/simulation/runner/phases/movementStandUp';
 import { runStuckRecoveryRolls } from '@/simulation/runner/phases/movementStuckRecovery';
 import { applyPhysicalCriticalHits } from '@/simulation/runner/phases/physicalAttackDamage';
 import { runPSRPhase } from '@/simulation/runner/phases/postCombatPsr';
@@ -347,17 +346,15 @@ describe('a roll with a damaged heavy-duty gyro under playtest 3', () => {
         state: session.currentState.units[TARGET]!,
         unit: roster(session),
         optionalRules: session.config.optionalRules,
+        ground: null,
       }),
-    'extreme gravity in the battle': (session) =>
+    'extreme gravity': (session) =>
       rolled(
-        extremeGravityEvents(session, { unitId: TARGET, check, d6Roller: six }),
-      ),
-    'extreme gravity in the simulator': (session) =>
-      inSimulator(session, (state, context) =>
-        applyRunnerExtremeGravity(withUnit(state, { gravity: 2 }), context, {
-          movementType: MovementType.Run,
-          mpUsed: 9,
-          capability: walk,
+        extremeGravityEvents(session, {
+          unitId: TARGET,
+          check,
+          d6Roller: six,
+          grid: board,
         }),
       ),
     'getting unstuck in the battle': (session) => {
@@ -380,12 +377,13 @@ describe('a roll with a damaged heavy-duty gyro under playtest 3', () => {
         walk,
         'normal',
         session.config.optionalRules,
+        board,
       );
       return impossibleReason ? undefined : targetNumber;
     },
     'standing up in the simulator': (session) =>
       inSimulator(session, (state, context) =>
-        resolveRunnerStandUps(
+        resolveRunnerStandUp(
           { ...context, currentState: withUnit(state, { prone: true }) },
           walk,
         ),

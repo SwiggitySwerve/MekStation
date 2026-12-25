@@ -34,6 +34,7 @@ import { createD6Roller, resetPhaseDamage } from './utils';
 import { assignRunnerAMS } from './weaponAttackAMS';
 import {
   declareRunnerArtillery,
+  declareRunnerBombing,
   resolveRunnerArtillery,
 } from './weaponAttackArtillery';
 import { clearRunnerJams } from './weaponAttackJams';
@@ -150,6 +151,12 @@ export function runAttackPhase(options: {
     Object.keys(currentState.units),
     (id) => currentState.units[id],
   )) {
+    // Bombs are the only fire of an aircraft that drops any.
+    const bombing = declareRunnerBombing(currentState, options, unitId);
+    if (bombing !== currentState) {
+      currentState = bombing;
+      continue;
+    }
     // An aircraft fires, and is fired at, where it passes.
     const { state: shown, mayTarget } = fireChoice(currentState, unitId);
     const allAIUnits = Object.values(shown.units)
@@ -165,6 +172,7 @@ export function runAttackPhase(options: {
       d6Roller,
       grid,
       weaponsByUnit,
+      movementCapabilitiesByUnit,
       manifestsByUnit,
       getOrSeedManifest,
       environmentalConditions,
@@ -172,7 +180,7 @@ export function runAttackPhase(options: {
     });
     currentState = withPlacesOf(currentState, declared.state);
     // An anti-'Mech order or a shot at a building is the unit's only one.
-    if (!declared.antiMek && !declared.shelled)
+    if (!declared.antiMek && !declared.shelled && !declared.holdsFire)
       currentState = declareRunnerArtillery(currentState, options, unitId);
     shots.push(...declared.shots);
     if (declared.antiMek) {
@@ -213,11 +221,11 @@ export function runAttackPhase(options: {
       ),
     currentState,
   );
+  currentState = resolveRunnerArtillery(currentState, options, d6Roller);
   currentState = {
     ...currentState,
     units: afterStrikes(currentState.units, shots),
   };
-  currentState = resolveRunnerArtillery(currentState, options, d6Roller);
   currentState = dropRunnerRiders(
     beforeFire,
     currentState,

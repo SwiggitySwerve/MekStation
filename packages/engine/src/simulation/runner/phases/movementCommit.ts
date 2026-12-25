@@ -1,5 +1,6 @@
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 
+import { withoutBuildings } from '@/simulation/ai/AIWalls';
 import {
   type Facing,
   GameEventType,
@@ -13,8 +14,8 @@ import {
   type IMovementCapability,
   type IUnitPosition,
 } from '@/types/gameplay';
-import { minesMetOnTheWay } from '@/utils/gameplay/gameSessionMoveMines';
 import { hexEquals } from '@/utils/gameplay/hexMath';
+import { minesMetOnTheWay } from '@/utils/gameplay/minefields/mineState';
 import { groundEntries } from '@/utils/gameplay/minefields/sessionMines';
 import {
   clearPendingAltitudeControlMovementCost,
@@ -66,7 +67,6 @@ import type { IMovementEvent } from '../../ai/AIPlayerEvents';
 
 import { applyMovementEvent } from '../SimulationRunnerState';
 import { queueMovementDamagePSRs } from './movementDamagePsr';
-import { applyRunnerExtremeGravity } from './movementExtremeGravity';
 import { walkRunnerMovementChecks } from './movementMidMove';
 import { applyMovementMinefieldEffects } from './movementMines';
 import { endRunnerMovingOn } from './movementStandUp';
@@ -187,16 +187,20 @@ function resolveRunnerLegContext(options: {
   };
 }
 
-/** A leg's mover, order and capability as planned (see `backwardMove.ts`). */
+/** A leg as planned (see `backwardMove.ts` and `AIWalls.ts`). */
 function plannedLeg<
   T extends {
+    readonly grid: IHexGrid;
     readonly unit: IGameState['units'][string];
     readonly payload: IMovementEvent['payload'];
     readonly validationCapability: IMovementCapability;
     readonly optionalRules?: readonly string[];
   },
->(leg: T): T {
-  const { payload, unit, validationCapability } = leg;
+>(order: T): T {
+  const { payload, unit, validationCapability } = order;
+  const leg = payload.avoidsBuildings
+    ? { ...order, grid: withoutBuildings(order.grid, unit.position) }
+    : order;
   if (!payload.backward) return leg;
   const { backward: _, ...planned } = payload;
   return {
@@ -357,6 +361,14 @@ export function commitValidatedMovement(
   const reserveOptions = committedMovementDeclaredReserveOptions(
     legContext.committedContext,
   );
+  // The unit it was planned for lay down, and has stood up for this move.
+  const stood = unit.prone
+    ? ({
+        standUpAttempt: true,
+        standUpSucceeded: true,
+        standUpMode: 'normal',
+      } as const)
+    : {};
 
   // A second order of the turn records what it adds to the first.
   const { heatGenerated: heatAdded, ...ofTheTurn } = orderOfTheTurn(
@@ -402,6 +414,7 @@ export function commitValidatedMovement(
         mpUsed: committedPayload.mpUsed,
         heatGenerated: heatAdded,
         ...reserveOptions,
+        ...stood,
         ...ofTheTurn,
         straightHexes: decomposition.straightHexes,
         turningMpCost: decomposition.turningMpCost,
@@ -429,6 +442,7 @@ export function commitValidatedMovement(
       mpUsed: committedPayload.mpUsed,
       heatGenerated: heatAdded,
       path,
+      ...stood,
       ...(payload.backward ? { backward: true } : {}),
       ...(ofTheTurn.afterFall ? ofTheTurn : {}),
     },
@@ -457,8 +471,6 @@ export function commitValidatedMovement(
       sprint: {
         mpUsed: committedPayload.mpUsed,
         capability: legContext.capability,
-        grid,
-        destination: committedPayload.to,
       },
       movementMode: legContext.capability.movementMode,
       unitHeightProfile: legContext.capability.unitHeightProfile,
@@ -467,14 +479,6 @@ export function commitValidatedMovement(
         legContext.capability.standUpCapability?.standUpLegProfile,
       ...(convertingNow ? { convertingNow: true } : {}),
       steps: decomposition.steps,
-    });
-  }
-  if (!walked.ended && !moved.destroyed) {
-    nextState = applyRunnerExtremeGravity(nextState, options, {
-      movementType: committedPayload.movementType,
-      mpUsed: committedPayload.mpUsed,
-      path,
-      capability: legContext.capability,
     });
   }
   if (!minesMetOnTheWay(currentState, committedPayload)) {

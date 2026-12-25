@@ -209,7 +209,7 @@ export function shouldAIDodge(
         ? physicalAttackDeclarationsForTurn(events, state.turn, enemy.id).some(
             ({ targetId }) => targetId === unit.id,
           )
-        : canUnitAct(enemy) && !enemy.isWithdrawing),
+        : canUnitAct(enemy)),
   );
   if (!threatened) return false;
   const toHit =

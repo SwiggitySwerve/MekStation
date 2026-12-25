@@ -1,0 +1,97 @@
+/** What a player is told when the campaign does not fit in the browser storage. */
+
+import type { ICampaign } from '@/types/campaign/Campaign';
+import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
+
+import { toast } from '@/components/shared/Toast';
+import { CAMPAIGN_STORE_PERSIST_NAME } from '@/lib/campaign/persistence/lifecycleStorage';
+import { lifecycleAwareStorage } from '@/stores/utils/lifecycleAwareStorage';
+
+interface IQueuedResults {
+  readonly campaign: ICampaign | null;
+  readonly pendingBattleOutcomes: readonly ICombatOutcome[];
+}
+
+const HOW_TO_MAKE_ROOM =
+  'in the Customizer, close units you no longer need and discard their changes.';
+
+/** What a player can do about a full browser storage. */
+export const MAKE_ROOM = `Keep this page open and make room: ${HOW_TO_MAKE_ROOM}`;
+
+/** Whether a queued battle result is missing from the browser's copy. */
+export function lacksStoredResult({
+  campaign,
+  pendingBattleOutcomes,
+}: IQueuedResults): boolean {
+  if (typeof window === 'undefined' || !campaign) return false;
+  if (pendingBattleOutcomes.length === 0) return false;
+  const raw = lifecycleAwareStorage.getItem(CAMPAIGN_STORE_PERSIST_NAME) as
+    | string
+    | null;
+  const copy = JSON.parse(raw ?? 'null') as {
+    state?: { campaign?: Partial<IQueuedResults> | null };
+  } | null;
+  const stored = new Set(
+    copy?.state?.campaign?.pendingBattleOutcomes?.map((o) => o.matchId),
+  );
+  return pendingBattleOutcomes.some((o) => !stored.has(o.matchId));
+}
+
+/**
+ * What a day refused for want of room leaves behind. A battle result that did
+ * not fit before the day is still missing from the browser's copy after it.
+ */
+export function whatIsKept(state: IQueuedResults): string {
+  return lacksStoredResult(state)
+    ? 'The result of a battle is not stored in this browser yet.'
+    : 'Nothing was lost.';
+}
+
+/** Why a battle is not fought: neither place could take its result. */
+export const battleNotFought = (reason: string): string =>
+  `The battle was not fought: this browser's storage is full, and the server did not take the campaign (${reason}), so the result could not be stored. ${MAKE_ROOM} Then try again.`;
+
+/** A battle that was fought, and whose result neither place took. */
+export const battleNotStored = (reason: string): string =>
+  `The battle is over, but its result is not stored yet: this browser's storage is full, and the server did not take it (${reason}). ${MAKE_ROOM} Then try again: the same result is stored, and no second battle is fought.`;
+
+/** Tell the player that the server alone has the applied outcome. */
+export function toastOutcomeOnServerOnly(): void {
+  toast({
+    message: `The outcome was applied and is kept on the server, because this browser's storage is full. To make room: ${HOW_TO_MAKE_ROOM}`,
+    variant: 'warning',
+    duration: 0,
+  });
+}
+
+/** Why an outcome was not applied: neither place could take it. */
+export const outcomeNotApplied = (reason: string): string =>
+  `The outcome was not applied: this browser's storage is full, and the server did not take the campaign (${reason}). Nothing was changed, and the result still waits. ${MAKE_ROOM} Then try again.`;
+
+/** Tell the player that the server alone has the result of the battle. */
+export function toastResultOnServerOnly(): void {
+  toast({
+    message: `The result of this battle is kept on the server, because this browser's storage is full. To make room: ${HOW_TO_MAKE_ROOM}`,
+    variant: 'warning',
+    duration: 0,
+  });
+}
+
+/** Tell the player that the campaign was left before the result was stored. */
+export function toastResultLeftBehind(): void {
+  toast({
+    message: `The campaign does not have the result of its last battle: this browser's storage is full, and another campaign was opened before the server had the result. Open that campaign again; if it still offers the battle, fight or settle it again. To make room first: ${HOW_TO_MAKE_ROOM}`,
+    variant: 'error',
+    duration: 0,
+  });
+}
+
+/** Tell the player that neither has it, and why the server does not. */
+export function toastResultNotStored(reason: string): void {
+  toast({
+    message: `The result of this battle is not stored yet: this browser's storage is full, and the server did not take it (${reason}). If you leave this page now, the campaign does not have it. ${MAKE_ROOM} It is stored with the next change to the campaign.`,
+    variant: 'error',
+    // Stays until it is closed: it tells the player what to do.
+    duration: 0,
+  });
+}

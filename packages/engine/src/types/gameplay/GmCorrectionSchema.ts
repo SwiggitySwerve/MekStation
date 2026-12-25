@@ -7,14 +7,28 @@ import { z } from 'zod';
 import { GameSide } from './GameSessionCoreTypes';
 import { Facing } from './HexGridInterfaces';
 
+const count = z.number().int().nonnegative();
+
+const heat = z
+  .object({
+    family: z.literal('heat'),
+    unitId: z.string().min(1),
+    heat: z.number().int().nonnegative(),
+  })
+  .strict();
+
+const ammo = z
+  .object({
+    family: z.literal('ammo'),
+    unitId: z.string().min(1),
+    binId: z.string().min(1),
+    remainingRounds: z.number().int().nonnegative(),
+  })
+  .strict();
+
+/** One battle event, as stored. */
 export const gmCorrectionSchema = z.discriminatedUnion('family', [
-  z
-    .object({
-      family: z.literal('heat'),
-      unitId: z.string().min(1),
-      heat: z.number().int().nonnegative(),
-    })
-    .strict(),
+  heat,
   z
     .object({
       family: z.literal('position-facing'),
@@ -33,14 +47,7 @@ export const gmCorrectionSchema = z.discriminatedUnion('family', [
       structure: z.number().int().nonnegative(),
     })
     .strict(),
-  z
-    .object({
-      family: z.literal('ammo'),
-      unitId: z.string().min(1),
-      binId: z.string().min(1),
-      remainingRounds: z.number().int().nonnegative(),
-    })
-    .strict(),
+  ammo,
   z
     .object({
       family: z.literal('initiative'),
@@ -80,4 +87,84 @@ export const gmCorrectionSchema = z.discriminatedUnion('family', [
       ),
     })
     .strict(),
+  z
+    .object({
+      family: z.literal('equipment'),
+      unitId: z.string().min(1),
+      hitSequence: count,
+      location: z.string().min(1),
+      componentName: z.string().min(1),
+      componentDamage: z
+        .object({
+          weaponsDestroyed: z.array(z.string()),
+          heatSinksDestroyed: count,
+          jumpJetsDestroyed: count,
+          superCooledMyomerHits: count,
+          emergencyCoolantSystemDamaged: z.boolean(),
+          playtestAutocannonFirstCrits: z.array(z.string()),
+          breachedLocations: z.array(z.string()),
+          vehicleCriticalsByLocation: z.record(
+            z.string(),
+            z
+              .object({
+                weaponsDestroyed: count,
+                weaponsJammed: count,
+                jammedWeaponIds: z.array(z.string()),
+                stabilizerHit: z.boolean(),
+                flightStabilizerHit: z.boolean(),
+              })
+              .partial()
+              .strict(),
+          ),
+        })
+        .partial()
+        .strict(),
+      gear: z
+        .object({
+          destroyedEquipment: z.array(z.string()),
+          destroyedArtemisFcs: z.array(
+            z
+              .object({
+                kind: z.enum([
+                  'artemis_iv',
+                  'prototype_artemis_iv',
+                  'artemis_v',
+                  'apollo',
+                ]),
+                location: z.string(),
+                linkedWeaponId: z.string().optional(),
+                componentName: z.string(),
+              })
+              .strict(),
+          ),
+          leftArmHasClaw: z.boolean(),
+          rightArmHasClaw: z.boolean(),
+          leftArmHasTalons: z.boolean(),
+          rightArmHasTalons: z.boolean(),
+          leftLegHasTalons: z.boolean(),
+          rightLegHasTalons: z.boolean(),
+          targetingComputerEquipment: z.boolean(),
+          partialWingJumpBonus: z.number(),
+          ppcCapacitors: z.record(
+            z.string(),
+            z.enum(['charging', 'charged', 'discharging', 'fired']),
+          ),
+        })
+        .partial()
+        .strict(),
+      slots: z.array(
+        z.object({ location: z.string().min(1), slotIndex: count }).strict(),
+      ),
+    })
+    .strict(),
+]);
+
+/**
+ * What a host orders: one value, or the heat and one bin's rounds together,
+ * which become two events. A server from before the pair cannot read it and
+ * refuses the whole order.
+ */
+export const gmCorrectionOrderSchema = z.union([
+  gmCorrectionSchema,
+  z.tuple([heat, ammo]),
 ]);

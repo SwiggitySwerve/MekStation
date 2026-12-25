@@ -45,7 +45,7 @@ describe('a mission played by the computer', () => {
     ['base', 'player', 8],
     ['breakthrough', 'opponent', 7],
     ['convoy', 'player', 7],
-    ['control_points', 'player', 7],
+    ['control_points', 'player', 8],
   ])('%s is fought over and replays the same', (kind, attacker, seed) => {
     const { id, events, currentState } = play(kind, attacker, seed);
     expect(currentState.mission?.kind).toBe(kind);

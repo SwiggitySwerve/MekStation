@@ -194,9 +194,13 @@ export interface IDestroyedArtemisFcsState {
 
 /** A finite system target (e.g. MASC), or an explicit impossible check.
  * Ordinary piloting checks omit both and derive their target at resolution. */
-export type IPSRTriggerTarget =
+export type IPSRTriggerTarget = (
   | { readonly fixedTargetNumber?: number; readonly automaticFailure?: never }
-  | { readonly automaticFailure: true; readonly fixedTargetNumber?: never };
+  | { readonly automaticFailure: true; readonly fixedTargetNumber?: never }
+) & {
+  /** This one check takes no ground, though others of its kind do. */
+  readonly noGround?: true;
+};
 
 /** How far a unit drops in a fall and what it lands in; both default to 0. */
 export interface IFallDrop {
@@ -447,6 +451,8 @@ export interface IUnitGameState {
     readonly hexesMoved: number;
     /** It set off a mine and is still up. */
     readonly mine?: true;
+    /** It found hidden mines on its way. */
+    readonly probe?: true;
   };
   /**
    * MP the unit's movement spent this turn and the turn before. Kept only for
@@ -875,8 +881,11 @@ export interface IUnitGameState {
   readonly isIlluminated?: boolean;
   /** A light mounted on a unit that is no 'Mech or vehicle; those carry one. */
   readonly hasSearchlight?: boolean;
-  /** Gear that opens ground to a vehicle (`vehicleTerrain.ts`). */
-  readonly terrainGear?: readonly ('bulldozer' | 'cycle')[];
+  /**
+   * Gear that opens ground to a vehicle (`vehicleTerrain.ts`). A fully
+   * amphibious one floats on water.
+   */
+  readonly terrainGear?: readonly ('bulldozer' | 'cycle' | 'amphibious')[];
   /**
    * The unit's searchlight, in a battle that opened with searchlights; absent
    * in any other battle and on a unit that carries none.

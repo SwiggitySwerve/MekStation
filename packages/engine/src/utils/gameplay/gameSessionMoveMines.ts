@@ -2,14 +2,13 @@
  * The mines a ground move meets on its way, hex by hex (MegaMek 48fcb2f64
  * MovePathHandler.java:4053-4110). A blast makes the 'Mechs it struck roll at
  * once; a mover that falls stops in the mined hex, and one still up walks on.
+ * With the advanced probe rule each hex entered is also searched from (:4025).
  */
 import {
   GamePhase,
-  MovementType,
   PSRTrigger,
   type IGameSession,
-  type IGameState,
-  type IMovementDeclaredPayload,
+  type IMovementInterruptedPayload,
   type IPendingPSR,
 } from '@/types/gameplay';
 
@@ -21,25 +20,15 @@ import { createMovementInterruptedEvent } from './gameEvents/movementInterrupted
 import { appendEvent } from './gameSessionEvents';
 import { stopWhereMet, walkedTo } from './gameSessionMoveStop';
 import { resolvePSRNow } from './gameSessionPSRResolution';
+import { leavesMpToUse } from './gameState/movementInterrupted';
 import {
   enterMinedSteps,
   meetsMines,
   noMinesMet,
 } from './minefields/mineEntry';
+import { searchFromHexEntered } from './minefields/probeSearch';
 import { appendMineEffects, groundEntries } from './minefields/sessionMines';
 import { mayMoveOnAfterFall } from './movement/movingOnAfterFall';
-
-/**
- * Whether this move meets its mines on the way. A jump meets only the one it
- * lands on, after which its rolls wait for the end of the phase (:4087). In a
- * battle recorded before this, every mine goes off after the move.
- */
-export function minesMetOnTheWay(
-  state: Pick<IGameState, 'minesMetOnTheWay'>,
-  { movementType }: Pick<IMovementDeclaredPayload, 'movementType'>,
-): boolean {
-  return state.minesMetOnTheWay === true && movementType !== MovementType.Jump;
-}
 
 /** Rolled before the mines of the same step (:3621, :3806, :3904). */
 const BEFORE_MINES: ReadonlySet<PSRTrigger | undefined> = new Set([
@@ -80,12 +69,14 @@ export function minesOnTheWay(move: IMidMove): IMovesMines {
   const { declared, steps, grid, d6Roller, pricing } = move;
   const { unitId } = declared;
   const entries = steps.filter(
-    ({ kind }) => kind === 'forward' || kind === 'lateral',
+    (step) => step.kind === 'forward' || step.kind === 'lateral',
   );
   const last = steps.at(-1);
   const met = noMinesMet();
   let entered = 0;
-  let actsAgain = false;
+  /** A blast with steps still to take, or a field found on any step. */
+  let blasted = false;
+  let found = false;
 
   const enter = (
     session: IGameSession,
@@ -101,18 +92,20 @@ export function minesOnTheWay(move: IMidMove): IMovesMines {
       height: 0,
     });
     let wentOff = false;
+    const gravity = (log: IGameSession): IGameSession =>
+      (step === last && move.gravity?.(log)) || log;
     const after = appendMineEffects(
       session,
       {
         grid,
         d6Roller,
         rollNow: (log, struck) =>
-          resolvePSRNow(log, {
+          resolvePSRNow(struck === unitId ? gravity(log) : log, {
             unitId: struck,
             d6Roller: move.checkRoller ?? d6Roller,
             grid,
             due: dueNow,
-            ...(struck === unitId ? stop : {}),
+            ...(struck === unitId ? { ...stop, hex: at } : {}),
           }),
       },
       GamePhase.Movement,
@@ -120,7 +113,11 @@ export function minesOnTheWay(move: IMidMove): IMovesMines {
         wentOff = enterMinedSteps(host, unitId, [step], met);
       },
     );
-    return { session: stop.settled(after), ended: stop.ended(), wentOff };
+    return {
+      session: stop.settled(wentOff ? gravity(after) : after),
+      ended: stop.ended(),
+      wentOff,
+    };
   };
 
   const enterUpTo: IMovesMines['enterUpTo'] = (session, index) => {
@@ -131,10 +128,11 @@ export function minesOnTheWay(move: IMidMove): IMovesMines {
       step = entries[entered]
     ) {
       entered += 1;
-      const met = enter(current, step);
+      const searched = searchFromHexEntered(current, unitId, step.to, d6Roller);
+      if (searched !== current) found = true;
+      const met = enter(searched, step);
       current = met.session;
-      // Only a blast with steps still to take gives another turn (:4103).
-      if (met.wentOff && step !== last) actsAgain = true;
+      if (met.wentOff && step !== last) blasted = true;
       if (met.ended || current.currentState.units[unitId]?.destroyed)
         return { session: current, ended: met.ended };
     }
@@ -157,9 +155,18 @@ export function minesOnTheWay(move: IMidMove): IMovesMines {
   };
 
   /** The unit may use the MP it has left (:1874-1882). */
-  const actAgain = (session: IGameSession): IGameSession => {
+  const actAgain = (
+    session: IGameSession,
+    cause: 'mine' | 'probe',
+    ended: IMovementInterruptedPayload | undefined,
+  ): IGameSession => {
     if (!last) return session;
-    const { path, hexesMoved } = walkedTo(move, last);
+    const stopped = ended ?? {
+      ...walkedTo(move, last),
+      at: declared.to,
+      facing: declared.facing,
+      mpSpent: declared.mpUsed,
+    };
     const told = appendEvent(
       session,
       createMovementInterruptedEvent({
@@ -168,12 +175,12 @@ export function minesOnTheWay(move: IMidMove): IMovesMines {
         turn: session.currentState.turn,
         payload: {
           unitId,
-          cause: 'mine',
-          at: declared.to,
-          facing: declared.facing,
-          hexesMoved,
-          mpSpent: declared.mpUsed,
-          path,
+          cause,
+          at: stopped.at,
+          facing: stopped.facing,
+          hexesMoved: stopped.hexesMoved,
+          mpSpent: stopped.mpSpent,
+          path: stopped.path,
         },
       }),
     );
@@ -190,11 +197,18 @@ export function minesOnTheWay(move: IMidMove): IMovesMines {
     enterUpTo,
     finish: (walked) => {
       if (walked.session.currentState.units[unitId]?.destroyed) return walked;
-      if (walked.ended) return enterRest(walked.session, walked.ended);
-      const through = enterUpTo(walked.session, Infinity);
-      return through.ended || !actsAgain
-        ? through
-        : { session: actAgain(through.session) };
+      const through = walked.ended
+        ? enterRest(walked.session, walked.ended)
+        : enterUpTo(walked.session, Infinity);
+      const { ended, session } = through;
+      if (ended && leavesMpToUse(ended.cause)) return through;
+      // A slide ends the turn in spite of a blast, but not of a find (:1888).
+      const byMine = blasted && (!ended || ended.cause === 'backing');
+      if (!byMine && !found) return through;
+      return {
+        ...through,
+        session: actAgain(session, byMine ? 'mine' : 'probe', ended),
+      };
     },
   };
 }

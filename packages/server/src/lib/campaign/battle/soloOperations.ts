@@ -35,7 +35,7 @@ import { soloRecoveryQuotes } from '../authority/soloRecovery';
 import { assertSoloWorkspace } from '../authority/soloWorkspace';
 import { readSoloEncounterSnapshot } from './soloEncounter';
 import { vaultSoloContracts } from './soloOperationReview';
-import { matchReviewedLaunch } from './soloReviewedLaunch';
+import { editedBattle } from './soloReviewedLaunch';
 export {
   prepareSoloOperation,
   launchSoloOperation,
@@ -44,7 +44,7 @@ export {
 
 function operationStatus(
   stage: SavedSoloOperation | undefined,
-  { source, history, preview }: ReturnType<typeof readSoloEncounterSnapshot>,
+  { source, history, plan }: ReturnType<typeof readSoloEncounterSnapshot>,
 ): SoloOperationStatus | null {
   if (!stage) return null;
   const launchId = stage.settings.commandId;
@@ -65,18 +65,21 @@ function operationStatus(
   }
   try {
     if (
-      !preview ||
+      !plan ||
       !contract ||
       !isContract(contract) ||
       isContractInert(contract)
     )
       throw new Error('Unavailable deployment');
+    const { request } = plan.preview;
+    const edited = editedBattle(stage, request, plan.encounter);
     return {
       kind: 'review',
-      request: matchReviewedLaunch(stage, preview.request),
+      request: { ...request, launchId },
       settings: stage.settings,
       offer: describeSoloOffer(contract),
-      opponents: stage.opponents,
+      opponents: plan.staging.opponents,
+      ...(edited && { edited }),
     };
   } catch (error) {
     return {

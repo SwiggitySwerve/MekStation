@@ -28,6 +28,8 @@ import { listFiles } from './source';
 const REPO = path.resolve(__dirname, '../..');
 const EQUIPMENT = 'public/data/equipment/official';
 const UNITS = 'public/data/units';
+/** The folder of the committed unit files. */
+export const UNITS_DIR = path.join(REPO, UNITS);
 
 /** The equipment folder of each shape. `physical.json` lies among the weapons but has its own shape. */
 const CORPUS = {
@@ -38,7 +40,7 @@ const CORPUS = {
   weapon: ['weapons', (name: string) => name !== 'physical.json'],
 } as const;
 
-const SHAPES = [
+export const SHAPES = [
   'ammunition',
   'electronics',
   'misc_equipment',
@@ -112,21 +114,24 @@ function checkEquipmentFile(shape: Shape, file: string): FileResult {
   return checkItems(shape, items);
 }
 
+/** The unit files under a folder, without the lists that lie among them. */
+export function unitFiles(unitsDir: string): readonly string[] {
+  const names = existsSync(unitsDir) ? listFiles(unitsDir, ['.json']) : [];
+  return names.filter((name) => !NON_UNIT_FILES.has(path.basename(name)));
+}
+
 function checkShape(
   shape: CheckedShape,
   unitsDir: string,
 ): ReadonlyMap<string, FileResult> {
   if (shape === 'unit') {
     // Committed files are named from the repository, scratch files from their folder.
-    const prefix = unitsDir === path.join(REPO, UNITS) ? `${UNITS}/` : '';
-    const names = existsSync(unitsDir) ? listFiles(unitsDir, ['.json']) : [];
+    const prefix = unitsDir === UNITS_DIR ? `${UNITS}/` : '';
     return new Map(
-      names
-        .filter((name) => !NON_UNIT_FILES.has(path.basename(name)))
-        .map((name) => [
-          prefix + name,
-          checkUnitFile(path.join(unitsDir, name)),
-        ]),
+      unitFiles(unitsDir).map((name) => [
+        prefix + name,
+        checkUnitFile(path.join(unitsDir, name)),
+      ]),
     );
   }
   const [folder, includes] = CORPUS[shape];
@@ -153,7 +158,7 @@ export interface ValidationReport {
 /** Checks every file of the shapes and lists each violation under its file. */
 export function validateCatalog(
   shapes: readonly CheckedShape[] = SHAPES,
-  unitsDir: string = path.join(REPO, UNITS),
+  unitsDir: string = UNITS_DIR,
 ): ValidationReport {
   const totals = { files: 0, items: 0, failures: 0 };
   let units = 0;
@@ -184,7 +189,7 @@ export function main(args: readonly string[]): number {
     args: [...args],
     options: {
       shape: { type: 'string', multiple: true, default: [...SHAPES] },
-      'units-dir': { type: 'string', default: path.join(REPO, UNITS) },
+      'units-dir': { type: 'string', default: UNITS_DIR },
       report: {
         type: 'string',
         default: path.join(REPO, 'validation-output/schema-bridge-report.json'),

@@ -23,6 +23,7 @@ import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjectio
 
 import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
 import { unitLocationDisplayLabel } from '@/components/campaign/campaignStatusLabels';
+import { HostOnly } from '@/components/campaign/coop/HostOnly';
 import { UnitReadinessReasons } from '@/components/campaign/missionLaunchReadinessPanel';
 import { UnitStateBadges } from '@/components/campaign/RosterStateCards';
 import { RollText } from '@/components/gameplay/RollText';
@@ -183,13 +184,15 @@ function MechBayRow({
           />
           {/* The refit editor opens BattleMechs only. */}
           {onLaunchRefit && isBattleMechReference(unit.unitRef) ? (
-            <Button
-              variant="secondary"
-              onClick={() => onLaunchRefit(unit.unitId)}
-              data-testid={`mech-bay-refit-${unit.unitId}`}
-            >
-              Refit
-            </Button>
+            <HostOnly>
+              <Button
+                variant="secondary"
+                onClick={() => onLaunchRefit(unit.unitId)}
+                data-testid={`mech-bay-refit-${unit.unitId}`}
+              >
+                Refit
+              </Button>
+            </HostOnly>
           ) : null}
           <Link
             prefetch={false}
@@ -319,27 +322,30 @@ export function MechBay({
   }
 
   return (
-    <ul className="space-y-2" data-testid="mech-bay-grid">
-      {units.map((unit) => (
-        <MechBayRow
-          key={unit.unitId}
-          unit={unit}
-          readiness={readinessByUnitId?.get(unit.unitId)}
-          ticketCount={ticketCountByUnit.get(unit.unitId) ?? 0}
-          ammoTicketCount={ammoTicketCountByUnit.get(unit.unitId) ?? 0}
-          unitTonnage={unitTonnageById?.get(unit.unitId)}
-          unitBattleValue={unitBattleValueById?.get(unit.unitId)}
-          unresolvedSource={unresolvedUnitIds?.has(unit.unitId)}
-          customBvAvailable={customBvAvailableIds?.has(unit.unitId)}
-          qualityNamesReversed={qualityNamesReversed}
-          maintenance={
-            maintenanceByUnitId &&
-            (maintenanceByUnitId[unit.unitId] ?? NEW_UNIT_MAINTENANCE)
-          }
-          campaignId={campaignId}
-          onLaunchRefit={onLaunchRefit}
-        />
-      ))}
-    </ul>
+    <>
+      <HostOnly to="refit units" />
+      <ul className="space-y-2" data-testid="mech-bay-grid">
+        {units.map((unit) => (
+          <MechBayRow
+            key={unit.unitId}
+            unit={unit}
+            readiness={readinessByUnitId?.get(unit.unitId)}
+            ticketCount={ticketCountByUnit.get(unit.unitId) ?? 0}
+            ammoTicketCount={ammoTicketCountByUnit.get(unit.unitId) ?? 0}
+            unitTonnage={unitTonnageById?.get(unit.unitId)}
+            unitBattleValue={unitBattleValueById?.get(unit.unitId)}
+            unresolvedSource={unresolvedUnitIds?.has(unit.unitId)}
+            customBvAvailable={customBvAvailableIds?.has(unit.unitId)}
+            qualityNamesReversed={qualityNamesReversed}
+            maintenance={
+              maintenanceByUnitId &&
+              (maintenanceByUnitId[unit.unitId] ?? NEW_UNIT_MAINTENANCE)
+            }
+            campaignId={campaignId}
+            onLaunchRefit={onLaunchRefit}
+          />
+        ))}
+      </ul>
+    </>
   );
 }

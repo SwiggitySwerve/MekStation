@@ -14,6 +14,7 @@ import { isSlotCriticalEffectCandidate } from './criticalHitResolution/resolverS
 import { phaseLockedActors } from './gameSessionActivation';
 import { gmAttackRefusal } from './gmAttackCorrection';
 import { damageRefusal, UNCHANGED, type Correction } from './gmDamageRules';
+import { gmEquipmentRefusal } from './gmEquipmentCorrection';
 import { coordToKey } from './hexMath';
 import { gridForForcedMovement } from './movement/occupancy';
 import { isGroundedDropShipOccupant } from './movement/stacking';
@@ -208,6 +209,9 @@ export function getGmCorrectionRefusal(
 
   if (correction.family === 'attack')
     return gmAttackRefusal(session, correction);
+
+  if (correction.family === 'equipment')
+    return gmEquipmentRefusal(session, correction);
 
   if (correction.family === 'ammo')
     return ammoRefusal(session, unit, correction);

@@ -159,7 +159,7 @@ function first(): SerializedCampaign {
 }
 
 /** The company's Locust is destroyed and its pilot dies; the enemy wins. */
-function lostBattle(matchId: string): ICombatOutcome {
+function lostBattle(matchId: string, crew = pilotId): ICombatOutcome {
   const unit = (unitId: string, side: GameSide, lost: boolean) => ({
     unitId,
     side,
@@ -171,7 +171,7 @@ function lostBattle(matchId: string): ICombatOutcome {
     destroyedComponents: [],
     heatEnd: 0,
     ammoRemaining: {},
-    ...(side === GameSide.Player && { pilotRef: pilotId }),
+    ...(side === GameSide.Player && { pilotRef: crew }),
     pilotState: {
       conscious: !lost,
       wounds: lost ? 6 : 0,
@@ -218,13 +218,16 @@ function lostBattle(matchId: string): ICombatOutcome {
 /** Counts a battle as the browser does: the pilots first, then the campaign. */
 async function count(outcome: ICombatOutcome): Promise<void> {
   const repository = getPilotRepository();
+  const pilots = record().body.rosterProjection!.pilots.map(
+    (entry) => repository.getById(entry.pilotId)!,
+  );
   const settled = planCoopBattle(
     record(),
     outcome,
-    [vaultPilot()],
+    pilots,
     '2026-12-24T12:01:00.000Z',
   );
-  creditBattlePilots(repository, [vaultPilot()], settled.plan, settled.roster);
+  creditBattlePilots(repository, pilots, settled.plan, settled.roster);
   await put(settled.body);
   applyCampaignPilotRecords(
     getSQLiteService().getDatabase(),
@@ -387,6 +390,73 @@ describe.each([true, false])('with the campaign log %s', (journal) => {
       'battle-3',
     ]);
     expect(vaultPilot().battleRecords ?? []).toEqual([]);
+  });
+
+  it('takes the lost battles off a pilot hired since, and keeps the pilot', async () => {
+    await put(first().body);
+    await count(lostBattle('battle-1'));
+    // Had a record and experience of their own before the campaign hired them.
+    const hired = getPilotService().createPilot({
+      identity: { name: 'Joanna' },
+      type: PilotType.Persistent,
+      skills: { gunnery: 4, piloting: 5 },
+    }).id!;
+    const joanna = () => getPilotRepository().getById(hired)!;
+    getSQLiteService()
+      .getDatabase()
+      .prepare('UPDATE pilots SET xp = 7, total_xp_earned = 7 WHERE id = ?')
+      .run(hired);
+    const before = joanna();
+    expect(before.career?.xp).toBe(7);
+    const { body } = record();
+    const roster = body.rosterProjection!;
+    await put({
+      ...body,
+      rosterProjection: {
+        ...roster,
+        units: roster.units.map((unit) => ({ ...unit, pilotId: hired })),
+        pilots: [
+          ...roster.pilots,
+          {
+            ...first().body.rosterProjection!.pilots[0]!,
+            pilotId: hired,
+            pilotName: 'Joanna',
+          },
+        ],
+      },
+    });
+    const crew = lostBattle('battle-2', hired);
+    await count({
+      ...crew,
+      unitDeltas: crew.unitDeltas.map((delta) =>
+        delta.side === GameSide.Player
+          ? {
+              ...delta,
+              pilotState: {
+                conscious: true,
+                wounds: 1,
+                killed: false,
+                finalStatus: PilotFinalStatus.Wounded,
+              },
+            }
+          : delta,
+      ),
+    });
+    expect(joanna().battleRecords).toHaveLength(1);
+    expect(joanna().career!.xp).toBeGreaterThan(7);
+
+    expect(
+      (await call(correctionHandler, 'POST', spare(record().version))).status,
+    ).toBe(200);
+    expect(
+      record().body.rosterProjection?.pilots.map((entry) => entry.pilotId),
+    ).toEqual([pilotId]);
+    expect(joanna()).toMatchObject({
+      name: before.name,
+      career: { xp: 7, totalXpEarned: 7 },
+    });
+    expect(joanna().battleRecords ?? []).toEqual([]);
+    expect(joanna().awards ?? []).toEqual(before.awards ?? []);
   });
 });
 

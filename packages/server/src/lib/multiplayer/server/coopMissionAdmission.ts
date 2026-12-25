@@ -9,6 +9,7 @@ import type {
 } from '@/lib/multiplayer/server/IMatchStore';
 import type { IAssignedCatalogUnit } from '@/types/campaign/AssignedDesign';
 import type { CampaignType } from '@/types/campaign/CampaignType';
+import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { SerializedCampaignRosterEntry } from '@/types/campaign/SerializedCampaign';
 import type { IPilotSkills } from '@/types/pilot';
 
@@ -28,6 +29,7 @@ import {
   type ICampaignUnitRecord,
 } from '@/lib/campaign/battle/battleCondition';
 import { storedBombs } from '@/lib/campaign/battle/bombStores';
+import { opponentCanFight } from '@/lib/campaign/battle/opponentCanFight';
 import { openBattles } from '@/lib/campaign/contracts/contractBattles';
 import { COOP_MISSION_UNIT_LIMIT } from '@/lib/campaign/coop/coopMissionMatchConfig';
 import { whyCampaignUnitStaysHome } from '@/lib/campaign/coop/missionForces';
@@ -37,7 +39,11 @@ import {
 } from '@/lib/campaign/encounter/battleOpponents';
 import { battleCrewFatigue } from '@/lib/campaign/fatigue/fatigue';
 import { deserializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
-import { vehicleCrewSkills } from '@/lib/campaign/personnel/vehicleCrew';
+import { battleToughness } from '@/lib/campaign/personnel/toughness';
+import {
+  crewAtLaunch,
+  vehicleCrewSkills,
+} from '@/lib/campaign/personnel/vehicleCrew';
 import {
   selectUnitReadiness,
   projectReadinessAuthority,
@@ -61,6 +67,7 @@ import {
   projectSkirmishPilotAbilities,
   type PilotAbilityProjection,
 } from '@/utils/gameplay/pilotAbilityProjection';
+import { logger } from '@/utils/logger';
 
 import type { ICampaignHostRegistryEntry } from './CampaignHostRegistry';
 import type { CoopBoundDesigns } from './coopMissionAssignedDesign';
@@ -81,6 +88,10 @@ export type CoopUnitRecord = ICampaignUnitRecord & {
   readonly pilotAbilities?: PilotAbilityProjection;
   /** Only in a campaign with fatigue on (`battleCrewFatigue`). */
   readonly fatiguePoints?: number;
+  /** A vehicle's crew besides its driver (`crewAtLaunch`). */
+  readonly crewIds?: readonly string[];
+  /** Only for a score other than 0 (`battleToughness`). */
+  readonly pilotToughness?: number;
 };
 /** Keyed by roster unit id. */
 export type CoopUnitRecords = ReadonlyMap<string, CoopUnitRecord>;
@@ -111,17 +122,45 @@ export function requireCoopMissionMember(
   }
 }
 
+/** The refusal the player reads word for word, so it names the unit. */
+function designRefusal(
+  units: readonly IRosterUnitProjection[],
+  unitId: string,
+  why: string,
+): CoopMissionRefusal {
+  const name = units.find((unit) => unit.unitId === unitId)?.unitName;
+  return new CoopMissionRefusal(
+    409,
+    'COOP_MISSION_DESIGN_UNAVAILABLE',
+    `${name || 'A unit'} cannot deploy: ${why} Deploy another unit.`,
+  );
+}
+
 /** The refusal for a deployed unit whose design or revision cannot be used. */
-function unitRefusal({
-  reason,
-  message,
-}: {
-  readonly reason: string;
-  readonly message: string;
-}): CoopMissionRefusal {
-  return reason === 'unit-ref'
-    ? new CoopMissionRefusal(400, 'COOP_MISSION_INVALID_UNIT_REF', message)
-    : new CoopMissionRefusal(409, 'COOP_MISSION_UNIT_NOT_READY', message);
+function unitRefusal(
+  units: readonly IRosterUnitProjection[],
+  {
+    reason,
+    unitId,
+    message,
+  }: {
+    readonly reason: string;
+    readonly unitId: string;
+    readonly message: string;
+  },
+): CoopMissionRefusal {
+  if (reason === 'unit-ref')
+    return new CoopMissionRefusal(
+      400,
+      'COOP_MISSION_INVALID_UNIT_REF',
+      message,
+    );
+  logger.warn(`[coop-mission] ${message}`);
+  return designRefusal(
+    units,
+    unitId,
+    'its design no longer exists or cannot be read.',
+  );
 }
 
 /** The pilot's own record, or a recruit's offer when there is none yet. */
@@ -348,8 +387,15 @@ export function admitCoopMission(
         getPilotRepository().getById(member.pilotId)?.skills ??
         member.statblockData,
     );
+    const crewIds = crewAtLaunch(
+      unit,
+      campaign.record.body.unitMaxStates?.[unitId],
+      people,
+    );
     unitRecords.set(unitId, {
       ...(crewFatigue && { fatiguePoints: crewFatigue.points }),
+      ...(crewIds && { crewIds }),
+      ...battleToughness(campaign.record.body, pilot?.pilotId),
       name: unit.unitName,
       state: campaign.record.body.unitCombatStates[unitId],
       pilotWounds: pilotBattleWounds(pilot && deserializeRosterEntry(pilot)),
@@ -383,7 +429,7 @@ export function admitCoopMission(
     storedUnits,
   );
   if (assigned.kind === 'refused') {
-    throw unitRefusal(assigned);
+    throw unitRefusal(storedUnits, assigned);
   }
   // Only an explicitly unbound unit keeps the legacy library revision read.
   const pins = pinCoopCustomRevisions(
@@ -391,7 +437,7 @@ export function admitCoopMission(
     storedUnits,
   );
   if (pins.kind === 'refused') {
-    throw unitRefusal(pins);
+    throw unitRefusal(storedUnits, pins);
   }
   // A contract battle names itself; any other mission is drawn like one. The
   // enemy is sized to the deployed units.
@@ -401,6 +447,25 @@ export function admitCoopMission(
   const battle = openBattles(stored).find(
     ({ id }) => id === body.config?.scenarioId,
   );
+  const playerBV = playerUnits.reduce((sum, { unitId, unitRef }) => {
+    try {
+      const value = fieldedBattleValue(mission.campaignId, [
+        {
+          rosterUnitId: unitId,
+          unitRef,
+          libraryVersion: pins.versions.get(unitId),
+        },
+      ]);
+      return sum + value;
+    } catch (error) {
+      logger.warn(`[coop-mission] no Battle Value for ${unitRef}`, error);
+      throw designRefusal(
+        storedUnits,
+        unitId,
+        'its Battle Value cannot be worked out.',
+      );
+    }
+  }, 0);
   const opponents = selectBattleOpponents({
     battle:
       battle ??
@@ -409,14 +474,11 @@ export function admitCoopMission(
         stored,
         campaign.record.body.currentDate,
       ),
-    playerBV: fieldedBattleValue(
-      mission.campaignId,
-      playerUnits.map(({ unitId, unitRef }) => ({
-        rosterUnitId: unitId,
-        unitRef,
-      })),
-    ),
+    playerBV,
     playerUnits: owners.size,
+    canFight: opponentCanFight(
+      body.config?.environmentalConditions?.atmosphere,
+    ),
     seed: battle
       ? mission.campaignId
       : [

@@ -30,6 +30,7 @@ import {
   canSpare,
 } from '@/lib/campaign/battle/battleCorrection';
 import { deriveCoopBattleConsequences } from '@/lib/campaign/coop/reconcileCoopBattle';
+import { type SalvageDiceCampaign } from '@/lib/campaign/salvage/salvageEngine';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import {
   dropBattleSaves,
@@ -130,7 +131,7 @@ export function correctableBattles(
  */
 function salvageChange(
   db: Database.Database,
-  campaignId: string,
+  campaign: SalvageDiceCampaign,
   save: ICampaignBattleSave,
   corrected: ICombatOutcome | undefined,
   gone: readonly string[],
@@ -147,7 +148,7 @@ function salvageChange(
       return 0;
     return deriveCoopBattleConsequences({
       outcome,
-      campaignId,
+      campaign,
       playerSide: GameSide.Player,
       missionPayout: 0,
       designations: {},
@@ -157,7 +158,7 @@ function salvageChange(
     from?.outcomes.find(({ matchId }) => matchId === id);
   const lost = gone.reduce(
     (sum, id) =>
-      sum + held(resultOf(id, readSaveBeforeBattle(db, campaignId, id))),
+      sum + held(resultOf(id, readSaveBeforeBattle(db, campaign.id, id))),
     0,
   );
   const first = corrected && resultOf(corrected.matchId, save);
@@ -233,6 +234,9 @@ export async function correctCountedBattle({
         ...save.outcomes.map((one) => one.matchId),
         ...lostBattleIds(body),
       ]),
+      (current.body.rosterProjection?.pilots ?? []).map(
+        ({ pilotId }) => pilotId,
+      ),
     );
     dropBattleSaves(db, campaignId, save.record.version);
   };
@@ -249,7 +253,7 @@ export async function correctCountedBattle({
         before,
         salvageChange: salvageChange(
           db,
-          campaignId,
+          { id: campaignId, rngSeed: body.rngSeed },
           save,
           body.pendingBattleOutcomes?.find((one) => one.matchId === matchId),
           battlesGone(

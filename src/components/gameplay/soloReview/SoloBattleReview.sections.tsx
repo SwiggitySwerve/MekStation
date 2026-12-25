@@ -9,10 +9,9 @@ import type { IGameState } from '@/types/gameplay';
 import type { IPostBattleReport } from '@/utils/gameplay/postBattleReport';
 
 import { DataTable, type DataColumn } from '@/components/ui/DataTable';
-import { UnitEndSign } from '@/components/ui/LogKind';
+import { KindSign, LogMoney, UnitEndSign } from '@/components/ui/LogKind';
 import { formatCBills } from '@/types/campaign/Money';
 import { BATTLE_RESULT_LABEL } from '@/types/gameplay/BattleResult';
-import { plural } from '@/utils/formatting/plural';
 
 import {
   pilotOrCrewState,
@@ -43,7 +42,16 @@ export function pilotColumn(units: readonly (PilotOrCrewState | undefined)[]): {
       if (!people) return <NoValue label="No Pilot" />;
       if (people.kind === 'crew') return people.text;
       if (pilotsOnly) return people.wounds;
-      return people.wounds === 0 ? 'Unhurt' : plural(people.wounds, 'Wound');
+      if (people.wounds === 0) return <KindSign kind="intact" word="Unhurt" />;
+      return (
+        <>
+          {people.wounds}{' '}
+          <KindSign
+            kind="wounded"
+            word={people.wounds === 1 ? 'Wound' : 'Wounds'}
+          />
+        </>
+      );
     },
   };
 }
@@ -153,10 +161,23 @@ export function SettlementReceiptPanel({
   readonly receipt: SoloSettlementReceipt;
 }): ReactElement {
   const headingId = useId();
-  const entries: readonly (readonly [string, string])[] = [
-    ['Result', BATTLE_RESULT_LABEL[receipt.result]],
-    ['Payment', formatCBills(receipt.payment)],
-    ['Salvage Value', formatCBills(receipt.salvageValue)],
+  const entries: readonly (readonly [string, ReactNode])[] = [
+    [
+      'Result',
+      <KindSign
+        key="result"
+        kind={receipt.result}
+        word={BATTLE_RESULT_LABEL[receipt.result]}
+      />,
+    ],
+    [
+      'Payment',
+      <LogMoney key="payment" text={formatCBills(receipt.payment)} />,
+    ],
+    [
+      'Salvage Value',
+      <LogMoney key="salvage" text={formatCBills(receipt.salvageValue)} />,
+    ],
     ['Repair Tickets', String(receipt.repairTickets)],
     [
       'Pilots Updated',

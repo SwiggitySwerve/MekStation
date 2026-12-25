@@ -137,6 +137,15 @@ describe('isUnitCrippled', () => {
       }),
     ],
     [
+      'the last gun charging its capacitor',
+      false,
+      unit({
+        weaponLocationById,
+        destroyedLocations: ['right_arm'],
+        ppcCapacitors: { 'ml-1': 'charging' },
+      }),
+    ],
+    [
       'a tank with armor on every side and no turret',
       false,
       tank({ Front: 1, Left: 1, Right: 1, Rear: 1 }, { Front: 5, Left: 5 }),

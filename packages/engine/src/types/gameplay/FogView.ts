@@ -19,6 +19,8 @@ export interface IFogContact {
   /** In sight now. Otherwise the rest is how it was last seen. */
   readonly seen: boolean;
   readonly turn: number;
+  /** Out of sight, its place is the word of the game master. */
+  readonly told?: true;
   /** Absent once the last hex was seen to be empty. */
   readonly lastKnown?: {
     readonly position: IHexCoordinate;

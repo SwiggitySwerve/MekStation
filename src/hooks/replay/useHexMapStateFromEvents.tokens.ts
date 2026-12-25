@@ -52,6 +52,7 @@ export interface UnitAccumulator {
   damagedLocations: ReadonlySet<string>;
   armorPipState?: ArmorPipState;
   turrets?: Pick<IVehicleToken, 'turretFacing' | 'frontTurretFacing'>;
+  torso?: Pick<IUnitToken, 'secondaryFacing'>;
   perType?: {
     altitude?: number;
     trooperCount?: number;
@@ -164,6 +165,7 @@ export function accumulatorToToken(acc: UnitAccumulator): IUnitToken {
     side: acc.side,
     position: acc.position,
     facing: acc.facing,
+    ...acc.torso,
     isSelected: false,
     isValidTarget: false,
     isActiveTarget: false,

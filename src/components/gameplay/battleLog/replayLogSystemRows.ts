@@ -25,6 +25,7 @@ import type {
 
 import { isCompleteSentence } from '@/components/gameplay/EventLogDisplay.conditionText';
 import { rollComparison } from '@/components/gameplay/rollReadout';
+import { clearedInTheOpen } from '@/lib/battle-session/hiddenMinefields';
 import { GameEventType } from '@/types/gameplay';
 import {
   ammoDumpOrderBin,
@@ -101,8 +102,8 @@ const ORDER_ROWS: Readonly<
     sign: 'ammo-explosion',
     text: 'Half the implants detonate',
   },
-  'lay-charges': { text: 'Laying charges' },
-  'set-charges': { text: 'Charges set' },
+  'lay-charges': { sign: 'mine', text: 'Laying charges' },
+  'set-charges': { sign: 'mine', text: 'Charges set' },
   'detonate-charges': {
     sign: 'ammo-explosion',
     text: 'Charges',
@@ -137,17 +138,18 @@ function hexShotResult(p: IHexAttackResolvedPayload): string {
   if (isBombing(p.targetKind) && !p.hit)
     return p.landed ? `Fell at ${p.landed.q},${p.landed.r}` : 'Off the Map';
   if (!p.hit) return missText(p);
-  if (p.targetKind !== 'ignite') return `Damage ${p.damage}`;
   const { ignitionNumber, ignitionRoll } = p;
-  return ignitionNumber !== undefined &&
-    (ignitionRoll ?? ignitionNumber) >= ignitionNumber
-    ? 'Lit'
-    : 'No Fire';
+  const lit =
+    ignitionNumber !== undefined &&
+    (ignitionRoll ?? ignitionNumber) >= ignitionNumber;
+  if (p.targetKind === 'ignite') return lit ? 'Lit' : 'No Fire';
+  return `Damage ${p.damage}${lit ? ', Lit' : ''}`;
 }
 
 /** The ground a shot was aimed at, with its hex. */
 const GROUND_NAME = {
   woods: 'Woods',
+  ice: 'Ice',
   building: 'Building',
   ignite: 'Hex',
   artillery: 'Hex',
@@ -171,24 +173,39 @@ function missText({
 
 /** An order that switches one device; the other equipment orders keep their sentence. */
 function switchedRow(
-  { weaponId, on }: IEquipmentSwitchedPayload,
+  { unitId, weaponId, on, litUnitIds }: IEquipmentSwitchedPayload,
   unit: (id: unknown) => IReplayLogUnit | undefined,
   actor?: IReplayLogUnit,
 ): SystemRow | undefined {
   const row = (device: string, result?: string): SystemRow => ({
     icon: 'status',
-    sign: 'power',
+    sign: 'equipment',
     actor,
     text: `${device} ${on ? 'on' : 'off'}`,
     result,
   });
+  // Under fog the lighter may be missing; the units it lit are then our own.
+  if (!unitId) {
+    const [first, ...others] = (litUnitIds ?? []).map(unit);
+    return {
+      icon: 'status',
+      sign: 'searchlight',
+      actor: { name: 'Unseen unit' },
+      text: 'Searchlight',
+      target: first,
+      ...(others.length > 0
+        ? { result: `+ ${others.map((lit) => lit?.name).join(', ')}` }
+        : {}),
+    };
+  }
   if (weaponId === undefined) return row('Blue Shield', NEXT_TURN);
-  if (weaponId === SEARCHLIGHT_ORDER_ID) return row('Searchlight');
+  if (weaponId === SEARCHLIGHT_ORDER_ID)
+    return { ...row('Searchlight'), sign: 'searchlight' };
   const litId = lightUpTargetOf(weaponId);
   if (litId !== undefined)
     return {
       icon: 'status',
-      sign: 'eye',
+      sign: 'searchlight',
       actor,
       text: 'Searchlight',
       target: unit(litId),
@@ -240,8 +257,9 @@ function buildRow(
 ): SystemRow | undefined {
   const actor = unit((event.payload as { unitId?: string }).unitId);
   switch (event.type) {
-    // Only a detonation and a field a probe revealed are public. Laying and
-    // clearing mines stays unspecific so the row cannot give a hidden field away.
+    // Only a detonation, a field a probe revealed and one cleared in the open
+    // are public. Anything else stays unspecific so the row cannot give a
+    // hidden field away.
     case GameEventType.MinefieldChanged: {
       const p = event.payload as IMinefieldChangedPayload;
       const exploded =
@@ -250,6 +268,11 @@ function buildRow(
         return {
           icon: 'status',
           text: `Minefield: found ${p.hex.q},${p.hex.r}`,
+        };
+      if (clearedInTheOpen(p) && p.hex)
+        return {
+          icon: 'status',
+          text: `Minefield: cleared ${p.hex.q},${p.hex.r}`,
         };
       return exploded && p.hex
         ? {
@@ -331,7 +354,7 @@ function buildRow(
       if (typeof on !== 'boolean') return undefined;
       return {
         icon: 'status',
-        sign: 'power',
+        sign: 'equipment',
         actor,
         text: `Stealth armor ${on ? 'on' : 'off'}`,
         result: NEXT_TURN,
@@ -382,7 +405,7 @@ function buildRow(
       if (typeof p.destroyed !== 'boolean') return undefined;
       return {
         icon: 'status',
-        sign: 'eye',
+        sign: 'searchlight',
         actor,
         text: 'Searchlight',
         roll: rolled(p.roll),

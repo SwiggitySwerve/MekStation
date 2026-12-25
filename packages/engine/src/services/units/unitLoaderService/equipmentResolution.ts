@@ -27,6 +27,10 @@ import {
   techRoute,
   techRouteId,
 } from '@/utils/construction/equipmentBVCatalogData';
+import {
+  ammunitionIdOfMegaMekName,
+  equipmentIdOfMegaMekName,
+} from '@/utils/construction/megaMekNames';
 
 import { parseCriticalSlotToken } from './criticalSlotToken';
 export {
@@ -418,6 +422,25 @@ function resolveSlotlessAmmo(id: string): IResolvedEquipment | null {
 }
 
 /**
+ * A file without critical slots names each item for MegaMek alone. ISMGA is the
+ * Inner Sphere array there on every unit, so the unit's side is not asked.
+ */
+function resolveMegaMekName(
+  id: string,
+  idOfName: (name: string) => string | undefined,
+  isBin: boolean,
+): IEquipmentItem | undefined {
+  const known = idOfName(
+    parseCriticalSlotToken(id.replace(/:OMNI$/i, '')).lookupToken,
+  );
+  const item = known && getEquipmentLookupService().getById(known);
+  // A bin and a launcher may share an id; only the kind that was named counts.
+  return item && (item.category === EquipmentCategory.AMMUNITION) === isBin
+    ? item
+    : undefined;
+}
+
+/**
  * Attempt to resolve an equipment ID using multiple strategies.
  * Returns the equipment definition if found, or undefined.
  */
@@ -429,6 +452,8 @@ export function resolveEquipmentId(
   sourceName?: string,
   placedSlots?: readonly number[],
 ): IResolvedEquipment {
+  // BLKFile.java:293-300: a sponson or pintle mark is not part of the name.
+  if (slots === undefined) id = id.replace(/\((?:ST|PT)\)(?=$|:OMNI$)/i, '');
   // A placed alias may inspect its own cells, never another mount's hints.
   slots =
     placedSlots === undefined
@@ -478,6 +503,21 @@ export function resolveEquipmentId(
   const equipmentDef =
     (nativeAmmoIdCollision ? added : undefined) ??
     preferRegistryEquipment(legacy, added, id);
+  // A registry record is matched by MegaMek's name already, and so is one with
+  // this very name: "Claw" is what an export writes for `claws` too.
+  const isExact =
+    equipmentDef !== undefined &&
+    (equipmentDef === added ||
+      equipmentDef.name.toLowerCase() === id.trim().toLowerCase());
+  // A bin found by its older spellings stays the same record.
+  const native =
+    slots === undefined && !isExact
+      ? (resolveMegaMekName(id, equipmentIdOfMegaMekName, false) ??
+        (equipmentDef
+          ? undefined
+          : resolveMegaMekName(id, ammunitionIdOfMegaMekName, true)))
+      : undefined;
+  if (native) return { equipmentDef: native, resolvedId: native.id };
   return { equipmentDef, resolvedId: equipmentDef?.id ?? previous.resolvedId };
 }
 function resolveLegacyEquipmentId(

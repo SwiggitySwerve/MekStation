@@ -18,16 +18,9 @@ import { canUnitGoProne } from '@/utils/gameplay/gameSessionProne';
 import { applyMovementDeclared } from '@/utils/gameplay/gameState/actionLocking';
 import { getHeatAdjustedMovementCapability } from '@/utils/gameplay/movement/calculations';
 import { isMekStyleHullDownExitCapability } from '@/utils/gameplay/movement/hullDownExit';
-import {
-  mayMoveOnAfterFall,
-  mayStandAfterFall,
-  orderOfTheTurn,
-} from '@/utils/gameplay/movement/movingOnAfterFall';
+import { orderOfTheTurn } from '@/utils/gameplay/movement/movingOnAfterFall';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
-import {
-  inPlaceStandUpPlan,
-  standInPlaceOrder,
-} from '@/utils/gameplay/movement/standInPlace';
+import { standInPlaceOrder } from '@/utils/gameplay/movement/standInPlace';
 import { isStuckMovementBlocked } from '@/utils/gameplay/movement/stuckState';
 import {
   canStand,
@@ -103,6 +96,8 @@ export function canAttemptRunnerStandUp(options: {
     unitState: unit,
     unitPiloting: unit.piloting ?? DEFAULT_PILOTING,
     movementCapability: effectiveCapability,
+    // Read only for what makes standing impossible.
+    grid: undefined,
     optionalRules,
   });
   if (standUpPsr.impossibleReason !== undefined) {
@@ -173,11 +168,14 @@ function resolveRunnerStandUpAttempt(
     componentDamage: unit.componentDamage ?? DEFAULT_COMPONENT_DAMAGE,
     pilotWounds: unit.pilotWounds,
     diceRoller: d6Roller,
-    ...buildPsrUnitModifierInputs({
-      ...unit,
-      criticalSlotManifest:
-        options.manifestsByUnit?.get(unitId) ?? unit.criticalSlotManifest,
-    }),
+    ...buildPsrUnitModifierInputs(
+      {
+        ...unit,
+        criticalSlotManifest:
+          options.manifestsByUnit?.get(unitId) ?? unit.criticalSlotManifest,
+      },
+      { grid: options.grid },
+    ),
     optionalRules: options.optionalRules,
   });
   const modifiers = result.modifiers.reduce(
@@ -246,13 +244,7 @@ function recordRunnerStand(
   succeeded: boolean,
 ): IGameState {
   const { events, gameId, unitId } = options;
-  const plan = inPlaceStandUpPlan(before, capability);
-  const order = standInPlaceOrder(
-    before,
-    capability,
-    { movementType: plan.movementType, mpUsed: plan.standingCost },
-    succeeded,
-  );
+  const order = standInPlaceOrder(before, capability, succeeded);
   const { heatGenerated, ...ofTheTurn } = orderOfTheTurn(
     { events, currentState: state },
     before,
@@ -286,16 +278,21 @@ function recordRunnerStand(
   return { ...state, units };
 }
 
-/** A failed stand is a fall: try again while the unit may move on. */
-export function resolveRunnerStandUps(
+/**
+ * One try to stand. When the unit `goesOn`, a passed try records nothing: the
+ * order of the move it stood up for does.
+ */
+export function resolveRunnerStandUp(
   options: IRunnerStandUpOptions,
   capability: IMovementCapability,
+  goesOn = false,
 ): IGameState {
   const before = options.currentState.units[options.unitId]!;
-  const after = resolveRunnerStandUpAttempt(options, (state, succeeded) =>
-    recordRunnerStand(state, options, before, capability, succeeded),
+  return resolveRunnerStandUpAttempt(options, (state, succeeded) =>
+    succeeded && goesOn
+      ? state
+      : recordRunnerStand(state, options, before, capability, succeeded),
   );
-  return resolveRunnerMovingOn({ ...options, currentState: after }, capability);
 }
 
 /** Forget the MP a finished move had used. */
@@ -307,26 +304,4 @@ export function endRunnerMovingOn(
   if (!unit?.movingOnAfterFall) return state;
   const { movingOnAfterFall: _ended, ...rest } = unit;
   return { ...state, units: { ...state.units, [unitId]: rest } };
-}
-
-/**
- * A unit that fell may move on: the runner has it stand. It gives no other
- * order then, so it ends the move when it cannot.
- */
-export function resolveRunnerMovingOn(
-  options: IRunnerStandUpOptions,
-  capability: IMovementCapability,
-): IGameState {
-  const { currentState, optionalRules, unitId } = options;
-  const fallen = currentState.units[unitId]!;
-  return mayMoveOnAfterFall(fallen, capability, optionalRules) &&
-    mayStandAfterFall(fallen, capability) &&
-    canAttemptRunnerStandUp({
-      unit: fallen,
-      capability,
-      validationHeat: fallen.heat,
-      optionalRules,
-    })
-    ? resolveRunnerStandUps(options, capability)
-    : endRunnerMovingOn(currentState, unitId);
 }

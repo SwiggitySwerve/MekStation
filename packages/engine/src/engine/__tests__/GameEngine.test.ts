@@ -538,7 +538,7 @@ describe('GameEngine', () => {
       ).toHaveLength(0);
     });
 
-    it.each([42, 111])(
+    it.each([42, 108])(
       'preserves the C4 auto-resolve baseline for seed %i',
       (seed) => {
         const { session } = runOriginalShortRangeGame(seed, 7);
@@ -587,7 +587,7 @@ describe('GameEngine', () => {
             type === GameEventType.PhysicalAttackDeclared,
         );
         // Both battles shoot, kick, and knock a 'Mech down that tries to stand
-        // as the first part of its move. Seed 42's never makes the roll.
+        // as the first part of its move.
         expect(new Set(declarations.map(({ type }) => type)).size).toBe(2);
         const attempts = events.flatMap(({ type, turn, payload }, index) => {
           const move = payload as IMovementDeclaredPayload;
@@ -642,8 +642,8 @@ describe('GameEngine', () => {
         }
         expect(digestReplayCheckpointState(strippedEvents)).toBe(
           seed === 42
-            ? '2f58437c9f046acd5caee87bb839da4104898718e3dc2b28961ec3b5a0eed41b'
-            : '7f0ed34418dc915deafebd549e7964139b176e4c1842eb338a669b0854ac9813',
+            ? '31031938892397cd1d1b8ffd3c299659f46ba248b6fe882e7987589a1a846353'
+            : '13ae5d6b591540689462dcd4b9a2c89d8a32b7b5b4d6a2892c114fc3978d49ab',
         );
         const actual = {
           seed,
@@ -675,33 +675,36 @@ describe('GameEngine', () => {
         // (KickAttackAction.java:338-350).
         // Both again: the heat total after a heat event includes the heat of each
         // try to stand (MovePathHandler.java:3046). Nothing else changed.
+        // Both on 2026-12-25: a crippled 'Mech withdraws, leaves alone who leaves
+        // it alone, and its pilot ejects when it cannot move
+        // (Princess.java:1842-1862, :3823-3850). Seed 42 is the same until turn 18:
+        // one hit in a vital part no longer makes a 'Mech leave, so it fights on
+        // to the turn limit. Seed 108 took the place of 111, which now loses
+        // a torso, and the two rule versions count its rear armor differently.
+        // Both again: an engine hit asks for no piloting roll
+        // (TWGameManager.java:21040-21063).
+        // Seed 108 again: in turn 3 a 'Mech falls as it tries to stand, and the
+        // computer moves it on with the MP it has left
+        // (MovePathHandler.java:1868-1900, :3037-3063).
         expect(actual).toEqual(
           {
             '42': {
               seed: 42,
-              declarations: 48,
+              declarations: 54,
               events:
-                '5b534c1dfac8b0800cab13d99c18a7aaeba143941a66b0df9adca5d927a6b4c0',
-              outcome: {
-                winner: 'opponent',
-                reason: 'destruction',
-                turns: 18,
-              },
+                '2d29bb1ae74fc181e3aca10608e7f6f8e7b50eeab2ad0fe170907f7e3aea4d37',
+              outcome: { winner: 'draw', reason: 'turn_limit', turns: 20 },
               units:
-                'b5d7620e13eaab6d6a9b641f9e847bcb1bbea56f4e9140a342048251080b8fb7',
+                '3587a5ff1f8a0da768f6e08d081778d8479a69dabc1e794fbea1b828cc56bfc6',
             },
-            '111': {
-              seed: 111,
-              declarations: 8,
+            '108': {
+              seed: 108,
+              declarations: 29,
               events:
-                '0a46bf4980d735e360d27b669830a26bd08b719c17fcde8824062f7a7fd64c22',
-              outcome: {
-                winner: 'player',
-                reason: 'destruction',
-                turns: 4,
-              },
+                '807bd19a6b75f0e920ac7638fb00a7e2478964fe10f8f1cae1bfca59adffe3ad',
+              outcome: { winner: 'opponent', reason: 'destruction', turns: 10 },
               units:
-                'dd863cfeb24411040abaedfdf55fea494e426200d35f61f7b5c4a9ad14b8836c',
+                'de4f8e6884bd9d3902e3fb6778da4df1cf8edd30d10bb8e387c6b851c78fddd2',
             },
           }[seed],
         );

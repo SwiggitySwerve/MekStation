@@ -18,6 +18,7 @@ import {
 } from '@/engine/combatOutcomeBus';
 import { parsePendingWrite } from '@/lib/campaign/persistence/campaignPendingWrite';
 import { CAMPAIGN_STORE_PERSIST_NAME } from '@/lib/campaign/persistence/lifecycleStorage';
+import { writeIfRoom } from '@/stores/utils/clientSafeStorage';
 import {
   isActivityLogEntry,
   type IActivityLogEntry,
@@ -26,8 +27,12 @@ import {
 import type { CampaignStore } from './useCampaignStore.types';
 
 import { hydrateCampaignBattleState } from './campaignBattleOutcomeState';
+import { resetResultKeeping } from './campaignResultKeeping';
 import { registerCampaignStoreAccessor } from './campaignStoreAccessor';
-import { campaignWindowStorage } from './campaignWindowCopies';
+import {
+  campaignWindowStorage,
+  clearStoredClaim,
+} from './campaignWindowCopies';
 import { createCampaignStoreActions } from './useCampaignStore.actions';
 import {
   enqueueCampaignOutcome,
@@ -65,12 +70,17 @@ export function createCampaignStore(): StoreApi<CampaignStore> {
         campaign: null,
         rehydratedCampaignId: null,
         cachedCampaignKey: null,
+        // These two only describe the stored copy. The edit or the server answer
+        // they note stands without them, so a full storage must not undo it.
         setCachedCampaignKey: (key) => {
-          set({ cachedCampaignKey: key });
+          writeIfRoom(() => set({ cachedCampaignKey: key }));
         },
         pendingWrite: null,
         setPendingWrite: (marker) => {
-          set({ pendingWrite: marker });
+          const written = writeIfRoom(() => set({ pendingWrite: marker }));
+          const { campaign } = get();
+          if (!written && marker === null && campaign)
+            clearStoredClaim(campaign.id);
         },
         pendingBattleOutcomes: [],
         processedBattleIds: [],
@@ -195,6 +205,7 @@ export function resetCampaignStore(): void {
     busUnsubscribe = null;
   }
   campaignStoreInstance = null;
+  resetResultKeeping();
 }
 
 registerCampaignStoreAccessor(useCampaignStore);
