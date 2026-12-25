@@ -212,6 +212,17 @@ describe('shortUnitLabels with multiword chassis', () => {
     });
   });
 
+  it('cuts a long name without a model code at a word', () => {
+    const squad = { id: 's', name: 'Elemental Squad' };
+    for (const surface of ['rail', 'pill'] as const)
+      expect(shortUnitLabels([squad], surface).get('s')).toBe('Elemental');
+    const two = [squad, { id: 't', name: 'Elemental Point' }];
+    expect([...shortUnitLabels(two, 'pill').values()]).toEqual([
+      'Elemental 1',
+      'Elemental 2',
+    ]);
+  });
+
   it('distinguishes repeated multiword chassis by model code', () => {
     const labels = shortUnitLabels([
       { id: 'h1', name: 'Shadow Hawk SHD-2H' },

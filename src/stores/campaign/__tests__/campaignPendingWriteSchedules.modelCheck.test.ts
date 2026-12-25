@@ -754,7 +754,7 @@ describe('pending-write schedules over the real persistence store', () => {
       { stage: 'retry', sameBody: true, laterEdit: false },
       { stage: 'retry', sameBody: false, laterEdit: true },
     ])(
-      'holds a second writer’s row and the local edit ($stage, same body $sameBody, later edit $laterEdit)',
+      'keeps a second writer’s row and the local edit ($stage, same body $sameBody, later edit $laterEdit)',
       async ({ stage, sameBody, laterEdit }) => {
         const world = await startRun(FAULTS, new Map());
         world.edit();
@@ -785,9 +785,13 @@ describe('pending-write schedules over the real persistence store', () => {
         world.check();
         await FAULTS.recover(world);
         expect(world.violations).toEqual([]);
-        expect(world.outcome()).toBe('held');
         expect(world.serverRow).toEqual(wire(other));
-        expect(world.claim()?.baseVersion).toBe(BASE_VERSION);
+        // A refused save whose very content the row already holds is saved.
+        const alreadyThere = stage === 'retry' && sameBody && !laterEdit;
+        expect(world.outcome()).toBe(alreadyThere ? 'saved' : 'held');
+        expect(world.claim()?.baseVersion).toBe(
+          alreadyThere ? undefined : BASE_VERSION,
+        );
       },
     );
 
@@ -865,7 +869,8 @@ describe('pending-write schedules over the real persistence store', () => {
 
       expect(world.violations).toEqual([]);
       expect(world.outcome()).toBe('saved');
-      expect(world.serverVersion).toBe(BASE_VERSION + 2);
+      // Without an edit the row already holds it all: nothing to write again.
+      expect(world.serverVersion).toBe(BASE_VERSION + (edited ? 2 : 1));
     },
   );
 

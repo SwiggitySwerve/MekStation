@@ -6,7 +6,7 @@ the runner rejects an invocation that changes any of those policies.
 
 Every invocation collects the live Chromium census. First-attempt passing
 durations in `ci-durations.json` are scheduling weights, never cached test
-results. A new test without a weight still runs and gets the largest recorded
+results. A new test without a weight still runs and gets the average recorded
 weight; a test the census lists as skipped (`test.skip`/`test.fixme`) never
 runs, so when it has no recorded weight it weighs nothing instead (a skipped
 test that still has a recorded weight keeps it until the weights are
@@ -16,7 +16,7 @@ invalid weights fail.
 
 The planner assigns the longest groups first to the lightest of the PR
 shards (`--shard=<i>/<n>`, n from 2 to 8), across suite boundaries.
-PR Checks uses eight shards on ready PRs, pushes to main, scheduled runs and
+PR Checks uses three shards on ready PRs, pushes to main, scheduled runs and
 manual dispatches. Drafts hold the entire matrix. Gates and library-smoke
 split by test, with one worker for gates and four for library-smoke. Data
 and shared-flow specs stay together by file on one worker, except a file listed

@@ -85,7 +85,14 @@ export function physicalCriticalLocationEvents(input: {
       structureRemaining: 0,
       locationDestroyed: true,
     }),
-    createLocationDestroyedEvent({ ...context, sequence: input.sequence + 1 }),
+    createLocationDestroyedEvent({
+      ...context,
+      sequence: input.sequence + 1,
+      // A blown-off arm or leg lies in the hex; a lost head is no club.
+      ...(input.result.locationBlownOff && /_(arm|leg)$/.test(input.location)
+        ? { blownOff: true as const }
+        : {}),
+    }),
   ];
 }
 

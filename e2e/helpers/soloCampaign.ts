@@ -84,7 +84,10 @@ export interface IDesk {
   missions: { gameSessionId?: string; result: string }[];
   operation: { kind: string; matchId?: string } | null;
   receipts: IReceipt[];
-  salvage: Record<string, { totalValueMercenary: number }>;
+  salvage: Record<
+    string,
+    { totalValueMercenary: number; exchangePaid?: number }
+  >;
   repairs: {
     ticketId: string;
     unitId: string;

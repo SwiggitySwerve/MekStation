@@ -8,12 +8,15 @@ import type { IAdaptedUnit } from '@/engine/types';
 import type { IPreparedBattleData } from '@/lib/battle-session/preBattleSessionBuilder';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
+import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { IUnitCombatState } from '@/types/campaign/UnitCombatState';
 import type { IGameUnit } from '@/types/gameplay';
 import type { CampaignCondition } from '@/types/gameplay/CampaignCondition';
+import type { ICrewFatigue } from '@/types/gameplay/CrewFatigue';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import { hasLeftoverWounds } from '@/lib/campaign/personnel/statusRules';
+import { fightingCrew, mostTired } from '@/lib/campaign/personnel/vehicleCrew';
 import { deriveRosterReadiness } from '@/types/campaign/RosterUnitProjection';
 import { whyUnitStaysHome } from '@/types/campaign/unitStaysHome';
 import { GameSide } from '@/types/gameplay';
@@ -133,6 +136,29 @@ export interface IBattleFatigueSource {
 }
 
 /**
+ * A unit's fatigue: that of the most tired person aboard, its driver or a
+ * fit member of its crew. Undefined with fatigue off.
+ */
+export function unitCrewFatigue(
+  { campaign, crew }: IBattleFatigueSource,
+  unit: Pick<IRosterUnitProjection, 'crewIds'> | undefined,
+  driver: ICampaignRosterEntry | undefined,
+  entries: readonly ICampaignRosterEntry[],
+  crewSlots: number | undefined,
+): ICrewFatigue | undefined {
+  return mostTired(
+    [driver, ...fightingCrew(unit, entries)].map((entry) =>
+      battleCrewFatigue(
+        campaign,
+        entry,
+        crew.find(({ id }) => id === entry?.pilotId) ?? null,
+        crewSlots,
+      ),
+    ),
+  );
+}
+
+/**
  * The prepared battle units, each roster-linked player unit in its recorded
  * condition. Opponents are made for one mission and the campaign keeps no
  * record of them. Heat is not carried: machines cool between missions. With
@@ -146,6 +172,7 @@ export function withCampaignConditions(
   unitCombatStates: Readonly<Record<string, IUnitCombatState>> | undefined,
   pilots: readonly ICampaignRosterEntry[],
   fatigue?: IBattleFatigueSource,
+  units: readonly IRosterUnitProjection[] = [],
 ): IGameUnit[] {
   const designs = [...prepared.playerAdapted, ...prepared.opponentAdapted];
   return prepared.gameUnits.map((unit) => {
@@ -160,10 +187,11 @@ export function withCampaignConditions(
     const design = designs.find(({ id }) => id === unit.id);
     const crewFatigue =
       fatigue &&
-      battleCrewFatigue(
-        fatigue.campaign,
+      unitCrewFatigue(
+        fatigue,
+        units.find(({ unitId }) => unitId === linked?.rosterUnitId),
         pilot,
-        fatigue.crew.find(({ id }) => id === pilot?.pilotId) ?? null,
+        pilots,
         design?.crewSlots,
       );
     const tired = crewFatigue ? { ...unit, crewFatigue } : unit;

@@ -454,7 +454,7 @@ test('committed ci-durations.json preserves file-level data weights', () => {
   );
 });
 
-for (const count of [4, 6, 8])
+for (const count of [3, 4, 6, 8])
   test(`${count} PR shards partition the census and balance across per-test suites`, () => {
     for (const { tests, timing } of [
       seededPrCensus(),
@@ -898,7 +898,7 @@ test('test.fail() rows record their expected failure; census-skipped rows weigh 
     /No first-attempt/,
   );
   // A test the census lists as skipped and the seed cannot time weighs 0 and
-  // is not unknown; an unweighted runnable test still takes the largest.
+  // is not unknown; an unweighted runnable test takes the average.
   const tests = [
     ['a.spec.ts', 'passed'],
     ['b.spec.ts', 'skipped'],
@@ -917,6 +917,27 @@ test('test.fail() rows record their expected failure; census-skipped rows weigh 
   assert.deepEqual(
     plan.shards.map(({ milliseconds }) => milliseconds),
     [5000, 5000, 0],
+  );
+});
+
+test('one slow test does not make every new test heavy', () => {
+  const tests = ['new-1', 'new-2', 'new-3', 'quick', 'slow'].map((name) => {
+    const row = { file: `${name}.spec.ts`, titles: [], project: 'chromium' };
+    return { ...row, key: testDescription(row) };
+  });
+  const plan = planSuiteShards(
+    tests,
+    {
+      version: 1,
+      milliseconds: { [tests[3].key]: 2000, [tests[4].key]: 100_000 },
+    },
+    2,
+    nightlySuites(tests),
+  );
+  assert.equal(plan.unknown, 3);
+  assert.equal(
+    plan.shards.reduce((sum, { milliseconds }) => sum + milliseconds, 0),
+    102_000 + 3 * 51_000,
   );
 });
 
@@ -947,7 +968,7 @@ test('the plan names its unweighted tests and warns about them, skipped rows exc
   assert.equal(plan.unknown, 2);
   assert.equal(
     unknownWeightWarning(plan, 'w.json'),
-    '::warning title=Unknown E2E weights::2 tests have no weight in w.json and weigh the largest recorded one:' +
+    '::warning title=Unknown E2E weights::2 tests have no weight in w.json and weigh the average recorded one:' +
       '%0A[chromium] › b.spec.ts › 100%25 case%0A[chromium] › d.spec.ts › 100%25 case',
   );
   // A long list names the first `limit` keys and counts the rest.
@@ -967,7 +988,7 @@ test('the plan names its unweighted tests and warns about them, skipped rows exc
   );
   assert.equal(
     unknownWeightWarning(one, 'w.json'),
-    '::warning title=Unknown E2E weights::1 test has no weight in w.json and weighs the largest recorded one:' +
+    '::warning title=Unknown E2E weights::1 test has no weight in w.json and weighs the average recorded one:' +
       '%0A[chromium] › b.spec.ts › 100%25 case',
   );
   // Fully weighed (the skipped row needs no weight): no warning.

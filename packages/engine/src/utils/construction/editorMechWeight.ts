@@ -10,6 +10,7 @@ import { calculateEngineWeight } from './engineCalculations';
 import { JumpJetType } from './movementCalculations';
 import {
   getRetainedEquipmentWeightBreakdown,
+  installedJumpJetLocations,
   type RetainedEquipmentWeightBreakdown,
 } from './retainedEquipmentWeight';
 
@@ -81,6 +82,14 @@ export function resolveEditorInstallationBreakdown(
       heatSinkType: selections.heatSinkType,
       totalHeatSinks: selections.heatSinkCount,
       jumpMP: jets.count,
+      ...(selections.frankenStructure && jets.count
+        ? {
+            jumpJetLocations: installedJumpJetLocations(
+              selections.equipment ?? [],
+              context?.sourceOnlySlots,
+            ),
+          }
+        : {}),
       ...(jets.count && jets.type !== JumpJetType.STANDARD
         ? { jumpJetType: jets.type }
         : {}),

@@ -74,7 +74,7 @@ export function getPersonMonthlySalaryWithRank(
  * Profit shares one person holds: 1, plus 1 for a founder, plus experience
  * above Regular (Green takes one away), plus one for each named officer rank
  * from the officer cut up to theirs. Only those still serving hold any; the
- * missing and bondsmen do not. Without sharesForAll only those with a 'Mech
+ * missing, those on leave and bondsmen do not. Without sharesForAll only those with a 'Mech
  * pilot job hold any, officer or not. MekHQ `Person.java:9314` (e7adc2c),
  * without its share for bringing a machine of one's own.
  */
@@ -84,7 +84,11 @@ export function getNumShares(
   rankSystem: IRankSystem,
   sharesForAll: boolean = true,
 ): number {
-  if (!isRosterPilotPaid(entry) || entry.status === CampaignPilotStatus.MIA) {
+  if (
+    !isRosterPilotPaid(entry) ||
+    entry.status === CampaignPilotStatus.MIA ||
+    entry.status === CampaignPilotStatus.OnLeave
+  ) {
     return 0;
   }
   // Person.java:9317, hasRole(MEKWARRIOR): the first or the second job.

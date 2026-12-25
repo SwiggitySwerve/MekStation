@@ -203,7 +203,10 @@ export function canTripPhysical(
     tacOpsTripAttackEnabled: tripAttackEnabled(input),
     attackerIsMek: !explicitNonMekUnitType(input.attackerUnitType),
     targetIsMek: tripTargetIsMek(input),
-    attackerAlreadyGrappled: input.attackerAlreadyGrappled,
+    // TripAttackAction.java:96-98
+    attackerAlreadyGrappled:
+      input.attackerAlreadyGrappled === true ||
+      input.attackerGrappledTargetId !== undefined,
     targetIsFriendly: input.targetIsFriendly,
     // TripAttackAction.java:114
     attackerIsAirborneVTOLorWIGE:

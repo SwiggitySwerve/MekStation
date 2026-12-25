@@ -2,12 +2,15 @@ import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
 import { Badge, Button, IconButton, Notice, Select } from '@/components/ui';
 import { SavedDesignPicker } from '@/components/units/SavedDesignPicker';
+import { CREW_TRADES } from '@/lib/campaign/personnel/tradeTraining';
 import { WIZARD_REPRESENTATIVE_UNITS } from '@/lib/campaign/wizard/representativeUnits';
 import { CANONICAL_LIBRARY_SOURCE_VERSION } from '@/lib/game-plugin/mekstationGamePlugin';
 import { listCampaignRosterDesigns } from '@/services/units/listCampaignRosterDesigns';
+import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 
 import type { RosterStepProps } from './CreateCampaignPage.types';
 
+import { CatalogSection } from './CreateCampaignPage.CatalogSection';
 import { getAssignedUnitIdForPilot } from './CreateCampaignPage.utils';
 
 /** Test id kept stable for e2e helpers: `add-unit-light-mech`, etc. */
@@ -24,6 +27,7 @@ export function RosterStep({
   onAddPilot,
   onRemovePilot,
   onAssignPilot,
+  onSelectTrade,
   loadSavedDesignIndex = listCampaignRosterDesigns,
   enrollmentRefusal = null,
 }: RosterStepProps): React.ReactElement {
@@ -88,7 +92,8 @@ export function RosterStep({
           </ul>
         ) : (
           <p className="border-border-theme text-text-theme-secondary rounded-lg border border-dashed px-3 py-4 text-center text-sm">
-            No units yet. Add a stock template or a saved design below.
+            No units yet. Add a stock template, a catalog unit or a saved design
+            below.
           </p>
         )}
 
@@ -137,6 +142,8 @@ export function RosterStep({
           ))}
         </ul>
 
+        <CatalogSection onAdd={onAddTemplateUnit} />
+
         <SavedDesignPicker
           loadSavedDesignIndex={loadSavedDesignIndex}
           onAdd={(name, tonnage, unitRef, sourceVersion) =>
@@ -183,11 +190,32 @@ export function RosterStep({
                     )
                   }
                   actions={
-                    <IconButton
-                      icon="trash"
-                      label={`Remove ${pilot.name} from roster`}
-                      onClick={() => onRemovePilot(pilot.id)}
-                    />
+                    <>
+                      {!assignedUnitId && (
+                        <div className="w-52">
+                          <Select
+                            variant="compact"
+                            aria-label={`Trade of ${pilot.name}`}
+                            value={pilot.trade ?? CampaignPersonnelRole.PILOT}
+                            onChange={(event) => {
+                              const trade = CREW_TRADES.find(
+                                (one) => one === event.target.value,
+                              );
+                              if (trade) onSelectTrade(pilot.id, trade);
+                            }}
+                            options={CREW_TRADES.map((trade) => ({
+                              value: trade,
+                              label: trade,
+                            }))}
+                          />
+                        </div>
+                      )}
+                      <IconButton
+                        icon="trash"
+                        label={`Remove ${pilot.name} from roster`}
+                        onClick={() => onRemovePilot(pilot.id)}
+                      />
+                    </>
                   }
                 />
               );

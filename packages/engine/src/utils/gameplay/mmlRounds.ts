@@ -11,7 +11,7 @@ import type { IWeaponFiringModes } from '@/types/gameplay/CombatWeaponTypes';
 import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 
 import { findAvailableAmmoBin } from './ammoTracking/state';
-import { impLoad } from './damage/improvedMagneticPulse';
+import { atmLoad } from './clusterWeapons/atmRounds';
 import { iNarcLoadedStatus } from './designatorMarkers';
 import { weaponRangeProfile } from './range';
 import { weaponTypeText } from './weaponTypeText';
@@ -135,7 +135,7 @@ export function mmlFiringModes(weapon: {
 
 /**
  * The weapon as this shot fires it, with the missiles it is loaded with: an
- * MML's long-range ones, or an improved ATM's Improved Magnetic Pulse.
+ * MML's long-range ones, or the round of an ATM.
  */
 export function loadedWeapon<
   T extends {
@@ -150,8 +150,8 @@ export function loadedWeapon<
     readonly firingModes?: unknown;
   },
 >(weapon: T, mode: WeaponFireMode | undefined, ammoState?: AmmoState): T {
-  const pulse = impLoad(weapon, ammoState);
-  if (pulse) return { ...weapon, ...pulse };
+  const atm = atmLoad(weapon, ammoState);
+  if (atm) return { ...weapon, ...atm };
   const rack = longRangeRack(weapon, mode, ammoState);
   if (rack === undefined) return weapon;
   return {
@@ -168,9 +168,9 @@ export function loadedStatus(
   weapon: IWeaponStatus,
   ammoState: AmmoState,
 ): IWeaponStatus {
-  const pulse = impLoad(weapon, ammoState);
-  if (pulse) {
-    const { damage, ...ranges } = pulse;
+  const atm = atmLoad(weapon, ammoState);
+  if (atm) {
+    const { damage, ...ranges } = atm;
     return { ...weapon, damage, ranges: weaponRangeProfile(ranges) };
   }
   const rack = longRangeRack(weapon, weapon.mode, ammoState);

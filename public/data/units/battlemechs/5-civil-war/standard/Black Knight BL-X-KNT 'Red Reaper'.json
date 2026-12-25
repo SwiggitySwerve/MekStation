@@ -74,6 +74,16 @@
     {
       "id": "medium-x-pulse-laser",
       "location": "RIGHT_TORSO"
+    },
+    {
+      "id": "largevibroblade",
+      "location": "LEFT_ARM",
+      "slots": [7, 8, 9, 10]
+    },
+    {
+      "id": "largeshield",
+      "location": "RIGHT_ARM",
+      "slots": [4, 5, 6, 7, 8, 9, 10]
     }
   ],
   "criticalSlots": {

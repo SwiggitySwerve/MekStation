@@ -7,6 +7,36 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { RosterStep } from '../CreateCampaignPage.RosterStep';
 
+const CATALOG: Record<string, readonly object[]> = {
+  infantry: [
+    {
+      id: 'foot-rifle',
+      family: 'infantry',
+      chassis: 'Foot Platoon',
+      variant: 'Rifle',
+      name: 'Foot Platoon Rifle',
+      tonnage: 0,
+    },
+  ],
+  battlearmor: [
+    {
+      id: 'elemental-sqd5',
+      family: 'battlearmor',
+      chassis: 'Elemental',
+      variant: '(Sqd5)',
+      name: 'Elemental (Sqd5)',
+      tonnage: 5,
+    },
+  ],
+};
+jest.mock('@/services/units/CanonicalUnitService', () => ({
+  getCanonicalUnitService: () => ({
+    getIndex: async (options?: { family: string }) =>
+      CATALOG[options?.family ?? 'battlemechs'] ?? [],
+    getById: async () => null,
+  }),
+}));
+
 jest.mock('@/services/units/listCampaignSavedDesigns', () => ({
   listCampaignSavedDesigns: jest.fn(),
 }));
@@ -54,6 +84,7 @@ describe('CreateCampaignPage RosterStep', () => {
         onAddPilot={noop}
         onRemovePilot={noop}
         onAssignPilot={noop}
+        onSelectTrade={noop}
       />,
     );
 
@@ -103,6 +134,7 @@ describe('CreateCampaignPage RosterStep', () => {
         onAddPilot={noop}
         onRemovePilot={noop}
         onAssignPilot={noop}
+        onSelectTrade={noop}
       />,
     );
 
@@ -133,6 +165,7 @@ describe('CreateCampaignPage RosterStep', () => {
         onAddPilot={noop}
         onRemovePilot={noop}
         onAssignPilot={noop}
+        onSelectTrade={noop}
         loadSavedDesignIndex={async () => []}
       />,
     );
@@ -175,7 +208,63 @@ describe('CreateCampaignPage RosterStep', () => {
         1,
       );
     }
-    await screen.findByRole('status');
+    await screen.findByText('No saved designs');
+  });
+
+  it('searches the catalog and adds published platoons and squads', async () => {
+    const onAddTemplateUnit = jest.fn();
+    render(
+      <RosterStep
+        selectedUnits={[]}
+        selectedPilots={[]}
+        pilotAssignments={{}}
+        onAddTemplateUnit={onAddTemplateUnit}
+        onRemoveUnit={noop}
+        onAddPilot={noop}
+        onRemovePilot={noop}
+        onAssignPilot={noop}
+        onSelectTrade={noop}
+        loadSavedDesignIndex={async () => []}
+      />,
+    );
+    const family = screen.getByRole('combobox', {
+      name: 'Unit family for Campaign Roster',
+    });
+
+    for (const [value, search, unit] of [
+      ['infantry', 'foot', 'Foot Platoon Rifle'],
+      ['battlearmor', 'elem', 'Elemental (Sqd5)'],
+    ] as const) {
+      fireEvent.change(family, { target: { value } });
+      fireEvent.change(screen.getByTestId('player-search-input'), {
+        target: { value: search },
+      });
+      const add = await screen.findByRole('button', { name: `Add ${unit}` });
+      // A second press adds another copy.
+      fireEvent.click(add);
+      fireEvent.click(add);
+    }
+
+    const platoon = [
+      'Foot Platoon Rifle',
+      0,
+      'infantry:foot-rifle',
+      'canonical',
+      1,
+    ];
+    const squad = [
+      'Elemental (Sqd5)',
+      5,
+      'battlearmor:elemental-sqd5',
+      'canonical',
+      1,
+    ];
+    expect(onAddTemplateUnit.mock.calls).toEqual([
+      platoon,
+      platoon,
+      squad,
+      squad,
+    ]);
   });
 
   it('loads saved designs with custom source, status, retry, and named groups', async () => {
@@ -191,6 +280,7 @@ describe('CreateCampaignPage RosterStep', () => {
         onAddPilot={noop}
         onRemovePilot={noop}
         onAssignPilot={noop}
+        onSelectTrade={noop}
         loadSavedDesignIndex={async () => {
           if (fail) throw new Error('unavailable');
           const mech = UnitType.BATTLEMECH;
@@ -235,5 +325,31 @@ describe('CreateCampaignPage RosterStep', () => {
     );
     expect(screen.getByText('Stock Templates')).toBeTruthy();
     expect(screen.getByText('1 saved design unavailable')).toBeTruthy();
+  });
+
+  it('asks only a reserve for a trade', () => {
+    const onSelectTrade = jest.fn();
+    render(
+      <RosterStep
+        selectedUnits={[{ id: 'mech', name: 'Locust LCT-1V', tonnage: 20 }]}
+        selectedPilots={[
+          { id: 'crew', name: 'MechWarrior 1' },
+          { id: 'reserve', name: 'MechWarrior 2' },
+        ]}
+        pilotAssignments={{ mech: 'crew' }}
+        onAddTemplateUnit={noop}
+        onRemoveUnit={noop}
+        onAddPilot={noop}
+        onRemovePilot={noop}
+        onAssignPilot={noop}
+        onSelectTrade={onSelectTrade}
+        loadSavedDesignIndex={() => Promise.resolve([])}
+      />,
+    );
+    expect(screen.queryByLabelText('Trade of MechWarrior 1')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Trade of MechWarrior 2'), {
+      target: { value: 'Vehicle Driver' },
+    });
+    expect(onSelectTrade).toHaveBeenCalledWith('reserve', 'Vehicle Driver');
   });
 });

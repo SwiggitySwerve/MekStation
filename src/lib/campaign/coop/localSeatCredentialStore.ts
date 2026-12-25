@@ -342,6 +342,18 @@ export function readCoopCredentialStatus(
   });
 }
 
+let announceReplaced: (matchId: string) => void = () => undefined;
+
+/**
+ * `listener` is told each match whose bearer is replaced here. The host session
+ * handover registers itself; it imports this module, so not the other way round.
+ */
+export function onCoopCredentialReplaced(
+  listener: (matchId: string) => void,
+): void {
+  announceReplaced = listener;
+}
+
 /** Recheck the match's public binding after minting before replacing its bearer. */
 export function replaceCoopCredential(
   expected: ICoopCredentialBinding,
@@ -373,4 +385,5 @@ export function replaceCoopCredential(
       displayName: minted.displayName,
     });
   });
+  announceReplaced(expected.matchId);
 }

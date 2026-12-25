@@ -247,7 +247,7 @@ export function recordDurations(reports, sourceRunIds, suites = CI_SUITES) {
     for (const test of collectTests(report)) {
       suiteFor(test, suites);
       // A test.fail() row that fails as expected ran in full: its time is a
-      // real weight, or the planner would give it the largest one.
+      // real weight, or the planner would only guess it.
       const passed = test.results.filter(
         ({ status, retry, duration }) =>
           (status === 'passed' ||
@@ -302,7 +302,9 @@ export function planSuiteShards(tests, timing, shardCount, suites) {
   const observed = Object.values(timing.milliseconds);
   if (!observed.length || observed.some((n) => !Number.isFinite(n) || n <= 0))
     throw new Error('Invalid E2E durations');
-  const fallback = Math.max(...observed);
+  // A new test most likely takes about as long as the others. The longest
+  // time would let a few new tests decide the whole split.
+  const fallback = observed.reduce((sum, n) => sum + n, 0) / observed.length;
   const fileCounts = new Map();
   for (const test of tests)
     fileCounts.set(test.file, (fileCounts.get(test.file) ?? 0) + 1);
@@ -335,7 +337,7 @@ export function planSuiteShards(tests, timing, shardCount, suites) {
         ? timing.milliseconds[test.key]
         : fileWeight / fileCounts.get(test.file);
     // The census lists test.skip/test.fixme rows as skipped. They never run,
-    // so they weigh nothing instead of the largest recorded weight.
+    // so they weigh nothing instead of the average recorded weight.
     if (rawDuration === undefined && test.expectedStatus === 'skipped')
       rawDuration = 0;
     if (rawDuration === undefined) unknownKeys.push(test.key);
@@ -395,7 +397,7 @@ export function unknownWeightWarning(plan, source, limit = 20) {
   const lines = shown.map((line) => line.replaceAll('%', '%25'));
   const count = keys.length === 1 ? '1 test has' : `${keys.length} tests have`;
   const weigh = keys.length === 1 ? 'weighs' : 'weigh';
-  return `::warning title=Unknown E2E weights::${count} no weight in ${source} and ${weigh} the largest recorded one:%0A${lines.join('%0A')}`;
+  return `::warning title=Unknown E2E weights::${count} no weight in ${source} and ${weigh} the average recorded one:%0A${lines.join('%0A')}`;
 }
 
 export function assertSameTests(expected, observed) {

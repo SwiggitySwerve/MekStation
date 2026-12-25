@@ -6,6 +6,7 @@ import { campaignDay } from '@/lib/campaign/contracts/contractBattles';
 import { DayReport } from '@/lib/campaign/dayAdvancement';
 import { battlesLostUnseen, openBattleIds } from '@/lib/campaign/dayWarnings';
 import { standingChangesHousingCost } from '@/lib/campaign/factionStanding/housingStanding';
+import { turnoverNeedsStarMap } from '@/lib/campaign/homeFaction';
 import { refreshesContractMarket } from '@/lib/campaign/processors/marketProcessors';
 import { loadPilotVaultFor } from '@/lib/campaign/processors/pilotVaultReadiness';
 import { loadWreckDesigns } from '@/lib/campaign/salvage/wreckDesigns';
@@ -140,8 +141,10 @@ function advanceOneDay(
   }
   if (
     (campaign.options.planetAffectsParts ||
+      campaign.options.usePlanetaryCostReductions ||
       standingChangesHousingCost(campaign) ||
       mayOfferContractBattle(campaign) ||
+      turnoverNeedsStarMap(campaign) ||
       refreshesContractMarket(campaign, campaign.currentDate)) &&
     !isStarMapLoaded()
   ) {

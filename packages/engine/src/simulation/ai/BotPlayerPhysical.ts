@@ -1,6 +1,4 @@
 import {
-  calculateChargeDamageToTarget,
-  calculateDFADamageToTarget,
   calculatePhysicalDamage,
   type IPhysicalAttackInput,
   isZweihanderPhysicalAttackType,
@@ -9,6 +7,7 @@ import {
   SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES,
 } from '@/utils/gameplay/physicalAttacks';
 import { isMovementAttack } from '@/utils/gameplay/physicalAttacks/chargeAndFire';
+import { netPhysicalDamage } from '@/utils/gameplay/physicalAttacks/physicalDamage';
 import { hasSPA } from '@/utils/gameplay/spaModifiers/canonicalize';
 import { getProbability } from '@/utils/gameplay/toHit';
 import { itemAt } from '@/utils/indexed';
@@ -102,34 +101,39 @@ export function openAttacks(
 }
 
 /**
- * `choice.toHitFor`, refusing a charge or a jump attack that is expected to do
- * no more damage than the volley the attacker would give up for it: the best
- * volley it has against one of `targets`.
+ * `choice.toHitFor`, refusing a charge or a jump attack whose damage to the
+ * target less its damage to the attacker, times the chance to hit, is not more
+ * than the volley given up for it: the best one against one of `targets`, or
+ * nothing when no shooting is still ahead. MegaMek's bot scores neither attack
+ * (PhysicalCalculator.java:78-81).
  */
 export function weighedAgainstShooting(
   attacker: IAIUnitState,
   targets: readonly IAIUnitState[],
-  { shootingStillAhead, toHitFor }: IPhysicalAttackChoice,
+  choice: IPhysicalAttackChoice,
   attackerTonnage: number,
 ): IPhysicalAttackChoice['toHitFor'] {
-  if (!shootingStillAhead || !toHitFor) return toHitFor;
-  const shooter = { ...attacker, weapons: shootingStillAhead };
+  const { shootingStillAhead, toHitFor } = choice;
+  if (!toHitFor) return toHitFor;
+  const shooter = { ...attacker, weapons: shootingStillAhead ?? [] };
   const volley = Math.max(
     0,
-    ...targets.map((target) => expectedDamage(shooter, target)),
+    ...(shootingStillAhead
+      ? targets.map((target) => expectedDamage(shooter, target))
+      : []),
   );
   return (targetId, order) => {
     const toHit = toHitFor(targetId, order);
     if (toHit === null || !isMovementAttack(order.attackType)) return toHit;
-    // The two damage rules read only the weight and the distance run.
-    const input = {
+    // The two damage rules read the weights, the distance run and the quirks.
+    const damage = netPhysicalDamage({
+      attackType: order.attackType,
       attackerTonnage,
+      targetTonnage: choice.targetTonnages?.get(targetId),
       hexesMoved: attacker.hexesMoved,
-    } as IPhysicalAttackInput;
-    const damage =
-      order.attackType === 'dfa'
-        ? calculateDFADamageToTarget(input)
-        : calculateChargeDamageToTarget(input);
+      unitQuirks: choice.attackerQuirks,
+      attackerCriticalSlots: choice.criticalSlots,
+    } as IPhysicalAttackInput);
     return damage * getProbability(toHit) > volley ? toHit : null;
   };
 }

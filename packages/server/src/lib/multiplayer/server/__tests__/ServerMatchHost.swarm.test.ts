@@ -249,7 +249,7 @@ it.each([
       }
     };
     const order = async (attackType: 'swarm' | 'stop-swarm'): Promise<void> => {
-      // The Atlas passes if the melee turns give it the first order.
+      // The Atlas passes if the turns give it the first order.
       if (getActivePhaseUnitId(session()) === 'atlas') {
         await send(GUEST, passActivationIntent(GUEST, 'atlas'));
       }
@@ -326,7 +326,7 @@ it.each([
         }
       }
     }
-    await advanceTo(GamePhase.PhysicalAttack);
+    await advanceTo(GamePhase.WeaponAttack);
     expect(session().currentState.units.squad.position).toEqual(
       session().currentState.units.atlas.position,
     );
@@ -384,7 +384,7 @@ it.each([
           ({ type }) => type === GameEventType.MovementInvalid,
         ),
       ).toBe(true);
-      await advanceTo(GamePhase.PhysicalAttack);
+      await advanceTo(GamePhase.WeaponAttack);
     }
     await order('swarm');
     await advanceTo(GamePhase.Heat);
@@ -417,6 +417,7 @@ it.each([
       await host.closeMatch();
       return;
     }
+    await advanceTo(GamePhase.WeaponAttack);
     await order('stop-swarm');
     await advanceTo(GamePhase.Heat);
     for (const { currentState } of mirrors()) {

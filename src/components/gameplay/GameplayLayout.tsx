@@ -29,6 +29,10 @@ import {
   GameSide,
   type MovementType,
 } from '@/types/gameplay';
+import {
+  declaredAttacksForTurn,
+  declaredWeaponIdsForTurn,
+} from '@/utils/gameplay/attackLegality';
 import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement';
 import { standUpTryHeat } from '@/utils/gameplay/movement/declaredHeat';
 import { filterEventsForMovementAnimations } from '@/utils/gameplay/movement/eventLogSync';
@@ -264,10 +268,20 @@ export function GameplayLayout({
     () => deriveValidPhysicalTargetIds(physicalAttackOptionsByTargetId),
     [physicalAttackOptionsByTargetId],
   );
-  const firingWeapons = useMemo(
-    () => liveFiringWeapons(unitWeapons, currentState.units),
-    [unitWeapons, currentState.units],
-  );
+  const firingWeapons = useMemo(() => {
+    const live = liveFiringWeapons(unitWeapons, currentState.units);
+    if (currentState.phase !== GamePhase.WeaponAttack || !actingUnitId)
+      return live;
+    // Weapons already spent on a hex are no choice for the next target.
+    const spent = declaredWeaponIdsForTurn(session, actingUnitId);
+    if (!spent.length) return live;
+    return {
+      ...live,
+      [actingUnitId]: (live[actingUnitId] ?? []).filter(
+        ({ id }) => !spent.includes(id),
+      ),
+    };
+  }, [unitWeapons, currentState, session, actingUnitId]);
   // Attack Intent Composer map bindings (attack-phase-intent-composer,
   // phase 3): while the composer owns the weapon-attack phase, the primary
   // ring binds to the composed volley's FIRST-assigned target and every
@@ -639,12 +653,17 @@ export function GameplayLayout({
     () => setPendingMode(null),
     [movementActor, session.id, currentState.turn],
   );
+  // Only the composer's own envelope; it holds still while the pointer moves.
+  const composerReach = intentComposer?.composerActive
+    ? movementRange
+    : undefined;
   const composerDockContext = useMemo<IMovementComposerContext>(
     () => ({
       active: Boolean(
         intentComposer?.composerActive && actionContext.activeUnitId,
       ),
       budgetOptions: intentComposer?.budgetOptions,
+      reach: composerReach,
       finalFacing: intentComposer?.finalFacing,
       choice: [pendingMode, setPendingMode],
       capability: selectedMovementCapability,
@@ -660,6 +679,7 @@ export function GameplayLayout({
     [
       intentComposer?.composerActive,
       intentComposer?.budgetOptions,
+      composerReach,
       intentComposer?.finalFacing,
       pendingMode,
       selectedMovementCapability,
@@ -704,11 +724,16 @@ export function GameplayLayout({
           standUpTryHeat(
             session.events.filter(({ turn }) => turn === currentState.turn),
             unit.id,
-          )
+          ) +
+          [...declaredAttacksForTurn(session, unit.id)]
+            .flatMap(({ weaponAttacks }) => weaponAttacks ?? [])
+            .reduce((sum, shot) => sum + shot.heat, 0)
         : 0,
       viewerTokens: tokens,
+      antiMekOptionsByTargetId: physicalAttackOptionsByTargetId,
     };
   }, [
+    physicalAttackOptionsByTargetId,
     actionContext.activeUnitId,
     currentState.phase,
     currentState.turn,

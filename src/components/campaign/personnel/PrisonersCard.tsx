@@ -85,6 +85,8 @@ export function PrisonersCard({
             (Base {capacity.base}, Soldiers {capacity.soldiers} × 5, Battle
             Armor {capacity.battleArmour} × 20, Security Forces +
             {capacity.securityPercent}%, at {capacity.percent}%)
+            {capacity.rented > 0 &&
+              `, including ${capacity.rented} from rented guards`}
           </>
         )
       }

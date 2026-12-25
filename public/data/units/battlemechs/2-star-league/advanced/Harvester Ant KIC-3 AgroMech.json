@@ -50,7 +50,18 @@
     "walk": 3,
     "jump": 0
   },
-  "equipment": [],
+  "equipment": [
+    {
+      "id": "combine",
+      "location": "LEFT_TORSO",
+      "slots": [0, 1, 2, 3]
+    },
+    {
+      "id": "combine",
+      "location": "RIGHT_TORSO",
+      "slots": [0, 1, 2, 3]
+    }
+  ],
   "criticalSlots": {
     "FRONT_LEFT_LEG": [
       "Hip",

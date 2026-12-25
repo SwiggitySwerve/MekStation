@@ -4,6 +4,7 @@ import type {
   PhysicalAttackType,
 } from './types';
 
+import { calculateClubToHit, calculateFindClubToHit } from './clubs';
 import { calculateGasAttackToHit } from './gasAttack';
 import { calculateLegAttackToHit } from './legAttack';
 import {
@@ -50,6 +51,8 @@ const PHYSICAL_TO_HIT_RESOLVERS = {
   'pheromone-gas': calculateGasAttackToHit,
   swarm: calculateSwarmAttackToHit,
   'stop-swarm': calculateStopSwarmToHit,
+  'find-club': calculateFindClubToHit,
+  club: calculateClubToHit,
   hatchet: calculateMeleeWeaponToHit,
   sword: calculateMeleeWeaponToHit,
   mace: calculateMeleeWeaponToHit,

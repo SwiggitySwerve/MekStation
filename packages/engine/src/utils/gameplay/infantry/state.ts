@@ -56,6 +56,8 @@ export interface IInfantryCombatState {
   readonly damageDivisor: number;
   /** Space suits, which keep gas out. */
   readonly sealedSuits?: boolean;
+  /** Carries demolition charges to lay in buildings. */
+  readonly demolitionCharges?: true;
   /** A pheromone cloud took it: +1 to its fire for the rest of the battle. */
   readonly pheromoneImpaired?: boolean;
   /** Armor kit (affects Flak ballistic reduction). */
@@ -82,6 +84,8 @@ export interface IInfantryCombatState {
   readonly mountSizeToHit?: number;
   /** Set at the start for a platoon that may never attack legs. */
   readonly cannotLegAttack?: true;
+  /** Set at the start for a platoon barred from swarming: very large beasts. */
+  readonly cannotSwarm?: true;
   readonly mountainTroops?: true;
   readonly motion?: 'umu';
   /** The platoon's damage per trooper; without it the platoon cannot swarm. */
@@ -119,6 +123,7 @@ interface ICreateInfantryCombatStateParams {
   readonly fieldGunCrew?: number;
   readonly fieldGunAmmo?: number;
   readonly cannotLegAttack?: true;
+  readonly cannotSwarm?: true;
   readonly mountainTroops?: true;
   readonly motion?: 'umu';
   readonly damagePerTrooper?: number;
@@ -149,6 +154,7 @@ export function createInfantryCombatState(
     fieldGunAmmo,
     hasAntiMechTraining: params.hasAntiMechTraining,
     ...(params.cannotLegAttack && { cannotLegAttack: true }),
+    ...(params.cannotSwarm && { cannotSwarm: true }),
     ...(params.mountainTroops && { mountainTroops: true }),
     ...(params.motion && { motion: params.motion }),
     ...(params.damagePerTrooper !== undefined && {
@@ -182,13 +188,18 @@ export function createInfantryCombatStateFromUnit(
     armorKit: unit.armorKit,
     hasAntiMechTraining: unit.hasAntiMechTraining,
     cannotLegAttack: unit.canLegAttack ? undefined : true,
+    cannotSwarm: unit.cannotSwarm,
     mountainTroops: unit.isMountainTroops ? true : undefined,
     motion: unit.motionType === SquadMotionType.UMU ? 'umu' : undefined,
     damagePerTrooper: unit.damagePerTrooper,
     fieldGunCrew: crew,
     fieldGunAmmo: ammo,
   });
-  return unit.sealedSuits ? { ...created, sealedSuits: true } : created;
+  return {
+    ...created,
+    ...(unit.sealedSuits && { sealedSuits: true }),
+    ...(unit.demolitionCharges && { demolitionCharges: true }),
+  };
 }
 
 // ============================================================================

@@ -194,6 +194,7 @@
   "mulId": 3445,
   "role": "Striker",
   "source": "TR:3055U",
+  "clanName": "Incubus",
   "weaponQuirks": {
     "RA:4:CLATM6": ["jettison_capable"]
   }

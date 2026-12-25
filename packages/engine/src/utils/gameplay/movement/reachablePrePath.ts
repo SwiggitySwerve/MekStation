@@ -10,7 +10,7 @@ import type {
 import { MovementType } from '@/types/gameplay';
 import { isInBounds } from '@/utils/gameplay/hexGrid';
 import { hexEquals } from '@/utils/gameplay/hexMath';
-import { representedUnitImmobileReason } from '@/utils/gameplay/unitImmobility';
+import { representedUnitMoveRefusal } from '@/utils/gameplay/unitImmobility';
 
 import type { IPendingAltitudeControlMovementCost } from './altitudeControlAccounting';
 import type { IMovementCostContext } from './calculations';
@@ -87,7 +87,7 @@ function deriveImmobileOrRuntimeBlockedRangeHex(
   input: IPrePathBlockedRangeHexInput,
 ): IMovementRangeHex | null {
   const immobileReason =
-    representedUnitImmobileReason(input.unit) ??
+    representedUnitMoveRefusal(input.unit) ??
     clearingJamMoveRefusal(input.unit, input.mpType) ??
     (isStuckMovementBlocked(input.unit, input.mpType)
       ? 'Unit is stuck'
