@@ -10,6 +10,7 @@ import { SettingsService } from '../services/local/SettingsService';
 import { IDesktopAppConfig } from './main.config';
 import { pendingPageData, restartApp, undoImport } from './main.import';
 import { MATCHES_DIR, prepareMatchStorage } from './main.matchStorage';
+import { adoptOlderReplays } from './main.replayStorage';
 import {
   getEmbeddedServer,
   isEmbeddedServerReady,
@@ -351,6 +352,9 @@ function packagedServer(
   return {
     waitUntilReady: async (timeoutMs) => {
       await fs.mkdir(dataDir, { recursive: true });
+      // Once per app run, before the first server start, like the matches.
+      replaysAdopted ??= adoptOlderReplays(userDataPath, serverCwd);
+      await replaysAdopted;
       const server = getEmbeddedServer({
         cwd: serverCwd,
         env: {
@@ -364,6 +368,7 @@ function packagedServer(
             // Earlier versions saved matches inside the install folder.
             path.join(serverCwd, 'data'),
           ),
+          REPLAY_LIBRARY_ROOT: userDataPath,
         },
         serverPath: path.join(serverCwd, 'server.js'),
       });
@@ -372,6 +377,7 @@ function packagedServer(
   };
 }
 
+let replaysAdopted: Promise<void> | null = null;
 let matchDatabase: Promise<string> | null = null;
 
 /**
