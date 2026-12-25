@@ -32,6 +32,7 @@ import {
 import {
   EncounterDetailLoadingState,
   EncounterDetailNotFoundState,
+  EncounterLoadError,
 } from '@/pages-modules/gameplay/encounters/EncounterDetailPage.sections';
 import {
   PilotsNotLoadedNotice,
@@ -202,6 +203,15 @@ export default function EncounterDetailPage(): React.ReactElement {
   }
 
   if (!encounter) {
+    if (error)
+      return (
+        <EncounterLoadError
+          message={error}
+          onRetry={() =>
+            void loadEncounters().then(() => validateEncounter(encounterId))
+          }
+        />
+      );
     return <EncounterDetailNotFoundState />;
   }
 

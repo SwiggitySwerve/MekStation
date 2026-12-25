@@ -35,6 +35,9 @@ import {
 const REFUSAL_LINE =
   'bg-tactical-surface/90 text-tactical-text mt-1 block w-max max-w-60 rounded-md px-2 py-0.5 text-xs';
 
+/** Every game master order ends with it; a phone has no room for ten of them. */
+const GM_SUFFIX = ' (GM)';
+
 export type CommandButtonVariant = 'order' | 'advance' | 'risky';
 
 interface CommandButtonProps {
@@ -132,6 +135,11 @@ export function CommandButton({
           <AppIcon name={icon} className="size-5" />
         ) : leading ? (
           <span data-order-words>{command.label}</span>
+        ) : command.category === 'gm' ? (
+          <span>
+            {command.label.replace(GM_SUFFIX, '')}
+            <span className="max-sm:hidden">{GM_SUFFIX}</span>
+          </span>
         ) : (
           command.label
         )}

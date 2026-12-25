@@ -185,7 +185,7 @@ export function GameplayActionDockSlot({
         trailingActions={
           surface ? undefined : shellMode === 'gm' ? (
             <>
-              <div className="shrink-0 whitespace-nowrap">
+              <div className="shrink-0 whitespace-nowrap max-lg:order-first max-lg:w-full">
                 <GmToolsLink />
               </div>
               {trailing}
