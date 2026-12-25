@@ -22,7 +22,10 @@ import {
 } from '@/engine/InteractiveSession.persistence';
 import { digestReplayCheckpointState } from '@/lib/events/replay/ReplayCheckpointCompatibility';
 import { loadReplayLibraryNdjson } from '@/lib/events/replay/ReplayLibraryLoadPipeline';
-import { gateReplaySurfaceHistory } from '@/lib/events/replay/ReplaySurfaceGate';
+import {
+  gateReplaySurfaceHistory,
+  type CheckedRecords,
+} from '@/lib/events/replay/ReplaySurfaceGate';
 import { buildMirrorSessionGated } from '@/lib/multiplayer/mirrorMatchSession';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 
@@ -280,6 +283,60 @@ describe('replay surface gate', () => {
       ]);
       expect('events' in gated).toBe(false);
     }
+  });
+
+  it('checks a kept record again below another opening', () => {
+    // A melee blow of an old battle is read only when its unit is a vehicle.
+    const openingOf = (unit: object) =>
+      envelope(0, 'game_created', {
+        config: {
+          mapRadius: 8,
+          turnLimit: 0,
+          victoryConditions: ['destruction'],
+          optionalRules: [],
+        },
+        units: [
+          {
+            id: 'tank',
+            name: 'Tank',
+            side: 'player',
+            unitRef: 'tank',
+            pilotRef: 'pilot-1',
+            gunnery: 4,
+            piloting: 5,
+            ...unit,
+          },
+        ],
+      });
+    const blow = envelope(1, 'damage_applied', {
+      unitId: 'tank',
+      location: 'left_leg',
+      damage: 8,
+      locationDestroyed: false,
+    });
+    const checked: CheckedRecords = new WeakMap();
+    const gate = (opening: IGameEvent) =>
+      gateReplaySurfaceHistory([opening, blow], {
+        surfaceId: 'live-catch-up',
+        streamId: STREAM_ID,
+        formatId: 'match-broadcast',
+        formatVersion: 1,
+        checked,
+      });
+
+    const vehicleInit = {
+      motionType: 'Tracked',
+      originalCruiseMP: 4,
+      armor: {},
+      structure: {},
+    };
+    expect(gate(openingOf({ vehicleInit }))).toMatchObject({
+      kind: 'accepted',
+    });
+    expect(gate(openingOf({}))).toMatchObject({
+      kind: 'blocked',
+      blockedEvents: [{ sequence: 1, reason: 'invalid-payload' }],
+    });
   });
 
   it('an unknown source format is refused, never assumed baseline v1', () => {

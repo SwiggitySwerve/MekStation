@@ -10,11 +10,14 @@ import assert from 'node:assert/strict';
 import { _resetRateLimitBucketsForTests } from '@/lib/api/security';
 import { settleCoopMission } from '@/lib/multiplayer/server/coopBattleSettlement';
 import { getMatchHostRegistry } from '@/lib/multiplayer/server/MatchHostRegistry';
+import { DOOR_GUEST_HEADER } from '@/lib/server/homeDoorCampaign';
 import handler from '@/pages/api/multiplayer/matches/[id]/battles';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
+import { revokeCampaignSessionParticipant } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
 import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { nowIso } from '@/types/multiplayer/Protocol';
 
+import { fixtureIdentity } from '../../lib/multiplayer/server/__tests__/coopMissionCreate.fixture';
 import {
   MissionReplySchema,
   openRouteFixture,
@@ -53,6 +56,8 @@ afterEach(async () => {
 async function list(
   identity?: { readonly wireToken: string },
   id = fixture.entry.matchId,
+  /** The campaign the home door is open for, when they ask through it. */
+  door?: string,
 ): Promise<{ readonly status: number; readonly body: unknown }> {
   _resetRateLimitBucketsForTests();
   const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
@@ -61,10 +66,13 @@ async function list(
     headers: {
       host: '127.0.0.1:3600',
       ...(identity ? { authorization: `Bearer ${identity.wireToken}` } : {}),
+      ...(door === undefined ? {} : { [DOOR_GUEST_HEADER]: door }),
     },
   });
   await handler(req, res);
-  return { status: res.statusCode, body: res._getJSONData() };
+  const text = String(res._getData());
+  const body: unknown = res._isJSON() ? JSON.parse(text) : text;
+  return { status: res.statusCode, body };
 }
 
 async function concede(): Promise<void> {
@@ -137,5 +145,51 @@ it('names a battle that was closed without an ending', async () => {
     body: {
       battles: [{ matchId, missionId: 'mission-1', state: 'no-result' }],
     },
+  });
+});
+
+describe('through the home door', () => {
+  const session = () => fixture.entry.matchId;
+  const campaign = () => fixture.entry.campaignId;
+  const REFUSED = {
+    status: 403,
+    body: expect.stringContaining('Not Available Here'),
+  };
+
+  it('tells a member which battle runs and where it opens, and no more', async () => {
+    expect(await list(fixture.guest, session(), campaign())).toEqual({
+      status: 200,
+      body: {
+        battles: [{ matchId, missionId: 'mission-1', state: 'fighting' }],
+      },
+    });
+  });
+
+  it('refuses a stranger, a removed member and a member of another campaign', async () => {
+    const stranger = fixtureIdentity();
+    expect(await list(undefined, session(), campaign())).toEqual(REFUSED);
+    expect(await list(stranger, session(), campaign())).toEqual(REFUSED);
+    expect(await list(fixture.guest, session(), 'other')).toEqual(REFUSED);
+    expect(await list(fixture.guest, 'no-session', campaign())).toEqual(
+      REFUSED,
+    );
+    revokeCampaignSessionParticipant({
+      campaignId: campaign(),
+      sessionId: session(),
+      participantId: fixture.guest.playerId,
+      revokedAt: new Date().toISOString(),
+    });
+    expect(await list(fixture.guest, session(), campaign())).toEqual(REFUSED);
+  });
+
+  it('puts no result on the campaign and lists no battle that is over', async () => {
+    jest.mocked(settleCoopMission).mockResolvedValue(false);
+    await concede();
+    jest.mocked(settleCoopMission).mockClear();
+    expect(await list(fixture.guest, session(), campaign())).toEqual({
+      status: 200,
+      body: { battles: [] },
+    });
+    expect(settleCoopMission).not.toHaveBeenCalled();
   });
 });

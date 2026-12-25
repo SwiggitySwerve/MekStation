@@ -17,6 +17,7 @@ import {
   caseProtectionForLocation,
   resolveExplosionDamage,
 } from '@/utils/gameplay/ammoTracking';
+import { lostThisPhase } from '@/utils/gameplay/criticalHitResolution/phaseLosses';
 import { explosionPhaseDamageField } from '@/utils/gameplay/damage';
 import {
   hasAutomaticSeat,
@@ -273,6 +274,7 @@ export function applyExplosion(
     manifest: manifestsByUnit?.get(targetId),
     optionalRules: context.optionalRules,
     rollCriticals: explosion.rollCriticals,
+    lostThisPhase: lostThisPhase(events, targetId, state.turn, phase),
   });
   const { locationDamages } = cascade.result;
   persistDamageManifest({

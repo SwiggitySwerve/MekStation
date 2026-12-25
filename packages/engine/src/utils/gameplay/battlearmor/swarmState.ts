@@ -87,12 +87,25 @@ export function applySwarmAttached(
   };
 }
 
+/**
+ * Infantry thrown off, or that let go, does nothing more this turn
+ * (Entity.java:10972-10978, :2383); a destroyed host gives it back its turn
+ * (TWGameManager.java:24061-24064).
+ */
 export function applySwarmDismounted(
   state: IGameState,
-  { unitId }: ISwarmDismountedPayload,
+  { unitId, cause }: ISwarmDismountedPayload,
 ): IGameState {
   const units = releaseSwarm(state.units, unitId);
-  return units === state.units ? state : { ...state, units };
+  const unit = units[unitId];
+  if (!unit) return state;
+  return {
+    ...state,
+    units:
+      cause === 'target_destroyed'
+        ? units
+        : { ...units, [unitId]: { ...unit, cameOffHost: true } },
+  };
 }
 
 /** Move every attached squad to the hex its host is in now. */

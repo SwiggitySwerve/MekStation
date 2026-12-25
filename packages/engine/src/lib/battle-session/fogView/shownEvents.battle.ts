@@ -171,6 +171,7 @@ const gmCorrectionRule: IRule = {
     changes: 'exact',
     // Names a recorded event too.
     hitSequence: () => undefined,
+    droppedRoll: 'exact',
     componentName: 'exact',
     componentDamage: 'exact',
     gear: 'exact',

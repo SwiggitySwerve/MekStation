@@ -34,7 +34,7 @@ import { logger } from '@/utils/logger';
 import type { OwnedForceMaterializationResult } from './campaignOwnedForceMaterialization';
 import type { MissionArrivals } from './missionArrivals';
 
-import { battleAllies, isBattleEncounter } from '../contracts/contractBattles';
+import { isBattleEncounter } from '../contracts/contractBattles';
 import { enemyForceName, missionBattleTerms } from './battleOpponents';
 import { ownedPlayerForceUnits } from './campaignOwnedForceMaterialization';
 import {
@@ -360,7 +360,7 @@ export async function materializeCampaignMissionEncounter({
       missionId,
       battle,
       // The employer's units need room on the map too.
-      playerUnits: playerUnits.length + battleAllies(campaign, battle).length,
+      playerUnits: playerUnits.length + (battle?.allies?.length ?? 0),
       arrivals: ownArrivals,
       fetchImpl,
     });

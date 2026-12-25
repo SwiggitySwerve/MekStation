@@ -7,7 +7,6 @@ import { describeBattleConditions } from '@/constants/scenario/battleConditions'
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import {
   alliesLost,
-  battleAllies,
   refusalCounts,
   refusedBattles,
 } from '@/lib/campaign/contracts/contractBattles';
@@ -123,7 +122,7 @@ export function battleFacts(
   groundText = (own: string) => own,
 ): readonly { readonly label: string; readonly value: string }[] {
   const { terrain, conditions } = battleSetup(battle).mapConfig;
-  const allies = battleAllies(campaign, battle);
+  const allies = battle.allies ?? [];
   const role = FORCE_ROLES.find(({ value }) => value === battle.role)?.label;
   return [
     { label: 'Battle', value: formatScenarioType(battle.scenarioType) },

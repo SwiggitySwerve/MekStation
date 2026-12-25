@@ -14,6 +14,7 @@ import type {
 } from '@/lib/multiplayer/homeDoorGame';
 
 import { lifecycleRulesRequestHeaders } from '@/lib/campaign/persistence/lifecycleReaderGate';
+import { BATTLE_STARTED } from '@/lib/multiplayer/homeDoorGame';
 
 import { campaignRecordSchema, type ICampaignRecord } from './campaignCopy';
 import { isDoorAddress, type IDoorAddress } from './doorAddress';
@@ -41,6 +42,7 @@ const PROBLEMS = {
   // The door answers 429 for both, so they cannot be told apart.
   blocked:
     'The host is not letting you in: too many wrong codes were tried, or no more players can join.',
+  started: BATTLE_STARTED,
   'bad-name': 'Type a name of up to 64 characters.',
   'not-joined':
     'The host did not let you in. Join again with the code on their screen.',
@@ -108,6 +110,7 @@ function joinResult({ status, cookies }: IAnswer): DoorJoin {
   if (status === 401) return refused('wrong-code');
   if (status === 429) return refused('blocked');
   if (status === 400) return refused('bad-name');
+  if (status === 409) return refused('started');
   const session = cookies
     .map((cookie) => cookie.split(';')[0] ?? '')
     .find((pair) => SESSION.test(pair));

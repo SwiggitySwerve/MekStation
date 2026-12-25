@@ -1,11 +1,10 @@
 /**
  * MovementHeatPreview
  *
- * Per `add-movement-phase-ui` task 9: a small preview chip the action
- * panel shows below the MP-type buttons during the Movement phase. It
- * surfaces the heat the unit will accumulate this turn for the chosen
- * movement type so the player can plan around heat limits before committing
- * the move.
+ * A small preview chip `CommitMoveButton` shows above its button during the
+ * Movement phase. It surfaces the heat the unit will accumulate this turn for
+ * the chosen movement type so the player can plan around heat limits before
+ * committing the move.
  *
  * Heat math is delegated to `calculateMovementHeat` from
  * `utils/gameplay/movement` so this component can never drift from the

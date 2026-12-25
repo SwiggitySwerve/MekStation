@@ -1,4 +1,7 @@
-import { weaponAttackValues } from '../weaponAttackValues';
+import {
+  weaponAttackValueBracket,
+  weaponAttackValues,
+} from '../weaponAttackValues';
 
 it.each([
   ['medium-laser', 2, [], [10, 0, 0, 0]],
@@ -17,4 +20,16 @@ it.each([
 
 it('gives nothing for a weapon MegaMek has no values for', () => {
   expect(weaponAttackValues('improved-medium-laser', 1)).toBeUndefined();
+});
+
+it.each([
+  ['medium-laser', 'short'],
+  ['lb-2-x-ac', 'extreme'],
+  // It holds short-range missiles until it is loaded with others.
+  ['mml-7', 'short'],
+  // Its values work out per round; the standard ones reach medium range.
+  ['atm-9', 'medium'],
+  ['tag', undefined],
+] as const)('has %s fire last at %s range', (id, bracket) => {
+  expect(weaponAttackValueBracket(id)).toBe(bracket);
 });

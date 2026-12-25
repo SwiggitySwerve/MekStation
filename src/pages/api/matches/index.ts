@@ -4,10 +4,9 @@
  * GET /api/matches — answers `{ matches }` with the 50 newest match-log
  * summaries (no `payload` blob) for the games list.
  *
- * POST /api/matches — accepts an `IPostBattleReport` body and writes
- * it to the `match_logs` table per design D4 / D10. Validates the
- * report's `version` field BEFORE INSERT so an unversioned or
- * unknown-version body is rejected with 400 (mirrors the read
+ * POST /api/matches — accepts an `IPostBattleReport` body and writes it to the
+ * `match_logs` table. Validates the report's `version` field BEFORE INSERT so
+ * an unversioned or unknown-version body is rejected with 400 (mirrors the read
  * surface).
  */
 
@@ -72,11 +71,11 @@ export default async function handler(
   }
 
   // Pull the body and validate the shape we care about. We don't
-  // enforce a full schema check — Phase 1 trusts the caller (the
+  // enforce a full schema check — this route trusts the caller (the
   // gameplay page's finalize hook) — but we DO check the
   // version field both because it's the authoritative read-time
   // gate and because storing an unversioned blob would silently
-  // brick the GET endpoint per spec.
+  // brick the GET endpoint.
   const body = req.body as Partial<IPostBattleReport> | undefined;
   if (!body || typeof body !== 'object') {
     res.status(400).json({ error: 'missing or invalid request body' });

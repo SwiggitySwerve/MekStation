@@ -19,6 +19,8 @@ import { useRouter } from 'next/router';
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 
+import { CoopBattleNotice } from '@/components/campaign/coop/CoopBattleNotice';
+import { useCoopBattles } from '@/components/campaign/coop/useCoopBattles';
 import {
   coopMemberName,
   useCoopParticipants,
@@ -104,6 +106,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
     refusal,
     unconfirmed,
     rulesPrompts,
+    battlePrompts,
     choose,
   } = useMissionForces(
     campaign,
@@ -111,6 +114,17 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
     ground ? groundWords(ground) : undefined,
   );
   useGuestForces(campaign);
+  // A guest waits here for the launch; the host's page goes on by itself.
+  const guestSession =
+    campaign?.coopSession?.mode === 'guest' ? campaign.coopSession : undefined;
+  const { battles, refresh: readBattles } = useCoopBattles(
+    campaign?.id,
+    guestSession,
+  );
+  useEffect(() => {
+    if (battlePrompts > 0) void readBattles();
+  }, [battlePrompts, readBattles]);
+  const launched = battles.find(({ missionId }) => missionId === missionKey);
   const isGameMaster = useHostsCoopSession(campaign?.coopSession);
   const { list: members } = useCoopParticipants(matchId ?? undefined);
   const rosterUnits = useCampaignRosterStore((state) => state.units);
@@ -418,6 +432,18 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
       participationRefusal={refusal}
       participationUnconfirmed={unconfirmed}
       rulesPrompts={rulesPrompts}
+      battleOpen={!!launched && launched.state !== 'no-result'}
+      battleNotice={
+        launched && (
+          <CoopBattleNotice
+            campaignId={loadedCampaign.id}
+            sessionId={matchId ?? undefined}
+            battle={launched}
+            isHost={false}
+            onRecorded={readBattles}
+          />
+        )
+      }
     >
       <MissionForcesPanel
         campaignId={loadedCampaign.id}
