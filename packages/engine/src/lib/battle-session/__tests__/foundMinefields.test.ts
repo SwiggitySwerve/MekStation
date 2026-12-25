@@ -117,6 +117,21 @@ describe('a minefield one side has found', () => {
       );
   });
 
+  it.each(['remove', 'set'] as const)(
+    'is told of to its finders alone when a shell clears it (%s)',
+    (operation) => {
+      const cleared = change({
+        operation,
+        hex: { q: 1, r: 2 },
+        minefield: foundBy(Player),
+        reason: 'clearing',
+      });
+      expect(told(cleared, Player)).toMatchObject({ operation });
+      for (const other of [Opponent, Third, 'watcher'] as const)
+        expect(told(cleared, other)).toBeUndefined();
+    },
+  );
+
   it('leaves the map of the finder when an enemy uses it up', () => {
     const before = foundBy(Player);
     const usedUp = (minefield: IRepresentedMinefieldState) =>
