@@ -170,12 +170,6 @@ interface EncounterApiGetResponse {
   readonly encounter: IEncounter;
 }
 
-// =============================================================================
-// Router read-back helpers (design D2 task 3.3(c): read created forces
-// back through the router rather than trusting the materializer's own
-// narrow result shape, which carries only the encounter id).
-// =============================================================================
-
 async function readJson<T>(response: Response, context: string): Promise<T> {
   if (!response.ok) {
     throw new Error(
@@ -210,10 +204,6 @@ async function readForce(
   );
   return payload.force;
 }
-
-// =============================================================================
-// Roster resolution (task 3.3(a))
-// =============================================================================
 
 /**
  * Resolve "the roster units assigned to a bridged scenario's team": the
@@ -275,10 +265,6 @@ function ensureRealPilotIds(
   }
 }
 
-// =============================================================================
-// Who deploys
-// =============================================================================
-
 /** Blockers that mean the campaign's records are unusable, not that a unit is unfit. */
 const BROKEN_RECORD_BLOCKERS: ReadonlySet<string> = new Set([
   'readiness_authority_loading',
@@ -311,10 +297,6 @@ function withoutUnits(
       .filter((slot) => slot.units.length > 0),
   };
 }
-
-// =============================================================================
-// Runner
-// =============================================================================
 
 /**
  * Fight one bridged scenario end-to-end and publish the outcome.
