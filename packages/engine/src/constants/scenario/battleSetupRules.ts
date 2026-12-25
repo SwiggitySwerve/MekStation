@@ -85,7 +85,7 @@ export const LIGHTER_LEG_DAMAGE: IBattleSetupRule = {
 
 export const IMMOBILE_CHARGES: IBattleSetupRule = {
   id: CORE_IMMOBILE_CHARGE,
-  label: 'Easier Charges at Immobile Targets',
+  label: 'Charging Immobile Targets',
   description:
     "A charge or death from above at an immobile target counts the target's piloting skill as 4, whatever it is.",
 };
@@ -120,14 +120,14 @@ export const EASIER_STANDING: IBattleSetupRule = {
 
 export const ONE_ROLL_PER_LEG: IBattleSetupRule = {
   id: CORE_LEG_ROLLS,
-  label: 'One Roll for Each Damaged Leg',
+  label: 'One Roll per Damaged Leg',
   description:
     'Several actuator hits in one leg in the same phase call for one piloting roll, the hardest of them, instead of one for each hit.',
 };
 
 export const LEGLESS_IMMOBILE: IBattleSetupRule = {
   id: CORE_LEGLESS_IMMOBILE,
-  label: "'Mechs Without Legs Are Immobile",
+  label: "Legless 'Mechs Are Immobile",
   description:
     "A 'Mech that lost two legs, or all four of four, counts as an immobile target, which is easier to hit.",
 };
@@ -141,7 +141,7 @@ export const STRIKE_PRONE: IBattleSetupRule = {
 
 export const LARGE_IN_MELEE: IBattleSetupRule = {
   id: CORE_LARGE_IN_MELEE,
-  label: 'Large Targets Are Easier in Melee',
+  label: 'Large Targets in Melee',
   description:
     'Superheavy units and large support vehicles are 1 easier to hit with punches, kicks and hand weapons, as they are with guns.',
 };
@@ -190,7 +190,7 @@ export const HALF_C3_UNDER_ECM: IBattleSetupRule = {
 
 export const PROBES_THROUGH_SMOKE: IBattleSetupRule = {
   id: CORE_PROBE_SMOKE,
-  label: 'Active Probes See Through Smoke',
+  label: 'Probes See Through Smoke',
   description:
     "Smoke between a unit and its target does not make the shot harder where the unit's active probe reaches. Enemy ECM on the unit stops this.",
 };
@@ -204,7 +204,7 @@ export const BLOODHOUND_BEATS_ECM: IBattleSetupRule = {
 
 export const BACKWARDS_BETWEEN_LEVELS: IBattleSetupRule = {
   id: WALK_BACKWARDS_LEVELS,
-  label: 'Walk Backwards Between Levels',
+  label: 'Walk Backwards Up or Down',
   description:
     "Ground units may walk backwards up or down one level. A 'Mech makes a piloting roll for each such step and a vehicle a driving roll. Without this a backward move stays on one level.",
 };
@@ -223,37 +223,62 @@ export const ECM_ENDS_ONLY: IBattleSetupRule = {
     'Enemy ECM between two units jams only when it covers one of their two hexes, not every hex on the line between them.',
 };
 
+export interface IBattleRuleGroup {
+  readonly name: string;
+  readonly rules: readonly IBattleSetupRule[];
+}
+
 /**
- * Rules of the Core rulebook that a player can choose over Total Warfare's.
- * Every place that offers battle rules lists them under this heading.
+ * Rules of the Core rulebook that a player can choose over Total Warfare's,
+ * by subject. Every place that offers battle rules lists them under this
+ * heading and in this order.
  */
 export const CORE_RULES_HEADING = 'Core Rules';
-export const CORE_RULES: readonly IBattleSetupRule[] = [
-  CAPPED_EXPLOSIONS,
-  NARC_HELPS_TO_HIT,
-  ATM_GROUPS,
-  LIGHTER_LEG_DAMAGE,
-  IMMOBILE_CHARGES,
-  SIMPLER_SEATBELT,
-  EASIER_WATER,
-  EASIER_ARTILLERY,
-  EASIER_STANDING,
-  ONE_ROLL_PER_LEG,
-  LEGLESS_IMMOBILE,
-  STRIKE_PRONE,
-  LARGE_IN_MELEE,
-  SHIELD_BLOWS,
-  FIGHT_WHILE_CLEARING,
-  TOUGHER_AUTOCANNONS,
-  HOTTER_FLAMERS,
-  TWO_SALVO_AMS,
-  HALF_C3_UNDER_ECM,
-  PROBES_THROUGH_SMOKE,
-  BLOODHOUND_BEATS_ECM,
-  BACKWARDS_BETWEEN_LEVELS,
-  PRONE_ONE_ARM,
-  ECM_ENDS_ONLY,
+export const CORE_RULE_GROUPS: readonly IBattleRuleGroup[] = [
+  {
+    name: 'Movement and Falls',
+    rules: [
+      LIGHTER_LEG_DAMAGE,
+      ONE_ROLL_PER_LEG,
+      LEGLESS_IMMOBILE,
+      EASIER_STANDING,
+      SIMPLER_SEATBELT,
+      EASIER_WATER,
+      BACKWARDS_BETWEEN_LEVELS,
+    ],
+  },
+  {
+    name: 'Melee',
+    rules: [IMMOBILE_CHARGES, STRIKE_PRONE, LARGE_IN_MELEE, SHIELD_BLOWS],
+  },
+  {
+    name: 'Weapons and Damage',
+    rules: [
+      CAPPED_EXPLOSIONS,
+      TOUGHER_AUTOCANNONS,
+      FIGHT_WHILE_CLEARING,
+      ATM_GROUPS,
+      TWO_SALVO_AMS,
+      HOTTER_FLAMERS,
+      EASIER_ARTILLERY,
+      PRONE_ONE_ARM,
+    ],
+  },
+  {
+    name: 'Electronics',
+    rules: [
+      NARC_HELPS_TO_HIT,
+      ECM_ENDS_ONLY,
+      HALF_C3_UNDER_ECM,
+      PROBES_THROUGH_SMOKE,
+      BLOODHOUND_BEATS_ECM,
+    ],
+  },
 ];
+
+export const CORE_RULES: readonly IBattleSetupRule[] = CORE_RULE_GROUPS.flatMap(
+  ({ rules }) => rules,
+);
 
 export const SPRINTING: IBattleSetupRule = {
   id: TACOPS_SPRINT,

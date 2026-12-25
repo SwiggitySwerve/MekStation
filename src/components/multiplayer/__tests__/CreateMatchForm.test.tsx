@@ -199,8 +199,12 @@ describe('CreateMatchForm', () => {
     expect(onSubmit).toHaveBeenCalledTimes(1);
   });
 
-  it('offers the Core rules, all off at first', () => {
+  it('offers the Core rules in closed folds, all off at first', () => {
     const { onChange } = renderForm();
+    const heading = screen.getByRole('heading', { name: 'Core Rules' });
+    expect(heading.closest('details')).toBeNull();
+    const fold = screen.getByText('Movement and Falls').closest('details');
+    expect(fold).not.toHaveAttribute('open');
     const rule = screen.getByRole('checkbox', { name: 'Lighter Leg Damage' });
     expect(rule).not.toBeChecked();
     fireEvent.click(rule);
