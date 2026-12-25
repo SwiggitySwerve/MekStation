@@ -175,6 +175,9 @@ function save(store: StoreApi<OpenUnit>): void {
   });
 }
 
+type Persisted = StoreApi<OpenUnit> & {
+  persist: { rehydrate(): Promise<void> | void };
+};
 type Loaded = Awaited<ReturnType<typeof unitLoaderService.loadUnit>>;
 
 /** The library opens what the store holds now, with these differences. */
@@ -286,6 +289,8 @@ describe('a unit without unsaved changes', () => {
     async (...family) => {
       const { id, key, store } = open(family);
       save(store);
+      // As after a reload of the page.
+      await act(async () => (store as Persisted).persist.rehydrate());
       const load = libraryOpens(store);
       localStorage.setItem(`${key}-2`, 'another unit');
 
@@ -362,6 +367,20 @@ describe('a unit without unsaved changes', () => {
       .replace('"isModified":false', '"isModified":true');
     localStorage.setItem(key, theirs);
     await closeUnchanged();
+    expect(localStorage.getItem(key)).toBe(theirs);
+  });
+
+  it('keeps another design that another window saved and left in it', async () => {
+    const { key, store } = open(FAMILIES[0]);
+    save(store);
+    libraryOpens(store);
+    const draft = JSON.parse(localStorage.getItem(key)!);
+    draft.state.chassis = 'Theirs';
+    draft.state.librarySave.id = 'deleted since';
+    const theirs = JSON.stringify(draft);
+    localStorage.setItem(key, theirs);
+    await closeUnchanged();
+    expect(openTabs()).toBe(0);
     expect(localStorage.getItem(key)).toBe(theirs);
   });
 

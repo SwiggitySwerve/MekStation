@@ -24,7 +24,6 @@ import {
   getLibrarySaveEditor,
   getLibrarySaveStore,
 } from '../tabs/MultiUnitTabsUnitState';
-import { isStoredCustomizerDraftModified } from './customizerDraftStorage';
 
 interface DraftHold {
   /** Lets go of the draft. */
@@ -160,6 +159,21 @@ async function opensAgain(state: EditorState): Promise<boolean> {
 }
 
 /**
+ * Whether the draft is what this window would write now. Another window that
+ * had the unit open may have left changes or another design in it.
+ */
+function isOwnDraft(tab: TabInfo, draft: string): boolean {
+  const store = getLibrarySaveStore(tab.id, tab.unitType);
+  if (!store || !('persist' in store)) return false;
+  const { persist } = store as {
+    persist: { getOptions(): { partialize?(state: unknown): unknown } };
+  };
+  const own = persist.getOptions().partialize?.(store.getState());
+  const { state } = JSON.parse(draft) as { state?: unknown };
+  return own !== undefined && JSON.stringify(own) === JSON.stringify(state);
+}
+
+/**
  * Call right before closing any tab. The draft of an open unit without unsaved
  * changes goes once the tab has closed, if the unit opens again without it.
  */
@@ -168,17 +182,11 @@ export async function dropUnchangedDraftOnClose(tab: TabInfo): Promise<void> {
   const state = getLibrarySaveStore(tab.id, tab.unitType)?.getState();
   if (!held || state?.isModified !== false) return;
   const draft = safeGetItem(draftKey(tab));
-  if (draft === null || !(await opensAgain(state))) return;
+  if (draft === null || !isOwnDraft(tab, draft)) return;
+  if (!(await opensAgain(state))) return;
   await whenClosedEverywhere(tab, held, () => {
-    // Another window may have left changes of its own in the draft.
-    if (
-      safeGetItem(draftKey(tab)) !== draft ||
-      isStoredCustomizerDraftModified({
-        unitId: tab.id,
-        unitType: tab.unitType,
-      })
-    )
-      return;
+    // Another window may have written to it since.
+    if (safeGetItem(draftKey(tab)) !== draft) return;
     detachEditor(tab);
     safeRemoveItem(draftKey(tab));
   });
