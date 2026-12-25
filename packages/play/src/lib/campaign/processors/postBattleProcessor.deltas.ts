@@ -132,7 +132,7 @@ export interface IOutcomeDeltaApplicationContext {
   readonly writesVault: boolean;
   /** The campaign roster the pilot patches are computed from. */
   readonly roster: readonly ICampaignRosterEntry[];
-  /** The campaign's units, which say who else is aboard a vehicle. */
+  /** Who else is aboard a vehicle, when its launch did not record them. */
   readonly units?: readonly IRosterUnitProjection[];
   /** The vault pilots the career records are written for. */
   readonly pilots: readonly IPilot[];
@@ -257,10 +257,16 @@ export function applyOutcomeDeltas({
     // A vehicle's named crew share the mission, its experience and its kills:
     // MekHQ credits each kill to everyone aboard (`assignKills`,
     // `ResolveScenarioTracker.java:829-872`).
-    const aboard = fightingCrew(
-      units.find((unit) => unit.unitId === rosterUnitId),
-      roster,
-    );
+    // Whoever was aboard at launch, wherever they sit now. A battle without
+    // that record counts who is aboard today.
+    const launched = plan.appliedManifest[delta.unitId];
+    const aboard =
+      launched && 'rosterUnitId' in launched && launched.crewIds
+        ? launched.crewIds.flatMap((id) => entriesByPilotId.get(id) ?? [])
+        : fightingCrew(
+            units.find((unit) => unit.unitId === rosterUnitId),
+            roster,
+          );
     for (const member of aboard) {
       const memberId = member.pilotId;
       if (trackedIds.has(memberId)) continue;

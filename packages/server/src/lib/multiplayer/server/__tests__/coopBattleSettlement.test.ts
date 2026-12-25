@@ -376,6 +376,37 @@ it("gives a unit's further crew the experience of the battle as well", async () 
   });
 });
 
+it('gives the experience to the crew who launched, though they were moved since', async () => {
+  await fixture.close();
+  await launch(false, true);
+  const roster = record().body.rosterProjection;
+  assert.ok(roster);
+  await saveBody({
+    rosterProjection: {
+      ...roster,
+      units: roster.units.map((unit) =>
+        unit.unitId === 'unit-guest' ? { ...unit, crewIds: ['late'] } : unit,
+      ),
+      pilots: roster.pilots.flatMap((pilot) =>
+        pilot.pilotId === 'gunner'
+          ? [
+              { ...pilot, assignedUnitId: undefined },
+              { ...pilot, pilotId: 'late' },
+            ]
+          : [pilot],
+      ),
+    },
+  });
+
+  await finish();
+
+  expect(rosterPilot('gunner')?.campaignMissions).toBe(
+    rosterPilot('pilot-unit-guest')?.campaignMissions,
+  );
+  expect(rosterPilot('gunner')?.campaignXpEarned).toBeGreaterThan(0);
+  expect(rosterPilot('late')?.campaignXpEarned).toBe(0);
+});
+
 it('counts a battle whose unit has left the roster, and does not bring the unit back', async () => {
   const stored = record();
   const roster = stored.body.rosterProjection;

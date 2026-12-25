@@ -148,21 +148,23 @@ export function getManagementSkillModifier(
 }
 
 /**
- * Whether this person's unit is in a battle that has been set up and not yet
- * applied to the campaign. MekHQ checks nobody who is deployed (`:295`).
+ * Whether this person's unit, or the vehicle whose crew they launched with, is
+ * in a battle that has been set up and not yet applied to the campaign. MekHQ checks nobody who is deployed (`:295`).
  */
 export function isInUnfinishedBattle(
-  { assignedUnitId }: Pick<ICampaignRosterEntry, 'assignedUnitId'>,
+  {
+    assignedUnitId,
+    pilotId,
+  }: Pick<ICampaignRosterEntry, 'assignedUnitId' | 'pilotId'>,
   { battleUnitManifests = {} }: ICampaign,
 ): boolean {
-  return (
-    assignedUnitId !== undefined &&
-    Object.values(battleUnitManifests).some(({ units }) =>
-      Object.values(units).some(
-        (unit) =>
-          'rosterUnitId' in unit && unit.rosterUnitId === assignedUnitId,
-      ),
-    )
+  return Object.values(battleUnitManifests).some(({ units }) =>
+    Object.values(units).some(
+      (unit) =>
+        'rosterUnitId' in unit &&
+        (unit.rosterUnitId === assignedUnitId ||
+          unit.crewIds?.includes(pilotId)),
+    ),
   );
 }
 

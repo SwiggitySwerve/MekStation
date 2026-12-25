@@ -24,6 +24,7 @@ import type {
   IPendingBattleUnitManifest,
 } from '@/types/campaign/BattleUnitManifest';
 import type { ICampaign } from '@/types/campaign/Campaign';
+import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { LegacyCombatStateFlagReason } from '@/types/campaign/LegacyCombatStateMigration';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type {
@@ -42,6 +43,7 @@ import {
   resolveLegacyBattleUnitManifest,
   type ILegacyBattleUnitManifest,
 } from './legacyRosterResolver';
+import { crewAtLaunch } from './personnel/vehicleCrew';
 
 export type DeltaRosterResolution =
   | { readonly kind: 'roster'; readonly rosterUnitId: string }
@@ -296,6 +298,27 @@ export function completeLaunchManifest(
     }
   }
   return { units: completed, complete };
+}
+
+/** The manifest with the crew besides the driver written on each vehicle. */
+export function withLaunchCrews(
+  manifest: BattleUnitManifest,
+  campaign: Pick<ICampaign, 'unitMaxStates'>,
+  units: readonly IRosterUnitProjection[],
+  people: readonly ICampaignRosterEntry[],
+): BattleUnitManifest {
+  return Object.fromEntries(
+    Object.entries(manifest).map(([sessionUnitId, entry]) => {
+      if (!('rosterUnitId' in entry)) return [sessionUnitId, entry];
+      const { rosterUnitId } = entry;
+      const crewIds = crewAtLaunch(
+        units.find(({ unitId }) => unitId === rosterUnitId),
+        campaign.unitMaxStates?.[rosterUnitId],
+        people,
+      );
+      return [sessionUnitId, crewIds ? { ...entry, crewIds } : entry];
+    }),
+  );
 }
 
 export function resolveDeltaRosterUnit(
