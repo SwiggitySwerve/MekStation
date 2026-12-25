@@ -14,7 +14,6 @@ import type {
 } from '@/types/scenario/BattleMission';
 
 import { BiomeType, ScenarioObjectiveType } from '@/types/scenario';
-import { ENCOUNTER_MISSION_KINDS } from '@/types/scenario/BattleMission';
 
 export type QuickGameScenarioType = NonNullable<
   IQuickGameScenarioConfig['scenarioType']
@@ -98,23 +97,33 @@ export const QUICK_GAME_SCENARIOS: Readonly<
   },
 };
 
-/** The missions other battles offer: every one that brings no trucks. */
-export const BATTLE_MISSIONS: readonly (IQuickGameScenario & {
+type IBattleMissionChoice = IQuickGameScenario & {
   readonly mission: EncounterMission;
-})[] = Object.values(QUICK_GAME_SCENARIOS).flatMap((scenario) => {
-  const kind = ENCOUNTER_MISSION_KINDS.find(
-    (each) => each === scenario.mission?.kind,
-  );
-  return scenario.mission && kind
-    ? [{ ...scenario, mission: { ...scenario.mission, kind } }]
-    : [];
-});
+};
+
+/** The missions other battles offer: every one that brings no trucks. */
+export const BATTLE_MISSIONS: readonly IBattleMissionChoice[] = Object.values(
+  QUICK_GAME_SCENARIOS,
+).flatMap((scenario) =>
+  scenario.mission && scenario.mission.kind !== 'convoy'
+    ? [{ ...scenario, mission: scenario.mission }]
+    : [],
+);
+
+/** The convoy a campaign's player orders stopped; only it brings the trucks. */
+export const INTERDICTION: IBattleMissionChoice = {
+  label: 'Convoy Interdiction',
+  objective: ScenarioObjectiveType.Escort,
+  mission: { kind: 'convoy', attacker: 'opponent' },
+  summary: 'Destroy 3 of 4 trucks before they escape.',
+  wipeOut: WIPE_OUT,
+};
 
 /** How the setups name a mission. */
 export function battleMissionNamed(
   mission: EncounterMission | undefined,
-): (typeof BATTLE_MISSIONS)[number] | undefined {
-  return BATTLE_MISSIONS.find(
+): IBattleMissionChoice | undefined {
+  return [...BATTLE_MISSIONS, INTERDICTION].find(
     (each) =>
       each.mission.kind === mission?.kind &&
       (each.mission.kind === 'control_points' ||

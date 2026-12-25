@@ -1,7 +1,8 @@
 /**
  * Bombs of an aircraft: what it may carry, and where it may drop them. MegaMek
- * 48fcb2f64. `bombBlast.ts` owns what they do, `bombAttack.ts` the order. No
- * fuel-air, torpedo or Arrow IV bombs.
+ * 48fcb2f64. `bombBlast.ts` owns what they do, `bombAttack.ts` the order, and
+ * `podWeapons.ts` the weapons carried in their place. No torpedo or Arrow IV
+ * bombs.
  */
 import type {
   BombingKind,
@@ -15,14 +16,26 @@ import type { IAerospaceCombatState } from './state';
 import { hexDistance, hexEquals } from '../hexMath';
 import { hasQuirk, UNIT_QUIRK_IDS } from '../quirkModifiers/catalog';
 
-export type BombType = keyof IBombLoad;
+/** Weapons on bomb points: they are fired, never dropped. */
+export const POD_TYPES = [
+  'rocketPod',
+  'tagPod',
+  'airToAirArrow',
+  'lightAirToAir',
+] as const satisfies readonly (keyof IBombLoad)[];
+export type PodType = (typeof POD_TYPES)[number];
+export type LoadType = keyof IBombLoad;
+export type BombType = Exclude<LoadType, PodType>;
 export const BOMB_TYPES: readonly BombType[] = [
   'he',
   'cluster',
   'laserGuided',
   'inferno',
   'thunder',
+  'fuelAirSmall',
+  'fuelAirLarge',
 ];
+export const LOAD_TYPES: readonly LoadType[] = [...BOMB_TYPES, ...POD_TYPES];
 
 /** A bomb as its shots are recorded (BombType.java:486-651). */
 export const BOMBS = {
@@ -37,37 +50,103 @@ export const BOMBS = {
   inferno: { weaponId: 'bomb-inferno', weaponName: 'Inferno Bomb', damage: 0 },
   // It lays mines (`thunderMines.ts`).
   thunder: { weaponId: 'bomb-thunder', weaponName: 'Thunder Bomb', damage: 0 },
+  fuelAirSmall: {
+    weaponId: 'bomb-fuel-air-small',
+    weaponName: 'Small Fuel-Air Bomb',
+    damage: 20,
+  },
+  fuelAirLarge: {
+    weaponId: 'bomb-fuel-air-large',
+    weaponName: 'Large Fuel-Air Bomb',
+    damage: 30,
+  },
 } as const satisfies Record<BombType, unknown>;
 
-const BOMB_BATTLE_VALUES: Record<BombType, number> = {
+/** A pod or missile as battles and stores name it. */
+export const POD_ITEMS = {
+  rocketPod: { weaponId: 'rocket-pod', weaponName: 'Rocket Launcher 10 Pod' },
+  tagPod: { weaponId: 'tag-pod', weaponName: 'TAG Pod' },
+  airToAirArrow: {
+    weaponId: 'air-to-air-arrow',
+    weaponName: 'Air-to-Air Arrow Missile',
+  },
+  lightAirToAir: {
+    weaponId: 'light-air-to-air',
+    weaponName: 'Light Air-to-Air Missile',
+  },
+} as const satisfies Record<PodType, unknown>;
+
+/** Everything that goes on a bomb point, as the stores hold it. */
+export const LOADS: Record<
+  LoadType,
+  { readonly weaponId: string; readonly weaponName: string }
+> = { ...BOMBS, ...POD_ITEMS };
+
+const BOMB_BATTLE_VALUES: Record<LoadType, number> = {
   he: 12,
   cluster: 13,
   laserGuided: 20,
   inferno: 16,
   thunder: 112,
+  fuelAirSmall: 37,
+  fuelAirLarge: 63,
+  rocketPod: 18,
+  tagPod: 0,
+  airToAirArrow: 57,
+  lightAirToAir: 17,
 };
 
-/** What a bomb does that goes off in the bay (BombType.java:486-804). */
-const DAMAGE_IN_BAY: Record<BombType, number> = {
+/** Bomb points one of them fills (BombType.java:60-79). */
+const BOMB_POINTS: Record<LoadType, number> = {
+  he: 1,
+  cluster: 1,
+  laserGuided: 1,
+  inferno: 1,
+  thunder: 1,
+  fuelAirSmall: 1,
+  fuelAirLarge: 2,
+  rocketPod: 1,
+  tagPod: 1,
+  airToAirArrow: 5,
+  lightAirToAir: 2,
+};
+
+export const isFuelAir = (type: BombType): boolean =>
+  type === 'fuelAirSmall' || type === 'fuelAirLarge';
+
+export const pointsOf = (type: LoadType): number => BOMB_POINTS[type];
+
+const sumOver = (load: IBombLoad, each: Record<LoadType, number>): number =>
+  LOAD_TYPES.reduce((sum, type) => sum + bombsOf(load, type) * each[type], 0);
+
+/** The bomb points a load fills; `bombCount` counts its bombs. */
+export const bombPoints = (load: IBombLoad): number =>
+  sumOver(load, BOMB_POINTS);
+
+/**
+ * What a bomb does that goes off in the bay: its damage times its rack size
+ * (BombType.java:486-804, AmmoMounted.java:89-91). No pod goes in one here.
+ */
+const DAMAGE_IN_BAY: Record<LoadType, number> = {
   he: 10,
   cluster: 5,
   laserGuided: 10,
   inferno: 5,
   thunder: 20,
+  fuelAirSmall: 20,
+  fuelAirLarge: 60,
+  rocketPod: 0,
+  tagPod: 0,
+  airToAirArrow: 0,
+  lightAirToAir: 0,
 };
 
 export const bombDamageInBay = (load: IBombLoad): number =>
-  BOMB_TYPES.reduce(
-    (sum, type) => sum + bombsOf(load, type) * DAMAGE_IN_BAY[type],
-    0,
-  );
+  sumOver(load, DAMAGE_IN_BAY);
 
 /** What a load adds to its aircraft's Battle Value (BVCalculator.java:1459-1480). */
 export const bombBattleValue = (load: IBombLoad): number =>
-  BOMB_TYPES.reduce(
-    (sum, type) => sum + bombsOf(load, type) * BOMB_BATTLE_VALUES[type],
-    0,
-  );
+  sumOver(load, BOMB_BATTLE_VALUES);
 
 /** A dive starts between these altitudes (MMConstants.java:121-122). */
 export const DIVE_BOMB_ALTITUDES = { min: 3, max: 5 } as const;
@@ -105,27 +184,27 @@ function withState<T extends Carrier>(
   return { ...unit, combatState: { kind: 'aero' as const, state } };
 }
 
-/** Bombs of one type in a load; none without a load. */
-export const bombsOf = (load: IBombLoad | undefined, type: BombType): number =>
+/** Bombs or pods of one type in a load; none without a load. */
+export const bombsOf = (load: IBombLoad | undefined, type: LoadType): number =>
   load?.[type] ?? 0;
 
 /** A load from a count for each type; it names a later type only with some. */
-export function bombLoad(count: (type: BombType) => number): IBombLoad {
+export function bombLoad(count: (type: LoadType) => number): IBombLoad {
   const {
     he = 0,
     cluster = 0,
     ...later
   } = Object.fromEntries(
-    BOMB_TYPES.map((type) => [type, count(type)] as const).filter(
+    LOAD_TYPES.map((type) => [type, count(type)] as const).filter(
       ([, some]) => some !== 0,
     ),
   );
   return { he, cluster, ...later };
 }
 
-/** Bombs of a load; each fills one bomb point. */
+/** Bombs and pods of a load. */
 export function bombCount(load: IBombLoad): number {
-  return BOMB_TYPES.reduce((sum, type) => sum + bombsOf(load, type), 0);
+  return LOAD_TYPES.reduce((sum, type) => sum + bombsOf(load, type), 0);
 }
 
 /** Both loads as one, or undefined for no bomb. */
@@ -139,9 +218,20 @@ export function allBombs({
   return bombCount(all) > 0 ? all : undefined;
 }
 
-/** The bombs the aircraft still carries, or undefined with none. */
+export const isBomb = (type: LoadType): type is BombType =>
+  BOMB_TYPES.some((bomb) => bomb === type);
+
+/** All it still has on its bomb points and in its bay, or undefined. */
+export const loadAboard = (unit: Carrier | undefined): IBombLoad | undefined =>
+  allBombs(stateOf(unit) ?? {});
+
+/** The bombs the aircraft can still drop, or undefined with none. */
 export function carriedBombs(unit: Carrier | undefined): IBombLoad | undefined {
-  return allBombs(stateOf(unit) ?? {});
+  const { bombs, bayBombs } = stateOf(unit) ?? {};
+  return allBombs({
+    bombs: bombLoad((type) => (isBomb(type) ? bombsOf(bombs, type) : 0)),
+    bayBombs,
+  });
 }
 
 /**
@@ -151,10 +241,11 @@ export function carriedBombs(unit: Carrier | undefined): IBombLoad | undefined {
 export function bombsForOneTurn(
   unit: Carrier | undefined,
 ): IBombLoad | undefined {
-  const { bombs, bayBombs } = stateOf(unit) ?? {};
+  const { bayBombs } = stateOf(unit) ?? {};
+  const all = carriedBombs(unit);
   let doors = BAY_BOMBS_PER_TURN;
   return allBombs({
-    bombs,
+    bombs: bombLoad((type) => bombsOf(all, type) - bombsOf(bayBombs, type)),
     bayBombs: bombLoad((type) => {
       const out = Math.min(doors, bombsOf(bayBombs, type));
       doors -= out;
@@ -164,13 +255,13 @@ export function bombsForOneTurn(
 }
 
 /**
- * Bombs the aircraft may still take aboard, of one `type` or of all: it is
+ * Bomb points the aircraft may still fill, with one `type` or with all: it is
  * loaded before the battle, so only its first flight takes a load, and in a
  * campaign no more than the stores hold. 0 for one that carries none.
  */
 export function bombsToLoad(
   unit: Carrier | undefined,
-  type?: BombType,
+  type?: LoadType,
 ): number {
   const state = stateOf(unit);
   if (!state || state.flight || state.offMap) return 0;
@@ -178,12 +269,12 @@ export function bombsToLoad(
   if (!bombStock) return bombCapacity;
   return Math.min(
     bombCapacity,
-    type ? bombsOf(bombStock, type) : bombCount(bombStock),
+    type ? bombsOf(bombStock, type) * pointsOf(type) : bombPoints(bombStock),
   );
 }
 
 /**
- * Bombs its bomb bay may still take, before its first flight only. The bay is
+ * Bomb points of its bomb bay that may still be filled, before its first flight only. The bay is
  * there with the Internal Bomb Bay quirk (Aero.java:633-635).
  */
 export function bayBombsToLoad(unit: Carrier | undefined): number {
@@ -216,25 +307,27 @@ export function loadBlockedReason(
     return 'It takes no bombs aboard now';
   if (
     [bombs, bayBombs].some((load) =>
-      BOMB_TYPES.map((type) => bombsOf(load, type)).some(
+      LOAD_TYPES.map((type) => bombsOf(load, type)).some(
         (count) => !Number.isInteger(count) || count < 0,
       ),
     )
   )
     return 'Invalid number of bombs';
-  if (bombs && bombCount(bombs) > places)
-    return `It carries ${places} bombs at most`;
-  if (bayBombs && bombCount(bayBombs) > inBay)
-    return `Its bomb bay holds ${inBay} bombs at most`;
+  if (POD_TYPES.some((type) => bombsOf(bayBombs, type) > 0))
+    return 'Weapons go under its wings, not in the bomb bay';
+  if (bombs && bombPoints(bombs) > places)
+    return `It carries ${places} bomb points at most`;
+  if (bayBombs && bombPoints(bayBombs) > inBay)
+    return `Its bomb bay holds ${inBay} bomb points at most`;
   const stock = bombsInStores(unit);
   const short =
     stock &&
-    BOMB_TYPES.find(
+    LOAD_TYPES.find(
       (type) =>
         bombsOf(bombs, type) + bombsOf(bayBombs, type) > bombsOf(stock, type),
     );
   return short
-    ? `The stores hold ${bombsOf(stock, short)} of its ${BOMBS[short].weaponName}s`
+    ? `The stores hold ${bombsOf(stock, short)} of its ${LOADS[short].weaponName}s`
     : undefined;
 }
 
@@ -354,7 +447,7 @@ export function bombingBlockedReason(
     drops.reduce((sum, drop) => sum + bombsOf(drop, type), 0),
   );
   if (
-    BOMB_TYPES.some((type) => bombsOf(dropped, type) > bombsOf(carried, type))
+    LOAD_TYPES.some((type) => bombsOf(dropped, type) > bombsOf(carried, type))
   )
     return 'It does not carry that many bombs';
   const outOfBay = BOMB_TYPES.reduce(

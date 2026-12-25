@@ -5,7 +5,7 @@ import { createInitialUnitState } from '@/utils/gameplay/gameState/initializatio
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
 
 import { bombBlast, scatteredHex } from '../bombBlast';
-import { bombsToLoad } from '../bombs';
+import { bombsToLoad, loadBlockedReason } from '../bombs';
 import { planFlight } from '../flightState';
 
 const places = (file: string) =>
@@ -90,7 +90,7 @@ it('is loaded before its first flight and pays one thrust for five bombs', () =>
   expect(bombsToLoad(unit)).toBe(20);
   expect(fly(21, 1)).toEqual({
     ok: false,
-    reason: 'It carries 20 bombs at most',
+    reason: 'It carries 20 bomb points at most',
   });
   const most = plane.aerospaceInit?.maxThrust ?? 0;
   expect(fly(0, most).ok).toBe(true);
@@ -115,4 +115,23 @@ it('is loaded before its first flight and pays one thrust for five bombs', () =>
       },
     }),
   ).toBe(0);
+});
+
+it('takes weapons under its wings only', () => {
+  const state = (extra: object) =>
+    ({
+      unitQuirks: ['internal_bomb'],
+      combatState: {
+        kind: 'aero',
+        state: { bombCapacity: 5, bayCapacity: 5, ...extra },
+      },
+    }) as unknown as Parameters<typeof loadBlockedReason>[0];
+  const pods = { he: 0, cluster: 0, rocketPod: 1 };
+  expect(loadBlockedReason(state({}), { bombs: pods })).toBeUndefined();
+  expect(loadBlockedReason(state({}), { bayBombs: pods })).toMatch(/wings/);
+  expect(
+    loadBlockedReason(state({ bombStock: { he: 5, cluster: 5 } }), {
+      bombs: pods,
+    }),
+  ).toBe('The stores hold 0 of its Rocket Launcher 10 Pods');
 });

@@ -122,26 +122,29 @@ export function UnitSystemOrders({
           />
         );
       })}
-      {equipmentOrders(session, id).map(({ weaponId, on, label, detail }) => (
-        <ConfirmedOrder
-          key={weaponId ?? 'blue-shield'}
-          {...shared}
-          testId={`switch-equipment-button-${weaponId ?? 'blue-shield'}`}
-          label={label}
-          title={`${label}?`}
-          body={detail}
-          confirmLabel={label}
-          onConfirm={() =>
-            onSendIntent(
-              switchEquipmentIntent(authorPeerId, {
-                unitId: id,
-                on,
-                weaponId,
-              }),
-            )
-          }
-        />
-      ))}
+      {equipmentOrders(session, id).map(
+        ({ weaponId, on, label, detail, question }) => (
+          <ConfirmedOrder
+            key={weaponId ?? 'blue-shield'}
+            {...shared}
+            testId={`switch-equipment-button-${weaponId ?? 'blue-shield'}`}
+            label={label}
+            title={question?.title ?? `${label}?`}
+            body={detail}
+            confirmLabel={question?.confirm ?? label}
+            harmless={question?.harmless}
+            onConfirm={() =>
+              onSendIntent(
+                switchEquipmentIntent(authorPeerId, {
+                  unitId: id,
+                  on,
+                  weaponId,
+                }),
+              )
+            }
+          />
+        ),
+      )}
       <ChargeList>
         {chargeOrdersFor(session, id).map(({ charge, label, detail }) => (
           <ConfirmedOrder

@@ -108,7 +108,12 @@ const gearOrders = (page: Page) =>
     .locator('[data-command-id^="facing."]');
 
 /** Press one order on the board and confirm it. */
-async function giveOrder(page: Page, info: TestInfo, label: string) {
+async function giveOrder(
+  page: Page,
+  info: TestInfo,
+  label: string,
+  confirm = `Confirm ${label}`,
+) {
   const order = gearOrders(page).and(
     page.getByRole('button', { name: label, exact: true }),
   );
@@ -117,9 +122,7 @@ async function giveOrder(page: Page, info: TestInfo, label: string) {
     await expect(order).toBeEnabled();
   });
   await order.click();
-  await page
-    .getByRole('button', { name: `Confirm ${label}`, exact: true })
-    .click();
+  await page.getByRole('button', { name: confirm, exact: true }).click();
 }
 
 /** Open one of the tools behind "More movement options". */
@@ -413,7 +416,7 @@ test('a Hachiwara switches its vibroblade on and swings it @game', async ({
     'walk',
     field('hachiwara-hca-3t', 'Hachiwara HCA-3T'),
   );
-  await giveOrder(page, info, 'Vibroblade On (Right Arm)');
+  await giveOrder(page, info, 'Vibroblade On (Right Arm)', 'Turn On');
   await page.setViewportSize(DESKTOP);
   const key = (await page.getByTestId('map-paint-key').boundingBox())!;
   const chips = page.getByTestId('focused-movement-effects');
@@ -624,7 +627,7 @@ test('a Stuka takes bombs aboard and drops them out of a dive @game', async ({
     await openOrders(page);
     await fly.scrollIntoViewIfNeeded();
     await expect(fly).toBeInViewport({ ratio: 1 });
-    await expect(flight.getByText(/5 of \d+ bombs aboard/)).toBeVisible();
+    await expect(flight.getByText(/5 of \d+ bomb points used/)).toBeVisible();
   });
   await fly.click();
   await expect
@@ -655,4 +658,27 @@ test('a Stuka takes bombs aboard and drops them out of a dive @game', async ({
       ),
     )
     .toBe(true);
+});
+
+test('a Stuka can fire the rocket pod it took aboard @game', async ({
+  page,
+}, info) => {
+  await startMovement(page, 'aerospace:stuka-stu-k5', 'Stuka STU-K5');
+  await openOrders(page);
+  const flight = page.getByRole('group', { name: 'Flight Orders' });
+  await flight
+    .getByRole('button', { name: 'Increase Rocket Launcher Pods' })
+    .click();
+  await flight.getByRole('button', { name: 'Fly', exact: true }).click();
+  await expect
+    .poll(async () => (await playerUnit(page)).lockState)
+    .not.toBe('pending');
+  await holdUntilShooting(page);
+  await onBothScreens(page, info, 'rocket-pod', async () => {
+    await openWeaponWheel(page);
+    await page.keyboard.press('End');
+    const pod = page.getByRole('button', { name: /^Rocket Launcher 10 Pod/ });
+    await expect(pod).toBeInViewport();
+    await expect(pod).toBeEnabled();
+  });
 });

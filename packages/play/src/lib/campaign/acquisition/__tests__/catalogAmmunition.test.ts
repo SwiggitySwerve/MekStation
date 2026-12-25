@@ -13,7 +13,7 @@ import {
 } from '../../partsInventory';
 import { orderedPartPrice } from '../../repair/supplyPrice';
 import { orderableParts, partOrderRefusal } from '../orderableParts';
-import { partAvailability } from '../partTechnology';
+import { isOutOfUse, partAvailability } from '../partTechnology';
 
 const campaign = (options: object = {}) =>
   ({
@@ -62,10 +62,11 @@ it('prices a round as the bin order does', () => {
   );
 });
 
-// MegaMek 48fcb2f64 BombType.java:486-511,569-593.
+// MegaMek 48fcb2f64 BombType.java:486-511,569-619.
 it.each([
   ['bomb-he', 'HE Bomb', 5000, 'C'],
   ['bomb-cluster', 'Cluster Bomb', 8000, 'D'],
+  ['bomb-inferno', 'Inferno Bomb', 6000, 'D'],
 ])('sells %s by the piece', (id, partName, price, availability) => {
   const partId = `ammo-stores-0-${id}`;
   expect(partIdFor(partId)).toBe(partId);
@@ -79,6 +80,22 @@ it.each([
   expect(orderedPartPrice(campaign().options, partId, 3)).toBe(3 * price);
   expect(partAvailability(campaign(), partId, 3025)).toBe(availability);
 });
+
+// BombType.java:621-650,798-826: lost in the Succession Wars, then built again.
+it.each([
+  ['bomb-laser-guided', 3034, 'X', 3035, 'F', 10_000],
+  ['bomb-thunder', 3049, 'F', 3052, 'D', 12_000],
+])(
+  '%s is harder to find while it is lost',
+  (id, lost, rare, back, code, price) => {
+    const partId = `ammo-stores-0-${id}`;
+    expect(isOutOfUse(campaign(), partId, lost)).toBe(true);
+    expect(partAvailability(campaign(), partId, lost)).toBe(rare);
+    expect(isOutOfUse(campaign(), partId, back)).toBe(false);
+    expect(partAvailability(campaign(), partId, back)).toBe(code);
+    expect(orderedPartPrice(campaign().options, partId, 2)).toBe(2 * price);
+  },
+);
 
 it('holds Clan ammunition to the campaign limits and its availability', () => {
   const clan = 'ammo-stores-0-clan-ammo-lrm-20-registry';

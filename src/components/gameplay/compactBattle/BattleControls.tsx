@@ -75,13 +75,14 @@ function commandsActiveUnit({
   phaseQueueProjection: queue,
   playerSide,
   serverBattle,
+  commandedBy,
 }: IGameplayLayoutViewProps): boolean {
   // A teammate's unit is on this side, but its orders are not this player's.
   return (
     queue.activeUnitId != null &&
     !serverBattle?.watching &&
     queue.activeSide === playerSide &&
-    !serverBattle?.commandedBy?.(queue.activeUnitId)
+    !commandedBy(queue.activeUnitId)
   );
 }
 
