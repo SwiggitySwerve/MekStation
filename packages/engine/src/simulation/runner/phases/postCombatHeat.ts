@@ -80,7 +80,7 @@ export function runHeatPhase(options: {
       unitId,
       declaredMovementHeat: declaredMovementHeatForUnit(turnEvents, unitId),
       standUpHeat: standUpTryHeat(turnEvents, unit),
-      fireCrossingHeat: fireCrossingHeat(turnEvents, unitId, grid),
+      fireCrossingHeat: fireCrossingHeat(turnEvents, unit, grid),
       pulsedWeaponIds: pulsedWeaponIds(turnEvents, unitId),
       weaponsByUnit,
       grid,

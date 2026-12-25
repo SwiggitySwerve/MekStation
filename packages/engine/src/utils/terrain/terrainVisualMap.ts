@@ -98,6 +98,9 @@ export function visualKeyFor(
 ): TerrainVisualKey | null {
   const simpleKey = SIMPLE_TERRAIN_VISUAL_KEYS[type];
   if (simpleKey) return simpleKey;
+  // Jungle looks like woods of its level.
+  if (type === TerrainType.Jungle)
+    return level >= 2 ? 'heavy-woods' : 'light-woods';
   if (type === TerrainType.Water) return waterVisualKey(level);
   if (type === TerrainType.Building) return buildingVisualKey(level);
   // road, sand, mud, snow, ice, swamp, bridge, fire, smoke

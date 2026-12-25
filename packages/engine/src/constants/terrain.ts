@@ -22,6 +22,7 @@ export const TERRAIN_COLORS: Record<TerrainType, string> = {
   [TerrainType.Road]: '#6b7280', // gray-500
   [TerrainType.LightWoods]: '#86efac', // green-300
   [TerrainType.HeavyWoods]: '#22c55e', // green-500
+  [TerrainType.Jungle]: '#16a34a', // green-600
   [TerrainType.HeavyIndustrial]: '#64748b', // slate-500
   [TerrainType.PlantedField]: '#a3e635', // lime-400
   [TerrainType.Rough]: '#d6d3d1', // stone-300
@@ -89,6 +90,7 @@ export const TERRAIN_LAYER_ORDER: Record<TerrainType, number> = {
   [TerrainType.Rubble]: 6,
   [TerrainType.LightWoods]: 7,
   [TerrainType.HeavyWoods]: 8,
+  [TerrainType.Jungle]: 8,
   [TerrainType.PlantedField]: 8,
   [TerrainType.HeavyIndustrial]: 9,
   [TerrainType.Building]: 10,
@@ -116,6 +118,7 @@ export const TERRAIN_LAYER_ORDER: Record<TerrainType, number> = {
 export const TERRAIN_PATTERNS: Partial<Record<TerrainType, string>> = {
   [TerrainType.LightWoods]: 'pattern-light-woods',
   [TerrainType.HeavyWoods]: 'pattern-heavy-woods',
+  [TerrainType.Jungle]: 'pattern-heavy-woods',
   [TerrainType.HeavyIndustrial]: 'pattern-building',
   [TerrainType.Rough]: 'pattern-rough',
   [TerrainType.Rubble]: 'pattern-rubble',
