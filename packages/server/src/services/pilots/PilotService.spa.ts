@@ -91,15 +91,14 @@ export function removePilotSPA(
 
   // Nothing is given back for an ability that has no recorded price.
   const recorded = ref.xpSpent ?? 0;
-  const removeResult = repo.removeAbility(pilotId, spaId);
-  if (!removeResult.success) return removeResult;
+  // The XP moves first: a flaw whose granted XP is spent stays on the pilot.
+  const xpResult = applySpaXp(repo, pilotId, pilot, -recorded);
+  if (xpResult) return xpResult;
 
-  if (recorded > 0) {
-    const refundResult = repo.refundXp(pilotId, recorded);
-    if (!refundResult.success) return refundResult;
-  } else if (recorded < 0) {
-    const debitResult = repo.spendXp(pilotId, Math.abs(recorded));
-    if (!debitResult.success) return debitResult;
+  const removeResult = repo.removeAbility(pilotId, spaId);
+  if (!removeResult.success) {
+    rollbackSpaXp(repo, pilotId, -recorded);
+    return removeResult;
   }
 
   return { success: true, id: pilotId };
