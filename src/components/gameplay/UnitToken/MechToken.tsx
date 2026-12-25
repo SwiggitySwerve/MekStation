@@ -39,6 +39,7 @@ import {
   ACTIVE_TARGET_RING_COLOR,
   DestroyedCrossOverlay,
   SECONDARY_TARGET_RING_COLOR,
+  tokenSideBodyColor,
 } from './tokenVisuals';
 
 // =============================================================================
@@ -195,7 +196,11 @@ export const MechToken = React.memo(function MechToken({
           <MechSprite token={token} isSelected={token.isSelected} />
           {/* On the sprite and inside the pips, so it hides no armour. */}
           {!isDestroyed && token.secondaryFacing !== undefined && (
-            <TorsoMarker tip={HEX_SIZE * 0.62} facing={token.secondaryFacing} />
+            <TorsoMarker
+              tip={HEX_SIZE * 0.62}
+              facing={token.secondaryFacing}
+              color={tokenSideBodyColor(token.side, false)}
+            />
           )}
           {renderDesignation(token.designation)}
         </>

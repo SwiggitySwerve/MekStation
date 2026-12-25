@@ -133,7 +133,11 @@ export const ProtoMechToken = React.memo(function ProtoMechToken({
         />
       )}
       {!isDestroyed && token.secondaryFacing !== undefined && (
-        <TorsoMarker tip={HEX_SIZE * 0.8} facing={token.secondaryFacing} />
+        <TorsoMarker
+          tip={HEX_SIZE * 0.8}
+          facing={token.secondaryFacing}
+          color={bodyColor}
+        />
       )}
 
       {/* Main gun symbol — small circle overlay at bottom-right of token */}
