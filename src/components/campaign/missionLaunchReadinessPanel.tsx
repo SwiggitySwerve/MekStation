@@ -185,23 +185,25 @@ export function MissionReadinessPanel({
                         {unitProjection.repairTicketCount}
                       </CampaignFact>
                     </span>
-                    <UnitReadinessReasons
-                      unitId={unit.unitId}
-                      reasons={unitProjection.reasons}
-                    />
-                    {buildCustomizeHref &&
-                    isBattleMechReference(unit.unitRef) ? (
-                      <a
-                        href={buildCustomizeHref(unit.unitId)}
-                        className={`${buttonClasses('secondary')} mt-2`}
-                        data-testid={`mission-readiness-customize-${unit.unitId}`}
-                      >
-                        Open Refit Editor
-                      </a>
-                    ) : null}
                   </span>
                 }
               />
+              {/* Outside the label, which is dimmed for a blocked unit. */}
+              <div className="pl-6">
+                <UnitReadinessReasons
+                  unitId={unit.unitId}
+                  reasons={unitProjection.reasons}
+                />
+                {buildCustomizeHref && isBattleMechReference(unit.unitRef) ? (
+                  <a
+                    href={buildCustomizeHref(unit.unitId)}
+                    className={`${buttonClasses('secondary')} mt-2`}
+                    data-testid={`mission-readiness-customize-${unit.unitId}`}
+                  >
+                    Open Refit Editor
+                  </a>
+                ) : null}
+              </div>
             </div>
           );
         })}
