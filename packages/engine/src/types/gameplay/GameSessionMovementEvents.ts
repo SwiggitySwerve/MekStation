@@ -341,9 +341,15 @@ export const UNIT_ORDERS = [
 /**
  * An ECM suite's mode, the reactor's manual switch, a dodge, what Variable Range
  * Targeting is set to, clearing jammed Rotary autocannons, setting off
- * the suicide implants of a unit or of half its troopers, or laying, setting and exploding demolition charges.
+ * suicide implants, or laying, setting and exploding demolition charges.
  */
 export type UnitOrder = (typeof UNIT_ORDERS)[number];
+
+/**
+ * The orders a player is offered. `detonate-half` is only read: battles
+ * recorded before `detonate` took a number of troopers hold it.
+ */
+export type OfferedUnitOrder = Exclude<UnitOrder, 'detonate-half'>;
 
 /** Orders recorded as a changed movement state, not as an order given. */
 export const MOVEMENT_STATE_ORDERS = [
@@ -364,6 +370,8 @@ export function isMovementStateOrder(
 export interface IUnitOrderGivenPayload {
   readonly unitId: string;
   readonly order: UnitOrder;
+  /** How many of a platoon or squad set their implants off; all if absent. */
+  readonly troopers?: number;
 }
 
 /** The unit links with `peerId`'s network, or leaves its own when null. */
