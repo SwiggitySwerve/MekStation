@@ -785,18 +785,7 @@ export const ClientMessageSchema = z.discriminatedUnion('kind', [
 export type IClientMessage = z.infer<typeof ClientMessageSchema>;
 export type ICampaignClientMessage = Extract<
   IClientMessage,
-  {
-    kind:
-      | 'Heartbeat'
-      | 'CampaignJoin'
-      | 'CampaignGrantJoin'
-      | 'CampaignGrantAck'
-      | 'CampaignProposal'
-      | 'CampaignDecision'
-      | 'CampaignHostIntent'
-      | 'CampaignParticipation'
-      | 'CampaignAck';
-  }
+  { kind: 'Heartbeat' | CampaignSyncClientKind }
 >;
 
 export function isCampaignClientMessage(
@@ -804,14 +793,7 @@ export function isCampaignClientMessage(
 ): message is ICampaignClientMessage {
   return (
     message.kind === 'Heartbeat' ||
-    message.kind === 'CampaignJoin' ||
-    message.kind === 'CampaignGrantJoin' ||
-    message.kind === 'CampaignGrantAck' ||
-    message.kind === 'CampaignProposal' ||
-    message.kind === 'CampaignDecision' ||
-    message.kind === 'CampaignHostIntent' ||
-    message.kind === 'CampaignParticipation' ||
-    message.kind === 'CampaignAck'
+    CampaignSyncClientKindSchema.safeParse(message.kind).success
   );
 }
 
