@@ -13,8 +13,8 @@ import {
   HISTORICAL_BATTLE_SOURCE,
   reviewBattleRules,
 } from '../../battleOpening';
+import { calculateToHitWithC3Result } from '../c3';
 import { calculateToHit } from '../calculate';
-import { buildToHitForecast } from '../forecast';
 
 const shot = {
   attacker: {
@@ -68,32 +68,23 @@ it.each([
 
 const both = { rangedPenaltyPerWound: 0, hullDownCover: 'stack' } as const;
 
-it('uses the same choices for direct and C3 forecasts, including a zero penalty', () => {
-  const weapon = {
-    weaponId: 'ml',
-    weaponName: 'Medium Laser',
-    shortRange: 3,
-    mediumRange: 6,
-    longRange: 9,
-    minRange: 0,
-  };
-  const [row] = buildToHitForecast(shot.attacker, shot.target, [weapon], 5, {
+it('uses the same choices for a direct and a C3 shot, including a zero penalty', () => {
+  const direct = {
+    ...shot,
     rules: both,
-    c3Targeting: () => ({
-      benefitApplied: true,
-      bestBracket: RangeBracket.Short,
-      spotterId: 'scout',
-      spotterRange: 2,
-      denialReason: null,
-    }),
+    rangeBracket: RangeBracket.Medium,
+    range: 5,
+  };
+  const network = calculateToHitWithC3Result(direct, {
+    benefitApplied: true,
+    bestBracket: RangeBracket.Short,
+    spotterId: 'scout',
+    spotterRange: 2,
+    denialReason: null,
   });
-  expect(row.finalToHit).toBe(7);
-  expect(row.modifiers.map((m) => m.name)).toContain('C3 Network');
-  expect(
-    buildToHitForecast(shot.attacker, shot.target, [weapon], 5, {
-      rules: both,
-    })[0].finalToHit,
-  ).toBe(9);
+  expect(network.finalToHit).toBe(7);
+  expect(network.modifiers.map((m) => m.name)).toContain('C3 Network');
+  expect(calculateToHit(direct).finalToHit).toBe(9);
 });
 
 it('keeps the target and attacker gates independent and leaves other crew rows alone', () => {

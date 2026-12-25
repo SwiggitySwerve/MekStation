@@ -8,14 +8,6 @@ import {
 } from '@/engine/__tests__/rangedProtoMechFixtures';
 import { projectComposerAssignments } from '@/lib/battle-session/planning/attackForecast';
 import { weaponStatusForAttack } from '@/utils/gameplay/combatProjection.committedAttack';
-import {
-  buildToHitForecast,
-  weaponToForecastInput,
-} from '@/utils/gameplay/toHit/forecast';
-import {
-  buildWeaponAttackAttackerToHitState,
-  buildWeaponAttackTargetToHitState,
-} from '@/utils/gameplay/toHit/stateHydration';
 import { buildWeaponAttacks } from '@/utils/gameplay/weaponAttackBuilder';
 
 /** The composer's row and weapon option for one assigned shot. */
@@ -58,28 +50,8 @@ function planning(
   return { option: focusedCombat?.weaponRangeOptions[0], composer: forecasts };
 }
 
-/** The forecast builder's row for the laser, with no network to help it. */
-function builderRow(
-  range: number,
-  settings: Parameters<typeof battle>[1] = {},
-) {
-  const { p1, e1 } = battle(range, settings).currentState.units;
-  const [row] = buildToHitForecast(
-    buildWeaponAttackAttackerToHitState(p1, 4, undefined, undefined),
-    buildWeaponAttackTargetToHitState(e1, false),
-    [weaponToForecastInput(laser)],
-    range,
-  );
-  return row;
-}
-
 describe('ProtoMech sensor restrictions in forecasts', () => {
   it('labels the refused shot out of range and omits its composer row', () => {
-    expect(builderRow(5)).toMatchObject({
-      outOfRange: true,
-      hitProbability: 0,
-      finalToHit: Infinity,
-    });
     const { option, composer } = planning(5);
     expect(option).toMatchObject({ inRange: false });
     expect(option?.toHitNumber).toBeUndefined();
@@ -108,7 +80,6 @@ describe('ProtoMech sensor restrictions in forecasts', () => {
     expect(composer.get(laser.id)?.hitProbability).toBe(17);
   });
   it('refuses a Long shot when the head is gone', () => {
-    expect(builderRow(5, { hits: 'destroyed' }).outOfRange).toBe(true);
     expect(planning(5, { hits: 'destroyed' }).option).toMatchObject({
       inRange: false,
     });
