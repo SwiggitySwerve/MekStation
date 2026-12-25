@@ -410,7 +410,7 @@ describe('grant channel replay/live handshake', () => {
     );
     expect(logged).toHaveBeenCalledWith(
       expect.stringContaining(CAMPAIGN_ID),
-      expect.objectContaining({ message: 'grant store down' }),
+      expect.objectContaining({ message: 'Campaign grant read failed' }),
     );
     logged.mockRestore();
   });
