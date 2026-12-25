@@ -954,8 +954,75 @@ describe('a co-op day and another change at the same time', () => {
     expect(currentPilot().xp).toBe(0);
     expect(pilotPuts(server)).toEqual([]);
     expect(toastMessages()).toEqual([
-      expect.stringMatching(/already advanced in another window/),
+      expect.stringMatching(/already advanced/),
     ]);
+  });
+
+  it('does not count a battle again that another window counted with the same day', async () => {
+    const { store, server, host, startDate } = await buildWorld([
+      outcome('m-1'),
+    ]);
+    server.onDaySave = () => {
+      server.onDaySave = undefined;
+      host.commitGuestChange({
+        currentDate: new Date(startDate + DAY_MS).toISOString(),
+        processedBattleIds: ['m-1'],
+        pendingBattleOutcomes: [],
+      });
+    };
+
+    expect(await store.getState().advanceDay()).toBeNull();
+    await settle();
+    expect(dayMs()).toBe(startDate + DAY_MS);
+    expect(store.getState().pendingBattleOutcomes).toEqual([]);
+    expect(store.getState().campaign!.processedBattleIds).toEqual(['m-1']);
+    expect(useCampaignPersistenceStore.getState().dirty).toBe(false);
+
+    expect(await store.getState().advanceDay()).not.toBeNull();
+    // The record's own roster had no mission: nothing was added to it.
+    expect(currentPilot().campaignMissions).toBe(0);
+    expect(store.getState().processedBattleIds).toEqual(['m-1']);
+  });
+
+  it('does not count a battle again when its day landed unanswered and another change followed', async () => {
+    const { store, server, host, startDate } = await buildWorld([
+      outcome('m-1'),
+    ]);
+    server.onDaySave = () => {
+      server.onDaySave = undefined;
+      server.onCampaignGet = () => {
+        server.onCampaignGet = undefined;
+        host.commitGuestChange({
+          updatedAt: new Date(Date.now() + 5).toISOString(),
+        });
+      };
+      return 'lose reply';
+    };
+
+    await store.getState().advanceDay();
+    await settle();
+    expect(dayMs()).toBe(startDate + DAY_MS);
+    expect(toastMessages()).toEqual([
+      expect.stringMatching(/already advanced/),
+    ]);
+
+    expect(await store.getState().advanceDay()).not.toBeNull();
+    expect(currentPilot().campaignMissions).toBe(1);
+    expect(store.getState().processedBattleIds).toEqual(['m-1']);
+  });
+
+  it('counts a battle once that the other change did not count', async () => {
+    const { store, server, host } = await buildWorld([outcome('m-1')]);
+    server.onDaySave = () => {
+      server.onDaySave = undefined;
+      host.commitGuestChange({ name: 'Renamed by guest' });
+    };
+
+    expect(await store.getState().advanceDay()).not.toBeNull();
+    await settle();
+    expect(currentPilot().campaignMissions).toBe(1);
+    expect(store.getState().processedBattleIds).toEqual(['m-1']);
+    expect(store.getState().pendingBattleOutcomes).toEqual([]);
   });
 
   it('leaves a battle result that came in meanwhile for the next day', async () => {

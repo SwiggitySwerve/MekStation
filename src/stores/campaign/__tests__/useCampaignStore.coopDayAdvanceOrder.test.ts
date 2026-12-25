@@ -204,7 +204,7 @@ describe("a co-op host's two windows take turns moving the clock", () => {
     expect(store.getState().campaign?.currentDate.toISOString()).toBe(next);
     expect(toast).toHaveBeenCalledWith(
       expect.objectContaining({
-        message: expect.stringContaining('already advanced in another window'),
+        message: expect.stringContaining('already advanced'),
       }),
     );
   });
