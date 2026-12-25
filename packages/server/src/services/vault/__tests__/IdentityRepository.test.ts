@@ -131,6 +131,35 @@ describe('IdentityRepository', () => {
   // ===========================================================================
 
   describe('initialize', () => {
+    it('should create required columns', async () => {
+      await repository.initialize();
+
+      expect(mockDb.exec).toHaveBeenCalledWith(
+        expect.stringContaining('id TEXT PRIMARY KEY'),
+      );
+      expect(mockDb.exec).toHaveBeenCalledWith(
+        expect.stringContaining('display_name TEXT NOT NULL'),
+      );
+      expect(mockDb.exec).toHaveBeenCalledWith(
+        expect.stringContaining('public_key TEXT NOT NULL'),
+      );
+      expect(mockDb.exec).toHaveBeenCalledWith(
+        expect.stringContaining('encrypted_private_key TEXT NOT NULL'),
+      );
+      expect(mockDb.exec).toHaveBeenCalledWith(
+        expect.stringContaining('friend_code TEXT NOT NULL UNIQUE'),
+      );
+      expect(mockDb.exec).toHaveBeenCalledWith(
+        expect.stringContaining('created_at TEXT NOT NULL'),
+      );
+      expect(mockDb.exec).toHaveBeenCalledWith(
+        expect.stringContaining('avatar TEXT'),
+      );
+      expect(mockDb.exec).toHaveBeenCalledWith(
+        expect.stringContaining('is_active INTEGER DEFAULT 0'),
+      );
+    });
+
     it('should only initialize once', async () => {
       await repository.initialize();
       await repository.initialize();

@@ -17,6 +17,7 @@ import {
   verifyMessage,
   getPublicIdentity,
   encodeFriendCode,
+  decodeFriendCode,
   isValidFriendCode,
   fromBase64,
 } from '@/services/vault/IdentityService';
@@ -156,6 +157,21 @@ describe('Vault Identity Flow Integration', () => {
   });
 
   describe('Friend Code Round-Trip', () => {
+    it('should encode and decode friend codes correctly', async () => {
+      const stored = await createIdentity('FriendCodeRoundTrip', 'password123');
+      const publicKeyBytes = fromBase64(stored.publicKey);
+
+      // Encode friend code
+      const friendCode = encodeFriendCode(publicKeyBytes);
+      expect(friendCode).toBe(stored.friendCode);
+
+      // Decode friend code back to bytes
+      const decodedBytes = decodeFriendCode(friendCode);
+
+      // First 10 bytes should match
+      expect(decodedBytes).toEqual(publicKeyBytes.slice(0, 10));
+    });
+
     it('should validate friend code format', () => {
       expect(isValidFriendCode('ABCD-EFGH-JKLM-NPQR')).toBe(true);
       expect(isValidFriendCode('abcd-efgh-jklm-npqr')).toBe(true); // Case insensitive

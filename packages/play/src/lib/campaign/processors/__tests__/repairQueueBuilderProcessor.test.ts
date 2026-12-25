@@ -3,6 +3,7 @@
  */
 
 import type { ICampaign } from '@/types/campaign/Campaign';
+import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 import type {
   IUnitCombatState,
   IUnitMaxState,
@@ -151,5 +152,36 @@ describe('repairQueueBuilderProcessor', () => {
       (result.campaign as ICampaignWithBattleState).repairQueue ?? [];
     expect(queue).toHaveLength(1);
     expect(queue.every((t) => t.unitId === UNIT_ID)).toBe(true);
+  });
+
+  it('preserves existing repair queue entries from prior days', () => {
+    const priorTicket: IRepairTicket = {
+      ticketId: 'prior-ticket',
+      unitId: 'another-unit',
+      kind: 'armor',
+      location: 'RA',
+      pointsToRestore: 3,
+      expectedHours: 0.3,
+      partsRequired: [
+        { partId: 'standard-armor-pt', quantity: 3, matched: false },
+      ],
+      source: 'manual',
+      matchId: null,
+      createdAt: TEST_DATE.toISOString(),
+      status: 'queued',
+    };
+    const base: ICampaignWithBattleState = {
+      ...makeBaseCampaign(),
+      pendingBattleOutcomes: [makePendingOutcome()],
+      unitCombatStates: { [UNIT_ID]: makeDamagedState() },
+      unitMaxStates: { [UNIT_ID]: makeMaxState() },
+      repairQueue: [priorTicket],
+    };
+    const result = repairQueueBuilderProcessor.process(base, TEST_DATE);
+    const queue =
+      (result.campaign as ICampaignWithBattleState).repairQueue ?? [];
+    // Existing ticket preserved + 1 new combat ticket = 2 total.
+    expect(queue).toHaveLength(2);
+    expect(queue[0].ticketId).toBe('prior-ticket');
   });
 });

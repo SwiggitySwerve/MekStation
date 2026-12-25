@@ -192,6 +192,33 @@ describe('checkTurnover', () => {
     expect(result.departureType).toBeNull();
   });
 
+  it('should skip Wounded roster entries', () => {
+    const entry = createTestEntry({ status: CampaignPilotStatus.Wounded });
+    const pilot = createTestPilot();
+    const campaign = createTestCampaign();
+    const random = randomFor2d6(1, 1);
+    const result = checkTurnover(entry, pilot, campaign, random);
+    expect(result.passed).toBe(true);
+  });
+
+  it('should skip Critical roster entries', () => {
+    const entry = createTestEntry({ status: CampaignPilotStatus.Critical });
+    const pilot = createTestPilot();
+    const campaign = createTestCampaign();
+    const random = randomFor2d6(1, 1);
+    const result = checkTurnover(entry, pilot, campaign, random);
+    expect(result.passed).toBe(true);
+  });
+
+  it('should skip KIA roster entries', () => {
+    const entry = createTestEntry({ status: CampaignPilotStatus.KIA });
+    const pilot = createTestPilot();
+    const campaign = createTestCampaign();
+    const random = randomFor2d6(1, 1);
+    const result = checkTurnover(entry, pilot, campaign, random);
+    expect(result.passed).toBe(true);
+  });
+
   it('should skip commander when commanderImmune option is true', () => {
     const entry = createTestEntry({ isCommander: true });
     const pilot = createTestPilot();

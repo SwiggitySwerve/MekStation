@@ -643,6 +643,35 @@ describe('Forces API Routes', () => {
       expect(data.validation.isValid).toBe(true);
     });
 
+    it('should return validation errors', async () => {
+      const invalidValidation = {
+        isValid: false,
+        errors: [{ code: 'EMPTY_SLOT', message: 'Slot 2 is empty', slot: 2 }],
+        warnings: [
+          {
+            code: 'LOW_BV',
+            message: 'Low battle value',
+            assignmentId: 'assign-1',
+          },
+        ],
+      };
+
+      mockForceService.validateForce.mockReturnValue(invalidValidation);
+
+      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+        method: 'GET',
+        query: { id: 'force-1' },
+      });
+
+      await validateHandler(req, res);
+
+      expect(res._getStatusCode()).toBe(200);
+      const data = parseApiResponse<ForceValidationResponse>(res);
+      expect(data.validation.isValid).toBe(false);
+      expect(data.validation.errors).toHaveLength(1);
+      expect(data.validation.warnings).toHaveLength(1);
+    });
+
     it('should reject missing ID', async () => {
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
         method: 'GET',

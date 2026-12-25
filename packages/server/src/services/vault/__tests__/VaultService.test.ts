@@ -43,6 +43,14 @@ describe('VaultService', () => {
       expect(folder.parentId).toBeNull();
     });
 
+    it('should create a folder with description', async () => {
+      const folder = await service.createFolder('Test', {
+        description: 'A test folder',
+      });
+
+      expect(folder.description).toBe('A test folder');
+    });
+
     it('should create a child folder', async () => {
       const parent = await service.createFolder('Parent');
       const child = await service.createFolder('Child', {
