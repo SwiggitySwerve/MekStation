@@ -4,11 +4,8 @@
  * command → validate → append (fsync) → acknowledge → project, in one
  * place, for campaigns whose authority is the journal.
  *
- * Until now that sequence only existed inside `CampaignMatchHost`, which
- * means it only ran when a MULTIPLAYER session happened to be open. A
- * campaign is not more or less authoritative depending on whether anyone
- * else is connected, so the pipeline is lifted out of the session and
- * keyed on authority instead.
+ * Whether a multiplayer session is open makes no difference here: authority
+ * decides, not who is connected.
  *
  * Three properties the ordering exists to give, none of which survive
  * being rearranged for convenience:
@@ -519,39 +516,28 @@ export async function executeCampaignCommand(
     }
   }
 
-  // Task 6.2a: an acceptance is authorised by the offer the SOURCE holds,
-  // read under this command's own prepared transaction. It leaves the
-  // shared path here because its validation input - the compact contract -
-  // is not known until that read has happened.
-  if (request.intent.kind === 'AcceptContract') {
-    const outcome = await appendDurableAcceptContract(
-      deps.journal,
-      request,
-      request.intent,
-      priorEvents,
-      priorState,
-    );
-    return outcome.kind === 'refused'
-      ? outcome.result
-      : acknowledgeCommit(
-          store,
-          request.campaignId,
-          request.commandId,
-          outcome.events,
-          outcome.expectedDigest,
-        );
-  }
-
-  // K14b: a hire is priced by the offer the SOURCE holds, read under its
-  // own prepared transaction, for the same reason an acceptance is.
-  if (request.intent.kind === 'HireOffer') {
-    const outcome = await appendDurableHireOffer(
-      deps.journal,
-      request,
-      request.intent,
-      priorEvents,
-      priorState,
-    );
+  // An acceptance is authorised, and a hire priced, by the offer the SOURCE
+  // holds, read under the command's own prepared transaction. Both leave the
+  // shared path here because their validation input is not known until that
+  // read has happened.
+  const { intent } = request;
+  if (intent.kind === 'AcceptContract' || intent.kind === 'HireOffer') {
+    const outcome =
+      intent.kind === 'AcceptContract'
+        ? await appendDurableAcceptContract(
+            deps.journal,
+            request,
+            intent,
+            priorEvents,
+            priorState,
+          )
+        : await appendDurableHireOffer(
+            deps.journal,
+            request,
+            intent,
+            priorEvents,
+            priorState,
+          );
     return outcome.kind === 'refused'
       ? outcome.result
       : acknowledgeCommit(
