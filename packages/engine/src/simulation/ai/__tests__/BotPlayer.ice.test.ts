@@ -60,6 +60,7 @@ function drive(
     depth = 2,
     jumpMP = 0,
     ai = {},
+    seesEnemy = true,
   }: {
     readonly source?: string;
     readonly start?: number;
@@ -68,6 +69,7 @@ function drive(
     readonly depth?: number;
     readonly jumpMP?: number;
     readonly ai?: Partial<ReturnType<typeof toAIUnitState>>;
+    readonly seesEnemy?: boolean;
   } = {},
 ): readonly IHexCoordinate[] {
   const grid = boardWith(isIce, depth);
@@ -81,13 +83,15 @@ function drive(
       { ...toAIUnitState(unit, [], 4), ...ai },
       grid,
       capability,
-      [
-        {
-          ...toAIUnitState(stateOf(ATLAS, 0), [], 4),
-          unitId: 'enemy',
-          position: NORTH,
-        },
-      ],
+      seesEnemy
+        ? [
+            {
+              ...toAIUnitState(stateOf(ATLAS, 0), [], 4),
+              unitId: 'enemy',
+              position: NORTH,
+            },
+          ]
+        : [],
     );
     if (!moveEvent) break;
     const { path, valid } = planAuthoritativeAIMovement({
@@ -158,6 +162,15 @@ it.each([
     }
   },
 );
+
+it('goes round the ice to where it looks for an enemy it cannot see', () => {
+  const looks = { ai: { searchHex: NORTH }, seesEnemy: false, turns: 8 };
+  for (const seed of SEEDS) {
+    const round = drive(bay, { ...looks, seed });
+    expect(iceIn(round, bay)).toBe(0);
+    expect(round.at(-1)!.r).toBeLessThan(-5);
+  }
+});
 
 it.each([
   [2, 0],

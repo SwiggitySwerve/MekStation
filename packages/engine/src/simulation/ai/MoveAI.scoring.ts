@@ -73,7 +73,7 @@ function destinationOffersCover(
 const MAP_CENTER: IHexCoordinate = { q: 0, r: 0 };
 
 /** Where a unit heads with no enemy in sight: without a hint, to the middle. */
-const lookingFor = ({ searchHex }: IAIUnitState): IHexCoordinate =>
+export const lookingFor = ({ searchHex }: IAIUnitState): IHexCoordinate =>
   searchHex ?? MAP_CENTER;
 
 /** What a shot that needs a torso twist is worth next to one straight ahead. */

@@ -27,6 +27,7 @@ import { waterDepthAtPosition } from '@/utils/gameplay/waterDepth';
 import type { IAIUnitState, IMove } from './types';
 
 import { longestWeaponRange } from './AILoadedWeapon';
+import { lookingFor } from './MoveAI.scoring';
 
 type InHex = (at: IHexCoordinate) => boolean;
 
@@ -36,8 +37,6 @@ export const ICE_DETOUR = 6;
 const POINT = 1500;
 /** A landing breaks the ice on 4 or more, a step on a 6. */
 const LANDING = 3;
-
-const MAP_CENTER: IHexCoordinate = { q: 0, r: 0 };
 
 /** Whether ice in the hex breaks over water under what walks or lands on it. */
 function breaksIn(
@@ -101,7 +100,9 @@ function aimOf(
   if (missionGoal && 'hex' in missionGoal)
     return (at) => hexDistance(at, missionGoal.hex) <= CONTROL_RADIUS;
   const targets =
-    enemies.length > 0 ? enemies.map(({ position }) => position) : [MAP_CENTER];
+    enemies.length > 0
+      ? enemies.map(({ position }) => position)
+      : [lookingFor(unit)];
   const range = Math.max(1, longestWeaponRange(unit));
   return (at) =>
     !isThin(at) && targets.some((target) => hexDistance(at, target) <= range);
