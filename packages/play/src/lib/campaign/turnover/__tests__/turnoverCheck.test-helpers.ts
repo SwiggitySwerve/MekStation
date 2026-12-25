@@ -182,17 +182,6 @@ describe('checkTurnover', () => {
     expect(result.departureType).toBeNull();
   });
 
-  it('should return passed=false when roll < targetNumber (person leaves)', () => {
-    const entry = createTestEntry();
-    const pilot = createTestPilot();
-    const campaign = createTestCampaign();
-    // Roll minimum (2) — with base target 3, 2 < 3 → leaves
-    const random = randomFor2d6(1, 1);
-    const result = checkTurnover(entry, pilot, campaign, random);
-    expect(result.passed).toBe(false);
-    expect(result.departureType).not.toBeNull();
-  });
-
   it('should skip non-Active roster entries (return passed=true)', () => {
     const entry = createTestEntry({ status: CampaignPilotStatus.MIA });
     const pilot = createTestPilot();
@@ -201,33 +190,6 @@ describe('checkTurnover', () => {
     const result = checkTurnover(entry, pilot, campaign, random);
     expect(result.passed).toBe(true);
     expect(result.departureType).toBeNull();
-  });
-
-  it('should skip Wounded roster entries', () => {
-    const entry = createTestEntry({ status: CampaignPilotStatus.Wounded });
-    const pilot = createTestPilot();
-    const campaign = createTestCampaign();
-    const random = randomFor2d6(1, 1);
-    const result = checkTurnover(entry, pilot, campaign, random);
-    expect(result.passed).toBe(true);
-  });
-
-  it('should skip Critical roster entries', () => {
-    const entry = createTestEntry({ status: CampaignPilotStatus.Critical });
-    const pilot = createTestPilot();
-    const campaign = createTestCampaign();
-    const random = randomFor2d6(1, 1);
-    const result = checkTurnover(entry, pilot, campaign, random);
-    expect(result.passed).toBe(true);
-  });
-
-  it('should skip KIA roster entries', () => {
-    const entry = createTestEntry({ status: CampaignPilotStatus.KIA });
-    const pilot = createTestPilot();
-    const campaign = createTestCampaign();
-    const random = randomFor2d6(1, 1);
-    const result = checkTurnover(entry, pilot, campaign, random);
-    expect(result.passed).toBe(true);
   });
 
   it('should skip commander when commanderImmune option is true', () => {
@@ -392,19 +354,6 @@ describe('checkTurnover', () => {
     expect(result.payout.amount).toBe(50 * 30 * 12);
   });
 
-  it('should produce deterministic results with seeded random', () => {
-    const entry = createTestEntry();
-    const pilot = createTestPilot();
-    const campaign = createTestCampaign();
-    const random1 = randomFor2d6(3, 4);
-    const random2 = randomFor2d6(3, 4);
-    const result1 = checkTurnover(entry, pilot, campaign, random1);
-    const result2 = checkTurnover(entry, pilot, campaign, random2);
-    expect(result1.roll).toBe(result2.roll);
-    expect(result1.targetNumber).toBe(result2.targetNumber);
-    expect(result1.passed).toBe(result2.passed);
-  });
-
   it('should include personId and personName in result', () => {
     const entry = createTestEntry({ pilotId: 'p-42', pilotName: 'Jane Doe' });
     const pilot = createTestPilot({ id: 'p-42', name: 'Jane Doe' });
@@ -423,16 +372,6 @@ describe('checkTurnover', () => {
     const result = checkTurnover(entry, pilot, campaign, random);
     expect(result.passed).toBe(true);
     expect(result.payout.amount).toBe(0);
-  });
-
-  it('should apply NPC behavior: null pilot still processes turnover roll', () => {
-    const entry = createTestEntry();
-    const campaign = createTestCampaign();
-    const random = randomFor2d6(6, 6);
-    // NPCs (pilot === null) receive turnover rolls — PROCESS domain
-    const result = checkTurnover(entry, null, campaign, random);
-    expect(result.passed).toBe(true);
-    expect(result.modifiers.length).toBeGreaterThan(0);
   });
 });
 

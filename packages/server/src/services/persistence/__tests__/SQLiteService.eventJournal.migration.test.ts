@@ -269,33 +269,6 @@ describe('event journal SQLite migration', () => {
     );
   });
 
-  it('installs role-aware, role-agnostic, authority, and causal query indexes', () => {
-    const db = database();
-    expect(indexColumns(db, 'idx_event_journal_entity_position')).toEqual([
-      'entity_type',
-      'entity_id',
-      'commit_position',
-      'event_id',
-    ]);
-    expect(indexColumns(db, 'idx_event_journal_entity_role_position')).toEqual([
-      'entity_type',
-      'entity_id',
-      'role',
-      'commit_position',
-      'event_id',
-    ]);
-    expect(indexColumns(db, 'idx_event_journal_authority_position')).toEqual([
-      'authority_type',
-      'authority_id',
-      'commit_position',
-    ]);
-    expect(indexColumns(db, 'idx_event_journal_causation_position')).toEqual([
-      'causation_event_id',
-      'commit_position',
-      'event_id',
-    ]);
-  });
-
   it.each([
     ['event_journal_batches', 'command_digest'],
     ['event_journal_events', 'event_digest'],

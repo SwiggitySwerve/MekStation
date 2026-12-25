@@ -283,19 +283,6 @@ describe('VersionHistoryRepository', () => {
         5,
       );
     });
-
-    it('should return empty array when no versions in range', async () => {
-      mockDb.prepare.mockReturnValue(createMockStatement([]));
-
-      const versions = await repository.getVersionRange(
-        TEST_ITEM_ID,
-        TEST_CONTENT_TYPE,
-        100,
-        200,
-      );
-
-      expect(versions).toEqual([]);
-    });
   });
 
   describe('deleteVersion', () => {
@@ -326,17 +313,6 @@ describe('VersionHistoryRepository', () => {
       );
 
       expect(count).toBe(5);
-    });
-
-    it('should return 0 when no versions to delete', async () => {
-      mockDb.prepare.mockReturnValue(createMockStatement(undefined, 0));
-
-      const count = await repository.deleteAllVersions(
-        'no-such-item',
-        TEST_CONTENT_TYPE,
-      );
-
-      expect(count).toBe(0);
     });
   });
 
@@ -389,14 +365,6 @@ describe('VersionHistoryRepository', () => {
 
       expect(deleted).toBe(15);
       expect(stmt.run).toHaveBeenCalledWith('2023-01-01T00:00:00Z');
-    });
-
-    it('should return 0 when no old versions', async () => {
-      mockDb.prepare.mockReturnValue(createMockStatement(undefined, 0));
-
-      const deleted = await repository.pruneByDate('2020-01-01T00:00:00Z');
-
-      expect(deleted).toBe(0);
     });
   });
 

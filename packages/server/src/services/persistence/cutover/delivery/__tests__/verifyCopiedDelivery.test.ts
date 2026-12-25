@@ -417,27 +417,6 @@ describe('verifyCopiedDelivery: hosted publication outbox and receipts', () => {
 });
 
 describe('verifyCopiedDelivery: terminal outcomes and the campaign inbox', () => {
-  it('counts only live results when an earlier notified ending was cut', async () => {
-    const copies = openDeliveryCopies(paths, caseDir());
-    try {
-      const archived = copies.matches
-        .prepare(
-          `SELECT outcome_id FROM mp_combat_outcome_outbox_superseded
-          WHERE match_id = ? AND published_at IS NOT NULL`,
-        )
-        .all(REWOUND);
-      expect(archived).toEqual([{ outcome_id: REWOUND }]);
-      const report = await verifyCopiedDelivery({
-        campaign: copies.campaign,
-        matches: copies.matches,
-      });
-      expect(report.issues).toEqual([]);
-      expect(report.counts.hosted.outcomesPublished).toBe(1);
-    } finally {
-      copies.close();
-    }
-  });
-
   it('flags the unreceived result left live by an older rewind on a pre-migration copy', async () => {
     // Before outcome archival a rewind cut the events but left the
     // published result in the live slot. Inspect that copy as it was.

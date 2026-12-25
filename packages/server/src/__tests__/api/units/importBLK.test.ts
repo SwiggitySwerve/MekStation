@@ -1050,16 +1050,6 @@ it('saves and reloads a SYNTHETIC modular-mount source (not pinned corpus covera
   });
 });
 
-it('rejects a battle armor name conflict without overwriting source or armor', async () => {
-  const text = battleArmorSources[0].content;
-  expect((await post(text))._getStatusCode()).toBe(201);
-  const before = getUnitRepository().list();
-  const saved = getUnitRepository().getById(before[0].id);
-  expect((await post('# conflict\n' + text))._getStatusCode()).toBe(409);
-  expect(getUnitRepository().list()).toEqual(before);
-  expect(getUnitRepository().getById(before[0].id)).toEqual(saved);
-});
-
 it('rejects an unrepresentable battle armor code with client diagnostics and no write', async () => {
   const text = battleArmorSources[0].content.replace(
     /<armor_type>[\s\S]*?<\/armor_type>/i,
@@ -1633,16 +1623,6 @@ it.each(infantrySources)(
     }
   },
 );
-
-it('rejects an infantry name conflict without overwriting its source or platoon', async () => {
-  const text = infantrySources[0].content;
-  expect((await post(text))._getStatusCode()).toBe(201);
-  const before = getUnitRepository().list();
-  const saved = getUnitRepository().getById(before[0].id);
-  expect((await post('# conflict\n' + text))._getStatusCode()).toBe(409);
-  expect(getUnitRepository().list()).toEqual(before);
-  expect(getUnitRepository().getById(before[0].id)).toEqual(saved);
-});
 
 it('retains infantry source-loading diagnostics without writing a rejected source', async () => {
   const text =

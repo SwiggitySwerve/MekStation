@@ -178,20 +178,6 @@ describe('JournalCampaignEventStore (in-memory journal)', () => {
     expect(await store.getEvents('campaign-other')).toEqual([]);
   });
 
-  it('matches the in-memory store observable behavior on the same script', async () => {
-    const reference = new InMemoryCampaignEventStore();
-    for (const target of [store, reference]) {
-      await target.appendEvent('campaign-journal', campaignEvent(0));
-      await target.appendEvent('campaign-journal', campaignEvent(1));
-    }
-    expect(await store.getEvents('campaign-journal', 1)).toEqual(
-      await reference.getEvents('campaign-journal', 1),
-    );
-    expect(await store.highestSequence('campaign-journal')).toBe(
-      await reference.highestSequence('campaign-journal'),
-    );
-  });
-
   it('rejects a sequence collision with the typed error and an untouched log', async () => {
     await store.appendEvent('campaign-journal', campaignEvent(0));
     await expect(

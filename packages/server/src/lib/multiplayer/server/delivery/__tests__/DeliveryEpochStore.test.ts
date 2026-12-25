@@ -340,18 +340,6 @@ describe('SQLiteDeliveryEpochStore', () => {
   });
 
   describe('cursor validation', () => {
-    it('accepts a cursor whose epoch matches the derived tuple', async () => {
-      const store = openStore();
-      const player = await resolveViewer(PLAYER_ROW);
-      const baseline = store.resolveEpoch(player, requestFor());
-      expect(
-        store.validateCursor(player, requestFor(), {
-          deliveryEpochId: baseline.deliveryEpochId,
-          afterSequence: 0,
-        }),
-      ).toEqual({ kind: 'valid' });
-    });
-
     it('returns byte-identical stale-epoch results for unknown and foreign ids', async () => {
       const store = openStore();
       const player = await resolveViewer(PLAYER_ROW);

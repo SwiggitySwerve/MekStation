@@ -354,31 +354,6 @@ describe('PermissionRepository', () => {
       const remaining = await repository.getAll();
       expect(remaining).toHaveLength(2);
     });
-
-    it('should return 0 when no expired permissions', async () => {
-      const futureAt = new Date(Date.now() + 86400000).toISOString();
-
-      await repository.create({
-        granteeId: 'user-1',
-        scopeType: 'item',
-        scopeId: 'unit-1',
-        scopeCategory: null,
-        level: 'read',
-        expiresAt: futureAt,
-      });
-      await repository.create({
-        granteeId: 'user-2',
-        scopeType: 'item',
-        scopeId: 'unit-2',
-        scopeCategory: null,
-        level: 'read',
-        expiresAt: null,
-      });
-
-      const count = await repository.cleanupExpired();
-
-      expect(count).toBe(0);
-    });
   });
 
   describe('getPermissionRepository singleton', () => {

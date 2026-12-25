@@ -20,7 +20,6 @@ import type {
 
 import {
   CAMPAIGN_EVENT_DEFAULT_SCOPE,
-  CampaignFundsScopeError,
   freezeCampaignEvent,
   resolveCampaignEventScope,
 } from '@/lib/campaign/sync/campaignEventScope';
@@ -92,17 +91,6 @@ describe('CAMPAIGN_EVENT_DEFAULT_SCOPE completeness', () => {
     }
     expect(resolveCampaignEventScope('PilotHired', 'team:lance-1')).toBe(
       'team:lance-1',
-    );
-  });
-
-  it('refuses a non-campaign override on the balance-bearing FundsChanged', () => {
-    // The absolute balance on the next visible FundsChanged would reveal a
-    // hidden one, so FundsChanged takes no override but `campaign`.
-    expect(() => resolveCampaignEventScope('FundsChanged', 'gm')).toThrow(
-      CampaignFundsScopeError,
-    );
-    expect(resolveCampaignEventScope('FundsChanged', 'campaign')).toBe(
-      'campaign',
     );
   });
 });

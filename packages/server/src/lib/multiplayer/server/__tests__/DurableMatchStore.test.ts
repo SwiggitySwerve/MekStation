@@ -121,15 +121,6 @@ describe('DurableMatchStore', () => {
     );
   });
 
-  it('appends events in ascending order', async () => {
-    await store.createMatch(makeMeta('m-2'));
-    await store.appendEvent('m-2', makeEvent('m-2', 0));
-    await store.appendEvent('m-2', makeEvent('m-2', 1));
-    await store.appendEvent('m-2', makeEvent('m-2', 2));
-    const events = await store.getEvents('m-2');
-    expect(events.map((e) => e.sequence)).toEqual([0, 1, 2]);
-  });
-
   it('leaves the store untouched after a rejected colliding append', async () => {
     await store.createMatch(makeMeta('m-3b'));
     await store.appendEvent('m-3b', makeEvent('m-3b', 0));

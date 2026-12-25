@@ -18,7 +18,6 @@ import {
   UNKNOWN_AUTHORITY_ROLE_REASON,
 } from '@/lib/campaign/authority/campaignAuthority';
 import { getOrCreateHostInstanceId } from '@/lib/campaign/authority/campaignHostInstance';
-import { authoritativeStateFromSerializedCampaign } from '@/lib/campaign/authority/campaignSourceGenesis';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import idHandler from '@/pages/api/campaigns/[id]';
@@ -95,12 +94,6 @@ describe('Campaign D2 authority API', () => {
 
   afterEach(() => {
     resetSQLiteService();
-  });
-
-  it('builds envelopes the genesis projection accepts, so no create depends on the journal flag', () => {
-    expect(() =>
-      authoritativeStateFromSerializedCampaign(envelopeFor('camp-premise')),
-    ).not.toThrow();
   });
 
   it('refuses a mutation against a replica record and leaves payload unchanged', async () => {

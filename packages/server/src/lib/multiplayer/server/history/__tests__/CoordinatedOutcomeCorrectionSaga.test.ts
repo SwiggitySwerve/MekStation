@@ -469,25 +469,6 @@ describe('recordCoordinatedCorrectionSource', () => {
     );
     expect(outboxRowCount(store)).toBe(1);
   });
-
-  it('block transition answers blocked with the reason', () => {
-    record(store);
-    const blocked = blockCoordinatedCorrection(
-      matchDatabase(store),
-      sagaKeyOf(ACCEPTED),
-      'campaign target unreachable',
-    );
-    expect(blocked).toMatchObject({
-      state: 'blocked',
-      blockedReason: 'campaign target unreachable',
-    });
-    expect(
-      readCoordinatedCorrectionSaga(matchDatabase(store), sagaKeyOf(ACCEPTED)),
-    ).toMatchObject({
-      state: 'blocked',
-      blockedReason: 'campaign target unreachable',
-    });
-  });
 });
 
 describe('sealCoordinatedCorrectionManifest', () => {

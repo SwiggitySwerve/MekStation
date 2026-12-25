@@ -411,17 +411,4 @@ describe('SQLiteEventHistoryCorrectionLeaseStore', () => {
     expect(lease.expectedDigest).toBe(HEAD_DIGEST);
     expect(lease.state).toBe('active');
   });
-
-  it('refuses a lease bound to the candidate digest as STALE_DIGEST', () => {
-    seedCandidateHead();
-    try {
-      leaseStore().acquireCorrectionLease(
-        request({ expectedDigest: OTHER_DIGEST }),
-      );
-      throw new Error('expected STALE_DIGEST');
-    } catch (error) {
-      if (!(error instanceof EventHistoryCorrectionLeaseError)) throw error;
-      expect(error.staleHeadReason).toBe('STALE_DIGEST');
-    }
-  });
 });

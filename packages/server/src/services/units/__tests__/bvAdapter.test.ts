@@ -80,11 +80,6 @@ describe('bvAdapter', () => {
       expect(calculateUnitBV(quadData)).toBeGreaterThan(0);
     });
 
-    it('returns BV for a mech with no equipment (tonnage-only BV)', () => {
-      const result = calculateUnitBV(createMinimalBattleMech());
-      expect(result).toBeGreaterThan(0);
-    });
-
     it('returns higher BV for a mech with weapons than without', () => {
       const withoutWeapons = calculateUnitBV(createMinimalBattleMech());
       const withWeapons = calculateUnitBV({

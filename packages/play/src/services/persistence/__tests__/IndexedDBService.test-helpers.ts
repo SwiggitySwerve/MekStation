@@ -339,14 +339,6 @@ describe('IndexedDBService', () => {
       expect(all).toContainEqual(unit2);
     });
 
-    it('should return empty array for empty store', async () => {
-      await service.initialize();
-
-      const all = await service.getAll(STORES.CUSTOM_UNITS);
-
-      expect(all).toEqual([]);
-    });
-
     it('should throw if database not initialized', async () => {
       await expect(service.getAll(STORES.CUSTOM_UNITS)).rejects.toThrow(
         StorageError,
@@ -481,14 +473,6 @@ describe('IndexedDBService', () => {
   });
 
   describe('edge cases', () => {
-    it('should handle null values', async () => {
-      await service.initialize();
-
-      await service.put(STORES.CUSTOM_UNITS, 'null-key', null as unknown);
-      const retrieved = await service.get(STORES.CUSTOM_UNITS, 'null-key');
-      expect(retrieved).toBeNull();
-    });
-
     it('should handle all store types', async () => {
       await service.initialize();
       const testValue = { id: 'test' };

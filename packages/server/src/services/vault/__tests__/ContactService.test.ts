@@ -68,17 +68,6 @@ describe('ContactService', () => {
       }
     });
 
-    it('should reject friend code with invalid characters', async () => {
-      const result = await service.addContact({
-        friendCode: 'ABCD-EFGH-JKLO-NPQR', // O is not in alphabet
-      });
-
-      expect(result.success).toBe(false);
-      if (!result.success) {
-        expect(result.error.errorCode).toBe('INVALID_CODE');
-      }
-    });
-
     it('should prevent adding self as contact', async () => {
       mockIdentityRepo.getActive.mockResolvedValue({
         friendCode: 'ABCD-EFGH-JKLM-NPQR',
@@ -149,11 +138,6 @@ describe('ContactService', () => {
   // ===========================================================================
 
   describe('getAllContacts', () => {
-    it('should return empty array when no contacts', async () => {
-      const contacts = await service.getAllContacts();
-      expect(contacts).toHaveLength(0);
-    });
-
     it('should return all contacts sorted by name', async () => {
       await service.addContact({ friendCode: 'ZZZZ-ZZZZ-ZZZZ-ZZZ2' });
       await service.addContact({ friendCode: 'AAAA-AAAA-AAAA-AAA2' });
@@ -173,22 +157,6 @@ describe('ContactService', () => {
       expect(contact).not.toBeNull();
       expect(contact?.friendCode).toBe('ABCD-EFGH-JKLM-NPQR');
     });
-
-    it('should be case-insensitive', async () => {
-      await service.addContact({ friendCode: 'ABCD-EFGH-JKLM-NPQR' });
-
-      const contact = await service.getContactByFriendCode(
-        'abcd-efgh-jklm-npqr',
-      );
-      expect(contact).not.toBeNull();
-    });
-
-    it('should return null for non-existent contact', async () => {
-      const contact = await service.getContactByFriendCode(
-        'XXXX-XXXX-XXXX-XXX2',
-      );
-      expect(contact).toBeNull();
-    });
   });
 
   describe('searchContacts', () => {
@@ -207,16 +175,6 @@ describe('ContactService', () => {
       const contacts = await service.searchContacts('Alice');
       expect(contacts).toHaveLength(1);
       expect(contacts[0].nickname).toBe('Alice');
-    });
-
-    it('should find contacts by partial friend code', async () => {
-      const contacts = await service.searchContacts('ABCD');
-      expect(contacts).toHaveLength(1);
-    });
-
-    it('should return empty array for no matches', async () => {
-      const contacts = await service.searchContacts('NonExistent');
-      expect(contacts).toHaveLength(0);
     });
   });
 

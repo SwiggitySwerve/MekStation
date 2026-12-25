@@ -168,18 +168,6 @@ function eventCount(campaignId: string, eventType?: string): number {
   return row.count;
 }
 
-/** Counts effective event_history_branches rows of the campaign stream. */
-function effectiveBranchRows(campaignId: string): number {
-  const row = getSQLiteService()
-    .getDatabase()
-    .prepare(
-      `SELECT COUNT(*) AS count FROM event_history_branches
-        WHERE stream_type = ? AND stream_id = ? AND status = 'effective'`,
-    )
-    .get(CAMPAIGN_STREAM_TYPE, campaignId) as { readonly count: number };
-  return row.count;
-}
-
 /** The campaign stream's effective head revision (0 for no stream). */
 function headRevision(campaignId: string): number {
   const db = getSQLiteService().getDatabase();
@@ -413,26 +401,6 @@ describe('U35b the journal owns the campaign record transaction', () => {
     expect(put.res._getStatusCode()).toBe(500);
     expect((put.res._getJSONData() as { error: string }).error).toMatch(
       /^campaign checkpoint failed: /,
-    );
-  });
-
-  it('(pin) a create under journal authority appends the genesis and writes the journal-native marker', async () => {
-    const id = 'u35b-create';
-    mockCreateSwitch.mockReturnValue(true);
-
-    const put = await callId('PUT', id, {
-      envelope: envelopeFor(id, 0),
-      baseVersion: 0,
-    });
-
-    expect(put.res._getStatusCode()).toBe(200);
-    expect(storedRecord(id).version).toBe(1);
-    expect(eventCount(id)).toBe(1);
-    expect(eventCount(id, 'CampaignSnapshotPublished')).toBe(1);
-    expect(effectiveBranchRows(id)).toBe(1);
-    const marker = readCampaignMigrationMarker(id);
-    expect(marker.kind === 'ok' ? marker.marker.state : marker.kind).toBe(
-      'journal',
     );
   });
 

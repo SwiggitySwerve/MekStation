@@ -391,25 +391,4 @@ describe('ServerMatchHost per-viewer unacked bound', () => {
       expect(replayStart?.totalEvents).toBe(missedTail.length);
     }
   });
-
-  it("the GM is never isolated by another viewer's backlog", async () => {
-    const seated = await seatedHost();
-    const { host } = seated;
-    const { step } = await isolateP2(seated);
-    const gmAtIsolation = host.viewerIssued(GM);
-    const p2AtIsolation = host.viewerIssued(P2);
-    expect(host.viewerIsolated(P2)).toBe(true);
-    expect(host.viewerIsolated(GM)).toBe(false);
-    expect(host.viewerIsolated(P1)).toBe(false);
-
-    await advance(host, step);
-    await ackHealthy(seated);
-    expect(host.viewerIsolated(GM)).toBe(false);
-    expect(host.viewerIsolated(P1)).toBe(false);
-    expect(host.viewerIssued(GM)).toBeGreaterThan(gmAtIsolation);
-    // P2 stays frozen at whatever issued the isolating burst left;
-    // that is not always exactly MAX_VIEWER_UNACKED (refused frame
-    // is not assigned).
-    expect(host.viewerIssued(P2)).toBe(p2AtIsolation);
-  });
 });

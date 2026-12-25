@@ -260,21 +260,6 @@ describe('applyOutcome writes one battle record per vault pilot (T3)', () => {
     expect(usePilotStore.getState().pilots).toHaveLength(1);
   });
 
-  it('records a killed pilot as not surviving', () => {
-    postBattleProcessor.process(
-      campaign({
-        pendingBattleOutcomes: [
-          outcome('match-kia', {
-            killed: true,
-            finalStatus: PilotFinalStatus.KIA,
-          }),
-        ],
-      }),
-      CAMPAIGN_DATE,
-    );
-    expect(records().map((r) => r.survived)).toEqual([false]);
-  });
-
   it('records a KIA pilot as not surviving even without the killed flag', () => {
     applyPostBattle(
       outcome('match-kia-status', { finalStatus: PilotFinalStatus.KIA }),

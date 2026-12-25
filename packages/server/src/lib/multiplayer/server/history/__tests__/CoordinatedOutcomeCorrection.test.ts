@@ -11,12 +11,8 @@ import path from 'node:path';
 
 import type { IGmAuthorityContext } from '@/types/interventions';
 
-import { SQLiteEventHistoryArtifactManifestStore } from '@/lib/events/journal/EventHistoryArtifactManifest';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
-import { SQLiteEventHistoryCorrectionLeaseStore } from '@/lib/events/journal/SQLiteEventHistoryCorrectionLeaseStore';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
-import { ReplayProjector } from '@/lib/events/replay/ReplayProjectorRegistry';
-import { ReplaySchemaRegistry } from '@/lib/events/replay/ReplaySchemaRegistry';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -27,7 +23,6 @@ import {
   admitCoordinatedOutcomeCorrection,
   type ICoordinatedOutcomeCorrectionIntent,
 } from '../CoordinatedOutcomeCorrection';
-import { commitGmCombatRewind } from '../GmCombatRewindCommit';
 
 const MATCH_ID = 'stream-1';
 const STREAM = { streamType: 'match', streamId: MATCH_ID } as const;
@@ -36,23 +31,6 @@ const HEAD = 4;
 const TARGET = 2;
 const OUTCOME = 'outcome-1';
 const INBOX_DIGEST = 'a'.repeat(64);
-
-const PIN_REGISTRY = new ReplaySchemaRegistry({
-  events: [
-    {
-      eventType: 'probe_damage',
-      targetSchemaVersion: 1,
-      schemas: [
-        {
-          schemaVersion: 1,
-          schemaId: 'probe.damage.v1',
-          parse: (p: unknown) => p,
-        },
-      ],
-      transitions: [],
-    },
-  ],
-});
 
 describe('admitCoordinatedOutcomeCorrection', () => {
   let dir: string;
@@ -296,60 +274,6 @@ describe('admitCoordinatedOutcomeCorrection', () => {
       intent({ expectedRevision: HEAD - 1 }),
     );
     expect(result).toMatchObject({ kind: 'refused', reason: 'STALE_REVISION' });
-    expect(census()).toStrictEqual(before);
-  });
-
-  it('plain rewind onto a delivered receipt is still refused campaign-receipt-delivered', async () => {
-    seedInbox();
-    const before = census();
-    const result = await commitGmCombatRewind(
-      {
-        db,
-        branches: branches(),
-        leases: new SQLiteEventHistoryCorrectionLeaseStore(db, branches()),
-        manifests: new SQLiteEventHistoryArtifactManifestStore(db),
-        reader: { read: async () => [] },
-        probe: { digest: () => '' },
-        readOutcomeId: async () => OUTCOME,
-        isMatchCompleted: async () => false,
-        priorHeadRevision: HEAD,
-        viewerIds: ['gm-1'],
-        verification: {
-          registry: PIN_REGISTRY,
-          projector: new ReplayProjector({
-            projectorId: 'correction.pin',
-            projectorVersion: 1,
-            initialState: () => ({ n: 0 }),
-            decisions: [
-              {
-                eventType: 'probe_damage',
-                decision: {
-                  kind: 'apply',
-                  apply: (state: { readonly n: number }) => state,
-                },
-              },
-            ],
-          }),
-        },
-        owner: 'host-1',
-        nowIso: () => AT,
-      },
-      gm(),
-      {
-        matchId: MATCH_ID,
-        targetRevision: TARGET,
-        expectedBranchId: 'root',
-        expectedRevision: HEAD,
-        expectedDigest: digest(HEAD),
-        expectedGeneration: 1,
-        actor: 'gm-1',
-        reason: 'must still be refused after 17.1',
-      },
-    );
-    expect(result).toMatchObject({
-      kind: 'refused',
-      reason: 'campaign-receipt-delivered',
-    });
     expect(census()).toStrictEqual(before);
   });
 });

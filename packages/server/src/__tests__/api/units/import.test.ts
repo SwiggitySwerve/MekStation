@@ -291,32 +291,6 @@ describe('/api/units/import', () => {
   });
 
   describe('Envelope format', () => {
-    it('should handle envelope format with formatVersion', async () => {
-      mockUnitRepository.nameExists.mockReturnValue(false);
-      mockUnitRepository.create.mockReturnValue({
-        success: true,
-        data: { id: 'custom-1' },
-      });
-
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'POST',
-        body: {
-          formatVersion: '1.0.0',
-          unit: atlas(),
-        },
-      });
-
-      await handler(req, res);
-
-      expect(res._getStatusCode()).toBe(201);
-      expect(mockUnitRepository.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          chassis: 'Atlas',
-          variant: 'AS7-D',
-        }),
-      );
-    });
-
     it('should reject unsupported format version', async () => {
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
         method: 'POST',

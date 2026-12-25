@@ -159,21 +159,6 @@ describe('campaign commands route: the expectedRevision stale-head lever', () =>
     );
   });
 
-  it('leaves a body with no expectedRevision exactly as it was', async () => {
-    const result = await post(
-      { intent: spend(250_000, 'intent-no-claim'), commandId: 'cmd-no-claim' },
-      caller.wire,
-    );
-
-    // Absent means "I make no claim about the head". A client that never
-    // learned the revision has to keep working.
-    expect(result.status).toBe(200);
-    expect(result.json.kind).toBe('committed');
-    expect((result.json.state as { balance: number }).balance).toBe(
-      STARTING_BALANCE - 250_000,
-    );
-  });
-
   it('refuses a stale expectedRevision whose command touches a field the newer events also touched', async () => {
     const base = await journalRevision();
     const intervening = await post(

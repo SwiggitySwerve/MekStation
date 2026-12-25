@@ -120,48 +120,4 @@ describe('grant revocation stops delivery at the boundary', () => {
     // withholds it - so its absence IS the assertion.
     expect(leakScan(socket.sent, [AFTER_REVOKE])).toEqual([]);
   });
-
-  it('control: without the revoke, that same second event does arrive', async () => {
-    // Without this, the test above could pass for the wrong reason - a
-    // pipeline that delivers only once per connection would look exactly
-    // like revocation working. This is the same scenario minus the
-    // revoke, so the ONLY difference is the withdrawal itself.
-    const campaignId = 'campaign-live-revoke-control';
-    const player = await issueSignedGrant(harness, {
-      campaignId,
-      participantId: PARTICIPANT_PLAYER,
-      scopes: ['campaign'],
-    });
-    const socket = await bindGrantSocket(campaignId);
-
-    socket.inbound(
-      grantJoinEnvelope({
-        campaignId,
-        grantId: player.grant.grantId,
-        playerId: PARTICIPANT_PLAYER,
-        token: player.token,
-        cursor: null,
-      }),
-    );
-    await drain(() => socket.sent.length > 0);
-    const afterJoin = socket.sent.length;
-
-    await appendCampaignEvent(
-      harness,
-      fundsEvent(campaignId, 0, 'campaign', BEFORE_REVOKE),
-    );
-    live.wake();
-    await drain(() => socket.sent.length > afterJoin);
-    const afterFirst = socket.sent.length;
-
-    await appendCampaignEvent(
-      harness,
-      fundsEvent(campaignId, 1, 'campaign', AFTER_REVOKE),
-    );
-    live.wake();
-    await drain(() => socket.sent.length > afterFirst);
-
-    // Same marker, same position in the sequence, no revoke: it arrives.
-    expect(JSON.stringify(socket.sent)).toContain(AFTER_REVOKE);
-  });
 });

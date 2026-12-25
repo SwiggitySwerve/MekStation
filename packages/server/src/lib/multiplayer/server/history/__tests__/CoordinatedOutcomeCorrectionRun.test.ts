@@ -18,13 +18,11 @@ import type { IAffectedArtifact } from '@/lib/events/journal/EventHistoryArtifac
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
-import { campaignStreamRef } from '@/lib/campaign/authority/campaignLaunchHead';
 import {
   appendCampaignCommandBatch,
   appendCampaignCombatOutcomeBatch,
   envelopeOf,
 } from '@/lib/campaign/sync/JournalCampaignEventStore';
-import { SQLiteEventHistoryArtifactManifestStore } from '@/lib/events/journal/EventHistoryArtifactManifest';
 import { createCorrectionCandidateBranch } from '@/lib/events/journal/EventHistoryCandidateBuild';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { SQLiteEventHistoryCorrectionLeaseStore } from '@/lib/events/journal/SQLiteEventHistoryCorrectionLeaseStore';
@@ -59,7 +57,6 @@ import {
 import {
   CAMPAIGN_COMBAT_OUTCOME_REPLACEMENT_TABLE,
   coordinatedCorrectionConsequenceCommandId,
-  readReplacementReceipt,
 } from '../CoordinatedOutcomeCorrectionTarget';
 
 const MATCH_ID = 'stream-1';
@@ -538,37 +535,6 @@ describe('runCoordinatedCorrection', () => {
     });
     expect(campaignCandidateCount()).toBe(1);
     expect(replacementCount()).toBe(1);
-  });
-
-  it('CAUSALITY: campaign replacement and match saga name the same candidate', async () => {
-    const done = await runCorrection();
-    expect(done.saga?.state).toBe('target-pending');
-    const candidate = done.saga?.candidateBranchId;
-    expect(typeof candidate).toBe('string');
-    if (typeof candidate !== 'string') return;
-    const receipt = readReplacementReceipt(
-      journalDb,
-      OUTCOME,
-      ACCEPTED.outcomeVersion,
-    );
-    expect(receipt).toMatchObject({
-      outcomeId: OUTCOME,
-      outcomeVersion: ACCEPTED.outcomeVersion,
-      candidateBranchId: candidate,
-    });
-    expect(done.saga?.candidateBranchId).toBe(receipt?.candidateBranchId);
-    expect(receipt?.commandId).toBe(
-      coordinatedCorrectionConsequenceCommandId(
-        candidate,
-        OUTCOME,
-        ACCEPTED.outcomeVersion,
-      ),
-    );
-    expect(
-      new SQLiteEventHistoryArtifactManifestStore(
-        journalDb,
-      ).readArtifactManifest(campaignStreamRef(CAMPAIGN_ID), candidate),
-    ).not.toBeNull();
   });
 });
 

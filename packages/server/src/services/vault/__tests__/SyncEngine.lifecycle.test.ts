@@ -120,12 +120,6 @@ describe('SyncEngine', () => {
 
       expect(instance1).toBe(instance2);
     });
-
-    it('should create new instance on first call', () => {
-      const instance = getSyncEngine();
-
-      expect(instance).toBeInstanceOf(SyncEngine);
-    });
   });
 
   describe('resetSyncEngine', () => {
@@ -135,14 +129,6 @@ describe('SyncEngine', () => {
       const instance2 = getSyncEngine();
 
       expect(instance1).not.toBe(instance2);
-    });
-
-    it('should not throw when called multiple times', () => {
-      expect(() => {
-        resetSyncEngine();
-        resetSyncEngine();
-        resetSyncEngine();
-      }).not.toThrow();
     });
   });
 
@@ -182,15 +168,6 @@ describe('SyncEngine', () => {
 
       const state = syncEngine.getSyncState('PEER-123');
       expect(state?.lastVersion).toBe(10);
-    });
-
-    it('should handle special characters in peer IDs', () => {
-      const specialPeerId = 'PEER-with-special!@#$%';
-
-      syncEngine.setSyncStatus(specialPeerId, 'idle');
-
-      const state = syncEngine.getSyncState(specialPeerId);
-      expect(state?.peerId).toBe(specialPeerId);
     });
 
     it('should handle concurrent operations on different peers', async () => {

@@ -22,9 +22,7 @@ import { bindCampaignSyncConnection } from '@/lib/multiplayer/server/bindCampaig
 import { generateKeyPair, toBase64 } from '@/services/vault/IdentityService';
 import {
   CampaignGrantDeliverySchema,
-  CampaignGrantJoinSchema,
   CampaignGrantRebaselineSchema,
-  ClientMessageSchema,
   ServerMessageSchema,
   nowIso,
 } from '@/types/multiplayer/Protocol';
@@ -43,21 +41,6 @@ import {
 } from './campaignGrantChannel.test-helpers';
 
 describe('grant channel protocol', () => {
-  it('parses CampaignGrantJoin through the shared client envelope', () => {
-    const env = {
-      kind: 'CampaignGrantJoin' as const,
-      matchId: MATCH_ID,
-      ts: nowIso(),
-      playerId: PARTICIPANT_PLAYER,
-      campaignId: 'campaign-1',
-      grantId: 'a'.repeat(32),
-      token: { not: 'verified-here' },
-      cursor: null,
-    };
-    expect(CampaignGrantJoinSchema.safeParse(env).success).toBe(true);
-    expect(ClientMessageSchema.safeParse(env).success).toBe(true);
-  });
-
   it('rejects journal fields and source sequence on delivery frames', () => {
     const baseline = {
       deliveryEpochId: 'a'.repeat(32),

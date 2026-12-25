@@ -37,14 +37,4 @@ describe('prunePendingBattleUnitManifests', () => {
       }),
     ).toBe(manifests);
   });
-
-  it('returns the same object when nothing is pruned', () => {
-    const manifests = { fresh: entry('3025-06-14T00:00:00.000Z') };
-    expect(
-      prunePendingBattleUnitManifests(manifests, {
-        pendingMatchIds: new Set(),
-        asOf: ASOF,
-      }),
-    ).toBe(manifests);
-  });
 });

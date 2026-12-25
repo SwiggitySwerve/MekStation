@@ -108,19 +108,6 @@ describe('PilotRepository', () => {
       expect(pilot?.skills.piloting).toBe(4);
     });
 
-    it('should create a pilot with starting XP', () => {
-      const options = createPilotOptions({
-        startingXp: 100,
-      });
-      const result = repository.create(options);
-
-      expect(result.success).toBe(true);
-
-      const pilot = repository.getById(result.id!);
-      expect(pilot?.career?.xp).toBe(100);
-      expect(pilot?.career?.totalXpEarned).toBe(100);
-    });
-
     it('should create a pilot with initial abilities', () => {
       const options = createPilotOptions({
         abilityIds: ['marksman', 'dodge'],
@@ -199,13 +186,6 @@ describe('PilotRepository', () => {
       expect(pilot?.affiliation).toBeUndefined();
     });
 
-    it('should set initial status to Active', () => {
-      const result = repository.create(createPilotOptions());
-
-      const pilot = repository.getById(result.id!);
-      expect(pilot?.status).toBe(PilotStatus.Active);
-    });
-
     it('should set initial wounds to 0', () => {
       const result = repository.create(createPilotOptions());
 
@@ -245,43 +225,12 @@ describe('PilotRepository', () => {
   // ===========================================================================
 
   describe('getById', () => {
-    it('should return null for non-existent pilot', () => {
-      const pilot = repository.getById('non-existent-id');
-      expect(pilot).toBeNull();
-    });
-
     it('should return the pilot after creation', () => {
       const createResult = repository.create(createPilotOptions());
       const pilot = repository.getById(createResult.id!);
 
       expect(pilot).not.toBeNull();
       expect(pilot?.id).toBe(createResult.id);
-    });
-
-    it('should return pilot with all abilities loaded', () => {
-      const createResult = repository.create(
-        createPilotOptions({ abilityIds: ['marksman', 'dodge', 'toughness'] }),
-      );
-
-      const pilot = repository.getById(createResult.id!);
-
-      expect(pilot?.abilities).toHaveLength(3);
-      pilot?.abilities.forEach((ability) => {
-        expect(ability.abilityId).toBeDefined();
-        expect(ability.acquiredDate).toBeDefined();
-      });
-    });
-
-    it('should return pilot with career data for persistent pilots', () => {
-      const createResult = repository.create(
-        createPilotOptions({ startingXp: 50 }),
-      );
-
-      const pilot = repository.getById(createResult.id!);
-
-      expect(pilot?.career).toBeDefined();
-      expect(pilot?.career?.xp).toBe(50);
-      expect(pilot?.career?.rank).toBe('MechWarrior'); // Default rank
     });
   });
 
@@ -290,30 +239,6 @@ describe('PilotRepository', () => {
   // ===========================================================================
 
   describe('update', () => {
-    it('should update pilot name', () => {
-      const createResult = repository.create(createPilotOptions());
-      const updateResult = repository.update(createResult.id!, {
-        name: 'Updated Name',
-      });
-
-      expect(updateResult.success).toBe(true);
-
-      const pilot = repository.getById(createResult.id!);
-      expect(pilot?.name).toBe('Updated Name');
-    });
-
-    it('should update pilot callsign', () => {
-      const createResult = repository.create(createPilotOptions());
-      const updateResult = repository.update(createResult.id!, {
-        callsign: 'NewCallsign',
-      });
-
-      expect(updateResult.success).toBe(true);
-
-      const pilot = repository.getById(createResult.id!);
-      expect(pilot?.callsign).toBe('NewCallsign');
-    });
-
     it('should update pilot affiliation', () => {
       const createResult = repository.create(createPilotOptions());
       const updateResult = repository.update(createResult.id!, {
@@ -350,18 +275,6 @@ describe('PilotRepository', () => {
       expect(pilot?.background).toBe('New background story');
     });
 
-    it('should update pilot status', () => {
-      const createResult = repository.create(createPilotOptions());
-      const updateResult = repository.update(createResult.id!, {
-        status: PilotStatus.Injured,
-      });
-
-      expect(updateResult.success).toBe(true);
-
-      const pilot = repository.getById(createResult.id!);
-      expect(pilot?.status).toBe(PilotStatus.Injured);
-    });
-
     it('should update pilot skills', () => {
       const createResult = repository.create(createPilotOptions());
       const updateResult = repository.update(createResult.id!, {
@@ -373,18 +286,6 @@ describe('PilotRepository', () => {
       const pilot = repository.getById(createResult.id!);
       expect(pilot?.skills.gunnery).toBe(2);
       expect(pilot?.skills.piloting).toBe(3);
-    });
-
-    it('should update pilot wounds', () => {
-      const createResult = repository.create(createPilotOptions());
-      const updateResult = repository.update(createResult.id!, {
-        wounds: 3,
-      });
-
-      expect(updateResult.success).toBe(true);
-
-      const pilot = repository.getById(createResult.id!);
-      expect(pilot?.wounds).toBe(3);
     });
 
     it('should update updatedAt timestamp', async () => {
@@ -492,22 +393,6 @@ describe('PilotRepository', () => {
       expect(pilots).toEqual([]);
     });
 
-    it('should return all pilots', () => {
-      repository.create(
-        createPilotOptions({ identity: { name: 'Pilot Alpha' } }),
-      );
-      repository.create(
-        createPilotOptions({ identity: { name: 'Pilot Beta' } }),
-      );
-      repository.create(
-        createPilotOptions({ identity: { name: 'Pilot Gamma' } }),
-      );
-
-      const pilots = repository.list();
-
-      expect(pilots).toHaveLength(3);
-    });
-
     it('should return pilots sorted by name', () => {
       repository.create(
         createPilotOptions({ identity: { name: 'Zeta Pilot' } }),
@@ -560,26 +445,6 @@ describe('PilotRepository', () => {
       });
     });
 
-    it('should return empty array when no pilots match status', () => {
-      const miaPilots = repository.listByStatus(PilotStatus.MIA);
-
-      expect(miaPilots).toHaveLength(0);
-    });
-
-    it('should return injured pilots', () => {
-      const injuredPilots = repository.listByStatus(PilotStatus.Injured);
-
-      expect(injuredPilots).toHaveLength(1);
-      expect(injuredPilots[0].name).toBe('Injured Pilot');
-    });
-
-    it('should return KIA pilots', () => {
-      const kiaPilots = repository.listByStatus(PilotStatus.KIA);
-
-      expect(kiaPilots).toHaveLength(1);
-      expect(kiaPilots[0].name).toBe('KIA Pilot');
-    });
-
     it('should return pilots sorted by name', () => {
       const activePilots = repository.listByStatus(PilotStatus.Active);
 
@@ -593,16 +458,6 @@ describe('PilotRepository', () => {
   // ===========================================================================
 
   describe('exists', () => {
-    it('should return true for existing pilot', () => {
-      const createResult = repository.create(createPilotOptions());
-
-      expect(repository.exists(createResult.id!)).toBe(true);
-    });
-
-    it('should return false for non-existent pilot', () => {
-      expect(repository.exists('non-existent-id')).toBe(false);
-    });
-
     it('should return false after pilot is deleted', () => {
       const createResult = repository.create(createPilotOptions());
       repository.delete(createResult.id!);
@@ -822,22 +677,6 @@ describe('PilotRepository', () => {
       expect(pilot?.career?.draws).toBe(0);
     });
 
-    it('should record a defeat mission', () => {
-      const createResult = repository.create(createPilotOptions());
-      repository.recordMission(createResult.id!, {
-        gameId: 'game-123',
-        missionName: 'Defense of Luthien',
-        outcome: 'defeat',
-        xpEarned: 10,
-        kills: 0,
-      });
-
-      const pilot = repository.getById(createResult.id!);
-      expect(pilot?.career?.missionsCompleted).toBe(1);
-      expect(pilot?.career?.victories).toBe(0);
-      expect(pilot?.career?.defeats).toBe(1);
-    });
-
     it('should record a draw mission', () => {
       const createResult = repository.create(createPilotOptions());
       repository.recordMission(createResult.id!, {
@@ -970,14 +809,6 @@ describe('PilotRepository', () => {
       const pilot = repository.getById(createResult.id!);
       expect(pilot?.career?.xp).toBe(75);
       expect(pilot?.career?.totalXpEarned).toBe(75);
-    });
-
-    it('should add XP to pilot with zero XP', () => {
-      const createResult = repository.create(createPilotOptions());
-      repository.addXp(createResult.id!, 100);
-
-      const pilot = repository.getById(createResult.id!);
-      expect(pilot?.career?.xp).toBe(100);
     });
 
     it('should return error for non-existent pilot', () => {

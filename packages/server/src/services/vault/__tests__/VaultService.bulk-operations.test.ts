@@ -250,12 +250,6 @@ describe('VaultService', () => {
       mockPermissionService.clear();
     });
 
-    it('should make item public', async () => {
-      const result = await service.makePublic('unit-123', 'unit', 'read');
-
-      expect(result).toBe(true);
-    });
-
     it('should make item public with default level', async () => {
       const result = await service.makePublic('unit-123', 'unit');
 

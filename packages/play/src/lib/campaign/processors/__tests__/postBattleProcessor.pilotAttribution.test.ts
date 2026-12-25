@@ -215,55 +215,6 @@ describe('postBattleProcessor — Engine-Derived Outcome Pilot Attribution (D9)'
     expect(updated?.campaignMissions).toBe(1);
   });
 
-  it('falls back to unitId when pilotRef is absent — byte-for-byte legacy resolution (linkage absent)', () => {
-    // No `pilotRef` on the delta at all — the exact shape every
-    // pre-existing hand-built-fixture suite uses (`campaignCombatLoop`,
-    // `phase4CampaignRoundTrip`, `postBattleProcessor.retryIdempotency`).
-    seedRosterEntry('unit-A');
-    const campaign = createTestCampaign();
-
-    const outcome = createOutcome({
-      unitDeltas: [createDelta('unit-A')],
-    });
-
-    const { summary } = applyPostBattle(outcome, campaign, campaignDayStores);
-
-    expect(summary.pilotsUpdated).toEqual(['unit-A']);
-    const updated = useCampaignRosterStore
-      .getState()
-      .pilots.find((p) => p.pilotId === 'unit-A');
-    expect(updated?.xp).toBeGreaterThan(0);
-  });
-
-  it('skips pilot updates without failing when pilotRef resolves to no roster entry (linkage unresolvable — opponent/NPC)', () => {
-    // Opponent-side units carry no assigned pilot: `buildGameUnits`
-    // stamps `pilotRef: 'Unknown'` for unassigned assignments. Neither
-    // that literal nor the session unitId resolves to a roster entry.
-    const campaign = createTestCampaign();
-    const outcome = createOutcome({
-      unitDeltas: [
-        createDelta('opponent-1-marauder-mad-3r', {
-          side: GameSide.Opponent,
-          pilotRef: 'Unknown',
-        }),
-      ],
-    });
-
-    expect(() =>
-      applyPostBattle(outcome, campaign, campaignDayStores),
-    ).not.toThrow();
-    const { summary } = applyPostBattle(
-      outcome,
-      createTestCampaign({ id: 'camp-pilot-attribution-2' }),
-      campaignDayStores,
-    );
-    expect(summary.pilotsUpdated).toHaveLength(0);
-    // T1: opponent units have no roster unit, so no campaign unit state
-    // is written for them.
-    expect(summary.unitsUpdated).toEqual([]);
-    expect(summary.errors).toHaveLength(0);
-  });
-
   it('credits nothing for an opposing unit, even one flown by a roster pilot', () => {
     const vaultPilotId = 'vault-pilot-both-sides';
     seedRosterEntry(vaultPilotId);

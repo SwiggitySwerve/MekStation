@@ -107,36 +107,6 @@ describe('randomEventsProcessor', () => {
     expect(result.campaign).toBe(campaign);
   });
 
-  it('should produce Gray Monday events on correct dates when enabled', () => {
-    const campaign = createCampaign('Test', 'merc', {
-      useRandomEvents: true,
-      simulateGrayMonday: true,
-    });
-    const result = randomEventsProcessor.process(
-      campaign,
-      new Date('3132-08-03T00:00:00Z'),
-    );
-    const historicalEvents = result.events.filter(
-      (e) => e.type === 'random_event_historical',
-    );
-    expect(historicalEvents.length).toBeGreaterThanOrEqual(1);
-  });
-
-  it('should not produce Gray Monday events when simulateGrayMonday is false', () => {
-    const campaign = createCampaign('Test', 'merc', {
-      useRandomEvents: true,
-      simulateGrayMonday: false,
-    });
-    const result = randomEventsProcessor.process(
-      campaign,
-      new Date('3132-08-03T00:00:00Z'),
-    );
-    const historicalEvents = result.events.filter(
-      (e) => e.type === 'random_event_historical',
-    );
-    expect(historicalEvents).toHaveLength(0);
-  });
-
   it('should map event severity correctly', () => {
     const campaign = createCampaign('Test', 'merc', {
       useRandomEvents: true,

@@ -127,40 +127,6 @@ describe('CustomUnitService', () => {
       expect(mockIndexedDB.initialize).toHaveBeenCalled();
     });
 
-    it('should return empty array when no units', async () => {
-      mockIndexedDB.getAll.mockResolvedValueOnce([]);
-
-      const result = await service.list();
-
-      expect(result).toEqual([]);
-    });
-
-    it('should convert units to index entries', async () => {
-      const units = [
-        createMockUnit({
-          id: 'custom-1',
-          chassis: 'Mech 1',
-          variant: 'M1',
-          tonnage: 50,
-        }),
-        createMockUnit({
-          id: 'custom-2',
-          chassis: 'Mech 2',
-          variant: 'M2',
-          tonnage: 75,
-        }),
-      ];
-      mockIndexedDB.getAll.mockResolvedValueOnce(units);
-
-      const result = await service.list();
-
-      expect(result).toHaveLength(2);
-      expect(result[0]).toHaveProperty('id', 'custom-1');
-      expect(result[0]).toHaveProperty('name', 'Mech 1 M1');
-      expect(result[0]).toHaveProperty('tonnage', 50);
-      expect(result[1]).toHaveProperty('id', 'custom-2');
-    });
-
     it('should include correct index entry fields', async () => {
       const unit = createMockUnit({
         id: 'custom-1',

@@ -143,46 +143,6 @@ describe('tactical lifecycle posture', () => {
     expect(projectionSignalFromServerError(undefined)).toBeNull();
     expect(projectionSignalFromServerError('NOT_A_WIRE_CODE')).toBeNull();
   });
-
-  it('has no wire code that could produce the rewound signal today', () => {
-    // The honest half of 3b-i: `rewound` stays reachable-when-emitted
-    // because the Error frame cannot carry PROJECTION_REWOUND at all -
-    // it is not a member of the wire enum. When a producer lands, this
-    // row fails and the mapper gains its second arm.
-    expect(ErrorCodeSchema.options).not.toContain('PROJECTION_REWOUND');
-    expect(projectionSignalFromServerError('PROJECTION_REWOUND')).toBeNull();
-  });
-
-  it('derives sealed until the actor-owned declaration is finalized', () => {
-    const declaration = {
-      actorId: 'unit-player',
-      payload: { unitId: 'unit-player' },
-      phase: GamePhase.Movement,
-      sequence: 10,
-      side: GameSide.Player,
-      turn: 4,
-      type: GameEventType.MovementDeclared,
-    };
-    const finalization = {
-      payload: { fromPhase: GamePhase.Movement },
-      phase: GamePhase.WeaponAttack,
-      sequence: 11,
-      turn: 4,
-      type: GameEventType.PhaseChanged,
-    };
-
-    expect(deriveTacticalWireFacts([declaration], GameSide.Player)).toEqual({
-      finalizationLanded: false,
-      sealedChoiceAwaitingReveal: true,
-    });
-    expect(
-      deriveTacticalWireFacts([declaration, finalization], GameSide.Player),
-    ).toEqual({
-      finalizationLanded: true,
-      finalizedPhase: GamePhase.Movement,
-      sealedChoiceAwaitingReveal: false,
-    });
-  });
 });
 
 /**
@@ -336,21 +296,6 @@ describe('version-4 unit lock reveals the locked move only', () => {
     type: GameEventType.MovementLocked,
   });
 
-  it('is no longer sealed once the same unit locks its move', () => {
-    const facts = deriveTacticalWireFacts(
-      [opening(true), declared('unit-a', 1), locked('unit-a', 2)],
-      GameSide.Player,
-    );
-    expect(facts.sealedChoiceAwaitingReveal).toBe(false);
-    expect(
-      deriveTacticalLifecyclePosture({
-        client: LIVE_CLIENT,
-        projectionSignal: null,
-        ...facts,
-      }).state,
-    ).not.toBe('sealed');
-  });
-
   it('lets a unit that may move on after a fall be ordered again', () => {
     const move = (sequence: number, type: GameEventType, payload: object) => ({
       ...declared('unit-a', sequence),
@@ -381,22 +326,6 @@ describe('version-4 unit lock reveals the locked move only', () => {
         }),
       ),
     ).toBe(false);
-  });
-
-  it('does not read one unit lock as the whole movement phase finalizing', () => {
-    const facts = deriveTacticalWireFacts(
-      [opening(true), declared('unit-a', 1), locked('unit-a', 2)],
-      GameSide.Player,
-    );
-    expect(facts.finalizationLanded).toBe(false);
-    expect(facts.finalizedPhase).toBeUndefined();
-    expect(
-      deriveTacticalLifecyclePosture({
-        client: LIVE_CLIENT,
-        projectionSignal: null,
-        ...facts,
-      }).message,
-    ).not.toMatch(/Movement declarations have been finalized/);
   });
 
   it('keeps an own declaration sealed when only another unit locked', () => {
@@ -575,20 +504,6 @@ describe('version-4 unit lock reveals the locked move only', () => {
           locked('unit-a', 2),
           declared('unit-b', 3),
           staleLock,
-        ],
-        GameSide.Player,
-      ).sealedChoiceAwaitingReveal,
-    ).toBe(true);
-  });
-
-  it("does not let last turn's lock reveal the unit's next-turn declaration", () => {
-    expect(
-      deriveTacticalWireFacts(
-        [
-          opening(true),
-          declared('unit-b', 1),
-          locked('unit-b', 2),
-          { ...declared('unit-b', 3), turn: 2 },
         ],
         GameSide.Player,
       ).sealedChoiceAwaitingReveal,

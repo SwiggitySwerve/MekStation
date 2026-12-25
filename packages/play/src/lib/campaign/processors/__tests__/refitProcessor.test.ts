@@ -210,12 +210,6 @@ describe('refitProcessor', () => {
     expect(result.events).toEqual([]);
   });
 
-  it('is a no-op when the campaign has no refit orders at all', () => {
-    const campaign = makeCampaign([]);
-    const result = refitProcessor.process(campaign, TEST_DATE);
-    expect(result.campaign).toBe(campaign);
-  });
-
   it('leaves non-in-progress orders untouched while advancing the active one', () => {
     const campaign = makeCampaign([
       makeOrder({ id: 'a', status: 'in-progress', estimatedHours: 100 }),

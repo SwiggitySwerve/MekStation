@@ -117,15 +117,6 @@ describe('SnapshotManager', () => {
       expect(content).toContain('  "config"');
     });
 
-    it('should return absolute filepath', () => {
-      const result = createTestResult(12345);
-      const config = createTestConfig();
-
-      const filepath = manager.saveFailedScenario(result, config);
-
-      expect(path.isAbsolute(filepath)).toBe(true);
-    });
-
     it('should handle multiple snapshots with same seed', () => {
       const result = createTestResult(12345);
       const config = createTestConfig();

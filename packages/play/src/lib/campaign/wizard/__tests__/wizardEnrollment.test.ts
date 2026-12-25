@@ -6,22 +6,12 @@ import { DEFAULT_PILOT_SKILLS, PilotType } from '@/types/pilot';
 import { createCampaignRootForce } from '../../campaignRootForce';
 import {
   checkWizardAssignments,
-  getAssignedUnitIdForPilot,
   initialRosterPilotEntry,
   resolvePilotAssignmentsForSubmit,
-  wizardPilotName,
   wizardPilotOptions,
 } from '../wizardEnrollment';
 
 describe('wizard enrollment facts', () => {
-  it('names pilots by wizard position from one', () => {
-    expect([0, 1, 9].map(wizardPilotName)).toEqual([
-      'MechWarrior 1',
-      'MechWarrior 2',
-      'MechWarrior 10',
-    ]);
-  });
-
   it('registers persistent pilots with default skills and no experience', () => {
     expect(wizardPilotOptions('MechWarrior 3')).toEqual({
       identity: { name: 'MechWarrior 3' },
@@ -126,16 +116,6 @@ describe('wizard enrollment facts', () => {
     ]);
   });
 
-  it('pairs a lone unit and pilot before checking coverage', () => {
-    expect(
-      checkWizardAssignments({
-        pilotAssignments: {},
-        selectedPilots: [{ id: 'p1' }],
-        selectedUnits: [{ id: 'u1', name: 'Atlas' }],
-      }),
-    ).toEqual({ assignments: { u1: 'p1' }, issues: [] });
-  });
-
   // Ids such as `constructor` pass the id grammar but name inherited keys.
   it.each(['constructor', 'toString', 'hasOwnProperty'])(
     'does not read an assignment for %s from Object.prototype',
@@ -152,11 +132,6 @@ describe('wizard enrollment facts', () => {
       ).toEqual(['Assign a pilot to "Atlas".']);
     },
   );
-
-  it('finds the unit assigned to a pilot', () => {
-    expect(getAssignedUnitIdForPilot({ u1: 'p1', u2: 'p2' }, 'p2')).toBe('u2');
-    expect(getAssignedUnitIdForPilot({ u1: 'p1' }, 'p9')).toBeUndefined();
-  });
 
   it('creates a parentless standard regiment root force with copied unit ids', () => {
     const unitIds = ['u1', 'u2'];

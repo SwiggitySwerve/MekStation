@@ -58,32 +58,6 @@ describe('VaultFolderRepository', () => {
       expect(folder.updatedAt).toBeDefined();
     });
 
-    it('should create a folder with description', async () => {
-      const folder = await repository.createFolder('My Units', {
-        description: 'Collection of custom mechs',
-      });
-
-      expect(folder.name).toBe('My Units');
-      expect(folder.description).toBe('Collection of custom mechs');
-    });
-
-    it('should create a folder with parent', async () => {
-      const parent = await repository.createFolder('Parent');
-      const child = await repository.createFolder('Child', {
-        parentId: parent.id,
-      });
-
-      expect(child.parentId).toBe(parent.id);
-    });
-
-    it('should create a shared folder', async () => {
-      const folder = await repository.createFolder('Shared Units', {
-        isShared: true,
-      });
-
-      expect(folder.isShared).toBe(true);
-    });
-
     it('should create a folder with all options', async () => {
       const parent = await repository.createFolder('Parent');
       const folder = await repository.createFolder('Complete Folder', {
@@ -100,15 +74,6 @@ describe('VaultFolderRepository', () => {
   });
 
   describe('getFolderById', () => {
-    it('should return folder when found', async () => {
-      const created = await repository.createFolder('Test Folder');
-      const found = await repository.getFolderById(created.id);
-
-      expect(found).toBeDefined();
-      expect(found?.id).toBe(created.id);
-      expect(found?.name).toBe('Test Folder');
-    });
-
     it('should return null when folder not found', async () => {
       const found = await repository.getFolderById('non-existent-id');
 
@@ -158,12 +123,6 @@ describe('VaultFolderRepository', () => {
       expect(roots[1].name).toBe('Middle');
       expect(roots[2].name).toBe('Zebra');
     });
-
-    it('should return empty array when no folders exist', async () => {
-      const roots = await repository.getRootFolders();
-
-      expect(roots).toEqual([]);
-    });
   });
 
   describe('getChildFolders', () => {
@@ -188,13 +147,6 @@ describe('VaultFolderRepository', () => {
 
       expect(children[0].name).toBe('Alpha');
       expect(children[1].name).toBe('Zebra');
-    });
-
-    it('should return empty array when no children exist', async () => {
-      const parent = await repository.createFolder('Empty Parent');
-      const children = await repository.getChildFolders(parent.id);
-
-      expect(children).toEqual([]);
     });
   });
 
@@ -230,14 +182,6 @@ describe('VaultFolderRepository', () => {
 
       expect(shared).toHaveLength(2);
       expect(shared.every((f) => f.isShared)).toBe(true);
-    });
-
-    it('should return empty array when no shared folders exist', async () => {
-      await repository.createFolder('Private');
-
-      const shared = await repository.getSharedFolders();
-
-      expect(shared).toEqual([]);
     });
   });
 

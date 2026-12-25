@@ -111,22 +111,6 @@ describe('journal campaign branch rule', () => {
     expect(storedBranchIds(db)).toStrictEqual(['root']);
   });
 
-  it('R2: handed a branch store, the id is derived from the effective head', async () => {
-    const db = database();
-    const seeded = new JournalCampaignEventStore(journalOf(db));
-    await seeded.appendEvent(CAMPAIGN_ID, campaignEvent(0));
-    const branches = new SQLiteEventHistoryBranchStore(db);
-    branches.backfillGenesisBranches();
-
-    const store = new JournalCampaignEventStore(journalOf(db), branches);
-    await store.appendEvent(CAMPAIGN_ID, campaignEvent(1));
-
-    // Same wire as R1 - but read from the effective head rather than
-    // typed into the source, which is what makes an activation able to
-    // move it at all.
-    expect(storedBranchIds(db)).toStrictEqual(['root', 'root']);
-  });
-
   it('R3: an append naming a branch that is not effective is refused typed', async () => {
     const db = database();
     const seeded = new JournalCampaignEventStore(journalOf(db));

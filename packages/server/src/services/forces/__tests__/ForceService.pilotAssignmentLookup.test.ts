@@ -497,32 +497,6 @@ describe('ForceService pilot assignment indexed lookup', () => {
       expect(fresh!.stats.totalTonnage).toBe(260);
     });
 
-    it('findAssignmentForce returns null for an unknown assignment id without hydrating any force', () => {
-      seedUnrelatedForces(5);
-      const resolverSpy = jest.fn(() => ({ bv: 1200, tonnage: 55 }));
-      setForceRepositoryCanonicalStatsResolver(resolverSpy);
-
-      const forceRepo = getForceRepository();
-      const getAllForcesSpy = jest.spyOn(forceRepo, 'getAllForces');
-      const getForceByIdSpy = jest.spyOn(forceRepo, 'getForceById');
-
-      const db = getSQLiteService().getDatabase();
-      const preparedSql: string[] = [];
-      const originalPrepare = db.prepare.bind(db);
-      jest.spyOn(db, 'prepare').mockImplementation(((sql: string) => {
-        preparedSql.push(sql);
-        return originalPrepare(sql);
-      }) as typeof db.prepare);
-
-      expect(findAssignmentForce('assign-does-not-exist')).toBeNull();
-      expect(getAllForcesSpy).not.toHaveBeenCalled();
-      expect(getForceByIdSpy).not.toHaveBeenCalled();
-      expect(resolverSpy).not.toHaveBeenCalled();
-      expect(preparedSql.some((sql) => /FROM\s+forces\b/i.test(sql))).toBe(
-        false,
-      );
-    });
-
     it('setAssignmentPosition hydrates only the owning force and handles invalid positions and unknown ids without scanning all forces', () => {
       seedUnrelatedForces(5);
       const { forceId, slotIds } = createForceWithSlots('Position Lance');

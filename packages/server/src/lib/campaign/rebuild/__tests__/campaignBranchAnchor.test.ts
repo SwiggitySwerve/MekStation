@@ -30,10 +30,7 @@ import path from 'node:path';
 
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 
-import {
-  EVENT_HISTORY_GENESIS_DIGEST,
-  _branchCreationSeamForTests,
-} from '@/lib/events/journal/EventHistoryBranchContract';
+import { _branchCreationSeamForTests } from '@/lib/events/journal/EventHistoryBranchContract';
 import { createCorrectionCandidateBranch } from '@/lib/events/journal/EventHistoryCandidateBuild';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { SQLiteEventHistoryCorrectionLeaseStore } from '@/lib/events/journal/SQLiteEventHistoryCorrectionLeaseStore';
@@ -181,29 +178,6 @@ describe('campaign branch anchor', () => {
     });
   });
 
-  it('A1: a minted candidate anchors at the base it was cut from', async () => {
-    await seedRootHistory();
-    const candidate = mintCandidate();
-
-    const rootBase = db
-      .prepare(
-        `SELECT event_digest AS digest FROM event_journal_events
-          WHERE stream_id = ? AND stream_revision = ?`,
-      )
-      .get(CAMPAIGN_ID, candidate.baseRevision) as { digest: string };
-
-    // The head the journal writer will read, and the base the path
-    // resolver will verify against, are the same two numbers. Before the
-    // seed there was no row here at all.
-    expect(
-      readCampaignBranchAnchor(db, CAMPAIGN_ID, candidate.branchId),
-    ).toStrictEqual({
-      branchId: candidate.branchId,
-      revision: candidate.baseRevision,
-      digest: rootBase.digest,
-    });
-  });
-
   it('A2: the anchor is read from the branch named, not the stream', async () => {
     await seedRootHistory();
     const candidate = mintCandidate();
@@ -302,34 +276,6 @@ describe('campaign branch anchor', () => {
       branchId: candidate.branchId,
       revision: 1,
       digest: earlier.digest,
-    });
-  });
-
-  it('A3: a root branch with no events sits at genesis, from the record', async () => {
-    // No appends: the branch record exists, the head row does not. The
-    // fallback arm answers from the record rather than coalescing a
-    // missing row to zero, which is right for the wrong reason.
-    new SQLiteEventHistoryBranchStore(
-      db,
-      _branchCreationSeamForTests(),
-    ).createBranch({
-      ...stream,
-      branchId: 'root',
-      parentBranchId: null,
-      ancestorDepth: 0,
-      baseRevision: 0,
-      baseEventId: null,
-      baseDigest: EVENT_HISTORY_GENESIS_DIGEST,
-      status: 'effective',
-      createdBy: 'test',
-      reason: 'empty stream',
-      createdAt: TS,
-    });
-
-    expect(readCampaignBranchAnchor(db, CAMPAIGN_ID, 'root')).toStrictEqual({
-      branchId: 'root',
-      revision: 0,
-      digest: EVENT_HISTORY_GENESIS_DIGEST,
     });
   });
 

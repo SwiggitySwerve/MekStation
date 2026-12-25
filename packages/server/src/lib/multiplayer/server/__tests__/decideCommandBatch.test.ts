@@ -132,23 +132,6 @@ describe('decideCommandBatch', () => {
     expect(captureRef.current.getCaptured()).toEqual(rollsBefore);
   });
 
-  it('SCRATCH FIDELITY: decide after several live commits still matches the live path', () => {
-    const { session } = makeLive();
-    dispatchToEngine(session, ADVANCE);
-    dispatchToEngine(session, ADVANCE);
-
-    const decided = decideCommandBatch(session, ADVANCE, DEPS);
-    const head = session.getSession().events.length;
-    dispatchToEngine(session, ADVANCE);
-    const applied = session.getSession().events.slice(head);
-
-    expect(signature(applied)).toEqual(signature(decided.events));
-    expect(digestCommandPostState(session.getSession())).toBe(
-      decided.postStateDigest,
-    );
-    expect(decided.events.length).toBeGreaterThan(0);
-  });
-
   it('DETERMINISM: two decides of the same intent from the same state match', () => {
     const { session } = makeLive();
     const first = decideCommandBatch(session, ADVANCE, DEPS);

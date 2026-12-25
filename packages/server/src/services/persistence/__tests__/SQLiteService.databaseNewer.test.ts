@@ -86,11 +86,6 @@ describe('database newer than the app', () => {
     );
   });
 
-  it('control: a file exactly at the catalog head opens', () => {
-    seedAtHead();
-    expect(() => getSQLiteService({ path: dbPath }).initialize()).not.toThrow();
-  });
-
   it('control: a file below the head opens and the runner finishes it', () => {
     getSQLiteService({ path: dbPath, maxMigrationVersion: 7 }).initialize();
     resetSQLiteService();

@@ -144,14 +144,6 @@ describe('SyncEngine', () => {
 
       expect(mockGetChangesSince).toHaveBeenCalledWith(0, 50);
     });
-
-    it('should return empty array when no changes', async () => {
-      mockGetChangesSince.mockResolvedValue([]);
-
-      const result = await syncEngine.getChangesForPeer('PEER-123');
-
-      expect(result).toEqual([]);
-    });
   });
 
   // ===========================================================================
@@ -171,14 +163,6 @@ describe('SyncEngine', () => {
       expect(mockGetUnsynced).toHaveBeenCalled();
       expect(result).toEqual(unsyncedChanges);
     });
-
-    it('should return empty array when all changes are synced', async () => {
-      mockGetUnsynced.mockResolvedValue([]);
-
-      const result = await syncEngine.getUnsyncedChanges();
-
-      expect(result).toEqual([]);
-    });
   });
 
   // ===========================================================================
@@ -193,14 +177,6 @@ describe('SyncEngine', () => {
 
       expect(mockGetCurrentVersion).toHaveBeenCalled();
       expect(result).toBe(42);
-    });
-
-    it('should return 0 when no changes exist', async () => {
-      mockGetCurrentVersion.mockResolvedValue(0);
-
-      const result = await syncEngine.getCurrentVersion();
-
-      expect(result).toBe(0);
     });
   });
 

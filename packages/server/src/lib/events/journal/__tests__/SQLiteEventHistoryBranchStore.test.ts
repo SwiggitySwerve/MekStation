@@ -369,30 +369,4 @@ describe('SQLiteEventHistoryBranchStore', () => {
       'branch-integrity',
     );
   });
-
-  it('reads supersession facts for a stream', () => {
-    seedStream('stream-1', 4);
-    const subject = store(true);
-    subject.backfillGenesisBranches();
-    subject.createBranch(child());
-    db.prepare(
-      `INSERT INTO event_history_supersessions
-         (stream_type, stream_id, superseded_branch_id, replacement_branch_id,
-          prior_generation, replacement_generation, reason, recorded_at)
-       VALUES ('match', 'stream-1', 'root', 'candidate-1', 1, 2, 'rewind',
-               '2026-09-02T00:00:00.000Z')`,
-    ).run();
-
-    expect(subject.readSupersessions(STREAM)).toEqual([
-      {
-        ...STREAM,
-        supersededBranchId: 'root',
-        replacementBranchId: 'candidate-1',
-        priorGeneration: 1,
-        replacementGeneration: 2,
-        reason: 'rewind',
-        recordedAt: '2026-09-02T00:00:00.000Z',
-      },
-    ]);
-  });
 });

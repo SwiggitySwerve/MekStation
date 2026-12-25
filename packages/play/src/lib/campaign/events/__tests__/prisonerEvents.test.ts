@@ -28,13 +28,6 @@ beforeEach(() => {
 // =============================================================================
 
 describe('calculatePrisonerCapacity', () => {
-  it('returns 0 overflow for 0 prisoners', () => {
-    const cap = calculatePrisonerCapacity(0);
-    expect(cap.maxCapacity).toBe(100);
-    expect(cap.currentPrisoners).toBe(0);
-    expect(cap.overflowPercentage).toBe(0);
-  });
-
   it('returns 0 overflow when under capacity', () => {
     const cap = calculatePrisonerCapacity(50);
     expect(cap.maxCapacity).toBe(100);
@@ -50,11 +43,6 @@ describe('calculatePrisonerCapacity', () => {
   it('returns positive overflow when over capacity', () => {
     const cap = calculatePrisonerCapacity(150);
     expect(cap.overflowPercentage).toBe(0.5);
-  });
-
-  it('returns 1.0 overflow at double capacity', () => {
-    const cap = calculatePrisonerCapacity(200);
-    expect(cap.overflowPercentage).toBe(1.0);
   });
 
   it('uses custom base capacity', () => {

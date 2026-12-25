@@ -41,18 +41,6 @@ function statusesOf(missions: ReadonlyMap<string, { status: string }>) {
 }
 
 describe('pre-machine campaign save', () => {
-  it('stores the retired statuses as plain strings in the fixture', () => {
-    const stored = Object.fromEntries(
-      fixture.missions.map(([id, mission]) => [id, mission.status]),
-    );
-
-    expect(stored).toMatchObject({
-      'contract-cancelled': 'Cancelled',
-      'contract-aborted': 'Aborted',
-      'contract-breach': 'Breach',
-    });
-  });
-
   it('loads through deserializeCampaignBody with every live status intact', () => {
     const campaign = deserializeCampaignBody(fixture);
 

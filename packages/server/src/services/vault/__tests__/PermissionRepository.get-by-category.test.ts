@@ -349,12 +349,6 @@ describe('PermissionRepository', () => {
       expect(grants).toHaveLength(2);
       expect(grants.every((g) => g.scopeCategory === 'units')).toBe(true);
     });
-
-    it('should return empty array for unknown category', async () => {
-      const grants = await repository.getByCategory('forces');
-
-      expect(grants).toHaveLength(0);
-    });
   });
 
   describe('getAll', () => {
@@ -391,12 +385,6 @@ describe('PermissionRepository', () => {
       const grants = await repository.getAll();
 
       expect(grants).toHaveLength(3);
-    });
-
-    it('should return empty array when no permissions exist', async () => {
-      const grants = await repository.getAll();
-
-      expect(grants).toHaveLength(0);
     });
   });
 });

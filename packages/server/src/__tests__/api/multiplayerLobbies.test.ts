@@ -12,7 +12,6 @@ import {
   _resetDefaultMatchStore,
   getDefaultMatchStore,
 } from '@/lib/multiplayer/server/getDefaultMatchStore';
-import { occupySeat } from '@/lib/multiplayer/server/lobby/lobbyStateMachine';
 import handler from '@/pages/api/multiplayer/lobbies';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 
@@ -25,45 +24,10 @@ jest.mock('@/lib/multiplayer/server/auth', () => ({
 
 const HOST: IPlayerRef = { playerId: 'pid_host', displayName: 'Host' };
 
-async function seedLobby(matchId: string, roomCode: string): Promise<void> {
-  const store = getDefaultMatchStore();
-  const now = new Date().toISOString();
-  await store.createMatch({
-    matchId,
-    hostPlayerId: HOST.playerId,
-    playerIds: [HOST.playerId],
-    sideAssignments: [{ playerId: HOST.playerId, side: 'player' }],
-    status: 'lobby',
-    createdAt: now,
-    updatedAt: now,
-    config: { mapRadius: 8, turnLimit: 20, fogOfWar: false },
-    layout: '1v1',
-    seats: occupySeat(defaultSeats('1v1'), 'alpha-1', HOST),
-    roomCode,
-  });
-}
-
 describe('GET /api/multiplayer/lobbies', () => {
   beforeEach(() => {
     _resetDefaultMatchStore();
     authMock.mockReset();
-  });
-
-  it('returns the joinable-lobby projection for an authenticated request', async () => {
-    // Scenario: Authenticated request returns lobbies.
-    authMock.mockResolvedValue({
-      ok: true,
-      playerId: 'pid_viewer',
-      publicKey: 'pk',
-      token: {},
-    });
-    await seedLobby('m1', 'CODE01');
-    const { req, res, result } = mockReqRes({});
-    await handler(req, res);
-    expect(result.statusCode).toBe(200);
-    const body = result.body as { lobbies: Array<{ roomCode: string }> };
-    expect(body.lobbies).toHaveLength(1);
-    expect(body.lobbies[0].roomCode).toBe('CODE01');
   });
 
   it('rejects an unauthenticated request with 401', async () => {

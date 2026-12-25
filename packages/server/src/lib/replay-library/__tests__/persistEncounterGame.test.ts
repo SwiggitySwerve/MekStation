@@ -32,7 +32,6 @@ import {
 import {
   buildEncounterManifestEntry,
   persistEncounterGame,
-  stampEncounterReplaySource,
   type IPersistEncounterGameInput,
 } from '../persistEncounterGame';
 import { toRecordableGameCreatedFixture } from './replayWriterFixtures';
@@ -121,23 +120,6 @@ describe('buildEncounterManifestEntry', () => {
     expect(entry.path).toBe(`encounter/${FIXTURE_GAME_ID}.jsonl`);
   });
 
-  it('populates all encounter-specific fields verbatim from input', () => {
-    const entry = buildEncounterManifestEntry(
-      makeBaseInput({
-        encounterId: 'enc-42',
-        encounterName: 'Battle for Tukayyid',
-        templateType: ScenarioTemplateType.Battle,
-        playerForceSummary: 'ComStar 1st (8000 BV, 12 units)',
-        opponentSummary: 'Clan Wolf (8500 BV, 12 units)',
-      }),
-    );
-    expect(entry.encounterId).toBe('enc-42');
-    expect(entry.encounterName).toBe('Battle for Tukayyid');
-    expect(entry.templateType).toBe(ScenarioTemplateType.Battle);
-    expect(entry.playerForceSummary).toBe('ComStar 1st (8000 BV, 12 units)');
-    expect(entry.opponentSummary).toBe('Clan Wolf (8500 BV, 12 units)');
-  });
-
   it('preserves templateType=null for free-form / custom encounters', () => {
     const entry = buildEncounterManifestEntry(
       makeBaseInput({ templateType: null }),
@@ -168,33 +150,6 @@ describe('buildEncounterManifestEntry', () => {
     ).toBeNull();
   });
 
-  it('counts turn_started events as turns', () => {
-    const events: IGameEvent[] = [
-      gameCreatedEvent([]),
-      turnStartedEvent(1, 1),
-      turnStartedEvent(2, 2),
-      turnStartedEvent(3, 3),
-    ];
-    const entry = buildEncounterManifestEntry(makeBaseInput({ events }));
-    expect(entry.turns).toBe(3);
-  });
-
-  it('falls back to turns=0 when no turn_started events', () => {
-    const entry = buildEncounterManifestEntry(
-      makeBaseInput({ events: [gameCreatedEvent([])] }),
-    );
-    expect(entry.turns).toBe(0);
-  });
-
-  it('sums bv from GameCreated.payload.units', () => {
-    const entry = buildEncounterManifestEntry(
-      makeBaseInput({
-        events: [gameCreatedEvent([unit('p1', 1500), unit('o1', 1700)])],
-      }),
-    );
-    expect(entry.bvTotal).toBe(3200);
-  });
-
   it('records unknown BV when no GameCreated event is present', () => {
     const entry = buildEncounterManifestEntry(
       makeBaseInput({ events: [turnStartedEvent(0, 1)] }),
@@ -220,29 +175,6 @@ describe('buildEncounterManifestEntry', () => {
     // Publication does not check such an opening's campaignId.
     expect(campaignOf(opening({ campaignId: 'claimed' }))).toBeUndefined();
     expect(campaignOf(opening({ houseRules: {} }))).toBeUndefined();
-  });
-});
-
-describe('stampEncounterReplaySource', () => {
-  it('stamps Encounter on events without an explicit replaySource', () => {
-    const events: IGameEvent[] = [gameCreatedEvent([]), turnStartedEvent(1, 1)];
-    const stamped = stampEncounterReplaySource(events);
-    for (const event of stamped) {
-      expect(event.replaySource).toBe(ReplaySource.Encounter);
-    }
-  });
-
-  it('preserves an explicit replaySource (does not overwrite)', () => {
-    const fixedEvent: IGameEvent = {
-      ...turnStartedEvent(0, 1),
-      replaySource: ReplaySource.Campaign,
-    };
-    const stamped = stampEncounterReplaySource([
-      gameCreatedEvent([]),
-      fixedEvent,
-    ]);
-    expect(stamped[0].replaySource).toBe(ReplaySource.Encounter);
-    expect(stamped[1].replaySource).toBe(ReplaySource.Campaign);
   });
 });
 

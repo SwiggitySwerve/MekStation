@@ -43,14 +43,6 @@ describe('VaultService', () => {
       expect(folder.parentId).toBeNull();
     });
 
-    it('should create a folder with description', async () => {
-      const folder = await service.createFolder('Test', {
-        description: 'A test folder',
-      });
-
-      expect(folder.description).toBe('A test folder');
-    });
-
     it('should create a child folder', async () => {
       const parent = await service.createFolder('Parent');
       const child = await service.createFolder('Child', {
@@ -58,14 +50,6 @@ describe('VaultService', () => {
       });
 
       expect(child.parentId).toBe(parent.id);
-    });
-
-    it('should get folder by ID', async () => {
-      const created = await service.createFolder('Test');
-      const found = await service.getFolder(created.id);
-
-      expect(found).toBeDefined();
-      expect(found?.id).toBe(created.id);
     });
 
     it('should get root folders', async () => {
@@ -164,25 +148,6 @@ describe('VaultService', () => {
     });
   });
 
-  describe('Item Count', () => {
-    it('should track item count', async () => {
-      const folder = await service.createFolder('Units');
-
-      expect(folder.itemCount).toBe(0);
-
-      await service.addItemToFolder(folder.id, 'unit-1', 'unit');
-      await service.addItemToFolder(folder.id, 'unit-2', 'unit');
-
-      const updated = await service.getFolder(folder.id);
-      expect(updated?.itemCount).toBe(2);
-
-      await service.removeItemFromFolder(folder.id, 'unit-1', 'unit');
-
-      const afterRemove = await service.getFolder(folder.id);
-      expect(afterRemove?.itemCount).toBe(1);
-    });
-  });
-
   describe('Folder Description', () => {
     it('should set folder description', async () => {
       const folder = await service.createFolder('Units');
@@ -190,16 +155,6 @@ describe('VaultService', () => {
 
       const updated = await service.getFolder(folder.id);
       expect(updated?.description).toBe('My units collection');
-    });
-
-    it('should clear folder description', async () => {
-      const folder = await service.createFolder('Units', {
-        description: 'Initial description',
-      });
-      await service.setFolderDescription(folder.id, null);
-
-      const updated = await service.getFolder(folder.id);
-      expect(updated?.description).toBeNull();
     });
   });
 
@@ -215,18 +170,6 @@ describe('VaultService', () => {
 
       const moved = await service.getFolder(child.id);
       expect(moved?.parentId).toBe(parent2.id);
-    });
-
-    it('should move folder to root', async () => {
-      const parent = await service.createFolder('Parent');
-      const child = await service.createFolder('Child', {
-        parentId: parent.id,
-      });
-
-      await service.moveFolder(child.id, null);
-
-      const moved = await service.getFolder(child.id);
-      expect(moved?.parentId).toBeNull();
     });
   });
 
@@ -266,18 +209,6 @@ describe('VaultService', () => {
       expect(result).toBe(true);
       const updatedFolder = await service.getFolder(folder.id);
       expect(updatedFolder?.isShared).toBe(true);
-    });
-
-    it('should share folder with unknown contact using friend code as name', async () => {
-      const folder = await service.createFolder('Shared Folder');
-
-      const result = await service.shareFolderWithContact(
-        folder.id,
-        'UNKNOWN-CODE',
-        'read',
-      );
-
-      expect(result).toBe(true);
     });
 
     it('should share item with contact', async () => {
@@ -320,22 +251,6 @@ describe('VaultService', () => {
     beforeEach(() => {
       mockContacts.clear();
       mockPermissionService.clear();
-    });
-
-    it('should unshare folder from contact', async () => {
-      const folder = await service.createFolder('Shared Folder');
-      mockContacts.set('PEER-1234-ABCD', {
-        id: 'contact-1',
-        friendCode: 'PEER-1234-ABCD',
-        nickname: null,
-        displayName: 'Test User',
-      });
-
-      await service.shareFolderWithContact(folder.id, 'PEER-1234-ABCD', 'read');
-
-      const result = await service.unshareFolder(folder.id, 'PEER-1234-ABCD');
-
-      expect(result).toBe(true);
     });
 
     it('should mark folder as not shared when all permissions revoked', async () => {

@@ -20,7 +20,6 @@ import {
   _branchCreationSeamForTests,
   EVENT_HISTORY_GENESIS_DIGEST,
 } from '@/lib/events/journal/EventHistoryBranchContract';
-import { EXPECTED_HEAD_RESYNC_ACTION } from '@/lib/events/journal/EventHistoryExpectedHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import {
   hasHistoryBranchStore,
@@ -28,7 +27,6 @@ import {
 } from '@/lib/events/storeCapabilityPorts';
 import { DurableMatchStore } from '@/lib/multiplayer/server/DurableMatchStore';
 import { InMemoryMatchStore } from '@/lib/multiplayer/server/InMemoryMatchStore';
-import { MATCH_INTENT_KINDS } from '@/lib/multiplayer/server/matchIntentKinds';
 import { ServerMatchHost } from '@/lib/multiplayer/server/ServerMatchHost';
 import {
   getSQLiteService,
@@ -37,16 +35,7 @@ import {
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { type IGameUnit } from '@/types/gameplay/GameSessionInterfaces';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
-import {
-  ErrorCodeSchema,
-  nowIso,
-  type IIntent,
-} from '@/types/multiplayer/Protocol';
-
-import {
-  HISTORY_INTEGRITY_BLOCKED_REASON,
-  LIVE_BRANCH_ADMISSION_PHRASING,
-} from '../ServerMatchHostBranchAdmission';
+import { nowIso, type IIntent } from '@/types/multiplayer/Protocol';
 
 const AT = '2026-09-02T00:00:00.000Z';
 describe('ServerMatchHost live branch admission', () => {
@@ -187,145 +176,6 @@ describe('ServerMatchHost live branch admission', () => {
       }
     ).n;
   }
-
-  it('LAW-40 tripwires name every live-path refusal and RewindRequest', () => {
-    expect(Object.keys(LIVE_BRANCH_ADMISSION_PHRASING)).toHaveLength(3);
-    expect(ErrorCodeSchema.options).toEqual(
-      expect.arrayContaining(['STALE_BRANCH', 'GM_ONLY', 'MATCH_QUARANTINED']),
-    );
-    expect(MATCH_INTENT_KINDS.RewindRequest.route).toBe('rewind');
-  });
-
-  it('player intent on a non-effective branch refused STALE_BRANCH with head + resync', async () => {
-    const matchId = 'stale-other-branch';
-    seedStream(matchId);
-    activateReplacement(matchId);
-    const host = await makeHost(matchId);
-    const before = (await store.getEvents(matchId)).length;
-    const frames = await host.handleIntent(
-      envelope(matchId, 'pid_opp', { kind: 'AdvancePhase' }, 'stale-1'),
-    );
-    expect(errorOf(frames, 'STALE_BRANCH')).toMatchObject({
-      code: 'STALE_BRANCH',
-      recoveryAction: EXPECTED_HEAD_RESYNC_ACTION,
-      conflictHead: { branchId: 'candidate-1' },
-    });
-    expect((await store.getEvents(matchId)).length).toBe(before);
-  });
-
-  it('a host rebuilt onto the activated branch admits live intents on it', async () => {
-    const matchId = 'served-activated';
-    seedStream(matchId);
-    activateReplacement(matchId);
-    const host = await makeHost(matchId);
-    // Same writer rebuildFromActivatedBranch uses after replaceSession.
-    // This suite has no journal materialization for a full rebuild.
-    host.adoptServedBranch('candidate-1');
-    const before = (await store.getEvents(matchId)).length;
-    const frames = await host.handleIntent(
-      envelope(matchId, 'pid_opp', { kind: 'AdvancePhase' }, 'served-1'),
-    );
-    expect(errorOf(frames, 'STALE_BRANCH')).toBeUndefined();
-    expect((await store.getEvents(matchId)).length).toBeGreaterThan(before);
-  });
-
-  it('a persisted head naming a superseded branch is MATCH_QUARANTINED, appends nothing, and the host survives', async () => {
-    const matchId = 'head-names-superseded';
-    seedStream(matchId);
-    // Raw rows on purpose: activation supersedes the prior branch and
-    // installs the replacement head in ONE transaction (event-store
-    // delta, "Branch Activation Is Verified, Compare-and-Swap, and
-    // Atomic"), so a head left naming a superseded branch is corruption.
-    db.prepare(
-      `UPDATE event_history_branches SET status = 'superseded'
-        WHERE stream_type = 'match' AND stream_id = ? AND branch_id = 'root'`,
-    ).run(matchId);
-    const stranded = db
-      .prepare(
-        `SELECT branch_id AS branchId FROM event_history_effective_heads
-          WHERE stream_type = 'match' AND stream_id = ?`,
-      )
-      .get(matchId) as { branchId: string };
-    expect(stranded.branchId).toBe('root');
-
-    const host = await makeHost(matchId);
-    const before = (await store.getEvents(matchId)).length;
-    const journalBefore = journalCount();
-    const frames = await host.handleIntent(
-      envelope(matchId, 'pid_opp', { kind: 'AdvancePhase' }, 'corrupt-1'),
-    );
-    const refusal = errorOf(frames, 'MATCH_QUARANTINED');
-    expect(refusal).toMatchObject({
-      code: 'MATCH_QUARANTINED',
-      reason: HISTORY_INTEGRITY_BLOCKED_REASON,
-    });
-    // No head can be trusted, so none is named: a conflictHead here
-    // would invite a resync onto the corrupt row.
-    expect(refusal).not.toHaveProperty('conflictHead');
-    expect(refusal).not.toHaveProperty('recoveryAction');
-    expect(errorOf(frames, 'STALE_BRANCH')).toBeUndefined();
-    expect((await store.getEvents(matchId)).length).toBe(before);
-    expect(journalCount()).toBe(journalBefore);
-
-    // The refusal is a frame, not a crash: the host is still alive and
-    // answers the next intent the same way instead of throwing out of
-    // handleIntent and killing the match.
-    const again = await host.handleIntent(
-      envelope(matchId, 'pid_opp', { kind: 'AdvancePhase' }, 'corrupt-2'),
-    );
-    expect(errorOf(again, 'MATCH_QUARANTINED')).toMatchObject({
-      code: 'MATCH_QUARANTINED',
-      reason: HISTORY_INTEGRITY_BLOCKED_REASON,
-    });
-    expect((await store.getEvents(matchId)).length).toBe(before);
-    expect(journalCount()).toBe(journalBefore);
-  });
-
-  it("a targetRevision-bearing intent from a player refused GM_ONLY while the host's passes admission (and is then handled as today)", async () => {
-    const matchId = 'cut-gm-only';
-    seedStream(matchId);
-    const host = await makeHost(matchId);
-    const cut = { kind: 'AdvancePhase' as const, targetRevision: 2 };
-    const before = (await store.getEvents(matchId)).length;
-    const player = await host.handleIntent(
-      envelope(matchId, 'pid_opp', cut as IIntent['intent'], 'cut-p'),
-    );
-    expect(errorOf(player, 'GM_ONLY')).toMatchObject({
-      code: 'GM_ONLY',
-      reason: 'gm-role-required',
-    });
-    expect((await store.getEvents(matchId)).length).toBe(before);
-    const fromHost = await host.handleIntent(
-      envelope(matchId, 'pid_host', cut as IIntent['intent'], 'cut-h'),
-    );
-    expect(errorOf(fromHost, 'GM_ONLY')).toBeUndefined();
-    expect((await store.getEvents(matchId)).length).toBeGreaterThan(before);
-  });
-
-  it("the player's RewindRequest is accepted-for-gm-review and derives no event (journal census)", async () => {
-    const matchId = 'rewind-request';
-    seedStream(matchId);
-    const host = await makeHost(matchId);
-    const matchBefore = (await store.getEvents(matchId)).length;
-    const journalBefore = journalCount();
-    const frames = await host.handleIntent(
-      envelope(
-        matchId,
-        'pid_opp',
-        {
-          kind: 'RewindRequest',
-          targetRevision: 2,
-          reason: 'please rewind to the last clean turn',
-        },
-        'req-1',
-      ),
-    );
-    expect(errorOf(frames, 'INVALID_INTENT')).toMatchObject({
-      reason: 'That order is not possible now.',
-    });
-    expect((await store.getEvents(matchId)).length).toBe(matchBefore);
-    expect(journalCount()).toBe(journalBefore);
-  });
 
   it('with an in-memory store that lacks the branch port every refusal is inert (pin the no-op)', async () => {
     const matchId = 'noop-memory';

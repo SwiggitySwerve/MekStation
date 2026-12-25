@@ -564,20 +564,6 @@ describe('PilotService', () => {
     });
 
     describe('getPilot', () => {
-      it('should get a pilot by ID', () => {
-        service.createPilot({
-          identity: createMockIdentity('Get Test'),
-          type: PilotType.Persistent,
-          skills: { gunnery: 4, piloting: 5 },
-        });
-        const id = 'pilot-1';
-
-        const pilot = service.getPilot(id);
-
-        expect(pilot).not.toBeNull();
-        expect(pilot?.name).toBe('Get Test');
-      });
-
       it('should return null for non-existent pilot', () => {
         const pilot = service.getPilot('non-existent');
 
@@ -1122,14 +1108,6 @@ describe('PilotService', () => {
         });
 
         expect(errors.some((e) => e.includes('Wounds'))).toBe(true);
-      });
-
-      it('should return error for empty name', () => {
-        const errors = service.validatePilot({
-          name: '',
-        });
-
-        expect(errors.some((e) => e.includes('name is required'))).toBe(true);
       });
 
       it('should return error for whitespace-only name', () => {

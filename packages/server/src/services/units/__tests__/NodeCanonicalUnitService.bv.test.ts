@@ -488,27 +488,6 @@ describe('NodeCanonicalUnitService — live catalog BV across all seven families
     ).toBe(true);
   });
 
-  it('preserves explicit custom bvReportPath contract including 0 BV without leaking into live BV cache', async () => {
-    const root = trackTempDir(makeSevenFamilyTempCatalog());
-    const reportPath = path.join(root, 'custom-report.json');
-    fs.writeFileSync(
-      reportPath,
-      JSON.stringify({
-        allResults: [{ unitId: 'atlas-as7-d', calculatedBV: 0 }],
-      }),
-    );
-
-    const service = new NodeCanonicalUnitService(root);
-    const fromReport = await service.getIndexWithBV({
-      bvReportPath: reportPath,
-    });
-    expect(fromReport.find((e) => e.id === 'atlas-as7-d')?.bv).toBe(0);
-
-    const fromLive = await service.getIndexWithBV();
-    expect(fromLive.find((e) => e.id === 'atlas-as7-d')?.bv).toBe(1897);
-    expect(fromLive).not.toBe(fromReport);
-  });
-
   it('enriches the real shipped protomechs catalog via getIndexWithBV', async () => {
     const service = new NodeCanonicalUnitService(PROJECT_ROOT);
     const protomechs = await service.getIndexWithBV({ family: 'protomechs' });

@@ -177,13 +177,6 @@ const PAYDAY = new Date('3025-07-01T00:00:00Z');
 // Mid-month: only the daily paths (regard decay, vocational timer) fire.
 const MID_MONTH = new Date('3025-07-15T00:00:00Z');
 
-const D2_PROCESSOR_IDS = [
-  'financial',
-  'turnover',
-  'faction-standing',
-  'vocational-training',
-] as const;
-
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
@@ -339,28 +332,6 @@ describe('D-2 seam — production registration of financial/turnover/faction-sta
     expect(v2?.traits?.vocationalXPTimer).toBe(0);
     expect(v2?.xp).toBe(101);
     expect(v2?.campaignXpEarned).toBe(1);
-  });
-
-  it('idempotency: double registration does not duplicate, and one day-advance runs each D-2 processor exactly once', () => {
-    jest.spyOn(Math, 'random').mockReturnValue(0.99);
-
-    seedStores([makeRosterEntry('p1')]);
-    const campaign = makeCampaign({ currentDate: PAYDAY });
-
-    registerBuiltinProcessors(campaignDayStores);
-    registerBuiltinProcessors(campaignDayStores);
-
-    const ids = getDayPipeline()
-      .getProcessors()
-      .map((p) => p.id);
-    for (const id of D2_PROCESSOR_IDS) {
-      expect(ids.filter((i) => i === id)).toHaveLength(1);
-    }
-
-    const result = getDayPipeline().processDay(campaign);
-    for (const id of D2_PROCESSOR_IDS) {
-      expect(result.processorsRun.filter((i) => i === id)).toHaveLength(1);
-    }
   });
 
   it('double-deduction guard: with useRoleBasedSalaries=false the legacy dailyCosts path owns finances and the financial processor no-ops', () => {

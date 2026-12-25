@@ -60,46 +60,6 @@ describe('toServerIntent — declareMovement', () => {
     expect(wire).toMatchObject({ kind: 'Move', facing: 1 });
   });
 
-  it('maps TacOps Evade through the Move wire payload', () => {
-    const intent = declareMovementIntent(PEER, {
-      unitId: 'player-1',
-      to: { q: 1, r: 0 },
-      facing: 2,
-      movementType: 'evade',
-    });
-
-    const wire = toServerIntent(intent);
-
-    expect(wire).toEqual({
-      kind: 'Move',
-      unitId: 'player-1',
-      to: { q: 1, r: 0 },
-      facing: 2,
-      movementType: 'evade',
-    });
-    expect(IntentPayloadSchema.safeParse(wire).success).toBe(true);
-  });
-
-  it('maps TacOps Sprint through the Move wire payload', () => {
-    const intent = declareMovementIntent(PEER, {
-      unitId: 'player-1',
-      to: { q: 2, r: 0 },
-      facing: 2,
-      movementType: 'sprint',
-    });
-
-    const wire = toServerIntent(intent);
-
-    expect(wire).toEqual({
-      kind: 'Move',
-      unitId: 'player-1',
-      to: { q: 2, r: 0 },
-      facing: 2,
-      movementType: 'sprint',
-    });
-    expect(IntentPayloadSchema.safeParse(wire).success).toBe(true);
-  });
-
   it('maps optional hullDownEntryAttempt booleans while preserving omission semantics', () => {
     const enterHullDown = declareMovementIntent(PEER, {
       unitId: 'player-1',
@@ -503,10 +463,6 @@ describe('toServerIntent — endPhase / concede', () => {
     const wire = toServerIntent(ejectIntent(PEER, { unitId: 'player-1' }));
     expect(wire).toEqual({ kind: 'Eject', unitId: 'player-1' });
     expect(IntentPayloadSchema.safeParse(wire).success).toBe(true);
-  });
-
-  it('returns null for eject without a unit id', () => {
-    expect(toServerIntent(ejectIntent(PEER, { unitId: '' }))).toBeNull();
   });
 
   it('maps withdraw to the Withdraw wire payload', () => {

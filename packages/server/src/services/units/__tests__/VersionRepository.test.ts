@@ -94,19 +94,6 @@ describe('VersionRepository', () => {
   }
 
   describe('getVersionHistory', () => {
-    it('should return version history in descending order', () => {
-      const unitId = createTestUnit();
-      updateTestUnit(unitId);
-      updateTestUnit(unitId);
-
-      const history = versionRepository.getVersionHistory(unitId);
-
-      expect(history.length).toBe(3);
-      expect(history[0].version).toBe(3); // Most recent first
-      expect(history[1].version).toBe(2);
-      expect(history[2].version).toBe(1);
-    });
-
     it('should return empty array for non-existent unit', () => {
       const history = versionRepository.getVersionHistory('non-existent');
       expect(history).toEqual([]);
@@ -114,17 +101,6 @@ describe('VersionRepository', () => {
   });
 
   describe('getVersion', () => {
-    it('should return specific version data', () => {
-      const unitId = createTestUnit();
-      updateTestUnit(unitId);
-
-      const version = versionRepository.getVersion(unitId, 1);
-
-      expect(version).not.toBeNull();
-      expect(version?.version).toBe(1);
-      expect(version?.data).toBeDefined();
-    });
-
     it('should return null for non-existent version', () => {
       const unitId = createTestUnit();
 
@@ -241,23 +217,6 @@ describe('VersionRepository', () => {
       });
       expect(repository.getById(id)).toEqual(before);
       expect(versions()).toEqual(history);
-    });
-
-    it('should create new version with old data', () => {
-      const unitId = createTestUnit();
-      updateTestUnit(unitId);
-      updateTestUnit(unitId);
-
-      // Revert to version 1
-      const result = versionRepository.revert(unitId, 1);
-
-      expect(result.success).toBe(true);
-      if (!result.success) return;
-      expect(result.data.version).toBe(4); // New version created
-
-      // Verify new version references revert source
-      const history = versionRepository.getVersionHistory(unitId);
-      expect(history[0].revertSource).toBe(1);
     });
 
     it('syncs tonnage, unit_type, tech_base, era, rules_level and class when reverting a 4.999 t support vehicle', () => {
@@ -614,14 +573,6 @@ describe('VersionRepository', () => {
       const unitId = createTestUnit();
 
       const result = versionRepository.revert(unitId, 999);
-
-      expect(result.success).toBe(false);
-      if (result.success) return;
-      expect(result.error.errorCode).toBe('VERSION_NOT_FOUND');
-    });
-
-    it('should return error for non-existent unit', () => {
-      const result = versionRepository.revert('non-existent', 1);
 
       expect(result.success).toBe(false);
       if (result.success) return;

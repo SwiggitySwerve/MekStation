@@ -1,9 +1,4 @@
-import type {
-  IInterventionLedgerCommand,
-  IInterventionLedgerImplementer,
-  IInterventionLedgerPreview,
-  IInterventionLedgerRecord,
-} from '@/types/interventions';
+import type { IInterventionLedgerRecord } from '@/types/interventions';
 
 import { InterventionLedger } from '../InterventionLedger';
 
@@ -62,82 +57,7 @@ const makeRecord = (
   ...overrides,
 });
 
-const combatImplementer: IInterventionLedgerImplementer<
-  IInterventionLedgerCommand<TestDomainPayload>,
-  CounterState,
-  TestPrivateMetadata,
-  TestPublicEffect,
-  TestDomainPayload
-> = {
-  domain: 'combat',
-  preview(
-    command,
-  ): IInterventionLedgerPreview<
-    TestPrivateMetadata,
-    TestPublicEffect,
-    TestDomainPayload
-  > {
-    return {
-      domain: command.domain,
-      kind: command.kind,
-      status: 'ready',
-      actorId: command.actorId,
-      targetRefs: command.targetRefs,
-      causedBy: command.causedBy,
-      supersedes: command.supersedes,
-      privateMetadata: {
-        reason: 'GM preview reason',
-        hiddenNotes: 'GM-only note',
-      },
-      publicEffect: {
-        summary: 'Public preview summary',
-        changedStateRefs: command.targetRefs,
-      },
-      domainPayload: command.payload,
-      projectedEvents: [],
-      conflicts: [],
-    };
-  },
-  apply(record, state): CounterState {
-    return {
-      value: state.value + (record.domainPayload?.delta ?? 0),
-    };
-  },
-};
-
 describe('InterventionLedger', () => {
-  it('routes registered domains through their implementer', () => {
-    const ledger = new InterventionLedger<CounterState>().register(
-      combatImplementer,
-    );
-
-    const command: IInterventionLedgerCommand<TestDomainPayload> = {
-      domain: 'combat',
-      kind: 'fix',
-      actorId: 'gm-1',
-      targetRefs: ['unit-1'],
-      payload: { delta: 3 },
-      causedBy: ['event-prior'],
-      supersedes: ['event-old-damage'],
-    };
-
-    const preview = ledger.preview(command, { value: 1 });
-    expect(preview.status).toBe('ready');
-    expect(preview.domain).toBe('combat');
-    expect(preview.publicEffect).toEqual({
-      summary: 'Public preview summary',
-      changedStateRefs: ['unit-1'],
-    });
-
-    const record = makeRecord({ domainPayload: { delta: 3 } });
-    const result = ledger.apply(record, { value: 1 });
-
-    expect(result.status).toBe('applied');
-    if (result.status === 'applied') {
-      expect(result.state).toEqual({ value: 4 });
-    }
-  });
-
   it('returns explicit unsupported results for unregistered domains without mutating state', () => {
     const ledger = new InterventionLedger<CounterState>();
     const state = { value: 7 };

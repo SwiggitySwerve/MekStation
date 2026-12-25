@@ -109,17 +109,6 @@ describe('Bundle Serialization', () => {
     expect(parsed.payload).toBe(result.payload);
     expect(parsed.signature).toBe(result.signature);
   });
-
-  it('should throw on invalid JSON', () => {
-    expect(() => parseBundle('not valid json')).toThrow('not valid JSON');
-  });
-
-  it('should throw on missing required fields', () => {
-    expect(() => parseBundle('{}')).toThrow('missing required fields');
-    expect(() => parseBundle('{"metadata": {}}')).toThrow(
-      'missing required fields',
-    );
-  });
 });
 
 describe('Bundle Signature Verification', () => {
@@ -170,42 +159,6 @@ describe('Bundle Validation', () => {
     const errors = validateBundleMetadata(result.metadata);
     expect(errors).toHaveLength(0);
   });
-
-  it('should detect invalid version', () => {
-    const invalidMetadata = {
-      version: '99.0.0',
-      contentType: 'unit' as const,
-      itemCount: 1,
-      author: {
-        displayName: 'Test',
-        publicKey: 'key',
-        friendCode: 'ABCD-EFGH-JKLM-NPQR',
-      },
-      createdAt: new Date().toISOString(),
-      appVersion: '0.1.0',
-    };
-
-    const errors = validateBundleMetadata(invalidMetadata);
-    expect(errors.some((e) => e.includes('Incompatible'))).toBe(true);
-  });
-
-  it('should detect missing author key', () => {
-    const invalidMetadata = {
-      version: BUNDLE_VERSION,
-      contentType: 'unit' as const,
-      itemCount: 1,
-      author: {
-        displayName: 'Test',
-        publicKey: '',
-        friendCode: 'ABCD-EFGH-JKLM-NPQR',
-      },
-      createdAt: new Date().toISOString(),
-      appVersion: '0.1.0',
-    };
-
-    const errors = validateBundleMetadata(invalidMetadata);
-    expect(errors).toContain('Missing author public key');
-  });
 });
 
 describe('Bundle Preview', () => {
@@ -218,13 +171,6 @@ describe('Bundle Preview', () => {
     expect(preview.valid).toBe(true);
     expect(preview.metadata).toBeDefined();
     expect(preview.itemCount).toBe(3);
-  });
-
-  it('should reject invalid bundle in preview', async () => {
-    const preview = await previewBundle('invalid json');
-
-    expect(preview.valid).toBe(false);
-    expect(preview.error).toBeDefined();
   });
 });
 

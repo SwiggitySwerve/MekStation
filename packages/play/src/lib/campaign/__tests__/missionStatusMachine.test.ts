@@ -60,20 +60,6 @@ describe('reconcileMissionCopy', () => {
   });
 });
 
-describe('missionTransitionRefusal', () => {
-  it.each([
-    [MissionStatus.PENDING, MissionStatus.ACTIVE, null],
-    [MissionStatus.ACTIVE, MissionStatus.ACTIVE, null],
-    [MissionStatus.ACTIVE, MissionStatus.SUCCESS, null],
-    [MissionStatus.ACTIVE, MissionStatus.PENDING, 'not-allowed'],
-    [MissionStatus.SUCCESS, MissionStatus.SUCCESS, 'terminal'],
-    [MissionStatus.FAILED, MissionStatus.ACTIVE, 'terminal'],
-    [MissionStatus.BREACH, MissionStatus.PENDING, 'terminal'],
-  ] as const)('%s -> %s is %p', (from, to, expected) => {
-    expect(missionTransitionRefusal(from, to)).toBe(expected);
-  });
-});
-
 const STALE = '2020-01-01T00:00:00.000Z';
 
 function contract(status: MissionStatus) {

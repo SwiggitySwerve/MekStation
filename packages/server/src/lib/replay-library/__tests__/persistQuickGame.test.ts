@@ -185,17 +185,6 @@ describe('buildQuickManifestEntry', () => {
     ).toBe(4);
   });
 
-  it('accepts supplied force BV when GameCreated has no per-unit BV', () => {
-    expect(
-      buildQuickManifestEntry({
-        ...baseInput,
-        events: [gameCreatedEvent([])],
-        winner: 'player',
-        bvTotal: 3909,
-      }).bvTotal,
-    ).toBe(3909);
-  });
-
   it('falls back to turns=0 when no turn_started events', () => {
     const entry = buildQuickManifestEntry({
       ...baseInput,

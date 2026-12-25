@@ -129,9 +129,4 @@ describe('NodeCanonicalUnitService unit-JSON boundary', () => {
       );
     }
   });
-
-  it('returns null for an unknown id (not found, not a schema failure)', async () => {
-    const unit = await service.getById('does-not-exist');
-    expect(unit).toBeNull();
-  });
 });

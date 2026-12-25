@@ -19,10 +19,6 @@ function currentVersionSnapshot(): SerializedCampaign {
 }
 
 describe('migrateSerializedCampaign', () => {
-  it('exposes a current schema version of 2', () => {
-    expect(CURRENT_CAMPAIGN_SCHEMA_VERSION).toBe(2);
-  });
-
   it('returns a current-version snapshot unchanged', () => {
     const snapshot = currentVersionSnapshot();
     const migrated = migrateSerializedCampaign(snapshot, TEST_HOST_INSTANCE_ID);

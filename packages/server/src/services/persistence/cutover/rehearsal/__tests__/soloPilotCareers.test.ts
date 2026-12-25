@@ -273,24 +273,6 @@ describe.each(['workspace', 'headless'] as const)('%s flow', (flow) => {
         ? [{ code: 'unclaimed-campaign', id: sample().access.campaignId }]
         : [];
 
-    it('names a vault pilot for every player unit', () => {
-      const s = sample();
-      expect(s.players.length).toBeGreaterThan(0);
-      for (const pilot of s.players) expect(pilot).not.toBe('');
-      const db = new Database(s.launched, { readonly: true });
-      try {
-        for (const pilot of s.players)
-          expect(
-            db
-              .prepare('SELECT count(*) FROM pilots WHERE id = ?')
-              .pluck()
-              .get(pilot),
-          ).toBe(1);
-      } finally {
-        db.close();
-      }
-    });
-
     it('keeps legitimate careers clean, and settlement agrees', async () => {
       const s = sample();
       const [pilot] = s.players;

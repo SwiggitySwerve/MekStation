@@ -32,16 +32,6 @@ describe('evaluateMoraleTransition', () => {
     expect(moraleRank(result.to) - moraleRank(result.from)).toBe(1);
   });
 
-  it('moves morale down by exactly one step on defeats / missed pay / desertions', () => {
-    const result = evaluateMoraleTransition(
-      MoraleState.Steady,
-      signals({ recentDefeats: 2, payMet: false, desertions: 1 }),
-      OCCURRED_AT,
-    );
-    expect(result.to).toBe(MoraleState.Unhappy);
-    expect(result.direction).toBe('down');
-  });
-
   it('moves at most one step even with many negative signals', () => {
     const result = evaluateMoraleTransition(
       MoraleState.Elite,

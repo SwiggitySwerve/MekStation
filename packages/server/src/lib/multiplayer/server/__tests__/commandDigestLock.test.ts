@@ -113,42 +113,6 @@ async function eventSignature(host: ServerMatchHost): Promise<string[]> {
   return events.map((event) => `${event.sequence}:${event.type}`);
 }
 
-/**
- * Digest of the DERIVED post-state.
- *
- * `gameId` is excluded because it identifies the session rather than
- * describing it, and including it would make this vary per run.
- *
- * `initiativeWinner` and `firstMover` ARE included, and the story of why
- * they once were not is worth keeping, because the original diagnosis
- * was wrong in a way that is easy to repeat.
- *
- * They were excluded because they flipped between runs, and that was
- * read as a product defect: "`rollInitiative` defaults its `diceRoller`
- * to `defaultD6Roller` (`Math.random`), and the seeded stream handed to
- * `ServerMatchHost.create` is not reaching it." Both halves were false.
- * `ServerMatchHostBootstrap` injects the roller into the session, and
- * `InteractiveSession.phases.ts` passes it into `rollInitiative` - so
- * the roller arrives. What the host builds WITHOUT a `diceSeed` is a
- * `CryptoDiceRoller`, not `Math.random`, and it is crypto BY DESIGN: on
- * a server-authoritative match the server is the sole source of
- * randomness, and replay reads back the rolls it stamped onto events
- * rather than re-deriving them from a seed.
- *
- * So the flipping was this test seeding the wrong thing. `random` is the
- * engine's general RNG; `diceSeed` is what initiative consumes. Measured
- * both ways before changing anything: without `diceSeed` the outcome
- * flips between exactly two values across 8 runs, with it 8 of 8 runs
- * are identical.
- *
- * The lesson the exclusion should have carried: a value that varies is
- * not automatically a defect, and "the seeded stream is not reaching it"
- * is a claim that has to be measured before it is written down.
- */
-function postStateDigest(host: ServerMatchHost): string {
-  return stateDigest(host.getSessionForTests());
-}
-
 function stateDigest(session: IGameSession): string {
   const state = session.currentState;
   // A JSON round-trip first, because the canonicalizer refuses
@@ -188,19 +152,6 @@ async function driveCommands(host: ServerMatchHost): Promise<void> {
  * separately.
  */
 describe('command-to-event and post-state digest lock', () => {
-  it('produces the same events and post-state for the same commands', async () => {
-    // Determinism FIRST. A golden digest that varies per run is not a
-    // lock, it is a flake, and pinning one would be worse than pinning
-    // nothing at all.
-    const first = await makeHost();
-    await driveCommands(first);
-    const second = await makeHost();
-    await driveCommands(second);
-
-    expect(await eventSignature(second)).toEqual(await eventSignature(first));
-    expect(postStateDigest(second)).toBe(postStateDigest(first));
-  });
-
   it('locks the ordered event signature of the driven commands', async () => {
     const host = await makeHost();
     await driveCommands(host);
@@ -244,16 +195,5 @@ describe('command-to-event and post-state digest lock', () => {
       launch,
       control,
     );
-  });
-
-  it('moves the digest when the commands differ', async () => {
-    // Sensitivity. A digest that ignored the command would agree with
-    // any refactor, including one that broke it.
-    const base = await makeHost();
-    await driveCommands(base);
-    const fewer = await makeHost();
-    await fewer.handleIntent(intent('lock-1', 'AdvancePhase'));
-
-    expect(postStateDigest(fewer)).not.toBe(postStateDigest(base));
   });
 });

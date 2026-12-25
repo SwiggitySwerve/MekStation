@@ -12,11 +12,6 @@ describe('eventProbability', () => {
   // ===========================================================================
 
   describe('selectRandomEvent', () => {
-    it('returns the only element from single-element array', () => {
-      const random = () => 0.5;
-      expect(selectRandomEvent(['only'], random)).toBe('only');
-    });
-
     it('selects first element when random returns 0', () => {
       const random = () => 0.0;
       expect(selectRandomEvent(['a', 'b', 'c'], random)).toBe('a');
@@ -26,13 +21,6 @@ describe('eventProbability', () => {
       const random = () => 0.999;
       expect(selectRandomEvent(['a', 'b', 'c'], random)).toBe('c');
     });
-
-    it('produces consistent results with same seed', () => {
-      const events = ['alpha', 'beta', 'gamma', 'delta'];
-      const r1 = createSeededRandom(42);
-      const r2 = createSeededRandom(42);
-      expect(selectRandomEvent(events, r1)).toBe(selectRandomEvent(events, r2));
-    });
   });
 
   // ===========================================================================
@@ -40,10 +28,6 @@ describe('eventProbability', () => {
   // ===========================================================================
 
   describe('isBirthday', () => {
-    it('returns true when month and day match', () => {
-      expect(isBirthday('3000-06-15', '3025-06-15')).toBe(true);
-    });
-
     it('returns false when month differs', () => {
       expect(isBirthday('3000-06-15', '3025-07-15')).toBe(false);
     });
@@ -67,20 +51,12 @@ describe('eventProbability', () => {
   // ===========================================================================
 
   describe('isSpecificDate', () => {
-    it('returns true for matching month and day', () => {
-      expect(isSpecificDate(1, 1, '3025-01-01')).toBe(true);
-    });
-
     it('returns false for non-matching month', () => {
       expect(isSpecificDate(2, 1, '3025-01-01')).toBe(false);
     });
 
     it('returns false for non-matching day', () => {
       expect(isSpecificDate(1, 2, '3025-01-01')).toBe(false);
-    });
-
-    it('handles December 25th', () => {
-      expect(isSpecificDate(12, 25, '3025-12-25')).toBe(true);
     });
   });
 

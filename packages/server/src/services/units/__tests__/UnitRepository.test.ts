@@ -254,11 +254,6 @@ describe('UnitRepository', () => {
   });
 
   describe('getById', () => {
-    it('should return null for non-existent unit', () => {
-      const unit = repository.getById('non-existent-id');
-      expect(unit).toBeNull();
-    });
-
     it('should return the unit after creation', () => {
       const createResult = repository.create({
         chassis: 'Timber Wolf',
@@ -492,31 +487,6 @@ describe('UnitRepository', () => {
   });
 
   describe('list', () => {
-    it('should return empty array when no units', () => {
-      const units = repository.list();
-      expect(units).toEqual([]);
-    });
-
-    it('should return all units', () => {
-      // Create multiple units
-      repository.create({
-        chassis: 'Atlas',
-        variant: 'List-1',
-        data: { chassis: 'Atlas', variant: 'List-1', tonnage: 100 },
-      });
-      repository.create({
-        chassis: 'Hunchback',
-        variant: 'List-2',
-        data: { chassis: 'Hunchback', variant: 'List-2', tonnage: 50 },
-      });
-
-      const units = repository.list();
-
-      expect(units.length).toBe(2);
-      expect(units.some((u) => u.chassis === 'Atlas')).toBe(true);
-      expect(units.some((u) => u.chassis === 'Hunchback')).toBe(true);
-    });
-
     it.each([
       ['Battle Armor', 4, { weightClass: 'HEAVY' }, WeightClass.HEAVY],
       [

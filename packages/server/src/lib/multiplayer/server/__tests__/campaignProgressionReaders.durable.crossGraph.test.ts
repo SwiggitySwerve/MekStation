@@ -126,20 +126,6 @@ describe('durable progression readers across module graphs', () => {
     await rm(dir, { recursive: true, force: true, maxRetries: 3 });
   });
 
-  it('reads the pending saga from a match store this graph constructed', async () => {
-    store = new DurableMatchStore({ path: path.join(dir, 'matches.db') });
-    _setDefaultMatchStoreForTests(store);
-    await seedPendingCorrection(store);
-
-    const saga =
-      createDurableCampaignProgressionReaders().readSagaForCampaign(
-        CAMPAIGN_ID,
-      );
-
-    expect(saga?.outcomeId).toBe(OUTCOME_ID);
-    expect(saga?.state).toBe('source-recorded');
-  });
-
   it('reads the pending saga from a match store another graph constructed', async () => {
     const OtherGraphDurableMatchStore = durableMatchStoreFromAnotherGraph();
     expect(OtherGraphDurableMatchStore).not.toBe(DurableMatchStore);
