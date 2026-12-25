@@ -368,6 +368,25 @@ describe('two changes to one pilot at the same time', () => {
     expect(vaultPilot(ids.Zulu)).toBeUndefined();
     expectStoreEqualsServer();
   });
+
+  it.each([
+    ['update', (id: string) => store().updatePilot(id, { name: 'Yankee' })],
+    ['skill step', (id: string) => store().improveGunnery(id)],
+    ['delete', (id: string) => store().deletePilot(id)],
+  ])(
+    'removes a pilot another window deleted when a %s is refused',
+    async (_what, change) => {
+      const { held, ids } = await buildLoadedVault();
+      getPilotRepository().delete(ids.Zulu);
+      const changed = change(ids.Zulu);
+      await drain(held);
+
+      expect(await changed).toBe(false);
+      expect(vaultPilot(ids.Zulu)).toBeUndefined();
+      expect(store().error).toBe('This pilot has been deleted.');
+      expectStoreEqualsServer();
+    },
+  );
 });
 
 describe('awards the server does not have yet', () => {

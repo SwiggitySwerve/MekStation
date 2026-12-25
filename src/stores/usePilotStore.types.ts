@@ -31,6 +31,7 @@ export interface PilotChangeResponse {
   id?: string;
   pilot?: IPilot;
   error?: string;
+  errorCode?: string;
 }
 
 // =============================================================================

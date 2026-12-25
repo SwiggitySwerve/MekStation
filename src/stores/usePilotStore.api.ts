@@ -9,6 +9,7 @@
  * the list again.
  */
 
+import { PilotErrorCode } from '@/services/pilots/PilotRepository.types';
 import {
   IPilot,
   IPilotIdentity,
@@ -226,6 +227,9 @@ export async function refreshPilotLogic(
  * together. So when anything touched the pilot in the vault while this one was
  * out, the later of the two states is shown and the pilot is read again.
  *
+ * When the server does not know the pilot, they are read again, and leave the
+ * vault if they are gone.
+ *
  * A change made before any list was loaded asks for the list without waiting:
  * until it arrives `vaultLoaded` says the vault is not complete.
  */
@@ -239,6 +243,13 @@ export async function sendPilotChange(
   try {
     const response = await fetch(path, init);
     const answer = (await response.json()) as PilotChangeResponse;
+    const unknown =
+      response.status === 404 || answer.errorCode === PilotErrorCode.NotFound;
+    if (id !== undefined && unknown) {
+      await readPilotAgain(id, set, get);
+      if (!findPilot(get, id))
+        return { ...answer, error: 'This pilot has been deleted.' };
+    }
     const changedId = id ?? answer.id;
     if (!answer.success || !changedId) return answer;
     const held = findPilot(get, changedId);
