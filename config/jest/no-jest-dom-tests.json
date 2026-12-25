@@ -2113,6 +2113,7 @@
   "packages/play/src/lib/campaign/processors/__tests__/pilotRecoveryDays.test.ts",
   "packages/play/src/lib/campaign/processors/__tests__/planBattleOutcome.battleLoss.test.ts",
   "packages/play/src/lib/campaign/processors/__tests__/planBattleOutcome.boundary.test.ts",
+  "packages/play/src/lib/campaign/processors/__tests__/planBattleOutcome.statusSinceLaunch.test.ts",
   "packages/play/src/lib/campaign/processors/__tests__/planBattleOutcome.test.ts",
   "packages/play/src/lib/campaign/processors/__tests__/planBattleOutcome.vehicleCrew.test.ts",
   "packages/play/src/lib/campaign/processors/__tests__/planBattleOutcome.wrapper.test.ts",

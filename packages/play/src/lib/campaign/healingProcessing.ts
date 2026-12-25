@@ -29,7 +29,7 @@ import {
   isRosterPilotDeparted,
   isRosterPilotRecovering,
   recoveryDaysOn,
-  RETURNED_TO_DUTY,
+  recovered,
 } from '@/lib/campaign/personnel/statusRules';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 
@@ -276,7 +276,7 @@ export function processHealing(day: ICareDay): {
     const patient = surgery ? { ...entry, ...surgery.patch } : entry;
 
     if (hasLeftoverWounds(patient)) {
-      patches.set(personId, { ...surgery?.patch, ...RETURNED_TO_DUTY });
+      patches.set(personId, { ...surgery?.patch, ...recovered(patient) });
       continue;
     }
     if (!isRosterPilotRecovering(patient)) continue;
@@ -307,7 +307,7 @@ export function processHealing(day: ICareDay): {
       recoveryTime: care.recoveryTime,
       wounds: care.wounds,
       ...('fatigue' in care ? { fatigue: care.fatigue } : {}),
-      ...(returnedToActive ? RETURNED_TO_DUTY : {}),
+      ...(returnedToActive ? recovered(patient) : {}),
       ...(care.died ? { status: CampaignPilotStatus.KIA } : {}),
     });
     if (care.complications)
