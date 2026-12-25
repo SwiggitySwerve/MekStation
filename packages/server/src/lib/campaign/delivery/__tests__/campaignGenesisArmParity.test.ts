@@ -6,12 +6,7 @@
  * `projectCampaignForViewer`; the grant channel projects a grant's
  * stream through `projectCampaignStreamForGrant` and folds its scoped
  * snapshot from that. Both decide whether a stored full-state
- * `CampaignSnapshotPublished` may reach a restricted viewer, and the
- * two used to decide it differently: the legacy arm by ORDER (folded
- * while nothing withheld precedes it), the grant arm by a BLANKET rule
- * (never, genesis included). The same player got two different opening
- * ledgers, and the legacy arm folded an imported migration baseline -
- * an existing campaign's whole state - into a player's baseline.
+ * `CampaignSnapshotPublished` may reach a restricted viewer.
  *
  * These rows drive the real arms over the same committed stream and
  * pin the one law both take from `campaignBaselineReachesViewer`: a

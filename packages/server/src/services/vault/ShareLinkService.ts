@@ -23,6 +23,7 @@ import {
   normalizeVaultExpiry,
 } from '@/services/vault/vaultExpiry';
 
+import { scopeValidationError } from './scopeValidationError';
 import {
   getShareLinkRepository,
   type ShareLinkRepository,
@@ -110,24 +111,8 @@ export class ShareLinkService {
         return { success: false, error: 'Permission level is required' };
       }
 
-      // For item/folder scope, require scope ID
-      if (
-        (options.scopeType === 'item' || options.scopeType === 'folder') &&
-        !options.scopeId
-      ) {
-        return {
-          success: false,
-          error: `Scope ID is required for ${options.scopeType} scope`,
-        };
-      }
-
-      // For category scope, require category
-      if (options.scopeType === 'category' && !options.scopeCategory) {
-        return {
-          success: false,
-          error: 'Category is required for category scope',
-        };
-      }
+      const scopeError = scopeValidationError(options);
+      if (scopeError) return { success: false, error: scopeError };
 
       const linkOptions: IShareLinkOptions = {
         level: options.level,

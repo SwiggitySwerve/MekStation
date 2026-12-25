@@ -27,10 +27,6 @@ import {
 } from '@/types/campaign/Prestige';
 import { UnitFinalStatus } from '@/types/combat/CombatOutcome';
 
-// =============================================================================
-// Per-Signal Deltas
-// =============================================================================
-
 /** Prestige gained when the unit's side won the battle. */
 const VICTORY_DELTA = 8;
 
@@ -48,10 +44,6 @@ const DESTROYED_DELTA = -12;
 
 /** Prestige lost when the unit's pilot was killed. */
 const CREW_LOSS_DELTA = -10;
-
-// =============================================================================
-// Prestige Signal
-// =============================================================================
 
 /**
  * The deterministic, named signal the prestige scorer consumes. Derived
@@ -107,10 +99,6 @@ export function deriveUnitPrestigeSignal(
     appliedAt,
   };
 }
-
-// =============================================================================
-// Score Adjustment
-// =============================================================================
 
 /** Clamp a raw score into the bounded prestige range. */
 function clampPrestige(raw: number): number {

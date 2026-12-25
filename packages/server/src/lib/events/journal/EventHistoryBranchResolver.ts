@@ -26,9 +26,8 @@
  * - **Event schema version.** A positive safe integer, so a corrupt or
  *   pre-versioning row cannot be projected as though it were current.
  *
- * Projector compatibility is the fifth check the spec names; it belongs to
- * the checkpoint contract and lands with candidate verification (PR 2). It
- * is deliberately NOT claimed here.
+ * Projector compatibility is not checked here: that is
+ * `EventHistoryCandidateVerification`.
  */
 
 import type {
@@ -46,11 +45,8 @@ import {
 import { itemAt } from '@/utils/indexed';
 
 /**
- * The part of a stored event this resolver reasons about. Narrower than
- * `IStoredEvent` on purpose: `IStoredEvent` pins `branchId` to the literal
- * `'root'` (the journal stores one branch and PR 1 does not widen it), and
- * a path over several branches has to be expressible without touching that
- * pin. Every `IStoredEvent` is assignable to this.
+ * The part of a stored event this resolver checks. Every `IStoredEvent` is
+ * assignable to this.
  */
 export interface IBranchEventView {
   readonly eventId: string;

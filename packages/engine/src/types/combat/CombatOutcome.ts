@@ -8,10 +8,8 @@
  * roster updates) needs to advance state without re-deriving from the raw
  * event log.
  *
- * The shape composes the existing `IPostBattleReport` (Phase 1) under
- * `report` rather than duplicating its fields, so the UI's after-action
- * screen keeps working unchanged. New campaign-specific data lives on
- * the outer outcome and on the per-unit `IUnitCombatDelta` array.
+ * The after-action report sits under `report`; campaign-specific data lives
+ * on the outer outcome and on the per-unit `IUnitCombatDelta` array.
  */
 
 import type { BattleUnitManifest } from '@/types/campaign/BattleUnitManifest';
@@ -95,21 +93,10 @@ export interface IUnitCombatDelta {
   /** Historical custom-design version, only when recorded with this outcome. */
   readonly sourceVersion?: number;
   /**
-   * Pilot linkage — the session unit's `IGameUnit.pilotRef` (vault pilot
-   * id), populated at derivation by `unitToDelta`. Additive per
-   * `add-campaign-fast-forward-api` design D9 ("Sanctioned production
-   * fix: engine-derived outcome pilot attribution"): `unitId` is a
-   * session-scoped composite (`${side}-${slot}-${unitRef}`,
-   * `preBattleSessionBuilder.ts:buildSessionUnitId`) and was never a
-   * roster pilot id — post-battle application previously resolved
-   * roster entries by `unitId` anyway, which only worked when a fixture
-   * hand-rigged `unitId === pilotId`. `pilotRef` lets
-   * `applyOutcomeDeltas` (`postBattleProcessor.ts`) resolve the REAL
-   * pilot linkage, falling back to `unitId` when absent (persisted
-   * outcomes, hand-built fixtures predating this field) — see
-   * `campaign-combat-loop`'s "Engine-Derived Outcome Pilot Attribution"
-   * requirement. `undefined`/`null` for outcomes derived before this
-   * field existed, or for units with no assigned pilot (opponents/NPCs).
+   * Vault pilot id of the session unit's pilot. `unitId` is a session-scoped
+   * composite (`preBattleSessionBuilder.ts:buildSessionUnitId`), not a pilot
+   * id. Absent on older outcomes and on units with no assigned pilot, where
+   * readers fall back to `unitId`.
    */
   readonly pilotRef?: string | null;
   /** Side the unit fought on. */

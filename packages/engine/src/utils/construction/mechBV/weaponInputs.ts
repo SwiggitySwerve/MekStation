@@ -11,7 +11,10 @@ import {
   normalizeWeaponKey,
   projectMechAmmoBVPools,
 } from '../battleValueAmmo';
-import { getOffensiveBVRole } from '../battleValueEquipment';
+import {
+  getOffensiveBVRole,
+  isMechDefensiveEquipment,
+} from '../battleValueEquipment';
 import {
   hasBVActuatorEnhancement,
   isDirectFireBVWeapon,
@@ -36,7 +39,6 @@ import {
   isClanEquipAtLocation,
 } from '../validate-bv-unit-derived';
 import {
-  isDefEquip,
   isWeaponEquip,
   resolveWeaponForUnit,
 } from '../validate-bv-weapon-resolution';
@@ -119,7 +121,7 @@ export function buildMechBVWeapons(
       continue;
     }
     if (lo.includes('tsm') || lo.includes('triple-strength-myomer')) continue;
-    if (isDefEquip(resolveId)) {
+    if (isMechDefensiveEquipment(resolveId)) {
       if (
         getMechDiagnosticAmmoBVGroup(resolveId) &&
         isWeaponEquip(resolveId, eq.category)

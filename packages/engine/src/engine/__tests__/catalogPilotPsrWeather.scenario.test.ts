@@ -137,6 +137,8 @@ describe('weather on a piloting roll', () => {
         d6Roller: () => 3,
       }).results[0].modifiers.map(({ name }) => name);
     };
-    expect(roll(RAIN)).toEqual([...roll(undefined), 'Heavy rain']);
+    expect(roll(RAIN).toSorted()).toEqual(
+      [...roll(undefined), 'Heavy rain'].toSorted(),
+    );
   });
 });

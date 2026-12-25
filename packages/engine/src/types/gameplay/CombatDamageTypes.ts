@@ -53,10 +53,6 @@ export interface IHitLocationResult {
   readonly supersededLocation?: CombatLocation;
 }
 
-// =============================================================================
-// Damage Application
-// =============================================================================
-
 /**
  * Damage to a single location.
  */
@@ -115,10 +111,6 @@ export interface IDamageResult {
    */
   readonly destructionCause?: UnitDestroyedCause;
 }
-
-// =============================================================================
-// Critical Hits
-// =============================================================================
 
 /**
  * Critical hit roll.
@@ -224,10 +216,6 @@ export interface IAmmoExplosion {
   /** Location where explosion started */
   readonly location: CombatLocation;
 }
-
-// =============================================================================
-// Pilot Damage
-// =============================================================================
 
 /**
  * Source of pilot damage.

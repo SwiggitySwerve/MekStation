@@ -18,6 +18,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
+import { sendMatchLoadError } from '@/api-routes/multiplayerMatchReplies';
 import { refuseNewerMatchData } from '@/api-routes/refuseNewerMatchData';
 import { rejectMissingQueryString } from '@/api-routes/routeHelpers';
 import { authenticateRequest } from '@/lib/multiplayer/server/auth';
@@ -27,7 +28,6 @@ import { readCoopMissionOutcome } from '@/lib/multiplayer/server/coopMissionOutc
 import { matchMetaFor } from '@/lib/multiplayer/server/fogMatchMeta';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import {
-  isMatchNotFound,
   MatchNotFoundError,
   type IMatchMeta,
 } from '@/lib/multiplayer/server/IMatchStore';
@@ -110,13 +110,7 @@ async function handler(
       });
       return;
     } catch (e) {
-      if (isMatchNotFound(e)) {
-        res.status(404).json({ error: e.message });
-        return;
-      }
-      res.status(500).json({
-        error: e instanceof Error ? e.message : 'Failed to load match',
-      });
+      sendMatchLoadError(res, e);
       return;
     }
   }
@@ -131,13 +125,7 @@ async function handler(
     try {
       meta = await store.getMatchMeta(id);
     } catch (e) {
-      if (isMatchNotFound(e)) {
-        res.status(404).json({ error: e.message });
-        return;
-      }
-      res.status(500).json({
-        error: e instanceof Error ? e.message : 'Failed to load match',
-      });
+      sendMatchLoadError(res, e);
       return;
     }
     if (meta.hostPlayerId !== auth.playerId) {

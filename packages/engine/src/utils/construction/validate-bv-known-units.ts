@@ -100,5 +100,3 @@ export const CLAN_CHASSIS_MIXED_UNITS = new Set([
   'wendigo-xp-prime',
   'xanthos-xnt-7o',
 ]);
-
-// Units excluded from validation because they are not valid setups for the system

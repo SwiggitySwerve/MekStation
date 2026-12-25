@@ -32,13 +32,6 @@
  * silent downgrade - and quietly falling back would hide that the caller
  * asked for something unsafe. The type already requires both; this is the
  * runtime half, for callers that arrive without one.
- *
- * NOT claimed: verification of live production checkpoints. Nothing on
- * main produces them - `SQLiteReplayCheckpointRepository` has no
- * production consumer, and `ReplayEquivalenceHarness` states that "nothing
- * in production imports this module". This verifies checkpoints HANDED to
- * it, against the shipped contract; wiring a checkpoint producer is not
- * this change's work.
  */
 
 import type {

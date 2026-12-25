@@ -92,7 +92,6 @@ test('E2E-77 reachable conflict messages are actionable and leak-safe @conflict-
   request,
 }) => {
   test.setTimeout(180_000);
-  const captured: string[] = [];
   let identityIds: readonly string[] = [];
   const hostPage = await openContextPage(browser);
   const guestPage = await openContextPage(browser);
@@ -176,14 +175,7 @@ test('E2E-77 reachable conflict messages are actionable and leak-safe @conflict-
       ...order,
       intent: { kind: 'GoProne', unitId: `${unitId}-other` },
     });
-    await captureConflict(
-      guestPage,
-      secrets,
-      captured,
-      'integrity-reused-id',
-      REUSED_ID_CODE,
-      REUSED_ID_WORDS,
-    );
+    await captureConflict(guestPage, secrets, REUSED_ID_CODE, REUSED_ID_WORDS);
     expect(viewerHeadFromFrames(harness.received)).toEqual(headAfterOrder);
 
     // Passes complete BEFORE the arm, so the collided delivery is the
@@ -191,17 +183,7 @@ test('E2E-77 reachable conflict messages are actionable and leak-safe @conflict-
     await passActivations(hostPage, guestPage);
     harness.collideNextDelivery();
     await advancePhase(hostPage, guestPage);
-    await captureConflict(
-      guestPage,
-      secrets,
-      captured,
-      'integrity-collision',
-      COLLISION_CODE,
-      COLLISION_WORDS,
-    );
-
-    expect(captured).toEqual(['integrity-reused-id', 'integrity-collision']);
-    console.log(`[conflict-pack] captured=${captured.join(',')}`);
+    await captureConflict(guestPage, secrets, COLLISION_CODE, COLLISION_WORDS);
   } finally {
     await deleteIdentities(request, identityIds);
     await hostPage.context().close();
@@ -212,8 +194,6 @@ test('E2E-77 reachable conflict messages are actionable and leak-safe @conflict-
 async function captureConflict(
   page: Page,
   secrets: readonly string[],
-  captured: string[],
-  className: string,
   code: string,
   words: string,
 ): Promise<void> {
@@ -230,7 +210,6 @@ async function captureConflict(
   await expect(page.getByTestId('tactical-branch-recovery-action')).toHaveCount(
     0,
   );
-  captured.push(className);
 }
 
 function requiredIdentity(harness: IConflictHarness): IConflictIdentity {

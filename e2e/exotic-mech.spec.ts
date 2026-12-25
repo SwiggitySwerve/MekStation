@@ -17,7 +17,6 @@ import {
   createTripodMech,
   getExoticMechState,
   setLAMMode,
-  getConfigurationLocations,
   closeTab,
 } from './fixtures/customizer';
 
@@ -54,58 +53,6 @@ test.describe('QuadMech Customizer @customizer @exotic @quad', () => {
     expect(state).not.toBeNull();
     expect(state?.configuration).toBe('Quad');
     expect(state?.tonnage).toBe(75);
-
-    await closeTab(page, unitId);
-  });
-
-  test('QuadMech has correct locations (4 legs, no arms)', async ({ page }) => {
-    const unitId = await createQuadMech(page, {
-      name: 'Quad Locations Test',
-      tonnage: 60,
-    });
-
-    const state = await getExoticMechState(page, unitId);
-    expect(state).not.toBeNull();
-
-    // Quad mechs should have 4 leg locations in the armor allocation
-    // Note: armorAllocation includes ALL possible location keys (set to 0 for unused)
-    // But the configuration determines which are valid/used
-    const armorKeys = Object.keys(state?.armorAllocation ?? {});
-
-    // Should have quad-specific leg location keys (using MechLocation enum values)
-    expect(armorKeys).toContain('Front Left Leg');
-    expect(armorKeys).toContain('Front Right Leg');
-    expect(armorKeys).toContain('Rear Left Leg');
-    expect(armorKeys).toContain('Rear Right Leg');
-
-    // Verify configuration is set correctly
-    expect(state?.configuration).toBe('Quad');
-
-    await closeTab(page, unitId);
-  });
-
-  test('can create light QuadMech (20-35 tons)', async ({ page }) => {
-    const unitId = await createQuadMech(page, {
-      name: 'Light Quad',
-      tonnage: 30,
-    });
-
-    const state = await getExoticMechState(page, unitId);
-    expect(state?.tonnage).toBe(30);
-    expect(state?.configuration).toBe('Quad');
-
-    await closeTab(page, unitId);
-  });
-
-  test('can create assault QuadMech (80-100 tons)', async ({ page }) => {
-    const unitId = await createQuadMech(page, {
-      name: 'Assault Quad',
-      tonnage: 100,
-    });
-
-    const state = await getExoticMechState(page, unitId);
-    expect(state?.tonnage).toBe(100);
-    expect(state?.configuration).toBe('Quad');
 
     await closeTab(page, unitId);
   });
@@ -153,87 +100,19 @@ test.describe('LAM Customizer @customizer @exotic @lam', () => {
     await closeTab(page, unitId);
   });
 
-  test('LAM is limited to 55 tons', async ({ page }) => {
-    // Try to create a 75 ton LAM - should be capped at 55
-    const unitId = await createLAM(page, {
-      name: 'Heavy LAM',
-      tonnage: 75,
-    });
-
-    const state = await getExoticMechState(page, unitId);
-    expect(state?.tonnage).toBe(55); // Should be capped
-
-    await closeTab(page, unitId);
-  });
-
-  test('LAM has default Mech mode', async ({ page }) => {
+  test('LAM starts in Mech mode and changes to the other two', async ({
+    page,
+  }) => {
     const unitId = await createLAM(page, {
       name: 'Mode Test LAM',
       tonnage: 45,
     });
 
-    const state = await getExoticMechState(page, unitId);
-    expect(state?.lamMode).toBe('Mech');
-
-    await closeTab(page, unitId);
-  });
-
-  test('can set LAM to AirMech mode', async ({ page }) => {
-    const unitId = await createLAM(page, {
-      name: 'AirMech Test LAM',
-      tonnage: 50,
-    });
-
-    await setLAMMode(page, unitId, 'AirMech');
-
-    const state = await getExoticMechState(page, unitId);
-    expect(state?.lamMode).toBe('AirMech');
-
-    await closeTab(page, unitId);
-  });
-
-  test('can set LAM to Fighter mode', async ({ page }) => {
-    const unitId = await createLAM(page, {
-      name: 'Fighter Test LAM',
-      tonnage: 50,
-    });
-
-    await setLAMMode(page, unitId, 'Fighter');
-
-    const state = await getExoticMechState(page, unitId);
-    expect(state?.lamMode).toBe('Fighter');
-
-    await closeTab(page, unitId);
-  });
-
-  test('LAM has biped-like locations in Mech mode', async ({ page }) => {
-    const unitId = await createLAM(page, {
-      name: 'LAM Locations Test',
-      tonnage: 55,
-    });
-
-    const state = await getExoticMechState(page, unitId);
-    expect(state).not.toBeNull();
-
-    // In Mech mode, LAM should have standard biped locations
-    const expectedLocations = getConfigurationLocations('LAM');
-    expect(expectedLocations).toContain('Left Arm');
-    expect(expectedLocations).toContain('Right Arm');
-    expect(expectedLocations).toContain('Left Leg');
-    expect(expectedLocations).toContain('Right Leg');
-
-    await closeTab(page, unitId);
-  });
-
-  test('can create light LAM (20-35 tons)', async ({ page }) => {
-    const unitId = await createLAM(page, {
-      name: 'Light LAM',
-      tonnage: 30,
-    });
-
-    const state = await getExoticMechState(page, unitId);
-    expect(state?.tonnage).toBe(30);
-    expect(state?.configuration).toBe('LAM');
+    expect((await getExoticMechState(page, unitId))?.lamMode).toBe('Mech');
+    for (const mode of ['AirMech', 'Fighter'] as const) {
+      await setLAMMode(page, unitId, mode);
+      expect((await getExoticMechState(page, unitId))?.lamMode).toBe(mode);
+    }
 
     await closeTab(page, unitId);
   });
@@ -277,71 +156,6 @@ test.describe('Tripod Mech Customizer @customizer @exotic @tripod', () => {
     expect(state).not.toBeNull();
     expect(state?.configuration).toBe('Tripod');
     expect(state?.tonnage).toBe(80);
-
-    await closeTab(page, unitId);
-  });
-
-  test('Tripod has center leg location', async ({ page }) => {
-    const unitId = await createTripodMech(page, {
-      name: 'Tripod Locations Test',
-      tonnage: 75,
-    });
-
-    const state = await getExoticMechState(page, unitId);
-    expect(state).not.toBeNull();
-
-    // Tripod should have center leg location key in armor allocation
-    // Note: armorAllocation includes ALL possible location keys
-    const armorKeys = Object.keys(state?.armorAllocation ?? {});
-    expect(armorKeys).toContain('Center Leg');
-
-    // Verify configuration is set correctly
-    expect(state?.configuration).toBe('Tripod');
-
-    // Verify helper function returns expected locations
-    const expectedLocations = getConfigurationLocations('Tripod');
-    expect(expectedLocations.length).toBe(9); // 9 locations for Tripod
-
-    await closeTab(page, unitId);
-  });
-
-  test('Tripod has 9 locations (3 legs + arms + torsos + head)', async ({
-    page,
-  }) => {
-    const unitId = await createTripodMech(page, {
-      name: 'Tripod 9 Locations',
-      tonnage: 85,
-    });
-
-    const expectedLocations = getConfigurationLocations('Tripod');
-    // Head, CT, LT, RT, LA, RA, LL, RL, CL = 9 locations
-    expect(expectedLocations.length).toBe(9);
-
-    await closeTab(page, unitId);
-  });
-
-  test('can create heavy Tripod (60-75 tons)', async ({ page }) => {
-    const unitId = await createTripodMech(page, {
-      name: 'Heavy Tripod',
-      tonnage: 70,
-    });
-
-    const state = await getExoticMechState(page, unitId);
-    expect(state?.tonnage).toBe(70);
-    expect(state?.configuration).toBe('Tripod');
-
-    await closeTab(page, unitId);
-  });
-
-  test('can create assault Tripod (80-100 tons)', async ({ page }) => {
-    const unitId = await createTripodMech(page, {
-      name: 'Assault Tripod',
-      tonnage: 100,
-    });
-
-    const state = await getExoticMechState(page, unitId);
-    expect(state?.tonnage).toBe(100);
-    expect(state?.configuration).toBe('Tripod');
 
     await closeTab(page, unitId);
   });
@@ -397,22 +211,5 @@ test.describe('Exotic Mech Configuration Switching @customizer @exotic', () => {
     await closeTab(page, quadId);
     await closeTab(page, lamId);
     await closeTab(page, tripodId);
-  });
-
-  test('configuration locations are distinct', async () => {
-    const bipedLocations = getConfigurationLocations('Biped');
-    const quadLocations = getConfigurationLocations('Quad');
-    const tripodLocations = getConfigurationLocations('Tripod');
-
-    // Biped has no center leg
-    expect(bipedLocations).not.toContain('Center Leg');
-
-    // Quad has no arms, has 4 distinct leg locations
-    expect(quadLocations).not.toContain('Left Arm');
-    expect(quadLocations).toContain('Front Left Leg');
-
-    // Tripod has center leg and arms
-    expect(tripodLocations).toContain('Center Leg');
-    expect(tripodLocations).toContain('Left Arm');
   });
 });

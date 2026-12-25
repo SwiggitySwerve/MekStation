@@ -16,6 +16,7 @@ import {
   type IForceValidation,
   type ICreateForceRequest,
   type IUpdateForceRequest,
+  type ForceType,
   ForcePosition,
   canHaveSubForces,
 } from '@/types/force';
@@ -98,14 +99,14 @@ export class ForceService implements IForceService {
     if (!parent) {
       return { success: false, error: 'Parent force not found' };
     }
-    if (!canHaveSubForces(parent.forceType)) {
-      return {
-        success: false,
-        error: `${parent.forceType} cannot have sub-forces`,
-      };
-    }
-    return null;
+    return this.refuseSubForces(parent.forceType);
   };
+
+  /** The refusal for sub-forces under a force of this type, or null. */
+  private refuseSubForces = (type: ForceType): IForceOperationResult | null =>
+    canHaveSubForces(type)
+      ? null
+      : { success: false, error: `${type} cannot have sub-forces` };
 
   createForce = (request: ICreateForceRequest): IForceOperationResult => {
     const refused =
@@ -137,7 +138,10 @@ export class ForceService implements IForceService {
     // An update is checked for the fields it carries.
     const refused =
       (request.name !== undefined ? this.refuseName(request.name) : null) ??
-      (request.parentId ? this.refuseParent(request.parentId) : null);
+      (request.parentId ? this.refuseParent(request.parentId) : null) ??
+      (request.forceType && this.repository.getChildForces(id).length > 0
+        ? this.refuseSubForces(request.forceType)
+        : null);
     return refused ?? this.repository.updateForce(id, request);
   };
 

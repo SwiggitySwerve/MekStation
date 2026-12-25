@@ -1,18 +1,9 @@
 /**
- * The awaited authority checkpoint for campaign creation (umbrella 10.1).
+ * The awaited authority checkpoint for campaign creation.
  *
- * Creation already awaits two of its six authority pieces. The stored
- * campaign record is awaited on both creation paths - the wizard at
- * `CreateCampaignPage.submit.ts` and the co-op host at
- * `CampaignCoopEntryPanel.tsx` - and the genesis branch is awaited inside
- * the PUT route before the create ack (#1263). The other four are not
- * awaited at all: the GM's seat, the two tactical player-slot
- * placeholders and force ownership are first written when a socket
- * connects, and unit references are never resolved. A process restart
- * between the acknowledgement and the first socket leaves a campaign
- * that reports itself created and has no durable GM.
- *
- * This is the checkpoint that closes that gap. It runs the six stages IN
+ * A process restart between the acknowledgement and the first socket must not
+ * leave a campaign that reports itself created and has no durable GM. So
+ * creation awaits all six authority pieces first. This runs the six stages IN
  * ORDER, awaits each one, and returns `failed` with the stage that
  * refused - so a caller that has not yet acknowledged creation can stay
  * on a truthful failure rather than exposing a half-built campaign. It

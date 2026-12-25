@@ -1,14 +1,10 @@
 import * as fs from 'fs/promises';
 import * as path from 'path';
 
+import { COPIED_REPLAYS_FILE, REPLAYS_DIR } from '../services/local/dataExport';
 import { RESCUED_MATCHES_DIR } from './main.matchStorage';
 
-/** The replay library's folder, below the server's REPLAY_LIBRARY_ROOT. */
-export const REPLAYS_DIR = 'simulation-reports';
-
 const INDEX_FILE = 'replay-index.json';
-/** Lists the older recordings already copied, so a deleted one stays deleted. */
-const HANDLED_FILE = 'older-replays-copied.json';
 
 interface IIndexEntry {
   readonly id?: unknown;
@@ -44,7 +40,7 @@ export async function adoptOlderReplays(
 }
 
 async function adoptFrom(source: string, library: string): Promise<void> {
-  const handledFile = path.join(library, HANDLED_FILE);
+  const handledFile = path.join(library, COPIED_REPLAYS_FILE);
   const handled = new Set((await readList(handledFile)).map(String));
   const taken = new Map<string, string>();
   for (const name of await recordings(source)) {

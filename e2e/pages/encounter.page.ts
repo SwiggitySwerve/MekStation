@@ -150,16 +150,3 @@ export class EncounterCreateSubmitPage extends BasePage {
     await this.clickAndWaitForNavigation(this.getByTestId('cancel-btn'));
   }
 }
-
-/**
- * Read-only validation helpers for the encounter create page.
- */
-export class EncounterCreateReadPage extends BasePage {
-  /**
-   * Check if form validation error is displayed.
-   * @param field - The field name to check for errors
-   */
-  async hasFieldError(field: string): Promise<boolean> {
-    return this.isVisibleByTestId(`${field}-error`);
-  }
-}

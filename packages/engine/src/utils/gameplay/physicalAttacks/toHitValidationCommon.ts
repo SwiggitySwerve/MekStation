@@ -41,21 +41,6 @@ export const AUTOMATIC_SUCCESS_TO_HIT = 0;
 const GUN_EMPLACEMENT_AUTOMATIC_HIT_REASON =
   'Targeting adjacent gun emplacement.';
 export const THRASH_AUTOMATIC_HIT_REASON = 'Thrash attacks always hit.';
-const PLAYTEST_3_OPTIONAL_RULES = new Set([
-  'playtest_3',
-  'playtest3',
-  'tacops_playtest_3',
-]);
-
-export function hasPlaytest3Rule(
-  optionalRules: readonly string[] | undefined,
-): boolean {
-  return (
-    optionalRules?.some((rule) =>
-      PLAYTEST_3_OPTIONAL_RULES.has(rule.toLowerCase()),
-    ) ?? false
-  );
-}
 
 export function gunEmplacementAutomaticSuccess(
   input: IPhysicalAttackInput,

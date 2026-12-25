@@ -7,6 +7,7 @@ import {
   CHEVRON_PATH,
   chevronOffsets,
 } from '../turnSequence/movementTraceModel';
+import { RouteFlow } from '../turnSequence/RouteFlow';
 
 /** Key chevrons are the map arrow's chevron at half size. */
 const KEY_CHEVRON_SCALE = 0.5;
@@ -178,21 +179,16 @@ function RouteGlyph({
           strokeDasharray={!locked && still ? '3 2' : undefined}
         />
         {flowing && (
-          <line
-            {...shaft}
-            data-flow=""
+          <RouteFlow
+            points={[
+              { x: shaft.x1, y: shaft.y1 },
+              { x: shaft.x2, y: shaft.y2 },
+            ]}
+            dash={[1.5, 3.5]}
+            seconds={0.9}
+            width={1}
             stroke={KEYLINE}
-            strokeWidth={1}
-            strokeDasharray="1.5 3.5"
-          >
-            <animate
-              attributeName="stroke-dashoffset"
-              from="5"
-              to="0"
-              dur="0.9s"
-              repeatCount="indefinite"
-            />
-          </line>
+          />
         )}
         <circle
           data-end-marker={locked ? 'solid' : 'open'}

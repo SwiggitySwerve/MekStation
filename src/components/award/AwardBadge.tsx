@@ -43,7 +43,7 @@ export function AwardBadge({
   const isLegendary = award.rarity === AwardRarity.Legendary;
 
   // Get icon component and stroke width based on rarity
-  const IconComponent = getAwardIcon(award.icon);
+  const IconComponent = getAwardIcon(award);
   const strokeWidth = getRarityStrokeWidth(award.rarity);
 
   return (

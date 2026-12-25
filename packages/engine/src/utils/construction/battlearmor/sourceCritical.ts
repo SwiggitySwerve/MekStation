@@ -44,6 +44,7 @@ import {
   battleArmorLocationMountLoc,
   battleArmorMountLocToken,
   parseBattleArmorEquipmentLine,
+  parseSquadEquipmentLines,
   type ParsedBAMountLine,
 } from './sourceEquipment';
 import {
@@ -150,13 +151,6 @@ export function validateBattleArmorSourceCriticals(
 
   if (h.turretGap) headerGaps.push(h.turretGap);
 
-  const equipByLocLower = new Map<string, readonly string[]>();
-  for (const [key, lines] of Object.entries(
-    document.equipmentByLocation ?? {},
-  )) {
-    equipByLocLower.set(key.trim().toLowerCase(), lines);
-  }
-
   const context: BAMountContext = {
     weightClass: h.weightClass,
     isClanChassis: h.isClanChassis,
@@ -167,16 +161,14 @@ export function validateBattleArmorSourceCriticals(
   const resolvedMounts: ResolvedBACriticalMount[] = [];
   const unresolved: string[] = [];
 
-  const squadLocationName = h.isClanChassis ? 'point' : 'squad';
-  for (let loc = 0; loc <= h.squadSize; loc++) {
-    const blockKey = loc === 0 ? squadLocationName : `trooper ${loc}`;
-    for (const rawLine of equipByLocLower.get(blockKey) ?? []) {
-      const parsedLine = parseBattleArmorEquipmentLine(rawLine, loc);
-      if (!parsedLine.equipName && !parsedLine.parseError) continue;
-      const res = resolveBattleArmorCriticalMount(parsedLine, context);
-      if (res.ok) resolvedMounts.push(res.mount);
-      else unresolved.push(res.reason);
-    }
+  for (const parsedLine of parseSquadEquipmentLines(
+    document.equipmentByLocation,
+    h.isClanChassis,
+    h.squadSize,
+  )) {
+    const res = resolveBattleArmorCriticalMount(parsedLine, context);
+    if (res.ok) resolvedMounts.push(res.mount);
+    else unresolved.push(res.reason);
   }
 
   // BLKFile.java:404-478: slotless_equipment loads at LOC_NONE (-1), MOUNT_LOC_NONE.

@@ -38,7 +38,6 @@ beforeEach(() => {
     isReady: true,
     recheckReady: jest.fn(),
     error: null,
-    retry: jest.fn(),
   });
 });
 
@@ -103,7 +102,6 @@ test('cold-loaded definitions refresh BV and heat without a unit edit', () => {
     isReady: false,
     recheckReady: jest.fn(),
     error: null,
-    retry: jest.fn(),
   });
   const { result, rerender } = renderHook(() =>
     useUnitEditorRoutingStats(values),
@@ -119,7 +117,6 @@ test('cold-loaded definitions refresh BV and heat without a unit edit', () => {
     isReady: true,
     recheckReady: jest.fn(),
     error: null,
-    retry: jest.fn(),
   });
   rerender();
   expect(result.current.unitStats.battleValue).toBe(2000);
@@ -139,7 +136,6 @@ test('failed registry surfaces unavailable error state instead of zero BV or hea
     isReady: false,
     recheckReady: jest.fn(),
     error: new Error("Can't load equipment data: weapons/energy-ppc.json"),
-    retry: jest.fn(),
   });
   const { result } = renderHook(() => useUnitEditorRoutingStats(values));
   expect(result.current.unitStats.battleValue).toBeUndefined();

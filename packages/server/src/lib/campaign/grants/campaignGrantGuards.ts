@@ -5,8 +5,6 @@
  * signed bytes and the stored row agree. Membership is exact-string;
  * team:/player: ids are not prefix wildcards. generateOpaqueGrantId
  * uses crypto randomness only; it MUST NOT hash participant or campaign.
- *
- * Share UI / replica / sync-channel wiring is owned by 2.2 / 2.3 / 3.3.
  */
 
 import { randomBytes } from 'node:crypto';

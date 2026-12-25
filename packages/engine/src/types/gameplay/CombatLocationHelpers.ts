@@ -2,10 +2,6 @@ import type { CombatLocation } from './CombatLocationTypes';
 
 import { MechLocation } from '../construction/CriticalSlotAllocation';
 
-// =============================================================================
-// Type Guards and Location Helpers
-// =============================================================================
-
 const FRONT_COMBAT_LOCATION_BY_REAR = {
   center_torso_rear: 'center_torso',
   left_torso_rear: 'left_torso',

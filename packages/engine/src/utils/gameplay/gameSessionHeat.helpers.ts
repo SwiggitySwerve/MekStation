@@ -1,15 +1,15 @@
 import type { D6Roller, DiceRoller } from './diceTypes';
 
+import { hasOptionalRule } from './optionalRuleKeys';
+
 export function hasMaxTechHeatScaleRule(
   optionalRules: readonly string[],
 ): boolean {
-  return optionalRules.some((rule) =>
-    [
-      'maxtech-heat-scale',
-      'maxtech_heat_scale',
-      'maxtech-heat',
-      'tacops-heat-scale',
-    ].includes(rule.toLowerCase()),
+  return hasOptionalRule(
+    optionalRules,
+    'maxtechheatscale',
+    'maxtechheat',
+    'tacopsheatscale',
   );
 }
 

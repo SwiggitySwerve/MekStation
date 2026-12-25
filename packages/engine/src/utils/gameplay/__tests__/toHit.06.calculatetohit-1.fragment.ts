@@ -78,6 +78,20 @@ describe('calculateToHit', () => {
     );
   });
 
+  it('keeps target movement for semi-guided ammo on a target without a TAG mark', () => {
+    const result = calculateToHit(
+      createTestAttackerState({ gunnery: 4 }),
+      createTestTargetState({ movementType: MovementType.Walk, hexesMoved: 5 }),
+      RangeBracket.Short,
+      3,
+      0,
+      undefined,
+      { isSemiGuided: true, targetTagDesignated: false },
+    );
+
+    expect(result.finalToHit).toBe(6);
+  });
+
   it('should include target evasion modifier for explicit evading targets', () => {
     const attacker = createTestAttackerState({ gunnery: 4 });
     const target = createTestTargetState({ isEvading: true });

@@ -1,26 +1,12 @@
 /**
- * Match recovery refuses a corrupt authority by name (umbrella task 15.3
- * adoption, the combat door).
- *
- * `recoverActiveMatches` has always skipped a match it could not rebuild -
- * an empty log, or one that will not fold - with a `console.warn` and the
- * id pushed onto `failed`. That is a truthful refusal in the sense that
- * nothing partial is published, but it says NOTHING about why, so an
- * operator reading the boot log cannot tell an empty log from a broken
- * one, and no caller can branch on the difference.
+ * Match recovery refuses a corrupt authority by name.
  *
  * Pins: each corruption class comes back as a TYPED blocked verdict
  * naming its reason; no host is registered for a blocked match and no
- * partial session is published; the id still appears in `failed`, so the
- * existing callers keep working unchanged; and one blocked match does not
- * stop the sweep reaching the next.
+ * partial session is published; the id still appears in
+ * `failed`; and one blocked match does not stop the sweep reaching the next.
  *
- * NOT covered here: a healthy match recovering alongside a blocked one.
- * Building one costs the full host fixture (grid, adapted units, sockets),
- * which `durableViewerDelivery.test.ts` already owns and proves - it
- * recovers a live host through this same function. The healthy-control
- * pairing is task 15.4's letter, and lands there rather than being
- * duplicated here.
+ * `matchQuarantineIsolation.test.ts` pairs a blocked match with a healthy one.
  */
 
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
