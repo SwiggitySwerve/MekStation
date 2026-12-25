@@ -24,7 +24,7 @@ const {
  *   hydration passes the image itself, so source maps name its own src/
  * @param {string} imageDir directory that receives server-runtime/
  * @param {{
- *   bundles?: Record<string, { entry: string, output: string }>,
+ *   bundles?: Record<string, { entry: string, output: string, map?: string }>,
  *   allowlist?: { file: string, construct: string, reason: string }[],
  * }} [options] fixture entries and allowlist in place of the real ones (tests only)
  * @returns {Promise<{ files: string[], externals: string[] }>} the written
@@ -42,7 +42,7 @@ export async function bundleServerRuntime(
   const files = [];
   const externals = new Set();
   const inputs = new Set();
-  for (const { entry, output } of Object.values(bundles)) {
+  for (const { entry, output, map } of Object.values(bundles)) {
     const outfile = path.join(outDir, output);
     const { metafile, warnings } = await build({
       absWorkingDir: sourceDir,
@@ -57,7 +57,8 @@ export async function bundleServerRuntime(
       packages: 'external',
       tsconfig: path.join(sourceDir, 'tsconfig.json'),
       // Sources are relative to outfile: ../src/... when sourceDir is the image.
-      sourcemap: 'inline',
+      // esbuild names a linked map `<output>.map`.
+      sourcemap: map ? 'linked' : 'inline',
       sourcesContent: false,
       logLevel: 'silent',
       metafile: true,

@@ -3,6 +3,12 @@ import path from 'node:path';
 import picomatch from 'picomatch';
 
 import { nativeModules } from '../../desktop/scripts/electron-native-modules.js';
+import {
+  SERVER_RUNTIME_BUNDLE_DIR,
+  SERVER_RUNTIME_BUNDLES,
+} from '../../packages/server/src/lib/server/serverRuntimeBundles.js';
+
+const matchServerMap = `${SERVER_RUNTIME_BUNDLE_DIR}/${SERVER_RUNTIME_BUNDLES.multiplayerRuntime.map}`;
 
 const nativeOutputs = nativeModules.map(({ name, runtimeBinding }) => {
   const file = `node_modules/${name}/${runtimeBinding.replaceAll('\\', '/')}`;
@@ -43,6 +49,8 @@ export function isDeploymentFile(relative) {
   const normalized = relative.replaceAll('\\', '/');
   // Every public file and path must stay byte-identical, including catalogs.
   if (normalized === 'public' || normalized.startsWith('public/')) return true;
+  // The only source map an image needs: stack traces name src/ files with it.
+  if (normalized === matchServerMap) return true;
   const native = nativeOutputs.find(
     ({ root }) => normalized === root || normalized.startsWith(`${root}/`),
   );
