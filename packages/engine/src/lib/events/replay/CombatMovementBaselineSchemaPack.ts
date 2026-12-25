@@ -82,6 +82,7 @@ const flownSchema = z
     exit: z.enum(['return', 'for-good']).optional(),
     entered: z.literal(true).optional(),
     bombs: z.object(bombLoadShape(finiteInt)).strict().optional(),
+    bayBombs: z.object(bombLoadShape(finiteInt)).strict().optional(),
   })
   .strict();
 

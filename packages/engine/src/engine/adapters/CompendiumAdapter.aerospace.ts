@@ -35,6 +35,7 @@ import { calculateHeatDissipation } from '@/utils/construction/heatSinkCalculati
 import { arcArmorKey } from '@/utils/gameplay/aerospace/state';
 import { ammoFromWeapons } from '@/utils/gameplay/ammoTracking/weapons';
 import { weaponFirepowerFromWeapons } from '@/utils/gameplay/crippledUnit';
+import { UNIT_QUIRK_IDS } from '@/utils/gameplay/quirkModifiers/catalog';
 
 import type { IAdaptedUnit, IAdaptUnitOptions } from '../types';
 
@@ -53,7 +54,7 @@ import {
 /**
  * Bombs the design can be loaded with: one for each 5 tons of a fighter, one
  * for each hardpoint of a support aircraft (AeroSpaceFighter.java:57,
- * FixedWingSupport.java:304, MegaMek 48fcb2f64). A small craft carries none.
+ * FixedWingSupport.java:304, MegaMek 48fcb2f64). A small craft has none.
  */
 function bombPlaces(
   { equipment, subType }: ReturnType<typeof UnitContract.parse>,
@@ -65,6 +66,24 @@ function bombPlaces(
     ? (equipment ?? []).filter(({ id }) => id === 'external-stores-hardpoint')
         .length
     : Math.round(tonnage / 5);
+}
+
+/**
+ * Bombs the design's cargo bays hold with the Internal Bomb Bay quirk: one for
+ * each full ton of each bay (SmallCraft.java:937-942, AeroSpaceFighter.java:
+ * 60-64, FixedWingSupport.java:307-310).
+ */
+function bayPlaces({
+  quirks,
+  transporters,
+}: ReturnType<typeof UnitContract.parse>): number {
+  if (!quirks?.includes(UNIT_QUIRK_IDS.INTERNAL_BOMB)) return 0;
+  return (transporters ?? []).reduce((sum, bay) => {
+    const [kind, tons] = bay.split(':');
+    return kind?.toLowerCase() === 'cargobay'
+      ? sum + Math.floor(Number(tons))
+      : sum;
+  }, 0);
 }
 
 /**
@@ -155,6 +174,7 @@ export function tryAdaptAerospaceUnit(
   };
   const heatSinks = hydrateHeatSinksFromFullUnit(fullUnit);
   const bombCapacity = bombPlaces(definition, unitType, tonnage);
+  const bayCapacity = bayPlaces(definition);
   const aerospaceInit = {
     maxSI,
     armorByArc,
@@ -172,6 +192,7 @@ export function tryAdaptAerospaceUnit(
       ? { spheroid: true as const }
       : {}),
     ...(bombCapacity ? { bombCapacity } : {}),
+    ...(bayCapacity ? { bayCapacity } : {}),
   };
   const source = {
     ...definition,

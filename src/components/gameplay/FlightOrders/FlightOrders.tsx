@@ -19,20 +19,13 @@ import {
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { plural } from '@/utils/formatting/plural';
 import {
-  BOMB_TYPES,
-  bombBattleValue,
-  bombCount,
-  bombsOf,
-  bombsInStores,
-  bombsToLoad,
-} from '@/utils/gameplay/aerospace/bombs';
-import {
   MAX_ALTITUDE,
   SPHEROID_HEXES,
 } from '@/utils/gameplay/aerospace/flight';
 
-import { BOMB_LABELS } from '../bombTexts';
 import { FACING_LABELS } from '../FacingPicker.model';
+import { BombLoads } from './BombLoads';
+import { Field } from './Field';
 import {
   clampOrders,
   defaultOrders,
@@ -57,24 +50,6 @@ export interface IFlightOrdersProps {
    * `commitFlight` does.
    */
   readonly onCommit?: (orders: IAircraftOrders | null) => void;
-}
-
-/** A control under its drawn caption; the control names itself for readers. */
-function Field({
-  caption,
-  children,
-}: {
-  readonly caption: string;
-  readonly children: React.ReactNode;
-}): React.ReactElement {
-  return (
-    <div className="flex flex-col gap-0.5">
-      <span aria-hidden="true" className="text-tactical-text-secondary text-xs">
-        {caption}
-      </span>
-      {children}
-    </div>
-  );
 }
 
 /** Thrust, end altitude, the way off the map and whom the path flies over. */
@@ -181,11 +156,6 @@ export function FlightOrders({
       position.r === orders.entry?.position.r,
   );
   const leavesForGood = orders.leaveForGood === true;
-  const bombPlaces = bombsToLoad(unit);
-  const stores = bombsInStores(unit);
-  const bombs = orders.bombs ?? { he: 0, cluster: 0 };
-  // Stores name a later type only when they hold some.
-  const bombTypes = BOMB_TYPES.filter((type) => !stores || type in stores);
 
   return frame(
     <>
@@ -332,36 +302,12 @@ export function FlightOrders({
         </div>
       )}
 
-      {bombPlaces > 0 && (
-        <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
-          {bombTypes.map((type) => (
-            <Field key={type} caption={BOMB_LABELS[type]}>
-              <Stepper
-                label={BOMB_LABELS[type]}
-                className="w-36"
-                value={bombsOf(bombs, type)}
-                min={0}
-                max={Math.min(
-                  bombsToLoad(unit, type),
-                  bombPlaces - bombCount(bombs) + bombsOf(bombs, type),
-                )}
-                disabled={disabled}
-                onChange={(count) =>
-                  change({ bombs: { ...bombs, [type]: count } })
-                }
-              />
-            </Field>
-          ))}
-          <p className="text-tactical-text-secondary text-xs">
-            {bombCount(bombs)} of {bombPlaces} bombs aboard, loaded before this
-            first flight only. Each 5 of them, or part of 5, cost 1 safe thrust.
-            {bombCount(bombs) > 0 &&
-              ` They add ${bombBattleValue(bombs)} to its Battle Value.`}
-            {stores &&
-              ` The company's stores hold ${bombTypes.map((type) => `${bombsOf(stores, type)} ${BOMB_LABELS[type]}`).join(', ')}.`}
-          </p>
-        </div>
-      )}
+      <BombLoads
+        unit={unit}
+        orders={orders}
+        disabled={disabled}
+        onChange={change}
+      />
 
       {plan.ok ? (
         <>

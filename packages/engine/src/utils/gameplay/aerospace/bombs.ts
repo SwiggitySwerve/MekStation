@@ -13,6 +13,7 @@ import type {
 import type { IAerospaceCombatState } from './state';
 
 import { hexDistance, hexEquals } from '../hexMath';
+import { hasQuirk, UNIT_QUIRK_IDS } from '../quirkModifiers/catalog';
 
 export type BombType = keyof IBombLoad;
 export const BOMB_TYPES: readonly BombType[] = [
@@ -46,6 +47,21 @@ const BOMB_BATTLE_VALUES: Record<BombType, number> = {
   thunder: 112,
 };
 
+/** What a bomb does that goes off in the bay (BombType.java:486-804). */
+const DAMAGE_IN_BAY: Record<BombType, number> = {
+  he: 10,
+  cluster: 5,
+  laserGuided: 10,
+  inferno: 5,
+  thunder: 20,
+};
+
+export const bombDamageInBay = (load: IBombLoad): number =>
+  BOMB_TYPES.reduce(
+    (sum, type) => sum + bombsOf(load, type) * DAMAGE_IN_BAY[type],
+    0,
+  );
+
 /** What a load adds to its aircraft's Battle Value (BVCalculator.java:1459-1480). */
 export const bombBattleValue = (load: IBombLoad): number =>
   BOMB_TYPES.reduce(
@@ -64,7 +80,17 @@ export interface IBombDrop extends IBombLoad {
   readonly hex: IHexCoordinate;
 }
 
-type Carrier = Pick<IUnitGameState, 'combatState'>;
+type Carrier = Pick<IUnitGameState, 'combatState'> &
+  Partial<Pick<IUnitGameState, 'unitQuirks'>>;
+
+/** Bombs under the wings, which slow the aircraft, and in its bomb bay. */
+export interface ILoadedBombs {
+  readonly bombs?: IBombLoad;
+  readonly bayBombs?: IBombLoad;
+}
+
+/** Bombs that leave a bomb bay in a turn (ComputeToHitIsImpossible.java:962-966). */
+export const BAY_BOMBS_PER_TURN = 6;
 
 function stateOf(unit: Carrier | undefined): IAerospaceCombatState | undefined {
   return unit?.combatState?.kind === 'aero'
@@ -102,10 +128,39 @@ export function bombCount(load: IBombLoad): number {
   return BOMB_TYPES.reduce((sum, type) => sum + bombsOf(load, type), 0);
 }
 
+/** Both loads as one, or undefined for no bomb. */
+export function allBombs({
+  bombs,
+  bayBombs,
+}: ILoadedBombs): IBombLoad | undefined {
+  const all = bombLoad(
+    (type) => bombsOf(bombs, type) + bombsOf(bayBombs, type),
+  );
+  return bombCount(all) > 0 ? all : undefined;
+}
+
 /** The bombs the aircraft still carries, or undefined with none. */
 export function carriedBombs(unit: Carrier | undefined): IBombLoad | undefined {
-  const bombs = stateOf(unit)?.bombs;
-  return bombs && bombCount(bombs) > 0 ? bombs : undefined;
+  return allBombs(stateOf(unit) ?? {});
+}
+
+/**
+ * The bombs it can drop in one turn, or undefined for none: all under the
+ * wings, and the first of its bay in the order of `BOMB_TYPES`.
+ */
+export function bombsForOneTurn(
+  unit: Carrier | undefined,
+): IBombLoad | undefined {
+  const { bombs, bayBombs } = stateOf(unit) ?? {};
+  let doors = BAY_BOMBS_PER_TURN;
+  return allBombs({
+    bombs,
+    bayBombs: bombLoad((type) => {
+      const out = Math.min(doors, bombsOf(bayBombs, type));
+      doors -= out;
+      return out;
+    }),
+  });
 }
 
 /**
@@ -127,6 +182,20 @@ export function bombsToLoad(
   );
 }
 
+/**
+ * Bombs its bomb bay may still take, before its first flight only. The bay is
+ * there with the Internal Bomb Bay quirk (Aero.java:633-635).
+ */
+export function bayBombsToLoad(unit: Carrier | undefined): number {
+  const state = stateOf(unit);
+  return state &&
+    !state.flight &&
+    !state.offMap &&
+    hasQuirk(unit?.unitQuirks ?? [], UNIT_QUIRK_IDS.INTERNAL_BOMB)
+    ? (state.bayCapacity ?? 0)
+    : 0;
+}
+
 /** What the campaign's stores have left, where a battle counts them. */
 export function bombsInStores(
   unit: Carrier | undefined,
@@ -137,37 +206,55 @@ export function bombsInStores(
 /** Why the aircraft cannot take off with this load. */
 export function loadBlockedReason(
   unit: Carrier,
-  bombs: IBombLoad,
+  { bombs, bayBombs }: ILoadedBombs,
 ): string | undefined {
-  const places = bombsToLoad(unit);
-  if (places === 0) return 'It takes no bombs aboard now';
+  if (!bombs && !bayBombs) return undefined;
+  const { bombCapacity = 0, flight, offMap } = stateOf(unit) ?? {};
+  const places = flight || offMap ? 0 : bombCapacity;
+  const inBay = bayBombsToLoad(unit);
+  if ((bombs && places === 0) || (bayBombs && inBay === 0))
+    return 'It takes no bombs aboard now';
   if (
-    BOMB_TYPES.map((type) => bombsOf(bombs, type)).some(
-      (count) => !Number.isInteger(count) || count < 0,
+    [bombs, bayBombs].some((load) =>
+      BOMB_TYPES.map((type) => bombsOf(load, type)).some(
+        (count) => !Number.isInteger(count) || count < 0,
+      ),
     )
   )
     return 'Invalid number of bombs';
-  const short = BOMB_TYPES.find(
-    (type) => bombsOf(bombs, type) > bombsToLoad(unit, type),
-  );
-  if (short && bombCount(bombs) <= places)
-    return `The stores hold ${bombsToLoad(unit, short)} of its ${BOMBS[short].weaponName}s`;
-  return bombCount(bombs) > places
-    ? `It carries ${places} bombs at most`
+  if (bombs && bombCount(bombs) > places)
+    return `It carries ${places} bombs at most`;
+  if (bayBombs && bombCount(bayBombs) > inBay)
+    return `Its bomb bay holds ${inBay} bombs at most`;
+  const stock = bombsInStores(unit);
+  const short =
+    stock &&
+    BOMB_TYPES.find(
+      (type) =>
+        bombsOf(bombs, type) + bombsOf(bayBombs, type) > bombsOf(stock, type),
+    );
+  return short
+    ? `The stores hold ${bombsOf(stock, short)} of its ${BOMBS[short].weaponName}s`
     : undefined;
 }
 
-/** The aircraft with `bombs` aboard; it is slower for them (`state.ts`). */
+/** The aircraft with these bombs aboard; those outside slow it (`state.ts`). */
 export function withBombs<T extends Carrier>(
   unit: T,
-  bombs: IBombLoad | undefined,
+  { bombs, bayBombs }: ILoadedBombs,
 ): T {
   const state = stateOf(unit);
-  return state && bombs ? withState(unit, { ...state, bombs }) : unit;
+  return state && (bombs || bayBombs)
+    ? withState(unit, {
+        ...state,
+        ...(bombs && { bombs }),
+        ...(bayBombs && { bayBombs }),
+      })
+    : unit;
 }
 
 /**
- * The units after `loaderId` took `bombs` out of the campaign's stores: every
+ * The units after `loaderId` took `load` out of the campaign's stores: every
  * aircraft of its side finds that many fewer there.
  */
 export function withStoresLoaded<
@@ -175,9 +262,10 @@ export function withStoresLoaded<
 >(
   units: Readonly<Record<string, T>>,
   loaderId: string,
-  bombs: IBombLoad | undefined,
+  load: ILoadedBombs | undefined,
 ): Readonly<Record<string, T>> {
   const loader = units[loaderId];
+  const bombs = allBombs(load ?? {});
   if (!bombs || !stateOf(loader)?.bombStock) return units;
   return Object.fromEntries(
     Object.entries(units).map(([id, unit]) => {
@@ -192,15 +280,28 @@ export function withStoresLoaded<
   );
 }
 
-/** The aircraft with one bomb fewer. */
+/**
+ * The aircraft with one bomb fewer: one that slows it while it has one of the
+ * type, then one of its bay. MegaMek lets the player pick between the two.
+ */
 export function withBombDropped<T extends Carrier>(
   unit: T,
   weaponId: string,
 ): T {
-  const bombs = carriedBombs(unit);
+  const state = stateOf(unit);
   const type = BOMB_TYPES.find((each) => BOMBS[each].weaponId === weaponId);
-  return bombs && type && bombsOf(bombs, type) > 0
-    ? withBombs(unit, { ...bombs, [type]: bombsOf(bombs, type) - 1 })
+  if (!state || !type) return unit;
+  const { bombs, bayBombs, flight } = state;
+  if (bombs && bombsOf(bombs, type) > 0)
+    return withBombs(unit, {
+      bombs: { ...bombs, [type]: bombsOf(bombs, type) - 1 },
+    });
+  return bayBombs && bombsOf(bayBombs, type) > 0
+    ? withState(unit, {
+        ...state,
+        bayBombs: { ...bayBombs, [type]: bombsOf(bayBombs, type) - 1 },
+        ...(flight && { flight: { ...flight, bayOpened: true as const } }),
+      })
     : unit;
 }
 
@@ -249,11 +350,19 @@ export function bombingBlockedReason(
     if (index > 0 && !before.some((drop) => hexDistance(drop.hex, hex) === 1))
       return 'The bombed hexes must lie next to each other';
   }
-  return BOMB_TYPES.some(
-    (type) =>
-      drops.reduce((sum, drop) => sum + bombsOf(drop, type), 0) >
-      bombsOf(carried, type),
+  const dropped = bombLoad((type) =>
+    drops.reduce((sum, drop) => sum + bombsOf(drop, type), 0),
+  );
+  if (
+    BOMB_TYPES.some((type) => bombsOf(dropped, type) > bombsOf(carried, type))
   )
-    ? 'It does not carry that many bombs'
+    return 'It does not carry that many bombs';
+  const outOfBay = BOMB_TYPES.reduce(
+    (sum, type) =>
+      sum + Math.max(0, bombsOf(dropped, type) - bombsOf(state.bombs, type)),
+    0,
+  );
+  return outOfBay > BAY_BOMBS_PER_TURN
+    ? `No more than ${BAY_BOMBS_PER_TURN} bombs leave its bomb bay in a turn`
     : undefined;
 }

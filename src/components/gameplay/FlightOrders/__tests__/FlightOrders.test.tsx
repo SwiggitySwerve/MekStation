@@ -94,6 +94,30 @@ describe('FlightOrders', () => {
     );
   });
 
+  it('loads the bomb bay of an aircraft with the quirk, at no thrust', () => {
+    const { fly } = open(
+      { bayCapacity: 2, flight: undefined },
+      { unitQuirks: ['internal_bomb'] },
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Increase HE Bombs' }),
+    ).toBeNull();
+    press('Increase Bay: HE Bombs');
+    press('Increase Bay: HE Bombs');
+    expect(screen.getByText(/2 of 2 in the bomb bay/)).toHaveTextContent(
+      'They add 24 to its Battle Value.',
+    );
+    expect(
+      screen.getByRole('button', { name: 'Increase Bay: Cluster Bombs' }),
+    ).toBeDisabled();
+    expect(screen.getByTestId('flight-summary')).toHaveTextContent('of 6 safe');
+    press('Fly');
+    expect(fly).toHaveBeenCalledWith(
+      'fighter',
+      expect.objectContaining({ bayBombs: { he: 2, cluster: 0 } }),
+    );
+  });
+
   it('loads no more of a bomb than the stores of the company hold', () => {
     open({
       bombCapacity: 5,

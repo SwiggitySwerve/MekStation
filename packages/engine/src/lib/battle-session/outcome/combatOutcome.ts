@@ -44,6 +44,7 @@ import {
 } from '@/types/gameplay/GameSessionInterfaces';
 import { isAerospaceHitArc } from '@/types/unit/AerospaceArcTypes';
 import {
+  allBombs,
   bombCount,
   bombLoad,
   bombsOf,
@@ -322,9 +323,8 @@ function bombsLoaded({
     events.flatMap(({ type, payload }) => {
       if (type !== GameEventType.MovementDeclared) return [];
       const { unitId, flight } = payload as IMovementDeclaredPayload;
-      return flight?.bombs && counted.has(unitId)
-        ? [[unitId, flight.bombs] as const]
-        : [];
+      const bombs = allBombs(flight ?? {});
+      return bombs && counted.has(unitId) ? [[unitId, bombs] as const] : [];
     }),
   );
 }
