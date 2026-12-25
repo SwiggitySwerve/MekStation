@@ -245,7 +245,8 @@ export class SupportVehicleUnitHandler extends AbstractUnitTypeHandler<ISupportV
     const armorTechRating =
       this.parseBlkRating(rawTags, 'armor_tech_rating') ??
       this.parseBlkRating(rawTags, 'structural_tech_rating') ??
-      (getRawTagNumber(rawTags, 'armortechrating') || 5);
+      this.parseBlkRating(rawTags, 'armortechrating') ??
+      5;
     // Entity.getEngineTechRating falls back to the structural rating.
     const engineTechRating =
       this.parseBlkRating(rawTags, 'engine_tech_rating') ??
