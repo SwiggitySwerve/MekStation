@@ -84,11 +84,13 @@ describe('shortUnitLabels', () => {
     const units = [
       { id: 'a', name: 'Atlas AS7-D (Pilot 2)' },
       { id: 'b', name: 'Locust LCT-1V (Raider 1)' },
+      { id: 'c', name: 'Vulture Prime (Pilot 3)' },
     ];
     for (const mode of ['rail', 'pill'] as const) {
       expect([...shortUnitLabels(units, mode).values()]).toEqual([
         'Atlas',
         'Locust',
+        'Vulture',
       ]);
     }
   });

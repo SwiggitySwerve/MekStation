@@ -232,11 +232,13 @@ export function RecordSheetBody({
   }
 
   const unitId = selectedUnitId ?? '';
+  const pilotName = pilotDisplayName(pilotNames, unitId);
   return (
     <RecordSheetDisplay
       // A new sheet per unit, so its counts start at that unit's history.
       key={unitId}
-      unitName={selectedUnitInfo.name}
+      // The sheet names the pilot on a line of its own.
+      unitName={selectedUnitInfo.name.replace(` (${pilotName})`, '')}
       designation={selectedUnitFromSession.unitRef}
       state={selectedUnit}
       maxArmor={maxArmor[unitId] || {}}
@@ -247,7 +249,7 @@ export function RecordSheetBody({
         unitWeapons[unitId] || [],
         selectedUnit,
       )}
-      pilotName={pilotDisplayName(pilotNames, unitId)}
+      pilotName={pilotName}
       gunnery={selectedUnit.gunnery ?? selectedUnitFromSession.gunnery}
       piloting={selectedUnit.piloting ?? selectedUnitFromSession.piloting}
       heatSinks={recordSheetHeatSinkCount(heatSinks[unitId])}

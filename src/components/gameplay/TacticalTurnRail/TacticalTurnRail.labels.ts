@@ -18,6 +18,22 @@ function leadingWords(name: string, limit: number): string {
   return fit;
 }
 
+/**
+ * Campaign names append the pilot after the model or configuration. A number
+ * in "Atlas AS7-D (Pilot 2)" must never become the model code.
+ */
+export function splitPilot(name: string): {
+  readonly design: string;
+  readonly pilot: string | null;
+} {
+  const match = /^(.*(?:\S*\d\S*|\(?\bPrime\)?|\s[A-Z]))\s+\(([^()]*)\)$/.exec(
+    name.trim(),
+  );
+  return match
+    ? { design: match[1], pilot: match[2] }
+    : { design: name.trim(), pilot: null };
+}
+
 export function shortUnitLabels(
   units: readonly ILabelledUnit[],
   surface: 'rail' | 'pill' = 'rail',
@@ -26,9 +42,7 @@ export function shortUnitLabels(
   const labels = new Map<string, string>();
   const used = new Set<string>();
   const candidates = units.map(({ id, name }) => {
-    // Campaign names append the pilot after the model. A number in
-    // "Atlas AS7-D (Pilot 2)" must never become the model code.
-    const design = name.trim().replace(/(\S*\d\S*)\s+\([^()]*\)$/, '$1');
+    const { design } = splitPilot(name);
     const words = (design || 'Unit').split(/\s+/);
     // Strip an instance number first. Only a recognisable model or
     // configuration ends the chassis, so a callsign can span several words.

@@ -6,7 +6,7 @@ import type {
   IGameUnit,
 } from '@/types/gameplay';
 
-import { useUnitDesignNames } from '@/components/gameplay/unitDesignNames';
+import { useNamedUnits } from '@/components/gameplay/unitDesignNames';
 import { GameEventType } from '@/types/gameplay';
 
 const NO_UNITS: readonly IGameUnit[] = [];
@@ -30,15 +30,9 @@ export function useReplayDesignNames(
 ): readonly IGameEvent[] {
   const at = events.findIndex((e) => e.type === GameEventType.GameCreated);
   const units = campaignUnits(events[at]);
-  const nameOf = useUnitDesignNames(units);
+  const named = useNamedUnits(units);
   return useMemo(() => {
-    const named = units.map((unit) => ({
-      ...unit,
-      // A unit recorded under its own id is one the recording does not name.
-      name: (unit.name !== unit.id && nameOf(unit)) || unit.name,
-    }));
-    if (named.every(({ name }, index) => name === units[index].name))
-      return events;
+    if (named === units) return events;
     return events.map((event, index) =>
       index === at
         ? ({
@@ -47,5 +41,5 @@ export function useReplayDesignNames(
           } as IGameEvent)
         : event,
     );
-  }, [events, at, units, nameOf]);
+  }, [events, at, units, named]);
 }

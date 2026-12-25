@@ -9,7 +9,10 @@ import { AppIcon } from '@/components/ui/AppIcon';
 
 import type { IGameplayLayoutViewProps } from '../GameplayLayout.render';
 
-import { shortUnitLabels } from '../TacticalTurnRail/TacticalTurnRail.labels';
+import {
+  shortUnitLabels,
+  splitPilot,
+} from '../TacticalTurnRail/TacticalTurnRail.labels';
 import {
   deriveUnitStatus,
   railStatusLabel,
@@ -101,6 +104,10 @@ export function TeamList({
         );
         const focused = focusedId === id;
         const short = labels.get(id);
+        // Only a contract battle's names carry the pilot.
+        const { pilot } = session.config.contractId
+          ? splitPilot(name)
+          : { pilot: null };
         const label =
           short && !name.includes(short) ? name + ' · ' + short : name;
         return (
@@ -126,7 +133,14 @@ export function TeamList({
                 name={focused ? 'location' : 'mech'}
                 className="size-5 shrink-0"
               />
-              <span>{short ?? name}</span>
+              <span>
+                {short ?? name}
+                {pilot && (
+                  <small className="text-text-theme-secondary block">
+                    {pilot}
+                  </small>
+                )}
+              </span>
               <span className="sr-only" data-status={status}>
                 {summary}
               </span>
