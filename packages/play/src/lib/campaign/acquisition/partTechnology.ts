@@ -1,45 +1,28 @@
 /**
- * What a part's technology says for a year. partTechnology.json holds the rules
- * level, years and codes of each catalog item, generated from MegaMek (see its
- * header).
+ * What a part's technology says to a campaign in a year. The facts are the
+ * engine's (utils/construction/partTechnology.ts).
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { getEquipmentEntry } from '@/utils/construction/equipmentBV/resolution';
+import {
+  ammunitionTechnology,
+  partTechnology,
+  type PartTechnology,
+} from '@/utils/construction/partTechnology';
 
 import { ammoIdOf, partIdFor } from '../partIdentity';
-import table from './partTechnology.json';
-
-/** The table's columns; a year of 0 is none. */
-type Row = readonly [
-  base: string,
-  availability: string,
-  level: number,
-  prototype: number,
-  production: number,
-  common: number,
-  clanPrototype: number,
-  clanProduction: number,
-  clanCommon: number,
-  extinct: number,
-  reintroduced: number,
-  clanExtinct: number,
-  clanReintroduced: number,
-];
-
-const PARTS = table.parts as unknown as Readonly<Record<string, Row>>;
-const AMMUNITION = table.ammunition as unknown as typeof PARTS;
 
 type User = Pick<ICampaign, 'campaignType' | 'factionId'>;
 
 /** A rounds part is looked up by its ammunition, which has its own ids. */
-function rowOf(partId: string): Row | undefined {
+function rowOf(partId: string): PartTechnology | undefined {
   const ammo = ammoIdOf(partId);
-  if (ammo !== undefined) return AMMUNITION[ammo];
+  if (ammo !== undefined) return ammunitionTechnology(ammo);
   const part = getEquipmentEntry(partIdFor(partId));
-  return part && PARTS[part.id];
+  return part && partTechnology(part.id);
 }
 
 /**
@@ -121,7 +104,7 @@ const CODES = 'ABCDEF*X';
  * MegaMek 48fcb2f64 interfaces/ITechnology.java calcEraAvailability and
  * calcYearAvailability, with no faction as MekHQ e7adc2c6f Part.java:2333 asks.
  */
-function codeIn(row: Row, year: number, clanUser: boolean): string {
+function codeIn(row: PartTechnology, year: number, clanUser: boolean): string {
   const [base, byEra, , prototype, , , ...clan] = row;
   const [clanPrototype, clanProduction, clanCommon, extinct, reintroduced] =
     clan;
