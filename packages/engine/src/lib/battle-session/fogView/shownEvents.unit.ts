@@ -244,6 +244,7 @@ export const UNIT_RULES = {
       edgePointsRemaining: 'exact',
       rolls: COMMAND_DICE,
       knockedOutRoles: 'exact',
+      pilotExtraHits: 'exact',
     } satisfies Record<keyof IPilotHitPayload, Field>,
     'exact',
   ),
