@@ -713,6 +713,18 @@ section.panel[data-battle-panel='orders'] {
 .controls .status :is([data-testid='turn-number'], strong) {
   display: inline;
 }
+/* One line each: a taller pill reaches the turn list and the units under it. */
+.controls
+  .status
+  :is([data-testid='battle-goal'], [data-testid='battle-standing']) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.controls .status > span {
+  min-width: 0;
+}
 /* The amber count says units still owe an action. It takes no width, so the
    phase pill and the panel under it stay centered. */
 .pendingSlot {
