@@ -2,13 +2,6 @@
  * One encounter change through the store, the real API handlers and a real
  * database: the page must hold what a freshly loaded list holds.
  */
-import type { NextApiHandler, NextApiRequest, NextApiResponse } from 'next';
-
-import encounterHandler from '@/pages/api/encounters/[id]';
-import opponentHandler from '@/pages/api/encounters/[id]/opponent-force';
-import playerHandler from '@/pages/api/encounters/[id]/player-force';
-import templateHandler from '@/pages/api/encounters/[id]/template';
-import encountersHandler from '@/pages/api/encounters/index';
 import { resetEncounterRepository } from '@/services/encounter/EncounterRepository';
 import { resetEncounterService } from '@/services/encounter/EncounterService';
 import {
@@ -24,40 +17,14 @@ import { sendEncounterEditsOnLeave } from '@/stores/useEncounterStore.apiActions
 import { ScenarioTemplateType, VictoryConditionType } from '@/types/encounter';
 import { ForceType } from '@/types/force';
 
-const ROUTES: readonly [RegExp, NextApiHandler][] = [
-  [/^\/api\/encounters$/, encountersHandler],
-  [/^\/api\/encounters\/([^/]+)\/player-force$/, playerHandler],
-  [/^\/api\/encounters\/([^/]+)\/opponent-force$/, opponentHandler],
-  [/^\/api\/encounters\/([^/]+)\/template$/, templateHandler],
-  [/^\/api\/encounters\/([^/]+)$/, encounterHandler],
-];
+import { appFetch } from './storeApi.test-helpers';
+
 let lists: number;
 
-async function appFetch(url: string, init?: RequestInit): Promise<Response> {
-  const [pattern, handler] = ROUTES.find(([route]) => route.test(url))!;
-  let status = 200;
-  let payload = '';
-  const res = {
-    status: (code: number) => ((status = code), res),
-    json: (body: unknown) => ((payload = JSON.stringify(body)), res),
-    setHeader: () => res,
-  };
+const countingFetch: typeof appFetch = (url, init) => {
   if (url === '/api/encounters' && !init) lists++;
-  await handler(
-    {
-      method: init?.method ?? 'GET',
-      query: { id: pattern.exec(url)?.[1] },
-      headers: Object.fromEntries(new Headers(init?.headers)),
-      body: init?.body ? JSON.parse(String(init.body)) : undefined,
-    } as unknown as NextApiRequest,
-    res as unknown as NextApiResponse,
-  );
-  return {
-    ok: status < 300,
-    status,
-    json: async () => JSON.parse(payload),
-  } as Response;
-}
+  return appFetch(url, init);
+};
 
 const store = () => useEncounterStore.getState();
 const newForce = (name: string): string =>
@@ -83,7 +50,7 @@ beforeEach(async () => {
     });
   resetServices();
   getSQLiteService({ path: ':memory:' }).initialize();
-  global.fetch = appFetch as typeof fetch;
+  global.fetch = countingFetch as typeof fetch;
   id = (await store().createEncounter({ name: 'First' }))!;
   await store().createEncounter({ name: 'Second' });
   force = newForce('Lance');

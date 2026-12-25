@@ -3,11 +3,18 @@ import { useRef, useState } from 'react';
 import type { IEncounter, IUpdateEncounterInput } from '@/types/encounter';
 
 import { sendEncounterEditsOnLeave } from '@/stores/useEncounterStore.apiActions';
+import { logger } from '@/utils/logger';
 
 export type EncounterEdit = Pick<
   IUpdateEncounterInput,
   'mapConfig' | 'victoryConditions' | 'optionalRules'
 >;
+
+/**
+ * A closing tab may end before its `pagehide` request is out, and not every
+ * browser sends `beforeunload`. Sending the same values twice does no harm.
+ */
+const LEAVE_EVENTS = ['beforeunload', 'pagehide'] as const;
 
 /**
  * Settings edited in place on an encounter page. A choice shows at once and
@@ -48,12 +55,17 @@ export function useEncounterEdits(
     const onLeave = () => sendEncounterEditsOnLeave(encounterId, edits.unsaved);
     queue.current = edits;
     // Not tied to this component: in-app links unmount it while saves wait.
-    window.addEventListener('pagehide', onLeave);
+    LEAVE_EVENTS.forEach((name) => window.addEventListener(name, onLeave));
     for (let next: EncounterEdit | null = first; next; next = edits.waiting) {
       edits.waiting = null;
-      await save(next);
+      try {
+        await save(next);
+      } catch (error) {
+        // What is typed after it must still go out.
+        logger.error('Could not save the encounter settings:', error);
+      }
     }
-    window.removeEventListener('pagehide', onLeave);
+    LEAVE_EVENTS.forEach((name) => window.removeEventListener(name, onLeave));
     queue.current = null;
     // Only the last save hands the display back to the stored encounter.
     setUnsaved(null);

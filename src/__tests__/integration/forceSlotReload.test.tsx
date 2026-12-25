@@ -25,7 +25,7 @@ import { useForceStore } from '@/stores/useForceStore';
 import { ForcePosition, ForceType, type IForce } from '@/types/force';
 import { DEFAULT_PILOT_SKILLS, PilotType } from '@/types/pilot';
 
-import { appFetch } from './forceApi.test-helpers';
+import { appFetch } from './storeApi.test-helpers';
 
 const ATLAS = 'atlas-as7-d';
 const LOCUST = 'locust-lct-1v';

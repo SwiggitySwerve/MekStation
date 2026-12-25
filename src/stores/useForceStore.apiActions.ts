@@ -23,6 +23,7 @@ import {
   runLoadingStoreAction,
   type LoadingStorePatch,
 } from './utils/apiStoreActions';
+import { createChangeOverlap } from './utils/changeOverlap';
 
 type ForceSet = Parameters<StateCreator<ForceStore>>[0];
 type ForceGet = Parameters<StateCreator<ForceStore>>[1];
@@ -33,8 +34,7 @@ function loadingSetter(set: ForceSet): ForceActionSet {
   return (patch) => set(patch);
 }
 
-/** Changes of existing forces so far, to notice answers that overlap. */
-const changes = { started: 0, finished: 0 };
+const { sendChange, startList } = createChangeOverlap();
 
 function loadForcesAction(
   set: ForceSet,
@@ -44,14 +44,14 @@ function loadForcesAction(
     await runLoadingStoreAction(
       loadingSetter(set),
       async () => {
-        const finishedBefore = changes.finished;
+        const isStale = startList();
         const response = await fetch('/api/forces');
         if (!response.ok) {
           throw new Error('Failed to load forces');
         }
         const data = await readJson<ListForcesResponse>(response);
         // The list may have been read before a change that finished meanwhile.
-        if (changes.finished !== finishedBefore) return get().loadForces();
+        if (isStale()) return get().loadForces();
         set({ forces: data.forces, isLoading: false });
       },
       undefined,
@@ -102,14 +102,9 @@ function changeForces<T extends { success: boolean; error?: string }>(
   return runLoadingStoreAction(
     loadingSetter(set),
     async () => {
-      const alone = changes.started === changes.finished;
-      const turn = ++changes.started;
-      let data: T;
-      try {
-        data = await readJson<T>(await request());
-      } finally {
-        changes.finished++;
-      }
+      const { data, overlapped } = await sendChange(async () =>
+        readJson<T>(await request()),
+      );
       if (!data.success) {
         set({ error: data.error ?? errorMessage, isLoading: false });
         return false;
@@ -117,7 +112,6 @@ function changeForces<T extends { success: boolean; error?: string }>(
       const changed = new Map(changedForces(data).map((f) => [f.id, f]));
       const { forces, loadForces } = get();
       const known = forces.filter((force) => changed.has(force.id)).length;
-      const overlapped = !alone || changes.started !== turn;
       if (overlapped || known === 0 || known !== changed.size) {
         await loadForces();
       } else {

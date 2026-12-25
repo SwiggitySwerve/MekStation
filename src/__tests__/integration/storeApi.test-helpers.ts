@@ -1,9 +1,14 @@
 /**
- * Sends the Forces screens' requests to the real API handlers. A URL with no
+ * Sends the force and encounter stores' requests to the real API handlers. A URL with no
  * route file answers 404, as the app does.
  */
 import type { NextApiHandler, NextApiRequest, NextApiResponse } from 'next';
 
+import encounterHandler from '@/pages/api/encounters/[id]';
+import opponentHandler from '@/pages/api/encounters/[id]/opponent-force';
+import playerHandler from '@/pages/api/encounters/[id]/player-force';
+import templateHandler from '@/pages/api/encounters/[id]/template';
+import encountersHandler from '@/pages/api/encounters/index';
 import forceHandler from '@/pages/api/forces/[id]';
 import cloneHandler from '@/pages/api/forces/[id]/clone';
 import validateHandler from '@/pages/api/forces/[id]/validate';
@@ -13,6 +18,11 @@ import forcesHandler from '@/pages/api/forces/index';
 import pilotsHandler from '@/pages/api/pilots/index';
 
 const ROUTES: readonly [RegExp, NextApiHandler][] = [
+  [/^\/api\/encounters$/, encountersHandler],
+  [/^\/api\/encounters\/([^/]+)\/player-force$/, playerHandler],
+  [/^\/api\/encounters\/([^/]+)\/opponent-force$/, opponentHandler],
+  [/^\/api\/encounters\/([^/]+)\/template$/, templateHandler],
+  [/^\/api\/encounters\/([^/]+)$/, encounterHandler],
   [/^\/api\/pilots$/, pilotsHandler],
   [/^\/api\/forces$/, forcesHandler],
   [/^\/api\/forces\/assignments\/swap$/, swapHandler],
@@ -27,13 +37,13 @@ export async function appFetch(
   init?: RequestInit,
 ): Promise<Response> {
   let status = 200;
-  let payload: unknown = { error: 'Not Found' };
+  let payload = JSON.stringify({ error: 'Not Found' });
   const route = ROUTES.find(([pattern]) => pattern.test(url));
   const reply = () =>
     ({
       ok: status < 300,
       status,
-      json: async () => payload,
+      json: async () => JSON.parse(payload),
     }) as Response;
   if (!route) {
     status = 404;
@@ -45,7 +55,7 @@ export async function appFetch(
       return res;
     },
     json(body: unknown) {
-      payload = body;
+      payload = JSON.stringify(body);
       return res;
     },
     setHeader: () => res,
@@ -54,6 +64,7 @@ export async function appFetch(
     {
       method: init?.method ?? 'GET',
       query: { id: route[0].exec(url)?.[1] },
+      headers: Object.fromEntries(new Headers(init?.headers)),
       body: init?.body ? JSON.parse(String(init.body)) : undefined,
     } as unknown as NextApiRequest,
     res as unknown as NextApiResponse,

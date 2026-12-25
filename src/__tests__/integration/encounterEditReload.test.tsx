@@ -108,7 +108,8 @@ async function typeFifteen(): Promise<{
   return { limit, unmount };
 }
 
-const leavePage = () => window.dispatchEvent(new Event('pagehide'));
+const leavePage = (event = 'pagehide') =>
+  window.dispatchEvent(new Event(event));
 
 describe('typing a turn limit', () => {
   it('asks for no encounter list', async () => {
@@ -131,13 +132,17 @@ describe('typing a turn limit', () => {
     expect(sent()).toEqual(['PATCH', 'PATCH']);
   });
 
-  it('stores the last value when the page is left before the first save is answered', async () => {
-    await typeFifteen();
-    expect(storedLimit()).toBe(1);
-    leavePage();
-    expect(storedLimit()).toBe(15);
-    expect(requests.at(-1)?.keepalive).toBe(true);
-  });
+  // A tab that closes does not always get to its pagehide.
+  it.each(['beforeunload', 'pagehide'])(
+    'stores the last value when the page is left before the first save is answered (%s)',
+    async (event) => {
+      await typeFifteen();
+      expect(storedLimit()).toBe(1);
+      leavePage(event);
+      expect(storedLimit()).toBe(15);
+      expect(requests.at(-1)?.keepalive).toBe(true);
+    },
+  );
 
   it('stores the last value when an in-app link was followed first', async () => {
     const { unmount } = await typeFifteen();
@@ -150,6 +155,7 @@ describe('typing a turn limit', () => {
     await typeFifteen();
     await answerAll();
     const before = requests.length;
+    leavePage('beforeunload');
     leavePage();
     expect(requests).toHaveLength(before);
   });

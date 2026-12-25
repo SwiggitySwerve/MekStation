@@ -31,6 +31,7 @@ import {
   runLoadingStoreAction,
   type LoadingStorePatch,
 } from './utils/apiStoreActions';
+import { createChangeOverlap } from './utils/changeOverlap';
 
 type EncounterSet = Parameters<StateCreator<EncounterStore>>[0];
 type EncounterGet = Parameters<StateCreator<EncounterStore>>[1];
@@ -39,22 +40,7 @@ function loadingSetter(set: EncounterSet): (patch: LoadingStorePatch) => void {
   return (patch) => set(patch);
 }
 
-/** Encounter changes sent so far, to notice answers that overlap. */
-const changes = { started: 0, finished: 0 };
-
-/** Sends one change and tells whether another one was under way with it. */
-async function sendChange<T>(
-  request: () => Promise<T>,
-): Promise<{ data: T; overlapped: boolean }> {
-  const alone = changes.started === changes.finished;
-  const turn = ++changes.started;
-  try {
-    const data = await request();
-    return { data, overlapped: !alone || changes.started !== turn };
-  } finally {
-    changes.finished++;
-  }
-}
+const { sendChange, startList } = createChangeOverlap();
 
 function loadEncountersAction(
   set: EncounterSet,
@@ -64,14 +50,14 @@ function loadEncountersAction(
     await runLoadingStoreAction(
       loadingSetter(set),
       async () => {
-        const finishedBefore = changes.finished;
+        const isStale = startList();
         const response = await fetch('/api/encounters');
         if (!response.ok) {
           throw new Error('Failed to load encounters');
         }
         const data = await readJson<ListEncountersResponse>(response);
         // The list may have been read before a change that finished meanwhile.
-        if (changes.finished !== finishedBefore) return get().loadEncounters();
+        if (isStale()) return get().loadEncounters();
         set({
           encounters: data.encounters,
           rawForceIds: data.rawForceIds ?? {},
