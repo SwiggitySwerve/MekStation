@@ -118,7 +118,6 @@ function burnOnce<Log extends ICombatLog>(
           },
           unit.combatState.state,
           output,
-          log.events,
         );
       return 'fire';
     },

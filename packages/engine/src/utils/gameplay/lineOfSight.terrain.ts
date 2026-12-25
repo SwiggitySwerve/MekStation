@@ -358,31 +358,18 @@ function buildingFeatureForTerrain(
 
 export function sharedEndpointBuildingContext(options: {
   readonly fromHexTerrain: string | undefined;
-  readonly fromBaseElevation: number;
-  readonly fromLosElevation: number | undefined;
+  readonly fromFloor: number;
   readonly toHexTerrain: string | undefined;
-  readonly toBaseElevation: number;
-  readonly toLosElevation: number | undefined;
+  readonly toFloor: number;
 }): ISameBuildingContext | undefined {
-  const {
-    fromBaseElevation,
-    fromHexTerrain,
-    fromLosElevation,
-    toBaseElevation,
-    toHexTerrain,
-    toLosElevation,
-  } = options;
+  const { fromFloor, fromHexTerrain, toFloor, toHexTerrain } = options;
   const fromBuildingId = buildingFeatureForTerrain(fromHexTerrain)?.buildingId;
   const toBuildingId = buildingFeatureForTerrain(toHexTerrain)?.buildingId;
-  const fromBuildingLevel = fromLosElevation ?? fromBaseElevation + 1;
-  const toBuildingLevel = toLosElevation ?? toBaseElevation + 1;
 
   return fromBuildingId && fromBuildingId === toBuildingId
     ? {
         buildingId: fromBuildingId,
-        endpointElevationDifference: Math.abs(
-          fromBuildingLevel - toBuildingLevel,
-        ),
+        endpointElevationDifference: Math.abs(fromFloor - toFloor),
       }
     : undefined;
 }

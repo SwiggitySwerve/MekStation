@@ -261,9 +261,12 @@ describe.each([
       for (const unit of Object.values(runnerState.units)) {
         const { weaponsFiredThisTurn, damageThisPhase, heat, lockState } =
           rebuilt.units[unit.id];
+        // In a battle decided while moving, the runner entered the weapon phase
+        // and cleared this; the log has no event of that phase to clear it at.
+        const entered = rebuilt.phase === runnerState.phase;
         expect({
           weaponsFiredThisTurn,
-          damageThisPhase,
+          damageThisPhase: entered ? damageThisPhase : 0,
           heat,
           lockState,
         }).toEqual({

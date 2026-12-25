@@ -77,7 +77,8 @@ describe('runAttackPhase to-hit modifier integration', () => {
     // Nothing lights the target, so it counts as unlit.
     expect(withoutIlluminationState.toHitNumber).toBe(5);
     expect(illuminatedGlareTarget.toHitNumber).toBe(6);
-    expect(illuminatedPitchBlackTarget.toHitNumber).toBe(7);
+    // The light takes 3 off pitch black, and the specialist 1 more.
+    expect(illuminatedPitchBlackTarget.toHitNumber).toBe(4);
     expectModifier(withUnilluminatedTarget, {
       name: 'Environmental Specialist (Light)',
       value: -1,

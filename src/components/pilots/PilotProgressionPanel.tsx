@@ -13,7 +13,6 @@ import {
   type CampaignSkillTerms,
 } from '@/lib/campaign/progression/combatSkillUpgrade';
 import { skillTrainingPrice } from '@/lib/campaign/progression/skillTrainingCost';
-import { trainForMoney } from '@/stores/campaign/campaignTrainingActions';
 import { usePilotSelector } from '@/stores/usePilotStore';
 import {
   IPilot,
@@ -61,12 +60,18 @@ export function PilotProgressionPanel({
     const improve = skill === 'gunnery' ? improveGunnery : improvePiloting;
     setUpgrading(skill);
     setRefusal(undefined);
-    if (training[skill] > 0) {
-      const { applied, reason } = await trainForMoney(pilot, skill);
-      if (applied) await refreshPilot(pilot.id);
-      else setRefusal(reason ?? 'The training could not be saved.');
-    } else await improve(pilot.id, campaignTerms);
-    setUpgrading(null);
+    try {
+      if (training[skill] > 0) {
+        // Loaded on demand: the campaign store is large.
+        const { trainForMoney } =
+          await import('@/stores/campaign/campaignTrainingActions');
+        const { applied, reason } = await trainForMoney(pilot, skill);
+        if (applied) await refreshPilot(pilot.id);
+        else setRefusal(reason ?? 'The training could not be saved.');
+      } else await improve(pilot.id, campaignTerms);
+    } finally {
+      setUpgrading(null);
+    }
   };
 
   return (

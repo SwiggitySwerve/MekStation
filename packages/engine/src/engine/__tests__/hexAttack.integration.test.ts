@@ -9,6 +9,7 @@ import { deriveTurnWeaponUsage } from '@/utils/gameplay/attackResolutionLifecycl
 import { deriveState } from '@/utils/gameplay/gameState/gameStateReducer';
 import { START_FIRES } from '@/utils/gameplay/hexFireId';
 import { coordToKey, hexNeighbor } from '@/utils/gameplay/hexMath';
+import { physicalAttackLimit } from '@/utils/gameplay/physicalTiming';
 import {
   createGridFromHexTerrain,
   createRecoveredGridFromSession,
@@ -298,6 +299,8 @@ describe('shooting at a hex in a battle', () => {
       ...order('building', ['ml-0', 'strike:punch:leftArm']),
       hex,
     });
+    const { currentState: ordered } = live.getSession();
+    expect(physicalAttackLimit(ordered, ordered.units.attacker)).toBe(0);
     live.advancePhase();
     // The laser takes 5 of the 12; the fist waits.
     expect(changes(live.getSession())).toHaveLength(1);
@@ -321,6 +324,27 @@ describe('shooting at a hex in a battle', () => {
     const { id, events, currentState } = live.getSession();
     expect(deriveState(id, events)).toEqual(currentState);
     expect(currentState.units.attacker.weaponsFiredThisTurn).toEqual(['ml-0']);
+  });
+
+  it('punches a building with both arms, blow by blow', () => {
+    const { live, grid, hex } = besideDepot([1, 1, 1, 1]);
+    live.applyHexAttack({
+      ...order('building', ['strike:punch:bothArms']),
+      hex,
+    });
+    live.advancePhase();
+    live.advancePhase();
+    const blows = live
+      .getSession()
+      .events.filter(({ type }) => type === GameEventType.HexAttackResolved)
+      .map(({ payload }) => payload);
+    expect(blows).toEqual([
+      expect.objectContaining({ weaponName: 'Punch (Left Arm)', damage: 5 }),
+      expect.objectContaining({ weaponName: 'Punch (Right Arm)', damage: 5 }),
+    ]);
+    expect(features(grid, { ...depot, coordinate: hex })).toEqual([
+      expect.objectContaining({ constructionFactor: 2 }),
+    ]);
   });
 
   it('adds the dice of a tool to its damage', () => {

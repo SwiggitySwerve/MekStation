@@ -9,7 +9,10 @@ import type { IUnitNewPrice } from '@/types/campaign/UnitCombatState';
 
 import { soloDatabase } from '@/lib/campaign/authority/soloAuthority';
 import { saveSoloProgress } from '@/lib/campaign/authority/soloProgress';
-import { planSoloSettlement } from '@/lib/campaign/battle/planSoloSettlement';
+import {
+  planSoloSettlement,
+  soloCrewAboard,
+} from '@/lib/campaign/battle/planSoloSettlement';
 import { isBattleOutcomeApplied } from '@/lib/campaign/processors/planBattleOutcome';
 import {
   closeSoloOperation,
@@ -83,6 +86,16 @@ export function applySoloBattle(
           throw new Error('Missing or conflicting pilot career record');
         return pilot;
       });
+      // A vehicle's other crew earn a career record of the battle as well.
+      for (const { pilotId } of soloCrewAboard(body, outcome.roster)) {
+        const member = repository.getById(pilotId);
+        if (
+          !member ||
+          member.battleRecords?.some((row) => row.matchId === matchId)
+        )
+          throw new Error('Missing or conflicting pilot career record');
+        pilots.push(member);
+      }
       const settled = planSoloSettlement(
         body,
         battle,

@@ -194,5 +194,8 @@
   },
   "mulId": 812,
   "role": "Sniper",
-  "source": "TR:3050,TR:CI"
+  "source": "TR:3050,TR:CI",
+  "isOmni": true,
+  "baseChassisHeatSinks": 12,
+  "clanName": "Dire Wolf"
 }

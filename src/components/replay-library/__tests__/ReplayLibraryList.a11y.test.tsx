@@ -25,12 +25,21 @@ it.each([null, 0, 1197])(
     };
     const { container } = render(
       <ul>
-        <ReplayRow entry={entry} onWatch={() => undefined} />
+        <ReplayRow
+          entry={entry}
+          onWatch={() => undefined}
+          onDelete={() => undefined}
+        />
       </ul>,
     );
-    expect(screen.getByTestId('replay-bv-total')).toHaveTextContent(
-      bvTotal?.toLocaleString('en-US') ?? 'not recorded',
-    );
+    if (bvTotal === null) {
+      expect(screen.queryByTestId('replay-bv-total')).not.toBeInTheDocument();
+      expect(container).not.toHaveTextContent(/BV|not recorded/);
+    } else {
+      expect(screen.getByTestId('replay-bv-total')).toHaveTextContent(
+        bvTotal.toLocaleString('en-US'),
+      );
+    }
     expect((await axe(container)).violations).toEqual([]);
   },
 );

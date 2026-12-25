@@ -75,10 +75,9 @@ it('spends a pilot record’s experience for the next level', async () => {
   fireEvent.click(raise('Raise Leadership to 1 (30 XP)'));
   await act(() => drain(world.held));
 
-  // The one pilot is read again, not the list.
+  // The answer carries the pilot; the list is not loaded again.
   expect(world.held.map(({ path }) => path)).toEqual([
     `/api/pilots/${world.pilotId}/train-leadership`,
-    `/api/pilots/${world.pilotId}`,
   ]);
   expect(level()).toHaveTextContent('1');
   expect(rosterEntry(world.pilotId).leadership).toBe(1);

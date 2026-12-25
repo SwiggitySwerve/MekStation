@@ -17,9 +17,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
 import { GamePhase, GameSide } from '@/types/gameplay';
 
+import { useBattleSides } from './battleSidesContext';
 import { getPhaseDisplayName } from './EventLogDisplay.helpers';
+import { relativeSideName } from './sideLook';
 import { getPhaseBgClass } from './TacticalTurnRail/TacticalTurnRail';
-import { turnSideLabel } from './turnSequence/turnPresentation';
 
 export const PHASE_ANNOUNCE_DWELL_MS = 1600;
 export const PHASE_ANNOUNCE_FADE_MS = 300;
@@ -48,6 +49,7 @@ export function PhaseChangeAnnouncer({
   playerSide,
 }: PhaseChangeAnnouncerProps): React.ReactElement {
   const reducedMotion = usePrefersReducedMotion();
+  const sides = useBattleSides();
   // Unannounced phases keep the last key, so the next decision phase is news.
   const key = ANNOUNCED_PHASES.has(phase) ? `${turn}:${phase}` : null;
   const lastKeyRef = useRef(key);
@@ -82,7 +84,7 @@ export function PhaseChangeAnnouncer({
 
   const initiativeLine =
     phase === GamePhase.Movement && firstMover !== undefined
-      ? `${playerSide === null ? turnSideLabel(firstMover) : firstMover === playerSide ? 'Allied' : 'Opposing'} force moves first`
+      ? `${relativeSideName(firstMover, playerSide, sides, 'Allied', 'Opposing')} force moves first`
       : null;
 
   return (

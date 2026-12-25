@@ -7,12 +7,25 @@ import {
   battleResultForSide,
   type BattleResult,
 } from '@/types/gameplay/BattleResult';
+import { battleSides, isFreeForAll } from '@/utils/gameplay/battleSides';
+
+import { sideName } from '../sideLook';
 
 const colors: Record<BattleResult, string> = {
   victory: 'text-emerald-400',
   defeat: 'text-red-500',
   draw: 'text-text-theme-secondary',
 };
+
+/** Which side won a free-for-all; a battle of two says enough without it. */
+export function freeForAllWinner(report: {
+  readonly winner: GameSide | 'draw';
+  readonly units: readonly { readonly side: GameSide }[];
+}): string | null {
+  const sides = battleSides(report.units);
+  if (report.winner === 'draw' || !isFreeForAll(sides)) return null;
+  return `${sideName(report.winner, sides)} Wins`;
+}
 
 export function battleResultBanner(
   winner: GameSide | 'draw',

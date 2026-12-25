@@ -11,8 +11,21 @@ import {
 } from '@/lib/battle-session/GameOutcomeCalculator';
 import { deriveCombatOutcome } from '@/lib/battle-session/outcome/combatOutcome';
 import { CombatNotCompleteError } from '@/types/combat/CombatOutcome';
-import { GameSide, GameStatus } from '@/types/gameplay/GameSessionInterfaces';
+import {
+  type GameSide,
+  GameStatus,
+} from '@/types/gameplay/GameSessionInterfaces';
+import {
+  battleSides,
+  isFreeForAll,
+  sidesStanding,
+} from '@/utils/gameplay/battleSides';
 import { endGame } from '@/utils/gameplay/gameSession';
+import { withdrawSide } from '@/utils/gameplay/morale/withdrawalProcessing';
+import {
+  declareCustomResult,
+  type VictoryWinner,
+} from '@/utils/gameplay/objectives/customVictory';
 
 import type { IInteractiveSessionRuntimeContext } from './InteractiveSession.runtime';
 
@@ -184,6 +197,10 @@ export function tryFinalizeAndPublishInteractiveSession(
   persistInteractiveOutcomeAcknowledgement(context, pending);
 }
 
+/**
+ * One side gives up. Its last opponent wins; while two or more others stand,
+ * its units leave the field and they fight on.
+ */
 export function concedeInteractiveSession(
   context: IInteractiveSessionRuntimeContext,
   side: GameSide,
@@ -192,8 +209,23 @@ export function concedeInteractiveSession(
   if (session.currentState.status !== GameStatus.Active) {
     throw new Error('Game is not active');
   }
-  const winner = side === GameSide.Player ? GameSide.Opponent : GameSide.Player;
-  context.setSession(endGame(session, winner, 'concede'));
+  const sides = battleSides(session.currentState.units);
+  const others = isFreeForAll(sides)
+    ? sidesStanding(session.currentState).filter((each) => each !== side)
+    : sides.filter((each) => each !== side);
+  const [winner] = others;
+  if (winner && others.length === 1)
+    context.setSession(endGame(session, winner, 'concede'));
+  else context.setSession(withdrawSide(session, side));
+  tryFinalizeAndPublishInteractiveSession(context);
+}
+
+export function declareInteractiveResult(
+  context: IInteractiveSessionRuntimeContext,
+  by: GameSide | undefined,
+  winner: VictoryWinner | null,
+): void {
+  context.setSession(declareCustomResult(context.getSession(), by, winner));
   tryFinalizeAndPublishInteractiveSession(context);
 }
 

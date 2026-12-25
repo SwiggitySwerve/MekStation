@@ -158,6 +158,10 @@ export const waitingResult = <T extends { readonly scenarioId: string | null }>(
 ): T | undefined =>
   pending.find(({ scenarioId }) => isResultOf(battle, scenarioId));
 
+/** Why a battle with a waiting result can be neither fought nor declined. */
+export const ALREADY_FOUGHT =
+  'This battle was fought. Its result is waiting to be applied.';
+
 /** Records which match decided a battle. */
 export function settleBattle(
   contract: IContract,

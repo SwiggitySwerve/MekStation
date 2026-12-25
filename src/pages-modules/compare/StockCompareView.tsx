@@ -12,6 +12,7 @@ import {
   CompareSlotsHint,
 } from '@/pages-modules/compare/ComparePage.components';
 import { logger } from '@/utils/logger';
+import { unitNameIncludes } from '@/utils/unit/composeUnitName';
 
 import { loadComparisonCatalog, type ComparisonUnit } from './compareFetch';
 
@@ -68,13 +69,7 @@ export function StockCompareView(): React.ReactElement {
   const filteredCatalog =
     typeof catalog === 'string' || !search
       ? []
-      : catalog
-          .filter(
-            (unit) =>
-              unit.name.toLowerCase().includes(search) ||
-              unit.chassis.toLowerCase().includes(search),
-          )
-          .slice(0, 10);
+      : catalog.filter((unit) => unitNameIncludes(unit, search)).slice(0, 10);
 
   const addUnit = useCallback(
     async (entry: ComparisonUnit) => {

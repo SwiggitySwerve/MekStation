@@ -25,7 +25,7 @@ export const APP_VERSION_LABEL = `v${BUILD_VERSION}`;
 
 /**
  * Digest of the rules engine's sources in this build, or undefined where the
- * build was not given one, such as a test run. Two builds that agree on it
+ * build was not given one. Two builds that agree on it
  * play a match the same. Written out in full, because a browser bundle holds
  * only the variables it names.
  */

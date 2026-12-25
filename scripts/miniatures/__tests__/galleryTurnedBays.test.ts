@@ -87,7 +87,7 @@ itWithModels(
     expect(row.removed).toBe(9);
     expect(record.variants[0].heldTool).toBeUndefined();
     expect(record.variants[0].warnings).toEqual([
-      expect.stringContaining('missing-style:mount:recovered:sword:Right Arm'),
+      expect.stringContaining('missing-style:mount:Right Arm:sword:0'),
     ]);
     const stockStatus = rosterStatus(roster, false);
     const base = {

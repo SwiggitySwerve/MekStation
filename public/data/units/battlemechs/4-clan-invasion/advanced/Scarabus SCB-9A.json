@@ -70,6 +70,11 @@
     {
       "id": "tag",
       "location": "HEAD"
+    },
+    {
+      "id": "hatchet",
+      "location": "RIGHT_ARM",
+      "slots": [4, 5]
     }
   ],
   "criticalSlots": {

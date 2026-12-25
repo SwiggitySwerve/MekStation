@@ -1,4 +1,5 @@
 import { formatUnitReference } from '@/types/unit/UnitIndex';
+import { composeUnitName } from '@/utils/unit/composeUnitName';
 
 import {
   CIVILIAN_MARKET_DESIGNS,
@@ -16,8 +17,8 @@ import {
  * Its general lists are well known designs, the Clan ones only for a Clan
  * company.
  * An employer or salvage roll for a faction with a unit table of its own draws
- * from that table instead (`factionUnitTables`), and every design a table names
- * has a row here. `baseCost` is what `calculateUnitCost` gives, written down
+ * from the designs of that table which have a row here (`factionUnitTables`).
+ * `baseCost` is what `calculateUnitCost` gives, written down
  * because a campaign day cannot load unit files; a test compares every row.
  */
 export interface IUnitMarketDesign {
@@ -65,8 +66,7 @@ const design = (
   unitType: 'BattleMech',
   techBase: clan ? 'CLAN' : 'INNER_SPHERE',
   tonnage,
-  // The unit files say "Unknown" for the first version of a Clan design.
-  name: variant === 'Unknown' ? chassis : `${chassis} ${variant}`,
+  name: composeUnitName(chassis, variant),
   variant: variant === 'Unknown' ? 'Standard' : variant,
   year,
   baseCost,
@@ -84,7 +84,7 @@ const vehicle = (
   id: formatUnitReference(id, 'vehicles'),
   unitType: 'Vehicle',
   techBase: clan ? 'CLAN' : 'INNER_SPHERE',
-  name: model ? `${chassis} ${model}` : chassis,
+  name: composeUnitName(chassis, model),
   variant: model || 'Standard',
   year,
   baseCost,

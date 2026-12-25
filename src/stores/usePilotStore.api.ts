@@ -223,9 +223,8 @@ interface IPilotChange {
 }
 
 /**
- * Send a change to one pilot and show the pilot the server returns. Null, with
- * the error set, when the server did not confirm the change; never because
- * something failed after it did.
+ * Send a change to one pilot and show the pilot the server returns. Throws
+ * only when there is no answer; never because something failed after it.
  *
  * Nothing says in which order the server handled two requests that were out
  * together. So when anything touched the pilot in the vault while this one was
@@ -234,23 +233,18 @@ interface IPilotChange {
  * A change made before any list was loaded asks for the list without waiting:
  * until it arrives `vaultLoaded` says the vault is not complete.
  */
-export async function changePilot(
+async function sendPilotChange(
   { id, path, init, removes = false }: IPilotChange,
-  errorFallback: string,
   set: PilotSetFn,
   get: PilotGetFn,
-): Promise<PilotChangeResponse | null> {
-  set({ error: null });
+): Promise<PilotChangeResponse> {
   const before = id === undefined ? undefined : findPilot(get, id);
   const read = startRead();
   try {
     const response = await fetch(path, init);
     const answer = (await response.json()) as PilotChangeResponse;
     const changedId = id ?? answer.id;
-    if (!answer.success || !changedId) {
-      set({ error: answer.error || errorFallback });
-      return null;
-    }
+    if (!answer.success || !changedId) return answer;
     const held = findPilot(get, changedId);
     const { pilot } = answer;
     const overtaken = held !== before;
@@ -263,13 +257,52 @@ export async function changePilot(
     }
     if (!get().vaultLoaded && !listLoading()) void get().loadPilots();
     return answer;
-  } catch (error) {
-    set({ error: error instanceof Error ? error.message : errorFallback });
-    return null;
   } finally {
     readsInFlight.delete(read);
   }
 }
+
+/**
+ * `sendPilotChange` for the store's own actions: null, with the store's error
+ * set, when the server did not confirm the change.
+ */
+export async function changePilot(
+  change: IPilotChange,
+  errorFallback: string,
+  set: PilotSetFn,
+  get: PilotGetFn,
+): Promise<PilotChangeResponse | null> {
+  set({ error: null });
+  try {
+    const answer = await sendPilotChange(change, set, get);
+    if (answer.success && (change.id ?? answer.id)) return answer;
+    set({ error: answer.error || errorFallback });
+  } catch (error) {
+    set({ error: error instanceof Error ? error.message : errorFallback });
+  }
+  return null;
+}
+
+/**
+ * Have the server take a price from a pilot's experience. The caller tells a
+ * refusal and a lost answer (it throws) itself; the store's error is not set.
+ */
+export const payFromPilotLogic = (
+  id: string,
+  route: string,
+  request: object,
+  set: PilotSetFn,
+  get: PilotGetFn,
+): Promise<PilotChangeResponse> =>
+  sendPilotChange(
+    {
+      id,
+      path: `${pilotPath(id)}/${route}`,
+      init: jsonRequest('POST', request),
+    },
+    set,
+    get,
+  );
 
 const pilotPath = (id: string): string => `/api/pilots/${id}`;
 

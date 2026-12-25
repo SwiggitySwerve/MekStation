@@ -174,12 +174,12 @@ describe('C-5 shared 20+ damage helper', () => {
 
   it('uses 30 as the threshold for a dual cockpit with a dedicated pilot', () => {
     const unit = createUnit('u', GameSide.Player, { q: 0, r: 0 });
-    const dual = { dualCockpitDedicatedPilot: true } as const;
+    const dual = { crewType: 'DUAL' } as const;
     expect(
-      checkPhaseDamagePSR({ ...unit, damageThisPhase: 29 }, dual),
+      checkPhaseDamagePSR({ ...unit, ...dual, damageThisPhase: 29 }),
     ).toBeNull();
     expect(
-      checkPhaseDamagePSR({ ...unit, damageThisPhase: 30 }, dual),
+      checkPhaseDamagePSR({ ...unit, ...dual, damageThisPhase: 30 }),
     ).not.toBeNull();
     expect(
       checkPhaseDamagePSR({ ...unit, damageThisPhase: 20 }),

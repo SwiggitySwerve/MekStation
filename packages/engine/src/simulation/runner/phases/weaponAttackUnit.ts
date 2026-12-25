@@ -19,6 +19,7 @@ import { turretTurnPayload } from '@/utils/gameplay/gameSessionVehiclePivot';
 import { applyFacingChanged } from '@/utils/gameplay/gameState/actionLocking';
 import { isSmallUnit } from '@/utils/gameplay/infantry/identity';
 import { sensorsDestroyedReason } from '@/utils/gameplay/sensorDamage';
+import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 import {
   canClearTurretJam,
   turretJamClearedEvent,
@@ -217,7 +218,7 @@ export function declareWeaponAttacksForUnit(options: {
   const declaredWeaponIds = attackEvent.payload.weapons;
   const hydratedWeapons = options.weaponsByUnit?.get(options.unitId);
   const weaponLookup = buildWeaponLookup(unit, hydratedWeapons);
-  const primaryTargetId = selectPrimaryWeaponAttackTargetId(
+  const primary = selectPrimaryWeaponAttackTargetId(
     plannedState,
     options.unitId,
     legalDeclaredTargetIdsForPrimarySelection({
@@ -233,6 +234,17 @@ export function declareWeaponAttacksForUnit(options: {
     }),
   );
 
+  const firedTargetIds = [
+    ...new Set([
+      ...(primary ? [primary] : []),
+      ...declaredWeaponIds.map(
+        (id) =>
+          attackEvent.payload.weaponTargets?.[id] ??
+          attackEvent.payload.targetId,
+      ),
+    ]),
+  ];
+
   const shots: IDeclaredWeaponShot[] = [];
   const seenDeclaredWeaponIds = new Set<string>();
   for (const weaponId of declaredWeaponIds) {
@@ -243,7 +255,7 @@ export function declareWeaponAttacksForUnit(options: {
       unitId: options.unitId,
       weaponId,
       attackEvent,
-      primaryTargetId,
+      firedTargetIds,
       hydratedWeapons,
       weaponLookup,
       seenDeclaredWeaponIds,
@@ -275,8 +287,7 @@ function antiMekOrder(
   return chooseAntiMekOrder({
     unit,
     enemies: units.filter(
-      (enemy) =>
-        enemy.side !== unit.side && !enemy.destroyed && !enemy.hasRetreated,
+      (enemy) => enemy.side !== unit.side && getUnitOperability(enemy).onField,
     ),
     attack,
     weapons: options.weaponsByUnit?.get(unit.id) ?? [],

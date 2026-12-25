@@ -1,3 +1,5 @@
+import type { MechCrewRole } from '@/types/pilot/MechCrewType';
+
 import { itemAt } from '@/utils/indexed';
 
 import type { D6Roller } from '../diceTypes';
@@ -7,6 +9,7 @@ import type {
   PilotDamageSource,
 } from './types';
 
+import { crewRoster, type CrewRoster, withCrewSeats } from '../crewSeats';
 import { roll2d6 } from '../hitLocation';
 import { hasSPA } from '../spaModifiers';
 import {
@@ -26,6 +29,8 @@ interface IPilotConsciousnessEdgeOptions {
   readonly unitId?: string;
   /** `false` for a pilot who is out already: no roll is made. */
   readonly pilotConscious?: boolean;
+  /** A crew of several: each one awake rolls. Empty for a lone pilot. */
+  readonly crew?: CrewRoster;
 }
 
 interface IPilotConsciousnessCheckResult {
@@ -33,6 +38,7 @@ interface IPilotConsciousnessCheckResult {
   readonly consciousnessRoll?: ReturnType<typeof roll2d6>;
   readonly consciousnessTarget?: number;
   readonly conscious?: boolean;
+  readonly knockedOutRoles?: readonly MechCrewRole[];
   readonly edgeReroll?: boolean;
   readonly edgeSuperseded?: boolean;
   readonly edgeTrigger?: PilotKoEdgeTrigger;
@@ -84,6 +90,19 @@ export function resolvePilotConsciousnessCheck(
   pilotToughness = 0,
   edgeOptions: IPilotConsciousnessEdgeOptions = {},
 ): IPilotConsciousnessCheckResult {
+  const { crew, ...ofOne } = edgeOptions;
+  if (crew?.length) {
+    return rollEachSeat(crew, ofOne, (options) =>
+      resolvePilotConsciousnessCheck(
+        totalWounds,
+        woundsInflicted,
+        pilotAbilities,
+        roller,
+        pilotToughness,
+        options,
+      ),
+    );
+  }
   // TWGameManager.java:19141-19152: only an active crew member rolls, and one
   // with an artificial pain shunt never does.
   const consciousnessCheckRequired =
@@ -113,6 +132,38 @@ export function resolvePilotConsciousnessCheck(
     if (!result.conscious) break;
   }
   return result;
+}
+
+/** One check for each crew member awake, in seat order (TWGameManager.java:19012). */
+function rollEachSeat(
+  crew: CrewRoster,
+  options: IPilotConsciousnessEdgeOptions,
+  check: (
+    options: IPilotConsciousnessEdgeOptions,
+  ) => IPilotConsciousnessCheckResult,
+): IPilotConsciousnessCheckResult {
+  let result: IPilotConsciousnessCheckResult = {
+    consciousnessCheckRequired: false,
+  };
+  const awake = crew.filter(({ status }) => status === 'active');
+  const knockedOutRoles: MechCrewRole[] = [];
+  for (const { role } of awake) {
+    const roll = check({
+      ...options,
+      pilotConscious: true,
+      edgePointsRemaining:
+        result.edgePointsRemaining ?? options.edgePointsRemaining,
+    });
+    if (roll.conscious === false) knockedOutRoles.push(role);
+    result = { ...result, ...roll };
+  }
+  return result.consciousnessCheckRequired
+    ? {
+        ...result,
+        conscious: knockedOutRoles.length < awake.length,
+        knockedOutRoles,
+      }
+    : result;
 }
 
 function rollConsciousnessForHit(
@@ -221,6 +272,7 @@ export function applyPilotDamage(
       turn: state.turn,
       unitId: state.unitId,
       pilotConscious: state.pilotConscious,
+      crew: crewRoster(state),
     },
   );
   let newPilotConscious = state.pilotConscious;
@@ -240,7 +292,7 @@ export function applyPilotDamage(
   }
 
   const newState: IUnitDamageState = {
-    ...state,
+    ...withCrewSeats(state, consciousnessCheck.knockedOutRoles, 'unconscious'),
     pilotWounds: newPilotWounds,
     pilotConscious: newPilotConscious,
     edgePointsRemaining:
@@ -259,6 +311,7 @@ export function applyPilotDamage(
       consciousnessRoll: consciousnessCheck.consciousnessRoll,
       consciousnessTarget: consciousnessCheck.consciousnessTarget,
       conscious: consciousnessCheck.conscious,
+      knockedOutRoles: consciousnessCheck.knockedOutRoles,
       edgeReroll: consciousnessCheck.edgeReroll,
       edgeSuperseded: consciousnessCheck.edgeSuperseded,
       edgeTrigger: consciousnessCheck.edgeTrigger,

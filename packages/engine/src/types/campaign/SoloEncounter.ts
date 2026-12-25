@@ -12,6 +12,7 @@ import {
   battleTurnLimitSchema,
 } from '@/types/gameplay/BattleLimits';
 import { minefieldSettingSchema } from '@/utils/gameplay/minefields/minefieldSetting';
+import { encounterMissionSchema } from '@/utils/gameplay/objectives/missionCondition';
 
 import { soloHeadSchema, soloRequestIdSchema } from './SoloCampaign';
 
@@ -69,17 +70,19 @@ export const soloBattleSettingsSchema = z.object({
             VictoryConditionType.Cripple,
             VictoryConditionType.Retreat,
             VictoryConditionType.TurnLimit,
+            VictoryConditionType.Mission,
           ],
           { error: 'Unsupported solo victory condition' },
         ),
         turnLimit: battleTurnLimitSchema(1).optional(),
         threshold: z.number().int().min(1).max(100).optional(),
+        mission: encounterMissionSchema.optional(),
       }),
     )
     .min(1)
     .refine(
       (conditions) =>
         new Set(conditions.map((item) => item.type)).size === conditions.length,
-      'Duplicate elimination, cripple, retreat or turn limit condition',
+      'Duplicate elimination, cripple, retreat, turn limit or mission condition',
     ),
 });

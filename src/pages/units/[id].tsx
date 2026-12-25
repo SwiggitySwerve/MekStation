@@ -14,6 +14,7 @@ import {
   WeightClassBadge,
 } from '@/components/ui';
 import { SavedDesignEligibility } from '@/components/units/SavedDesignEligibility';
+import { ShareDesignLink } from '@/components/units/ShareDesignLink';
 import { UnitDesignDownloads } from '@/components/units/UnitDesignDownloads';
 import {
   useRestoreVersion,
@@ -181,6 +182,7 @@ function SavedUnitDetail({ id }: { readonly id: string }): React.ReactElement {
             {!isOldVersion && (
               <>
                 <UnitDesignDownloads unit={unit} />
+                <ShareDesignLink unit={unit} />
                 <OpenDesignButton
                   source="custom"
                   id={shown.id}

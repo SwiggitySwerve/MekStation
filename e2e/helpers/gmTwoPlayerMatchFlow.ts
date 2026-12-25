@@ -241,13 +241,13 @@ export function tapErrorFrames(page: Page): {
   /** Terminal match Close observed, after any preceding Error on this socket. */
   readonly matchClosed: boolean;
   /** Check a fatal refusal after both sockets received their terminal Close. */
-  readonly expectPrivateErrorBeforeClose: (
+  /** This player alone was told of the failure, and the battle is still open. */
+  readonly expectPrivateError: (
     code: string,
     other: {
       readonly frames: readonly unknown[];
       readonly matchClosed: boolean;
     },
-    timeout?: number,
   ) => Promise<void>;
   readonly install: () => Promise<void>;
   /** Drop the socket and hold the client's next handshake until work finishes. */
@@ -295,16 +295,13 @@ export function tapErrorFrames(page: Page): {
     get matchClosed() {
       return matchClosed;
     },
-    expectPrivateErrorBeforeClose: async (code, other, timeout = 25_000) => {
-      // Close follows refusal delivery on each socket. Waiting for both
-      // bounds the peer's empty Error list without a guessed settle delay.
-      await expect
-        .poll(() => matchClosed && other.matchClosed, { timeout })
-        .toBe(true);
+    expectPrivateError: async (code, other) => {
+      await expect.poll(() => frames.length, { timeout: 25_000 }).toBe(1);
       expect(frames).toEqual([
         expect.objectContaining({ code, intentId: expect.any(String) }),
       ]);
       expect(other.frames).toEqual([]);
+      expect([matchClosed, other.matchClosed]).toEqual([false, false]);
     },
     inject: (frame: unknown) => {
       if (!serverHandle) {

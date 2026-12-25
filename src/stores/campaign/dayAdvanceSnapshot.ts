@@ -73,6 +73,8 @@ export interface IDayAdvanceSnapshot {
   appliedVaultPilots: IPilot[];
   /** The missions the day wrote to the missions store (none for a jump). */
   appliedMissions: ReadonlyMap<string, IMission> | undefined;
+  /** The forces the days wrote to the forces store, when they changed any. */
+  appliedForces?: ICampaign['forces'];
 }
 
 /**
@@ -117,6 +119,8 @@ export function recordPipelineWrites(
   dayMissions: ReadonlyMap<string, IMission>,
 ): void {
   snapshot.appliedRosterPilots = useCampaignRosterStore.getState().pilots;
+  // A vehicle's crew who left during the days are off their units.
+  snapshot.appliedRosterUnits = useCampaignRosterStore.getState().units;
   snapshot.appliedVaultPilots = usePilotStore.getState().pilots;
   snapshot.appliedMissions = dayMissions;
 }
@@ -188,6 +192,11 @@ export function rollbackDayAdvance(
   attempt(() => restoreRoster(snapshot));
   attempt(() => restoreVault(snapshot));
   attempt(() => restoreMissions(get, snapshot));
+  attempt(() => {
+    const forcesStore = get().forcesStore;
+    if (forcesStore?.getState().forces === snapshot.appliedForces)
+      forcesStore?.setState({ forces: new Map(snapshot.campaign.forces) });
+  });
   attempt(() =>
     persistCampaignRecord(
       get().campaign ?? snapshot.campaign,

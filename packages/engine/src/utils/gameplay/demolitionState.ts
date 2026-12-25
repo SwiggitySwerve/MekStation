@@ -5,13 +5,15 @@
 import type {
   IDemolitionCharge,
   IGameState,
+  ITerrainChangedPayload,
   IUnitGameState,
   UnitOrder,
 } from '@/types/gameplay';
 
-import { GamePhase } from '@/types/gameplay';
+import { GamePhase, TerrainType } from '@/types/gameplay';
 
 import { hexEquals } from './hexMath';
+import { terrainFeaturesFromString } from './terrainEncoding';
 
 /** Further turns add nothing (LayExplosivesAttackAction.java:57). */
 export const DEMOLITION_TURNS = 6;
@@ -47,12 +49,34 @@ function damagePerTurn({ combatState }: IUnitGameState): number {
   return Math.round(DAMAGE_PER_TROOPER * troopers);
 }
 
+function damageAfter(unit: IUnitGameState, turns: number): number {
+  return damagePerTurn(unit) * Math.min(turns, DEMOLITION_TURNS);
+}
+
 /** What the charge a unit works on would do if it were set now. */
 export function chargeDamage(unit: IUnitGameState): number {
-  return (
-    damagePerTurn(unit) *
-    Math.min(unit.layingCharges?.turns ?? 0, DEMOLITION_TURNS)
-  );
+  return damageAfter(unit, unit.layingCharges?.turns ?? 0);
+}
+
+/**
+ * The charges once the weapon phase is over. One ordered set in it is as large
+ * as the troopers left after its fire make it, and there is none without them
+ * (TWGameManager.java:16850-16880, 29705-29708).
+ */
+export function chargesAfterFire(
+  { demolitionCharges }: IGameState,
+  units: IGameState['units'],
+): Pick<IGameState, 'demolitionCharges'> {
+  if (!demolitionCharges?.some(({ setBy }) => setBy)) return {};
+  return {
+    demolitionCharges: demolitionCharges.flatMap(({ setBy, ...charge }) => {
+      if (!setBy) return [charge];
+      const unit = units[setBy.unitId];
+      const damage =
+        unit && !unit.destroyed ? damageAfter(unit, setBy.turns) : 0;
+      return damage > 0 ? [{ ...charge, damage }] : [];
+    }),
+  };
 }
 
 /** A unit at work on a charge neither moves nor fights (Infantry.java:460). */
@@ -101,7 +125,15 @@ export function stateAfterDemolitionOrder(
         units: withWork(undefined),
         demolitionCharges: [
           ...charges,
-          { hex: unit.position, side: unit.side, damage: chargeDamage(unit) },
+          {
+            hex: unit.position,
+            side: unit.side,
+            damage: chargeDamage(unit),
+            ...(state.phase === GamePhase.WeaponAttack &&
+              unit.layingCharges && {
+                setBy: { unitId, turns: unit.layingCharges.turns },
+              }),
+          },
         ],
       };
     case 'detonate-charges':
@@ -128,6 +160,47 @@ export function advanceDemolition(unit: IUnitGameState): IUnitGameState {
     layingCharges: hexEquals(work.hex, unit.position)
       ? { ...work, turns: work.turns + 1 }
       : undefined,
+  };
+}
+
+/**
+ * The battle once a hex's terrain is replaced: with the building gone, whoever
+ * worked on a charge in it is free again and the charges set there are lost
+ * (TWGameManager.java:16451-16468).
+ */
+export function withoutLostDemolition(
+  state: IGameState,
+  { hex, terrain }: Pick<ITerrainChangedPayload, 'hex' | 'terrain'>,
+): IGameState {
+  const here = (at: IDemolitionCharge['hex'] | undefined) =>
+    at !== undefined && hexEquals(at, hex);
+  const workers = Object.values(state.units).filter((unit) =>
+    here(unit.layingCharges?.hex),
+  );
+  const lost = (state.demolitionCharges ?? []).some((charge) =>
+    here(charge.hex),
+  );
+  if (
+    (workers.length === 0 && !lost) ||
+    terrainFeaturesFromString(terrain).some(
+      ({ type }) => type === TerrainType.Building,
+    )
+  ) {
+    return state;
+  }
+  return {
+    ...state,
+    units: {
+      ...state.units,
+      ...Object.fromEntries(
+        workers.map((unit) => [unit.id, { ...unit, layingCharges: undefined }]),
+      ),
+    },
+    ...(lost && {
+      demolitionCharges: state.demolitionCharges?.filter(
+        (charge) => !here(charge.hex),
+      ),
+    }),
   };
 }
 

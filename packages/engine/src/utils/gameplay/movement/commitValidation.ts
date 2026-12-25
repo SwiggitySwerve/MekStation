@@ -42,6 +42,7 @@ import { clearingJamMoveRefusal } from './jamClearingMove';
 import { lateralShiftUnitContextForUnit } from './lateralShift';
 import { moveGears } from './mixedMove';
 import { validateMixedMovement } from './mixedMoveValidation';
+import { validateProneTurn } from './proneTurn';
 import { projectMovementRangeHexForDestination } from './reachableDestination';
 import { resolveRuntimeMovementCapability } from './runtimeCapability';
 import { sprintBlockedReason } from './sprint';
@@ -61,6 +62,8 @@ export interface ICommittedMovementValidationInput {
   /** Path indexes entered backwards, for a move that mixes the two. */
   readonly backwardHexes?: readonly number[];
   readonly standUpMode?: StandUpMode;
+  /** A prone unit turns in its hex and does not get up (`proneTurn.ts`). */
+  readonly stayProne?: boolean;
   /**
    * True when the unit already completed a standalone successful stand-up
    * (`UnitStood`) in the current Movement phase and has not yet consumed it.
@@ -106,6 +109,7 @@ export function validateCommittedMovement(
   input: ICommittedMovementValidationInput,
 ): CommittedMovementValidationResult {
   const from = input.unit.position;
+  if (input.stayProne) return validateProneTurn(input);
   if (input.backwardHexes?.length) return validateGearedMovement(input);
   if (input.backward && !hexEquals(from, input.to)) {
     const capability = input.capability
@@ -163,6 +167,7 @@ export function validateCommittedMovement(
     const details = sprintBlockedReason(
       context.movementCapability,
       input.optionalRules,
+      context.stoodEarlierInPhase,
     );
     if (details) return { valid: false, reason: 'InvalidDestination', details };
   }

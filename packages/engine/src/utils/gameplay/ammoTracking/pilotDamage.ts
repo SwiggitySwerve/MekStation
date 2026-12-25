@@ -60,3 +60,18 @@ export function resolveBattleMechAmmoExplosionPilotDamage(
 
   return Math.max(0, damage);
 }
+
+/**
+ * Pilot hits from a gun that explodes inside an aircraft: one, none with Iron
+ * Man, Pain Resistance or an artificial pain shunt (MegaMek 48fcb2f64
+ * TWGameManager.java:24640-24662).
+ */
+export function resolveAircraftExplosionPilotDamage(
+  pilotAbilities: readonly string[] = [],
+): number {
+  return hasSPA(pilotAbilities, 'artificial_pain_shunt') ||
+    hasSourceBackedPainResistance(pilotAbilities) ||
+    hasSourceBackedIronMan(pilotAbilities)
+    ? 0
+    : 1;
+}

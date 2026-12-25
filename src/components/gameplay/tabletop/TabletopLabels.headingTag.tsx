@@ -9,7 +9,9 @@
  */
 import React from 'react';
 
-import { GameSide } from '@/types/gameplay';
+import type { GameSide } from '@/types/gameplay';
+
+import { sideColor } from '../sideLook';
 
 export interface ITabletopHeadingTagProps {
   /** Well diameter in CSS px; the arrow spans at least 10×10 at 14. */
@@ -24,9 +26,11 @@ export const TABLETOP_ARROW_FILL = '#fffbe8';
 export const TABLETOP_WELL_FILL = '#05090c';
 
 export function tabletopSideColor(side: GameSide): string {
-  return side === GameSide.Player
-    ? 'var(--tactical-allied, #6fd6ea)'
-    : 'var(--tactical-opposing, #ff8f7d)';
+  return sideColor(
+    side,
+    'var(--tactical-allied, #6fd6ea)',
+    'var(--tactical-opposing, #ff8f7d)',
+  );
 }
 
 /**

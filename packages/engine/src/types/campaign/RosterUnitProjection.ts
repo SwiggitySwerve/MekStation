@@ -92,6 +92,11 @@ export interface IRosterUnitProjection {
   /** Assigned pilot id, if any. */
   readonly pilotId?: string;
   /**
+   * A vehicle's gunners and other crew besides the driver in `pilotId`
+   * (`personnel/pilotSeats.ts`). Absent when nobody else is aboard.
+   */
+  readonly crewIds?: readonly string[];
+  /**
    * Chassis variant string (e.g., `"AS7-D"`, `"WHM-6R"`). Cached at
    * roster-add time so the dashboard can render the variant tag without
    * touching the unit-entity vault on every render.

@@ -1,6 +1,6 @@
 import type { IHexCoordinate } from '@/types/gameplay';
 
-import type { IC3Network, IC3NetworkState } from './types';
+import type { IC3Network, IC3NetworkState, IC3NetworkUnit } from './types';
 
 /**
  * Create an empty C3 network state.
@@ -45,6 +45,30 @@ export function getUnitNetwork(
       n.members.some((m) => m.entityId === entityId),
     ) ?? null
   );
+}
+
+/**
+ * The member this one links up to: the one it names, else, in a lance, the
+ * only master. A master or a peer network's member links up to nobody.
+ */
+export function c3MasterOf(
+  network: IC3Network,
+  member: IC3NetworkUnit,
+): IC3NetworkUnit | undefined {
+  if (network.type !== 'master-slave') return undefined;
+  return member.masterId !== undefined
+    ? network.members.find((m) => m.entityId === member.masterId)
+    : member.role === 'slave'
+      ? network.members.find((m) => m.role === 'master')
+      : undefined;
+}
+
+/** The unit heading the company, or undefined if the network is not one. */
+export function c3CompanyHead(network: IC3Network): string | undefined {
+  if (!network.members.some((m) => m.masterId !== undefined)) return undefined;
+  return network.members.find(
+    (m) => m.role === 'master' && m.masterId === undefined,
+  )?.entityId;
 }
 
 /**

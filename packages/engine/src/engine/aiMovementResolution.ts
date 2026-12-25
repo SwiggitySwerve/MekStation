@@ -10,6 +10,8 @@ import { getHeatMovementPenalty } from '@/constants/heat';
 import { shouldClearRotaryJams } from '@/simulation/ai/AIUnitOrders';
 import { GameEventType } from '@/types/gameplay/GameSessionInterfaces';
 import { MovementType } from '@/types/gameplay/HexGridInterfaces';
+import { flyAircraft } from '@/utils/gameplay/aerospace/flightAction';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
 import { diceRollerFromD6 } from '@/utils/gameplay/diceTypes';
 import { createGoProneMovementDeclaredEvent } from '@/utils/gameplay/gameEvents';
 import {
@@ -29,13 +31,18 @@ import { createD6Roller } from '@/utils/gameplay/gameSessionPSRResolution';
 import { hexEquals } from '@/utils/gameplay/hexMath';
 import { hexesEnteredAlongPath } from '@/utils/gameplay/movement/eventPath';
 import { getHullDownExitCost } from '@/utils/gameplay/movement/hullDownExit';
-import { standInPlaceAfterFall } from '@/utils/gameplay/movement/movingOnAfterFall';
+import { mayStandAfterFall } from '@/utils/gameplay/movement/movingOnAfterFall';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
+import {
+  inPlaceStandUpPlan,
+  standInPlaceOrder,
+} from '@/utils/gameplay/movement/standInPlace';
 import { getStandingCost } from '@/utils/gameplay/movement/validation';
 import { appendMovementBoosterChecks } from '@/utils/gameplay/movementBoosterCheck';
 import { giveUnitOrder } from '@/utils/gameplay/unitOrders';
 import { entryAt } from '@/utils/indexed';
 
+import { chooseAIFlight } from './aiFlight';
 import {
   chooseAIMovement,
   declaredAIMovementPath,
@@ -44,11 +51,8 @@ import {
   type IAIMovementTurn,
 } from './aiMovementPlanning';
 import { chooseAIShakeOffOrder, executeAIShakeOff } from './aiShakeOffSwarm';
-import {
-  canAttemptAIStandUp,
-  inPlaceStandUpPlan,
-  standUpHeat,
-} from './aiStandUp';
+import { canAttemptAIStandUp } from './aiStandUp';
+import { lockMovementOrFlyOn } from './InteractiveSession.actions.flight';
 import {
   diceRollerForResolvers,
   missingDiceRoller,
@@ -68,7 +72,12 @@ function executeProneAIMovement(
   const { grid, unitId, unit, capability, moveEvent, d6Roller } = input;
   let session = input.session;
 
-  if (!canAttemptAIStandUp(session, unitId, unit, capability)) {
+  // After a fall the MP left may only pay for a turn, which the computer
+  // does not give: it ends the move.
+  if (
+    !canAttemptAIStandUp(session, unitId, unit, capability) ||
+    (unit.movingOnAfterFall && !mayStandAfterFall(unit, capability))
+  ) {
     return lockMovement(session, unitId);
   }
 
@@ -82,36 +91,31 @@ function executeProneAIMovement(
     mpUsed: number,
     standUpSucceeded: boolean,
   ): IGameSession => {
-    const recorded = standInPlaceAfterFall(unit, capability.walkMP, {
-      movementType,
-      mpUsed,
-    });
-    return lockMovementUnlessMovingOn(
-      declareMovement(
-        attempted,
-        unitId,
-        unit.position,
-        unit.position,
-        unit.facing,
-        recorded.movementType,
-        recorded.mpUsed,
-        standUpHeat(
-          standUpSucceeded || unit.movingOnAfterFall
-            ? recorded.movementType
-            : MovementType.Walk,
-          capability,
-        ),
-        [unit.position],
-        {
-          standUpAttempt: true,
-          standUpSucceeded,
-          standUpMode: 'normal',
-          hexesMoved: 0,
-          ...reserveOptions,
-        },
-      ),
-      unitId,
+    const order = standInPlaceOrder(
+      unit,
       capability,
+      { movementType, mpUsed },
+      standUpSucceeded,
+    );
+    const declared = declareMovement(
+      attempted,
+      unitId,
+      unit.position,
+      unit.position,
+      unit.facing,
+      order.movementType,
+      order.mpUsed,
+      order.heatGenerated,
+      [unit.position],
+      order.options,
+    );
+    // The computer only goes on to stand: with too little MP for that, its
+    // move ends here.
+    const after = entryAt(declared.currentState.units, unitId);
+    return lockMovementUnlessMovingOn(
+      declared,
+      unitId,
+      mayStandAfterFall(after, capability) ? capability : null,
     );
   };
 
@@ -291,6 +295,15 @@ export function executeAuthoritativeAIMovement(
   input: IExecuteAuthoritativeAIMovementInput,
 ): IGameSession {
   const { grid, unitId, unit, capability } = input;
+  if (isInFlight(unit)) {
+    const orders = chooseAIFlight(input.session, unitId, grid);
+    const flown = orders && flyAircraft(input.session, unitId, orders, grid);
+    return lockMovementOrFlyOn(
+      flown?.ok ? flown.log : input.session,
+      unitId,
+      grid,
+    );
+  }
   if (shouldClearRotaryJams(unit, input.weaponsByUnit.get(unitId) ?? [])) {
     const cleared = giveUnitOrder(input.session, unitId, 'clear-jam');
     // The unit still moves, at a walk at most.
@@ -306,8 +319,11 @@ export function executeAuthoritativeAIMovement(
     }
   }
   // After a fall the computer only tries to stand, through the same choice.
-  if (unit.movingOnAfterFall && unit.prone) {
-    return executeProneAIMovement({ ...input, moveEvent: null });
+  // A vehicle that may move on after a sideslip ends its move there.
+  if (unit.movingOnAfterFall) {
+    return unit.prone
+      ? executeProneAIMovement({ ...input, moveEvent: null })
+      : lockMovement(input.session, unitId);
   }
   const moveEvent = chooseAIMovement(input);
   let session = input.session;

@@ -227,8 +227,8 @@ describe('InteractiveSession.applyPhysicalAttack', () => {
     session.applyPhysicalAttack(
       'unit-player',
       'unit-opponent',
-      'punch',
-      'rightArm',
+      'kick',
+      'rightLeg',
     );
     expect(session.getState().activationIndex).toBe(activationIndex + 1);
     const declarations = session

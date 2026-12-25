@@ -14,9 +14,8 @@ import {
 } from '@/api-routes/routeHelpers';
 import { authenticateRequest } from '@/lib/multiplayer/server/auth';
 import { getCampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
-import { getDefaultPlayerStore } from '@/lib/multiplayer/server/InMemoryPlayerStore';
+import { namesOfPlayers } from '@/lib/multiplayer/server/playerNames';
 import { listActiveCampaignSessionParticipants } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
-import { getLocalSeatCredentialService } from '@/services/vault/LocalSeatCredentialService';
 
 export default async function handler(
   req: NextApiRequest,
@@ -41,28 +40,16 @@ export default async function handler(
     return;
   }
 
-  const names = new Map(
-    getLocalSeatCredentialService()
-      .listSeats()
-      .map((seat) => [seat.playerId, seat.label]),
+  const members = listActiveCampaignSessionParticipants(entry.campaignId, id);
+  const names = await namesOfPlayers(
+    members.map(({ participantId }) => participantId),
   );
-  const players = getDefaultPlayerStore();
-  // A profile made without a sign-in carries the player's id as its name.
-  const signedInName = async (playerId: string): Promise<string | null> => {
-    const name = (await players.getProfile(playerId))?.displayName;
-    return name && name !== playerId ? name : null;
-  };
-  const participants = await Promise.all(
-    listActiveCampaignSessionParticipants(entry.campaignId, id).map(
-      async ({ participantId, seat }) => ({
-        participantId,
-        isGameMaster: seat === 'gm',
-        displayName:
-          names.get(participantId) ?? (await signedInName(participantId)),
-        connected: entry.syncSession.isParticipantAttached(participantId),
-      }),
-    ),
-  );
+  const participants = members.map(({ participantId, seat }) => ({
+    participantId,
+    isGameMaster: seat === 'gm',
+    displayName: names.get(participantId) ?? null,
+    connected: entry.syncSession.isParticipantAttached(participantId),
+  }));
   res.setHeader('Cache-Control', 'private, no-store');
   res.status(200).json({ campaignId: entry.campaignId, participants });
 }

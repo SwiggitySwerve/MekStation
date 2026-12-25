@@ -24,7 +24,18 @@ Pinned MegaMek (`config/reference-policy/derivation.json` `goalPins.megamek`):
   modifier. The selected origin and destination determine intervening terrain
   and [damageable cover](damageableCover.RULES.md). An explicit aim point
   away from the unit stays a single hex. See `LosEffects.java:497–520,560–576,624–628`.
-- **Endpoint height.** Add 4 levels for a grounded aerodyne or 9 for a
+- **Unit height.** The line runs between the tops of the two units: the hex
+  level, the level the unit is held at and its height
+  (`LosEffects.java:740-748`, `Entity.java:3320`). A standing 'Mech is 1 high,
+  a superheavy one 2; a prone 'Mech, a vehicle, a trooper and a ProtoMech are 0. Hovercraft, boats and flyers stay on or over water, everything else
+  stands on its bottom. `unitSightLevel` in
+  [stacking.ts](movement/stacking.ts) answers this for both rules. The
+  context looks it up by `attackerId` and `targetId`; an endpoint without
+  an id counts as a standing 'Mech.
+- **Water surface.** No line joins a submerged unit and one above the water.
+  A hovercraft on the water is above it, a boat is not (TW p. 102,
+  `LosEffects.java:1226`).
+- **DropShip height.** Add 4 levels for a grounded aerodyne or 9 for a
   grounded spheroid to the elevation of the endpoint hex being traced.
   A ship between other units uses the structure rule below. See
   `Dropship.java:538–546` and `LosEffects.java:1536–1548`.

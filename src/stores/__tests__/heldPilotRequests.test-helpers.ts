@@ -6,7 +6,7 @@
  * and, separately, when its response reaches the client. No sleeps.
  */
 
-import type { NextApiRequest, NextApiResponse } from 'next';
+import type { NextApiHandler, NextApiRequest, NextApiResponse } from 'next';
 
 import { createMocks, type RequestMethod } from 'node-mocks-http';
 
@@ -15,6 +15,7 @@ import type { IPilot } from '@/types/pilot';
 import pilotByIdHandler from '@/pages/api/pilots/[id]';
 import improveGunneryHandler from '@/pages/api/pilots/[id]/improve-gunnery';
 import improvePilotingHandler from '@/pages/api/pilots/[id]/improve-piloting';
+import learnTradeHandler from '@/pages/api/pilots/[id]/learn-trade';
 import purchaseAbilityHandler from '@/pages/api/pilots/[id]/purchase-ability';
 import trainLeadershipHandler from '@/pages/api/pilots/[id]/train-leadership';
 import campaignRosterHandler from '@/pages/api/pilots/campaign-roster';
@@ -22,6 +23,14 @@ import pilotsHandler from '@/pages/api/pilots/index';
 import { getPilotRepository } from '@/services/pilots';
 import { usePilotStore } from '@/stores/usePilotStore';
 import { PilotType } from '@/types/pilot/PilotInterfaces';
+
+const ACTIONS: Readonly<Record<string, NextApiHandler | undefined>> = {
+  'improve-gunnery': improveGunneryHandler,
+  'improve-piloting': improvePilotingHandler,
+  'learn-trade': learnTradeHandler,
+  'purchase-ability': purchaseAbilityHandler,
+  'train-leadership': trainLeadershipHandler,
+};
 
 export function createVaultPilot(name: string): string {
   const result = getPilotRepository().create({
@@ -81,13 +90,6 @@ export interface HeldRequest {
   done: boolean;
 }
 
-const ACTION_HANDLERS: Record<string, PilotHandler> = {
-  'improve-gunnery': improveGunneryHandler,
-  'improve-piloting': improvePilotingHandler,
-  'purchase-ability': purchaseAbilityHandler,
-  'train-leadership': trainLeadershipHandler,
-};
-
 function routePilotRequest(request: HeldRequest): Promise<Response> {
   if (request.path === '/api/pilots') {
     return callPilotHandler(pilotsHandler, request.method, {}, request.body);
@@ -103,7 +105,7 @@ function routePilotRequest(request: HeldRequest): Promise<Response> {
   const [, id = '', action] =
     /^\/api\/pilots\/([^/]+)(?:\/([a-z-]+))?$/.exec(request.path) ?? [];
   const handler: PilotHandler | undefined = action
-    ? ACTION_HANDLERS[action]
+    ? ACTIONS[action]
     : pilotByIdHandler;
   if (!handler) throw new Error(`no handler for ${request.path}`);
   return callPilotHandler(handler, request.method, { id }, request.body);

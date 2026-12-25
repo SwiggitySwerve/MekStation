@@ -23,10 +23,12 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import type { IMovementIntentState, PostureActionType } from '@/types/gameplay';
 
 import {
+  isProneTurnItem,
   selectBudgetOptions,
   selectLedgerTotalMp,
   selectLedgerTotalMpForMode,
   selectSameHexTurn,
+  turnsWhileProne,
 } from '@/lib/battle-session/planning/movementIntent';
 import {
   useGameplaySelector,
@@ -52,7 +54,7 @@ import { ShakeOffSwarmOrder } from '../ShakeOffSwarmOrder';
 import { BudgetResolver } from './BudgetResolver';
 import { buildCostLedgerRows, CostLedger } from './CostLedger';
 import { movementDecision, type ComposerNextStep } from './movementDecision';
-import { PosturePalette } from './PosturePalette';
+import { posturePrice, PosturePalette } from './PosturePalette';
 import { buildPosturePaletteEntries } from './posturePaletteSource';
 import { StandAgain } from './StandAgain';
 
@@ -94,6 +96,18 @@ interface IDeclinedLockIn {
 const IMPLICIT_HULL_DOWN_EXIT_ROW = {
   id: 'implicit-hull-down-exit',
   label: 'Exit Hull Down',
+} as const;
+
+/** A unit that stays prone pays no stand: only MP it used before a fall. */
+const USED_BEFORE_FALL_ROW = {
+  id: 'used-before-fall',
+  label: 'Used Before Fall',
+} as const;
+
+/** A vehicle moving on after a sideslip: the MP its move had used. */
+const USED_BEFORE_SIDESLIP_ROW = {
+  id: 'used-before-sideslip',
+  label: 'Used Before Sideslip',
 } as const;
 
 const IMPLICIT_STAND_UP_ROW = {
@@ -222,12 +236,18 @@ export function MovementIntentComposer({
     [capability, context.commandContext, bestRemainingMp],
   );
 
-  const implicitStandingRow =
-    unit?.hullDown && !unit.prone
+  const stayingProne = turnsWhileProne(movementIntent);
+  const implicitStandingRow = stayingProne
+    ? USED_BEFORE_FALL_ROW
+    : unit?.hullDown && !unit.prone
       ? IMPLICIT_HULL_DOWN_EXIT_ROW
       : unit?.prone
         ? IMPLICIT_STAND_UP_ROW
-        : undefined;
+        : !unit?.movingOnAfterFall
+          ? undefined
+          : unit.combatState?.kind === 'vehicle'
+            ? USED_BEFORE_SIDESLIP_ROW
+            : USED_BEFORE_FALL_ROW;
 
   const ledgerRows = useMemo(
     () =>
@@ -243,8 +263,12 @@ export function MovementIntentComposer({
   const handleAddPosture = useCallback(
     (action: PostureActionType, mpCost: number) => {
       addPostureAction(action, mpCost);
+      // Its next step is the facing to turn to.
+      if (action === 'TURN_PRONE' && !surface?.turning) {
+        surface?.toggleTurning?.();
+      }
     },
-    [addPostureAction],
+    [addPostureAction, surface],
   );
 
   // The picked mode may be one a backward walk does not have.
@@ -374,7 +398,7 @@ export function MovementIntentComposer({
             .map((entry) => ({
               id: `posture.${entry.action}`,
               label: entry.label,
-              detail: `${entry.mpCost} MP`,
+              detail: posturePrice(entry),
               run: () => handleAddPosture(entry.action, entry.mpCost),
             })),
         ]}
@@ -391,6 +415,14 @@ export function MovementIntentComposer({
           <PosturePalette
             entries={postureEntries}
             onAddPosture={handleAddPosture}
+            onDropProneTurn={
+              stayingProne
+                ? () =>
+                    removeIntentItem(
+                      movementIntent.items.findIndex(isProneTurnItem),
+                    )
+                : undefined
+            }
             backward={movementIntent.backward === true}
             onBackward={onBackward}
           />
@@ -429,10 +461,11 @@ export function MovementIntentComposer({
           finalFacing={context.finalFacing}
           lockBlocked={overEveryBudget}
           stationaryLockIn={stationaryLockIn}
-          hint={lockInHint(
-            nextStep,
-            Boolean(selectSameHexTurn(movementIntent)),
-          )}
+          hint={
+            stayingProne && !selectSameHexTurn(movementIntent)
+              ? 'Pick a new facing to turn while prone.'
+              : lockInHint(nextStep, Boolean(selectSameHexTurn(movementIntent)))
+          }
           feedback={showDeclinedFeedback ? DECLINED_LOCK_IN_FEEDBACK : null}
           onPickMode={handlePickMode}
           onLockIn={handleLockIn}

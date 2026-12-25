@@ -29,6 +29,7 @@ import {
   chargeTarget,
   obstaclesFor,
 } from './gameSessionSlideUnits';
+import { pilotMovementFacts } from './movement/costContext';
 import { forecastPsrTargetNumber } from './movement/movementCheckForecast';
 import {
   gridForForcedMovement,
@@ -126,7 +127,7 @@ function slideDistance(control: IVehicleControlCheck, margin: number): number {
 }
 
 /** The trigger and the result of one roll, neither of which drops a unit. */
-function appendRoll(
+export function appendRoll(
   session: IGameSession,
   unitId: string,
   psr: IPendingPSR,
@@ -232,6 +233,7 @@ export function slideUnit(
     isMek: input.isMek,
     tonnage: unitMass(unit, session.units),
     amphibious: input.amphibious,
+    driver: pilotMovementFacts(unit),
     altitude: input.altitude,
     start,
     direction: input.direction,

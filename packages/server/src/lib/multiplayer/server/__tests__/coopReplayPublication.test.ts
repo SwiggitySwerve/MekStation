@@ -1,14 +1,15 @@
 /**
- * The server saves a finished co-op mission to the Replay Library, unless the
- * record holds something its players were never shown.
+ * The server saves a finished co-op mission to the Replay Library, fog of war
+ * included: everything is shown after a battle.
  */
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { coopMissionMatchConfig } from '@/lib/campaign/coop/coopMissionMatchConfig';
 import { loadReplayLibraryNdjson } from '@/lib/events/replay/ReplayLibraryLoadPipeline';
+import { deleteReplay } from '@/lib/replay-library/deleteReplay';
 import { readReplayIndex } from '@/lib/replay-library/index-reader';
 import { resetEncounterRepository } from '@/services/encounter/EncounterRepository';
 import {
@@ -24,10 +25,16 @@ import {
 } from '@/types/gameplay';
 import { nowIso } from '@/types/multiplayer/Protocol';
 import { deriveState } from '@/utils/gameplay/gameState';
+import { logger } from '@/utils/logger';
 
 import { getDefaultMatchStore } from '../getDefaultMatchStore';
 import { markMatchCompleted } from '../matchCompletion';
-import { getMatchHostRegistry } from '../MatchHostRegistry';
+import {
+  _resetMatchHostRegistry,
+  bootstrapMultiplayerServer,
+  getMatchHostRegistry,
+} from '../MatchHostRegistry';
+import { retryMatchReplay } from '../publishMatchReplay';
 import { missionRequest } from './coopMissionCreate.fixture';
 import {
   MissionReplySchema,
@@ -54,30 +61,47 @@ afterEach(async () => {
   await rm(library, { recursive: true, force: true });
 });
 
+/** What a server start does after it has recovered the running matches. */
+async function restart(): Promise<void> {
+  _resetMatchHostRegistry();
+  await bootstrapMultiplayerServer();
+}
+
 /** A mission match linked to its encounter, as the encounter page makes it. */
-async function mission() {
+async function mission(): Promise<string>;
+async function mission(options: {
+  linked: false;
+}): Promise<{ matchId: string; link: () => void }>;
+async function mission(options?: { linked: false }) {
   const response = await post(missionRequest(fixture.entry), fixture.host);
   assert.equal(response.status, 201, JSON.stringify(response.body));
+  // From here on only the temporary folder is a library.
+  jest.spyOn(process, 'cwd').mockReturnValue(library);
   const { matchId } = MissionReplySchema.parse(response.body);
   const service = getEncounterService();
   const { id } = service.createEncounter({ name: 'Raid on Hesperus II' });
   const encounter = service.getEncounter(id!)!;
   const { campaignId, matchId: sessionId } = fixture.entry;
-  const link = linkHostedEncounter(
-    getSQLiteService().getDatabase(),
-    {
-      encounterId: encounter.id,
-      matchId,
-      campaignId,
-      sessionId,
-      missionId: 'mission-1',
-      contractId: null,
-      scenarioId: null,
-      requestFingerprint: 'from-durable-store',
-    },
-    { active: true, config: coopMissionMatchConfig(encounter) },
-  );
-  assert.equal(link.kind, 'created');
+  const link = (): void => {
+    const linked = linkHostedEncounter(
+      getSQLiteService().getDatabase(),
+      {
+        encounterId: encounter.id,
+        matchId,
+        campaignId,
+        sessionId,
+        missionId: 'mission-1',
+        contractId: null,
+        scenarioId: null,
+        requestFingerprint: 'from-durable-store',
+      },
+      // The link is admitted while the match is open or after it has ended.
+      { active: true, config: coopMissionMatchConfig(encounter) },
+    );
+    assert.equal(linked.kind, 'created');
+  };
+  if (options) return { matchId, link };
+  link();
   return matchId;
 }
 
@@ -85,8 +109,6 @@ async function mission() {
 async function finish(matchId: string): Promise<void> {
   const host = getMatchHostRegistry().get(matchId);
   assert.ok(host);
-  // Only the library write goes to the temporary folder.
-  jest.spyOn(process, 'cwd').mockReturnValue(library);
   jest.replaceProperty(process.env, 'NODE_ENV', 'development');
   await host.handleIntent(
     {
@@ -149,7 +171,7 @@ it('lists a finished mission once, under its campaign, with its exact state', as
   expect(process.cwd()).not.toBe(repository);
 });
 
-it('keeps a mission fought in fog of war out of the library', async () => {
+it('saves a mission fought in fog of war once it has ended', async () => {
   const matchId = await mission();
   // New ones are refused; an older server stored them.
   const store = getDefaultMatchStore();
@@ -158,8 +180,60 @@ it('keeps a mission fought in fog of war out of the library', async () => {
     const meta = await read(id);
     return { ...meta, config: { ...meta.config, fogOfWar: true } };
   });
+  expect(await readReplayIndex()).toEqual([]);
 
   await finish(matchId);
 
+  const [entry] = await readReplayIndex();
+  expect(entry).toMatchObject({ id: matchId });
+  const raw = await readFile(
+    path.join(library, 'simulation-reports', 'encounter', `${matchId}.jsonl`),
+    'utf8',
+  );
+  expect(loadReplayLibraryNdjson(raw, matchId).kind).toBe('loaded');
+});
+
+it('records the Battle Value of the designs that fought', async () => {
+  const matchId = await mission();
+
+  await finish(matchId);
+
+  const [entry] = await readReplayIndex();
+  expect(entry!.bvTotal).toBeGreaterThan(0);
+});
+
+it('writes a replay that failed once on the next start, and only once', async () => {
+  const matchId = await mission();
+  // The library folder cannot be made while a file holds its name.
+  await writeFile(path.join(library, 'simulation-reports'), 'in the way');
+  jest.spyOn(logger, 'error').mockImplementation(() => {});
+  await finish(matchId);
+  await rm(path.join(library, 'simulation-reports'));
   expect(await readReplayIndex()).toEqual([]);
+
+  await restart();
+  expect((await readReplayIndex()).map((entry) => entry.id)).toEqual([matchId]);
+
+  expect(await deleteReplay(matchId)).toBe(true);
+  await restart();
+  await markMatchCompleted(
+    fixture.store,
+    matchId,
+    await fixture.store.getEvents(matchId),
+  );
+  expect(await readReplayIndex()).toEqual([]);
+});
+
+it('saves the replay when the encounter is linked after the match closed', async () => {
+  const unlinked = await mission({ linked: false });
+  jest.spyOn(logger, 'warn').mockImplementation(() => {});
+  await finish(unlinked.matchId);
+  expect(await readReplayIndex()).toEqual([]);
+
+  unlinked.link();
+  await retryMatchReplay(fixture.store, unlinked.matchId);
+
+  expect((await readReplayIndex()).map((entry) => entry.id)).toEqual([
+    unlinked.matchId,
+  ]);
 });

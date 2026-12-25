@@ -19,6 +19,7 @@ import type {
 
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { createCampaign } from '@/types/campaign/Campaign';
+import { createContract } from '@/types/campaign/Mission';
 import { DamageLevel } from '@/types/campaign/Salvage';
 import { TransactionType } from '@/types/campaign/Transaction';
 
@@ -236,6 +237,13 @@ describe('GmCampaignInterventionControlPlane', () => {
     const campaign = makeCampaignWithBaseFixes();
     const onApplyCampaignUpdate = jest.fn();
 
+    useCampaignRosterStore.getState().addUnit({
+      unitId: 'unit-1',
+      unitName: 'Atlas',
+      unitRef: 'atlas-as7-d',
+      chassisVariant: 'Atlas AS7-D',
+      readiness: 'Ready',
+    });
     render(
       <GmCampaignInterventionControlPlane
         campaign={campaign}
@@ -250,14 +258,14 @@ describe('GmCampaignInterventionControlPlane', () => {
       'ready',
     );
     expect(screen.getByTestId('gm-ledger-preview-summary')).toHaveTextContent(
-      'Repair ticket ticket-1 corrected by the GM.',
+      'Repair of Atlas - Armor - CT completed by the GM.',
     );
     expect(
       screen.getByTestId('gm-ledger-preview-state-summary'),
-    ).toHaveTextContent('Repair ticket ticket-1: queued, 4h remaining');
+    ).toHaveTextContent('Repair queued, 4h remaining');
     expect(
       screen.getByTestId('gm-ledger-preview-state-summary'),
-    ).toHaveTextContent('Repair ticket ticket-1: completed, 0h remaining');
+    ).toHaveTextContent('Repair completed, 0h remaining');
 
     fireEvent.click(screen.getByTestId('gm-ledger-approve-btn'));
 
@@ -271,7 +279,7 @@ describe('GmCampaignInterventionControlPlane', () => {
     );
     await waitFor(() =>
       expect(screen.getByTestId('gm-ledger-player-log')).toHaveTextContent(
-        'Repair ticket ticket-1 corrected by the GM.',
+        'Repair of Atlas - Armor - CT completed by the GM.',
       ),
     );
     expect(screen.getByTestId('gm-ledger-player-log')).not.toHaveTextContent(
@@ -285,10 +293,10 @@ describe('GmCampaignInterventionControlPlane', () => {
 
     expect(
       screen.getByTestId('gm-ledger-preview-state-summary'),
-    ).toHaveTextContent('Salvage allocation match-1: processed=false');
+    ).toHaveTextContent('Salvage not handled yet');
     expect(
       screen.getByTestId('gm-ledger-preview-state-summary'),
-    ).toHaveTextContent('Salvage allocation match-1: processed=true');
+    ).toHaveTextContent('Salvage handled');
 
     fireEvent.click(screen.getByTestId('gm-ledger-approve-btn'));
 
@@ -300,7 +308,7 @@ describe('GmCampaignInterventionControlPlane', () => {
     });
     await waitFor(() =>
       expect(screen.getByTestId('gm-ledger-player-log')).toHaveTextContent(
-        'Salvage allocation match-1 corrected by the GM.',
+        'Salvage allocation Battle - Medium Laser corrected by the GM.',
       ),
     );
     expect(screen.getByTestId('gm-ledger-private-log')).toHaveTextContent(
@@ -311,10 +319,10 @@ describe('GmCampaignInterventionControlPlane', () => {
 
     expect(
       screen.getByTestId('gm-ledger-preview-state-summary'),
-    ).toHaveTextContent('Unit unit-1: combatReady=false');
+    ).toHaveTextContent('Unit not ready');
     expect(
       screen.getByTestId('gm-ledger-preview-state-summary'),
-    ).toHaveTextContent('Unit unit-1: combatReady=true');
+    ).toHaveTextContent('Unit ready');
 
     fireEvent.click(screen.getByTestId('gm-ledger-approve-btn'));
 
@@ -327,7 +335,7 @@ describe('GmCampaignInterventionControlPlane', () => {
     });
     await waitFor(() =>
       expect(screen.getByTestId('gm-ledger-player-log')).toHaveTextContent(
-        'Unit unit-1 reload reconciliation recorded by the GM.',
+        'Atlas set ready by the GM.',
       ),
     );
     expect(screen.getByTestId('gm-ledger-player-log')).not.toHaveTextContent(
@@ -1051,6 +1059,22 @@ it('offers only open repairs, after completed and cancelled tickets', () => {
   expect(gmFixTargets(campaign, []).repair.map(({ id }) => id)).toEqual([
     'active',
   ]);
+});
+
+it('names a battle by its contract and its wrecks', () => {
+  const campaign = makeCampaignWithBaseFixes();
+  const contract = createContract({
+    id: 'contract-1',
+    name: 'Raid on Galax',
+    employerId: 'Davion',
+    targetId: 'Liao',
+  });
+  expect(
+    gmFixTargets(
+      { ...campaign, missions: new Map([[contract.id, contract]]) },
+      [],
+    ).salvage,
+  ).toEqual([{ id: 'match-1', label: 'Raid on Galax - Medium Laser' }]);
 });
 
 it('completes the repair the GM picks, not the first one', async () => {

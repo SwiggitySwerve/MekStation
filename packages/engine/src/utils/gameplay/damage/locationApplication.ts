@@ -13,10 +13,9 @@ import type {
 } from './types';
 
 import {
-  addDestroyedLocation,
-  getArmForSideTorso,
   getRearArmorLocation,
   isLocationDestroyed,
+  withDestroyedLocation,
 } from './helpers';
 import { absorbWithArmor, type ArmorHitKind } from './specialArmor';
 
@@ -216,35 +215,6 @@ function applyArmorDamage(
   };
 }
 
-function addDestroyedLocationSideEffects(
-  workingState: DamageWorkingState,
-  context: DamageLocationContext,
-): DamageWorkingState {
-  let destroyedLocations = addDestroyedLocation(
-    workingState.destroyedLocations,
-    context.location,
-  );
-
-  if (context.isRear) {
-    destroyedLocations = addDestroyedLocation(
-      destroyedLocations,
-      context.structureKey,
-    );
-  }
-
-  const cascadedArm = getArmForSideTorso(context.structureKey);
-  if (!cascadedArm || destroyedLocations.includes(cascadedArm)) {
-    return { ...workingState, destroyedLocations };
-  }
-
-  return {
-    ...workingState,
-    destroyedLocations: addDestroyedLocation(destroyedLocations, cascadedArm),
-    armor: { ...workingState.armor, [cascadedArm]: 0 },
-    structure: { ...workingState.structure, [cascadedArm]: 0 },
-  };
-}
-
 function getTransferredDamage(
   location: CombatLocation,
   remainingDamage: number,
@@ -294,7 +264,7 @@ function applyStructureDamage(
   }
 
   return {
-    workingState: addDestroyedLocationSideEffects(damagedState, context),
+    workingState: withDestroyedLocation(damagedState, context.location),
     structureDamage,
     remainingDamage: damageAfterStructure,
     destroyed: true,

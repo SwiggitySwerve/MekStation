@@ -1,5 +1,5 @@
 /**
- * Recorded construction of a saved infantry platoon or battle armor squad:
+ * Recorded construction of a saved platoon, battle armor squad or ProtoMech:
  * the unit contract's own fields, which the battle adapter and the Battle
  * Value read. Values are validated by the unit contract; editor and library
  * fields are not listed, so they are not recorded.
@@ -94,3 +94,29 @@ export const battleArmorSnapshot = z
   })
   .strict()
   .refine(validContract, 'Battle armor definition required');
+
+export const protoMechSnapshot = z
+  .object({
+    ...identity,
+    family: z.literal('protomechs'),
+    unitType: z.enum(UNIT_DEFINITION_FAMILIES.protomechs.unitTypes),
+    tonnage: z.number().positive(),
+    isQuad: z.boolean(),
+    isGlider: z.boolean(),
+    hasMainGun: z.boolean(),
+    armor: z.looseObject({ byLocation: z.looseObject({}) }),
+    movement: z.looseObject({}),
+    equipment: z.array(z.looseObject({})),
+    engine: z.looseObject({}),
+    ...carried(
+      'weightClass',
+      'mainGun',
+      'hasInterfaceCockpit',
+      // The editor's own facts: a myomer booster set there has no mount.
+      'smallUnitEditor',
+      'quirks',
+      'weaponQuirks',
+    ),
+  })
+  .strict()
+  .refine(validContract, 'ProtoMech definition required');

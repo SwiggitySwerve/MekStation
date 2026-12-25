@@ -24,6 +24,7 @@ import { WeightClass } from '@/types/enums/WeightClass';
 import { ICustomUnitIndexEntry } from '@/types/persistence/UnitPersistence';
 import { formatNumberWithSeparators } from '@/utils/formatting';
 import { logger } from '@/utils/logger';
+import { unitNameIncludes } from '@/utils/unit/composeUnitName';
 import { unitTechLabel, type UnitTechLabel } from '@/utils/unit/unitTechLabel';
 
 import { customizerStyles as cs } from '../styles';
@@ -81,13 +82,6 @@ function sortedLibraryUnits(
   ];
 }
 
-function matchesSearch(unit: UnitWithSource, searchQuery: string) {
-  if (!searchQuery) return true;
-
-  const query = searchQuery.toLowerCase();
-  return `${unit.chassis} ${unit.variant}`.toLowerCase().includes(query);
-}
-
 function matchesFilters(
   unit: UnitWithSource,
   filters: {
@@ -96,7 +90,7 @@ function matchesFilters(
     weightClassFilter: WeightClass | 'all';
   },
 ) {
-  if (!matchesSearch(unit, filters.searchQuery)) return false;
+  if (!unitNameIncludes(unit, filters.searchQuery)) return false;
   if (
     filters.techBaseFilter !== 'all' &&
     unitTechLabel(unit) !== filters.techBaseFilter

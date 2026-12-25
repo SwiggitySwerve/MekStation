@@ -6,6 +6,7 @@
 
 import {
   EngineType,
+  isFusionEngineType,
   VehicleOnlyEngineType,
 } from '@/types/construction/EngineType';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
@@ -13,7 +14,6 @@ import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import {
   computeSupportVehicleEngineWeight,
   computeVehicleEngineWeight,
-  isVehicleFusionEngine,
   validateVehicleEngine,
 } from '../engine';
 import { requiresPowerAmplifiers } from '../powerAmplifier';
@@ -196,7 +196,7 @@ describe('computeSupportVehicleEngineWeight', () => {
 it.each(Object.values(VehicleOnlyEngineType))(
   'treats %s as non-fusion, needing power amplifiers (Engine.isFusion)',
   (engineType) => {
-    expect(isVehicleFusionEngine(engineType)).toBe(false);
+    expect(isFusionEngineType(engineType)).toBe(false);
     expect(requiresPowerAmplifiers(engineType)).toBe(true);
   },
 );

@@ -77,6 +77,125 @@ export interface UnitMarketPanelProps {
 
 const line = 'text-text-theme-secondary mt-1 text-xs';
 
+/** The offers, each with its price and a Buy button. */
+export function UnitOfferList({
+  offers,
+  priceOf = unitOfferPrice,
+  arrivalOf,
+  balance,
+  held,
+  blockedReason,
+  blockedReasonId = 'market-blocked-reason',
+  qualityNamesReversed,
+  onBuy,
+}: Pick<
+  UnitMarketPanelProps,
+  | 'offers'
+  | 'priceOf'
+  | 'arrivalOf'
+  | 'balance'
+  | 'blockedReason'
+  | 'qualityNamesReversed'
+  | 'onBuy'
+> & {
+  readonly held: boolean;
+  /** The element that says why nothing can be bought now. */
+  readonly blockedReasonId?: string;
+}): React.ReactElement {
+  return (
+    <ul className="space-y-2">
+      {offers.map((offer) => {
+        const price = priceOf(offer);
+        const short = price > 0 && price > balance;
+        const arrives = arrivalOf?.(offer);
+        const whyId = `buy-unit-why-${offer.id}`;
+        return (
+          <CampaignRow
+            key={offer.id}
+            title={offer.unitName}
+            data-testid={`unit-offer-${offer.id}`}
+            facts={
+              <>
+                <CampaignFact icon="players" word="Seller">
+                  {SELLER[offer.marketType]}
+                </CampaignFact>
+                <span>
+                  Quality: {quality(offer.quality, qualityNamesReversed)}
+                </span>
+                <CampaignFact icon="calendar" word="Until">
+                  {offer.expirationDate}
+                </CampaignFact>
+                {arrives ? <span>Arrives: {arrives}</span> : null}
+              </>
+            }
+            actions={
+              <>
+                <span className="text-right">
+                  <span className="text-text-theme-primary block text-sm font-semibold tabular-nums">
+                    {cbills(price)} ({offer.pricePercent}% of new)
+                  </span>
+                  {short && (
+                    <span id={whyId} className="block text-xs text-red-400">
+                      Not enough funds
+                    </span>
+                  )}
+                </span>
+                <Button
+                  disabled={held || short}
+                  title={blockedReason}
+                  aria-describedby={
+                    short ? whyId : blockedReason ? blockedReasonId : undefined
+                  }
+                  onClick={() => onBuy(offer.id)}
+                  data-testid={`buy-unit-${offer.id}`}
+                >
+                  Buy
+                </Button>
+              </>
+            }
+          >
+            {offer.marketType === UnitMarketType.BLACK_MARKET ? (
+              <p className="mt-1 text-xs text-amber-400">
+                Risk: the seller may cheat. One time in three no unit arrives,
+                and all or half of the price is lost.
+              </p>
+            ) : null}
+          </CampaignRow>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** Bought units that have not arrived; nothing when there are none. */
+export function UnitDeliveryList({
+  deliveries,
+  level,
+}: {
+  readonly deliveries: readonly IUnitDelivery[];
+  readonly level?: 2 | 3;
+}): React.ReactElement | null {
+  if (deliveries.length === 0) return null;
+  return (
+    <CampaignPanel title="On The Way" level={level}>
+      <ul className="space-y-2">
+        {deliveries.map((delivery) => (
+          <CampaignRow
+            key={delivery.unitId}
+            title={delivery.unitName}
+            data-testid={`unit-delivery-${delivery.unitId}`}
+            facts={
+              <CampaignFact icon="calendar" word="Arrives">
+                {delivery.arrivesOn}
+              </CampaignFact>
+            }
+          />
+        ))}
+      </ul>
+    </CampaignPanel>
+  );
+}
+
 export function UnitMarketPanel({
   offers,
   priceOf = unitOfferPrice,
@@ -122,95 +241,20 @@ export function UnitMarketPanel({
             data-testid="command-empty"
           />
         ) : (
-          <ul className="space-y-2">
-            {offers.map((offer) => {
-              const price = priceOf(offer);
-              const short = price > 0 && price > balance;
-              const arrives = arrivalOf?.(offer);
-              const whyId = `buy-unit-why-${offer.id}`;
-              return (
-                <CampaignRow
-                  key={offer.id}
-                  title={offer.unitName}
-                  data-testid={`unit-offer-${offer.id}`}
-                  facts={
-                    <>
-                      <CampaignFact icon="players" word="Seller">
-                        {SELLER[offer.marketType]}
-                      </CampaignFact>
-                      <span>
-                        Quality: {quality(offer.quality, qualityNamesReversed)}
-                      </span>
-                      <CampaignFact icon="calendar" word="Until">
-                        {offer.expirationDate}
-                      </CampaignFact>
-                      {arrives ? <span>Arrives: {arrives}</span> : null}
-                    </>
-                  }
-                  actions={
-                    <>
-                      <span className="text-right">
-                        <span className="text-text-theme-primary block text-sm font-semibold tabular-nums">
-                          {cbills(price)} ({offer.pricePercent}% of new)
-                        </span>
-                        {short && (
-                          <span
-                            id={whyId}
-                            className="block text-xs text-red-400"
-                          >
-                            Not enough funds
-                          </span>
-                        )}
-                      </span>
-                      <Button
-                        disabled={held || short}
-                        title={blockedReason}
-                        aria-describedby={
-                          short
-                            ? whyId
-                            : blockedReason
-                              ? 'market-blocked-reason'
-                              : undefined
-                        }
-                        onClick={() => onBuy(offer.id)}
-                        data-testid={`buy-unit-${offer.id}`}
-                      >
-                        Buy
-                      </Button>
-                    </>
-                  }
-                >
-                  {offer.marketType === UnitMarketType.BLACK_MARKET ? (
-                    <p className="mt-1 text-xs text-amber-400">
-                      Risk: the seller may cheat. One time in three no unit
-                      arrives, and all or half of the price is lost.
-                    </p>
-                  ) : null}
-                </CampaignRow>
-              );
-            })}
-          </ul>
+          <UnitOfferList
+            offers={offers}
+            priceOf={priceOf}
+            arrivalOf={arrivalOf}
+            balance={balance}
+            held={held}
+            blockedReason={blockedReason}
+            qualityNamesReversed={qualityNamesReversed}
+            onBuy={onBuy}
+          />
         )}
       </CampaignPanel>
 
-      {onTheWay.length > 0 ? (
-        <CampaignPanel title="On The Way">
-          <ul className="space-y-2">
-            {onTheWay.map((delivery) => (
-              <CampaignRow
-                key={delivery.unitId}
-                title={delivery.unitName}
-                data-testid={`unit-delivery-${delivery.unitId}`}
-                facts={
-                  <CampaignFact icon="calendar" word="Arrives">
-                    {delivery.arrivesOn}
-                  </CampaignFact>
-                }
-              />
-            ))}
-          </ul>
-        </CampaignPanel>
-      ) : null}
+      <UnitDeliveryList deliveries={onTheWay} />
 
       <CampaignPanel title="Your Units">
         {units.length === 0 ? (

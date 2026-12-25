@@ -20,6 +20,7 @@ import {
 } from '@/services/pilots';
 import { usePilotStore } from '@/stores/usePilotStore';
 import { resetPilotRequestsForTests } from '@/stores/usePilotStore.api';
+import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import {
   type IPilot,
   PilotExperienceLevel,
@@ -118,6 +119,10 @@ const FLAW = 'clan_pilot_training';
 const identity = { name: 'Kilo' };
 
 type Ids = Record<string, string>;
+
+const pay = async (id: string, route: string, request: object) =>
+  (await store().payFromPilot(id, route, request)).success;
+
 const CHANGES: readonly [string, (ids: Ids) => Promise<unknown>][] = [
   [
     'createPilot',
@@ -154,6 +159,18 @@ const CHANGES: readonly [string, (ids: Ids) => Promise<unknown>][] = [
   ['applyWound', (ids) => store().applyWound(ids.Zulu)],
   ['healWounds', (ids) => store().healWounds(ids.Mike)],
   ['purchaseSPA', (ids) => store().purchaseSPA(ids.Zulu, FLAW)],
+  [
+    'payFromPilot, Leadership',
+    (ids) => pay(ids.Zulu, 'train-leadership', { level: 0 }),
+  ],
+  [
+    'payFromPilot, a trade',
+    (ids) =>
+      pay(ids.Zulu, 'learn-trade', {
+        trade: CampaignPersonnelRole.VEHICLE_DRIVER,
+        person: { primaryRole: CampaignPersonnelRole.PILOT },
+      }),
+  ],
   ['deletePilot', (ids) => store().deletePilot(ids.Zulu)],
 ];
 
@@ -235,6 +252,30 @@ it('charges the second purchase from what the first one left', async () => {
     skills: { gunnery: 3 },
     career: { xp: serverPilot(ids.Zulu)?.career?.xp },
   });
+});
+
+it('passes a refused price on without the store’s error', async () => {
+  const { held, ids } = await buildLoadedVault();
+  const before = store().pilots;
+  const paid = store().payFromPilot(ids.Zulu, 'learn-trade', {});
+  await drain(held);
+
+  expect(await paid).toMatchObject({
+    success: false,
+    error: 'Invalid trade request',
+  });
+  expect(store()).toMatchObject({ pilots: before, error: null });
+  expect(held).toHaveLength(1);
+});
+
+it('throws when the answer to a payment is lost', async () => {
+  const { held, ids } = await buildLoadedVault();
+  const paid = store().payFromPilot(ids.Zulu, 'train-leadership', { level: 0 });
+  await flush();
+  const lost = expect(paid).rejects.toThrow('Failed to fetch');
+  await cut(held[0]);
+  await lost;
+  expect(store().error).toBeNull();
 });
 
 describe('two changes to one pilot at the same time', () => {

@@ -186,5 +186,8 @@
   },
   "mulId": 1979,
   "role": "Sniper",
-  "source": "TR:3050,TR:CI"
+  "source": "TR:3050,TR:CI",
+  "isOmni": true,
+  "baseChassisHeatSinks": 15,
+  "clanName": "Timber Wolf"
 }

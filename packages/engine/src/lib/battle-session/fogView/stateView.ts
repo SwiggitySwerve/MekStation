@@ -30,9 +30,12 @@ type StateKey = keyof IGameState;
  */
 const STATE_KEYS = {
   directResolution: 'open',
+  wholeTorsoLoss: 'open',
   sequencedTurns: 'open',
+  sideOrder: 'open',
   rangedRules: 'open',
   ecmLineEndsOnly: 'open',
+  probesSeeThroughWoods: 'open',
   gameId: 'open',
   status: 'open',
   turn: 'open',
@@ -55,6 +58,11 @@ const STATE_KEYS = {
   demolitionCharges: 'cut',
   limbsInHex: 'cut',
   windDirection: 'open',
+  customVictory: 'open',
+  victoryProposal: 'open',
+  victoryPoints: 'open',
+  mission: 'cut',
+  reinforcements: 'cut',
   // Both name every unit of the battle and what it opened with.
   pointsAtOpening: 'never',
   crippleVictory: 'never',
@@ -86,6 +94,8 @@ const CONFIG_KEYS = {
 const OPENING_KEYS = {
   replayFidelityVersion: 'open',
   turnSequence: 'open',
+  searchlights: 'open',
+  wholeTorsoLoss: 'open',
   directResolution: 'open',
   hexTerrain: 'open',
   objectives: 'open',
@@ -95,6 +105,8 @@ const OPENING_KEYS = {
   groundObjects: 'cut',
   minefields: 'cut',
   c3Network: 'cut',
+  // Names the units that leave; the state holds what this audience may know.
+  mission: 'never',
   // Both sum up the forces.
   encounterMeta: 'never',
   quickMeta: 'never',
@@ -203,6 +215,25 @@ function limbsAtHand(
   );
 }
 
+/** The mission: its goal is open, the units it names are the side's own. */
+function knownMission(
+  { mission }: IGameState,
+  own: ReadonlySet<string>,
+): IGameState['mission'] {
+  return (
+    mission && {
+      ...mission,
+      crippledAtStart: mission.crippledAtStart.filter((id) => own.has(id)),
+      ...(mission.exit && {
+        exit: {
+          ...mission.exit,
+          unitIds: mission.exit.unitIds.filter((id) => own.has(id)),
+        },
+      }),
+    }
+  );
+}
+
 /** Drops keys without a value, as JSON does, so views compare alike. */
 function asJson<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
@@ -262,6 +293,14 @@ export function buildFogView(source: IFogViewSource): IFogView {
       ),
       terrainOverrides: knownTerrain(source, own),
       limbsInHex: limbsAtHand(state, own),
+      mission: knownMission(state, own),
+      reinforcements:
+        state.reinforcements &&
+        Object.fromEntries(
+          Object.entries(state.reinforcements).filter(
+            ([, { unit }]) => unit.side === audience,
+          ),
+        ),
       demolitionCharges: state.demolitionCharges?.filter(
         ({ side }) => side === audience,
       ),

@@ -9,6 +9,7 @@
  * term is AbstractContractGeneration.java:671-682 and
  * NonNegotiableTermsData.java.
  */
+import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { CommandRights, IContract } from '@/types/campaign/Mission';
 
@@ -19,6 +20,7 @@ import {
   NEGOTIATION_BASE,
   SUPPORT_SKILL_LEVEL,
 } from '@/lib/campaign/personnel/supportSkills';
+import { isContractInert } from '@/types/campaign/ContractLifecycleRules';
 import {
   CONTRACT_TERMS,
   type ContractTerm,
@@ -31,7 +33,7 @@ import { Money } from '@/types/campaign/Money';
 
 import { MERCENARY_EMPLOYERS } from './contractMarketConstants';
 import { buildOutcomePaymentTerms } from './contractPayment';
-import { scaledShare } from './contractPayOptions';
+import { scaledShare, termsUnderOptions } from './contractPayOptions';
 import { pickRandom, type RandomFn } from './contractRandomHelpers';
 
 const LAST_STEP = 17;
@@ -190,12 +192,17 @@ function offeredStep(steps: OfferSteps, roll: number): number {
   return roll <= 11 ? steps[3] : steps[4];
 }
 
-/** What an employer offers; `modifier` is its standing with the company. */
+/**
+ * What an employer offers; `modifier` is its standing with the company.
+ * Without `lockTerms` no term is non-negotiable (MekHQ's option, on by
+ * default: CampaignOption.java:907-908, AbstractContractGeneration.java:208-210).
+ */
 export function rollContractTerms(
   work: AtBContractType,
   fullPay: Money,
   modifier: number,
   random: RandomFn,
+  lockTerms = true,
 ): IContractTerms {
   const steps = { pay: FULL_PAY_STEP } as Record<ContractTerm, number>;
   for (const term of ROLLED_TERMS) {
@@ -204,7 +211,9 @@ export function rollContractTerms(
       (WORK_SHIFT[work][term] ?? 0);
     steps[term] = Math.max(1, Math.min(LAST_STEP, step));
   }
-  const locked = CONTRACT_TERMS.filter(() => random() < LOCK_ODDS);
+  const locked = lockTerms
+    ? CONTRACT_TERMS.filter(() => random() < LOCK_ODDS)
+    : [];
   return {
     offered: steps,
     agreed: steps,
@@ -247,6 +256,22 @@ export function contractFieldsFromTerms(
         : 'Integrated',
     commandRights: commandRightsAt(agreed.command),
   };
+}
+
+/**
+ * A contract with the shares it has under the campaign's options of today
+ * (`termsUnderOptions`). One without negotiated terms, or one this build cannot
+ * read, is returned as it is.
+ */
+export function contractUnderOptions(
+  options: Partial<ICampaignOptions>,
+  contract: IContract,
+): IContract {
+  if (!contract.terms || isContractInert(contract)) return contract;
+  const { terms, salvagePercent, salvageRights } = contractFieldsFromTerms(
+    termsUnderOptions(options, contract.terms),
+  );
+  return { ...contract, terms, salvagePercent, salvageRights };
 }
 
 // Bargaining -----------------------------------------------------------------

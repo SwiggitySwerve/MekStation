@@ -100,9 +100,9 @@ jest.mock('next/router', () => ({
 }));
 
 // A game replay must never open an independent local audit timeline.
-jest.mock('@/hooks/audit', () => ({
-  ...jest.requireActual('@/hooks/audit'),
-  useGameTimeline: jest.fn(),
+jest.mock('@/hooks/audit/useEventTimeline', () => ({
+  ...jest.requireActual('@/hooks/audit/useEventTimeline'),
+  useEventTimeline: jest.fn(),
 }));
 
 // Stub the JsonlFileLoader so the test can synchronously promote
@@ -425,12 +425,12 @@ describe('Standalone replay load recovery', () => {
   });
 
   it('uses only the chosen game recording, with no parallel browser audit reader', async () => {
-    const audit = jest.requireMock('@/hooks/audit');
-    audit.useGameTimeline.mockClear();
+    const audit = jest.requireMock('@/hooks/audit/useEventTimeline');
+    audit.useEventTimeline.mockClear();
     jest.mocked(global.fetch).mockResolvedValueOnce(matchResponse(200));
     render(<GameReplayPage />);
     await screen.findByTestId('replay-loaded-source');
-    expect(audit.useGameTimeline).not.toHaveBeenCalled();
+    expect(audit.useEventTimeline).not.toHaveBeenCalled();
     expect(global.fetch).toHaveBeenCalledTimes(1);
   });
 

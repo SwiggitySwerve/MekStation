@@ -82,13 +82,6 @@ export interface BVCalculationConfig {
   hasPrototypeIJJ?: boolean;
 }
 
-export interface BVBreakdown {
-  defensiveBV: number;
-  offensiveBV: number;
-  speedFactor: number;
-  totalBV: number;
-}
-
 type OffensiveWeaponInput = {
   id: string;
   name: string;
@@ -177,67 +170,4 @@ export function calculateTotalBV(config: BVCalculationConfig): number {
     offensiveResult.totalOffensiveBV,
     [cockpitModifier],
   );
-}
-
-export function getBVBreakdown(config: BVCalculationConfig): BVBreakdown {
-  const defensiveResult = calculateDefensiveBV({
-    totalArmorPoints: config.totalArmorPoints,
-    totalStructurePoints: config.totalStructurePoints,
-    tonnage: config.tonnage,
-    runMP: config.runMP,
-    jumpMP: config.jumpMP,
-    armorType: config.armorType,
-    structureType: config.structureType,
-    gyroType: config.gyroType,
-    engineType: config.engineType,
-    engineMultiplier: config.engineMultiplier,
-    hasStealthArmor: config.hasStealthArmor,
-    hasChameleonLPS: config.hasChameleonLPS,
-    hasNullSig: config.hasNullSig,
-    hasVoidSig: config.hasVoidSig,
-    defensiveEquipmentBV: config.defensiveEquipmentBV,
-    explosivePenalties: config.explosivePenalties,
-    umuMP: config.umuMP,
-  });
-
-  const offensiveResult = calculateOffensiveBVWithHeatTracking({
-    weapons: mapWeaponsForOffensive(config.weapons),
-    ammo: config.ammo,
-    tonnage: config.tonnage,
-    walkMP: config.walkMP,
-    runMP: config.runMP,
-    jumpMP: config.jumpMP,
-    heatDissipation: config.heatSinkCapacity,
-    hasTargetingComputer: config.hasTargetingComputer,
-    hasTSM: config.hasTSM,
-    hasIndustrialTSM: config.hasIndustrialTSM,
-    aesArms: config.aesArms,
-    aesLegs: config.aesLegs,
-    isIndustrialMech: config.isIndustrialMech,
-    engineType: config.engineType,
-    hasStealthArmor: config.hasStealthArmor,
-    hasNullSig: config.hasNullSig,
-    hasVoidSig: config.hasVoidSig,
-    hasChameleonShield: config.hasChameleonLPS,
-    coolantPods: config.coolantPods,
-    heatSinkCount: config.heatSinkCount,
-    hasImprovedJJ: config.hasImprovedJJ,
-    hasPrototypeIJJ: config.hasPrototypeIJJ,
-    physicalWeaponBV: config.physicalWeaponBV,
-    offensiveEquipmentBV: config.offensiveEquipmentBV,
-    umuMP: config.umuMP,
-  });
-
-  const cockpitModifier = getCockpitModifier(config.cockpitType);
-
-  return {
-    defensiveBV: defensiveResult.totalDefensiveBV,
-    offensiveBV: offensiveResult.totalOffensiveBV,
-    speedFactor: offensiveResult.speedFactor,
-    totalBV: calculateBaseBV(
-      defensiveResult.totalDefensiveBV,
-      offensiveResult.totalOffensiveBV,
-      [cockpitModifier],
-    ),
-  };
 }

@@ -66,6 +66,12 @@
     {
       "id": "er-medium-laser",
       "location": "HEAD"
+    },
+    {
+      "id": "retractable-blade",
+      "location": "LEFT_ARM",
+      "slots": [7, 8, 9],
+      "isOmniPodMounted": true
     }
   ],
   "criticalSlots": {
@@ -182,5 +188,7 @@
   },
   "mulId": 1994,
   "role": "Striker",
-  "source": "TR:3075,TR:J"
+  "source": "TR:3075,TR:J",
+  "isOmni": true,
+  "baseChassisHeatSinks": 8
 }

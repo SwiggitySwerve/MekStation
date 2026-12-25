@@ -8,6 +8,7 @@ import type {
 } from '@/types/gameplay';
 
 import { createDemoSession } from '@/__fixtures__/gameplay';
+import { resolveGameSessionShellMode } from '@/components/gameplay/gameSessionShellMode';
 import { GameEngine } from '@/engine/GameEngine';
 import {
   Facing,
@@ -17,10 +18,7 @@ import {
   MovementType,
 } from '@/types/gameplay';
 
-import {
-  resolveGameSessionShellMode,
-  useGmTacticalInterventionSurface,
-} from '../gmTacticalInterventionSurface';
+import { useGmTacticalInterventionSurface } from '../gmTacticalInterventionSurface';
 
 function makeCtx(phase = GamePhase.Movement): ITacticalCommandContext {
   return {

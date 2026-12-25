@@ -2,7 +2,7 @@ import type { IGameState } from '@/types/gameplay';
 
 import type { CriticalSlotManifest } from '../criticalHitResolution/types';
 import type { IElectronicWarfareState } from '../electronicWarfare';
-import type { IC3NetworkUnit, IC3NetworkState } from './types';
+import type { IC3Network, IC3NetworkUnit, IC3NetworkState } from './types';
 
 import {
   resolveC3ECMDisruption,
@@ -10,7 +10,8 @@ import {
   isStealthArmorActive,
   isLineUnderECM,
 } from '../electronicWarfare';
-import { hasUsableC3EquipmentForRole } from './equipment';
+import { c3MasterComputers, hasUsableC3EquipmentForRole } from './equipment';
+import { c3MasterOf } from './state';
 
 function isC3UnitActive(
   unit: IGameState['units'][string] | undefined,
@@ -78,6 +79,58 @@ function ecmAgainst(
   };
 }
 
+/**
+ * Cuts apart the members that no longer share a top master. A unit reaches its
+ * master only while the master works and no ECM takes the link; each unit that
+ * does not is the top of what is left under it, so a lost company head leaves
+ * the lances working, and a lost lance master leaves its slaves alone
+ * (MegaMek 48fcb2f64 Entity.java:7748-7860 and 8033-8038). A head with two
+ * computers links other masters with the second and its own slaves with another
+ * (Entity.java:7314-7372).
+ */
+function cutByLostLinks(
+  network: IC3Network,
+  computersOf: (entityId: string) => readonly boolean[],
+): IC3Network {
+  if (network.type !== 'master-slave') return network;
+  const top = (member: IC3NetworkUnit): string => {
+    const master = c3MasterOf(network, member);
+    if (
+      !master?.operational ||
+      member.ecmDisrupted ||
+      master.ecmDisrupted ||
+      member.cutFrom?.includes(master.entityId)
+    )
+      return member.entityId;
+    const head =
+      master.masterId === undefined &&
+      network.members.some(
+        (m) => m.role === 'master' && m.masterId === master.entityId,
+      );
+    const computers = head ? computersOf(master.entityId) : [];
+    const linked =
+      computers.length < 2 ||
+      (member.role === 'master'
+        ? computers[1]
+        : computers.some((works, index) => works && index !== 1));
+    return linked ? top(master) : member.entityId;
+  };
+  const tops = new Map(network.members.map((m) => [m.entityId, top(m)]));
+  return {
+    ...network,
+    members: network.members.map((member) => {
+      const cutFrom = network.members
+        .filter(
+          ({ entityId }) =>
+            member.cutFrom?.includes(entityId) ||
+            tops.get(entityId) !== tops.get(member.entityId),
+        )
+        .map((other) => other.entityId);
+      return cutFrom.length > 0 ? { ...member, cutFrom } : member;
+    }),
+  };
+}
+
 export function hydrateC3NetworkStateFromGameState(
   state: IGameState,
   manifestsByUnit?: ReadonlyMap<string, CriticalSlotManifest>,
@@ -86,49 +139,58 @@ export function hydrateC3NetworkStateFromGameState(
   if (!c3State) return undefined;
 
   const ew = electronicWarfareFromUnits(state.units);
-  const networks = c3State.networks.map((network) => ({
-    ...network,
-    members: network.members.map((member): IC3NetworkUnit => {
-      const unit = state.units[member.entityId];
-      const position = unit?.position ?? member.position;
-      const against = ecmAgainst(ew, member, unit);
-      const current = { ...member, position, iNarcPods: unit?.iNarcPods };
-      const cutFrom = network.members
-        .filter((other) => {
-          const end = state.units[other.entityId]?.position ?? other.position;
-          return (
-            other !== member &&
-            isLineUnderECM(
-              position,
-              member.teamId,
-              end,
-              against,
-              state.ecmLineEndsOnly,
-            )
-          );
-        })
-        .map((other) => other.entityId);
-      return {
-        ...member,
-        position,
-        // The simulation can hold a newer private manifest. Otherwise read
-        // the slots folded from GameCreated and CriticalHitResolved.
-        // Entity.java:7970-7975: active stealth armor leaves the network.
-        operational:
-          unit !== undefined &&
-          canUnitParticipateInC3(
-            unit,
-            member.role,
-            manifestsByUnit?.get(member.entityId) ?? unit?.criticalSlotManifest,
-          ) &&
-          !isStealthArmorActive(unit),
-        ecmDisrupted:
-          resolveC3ECMDisruption([current], against).get(member.entityId) ??
-          false,
-        ...(cutFrom.length > 0 && { cutFrom }),
-      };
+  const manifestOf = (entityId: string) =>
+    manifestsByUnit?.get(entityId) ??
+    state.units[entityId]?.criticalSlotManifest;
+  const computersOf = (entityId: string) =>
+    c3MasterComputers(state.units[entityId]!, manifestOf(entityId));
+  const hydrated = c3State.networks.map(
+    (network): IC3Network => ({
+      ...network,
+      members: network.members.map((member): IC3NetworkUnit => {
+        const unit = state.units[member.entityId];
+        const position = unit?.position ?? member.position;
+        const against = ecmAgainst(ew, member, unit);
+        const current = { ...member, position, iNarcPods: unit?.iNarcPods };
+        const cutFrom = network.members
+          .filter((other) => {
+            const end = state.units[other.entityId]?.position ?? other.position;
+            return (
+              other !== member &&
+              isLineUnderECM(
+                position,
+                member.teamId,
+                end,
+                against,
+                state.ecmLineEndsOnly,
+              )
+            );
+          })
+          .map((other) => other.entityId);
+        return {
+          ...member,
+          position,
+          // The simulation can hold a newer private manifest. Otherwise read
+          // the slots folded from GameCreated and CriticalHitResolved.
+          // Entity.java:7970-7975: active stealth armor leaves the network.
+          operational:
+            unit !== undefined &&
+            canUnitParticipateInC3(
+              unit,
+              member.role,
+              manifestOf(member.entityId),
+            ) &&
+            !isStealthArmorActive(unit),
+          ecmDisrupted:
+            resolveC3ECMDisruption([current], against).get(member.entityId) ??
+            false,
+          ...(cutFrom.length > 0 && { cutFrom }),
+        };
+      }),
     }),
-  }));
+  );
 
-  return pruneInactiveC3Networks({ networks });
+  return pruneInactiveC3Networks({
+    networks: hydrated.map((network) => cutByLostLinks(network, computersOf)),
+  });
 }

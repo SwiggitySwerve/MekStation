@@ -17,6 +17,7 @@ import { phaseLockedActors } from './gameSessionActivation';
 import { coordToKey } from './hexMath';
 import { gridForForcedMovement } from './movement/occupancy';
 import { isGroundedDropShipOccupant } from './movement/stacking';
+import { getArmForSideTorso } from './torsoLoss';
 import { getUnitOperability } from './unitOperability';
 
 const UNCHANGED = 'Enter a value that differs from the current one.';
@@ -143,6 +144,12 @@ function locationValues(
   };
 }
 
+/**
+ * A 'Mech lives on without an arm or a leg. Losing any other location ends
+ * the unit, or can, and takes engine slots with it.
+ */
+const LIMB = /_(arm|leg)$/;
+
 function damageRefusal(
   session: IGameSession,
   unit: IUnitGameState,
@@ -158,16 +165,29 @@ function damageRefusal(
   const { maxArmor, maxStructure } = values;
   if (maxArmor === undefined || maxStructure === undefined)
     return `This unit has no "${location}" location with recorded armor and structure.`;
-  if (values.destroyed || !values.structure)
-    return 'A correction neither destroys nor restores a location, and this one is destroyed.';
+  const limb = !unit.combatState && LIMB.test(location);
+  if (values.destroyed || !values.structure) {
+    if (!limb)
+      return 'This location is destroyed. A correction restores only an arm or a leg.';
+    if (
+      unit.destroyedLocations.some(
+        (lost) => getArmForSideTorso(lost) === location,
+      )
+    )
+      return 'This arm went with its side torso, so it cannot be restored.';
+  }
   if (!Number.isSafeInteger(armor) || armor < 0 || armor > maxArmor)
     return `Armor must be a whole number, 0 to ${maxArmor}.`;
   if (
     !Number.isSafeInteger(structure) ||
-    structure < 1 ||
+    structure < (limb ? 0 : 1) ||
     structure > maxStructure
   )
-    return `Structure must be a whole number, 1 to ${maxStructure}: a correction neither destroys nor restores a location.`;
+    return limb
+      ? `Structure must be a whole number, 0 to ${maxStructure}.`
+      : `Structure must be a whole number, 1 to ${maxStructure}: a correction destroys only an arm or a leg.`;
+  if (structure === 0 && armor > 0)
+    return 'A destroyed location has no armor. Set the armor to 0 too.';
   return armor === values.armor && structure === values.structure
     ? UNCHANGED
     : undefined;

@@ -759,6 +759,11 @@ describe('Complete-game AI runAttackPhase parity & compact payload compatibility
 
   it('preserves compact payloads for other uniform Short/Direct cases (partial cover TN 7, vehicle cover eligibility TN 4, identical multi-weapon Short volley)', () => {
     const coverGrid = makeGrid(6, [{ coord: { q: 1, r: 0 }, elevation: 1 }]);
+    // The hill reaches the vehicle's top.
+    const vehicleGrid = makeGrid(6, [
+      { coord: { q: 1, r: 0 }, elevation: 1 },
+      { coord: { q: 2, r: 0 }, elevation: 1 },
+    ]);
     const clearGrid = makeGrid(6);
     const weaponsByUnit = new Map<string, readonly IWeapon[]>([
       ['opponent-1', [makeMediumLaser('ml-1'), makeMediumLaser('ml-2')]],
@@ -850,7 +855,7 @@ describe('Complete-game AI runAttackPhase parity & compact payload compatibility
       }),
       weaponsByUnit,
       new Map([['opponent-1', 4]]),
-      coverGrid,
+      vehicleGrid,
     );
     const vehicleAttack = attackDeclaredPayloads(
       vehicleResult,

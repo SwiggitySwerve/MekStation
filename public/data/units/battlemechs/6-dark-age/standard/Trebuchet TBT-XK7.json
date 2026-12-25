@@ -70,6 +70,16 @@
     {
       "id": "medium-pulse-laser",
       "location": "RIGHT_TORSO"
+    },
+    {
+      "id": "smallshield",
+      "location": "LEFT_ARM",
+      "slots": [7, 8, 9]
+    },
+    {
+      "id": "chain-whip",
+      "location": "RIGHT_ARM",
+      "slots": [4, 5]
     }
   ],
   "criticalSlots": {
