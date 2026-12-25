@@ -68,12 +68,17 @@ export function displayMovementRejections(
  * rejections that could disclose a hidden occupant shown as a safe copy.
  */
 export function useFogRedactedEvents(
-  session: Pick<IGameSession, 'id' | 'events' | 'config' | 'sideOwners'>,
+  session: Pick<
+    IGameSession,
+    'id' | 'events' | 'config' | 'sideOwners' | 'currentState'
+  >,
   viewerPlayerId: string,
   grid: IHexGrid | null,
 ): readonly IGameEvent[] {
   const checkpointRef = useRef<IFogEventCheckpoint | null>(null);
-  const fogOfWar = session.config.fogOfWar === true;
+  // The events of a battle that arrives as a view are already the viewer's.
+  const fogOfWar =
+    session.config.fogOfWar === true && !session.currentState.fogView;
   const optionalRules = session.config.optionalRules;
   const { id: gameId, events, sideOwners } = session;
   return useMemo(() => {

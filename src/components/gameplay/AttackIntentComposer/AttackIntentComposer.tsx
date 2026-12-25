@@ -35,6 +35,7 @@ import {
   GameEventType,
   type IAttackInvalidPayload,
 } from '@/types/gameplay';
+import { primaryTargetThisTurn } from '@/utils/gameplay/attackTargets';
 
 import { useBattleSurface } from '../compactBattle/BattleSurface';
 import { AimControl } from './AimControl';
@@ -121,18 +122,27 @@ export function AttackIntentComposer({
   );
   const fireEnabled =
     blocked === null && anyLegalAssignment(attackIntent, context, projection);
+  // After a shot at a hex the torso and the turrets stay as they are.
+  const hasFired =
+    context.session !== null &&
+    context.attackerId !== null &&
+    primaryTargetThisTurn(context.session, context.attackerId) !== undefined;
   const twistOptions = useMemo(
     () =>
-      buildTwistOptions(
-        unit?.facing ?? Facing.North,
-        attackIntent.composedTwist,
-      ),
-    [unit?.facing, attackIntent.composedTwist],
+      hasFired
+        ? []
+        : buildTwistOptions(
+            unit?.facing ?? Facing.North,
+            attackIntent.composedTwist,
+          ),
+    [hasFired, unit?.facing, attackIntent.composedTwist],
   );
   // A vehicle turns turrets where a 'Mech twists its torso.
   const turrets =
     unit?.combatState?.kind === 'vehicle'
-      ? buildTurretControls(unit, context.session, attackIntent)
+      ? hasFired
+        ? []
+        : buildTurretControls(unit, context.session, attackIntent)
       : undefined;
 
   // A refusal belongs to one attempt at one draft. The engine retains the
@@ -241,23 +251,23 @@ export function AttackIntentComposer({
               />
             )}
             <div className="ml-auto max-w-full min-w-0">
-              {turrets ? (
-                turrets.map((turret) => (
-                  <TwistControl
-                    key={turret.turret}
-                    turret={turret}
-                    options={turret.options}
-                    onSetTwist={(facing) =>
-                      setComposedTwist(facing, turret.turret)
-                    }
-                  />
-                ))
-              ) : (
-                <TwistControl
-                  options={twistOptions}
-                  onSetTwist={setComposedTwist}
-                />
-              )}
+              {turrets
+                ? turrets.map((turret) => (
+                    <TwistControl
+                      key={turret.turret}
+                      turret={turret}
+                      options={turret.options}
+                      onSetTwist={(facing) =>
+                        setComposedTwist(facing, turret.turret)
+                      }
+                    />
+                  ))
+                : !hasFired && (
+                    <TwistControl
+                      options={twistOptions}
+                      onSetTwist={setComposedTwist}
+                    />
+                  )}
             </div>
           </div>
           <WeaponPalette

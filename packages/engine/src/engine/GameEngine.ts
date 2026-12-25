@@ -23,6 +23,7 @@ import {
 } from '@/types/gameplay/GameSessionInterfaces';
 import { type IHexGrid } from '@/types/gameplay/HexGridInterfaces';
 import { resolveJumpShakeOff } from '@/utils/gameplay/battlearmor/swarmSession';
+import { collapseBuildings } from '@/utils/gameplay/buildingCollapse';
 import { type D6Roller, diceRollerFromD6 } from '@/utils/gameplay/diceTypes';
 import {
   createGameSession,
@@ -313,7 +314,13 @@ export class GameEngine {
       session = rollSessionControlRolls(session, d6Roller);
       session = rollSessionPilotWakeUps(session, d6Roller);
       if (withdraws) session = runMoraleAndWithdrawalPass(session);
-      const burned = endTurnFires(session, d6Roller, grid);
+      // A building that burned down falls on whoever is in it.
+      const burned = collapseBuildings(
+        endTurnFires(session, d6Roller, grid),
+        session.events.length,
+        d6Roller,
+        grid,
+      );
       applyChangedSessionTerrain(grid, session, burned);
       session = burned;
 

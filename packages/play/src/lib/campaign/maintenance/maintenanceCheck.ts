@@ -105,7 +105,7 @@ export interface IMaintenanceCheckInput {
   readonly unpaid: boolean;
   /** The sum of the unit's quirk modifiers. */
   readonly quirkModifier?: number;
-  /** The faction's era modifier (`eraMaintenanceModifier`). */
+  /** The faction's era modifier (`eraCheckModifier`). */
   readonly eraModifier?: number;
   readonly options?: MaintenanceCheckOptions;
 }
