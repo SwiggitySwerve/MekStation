@@ -381,6 +381,7 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
       screen.getByText('The host starts this mission.'),
     ).toBeInTheDocument();
     expect(screen.queryByTestId('coop-launch-mission')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('coop-mission-ground')).toBeNull();
     expect(
       screen.getByRole('button', { name: 'Join Mission' }),
     ).toBeInTheDocument();
@@ -734,6 +735,45 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
       );
     },
   );
+
+  it.each([
+    ['its own ground', '', 'clear'],
+    ['the ground the host picks', 'heavy_woods', 'heavy_woods'],
+  ])('launches a co-op mission on %s', async (_name, pick, terrain) => {
+    const campaign = makeSoloLaunchCampaign('Ground');
+    const own = makeForce(campaign.rootForceId, ['u-host-1']);
+    const theirs = makeForce('force-guest', ['u-guest-1']);
+    mockGetCampaign.mockReturnValue({
+      ...campaign,
+      forces: new Map([
+        [own.id, own],
+        [theirs.id, theirs],
+      ]),
+      coopSession: createHostCoopSession('ABC234', 'match-launch-1'),
+    });
+    publishCoopParticipation({
+      matchId: 'match-launch-1',
+      missionId: 'mission-alpha',
+      playerId: 'guest',
+      role: 'guest',
+      choice: 'deploy',
+      forceId: theirs.id,
+    });
+    await act(async () => {
+      render(<CoopMissionLaunchPage />);
+    });
+    fireEvent.change(screen.getByLabelText('Terrain'), {
+      target: { value: pick },
+    });
+    const launchButton = await screen.findByTestId('coop-launch-mission');
+    await waitFor(() => expect(launchButton).not.toBeDisabled());
+    await act(async () => {
+      launchButton.click();
+    });
+    expect(mockLaunchCoopMission.mock.calls[0][0].mapConfig.terrain).toBe(
+      terrain,
+    );
+  });
 
   it('launches a co-op mission without quirks when the campaign plays without them', async () => {
     const baseCampaign = createCampaign('Co-op Without Quirks', 'mercenary');

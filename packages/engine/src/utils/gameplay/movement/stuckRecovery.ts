@@ -59,17 +59,25 @@ export function rollStuckRecoveryPSR(options: {
   readonly piloting: number;
   readonly componentDamage: IComponentDamageState;
   readonly d6Roller: D6Roller;
+  readonly grid: IHexGrid | undefined;
   readonly optionalRules: readonly string[] | undefined;
 }): IPSRResult {
-  const { componentDamage, d6Roller, optionalRules, piloting, psr, unit } =
-    options;
+  const {
+    componentDamage,
+    d6Roller,
+    grid,
+    optionalRules,
+    piloting,
+    psr,
+    unit,
+  } = options;
   return resolvePSR({
     pilotingSkill: piloting,
     psr,
     componentDamage,
     pilotWounds: unit.pilotWounds,
     diceRoller: d6Roller,
-    ...buildPsrUnitModifierInputs(unit),
+    ...buildPsrUnitModifierInputs(unit, { grid }),
     optionalRules,
   });
 }

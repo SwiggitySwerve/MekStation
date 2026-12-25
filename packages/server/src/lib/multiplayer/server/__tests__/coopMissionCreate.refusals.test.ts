@@ -404,7 +404,8 @@ describe('co-op mission create refusals leave durable state unchanged', () => {
         );
         expect(new Set(roster.map((unit) => unit.unitId)).size).toBe(24);
       } else {
-        expect(response.status).toBe(400);
+        // Only the unknown unit is refused by name, as a design that is gone.
+        expect(response.status).toBe(kind === 'unknown-player-ref' ? 409 : 400);
         expect(fixture.census()).toEqual(before);
       }
     },
