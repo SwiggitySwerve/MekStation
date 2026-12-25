@@ -7,6 +7,7 @@ import type { FogDetail, IFogContact } from '@/types/gameplay/FogView';
 
 import { GameSide } from '@/types/gameplay';
 import { deriveState } from '@/utils/gameplay/gameState';
+import { coordToKey } from '@/utils/gameplay/hexMath';
 import { missionStanding } from '@/utils/gameplay/objectives/battleMissionStanding';
 import { missionGoal } from '@/utils/gameplay/objectives/battleMissionText';
 
@@ -226,11 +227,40 @@ describe('what lies on the map', () => {
     expect(state(GameSide.Player).limbsInHex).not.toHaveProperty(
       place(red.position),
     );
-    expect(state('watcher')).toMatchObject({
-      limbsInHex: {},
-      demolitionCharges: [],
-    });
   });
+});
+
+it('leaves a list out that holds only what the other side has', () => {
+  const { units } = session.currentState;
+  const others = {
+    limbsInHex: { [coordToKey(red.position)]: 1 },
+    demolitionCharges: [
+      { hex: { q: 1, r: 1 }, side: GameSide.Opponent, damage: 10 },
+    ],
+    reinforcements: { 'red-2': { turn: 3, unit: units['red-2'] } },
+    c3Network: {
+      networks: [
+        { networkId: 'c3i-red', type: 'c3i', members: [{ entityId: 'red-1' }] },
+      ],
+    },
+  };
+  const keys = (added: object, audience: GameSide | 'watcher') =>
+    Object.keys(
+      buildFogView({
+        opening,
+        session: {
+          ...session,
+          currentState: { ...session.currentState, ...added } as IGameState,
+        },
+        audience,
+        contacts: {},
+      }).state,
+    );
+  for (const audience of [GameSide.Player, 'watcher'] as const)
+    expect(keys(others, audience)).toEqual(keys({}, audience));
+  expect(keys(others, GameSide.Opponent)).toEqual(
+    expect.arrayContaining(Object.keys(others)),
+  );
 });
 
 describe('a mission', () => {
