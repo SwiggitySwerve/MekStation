@@ -9,6 +9,7 @@ import {
   type IGameEvent,
   type IPilotHitPayload,
 } from '@/types/gameplay';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import { buildCriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 
 import { resolveWeaponHit } from '../phases/weaponAttackHitResolution';
@@ -109,8 +110,8 @@ describe('a limb blown off in the simulator', () => {
       destroyed: false,
       pilotWounds: 0,
       destroyedLocations: ['left_arm'],
-      ammoState: { [BIN.binId]: { remainingRounds: 0 } },
     });
+    expect(usableAmmo(unit)?.[BIN.binId]?.remainingRounds).toBe(0);
   });
 
   it('gives a buffered implant no feedback for slots nobody hit', () => {

@@ -29,7 +29,6 @@ import {
   wentWithLimb,
 } from '@/utils/gameplay/gameSessionAttackResolution.ammoExplosions';
 import { dumpingBinsHit } from '@/utils/gameplay/gameState/ammoDump';
-import { withoutLostBin } from '@/utils/gameplay/gameState/criticalHitEquipmentState';
 import { applyPilotHit } from '@/utils/gameplay/gameState/damageResolution';
 import { applyUnitEjected } from '@/utils/gameplay/gameState/unitExitState';
 import { isRiscPulseModuleName } from '@/utils/gameplay/riscPulseModule';
@@ -98,12 +97,7 @@ export function applyCritAmmoExplosions(
   for (const evt of damageResult.criticalEvents ?? []) {
     const target = entryAt(currentState.units, targetId);
     if (target.destroyed) break;
-    if (wentWithLimb(evt)) {
-      const left = withoutLostBin(target, evt.payload);
-      const units = { ...currentState.units, [targetId]: left };
-      currentState = { ...currentState, units };
-      continue;
-    }
+    if (wentWithLimb(evt)) continue;
     // Null for an empty bin, or equipment without represented explosion damage.
     const explosion = resolveCriticalExplosion(
       evt,

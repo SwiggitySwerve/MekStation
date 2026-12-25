@@ -6,6 +6,7 @@
 import type { ICriticalHitResolvedPayload, IGameEvent } from '@/types/gameplay';
 
 import { GameEventType } from '@/types/gameplay';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 
 import {
   catalogBattle,
@@ -91,7 +92,7 @@ describe('a limb blown off by a critical hit', () => {
   it('leaves no rounds that a launcher could fire or heat set off', () => {
     const { unit } = shootArm(DERVISH, BLOWN_OFF);
     expect(
-      Object.values(unit.ammoState ?? {})
+      Object.values(usableAmmo(unit) ?? {})
         .filter(({ weaponType }) => weaponType === 'srm-2')
         .map(({ location, remainingRounds }) => [location, remainingRounds]),
     ).toEqual([
