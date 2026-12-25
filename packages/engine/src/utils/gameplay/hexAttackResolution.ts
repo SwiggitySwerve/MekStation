@@ -40,6 +40,7 @@ import {
   missSpendsAmmoAndHeat,
   weaponClusterModifier,
 } from './clusterWeapons';
+import { plasmaTerrainDamage } from './damage/plasmaCannon';
 import { damageAtRange } from './damage/rangeDamage';
 import { iNarcRoundDamage } from './designatorMarkers';
 import { d6RollerFromDice, type D6Roller, type DiceRoller } from './diceTypes';
@@ -101,11 +102,20 @@ function hexShotDamage(input: {
       holdsCharge(attacker.ppcCapacitors?.[weaponId]),
     ),
   );
+  const facts = attacker.smallUnitWeaponsById?.[weaponId];
+  const plasma =
+    facts === undefined
+      ? plasmaTerrainDamage(
+          { id: weaponId, name: weaponName, damage },
+          d6RollerFromDice(input.diceRoller),
+        )
+      : undefined;
+  if (plasma !== undefined) return plasma;
   const small = smallUnitDamageGroups({
     attacker,
     // A hex is no unit: neither a platoon's nor a squad's rules apply to it.
     target: {},
-    facts: attacker.smallUnitWeaponsById?.[weaponId],
+    facts,
     weapon: { id: weaponId, name: weaponName, damage },
     shotsFired: 1,
     clusterRound: false,

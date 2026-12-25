@@ -69,6 +69,7 @@ import { roundsPerShot } from './clusterWeapons';
 import { airborneTerrainFeaturesFromSession } from './combatAirborneTerrain';
 import { resolveSessionCombatLineOfSightContext } from './combatProjection.los';
 import { primaryTargetLimit } from './crewSeats';
+import { isPlasmaCannon } from './damage/plasmaCannon';
 import { demolitionBlockedReason } from './demolitionState';
 import {
   boardNarcPodModifiers,
@@ -343,7 +344,11 @@ function weaponBlockedReason(
       ) === undefined
     )
       return 'Starts no fires';
-  } else if (!(weapon.damage > 0) || isTagDesignatorWeapon(identity))
+  } else if (
+    (!(weapon.damage > 0) &&
+      !isPlasmaCannon(weapon.weaponId, weapon.weaponName)) ||
+    isTagDesignatorWeapon(identity)
+  )
     return 'Does no damage to terrain';
   const bracket = getWeaponRangeBracket(distance, weaponRangeProfile(weapon));
   if (artillery && firesIndirectly(artillery, distance)) {

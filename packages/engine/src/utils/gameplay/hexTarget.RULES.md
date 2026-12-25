@@ -15,6 +15,9 @@ damage does. MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`.
   jungle 60, 100 and 130 (`Terrains.java:591-606`). At 90 or less they are at
   most heavy, at 50 or less light; at 0 the hex is rough
   (`TWGameManager.java:12079-12150`).
+- Plasma does twice its damage to woods and buildings: a rifle 10 + 2d6, a
+  cannon 3d6, doubled (`PlasmaRifleHandler.java:224-273`,
+  `PlasmaCannonHandler.java:306-368`).
 - Building: the construction factor drops and the building is rubble at 0, by the
   rule of [damageable cover](damageableCover.RULES.md).
 - Infantry and battle armor cannot clear woods
