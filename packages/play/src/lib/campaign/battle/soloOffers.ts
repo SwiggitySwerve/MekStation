@@ -1,3 +1,4 @@
+import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 import type { IContract } from '@/types/campaign/Mission';
 /**
  * Use the contract market's own terms. Publishing the same selection twice
@@ -17,6 +18,10 @@ import { deserializeCampaignBody } from '../persistence/serializeCampaign';
 import { resolveSalvagePercent } from '../salvage/salvageEngine.allocation';
 import { createDailyRandom } from '../utils/campaignRng';
 
+/**
+ * The desk's offers: three rolled for this round, then the follow-up the last
+ * mission led to, if there is one.
+ */
 export function soloContracts(
   body: SerializedCampaignBody,
   pilots: IContractCrew['pilots'],
@@ -25,7 +30,12 @@ export function soloContracts(
   const round = body.rosterProjection?.missionCount ?? 0;
   const stream = 'solo-contracts:' + round;
   const random = createDailyRandom(campaign, campaign.currentDate, stream);
-  return generateAtBContracts(
+  const last = body.rosterProjection?.missions.at(-1)?.id;
+  const { contractMarket }: ICampaignWithCommand = campaign;
+  const followUps = (contractMarket?.offers ?? []).filter(
+    ({ followUpOf }) => followUpOf !== undefined && followUpOf === last,
+  );
+  const rolled = generateAtBContracts(
     campaign,
     3,
     undefined,
@@ -52,6 +62,7 @@ export function soloContracts(
         describeSoloOffer(contract),
       ]).slice(0, 32),
   }));
+  return [...rolled, ...followUps];
 }
 export function describeSoloOffer(contract: IContract): ISoloOffer {
   const terms = contract.paymentTerms;
@@ -65,5 +76,6 @@ export function describeSoloOffer(contract: IContract): ISoloOffer {
     victory: calculateTotalPayout(terms, 'success').amount,
     draw: calculateTotalPayout(terms, 'partial').amount,
     defeat: calculateTotalPayout(terms, 'failure').amount,
+    ...(contract.followUpOf !== undefined && { followUp: true }),
   };
 }
