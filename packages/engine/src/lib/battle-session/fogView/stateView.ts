@@ -180,19 +180,21 @@ function unitOnBoard(
   return contact.lastKnown ? lostUnitState(unit, contact.lastKnown) : null;
 }
 
+/** An empty list would tell the audience that the other side has entries. */
+const orLeftOut = <T extends object>(list: T): T | undefined =>
+  Object.keys(list).length > 0 ? list : undefined;
+
 /** The networks with a member of the audience's own, for its own eyes. */
 function ownNetworks(
   networks: IGameState['c3Network'],
   own: ReadonlySet<string>,
 ): IGameState['c3Network'] {
-  return (
-    networks && {
-      ...networks,
-      networks: networks.networks.filter((network) =>
-        network.members.every((member) => own.has(member.entityId)),
-      ),
-    }
+  const known = orLeftOut(
+    (networks?.networks ?? []).filter((network) =>
+      network.members.every((member) => own.has(member.entityId)),
+    ),
   );
+  return known && { ...networks, networks: known };
 }
 
 /** The entries whose key the table calls `open`. */
@@ -243,11 +245,12 @@ function limbsAtHand(
       .filter(({ id }) => own.has(id))
       .map(({ position }) => coordToKey(position)),
   );
-  return (
-    limbsInHex &&
+  return orLeftOut(
     Object.fromEntries(
-      Object.entries(limbsInHex).filter(([hex]) => at.has(hex)),
-    )
+      Object.entries(limbsInHex ?? {}).filter(
+        ([hex, count]) => count > 0 && at.has(hex),
+      ),
+    ),
   );
 }
 
@@ -337,15 +340,15 @@ export function buildFogView(
       terrainOverrides: knownTerrain(source, own),
       limbsInHex: limbsAtHand(state, own),
       mission: knownMission(state, own),
-      reinforcements:
-        state.reinforcements &&
+      reinforcements: orLeftOut(
         Object.fromEntries(
-          Object.entries(state.reinforcements).filter(
+          Object.entries(state.reinforcements ?? {}).filter(
             ([, { unit }]) => unit.side === audience,
           ),
         ),
-      demolitionCharges: state.demolitionCharges?.filter(
-        ({ side }) => side === audience,
+      ),
+      demolitionCharges: orLeftOut(
+        (state.demolitionCharges ?? []).filter(({ side }) => side === audience),
       ),
       fogView: {
         contacts,
