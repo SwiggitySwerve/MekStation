@@ -487,3 +487,21 @@ export function binsFeedingWeapon(
   const byId = binsFor(ammoState, weapon.id, weapon.id);
   return byId.length > 0 ? byId : binsFor(ammoState, weapon.name);
 }
+
+/** Whether the bin this weapon would draw from now holds such rounds. */
+export function drawsMunition(
+  ammoState: Readonly<Record<string, IAmmoSlotState>> | undefined,
+  weapon: { readonly id: string; readonly name?: string },
+  munition: NonNullable<IAmmoSlotState['munition']>,
+): boolean {
+  // The bin it draws from is one of these, so most units need no search.
+  if (
+    !ammoState ||
+    !Object.values(ammoState).some((bin) => bin.munition === munition)
+  )
+    return false;
+  return (
+    findAvailableAmmoBin(ammoState, weapon.name ?? weapon.id, weapon.id)
+      ?.munition === munition
+  );
+}

@@ -29,6 +29,7 @@ import { paysForSpotting } from '../designatorMarkers';
 import { isStealthArmorActive } from '../electronicWarfare/fromUnits';
 import { empToHitModifiers } from '../empInterference';
 import { squadAltitude } from '../movement/squadFlight';
+import { firesPrecision } from '../precisionRounds';
 import { proneFireModifier } from '../proneFire';
 import { protoArmCriticalsByWeapon } from '../protomech/weaponMounts';
 import { unitSensorHits } from '../sensorDamage';
@@ -172,6 +173,8 @@ export function buildWeaponAttackAttackerToHitState(
       firesArmorPiercing(unit.ammoState, weapon) && {
         firesArmorPiercingRound: true,
       }),
+    ...(weapon &&
+      firesPrecision(unit.ammoState, weapon) && { firesPrecisionRound: true }),
     ...prostheticPenalty(unit),
     ...(calledShotOptions.firingFacts?.infantrySecondary && {
       infantrySecondary: calledShotOptions.firingFacts.infantrySecondary,

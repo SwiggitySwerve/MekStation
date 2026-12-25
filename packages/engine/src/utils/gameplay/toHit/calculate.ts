@@ -21,6 +21,7 @@ import {
   sameHexInfantryModifiers,
 } from '../infantry/ranged';
 import { hasGunneryAptitude } from '../naturalAptitude';
+import { precisionModifier } from '../precisionRounds';
 import {
   protoSensorRangeBlocked,
   protoSensorRangeBlockReason,
@@ -232,14 +233,16 @@ function collectMovementModifiers({
       target.evasionBonus,
     ),
   );
-  appendModifier(
-    modifiers,
-    calculateTargetSkiddedModifier(target.skiddedThisTurn),
-  );
-  if (!usesAerospaceMovement(target)) {
+  const skidded = calculateTargetSkiddedModifier(target.skiddedThisTurn);
+  const sprinted = usesAerospaceMovement(target)
+    ? null
+    : calculateTargetSprintedModifier(target.sprintedThisTurn);
+  appendModifier(modifiers, skidded);
+  appendModifier(modifiers, sprinted);
+  if (attacker.firesPrecisionRound) {
     appendModifier(
       modifiers,
-      calculateTargetSprintedModifier(target.sprintedThisTurn),
+      precisionModifier([targetMovementModifier, skidded, sprinted]),
     );
   }
   return modifiers;

@@ -14,6 +14,7 @@ export type AmmoMunition =
   | 'artemis-v-capable'
   | 'fragmentation'
   | 'narc-capable'
+  | 'precision'
   | 'semi-guided'
   | 'tandem-charge';
 

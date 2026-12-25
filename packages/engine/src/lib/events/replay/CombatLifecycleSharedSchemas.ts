@@ -329,6 +329,7 @@ const ammoConstructionInitSchema = z
         'artemis-v-capable',
         'fragmentation',
         'narc-capable',
+        'precision',
         'semi-guided',
         'tandem-charge',
       ])

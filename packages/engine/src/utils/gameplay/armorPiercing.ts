@@ -12,7 +12,7 @@ import type { IAmmoSlotState, ILocationDamage } from '@/types/gameplay';
 
 import type { ArmorTypeByLocation } from './damage/specialArmor';
 
-import { findAvailableAmmoBin } from './ammoTracking/state';
+import { drawsMunition } from './ammoTracking/state';
 import {
   isTandemChargeBin,
   TANDEM_CHARGE_CRITICAL_MODIFIER,
@@ -38,12 +38,7 @@ export function firesArmorPiercing(
   ammoState: Readonly<Record<string, IAmmoSlotState>> | undefined,
   weapon: { readonly id: string; readonly name?: string },
 ): boolean {
-  // The bin it draws from is one of these, so most units need no search.
-  if (!ammoState || !Object.values(ammoState).some(isArmorPiercingBin))
-    return false;
-  return isArmorPiercingBin(
-    findAvailableAmmoBin(ammoState, weapon.name ?? weapon.id, weapon.id),
-  );
+  return drawsMunition(ammoState, weapon, 'armor-piercing');
 }
 
 /** By the gun's calibre (TWRulesAmmo.java:50-67). */
