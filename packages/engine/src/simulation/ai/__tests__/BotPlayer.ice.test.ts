@@ -11,6 +11,7 @@ import { hexDistance } from '@/utils/gameplay/hexMath';
 import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 
 import { planRunnerMovementLeg } from '../../runner/phases/movementCommit';
+import { priceWays } from '../AIWays';
 import { BotPlayer } from '../BotPlayer';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
@@ -157,6 +158,45 @@ it.each([
     }
   },
 );
+
+it.each([
+  [2, 0],
+  [4, 0],
+  [5, 0],
+  [7, 1],
+])(
+  'bound for an edge, with land %i hexes aside, enters %i hexes of ice',
+  (aside, onIce) => {
+    const row: IsIce = ({ q, r }) => r === 1 && q > -aside;
+    const ai = { missionGoal: { edge: 'north', mapRadius: RADIUS } } as const;
+    for (const start of [2, 4])
+      for (const seed of SEEDS) {
+        const entered = drive(row, { ai, seed, start, turns: 8 });
+        expect(iceIn(entered, row)).toBe(onIce);
+        expect(entered.at(-1)!.r).toBe(-RADIUS);
+      }
+  },
+);
+
+it('looks for a way round even where crossing brings it far ahead', () => {
+  const over = {
+    destination: { q: 0, r: -1 },
+    facing: Facing.North,
+    movementType: MovementType.Run,
+    mpCost: 4,
+    heatGenerated: 0,
+  };
+  const round = { ...over, mpCost: 9 };
+  const [move] = priceWays(
+    [over],
+    toAIUnitState(stateOf(TANK, 3), [], 4),
+    boardWith(pond),
+    () => [round],
+    ({ avoidsIce }) =>
+      avoidsIce ? { cost: -9000, onIce: false } : { cost: -1500, onIce: true },
+  );
+  expect(move).toMatchObject({ mpCost: 9, avoidsIce: true, wayCost: -9000 });
+});
 
 it('does not land on ice from a jump when it can land beside it', () => {
   for (const seed of SEEDS)

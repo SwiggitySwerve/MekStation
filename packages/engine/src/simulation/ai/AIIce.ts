@@ -120,6 +120,11 @@ export interface IIceCost {
  * worth. `waysTo` measures that for every hex. Less than nothing for a move
  * that leads there, so a unit follows the shore to the land round the ice. One
  * that no way leads there keeps to the land; one without any moves freely.
+ *
+ * For a unit on its way out over a map edge, `missionGoalScore` counts that
+ * same way already, so only the ice a move enters is added. The straight
+ * distance a retreat or a point scores stays on top: such a unit crosses for a
+ * somewhat shorter detour.
  */
 export function iceCosts(
   unit: IAIUnitState,
@@ -129,6 +134,12 @@ export function iceCosts(
   waysTo: (goal: InHex) => ReadonlyMap<string, { readonly cost: number }>,
 ): (move: IMove) => IIceCost {
   const start = coordToKey(unit.position);
+  const { isRetreating, missionGoal } = unit;
+  const wayIsScored =
+    !isRetreating &&
+    missionGoal !== undefined &&
+    'edge' in missionGoal &&
+    missionGoal.way?.has(start) === true;
   let ways = waysTo(aimOf(unit, grid, enemies, isThin));
   if (!ways.has(start)) ways = waysTo((at) => !isThin(at));
   const ahead = ways.get(start)?.cost;
@@ -140,7 +151,9 @@ export function iceCosts(
           : 0
         : (path?.slice(1).filter(isThin).length ?? 0);
     if (ahead === undefined) return { cost: 0, onIce: false };
-    const left = ways.get(coordToKey(destination))?.cost ?? ahead;
+    const left = wayIsScored
+      ? ahead
+      : (ways.get(coordToKey(destination))?.cost ?? ahead);
     return {
       cost: POINT * (ICE_DETOUR * entered + left - ahead),
       onIce: entered > 0,
