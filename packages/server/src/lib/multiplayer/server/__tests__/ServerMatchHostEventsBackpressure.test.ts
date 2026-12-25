@@ -463,14 +463,36 @@ describe('per-viewer fact fan-out honours the bounded queue', () => {
     expect(host.viewerIssued('pB')).toBe(held + 1 + missed.length);
   });
 
-  it('starts from the receipt, so a hole in what was sent is filled too', async () => {
-    const { host, sockB, held } = await stalledViewer();
-    expect(held).toBeGreaterThan(0);
-    sockB.buffered = 0;
-    await ack(host, held - 1);
-    const missed = deliveredSequences(sockB);
-    expect(missed).toEqual(missed.map((_, index) => held + index));
-    expect(missed.length).toBeGreaterThan(1);
+  it('sends nothing twice when the first receipts of a replay come in', async () => {
+    // The seat confirmed everything before it reloaded, so little is
+    // unconfirmed, yet most of the new replay is still on its way.
+    const { host, sockB } = await seatedHost();
+    await advance(host, 0);
+    generation = headOf(sockB.sent).streamGeneration;
+    await ack(host, host.viewerIssued('pB') - 1);
+    host.detachSocket(sockB);
+    const reloaded = makeSocket();
+    await host.handleSessionJoin(
+      reloaded,
+      'pB',
+      undefined,
+      MATCH,
+      undefined,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
+    const given = Math.max(...deliveredSequences(reloaded));
+    expect(given).toBeGreaterThan(2);
+    reloaded.buffered = MAX_BUFFERED_BYTES + 1;
+    await advance(host, 1);
+    reloaded.buffered = 0;
+    for (let sequence = 0; sequence <= given; sequence += 1)
+      await ack(host, sequence);
+
+    const all = deliveredSequences(reloaded);
+    expect(all).toHaveLength(host.viewerIssued('pB'));
+    expect(all.length).toBeGreaterThan(given + 1);
+    expect(all).toEqual(all.map((_, index) => index));
+    expect(replays(reloaded)).toBe(2);
   });
 
   it('closes only the slow tab when its catch-up cannot read the match', async () => {

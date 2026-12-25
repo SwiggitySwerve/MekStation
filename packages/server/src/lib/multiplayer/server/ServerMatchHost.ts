@@ -2220,9 +2220,10 @@ export class ServerMatchHost {
       }
     }
     // Resume the same way a reconnect does, once little is unconfirmed and
-    // the connection has room. It starts from the receipt, so a hole in
-    // what was sent is filled too, but never after what this connection
-    // was given: the receipt may be another tab's.
+    // the connection has room. It starts after what this connection was
+    // handed, not after the receipt: the rest is still on its way, or the
+    // receipt is another tab's. A client that lost something on the way asks
+    // for it itself.
     if (this.deliveryCursors.unacked(playerId) >= MAX_VIEWER_UNACKED) return;
     const isolated = this.deliveryCursors.isIsolated(playerId);
     // Claimed together: a catch-up can publish the opponent's reply, which
@@ -2235,14 +2236,13 @@ export class ServerMatchHost {
           this.broadcaster.claimCatchUp(attached.socket, isolated),
       );
     for (const { socket } of lacking) {
-      const given = this.broadcaster.deliveredCursor(socket);
       try {
         await this.handleSessionJoin(
           socket,
           playerId,
           undefined,
           this.matchId,
-          given === undefined ? given : Math.min(given, deliverySequence),
+          this.broadcaster.deliveredCursor(socket),
           this.socketReaderMaxVersions.get(socket),
           streamGeneration,
           undefined,
