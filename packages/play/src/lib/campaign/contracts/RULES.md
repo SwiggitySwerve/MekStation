@@ -69,7 +69,7 @@ CampaignNewDayManager.java:2230-2258).
   sent, more for a better roll; there are none here, so reinforcements cost
   nothing. In a co-op campaign everybody sent starts on the map and counts. The
   enemy (`selectBattleOpponents`) comes from its faction's table where there is
-  one. The percentage is the difficulty option times 85 to 120%, plus 5 points
+  one, at the contract's equipment rating. The percentage is the difficulty option times 85 to 120%, plus 5 points
   for each level of enemy morale (our own rule). The enemy may have half as many
   units again as the player, and at least two more (`largestEnemy`, our own
   rule; MekHQ adds lances until the strength is met). A co-op mission with more
@@ -128,6 +128,10 @@ CampaignNewDayManager.java:2230-2258).
   worse enemy breaks more easily and an Elite one less; minor powers, rebels,
   pirates and mercenaries break more easily, Clans less. A contract from before
   keeps 0. A follow-up keeps the skill of the contract it came from.
+- **The enemy's equipment** (same file) is rated with it, F to A\*, except that
+  attacking adds nothing and a Clan has no floor. A better rating draws newer and
+  rarer designs, not a stronger force: that is still sized by Battle Value. A
+  contract from before meets an ordinary force: C, or a Clan's front line.
 
 Solo operations close after one battle and keep the old rules.
 

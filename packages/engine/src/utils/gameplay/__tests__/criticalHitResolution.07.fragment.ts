@@ -93,11 +93,11 @@ describe('equipment slots in manifest', () => {
     expect(result.hits).toHaveLength(1);
     expect(result.hits[0].slot).toMatchObject({
       componentType: 'equipment',
-      componentName: 'CASE',
+      componentName: 'Communications Equipment',
     });
     expect(result.hits[0].effect).toEqual({
       type: CriticalEffectType.EquipmentDestroyed,
-      equipmentDestroyed: 'CASE',
+      equipmentDestroyed: 'Communications Equipment',
     });
     expect(result.updatedComponentDamage).toEqual(DEFAULT_COMPONENT_DAMAGE);
   });

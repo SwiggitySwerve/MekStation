@@ -63,6 +63,24 @@ export interface ISalvageCampaignExtensions {
 export type ICampaignWithSalvageState = ICampaignWithBattleState &
   ISalvageCampaignExtensions;
 
+/**
+ * The battles whose salvage the next day works out: those `queued`, and those
+ * applied on their review page since the last day.
+ */
+export function outcomesAwaitingSalvage(
+  campaign: ICampaign,
+  queued: readonly ICombatOutcome[],
+): readonly ICombatOutcome[] {
+  const { recentlyAppliedOutcomes = [], salvageReportedBattleIds = [] } =
+    campaign as ICampaignWithSalvageState;
+  return [
+    ...queued,
+    ...recentlyAppliedOutcomes.filter(
+      ({ matchId }) => !salvageReportedBattleIds.includes(matchId),
+    ),
+  ];
+}
+
 /** Per-outcome summary so tests + UI can introspect what happened. */
 export interface ISalvageProcessed {
   readonly matchId: string;
