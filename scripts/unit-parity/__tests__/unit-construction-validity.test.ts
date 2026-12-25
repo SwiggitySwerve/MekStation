@@ -222,7 +222,7 @@ describe('mech capture consumes the app projection', () => {
     const result = captureMechValidity(mech, 'mixed.mtf');
     expect(result.isValid).toBe(false);
     expect(result.errors).toContain(
-      'VAL-BM-011: ER Medium Laser (Clan) has intro date of 2817',
+      'VAL-BM-011: ER Medium Laser (Clan) exists from 2817, this design is from 2750',
     );
   });
 
@@ -239,7 +239,7 @@ describe('mech capture consumes the app projection', () => {
     );
     expect(result.isValid).toBe(false);
     expect(result.errors).toContain(
-      'VAL-BM-011: Stealth has intro date of 3063',
+      'VAL-BM-011: Stealth exists from 3063, this design is from 3025',
     );
   });
 

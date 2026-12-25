@@ -37,6 +37,7 @@ import {
 } from '@/utils/gameplay/designatorMarkers';
 import { ghostTargetModifiers } from '@/utils/gameplay/electronicWarfare/ghostTargets';
 import { isGroundToGroundGameAttack } from '@/utils/gameplay/groundToGround';
+import { directMortarModifiers } from '@/utils/gameplay/indirectFire';
 import { loadedSemiGuided } from '@/utils/gameplay/indirectFireSemiGuided';
 import { hasGunneryAptitude } from '@/utils/gameplay/naturalAptitude';
 import { isArmLocation } from '@/utils/gameplay/overheadArms';
@@ -206,6 +207,7 @@ function evaluateShot(
       },
     ),
   );
+  modifiers.push(...directMortarModifiers(weapon, ctx.usesIndirectFire));
   const flight = flightAttackModifier(
     {
       ...shooter,
@@ -288,6 +290,7 @@ function evaluateShot(
           loadedSemiGuided(ctx.attacker.ammoState, weapon),
         targetTagDesignated: ctx.target.tagDesignated,
         isIndirectFire: ctx.usesIndirectFire,
+        isBlindLob: indirect?.blind,
       },
       unmarked.modifiers,
     ),

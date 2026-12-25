@@ -6,6 +6,7 @@ import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExten
 import type { IContract } from '@/types/campaign/Mission';
 
 import { toast } from '@/components/shared/Toast';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { openBattles } from '@/lib/campaign/contracts/contractBattles';
 import { recommendedVerdict } from '@/lib/campaign/contracts/contractCompletion';
 import { applyPreset } from '@/lib/campaign/presetService';
@@ -352,7 +353,7 @@ it('stops a month on the last day of a battle nobody was asked about', () => {
   expect(contract().battles?.some(({ refusedOn }) => refusedOn)).toBe(false);
   expect(toast).toHaveBeenCalledWith(
     expect.objectContaining({
-      message: expect.stringContaining(battle.dueOn),
+      message: expect.stringContaining(formatCampaignDate(battle.dueOn)),
       variant: 'warning',
     }),
   );

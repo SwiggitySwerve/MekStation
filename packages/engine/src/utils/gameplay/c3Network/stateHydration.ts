@@ -25,8 +25,7 @@ function isC3UnitActive(
     !unit.destroyed &&
     !unit.hasEjected &&
     !unit.hasRetreated &&
-    unit.shutdown !== true &&
-    unit.isPassenger !== true
+    unit.shutdown !== true
   );
 }
 

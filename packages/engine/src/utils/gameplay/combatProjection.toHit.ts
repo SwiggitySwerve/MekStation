@@ -25,6 +25,7 @@ import {
   boardNarcPodModifiers,
   isTagDesignatorWeapon,
 } from './designatorMarkers';
+import { directMortarModifiers } from './indirectFire';
 import { loadedSemiGuided } from './indirectFireSemiGuided';
 import { impossibleRangeModifier } from './toHit/rangeModifiers';
 export { deriveIndirectFireProjection } from './combatProjection.indirectFire';
@@ -170,6 +171,7 @@ function buildProjectionSemiGuidedTagContext(
     isIndirectFire: indirectFire?.available === true,
     indirectFirePenalty: indirectFire?.toHitPenalty ?? 0,
     spotterAttacked: indirectFire?.spotterAttackedThisTurn,
+    isBlindLob: indirectFire?.basis === 'blind',
   };
 }
 
@@ -192,6 +194,7 @@ function calculateProjectionToHit(
     ...input,
     contextModifiers: [
       ...input.contextModifiers,
+      ...directMortarModifiers(primaryWeapon, indirectFire?.available === true),
       ...boardNarcPodModifiers(
         combatState.units,
         attacker.unitId,

@@ -180,6 +180,8 @@ export function useNetworkedMovePlanner({
           onFacingChange: (next: Facing) =>
             setState({ unitId: moverId, movementType, backward, facing: next }),
           capability: context?.capability,
+          capabilities,
+          mpCost: preview?.kind === 'accepted' ? preview.mpCost : undefined,
           optionalRules,
           blocked:
             preview?.kind === 'refused' && preview.blockedBy !== undefined,

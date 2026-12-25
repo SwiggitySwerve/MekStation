@@ -41,7 +41,7 @@ import {
 import { isPlayingSeat, type IMatchSeat } from '@/types/multiplayer/Lobby';
 import { sidesStanding } from '@/utils/gameplay/battleSides';
 import { createUnitControlChangedEvent } from '@/utils/gameplay/gameEvents/unitControl';
-import { unitsAndReinforcements } from '@/utils/gameplay/gameState/reinforcementState';
+import { battleUnits } from '@/utils/gameplay/gameState/reinforcementState';
 import { logger } from '@/utils/logger';
 
 import type { IServerMatchHostIntentContext } from './ServerMatchHostIntent';
@@ -186,7 +186,7 @@ export class ServerMatchHostUnitControl {
 
   /** Those still on their way as well: the host may choose where they arrive. */
   private units() {
-    return unitsAndReinforcements(this.host.session().currentState);
+    return battleUnits(this.host.session().currentState);
   }
 
   private commands(): readonly ICommandedUnit[] {

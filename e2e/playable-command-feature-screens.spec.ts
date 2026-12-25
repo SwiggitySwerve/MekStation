@@ -390,7 +390,7 @@ async function captureMissionReadinessScreens(
       'No refit order will be created',
     );
     await expect(page.getByTestId('campaign-refit-context')).toContainText(
-      '3025-01-03',
+      '1/3/3025',
     );
     await expect(page.getByTestId('campaign-refit-context')).toContainText(
       'Campaign refit limits',

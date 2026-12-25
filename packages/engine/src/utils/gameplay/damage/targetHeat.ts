@@ -93,7 +93,7 @@ export function withFlames<Shot extends IHeatShot>(
 export function shotMode(
   weapon: { readonly id: string; readonly name: string },
   chosen: string | undefined,
-  bin: Pick<IAmmoSlotState, 'weaponType'> | null | undefined,
+  bin: Pick<IAmmoSlotState, 'weaponType' | 'munition'> | null | undefined,
 ): WeaponFireMode | undefined {
   if (bin && (isInfernoBin(bin) || atmRound(bin) === 'iiw')) return 'Heat';
   if (chosen === 'Heat')

@@ -6,6 +6,7 @@ import type {
 } from '@/types/gameplay';
 
 import { buildEnvironmentalAttackModifiers } from '@/utils/gameplay/combatProjection.conditions';
+import { directMortarModifiers } from '@/utils/gameplay/indirectFire';
 import { terrainFeaturesAt } from '@/utils/gameplay/sessionTerrain';
 import { unitAbilityIds } from '@/utils/gameplay/spaModifiers/canonicalize';
 import {
@@ -87,6 +88,10 @@ export function buildWeaponAttackModifierPayload(options: {
     ...declaredModifiers,
     ...(iNarcHomingModifier ? [iNarcHomingModifier] : []),
     ...(narcPodModifier ? [narcPodModifier] : []),
+    ...directMortarModifiers(
+      weapon,
+      semiGuidedTagContext?.isIndirectFire === true,
+    ),
   ];
   const iNarcAdjustedModifiers =
     iNarcHaywireModifier !== null

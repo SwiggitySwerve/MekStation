@@ -248,6 +248,8 @@ export const REPLAY_INPUT_PROVENANCE_MANIFEST = {
   [GameEventType.RetreatTriggered]: NONE,
   [GameEventType.ArrivalHexChosen]: NONE,
   [GameEventType.UnitArrived]: provenance({ time: ['turn'] }),
+  [GameEventType.UnitBoarded]: provenance({ time: ['turn'] }),
+  [GameEventType.UnitGotOff]: provenance({ time: ['turn'] }),
   [GameEventType.UnitRetreated]: provenance({ time: ['turn'] }),
   [GameEventType.UnitEjected]: provenance({ time: ['turn'] }),
   [GameEventType.ObjectiveCaptured]: provenance({ time: ['turn'] }),

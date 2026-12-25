@@ -9,6 +9,7 @@ import userEvent from '@testing-library/user-event';
 import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { ToastProvider } from '@/components/shared/Toast';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { generateAtBContracts } from '@/lib/campaign/contractMarket';
 import {
   EMPLOYER_FACTIONS,
@@ -72,7 +73,7 @@ it('begins in the year picked on the first step', async () => {
   await press('Continue');
   await press('Add Pilot');
   await press('Continue');
-  expect(screen.getByText('3050-01-01')).toBeVisible();
+  expect(screen.getByText(formatCampaignDate('3050-01-01'))).toBeVisible();
   await press('Create Campaign');
 
   const start = campaignDateFrom('3050-01-01');

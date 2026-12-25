@@ -177,7 +177,6 @@ export function buildPhysicalAttackInput(options: {
       targetEjected: target.hasEjected,
       attackerBoardId: unit.boardId,
       targetBoardId: target.boardId,
-      targetIsPassenger: target.isPassenger,
       targetIsSwarming: target.isSwarming,
       targetIsSwarmingInfantryOnAttacker: targetIsSwarmingInfantryOnAttacker(
         unit.id,

@@ -15,7 +15,7 @@ interface IAsker {
 }
 
 /** The campaign a door guest asks from; undefined for this computer's own. */
-function guestCampaign(req: IAsker): string | undefined {
+export function guestCampaign(req: IAsker): string | undefined {
   const value = req.headers[DOOR_GUEST_HEADER];
   return value === undefined ? undefined : decodeURIComponent(String(value));
 }
