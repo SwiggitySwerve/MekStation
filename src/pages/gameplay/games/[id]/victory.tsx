@@ -32,10 +32,7 @@ import {
   PostBattleResultLinks,
   useIsActiveQuickGameMatch,
 } from '@/components/gameplay/post-battle/PostBattleResultLinks';
-import {
-  UNIT_RESULT_COLUMNS,
-  UNIT_RESULT_TABLE_CLASS,
-} from '@/components/gameplay/post-battle/unitResultColumns';
+import { UNIT_RESULT_COLUMNS } from '@/components/gameplay/post-battle/unitResultColumns';
 import { useNamedReport } from '@/components/gameplay/post-battle/useNamedReport';
 import {
   unitStatusKind,
@@ -173,7 +170,7 @@ export function VictoryScreen({
           >
             <DataTable
               label="Unit Results"
-              className={UNIT_RESULT_TABLE_CLASS}
+              blocks
               columns={unitColumns}
               rows={report.units}
               rowKey={(unit) => unit.unitId}
