@@ -5,10 +5,22 @@ import type {
   IPermissionGrant,
 } from '@/types/vault';
 
-import type { PermissionService } from './PermissionService';
+import type {
+  IGrantPermissionOptions,
+  PermissionService,
+} from './PermissionService';
 import type { VaultFolderRepository } from './VaultFolderRepository';
 
 import { getContactRepository } from './ContactRepository';
+
+/** Makes the grant, and throws the reason when the service refuses it. */
+async function grantOrThrow(
+  permissionService: PermissionService,
+  options: IGrantPermissionOptions,
+): Promise<void> {
+  const result = await permissionService.grant(options);
+  if (!result.success) throw new Error(result.error);
+}
 
 export async function shareFolderWithContact(
   folderRepo: VaultFolderRepository,
@@ -17,21 +29,20 @@ export async function shareFolderWithContact(
   contactFriendCode: string,
   level: PermissionLevel,
 ): Promise<boolean> {
-  await folderRepo.setFolderShared(folderId, true);
-
   const contactRepo = getContactRepository();
   const contact = await contactRepo.getByFriendCode(contactFriendCode);
   const contactName = contact
     ? contact.nickname || contact.displayName
     : contactFriendCode;
 
-  await permissionService.grant({
+  await grantOrThrow(permissionService, {
     granteeId: contactFriendCode,
     granteeName: contactName,
     scopeType: 'folder',
     scopeId: folderId,
     level,
   });
+  await folderRepo.setFolderShared(folderId, true);
 
   return true;
 }
@@ -49,7 +60,7 @@ export async function shareItemWithContact(
     ? contact.nickname || contact.displayName
     : contactFriendCode;
 
-  await permissionService.grant({
+  await grantOrThrow(permissionService, {
     granteeId: contactFriendCode,
     granteeName: contactName,
     scopeType: 'item',
@@ -72,7 +83,7 @@ export async function shareCategoryWithContact(
     ? contact.nickname || contact.displayName
     : contactFriendCode;
 
-  await permissionService.grant({
+  await grantOrThrow(permissionService, {
     granteeId: contactFriendCode,
     granteeName: contactName,
     scopeType: 'category',
