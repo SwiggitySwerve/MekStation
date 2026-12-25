@@ -85,7 +85,7 @@ export interface UseUnitInspectorProjectionOptions {
   /** The game side the viewer controls; null for a watcher. */
   readonly viewerSide: GameSide | null;
   /**
-   * Per-opponent intel tier map from `ITacticalShellState.opponentVisibilityScopes`.
+   * Per-opponent intel tier map of the viewer.
    * Key = opponent player id. Missing key defaults to 'rough'.
    */
   readonly opponentVisibilityScopes: Readonly<

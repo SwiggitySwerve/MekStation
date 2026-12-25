@@ -8,7 +8,6 @@ import type { ComposerNextStep } from '../MovementIntentComposer/movementDecisio
 import type { IBattleControlsProps } from './PlayableBattle';
 
 import { viewerSideOf } from '../GameplayLayout.types';
-import { ShellSlot } from '../TacticalCommandShell';
 import { PassActivation } from '../TacticalTurnRail/PassActivation';
 import { shownBattleGoal } from '../turnSequence/shownBattleGoal';
 import {
@@ -285,19 +284,14 @@ export function BattlePanelContent({
           )}
         </div>
         <div hidden={panel !== 'unit'}>
-          <ShellSlot
-            id={compact ? 'mobile-drawer' : 'right-tray'}
-            ownerId={compact ? 'RecordSheetDrawer' : 'RecordSheetPanel'}
-          >
-            {panel === 'unit' &&
-              (compact ? (
-                inspectSheet(selected)
-              ) : (
-                <div data-testid="record-sheet-panel">
-                  {inspectSheet(selected)}
-                </div>
-              ))}
-          </ShellSlot>
+          {panel === 'unit' &&
+            (compact ? (
+              inspectSheet(selected)
+            ) : (
+              <div data-testid="record-sheet-panel">
+                {inspectSheet(selected)}
+              </div>
+            ))}
         </div>
         <div hidden={panel !== 'map'} className={mapStyles.tools}>
           <div ref={panels.setMap} />

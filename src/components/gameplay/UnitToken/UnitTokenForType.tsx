@@ -18,6 +18,7 @@ import type { TacticalAnimation } from '@/stores/useAnimationQueue';
 import type { IGameEvent, IHexCoordinate, IUnitToken } from '@/types/gameplay';
 
 import { useMovementTween } from '@/components/gameplay/animation/useMovementTween';
+import { useElectedSpotters } from '@/components/gameplay/ElectedSpotters';
 import {
   isTokenVisibleToViewer,
   useWitnessedEvents,
@@ -29,7 +30,6 @@ import {
   useHexPlaces,
   useTabletopProjection,
 } from '@/components/gameplay/HexMapDisplay/TabletopContext';
-import { useElectedSpotters } from '@/components/gameplay/TacticalCommandShell';
 import { MovementType } from '@/types/gameplay';
 
 import type { IsometricVisibilityRule } from './UnitTokenForType.effects';
@@ -220,7 +220,7 @@ function KnownUnitToken({
   //
   // Hook MUST be called BEFORE the conditional BA-mounted early return
   // below so React's rules-of-hooks ordering invariant is preserved.
-  // `useElectedSpotters` returns [] when no TacticalCommandShell is in
+  // `useElectedSpotters` returns [] when no ElectedSpottersProvider is in
   // the ancestry — token degrades to no-ring when standalone.
   const shellSpotters = useElectedSpotters();
   const isSpotter =
