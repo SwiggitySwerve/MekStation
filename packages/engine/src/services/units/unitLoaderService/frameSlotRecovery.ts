@@ -5,6 +5,7 @@ import type { UnitState } from '@/unit-editor/unitState';
 import type { KeptCell } from '@/utils/construction/slotOperations';
 
 import { fillUnhittableSlots } from '@/utils/construction/slotOperations';
+import { isSamePlace } from '@/utils/construction/slotOperations/splitAllocation';
 import {
   createFrameSlots,
   frameSlotTemplate,
@@ -66,19 +67,24 @@ export function wholeFrameSlots(
       .map(({ instanceId }) => instanceId),
   );
   if (short.size === 0) return equipment;
-  const held = new Set<MechLocation>();
+  // A whole pair is at home before any shrunk one.
+  const held = new Set<MechLocation>(
+    equipment.flatMap(({ equipmentId, instanceId, location }) =>
+      location && hasFixedFrameSlots(equipmentId) && !short.has(instanceId)
+        ? [location]
+        : [],
+    ),
+  );
   const loose = equipment.map((item) => {
-    if (!hasFixedFrameSlots(item.equipmentId) || !item.location) return item;
+    if (!short.has(item.instanceId) || !item.location) return item;
     // Auto-Fill had put several into one torso; only one of them is at home.
     const isHome = !held.has(item.location);
     held.add(item.location);
-    return short.has(item.instanceId)
-      ? {
-          ...item,
-          location: isHome ? item.location : undefined,
-          slots: undefined,
-        }
-      : item;
+    return {
+      ...item,
+      location: isHome ? item.location : undefined,
+      slots: undefined,
+    };
   });
   const places = new Map(
     fillUnhittableSlots(
@@ -133,7 +139,9 @@ export function recoverFrameSlots(
   for (const slot of slots) {
     // Stealth takes two cells in each of its fixed locations.
     const own = open
-      .filter((cell) => !slot.location || cell.location === slot.location)
+      .filter(
+        (cell) => !slot.location || isSamePlace(slot.location, cell.location),
+      )
       .slice(0, slot.criticalSlots);
     const [first] = own;
     if (!first || own.length !== slot.criticalSlots) continue;

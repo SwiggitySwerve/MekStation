@@ -50,6 +50,8 @@ it.each([
   [HERMES, 'Endo Steel (IS)', 14],
   [HERMES, 'Ferro-Fibrous (IS)', 14],
   ['4-clan-invasion/advanced/Anubis ABS-3R', 'Stealth', 6],
+  // Four legs: the pairs of the arms are in the front legs.
+  ['5-civil-war/advanced/Xanthos XNT-4O', 'Stealth', 6],
   ['6-dark-age/standard/Scarecrow UCU-F4', 'Endo-Composite', 7],
 ] as const)('opens %s with its %s slots placed', (file, name, count) => {
   const source = read(file);
@@ -68,13 +70,16 @@ it.each([
   expect(state.unrecoveredCriticalSlots).toEqual([]);
 });
 
-it('writes a placed slot as its cell alone, and opens the same design again', () => {
-  const state = loader.mapToUnitState(read(HERMES), true);
-  const saved = save(state);
-  expect(saved.equipment.filter(({ id }) => isFrameSlotId(id))).toEqual([]);
-  expect(save(reopen(state))).toEqual(saved);
-  expect(frame(reopen(state))).toEqual(frame(state));
-});
+it.each([HERMES, '5-civil-war/advanced/Xanthos XNT-4O'])(
+  'writes the placed slots of %s as cells alone, and opens the same design again',
+  (file) => {
+    const state = loader.mapToUnitState(read(file), true);
+    const saved = save(state);
+    expect(saved.equipment.filter(({ id }) => isFrameSlotId(id))).toEqual([]);
+    expect(save(reopen(state))).toEqual(saved);
+    expect(frame(reopen(state))).toEqual(frame(state));
+  },
+);
 
 it('keeps the file token, the count and the Battle Value of a moved slot', () => {
   const state = loader.mapToUnitState(read(HERMES), true);
@@ -158,12 +163,6 @@ it('opens an earlier editor save as Endo Steel, not as unknown equipment', () =>
 });
 
 it.each([
-  [
-    'a quad with its Stealth cells in the legs',
-    '5-civil-war/advanced/Xanthos XNT-4O',
-    'IS Stealth',
-    12,
-  ],
   [
     'Clan Endo-Composite, whose count the type does not have',
     '5-civil-war/standard/Mad Cat III X',
@@ -258,6 +257,13 @@ it.each([
       location: MechLocation.LEFT_TORSO,
       slots: [index + 3],
     }),
+  ],
+  [
+    'one of them listed before the whole pair of the torso it was put in',
+    (item: IMountedEquipmentInstance) =>
+      item.location === MechLocation.LEFT_ARM
+        ? { location: MechLocation.LEFT_TORSO, slots: [6] }
+        : ownPlace(item),
   ],
 ])(
   'gives Stealth shrunk to one slot, %s, its two slots back',
