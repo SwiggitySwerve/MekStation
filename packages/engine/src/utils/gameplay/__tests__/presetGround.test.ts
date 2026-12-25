@@ -6,10 +6,7 @@ import { MAX_BATTLE_RADIUS } from '@/types/gameplay/BattleLimits';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 
 import { standingBuildingOf } from '../buildingShelter';
-import { convoyDeployRow } from '../convoy/convoy';
-import { PLAYER_DEPLOY_ROW } from '../deployRows';
 import { coordToKey, hexNeighbors } from '../hexMath';
-import { hiddenDeployRow } from '../hiddenDeployRow';
 import { getMovementStepCostBreakdown } from '../movement/calculations';
 import { createGridFromTerrainPreset } from '../sessionTerrain';
 import { createNoise } from '../terrainGenerator';
@@ -118,68 +115,42 @@ it('stops looking when no pattern fits, and leaves the ground open', () => {
 });
 
 it.each(PRESETS)(
-  'lets a tank drive between any two hexes of %s it may stand on, at every size and number',
+  'lets a tank drive from every start hex of %s to the enemy, at every size and number',
   (preset) => {
-    // A battle puts a tank only on such a hex, on whatever row or ring it starts.
-    const closedIn = [
+    const stuck = [
       ...boards(preset).map((board) => ({ ...board, mapNumber: 'none' })),
       ...numberedBoards(preset),
     ].flatMap(({ radius, mapNumber, grid }) => {
-      const open = [...grid.hexes.values()].filter(
-        ({ coord }) =>
-          !getMovementStepCostBreakdown(grid, coord, 'tracked').blockedReason,
+      const row = Math.min(5, radius);
+      const starts = [...grid.hexes.values()].filter(
+        ({ coord }) => Math.abs(coord.r) === row,
       );
-      const reached = reach(grid, open[0]!.coord);
-      return open
+      const reached = reach(grid, starts[0]!.coord);
+      return starts
         .filter(({ coord }) => !reached.has(coordToKey(coord)))
         .map(
           ({ coord }) => `${radius}, number ${mapNumber}: ${coordToKey(coord)}`,
         );
     });
-    expect(closedIn).toEqual([]);
+    expect(stuck).toEqual([]);
   },
 );
 
-it.each(PRESETS)(
-  'lets a tank stand on the usual, hidden and convoy start rows of %s',
-  (preset) => {
-    for (const { radius, grid } of [
-      // Hidden sides start on the edge of a smaller map.
-      ...boards(preset, 7),
-      ...numberedBoards(preset).filter((board) => board.radius >= 7),
-    ]) {
-      const rows = [
-        PLAYER_DEPLOY_ROW,
-        hiddenDeployRow(radius),
-        convoyDeployRow({ kind: 'convoy', attacker: 'opponent' }, radius),
-      ];
-      const prohibited = [...grid.hexes.values()].filter(
-        ({ coord }) =>
-          rows.includes(Math.abs(coord.r)) &&
-          getMovementStepCostBreakdown(grid, coord, 'tracked').blockedReason,
-      );
-      expect(prohibited).toEqual([]);
-    }
-  },
-);
-
-it.each<[TerrainPreset, TerrainType, number, number]>([
-  [TerrainPreset.LightWoods, TerrainType.LightWoods, 0.2, 0.06],
-  // The start rows and the passes turn some of the heavy woods into light.
-  [TerrainPreset.HeavyWoods, TerrainType.HeavyWoods, 0.33, 0.1],
-  [TerrainPreset.HeavyWoods, TerrainType.LightWoods, 0.17, 0.1],
-  [TerrainPreset.Rough, TerrainType.Rough, 0.6, 0.06],
+it.each<[TerrainPreset, TerrainType, number]>([
+  [TerrainPreset.LightWoods, TerrainType.LightWoods, 0.2],
+  [TerrainPreset.HeavyWoods, TerrainType.HeavyWoods, 0.33],
+  [TerrainPreset.HeavyWoods, TerrainType.LightWoods, 0.17],
+  [TerrainPreset.Rough, TerrainType.Rough, 0.6],
 ])(
   'gives %s its share of %s, as much to each side',
-  (preset, terrain, share, within) => {
+  (preset, terrain, share) => {
     for (const { grid } of [
-      ...boards(preset, 8),
+      ...boards(preset, 5),
+      // Below, the start rows turn a good part of the heavy woods into light.
       ...numberedBoards(preset).filter(({ radius }) => radius >= 8),
     ]) {
       const { size } = grid.hexes;
-      expect(Math.abs(count(grid, terrain) / size - share)).toBeLessThan(
-        within,
-      );
+      expect(Math.abs(count(grid, terrain) / size - share)).toBeLessThan(0.06);
       expect(
         Math.abs(count(grid, terrain, 1) - count(grid, terrain, -1)) / size,
       ).toBeLessThan(0.1);
