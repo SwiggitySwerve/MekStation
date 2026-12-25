@@ -1,7 +1,7 @@
 /**
  * Lobby State Machine — pure functions over `IMatchSeat[]`.
  *
- * Wave 3b of Phase 4. Every mutation flows through one of these
+ * Every mutation flows through one of these
  * functions: occupy / leave / reassign / set AI / set ready. The
  * functions are deliberately pure so the `ServerMatchHost` intent
  * dispatchers stay thin (validate auth -> call function -> persist).
@@ -19,9 +19,7 @@
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 import type { IPlayerRef } from '@/types/multiplayer/Player';
 
-// =============================================================================
 // Errors
-// =============================================================================
 
 /**
  * Tag thrown errors with a known prefix so the host's intent handler
@@ -33,10 +31,6 @@ export class LobbyStateError extends Error {
     this.name = 'LobbyStateError';
   }
 }
-
-// =============================================================================
-// Helpers
-// =============================================================================
 
 /**
  * Locate a seat by id or throw a `LobbyStateError`. Centralised so each
@@ -63,9 +57,7 @@ function replaceSeat(
   return seats.map((s) => (s.slotId === next.slotId ? next : s));
 }
 
-// =============================================================================
 // occupySeat
-// =============================================================================
 
 /**
  * A joining player occupies an unoccupied human seat. Rejects if:
@@ -93,9 +85,8 @@ export function occupySeat(
   if (seat.occupant) {
     throw new LobbyStateError(`Slot ${slotId} is already occupied`);
   }
-  // Reject if this player is already seated elsewhere — Wave 3b spec
-  // disallows double occupancy. Host can use ReassignSeat to move
-  // someone instead.
+  // Reject if this player is already seated elsewhere — double occupancy
+  // is disallowed. Host can use ReassignSeat to move someone instead.
   const conflict = seats.find(
     (s) => s.occupant && s.occupant.playerId === player.playerId,
   );
@@ -111,9 +102,7 @@ export function occupySeat(
   });
 }
 
-// =============================================================================
 // leaveSeat
-// =============================================================================
 
 /**
  * Player leaves a seat they occupy. Rejects if the slot is unknown or
@@ -141,9 +130,7 @@ export function leaveSeat(
   });
 }
 
-// =============================================================================
 // reassignSeat
-// =============================================================================
 
 /**
  * Host moves an occupant from `slotId` to a different `(toSide,
@@ -190,9 +177,7 @@ export function reassignSeat(
   return next;
 }
 
-// =============================================================================
 // setAiSlot
-// =============================================================================
 
 /**
  * Toggle a slot to AI. If the slot is currently human and occupied,
@@ -221,9 +206,7 @@ export function setAiSlot(
   });
 }
 
-// =============================================================================
 // setHumanSlot
-// =============================================================================
 
 /**
  * Flip an AI slot back to an unoccupied human slot. Rejects if the
@@ -260,9 +243,7 @@ export function setHumanSlot(
   });
 }
 
-// =============================================================================
 // setReady
-// =============================================================================
 
 /**
  * Toggle the ready flag on an occupied human seat. Rejects if the
@@ -295,16 +276,14 @@ export function setReady(
   return replaceSeat(seats, { ...seat, ready });
 }
 
-// =============================================================================
 // canLaunch
-// =============================================================================
 
 /**
  * Readiness gate: every *playing* seat must be either AI (always ready)
  * or a human seat with an occupant who has set `ready: true`. Empty
  * human seats block launch.
  *
- * `kind: 'spectator'` seats (M3 — `add-matchmaking-and-spectator`) are
+ * `kind: 'spectator'` seats are
  * excluded from the gate entirely: a spectator never blocks or enables
  * launch. At least one playing seat must be human: only a player can
  * advance a phase, so a battle between computer seats would never move.

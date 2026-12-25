@@ -184,7 +184,7 @@ export class MatchHostRegistry {
   };
 
   /**
-   * harden-multiplayer-transport (M2), design D3 — server-startup match
+   * Server-startup match
    * recovery. Enumerates every `active` match in the durable store,
    * rebuilds a `ServerMatchHost` for each by replaying its persisted
    * event log, and registers the rebuilt hosts so the WebSocket upgrade
@@ -251,6 +251,12 @@ export class MatchHostRegistry {
   repairHostedEncounters = (): ReturnType<
     typeof repairHostedEncounterCompletions
   > => repairHostedEncounterCompletions(this.store);
+
+  /** Puts finished co-op battles on the campaigns that still miss them. */
+  settleUnrecordedMissions = async (): Promise<void> => {
+    const { settleUnrecordedMissions } = await import('./coopBattleSettlement');
+    await settleUnrecordedMissions(this.store);
+  };
 
   /** Writes the replays of finished matches the library does not have yet. */
   retryUnsavedReplays = async (): Promise<void> => {
@@ -332,7 +338,7 @@ function removeStaleLobbiesAtBoot(): void {
 }
 
 /**
- * harden-multiplayer-transport (M2), design D3 — server-startup
+ * Server-startup
  * bootstrap. Run ONCE at server boot (before the WebSocket upgrade
  * handler starts accepting connections): re-instantiates a
  * `ServerMatchHost` for every `active` match found in the durable
@@ -368,7 +374,9 @@ export async function bootstrapMultiplayerServer(
   );
   // After recovery: it closes ended active matches; this finishes closed ones.
   await getMatchHostRegistry().repairHostedEncounters();
-  // After both: an ended match is closed and its encounter link settled.
+  // Before the replays: a stop in between leaves the replay unsaved.
+  await getMatchHostRegistry().settleUnrecordedMissions();
+  // After all: an ended match is closed and its encounter link settled.
   await getMatchHostRegistry().retryUnsavedReplays();
   if (result.recovered > 0 || result.failed > 0) {
     logger.info(
@@ -403,7 +411,7 @@ function checkpointWriteFailureReason(error: unknown): string {
  * then the writes, so the writes no longer delay the first reconnect by
  * more than one match's write (it yields to pending I/O before each).
  *
- * Each write is the same row recovery used to write inline. A failure is
+ * Each write is one checkpoint row. A failure is
  * logged and the next write still runs: a checkpoint is a cache, and a
  * missing row only means the next boot replays from an earlier base.
  * SQLite I/O failures (full, read-only, busy, I/O) log at warn; anything

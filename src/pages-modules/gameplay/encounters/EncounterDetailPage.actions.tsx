@@ -55,9 +55,8 @@ export function EncounterActionsFooter({
 
 interface EncounterWatchReplayButtonProps {
   /**
-   * The launched session id stamped onto the encounter row by
-   * `EncounterRepository.linkSession`. The button is rendered only
-   * when this is a non-empty string.
+   * The session the encounter was launched into. The button is rendered
+   * only when this is a non-empty string.
    */
   gameSessionId: string | undefined;
 }

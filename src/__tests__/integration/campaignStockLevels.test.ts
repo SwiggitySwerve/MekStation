@@ -11,7 +11,7 @@ import type {
 
 import { restockProcessor } from '@/lib/campaign/acquisition/autoLogistics';
 import { partIdFor } from '@/lib/campaign/partIdentity';
-import { acquisitionProcessor } from '@/lib/campaign/processors/acquisitionProcessor';
+import { createAcquisitionProcessor } from '@/lib/campaign/processors/acquisitionProcessor';
 import { repairProgressProcessor } from '@/lib/campaign/processors/repairProgressProcessor';
 import { buildTicketsFromUnitState } from '@/lib/campaign/repair/repairQueueBuilder';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
@@ -20,6 +20,8 @@ import {
   useCampaignStore as campaignStore,
 } from '@/stores/campaign/useCampaignStore';
 import { Money } from '@/types/campaign/Money';
+
+const acquisitionProcessor = createAcquisitionProcessor();
 
 const MONDAY = new Date('3025-01-03T00:00:00.000Z');
 const ENGINE = 'Engine 200 Fusion (50 Tons)';

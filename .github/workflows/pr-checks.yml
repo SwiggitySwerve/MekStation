@@ -641,7 +641,8 @@ jobs:
       # Saved straight after the tests, even if the run is then cancelled:
       # a PR's later pushes reuse its own passes, and PRs read main's.
       # Cache scoping keeps a PR's entries out of main's runs. Only passes
-      # are recorded, so a failing shard adds nothing.
+      # are recorded; a failing shard adds those of its other files when its
+      # report explains the failure (failureIsExplained in cached-tests.js).
       - name: Save Jest result cache
         if: ${{ always() }}
         uses: actions/cache/save@v5

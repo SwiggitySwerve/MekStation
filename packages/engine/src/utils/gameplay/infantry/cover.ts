@@ -14,9 +14,7 @@
  * to-hit below 2.
  */
 
-// ============================================================================
 // Cover descriptor
-// ============================================================================
 
 /**
  * Terrain / cover tag for the target infantry hex.
@@ -31,9 +29,7 @@ export enum InfantryCoverType {
   HULL_DOWN = 'hull_down',
 }
 
-// ============================================================================
 // Per-cover modifier table
-// ============================================================================
 
 const COVER_MODIFIER: Readonly<Record<InfantryCoverType, number>> =
   Object.freeze({
@@ -53,9 +49,7 @@ export function infantryCoverModifier(cover: InfantryCoverType): number {
   return COVER_MODIFIER[cover] ?? 0;
 }
 
-// ============================================================================
 // Combined modifier helper
-// ============================================================================
 
 /**
  * Sum the to-hit modifiers for a list of active cover tags (e.g. woods +

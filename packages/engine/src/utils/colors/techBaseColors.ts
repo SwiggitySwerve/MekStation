@@ -2,7 +2,7 @@
  * Tech Base Color System
  *
  * Colors to distinguish Inner Sphere and Clan technology.
- * Per spec: TechBase is binary (INNER_SPHERE or CLAN only).
+ * TechBase is binary (INNER_SPHERE or CLAN only).
  * Mixed tech is a unit-level mode, not a component tech base value.
  */
 

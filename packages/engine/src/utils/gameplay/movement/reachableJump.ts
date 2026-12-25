@@ -23,7 +23,7 @@ import {
   summarizeMovementTerrain,
   type IMutableMovementTerrainSummary,
 } from './movementStepCost';
-import { vehicleEntryBlockedReason } from './vehicleTerrain';
+import { groundEntryBlockedReason } from './vehicleTerrain';
 
 interface IJumpRangeHexInput {
   readonly unit: IUnitGameState;
@@ -106,7 +106,7 @@ function jumpClearanceBlockedReason(
 }
 
 /**
- * Why infantry or a vehicle may not land in the target hex
+ * Why the unit may not land in the target hex
  * (ConvInfantry.java:1861-1958, MoveStep.java:3742).
  */
 function landingBlockedReason(input: IJumpRangeHexInput): string | undefined {
@@ -128,6 +128,6 @@ function landingBlockedReason(input: IJumpRangeHexInput): string | undefined {
     context: input.costContext,
   };
   return (
-    infantryEntryBlockedReason(landing) ?? vehicleEntryBlockedReason(landing)
+    infantryEntryBlockedReason(landing) ?? groundEntryBlockedReason(landing)
   );
 }

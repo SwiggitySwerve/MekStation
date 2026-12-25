@@ -11,9 +11,7 @@
  * processor tracks `salvageReportedBattleIds`. Either guard prevents
  * double processing on retry / replay.
  *
- * Phase 3 Wave 3 — `add-salvage-rules-engine`. Wave 4 will surface
- * inventory conversion + auction UI; this processor only owns the
- * compute-and-persist half.
+ * This processor only owns the compute-and-persist half.
  *
  * @module lib/campaign/processors/salvageProcessor
  */
@@ -333,7 +331,7 @@ export const salvageProcessor: IDayProcessor = {
 
     // Two sources for outcomes the processor should consider:
     //   - `recentlyAppliedOutcomes` — populated by `postBattleProcessor`
-    //     as it drains the queue (Wave 5 staging field, primary source).
+    //     as it drains the queue (staging field, primary source).
     //   - any `pendingBattleOutcomes` still on the queue (defensive — if
     //     postBattle didn't run for some reason).
     const queue: readonly ICombatOutcome[] = [

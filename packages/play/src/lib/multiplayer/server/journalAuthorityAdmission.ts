@@ -1,5 +1,5 @@
 /**
- * Per-match journal-authority admission (task 4.2; design D4).
+ * Per-match journal-authority admission.
  *
  * Journal authority is chosen per match at creation, not by the process
  * flag alone. Mode 'off' stays inert (no baseline). An imported
@@ -36,8 +36,8 @@ export interface IJournalAuthorityAdmissionRefusal {
 }
 
 /**
- * Structural wiring of the five umbrella privacy gates, grouped as the
- * host collaborators that carry them: authorization (active membership
+ * Structural wiring of the five privacy gates, grouped as the host
+ * collaborators that carry them: authorization (active membership
  * + server-derived viewer + human-action audit), pre-serialization
  * projection, and private-record delivery. Admission does not re-run
  * the gates; it asserts they are present.

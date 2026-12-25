@@ -1,5 +1,5 @@
 /**
- * Widen the artifact-manifest kind CHECK (umbrella 16.4-a).
+ * Widen the artifact-manifest kind CHECK.
  *
  * Migration 25 stored four combat kinds. Campaign rewind now has real
  * identities to seal — scenario drafts, encounters, salvage rolls,

@@ -1,5 +1,5 @@
 /**
- * The owned-force gate for scenario materialization (umbrella 10.3).
+ * The owned-force gate for scenario materialization.
  *
  * Extracted from the materializer rather than living inside it: the
  * materializer is the REST choreography, and this is the authority

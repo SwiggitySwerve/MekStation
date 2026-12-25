@@ -1,5 +1,5 @@
 /**
- * SQLite private-record repository (authority-audit PR 5, design D4).
+ * SQLite private-record repository.
  *
  * Borrowed-handle adapter over the v12 private_record,
  * private_access_audit, and private_retention_state tables. Opaque refs

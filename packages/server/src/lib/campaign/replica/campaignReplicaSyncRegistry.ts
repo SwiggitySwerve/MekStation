@@ -1,5 +1,5 @@
 /**
- * Process-local registry of running replica sync clients (design D6).
+ * Process-local registry of running replica sync clients.
  *
  * A consuming device needs somewhere to hold the connections it has
  * opened to sources, so opening the same replicated campaign twice does

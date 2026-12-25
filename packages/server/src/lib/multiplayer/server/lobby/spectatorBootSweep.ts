@@ -1,5 +1,5 @@
 /**
- * Boot-time release of crash-leftover spectator seats (M-H2, Wave 4).
+ * Boot-time release of crash-leftover spectator seats.
  *
  * A spectator seat is released when the viewer's last socket detaches. A
  * process that died before that ran leaves the seat persisted, where it counts

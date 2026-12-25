@@ -243,9 +243,9 @@ export function generateTerrain(config: TerrainGeneratorConfig): IHexTerrain[] {
     }
   }
 
-  // Feature-application pass (D1): an additive overlay run after base biome
+  // Feature-application pass: an additive overlay run after base biome
   // generation. The `rng` is reused as-is — already advanced past the base
-  // pass — so the whole map is one deterministic function of the seed (D3).
+  // pass — so the whole map is one deterministic function of the seed.
   // Without `presetFeatures` it only finishes the biome's own buildings.
   return applyPresetFeatures(
     grid,
@@ -256,12 +256,10 @@ export function generateTerrain(config: TerrainGeneratorConfig): IHexTerrain[] {
   );
 }
 
-// =============================================================================
 // Preset-Driven Map Generation
-// =============================================================================
 
 /**
- * Generate a full battle map from a map preset (D6, D8). The preset's
+ * Generate a full battle map from a map preset. The preset's
  * `features` are mapped to `IFeatureDirective`s and overlaid on base biome
  * generation; the originating `presetId` is recorded on the result.
  *

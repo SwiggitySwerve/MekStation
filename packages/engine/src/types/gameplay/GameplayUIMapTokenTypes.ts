@@ -288,9 +288,8 @@ export interface IUnitTokenBase {
 
 /**
  * Mech variant — adds the sprite-system flags consumed by `MechSprite` +
- * `ArmorPipRing` (see add-mech-silhouette-sprite-set/specs/unit-sprite-system).
- * When any sprite field is absent, the renderer falls back to the
- * "medium humanoid, undamaged" silhouette so Phase-1 callers keep
+ * `ArmorPipRing`. When any sprite field is absent, the renderer falls back to
+ * the "medium humanoid, undamaged" silhouette so callers that omit them keep
  * rendering cleanly.
  */
 export interface IMechToken extends IUnitTokenBase {
