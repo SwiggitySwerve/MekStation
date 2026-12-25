@@ -7,7 +7,7 @@
  * (take a loan, view outstanding loans with their repayment schedule).
  *
  * The panel owns NO mutation: the take-loan action is a callback the page
- * wires to `campaignCommandActions.takeLoan`.
+ * wires to `loanActions.takeLoan`.
  *
  * @module components/campaign/command/FinancesPanel
  */

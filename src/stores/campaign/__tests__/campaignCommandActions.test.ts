@@ -36,8 +36,8 @@ import {
   declineContractOffer,
   hireCandidate,
   removeAcquisitionRequest,
-  takeLoan,
 } from '../campaignCommandActions';
+import { takeLoan } from '../loanActions';
 import { useCampaignPersistenceStore } from '../useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '../useCampaignRosterStore';
 import { resetCampaignStore, useCampaignStore } from '../useCampaignStore';

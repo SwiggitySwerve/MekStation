@@ -28,7 +28,7 @@ import {
   useCampaignLoadStatus,
   useCampaignPageShell,
 } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
-import { takeLoan } from '@/stores/campaign/campaignCommandActions';
+import { takeLoan } from '@/stores/campaign/loanActions';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 
 const FINANCES_LOADING = {

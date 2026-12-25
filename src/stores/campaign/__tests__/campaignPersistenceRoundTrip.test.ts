@@ -59,7 +59,8 @@ import { RefitClass } from '@/types/campaign/Refit';
 import { CombatRole } from '@/types/campaign/scenario/scenarioTypes';
 import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
 
-import { addAcquisitionRequest, takeLoan } from '../campaignCommandActions';
+import { addAcquisitionRequest } from '../campaignCommandActions';
+import { takeLoan } from '../loanActions';
 import { useCampaignPersistenceStore } from '../useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '../useCampaignRosterStore';
 import { resetCampaignStore, useCampaignStore } from '../useCampaignStore';

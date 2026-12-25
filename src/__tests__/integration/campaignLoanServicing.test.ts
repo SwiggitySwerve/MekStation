@@ -4,7 +4,7 @@ import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExten
 import { _resetDayPipeline } from '@/lib/campaign/dayPipeline';
 import { _resetBuiltinRegistration } from '@/lib/campaign/processors';
 import { createLoan } from '@/lib/finances/loanService';
-import { takeLoan } from '@/stores/campaign/campaignCommandActions';
+import { takeLoan } from '@/stores/campaign/loanActions';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import {
