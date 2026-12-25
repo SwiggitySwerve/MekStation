@@ -40,6 +40,7 @@ import {
   getPrimaryVehicleTurretType,
   getVehicleMountFlags,
 } from '@/utils/construction/vehicle/equipmentMounts';
+import { resolveVehicleTechSide } from '@/utils/construction/vehicle/introYear';
 import { getInstalledVehicleTurretType } from '@/utils/construction/vehicle/turret';
 import {
   requireNonNegativeVehicleFact,
@@ -54,6 +55,7 @@ import type { ICapitalShipBVUnit } from './aerospace/capitalShipBV';
 import type { IDropShipBVUnit } from './aerospace/dropShipBV';
 
 import { isCapitalShipBVType } from './aerospace/aerospaceBVTypes';
+import { techRoute } from './equipmentBVCatalogData';
 import { calculateHeatDissipation } from './heatSinkCalculations';
 
 /** The subset of a converter / `UnitContract` unit this adapter reads. */
@@ -219,6 +221,13 @@ function lookup<T>(
   return value;
 }
 
+/** The launcher that a name of both sides, such as "LRT 20", means on this unit. */
+function sidedEquipmentId(id: string, clan: boolean): string {
+  const route = techRoute(id);
+  if (!route || route.CLAN === route.INNER_SPHERE) return id;
+  return clan ? route.CLAN : route.INNER_SPHERE;
+}
+
 export function contractVehicleToBVUnit(
   unit: IContractBVSource,
 ): IContractBVVehicle {
@@ -258,6 +267,7 @@ export function contractVehicleToBVUnit(
     unit.equipment?.length ?? 0,
   );
   const isTank = unitType === UnitType.VEHICLE;
+  const { clan } = resolveVehicleTechSide({ techBase: unit.techBase ?? '' });
   const equipment = (unit.equipment ?? []).map((item, index) => {
     const location = resolveVehicleContractLocation(item.location);
     const flags = getVehicleMountFlags(
@@ -266,7 +276,9 @@ export function contractVehicleToBVUnit(
     const savedMount = editor?.mounts[index];
     return {
       id: `mount-${index}`,
-      equipmentId: item.id,
+      equipmentId: savedMount?.sourceIdentity
+        ? item.id
+        : sidedEquipmentId(item.id, clan),
       ...(savedMount?.sourceIdentity
         ? { sourceIdentity: savedMount.sourceIdentity }
         : {}),

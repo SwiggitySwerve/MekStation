@@ -708,11 +708,11 @@ describe('combat journal-authority recovery', () => {
     expect(socket.sent.some((frame) => frame.kind === 'Event')).toBe(true);
   });
 
-  it.each(['off', 'shadow', 'enabled'] as const)(
+  it.each(['off', 'enabled'] as const)(
     'ROLLBACK: %s mode cannot override a started fact or mutate durable facts',
     async (mode) => {
       // The stream is mirrored while the mode is on and then recovered
-      // at each of the three modes. This is the stronger form of what
+      // at each mode. This is the stronger form of what
       // the marker used to prove: started is a property of the STREAM's
       // persisted rows, so a process that reads them at a different
       // mode gets the same answer. Marker-backed, it only proved that a

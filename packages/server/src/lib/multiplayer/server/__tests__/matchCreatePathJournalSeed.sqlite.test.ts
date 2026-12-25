@@ -25,9 +25,9 @@ import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventH
 import { journalHeadRevisionForNextMatchSequence } from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
 import { MATCH_BASELINE_BRANCH_ID } from '@/lib/multiplayer/server/matchAuthorityBaseline';
 import {
-  _resetProcessShadowStatsForTests,
+  _resetJournalMirrorFailuresForTests,
   _setCombatJournalAuthorityModeForTests,
-  getProcessShadowMismatchCount,
+  getJournalMirrorFailureCount,
 } from '@/lib/multiplayer/server/matchJournalAuthority';
 import {
   getSQLiteService,
@@ -164,7 +164,7 @@ beforeEach(async () => {
   resetSQLiteService();
   resetUnitRepository();
   getSQLiteService({ path: campaignPath }).initialize();
-  _resetProcessShadowStatsForTests();
+  _resetJournalMirrorFailuresForTests();
   unitRef = persistCustomUnit();
   store = new DurableMatchStore({
     path: path.join(sqliteDir, 'multiplayer-matches.db'),
@@ -175,7 +175,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   _setCombatJournalAuthorityModeForTests(null);
-  _resetProcessShadowStatsForTests();
+  _resetJournalMirrorFailuresForTests();
   store?.close();
   store = undefined;
   resetUnitRepository();
@@ -185,7 +185,7 @@ afterEach(async () => {
 
 describe('the create path seeds the match journal stream', () => {
   it('leaves the journal head equal to the store-derived head', async () => {
-    await createHost('shadow');
+    await createHost('enabled');
 
     expect(await storeDerivedHeadRevision()).toBe(OPENING_EVENT_COUNT);
     expect(head()).toMatchObject({
@@ -197,7 +197,7 @@ describe('the create path seeds the match journal stream', () => {
       `create:${MATCH_ID}:1`,
     ]);
     // A successful seed records no mirror-failure diagnostic.
-    expect(getProcessShadowMismatchCount()).toBe(0);
+    expect(getJournalMirrorFailureCount()).toBe(0);
   });
 
   it('lets the enabled consult accept the first commit with no missing prefix', async () => {
@@ -225,7 +225,7 @@ describe('the create path seeds the match journal stream', () => {
       'cmd-first:0',
     ]);
     expect(head().revision).toBe(OPENING_EVENT_COUNT + 1);
-    expect(getProcessShadowMismatchCount()).toBe(0);
+    expect(getJournalMirrorFailureCount()).toBe(0);
   });
 
   it('seeds nothing at all while the cutover mode is off', async () => {
@@ -243,7 +243,7 @@ describe('the create path seeds the match journal stream', () => {
     // appended one at a time through `appendEvent`, never through the
     // batch boundary the mirror hooks. This is the shape every match
     // already in a deployed database has.
-    _setCombatJournalAuthorityModeForTests('shadow');
+    _setCombatJournalAuthorityModeForTests('enabled');
     for (let sequence = 0; sequence < OPENING_EVENT_COUNT; sequence += 1) {
       await store!.appendEvent(MATCH_ID, {
         id: `legacy-${sequence}`,

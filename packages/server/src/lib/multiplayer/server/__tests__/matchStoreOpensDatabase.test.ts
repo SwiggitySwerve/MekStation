@@ -120,6 +120,19 @@ it.each([
   expect(getSQLiteService().isInitialized()).toBe(true);
 });
 
+it('closes both databases on exit and leaves no write-ahead log', () => {
+  resetSQLiteService();
+  const others = new Set(process.listeners('exit'));
+  closedDatabase();
+  getDefaultMatchStore();
+  expect(fs.readdirSync(dir)).toContain('matches.db-wal');
+
+  for (const listener of process.listeners('exit'))
+    if (!others.has(listener)) listener.call(process, 0);
+
+  expect(fs.readdirSync(dir).sort()).toEqual(['main.db', 'matches.db']);
+});
+
 it('leaves the database closed while matches are kept in memory', () => {
   process.env.MULTIPLAYER_STORE = 'memory';
   getDefaultMatchStore();

@@ -18,9 +18,6 @@ import {
 } from '../MTFParser.components';
 
 describe('MTFParser.components', () => {
-  // ============================================================================
-  // parseEngine() — extracts rating + type from "engine:NNN <type>"
-  // ============================================================================
   describe('parseEngine()', () => {
     it('extracts rating and type from a standard engine line', () => {
       const lines = ['engine:300 Fusion Engine'];
@@ -69,9 +66,6 @@ describe('MTFParser.components', () => {
     });
   });
 
-  // ============================================================================
-  // parseHeatSinks() — extracts count + type from "heat sinks:N <type>"
-  // ============================================================================
   describe('parseHeatSinks()', () => {
     it('extracts count and type from a Single line', () => {
       const lines = ['heat sinks:10 Single'];
@@ -97,9 +91,6 @@ describe('MTFParser.components', () => {
     });
   });
 
-  // ============================================================================
-  // parseArmor() — front/rear-pair shape for torsos, simple number elsewhere
-  // ============================================================================
   describe('parseArmor()', () => {
     const BIPED = [
       'LA armor:34',

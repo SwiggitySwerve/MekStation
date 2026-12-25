@@ -258,6 +258,13 @@ export class MatchHostRegistry {
     await retryUnsavedReplays(this.store);
   };
 
+  /** Resolves when no host has a queued command. */
+  whenIdle = async (): Promise<void> => {
+    await Promise.all(
+      Array.from(this.hosts.values(), (host) => host.whenIdle()),
+    );
+  };
+
   /** Number of currently-tracked hosts (open or otherwise). */
   size = (): number => {
     return this.hosts.size;

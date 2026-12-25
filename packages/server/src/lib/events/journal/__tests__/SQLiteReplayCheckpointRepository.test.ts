@@ -7,7 +7,7 @@
  * collisions fail typed and re-record is explicit discard + record;
  * selection requires the caller's journal-derived source-tail digest
  * (never defaulted from a row's own claim) and admits only fully
- * written, digest-true, compatible rows newest-first (corrupt, torn,
+ * written, digest-true, compatible rows (corrupt, torn,
  * digest-mismatched, non-canonicalizable, and wrong-pipeline rows are
  * skipped and reported by id, never returned or repaired); records
  * survive a file reopen; discard of a missing id is a no-op; and
@@ -109,13 +109,13 @@ describe('SQLite replay checkpoint repository', () => {
     return new SQLiteReplayCheckpointRepository(db);
   }
 
-  it('records and selects the newest compatible checkpoint', () => {
+  it('records and selects a compatible checkpoint', () => {
     const db = database();
     const repo = repository(db);
     repo.record('ckpt-20', metadataAt(20), stateAt(20).stateJson, RECORDED_AT);
     repo.record('ckpt-41', metadataAt(41), stateAt(41).stateJson, RECORDED_AT);
 
-    const base = repo.selectRecoveryBase(expectation());
+    const base = repo.selectRecoveryBaseAtRevision(expectation(), 41);
     expect(base.kind).toBe('checkpoint');
     if (base.kind === 'checkpoint') {
       expect(base.checkpoint.checkpointId).toBe('ckpt-41');
@@ -178,7 +178,7 @@ describe('SQLite replay checkpoint repository', () => {
     ).not.toThrow();
   });
 
-  it('skips corrupt and torn rows, admitting an earlier valid base', () => {
+  it('refuses corrupt and torn rows', () => {
     const db = database();
     const repo = repository(db);
     repo.record('ckpt-20', metadataAt(20), stateAt(20).stateJson, RECORDED_AT);
@@ -203,12 +203,14 @@ describe('SQLite replay checkpoint repository', () => {
       RECORDED_AT,
     );
 
-    const base = repo.selectRecoveryBase(expectation());
-    expect(base.kind).toBe('checkpoint');
-    if (base.kind === 'checkpoint') {
-      expect(base.checkpoint.checkpointId).toBe('ckpt-20');
-      expect(base.skippedCheckpointIds).toEqual(['ckpt-corrupt', 'ckpt-torn']);
-    }
+    expect(repo.selectRecoveryBaseAtRevision(expectation(), 60)).toEqual({
+      kind: 'full-replay',
+      skippedCheckpointIds: ['ckpt-corrupt'],
+    });
+    expect(repo.selectRecoveryBaseAtRevision(expectation(), 50)).toEqual({
+      kind: 'full-replay',
+      skippedCheckpointIds: ['ckpt-torn'],
+    });
   });
 
   it('a non-canonicalizable state row is skipped, not fatal', () => {
@@ -226,12 +228,10 @@ describe('SQLite replay checkpoint repository', () => {
       LONE_SURROGATE_JSON,
       RECORDED_AT,
     );
-    const base = repo.selectRecoveryBase(expectation());
-    expect(base.kind).toBe('checkpoint');
-    if (base.kind === 'checkpoint') {
-      expect(base.checkpoint.checkpointId).toBe('ckpt-20');
-      expect(base.skippedCheckpointIds).toEqual(['ckpt-surrogate']);
-    }
+    expect(repo.selectRecoveryBaseAtRevision(expectation(), 70)).toEqual({
+      kind: 'full-replay',
+      skippedCheckpointIds: ['ckpt-surrogate'],
+    });
   });
 
   it('record rejects non-JSON state and blank ids; discard of a missing id is a no-op', () => {
@@ -257,10 +257,10 @@ describe('SQLite replay checkpoint repository', () => {
     expect(count).toBe(0);
   });
 
-  it('falls back to full replay when every row is corrupt or absent', () => {
+  it('falls back to full replay when the row is corrupt or absent', () => {
     const db = database();
     const repo = repository(db);
-    expect(repo.selectRecoveryBase(expectation())).toEqual({
+    expect(repo.selectRecoveryBaseAtRevision(expectation(), 60)).toEqual({
       kind: 'full-replay',
       skippedCheckpointIds: [],
     });
@@ -274,7 +274,7 @@ describe('SQLite replay checkpoint repository', () => {
       '{"applied":999}',
       RECORDED_AT,
     );
-    const base = repo.selectRecoveryBase(expectation());
+    const base = repo.selectRecoveryBaseAtRevision(expectation(), 60);
     expect(base).toEqual({
       kind: 'full-replay',
       skippedCheckpointIds: ['ckpt-corrupt'],
@@ -286,29 +286,20 @@ describe('SQLite replay checkpoint repository', () => {
     const repo = repository(db);
     repo.record('ckpt-41', metadataAt(41), stateAt(41).stateJson, RECORDED_AT);
 
-    const staleFingerprint = repo.selectRecoveryBase(
+    const staleFingerprint = repo.selectRecoveryBaseAtRevision(
       expectation({ schemaPipelineFingerprint: 'e'.repeat(64) }),
+      41,
     );
     expect(staleFingerprint.kind).toBe('full-replay');
 
-    const wrongTail = repo.selectRecoveryBase(
+    const wrongTail = repo.selectRecoveryBaseAtRevision(
       expectation({ sourceTailDigest: '2'.repeat(64) }),
+      41,
     );
     expect(wrongTail).toEqual({
       kind: 'full-replay',
       skippedCheckpointIds: ['ckpt-41'],
     });
-  });
-
-  it('honors the throughRevision head cap', () => {
-    const db = database();
-    const repo = repository(db);
-    repo.record('ckpt-20', metadataAt(20), stateAt(20).stateJson, RECORDED_AT);
-    repo.record('ckpt-90', metadataAt(90), stateAt(90).stateJson, RECORDED_AT);
-    const base = repo.selectRecoveryBase(expectation(), 50);
-    expect(base.kind).toBe('checkpoint');
-    if (base.kind === 'checkpoint')
-      expect(base.checkpoint.checkpointId).toBe('ckpt-20');
   });
 
   it('records survive a database reopen', () => {
@@ -321,7 +312,10 @@ describe('SQLite replay checkpoint repository', () => {
     );
     resetSQLiteService();
     const reopened = database();
-    const base = repository(reopened).selectRecoveryBase(expectation());
+    const base = repository(reopened).selectRecoveryBaseAtRevision(
+      expectation(),
+      41,
+    );
     expect(base.kind).toBe('checkpoint');
     if (base.kind === 'checkpoint')
       expect(base.checkpoint.checkpointId).toBe('ckpt-41');
@@ -366,11 +360,12 @@ describe('SQLite replay checkpoint repository', () => {
     });
     const before = snapshot();
 
-    repo.selectRecoveryBase(expectation());
-    repo.selectRecoveryBase(
+    repo.selectRecoveryBaseAtRevision(expectation(), 41);
+    repo.selectRecoveryBaseAtRevision(
       expectation({ schemaPipelineFingerprint: 'e'.repeat(64) }),
+      41,
     );
-    repo.selectRecoveryBase(expectation(), 10);
+    repo.selectRecoveryBaseAtRevision(expectation(), 10);
 
     expect(snapshot()).toEqual(before);
   });
@@ -412,14 +407,12 @@ describe('SQLite replay checkpoint repository', () => {
     const db = database();
     const repo = repository(db);
     repo.record('ckpt-10', metadataAt(10), stateAt(10).stateJson, RECORDED_AT);
-    for (const rev of [20, 30, 40, 50]) {
-      repo.record(
-        `ckpt-stale-${rev}`,
-        metadataAt(rev, { sourceTailDigest: `${rev}`.padStart(64, 'a') }),
-        stateAt(rev).stateJson,
-        RECORDED_AT,
-      );
-    }
+    repo.record(
+      'ckpt-stale-50',
+      metadataAt(50, { sourceTailDigest: 'a'.repeat(64) }),
+      stateAt(50).stateJson,
+      RECORDED_AT,
+    );
     // Stale digest + torn JSON at rev 60
     db.prepare(PLANT_INSERT).run(
       'ckpt-stale-torn-60',
@@ -443,24 +436,10 @@ describe('SQLite replay checkpoint repository', () => {
 
     const parseSpy = jest.spyOn(JSON, 'parse');
     try {
-      const base = repo.selectRecoveryBase(expectation());
-      expect(base.kind).toBe('checkpoint');
-      if (base.kind === 'checkpoint') {
-        expect(base.checkpoint.checkpointId).toBe('ckpt-10');
-        expect(base.skippedCheckpointIds).toEqual([
-          'ckpt-corrupt-70',
-          'ckpt-stale-torn-60',
-          'ckpt-stale-50',
-          'ckpt-stale-40',
-          'ckpt-stale-30',
-          'ckpt-stale-20',
-        ]);
-      }
-      // Only rev 70 (matching digest, corrupt state) and rev 10 (matching valid)
-      // should have parsed state_json; the 5 stale rows must be skipped without parsing.
-      expect(parseSpy).toHaveBeenCalledTimes(2);
-
-      parseSpy.mockClear();
+      expect(repo.selectRecoveryBaseAtRevision(expectation(), 60)).toEqual({
+        kind: 'full-replay',
+        skippedCheckpointIds: ['ckpt-stale-torn-60'],
+      });
       expect(repo.selectRecoveryBaseAtRevision(expectation(), 50)).toEqual({
         kind: 'full-replay',
         skippedCheckpointIds: ['ckpt-stale-50'],

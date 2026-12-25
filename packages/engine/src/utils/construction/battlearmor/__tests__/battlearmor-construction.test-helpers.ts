@@ -18,10 +18,6 @@ import { validateArmor } from '@/utils/construction/battlearmor/armor';
 import { validateTrooperMass } from '@/utils/construction/battlearmor/mass';
 import { validateSquadSize } from '@/utils/construction/battlearmor/squad';
 
-// ---------------------------------------------------------------------------
-// 1. Trooper mass — weight class representative samples
-// ---------------------------------------------------------------------------
-
 describe('Trooper mass (BA_WEIGHT_CLASS_LIMITS)', () => {
   test('PA(L) max mass is 400 kg', () => {
     expect(BA_WEIGHT_CLASS_LIMITS[BAWeightClass.PA_L].maxMassKg).toBe(400);
@@ -44,10 +40,6 @@ describe('Trooper mass (BA_WEIGHT_CLASS_LIMITS)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// 2. Armor cap per weight class
-// ---------------------------------------------------------------------------
-
 describe('Armor cap (VAL-BA-ARMOR)', () => {
   // MegaMek 48fcb2f64: BattleArmor.java:1592-1600, TestBattleArmor.java:576-588
   test('Mimetic armor forbidden on Heavy', () => {
@@ -66,10 +58,6 @@ describe('Armor cap (VAL-BA-ARMOR)', () => {
     expect(result.isValid).toBe(true);
   });
 });
-
-// ---------------------------------------------------------------------------
-// 4. Squad composition
-// ---------------------------------------------------------------------------
 
 describe('Squad composition (VAL-BA-SQUAD)', () => {
   test('IS default squad size is 4', () => {

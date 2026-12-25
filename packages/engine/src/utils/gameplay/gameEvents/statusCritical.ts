@@ -25,86 +25,48 @@ interface IAmmoExplosionEventOptions {
   readonly reducedTo?: number;
 }
 
-export interface ICreateAmmoExplosionEventInput extends IGameplayEventContext {
-  readonly location: string;
-  readonly damage: number;
-  readonly source: IAmmoExplosionPayload['source'];
-  readonly options?: IAmmoExplosionEventOptions;
-}
-
 export function createAmmoExplosionEvent(
-  input: ICreateAmmoExplosionEventInput | string,
-  ...legacy:
-    | []
-    | [
-        sequence: number,
-        turn: number,
-        phase: GamePhase,
-        unitId: string,
-        location: string,
-        damage: number,
-        source: IAmmoExplosionPayload['source'],
-        options?: IAmmoExplosionEventOptions,
-      ]
+  gameId: string,
+  sequence: number,
+  turn: number,
+  phase: GamePhase,
+  unitId: string,
+  location: string,
+  damage: number,
+  source: IAmmoExplosionPayload['source'],
+  options?: IAmmoExplosionEventOptions,
 ): IGameEvent {
-  const [sequence, turn, phase, unitId, location, damage, source, options] =
-    legacy as [
-      number,
-      number,
-      GamePhase,
-      string,
-      string,
-      number,
-      IAmmoExplosionPayload['source'],
-      IAmmoExplosionEventOptions | undefined,
-    ];
-  const eventInput =
-    typeof input !== 'string'
-      ? input
-      : {
-          gameId: input,
-          sequence,
-          turn,
-          phase,
-          unitId,
-          location,
-          damage,
-          source,
-          options,
-        };
   const payload: IAmmoExplosionPayload = {
-    unitId: eventInput.unitId,
-    location: eventInput.location,
-    damage: eventInput.damage,
-    source: eventInput.source,
-    ...(eventInput.options?.binId !== undefined
-      ? { binId: eventInput.options.binId }
+    unitId,
+    location,
+    damage,
+    source,
+    ...(options?.binId !== undefined ? { binId: options.binId } : {}),
+    ...(options?.equipmentName !== undefined
+      ? { equipmentName: options.equipmentName }
       : {}),
-    ...(eventInput.options?.equipmentName !== undefined
-      ? { equipmentName: eventInput.options.equipmentName }
+    ...(options?.weaponType !== undefined
+      ? { weaponType: options.weaponType }
       : {}),
-    ...(eventInput.options?.weaponType !== undefined
-      ? { weaponType: eventInput.options.weaponType }
+    ...(options?.roundsDestroyed !== undefined
+      ? { roundsDestroyed: options.roundsDestroyed }
       : {}),
-    ...(eventInput.options?.roundsDestroyed !== undefined
-      ? { roundsDestroyed: eventInput.options.roundsDestroyed }
+    ...(options?.caseProtection !== undefined
+      ? { caseProtection: options.caseProtection }
       : {}),
-    ...(eventInput.options?.caseProtection !== undefined
-      ? { caseProtection: eventInput.options.caseProtection }
-      : {}),
-    ...(eventInput.options?.reducedTo !== undefined
-      ? { reducedTo: eventInput.options.reducedTo }
+    ...(options?.reducedTo !== undefined
+      ? { reducedTo: options.reducedTo }
       : {}),
   };
 
   return {
     ...createEventBase(
-      eventInput.gameId,
-      eventInput.sequence,
+      gameId,
+      sequence,
       GameEventType.AmmoExplosion,
-      eventInput.turn,
-      eventInput.phase,
-      eventInput.unitId,
+      turn,
+      phase,
+      unitId,
     ),
     payload,
   };

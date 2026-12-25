@@ -263,20 +263,8 @@ export function isMekCoverUnitType(unitType: string | undefined): boolean {
 type CoverTokenInput = Pick<IUnitToken, 'unitType'> &
   Partial<Pick<IUnitToken, 'isProne'>>;
 
-function tokenUsesMekCover(token: CoverTokenInput | undefined): boolean {
+export function tokenUsesMekCover(token: CoverTokenInput | undefined): boolean {
   return token?.unitType === TokenUnitType.Mech && token.isProne !== true;
-}
-
-export function tokenUsesMekHorizontalCover(
-  token: CoverTokenInput | undefined,
-): boolean {
-  return tokenUsesMekCover(token);
-}
-
-export function tokenUsesMekWaterCover(
-  token: CoverTokenInput | undefined,
-): boolean {
-  return tokenUsesMekCover(token);
 }
 
 function isLamNonMekConversionMode(unit: TargetCoverUnitStateInput): boolean {
@@ -348,12 +336,11 @@ export function resolveTargetCoverOptions(
   token?: CoverTokenInput,
 ): ITargetCoverOptions & { readonly eligible: boolean } {
   const unitCover = unit ? targetCoverOptionsForUnitState(unit) : undefined;
+  const tokenEligible = !token || tokenUsesMekCover(token);
   const horizontalCoverEligible =
-    (unitCover?.horizontalCoverEligible ?? true) &&
-    (!token || tokenUsesMekHorizontalCover(token));
+    (unitCover?.horizontalCoverEligible ?? true) && tokenEligible;
   const targetHexWaterCoverEligible =
-    (unitCover?.targetHexWaterCoverEligible ?? true) &&
-    (!token || tokenUsesMekWaterCover(token));
+    (unitCover?.targetHexWaterCoverEligible ?? true) && tokenEligible;
   const eligible = horizontalCoverEligible || targetHexWaterCoverEligible;
   return {
     horizontalCoverEligible,

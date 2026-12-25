@@ -136,10 +136,9 @@ export function GameplayLayout({
         shellMode === 'gm') &&
       (serverBattle?.source ?? interactiveSession),
     ),
-    shellMode === 'gm',
   );
   // The game master corrects units here and plots nothing.
-  const gmTools = compact && shellMode === 'gm';
+  const gmTools = shellMode === 'gm' && (compact || !!battleLayout);
   // The unit they pick is kept apart from the player's selection, which would
   // drop the orders drafted for the unit whose turn it is.
   const [gmPick, setGmPick] = useState<string | null>(null);

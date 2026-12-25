@@ -21,9 +21,6 @@ import {
 } from '../MTFParserHelpers';
 
 describe('MTFParserHelpers', () => {
-  // ============================================================================
-  // parseHeader() — pulls chassis/model/config/techbase/era/rules/role/source
-  // ============================================================================
   describe('parseHeader()', () => {
     it('extracts the standard header fields from a complete MTF top section', () => {
       const lines = [
@@ -67,9 +64,6 @@ describe('MTFParserHelpers', () => {
     });
   });
 
-  // ============================================================================
-  // parseWeapons() — line-list parser between "Weapons:N" and the next blank
-  // ============================================================================
   describe('parseWeapons()', () => {
     it('extracts weapons with normalized id and location', () => {
       const lines = [
@@ -86,6 +80,17 @@ describe('MTFParserHelpers', () => {
       expect(weapons[0]).toEqual({ id: 'medium-laser', location: 'RIGHT_ARM' });
       expect(weapons[1]).toEqual({ id: 'ppc', location: 'LEFT_ARM' });
       expect(weapons[2]).toEqual({ id: 'lrm-20', location: 'CENTER_TORSO' });
+    });
+
+    // The converter's ids: a second record of the item must not be named.
+    it.each([
+      ['Anti-BattleArmor Pods (B-Pods)', 'anti-battlearmor-pods-b-pods'],
+      ['Improved ATM 3', 'iatm-3'],
+      ['LRT 15', 'lrt-15'],
+    ])('gives %s the id of the unit catalog', (name, id) => {
+      expect(parseWeapons(['Weapons:1', `${name}, Left Leg`, ''])).toEqual([
+        { id, location: 'LEFT_LEG' },
+      ]);
     });
 
     it('flags omnipod-mounted weapons and strips the suffix from the id', () => {
@@ -117,9 +122,6 @@ describe('MTFParserHelpers', () => {
     });
   });
 
-  // ============================================================================
-  // parseCriticalSlots() — returns padded slot lists per location
-  // ============================================================================
   describe('parseCriticalSlots()', () => {
     it('reads a location header that has trailing whitespace', () => {
       const slots = parseCriticalSlots(['Left Arm: ', 'Shoulder', 'PPC', '']);
@@ -192,9 +194,6 @@ describe('MTFParserHelpers', () => {
     });
   });
 
-  // ============================================================================
-  // parseQuirks()
-  // ============================================================================
   describe('parseQuirks()', () => {
     it('extracts all quirk: lines as a list', () => {
       const lines = [
@@ -216,9 +215,6 @@ describe('MTFParserHelpers', () => {
     });
   });
 
-  // ============================================================================
-  // parseMtfWeaponQuirkLines()
-  // ============================================================================
   describe('parseMtfWeaponQuirkLines()', () => {
     it('groups weapon quirks by weapon name', () => {
       const lines = [
@@ -249,9 +245,6 @@ describe('MTFParserHelpers', () => {
     });
   });
 
-  // ============================================================================
-  // parseFluff()
-  // ============================================================================
   describe('parseFluff()', () => {
     it('extracts overview/capabilities/deployment/history/manufacturer/primaryfactory', () => {
       const lines = [

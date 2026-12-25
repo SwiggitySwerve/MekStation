@@ -23,9 +23,10 @@ import { MML_LRM_MODE_ID, selectAmmoMode } from './AIWeaponModeSelector';
 type Loader = Pick<IAIUnitState, 'ammoState' | 'estimatedShotContext'>;
 
 /**
- * The rounds of an ATM, best first, at a distance (MegaMek 48fcb2f64a1b
- * Princess FireControl.java:3885-3934). Extended-Range ones count on past 15
- * hexes and are taken for their better odds past 10.
+ * The rounds of an ATM, best first, at a distance. The order follows
+ * `getAtmAmmo` of MegaMek 48fcb2f64a1b (FireControl.java:3856-3931), which only
+ * a test calls there: its bot does not choose this way. Extended-Range rounds
+ * count on past 15 hexes and are taken for their better odds past 10.
  */
 function atmRoundsAt(distance: number): readonly ('he' | 'er' | 'standard')[] {
   if (distance > 10) return ['er', 'standard', 'he'];
@@ -150,6 +151,19 @@ export function weaponAsFiredAt(
   return loaded.longRange === weapon.longRange
     ? weapon
     : { ...loaded, ammoWeaponType: weapon.ammoWeaponType, firingModes };
+}
+
+/** The longest reach among the weapons that still work; 0 without any. */
+export function longestWeaponRange(
+  attacker: Pick<IAIUnitState, 'ammoState' | 'weapons'>,
+): number {
+  let maxRange = 0;
+  for (const weapon of attacker.weapons) {
+    if (weapon.destroyed) continue;
+    const range = maximumWeaponRange(attacker, weapon);
+    if (range > maxRange) maxRange = range;
+  }
+  return maxRange;
 }
 
 /** How far the weapon reaches with the ammunition it has. */

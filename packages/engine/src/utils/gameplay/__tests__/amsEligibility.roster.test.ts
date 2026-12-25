@@ -32,10 +32,10 @@ import {
 } from '@/types/gameplay';
 
 import {
-  checkReactiveAMSMountLegality,
   getEligibleReactiveAMSMounts,
   usableAMSAmmoState,
 } from '../amsEligibility';
+import { getLiveWeaponLegality } from '../attackLegality';
 
 function makeAmmoBin(overrides: Partial<IAmmoSlotState> = {}): IAmmoSlotState {
   return {
@@ -126,18 +126,16 @@ describe('amsEligibility sibling roster legality, manifest fallback, and missing
       },
     });
 
-    expect(
-      checkReactiveAMSMountLegality(ams0, byWeaponsDestroyed, { roster }),
-    ).toEqual(
+    expect(getLiveWeaponLegality(ams0, byWeaponsDestroyed, { roster })).toEqual(
       expect.objectContaining({
         legal: false,
         reason: 'WeaponDestroyed',
         cause: 'critical_destroyed',
       }),
     );
-    expect(
-      checkReactiveAMSMountLegality(ams1, byWeaponsDestroyed, { roster }),
-    ).toEqual({ legal: true });
+    expect(getLiveWeaponLegality(ams1, byWeaponsDestroyed, { roster })).toEqual(
+      { legal: true },
+    );
 
     expect(
       getEligibleReactiveAMSMounts({
@@ -255,15 +253,15 @@ describe('amsEligibility sibling roster legality, manifest fallback, and missing
     });
 
     // Omitted, empty [], and incomplete [ams1] rosters all keep ams-1 legal via manifest fallback.
-    expect(checkReactiveAMSMountLegality(ams1, defender)).toEqual({
+    expect(getLiveWeaponLegality(ams1, defender)).toEqual({
       legal: true,
     });
-    expect(
-      checkReactiveAMSMountLegality(ams1, defender, { roster: [] }),
-    ).toEqual({ legal: true });
-    expect(
-      checkReactiveAMSMountLegality(ams1, defender, { roster: [ams1] }),
-    ).toEqual({ legal: true });
+    expect(getLiveWeaponLegality(ams1, defender, { roster: [] })).toEqual({
+      legal: true,
+    });
+    expect(getLiveWeaponLegality(ams1, defender, { roster: [ams1] })).toEqual({
+      legal: true,
+    });
     expect(
       getEligibleReactiveAMSMounts({
         mounts: [ams1],
@@ -336,14 +334,14 @@ describe('amsEligibility sibling roster legality, manifest fallback, and missing
       },
     });
 
-    expect(checkReactiveAMSMountLegality(ams0, defender)).toEqual(
+    expect(getLiveWeaponLegality(ams0, defender)).toEqual(
       expect.objectContaining({
         legal: false,
         reason: 'WeaponDestroyed',
         cause: 'critical_destroyed',
       }),
     );
-    expect(checkReactiveAMSMountLegality(ams1, defender)).toEqual({
+    expect(getLiveWeaponLegality(ams1, defender)).toEqual({
       legal: true,
     });
 
