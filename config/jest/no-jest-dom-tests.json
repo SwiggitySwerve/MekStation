@@ -1694,6 +1694,7 @@
   "packages/engine/src/utils/gameplay/__tests__/pilotingSkillRolls.test.ts",
   "packages/engine/src/utils/gameplay/__tests__/postBattleReport.credit.test.ts",
   "packages/engine/src/utils/gameplay/__tests__/preBattleSessionBuilder.test.ts",
+  "packages/engine/src/utils/gameplay/__tests__/presetGround.test.ts",
   "packages/engine/src/utils/gameplay/__tests__/proceduralMapVariety.test.ts",
   "packages/engine/src/utils/gameplay/__tests__/proneFire.test.ts",
   "packages/engine/src/utils/gameplay/__tests__/quadVeeMidMove.test.ts",

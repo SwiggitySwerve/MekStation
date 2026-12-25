@@ -686,6 +686,7 @@
   "packages/engine/src/utils/gameplay/__tests__/lineOfSight.test.ts": 680,
   "packages/engine/src/utils/gameplay/__tests__/movement.test.ts": 570,
   "packages/engine/src/utils/gameplay/__tests__/proceduralMapVariety.test.ts": 680,
+  "packages/engine/src/utils/gameplay/__tests__/presetGround.test.ts": 3000,
   "packages/engine/src/utils/gameplay/__tests__/terrainGenerator.test.ts": 780,
   "packages/engine/src/utils/gameplay/__tests__/wireAmmoConsumption.smoke.test.ts": 1220,
   "packages/engine/src/utils/gameplay/__tests__/wireHeatGenerationAndEffects.smoke.test.ts": 1480,
