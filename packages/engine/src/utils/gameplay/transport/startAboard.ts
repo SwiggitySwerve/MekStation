@@ -1,8 +1,9 @@
 /**
  * Units that start a battle inside a vehicle. MegaMek 48fcb2f64 lets a side
- * load its own units before the battle too (ServerLobbyHelper.java:447-460). The
- * opening is asked for it by `startAboard` and records the place in the vehicle
- * as `aboard`, worked out once. A unit that may not ride there starts on the map.
+ * load its own units before the battle too and deploys them inside the vehicle
+ * (DeploymentServerHelper.java:74-84). The opening is asked for it by
+ * `startAboard` and records the place in the vehicle as `aboard`, worked out
+ * once. A unit that may not ride there starts on the map.
  */
 import type { IGameConfig, IGameUnit } from '@/types/gameplay';
 
