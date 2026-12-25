@@ -1,3 +1,5 @@
+import type { IMechBVContext } from '@/services/construction/editableMechProjection';
+
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
@@ -7,8 +9,10 @@ import {
 } from '@/services/units/unitLoaderService';
 import { getUnitStore } from '@/stores/unitStoreRegistry';
 import { createNewUnitStore } from '@/stores/useUnitStore';
+import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { createLibrarySaveReceipt } from '@/unit-editor/unitEditSnapshot';
+import { shownRulesLevel } from '@/utils/serialization/unofficialRulesLevel';
 
 import {
   restoreLibraryVersionToDraft,
@@ -114,6 +118,43 @@ describe('restoreLibraryVersionToDraft', () => {
     expect(store.getState().librarySave).toEqual(librarySave);
     expect(store.getState().isModified).toBe(true);
   });
+
+  it.each([
+    ['STANDARD', RulesLevel.STANDARD],
+    ['UNOFFICIAL', 'Unofficial'],
+  ])(
+    'shows a version saved as %s at that level in an Unofficial draft',
+    async (word, shown) => {
+      const loadedAs = (rulesLevel: string) =>
+        ({
+          source: { rulesLevel },
+          types: { rulesLevel: RulesLevel.STANDARD },
+        }) as IMechBVContext;
+      const store = makeStore();
+      store.setState({
+        rulesLevel: RulesLevel.STANDARD,
+        bvContext: loadedAs('UNOFFICIAL'),
+      });
+      mockGetUnitStore.mockReturnValue(store);
+      mockGetVersion.mockResolvedValue({
+        version: 1,
+        data: { chassis: 'Atlas' },
+      } as Awaited<ReturnType<typeof customUnitApiService.getVersion>>);
+      mockMapToUnitState.mockReturnValue({
+        ...store.getState(),
+        bvContext: loadedAs(word),
+      });
+
+      await restoreLibraryVersionToDraft({
+        store,
+        draftId: 'draft-1',
+        libraryId: 'library-atlas',
+        version: 1,
+      });
+
+      expect(shownRulesLevel(store.getState())).toBe(shown);
+    },
+  );
 
   it('ignores a late response after the draft was edited', async () => {
     const store = makeStore();

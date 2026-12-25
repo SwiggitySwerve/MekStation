@@ -19,6 +19,7 @@ import {
 
 export interface IRulesLevelSource {
   readonly rulesLevel?: RulesLevel;
+  readonly leftUnofficial?: true;
   readonly librarySource?: { readonly rulesLevel?: string };
   readonly sourcePublication?: IUnitPublication;
   readonly bvContext?: {
@@ -53,11 +54,13 @@ export function isSourceUnofficial(unit: IRulesLevelSource): boolean {
   return loadedRulesLevel(unit).tag === 'UNOFFICIAL';
 }
 
-/** Whether the design was loaded as Unofficial and its stored level has not
- * been changed since. */
+/** Whether the design was loaded as Unofficial and no other level was picked
+ * since. */
 export function isStillUnofficial(unit: IRulesLevelSource): boolean {
   return (
-    isSourceUnofficial(unit) && unit.rulesLevel === loadedRulesLevel(unit).level
+    isSourceUnofficial(unit) &&
+    !unit.leftUnofficial &&
+    unit.rulesLevel === loadedRulesLevel(unit).level
   );
 }
 
@@ -78,26 +81,26 @@ export function shownRulesLevel(
 /**
  * The state change for the level the player picked. Unofficial is the loaded
  * level again. Picking the level that stands for Unofficial means that level
- * itself, so the loaded word is replaced; every other pick only sets the level.
+ * itself: a BattleMech keeps the loaded word and notes the pick beside it, where
+ * undo and the save state see it; the other families replace the word. Every
+ * other pick only sets the level.
  */
 export function pickedRulesLevelPatch(
   unit: IRulesLevelSource,
   choice: SourceRulesLevel,
 ): IRulesLevelSource {
   const { level } = loadedRulesLevel(unit);
+  if (unit.bvContext)
+    return {
+      rulesLevel: choice === UNOFFICIAL_RULES_LEVEL ? level : choice,
+      leftUnofficial:
+        isSourceUnofficial(unit) && choice === level ? true : undefined,
+    };
   if (choice === UNOFFICIAL_RULES_LEVEL) return { rulesLevel: level };
   if (!isSourceUnofficial(unit) || choice !== level)
     return { rulesLevel: choice };
   const tag = RULES_LEVEL_TAGS[choice];
-  const { bvContext, librarySource, sourcePublication } = unit;
-  if (bvContext)
-    return {
-      rulesLevel: choice,
-      bvContext: {
-        ...bvContext,
-        source: { ...bvContext.source, rulesLevel: tag },
-      },
-    };
+  const { librarySource, sourcePublication } = unit;
   if (librarySource)
     return {
       rulesLevel: choice,

@@ -10,6 +10,9 @@ import React from 'react';
 import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
 import { UnitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
 import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
+import { buildDuplicateUnitState } from '@/stores/unit/duplicateUnitState';
+import { mergeUnitDraftState } from '@/stores/unit/mergeUnitDraftState';
+import { getUnitEditHistory } from '@/stores/unit/unitEditHistory';
 import { createUnitStore, UnitStoreContext } from '@/stores/unit/useUnitStore';
 import { createInfantryStore } from '@/stores/useInfantryStore';
 import {
@@ -90,6 +93,49 @@ it('shows a BattleMech as Unofficial without changing its draft', () => {
   pick(RulesLevel.STANDARD);
   expect(techLevel()).toHaveValue(RulesLevel.STANDARD);
   expect(saved()).toBe('STANDARD');
+});
+
+it('undoes and redoes the pick of Standard for an Unofficial BattleMech', () => {
+  const store = createUnitStore(scorpion());
+  const history = getUnitEditHistory(store);
+  const loaded = getUnitDraftFingerprint(store.getState());
+  const shown = () => shownRulesLevel(store.getState());
+  expect(store.getState().isModified).toBe(false);
+
+  store.getState().pickRulesLevel(RulesLevel.STANDARD);
+  expect(shown()).toBe(RulesLevel.STANDARD);
+  expect(store.getState().isModified).toBe(true);
+  expect(history.getState()).toMatchObject({
+    canUndo: true,
+    undoLabel: 'pick Rules Level',
+  });
+
+  history.getState().undo();
+  expect(shown()).toBe('Unofficial');
+  expect(store.getState().isModified).toBe(false);
+  expect(getUnitDraftFingerprint(store.getState())).toBe(loaded);
+
+  history.getState().redo();
+  expect(shown()).toBe(RulesLevel.STANDARD);
+  expect(store.getState().isModified).toBe(true);
+
+  // Unofficial stays on offer, and picking it is the loaded design again.
+  store.getState().pickRulesLevel('Unofficial');
+  expect(shown()).toBe('Unofficial');
+  expect(store.getState().isModified).toBe(false);
+});
+
+it('keeps the pick of Standard in a stored draft and in a copy', () => {
+  const store = createUnitStore(scorpion());
+  store.getState().pickRulesLevel(RulesLevel.STANDARD);
+  const stored = JSON.parse(
+    localStorage.getItem(`megamek-unit-${store.getState().id}`)!,
+  ).state;
+  const reloaded = mergeUnitDraftState(scorpion(), stored);
+  expect(shownRulesLevel(reloaded)).toBe(RulesLevel.STANDARD);
+  expect(shownRulesLevel(buildDuplicateUnitState(store.getState()))).toBe(
+    RulesLevel.STANDARD,
+  );
 });
 
 it('lets an Unofficial vehicle be picked as Standard', () => {

@@ -413,7 +413,7 @@ export function serializeCustomUnitState(
     rulesLevel: keepSourceValue(
       state.rulesLevel,
       state.bvContext?.types.rulesLevel,
-      state.bvContext?.source.rulesLevel,
+      state.leftUnofficial ? undefined : state.bvContext?.source.rulesLevel,
       RULES_LEVEL[state.rulesLevel],
     ),
     era: identity.era,

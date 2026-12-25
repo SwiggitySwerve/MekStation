@@ -16,6 +16,11 @@ import {
   getEditableUnitSnapshot,
   getUnitEditFingerprint,
 } from '@/unit-editor/unitEditSnapshot';
+import {
+  isSourceUnofficial,
+  pickedRulesLevelPatch,
+  shownRulesLevel,
+} from '@/utils/serialization/unofficialRulesLevel';
 
 export class StaleLibraryRestoreError extends Error {
   constructor(message: string) {
@@ -97,8 +102,17 @@ export async function restoreLibraryVersionToDraft(
     request.store,
     `Restore library v${request.version}`,
     () => {
+      const draft = request.store.getState();
       request.store.setState({
         ...getEditableUnitSnapshot(normalized),
+        // The draft keeps its own loaded source: a version saved at Standard
+        // is not Unofficial because the draft was.
+        ...(isSourceUnofficial(draft)
+          ? (pickedRulesLevelPatch(
+              draft,
+              shownRulesLevel(normalized),
+            ) as Partial<UnitStore>)
+          : {}),
         lastModifiedAt: Date.now(),
       });
     },
