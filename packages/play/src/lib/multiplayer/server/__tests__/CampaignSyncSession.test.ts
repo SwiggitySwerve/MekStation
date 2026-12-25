@@ -193,6 +193,40 @@ describe('CampaignSyncSession — guest resync', () => {
     result.disconnect();
   });
 
+  it('streams a commit that lands after the log was read and before the subscribe', async () => {
+    const { host, session } = newSession();
+    await session.open();
+    const advance = (intentId: string) =>
+      host.handleIntent({
+        kind: 'AdvanceDay',
+        campaignId: CAMPAIGN_ID,
+        intentId,
+        payload: {},
+      });
+    await advance('before');
+
+    // The read takes its result, and the commit appends and publishes
+    // before the resync gets that result back.
+    const log = host.getEventLog();
+    const realRead = log.getCampaignEvents.bind(log);
+    const spy = jest
+      .spyOn(log, 'getCampaignEvents')
+      .mockImplementationOnce(async (from?: number) => {
+        const read = await realRead(from);
+        await advance('in-between');
+        return read;
+      });
+
+    const received: ICampaignEvent[] = [];
+    const result = await session.resyncGuest(0, (e) => received.push(e));
+    spy.mockRestore();
+
+    expect(result.delivered.map((e) => e.sequence)).toEqual([1, 2]);
+    expect(received.map((e) => e.sequence)).toEqual([1, 2]);
+    result.disconnect();
+    expect(host.subscriberCount()).toBe(0);
+  });
+
   it('a large-gap resync receives a fresh snapshot', async () => {
     const { host, session } = newSession();
     await session.open();
