@@ -67,7 +67,6 @@ import type {
 
 import {
   commitCampaignEventBatch,
-  commitCampaignEventsInSequence,
   throwCommitFailure,
 } from './campaignHostBatchCommit';
 import {
@@ -500,18 +499,6 @@ export class CampaignMatchHost {
   // ---------------------------------------------------------------------------
 
   /**
-   * The single commit path. Every event — host-initiated and
-   * guest-intent-derived — flows through here, so the campaign event
-   * log is always totally ordered with no gaps (design D2 risk
-   * mitigation).
-   *
-   * For each unsequenced event: stamp the next sequence from the log,
-   * append it (transactional — a collision throws), advance the host's
-   * authoritative state through the shared `applyCampaignEvent` reducer,
-   * and broadcast it. Sequence assignment is awaited per-event so two
-   * events in one batch get consecutive numbers.
-   */
-  /**
    * Test-only: commit through the single real path. The scope table's
    * anticipated GM-hidden facts have no production producer yet, and
    * the wire scope boundary must be proven against the REAL commit,
@@ -533,6 +520,20 @@ export class CampaignMatchHost {
         : throwCommitFailure(outcome);
     });
 
+  /**
+   * The single commit path. Every event — host-initiated and
+   * guest-intent-derived — flows through here, so the campaign event
+   * log is always totally ordered with no gaps (design D2 risk
+   * mitigation).
+   *
+   * The D10 command→append pipeline (task 1.2): stamp one contiguous
+   * sequence run, derive the whole batch's expected post-state digest
+   * BEFORE commit, append batch + digest atomically, re-apply the
+   * committed batch to the live projection, verify the applied digest —
+   * and only then fan out. On divergence the host publishes no success,
+   * rebuilds the projection from the durable journal, and never deletes
+   * or compensates the committed batch.
+   */
   private async commitEvents(
     events: readonly UnsequencedCampaignEvent[],
     identity?: ICampaignIntentCommandIdentity,
@@ -547,31 +548,14 @@ export class CampaignMatchHost {
         'CampaignMatchHost.commitEvents reached without the single-writer lock held',
       );
     }
-    if (this.eventStore.appendCommandBatch) {
-      return commitCampaignEventBatch(
-        this.batchHost(),
-        events,
-        this.eventStore.appendCommandBatch,
-        identity,
-      );
-    }
-    return commitCampaignEventsInSequence(
+    return commitCampaignEventBatch(
       this.batchHost(),
-      (event) => this.log.append(event),
       events,
+      this.eventStore.appendCommandBatch,
+      identity,
     );
   }
 
-  /**
-   * The D10 command→append pipeline (task 1.2), taken when the store is
-   * batch-capable (journal-backed): stamp one contiguous sequence run,
-   * derive the whole batch's expected post-state digest BEFORE commit,
-   * append batch + digest atomically, re-apply the committed batch to the
-   * live projection, verify the applied digest — and only then fan out.
-   * On divergence the host publishes no success, rebuilds the projection
-   * from the durable journal, and never deletes or compensates the
-   * committed batch.
-   */
   /** The highest committed sequence (0 for an empty log). */
   private async headRevision(): Promise<number> {
     return Math.max(0, (await this.log.nextSequence()) - 1);

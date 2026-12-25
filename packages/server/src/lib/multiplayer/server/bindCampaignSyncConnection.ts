@@ -813,7 +813,11 @@ async function handleCampaignHostIntent({
         commandId: intent.intentId,
         ...intent.payload,
       });
-    } catch {
+    } catch (error) {
+      serverLogger.error(
+        `[campaign-sync] battle rules change failed matchId=${matchId} campaignId=${entry.campaignId}`,
+        error,
+      );
       send(
         socket,
         errorFrame(

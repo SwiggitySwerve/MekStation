@@ -121,9 +121,9 @@ function assertViewerScope(viewer: IAuthorizedViewer, streamId: string): void {
 /**
  * The history graph's projection service. Identical to its parent for
  * every stream but a `match` stream. Overriding
- * `projectWithIdentities` covers `project()` (export, private-preview)
- * and `projectWithCursor` (history pages) at once; overriding the read
- * keeps the parent's brand, scope and registry checks in front of it.
+ * `projectWithIdentities` covers `project()` (export, private-preview);
+ * overriding the read keeps the parent's brand, scope and registry checks
+ * in front of it.
  */
 export class FogAwareMatchProjectionService extends ViewerProjectionService {
   private readonly fogDeps: IFogAwareMatchProjectionDeps;

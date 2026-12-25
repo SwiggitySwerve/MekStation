@@ -12,13 +12,11 @@ import {
   type ICoopMissionBattle,
 } from '@/lib/campaign/coop/coopMissionMatchId';
 import { isMatchNotFound } from '@/lib/multiplayer/server/IMatchStore';
+import { hasCommittedGameEnded } from '@/lib/multiplayer/server/matchTerminalEvent';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 import { itemAt } from '@/utils/indexed';
 
-import {
-  hasCommittedGameEnded,
-  readEffectiveCommittedEvents,
-} from './matchCompletion';
+import { readEffectiveCommittedEvents } from './matchCompletion';
 
 /**
  * The outcome of a co-op mission: the battle from its committed events, and
