@@ -1106,6 +1106,9 @@ async function main(): Promise<number> {
   }
   await runSimulations(args, plan, pool, rows, meta);
 
+  // The profile and the report are both written here.
+  if (args.out)
+    fs.mkdirSync(path.dirname(path.resolve(args.out)), { recursive: true });
   let cpuTopSelf: ISelfFrame[] | undefined;
   if (args.cpuProf) {
     const { profile, topSelf } = await stopCpuProfile(10);
@@ -1140,7 +1143,6 @@ async function main(): Promise<number> {
     );
   }
   if (args.out) {
-    fs.mkdirSync(path.dirname(path.resolve(args.out)), { recursive: true });
     fs.writeFileSync(args.out, JSON.stringify(report, null, 2));
     console.log(`\nreport: ${args.out}`);
   }
