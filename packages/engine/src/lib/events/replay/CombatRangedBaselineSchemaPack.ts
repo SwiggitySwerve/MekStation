@@ -290,6 +290,7 @@ const COMBAT_RANGED_PAYLOAD_SCHEMAS = {
       hex: hexCoordinateSchema,
       targetKind: z.enum([
         'woods',
+        'ice',
         'building',
         'ignite',
         'artillery',
@@ -316,6 +317,7 @@ const COMBAT_RANGED_PAYLOAD_SCHEMAS = {
       hex: hexCoordinateSchema,
       targetKind: z.enum([
         'woods',
+        'ice',
         'building',
         'ignite',
         'artillery',

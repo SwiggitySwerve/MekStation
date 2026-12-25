@@ -297,12 +297,12 @@ export const AttackIntentSchema = attackGroup.extend({
 });
 export type IAttackIntent = z.infer<typeof AttackIntentSchema>;
 
-/** Fire at the woods or the building in a hex or to light it, or artillery at the hex. */
+/** Fire at the woods, the ice or the building in a hex or to light it, or artillery at the hex. */
 export const HexAttackIntentSchema = z.object({
   kind: z.literal('HexAttack'),
   attackerId: z.string().min(1),
   hex: orderHex.strict(),
-  targetKind: z.enum(['woods', 'building', 'ignite', 'artillery']),
+  targetKind: z.enum(['woods', 'ice', 'building', 'ignite', 'artillery']),
   weaponIds: z.array(z.string().min(1)).min(1),
   /** Artillery fires rounds that follow a TAG mark. */
   homing: z.literal(true).optional(),

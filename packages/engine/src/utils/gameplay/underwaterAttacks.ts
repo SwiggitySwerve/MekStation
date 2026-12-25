@@ -8,6 +8,7 @@ import type {
 import { itemAt } from '@/utils/indexed';
 
 import { hexLine } from './hexMath';
+import { fallWaterDepth } from './movement/fallDrop';
 import { unitSightLevel } from './movement/stacking';
 import { waterDepthAtPosition } from './waterDepth';
 
@@ -83,7 +84,8 @@ function isRepresentedUnderwaterTarget(
   position: IHexCoordinate,
   target: IUnitGameState | undefined,
 ): boolean {
-  if (waterDepthAtPosition(grid, position) <= 1) return false;
+  // What stands on ice is above the water under it.
+  if (fallWaterDepth(grid, position) <= 1) return false;
   if (!target) return true;
   const sight = unitSightLevel(target);
   return sight !== undefined && sight.heldLevel === undefined;
