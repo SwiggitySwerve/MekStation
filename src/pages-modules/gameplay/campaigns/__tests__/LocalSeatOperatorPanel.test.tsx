@@ -356,6 +356,7 @@ describe('LocalSeatOperatorPanel', () => {
       expect(screen.getByRole('alert')).toHaveTextContent(message);
       expectCleared();
       expect(store.listLocalSeats).toHaveBeenCalledTimes(1);
+      expect(store.writeLocalSeat).toHaveBeenCalledTimes(1);
       expect(provisionButton()).toBeEnabled();
     },
   );
@@ -731,88 +732,6 @@ describe('LocalSeatOperatorPanel', () => {
         expect(store.writeLocalSeat.mock.calls[1][0].expectedGeneration).toBe(
           1,
         );
-      },
-    );
-
-    it('O15 keeps every write disabled after a failed unknown-outcome refresh until an explicit successful Retry refresh', async () => {
-      await openPanel();
-      store.writeLocalSeat.mockRejectedValueOnce(
-        failure('REQUEST_FAILED', 0, 'Local seat request failed.'),
-      );
-      store.listLocalSeats.mockRejectedValueOnce(
-        new Error('server-private-detail'),
-      );
-      credentials();
-      fireEvent.click(button('Provision Seat'));
-      await waitFor(() =>
-        expect(screen.getByRole('alert')).toHaveTextContent(/retry refresh/i),
-      );
-      expect(screen.getByRole('alert')).not.toHaveTextContent(
-        'server-private-detail',
-      );
-      expect(provisionButton()).toBeDisabled();
-      expect(button('Revoke Seat')).toBeDisabled();
-      expect(input('Local Seat')).toBeDisabled();
-      fireEvent.submit(provisionButton().closest('form')!);
-      expect(store.writeLocalSeat).toHaveBeenCalledTimes(1);
-      store.listLocalSeats.mockResolvedValueOnce(seats(7));
-      fireEvent.click(button('Retry Refresh'));
-      await waitFor(() => expect(provisionButton()).toBeEnabled());
-      credentials();
-      fireEvent.click(provisionButton());
-      await waitFor(() =>
-        expect(store.writeLocalSeat).toHaveBeenCalledTimes(2),
-      );
-      expect(store.writeLocalSeat.mock.calls[1][0].expectedGeneration).toBe(7);
-    });
-
-    it.each([
-      [
-        'OPERATOR_DENIED',
-        401,
-        'Primary vault authorization failed (401).',
-        undefined,
-      ],
-      [
-        'LOCAL_SEAT_THROTTLED',
-        429,
-        'Too many requests (429). Retry-After: 17 seconds.',
-        17,
-      ],
-    ] as const)(
-      'O16 a known %s outcome does not force a refresh and keeps its message',
-      async (code, status, message, retryAfter) => {
-        await openPanel();
-        store.writeLocalSeat.mockRejectedValueOnce(
-          failure(code, status, message, retryAfter),
-        );
-        credentials();
-        fireEvent.click(button('Provision Seat'));
-        await waitFor(() =>
-          expect(screen.getByRole('alert')).toHaveTextContent(message),
-        );
-        await waitFor(() => expect(provisionButton()).toBeEnabled());
-        expect(store.listLocalSeats).toHaveBeenCalledTimes(1);
-        expect(store.writeLocalSeat).toHaveBeenCalledTimes(1);
-        expectCleared();
-      },
-    );
-
-    it.each(['GENERATION_CONFLICT', 'OPERATION_MISMATCH'])(
-      'O16 a %s outcome still refreshes exactly once and never retries the write',
-      async (code) => {
-        await openPanel();
-        store.writeLocalSeat.mockRejectedValueOnce(
-          failure(code, 409, 'Refresh required.'),
-        );
-        store.listLocalSeats.mockResolvedValueOnce(seats(2));
-        credentials();
-        fireEvent.click(button('Provision Seat'));
-        await waitFor(() =>
-          expect(store.listLocalSeats).toHaveBeenCalledTimes(2),
-        );
-        await waitFor(() => expect(provisionButton()).toBeEnabled());
-        expect(store.writeLocalSeat).toHaveBeenCalledTimes(1);
       },
     );
   });

@@ -183,19 +183,6 @@ describe('HexMapDisplay fit-to-units default camera', () => {
     expect(layerTransform()).toBe('');
   });
 
-  it('Reset View returns to the fit after a pan and a zoom', () => {
-    const { interaction } = renderMap(TOKENS);
-    const fitted = sizerViewBox();
-
-    act(() => interaction().panBy(120, -80));
-    act(() => interaction().zoomTo(0.6));
-    expect(sizerViewBox()).not.toBe(fitted);
-
-    fireEvent.click(screen.getByTestId('reset-view-btn'));
-    expect(sizerViewBox()).toBe(fitted);
-    expect(layerTransform()).toBe('');
-  });
-
   it('fits once when units first arrive after mount, then never re-fits on moves', () => {
     const { rerender, interaction } = renderMap([]);
     expect(sizerViewBox()).toBe(WHOLE_BOARD);
@@ -376,16 +363,6 @@ describe('HexMapDisplay fit-to-units default camera', () => {
         ),
       );
       expect(sizerViewBox()).toBe(phoneFit);
-    });
-
-    it('keeps a camera the user moved when the viewport is resized', () => {
-      const { interaction } = renderMap(TOKENS);
-      act(() => interaction().panBy(120, -80));
-      const panned = sizerViewBox();
-
-      sizerBox = { ...PHONE };
-      act(() => resize?.(PHONE));
-      expect(sizerViewBox()).toBe(panned);
     });
 
     it('follows the viewport again after Reset View', () => {

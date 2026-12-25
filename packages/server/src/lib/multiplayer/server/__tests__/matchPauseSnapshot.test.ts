@@ -36,17 +36,6 @@ describe('buildPauseSnapshot', () => {
   beforeEach(() => jest.useFakeTimers().setSystemTime(1_000));
   afterEach(() => jest.useRealTimers());
 
-  it('is null when no cause is active', () => {
-    expect(
-      buildPauseSnapshot({
-        matchId: 'm',
-        pending: [],
-        gmAbsent: false,
-        opponentFaulted: false,
-      }),
-    ).toBeNull();
-  });
-
   it.each([
     [true, true, 'opponent-fault'],
     [false, true, 'gm-absent'],

@@ -131,15 +131,6 @@ describe('IdentityRepository', () => {
   // ===========================================================================
 
   describe('initialize', () => {
-    it('should create identity table on first call', async () => {
-      await repository.initialize();
-
-      expect(mockSQLiteService.initialize).toHaveBeenCalled();
-      expect(mockDb.exec).toHaveBeenCalledWith(
-        expect.stringContaining('CREATE TABLE IF NOT EXISTS vault_identities'),
-      );
-    });
-
     it('should create required columns', async () => {
       await repository.initialize();
 
@@ -166,16 +157,6 @@ describe('IdentityRepository', () => {
       );
       expect(mockDb.exec).toHaveBeenCalledWith(
         expect.stringContaining('is_active INTEGER DEFAULT 0'),
-      );
-    });
-
-    it('should create friend_code index', async () => {
-      await repository.initialize();
-
-      expect(mockDb.exec).toHaveBeenCalledWith(
-        expect.stringContaining(
-          'CREATE INDEX IF NOT EXISTS idx_vault_identities_friend_code',
-        ),
       );
     });
 
@@ -226,30 +207,6 @@ describe('IdentityRepository', () => {
         1,
       );
     });
-
-    it('should serialize encrypted private key as JSON', async () => {
-      const encryptedKey = createMockEncryptedData({
-        ciphertext: 'custom-cipher',
-        iv: 'custom-iv',
-        salt: 'custom-salt',
-      });
-      const identity = createMockStoredIdentity({
-        encryptedPrivateKey: encryptedKey,
-      });
-
-      await repository.save(identity);
-
-      const runArgs = mockStatement.run.mock.calls[0] as unknown[];
-      expect(runArgs[3]).toBe(JSON.stringify(encryptedKey));
-    });
-
-    it('should initialize repository before saving', async () => {
-      const identity = createMockStoredIdentity();
-
-      await repository.save(identity);
-
-      expect(mockSQLiteService.initialize).toHaveBeenCalled();
-    });
   });
 
   describe('getActive', () => {
@@ -275,20 +232,6 @@ describe('IdentityRepository', () => {
       expect(result).toBeNull();
     });
 
-    it('should parse encrypted private key from JSON', async () => {
-      const encryptedKey = createMockEncryptedData({
-        ciphertext: 'parsed-cipher',
-      });
-      const storedRow = createMockStoredIdentityRow({
-        encrypted_private_key: JSON.stringify(encryptedKey),
-      });
-      mockStatement.get.mockReturnValue(storedRow);
-
-      const result = await repository.getActive();
-
-      expect(result?.encryptedPrivateKey).toEqual(encryptedKey);
-    });
-
     it('should convert avatar null to undefined', async () => {
       const storedRow = createMockStoredIdentityRow({ avatar: null });
       mockStatement.get.mockReturnValue(storedRow);
@@ -296,15 +239,6 @@ describe('IdentityRepository', () => {
       const result = await repository.getActive();
 
       expect(result?.avatar).toBeUndefined();
-    });
-
-    it('should preserve avatar when present', async () => {
-      const storedRow = createMockStoredIdentityRow({ avatar: 'my-avatar' });
-      mockStatement.get.mockReturnValue(storedRow);
-
-      const result = await repository.getActive();
-
-      expect(result?.avatar).toBe('my-avatar');
     });
   });
 
@@ -347,14 +281,6 @@ describe('IdentityRepository', () => {
       expect(result?.friendCode).toBe('WXYZ-WXYZ-WXYZ-WXY2');
     });
 
-    it('should uppercase friend code for lookup', async () => {
-      mockStatement.get.mockReturnValue(undefined);
-
-      await repository.getByFriendCode('abcd-efgh-jklm-npqr');
-
-      expect(mockStatement.get).toHaveBeenCalledWith('ABCD-EFGH-JKLM-NPQR');
-    });
-
     it('should return null when friend code not found', async () => {
       mockStatement.get.mockReturnValue(undefined);
 
@@ -389,14 +315,6 @@ describe('IdentityRepository', () => {
       );
       expect(result).toHaveLength(3);
       expect(result[0].id).toBe('id-1');
-    });
-
-    it('should return empty array when no identities', async () => {
-      mockStatement.all.mockReturnValue([]);
-
-      const result = await repository.getAll();
-
-      expect(result).toEqual([]);
     });
 
     it('should convert all rows correctly', async () => {

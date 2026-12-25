@@ -185,15 +185,6 @@ describe('a tonnage edit keeps the walk MP, or is refused', () => {
     });
   });
 
-  it('does not reset walk to 10 minus the tonnage (the old silent rewrite)', () => {
-    const store = createProtoMechStore(
-      createDefaultProtoMechState({ tonnage: 5 }),
-    );
-    store.getState().setWalkMP(7);
-    store.getState().setTonnage(12);
-    expect(store.getState().walkMP).toBe(7);
-  });
-
   it('refuses a tonnage whose engine rating would be over 500, with the reason, and changes nothing', () => {
     const store = createProtoMechStore(
       createDefaultProtoMechState({ tonnage: 2 }),

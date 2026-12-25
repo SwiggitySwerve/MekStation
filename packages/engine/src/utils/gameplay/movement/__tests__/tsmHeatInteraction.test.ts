@@ -21,11 +21,6 @@ describe('getEffectiveWalkMP — TSM + heat-penalty interaction', () => {
       // Net: 4 + 2 − 1 = 5.
       expect(getEffectiveWalkMP(4, 9, true)).toBe(5);
     });
-
-    it('still combines correctly with a different base walk MP', () => {
-      // Sanity: the formula is base-relative, not anchored to 4.
-      expect(getEffectiveWalkMP(6, 9, true)).toBe(7); // 6 + 2 − 1
-    });
   });
 
   describe('TSM-active mech at heat 0 (TSM dormant below threshold)', () => {

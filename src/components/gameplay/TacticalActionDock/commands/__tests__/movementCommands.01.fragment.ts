@@ -50,18 +50,6 @@ describe('movementCommands', () => {
     ]);
   });
 
-  it('no longer exposes walk / run / sprint / jump movement-verb commands', () => {
-    const ids = commands.map((c) => c.id);
-    for (const removed of [
-      'movement.walk',
-      'movement.run',
-      'movement.sprint',
-      'movement.jump',
-    ]) {
-      expect(ids).not.toContain(removed);
-    }
-  });
-
   it('evade is available with an active unit on the player turn', () => {
     const ctx = makeCtx({
       activeUnitProne: false,

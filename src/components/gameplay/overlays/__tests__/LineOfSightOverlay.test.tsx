@@ -1,6 +1,5 @@
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen } from '@testing-library/react';
-import { useState, type ReactElement } from 'react';
+import { render, screen } from '@testing-library/react';
 
 import type { ICombatRangeHex } from '@/types/gameplay';
 import type {
@@ -198,42 +197,6 @@ describe('LineOfSightOverlay', () => {
     expect(annotation.querySelector('title')?.textContent).toContain(
       'Blocked by building',
     );
-  });
-
-  it('renders hovered LOS behind a wall as a red line ending at the wall', () => {
-    const grid = createGrid([
-      createHex(0, 0),
-      createHex(1, 0, TerrainType.Building, 1),
-      createHex(2, 0),
-    ]);
-    const blockerPixel = hexToPixel({ q: 1, r: 0 });
-    const targetPixel = hexToPixel(target);
-
-    function HoverProbe(): ReactElement {
-      const [hovered, setHovered] = useState<IHexCoordinate | null>(null);
-      return (
-        <svg>
-          <g
-            data-testid="hover-target"
-            onMouseEnter={() => setHovered(target)}
-            onMouseLeave={() => setHovered(null)}
-          />
-          <LineOfSightOverlay origin={origin} target={hovered} grid={grid} />
-        </svg>
-      );
-    }
-
-    render(<HoverProbe />);
-
-    expect(screen.queryByTestId('los-line')).toBeNull();
-    fireEvent.mouseEnter(screen.getByTestId('hover-target'));
-
-    const line = screen.getByTestId('los-line');
-    expect(line).toHaveAttribute('data-state', 'blocked');
-    expect(line).toHaveAttribute('stroke', '#dc2626');
-    expect(line).toHaveAttribute('x2', String(blockerPixel.x));
-    expect(line).not.toHaveAttribute('x2', String(targetPixel.x));
-    expect(screen.getByTestId('los-annotation-wall-1,0')).toBeInTheDocument();
   });
 
   it('exposes combat projection LOS evidence on the overlay, line, and badge', () => {

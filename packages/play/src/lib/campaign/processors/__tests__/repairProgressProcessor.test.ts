@@ -10,7 +10,6 @@ import { CampaignType } from '@/types/campaign/CampaignType';
 import { Money } from '@/types/campaign/Money';
 import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
 
-import { DayPhase } from '../../dayPipeline';
 import { repairProgressProcessor } from '../repairProgressProcessor';
 
 interface ITestPartsInventoryItem {
@@ -134,11 +133,6 @@ describe('repairProgressProcessor', () => {
       first.campaign.unitCombatStates,
     );
     expect(second.campaign.repairQueue).toEqual([]);
-  });
-
-  it('registers as unit maintenance work after repair queue creation', () => {
-    expect(repairProgressProcessor.id).toBe('repair-progress');
-    expect(repairProgressProcessor.phase).toBe(DayPhase.UNITS);
   });
 
   it('completes an affordable queued armor ticket and restores carried damage', () => {

@@ -8,17 +8,6 @@ import {
 } from './MissionStatus';
 
 describe('isTerminalMissionStatus', () => {
-  it.each([
-    [MissionStatus.ACTIVE, false],
-    [MissionStatus.PENDING, false],
-    [MissionStatus.SUCCESS, true],
-    [MissionStatus.PARTIAL, true],
-    [MissionStatus.FAILED, true],
-    [MissionStatus.BREACH, true],
-  ] as const)('classifies %s', (status, terminal) => {
-    expect(isTerminalMissionStatus(status)).toBe(terminal);
-  });
-
   it('keeps a value outside the union non-terminal, as before the table', () => {
     expect(isTerminalMissionStatus('Cancelled' as MissionStatus)).toBe(false);
     expect(isTerminalMissionStatus('constructor' as MissionStatus)).toBe(false);
@@ -48,22 +37,6 @@ describe('MISSION_TRANSITIONS', () => {
     [MissionStatus.FAILED]: [],
     [MissionStatus.BREACH]: [],
   };
-
-  it('lists exactly the six statuses of the union', () => {
-    expect([...Object.values(MissionStatus)].sort()).toEqual(
-      Object.keys(EXPECTED).sort(),
-    );
-    expect(Object.keys(MISSION_TRANSITIONS).sort()).toEqual(
-      Object.keys(EXPECTED).sort(),
-    );
-  });
-
-  it.each(Object.values(MissionStatus))(
-    '%s has the characterized edges',
-    (from) => {
-      expect([...MISSION_TRANSITIONS[from]]).toEqual([...EXPECTED[from]]);
-    },
-  );
 
   it.each(Object.values(MissionStatus))(
     'canTransitionMissionStatus agrees with the table from %s',

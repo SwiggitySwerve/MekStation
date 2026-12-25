@@ -7,8 +7,7 @@
  * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
  */
 import Database from 'better-sqlite3';
-import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -34,6 +33,8 @@ import {
   type IHostedContinuationReport,
   verifyHostedContinuations,
 } from '..';
+import { openStoreCopies } from '../../__tests__/storeCopies';
+import { fileSha, readMatchEvents, refuseFetch } from './continuationChecks';
 import {
   AT,
   buildHistoryStores,
@@ -41,7 +42,6 @@ import {
   HOSTED_LEGACY,
   HOSTED_LIVE,
   type IHistoryStorePaths,
-  openHistoryCopies,
 } from './historyStores';
 
 jest.mock('@/services/persistence/SQLiteService', () => {
@@ -59,21 +59,7 @@ let copy = 0;
 beforeAll(async () => {
   dir = mkdtempSync(path.join(tmpdir(), 'hosted-continuations-'));
   paths = await buildHistoryStores(dir);
-  const db = new Database(paths.matchPath, {
-    readonly: true,
-    fileMustExist: true,
-  });
-  try {
-    liveEvents = (
-      db
-        .prepare(
-          'SELECT event_json FROM mp_match_events WHERE match_id = ? ORDER BY sequence',
-        )
-        .all(HOSTED_LIVE) as { event_json: string }[]
-    ).map((row) => JSON.parse(row.event_json) as IGameEvent);
-  } finally {
-    db.close();
-  }
+  liveEvents = readMatchEvents(paths.matchPath, HOSTED_LIVE);
 }, 120000);
 
 afterAll(() => {
@@ -81,33 +67,19 @@ afterAll(() => {
 });
 
 // Verification reads only the copies: any HTTP request fails the check.
-let realFetch: typeof globalThis.fetch | undefined;
-const fetchSpy = jest.fn(async () => {
-  throw new Error('Verification never fetches');
-});
-beforeEach(() => {
-  fetchSpy.mockClear();
-  realFetch = globalThis.fetch;
-  globalThis.fetch = fetchSpy as unknown as typeof fetch;
-});
-afterEach(() => {
-  globalThis.fetch = realFetch as typeof fetch;
-});
-
-const fileSha = (file: string) =>
-  createHash('sha256').update(readFileSync(file)).digest('hex');
+const fetchSpy = refuseFetch();
 
 /** Drops the legacy match so a legitimate store can verify clean. */
 const WITHOUT_LEGACY = `DELETE FROM mp_match_events WHERE match_id = '${HOSTED_LEGACY}';
   DELETE FROM mp_matches WHERE match_id = '${HOSTED_LEGACY}';`;
 
 async function verify(
-  mutate: Parameters<typeof openHistoryCopies>[2] = {},
+  mutate: Parameters<typeof openStoreCopies>[2] = {},
   pick: 'both' | 'matches' = 'both',
 ): Promise<IHostedContinuationReport> {
   const target = path.join(dir, `copy-${(copy += 1)}`);
   mkdirSync(target);
-  const copies = openHistoryCopies(paths, target, mutate);
+  const copies = openStoreCopies(paths, target, mutate);
   const before = [
     fileSha(copies.files.campaign),
     fileSha(copies.files.matches),
@@ -236,7 +208,7 @@ describe('verifyHostedContinuations', () => {
 
     const target = path.join(dir, `copy-${(copy += 1)}`);
     mkdirSync(target);
-    const copies = openHistoryCopies(paths, target);
+    const copies = openStoreCopies(paths, target);
     try {
       await expect(
         verifyHostedContinuations({

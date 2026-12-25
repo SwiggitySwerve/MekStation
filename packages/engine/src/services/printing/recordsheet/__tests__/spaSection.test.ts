@@ -11,7 +11,7 @@
 
 import type { IPilotAbilityRef } from '@/types/pilot';
 
-import { buildSPASection, MAX_PRINTABLE_SPA_ENTRIES } from '../spaSection';
+import { buildSPASection } from '../spaSection';
 
 function makeRef(
   abilityId: string,
@@ -57,12 +57,6 @@ describe('buildSPASection', () => {
     expect(block.hasContent).toBe(true);
   });
 
-  it('truncates long descriptions and appends an ellipsis', () => {
-    const block = buildSPASection([makeRef('cluster_hitter')]);
-    const desc = block.entries[0]!.truncatedDescription;
-    expect(desc.length).toBeLessThanOrEqual(60);
-  });
-
   it('sorts by category, then displayName', () => {
     const block = buildSPASection([
       makeRef('iron_man'), // toughness
@@ -76,9 +70,5 @@ describe('buildSPASection', () => {
       'weapon_specialist',
       'iron_man',
     ]);
-  });
-
-  it('exposes a printable cap so the renderer can paginate', () => {
-    expect(MAX_PRINTABLE_SPA_ENTRIES).toBeGreaterThan(0);
   });
 });

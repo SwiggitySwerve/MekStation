@@ -29,7 +29,6 @@ import { TurretType } from '@/types/unit/VehicleInterfaces';
 
 import { buildVehicleUnitObject } from '../buildVehicleUnitObject';
 import { useVehicleRecordSheetUnit } from '../useVehicleRecordSheetUnit';
-import { VehiclePreviewTab } from '../VehiclePreviewTab';
 
 function makeVehicleStore() {
   return createNewVehicleStore({
@@ -186,17 +185,6 @@ describe('VehiclePreviewTab — non-mech crash regression gate', () => {
     jest.spyOn(getRecordSheetService(), 'renderPreview').mockResolvedValue();
   });
   afterEach(() => jest.restoreAllMocks());
-
-  it('mounts inside the vehicle store context without throwing', () => {
-    const store = makeVehicleStore();
-    expect(() =>
-      render(
-        <VehicleStoreContext.Provider value={store}>
-          <VehiclePreviewTab />
-        </VehicleStoreContext.Provider>,
-      ),
-    ).not.toThrow();
-  });
 
   it('PreviewTabForType routes VEHICLE to the vehicle preview without throwing', () => {
     const store = makeVehicleStore();

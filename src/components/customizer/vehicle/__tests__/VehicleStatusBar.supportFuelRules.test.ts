@@ -95,30 +95,6 @@ describe('Pinned Air Car fuel requirement parity (native BLK + live editor + sta
       message: expectedFuel,
     });
   });
-
-  it('clears the fuel diagnostic when Air Car allocates positive fuel in both native and live editor paths', () => {
-    const withFuelBlk = airCarBlk.replace(
-      /<fuel>\s*0\.0\s*<\/fuel>/i,
-      '<fuel>\n1.0\n</fuel>',
-    );
-    const nativeUnit = parseSupportBlk(withFuelBlk);
-    expect(
-      validateVehicleSourceRules(nativeUnit).errors.filter((e) =>
-        e.includes('weight for fuel'),
-      ),
-    ).toEqual([]);
-
-    const editorState = {
-      ...mapToVehicleState(loadCanonicalVehicleJson('Air Car.json')),
-      fuelTonnage: 1.0,
-    };
-    expect(
-      validateStatusBarState(
-        editorState,
-        calculateWeightBreakdown(editorState, true),
-      ).errors.filter((e) => e.message.includes('weight for fuel')),
-    ).toEqual([]);
-  });
 });
 
 describe('Absent partial inputs vs authoritative zero vs malformed inputs', () => {

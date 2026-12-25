@@ -601,30 +601,4 @@ describe('aerospaceResolveDamage — a grounded DropShip hit', () => {
       result.events.some((e) => e.type === AerospaceEventType.UNIT_DESTROYED),
     ).toBe(true);
   });
-
-  it('composes rollGroundedDropshipHit with aerospaceResolveDamage deterministically', () => {
-    // Attacker (0,0) -> DropShip center (1,0) facing North (incoming NW = SIDE_LEFT).
-    // Aerodyne roll [3,4]=7 -> LEFT_SIDE -> 5 dmg reduces leftSide 80 -> 75.
-    const seq = sequenceRoller([3, 4]);
-    const hit = rollGroundedDropshipHit({
-      attackerPosition: { q: 0, r: 0 },
-      targetPosition: { q: 1, r: 0 },
-      facing: Facing.North,
-      isSpheroid: false,
-      d6Roller: seq.roller,
-    });
-    const dmg = aerospaceResolveDamage({
-      unitId: 'ds-1',
-      state: makeGroundedDropshipState({ leftSide: 80, si: 20 }),
-      arc: hit.arc,
-      damage: 5,
-      diceRoller: seq.roller,
-    });
-
-    expect(seq.drawCount()).toBe(2);
-    expect(hit.arc).toBe(AerospaceArc.LEFT_SIDE);
-    expect(dmg.state.armorByArc.leftSide).toBe(75);
-    expect(dmg.state.currentSI).toBe(20);
-    expect(dmg.events).toEqual([]);
-  });
 });

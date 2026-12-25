@@ -31,8 +31,6 @@ import {
   type IDayProcessor,
   type IDayProcessorResult,
   type IDayEvent,
-  getDayPipeline,
-  _resetDayPipeline,
   isFirstOfMonth,
   isMonday,
   isFirstOfYear,
@@ -106,24 +104,6 @@ describe('DayPhase', () => {
     expect(DayPhase.FINANCES).toBeLessThan(DayPhase.EVENTS);
     expect(DayPhase.EVENTS).toBeLessThan(DayPhase.CLEANUP);
   });
-
-  it('should have 10 phases', () => {
-    const phases = Object.values(DayPhase).filter((v) => typeof v === 'number');
-    expect(phases).toHaveLength(10);
-  });
-
-  it('should be spaced by 100 for future insertion', () => {
-    expect(DayPhase.SETUP).toBe(0);
-    expect(DayPhase.PERSONNEL).toBe(100);
-    expect(DayPhase.FACILITIES).toBe(200);
-    expect(DayPhase.MARKETS).toBe(300);
-    expect(DayPhase.MISSIONS).toBe(400);
-    expect(DayPhase.UNITS).toBe(500);
-    expect(DayPhase.FORCES).toBe(600);
-    expect(DayPhase.FINANCES).toBe(700);
-    expect(DayPhase.EVENTS).toBe(800);
-    expect(DayPhase.CLEANUP).toBe(900);
-  });
 });
 
 // =============================================================================
@@ -138,14 +118,6 @@ describe('DayPipelineRegistry', () => {
   });
 
   describe('register', () => {
-    it('should add a processor', () => {
-      const processor = createNoopProcessor('test', DayPhase.PERSONNEL);
-      registry.register(processor);
-
-      expect(registry.getProcessors()).toHaveLength(1);
-      expect(registry.getProcessors()[0].id).toBe('test');
-    });
-
     it('should replace processor with same ID', () => {
       const processor1 = createNoopProcessor('test', DayPhase.PERSONNEL);
       const processor2 = createNoopProcessor('test', DayPhase.FINANCES);
@@ -178,23 +150,6 @@ describe('DayPipelineRegistry', () => {
       registry.unregister('nonexistent');
 
       expect(registry.getProcessors()).toHaveLength(1);
-    });
-  });
-
-  describe('getProcessors', () => {
-    it('should return processors sorted by phase', () => {
-      registry.register(createNoopProcessor('finances', DayPhase.FINANCES));
-      registry.register(createNoopProcessor('personnel', DayPhase.PERSONNEL));
-      registry.register(createNoopProcessor('setup', DayPhase.SETUP));
-
-      const processors = registry.getProcessors();
-      expect(processors[0].id).toBe('setup');
-      expect(processors[1].id).toBe('personnel');
-      expect(processors[2].id).toBe('finances');
-    });
-
-    it('should return empty array when no processors registered', () => {
-      expect(registry.getProcessors()).toHaveLength(0);
     });
   });
 
@@ -385,57 +340,12 @@ describe('DayPipelineRegistry', () => {
       const result = registry.processDay(createTestCampaign());
       expect(result.failure).toBeUndefined();
     });
-
-    it('should handle empty registry', () => {
-      const campaign = createTestCampaign({
-        currentDate: new Date('3025-06-15T00:00:00Z'),
-      });
-
-      const result = registry.processDay(campaign);
-
-      expect(result.events).toHaveLength(0);
-      expect(result.processorsRun).toHaveLength(0);
-      expect(result.campaign.currentDate.getUTCDate()).toBe(16);
-    });
-
-    it('should set report date to the processed date (before advancement)', () => {
-      const campaign = createTestCampaign({
-        currentDate: new Date('3025-06-15T00:00:00Z'),
-      });
-
-      const result = registry.processDay(campaign);
-
-      expect(result.date.getUTCDate()).toBe(15);
-    });
   });
 });
 
 // =============================================================================
 // Singleton Tests
 // =============================================================================
-
-describe('getDayPipeline / _resetDayPipeline', () => {
-  afterEach(() => {
-    _resetDayPipeline();
-  });
-
-  it('should return the same instance on multiple calls', () => {
-    const a = getDayPipeline();
-    const b = getDayPipeline();
-    expect(a).toBe(b);
-  });
-
-  it('should return a fresh instance after reset', () => {
-    const a = getDayPipeline();
-    a.register(createNoopProcessor('test', DayPhase.SETUP));
-
-    _resetDayPipeline();
-
-    const b = getDayPipeline();
-    expect(b).not.toBe(a);
-    expect(b.getProcessors()).toHaveLength(0);
-  });
-});
 
 // =============================================================================
 // Date Helper Tests

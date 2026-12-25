@@ -1,14 +1,12 @@
 import { handWeapons } from './handWeapons.test-helpers';
 import {
   ActuatorType,
-  GamePhase,
   GameSide,
   MovementType,
   UnitType,
   DEFAULT_COMPONENT_DAMAGE,
   makePhysicalProjectionUnit,
   chooseBestPhysicalAttack,
-  TSM_ACTIVATION_HEAT,
   getEligiblePhysicalAttacks,
 } from './physicalAttacks.test-helpers';
 
@@ -161,34 +159,6 @@ describe('physicalAttacks', () => {
         pilotingSkillRoll: null,
         onMiss: 'None',
       });
-    });
-  });
-
-  describe('TSM_ACTIVATION_HEAT', () => {
-    it('should be 9', () => {
-      expect(TSM_ACTIVATION_HEAT).toBe(9);
-    });
-  });
-
-  describe('phase sequence (via gameSession)', () => {
-    // Import inline to avoid circular deps
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { nextPhase } = require('../gamePhaseTransitions');
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { GamePhase: GP } = require('@/types/gameplay');
-
-    it('should have PhysicalAttack between WeaponAttack and Heat', () => {
-      expect(nextPhase(GP.WeaponAttack)).toBe(GP.PhysicalAttack);
-      expect(nextPhase(GP.PhysicalAttack)).toBe(GP.Heat);
-    });
-
-    it('should have correct full phase order', () => {
-      expect(nextPhase(GP.Initiative)).toBe(GP.Movement);
-      expect(nextPhase(GP.Movement)).toBe(GP.WeaponAttack);
-      expect(nextPhase(GP.WeaponAttack)).toBe(GP.PhysicalAttack);
-      expect(nextPhase(GP.PhysicalAttack)).toBe(GP.Heat);
-      expect(nextPhase(GP.Heat)).toBe(GP.End);
-      expect(nextPhase(GP.End)).toBe(GP.Initiative);
     });
   });
 });

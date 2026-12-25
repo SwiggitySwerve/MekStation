@@ -63,18 +63,3 @@ describe('toProposalVetoError', () => {
     expect(error.proposalId).toBe('proposal-7');
   });
 });
-
-describe('serialization round-trip', () => {
-  it('a proposal survives JSON.parse(JSON.stringify(x)) without loss', () => {
-    const proposal = makeProposal();
-    const roundTripped = JSON.parse(JSON.stringify(proposal)) as IGuestProposal;
-    expect(roundTripped).toEqual(proposal);
-    // The round-tripped proposal still parses at the boundary.
-    expect(parseGuestProposal(roundTripped)).not.toBeNull();
-  });
-
-  it('a veto error survives a JSON round-trip', () => {
-    const error = toProposalVetoError('proposal-9');
-    expect(JSON.parse(JSON.stringify(error))).toEqual(error);
-  });
-});

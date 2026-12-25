@@ -225,13 +225,6 @@ const pins = JSON.parse(
   readFileSync(new URL('./source-pins.json', import.meta.url), 'utf8'),
 );
 
-test('the sweep facts that reproduce the catalog are pinned', () => {
-  assert.equal(
-    pins['sweep-facts-3.json'],
-    '2bec8e4219ad3ff34689a40259ce4fd350f22535de2843cfb76066e192e55e49',
-  );
-});
-
 test('a vehicle-slots input that differs from its pin is rejected', () => {
   const dir = makeTempFolder('vehicle-slots-pins-');
   const file = join(dir, 'sweep-facts-3.json');

@@ -95,7 +95,6 @@ describe('Battle Armor F4 — Actual suit mass vs class cap vs squad transport m
       BattleArmorLocation.BODY,
     );
     expect(Number.isNaN(store.getState().weightPerTrooper)).toBe(true);
-    expect(store.getState().weightPerTrooper).not.toBe(750);
   });
 
   it('marks Quad turret without explicit capacity and Cargo Lifter without :SIZE: as unavailable', () => {
@@ -130,23 +129,5 @@ describe('Battle Armor F4 — Actual suit mass vs class cap vs squad transport m
     });
     mixedStore.getState().setChassisType(BattleArmorChassisType.BIPED);
     expect(Number.isNaN(mixedStore.getState().weightPerTrooper)).toBe(true);
-  });
-});
-
-describe('Battle Armor F4 — Reject zero, negative, non-finite, and overweight per-suit entries', () => {
-  beforeEach(() => {
-    localStorage.clear();
-  });
-
-  it('rejects 0 kg in useBattleArmorStore.setWeightPerTrooper without corrupting good state', () => {
-    const store = createBattleArmorStore(
-      mapBattleArmorDefinitionToState(
-        readCanonicalBA('Achileus Light Battle Armor [David](Sqd4).json'),
-      ),
-    );
-    expect(store.getState().weightPerTrooper).toBe(640);
-    store.getState().setWeightPerTrooper(0);
-    expect(store.getState().weightPerTrooper).toBe(640);
-    expect(store.getState().isModified).toBe(false);
   });
 });

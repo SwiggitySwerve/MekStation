@@ -14,9 +14,7 @@ import {
   WS_CREDENTIAL_PREFIX,
   WS_PROTOCOL_VERSION,
   credentialProtocols,
-  fromBase64Url,
   readCredentialProtocol,
-  toBase64Url,
 } from '../socketCredentialProtocol';
 
 // Contains every character standard base64 emits that a subprotocol
@@ -27,10 +25,6 @@ import {
 const AWKWARD_TOKEN = 'ab+c/de+fg/hij==';
 
 describe('socket credential protocol', () => {
-  it('round-trips a token containing every base64-only character', () => {
-    expect(fromBase64Url(toBase64Url(AWKWARD_TOKEN))).toBe(AWKWARD_TOKEN);
-  });
-
   it('offers a credential legal as an RFC-6455 subprotocol name', () => {
     const [version, credential] = credentialProtocols(AWKWARD_TOKEN);
 

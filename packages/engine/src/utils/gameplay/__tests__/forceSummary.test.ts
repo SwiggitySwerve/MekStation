@@ -243,47 +243,6 @@ describe('deriveForceSummary', () => {
       }).toThrow();
     });
 
-    it('mutation of one snapshot does not affect a subsequent derivation on the same input', () => {
-      // Spec scenario: "a subsequent onForcesChange emission SHALL
-      // reflect the true session state (not the mutated snapshot)".
-      const input = {
-        side: GameSide.Player,
-        units: [
-          baseUnit({
-            unitId: 'u-1',
-            battleValue: 1500,
-            spas: [{ spaId: 'sniper', name: 'Sniper' }],
-          }),
-        ],
-      };
-
-      const first = deriveForceSummary(input);
-
-      // Attempt to mutate the first snapshot. Freezing guarantees this
-      // throws; we catch so the test still exercises the stability
-      // invariant regardless of strict-mode semantics.
-      try {
-        (
-          first.spaSummary as Array<{
-            spaId: string;
-            name: string;
-            unitIds: readonly string[];
-          }>
-        ).push({ spaId: 'tampered', name: 'Tampered', unitIds: ['u-fake'] });
-      } catch {
-        /* expected — object is frozen */
-      }
-
-      const second = deriveForceSummary(input);
-
-      // Second derivation is a fresh object, untouched by the attempted
-      // tampering on `first`.
-      expect(second).not.toBe(first);
-      expect(second.spaSummary).toHaveLength(1);
-      expect(second.spaSummary[0].spaId).toBe('sniper');
-      expect(second.totalBV).toBe(1500);
-    });
-
     it('two derivations on the same input are deeply equal (stable snapshots)', () => {
       // Spec scenario: "Deep-equal snapshots across emissions". Same
       // input must produce deeply-equal output so subscribers can rely

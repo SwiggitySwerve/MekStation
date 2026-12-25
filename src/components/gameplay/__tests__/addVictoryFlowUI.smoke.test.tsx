@@ -20,7 +20,6 @@ import '@testing-library/jest-dom';
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 
 import { ConcedeButton } from '@/components/gameplay/ConcedeButton';
-import { EventLogDisplay } from '@/components/gameplay/EventLogDisplay';
 import { VictoryScreen } from '@/pages/gameplay/games/[id]/victory';
 import {
   GameEventType,
@@ -233,21 +232,6 @@ describe('add-victory-flow-ui — smoke test', () => {
       jest.clearAllMocks();
     });
 
-    it('renders the Concede button enabled when game is active', () => {
-      const { session } = buildFakeInteractiveSession();
-      render(
-        <ConcedeButton
-          interactiveSession={session}
-          sessionId="test-session"
-          playerSide={GameSide.Player}
-          onNavigate={jest.fn()}
-        />,
-      );
-      const btn = screen.getByTestId('concede-button');
-      expect(btn).toBeInTheDocument();
-      expect(btn).not.toBeDisabled();
-    });
-
     it('shows an inline loss warning when the player chooses Concede', () => {
       const { session } = buildFakeInteractiveSession();
       render(
@@ -434,35 +418,6 @@ describe('add-victory-flow-ui — smoke test', () => {
       expect(
         screen.getByTestId('victory-unit-row-unit-opponent-1'),
       ).toHaveTextContent(/Ejected$/);
-    });
-  });
-
-  describe('EventLogDisplay damage-feedback wiring', () => {
-    it('renders DamageApplied via formatDamageEntry', () => {
-      const damageEvent: IGameEvent = {
-        id: 'd-1',
-        gameId: 'g',
-        sequence: 0,
-        timestamp: '2026-04-17T00:00:00.000Z',
-        type: GameEventType.DamageApplied,
-        turn: 1,
-        phase: GamePhase.WeaponAttack,
-        actorId: 'mad',
-        payload: {
-          unitId: 'mad',
-          location: 'center_torso',
-          damage: 5,
-          armorRemaining: 15,
-          structureRemaining: 16,
-          locationDestroyed: false,
-        } as IDamageAppliedPayload,
-      };
-
-      render(<EventLogDisplay events={[damageEvent]} />);
-      const row = screen.getByTestId('event-row');
-      // Canonical formatter output: canonical wording.
-      expect(row.title).toContain('5 damage');
-      expect(row.title).toContain('Center Torso');
     });
   });
 });

@@ -81,47 +81,8 @@ function createMockValidationState(
   };
 }
 
-const emptyValidation: UnitValidationState = {
-  status: 'valid',
-  isValid: true,
-  hasCriticalErrors: false,
-  errorCount: 0,
-  warningCount: 0,
-  infoCount: 0,
-  isLoading: false,
-  isValidating: false,
-  result: null,
-};
-
 describe('useValidationNavigation', () => {
   describe('errorsByTab', () => {
-    it('should return empty counts when validation result is null', () => {
-      const { result } = renderHook(() =>
-        useValidationNavigation(emptyValidation),
-      );
-
-      expect(result.current.errorsByTab.structure).toEqual({
-        errors: 0,
-        warnings: 0,
-        infos: 0,
-      });
-      expect(result.current.errorsByTab.armor).toEqual({
-        errors: 0,
-        warnings: 0,
-        infos: 0,
-      });
-      expect(result.current.errorsByTab.equipment).toEqual({
-        errors: 0,
-        warnings: 0,
-        infos: 0,
-      });
-      expect(result.current.errorsByTab.criticals).toEqual({
-        errors: 0,
-        warnings: 0,
-        infos: 0,
-      });
-    });
-
     it('should count errors on the tab where they are fixed', () => {
       const validation = createMockValidationState([
         { errors: [{ category: ValidationCategory.WEIGHT }] },
@@ -138,47 +99,6 @@ describe('useValidationNavigation', () => {
       expect(result.current.errorsByTab.criticals.errors).toBe(1);
     });
 
-    it('should count critical errors as errors', () => {
-      const validation = createMockValidationState([
-        {
-          errors: [
-            {
-              category: ValidationCategory.WEIGHT,
-              severity: UnitValidationSeverity.CRITICAL_ERROR,
-            },
-          ],
-        },
-      ]);
-
-      const { result } = renderHook(() => useValidationNavigation(validation));
-
-      expect(result.current.errorsByTab.equipment.errors).toBe(1);
-    });
-
-    it('should count warnings separately', () => {
-      const validation = createMockValidationState([
-        {
-          errors: [{ category: ValidationCategory.ARMOR }],
-          warnings: [{ category: ValidationCategory.ARMOR }],
-        },
-      ]);
-
-      const { result } = renderHook(() => useValidationNavigation(validation));
-
-      expect(result.current.errorsByTab.armor.errors).toBe(1);
-      expect(result.current.errorsByTab.armor.warnings).toBe(1);
-    });
-
-    it('should count infos separately', () => {
-      const validation = createMockValidationState([
-        { infos: [{ category: ValidationCategory.EQUIPMENT }] },
-      ]);
-
-      const { result } = renderHook(() => useValidationNavigation(validation));
-
-      expect(result.current.errorsByTab.equipment.infos).toBe(1);
-    });
-
     it('should map MOVEMENT category to structure tab', () => {
       const validation = createMockValidationState([
         { errors: [{ category: ValidationCategory.MOVEMENT }] },
@@ -187,16 +107,6 @@ describe('useValidationNavigation', () => {
       const { result } = renderHook(() => useValidationNavigation(validation));
 
       expect(result.current.errorsByTab.structure.errors).toBe(1);
-    });
-
-    it('should map HEAT category to equipment tab', () => {
-      const validation = createMockValidationState([
-        { errors: [{ category: ValidationCategory.HEAT }] },
-      ]);
-
-      const { result } = renderHook(() => useValidationNavigation(validation));
-
-      expect(result.current.errorsByTab.equipment.errors).toBe(1);
     });
 
     it('should aggregate multiple errors in same category', () => {

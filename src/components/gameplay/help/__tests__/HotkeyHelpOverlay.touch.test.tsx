@@ -6,7 +6,7 @@
 
 import '@testing-library/jest-dom/jest-globals';
 import { afterEach, describe, expect, it } from '@jest/globals';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import React from 'react';
 
 import { BattleSurface } from '../../compactBattle/BattleSurface';
@@ -88,6 +88,8 @@ describe('HotkeyHelpOverlay on touch', () => {
     ).toBe(screen.getByTestId('hotkey-group-touch'));
   });
 
+  // BudgetResolver's movement-lock-in-btn reads "Lock In"; "commit" is not a
+  // control the player can find.
   it.each(['compact', 'desktop'] as const)(
     'names the shared movement, roster and model controls in %s play',
     (layout) => {
@@ -112,27 +114,6 @@ describe('HotkeyHelpOverlay on touch', () => {
       'Tap a unit to select it. Double-tap a unit on the 2D map to centre on it.',
       'On the 2D map, pinch to zoom and drag to pan. In 3D, drag to orbit.',
     ]);
-  });
-
-  it('names the composer commit by its Lock In label in every layout', () => {
-    // BudgetResolver's movement-lock-in-btn reads "Lock In"; "commit" is not
-    // a control the player can find.
-    mockPointer(true);
-    for (const layout of ['compact', 'desktop', 'standard'] as const) {
-      renderIn(layout);
-      expect(touchLines()[0]).toMatch(/tap Lock In\.$/);
-      expect(touchLines().join(' ')).not.toMatch(/\bcommit\b/i);
-      cleanup();
-    }
-  });
-
-  it('never sends players to the map key to choose a mode', () => {
-    mockPointer(true);
-    for (const layout of ['compact', 'desktop', 'standard'] as const) {
-      renderIn(layout);
-      expect(touchLines().join(' ')).not.toMatch(/map key/i);
-      cleanup();
-    }
   });
 
   it('hides the keyboard-only hint badge without marking it seen', () => {

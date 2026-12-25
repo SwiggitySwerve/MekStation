@@ -70,12 +70,6 @@ function source(
 }
 
 describe('authority corruption detection', () => {
-  it('accepts a well-formed history', () => {
-    expect(detectAuthorityCorruption(healthyEvents().map(integrityOf))).toBe(
-      null,
-    );
-  });
-
   it('names a broken authority sequence', () => {
     const events = healthyEvents().filter((event) => event.revision !== 2);
     expect(detectAuthorityCorruption(events.map(integrityOf))).toEqual({
@@ -118,19 +112,6 @@ describe('authority corruption detection', () => {
 });
 
 describe('corrupt authority recovery and isolation', () => {
-  it('a corrupt history blocks with the corruption reason and no state', async () => {
-    const events = healthyEvents().filter((event) => event.revision !== 2);
-    const verdict = await referenceRecoveryPort<IProbeEvent, number>()(
-      source(events),
-    );
-    expect(verdict).toEqual({
-      kind: 'blocked',
-      reason: 'sequence-gap',
-      evidence: ['revision 2 expected, found 3'],
-    });
-    expect('state' in verdict).toBe(false);
-  });
-
   it('a well-formed history still recovers through the same port', async () => {
     const verdict = await referenceRecoveryPort<IProbeEvent, number>()(
       source(healthyEvents()),

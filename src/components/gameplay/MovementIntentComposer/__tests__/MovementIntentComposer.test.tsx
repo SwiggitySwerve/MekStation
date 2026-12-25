@@ -149,17 +149,6 @@ describe('MovementIntentComposer', () => {
     );
   });
 
-  it('never auto-picks a mode; Lock-In is disabled until an explicit pick', () => {
-    render(<MovementIntentComposer context={context()} />);
-    fireEvent.click(screen.getByTestId('posture-action-STAND_UP'));
-
-    // Both Walk and Run afford 2 MP -> resolver offers both, no pre-selection.
-    expect(screen.getByTestId('movement-lock-in-btn')).toBeDisabled();
-    expect(screen.getByTestId('budget-option-walk')).not.toHaveAttribute(
-      'data-budget-selected',
-    );
-  });
-
   it('commits the composed sequence atomically on explicit Lock-In', () => {
     const commitSpy = jest.fn();
     useGameplayStore.setState({ commitComposedMovement: commitSpy });

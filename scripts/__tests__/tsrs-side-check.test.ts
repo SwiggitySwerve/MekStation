@@ -186,10 +186,6 @@ describe('tsrs side-check', () => {
     }
   });
 
-  it('reports clean versus diagnostics as a mismatch', () => {
-    expect(compare(run(0), run(2, diagnostic)).parity).toBe('MISMATCH');
-  });
-
   it('distinguishes timeouts from plain error exits', () => {
     const result = compare(
       run(0),

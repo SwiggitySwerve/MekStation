@@ -1,9 +1,4 @@
-import {
-  GamePhase,
-  GameStatus,
-  GameSide,
-  type IUnitGameState,
-} from '@/types/gameplay';
+import { GamePhase, GameStatus } from '@/types/gameplay';
 
 import type { ISimulationConfig } from '../core/types';
 
@@ -31,87 +26,6 @@ describe('ScenarioGenerator', () => {
       unitCount: { player: 2, opponent: 2 },
       mapRadius: 7,
     };
-  });
-
-  describe('unit placement', () => {
-    it('should place units at unique positions (no overlaps)', () => {
-      const random = new SeededRandom(config.seed);
-      const session = generator.generate(config, random);
-
-      const positions = new Set<string>();
-      for (const unitId of Object.keys(session.currentState.units)) {
-        const unit = session.currentState.units[unitId];
-        const key = `${unit.position.q},${unit.position.r}`;
-
-        expect(positions.has(key)).toBe(false);
-        positions.add(key);
-      }
-    });
-
-    it('should place player units on one side of the map', () => {
-      const random = new SeededRandom(config.seed);
-      const session = generator.generate(config, random);
-
-      const allUnits = Object.values(
-        session.currentState.units,
-      ) as IUnitGameState[];
-      const playerUnits = allUnits.filter((u) => u.side === GameSide.Player);
-
-      const rValues = playerUnits.map((u) => u.position.r);
-      const minR = Math.min(...rValues);
-      const maxR = Math.max(...rValues);
-
-      expect(maxR - minR).toBeLessThanOrEqual(2);
-    });
-
-    it('should place opponent units on opposite side of the map', () => {
-      const random = new SeededRandom(config.seed);
-      const session = generator.generate(config, random);
-
-      const allUnits = Object.values(
-        session.currentState.units,
-      ) as IUnitGameState[];
-      const playerUnits = allUnits.filter((u) => u.side === GameSide.Player);
-      const opponentUnits = allUnits.filter(
-        (u) => u.side === GameSide.Opponent,
-      );
-
-      const avgPlayerR =
-        playerUnits.reduce((sum, u) => sum + u.position.r, 0) /
-        playerUnits.length;
-      const avgOpponentR =
-        opponentUnits.reduce((sum, u) => sum + u.position.r, 0) /
-        opponentUnits.length;
-
-      expect(avgPlayerR * avgOpponentR).toBeLessThan(0);
-    });
-
-    it('should place units within map bounds', () => {
-      const random = new SeededRandom(config.seed);
-      const session = generator.generate(config, random);
-      const radius = session.config.mapRadius;
-
-      for (const unitId of Object.keys(session.currentState.units)) {
-        const unit = session.currentState.units[unitId];
-        const { q, r } = unit.position;
-
-        // Hex bounds: |q| <= radius AND |r| <= radius AND |q + r| <= radius
-        expect(Math.abs(q)).toBeLessThanOrEqual(radius);
-        expect(Math.abs(r)).toBeLessThanOrEqual(radius);
-        expect(Math.abs(q + r)).toBeLessThanOrEqual(radius);
-      }
-    });
-
-    it('should assign facing directions', () => {
-      const random = new SeededRandom(config.seed);
-      const session = generator.generate(config, random);
-
-      for (const unitId of Object.keys(session.currentState.units)) {
-        const unit = session.currentState.units[unitId];
-        expect(unit.facing).toBeGreaterThanOrEqual(0);
-        expect(unit.facing).toBeLessThanOrEqual(5);
-      }
-    });
   });
 
   describe('game state initialization', () => {

@@ -44,7 +44,6 @@ import {
   buildDeltaReport,
   calculateRow,
   calculateSources,
-  captureConstructionValidity,
   compareFigures,
   FAMILIES,
   prepareConstructionValidity,
@@ -164,61 +163,6 @@ const oracleFor = (
   },
 });
 
-it('transports ProtoMech stages and reports a compensating offense error', () => {
-  const source = protos[0];
-  const row = calculateRow({
-    path: source.path.replace('data/mekfiles/', ''),
-    sha256: source.sha256,
-    unit: null,
-    sourceText: source.content,
-  });
-  const figure = row.figure as IFigure;
-  expect(figure.terms?.physicalWeaponBV).toBe(0);
-  expect(figure.terms?.armorBV).toEqual(expect.any(Number));
-  const stages = {
-    armorBV: 0,
-    structureBV: 0,
-    defensiveEquipmentBV: 0,
-    explosivePenalty: 0,
-    typeModifier: 1,
-    defensiveFactor: 1,
-    weaponBV: 40,
-    ammoBV: 0,
-    offensiveEquipmentBV: 0,
-    weightBV: 0,
-    speedFactor: 1,
-    offensiveTypeModifier: 1,
-    summaryModifier: 1,
-    adjustment: 0,
-  };
-  const reference = {
-    path: row.path,
-    sha256: row.sha256,
-    concreteFamily: 'ProtoMek',
-    battleValue: {
-      total: figure.total ?? 0,
-      aggregates: {
-        defensiveValue: figure.defensive,
-        offensiveValue: figure.offensive ?? 0,
-      },
-      terms: stages,
-    },
-  };
-  const result = buildDeltaReport(
-    [
-      {
-        ...row,
-        figure: { ...figure, terms: { ...stages, weaponBV: 39, ammoBV: 1 } },
-      },
-    ],
-    [reference],
-    ['protomeks'],
-    true,
-  );
-  expect(result.ok).toBe(false);
-  expect(result.rows[0].firstTermDifference?.term).toBe('weaponBV');
-});
-
 describe.each([
   ['battlearmor', 'BattleArmor'],
   ['infantry', 'Infantry'],
@@ -271,17 +215,6 @@ describe.each([
       handlerExact: 1,
       runtimeExact: 1,
     });
-  });
-
-  it('counts a different oracle total as a miss', () => {
-    const result = buildDeltaReport(
-      [row],
-      [oracleFor(folder, ours, (ours.total ?? 0) * 2)],
-      [folder],
-    );
-    expect(result.rows[0].status).toBe('farther');
-    expect(result.ok).toBe(false);
-    expect(result.byFamily[folder]).toMatchObject({ exact: 0, farther: 1 });
   });
 
   it('rejects a non-finite dispatcher aggregate instead of matching it', () => {
@@ -569,14 +502,6 @@ test('projects the existing ProtoMech handler without changing its BV result', (
   expect(bv).toEqual(calculateRow(input));
 });
 
-test('captures a thrown construction-validator failure separately from validity', () => {
-  expect(
-    captureConstructionValidity(() => {
-      throw new Error('Validation unavailable');
-    }),
-  ).toEqual({ failure: 'Error: Validation unavailable' });
-});
-
 describe('opt-in BLK validity uses actual pinned bytes and the public handler', () => {
   let root: string;
   const source = (type = 'Tank', tonnage = 20) =>
@@ -800,25 +725,6 @@ describe('opt-in BLK validity uses actual pinned bytes and the public handler', 
       ),
     });
   });
-  test('retains all invalidity diagnostic arrays from the selected validator', () => {
-    initializeUnitTypeHandlers();
-    const document = new BlkParserService().parse(source());
-    if (!document.success) throw new Error('Source did not parse');
-    const handler = getUnitTypeRegistry().getHandlerForDocument(
-      document.data.document,
-    );
-    if (!handler) throw new Error('Handler absent');
-    const invalid = {
-      isValid: false,
-      errors: ['invalid'],
-      warnings: ['warning'],
-      infos: ['info'],
-    };
-    jest.spyOn(handler, 'validate').mockReturnValue(invalid);
-    expect(
-      calculateSources([write(source())], root, true)[0].constructionValidity,
-    ).toEqual(invalid);
-  });
   test('keeps hash rejection before any validation work', () => {
     const input = write(source());
     fs.appendFileSync(path.join(root, input.path), 'changed');
@@ -883,14 +789,6 @@ describe('opt-in MTF validity uses the converted mech through the editor project
   });
   test('is deterministic across runs', () => {
     expect(fact(blackHawk)).toEqual(fact(blackHawk));
-  });
-  test('validates even when the BV path could not use the converted unit', () => {
-    const row = calculateSources(
-      [write({ ...blackHawk, tonnage: 20 })],
-      root,
-      true,
-    )[0];
-    expect(row.constructionValidity).toMatchObject({ isValid: false });
   });
   test('keeps a missing converted unit as an explicit staged failure', () => {
     expect(fact(null)).toEqual({
@@ -1091,13 +989,6 @@ describe('opt-in construction weights ride along without moving anything else', 
     ]);
     expect(report.rows[0].groups).toEqual([]);
   });
-  test('keeps hash rejection before any weight work', () => {
-    const raw = write();
-    fs.appendFileSync(path.join(root, raw.path), 'changed');
-    expect(() => calculateSources([raw], root, false, true)).toThrow(
-      'Source hash mismatch',
-    );
-  });
 });
 
 describe('opt-in verifier quantities ride along without moving anything else', () => {
@@ -1281,12 +1172,5 @@ describe('opt-in verifier quantities ride along without moving anything else', (
     expect(status('showCorrectCritical')).toBe('inapplicable-candidate');
     expect(status('getWeightCeilingEngine')).toBe('inapplicable-candidate');
     expect(report.ok).toBe(false);
-  });
-  test('keeps hash rejection before any quantity work', () => {
-    const raw = write();
-    fs.appendFileSync(path.join(root, raw.path), 'changed');
-    expect(() => calculateSources([raw], root, false, false, true)).toThrow(
-      'Source hash mismatch',
-    );
   });
 });

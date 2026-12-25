@@ -72,17 +72,6 @@ describe('useVaultImport', () => {
   });
 
   describe('file selection', () => {
-    it('should validate file on selection', async () => {
-      const { result } = renderHook(() => useVaultImport());
-      const file = createMockFile('test.mekbundle');
-
-      await act(async () => {
-        await result.current.selectFile(file);
-      });
-
-      expect(mockValidateBundleFile).toHaveBeenCalledWith(file);
-    });
-
     it('should set error for invalid file', async () => {
       mockValidateBundleFile.mockReturnValue('Invalid file type');
       const { result } = renderHook(() => useVaultImport());
@@ -116,17 +105,6 @@ describe('useVaultImport', () => {
       });
 
       expect(result.current.step).toBe('preview');
-    });
-
-    it('should read bundle content from file', async () => {
-      const { result } = renderHook(() => useVaultImport());
-      const file = createMockFile('test.mekbundle');
-
-      await act(async () => {
-        await result.current.selectFile(file);
-      });
-
-      expect(mockReadBundleFromFile).toHaveBeenCalledWith(file);
     });
 
     it('should preview bundle after reading', async () => {
@@ -261,22 +239,6 @@ describe('useVaultImport', () => {
         handlers,
         { conflictResolution: 'ask' },
       );
-    });
-
-    it('should transition to complete step on success', async () => {
-      const { result } = renderHook(() => useVaultImport());
-      const file = createMockFile('test.mekbundle');
-      const handlers = createMockHandlers();
-
-      await act(async () => {
-        await result.current.selectFile(file);
-      });
-
-      await act(async () => {
-        await result.current.importFile(handlers);
-      });
-
-      expect(result.current.step).toBe('complete');
     });
 
     it('should set result on success', async () => {

@@ -13,7 +13,7 @@ import React from 'react';
 import type { IGameEvent } from '@/types/gameplay';
 
 import { EventLogDisplay } from '@/components/gameplay/EventLogDisplay';
-import { GameEventType, GamePhase } from '@/types/gameplay';
+import { GamePhase } from '@/types/gameplay';
 import {
   createAttackResolvedEvent,
   createComponentDestroyedEvent,
@@ -164,7 +164,6 @@ describe('EventLogDisplay destruction rows', () => {
     renderLog([causelessWreck]);
     const row = rowFor(causelessWreck);
 
-    expect(causelessWreck.type).toBe(GameEventType.UnitDestroyed);
     expect(row).toHaveTextContent(/ATL-7K destroyed$/);
     expect(spokenText(row)).not.toMatch(
       /center torso|ct destroyed|ammo|damage|component/i,

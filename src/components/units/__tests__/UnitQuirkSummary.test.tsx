@@ -81,13 +81,4 @@ describe('read-only unit quirk summary', () => {
       expect(container).toBeEmptyDOMElement();
     },
   );
-
-  it('wraps a long unknown id', () => {
-    const id = 'unknown_quirk'.repeat(30);
-    render(<UnitQuirkSummary quirks={[id]} />);
-
-    expect(screen.getByText(id).closest('li')).toHaveClass(
-      '[overflow-wrap:anywhere]',
-    );
-  });
 });

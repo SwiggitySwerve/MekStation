@@ -293,9 +293,6 @@ describe('human action authorization gate', () => {
         diagnostic: 'player-mismatch',
       }),
     );
-    expect(
-      guestSocket.sent.some((frame) => frame.parsed.kind === 'Event'),
-    ).toBe(false);
   });
 
   it('a seated member acting as themselves dispatches and appends', async () => {

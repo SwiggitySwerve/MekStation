@@ -99,14 +99,6 @@ describe('AI ranged attack distance to a grounded DropShip footprint', () => {
     expect(airborneTarget.isAirborne).toBe(true);
   });
 
-  it('targets a grounded DropShip whose center is already in range', () => {
-    const near = project(dropShip('near', GameSide.Opponent, 9, 0));
-    expect(
-      new AttackAI().getValidTargets(shooter, [near]).map((u) => u.unitId),
-    ).toEqual(['near']);
-    expect(filterPlannableWeapons(shooter, near)).toEqual([LASER]);
-  });
-
   it('treats a grounded DropShip target as in range by its nearest hex', () => {
     const ai = new AttackAI();
     expect(

@@ -368,16 +368,6 @@ describe('units in one hex at the authoritative movement boundary', () => {
     const v4FriendlyAtS1 = () =>
       movementSession({ v4: true, placements: { [FRIENDLY_TANK]: S1 } });
 
-    it('lets a v4 Mek walk through a friendly vehicle to an empty hex', () => {
-      expectAccepted(v4FriendlyAtS1(), WALK_THROUGH_S1_TO_S2);
-    });
-
-    it('lets a v4 Mek end a walk or a jump on the friendly vehicle hex', () => {
-      const session = v4FriendlyAtS1();
-      expectAccepted(session, WALK_STOP_ON_S1);
-      expectAccepted(session, JUMP_ONTO_S1);
-    });
-
     it('repeats the v4 verdicts after cold recovery from JSON-copied events', () => {
       const recovered = coldRecover(v4FriendlyAtS1());
       expect(recovered.currentState.sequencedTurns).toBe(true);
@@ -412,10 +402,6 @@ describe('units in one hex at the authoritative movement boundary', () => {
       expectRejected(session, WALK_THROUGH_S1_TO_S2);
       expectAccepted(session, WALK_STOP_ON_S1);
       expectAccepted(session, JUMP_ONTO_S1);
-    });
-
-    it('lets a jump clear the enemy vehicle to the empty hex beyond', () => {
-      expectAccepted(v4EnemyAtS1(), JUMP_OVER_S1_TO_S2);
     });
 
     it('repeats the enemy verdicts after cold recovery', () => {

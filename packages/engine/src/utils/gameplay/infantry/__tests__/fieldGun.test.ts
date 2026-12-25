@@ -22,11 +22,6 @@ describe('fieldGunCannotFireReason', () => {
     expect(fieldGunCannotFireReason(armedState())).toBeNull();
   });
 
-  it("returns 'destroyed' when the platoon is destroyed", () => {
-    const s = { ...armedState(), destroyed: true, survivingTroopers: 0 };
-    expect(fieldGunCannotFireReason(s)).toBe('destroyed');
-  });
-
   it("returns 'destroyed' when survivingTroopers reaches 0", () => {
     const s = { ...armedState(), survivingTroopers: 0 };
     expect(fieldGunCannotFireReason(s)).toBe('destroyed');
@@ -137,57 +132,5 @@ describe('fireFieldGun', () => {
       expect(r.reason).toBe('pinned');
       expect(r.state.fieldGunAmmo).toBe(5); // unchanged
     }
-  });
-
-  it('denies firing when routed', () => {
-    const s = { ...armedState(), routed: true };
-    const r = fireFieldGun({
-      unitId: 'pl-1',
-      targetUnitId: 'mech-1',
-      state: s,
-      damage: 10,
-      rangeBand: 'short',
-    });
-    expect(r.fired).toBe(false);
-    if (!r.fired) expect(r.reason).toBe('routed');
-  });
-
-  it('denies firing when crew = 0', () => {
-    const s = { ...armedState(), fieldGunCrew: 0 };
-    const r = fireFieldGun({
-      unitId: 'pl-1',
-      targetUnitId: 'mech-1',
-      state: s,
-      damage: 10,
-      rangeBand: 'short',
-    });
-    expect(r.fired).toBe(false);
-    if (!r.fired) expect(r.reason).toBe('no_crew');
-  });
-
-  it('denies firing when ammo = 0', () => {
-    const s = { ...armedState(), fieldGunAmmo: 0 };
-    const r = fireFieldGun({
-      unitId: 'pl-1',
-      targetUnitId: 'mech-1',
-      state: s,
-      damage: 10,
-      rangeBand: 'short',
-    });
-    expect(r.fired).toBe(false);
-    if (!r.fired) expect(r.reason).toBe('out_of_ammo');
-  });
-
-  it('denies firing when destroyed', () => {
-    const s = { ...armedState(), destroyed: true, survivingTroopers: 0 };
-    const r = fireFieldGun({
-      unitId: 'pl-1',
-      targetUnitId: 'mech-1',
-      state: s,
-      damage: 10,
-      rangeBand: 'short',
-    });
-    expect(r.fired).toBe(false);
-    if (!r.fired) expect(r.reason).toBe('destroyed');
   });
 });

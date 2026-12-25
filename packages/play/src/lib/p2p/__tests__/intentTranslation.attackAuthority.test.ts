@@ -67,7 +67,6 @@ import { coordToKey } from '@/utils/gameplay/hexMath';
 import { createHostIntentRouter } from '../hostIntentRouter';
 import {
   buildDeclareAttackIntent,
-  type IIntentTranslationAuthorityContext,
   translateIntentToEvents,
 } from '../intentTranslation';
 

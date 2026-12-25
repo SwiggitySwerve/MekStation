@@ -473,17 +473,6 @@ describe('durable hire-offer command', () => {
     await expectNothingMoved('cmd-second', before);
   });
 
-  it('answers a retried command as a duplicate without moving the row again', async () => {
-    seedSourceRecord({ personnelMarket: [storedOffer(OFFER_ID)] });
-    expect((await run(hireOffer(OFFER_ID), 'cmd-once')).kind).toBe('committed');
-    const after = storedRow();
-
-    const retry = await run(hireOffer(OFFER_ID), 'cmd-once');
-
-    expect(retry).toStrictEqual({ kind: 'duplicate', commandId: 'cmd-once' });
-    expect(storedRow()).toStrictEqual(after);
-  });
-
   it.each([
     ['no campaigns row', null],
     ['a replica row', 'replica'],

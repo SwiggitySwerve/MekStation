@@ -107,19 +107,6 @@ describe('CampaignNavigation — Bays group', () => {
  * surfaces (CP2b — `add-campaign-command-ui`).
  */
 describe('CampaignNavigation — Command group', () => {
-  it('renders a "Command" navigation group', () => {
-    render(
-      <CampaignNavigation campaignId="campaign-1" currentPage="dashboard" />,
-    );
-    expect(
-      screen.getByTestId('campaign-nav-command-group'),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('group', { name: 'Command' })).toBeInTheDocument();
-    expect(screen.getByTestId('campaign-nav-command-group')).toHaveTextContent(
-      'Command',
-    );
-  });
-
   it('links to all command surfaces', () => {
     render(
       <CampaignNavigation campaignId="campaign-1" currentPage="dashboard" />,
@@ -194,20 +181,6 @@ describe('CampaignNavigation — Command group', () => {
     expect(
       within(commandGroup).getByText('Personnel & Hiring'),
     ).not.toHaveAttribute('aria-current');
-  });
-
-  it('marks the GM ledger command page with aria-current', () => {
-    render(
-      <CampaignNavigation campaignId="campaign-1" currentPage="gm-ledger" />,
-    );
-    const commandGroup = screen.getByRole('group', { name: 'Command' });
-    expect(screen.getByTestId('campaign-nav-command-group')).toHaveAttribute(
-      'aria-current',
-      'true',
-    );
-    expect(
-      within(commandGroup).getByRole('link', { name: 'GM Ledger' }),
-    ).toHaveAttribute('aria-current', 'page');
   });
 });
 

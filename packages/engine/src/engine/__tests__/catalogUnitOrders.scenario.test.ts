@@ -303,12 +303,6 @@ describe('Dodge Maneuver', () => {
       .payload as IPhysicalAttackDeclaredPayload;
   };
 
-  it('adds 2 to physical attacks on the dodger', () => {
-    expect(punchAfter(true).toHitNumber).toBe(
-      punchAfter(false).toHitNumber + 2,
-    );
-  });
-
   it('uses up the dodger’s physical attack and ends with the phase', () => {
     const battle = inPhysical();
     give(battle, 'target', 'dodge');

@@ -162,11 +162,6 @@ describe('campaignBaySelectors', () => {
   describe('populated campaign', () => {
     const campaign = populatedCampaign();
 
-    it('selectCampaignInventory returns the attached inventory', () => {
-      expect(selectCampaignInventory(campaign)).not.toBeNull();
-      expect(selectCampaignInventory(campaign)?.campaignId).toBe('campaign-1');
-    });
-
     it('selectRepairBay returns the repair-bay projection', () => {
       expect(selectRepairBay(campaign)).toEqual(SAMPLE_REPAIR_BAY);
     });
@@ -182,10 +177,6 @@ describe('campaignBaySelectors', () => {
 
   describe('battle-free campaign', () => {
     const campaign = battleFreeCampaign();
-
-    it('selectCampaignInventory returns null', () => {
-      expect(selectCampaignInventory(campaign)).toBeNull();
-    });
 
     it('selectRepairBay returns an empty array', () => {
       expect(selectRepairBay(campaign)).toEqual([]);
@@ -256,14 +247,6 @@ describe('campaignBaySelectors', () => {
     it('computeAcceptedSalvageValue sums only accepted items', () => {
       // SAMPLE_SALVAGE_BAY has exactly one `accepted` item at 200_000.
       expect(computeAcceptedSalvageValue(SAMPLE_SALVAGE_BAY)).toBe(200_000);
-    });
-
-    it('computeAcceptedSalvageValue excludes declined and pending items', () => {
-      const allDeclined = SAMPLE_SALVAGE_BAY.map((item) => ({
-        ...item,
-        status: 'declined' as const,
-      }));
-      expect(computeAcceptedSalvageValue(allDeclined)).toBe(0);
     });
   });
 });

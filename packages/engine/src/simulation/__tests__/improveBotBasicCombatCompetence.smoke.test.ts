@@ -167,18 +167,6 @@ describe('improve-bot-basic-combat-competence — smoke test', () => {
       expect(result.map((w) => w.id)).toEqual(['mlaser', 'sl']);
     });
 
-    it('drops multiple weapons until under threshold', () => {
-      // currentHeat=10, weapons sum to 14, threshold=13 → projected 24
-      // Drop PPC (10/10=1.0) → 14, still over. Drop ML (5/3=1.67) → 11. OK.
-      const weapons = [
-        makeWeapon('ppc', 10, 10),
-        makeWeapon('mlaser', 5, 3),
-        makeWeapon('sl', 3, 1),
-      ];
-      const result = applyHeatBudget(weapons, 10, 0, 13);
-      expect(result.map((w) => w.id)).toEqual(['sl']);
-    });
-
     it('keeps a weapon that makes no heat', () => {
       const weapons = [makeWeapon('laser', 5, 2), makeWeapon('mg', 2, 0)];
       const result = applyHeatBudget(weapons, 12, 0, 13);

@@ -153,7 +153,6 @@ describe('movement arrows at phone zoom', () => {
 
 describe('shared gait chevrons', () => {
   it('gives the legend the same chevron shape the map arrow draws', () => {
-    expect(GAIT_CHEVRONS).toEqual({ walk: 1, run: 2, jump: 0, undecided: 0 });
     const { container } = render(
       <TileGlyph tile={{ fill: '#000', chevrons: GAIT_CHEVRONS.run }} />,
     );

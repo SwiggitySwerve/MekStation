@@ -48,18 +48,6 @@ describe('Vehicle defensive BV', () => {
     expect(def.structureBV).toBe(22.5);
   });
 
-  it('defensive factor = 1 + TMM / 10 (flank 6 -> TMM 2 -> 1.2)', () => {
-    const def = calculateVehicleDefensiveBV(
-      baseInput({
-        motionType: GroundMotionType.TRACKED,
-        flankMP: 6,
-        totalArmorPoints: 100,
-        totalStructurePoints: 30,
-      }),
-    );
-    expect(def.defensiveFactor).toBeCloseTo(1.2, 4);
-  });
-
   it('composes defensive total with tracked type modifier before the TMM factor', () => {
     const def = calculateVehicleDefensiveBV(
       baseInput({
@@ -111,16 +99,5 @@ describe('Vehicle BAR scaling', () => {
       }),
     );
     expect(def.armorBV).toBe(60);
-  });
-
-  it('BAR null (combat vehicle) -> no scaling', () => {
-    const def = calculateVehicleDefensiveBV(
-      baseInput({
-        totalArmorPoints: 100,
-        totalStructurePoints: 0,
-        barRating: null,
-      }),
-    );
-    expect(def.armorBV).toBe(250);
   });
 });

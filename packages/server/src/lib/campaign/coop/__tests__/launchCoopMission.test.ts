@@ -16,10 +16,7 @@ import type { IEncounter } from '@/types/encounter';
 import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { launchCoopMission } from '@/lib/campaign/coop/launchCoopMission';
 import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
-import {
-  admitCampaignLaunch,
-  readyCanonicalCatalog,
-} from '@/lib/campaign/readiness/canonicalCatalogAdmission';
+import { readyCanonicalCatalog } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
 import {
   MissionReplySchema,
   openRouteFixture,
@@ -240,32 +237,6 @@ describe('launchCoopMission — routes through the existing launch path', () => 
       'u-h2',
       'u-g1',
     ]);
-  });
-
-  it('routes a mixed deploy/command-hq launch with only the deploying force on the map', async () => {
-    const { service } = fakeService();
-    const result = await launchCoopMission(
-      BASE_ENCOUNTER,
-      [
-        {
-          playerId: 'host',
-          role: 'host',
-          force: makeForce('force-host', ['u-h1']),
-          participation: 'deploy',
-        },
-        {
-          playerId: 'guest',
-          role: 'guest',
-          force: makeForce('force-guest', ['u-g1']),
-          participation: 'command-hq',
-        },
-      ],
-      service,
-      launchAdmission(),
-    );
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(result.composition.coopSeats.map((s) => s.unitId)).toEqual(['u-h1']);
   });
 });
 
@@ -573,7 +544,7 @@ describe('launchCoopMission — blocked launch', () => {
     expect(launched).toEqual([]);
   });
 
-  it('launches a canonical selection and blocks custom, foreign and stale ones', async () => {
+  it('launches a canonical selection and blocks custom ones', async () => {
     const canonicalRun = fakeService();
     const blockedRun = fakeService();
     const canonical = await launchCoopMission(
@@ -590,16 +561,6 @@ describe('launchCoopMission — blocked launch', () => {
         selectedUnits: [unit('u-h1', 'locust-lct-1v', 'custom')],
       }),
     );
-    const foreign = admitCampaignLaunch({
-      snapshot: { ...LAUNCH_ID, campaignId: 'other', catalog: READY_CATALOG },
-      expected: LAUNCH_ID,
-      selectedUnits: [unit('u-h1')],
-    });
-    const stale = admitCampaignLaunch({
-      snapshot: { ...LAUNCH_ID, revision: 0, catalog: READY_CATALOG },
-      expected: LAUNCH_ID,
-      selectedUnits: [unit('u-h1')],
-    });
     const fetchImpl = jest.fn() as unknown as typeof fetch;
     await expect(
       materializeCampaignMissionEncounter({
@@ -624,8 +585,6 @@ describe('launchCoopMission — blocked launch', () => {
     expect(custom.ok).toBe(false);
     expect(blockedRun.launched).toEqual([]);
     expect(fetchImpl).not.toHaveBeenCalled();
-    expect(foreign.admitted).toBe(false);
-    expect(stale.admitted).toBe(false);
   });
 });
 

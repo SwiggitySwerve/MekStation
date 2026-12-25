@@ -12,10 +12,7 @@
 
 import type { IMatchCommandBatch } from '@/lib/multiplayer/server/matchCommandBatchTypes';
 
-import {
-  hasPublicationOutbox,
-  type IMatchMeta,
-} from '@/lib/multiplayer/server/IMatchStore';
+import { type IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import {
   GameEventType,
   GamePhase,
@@ -82,11 +79,6 @@ describe.each(stores)('%s publication outbox contract', (_name, build) => {
   beforeEach(async () => {
     store = build();
     await store.createMatch(meta());
-  });
-
-  it('advertises the outbox capability', () => {
-    // A structural flag callers test for, as `appendCommandBatch` is.
-    expect(hasPublicationOutbox(store)).toBe(true);
   });
 
   it('records one pending publication per committed event', async () => {

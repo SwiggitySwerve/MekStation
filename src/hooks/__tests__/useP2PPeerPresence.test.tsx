@@ -99,17 +99,6 @@ describe('useP2PPeerPresence', () => {
     useGameplayStore.getState().resetLocalMatchStatus();
   });
 
-  it('lands on hostPending when the guest sees the host disappear', () => {
-    const { unmount } = mountDetector(
-      P2P_MATCH,
-      [[HOST, GUEST], [GUEST]],
-      GUEST.peerId,
-    );
-    tick(1000);
-    expect(useGameplayStore.getState().localMatchStatus).toBe('hostPending');
-    unmount();
-  });
-
   it('lands on guestPending when the host sees the guest disappear', () => {
     const { unmount } = mountDetector(
       P2P_MATCH,

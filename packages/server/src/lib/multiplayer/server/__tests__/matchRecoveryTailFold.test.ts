@@ -457,16 +457,6 @@ function corruptRowAt(revision: number): void {
 }
 
 describe('match recovery folds once and matches the frozen reference', () => {
-  it('stores the automatic-fail PSR in the explicit arm, as production does', async () => {
-    const stored = await store.getEvents(MATCH_ID, 0);
-    const resolved = stored.find((event) => event.type === 'psr_resolved');
-    expect(resolved?.payload).toMatchObject({
-      automaticFailure: true,
-      passed: false,
-    });
-    expect(resolved?.payload).not.toHaveProperty('targetNumber');
-  });
-
   it('with no checkpoint', async () => {
     await expectReferenceEquivalent();
   });

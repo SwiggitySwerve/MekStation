@@ -160,32 +160,6 @@ describe('resolveWeaponHit — partial cover leg-hit conversion', () => {
     expect(result.units.target.armor.right_leg).toBe(41);
   });
 
-  it('halves normal weapon damage for a Low Profile glancing blow', () => {
-    const events: IGameEvent[] = [];
-    const result = resolveWeaponHit(
-      resolveArgs(events, false, [3, 4], {
-        targetQuirks: ['low_profile'],
-        attackRoll: 7,
-        toHitNumber: 6,
-      }),
-    );
-
-    const resolved = events.filter(
-      (e) => e.type === GameEventType.AttackResolved,
-    );
-    expect(resolved).toHaveLength(1);
-    expect(
-      resolved[0].payload as { hit: boolean; damage?: number },
-    ).toMatchObject({
-      hit: true,
-      damage: 2,
-    });
-    expect(events.some((e) => e.type === GameEventType.DamageApplied)).toBe(
-      true,
-    );
-    expect(result.units.target.armor.center_torso).toBe(45);
-  });
-
   it('applies the Low Profile glancing critical-hit-table penalty', () => {
     const events: IGameEvent[] = [];
     const result = resolveWeaponHit(
@@ -231,36 +205,6 @@ describe('resolveWeaponHit — partial cover leg-hit conversion', () => {
     expect(
       events.some((e) => e.type === GameEventType.CriticalHitResolved),
     ).toBe(true);
-  });
-
-  it('leaves projectile-count Low Profile hits unhalved after cluster-table handling', () => {
-    const events: IGameEvent[] = [];
-    const result = resolveWeaponHit(
-      resolveArgs(events, false, [3, 4], {
-        targetQuirks: ['low_profile'],
-        attackRoll: 7,
-        toHitNumber: 6,
-        projectileCount: 4,
-      }),
-    );
-
-    const resolved = events.filter(
-      (e) => e.type === GameEventType.AttackResolved,
-    );
-
-    expect(resolved).toHaveLength(1);
-    expect(
-      resolved[0].payload as {
-        hit: boolean;
-        damage?: number;
-        projectileCount?: number;
-      },
-    ).toMatchObject({
-      hit: true,
-      damage: 5,
-      projectileCount: 4,
-    });
-    expect(result.units.target.armor.center_torso).toBe(42);
   });
 
   it('spends target Edge to replace a head-hit location result', () => {

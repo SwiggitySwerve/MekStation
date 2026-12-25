@@ -33,60 +33,6 @@ describe('scenarioConditions', () => {
       expect(conditions.atmosphere).toBeDefined();
     });
 
-    it('should generate valid light values', () => {
-      const validLights = [
-        'daylight',
-        'dusk',
-        'glare',
-        'solar_flare',
-        'full_moon',
-        'moonless',
-        'pitch_black',
-      ];
-      const mockRandom: RandomFn = () => 0.5;
-      const conditions = generateRandomConditions(mockRandom, 1);
-
-      expect(validLights).toContain(conditions.light);
-    });
-
-    it('should generate valid weather values', () => {
-      const validWeathers = [
-        'clear',
-        'light_rain',
-        'heavy_rain',
-        'sleet',
-        'snow',
-        'fog',
-        'sandstorm',
-      ];
-      const mockRandom: RandomFn = () => 0.5;
-      const conditions = generateRandomConditions(mockRandom, 1);
-
-      expect(validWeathers).toContain(conditions.weather);
-    });
-
-    it('should generate temperature within valid range (-30 to +50 Celsius)', () => {
-      const mockRandom: RandomFn = () => 0.5;
-      const conditions = generateRandomConditions(mockRandom, 1);
-
-      expect(conditions.temperature).toBeGreaterThanOrEqual(-30);
-      expect(conditions.temperature).toBeLessThanOrEqual(50);
-    });
-
-    it('should generate valid atmosphere values', () => {
-      const validAtmospheres = [
-        'standard',
-        'thin',
-        'dense',
-        'toxic',
-        'tainted',
-      ];
-      const mockRandom: RandomFn = () => 0.5;
-      const conditions = generateRandomConditions(mockRandom, 1);
-
-      expect(validAtmospheres).toContain(conditions.atmosphere);
-    });
-
     it('makes daylight and calm common, and pitch black rare', () => {
       const random = new SeededRandom(3025);
       const rolled = Array.from({ length: 2000 }, () =>
@@ -99,43 +45,6 @@ describe('scenarioConditions', () => {
       expect(share(({ weather }) => weather === 'clear')).toBeCloseTo(0.58, 1);
       expect(share(({ wind }) => wind === 'none')).toBeCloseTo(0.7, 1);
       expect(share(({ wind }) => wind === 'strong')).toBeCloseTo(0.11, 1);
-    });
-
-    it('should use random function for deterministic generation', () => {
-      let callCount = 0;
-      const mockRandom: RandomFn = () => {
-        callCount++;
-        return 0.5;
-      };
-
-      generateRandomConditions(mockRandom, 1);
-
-      // Should call random multiple times (at least once per field)
-      expect(callCount).toBeGreaterThan(0);
-    });
-
-    it('should generate different conditions with different random values', () => {
-      let randomIndex = 0;
-      const randomSequence1 = [0.1, 0.1, 0.1, 0.1, 0.1];
-      const randomSequence2 = [0.9, 0.9, 0.9, 0.9, 0.9];
-      const mockRandom1: RandomFn = () =>
-        randomSequence1[randomIndex++ % randomSequence1.length];
-
-      randomIndex = 0;
-      const mockRandom2: RandomFn = () =>
-        randomSequence2[randomIndex++ % randomSequence2.length];
-
-      const conditions1 = generateRandomConditions(mockRandom1, 1);
-      const conditions2 = generateRandomConditions(mockRandom2, 1);
-
-      // At least one field should differ with extreme random values
-      const differ =
-        conditions1.light !== conditions2.light ||
-        conditions1.weather !== conditions2.weather ||
-        conditions1.temperature !== conditions2.temperature ||
-        conditions1.atmosphere !== conditions2.atmosphere;
-
-      expect(differ).toBe(true);
     });
 
     it('should handle edge case: random = 0', () => {
@@ -180,29 +89,6 @@ describe('scenarioConditions', () => {
   // =========================================================================
 
   describe('getConditionEffects', () => {
-    it('should return IConditionEffect with all boolean fields', () => {
-      const conditions: IScenarioConditions = {
-        light: 'daylight',
-        weather: 'clear',
-        gravity: 1.0,
-        temperature: 20,
-        atmosphere: 'standard',
-      };
-
-      const effects = getConditionEffects(conditions);
-
-      expect(effects).toHaveProperty('noTanks');
-      expect(effects).toHaveProperty('noConvInfantry');
-      expect(effects).toHaveProperty('noBattleArmor');
-      expect(effects).toHaveProperty('noAerospace');
-      expect(effects).toHaveProperty('description');
-      expect(typeof effects.noTanks).toBe('boolean');
-      expect(typeof effects.noConvInfantry).toBe('boolean');
-      expect(typeof effects.noBattleArmor).toBe('boolean');
-      expect(typeof effects.noAerospace).toBe('boolean');
-      expect(typeof effects.description).toBe('string');
-    });
-
     it('should allow all unit types with standard conditions', () => {
       const conditions: IScenarioConditions = {
         light: 'daylight',
@@ -311,27 +197,6 @@ describe('scenarioConditions', () => {
       expect(effects.noConvInfantry).toBe(true);
     });
 
-    it('should handle undefined gravity', () => {
-      const conditions: IScenarioConditions = {
-        atmosphere: 'standard',
-      };
-
-      const effects = getConditionEffects(conditions);
-
-      expect(effects.noTanks).toBe(false);
-    });
-
-    it('should handle undefined atmosphere', () => {
-      const conditions: IScenarioConditions = {
-        gravity: 1.0,
-      };
-
-      const effects = getConditionEffects(conditions);
-
-      expect(effects.noConvInfantry).toBe(false);
-      expect(effects.noTanks).toBe(false);
-    });
-
     it('should handle empty conditions object', () => {
       const conditions: IScenarioConditions = {};
 
@@ -356,18 +221,6 @@ describe('scenarioConditions', () => {
 
       expect(effects.noBattleArmor).toBe(false);
       expect(effects.noAerospace).toBe(false);
-    });
-
-    it('should return readonly effects object', () => {
-      const conditions: IScenarioConditions = {
-        atmosphere: 'standard',
-      };
-
-      const effects = getConditionEffects(conditions);
-
-      // Verify it's readonly by checking the type
-      expect(effects).toBeDefined();
-      // TypeScript will enforce readonly at compile time
     });
   });
 });

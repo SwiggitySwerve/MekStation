@@ -6,12 +6,7 @@
  */
 
 import { RangeBracket } from '@/types/gameplay';
-import {
-  PilotStatus,
-  PilotType,
-  type IPilot,
-  type ISPADesignation,
-} from '@/types/pilot';
+import { type IPilot, type ISPADesignation } from '@/types/pilot';
 import { collectAttackerDesignations } from '@/utils/gameplay/spaModifiers/integration';
 
 function buildPilot(
@@ -145,34 +140,5 @@ describe('collectAttackerDesignations', () => {
     expect(out.designatedWeaponType).toBe('PPC');
     expect(out.designatedRangeBracket).toBe('long');
     expect(out.designatedTargetId).toBe('unit-99');
-  });
-});
-
-// Quick integration smoke — make sure adapting full IPilot works end-to-end.
-describe('collectAttackerDesignations — full IPilot smoke', () => {
-  it('accepts a full IPilot record', () => {
-    const fullPilot: IPilot = {
-      id: 'pilot-1',
-      name: 'Test',
-      type: PilotType.Persistent,
-      status: PilotStatus.Active,
-      skills: { gunnery: 4, piloting: 5 },
-      wounds: 0,
-      abilities: [
-        {
-          abilityId: 'weapon_specialist',
-          acquiredDate: '2026-01-01T00:00:00.000Z',
-          designation: {
-            kind: 'weapon_type',
-            weaponTypeId: 'gauss_rifle',
-            displayLabel: 'Gauss Rifle',
-          },
-        },
-      ],
-      createdAt: '2026-01-01T00:00:00.000Z',
-      updatedAt: '2026-01-01T00:00:00.000Z',
-    };
-    const out = collectAttackerDesignations(fullPilot.abilities);
-    expect(out.designatedWeaponType).toBe('Gauss Rifle');
   });
 });
