@@ -94,7 +94,7 @@ export async function createAssignedForceWithUnits({
     );
   }
 
-  for (let index = 0; index < units.length; index += 1) {
+  for (const [index, unit] of units.entries()) {
     const assignmentId = assignmentSlots[index]?.id;
     if (!assignmentId) {
       throw new Error(
@@ -102,10 +102,6 @@ export async function createAssignedForceWithUnits({
       );
     }
 
-    const unit = units[index];
-    if (!unit) {
-      throw new Error(`Missing unit payload for assignment slot ${index + 1}`);
-    }
     const assignResponse = await fetchImpl(
       `/api/forces/assignments/${encodeURIComponent(assignmentId)}`,
       {

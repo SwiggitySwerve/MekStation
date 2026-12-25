@@ -16,6 +16,7 @@ import type {
   IMinefieldChangedPayload,
   IRadicalHeatSinksCheckedPayload,
   ISearchlightCheckedPayload,
+  IGhostTargetRolledPayload,
   IStealthArmorSwitchedPayload,
   IUnitOrderGivenPayload,
   IWeaponJamChangedPayload,
@@ -38,6 +39,10 @@ import { ARM_FLIP_ORDER_ID } from '@/utils/gameplay/armFlip';
 import { stalkedBy } from '@/utils/gameplay/bloodStalker';
 import { isStrikeId } from '@/utils/gameplay/buildingStrikeOrder';
 import { isMountOrder } from '@/utils/gameplay/directionalTorsoMounts';
+import {
+  ghostTargetOrder,
+  ghostTargetSwitch,
+} from '@/utils/gameplay/ghostTargetState';
 import {
   lightUpTargetOf,
   SEARCHLIGHT_ORDER_ID,
@@ -70,6 +75,21 @@ const ORDER_ROWS: Readonly<
   eccm: { sign: 'sensors', text: 'ECCM', result: NEXT_TURN },
   'ecm-eccm': { sign: 'sensors', text: 'ECM & ECCM', result: NEXT_TURN },
   'ecm-off': { sign: 'sensors', text: 'ECM off', result: NEXT_TURN },
+  'ghost-targets': {
+    sign: 'sensors',
+    text: 'Ghost Targets',
+    result: NEXT_TURN,
+  },
+  'ecm-ghost': {
+    sign: 'sensors',
+    text: 'ECM & Ghost Targets',
+    result: NEXT_TURN,
+  },
+  'eccm-ghost': {
+    sign: 'sensors',
+    text: 'ECCM & Ghost Targets',
+    result: NEXT_TURN,
+  },
   'target-long': { sign: 'range', text: 'Long range', result: NEXT_TURN },
   'target-short': { sign: 'range', text: 'Short range', result: NEXT_TURN },
   'shut-down': { sign: 'power', text: 'Shut down' },
@@ -105,6 +125,13 @@ const passed = (ok: boolean): Pick<SystemRow, 'result' | 'muted'> => ({
 
 const rolled = (roll: number, target?: number): string =>
   rollComparison(roll, target).trim();
+
+const GHOST_TARGET_LOST = {
+  immune: 'Probe Sees Through It',
+  capped: 'Has Three Already',
+  suppressed: 'Suppressed by ECM',
+  lapsed: 'Out of Reach',
+} as const;
 
 function hexShotResult(p: IHexAttackResolvedPayload): string {
   if (isBombing(p.targetKind) && !p.hit)
@@ -166,6 +193,17 @@ function switchedRow(
       text: 'Searchlight',
       target: unit(litId),
     };
+  const ghost = ghostTargetOrder(weaponId);
+  if (ghost)
+    return {
+      icon: 'status',
+      sign: 'sensors',
+      actor,
+      text: ghost.targetId ? 'Ghost target' : 'No ghost target',
+      ...(ghost.targetId ? { target: unit(ghost.targetId) } : {}),
+    };
+  if (ghostTargetSwitch(weaponId) !== undefined)
+    return row('Ghost Targets', NEXT_TURN);
   if (weaponId === RADICAL_HEAT_SINKS_ORDER_ID)
     return row('Radical heat sinks');
   return vibrobladeOrderArm(weaponId) ? row('Vibroblade') : undefined;
@@ -348,6 +386,24 @@ function buildRow(
         text: 'Searchlight',
         roll: rolled(p.roll),
         ...passed(!p.destroyed),
+      };
+    }
+    case GameEventType.GhostTargetRolled: {
+      const p = event.payload as Partial<IGhostTargetRolledPayload>;
+      if (!p.result) return undefined;
+      const text = p.protects ? 'Ghost target protects' : 'Ghost target jams';
+      return {
+        icon: 'status',
+        sign: 'sensors',
+        actor: unit(p.unitId),
+        text,
+        target: unit(p.targetId),
+        ...(p.roll === undefined
+          ? {}
+          : { roll: rolled(p.roll, p.targetNumber) }),
+        ...(p.result === 'success' || p.result === 'failed'
+          ? passed(p.result === 'success')
+          : { result: GHOST_TARGET_LOST[p.result] }),
       };
     }
     case GameEventType.BlueShieldChecked: {

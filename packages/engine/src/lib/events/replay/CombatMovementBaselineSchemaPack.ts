@@ -52,6 +52,7 @@ export type CombatMovementEventType =
   | GameEventType.EquipmentSwitched
   | GameEventType.BlueShieldChecked
   | GameEventType.SearchlightChecked
+  | GameEventType.GhostTargetRolled
   | GameEventType.RadicalHeatSinksChecked
   | GameEventType.CoolingFlawChecked
   | GameEventType.AircraftCrashed;
@@ -370,6 +371,25 @@ const COMBAT_MOVEMENT_PAYLOAD_SCHEMAS = {
       location: z.string(),
       roll: finiteInt,
       destroyed: z.boolean(),
+    })
+    .strict(),
+  [GameEventType.GhostTargetRolled]: z
+    .object({
+      unitId: z.string(),
+      gear: z.string(),
+      targetId: z.string(),
+      protects: z.boolean(),
+      targetNumber: finiteInt.optional(),
+      roll: finiteInt.optional(),
+      result: z.enum([
+        'success',
+        'failed',
+        'immune',
+        'capped',
+        'suppressed',
+        'lapsed',
+      ]),
+      jamsItself: z.literal(true).optional(),
     })
     .strict(),
   [GameEventType.BlueShieldChecked]: z

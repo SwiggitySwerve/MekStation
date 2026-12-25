@@ -444,21 +444,3 @@ export function resolveSingularCriticalSlotWeaponBinding(
     installIndex < candidates.length ? candidates[installIndex] : undefined;
   return { weapon, ambiguous: weapon === undefined, candidateIds };
 }
-
-/**
- * Pure, deterministic singular weapon lookup for
- * `UnitHydrationCriticalSlotSupport.weaponForCriticalSlot`.
- */
-export function resolveWeaponForCriticalSlot(
-  slotText: string,
-  sourceLocation: string,
-  aiWeapons: readonly IWeapon[],
-  options?: IWeaponCriticalSlotBindingOptions,
-): IWeapon | undefined {
-  return resolveSingularCriticalSlotWeaponBinding(
-    slotText,
-    sourceLocation,
-    aiWeapons,
-    options,
-  )?.weapon;
-}

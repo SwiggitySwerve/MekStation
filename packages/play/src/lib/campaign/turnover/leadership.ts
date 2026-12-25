@@ -39,6 +39,6 @@ export function leadershipTraining(
   if (price === undefined) return undefined;
   const base = level === 1 ? newSkillCost(level) : price;
   const multiplier =
-    xpCostMultiplier * calculateTraitMultiplier({ traits }, null, 'leadership');
+    xpCostMultiplier * calculateTraitMultiplier({ traits }, 'leadership');
   return { level, cost: Math.max(1, Math.round(base * multiplier)) };
 }

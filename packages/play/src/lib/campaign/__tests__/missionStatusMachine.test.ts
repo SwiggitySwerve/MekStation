@@ -1,5 +1,5 @@
 import { createCampaign } from '@/types/campaign/Campaign';
-import { ALL_MISSION_STATUSES, MissionStatus } from '@/types/campaign/enums';
+import { MissionStatus } from '@/types/campaign/enums';
 import { createContract } from '@/types/campaign/Mission';
 
 import { acceptContract } from '../contractMarket';
@@ -21,8 +21,8 @@ describe('reconcileMissionCopy', () => {
   });
 
   it.each(
-    ALL_MISSION_STATUSES.flatMap((kept) =>
-      ALL_MISSION_STATUSES.map((other) => [kept, other] as const),
+    Object.values(MissionStatus).flatMap((kept) =>
+      Object.values(MissionStatus).map((other) => [kept, other] as const),
     ),
   )(
     'with kept=%s and other=%s keeps `other` only when it is a legal move forward',
@@ -184,7 +184,7 @@ describe('transitionMissionStatus', () => {
     MissionStatus.FAILED,
     MissionStatus.BREACH,
   ])('a contract settled as %s', (settled) => {
-    it.each(ALL_MISSION_STATUSES)(
+    it.each(Object.values(MissionStatus))(
       'refuses a move to %s and hands back the same object',
       (to) => {
         const input = contract(settled);

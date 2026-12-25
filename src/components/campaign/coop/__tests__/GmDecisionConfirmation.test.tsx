@@ -27,32 +27,11 @@ import type { IPendingProposal } from '@/lib/multiplayer/server/CampaignGmArbite
 import { deriveGmLifecyclePosture } from '@/lib/campaign/lifecycle/campaignLifecycleState';
 
 import { HostGmReviewSurface } from '../HostGmReviewSurface';
+import { pendingProposal } from './pendingProposal.test-helpers';
 
 // =============================================================================
 // Fixtures
 // =============================================================================
-
-/** A pending proposal of an arbitrary kind, with the id under test. */
-function pendingProposal(id: string, kind = 'SpendFunds'): IPendingProposal {
-  return {
-    proposal: {
-      proposalId: id,
-      campaignId: 'campaign-1',
-      proposingPlayerId: 'guest-player',
-      ts: '2026-09-02T10:00:00.000Z',
-      intent: {
-        kind,
-        campaignId: 'campaign-1',
-        intentId: `intent-${id}`,
-        payload:
-          kind === 'AdvanceDay' ? { days: 1 } : { amount: 1, reason: 'x' },
-      },
-    },
-    balanceAtSubmit: 600_000,
-    relevantStanding: null,
-    effectSummary: `Proposal ${id}`,
-  } as unknown as IPendingProposal;
-}
 
 function renderSurface(
   overrides: {

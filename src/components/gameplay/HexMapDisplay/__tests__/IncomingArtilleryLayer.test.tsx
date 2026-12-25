@@ -76,6 +76,14 @@ it('leaves every other event of an enemy in the log', () => {
   ]);
 });
 
+it('keeps nothing of an enemy back once the battle is over', () => {
+  const events = [
+    ...fires('theirs', 2),
+    event(GameEventType.GameEnded, 'mine', {}),
+  ];
+  expect(withoutEnemySecrets(events, units, GameSide.Player)).toEqual(events);
+});
+
 it("leaves an enemy's demolition orders out of the log, and no others", () => {
   const order = (unitId: string, name: string) =>
     event(GameEventType.UnitOrderGiven, unitId, { unitId, order: name });

@@ -13,11 +13,7 @@ import {
   buildWeaponAttackSession,
   makeMediumLaser,
 } from '@/engine/__tests__/attackSessionFixtures';
-import {
-  attackerStateForSelected,
-  forecastOptionsForAttackPlan,
-  targetStateForAttackPlan,
-} from '@/lib/battle-session/planning/combatPlan';
+import { forecastOptionsForAttackPlan } from '@/lib/battle-session/planning/combatPlan';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { Facing, GameSide } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
@@ -36,6 +32,10 @@ import {
   buildToHitForecast,
   weaponToForecastInput,
 } from '@/utils/gameplay/toHit/forecast';
+import {
+  buildWeaponAttackAttackerToHitState,
+  buildWeaponAttackTargetToHitState,
+} from '@/utils/gameplay/toHit/stateHydration';
 
 const laser = makeMediumLaser('laser');
 const rainSpecialist: Partial<IGameUnit> = {
@@ -138,18 +138,22 @@ function panelForecast(family: Family, rangedPenaltyPerWound: 0 | 1) {
     unit,
     state: session.currentState.units.p1,
   };
-  const attacker = attackerStateForSelected(selected, {
-    weaponId: laser.id,
-    weaponName: laser.name,
-  });
-  const target = targetStateForAttackPlan('e1', session);
+  const attacker = buildWeaponAttackAttackerToHitState(
+    selected.state,
+    selected.unit.gunnery,
+    { id: laser.id, name: laser.name },
+    undefined,
+  );
+  const target = buildWeaponAttackTargetToHitState(
+    session.currentState.units.e1,
+    false,
+  );
   const options = forecastOptionsForAttackPlan({
     isIndirectFire: false,
     selected,
     session,
     targetUnitId: 'e1',
   });
-  if (!attacker || !target) throw new Error('No forecast states');
   const [row] = buildToHitForecast(
     attacker,
     target,

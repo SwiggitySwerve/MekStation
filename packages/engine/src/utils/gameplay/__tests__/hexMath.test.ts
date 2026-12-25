@@ -19,7 +19,6 @@ import {
   hexNeighbor,
   hexNeighbors,
   hexRing,
-  hexSpiral,
   hexesInRange,
   hexLine,
   angleToFacing,
@@ -226,22 +225,11 @@ describe('hexMath', () => {
     });
   });
 
-  describe('hexSpiral()', () => {
-    it('should return correct count for radius', () => {
-      // 1 + 6 + 12 + 18 = 37 for radius 3
-      expect(hexSpiral({ q: 0, r: 0 }, 0).length).toBe(1);
-      expect(hexSpiral({ q: 0, r: 0 }, 1).length).toBe(7);
-      expect(hexSpiral({ q: 0, r: 0 }, 2).length).toBe(19);
-      expect(hexSpiral({ q: 0, r: 0 }, 3).length).toBe(37);
-    });
-  });
-
   describe('hexesInRange()', () => {
-    it('should return same count as hexSpiral', () => {
+    it('should return 1 + 3r(r+1) hexes within range r', () => {
       for (let r = 0; r <= 4; r++) {
-        const spiral = hexSpiral({ q: 0, r: 0 }, r);
         const inRange = hexesInRange({ q: 0, r: 0 }, r);
-        expect(inRange.length).toBe(spiral.length);
+        expect(inRange.length).toBe(1 + 3 * r * (r + 1));
       }
     });
   });

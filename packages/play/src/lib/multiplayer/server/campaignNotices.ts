@@ -1,7 +1,9 @@
 /**
  * Bare live notices to the members of a campaign: its public battle rules
  * changed or a member reviewed them (`announceRulesReview`), its public
- * forces changed, or the game master acted in private.
+ * forces changed, or the game master acted in private. The names and roles of
+ * the forces are in the saved record only, so the save itself announces them
+ * (`announceForceDetails`), and only for forces the log has made public.
  *
  * Rules and forces are saved in a whole-state `CampaignSnapshotPublished`,
  * and the wire gate withholds that snapshot from a player who was withheld an
@@ -21,6 +23,7 @@ import type {
   CampaignEventScope,
   ICampaignEvent,
 } from '@/types/campaign/CampaignSync';
+import type { SerializedCampaignBody } from '@/types/campaign/SerializedCampaign';
 import type { CampaignHouseRules } from '@/types/gameplay/HouseRules';
 
 import { privateActKey } from '@/lib/campaign/sync/campaignPrivateActs';
@@ -50,6 +53,11 @@ export interface ICampaignNoticeRecipient {
   readonly admitted: () => boolean;
 }
 
+type SavedOver = (
+  before: SerializedCampaignBody,
+  after: SerializedCampaignBody,
+) => void;
+
 export interface ICampaignNoticeHub {
   /**
    * Register `recipient` under `key` (one per socket; a second admission
@@ -61,6 +69,8 @@ export interface ICampaignNoticeHub {
   ) => () => void;
   /** Calls every admitted recipient now. */
   readonly announce: (notice: CampaignNotice) => void;
+  /** The host saved `after` over `before`. */
+  readonly saved: SavedOver;
 }
 
 // Public means admitted to the unproven viewer: campaign scope only.
@@ -92,22 +102,53 @@ function publicFacts(
 const moved = (before: unknown, after: unknown): boolean =>
   canonicalizeJsonV1(before ?? null) !== canonicalizeJsonV1(after ?? null);
 
+/** What the record alone says of one force: its name, size, type and role. */
+function forceDetails(
+  { forces, combatTeams }: SerializedCampaignBody,
+  forceId: string,
+): string | null {
+  const force = forces.find(([id]) => id === forceId)?.[1];
+  if (!force) return null;
+  const { name, forceType, formationLevel } = force;
+  const teams = combatTeams?.filter((team) => team.forceId === forceId) ?? [];
+  return JSON.stringify([name, forceType, formationLevel, teams]);
+}
+
 /**
- * Call `changed` with each notice a live committed event gives rise to.
- * Subscribes first, then seeds from the history; live events that arrive
- * before the seed wait, and those the history already holds are skipped. A failed read unsubscribes, reports through `failed` and never
- * calls `changed`.
+ * Whether the details of a force that is public now differ between two saves.
+ * A force only one of them holds is new or gone, which the log itself tells.
+ */
+function publicDetailsMoved(
+  { forces }: ICampaignPublicFacts,
+  before: SerializedCampaignBody,
+  after: SerializedCampaignBody,
+): boolean {
+  return Object.keys({ ...forces?.forceUnits, ...forces?.forceCommand }).some(
+    (forceId) => {
+      const was = forceDetails(before, forceId);
+      const is = forceDetails(after, forceId);
+      return was !== null && is !== null && was !== is;
+    },
+  );
+}
+
+/**
+ * Call `changed` with each notice a live committed event, or a save told
+ * through `saved`, gives rise to. Subscribes first, then seeds from the
+ * history; events and saves that arrive before the seed wait in order, and
+ * events the history already holds are skipped. A failed read unsubscribes,
+ * reports through `failed` and never calls `changed`.
  */
 export function watchCampaignNotices(
   source: ICampaignNoticeSource,
   changed: (notice: CampaignNotice) => void,
   failed: (error: unknown) => void,
-): () => void {
+): { readonly stop: () => void; readonly saved: SavedOver } {
   let seeded = false;
   let stopped = false;
   let through = -1;
   let current = publicFacts([]);
-  const waiting: ICampaignEvent[] = [];
+  const waiting: (() => void)[] = [];
 
   const step = (event: ICampaignEvent): void => {
     if (event.sequence <= through) return;
@@ -119,18 +160,22 @@ export function watchCampaignNotices(
     if (before.act !== current.act) changed('GameMasterActed');
   };
 
-  const unsubscribe = source.subscribe((event) => {
+  const onceSeeded = (act: () => void): void => {
     if (stopped) return;
-    if (seeded) step(event);
-    else waiting.push(event);
-  });
+    if (seeded) act();
+    else waiting.push(act);
+  };
+
+  const unsubscribe = source.subscribe((event) =>
+    onceSeeded(() => step(event)),
+  );
   source.readHistory().then(
     (history) => {
       if (stopped) return;
       current = publicFacts(history);
       through = history.reduce((max, e) => Math.max(max, e.sequence), -1);
       seeded = true;
-      for (const event of waiting.splice(0)) step(event);
+      for (const act of waiting.splice(0)) act();
     },
     (error: unknown) => {
       if (stopped) return;
@@ -140,11 +185,18 @@ export function watchCampaignNotices(
       failed(error);
     },
   );
-  return () => {
-    if (stopped) return;
-    stopped = true;
-    waiting.length = 0;
-    unsubscribe();
+  return {
+    stop: () => {
+      if (stopped) return;
+      stopped = true;
+      waiting.length = 0;
+      unsubscribe();
+    },
+    saved: (before, after) =>
+      onceSeeded(() => {
+        if (publicDetailsMoved(current, before, after))
+          changed('CampaignForcesChanged');
+      }),
   };
 }
 
@@ -164,7 +216,7 @@ export function campaignNoticeHub(
   if (existing) return existing;
 
   const recipients = new Map<object, ICampaignNoticeRecipient>();
-  let stop: (() => void) | null = null;
+  let watch: ReturnType<typeof watchCampaignNotices> | null = null;
   const notifyAll = (notice: CampaignNotice): void => {
     for (const recipient of Array.from(recipients.values())) {
       try {
@@ -175,23 +227,24 @@ export function campaignNoticeHub(
     }
   };
   const start = (): void => {
-    stop = watchCampaignNotices(source, notifyAll, (error) => {
+    watch = watchCampaignNotices(source, notifyAll, (error) => {
       logger.warn('campaign notice could not read the log', error);
       // The failed watch already unsubscribed itself.
-      stop = null;
+      watch = null;
     });
   };
   const hub: ICampaignNoticeHub = {
     announce: notifyAll,
+    saved: (before, after) => watch?.saved(before, after),
     admit: (key, recipient) => {
       recipients.set(key, recipient);
-      if (stop === null) start();
+      if (watch === null) start();
       return () => {
         if (recipients.get(key) !== recipient) return;
         recipients.delete(key);
         if (recipients.size > 0) return;
-        stop?.();
-        stop = null;
+        watch?.stop();
+        watch = null;
       };
     },
   };
@@ -205,4 +258,17 @@ export function campaignNoticeHub(
  */
 export function announceRulesReview(owner: object): void {
   hubs.get(owner)?.announce('CampaignRulesChanged');
+}
+
+/**
+ * The host saved `after` over `before`: tells the guests if the name, size,
+ * type or role of a public force moved. A force the log has not made public
+ * is passed over in silence.
+ */
+export function announceForceDetails(
+  owner: object,
+  before: SerializedCampaignBody,
+  after: SerializedCampaignBody,
+): void {
+  hubs.get(owner)?.saved(before, after);
 }

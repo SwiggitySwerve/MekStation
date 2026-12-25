@@ -33,7 +33,6 @@ export interface IStarmapProgressSummary {
   readonly repairCompletedEvents: number;
   /** Units with a repair that waits for parts. */
   readonly repairBlockedUnits: number;
-  readonly medicalProjection: 'external-roster';
   readonly medicalSummary: string;
 }
 
@@ -65,6 +64,5 @@ export interface IStarmapTravelPreview {
   readonly deadlineWarnings: readonly IStarmapDeadlineWarning[];
   readonly progressSummary: IStarmapProgressSummary;
   readonly generatedEvents: readonly IDayEvent[];
-  readonly routeAssumptions: readonly string[];
   readonly generatedAt: string;
 }

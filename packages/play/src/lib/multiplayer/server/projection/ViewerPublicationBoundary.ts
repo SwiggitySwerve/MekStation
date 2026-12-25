@@ -52,7 +52,8 @@ import {
   projectReplayStartForViewer,
 } from './ViewerFrameProjector';
 import {
-  VIEWER_PROJECTION_MESSAGES,
+  notAViewer,
+  projectionFailed,
   ViewerProjectionError,
 } from './ViewerProjectionTypes';
 
@@ -81,28 +82,6 @@ export type PublicationGuardResult<T> =
 export type ReplayFramesGuardResult =
   | { readonly kind: 'send'; readonly frames: IReplayStreamFrames }
   | IPublicationFailure;
-
-/**
- * Constant projection-failed refusal. Inner throw messages stay off
- * this object so JSON of the error cannot leak a payload fragment.
- */
-function projectionFailed(): ViewerProjectionError {
-  return new ViewerProjectionError(
-    'projection-failed',
-    VIEWER_PROJECTION_MESSAGES.projectionFailed,
-  );
-}
-
-/**
- * Constant not-a-viewer refusal. Brand check is mandatory at this
- * boundary; property reads on a structural clone are not authority.
- */
-function notAViewer(): ViewerProjectionError {
-  return new ViewerProjectionError(
-    'not-a-viewer',
-    VIEWER_PROJECTION_MESSAGES.notAViewer,
-  );
-}
 
 /**
  * Reads event type and payload from a wire event object.

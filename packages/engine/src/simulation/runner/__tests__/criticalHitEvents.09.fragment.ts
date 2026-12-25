@@ -136,6 +136,7 @@ it('runner queues a pending EngineHit PSR when an engine crit resolves', () => {
   expect(psrEvent?.payload).toMatchObject({
     unitId: 'opponent-1',
     reason: 'Engine hit',
+    additionalModifier: 0,
     triggerSource: PSRTrigger.EngineHit,
     reasonCode: PSRTrigger.EngineHit,
   });

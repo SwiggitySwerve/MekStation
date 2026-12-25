@@ -9,6 +9,7 @@
 
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+import { getExpectedArmorCapacity } from '@/utils/armor/armorRatios';
 
 import {
   calculateArmorPoints,
@@ -102,6 +103,12 @@ describe('getMaxTotalArmor', () => {
     expect(getMaxTotalArmor(50)).toBe(
       getMaxTotalArmor(50, MechConfiguration.BIPED),
     );
+  });
+});
+
+describe('getExpectedArmorCapacity', () => {
+  it('splits 75/25 front and rear', () => {
+    expect(getExpectedArmorCapacity(100)).toEqual({ front: 75, rear: 25 });
   });
 });
 

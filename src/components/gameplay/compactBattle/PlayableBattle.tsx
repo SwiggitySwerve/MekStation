@@ -17,7 +17,10 @@ import { AutomaticStepsStrip } from '../automaticSteps/AutomaticStepsStrip';
 import { GameplayTopBand } from '../GameplayLayout.topBand';
 import { HotkeyHelpOverlay } from '../help/HotkeyHelpOverlay';
 import { movementDecision } from '../MovementIntentComposer/movementDecision';
-import { attackPassReason } from '../turnSequence/turnPresentation';
+import {
+  attackPassLabel,
+  attackPassReason,
+} from '../turnSequence/turnPresentation';
 import { BattleControls } from './BattleControls';
 import { BattlePanelContent } from './BattlePanelContent';
 import { BattleSurface } from './BattleSurface';
@@ -150,7 +153,7 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
       commitHost={direct ? setCommit : undefined}
       setFeedback={setFeedback}
       setSystems={setSystems}
-      passOnly={!!passReason}
+      passOnly={passReason ? attackPassLabel(passReason) : undefined}
       passControl={game.passControl}
       view={view}
       choosing={choosing}

@@ -134,25 +134,3 @@ export function createCampaignLoan(params: {
     status: 'active',
   };
 }
-
-/**
- * Type guard for `ICampaignLoan`.
- *
- * @param value - candidate value
- */
-export function isCampaignLoan(value: unknown): value is ICampaignLoan {
-  if (typeof value !== 'object' || value === null) return false;
-  const loan = value as ICampaignLoan;
-  return (
-    typeof loan.id === 'string' &&
-    typeof loan.principal === 'number' &&
-    typeof loan.interestRate === 'number' &&
-    typeof loan.termDays === 'number' &&
-    typeof loan.takenOnDate === 'string' &&
-    typeof loan.remainingBalance === 'number' &&
-    typeof loan.dailyRepayment === 'number' &&
-    (loan.status === 'active' ||
-      loan.status === 'repaid' ||
-      loan.status === 'defaulted')
-  );
-}

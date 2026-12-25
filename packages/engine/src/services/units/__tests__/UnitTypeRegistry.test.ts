@@ -15,10 +15,7 @@ import {
   resetHandlerInitialization,
 } from '../handlers/initializeHandlers';
 import { createVehicleHandler } from '../handlers/VehicleUnitHandler';
-import {
-  type UnitTypeRegistry,
-  getUnitTypeRegistry,
-} from '../UnitTypeRegistry';
+import { getUnitTypeRegistry } from '../UnitTypeRegistry';
 
 // ============================================================================
 // Tests
@@ -27,14 +24,14 @@ import {
 describe('UnitTypeRegistry', () => {
   beforeEach(() => {
     // Clear registry before each test
-    const registry = getUnitTypeRegistry() as UnitTypeRegistry;
+    const registry = getUnitTypeRegistry();
     registry.clear();
     resetHandlerInitialization();
   });
 
   afterEach(() => {
     // Clean up
-    const registry = getUnitTypeRegistry() as UnitTypeRegistry;
+    const registry = getUnitTypeRegistry();
     registry.clear();
     resetHandlerInitialization();
   });

@@ -24,6 +24,7 @@ import { withDamageOnSpikes } from '@/utils/gameplay/physicalAttacks/spikes';
 import { calculatePhysicalToHit } from '@/utils/gameplay/physicalAttacks/toHit';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
 
+import { signed } from './MovementIntentComposer/movementConsequences';
 import {
   attackTypeLabel,
   dealsNoDamage,
@@ -58,10 +59,6 @@ const HIT_TABLE_LABELS: Record<PhysicalHitTable, string> = {
   kick: 'Kick table (1d6 — leg locations)',
   punch: 'Punch table (1d6 — upper-body locations)',
 };
-
-function signed(value: number): string {
-  return value >= 0 ? `+${value}` : `${value}`;
-}
 
 /** One roll: its number, its chance and what makes the number up. */
 function TargetNumberSection({

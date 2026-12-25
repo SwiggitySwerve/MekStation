@@ -7,8 +7,16 @@ import {
   type IPhysicalDominoStepOutDecisionPayload,
   MovementType,
 } from '@/types/gameplay';
+import { targetIsSwarmingInfantryOnAttacker } from '@/utils/gameplay/battlearmor/swarm';
 import { chainWhipInputFields } from '@/utils/gameplay/chainWhipHold';
-import { resolveRuntimePhysicalWeaponUsage } from '@/utils/gameplay/gameSessionPhysicalWeaponUsage';
+import {
+  isTargetDirectlyBehindFeet,
+  terrainAtPosition,
+} from '@/utils/gameplay/gameSessionPhysicalSupport';
+import {
+  resolveRuntimePhysicalWeaponUsage,
+  type IRuntimePhysicalWeaponUsage,
+} from '@/utils/gameplay/gameSessionPhysicalWeaponUsage';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import {
@@ -32,6 +40,7 @@ import { itemAt } from '@/utils/indexed';
 import type { IAIPlayer } from '../../ai/IAIPlayer';
 import type { IWeapon } from '../../ai/types';
 import type { SeededRandom } from '../../core/SeededRandom';
+import type { PhysicalAttackUnit } from './physicalAttackResolutionTypes';
 
 import {
   DEFAULT_COMPONENT_DAMAGE,
@@ -42,24 +51,15 @@ import { toAIUnitState } from '../SimulationRunnerSupport';
 import { elevationDifferenceBetween } from './physicalAttackDisplacement';
 import {
   physicalDeclarationSelectedINarcPod,
-  targetDirectlyBehindFeet,
   targetHasBrushOffINarcPods,
-  targetIsSwarmingInfantryOnAttacker,
-  terrainAtPosition,
 } from './physicalAttackHelpers';
 
-type PhysicalAttackUnit = IGameState['units'][string];
 type PhysicalAttackComponentDamage = IPhysicalAttackInput['componentDamage'];
 
-interface PhysicalAttackWeaponUsage {
-  readonly attackerFiredThisTurn: boolean;
-  readonly weaponsFiredFromLeftArm: readonly string[];
-  readonly weaponsFiredFromRightArm: readonly string[];
-  readonly weaponsFiredFromEitherArm: readonly string[];
-  readonly weaponsFiredThisTurn: readonly string[];
-  readonly leftLegWeaponFiredThisTurn: boolean;
-  readonly rightLegWeaponFiredThisTurn: boolean;
-}
+type PhysicalAttackWeaponUsage = Omit<
+  IRuntimePhysicalWeaponUsage,
+  'weaponLocationById'
+>;
 
 interface PhysicalAttackMovementContext {
   readonly hexesMoved: number;
@@ -399,7 +399,10 @@ function automaticPhysicalAttackSelection(options: {
         options.unit.facing,
         target.position,
       ),
-      targetDirectlyBehindFeet: targetDirectlyBehindFeet(options.unit, target),
+      targetDirectlyBehindFeet: isTargetDirectlyBehindFeet(
+        options.unit,
+        target,
+      ),
       thrashBlockingTerrains: thrashBlockingTerrainsForHexTerrain(
         terrainAtPosition(options.grid, options.unit.position),
       ),

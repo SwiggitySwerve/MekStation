@@ -15,11 +15,11 @@ import { getMissionsByStatus } from '@/types/campaign/Campaign';
 import { isContractInert } from '@/types/campaign/ContractLifecycleRules';
 import { AtBContractType } from '@/types/campaign/contracts/contractTypes';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
-import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { isContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
 
 import { unitQuietDay } from './maintenanceCost';
+import { TRANSACTION_TYPE_SIGN } from './transactionSign';
 
 // =============================================================================
 // Constants
@@ -128,8 +128,7 @@ export function maintenanceToday(
  * MekHQ keeps the fractions (e7adc2c6f finances/Finances.java:258-262). A
  * balance saved with a fraction loses it with its next entry.
  *
- * Money received adds to the balance, all other types subtract. The full sign
- * table is TRANSACTION_TYPE_SIGN in fastForward/invariants/ledger.ts.
+ * Whether the type adds or subtracts comes from transactionSign.
  *
  * @param finances - Current finances state
  * @param transaction - The transaction to record
@@ -153,17 +152,9 @@ export function recordTransaction(
   return {
     ...finances,
     transactions: [...finances.transactions, { ...transaction, amount }],
-    balance: (RECEIVED.has(transaction.type)
+    balance: (TRANSACTION_TYPE_SIGN[transaction.type] === 1
       ? balance.add(amount)
       : balance.subtract(amount)
     ).rounded(),
   };
 }
-
-const RECEIVED: ReadonlySet<TransactionType> = new Set([
-  TransactionType.Income,
-  TransactionType.Salvage,
-  TransactionType.BattleLossCompensation,
-  TransactionType.ContractPayment,
-  TransactionType.LoanDisbursement,
-]);

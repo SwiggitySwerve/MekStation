@@ -72,8 +72,9 @@ export function DamagedMatch({
       </Notice>
       {found && found.intact > 0 && (
         <p className="text-text-theme-secondary text-sm">
-          The {found.intact} entries before the damage are fine. You can keep
-          them as a replay.
+          {found.intact === 1
+            ? 'The entry before the damage is fine. You can keep it as a replay.'
+            : `The ${found.intact} entries before the damage are fine. You can keep them as a replay.`}
         </p>
       )}
       <div className="flex flex-wrap items-center gap-3">

@@ -6,8 +6,6 @@
  * belongs in PR 5 (design D4).
  */
 
-import { isSqliteUniqueConstraintError } from '@/services/persistence/sqliteConstraintErrors';
-
 import {
   ActionAuditError,
   isActionAuditActorRole,
@@ -45,15 +43,6 @@ const DIGEST = /^[0-9a-f]{64}$/;
 /** True when a string has non-whitespace content. */
 export function isNonempty(value: string): boolean {
   return value.trim().length > 0;
-}
-
-/**
- * True for SQLite UNIQUE failures on this table's primary key. Delegates
- * to the shared realm-safe predicate: an `instanceof Error` gate lets a
- * cross-realm constraint error escape untyped.
- */
-export function isUniqueViolation(error: unknown): boolean {
-  return isSqliteUniqueConstraintError(error);
 }
 
 /**

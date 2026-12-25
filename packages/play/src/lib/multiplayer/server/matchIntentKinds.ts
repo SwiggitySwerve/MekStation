@@ -45,6 +45,7 @@ export const MATCH_INTENT_KINDS = {
   SetAiSlot: { route: 'lobby', hostOnly: true, statuses: ['lobby'] },
   SetHumanSlot: { route: 'lobby', hostOnly: true, statuses: ['lobby'] },
   SetReady: { route: 'lobby', hostOnly: false, statuses: ['lobby'] },
+  PickUnit: { route: 'lobby', hostOnly: false, statuses: ['lobby'] },
   LaunchMatch: { route: 'lobby', hostOnly: true, statuses: ['lobby'] },
   MarkSeatAi: { route: 'lobby', hostOnly: true, statuses: ['active'] },
   TakeOver: { route: 'lobby', hostOnly: true, statuses: ['active'] },

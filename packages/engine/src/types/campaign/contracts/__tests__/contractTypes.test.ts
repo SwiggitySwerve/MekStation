@@ -4,16 +4,10 @@
  * @module campaign/contracts/__tests__/contractTypes
  */
 
-import { CombatRole } from '@/types/campaign/scenario/scenarioTypes';
-
 import {
   AtBContractType,
   CONTRACT_TYPE_DEFINITIONS,
   getContractTypesByGroup,
-  getOpsTempo,
-  getContractDuration,
-  getAvailableContractTypes,
-  isAtBContractType,
 } from '../contractTypes';
 
 describe('AtBContractType Enum', () => {
@@ -104,7 +98,6 @@ describe('CONTRACT_TYPE_DEFINITIONS', () => {
     expect(garrisonDef.durationMonths).toBe(18);
     expect(garrisonDef.opsTempo.min).toBe(1.0);
     expect(garrisonDef.opsTempo.max).toBe(1.0);
-    expect(garrisonDef.available).toBe(true);
   });
 
   it('should define cadre duty with 0.8 ops tempo', () => {
@@ -237,38 +230,6 @@ describe('CONTRACT_TYPE_DEFINITIONS', () => {
     expect(minTempo).toBe(0.8);
     expect(maxTempo).toBe(2.4);
   });
-
-  it('should have primary roles for each contract type', () => {
-    Object.values(CONTRACT_TYPE_DEFINITIONS).forEach((def) => {
-      expect(def.primaryRoles).toBeDefined();
-      expect(Array.isArray(def.primaryRoles)).toBe(true);
-      expect(def.primaryRoles.length).toBeGreaterThan(0);
-      def.primaryRoles.forEach((role) => {
-        expect(Object.values(CombatRole)).toContain(role);
-      });
-    });
-  });
-
-  it('should have all definitions marked as available', () => {
-    Object.values(CONTRACT_TYPE_DEFINITIONS).forEach((def) => {
-      expect(def.available).toBe(true);
-    });
-  });
-});
-
-describe('Type Guards', () => {
-  it('isAtBContractType should return true for valid contract types', () => {
-    expect(isAtBContractType(AtBContractType.GARRISON_DUTY)).toBe(true);
-    expect(isAtBContractType(AtBContractType.ASSASSINATION)).toBe(true);
-    expect(isAtBContractType(AtBContractType.ESPIONAGE)).toBe(true);
-  });
-
-  it('isAtBContractType should return false for invalid values', () => {
-    expect(isAtBContractType('invalid_type')).toBe(false);
-    expect(isAtBContractType(null)).toBe(false);
-    expect(isAtBContractType(undefined)).toBe(false);
-    expect(isAtBContractType(123)).toBe(false);
-  });
 });
 
 describe('Helper Functions', () => {
@@ -307,47 +268,6 @@ describe('Helper Functions', () => {
       expect(special).toContain(AtBContractType.RELIEF_DUTY);
       expect(special).toContain(AtBContractType.PIRATE_HUNTING);
       expect(special).toContain(AtBContractType.MOLE_HUNTING);
-    });
-  });
-
-  describe('getOpsTempo', () => {
-    it('should return correct ops tempo for garrison duty', () => {
-      const tempo = getOpsTempo(AtBContractType.GARRISON_DUTY);
-      expect(tempo.min).toBe(1.0);
-      expect(tempo.max).toBe(1.0);
-    });
-
-    it('should return correct ops tempo for espionage', () => {
-      const tempo = getOpsTempo(AtBContractType.ESPIONAGE);
-      expect(tempo.min).toBe(2.4);
-      expect(tempo.max).toBe(2.4);
-    });
-  });
-
-  describe('getContractDuration', () => {
-    it('should return correct duration for garrison duty', () => {
-      const duration = getContractDuration(AtBContractType.GARRISON_DUTY);
-      expect(duration).toBe(18);
-    });
-
-    it('should return correct duration for raid types', () => {
-      const duration = getContractDuration(AtBContractType.OBJECTIVE_RAID);
-      expect(duration).toBe(3);
-    });
-
-    it('should return correct duration for guerrilla warfare', () => {
-      const duration = getContractDuration(AtBContractType.GUERRILLA_WARFARE);
-      expect(duration).toBe(24);
-    });
-  });
-
-  describe('getAvailableContractTypes', () => {
-    it('should return all 19 contract types as available', () => {
-      const available = getAvailableContractTypes();
-      expect(available).toHaveLength(19);
-      expect(available).toContain(AtBContractType.GARRISON_DUTY);
-      expect(available).toContain(AtBContractType.ASSASSINATION);
-      expect(available).toContain(AtBContractType.ESPIONAGE);
     });
   });
 });

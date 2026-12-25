@@ -4,25 +4,14 @@
  * Tests cover:
  * - IMission interface structure (10+ tests)
  * - IContract interface structure (5+ tests)
- * - Helper functions (10+ tests)
  * - Type guards (5+ tests)
  * - Factory functions (5+ tests)
  */
 
 import { MissionStatus } from '../enums/MissionStatus';
-import { ScenarioStatus } from '../enums/ScenarioStatus';
 import {
   type IMission,
   type IContract,
-  SalvageRights,
-  CommandRights,
-  isMissionComplete,
-  getActiveScenarios,
-  getMissionScenarios,
-  getTotalPayout,
-  hasScenarios,
-  getScenarioCount,
-  isTerminalStatus,
   isMission,
   isContract,
   createMission,
@@ -30,7 +19,6 @@ import {
 } from '../Mission';
 import { Money } from '../Money';
 import { createPaymentTerms } from '../PaymentTerms';
-import { type IScenario, createScenario } from '../Scenario';
 
 // =============================================================================
 // Test Fixtures
@@ -75,16 +63,6 @@ function createTestContract(overrides?: Partial<IContract>): IContract {
     updatedAt: '2026-01-26T10:00:00Z',
     ...overrides,
   };
-}
-
-function createTestScenarioMap(
-  ...scenarios: IScenario[]
-): Map<string, IScenario> {
-  const map = new Map<string, IScenario>();
-  for (const s of scenarios) {
-    map.set(s.id, s);
-  }
-  return map;
 }
 
 // =============================================================================
