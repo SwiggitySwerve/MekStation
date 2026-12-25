@@ -874,7 +874,11 @@ section.panel[data-battle-panel='orders'] {
     ) {
     --beside-space: 48px;
   }
-  .battle:has(.systems > details:nth-child(n + 2):not([open])) {
+  .controls:has(.systems > details:nth-child(n + 2):not([open])),
+  .field
+    [data-testid='map-paint-key']:has(
+      ~ .controls .systems > details:nth-child(n + 2):not([open])
+    ) {
     --shelf-space: 48px;
   }
   .systems:has(
