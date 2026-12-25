@@ -17,8 +17,6 @@ import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExten
 import type { ICampaignLoan } from '@/types/campaign/CampaignLoan';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
-import { formatCBills } from '@/types/campaign/Money';
-
 import { unitTradeRefusal } from '../markets/offerLifecycle';
 import {
   partSalePrice,
@@ -142,7 +140,7 @@ export function handOverRefusal(
   const kept = pledge.units.filter(({ blocked }) => blocked);
   const something = units.size + parts.size > 0;
   if (something && all && kept.length === 0) return undefined;
-  const short = `The lender asks for ${formatCBills(collateral)}.`;
+  const short = 'That is less than the collateral.';
   return all && kept.length > 0
     ? `${short} Units that cannot be handed over now would have to come too: ${kept.map(({ unitName }) => unitName).join(', ')}.`
     : `${short} Choose more, or everything you have.`;

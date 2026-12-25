@@ -70,7 +70,7 @@ describe('defaulting on a loan', () => {
 
   it('asks for the worth of the collateral', () => {
     expect(refusal(['a'], 500_000)).toBeUndefined();
-    expect(refusal(['a'], 500_001)).toMatch('asks for 500,001 C-bills');
+    expect(refusal(['a'], 500_001)).toMatch('less than the collateral');
     expect(refusal(['a', 'b'], 600_000)).toBeUndefined();
     expect(refusal(['a', 'a'], 600_000)).toMatch('twice');
     expect(refusal(['gone'], 1)).toMatch('no longer on the roster');

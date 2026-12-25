@@ -141,7 +141,7 @@ it('hands over a unit once: named before, gone after, and nothing owed', async (
   expect(next).toBeDisabled();
   await userEvent.click(within(dialog).getByLabelText(/Locust 1/));
   expect(screen.getByTestId('loan-default-chosen')).toHaveTextContent(
-    '500,000 C-bills',
+    'Chosen: 500,000 C-bills of 450,000 C-bills',
   );
   await userEvent.click(next);
   expect(screen.getByTestId('loan-default-list')).toHaveTextContent(
@@ -180,7 +180,7 @@ it('says what refusing costs before the click, and then takes nothing', async ()
   await userEvent.click(within(dialog).getByTestId('loan-default-refuse'));
   // Everybody starts at 1. The open loan costs a point, a refusal three.
   expect(dialog).toHaveTextContent(
-    'reputation is 0 now and will be -2, or 1 if you hand over the collateral.',
+    'Reputation Now0After Handing Over1After Refusing−2',
   );
   expect(live().loans![0].status).toBe('active');
   await userEvent.click(screen.getByTestId('loan-default-confirm'));
@@ -199,6 +199,7 @@ it('offers only to refuse when an older loan pledges nothing', async () => {
   own({ collateral: undefined });
   const dialog = await open();
   expect(dialog).toHaveTextContent('This loan pledges nothing');
+  expect(dialog).toHaveTextContent('Reputation Now0After Refusing−2');
   expect(screen.queryByTestId('loan-default-hand-over')).toBeNull();
   expect(screen.getByTestId('loan-default-refuse')).toBeEnabled();
 });

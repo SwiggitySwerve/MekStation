@@ -35,6 +35,8 @@ export interface LoanDefaultDialogProps {
 
 const canTake = ({ blocked }: IPledgeUnit): boolean => !blocked;
 
+const REFUSING = 'Refusing counts like a broken contract.';
+
 /** Choose what the lender gets, or refuse; either is asked about once more. */
 export function LoanDefaultDialog({
   loan,
@@ -60,11 +62,27 @@ export function LoanDefaultDialog({
       .map(([partId, quantity]) => ({ partId, quantity })),
   };
   const why = collateral > 0 ? refusalOf(choice) : undefined;
-  const refusing =
-    `Refusing counts like a broken contract: the company's reputation is ${reputation.now} now and will be ${reputation.refused}` +
-    (collateral > 0
-      ? `, or ${reputation.handedOver} if you hand over the collateral.`
-      : '.');
+  const reputations = (
+    <dl
+      className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1"
+      data-testid="loan-default-reputation"
+    >
+      {[
+        ['Reputation Now', reputation.now] as const,
+        ...(collateral > 0
+          ? [['After Handing Over', reputation.handedOver] as const]
+          : []),
+        ['After Refusing', reputation.refused] as const,
+      ].map(([label, score]) => (
+        <React.Fragment key={label}>
+          <dt className="text-text-theme-secondary">{label}</dt>
+          <dd className="text-text-theme-primary text-right font-semibold tabular-nums">
+            {String(score).replace('-', '−')}
+          </dd>
+        </React.Fragment>
+      ))}
+    </dl>
+  );
 
   const chooseAll = (): void => {
     setUnitIds(pledge.units.filter(canTake).map(({ unitId }) => unitId));
@@ -131,10 +149,14 @@ export function LoanDefaultDialog({
       }
     >
       {asking === 'refuse' ? (
-        <p className="text-text-theme-secondary text-sm">
-          You hand over nothing, and the {formatCBills(loan.remainingBalance)}{' '}
-          still owed are gone. {refusing} This cannot be undone.
-        </p>
+        <div className="text-text-theme-secondary space-y-3 text-sm">
+          <p>
+            You hand over nothing, and the {formatCBills(loan.remainingBalance)}{' '}
+            still owed are gone. {REFUSING}
+          </p>
+          {reputations}
+          <p>This cannot be undone.</p>
+        </div>
       ) : asking === 'hand-over' ? (
         <div className="text-text-theme-secondary space-y-2 text-sm">
           <p>
@@ -155,15 +177,16 @@ export function LoanDefaultDialog({
               lances, and their open repairs end. Parts on order still arrive.
             </p>
           )}
-          <p>This costs no reputation. It cannot be undone.</p>
+          <p>This cannot be undone.</p>
         </div>
       ) : (
         <div className="space-y-3 text-sm">
           <p className="text-text-theme-secondary">
             {collateral > 0
-              ? `Hand over units and parts worth ${formatCBills(collateral)}, or everything you have if that is less. It costs no reputation. ${refusing}`
-              : `This loan pledges nothing, so there is nothing to hand over. ${refusing}`}
+              ? `Hand over units and parts worth the collateral, or everything you have if that is less. ${REFUSING}`
+              : `This loan pledges nothing, so there is nothing to hand over. ${REFUSING}`}
           </p>
+          {reputations}
           {collateral > 0 && (
             <>
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -171,7 +194,8 @@ export function LoanDefaultDialog({
                   className="text-text-theme-primary font-semibold"
                   data-testid="loan-default-chosen"
                 >
-                  Chosen: {formatCBills(valueOf(choice))}
+                  Chosen: {formatCBills(valueOf(choice))} of{' '}
+                  {formatCBills(collateral)}
                 </p>
                 <Button size="sm" onClick={chooseAll}>
                   Choose All
