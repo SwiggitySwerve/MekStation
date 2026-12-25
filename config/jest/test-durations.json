@@ -373,6 +373,7 @@
   "packages/server/src/__tests__/api/campaigns/campaignLifecycleGate.test.ts": 3680,
   "packages/server/src/__tests__/api/campaigns/campaignLifecycleGateRace.test.ts": 1200,
   "packages/server/src/__tests__/api/campaigns/campaignLifecycleGateRoutes.test.ts": 4460,
+  "packages/server/src/__tests__/api/campaigns/campaignPutDayAdvance.test.ts": 2500,
   "packages/server/src/__tests__/api/campaigns/campaignPutGenesisRoute.test.ts": 1060,
   "packages/server/src/__tests__/api/campaigns/campaignPutLiveHost.test.ts": 2210,
   "packages/server/src/__tests__/api/campaigns/campaignPutNewRules.test.ts": 1990,

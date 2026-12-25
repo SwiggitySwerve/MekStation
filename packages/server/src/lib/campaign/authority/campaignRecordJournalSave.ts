@@ -38,7 +38,7 @@ import {
   readCampaignJournalState,
   withJournalHouseRules,
 } from './campaignRecordJournalState';
-import { campaignSnapshotCommand } from './campaignSourceGenesis';
+import { campaignSnapshotCommand, dayBetween } from './campaignSourceGenesis';
 import {
   commitNewCampaignRules,
   isUnestablishedCampaign,
@@ -114,6 +114,33 @@ function newBattles(
 }
 
 /**
+ * The day a co-op save moves the log to, told after the save's snapshot: a
+ * guest who gets the snapshot has the date and the day's work with one event,
+ * and a guest who may not see the whole campaign still learns the date.
+ */
+function dayAdvancedEvents(
+  record: SerializedCampaign,
+  before: ICampaignAuthoritativeState,
+  sequence: number,
+  ts: string,
+): readonly ICampaignEvent[] {
+  const { campaignStartDate, coopSession, currentDate } = record.body;
+  const newDay = dayBetween(campaignStartDate, currentDate);
+  if (!coopSession || newDay <= before.day) return [];
+  return [
+    freezeCampaignEvent({
+      sequence,
+      campaignId: record.campaignId,
+      ts,
+      authorPlayerId: 'system',
+      type: 'CampaignDayAdvanced',
+      scope: 'campaign',
+      payload: { newDay },
+    }),
+  ];
+}
+
+/**
  * Save `envelope` at `baseVersion` and append its snapshot in one immediate
  * transaction the journal writer owns. The snapshot is the planned record's
  * projection with the journal's current pilots, contracts and salvage pool.
@@ -122,7 +149,8 @@ function newBattles(
  * sequence; a genesis at sequence 0, and a committed genesis also writes
  * the journal-native marker on the same handle. A co-op record that counts
  * new battles appends what they bring and their results ahead of the
- * snapshot, and their receipts are written with it. A genesis refused by the
+ * snapshot, and their receipts are written with it; one that moves the date
+ * appends its day after it. A genesis refused by the
  * revision or command-identity guard keeps the row and writes no marker
  * (what such a create did before); any other append that does not commit
  * throws, and a throw rolls back the row, the append and the marker.
@@ -204,8 +232,6 @@ export async function saveCampaignRecordThroughJournal(
       const record = pin
         ? withNewCampaignRules(plan.record)
         : withJournalHouseRules(plan.record, journalState);
-      // Results go first: the log stamps the state's digest on the batch's
-      // last event, and a reader accepts a snapshot only with its digest.
       const next = genesis ? 0 : campaignRootRevision(db, campaignId);
       const battles =
         genesis || input.goingBack
@@ -227,12 +253,21 @@ export async function saveCampaignRecordThroughJournal(
       if (snapshot.kind !== 'ready') {
         return { kind: 'refused', result: snapshot };
       }
+      const day =
+        genesis || input.goingBack
+          ? []
+          : dayAdvancedEvents(
+              record,
+              latest,
+              next + results.length + snapshot.events.length,
+              input.occurredAt,
+            );
       return {
         kind: 'ready',
         context: { record, pin, battles },
         raw: toJournalBatch({
           ...snapshot,
-          events: [...results, ...snapshot.events],
+          events: [...results, ...snapshot.events, ...day],
         }),
       };
     },

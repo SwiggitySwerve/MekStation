@@ -2327,6 +2327,7 @@
   "packages/server/src/__tests__/api/campaigns/campaignLifecycleGate.test.ts",
   "packages/server/src/__tests__/api/campaigns/campaignLifecycleGateRace.test.ts",
   "packages/server/src/__tests__/api/campaigns/campaignLifecycleGateRoutes.test.ts",
+  "packages/server/src/__tests__/api/campaigns/campaignPutDayAdvance.test.ts",
   "packages/server/src/__tests__/api/campaigns/campaignPutGenesisRoute.test.ts",
   "packages/server/src/__tests__/api/campaigns/campaignPutLiveHost.test.ts",
   "packages/server/src/__tests__/api/campaigns/campaignPutMoney.test.ts",

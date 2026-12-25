@@ -41,6 +41,7 @@ import {
   createJournalNative,
   disjointCampaign,
   envelopeOf,
+  eventTypes,
   mintIdentity,
   replayed,
   useTempCampaignDatabase,
@@ -109,7 +110,15 @@ function record(): SerializedCampaign {
 /** The host's save of `base` with these battles counted. */
 function countingPut(
   battles: readonly ICombatOutcome[],
-  { base = record(), kept = battles } = {},
+  {
+    base = record(),
+    kept = battles,
+    day,
+  }: {
+    base?: SerializedCampaign;
+    kept?: readonly ICombatOutcome[];
+    day?: string;
+  } = {},
 ): ReturnType<typeof callId> {
   const { body } = base;
   return callId(
@@ -121,6 +130,7 @@ function countingPut(
         version: base.version + 1,
         body: {
           ...body,
+          currentDate: day ?? body.currentDate,
           coopSession: createHostCoopSession('ABC234', SESSION),
           pendingBattleOutcomes: [],
           processedBattleIds: [
@@ -227,6 +237,25 @@ describe('a campaign with a shared log', () => {
 
     expect(await loggedPool()).toBe(WRECK);
     expect(record().body.finances.balance).toBe(after.body.finances.balance);
+  });
+
+  it('takes a battle counted by the day the host ran without a connection', async () => {
+    const day = new Date(record().body.currentDate);
+    day.setUTCDate(day.getUTCDate() + 1);
+
+    const save = await countingPut([wonBattle('m-1')], {
+      day: day.toISOString(),
+    });
+
+    expect(save.status).toBe(200);
+    expect(await loggedPool()).toBe(WRECK);
+    expect(eventTypes(ID).slice(-5)).toEqual([
+      'SalvageAllocated',
+      'RosterUnitChanged',
+      'BattleResultRecorded',
+      'CampaignSnapshotPublished',
+      'CampaignDayAdvanced',
+    ]);
   });
 
   it('adds up two battles in one save', async () => {

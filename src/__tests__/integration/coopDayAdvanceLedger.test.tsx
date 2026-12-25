@@ -263,37 +263,17 @@ describe('successful co-op host day advance and full-save financial checkpoint',
         ...campaign,
         coopSession: createGuestCoopSession(MATCH_ID, ROOM_CODE),
       };
+      const guestSaw: { day: string; balance: number }[] = [];
       const delivered: ICampaignEvent[] = [];
       const applied: boolean[] = [];
       let folding: Promise<void> = Promise.resolve();
       const handlers = new Set<CampaignSyncFrameHandler>();
-      const errors = new Set<(error: unknown) => void>();
-      const pending: Array<Promise<void>> = [];
       const transport: ICampaignSyncTransport = {
         campaignId: id,
         matchId: MATCH_ID,
         playerId: bearer.playerId,
         role: 'host',
-        sendHostIntent: (intent) => {
-          pending.push(
-            entry.host
-              .applyHostIntent(intent)
-              .then((result) => {
-                if (!result.ok) throw new Error(result.reason);
-                handlers.forEach((handler) =>
-                  handler({
-                    kind: 'IntentAck',
-                    matchId: MATCH_ID,
-                    ts: new Date().toISOString(),
-                    intentId: intent.intentId,
-                  }),
-                );
-              })
-              .catch((error: unknown) => {
-                errors.forEach((handler) => handler(error));
-              }),
-          );
-        },
+        sendHostIntent: jest.fn(),
         sendProposal: jest.fn(),
         sendDecision: jest.fn(),
         sendParticipation: jest.fn(),
@@ -301,10 +281,7 @@ describe('successful co-op host day advance and full-save financial checkpoint',
           handlers.add(handler);
           return () => handlers.delete(handler);
         },
-        onError: (handler) => {
-          errors.add(handler);
-          return () => errors.delete(handler);
-        },
+        onError: () => () => undefined,
         close: jest.fn(),
         lastSeq: () => fold.current.lastSequence,
       };
@@ -345,13 +322,16 @@ describe('successful co-op host day advance and full-save financial checkpoint',
             next?.state,
           );
           if (projected) guest = projected;
+          guestSaw.push({
+            day: guest.currentDate.toISOString(),
+            balance: guest.finances.balance.amount,
+          });
         }, 'guest'),
       );
       // The queue is a synthetic compatibility seam, restored before the real
       // action captures its pre-day campaign. No mission is played here.
       store.setState({ campaign });
       const report = await store.getState().advanceDay();
-      await Promise.all(pending);
       await waitFor(() => expect(applied).toHaveLength(delivered.length));
       expect(report?.campaign.finances.balance.amount).toBe(expected);
       expect(entry.host.getState().balance).toBe(expected);
@@ -368,9 +348,12 @@ describe('successful co-op host day advance and full-save financial checkpoint',
       ).toEqual([transactionAmount]);
       expect(eventTypes(id)).toEqual([
         'CampaignSnapshotPublished',
-        'CampaignDayAdvanced',
         'CampaignSnapshotPublished',
+        'CampaignDayAdvanced',
       ]);
+      // The guest never held the new date with the old money.
+      const whole = { day: '3025-07-09T00:00:00.000Z', balance: expected };
+      expect(guestSaw).toEqual([whole, whole]);
       expect(applied.every(Boolean)).toBe(true);
 
       const spend = await entry.host.applyHostIntent(
