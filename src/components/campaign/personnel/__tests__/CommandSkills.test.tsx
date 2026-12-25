@@ -151,26 +151,32 @@ it('spends roster experience for staff, at the campaign’s XP price', async () 
   expect(raise('Raise Leadership to 2 (10 XP)')).toBeDisabled();
 });
 
-it('raises Strategy apart from Leadership, by its own record request', async () => {
-  const world = await openWorld();
-  getPilotRepository().addXp(world.pilotId, 100);
-  await act(async () => {
-    const loading = usePilotStore.getState().loadPilots();
-    await drain(world.held);
-    await loading;
-  });
-  const before = serverPilot(world.pilotId)!.career!.xp;
-  render(<CommandSkills pilotId={world.pilotId} />);
+it.each([
+  ['strategy', 'Strategy'],
+  ['tactics', 'Tactics'],
+] as const)(
+  'raises %s apart from Leadership, by its own record request',
+  async (skill, name) => {
+    const world = await openWorld();
+    getPilotRepository().addXp(world.pilotId, 100);
+    await act(async () => {
+      const loading = usePilotStore.getState().loadPilots();
+      await drain(world.held);
+      await loading;
+    });
+    const before = serverPilot(world.pilotId)!.career!.xp;
+    render(<CommandSkills pilotId={world.pilotId} />);
 
-  fireEvent.click(raise('Raise Strategy to 1 (30 XP)'));
-  await act(() => drain(world.held));
+    fireEvent.click(raise(`Raise ${name} to 1 (30 XP)`));
+    await act(() => drain(world.held));
 
-  expect(screen.getByTestId('strategy-level')).toHaveTextContent('1');
-  expect(level()).toHaveTextContent('0');
-  expect(rosterEntry(world.pilotId)).toMatchObject({ strategy: 1 });
-  expect(rosterEntry(world.pilotId).leadership).toBeUndefined();
-  expect(serverPilot(world.pilotId)!.career!.xp).toBe(before - 30);
-});
+    expect(screen.getByTestId(`${skill}-level`)).toHaveTextContent('1');
+    expect(level()).toHaveTextContent('0');
+    expect(rosterEntry(world.pilotId)).toMatchObject({ [skill]: 1 });
+    expect(rosterEntry(world.pilotId).leadership).toBeUndefined();
+    expect(serverPilot(world.pilotId)!.career!.xp).toBe(before - 30);
+  },
+);
 
 it('stops at level 10', async () => {
   await openWorld();
