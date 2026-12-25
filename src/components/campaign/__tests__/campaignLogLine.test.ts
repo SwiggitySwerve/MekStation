@@ -265,6 +265,16 @@ describe('campaignLogLine', () => {
       'battle',
       '<battle>"Victory, 2 pilots": <defeat>2 pilots, 1 unit',
     ],
+    [
+      'Battle recorded for "Hired Guns": victory, 2 pilots earned experience, contract paid 9 C-bills',
+      'battle',
+      '<battle>"Hired Guns": <victory>2 pilots<experience><moneyIn>9 C-bills',
+    ],
+    [
+      'Battle corrected and recorded again for "Hired Guns": draw, 1 pilot earned experience',
+      'battle',
+      '<battle corrected>"Hired Guns": <draw>1 pilot<experience>',
+    ],
     ['Launched mission Sold Out', 'mission', '<mission launched>Sold Out'],
     [
       'Salvage divided: 2 for the company, 1 for the employer',
@@ -329,7 +339,7 @@ describe('campaignLogLine', () => {
     [
       'Everyone earned 2 experience from the contract Sold.',
       'experience',
-      'Everyone earned 2<experience> from the contract Sold.',
+      'Everyone earned 2<experience XP> from the contract Sold.',
     ],
     [
       'Rex Rent is now a veteran and gained Sniper.',
@@ -341,6 +351,16 @@ describe('campaignLogLine', () => {
       "First month's rent: 2 × Kitchen",
       'rent',
       '<rent first month ·>2 × Kitchen',
+    ],
+    [
+      "First week's rent: 2 repair bays",
+      'rent',
+      '<rent first week ·>2 repair bays',
+    ],
+    [
+      'The rental of 2 repair bays has ended.',
+      'rent',
+      'The rental of 2 repair bays has ended.',
     ],
     [
       'Profit shares (30%): Final payment for contract Sold',
@@ -403,7 +423,81 @@ describe('campaignLogLine', () => {
       'byHand',
       'A unit was<byHand corrected> by the GM',
     ],
+    [
+      'Repair of Rex Rent - Armor - Left Arm cancelled by the GM.',
+      'repair',
+      '<repair>Rex Rent - Armor - Left Arm<cancelled cancelled> by the GM',
+    ],
+    [
+      'Repair of Rex Rent - Armor - Left Arm added by the GM.',
+      'repair',
+      '<repair>Rex Rent - Armor - Left Arm added by the GM',
+    ],
+    [
+      'Rex Rent corrected by the GM: set ready; Head Armor 9 to 0.',
+      'byHand',
+      'Rex Rent<byHand corrected by the GM:><passed ready>; Head Armor 9 to 0.',
+    ],
     ['GM reversal of: Sold Rent', 'undone', '<undone>Sold Rent'],
+    // What the days of a Solo order bring.
+    [
+      'Maintenance raised the quality of Sold from C from C to B.',
+      'maintenance',
+      '<maintenance>Sold from C<better quality>C →B',
+    ],
+    [
+      'Maintenance lowered the quality of Atlas AS7-D from D to E.',
+      'maintenance',
+      '<maintenance>Atlas AS7-D<worse quality>D →E',
+    ],
+    [
+      'Maintenance check of Atlas: rolled 9, needed 7 (tech +0). Passed; quality rose from C to B.',
+      'maintenance',
+      '<maintenance>Atlas<roll>9<target>7 (tech +0)<passed>quality<better>C →B',
+    ],
+    [
+      'No technician had time to maintain Atlas AS7-D.',
+      'maintenance',
+      '<maintenance>Atlas AS7-D<failed no technician time>',
+    ],
+    [
+      'A bad maintenance check damaged Atlas: 2 armor.',
+      'damaged',
+      '<damaged bad maintenance ·>Atlas: 2 armor.',
+    ],
+    [
+      'Rex Rent returned to active duty.',
+      'healed',
+      'Rex Rent<healed back on duty>',
+    ],
+    ['Rex Rent healed 2 injuries.', 'healed', 'Rex Rent<healed>2 injuries.'],
+    [
+      'Rex Rent earned 5 XP treating the wounded.',
+      'experience',
+      'Rex Rent 5<experience XP as doctor>',
+    ],
+    [
+      'Rex Rent treated the wounded.',
+      'medical',
+      'Rex Rent<medical treated the wounded>',
+    ],
+    [
+      'Rex Rent has 5 days of rest left.',
+      'wounded',
+      'Rex Rent<wounded>5 days of rest left.',
+    ],
+    ['Rex Rent came home from captivity.', 'rescued', 'Rex Rent<rescued home>'],
+    [
+      'Rex Rent has retired. Paid 9 C-bills on leaving.',
+      'left',
+      'Rex Rent<left retired><moneyOut>9 C-bills on leaving',
+    ],
+    [
+      'The checks during these days found nothing to report.',
+      'passed',
+      '<passed Nothing to report>',
+    ],
+    ['Rest for 11 days · 11 days', 'date', 'Rest · 11 days'],
   ] as const)('%s', (message, kind, shown) => {
     const line = campaignLogLine('technical', message);
     expect(line.kind).toBe(kind);

@@ -31,6 +31,7 @@ import { fetchCanonicalCatalogSnapshot } from '@/lib/campaign/readiness/canonica
 import { selectedRosterUnitsForLaunch } from '@/lib/campaign/readiness/missionReadinessProjection';
 import { buildEncounterDetailHref } from '@/lib/encounters/encounterRouteIdentity';
 import { syncCampaignPilotRecords } from '@/stores/campaign/campaignPilotRecords';
+import { withRoomAdvice } from '@/stores/campaign/campaignStorageFull';
 import {
   recordCoopMissionOutcome,
   recordFinishedCoopMissions,
@@ -66,6 +67,8 @@ export interface ILaunchMissionInput {
   readonly matchId: string | null;
   /** Co-op: the ground the host chose; absent, the weather's. */
   readonly ground?: MissionGround | null;
+  /** Co-op: what the battle hides, a value of the Hidden Information options. */
+  readonly hidden?: string;
   /** Every player who brings a force, when all players have picked. */
   readonly contributions?: readonly ICoopForceContribution[];
   readonly localChoice: CoopParticipationChoice;
@@ -160,7 +163,7 @@ function surfacePageLaunchFailure(
     );
     return;
   }
-  setLaunchError(failure.message);
+  setLaunchError(withRoomAdvice(failure.message));
 }
 
 /** A battle reads skills from the pilot records, so recruits must be there. */

@@ -2,9 +2,9 @@
  * Active probes look for hidden mines at the end of the movement phase
  * (MegaMek 48fcb2f64 ServerHelper.java:228-306, TWPhaseEndManager.java:149),
  * and with the advanced probe rule from every hex as the unit enters it.
- * One owner for the player's battle, a hosted match and the simulator. Not
- * represented: a field that is found is known to both sides; the event does not
- * say who found it, since the other side may not see that unit.
+ * One owner for the player's battle, a hosted match and the simulator. Only the
+ * side that finds a field learns of it (TWGameManager.java:8643-8647,
+ * `hiddenMinefields.ts`).
  */
 import {
   GameEventType,
@@ -20,7 +20,7 @@ import { appendEvent } from '../gameSessionEvents';
 import { hexDistance, keyToCoord } from '../hexMath';
 import { roll2d6, type D6Roller } from '../hitLocation';
 import { getUnitOperability } from '../unitOperability';
-import { minesMetOnTheWay, revealRepresentedMinefield } from './mineState';
+import { minesMetOnTheWay } from './mineState';
 
 /** A field laid before the battle is found on 10 or more (Minefield.java:297). */
 const FOUND_ON = 10;
@@ -66,6 +66,7 @@ function searchFrom<Log extends ICombatLog>(
     for (const [key, minefield] of fields) {
       if (!minefield.hidden || minefield.revealed || minefield.detonated)
         continue;
+      if (minefield.detectedBySides?.includes(unit.side)) continue;
       const hex = keyToCoord(key);
       const distance = hexDistance(from, hex);
       if (distance < 1 || distance > range) continue;
@@ -79,9 +80,10 @@ function searchFrom<Log extends ICombatLog>(
           currentState.turn,
           currentState.phase,
           {
-            operation: 'set',
+            operation: 'detect',
             hex,
-            minefield: revealRepresentedMinefield(minefield),
+            minefield,
+            detectingSide: unit.side,
             reason: 'detection',
           },
         ),
@@ -105,8 +107,8 @@ export function searchFromHexEntered<Log extends ICombatLog>(
 }
 
 /**
- * Every working probe rolls 2d6 for each field in its reach that nobody has
- * seen; the hex it searches from is not in its reach. Dice are drawn only for
+ * Every working probe rolls 2d6 for each field in its reach that its side does
+ * not know of; the hex it searches from is not in its reach. Dice are drawn only for
  * such a field, so a battle without hidden mines rolls nothing.
  */
 export function searchForMines<Log extends ICombatLog>(

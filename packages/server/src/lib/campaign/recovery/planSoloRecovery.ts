@@ -57,9 +57,9 @@ import {
   soloDayStores,
 } from '@/lib/campaign/recovery/soloDayChecks';
 import {
-  recoverPilotOverTime,
   restDaysNeeded,
   restPilot,
+  restsToOffer,
   soloPilotOrders,
 } from '@/lib/campaign/recovery/soloPilotRecovery';
 import { soloWorkshopOrders } from '@/lib/campaign/recovery/soloWorkshop';
@@ -148,12 +148,8 @@ function restOrders(
     })
   )
     days.add(1).add(7);
-  for (const pilot of roster.pilots) {
-    if (recoverPilotOverTime(pilot, 1) === pilot) continue;
-    days.add(1);
-    if (isRosterPilotRecovering(pilot))
-      days.add(restDaysNeeded(pilot, campaign));
-  }
+  for (const pilot of roster.pilots)
+    for (const count of restsToOffer(pilot, campaign, roster)) days.add(count);
   const untired = daysToLessFatigue(campaign, roster, vault);
   if (untired) days.add(untired);
   return [...days]
@@ -398,6 +394,7 @@ function projectOrder(
         (outcome) => isWithinOutcomeRetention(outcome, date),
       ),
       ...(paid.loans && { loans: paid.loans }),
+      ...(campaign.rentedBays && { rentedBays: paid.rentedBays }),
       finances: serializeFinances({
         ...paid.finances,
         ...recordTransaction(paid.finances, {

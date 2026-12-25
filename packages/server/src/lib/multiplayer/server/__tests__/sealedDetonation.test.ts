@@ -8,6 +8,7 @@ import type { IGameEvent, UnitOrder } from '@/types/gameplay';
 import '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
 import { resetCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { GameEventType, GamePhase } from '@/types/gameplay';
+import { livingTroopers } from '@/utils/gameplay/infantry/smallUnitLocations';
 
 import { CrewBattle, refusals } from './coopUnitControl.test-helpers';
 import { publicCatalogFetch } from './publicCatalogFetch.test-helpers';
@@ -41,9 +42,12 @@ const ordersOn = (playerId: string) =>
     .map(({ payload }) => (payload as { order: UnitOrder }).order);
 
 /** The squad acts first or last in the weapon phase. */
-it.each(['first', 'last'])(
-  'keeps the detonation of the unit that acts %s for the reveal',
-  async (place) => {
+it.each([
+  ['first', undefined],
+  ['last', 2],
+] as const)(
+  'keeps the detonation of the unit that acts %s for the reveal (troopers: %s)',
+  async (place, troopers) => {
     resetCanonicalUnitService();
     global.fetch = publicCatalogFetch();
     battle = await CrewBattle.open({
@@ -76,11 +80,14 @@ it.each(['first', 'last'])(
             kind: 'UnitOrder',
             unitId: actor,
             order: 'detonate',
+            ...(troopers && { troopers }),
           }),
         ),
       ).toEqual([]);
     await order();
     expect(ordersOn(by)).toEqual(['detonate']);
+    const alive = () => livingTroopers(battle.state.units[actor].structure);
+    const before = alive();
     if (place === 'first') {
       expect(ordersOn(other)).toEqual([]);
       await battle.drop(other);
@@ -98,7 +105,8 @@ it.each(['first', 'last'])(
     expect(battle.state.units[actor].destroyed).toBe(false);
     expect(ordersOn(other)).toEqual(['detonate']);
     await battle.nextPhase('host');
-    expect(battle.state.units[actor].destroyed).toBe(true);
+    expect(alive()).toBe(troopers ? before - troopers : 0);
+    expect(battle.state.units[actor].destroyed).toBe(!troopers);
     expect(ordersOn(other)).toEqual(['detonate']);
   },
 );

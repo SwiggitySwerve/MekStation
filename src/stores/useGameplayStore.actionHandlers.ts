@@ -13,12 +13,13 @@ import {
   GameSide,
   IGameSession,
   IGameplayUIState,
+  type IHexCoordinate,
   MovementType,
   type IAttackIntentState,
   type MovementEnhancementActivationKind,
   type UnitOrder,
 } from '@/types/gameplay';
-import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
 import { chooseC3Network } from '@/utils/gameplay/c3Network/order';
 import { defaultD6Roller } from '@/utils/gameplay/diceTypes';
 import { ejectionEvents } from '@/utils/gameplay/ejection';
@@ -72,7 +73,9 @@ export interface IGameplayActionPayload {
   readonly weaponId?: string;
   readonly on?: boolean;
   readonly order?: UnitOrder;
+  readonly troopers?: number;
   readonly peerId?: string | null;
+  readonly hex?: IHexCoordinate | null;
 }
 
 interface GameplayActionContext {
@@ -120,6 +123,7 @@ const GAMEPLAY_ACTION_HANDLERS: Readonly<
   'switch-equipment': handleSwitchEquipmentAction,
   'unit-order': handleUnitOrderAction,
   'choose-c3-network': handleChooseC3Network,
+  'choose-arrival-hex': handleChooseArrivalHex,
   'request-spot': handleRequestSpotAction,
   'begin-round': handleBeginRoundAction,
   'choose-order': handleTurnChoice,
@@ -345,21 +349,31 @@ function handleChooseC3Network(context: GameplayActionContext): void {
   setSessionFromInteractive(context);
 }
 
+function handleChooseArrivalHex(context: GameplayActionContext): void {
+  const { interactiveSession: host, payload } = context;
+  if (!host || !payload?.unitId || payload.hex === undefined) return;
+  host.chooseArrivalHex(payload.unitId, payload.hex);
+  setSessionFromInteractive(context);
+}
+
 function handleUnitOrderAction(context: GameplayActionContext): void {
   const { session, interactiveSession: host, payload } = context;
   const unitId = getActivePhaseUnitId(session);
-  const order = payload?.order;
-  if (!unitId || !order || !mayGiveUnitOrder(session, unitId, order)) return;
+  const { order, troopers } = payload ?? {};
+  if (!unitId || !order || !mayGiveUnitOrder(session, unitId, order, troopers))
+    return;
   if (!host) {
     // A flying shutdown rolls for its forced landing, so it needs dice.
     const dice = {
       d6Roller: defaultD6Roller,
       grid: createRecoveredGridFromSession(session),
     };
-    context.set({ session: giveUnitOrder(session, unitId, order, dice) });
+    context.set({
+      session: giveUnitOrder(session, unitId, order, dice, troopers),
+    });
     return;
   }
-  host.giveUnitOrder(unitId, order);
+  host.giveUnitOrder(unitId, order, troopers);
   setSessionFromInteractive(context);
   if (getActivePhaseUnitId(host.getSession()) === unitId) return;
   // The order ended the unit's activation.

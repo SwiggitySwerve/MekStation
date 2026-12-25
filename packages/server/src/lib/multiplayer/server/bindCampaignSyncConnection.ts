@@ -1,7 +1,11 @@
 import type { ICampaignGrantLiveSource } from '@/lib/campaign/delivery/campaignGrantChannelSession';
 import type { ICampaignGrantSigner } from '@/lib/campaign/grants/ICampaignGrantStore';
 import type { CampaignArtifactUseReader } from '@/lib/interventions/GmCampaignArtifactUseDurable';
-import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
+import type {
+  CampaignHostCommand,
+  CampaignIntentResult,
+  ICampaignEvent,
+} from '@/types/campaign/CampaignSync';
 import type {
   ICampaignClientMessage,
   IServerMessage,
@@ -893,13 +897,12 @@ async function handleCampaignHostIntent({
     return;
   }
 
-  const result = await entry.host.applyHostIntent(envelope.intent);
+  const result = await commitCampaignHostIntent(
+    entry,
+    envelope.intent,
+    membership,
+  );
   if (result.ok) {
-    // This command's committed batch is already in hand. Apply its durable
-    // revocation synchronously rather than rescanning the journal, so the
-    // normal path completes the audit event, seat revoke, and retained-set
-    // removal as one logical command operation.
-    applyCommittedParticipantRemovals(entry, result.events, membership);
     // The sender's own answer, for a fresh commit and for a replay of one
     // alike: the broadcast event names no intent, and a replay has none.
     send(socket, {
@@ -936,6 +939,23 @@ async function handleCampaignHostIntent({
           ),
     );
   }
+}
+
+/**
+ * Commits a command as the host and applies the player removals in it: its
+ * committed batch is already in hand, so the audit event, seat revoke and
+ * retained-set removal complete as one operation without rescanning the
+ * journal.
+ */
+export async function commitCampaignHostIntent(
+  entry: ICampaignHostRegistryEntry,
+  intent: CampaignHostCommand,
+  membership?: ICampaignSessionMembershipPort | null,
+): Promise<CampaignIntentResult> {
+  const result = await entry.host.applyHostIntent(intent);
+  if (result.ok)
+    applyCommittedParticipantRemovals(entry, result.events, membership);
+  return result;
 }
 
 /**
@@ -982,6 +1002,15 @@ function applyCommittedParticipantRemovals(
       participantId: event.payload.participantId,
       revokedAt: event.ts,
     });
+    // Still seated: they were invited again after this removal.
+    if (
+      membership?.isActive(
+        entry.campaignId,
+        entry.matchId,
+        event.payload.participantId,
+      )
+    )
+      continue;
     entry.syncSession.applyCommittedParticipantRemoval(event);
     // Once per removal: a later healing pass revokes nothing.
     if (revokedNow) {

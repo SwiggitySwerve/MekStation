@@ -7,7 +7,12 @@ import '@testing-library/jest-dom';
 import { render, screen } from '@testing-library/react';
 import React from 'react';
 
-import { GameEventType, GameSide, type IGameEvent } from '@/types/gameplay';
+import {
+  GameEventType,
+  GameSide,
+  type IGameEvent,
+  type IInitiativeRolledPayload,
+} from '@/types/gameplay';
 
 import { replayLog } from '../battleLog/replayLogRows';
 import { formatEvent } from '../EventLogDisplay.formatters';
@@ -73,6 +78,17 @@ describe('free-for-all side looks', () => {
     expect(
       formatEvent(ROLLED, {}, {}, { order: [GameSide.Third, ...TWO] }).text,
     ).toBe('Initiative · Charlie 4 · Alpha 6 · Bravo 9. Bravo wins.');
+  });
+
+  it('reads the bare roll of a side that hides its modifier', () => {
+    const { sideRolls } = ROLLED.payload as IInitiativeRolledPayload;
+    const hidden = event(1, GameEventType.InitiativeRolled, {
+      ...ROLLED.payload,
+      sideRolls: sideRolls!.map(({ side, rolls }) => ({ side, rolls })),
+    });
+    expect(replayLog([hidden, ORDERED])[0]!.rows[0]!.text).toBe(
+      'Initiative · Charlie 4 · Alpha 6 · Bravo 8',
+    );
   });
 
   it('shows one morale row per side, steady where none is recorded', () => {

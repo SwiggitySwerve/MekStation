@@ -6,6 +6,7 @@
 
 import type { ICampaignSyncTransport } from '@/lib/campaign/coop/campaignSyncTransport';
 import type { IPendingProposal } from '@/lib/multiplayer/server/CampaignGmArbiter';
+import type { ICampaign } from '@/types/campaign/Campaign';
 import type {
   ICampaignAuthoritativeState,
   ICampaignEvent,
@@ -16,6 +17,7 @@ import type {
 } from '@/types/campaign/CoopCampaign';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
+import { campaignDaysBetween } from '@/lib/campaign/campaignCalendar';
 import {
   getActiveCampaignSyncTransport,
   subscribeActiveCampaignSyncTransport,
@@ -78,6 +80,29 @@ export function savedRowBehindBaseline(event: ICampaignEvent): boolean {
   );
 }
 
+/**
+ * Whether a committed event tells the host's page nothing it does not show: it
+ * changes nothing of the shared state, or it is a day the page is on already.
+ * The host's own day is on the page before its save is sent, and the event of
+ * it follows the save. Projecting it would mark the saved campaign as changed,
+ * and put the shared state from before the day over it where the campaign has
+ * no shared log that sends the new one ahead.
+ */
+export function tellsHostNothingNew(
+  event: ICampaignEvent,
+  before: ICampaignAuthoritativeState | null,
+  after: ICampaignAuthoritativeState | null,
+  campaign: ICampaign | null,
+): boolean {
+  if (after === before) return true;
+  if (event.type !== 'CampaignDayAdvanced' || !campaign?.campaignStartDate)
+    return false;
+  const { campaignStartDate, currentDate } = campaign;
+  return (
+    campaignDaysBetween(campaignStartDate, currentDate) >= event.payload.newDay
+  );
+}
+
 /** Replaces any pending entry for the same proposal with `entry`. */
 export function upsertPendingProposal(
   current: readonly IPendingProposal[],
@@ -101,26 +126,29 @@ export function removePendingProposal(
 
 /** What the guest panel shows about its mirror. */
 export function guestMirrorSummaryOf(input: {
+  /** The host removed this player or withdrew their access. */
+  readonly accessEnded: boolean;
   readonly mirrorCampaign: ICampaignAuthoritativeState | null;
   /** This window's own connection is being restored. */
   readonly reconnecting: boolean;
   /** The server said the game master is not connected. */
   readonly gmAway: boolean;
-  readonly mirrorLastSequence: number;
   readonly hasToken: boolean;
 }): NonNullable<CampaignCoopRouteSurfaceProps['guestMirrorSummary']> {
   const { mirrorCampaign, hasToken } = input;
   return {
     // Without a connection of its own the guest cannot know about the GM.
-    status: input.reconnecting
-      ? 'reconnecting'
-      : input.gmAway
-        ? 'paused'
-        : mirrorCampaign
-          ? 'synced'
-          : hasToken
-            ? 'connecting'
-            : 'missing-token',
+    status: input.accessEnded
+      ? 'access-ended'
+      : input.reconnecting
+        ? 'reconnecting'
+        : input.gmAway
+          ? 'paused'
+          : mirrorCampaign
+            ? 'synced'
+            : hasToken
+              ? 'connecting'
+              : 'missing-token',
     balance: mirrorCampaign?.balance,
     salvagePool: mirrorCampaign?.salvagePool,
     // Every unit of the company, destroyed ones included.
@@ -130,8 +158,6 @@ export function guestMirrorSummaryOf(input: {
     destroyedUnitCount: Object.values(mirrorCampaign?.rosterUnits ?? {}).filter(
       (unit) => unit.status === 'destroyed',
     ).length,
-    pilotCount: mirrorCampaign ? Object.keys(mirrorCampaign.pilots).length : 0,
-    lastSequence: input.mirrorLastSequence,
   };
 }
 

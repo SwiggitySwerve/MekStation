@@ -11,7 +11,7 @@ import { shouldClearRotaryJams } from '@/simulation/ai/AIUnitOrders';
 import { GameEventType } from '@/types/gameplay/GameSessionInterfaces';
 import { MovementType } from '@/types/gameplay/HexGridInterfaces';
 import { flyAircraft } from '@/utils/gameplay/aerospace/flightAction';
-import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
 import { diceRollerFromD6 } from '@/utils/gameplay/diceTypes';
 import { createGoProneMovementDeclaredEvent } from '@/utils/gameplay/gameEvents';
 import {
@@ -72,6 +72,7 @@ function executeProneAIMovement(
   // After a fall the MP left may only pay for a turn, which the computer
   // does not give: it ends the move.
   if (
+    moveEvent?.payload.staysDown ||
     !canAttemptAIStandUp(session, unitId, unit, capability) ||
     (unit.movingOnAfterFall && !mayStandAfterFall(unit, capability))
   ) {
@@ -296,12 +297,15 @@ export function executeAuthoritativeAIMovement(
 ): IGameSession {
   const { grid, unitId, unit, capability } = input;
   if (isInFlight(unit)) {
+    const d6Roller = input.d6Roller ?? missingDiceRoller;
     const orders = chooseAIFlight(input.session, unitId, grid);
-    const flown = orders && flyAircraft(input.session, unitId, orders, grid);
+    const flown =
+      orders && flyAircraft(input.session, unitId, orders, grid, d6Roller);
     return lockMovementOrFlyOn(
       flown?.ok ? flown.log : input.session,
       unitId,
       grid,
+      d6Roller,
     );
   }
   if (shouldClearRotaryJams(unit, input.weaponsByUnit.get(unitId) ?? [])) {
@@ -311,7 +315,7 @@ export function executeAuthoritativeAIMovement(
   }
   // After a fall, a mine or a sideslip it picks a move like any other, with
   // the MP it has left (MegaMek BotClient.java:883-886, Princess.java:4005).
-  // A prone unit stands up first, and goes on (MovePath.java:1688-1701).
+  // A prone unit that does not stay down stands up first, and goes on (MovePath.java:1688-1701).
   const moveEvent = chooseAIMovement(input);
   if (unit.movingOnAfterFall && !unit.prone && !moveEvent) {
     return lockMovement(input.session, unitId);

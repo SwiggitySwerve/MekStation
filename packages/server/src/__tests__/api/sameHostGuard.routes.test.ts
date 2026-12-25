@@ -82,6 +82,7 @@ const PINNED_ROUTE_URLS: readonly string[] = [
   '/api/chassis',
   '/api/e2e/fault',
   '/api/e2e/performance-probe',
+  '/api/e2e/release-match',
   '/api/e2e/token-ttl',
   '/api/e2e/vault-identity',
   '/api/encounters',
@@ -133,6 +134,7 @@ const PINNED_ROUTE_URLS: readonly string[] = [
   '/api/multiplayer/matches/[id]/spectate',
   '/api/pilots',
   '/api/pilots/[id]',
+  '/api/pilots/[id]/buy-edge',
   '/api/pilots/[id]/improve-gunnery',
   '/api/pilots/[id]/improve-piloting',
   '/api/pilots/[id]/learn-trade',
@@ -152,6 +154,8 @@ const PINNED_ROUTE_URLS: readonly string[] = [
   '/api/units/custom/[id]/versions',
   '/api/units/custom/[id]/versions/[version]',
   '/api/units/custom/combat-catalog',
+  // Reads only, for whoever may read the single export; the home door lists neither.
+  '/api/units/custom/export',
   '/api/units/custom/suggest-name',
   '/api/units/import',
   '/api/vault/contacts',
@@ -614,6 +618,8 @@ const ROUTE_CLASSES: ReadonlyArray<readonly [string, string, string]> = [
   ['multiplayer create', 'POST', '/api/multiplayer/matches'],
   ['match rewind', 'POST', '/api/matches/abc/rewind-commit'],
   ['e2e fault hook', 'POST', '/api/e2e/fault'],
+  ['single design export', 'GET', '/api/units/custom/abc/export'],
+  ['group design export', 'POST', '/api/units/custom/export'],
 ];
 
 const FORM = 'application/x-www-form-urlencoded';

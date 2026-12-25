@@ -4,10 +4,7 @@ import path from 'node:path';
 import type { IAdaptedUnit } from '@/engine/types';
 
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
-import {
-  readyCanonicalCatalog,
-  fetchCanonicalCatalogSnapshot,
-} from '@/lib/campaign/readiness/canonicalCatalogAdmission';
+import { fetchCustomCombatRefs } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
 import { getCalculationService } from '@/services/construction/CalculationService';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
@@ -23,7 +20,7 @@ import {
 
 jest.mock('@/lib/campaign/readiness/canonicalCatalogAdmission', () => ({
   ...jest.requireActual('@/lib/campaign/readiness/canonicalCatalogAdmission'),
-  fetchCanonicalCatalogSnapshot: jest.fn(),
+  fetchCustomCombatRefs: jest.fn(),
 }));
 jest.mock('../listCampaignSavedDesigns');
 jest.mock('@/engine/adapters/CompendiumAdapter', () => ({
@@ -49,7 +46,7 @@ jest.mock('@/utils/construction/bvAdapter', () => {
   };
 });
 
-const catalog = jest.mocked(fetchCanonicalCatalogSnapshot);
+const combatRefs = jest.mocked(fetchCustomCombatRefs);
 const list = jest.mocked(listCampaignSavedDesigns);
 const mockedAdaptUnit = jest.mocked(adaptUnit);
 const mockedGetEquipmentRegistry = jest.mocked(getEquipmentRegistry);
@@ -94,9 +91,7 @@ it('only returns references admitted by the server combat catalog', async () => 
       unitType: 'BattleMech',
     },
   ]);
-  catalog.mockResolvedValue(
-    readyCanonicalCatalog(['atlas-as7-d'], [eligible.id]),
-  );
+  combatRefs.mockResolvedValue(new Set([eligible.id]));
   expect(await listQuickGameSavedDesigns()).toEqual([eligible]);
 });
 
@@ -107,11 +102,8 @@ it('lists a saved vehicle and fighter under the reference that launches them', a
     { ...row, id: 'custom-fighter', unitType: 'Aerospace' },
     { ...row, id: 'custom-platoon', unitType: 'Infantry' },
   ]);
-  catalog.mockResolvedValue(
-    readyCanonicalCatalog(
-      ['atlas-as7-d'],
-      ['vehicles:custom-tank', 'aerospace:custom-fighter'],
-    ),
+  combatRefs.mockResolvedValue(
+    new Set(['vehicles:custom-tank', 'aerospace:custom-fighter']),
   );
   expect((await listQuickGameSavedDesigns()).map(({ id }) => id)).toEqual([
     'vehicles:custom-tank',
@@ -119,9 +111,9 @@ it('lists a saved vehicle and fighter under the reference that launches them', a
   ]);
 });
 
-it('refuses unavailable custom eligibility even when canonical catalog remains ready', async () => {
+it('fails when the server cannot say which designs may fight', async () => {
   list.mockResolvedValue([]);
-  catalog.mockResolvedValue(readyCanonicalCatalog(['atlas-as7-d']));
+  combatRefs.mockResolvedValue(undefined);
   await expect(listQuickGameSavedDesigns()).rejects.toThrow('unavailable');
 });
 

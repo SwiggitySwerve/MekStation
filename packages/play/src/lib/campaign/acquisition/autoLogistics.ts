@@ -39,10 +39,12 @@ import { partsNeeded, type IPartNeed } from '../repair/partsNeeded';
 import {
   supplyKindOf,
   supplyPrice,
+  forUnitOf,
   unitPartOrder,
 } from '../repair/supplyPrice';
 import { partOrderRefusal } from './orderableParts';
 import { partAvailability } from './partTechnology';
+import { asOrdered } from './searchPlaces';
 import {
   addRequest,
   createAcquisitionRequest,
@@ -234,20 +236,23 @@ function orderPrice(
   campaign: ICampaign,
   { partId, quantity }: IPartNeed,
   carriers: readonly string[],
-): { readonly price: number; readonly refusal?: string } {
+): {
+  readonly price: number;
+  readonly refusal?: string;
+  readonly unitTonnage?: number;
+} {
   const price = () => companyPartPrice(campaign, partId, quantity);
   const { refusal } = unitPartOrder(campaign, partId);
-  if (!refusal) return { price: price() };
-  const { unit, listed } = unitPartOrder(
-    {
-      ...campaign,
-      repairQueue: carriers.map((unitId) => asRepairOf(partId, unitId)),
-    },
-    partId,
-  );
+  if (!refusal) return { price: price(), ...forUnitOf(campaign, partId) };
+  const asRepairs = {
+    ...campaign,
+    repairQueue: carriers.map((unitId) => asRepairOf(partId, unitId)),
+  };
+  const { unit, listed } = unitPartOrder(asRepairs, partId);
   if (listed === undefined) return { price: price(), refusal };
   // No open repair needs it, so no employer pays a part of it.
   return {
+    ...forUnitOf(asRepairs, partId),
     price: supplyPrice(
       campaign.options,
       supplyKindOf(partId),
@@ -294,7 +299,7 @@ export const restockProcessor: IDayProcessor = {
           : [],
       );
       const priced = orderPrice({ ...campaign, shoppingList }, need, carriers);
-      const { price } = priced;
+      const { price, unitTonnage } = priced;
       const refusal =
         partOrderRefusal({ ...campaign, currentDate: date }, need.partId) ??
         priced.refusal ??
@@ -318,18 +323,23 @@ export const restockProcessor: IDayProcessor = {
         },
       );
       shoppingList = addRequest(shoppingList, {
-        ...createAcquisitionRequest({
-          // Named one by one: a need from a stock level holds more than these.
-          partId: need.partId,
-          partName: need.partName,
-          quantity: need.quantity,
-          isConsumable: need.isConsumable,
-          // An unknown part takes the rating the order form starts with.
-          availability:
-            partAvailability(campaign, need.partId, date.getUTCFullYear()) ??
-            DEFAULT_PART_AVAILABILITY,
-          ...(price > 0 ? { price } : {}),
-        }),
+        ...asOrdered(
+          campaign,
+          createAcquisitionRequest({
+            // Named one by one: a need from a stock level holds more than these.
+            partId: need.partId,
+            partName: need.partName,
+            quantity: need.quantity,
+            isConsumable: need.isConsumable,
+            // An unknown part takes the rating the order form starts with.
+            availability:
+              partAvailability(campaign, need.partId, date.getUTCFullYear()) ??
+              DEFAULT_PART_AVAILABILITY,
+            ...(price > 0 ? { price } : {}),
+            ...(unitTonnage !== undefined && { unitTonnage }),
+          }),
+          date,
+        ),
         id,
       });
       events.push({

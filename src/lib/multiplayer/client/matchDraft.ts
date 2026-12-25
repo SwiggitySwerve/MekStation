@@ -130,6 +130,29 @@ export function updateMatchDraft(patch: Partial<IMatchDraft>): void {
   listeners.forEach((listener) => listener());
 }
 
+/**
+ * Sets up one person against three computers. The units and the other settings
+ * stay, but information is open: hidden, everybody chooses in the lobby, which
+ * is made for guests.
+ */
+export function draftFreeForAll(): void {
+  const layout = 'ffa-4';
+  const { seats } = read();
+  updateMatchDraft({
+    layout,
+    hiddenInformation: undefined,
+    seats: {
+      ...seats,
+      ...Object.fromEntries(
+        defaultSeats(layout).map(({ slotId }, index) => [
+          slotId,
+          { ...seats[slotId], playedBy: index === 0 ? 'here' : 'computer' },
+        ]),
+      ),
+    },
+  });
+}
+
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);

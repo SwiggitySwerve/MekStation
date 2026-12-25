@@ -6,14 +6,66 @@
  * empty state".
  */
 
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
+import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
+
 import { SAMPLE_OFFERS } from '@/stores/campaign/__fixtures__/commandFixtures';
+import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
+import { createCampaign } from '@/types/campaign/Campaign';
 
 import { ContractMarketPanel } from '../ContractMarketPanel';
 
+// The designs come from the catalog, which this page test does not read.
+jest.mock('@/lib/campaign/readiness/airReadiness', () => ({
+  ...jest.requireActual<typeof import('@/lib/campaign/readiness/airReadiness')>(
+    '@/lib/campaign/readiness/airReadiness',
+  ),
+  readAirRefusals: () =>
+    Promise.resolve(new Map([['tank', 'Cannot fight in toxic air.']])),
+}));
+
 describe('ContractMarketPanel', () => {
+  it('names the planet and whom its air keeps home before the offer is accepted', async () => {
+    const unit = (unitId: string, unitName: string) =>
+      ({ unitId, unitName }) as IRosterUnitProjection;
+    const campaign = createCampaign('Gray Dawn', 'mercenary');
+    const market = (systemId: string) => (
+      <ContractMarketPanel
+        offers={[{ ...SAMPLE_OFFERS[0]!, systemId }]}
+        campaign={{ ...campaign, currentDate: new Date('3025-01-01') }}
+        onAccept={() => {}}
+        onDecline={() => {}}
+      />
+    );
+    useCampaignRosterStore.setState({
+      units: [unit('mech', 'Locust'), unit('tank', 'Manticore')],
+    });
+    const { rerender } = render(market('ankaa'));
+    expect(await screen.findByTestId('offer-air-warning')).toHaveTextContent(
+      '1 of your 2 units cannot fight on this planet: Manticore.',
+    );
+    expect(
+      screen.getByTestId(`offer-planet-${SAMPLE_OFFERS[0]!.id}`),
+    ).toHaveTextContent(
+      'On Ankaa: 0.7 G, Thin Air, Poisonous Toxic Air, Extreme Heat',
+    );
+
+    act(() =>
+      useCampaignRosterStore.setState({ units: [unit('tank', 'Manticore')] }),
+    );
+    expect(
+      await screen.findByText('None of your units can fight on this planet.'),
+    ).toBeInTheDocument();
+
+    rerender(market('terra'));
+    expect(screen.queryByTestId('offer-air-warning')).toBeNull();
+    expect(
+      screen.getByText('On Terra: Normal Gravity and Air'),
+    ).toBeInTheDocument();
+  });
+
   it('renders a card for every contract offer', () => {
     render(
       <ContractMarketPanel

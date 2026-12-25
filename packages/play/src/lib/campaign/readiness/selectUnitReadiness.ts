@@ -194,7 +194,7 @@ export function selectUnitReadiness({
       code: 'unit_record_missing',
       severity: 'blocker',
       subjectId: unit.unitId,
-      message: 'Unit is missing from the authoritative roster.',
+      message: "This unit is no longer in the campaign's roster.",
     });
   const blockingRepairTickets = repairTickets.filter(
     (ticket) => ticket.status === 'in-progress',
@@ -224,7 +224,7 @@ export function selectUnitReadiness({
       severity: 'warning',
       subjectId: unit.unitId,
       message: 'Unit is damaged; launch is allowed but carries risk.',
-      actionLabel: 'Review repair detail',
+      actionLabel: 'Review Repair Detail',
       actionHref: repairDetailHref(baseCampaignHref, unit.unitId),
     });
   }
@@ -253,7 +253,7 @@ export function selectUnitReadiness({
       // Direct imperative — the old "if pilot rules apply" hedge read as the
       // app being unsure of its own rules (re-audit DC-06).
       message: 'No pilot assigned. Assign one before launch.',
-      actionLabel: 'Assign pilot',
+      actionLabel: 'Assign Pilot',
       actionHref: pilotAssignmentHref(baseCampaignHref, unit.unitId),
     });
   }
@@ -299,7 +299,7 @@ export function selectUnitReadiness({
       message: `${repairTickets.length} repair ticket${
         repairTickets.length === 1 ? '' : 's'
       } remain queued for this unit.`,
-      actionLabel: 'Review repair detail',
+      actionLabel: 'Review Repair Detail',
       actionHref: repairDetailHref(baseCampaignHref, unit.unitId),
     });
   }

@@ -534,6 +534,7 @@ describe('under fog of war', () => {
     )!;
     const audience: IFogEventAudience = {
       audience: GameSide.Opponent,
+      sides: [GameSide.Player, GameSide.Opponent],
       seesHex: () => true,
       owns: (id) => id === 'target',
       sees: () => true,

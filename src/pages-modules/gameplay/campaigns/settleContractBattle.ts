@@ -10,7 +10,7 @@ import type { IContractBattle } from '@/types/campaign/ContractBattle';
 import { selectRepairBay } from '@/lib/campaign/bays/campaignBaySelectors';
 import { buildPreBattleLaunchLinkage } from '@/lib/campaign/encounter/preBattleLaunchLinkage';
 import {
-  harmfulAir,
+  harmfulBattleAir,
   readAirRefusals,
 } from '@/lib/campaign/readiness/airReadiness';
 import { readLaunchAssignedDesigns } from '@/lib/campaign/readiness/assignedDesignAdmission';
@@ -53,7 +53,7 @@ export async function readSettlementRoster(
     fetchCanonicalCatalogSnapshot(),
     readLaunchAssignedDesigns(campaign.id, assigned),
     readReadinessAuthority(campaign.id),
-    readAirRefusals(assigned, harmfulAir(battle)),
+    readAirRefusals(assigned, harmfulBattleAir(battle)),
   ]);
   return (selectedRosterUnitIds) =>
     buildMissionReadinessProjection({

@@ -16,6 +16,7 @@ import type {
   IMatchClosedInfo,
   IMatchPausedInfo,
 } from '@/hooks/useMultiplayerSession';
+import type { MatchLoadFailure } from '@/lib/multiplayer/client';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
 import { AppIcon, Button, IconButton, Notice } from '@/components/ui';
@@ -23,6 +24,7 @@ import { IntentNoticeKind } from '@/hooks/useMultiplayerSession';
 import { SIGN_IN_EXPIRED } from '@/lib/multiplayer/client';
 import { MATCH_PAUSE_MESSAGES } from '@/lib/multiplayer/matchPauseCopy';
 import { playerLabel } from '@/lib/multiplayer/playerLabel';
+import { MATCH_LOAD_FAILED_TEXTS } from '@/lib/multiplayer/tacticalLifecycleState';
 import {
   fieldCommands,
   mayTakeOverSeat,
@@ -40,8 +42,11 @@ import {
  * committed in one render once the mirror is ready.
  */
 export function MatchLoadingState({
+  loadFailed = false,
   onReconnect,
 }: {
+  /** The server answered that it could not load the match. */
+  readonly loadFailed?: MatchLoadFailure;
   /** Set while the server does not answer. */
   readonly onReconnect?: (() => void) | null;
 }): React.ReactElement {
@@ -59,9 +64,11 @@ export function MatchLoadingState({
         Loading match…
       </h2>
       <p className="text-text-theme-secondary mt-1 text-xs">
-        {onReconnect
-          ? 'The server does not answer. Trying again...'
-          : 'Rebuilding the board from the match event stream.'}
+        {loadFailed
+          ? MATCH_LOAD_FAILED_TEXTS[loadFailed]
+          : onReconnect
+            ? 'The server does not answer. Trying again...'
+            : 'Rebuilding the board from the match event stream.'}
       </p>
       {onReconnect && (
         <Button variant="secondary" className="mt-4" onClick={onReconnect}>

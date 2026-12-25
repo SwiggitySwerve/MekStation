@@ -10,7 +10,10 @@ import { EventEmitter } from 'node:events';
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { GameEventType, GameSide } from '@/types/gameplay';
-import { type IServerMessage } from '@/types/multiplayer/Protocol';
+import {
+  type IServerMessage,
+  MATCH_LOAD_FAILED,
+} from '@/types/multiplayer/Protocol';
 import { UnreadableStoredEventError } from '@/utils/gameplay/gameEvents/serialization';
 
 // Catalog adaptation is the only double on the registry path; the same
@@ -70,6 +73,7 @@ import { ServerMatchHost } from '../ServerMatchHost';
 
 /** A lone high surrogate: the serializer refuses it. */
 const LONE_SURROGATE_NAME = 'Atlas \uD800';
+const LOAD_FAILED = 'The match could not be loaded';
 
 class WireSocket extends EventEmitter {
   readonly sent: IServerMessage[] = [];
@@ -218,7 +222,7 @@ describe('opening-event save fails closed', () => {
     });
     const registry = new MatchHostRegistry({ store });
     try {
-      expect(await registry.getOrCreate(matchId)).toBeNull();
+      await expect(registry.getOrCreate(matchId)).rejects.toThrow(LOAD_FAILED);
       expect(created).toHaveLength(1);
       expect(created[0].isClosed()).toBe(true);
       expect(registry.size()).toBe(0);
@@ -230,7 +234,7 @@ describe('opening-event save fails closed', () => {
 
       // The retry builds a fresh host whose GameCreated collides at
       // sequence 0, so it is refused too and the log does not move.
-      expect(await registry.getOrCreate(matchId)).toBeNull();
+      await expect(registry.getOrCreate(matchId)).rejects.toThrow(LOAD_FAILED);
       expect(created).toHaveLength(2);
       expect(created[1].isClosed()).toBe(true);
       expect(registry.size()).toBe(0);
@@ -277,10 +281,9 @@ describe('opening-event save fails closed', () => {
 
       expect(unhandled).toEqual([]);
       expect(bound).toBeNull();
-      expect(socket.closeCode).toBe(1008);
-      expect(socket.sent.map((frame) => frame.kind)).toEqual([
-        'Error',
-        'Close',
+      expect(socket.closeCode).toBe(1011);
+      expect(socket.sent).toEqual([
+        expect.objectContaining({ kind: 'Close', reason: MATCH_LOAD_FAILED }),
       ]);
       expect(await store.getEvents(matchId, 0)).toEqual([]);
       expect(registry.size()).toBe(0);

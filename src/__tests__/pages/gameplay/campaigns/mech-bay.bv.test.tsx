@@ -222,6 +222,22 @@ describe('MechBayPage BV loading', () => {
     expect(mockSaveCampaign).toHaveBeenCalledTimes(2);
   });
 
+  it('says that values are loading, and only then that the catalog has none', async () => {
+    let answer: (rows: object[]) => void = () => undefined;
+    const rows = new Promise<object[]>((resolve) => {
+      answer = resolve;
+    });
+    global.fetch = jest.fn(async () => ({
+      ok: true,
+      json: async () => ({ success: true, data: await rows }),
+    })) as unknown as jest.MockedFunction<typeof fetch>;
+    render(<MechBayPage />);
+    const row = screen.getByTestId('mech-bay-loadout-roster-atlas');
+    expect(row).toHaveTextContent('BV: loading…');
+    answer([]);
+    await waitFor(() => expect(row).toHaveTextContent('BV: not cataloged'));
+  });
+
   it('reads the weight and BV of a bought vehicle from its own family', async () => {
     const mechsOnly = mockRosterState.units;
     mockRosterState.units = [

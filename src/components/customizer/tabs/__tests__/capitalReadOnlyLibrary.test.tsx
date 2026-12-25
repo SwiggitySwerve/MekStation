@@ -19,8 +19,8 @@ import { UnitTypeRouter } from '@/components/customizer/UnitTypeRouter';
 import listHandler from '@/pages/api/units/custom';
 import customHandler from '@/pages/api/units/custom/[id]';
 import eligibilityHandler from '@/pages/api/units/custom/[id]/eligibility';
-import exportHandler from '@/pages/api/units/custom/[id]/export';
 import revertHandler from '@/pages/api/units/custom/[id]/revert/[version]';
+import exportHandler from '@/pages/api/units/custom/export';
 import CustomUnitDetailPage from '@/pages/units/[id]';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import {
@@ -115,7 +115,7 @@ async function api(
   method: RequestMethod,
   id: string,
   body?: unknown,
-  operation?: 'export' | 'revert' | 'eligibility',
+  operation?: 'revert' | 'eligibility',
 ) {
   const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
     method,
@@ -123,7 +123,7 @@ async function api(
   });
   req.body = body;
   await (
-    operation === 'export'
+    id === 'export'
       ? exportHandler
       : operation === 'revert'
         ? revertHandler
@@ -147,7 +147,7 @@ async function localFetch(
   )
     throw new Error(`Unexpected test request method: ${method}`);
   const custom =
-    /^\/api\/units\/custom\/([^/]+)(?:\/(export|eligibility|revert\/\d+))?$/.exec(
+    /^\/api\/units\/custom\/([^/]+)(?:\/(eligibility|revert\/\d+))?$/.exec(
       url.pathname,
     );
   let response;
@@ -156,7 +156,7 @@ async function localFetch(
       method,
       decodeURIComponent(custom[1]),
       init?.body ? JSON.parse(String(init.body)) : undefined,
-      custom[2] === 'export' || custom[2] === 'eligibility'
+      custom[2] === 'eligibility'
         ? custom[2]
         : custom[2]?.startsWith('revert')
           ? 'revert'
@@ -357,7 +357,7 @@ describe('capital custom-record read-only lifecycle', () => {
       );
       await userEvent.click(screen.getByRole('button', { name: 'Print' }));
       expect(print).toHaveBeenCalledWith(sheet, PaperSize.LETTER);
-      const envelope = await customUnitApiService.exportUnit(id);
+      const [envelope] = await customUnitApiService.exportUnits([id]);
       expect(envelope?.unit).toMatchObject(data);
       cleanup();
       useTabManagerStore.setState({ tabs: [], activeTabId: null });

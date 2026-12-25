@@ -5,6 +5,7 @@ import type {
   IGameSession,
   IUnitGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
+import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 import type {
   Facing,
   IHexCoordinate,
@@ -66,6 +67,23 @@ export interface IAIMovementTurn {
   readonly movementByUnit?: ReadonlyMap<string, IMovementCapability>;
 }
 
+const NO_WEAPONS: readonly IWeapon[] = [];
+
+/**
+ * The last view made of each enemy, and what it was made from. A battle asks
+ * for the same one many times over; a unit state is never changed in place, so
+ * a changed unit is a new object and gets a new view.
+ */
+const lastViews = new WeakMap<
+  IUnitGameState,
+  {
+    readonly weapons: readonly IWeapon[];
+    readonly gunnery: number;
+    readonly roster: IGameSession['units'];
+    readonly view: IAIUnitState;
+  }
+>();
+
 /**
  * The enemies of `side` still on the field that it can see. Under fog of war
  * this is what a player on that side sees on the map, so the computer never
@@ -88,14 +106,21 @@ export function visibleOpponents(
         canUnitBeTargeted(unit) && unitSide !== undefined && unitSide !== side
       );
     })
-    .map((unit) =>
-      toAIUnitState(
-        unit,
-        weaponsByUnit.get(unit.id) ?? [],
-        unit.gunnery ?? gunneryByUnit.get(unit.id) ?? 4,
-        { opening },
-      ),
-    );
+    .map((unit) => {
+      const weapons = weaponsByUnit.get(unit.id) ?? NO_WEAPONS;
+      const gunnery = unit.gunnery ?? gunneryByUnit.get(unit.id) ?? 4;
+      const last = lastViews.get(unit);
+      if (
+        last?.weapons === weapons &&
+        last.gunnery === gunnery &&
+        last.roster === session.units
+      ) {
+        return last.view;
+      }
+      const view = toAIUnitState(unit, weapons, gunnery, { opening });
+      lastViews.set(unit, { weapons, gunnery, roster: session.units, view });
+      return view;
+    });
 }
 
 export function chooseAIMovement(
@@ -161,7 +186,7 @@ export function chooseAIMovement(
 }
 
 interface IAIMovementProposal {
-  readonly session: IGameSession;
+  readonly session: ICombatLog;
   readonly grid: IHexGrid;
   readonly unitId: string;
   readonly unit: IUnitGameState;

@@ -24,14 +24,24 @@ const isExtinct = (
   isUnobtainable(campaign, partId, availability, date.getUTCFullYear()) ||
   isOutOfUse(campaign, partId, date.getUTCFullYear());
 
-/** The campaign's options leave the part out of every search on this day. */
-export const isBarredAsExtinct = (
+/** The campaign's options bar a new order for the part on this day. */
+const isBarredAsExtinct = (
   campaign: ICampaign,
   request: IAcquisitionRequest,
   date: Date,
 ): boolean =>
   Boolean(campaign.options.noExtinctParts) &&
   isExtinct(campaign, request, date);
+
+/** The request as it is ordered today: it keeps whether its part is barred. */
+export const asOrdered = (
+  campaign: ICampaign,
+  request: IAcquisitionRequest,
+  date = campaign.currentDate,
+): IAcquisitionRequest =>
+  isBarredAsExtinct(campaign, request, date)
+    ? { ...request, barredWhenOrdered: true }
+    : request;
 
 /** GrayMonday.java:207-211: the twelve months after the day it begins. */
 function isGrayMonday(date: Date): boolean {
@@ -88,7 +98,7 @@ function campaignModifiers(
     : 0;
   return [
     ...(contract ? [{ name: 'Running Contract', value: contract }] : []),
-    ...(isBarredAsExtinct(campaign, request, date)
+    ...(request.barredWhenOrdered && isBarredAsExtinct(campaign, request, date)
       ? [{ name: 'Extinct', value: IMPOSSIBLE }]
       : []),
     ...(simulateGrayMonday && isGrayMonday(date)

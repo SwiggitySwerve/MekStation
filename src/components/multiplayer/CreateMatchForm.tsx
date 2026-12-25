@@ -32,10 +32,8 @@ import {
 } from '@/types/multiplayer/Lobby';
 import { titleWords } from '@/utils/formatting/titleWords';
 import {
-  canHideInformation,
   hidesInformation,
   HIDDEN_INFORMATION_HELP,
-  HIDDEN_INFORMATION_NEEDS_TWO_SIDES,
   HIDDEN_INFORMATION_OPTIONS,
 } from '@/utils/gameplay/hiddenInformation';
 import {
@@ -108,7 +106,6 @@ export function CreateMatchForm({
   secondary,
 }: ICreateMatchFormProps): React.ReactElement {
   const { layout, mapRadius, board, turnLimit, optionalRules } = draft;
-  const canHide = canHideInformation(layout);
   const objective = playedObjective(draft);
   const ruleBox = (rule: IBattleSetupRule) => (
     <Checkbox
@@ -243,16 +240,9 @@ export function CreateMatchForm({
       <Select
         id="cm-hiddenInformation"
         label="Hidden Information"
-        description={
-          <span className="text-sm">
-            {canHide
-              ? HIDDEN_INFORMATION_HELP
-              : HIDDEN_INFORMATION_NEEDS_TWO_SIDES}
-          </span>
-        }
+        description={<span className="text-sm">{HIDDEN_INFORMATION_HELP}</span>}
         variant="compact"
-        disabled={!canHide}
-        value={canHide ? (draft.hiddenInformation ?? '') : ''}
+        value={draft.hiddenInformation ?? ''}
         onChange={(e) => onChange({ hiddenInformation: e.target.value })}
         options={[...HIDDEN_INFORMATION_OPTIONS]}
       />

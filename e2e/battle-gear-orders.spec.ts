@@ -275,6 +275,21 @@ test('a Quasimodo switches its Blue Shield on @game', async ({
   await giveOrder(page, info, 'Blue Shield On');
 });
 
+test('the crew of a command console swaps seats @game', async ({
+  page,
+}, info) => {
+  await startMovement(page, 'atlas-as7-d-dc', 'Atlas AS7-D-DC');
+  await giveOrder(page, info, 'Swap Crew Seats');
+  await onBothScreens(page, info, 'crew-swap-ordered', async () => {
+    await expect(
+      gearOrders(page).and(
+        page.getByRole('button', { name: 'Keep Crew Seats' }),
+      ),
+    ).toBeInViewport({ ratio: 1 });
+  });
+  expect((await playerUnit(page)).crewSwap).toBe('ordered');
+});
+
 test('an Exterminator cannot aim its anti-missile system @game', async ({
   page,
 }, info) => {

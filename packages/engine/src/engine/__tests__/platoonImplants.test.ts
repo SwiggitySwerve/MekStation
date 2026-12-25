@@ -1,4 +1,5 @@
 /** Glider wings, powered flight and suicide implants of catalog infantry. */
+import { deriveUnitCombatDeltas } from '@/lib/battle-session/outcome/combatOutcome';
 import { applyRunnerImplantReactions } from '@/simulation/runner/phases/implantReactions';
 import {
   Facing,
@@ -8,17 +9,25 @@ import {
   type IDamageAppliedPayload,
   type IGameEvent,
 } from '@/types/gameplay';
-import { createDamageAppliedEvent } from '@/utils/gameplay/gameEvents';
+import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import {
+  createDamageAppliedEvent,
+  createPilotHitEvent,
+} from '@/utils/gameplay/gameEvents';
 import { withInfantryAbilities } from '@/utils/gameplay/movement/runtimeInfantryMP';
 import { availableUnitOrders } from '@/utils/gameplay/unitOrders';
 
 import { catalogBattle, type ICatalogBattle } from './catalogBattle';
 import { expectReloads } from './expectReloads';
+import { recordEvent } from './recordEvent';
 
 const PLATOON = 'infantry/clan-foot-point-anti-mech-flamer';
 const RIFLES = 'infantry/clan-foot-point-anti-mech-rifle';
 const JUMP_PLATOON = 'infantry/aa-jump-infantry-292nd-league-regulars';
 const SQUAD = 'battlearmor/Achileus Light Battle Armor [David](Sqd4)';
+
+const TANK = 'vehicles/Manticore Heavy Tank (C3M)';
+const FIGHTER = 'aerospace/Stuka STU-K5';
 
 const units = ({ session }: ICatalogBattle) =>
   session.getSession().currentState.units;
@@ -35,10 +44,11 @@ function ordersOf(battle: ICatalogBattle): readonly string[] {
 /** Order the detonation in the attacker's turn and resolve the weapon phase. */
 function detonate(
   battle: ICatalogBattle,
+  troopers?: number,
   order: 'detonate' | 'detonate-half' = 'detonate',
 ): readonly IGameEvent[] {
   const from = battle.session.getSession().events.length;
-  battle.session.giveUnitOrder('attacker', order);
+  battle.session.giveUnitOrder('attacker', order, troopers);
   battle.session.advancePhase();
   return battle.session.getSession().events.slice(from);
 }
@@ -51,9 +61,9 @@ describe('suicide implants', () => {
   it('are ordered only by a unit that has them, in the weapon phase', () => {
     expect(ordersOf(catalogBattle(PLATOON, 0))).not.toContain('detonate');
     const battle = armed(PLATOON);
-    expect(ordersOf(battle)).toEqual(
-      expect.arrayContaining(['detonate', 'detonate-half']),
-    );
+    expect(ordersOf(battle)).toContain('detonate');
+    // One order with a number took the place of this one.
+    expect(ordersOf(battle)).not.toContain('detonate-half');
     battle.session.advancePhase();
     expect(ordersOf(battle)).not.toContain('detonate');
   });
@@ -76,6 +86,35 @@ describe('suicide implants', () => {
     expect(units(battle).attacker.structure.platoon).toBe(0);
   });
 
+  it('explode the fuel tank the platoon stands on', () => {
+    const { q, r } = units(armed(PLATOON)).attacker.position;
+    const features = [
+      {
+        type: TerrainType.Building,
+        level: 1,
+        constructionFactor: 5,
+        fuelTankElevation: 1,
+        fuelTankMagnitude: 20,
+      },
+    ];
+    const battle = catalogBattle(PLATOON, 0, undefined, [], {
+      abilities,
+      terrain: [{ q, r, features }],
+    });
+    const men = units(battle).attacker.structure.platoon!;
+    const events = detonate(battle);
+    expect(
+      damageTo(events, 'target').reduce((sum, { damage }) => sum + damage, 0),
+    ).toBe(Math.round(men * 0.57) + 20);
+    expect(
+      events.filter(
+        ({ type, actorId }) =>
+          type === GameEventType.UnitDestroyed && actorId === 'attacker',
+      ),
+    ).toHaveLength(1);
+    expect(units(battle).attacker.destroyed).toBe(true);
+  });
+
   it('do no damage at a distance', () => {
     const battle = catalogBattle(PLATOON, 1, undefined, [], { abilities });
     expect(damageTo(detonate(battle), 'target')).toEqual([]);
@@ -94,22 +133,48 @@ describe('suicide implants', () => {
 
   // SuicideImplantsAttackAction.java:59-60, TWGameManager.java:14105-14121:
   // the player says how many go.
-  it('of half a platoon do half the damage and leave the rest standing', () => {
+  it('of seven troopers do their damage and leave the rest standing', () => {
     const battle = armed(PLATOON);
     const men = units(battle).attacker.structure.platoon!;
-    const half = Math.floor(men / 2);
-    const dealt = damageTo(detonate(battle, 'detonate-half'), 'target');
-    expect(dealt.reduce((sum, { damage }) => sum + damage, 0)).toBe(
-      Math.round(half * 0.57),
-    );
+    const dealt = damageTo(detonate(battle, 7), 'target');
+    expect(dealt.reduce((sum, { damage }) => sum + damage, 0)).toBe(4);
     expect(units(battle).attacker.destroyed).toBe(false);
-    expect(units(battle).attacker.structure.platoon).toBe(men - half);
+    expect(units(battle).attacker.structure.platoon).toBe(men - 7);
+  });
+
+  it.each([0, -1, 1.5, 99])('of %s troopers cannot be ordered', (troopers) => {
+    const battle = armed(PLATOON);
+    const men = units(battle).attacker.structure.platoon!;
+    detonate(battle, troopers);
+    expect(units(battle).attacker.structure.platoon).toBe(men);
+  });
+
+  it('of half a platoon still go off in a battle recorded with that order', () => {
+    const battle = armed(PLATOON);
+    const men = units(battle).attacker.structure.platoon!;
+    detonate(battle, undefined, 'detonate-half');
+    expect(units(battle).attacker.structure.platoon).toBe(
+      men - Math.floor(men / 2),
+    );
+    expectReloads(battle.session.getSession());
+  });
+
+  it('kill the leader with the last trooper, and not before', () => {
+    for (const [troopers, killed] of [
+      [3, false],
+      [4, true],
+    ] as const) {
+      const battle = armed(SQUAD);
+      detonate(battle, troopers);
+      const [delta] = deriveUnitCombatDeltas(battle.session.getSession());
+      expect(delta.pilotState.killed).toBe(killed);
+    }
   });
 
   // TWGameManager.java:14144-14155: from the highest number down.
-  it('of half a squad take its last troopers', () => {
+  it('of two of a squad take its last troopers', () => {
     const battle = armed(SQUAD);
-    detonate(battle, 'detonate-half');
+    detonate(battle, 2);
     expect(units(battle).attacker.destroyed).toBe(false);
     const { structure } = units(battle).attacker;
     expect(
@@ -121,7 +186,7 @@ describe('suicide implants', () => {
 
   it('leave a battle that reads back from its saved log', () => {
     const battle = armed(SQUAD);
-    detonate(battle, 'detonate-half');
+    detonate(battle, 3);
     expectReloads(battle.session.getSession());
   });
 
@@ -159,6 +224,82 @@ describe('suicide implants', () => {
         .map((dead) => Math.round(dead * 0.57))
         .filter((damage) => damage > 0),
     );
+  });
+});
+
+// TWGameManager.java:14161-14296: the crew's own unit suffers, nobody else.
+describe('suicide implants of a crew', () => {
+  const MEK = 'battlemechs/2-star-league/standard/Atlas AS7-D';
+  const crewed = (source: string): ICatalogBattle => {
+    const battle = catalogBattle(source, 1, undefined, [], {
+      abilities: { attacker: ['suicide_implants'] },
+    });
+    // The side that lost the initiative acts first.
+    if (battle.session.getActiveUnitId() === 'target')
+      battle.session.passActivation('target');
+    return battle;
+  };
+
+  it.each([
+    ["'Mech", MEK, ['head']],
+    ['vehicle', TANK, ['Front', 'Left', 'Rear', 'Right', 'Turret']],
+  ])('of a %s take a point of structure and its life', (_kind, file, where) => {
+    const battle = crewed(file);
+    const before = units(battle).attacker;
+    const events = detonate(battle);
+    const after = units(battle).attacker;
+    expect(damageTo(events, 'target')).toEqual([]);
+    expect(after.destroyed).toBe(true);
+    expect(after.armor).toEqual(before.armor);
+    const hurt = Object.keys(before.structure).filter(
+      (at) => after.structure[at] !== before.structure[at],
+    );
+    expect(hurt.sort()).toEqual(where);
+    for (const at of hurt)
+      expect(after.structure[at]).toBe(before.structure[at] - 1);
+    // Every die is a 3, so no critical roll of 6 takes anything.
+    const [delta] = deriveUnitCombatDeltas(battle.session.getSession());
+    expect(delta.pilotState).toMatchObject({ killed: true, wounds: 6 });
+    expectReloads(battle.session.getSession());
+  });
+
+  it('of an aircraft take a point off its nose', () => {
+    const battle = crewed(FIGHTER);
+    const before = units(battle).attacker.armor.nose;
+    detonate(battle);
+    const after = units(battle).attacker;
+    expect(after.armor.nose).toBe(before - 1);
+    expect(after.destroyed).toBe(true);
+    expect(after.pilotWounds).toBe(6);
+  });
+
+  it("roll twice for a critical hit in the 'Mech's head", () => {
+    const battle = crewed(MEK);
+    // Twice an 8 for one hit, then two dice for the slot.
+    battle.load([4, 4, 1, 1, 4, 4, 1, 2]);
+    const hits = detonate(battle).filter(
+      ({ type }) => type === GameEventType.CriticalHitResolved,
+    );
+    expect(hits).toHaveLength(2);
+  });
+
+  it('are not ordered by a crew that is unconscious', () => {
+    const battle = crewed(MEK);
+    recordEvent(battle.session, ({ id, currentState }, sequence) =>
+      createPilotHitEvent({
+        gameId: id,
+        sequence,
+        turn: currentState.turn,
+        phase: currentState.phase,
+        unitId: 'attacker',
+        wounds: 1,
+        totalWounds: 1,
+        source: 'head_hit',
+        consciousnessCheckRequired: true,
+        consciousnessCheckPassed: false,
+      }),
+    );
+    expect(ordersOf(battle)).not.toContain('detonate');
   });
 });
 

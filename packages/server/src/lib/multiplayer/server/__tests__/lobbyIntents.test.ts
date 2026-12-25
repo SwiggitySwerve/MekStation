@@ -171,21 +171,30 @@ describe('ServerMatchHost lobby intents', () => {
     },
   );
 
-  it.each([true, false])(
-    'keeps a player on one side only while information is hidden (%s)',
-    async (fogOfWar) => {
+  it.each([
+    ['2v2', 'alpha-2', true],
+    ['2v2', 'alpha-2', false],
+    ['ffa-3', 'charlie-1', true],
+    ['ffa-3', 'charlie-1', false],
+    ['ffa-4', 'delta-1', true],
+  ] as const)(
+    'keeps a player of a %s on one side when %s moves, only while information is hidden (%s)',
+    async (layout, slotId, fogOfWar) => {
       const { host, store, matchId } = await makeLobbyHost();
-      const { config, seats } = await store.getMatchMeta(matchId);
+      const { config } = await store.getMatchMeta(matchId);
       const occupant = { playerId: 'pid_host', displayName: 'Host' };
       await store.updateMatchMeta(matchId, {
+        layout,
         config: { ...config, fogOfWar },
-        seats: seats?.map((seat) =>
-          seat.slotId === 'alpha-2' ? { ...seat, occupant } : seat,
+        seats: defaultSeats(layout).map((seat) =>
+          seat.slotId === 'alpha-1' || seat.slotId === slotId
+            ? { ...seat, occupant }
+            : seat,
         ),
       });
       const move = {
         kind: 'ReassignSeat',
-        slotId: 'alpha-2',
+        slotId,
         toSide: 'Bravo',
         toSeat: 1,
       } as const;

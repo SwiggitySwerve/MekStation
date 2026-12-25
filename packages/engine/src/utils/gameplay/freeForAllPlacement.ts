@@ -54,15 +54,20 @@ function blockHex(
  * ring, the first one south, and every unit faces the middle. The ring grows
  * with the number of sides, so neighbours start about ten hexes apart where
  * the board has room. A unit whose hex is taken by a grounded DropShip gets
- * the nearest free one.
+ * the nearest free one. With `deployRow` the ring has that radius
+ * (`hiddenDeployRow`).
  */
 export function freeForAllPlacements(
   units: readonly Pick<IGameUnit, 'side'>[],
   mapRadius: number,
   occupancy?: readonly DeployOccupancy[],
+  deployRow?: number,
 ): readonly IDeployPlacement[] {
   const sides = battleSides(units);
-  const ring = Math.min(mapRadius, Math.ceil((5 * sides.length) / 3));
+  const ring = Math.min(
+    mapRadius,
+    deployRow ?? Math.ceil((5 * sides.length) / 3),
+  );
   const board = hexesInRange(CENTER, mapRadius);
   const placedOfSide = new Map(sides.map((side) => [side, 0]));
   const wanted = units.map(({ side }) => {

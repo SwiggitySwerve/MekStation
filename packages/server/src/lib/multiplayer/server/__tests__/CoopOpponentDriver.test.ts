@@ -25,6 +25,7 @@ import {
   getUnitRepository,
   resetUnitRepository,
 } from '@/services/units/UnitRepository';
+import * as stayDown from '@/simulation/ai/AIStayDown';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import { FOG_FRAME_TYPE } from '@/types/gameplay/FogView';
@@ -92,6 +93,13 @@ jest.mock('@/lib/p2p/matchLogStorage', () => {
 
 // SWC exports are non-configurable getters. Copy the real exports so spies
 // can observe/inject at the driver boundary without replacing its behavior.
+jest.mock('@/simulation/ai/AIStayDown', () => ({
+  __esModule: true,
+  ...jest.requireActual<typeof import('@/simulation/ai/AIStayDown')>(
+    '@/simulation/ai/AIStayDown',
+  ),
+}));
+
 jest.mock('../CoopOpponentDriver', () => ({
   __esModule: true,
   ...jest.requireActual<typeof import('../CoopOpponentDriver')>(
@@ -1490,6 +1498,8 @@ describe.each(RELEASES)('turn sequence %s', (_release, v4) => {
           cryptoDice: true,
         });
         const source = scriptHostDice(faces);
+        // These tests are about the dice of getting up, so it wants to.
+        jest.spyOn(stayDown, 'staysDown').mockReturnValue(false);
         // Faces 0-3 give the opponent initiative. Legacy: the players, as
         // losers, move first. Release 4: the real driver defers to them.
         await intent({ kind: 'AdvancePhase' }, 'start-movement');

@@ -345,7 +345,7 @@ describe('MechBay', () => {
     expect(
       screen.getAllByText('No pilot assigned. Assign one before launch.'),
     ).toHaveLength(1);
-    expect(screen.getByRole('link', { name: 'Assign pilot' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Assign Pilot' })).toHaveAttribute(
       'href',
       `/gameplay/campaigns/campaign-1/personnel?intent=assign-pilot&unit=${units[0].unitId}`,
     );

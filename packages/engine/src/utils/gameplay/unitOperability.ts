@@ -1,6 +1,6 @@
 import { GamePhase, type IUnitGameState } from '@/types/gameplay';
 
-import { aircraftSitsOut } from './aerospace/flightState';
+import { aircraftSitsOut } from './aerospace/flightStatus';
 import { swarmSitsOutPhase } from './battlearmor/swarm';
 import { chainWhipSitsOutPhase } from './chainWhipHold';
 import { demolitionSitsOutPhase } from './demolitionState';

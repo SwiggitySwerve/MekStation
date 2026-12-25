@@ -85,7 +85,8 @@ export function weaponStamp(
   const name = row.weaponName
     .replace(/\bMedium Laser\b/i, 'M Laser')
     .replace(/\bSmall Laser\b/i, 'S Laser')
-    .replace(/\bLarge Laser\b/i, 'L Laser');
+    .replace(/\bLarge Laser\b/i, 'L Laser')
+    .replace(/\bPop-up Mine\b/i, 'Mine');
   return {
     name,
     part: loc.short + number,

@@ -25,6 +25,7 @@ import { mountAmmoWeaponType } from '@/utils/gameplay/ammoTracking/state';
 import { isEnergyWeapon } from '@/utils/gameplay/ammoTracking/weapons';
 import { linkMachineGunArrays } from '@/utils/gameplay/machineGunArrays';
 import {
+  torpedoLauncherId,
   torpedoMount,
   torpedoWeaponName,
 } from '@/utils/gameplay/underwaterAttacks';
@@ -42,6 +43,10 @@ import {
   canonicalizeWeaponId,
   getWeaponData,
 } from './CompendiumAdapter.weaponData';
+
+/** `issrm4os` or `lrm-5-i-os-registry`: how a vehicle lists a launcher with
+ * a single salvo. */
+const COMPACT_ONE_SHOT = /\d-?i?-?os(?:-registry)?$/i;
 
 export type AdaptableEquipmentItem = Readonly<Record<string, unknown>> & {
   readonly id?: string;
@@ -101,7 +106,8 @@ export function extractWeapons(
     )
       continue;
     const canonicalId = canonicalizeWeaponId(sourceWeaponId);
-    const catalogData = getWeaponData(sourceWeaponId);
+    const launcherId = torpedoLauncherId(sourceWeaponId);
+    const catalogData = getWeaponData(launcherId);
     if (!catalogData) {
       logger.warn(
         `[CompendiumAdapter] Weapon id "${sourceWeaponId}" on unit "${unitId}" ` +
@@ -121,7 +127,7 @@ export function extractWeapons(
       'locationKey',
     );
     const data = technologyOf(catalogData, location);
-    const torpedo = torpedoMount(sourceWeaponId);
+    const torpedo = torpedoMount(launcherId);
     weapons.push({
       ...data,
       id: `${unitId}-${canonicalId}-${count}`,
@@ -130,7 +136,8 @@ export function extractWeapons(
       ...torpedo,
       ...(torpedo && { name: torpedoWeaponName(data.name) }),
       ...mountAmmoWeaponType(sourceWeaponId),
-      ...(isOneShotMissileBVWeapon(sourceWeaponId) &&
+      ...((isOneShotMissileBVWeapon(sourceWeaponId) ||
+        COMPACT_ONE_SHOT.test(sourceWeaponId)) &&
         !isEnergyWeapon(data.name) && { isOneShot: true }),
       location,
       ...weaponMountArcsFromEquipment(item, unitData),
@@ -230,21 +237,24 @@ function weaponMountArcsFromEquipment(
       stringField(item, 'location', 'mountLocation', 'locationKey'),
     );
     // Wing guns fire ahead, or behind when mounted so (Aero.java:1244-1257);
-    // which half of that arc a wing covers is in weaponMountFiringArc.ts.
+    // which half of that arc a wing covers is in weaponMountFiringArc.ts. A
+    // spheroid's guns turn all the way round, its side guns on their own side;
+    // what height allows is in spheroidGuns.ts (SmallCraft.java:741-748).
     const wing = equipmentBooleanField(item, 'isRearMounted')
       ? [FiringArc.Rear]
       : [FiringArc.Front];
     const spheroid = /spheroid/i.test(
       stringField(unitData, 'motionType') ?? '',
     );
+    const allRound = Object.values(FiringArc);
     const mapping: Record<AerospaceArc, readonly FiringArc[]> = {
-      [AerospaceArc.NOSE]: [FiringArc.Front],
-      [AerospaceArc.AFT]: [FiringArc.Rear],
+      [AerospaceArc.NOSE]: spheroid ? allRound : [FiringArc.Front],
+      [AerospaceArc.AFT]: spheroid ? allRound : [FiringArc.Rear],
       [AerospaceArc.LEFT_WING]: wing,
-      [AerospaceArc.LEFT_SIDE]: spheroid ? [FiringArc.Left] : wing,
+      [AerospaceArc.LEFT_SIDE]: spheroid ? allRound : wing,
       [AerospaceArc.RIGHT_WING]: wing,
-      [AerospaceArc.RIGHT_SIDE]: spheroid ? [FiringArc.Right] : wing,
-      [AerospaceArc.FUSELAGE]: Object.values(FiringArc),
+      [AerospaceArc.RIGHT_SIDE]: spheroid ? allRound : wing,
+      [AerospaceArc.FUSELAGE]: allRound,
     };
     const mountingArcs = mapping[arc];
     return {

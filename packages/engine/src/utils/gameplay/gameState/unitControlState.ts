@@ -13,6 +13,15 @@ export function applyUnitControlChanged(
 ): IGameState {
   const { unitId, controllerPlayerId } =
     event.payload as IUnitControlChangedPayload;
+  const held = state.reinforcements?.[unitId];
+  if (held)
+    return {
+      ...state,
+      reinforcements: {
+        ...state.reinforcements,
+        [unitId]: { ...held, unit: { ...held.unit, controllerPlayerId } },
+      },
+    };
   return updateUnitState(state, unitId, (unit) => ({
     ...unit,
     controllerPlayerId,
