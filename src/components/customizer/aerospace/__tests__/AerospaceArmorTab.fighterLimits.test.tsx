@@ -39,6 +39,11 @@ import {
 } from '@/types/unit/AerospaceInterfaces';
 import { createDefaultAerospaceState } from '@/unit-editor/aerospaceState';
 import {
+  maxArcArmorPoints,
+  maxArcArmorPointsForLocation,
+  maxTotalArmorPoints,
+} from '@/utils/construction/aerospace/armorArcCalculations';
+import {
   validateAerospaceUnit,
   validateArcArmor,
 } from '@/utils/construction/aerospace/validationRules';
@@ -201,6 +206,41 @@ describe('AerospaceArmorTab and construction owner — pinned ASF & CF armor lim
     expect(tabNose).not.toHaveAttribute('max');
     fireEvent.change(tabNose, { target: { value: '50' } });
     expect(store.getState().armorAllocation[AerospaceLocation.NOSE]).toBe(50);
+  });
+
+  it('distinguishes ASF vs CF total maxima while keeping per-arc maxima null for valid arcs and 0 for inapplicable arcs', () => {
+    expect(maxTotalArmorPoints(50, AerospaceSubType.AEROSPACE_FIGHTER)).toBe(
+      400,
+    );
+    expect(maxTotalArmorPoints(100, AerospaceSubType.AEROSPACE_FIGHTER)).toBe(
+      800,
+    );
+    expect(maxTotalArmorPoints(50, AerospaceSubType.CONVENTIONAL_FIGHTER)).toBe(
+      50,
+    );
+    expect(maxTotalArmorPoints(20, AerospaceSubType.CONVENTIONAL_FIGHTER)).toBe(
+      20,
+    );
+    expect(maxTotalArmorPoints(200, AerospaceSubType.SMALL_CRAFT)).toBeNull();
+
+    for (const subType of [
+      AerospaceSubType.AEROSPACE_FIGHTER,
+      AerospaceSubType.CONVENTIONAL_FIGHTER,
+    ]) {
+      expect(maxArcArmorPoints(AerospaceArc.NOSE, subType)).toBeNull();
+      expect(maxArcArmorPoints(AerospaceArc.LEFT_WING, subType)).toBeNull();
+      expect(maxArcArmorPoints(AerospaceArc.RIGHT_WING, subType)).toBeNull();
+      expect(maxArcArmorPoints(AerospaceArc.AFT, subType)).toBeNull();
+      expect(maxArcArmorPoints(AerospaceArc.LEFT_SIDE, subType)).toBe(0);
+      expect(maxArcArmorPoints(AerospaceArc.RIGHT_SIDE, subType)).toBe(0);
+      expect(maxArcArmorPoints(AerospaceArc.FUSELAGE, subType)).toBe(0);
+      expect(
+        maxArcArmorPointsForLocation(AerospaceLocation.NOSE, subType),
+      ).toBeNull();
+      expect(
+        maxArcArmorPointsForLocation(AerospaceLocation.FUSELAGE, subType),
+      ).toBe(0);
+    }
   });
 
   it('validates canonical fighter armor totals without false per-arc rejections and preserves FixedWingSupport', () => {

@@ -195,6 +195,31 @@ describe('LayerToggle', () => {
     expect(titles.size).toBe(specs.length);
   });
 
+  it('says what each rules layer shows and how to use it', () => {
+    const byLayer = Object.fromEntries(
+      availableLayerToggles({
+        objectives: true,
+        sensors: true,
+      }).map((spec) => [spec.layerId, spec]),
+    );
+    expect(byLayer.movement.description).toMatch(/to enter/);
+    expect(byLayer.movement.description).toMatch(/total MP.*route/i);
+    expect(byLayer.elevation.description).toMatch(/climbs and drops/);
+    expect(byLayer.elevation.description).toMatch(/zoom in/i);
+    expect(byLayer.cover.description).toMatch(
+      /three lower edges.*partial cover/i,
+    );
+    expect(byLayer.cover.description).toMatch(
+      /complete hex outline.*full cover/i,
+    );
+    expect(byLayer.firingArcs.description).toMatch(/selected friendly unit/);
+    expect(byLayer.firingArcs.description).toMatch(/range check/);
+    expect(byLayer.los.description).toMatch(/yellow/i);
+    expect(byLayer.los.description).toMatch(/hover/i);
+    expect(byLayer.los.description).toMatch(/tap/);
+    expect(byLayer.los.description).toMatch(/blocked/);
+  });
+
   it('gives a compact icon-only toggle a short player-facing name', () => {
     const interaction = stubInteraction({ sensors: true });
     const specs = availableLayerToggles({

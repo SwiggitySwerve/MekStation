@@ -192,26 +192,12 @@ describe('checkTurnover', () => {
     expect(result.departureType).toBeNull();
   });
 
-  it('should skip Wounded roster entries', () => {
-    const entry = createTestEntry({ status: CampaignPilotStatus.Wounded });
-    const pilot = createTestPilot();
-    const campaign = createTestCampaign();
-    const random = randomFor2d6(1, 1);
-    const result = checkTurnover(entry, pilot, campaign, random);
-    expect(result.passed).toBe(true);
-  });
-
-  it('should skip Critical roster entries', () => {
-    const entry = createTestEntry({ status: CampaignPilotStatus.Critical });
-    const pilot = createTestPilot();
-    const campaign = createTestCampaign();
-    const random = randomFor2d6(1, 1);
-    const result = checkTurnover(entry, pilot, campaign, random);
-    expect(result.passed).toBe(true);
-  });
-
-  it('should skip KIA roster entries', () => {
-    const entry = createTestEntry({ status: CampaignPilotStatus.KIA });
+  it.each([
+    CampaignPilotStatus.Wounded,
+    CampaignPilotStatus.Critical,
+    CampaignPilotStatus.KIA,
+  ])('should skip %s roster entries', (status) => {
+    const entry = createTestEntry({ status });
     const pilot = createTestPilot();
     const campaign = createTestCampaign();
     const random = randomFor2d6(1, 1);
