@@ -24,6 +24,8 @@ export interface IMovementEvent {
     backward?: true;
     /** It takes the way round the buildings (`withoutBuildings`). */
     avoidsBuildings?: true;
+    /** It takes the way round the ice (`withoutThinIce`). */
+    avoidsIce?: true;
     mpUsed: number;
     heatGenerated: number;
     steps?: readonly IMovementStep[];

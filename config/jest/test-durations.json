@@ -2238,6 +2238,7 @@
   "packages/engine/src/simulation/__tests__/swarm-smoke.test.ts": 2510,
   "packages/engine/src/simulation/__tests__/swarmRunnerHydration.integration.test.ts": 1380,
   "packages/engine/src/simulation/__tests__/wireBotAiHelpersAndCapstone.smoke.test.ts": 540,
+  "packages/engine/src/simulation/ai/__tests__/BotPlayer.ice.test.ts": 2500,
   "packages/engine/src/simulation/ai/__tests__/aiRangedRulesSight.test.ts": 590,
   "packages/engine/src/simulation/ai/__tests__/aiTargetPlanningLegality.test.ts": 620,
   "packages/engine/src/simulation/ai/__tests__/aiTargetToHitEstimate.test.ts": 840,
