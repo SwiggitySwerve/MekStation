@@ -37,6 +37,16 @@ it('names the entry to the host and saves the sound part', async () => {
   );
 });
 
+it('speaks of a single sound entry in the singular', async () => {
+  answer({ damage: 'Entry 1 is missing.', intact: 1 });
+  render(<DamagedMatch matchId="m1" wireToken="wire" />);
+  expect(
+    await screen.findByText(
+      'The entry before the damage is fine. You can keep it as a replay.',
+    ),
+  ).toBeInTheDocument();
+});
+
 it('offers a guest only the way back', async () => {
   answer({ error: 'You host no such battle.' }, false);
   render(<DamagedMatch matchId="m1" wireToken="wire" />);

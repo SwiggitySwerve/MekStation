@@ -16,7 +16,6 @@ import {
   createSingleton as createRepositorySingleton,
   type SingletonFactory,
 } from '@/services/core/createSingleton';
-import { invokeEncounterCascadeHook } from '@/services/forces/ForceRepository.cascade';
 import {
   ForceErrorCode,
   type IForceOperationResult,
@@ -27,11 +26,13 @@ import type {
   ForceRow,
 } from './ForceRepository.helpers';
 
+import { getEncounterRepository } from '../encounter/EncounterRepository';
 import { getSQLiteService } from '../persistence/SQLiteService';
 import { hydrateForces } from './ForceRepository.hydration';
 import {
   createForceOperation,
   updateForceOperation,
+  assignmentWriteResult,
   updateAssignmentOperation,
   swapAssignmentsOperation,
 } from './ForceRepository.operations';
@@ -276,7 +277,7 @@ export class ForceRepository implements IForceRepository {
    *   force row remains present after a rollback, so callers see the force
    *   delete as having "not happened" rather than a half-applied state.
    *
-   *   The cascade hook is invoked BEFORE the force-row DELETE so the
+   *   The encounters are cleared BEFORE the force-row DELETE so the
    *   referential pattern is "clear references first, then drop the target" —
    *   if we deleted the force first, the json_extract WHERE clauses in the
    *   cascade would still match (the IDs are stored in JSON columns, not
@@ -289,13 +290,14 @@ export class ForceRepository implements IForceRepository {
     const db = getSQLiteService().getDatabase();
 
     try {
+      // Outside the transaction: a rollback must not take back the table the
+      // repository notes as made.
+      const encounters = getEncounterRepository();
+      encounters.initialize();
       const txn = db.transaction((forceId: string) => {
-        // Step 1: Cascade-clear any encounters that reference this force.
-        // Hook is registered by EncounterRepository's singleton factory at
-        // module-init time; if it throws, the whole transaction rolls back.
-        // No-op when the encounter module is not yet loaded (e.g. cold-start
-        // standalone Force-only flow).
-        invokeEncounterCascadeHook(forceId);
+        // Step 1: Clear this force from every encounter that names it; if it
+        // throws, the whole transaction rolls back.
+        encounters.clearForceReference(forceId);
 
         // Step 2: Un-link any child forces (FK ON DELETE SET NULL would do
         // this for us, but explicit is clearer + survives schema changes).
@@ -382,11 +384,13 @@ export class ForceRepository implements IForceRepository {
     const db = getSQLiteService().getDatabase();
 
     try {
-      db.prepare(
-        'UPDATE force_assignments SET pilot_id = NULL, unit_id = NULL, roster_unit_id = NULL, campaign_id = NULL WHERE id = ?',
-      ).run(assignmentId);
+      const { changes } = db
+        .prepare(
+          'UPDATE force_assignments SET pilot_id = NULL, unit_id = NULL, roster_unit_id = NULL, campaign_id = NULL WHERE id = ?',
+        )
+        .run(assignmentId);
 
-      return { success: true, id: assignmentId };
+      return assignmentWriteResult(assignmentId, changes);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown error';
       return {

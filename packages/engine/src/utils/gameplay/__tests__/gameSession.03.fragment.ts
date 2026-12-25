@@ -18,8 +18,6 @@ import {
   createGameSession,
   startGame,
   endGame,
-  getEventsForPhase,
-  getNextPhase,
   advancePhase,
   canAdvancePhase,
   rollInitiative,
@@ -90,82 +88,6 @@ function createMovementPhaseSession(): IGameSession {
   session = advancePhase(session);
   return session;
 }
-
-// =============================================================================
-// createGameSession Tests
-// =============================================================================
-
-describe('getEventsForPhase', () => {
-  it('should return events for specified turn and phase', () => {
-    const session = createActiveSession();
-
-    const events = getEventsForPhase(session, 1, GamePhase.Initiative);
-
-    expect(events.length).toBeGreaterThan(0);
-    expect(
-      events.every((e) => e.turn === 1 && e.phase === GamePhase.Initiative),
-    ).toBe(true);
-  });
-
-  it('should return empty array for non-existent phase', () => {
-    const session = createActiveSession();
-
-    const events = getEventsForPhase(session, 1, GamePhase.Heat);
-
-    expect(events).toHaveLength(0);
-  });
-
-  it('should return empty array for wrong turn', () => {
-    const session = createActiveSession();
-
-    const events = getEventsForPhase(session, 999, GamePhase.Initiative);
-
-    expect(events).toHaveLength(0);
-  });
-
-  it('should filter by both turn and phase', () => {
-    let session = createActiveSession();
-    session = advancePhase(session);
-
-    const initEvents = getEventsForPhase(session, 1, GamePhase.Initiative);
-    const moveEvents = getEventsForPhase(session, 1, GamePhase.Movement);
-
-    expect(initEvents.every((e) => e.phase === GamePhase.Initiative)).toBe(
-      true,
-    );
-    expect(moveEvents.every((e) => e.phase === GamePhase.Movement)).toBe(true);
-  });
-});
-
-// =============================================================================
-// getNextPhase Tests
-// =============================================================================
-
-describe('getNextPhase', () => {
-  it('should return Movement after Initiative', () => {
-    expect(getNextPhase(GamePhase.Initiative)).toBe(GamePhase.Movement);
-  });
-
-  it('should return WeaponAttack after Movement', () => {
-    expect(getNextPhase(GamePhase.Movement)).toBe(GamePhase.WeaponAttack);
-  });
-
-  it('should return PhysicalAttack after WeaponAttack', () => {
-    expect(getNextPhase(GamePhase.WeaponAttack)).toBe(GamePhase.PhysicalAttack);
-  });
-
-  it('should return Heat after PhysicalAttack', () => {
-    expect(getNextPhase(GamePhase.PhysicalAttack)).toBe(GamePhase.Heat);
-  });
-
-  it('should return End after Heat', () => {
-    expect(getNextPhase(GamePhase.Heat)).toBe(GamePhase.End);
-  });
-
-  it('should wrap to Initiative after End', () => {
-    expect(getNextPhase(GamePhase.End)).toBe(GamePhase.Initiative);
-  });
-});
 
 // =============================================================================
 // advancePhase Tests
@@ -296,8 +218,10 @@ describe('canAdvancePhase', () => {
     // Advance to End phase
     session = advancePhase(session); // -> Movement
     session = advancePhase(session); // -> WeaponAttack
+    session = advancePhase(session); // -> PhysicalAttack
     session = advancePhase(session); // -> Heat
     session = advancePhase(session); // -> End
+    expect(session.currentState.phase).toBe(GamePhase.End);
 
     expect(canAdvancePhase(session)).toBe(true);
   });

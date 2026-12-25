@@ -9,15 +9,9 @@ import { RangeBracket } from '@/types/gameplay';
 import {
   getRangeBracket,
   getRangeModifier,
-  calculateRange,
-  isInWeaponRange,
   getWeaponRangeBracket,
-  getWeaponRangeModifier,
   getMinimumRangePenalty,
-  calculateWeaponRange,
   isAdjacent,
-  getCoordinatesAtRange,
-  getCoordinatesInRange,
   type IWeaponRangeProfile,
 } from '@/utils/gameplay/range';
 
@@ -62,16 +56,6 @@ describe('range', () => {
     });
   });
 
-  describe('calculateRange()', () => {
-    it('should calculate complete range information', () => {
-      const result = calculateRange({ q: 0, r: 0 }, { q: 5, r: 0 });
-
-      expect(result.distance).toBe(5);
-      expect(result.bracket).toBe(RangeBracket.Medium);
-      expect(result.modifier).toBe(2);
-    });
-  });
-
   // =========================================================================
   // Weapon Range Checking
   // =========================================================================
@@ -89,15 +73,23 @@ describe('range', () => {
     minimum: 6,
   };
 
-  describe('isInWeaponRange()', () => {
-    it('should return true when within max range', () => {
-      expect(isInWeaponRange(5, mediumLaserRange)).toBe(true);
-      expect(isInWeaponRange(9, mediumLaserRange)).toBe(true);
+  describe('getWeaponRangeBracket() at the maximum range', () => {
+    it('should be in range within max range', () => {
+      expect(getWeaponRangeBracket(5, mediumLaserRange)).not.toBe(
+        RangeBracket.OutOfRange,
+      );
+      expect(getWeaponRangeBracket(9, mediumLaserRange)).not.toBe(
+        RangeBracket.OutOfRange,
+      );
     });
 
-    it('should return false when beyond max range', () => {
-      expect(isInWeaponRange(10, mediumLaserRange)).toBe(false);
-      expect(isInWeaponRange(15, mediumLaserRange)).toBe(false);
+    it('should be out of range beyond max range', () => {
+      expect(getWeaponRangeBracket(10, mediumLaserRange)).toBe(
+        RangeBracket.OutOfRange,
+      );
+      expect(getWeaponRangeBracket(15, mediumLaserRange)).toBe(
+        RangeBracket.OutOfRange,
+      );
     });
   });
 
@@ -118,18 +110,6 @@ describe('range', () => {
       expect(getWeaponRangeBracket(10, mediumLaserRange)).toBe(
         RangeBracket.OutOfRange,
       );
-    });
-  });
-
-  describe('getWeaponRangeModifier()', () => {
-    it('should return standard modifiers for valid ranges', () => {
-      expect(getWeaponRangeModifier(2, mediumLaserRange)).toBe(0); // Short
-      expect(getWeaponRangeModifier(5, mediumLaserRange)).toBe(2); // Medium
-      expect(getWeaponRangeModifier(8, mediumLaserRange)).toBe(4); // Long
-    });
-
-    it('should return Infinity for out of range', () => {
-      expect(getWeaponRangeModifier(15, mediumLaserRange)).toBe(Infinity);
     });
   });
 
@@ -154,32 +134,6 @@ describe('range', () => {
     });
   });
 
-  describe('calculateWeaponRange()', () => {
-    it('should calculate complete weapon range information', () => {
-      const result = calculateWeaponRange(
-        { q: 0, r: 0 },
-        { q: 5, r: 0 },
-        mediumLaserRange,
-      );
-
-      expect(result.distance).toBe(5);
-      expect(result.bracket).toBe(RangeBracket.Medium);
-      expect(result.modifier).toBe(2);
-      expect(result.minimumRangePenalty).toBe(0);
-      expect(result.inRange).toBe(true);
-    });
-
-    it('should include minimum range penalty', () => {
-      const result = calculateWeaponRange(
-        { q: 0, r: 0 },
-        { q: 3, r: 0 },
-        lrmRange,
-      );
-
-      expect(result.minimumRangePenalty).toBe(4);
-    });
-  });
-
   // =========================================================================
   // Range Helpers
   // =========================================================================
@@ -193,37 +147,6 @@ describe('range', () => {
     it('should return false for non-adjacent hexes', () => {
       expect(isAdjacent({ q: 0, r: 0 }, { q: 2, r: 0 })).toBe(false);
       expect(isAdjacent({ q: 0, r: 0 }, { q: 0, r: 0 })).toBe(false);
-    });
-  });
-
-  describe('getCoordinatesAtRange()', () => {
-    it('should return single coordinate for range 0', () => {
-      const coords = getCoordinatesAtRange({ q: 0, r: 0 }, 0);
-      expect(coords.length).toBe(1);
-      expect(coords[0]).toEqual({ q: 0, r: 0 });
-    });
-
-    it('should return 6 coordinates for range 1', () => {
-      const coords = getCoordinatesAtRange({ q: 0, r: 0 }, 1);
-      expect(coords.length).toBe(6);
-    });
-
-    it('should return 12 coordinates for range 2', () => {
-      const coords = getCoordinatesAtRange({ q: 0, r: 0 }, 2);
-      expect(coords.length).toBe(12);
-    });
-  });
-
-  describe('getCoordinatesInRange()', () => {
-    it('should include all coordinates within range', () => {
-      const coords = getCoordinatesInRange({ q: 0, r: 0 }, 2);
-      // 1 + 6 + 12 = 19
-      expect(coords.length).toBe(19);
-    });
-
-    it('should include center hex', () => {
-      const coords = getCoordinatesInRange({ q: 0, r: 0 }, 1);
-      expect(coords.some((c) => c.q === 0 && c.r === 0)).toBe(true);
     });
   });
 });

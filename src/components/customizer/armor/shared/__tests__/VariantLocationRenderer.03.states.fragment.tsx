@@ -73,34 +73,6 @@ describe('VariantLocationRenderer', () => {
       expect(rects.length).toBeGreaterThan(0);
     });
 
-    it('megamek uses path with shadow when pos.path is provided', () => {
-      const props = makeProps({
-        variant: 'megamek',
-        pos: {
-          x: 50,
-          y: 50,
-          width: 80,
-          height: 120,
-          path: 'M 50 50 L 130 50 L 130 170 L 50 170 Z',
-        },
-        showRear: false,
-      });
-      const { container } = renderInSvg(props);
-      const paths = container.querySelectorAll('path');
-      expect(paths.length).toBeGreaterThanOrEqual(2);
-    });
-
-    it('megamek uses rect when no pos.path', () => {
-      const props = makeProps({
-        variant: 'megamek',
-        pos: { x: 50, y: 50, width: 80, height: 120 },
-        showRear: false,
-      });
-      const { container } = renderInSvg(props);
-      const rects = container.querySelectorAll('rect');
-      expect(rects.length).toBeGreaterThan(0);
-    });
-
     it('tactical-hud shows corner brackets when hovered', () => {
       const props = makeProps({
         variant: 'tactical-hud',

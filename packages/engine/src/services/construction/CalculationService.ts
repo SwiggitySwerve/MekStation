@@ -10,39 +10,18 @@ import {
 } from '@/services/core/createSingleton';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { EquipmentRegistryNotReadyError } from '@/services/equipment/EquipmentRegistryNotReadyError';
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { calculateUnitBV } from '@/utils/construction/mechBV/calculator';
-import { calculateRunMP } from '@/utils/construction/movementCalculations';
 import { logger } from '@/utils/logger';
-import { assessUnitWeight } from '@/utils/validation/unitWeight';
 
 import type { IEditableMech } from './editableMech.types';
 
-import {
-  calculateEditableComponentWeight,
-  calculateTotalArmorPoints,
-  calculateMaxArmorPoints,
-  extractJumpMP,
-} from './CalculationService.calculations';
+import { extractJumpMP } from './CalculationService.calculations';
 import { isDoubleHeatSink } from './CalculationService.utils';
 import {
   HEAT_SINK_CAPACITY_SINGLE,
   HEAT_SINK_CAPACITY_DOUBLE,
 } from './constructionConstants';
 import { buildEditableMechBVInput } from './editableMechProjection';
-
-/**
- * Mech totals summary
- */
-export interface IMechTotals {
-  readonly totalWeight: number;
-  readonly remainingWeight: number;
-  readonly maxWeight: number;
-  readonly totalArmorPoints: number;
-  readonly maxArmorPoints: number;
-  readonly usedCriticalSlots: number;
-  readonly totalCriticalSlots: number;
-}
 
 /**
  * Heat profile analysis
@@ -60,23 +39,11 @@ export interface IHeatProfile extends IHeatGeneration {
 }
 
 /**
- * Movement profile
- */
-export interface IMovementProfile {
-  readonly walkMP: number;
-  readonly runMP: number;
-  readonly jumpMP: number;
-  readonly sprintMP?: number;
-}
-
-/**
  * Calculation service interface
  */
 export interface ICalculationService {
-  calculateTotals(mech: IEditableMech): IMechTotals;
   calculateBattleValue(mech: IEditableMech): number;
   calculateHeatProfile(mech: IEditableMech): IHeatProfile;
-  calculateMovement(mech: IEditableMech): IMovementProfile;
 }
 
 /**
@@ -102,32 +69,6 @@ export class CalculationService implements ICalculationService {
     }
     return registry;
   }
-
-  /**
-   * Calculate all totals for a mech
-   */
-  calculateTotals = (mech: IEditableMech): IMechTotals => {
-    const rawTotalWeight = calculateEditableComponentWeight(mech);
-    const weight = assessUnitWeight(rawTotalWeight, mech.tonnage, {
-      unitType: UnitType.BATTLEMECH,
-    });
-
-    const armorPoints = calculateTotalArmorPoints(mech);
-    const maxArmorPoints = calculateMaxArmorPoints(mech.tonnage);
-
-    const usedSlots = mech.equipment.length;
-    const totalSlots = 78;
-
-    return {
-      totalWeight: weight.allocated,
-      remainingWeight: weight.remaining,
-      maxWeight: mech.tonnage,
-      totalArmorPoints: armorPoints,
-      maxArmorPoints,
-      usedCriticalSlots: usedSlots,
-      totalCriticalSlots: totalSlots,
-    };
-  };
 
   /**
    * Calculate Battle Value using the validated BV 2.0 engine.
@@ -173,21 +114,6 @@ export class CalculationService implements ICalculationService {
       alphaStrikeHeat,
       movementHeat,
       movementMode: jumpingHeat > runningHeat ? 'jumping' : 'running',
-    };
-  };
-
-  /**
-   * Calculate movement profile including jump MP from jump jets
-   */
-  calculateMovement = (mech: IEditableMech): IMovementProfile => {
-    const walkMP = mech.walkMP;
-    const runMP = calculateRunMP(walkMP, mech.armorType);
-    const jumpMP = extractJumpMP(mech);
-
-    return {
-      walkMP,
-      runMP,
-      jumpMP,
     };
   };
 }

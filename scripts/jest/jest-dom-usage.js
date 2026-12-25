@@ -163,7 +163,7 @@ function run(argv, root = ROOT) {
   return 0;
 }
 
-module.exports = { classify, listTestFiles, LIST_FILE, JEST_DOM_MATCHERS, run };
+module.exports = { classify, run };
 
 if (require.main === module) {
   process.exitCode = run(process.argv.slice(2));

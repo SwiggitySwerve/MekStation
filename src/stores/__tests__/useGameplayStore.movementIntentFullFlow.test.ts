@@ -28,7 +28,6 @@ import {
   addPostureActionReducer,
   appendWaypointReducer,
   INITIAL_MOVEMENT_INTENT_STATE,
-  selectAffordableBudgets,
   selectBudgetOptions,
   selectLedgerTotalMp,
 } from '@/lib/battle-session/planning/movementIntent';
@@ -210,7 +209,11 @@ describe('intent-first movement full flow (task 5.2)', () => {
       affordable: true,
     });
     // Both Walk and Run still afford Careful Stand alone.
-    expect(selectAffordableBudgets(composed, budgetContext)).toHaveLength(2);
+    expect(
+      selectBudgetOptions(composed, budgetContext).filter(
+        (budget) => budget.affordable,
+      ),
+    ).toHaveLength(2);
 
     // --- Compose: a routed 1 MP move leg (unit → {1,0}) ---------------------
     // Placing this waypoint pushes the composed total to 3 MP. The leg cost is
@@ -231,7 +234,9 @@ describe('intent-first movement full flow (task 5.2)', () => {
       budgetMp: 2,
       affordable: false,
     });
-    const affordable = selectAffordableBudgets(composed, budgetContext);
+    const affordable = selectBudgetOptions(composed, budgetContext).filter(
+      (budget) => budget.affordable,
+    );
     expect(affordable.map((b) => b.mode)).toEqual([MovementType.Run]);
     // Forced Mode = exactly one affordable budget.
     expect(affordable).toHaveLength(1);

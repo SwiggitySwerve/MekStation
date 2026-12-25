@@ -24,7 +24,7 @@ import { chooseFirstMover } from '@/utils/gameplay/turnSequence';
 function fixture(
   distance = 3,
   facing: Facing = Facing.Northeast,
-  terrain: string = TerrainType.Pavement,
+  bend = false,
 ) {
   const config = {
     mapRadius: 8,
@@ -54,12 +54,19 @@ function fixture(
     movementMode: 'walk',
     movementHeatProfile: 'mek',
   };
+  // With a bend the last step goes northeast, after a turn on the pavement.
   const path = Array.from({ length: distance }, (_, i) => ({
-    q: from.q,
+    q: from.q + (bend && i === distance - 1 ? 1 : 0),
     r: from.r - i - 1,
   }));
+  const paved = path[path.length - (bend ? 2 : 1)];
+  const turnCost = facing === Facing.North ? 0 : 1;
   const to = path[path.length - 1];
-  const grid = setHex(createHexGrid({ radius: 8 }), to, terrain);
+  const grid = setHex(
+    createHexGrid({ radius: 8 }),
+    paved,
+    TerrainType.Pavement,
+  );
   const intent: IMovementIntentState = {
     items: [
       {
@@ -69,11 +76,11 @@ function fixture(
             from: { hex: from, facingChange: 0 },
             to: { hex: to, facingChange: 0 },
             path,
-            mpCost: distance,
+            mpCost: distance + (bend ? turnCost : 0),
           },
         ],
         finalFacing: facing,
-        finalFacingMpCost: facing === Facing.North ? 0 : 1,
+        finalFacingMpCost: bend ? 0 : turnCost,
       },
     ],
     lockedMode: null,
@@ -102,11 +109,15 @@ function fixture(
         isBoxcars: true,
       }),
     });
-  return { session, options, commit, to };
+  return { session, options, commit, paved };
 }
 
-it('forecasts a final facing turn on paved ground for Run only, with the exact declaration cost and actual trigger', () => {
-  const { session, options, commit, to } = fixture();
+it('forecasts a turn on paved ground for Run only, with the exact declaration cost and actual trigger', () => {
+  const { session, options, commit, paved } = fixture(
+    3,
+    Facing.Northeast,
+    true,
+  );
   const before = JSON.stringify(session);
   const modes = options();
   expect(options()).toEqual(modes);
@@ -142,7 +153,7 @@ it('forecasts a final facing turn on paved ground for Run only, with the exact d
     additionalModifier: number;
   };
   expect(run?.checks?.[0]).toMatchObject({
-    hex: to,
+    hex: paved,
     reason: triggered.reason,
     additionalModifier: triggered.additionalModifier,
     targetNumber: 5 + triggered.additionalModifier,
@@ -164,8 +175,11 @@ it('spending an extra MP to turn does not give the next displacement bonus', () 
   });
 });
 
-it('running straight over the same pavement has no skid check', () => {
-  const { options, commit } = fixture(3, Facing.North);
+it.each([
+  ['running straight over the pavement', Facing.North],
+  ['a turn that ends the run on the pavement', Facing.Northeast],
+])('%s has no skid check', (_name, facing) => {
+  const { options, commit } = fixture(3, facing);
   expect(options().find((o) => o.mode === MovementType.Run)).toMatchObject({
     evasion: 1,
     checks: [],

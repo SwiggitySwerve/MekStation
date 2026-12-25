@@ -2,9 +2,7 @@
  * P2P host intent translation queues the terrain PSR once, between the
  * movement declaration and its lock.
  */
-import { describe, expect, it, jest } from '@jest/globals';
-
-import type { BotPlayer } from '@/simulation/ai/BotPlayer';
+import { describe, expect, it } from '@jest/globals';
 
 import {
   WATER_1,
@@ -17,15 +15,11 @@ import {
   translateIntentToEvents,
 } from '@/lib/p2p/intentTranslation';
 import {
-  type Facing,
   GameEventType,
   GamePhase,
   GameSide,
   MovementType,
   PSRTrigger,
-  type IGameEvent,
-  type IGameSession,
-  type IHexCoordinate,
 } from '@/types/gameplay';
 import { diceRollerFromD6 } from '@/utils/gameplay/diceTypes';
 import {
@@ -38,73 +32,6 @@ import {
 } from '@/utils/gameplay/gameSession';
 
 describe('interactive terrain PSRs on the AI, engine and P2P paths', () => {
-  const OPPONENT_ID = 'opponent-1';
-  const PLAYER_ID = 'player-1';
-
-  function aiSession(): IGameSession {
-    let session = createGameSession(
-      {
-        mapRadius: 6,
-        turnLimit: 30,
-        victoryConditions: ['elimination'],
-        optionalRules: [],
-      },
-      [
-        makeUnit(PLAYER_ID, GameSide.Player),
-        makeUnit(OPPONENT_ID, GameSide.Opponent),
-      ],
-    );
-    session = startGame(session, GameSide.Player);
-    session = rollInitiative(session, GameSide.Opponent, () => 6);
-    return advancePhase(session);
-  }
-
-  function stubBot(
-    unitId: string,
-    to: IHexCoordinate,
-    from: IHexCoordinate,
-    facing: Facing,
-  ): BotPlayer {
-    return {
-      evaluateRetreat: jest.fn(() => null),
-      playMovementPhase: jest.fn((aiUnit: { unitId: string }) =>
-        aiUnit.unitId === unitId
-          ? {
-              type: GameEventType.MovementDeclared,
-              payload: {
-                unitId,
-                from,
-                to,
-                facing,
-                movementType: MovementType.Walk,
-                mpUsed: 1,
-                heatGenerated: 1,
-              },
-            }
-          : null,
-      ),
-    } as unknown as BotPlayer;
-  }
-
-  function waterOneHexAhead(session: IGameSession, unitId: string) {
-    const unit = session.currentState.units[unitId];
-    const to = { q: unit.position.q, r: unit.position.r + 1 };
-    return {
-      from: unit.position,
-      to,
-      facing: unit.facing,
-      grid: makeGrid({ [`${to.q},${to.r}`]: WATER_1 }),
-    };
-  }
-
-  function unitEvents(events: readonly IGameEvent[], unitId: string) {
-    return events
-      .filter(
-        (event) => (event.payload as { unitId?: string }).unitId === unitId,
-      )
-      .map((event) => event.type);
-  }
-
   it('T-I7 P2P host translation emits declare, PSR, lock with dense sequences, rolled once', () => {
     const HOST = 'host-peer';
     const GUEST = 'guest-peer';

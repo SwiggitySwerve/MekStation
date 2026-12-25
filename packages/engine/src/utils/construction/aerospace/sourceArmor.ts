@@ -102,7 +102,7 @@ const fail = (reason: string): IAerospaceSourceArmorUnsupported => ({
   reason,
 });
 
-function readTagString(
+export function readTagString(
   rawTags: Record<string, string | string[]>,
   key: string,
 ): string | undefined {
@@ -127,8 +127,9 @@ function parseExplicitArmorWeight(
   return { ok: true, weight: parsed.value };
 }
 
-function resolveUniformArmorClan(
-  source: AerospaceArmorSource,
+/** Whether the unit's uniform armor is Clan-made: its armor tags, then its chassis. */
+export function resolveUniformArmorClan(
+  source: Pick<AerospaceArmorSource, 'type' | 'armorTech' | 'rawTags'>,
 ):
   | { readonly ok: true; readonly clan: boolean }
   | { readonly ok: false; readonly reason: string } {
@@ -159,7 +160,7 @@ function resolveUniformArmorClan(
  * copies `<Loc>_armor_type` into armorTechLevel; honor explicit `<Loc>_armor_tech*`
  * ("Clan" / "Inner Sphere" / numeric) and fall back to `isClanTechLevel(code)`.
  */
-function resolvePatchworkArcClan(
+export function resolvePatchworkArcClan(
   rawTags: Record<string, string | string[]>,
   label: string,
   armorCode: number,

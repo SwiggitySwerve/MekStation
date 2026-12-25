@@ -1,7 +1,4 @@
-import {
-  calculateProtoMechBV,
-  calculateProtoSpeedFactor,
-} from '../protoMechBV';
+import { calculateProtoMechBV } from '../protoMechBV';
 import { buildProto } from './protoMechBV.test.helpers';
 
 // Actual BVCalculator component observations at MegaMek 48fcb2f6.
@@ -21,7 +18,6 @@ const cases = [
 it.each(cases)(
   'uses Run %s and Jump %s for speed factor %s',
   (runMP, jumpMP, factor) => {
-    expect(calculateProtoSpeedFactor(runMP, jumpMP)).toBe(factor);
     const unit = buildProto({ tonnage: 5, walkMP: 1, runMP, jumpMP });
     const before = JSON.stringify(unit);
     const result = calculateProtoMechBV(unit);

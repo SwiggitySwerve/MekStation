@@ -18,7 +18,6 @@ import { getLoggedUnresolvable } from '@/utils/construction/equipmentBV/catalogL
 import {
   calculateProtoMechBV,
   calculateProtoPointBV,
-  calculateProtoSpeedFactor,
   getProtoChassisMultiplier,
 } from '@/utils/construction/protomech/protoMechBV';
 
@@ -42,33 +41,6 @@ it.each(['ProtoQuadMeleeSystem', 'ProtoMechQuadMeleeSystem'])(
     expect([...getLoggedUnresolvable()]).toEqual([]);
   },
 );
-
-// =============================================================================
-// calculateProtoSpeedFactor
-// =============================================================================
-
-describe('calculateProtoSpeedFactor', () => {
-  it('baseline: run 5, jump 0 → 1.00', () => {
-    expect(calculateProtoSpeedFactor(5, 0)).toBe(1);
-  });
-
-  it('run 6, jump 4 → mp = 6 + round(4/2) = 8 → sf ≈ 1.37', () => {
-    // pow(1 + 3/10, 1.2) = 1.3738... → round(1.3738 × 100) / 100 = 1.37
-    const sf = calculateProtoSpeedFactor(6, 4);
-    expect(sf).toBeCloseTo(1.37, 2);
-  });
-
-  it('run 8, jump 8 → mp = 8 + 4 = 12 → sf ≈ 1.89', () => {
-    const sf = calculateProtoSpeedFactor(8, 8);
-    expect(sf).toBeCloseTo(1.89, 2);
-  });
-
-  it('run 3, jump 0 (ultraheavy) → mp = 3 → sf ≈ 0.77', () => {
-    // pow(1 + (3-5)/10, 1.2) = pow(0.8, 1.2) ≈ 0.7664 → 0.77
-    const sf = calculateProtoSpeedFactor(3, 0);
-    expect(sf).toBeCloseTo(0.77, 2);
-  });
-});
 
 // =============================================================================
 // getProtoChassisMultiplier

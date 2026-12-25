@@ -13,12 +13,7 @@ export const customFormulaStorage: ICustomFormulaStorage = {
   load: async () => {
     const db = getIndexedDBService();
     await db.initialize();
-    try {
-      return await db.getAll<IStoredFormula>(STORES.CUSTOM_FORMULAS);
-    } catch {
-      // The store might not exist yet.
-      return [];
-    }
+    return db.getAll<IStoredFormula>(STORES.CUSTOM_FORMULAS);
   },
   save: (record) =>
     getIndexedDBService().put(

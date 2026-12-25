@@ -27,23 +27,11 @@ describe('Card', () => {
       expect(card).toHaveClass('bg-surface-base/30');
     });
 
-    it('should apply header variant', () => {
-      render(<Card variant="header">Header</Card>);
-      const card = screen.getByText('Header');
-      expect(card).toHaveClass('bg-surface-base/50');
-    });
-
     it('should apply interactive variant', () => {
       render(<Card variant="interactive">Interactive</Card>);
       const card = screen.getByText('Interactive');
       expect(card).toHaveClass('cursor-pointer');
       expect(card).toHaveClass('hover:border-border-theme');
-    });
-
-    it('should apply gradient variant', () => {
-      render(<Card variant="gradient">Gradient</Card>);
-      const card = screen.getByText('Gradient');
-      expect(card).toHaveClass('backdrop-blur');
     });
 
     it('should apply custom className', () => {

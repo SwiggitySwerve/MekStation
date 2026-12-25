@@ -131,14 +131,14 @@ test('no unit change returns empty without reading a repository and preserves th
     version: 1,
     milliseconds: Object.fromEntries(tests.map(({ key }) => [key, 100])),
   };
-  // Pinned for the worker-adjusted planner (gates 1 worker, library-smoke 4 workers, split=test).
+  // Pinned for the worker-adjusted planner (gates in lanes, library-smoke 4 workers, split=test).
   // Every test is weighed, so unknownKeys is [].
   assert.equal(
     crypto
       .createHash('sha256')
       .update(JSON.stringify(planShards(tests, timing)))
       .digest('hex'),
-    'bba12ba6ce195d829142441a48cc532052ee66c85bbc4e2a0128613e6079b50b',
+    'c4a44ffecabadd6deb59e4f6aecb02fb65ba5d7edb17761f229ca0116c2ec654',
   );
   assert.equal(
     JSON.stringify(planShards(tests, timing, 2, [])),
@@ -302,7 +302,10 @@ test('data files are allocated by measured file weight; unmeasured tests take th
     .flatMap(({ tasks }) => tasks)
     .filter(({ suite }) => suite === 'data');
   assert.equal(
-    tasks.reduce((sum, t) => sum + t.milliseconds, 0),
+    Math.round(
+      tasks.reduce((sum, t) => sum + t.milliseconds, 0) *
+        suitesForDataSpecs(data).at(-1).lanes,
+    ),
     153218,
   );
   assert.equal(plan.unknown, 1);

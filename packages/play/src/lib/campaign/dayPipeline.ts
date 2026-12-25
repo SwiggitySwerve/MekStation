@@ -254,17 +254,6 @@ export class DayPipelineRegistry {
   };
 
   /**
-   * Get processors registered for a specific phase.
-   *
-   * @param phase - The phase to filter by
-   */
-  getProcessorsByPhase = (phase: DayPhase): readonly IDayProcessor[] => {
-    return this.processors
-      .filter((p) => p.phase === phase)
-      .sort((a, b) => a.phase - b.phase);
-  };
-
-  /**
    * Process one day through all registered processors.
    *
    * Processors are executed in phase order. Each processor receives

@@ -4,7 +4,6 @@
 
 export interface MockCanvasContext {
   drawImage: jest.Mock;
-  scale: jest.Mock;
   setTransform: jest.Mock;
   fillRect: jest.Mock;
   getImageData: jest.Mock;
@@ -28,7 +27,6 @@ const originalRevokeObjectURL = URL.revokeObjectURL;
 export function createMockCanvas(): MockCanvas {
   const ctx: MockCanvasContext = {
     drawImage: jest.fn(),
-    scale: jest.fn(),
     setTransform: jest.fn(),
     fillRect: jest.fn(),
     // The size asked for, with a one-pixel stand-in for the pixels themselves.
@@ -48,12 +46,7 @@ export function createMockCanvas(): MockCanvas {
     width: 0,
     height: 0,
     getContext: jest.fn().mockReturnValue(ctx),
-    toDataURL: jest.fn((type = 'image/png') => {
-      if (type === 'image/jpeg') {
-        return 'data:image/jpeg;base64,jpeg-payload';
-      }
-      return 'data:image/png;base64,png-payload';
-    }),
+    toDataURL: jest.fn(() => 'data:image/png;base64,png-payload'),
     ctx,
   };
 

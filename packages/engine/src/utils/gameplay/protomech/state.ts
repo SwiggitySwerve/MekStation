@@ -95,45 +95,6 @@ export interface IProtoMechCombatState {
 }
 
 // =============================================================================
-// Lookup helpers
-// =============================================================================
-
-/**
- * Read armor remaining for a location (returns 0 when the key isn't present).
- */
-export function getProtoArmor(
-  state: IProtoMechCombatState,
-  location: ProtoLocation,
-): number {
-  return state.armorByLocation[location] ?? 0;
-}
-
-/**
- * Read structure remaining for a location (returns 0 when the key isn't present).
- */
-export function getProtoStructure(
-  state: IProtoMechCombatState,
-  location: ProtoLocation,
-): number {
-  return state.structureByLocation[location] ?? 0;
-}
-
-/**
- * True if the initial state carried a key for the location. This reports the
- * data as given; `isSupportedProtoMechDamageState` decides whether the keys
- * match the chassis.
- */
-export function protoHasLocation(
-  state: IProtoMechCombatState,
-  location: ProtoLocation,
-): boolean {
-  return (
-    Object.prototype.hasOwnProperty.call(state.armorByLocation, location) ||
-    Object.prototype.hasOwnProperty.call(state.structureByLocation, location)
-  );
-}
-
-// =============================================================================
 // State constructor
 // =============================================================================
 

@@ -1,7 +1,7 @@
 /**
  * Custom Unit Service Tests
  *
- * Tests for CRUD operations on user-created unit variants.
+ * Tests for saving and listing user-created unit variants.
  */
 
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
@@ -21,9 +21,7 @@ jest.mock('@/services/persistence/IndexedDBService', () => {
   const _mock_indexedDBService = {
     initialize: jest.fn().mockResolvedValue(undefined),
     put: jest.fn().mockResolvedValue(undefined),
-    get: jest.fn(),
     getAll: jest.fn(),
-    delete: jest.fn().mockResolvedValue(undefined),
   };
   return {
     getIndexedDBService: () => _mock_indexedDBService,
@@ -114,108 +112,6 @@ describe('CustomUnitService', () => {
       const id2 = await service.create(unit2);
 
       expect(id1).not.toBe(id2);
-    });
-  });
-
-  // ============================================================================
-  // update()
-  // ============================================================================
-  describe('update()', () => {
-    it('should initialize database before updating', async () => {
-      const unit = createMockUnit({ id: 'custom-123' });
-      mockIndexedDB.get.mockResolvedValueOnce(unit);
-
-      await service.update('custom-123', unit);
-
-      expect(mockIndexedDB.initialize).toHaveBeenCalled();
-    });
-
-    it('should throw NotFoundError for non-existent unit', async () => {
-      mockIndexedDB.get.mockResolvedValueOnce(null);
-
-      await expect(
-        service.update('non-existent', createMockUnit()),
-      ).rejects.toThrow('Custom Unit');
-    });
-
-    it('should update existing unit', async () => {
-      const existing = createMockUnit({ id: 'custom-123' });
-      const updated = { ...existing, chassis: 'Updated Mech' };
-
-      mockIndexedDB.get.mockResolvedValueOnce(existing);
-
-      await service.update('custom-123', updated);
-
-      expect(mockIndexedDB.put).toHaveBeenCalledWith(
-        STORES.CUSTOM_UNITS,
-        'custom-123',
-        expect.objectContaining({ id: 'custom-123', chassis: 'Updated Mech' }),
-      );
-    });
-
-    it('should preserve ID even if different ID provided in unit', async () => {
-      const existing = createMockUnit({ id: 'custom-123' });
-      const updated = { ...existing, id: 'different-id' };
-
-      mockIndexedDB.get.mockResolvedValueOnce(existing);
-
-      await service.update('custom-123', updated);
-
-      expect(mockIndexedDB.put).toHaveBeenCalledWith(
-        STORES.CUSTOM_UNITS,
-        'custom-123',
-        expect.objectContaining({ id: 'custom-123' }),
-      );
-    });
-  });
-
-  // ============================================================================
-  // delete()
-  // ============================================================================
-  describe('delete()', () => {
-    it('should initialize database before deleting', async () => {
-      await service.delete('custom-123');
-
-      expect(mockIndexedDB.initialize).toHaveBeenCalled();
-    });
-
-    it('should delete unit from database', async () => {
-      await service.delete('custom-123');
-
-      expect(mockIndexedDB.delete).toHaveBeenCalledWith(
-        STORES.CUSTOM_UNITS,
-        'custom-123',
-      );
-    });
-  });
-
-  // ============================================================================
-  // getById()
-  // ============================================================================
-  describe('getById()', () => {
-    it('should initialize database before getting', async () => {
-      mockIndexedDB.get.mockResolvedValueOnce(null);
-
-      await service.getById('custom-123');
-
-      expect(mockIndexedDB.initialize).toHaveBeenCalled();
-    });
-
-    it('should return null for non-existent unit', async () => {
-      mockIndexedDB.get.mockResolvedValueOnce(undefined);
-
-      const result = await service.getById('non-existent');
-
-      expect(result).toBeNull();
-    });
-
-    it('should return unit data', async () => {
-      const unit = createMockUnit({ id: 'custom-123' });
-      mockIndexedDB.get.mockResolvedValueOnce(unit);
-
-      const result = await service.getById('custom-123');
-
-      expect(result).toEqual(unit);
     });
   });
 
@@ -382,28 +278,6 @@ describe('CustomUnitService', () => {
         /^Skipping custom unit 1 "bad": .*has no pinned size table/,
       );
       warn.mockRestore();
-    });
-  });
-
-  // ============================================================================
-  // exists()
-  // ============================================================================
-  describe('exists()', () => {
-    it('should return false for non-existent unit', async () => {
-      mockIndexedDB.get.mockResolvedValueOnce(null);
-
-      const result = await service.exists('non-existent');
-
-      expect(result).toBe(false);
-    });
-
-    it('should return true for existing unit', async () => {
-      const unit = createMockUnit({ id: 'custom-123' });
-      mockIndexedDB.get.mockResolvedValueOnce(unit);
-
-      const result = await service.exists('custom-123');
-
-      expect(result).toBe(true);
     });
   });
 });

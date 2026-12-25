@@ -11,6 +11,7 @@ import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 import { getBaseEngineWeight } from '@/utils/construction/engineCalculations';
 import { ceilComponentTons } from '@/utils/physical/weightUtils';
 
+import { compactId } from './compactId';
 import { partialWingJumpBonus } from './partialWing';
 
 // =============================================================================
@@ -69,10 +70,7 @@ export function hasProtoPartialWing(
   equipment: readonly { readonly equipmentId: string }[],
 ): boolean {
   return equipment.some((mount) =>
-    mount.equipmentId
-      .toLowerCase()
-      .replace(/[^a-z0-9]/g, '')
-      .includes('partialwing'),
+    compactId(mount.equipmentId).includes('partialwing'),
   );
 }
 

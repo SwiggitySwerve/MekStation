@@ -24,14 +24,9 @@ export function renderFogMarker(
   token: IUnitToken,
   upright?: string,
 ): React.ReactElement | null {
-  if (token.fogStatus !== 'hidden' && token.fogStatus !== 'lastKnown') {
-    return null;
-  }
+  if (token.fogStatus !== 'lastKnown') return null;
 
-  const stroke = token.fogStatus === 'hidden' ? '#64748b' : '#f59e0b';
-  const fill = token.fogStatus === 'hidden' ? '#0f172a' : '#1f2937';
-  const title =
-    token.fogStatus === 'hidden' ? 'Hidden contact' : 'Last known contact';
+  const title = 'Last known contact';
 
   return (
     <g
@@ -42,7 +37,7 @@ export function renderFogMarker(
       transform={upright}
     >
       <title>{title}</title>
-      <circle r={14} fill={fill} stroke={stroke} strokeWidth={2} />
+      <circle r={14} fill="#1f2937" stroke="#f59e0b" strokeWidth={2} />
       <text
         x={0}
         y={5}

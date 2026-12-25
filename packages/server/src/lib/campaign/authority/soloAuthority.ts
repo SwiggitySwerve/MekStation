@@ -25,7 +25,7 @@ import {
   campaignLaunchHeadPorts,
   campaignStreamRef,
   resolveCampaignLaunchHead,
-  sameCampaignHead as sameSoloHead,
+  sameCampaignHead,
 } from './campaignLaunchHead';
 import { isCampaignSourceHere, isSharedCampaign } from './localCampaignSource';
 import { readSoloJournalState, soloJournalMarker } from './soloJournal';
@@ -164,12 +164,10 @@ export function readSoloSource(
   return resolveSoloSource(readSoloAuthority(db, access));
 }
 
-export { sameSoloHead };
-
 export function assertSoloOperationHead(
   actual: SoloHead,
   expected: SoloHead,
 ): void {
-  if (!sameSoloHead(actual, expected))
+  if (!sameCampaignHead(actual, expected))
     throw new SoloOperationConflict('changed');
 }

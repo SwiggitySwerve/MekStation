@@ -44,7 +44,11 @@ import { appendEvent } from './gameSessionCore';
 import { dumpingBinsHit } from './gameState/ammoDump';
 import { isRiscPulseModuleName } from './riscPulseModule';
 
-function findExplodingAmmoBin(
+/**
+ * The loaded explosive bin a critical slot names. A slot with no bin id takes
+ * the first such bin in its location.
+ */
+export function findExplodingAmmoBin(
   ammoState: Record<string, IAmmoSlotState>,
   location: string,
   ammoBinId?: string,
@@ -77,21 +81,16 @@ function criticalExplosionBin(
   );
 }
 
-function cascadedArmFor(
-  location: CombatLocation,
-  newlyDestroyed: readonly CombatLocation[],
-): CombatLocation | undefined {
-  if (
-    location === 'left_torso' &&
-    newlyDestroyed.includes('left_arm' as CombatLocation)
-  ) {
-    return 'left_arm' as CombatLocation;
+/** The arm that newly went with this destroyed side torso. */
+export function cascadedArmFor(
+  location: string,
+  newlyDestroyed: readonly string[],
+): 'left_arm' | 'right_arm' | undefined {
+  if (location === 'left_torso' && newlyDestroyed.includes('left_arm')) {
+    return 'left_arm';
   }
-  if (
-    location === 'right_torso' &&
-    newlyDestroyed.includes('right_arm' as CombatLocation)
-  ) {
-    return 'right_arm' as CombatLocation;
+  if (location === 'right_torso' && newlyDestroyed.includes('right_arm')) {
+    return 'right_arm';
   }
   return undefined;
 }

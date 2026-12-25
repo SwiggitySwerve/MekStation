@@ -1,8 +1,5 @@
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import {
-  BAArmorType,
-  BAChassisType,
-  BAManipulator,
   BAWeightClass,
   BA_VALIDATION_RULES,
   BA_WEIGHT_CLASS_LIMITS,
@@ -10,11 +7,7 @@ import {
 import { measureBlkSourceMass } from '@/utils/construction/blkSourceMass';
 import { constructionWeightErrors } from '@/utils/validation/nativeConstructionMass';
 
-import {
-  assessTrooperMass,
-  computeTrooperMass,
-  validateTrooperMass,
-} from '../mass';
+import { assessTrooperMass, validateTrooperMass } from '../mass';
 import { deriveBattleArmorSourceMass } from '../sourceMassAdapter';
 
 // Pinned MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587
@@ -154,74 +147,6 @@ describe('Battle Armor mass precision and editor/native agreement', () => {
     );
     expect(unknownClass.isValid).toBe(false);
     expect(unknownClass.errors[0]).toMatch(/^VAL-BA-CLASS:/);
-  });
-
-  it('preserves exact per-suit kg sums in computeTrooperMass without 10 kg rounding', () => {
-    const breakdown750 = computeTrooperMass({
-      armorPoints: 6, // 300 kg
-      armorType: BAArmorType.STANDARD,
-      chassisType: BAChassisType.BIPED,
-      leftManipulator: BAManipulator.NONE,
-      rightManipulator: BAManipulator.NONE,
-      weapons: [],
-      equipment: [
-        {
-          equipmentId: 'custom-gear',
-          name: 'Custom Gear',
-          location: 'Body' as never,
-          massKg: 450,
-          slotsUsed: 1,
-        },
-      ],
-    });
-    expect(breakdown750.totalMass).toBe(750);
-    expect(
-      validateTrooperMass(breakdown750.totalMass, BAWeightClass.LIGHT).isValid,
-    ).toBe(true);
-
-    const breakdown751 = computeTrooperMass({
-      armorPoints: 6,
-      armorType: BAArmorType.STANDARD,
-      chassisType: BAChassisType.BIPED,
-      leftManipulator: BAManipulator.NONE,
-      rightManipulator: BAManipulator.NONE,
-      weapons: [],
-      equipment: [
-        {
-          equipmentId: 'custom-gear',
-          name: 'Custom Gear',
-          location: 'Body' as never,
-          massKg: 451,
-          slotsUsed: 1,
-        },
-      ],
-    });
-    expect(breakdown751.totalMass).toBe(751);
-    expect(
-      validateTrooperMass(breakdown751.totalMass, BAWeightClass.LIGHT).isValid,
-    ).toBe(false);
-
-    const breakdown754 = computeTrooperMass({
-      armorPoints: 6,
-      armorType: BAArmorType.STANDARD,
-      chassisType: BAChassisType.BIPED,
-      leftManipulator: BAManipulator.NONE,
-      rightManipulator: BAManipulator.NONE,
-      weapons: [],
-      equipment: [
-        {
-          equipmentId: 'custom-gear',
-          name: 'Custom Gear',
-          location: 'Body' as never,
-          massKg: 454,
-          slotsUsed: 1,
-        },
-      ],
-    });
-    expect(breakdown754.totalMass).toBe(754);
-    expect(
-      validateTrooperMass(breakdown754.totalMass, BAWeightClass.LIGHT).isValid,
-    ).toBe(false);
   });
 
   it('matches native sourceMassAdapter + constructionWeightErrors on 750 kg vs 751 kg / 754 kg while preserving exact per-suit and squad sums', () => {

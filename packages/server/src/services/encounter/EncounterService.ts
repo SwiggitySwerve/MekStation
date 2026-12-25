@@ -218,13 +218,13 @@ export class EncounterService {
 
     return this.repository.updateEncounter(encounterId, {
       opponentForceId: forceId,
-      opForConfig: undefined, // Clear OpFor config when setting explicit force
+      opForConfig: null, // Clear OpFor config when setting explicit force
     });
   };
 
   clearOpponentForce = (encounterId: string): IEncounterOperationResult => {
     return this.repository.updateEncounter(encounterId, {
-      opponentForceId: undefined,
+      opponentForceId: null,
     });
   };
 

@@ -21,6 +21,9 @@ const MAP = 'scripts/qc/boundaries/packages.json';
 const env = Object.fromEntries(
   Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')),
 );
+// The planted files stay out of the store that real runs share.
+const store = fs.mkdtempSync(path.join(os.tmpdir(), 'boundaries-store-'));
+env.MEKSTATION_PARSE_STORE = store;
 
 const map = {
   mayImport: {
@@ -61,7 +64,7 @@ const baseFiles = {
     "import { rules } from '../engine/rules';\nexport interface IScreen { id: number }\nexport const screen = rules;\n",
 };
 
-const temporary = [];
+const temporary = [store];
 after(() => {
   for (const dir of temporary) fs.rmSync(dir, { recursive: true, force: true });
 });
@@ -516,4 +519,38 @@ test('counts every route file in src/pages/api as server', () => {
     routes.filter((name) => packageOf(paths, name) !== 'server'),
     [],
   );
+});
+
+test('finds a planted import with every other file stored, and again once it is', () => {
+  const root = repository();
+  assert.equal(run(root).status, 0);
+  write(root, { 'src/engine/bad.ts': badImport });
+  const first = run(root);
+  assert.equal(first.status, 1, first.output);
+  assert.match(first.output, /src\/engine\/bad\.ts:1: engine -> web/);
+  assert.deepEqual(run(root), first);
+});
+
+test('judges stored text by where the file is now', () => {
+  const text = '// the same text in two packages\n' + badImport;
+  passes({ 'src/components/same.ts': text });
+  fails({ 'src/engine/same.ts': text }, [/src\/engine\/same\.ts:2: engine/]);
+});
+
+test('finds a planted import when the stored packs are damaged', () => {
+  const root = repository({ 'src/engine/bad.ts': badImport });
+  const expected = run(root);
+  assert.equal(expected.status, 1, expected.output);
+  const packs = fs.readdirSync(store).map((name) => path.join(store, name));
+  assert.ok(packs.length > 0);
+  for (const damage of [
+    () => '',
+    () => 'not a pack',
+    (text) => text.slice(0, -20),
+    (text) => text.replace('@/components/screen', '@/components/scream'),
+  ]) {
+    for (const pack of packs)
+      fs.writeFileSync(pack, damage(fs.readFileSync(pack, 'utf8')));
+    assert.deepEqual(run(root), expected);
+  }
 });

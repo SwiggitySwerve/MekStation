@@ -128,8 +128,6 @@ export interface IConnectOptions {
   reconnect?: boolean;
   /** Optional cap for consecutive reconnect attempts before terminal close. */
   maxReconnectAttempts?: number;
-  /** Legacy display seed; no longer sent as a SessionJoin resume hint. */
-  lastSeq?: number;
 }
 
 // =============================================================================
@@ -238,7 +236,7 @@ interface IClientState {
 
 interface IQueuedInboundEvent {
   readonly event: unknown;
-  readonly deliverySequence?: number;
+  readonly deliverySequence: number | undefined;
 }
 
 type ClientEmit = (name: IClientEventName, payload: unknown) => boolean;
@@ -256,6 +254,11 @@ type ServerMessageHandlerContext = {
   readonly resendPending: (scope?: 'committed') => void;
 };
 type ServerMessageHandler = (context: ServerMessageHandlerContext) => void;
+
+/** Hands the frame to `event` listeners as it arrived. */
+const forwardFrame: ServerMessageHandler = ({ message, emit }) => {
+  emit('event', message);
+};
 
 const SERVER_MESSAGE_HANDLERS: Record<
   IServerMessage['kind'],
@@ -311,10 +314,7 @@ const SERVER_MESSAGE_HANDLERS: Record<
         deliverySequence,
         'replay',
       )) {
-        state.replayBuffer.push({
-          event: admitted,
-          ...(deliverySequence !== undefined ? { deliverySequence } : {}),
-        });
+        state.replayBuffer.push({ event: admitted, deliverySequence });
       }
     }
   },
@@ -429,9 +429,7 @@ const SERVER_MESSAGE_HANDLERS: Record<
       if (!state.ready) {
         state.pendingLiveEvents.push({
           event,
-          ...(eventMessage.deliverySequence !== undefined
-            ? { deliverySequence: eventMessage.deliverySequence }
-            : {}),
+          deliverySequence: eventMessage.deliverySequence,
         });
         continue;
       }
@@ -441,14 +439,7 @@ const SERVER_MESSAGE_HANDLERS: Record<
         updateLastSeq,
         requestResync,
         acknowledgeDelivery,
-        queued: [
-          {
-            event,
-            ...(eventMessage.deliverySequence !== undefined
-              ? { deliverySequence: eventMessage.deliverySequence }
-              : {}),
-          },
-        ],
+        queued: [{ event, deliverySequence: eventMessage.deliverySequence }],
       });
     }
     if (!wasBlocked && state.blockedBySequenceCollision) {
@@ -530,54 +521,25 @@ const SERVER_MESSAGE_HANDLERS: Record<
     );
     emit('event', message);
   },
-  MatchPaused: ({ message, emit }) => {
-    emit('event', message);
-  },
-  MatchResumed: ({ message, emit }) => {
-    emit('event', message);
-  },
-  SeatTimedOut: ({ message, emit }) => {
-    emit('event', message);
-  },
-  HostMigrated: ({ message, emit }) => {
-    emit('event', message);
-  },
-  CampaignSnapshot: ({ message, emit }) => {
-    emit('event', message);
-  },
-  CampaignEvent: ({ message, emit }) => {
-    emit('event', message);
-  },
-  CampaignProposal: ({ message, emit }) => {
-    emit('event', message);
-  },
-  CampaignDecision: ({ message, emit }) => {
-    emit('event', message);
-  },
-  CampaignParticipation: ({ message, emit }) => {
-    emit('event', message);
-  },
+  OwnPicks: forwardFrame,
+  MatchPaused: forwardFrame,
+  MatchResumed: forwardFrame,
+  SeatTimedOut: forwardFrame,
+  HostMigrated: forwardFrame,
+  CampaignSnapshot: forwardFrame,
+  CampaignEvent: forwardFrame,
+  CampaignProposal: forwardFrame,
+  CampaignDecision: forwardFrame,
+  CampaignParticipation: forwardFrame,
   // Grant-channel frames (task 3.3): emit as events so a replica client
   // can apply via applyCampaignGrantDelivery. No room-code lastSeq.
-  CampaignGrantDelivery: ({ message, emit }) => {
-    emit('event', message);
-  },
-  CampaignGrantRebaseline: ({ message, emit }) => {
-    emit('event', message);
-  },
-  CampaignGrantSnapshot: ({ message, emit }) => {
-    emit('event', message);
-  },
+  CampaignGrantDelivery: forwardFrame,
+  CampaignGrantRebaseline: forwardFrame,
+  CampaignGrantSnapshot: forwardFrame,
   // Bare notices: no sequence, so nothing to apply or acknowledge.
-  CampaignRulesChanged: ({ message, emit }) => {
-    emit('event', message);
-  },
-  CampaignForcesChanged: ({ message, emit }) => {
-    emit('event', message);
-  },
-  GameMasterActed: ({ message, emit }) => {
-    emit('event', message);
-  },
+  CampaignRulesChanged: forwardFrame,
+  CampaignForcesChanged: forwardFrame,
+  GameMasterActed: forwardFrame,
 };
 
 interface IApplyQueuedEventsContext {
@@ -795,7 +757,7 @@ export function connect(
     appliedIdentityByDelivery: new Map(),
     appliedIdentities: new Map(),
     blockedBySequenceCollision: false,
-    lastSeq: options.lastSeq ?? -1,
+    lastSeq: -1,
     lastAppliedDelivery: -1,
     reconnectAttempt: 0,
     reconnectTimer: null,

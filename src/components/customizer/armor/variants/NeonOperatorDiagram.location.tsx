@@ -1,6 +1,7 @@
 import React from 'react';
 
 import { MechLocation } from '@/types/construction';
+import { getLocationAbbreviation } from '@/types/construction/MechConfigurationSystem';
 import { darkenColor } from '@/utils/armor/armorColors';
 
 import type { BaseArmorLocationProps } from '../shared/ArmorVariantRenderHelpers';
@@ -8,13 +9,13 @@ import type { ResolvedPosition } from '../shared/layout';
 
 import { ArmorCapacityFill } from '../shared/ArmorCapacityFill';
 import { ArmorLocationInteractionGroup } from '../shared/ArmorLocationInteractionGroup';
-import { getLocationLabel, hasTorsoRear } from '../shared/MechSilhouette';
+import { ProgressRing } from '../shared/LocationRenderer';
+import { hasTorsoRear } from '../shared/MechSilhouette';
 import {
   getFrameFilter,
   type NeonArmorValues,
   type NeonColors,
   type NeonGeometry,
-  ProgressRing,
   resolveNeonArmorValues,
   resolveNeonColors,
   resolveNeonGeometry,
@@ -250,20 +251,12 @@ export function NeonLocation({
   isHovered,
   onClick,
   onHover,
-  configType = 'biped',
 }: NeonLocationProps): React.ReactElement {
-  const label = getLocationLabel(location, configType);
+  const label = getLocationAbbreviation(location);
   const showRear = hasTorsoRear(location);
   const isHead = location === MechLocation.HEAD;
   const values = resolveNeonArmorValues(data, showRear);
-  const colors = resolveNeonColors({
-    current: values.current,
-    maximum: values.maximum,
-    rear: values.rear,
-    showRear,
-    isSelected,
-    isHovered,
-  });
+  const colors = resolveNeonColors(values, isSelected, isHovered);
   const geometry = resolveNeonGeometry(position, showRear);
   const frontLabel = showRear ? `${label}-F` : label;
 

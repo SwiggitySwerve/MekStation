@@ -5,7 +5,7 @@ import {
   createGameSession,
   hydrateGameSessionFromEvents,
 } from '../gameSessionCore';
-import { deriveStateAtSequence } from '../gameState';
+import { deriveState } from '../gameState';
 import {
   baseGameUnit,
   SAMPLE_AERO_INIT,
@@ -159,8 +159,9 @@ const fighter = baseGameUnit({
 
 it('restores aerospace arc damage, SI and heat while retaining both construction ceilings', () => {
   const { id, events } = open(fighter);
-  const state = deriveStateAtSequence(id, JSON.parse(JSON.stringify(events)), 0)
-    .units[fighter.id];
+  const state = deriveState(id, JSON.parse(JSON.stringify(events))).units[
+    fighter.id
+  ];
   expect(state.combatState).toMatchObject({
     kind: 'aero',
     state: {
@@ -215,7 +216,7 @@ it('rejects an unsupported producer, omitted locations, extra bins and condition
   });
   const { id, events } = open(unit);
   const unversioned = { ...events[0], payload: { config, units: [unit] } };
-  expect(() => deriveStateAtSequence(id, [unversioned], 0)).toThrow(
+  expect(() => deriveState(id, [unversioned])).toThrow(
     /recorded battle opening/,
   );
   expect(() =>

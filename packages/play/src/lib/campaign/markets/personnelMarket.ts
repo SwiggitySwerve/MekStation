@@ -197,9 +197,9 @@ export function calculateHireCost(
   role: CampaignPersonnelRole,
   experience: MarketExperienceLevel,
 ): number {
-  const category = getRoleCategory(role);
-  const base = BASE_COST[category] ?? BASE_COST.civilian;
-  return base * EXPERIENCE_COST_MULTIPLIER[experience];
+  return (
+    BASE_COST[getRoleCategory(role)] * EXPERIENCE_COST_MULTIPLIER[experience]
+  );
 }
 
 /**
@@ -365,16 +365,4 @@ export function removeExpiredOffers(
   currentDate: string,
 ): IPersonnelMarketOffer[] {
   return offers.filter((offer) => offer.expirationDate >= currentDate);
-}
-
-/** Finds and returns an offer by ID for hiring. */
-export function hirePerson(
-  offerId: string,
-  offers: readonly IPersonnelMarketOffer[],
-): { hired: IPersonnelMarketOffer | null; reason?: string } {
-  const offer = offers.find((o) => o.id === offerId);
-  if (!offer) {
-    return { hired: null, reason: 'Offer not found' };
-  }
-  return { hired: offer };
 }

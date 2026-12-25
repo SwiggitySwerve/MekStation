@@ -7,16 +7,7 @@ import { exportPreset } from '@/lib/campaign/presetService';
 import { loadCampaignPresetFile } from '@/stores/campaign/campaignPresetFile';
 import { useCampaignStore as getCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { downloadTextFile } from '@/utils/downloadTextFile';
-
-/** jsdom and older browsers have no `File.text()`. */
-function readText(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(reader.error);
-    reader.readAsText(file);
-  });
-}
+import { readTextFile } from '@/utils/readTextFile';
 
 export function CampaignPresetFileControls(): React.ReactElement {
   const input = useRef<HTMLInputElement>(null);
@@ -43,7 +34,7 @@ export function CampaignPresetFileControls(): React.ReactElement {
     event.target.value = '';
     if (!file) return;
     try {
-      const outcome = loadCampaignPresetFile(await readText(file));
+      const outcome = loadCampaignPresetFile(await readTextFile(file));
       setResult({
         failed: !outcome.applied,
         message: outcome.applied

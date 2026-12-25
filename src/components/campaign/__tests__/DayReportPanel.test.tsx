@@ -141,4 +141,34 @@ describe('DayReportPanel', () => {
       within(eventDayRows[1]).getByText('Operation Thunder'),
     ).toBeInTheDocument();
   });
+
+  it("sums one person's healing across several days in the summary", () => {
+    const healed = (injury: string, returnedToActive: boolean) => ({
+      personId: 'person-1',
+      personName: 'Alex Mercer',
+      healedInjuries: [injury],
+      returnedToActive,
+    });
+    const day = (date: string, event: ReturnType<typeof healed>) =>
+      createReport(date, { healedPersonnel: [event] });
+    const first = day('2025-01-01T00:00:00.000Z', healed('arm', false));
+
+    const { rerender } = render(
+      <DayReportPanel
+        reports={[first, day('2025-01-03T00:00:00.000Z', healed('leg', false))]}
+        onDismiss={jest.fn()}
+      />,
+    );
+    // The summary row comes before the two days' own rows.
+    expect(screen.getAllByTitle('Injuries Healed')[0]).toHaveTextContent('2');
+
+    rerender(
+      <DayReportPanel
+        reports={[first, day('2025-01-07T00:00:00.000Z', healed('leg', true))]}
+        onDismiss={jest.fn()}
+      />,
+    );
+    // Once in the summary and once in the last day's own row.
+    expect(screen.getAllByTitle('Returned to Active Duty')).toHaveLength(2);
+  });
 });

@@ -58,7 +58,6 @@ export interface ICriticalSlotNoticeEffect {
     | CriticalSlotRecoveryResponsibility
     | 'weapon-control'
     | 'unassigned';
-  readonly prerequisite?: string;
   readonly consequence: string;
   readonly pattern?: RegExp;
   readonly excludePattern?: RegExp;

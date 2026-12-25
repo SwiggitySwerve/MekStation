@@ -38,10 +38,7 @@ import {
   type BehaviorProbeStatus,
   type IRulePin,
 } from './unit-construction-behavior';
-import {
-  combineOwners,
-  probeCellsById,
-} from './unit-construction-behavior-core';
+import { combineOwners } from './unit-construction-behavior-core';
 
 export const ADVANCED_YEAR_CELL_IDS = [
   'aerospace/TestSmallCraft',
@@ -1345,19 +1342,4 @@ export function advancedYearBehaviorLocalSetting(
   return {
     gap: `${result.status}: ${result.reason ?? `unable to observe gameYear for ${ctx.family}/${ctx.verifierClass}`}`,
   };
-}
-
-/** Probe all 3 advanced aerospace `gameYear` cells. */
-export function probeAllAdvancedYearBehaviorCells(
-  options: IAdvancedYearBehaviorProbeOptions = {},
-): Record<AdvancedYearCellId, IAdvancedYearCellProbeResult> {
-  return probeCellsById(ADVANCED_YEAR_CELL_IDS, (family, verifierClass) => {
-    const result = probeCellAdvancedGameYear(family, verifierClass, options);
-    if (!result) {
-      throw new Error(
-        `Expected advanced gameYear cell probe for ${family}/${verifierClass}`,
-      );
-    }
-    return result;
-  });
 }

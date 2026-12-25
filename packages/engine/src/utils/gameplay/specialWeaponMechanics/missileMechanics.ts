@@ -2,35 +2,22 @@
  * Missile Mechanics Module
  *
  * Implements BattleTech missile weapon resolution:
- * - LB-X: slug (standard) vs cluster (cluster table, -1 to-hit) modes
  * - Artemis IV/prototype IV/V: +2/+1/+3 cluster table roll bonus
  * - Narc/iNarc: +2 cluster table roll bonus for NARC-compatible missiles vs
  *   marked target, only when no linked Artemis guidance is present
  * - Low Profile: -4 cluster table roll penalty on a low-profile glancing blow
  * - MRM with an Apollo: -1 to the cluster roll (Total Warfare)
- * - Streak SRM: All-or-nothing (verification)
  */
 
-import type { FiringArc, CombatLocation } from '@/types/gameplay';
-import type { IWeaponAttack, IDiceRoll } from '@/types/gameplay';
-
-import type { DiceRoller } from '../diceTypes';
 // =============================================================================
 // Weapon Type Detection
 // =============================================================================
 import type {
-  ILBXClusterResult,
   IClusterModifiers,
   ITargetStatusFlags,
   IWeaponEquipmentFlags,
-  WeaponFireMode,
 } from './types';
 
-import {
-  countClusterHits,
-  rollClusterParts,
-  determineClusterHitLocations,
-} from '../clusterWeapons';
 import { isLowProfileGlancingRoll } from '../quirkModifiers/targetingQuirks';
 import { hasSPA } from '../spaModifiers/canonicalize';
 import { isSameWeaponType } from '../spaModifiers/weaponSpecialists';
@@ -89,10 +76,6 @@ export function isMRM(weaponId: string): boolean {
   );
 }
 
-export function isStreakSRM(weaponId: string): boolean {
-  return weaponId.toLowerCase().includes('streak');
-}
-
 export function isNarc(weaponId: string): boolean {
   const id = weaponId.toLowerCase();
   return id === 'narc' || id === 'inarc' || id.includes('narc');
@@ -101,64 +84,6 @@ export function isNarc(weaponId: string): boolean {
 export function isSemiGuidedLRM(weaponId: string): boolean {
   const id = weaponId.toLowerCase();
   return /semi[-\s]?guided/.test(id) || /\bsg[-\s]?lrm\b/.test(id);
-}
-
-// =============================================================================
-// 13.3: LB-X Resolution
-// =============================================================================
-
-/**
- * Resolve an LB-X in slug mode.
- * Behaves exactly as a standard autocannon — single hit, full damage.
- * Returns null to indicate standard resolution should be used.
- */
-export function resolveLBXSlug(): null {
-  // Slug mode = standard AC behavior; caller should use normal attack resolution
-  return null;
-}
-
-/**
- * Resolve an LB-X in cluster mode.
- *
- * Cluster mode:
- * - Uses cluster hit table (cluster size = weapon AC class, e.g., LB-10-X = 10)
- * - Each cluster hit deals 1 point of damage
- * - -1 to-hit modifier (already applied in to-hit calculation)
- * - Roll on cluster table for number of hits
- * - Each hit rolled on hit location table independently
- */
-export function resolveLBXCluster(
-  weapon: IWeaponAttack,
-  firingArc: FiringArc,
-  diceRoller: DiceRoller,
-  clusterModifier: number = 0,
-): ILBXClusterResult {
-  // Cluster size = weapon damage (e.g., LB-10-X has damage 10, fires 10 pellets)
-  const clusterSize = weapon.damage;
-
-  // Roll on cluster table
-  const clusterRoll = diceRoller();
-  const hitsScored = countClusterHits(
-    rollClusterParts(clusterSize, (index) =>
-      index === 0 ? clusterRoll.total : diceRoller().total,
-    ),
-    clusterModifier,
-  );
-
-  // Each pellet does 1 damage, determine hit locations
-  const hitDistribution = determineClusterHitLocations(
-    firingArc,
-    hitsScored,
-    1,
-  );
-
-  return {
-    weapon,
-    clusterRoll,
-    hitsScored,
-    hitDistribution,
-    totalDamage: hitsScored, // Each pellet = 1 damage
-  };
 }
 
 // =============================================================================
@@ -352,25 +277,6 @@ export function getPilotClusterModifier(shot: {
 }
 
 // =============================================================================
-// 13.9: Streak SRM Verification
-// =============================================================================
-
-/**
- * Verify Streak SRM all-or-nothing behavior.
- *
- * Streak SRMs:
- * - Make a single to-hit roll
- * - If hit: ALL missiles hit (no cluster roll needed)
- * - If miss: NO missiles fire (no ammo consumed)
- * - This is already implemented in clusterWeapons.ts resolveStreakAttack()
- *
- * @returns true if the weapon correctly uses Streak behavior
- */
-export function verifyStreakBehavior(weaponId: string): boolean {
-  return isStreakSRM(weaponId);
-}
-
-// =============================================================================
 // 13.5-13.8: Combined Cluster Modifier Calculator
 // =============================================================================
 
@@ -425,73 +331,4 @@ export function calculateClusterModifiers(
       mrmPenalty +
       atmBonus,
   };
-}
-
-// =============================================================================
-// Cluster Hit Resolution with Modifiers (Enhanced)
-// =============================================================================
-
-/**
- * Resolve cluster weapon hits with all applicable modifiers.
- * Applies source-backed cluster modifiers such as Artemis, Narc, MRM, and
- * Cluster Hitter.
- *
- * @param clusterSize Number of missiles/pellets
- * @param damagePerHit Damage per individual hit
- * @param firingArc Arc for hit location determination
- * @param diceRoller Injectable dice roller
- * @param clusterModifier Total cluster roll modifier
- * @returns Number of hits and their locations
- */
-export function resolveModifiedClusterHits(
-  clusterSize: number,
-  damagePerHit: number,
-  firingArc: FiringArc,
-  diceRoller: DiceRoller,
-  clusterModifier: number = 0,
-): {
-  readonly clusterRoll: IDiceRoll;
-  readonly modifiedRoll: number;
-  readonly hitsScored: number;
-  readonly hitDistribution: readonly {
-    location: CombatLocation;
-    roll: IDiceRoll;
-    damage: number;
-  }[];
-  readonly totalDamage: number;
-} {
-  const clusterRoll = diceRoller();
-  const modifiedRoll = Math.max(
-    2,
-    Math.min(12, clusterRoll.total + clusterModifier),
-  );
-  const hitsScored = countClusterHits(
-    rollClusterParts(clusterSize, (index) =>
-      index === 0 ? clusterRoll.total : diceRoller().total,
-    ),
-    clusterModifier,
-  );
-
-  const hitDistribution = determineClusterHitLocations(
-    firingArc,
-    hitsScored,
-    damagePerHit,
-  );
-  const totalDamage = hitsScored * damagePerHit;
-
-  return {
-    clusterRoll,
-    modifiedRoll,
-    hitsScored,
-    hitDistribution,
-    totalDamage,
-  };
-}
-
-// =============================================================================
-// Fire Mode Helpers
-// =============================================================================
-
-export function getLBXClusterToHitModifier(fireMode: WeaponFireMode): number {
-  return fireMode === 'lbx-cluster' ? -1 : 0;
 }

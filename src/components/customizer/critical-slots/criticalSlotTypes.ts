@@ -8,7 +8,6 @@ export interface SlotContent {
   isFirstSlot?: boolean;
   isLastSlot?: boolean;
   totalSlots?: number;
-  isRemovable?: boolean;
   isOmniPodMounted?: boolean;
   /** The second ammunition bin sharing a superheavy slot. */
   secondary?: SlotContent;

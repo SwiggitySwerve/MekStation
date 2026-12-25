@@ -2,12 +2,10 @@
  * Unit tests for the waypoint routing engine (change
  * `tactical-movement-intent-composer`, tasks 2.1–2.3).
  *
- * These prove the D2/D3 engine surface the composer's map interaction sits on:
+ * These prove the D2 engine surface the composer's map interaction sits on:
  *  - 2.1/2.2: cheapest-path leg routing + per-leg / pivot cost, the single-click
  *    fast default, a forced wooded-route waypoint costing MORE than the direct
  *    route, and pop-last restoring the prior state exactly.
- *  - 2.3: Live Intersection — reach shrinks after a posture add (Walk 4/Run 6 →
- *    2/4), and an unaffordable waypoint is unplaceable by construction.
  *
  * Grids + units come from the shared reachable test-helpers so terrain and
  * capability construction matches the rest of the movement suite. All MP values
@@ -28,7 +26,6 @@ import {
   type IHexGrid,
   type ILocomotionLeg,
   type IMovementCapability,
-  type IUnitGameState,
 } from '@/types/gameplay';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import {
@@ -46,16 +43,16 @@ import {
 import { calculatePathMovementCost } from '@/utils/gameplay/movement/calculations';
 import { validateCommittedMovement } from '@/utils/gameplay/movement/commitValidation';
 import {
-  isPlaceableWaypoint,
-  placeableWaypointHexes,
-  reachableEnvelopesByMode,
   remainingMpForMode,
   routeLeg,
   routeLegMemoized,
   routeLegMemoKey,
 } from '@/utils/gameplay/movement/intentRouting';
 import { findPath } from '@/utils/gameplay/movement/pathfinding';
-import { deriveMovementRangeHexForDestination } from '@/utils/gameplay/movement/reachable';
+import {
+  deriveMovementRangeHexForDestination,
+  deriveReachableHexes,
+} from '@/utils/gameplay/movement/reachable';
 
 describe('routeLeg — single-click fast default (task 2.2)', () => {
   it('routes the cheapest direct leg from the unit to a reachable hex', () => {
@@ -148,13 +145,12 @@ describe('routeLeg — agrees with the projected envelope', () => {
     // blocksWaterMovement). The envelope prices that path; a click on the hex
     // beyond the water must route the same leg at the same MP.
     const grid = setHex(clearGrid(), northHex(1), TerrainType.Water);
-    const envelope = reachableEnvelopesByMode({
-      unit: makeUnitAtOrigin(),
+    const envelope = deriveReachableHexes(
+      makeUnitAtOrigin(),
+      MovementType.Run,
       grid,
-      capability: WALK4_RUN6,
-      consumedMp: 0,
-      affordableBudgets: [{ mode: MovementType.Run, budgetMp: 6 }],
-    }).get(MovementType.Run)!;
+      WALK4_RUN6,
+    );
     const projected = envelope.find(
       (h) => coordToKey(h.hex) === coordToKey(northHex(2)),
     );
@@ -281,115 +277,6 @@ describe('remainingMpForMode (task 2.3)', () => {
 
   it('floors remaining MP at zero', () => {
     expect(remainingMpForMode(WALK4_RUN6, MovementType.Walk, 0, 10)).toBe(0);
-  });
-});
-
-describe('Live Intersection — reach shrinks after posture add (task 2.3 spec scenario)', () => {
-  function affordable(): {
-    unit: IUnitGameState;
-    grid: IHexGrid;
-    capability: IMovementCapability;
-  } {
-    return {
-      unit: makeUnitAtOrigin(),
-      grid: clearGrid(),
-      capability: WALK4_RUN6,
-    };
-  }
-
-  it('Walk 4 / Run 6 envelope shrinks to Walk 2 / Run 4 after a 2 MP posture', () => {
-    const { unit, grid, capability } = affordable();
-    const budgets = [
-      { mode: MovementType.Walk, budgetMp: 4 },
-      { mode: MovementType.Run, budgetMp: 6 },
-    ];
-
-    // Empty composition: full 4 / 6 reach.
-    const full = reachableEnvelopesByMode({
-      unit,
-      grid,
-      capability,
-      consumedMp: 0,
-      affordableBudgets: budgets,
-    });
-    const fullWalkMax = Math.max(
-      ...full.get(MovementType.Walk)!.map((h) => h.mpCost),
-    );
-    const fullRunMax = Math.max(
-      ...full.get(MovementType.Run)!.map((h) => h.mpCost),
-    );
-    expect(fullWalkMax).toBe(4);
-    expect(fullRunMax).toBe(6);
-
-    // After a 2 MP posture: reach is at most Walk 2 / Run 4.
-    const shrunken = reachableEnvelopesByMode({
-      unit,
-      grid,
-      capability,
-      consumedMp: 2,
-      affordableBudgets: budgets,
-    });
-    const walkHexes = shrunken.get(MovementType.Walk)!;
-    const runHexes = shrunken.get(MovementType.Run)!;
-    expect(Math.max(...walkHexes.map((h) => h.mpCost))).toBeLessThanOrEqual(2);
-    expect(Math.max(...runHexes.map((h) => h.mpCost))).toBeLessThanOrEqual(4);
-    // The reach genuinely shrank — hexes at 3 MP walk / 5 MP run are gone.
-    expect(walkHexes.some((h) => h.mpCost > 2)).toBe(false);
-    expect(runHexes.some((h) => h.mpCost > 4)).toBe(false);
-  });
-
-  it('renders no envelope for a budget the composition fully exhausts', () => {
-    const { unit, grid, capability } = affordable();
-    // Consume the entire Walk-4 budget; Run-6 still has 2 MP left.
-    const byMode = reachableEnvelopesByMode({
-      unit,
-      grid,
-      capability,
-      consumedMp: 4,
-      affordableBudgets: [
-        { mode: MovementType.Walk, budgetMp: 4 },
-        { mode: MovementType.Run, budgetMp: 6 },
-      ],
-    });
-    expect(byMode.get(MovementType.Walk)).toEqual([]);
-    expect(byMode.get(MovementType.Run)!.length).toBeGreaterThan(0);
-  });
-});
-
-describe('Live Intersection — unaffordable waypoint is unplaceable by construction (task 2.3)', () => {
-  it('a hex beyond every remaining budget is absent from the placeable set', () => {
-    const unit = makeUnitAtOrigin();
-    const grid = clearGrid();
-    const budgets = [
-      { mode: MovementType.Walk, budgetMp: 4 },
-      { mode: MovementType.Run, budgetMp: 6 },
-    ];
-
-    // With a full budget, a hex 4 hexes straight North (4 MP, no turn) is
-    // placeable under Run (6) and Walk (4).
-    const wide = placeableWaypointHexes({
-      unit,
-      grid,
-      capability: WALK4_RUN6,
-      consumedMp: 0,
-      affordableBudgets: budgets,
-    });
-    expect(wide.has(coordToKey(northHex(4)))).toBe(true);
-
-    // After consuming 3 MP, remaining Run reach is 3 — the 4-away hex is now
-    // unplaceable, so appending it is impossible by construction.
-    const context = {
-      unit,
-      grid,
-      capability: WALK4_RUN6,
-      consumedMp: 3,
-      affordableBudgets: budgets,
-    };
-    const narrow = placeableWaypointHexes(context);
-    expect(narrow.has(coordToKey(northHex(4)))).toBe(false);
-    expect(isPlaceableWaypoint(context, northHex(4))).toBe(false);
-    // A hex within the remaining 3 MP is still placeable.
-    expect(isPlaceableWaypoint(context, northHex(3))).toBe(true);
   });
 });
 

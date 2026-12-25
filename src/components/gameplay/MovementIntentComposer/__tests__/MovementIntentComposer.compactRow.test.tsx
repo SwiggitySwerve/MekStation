@@ -164,7 +164,6 @@ describe('bounded composer regions', () => {
         label: 'Stand Up',
         hotkey: 'S',
         mpCost: 2,
-        offered: true,
         disabled: false,
       },
       {
@@ -172,7 +171,6 @@ describe('bounded composer regions', () => {
         label: 'Hull Down',
         hotkey: 'H',
         mpCost: 4,
-        offered: true,
         disabled: true,
         disabledReason: 'Needs 4 MP; only 1 MP remains',
       },

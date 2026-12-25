@@ -16,13 +16,13 @@
 import type Database from 'better-sqlite3';
 
 import type { IAffectedArtifact } from '@/lib/events/journal/EventHistoryArtifactTypes';
-import type { IEventHistoryStreamRef } from '@/lib/events/journal/EventHistoryBranchContract';
 import type {
   ICoordinatedCorrectionSaga,
   ICoordinatedCorrectionSagaKey,
 } from '@/lib/multiplayer/server/history/CoordinatedCorrectionSagaTypes';
 
 import { SQLiteEventHistoryArtifactManifestStore } from '@/lib/events/journal/EventHistoryArtifactManifest';
+import { tableExists } from '@/services/persistence/tableExists';
 
 import type { CoordinatedOutcomeCorrectionResult } from './CoordinatedOutcomeCorrection';
 
@@ -60,8 +60,8 @@ export type RecordCoordinatedCorrectionSourceResult =
     };
 
 export interface ICoordinatedCorrectionManifestStores {
-  /** Journal connection, or a store already bound to it. */
-  readonly journal: Database.Database | SQLiteEventHistoryArtifactManifestStore;
+  /** Journal connection. */
+  readonly journal: Database.Database;
   /** Match-store connection that holds the saga row. Not the journal. */
   readonly matchDb: Database.Database;
 }
@@ -69,7 +69,6 @@ export interface ICoordinatedCorrectionManifestStores {
 export type ISealCoordinatedCorrectionAccepted =
   IAcceptedCoordinatedOutcomeCorrection & {
     readonly candidateBranchId: string;
-    readonly stream?: IEventHistoryStreamRef;
   };
 
 export type SealCoordinatedCorrectionManifestResult =
@@ -253,15 +252,6 @@ export function recordCoordinatedCorrectionSource(
   return result;
 }
 
-function resolveManifestStore(
-  journal: ICoordinatedCorrectionManifestStores['journal'],
-): SQLiteEventHistoryArtifactManifestStore {
-  if (journal instanceof SQLiteEventHistoryArtifactManifestStore) {
-    return journal;
-  }
-  return new SQLiteEventHistoryArtifactManifestStore(journal);
-}
-
 /**
  * Journal step, then a separate match-store update. Not one transaction
  * across files: if this process dies after the seal, a retry sees the
@@ -292,8 +282,10 @@ export function sealCoordinatedCorrectionManifest(
     });
   }
 
-  const stream = accepted.stream ?? matchStreamRef(accepted.matchId);
-  const manifests = resolveManifestStore(journalDbOrStores.journal);
+  const stream = matchStreamRef(accepted.matchId);
+  const manifests = new SQLiteEventHistoryArtifactManifestStore(
+    journalDbOrStores.journal,
+  );
   if (
     manifests.readArtifactManifest(stream, accepted.candidateBranchId) === null
   ) {
@@ -366,10 +358,8 @@ export function readCoordinatedCorrectionSagaByOutcomeIdStrict(
   matchDb: Database.Database,
   outcomeId: string,
 ): ICoordinatedCorrectionSaga | null {
-  const table = matchDb
-    .prepare(`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?`)
-    .get(COORDINATED_CORRECTION_SAGA_TABLE);
-  if (table === undefined) return null;
+  const table = tableExists(matchDb, COORDINATED_CORRECTION_SAGA_TABLE);
+  if (!table) return null;
   const row = matchDb
     .prepare(
       `SELECT ${SAGA_COLUMNS} FROM ${COORDINATED_CORRECTION_SAGA_TABLE}

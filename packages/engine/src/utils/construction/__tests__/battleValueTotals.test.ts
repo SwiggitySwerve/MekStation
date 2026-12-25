@@ -1,26 +1,11 @@
 /**
- * Total BV calculation invariants — the public {@link calculateTotalBV}
- * entry point that combines defensive + offensive BV and applies a cockpit
- * modifier. These tests pin down the cockpit modifier table and the round
- * applied to the final composite figure.
+ * Total BV calculation invariants: {@link calculateBaseBV} sums defensive and
+ * offensive BV, applies the cockpit modifier and rounds the composite figure.
+ * These tests pin down the cockpit modifier table and that rounding.
  */
 
-import {
-  calculateTotalBV,
-  getCockpitModifier,
-  type BVCalculationConfig,
-} from '../battleValueTotals';
-
-const baseConfig: BVCalculationConfig = {
-  totalArmorPoints: 100,
-  totalStructurePoints: 80,
-  tonnage: 50,
-  heatSinkCapacity: 10,
-  walkMP: 4,
-  runMP: 6,
-  jumpMP: 0,
-  weapons: [], // No weapons → no offensive BV from weapons
-};
+import { calculateDefensiveBV } from '../battleValueDefensive';
+import { calculateBaseBV, getCockpitModifier } from '../battleValueTotals';
 
 describe('getCockpitModifier (load-bearing constants)', () => {
   it('returns 1.0 for standard cockpit (default)', () => {
@@ -45,43 +30,41 @@ describe('getCockpitModifier (load-bearing constants)', () => {
   });
 });
 
-describe('calculateTotalBV — composition + rounding', () => {
-  it('returns an integer (rounded composite figure)', () => {
-    const total = calculateTotalBV(baseConfig);
-    expect(Number.isInteger(total)).toBe(true);
+describe('calculateBaseBV — composition + rounding', () => {
+  it('rounds the combined defensive and offensive figure', () => {
+    expect(calculateBaseBV(474, 25.4)).toBe(499);
+    expect(calculateBaseBV(474, 25.5)).toBe(500);
   });
 
   it('applies cockpit modifier to the combined defensive+offensive base', () => {
-    const standard = calculateTotalBV(baseConfig);
-    const small = calculateTotalBV({ ...baseConfig, cockpitType: 'small' });
-    // Small = 0.95 × standard (after rounding)
-    expect(small).toBe(Math.round(standard * 0.95));
+    expect(calculateBaseBV(474, 26, [getCockpitModifier('small')])).toBe(475);
   });
+});
+
+describe('calculateDefensiveBV — inputs that move the total', () => {
+  const base = {
+    totalArmorPoints: 100,
+    totalStructurePoints: 80,
+    tonnage: 50,
+    runMP: 6,
+    jumpMP: 0,
+  };
+  const defensive = (
+    change: Partial<typeof base & { explosivePenalties: number }>,
+  ) => calculateDefensiveBV({ ...base, ...change }).totalDefensiveBV;
 
   it('higher armor → higher BV (monotonic in armor points)', () => {
-    const lowArmor = calculateTotalBV({
-      ...baseConfig,
-      totalArmorPoints: 50,
-    });
-    const highArmor = calculateTotalBV({
-      ...baseConfig,
-      totalArmorPoints: 200,
-    });
-    expect(highArmor).toBeGreaterThan(lowArmor);
+    expect(defensive({ totalArmorPoints: 50 })).toBe(324);
+    expect(defensive({})).toBe(474);
+    expect(defensive({ totalArmorPoints: 200 })).toBe(774);
   });
 
-  it('higher run MP increases defensive factor and offensive speed factor', () => {
-    const slow = calculateTotalBV({ ...baseConfig, runMP: 4, walkMP: 3 });
-    const fast = calculateTotalBV({ ...baseConfig, runMP: 9, walkMP: 6 });
-    expect(fast).toBeGreaterThan(slow);
+  it('higher run MP increases the defensive factor', () => {
+    expect(defensive({ runMP: 4 })).toBeCloseTo(434.5, 6);
+    expect(defensive({ runMP: 9 })).toBe(513.5);
   });
 
   it('explosive penalties reduce defensive base BV', () => {
-    const noPenalty = calculateTotalBV(baseConfig);
-    const withPenalty = calculateTotalBV({
-      ...baseConfig,
-      explosivePenalties: 50,
-    });
-    expect(withPenalty).toBeLessThan(noPenalty);
+    expect(defensive({ explosivePenalties: 50 })).toBe(414);
   });
 });

@@ -5,32 +5,35 @@ import type { IPhysicalAttackInput, IPhysicalAttackRestriction } from './types';
 
 import { canBreakGrapple } from './breakGrappleEligibility';
 import { canBrushOff } from './brushOffEligibility';
-import { canGrapple } from './grappleEligibility';
+import {
+  canGrapple,
+  isLeftSelected,
+  isRightSelected,
+} from './grappleEligibility';
 import { canJumpJetAttack } from './jumpJetAttackEligibility';
 import {
   armActuatorDown,
   attackerHasWorkingThrashArmOrLeg,
   attackerLocationDestroyed,
-  grappleSelectsLeft,
-  grappleSelectsRight,
+  selectedArmActuatorDestroyed,
+  selectedArmCarryingCargo,
+  selectedArm,
+  selectedPunchArmDestroyed,
+  selectedGrappleSide,
+} from './restrictionLimbValidationHelpers';
+import {
   grapplingEnabled,
   jumpJetAttackEnabled,
-  mapBreakGrappleInvalidReason,
   mapBrushOffInvalidReason,
   mapGrappleInvalidReason,
   mapJumpJetAttackInvalidReason,
   mapThrashInvalidReason,
   mapTripInvalidReason,
-  selectedArmActuatorDestroyed,
-  selectedArmCarryingCargo,
-  selectedBrushOffArm,
-  selectedBrushOffArmMissing,
-  selectedGrappleSide,
   selectedJumpJetAttackLeg,
   tripAttackEnabled,
   tripLimbUsable,
   tripTargetIsMek,
-} from './restrictionActionValidationHelpers';
+} from './restrictionTacOpsValidationHelpers';
 import {
   battleMekOrProtoMekTarget,
   explicitNonMekUnitType,
@@ -58,13 +61,13 @@ export function canBrushOffPhysical(
 
   const brushOffRestriction = canBrushOff({
     attackerIsMek: !explicitNonMekUnitType(input.attackerUnitType),
-    selectedArm: selectedBrushOffArm(input),
+    selectedArm: selectedArm(input),
     targetIsSwarmingInfantryOnAttacker:
       input.targetIsSwarmingInfantryOnAttacker,
     targetIsINarcPod: input.targetIsINarcPod,
     attackerIsQuad: input.attackerIsQuad,
     armsFlipped: input.attackerArmsFlipped,
-    selectedArmMissing: selectedBrushOffArmMissing(input),
+    selectedArmMissing: selectedPunchArmDestroyed(input),
     noMinimalArmsQuirk: hasNoArms(input.unitQuirks ?? []),
     shoulderWorking: !selectedArmActuatorDestroyed(
       input,
@@ -115,7 +118,6 @@ export function canGrapplePhysical(
       (input.attackerGrappledTargetId !== undefined
         ? 'LockedInGrapple'
         : undefined),
-    friendlyFireEnabled: false,
     targetIsFriendly: input.targetIsFriendly,
     attackerIsBipedMek,
     attackerIsProtoMek,
@@ -124,16 +126,16 @@ export function canGrapplePhysical(
     noMinimalArmsQuirk: hasNoArms(input.unitQuirks ?? []),
     grappleSide,
     leftArmPresent:
-      !grappleSelectsLeft(grappleSide) ||
+      !isLeftSelected(grappleSide) ||
       !attackerLocationDestroyed(input, 'left_arm'),
     rightArmPresent:
-      !grappleSelectsRight(grappleSide) ||
+      !isRightSelected(grappleSide) ||
       !attackerLocationDestroyed(input, 'right_arm'),
     leftShoulderWorking:
-      !grappleSelectsLeft(grappleSide) ||
+      !isLeftSelected(grappleSide) ||
       !armActuatorDown(input, 'left', ActuatorType.SHOULDER),
     rightShoulderWorking:
-      !grappleSelectsRight(grappleSide) ||
+      !isRightSelected(grappleSide) ||
       !armActuatorDown(input, 'right', ActuatorType.SHOULDER),
     counterGrapple,
     targetDistance: input.targetDistance,
@@ -192,9 +194,7 @@ export function canBreakGrapplePhysical(
   return {
     allowed: false,
     reason: breakGrappleRestriction.reason,
-    reasonCode: mapBreakGrappleInvalidReason(
-      breakGrappleRestriction.reasonCode,
-    ),
+    reasonCode: breakGrappleRestriction.reasonCode,
   };
 }
 

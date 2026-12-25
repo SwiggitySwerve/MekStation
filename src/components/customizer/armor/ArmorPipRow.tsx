@@ -64,9 +64,6 @@ export function ArmorPipRow({
   className = '',
   pipSize = 8,
 }: ArmorPipRowProps): React.ReactElement {
-  // Clamp current so we never render more filled pips than slots exist
-  const filled = Math.max(0, Math.min(current, max));
-
   const pips = Array.from({ length: max }, (_, i) => i);
 
   const containerClass =
@@ -88,7 +85,7 @@ export function ArmorPipRow({
             height: pipSize,
             borderRadius: 2,
             display: 'inline-block',
-            backgroundColor: pipFill(i, filled),
+            backgroundColor: pipFill(i, current),
             border: '1px solid #475569', // slate-600 border on every pip
             flexShrink: 0,
           }}
