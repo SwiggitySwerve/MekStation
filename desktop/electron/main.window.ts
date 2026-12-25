@@ -89,8 +89,12 @@ export async function createMainWindow(
 
   // An import goes on at the next start, so closing its page ends the app on
   // macOS too.
-  mainWindow.on('close', () => {
-    if (mainWindow.webContents.getURL().endsWith(RESTORE_PATH)) app.quit();
+  let unfinishedImport = false;
+  mainWindow.webContents.on('did-navigate', (_event, url) => {
+    unfinishedImport = url.endsWith(RESTORE_PATH);
+  });
+  mainWindow.on('closed', () => {
+    if (unfinishedImport) app.quit();
   });
 
   mainWindow.once('ready-to-show', () => {

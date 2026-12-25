@@ -14,7 +14,6 @@ const mockApp: {
 };
 
 const mockWebContents = {
-  getURL: jest.fn(() => ''),
   on: jest.fn(),
   once: jest.fn(),
   openDevTools: jest.fn(),
@@ -114,22 +113,23 @@ describe('desktop main window security boundaries', () => {
     expect(mockOnHeadersReceived).toHaveBeenCalledWith(expect.any(Function));
   });
 
-  // macOS keeps an app running without windows.
+  // macOS keeps an app running without windows. A page that closes itself
+  // gives its window only `closed`, never `close`.
   it('ends the app when the page of an unfinished import is closed', async () => {
     await createMainWindow(context());
-    const close = () =>
-      mockWindow.on.mock.calls
-        .filter(([event]) => event === 'close')
-        .forEach(([, handler]) => handler());
+    const emit = (from: { on: jest.Mock }, name: string, ...args: unknown[]) =>
+      from.on.mock.calls
+        .filter(([event]) => event === name)
+        .forEach(([, handler]) => handler(...args));
+    const showThenClose = (page: string) => {
+      const url = `http://127.0.0.1:3001${page}`;
+      emit(mockWebContents, 'did-navigate', {}, url);
+      emit(mockWindow, 'closed');
+    };
 
-    mockWebContents.getURL.mockReturnValue('http://127.0.0.1:3001/');
-    close();
+    showThenClose('/');
     expect(mockApp.quit).not.toHaveBeenCalled();
-
-    mockWebContents.getURL.mockReturnValue(
-      'http://127.0.0.1:3001/data-restore',
-    );
-    close();
+    showThenClose('/data-restore');
     expect(mockApp.quit).toHaveBeenCalledTimes(1);
   });
 
