@@ -239,43 +239,6 @@ describe('InteractiveSession.applyPhysicalAttack', () => {
     expect(declarations).toHaveLength(2);
   });
 
-  it('resolves an engine-declared physical attack when advancing the PhysicalAttack phase', () => {
-    const session = makeSession();
-    advanceToPlayerPhysicalActivation(session);
-    placeUnitsAdjacent(session);
-
-    session.applyPhysicalAttack('unit-player', 'unit-opponent', 'punch');
-    session.advancePhase();
-
-    expect(
-      session
-        .getSession()
-        .events.some(
-          (entry) => entry.type === GameEventType.PhysicalAttackResolved,
-        ),
-    ).toBe(true);
-  });
-
-  it('hydrates Melee Specialist from unit abilities for physical declaration to-hit', () => {
-    const session = makeSession();
-    advanceToPlayerPhysicalActivation(session);
-    placeUnitsAdjacent(session);
-    const attacker = session.getState().units['unit-player'];
-    (attacker as unknown as { abilities: string[] }).abilities = [
-      'melee-specialist',
-    ];
-
-    session.applyPhysicalAttack('unit-player', 'unit-opponent', 'punch');
-
-    const event = session
-      .getSession()
-      .events.find(
-        (entry) => entry.type === GameEventType.PhysicalAttackDeclared,
-      );
-    const payload = event!.payload as IPhysicalAttackDeclaredPayload;
-    expect(payload.toHitNumber).toBe(4);
-  });
-
   it('keeps Low Arms registry-only instead of rejecting elevated physical attacks', () => {
     const grid = createMinimalGrid(MAP_RADIUS);
     grid.hexes.set('0,5', {

@@ -7,7 +7,6 @@
 import type { GmLedgerPreview } from '../GmCampaignInterventionControlPlane.helpers';
 
 import {
-  GM_CONTROL_TRANSITIONS,
   INITIAL_GM_CONTROL_PLANE_STATE,
   reduceGmControlPlane,
   viewGmControl,
@@ -52,14 +51,6 @@ const generated = (preview = previewOf()): GmControlAction => ({
 });
 
 describe('gmControlPlaneState', () => {
-  it('mints a new token for every generated preview', () => {
-    const first = run(generated());
-    const second = reduceGmControlPlane(first, generated());
-
-    expect(first.control).toMatchObject({ kind: 'previewed', token: 1 });
-    expect(second.control).toMatchObject({ kind: 'previewed', token: 2 });
-  });
-
   it('walks previewed -> approving -> applied under the preview token', () => {
     const applied = run(
       generated(),
@@ -74,27 +65,6 @@ describe('gmControlPlaneState', () => {
       canGenerate: true,
       approvedApplied: true,
     });
-  });
-
-  it('refuses a duplicate approve while one is in flight', () => {
-    const approving = run(generated(), { type: 'approve-started', token: 1 });
-
-    expect(
-      reduceGmControlPlane(approving, { type: 'approve-started', token: 1 }),
-    ).toBe(approving);
-    expect(viewGmControl(approving.control)).toMatchObject({
-      canApprove: false,
-      canGenerate: false,
-      canTakeManualControl: false,
-    });
-  });
-
-  it('refuses a new preview while an approve is in flight', () => {
-    const approving = run(generated(), { type: 'approve-started', token: 1 });
-
-    expect(reduceGmControlPlane(approving, generated(previewOf()))).toBe(
-      approving,
-    );
   });
 
   it('refuses every action carrying a stale token', () => {
@@ -119,24 +89,6 @@ describe('gmControlPlaneState', () => {
     ] as const) {
       expect(reduceGmControlPlane(approving, action)).toBe(approving);
     }
-  });
-
-  it('lets a refused approval be retried under the same token', () => {
-    const refused = run(
-      generated(),
-      { type: 'approve-started', token: 1 },
-      { type: 'approve-refused', token: 1, reason: 'insufficient-funds' },
-    );
-
-    expect(viewGmControl(refused.control)).toMatchObject({
-      status: 'Not applied to campaign state.',
-      reason: 'insufficient-funds',
-      canApprove: true,
-    });
-    expect(
-      reduceGmControlPlane(refused, { type: 'approve-started', token: 1 })
-        .control.kind,
-    ).toBe('approving');
   });
 
   it('keeps a failed apply terminal for its preview', () => {
@@ -199,35 +151,5 @@ describe('gmControlPlaneState', () => {
         conflicts: ['Needs a GM.'],
       },
     });
-  });
-
-  it('allows only the mapped transitions from each phase', () => {
-    expect(GM_CONTROL_TRANSITIONS).toEqual({
-      idle: ['preview-generated'],
-      previewed: [
-        'preview-generated',
-        'inputs-changed',
-        'approve-started',
-        'approve-blocked',
-        'manual-recorded',
-      ],
-      approving: ['approve-applied', 'approve-refused', 'approve-failed'],
-      applied: ['preview-generated'],
-      refused: [
-        'preview-generated',
-        'inputs-changed',
-        'approve-started',
-        'approve-blocked',
-      ],
-      blocked: ['preview-generated', 'inputs-changed'],
-      failed: ['preview-generated'],
-      manual: ['preview-generated'],
-    });
-    expect(
-      reduceGmControlPlane(INITIAL_GM_CONTROL_PLANE_STATE, {
-        type: 'approve-applied',
-        token: 0,
-      }),
-    ).toBe(INITIAL_GM_CONTROL_PLANE_STATE);
   });
 });

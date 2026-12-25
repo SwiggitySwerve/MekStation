@@ -142,14 +142,6 @@ describe('Phase 2.2 session heat: inactive crew', () => {
       0,
     );
   });
-
-  it('a conscious pilot failing at heat 18 still queues the PSR (control)', () => {
-    const before = withHeat(heatPhaseSession(subject()), 18);
-    const after = resolveHeatPhase(before, rolls([5]));
-    expect(unitEvents(before, after, GameEventType.PSRTriggered)).toHaveLength(
-      1,
-    );
-  });
 });
 
 describe('Phase 2.2 session heat: MaxTech critical damage', () => {

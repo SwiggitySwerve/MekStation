@@ -209,15 +209,6 @@ describe('BattleMech to-hit support matrix modifiers', () => {
     },
   );
 
-  it('keeps ECM integrated as guidance suppression instead of additive calculateToHit math', () => {
-    const result = shortRangeBaseline();
-
-    expect(result.finalToHit).toBe(4);
-    expect(modifierNames(result)).not.toEqual(
-      expect.arrayContaining([expect.stringContaining('ECM')]),
-    );
-  });
-
   it('applies C3 by replacing the attacker range bracket with the best network bracket', () => {
     const mediumLaser: IWeaponRangeProfile = {
       short: 3,

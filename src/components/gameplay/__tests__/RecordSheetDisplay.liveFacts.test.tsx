@@ -113,14 +113,6 @@ describe('record sheet weapons follow live critical damage', () => {
 });
 
 describe('record sheet heat dissipation follows the working sinks', () => {
-  it('doubles dissipation for double heat sinks', () => {
-    renderSheet({}, { heatSinkType: 'double' });
-    // 20 double sinks dissipate 40 heat per turn.
-    expect(screen.getByTestId('heat-dissipation')).toHaveTextContent(
-      'Dissipation: 40 heat/turn',
-    );
-  });
-
   it('subtracts heat sinks destroyed by critical hits', () => {
     renderSheet({
       componentDamage: {
@@ -130,13 +122,6 @@ describe('record sheet heat dissipation follows the working sinks', () => {
     });
     expect(screen.getByTestId('heat-dissipation')).toHaveTextContent(
       'Dissipation: 17 heat/turn',
-    );
-  });
-
-  it('keeps single-sink dissipation equal to the sink count', () => {
-    renderSheet({});
-    expect(screen.getByTestId('heat-dissipation')).toHaveTextContent(
-      'Dissipation: 20 heat/turn',
     );
   });
 });

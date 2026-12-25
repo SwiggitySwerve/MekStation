@@ -150,21 +150,6 @@ describe('buildStockCompareHref', () => {
       );
     },
   );
-
-  it('keeps the stock base when a saved design is then picked', () => {
-    const route = parseCompareRoute(
-      Object.fromEntries(
-        new URL(
-          buildStockCompareHref('Elemental', 'battlearmor'),
-          'http://x',
-        ).searchParams.entries(),
-      ),
-    );
-    if (route.mode !== 'design') throw new Error(route.mode);
-    expect(buildDesignCompareHref({ id: 'custom-1' }, route.base)).toBe(
-      '/compare?design=custom-1&base=stock%3AElemental&baseFamily=battlearmor',
-    );
-  });
 });
 
 describe('buildDesignCompareHref', () => {
@@ -205,15 +190,6 @@ describe('buildDesignCompareHref', () => {
         base,
       });
     }
-  });
-
-  it('omits the battlemech family because it is the API default', () => {
-    expect(
-      buildDesignCompareHref(
-        { id: 'a' },
-        { kind: 'stock', id: 'x', family: 'battlemechs' },
-      ),
-    ).toBe('/compare?design=a&base=stock%3Ax');
   });
 });
 

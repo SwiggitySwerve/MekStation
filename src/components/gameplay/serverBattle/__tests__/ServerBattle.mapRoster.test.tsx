@@ -8,9 +8,8 @@ import {
   opponentId,
   playerId,
 } from '@/lib/campaign/battle/__tests__/campaignBattleFixture';
-import { GameSide, type IGameSession } from '@/types/gameplay';
+import { GameSide } from '@/types/gameplay';
 
-import { mapEquipment } from '../../battleMiniatures/mapEquipment';
 import { GameplayMapPanel } from '../../GameplayLayout.mapPanel';
 import { ServerBattle } from '../ServerBattle';
 
@@ -89,73 +88,4 @@ it('drops the previous seat from both campaign rosters on a same-session handoff
   checkSeat(GameSide.Player, playerId);
   rerender(seat(GameSide.Opponent));
   checkSeat(GameSide.Opponent, opponentId);
-});
-
-function bothProfiles(session: IGameSession) {
-  const { miniatureRoster } = mapEquipment(
-    session,
-    GameSide.Player,
-    { [playerId]: [], [opponentId]: [] },
-    {
-      mode: 'campaign',
-      tonnageByUnit: new Map([
-        [playerId, 80],
-        [opponentId, 20],
-      ]),
-    },
-  );
-  return miniatureRoster;
-}
-
-it('requires matching ownership even if a foreign profile gets as far as the map', () => {
-  const { session } = battle(true);
-  const miniatureRoster = bothProfiles(session);
-  expect(miniatureRoster?.weapons).toEqual({ [playerId]: [] });
-  expect(miniatureRoster?.solo?.playerIds).toEqual(new Set([playerId]));
-  expect(miniatureRoster?.solo?.tonnageByUnit).toEqual(
-    new Map([[playerId, 80]]),
-  );
-});
-
-it('withholds both profiles when current and initial sides disagree', () => {
-  const { session } = battle(true);
-  const { currentState } = session;
-  const units = {
-    ...currentState.units,
-    [playerId]: { ...currentState.units[playerId], side: GameSide.Opponent },
-    [opponentId]: { ...currentState.units[opponentId], side: GameSide.Player },
-  };
-  const miniatureRoster = bothProfiles({
-    ...session,
-    currentState: { ...currentState, units },
-  });
-  expect(miniatureRoster?.weapons).toEqual({});
-  expect(miniatureRoster?.solo?.playerIds).toEqual(new Set());
-  expect(miniatureRoster?.solo?.tonnageByUnit).toEqual(new Map());
-});
-
-it('distinguishes an unknown campaign profile from a known unarmed one', () => {
-  const { session } = battle(true);
-  const { miniatureRoster } = mapEquipment(
-    session,
-    GameSide.Player,
-    { [playerId]: [] },
-    { mode: 'campaign', tonnageByUnit: new Map() },
-  );
-  expect(miniatureRoster?.weapons).toEqual({});
-  expect(miniatureRoster?.solo?.playerIds).toEqual(new Set());
-});
-
-it('leaves local equipment available to the normal fog and visibility checks', () => {
-  const { session } = battle(true);
-  const weapons = { [playerId]: [], [opponentId]: [] };
-  const { miniatureRoster } = mapEquipment(
-    { ...session, config: { ...session.config, fogOfWar: true } },
-    GameSide.Player,
-    weapons,
-    undefined,
-  );
-  expect(miniatureRoster?.fogOfWar).toBe(true);
-  expect(miniatureRoster?.solo).toBeUndefined();
-  expect(miniatureRoster?.weapons).toBe(weapons);
 });

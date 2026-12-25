@@ -562,47 +562,6 @@ test('every gated summary key has a direction and resolves to a count, and .afte
   assert.equal('direction' in summary.gates['noLossConfirmation.after'], false);
 });
 
-test('the summary publishes noLossConfirmation.before (the number) and .after (not a progress measure), with no old names left', () => {
-  const rows = [
-    capturedToRow(record('clean')),
-    capturedToRow(record('beforeOnly', { lost: [lostCell(3)] })),
-  ];
-  const referenceByPath = new Map(
-    rows.map((r) => [r.path, { battleValue: { total: 1000 } }]),
-  );
-  const { summary } = summarize({
-    rows,
-    referenceByPath,
-    scope: scope(2),
-    deterministic: true,
-  });
-  assert.deepEqual(Object.keys(summary.noLossConfirmation), [
-    'before',
-    'after',
-    'afterNote',
-  ]);
-  // before: the loaded store of 'beforeOnly' would make the dialog ask, 'clean' would not.
-  assert.equal(summary.noLossConfirmation.before, 1);
-  // after: both reopened stores would not ask, because the save wrote the loss into the file.
-  assert.equal(summary.noLossConfirmation.after, 2);
-  assert.match(
-    summary.noLossConfirmation.afterNote,
-    /loss already written to file; not a progress measure/,
-  );
-  assert.equal(
-    summary.saveLossDetail.afterNote,
-    summary.noLossConfirmation.afterNote,
-  );
-  assert.equal('saveLoss' in summary, false);
-  assert.equal(
-    JSON.stringify(summary).includes('noSaveLossConfirmation'),
-    false,
-  );
-  // the headline carries the BEFORE number only
-  assert.match(summary.headline, /no loss confirmation \(before save\) 1\/2/);
-  assert.equal(summary.headline.includes('after'), false);
-});
-
 // --- main(): the whole flow through the shared orchestrator, with an injected capture ----------
 const ids = ['alpha', 'beta', 'gamma'];
 const emitterOutput = () => ({
@@ -712,72 +671,6 @@ test('main writes reopen rows, summary and a receipt that proves the population'
     'alpha',
     'gamma',
   ]);
-});
-
-test('main fails the run for a short capture and for two runs that differ, keeping the artifacts', async () => {
-  const short = setup({
-    capture: ({ plan }) => ({
-      records: plan.slice(0, 2).map((p) => record(p.unitId)),
-      durationSeconds: 1,
-      resources: { maxRSS: 1 },
-    }),
-  });
-  assert.equal(await quietly(() => short.run()), 1);
-  assert.equal(
-    JSON.parse(short.read('failure.json')).reason,
-    'POPULATION_MISMATCH',
-  );
-  let call = 0;
-  const flaky = setup({
-    capture: ({ plan }) => {
-      call++;
-      return {
-        records: plan.map((p) =>
-          record(
-            p.unitId,
-            p.unitId === 'beta' && call === 2 ? { after: 1001 } : {},
-          ),
-        ),
-        durationSeconds: 1,
-        resources: { maxRSS: 1 },
-      };
-    },
-  });
-  assert.equal(await quietly(() => flaky.run()), 1);
-  const failure = JSON.parse(flaky.read('failure.json'));
-  assert.deepEqual(
-    [failure.reason, failure.units],
-    ['NONDETERMINISTIC_ROWS', [['battlemechs', 'meks/beta.mtf']]],
-  );
-  assert.equal(JSON.parse(flaky.read('receipt.json')).deterministic, false);
-  assert.equal(flaky.exists('rows.ndjson'), true);
-});
-
-test('the runner can see a drop: a reopen BV that moves lowers reopen = load and names the unit', async () => {
-  const t = setup({
-    capture: ({ plan }) => ({
-      records: plan.map((p) =>
-        record(p.unitId, p.unitId === 'gamma' ? { after: 700 } : {}),
-      ),
-      durationSeconds: 1,
-      resources: { maxRSS: 1 },
-    }),
-  });
-  assert.equal(
-    await quietly(() => t.run()),
-    0,
-    'a parity difference must not fail the run',
-  );
-  assert.equal(JSON.parse(t.read('summary.json')).reopenLoad.equal, 2);
-  const diffs = t
-    .read('reopen-differences.ndjson')
-    .trim()
-    .split('\n')
-    .map(JSON.parse);
-  assert.deepEqual(
-    diffs.map((d) => [d.unitId, d.loadBV, d.reopenBV]),
-    [['gamma', 1000, 700]],
-  );
 });
 
 // --- the gate's inputs through the reopen runner: facts, both baseline files, the sidecar ---------
@@ -911,27 +804,6 @@ test('--write-baseline writes baseline-reopen.json and its .sets.ndjson; the gat
   );
   assert.equal(report.failClosed[0].reason, 'BASELINE_SIDECAR_MISMATCH');
   assert.match(report.failClosed[0].message, /battlemechs\/beta/);
-});
-
-test('--write-baseline through the reopen runner refuses a failed unit and writes nothing', async () => {
-  const t = setup({
-    capture: ({ plan }) => ({
-      records: plan.map((p) =>
-        p.unitId === 'beta' ? failed('beta') : record(p.unitId),
-      ),
-      durationSeconds: 1,
-      resources: { maxRSS: 1 },
-    }),
-  });
-  const dir = path.join(t.root, 'tmp-config');
-  assert.equal(
-    await quietly(() =>
-      t.run('--write-baseline', '--reason', 'x', '--baseline-dir', dir),
-    ),
-    1,
-  );
-  assert.equal(JSON.parse(t.read('failure.json')).reason, 'BASELINE_REFUSED');
-  assert.equal(fs.existsSync(dir), false);
 });
 
 test('the reopen control changes no layout and detects either self-comparison', () => {

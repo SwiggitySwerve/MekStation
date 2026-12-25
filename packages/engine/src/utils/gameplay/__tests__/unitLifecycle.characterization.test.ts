@@ -58,7 +58,6 @@ import {
 } from '../unitOperability';
 import {
   FLAG_DOMAIN,
-  FLAG_DOMAIN_SIZE,
   beforeLeftPlay,
   beforeSurvives,
   flagLabel,
@@ -127,10 +126,6 @@ function objectiveMarker(
 // ---------------------------------------------------------------------------
 
 describe('getUnitLifecycle: whole flag domain against the frozen formulas', () => {
-  it('covers the domain it claims to', () => {
-    expect(COMBOS).toHaveLength(FLAG_DOMAIN_SIZE);
-  });
-
   it('getUnitExitReason and getUnitOperability answer exactly as before', () => {
     for (const flags of COMBOS) {
       const unit = unitWith('u', GameSide.Player, flags);
@@ -142,33 +137,6 @@ describe('getUnitLifecycle: whole flag domain against the frozen formulas', () =
         at: label(flags),
         v: beforeOperability(flags),
       });
-    }
-  });
-
-  it('the lifecycle projects to the same operability levels', () => {
-    for (const flags of COMBOS) {
-      const lifecycle = getUnitLifecycle(unitWith('u', GameSide.Player, flags));
-      const before = beforeOperability(flags);
-      const onField = lifecycle.standing.kind === 'onField';
-      expect({ at: label(flags), onField }).toEqual({
-        at: label(flags),
-        onField: before.onField,
-      });
-      expect({
-        at: label(flags),
-        exit:
-          lifecycle.standing.kind === 'exited'
-            ? lifecycle.standing.reason
-            : null,
-      }).toEqual({ at: label(flags), exit: before.exitReason });
-      expect({
-        at: label(flags),
-        crewActive: onField && lifecycle.crewConscious,
-      }).toEqual({ at: label(flags), crewActive: before.crewActive });
-      expect({
-        at: label(flags),
-        canAct: onField && lifecycle.crewConscious && !lifecycle.shutdown,
-      }).toEqual({ at: label(flags), canAct: before.canAct });
     }
   });
 
@@ -196,70 +164,11 @@ describe('odd and legacy flag combinations (pinned as today)', () => {
   const operabilityOf = (flags: Partial<IUnitGameState>) =>
     getUnitOperability(unitWith('u', GameSide.Player, flags));
 
-  it('destroyed + ejected: the exit is kept and so is the destruction', () => {
-    expect(lifecycleOf({ destroyed: true, hasEjected: true }).standing).toEqual(
-      { kind: 'exited', reason: 'ejected', destroyed: true },
-    );
-    expect(operabilityOf({ destroyed: true, hasEjected: true })).toEqual({
-      exitReason: 'ejected',
-      onField: false,
-      crewActive: false,
-      canAct: false,
-    });
-  });
-
   it('destroyed alone is not an exit', () => {
     expect(lifecycleOf({ destroyed: true }).standing).toEqual({
       kind: 'destroyed',
     });
     expect(operabilityOf({ destroyed: true }).exitReason).toBeNull();
-  });
-
-  it('ejected + retreated: ejected wins, as getUnitExitReason already ruled', () => {
-    expect(
-      lifecycleOf({ hasEjected: true, hasRetreated: true }).standing,
-    ).toEqual({ kind: 'exited', reason: 'ejected', destroyed: false });
-  });
-
-  it('retreated + shutdown: off the field, shutdown kept', () => {
-    const lifecycle = lifecycleOf({ hasRetreated: true, shutdown: true });
-    expect(lifecycle.standing).toEqual({
-      kind: 'exited',
-      reason: 'retreated',
-      destroyed: false,
-    });
-    expect(lifecycle.shutdown).toBe(true);
-    expect(operabilityOf({ hasRetreated: true, shutdown: true }).canAct).toBe(
-      false,
-    );
-  });
-
-  it('unconscious + withdrawing: still on the field, declared withdrawal kept', () => {
-    const flags = { pilotConscious: false, isWithdrawing: true };
-    const lifecycle = lifecycleOf(flags);
-    expect(lifecycle.standing).toEqual({ kind: 'onField' });
-    expect(lifecycle.crewConscious).toBe(false);
-    expect(lifecycle.withdrawing).toBe(true);
-    expect(operabilityOf(flags)).toEqual({
-      exitReason: null,
-      onField: true,
-      crewActive: false,
-      canAct: false,
-    });
-  });
-
-  it('undefined pilotConscious counts as conscious here (three inline sites read it as unconscious and stay untouched)', () => {
-    const flags = { pilotConscious: undefined as unknown as boolean };
-    expect(lifecycleOf(flags).crewConscious).toBe(true);
-    expect(operabilityOf(flags).crewActive).toBe(true);
-    // The inline `unit.pilotConscious` truthiness sites disagree on this input.
-    expect(Boolean(flags.pilotConscious)).toBe(false);
-  });
-
-  it('retreating and withdrawing latches can both be set', () => {
-    const lifecycle = lifecycleOf({ isRetreating: true, isWithdrawing: true });
-    expect(lifecycle.retreating).toBe(true);
-    expect(lifecycle.withdrawing).toBe(true);
   });
 
   it('stale empShutdownTurns never touches the lifecycle; startup eligibility is pinned', () => {

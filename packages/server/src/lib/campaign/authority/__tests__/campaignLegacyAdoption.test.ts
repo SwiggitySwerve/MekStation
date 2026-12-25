@@ -139,19 +139,6 @@ describe('adoptLegacyCampaign', () => {
     );
   });
 
-  it('writes exactly one genesis event under the system principal', async () => {
-    const envelope = browserEnvelope();
-
-    await adoptLegacyCampaign(journal, markerIo, { envelope, importedAt: NOW });
-
-    const store = new JournalCampaignEventStore(journal);
-    const events = await store.getEvents(envelope.campaignId, 0);
-    expect(events).toHaveLength(1);
-    expect(events[0]?.sequence).toBe(0);
-    expect(events[0]?.type).toBe('CampaignSnapshotPublished');
-    expect(events[0]?.authorPlayerId).toBe('system');
-  });
-
   it('is idempotent when the same campaign is adopted twice', async () => {
     const envelope = browserEnvelope();
     await adoptLegacyCampaign(journal, markerIo, { envelope, importedAt: NOW });

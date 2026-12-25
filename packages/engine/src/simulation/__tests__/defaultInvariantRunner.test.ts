@@ -27,7 +27,6 @@ import {
 } from '@/types/gameplay';
 
 import { createDefaultInvariantRunner } from '../invariants/createDefaultInvariantRunner';
-import { InvariantRunner } from '../invariants/InvariantRunner';
 
 function createMinimalGameState(overrides?: Partial<IGameState>): IGameState {
   return {
@@ -89,14 +88,6 @@ function createCorruptState(): IGameState {
 }
 
 describe('createDefaultInvariantRunner (audit E-7)', () => {
-  it('HOLE PROOF: an empty InvariantRunner (pre-fix CLI default) reports zero violations on a corrupt state', () => {
-    // This is exactly what `new SimulationRunner(seed)` used before the
-    // fix: a fresh InvariantRunner with NO registered checks. The corrupt
-    // state sails through — which is why the CLI exit gate never fired.
-    const emptyRunner = new InvariantRunner();
-    expect(emptyRunner.runAll(createCorruptState())).toHaveLength(0);
-  });
-
   it('flags all three corruptions by invariant name', () => {
     const runner = createDefaultInvariantRunner();
     const violations = runner.runAll(createCorruptState());

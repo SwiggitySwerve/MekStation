@@ -8,8 +8,6 @@ import {
 } from '@testing-library/react';
 import React, { useLayoutEffect, useRef, useState } from 'react';
 
-import { ModalOverlay } from '@/components/ui/ModalOverlay';
-
 import {
   CustomizerConfirmationProvider,
   useCustomizerConfirmation,
@@ -253,34 +251,6 @@ describe('Customizer confirmation public interaction', () => {
       oldApprove();
       expect(request()).toBe(false);
     });
-    expect(commit).not.toHaveBeenCalled();
-  });
-
-  it('same-unit full-screen mobile parent disappearance disposes the child request', () => {
-    const commit = jest.fn();
-    const view = render(
-      <CustomizerConfirmationProvider scope={scope}>
-        <ModalOverlay
-          fullScreen
-          isOpen
-          onClose={jest.fn()}
-          ariaLabelledBy="mobile-title"
-        >
-          <h2 id="mobile-title">Mobile loadout</h2>
-          <Caller onCommit={commit} />
-        </ModalOverlay>
-      </CustomizerConfirmationProvider>,
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Request action' }));
-    expect(screen.getAllByRole('dialog')).toHaveLength(2);
-    const oldApprove = mockApproveHandlers.at(-1)!;
-    view.rerender(
-      <CustomizerConfirmationProvider scope={scope}>
-        <Sentinel />
-      </CustomizerConfirmationProvider>,
-    );
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    act(() => oldApprove());
     expect(commit).not.toHaveBeenCalled();
   });
 

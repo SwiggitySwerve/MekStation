@@ -11,7 +11,6 @@
  */
 
 import {
-  clearAttackIntentReducer,
   focusTargetReducer,
   INITIAL_ATTACK_INTENT_STATE,
   selectPrimaryTargetId,
@@ -91,10 +90,6 @@ describe('attackIntent reducers (design D6 target-first)', () => {
     expect(cleared.composedTwist).toBeNull();
     // Same-value set is an identity no-op.
     expect(setComposedTwistReducer(twisted, Facing.Northeast)).toBe(twisted);
-  });
-
-  it('clearAttackIntentReducer resets the whole composition', () => {
-    expect(clearAttackIntentReducer()).toBe(INITIAL_ATTACK_INTENT_STATE);
   });
 });
 

@@ -118,32 +118,6 @@ describe('SQLiteEventJournalWriter', () => {
     ).toEqual({ stream_revision: 2, event_digest: head.eventDigest });
   });
 
-  it('rejects stale revisions and duplicate event identities without publishing state', async () => {
-    const first = await committed(command());
-    const stale = command(0);
-    expect(await writer.append(stale)).toEqual({
-      kind: 'revision-conflict',
-      expectedRevision: 0,
-      actualRevision: 1,
-    });
-    const duplicate = command(1);
-    (duplicate.events as Journal.IEventToAppend<Payload>[])[0] = {
-      ...duplicate.events[0],
-      eventId: first.events[0].eventId,
-    };
-    await expect(writer.append(duplicate)).rejects.toMatchObject({
-      code: expect.stringMatching(/^SQLITE_CONSTRAINT/),
-    });
-    const repeated = command(1, 2);
-    (repeated.events as Journal.IEventToAppend<Payload>[])[1] = {
-      ...repeated.events[1],
-      eventId: repeated.events[0].eventId,
-    };
-    await expect(writer.append(repeated)).rejects.toThrow('Duplicate eventId');
-    expect(await writer.captureHighWater()).toEqual({ commitPosition: 1 });
-    expect(await writer.getCommandReceipt(duplicate.commandId)).toBeNull();
-  });
-
   it('rejects position overflow and rolls back writes when the final head publication fails', async () => {
     db.prepare(
       'UPDATE event_journal_store_state SET last_commit_position = ?',

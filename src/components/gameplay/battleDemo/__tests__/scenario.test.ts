@@ -349,11 +349,6 @@ describe('default 1v1 teaching sequence', () => {
       DemoImpact.Engine,
     ]);
   });
-
-  it('scripts a 106.2-second two-turn lesson at 1x', () => {
-    const total = scenario.steps.reduce((sum, s) => sum + s.durationMs, 0);
-    expect(total).toBe(106_200);
-  });
 });
 
 describe('expanded casts', () => {

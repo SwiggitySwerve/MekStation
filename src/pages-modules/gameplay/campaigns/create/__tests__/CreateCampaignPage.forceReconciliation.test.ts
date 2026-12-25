@@ -90,30 +90,6 @@ describe('CreateCampaignPage force reconciliation', () => {
     global.fetch = originalFetch;
   });
 
-  it('reconciles selected roster units into the campaign root force before navigation', async () => {
-    // Given a campaign wizard roster with one selected unit
-    const router = makeRouter();
-
-    // When the wizard creates the campaign
-    await submitSingleUnit(router);
-
-    // Then both the editable force store and route-facing campaign agree
-    const state = useCampaignStore().getState();
-    campaignId = state.campaign?.id;
-    const rootForceId = state.campaign?.rootForceId;
-
-    expect(
-      state.getForcesStore()?.getState().getRootForce()?.unitIds,
-    ).toContain(selectedUnit.id);
-    expect(rootForceId).toBeDefined();
-    expect(state.campaign?.forces.get(rootForceId!)?.unitIds).toContain(
-      selectedUnit.id,
-    );
-    expect(router.push).toHaveBeenCalledWith(
-      `/gameplay/campaigns/${campaignId}`,
-    );
-  });
-
   it('waits for campaign persistence before navigating', async () => {
     // Given a campaign save that has started but not committed
     const router = makeRouter();

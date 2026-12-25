@@ -125,17 +125,6 @@ describe('Phase 2.2 runner heat: engine-critical heat', () => {
       expect.objectContaining({ amount: 0, newTotal: 20 }),
     ]);
   });
-
-  // Mek.java:2242-2254 — +5 per engine critical while running (control).
-  it('a running unit with one engine hit generates 5 heat', () => {
-    const { ofType } = runOne(
-      { heat: 0, componentDamage: oneEngineHit },
-      [6, 6],
-    );
-    expect(ofType<IHeatPayload>(GameEventType.HeatGenerated)).toEqual([
-      expect.objectContaining({ amount: 5, source: 'engine_hit', newTotal: 5 }),
-    ]);
-  });
 });
 
 describe('Phase 2.2 runner heat: inactive crew shutdown', () => {

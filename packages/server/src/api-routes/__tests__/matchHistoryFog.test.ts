@@ -586,20 +586,6 @@ describe('fog of war on the HTTP match-history chain', () => {
         expect(timeline.body).toEqual({ error: 'fog-projection-unavailable' });
       },
     );
-    it('B14 policy throws before journal projection for admitted viewer', async () => {
-      const service = new FogAwareMatchProjectionService({
-        journal: new SQLiteEventJournal(getSQLiteService().getDatabase()),
-        registry: registry(),
-        matchMeta: store,
-        seatMembership: new MatchSeatMembershipSource(store),
-      });
-      await expect(
-        service.projectWithIdentities(await viewerFor(host), {
-          streamType: 'match',
-          streamId: MATCH_ID,
-        }),
-      ).rejects.toMatchObject({ message: 'fog-projection-unavailable' });
-    });
     it('B14 refuses fog-on reads with zero journal reads for every audience', async () => {
       const journal = new SQLiteEventJournal(getSQLiteService().getDatabase());
       const reads = jest.spyOn(journal, 'readStream');

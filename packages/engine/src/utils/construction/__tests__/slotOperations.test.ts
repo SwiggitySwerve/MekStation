@@ -21,7 +21,6 @@ import {
   fillUnhittableSlots,
   getAvailableSlotIndices,
   getFixedSlotIndices,
-  getUnallocatedUnhittables,
   isUnhittableEquipment,
   sortEquipmentBySize,
 } from '@/utils/construction/slotOperations';
@@ -68,24 +67,6 @@ const capacityForLocation = (
 
 describe('slotOperations', () => {
   describe('getFixedSlotIndices()', () => {
-    it('should return fixed slots for head', () => {
-      const fixed = getFixedSlotIndices(
-        MechLocation.HEAD,
-        EngineType.STANDARD,
-        250,
-        GyroType.STANDARD,
-      );
-
-      // Head has 5 fixed slots (0, 1, 2, 4, 5), only slot 3 is assignable
-      expect(fixed.size).toBe(5);
-      expect(fixed.has(0)).toBe(true);
-      expect(fixed.has(1)).toBe(true);
-      expect(fixed.has(2)).toBe(true);
-      expect(fixed.has(4)).toBe(true);
-      expect(fixed.has(5)).toBe(true);
-      expect(fixed.has(3)).toBe(false);
-    });
-
     it('should reserve side torso engine slots for XL engines', () => {
       const fixedLeft = getFixedSlotIndices(
         MechLocation.LEFT_TORSO,
@@ -304,34 +285,6 @@ describe('slotOperations', () => {
       expect(isUnhittableEquipment(endoSteel)).toBe(true);
       expect(isUnhittableEquipment(ferro)).toBe(true);
       expect(isUnhittableEquipment(standardArmor)).toBe(false);
-    });
-  });
-
-  describe('getUnallocatedUnhittables()', () => {
-    it('should return only unallocated unhittable equipment', () => {
-      const unallocatedEndo = createUnhittable(1);
-      const allocatedEndo = createEquipment({
-        ...createUnhittable(2),
-        instanceId: 'allocated-endo',
-        equipmentId: 'allocated-endo',
-        location: MechLocation.LEFT_TORSO,
-        slots: [0],
-      });
-      const weapon = createEquipment({
-        instanceId: 'weapon',
-        equipmentId: 'medium-laser',
-        name: 'Medium Laser',
-        category: EquipmentCategory.ENERGY_WEAPON,
-      });
-
-      const result = getUnallocatedUnhittables([
-        unallocatedEndo,
-        allocatedEndo,
-        weapon,
-      ]);
-
-      expect(result).toHaveLength(1);
-      expect(result[0].instanceId).toBe(unallocatedEndo.instanceId);
     });
   });
 

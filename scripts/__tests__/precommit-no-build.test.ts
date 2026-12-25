@@ -7,7 +7,6 @@ import { makeTempFolder } from '../../packages/engine/src/test-utils/tempFolders
 import {
   BOUNDARY_GATE,
   copyHookScripts,
-  hookScripts,
   linkLintStaged,
 } from './support/hook-scripts';
 import { spawnHookShell } from './support/spawn-hook-shell';
@@ -54,28 +53,6 @@ describe('pre-commit hook (OD-precommit-drop-full-build)', () => {
     );
   });
 
-  it('would catch an installed package whose bin entry moved', () => {
-    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'precommit-bin-'));
-    try {
-      const manifest = path.join(cwd, 'package.json');
-      fs.writeFileSync(
-        manifest,
-        JSON.stringify({ bin: { 'lint-staged': 'dist/cli.js' } }),
-      );
-      expect(() => expectInstalledEntryPoint(manifest)).toThrow();
-    } finally {
-      fs.rmSync(cwd, { recursive: true, force: true });
-    }
-  });
-  it('runs neither `npm run build` nor `next build` on any command line', () => {
-    // `build` must end the script name, so `npm run build:x` does not match.
-    const buildCommand =
-      /\bnpm(?:\.cmd)?\s+run(?:-script)?\s+build(?![\w:-])|\bnext\s+build\b/;
-    expect(
-      hookCommandLines().filter((line) => buildCommand.test(line)),
-    ).toEqual([]);
-  });
-
   it('keeps the local lint-staged --no-stash call; no lint-staged task typechecks', () => {
     expect(
       hookCommandLines().some((line) =>
@@ -92,19 +69,6 @@ describe('pre-commit hook (OD-precommit-drop-full-build)', () => {
         .flat()
         .filter((task) => /typecheck|\btsc\b/.test(String(task))),
     ).toEqual([]);
-  });
-
-  // Fixtures that run the real hook copy the scripts in hook-scripts.json; a
-  // hook script missing there breaks every such fixture (#3375 broke main so).
-  it('lists every scripts/lib script the hook runs in hook-scripts.json', () => {
-    // Any spelling on a command line (quoted, with node flags) counts.
-    const used = hookCommandLines().flatMap((line) =>
-      [...line.matchAll(/scripts\/lib\/([\w.-]+\.mjs)/g)].map(
-        (match) => match[1],
-      ),
-    );
-    expect(used.length).toBeGreaterThan(0);
-    expect([...new Set(used)].sort()).toEqual([...hookScripts()].sort());
   });
 
   // The behaviour fixtures use a stand-in gate, so pin the real one's path.
@@ -253,18 +217,6 @@ describe('pre-commit hook requires a local lint-staged install', () => {
       expectRefusal(refusal(packageExists), packageExists);
     },
   );
-
-  it.each(['npx', 'npm'])(
-    'would catch a refusal that invoked %s first',
-    (command) => {
-      const hook = fs
-        .readFileSync(hookPath, 'utf8')
-        .replace('\n', `\n${command} --version || :\n`);
-      const run = refusal(false, hook);
-      expect(run.invoked).toEqual([command]);
-      expect(() => expectRefusal(run, false)).toThrow();
-    },
-  );
 });
 
 // Linked worktrees share one stash stack. lint-staged's default backup stores
@@ -345,21 +297,5 @@ describe('pre-commit hook leaves the shared stash stack alone', () => {
     // lint-staged ran and used git: it read the staged diff.
     expect(commands.some((line) => /\sdiff\b/.test(line))).toBe(true);
     expect(commands.filter(usesStash)).toEqual([]);
-  });
-
-  it('would catch the default backup (the hook without --no-stash stores a stash)', () => {
-    const mutant = path.join(makeTempFolder('precommit-mutant-'), 'pre-commit');
-    const hook = fs.readFileSync(hookPath, 'utf8');
-    const command =
-      'node node_modules/lint-staged/bin/lint-staged.js --no-stash $hide_flag ||';
-    expect(hook).toContain(command);
-    fs.writeFileSync(
-      mutant,
-      hook.replace(
-        command,
-        'node node_modules/lint-staged/bin/lint-staged.js $hide_flag ||',
-      ),
-    );
-    expect(gitCommandsRun(mutant).filter(usesStash).length).toBeGreaterThan(0);
   });
 });

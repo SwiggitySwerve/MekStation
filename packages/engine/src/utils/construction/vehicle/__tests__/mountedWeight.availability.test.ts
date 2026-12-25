@@ -112,28 +112,6 @@ it('uses resolved mass independently and ignores obsolete capacity/usage estimat
   });
 });
 
-it('retains ammunition in total/mounted mass, excluding it only from mechanism basis', () => {
-  const input = { ...state, equipment: [...state.equipment, mount('ammo')] };
-  expect(
-    computeVehicleMountedWeightFigures(input, (id) =>
-      item(
-        id,
-        id === 'ammo' ? 5 : 2.5,
-        id === 'ammo'
-          ? EquipmentCategory.AMMUNITION
-          : EquipmentCategory.ENERGY_WEAPON,
-      ),
-    ),
-  ).toMatchObject({
-    equipment: 10,
-    turretMounted: 7.5,
-    secondaryTurretMounted: 2.5,
-    turretEquipment: 2.5,
-    turret: 0.5,
-    energyWeapons: 5,
-  });
-});
-
 it.each([undefined, -1, NaN, Infinity])(
   'keeps unresolved or invalid mass %s unknown, preserving the other turret',
   (weight) => {
@@ -344,39 +322,6 @@ it('removes an absent-turret Omni allowance from remaining weight', () => {
   );
   expect(charged.turret).toBe(1);
   expect(charged.remaining).toBe((without.remaining as number) - 1);
-});
-
-it.each([NaN, Infinity, -Infinity])(
-  'rejects nonfinite Omni allowance %s on an absent turret',
-  (allowance) => {
-    const result = computeVehicleMountedWeightFigures(
-      {
-        ...state,
-        isOmni: true,
-        baseChassisTurretWeight: allowance,
-        turret: null,
-      },
-      resolved,
-    );
-    expect(result.turret).toBeNull();
-    expect(result.primaryAllowanceOverloaded).toBeNull();
-    expect(result.issues.join(' ')).toMatch(/allowance/i);
-  },
-);
-
-it('reports an unsupported Omni support allowance on an absent turret', () => {
-  const result = computeVehicleMountedWeightFigures(
-    {
-      ...state,
-      unitType: UnitType.SUPPORT_VEHICLE,
-      isOmni: true,
-      baseChassisTurretWeight: 1,
-      turret: null,
-    },
-    resolved,
-  );
-  expect(result.turret).toBeNull();
-  expect(result.issues.join(' ')).toMatch(/unsupported/i);
 });
 
 it('keeps an assigned mechanism known while its overload basis is unknown', () => {

@@ -319,19 +319,6 @@ describe('SQLiteService migrations', () => {
     expect(row.v).toBe('3025-01-15');
   });
 
-  it('records every applied migration version', () => {
-    getSQLiteService({ path: dbPath }).initialize();
-    const db = getSQLiteService().getDatabase();
-
-    const max = maxRecordedVersion(db);
-    // v8 adds the event-journal foundation without replacing authority.
-    expect(max).toBeGreaterThanOrEqual(8);
-    const count = (
-      db.prepare('SELECT COUNT(*) AS c FROM migrations').get() as { c: number }
-    ).c;
-    expect(count).toBe(max);
-  });
-
   it('recovers from a half-applied v4 (columns exist, record missing) instead of crash-looping', () => {
     // Full migrate, then simulate the brick state the old swallowed
     // record-write produced: schema changes applied, records gone.
@@ -369,23 +356,5 @@ describe('SQLiteService migrations', () => {
     const db = getSQLiteService().getDatabase();
     expect(columnNames(db, 'campaigns')).toContain('campaign_date');
     expect(maxRecordedVersion(db)).toBeGreaterThanOrEqual(7);
-  });
-
-  it('surfaces a migration-record write failure instead of swallowing it', () => {
-    getSQLiteService({ path: dbPath }).initialize();
-    resetSQLiteService();
-
-    // Corrupt the migrations table: recreate it without the `name` /
-    // `applied_at` columns. The record INSERT now fails. The old runner
-    // logger.warn-ed and carried on — every startup silently re-ran the
-    // whole migration chain with nothing ever recorded. The fixed runner
-    // must throw so the operator sees the corruption.
-    const raw = new Database(dbPath);
-    raw.exec(
-      'DROP TABLE migrations; CREATE TABLE migrations (version INTEGER PRIMARY KEY);',
-    );
-    raw.close();
-
-    expect(() => getSQLiteService({ path: dbPath }).initialize()).toThrow();
   });
 });

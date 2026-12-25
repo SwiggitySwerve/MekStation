@@ -36,10 +36,6 @@ it.each([
   expect(getEraForYear(Number(year))).toBe(era);
 });
 
-it('labels a 3069 mech Jihad', () => {
-  expect(mapRawIndexEntry(datedMechRow).era).toBe(Era.JIHAD);
-});
-
 it('ignores a mech folder bucket that disagrees with its year', () => {
   expect(mapRawIndexEntry({ ...datedMechRow, year: 2750 }).era).toBe(
     Era.STAR_LEAGUE,

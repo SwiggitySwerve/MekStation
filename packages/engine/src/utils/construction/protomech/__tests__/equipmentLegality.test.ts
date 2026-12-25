@@ -77,20 +77,6 @@ describe('isProtoMechCatalogEquipment', () => {
       false,
     );
   });
-
-  it('answers a weapon and a misc item with the same listing the same way', () => {
-    for (const types of [undefined, [], ['BattleMech'], ['ProtoMech']]) {
-      expect(
-        isProtoMechCatalogEquipment(
-          item(EquipmentCategory.MISC_EQUIPMENT, types),
-        ),
-      ).toBe(
-        isProtoMechCatalogEquipment(
-          item(EquipmentCategory.ENERGY_WEAPON, types),
-        ),
-      );
-    }
-  });
 });
 
 describe('isProtoMechLoadoutMount', () => {

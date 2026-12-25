@@ -76,10 +76,6 @@ describe('jest-dom skip list', () => {
 describe('skipsJestDom / setUpJestDom', () => {
   const listed = list[0];
 
-  it('matches a listed file by its repo-relative path, however the OS writes it', () => {
-    expect(skip.skipsJestDom(path.join(ROOT, ...listed.split('/')))).toBe(true);
-  });
-
   it('loads jest-dom for a file that is not listed, is outside the repo, or is not a path', () => {
     expect(
       skip.skipsJestDom(path.join(ROOT, 'src', 'not-listed.test.ts')),
@@ -223,16 +219,6 @@ describe('jest-dom usage --check', () => {
 
   afterEach(() => {
     fs.rmSync(root, { recursive: true, force: true });
-  });
-
-  it('fails and names a deleted listed file', () => {
-    write('src/deleted.test.ts', 'expect(1).toBe(1);');
-    fs.unlinkSync(path.join(root, 'src/deleted.test.ts'));
-    const result = check(['src/deleted.test.ts']);
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain(
-      'src/deleted.test.ts: file no longer exists',
-    );
   });
 
   it.each([

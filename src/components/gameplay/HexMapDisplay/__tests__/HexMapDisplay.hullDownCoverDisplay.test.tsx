@@ -208,6 +208,10 @@ describe('HexMapDisplay hull-down cover display consistency (R5)', () => {
     expect(targetHex).toHaveAttribute('data-combat-cover-modifier', '0');
     expect(targetHex).toHaveAttribute('data-combat-target-hull-down', 'true');
     expect(targetHex).toHaveAttribute('data-combat-hull-down-modifier', '2');
+    expect(targetHex).toHaveAttribute(
+      'data-combat-hull-down-reason',
+      'Target in hull-down position: +2',
+    );
     expect(targetHex).toHaveAttribute('data-combat-to-hit-number', '6');
     expect(targetHex).toHaveAttribute(
       'data-combat-to-hit-modifiers',
@@ -235,6 +239,10 @@ describe('HexMapDisplay hull-down cover display consistency (R5)', () => {
     );
     expect(coverOverlay).toHaveAttribute('data-cover-projection-modifier', '0');
     expect(coverOverlay).toHaveAttribute(
+      'data-cover-projection-target-hull-down',
+      'true',
+    );
+    expect(coverOverlay).toHaveAttribute(
       'data-cover-projection-hull-down-modifier',
       '2',
     );
@@ -251,6 +259,7 @@ describe('HexMapDisplay hull-down cover display consistency (R5)', () => {
     expect(coverRows).toHaveAttribute('data-combat-cover-level', 'partial');
     expect(coverRows).toHaveAttribute('data-combat-cover-partial', 'true');
     expect(coverRows).toHaveAttribute('data-combat-cover-modifier', '0');
+    expect(coverRows).toHaveAttribute('data-combat-target-hull-down', 'true');
     expect(coverRows).toHaveAttribute('data-combat-hull-down-modifier', '2');
     expect(coverRows).toHaveTextContent(
       'Cover: partial +2 - Target behind building partial cover at (1, 0); Target in hull-down position: +2',

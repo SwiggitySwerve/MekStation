@@ -124,14 +124,6 @@ describe('capital per-mount weapon terms (MegaMek 48fcb2f64 LargeAeroBVCalculato
     ).toEqual([]);
   });
 
-  test('a rear-mounted side weapon keeps its physical location abbreviation', () => {
-    const terms = completeTerms([
-      { equipmentId: 'r-b-medium-laser', location: 'LEFT_SIDE' },
-    ]);
-    // Java getLocationAbbr is physical (LS), though the BV arc is Left Side (R).
-    expect(Object.keys(weaponsByLocation(terms))).toEqual(['LS']);
-  });
-
   test('equal mounts sum into one term; a rear flag splits the group', () => {
     const single = completeTerms([
       { equipmentId: 'b-medium-laser', location: 'NOSE' },

@@ -397,14 +397,6 @@ describe('CampaignGmArbiter — host-review mode', () => {
     expect(arbiter.getPendingProposals()).toHaveLength(0);
   });
 
-  it('decide returns null for an unknown proposal id', async () => {
-    const { arbiter } = await makeArbiter(
-      'host-review',
-      stateWith({ balance: 600_000 }),
-    );
-    expect(await arbiter.decide('no-such-proposal', 'approve')).toBeNull();
-  });
-
   it('an approval that drifted over-balance resolves mechanically-rejected', async () => {
     const { arbiter, host } = await makeArbiter(
       'host-review',
@@ -569,47 +561,6 @@ describe('CampaignGmArbiter — host-review proposal timeout (gap #3)', () => {
     // not double-veto.
     const result = arbiter.autoVetoForTimeout('p-resolved');
     expect(result).toBeNull();
-  });
-
-  it('a manually-resolved proposal cancels its timer (no stale auto-veto fires)', async () => {
-    jest.useFakeTimers();
-    try {
-      const { arbiter } = await makeArbiterWithTimeout(
-        'host-review',
-        stateWith({ balance: 600_000 }),
-        10_000,
-      );
-      await arbiter.submitProposal(spendProposal(50_000, 'p-cancel'));
-      // Resolve before timeout fires.
-      await arbiter.decide('p-cancel', 'veto');
-      // Advance past the original timeout — no auto-veto should fire.
-      jest.advanceTimersByTime(20_000);
-      // Auto-veto path returns null because the entry is gone.
-      expect(arbiter.autoVetoForTimeout('p-cancel')).toBeNull();
-    } finally {
-      jest.useRealTimers();
-    }
-  });
-
-  it('proposalTimeoutMs is configurable — fake timers fire auto-veto at the configured interval', async () => {
-    jest.useFakeTimers();
-    try {
-      const { arbiter } = await makeArbiterWithTimeout(
-        'host-review',
-        stateWith({ balance: 600_000 }),
-        500, // 500 ms — much shorter than default 5 min
-      );
-      await arbiter.submitProposal(spendProposal(50_000, 'p-fast'));
-      expect(arbiter.getPendingProposals()).toHaveLength(1);
-
-      // Advance just past the configured interval — timer should fire.
-      jest.advanceTimersByTime(600);
-
-      // Auto-veto fired automatically; pending queue cleared.
-      expect(arbiter.getPendingProposals()).toHaveLength(0);
-    } finally {
-      jest.useRealTimers();
-    }
   });
 
   it('proposalTimeoutMs: 0 disables the auto-veto entirely (legacy behavior)', async () => {

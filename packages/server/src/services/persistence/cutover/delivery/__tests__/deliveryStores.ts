@@ -11,7 +11,6 @@
  * owner's schema and triggers.
  */
 import Database from 'better-sqlite3';
-import { copyFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { reconcileCoopBattle } from '@/lib/campaign/coop/reconcileCoopBattle';
@@ -44,6 +43,8 @@ import {
   startGame,
 } from '@/utils/gameplay/gameSessionCore';
 import { reviewHouseRules } from '@/utils/gameplay/houseRules';
+
+import { openStoreCopies } from '../../__tests__/storeCopies';
 
 export const AT = '2026-12-14T00:00:00.000Z';
 export const CAMPAIGN = 'camp-delivery';
@@ -297,51 +298,4 @@ export async function buildDeliveryStores(
   return { campaignPath, matchPath };
 }
 
-type Change = string | ((db: Database.Database) => void);
-
-/** Fresh copies changed by `mutate`, reopened read-only. */
-export function openDeliveryCopies(
-  paths: IDeliveryStorePaths,
-  dir: string,
-  mutate: { campaign?: Change; matches?: Change } = {},
-): {
-  campaign: Database.Database;
-  matches: Database.Database;
-  files: { campaign: string; matches: string };
-  close: () => void;
-} {
-  const files = {
-    campaign: path.join(dir, 'campaign-copy.db'),
-    matches: path.join(dir, 'matches-copy.db'),
-  };
-  copyFileSync(paths.campaignPath, files.campaign);
-  copyFileSync(paths.matchPath, files.matches);
-  for (const key of ['campaign', 'matches'] as const) {
-    const change = mutate[key];
-    if (!change) continue;
-    const writable = new Database(files[key]);
-    try {
-      if (typeof change === 'string') writable.exec(change);
-      else change(writable);
-    } finally {
-      writable.close();
-    }
-  }
-  const campaign = new Database(files.campaign, {
-    readonly: true,
-    fileMustExist: true,
-  });
-  const matches = new Database(files.matches, {
-    readonly: true,
-    fileMustExist: true,
-  });
-  return {
-    campaign,
-    matches,
-    files,
-    close: () => {
-      campaign.close();
-      matches.close();
-    },
-  };
-}
+export { openStoreCopies as openDeliveryCopies };

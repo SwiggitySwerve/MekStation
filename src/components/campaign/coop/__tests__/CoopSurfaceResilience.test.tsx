@@ -126,27 +126,6 @@ describe('refusal text persists until acted on', () => {
       'blocked',
     );
   });
-
-  it('clears only when the host acts on it', () => {
-    // The other half of "until acted on": it must not be permanent
-    // either, or the recovery action would be a button that does nothing.
-    const onClear = jest.fn();
-    render(
-      <HostGmReviewSurface
-        pending={[pendingProposal('p1')]}
-        onDecide={() => {}}
-        onClearLifecycleRefusal={onClear}
-        lifecycle={deriveGmLifecyclePosture({
-          refusal: { code: 'CAMPAIGN_NOT_CONVERGED', recoveryAction: null },
-          pendingProposalCount: 1,
-        })}
-      />,
-    );
-
-    fireEvent.click(screen.getByTestId('gm-lifecycle-recovery'));
-
-    expect(onClear).toHaveBeenCalledTimes(1);
-  });
 });
 
 // =============================================================================

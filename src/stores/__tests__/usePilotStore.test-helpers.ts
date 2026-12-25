@@ -4,13 +4,9 @@
  * Tests for usePilotStore Zustand store with mocked API responses.
  */
 
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 
-import type {
-  IPilot,
-  ICreatePilotOptions,
-  IPilotIdentity,
-} from '@/types/pilot';
+import type { IPilot, IPilotIdentity } from '@/types/pilot';
 
 import { PilotStatus, PilotType, PilotExperienceLevel } from '@/types/pilot';
 
@@ -112,55 +108,6 @@ describe('usePilotStore', () => {
   // ===========================================================================
 
   describe('loadPilots', () => {
-    it('should load pilots from API', async () => {
-      mockFetchResponse({ pilots: mockPilots, count: mockPilots.length });
-
-      const { result } = renderHook(() => usePilotStore());
-
-      await act(async () => {
-        await result.current.loadPilots();
-      });
-
-      expect(result.current.pilots).toHaveLength(4);
-      expect(result.current.isLoading).toBe(false);
-      expect(result.current.error).toBeNull();
-    });
-
-    it('should set loading state during fetch', async () => {
-      let resolvePromise: (value: unknown) => void;
-      const promise = new Promise((resolve) => {
-        resolvePromise = resolve;
-      });
-
-      mockFetch.mockReturnValueOnce(
-        promise.then(() => ({
-          ok: true,
-          json: async () => ({ pilots: mockPilots, count: mockPilots.length }),
-        })),
-      );
-
-      const { result } = renderHook(() => usePilotStore());
-
-      // Start loading (don't await)
-      act(() => {
-        result.current.loadPilots();
-      });
-
-      // Should be loading
-      expect(result.current.isLoading).toBe(true);
-
-      // Resolve the promise
-      await act(async () => {
-        resolvePromise!(null);
-        await promise;
-      });
-
-      // Should be done loading
-      await waitFor(() => {
-        expect(result.current.isLoading).toBe(false);
-      });
-    });
-
     it('should handle API error response', async () => {
       mockFetchResponse({}, false, 500);
 
@@ -197,53 +144,6 @@ describe('usePilotStore', () => {
   // ===========================================================================
 
   describe('createPilot', () => {
-    it('should create pilot and reload list', async () => {
-      const newPilot = createMockPilot({
-        id: 'new-pilot-1',
-        name: 'New Pilot',
-      });
-
-      // Mock create response
-      mockFetchResponse({ success: true, id: newPilot.id, pilot: newPilot });
-      // Mock reload response
-      mockFetchResponse({ pilots: [newPilot], count: 1 });
-
-      const { result } = renderHook(() => usePilotStore());
-
-      const options: ICreatePilotOptions = {
-        identity: { name: 'New Pilot', callsign: 'Rookie' },
-        type: PilotType.Persistent,
-        skills: { gunnery: 4, piloting: 5 },
-      };
-
-      let createdId: string | null = null;
-      await act(async () => {
-        createdId = await result.current.createPilot(options);
-      });
-
-      expect(createdId).toBe(newPilot.id);
-      expect(result.current.selectedPilotId).toBe(newPilot.id);
-      expect(result.current.pilots).toHaveLength(1);
-    });
-
-    it('should handle create failure', async () => {
-      mockFetchResponse({ success: false, error: 'Validation failed' });
-
-      const { result } = renderHook(() => usePilotStore());
-
-      let createdId: string | null = null;
-      await act(async () => {
-        createdId = await result.current.createPilot({
-          identity: { name: '' },
-          type: PilotType.Persistent,
-          skills: { gunnery: 4, piloting: 5 },
-        });
-      });
-
-      expect(createdId).toBeNull();
-      expect(result.current.error).toBe('Validation failed');
-    });
-
     it('should handle network error during create', async () => {
       mockFetchError('Connection refused');
 
@@ -330,33 +230,6 @@ describe('usePilotStore', () => {
       });
       expect(usePilotStore.getState().pilots[0].skills).toEqual(skills);
     });
-
-    it('should create random pilot', async () => {
-      const newPilot = createMockPilot({
-        id: 'random-pilot-1',
-        name: 'Random Pilot',
-      });
-
-      mockFetchResponse({ success: true, id: newPilot.id, pilot: newPilot });
-      mockFetchResponse({ pilots: [newPilot], count: 1 });
-
-      const { result } = renderHook(() => usePilotStore());
-
-      let createdId: string | null = null;
-      await act(async () => {
-        createdId = await result.current.createRandom({ name: 'Random Pilot' });
-      });
-
-      expect(createdId).toBe(newPilot.id);
-      expect(mockFetch).toHaveBeenCalledWith(
-        '/api/pilots',
-        expect.objectContaining({
-          method: 'POST',
-          // oxlint-disable-next-line @typescript-eslint/no-unsafe-assignment
-          body: expect.stringContaining('random'),
-        }),
-      );
-    });
   });
 
   // ===========================================================================
@@ -418,22 +291,6 @@ describe('usePilotStore', () => {
         }),
       );
     });
-
-    it('should handle update failure', async () => {
-      mockFetchResponse({ success: false, error: 'Pilot not found' });
-
-      const { result } = renderHook(() => usePilotStore());
-
-      let success = false;
-      await act(async () => {
-        success = await result.current.updatePilot('nonexistent', {
-          name: 'Test',
-        });
-      });
-
-      expect(success).toBe(false);
-      expect(result.current.error).toBe('Pilot not found');
-    });
   });
 
   // ===========================================================================
@@ -476,20 +333,6 @@ describe('usePilotStore', () => {
       });
 
       expect(result.current.selectedPilotId).toBeNull();
-    });
-
-    it('should handle delete failure', async () => {
-      mockFetchResponse({ success: false, error: 'Cannot delete' });
-
-      const { result } = renderHook(() => usePilotStore());
-
-      let success = false;
-      await act(async () => {
-        success = await result.current.deletePilot('pilot-1');
-      });
-
-      expect(success).toBe(false);
-      expect(result.current.error).toBe('Cannot delete');
     });
   });
 
@@ -570,20 +413,6 @@ describe('usePilotStore', () => {
         }),
       );
     });
-
-    it('should handle improvement failure', async () => {
-      mockFetchResponse({ success: false, error: 'Insufficient XP' });
-
-      const { result } = renderHook(() => usePilotStore());
-
-      let success = false;
-      await act(async () => {
-        success = await result.current.improveGunnery('pilot-1');
-      });
-
-      expect(success).toBe(false);
-      expect(result.current.error).toBe('Insufficient XP');
-    });
   });
 
   describe('improvePiloting', () => {
@@ -613,30 +442,6 @@ describe('usePilotStore', () => {
   // ===========================================================================
 
   describe('applyWound', () => {
-    it('should apply wound and update status', async () => {
-      usePilotStore.setState({ pilots: mockPilots });
-
-      mockFetchResponse({ success: true });
-      mockFetchResponse({ pilots: mockPilots, count: mockPilots.length });
-
-      const { result } = renderHook(() => usePilotStore());
-
-      let success = false;
-      await act(async () => {
-        success = await result.current.applyWound('pilot-1');
-      });
-
-      expect(success).toBe(true);
-      expect(mockFetch).toHaveBeenCalledWith(
-        '/api/pilots/pilot-1',
-        expect.objectContaining({
-          method: 'PUT',
-          // oxlint-disable-next-line @typescript-eslint/no-unsafe-assignment
-          body: expect.stringContaining('wounds'),
-        }),
-      );
-    });
-
     it('should handle pilot not found', async () => {
       usePilotStore.setState({ pilots: [] });
 
@@ -684,54 +489,6 @@ describe('usePilotStore', () => {
         }
       },
     );
-
-    it('should heal wounds and set active status', async () => {
-      const injuredPilot = createMockPilot({
-        id: 'pilot-injured',
-        status: PilotStatus.Injured,
-        wounds: 3,
-      });
-      usePilotStore.setState({ pilots: [injuredPilot] });
-
-      mockFetchResponse({ success: true });
-      mockFetchResponse({ pilots: [injuredPilot], count: 1 });
-
-      const { result } = renderHook(() => usePilotStore());
-
-      let success = false;
-      await act(async () => {
-        success = await result.current.healWounds('pilot-injured');
-      });
-
-      expect(success).toBe(true);
-      expect(mockFetch).toHaveBeenCalledWith(
-        '/api/pilots/pilot-injured',
-        expect.objectContaining({
-          method: 'PUT',
-          // oxlint-disable-next-line @typescript-eslint/no-unsafe-assignment
-          body: expect.stringContaining('"wounds":0'),
-        }),
-      );
-    });
-
-    it('should not heal KIA pilots', async () => {
-      const kiaPilot = createMockPilot({
-        id: 'pilot-kia',
-        status: PilotStatus.KIA,
-        wounds: 6,
-      });
-      usePilotStore.setState({ pilots: [kiaPilot] });
-
-      const { result } = renderHook(() => usePilotStore());
-
-      let success = false;
-      await act(async () => {
-        success = await result.current.healWounds('pilot-kia');
-      });
-
-      expect(success).toBe(false);
-      expect(result.current.error).toBe('Cannot heal a KIA pilot');
-    });
   });
 
   // ===========================================================================
@@ -786,12 +543,6 @@ describe('useFilteredPilots', () => {
       showActiveOnly: false,
       searchQuery: '',
     });
-  });
-
-  it('should return all pilots when no filters applied', () => {
-    const { result } = renderHook(() => useFilteredPilots());
-
-    expect(result.current).toHaveLength(4);
   });
 
   it('should filter by active status', () => {

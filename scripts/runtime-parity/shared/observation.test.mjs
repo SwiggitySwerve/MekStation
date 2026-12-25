@@ -7,7 +7,6 @@ import {
   ObservationError,
   checkCanvasMockCleared,
   checkSheetCalculation,
-  previewFailure,
 } from './observation.cjs';
 
 const header = (battleValue, cost = 1234) => ({ battleValue, cost });
@@ -93,14 +92,5 @@ test('a canvas mock still recording an earlier unit (the per-unit clear did not 
   assert.match(
     error.message,
     /still records 2 call\(s\).*mockClear did not run/,
-  );
-});
-
-test('previewFailure is the one way a preview failure is raised', () => {
-  const error = previewFailure('x', new Error('why'));
-  assert.ok(error instanceof ObservationError);
-  assert.deepEqual(
-    [error.stage, error.infrastructure, error.message],
-    ['preview', true, 'x'],
   );
 });

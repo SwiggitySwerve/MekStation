@@ -110,43 +110,6 @@ describe('scanReplayDirectory', () => {
     expect(entry.winner).toBeNull();
   });
 
-  it('covers BOTH layouts simultaneously', async () => {
-    const cwd = await makeTmpCwd();
-
-    await writeNDJSON(
-      path.join(cwd, 'simulation-reports', 'swarm', 'sim-new.jsonl'),
-      [
-        gameCreatedEvent('sim-new', [{ id: 'u1', bv: 500 }]),
-        gameEndedEvent('sim-new', GameSide.Player, { turns: 2 }),
-      ],
-    );
-    await writeNDJSON(
-      path.join(
-        cwd,
-        'simulation-reports',
-        'games',
-        '2026-04-30T09-00-00-000Z',
-        'sim-old.jsonl',
-      ),
-      [
-        gameCreatedEvent('sim-old', [{ id: 'u1', bv: 600 }]),
-        gameEndedEvent('sim-old', GameSide.Opponent, { turns: 3 }),
-      ],
-    );
-
-    const entries = await scanReplayDirectory({ cwd });
-
-    expect(entries).toHaveLength(2);
-    const ids = entries.map((e) => e.id).sort();
-    expect(ids).toEqual(['sim-new', 'sim-old']);
-    // Both materialize as swarm entries; the new file is partition-layout,
-    // the old one is legacy. Path assertions pin the layout discriminant.
-    const newOne = entries.find((e) => e.id === 'sim-new');
-    const oldOne = entries.find((e) => e.id === 'sim-old');
-    expect(newOne?.path).toBe('swarm/sim-new.jsonl');
-    expect(oldOne?.path).toBe('games/2026-04-30T09-00-00-000Z/sim-old.jsonl');
-  });
-
   it('falls back to turn_started count when GameEnded.turns is missing', async () => {
     const cwd = await makeTmpCwd();
 

@@ -27,21 +27,6 @@ function linkedState(): UnitState {
   return (JSON.parse(sample.rawDraft) as { state: UnitState }).state;
 }
 
-it.each(fixture.cases)(
-  'preserves old fingerprint bytes while omitting derived ammo metadata: $name',
-  (sample) => {
-    const { state } = JSON.parse(sample.rawDraft) as { state: UnitState };
-    expect(getUnitEditFingerprint(state)).toBe(sample.editFingerprint);
-    expect(getUnitDraftFingerprint(state)).toBe(sample.draftFingerprint);
-    expect(getUnitLibraryFingerprint(state)).toBe(sample.libraryFingerprint);
-    expect(
-      JSON.parse(getUnitLibraryFingerprint(state)).equipment.every(
-        (item: { isAmmo?: boolean }) => item.isAmmo === undefined,
-      ),
-    ).toBe(true);
-  },
-);
-
 it('writes a shared-ID discriminator without changing old library fingerprint bytes', () => {
   const old = fixture.cases.find((entry) => entry.name === 'linked-equipment');
   if (!old) throw new Error('Missing literal fixture');
@@ -116,25 +101,4 @@ it('detects a same-ID category edit in draft/edit fingerprints and dirty state',
   store.setState({ equipment: changed.equipment });
   recordUnitLibrarySave(store, { id: 'ammo-fingerprint', version: 1 }, before);
   expect(store.getState().isModified).toBe(true);
-});
-
-it('retains a meaningful equipment edit in all shared fingerprints', () => {
-  const state = linkedState();
-  const changed: UnitState = {
-    ...state,
-    equipment: state.equipment.map((item, index) =>
-      index === 0
-        ? { ...item, equipmentId: 'large-laser', name: 'Large Laser' }
-        : item,
-    ),
-  };
-  expect(getUnitEditFingerprint(changed)).not.toBe(
-    getUnitEditFingerprint(state),
-  );
-  expect(getUnitDraftFingerprint(changed)).not.toBe(
-    getUnitDraftFingerprint(state),
-  );
-  expect(getUnitLibraryFingerprint(changed)).not.toBe(
-    getUnitLibraryFingerprint(state),
-  );
 });

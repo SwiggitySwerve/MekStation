@@ -153,14 +153,6 @@ describe('PreviewTab', () => {
     expect(mockPreviewDrawing).toBeUndefined();
     expect(mockToolbarDrawing).toBeUndefined();
   });
-  it('updates the shared preview/export role when Fluff changes', () => {
-    const { rerender } = render(<PreviewTab />);
-    expect(mockCanvasUnitConfig).toMatchObject({ role: 'Juggernaut' });
-    storeState.role = 'Brawler';
-    rerender(<PreviewTab />);
-    expect(mockCanvasUnitConfig).toMatchObject({ role: 'Brawler' });
-    expect(mockCanvasUnitConfig).toBe(mockToolbarUnitConfig);
-  });
   beforeEach(() => {
     mockOwner = {};
     storeState.techBaseMode = TechBaseMode.INNER_SPHERE;

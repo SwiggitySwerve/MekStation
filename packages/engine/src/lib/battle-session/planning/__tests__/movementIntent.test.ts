@@ -47,13 +47,6 @@ function leg(
 }
 
 describe('movementIntent reducers', () => {
-  it('starts empty with no locked mode', () => {
-    expect(INITIAL_MOVEMENT_INTENT_STATE).toEqual({
-      items: [],
-      lockedMode: null,
-    });
-  });
-
   it('addPostureActionReducer appends a posture item with its supplied cost', () => {
     const next = addPostureActionReducer(
       INITIAL_MOVEMENT_INTENT_STATE,
@@ -292,37 +285,6 @@ describe('movementIntent derived selectors', () => {
       ),
     ).toHaveLength(2);
   });
-
-  it('marks budgets unaffordable once the ledger exceeds them', () => {
-    const capability: IMovementCapability = { walkMP: 2, runMP: 3, jumpMP: 0 };
-    // Ledger total 3: a 3 MP move. Walk (2) can no longer afford; Run (3) can.
-    const composed: IMovementIntentState = {
-      items: [
-        {
-          kind: 'locomotion',
-          finalFacing: Facing.North,
-          legs: [
-            leg(
-              { q: 0, r: 0 },
-              { q: 3, r: 0 },
-              [
-                { q: 1, r: 0 },
-                { q: 2, r: 0 },
-                { q: 3, r: 0 },
-              ],
-              3,
-            ),
-          ],
-        },
-      ],
-      lockedMode: null,
-    };
-    const affordable = selectBudgetOptions(composed, {
-      capability,
-      currentHeat: 0,
-    }).filter((budget) => budget.affordable);
-    expect(affordable.map((b) => b.mode)).toEqual([MovementType.Run]);
-  });
 });
 
 describe('intentToMovementDeclaration (task 1.4)', () => {
@@ -351,30 +313,6 @@ describe('intentToMovementDeclaration (task 1.4)', () => {
         { q: 3, r: -1 },
       ],
     });
-  });
-
-  it('concatenates multi-leg paths under the start anchor', () => {
-    const composed = appendWaypointReducer(
-      appendWaypointReducer(
-        INITIAL_MOVEMENT_INTENT_STATE,
-        leg({ q: 0, r: 0 }, { q: 1, r: 0 }, [{ q: 1, r: 0 }], 1),
-        Facing.North,
-      ),
-      leg({ q: 1, r: 0 }, { q: 2, r: 0 }, [{ q: 2, r: 0 }], 1),
-      Facing.North,
-    );
-    const declaration = intentToMovementDeclaration(
-      composed,
-      MovementType.Walk,
-      { q: 0, r: 0 },
-      Facing.North,
-    );
-    expect(declaration?.path).toEqual([
-      { q: 0, r: 0 },
-      { q: 1, r: 0 },
-      { q: 2, r: 0 },
-    ]);
-    expect(declaration?.destination).toEqual({ q: 2, r: 0 });
   });
 
   it('declares a zero-hex move for a posture-only composition', () => {

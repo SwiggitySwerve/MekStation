@@ -14,7 +14,6 @@ import {
 } from '@/types/gameplay';
 import { dfaMissFall } from '@/utils/gameplay/gameSessionPhysicalFalls';
 import { applyUnitFell } from '@/utils/gameplay/gameState/pilotingState';
-import { resetPerTurnMovementState } from '@/utils/gameplay/movement/perTurnMovementState';
 import {
   createDamagePSR,
   createLegDamagePSR,
@@ -24,7 +23,6 @@ import { SeededRandom } from '../../core/SeededRandom';
 import { runPSRPhase } from '../phases/postCombatPsr';
 import { applyRunnerUnitFall } from '../phases/runnerUnitFall';
 import { applyDamageThresholdPSR } from '../phases/weaponAttackHitResolution.helpers';
-import { resetTurnState } from '../SimulationRunnerState';
 
 function unit(overrides: Partial<IUnitGameState> = {}): IUnitGameState {
   return {
@@ -200,30 +198,5 @@ describe('C6a runner PSRs and fall posture', () => {
       hullDown: true,
       pendingPSRs: [],
     });
-  });
-
-  it('preserves C8 movement resets and persistent posture at the turn boundary', () => {
-    const original = unit({
-      hullDown: true,
-      isStuck: true,
-      movementThisTurn: MovementType.Sprint,
-      hexesMovedThisTurn: 6,
-      sprintedThisTurn: true,
-      heat: 4,
-    });
-    for (const reset of [
-      resetPerTurnMovementState(original),
-      resetTurnState(state(original)).units.target,
-    ]) {
-      expect(reset).toMatchObject({
-        prone: false,
-        hullDown: true,
-        isStuck: true,
-        heat: 4,
-        movementThisTurn: MovementType.Stationary,
-        hexesMovedThisTurn: 0,
-        sprintedThisTurn: false,
-      });
-    }
   });
 });

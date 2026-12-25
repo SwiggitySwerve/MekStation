@@ -69,15 +69,6 @@ describe('SnapshotManager', () => {
   });
 
   describe('saveFailedScenario', () => {
-    it('should create snapshot directory if missing', () => {
-      const result = createTestResult(12345);
-      const config = createTestConfig();
-
-      manager.saveFailedScenario(result, config);
-
-      expect(fs.existsSync(TEST_SNAPSHOT_DIR)).toBe(true);
-    });
-
     it('should create file with correct name format', () => {
       const result = createTestResult(12345);
       const config = createTestConfig();
@@ -124,15 +115,6 @@ describe('SnapshotManager', () => {
       // Check for indentation
       expect(content).toContain('  "seed"');
       expect(content).toContain('  "config"');
-    });
-
-    it('should return absolute filepath', () => {
-      const result = createTestResult(12345);
-      const config = createTestConfig();
-
-      const filepath = manager.saveFailedScenario(result, config);
-
-      expect(path.isAbsolute(filepath)).toBe(true);
     });
 
     it('should handle multiple snapshots with same seed', () => {

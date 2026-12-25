@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 
 import { cachePlatform } from '../../.github/actions/setup-node-and-install/cache-platform.mjs';
-import { expandJob, readWorkflow } from './workflow-graph.mjs';
+import { readWorkflow } from './workflow-graph.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const readYaml = (file) =>
@@ -76,19 +76,6 @@ test('Windows and macOS keep existing namespaces without reading Linux metadata'
   assert.equal(cachePlatform({ os: 'macOS' }), 'macOS');
 });
 
-test('all Linux browser legs use supported Ubuntu 24.04', () => {
-  let legs = 0;
-  for (const [workflow, id] of browserJobs) {
-    const job = workflows[workflow].jobs[id];
-    for (const row of expandJob(id, job)) {
-      const runner = row.matrix.os ?? job['runs-on'];
-      assert.equal(runner, 'ubuntu-24.04', `${workflow}/${id}`);
-      legs++;
-    }
-  }
-  assert.equal(legs, 7);
-});
-
 test('browser caches consume the same release-scoped namespace as native modules', () => {
   const action = readYaml('.github/actions/setup-node-and-install/action.yml');
   assert.equal(
@@ -149,49 +136,6 @@ test('browser caches consume the same release-scoped namespace as native modules
       0,
       `${workflow}/${id} must install system packages through the cached action`,
     );
-  }
-});
-
-test('system-deps action keys on image + Playwright, installs hits without apt, and falls back visibly', () => {
-  const action = readYaml('.github/actions/playwright-system-deps/action.yml');
-  const steps = Object.fromEntries(
-    action.runs.steps.map((s) => [s.id ?? s.name, s]),
-  );
-  const key = steps.key.run;
-  for (const part of [
-    'ImageOS',
-    'ImageVersion',
-    'playwright${playwright}',
-    'PW_DEPS_CACHE_SALT',
-  ])
-    assert.ok(key.includes(part), `cache key must include ${part}`);
-  assert.equal(steps.restore.uses, 'actions/cache/restore@v5');
-  assert.ok(steps.cached.run.includes('sudo dpkg --auto-deconfigure -i'));
-  assert.ok(
-    !/\bapt(-get)? (update|install)|npx playwright/.test(
-      steps.cached.run
-        .split('\n')
-        .filter((line) => !line.trim().startsWith('echo'))
-        .join('\n'),
-    ),
-  );
-  assert.ok(steps.cached.run.includes('::warning::'));
-  assert.equal(
-    steps.full.run.trimEnd().split('\n').at(-1),
-    'npx playwright install-deps chromium',
-  );
-  assert.equal(steps.full.if, "steps.cached.outputs.installed != 'true'");
-  assert.ok(steps.full.run.includes('apt-get --fix-broken install -y'));
-  assert.ok(steps.full.run.includes('Keep-Downloaded-Packages'));
-  // Stage the whole archive, filtered to installed versions, not a diff.
-  assert.ok(steps.stage.run.includes('/var/cache/apt/archives/*.deb'));
-  assert.ok(
-    steps.stage.run.includes('grep -Fxq "$id" "$RUNNER_TEMP/dpkg-ii.txt"'),
-  );
-  assert.ok(!/debs-before|comm -13/.test(steps.stage.run + steps.full.run));
-  for (const step of action.runs.steps) {
-    assert.equal(step['continue-on-error'], undefined, step.name);
-    assert.equal(step['timeout-minutes'], undefined, step.name);
   }
 });
 

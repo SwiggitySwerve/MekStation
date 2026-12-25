@@ -174,8 +174,8 @@ describe('campaign adopt route', () => {
   });
 
   it('refuses to import over a campaign the server already holds', async () => {
-    const existing = browserEnvelope();
-    storeCampaign(existing);
+    storeCampaign({ ...browserEnvelope(), originDeviceId: 'device-host' });
+    const before = readCampaign(CAMPAIGN_ID);
 
     const result = await call('POST', { envelope: browserEnvelope() });
 
@@ -185,8 +185,8 @@ describe('campaign adopt route', () => {
       reason: 'campaign-already-adopted',
     });
     // Whatever the server holds is untouched — an import is not a merge.
-    const stored = readCampaign(CAMPAIGN_ID);
-    expect(stored.kind).toBe('ok');
+    expect(before.kind).toBe('ok');
+    expect(readCampaign(CAMPAIGN_ID)).toEqual(before);
   });
 
   it('rejects an envelope whose id disagrees with the url', async () => {

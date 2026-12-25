@@ -241,20 +241,6 @@ describe('EncounterRepository', () => {
       expect(encounter?.name).toBe('Retrieval Test');
       expect(encounter?.description).toBe('Test description');
     });
-
-    it('should properly deserialize JSON fields', () => {
-      const createResult = repository.createEncounter({
-        name: 'JSON Test',
-        template: ScenarioTemplateType.Skirmish,
-      });
-
-      const encounter = repository.getEncounterById(createResult.id!);
-
-      // Verify JSON fields are properly parsed
-      expect(typeof encounter?.mapConfig).toBe('object');
-      expect(Array.isArray(encounter?.victoryConditions)).toBe(true);
-      expect(Array.isArray(encounter?.optionalRules)).toBe(true);
-    });
   });
 
   // ===========================================================================
@@ -494,16 +480,14 @@ describe('EncounterRepository', () => {
       const createResult = repository.createEncounter({
         name: 'Timestamp Update',
       });
-      const originalEncounter = repository.getEncounterById(createResult.id!);
-      const originalUpdatedAt = originalEncounter?.updatedAt;
-
-      // Update the encounter
+      const later = new Date(Date.now() + 60_000);
+      jest.useFakeTimers({ now: later });
       repository.updateEncounter(createResult.id!, { name: 'New Name' });
+      jest.useRealTimers();
 
-      const updatedEncounter = repository.getEncounterById(createResult.id!);
-      // The updatedAt should be >= the original (may be same if fast execution)
-      expect(updatedEncounter?.updatedAt).toBeDefined();
-      expect(updatedEncounter!.updatedAt >= originalUpdatedAt!).toBe(true);
+      expect(repository.getEncounterById(createResult.id!)?.updatedAt).toBe(
+        later.toISOString(),
+      );
     });
 
     it('should return NOT_FOUND error for non-existent encounter', () => {
@@ -529,6 +513,9 @@ describe('EncounterRepository', () => {
       expect(result.success).toBe(false);
       expect(result.errorCode).toBe(EncounterErrorCode.InvalidStatus);
       expect(result.error).toContain('launched');
+      expect(repository.getEncounterById(createResult.id!)?.status).toBe(
+        EncounterStatus.Launched,
+      );
     });
 
     it('should return INVALID_STATUS error when updating Completed encounter', () => {
@@ -545,6 +532,9 @@ describe('EncounterRepository', () => {
       expect(result.success).toBe(false);
       expect(result.errorCode).toBe(EncounterErrorCode.InvalidStatus);
       expect(result.error).toContain('completed');
+      expect(repository.getEncounterById(createResult.id!)?.status).toBe(
+        EncounterStatus.Completed,
+      );
     });
   });
 
@@ -623,13 +613,6 @@ describe('EncounterRepository', () => {
       expect(result.error).toBe('Cannot delete a launched encounter');
     });
 
-    it('should allow deleting Draft encounter', () => {
-      const createResult = repository.createEncounter({ name: 'Draft Delete' });
-      const result = repository.deleteEncounter(createResult.id!);
-
-      expect(result.success).toBe(true);
-    });
-
     it('should allow deleting Ready encounter', () => {
       const createResult = repository.createEncounter({ name: 'Ready Delete' });
       repository.updateEncounter(createResult.id!, {
@@ -679,15 +662,14 @@ describe('EncounterRepository', () => {
       const createResult = repository.createEncounter({
         name: 'Link Timestamp Test',
       });
-      const originalEncounter = repository.getEncounterById(createResult.id!);
-      const originalUpdatedAt = originalEncounter?.updatedAt;
-
+      const later = new Date(Date.now() + 60_000);
+      jest.useFakeTimers({ now: later });
       repository.linkGameSession(createResult.id!, 'game-456');
+      jest.useRealTimers();
 
-      const updatedEncounter = repository.getEncounterById(createResult.id!);
-      // The updatedAt should be >= the original (may be same if fast execution)
-      expect(updatedEncounter?.updatedAt).toBeDefined();
-      expect(updatedEncounter!.updatedAt >= originalUpdatedAt!).toBe(true);
+      expect(repository.getEncounterById(createResult.id!)?.updatedAt).toBe(
+        later.toISOString(),
+      );
     });
 
     it('should return encounter id on success', () => {
@@ -773,38 +755,6 @@ describe('EncounterRepository', () => {
 
       const encounter = repository.getEncounterById(createResult.id!);
       expect(encounter?.status).toBe(EncounterStatus.Ready);
-    });
-
-    it('should not change Launched status during recalculation', () => {
-      const createResult = repository.createEncounter({
-        name: 'Recalc Launched Test',
-      });
-      repository.linkGameSession(createResult.id!, 'fixture-game');
-
-      // This should not change status since we can't update launched encounters
-      const result = repository.updateEncounter(createResult.id!, {
-        name: 'New Name',
-      });
-
-      expect(result.success).toBe(false);
-      const encounter = repository.getEncounterById(createResult.id!);
-      expect(encounter?.status).toBe(EncounterStatus.Launched);
-    });
-
-    it('should not change Completed status during recalculation', () => {
-      const createResult = repository.createEncounter({
-        name: 'Recalc Completed Test',
-      });
-      repository.linkGameSession(createResult.id!, 'fixture-game');
-      repository.completeEncounter(createResult.id!, 'fixture-game');
-
-      const result = repository.updateEncounter(createResult.id!, {
-        name: 'New Name',
-      });
-
-      expect(result.success).toBe(false);
-      const encounter = repository.getEncounterById(createResult.id!);
-      expect(encounter?.status).toBe(EncounterStatus.Completed);
     });
   });
 

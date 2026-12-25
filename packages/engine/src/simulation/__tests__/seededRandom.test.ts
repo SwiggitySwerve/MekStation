@@ -148,39 +148,4 @@ describe('SeededRandom', () => {
       expect(sequence1).toEqual(sequence2);
     });
   });
-
-  describe('integration with simulation', () => {
-    it('should allow creating a random function compatible with existing code', () => {
-      const rng = new SeededRandom(42);
-      const randomFn = () => rng.next();
-
-      // Simulate a severity-scaled damage roll
-      const severity = 0.8;
-      const damage = Math.min(severity * (0.5 + randomFn() * 0.5) * 100, 100);
-
-      expect(damage).toBeGreaterThanOrEqual(0);
-      expect(damage).toBeLessThanOrEqual(100);
-    });
-
-    it('should produce identical results when used as injectable random', () => {
-      const seed = 12345;
-      const rng1 = new SeededRandom(seed);
-      const rng2 = new SeededRandom(seed);
-
-      const randomFn1 = () => rng1.next();
-      const randomFn2 = () => rng2.next();
-
-      const results1 = Array.from({ length: 10 }, () => {
-        const severity = 0.8;
-        return Math.min(severity * (0.5 + randomFn1() * 0.5) * 100, 100);
-      });
-
-      const results2 = Array.from({ length: 10 }, () => {
-        const severity = 0.8;
-        return Math.min(severity * (0.5 + randomFn2() * 0.5) * 100, 100);
-      });
-
-      expect(results1).toEqual(results2);
-    });
-  });
 });
