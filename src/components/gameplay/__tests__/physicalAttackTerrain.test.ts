@@ -20,11 +20,15 @@ import {
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { coordToKey } from '@/utils/gameplay/hexMath';
+import { computePushDisplacement } from '@/utils/gameplay/physicalAttacks/displacementOutcomeValidation';
 import { calculatePhysicalToHit } from '@/utils/gameplay/physicalAttacks/toHit';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 
 import { EMPTY_DAMAGE } from '../PhysicalAttackPanel.helpers';
-import { buildPhysicalAttackForecastInput } from '../PhysicalAttackPanel.model';
+import {
+  buildPhysicalAttackForecastInput,
+  buildPhysicalAttackIntent,
+} from '../PhysicalAttackPanel.model';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 
@@ -122,4 +126,31 @@ it.each<[string, (session: InteractiveSession) => void]>([
     declared!.toHitNumber,
     declared!.toHitNumber,
   ]);
+});
+
+it('tells the push preview which hex the target is shoved into', () => {
+  const { session } = catalogBattle(ATLAS, 1);
+  const battle = session.getSession();
+  const { attacker, target } = battle.currentState.units;
+  const grid = createRecoveredGridFromSession(battle);
+  const push = { attackType: 'push' } as Parameters<
+    typeof buildPhysicalAttackIntent
+  >[0];
+  const intent = (at: typeof target) =>
+    buildPhysicalAttackIntent(
+      push,
+      { state: attacker } as ISelectedUnitProjection,
+      at,
+      grid,
+    );
+
+  expect(intent(target)).toMatchObject({
+    pushDestination: computePushDisplacement(target.position, attacker.facing),
+    pushDestinationValid: true,
+  });
+  // A target at the board's edge has nowhere to go.
+  const edge = { q: 0, r: -battle.config.mapRadius };
+  expect(intent({ ...target, position: edge })).toMatchObject({
+    pushDestinationValid: false,
+  });
 });

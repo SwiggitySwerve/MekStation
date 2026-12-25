@@ -4,6 +4,7 @@ import type {
   ICombatRangeHex,
   IGameSession,
   IGameState,
+  IToHitModifier,
   IUnitGameState,
   IUnitToken,
   IWeaponStatus,
@@ -153,7 +154,13 @@ function draftedTurrets(
 
 type ForecastRows = Map<
   string,
-  { finalToHit: number; hitProbability: number; damage: number }
+  {
+    finalToHit: number;
+    hitProbability: number;
+    damage: number;
+    /** What being a secondary target adds to this shot's target number. */
+    secondaryPenalty: number;
+  }
 >;
 
 export function forecastByWeaponId(
@@ -441,6 +448,7 @@ function projectVolleyGroups(
               option.toHitNumber,
               option.damage,
               hasGunneryAptitude(unit.abilities),
+              option.toHitModifiers,
             ),
           );
           if (projection?.indirectFireAvailable) indirect.add(option.weaponId);
@@ -486,6 +494,7 @@ function projectVolleyGroups(
             shot.toHitNumber,
             weaponImpactForStatus(weapon, distance, combatTarget, unit).damage,
             hasGunneryAptitude(unit.abilities),
+            shot.toHitModifiers,
           ),
         );
     }
@@ -493,10 +502,25 @@ function projectVolleyGroups(
   return result;
 }
 
-function forecastRow(finalToHit: number, damage: number, aptitude: boolean) {
+/** The secondary-target penalty and what the shooter has against it. */
+const SECONDARY_TARGET_MODIFIERS: readonly string[] = [
+  'Secondary Target',
+  'Multi-Trac',
+  'Multi-Tasker',
+];
+
+function forecastRow(
+  finalToHit: number,
+  damage: number,
+  aptitude: boolean,
+  modifiers: readonly IToHitModifier[] = [],
+) {
   return {
     finalToHit,
     hitProbability: getTwoD6HitProbability(finalToHit, aptitude),
     damage,
+    secondaryPenalty: modifiers
+      .filter(({ name }) => SECONDARY_TARGET_MODIFIERS.includes(name))
+      .reduce((sum, { value }) => sum + value, 0),
   };
 }

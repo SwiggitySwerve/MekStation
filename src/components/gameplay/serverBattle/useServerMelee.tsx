@@ -96,6 +96,7 @@ export function useServerMelee({
           draft.hover,
           selected,
           session.currentState.units[targetId],
+          createRecoveredGridFromSession(session),
         )
       : null;
   // Quick Game's forecast and grip choice, for one row of the list.

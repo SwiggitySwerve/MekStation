@@ -243,11 +243,11 @@ export function ForceComparisonPanel({
   className = '',
 }: ForceComparisonPanelProps): React.ReactElement {
   const bothConfigured = player !== null && opponent !== null;
-  // Default expanded when both sides have units; collapsed otherwise so
-  // a fresh encounter doesn't dominate the sidebar (spec § 7.2).
-  const initiallyCollapsed =
-    defaultCollapsed !== undefined ? defaultCollapsed : !bothConfigured;
-  const [collapsed, setCollapsed] = useState(initiallyCollapsed);
+  // Until the player or caller chooses: expanded when both sides have units,
+  // collapsed otherwise so a fresh encounter doesn't dominate the sidebar
+  // (spec § 7.2).
+  const [chosen, setCollapsed] = useState(defaultCollapsed);
+  const collapsed = chosen ?? !bothConfigured;
 
   // Memoize the comparison so re-renders skip the work when neither
   // summary changed. Only computed when both sides are present.
@@ -304,7 +304,7 @@ export function ForceComparisonPanel({
         </div>
         <button
           type="button"
-          onClick={() => setCollapsed((c) => !c)}
+          onClick={() => setCollapsed(!collapsed)}
           className="text-text-theme-muted hover:text-text-theme-primary text-xs"
           data-testid="force-comparison-toggle"
           aria-expanded={!collapsed}

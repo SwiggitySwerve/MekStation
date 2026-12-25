@@ -90,6 +90,9 @@ export interface PhysicalAttackIntent {
   readonly variant: PhysicalAttackIntentVariant;
   readonly from: IHexCoordinate;
   readonly to: IHexCoordinate;
+  /** Push only: the hex the target is shoved into, and whether it can be. */
+  readonly pushDestination?: IHexCoordinate;
+  readonly pushDestinationValid?: boolean;
 }
 
 export interface PhysicalAttackPanelProps {
@@ -359,10 +362,10 @@ export function PhysicalAttackPanel({
   const handleRowHover = useCallback(
     (option: IPhysicalAttackOption) => {
       onIntentChange?.(
-        buildPhysicalAttackIntent(option, selected, targetState),
+        buildPhysicalAttackIntent(option, selected, targetState, physicalGrid),
       );
     },
-    [selected, targetState, onIntentChange],
+    [selected, targetState, physicalGrid, onIntentChange],
   );
 
   const handleRowLeave = useCallback(() => {

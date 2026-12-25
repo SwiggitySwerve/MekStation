@@ -169,7 +169,6 @@ export function PhysicalAttackPlanningSection({
           <div aria-disabled="true" inert data-testid="weapon-list-locked">
             <WeaponSelector
               weapons={weapons}
-              rangeToTarget={0}
               selectedWeaponIds={attackPlan.selectedWeapons}
               ammo={ammoMap}
               onToggle={() => undefined}

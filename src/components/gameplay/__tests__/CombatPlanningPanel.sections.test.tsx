@@ -130,6 +130,8 @@ describe('planning-section ammunition memoization', () => {
       'true',
     );
     expect(screen.getByText('Ammo: 2')).toBeInTheDocument();
+    // No target distance: no range is marked and no minimum-range warning.
+    expect(screen.queryByTestId(/^weapon-min-range-/)).toBeNull();
     expect(projection).toHaveBeenCalledTimes(1);
     rerender(
       <PhysicalAttackPlanningSection {...props} className="unrelated" />,

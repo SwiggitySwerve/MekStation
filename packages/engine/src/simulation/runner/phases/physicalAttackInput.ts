@@ -5,11 +5,8 @@ import { calculateFiringArc } from '@/utils/gameplay/firingArc';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 import { hasNativeHitTable } from '@/utils/gameplay/nativeAttackHitEvents';
 import {
-  BATTLEMECH_MAX_DISPLACEMENT_ELEVATION_CHANGE,
-  computePushDisplacement,
   isTargetDirectlyAhead,
   isTargetInFrontArc,
-  isValidDisplacement,
   physicalTargetObjectTypeForUnitType,
   thrashBlockingTerrainsForHexTerrain,
   type IPhysicalAttackInput,
@@ -20,6 +17,7 @@ import { carriedWeaponLimb } from '@/utils/gameplay/physicalAttacks/carriedWeapo
 import { physicalAttackCircumstances } from '@/utils/gameplay/physicalAttacks/circumstances';
 import { physicalAttackUnitHeight } from '@/utils/gameplay/physicalAttacks/elevation';
 import { frontLegsFired } from '@/utils/gameplay/physicalAttacks/kickLeg';
+import { physicalAttackPushDestinationValid } from '@/utils/gameplay/physicalAttacks/pushDestination';
 import { physicalFlightFacts } from '@/utils/gameplay/physicalAttacks/targetFlight';
 import { buildPhysicalTerrainContext } from '@/utils/gameplay/physicalAttacks/terrain';
 import { hasMagneticClaws } from '@/utils/gameplay/physicalAttacks/unitState';
@@ -249,22 +247,4 @@ function physicalAttackWaterDepth(
   return grid === undefined
     ? undefined
     : waterDepthAtPosition(grid, unit.position);
-}
-
-function physicalAttackPushDestinationValid(options: {
-  readonly attackType: PhysicalAttackType;
-  readonly grid?: IHexGrid;
-  readonly target: PhysicalAttackUnit;
-  readonly attackerFacing: PhysicalAttackUnit['facing'];
-}): boolean {
-  if (options.attackType !== 'push' || !options.grid) return true;
-  return isValidDisplacement(
-    options.grid,
-    computePushDisplacement(options.target.position, options.attackerFacing),
-    {
-      excludeUnitId: options.target.id,
-      source: options.target.position,
-      maxElevationChange: BATTLEMECH_MAX_DISPLACEMENT_ELEVATION_CHANGE,
-    },
-  );
 }

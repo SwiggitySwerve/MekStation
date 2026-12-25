@@ -4,7 +4,7 @@
  * main map shows, quiet team contacts, and a yield when it would sit on
  * the camera toolbar.
  */
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 
 import { generateHexesInRadius } from '@/components/gameplay/HexMapDisplay/renderHelpers';
 import { GameSide, TokenUnitType, type IUnitToken } from '@/types/gameplay';
@@ -328,5 +328,45 @@ describe('Minimap colours', () => {
       'stroke',
       'var(--tactical-primary)',
     );
+  });
+});
+
+describe('Minimap viewport drag', () => {
+  afterEach(() => jest.useRealTimers());
+
+  it('pans at most once per 66 ms while the pointer keeps moving', () => {
+    jest.useFakeTimers();
+    const panned: number[] = [];
+    render(
+      <Minimap
+        radius={7}
+        tokens={[]}
+        camera={{ zoom: 1, pan: { x: 0, y: 0 } }}
+        onCenterAt={jest.fn()}
+        onDragPan={() => panned.push(Date.now())}
+      />,
+    );
+    const svg = screen.getByTestId('minimap-svg');
+    const frame = minimapFrameSize(minimapBoundsForRadius(7));
+    stubRect(svg, {
+      left: 0,
+      top: 0,
+      right: frame.width,
+      bottom: frame.height,
+    });
+    const at = (x: number) => ({
+      button: 0,
+      clientX: frame.width / 2 + x,
+      clientY: frame.height / 2,
+    });
+    fireEvent.mouseDown(svg, at(0));
+    for (let move = 1; move <= 60; move++) {
+      fireEvent.mouseMove(svg, at(move % 5));
+      jest.advanceTimersByTime(16);
+    }
+
+    const gaps = panned.slice(1).map((time, i) => time - panned[i]);
+    expect(panned.length).toBeGreaterThan(5);
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(66);
   });
 });
