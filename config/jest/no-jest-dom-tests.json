@@ -2738,6 +2738,7 @@
   "packages/server/src/lib/multiplayer/server/__tests__/hostEventSerialization.nonFinite.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/hostRefusalDiagnostics.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/hostRefusalEntropy.test.ts",
+  "packages/server/src/lib/multiplayer/server/__tests__/hostReturns.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/hostStoredPublicationReadability.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/hostUnreadableIntent.refusal.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/hostedC3Choice.test.ts",
