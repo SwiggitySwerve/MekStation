@@ -9,10 +9,7 @@ import type {
 import { objectiveConfig } from '@/components/multiplayer/matchObjective';
 import { battleConditions } from '@/constants/scenario/battleConditions';
 import { TerrainPreset } from '@/types/encounter';
-import {
-  canHideInformation,
-  hiddenInformationOf,
-} from '@/utils/gameplay/hiddenInformation';
+import { hiddenInformationOf } from '@/utils/gameplay/hiddenInformation';
 import { minefieldSettingOf } from '@/utils/gameplay/minefields/minefieldSetting';
 import { readJson, refusalText, sendRequest } from '@/utils/loadJson';
 
@@ -37,7 +34,7 @@ export type CreateMatchResult =
 
 /** The battle the draft describes, as the server stores it. */
 export function matchConfigOf(draft: IMatchDraft): IMatchConfig {
-  const { layout, terrain, board, turnLimit, optionalRules } = draft;
+  const { terrain, board, turnLimit, optionalRules } = draft;
   const minefields = minefieldSettingOf(draft.minefields ?? '');
   const conditions = draft.conditions ?? {};
   return {
@@ -48,9 +45,7 @@ export function matchConfigOf(draft: IMatchDraft): IMatchConfig {
         ? { terrain }
         : {}),
     turnLimit,
-    ...hiddenInformationOf(
-      canHideInformation(layout) ? (draft.hiddenInformation ?? '') : '',
-    ),
+    ...hiddenInformationOf(draft.hiddenInformation ?? ''),
     ...(optionalRules.length > 0 ? { optionalRules } : {}),
     ...objectiveConfig(draft),
     ...(minefields ? { minefields } : {}),

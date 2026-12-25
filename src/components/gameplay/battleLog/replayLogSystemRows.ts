@@ -46,6 +46,7 @@ import {
 } from '@/utils/gameplay/ghostTargetState';
 import {
   lightUpTargetOf,
+  litByUntoldOrder,
   SEARCHLIGHT_ORDER_ID,
 } from '@/utils/gameplay/searchlights';
 
@@ -172,10 +173,11 @@ function missText({
 
 /** An order that switches one device; the other equipment orders keep their sentence. */
 function switchedRow(
-  { unitId, weaponId, on, litUnitIds }: IEquipmentSwitchedPayload,
+  order: IEquipmentSwitchedPayload,
   unit: (id: unknown) => IReplayLogUnit | undefined,
   actor?: IReplayLogUnit,
 ): SystemRow | undefined {
+  const { weaponId, on } = order;
   const row = (device: string, result?: string): SystemRow => ({
     icon: 'status',
     sign: 'equipment',
@@ -183,17 +185,17 @@ function switchedRow(
     text: `${device} ${on ? 'on' : 'off'}`,
     result,
   });
-  // Under fog the lighter may be missing; the units it lit are then our own.
-  if (!unitId) {
-    const [first, ...others] = (litUnitIds ?? []).map(unit);
+  const lit = litByUntoldOrder(order);
+  if (lit) {
+    const [first, ...others] = lit.map(unit);
     return {
       icon: 'status',
       sign: 'searchlight',
-      actor: { name: 'Unseen unit' },
+      actor: actor ?? { name: 'Unseen unit' },
       text: 'Searchlight',
       target: first,
       ...(others.length > 0
-        ? { result: `+ ${others.map((lit) => lit?.name).join(', ')}` }
+        ? { result: `+ ${others.map((other) => other?.name).join(', ')}` }
         : {}),
     };
   }

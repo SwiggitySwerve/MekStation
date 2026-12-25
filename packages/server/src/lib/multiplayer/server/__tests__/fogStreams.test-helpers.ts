@@ -1,0 +1,157 @@
+/** A recorded battle with hidden information, served by a real match host. */
+import type {
+  ISideAssignment,
+  MatchStatus,
+} from '@/lib/multiplayer/server/IMatchStore';
+import type { IGameEvent } from '@/types/gameplay';
+import type { IFogFramePayload } from '@/types/gameplay/FogView';
+import type { TeamLayout } from '@/types/multiplayer/Lobby';
+import type { IServerMessage } from '@/types/multiplayer/Protocol';
+
+import { InteractiveSession } from '@/engine/InteractiveSession';
+import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
+import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
+import { defaultSeats } from '@/types/multiplayer/Lobby';
+import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
+
+import { InMemoryMatchStore } from '../InMemoryMatchStore';
+import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
+
+export const MATCH = 'fog-match';
+export const BLUE = 'blue-player';
+export const RED = 'red-player';
+export const GREEN = 'green-player';
+export const EYES = 'watching-player';
+export const NOW = '2026-12-24T00:00:00.000Z';
+
+export interface IRecordedSocket extends IMatchSocket {
+  readonly sent: string[];
+}
+
+export function socket(): IRecordedSocket {
+  const sent: string[] = [];
+  return {
+    sent,
+    readyState: 1,
+    send: (data: string) => void sent.push(data),
+    close: () => undefined,
+  } as unknown as IRecordedSocket;
+}
+
+export interface IDelivered {
+  readonly deliverySequence: number;
+  readonly event: IGameEvent;
+}
+
+/** Every event a socket got, live or replayed, with its delivery number. */
+export function delivered({ sent }: IRecordedSocket): readonly IDelivered[] {
+  return sent.flatMap((text) => {
+    const message = JSON.parse(text) as IServerMessage;
+    if (message.kind === 'Event')
+      return [
+        {
+          deliverySequence: message.deliverySequence ?? -1,
+          event: message.event as IGameEvent,
+        },
+      ];
+    if (message.kind !== 'ReplayChunk') return [];
+    return message.events.map((event, index) => ({
+      deliverySequence: message.deliverySequences?.[index] ?? -1,
+      event: event as IGameEvent,
+    }));
+  });
+}
+
+/** Who holds which side of a match, and the lobby seat that goes with it. */
+export interface IFogSeating {
+  readonly layout: TeamLayout;
+  readonly players: readonly (ISideAssignment & { readonly slotId: string })[];
+}
+
+export const TWO_SIDES: IFogSeating = {
+  layout: '1v1',
+  players: [
+    { playerId: BLUE, side: 'player', slotId: 'alpha-1' },
+    { playerId: RED, side: 'opponent', slotId: 'bravo-1' },
+  ],
+};
+
+export async function storeWith(
+  events: readonly IGameEvent[],
+  status: MatchStatus = 'active',
+  { layout, players }: IFogSeating = TWO_SIDES,
+): Promise<InMemoryMatchStore> {
+  const store = new InMemoryMatchStore({ quiet: true });
+  await store.createMatch({
+    matchId: MATCH,
+    hostPlayerId: BLUE,
+    playerIds: players.map(({ playerId }) => playerId),
+    sideAssignments: players.map(({ playerId, side }) => ({ playerId, side })),
+    status,
+    createdAt: NOW,
+    updatedAt: NOW,
+    config: { mapRadius: 12, turnLimit: 12, fogOfWar: true },
+    layout,
+    seats: addSpectatorSeat(
+      defaultSeats(layout).map((seat) => {
+        const playerId = players.find(
+          ({ slotId }) => slotId === seat.slotId,
+        )?.playerId;
+        return playerId
+          ? { ...seat, occupant: { playerId, displayName: playerId } }
+          : seat;
+      }),
+      { playerId: EYES, displayName: EYES },
+    ),
+  });
+  for (const event of events) await store.appendEvent(MATCH, event);
+  return store;
+}
+
+export async function hostOf(
+  store: InMemoryMatchStore,
+): Promise<ServerMatchHost> {
+  const events = await store.getEvents(MATCH, 0);
+  return ServerMatchHost.recover(
+    MATCH,
+    store,
+    InteractiveSession.fromSession(
+      hydrateGameSessionFromEvents(MATCH, events),
+      () => 1,
+    ),
+  );
+}
+
+export async function join(
+  host: ServerMatchHost,
+  playerId: string,
+): Promise<IRecordedSocket> {
+  const joining = socket();
+  host.attachSocket(joining, playerId);
+  await host.handleSessionJoin(
+    joining,
+    playerId,
+    undefined,
+    MATCH,
+    undefined,
+    REPLAY_FIDELITY_READER_MAX_VERSION,
+  );
+  return joining;
+}
+
+/** Records `event` and publishes it as the running match does. */
+export async function publish(
+  host: ServerMatchHost,
+  store: InMemoryMatchStore,
+  event: IGameEvent,
+): Promise<void> {
+  await store.appendEvent(MATCH, event);
+  await (
+    host as unknown as {
+      broadcastEvent(message: IServerMessage): Promise<void>;
+    }
+  ).broadcastEvent({ kind: 'Event', matchId: MATCH, ts: NOW, event });
+}
+
+export const frameOf = ({ event }: IDelivered): IFogFramePayload =>
+  event.payload as unknown as IFogFramePayload;

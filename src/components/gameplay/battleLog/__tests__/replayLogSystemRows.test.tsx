@@ -75,6 +75,12 @@ it.each<[GameEventType, unknown, string]>([
     { weaponId: 'light:p1', on: true, litUnitIds: ['p1', 'o1'] },
     '<searchlight> Unseen unit Searchlight → Atlas + Locust',
   ],
+  // The lighter is in sight, and the order it gave is not told.
+  [
+    T.EquipmentSwitched,
+    { ...unit, on: true, litUnitIds: ['o1'] },
+    '<searchlight> Atlas Searchlight → Locust',
+  ],
   [
     T.EquipmentSwitched,
     { ...unit, on: true, weaponId: 'ghost:ecm:o1' },

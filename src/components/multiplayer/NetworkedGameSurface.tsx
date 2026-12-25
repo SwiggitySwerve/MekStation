@@ -181,7 +181,11 @@ export interface INetworkedGameSurfaceProps {
   /** Hand an awaited player's seat to the computer; only the host sees it. */
   readonly onMarkSeatAi?: (slotId: string) => void;
   /** Tell the other side about a unit; only a host without a side sees it. */
-  readonly onRevealUnit?: (unitId: string, detail: FogDetail) => void;
+  readonly onRevealUnit?: (
+    unitId: string,
+    detail: FogDetail,
+    toSide: GameSide,
+  ) => void;
   /**
    * Asks the authority what a rewind to a chosen revision would touch
    * (umbrella 19.3). The lobby page binds `previewGmCombatRewind`, which
@@ -790,8 +794,8 @@ function NetworkedBattle({
                     session={reveals}
                     sideNames={sideNamesOf(seats)}
                     disabled={!gate.available}
-                    onReveal={(unitId, detail) =>
-                      onRevealUnit?.(unitId, detail)
+                    onReveal={(unitId, detail, toSide) =>
+                      onRevealUnit?.(unitId, detail, toSide)
                     }
                   />
                 )}
@@ -976,7 +980,7 @@ function NetworkedBattle({
 
 const NO_EVENTS: readonly IGameEvent[] = [];
 
-/** What the lobby calls the two sides, for example Alpha and Bravo. */
+/** What the lobby calls the sides, for example Alpha and Bravo. */
 function sideNamesOf(
   seats: readonly IMatchSeat[],
 ): Readonly<Partial<Record<GameSide, string>>> {

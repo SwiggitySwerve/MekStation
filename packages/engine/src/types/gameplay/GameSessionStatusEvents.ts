@@ -703,6 +703,8 @@ export const COMPUTER_CONTROLLER = 'computer';
 export interface IUnitRevealedPayload {
   readonly unitId: string;
   readonly detail: FogDetail;
+  /** In a battle of more than two sides: the one that was told. */
+  readonly toSide?: GameSide;
 }
 
 /**

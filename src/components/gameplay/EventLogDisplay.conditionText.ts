@@ -106,6 +106,7 @@ import {
 } from '@/utils/gameplay/ghostTargetState';
 import {
   isSearchlightOrder,
+  litByUntoldOrder,
   searchlightOrderText,
 } from '@/utils/gameplay/searchlights';
 
@@ -370,9 +371,9 @@ function equipmentOrderText(
   p: IEquipmentSwitchedPayload,
   name: (unitId: string) => string,
 ): string {
-  // Under fog the lighter may be missing; the units it lit are then our own.
-  if (!p.unitId)
-    return `An unseen unit lights up ${(p.litUnitIds ?? []).map(name).join(' and ')}`;
+  const lit = litByUntoldOrder(p);
+  if (lit)
+    return `${p.unitId ? name(p.unitId) : 'An unseen unit'} lights up ${lit.map(name).join(' and ')}`;
   if (p.weaponId && isSearchlightOrder(p.weaponId))
     return `${name(p.unitId)} ${searchlightOrderText(p.weaponId, p.on, name)}`;
   const ghost = ghostTargetOrder(p.weaponId);
@@ -642,7 +643,8 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   ),
   [GameEventType.UnitRevealed]: condition<IUnitRevealedPayload>(
     'Revealed by the game master',
-    (p) => REVEALED[p.detail],
+    (p, _unitName, sides) =>
+      `${REVEALED[p.detail]}${p.toSide ? ` to ${turnSideLabel(p.toSide, sides)}` : ''}`,
   ),
   [GameEventType.UnitRetreated]: condition<IUnitRetreatedPayload>(
     'Left the battlefield',

@@ -414,6 +414,7 @@ const RevealUnitIntentSchema = z.object({
   kind: z.literal('RevealUnit'),
   unitId: z.string().min(1),
   detail: z.enum(FOG_DETAILS),
+  toSide: z.enum(GameSide).optional(),
 });
 
 /**

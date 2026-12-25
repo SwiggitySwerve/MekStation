@@ -44,6 +44,19 @@ function ofSide(side: GameSide): Field {
   return (value, cut) => (cut.audience.audience === side ? value : undefined);
 }
 
+/**
+ * Each side of several with its last roll. The rolls before it were ties and
+ * give a modifier away, so they and the modifier are for the side itself.
+ */
+const sideRolls: Field = (value, cut) =>
+  Array.isArray(value)
+    ? value.filter(isRecord).map((roll) => {
+        const { side, rolls } = roll;
+        if (side === cut.audience.audience) return roll;
+        return { side, rolls: Array.isArray(rolls) ? rolls.slice(-1) : [] };
+      })
+    : undefined;
+
 /** A value that names a side, read only by that side. */
 const ownSideName: Field = (value, cut) =>
   value === cut.audience.audience ? value : undefined;
@@ -223,8 +236,7 @@ export const BATTLE_RULES = {
     winner: 'open',
     movesFirst: 'open',
     rolls: COMMAND_DICE,
-    // Only with more than two sides, where nothing is hidden.
-    sideRolls: () => undefined,
+    sideRolls,
   } satisfies Record<keyof IInitiativeRolledPayload, Field>),
   [GameEventType.InitiativeOrderSet]: publicRule({
     winner: 'open',
@@ -279,11 +291,13 @@ export const BATTLE_RULES = {
     when: ({ audience, payload }: ICut): boolean =>
       audience.audience !== 'watcher' &&
       typeof payload.unitId === 'string' &&
-      !audience.owns(payload.unitId),
-    fields: { unitId: 'open', detail: 'open' } satisfies Record<
-      keyof IUnitRevealedPayload,
-      Field
-    >,
+      !audience.owns(payload.unitId) &&
+      (payload.toSide ?? audience.audience) === audience.audience,
+    fields: {
+      unitId: 'open',
+      detail: 'open',
+      toSide: 'open',
+    } satisfies Record<keyof IUnitRevealedPayload, Field>,
   },
   [GameEventType.GmCorrectionApplied]: gmCorrectionRule,
 };
