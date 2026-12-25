@@ -180,19 +180,21 @@ test('two players launch a co-op mission, fight it and see it counted', async ({
     await host.goto(missionsPath);
     await expect(host.getByText('0 / 1')).toBeVisible();
 
-    const fight = async (): Promise<string> => {
+    // The guest has a page open before there is a battle, and stays on it.
+    const fight = async (waitsOn: 'missions' | 'launch'): Promise<string> => {
       await pickForces(host, guest, launchPath);
-      // The guest has the Missions page open before there is a battle.
-      const list = guest.waitForResponse(/\/matches\/[^/]+\/battles$/);
-      await guest.goto(missionsPath);
-      expect(await (await list).json()).toEqual({ battles: [] });
+      if (waitsOn === 'missions') {
+        const list = guest.waitForResponse(/\/matches\/[^/]+\/battles$/);
+        await guest.goto(missionsPath);
+        expect(await (await list).json()).toEqual({ battles: [] });
+      }
       await launchAndWatch(host);
       await expect(
         guest.getByRole('link', { name: 'Open Battle' }),
       ).toBeVisible();
       return host.url();
     };
-    const lost = await fight();
+    const lost = await fight('missions');
     await concede(host);
     await expect(host.getByText('Opponent wins')).toBeVisible();
 
@@ -224,7 +226,7 @@ test('two players launch a co-op mission, fight it and see it counted', async ({
 
     await host.goto(missionsPath);
     await expect(host.getByText('1 / 0')).toBeVisible();
-    expect(await fight()).not.toBe(lost);
+    expect(await fight('launch')).not.toBe(lost);
 
     // Last: a month of maintenance can break a 'Mech, which then stays home.
     await concede(host);
