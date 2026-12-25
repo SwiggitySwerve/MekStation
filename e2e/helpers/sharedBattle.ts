@@ -74,10 +74,17 @@ export async function openBattleDetails(
 ): Promise<void> {
   const panel = battlePanel(page);
   if ((await panel.getAttribute('data-battle-panel')) === 'details') return;
-  if ((await panel.getAttribute('data-battle-panel')) !== 'menu')
-    await battleMenu(page).click();
-  await panel.getByRole('button', { name, exact: true }).click();
-  await expect(panel).toHaveAttribute('data-battle-panel', 'details');
+  // A new activation closes the menu, also between these two clicks.
+  await expect(async () => {
+    if ((await panel.getAttribute('data-battle-panel')) !== 'menu')
+      await battleMenu(page).click({ timeout: 2_000 });
+    await panel
+      .getByRole('button', { name, exact: true })
+      .click({ timeout: 2_000 });
+    await expect(panel).toHaveAttribute('data-battle-panel', 'details', {
+      timeout: 2_000,
+    });
+  }).toPass({ timeout: 15_000 });
 }
 
 export async function closeBattlePanel(page: Page): Promise<void> {

@@ -2,6 +2,7 @@ import { useMemo, useRef } from 'react';
 
 import type { IMovementInvalidPayload } from '@/types/gameplay/GameSessionMovementEvents';
 
+import { minefieldEventFor } from '@/lib/battle-session/hiddenMinefields';
 import { isSecretOrder } from '@/lib/battle-session/sealedChoices';
 import { hasCommittedGameEnded } from '@/lib/multiplayer/server/matchTerminalEvent';
 import {
@@ -11,6 +12,7 @@ import {
   type IGameSession,
   type IHexGrid,
 } from '@/types/gameplay';
+import { battleSides } from '@/utils/gameplay/battleSides';
 import {
   redactEventsForViewer,
   type IFogEventCheckpoint,
@@ -72,7 +74,8 @@ export function displayMovementRejections(
  * The events without the other side's secret orders. In a battle without fog
  * the player reads the whole log, which would name the hex before a shell
  * lands or demolition charges go off. Of a ghost target it says only that the
- * unit has chosen. After the battle nothing is kept back.
+ * unit has chosen, and of hidden mines what the viewer's side knows. After the
+ * battle nothing is kept back.
  */
 export function withoutEnemySecrets(
   events: readonly IGameEvent[],
@@ -83,12 +86,16 @@ export function withoutEnemySecrets(
   const enemy = (event: IGameEvent) =>
     (isSecretOrder(event) || isGhostTargetChoice(event)) &&
     units.find(({ id }) => id === event.actorId)?.side !== viewerSide;
-  return events.some(enemy)
-    ? events.flatMap((event) => {
-        if (!enemy(event)) return [event];
-        return isSecretOrder(event) ? [] : [withoutGhostTarget(event)];
-      })
-    : events;
+  const reader = { audience: viewerSide, sides: battleSides(units) };
+  const shown = events.flatMap((event) => {
+    if (enemy(event))
+      return isSecretOrder(event) ? [] : [withoutGhostTarget(event)];
+    return minefieldEventFor(event, reader) ?? [];
+  });
+  const same =
+    shown.length === events.length &&
+    shown.every((event, index) => event === events[index]);
+  return same ? events : shown;
 }
 
 /**

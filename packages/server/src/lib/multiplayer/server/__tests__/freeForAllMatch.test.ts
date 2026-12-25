@@ -10,6 +10,8 @@ import { buildMatchRoster } from '@/lib/multiplayer/matchRoster';
 import { GamePhase, GameSide } from '@/types/gameplay';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { sidesStanding } from '@/utils/gameplay/battleSides';
+import { hexDistance } from '@/utils/gameplay/hexMath';
+import { DEFAULT_SENSOR_RANGE } from '@/utils/gameplay/visibility';
 
 import { CrewBattle, refusals } from './coopUnitControl.test-helpers';
 
@@ -162,4 +164,27 @@ it.each([
       config: { mapRadius: 8, turnLimit: 8, ...objective },
     }).success;
   expect([accepted('1v1'), accepted('ffa-3')]).toEqual([true, false]);
+});
+
+it("starts sides that hide out of each other's sensor range", async () => {
+  await battle.dispose();
+  battle = await CrewBattle.open({
+    versus: true,
+    authority: false,
+    neverJoined: ['host', 'guest'],
+    meta: (meta) => {
+      const three = threeSides(meta);
+      return {
+        ...three,
+        config: { ...three.config, mapRadius: 12, fogOfWar: true },
+      };
+    },
+  });
+  const units = Object.values(battle.state.units);
+  expect(units).toHaveLength(3);
+  for (const [index, unit] of units.entries())
+    for (const other of units.slice(index + 1))
+      expect(hexDistance(unit.position, other.position)).toBeGreaterThan(
+        DEFAULT_SENSOR_RANGE,
+      );
 });

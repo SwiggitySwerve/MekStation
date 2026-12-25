@@ -52,8 +52,10 @@ import {
   removePendingProposal,
   savedRowBehindBaseline,
   submitGuestProposalOverTransport,
+  tellsHostNothingNew,
   upsertPendingProposal,
 } from './campaignCoopSurfaceHelpers';
+import { useCoopAccessEnded } from './CoopAccessEndedNotice';
 import { pendingProposalFromWire } from './pendingProposalFromWire';
 import { SharedBattleRulesPanelConnected } from './SharedBattleRulesPanelConnected';
 import { useCampaignQuietWatch } from './useCampaignQuietWatch';
@@ -95,6 +97,7 @@ export function CampaignCoopRouteSurfaceConnected({
   const mirrorLastSequence = useCampaignMirrorStore(
     (state) => state.lastSequence,
   );
+  const accessEnded = useCoopAccessEnded(matchId);
   // Host-side audit stream (task 3.6). Guests never populate this.
   const [auditEvents, setAuditEvents] = useState<readonly ICampaignEvent[]>([]);
   const [pending, setPending] = useState<readonly IPendingProposal[]>([]);
@@ -250,12 +253,21 @@ export function CampaignCoopRouteSurfaceConnected({
         // rejected frame re-projects nothing.
         const folded = foldCampaignFrame(hostFold.current, auditable);
         if (folded !== hostFold.current) {
+          const isOldNews =
+            message.kind === 'CampaignEvent' &&
+            tellsHostNothingNew(
+              auditable,
+              hostFold.current.state,
+              folded.state,
+              store.getState().campaign,
+            );
           hostFold.current = folded;
           hostFold.revision = foldedRevisionOf(auditable);
-          projectHostFoldToCampaign(
-            message.kind !== 'CampaignEvent' &&
-              !savedRowBehindBaseline(auditable),
-          );
+          if (!isOldNews)
+            projectHostFoldToCampaign(
+              message.kind !== 'CampaignEvent' &&
+                !savedRowBehindBaseline(auditable),
+            );
           // A committed event, never the CampaignSnapshot-kind baseline a
           // (re)connect hydrates with: on a journal-native campaign the
           // command behind it rewrote the saved record at the next row
@@ -444,6 +456,7 @@ export function CampaignCoopRouteSurfaceConnected({
   const guestMirrorSummary = useMemo(() => {
     if (campaign?.coopSession?.mode !== 'guest') return undefined;
     return guestMirrorSummaryOf({
+      accessEnded,
       mirrorCampaign,
       reconnecting,
       gmAway,
@@ -451,6 +464,7 @@ export function CampaignCoopRouteSurfaceConnected({
       hasToken: readCoopCampaignToken(matchId) !== null,
     });
   }, [
+    accessEnded,
     campaign?.coopSession?.mode,
     gmAway,
     matchId,
@@ -492,7 +506,7 @@ export function CampaignCoopRouteSurfaceConnected({
           : recoveryError}
       </p>
       {surface}
-      {dashboardMount && campaignId && matchId ? (
+      {dashboardMount && campaignId && matchId && !accessEnded ? (
         <SharedBattleRulesPanelConnected
           campaignId={campaignId}
           sessionId={matchId}

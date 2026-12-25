@@ -184,6 +184,20 @@ export function isSearchlightOrder(weaponId: string | undefined): boolean {
   );
 }
 
+/**
+ * The units a beam lit, where hidden information keeps the lighter or the
+ * order from the viewer. An order without a `weaponId` that lit nobody is the
+ * Blue Shield's.
+ */
+export function litByUntoldOrder({
+  unitId,
+  weaponId,
+  litUnitIds = [],
+}: Partial<IEquipmentSwitchedPayload>): readonly string[] | undefined {
+  const untold = !unitId || weaponId === undefined;
+  return untold && litUnitIds.length > 0 ? litUnitIds : undefined;
+}
+
 /** Folds an EquipmentSwitched event that carries a searchlight order. */
 export function applySearchlightOrder(
   state: IGameState,

@@ -375,6 +375,23 @@ export async function hostOwnedUnitId(page: Page): Promise<string> {
   throw new Error('No host-owned unit token on the board');
 }
 
+/** Make the server let go of a running match everybody has left. */
+export async function releaseUnattendedMatch(
+  request: APIRequestContext,
+  matchId: string,
+): Promise<void> {
+  await expect
+    .poll(async () => {
+      const response = await request.post(
+        `/api/e2e/release-match?matchId=${matchId}`,
+        { headers: { [RUN_ID_HEADER]: e2eRunId() } },
+      );
+      expect(response.status(), await response.text()).toBe(200);
+      return ((await response.json()) as { inMemory: boolean }).inMemory;
+    })
+    .toBe(false);
+}
+
 /** Arm one scoped, one-shot fault through the guarded route. */
 export async function armScopedFault(
   request: APIRequestContext,

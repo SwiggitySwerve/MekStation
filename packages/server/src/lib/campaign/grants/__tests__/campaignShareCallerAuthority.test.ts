@@ -184,9 +184,9 @@ describe('campaign share caller authority', () => {
     expect(listed.kind === 'ok' ? listed.value : null).toEqual([]);
   });
 
-  it('refuses a player-driven revoke, and leaves the grant standing', () => {
+  it('refuses a player-driven revoke, and leaves the grant standing', async () => {
     const grant = issueAsGm();
-    const revoked = revokeShareGrant(
+    const revoked = await revokeShareGrant(
       db(),
       CAMPAIGN_ID,
       grant.grantId,

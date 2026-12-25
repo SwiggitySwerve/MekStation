@@ -202,6 +202,14 @@ export const MechToken = React.memo(function MechToken({
               color={tokenSideBodyColor(token.side, false)}
             />
           )}
+          {!isDestroyed && token.plannedTorso !== undefined && (
+            <TorsoMarker
+              tip={HEX_SIZE * 0.62}
+              facing={token.plannedTorso}
+              color={tokenSideBodyColor(token.side, false)}
+              planned
+            />
+          )}
           {renderDesignation(token.designation)}
         </>
       )}

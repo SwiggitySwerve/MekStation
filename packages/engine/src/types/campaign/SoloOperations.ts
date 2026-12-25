@@ -6,6 +6,7 @@ import { z } from 'zod';
 
 import type { IUnitSaleQuote } from '@/lib/finances/unitSaleValue';
 import type { IEncounter } from '@/types/encounter';
+import type { IEnvironmentalConditions } from '@/types/gameplay';
 import type { IHouseRuleReview } from '@/utils/gameplay/houseRules';
 
 import { GRAVITY_RANGE } from '@/constants/scenario/battleConditions';
@@ -84,6 +85,11 @@ export interface ISoloOffer {
   readonly employer: string;
   readonly target: string;
   readonly system: string;
+  /** Gravity and air a new battle there takes; absent once it is prepared. */
+  readonly planet?: Pick<
+    IEnvironmentalConditions,
+    'gravity' | 'atmosphere' | 'taint'
+  >;
   readonly victory: number;
   readonly draw: number;
   readonly defeat: number;
@@ -153,6 +159,8 @@ export interface ISoloOperationDesk {
   readonly repairs: readonly IRepairTicket[];
   /** Only between deployments, when the owner can change them. */
   readonly options?: ISoloOptions;
+  /** With `options`: whether Alternate Medical can be chosen here. */
+  readonly alternateMedical?: boolean;
   /** Only available between deployments on a source that supports recovery. */
   readonly recovery?: readonly ISoloRecoveryQuote[];
   readonly recoveryUnavailable?: string;

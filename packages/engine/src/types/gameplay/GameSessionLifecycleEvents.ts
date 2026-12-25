@@ -207,7 +207,8 @@ export interface ISideInitiativeRoll {
   readonly side: GameSide;
   /** 2d6 results: the first roll, then one for every tie it was part of. */
   readonly rolls: readonly number[];
-  readonly modifier: number;
+  /** Always recorded; not shown to the other sides when a match hides. */
+  readonly modifier?: number;
 }
 
 /**

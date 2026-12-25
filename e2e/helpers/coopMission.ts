@@ -90,8 +90,8 @@ export async function joinSession(page: Page, room: string): Promise<void> {
 
 /**
  * A campaign with an accepted contract and two forces, hosted by `host` and
- * joined by `guest`, and by `ally` with a third force when there is one. The
- * vault's identity afterwards is that of whoever joined last.
+ * joined by `guest`, and by `ally` with a third force when there is one, which
+ * holds the saved design named `savedDesign` or else a stock unit. The vault's identity afterwards is that of whoever joined last.
  */
 export async function startCoopMissionCampaign(
   host: Page,
@@ -99,19 +99,22 @@ export async function startCoopMissionCampaign(
   request: APIRequestContext,
   namePrefix: string,
   ally?: Page,
+  savedDesign?: string,
 ): Promise<ICoopMissionCampaign> {
   const { campaignId } = await createUniqueSeamCampaignWithMirroredRoster(
     host,
     {
       extraTemplates: 1,
       namePrefix,
+      savedDesign,
     },
   );
   await openSeamMissionLaunchBriefing(host, campaignId);
   const launchPath = new URL(host.url()).pathname;
   const missionsPath = launchPath.replace(/\/missions\/.*/, '/missions');
   await addSecondForce(host, campaignId);
-  if (ally) await addForce(host, campaignId, 'Third Lance', 1);
+  if (ally)
+    await addForce(host, campaignId, 'Third Lance', savedDesign ? 3 : 1);
 
   await seedIdentity(request, 'Mission Host', HOST_PASSWORD);
   const roomCode = await hostSession(host, campaignId);

@@ -697,8 +697,10 @@ export interface IUnitGameState {
   readonly crewSeats?: PerCrewSeat<CrewSeatStatus>;
   /** From `IGameUnit`; `gunnery` and `piloting` are those of who does it now. */
   readonly crewSkills?: PerCrewSeat<ICrewSeatSkills>;
-  /** The seat driving a command console with `crewSkills`. */
+  /** The seat driving a command console with `crewSkills`, or that swapped. */
   readonly seatAtControls?: number;
+  /** A command console's crew swaps when the turn ends, or has just done so. */
+  readonly crewSwap?: 'ordered' | 'done';
   /** Is unit destroyed? */
   readonly destroyed: boolean;
   /** Canonical destruction cause once destroyed. */

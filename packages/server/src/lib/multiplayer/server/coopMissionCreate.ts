@@ -227,7 +227,9 @@ export async function createCoopMissionMatch(
     // A battle the server is settling is launched already. Nobody opens it.
     if (
       meta.status === 'active' &&
-      !(await getMatchHostRegistry().getOrCreate(matchId)) &&
+      !(await getMatchHostRegistry()
+        .getOrCreate(matchId)
+        .catch(() => null)) &&
       !getMatchHostRegistry().isSettling(matchId)
     ) {
       throw new CoopMissionRefusal(409, 'COOP_MISSION_RECOVERY_REFUSED');

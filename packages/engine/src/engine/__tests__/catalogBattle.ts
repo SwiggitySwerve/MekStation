@@ -58,15 +58,21 @@ export function withInfernos(file: string): CatalogUnitFile {
   };
 }
 
-/** Every unit file of a family, without its index files. */
+const unitFiles = new Map<string, readonly string[]>();
+
+/** Every unit file of a family, without its index files; listed once. */
 export function catalogUnitFiles(family: string): readonly string[] {
-  return readdirSync(join(UNITS, family), {
+  const listed = unitFiles.get(family);
+  if (listed) return listed;
+  const files = readdirSync(join(UNITS, family), {
     recursive: true,
     encoding: 'utf8',
   })
     .filter((name) => name.endsWith('.json') && !/index|manifest/i.test(name))
     .map((name) => join(family, name.slice(0, -'.json'.length)))
     .sort();
+  unitFiles.set(family, files);
+  return files;
 }
 
 export function adapted(

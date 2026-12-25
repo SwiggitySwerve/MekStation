@@ -34,7 +34,10 @@ import { calculateToHit } from './toHit/calculate';
 import { calculateHexTargetTerrainModifier } from './toHit/environmentModifiers';
 
 /** What a gun is aimed at; artillery has its own rules (artillery/RULES.md). */
-export type TerrainTargetKind = Exclude<HexTargetKind, 'artillery'>;
+export type TerrainTargetKind = Exclude<
+  HexTargetKind,
+  'artillery' | 'micro-bomb'
+>;
 
 /** Terrain factors of untouched foliage, light first (Terrains.java:591-606). */
 const WOODS_FACTORS = [50, 90] as const;

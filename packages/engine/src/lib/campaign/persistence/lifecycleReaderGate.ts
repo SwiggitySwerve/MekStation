@@ -101,6 +101,26 @@ export function bodyHoldsInertContract(body: unknown): boolean {
   );
 }
 
+/**
+ * Whether the JSON text of a body could hold an inert contract, told without
+ * parsing it: false only when every rules version named anywhere in it is a
+ * plain number this build acts on, so then `bodyHoldsInertContract` is false
+ * too. An escaped character could hide a letter of the field's name, so a text
+ * with one is a maybe (`JSON.stringify` escapes control characters only).
+ */
+export function textMayHoldInertContract(text: string): boolean {
+  const named = /"lifecycleRulesVersion"(?::([1-9]\d*)(?=[,}]))?/g;
+  for (const [, version] of text.matchAll(named)) {
+    if (
+      version === undefined ||
+      isContractInert({ lifecycleRulesVersion: Number(version) })
+    ) {
+      return true;
+    }
+  }
+  return text.includes('\\u00');
+}
+
 /** The header a client sends on every request that serves or accepts a campaign body. */
 export function lifecycleRulesRequestHeaders(): Record<string, string> {
   return {

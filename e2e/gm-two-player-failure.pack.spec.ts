@@ -73,13 +73,8 @@
  *   the combat wire carries no client-claimed expected head, so a
  *   STALE_BRANCH verdict is unreachable on the socket path without a new
  *   protocol field.
- * - E2E-68 (corruption quarantines one session) needs a WRITE-capable
- *   corruption fixture, which deliberately does not exist here — the
- *   evidence reader refuses anything but SELECT. Findings #83/#84 also
- *   predict it proves a GAP rather than a pass: the live server never
- *   populates a quarantine registry, and the WS upgrade path builds a
- *   fresh host for a blocked match without replaying the corrupt log.
- *   Carved out rather than faked.
+ * - E2E-68 (corruption quarantines one session) is in
+ *   gm-two-player-campaign.pack.spec.ts, which alters a battle's record.
  * - E2E-69 (large tail bounded) rides the performance fixture's
  *   1,000-event catch-up rather than a second implementation of it.
  *

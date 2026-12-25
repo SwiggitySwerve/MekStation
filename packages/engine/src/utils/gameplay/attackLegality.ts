@@ -34,6 +34,8 @@ import { flightAttackBlockedReason } from './aerospace/flightAttack';
 import { groundToAirIndirectWeaponBlockedReason } from './aerospace/groundToAir';
 import { isStrafing } from './aerospace/strafing';
 import { isSecondaryTarget } from './attackTargets';
+import { microBombTargetBlockedReason } from './battlearmor/microBombs';
+import { popUpMineTargetBlockedReason } from './battlearmor/popUpMines';
 import { swarmHostId } from './battlearmor/swarm';
 import {
   chainWhipArm,
@@ -725,7 +727,19 @@ export function evaluateInitialAttackLiveLegality(input: {
     : undefined;
 }
 
-/** Apply the target restrictions of TAG, then of an indirect trajectory. */
+/** Why TAG, pop-up mines or a bomb rack cannot be used on this target, if so. */
+export function weaponTargetBlockedReason(
+  target: IUnitGameState | undefined,
+  weapon: Parameters<typeof tagTargetBlockedReason>[1],
+): string | undefined {
+  return (
+    tagTargetBlockedReason(target, weapon) ??
+    popUpMineTargetBlockedReason(target, weapon) ??
+    microBombTargetBlockedReason(weapon)
+  );
+}
+
+/** Apply the target restrictions of a weapon, then of an indirect trajectory. */
 export function indirectTrajectoryBlockedReason(
   attacker: IUnitGameState | undefined,
   target: IUnitGameState | undefined,
@@ -739,8 +753,8 @@ export function indirectTrajectoryBlockedReason(
   },
   hasDirectLos: boolean | undefined,
 ): string | undefined {
-  const tagBlocked = tagTargetBlockedReason(target, weapon);
-  if (tagBlocked) return tagBlocked;
+  const targetBlocked = weaponTargetBlockedReason(target, weapon);
+  if (targetBlocked) return targetBlocked;
   if (weapon.mode !== 'Indirect') return undefined;
   const airborne =
     attacker &&

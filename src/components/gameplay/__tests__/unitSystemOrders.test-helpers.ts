@@ -25,11 +25,17 @@ function deployed(file: string, side: GameSide, id: string) {
 }
 
 /** A new live battle, both sides holding until the actor may shoot. */
-function battleOf(file: string): InteractiveSession {
+function battleOf(
+  file: string,
+  abilities?: readonly string[],
+): InteractiveSession {
   const session = createLiveBattleEngine({ seed: 7 }).createInteractiveSession(
     [deployed(file, GameSide.Player, ACTOR)],
     [deployed(ATLAS, GameSide.Opponent, 'enemy')],
-    [pilot(ACTOR, GameSide.Player), pilot('enemy', GameSide.Opponent)],
+    [
+      { ...pilot(ACTOR, GameSide.Player), ...(abilities && { abilities }) },
+      pilot('enemy', GameSide.Opponent),
+    ],
   );
   for (let step = 0; step < 12; step++) {
     const active = session.getActiveUnitId();
@@ -46,6 +52,12 @@ function battleOf(file: string): InteractiveSession {
 
 export const stealthBattle = (): InteractiveSession => battleOf(ARCHER);
 export const tankBattle = (): InteractiveSession => battleOf(DEMOLISHER);
+/** A platoon or a 'Mech crew with suicide implants. */
+export const implantBattle = (unit: 'platoon' | 'mek'): InteractiveSession =>
+  battleOf(
+    unit === 'mek' ? ATLAS : 'infantry/clan-foot-point-anti-mech-flamer',
+    ['suicide_implants'],
+  );
 
 export function jamTurret(session: InteractiveSession): void {
   recordEvent(session, ({ id, currentState: { turn, phase } }, sequence) => {

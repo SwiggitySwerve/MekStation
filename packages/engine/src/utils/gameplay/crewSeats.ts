@@ -10,12 +10,14 @@
  * stay awake, and a cockpit critical can kill one seat alone.
  */
 import type {
+  IEquipmentOrder,
   IGameState,
   IGameUnit,
   IPilotHitPayload,
   IUnitGameState,
 } from '@/types/gameplay';
 
+import { CREW_SWAP_ORDER_ID } from '@/types/gameplay/GameSessionStatusEvents';
 import {
   type CrewSeatStatus,
   getMechCrewRoles,
@@ -80,6 +82,59 @@ export function crewRoster(unit: CrewFacts): CrewRoster {
   });
 }
 
+type ConsoleCrew = SeatSkills & Pick<IUnitGameState, 'crewSeats' | 'crewSwap'>;
+
+/**
+ * The seat driving a command console. It stays at the controls while awake,
+ * also when the other wakes up (Crew.java:1746-1750).
+ */
+function consoleDriver(
+  unit: SeatSkills,
+  seats: PerCrewSeat<CrewSeatStatus> | undefined,
+): number {
+  const now = unit.seatAtControls ?? 0;
+  const other = 1 - now;
+  const isAwake = (seat: number) => (seats?.[seat] ?? 'active') === 'active';
+  return isAwake(now) || !isAwake(other) ? now : other;
+}
+
+/** The order to swap seats, or to stay after all. */
+export function crewSwapOrders(unit: ConsoleCrew): readonly IEquipmentOrder[] {
+  if (unit.crewType !== 'COMMAND_CONSOLE') return [];
+  const other = 1 - consoleDriver(unit, unit.crewSeats);
+  if (unit.crewSeats?.[other] === 'dead') return [];
+  const on = unit.crewSwap !== 'ordered';
+  return [
+    {
+      weaponId: CREW_SWAP_ORDER_ID,
+      on,
+      label: on ? 'Swap Crew Seats' : 'Keep Crew Seats',
+      detail: on
+        ? 'The other one drives and fires from next turn. No commander bonus to initiative in that turn.'
+        : 'Takes back the order to swap.',
+    },
+  ];
+}
+
+/**
+ * The crew as the next turn starts. Seats are swapped only if the other one is
+ * awake by then; the order is gone either way (Crew.java:1893-1904).
+ */
+export function nextTurnCrewSwap(unit: ConsoleCrew): Partial<IUnitGameState> {
+  if (unit.crewSwap === undefined) return {};
+  const other = 1 - consoleDriver(unit, unit.crewSeats);
+  if (
+    unit.crewSwap !== 'ordered' ||
+    (unit.crewSeats?.[other] ?? 'active') !== 'active'
+  )
+    return { crewSwap: undefined };
+  return {
+    seatAtControls: other,
+    ...skillsAtWork({ ...unit, seatAtControls: other }, unit.crewSeats),
+    crewSwap: 'done',
+  };
+}
+
 const SEAT_LOSS = { unconscious: 'Unconscious', dead: 'Dead' } as const;
 
 /** Who of the crew is out, for a unit's details: "Gunner Unconscious". */
@@ -117,6 +172,14 @@ export function hasActiveCommander(unit: CrewFacts): boolean {
     unit.crewType === 'COMMAND_CONSOLE' &&
     crewRoster(unit).every(({ status }) => status === 'active')
   );
+}
+
+/**
+ * The commander counts for initiative only when they did not drive last turn
+ * (Crew.java:1856-1867).
+ */
+export function hasCommanderForInitiative(unit: ConsoleCrew): boolean {
+  return hasActiveCommander(unit) && unit.crewSwap !== 'done';
 }
 
 /** A dual cockpit whose gunner has only the guns to mind. */
@@ -176,26 +239,46 @@ export function skillsAtWork(
   unit: SeatSkills,
   seats?: PerCrewSeat<CrewSeatStatus>,
 ): SkillsAtWork {
-  const { crewType, crewSkills } = unit;
-  if (!crewType || !crewSkills) return {};
-  const roles = getMechCrewRoles(crewType);
-  const isAwake = (seat: number) => (seats?.[seat] ?? 'active') === 'active';
-  const firstAwake = roles.findIndex((_, seat) => isAwake(seat));
-  if (firstAwake < 0) return {};
-  const onDuty = (seat: number) => (isAwake(seat) ? seat : firstAwake);
-  const shared = crewType === 'COMMAND_CONSOLE';
-  const now = unit.seatAtControls ?? 0;
-  const driver = shared && isAwake(now) ? now : onDuty(0);
-  const gunner = shared
-    ? driver
-    : onDuty(roles.indexOf(MECH_CREW_ROLES.Gunner));
-  const atTheGuns = crewSkills[gunner];
-  const driving = crewSkills[driver];
+  const { crewSkills } = unit;
+  const duties = seatsOnDuty(unit, seats);
+  if (!duties || !crewSkills) return {};
+  const atTheGuns = crewSkills[duties.gunner];
+  const driving = crewSkills[duties.driver];
   return {
     ...(atTheGuns && { gunnery: atTheGuns.gunnery }),
     ...(driving && { piloting: driving.piloting }),
-    ...(shared && { seatAtControls: driver }),
+    ...(unit.crewType === 'COMMAND_CONSOLE' && {
+      seatAtControls: duties.driver,
+    }),
   };
+}
+
+/** The seats that drive and fire; none with nobody awake. */
+function seatsOnDuty(
+  unit: Pick<SeatSkills, 'crewType' | 'seatAtControls'>,
+  seats: PerCrewSeat<CrewSeatStatus> | undefined,
+): { readonly driver: number; readonly gunner: number } | undefined {
+  const { crewType } = unit;
+  if (!crewType) return undefined;
+  const roles = getMechCrewRoles(crewType);
+  const isAwake = (seat: number) => (seats?.[seat] ?? 'active') === 'active';
+  const firstAwake = roles.findIndex((_, seat) => isAwake(seat));
+  if (firstAwake < 0) return undefined;
+  const onDuty = (seat: number) => (isAwake(seat) ? seat : firstAwake);
+  const shared = crewType === 'COMMAND_CONSOLE';
+  const driver = shared ? consoleDriver(unit, seats) : onDuty(0);
+  const gunner = shared
+    ? driver
+    : onDuty(roles.indexOf(MECH_CREW_ROLES.Gunner));
+  return { driver, gunner };
+}
+
+/** The hits of whoever fires the guns. */
+export function gunnerHits(
+  unit: CrewFacts & Pick<IUnitGameState, 'pilotWounds' | 'seatAtControls'>,
+): number {
+  const isPilot = seatsOnDuty(unit, unit.crewSeats)?.gunner === 0;
+  return isPilot ? shownHits(unit) : unit.pilotWounds;
 }
 
 /** The fields of a unit that follow from its seats. */
@@ -245,6 +328,20 @@ export const pilotHits = (
 export const shownHits = (
   unit: CrewFacts & Pick<IUnitGameState, 'pilotWounds'>,
 ): number => unit.pilotWounds + extraHitsOf(unit, MECH_CREW_ROLES.Pilot);
+
+/**
+ * What a hit brings `pilotWounds` to. For a named crew that is what they have
+ * now and the hit: its total was counted before its criticals, which can have
+ * left the pilot alone with all of their hits (`withCockpitSeatKilled`).
+ */
+export function woundsAfterHit(
+  unit: Pick<IUnitGameState, 'crewSkills' | 'pilotWounds'>,
+  { totalWounds, wounds }: Pick<IPilotHitPayload, 'totalWounds' | 'wounds'>,
+): number {
+  return unit.crewSkills && totalWounds < PILOT_DEATH_WOUND_THRESHOLD
+    ? unit.pilotWounds + wounds
+    : totalWounds;
+}
 
 /** What a hit brought the pilot to, and whether it killed them. */
 export function pilotAfterHit({

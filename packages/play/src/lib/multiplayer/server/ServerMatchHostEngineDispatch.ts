@@ -119,7 +119,7 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
     session.chooseC3Network(intent.unitId, intent.peerId);
   },
   UnitOrder: (session, intent) => {
-    session.giveUnitOrder(intent.unitId, intent.order);
+    session.giveUnitOrder(intent.unitId, intent.order, intent.troopers);
   },
   Fly: (session, intent) => {
     session.fly(intent.unitId, intent.orders);
@@ -220,7 +220,7 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
     session.declareWithdrawal(intent.unitId, intent.edge);
   },
   RevealUnit: (session, intent) => {
-    session.revealUnit(intent.unitId, intent.detail);
+    session.revealUnit(intent.unitId, intent.detail, intent.toSide);
   },
   Concede: (session, intent) => {
     session.concede(intent.side as GameSide);

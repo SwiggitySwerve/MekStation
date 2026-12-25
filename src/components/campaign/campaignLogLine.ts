@@ -94,6 +94,9 @@ const MESSAGE_KINDS: readonly (readonly [
   [/^Repair completed for /, 'repair', 'done'],
   [/^Repair blocked for /, 'repair', 'failed'],
   [/^Maintenance check of [^:]+: rolled \d/, 'maintenance'],
+  [/^Maintenance (?:raised|lowered) the quality of /, 'maintenance'],
+  [/^No technician had time to maintain /, 'maintenance'],
+  [/^A bad maintenance check damaged /, 'damaged'],
   [/^Refit to .* completed\b/, 'refit', 'done'],
   [/^Refit to /, 'refit'],
   [/^The refit to .+ failed its technician's roll /, 'refit'],
@@ -124,6 +127,23 @@ const MESSAGE_KINDS: readonly (readonly [
   [/ has gone on leave\.$/, 'left'],
   [/ has returned from leave\.$/, 'intact'],
   [/(?: recovered| is no longer fatigued\.)$/, 'healed'],
+  [/ (?:returned to active duty|healed \d+ injur(?:y|ies))\.?$/, 'healed'],
+  [/ earned \d+ XP treating the wounded\.$/, 'experience'],
+  [/ treated the wounded\.$/, 'medical'],
+  [/ has \d+ days? of rest left\.$/, 'wounded'],
+  [/ used a point of Edge while treating /, 'medical'],
+  [/ has a medical complication\.$/, 'wounded'],
+  [/ healed badly and is permanent\./, 'wounded'],
+  [/ died of medical complications\.$/, 'killed'],
+  [/ came home from captivity\.$/, 'rescued'],
+  [/^(?:A ransom of|The enemy asks) [\d,.]+ C-/, 'captured'],
+  // Days on the Solo desk.
+  [/^Rest for (?:one day|\d+ days)/, 'date'],
+  [/^The checks during these days found nothing to report\.$/, 'passed'],
+  [
+    /^(?:New Year's Day|Commander's Day|Freedom Day|Winter Holiday|Gray Monday[^:]*): /,
+    'news',
+  ],
   [/ was killed in battle$/, 'killed'],
   [/ was wounded in battle \(/, 'wounded'],
   [/ destroyed$/, 'destroyed'],
@@ -138,7 +158,7 @@ const verdict = (words: string): RegExp =>
 /** How a battle ended for the company, first in what its message tells. */
 const battleResult = (word: string): RegExp =>
   new RegExp(
-    `(?<=^Battle (?:recorded(?: for ".*")?|corrected and recorded again): )${word}, (?=\\d+ pilots?\\b)`,
+    `(?<=^Battle (?:recorded|corrected and recorded again)(?: for ".*")?: )${word}, (?=\\d+ pilots?\\b)`,
   );
 
 /**
@@ -183,8 +203,15 @@ const WORD_KINDS: readonly (readonly [RegExp, LogKind | undefined, string?])[] =
     [/^Loan (?:re)?payment(?::? |$)/, 'loan'],
     [/^Loan disbursement: /, 'loan'],
     [/^Paid (?=[\d,.]+ C-bills to .+ on leaving$)/, 'moneyOut'],
-    [/(?<= has deserted)\. Paid (?=[\d,.]+ C-bills on leaving\.$)/, 'moneyOut'],
-    [/(?<= has deserted\. Paid [\d,.]+ C-bills on leaving)\.$/, undefined, ''],
+    [
+      /(?<= has (?:deserted|retired))\. Paid (?=[\d,.]+ C-bills on leaving\.$)/,
+      'moneyOut',
+    ],
+    [
+      /(?<= has (?:deserted|retired)\. Paid [\d,.]+ C-bills on leaving)\.$/,
+      undefined,
+      '',
+    ],
     [/^Retirement payout for /, 'left', 'retirement'],
     [/^Ransom (?:paid )?for /, 'captured'],
     [/^Bonus on (?=contract )/, 'moneyIn', 'bonus'],
@@ -245,6 +272,39 @@ const WORD_KINDS: readonly (readonly [RegExp, LogKind | undefined, string?])[] =
       undefined,
       '',
     ],
+    [
+      /(?<=^Maintenance check of .*; quality) rose from (?=[A-F] to )/,
+      'better',
+    ],
+    [/(?<=^Maintenance check of .*; quality) fell from (?=[A-F] to )/, 'worse'],
+    [/^Maintenance (?:raised|lowered) the quality of /, 'maintenance'],
+    [
+      /(?<=^Maintenance raised the quality of .+) from (?=[A-F] to [A-F]\.$)/,
+      'better',
+      'quality',
+    ],
+    [
+      /(?<=^Maintenance lowered the quality of .+) from (?=[A-F] to [A-F]\.$)/,
+      'worse',
+      'quality',
+    ],
+    [
+      /(?<=^Maintenance (?:check of .*; quality (?:rose|fell)|(?:raised|lowered) the quality of .+) from [A-F]) to (?=[A-F]\.)/,
+      undefined,
+      ' →',
+    ],
+    [
+      /(?<=^Maintenance (?:raised|lowered) the quality of .+ to [A-F])\.$/,
+      undefined,
+      '',
+    ],
+    [/^No technician had time to maintain /, 'maintenance'],
+    [
+      /(?<=^No technician had time to maintain .+)\.$/,
+      'failed',
+      'no technician time',
+    ],
+    [/^A bad maintenance check damaged /, 'damaged', 'bad maintenance ·'],
     [/^Refit to /, 'refit'],
     [/(?<=^Refit to .*) completed(?= \(|$)/, 'refit'],
     [/^The refit to (?=.+ failed its technician's roll )/, 'refit'],
@@ -277,15 +337,22 @@ const WORD_KINDS: readonly (readonly [RegExp, LogKind | undefined, string?])[] =
     [/(?<=^Contract ".*"): enemy morale (?=.+ to )/, 'morale', 'enemy morale'],
     [/^Standing with (?=.+ (?:rose|fell) to )/, 'standing'],
     [/^Battle recorded(?:: | for (?="))/, 'battle'],
-    [/^Battle corrected and recorded again: /, 'battle', 'corrected'],
+    [
+      /^Battle corrected and recorded again(?:: | for (?="))/,
+      'battle',
+      'corrected',
+    ],
     [battleResult('victory'), 'victory'],
     [battleResult('defeat'), 'defeat'],
     [battleResult('draw'), 'draw'],
     [
-      /(?<=^Battle [a-z ]+: (?:[a-z]+, )?\d+ pilots?) earned experience(?=,|$)/,
+      /(?<=^Battle [a-z ]+(?:".*")?: (?:[a-z]+, )?\d+ pilots?) earned experience(?=,|$)/,
       'experience',
     ],
-    [/(?<=^Battle [a-z ]+: .*), contract paid /, 'moneyIn'],
+    [
+      /(?<=^Battle [a-z ]+(?:".*")?: .* earned experience), contract paid /,
+      'moneyIn',
+    ],
     [/^Scenario generated for /, 'mission', 'new scenario:'],
     [/^Battle ready to launch: /, 'mission', 'ready to launch:'],
     [/^Launched mission /, 'mission', 'launched'],
@@ -296,6 +363,7 @@ const WORD_KINDS: readonly (readonly [RegExp, LogKind | undefined, string?])[] =
     [
       /(?<=^Everyone earned \d+) experience(?= from the contract )/,
       'experience',
+      'XP',
     ],
     [
       /(?<=^(?:Gunnery|Piloting) \d+) training for /,
@@ -322,6 +390,24 @@ const WORD_KINDS: readonly (readonly [RegExp, LogKind | undefined, string?])[] =
     [/ has returned from leave\.$/, 'intact', 'back from leave'],
     [/ recovered$/, 'healed', 'recovered'],
     [/ is no longer fatigued\.$/, 'healed', 'rested'],
+    [/ returned to active duty\.?$/, 'healed', 'back on duty'],
+    [/ healed (?=\d+ injur(?:y|ies)\.?$)/, 'healed'],
+    [
+      /(?<= earned \d+) XP treating the wounded\.$/,
+      'experience',
+      'XP as doctor',
+    ],
+    [/ earned (?=\d+ XP treating the wounded\.$)/, undefined, ' '],
+    [/ treated the wounded\.$/, 'medical', 'treated the wounded'],
+    [/ has (?=\d+ days? of rest left\.$)/, 'wounded'],
+    [/ came home from captivity\.$/, 'rescued', 'home'],
+    // The number of days follows the order.
+    [/(?<=^Rest) for (?:one day|\d+ days)(?=$| · \d)/, undefined, ''],
+    [
+      /^The checks during these days found nothing to report\.$/,
+      'passed',
+      'Nothing to report',
+    ],
     [/ was killed in battle$/, 'killed'],
     [/ was wounded in battle(?= \()/, 'wounded', 'wounded'],
     [/ was lost in battle(?=\.)/, 'destroyed'],

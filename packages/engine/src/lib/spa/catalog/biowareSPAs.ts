@@ -170,7 +170,7 @@ export const BIOWARE_SPAS: readonly ISPADefinition[] = [
     id: 'suicide_implants',
     displayName: 'Explosive Suicide Implants',
     description:
-      'Infantry: a weapon phase order to detonate. Enemies in its hex are also hurt by every trooper a platoon loses.',
+      'A weapon phase order to detonate: any number of troopers, or a crew with its unit. Enemies in its hex are also hurt by every trooper a platoon loses.',
     pipelines: ['special'],
   }),
 ];

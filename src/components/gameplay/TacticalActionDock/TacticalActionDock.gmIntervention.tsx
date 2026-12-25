@@ -233,6 +233,7 @@ export function GmInterventionPlayerLog({
           key={record.id}
           kind="gameMaster"
           title={record.publicEffect.summary}
+          iconTitle="Game Master"
           text={<CorrectionWords summary={record.publicEffect.summary} />}
           data-gm-log-record-id={record.id}
         />

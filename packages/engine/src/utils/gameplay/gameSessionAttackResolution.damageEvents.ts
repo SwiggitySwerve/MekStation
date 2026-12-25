@@ -223,6 +223,8 @@ export function emitDamageCriticalEvents(input: {
   readonly buildTargetCriticalEdgeOptions: CriticalEdgeOptionsFactory;
   /** The bin the hit's round came from. */
   readonly roundBin?: IAmmoSlotState;
+  /** Of the critical roll a pop-up mine adds; undefined for other weapons. */
+  readonly mineModifier?: number;
 }): { session: IGameSession; damageResult: AttackDamageResult } {
   let currentSession = input.session;
   const slotHits: CriticalHitEvent[] = [];
@@ -305,7 +307,7 @@ export function emitDamageCriticalEvents(input: {
     }
   }
 
-  // One more critical roll on a location the damage did not open.
+  // One more critical roll, whether or not the damage opened the location.
   const rollUnopened = (location: CombatLocation, modifier: number): void => {
     const edgeOptions = criticalEdgeOptions();
     const result = processTAC(
@@ -355,13 +357,15 @@ export function emitDamageCriticalEvents(input: {
         ),
       );
   }
-  const armorPiercing = armorPiercingCriticalModifier(
-    input.roundBin,
-    firstHit,
-    input.targetStateForDamage.armorTypeByLocation,
-  );
-  if (firstHit && armorPiercing !== undefined)
-    rollUnopened(firstHit.location as CombatLocation, armorPiercing);
+  const extraRoll =
+    input.mineModifier ??
+    armorPiercingCriticalModifier(
+      input.roundBin,
+      firstHit,
+      input.targetStateForDamage.armorTypeByLocation,
+    );
+  if (firstHit && !firstHit.destroyed && extraRoll !== undefined)
+    rollUnopened(firstHit.location as CombatLocation, extraRoll);
 
   return {
     session: currentSession,
@@ -495,14 +499,21 @@ export function emitPilotAndDestructionEvents<Log extends ICombatLog>(input: {
     phase: input.phase,
   });
 
-  if (input.damageResult.result.unitDestroyed) {
+  const target = currentSession.currentState.units[input.targetId];
+  // The last of a crew can die of a hit that was counted before its criticals.
+  const diedAlone =
+    target?.crewSkills !== undefined &&
+    target.destroyed &&
+    !input.session.currentState.units[input.targetId]?.destroyed;
+  if (input.damageResult.result.unitDestroyed || diedAlone) {
     currentSession = appendUnitDestroyedEvent(currentSession, {
       turn: input.turn,
       phase: input.phase ?? GamePhase.WeaponAttack,
       unitId: input.targetId,
       cause:
         (input.damageResult.result
-          .destructionCause as IUnitDestroyedPayload['cause']) ?? 'damage',
+          .destructionCause as IUnitDestroyedPayload['cause']) ??
+        (diedAlone ? 'pilot_death' : 'damage'),
     });
   }
 

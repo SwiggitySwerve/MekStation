@@ -6,11 +6,14 @@
  */
 
 import type { PilotWriteCampaign } from '@/lib/campaign/personnel/campaignPilotRecords';
+import type { PilotRecords } from '@/lib/campaign/personnel/dayPilotRecords';
 import type { IPilot } from '@/types/pilot';
+
+import { withPilotRecords } from '@/lib/campaign/personnel/dayPilotRecords';
 
 import { pilotWriteCampaign } from './campaign/campaignStoreAccessor';
 
-type PilotRecords = Pick<IPilot, 'awards' | 'battleRecords'> & {
+type UnsavedRecords = PilotRecords & {
   /** The campaign they were saved for, as the page knew it then. */
   readonly campaign?: PilotWriteCampaign;
 };
@@ -33,7 +36,7 @@ function withStorage<T>(run: (storage: Storage) => T): T | undefined {
  */
 export function keepUnsavedRecords(
   id: string,
-  records: PilotRecords,
+  records: UnsavedRecords,
 ): () => void {
   const key = PREFIX + id;
   const written = JSON.stringify(records);
@@ -42,22 +45,6 @@ export function keepUnsavedRecords(
     withStorage((storage) => {
       if (storage.getItem(key) === written) storage.removeItem(key);
     });
-}
-
-/** The pilot with the kept records its server copy lacks; the same pilot when there are none. */
-function withUnsavedRecords(pilot: IPilot, kept: PilotRecords): IPilot {
-  const awards = [...(pilot.awards ?? [])];
-  for (const award of kept.awards ?? []) {
-    const at = awards.findIndex((held) => held.awardId === award.awardId);
-    if (at < 0) awards.push(award);
-    else if (awards[at].timesEarned < award.timesEarned) awards[at] = award;
-  }
-  const held = new Set(pilot.battleRecords?.map((record) => record.matchId));
-  const battleRecords = [
-    ...(pilot.battleRecords ?? []),
-    ...(kept.battleRecords ?? []).filter((record) => !held.has(record.matchId)),
-  ];
-  return { ...pilot, awards, battleRecords };
 }
 
 const isOutdated = (
@@ -85,7 +72,7 @@ export function restoreUnsavedRecords(
   readonly pilots: IPilot[];
   readonly restored: ReadonlyMap<string, PilotWriteCampaign | null>;
 } {
-  const kept = new Map<string, PilotRecords>();
+  const kept = new Map<string, UnsavedRecords>();
   withStorage((storage) => {
     const known = new Set(pilots.map((pilot) => pilot.id));
     for (const key of Object.keys(storage)) {
@@ -95,7 +82,7 @@ export function restoreUnsavedRecords(
       if (known.has(id)) {
         const records = JSON.parse(
           storage.getItem(key) ?? '{}',
-        ) as PilotRecords;
+        ) as UnsavedRecords;
         if (isOutdated(records.campaign, open)) storage.removeItem(key);
         else kept.set(id, records);
       } else if (complete) storage.removeItem(key);
@@ -104,7 +91,7 @@ export function restoreUnsavedRecords(
   return {
     pilots: pilots.map((pilot) => {
       const records = kept.get(pilot.id);
-      return records ? withUnsavedRecords(pilot, records) : pilot;
+      return records ? withPilotRecords(pilot, records) : pilot;
     }),
     restored: new Map(
       [...kept].map(([id, { campaign }]) => [id, campaign ?? null]),

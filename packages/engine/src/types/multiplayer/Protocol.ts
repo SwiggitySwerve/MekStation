@@ -223,6 +223,8 @@ export const UnitOrderIntentSchema = z.object({
   kind: z.literal('UnitOrder'),
   unitId: z.string().min(1),
   order: z.enum([...UNIT_ORDERS, ...MOVEMENT_STATE_ORDERS]),
+  /** With `detonate`: how many troopers go; all if absent. */
+  troopers: z.number().int().positive().optional(),
 });
 
 /** The flight orders of an aircraft in the air (`IAircraftOrders`). */
@@ -297,12 +299,19 @@ export const AttackIntentSchema = attackGroup.extend({
 });
 export type IAttackIntent = z.infer<typeof AttackIntentSchema>;
 
-/** Fire at the woods, the ice or the building in a hex or to light it, or artillery at the hex. */
+/** Fire at the woods, the ice or the building in a hex or to light it, artillery at the hex, or the bomb of a flying squad on its own. */
 export const HexAttackIntentSchema = z.object({
   kind: z.literal('HexAttack'),
   attackerId: z.string().min(1),
   hex: orderHex.strict(),
-  targetKind: z.enum(['woods', 'ice', 'building', 'ignite', 'artillery']),
+  targetKind: z.enum([
+    'woods',
+    'ice',
+    'building',
+    'ignite',
+    'artillery',
+    'micro-bomb',
+  ]),
   weaponIds: z.array(z.string().min(1)).min(1),
   /** Artillery fires rounds that follow a TAG mark. */
   homing: z.literal(true).optional(),
@@ -409,6 +418,7 @@ const RevealUnitIntentSchema = z.object({
   kind: z.literal('RevealUnit'),
   unitId: z.string().min(1),
   detail: z.enum(FOG_DETAILS),
+  toSide: z.enum(GameSide).optional(),
 });
 
 /**
@@ -971,6 +981,10 @@ export const ErrorCodeSchema = z.enum([
   'CAMPAIGN_SESSION_ENDED',
 ]);
 export type IErrorCode = z.infer<typeof ErrorCodeSchema>;
+
+/** Reason of an `INTERNAL_ERROR` Close: the match is stored but could not be
+ * read. The client tries again. */
+export const MATCH_LOAD_FAILED = 'match-load-failed';
 
 /** The command committed. Request its publication using the original envelope. */
 export const RETRY_COMMITTED_ORDER = 'retry-committed-order';
