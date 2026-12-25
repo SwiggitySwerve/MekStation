@@ -20,6 +20,7 @@ import type { DiceRoller } from './diceTypes';
 import { createEventBase } from './gameEvents/base';
 import { appendEvent } from './gameSessionEvents';
 import { hasQuirk, UNIT_QUIRK_IDS } from './quirkModifiers/catalog';
+import { checkSearchlights } from './searchlights';
 
 /** The heat a broken cooling system adds to each turn. */
 export function flawedCoolingHeat(
@@ -89,6 +90,17 @@ export function checkFlawedCooling<Log extends ICombatLog>(
     }
   }
   return current;
+}
+
+/**
+ * The rolls the ending phase calls for: on a searchlight a hit reached, then on
+ * a flawed cooling system.
+ */
+export function checkFaultsAtPhaseEnd<Log extends ICombatLog>(
+  session: Log,
+  diceRoller: DiceRoller,
+): Log {
+  return checkFlawedCooling(checkSearchlights(session, diceRoller), diceRoller);
 }
 
 export function applyCoolingFlawChecked(

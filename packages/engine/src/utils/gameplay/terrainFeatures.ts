@@ -7,6 +7,7 @@
  * whole map stays a deterministic function of the generation seed.
  */
 
+import { AXIAL_DIRECTION_DELTAS } from '@/types/gameplay/HexGridInterfaces';
 import {
   TerrainType,
   type IHexTerrain,
@@ -26,8 +27,12 @@ function hexIndex(q: number, r: number, width: number): number {
   return r * width + q;
 }
 
-/** Orthogonal (axial) neighbour offsets used for flood-fill and pavement. */
-const NEIGHBOUR_OFFSETS: readonly [number, number][] = [
+/**
+ * A cluster grows in four of the six directions. The presets' feature shares
+ * are tuned to that shape, and each choice draws from the seed, so another list
+ * would give every seed a different map.
+ */
+const CLUSTER_GROWTH_OFFSETS: readonly [number, number][] = [
   [1, 0],
   [-1, 0],
   [0, 1],
@@ -86,7 +91,7 @@ function growCluster(
     const cr = Math.floor(current / width);
 
     const candidates: number[] = [];
-    for (const [dq, dr] of NEIGHBOUR_OFFSETS) {
+    for (const [dq, dr] of CLUSTER_GROWTH_OFFSETS) {
       const nq = cq + dq;
       const nr = cr + dr;
       if (nq < 0 || nq >= width || nr < 0 || nr >= height) continue;
@@ -250,7 +255,7 @@ function assignBuildingComponents(
 
       const cq = current % width;
       const cr = Math.floor(current / width);
-      for (const [dq, dr] of NEIGHBOUR_OFFSETS) {
+      for (const { q: dq, r: dr } of AXIAL_DIRECTION_DELTAS) {
         const nq = cq + dq;
         const nr = cr + dr;
         if (nq < 0 || nq >= width || nr < 0 || nr >= height) continue;
@@ -401,7 +406,7 @@ export function applyPresetFeatures(
     buildingHexes.forEach((bIdx) => {
       const bq = bIdx % width;
       const br = Math.floor(bIdx / width);
-      for (const [dq, dr] of NEIGHBOUR_OFFSETS) {
+      for (const { q: dq, r: dr } of AXIAL_DIRECTION_DELTAS) {
         const nq = bq + dq;
         const nr = br + dr;
         if (nq < 0 || nq >= width || nr < 0 || nr >= height) continue;

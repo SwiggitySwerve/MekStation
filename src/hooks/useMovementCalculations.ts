@@ -134,8 +134,8 @@ export function useMovementCalculations(
   // Calculate enhanced max Run MP (when enhancement is active)
   const maxRunMP = useMemo(() => {
     if (!enhancement) return undefined;
-    return calculateEnhancedMaxRunMP(walkMP, enhancement);
-  }, [enhancement, walkMP]);
+    return calculateEnhancedMaxRunMP(walkMP, enhancement, false, armorType);
+  }, [enhancement, walkMP, armorType]);
 
   // Calculate max Jump MP based on walk MP and jump jet type
   const maxJumpMP = useMemo(

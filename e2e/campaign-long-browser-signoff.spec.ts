@@ -241,25 +241,7 @@ async function seedLongCampaign(page: Page): Promise<SeededLongCampaign> {
       currentDate: new Date(initialDate),
       currentSystemId: 'terra',
       missions: missionMap,
-      activeContract: {
-        id: 'long-contract-010',
-        name: 'E2E Long Contract 10',
-        employerFactionId: 'draconis-combine',
-        deadlineDay: 12,
-        objectivesCompleted: 10,
-        objectivesTotal: 10,
-      },
-      medical: {
-        injuries: [
-          {
-            pilotId: injuredPilotId,
-            pilotName: 'Tara Bishop',
-            daysToRecovery: 5,
-          },
-        ],
-      },
       repairQueue: repairTickets,
-      repairBay: { tickets: repairTickets },
       salvageAllocations: {
         'long-match-010': {
           pool: {

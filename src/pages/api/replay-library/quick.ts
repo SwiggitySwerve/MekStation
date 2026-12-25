@@ -28,9 +28,7 @@
  *   - `gameId` regex `^[A-Za-z0-9_-]+$` — same pattern, copied not
  *     imported (sibling route uses module-private const)
  *
- * Server-side only — `persistQuickGame` is Node-only by design. The
- * shouldPersistToDisk three-gate guard inside it falls through cleanly
- * when called from this handler under `next dev` or production.
+ * Server-side only — `persistQuickGame` is Node-only by design.
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

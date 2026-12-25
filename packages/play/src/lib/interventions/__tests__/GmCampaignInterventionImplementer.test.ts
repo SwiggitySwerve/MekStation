@@ -308,7 +308,7 @@ describe('GM campaign intervention implementer', () => {
           transactionId: 'gm-economy-1',
           amountCents: 250_000,
           description: 'Reverse duplicated merchant charge.',
-          transactionType: TransactionType.PartPurchase,
+          transactionType: TransactionType.Income,
           date: '3025-02-02T00:00:00.000Z',
         }),
       ),
@@ -491,7 +491,7 @@ describe('GM campaign intervention implementer', () => {
             transactionId: 'merchant-reversal-1',
             amountCents: 250_000,
             description: 'Reverse duplicated merchant charge.',
-            transactionType: TransactionType.PartPurchase,
+            transactionType: TransactionType.Income,
             date: '3025-02-02T00:00:00.000Z',
           },
           'Merchant charge corrected by +2,500 C-bills.',
@@ -511,7 +511,7 @@ describe('GM campaign intervention implementer', () => {
     expect(result.state.finances.transactions).toHaveLength(1);
     expect(result.state.finances.transactions[0]).toMatchObject({
       id: 'merchant-reversal-1',
-      type: TransactionType.PartPurchase,
+      type: TransactionType.Income,
       description: 'Reverse duplicated merchant charge.',
     });
     expect(result.state.finances.transactions[0].amount.centsValue).toBe(

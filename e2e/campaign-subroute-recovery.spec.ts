@@ -16,8 +16,8 @@ import {
   request as playwrightRequest,
 } from '@playwright/test';
 
-import { deleteCampaign, saveCampaignInContext } from './fixtures/campaign';
-import { withBrowserDiagnostics } from './helpers';
+import { saveCampaignInContext } from './fixtures/campaign';
+import { withBrowserDiagnostics } from './helpers/browserDiagnostics';
 import { clearLiveCampaignClientState } from './helpers/campaignClientState';
 
 const persistedCampaignIds = new Set<string>();

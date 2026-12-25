@@ -1,6 +1,5 @@
 /**
  * Derived game session state types
- * Extracted from GameSessionInterfaces.ts to keep focused type modules under the lint line cap.
  */
 
 import type { ActuatorType } from '@/types/construction/MechConfigurationSystem';
@@ -214,14 +213,9 @@ export type IPendingPSR = {
   /** What triggered this PSR */
   readonly triggerSource: string;
   /**
-   * Per `structure-psr-reason-as-discriminated-code` (PR E): canonical
-   * `PSRTrigger` enum value carried alongside the human-readable
-   * `reason` string. Populated by every PSR factory in
-   * `packages/engine/src/utils/gameplay/pilotingSkillRolls/`. The downstream event
-   * builder (`createPSRTriggeredEvent`) threads this through to
-   * `IPSRTriggeredPayload.reasonCode` so consumers can filter / bucket
-   * PSRs by canonical code. OPTIONAL for back-compat with synthetic
-   * `IPendingPSR` fixtures predating PR E.
+   * Canonical `PSRTrigger` beside the human-readable `reason`, carried on to
+   * `IPSRTriggeredPayload.reasonCode` so consumers can filter PSRs by code.
+   * May be absent.
    */
   readonly reasonCode?: PSRTrigger;
   /**
@@ -230,10 +224,6 @@ export type IPendingPSR = {
    */
   readonly fallDrop?: IFallDrop;
 } & IPSRTriggerTarget;
-
-// =============================================================================
-// Game State
-// =============================================================================
 
 /**
  * Current state of a unit in the game.
@@ -988,9 +978,8 @@ export interface IUnitGameState {
    * Per-type combat-behavior envelope.
    *
    * Aerospace / protomech / infantry / BA units carry their per-type combat
-   * struct here so renderers and fog redaction read a single channel. Mech
-   * and vehicle units leave this `undefined` until the `kind: 'vehicle'`
-   * variant lands in PR9+.
+   * struct here so renderers and fog redaction read a single channel. 'Mech
+   * units leave this `undefined`.
    *
    * Producers: `createInitialUnitState` (initial seed); per-type reducers
    * (combat events update the inner `state` and replace the envelope).
@@ -1199,10 +1188,6 @@ export interface IGameState {
    */
   readonly c3Network?: IC3NetworkState;
 }
-
-// =============================================================================
-// Game Session
-// =============================================================================
 
 /**
  * Game session with events and derived state.

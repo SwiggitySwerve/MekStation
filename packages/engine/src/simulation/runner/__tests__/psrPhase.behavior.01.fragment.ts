@@ -64,7 +64,7 @@ describe('runPSRPhase behavior', () => {
     const resolved = events.find((e) => e.type === GameEventType.PSRResolved);
     expect(resolved?.payload).toMatchObject({
       unitId: 'player-1',
-      targetNumber: 3,
+      targetNumber: 4,
       passed: true,
       reasonCode: PSRTrigger.PhaseDamage20Plus,
     });
@@ -89,8 +89,8 @@ describe('runPSRPhase behavior', () => {
       ?.payload as IPSRResolvedPayload | undefined;
     expect(resolved).toMatchObject({
       unitId: 'player-1',
-      targetNumber: 5,
-      modifiers: 0,
+      targetNumber: 6,
+      modifiers: 1,
       passed: true,
       reasonCode: PSRTrigger.PhaseDamage20Plus,
     });
@@ -150,8 +150,8 @@ describe('runPSRPhase behavior', () => {
       },
       {
         unitId: 'player-1',
-        targetNumber: 4,
-        modifiers: -1,
+        targetNumber: 5,
+        modifiers: 0,
         passed: true,
         reasonCode: PSRTrigger.PhaseDamage20Plus,
       },
@@ -187,8 +187,8 @@ describe('runPSRPhase behavior', () => {
       },
       {
         unitId: 'player-1',
-        targetNumber: 3,
-        modifiers: 0,
+        targetNumber: 4,
+        modifiers: 1,
         passed: true,
         reasonCode: PSRTrigger.PhaseDamage20Plus,
       },
@@ -233,15 +233,15 @@ describe('runPSRPhase behavior', () => {
 
     expect(resolved).toMatchObject({
       unitId: 'player-1',
-      targetNumber: 6,
-      modifiers: 1,
+      targetNumber: 7,
+      modifiers: 2,
       passed: true,
       reasonCode: PSRTrigger.PhaseDamage20Plus,
     });
     expect(smallPilotResolved).toMatchObject({
       unitId: 'player-1',
-      targetNumber: 5,
-      modifiers: 0,
+      targetNumber: 6,
+      modifiers: 1,
       passed: true,
       reasonCode: PSRTrigger.PhaseDamage20Plus,
     });

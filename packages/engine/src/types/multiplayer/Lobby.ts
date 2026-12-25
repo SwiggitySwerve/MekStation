@@ -22,10 +22,6 @@ import { z } from 'zod';
 
 import { PlayerRefSchema, type IPlayerRef } from './Player';
 
-// =============================================================================
-// TeamLayout
-// =============================================================================
-
 /**
  * The complete enumeration of supported team layouts. Wave 3b ships every
  * planned variant; future expansion (e.g., `5v5`) would add a
@@ -71,10 +67,6 @@ export const HOSTED_LAYOUTS = [
   'ffa-4',
 ] as const satisfies readonly TeamLayout[];
 
-// =============================================================================
-// Side names
-// =============================================================================
-
 /**
  * NATO phonetic alphabet, first 8 entries — covers FFA-8 (max layout).
  * Pulled out as a module-level constant so tests can import it for
@@ -90,10 +82,6 @@ export const SIDE_NAMES: readonly string[] = [
   'Golf',
   'Hotel',
 ];
-
-// =============================================================================
-// Layout spec table
-// =============================================================================
 
 /**
  * Pure declarative table of layout -> {sides, seatsPerSide}. Centralised
@@ -140,10 +128,6 @@ export function seatLayoutSpec(layout: TeamLayout): {
     seatsPerSide: spec.seatsPerSide,
   };
 }
-
-// =============================================================================
-// IMatchSeat
-// =============================================================================
 
 /**
  * The discriminant for a seat's role in a match.
@@ -195,10 +179,6 @@ export const MatchSeatSchema = z.object({
   aiProfile: z.string().min(1).optional(),
 });
 
-// =============================================================================
-// Spectator seats
-// =============================================================================
-
 /**
  * Sentinel `side` value for a `kind: 'spectator'` seat. Never collides
  * with the NATO-phonetic `SIDE_NAMES` so any consumer that switches on
@@ -236,10 +216,6 @@ export function playingSeatCount(seats: readonly IMatchSeat[]): number {
   return seats.reduce((n, seat) => (isPlayingSeat(seat) ? n + 1 : n), 0);
 }
 
-// =============================================================================
-// slotId helpers
-// =============================================================================
-
 /**
  * Build the canonical `slotId` for a `(side, seatNumber)` pair. Side is
  * lowercased so the wire format is stable regardless of how the side
@@ -248,10 +224,6 @@ export function playingSeatCount(seats: readonly IMatchSeat[]): number {
 export function buildSlotId(side: string, seatNumber: number): string {
   return `${side.toLowerCase()}-${seatNumber}`;
 }
-
-// =============================================================================
-// defaultSeats
-// =============================================================================
 
 /**
  * Build the initial empty seat array for a layout. All seats start as

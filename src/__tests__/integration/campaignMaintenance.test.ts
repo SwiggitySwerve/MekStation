@@ -63,6 +63,8 @@ function seed(
     .addForce({ ...root, unitIds: [...unitIds] });
   store.getState().updateCampaign({
     currentDate: DAY,
+    // The same dice in every run.
+    rngSeed: 1,
     forces: new Map([[root.id, { ...root, unitIds: [...unitIds] }]]),
     options: {
       ...live().options,
