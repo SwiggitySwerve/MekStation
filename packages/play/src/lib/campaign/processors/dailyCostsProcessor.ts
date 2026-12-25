@@ -1,6 +1,8 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 
+import { loanInstalment } from '@/types/campaign/CampaignLoan';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
+import { Money } from '@/types/campaign/Money';
 import { plural } from '@/utils/formatting/plural';
 
 import type { ICampaignDayStores } from '../campaignDayStores';
@@ -54,6 +56,15 @@ export function createDailyCostsProcessor(
           description: `Daily costs: ${result.costs.total.format()} (${result.costs.personnelCount} personnel, ${plural(result.costs.unitCount, 'unit')})`,
           severity: result.finances.balance.isNegative() ? 'warning' : 'info',
           data: asEventDataRecord(result.costs),
+        });
+      }
+
+      for (const loan of result.missedLoans) {
+        events.push({
+          type: 'loan_missed',
+          description: `Loan payment missed: ${new Money(loanInstalment(loan)).format()} for the loan of ${new Money(loan.principal).format()}`,
+          severity: 'warning',
+          data: { loanId: loan.id, amount: loanInstalment(loan) },
         });
       }
 
