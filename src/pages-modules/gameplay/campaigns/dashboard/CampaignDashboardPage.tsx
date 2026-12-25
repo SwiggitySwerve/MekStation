@@ -184,7 +184,6 @@ export default function CampaignDashboardPage(): React.ReactElement {
         repairBay: selectRepairBay(campaign as ICampaign | null),
         catalog,
         assignedDesigns,
-        maxUnits: 4,
         baseCampaignHref: campaign
           ? `/gameplay/campaigns/${encodeURIComponent(campaign.id)}`
           : undefined,

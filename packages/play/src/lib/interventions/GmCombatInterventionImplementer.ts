@@ -18,7 +18,6 @@ import {
   applyGmCombatProjectedEffects,
   projectCombatEffectsForRecord,
 } from './GmCombatInterventionProjection';
-import { buildGmInterventionRedactionEnvelope } from './GmInterventionAuthority';
 
 type CombatPreview = IInterventionLedgerPreview<
   IGmPrivateMetadata,
@@ -65,16 +64,6 @@ export function createGmCombatInterventionImplementer(): IInterventionLedgerImpl
         );
       }
 
-      const envelope = buildGmInterventionRedactionEnvelope(
-        command.payload.privateMetadata,
-        {
-          summary: command.payload.publicSummary ?? projected.summary,
-          family: command.payload.correction.family,
-          changedStateRefs: projected.changedStateRefs,
-          visibleToPlayerIds: command.payload.visibleToPlayerIds,
-        },
-      );
-
       return {
         domain: COMBAT_DOMAIN,
         kind: command.kind,
@@ -83,8 +72,13 @@ export function createGmCombatInterventionImplementer(): IInterventionLedgerImpl
         targetRefs: command.targetRefs,
         causedBy: command.causedBy,
         supersedes: command.supersedes,
-        privateMetadata: envelope.privateMetadata,
-        publicEffect: envelope.publicEffect,
+        privateMetadata: command.payload.privateMetadata,
+        publicEffect: {
+          summary: command.payload.publicSummary ?? projected.summary,
+          family: command.payload.correction.family,
+          changedStateRefs: projected.changedStateRefs,
+          visibleToPlayerIds: command.payload.visibleToPlayerIds,
+        },
         domainPayload: {
           correction: command.payload.correction,
           projectedEffects: [projected.effect],

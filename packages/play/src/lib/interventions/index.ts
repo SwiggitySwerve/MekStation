@@ -50,17 +50,13 @@ export {
 } from './GmCampaignInterventionProjection';
 
 export {
-  buildGmInterventionRedactionEnvelope,
   evaluateGmInterventionAuthority,
   logGmInterventionAuthorizationFailure,
   previewGmInterventionWithAuthority,
   projectInterventionRecordForPlayer,
 } from './GmInterventionAuthority';
 
-export {
-  InterventionLedger,
-  type IInterventionLedgerOptions,
-} from './InterventionLedger';
+export { InterventionLedger } from './InterventionLedger';
 export {
   heldDamageValues,
   structureLocationOf,

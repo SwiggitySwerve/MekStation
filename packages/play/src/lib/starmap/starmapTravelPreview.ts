@@ -315,7 +315,7 @@ export function departForSystem(
           type: TransactionType.Overhead,
           amount: travelFees,
           date: campaign.currentDate,
-          description: `Travel fee from ${fromSystem.name} to ${destinationSystem.name} (${preview.jumpCount} jumps, ${formatLy(preview.distanceLy)} LY)`,
+          description: `Travel fee from ${fromSystem.name} to ${destinationSystem.name} (${preview.jumpCount} jumps, ${preview.distanceLy.toFixed(1)} LY)`,
         }),
     updatedAt: generatedAt,
   };
@@ -434,8 +434,4 @@ function blockedPreview(input: {
     routeAssumptions: input.rules.routeAssumptions,
     generatedAt: input.generatedAt,
   };
-}
-
-function formatLy(value: number): string {
-  return value.toFixed(1);
 }

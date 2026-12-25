@@ -8,10 +8,6 @@ import type {
   InterventionProjectionVisibility,
 } from '@/types/interventions';
 
-export interface IInterventionLedgerOptions {
-  readonly unsupportedReason?: (domain: InterventionDomain) => string;
-}
-
 const defaultUnsupportedReason = (domain: InterventionDomain): string =>
   `No intervention ledger implementer registered for domain "${domain}".`;
 
@@ -22,8 +18,6 @@ export class InterventionLedger<TState = unknown> {
   >();
 
   private readonly records: IInterventionLedgerRecord[] = [];
-
-  constructor(private readonly options: IInterventionLedgerOptions = {}) {}
 
   register(
     implementer: IInterventionLedgerImplementer<
@@ -56,7 +50,7 @@ export class InterventionLedger<TState = unknown> {
         causedBy: command.causedBy,
         supersedes: command.supersedes,
         conflicts: [],
-        reason: this.unsupportedReason(command.domain),
+        reason: defaultUnsupportedReason(command.domain),
       };
     }
 
@@ -92,7 +86,7 @@ export class InterventionLedger<TState = unknown> {
         status: 'unsupported',
         domain: record.domain,
         kind: record.kind,
-        reason: this.unsupportedReason(record.domain),
+        reason: defaultUnsupportedReason(record.domain),
         state,
       };
     }
@@ -127,11 +121,6 @@ export class InterventionLedger<TState = unknown> {
 
   hasRecord(id: string): boolean {
     return this.records.some((record) => record.id === id);
-  }
-
-  private unsupportedReason(domain: InterventionDomain): string {
-    const { unsupportedReason = defaultUnsupportedReason } = this.options;
-    return unsupportedReason(domain);
   }
 }
 

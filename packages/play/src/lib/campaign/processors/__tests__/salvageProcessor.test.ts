@@ -98,8 +98,7 @@ function makeCampaign(
     factionId: 'mercenary',
     forces: new Map(),
     rootForceId: 'root',
-    // oxlint-disable-next-line @typescript-eslint/no-explicit-any
-    missions: missions as any,
+    missions,
     finances: { transactions: [], balance: Money.ZERO },
     factionStandings: {},
     options: createDefaultCampaignOptions(),

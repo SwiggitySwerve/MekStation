@@ -79,8 +79,6 @@ export function estimateRepairHours(
       return HOURS_PER_AMMO_RESTOCK;
     case 'heat-recovery':
       return HOURS_PER_HEAT_RECOVERY;
-    default:
-      return 0;
   }
 }
 

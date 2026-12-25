@@ -197,13 +197,13 @@ export function createAcquisitionProcessor(
         partsInventory = addInventoryItem(partsInventory, item);
       }
 
-      const updatedCampaign: ICampaign & { shoppingList: IShoppingList } = {
+      const updatedCampaign: ICampaign = {
         ...campaign,
         shoppingList: updatedList,
         partsInventory,
       };
 
-      return { events: allEvents, campaign: updatedCampaign as ICampaign };
+      return { events: allEvents, campaign: updatedCampaign };
     },
   };
 }

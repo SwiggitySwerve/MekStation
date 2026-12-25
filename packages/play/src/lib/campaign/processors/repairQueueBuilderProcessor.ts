@@ -152,11 +152,14 @@ export const repairQueueBuilderProcessor: IDayProcessor = {
   process(campaign: ICampaign, date: Date): IDayProcessorResult {
     const repairQueue = cancelSurplusRepairTickets(campaign);
     if (repairQueue === campaign.repairQueue)
-      return buildRepairQueue(campaign, date);
+      return processSettlementRepairQueue(campaign, date);
     const cancelled = repairQueue!.filter(
       (ticket, index) => ticket !== campaign.repairQueue![index],
     ).length;
-    const built = buildRepairQueue({ ...campaign, repairQueue }, date);
+    const built = processSettlementRepairQueue(
+      { ...campaign, repairQueue },
+      date,
+    );
     return {
       campaign: built.campaign,
       events: [
@@ -172,21 +175,16 @@ export const repairQueueBuilderProcessor: IDayProcessor = {
   },
 };
 
-/** Solo settlement: the day processor's queue for the battle just applied. */
-export function processSettlementRepairQueue(
-  campaign: ICampaign,
-  date: Date,
-): IDayProcessorResult {
-  return buildRepairQueue(campaign, date);
-}
-
 /**
+ * Solo settlement: the day processor's queue for the battle just applied,
+ * without its cancelling of surplus tickets.
+ *
  * New tickets cover only work that no active ticket for the unit (from an
  * earlier match, a manual or maintenance order, or an earlier outcome in this
  * call) already commits. Completed and cancelled tickets commit nothing, so
  * damage left open by them is queued again.
  */
-function buildRepairQueue(
+export function processSettlementRepairQueue(
   campaign: ICampaign,
   date: Date,
 ): IDayProcessorResult {

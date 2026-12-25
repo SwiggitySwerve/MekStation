@@ -33,7 +33,7 @@ import type { SPADesignationType } from '@/types/spa/SPADefinition';
 
 /**
  * The canonical designation kinds. These are the slugs the catalog uses
- * for `designationType` — kept aligned with `SPADesignationType` so a
+ * for `designationType` — `SPADesignationKind` is `SPADesignationType`, so a
  * catalog entry's declaration maps 1:1 to a variant of `ISPADesignation`.
  */
 export const SPA_DESIGNATION_KINDS = [
@@ -44,9 +44,9 @@ export const SPA_DESIGNATION_KINDS = [
   'terrain',
   'skill',
   'unit_type',
-] as const;
+] as const satisfies readonly SPADesignationType[];
 
-export type SPADesignationKind = (typeof SPA_DESIGNATION_KINDS)[number];
+export type SPADesignationKind = SPADesignationType;
 
 // =============================================================================
 // Variant payloads
@@ -255,24 +255,6 @@ export const SPA_DESIGNATION_SCHEMA = z.discriminatedUnion('kind', [
   skillSchema,
   unitTypeSchema,
 ]);
-
-// =============================================================================
-// Catalog kind alignment
-// =============================================================================
-
-/**
- * Map a catalog `designationType` to the discriminator slug used by
- * `ISPADesignation`. The two enums are intentionally identical today,
- * but funnel through this helper so a future catalog rename only needs
- * one edit.
- */
-export function catalogDesignationToKind(
-  type: SPADesignationType,
-): SPADesignationKind {
-  // The catalog enum and our discriminator share the same string set;
-  // the cast is checked once here so callers can stay typed.
-  return type as SPADesignationKind;
-}
 
 // =============================================================================
 // Legacy migrator

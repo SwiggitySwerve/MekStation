@@ -197,9 +197,9 @@ export function calculateHireCost(
   role: CampaignPersonnelRole,
   experience: MarketExperienceLevel,
 ): number {
-  const category = getRoleCategory(role);
-  const base = BASE_COST[category] ?? BASE_COST.civilian;
-  return base * EXPERIENCE_COST_MULTIPLIER[experience];
+  return (
+    BASE_COST[getRoleCategory(role)] * EXPERIENCE_COST_MULTIPLIER[experience]
+  );
 }
 
 /**

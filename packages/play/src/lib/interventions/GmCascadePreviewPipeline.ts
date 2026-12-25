@@ -42,7 +42,6 @@ export interface ICreateGmCascadePreviewInput<
   readonly authority: IGmAuthorityContext;
   readonly interventionId?: string;
   readonly now?: () => string;
-  readonly logDeferred?: boolean;
   readonly emitDeferredLog?: GmDeferredInterventionLogger;
 }
 
@@ -144,7 +143,7 @@ export function createGmCascadePreview<TState, TCommandPayload>(
     reason: previewResult.reason,
   };
 
-  if (preview.status === 'deferred' && input.logDeferred !== false) {
+  if (preview.status === 'deferred') {
     logGmDeferredInterventionAttempt(preview, input.emitDeferredLog);
   }
   logGmCascadePreviewDiagnostic(preview);

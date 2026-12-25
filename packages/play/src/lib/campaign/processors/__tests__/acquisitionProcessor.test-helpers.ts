@@ -57,12 +57,10 @@ function createTestCampaign(
     campaignType: CampaignType.MERCENARY,
   };
 
-  // oxlint-disable-next-line @typescript-eslint/no-unsafe-return
   return {
     ...campaign,
     shoppingList: shoppingList || createShoppingList(),
-    // oxlint-disable-next-line @typescript-eslint/no-explicit-any
-  } as any;
+  };
 }
 
 function createPendingRequest(
@@ -549,17 +547,8 @@ describe('acquisitionProcessor', () => {
         campaign,
         campaign.currentDate,
       );
-      const updated = result.campaign as ICampaign & {
-        readonly partsInventory?: readonly {
-          readonly inventoryId: string;
-          readonly partId: string;
-          readonly partName: string;
-          readonly quantity: number;
-          readonly source: string;
-        }[];
-      };
 
-      expect(updated.partsInventory).toEqual([
+      expect(result.campaign.partsInventory).toEqual([
         expect.objectContaining({
           inventoryId: 'acquisition-req-medium-laser',
           partId: 'medium-laser',

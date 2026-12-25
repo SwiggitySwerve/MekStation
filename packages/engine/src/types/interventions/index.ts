@@ -56,7 +56,6 @@ export type { IGmUnitReloadInterventionCommandPayload } from './GmUnitReloadInte
 export type {
   GmAuthorityDecision,
   IGmAuthorityContext,
-  IGmInterventionRedactionEnvelope,
   IGmPrivateMetadata,
   IGmPublicEffect,
   IPlayerVisibleInterventionRecord,
@@ -64,7 +63,6 @@ export type {
 } from './GmInterventionAuthorityTypes';
 
 export type {
-  ActionLedgerInterventionRecordInput,
   ActionLedgerProjectionVisibility,
   GmActionLedgerRecordFromIntervention,
   IActionLedgerAppendInput,
