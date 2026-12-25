@@ -157,6 +157,38 @@ it('counts once, survives a restart, replays exactly and can be corrected', asyn
   expect(errors).not.toHaveBeenCalled();
 });
 
+it.each([
+  ['base to take', { kind: 'base', attacker: 'player' }],
+  ['breakthrough', { kind: 'breakthrough', attacker: 'opponent' }],
+] as const)(
+  'fights and counts a %s with hidden information like any other',
+  async (_name, mission) => {
+    const matchId = await launch(fixture, {
+      fogOfWar: true,
+      fogDetail: 'contact',
+      mission,
+    });
+    await settle(fixture, matchId);
+    const meta = await fixture.store.getMatchMeta(matchId);
+    expect(meta.status).toBe('completed');
+    expect(fixture.store.checkMatchRecord(matchId).kind).toBe('intact');
+    const [counted, ...more] =
+      campaignBody(fixture).recentlyAppliedOutcomes ?? [];
+    expect(more).toEqual([]);
+    expect(counted?.matchId).toBe(matchId);
+    // The campaign learns of every unit, and of each enemy design's price.
+    const enemies = (meta.unitBootstrap ?? []).filter(
+      ({ side }) => side === 'opponent',
+    );
+    expect(counted?.unitDeltas.map(({ unitId }) => unitId).sort()).toEqual(
+      (meta.unitBootstrap ?? []).map(({ unitId }) => unitId).sort(),
+    );
+    expect(Object.keys(counted?.opponentNewPrices ?? {}).sort()).toEqual(
+      Array.from(new Set(enemies.map(({ unitRef }) => unitRef))).sort(),
+    );
+  },
+);
+
 it('counts a battle that reaches the turn limit', async () => {
   const matchId = await launch(fixture, { turnLimit: 1 });
   await settle(fixture, matchId);

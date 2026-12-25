@@ -58,45 +58,6 @@ async function shareHostSession(): Promise<void> {
   answerHostSessionRequests();
 }
 
-function useProductionRouteTransitionRecovery(): void {
-  const router = useRouter();
-
-  useEffect(() => {
-    if (process.env.NODE_ENV !== 'production') {
-      return undefined;
-    }
-
-    let fallbackTimer: number | undefined;
-
-    const clearFallback = () => {
-      if (fallbackTimer) {
-        window.clearTimeout(fallbackTimer);
-        fallbackTimer = undefined;
-      }
-    };
-
-    const handleRouteChangeStart = (url: string) => {
-      clearFallback();
-
-      fallbackTimer = window.setTimeout(() => {
-        const targetUrl = new URL(url, window.location.origin);
-        window.location.assign(targetUrl.href);
-      }, 3000);
-    };
-
-    router.events.on('routeChangeStart', handleRouteChangeStart);
-    router.events.on('routeChangeComplete', clearFallback);
-    router.events.on('routeChangeError', clearFallback);
-
-    return () => {
-      clearFallback();
-      router.events.off('routeChangeStart', handleRouteChangeStart);
-      router.events.off('routeChangeComplete', clearFallback);
-      router.events.off('routeChangeError', clearFallback);
-    };
-  }, [router.events]);
-}
-
 /**
  * App content wrapper that uses hooks requiring ToastProvider
  */
@@ -114,7 +75,6 @@ function AppContent({
 
   // Initialize offline indicator
   useOfflineIndicator();
-  useProductionRouteTransitionRecovery();
 
   // Register service worker
   const sw = useServiceWorker();

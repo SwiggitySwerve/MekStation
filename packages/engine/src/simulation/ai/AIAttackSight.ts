@@ -63,7 +63,7 @@ export interface IAIAttackSight {
 }
 
 /** A prone unit, a ProtoMech and a squad plan with what they may fire together. */
-function withVolleyFire(
+export function withVolleyFire(
   attacker: IAIUnitState,
   unit: IUnitGameState | undefined,
   optionalRules: readonly string[] | undefined,

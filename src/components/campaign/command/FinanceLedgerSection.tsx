@@ -12,6 +12,7 @@ import type { Transaction } from '@/types/campaign/Transaction';
 import { campaignLogLine } from '@/components/campaign/campaignLogLine';
 import { CampaignLogWords } from '@/components/campaign/CampaignLogRow';
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
+import { TRANSACTION_KINDS } from '@/components/campaign/transactionKinds';
 import { Button, Disclosure, EmptyState } from '@/components/ui';
 import { KindSign, type LogKind } from '@/components/ui/LogKind';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
@@ -19,7 +20,7 @@ import { financeLedgerCsv } from '@/lib/campaign/finances/financeCsv';
 import { displayPartNames } from '@/lib/campaign/repair/partDisplayName';
 import {
   displayTransactionType,
-  TransactionType,
+  type TransactionType,
 } from '@/types/campaign/enums/TransactionType';
 import { Money, withWholeCBills } from '@/types/campaign/Money';
 import { downloadTextFile } from '@/utils/downloadTextFile';
@@ -67,28 +68,6 @@ function purpose({ description, amount }: Transaction): string {
 
 const day = (tx: Transaction): string => formatCampaignDate(new Date(tx.date));
 
-/** The log icon of each transaction type. */
-const TYPE_KINDS: Readonly<Record<TransactionType, LogKind>> = {
-  [TransactionType.Income]: 'moneyIn',
-  [TransactionType.ContractPayment]: 'moneyIn',
-  [TransactionType.LoanDisbursement]: 'moneyIn',
-  [TransactionType.BattleLossCompensation]: 'moneyIn',
-  [TransactionType.Expense]: 'moneyOut',
-  [TransactionType.LoanPayment]: 'loan',
-  [TransactionType.Miscellaneous]: 'finances',
-  [TransactionType.Salary]: 'salary',
-  [TransactionType.TurnoverPayout]: 'left',
-  [TransactionType.Repair]: 'repair',
-  [TransactionType.Maintenance]: 'maintenance',
-  [TransactionType.Salvage]: 'salvage',
-  [TransactionType.UnitPurchase]: 'bought',
-  [TransactionType.PartPurchase]: 'bought',
-  [TransactionType.Rent]: 'rent',
-  [TransactionType.Tax]: 'tax',
-  [TransactionType.Overhead]: 'overhead',
-  [TransactionType.FoodAndHousing]: 'food',
-};
-
 /** What sort of transaction an entry is. */
 function TypeName({
   type,
@@ -96,7 +75,7 @@ function TypeName({
   readonly type: TransactionType;
 }): React.ReactElement {
   // A type saved by another version has no icon and shows its name.
-  const kind: LogKind | undefined = TYPE_KINDS[type];
+  const kind: LogKind | undefined = TRANSACTION_KINDS[type];
   const name = displayTransactionType(type);
   return kind ? <KindSign kind={kind} word={name} /> : <>{name}</>;
 }

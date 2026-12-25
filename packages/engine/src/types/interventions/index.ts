@@ -39,6 +39,7 @@ export type {
   IGmCampaignPublicEffect,
   IGmCampaignRepairTicketCorrection,
   IGmCampaignSalvageAllocationCorrection,
+  IGmCampaignUnitConditionCorrection,
 } from './GmCampaignInterventionTypes';
 
 export type {

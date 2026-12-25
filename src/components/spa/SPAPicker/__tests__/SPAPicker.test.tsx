@@ -11,7 +11,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 
-import { getAllSPAs, isOfferedSPA } from '@/lib/spa';
+import { getAllSPAs, isOfferedSPA, spaCreationRefusal } from '@/lib/spa';
 
 import { SPAPicker } from '../SPAPicker';
 
@@ -156,9 +156,11 @@ describe('SPAPicker', () => {
     },
   );
 
-  it('hides unaffordable SPAs in purchase mode when availableXP is set', () => {
+  it('shows unaffordable SPAs in purchase mode without offering them when availableXP is set', () => {
     // Pick the most expensive purchasable SPA, then set availableXP just below it.
-    const purchasable = allSpas.filter((s) => s.xpCost !== null && !s.isFlaw);
+    const purchasable = allSpas.filter(
+      (s) => s.xpCost !== null && !spaCreationRefusal(s, false),
+    );
     const expensive = purchasable.reduce((a, b) =>
       (a.xpCost ?? 0) >= (b.xpCost ?? 0) ? a : b,
     );
@@ -166,7 +168,8 @@ describe('SPAPicker', () => {
 
     render(<SPAPicker onSelect={jest.fn()} mode="purchase" availableXP={xp} />);
 
-    expect(screen.queryByTestId(`spa-item-${expensive.id}`)).toBeNull();
+    const row = screen.getByTestId(`spa-item-${expensive.id}`);
+    expect(within(row).getByRole('button')).toBeDisabled();
   });
 
   it('emits onSelect immediately for SPAs that do not require designation', () => {

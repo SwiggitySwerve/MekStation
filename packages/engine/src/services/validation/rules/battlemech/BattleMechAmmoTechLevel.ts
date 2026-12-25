@@ -1,3 +1,4 @@
+import { HEAT_SINK_DEFINITIONS } from '@/types/construction/HeatSinkType';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { compareRulesLevels, RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
@@ -50,13 +51,29 @@ export const BattleMechAmmoTechLevel: IUnitValidationRuleDefinition = {
         );
       }
     }
+    // MegaMek mounts every heat sink; ours are a type and a number.
+    const heatSink = HEAT_SINK_DEFINITIONS.find(
+      ({ type }) => type === unit.heatSinkType,
+    );
     errors.push(
       ...mixedTechnologyErrors({
         rulesLevel: unit.rulesLevel,
         mixed: unit.techBaseMode === TechBaseMode.MIXED,
         clan: unit.techBase === TechBase.CLAN,
-        equipment: (unit.mountedEquipment ?? []).map((m) => m.equipmentId),
-        resolve: (id) => definitions.get(id),
+        equipment: [
+          ...(unit.mountedEquipment ?? []).map((m) => m.equipmentId),
+          ...(heatSink ? [heatSink.type] : []),
+        ],
+        resolve: (id) =>
+          definitions.get(id) ??
+          (heatSink?.type === id
+            ? {
+                id,
+                name: heatSink.name,
+                techBase: heatSink.techBase,
+                category: EquipmentCategory.MISC_EQUIPMENT,
+              }
+            : undefined),
       }).map((message) =>
         createRuleError(this, UnitValidationSeverity.ERROR, message, {
           field: 'mountedEquipment',

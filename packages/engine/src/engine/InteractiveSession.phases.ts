@@ -52,7 +52,7 @@ import { applyMissionExits } from '@/utils/gameplay/morale/withdrawalProcessing'
 import { runSessionObjectivePass } from '@/utils/gameplay/objectives/objectiveSession';
 import { rollSessionPilotWakeUps } from '@/utils/gameplay/pilotWakeUp';
 import { bringReinforcements } from '@/utils/gameplay/reinforcements';
-import { checkSearchlights } from '@/utils/gameplay/searchlights';
+import { checkSearchlights } from '@/utils/gameplay/searchlightOrders';
 import { applyChangedSessionTerrain } from '@/utils/gameplay/sessionTerrain';
 import { hasReachedTurnLimit } from '@/utils/gameplay/turnLimitOutcome';
 import {
@@ -308,7 +308,10 @@ export function advanceInteractiveSessionPhase(
   if (session.currentState.phase === GamePhase.End) {
     const grid = context.grid?.();
     const sinceEnd = session.events.length;
-    const blown = resolveDemolition(session, grid);
+    const blown = resolveDemolition(session, {
+      d6Roller: context.d6RollerForResolvers() ?? missingDiceRoller,
+      grid,
+    });
     applyChangedSessionTerrain(grid, session, blown);
     session = blown;
     // Drain the PSR queue for

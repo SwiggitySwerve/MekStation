@@ -26,8 +26,8 @@
  *          is refused `409` with reason `live-coop-session` and the live
  *          `matchId`, in the conflict shape with the stored record (the
  *          blocked shape when no record is readable). A host save that
- *          takes a unit fighting in this session's battle off the roster is
- *          refused `403` with code `UNIT_IN_BATTLE`. A save with a new order
+ *          takes a unit fighting in this session's battle off the roster, or
+ *          brings a game master's correction of its condition, is refused `403` with code `UNIT_IN_BATTLE`. A save with a new order
  *          for a part the campaign's options rule out is refused `403` with
  *          code `PART_NOT_ALLOWED` (`orderableParts`), one that opens a
  *          second refit for a unit with `REFIT_ALREADY_OPEN`
@@ -63,7 +63,10 @@ import {
   refuseCampaignLifecycle,
   varyByLifecycleRules,
 } from '@/api-routes/campaignLifecycleGate';
-import { removesUnitInBattle } from '@/api-routes/campaignUnitsInBattle';
+import {
+  correctsUnitInBattle,
+  removesUnitInBattle,
+} from '@/api-routes/campaignUnitsInBattle';
 import { recordFor } from '@/api-routes/doorGuest';
 import { SOLO_WORKSPACE_REFUSAL } from '@/api-routes/legacySoloWorkspaceGuard';
 import { judgeLiveWrite } from '@/api-routes/liveCampaignWriter';
@@ -474,6 +477,25 @@ async function handler(
       ) {
         res.status(403).json({
           error: 'A unit in a battle being fought cannot be sold.',
+          kind: 'refused',
+          code: UNIT_IN_BATTLE,
+          reason: 'unit-in-battle',
+          matchId: live.matchId,
+        });
+        return;
+      }
+      if (
+        live !== null &&
+        stored.kind === 'ok' &&
+        (await correctsUnitInBattle(
+          live.matchId,
+          stored.record.body,
+          body.envelope.body,
+        ))
+      ) {
+        res.status(403).json({
+          error:
+            'This unit is in a battle being fought. Correct it there, or after it.',
           kind: 'refused',
           code: UNIT_IN_BATTLE,
           reason: 'unit-in-battle',

@@ -177,9 +177,7 @@ export function selectMovementType(
 ): MovementType {
   const { unit, capability, heatBudget } = input;
   const { mpSpent = 0 } = unit;
-  // It runs already, so its heat is paid. In a live battle `unit.heat` holds
-  // the first order's heat too, so the check below then counts up to 2 points
-  // twice and errs on the cool side.
+  // It runs already, so its heat is paid.
   if (mpSpent > capability.walkMP) return MovementType.Run;
   const first = rollMovementType(input);
   // With its walk used up, getting up included, only a run goes on. Princess

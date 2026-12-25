@@ -19,6 +19,7 @@ import React from 'react';
 import { withIdentityManifest } from '@/lib/campaign/__tests__/identityBattleUnitManifest';
 import { rememberSeats } from '@/lib/campaign/personnel/knownSeats';
 import * as battleHelpers from '@/lib/campaign/processors/postBattleProcessor.helpers';
+import { applySalvage } from '@/lib/campaign/processors/salvageProcessor';
 import PostBattleReviewPage from '@/pages/gameplay/games/[id]/review';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
@@ -548,6 +549,20 @@ describe('PostBattleReviewPage — salvage and repairs before the day advances',
     expect(screen.getByTestId('repair-empty')).toHaveTextContent(
       'This battle opens no repair jobs.',
     );
+    expect(
+      screen.queryByTestId('settlement-preview-note'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('shows the salvage a battle left, once the campaign has it', () => {
+    const store = seedBattle();
+    const [outcome] = store.getState().pendingBattleOutcomes;
+    const { campaign } = applySalvage(outcome, store.getState().campaign!);
+    store.getState().updateCampaign(campaign);
+
+    render(<PostBattleReviewPage />);
+
+    expect(screen.getByTestId('salvage-candidate-enemy-1')).toBeInTheDocument();
     expect(
       screen.queryByTestId('settlement-preview-note'),
     ).not.toBeInTheDocument();

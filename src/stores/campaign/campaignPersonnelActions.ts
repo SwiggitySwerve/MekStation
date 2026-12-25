@@ -270,12 +270,12 @@ export async function learnTrade(
   return record ? payFromRecord(pilotId, record) : result;
 }
 
-const priceTerms = (
+export const priceTerms = (
   { options }: ICampaign,
   { traits }: ICampaignRosterEntry,
 ) => ({ xpCostMultiplier: options.xpCostMultiplier, traits });
 
-interface ITrainingPrice {
+export interface ITrainingPrice {
   readonly cost: number;
   /** Under `/api/pilots/[id]/`. */
   readonly route: string;
@@ -294,7 +294,7 @@ const recordXp = (pilotId: string) =>
  * and save it. When the answer is lost, the pilot record shows whether the price
  * was taken.
  */
-async function payFromRecord(
+export async function payFromRecord(
   pilotId: string,
   { cost, route, request, gain, refused }: ITrainingPrice,
 ): Promise<ICommandActionResult> {

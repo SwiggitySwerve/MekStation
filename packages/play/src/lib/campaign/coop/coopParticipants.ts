@@ -1,6 +1,6 @@
 /**
  * The member list of a co-op session, as
- * `GET /api/multiplayer/matches/:id/participants` sends it to the host.
+ * `GET /api/multiplayer/matches/:id/participants` sends it to the members.
  */
 import { z } from 'zod';
 

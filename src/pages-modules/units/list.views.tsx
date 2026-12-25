@@ -348,13 +348,15 @@ export function UnitTableView({
                         event.preventDefault();
                         navigate(href);
                       }}
-                      className="focus-visible:ring-accent rounded-sm focus-visible:ring-2 focus-visible:outline-none"
+                      className="focus-visible:ring-accent rounded-sm focus-visible:ring-2 focus-visible:outline-none max-sm:flex max-sm:min-h-[44px] max-sm:items-center"
                     >
-                      <span className="text-text-theme-primary font-medium">
-                        {unit.chassis}
-                      </span>{' '}
-                      <span className="text-text-theme-secondary">
-                        {unit.variant}
+                      <span>
+                        <span className="text-text-theme-primary font-medium">
+                          {unit.chassis}
+                        </span>{' '}
+                        <span className="text-text-theme-secondary">
+                          {unit.variant}
+                        </span>
                       </span>
                     </Link>
                     {/* A phone has no room for the Type and Era columns. */}

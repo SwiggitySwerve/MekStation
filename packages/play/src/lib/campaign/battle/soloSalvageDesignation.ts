@@ -6,7 +6,6 @@
 import type {
   ISalvageAllocation,
   ISalvageCandidate,
-  ISalvageReport,
 } from '@/types/campaign/Salvage';
 import type { IUnitCombatDelta } from '@/types/combat/CombatOutcome';
 import type { IGameUnit } from '@/types/gameplay/GameSessionUnitTypes';
@@ -53,25 +52,21 @@ function label(
 
 export function labelSoloSalvage(
   allocation: ISalvageAllocation,
-  report: ISalvageReport,
   names: ReadonlyMap<string, string>,
-): { allocation: ISalvageAllocation; report: ISalvageReport } {
+): ISalvageAllocation {
   return {
-    allocation: {
-      ...allocation,
-      pool: {
-        ...allocation.pool,
-        candidates: label(allocation.pool.candidates, names),
-      },
-      mercenaryAward: {
-        ...allocation.mercenaryAward,
-        candidates: label(allocation.mercenaryAward.candidates, names),
-      },
-      employerAward: {
-        ...allocation.employerAward,
-        candidates: label(allocation.employerAward.candidates, names),
-      },
+    ...allocation,
+    pool: {
+      ...allocation.pool,
+      candidates: label(allocation.pool.candidates, names),
     },
-    report: { ...report, candidates: label(report.candidates, names) },
+    mercenaryAward: {
+      ...allocation.mercenaryAward,
+      candidates: label(allocation.mercenaryAward.candidates, names),
+    },
+    employerAward: {
+      ...allocation.employerAward,
+      candidates: label(allocation.employerAward.candidates, names),
+    },
   };
 }

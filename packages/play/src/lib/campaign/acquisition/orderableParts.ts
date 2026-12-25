@@ -43,7 +43,7 @@ import { AMMUNITION_CATALOG_FILES } from '@/utils/construction/equipmentBVCatalo
 
 import { looseRoundsId, partIdFor } from '../partIdentity';
 import { unitPartOrder } from '../repair/supplyPrice';
-import { partRulesLevel } from './partTechnology';
+import { factionIntroductionYear, partRulesLevel } from './partTechnology';
 
 export interface IOrderablePart {
   readonly partId: string;
@@ -53,7 +53,7 @@ export interface IOrderablePart {
   readonly isAmmunition?: boolean;
 }
 
-type Orderer = Pick<ICampaign, 'campaignType' | 'options'> & {
+type Orderer = Pick<ICampaign, 'campaignType' | 'factionId' | 'options'> & {
   readonly currentDate: Date | string;
 };
 
@@ -168,9 +168,10 @@ const entryRefusal = (
       name: part.name,
       level: levelOf(part, levelYear),
       introduced:
-        campaign.campaignType === CampaignType.CLAN
+        factionIntroductionYear(campaign, part.id) ??
+        (campaign.campaignType === CampaignType.CLAN
           ? (part.clanIntroductionYear ?? part.introductionYear)
-          : part.introductionYear,
+          : part.introductionYear),
     },
     // Only rounds need this: an equipment id says its own technology.
     { techBase: part.techBase },
@@ -342,7 +343,7 @@ export function orderableParts(
 
 type SavedOrders = Pick<
   SerializedCampaignBody,
-  'campaignType' | 'currentDate' | 'options' | 'shoppingList'
+  'campaignType' | 'currentDate' | 'factionId' | 'options' | 'shoppingList'
 >;
 
 /**

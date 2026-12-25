@@ -66,7 +66,7 @@ export function quickGameScenarioRequest(
     era,
     difficulty: scenarioConfig.difficulty,
     maxModifiers: scenarioConfig.modifierCount,
-    // A platoon may not stand extreme heat or cold (assertPlatoonCanFight),
+    // A platoon may not stand extreme heat or cold (airRefusal),
     // so none is drawn; a temperature the player chose stands.
     conditions: fieldsPlatoon
       ? { temperature: 'normal', ...scenarioConfig.conditions }

@@ -14,12 +14,14 @@ import { sumLocationValues } from '@/types/gameplay/CombatLocationHelpers';
 import { plural } from '@/utils/formatting/plural';
 import { holdStatusLines } from '@/utils/gameplay/battlearmor/swarm';
 import { tracksHeat } from '@/utils/gameplay/damage/plasmaCannon';
+import { heatToCome } from '@/utils/gameplay/heatToCome';
 import { unitSystemStatus } from '@/utils/gameplay/unitOrders';
 
 import type { SoloActivationOwner } from './soloBattleBoard.model';
 
 import { InlineOrderConfirmation } from '../compactBattle/InlineOrderConfirmation';
 import { getPhaseDisplayName } from '../EventLogDisplay.helpers';
+import { HeatToCome } from '../HeatToCome';
 import { pilotOrCrewState } from '../recordSheetLiveFacts';
 import { panelClass, remainingStructure } from '../soloUnitDisplay';
 import { shownBattleGoal } from '../turnSequence/shownBattleGoal';
@@ -187,7 +189,7 @@ export function UnitInspector({
     ...holdStatusLines(unit, session.units),
   ];
   const people = pilotOrCrewState(unit);
-  const rows: (readonly [string, string])[] = [
+  const rows: (readonly [string, React.ReactNode])[] = [
     ['Side', mine ? 'Your force' : 'Enemy'],
     [
       'Position',
@@ -195,7 +197,17 @@ export function UnitInspector({
     ],
     ['Armor', String(sumLocationValues(unit.armor))],
     ['Structure', String(remainingStructure(unit, info))],
-    ...(tracksHeat(unit) ? [['Heat', String(unit.heat)] as const] : []),
+    ...(tracksHeat(unit)
+      ? [
+          [
+            'Heat',
+            <span key="heat" className="inline-flex items-center gap-2">
+              {unit.heat}
+              <HeatToCome amount={mine ? heatToCome(session, unitId) : 0} />
+            </span>,
+          ] as const,
+        ]
+      : []),
     ...(people
       ? [
           people.kind === 'crew'
