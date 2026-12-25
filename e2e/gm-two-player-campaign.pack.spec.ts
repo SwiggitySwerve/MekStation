@@ -1,12 +1,11 @@
 /**
  * Ten co-op missions of one campaign, one after another, through the screens:
  * the host is game master in Command HQ, two guests fight, the host concedes.
- * Along the way the browsers reload, one guest drops out of a battle, the game
- * master commands for them until they come back, a launch is cut short, one
- * campaign day passes, the game master
- * corrects the funds and the date while a battle runs and the server is
- * killed three times: between missions, in mid-battle and as a concession
- * commits, before the battle is counted.
+ * Along the way the browsers reload, one guest drops out of a battle and the
+ * other commands for them until they come back, a launch is cut short, one
+ * campaign day passes, the game master corrects the funds and the date while a
+ * battle runs, and the server is killed three times: between missions, in
+ * mid-battle and as a concession commits, before the battle is counted.
  *
  * E2E-38: the finished battle reaches the campaign many times over (several
  * reads at once after the last kill, the browsers' own reads, every battle
@@ -436,49 +435,22 @@ test('ten co-op missions in a row survive reloads and server kills, each counted
       await concedeAndCount(matchId);
     });
 
-    await test.step('mission 4: the ally drops, the guest commands for them, the ally returns', async () => {
+    await test.step('mission 4: the host reloads in mid-battle', async () => {
       const matchId = await launch();
-      const order = await fight();
-      const allyUnit = fielded[1].unitId;
-      const commanders = () =>
-        matchEvents(matchId, 'unit_control_changed').map(({ payload }) => [
-          payload.unitId,
-          payload.controllerPlayerId,
-          payload.reason,
-        ]);
-      await ally.close();
-      await expect(guest.getByText('Match Paused')).toBeVisible();
-      // The match waits a minute for the ally.
-      await expect(guest.getByText('Match Paused')).toHaveCount(0, {
-        timeout: 75_000,
-      });
-      const takenOver = [allyUnit, players[0], 'owner-disconnected'];
-      expect(commanders()).toEqual([takenOver]);
-      await pass(matchId, guest);
-      ally = await allyContext.newPage();
-      // A new tab holds no sign-in: the way back is the room code.
-      await joinSession(ally, roomCode);
-      await ally.goto(missionsPath);
-      await ally.getByRole('link', { name: 'Open Battle' }).click();
+      const [mover] = await fight();
+      await host.reload();
       await expect(
-        ally.getByText('Tactical match is up to date.'),
+        host.getByText('You are watching this battle as game master', {
+          exact: false,
+        }),
       ).toBeVisible();
-      await pass(matchId, guest);
-      // The unit is its owner's again from the next phase on.
-      await battleAdvance(guest).click();
-      await expect
-        .poll(commanders)
-        .toEqual([takenOver, [allyUnit, players[1], 'owner-returned']]);
-      // Where the computer closed in, an early melee comes before the weapons.
-      const phase = () =>
-        matchEvents(matchId, 'phase_changed').at(-1)?.payload.toPhase;
-      await expect(async () => {
-        if (phase() === 'physical_attack')
-          await battleAdvance(guest).click({ timeout: 2_000 });
-        expect(phase()).toBe('weapon_attack');
-      }).toPass({ timeout: 20_000 });
-      for (const page of order)
-        await pass(matchId, page === guest ? guest : ally, 'attack_locked');
+      // The reloaded page shows Concede enabled for a moment before a pause
+      // reaches it, so the proof is a guest order that the server takes.
+      await expect(
+        guest.getByText('Match Paused'),
+        'the game master is back on the battle page, so the battle runs on',
+      ).toHaveCount(0, { timeout: 30_000 });
+      await pass(matchId, mover);
       await concedeAndCount(matchId);
     });
 
@@ -635,22 +607,50 @@ test('ten co-op missions in a row survive reloads and server kills, each counted
     });
 
     // Last of the ten, so that a fault here does not hide the others.
-    await test.step('mission 10: the host reloads in mid-battle', async () => {
+    // Last, because it fights on: a wounded MechWarrior cannot deploy again.
+    await test.step('mission 10: the ally drops, the guest commands for them, the ally returns', async () => {
       const matchId = await launch();
-      const [mover] = await fight();
-      await host.reload();
+      const order = await fight();
+      const allyUnit = fielded[1].unitId;
+      const commanders = () =>
+        matchEvents(matchId, 'unit_control_changed').map(({ payload }) => [
+          payload.unitId,
+          payload.controllerPlayerId,
+          payload.reason,
+        ]);
+      await ally.close();
+      await expect(guest.getByText('Match Paused')).toBeVisible();
+      // The match waits a minute for the ally.
+      await expect(guest.getByText('Match Paused')).toHaveCount(0, {
+        timeout: 75_000,
+      });
+      const takenOver = [allyUnit, players[0], 'owner-disconnected'];
+      expect(commanders()).toEqual([takenOver]);
+      await pass(matchId, guest);
+      ally = await allyContext.newPage();
+      // A new tab holds no sign-in: the way back is the room code.
+      await joinSession(ally, roomCode);
+      await ally.goto(missionsPath);
+      await ally.getByRole('link', { name: 'Open Battle' }).click();
       await expect(
-        host.getByText('You are watching this battle as game master', {
-          exact: false,
-        }),
+        ally.getByText('Tactical match is up to date.'),
       ).toBeVisible();
-      // The reloaded page shows Concede enabled for a moment before a pause
-      // reaches it, so the proof is a guest order that the server takes.
-      await expect(
-        guest.getByText('Match Paused'),
-        'the game master is back on the battle page, so the battle runs on',
-      ).toHaveCount(0, { timeout: 30_000 });
-      await pass(matchId, mover);
+      await pass(matchId, guest);
+      // The unit is its owner's again from the next phase on.
+      await battleAdvance(guest).click();
+      await expect
+        .poll(commanders)
+        .toEqual([takenOver, [allyUnit, players[1], 'owner-returned']]);
+      // Where the computer closed in, an early melee comes before the weapons.
+      const phase = () =>
+        matchEvents(matchId, 'phase_changed').at(-1)?.payload.toPhase;
+      await expect(async () => {
+        if (phase() === 'physical_attack')
+          await battleAdvance(guest).click({ timeout: 2_000 });
+        expect(phase()).toBe('weapon_attack');
+      }).toPass({ timeout: 20_000 });
+      for (const page of order)
+        await pass(matchId, page === guest ? guest : ally, 'attack_locked');
       await concedeAndCount(matchId);
     });
 
