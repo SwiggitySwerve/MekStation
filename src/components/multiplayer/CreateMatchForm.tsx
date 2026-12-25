@@ -12,10 +12,7 @@ import type { TeamLayout } from '@/types/multiplayer/Lobby';
 import { BattleConditionsControls } from '@/components/gameplay/BattleConditionsControls';
 import { Button, Checkbox, Input, Notice, Select } from '@/components/ui';
 import { Disclosure } from '@/components/ui/Disclosure';
-import {
-  battleConditions,
-  describeBattleConditions,
-} from '@/constants/scenario/battleConditions';
+import { describeBattleConditions } from '@/constants/scenario/battleConditions';
 import {
   CORE_RULES,
   CORE_RULES_HEADING,
@@ -87,9 +84,9 @@ const TURN_LIMIT = { min: 5, max: 50 };
 function conditionsTitle({ conditions, minefields }: IMatchDraft): string {
   const chosen = [
     minefieldSummary(minefieldSettingOf(minefields ?? '')),
-    Object.keys(conditions ?? {}).length > 0
-      ? describeBattleConditions(battleConditions(conditions ?? {}))
-      : null,
+    conditions &&
+      Object.keys(conditions).length > 0 &&
+      describeBattleConditions(conditions),
   ].filter(Boolean);
   return ['Battle Conditions', ...chosen].join(' · ');
 }
