@@ -11,6 +11,7 @@ import {
   setsValue,
 } from '@/components/gameplay/TacticalActionDock/gmPlannedCorrection';
 import { battleSides } from '@/utils/gameplay/battleSides';
+import { closedToGmCorrections } from '@/utils/gameplay/gmCorrectionRules';
 
 export const NOT_IN_PLAY = 'Only a battle in play can be corrected.';
 
@@ -40,7 +41,10 @@ export function plannedSoloCorrection(
   if (!setsValue(previewed.commandId)) return { payloads: [] };
   if (networked)
     return refused('Corrections work only in a battle played on this device.');
-  return interactiveSession
-    ? plannedCorrection(previewed, interactiveSession.getGmCorrectionRefusal)
-    : refused(NOT_IN_PLAY);
+  if (!interactiveSession) return refused(NOT_IN_PLAY);
+  // Whoever corrects here also plays here.
+  const closed = closedToGmCorrections(interactiveSession.getSession());
+  return closed
+    ? refused(closed)
+    : plannedCorrection(previewed, interactiveSession.getGmCorrectionRefusal);
 }

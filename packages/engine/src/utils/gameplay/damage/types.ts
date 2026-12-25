@@ -41,6 +41,7 @@ export interface ICriticalContext {
   readonly optionalRules?: readonly string[];
   /** The unit's gyro; standard when left out. */
   readonly gyroType?: string;
+  readonly lostThisPhase?: import('../criticalHitResolution/phaseLosses').LostThisPhase;
 }
 
 export interface IUnitDamageState {

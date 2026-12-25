@@ -115,6 +115,7 @@ jest.mock('@/utils/gameplay/forceSummaryBuilder', () => ({
   buildPreBattleForceSummaries: jest.fn(async () => ({
     playerSummary: null,
     opponentSummary: null,
+    briefedAllies: [],
   })),
 }));
 

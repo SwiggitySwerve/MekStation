@@ -135,6 +135,7 @@ export function useUnitEditorRoutingStats(
     () => ({
       bvContext: input.bvContext,
       equipment,
+      armActuators,
       techBase: input.techBase,
       lamType,
       engineType,
@@ -152,6 +153,7 @@ export function useUnitEditorRoutingStats(
     [
       input.bvContext,
       equipment,
+      armActuators,
       input.techBase,
       lamType,
       engineType,

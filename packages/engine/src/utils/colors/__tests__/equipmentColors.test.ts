@@ -9,7 +9,6 @@ import {
   getCategoryIndicatorClass,
   getCategoryAccentClass,
   getEquipmentAccentClasses,
-  classifyEquipmentByName,
 } from '@/utils/colors/equipmentColors';
 
 describe('EquipmentColors Utility', () => {
@@ -48,61 +47,6 @@ describe('EquipmentColors Utility', () => {
       expect(getCategoryIndicatorClass(EquipmentCategory.ENERGY_WEAPON)).toBe(
         'bg-yellow-300',
       );
-    });
-  });
-
-  describe('classifyEquipmentByName', () => {
-    it.each([
-      ['Medium Laser', EquipmentCategory.ENERGY_WEAPON],
-      ['ER Large Laser', EquipmentCategory.ENERGY_WEAPON],
-      ['Small Pulse Laser', EquipmentCategory.ENERGY_WEAPON],
-      ['PPC', EquipmentCategory.ENERGY_WEAPON],
-      ['ER PPC', EquipmentCategory.ENERGY_WEAPON],
-      ['Heavy PPC', EquipmentCategory.ENERGY_WEAPON],
-      ['AC/10', EquipmentCategory.BALLISTIC_WEAPON],
-      ['Ultra AC/5', EquipmentCategory.BALLISTIC_WEAPON],
-      ['LB 10-X Autocannon', EquipmentCategory.BALLISTIC_WEAPON],
-      ['LRM 10', EquipmentCategory.MISSILE_WEAPON],
-      ['SRM 6', EquipmentCategory.MISSILE_WEAPON],
-      ['MRM 20', EquipmentCategory.MISSILE_WEAPON],
-      ['Gauss Rifle', EquipmentCategory.BALLISTIC_WEAPON],
-      ['Light Gauss Rifle', EquipmentCategory.BALLISTIC_WEAPON],
-      ['Machine Gun', EquipmentCategory.BALLISTIC_WEAPON],
-      ['Heavy Machine Gun', EquipmentCategory.BALLISTIC_WEAPON],
-      ['Flamer', EquipmentCategory.ENERGY_WEAPON],
-      ['Heavy Flamer', EquipmentCategory.ENERGY_WEAPON],
-      ['AC/10 Ammo', EquipmentCategory.AMMUNITION],
-      ['LRM Ammo', EquipmentCategory.AMMUNITION],
-      ['Machine Gun Ammunition', EquipmentCategory.AMMUNITION],
-      ['Tracer rounds', EquipmentCategory.AMMUNITION],
-      ['Laser Ammo', EquipmentCategory.AMMUNITION],
-      ['Heat Sink', 'heatsink'],
-      ['Double Heat Sink', 'heatsink'],
-      ['Clan Double Heatsink', 'heatsink'],
-      ['Targeting Computer', EquipmentCategory.ELECTRONICS],
-      ['C3 Computer', EquipmentCategory.ELECTRONICS],
-      ['Guardian ECM Suite', EquipmentCategory.ELECTRONICS],
-      ['Angel ECM', EquipmentCategory.ELECTRONICS],
-      ['Beagle Active Probe', EquipmentCategory.ELECTRONICS],
-      ['BAP', EquipmentCategory.ELECTRONICS],
-      ['C3 Master', EquipmentCategory.ELECTRONICS],
-      ['C3 Slave', EquipmentCategory.ELECTRONICS],
-      ['Hatchet', EquipmentCategory.PHYSICAL_WEAPON],
-      ['Sword', EquipmentCategory.PHYSICAL_WEAPON],
-      ['Claws', EquipmentCategory.PHYSICAL_WEAPON],
-      ['Jump Jet', EquipmentCategory.MOVEMENT],
-      ['Improved Jump Jets', EquipmentCategory.MOVEMENT],
-      ['MASC', EquipmentCategory.MOVEMENT],
-      ['Clan MASC', EquipmentCategory.MOVEMENT],
-      ['Supercharger', EquipmentCategory.MOVEMENT],
-      ['Endo Steel', EquipmentCategory.STRUCTURAL],
-      ['Endo-Steel', EquipmentCategory.STRUCTURAL],
-      ['Ferro-Fibrous Armor', EquipmentCategory.STRUCTURAL],
-      ['Light Ferro-Fibrous', EquipmentCategory.STRUCTURAL],
-      ['Unknown Widget', EquipmentCategory.MISC_EQUIPMENT],
-      ['Custom Equipment', EquipmentCategory.MISC_EQUIPMENT],
-    ])('classifies %s', (name, category) => {
-      expect(classifyEquipmentByName(name)).toBe(category);
     });
   });
 

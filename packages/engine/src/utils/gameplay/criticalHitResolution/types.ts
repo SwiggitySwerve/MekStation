@@ -88,6 +88,9 @@ export interface ICriticalEdgeOptions {
   readonly turn?: number;
   readonly unitId?: string;
   readonly criticalHitModifier?: number;
+  readonly destroyedLocations?: readonly string[];
+  /** No location when left out. */
+  readonly lostThisPhase?: import('./phaseLosses').LostThisPhase;
   readonly optionalRules?: readonly string[];
   readonly secondaryEffects?: boolean;
   /** The hit unit's crew; one may have died without a hit on the cockpit. */

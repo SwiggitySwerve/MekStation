@@ -8,6 +8,13 @@ import {
 import { type IAITierResourceParameters } from './AITierRegistry';
 
 /**
+ * What a convoy's truck counts as threatening: about four times an Atlas. A
+ * truck does no damage, but the battle is lost when it gets away; a fair shot at
+ * a 'Mech still beats a hopeless one at a truck.
+ */
+const QUARRY_THREAT = 100;
+
+/**
  * Per `improve-bot-basic-combat-competence` task 2: score a target
  * for the attacker. Higher = more attractive to fire on.
  *
@@ -54,7 +61,9 @@ export function scoreTarget(
   );
   const gunneryMod = Math.max(1, target.gunnery);
   const remainingHpFraction = clamp01(target.remainingHpFraction ?? 1);
-  const threat = (totalWeaponDamagePerTurn * remainingHpFraction) / gunneryMod;
+  const threat = target.quarry
+    ? QUARRY_THREAT
+    : (totalWeaponDamagePerTurn * remainingHpFraction) / gunneryMod;
 
   // Kill probability delegated to the single-owner AI to-hit estimator.
   const estimate = estimateAIAttackToHit(attacker, target, options);

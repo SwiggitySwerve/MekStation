@@ -30,6 +30,10 @@ import { projectCampaignInventory } from '@/lib/campaign/inventory/projectCampai
 import { partIdFor } from '@/lib/campaign/partIdentity';
 import { addInventoryItem } from '@/lib/campaign/partsInventory';
 import {
+  inWorkOrder,
+  isActiveRepairTicket,
+} from '@/lib/campaign/repair/repairTicketLifecycle';
+import {
   isSalvageUnitEnrolled,
   salvageAcceptanceStatus,
   salvageBayEntries,
@@ -97,11 +101,10 @@ export interface IReorderResult {
 /**
  * Reorder the repair queue by writing fresh `priority` ordinals.
  *
- * The caller supplies the desired ticket-id order (the post-drag order
- * of one unit's group, or the whole queue). Each id in `orderedTicketIds`
- * receives an ascending ordinal (0, 1, 2, …) on its `IRepairTicket`;
- * tickets not named keep their existing `priority`. Ticket content is
- * untouched — only work order changes (design D3).
+ * The caller supplies the desired ticket-id order of one unit's group. The
+ * named tickets share out, in that order, the places they already hold in the
+ * work order, so the other units' tickets keep theirs. Every open ticket gets
+ * its place as `priority`; ticket content is untouched.
  *
  * Marks the campaign dirty so the persistence store auto-saves
  * (design D6 — the reorder mutates the live `ICampaign`).
@@ -115,18 +118,21 @@ export function reorderRepairTicketPriority(
 
   applyBayMutation((campaign) => {
     const queue = campaign.repairQueue ?? [];
-    // Map ticket id → its new ordinal. Tickets absent from the request
-    // keep whatever priority they already carried.
-    const ordinalById = new Map<string, number>();
-    orderedTicketIds.forEach((ticketId, index) => {
-      ordinalById.set(ticketId, index);
-    });
+    const order = inWorkOrder(queue.filter(isActiveRepairTicket)).map(
+      ({ ticketId }) => ticketId,
+    );
+    const moved = orderedTicketIds.filter((id) => order.includes(id));
+    if (moved.length === 0) return {};
+    applied = true;
+    const named = new Set(moved);
+    let next = 0;
+    const placeOf = new Map(
+      order.map((id, place) => [named.has(id) ? moved[next++] : id, place]),
+    );
 
     const nextQueue: IRepairTicket[] = queue.map((ticket) => {
-      const ordinal = ordinalById.get(ticket.ticketId);
-      if (ordinal === undefined) return ticket;
-      applied = true;
-      return { ...ticket, priority: ordinal };
+      const priority = placeOf.get(ticket.ticketId);
+      return priority === undefined ? ticket : { ...ticket, priority };
     });
 
     return { repairQueue: nextQueue } as Partial<ICampaign>;

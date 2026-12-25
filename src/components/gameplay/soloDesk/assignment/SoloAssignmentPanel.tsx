@@ -18,7 +18,6 @@ import type { ISoloOperationDesk } from '@/types/campaign/SoloOperations';
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignRow } from '@/components/campaign/CampaignRow';
 import { Button, Select } from '@/components/ui';
-import { EMPTY_SEAT } from '@/lib/campaign/personnel/vehicleCrew';
 
 import { buildAssignmentView } from './soloAssignmentModel';
 
@@ -171,7 +170,7 @@ export function SoloAssignmentPanel({
                 key={seat}
                 inline
                 title={seat}
-                facts={<span>{EMPTY_SEAT}</span>}
+                facts={<span>{view.emptySeatNote}</span>}
               />
             ))}
           </ul>

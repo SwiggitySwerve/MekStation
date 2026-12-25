@@ -9,7 +9,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IForce } from '@/types/campaign/Force';
 
 import { Notice, Select } from '@/components/ui';
-import { selectActiveContracts } from '@/lib/campaign/campaignCommandSelectors';
+import { selectSignedContracts } from '@/lib/campaign/campaignCommandSelectors';
 import { BASE_BATTLE_CHANCE } from '@/lib/campaign/scenario/battleChance';
 import { assignForceType } from '@/stores/campaign/campaignForceActions';
 import {
@@ -50,7 +50,7 @@ export function ForceRolePicker({
     ({ forceId }) => forceId === force.id,
   );
   const role = team?.role ?? DEFAULT_FORCE_ROLE;
-  const contracts = selectActiveContracts(campaign);
+  const contracts = selectSignedContracts(campaign);
   const sentTo = contracts.find(({ id }) => id === team?.contractId)?.id ?? '';
   const guest = campaign.coopSession?.mode === 'guest';
   const show = ({ applied, reason }: ICommandActionResult): void =>

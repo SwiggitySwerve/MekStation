@@ -42,7 +42,7 @@ import { usePilotById } from '@/stores/usePilotStore';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { isSupportRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 
-import { LeadershipSkill } from './LeadershipSkill';
+import { CommandSkills } from './CommandSkills';
 import { LearnTrade } from './LearnTrade';
 
 interface ServicePanelProps {
@@ -289,7 +289,7 @@ export function ServicePanel({
           )}
         </Group>
       )}
-      {!pilot && <LeadershipSkill pilotId={pilotId} />}
+      {!pilot && <CommandSkills pilotId={pilotId} />}
     </div>
   );
 }

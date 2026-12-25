@@ -5,7 +5,7 @@
  *
  * MegaMekLab 62bf193 PMEquipmentTab lists the equipment database filtered by
  * ProtoMekUtil.isProtoMekEquipment, and a loadout list without jump jets, MASC,
- * partial wing, magnetic clamp and UMU. Slot and weight limits per location come
+ * magnetic clamp and UMU; MekStation also lists the partial wing. Slot and weight limits per location come
  * from TestProtoMek (MegaMek 48fcb2f64) through getProtoPlacementErrors.
  */
 
@@ -28,6 +28,8 @@ import {
 import { ProtoMechLocation as L } from '@/types/construction/UnitLocation';
 import { EquipmentCategory, type IEquipmentItem } from '@/types/equipment';
 import { Era } from '@/types/temporal/Era';
+import { hasProtoPartialWing } from '@/utils/construction/protomech';
+import { computeProtoWeightBreakdown } from '@/utils/construction/protomech/weight';
 import { serializeCustomSmallUnitState } from '@/utils/serialization/CustomUnitSerializer.smallUnits';
 
 import { ProtoMechEquipmentTab } from '../ProtoMechEquipmentTab';
@@ -126,6 +128,35 @@ describe('ProtoMechEquipmentTab', () => {
     ).toBeNull();
   });
 
+  // MiscType.java:2314-2320 and ProtoMek.java:452-492, MegaMek 48fcb2f64.
+  it('adds a partial wing at a fifth of the tonnage and takes it off again', () => {
+    const store = unit('Centaur.json');
+    const { tonnage } = store.getState();
+    const mass = () =>
+      computeProtoWeightBreakdown({
+        ...store.getState(),
+        weightPerUnit: tonnage,
+      }).mounted.miscEquipment ?? NaN;
+    const before = mass();
+    renderWith(store);
+    fireEvent.change(screen.getByLabelText('Search equipment'), {
+      target: { value: 'Partial Wing' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Add ProtoMech Partial Wing' }),
+    );
+    expect(mountsOf(store, 'protomechpartialwing')).toHaveLength(1);
+    expect(mass() - before).toBeCloseTo(tonnage / 5, 3);
+    expect(hasProtoPartialWing(store.getState().equipment)).toBe(true);
+    fireEvent.click(
+      within(screen.getByTestId('protomech-equipment-mounted')).getByRole(
+        'button',
+        { name: /Remove .*Partial Wing/ },
+      ),
+    );
+    expect(mountsOf(store, 'protomechpartialwing')).toHaveLength(0);
+  });
+
   it('adds the weapon to the store at the Torso and moves the unit BV', () => {
     const store = unit('Centaur.json');
     const before = store.getState().bvBreakdown?.final;
@@ -185,7 +216,7 @@ describe('ProtoMechEquipmentTab', () => {
     );
   });
 
-  it('lists loadout mounts and hides jump jets, MASC, partial wing, clamp and UMU', () => {
+  it('lists loadout mounts and hides jump jets, MASC, clamp and UMU', () => {
     const store = unit('Centaur.json');
     act(() => {
       for (const id of [
@@ -207,9 +238,10 @@ describe('ProtoMechEquipmentTab', () => {
       expect.arrayContaining(['CLERMicroLaser', 'EIInterface']),
     );
     expect(listed).not.toHaveTextContent(/jump ?jet/i);
-    expect(listed).not.toHaveTextContent(/magnetic|partial ?wing|masc|umu/i);
+    expect(listed).not.toHaveTextContent(/magnetic|masc|umu/i);
+    expect(listed).toHaveTextContent(/partial ?wing/i);
     expect(within(listed).getAllByRole('listitem')).toHaveLength(
-      store.getState().equipment.length - 5,
+      store.getState().equipment.length - 4,
     );
   });
 

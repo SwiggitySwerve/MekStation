@@ -12,8 +12,8 @@ export function DayHeader(): React.ReactElement {
   const isAdvancing = useDayAdvanceInFlight();
   const days = useCampaignDayReports({
     dayReportNotificationsEnabled: false,
-    onAdvanceDay: () => store.getState().advanceDay(),
-    onAdvanceDays: (count) => store.getState().advanceDays(count),
+    onAdvanceDay: (...choice) => store.getState().advanceDay(...choice),
+    onAdvanceDays: (...run) => store.getState().advanceDays(...run),
   });
   return (
     <>

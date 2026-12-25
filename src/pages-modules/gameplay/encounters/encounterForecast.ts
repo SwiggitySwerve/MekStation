@@ -104,6 +104,7 @@ async function prepareEncounterForecast(
     opponentForce,
     pilots,
     resolved,
+    encounterId: encounter.id,
     mapConfig: encounter.mapConfig,
     gameConfig: buildGameConfigFromEncounter(encounter, linkage),
     reviewedRules: (id) => forecastHouseRules(input, id),

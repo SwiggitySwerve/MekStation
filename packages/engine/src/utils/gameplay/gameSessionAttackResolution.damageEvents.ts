@@ -26,6 +26,7 @@ import {
   processTAC,
   resolveCriticalHits,
 } from './criticalHitResolution';
+import { lostThisPhase } from './criticalHitResolution/phaseLosses';
 import {
   armorNegatedHit,
   hardenedCriticalModifier,
@@ -240,9 +241,18 @@ export function emitDamageCriticalEvents(input: {
     buildDefaultComponentDamageState();
   const criticalEdgeOptions = () => {
     const options = input.buildTargetCriticalEdgeOptions();
+    const { events, currentState } = currentSession;
+    const target = entryAt(currentState.units, input.targetId);
     return {
       ...options,
-      target: entryAt(currentSession.currentState.units, input.targetId),
+      target,
+      destroyedLocations: target.destroyedLocations,
+      lostThisPhase: lostThisPhase(
+        events,
+        input.targetId,
+        input.turn,
+        GamePhase.WeaponAttack,
+      ),
       edgePointsRemaining: edgeLeft(
         options?.edgePointsRemaining,
         input.damageResult.result.pilotDamage?.edgePointsRemaining,

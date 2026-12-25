@@ -1,5 +1,5 @@
 /**
- * VAL-BM-020 through the customizer's path (MegaMek 48fcb2f64
+ * VAL-BM-021 through the customizer's path (MegaMek 48fcb2f64
  * TestMek.java:589-644): the published FrankenMeks pass, a changed one does not.
  */
 import type { UnitState } from '@/unit-editor/unitState';

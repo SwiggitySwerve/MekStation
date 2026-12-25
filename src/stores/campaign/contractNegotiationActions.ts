@@ -12,6 +12,7 @@ import {
   bestNegotiator,
   contractFieldsFromTerms,
   exceptionRefusal,
+  freeRaises,
   haggle,
   haggleRefusal,
 } from '@/lib/campaign/contracts/contractTerms';
@@ -19,8 +20,11 @@ import {
   contractOfferRefusal,
   coopMarketActionRefusal,
 } from '@/lib/campaign/markets/offerLifecycle';
+import { companyReputation } from '@/lib/campaign/reputation/companyReputation';
 import { createKeyedRandom } from '@/lib/campaign/utils/campaignRng';
+import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
 
+import { usePilotStore } from '../usePilotStore';
 import {
   applyCampaignMutation,
   type ICommandActionResult,
@@ -36,6 +40,19 @@ export function companyNegotiator(
   return roster.campaignId === campaignId
     ? bestNegotiator(roster.pilots)
     : undefined;
+}
+
+/** The raises the company's reputation pays for today. */
+function freeRaisesNow(campaign: ICampaignWithCommand): number {
+  const roster = useCampaignRosterStore.getState();
+  return freeRaises(
+    campaign.options,
+    companyReputation(
+      campaign,
+      roster.campaignId === campaign.id ? roster.pilots : [],
+      buildPilotLookup(usePilotStore.getState().pilots),
+    ).score,
+  );
 }
 
 function changeTerms(
@@ -88,7 +105,11 @@ export const agreeContractTerms = (
 ): ICommandActionResult =>
   changeTerms(
     offerId,
-    (terms) => bargainRefusal(terms, agreed) ?? { ...terms, agreed },
+    (terms, _employerId, campaign) =>
+      bargainRefusal(terms, agreed, freeRaisesNow(campaign)) ?? {
+        ...terms,
+        agreed,
+      },
   );
 
 /**

@@ -33,6 +33,7 @@ import {
   processTAC,
   resolveCriticalHits,
 } from './criticalHitResolution';
+import { lostThisPhase } from './criticalHitResolution/phaseLosses';
 import {
   armorNegatedHit,
   hardenedCriticalModifier,
@@ -109,6 +110,12 @@ interface IFallStep {
   readonly session: ICombatLog;
   readonly unitId: string;
   readonly d6Roller: D6Roller;
+}
+
+interface IFallHitStep extends IFallStep {
+  readonly phase: GamePhase;
+  /** The log's length before the fall, whose own events are not stamped yet. */
+  readonly began: number;
 }
 
 /**
@@ -244,7 +251,13 @@ export function unitFallEvents(
   for (const cluster of result.clusters) {
     if (entryAt(current.currentState.units, unitId).destroyed) break;
     current = appendFallCluster(
-      { session: current, unitId, d6Roller },
+      {
+        session: current,
+        unitId,
+        d6Roller,
+        phase,
+        began: session.events.length,
+      },
       cluster,
       result,
     );
@@ -314,7 +327,7 @@ function standingWaterDepth(
 
 /** One 5-point group: armor and structure, then each critical it earns. */
 function appendFallCluster(
-  step: IFallStep,
+  step: IFallHitStep,
   cluster: IFallDamageCluster,
   fall: IFallResult,
 ): ICombatLog {
@@ -392,7 +405,7 @@ function appendFallCluster(
  * (TWGameManager.java:25158).
  */
 function appendFallCritical(
-  step: IFallStep,
+  step: IFallHitStep,
   location: CombatLocation,
   throughArmor: boolean,
   criticalHitModifier = 0,
@@ -409,6 +422,14 @@ function appendFallCritical(
     optionalRules: session.config.optionalRules,
     pilotAbilities: unit.abilities,
     edgePointsRemaining: unit.edgePointsRemaining,
+    destroyedLocations: unit.destroyedLocations,
+    lostThisPhase: lostThisPhase(
+      session.events,
+      unitId,
+      turn,
+      step.phase,
+      step.began,
+    ),
     turn,
     unitId,
     criticalHitModifier,

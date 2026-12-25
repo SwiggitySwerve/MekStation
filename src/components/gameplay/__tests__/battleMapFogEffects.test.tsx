@@ -279,6 +279,68 @@ describe('AttackEffectsLayer under fog', () => {
     ).toBeInTheDocument();
   });
 
+  describe('when the shot takes out the only unit that saw the attacker', () => {
+    const own = mechToken('own', {
+      side: GameSide.Player,
+      position: { q: 0, r: 0 },
+      fogStatus: 'visible',
+    });
+    const seen = mechToken('enemy', {
+      position: GHOST_HEX,
+      fogStatus: 'visible',
+    });
+    const wreck = { ...own, isDestroyed: true };
+    const layer = (
+      events: readonly IGameEvent[],
+      tokens: readonly IUnitToken[],
+    ) => (
+      <svg>
+        <AttackEffectsLayer mapId="fog-map" events={events} tokens={tokens} />
+      </svg>
+    );
+    const last = attack('last', 'enemy', 'own', { weaponName: 'PPC' });
+    const beam = () => screen.getByTestId('attack-effect-event-last').outerHTML;
+
+    /** The shot as it is drawn while the attacker is still in view. */
+    function beamInFullView(): string {
+      const view = render(layer([last], [wreck, seen]));
+      const drawn = beam();
+      view.unmount();
+      useAnimationQueue.getState().reset();
+      return drawn;
+    }
+
+    it('still draws it, from where the attacker was last seen', () => {
+      const inView = beamInFullView();
+      const view = render(layer([], [own, seen]));
+      // Its live hex is another one by now, and stays out of the picture.
+      view.rerender(layer([last], [wreck, fogged('enemy', 'lastKnown')]));
+      expect(beam()).toBe(inView);
+    });
+
+    it('draws it to its end when the loss is told just after it', () => {
+      const inView = beamInFullView();
+      const view = render(layer([last], [own, seen]));
+      view.rerender(layer([last], [wreck, fogged('enemy', 'lastKnown')]));
+      expect(beam()).toBe(inView);
+    });
+
+    it('draws nothing from an attacker the map does not mark', () => {
+      const view = render(layer([], [own, seen]));
+      view.rerender(layer([last], [wreck, fogged('enemy', 'hidden')]));
+      expect(screen.queryByTestId('attack-effect-event-last')).toBeNull();
+      expect(queuedEffectIds()).toEqual([]);
+    });
+
+    it('draws nothing from an attacker that was out of sight before it', () => {
+      const ghost = fogged('enemy', 'lastKnown');
+      const view = render(layer([], [own, ghost]));
+      view.rerender(layer([last], [wreck, ghost]));
+      expect(screen.queryByTestId('attack-effect-event-last')).toBeNull();
+      expect(queuedEffectIds()).toEqual([]);
+    });
+  });
+
   it('draws nothing for a redacted attack (hidden attacker removed)', () => {
     renderLayer(
       [attack('redacted', undefined, 'own')],

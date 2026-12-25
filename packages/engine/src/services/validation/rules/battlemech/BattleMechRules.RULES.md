@@ -91,8 +91,15 @@ are exempt there.
 ## FrankenMeks
 
 `frankenMekFaults` (`packages/engine/src/utils/construction/frankenMek.ts`)
-owns what VAL-BM-020 refuses. Pinned MegaMek `48fcb2f64` `TestMek.java:589-644`:
+owns what VAL-BM-021 refuses. Pinned MegaMek `48fcb2f64` `TestMek.java:589-644`:
 an OmniMek, a part from a 'Mech over 100 tons on a center torso of 100 or less,
 a leg from a 'Mech lighter than the center torso, and structure slots in a
 location whose own structure type is another one or takes none. Missing slots
 are not refused there, so not here either.
+
+## Equipment of an IndustrialMech
+
+`needsIndustrialMech` (`packages/engine/src/utils/construction/industrialEquipment.ts`)
+owns which mounts only an IndustrialMech may carry (VAL-BM-020). The picker asks
+`mayAddToFrame` in the same file, which also keeps the cargo container off other
+'Mechs, although a design that carries one stays valid.

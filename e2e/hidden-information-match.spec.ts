@@ -13,6 +13,7 @@ import {
   type APIRequestContext,
   type Browser,
   type Page,
+  type TestInfo,
 } from '@playwright/test';
 
 import { chooseUnit } from './helpers/createMatch';
@@ -22,6 +23,7 @@ import {
   passActivations,
 } from './helpers/gmTwoPlayerTurns';
 import { plotGroundRoute } from './helpers/interactiveQuickSkirmish';
+import { showEventLogToggle } from './helpers/sharedBattle';
 
 const PASSWORD = 'HiddenMatch123!';
 const HEADERS = {
@@ -121,6 +123,43 @@ const told = ({ received, answers }: ISeat): string =>
 /** The frames of the battle itself, without the lobby around it. */
 const battle = ({ received }: ISeat): string =>
   received.filter((text) => text.includes('fog_view_updated')).join('\n');
+
+/** The page as a phone and as a desktop show it; it stays at desktop size. */
+async function pictures(
+  info: TestInfo,
+  page: Page,
+  name: string,
+): Promise<void> {
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await page.screenshot({
+      animations: 'disabled',
+      path: info.outputPath(`${name}-${width}.png`),
+    });
+  }
+}
+
+interface IBattleMessage {
+  readonly event?: {
+    readonly payload?: {
+      readonly events?: readonly {
+        readonly type: string;
+        readonly payload: unknown;
+      }[];
+    };
+  };
+}
+
+/** What this browser was told of corrections, in order. */
+const corrections = ({ received }: ISeat): readonly unknown[] =>
+  received
+    .filter((text) => text.includes('fog_view_updated'))
+    .flatMap(
+      (text) =>
+        (JSON.parse(text) as IBattleMessage).event?.payload?.events ?? [],
+    )
+    .filter(({ type }) => type === 'gm_correction_applied')
+    .map(({ payload }) => payload);
 
 /** Creates the match and returns its room code; the picture is optional. */
 async function hostMatch(
@@ -333,7 +372,9 @@ test('a host without a seat runs the battle and reveals a unit by hand', async (
     expect(battle(guest)).not.toMatch(/player-1/i);
     expect(told(guest)).not.toMatch(/warhammer/i);
 
-    await master.page.getByRole('button', { name: /Reveal Units/ }).click();
+    await master.page
+      .getByRole('button', { name: /Reveal or Correct/ })
+      .click();
     const row = master.page.getByTestId(`reveal-opponent-${MINE}`);
     await expect(row).toContainText('Not Found');
     await row.locator('summary').click();
@@ -366,7 +407,7 @@ test('a host without a seat runs the battle and reveals a unit by hand', async (
     for (const id of [MINE, THEIRS])
       await expect(unit(master.page, id)).toBeVisible({ timeout: 30_000 });
     await expect(
-      master.page.getByRole('button', { name: /Reveal Units/ }),
+      master.page.getByRole('button', { name: /Reveal or Correct/ }),
     ).toBeVisible();
   } finally {
     await Promise.all(
@@ -402,15 +443,7 @@ test('three sides hide from each other, and the game master tells one', async ({
   const nameOf = ({ design }: (typeof players)[number]) =>
     new RegExp(design.split(' ')[0]!, 'i');
   const identities: string[] = [];
-  const both = async (page: Page, name: string) => {
-    for (const width of [390, 1440]) {
-      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-      await page.screenshot({
-        animations: 'disabled',
-        path: info.outputPath(`${name}-${width}.png`),
-      });
-    }
-  };
+  const both = (page: Page, name: string) => pictures(info, page, name);
   try {
     identities.push(await identity(request, 'Game Master'));
     const roomCode = await hostMatch(master.page, 'Game Master', async () => {
@@ -450,7 +483,9 @@ test('three sides hide from each other, and the game master tells one', async ({
     await both(charlie.page, 'three-start');
 
     // Charlie is told of Alpha's unit. Bravo is not, nor is Alpha.
-    await master.page.getByRole('button', { name: /Reveal Units/ }).click();
+    await master.page
+      .getByRole('button', { name: /Reveal or Correct/ })
+      .click();
     const row = master.page.getByTestId(`reveal-side-3-${MINE}`);
     await row.locator('summary').click();
     await both(master.page, 'three-reveal');
@@ -473,6 +508,144 @@ test('three sides hide from each other, and the game master tells one', async ({
     await Promise.all(
       [master, alpha, bravo, charlie].map(({ page }) => page.context().close()),
     );
+    if (identities.length > 0)
+      await request.delete('/api/e2e/vault-identity', {
+        headers: HEADERS,
+        data: { ids: identities },
+      });
+  }
+});
+
+test('a host who only watches corrects a value, and each side reads what it may know', async ({
+  browser,
+  request,
+}, info) => {
+  test.setTimeout(240_000);
+  const master = await openSeat(browser);
+  const alpha = await openSeat(browser);
+  const bravo = await openSeat(browser);
+  const seats = [master, alpha, bravo];
+  const identities: string[] = [];
+  const both = (page: Page, name: string) => pictures(info, page, name);
+  const form = master.page.getByTestId('networked-gm-correction');
+  const status = form.getByTestId('gm-correction-status');
+  /** A new phase closes the panel. */
+  const openForm = async () => {
+    await master.page
+      .getByRole('button', { name: /Reveal or Correct/ })
+      .click();
+    await form.getByText('Correct a Value').click();
+  };
+  const correctHeat = async (id: string, heat: number) => {
+    await form.getByLabel('Unit', { exact: true }).selectOption(id);
+    await form.getByLabel('Heat', { exact: true }).fill(String(heat));
+    await form.getByTestId('gm-correction-apply').click();
+  };
+  /** The newest correction in a player's log; an icon says that it is heat. */
+  const logged = async (page: Page) => {
+    await (await showEventLogToggle(page)).click();
+    return page
+      .getByTestId('event-log-content')
+      .getByRole('listitem')
+      .filter({ hasText: '(GM)' })
+      .first();
+  };
+  try {
+    identities.push(await identity(request, 'Game Master'));
+    const roomCode = await hostMatch(master.page, 'Game Master');
+    // The first seat is the host's until they leave it.
+    identities.push(await identity(request, 'Player Bravo'));
+    await joinMatch(bravo.page, roomCode);
+    await chooseUnit(bravo.page, 'Bravo 1', 'BattleMaster BLR-1G');
+    await ready(bravo.page, 'bravo-1');
+    await master.page.getByRole('button', { name: 'Leave Seat' }).click();
+    identities.push(await identity(request, 'Player Alpha'));
+    await joinMatch(alpha.page, roomCode);
+    await chooseUnit(alpha.page, 'Alpha 1', 'Warhammer WHM-6R');
+    await ready(alpha.page, 'alpha-1');
+    await master.page.getByRole('button', { name: 'Launch match' }).click();
+    await expect(unit(alpha.page, MINE)).toBeVisible({ timeout: 30_000 });
+    await expect(unit(bravo.page, THEIRS)).toBeVisible({ timeout: 30_000 });
+
+    await openForm();
+    const kind = form.getByLabel('Correction');
+    await kind.selectOption({ label: 'Initiative' });
+    await expect(form).toContainText('Every side is told this at once.');
+    await kind.selectOption({ label: 'Heat or Ammo' });
+
+    // Out of sight: the other side is not told that anything happened.
+    // The values are low, because a hot unit could not walk afterwards.
+    await correctHeat(THEIRS, 3);
+    await expect
+      .poll(() => corrections(bravo), { timeout: 15_000 })
+      .toEqual([{ family: 'heat', unitId: THEIRS, heat: 3 }]);
+    await expect(status).toHaveText(
+      'Corrected. Each side is told only what it may know.',
+    );
+    await both(master.page, 'correct');
+    await correctHeat(MINE, 4);
+    await expect
+      .poll(() => corrections(alpha), { timeout: 15_000 })
+      .toEqual([{ family: 'heat', unitId: MINE, heat: 4 }]);
+    expect(corrections(bravo)).toHaveLength(1);
+    expect(battle(alpha)).not.toContain(THEIRS);
+    expect(battle(bravo)).not.toContain(MINE);
+
+    await advancePhase(alpha.page, bravo.page);
+    const { winner, first } = await deferToOtherSeat(alpha.page, bravo.page);
+    for (const page of [first, winner]) await walkForward(page);
+    await expect(unit(alpha.page, THEIRS)).toBeVisible({ timeout: 15_000 });
+    await expect(unit(bravo.page, MINE)).toBeVisible({ timeout: 15_000 });
+
+    await openForm();
+    await kind.selectOption({ label: 'Heat or Ammo' });
+
+    // Bravo is told everything of Alpha's unit; Alpha only sees Bravo's.
+    const row = master.page.getByTestId(`reveal-opponent-${MINE}`);
+    await row.locator('summary').click();
+    await row.getByRole('button', { name: 'Everything' }).click();
+    await expect(row).toContainText('Bravo knows everything about this unit.', {
+      timeout: 15_000,
+    });
+    await correctHeat(MINE, 23);
+    for (const seat of [alpha, bravo])
+      await expect
+        .poll(() => corrections(seat).at(-1), { timeout: 15_000 })
+        .toEqual({ family: 'heat', unitId: MINE, heat: 23 });
+    await correctHeat(THEIRS, 24);
+    await expect
+      .poll(() => corrections(bravo).at(-1), { timeout: 15_000 })
+      .toEqual({ family: 'heat', unitId: THEIRS, heat: 24 });
+    await expect
+      .poll(() => corrections(alpha).at(-1), { timeout: 15_000 })
+      .toEqual({ family: 'heat', unitId: THEIRS });
+    expect(battle(alpha)).not.toMatch(/"heat":24\b/);
+
+    await expect(await logged(bravo.page)).toContainText(
+      'BattleMaster Heat 24 (GM)',
+    );
+    await expect(await logged(alpha.page)).toContainText('Heat corrected (GM)');
+    await both(alpha.page, 'corrected-for-the-other-side');
+
+    // Taking a side's last unit away ends the battle, and hides nothing more.
+    await kind.selectOption({ label: 'Rescue a Unit' });
+    await form.getByLabel('Unit', { exact: true }).selectOption(THEIRS);
+    await expect(form).toContainText(
+      'This ends the battle: no other side has a unit left. Everybody then sees everything that was hidden.',
+    );
+    await both(master.page, 'rescue');
+    await form.getByTestId('gm-correction-apply').click();
+    await expect(form).toHaveCount(0, { timeout: 15_000 });
+    await expect
+      .poll(() => battle(alpha), { timeout: 15_000 })
+      .toMatch(/"heat":24\b/);
+    for (const [seat, name] of [
+      [master, 'ended-master'],
+      [alpha, 'ended-player'],
+    ] as const)
+      await both(seat.page, name);
+  } finally {
+    await Promise.all(seats.map(({ page }) => page.context().close()));
     if (identities.length > 0)
       await request.delete('/api/e2e/vault-identity', {
         headers: HEADERS,

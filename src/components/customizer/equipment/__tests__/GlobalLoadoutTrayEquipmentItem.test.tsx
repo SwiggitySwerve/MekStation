@@ -48,6 +48,29 @@ function renderItem(
 }
 
 describe('GlobalLoadoutTrayEquipmentItem', () => {
+  it('names every location of an item that fills slots in several', () => {
+    renderItem(
+      createEquipment({
+        name: 'Talons',
+        criticalSlots: 4,
+        isAllocated: true,
+        location: 'Left Leg',
+        otherLocations: ['Right Leg'],
+      }),
+    );
+    expect(screen.getByText(/4 slots/)).toHaveTextContent(
+      '1.0 t · 4 slots · LL RL',
+    );
+    // Long lines wrap: a cut one would lose the name or a location.
+    expect(screen.getByText(/4 slots/)).not.toHaveClass('truncate');
+    expect(screen.getByText('Talons')).not.toHaveClass('truncate');
+    expect(
+      screen.getByRole('button', {
+        name: 'Select Talons in Left Leg, Right Leg',
+      }),
+    ).toBeInTheDocument();
+  });
+
   it('exposes separate keyboard controls for selection and two-step removal', async () => {
     const user = userEvent.setup();
     const item = createEquipment({

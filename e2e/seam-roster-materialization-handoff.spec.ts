@@ -216,7 +216,7 @@ test.describe('Roster Materialization Handoff Trust Anchor', () => {
           // declares them may load.
           campaignResponse = await page.request.get(
             `/api/campaigns/${encodeURIComponent(campaign.campaignId)}`,
-            { headers: { 'X-MekStation-Lifecycle-Rules': '2' } },
+            { headers: { 'X-MekStation-Lifecycle-Rules': '3' } },
           );
           return campaignResponse.status();
         },
