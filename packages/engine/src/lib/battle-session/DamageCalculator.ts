@@ -5,6 +5,8 @@
 
 import type { IUnitGameState } from '@/types/gameplay';
 
+import { lostLocationsByName } from '@/utils/gameplay/torsoLoss';
+
 // =============================================================================
 // Types
 // =============================================================================
@@ -153,7 +155,9 @@ export function assessUnitDamage(
   const overallDamagePercent =
     armorDamagePercent * 0.3 + structureDamagePercent * 0.7;
 
-  const destroyedLocations = unit.destroyedLocations.length;
+  const destroyedLocations = lostLocationsByName(
+    unit.destroyedLocations,
+  ).length;
   const destroyedComponents = unit.destroyedEquipment.length;
 
   const status = determineCombatStatus(unit.destroyed, overallDamagePercent);

@@ -130,4 +130,19 @@ describe('GameplayTopBand mission', () => {
       expect(screen.getByTestId('battle-standing')).toHaveTextContent(standing);
     },
   );
+
+  it('names the turn before the side of reinforcements still to come', () => {
+    const plain = session(false);
+    const waiting = {
+      ...plain,
+      currentState: {
+        ...plain.currentState,
+        reinforcements: { late: { turn: 4, unit: { side: 'opponent' } } },
+      },
+    } as unknown as IGameSession;
+    renderBand(false, waiting, GameSide.Player, 'combat');
+    expect(screen.getByTestId('battle-standing')).toHaveTextContent(
+      'Turn 4: Enemy Reinforcements',
+    );
+  });
 });

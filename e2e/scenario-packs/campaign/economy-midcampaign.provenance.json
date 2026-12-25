@@ -1,33 +1,32 @@
 {
   "genesisSource": "fast-forward:economy-midcampaign",
-  "mintedAt": "2026-12-24T21:05:24.201Z",
-  "baseCommit": "7c1357ee274738e076c5d2b1b6e707b8d6f93459",
+  "mintedAt": "2026-12-25T02:50:20.912Z",
+  "baseCommit": "5fa01b8b65c80f8f5d6a88a54236c1012184e3c1",
   "invariantSummary": {
     "battles": [
       {
         "scenarioId": "scn-fast-forward-fixture-contract-3025-06-13-ff-team-force-1",
         "contractId": "fast-forward-fixture-contract",
-        "winner": "opponent",
-        "endReason": "destruction",
+        "winner": "draw",
+        "endReason": "turn_limit",
         "unitDeltas": [
           {
             "unitId": "opponent-1-awesome-aws-8q",
             "side": "opponent",
-            "destroyed": false,
-            "finalStatus": "intact",
+            "destroyed": true,
+            "finalStatus": "destroyed",
             "armorRemaining": {
               "head": 9,
-              "center_torso": 5,
-              "left_torso": 10,
-              "right_torso": 5
+              "center_torso": 20,
+              "left_torso": 0,
+              "right_torso": 10
             },
             "internalsRemaining": {
               "head": 3,
               "center_torso": 10,
               "left_torso": 5,
               "right_torso": 5,
-              "center_torso_rear": 10,
-              "right_torso_rear": 5
+              "left_torso_rear": 5
             }
           },
           {
@@ -39,17 +38,16 @@
               "head": 9,
               "center_torso": 10,
               "left_torso": 0,
-              "right_torso": 3,
-              "right_torso_rear": 2
+              "right_torso": 0
             },
             "internalsRemaining": {
               "head": 3,
               "center_torso": 10,
               "left_torso": 5,
               "right_torso": 5,
-              "center_torso_rear": 10,
               "right_torso_rear": 5,
-              "left_torso_rear": 5
+              "left_torso_rear": 5,
+              "center_torso_rear": 10
             }
           },
           {
@@ -59,24 +57,26 @@
             "finalStatus": "intact",
             "armorRemaining": {
               "head": 4,
-              "center_torso": 0,
+              "center_torso": 32,
               "left_torso": 12,
-              "right_torso": 22
+              "right_torso": 7,
+              "left_torso_rear": 5,
+              "center_torso_rear": 0
             },
             "internalsRemaining": {
               "head": 3,
-              "center_torso": 28,
+              "center_torso": 19,
               "left_torso": 21,
               "right_torso": 21,
               "left_torso_rear": 21,
-              "center_torso_rear": 28,
+              "center_torso_rear": 19,
               "right_torso_rear": 21
             }
           }
         ]
       }
     ],
-    "balanceDeltaCents": 29960000,
+    "balanceDeltaCents": 44960000,
     "transactions": [
       {
         "type": "expense",
@@ -88,35 +88,35 @@
       },
       {
         "type": "income",
-        "amountCents": 30000000
+        "amountCents": 45000000
       }
     ],
     "xpCounters": [
       {
         "unitId": "ff-roster-unit-1",
-        "xp": 2,
-        "campaignXpEarned": 2,
-        "campaignKills": 0,
+        "xp": 4,
+        "campaignXpEarned": 4,
+        "campaignKills": 1,
         "campaignMissions": 1
       },
       {
         "unitId": "ff-roster-unit-2",
-        "xp": 1,
-        "campaignXpEarned": 1,
+        "xp": 3,
+        "campaignXpEarned": 3,
         "campaignKills": 0,
         "campaignMissions": 0
       },
       {
         "unitId": "ff-roster-unit-3",
-        "xp": 1,
-        "campaignXpEarned": 1,
+        "xp": 3,
+        "campaignXpEarned": 3,
         "campaignKills": 0,
         "campaignMissions": 0
       },
       {
         "unitId": "ff-roster-unit-4",
-        "xp": 1,
-        "campaignXpEarned": 1,
+        "xp": 3,
+        "campaignXpEarned": 3,
         "campaignKills": 0,
         "campaignMissions": 0
       }
@@ -124,7 +124,7 @@
     "contractStatuses": [
       {
         "contractId": "fast-forward-fixture-contract",
-        "status": "Failed"
+        "status": "Partial Success"
       }
     ],
     "repairTickets": []

@@ -243,6 +243,7 @@ function recoveredLinkageFromSession(
 export class InteractiveSession
   implements IGameplaySessionPort, IGameplaySessionIntents
 {
+  /** Commands replace it through `runtimeContext.setSession`, which saves it. */
   private session: IGameSession;
   private gameConfig: IGameConfig;
   private readonly weaponsByUnit: Map<string, readonly IWeapon[]>;
@@ -807,11 +808,13 @@ export class InteractiveSession
   fly = (unitId: string, orders: IAircraftOrders): void => {
     assertActiveUnit(this.session, unitId);
     this.assertActiveForAction();
-    this.session = applyInteractiveSessionFlight(
-      this.session,
-      unitId,
-      orders,
-      this.getGrid(),
+    this.runtimeContext.setSession(
+      applyInteractiveSessionFlight(
+        this.session,
+        unitId,
+        orders,
+        this.getGrid(),
+      ),
     );
     tryFinalizeAndPublishInteractiveSession(this.runtimeContext);
   };
@@ -853,7 +856,7 @@ export class InteractiveSession
     assertActiveUnit(this.session, unitId);
     this.assertActiveForAction();
     if (!mayOrderTurretJamCleared(this.session, unitId)) return;
-    this.session = lockAttack(this.session, unitId, true);
+    this.runtimeContext.setSession(lockAttack(this.session, unitId, true));
     tryFinalizeAndPublishInteractiveSession(this.runtimeContext);
   };
 
@@ -862,7 +865,9 @@ export class InteractiveSession
     assertActiveUnit(this.session, unitId);
     this.assertActiveForAction();
     if (!mayOrderWeaponJamCleared(this.session, unitId, weaponId)) return;
-    this.session = lockAttack(this.session, unitId, false, weaponId);
+    this.runtimeContext.setSession(
+      lockAttack(this.session, unitId, false, weaponId),
+    );
     tryFinalizeAndPublishInteractiveSession(this.runtimeContext);
   };
 
@@ -877,10 +882,12 @@ export class InteractiveSession
       this.changeMovementState(unitId, order);
       return;
     }
-    this.session = giveUnitOrder(this.session, unitId, order, {
-      d6Roller: this.d6Roller ?? (() => this.random.nextInt(6) + 1),
-      grid: this.grid,
-    });
+    this.runtimeContext.setSession(
+      giveUnitOrder(this.session, unitId, order, {
+        d6Roller: this.d6Roller ?? (() => this.random.nextInt(6) + 1),
+        grid: this.grid,
+      }),
+    );
   };
 
   /** Another mode or altitude; throws the reason when the unit may not. */
@@ -905,21 +912,25 @@ export class InteractiveSession
   /** Who the unit links with, before its side first moves (`c3Network/order`). */
   chooseC3Network = (unitId: string, peerId: string | null): void => {
     this.assertActiveForAction();
-    this.session = chooseC3Network(this.session, unitId, peerId);
+    this.runtimeContext.setSession(
+      chooseC3Network(this.session, unitId, peerId),
+    );
   };
 
   /** Takes effect next turn; the unit's activation goes on. */
   switchStealthArmor = (unitId: string, on: boolean): void => {
     assertActiveUnit(this.session, unitId);
     this.assertActiveForAction();
-    this.session = orderStealthArmor(this.session, unitId, on);
+    this.runtimeContext.setSession(orderStealthArmor(this.session, unitId, on));
   };
 
   /** Charge or let go a PPC capacitor, or switch the Blue Shield. */
   switchEquipment = (unitId: string, on: boolean, weaponId?: string): void => {
     assertActiveUnit(this.session, unitId);
     this.assertActiveForAction();
-    this.session = orderEquipmentSwitch(this.session, unitId, on, weaponId);
+    this.runtimeContext.setSession(
+      orderEquipmentSwitch(this.session, unitId, on, weaponId),
+    );
   };
 
   torsoTwist = (unitId: string, secondaryFacing: Facing): void => {

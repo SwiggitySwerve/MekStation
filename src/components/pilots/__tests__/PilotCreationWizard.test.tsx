@@ -210,6 +210,16 @@ describe('PilotCreationWizard - Identity Step', () => {
     const continueButton = screen.getByText('Continue').closest('button');
     expect(continueButton).toBeDisabled();
   });
+
+  it('keeps the step open when a typed name is deleted again', () => {
+    navigateToIdentityStep();
+    const [name] = screen.getAllByRole('textbox');
+    fireEvent.change(name, { target: { value: 'A' } });
+    fireEvent.change(name, { target: { value: '' } });
+
+    expect(name).toHaveValue('');
+    expect(screen.getByText('Continue').closest('button')).toBeDisabled();
+  });
 });
 
 // =============================================================================
