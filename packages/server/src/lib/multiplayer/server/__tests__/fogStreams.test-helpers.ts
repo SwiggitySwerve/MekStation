@@ -6,7 +6,7 @@ import type {
 import type { IGameEvent } from '@/types/gameplay';
 import type { IFogFramePayload } from '@/types/gameplay/FogView';
 import type { TeamLayout } from '@/types/multiplayer/Lobby';
-import type { IServerMessage } from '@/types/multiplayer/Protocol';
+import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
@@ -108,6 +108,17 @@ export async function storeWith(
   return store;
 }
 
+export const MASTER = 'game-master';
+
+/** Hands the match to a host who holds no side and only watches. */
+export async function ledByWatcher(store: InMemoryMatchStore): Promise<void> {
+  const { seats } = await store.getMatchMeta(MATCH);
+  await store.updateMatchMeta(MATCH, {
+    hostPlayerId: MASTER,
+    seats: addSpectatorSeat(seats!, { playerId: MASTER, displayName: MASTER }),
+  });
+}
+
 export async function hostOf(
   store: InMemoryMatchStore,
 ): Promise<ServerMatchHost> {
@@ -137,6 +148,39 @@ export async function join(
     REPLAY_FIDELITY_READER_MAX_VERSION,
   );
   return joining;
+}
+
+/** What `players` are sent when `playerId` gives an order. */
+export async function ordered(
+  store: InMemoryMatchStore,
+  players: readonly string[],
+  intent: IIntent['intent'],
+  playerId = MASTER,
+) {
+  const host = await hostOf(store);
+  const sockets = new Map<string, IRecordedSocket>();
+  for (const id of players) sockets.set(id, await join(host, id));
+  const before = new Map(
+    [...sockets].map(([id, { sent }]) => [id, sent.length]),
+  );
+  const answer = await host.handleIntent(
+    {
+      kind: 'Intent',
+      matchId: MATCH,
+      ts: NOW,
+      playerId,
+      intentId: 'the-order',
+      intent,
+    },
+    playerId,
+    playerId,
+  );
+  /** The messages this player got because of the order. */
+  const news = (id: string): IRecordedSocket => ({
+    ...sockets.get(id)!,
+    sent: sockets.get(id)!.sent.slice(before.get(id)),
+  });
+  return { host, answer, news };
 }
 
 /** Records `event` and publishes it as the running match does. */
