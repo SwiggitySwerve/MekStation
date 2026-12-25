@@ -415,6 +415,22 @@ describe('CoopMissionTacticalPanel', () => {
     );
   });
 
+  it.each([
+    ['shows the end of a battle', 'completed', 'coop-mission-completed'],
+    ['asks only once about a battle', 'active', 'networked-game-surface'],
+  ])('%s the server no longer runs', async (_, status, shown) => {
+    sessionStatus = 'closed';
+    sessionClosedInfo = { code: 'UNKNOWN_MATCH', reason: 'unknown-match' };
+    const p = ports();
+    p.fetchImpl
+      .mockResolvedValueOnce(response(200, { meta: matchMeta() }))
+      .mockResolvedValue(response(200, { meta: matchMeta({ status }) }));
+    renderPanel({ ports: p });
+    await waitFor(() => expect(p.fetchImpl).toHaveBeenCalledTimes(2));
+    expect(await screen.findByTestId(shown)).toBeVisible();
+    expect(p.fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
   it('puts the result on the campaign when the battle ends', async () => {
     sessionMirror = { currentState: { status: GameStatus.Completed } };
     const p = ports();
