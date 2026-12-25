@@ -8,7 +8,6 @@ import type {
 } from '@/types/campaign/UnitCombatState';
 import type { IUnitCombatDelta } from '@/types/combat/CombatOutcome';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
-import type { CarriedCriticalHit } from '@/types/gameplay/CampaignCondition';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import { readDeltaExitReason } from '@/lib/battle-session/outcome/deltaExitReason';
@@ -27,7 +26,6 @@ import {
   UnitFinalStatus,
 } from '@/types/combat/CombatOutcome';
 import { battleResultForSide } from '@/types/gameplay/BattleResult';
-import { MOTIVE_SYSTEM } from '@/types/gameplay/CampaignCondition';
 import {
   getFrontCombatLocation,
   isRearCombatLocation,
@@ -49,6 +47,7 @@ import { transitionMissionStatus } from '../missionStatusMachine';
 import { battleXP } from '../progression/xpAwards';
 import { damagedPartsAfterRefit } from '../refit/refitDamagedParts';
 import { recoverWreck } from '../repair/beyondRepair';
+import { withNewHits, withPartsLostIn } from '../repair/damagedParts';
 import { createDailyRandom } from '../utils/campaignRng';
 
 // Pilot Application
@@ -318,59 +317,6 @@ function finiteLocations(
 }
 
 /**
- * Systems a unit has one of, wherever they are hit. A vehicle's crew
- * positions count as well.
- */
-const WHOLE_UNIT_PARTS: ReadonlySet<string> = new Set([
-  'avionics',
-  'cockpit',
-  'commander',
-  'controlSurfaces',
-  'copilot',
-  'driver',
-  'engine',
-  'fcs',
-  'gyro',
-  'life_support',
-  MOTIVE_SYSTEM,
-  'sensor',
-]);
-
-/** Hits with the same key damage the same part, so one repair covers them. */
-function damagedPart(hit: CarriedCriticalHit): string {
-  if (hit.weaponId) return `weapon ${hit.weaponId}`;
-  if (WHOLE_UNIT_PARTS.has(hit.componentType)) return hit.componentType;
-  return `${hit.location} ${hit.slotIndex} ${hit.componentName}`;
-}
-
-/** The recorded parts plus this battle's hits, one entry for each part. */
-function withNewHits(
-  components: readonly IDestroyedComponent[],
-  hits: readonly CarriedCriticalHit[],
-  matchId: string,
-): IDestroyedComponent[] {
-  const next = [...components];
-  for (const hit of hits) {
-    const part = damagedPart(hit);
-    const index = next.findIndex(
-      ({ hits: taken }) => taken?.[0] && damagedPart(taken[0]) === part,
-    );
-    const held = next[index];
-    if (!held)
-      next.push({
-        location: hit.location,
-        slot: hit.slotIndex,
-        componentType: hit.componentType,
-        name: hit.componentName,
-        destroyedAt: matchId,
-        hits: [hit],
-      });
-    else next[index] = { ...held, hits: [...(held.hits ?? []), hit] };
-  }
-  return next;
-}
-
-/**
  * What is left once this battle's loss comes off the record. The loss is what
  * the unit started the battle with less what it ended with, so damage the
  * battle never knew about, or a repair made while it ran, is kept. A place
@@ -492,10 +438,14 @@ export function applyUnitDelta(
       )
     : delta.ammoRemaining;
 
+  // What was lost before this battle is as the record has it.
+  const newlyLost = lostNow.filter(
+    (place) => !base.destroyedLocations.includes(place),
+  );
   const knockedOut =
     delta.finalStatus === UnitFinalStatus.Destroyed || delta.destroyed;
   const { wreckRecovered } = base;
-  const next: IUnitCombatState = {
+  const merged: IUnitCombatState = {
     unitId: delta.unitId,
     currentArmorPerLocation: lessBattleLoss(
       base.currentArmorPerLocation,
@@ -530,6 +480,7 @@ export function applyUnitDelta(
     ...(wreckRecovered && !lostOnField && { wreckRecovered }),
     ...(lostOnField && { leftOnField: true }),
   };
+  const next = withPartsLostIn(merged, newlyLost, maxState, matchId);
   // A unit that already could not fight and is not a recovered wreck stays so.
   return knockedOut &&
     !lostOnField &&

@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import React from 'react';
 
+import type { IMissionReadinessUnitProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
 import type { ArrivalOf } from '@/lib/campaign/readiness/useMissionArrivals';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type {
@@ -51,7 +52,8 @@ const WORDS: Record<
 /** What the result means for the battle, in a sentence or two. */
 function resultText(
   { result, evaded }: IRolledForce,
-  arrival: ReturnType<ArrivalOf>,
+  /** Undefined when none of its units can still go. */
+  arrival: ReturnType<ArrivalOf> | undefined,
   tired: boolean,
 ): string {
   if (result === 'turnedBack')
@@ -59,16 +61,37 @@ function resultText(
   if (result === 'intercepted')
     return 'It fights a battle of its own today. Fight that one first if you want its units here.';
   const arrives =
-    arrival === 'start'
-      ? 'It starts on the map.'
-      : typeof arrival === 'object'
-        ? `It arrives on turn ${arrival.turn}.`
-        : 'It arrives later.';
+    arrival === undefined
+      ? ''
+      : arrival === 'start'
+        ? 'It starts on the map.'
+        : typeof arrival === 'object'
+          ? `It arrives on turn ${arrival.turn}.`
+          : 'It arrives later.';
   if (!evaded) return arrives;
   return `The enemy caught it, but it got away${
     tired ? ', and its crews are more tired' : ''
-  }. ${arrives}`;
+  }. ${arrives}`.trimEnd();
 }
+
+/** Why each unit of a force that got through can no longer fight. */
+const leftBehind = (
+  { result, unitIds }: IRolledForce,
+  units: readonly IMissionReadinessUnitProjection[],
+): readonly (readonly [string, string])[] =>
+  result === 'turnedBack' || result === 'intercepted'
+    ? []
+    : units.flatMap(({ unit, reasons }) => {
+        const why = reasons.find(({ severity }) => severity === 'blocker');
+        return why && unitIds.includes(unit.unitId)
+          ? [
+              [
+                unit.unitId,
+                `${unit.unitName} stays behind. ${why.message}`,
+              ] as const,
+            ]
+          : [];
+      });
 
 /** Each force of `forces` with its result and what that means. */
 export function RolledForces({
@@ -76,12 +99,14 @@ export function RolledForces({
   battle,
   campaign,
   arrivalOf,
+  units,
   battleHref,
 }: {
   readonly forces: readonly string[];
   readonly battle: IContractBattle | undefined;
   readonly campaign: ICampaign;
   readonly arrivalOf?: ArrivalOf;
+  readonly units: readonly IMissionReadinessUnitProjection[];
   /** The launch page of another battle of the contract. */
   readonly battleHref: (battleId: string) => string;
 }): React.ReactElement {
@@ -90,6 +115,8 @@ export function RolledForces({
       {rolledForces(forces, battle, campaign).map((force) => {
         const { id, name, result, unitIds } = force;
         const { icon, words } = WORDS[result];
+        const behind = new Map(leftBehind(force, units));
+        const comes = unitIds.find((unitId) => !behind.has(unitId));
         return (
           <li key={id} className="flex items-start gap-2 text-sm">
             <AppIcon
@@ -105,10 +132,15 @@ export function RolledForces({
               <p className="text-text-theme-secondary">
                 {resultText(
                   force,
-                  arrivalOf?.(unitIds[0]) ?? 'later',
+                  comes ? (arrivalOf?.(comes) ?? 'later') : undefined,
                   fatigueOptions(campaign).useFatigue,
                 )}
               </p>
+              {Array.from(behind, ([unitId, why]) => (
+                <p key={unitId} className="text-text-theme-secondary">
+                  {why}
+                </p>
+              ))}
               {result === 'intercepted' && battle && (
                 <Link
                   prefetch={false}
@@ -131,6 +163,7 @@ export function ReinforcementResults({
   battle,
   campaign,
   arrivalOf,
+  units,
   canLaunch,
   battleHref,
   onClose,
@@ -141,6 +174,7 @@ export function ReinforcementResults({
   readonly battle: IContractBattle | undefined;
   readonly campaign: ICampaign;
   readonly arrivalOf?: ArrivalOf;
+  readonly units: readonly IMissionReadinessUnitProjection[];
   /** Whether the units that are left can still go. */
   readonly canLaunch: boolean;
   /** The launch page of another battle of the contract. */
@@ -180,6 +214,7 @@ export function ReinforcementResults({
         battle={battle}
         campaign={campaign}
         arrivalOf={arrivalOf}
+        units={units}
         battleHref={battleHref}
       />
     </Dialog>

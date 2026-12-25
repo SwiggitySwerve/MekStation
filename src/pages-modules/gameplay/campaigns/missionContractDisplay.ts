@@ -158,7 +158,7 @@ export function battleFacts(
     },
     {
       label: 'Fight By',
-      value: formatCampaignDate(new Date(`${battle.dueOn}T00:00:00.000Z`)),
+      value: formatCampaignDate(battle.dueOn),
     },
   ];
 }
@@ -211,7 +211,7 @@ export function contractProgress(
           {
             label: 'Next Payment',
             value: next
-              ? `${Money.fromCents(next.amountCents).format()} on ${formatCampaignDate(new Date(next.dueOn))}`
+              ? `${Money.fromCents(next.amountCents).format()} on ${formatCampaignDate(next.dueOn)}`
               : 'The rest, when the contract ends',
           },
         ]),

@@ -194,7 +194,6 @@ export function reinforcementTerms(
   const contract = missionId ? campaign.missions.get(missionId) : undefined;
   const force = battle && forceAtBattle(campaign, battle);
   if (
-    !campaign.options.reinforcementsArriveLater ||
     !contract ||
     !isContract(contract) ||
     !battle ||
@@ -203,7 +202,9 @@ export function reinforcementTerms(
   )
     return undefined;
   const { interceptedFrom } = battle;
+  // Only the force that was caught fights here, also after the option is off.
   if (interceptedFrom) return interceptionTerms(interceptedFrom.unitIds);
+  if (!campaign.options.reinforcementsArriveLater) return undefined;
   const { moraleLevel = AtBMoraleLevel.STALEMATE } = contract;
   const roadOf = (group: string): IRoadTerms => {
     const from = campaign.forces.get(group);

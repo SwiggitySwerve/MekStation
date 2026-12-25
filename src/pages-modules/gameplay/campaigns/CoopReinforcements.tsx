@@ -1,5 +1,6 @@
 /** The forces that come to a co-op battle from elsewhere, for all players. */
 import type { IReinforcementTerms } from '@/lib/campaign/encounter/missionArrivals';
+import type { IMissionReadinessUnitProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
 import type { ArrivalOf } from '@/lib/campaign/readiness/useMissionArrivals';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContractBattle } from '@/types/campaign/ContractBattle';
@@ -28,6 +29,7 @@ export function CoopReinforcements({
   battle,
   campaign,
   arrivalOf,
+  units,
   battleHref,
 }: {
   readonly deployments: readonly IDeployment[];
@@ -35,6 +37,7 @@ export function CoopReinforcements({
   readonly battle: IContractBattle;
   readonly campaign: ICampaign;
   readonly arrivalOf?: ArrivalOf;
+  readonly units: readonly IMissionReadinessUnitProjection[];
   readonly battleHref: (battleId: string) => string;
 }): React.ReactElement | null {
   const rolled = Object.keys(battle.reinforcements ?? {});
@@ -64,6 +67,7 @@ export function CoopReinforcements({
           battle={battle}
           campaign={campaign}
           arrivalOf={arrivalOf}
+          units={units}
           battleHref={battleHref}
         />
       )}

@@ -56,7 +56,9 @@ CampaignNewDayManager.java:2230-2258).
   battle can be fought on the seven days after it is offered. Declining it or letting it pass is a
   refused engagement if it is a turning point: -2, like a defeat, and it counts
   towards enemy morale. A
-  result that arrives later still replaces the refusal. A contract that ends
+  result that arrives later still replaces the refusal, for a battle let pass
+  while it was played. After the player declined it, only a hosted co-op result
+  does (`wasDecidedOtherwise`). A contract that ends
   without any battle fought is a partial success at best. MekHQ would call it a
   success; full pay for no fighting is what the option is there to end.
 - **The enemy** is sized at launch: the saved percentage of the units that
@@ -68,7 +70,8 @@ CampaignNewDayManager.java:2230-2258).
   the whole lance always counts. It also asks a support point for every force
   sent, more for a better roll; there are none here, so reinforcements cost
   nothing. The enemy (`selectBattleOpponents`) comes from its faction's table
-  where there is one, at the contract's equipment rating. The percentage is the difficulty option times 85 to 120%, plus 5 points
+  where there is one, at the contract's equipment rating. The percentage is the
+  difficulty option times 85 to 120%, plus 5 points
   for each level of enemy morale (our own rule). The enemy may have half as many
   units again as the player, and at least two more (`largestEnemy`, our own
   rule; MekHQ adds lances until the strength is met). A co-op mission with more

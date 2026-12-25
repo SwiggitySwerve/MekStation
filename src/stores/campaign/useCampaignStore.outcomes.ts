@@ -1,6 +1,7 @@
 import type { IDayEvent } from '@/lib/campaign/dayPipeline';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
+import { wasDecidedOtherwise } from '@/lib/campaign/contracts/contractBattles';
 import { loadPilotVaultFor } from '@/lib/campaign/processors/pilotVaultReadiness';
 import { applyPostBattle } from '@/lib/campaign/processors/postBattleProcessor';
 import { isStorageFull, writeIfRoom } from '@/stores/utils/clientSafeStorage';
@@ -20,7 +21,10 @@ import { emitBattleActivityEntries } from './campaignDayActivity';
 import { campaignDayStores } from './campaignDayStores';
 import { syncCampaignPilotRecords } from './campaignPilotRecords';
 import { isResultOnServer, sendResultToServer } from './campaignResultKeeping';
-import { lacksStoredResult } from './campaignStorageFull';
+import {
+  lacksStoredResult,
+  toastResultNotCounted,
+} from './campaignStorageFull';
 import { isPromiseLike } from './maybePromise';
 import { announceAwardGrants } from './useAwardNoticeStore';
 import { emitPendingOutcomeAddedEvent } from './useCampaignStore.persistence';
@@ -85,6 +89,8 @@ function keepOnServer(
  * throws, so the battle keeps its result and offers it again; it is taken once
  * the browser has stored it or the server has confirmed it. The other players
  * of a co-op campaign get the battle's salvage with the save that counts it.
+ * A contract battle counts once: finished in an old tab after it was settled or
+ * declined, its result is dropped and the player told.
  */
 export function enqueueCampaignOutcome(
   get: GetCampaignStore,
@@ -104,6 +110,11 @@ export function enqueueCampaignOutcome(
     return;
   }
   if (isOutcomeApplied(get(), campaign, outcome.matchId)) return;
+  const mission = campaign?.missions.get(outcome.contractId ?? '');
+  if (wasDecidedOtherwise(mission, outcome, pendingBattleOutcomes)) {
+    toastResultNotCounted();
+    return;
+  }
   let refused: unknown;
   try {
     queueOutcome(get, set, outcome);

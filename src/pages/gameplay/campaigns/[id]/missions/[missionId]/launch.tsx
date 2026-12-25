@@ -429,6 +429,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
       battle={battle}
       campaign={loadedCampaign}
       arrivalOf={arrivalOf}
+      units={readinessProjection.units}
       canLaunch={matchId ? readiness.canLaunch : readinessProjection.canLaunch}
       battleHref={battleHref}
       onClose={() => setRolled((last) => last && { ...last, forces: [] })}
@@ -577,6 +578,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
           battle={battle}
           campaign={loadedCampaign}
           arrivalOf={arrivalOf}
+          units={readinessProjection.units}
           battleHref={battleHref}
         />
       )}
