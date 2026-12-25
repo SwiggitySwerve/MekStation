@@ -8,6 +8,7 @@ import {
   expect,
   test,
   type APIRequestContext,
+  type Browser,
   type Page,
   type TestInfo,
 } from '@playwright/test';
@@ -248,17 +249,19 @@ test('each player commands their own unit and the host can take over', async ({
   }
 });
 
-test('the host corrects a shot and a kick at a tank, and the guest still has both after a reload', async ({
-  browser,
-  request,
-}, info) => {
-  test.setTimeout(180_000);
-  const ids: string[] = [];
+/** One laser and one kick at a tank, or nothing when they end the battle. */
+async function tankDuel(
+  browser: Browser,
+  request: APIRequestContext,
+  ids: string[],
+) {
   const [dana, cal] = await Promise.all(
     [0, 1].map(() => openContextPage(browser)),
   );
   const socket = tapErrorFrames(dana);
   await socket.install();
+  const ended = () =>
+    socket.received.some((frame) => frame.includes('game_ended'));
   try {
     let room = '';
     for (const [page, name, slotId] of [
@@ -322,8 +325,31 @@ test('the host corrects a shot and a kick at a tank, and the guest still has bot
       limb: 'leftLeg',
     });
     await completePhase(dana, cal);
-    expect(socket.frames).toEqual([]);
+    if (!ended()) {
+      expect(socket.frames).toEqual([]);
+      return { dana, cal, socket };
+    }
+  } catch (error) {
+    if (!ended()) throw error;
+  }
+  await Promise.all([dana, cal].map((page) => page.context().close()));
+  return undefined;
+}
 
+test('the host corrects a shot and a kick at a tank, and the guest still has both after a reload', async ({
+  browser,
+  request,
+}, info) => {
+  test.setTimeout(240_000);
+  const ids: string[] = [];
+  // The dice can kill the tank's crew, which ends the battle before the kick.
+  // Then the two start another match.
+  let match: Awaited<ReturnType<typeof tankDuel>>;
+  try {
+    for (let tries = 0; !match && tries < 3; tries++)
+      match = await tankDuel(browser, request, ids);
+    if (!match) throw new Error('The tank was lost in three matches running.');
+    const { dana, cal, socket } = match;
     const tank = async () => {
       await cal.getByTestId('unit-token-cal-tank').click();
       await expect(battlePanel(cal)).toBeVisible();
@@ -386,7 +412,10 @@ test('the host corrects a shot and a kick at a tank, and the guest still has bot
     await picture(cal, info, 'guest-reloaded');
     expect(socket.frames).toEqual([]);
   } finally {
-    await Promise.all([dana, cal].map((page) => page.context().close()));
+    if (match)
+      await Promise.all(
+        [match.dana, match.cal].map((page) => page.context().close()),
+      );
     await deleteIdentities(request, ids);
   }
 });
