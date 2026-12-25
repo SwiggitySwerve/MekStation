@@ -1,4 +1,6 @@
 {
+  "packages/engine/src/engine/__tests__/battleMission.scenario.test.ts": 7000,
+  "packages/engine/src/engine/__tests__/thinAir.scenario.test.ts": 1200,
   "packages/engine/src/lib/battle-session/fogView/__tests__/fold.test.ts": 3500,
   "packages/engine/src/lib/battle-session/fogView/__tests__/stateView.test.ts": 1000,
   "src/components/gameplay/HexMapDisplay/__tests__/HexMapDisplay.stack.test.tsx": 2200,
@@ -1415,6 +1417,7 @@
   "packages/server/src/lib/campaign/battle/__tests__/soloEncounterProtection.test.ts": 1170,
   "packages/server/src/lib/campaign/battle/__tests__/soloFieldCare.test.ts": 9200,
   "packages/server/src/lib/campaign/battle/__tests__/soloSmallUnits.test.ts": 7000,
+  "packages/server/src/lib/campaign/battle/__tests__/soloMission.test.ts": 5000,
   "packages/server/src/lib/campaign/battle/__tests__/soloOperationCancel.test.ts": 3170,
   "packages/server/src/lib/campaign/battle/__tests__/soloOperationReads.test.ts": 2750,
   "packages/server/src/lib/campaign/battle/__tests__/soloOperations.test.ts": 4240,

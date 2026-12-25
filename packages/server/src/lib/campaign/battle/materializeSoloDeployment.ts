@@ -5,6 +5,7 @@
  * transaction, so a refusal here or in its final preview leaves no rows.
  */
 import type { ISoloCampaignAccess } from '@/types/campaign/SoloCampaign';
+import type { EncounterMission } from '@/types/scenario/BattleMission';
 
 import { DEFAULT_PILOT_SKILLS } from '@/constants/PilotConstants';
 import { authoritativeStateFromSerializedCampaign } from '@/lib/campaign/authority/campaignSourceGenesis';
@@ -53,6 +54,7 @@ export interface ISoloDeploymentRequest {
   readonly turnLimit: number;
   readonly opponentRef?: string;
   readonly minefields?: IMinefieldSetting;
+  readonly mission?: EncounterMission;
 }
 
 function created(result: { success: boolean; id?: string; error?: string }) {
@@ -201,7 +203,9 @@ export function materializeSoloDeployment(
       minefields: input.minefields,
     },
     victoryConditions: [
-      { type: VictoryConditionType.DestroyAll },
+      input.mission
+        ? { type: VictoryConditionType.Mission, mission: input.mission }
+        : { type: VictoryConditionType.DestroyAll },
       { type: VictoryConditionType.TurnLimit, turnLimit: input.turnLimit },
     ],
   });

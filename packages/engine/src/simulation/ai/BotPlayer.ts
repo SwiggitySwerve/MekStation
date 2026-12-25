@@ -7,6 +7,7 @@ import type {
 import type { IMovementCostContext } from '@/utils/gameplay/movement/costContext';
 
 import { GameEventType, GamePhase, MovementType } from '@/types/gameplay';
+import { missionExitEdge } from '@/utils/gameplay/objectives/battleMission';
 import { chooseBestPhysicalAttack } from '@/utils/gameplay/physicalAttacks';
 
 import type { IAILanceContext } from './AILancePlanner';
@@ -26,6 +27,7 @@ import type { IBotBehavior, IAIUnitState, IMove, IWeapon } from './types';
 import { SeededRandom } from '../core/SeededRandom';
 import { chooseAim } from './AIAimedShot';
 import { chooseCalledShots } from './AICalledShot';
+import { goalDistance } from './AIMissionGoal';
 import { sprintWhenItCostsNothing } from './AISprint';
 import { tagShotAt } from './AITagMarks';
 import {
@@ -175,11 +177,9 @@ export class BotPlayer implements IAIPlayer {
       return null;
     }
 
-    const edge = resolveEdge(
-      this.behavior,
-      unit.position,
-      session.config.mapRadius,
-    );
+    const edge =
+      missionExitEdge(session.currentState, unit.unitId) ??
+      resolveEdge(this.behavior, unit.position, session.config.mapRadius);
     if (!edge) return null;
 
     const reason = hasVitalCrit ? 'vital_crit' : 'structural_threshold';
@@ -367,6 +367,16 @@ export class BotPlayer implements IAIPlayer {
       ctx,
     );
     if (!selectedMove) {
+      return null;
+    }
+    // Where the mission wants it already, and every way leads further off.
+    const { missionGoal } = unit;
+    if (
+      missionGoal &&
+      !unit.isRetreating &&
+      goalDistance(missionGoal, unit.position) <
+        goalDistance(missionGoal, selectedMove.destination)
+    ) {
       return null;
     }
 

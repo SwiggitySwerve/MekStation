@@ -4,6 +4,10 @@
  */
 
 import type { ActuatorType } from '@/types/construction/MechConfigurationSystem';
+import type {
+  IBattleMission,
+  MissionSide,
+} from '@/types/scenario/BattleMission';
 import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 import type { IAerospaceCombatState } from '@/utils/gameplay/aerospace/state';
 import type {
@@ -33,6 +37,7 @@ import type {
 } from './GameSessionAttackEvents';
 import type {
   GamePhase,
+  DuelSide,
   GameSide,
   GameStatus,
   LockState,
@@ -805,7 +810,7 @@ export interface IUnitGameState {
   readonly coreLegDamage?: true;
   /** The battle's gravity, unless it is 1 G. */
   readonly gravity?: number;
-  /** The battle's air and temperature, unless both are ordinary. */
+  /** The battle's air, wind and temperature, unless all are ordinary. */
   readonly airConditions?: Partial<IEnvironmentalConditions>;
   /** The gun Sandblaster was taken for; a pilot may be a specialist in another. */
   readonly designatedClusterWeaponType?: string;
@@ -1075,6 +1080,32 @@ export interface IGameState {
    * `objectives/retreatVictory.ts`.
    */
   readonly retreatVictory?: true;
+  /**
+   * Set when the opening records the custom objective. Owner:
+   * `objectives/customVictory.ts`.
+   */
+  readonly customVictory?: { readonly description?: string };
+  /** The custom objective result one side claims, until the other answers. */
+  readonly victoryProposal?: {
+    readonly by: DuelSide;
+    readonly winner: DuelSide | 'draw';
+  };
+  /**
+   * What the battle is fought over, from the opening. Absent: the enemy force.
+   * Owner: `objectives/battleMission.ts`.
+   */
+  readonly mission?: IBattleMission & {
+    readonly crippledAtStart: readonly string[];
+  };
+  /**
+   * Units still on their way, as they will arrive, and the turn they are due.
+   * Absent when none is. Owner: `utils/gameplay/reinforcements.ts`.
+   */
+  readonly reinforcements?: Readonly<
+    Record<string, { readonly turn: number; readonly unit: IUnitGameState }>
+  >;
+  /** Victory points so far, in a battle for control points. */
+  readonly victoryPoints?: Readonly<Record<MissionSide, number>>;
   /** Only in a fogged battle's view on a player's device. */
   readonly fogView?: IFogViewState;
   /** Game ID */

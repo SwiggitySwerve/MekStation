@@ -81,6 +81,8 @@ import type {
   IObjectiveCapturedPayload,
   IObjectiveLostPayload,
   IObjectiveProgressPayload,
+  IVictoryPointsScoredPayload,
+  IVictoryProposalChangedPayload,
 } from './GameSessionObjectiveEvents';
 import type { IRepresentedMinefieldState } from './GameSessionStateTypes';
 import type { Facing } from './HexGridInterfaces';
@@ -305,6 +307,14 @@ export interface ILocationDestroyedPayload {
   readonly blownOff?: true;
 }
 
+/** A hull breach. The roll is absent when bare armor or a lost arm settled it. */
+export interface ILocationBreachedPayload {
+  readonly unitId: string;
+  readonly location: string;
+  readonly roll?: number;
+  readonly target?: number;
+}
+
 /**
  * Per `integrate-damage-pipeline`: damage has transferred from a
  * destroyed `fromLocation` to its canonical `toLocation`. Multiple
@@ -402,6 +412,14 @@ export interface IRetreatTriggeredPayload {
 export interface IUnitRetreatedPayload {
   readonly unitId: string;
   readonly retreatEdge: 'north' | 'south' | 'east' | 'west';
+  readonly turn: number;
+}
+
+/** `UnitArrived` payload: a reinforcement stands on its side's edge. */
+export interface IUnitArrivedPayload {
+  readonly unitId: string;
+  readonly position: IHexCoordinate;
+  readonly facing: Facing;
   readonly turn: number;
 }
 
@@ -911,11 +929,13 @@ export type GameEventPayload =
   | IArtilleryFiredPayload
   | IAttackInvalidPayload
   | ILocationDestroyedPayload
+  | ILocationBreachedPayload
   | ITransferDamagePayload
   | IComponentDestroyedPayload
   | ICriticalHitPayload
   | IRetreatTriggeredPayload
   | IUnitRetreatedPayload
+  | IUnitArrivedPayload
   | IUnitEjectedPayload
   | INeuralInterfaceStateChangedPayload
   | IMotiveDamagedPayload
@@ -937,6 +957,8 @@ export type GameEventPayload =
   | IObjectiveCapturedPayload
   | IObjectiveLostPayload
   | IObjectiveProgressPayload
+  | IVictoryPointsScoredPayload
+  | IVictoryProposalChangedPayload
   | IMoraleShiftedPayload
   | IWithdrawalDeclaredPayload
   | IForcedWithdrawalTriggeredPayload

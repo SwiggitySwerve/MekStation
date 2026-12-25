@@ -16,14 +16,14 @@
  *
  * Each function is pure with respect to the session: it returns the
  * next `IGameSession`. They reuse the existing `appendEvent` +
- * `RetreatAI.hasReachedEdge` machinery — no parallel retreat code path
+ * `hasReachedEdge` machinery — no parallel retreat code path
  * (design D6).
  */
 
 import type { GameSide, IGameSession, IUnitGameState } from '@/types/gameplay';
 import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
-import { hasReachedEdge, resolveEdge } from '@/simulation/ai/RetreatAI';
+import { resolveEdge } from '@/simulation/ai/RetreatAI';
 import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
 import {
   createForcedWithdrawalTriggeredEvent,
@@ -31,8 +31,10 @@ import {
   createWithdrawalDeclaredEvent,
 } from '@/utils/gameplay/gameEvents';
 import { appendEvent } from '@/utils/gameplay/gameSession';
+import { hasReachedEdge } from '@/utils/gameplay/mapEdge';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 
+import { missionExitEdge } from '../objectives/battleMission';
 import {
   collectForcedWithdrawals,
   forcedWithdrawalApplies,
@@ -211,6 +213,41 @@ function nearestEdge(session: ICombatLog, unit: IUnitGameState) {
 }
 
 /**
+ * A unit that a mission sends over an edge leaves when its move ends there.
+ * One that is withdrawing goes by its own edge instead.
+ */
+export function applyMissionExits<Log extends ICombatLog>(session: Log): Log {
+  let updated = session;
+  for (const unitId of session.currentState.mission?.exit?.unitIds ?? []) {
+    const unit = updated.currentState.units[unitId];
+    const edge = missionExitEdge(updated.currentState, unitId);
+    if (
+      !unit ||
+      !edge ||
+      !getUnitOperability(unit).onField ||
+      unit.isWithdrawing ||
+      unit.isRetreating ||
+      !hasReachedEdge(unit.position, edge, updated.config.mapRadius)
+    )
+      continue;
+    const { turn, phase } = updated.currentState;
+    updated = appendEvent(
+      updated,
+      createWithdrawalDeclaredEvent(
+        updated.id,
+        updated.events.length,
+        turn,
+        phase,
+        unitId,
+        edge,
+        'player',
+      ),
+    );
+  }
+  return applyWithdrawalEdgeExits(updated);
+}
+
+/**
  * Per `add-combat-morale-and-withdrawal`: run the in-battle morale pass
  * and the withdrawal-processing chain at the end of a phase. Order
  * matters:
@@ -234,7 +271,10 @@ export function runMoraleAndWithdrawalPass<Log extends ICombatLog>(
   let next = applyMoralePass(session);
   next = applyForcedWithdrawalCheck(next, (unitId) => {
     const unit = next.currentState.units[unitId];
-    return unit ? nearestEdge(next, unit) : null;
+    if (!unit) return null;
+    return (
+      missionExitEdge(next.currentState, unitId) ?? nearestEdge(next, unit)
+    );
   });
   next = applyWithdrawalEdgeExits(next);
   return next;

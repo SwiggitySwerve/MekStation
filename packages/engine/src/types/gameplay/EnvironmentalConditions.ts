@@ -19,7 +19,12 @@ export type FogCondition = 'none' | 'light_fog' | 'heavy_fog';
 
 export type WindCondition = 'none' | 'moderate' | 'strong';
 
-export type AtmosphereCondition = 'standard' | 'thin' | 'trace' | 'vacuum';
+export type AtmosphereCondition =
+  | 'standard'
+  | 'high'
+  | 'thin'
+  | 'trace'
+  | 'vacuum';
 
 export type TemperatureCondition = 'extreme_cold' | 'normal' | 'extreme_heat';
 

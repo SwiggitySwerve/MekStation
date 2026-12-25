@@ -30,6 +30,7 @@ import type { IAIUnitState, IMove } from './types';
 
 import { adviseDestination as adviseEcmDestination } from './AIElectronicWarfareAdvisor';
 import { plannedLineOfSight } from './AILineOfSight';
+import { missionGoalScore } from './AIMissionGoal';
 import { adviseDestination as adviseVisionDestination } from './AIVisionAdvisor';
 import {
   attackerArcContextFromAIUnit,
@@ -200,6 +201,7 @@ export function scoreDestination(move: IMove, ctx: IScoreMoveContext): number {
   score += terrainAwareScore(move, ctx);
   score += cohesionScore(move, ctx);
   score += objectiveScore(move, ctx);
+  score += missionGoalScore(attacker.missionGoal, move.destination);
   score += advancedScore(move, ctx);
 
   return score;

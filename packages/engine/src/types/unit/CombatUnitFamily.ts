@@ -96,17 +96,35 @@ export function assertFamilyInCampaign(
 }
 
 /**
+ * Refuses a unit that would die where the air is too thin to breathe (MegaMek
+ * 48fcb2f64 PlanetaryConditions.java:623); `reason` says why it would.
+ */
+export function assertSurvivesVacuum(
+  name: string,
+  reason: string | undefined,
+  atmosphere?: string,
+): void {
+  if (!reason || (atmosphere !== 'trace' && atmosphere !== 'vacuum')) return;
+  throw new UnsupportedBattleUnitError(
+    `${name} cannot fight in vacuum or trace air: ${reason}. Choose another unit, or thicker air.`,
+  );
+}
+
+/**
  * Refuses an infantry platoon in a battle of extreme heat or cold: MegaMek
- * dooms conventional infantry there without protective kits, which platoons
- * here do not have (48fcb2f64 PlanetaryConditions.java:642,
- * ConvInfantry.java:1209-1215).
+ * dooms conventional infantry there unless its kit or sealed hull withstands
+ * that temperature (48fcb2f64 PlanetaryConditions.java:642,
+ * ConvInfantry.java:1209-1227).
  */
 export function assertPlatoonCanFight(
   name: string,
   temperature?: string,
+  protection?: 'heat' | 'cold' | 'both',
 ): void {
   if (temperature === undefined || temperature === 'normal') return;
+  const needed = temperature === 'extreme_heat' ? 'heat' : 'cold';
+  if (protection === 'both' || protection === needed) return;
   throw new UnsupportedBattleUnitError(
-    `${name} is an infantry platoon, which cannot fight in extreme heat or cold. Choose another unit, or a normal temperature.`,
+    `${name} is an infantry platoon without protective gear, so it cannot fight in extreme heat or cold. Choose another unit, or a normal temperature.`,
   );
 }

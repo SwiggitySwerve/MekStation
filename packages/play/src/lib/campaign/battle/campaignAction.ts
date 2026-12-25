@@ -9,6 +9,7 @@ import {
   GamePhase,
   GameStatus,
   isMovementStateOrder,
+  type GameSide,
   type IGameSession,
 } from '@/types/gameplay';
 import { MovementType } from '@/types/gameplay/HexGridInterfaces';
@@ -23,6 +24,7 @@ import {
   ClearTurretJamIntentSchema,
   ClearWeaponJamIntentSchema,
   ConcedeIntentSchema,
+  DeclareResultIntentSchema,
   MoveIntentSchema,
   PassIntentSchema,
   PhysicalIntentSchema,
@@ -40,6 +42,10 @@ import {
   GameplayActionRefused as CampaignActionRefused,
 } from '@/utils/gameplay/gameSessionActivation';
 import { mayOrderMovementEnhancement } from '@/utils/gameplay/movement/movementBoosterState';
+import {
+  customResultRefusal,
+  type VictoryWinner,
+} from '@/utils/gameplay/objectives/customVictory';
 import { phaseOfMeleeOrder } from '@/utils/gameplay/physicalTiming';
 import { spotRefusal } from '@/utils/gameplay/spotRefusal';
 import {
@@ -65,6 +71,7 @@ export const campaignActionSchema = z.discriminatedUnion('kind', [
   RequestSpotIntentSchema.strict(),
   AdvancePhaseIntentSchema.strict(),
   ConcedeIntentSchema.strict(),
+  DeclareResultIntentSchema.strict(),
   PassIntentSchema.strict(),
   ClearTurretJamIntentSchema.strict(),
   ClearWeaponJamIntentSchema.strict(),
@@ -107,6 +114,15 @@ export function parseCampaignAction(
   const action = parsed.data;
   const active = campaignActivation(session);
   if (action.kind === 'Concede') return action;
+  if (action.kind === 'DeclareResult') {
+    const refusal = customResultRefusal(
+      session.currentState,
+      action.side as GameSide | undefined,
+      action.winner as VictoryWinner | null,
+    );
+    if (refusal) throw new CampaignActionRefused(refusal);
+    return action;
+  }
   // Not part of an activation: any of the side's units may be chosen.
   if (action.kind === 'ChooseC3Network') {
     if (chooseC3Network(session, action.unitId, action.peerId) === session)

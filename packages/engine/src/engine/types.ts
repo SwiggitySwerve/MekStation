@@ -17,6 +17,7 @@ import type {
   IHexGrid,
   IMovementCapability,
 } from '@/types/gameplay/HexGridInterfaces';
+import type { IBattleMissionSetting } from '@/types/scenario/BattleMission';
 import type { UnitFamily } from '@/types/unit/UnitIndex';
 import type { IMinefieldSetting } from '@/utils/gameplay/minefields/minefieldSetting';
 
@@ -60,6 +61,8 @@ export interface IGameEngineConfig {
   readonly minefields?: IGameCreatedPayload['minefields'];
   /** Fields to lay from the seed, when `minefields` names none. */
   readonly minefieldSetting?: IMinefieldSetting | null;
+  /** What to fight over; absent means the enemy force alone. */
+  readonly mission?: IBattleMissionSetting | null;
   /** When present, stamp the match conditions into GameCreated for replay. */
   readonly environmentalConditions?: IGameConfig['environmentalConditions'];
 }
@@ -88,6 +91,8 @@ export interface IAdaptedUnit extends IUnitGameState {
   readonly vehiclePods?: readonly IVehiclePod[];
   readonly infantryInit?: IGameUnit['infantryInit'];
   readonly protoMechInit?: IGameUnit['protoMechInit'];
+  /** Why this unit would die in vacuum or trace air; absent when it lives. */
+  readonly vacuumDoom?: string;
   readonly battleArmorInit?: IGameUnit['battleArmorInit'];
   readonly bv?: number;
   /** Actual mounted bins, including an authoritative empty construction. */

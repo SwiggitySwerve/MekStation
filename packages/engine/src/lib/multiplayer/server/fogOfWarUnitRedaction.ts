@@ -22,6 +22,7 @@ const UNIT_FIELDS = {
   pilotRef: 'public',
   gunnery: 'public',
   piloting: 'public',
+  arrivesOnTurn: 'public',
   pilotSpas: 'public',
   abilities: 'owner',
   unitType: 'public',

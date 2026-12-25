@@ -13,6 +13,7 @@ import type {
   ICriticalHitResolvedPayload,
   IHeatEffectAppliedPayload,
   IHeatPayload,
+  ILocationBreachedPayload,
   ILocationDestroyedPayload,
   IMotiveDamagedPayload,
   IMotivePenaltyAppliedPayload,
@@ -29,6 +30,7 @@ import type {
   ITransferDamagePayload,
   ITrooperKilledPayload,
   ITurretLockedPayload,
+  IUnitArrivedPayload,
   IUnitDestroyedPayload,
   IUnitEjectedPayload,
   IUnitFellPayload,
@@ -95,6 +97,12 @@ export const UNIT_RULES = {
       killerUnitId: { killer: 'contact' },
     } satisfies Record<keyof IUnitDestroyedPayload, Field>,
   ),
+  [GameEventType.UnitArrived]: unitRule({
+    unitId: 'contact',
+    position: 'contact',
+    facing: 'contact',
+    turn: 'contact',
+  } satisfies Record<keyof IUnitArrivedPayload, Field>),
   [GameEventType.UnitEjected]: unitRule({
     unitId: 'contact',
     turn: 'contact',
@@ -288,6 +296,15 @@ export const UNIT_RULES = {
       rolls: COMMAND_DICE,
     } satisfies Record<keyof ICriticalHitResolvedPayload, Field>,
     'exact',
+  ),
+  [GameEventType.LocationBreached]: unitRule(
+    {
+      unitId: 'contact',
+      location: 'identified',
+      roll: 'exact',
+      target: 'exact',
+    } satisfies Record<keyof ILocationBreachedPayload, Field>,
+    'identified',
   ),
   [GameEventType.LocationDestroyed]: unitRule(
     {

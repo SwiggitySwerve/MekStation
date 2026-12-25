@@ -59,6 +59,16 @@ describe('CreateMatchForm', () => {
     expect(onChange).toHaveBeenLastCalledWith({ minefields: 'few' });
   });
 
+  it('lets the host choose battle conditions', () => {
+    const { onChange } = renderForm();
+    fireEvent.change(screen.getByLabelText('Temperature'), {
+      target: { value: 'extreme_cold' },
+    });
+    expect(onChange).toHaveBeenLastCalledWith({
+      conditions: { temperature: 'extreme_cold' },
+    });
+  });
+
   it('offers how much a side may learn of the enemy', () => {
     const { onChange } = renderForm();
     const select = screen.getByLabelText('Hidden Information');
@@ -83,6 +93,15 @@ describe('CreateMatchForm', () => {
     expect(select).toBeDisabled();
     expect(select).toHaveValue('');
     expect(screen.getByText(/Not available in a free-for-all/)).toBeVisible();
+  });
+
+  it('has no objective in a free-for-all, and says so', () => {
+    renderForm({ layout: 'ffa-3', objective: 'custom' });
+    const select = screen.getByLabelText('Objective');
+    expect(select).toBeDisabled();
+    expect(select).toHaveValue('');
+    expect(screen.queryByLabelText('Objective Description')).toBeNull();
+    expect(screen.getByText(/the last one with a unit/)).toBeVisible();
   });
 
   it('has the same fields for every team size', () => {

@@ -125,6 +125,7 @@ import {
   useCrewCommand,
 } from './NetworkedGameSurface.unitControl';
 import { MenuOutlet } from './NetworkedMenuOutlet';
+import { networkedResultControls } from './NetworkedResultControls';
 import {
   quietBattleStatus,
   TacticalLifecycleStateBanner,
@@ -630,6 +631,16 @@ export function NetworkedGameSurface({
       unitName={(unitId) => unitNames.get(unitId)?.full ?? 'a unit'}
     />
   );
+  const results = networkedResultControls({
+    session: mirrorSession,
+    playerId,
+    side: spectator ? null : localSide,
+    seats,
+    mission: !!unitOwners,
+    enabled: !paused && !crew.offline,
+    concedeRefusal: crew.concedeRefusal,
+    onSend: onSendGameIntent,
+  });
   const orders = (menuHost?: HTMLElement | null, detailsOnly = false) => (
     <>
       {spectator ? (
@@ -646,6 +657,7 @@ export function NetworkedGameSurface({
                   )
                 }
               />
+              {results.ruling}
             </MenuOutlet>
           )}
         </>
@@ -666,10 +678,12 @@ export function NetworkedGameSurface({
           paused={paused}
           commandGate={crew.gate}
           crew={crew}
+          resultClaim={results.claim}
           recoveryAction={tacticalLifecycle.recoveryAction ?? null}
           onSendIntent={onSendGameIntent}
         />
       )}
+      {!detailsOnly && results.notice}
       {!alternating && !spectator && (
         <SelectionSummary
           selectedUnitId={selectedUnitId}
@@ -704,6 +718,7 @@ export function NetworkedGameSurface({
                   onPrivateReasonChange={onPrivateReasonChange}
                 />
               )}
+            {results.ruling}
             <NetworkedGmRewindControls
               onPreviewRewind={onPreviewRewind}
               onConfirmRewind={onConfirmRewind}
@@ -791,6 +806,7 @@ export function NetworkedGameSurface({
                   <TacticalLifecycleStateBanner posture={tacticalLifecycle} />
                 </div>
                 {crewNotice}
+                {results.notice}
                 {/* The board and Match Details share a single description.
                     The live banner already announces stream interruptions. */}
                 {!gate.available && !spectator && (
@@ -866,6 +882,8 @@ export function NetworkedGameSurface({
           radius={hexMapState.mapRadius > 0 ? hexMapState.mapRadius : 8}
           tokens={mapTokens}
           hexTerrain={hexMapState.hexTerrain}
+          objectives={state.objectives}
+          mission={state.mission}
           events={mirrorEvents}
           movementRange={planner.context ? planner.range : undefined}
           svgOverlayChildren={

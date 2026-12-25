@@ -25,6 +25,7 @@ import {
   CombatRole,
 } from '@/types/campaign/scenario/scenarioTypes';
 import { TerrainPreset, VictoryConditionType } from '@/types/encounter';
+import { missionGoal } from '@/utils/gameplay/objectives/battleMissionText';
 
 export function formatContractSalvageShare(salvagePercent: number): string {
   if (salvagePercent <= 0) {
@@ -93,12 +94,14 @@ export const FORCE_ROLES: readonly {
 
 function battleGoalLabel(battle: IContractBattle): string {
   return battleSetup(battle)
-    .victoryConditions.map(({ type, threshold, turnLimit }) =>
+    .victoryConditions.map(({ type, threshold, turnLimit, mission }) =>
       type === VictoryConditionType.TurnLimit
         ? `${turnLimit} Turns`
         : type === VictoryConditionType.Cripple
           ? `Cripple ${threshold}%`
-          : 'Destroy All',
+          : mission
+            ? missionGoal({ units: {} }, mission, 'player').label
+            : 'Destroy All',
     )
     .join(' · ');
 }

@@ -31,7 +31,6 @@ import {
   type IOpForGeneratorResult,
   type IScenarioGeneratorConfig,
   OpForSkillLevel,
-  ScenarioObjectiveType,
 } from '@/types/scenario';
 import { type Era } from '@/types/temporal/Era';
 import { parseUnitReference } from '@/types/unit/UnitIndex';
@@ -39,18 +38,7 @@ import { plural } from '@/utils/formatting/plural';
 import { layMinefields } from '@/utils/gameplay/minefields/minefieldSetting';
 
 import { resolveQuickGameEnemy } from './quickGameEnemyFaction';
-
-const OBJECTIVES: Readonly<
-  Record<
-    NonNullable<IQuickGameScenarioConfig['scenarioType']>,
-    ScenarioObjectiveType
-  >
-> = {
-  Annihilation: ScenarioObjectiveType.Destroy,
-  CTF: ScenarioObjectiveType.Capture,
-  Defend: ScenarioObjectiveType.Defend,
-  Breakthrough: ScenarioObjectiveType.Breakthrough,
-};
+import { quickGameScenario } from './quickGameScenarios';
 
 const SKILLS: Readonly<
   Record<NonNullable<IQuickGameScenarioConfig['aiTier']>, OpForSkillLevel>
@@ -60,10 +48,6 @@ const SKILLS: Readonly<
   Veteran: OpForSkillLevel.Veteran,
   Elite: OpForSkillLevel.Elite,
 };
-
-const objectiveOf = (
-  config: IQuickGameScenarioConfig | undefined,
-): ScenarioObjectiveType => OBJECTIVES[config?.scenarioType ?? 'Annihilation'];
 
 /** What this game's setup asks of the scenario generator. */
 export function quickGameScenarioRequest(
@@ -82,14 +66,16 @@ export function quickGameScenarioRequest(
     era,
     difficulty: scenarioConfig.difficulty,
     maxModifiers: scenarioConfig.modifierCount,
-    // A platoon cannot fight in extreme heat or cold (assertPlatoonCanFight),
+    // A platoon may not stand extreme heat or cold (assertPlatoonCanFight),
     // so none is drawn; a temperature the player chose stands.
     conditions: fieldsPlatoon
       ? { temperature: 'normal', ...scenarioConfig.conditions }
       : scenarioConfig.conditions,
     allowNegativeModifiers: scenarioConfig.allowNegativeModifiers,
-    biome: (scenarioConfig.biome as BiomeType) || undefined,
-    scenarioType: objectiveOf(scenarioConfig),
+    biome:
+      (scenarioConfig.biome as BiomeType) ||
+      quickGameScenario(scenarioConfig).biome,
+    scenarioType: quickGameScenario(scenarioConfig).objective,
     skillLevel: SKILLS[scenarioConfig.aiTier ?? 'Regular'],
     seed,
   };
@@ -170,7 +156,9 @@ export function expectedOpponentBV(
   playerBV: number,
   config: IQuickGameScenarioConfig | undefined,
 ): number {
-  const [template] = getScenarioTemplatesByObjective(objectiveOf(config));
+  const [template] = getScenarioTemplatesByObjective(
+    quickGameScenario(config).objective,
+  );
   return Math.round(
     playerBV *
       (config?.difficulty ?? 1) *

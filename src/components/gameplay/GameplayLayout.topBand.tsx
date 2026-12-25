@@ -3,8 +3,6 @@ import React from 'react';
 import type { GameSide, IGameSession } from '@/types/gameplay';
 import type { ShellMode } from '@/types/gameplay/TacticalShellInterfaces';
 
-import { battleGoal } from '@/utils/gameplay/objectives/crippleVictory';
-
 import { viewerSideOf } from './GameplayLayout.types';
 import { ShellSlot } from './TacticalCommandShell';
 import {
@@ -12,6 +10,7 @@ import {
   type PhaseAdvanceControlProps,
   type TacticalTurnRailProps,
 } from './TacticalTurnRail';
+import { shownBattleGoal } from './turnSequence/shownBattleGoal';
 import { turnStage, turnInstruction } from './turnSequence/turnPresentation';
 
 type PhaseQueueProjection = React.ComponentProps<
@@ -83,7 +82,11 @@ export function GameplayTopBand({
               )
             : undefined
         }
-        goal={battleGoal(session.currentState, session.config.turnLimit)}
+        goal={shownBattleGoal(
+          session.currentState,
+          session.config.turnLimit,
+          viewerSideOf({ shellMode, playerSide }),
+        )}
         passControl={passControl}
         isHiddenFromViewer={isHiddenFromViewer}
         selectedUnitId={selectedUnitId}

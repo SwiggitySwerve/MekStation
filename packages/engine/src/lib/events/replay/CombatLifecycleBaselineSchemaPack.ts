@@ -43,6 +43,7 @@ import {
   gameSideSchema,
   gameUnitSchema,
   hexTerrainSchema,
+  battleMissionSchema,
   objectiveMarkerSchema,
   representedGroundObjectStateSchema,
   representedMinefieldStateSchema,
@@ -91,6 +92,7 @@ const COMBAT_LIFECYCLE_PAYLOAD_SCHEMAS = {
         .strict()
         .optional(),
       objectives: z.record(z.string(), objectiveMarkerSchema).optional(),
+      mission: battleMissionSchema.optional(),
       groundObjects: z
         .record(z.string(), representedGroundObjectStateSchema)
         .optional(),
@@ -172,6 +174,7 @@ const recordedGameUnitSchema = gameUnitSchema
   .safeExtend({
     campaignCondition: campaignConditionSchema.optional(),
     crewFatigue: crewFatigueSchema.optional(),
+    arrivesOnTurn: z.number().int().min(2).optional(),
   })
   .superRefine((unit, ctx) => {
     const ammo = ammoCapacityByBin(unit.ammoConstruction);

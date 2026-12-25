@@ -128,7 +128,7 @@ type MovementStepContextDefaults = Pick<
 export function isMinimalGroundMover(capability: IMovementCapability): boolean {
   return (
     capability.movementTerrainProfile === 'infantry' &&
-    capability.walkMP === 0 &&
+    walkMPInConditions(capability) === 0 &&
     (capability.movementMode ?? 'walk') === 'walk'
   );
 }

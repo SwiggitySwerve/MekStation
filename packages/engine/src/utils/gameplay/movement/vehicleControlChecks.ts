@@ -36,7 +36,7 @@ import {
   hasTerrainFeature,
   terrainAt,
   terrainFeaturesFromTag,
-  terrainPilotingModifier,
+  vehicleTerrainModifier,
 } from './terrainFeatureQueries';
 import { type IPlannedMovementTerrainEffect } from './terrainPsrTriggers';
 import { isPavementSurfaceFeature } from './terrainRules';
@@ -231,7 +231,12 @@ function turnChecks(
   const skids = drives && (onIce || (running && paved));
   if (skids) {
     const terrain =
-      paved && isPavement(grid, step.to) ? 0 : ownTerrainModifier(grid, at);
+      paved && isPavement(grid, step.to)
+        ? 0
+        : vehicleTerrainModifier(
+            terrainFeaturesFromTag(terrainAt(grid, at)),
+            false,
+          );
     checks.push({
       ...shared,
       kind: 'skid',
@@ -297,15 +302,6 @@ function controlledSlipCheck(
       ),
     },
   ];
-}
-
-/** The ground's own modifier; a vehicle takes 2 for swamp (Terrain.java:342-348). */
-function ownTerrainModifier(grid: IHexGrid, at: IHexCoordinate): number {
-  const features = terrainFeaturesFromTag(terrainAt(grid, at));
-  return (
-    terrainPilotingModifier(features) +
-    (hasTerrainFeature(features, TerrainType.Swamp) ? 1 : 0)
-  );
 }
 
 /**

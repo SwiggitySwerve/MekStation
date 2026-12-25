@@ -151,3 +151,15 @@ it('refuses a new match whose unit names a side without a seat', () => {
     false,
   );
 });
+
+it.each([
+  ['a mission', { mission: { kind: 'base', attacker: 'player' } }],
+  ['a custom objective', { customObjective: 'Hold the bridge' }],
+])('takes %s only for two sides', (_, objective) => {
+  const accepted = (layout: '1v1' | 'ffa-3') =>
+    CreateMultiplayerMatchBodySchema.safeParse({
+      layout,
+      config: { mapRadius: 8, turnLimit: 8, ...objective },
+    }).success;
+  expect([accepted('1v1'), accepted('ffa-3')]).toEqual([true, false]);
+});

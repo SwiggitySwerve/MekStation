@@ -317,6 +317,21 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
     ).toEqual({ count: 16, density: 10 });
   });
 
+  it('stores the chosen mission in place of Destroy All', () => {
+    const { access } = setupCampaign(mode);
+    const mission = { kind: 'base', attacker: 'opponent' } as const;
+    const selection = inCaller(() =>
+      materializeSoloDeployment(access, { ...request, mission }),
+    );
+    expect(
+      getEncounterService().getEncounter(selection.encounterId)!
+        .victoryConditions,
+    ).toEqual([
+      { type: 'mission', mission },
+      { type: 'turn_limit', turnLimit: request.turnLimit },
+    ]);
+  });
+
   it.each([
     ['the commander', 'unit-b', 1],
     ['the first pilot when the commander stays behind', 'unit-reserve', 0],

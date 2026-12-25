@@ -433,6 +433,7 @@ export interface IPilotHitPayload {
     | 'heat'
     | 'neural_feedback'
     | 'myomer_booster'
+    | 'suffocation'
     | 'ejection';
   /** Consciousness check required? */
   readonly consciousnessCheckRequired: boolean;

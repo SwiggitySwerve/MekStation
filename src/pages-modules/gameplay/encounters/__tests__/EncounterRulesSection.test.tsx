@@ -62,3 +62,36 @@ it('keeps quick typing and saves one after another, in order', async () => {
   expect(limit).toHaveValue(null);
   expect(limit).toHaveAttribute('placeholder', 'No limit');
 });
+
+it('sets up a mission with a turn limit, and shows it again', async () => {
+  const onSave = jest.fn(async () => undefined);
+  const { rerender } = render(
+    <EncounterRulesSection encounter={encounter} onSave={onSave} />,
+  );
+  fireEvent.click(screen.getByText('Edit Victory Conditions and Rules'));
+  const objective = screen.getByLabelText('Primary Objective');
+  await act(async () => {
+    fireEvent.change(objective, { target: { value: 'mission:Base Defense' } });
+  });
+  const victoryConditions = [
+    {
+      type: VictoryConditionType.Mission,
+      mission: { kind: 'base' as const, attacker: 'opponent' as const },
+    },
+    { type: VictoryConditionType.TurnLimit, turnLimit: 15 },
+  ];
+  expect(onSave).toHaveBeenLastCalledWith({ victoryConditions });
+
+  rerender(
+    <EncounterRulesSection
+      encounter={{ ...encounter, victoryConditions }}
+      onSave={onSave}
+    />,
+  );
+  expect(screen.getByLabelText('Primary Objective')).toHaveDisplayValue(
+    'Base Defense',
+  );
+  expect(screen.getByTestId('mission-summary')).toHaveTextContent(
+    'Keep your base',
+  );
+});

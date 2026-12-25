@@ -24,6 +24,7 @@ import type { MapInteractionState } from './HexMapDisplay/useMapInteraction';
 
 import { useBattleSurface } from './compactBattle/BattleSurface';
 import { ConcedeButton } from './ConcedeButton';
+import { DeclareResultControl } from './DeclareResultControl';
 import { FoggedContactPanel } from './FoggedContactPanel';
 import { HotkeyHelpOverlay, HotkeyHintBadge } from './help/HotkeyHelpOverlay';
 import { Minimap } from './minimap/Minimap';
@@ -405,6 +406,18 @@ export function WithdrawalTrailingActions({
             }}
           />
         )}
+      <DeclareResultControl
+        session={interactiveSession.getSession()}
+        side={playerSide}
+        authority="alone"
+        onDeclare={(winner) => {
+          // Concede's watcher below opens the victory screen.
+          interactiveSession.declareResult(undefined, winner);
+          const state = useGameplayStore.getState();
+          if (state.interactiveSession === interactiveSession)
+            state.setSession(interactiveSession.getSession());
+        }}
+      />
       <ConcedeButton
         interactiveSession={interactiveSession}
         sessionId={sessionId}
