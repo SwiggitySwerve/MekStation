@@ -1,6 +1,7 @@
 /**
- * Training paid with C-bills, when the answer to its save is lost: the stores,
- * the save route and SQLite are the real ones.
+ * A trade that is saved with the campaign, when the answer to its save is lost
+ * or the server refuses it: the stores, the save route and SQLite are the real
+ * ones.
  */
 import type { NextApiRequest, NextApiResponse } from 'next';
 
@@ -27,6 +28,7 @@ import {
   useCampaignStore as campaignStore,
 } from '@/stores/campaign/useCampaignStore';
 import { Money } from '@/types/campaign/Money';
+import { TransactionType } from '@/types/campaign/Transaction';
 import { PilotType } from '@/types/pilot';
 
 import { skipPauses } from './storeApi.test-helpers';
@@ -123,4 +125,293 @@ it('gives the money back when the server refuses the step', async () => {
   expect((await trainForMoney(known, 'gunnery')).applied).toBe(false);
   expect(live().finances.balance.amount).toBe(START);
   expect(pilot().skills.gunnery).toBe(3);
+});
+
+type Save = () => Promise<Response>;
+
+/** Answers the nth save; `save` hands it to the server. */
+function answerSaves(answer: (n: number, save: Save) => Promise<Response>) {
+  skipPauses();
+  let n = 0;
+  global.fetch = (async (url: string, init?: RequestInit) =>
+    init?.method === 'PUT'
+      ? answer(++n, () => send(url, init))
+      : send(url, init)) as typeof fetch;
+}
+
+function lost(): never {
+  throw new TypeError('Failed to fetch');
+}
+
+const refusal = {
+  kind: 'refused',
+  code: 'HOST_SESSION_REQUIRED',
+  error: 'Not allowed.',
+  reason: 'no',
+};
+
+const answer = async (status: number, body: unknown = {}) =>
+  ({ ok: false, status, json: async () => body }) as Response;
+
+async function serverRecord(id = live().id) {
+  const response = await send(`/api/campaigns/${id}`);
+  return (await response.json()) as {
+    campaignId: string;
+    version: number;
+    body: { name: string; finances: { balance: unknown } };
+  };
+}
+
+const sendRecord = (
+  envelope: { campaignId: string; body: unknown },
+  baseVersion: number,
+) =>
+  send(`/api/campaigns/${envelope.campaignId}`, {
+    method: 'PUT',
+    body: JSON.stringify({ envelope, baseVersion }),
+  });
+
+const serverBalance = async () =>
+  Number((await serverRecord()).body.finances.balance);
+
+const rootForce = () => live().forces.get(live().rootForceId)!;
+
+/** Buys a unit that joins the root force. */
+function buy(unitId = 'locust-1') {
+  const campaign = live();
+  const root = rootForce();
+  const { transactions, balance } = campaign.finances;
+  return campaignStore()
+    .getState()
+    .commitRosterEnrollment(
+      campaign,
+      {
+        unitId,
+        unitName: 'Locust',
+        unitRef: 'locust-lct-1v',
+        chassisVariant: 'LCT-1V',
+        readiness: 'Ready',
+      },
+      {
+        forces: new Map(campaign.forces).set(root.id, {
+          ...root,
+          unitIds: [...root.unitIds, unitId],
+        }),
+        finances: {
+          transactions: [
+            ...transactions,
+            {
+              id: unitId,
+              type: TransactionType.Expense,
+              amount: new Money(PRICE),
+              date: campaign.currentDate,
+              description: 'Locust',
+            },
+          ],
+          balance: new Money(balance.amount - PRICE),
+        },
+      },
+    );
+}
+
+/** What the page holds of its purchases, in each store they are written to. */
+function held() {
+  const forces = campaignStore().getState().getForcesStore()!.getState();
+  return {
+    paid: START - live().finances.balance.amount,
+    units: useCampaignRosterStore.getState().units.map((one) => one.unitId),
+    inForce: rootForce().unitIds,
+    inForceStore: forces.getForce(live().rootForceId)!.unitIds,
+  };
+}
+
+const holding = (...ids: string[]) => ({
+  paid: PRICE * ids.length,
+  units: ids,
+  inForce: ids,
+  inForceStore: ids,
+});
+
+it.each([500, 503, 408, 429])(
+  'asks on when %i follows a save whose answer was lost',
+  async (status) => {
+    answerSaves(async (n, save) => {
+      if (n === 1) {
+        await save();
+        lost();
+      }
+      // The automatic retry of the save uses up one of these.
+      return n <= 3 ? answer(status) : save();
+    });
+
+    expect(await trainForMoney(pilot(), 'gunnery')).toEqual({ applied: true });
+
+    expect(pilot().skills.gunnery).toBe(3);
+    expect(live().finances.balance.amount).toBe(START - PRICE);
+    expect(await serverBalance()).toBe(START - PRICE);
+    expect((await persistence().saveCampaign()).status).toBe('saved');
+  },
+);
+
+it('asks on when a load started during the save whose answer was lost', async () => {
+  answerSaves(async (n, save) => {
+    const response = await save();
+    if (n > 1) return response;
+    void persistence().loadCampaign(live().id);
+    return lost();
+  });
+
+  expect(await trainForMoney(pilot(), 'gunnery')).toEqual({ applied: true });
+
+  expect(live().finances.balance.amount).toBe(START - PRICE);
+  expect(await serverBalance()).toBe(START - PRICE);
+  expect((await persistence().saveCampaign()).status).toBe('saved');
+});
+
+it('keeps a trade the server has when another window saved after it', async () => {
+  answerSaves(async (n, save) => {
+    if (n > 1) return save();
+    await save();
+    const record = await serverRecord();
+    const body = { ...record.body, name: 'Other Window' };
+    await sendRecord({ ...record, body }, record.version);
+    return lost();
+  });
+
+  const result = await buy();
+
+  expect(held()).toEqual(holding('locust-1'));
+  expect(result).toEqual({
+    committed: false,
+    reason: expect.stringContaining('may already have stored it'),
+  });
+  expect(await serverBalance()).toBe(START - PRICE);
+  expect(await persistence().resolveConflictTakeServer()).toBe(true);
+  expect(live().name).toBe('Other Window');
+  expect(held()).toMatchObject({ paid: PRICE, units: ['locust-1'] });
+});
+
+it('takes a refused trade back whole when nothing changed since', async () => {
+  answerSaves(async (n) => (n === 1 ? lost() : answer(403, refusal)));
+
+  const result = await buy();
+
+  expect(held()).toEqual(holding());
+  expect(result).toEqual({ committed: false, reason: 'Not allowed.' });
+  expect(await serverBalance()).toBe(START);
+});
+
+it('keeps a refused trade whole when the server has stored it before', async () => {
+  answerSaves(async (n, save) => {
+    if (n > 1) return answer(403, refusal);
+    await save();
+    return lost();
+  });
+
+  const result = await buy();
+
+  expect(held()).toEqual(holding('locust-1'));
+  expect(result).toEqual({
+    committed: false,
+    reason: expect.stringContaining('may already have stored it'),
+  });
+  expect(await serverBalance()).toBe(START - PRICE);
+});
+
+const changes: [string, () => void][] = [
+  [
+    'campaign',
+    () => campaignStore().getState().updateCampaign({ name: 'Renamed' }),
+  ],
+  [
+    'roster',
+    () => {
+      const { units, replaceUnitsForCampaign } =
+        useCampaignRosterStore.getState();
+      replaceUnitsForCampaign(
+        live().id,
+        units.map((unit) => ({ ...unit, readiness: 'Damaged' })),
+      );
+    },
+  ],
+  [
+    'forces',
+    () =>
+      campaignStore()
+        .getState()
+        .getForcesStore()!
+        .getState()
+        .updateForce(live().rootForceId, { name: 'Renamed' }),
+  ],
+];
+
+describe.each([
+  ['at once', 1],
+  ['after a lost answer', 2],
+])('a trade refused %s', (_when, refusedAt) => {
+  it.each(changes)(
+    'stays whole when the %s changed since',
+    async (_what, change) => {
+      answerSaves(async (n) => {
+        if (n === refusedAt) change();
+        return n < refusedAt ? lost() : answer(403, refusal);
+      });
+
+      const result = await buy();
+
+      expect(held()).toEqual(holding('locust-1'));
+      expect(result).toEqual({
+        committed: false,
+        reason: expect.stringMatching(/^Not allowed\. .*not saved/),
+      });
+      expect(persistence().dirty).toBe(true);
+    },
+  );
+});
+
+it.each([
+  ['the second is refused first', 1, []],
+  ['the first is refused first', 2, ['first']],
+])('keeps two trades whole when %s', async (_what, losses, left) => {
+  let second: ReturnType<typeof buy> | undefined;
+  answerSaves(async (n) => {
+    // The second trade starts while the first waits for its answer.
+    if (n === 1) second = buy('second');
+    return n <= losses ? lost() : answer(403, refusal);
+  });
+
+  expect((await buy('first')).committed).toBe(false);
+  expect((await second)?.committed).toBe(false);
+
+  expect(held()).toEqual(holding(...left));
+  expect(await serverBalance()).toBe(START);
+});
+
+it('keeps the whole trade for later when another campaign is opened', async () => {
+  const { id } = live();
+  const forces = campaignStore().getState().getForcesStore()!;
+  const record = await serverRecord();
+  const body = { ...record.body, id: 'other', name: 'Other' };
+  await sendRecord({ ...record, campaignId: 'other', body }, 0);
+  answerSaves(async (n, save) => {
+    if (n > 1) return save();
+    await persistence().loadCampaign('other');
+    return lost();
+  });
+
+  expect(await buy()).toEqual({
+    committed: false,
+    reason: expect.stringContaining('not saved'),
+  });
+
+  expect(live().name).toBe('Other');
+  expect(live().finances.balance.amount).toBe(START);
+  expect(forces.getState().getRootForce()!.unitIds).toEqual(['locust-1']);
+
+  expect(await persistence().loadCampaign(id)).toBe(true);
+  expect(live().finances.balance.amount).toBe(START - PRICE);
+  expect(useCampaignRosterStore.getState().units).toHaveLength(1);
+  expect(rootForce().unitIds).toEqual(['locust-1']);
+  expect((await persistence().saveCampaign()).status).toBe('saved');
+  expect(await serverBalance()).toBe(START - PRICE);
 });

@@ -142,10 +142,11 @@ export type CampaignPersistenceSaveResult =
        */
       readonly refusal?: ICampaignSaveRefusal;
       /**
-       * The server gave no answer, so it may have stored the save. The change
-       * is kept, and saving it again stores it at most once.
+       * A later save can get past this error, and stores the change at most
+       * once. `unanswered`: the server may have stored the save. `busy`: it
+       * answered, but not for good. Absent in co-op, which is rolled back.
        */
-      readonly unanswered?: boolean;
+      readonly temporary?: 'unanswered' | 'busy';
     };
 
 interface CampaignPersistenceActions {
@@ -808,6 +809,17 @@ function fetchCampaignRecord(id: string): Promise<Response> {
   });
 }
 
+/** The version of the row the server holds, or null if it cannot be read. */
+export async function readServerVersion(id: string): Promise<number | null> {
+  try {
+    const response = await fetchCampaignRecord(id);
+    const record = (await response.json()) as SerializedCampaign;
+    return response.ok ? record.version : null;
+  } catch {
+    return null;
+  }
+}
+
 function applySavedRecord(
   set: PersistenceSet,
   record: SerializedCampaign,
@@ -1090,8 +1102,11 @@ async function runSave(
     return {
       status: 'error',
       errorMessage: message,
-      ...(retries &&
-        error instanceof UnansweredSaveError && { unanswered: true }),
+      ...(error instanceof RetryableSaveError &&
+        !isCoopCampaign(campaign) && {
+          temporary:
+            error instanceof UnansweredSaveError ? 'unanswered' : 'busy',
+        }),
     };
   }
 }
