@@ -179,8 +179,8 @@ export function changeBays(
 
 /**
  * Pays every rented bay on a Monday, unit by unit: a unit whose week cannot be
- * paid goes back to the usual site, and the bay of a unit beyond repair is no
- * longer paid. When no bay stands any more the rental ends, on any day.
+ * paid goes back to the usual site. The bay of a unit beyond repair ends on any
+ * day, and so do all when the company has moved on.
  */
 export function payBays(
   campaign: ICampaign,
@@ -191,20 +191,15 @@ export function payBays(
   const standing = Object.entries(
     standingBays({ ...campaign, currentDate: date }),
   );
-  if (!standing.length)
-    return {
-      campaign: { ...campaign, rentedBays: undefined },
-      news: Object.keys(campaign.rentedBays.units).length
-        ? [{ text: 'The rental of the repair bays has ended.' }]
-        : [],
-    };
-  if (date.getUTCDay() !== MONDAY) return { campaign, news: [] };
+  const ended = Object.keys(campaign.rentedBays.units).length - standing.length;
+  const monday = date.getUTCDay() === MONDAY;
+  if (standing.length && !ended && !monday) return { campaign, news: [] };
 
   const units: Record<string, IRentedBay> = {};
   const paid: RepairBayKind[] = [];
   let lost = 0;
   for (const [unitId, bay] of standing) {
-    if (bay.paidOn >= today) units[unitId] = bay;
+    if (!monday || bay.paidOn >= today) units[unitId] = bay;
     else if (
       bill(campaign, [...paid, bay.kind]).amount <=
       campaign.finances.balance.amount
@@ -213,7 +208,9 @@ export function payBays(
       paid.push(bay.kind);
     } else lost += 1;
   }
-  const news: IRentNews[] = [];
+  const news: IRentNews[] = ended
+    ? [{ text: `The rental of ${plural(ended, 'repair bay')} has ended.` }]
+    : [];
   let { finances } = campaign;
   if (paid.length) {
     const amount = bill(campaign, paid);

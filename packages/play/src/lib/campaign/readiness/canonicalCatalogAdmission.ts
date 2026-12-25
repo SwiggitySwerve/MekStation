@@ -114,7 +114,7 @@ export function admitCanonicalExactReference(input: {
     switch (catalog.status) {
       case 'loading':
         // oxfmt-ignore
-        return deny(unitId, 'catalog_loading', 'Canonical catalog is still loading; retry launch when it is ready.', 'Retry catalog');
+        return deny(unitId, 'catalog_loading', 'Unit data is still loading.', 'Retry catalog');
       case 'unavailable':
         // oxfmt-ignore
         return deny(unitId, 'catalog_unavailable', 'Canonical catalog is unavailable; retry launch after it reloads.', 'Retry catalog');

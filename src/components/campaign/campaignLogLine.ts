@@ -66,7 +66,7 @@ const MESSAGE_KINDS: readonly (readonly [
   [/^Pay held back on contract /, 'moneyOut'],
   [/^(?:Bonus on contract |Battle loss compensation for )/, 'moneyIn'],
   [
-    /^(?:Rent for |First (?:month|week)'s rent: |The rented repair bays were left)/,
+    /^(?:Rent for |First (?:month|week)'s rent: |The rental of \d+ repair bays? has ended)/,
     'rent',
   ],
   [/^Profit shares \(/, 'company'],

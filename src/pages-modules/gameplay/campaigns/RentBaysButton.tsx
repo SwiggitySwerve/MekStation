@@ -64,6 +64,7 @@ export function RentBaysButton({
         isOpen={open}
         onClose={close}
         title="Rent Repair Bays"
+        className="max-w-2xl"
         footer={
           <>
             <Notice className="mr-auto">{refusal}</Notice>
@@ -111,12 +112,12 @@ export function RentBaysButton({
               {rows.map(({ unitId, unitName, next }) => (
                 <li
                   key={unitId}
-                  className="flex flex-wrap items-center justify-between gap-2 py-3"
+                  className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3 sm:flex-nowrap"
                 >
                   <span className="text-text-theme-primary min-w-0 font-medium">
                     {unitName}
                   </span>
-                  <div className="w-full sm:w-80">
+                  <div className="w-full shrink-0 sm:w-80">
                     <Select
                       aria-label={`Repair Bay for ${unitName}`}
                       value={next ?? ''}

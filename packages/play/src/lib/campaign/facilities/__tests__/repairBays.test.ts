@@ -139,7 +139,7 @@ it('is left behind on a journey or when a contract starts, not when one ends', (
     expect(campaign.rentedBays).toBeUndefined();
     expect(campaign.finances).toBe(rented.finances);
     expect(news.map(({ text }) => text)).toEqual([
-      'The rental of the repair bays has ended.',
+      'The rental of 1 repair bay has ended.',
     ]);
   }
 });
@@ -155,11 +155,22 @@ it('is not paid for a unit beyond repair, but is for a wreck in the workshop', (
     }),
     combatReady: false,
   };
-  const after = (state: object): ICampaign =>
+  const pay = (state: object, date = MONDAY) =>
     payBays(
       { ...rented, unitCombatStates: { wolf: { ...wreck, ...state } } },
-      MONDAY,
-    ).campaign;
+      date,
+    );
+  const after = (state: object): ICampaign => pay(state).campaign;
+  const tuesday = pay({}, day('3025-06-17'));
+  expect(Object.keys(tuesday.campaign.rentedBays!.units)).toEqual(['atlas']);
+  expect(tuesday.campaign.finances).toBe(rented.finances);
+  expect(tuesday.news.map(({ text }) => text)).toEqual([
+    'The rental of 1 repair bay has ended.',
+  ]);
+  expect(pay({}).news.map(({ text }) => text)).toEqual([
+    'The rental of 1 repair bay has ended.',
+    expect.stringMatching(/^Rent for 1 repair bay: /),
+  ]);
   expect(Object.keys(after({}).rentedBays!.units)).toEqual(['atlas']);
   expect(after({}).finances.balance.amount).toBe(10_000 - 2100 - 100);
   expect(
