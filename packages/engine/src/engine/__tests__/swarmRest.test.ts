@@ -49,6 +49,7 @@ const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 const thinVtol = (): CatalogUnitFile =>
   ({
     ...readCatalogUnit('vehicles/Aeron Strike VTOL'),
+    tonnage: 20,
     armor: {
       type: 'STANDARD',
       byLocation: { FRONT: 0, RIGHT: 0, LEFT: 0, REAR: 0, ROTOR: 0 },
