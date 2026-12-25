@@ -245,7 +245,7 @@ function SPADesignationPrompt({
     >
       {optionSet.deferred ? (
         <p className="text-text-theme-secondary text-xs">
-          Target will be assigned during play from the unit card.
+          The pilot names the target during a battle, before firing.
         </p>
       ) : (
         <div className="min-w-0 flex-1">

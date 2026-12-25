@@ -147,6 +147,8 @@ export interface IAmmoSlotState {
   readonly isExplosive: boolean;
   /** The one-shot weapon this round belongs to. No other weapon can use it. */
   readonly weaponId?: string;
+  /** The weapons ordered to draw from this bin first; absent on any other. */
+  readonly feeds?: readonly string[];
   /** The guidance its missiles take. Absent on every other round. */
   readonly munition?: import('./AmmoTypes').AmmoMunition;
 }
@@ -396,6 +398,8 @@ export interface IUnitGameState {
    * front, by weapon id. It stays until the mount is turned again.
    */
   readonly mountFacings?: Readonly<Record<string, number>>;
+  /** Locations whose directional mount a hit jammed; it turns no more. */
+  readonly jammedMounts?: readonly string[];
   /**
    * Hexsides clockwise from the hull to a dual-turret vehicle's front turret.
    * It keeps this bearing until turned again (Tank.java:583-585).
@@ -738,6 +742,8 @@ export interface IUnitGameState {
    * keys mean the location has no CASE protection.
    */
   readonly caseProtection?: Readonly<Record<string, 'case' | 'case_ii'>>;
+  /** The seat fires when something explodes inside; see `ejection.ts`. */
+  readonly autoEject?: boolean;
   /** Undamaged armor by location, kept for CASE II units only. */
   readonly startingArmor?: Readonly<Record<string, number>>;
   /** Pending piloting skill rolls to resolve */
@@ -802,6 +808,10 @@ export interface IUnitGameState {
   readonly cowlDamage?: number;
   /** Unit and weapon quirk ids available to attack/to-hit resolvers. */
   readonly unitQuirks?: readonly string[];
+  /** Set on the unit whose pilot leads the force and rolls its initiative. */
+  readonly commandsForce?: true;
+  /** Set on a Clan unit with Improved Sensors, which reach a hex farther. */
+  readonly clanSensors?: true;
   readonly weaponQuirks?: Readonly<Record<string, readonly string[]>>;
   /** Explicit source-backed HQ initiative bonus for force-level initiative. */
   readonly initiativeHQBonus?: number;
@@ -849,11 +859,19 @@ export interface IUnitGameState {
   /** Target is TAG-designated this turn */
   readonly tagDesignated?: boolean;
   /**
-   * Explicit represented illumination state for this target. Undefined means
-   * no searchlight/flare/fire illumination state has been hydrated into
-   * combat, so Light Specialist ranged relief must fail closed.
+   * Lit for this phase by another unit's searchlight. A unit with its own
+   * light on is lit too: read both through `isLit`.
    */
   readonly isIlluminated?: boolean;
+  /** A light mounted on a unit that is no 'Mech or vehicle; those carry one. */
+  readonly hasSearchlight?: boolean;
+  /** Gear that opens ground to a vehicle (`vehicleTerrain.ts`). */
+  readonly terrainGear?: readonly ('bulldozer' | 'cycle')[];
+  /**
+   * The unit's searchlight, in a battle that opened with searchlights; absent
+   * in any other battle and on a unit that carries none.
+   */
+  readonly searchlight?: 'on' | 'off' | 'destroyed';
   /**
    * Per `wire-bot-ai-helpers-and-capstone`: bot-controlled unit has
    * committed to retreat. Set true by `RetreatTriggered` reducer; never
@@ -1012,6 +1030,8 @@ export interface IDemolitionCharge {
   readonly hex: IHexCoordinate;
   readonly side: GameSide;
   readonly damage: number;
+  /** Who set it this weapon phase, until that phase's losses are counted. */
+  readonly setBy?: { readonly unitId: string; readonly turns: number };
   /** The unit that gave the order; it explodes at the end of the turn. */
   readonly setOffBy?: string;
 }
@@ -1028,6 +1048,8 @@ export interface IGameState {
   readonly rangedRules?: RangedRules;
   /** The house rule of the opening. Owner: `electronicWarfare/lineRule.ts`. */
   readonly ecmLineEndsOnly?: true;
+  /** An optional rule of the opening. Owner: `electronicWarfare/probeWoodsRule.ts`. */
+  readonly probesSeeThroughWoods?: true;
   /**
    * Armor, structure and troopers each unit had at the opening, kept only when
    * damage decides the turn limit. Owner: `turnLimitOutcome.ts`.

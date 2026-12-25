@@ -11,6 +11,8 @@ import { refitDifficulty, refitTarget, rollRefitCheck } from '../refitCheck';
 
 const campaign = (quirks: string[] = [], playWithoutQuirks = false) =>
   ({
+    currentDate: new Date('3025-06-15T00:00:00Z'),
+    missions: new Map(),
     options: { playWithoutQuirks },
     unitMaxStates: { atlas: { maintenanceQuirks: quirks } },
   }) as unknown as ICampaign;
@@ -67,6 +69,7 @@ it("adds the faction's era modifier when the option is on", () => {
       {
         ...campaign(),
         campaignType: CampaignType.MERCENARY,
+        factionId: 'mercenary',
         currentDate: new Date('3025-01-01'),
         options: { useEraMods },
       } as unknown as ICampaign,

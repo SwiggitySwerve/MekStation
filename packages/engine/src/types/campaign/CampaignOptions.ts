@@ -104,6 +104,10 @@ export interface ICampaignOptions
    * maintenance checks and calendar events. Set when a solo campaign is
    * created; absent in older ones, which roll nothing. */
   readonly soloDayChecks?: boolean;
+  /** With `soloDayChecks`, those days also bring a hired doctor's work and
+   * captured people home. Set when a solo campaign is created; absent in older
+   * ones, whose days stay as they were. */
+  readonly soloDayCare?: boolean;
   readonly useLoanSystem: boolean;
   readonly useTaxes: boolean;
   readonly taxRate: number;
@@ -270,6 +274,8 @@ export interface ICampaignOptions
   readonly proneFireWithOneArm?: boolean;
   /** Set to count enemy ECM at the two ends of a line only. */
   readonly ecmLineEndsOnly?: boolean;
+  /** Set to give -1 to hit through woods with an active probe in range. */
+  readonly probesSeeThroughWoods?: boolean;
   readonly useAtBScenarios?: boolean;
   readonly difficultyMultiplier?: number;
 

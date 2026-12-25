@@ -16,7 +16,11 @@ import type {
   IPhysicalAttackEvent,
   IRetreatEvent,
 } from './AIPlayerEvents';
-import type { IAIPlayer, IPhysicalAttackChoice } from './IAIPlayer';
+import type {
+  IAIPlayer,
+  IPhysicalAttackChoice,
+  IPhysicalAttackOrder,
+} from './IAIPlayer';
 import type { IBotBehavior, IAIUnitState, IMove, IWeapon } from './types';
 
 import { SeededRandom } from '../core/SeededRandom';
@@ -35,7 +39,7 @@ import {
 } from './AITierRegistry';
 import { collectWeaponModes } from './AIWeaponModeSelector';
 import { applyHeatBudget, AttackAI } from './AttackAI';
-import { turnTorsoToBestVolley } from './AttackAI.twist';
+import { turnToBestVolley } from './AttackAI.twist';
 import { selectCoordinatedTarget } from './BotPlayerAttackDecision';
 import {
   buildMoveScoreContext,
@@ -49,6 +53,7 @@ import {
   shouldHoldObjectiveHex,
 } from './BotPlayerObjectiveDecision';
 import {
+  damageOfOrder,
   firstLegalAttack,
   openAttacks,
   weighedAgainstShooting,
@@ -451,7 +456,7 @@ export class BotPlayer implements IAIPlayer {
     // other facings must not use up a draw, so each look gets its own dice.
     const aimed = holdsTorso
       ? arcAttacker
-      : turnTorsoToBestVolley(arcAttacker, (turned) => {
+      : turnToBestVolley(arcAttacker, (turned) => {
           const target = this.chooseTarget(
             turned,
             disciplinedTargets,
@@ -524,6 +529,17 @@ export class BotPlayer implements IAIPlayer {
           : {}),
         ...(aimed.frontTurretFacing !== arcAttacker.frontTurretFacing
           ? { frontTurretFacing: aimed.frontTurretFacing }
+          : {}),
+        ...(aimed.armsFlipped && !arcAttacker.armsFlipped
+          ? { flipArms: true }
+          : {}),
+        ...(aimed.turnedMounts
+          ? {
+              turnMounts: aimed.turnedMounts.map(({ weaponId, on }) => ({
+                weaponId,
+                on,
+              })),
+            }
           : {}),
       },
     };
@@ -671,11 +687,15 @@ export class BotPlayer implements IAIPlayer {
 
     if (!bestAttack) return null;
 
+    const { abilities } = attacker;
+    const damage = (order: IPhysicalAttackOrder) =>
+      damageOfOrder(order, options, tonnage, piloting, abilities);
     const attack = firstLegalAttack(
       target,
       meleeTargets,
-      openAttacks(bestAttack, options, tonnage, piloting, attacker.abilities),
+      openAttacks(bestAttack, options, damage, abilities),
       weighedAgainstShooting(attacker, targets, options, tonnage),
+      damage,
     );
     if (!attack) return null;
 

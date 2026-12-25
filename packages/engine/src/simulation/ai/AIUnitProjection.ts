@@ -7,6 +7,7 @@ import {
   selectedAmmoWeaponType,
 } from '@/utils/gameplay/ammoTracking/weapons';
 import { isAMSMount } from '@/utils/gameplay/amsEligibility';
+import { canFlipArms } from '@/utils/gameplay/armFlip';
 import { artilleryWeapon } from '@/utils/gameplay/artillery/artilleryWeapons';
 import { applyLiveWeaponLegalityToWeapons } from '@/utils/gameplay/attackLegality';
 import { chainWhipPartnerId } from '@/utils/gameplay/chainWhipHold';
@@ -16,6 +17,7 @@ import {
   iNarcLoadedStatus,
   isTagDesignatorWeapon,
 } from '@/utils/gameplay/designatorMarkers';
+import { mountTurns } from '@/utils/gameplay/directionalTorsoMounts';
 import { applyDestroyedArtemisFcsToWeapons } from '@/utils/gameplay/fireControlLoss';
 import {
   blueShieldActive,
@@ -33,6 +35,7 @@ import { standUpHeatCost } from '@/utils/gameplay/movement/declaredHeat';
 import { planRunningWithDamagePSR } from '@/utils/gameplay/movement/runningDamagePsr';
 import { nativeDamageTargetBlockedReason } from '@/utils/gameplay/nativeDamageTarget';
 import { combatComputerCooling } from '@/utils/gameplay/quirkModifiers';
+import { isLit } from '@/utils/gameplay/searchlights';
 import {
   buildWeaponAttackAttackerToHitState,
   buildWeaponAttackTargetToHitState,
@@ -119,7 +122,8 @@ export function projectAIUnit(
     : supportsTorsoTwist && !unit.isBracing
       ? torsoTwistRange(unit)
       : 0;
-  const { animalMimicGait, environmentalSpecialty } = pilotMovementFacts(unit);
+  const { animalMimicGait, environmentalSpecialty, vehicleTerrain } =
+    pilotMovementFacts(unit);
   const attackerState = buildWeaponAttackAttackerToHitState(unit, gunnery);
   const targetState = buildWeaponAttackTargetToHitState(unit, false);
   const projectedAirborne = targetState.isAirborne ?? unit.isAirborne;
@@ -129,6 +133,7 @@ export function projectAIUnit(
     unit,
     liveWeapons.filter(isTagDesignatorWeapon),
   );
+  const turns = mountTurns(unit);
 
   const gripPartner = chainWhipPartnerId(unit);
   return {
@@ -143,6 +148,9 @@ export function projectAIUnit(
       ? { secondaryFacing: unit.secondaryFacing }
       : {}),
     ...(unit.mountFacings ? { mountFacings: unit.mountFacings } : {}),
+    ...(turns.length > 0 ? { mountTurns: turns } : {}),
+    ...(unit.armsFlipped ? { armsFlipped: true } : {}),
+    ...(canFlipArms(unit) ? { armsMayFlip: true } : {}),
     ...(frontTurretFacingOf(unit) !== undefined
       ? {
           frontTurretFacing: frontTurretFacingOf(unit),
@@ -230,6 +238,7 @@ export function projectAIUnit(
     abilities: unit.abilities,
     ...(animalMimicGait && { animalMimicGait }),
     ...(environmentalSpecialty && { environmentalSpecialty }),
+    ...(vehicleTerrain && { vehicleTerrain }),
     estimatedShotContext: {
       attackerState,
       targetState,
@@ -237,7 +246,7 @@ export function projectAIUnit(
       terrainUnit: {
         combatState: unit.combatState,
         pilotSpas: unit.pilotSpas,
-        isIlluminated: unit.isIlluminated,
+        isIlluminated: isLit(unit) || undefined,
         destroyed: unit.destroyed,
         tonnage: unit.tonnage,
         motionType: unit.motionType,

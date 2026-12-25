@@ -25,7 +25,7 @@ import {
   LockState,
   type IGameSession,
 } from '@/types/gameplay/GameSessionInterfaces';
-import { resolveJumpShakeOff } from '@/utils/gameplay/battlearmor/swarmSession';
+import { resolveSwarmsAfterMovement } from '@/utils/gameplay/battlearmor/swarmAfterMove';
 import { collapseBuildings } from '@/utils/gameplay/buildingCollapse';
 import { resolveDemolition } from '@/utils/gameplay/demolitionCharges';
 import { checkFlawedCooling } from '@/utils/gameplay/flawedCooling';
@@ -45,8 +45,10 @@ import { createLocationIndexRollerFromD6 } from '@/utils/gameplay/gameSessionHea
 import { rollSessionStuckRecovery } from '@/utils/gameplay/gameSessionStuckRecovery';
 import { resolveIncomingArtillery } from '@/utils/gameplay/hexAttackResolution';
 import { endTurnFires } from '@/utils/gameplay/hexFire';
+import { searchForMines } from '@/utils/gameplay/minefields/probeSearch';
 import { runMoraleAndWithdrawalPass } from '@/utils/gameplay/morale';
 import { rollSessionPilotWakeUps } from '@/utils/gameplay/pilotWakeUp';
+import { checkSearchlights } from '@/utils/gameplay/searchlights';
 import { applyChangedSessionTerrain } from '@/utils/gameplay/sessionTerrain';
 import { hasReachedTurnLimit } from '@/utils/gameplay/turnLimitOutcome';
 import {
@@ -112,15 +114,16 @@ function lockStragglers(
   return next;
 }
 
-/** The rolls the ending phase calls for on a flawed cooling system. */
+/**
+ * The rolls the ending phase calls for: on a searchlight a hit reached, then on
+ * a flawed cooling system.
+ */
 function checkCoolingAtPhaseEnd(
   context: IInteractiveSessionPhaseContext,
   session: IGameSession,
 ): IGameSession {
-  return checkFlawedCooling(
-    session,
-    context.diceRollerForResolvers() ?? missingDiceRoller,
-  );
+  const dice = context.diceRollerForResolvers() ?? missingDiceRoller;
+  return checkFlawedCooling(checkSearchlights(session, dice), dice);
 }
 
 /**
@@ -177,11 +180,15 @@ export function advanceInteractiveSessionPhase(
       session = lockStragglers(session, (board, unitId) =>
         lockMovementOrFlyOn(board, unitId, context.grid?.()),
       );
-    // Swarmed units that jumped try to shake their squads off.
-    session = resolveJumpShakeOff(session, {
+    // Swarmed units that jumped or dropped may be rid of their squads.
+    session = resolveSwarmsAfterMovement(session, {
       d6Roller: context.d6RollerForResolvers() ?? missingDiceRoller,
       grid: context.grid?.(),
     });
+    session = searchForMines(
+      session,
+      context.d6RollerForResolvers() ?? missingDiceRoller,
+    );
     session = burnUnitsInFire(
       session,
       context.d6RollerForResolvers() ?? missingDiceRoller,
@@ -277,6 +284,10 @@ export function advanceInteractiveSessionPhase(
         ? createLocationIndexRollerFromD6(heatD6Roller)
         : undefined,
     });
+    session = checkSearchlights(
+      session,
+      context.diceRollerForResolvers() ?? missingDiceRoller,
+    );
     session = runMoraleAndWithdrawalPass(session);
     session = advancePhase(session);
     context.setSession(session);

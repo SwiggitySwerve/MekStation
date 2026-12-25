@@ -396,6 +396,9 @@ function buildDecompositionMovementContext(
         ...(stepDefaults.environmentalSpecialty !== undefined
           ? { environmentalSpecialty: stepDefaults.environmentalSpecialty }
           : {}),
+        ...(stepDefaults.vehicleTerrain !== undefined
+          ? { vehicleTerrain: stepDefaults.vehicleTerrain }
+          : {}),
         ...(lateralShiftUnit !== undefined ? { lateralShiftUnit } : {}),
       };
   return movementCostContextForStep(baseContext, true);

@@ -8,7 +8,7 @@ import type {
 import type { AimedLocation } from '@/types/gameplay/CombatLocationTypes';
 import type {
   PhysicalAttackINarcPodSelection,
-  PhysicalAttackLimb,
+  PhysicalOrderLimb,
   PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks';
 
@@ -34,6 +34,10 @@ export interface IAttackEvent {
     attackerId: string;
     targetId: string;
     weapons: readonly string[];
+    /** Present when the plan flips the arms to the rear first. */
+    flipArms?: true;
+    /** Present when the plan turns directional torso mounts first. */
+    turnMounts?: readonly { readonly weaponId: string; readonly on: boolean }[];
     /**
      * Optional per-weapon target override for multi-target fire. When absent,
      * every declared weapon uses `targetId`, preserving the legacy single-target
@@ -90,7 +94,7 @@ export interface IPhysicalAttackEvent {
     attackerId: string;
     targetId: string;
     attackType: PhysicalAttackType;
-    limb?: PhysicalAttackLimb;
+    limb?: PhysicalOrderLimb;
     twoHandedZweihander?: boolean;
     selectedINarcPod?: PhysicalAttackINarcPodSelection;
     blockerStepOutDecision?: IPhysicalDominoStepOutDecisionPayload;

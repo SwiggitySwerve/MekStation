@@ -33,6 +33,7 @@ import {
   terrainPilotingModifier,
 } from '../movement/terrainFeatureQueries';
 import { effectiveSessionGrid } from '../sessionTerrain';
+import { appendImplantReactions } from '../suicideImplants';
 import { getUnitOperability } from '../unitOperability';
 import { drivingTarget } from '../vehicleAirborneCrash';
 import { swarmDamage } from './swarm';
@@ -42,6 +43,8 @@ import { dislodgeByShakeOff, swarmerFlies } from './swarmDislodge';
 export const SHAKE_OFF_SWARM_LABEL = 'Shake Off Swarm';
 /** The reason its roll records, which names the roll in the log. */
 export const SHAKE_OFF_SWARM_REASON = 'Shake off swarming infantry';
+/** The same for a swarmed 'Mech that drops prone. */
+export const DROP_ON_SWARM_REASON = 'Drop prone on swarming infantry';
 
 function mpFor(
   unit: Pick<IUnitGameState, 'heat'>,
@@ -236,7 +239,7 @@ export function appendShakeOffSwarm<Log extends ICombatLog>(
   if (!passed) return rolled;
   const board = effectiveSessionGrid(session, input.grid);
   const altitude = unit.combatState.state.altitude ?? 0;
-  return dislodgeByShakeOff(rolled, squadId, {
+  const shaken = dislodgeByShakeOff(rolled, squadId, {
     trooperDamage: altitude > 0 ? altitude : 1,
     unharmed:
       altitude > 0 &&
@@ -245,6 +248,11 @@ export function appendShakeOffSwarm<Log extends ICombatLog>(
     intoWater: board ? fallWaterDepth(board, unit.position) > 0 : false,
     d6Roller: input.d6Roller,
   });
+  return appendImplantReactions(
+    shaken,
+    shaken.events.slice(rolled.events.length),
+    input,
+  );
 }
 
 /** What a player is told before giving the order. */

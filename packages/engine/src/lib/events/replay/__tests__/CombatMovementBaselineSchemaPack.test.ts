@@ -45,6 +45,7 @@ const INVENTORY_MOVEMENT_DISCRIMINANTS = [
   'blue_shield_checked',
   'radical_heat_sinks_checked',
   'cooling_flaw_checked',
+  'searchlight_checked',
   'aircraft_crashed',
 ] as const;
 
@@ -123,6 +124,11 @@ const MUTATIONS: Readonly<
   equipment_switched: [
     (p) => delete p['on'],
     (p) => (p['on'] = 'off'),
+    (p) => (p['pending'] = true),
+  ],
+  searchlight_checked: [
+    (p) => delete p['destroyed'],
+    (p) => (p['roll'] = 'low'),
     (p) => (p['pending'] = true),
   ],
   aircraft_crashed: [

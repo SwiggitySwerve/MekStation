@@ -72,6 +72,7 @@ import { applyC3NetworkChosen } from '../c3Network/order';
 import { withImpHits } from '../damage/improvedMagneticPulse';
 import { withTargetHeat } from '../damage/targetHeat';
 import { applyCoolingFlawChecked } from '../flawedCooling';
+import { applySearchlightChecked } from '../searchlights';
 import {
   applyAttackDeclared,
   applyAttackLocked,
@@ -244,6 +245,7 @@ const EVENT_HANDLERS: Partial<Record<GameEventType, EventHandler>> = {
     ),
   [GameEventType.EquipmentSwitched]: withPayload(applyEquipmentSwitched),
   [GameEventType.BlueShieldChecked]: withPayload(applyBlueShieldChecked),
+  [GameEventType.SearchlightChecked]: withPayload(applySearchlightChecked),
   [GameEventType.CoolingFlawChecked]: withPayload(applyCoolingFlawChecked),
   [GameEventType.AircraftCrashed]: withPayload(applyAircraftCrashed),
   [GameEventType.RadicalHeatSinksChecked]: withPayload(

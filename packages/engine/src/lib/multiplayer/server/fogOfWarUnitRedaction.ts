@@ -31,6 +31,10 @@ const UNIT_FIELDS = {
   conversionMode: 'public',
   isQuad: 'public',
   isTripod: 'public',
+  // A lit light shows on the field, and it changes the number to hit.
+  hasSearchlight: 'public',
+  // It decides which hexes the vehicle may enter.
+  terrainGear: 'public',
   armorByLocation: 'public',
   structureByLocation: 'public',
   armsFlipped: 'public',
@@ -68,6 +72,7 @@ const UNIT_FIELDS = {
   armorTypeByLocation: 'owner',
   c3Equipment: 'owner',
   caseProtection: 'owner',
+  autoEject: 'owner',
   cockpitType: 'owner',
   criticalSlotManifest: 'owner',
   crewFatigue: 'owner',
@@ -116,6 +121,8 @@ const UNIT_FIELDS = {
   superchargerTurnsUsed: 'owner',
   targetingComputerEquipment: 'owner',
   unitQuirks: 'owner',
+  clanSensors: 'owner',
+  commandsForce: 'owner',
   weaponFirepowerById: 'owner',
   weaponLocationById: 'owner',
   weaponQuirks: 'owner',

@@ -14,6 +14,7 @@ import { applyEvent } from '@/utils/gameplay/gameState';
 import { vehiclesSweepingINarcPods } from '@/utils/gameplay/iNarcPodSweep';
 import { runObjectiveControlPass } from '@/utils/gameplay/objectives';
 import { afterMovementRadicalHeatSinks } from '@/utils/gameplay/radicalHeatSinks';
+import { withoutSearchlightGlareIn } from '@/utils/gameplay/searchlights';
 
 import type { IAIPlayer, AIPlayerFactory } from '../ai/IAIPlayer';
 import type { IWeapon } from '../ai/types';
@@ -37,7 +38,11 @@ import {
   runPSRPhase,
 } from './phases';
 import { runCollapses, runFires } from './phases/runnerFires';
-import { checkRunnerCooling } from './phases/runnerUnitFall';
+import {
+  checkRunnerCooling,
+  checkRunnerSearchlights,
+  searchRunnerMines,
+} from './phases/runnerUnitFall';
 import { runInitiativePhase } from './phases/turnOrder';
 import {
   createD6Roller,
@@ -277,7 +282,21 @@ export class SimulationRunner {
 
     let currentState = state;
     const coolingDice = createD6Roller(random);
+    let lightsRolled = events.length;
+    const checkLights = () => {
+      // A phase ends here: hits roll against lights, and others' light ends.
+      currentState = withoutSearchlightGlareIn(
+        checkRunnerSearchlights(
+          currentState,
+          fallContext,
+          coolingDice,
+          lightsRolled,
+        ),
+      );
+      lightsRolled = events.length;
+    };
     const checkCooling = () => {
+      checkLights();
       currentState = checkRunnerCooling(currentState, fallContext, coolingDice);
     };
     let turn = 1;
@@ -334,6 +353,7 @@ export class SimulationRunner {
         ),
       };
 
+      currentState = searchRunnerMines(currentState, fallContext, coolingDice);
       currentState = runFires(
         currentState,
         fallContext,
@@ -443,6 +463,8 @@ export class SimulationRunner {
         ...fallContext,
         random,
       });
+
+      checkLights();
 
       currentState = { ...currentState, phase: GamePhase.End };
       currentState = synchronizeNativeRunnerHeat(currentState);

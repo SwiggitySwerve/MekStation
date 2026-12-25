@@ -47,6 +47,7 @@ import {
 import { plural } from '@/utils/formatting/plural';
 import { shotsOfMode } from '@/utils/gameplay/autocannonModes';
 import { ALL_GAME_SIDES } from '@/utils/gameplay/battleSides';
+import { mountJams } from '@/utils/gameplay/directionalTorsoMounts';
 import {
   IMPROVISED_CLUB_NAMES,
   physicalAttackTypeLabel,
@@ -506,8 +507,18 @@ function formatDamageApplied(
   const payload = event.payload as IDamageAppliedPayload;
   return {
     unitId: payload.unitId,
-    text: formatDamageEntry(payload, unitName) + shieldNote(payload),
+    text:
+      formatDamageEntry(payload, unitName) +
+      shieldNote(payload) +
+      mountNote(payload),
   };
+}
+
+/** Whether the hit jammed the location's directional mount. */
+function mountNote({ mountJamRoll: roll }: IDamageAppliedPayload): string {
+  return roll === undefined
+    ? ''
+    : ` · mount ${mountJams(roll) ? 'jammed' : 'still turns'} (rolled ${roll})`;
 }
 
 /** What shields took of the hit before it reached the location. */

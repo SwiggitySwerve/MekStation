@@ -83,7 +83,7 @@ export function isInfernoShot(shot: {
 }
 
 /** Every inferno missile is 2 points of the salvo that lands. */
-const DAMAGE_PER_INFERNO_MISSILE = 2;
+export const DAMAGE_PER_INFERNO_MISSILE = 2;
 
 /**
  * What inferno missiles do to a battle armor squad or a ProtoMech: every third

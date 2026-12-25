@@ -14,11 +14,13 @@ import { battleRuleEnabled } from '../battleOpening';
 import { buildConservativeC3NetworkStateFromUnits } from '../c3Network';
 import { readBattleDeployment } from '../deployPlacement';
 import { seedEcmLineRule } from '../electronicWarfare/lineRule';
+import { seedProbeWoodsRule } from '../electronicWarfare/probeWoodsRule';
 import { withBattleCoreLegDamage } from '../movement/runtimeLegDamage';
 import { seedCrippleVictory } from '../objectives/crippleVictory';
 import { seedRetreatVictory } from '../objectives/retreatVictory';
 import { withBattleConditions } from '../pilotingSkillRolls/weatherModifiers';
 import { withBattleQuirks } from '../quirkModifiers/battleQuirks';
+import { withSearchlights } from '../searchlights';
 import { seedTurnLimitByDamage } from '../turnLimitOutcome';
 import { applyCarriedDamage } from './carriedDamage';
 import { createInitialUnitState } from './initialization';
@@ -58,7 +60,7 @@ export function applyGameCreated(
   const automaticC3Network = buildConservativeC3NetworkStateFromUnits(units);
 
   const weathered = withBattleConditions(
-    units,
+    withSearchlights(units, payload),
     payload.config?.environmentalConditions,
   );
 
@@ -75,6 +77,7 @@ export function applyGameCreated(
     ...seedRetreatVictory(payload.config?.victoryConditions),
     ...seedTurnLimitByDamage(payload.config?.optionalRules, units),
     ...seedEcmLineRule(payload.config?.optionalRules),
+    ...seedProbeWoodsRule(payload.config?.optionalRules),
     status: GameStatus.Setup,
     units: withBattleCoreLegDamage(weathered, payload.config?.optionalRules),
     // Per `add-scenario-objective-engine`: seed the objective map from

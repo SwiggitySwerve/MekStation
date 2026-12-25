@@ -15,6 +15,7 @@ import type {
   IHexCoordinate,
   IMinefieldChangedPayload,
   IRadicalHeatSinksCheckedPayload,
+  ISearchlightCheckedPayload,
   IStealthArmorSwitchedPayload,
   IUnitOrderGivenPayload,
   IWeaponJamChangedPayload,
@@ -32,8 +33,15 @@ import {
 } from '@/types/gameplay/GameSessionStatusEvents';
 import { plural } from '@/utils/formatting/plural';
 import { isBombing } from '@/utils/gameplay/aerospace/bombs';
+import { isAmmoFeedOrder } from '@/utils/gameplay/ammoFeedOrder';
+import { ARM_FLIP_ORDER_ID } from '@/utils/gameplay/armFlip';
+import { stalkedBy } from '@/utils/gameplay/bloodStalker';
 import { isStrikeId } from '@/utils/gameplay/buildingStrikeOrder';
 import { isMountOrder } from '@/utils/gameplay/directionalTorsoMounts';
+import {
+  lightUpTargetOf,
+  SEARCHLIGHT_ORDER_ID,
+} from '@/utils/gameplay/searchlights';
 
 import type { IReplayLogRow, IReplayLogUnit } from './replayLogRows';
 
@@ -69,6 +77,10 @@ const ORDER_ROWS: Readonly<
   dodge: { sign: 'shield', text: 'Dodging', result: 'TN +2' },
   'clear-jam': { text: 'Jam: clearing' },
   detonate: { sign: 'ammo-explosion', text: 'Implants detonate' },
+  'detonate-half': {
+    sign: 'ammo-explosion',
+    text: 'Half the implants detonate',
+  },
   'lay-charges': { text: 'Laying charges' },
   'set-charges': { text: 'Charges set' },
   'detonate-charges': {
@@ -133,6 +145,7 @@ function missText({
 /** An order that switches one device; the other equipment orders keep their sentence. */
 function switchedRow(
   { weaponId, on }: IEquipmentSwitchedPayload,
+  unit: (id: unknown) => IReplayLogUnit | undefined,
   actor?: IReplayLogUnit,
 ): SystemRow | undefined {
   const row = (device: string, result?: string): SystemRow => ({
@@ -143,6 +156,16 @@ function switchedRow(
     result,
   });
   if (weaponId === undefined) return row('Blue Shield', NEXT_TURN);
+  if (weaponId === SEARCHLIGHT_ORDER_ID) return row('Searchlight');
+  const litId = lightUpTargetOf(weaponId);
+  if (litId !== undefined)
+    return {
+      icon: 'status',
+      sign: 'eye',
+      actor,
+      text: 'Searchlight',
+      target: unit(litId),
+    };
   if (weaponId === RADICAL_HEAT_SINKS_ORDER_ID)
     return row('Radical heat sinks');
   return vibrobladeOrderArm(weaponId) ? row('Vibroblade') : undefined;
@@ -156,7 +179,10 @@ export function equipmentOrderSign({
   if (type !== GameEventType.EquipmentSwitched) return undefined;
   const { weaponId } = (payload ?? {}) as Partial<IEquipmentSwitchedPayload>;
   if (!weaponId) return undefined;
-  if (isMountOrder(weaponId)) return 'rotate-right';
+  if (isMountOrder(weaponId) || weaponId === ARM_FLIP_ORDER_ID)
+    return 'rotate-right';
+  if (stalkedBy(weaponId) !== undefined) return 'eye';
+  if (isAmmoFeedOrder(weaponId)) return 'swap';
   if (shieldOrder(weaponId)) return 'shield';
   return ammoDumpOrderBin(weaponId) === undefined ? 'power' : 'trash';
 }
@@ -175,12 +201,17 @@ function buildRow(
 ): SystemRow | undefined {
   const actor = unit((event.payload as { unitId?: string }).unitId);
   switch (event.type) {
-    // Only a detonation is public. Laying, finding and clearing mines stays
-    // unspecific so the row cannot give a hidden field away.
+    // Only a detonation and a field a probe revealed are public. Laying and
+    // clearing mines stays unspecific so the row cannot give a hidden field away.
     case GameEventType.MinefieldChanged: {
       const p = event.payload as IMinefieldChangedPayload;
       const exploded =
         p.operation === 'detonate' || p.reason === 'movement_detonation';
+      if (p.reason === 'detection' && p.minefield?.revealed && p.hex)
+        return {
+          icon: 'status',
+          text: `Minefield: found ${p.hex.q},${p.hex.r}`,
+        };
       return exploded && p.hex
         ? {
             icon: 'status',
@@ -270,7 +301,7 @@ function buildRow(
     case GameEventType.EquipmentSwitched: {
       const order = event.payload as IEquipmentSwitchedPayload;
       return typeof order.on === 'boolean'
-        ? switchedRow(order, actor)
+        ? switchedRow(order, unit, actor)
         : undefined;
     }
     case GameEventType.DesignatorMarkerApplied: {
@@ -305,6 +336,18 @@ function buildRow(
         text: 'Radical heat sinks',
         roll: rolled(p.roll, p.targetNumber),
         ...passed(!p.failed),
+      };
+    }
+    case GameEventType.SearchlightChecked: {
+      const p = event.payload as ISearchlightCheckedPayload;
+      if (typeof p.destroyed !== 'boolean') return undefined;
+      return {
+        icon: 'status',
+        sign: 'eye',
+        actor,
+        text: 'Searchlight',
+        roll: rolled(p.roll),
+        ...passed(!p.destroyed),
       };
     }
     case GameEventType.BlueShieldChecked: {

@@ -11,11 +11,14 @@ import React from 'react';
 
 import type {
   IPhysicalAttackInput,
+  IPhysicalToHitResult,
+  PhysicalOrderLimb,
   PhysicalHitTable,
 } from '@/utils/gameplay/physicalAttacks/types';
 
 import { Button, Checkbox, Notice } from '@/components/ui';
 import { hasPhysicalAptitude } from '@/utils/gameplay/naturalAptitude';
+import { blowsOfOrder } from '@/utils/gameplay/physicalAttacks/bothArms';
 import { calculatePhysicalDamage } from '@/utils/gameplay/physicalAttacks/damage';
 import { withDamageOnSpikes } from '@/utils/gameplay/physicalAttacks/spikes';
 import { calculatePhysicalToHit } from '@/utils/gameplay/physicalAttacks/toHit';
@@ -25,6 +28,7 @@ import {
   attackTypeLabel,
   dealsNoDamage,
   needsNoRoll,
+  spikeDamageText,
 } from './PhysicalAttackPanel.helpers';
 import { RollText } from './RollText';
 
@@ -36,6 +40,8 @@ export interface PhysicalAttackPreviewProps {
   attackInput: IPhysicalAttackInput;
   /** Shown in the heading; "Target" when absent. */
   targetName?: string;
+  /** What the order strikes with; both arms show a roll for each. */
+  limb?: PhysicalOrderLimb | null;
   /** The player pressed Declare. */
   onDeclare: () => void;
   /** The player closed the preview (button or Escape). */
@@ -57,8 +63,69 @@ function signed(value: number): string {
   return value >= 0 ? `+${value}` : `${value}`;
 }
 
+/** One roll: its number, its chance and what makes the number up. */
+function TargetNumberSection({
+  blow,
+  toHit,
+  title = 'Target Number',
+}: {
+  readonly blow: IPhysicalAttackInput;
+  readonly toHit: IPhysicalToHitResult;
+  readonly title?: string;
+}): React.ReactElement {
+  const probability = getTwoD6HitProbability(
+    toHit.finalToHit,
+    hasPhysicalAptitude(blow.attackType, blow.pilotAbilities),
+  );
+  return (
+    <div
+      className="bg-surface-base border-border-theme-subtle rounded border p-2"
+      data-testid="physical-forecast-tn-section"
+    >
+      <div className="flex items-center justify-between">
+        <span className="text-text-theme-primary font-medium">{title}</span>
+        <div className="flex items-center gap-3">
+          <span
+            className="text-text-theme-secondary text-sm"
+            data-testid="physical-forecast-tn"
+          >
+            <RollText text={`TN ${toHit.finalToHit}+`} />
+          </span>
+          <span className="sr-only">Hit chance</span>
+          <span
+            className="text-tactical-allied font-semibold"
+            data-testid="physical-forecast-prob"
+          >
+            {probability}%
+          </span>
+        </div>
+      </div>
+      <ul
+        className="text-text-theme-muted mt-1 ml-2 text-xs"
+        data-testid="physical-forecast-modifiers"
+      >
+        <li className="flex justify-between">
+          <span>Piloting base</span>
+          <span className="font-mono">{signed(toHit.baseToHit)}</span>
+        </li>
+        {toHit.modifiers.map((modifier, index) => (
+          <li
+            key={`mod-${index}`}
+            className="flex justify-between"
+            data-testid={`physical-forecast-modifier-${index}`}
+          >
+            <span>{modifier.name}</span>
+            <span className="font-mono">{signed(modifier.value)}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export function PhysicalAttackPreview({
   attackInput,
+  limb,
   targetName,
   onDeclare,
   onClose,
@@ -67,18 +134,21 @@ export function PhysicalAttackPreview({
   onZweihanderTwoHandedChange,
   id = PHYSICAL_ATTACK_PREVIEW_ID,
 }: PhysicalAttackPreviewProps): React.ReactElement {
-  const toHit = calculatePhysicalToHit(attackInput);
-  const damage = withDamageOnSpikes(
-    attackInput,
-    calculatePhysicalDamage(attackInput),
+  const blows = blowsOfOrder(attackInput, limb).map((blow) => ({
+    blow,
+    toHit: calculatePhysicalToHit(blow),
+    damage: withDamageOnSpikes(blow, calculatePhysicalDamage(blow)),
+  }));
+  const [first] = blows;
+  if (!first) return <></>;
+  // One arm that may not strike refuses the punch with both.
+  const { toHit } = blows.find((blow) => !blow.toHit.allowed) ?? first;
+  const { damage } = first;
+  const bothArms = blows.length > 1;
+  const label = attackTypeLabel(
+    attackInput.attackType,
+    limb ?? attackInput.limb,
   );
-  const probability = toHit.allowed
-    ? getTwoD6HitProbability(
-        toHit.finalToHit,
-        hasPhysicalAptitude(attackInput.attackType, attackInput.pilotAbilities),
-      )
-    : 0;
-  const label = attackTypeLabel(attackInput.attackType, attackInput.limb);
 
   return (
     <section
@@ -119,52 +189,19 @@ export function PhysicalAttackPreview({
 
       {toHit.allowed && (
         <>
-          {!needsNoRoll(attackInput.attackType, toHit.finalToHit) && (
-            <div
-              className="bg-surface-base border-border-theme-subtle rounded border p-2"
-              data-testid="physical-forecast-tn-section"
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-text-theme-primary font-medium">
-                  Target Number
-                </span>
-                <div className="flex items-center gap-3">
-                  <span
-                    className="text-text-theme-secondary text-sm"
-                    data-testid="physical-forecast-tn"
-                  >
-                    <RollText text={`TN ${toHit.finalToHit}+`} />
-                  </span>
-                  <span className="sr-only">Hit chance</span>
-                  <span
-                    className="text-tactical-allied font-semibold"
-                    data-testid="physical-forecast-prob"
-                  >
-                    {probability}%
-                  </span>
-                </div>
-              </div>
-              <ul
-                className="text-text-theme-muted mt-1 ml-2 text-xs"
-                data-testid="physical-forecast-modifiers"
-              >
-                <li className="flex justify-between">
-                  <span>Piloting base</span>
-                  <span className="font-mono">{signed(toHit.baseToHit)}</span>
-                </li>
-                {toHit.modifiers.map((modifier, index) => (
-                  <li
-                    key={`mod-${index}`}
-                    className="flex justify-between"
-                    data-testid={`physical-forecast-modifier-${index}`}
-                  >
-                    <span>{modifier.name}</span>
-                    <span className="font-mono">{signed(modifier.value)}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
+          {!needsNoRoll(attackInput.attackType, toHit.finalToHit) &&
+            blows.map((each) => (
+              <TargetNumberSection
+                key={each.blow.limb ?? 'body'}
+                blow={each.blow}
+                toHit={each.toHit}
+                title={
+                  bothArms
+                    ? `${each.blow.limb === 'leftArm' ? 'Left' : 'Right'} Arm Target Number`
+                    : undefined
+                }
+              />
+            ))}
 
           {!dealsNoDamage(attackInput.attackType) && (
             <div
@@ -179,7 +216,7 @@ export function PhysicalAttackPreview({
                   className="text-tactical-primary font-semibold"
                   data-testid="physical-forecast-damage"
                 >
-                  {damage.targetDamage}
+                  {blows.map((each) => each.damage.targetDamage).join(' + ')}
                 </span>
               </div>
               <p
@@ -193,7 +230,7 @@ export function PhysicalAttackPreview({
                   className="text-text-theme-muted text-xs"
                   data-testid="physical-forecast-spikes"
                 >
-                  On a location with spikes: {damage.damageOnSpikes} damage
+                  On a location with spikes: {spikeDamageText(damage)} damage
                 </p>
               )}
               {damage.attackerDamage > 0 && (
