@@ -101,6 +101,13 @@ ammunition and its skills do not count. The number of shells is ours.
   by the odds of the mark, half of that when it lands later (`AITagMarks.ts`).
   These weights are ours.
 
+## Mines
+
+A shell that lands on a minefield clears it on 10 or more, after its damage
+(`ArtilleryWeaponDistantFireHandler.java:534-540`, `Minefield.java:62`). Only
+the hex it lands in counts. Homing rounds clear nothing, and neither do our
+bombs: MegaMek's fuel-air bombs do, which do not exist here.
+
 Limits. The catalog has no Copperhead round. Aircraft do not fire artillery, and a cannon needs line
-of sight. Minefields are not cleared by a blast. Advanced scatter, flak and
+of sight. Nobody can aim at mines on purpose. Advanced scatter, flak and
 special rounds other than the standard one do not exist here.
