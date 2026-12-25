@@ -331,13 +331,6 @@ describe('runFastForwardBattle', () => {
     if (!rosterUnit?.pilotId) {
       throw new Error(`no roster unit/pilot resolves for force ${teamForceId}`);
     }
-    // `unitId` (the roster-projection identity) is stable across the
-    // battle; `pilotId` gets remapped from the fixture's placeholder
-    // vault-shaped id to a real SQLite `PilotRepository` id by
-    // `ensureRealPilotIds` during materialization (verified during
-    // authoring — the assignment API validates pilotId against a real
-    // pilot row). Re-resolve by `unitId` after the battle rather than by
-    // the pre-battle `pilotId` snapshot.
     const rosterUnitId = rosterUnit.unitId;
     const pilotIdBefore = rosterUnit.pilotId;
     // Vault-shaped, never session-unit-id-shaped (spec: XP invariants ban
@@ -937,18 +930,13 @@ describe('runFastForwardBattle', () => {
       handoff: Parameters<typeof runFastForwardBattle>[0],
       message: RegExp,
     ): Promise<void> {
-      const pilotIds = useCampaignRosterStore
-        .getState()
-        .units.map((unit) => unit.pilotId);
       const fetchImpl = jest.fn(createInProcessApiFetch());
       await expect(
         runFastForwardBattle(handoff, { fetchImpl }),
       ).rejects.toThrow(message);
       expect(fetchImpl).not.toHaveBeenCalled();
       // No SQLite pilot was bootstrapped either.
-      expect(
-        useCampaignRosterStore.getState().units.map((unit) => unit.pilotId),
-      ).toEqual(pilotIds);
+      expect(getPilotRepository().list()).toEqual([]);
       expect(useCampaignStore().getState().getPendingOutcomeCount()).toBe(0);
     }
 
