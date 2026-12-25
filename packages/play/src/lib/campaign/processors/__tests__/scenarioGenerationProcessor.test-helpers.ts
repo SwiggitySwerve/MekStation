@@ -127,22 +127,29 @@ beforeAll(loadStarMap);
 
 describe('scenarioGenerationProcessor', () => {
   describe('Monday gating', () => {
-    it.each([
-      ['Sunday', '2025-01-26'],
-      ['Tuesday', '2025-01-28'],
-      ['Wednesday', '2025-01-29'],
-    ])('should not process on %s', (_day, iso) => {
-      const processor = createScenarioGenerationProcessor(
-        createConstantRandom(0),
-      );
+    // One battle-ready campaign: only the date differs between these cases.
+    const eventsOn = (day: string) => {
       const campaign = createMockCampaign({
-        currentDate: new Date(iso),
+        currentDate: new Date(day),
         options: { ...createMockCampaign().options, useAtBScenarios: true },
         combatTeams: [createMockTeam()],
         missions: new Map([['contract-001', createMockContract()]]),
       });
-      const result = processor.process(campaign, campaign.currentDate);
-      expect(result.events).toHaveLength(0);
+      return createScenarioGenerationProcessor(
+        createConstantRandom(0.01),
+      ).process(campaign, campaign.currentDate).events;
+    };
+
+    it.each([
+      ['Tuesday', '2025-01-28'],
+      ['Wednesday', '2025-01-29'],
+      ['Sunday', '2025-01-26'],
+    ])('should not process on %s', (_name, day) => {
+      expect(eventsOn(day)).toHaveLength(0);
+    });
+
+    it('should process on Monday dates', () => {
+      expect(eventsOn('2025-01-27')).toHaveLength(1);
     });
   });
 

@@ -20,6 +20,7 @@ const source = (family: string, armor = [40, 21, 13, 10]) => `
 <heatsinks>20</heatsinks>
 <sink_type>0</sink_type>
 <fuel>400</fuel>
+<crew>3</crew>
 <armor>\n${armor.join('\n')}\n</armor>`;
 
 function document(family: string, armor?: number[]) {

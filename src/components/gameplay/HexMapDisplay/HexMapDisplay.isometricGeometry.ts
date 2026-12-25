@@ -1,5 +1,7 @@
 import { HEX_SIZE } from '@/constants/hexMap';
 
+import { normalizeRotationStep } from './projection';
+
 export const ISOMETRIC_ELEVATION_UNIT = 6;
 
 export type IsometricExtrusionFaceId =
@@ -25,10 +27,6 @@ const ISOMETRIC_EXTRUSION_FACES: readonly IsometricExtrusionFace[] = [
   { id: 'northwest', edgeStartIndex: 4, edgeEndIndex: 5, shade: 0.66 },
   { id: 'northeast', edgeStartIndex: 5, edgeEndIndex: 0, shade: 0.58 },
 ];
-
-function normalizeRotationStep(step: number): number {
-  return ((step % 6) + 6) % 6;
-}
 
 export function getCameraFacingExtrusionFaces(
   rotationStep: number,

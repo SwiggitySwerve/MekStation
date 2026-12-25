@@ -197,8 +197,12 @@ test.describe('Opponent intel tier projection @smoke @intel @wave-8', () => {
       '';
     expect(nameText.trim()).toBe('');
 
-    // The opponent's real chassis name MUST NOT appear anywhere in the
-    // opponent panel's text content — including aria-label or other attrs.
+    // The opponent's real name and chassis MUST NOT appear anywhere in the
+    // opponent panel: not in aria-label or other attributes, nor in its text.
+    const panelHtml = await opponentPanel.innerHTML();
+    expect(panelHtml).not.toContain(OPPONENT_NAME);
+    expect(panelHtml).not.toContain(OPPONENT_CHASSIS);
+
     const panelText = (await opponentPanel.textContent()) ?? '';
     expect(panelText).not.toContain(OPPONENT_NAME);
     expect(panelText).not.toContain(OPPONENT_CHASSIS);

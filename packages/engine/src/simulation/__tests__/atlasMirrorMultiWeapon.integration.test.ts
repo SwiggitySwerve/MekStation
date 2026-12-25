@@ -27,6 +27,8 @@ import { GameSide } from '@/types/gameplay';
 
 import type { IHydratedUnitData } from '../runner/UnitHydration';
 
+import { SimulationRunner } from '../runner/SimulationRunner';
+
 jest.setTimeout(60_000);
 
 /**
@@ -90,5 +92,30 @@ describe('Atlas-vs-Atlas mirror — multi-weapon AttackDeclared (P1, task 1.5)',
     expect(weaponIds.filter((id) => id === 'lrm-20')).toHaveLength(1);
     expect(weaponIds.filter((id) => id === 'srm-6')).toHaveLength(1);
     expect(runnerConstruction(playerData).weapons).toHaveLength(7);
+  });
+
+  it('reports an alpha strike only for all of the weapons a unit has', async () => {
+    const hydration = await buildAtlasMirrorHydration();
+    const alphaStrikes = [1, 2, 3].flatMap((seed) =>
+      new SimulationRunner(
+        seed,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        hydration,
+      )
+        .run({
+          seed,
+          turnLimit: 10,
+          unitCount: { player: 1, opponent: 1 },
+          mapRadius: 4,
+        })
+        .keyMoments.filter((moment) => moment.type === 'alpha-strike'),
+    );
+
+    expect(
+      alphaStrikes.filter((moment) => moment.metadata?.weaponCount !== 7),
+    ).toEqual([]);
   });
 });

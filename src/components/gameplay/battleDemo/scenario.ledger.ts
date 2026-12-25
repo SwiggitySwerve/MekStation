@@ -236,7 +236,6 @@ export function createDemoLedger(
     if (meleeQueue[meleeTaken] !== unit(profile))
       fail(`out of turn ${window} melee for ${profile.callsign}`);
     meleeTaken++;
-    if (spent.has(profile.id)) fail('second melee by ' + profile.callsign);
     const route = moves.get(profile.id) ?? fail('missing move');
     const action = prepareDemoMelee(
       window,

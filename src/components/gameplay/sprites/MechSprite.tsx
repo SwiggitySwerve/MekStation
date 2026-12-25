@@ -26,7 +26,8 @@ import type { IMechToken } from '@/types/gameplay';
 
 import { MECH_SPRITE_DIAMETER } from '@/constants/hexMap';
 import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
-import { Facing, GameSide } from '@/types/gameplay';
+import { hex6ToRotationDeg } from '@/lib/battle-session/facingRules';
+import { GameSide } from '@/types/gameplay';
 import { selectSprite } from '@/utils/sprites/spriteSelector';
 
 import { freeForAllName, isExtraSide, sideColor } from '../sideLook';
@@ -66,25 +67,10 @@ const SHAPE_OVERLAY_SIZE = 10;
  * from the original flat-disc marker palette without forcing other callers
  * to re-theme.
  *
- * @why Sides three to eight take their hue from `sideLook`. A unit on no side
- *      of the engagement (eject pilots, turrets) gets a grey `tintOverride`
- *      from the caller.
+ * @why Sides three to eight take their hue from `sideLook`.
  */
 function sideTint(side: GameSide): string {
   return sideColor(side, '#3b82f6', '#ef4444'); // blue, red
-}
-
-// =============================================================================
-// Facing helpers
-// =============================================================================
-
-/**
- * Map the `Facing` enum to rotation degrees (0/60/120/180/240/300).
- * Kept local to avoid pulling in `renderHelpers` — this function is pure
- * and trivial and we want `MechSprite` to have zero hex-math dependency.
- */
-function facingToDegrees(facing: Facing): number {
-  return ((Number(facing) % 6) * 60 + 360) % 360;
 }
 
 // =============================================================================
@@ -185,11 +171,6 @@ export interface MechSpriteProps {
     Partial<Pick<IMechToken, 'name'>>;
   /** Whether the unit is currently selected — drives the ring. */
   readonly isSelected?: boolean;
-  /**
-   * Optional tint override. Normally the tint is derived from `token.side`;
-   * callers may pass an explicit value for dead/destroyed/bot states.
-   */
-  readonly tintOverride?: string;
 }
 
 /**
@@ -203,7 +184,6 @@ export interface MechSpriteProps {
 export const MechSprite = React.memo(function MechSprite({
   token,
   isSelected = false,
-  tintOverride,
 }: MechSpriteProps): React.ReactElement {
   const bundle = selectSprite({
     weightClass: token.weightClass,
@@ -212,7 +192,7 @@ export const MechSprite = React.memo(function MechSprite({
     isLAM: token.isLAM,
   });
 
-  const rotationDeg = facingToDegrees(token.facing);
+  const rotationDeg = hex6ToRotationDeg(token.facing);
   const reducedMotion = usePrefersReducedMotion();
 
   // CSS transition — the <g> that holds the silhouette rotates; animation
@@ -226,8 +206,7 @@ export const MechSprite = React.memo(function MechSprite({
     transition: reducedMotion ? 'none' : 'transform 150ms ease-out',
   };
 
-  const tint =
-    tintOverride ?? (token.isDestroyed ? '#6b7280' : sideTint(token.side));
+  const tint = token.isDestroyed ? '#6b7280' : sideTint(token.side);
 
   const profile = resolveMiniatureProfile({
     name: token.name,
@@ -237,7 +216,7 @@ export const MechSprite = React.memo(function MechSprite({
   const palette = miniaturePalette({
     side: token.side,
     isDestroyed: Boolean(token.isDestroyed),
-    hasTintOverride: tintOverride !== undefined,
+    hasTintOverride: false,
   });
   const { span } = miniatureLayout(bundle.archetype, bundle.weight, profile);
 

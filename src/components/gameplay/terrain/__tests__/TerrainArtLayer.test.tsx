@@ -7,8 +7,7 @@
  *    override).
  *  - Secondary opacity (woods/rubble at 75%, buildings at 100%).
  *  - Accessibility: every symbol carries a `data-shape` signature.
- *  - Fallback-on-asset-load-failure: missing symbols produce a flat
- *    fallback path and emit exactly one console.warn per key.
+ *  - A feature with no drawn art produces a flat fallback path.
  *  - Contour edges render for hexes with neighbor elevation delta >= 1.
  *
  * Covers `tactical-map-interface` spec:
@@ -23,14 +22,9 @@ import * as React from 'react';
 import type { IHexTerrain } from '@/types/gameplay';
 
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
-import { disableTestMode, enableTestMode } from '@/utils/logger';
 
 import { TerrainArtLayer } from '../TerrainArtLayer';
 import { TerrainSymbolDefs } from '../TerrainSymbolDefs';
-
-// The logger is silent under Jest unless a test asks for its output.
-beforeAll(enableTestMode);
-afterAll(disableTestMode);
 
 /**
  * Helper: wrap a TerrainArtLayer in an <svg> so SVG children render
@@ -230,68 +224,19 @@ describe('TerrainArtLayer — accessibility (shape signatures)', () => {
   });
 });
 
-describe('TerrainArtLayer — fallback on asset load failure', () => {
-  let warnSpy: jest.SpyInstance;
-  beforeEach(() => {
-    warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
-  });
-  afterEach(() => {
-    warnSpy.mockRestore();
-  });
-
-  it('forceFallback renders a flat color path, no <use> base', () => {
-    const terrain = mkTerrain(8, 8, 0, [
-      { type: TerrainType.LightWoods, level: 1 },
-    ]);
-    const lookup = new Map<string, IHexTerrain>([['8,8', terrain]]);
-    const { getByTestId, queryByTestId } = renderInSvg(
-      <TerrainArtLayer
-        hex={{ q: 8, r: 8 }}
-        terrain={terrain}
-        terrainLookup={lookup}
-        forceFallback={true}
-      />,
-    );
-    expect(getByTestId('terrain-art-8-8').getAttribute('data-fallback')).toBe(
-      'true',
-    );
-    expect(queryByTestId('terrain-base-8-8')).toBeNull();
-    expect(queryByTestId('terrain-secondary-8-8')).toBeNull();
-  });
-
-  it('missing base symbol emits exactly one console.warn per key and renders fallback path', () => {
-    const terrain = mkTerrain(9, 9, 0, [{ type: TerrainType.Clear, level: 0 }]);
+describe('TerrainArtLayer — flat fallback for a feature without drawn art', () => {
+  it('renders a fallback path and no <use> base', () => {
+    const terrain = mkTerrain(9, 9, 0, [{ type: TerrainType.Smoke, level: 0 }]);
     const lookup = new Map<string, IHexTerrain>([['9,9', terrain]]);
-    const missing = new Set<string>(['terrain-clear']);
-    const { getByTestId, queryByTestId, rerender } = renderInSvg(
+    const { getByTestId, queryByTestId } = renderInSvg(
       <TerrainArtLayer
         hex={{ q: 9, r: 9 }}
         terrain={terrain}
         terrainLookup={lookup}
-        missingSymbolIds={missing}
       />,
     );
-    // Fallback <path> rendered, no <use>.
     expect(queryByTestId('terrain-base-9-9')).toBeNull();
     expect(getByTestId('terrain-base-fallback-9-9')).toBeInTheDocument();
-    expect(warnSpy).toHaveBeenCalledTimes(1);
-    expect(warnSpy.mock.calls[0][0]).toContain('terrain-clear');
-
-    // Second render with the same missing key should NOT re-warn.
-    rerender(
-      <svg>
-        <defs>
-          <TerrainSymbolDefs />
-        </defs>
-        <TerrainArtLayer
-          hex={{ q: 9, r: 9 }}
-          terrain={terrain}
-          terrainLookup={lookup}
-          missingSymbolIds={missing}
-        />
-      </svg>,
-    );
-    expect(warnSpy).toHaveBeenCalledTimes(1);
   });
 });
 

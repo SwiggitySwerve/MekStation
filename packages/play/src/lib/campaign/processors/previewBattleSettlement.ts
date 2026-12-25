@@ -1,10 +1,11 @@
 /**
- * The salvage and repair work of one battle, worked out before it is applied or
- * the campaign day advances. It runs the steps the day runs (post-battle plan,
+ * The salvage, repair work and contract status of one battle, worked out before
+ * it is applied or the campaign day advances. It runs the steps the day runs (post-battle plan,
  * salvage, repair queue) on the campaign as it is and returns only what belongs
  * to this match. Nothing is committed: no store write, publish or award.
  */
 
+import type { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 import type { ISalvageReport } from '@/types/campaign/Salvage';
 
@@ -24,6 +25,8 @@ export interface IBattleSettlementPreview {
   readonly salvageReport: ISalvageReport | null;
   /** This battle's repair tickets; empty when it opens none. */
   readonly repairTickets: readonly IRepairTicket[];
+  /** The contract's status once applied; null when the battle moves none. */
+  readonly contractStatus: MissionStatus | null;
 }
 
 /**
@@ -50,6 +53,8 @@ export function previewBattleSettlement(
       repairTickets: (settled.repairQueue ?? []).filter(
         (ticket) => ticket.matchId === matchId,
       ),
+      contractStatus:
+        applied.missions.get(input.outcome.contractId ?? '')?.status ?? null,
     };
   } catch (error) {
     logger.warn(`Could not preview the settlement of battle ${matchId}`, error);

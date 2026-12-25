@@ -136,6 +136,16 @@ export function createMinimalUnitState(
   };
 }
 
+/** The weapons a runner unit fights with: its own, or one stand-in laser. */
+export function runnerWeapons(
+  unitId: string,
+  hydratedWeapons?: readonly IWeapon[],
+): readonly IWeapon[] {
+  return hydratedWeapons && hydratedWeapons.length > 0
+    ? hydratedWeapons
+    : [createMinimalWeapon(`${unitId}-weapon-1`)];
+}
+
 /** What the units had when the battle opened, from its first event. */
 export function recordedOpening(events: readonly IGameEvent[]): RosterOpening {
   const [first] = events;
@@ -163,10 +173,7 @@ export function toAIUnitState(
   hydratedWeapons?: readonly IWeapon[],
   opening?: RosterOpening,
 ): IAIUnitState {
-  const weapons =
-    hydratedWeapons && hydratedWeapons.length > 0
-      ? hydratedWeapons
-      : [createMinimalWeapon(`${unit.id}-weapon-1`)];
+  const weapons = runnerWeapons(unit.id, hydratedWeapons);
   return {
     ...projectAIUnit(
       unit,

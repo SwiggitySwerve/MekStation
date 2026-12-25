@@ -33,6 +33,7 @@ async function waitForCampaignStoresReady(page: Page): Promise<void> {
       };
       return Boolean(win.__ZUSTAND_STORES__?.campaign);
     },
+    undefined,
     { timeout: 15_000 },
   );
 }

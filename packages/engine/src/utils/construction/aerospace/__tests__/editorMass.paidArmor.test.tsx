@@ -25,7 +25,7 @@ import {
   AerospaceEngineType,
   AerospaceSubType,
 } from '@/types/unit/AerospaceInterfaces';
-import { loadCatalogAerospaceState } from '@/utils/construction/aerospace/__tests__/editorMass.paidArmor.test-helpers';
+import { loadCatalogState } from '@/utils/construction/aerospace/__tests__/editorMass.test-helpers';
 
 import { computeAerospaceEditorMass } from '../editorMass';
 import { projectAerospaceEditorMassDocument } from '../editorMassDocument';
@@ -162,7 +162,7 @@ describe('resolveAerospaceSourceArmor — paid armor weight vs independent alloc
 
 describe('computeAerospaceEditorMass — live paid armor vs installed-source, patchwork, and FWS', () => {
   it('preserves installed-source calculation when editor armorTonnage budget is absent (undefined) and fails closed on invalid armorTonnage', () => {
-    const ahabState = loadCatalogAerospaceState('Ahab AHB-443.json');
+    const ahabState = loadCatalogState('Ahab AHB-443.json');
     const { armorTonnage: _omitted, ...withoutBudget } = ahabState;
 
     const projected = projectAerospaceEditorMassDocument({
@@ -181,9 +181,7 @@ describe('computeAerospaceEditorMass — live paid armor vs installed-source, pa
     expect(mass.terms.getWeightArmor).toBe(14);
     expect(mass.used).toBe(88.5);
 
-    const astrolux = loadCatalogAerospaceState(
-      "'Astrolux' Staryacht LC-100.json",
-    );
+    const astrolux = loadCatalogState("'Astrolux' Staryacht LC-100.json");
     const { armorTonnage: _scOmitted, ...scWithoutBudget } = astrolux;
     const scProjected = projectAerospaceEditorMassDocument(scWithoutBudget);
     expect(scProjected.document?.rawTags.armorWeight).toBeUndefined();

@@ -74,7 +74,6 @@ describe('tactical theme tokens', () => {
         <WithdrawControl
           unitId="u1"
           isWithdrawing={false}
-          enabled
           onDeclareWithdrawal={() => {}}
         />
         <WithdrawDisclosure unitId="u2" onDeclareWithdrawal={() => {}} />

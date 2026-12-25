@@ -93,6 +93,14 @@ describe('getSPADefinition', () => {
     expect(getSPADefinition('does_not_exist')).toBeNull();
   });
 
+  it.each(['constructor', 'toString', '__proto__'])(
+    'treats the object property name %s as unknown',
+    (id) => {
+      expect(resolveSPAId(id)).toBeNull();
+      expect(getSPADefinition(id)).toBeNull();
+    },
+  );
+
   it('resolves legacy System A id (natural_aptitude → aptitude_gunnery)', () => {
     const def = getSPADefinition('natural_aptitude');
     expect(def?.id).toBe('aptitude_gunnery');

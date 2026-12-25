@@ -25,7 +25,6 @@ import {
   readBlkUnitTechnology,
   toCompoundTechLevel,
   type IUnitTechnologyIdentity,
-  type SimpleRulesOrdinal,
 } from '@/utils/construction/unitTechnology';
 
 export type BlkUnitSourceTechnologyInput = Pick<
@@ -38,7 +37,8 @@ export type BlkUnitSourceTechnologyInput = Pick<
   | 'nativePersonnelConstruction'
 >;
 
-function getNativeBlkDocument(
+/** The BLK document a unit was read from, when it carries a native header. */
+export function getNativeBlkDocument(
   unit: Pick<
     IBaseUnit,
     'nativeAerospaceConstruction' | 'nativePersonnelConstruction'

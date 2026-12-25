@@ -82,7 +82,7 @@ describe('recordSheetWeaponLocationLabels', () => {
 
 describe('WeaponRow location cell', () => {
   it('shows a code with the full name for assistive tech in both layouts', () => {
-    render(<WeaponRow weapon={weapon('right_arm')} isSelected={false} />);
+    render(<WeaponRow weapon={weapon('right_arm')} />);
     for (const testId of ['weapon-location-w', 'weapon-location-w-mobile']) {
       const cell = screen.getByTestId(testId);
       expect(cell).toHaveAttribute('data-location', 'right_arm');
@@ -98,7 +98,7 @@ describe('WeaponRow location cell', () => {
 
   it('keeps a long unknown vehicle location whole, truncated only visually', () => {
     const location = 'Rear Left Sponson Turret';
-    render(<WeaponRow weapon={weapon(location)} isSelected={false} />);
+    render(<WeaponRow weapon={weapon(location)} />);
     const cell = screen.getByTestId('weapon-location-w');
     expect(cell).toHaveTextContent(location);
     expect(cell).toHaveAttribute('title', location);

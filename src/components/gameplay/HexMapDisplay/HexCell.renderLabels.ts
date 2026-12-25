@@ -6,7 +6,6 @@ import type {
 import type {
   ITacticalMapCombatLosBlockerReference,
   ITacticalMapProjectionSourceReference,
-  TacticalMapHexProjectionStatus,
 } from '@/utils/gameplay/tacticalMapProjection';
 
 import {
@@ -20,23 +19,6 @@ import {
   formatTerrainFeatureReferenceLabel,
   formatTerrainLabel,
 } from './HexCell.labels';
-
-function formatProjectionStatusForLabel(
-  status?: TacticalMapHexProjectionStatus,
-): string | null {
-  switch (status) {
-    case 'mixed':
-      return 'mixed';
-    case 'blocked':
-      return 'blocked';
-    case 'legal':
-      return 'legal';
-    case 'neutral':
-      return 'neutral';
-    case undefined:
-      return null;
-  }
-}
 
 export function buildProjectionLabelParts({
   tacticalProjectionBlockedReasons,
@@ -54,12 +36,9 @@ export function buildProjectionLabelParts({
   | 'tacticalProjectionMovementStatus'
   | 'tacticalProjectionStatus'
 >): string[] {
-  const projectionStatusLabel = formatProjectionStatusForLabel(
-    tacticalProjectionStatus,
-  );
   return [
-    projectionStatusLabel && tacticalProjectionIntent
-      ? `projection ${projectionStatusLabel} ${tacticalProjectionIntent}`
+    tacticalProjectionStatus && tacticalProjectionIntent
+      ? `projection ${tacticalProjectionStatus} ${tacticalProjectionIntent}`
       : '',
     tacticalProjectionMovementStatus || tacticalProjectionCombatStatus
       ? `projection channels movement ${

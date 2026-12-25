@@ -1,38 +1,19 @@
 import { act, render, screen } from '@testing-library/react';
-import fs from 'node:fs';
-import path from 'node:path';
 import React from 'react';
 
-import { mapAerospaceDefinitionToState } from '@/services/units/unitLoaderService/aerospaceDefinitionMapper';
-import { isDefinitionForFamily } from '@/services/units/unitLoaderService/definitionTypes';
 import {
   AerospaceStoreContext,
   createAerospaceStore,
 } from '@/stores/useAerospaceStore';
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
-import { UnitContract } from '@/types/contracts';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
 import { AerospaceEngineType } from '@/types/unit/AerospaceInterfaces';
 import { createDefaultAerospaceState } from '@/unit-editor/aerospaceState';
+import { loadCatalogState } from '@/utils/construction/aerospace/__tests__/editorMass.test-helpers';
 
 import { AerospaceStatusBar } from '../AerospaceStatusBar';
-
-function loadCatalogState(fileName: string) {
-  const parsed = UnitContract.parse(
-    JSON.parse(
-      fs.readFileSync(
-        path.join(process.cwd(), 'public/data/units/aerospace', fileName),
-        'utf8',
-      ),
-    ),
-  );
-  if (!isDefinitionForFamily('aerospace', parsed)) {
-    throw new Error(`Expected aerospace unit for ${fileName}`);
-  }
-  return mapAerospaceDefinitionToState(parsed);
-}
 
 function loadCatalogStore(fileName: string) {
   return createAerospaceStore(loadCatalogState(fileName));

@@ -21,12 +21,15 @@ import type {
   IAmmoExplosionPayload,
   IAttackResolvedPayload,
   ICriticalHitPayload,
+  ICriticalHitResolvedPayload,
   IDamageAppliedPayload,
   IGameEvent,
   IHeatEffectAppliedPayload,
   IHeatPayload,
   IMovementDeclaredPayload,
   IPilotHitPayload,
+  IShutdownCheckPayload,
+  IStartupAttemptPayload,
   IUnitDestroyedPayload,
 } from '@/types/gameplay/GameSessionInterfaces';
 import type { GameEventType } from '@/types/gameplay/GameSessionInterfaces';
@@ -46,9 +49,12 @@ interface DetectorEventPayloadMap {
   [GameEventType.UnitDestroyed]: IUnitDestroyedPayload;
   [GameEventType.AttackResolved]: IAttackResolvedPayload;
   [GameEventType.CriticalHit]: ICriticalHitPayload;
+  [GameEventType.CriticalHitResolved]: ICriticalHitResolvedPayload;
   [GameEventType.AmmoExplosion]: IAmmoExplosionPayload;
   [GameEventType.HeatEffectApplied]: IHeatEffectAppliedPayload;
   [GameEventType.PilotHit]: IPilotHitPayload;
+  [GameEventType.ShutdownCheck]: IShutdownCheckPayload;
+  [GameEventType.StartupAttempt]: IStartupAttemptPayload;
 }
 
 /**

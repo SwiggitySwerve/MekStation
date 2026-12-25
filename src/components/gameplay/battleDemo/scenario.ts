@@ -15,9 +15,10 @@ import {
   type IDemoProfile,
   type IDemoWeaponSpec,
 } from './scenario.cast';
+import { scriptDecisiveTurn } from './scenario.decisive';
 import { createDemoLedger } from './scenario.ledger';
+import { scriptOpeningTurn } from './scenario.opening';
 import { switchbackPassTerrain } from './scenario.terrain';
-import { scriptDecisiveTurn, scriptOpeningTurn } from './scenario.turns';
 import { type DemoTeamSize, type IDemoScenario } from './types';
 
 /** The default duel fits a small board; the full lances get one more ring. */

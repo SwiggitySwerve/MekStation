@@ -18,7 +18,12 @@ import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums';
 import { PilotType, PilotStatus } from '@/types/pilot/PilotInterfaces';
 
-import { awardScenarioXP, awardKillXP, awardVocationalXP } from '../xpAwards';
+import {
+  awardKillXP,
+  awardScenarioXP,
+  awardVocationalXP,
+  battleXP,
+} from '../xpAwards';
 
 // =============================================================================
 // Test Factories
@@ -35,7 +40,7 @@ function makeEntry(
     recoveryTime: 0,
     xp: 500,
     campaignXpEarned: 1500,
-    campaignKills: 8,
+    campaignKills: 0,
     campaignMissions: 12,
     hireDate: new Date('3000-01-01'),
     primaryRole: CampaignPersonnelRole.PILOT,
@@ -197,6 +202,46 @@ describe('awardKillXP', () => {
     });
     const event = awardKillXP(entry, 3, options);
     expect(event?.amount).toBe(3); // floor(3/1)*1 = 3
+  });
+});
+
+// MekHQ e7adc2c6f Campaign.addKill (Campaign.java:5252-5264).
+describe('kill experience over the career', () => {
+  const battle = { killed: false, kills: 1 };
+
+  it.each([
+    // before, kills, needed, times
+    [0, 1, 2, 0],
+    [1, 1, 2, 1],
+    [1, 4, 2, 2],
+    [4, 1, 5, 1],
+    [5, 4, 5, 0],
+  ])(
+    '%i kills before, %i now, %i needed: %i awards',
+    (before, kills, killsForXP, times) => {
+      const event = awardKillXP(
+        makeEntry({ campaignKills: before }),
+        kills,
+        makeOptions({ killsForXP, killXPAward: 3 }),
+      );
+      expect(event?.amount ?? 0).toBe(times * 3);
+    },
+  );
+
+  it('gives none when no number of kills is set', () => {
+    expect(
+      awardKillXP(makeEntry(), 3, makeOptions({ killsForXP: 0 })),
+    ).toBeNull();
+  });
+
+  it('counts whichever side won', () => {
+    expect(
+      battleXP(
+        makeEntry(),
+        makeOptions({ scenarioXP: 0, killXPAward: 2 }),
+        battle,
+      ),
+    ).toBe(2);
   });
 });
 

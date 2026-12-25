@@ -1,26 +1,13 @@
-import type { IBlkDocument } from '@/types/formats/BlkFormat';
-
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 
 import {
   computeFixedWingSupportFuelTonnage,
   computeFixedWingSupportWeight,
 } from '../fixedWingSupport';
+import { parseBlkTags } from './fixedWingSupport.test-helpers';
 
 // Pinned MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 & mm-data 50f7efef0c9f775b0258f8283525ed4f906e1985.
 const parser = new BlkParserService();
-
-function parseBlk(tags: Record<string, string | undefined>): IBlkDocument {
-  const lines = Object.entries(tags)
-    .filter(([, value]) => value !== undefined)
-    .map(([tag, value]) => `<${tag}>\n${value}\n</${tag}>`)
-    .join('\n');
-  const parsed = parser.parse(lines);
-  if (!parsed.success) {
-    throw new Error(`BLK parse failed: ${parsed.error.errors.join('; ')}`);
-  }
-  return parsed.data.document;
-}
 
 describe('computeFixedWingSupportFuelTonnage (FixedWingSupport.java:157-200)', () => {
   it('returns 0 tons when Prop chassis mod is paired with Fusion, Fission, or Solar (FixedWingSupport.java:193-197)', () => {
@@ -41,7 +28,7 @@ describe('computeFixedWingSupportFuelTonnage (FixedWingSupport.java:157-200)', (
 describe('computeFixedWingSupportWeight (TestSupportVehicle / FixedWingSupport)', () => {
   it('computes small kg-standard FWS with Prop, UltraLight, STOL, ejection seat, and cargo (Boomerang Spotter Plane)', () => {
     // mm-data 50f7efef: data/mekfiles/convfighter/3039u/Boomerang Spotter Plane.blk
-    const doc = parseBlk({
+    const doc = parseBlkTags({
       UnitType: 'FixedWingSupport',
       Name: 'Boomerang Spotter Plane',
       Model: '',
@@ -88,7 +75,7 @@ describe('computeFixedWingSupportWeight (TestSupportVehicle / FixedWingSupport)'
 
   it('computes medium FWS with BAR 10 armor, LiquidCargoBay, and Advanced Fire Control (Stork Light Refueling Craft Original)', () => {
     // mm-data 50f7efef: data/mekfiles/convfighter/3075U/Stork Light Refueling Craft (Original).blk
-    const doc = parseBlk({
+    const doc = parseBlkTags({
       UnitType: 'FixedWingSupport',
       Name: 'Stork Light Refueling Craft',
       Model: '(Original)',
@@ -134,7 +121,7 @@ describe('computeFixedWingSupportWeight (TestSupportVehicle / FixedWingSupport)'
 
   it('computes medium Fission FWS with Basic Fire Control, Comms SIZE, heat sinks, and no power amp (Mosquito Radar Plane IX)', () => {
     // mm-data 50f7efef: data/mekfiles/convfighter/TRO VAr/Mosquito Radar Plane IX.blk
-    const doc = parseBlk({
+    const doc = parseBlkTags({
       UnitType: 'FixedWingSupport',
       Name: 'Mosquito Radar Plane',
       Model: 'IX',
@@ -186,7 +173,7 @@ describe('computeFixedWingSupportWeight (TestSupportVehicle / FixedWingSupport)'
 
   it('computes large Omni FWS classifying ISC3MasterUnit as weapon and honoring baseChassisFireConWeight (Zugvogel A)', () => {
     // mm-data 50f7efef: data/mekfiles/vehicles/3085u/Cutting Edge/Zugvogel Omni Support Aircraft A.blk
-    const doc = parseBlk({
+    const doc = parseBlkTags({
       UnitType: 'FixedWingSupport',
       Name: 'Zugvogel Omni Support Aircraft',
       Model: 'A',
@@ -255,7 +242,7 @@ describe('computeFixedWingSupportWeight (TestSupportVehicle / FixedWingSupport)'
 
   it('computes large Fuel Cell FWS with Prop + VSTOL chassis mods (King Karnov Transport KC-9)', () => {
     // mm-data 50f7efef: data/mekfiles/convfighter/TRO VAr/King Karnov Transport.blk
-    const doc = parseBlk({
+    const doc = parseBlkTags({
       UnitType: 'FixedWingSupport',
       Name: 'King Karnov Transport',
       Model: 'KC-9',
@@ -303,7 +290,7 @@ describe('computeFixedWingSupportWeight (TestSupportVehicle / FixedWingSupport)'
 
   it('computes large Omni FWS with MASH SIZE and lightvehiclebay (Zugvogel B)', () => {
     // mm-data 50f7efef: data/mekfiles/vehicles/3085u/Cutting Edge/Zugvogel Omni Support Aircraft B.blk
-    const doc = parseBlk({
+    const doc = parseBlkTags({
       UnitType: 'FixedWingSupport',
       Name: 'Zugvogel Omni Support Aircraft',
       Model: 'B',
@@ -351,7 +338,7 @@ describe('computeFixedWingSupportWeight (TestSupportVehicle / FixedWingSupport)'
   });
 
   it('falls back armor/engine tech ratings to structural_tech_rating and defaults engine_type to Fusion (BLKFixedWingSupportFile.java:96-147)', () => {
-    const doc = parseBlk({
+    const doc = parseBlkTags({
       UnitType: 'FixedWingSupport',
       Name: 'Defaulted FWS',
       year: '3050',
@@ -381,7 +368,7 @@ describe('computeFixedWingSupportWeight (TestSupportVehicle / FixedWingSupport)'
   it('computes Mixed-tech Omni FWS with Chemical Lasers (Zugvogel F) and fractional-rounded fighter (Vendetta)', () => {
     // mm-data 50f7efef: data/mekfiles/vehicles/3145/NTNU/Zugvogel Omni Support Aircraft F.blk
     const zugF = computeFixedWingSupportWeight(
-      parseBlk({
+      parseBlkTags({
         UnitType: 'FixedWingSupport',
         Name: 'Zugvogel Omni Support Aircraft',
         Model: 'F',
@@ -438,7 +425,7 @@ describe('computeFixedWingSupportWeight (TestSupportVehicle / FixedWingSupport)'
 
     // mm-data 50f7efef: data/mekfiles/convfighter/XTRs/Primitives III/Vendetta Medium Fighter.blk
     const vendetta = computeFixedWingSupportWeight(
-      parseBlk({
+      parseBlkTags({
         UnitType: 'FixedWingSupport',
         Name: 'Vendetta Medium Fighter',
         year: '2328',
@@ -477,7 +464,7 @@ describe('computeFixedWingSupportWeight (TestSupportVehicle / FixedWingSupport)'
 
   it('applies exact size-class boundaries (5t medium, 100t medium, 100.5t large), ICE power amps, and C3 Master fire-control basis', () => {
     const at5 = computeFixedWingSupportWeight(
-      parseBlk({
+      parseBlkTags({
         UnitType: 'FixedWingSupport',
         Name: 'Boundary 5t',
         year: '3050',
@@ -499,7 +486,7 @@ describe('computeFixedWingSupportWeight (TestSupportVehicle / FixedWingSupport)'
     }
 
     const at100 = computeFixedWingSupportWeight(
-      parseBlk({
+      parseBlkTags({
         UnitType: 'FixedWingSupport',
         Name: 'Boundary 100t',
         year: '3050',
@@ -514,7 +501,7 @@ describe('computeFixedWingSupportWeight (TestSupportVehicle / FixedWingSupport)'
       }),
     );
     const at100Point5 = computeFixedWingSupportWeight(
-      parseBlk({
+      parseBlkTags({
         UnitType: 'FixedWingSupport',
         Name: 'Boundary 100.5t',
         year: '3050',
@@ -535,7 +522,7 @@ describe('computeFixedWingSupportWeight (TestSupportVehicle / FixedWingSupport)'
     }
 
     const iceWithEnergyAndC3 = computeFixedWingSupportWeight(
-      parseBlk({
+      parseBlkTags({
         UnitType: 'FixedWingSupport',
         Name: 'ICE Laser C3 FWS',
         year: '3060',
@@ -577,7 +564,7 @@ describe('computeFixedWingSupportWeight (TestSupportVehicle / FixedWingSupport)'
 
     it('rejects non-FixedWingSupport unit types', () => {
       const result = computeFixedWingSupportWeight(
-        parseBlk({ ...baseValid, UnitType: 'ConvFighter' }),
+        parseBlkTags({ ...baseValid, UnitType: 'ConvFighter' }),
       );
       expect(result.available).toBe(false);
       if (result.available) return;
@@ -591,7 +578,7 @@ describe('computeFixedWingSupportWeight (TestSupportVehicle / FixedWingSupport)'
         ['structural_tech_rating', /structural_tech_rating/i],
       ] as const) {
         const result = computeFixedWingSupportWeight(
-          parseBlk({ ...baseValid, [missingTag]: undefined }),
+          parseBlkTags({ ...baseValid, [missingTag]: undefined }),
         );
         expect(result.available).toBe(false);
         if (result.available) return;
@@ -601,7 +588,7 @@ describe('computeFixedWingSupportWeight (TestSupportVehicle / FixedWingSupport)'
 
     it('reports wrong armor array length and patchwork/unsupported armor types', () => {
       const shortArmor = computeFixedWingSupportWeight(
-        parseBlk({ ...baseValid, armor: '10\n10\n10' }),
+        parseBlkTags({ ...baseValid, armor: '10\n10\n10' }),
       );
       expect(shortArmor.available).toBe(false);
       if (!shortArmor.available) {
@@ -609,7 +596,7 @@ describe('computeFixedWingSupportWeight (TestSupportVehicle / FixedWingSupport)'
       }
 
       const patchwork = computeFixedWingSupportWeight(
-        parseBlk({
+        parseBlkTags({
           ...baseValid,
           armor_type: '7',
           barrating: undefined,
@@ -623,7 +610,7 @@ describe('computeFixedWingSupportWeight (TestSupportVehicle / FixedWingSupport)'
 
     it('reports unsupported engine_type (Solar) and unresolved equipment with diagnostics', () => {
       const solar = computeFixedWingSupportWeight(
-        parseBlk({ ...baseValid, engine_type: '12' }),
+        parseBlkTags({ ...baseValid, engine_type: '12' }),
       );
       expect(solar.available).toBe(false);
       if (!solar.available) {
@@ -631,7 +618,7 @@ describe('computeFixedWingSupportWeight (TestSupportVehicle / FixedWingSupport)'
       }
 
       const unresolved = computeFixedWingSupportWeight(
-        parseBlk({
+        parseBlkTags({
           ...baseValid,
           'Body Equipment': 'NonexistentFluxCapacitor',
         }),
@@ -646,7 +633,7 @@ describe('computeFixedWingSupportWeight (TestSupportVehicle / FixedWingSupport)'
       // BLKFile.java:501-513, Entity.java:13153-13156: installed material (51 = BAR 10)
       // is weighed independently of protection barrating (6): 40 * 0.063 = 2.52 -> 3.0 t.
       const separateBarMaterial = computeFixedWingSupportWeight(
-        parseBlk({ ...baseValid, barrating: '6', armor_type: '51' }),
+        parseBlkTags({ ...baseValid, barrating: '6', armor_type: '51' }),
       );
       expect(separateBarMaterial.available).toBe(true);
       if (separateBarMaterial.available) {
@@ -654,17 +641,17 @@ describe('computeFixedWingSupportWeight (TestSupportVehicle / FixedWingSupport)'
       }
 
       const outOfRangeBar = computeFixedWingSupportWeight(
-        parseBlk({ ...baseValid, barrating: '11', armor_type: '51' }),
+        parseBlkTags({ ...baseValid, barrating: '11', armor_type: '51' }),
       );
       expect(outOfRangeBar.available).toBe(false);
 
       const unsupportedArmor = computeFixedWingSupportWeight(
-        parseBlk({ ...baseValid, armor_type: '99' }),
+        parseBlkTags({ ...baseValid, armor_type: '99' }),
       );
       expect(unsupportedArmor.available).toBe(false);
 
       const invalidBarTech = computeFixedWingSupportWeight(
-        parseBlk({
+        parseBlkTags({
           ...baseValid,
           barrating: '10',
           armor_type: '51',
@@ -674,12 +661,12 @@ describe('computeFixedWingSupportWeight (TestSupportVehicle / FixedWingSupport)'
       expect(invalidBarTech.available).toBe(false);
 
       const slotless = computeFixedWingSupportWeight(
-        parseBlk({ ...baseValid, slotless_equipment: 'ISCASE' }),
+        parseBlkTags({ ...baseValid, slotless_equipment: 'ISCASE' }),
       );
       expect(slotless.available).toBe(false);
 
       const badTransport = computeFixedWingSupportWeight(
-        parseBlk({ ...baseValid, transporters: 'cargobay:-5:1:1::-1:0' }),
+        parseBlkTags({ ...baseValid, transporters: 'cargobay:-5:1:1::-1:0' }),
       );
       expect(badTransport.available).toBe(false);
     });

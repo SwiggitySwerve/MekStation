@@ -17,8 +17,6 @@
  *   - `SVArmorTab.java:132-145`, `MVFArmorView.java:225,268-277,298-308`
  */
 
-import type { IBlkDocument } from '@/types/formats/BlkFormat';
-
 import {
   readBlkArmorTechLevel,
   readBlkInteger,
@@ -39,27 +37,9 @@ import { supportPatchworkPointsPerTon } from '@/utils/construction/vehicle/suppo
 import { parseFixedWingSupportBlk } from '../fixedWingSupportBlk';
 import { computeFixedWingSupportWeight } from '../fixedWingSupportWeight';
 import { computeAerospaceConstructionMass } from '../sourceMass';
+import { parseBlkTags } from './fixedWingSupport.test-helpers';
 
 const parser = new BlkParserService();
-
-function makeBlkString(
-  tags: Readonly<Record<string, string | undefined>>,
-): string {
-  return Object.entries(tags)
-    .filter((entry): entry is [string, string] => entry[1] !== undefined)
-    .map(([tag, value]) => `<${tag}>\n${value}\n</${tag}>`)
-    .join('\n\n');
-}
-
-function parseBlk(
-  tags: Readonly<Record<string, string | undefined>>,
-): IBlkDocument {
-  const parsed = parser.parse(makeBlkString(tags));
-  if (!parsed.success) {
-    throw new Error(`BLK parse failed: ${parsed.error.errors.join('; ')}`);
-  }
-  return parsed.data.document;
-}
 
 function makeArmorArcs(totalPoints: number): string {
   return `${totalPoints}\n0\n0\n0`;
@@ -136,7 +116,7 @@ describe('FixedWingSupport uniform Commercial armor (ArmorType.java:669-692, 24 
   ] as const)(
     'weighs Commercial (code 10) on %s t FWS with %i pts as %s t',
     (tonnage, totalArmorPoints, expectedArmor) => {
-      const doc = parseBlk({
+      const doc = parseBlkTags({
         ...BASE_FWS_TAGS,
         tonnage: String(tonnage),
         armor_type: '10',
@@ -163,7 +143,7 @@ describe('FixedWingSupport uniform Commercial armor (ArmorType.java:669-692, 24 
       ['5', 5],
       ['10', 10],
     ] as const) {
-      const doc = parseBlk({
+      const doc = parseBlkTags({
         ...BASE_FWS_TAGS,
         tonnage: '50',
         armor_type: '10',
@@ -243,7 +223,7 @@ describe('FixedWingSupport uniform non-BAR & fighter-code armor densities across
     '%s: weighs <5t and >=5t at pinned density',
     (_label, armorType, typeHeader, armorTechLevel, pts, smallExp, medExp) => {
       const smallRes = computeFixedWingSupportWeight(
-        parseBlk({
+        parseBlkTags({
           ...BASE_FWS_TAGS,
           tonnage: '4.999',
           type: typeHeader,
@@ -258,7 +238,7 @@ describe('FixedWingSupport uniform non-BAR & fighter-code armor densities across
       }
 
       const medRes = computeFixedWingSupportWeight(
-        parseBlk({
+        parseBlkTags({
           ...BASE_FWS_TAGS,
           tonnage: '5',
           type: typeHeader,
@@ -369,7 +349,7 @@ describe('FixedWingSupport authored armorTechLevel preservation and side overrid
       smallExp,
       medExp,
     ) => {
-      const smallDoc = parseBlk({
+      const smallDoc = parseBlkTags({
         ...BASE_FWS_TAGS,
         tonnage: '4.999',
         type: typeHeader,
@@ -390,7 +370,7 @@ describe('FixedWingSupport authored armorTechLevel preservation and side overrid
       }
 
       const medRes = computeFixedWingSupportWeight(
-        parseBlk({
+        parseBlkTags({
           ...BASE_FWS_TAGS,
           tonnage: '5',
           type: typeHeader,
@@ -414,7 +394,7 @@ describe('FixedWingSupport material vs protection separation (BLKFile.java:501-5
       ['10', 1], // 16 / 24 = 0.667 -> 1 t
       ['47', 1], // 16 * 0.038 = 0.608 -> 1 t (BAR 6 at tech D)
     ] as const) {
-      const doc = parseBlk({
+      const doc = parseBlkTags({
         ...BASE_FWS_TAGS,
         tonnage: '50',
         armor_type: armorCode,
@@ -437,7 +417,7 @@ describe('FixedWingSupport material vs protection separation (BLKFile.java:501-5
   it('weighs installed BAR material separately from protection barrating', () => {
     // Installed BAR 10 material (51) + protection barrating 6 at tech D (3):
     // 40 * 0.063 = 2.52 -> 3.0 t (BAR 6 would be 40 * 0.038 = 1.52 -> 2.0 t).
-    const bar10MatBar6Prot = parseBlk({
+    const bar10MatBar6Prot = parseBlkTags({
       ...BASE_FWS_TAGS,
       tonnage: '50',
       armor_type: '51',
@@ -462,7 +442,7 @@ describe('FixedWingSupport material vs protection separation (BLKFile.java:501-5
 
     // Installed BAR 2 material (43) + protection barrating 10 at tech A (0):
     // BAR 2 exists at tech A (0.04 t/pt -> 40 * 0.04 = 1.6 -> 2.0 t); must NOT fail on barrating 10.
-    const bar2MatBar10Prot = parseBlk({
+    const bar2MatBar10Prot = parseBlkTags({
       ...BASE_FWS_TAGS,
       tonnage: '50',
       armor_type: '43',
@@ -478,7 +458,7 @@ describe('FixedWingSupport material vs protection separation (BLKFile.java:501-5
 
     // Installed BAR 10 material (51) + protection barrating 2 at tech A (0):
     // BAR 10 does NOT exist at tech A -> must fail closed even though barrating 2 exists at tech A.
-    const bar10MatInvalidTech = parseBlk({
+    const bar10MatInvalidTech = parseBlkTags({
       ...BASE_FWS_TAGS,
       tonnage: '50',
       armor_type: '51',
@@ -502,7 +482,7 @@ describe('Live public import & calculation paths (FixedWingSupportUnitHandler, m
     // fuel = ceilHalf(50 * 20 / 1000 = 1.0) = 1.0 t
     // cargo = 11.0 t
     // Commercial armor 24 pts = 24 / 24 = 1.0 t -> total = 20.0 t (Standard 16 pts/t would be 1.5 t -> 20.5 t overweight!)
-    const doc = parseBlk({
+    const doc = parseBlkTags({
       ...BASE_FWS_TAGS,
       Name: 'Commercial Courier FWS',
       tonnage: '20',
@@ -562,11 +542,11 @@ describe('Live public import & calculation paths (FixedWingSupportUnitHandler, m
       armor: '7\n4\n4\n4',
     };
 
-    const clanArmorDoc = parseBlk({
+    const clanArmorDoc = parseBlkTags({
       ...baseMixed,
       armor_tech_level: '2',
     });
-    const isArmorDoc = parseBlk(baseMixed);
+    const isArmorDoc = parseBlkTags(baseMixed);
 
     const handler = getUnitTypeRegistry().getHandlerForDocument(clanArmorDoc)!;
     const clanLoaded = handler.parse(clanArmorDoc);
@@ -586,7 +566,7 @@ describe('Live public import & calculation paths (FixedWingSupportUnitHandler, m
 
   it('enforces < 5 t kg rounding vs >= 5 t half-ton rounding through measureBlkSourceMass', () => {
     // 4.999 t small FWS with 19 pts Clan FF (armor_tech_level=2): armor = 0.99 t (kg-standard).
-    const smallDoc = parseBlk({
+    const smallDoc = parseBlkTags({
       ...BASE_FWS_TAGS,
       tonnage: '4.999',
       type: 'Mixed (IS Chassis) Advanced',
@@ -601,7 +581,7 @@ describe('Live public import & calculation paths (FixedWingSupportUnitHandler, m
     expect(smallMass?.weightCharged).toBe(smallMass?.weightRounded);
 
     // 5.0 t medium FWS with 19 pts Clan FF (armor_tech_level=2): armor = 1.0 t (half-ton).
-    const medDoc = parseBlk({
+    const medDoc = parseBlkTags({
       ...BASE_FWS_TAGS,
       tonnage: '5',
       type: 'Mixed (IS Chassis) Advanced',
@@ -619,7 +599,7 @@ describe('Live public import & calculation paths (FixedWingSupportUnitHandler, m
 describe('Fail-closed invalid input & native-requirement boundaries', () => {
   it('fails closed when both armor_type and barrating are missing (including non-native <bar> tag)', () => {
     const missingBoth = computeFixedWingSupportWeight(
-      parseBlk({
+      parseBlkTags({
         ...BASE_FWS_TAGS,
         armor_type: undefined,
         barrating: undefined,
@@ -632,7 +612,7 @@ describe('Fail-closed invalid input & native-requirement boundaries', () => {
 
     // Native BLKFile.java:501 reads <barrating>, never <bar>.
     const nonNativeBarTag = computeFixedWingSupportWeight(
-      parseBlk({
+      parseBlkTags({
         ...BASE_FWS_TAGS,
         armor_type: undefined,
         barrating: undefined,
@@ -668,7 +648,7 @@ describe('Fail-closed invalid input & native-requirement boundaries', () => {
     ];
 
     for (const tags of cases) {
-      const res = computeFixedWingSupportWeight(parseBlk(tags));
+      const res = computeFixedWingSupportWeight(parseBlkTags(tags));
       expect(res.available).toBe(false);
     }
   });
@@ -678,7 +658,7 @@ describe('Fail-closed invalid input & native-requirement boundaries', () => {
     (badCode) => {
       for (const pts of [0, 16]) {
         const res = computeFixedWingSupportWeight(
-          parseBlk({
+          parseBlkTags({
             ...BASE_FWS_TAGS,
             armor_type: String(badCode),
             armor: makeArmorArcs(pts),
@@ -698,7 +678,7 @@ describe('Fail-closed invalid input & native-requirement boundaries', () => {
 
   it('fails closed on FWS patchwork armor (both complete and incomplete tags)', () => {
     const taggedPatchwork = computeFixedWingSupportWeight(
-      parseBlk({
+      parseBlkTags({
         ...BASE_FWS_TAGS,
         armor_type: '7',
         Nose_armor_type: '10',
@@ -716,7 +696,7 @@ describe('Fail-closed invalid input & native-requirement boundaries', () => {
     }
 
     const incompletePatchwork = computeFixedWingSupportWeight(
-      parseBlk({
+      parseBlkTags({
         ...BASE_FWS_TAGS,
         armor_type: '7',
         Nose_armor_type: '10',

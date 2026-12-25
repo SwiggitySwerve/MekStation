@@ -23,13 +23,13 @@ import {
 } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
-import { buildCommandPreviewInputs } from '../GameplayLayout.commandPreview';
 import { commitPhysicalAttackSelection } from '../PhysicalAttackPanel.commit';
 import { EMPTY_DAMAGE } from '../PhysicalAttackPanel.helpers';
 import {
   buildPhysicalAttackForecastInput,
   buildPhysicalAttackOptions,
 } from '../PhysicalAttackPanel.model';
+import { buildLayoutPreviewInputs } from './GameplayLayout.commandPreview.test-helpers';
 
 const UNIT_WEAPONS: readonly IWeaponStatus[] = [
   {
@@ -212,7 +212,7 @@ describe('physical UI/store/engine callers weapon/limb usage wiring', () => {
     'previews %s then %s with %s',
     (fired, attack, limb, failures) => {
       const session = makeSession({ weaponsFiredThisTurn: [fired] });
-      const preview = buildCommandPreviewInputs({
+      const preview = buildLayoutPreviewInputs({
         currentState: session.currentState,
         unitBindings: session.units,
         selectedUnitId: 'p1',

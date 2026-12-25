@@ -112,16 +112,6 @@ describe('MechSprite — side tint', () => {
     expect(body!.getAttribute('style')).toContain('color: rgb(239, 68, 68)');
   });
 
-  it('honors tintOverride for neutral-like units', () => {
-    const { svg } = renderInSvg(
-      <MechSprite token={makeToken()} tintOverride="#9ca3af" />,
-    );
-    const body = svg.querySelector(
-      "[data-testid='mech-sprite-body']",
-    ) as SVGGElement | null;
-    expect(body!.getAttribute('style')).toContain('color: rgb(156, 163, 175)');
-  });
-
   it('applies gray when destroyed regardless of side', () => {
     const { svg } = renderInSvg(
       <MechSprite

@@ -76,6 +76,7 @@ async function waitForE2EStores(page: Page): Promise<void> {
         stores.pilot,
       );
     },
+    undefined,
     { timeout: 15000 },
   );
 }

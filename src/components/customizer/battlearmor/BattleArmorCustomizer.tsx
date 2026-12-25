@@ -104,6 +104,8 @@ export function BattleArmorCustomizer({
         groundMP: s.groundMP,
         jumpMP: s.jumpMP,
         umuMP: s.umuMP,
+        motionType: s.motionType,
+        hasMechanicalJumpBoosters: s.hasMechanicalJumpBoosters,
         weightPerTrooper: s.weightPerTrooper,
         chassisType: s.chassisType,
         techBaseMode: s.techBaseMode,

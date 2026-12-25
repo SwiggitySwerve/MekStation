@@ -18,10 +18,10 @@ import {
 } from '@/lib/campaign/battle/campaignBattle';
 import { Facing, GamePhase, GameSide, MovementType } from '@/types/gameplay';
 import { coordToKey } from '@/utils/gameplay/hexMath';
+import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import { SoloBattleBoard } from '../SoloBattleBoard';
-import { soloBattleGrid } from '../soloBattleBoard.model';
 import { MovementControls } from '../SoloBattleControls';
 import { soloMovementBands } from '../soloMovementOverlay';
 
@@ -92,7 +92,7 @@ describe('soloMovementBands', () => {
       session,
       movementByUnit,
       playerId,
-      soloBattleGrid(session),
+      createRecoveredGridFromSession(session),
     );
     const modes = new Set(cells.map((cell) => cell.mode));
     expect(modes).toEqual(new Set(['walk', 'run']));
@@ -114,7 +114,7 @@ describe('soloMovementBands', () => {
         session,
         movementByUnit,
         opponentId,
-        soloBattleGrid(session),
+        createRecoveredGridFromSession(session),
       ),
     ).toEqual([]);
   });

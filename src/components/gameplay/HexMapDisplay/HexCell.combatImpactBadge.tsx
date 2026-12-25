@@ -5,10 +5,7 @@ import type { ICombatRangeHex, IHexCoordinate } from '@/types/gameplay';
 import { formatCombatAmmoImpact } from '@/utils/gameplay/tacticalMapProjection.combatExplanation';
 
 import { HexCellSvgTextBadge } from './HexCell.badgePrimitives';
-
-function formatDamageValue(value: number): string {
-  return Number.isInteger(value) ? `${value}` : value.toFixed(1);
-}
+import { formatDamageValue } from './HexCell.labels';
 
 function formatAmmoSummary(combatInfo: ICombatRangeHex): string {
   return combatInfo.availableWeaponImpacts

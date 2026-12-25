@@ -12,6 +12,7 @@
  * legality predicate as the single source of truth for Evade legality.
  */
 
+import { runtimeStateUnavailableReason } from '@/lib/battle-session/planning/runtimeMovementStateAvailability';
 import {
   GamePhase,
   MovementType,
@@ -22,7 +23,6 @@ import { getMaxMP } from '@/utils/gameplay/movement';
 import { CLEARING_JAM_MOVE_REASON } from '@/utils/gameplay/movement/jamClearingMove';
 
 import { postureShortcutFor } from '../../help/tacticalShortcuts';
-import { movementActiveTurnUnavailableReason } from './movementCommandAvailability';
 
 /**
  * Evade posture command. Legality mirrors the pre-composer Evade traversal
@@ -38,7 +38,7 @@ const MovementEvadeCommand: ITacticalCommand = {
   requiresConfirmation: false,
   undoable: true,
   availability(ctx) {
-    const unavailable = movementActiveTurnUnavailableReason(ctx);
+    const unavailable = runtimeStateUnavailableReason(ctx);
     if (unavailable) return { available: false, reason: unavailable };
 
     const modeUnavailable = evadeCapabilityUnavailableReason(ctx);

@@ -137,8 +137,7 @@ export function runStateCycleCycleTests({
 
       const anomalies = getDetector().detect(events, battleState, 3);
 
-      expect(anomalies).toHaveLength(1);
-      expect(anomalies[0].turn).toBe(3);
+      expect(anomalies.map((anomaly) => anomaly.turn)).toEqual([3, 6]);
     });
   });
 

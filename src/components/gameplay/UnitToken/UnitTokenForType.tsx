@@ -40,7 +40,6 @@ import {
 } from './BattleArmorPassengerBadges';
 import {
   buildTokenWrapperProps,
-  createAnimationCleanup,
   createAnimationDoneHandler,
   createTokenClickHandler,
   createTokenDoubleClickHandler,
@@ -200,7 +199,7 @@ function KnownUnitToken({
   });
 
   useEffect(
-    () => createAnimationCleanup(movementAnimationId),
+    () => createAnimationDoneHandler(movementAnimationId),
     [movementAnimationId],
   );
 

@@ -7,7 +7,7 @@ const {
   RangeBracket,
   TerrainType,
   TokenUnitType,
-  buildCommandPreviewInputs,
+  buildLayoutPreviewInputs,
   createMinimalGrid,
   makeState,
   makeToken,
@@ -34,7 +34,7 @@ describe('buildCommandPreviewInputs', () => {
     });
     const weapon = makeWeapon();
 
-    const inputs = buildCommandPreviewInputs({
+    const inputs = buildLayoutPreviewInputs({
       currentState: makeState(),
       selectedUnitId: 'a1',
       activeTargetId: 't1',
@@ -82,7 +82,7 @@ describe('buildCommandPreviewInputs', () => {
       ranges: { short: 2, medium: 4, long: 6 },
     });
 
-    const inputs = buildCommandPreviewInputs({
+    const inputs = buildLayoutPreviewInputs({
       currentState: makeState(),
       selectedUnitId: 'a1',
       activeTargetId: 't1',
@@ -142,7 +142,7 @@ describe('buildCommandPreviewInputs', () => {
       unitType: TokenUnitType.Vehicle,
     });
 
-    const inputs = buildCommandPreviewInputs({
+    const inputs = buildLayoutPreviewInputs({
       currentState: makeState({
         units: {
           a1: makeUnitState({
@@ -207,7 +207,7 @@ describe('buildCommandPreviewInputs', () => {
     });
     const weapon = makeWeapon();
 
-    const inputs = buildCommandPreviewInputs({
+    const inputs = buildLayoutPreviewInputs({
       currentState: makeState(),
       selectedUnitId: 'a1',
       activeTargetId: null,
@@ -233,7 +233,7 @@ describe('buildCommandPreviewInputs', () => {
   it('keeps lightweight preview inputs when combat projection is not applicable', () => {
     const weapon = makeWeapon();
 
-    const inputs = buildCommandPreviewInputs({
+    const inputs = buildLayoutPreviewInputs({
       currentState: makeState({ phase: GamePhase.Movement }),
       selectedUnitId: 'a1',
       activeTargetId: 't1',

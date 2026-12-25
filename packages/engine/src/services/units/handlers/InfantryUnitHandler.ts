@@ -163,7 +163,7 @@ export class InfantryUnitHandler extends AbstractUnitTypeHandler<IInfantry> {
       document.armor?.[0] || (armorKit === InfantryArmorKit.NONE ? 0 : 1);
 
     // Specialization (from raw tags)
-    const rawTags = document.rawTags || {};
+    const rawTags = document.rawTags;
     const specialization = this.parseSpecialization(rawTags);
     let protection: Partial<IInfantry> = {};
     try {

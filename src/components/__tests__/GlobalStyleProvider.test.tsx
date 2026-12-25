@@ -9,6 +9,8 @@
  */
 
 import { render, act } from '@testing-library/react';
+import { readFileSync } from 'fs';
+import path from 'path';
 import React from 'react';
 
 import { GlobalStyleProvider } from '@/components/GlobalStyleProvider';
@@ -219,6 +221,25 @@ describe('GlobalStyleProvider', () => {
       expect(root.style.getPropertyValue('--font-size-base')).toBe(
         FONT_SIZE_CSS.large,
       );
+    });
+  });
+
+  describe('Font Size Effect', () => {
+    it('sizes the page text from the chosen value', () => {
+      const css = readFileSync(
+        path.join(process.cwd(), 'src/styles/globals.css'),
+        'utf8',
+      );
+
+      expect(css).toMatch(/^html \{[^}]*font-size: var\(--font-size-base\);/m);
+    });
+
+    it("leaves Medium at the browser's own text size", () => {
+      expect(FONT_SIZE_CSS).toEqual({
+        small: '87.5%',
+        medium: '100%',
+        large: '112.5%',
+      });
     });
   });
 

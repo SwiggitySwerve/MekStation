@@ -9,7 +9,8 @@ import {
 import { formatCombatAmmoImpact } from '@/utils/gameplay/tacticalMapProjection.combatExplanation';
 
 import { appliedCombatCoverModifier } from './HexCell.combatBadgeSummaries';
-import { formatMovementModeLabel } from './HexCell.labels';
+import { formatDamageValue } from './HexCell.labels';
+import { formatMovementModeTitleLabel } from './HexCell.movementOptionSummaries';
 
 /**
  * Hover labels shared by the detailed, combined and compact tabletop
@@ -45,7 +46,7 @@ export function formatMovementHoverModeSuffix(
 ): string {
   return movementInfo.movementMode &&
     movementInfo.movementMode !== movementInfo.movementType
-    ? ` via ${formatMovementModeLabel(movementInfo.movementMode)}`
+    ? ` via ${formatMovementModeTitleLabel(movementInfo.movementMode)}`
     : '';
 }
 
@@ -116,10 +117,6 @@ export function formatCombatWeaponImpactLabel(
       : '';
 
   return `Impact: +${combatInfo.availableWeaponHeat} heat${ammoLabel}${damageLabel}`;
-}
-
-function formatDamageValue(value: number): string {
-  return Number.isInteger(value) ? `${value}` : value.toFixed(1);
 }
 
 export function formatCombatVisibilityLabel(
