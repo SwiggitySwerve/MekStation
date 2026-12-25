@@ -325,7 +325,7 @@ describe('UnitTokenForType events prop wires overlays', () => {
       ],
     ],
   ])(
-    'leaves the pilot marks off a wreck known from %s',
+    'shows a killed pilot, but no living one, on a wreck known from %s',
     (_source, isDestroyed, wrecked) => {
       const hit = (id: string, totalWounds: number, sequence: number) =>
         buildEvent(
@@ -349,7 +349,7 @@ describe('UnitTokenForType events prop wires overlays', () => {
           events={[hit('e-w0', 3, 1), ...wrecked]}
         />,
       );
-      expect(screen.queryByTestId('pilot-unconscious-badge')).toBeNull();
+      expect(screen.queryByTestId('pilot-wound-flash')).toBeNull();
       unmount();
 
       svgRender(
@@ -359,7 +359,8 @@ describe('UnitTokenForType events prop wires overlays', () => {
           events={[hit('e-w0', 6, 1), ...wrecked]}
         />,
       );
-      expect(screen.queryByTestId('pilot-killed-banner')).toBeNull();
+      expect(screen.getByTestId('pilot-killed-banner')).toBeInTheDocument();
+      expect(screen.queryByTestId('pilot-wound-pulse')).toBeNull();
     },
   );
 

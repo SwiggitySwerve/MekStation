@@ -40,11 +40,11 @@ function TokenDamageFeedback({
   return (
     <>
       <PilotWoundFlash
-        hitCount={eventState.pilotHitCount}
+        // Nobody alive sits in a wreck, but a killed pilot can be why it is one.
+        hitCount={wreck ? 0 : eventState.pilotHitCount}
         pastCount={past.pilotHitCount}
-        // Nobody sits in a wreck; the log keeps what happened to the pilot.
         unconscious={!wreck && eventState.unconscious}
-        killed={!wreck && eventState.killed}
+        killed={eventState.killed}
         tokenRadius={FEEDBACK_BODY_RADIUS}
       />
       <CritHitOverlay
