@@ -23,6 +23,8 @@
 
 import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
 
+import { getSQLiteService } from '@/services/persistence/SQLiteService';
+
 import { DurableMatchStore } from './DurableMatchStore';
 import { InMemoryMatchStore } from './InMemoryMatchStore';
 import { shouldUseDurableStore } from './matchDatabaseFile';
@@ -40,11 +42,23 @@ function getGlobalMatchStoreRegistry(): GlobalMatchStoreRegistry {
 }
 
 /**
+ * Open the main database of the calling copy of the server modules, when
+ * matches are kept on disk. Next's API graph and the socket runtime each have
+ * their own `SQLiteService`, and code that finds it closed reads "no data": a
+ * battle would refuse every command. So whoever takes a shared store or
+ * registry opens its own first. Once open, this does nothing.
+ */
+export function openDatabaseOfDurableMatches(): void {
+  if (shouldUseDurableStore()) getSQLiteService().initialize();
+}
+
+/**
  * Default factory used by the REST routes, the WebSocket upgrade
  * handler, and `MatchHostRegistry`. Returns the durable store in
  * production and the in-memory fallback in dev/test.
  */
 export function getDefaultMatchStore(): IMatchStore {
+  openDatabaseOfDurableMatches();
   const registry = getGlobalMatchStoreRegistry();
   let store = registry[MATCH_STORE_SINGLETON_KEY];
   if (!store) {

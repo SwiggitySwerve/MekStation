@@ -5,6 +5,11 @@
 
 import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
 
+import {
+  getSQLiteService,
+  resetSQLiteService,
+} from '@/services/persistence/SQLiteService';
+
 import { DurableMatchStore } from '../DurableMatchStore';
 import {
   _resetDefaultMatchStore,
@@ -42,6 +47,8 @@ describe('getDefaultMatchStore', () => {
   beforeEach(() => {
     // Keep the durable-store branches off-disk for this suite.
     process.env.MULTIPLAYER_DB_PATH = ':memory:';
+    resetSQLiteService();
+    getSQLiteService({ path: ':memory:' });
   });
 
   // `NODE_ENV` is typed read-only on `process.env`; cast through a
@@ -57,6 +64,7 @@ describe('getDefaultMatchStore', () => {
 
   afterEach(() => {
     _resetDefaultMatchStore();
+    resetSQLiteService();
     setNodeEnv(originalNodeEnv);
     if (originalStoreEnv === undefined) {
       delete process.env.MULTIPLAYER_STORE;
