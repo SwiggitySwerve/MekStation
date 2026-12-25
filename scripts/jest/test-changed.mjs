@@ -16,8 +16,8 @@
  * `--bundle` is for several branches joined before a merge. It also takes the
  * tests that turned main red without importing a changed file: tests that reach
  * it through test helpers or files of re-exports, one import further out in
- * src/, tests that name it or read the source tree, and, after a change to the
- * engine, every engine scenario.
+ * src/ (Map.layers.tsx counts as part of Map.tsx), tests that name it or read
+ * the source tree, and, after a change to the engine, every engine scenario.
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -162,6 +162,21 @@ export function chooseTests(changed, files, read, bundle = false) {
   return { chosen, uncovered };
 }
 
+/** Whether `file` is split off from `by`, as Map.layers.tsx is from Map.tsx. */
+const isPartOf = (file, by) =>
+  path.posix.dirname(file) === path.posix.dirname(by) &&
+  path.posix.basename(file).startsWith(`${stem(by)}.`) &&
+  path.posix.basename(by).split('.').length === 2;
+
+/** `files` with the index files and whole modules that pass them on: no step. */
+function asOneModule(files, importing) {
+  const found = new Set(files);
+  for (const one of found)
+    for (const by of importing(one))
+      if (INDEX.test(by) || isPartOf(one, by)) found.add(by);
+  return found;
+}
+
 /** The tests a joined branch needs beyond those that cover its files directly. */
 function bundleTests({ changed, tests, importing, reexports, read }) {
   const found = [];
@@ -178,11 +193,9 @@ function bundleTests({ changed, tests, importing, reexports, read }) {
     addTestsOf(file, `uses ${name} through other files`);
     // In the engine one more step would reach nearly every test.
     if (!file.startsWith('src/') || TEST_PART.test(file)) continue;
-    // An index file only passes the changed file on, so it is no step of its own.
-    const same = new Set([file]);
-    for (const one of same)
-      for (const by of importing(one)) if (INDEX.test(by)) same.add(by);
-    for (const by of new Set([...same, ...[...same].flatMap(importing)]))
+    const same = asOneModule([file], importing);
+    const users = asOneModule([...same].flatMap(importing), importing);
+    for (const by of new Set([...same, ...users]))
       if (by !== file && !TEST_PART.test(by))
         addTestsOf(by, `reaches ${name} through ${path.posix.basename(by)}`);
   }

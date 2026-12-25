@@ -186,3 +186,33 @@ test('a joined branch also gets the tests that name no changed file', () => {
   ]);
   assert.deepEqual(choose('README.md', true), []);
 });
+
+test('a file split into parts is one step for a joined branch', () => {
+  const sources = {
+    'src/token/Token.marks.tsx': '',
+    'src/token/Token.tsx': "import './Token.marks';",
+    'src/map/Map.layers.tsx': "import '../token/Token';",
+    'src/map/Map.tsx': "import './Map.layers';",
+    'src/map/__tests__/Map.opening.test.tsx': "import '../Map';",
+    'src/map/Mapper.tsx': "import './Map.layers';",
+    'src/map/__tests__/Mapper.test.tsx': "import '../Mapper';",
+    'src/page/Page.tsx': "import '../map/Map';",
+    'src/page/__tests__/Page.test.tsx': "import '../Page';",
+  };
+  const { chosen } = chooseTests(
+    ['src/token/Token.marks.tsx'],
+    Object.keys(sources),
+    (name) => sources[name],
+    true,
+  );
+  // Not the page or the mapper: they are one step further.
+  assert.deepEqual(
+    [...chosen],
+    [
+      [
+        'src/map/__tests__/Map.opening.test.tsx',
+        'reaches Token.marks.tsx through Map.tsx',
+      ],
+    ],
+  );
+});
