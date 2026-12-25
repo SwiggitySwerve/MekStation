@@ -57,9 +57,9 @@ describe('campaignLogLine', () => {
     ],
     [
       'finances',
-      'Final payment for contract Garrison (success)',
+      'Final payment for contract Garrison (Success)',
       'moneyIn',
-      '<moneyIn final payment><contract>Garrison (success)',
+      '<moneyIn final payment><contract>Garrison<passed>',
     ],
     [
       'finances',
@@ -197,12 +197,27 @@ describe('campaignLogLine', () => {
     [
       'Contract "Paid Rent" fulfilled (Partial Success)',
       'contract',
-      '<contract>"Paid Rent"<objective> (Partial Success)',
+      '<contract>"Paid Rent"<objective><passed partial>',
     ],
     [
       'Contract "Closed" closed (Success); paid 9 C-bills',
       'contract',
-      '<contract>"Closed" closed (Success)<moneyIn>9 C-bills',
+      '<contract>"Closed"<passed><moneyIn>9 C-bills',
+    ],
+    [
+      'Contract "Failed (Success)" closed (Failed); paid 9 C-bills',
+      'contract',
+      '<contract>"Failed (Success)"<failed><moneyIn>9 C-bills',
+    ],
+    [
+      'Contract "Breach" closed (Breach); paid 9 C-bills',
+      'contract',
+      '<contract>"Breach"<failed breach><moneyIn>9 C-bills',
+    ],
+    [
+      'Final payment for contract Closed (Failed) (Partial Success)',
+      'moneyIn',
+      '<moneyIn final payment><contract>Closed (Failed)<passed partial>',
     ],
     [
       'Contract "Completed" completed',

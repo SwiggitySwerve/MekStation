@@ -95,7 +95,7 @@ function momentFacts(
         ? undefined
         : `· ${Math.round(Number(data.minRatio) * 100)}% BV`,
     ],
-    wipe: () => [first?.side],
+    wipe: () => [first?.side, 'wiped out'],
     'last-stand': () => [first?.name, 'vs', ids.length - 1],
     'ace-kill': () => [first?.name, data.kills, sign('destroyed', 'kills')],
     'head-shot': () => [by, last, '· Head', data.damage],

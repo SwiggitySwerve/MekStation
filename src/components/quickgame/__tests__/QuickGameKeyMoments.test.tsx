@@ -85,6 +85,14 @@ describe('KeyMomentsCard moment rows', () => {
       ['power', 'flame'],
       'Destroyed Heat Jenner · 30 heat',
     ],
+    [
+      'wipe',
+      'Opponent team eliminated',
+      ['b'],
+      {},
+      ['defeat'],
+      'Opponent wiped out',
+    ],
   ] as const)(
     'shows a %s as icons with the names and numbers',
     (type, description, ids, metadata, icons, shown) => {

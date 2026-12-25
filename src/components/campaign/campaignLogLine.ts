@@ -128,6 +128,12 @@ const MESSAGE_KINDS: readonly (readonly [
   [/ destroyed$/, 'destroyed'],
 ];
 
+/** How a contract ended: `words` as stored at the end of its message. */
+const verdict = (words: string): RegExp =>
+  new RegExp(
+    `(?<=^(?:Contract ".*"(?: fulfilled)?|Final payment for contract .+))(?: closed)? \\(${words}\\)(?=$|; paid [\\d,.]+ C-)`,
+  );
+
 /**
  * Standard words of the messages, the kind whose icon says them, and a short
  * word to see beside it where the icon alone does not tell what happened.
@@ -250,6 +256,10 @@ const WORD_KINDS: readonly (readonly [RegExp, LogKind | undefined, string?])[] =
       /(?<=^Contract ".*") fulfilled(?= \((?:Success|Partial Success|Failed|Breach)\)$)/,
       'objective',
     ],
+    [verdict('Success'), 'passed'],
+    [verdict('Partial Success'), 'passed', 'partial'],
+    [verdict('Failed'), 'failed'],
+    [verdict('Breach'), 'failed', 'breach'],
     [
       /(?<=^Contract ".*" closed \([A-Za-z ]+\)); paid (?=[\d,.]+ C-)/,
       'moneyIn',
