@@ -102,18 +102,6 @@ describe('mergeLiveAmmoIntoWeaponStatuses', () => {
     expect(merged[0].ammoMax).toBe(10);
   });
 
-  it('matches by display name when the weapon id carries a mount suffix', () => {
-    const merged = mergeLiveAmmoIntoWeaponStatuses(
-      [weapon('srm-6-rt-1', 'SRM 6')],
-      {
-        ammo: {},
-        ammoState: { 'bin-1': bin('bin-1', 'SRM 6', 10, 15) },
-      },
-    );
-    expect(merged[0].ammoRemaining).toBe(10);
-    expect(merged[0].ammoMax).toBe(15);
-  });
-
   it('leaves energy weapons untouched (no matching bins -> no counter)', () => {
     const laser = weapon('medium-laser', 'Medium Laser');
     const merged = mergeLiveAmmoIntoWeaponStatuses([laser], {

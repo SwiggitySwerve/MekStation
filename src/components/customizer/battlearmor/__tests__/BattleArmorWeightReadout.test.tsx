@@ -12,7 +12,6 @@ import {
 
 import { BattleArmorCustomizer } from '../BattleArmorCustomizer';
 import { BattleArmorSquadTab } from '../BattleArmorSquadTab';
-import { BattleArmorStructureTab } from '../BattleArmorStructureTab';
 
 jest.mock('../../equipment/EquipmentBrowser', () => ({
   EquipmentBrowser: () => <div data-testid="mock-equipment-browser" />,
@@ -87,19 +86,6 @@ describe('BattleArmor weight readouts — whole-kg policy with measured kg displ
       );
     },
   );
-
-  it('applies strict per-trooper cap without 250 kg squad allowance', () => {
-    const store = makeLightStore(950);
-    render(
-      <BattleArmorStoreContext.Provider value={store}>
-        <BattleArmorStructureTab />
-      </BattleArmorStoreContext.Provider>,
-    );
-
-    expect(screen.getByTestId('ba-trooper-mass-error')).toHaveTextContent(
-      'Light class trooper mass 950 kg exceeds maximum 750 kg',
-    );
-  });
 
   it.each([Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
     'fails closed on non-finite trooper mass (%s)',

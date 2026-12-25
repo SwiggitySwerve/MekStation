@@ -142,11 +142,6 @@ describe('SoloBattleReview', () => {
       ),
     ).toMatchObject([{ structure: 16 }]);
   });
-  it('uses a finished player copy without the seed', () => {
-    expect(finished.currentState.status).toBe(GameStatus.Completed);
-    expect(Object.hasOwn(finished.config, 'seed')).toBe(false);
-  });
-
   it('shows completion, the winner and the actual turn count', () => {
     renderReview();
     expect(

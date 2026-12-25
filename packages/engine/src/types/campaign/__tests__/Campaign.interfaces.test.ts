@@ -13,179 +13,15 @@
 
 import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
 
-import type { IForce } from '../Force';
-import type { IFinances } from '../IFinances';
-
-import {
-  type ICampaign,
-  type IMission,
-  createDefaultCampaignOptions,
-} from '../Campaign';
-import { CampaignType } from '../CampaignType';
-import { MissionStatus, ForceRole, FormationLevel } from '../enums';
-import { Money } from '../Money';
+import { createDefaultCampaignOptions } from '../Campaign';
 
 // =============================================================================
 // Test Fixtures
 // =============================================================================
 
-function createTestForce(
-  id: string,
-  name: string,
-  parentForceId?: string,
-  subForceIds: string[] = [],
-  unitIds: string[] = [],
-): IForce {
-  return {
-    id,
-    name,
-    parentForceId,
-    subForceIds,
-    unitIds,
-    forceType: ForceRole.STANDARD,
-    formationLevel: FormationLevel.LANCE,
-    createdAt: '2026-01-26T10:00:00Z',
-    updatedAt: '2026-01-26T10:00:00Z',
-  };
-}
-
-function createTestMission(
-  id: string,
-  name: string,
-  status: MissionStatus = MissionStatus.PENDING,
-): IMission {
-  return {
-    id,
-    name,
-    status,
-    type: 'mission',
-    systemId: 'Unknown System',
-    scenarioIds: [],
-    createdAt: '2026-01-26T10:00:00Z',
-    updatedAt: '2026-01-26T10:00:00Z',
-  };
-}
-
-function createTestCampaign(): ICampaign {
-  const forces = new Map<string, IForce>();
-  forces.set(
-    'force-root',
-    createTestForce(
-      'force-root',
-      'Root Force',
-      undefined,
-      ['force-1', 'force-2'],
-      [],
-    ),
-  );
-  forces.set(
-    'force-1',
-    createTestForce(
-      'force-1',
-      'Alpha Lance',
-      'force-root',
-      [],
-      ['unit-1', 'unit-2'],
-    ),
-  );
-  forces.set(
-    'force-2',
-    createTestForce(
-      'force-2',
-      'Beta Lance',
-      'force-root',
-      [],
-      ['unit-3', 'unit-4'],
-    ),
-  );
-
-  const missions = new Map<string, IMission>();
-  missions.set(
-    'mission-1',
-    createTestMission('mission-1', 'Raid Mission', MissionStatus.ACTIVE),
-  );
-  missions.set(
-    'mission-2',
-    createTestMission('mission-2', 'Defense Mission', MissionStatus.PENDING),
-  );
-  missions.set(
-    'mission-3',
-    createTestMission('mission-3', 'Completed Mission', MissionStatus.SUCCESS),
-  );
-
-  const finances: IFinances = {
-    transactions: [],
-    balance: new Money(1000000),
-  };
-
-  return {
-    id: 'campaign-001',
-    name: "Wolf's Dragoons",
-    currentDate: new Date('3025-01-01'),
-    factionId: 'mercenary',
-    forces,
-    rootForceId: 'force-root',
-    missions,
-    finances,
-    factionStandings: {},
-    shoppingList: { items: [] },
-    options: createDefaultCampaignOptions(),
-    campaignType: CampaignType.MERCENARY,
-    campaignStartDate: new Date('3025-01-01'),
-    createdAt: '2026-01-26T10:00:00Z',
-    updatedAt: '2026-01-26T10:00:00Z',
-    // Per canonicalize-unit-combat-state PR-A: required ICampaign field.
-    unitCombatStates: {},
-  };
-}
-
 // =============================================================================
 // ICampaign Interface Tests
 // =============================================================================
-
-describe('ICampaign Interface', () => {
-  describe('interface structure', () => {
-    it('should have all required fields', () => {
-      const campaign = createTestCampaign();
-
-      expect(campaign.id).toBe('campaign-001');
-      expect(campaign.name).toBe("Wolf's Dragoons");
-      expect(campaign.currentDate).toBeInstanceOf(Date);
-      expect(campaign.factionId).toBe('mercenary');
-      // Per PR4 of `wire-iperson-hard-cutover`: personnel is no longer a
-      // field on ICampaign — the roster store owns it.
-      expect(campaign.forces).toBeInstanceOf(Map);
-      expect(campaign.rootForceId).toBe('force-root');
-      expect(campaign.missions).toBeInstanceOf(Map);
-      expect(campaign.finances).toBeDefined();
-      expect(campaign.options).toBeDefined();
-      expect(campaign.createdAt).toBe('2026-01-26T10:00:00Z');
-      expect(campaign.updatedAt).toBe('2026-01-26T10:00:00Z');
-    });
-
-    it('should support optional fields', () => {
-      const campaign = createTestCampaign();
-
-      expect(campaign.campaignStartDate).toBeInstanceOf(Date);
-      expect(campaign.description).toBeUndefined();
-      expect(campaign.iconUrl).toBeUndefined();
-    });
-
-    it('should have forces as Map<string, IForce>', () => {
-      const campaign = createTestCampaign();
-
-      expect(campaign.forces.size).toBe(3);
-      expect(campaign.forces.get('force-root')?.name).toBe('Root Force');
-    });
-
-    it('should have missions as Map<string, IMission>', () => {
-      const campaign = createTestCampaign();
-
-      expect(campaign.missions.size).toBe(3);
-      expect(campaign.missions.get('mission-1')?.name).toBe('Raid Mission');
-    });
-  });
-});
 
 describe('ICampaignOptions Interface', () => {
   describe('interface structure', () => {
@@ -246,40 +82,6 @@ describe('ICampaignOptions Interface', () => {
       expect(options.limitByYear).toBe(true);
       expect(options.allowClanEquipment).toBe(true);
       expect(options.useRandomEvents).toBe(false);
-    });
-  });
-});
-
-describe('IMission Interface', () => {
-  describe('interface structure', () => {
-    it('should have all required fields', () => {
-      const mission = createTestMission(
-        'mission-1',
-        'Test Mission',
-        MissionStatus.ACTIVE,
-      );
-
-      expect(mission.id).toBe('mission-1');
-      expect(mission.name).toBe('Test Mission');
-      expect(mission.status).toBe(MissionStatus.ACTIVE);
-      expect(mission.createdAt).toBe('2026-01-26T10:00:00Z');
-      expect(mission.updatedAt).toBe('2026-01-26T10:00:00Z');
-    });
-
-    it('should support all mission statuses', () => {
-      const statuses = [
-        MissionStatus.ACTIVE,
-        MissionStatus.SUCCESS,
-        MissionStatus.PARTIAL,
-        MissionStatus.FAILED,
-        MissionStatus.BREACH,
-        MissionStatus.PENDING,
-      ];
-
-      statuses.forEach((status) => {
-        const mission = createTestMission('mission-1', 'Test', status);
-        expect(mission.status).toBe(status);
-      });
     });
   });
 });

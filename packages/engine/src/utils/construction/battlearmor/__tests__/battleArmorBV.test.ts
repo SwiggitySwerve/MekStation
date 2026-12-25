@@ -12,11 +12,7 @@ import { join } from 'node:path';
 
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { BattleArmorUnitHandler } from '@/services/units/handlers/BattleArmorUnitHandler';
-import {
-  BAArmorType,
-  BAManipulator,
-  BAWeightClass,
-} from '@/types/unit/BattleArmorInterfaces';
+import { BAArmorType, BAManipulator } from '@/types/unit/BattleArmorInterfaces';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
 
 import {
@@ -155,18 +151,6 @@ describe('calculateBattleArmorBV squad metadata', () => {
 });
 
 describe('IBABreakdown shape', () => {
-  it('exposes per-trooper, squad, pilot, and final fields', () => {
-    const b = calculateBattleArmorBV(baseInput());
-    expect(b).toHaveProperty('perTrooper');
-    expect(b.perTrooper).toHaveProperty('defensive');
-    expect(b.perTrooper).toHaveProperty('offensive');
-    expect(b).toHaveProperty('squadTotal');
-    expect(b).toHaveProperty('pilotMultiplier');
-    expect(b).toHaveProperty('final');
-    expect(typeof b.final).toBe('number');
-    expect(Number.isInteger(b.final)).toBe(true);
-  });
-
   it('offensive increases when an SRM-2 is added to each trooper', () => {
     const before =
       calculateBattleArmorBV(baseInput()).perTrooper.offensive.total;

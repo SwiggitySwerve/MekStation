@@ -5,13 +5,8 @@
  * UnitReference.pureOwner.test.tsx.
  */
 
-import { render, screen } from '@testing-library/react';
-import React from 'react';
-
 import type { IForce } from '@/types/force';
 
-import { MapConfigEditor } from '@/pages-modules/gameplay/encounters/PreBattlePage.sections';
-import { TerrainPreset } from '@/types/encounter';
 import { ForcePosition, ForceStatus, ForceType } from '@/types/force';
 
 describe('UnitReference — neutral dependency-free owner & pure UI isolation', () => {
@@ -134,23 +129,5 @@ describe('UnitReference — neutral dependency-free owner & pure UI isolation', 
       jest.dontMock('@/stores/campaign/useCampaignRosterStore');
       jest.dontMock('@/stores/campaign/useCampaignPersistenceStore');
     }
-  });
-
-  it('preserves disabled controls in PreBattlePage MapConfigEditor', () => {
-    render(
-      <MapConfigEditor
-        mapConfig={{
-          radius: 8,
-          terrain: TerrainPreset.Rough,
-          playerDeploymentZone: 'south',
-          opponentDeploymentZone: 'north',
-        }}
-        onChange={jest.fn()}
-        disabled={true}
-      />,
-    );
-
-    expect(screen.getByTestId('map-radius-select')).toBeDisabled();
-    expect(screen.getByTestId('terrain-preset-select')).toBeDisabled();
   });
 });

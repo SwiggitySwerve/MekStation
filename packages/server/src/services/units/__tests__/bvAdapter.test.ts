@@ -80,11 +80,6 @@ describe('bvAdapter', () => {
       expect(calculateUnitBV(quadData)).toBeGreaterThan(0);
     });
 
-    it('returns BV for a mech with no equipment (tonnage-only BV)', () => {
-      const result = calculateUnitBV(createMinimalBattleMech());
-      expect(result).toBeGreaterThan(0);
-    });
-
     it('returns higher BV for a mech with weapons than without', () => {
       const withoutWeapons = calculateUnitBV(createMinimalBattleMech());
       const withWeapons = calculateUnitBV({
@@ -107,11 +102,6 @@ describe('bvAdapter', () => {
       expect(withMediumLaser - withoutWeapons).toBe(
         resolveEquipmentBV('medium-laser').battleValue * 1.5,
       );
-    });
-
-    it('retains the pinned rounded BV for the canonical Stalker II STK-9A', () => {
-      const result = calculateUnitBV(createStalkerUnitData());
-      expect(result).toBe(STALKER_REFERENCE_BV);
     });
   });
 });

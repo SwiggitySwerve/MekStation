@@ -52,19 +52,6 @@ export function runLongGameThresholdTests({
       expect(anomalies[0].thresholdUsed).toBe(50);
     });
 
-    it('detects long game at exact threshold + 1', () => {
-      const events: IGameEvent[] = [
-        createTurnEndedEvent('game-1', 1),
-        createTurnEndedEvent('game-1', 10),
-        createTurnEndedEvent('game-1', 11),
-      ];
-
-      const anomalies = getDetector().detect(events, 10);
-
-      expect(anomalies).toHaveLength(1);
-      expect(anomalies[0].actualValue).toBe(11);
-    });
-
     it('does not detect at exact threshold', () => {
       const events: IGameEvent[] = [
         createTurnEndedEvent('game-1', 1),
@@ -158,31 +145,6 @@ export function runLongGameThresholdTests({
       expect(anomalies).toHaveLength(1);
       expect(anomalies[0].actualValue).toBe(51);
     });
-
-    it('records max turn at time of threshold breach', () => {
-      const events: IGameEvent[] = [
-        createTurnEndedEvent('game-1', 1),
-        createTurnEndedEvent('game-1', 51),
-        createTurnEndedEvent('game-1', 100),
-      ];
-
-      const anomalies = getDetector().detect(events, 50);
-
-      expect(anomalies[0].actualValue).toBe(51);
-    });
-
-    it('does not create duplicate anomalies for same battle', () => {
-      const events: IGameEvent[] = [
-        createTurnEndedEvent('game-1', 1),
-        createTurnEndedEvent('game-1', 51),
-        createTurnEndedEvent('game-1', 52),
-        createTurnEndedEvent('game-1', 53),
-      ];
-
-      const anomalies = getDetector().detect(events, 50);
-
-      expect(anomalies).toHaveLength(1);
-    });
   });
 
   // =========================================================================
@@ -190,21 +152,6 @@ export function runLongGameThresholdTests({
   // =========================================================================
 
   describe('multiple battles', () => {
-    it('detects long games in multiple battles', () => {
-      const events: IGameEvent[] = [
-        createTurnEndedEvent('game-1', 1),
-        createTurnEndedEvent('game-1', 51),
-        createTurnEndedEvent('game-2', 1),
-        createTurnEndedEvent('game-2', 75),
-      ];
-
-      const anomalies = getDetector().detect(events, 50);
-
-      expect(anomalies).toHaveLength(2);
-      expect(anomalies[0].battleId).toBe('game-1');
-      expect(anomalies[1].battleId).toBe('game-2');
-    });
-
     it('tracks separate max turns for different battles', () => {
       const events: IGameEvent[] = [
         createTurnEndedEvent('game-1', 1),

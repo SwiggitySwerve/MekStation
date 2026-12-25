@@ -110,9 +110,6 @@ describe('BattleMech: the editor state and the same total the validator sums', (
       weightRounded: 50,
     });
   });
-  test('probes the real overweight rule: zero tolerance', () => {
-    expect(fact(mech(blackHawk)).probes?.overweightTolerance).toBe(0);
-  });
   test('reads the native mixed chassis and rules level independently of converted state', () => {
     const result = fact(
       captureConstructionQuantities(

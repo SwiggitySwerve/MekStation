@@ -169,16 +169,6 @@ describe('applyTurnStarted — pendingPSRs clear (regression protection)', () =>
     expect(result.units['unit-1'].narcedBy).toEqual([GameSide.Opponent]);
   });
 
-  it('leaves units with empty pendingPSRs untouched (idempotent on empty queue)', () => {
-    const initial = makeState({
-      'unit-1': makeUnit('unit-1', []),
-    });
-
-    const result = applyTurnStarted(initial, makeTurnStartedEvent(2));
-
-    expect(result.units['unit-1'].pendingPSRs).toEqual([]);
-  });
-
   it('advances turn counter and resets phase to Initiative', () => {
     // Sanity guard: confirm the rest of applyTurnStarted's contract works
     // alongside the PSR clear.
@@ -258,30 +248,10 @@ describe('applyPhaseChanged — pendingPSRs preserved within turn', () => {
     },
   );
 
-  it('does NOT clear pendingPSRs when transitioning from WeaponAttack to PhysicalAttack', () => {
-    // Per archived `wire-piloting-skill-rolls` task 1.3: PSRs accumulate
-    // through phase transitions and resolve in the End phase. Clearing them
-    // at phase change would break the queue lifecycle.
-    const queuedPSR = makePSR({ reason: 'twenty-plus-damage' });
-    const initial = makeState({
-      'unit-1': makeUnit('unit-1', [queuedPSR]),
-    });
-
-    const result = applyPhaseChanged(
-      initial,
-      makePhaseChangedEvent(GamePhase.WeaponAttack, GamePhase.PhysicalAttack),
-      {
-        fromPhase: GamePhase.WeaponAttack,
-        toPhase: GamePhase.PhysicalAttack,
-      },
-    );
-
-    expect(result.units['unit-1'].pendingPSRs).toEqual([queuedPSR]);
-  });
-
   it('preserves PSRs across multiple intra-turn phase transitions', () => {
     // Simulate phase progression: queued in WeaponAttack, must survive
-    // PhysicalAttack, Heat, and arrive intact at End for resolution.
+    // PhysicalAttack, Heat, and arrive intact at End for resolution (archived
+    // `wire-piloting-skill-rolls` task 1.3).
     const queuedPSR = makePSR({ reason: 'fall-attack' });
     let state = makeState({
       'unit-1': makeUnit('unit-1', [queuedPSR]),

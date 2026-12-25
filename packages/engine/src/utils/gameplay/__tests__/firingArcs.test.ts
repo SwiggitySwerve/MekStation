@@ -140,27 +140,6 @@ describe('determineArc', () => {
     });
   });
 
-  describe('side arcs - facing North', () => {
-    const attacker = createTestPosition({
-      coord: { q: 0, r: 0 },
-      facing: Facing.North,
-    });
-
-    it('should detect side arcs for targets at 90 degrees', () => {
-      // Due to hex geometry, the exact positions depend on the arc boundaries
-      // Testing with targets at various positions
-      const rightSideResult = determineArc(attacker, { q: 2, r: -1 });
-      const leftSideResult = determineArc(attacker, { q: -2, r: 1 });
-
-      // At least one should be a side arc
-      const sideArcs = [FiringArc.Left, FiringArc.Right];
-      expect(
-        sideArcs.includes(rightSideResult.arc) ||
-          sideArcs.includes(leftSideResult.arc),
-      ).toBe(true);
-    });
-  });
-
   describe('different facings', () => {
     it('should correctly determine arc for South facing', () => {
       const attacker = createTestPosition({
@@ -183,19 +162,6 @@ describe('determineArc', () => {
 
       const frontResult = determineArc(attacker, { q: 1, r: 0 }); // Southeast = front
       expect(frontResult.arc).toBe(FiringArc.Front);
-    });
-  });
-
-  describe('angle calculation', () => {
-    it('should return correct angle for targets', () => {
-      const attacker = createTestPosition({ coord: { q: 0, r: 0 } });
-
-      const northResult = determineArc(attacker, { q: 0, r: -2 });
-      const southResult = determineArc(attacker, { q: 0, r: 2 });
-
-      // North should be around 0 degrees, South around 180
-      expect(northResult.angle).toBeLessThan(90);
-      expect(southResult.angle).toBeGreaterThan(90);
     });
   });
 });

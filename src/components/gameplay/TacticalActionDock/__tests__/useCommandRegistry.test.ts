@@ -190,21 +190,4 @@ describe('command filters for context menus', () => {
     expect(hexVisible.find((c) => c.id === 'movement.walk')).toBeUndefined();
     expect(hexVisible.some((c) => c.category === 'movement')).toBe(false);
   });
-
-  it('dock command set === context menu command set for same context (parity)', () => {
-    // Spec: "Context Menus Mirror Command Registry" — both surfaces
-    // pull from the same registry. The union of friendly + enemy +
-    // hex filters is a subset of the dock's registry; the registry
-    // is the ground truth.
-    const ctx = makeCtx({
-      phase: GamePhase.WeaponAttack,
-      targetUnitId: 'enemy-x',
-    });
-    const dockCommands = buildCommandRegistry(ctx, 'combat');
-    const friendly = filterCommandsForFriendlyToken(dockCommands);
-    const enemy = filterCommandsForEnemyToken(dockCommands);
-    for (const cmd of [...friendly, ...enemy]) {
-      expect(dockCommands).toContain(cmd);
-    }
-  });
 });

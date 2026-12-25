@@ -31,6 +31,7 @@ import {
   SqliteHistorySeverity,
   SqliteHistoryState,
 } from '..';
+import { openStoreCopies } from '../../__tests__/storeCopies';
 import { SqliteLinkStore } from '../../links/sqliteLinkTypes';
 import { inventorySqliteDatabase } from '../../sqlite';
 import { digestOf } from '../historyCollector';
@@ -41,7 +42,6 @@ import {
   HOSTED_LEGACY,
   HOSTED_LIVE,
   type IHistoryStorePaths,
-  openHistoryCopies,
 } from './historyStores';
 
 jest.mock('@/services/persistence/SQLiteService', () => {
@@ -65,12 +65,12 @@ afterAll(() => {
 });
 
 async function inspect(
-  mutate: Parameters<typeof openHistoryCopies>[2] = {},
+  mutate: Parameters<typeof openStoreCopies>[2] = {},
   pick: 'both' | 'campaign' | 'matches' = 'both',
 ): Promise<ISqliteHistoryReport> {
   const target = path.join(dir, `copy-${(copy += 1)}`);
   mkdirSync(target);
-  const copies = openHistoryCopies(paths, target, mutate);
+  const copies = openStoreCopies(paths, target, mutate);
   try {
     return await inspectSqliteHistories({
       campaign: pick === 'matches' ? undefined : copies.campaign,
@@ -188,7 +188,7 @@ describe('inspectSqliteHistories', () => {
   it('is deterministic across copies, matches the copy inventory and stores no content', async () => {
     const target = path.join(dir, 'determinism');
     mkdirSync(target);
-    const copies = openHistoryCopies(paths, target);
+    const copies = openStoreCopies(paths, target);
     const sha = (file: string) =>
       createHash('sha256').update(readFileSync(file)).digest('hex');
     const before = [sha(copies.files.campaign), sha(copies.files.matches)];
@@ -255,7 +255,7 @@ describe('inspectSqliteHistories', () => {
     await expect(inspectSqliteHistories({})).rejects.toThrow(/handle/);
     const target = path.join(dir, 'handles');
     mkdirSync(target);
-    const copies = openHistoryCopies(paths, target);
+    const copies = openStoreCopies(paths, target);
     await expect(
       inspectSqliteHistories({
         campaign: copies.campaign,

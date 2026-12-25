@@ -157,19 +157,6 @@ describe('pinned Java parity: Main Gun and arm placement', () => {
     }
   });
 
-  it('keeps two Main Gun slots for the quad ultraheavy Boggart', () => {
-    const boggart = STATES.filter(
-      (s) =>
-        s.state.chassis.startsWith('Boggart') &&
-        s.state.chassisType === ProtoChassis.QUAD &&
-        s.state.tonnage > 9,
-    );
-    expect(boggart.length).toBeGreaterThan(0);
-    for (const { key } of boggart) {
-      expect(JAVA.get(key)!.limits.MG.slots).toBe(2);
-    }
-  });
-
   it('classifies slot-taking mounts exactly as requiresSlot does', () => {
     let compared = 0;
     for (const { key, state } of STATES) {

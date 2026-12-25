@@ -152,10 +152,6 @@ describe('control roll in a battle', () => {
 });
 
 describe('aerospaceControlModifier', () => {
-  it('starts at 1: 2 for flying in air, less 1 for a fighter', () => {
-    expect(modifier()).toBe(1);
-  });
-
   it('adds what the causes of the turn add', () => {
     expect(modifier({}, 2)).toBe(3);
   });

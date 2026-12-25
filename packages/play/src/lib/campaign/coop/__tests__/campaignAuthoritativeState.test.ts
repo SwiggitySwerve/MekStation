@@ -14,7 +14,6 @@
  */
 
 import type { ICampaign } from '@/types/campaign/Campaign';
-import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync';
 import type { IForce } from '@/types/campaign/Force';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
@@ -81,27 +80,6 @@ function makeRosterUnit(
   };
 }
 
-/**
- * Run the builder and assert the exact thrown message.
- *
- * The `projected` check records "nothing is projected on rejection"
- * explicitly. It is a restatement of the throw rather than an independent
- * discriminator — the builder has no partial-return path, so no mutation of
- * the guard can leave the throw intact while assigning — and the row's
- * actual killer is the message-matched `toThrow`.
- */
-function expectNothingProjected(
-  campaign: ICampaign,
-  rosterUnits: readonly IRosterUnitProjection[],
-  message: string,
-): void {
-  let projected: ICampaignAuthoritativeState | undefined;
-  expect(() => {
-    projected = buildCampaignAuthoritativeState(campaign, rosterUnits);
-  }).toThrow(message);
-  expect(projected).toBeUndefined();
-}
-
 describe('buildCampaignAuthoritativeState roster guards', () => {
   it('rejects a roster unit whose persisted source is neither canonical nor custom', () => {
     const campaign = makeCampaign([makeForce('force-alpha', ['unit-1'])]);
@@ -115,11 +93,9 @@ describe('buildCampaignAuthoritativeState roster guards', () => {
       }),
     ];
 
-    expectNothingProjected(
-      campaign,
-      rosterUnits,
-      'Atlas AS7-D has an invalid roster source',
-    );
+    expect(() =>
+      buildCampaignAuthoritativeState(campaign, rosterUnits),
+    ).toThrow('Atlas AS7-D has an invalid roster source');
   });
 
   it('rejects a roster unit missing its catalog reference', () => {
@@ -132,11 +108,9 @@ describe('buildCampaignAuthoritativeState roster guards', () => {
       }),
     ];
 
-    expectNothingProjected(
-      campaign,
-      rosterUnits,
-      'Griffin GRF-1N is missing a catalog reference',
-    );
+    expect(() =>
+      buildCampaignAuthoritativeState(campaign, rosterUnits),
+    ).toThrow('Griffin GRF-1N is missing a catalog reference');
   });
 
   it('rejects a force that references a unit absent from the roster projection', () => {
@@ -147,11 +121,9 @@ describe('buildCampaignAuthoritativeState roster guards', () => {
       makeRosterUnit({ unitId: 'unit-1', unitName: 'Atlas AS7-D' }),
     ];
 
-    expectNothingProjected(
-      campaign,
-      rosterUnits,
-      'Force force-alpha references absent roster unit unit-ghost',
-    );
+    expect(() =>
+      buildCampaignAuthoritativeState(campaign, rosterUnits),
+    ).toThrow('Force force-alpha references absent roster unit unit-ghost');
   });
 
   it('rejects a roster unit claimed by two forces', () => {
@@ -163,11 +135,9 @@ describe('buildCampaignAuthoritativeState roster guards', () => {
       makeRosterUnit({ unitId: 'unit-1', unitName: 'Atlas AS7-D' }),
     ];
 
-    expectNothingProjected(
-      campaign,
-      rosterUnits,
-      'Roster unit unit-1 is in more than one force',
-    );
+    expect(() =>
+      buildCampaignAuthoritativeState(campaign, rosterUnits),
+    ).toThrow('Roster unit unit-1 is in more than one force');
   });
 
   it('projects the roster source identity and force membership the co-op snapshot binds to', () => {

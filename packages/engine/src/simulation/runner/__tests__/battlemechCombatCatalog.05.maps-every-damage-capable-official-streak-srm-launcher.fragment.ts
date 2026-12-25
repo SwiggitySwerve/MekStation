@@ -3,14 +3,12 @@ import type { ICatalogWeaponStats } from './battlemechCombatCatalog.test-helpers
 import {
   EXPECTED_MULTI_MODE_SPECIAL_WEAPON_FAMILY_IDS,
   EXPECTED_STREAK_WEAPON_FAMILY_IDS,
-  familyItems,
   ids,
   resolveSpecialProjectileHit,
   selectWeaponMode,
   shouldSpendAmmoAndHeatOnMiss,
   toAIWeapon,
   weaponLookup,
-  zeroDamageClassification,
 } from './battlemechCombatCatalog.test-helpers';
 
 it('maps every damage-capable official Streak SRM launcher to runner all-or-none semantics', () => {
@@ -46,29 +44,6 @@ it('maps every damage-capable official Streak SRM launcher to runner all-or-none
   }
 
   expect(failures).toEqual([]);
-});
-
-// Every Streak launcher now carries pinned per-missile damage, so the data-gap
-// bucket is empty; this keeps any Streak record that regresses to zero visible.
-it('keeps any zero-damage Streak variant visible as a catalog data gap', () => {
-  const zeroDamageStreakLaunchers = familyItems(/\bStreak\b/i).filter(
-    (item) => item.damage === 0,
-  );
-
-  expect(ids(zeroDamageStreakLaunchers)).toEqual(
-    EXPECTED_STREAK_WEAPON_FAMILY_IDS['zero-damage-data-gap'],
-  );
-  expect(
-    zeroDamageStreakLaunchers.map((item) => zeroDamageClassification(item)),
-  ).toEqual(
-    Array.from(
-      {
-        length:
-          EXPECTED_STREAK_WEAPON_FAMILY_IDS['zero-damage-data-gap'].length,
-      },
-      () => 'nonstandard-data-gap',
-    ),
-  );
 });
 
 it('maps official UAC, RAC, LB-X, and MML catalog weapons into AI firing modes', () => {

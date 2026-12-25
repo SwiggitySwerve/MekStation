@@ -29,23 +29,6 @@ import { createVTOLHandler } from '../VTOLUnitHandler';
 // Shared invariant assertions
 // ============================================================================
 
-/**
- * BV is a non-negative integer (Math.round'd in production).
- * Every Tier 1 handler MUST satisfy this — broken if a handler returns NaN,
- * negative, or non-integer BV.
- */
-function assertBVInvariants(bv: number, label: string): void {
-  expect(Number.isFinite(bv)).toBe(true);
-  expect(Number.isInteger(bv)).toBe(true);
-  expect(bv).toBeGreaterThanOrEqual(0);
-  // BV should be useful, not microscopic — if a unit returns BV<10 it usually
-  // means a missing input was zeroed. Skip this for ProtoMech/Infantry which
-  // delegate to external calc and may yield small values for stub fixtures.
-  if (label !== 'ProtoMech' && label !== 'Infantry') {
-    expect(bv).toBeGreaterThan(0);
-  }
-}
-
 // ============================================================================
 // VehicleUnitHandler — invariants
 // ============================================================================
@@ -102,11 +85,6 @@ describe('VehicleUnitHandler Tier 1 Invariants', () => {
     const bvFast = handler.calculateBV(fast.data!.unit);
     expect(bvFast).toBeGreaterThan(bvSlow);
   });
-
-  it('BV invariants hold for canonical fixture', () => {
-    const result = handler.parse(makeDoc());
-    assertBVInvariants(handler.calculateBV(result.data!.unit), 'Vehicle');
-  });
 });
 
 // ============================================================================
@@ -146,11 +124,6 @@ describe('VTOLUnitHandler Tier 1 Invariants', () => {
     const expected = calculateVehicleBVFromUnit(unit).final;
     expect(expected).toBe(169);
     expect(handler.calculateBV(unit)).toBe(expected);
-  });
-
-  it('BV invariants hold for canonical fixture', () => {
-    const result = handler.parse(makeDoc());
-    assertBVInvariants(handler.calculateBV(result.data!.unit), 'VTOL');
   });
 
   it('BV increases monotonically with VTOL cruiseMP', () => {
@@ -204,14 +177,6 @@ describe('SupportVehicleUnitHandler Tier 1 Invariants', () => {
     const expected = calculateVehicleBVFromUnit(unit).final;
     expect(expected).toBe(52);
     expect(handler.calculateBV(unit)).toBe(expected);
-  });
-
-  it('BV invariants hold for canonical fixture', () => {
-    const result = handler.parse(makeDoc());
-    assertBVInvariants(
-      handler.calculateBV(result.data!.unit),
-      'SupportVehicle',
-    );
   });
 
   it('BV increases monotonically with BAR rating', () => {

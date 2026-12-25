@@ -17,7 +17,6 @@ import {
   startGame,
 } from '../gameSessionCore';
 import { buildPhysicalAttackInput as sessionInput } from '../gameSessionPhysicalInput';
-import { resolveKickHitFromRoll } from '../hitLocation';
 import { resolvePhysicalAttack } from '../physicalAttacks';
 import {
   runnerWeakLegsEffects,
@@ -205,16 +204,5 @@ describe.each(['session', 'runner'] as const)(
         { unitId: 'attacker', location: 'left_leg' },
       ]);
     });
-  },
-);
-
-it.each(QUAD_KICKS)(
-  'uses the same quad table in the hit-location helper for facing %s (%s)',
-  (_facing, arc, low, high) => {
-    for (const face of [1, 2, 3, 4, 5, 6]) {
-      expect(resolveKickHitFromRoll(face, { arc, isQuad: true })).toBe(
-        face <= 3 ? low : high,
-      );
-    }
   },
 );

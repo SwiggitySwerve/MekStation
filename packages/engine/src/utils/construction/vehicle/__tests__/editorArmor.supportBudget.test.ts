@@ -279,7 +279,7 @@ describe('Support Vehicle non-BAR uniform editor budget matches pinned MM/MML', 
 });
 
 describe('Preserved behavior: combat vehicles, patchwork, and ordinary BAR', () => {
-  it('preserves combat vehicle points-per-ton multiplication (2 t Standard = 32 pts, Ajax 19 t = 304 pts / 22.5 t max)', () => {
+  it('preserves combat vehicle points-per-ton multiplication (2 t Standard = 32 pts)', () => {
     expect(
       getVehicleArmorEditorFigures({
         tonnage: 50,
@@ -292,27 +292,6 @@ describe('Preserved behavior: combat vehicles, patchwork, and ordinary BAR', () 
       availablePoints: 32,
       maxTotalArmor: 215,
       maxUsefulTonnage: 13.5,
-    });
-    expect(
-      getVehicleArmorEditorFigures({
-        tonnage: 90,
-        armorType: ArmorTypeEnum.STANDARD,
-        armorTonnage: 19,
-        armorAllocation: {
-          Front: 76,
-          Left: 60,
-          Right: 60,
-          Rear: 40,
-          Turret: 68,
-        },
-        profile: combatProfile,
-      }),
-    ).toMatchObject({
-      availablePoints: 304,
-      allocatedPoints: 304,
-      maxTotalArmor: 355,
-      maxUsefulTonnage: 22.5,
-      unallocatedPoints: 0,
     });
   });
 

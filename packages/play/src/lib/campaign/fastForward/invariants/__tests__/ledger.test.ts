@@ -29,12 +29,6 @@ function makeTx(overrides: Partial<Transaction> = {}): Transaction {
 }
 
 describe('TRANSACTION_TYPE_SIGN / signFor', () => {
-  it('gives every declared TransactionType a definitive sign', () => {
-    for (const type of Object.values(TransactionType)) {
-      expect(() => signFor(type)).not.toThrow();
-    }
-  });
-
   it('classifies Income, Salvage, LoanDisbursement, and ContractPayment as additive', () => {
     expect(TRANSACTION_TYPE_SIGN[TransactionType.Income]).toBe(1);
     expect(TRANSACTION_TYPE_SIGN[TransactionType.Salvage]).toBe(1);

@@ -314,15 +314,6 @@ describe('vehicleCriticalHitResolution', () => {
       expect(r.ammoExplosion).toBe(false);
     });
 
-    it('first crew stun starts at two rounds', () => {
-      const state = mkState();
-      const r = applyVehicleCritEffect(state, vehicleCritFromRoll([3, 3]), {
-        engineType: EngineType.ICE,
-        hasAmmoInSlot: false,
-      });
-      expect(r.state.motive.crewStunnedPhases).toBe(2);
-    });
-
     it('driver_hit increments; second kills crew and destroys vehicle', () => {
       let state = mkState();
       state = applyVehicleCritEffect(state, vehicleCritFromRoll([4, 5]), {

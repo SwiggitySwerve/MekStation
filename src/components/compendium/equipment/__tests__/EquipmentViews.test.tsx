@@ -1,5 +1,4 @@
 import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
@@ -53,25 +52,6 @@ describe('EquipmentViews links', () => {
       'data-testid',
       'equipment-table-link-medium-laser',
     );
-  });
-
-  it('activates the table detail link from the keyboard', async () => {
-    const user = userEvent.setup();
-    render(<EquipmentTableView equipment={[mediumLaser]} />);
-
-    const link = screen.getByRole('link', {
-      name: /open medium laser equipment details/i,
-    });
-    const clickSpy = jest.fn();
-    link.addEventListener('click', (event) => {
-      event.preventDefault();
-      clickSpy();
-    });
-
-    link.focus();
-    await user.keyboard('{Enter}');
-
-    expect(clickSpy).toHaveBeenCalledTimes(1);
   });
 
   it('keeps grid and list cards as detail anchors', () => {

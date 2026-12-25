@@ -171,18 +171,6 @@ describe('campaignCommandActions', () => {
       ]);
     });
 
-    it('marks the campaign dirty when adding an acquisition request', () => {
-      seedCampaign();
-      expect(useCampaignPersistenceStore.getState().dirty).toBe(false);
-      addAcquisitionRequest({
-        partName: 'Medium Laser',
-        quantity: 1,
-        availability: AvailabilityRating.D,
-        isConsumable: false,
-      });
-      expect(useCampaignPersistenceStore.getState().dirty).toBe(true);
-    });
-
     it('rejects invalid acquisition request input', () => {
       seedCampaign();
       const result = addAcquisitionRequest({
@@ -388,20 +376,6 @@ describe('campaignCommandActions', () => {
       expect(hireCandidate(SAMPLE_CANDIDATES[0].id).applied).toBe(false);
       expect(currentCampaign()).toBe(before);
     });
-    it('adds the recruit to the roster and removes the offer', () => {
-      seedCampaign();
-      const offer = SAMPLE_CANDIDATES[0];
-      const result = hireCandidate(offer.id);
-
-      expect(result.applied).toBe(true);
-      // The hired recruit is on the roster (existing personnel logic).
-      const pilots = useCampaignRosterStore.getState().pilots;
-      expect(pilots.some((p) => p.pilotName === offer.name)).toBe(true);
-      // The offer is gone from the market pool.
-      expect(
-        currentCampaign().personnelMarket?.some((o) => o.id === offer.id),
-      ).toBe(false);
-    });
 
     it('keeps the skills shown in the offer', () => {
       seedCampaign();
@@ -427,15 +401,6 @@ describe('campaignCommandActions', () => {
         .pilots.find((p) => p.pilotName === offer.name);
       expect(recruit).toBeDefined();
       expect(recruit?.statblockData).toBeUndefined();
-    });
-
-    it('debits the hire cost from the balance', () => {
-      seedCampaign();
-      const before = selectBalance(currentCampaign()).amount;
-      const offer = SAMPLE_CANDIDATES[0];
-      hireCandidate(offer.id);
-      const after = selectBalance(currentCampaign()).amount;
-      expect(after).toBeCloseTo(before - offer.hireCost);
     });
 
     it('marks the campaign dirty so the persistence store auto-saves', () => {

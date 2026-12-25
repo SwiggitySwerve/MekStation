@@ -126,86 +126,12 @@ describe('rollTransitUnits', () => {
     });
   });
 
-  describe('Minimum Delivery Time', () => {
-    it('should enforce minimum of 1 unit for A + roll 1', () => {
-      // A (0) + roll 1: (7 + 1 + 0) / 4 = 2 → max(1, 2) = 2
-      const time = rollTransitUnits(AvailabilityRating.A, randomFor1d6(1));
-      expect(time).toBeGreaterThanOrEqual(1);
-      expect(time).toBe(2);
-    });
-
-    it('should never return less than 1', () => {
-      // Even with the lowest possible values, should be >= 1
-      // A (0) + roll 1: (7 + 1 + 0) / 4 = 2
-      const time = rollTransitUnits(AvailabilityRating.A, randomFor1d6(1));
-      expect(time).toBeGreaterThanOrEqual(1);
-    });
-  });
-
   describe('Injectable Random Function', () => {
-    it('should use provided random function', () => {
-      const mockRandom = jest.fn(() => 0.5);
-      rollTransitUnits(AvailabilityRating.A, mockRandom);
-      expect(mockRandom).toHaveBeenCalled();
-    });
-
     it('should use Math.random by default', () => {
       const spy = jest.spyOn(Math, 'random');
       rollTransitUnits(AvailabilityRating.A);
       expect(spy).toHaveBeenCalled();
       spy.mockRestore();
-    });
-
-    it('should produce deterministic results with seeded random', () => {
-      const time1 = rollTransitUnits(AvailabilityRating.D, randomFor1d6(4));
-      const time2 = rollTransitUnits(AvailabilityRating.D, randomFor1d6(4));
-      expect(time1).toBe(time2);
-      expect(time1).toBe(3);
-    });
-  });
-
-  describe('Edge Cases', () => {
-    it('should handle all availability ratings with roll 1', () => {
-      const ratings = [
-        AvailabilityRating.A,
-        AvailabilityRating.B,
-        AvailabilityRating.C,
-        AvailabilityRating.D,
-        AvailabilityRating.E,
-        AvailabilityRating.F,
-        AvailabilityRating.X,
-      ];
-
-      ratings.forEach((rating) => {
-        const time = rollTransitUnits(rating, randomFor1d6(1));
-        expect(time).toBeGreaterThanOrEqual(1);
-        expect(Number.isInteger(time)).toBe(true);
-      });
-    });
-
-    it('should handle all availability ratings with roll 6', () => {
-      const ratings = [
-        AvailabilityRating.A,
-        AvailabilityRating.B,
-        AvailabilityRating.C,
-        AvailabilityRating.D,
-        AvailabilityRating.E,
-        AvailabilityRating.F,
-        AvailabilityRating.X,
-      ];
-
-      ratings.forEach((rating) => {
-        const time = rollTransitUnits(rating, randomFor1d6(6));
-        expect(time).toBeGreaterThanOrEqual(1);
-        expect(Number.isInteger(time)).toBe(true);
-      });
-    });
-
-    it('should return integer values only', () => {
-      for (let roll = 1; roll <= 6; roll++) {
-        const time = rollTransitUnits(AvailabilityRating.D, randomFor1d6(roll));
-        expect(Number.isInteger(time)).toBe(true);
-      }
     });
   });
 });

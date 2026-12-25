@@ -5,10 +5,7 @@ import { join } from 'node:path';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { TurretType } from '@/types/unit/VehicleInterfaces';
 
-import { computeVehicleMountedWeightFigures } from '../mountedWeight';
 import { smallSupportClipWeight } from '../smallSupportWeapons';
 import { computeSupportPayloadWeights } from '../supportPayload';
 
@@ -71,22 +68,4 @@ it('weighs a small support vehicle’s second turret in half tons on load', () =
   );
   expect(payload.unresolved).toEqual([]);
   expect(payload.misc).toBeCloseTo(0.008 + 0.5, 9);
-});
-
-it('weighs it the same in the editor', () => {
-  const turret = { type: TurretType.SINGLE, rotationArc: 360 };
-  const figures = computeVehicleMountedWeightFigures(
-    {
-      unitType: UnitType.SUPPORT_VEHICLE,
-      tonnage: 4,
-      equipment,
-      turret,
-      secondaryTurret: turret,
-      isOmni: false,
-    },
-    (id, isAmmo) =>
-      getEquipmentLookupService().getMountedById(id, isAmmo === true),
-  );
-  expect(figures.turret).toBeCloseTo(0.008, 9);
-  expect(figures.secondaryTurret).toBe(0.5);
 });

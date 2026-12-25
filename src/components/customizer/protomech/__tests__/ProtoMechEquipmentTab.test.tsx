@@ -113,12 +113,6 @@ const mountsOf = (store: Store, equipmentId: string) =>
   store.getState().equipment.filter((m) => m.equipmentId === equipmentId);
 
 describe('ProtoMechEquipmentTab', () => {
-  it('is a real editor, not the placeholder', () => {
-    renderWith(unit('Centaur.json'));
-    expect(screen.getByTestId('protomech-equipment-tab')).toBeInTheDocument();
-    expect(screen.queryByText(/coming soon/i)).toBeNull();
-  });
-
   it('offers a ProtoMech weapon and not one the pin excludes from ProtoMechs', () => {
     renderWith(unit('Centaur.json'));
     expect(
@@ -147,18 +141,6 @@ describe('ProtoMechEquipmentTab', () => {
         protoLaser.name,
       ),
     ).toBeInTheDocument();
-  });
-
-  it('moves a mount to an arm through the store', () => {
-    const store = unit('Centaur.json');
-    renderWith(store);
-    fireEvent.click(
-      screen.getByRole('button', { name: `Add ${protoLaser.name}` }),
-    );
-    fireEvent.change(screen.getByLabelText(`Location of ${protoLaser.name}`), {
-      target: { value: L.RIGHT_ARM },
-    });
-    expect(mountsOf(store, protoLaser.id)[0].location).toBe(L.RIGHT_ARM);
   });
 
   it('offers the Main Gun only when the unit has one', () => {

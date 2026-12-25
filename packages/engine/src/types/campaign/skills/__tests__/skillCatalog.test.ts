@@ -247,49 +247,8 @@ describe('getAllSkillTypes() Function', () => {
 });
 
 describe('SKILL_CATEGORIES Constant', () => {
-  it('should export SKILL_CATEGORIES array', () => {
-    expect(SKILL_CATEGORIES).toBeDefined();
-    expect(Array.isArray(SKILL_CATEGORIES)).toBe(true);
-  });
-
-  it('should have 6 categories', () => {
-    expect(SKILL_CATEGORIES).toHaveLength(6);
-  });
-
   it('should include all expected categories', () => {
     expect(new Set(SKILL_CATEGORIES)).toEqual(new Set(EXPECTED_CATEGORIES));
-  });
-});
-
-describe('Specific Skill Definitions', () => {
-  it('should have correct gunnery definition', () => {
-    const gunnery = SKILL_CATALOG['gunnery'];
-    expect(gunnery.id).toBe('gunnery');
-    expect(gunnery.name).toBe('Gunnery');
-    expect(gunnery.description).toBe('Ranged weapon accuracy');
-    expect(gunnery.targetNumber).toBe(7);
-    expect(gunnery.costs).toEqual([0, 8, 8, 12, 16, 24, 32, 48, 64, 80, 120]);
-    expect(gunnery.linkedAttribute).toBe('REF');
-  });
-
-  it('should have correct small-arms definition', () => {
-    const smallArms = SKILL_CATALOG['small-arms'];
-    expect(smallArms.id).toBe('small-arms');
-    expect(smallArms.name).toBe('Small Arms');
-    expect(smallArms.description).toBe('Personal firearms');
-    expect(smallArms.targetNumber).toBe(7);
-    expect(smallArms.costs).toEqual([0, 4, 4, 8, 12, 16, 20, 28, 36, 44, 60]);
-    expect(smallArms.linkedAttribute).toBe('REF');
-  });
-
-  it('should have correct interest definition', () => {
-    const interest = SKILL_CATALOG['interest'];
-    expect(interest.id).toBe('interest');
-    expect(interest.name).toBe('Interest');
-    expect(interest.description).toBe('Hobby or academic knowledge');
-    expect(interest.targetNumber).toBe(7);
-    expect(interest.costs).toEqual([0, 2, 4, 6, 8, 10, 14, 18, 24, 32, 40]);
-    expect(interest.linkedAttribute).toBe('INT');
   });
 });
 

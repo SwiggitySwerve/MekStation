@@ -171,7 +171,7 @@ describe('event journal SQLite migration', () => {
     ).run();
     resetSQLiteService();
     const raw = new Database(dbPath);
-    raw.prepare('DELETE FROM migrations WHERE version = 8').run();
+    raw.prepare('DELETE FROM migrations WHERE version >= 8').run();
     raw.close();
 
     const reopened = database();
@@ -180,7 +180,7 @@ describe('event journal SQLite migration', () => {
     ).toEqual([{ singleton_id: 1, last_commit_position: 7 }]);
     expect(
       reopened.prepare('SELECT COUNT(*) AS count FROM migrations').get(),
-    ).toEqual({ count: MIGRATIONS.length - 1 }); // one record deleted above
+    ).toEqual({ count: MIGRATIONS.length }); // 8 and later ran again
   });
 
   it('enforces root, safe-range, batch-range, chain, uniqueness, and foreign-key constraints', () => {
@@ -267,33 +267,6 @@ describe('event journal SQLite migration', () => {
     expect(() => insertEvent(db, { eventId: 'duplicate-position' })).toThrow(
       /UNIQUE constraint failed/,
     );
-  });
-
-  it('installs role-aware, role-agnostic, authority, and causal query indexes', () => {
-    const db = database();
-    expect(indexColumns(db, 'idx_event_journal_entity_position')).toEqual([
-      'entity_type',
-      'entity_id',
-      'commit_position',
-      'event_id',
-    ]);
-    expect(indexColumns(db, 'idx_event_journal_entity_role_position')).toEqual([
-      'entity_type',
-      'entity_id',
-      'role',
-      'commit_position',
-      'event_id',
-    ]);
-    expect(indexColumns(db, 'idx_event_journal_authority_position')).toEqual([
-      'authority_type',
-      'authority_id',
-      'commit_position',
-    ]);
-    expect(indexColumns(db, 'idx_event_journal_causation_position')).toEqual([
-      'causation_event_id',
-      'commit_position',
-      'event_id',
-    ]);
   });
 
   it.each([

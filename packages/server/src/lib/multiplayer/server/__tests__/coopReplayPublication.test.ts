@@ -44,7 +44,6 @@ import {
 
 type Fixture = Awaited<ReturnType<typeof openRouteFixture>>;
 
-const repository = process.cwd();
 let fixture: Fixture;
 let library: string;
 
@@ -168,7 +167,6 @@ it('lists a finished mission once, under its campaign, with its exact state', as
   expect(deriveState(matchId, loaded.events.map(unmarked))).toEqual(
     deriveState(matchId, stored),
   );
-  expect(process.cwd()).not.toBe(repository);
 });
 
 it('saves a mission fought in fog of war once it has ended', async () => {

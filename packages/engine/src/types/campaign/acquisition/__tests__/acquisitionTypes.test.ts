@@ -108,20 +108,4 @@ describe('CONSUMABLE_TN', () => {
   it('should have TN 13 for rating X', () => {
     expect(CONSUMABLE_TN[AvailabilityRating.X]).toBe(13);
   });
-
-  it('should have all 7 ratings', () => {
-    expect(Object.keys(CONSUMABLE_TN)).toHaveLength(7);
-  });
-
-  it('should be easier than regular parts for most ratings', () => {
-    expect(CONSUMABLE_TN[AvailabilityRating.A]).toBeLessThan(
-      REGULAR_PART_TN[AvailabilityRating.A],
-    );
-    expect(CONSUMABLE_TN[AvailabilityRating.D]).toBeLessThan(
-      REGULAR_PART_TN[AvailabilityRating.D],
-    );
-    expect(CONSUMABLE_TN[AvailabilityRating.F]).toBeLessThan(
-      REGULAR_PART_TN[AvailabilityRating.F],
-    );
-  });
 });

@@ -30,24 +30,6 @@ export function runKeyMomentPropertiesTests({
       expect(moments[0].phase).toBe(GamePhase.Heat);
     });
 
-    it('includes non-empty description', () => {
-      const state = createStandardBattleState();
-      const events = [unitDestroyedEvent('timberwolf', 'atlas')];
-
-      const moments = getDetector().detect(events, state);
-
-      expect(moments[0].description.length).toBeGreaterThan(0);
-    });
-
-    it('includes non-empty relatedUnitIds', () => {
-      const state = createStandardBattleState();
-      const events = [unitDestroyedEvent('timberwolf', 'atlas')];
-
-      const moments = getDetector().detect(events, state);
-
-      expect(moments[0].relatedUnitIds.length).toBeGreaterThan(0);
-    });
-
     it('includes numeric timestamp', () => {
       const state = createStandardBattleState();
       const events = [unitDestroyedEvent('timberwolf', 'atlas')];

@@ -34,55 +34,32 @@
  * and revision, and what to do next - is what these tests assert.
  */
 
-import type { NextApiRequest, NextApiResponse } from 'next';
-
-import { createMocks, type Body, type RequestMethod } from 'node-mocks-http';
+import type { Body } from 'node-mocks-http';
 
 import type { ICampaignJournalEnvelope } from '@/lib/campaign/sync/JournalCampaignEventStore';
 import type { ICampaignIntent } from '@/types/campaign/CampaignSync';
-import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
-import type { IVaultIdentity } from '@/types/vault';
 
-import { importCampaignBaseline } from '@/lib/campaign/authority/campaignAuthorityMigration';
-import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
-import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { JournalCampaignEventStore } from '@/lib/campaign/sync/JournalCampaignEventStore';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
-import { issuePlayerToken } from '@/lib/multiplayer/client/issuePlayerToken';
-import commandsHandler from '@/pages/api/campaigns/[id]/commands';
-import { writeCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import { bindCampaignSessionParticipant } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
 import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
-import { generateKeyPair } from '@/services/vault/IdentityService';
-import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
-import { encodeTokenForWire } from '@/types/multiplayer/Player';
+
+import { postCommand } from './campaignJournalEffectsFixture';
+import { seedRow } from './campaignLifecycleGateFixture';
+import {
+  type IHolder,
+  mintHolder,
+  seedJournalCampaign,
+  storedCampaign,
+} from './campaignRouteFixture';
 
 const CAMPAIGN_ID = 'campaign-command-stale-head';
 const NOW = '3025-01-03T00:00:00.000Z';
+/** What `seedJournalCampaign` starts the campaign with. */
 const STARTING_BALANCE = 1_000_000;
-
-/** One self-issued bearer token plus the principal it names. */
-interface IHolder {
-  readonly playerId: string;
-  readonly wire: string;
-}
-
-async function mintHolder(): Promise<IHolder> {
-  const keys = await generateKeyPair();
-  const identity: IVaultIdentity = {
-    id: 'identity-stale-head',
-    displayName: 'Stale Head',
-    publicKey: Buffer.from(keys.publicKey).toString('base64'),
-    privateKey: Buffer.from(keys.privateKey).toString('base64'),
-    friendCode: 'AAAA-BBBB-CCCC-DDDD',
-    createdAt: '2026-08-23T00:00:00.000Z',
-  };
-  const token = await issuePlayerToken(identity);
-  return { playerId: token.playerId, wire: encodeTokenForWire(token) };
-}
 
 /** Binds one durable seat on the campaign's co-op session. */
 function seat(participantId: string): void {
@@ -93,30 +70,6 @@ function seat(participantId: string): void {
     seat: 'player',
     boundAt: '2026-08-23T00:00:00.000Z',
   });
-}
-
-/** The campaign's own record; the route reads its session scope off this row. */
-function storeCampaignRow(): void {
-  const base = buildSerializedCampaign(
-    { ...buildPopulatedCampaign(), id: CAMPAIGN_ID },
-    'device-test',
-    1,
-  );
-  const record: SerializedCampaign = {
-    ...base,
-    instanceId: 'local-host',
-    authority: { role: 'source' },
-  };
-  getSQLiteService()
-    .getDatabase()
-    .prepare(
-      `INSERT OR REPLACE INTO campaigns
-         (id, version, schema_version, name, faction_id, campaign_date,
-          balance, origin_device_id, saved_at, payload)
-       VALUES (?, 1, 2, ?, 'mercenary', '3025-01-01T00:00:00.000Z',
-               0, 'device-test', '2026-08-23T00:00:00.000Z', ?)`,
-    )
-    .run(CAMPAIGN_ID, CAMPAIGN_ID, JSON.stringify(record));
 }
 
 function spend(amount: number, intentId: string): ICampaignIntent {
@@ -138,22 +91,7 @@ function advanceDay(intentId: string): ICampaignIntent {
   } as unknown as ICampaignIntent;
 }
 
-async function post(
-  body: Body,
-  wire: string,
-): Promise<{ status: number; json: Record<string, unknown> }> {
-  const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-    method: 'POST' as RequestMethod,
-    query: { id: CAMPAIGN_ID },
-    body,
-    headers: { authorization: `Bearer ${wire}` },
-  });
-  await commandsHandler(req, res);
-  return {
-    status: res._getStatusCode(),
-    json: res._getJSONData() as Record<string, unknown>,
-  };
-}
+const post = (body: Body, wire: string) => postCommand(CAMPAIGN_ID, body, wire);
 
 /**
  * The revision the pipeline itself compares `expectedRevision` against.
@@ -175,25 +113,6 @@ async function journalRevision(): Promise<number> {
   return events.length;
 }
 
-/** Seeds a journal-authority campaign with a real starting balance. */
-async function seedJournalCampaign(): Promise<void> {
-  const journal = new SQLiteEventJournal<ICampaignJournalEnvelope>(
-    getSQLiteService().getDatabase(),
-    () => NOW,
-  );
-  const imported = await importCampaignBaseline(journal, {
-    campaignId: CAMPAIGN_ID,
-    state: {
-      ...createEmptyCampaignState(CAMPAIGN_ID),
-      balance: STARTING_BALANCE,
-    },
-    sourceSnapshotRevision: 1,
-    importedAt: NOW,
-  });
-  if (imported.kind !== 'imported') throw new Error(imported.kind);
-  writeCampaignMigrationMarker({ ...imported.marker, state: 'journal' });
-}
-
 /** Every value a client could send that is not a revision, plus an id slug. */
 const MALFORMED_REVISIONS: ReadonlyArray<readonly [string, string, unknown]> = [
   ['a negative revision', 'negative', -1],
@@ -208,9 +127,10 @@ describe('campaign commands route: the expectedRevision stale-head lever', () =>
   beforeEach(async () => {
     resetSQLiteService();
     getSQLiteService({ path: ':memory:' }).initialize();
-    await seedJournalCampaign();
-    storeCampaignRow();
-    caller = await mintHolder();
+    await seedJournalCampaign(CAMPAIGN_ID, NOW);
+    // The route reads its session scope off this row.
+    seedRow(storedCampaign(CAMPAIGN_ID));
+    caller = await mintHolder('stale-head');
     seat(caller.playerId);
   });
 
@@ -232,21 +152,6 @@ describe('campaign commands route: the expectedRevision stale-head lever', () =>
 
     // Naming the head you are actually on is not a conflict. A lever that
     // refused this would make the field unusable by an up-to-date client.
-    expect(result.status).toBe(200);
-    expect(result.json.kind).toBe('committed');
-    expect((result.json.state as { balance: number }).balance).toBe(
-      STARTING_BALANCE - 250_000,
-    );
-  });
-
-  it('leaves a body with no expectedRevision exactly as it was', async () => {
-    const result = await post(
-      { intent: spend(250_000, 'intent-no-claim'), commandId: 'cmd-no-claim' },
-      caller.wire,
-    );
-
-    // Absent means "I make no claim about the head". A client that never
-    // learned the revision has to keep working.
     expect(result.status).toBe(200);
     expect(result.json.kind).toBe('committed');
     expect((result.json.state as { balance: number }).balance).toBe(

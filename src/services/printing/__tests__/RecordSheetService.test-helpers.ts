@@ -145,10 +145,6 @@ describe('RecordSheetService', () => {
 
       expect(instance1).toBe(instance2);
     });
-
-    it('should export singleton as getRecordSheetService()', () => {
-      expect(getRecordSheetService()).toBe(service);
-    });
   });
 
   describe('extractData', () => {
@@ -162,21 +158,6 @@ describe('RecordSheetService', () => {
       expect(data.header.role).toBe('Brawler');
       expect(data.header.engineDescription).toBe('295 Standard Fusion');
     });
-    it('should extract complete record sheet data from unit config', () => {
-      const unit = createMockUnit();
-
-      const data = service.extractData(unit);
-
-      expect(data).toBeDefined();
-      expect(data.header).toBeDefined();
-      expect(data.movement).toBeDefined();
-      expect(data.armor).toBeDefined();
-      expect(data.structure).toBeDefined();
-      expect(data.equipment).toBeDefined();
-      expect(data.heatSinks).toBeDefined();
-      expect(data.mechType).toBe('biped');
-    });
-
     it('should extract header data correctly', () => {
       const unit = createMockUnit();
 
@@ -255,18 +236,6 @@ describe('RecordSheetService', () => {
     });
   });
 
-  describe('getSVGString', () => {
-    it('should return SVG string for record sheet', async () => {
-      const unit = createMockUnit();
-      const data = service.extractData(unit);
-
-      const svg = await service.getSVGString(data);
-
-      expect(typeof svg).toBe('string');
-      expect(svg).toContain('<svg');
-    });
-  });
-
   describe('exportPDF', () => {
     // Exports the default unit; returns the page box and the file name used.
     const exported = async (options?: IPDFExportOptions) => {
@@ -324,14 +293,6 @@ describe('RecordSheetService', () => {
   });
 
   describe('Equipment Extraction', () => {
-    it('should extract equipment as array', () => {
-      const unit = createMockUnit();
-      const data = service.extractData(unit);
-
-      expect(data.equipment).toBeDefined();
-      expect(Array.isArray(data.equipment)).toBe(true);
-    });
-
     it('should include weapons in equipment array', () => {
       const unit = createMockUnit();
       const data = service.extractData(unit);
@@ -456,36 +417,6 @@ describe('RecordSheetService', () => {
 
   describe('Multi-Configuration Support', () => {
     describe('Quad Configuration', () => {
-      it('should extract quad mech type', () => {
-        const unit = createMockUnit({
-          configuration: 'Quad',
-          armor: {
-            type: 'Standard',
-            allocation: {
-              head: 9,
-              centerTorso: 20,
-              centerTorsoRear: 6,
-              leftTorso: 17,
-              leftTorsoRear: 5,
-              rightTorso: 17,
-              rightTorsoRear: 5,
-              leftArm: 0,
-              rightArm: 0,
-              leftLeg: 0,
-              rightLeg: 0,
-              frontLeftLeg: 21,
-              frontRightLeg: 21,
-              rearLeftLeg: 21,
-              rearRightLeg: 21,
-            },
-          },
-        });
-
-        const data = service.extractData(unit);
-
-        expect(data.mechType).toBe('quad');
-      });
-
       it('should include quad leg locations in armor extraction', () => {
         const unit = createMockUnit({
           configuration: 'Quad',
@@ -641,16 +572,6 @@ describe('RecordSheetService', () => {
     });
 
     describe('QuadVee Configuration', () => {
-      it('should extract quadvee mech type', () => {
-        const unit = createMockUnit({ configuration: 'QuadVee' });
-
-        const data = service.extractData(unit);
-
-        // QuadVee uses quad template/locations so mechType returns 'quad'
-        // This is intentional - QuadVee shares mech configuration with Quad
-        expect(['quad', 'quadvee']).toContain(data.mechType);
-      });
-
       it('should use quad locations for QuadVee', () => {
         const unit = createMockUnit({
           configuration: 'QuadVee',

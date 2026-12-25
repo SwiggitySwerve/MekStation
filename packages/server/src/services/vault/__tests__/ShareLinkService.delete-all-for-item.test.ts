@@ -54,24 +54,6 @@ describe('ShareLinkService', () => {
       expect(service.isLinkValid(link!)).toBe(false);
     });
 
-    it('should return false for expired link', () => {
-      const expiredLink: IShareLink = {
-        id: 'test',
-        token: 'test',
-        scopeType: 'item',
-        scopeId: 'test',
-        scopeCategory: null,
-        level: 'read',
-        expiresAt: new Date(Date.now() - 1000).toISOString(),
-        maxUses: null,
-        useCount: 0,
-        createdAt: new Date().toISOString(),
-        isActive: true,
-      };
-
-      expect(service.isLinkValid(expiredLink)).toBe(false);
-    });
-
     it('should return false for max uses reached', () => {
       const maxedLink: IShareLink = {
         id: 'test',

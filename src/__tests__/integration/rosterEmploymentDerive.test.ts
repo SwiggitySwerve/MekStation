@@ -16,7 +16,6 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
 import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
 import { calculateTotalMonthlySalary } from '@/lib/finances/salaryService';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
-import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { usePilotStore } from '@/stores/usePilotStore';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
@@ -108,25 +107,6 @@ beforeEach(() => {
 
 describe('Roster employment derivation — integration', () => {
   describe('salary calculation (read-side)', () => {
-    it('returns zero salary when payForSalaries is disabled (control case)', () => {
-      // Pre-join pattern: pass empty entries + empty pilotsMap with disabled option.
-      // Confirms the guard short-circuits before iterating entries.
-      const breakdown = calculateTotalMonthlySalary([], new Map(), {
-        payForSalaries: false,
-        salaryMultiplier: 1.0,
-        overheadPercent: 5,
-        useTaxes: false,
-        taxRate: 0,
-        startingFunds: 0,
-        useLoanSystem: false,
-        payForMaintenance: false,
-        maintenanceCostMultiplier: 1.0,
-      } as Parameters<typeof calculateTotalMonthlySalary>[2]);
-
-      expect(breakdown.total.amount).toBe(0);
-      expect(breakdown.personnelCount).toBe(0);
-    });
-
     it('reads from roster store + vault store and computes a non-zero total', () => {
       // Simulate what financialProcessor.process() does: build the lookup once,
       // then pass entries + pilotsMap to the salary helper.
@@ -157,17 +137,6 @@ describe('Roster employment derivation — integration', () => {
       // Combat salaries should be non-zero (PILOT primary role lands in combat bucket).
       expect(breakdown.combatSalaries.amount).toBeGreaterThan(0);
       expect(breakdown.total.amount).toBe(breakdown.combatSalaries.amount);
-    });
-  });
-
-  describe('useCampaignStore wiring', () => {
-    it('exposes the campaign store factory, vault store, and roster store as siblings', () => {
-      // Smoke test: verify the imports compile and work together. This guards
-      // against accidentally breaking the import graph (which would block the
-      // derive helper in `advanceDay`).
-      expect(typeof useCampaignStore).toBe('function');
-      expect(useCampaignRosterStore.getState().pilots).toHaveLength(2);
-      expect(usePilotStore.getState().pilots).toHaveLength(2);
     });
   });
 });

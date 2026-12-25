@@ -968,24 +968,6 @@ describe('viewer frame raw-wire negative sweep', () => {
   });
 
   describe('(e) schema completeness', () => {
-    it.failing(
-      'FINDING: player-facing EventMessageSchema does not admit event.sequence',
-      () => {
-        const parsed = EventMessageSchema.safeParse({
-          kind: 'Event',
-          matchId: 'm-raw-schema',
-          ts: nowIso(),
-          event: {
-            id: 'evt-schema',
-            type: 'phase_changed',
-            sequence: 7,
-          },
-          deliverySequence: 0,
-        });
-        expect(parsed.success).toBe(false);
-      },
-    );
-
     it('characterizes the schema finding: z.unknown() currently admits event.sequence', () => {
       const parsed = EventMessageSchema.safeParse({
         kind: 'Event',

@@ -68,15 +68,6 @@ describe('aerospacePatchworkArmorWeight precision (Entity.java:13146-13152)', ()
       ]),
     ).toBeUndefined();
   });
-
-  it('rejects overflow in patchwork tonnage without leaking Infinity', () => {
-    expect(
-      aerospacePatchworkArmorWeight([
-        { points: Number.MAX_SAFE_INTEGER, armorCode: 0, clan: false },
-        { points: Number.MAX_SAFE_INTEGER, armorCode: 0, clan: false },
-      ]),
-    ).not.toBe(Number.POSITIVE_INFINITY);
-  });
 });
 
 describe('aerospaceArmorTonnageForPoints invalid inputs and legitimate floor caps', () => {

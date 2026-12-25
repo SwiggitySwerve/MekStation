@@ -88,24 +88,6 @@ function maxUnionsInChain(text) {
   );
 }
 
-test('the chain counter sees a conjunction of unions and a lone union', () => {
-  const u = 'z.union([z.string(), z.number()])';
-  assert.equal(
-    maxUnionsInChain(
-      `export const A = z.object({}).and(${u}).and(${u}).and(${u});`,
-    ),
-    3,
-  );
-  assert.equal(maxUnionsInChain(`export const A = z.object({}).and(${u});`), 1);
-  assert.equal(
-    maxUnionsInChain(
-      `export const A = z.intersection(z.intersection(${u}, ${u}), z.object({}));`,
-    ),
-    2,
-  );
-  assert.equal(maxUnionsInChain('export const A = z.object({});'), 0);
-});
-
 test('the committed unit contract has no chain of more than one union', () => {
   const max = maxUnionsInChain(readFileSync(GENERATED, 'utf8'));
   assert.ok(

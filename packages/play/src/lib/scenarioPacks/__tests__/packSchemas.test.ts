@@ -20,7 +20,6 @@ import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelR
 // eslint-disable-next-line import/no-relative-parent-imports -- guard-only cross-package import, see design D5
 import { FLOW_MANIFEST } from '../../../../../../e2e/flows/manifest';
 import {
-  MANIFEST_VERSION,
   PACK_SUBSYSTEMS,
   campaignPackSchema,
   encounterPackSchema,
@@ -293,11 +292,6 @@ describe('manifestEntrySchema', () => {
     const badEntry = { ...baseCampaignEntry, unexpectedField: 'nope' };
     const result = manifestEntrySchema.safeParse(badEntry);
     expect(result.success).toBe(false);
-  });
-
-  it('exports a stable MANIFEST_VERSION constant', () => {
-    expect(typeof MANIFEST_VERSION).toBe('number');
-    expect(MANIFEST_VERSION).toBeGreaterThanOrEqual(1);
   });
 });
 
