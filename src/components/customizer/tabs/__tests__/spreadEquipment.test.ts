@@ -133,19 +133,26 @@ it('names a full location instead of placing a part', () => {
   ).toBe(false);
 });
 
+const reopen = (store: ReturnType<typeof newMech>) =>
+  new UnitLoaderService().mapToUnitState(
+    {
+      ...serializeCustomUnitState(store.getState(), {
+        id: 'spread',
+        chassis: 'Spread',
+        variant: 'T',
+        era: Era.DARK_AGE,
+      }),
+    },
+    false,
+  );
+
 it('comes back whole from a save', () => {
   const store = newMech();
   store
     .getState()
     .addEquipmentAtLocation(item(DAMPER), MechLocation.CENTER_TORSO);
   const before = mountOf(store, DAMPER);
-  const saved = serializeCustomUnitState(store.getState(), {
-    id: 'spread',
-    chassis: 'Spread',
-    variant: 'T',
-    era: Era.DARK_AGE,
-  });
-  const again = new UnitLoaderService().mapToUnitState({ ...saved }, false);
+  const again = reopen(store);
   const mounts = again.equipment.filter((e) => e.equipmentId === DAMPER);
   expect(mounts).toHaveLength(1);
   expect(mounts[0]).toMatchObject({
@@ -156,6 +163,52 @@ it('comes back whole from a save', () => {
     spreadSlots: before.spreadSlots,
   });
   expect(again.bvContext?.sourceOnlySlots ?? []).toEqual([]);
+});
+
+it('keeps the slots of two dampers apart in a save', () => {
+  const store = newMech();
+  for (const location of [MechLocation.LEFT_TORSO, MechLocation.RIGHT_TORSO])
+    expect(
+      store.getState().addEquipmentAtLocation(item(DAMPER), location).success,
+    ).toBe(true);
+  const slotsOf = (state: ReturnType<typeof reopen>) =>
+    state.equipment
+      .filter((e) => e.equipmentId === DAMPER)
+      .map(({ location, slots, spreadSlots }) => ({
+        location,
+        slots,
+        spreadSlots,
+      }));
+  const again = reopen(store);
+  expect(slotsOf(again)).toEqual(slotsOf(store.getState()));
+  expect(again.bvContext?.sourceOnlySlots ?? []).toEqual([]);
+});
+
+it.each([
+  ['changed to a LAM', true],
+  ['added to a LAM', false],
+])('still needs a location when %s, also after a save', (_, first) => {
+  const store = newMech();
+  if (first)
+    store
+      .getState()
+      .addEquipmentAtLocation(item(DAMPER), MechLocation.LEFT_TORSO);
+  store.getState().setConfiguration(MechConfiguration.LAM);
+  if (!first) store.getState().addEquipment(item(DAMPER));
+  const errors = (state: ReturnType<typeof reopen>) =>
+    validateUnit(
+      projectMechValidation(state, {
+        totalStructuralWeight: 20,
+        equipmentRegistryReady: true,
+        equipmentCatalog: getEquipmentLookupService().getAllEquipment(),
+      }),
+    ).results.flatMap((result) =>
+      result.errors
+        .map(({ message }) => message)
+        .filter((message) => /Damper needs a location/.test(message)),
+    );
+  expect(errors(store.getState())).toHaveLength(1);
+  expect(errors(reopen(store))).toHaveLength(1);
 });
 
 it('needs a slot more on a tripod and is placed again', () => {

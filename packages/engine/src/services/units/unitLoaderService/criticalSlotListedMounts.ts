@@ -65,6 +65,7 @@ export function claimMount(
 export function withSpreadCells(
   item: IMountedEquipmentInstance,
   resolved: ReadonlyMap<MechLocation, readonly IResolvedCriticalSlot[]>,
+  claimed: ReadonlyMap<MechLocation, ReadonlySet<number>>,
   systems: CriticalSlotSystemContext | undefined,
 ): IMountedEquipmentInstance | undefined {
   const configuration = systems?.configuration;
@@ -72,19 +73,22 @@ export function withSpreadCells(
   if (isSourcePhysicalWeapon(item.equipmentId)) return undefined;
   const plan = spreadPlan(item.equipmentId, configuration);
   if (!plan) return undefined;
-  const placement = spreadPlacement(plan, item.location, (location) =>
-    takeMatchingSlots(
-      resolved.get(location) ?? [],
-      new Set(),
+  const placement = spreadPlacement(plan, item.location, (location) => {
+    const cells = resolved.get(location) ?? [];
+    // The slots the save lists for this very mount are claimed already.
+    const own = location === item.location ? item.slots : undefined;
+    return takeMatchingSlots(
+      own ? cells.filter(({ index }) => own.includes(index)) : cells,
+      own ? new Set() : (claimed.get(location) ?? new Set()),
       item.equipmentId,
       plan.slotsEach,
-    ).map((slot) => slot.index),
-  );
+    ).map((slot) => slot.index);
+  });
   return (
     placement && {
       ...item,
       ...placement,
-      criticalSlots: plan.locations.length * plan.slotsEach,
+      criticalSlots: plan.criticalSlots,
     }
   );
 }

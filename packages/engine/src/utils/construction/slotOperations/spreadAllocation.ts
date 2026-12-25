@@ -46,6 +46,9 @@ const SPREAD_RULES: ReadonlyMap<string, ISpreadRule> = new Map<
 export interface ISpreadPlan {
   readonly locations: readonly MechLocation[];
   readonly slotsEach: number;
+  /** The whole item; also on a frame that cannot carry it, where it then stays
+   * without a place. */
+  readonly criticalSlots: number;
 }
 
 /** The locations a spread item fills on this frame; undefined for other items.
@@ -55,15 +58,14 @@ export function spreadPlan(
   configuration: MechConfiguration,
 ): ISpreadPlan | undefined {
   const rule = SPREAD_RULES.get(equipmentId);
-  return (
-    rule && {
-      locations:
-        rule.notOnLam && configuration === MechConfiguration.LAM
-          ? []
-          : getLocationsForConfig(configuration).filter(rule.covers),
-      slotsEach: rule.slotsEach,
-    }
-  );
+  if (!rule) return undefined;
+  const covered = getLocationsForConfig(configuration).filter(rule.covers);
+  return {
+    locations:
+      rule.notOnLam && configuration === MechConfiguration.LAM ? [] : covered,
+    slotsEach: rule.slotsEach,
+    criticalSlots: covered.length * rule.slotsEach,
+  };
 }
 
 /**
@@ -76,8 +78,7 @@ export function fitSpreadItem(
 ): IMountedEquipmentInstance {
   const plan = spreadPlan(item.equipmentId, configuration);
   if (!plan) return item;
-  const criticalSlots =
-    plan.locations.length * plan.slotsEach || item.criticalSlots;
+  const { criticalSlots } = plan;
   if (!item.location || fillsPlan(item, plan))
     return { ...item, criticalSlots };
   return {

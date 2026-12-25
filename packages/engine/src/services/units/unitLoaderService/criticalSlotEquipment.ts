@@ -160,7 +160,7 @@ export function restoreCriticalSlotEquipmentWithDiagnostics(
 
   const placed = normalizedMapped.map((item, index) => {
     const source = itemAt(serialized, index);
-    const spread = withSpreadCells(item, resolvedByLocation, systems);
+    const spread = withSpreadCells(item, resolvedByLocation, claimed, systems);
     if (spread) return claimMount(claimed, spread);
     if (
       source.slots !== undefined ||
