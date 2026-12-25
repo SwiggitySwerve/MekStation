@@ -29,6 +29,7 @@ import {
 import {
   isActivationComplete,
   phaseAlternation,
+  sideActingOrder,
 } from '@/utils/gameplay/gameSessionActivation';
 import { hasReachedEdge } from '@/utils/gameplay/mapEdge';
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
@@ -51,6 +52,20 @@ import { canUnitAct, canUnitBeTargeted } from './GameEngine.phaseGuards';
 import { withRetreats } from './GameEngine.retreat';
 import { physicalContextByUnit } from './InteractiveSession.resolvers';
 
+/**
+ * Every unit in the order it acts in this phase, one a side in turn, the side
+ * the initiative put first leading. Units that cannot act are in it too.
+ */
+function turnOrder({ currentState }: IGameSession): readonly string[] {
+  const units = Object.values(currentState.units);
+  return phaseAlternation(
+    currentState,
+    ...sideActingOrder(currentState).map((side) =>
+      units.filter((unit) => unit.side === side).map(({ id }) => id),
+    ),
+  );
+}
+
 export function runMovementPhase(
   session: IGameSession,
   grid: IHexGrid,
@@ -67,11 +82,7 @@ export function runMovementPhase(
     d6Roller,
   });
 
-  for (const unitId of phaseAlternation(
-    updatedSession.currentState,
-    Object.keys(updatedSession.currentState.units),
-    [],
-  )) {
+  for (const unitId of turnOrder(updatedSession)) {
     const unit = entryAt(updatedSession.currentState.units, unitId);
     if (unit.destroyed) {
       updatedSession = lockMovement(updatedSession, unitId);
@@ -186,7 +197,7 @@ export function runAttackPhase(
   const allAIUnits = toAIStates(updatedSession, weaponsByUnit, gunneryByUnit);
 
   for (const unitId of homingGunsLast(
-    Object.keys(updatedSession.currentState.units),
+    turnOrder(updatedSession),
     (id) => updatedSession.currentState.units[id],
   )) {
     const unit = entryAt(updatedSession.currentState.units, unitId);
@@ -327,7 +338,7 @@ export function runPhysicalAttackPhase(input: {
 
   const allAIUnits = toAIStates(updatedSession, weaponsByUnit, gunneryByUnit);
 
-  for (const unitId of Object.keys(updatedSession.currentState.units)) {
+  for (const unitId of turnOrder(updatedSession)) {
     const unit = entryAt(updatedSession.currentState.units, unitId);
     if (isActivationComplete(unit)) continue;
     if (!canUnitAct(unit)) continue;
