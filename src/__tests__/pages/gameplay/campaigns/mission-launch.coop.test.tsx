@@ -2094,7 +2094,10 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
       ),
     );
     expect(mockLoadPersistedCampaign).toHaveBeenCalledTimes(1);
-    expect(mockLoadPersistedCampaign).toHaveBeenCalledWith(CAMPAIGN);
+    expect(mockLoadPersistedCampaign).toHaveBeenCalledWith(
+      CAMPAIGN,
+      expect.any(AbortSignal),
+    );
     view.rerender(<CoopMissionLaunchPage />);
     fireEvent.click(screen.getByTestId('participation-deploy'));
     expect(

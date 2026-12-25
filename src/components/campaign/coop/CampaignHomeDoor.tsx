@@ -16,7 +16,8 @@ export function CampaignHomeDoor({
   readonly coopSession?: ICoopSession;
 }): React.ReactElement | null {
   const hosts = useHostsCoopSession(coopSession);
-  const token = readCoopCampaignToken(getCoopMatchId(coopSession));
-  if (!hosts || !token || !coopSession?.roomCode) return null;
-  return <HomeDoorPanel room={coopSession.roomCode} auth={token} />;
+  const matchId = getCoopMatchId(coopSession);
+  const token = readCoopCampaignToken(matchId);
+  if (!hosts || !token || !matchId || !coopSession?.roomCode) return null;
+  return <HomeDoorPanel matchId={matchId} auth={token} />;
 }

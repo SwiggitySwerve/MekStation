@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { findBattle, type IBattleSearch } from '@/__tests__/helpers/findBattle';
+import { loadRatedForces } from '@/constants/scenario/rats/factionForces';
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { createSoloCampaign } from '@/lib/campaign/authority/soloCampaign';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
@@ -39,7 +40,7 @@ import { PilotType } from '@/types/pilot';
 import { createSoloScenarioEncounter } from '../soloScenario';
 
 // A month start draws contract offers, which need the map.
-beforeAll(loadStarMap);
+beforeAll(() => Promise.all([loadStarMap(), loadRatedForces()]));
 
 let temp: string;
 function close() {

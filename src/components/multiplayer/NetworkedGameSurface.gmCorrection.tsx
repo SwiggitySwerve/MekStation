@@ -31,6 +31,7 @@ import {
   getGmCorrectionRefusal,
 } from '@/utils/gameplay/gmCorrectionRules';
 import { UNCHANGED } from '@/utils/gameplay/gmDamageRules';
+import { NOT_UNDONE } from '@/utils/gameplay/gmEquipmentCorrection';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 
 const BATTLE_VALUES: readonly GmTacticalCommandId[] = [
@@ -46,7 +47,7 @@ const CORRECTIONS: ReadonlyArray<{
 }> = [
   { value: 'gm.set-damage', label: 'Damage' },
   { value: 'gm.correct-attack', label: 'Attack' },
-  { value: 'gm.restore-equipment', label: 'Lost Equipment' },
+  { value: 'gm.restore-equipment', label: 'Critical Hit' },
   { value: 'gm.set-heat-ammo', label: 'Heat or Ammo' },
   { value: 'gm.set-position-facing', label: 'Position and Facing' },
   { value: 'gm.set-lifecycle', label: 'Rescue a Unit' },
@@ -62,6 +63,8 @@ interface INetworkedGmCorrectionProps {
   readonly paused: boolean;
   /** The players do not see everything; this host does. */
   readonly hidden?: boolean;
+  /** This host has Rewind Battle. */
+  readonly canRewind: boolean;
   readonly onCorrect: (
     corrections: readonly IGmCorrectionAppliedPayload[],
   ) => void;
@@ -127,6 +130,7 @@ function CorrectionForm({
   unitNames,
   paused,
   hidden = false,
+  canRewind,
   onCorrect,
 }: INetworkedGmCorrectionProps): React.ReactElement {
   const closed = closedToGmCorrections(session);
@@ -231,7 +235,9 @@ function CorrectionForm({
                   ? 'Change a value to correct it.'
                   : refusal && sent && refusal !== UNCHANGED
                     ? `Not corrected. ${refusal}`
-                    : refusal}
+                    : canRewind && refusal?.endsWith(NOT_UNDONE)
+                      ? `${refusal} Use Rewind Battle to go back to before the hit.`
+                      : refusal}
           </p>
           <Button
             type="button"

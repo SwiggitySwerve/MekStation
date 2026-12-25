@@ -209,8 +209,8 @@ export default function CampaignDashboardPage(): React.ReactElement {
   } = useCampaignDayReports({
     dayReportNotificationsEnabled:
       campaign?.options.enableDayReportNotifications,
-    onAdvanceDay: () => store.getState().advanceDay(),
-    onAdvanceDays: (days: number) => store.getState().advanceDays(days),
+    onAdvanceDay: (...choice) => store.getState().advanceDay(...choice),
+    onAdvanceDays: (...run) => store.getState().advanceDays(...run),
   });
 
   const handleGenerateMission = useCallback(async () => {

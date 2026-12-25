@@ -18,7 +18,7 @@ import {
   structureLocationOf,
   UNCHANGED,
 } from '@/utils/gameplay/gmDamageRules';
-import { restorableHits } from '@/utils/gameplay/gmEquipmentCorrection';
+import { offeredHits } from '@/utils/gameplay/gmEquipmentCorrection';
 
 import { NO_ATTACK, uncorrectedAttack } from './gmAttackChoices';
 import { NO_EQUIPMENT, noHitChosen } from './gmEquipmentChoices';
@@ -32,7 +32,7 @@ export interface IPreviewedCommand {
 const NOTHING_TO_SET: Partial<Record<GmTacticalCommandId, string>> = {
   'gm.set-heat-ammo': 'Select a unit first.',
   'gm.set-position-facing': 'Select a unit first.',
-  'gm.set-damage': 'Damage can be corrected only on BattleMechs and vehicles.',
+  'gm.set-damage': 'Select a unit that has armor or troopers.',
   'gm.set-lifecycle': 'Select a unit first.',
   'gm.set-initiative': 'Initiative has not been rolled for this turn.',
   'gm.set-objective': 'This battle has no objectives.',
@@ -66,7 +66,7 @@ export function currentValueCorrection(
     return latest && uncorrectedAttack(latest);
   }
   if (commandId === 'gm.restore-equipment') {
-    const [hit] = restorableHits(session);
+    const [hit] = offeredHits(session);
     return hit && noHitChosen(hit.unitId);
   }
   if (commandId === 'gm.set-objective') {
@@ -109,8 +109,8 @@ export function currentValueCorrection(
       };
     case 'gm.set-damage': {
       const held = heldDamageValues(unit);
-      const location = Object.keys(held?.armor ?? {})[0];
-      if (!held || !location) return undefined;
+      const location = Object.keys(held.armor)[0];
+      if (!location) return undefined;
       const inside = structureLocationOf(location);
       return {
         family: 'damage-critical',

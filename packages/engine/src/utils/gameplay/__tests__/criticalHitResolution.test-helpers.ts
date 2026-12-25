@@ -69,7 +69,7 @@ export function makeManifestWithWeapons(): CriticalSlotManifest {
       {
         slotIndex: 7,
         componentType: 'equipment',
-        componentName: 'CASE',
+        componentName: 'Communications Equipment',
         destroyed: false,
       },
     ],
