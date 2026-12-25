@@ -37,6 +37,7 @@ import {
   assignForceContract,
   assignForceRole,
   declineContractBattle,
+  orderConvoyInterdiction,
 } from '../contractBattleActions';
 import { useCampaignPersistenceStore } from '../useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '../useCampaignRosterStore';
@@ -389,4 +390,40 @@ it('offers no battle to a company on the road', () => {
   state().updateCampaign({ arrivesOn: arrival.toISOString() });
   while (state().campaign!.currentDate < arrival) state().advanceDay();
   expect(contract().battles).toEqual([]);
+});
+
+describe('a convoy to interdict', () => {
+  const force = () => state().campaign!.rootForceId;
+
+  it('is one battle, free to call off, and the same if ordered again that day', async () => {
+    sign();
+    expect(await orderConvoyInterdiction(CONTRACT, force())).toEqual({
+      applied: true,
+    });
+    const [battle] = openBattles(contract());
+    expect(battle).toMatchObject({
+      scenarioType: 'convoy_interdiction',
+      enemy: 'Kurita',
+      isAttacker: true,
+      strengthPercent: 100,
+    });
+    // One battle at a time, as for every engagement of the player's own.
+    expect(await orderConvoyInterdiction(CONTRACT, force())).toMatchObject({
+      applied: false,
+    });
+    const before = recommendedVerdict(contract());
+    declineContractBattle(CONTRACT, battle!.id);
+    expect(openBattles(contract())).toEqual([]);
+    expect(recommendedVerdict(contract())).toEqual(before);
+    await orderConvoyInterdiction(CONTRACT, force());
+    expect(openBattles(contract())).toEqual([battle]);
+    expect(contract().battles).toHaveLength(1);
+  });
+
+  it('is not offered on a contract without weekly battles', async () => {
+    sign({ weekly: false });
+    expect(await orderConvoyInterdiction(CONTRACT, force())).toMatchObject({
+      applied: false,
+    });
+  });
 });

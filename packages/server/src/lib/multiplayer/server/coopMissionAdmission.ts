@@ -40,7 +40,6 @@ import {
   missionBattleTerms,
   selectBattleOpponents,
 } from '@/lib/campaign/encounter/battleOpponents';
-import { battleCrewFatigue } from '@/lib/campaign/fatigue/fatigue';
 import { deserializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import { battleToughness } from '@/lib/campaign/personnel/toughness';
 import {
@@ -64,6 +63,7 @@ import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotRepository } from '@/services/pilots';
 import { lostBattleIds } from '@/types/campaign/BattleCorrection';
 import { contractBattleIds } from '@/types/campaign/Mission';
+import { convoyTrucksIn } from '@/utils/gameplay/convoy/convoy';
 import { battlePatchError } from '@/utils/gameplay/houseRules';
 import {
   projectAssignedPilotAbilities,
@@ -478,7 +478,7 @@ export function admitCoopMission(
       );
     }
   }, 0);
-  const opponents = selectBattleOpponents({
+  const enemies = selectBattleOpponents({
     battle:
       battle ??
       missionBattleTerms(
@@ -496,7 +496,8 @@ export function admitCoopMission(
           mission.missionId,
           ...(battlesFought > 0 ? [battlesFought] : []),
         ].join(':'),
-  }).map(
+  });
+  const opponents = [...enemies, ...convoyTrucksIn(battle)].map(
     (unit, index): IMatchUnitBootstrapEntry => ({
       unitId: `coop-opponent:${createHash('sha256')
         .update(JSON.stringify([mission.campaignId, mission.missionId, index]))

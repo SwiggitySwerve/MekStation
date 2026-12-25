@@ -64,7 +64,6 @@ import {
 } from '@/lib/campaign/scenario/scenarioConditions';
 import { selectScenarioType } from '@/lib/campaign/scenario/scenarioTypeSelection';
 import { createDailyRandom } from '@/lib/campaign/utils/campaignRng';
-import { CampaignType } from '@/types/campaign/CampaignType';
 import { ForceRole } from '@/types/campaign/enums';
 import {
   AtBMoraleLevel,
@@ -351,18 +350,13 @@ function runScenarioGeneration(
         scenarioId,
       });
 
-      // MekHQ e7adc2c AtBScenario.setStandardScenarioForces: mercenaries only.
-      const alliesCome =
-        campaign.campaignType === CampaignType.MERCENARY &&
-        !campaign.coopSession;
-      const allies = !alliesCome
-        ? []
-        : drawEmployerAllies(
-            contract,
-            { role: team.role, conditions },
-            date,
-            allyRoll,
-          );
+      const allies = drawEmployerAllies(
+        campaign,
+        contract,
+        { role: team.role, conditions },
+        date,
+        allyRoll,
+      );
 
       offering = offerBattle(offering, {
         id: scenarioId,

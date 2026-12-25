@@ -29,6 +29,7 @@ import {
 } from '@/lib/interventions/GmCampaignArtifactUseGuard';
 import { lostBattleIds } from '@/types/campaign/BattleCorrection';
 import { contractBattleIds } from '@/types/campaign/Mission';
+import { convoyTrucksIn } from '@/utils/gameplay/convoy/convoy';
 import { logger } from '@/utils/logger';
 
 import type { OwnedForceMaterializationResult } from './campaignOwnedForceMaterialization';
@@ -340,7 +341,10 @@ export async function materializeCampaignMissionEncounter({
     const { forceId: opponentForceId, arrivals: enemyArrivals } =
       await createAssignedForceWithUnits({
         name: `${mission?.name ?? 'Campaign Mission'} OpFor`,
-        units: withLateEnemies(enemies, playerUnits),
+        units: [
+          ...withLateEnemies(enemies, playerUnits),
+          ...convoyTrucksIn(battle),
+        ],
         fetchImpl,
       });
     const encounterId = await createConfiguredEncounter({

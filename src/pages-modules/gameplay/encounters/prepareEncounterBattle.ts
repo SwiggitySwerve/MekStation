@@ -20,6 +20,7 @@ import { withCrewSkills } from '@/lib/campaign/personnel/vehicleCrew';
 import { settleQueuedBattles } from '@/stores/campaign/settleQueuedBattles';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore as getCampaignStore } from '@/stores/campaign/useCampaignStore';
+import { recordedMission } from '@/utils/gameplay/objectives/missionCondition';
 import { createEncounterGrid } from '@/utils/gameplay/sessionTerrain';
 
 import { linkedCampaignRoster } from './linkedCampaignRoster';
@@ -135,6 +136,7 @@ export async function prepareEncounterBattle({
         radius: mapRadius,
         terrain: mapConfig?.terrain,
         board: mapConfig?.board,
+        mission: recordedMission(gameConfig?.victoryConditions),
       }),
     },
   };
