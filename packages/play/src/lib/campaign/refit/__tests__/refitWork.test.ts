@@ -17,6 +17,7 @@ import { createMountedEquipment } from '@/types/equipment/MountedEquipment';
 import { createDefaultUnitState } from '@/unit-editor/unitState';
 import { createHeatSinkEquipmentList } from '@/utils/equipment/heatSinkEquipmentUtils';
 
+import { orderedPartPrice } from '../../repair/supplyPrice';
 import { refitPartsCost } from '../refitParts';
 import { refitPartLimits } from '../refitPipeline';
 import { refitSupply, takeFromStores } from '../refitStores';
@@ -528,3 +529,29 @@ describe('parts from stores', () => {
     ).toEqual([]);
   });
 });
+
+// AmmoType.java:6649-6671: a half bin is 100 rounds for 500 C-bills, a full
+// one 200 for 1,000.
+it.each([
+  ['machine-gun-ammo-half', 0.5, 100, 500],
+  ['mg-ammo', 1, 200, 1_000],
+] as const)(
+  'buys the rounds of %s as the shop sells them',
+  (id, weight, rounds, price) => {
+    const bin = mount(id, 'Machine Gun Ammo', RIGHT_TORSO, 1, {
+      category: EquipmentCategory.AMMUNITION,
+      weight,
+    });
+    const work = refitWork(base, { ...base, equipment: [left, right, bin] });
+    const { stock } = work.parts[0]!;
+    expect(stock?.quantity).toBe(rounds);
+    expect(cost(work)).toBe(price);
+    expect(
+      orderedPartPrice(
+        createDefaultCampaignOptions(),
+        `ammo-stores-0-${id}`,
+        rounds,
+      ),
+    ).toBe(price);
+  },
+);

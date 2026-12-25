@@ -60,20 +60,51 @@ const CATALOG_ITEMS = [
   ...WEAPON_CATALOG_FILES,
 ].flatMap((file) => (file.items ?? []) as unknown as IBin[]);
 
+/** The catalog's "per ton" fields are those of one bin, whatever it weighs. */
 interface IBin {
   readonly id: string;
+  readonly weight?: number;
   readonly shotsPerTon?: number;
 }
 
-const SHOTS_PER_BIN = new Map(
-  CATALOG_ITEMS.flatMap(({ id, shotsPerTon }) =>
-    shotsPerTon ? [[id, shotsPerTon] as const] : [],
+const BINS = new Map(
+  CATALOG_ITEMS.flatMap((bin) =>
+    bin.shotsPerTon ? [[bin.id, bin] as const] : [],
   ),
 );
 
-/** Rounds in a ton of this ammunition, when the catalog says. */
-export const shotsPerTon = (ammoId: string): number | undefined =>
-  SHOTS_PER_BIN.get(ammoId);
+/** C-bills for one bin of this ammunition and the rounds in it. */
+function binOf(ammoId: string) {
+  const price = catalogPrice(ammoId, 'ammunition');
+  const { shotsPerTon: rounds, weight = 1 } = BINS.get(ammoId) ?? {};
+  return price && rounds ? { price, rounds, weight } : undefined;
+}
+
+export interface IAmmunitionLoad {
+  readonly price: number;
+  readonly rounds: number;
+  readonly roundsPerBin: number;
+}
+
+/**
+ * What `tons` of this ammunition cost and hold, before the campaign's price
+ * settings. MegaMek 48fcb2f64 prices a bin, also one of half a ton
+ * (AmmoType.java:6649-6671), and MekHQ e7adc2c6f its rounds as their share
+ * (AmmoStorage.java:148-175).
+ */
+export function ammunitionLoad(
+  ammoId: string,
+  tons: number,
+): IAmmunitionLoad | undefined {
+  const bin = binOf(ammoId);
+  if (!bin) return undefined;
+  const bins = tons / bin.weight;
+  return {
+    price: bin.price * bins,
+    rounds: Math.round(bin.rounds * bins),
+    roundsPerBin: bin.rounds,
+  };
+}
 
 export type SupplyKind = keyof typeof SUPPLY_RATES;
 
@@ -102,10 +133,8 @@ function knownPrice(
 ): number | undefined {
   const partId = partIdFor(part);
   if (kind === 'ammo') {
-    const bin = BIN_PART.exec(partId)?.[1] ?? '';
-    const price = catalogPrice(bin, 'ammunition');
-    const shots = SHOTS_PER_BIN.get(bin);
-    return price && shots ? price / shots : undefined;
+    const bin = binOf(BIN_PART.exec(partId)?.[1] ?? '');
+    return bin && bin.price / bin.rounds;
   }
   // An engine, gyro, cockpit or frame out of stores is priced by its own name.
   const listed =

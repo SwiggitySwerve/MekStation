@@ -5,7 +5,6 @@ import {
   partPriceMultiplier,
   type IDesignTechnology,
 } from '@/lib/finances/equipmentPrice';
-import { catalogPrice } from '@/lib/unit-cost/catalogPrice';
 import { ratedEngineName } from '@/lib/unit-cost/ratedEngine';
 import {
   ARMOR_DEFINITIONS,
@@ -31,7 +30,11 @@ import type { ISystemPart } from '../acquisition/orderableParts';
 import type { IRefitDiff } from './refitDiff';
 
 import { looseRoundsId } from '../partIdentity';
-import { isStandInPrice, listPrice, shotsPerTon } from '../repair/supplyPrice';
+import {
+  ammunitionLoad,
+  isStandInPrice,
+  listPrice,
+} from '../repair/supplyPrice';
 import { cockpitOf, designFile, frameOf, gyroOf } from './refitTakenOff';
 
 export interface IRefitPart {
@@ -52,7 +55,7 @@ export interface IRefitPart {
     readonly quantity: number;
     /** Only a lot that came off a unit of this weight fits. */
     readonly unitTonnage?: number;
-    /** Rounds in a ton of ammunition, which is bought by the ton. */
+    /** Rounds in a bin of ammunition, which is bought by the bin. */
     readonly soldBy?: number;
   };
 }
@@ -79,26 +82,23 @@ export function newParts(after: UnitState, fitted: IRefitDiff): IRefitPart[] {
   return [
     ...fitted.added.map((item) => {
       const { equipmentId: partId, weight, name } = item;
-      const perTon =
+      const load =
         item.category === EquipmentCategory.AMMUNITION
-          ? catalogPrice(partId, 'ammunition')
+          ? ammunitionLoad(partId, weight)
           : undefined;
-      if (perTon) {
+      if (load) {
         // Stored rounds of this ammunition fill it, whichever bin held them
         // (Refit.java:1215-1236).
-        const shots = shotsPerTon(partId);
         return {
           partId,
           name,
-          value: perTon * weight,
-          ...(shots && {
-            stock: {
-              partId: looseRoundsId(partId),
-              name: `${name} Rounds`,
-              quantity: Math.round(shots * weight),
-              soldBy: shots,
-            },
-          }),
+          value: load.price,
+          stock: {
+            partId: looseRoundsId(partId),
+            name: `${name} Rounds`,
+            quantity: load.rounds,
+            soldBy: load.roundsPerBin,
+          },
         };
       }
       const { value } = component(partId);
