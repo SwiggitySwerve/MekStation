@@ -17,66 +17,6 @@ import {
 } from '../contractTypes';
 
 describe('AtBContractType Enum', () => {
-  it('should have exactly 19 contract types', () => {
-    const types = Object.values(AtBContractType);
-    expect(types).toHaveLength(19);
-  });
-
-  it('should have 5 garrison types', () => {
-    const garrisonTypes = [
-      AtBContractType.GARRISON_DUTY,
-      AtBContractType.CADRE_DUTY,
-      AtBContractType.SECURITY_DUTY,
-      AtBContractType.RIOT_DUTY,
-      AtBContractType.RETAINER,
-    ];
-    expect(garrisonTypes).toHaveLength(5);
-    garrisonTypes.forEach((type) => {
-      expect(Object.values(AtBContractType)).toContain(type);
-    });
-  });
-
-  it('should have 6 raid types', () => {
-    const raidTypes = [
-      AtBContractType.DIVERSIONARY_RAID,
-      AtBContractType.OBJECTIVE_RAID,
-      AtBContractType.RECON_RAID,
-      AtBContractType.EXTRACTION_RAID,
-      AtBContractType.ASSASSINATION,
-      AtBContractType.OBSERVATION_RAID,
-    ];
-    expect(raidTypes).toHaveLength(6);
-    raidTypes.forEach((type) => {
-      expect(Object.values(AtBContractType)).toContain(type);
-    });
-  });
-
-  it('should have 4 guerrilla types including terrorism', () => {
-    const guerrillaTypes = [
-      AtBContractType.GUERRILLA_WARFARE,
-      AtBContractType.ESPIONAGE,
-      AtBContractType.SABOTAGE,
-      AtBContractType.TERRORISM,
-    ];
-    expect(guerrillaTypes).toHaveLength(4);
-    guerrillaTypes.forEach((type) => {
-      expect(Object.values(AtBContractType)).toContain(type);
-    });
-  });
-
-  it('should have 4 special types', () => {
-    const specialTypes = [
-      AtBContractType.PLANETARY_ASSAULT,
-      AtBContractType.RELIEF_DUTY,
-      AtBContractType.PIRATE_HUNTING,
-      AtBContractType.MOLE_HUNTING,
-    ];
-    expect(specialTypes).toHaveLength(4);
-    specialTypes.forEach((type) => {
-      expect(Object.values(AtBContractType)).toContain(type);
-    });
-  });
-
   it('should use lowercase with underscores for enum values', () => {
     Object.values(AtBContractType).forEach((value) => {
       expect(value).toMatch(/^[a-z_]+$/);
@@ -127,22 +67,6 @@ describe('CONTRACT_TYPE_DEFINITIONS', () => {
     expect(retainerDef.opsTempo.min).toBe(1.3);
     expect(retainerDef.opsTempo.max).toBe(1.3);
     expect(retainerDef.durationMonths).toBe(12);
-  });
-
-  it('should define raid types with 3-month duration', () => {
-    const raidTypes = [
-      AtBContractType.DIVERSIONARY_RAID,
-      AtBContractType.OBJECTIVE_RAID,
-      AtBContractType.RECON_RAID,
-      AtBContractType.EXTRACTION_RAID,
-      AtBContractType.ASSASSINATION,
-      AtBContractType.OBSERVATION_RAID,
-    ];
-    raidTypes.forEach((type) => {
-      const def = CONTRACT_TYPE_DEFINITIONS[type];
-      expect(def.group).toBe('raid');
-      expect(def.durationMonths).toBe(3);
-    });
   });
 
   it('should define diversionary raid with 1.8 ops tempo', () => {

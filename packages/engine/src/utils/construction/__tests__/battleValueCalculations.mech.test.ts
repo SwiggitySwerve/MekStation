@@ -1001,6 +1001,18 @@ describe('battleValueCalculations', () => {
         expect(result.totalPenalty).toBe(0);
       });
 
+      it('should protect a side torso with CASE II even with an IS XL engine', () => {
+        const result = calculateExplosivePenalties({
+          equipment: [
+            { location: 'LT', slots: 1, penaltyCategory: 'standard' },
+          ],
+          caseLocations: [],
+          caseIILocations: ['LT'],
+          engineType: EngineType.XL_IS,
+        });
+        expect(result.totalPenalty).toBe(0);
+      });
+
       it('should protect arms with CASE II independently of torso', () => {
         const result = calculateExplosivePenalties({
           equipment: [
