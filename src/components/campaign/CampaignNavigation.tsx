@@ -270,6 +270,8 @@ export function CampaignNavigation({
       >
         <summary
           aria-current={isActive ? 'true' : undefined}
+          // A heading there, not a control.
+          tabIndex={sections.open ? -1 : undefined}
           className={`flex cursor-pointer list-none items-center gap-2 rounded px-3 py-2 text-sm transition-colors marker:content-none max-sm:pointer-events-none max-sm:bg-transparent max-sm:pb-0 max-sm:text-xs pointer-coarse:min-h-11 max-sm:pointer-coarse:min-h-0 [&::-webkit-details-marker]:hidden ${
             isActive
               ? 'bg-accent/10 text-accent font-semibold'
@@ -319,6 +321,7 @@ export function CampaignNavigation({
           label={pages[position]?.label ?? 'Choose section'}
           position={position + 1}
           total={pages.length}
+          showPosition={false}
           className="max-sm:min-w-0 max-sm:flex-1 sm:contents"
         >
           {(sections) => (

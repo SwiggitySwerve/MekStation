@@ -199,6 +199,7 @@ describe('the section button of a phone', () => {
     expect(button()).toHaveAccessibleName(
       'Section: Finances & Loans, 11 of 18',
     );
+    expect(button()).toHaveTextContent(/^Finances & Loans$/);
     expect(button()).toHaveAttribute('aria-expanded', 'false');
   });
 
@@ -208,8 +209,11 @@ describe('the section button of a phone', () => {
     );
     fireEvent.click(button());
     expect(button()).toHaveAttribute('aria-expanded', 'true');
-    for (const name of ['Bays', 'Command'])
-      expect(screen.getByRole('group', { name })).toHaveAttribute('open');
+    for (const name of ['Bays', 'Command']) {
+      const group = screen.getByRole('group', { name });
+      expect(group).toHaveAttribute('open');
+      expect(group.querySelector('summary')).toHaveAttribute('tabindex', '-1');
+    }
     expect(
       screen.getByRole('link', { name: 'Finances & Loans' }),
     ).toHaveFocus();
