@@ -5,7 +5,10 @@
  * payment and the roster are saved together or not at all.
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
-import type { SerializedCampaignBody } from '@/types/campaign/SerializedCampaign';
+import type {
+  SerializedCampaignBody,
+  SerializedCampaignRosterState,
+} from '@/types/campaign/SerializedCampaign';
 import type {
   ISoloCampaignAccess,
   SoloHead,
@@ -63,11 +66,12 @@ const refusalFor = (campaign: ICampaign, unitId: string) =>
 /** What each unit sells for or why not, and the wrecks awaiting a choice. */
 export function soloUnitSales(
   body: SerializedCampaignBody,
+  { units }: SerializedCampaignRosterState,
 ): Pick<ISoloOperationDesk, 'sales' | 'wrecks'> {
   const campaign = deserializeCampaignBody(body);
   const wrecks = openBattleLossOffers(campaign);
   return {
-    sales: soloRoster(body).units.map((unit) => {
+    sales: units.map((unit) => {
       const { unitId } = unit;
       const refusal = refusalFor(campaign, unitId);
       const quote = refusal ? undefined : storedSaleQuote(campaign, unit);

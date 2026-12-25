@@ -3,7 +3,10 @@
  * opponent record, credential, or draft selection is part of the response.
  */
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
-import type { SerializedCampaignBody } from '@/types/campaign/SerializedCampaign';
+import type {
+  SerializedCampaignBody,
+  SerializedCampaignRosterState,
+} from '@/types/campaign/SerializedCampaign';
 import type { ISoloCampaignAccess } from '@/types/campaign/SoloCampaign';
 import type {
   ISoloOperationDesk,
@@ -11,10 +14,7 @@ import type {
 } from '@/types/campaign/SoloOperations';
 
 import { SoloOperationConflict } from '@/lib/campaign/authority/soloOperationConflict';
-import {
-  betweenSoloMissions,
-  soloRoster,
-} from '@/lib/campaign/authority/soloRoster';
+import { betweenSoloMissions } from '@/lib/campaign/authority/soloRoster';
 import { describeSoloOffer } from '@/lib/campaign/battle/soloOffers';
 import { selectSoloUnitReadiness } from '@/lib/campaign/battle/soloUnitReadiness';
 import { soloPersonnelMarket } from '@/lib/campaign/markets/soloPersonnelMarket';
@@ -124,9 +124,9 @@ function unitMarketOf(
 /** Captured people on either side, as any campaign shows them. */
 function heldPeopleOf(
   body: SerializedCampaignBody,
+  { units, pilots: saved }: SerializedCampaignRosterState,
 ): Pick<ISoloOperationDesk, 'captured' | 'prisoners'> {
   const campaign = deserializeCampaignBody(body);
-  const { units, pilots: saved } = soloRoster(body);
   const pilots = saved.map(deserializeRosterEntry);
   const captured = capturedPeopleView(campaign, pilots);
   const prisoners = prisonersView(campaign, { units, pilots });
@@ -208,8 +208,8 @@ export function soloOperationDesk(
         ...(betweenSoloMissions(body, !!stage) && {
           hiring: soloPersonnelMarket(deserializeCampaignBody(body)),
           ...unitMarketOf(body),
-          ...soloUnitSales(body),
-          ...heldPeopleOf(body),
+          ...soloUnitSales(body, saved),
+          ...heldPeopleOf(body, saved),
         }),
         transactions: body.finances.transactions,
         salvage: body.salvageReports ?? {},
