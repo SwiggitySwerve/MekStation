@@ -418,7 +418,15 @@ describe('pilots who could not be loaded', () => {
     ({
       id,
       name: id,
-      assignments: [{ id: `${id}-1`, slot: 1, unitId: 'atlas-as7-d', pilotId }],
+      assignments: [
+        {
+          id: `${id}-1`,
+          slot: 1,
+          position: 'lead',
+          unitId: 'atlas-as7-d',
+          pilotId,
+        },
+      ],
     }) as unknown as IForce;
   const reference = (forceId: string) => ({
     forceId,

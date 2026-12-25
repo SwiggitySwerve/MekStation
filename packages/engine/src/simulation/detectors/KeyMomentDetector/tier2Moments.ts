@@ -6,6 +6,10 @@
 import type { IKeyMoment } from '@/types/simulation-viewer/IKeyMoment';
 
 import {
+  getFrontCombatLocation,
+  isRearCombatLocation,
+} from '@/types/gameplay/CombatLocationHelpers';
+import {
   GameEventType,
   type IGameEvent,
 } from '@/types/gameplay/GameSessionInterfaces';
@@ -141,17 +145,21 @@ export function processDamageApplied(
   const payload = getPayload(event, GameEventType.DamageApplied);
   const moments: IKeyMoment[] = [];
 
-  // Get pre-damage structure for overkill detection
+  // Get pre-damage structure for overkill detection. The front and rear of a
+  // torso share one structure, counted under the front.
+  const structureLocation = isRearCombatLocation(payload.location)
+    ? getFrontCombatLocation(payload.location)
+    : payload.location;
   const unitStructure = state.structurePerUnit.get(payload.unitId);
   const unitArmor = state.armorPerUnit.get(payload.unitId);
-  const preDamageStructure = unitStructure?.[payload.location] ?? 0;
+  const preDamageStructure = unitStructure?.[structureLocation] ?? 0;
   const preDamageArmor = unitArmor?.[payload.location] ?? 0;
 
   if (unitArmor) {
     unitArmor[payload.location] = payload.armorRemaining;
   }
   if (unitStructure) {
-    unitStructure[payload.location] = payload.structureRemaining;
+    unitStructure[structureLocation] = payload.structureRemaining;
   }
 
   // 7. Head shot - damage to head location
