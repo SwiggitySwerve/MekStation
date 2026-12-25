@@ -5,6 +5,8 @@ export interface ISmallUnitWeaponFacts {
    * trooper of a squad, one trooper, or a squad support weapon.
    */
   readonly carriedBy: 'platoon' | 'fieldGun' | 'squad' | 'trooper' | 'support';
+  /** The location of the one trooper who carries it. */
+  readonly trooper?: string;
   /** Set on infantry weapons only: these resolve with `resolvePlatoonFire`. */
   readonly damagePerTrooper?: number;
   /** +1D6 against conventional infantry. */

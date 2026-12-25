@@ -69,6 +69,7 @@ import { mineLayingBlockedReason } from './minefields/mineDispensers';
 import { nativeDamageTargetBlockedReason } from './nativeDamageTarget';
 import { sensorsDestroyedReason } from './sensorDamage';
 import { isRearMountedWeapon, raisedShieldsCovering } from './shields';
+import { taserTargetBlockedReason } from './tasers';
 import { getUnitLifecycle, getUnitOperability } from './unitOperability';
 
 type AttackerInoperableReason =
@@ -730,7 +731,7 @@ export function evaluateInitialAttackLiveLegality(input: {
     : undefined;
 }
 
-/** Why TAG, pop-up mines or a bomb rack cannot be used on this target, if so. */
+/** Why TAG, pop-up mines, a taser or a bomb rack cannot be used on this target, if so. */
 export function weaponTargetBlockedReason(
   target: IUnitGameState | undefined,
   weapon: Parameters<typeof tagTargetBlockedReason>[1],
@@ -738,6 +739,7 @@ export function weaponTargetBlockedReason(
   return (
     tagTargetBlockedReason(target, weapon) ??
     popUpMineTargetBlockedReason(target, weapon) ??
+    taserTargetBlockedReason(target, weapon) ??
     microBombTargetBlockedReason(weapon)
   );
 }

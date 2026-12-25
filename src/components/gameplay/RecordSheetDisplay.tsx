@@ -42,6 +42,7 @@ import {
   SHEET_NUMBER,
   SHEET_TONE,
 } from './RecordSheetPanels.styles';
+import { ShockSigns } from './ShockSigns';
 import { smallUnitKind, SmallUnitStatus } from './SmallUnitStatus';
 import { WeaponRow } from './WeaponRow';
 
@@ -221,6 +222,7 @@ export function RecordSheetDisplay({
           {systems.join(' · ')}
         </p>
       )}
+      <ShockSigns unit={state} />
 
       {small ? (
         <div className="mt-3">

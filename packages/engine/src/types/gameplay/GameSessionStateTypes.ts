@@ -285,6 +285,24 @@ export interface IPassenger extends IPlaceAboard {
   readonly unit: IUnitGameState;
 }
 
+/**
+ * What a taser or Electric Discharge armor still does to a unit. Every count is
+ * the turns left, this one included.
+ */
+export interface IUnitShock {
+  /** The reactor cannot start. */
+  readonly shutdownTurns?: number;
+  /** The taser of a squad did it: each Heat Phase the unit may roll it off. */
+  readonly mayRestart?: true;
+  /** `penalty` on shots and piloting rolls. */
+  readonly interferenceTurns?: number;
+  readonly penalty?: number;
+  /** The interference heats the unit as well. */
+  readonly heat?: true;
+  /** A squad feels its own taser. */
+  readonly feedbackTurns?: number;
+}
+
 export interface IUnitGameState {
   /** Unit ID */
   readonly id: string;
@@ -780,6 +798,8 @@ export interface IUnitGameState {
   readonly empInterferenceTurns?: number;
   /** Remaining EMP minefield shutdown duration in turns. */
   readonly empShutdownTurns?: number;
+  /** What a taser or Electric Discharge armor still does to it (`tasers.ts`). */
+  readonly shock?: IUnitShock;
   /**
    * iATM Improved Magnetic Pulse warheads that hit this turn and the turn
    * before; on a battle armor squad, the troopers disabled

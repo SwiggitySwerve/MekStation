@@ -23,6 +23,7 @@ import { InlineOrderConfirmation } from '../compactBattle/InlineOrderConfirmatio
 import { getPhaseDisplayName } from '../EventLogDisplay.helpers';
 import { HeatToCome } from '../HeatToCome';
 import { pilotOrCrewState } from '../recordSheetLiveFacts';
+import { ShockSigns } from '../ShockSigns';
 import { panelClass, remainingStructure } from '../soloUnitDisplay';
 import { shownBattleGoal } from '../turnSequence/shownBattleGoal';
 
@@ -235,6 +236,7 @@ export function UnitInspector({
           {flags.join(' · ')}
         </p>
       )}
+      <ShockSigns unit={unit} />
       <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
         {rows.map(([label, value]) => (
           <React.Fragment key={label}>

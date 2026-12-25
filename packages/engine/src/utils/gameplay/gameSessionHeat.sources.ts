@@ -65,6 +65,7 @@ import {
   radicalHeatSinkCooling,
   radicalHeatSinkDamageHeat,
 } from './radicalHeatSinks';
+import { shockInterferenceHeat } from './tasers';
 import { unitWaterDepth } from './unitInWater';
 
 function applyWeaponCoolingQuirks(
@@ -264,6 +265,7 @@ function collectHeatSourceTotals(
     heatFromEngine: engineHitHeat(context.unitState),
     heatFromStealthArmor: stealthArmorHeat(context.unitState),
     heatFromEmpInterference: empInterferenceHeat(context.unitState),
+    heatFromShock: shockInterferenceHeat(context.unitState),
     heatFromFlawedCooling: flawedCoolingHeat(context.unitState),
     heatFromEnvironment,
     heatFromOutside: externalHeatTaken(
@@ -304,6 +306,11 @@ function appendPositiveHeatGeneratedEvents(
     {
       amount: totals.heatFromEmpInterference,
       source: 'emp_interference' as const,
+      addsToRunningHeat: true,
+    },
+    {
+      amount: totals.heatFromShock,
+      source: 'shock_interference' as const,
       addsToRunningHeat: true,
     },
     {

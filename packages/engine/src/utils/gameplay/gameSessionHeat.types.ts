@@ -50,6 +50,7 @@ export interface HeatSourceTotals {
   readonly heatFromEngine: number;
   readonly heatFromStealthArmor: number;
   readonly heatFromEmpInterference: number;
+  readonly heatFromShock: number;
   readonly heatFromFlawedCooling: number;
   readonly heatFromEnvironment: number;
   readonly heatFromOutside: number;

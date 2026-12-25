@@ -142,6 +142,35 @@ it.each<[GameEventType, unknown, string]>([
     '<mine> Atlas EMP <roll>8 systems disrupted',
   ],
   [
+    T.UnitShocked,
+    {
+      ...unit,
+      source: 'mech-taser',
+      roll: 7,
+      effect: 'interference',
+      turns: 3,
+    },
+    '<shock> Atlas Taser <roll>7 <shock> 3',
+  ],
+  // From a shooter the reader does not know.
+  [
+    T.UnitShocked,
+    { ...unit, roll: 7, effect: 'interference', turns: 3 },
+    '<shock> Atlas Shock <roll>7 <shock> 3',
+  ],
+  [
+    T.UnitShocked,
+    {
+      ...unit,
+      source: 'discharge-armor',
+      roll: 8,
+      modifier: -2,
+      effect: 'trooper-lost',
+      location: 'trooper_2',
+    },
+    '<shock> Atlas Discharge <roll>6 Trooper 2 <destroyed>',
+  ],
+  [
     T.WeaponJamChanged,
     { ...jam, jammed: true, roll: 2 },
     '<jam> Atlas Ultra AC/5 <roll>2',
@@ -390,6 +419,7 @@ it('keeps the plain label for an event a viewer may not read in full', () => {
     T.UnitOrderGiven,
     T.DesignatorMarkerApplied,
     T.EmpMinefieldEffectApplied,
+    T.UnitShocked,
     T.CoolingFlawChecked,
   ])
     expect(seen([type, {}])).toMatch(/^<\w+> [A-Z][\w -]+$/);

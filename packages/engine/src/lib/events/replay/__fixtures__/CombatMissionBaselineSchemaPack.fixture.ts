@@ -69,6 +69,16 @@ export const VALID_COMBAT_MISSION_EVENT_PAYLOADS: Readonly<
     durationTurns: 1,
     source: 'minefield',
   },
+  unit_shocked: {
+    unitId: 'player-1-atlas-as7-d',
+    sourceUnitId: 'opponent-1-marauder-mad-3r',
+    source: 'mech-taser',
+    roll: 7,
+    effect: 'interference',
+    turns: 3,
+    penalty: 2,
+    heat: true,
+  },
   retreat_triggered: {
     unitId: 'opponent-1-marauder-mad-3r',
     edge: 'north',

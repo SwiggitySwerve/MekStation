@@ -105,7 +105,7 @@ export function physicalAttackCircumstances(
     target.position,
   ).arc;
   const swarm = swarmFacts(attacker, target);
-  const frenzy = frenzyFacts(attacker);
+  const frenzy = frenzyFacts(attacker, target);
   return {
     ...own,
     targetCriticalSlots: target.criticalSlotManifest,

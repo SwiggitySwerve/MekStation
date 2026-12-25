@@ -127,6 +127,7 @@ import { mineLayingBlockedReason } from './minefields/mineDispensers';
 import { mmlAmmunition } from './mmlRounds';
 import { physicalAttackDeclarationsForTurn } from './physicalAttacks/actionCount';
 import { getWeaponRangeBracket, weaponRangeProfile } from './range';
+import { taserKind } from './tasers';
 import { terrainFeaturesFromString } from './terrainEncoding';
 import {
   buildWeaponAttackAttackerToHitState,
@@ -397,6 +398,9 @@ function weaponBlockedReason(
   const rack = isMicroBombRack(weapon.weaponId, weapon.weaponName);
   if (rack !== (targetKind === 'micro-bomb'))
     return rack ? BOMB_RACK_ONLY_BELOW : NOT_A_BOMB_RACK;
+  // ComputeToHitIsImpossible.java:493-500.
+  if (taserKind(weapon.weaponId, weapon.weaponName))
+    return 'Tasers cannot target hexes';
   // A strafing run fires each weapon at everything in its hexes.
   if (
     !isStrafing(unit) &&

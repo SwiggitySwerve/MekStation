@@ -33,6 +33,7 @@ const unit = (id: string, side: GameSide, extra: object = {}) => ({
 });
 
 const session = {
+  config: {},
   units: [
     { id: 'squad', name: 'Elemental Squad', side: GameSide.Player },
     { id: 'mech', name: 'Awesome AWS-8Q', side: GameSide.Opponent },

@@ -31,7 +31,10 @@ import type {
   IUnitGameState,
   IWeaponStatus,
 } from '@/types/gameplay';
-import type { PlayerId } from '@/types/gameplay/TacticalShellInterfaces';
+import type {
+  OpponentIntelTier,
+  PlayerId,
+} from '@/types/gameplay/TacticalShellInterfaces';
 
 import {
   GameSide,
@@ -500,5 +503,38 @@ describe('TacticalUnitInspector', () => {
     expect(screen.getByTestId('inspector-redacted')).toBeTruthy();
     expect(screen.queryByTestId('fogged-contact-panel')).toBeNull();
     expect(document.body.textContent).not.toContain('Mad Cat Prime');
+  });
+
+  it("shows a taser's effect on an enemy, in a hidden battle only at exact intel", () => {
+    const signs = (fogOfWar: boolean, tier: OpponentIntelTier) => {
+      const shocked = makeSession(
+        [friendlyUnit, opponentUnit],
+        [
+          friendlyState,
+          {
+            ...opponentState,
+            shock: { interferenceTurns: 3 },
+          },
+        ],
+        session.sideOwners ?? undefined,
+      );
+      const { unmount } = render(
+        <TacticalUnitInspector
+          inspectedUnitId={OPPONENT_ID}
+          session={{ ...shocked, config: { ...shocked.config, fogOfWar } }}
+          viewerPlayerId={VIEWER_PLAYER_ID}
+          viewerSide={GameSide.Player}
+          fogContact={null}
+          opponentVisibilityScopes={{ [OPPONENT_PLAYER_ID]: tier }}
+        />,
+      );
+      const text = screen.queryByTestId('shock-signs')?.textContent ?? null;
+      unmount();
+      return text;
+    };
+    expect(signs(false, 'rough')).toBe('3');
+    expect(signs(false, 'silhouette')).toBeNull();
+    expect(signs(true, 'rough')).toBeNull();
+    expect(signs(true, 'exact')).toBe('3');
   });
 });

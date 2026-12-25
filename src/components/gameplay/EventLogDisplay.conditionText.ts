@@ -80,6 +80,7 @@ import {
   type IUnitBoardedPayload,
   type IUnitGotOffPayload,
   type IUnitRetreatedPayload,
+  type IUnitShockedPayload,
   type IUnitStoodPayload,
   type IVehicleCrewStunnedPayload,
   type IVehicleImmobilizedPayload,
@@ -340,6 +341,38 @@ export function gmCorrectionText(
         : 'Critical hit taken back';
   }
 }
+
+/** What shocked the unit. Fog keeps it from who does not know the shooter. */
+export const shockName = ({ source }: Partial<IUnitShockedPayload>): string =>
+  source === undefined
+    ? 'Shock'
+    : source === 'discharge-armor'
+      ? 'Discharge'
+      : 'Taser';
+
+/**
+ * What a taser or a discharge did, and for how many turns: `before` and `after`
+ * stand around the number.
+ */
+export const shockOutcome = (
+  { effect, turns, location }: IUnitShockedPayload,
+  before: string,
+  after: string,
+): string => {
+  const lasting = turns ? before + turns + after : '';
+  switch (effect) {
+    case 'none':
+      return 'no effect';
+    case 'interference':
+      return `systems disrupted${lasting}`;
+    case 'shutdown':
+      return `shut down${lasting}`;
+    case 'feedback':
+      return `feedback${lasting}`;
+    case 'trooper-lost':
+      return location ? `${humanLocation(location)} killed` : 'trooper killed';
+  }
+};
 
 function crashText({ damage, landing, lost }: IAircraftCrashedPayload): string {
   const roll = landing
@@ -677,6 +710,11 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
       (p) =>
         `EMP mine: ${{ none: 'no effect', interference: 'systems disrupted', shutdown: 'shut down' }[p.effect]} (rolled ${p.modifiedRoll})`,
     ),
+  [GameEventType.UnitShocked]: condition<IUnitShockedPayload>(
+    'Shocked',
+    (p) =>
+      `${shockName(p)}: ${p.effect ? shockOutcome(p, ' for ', p.turns === 1 ? ' turn' : ' turns') : 'effect not known'}${rollComparison(p.roll + (p.modifier ?? 0))}`,
+  ),
   [GameEventType.UnitStuck]: condition('Stuck in the terrain'),
   [GameEventType.AircraftCrashed]: condition<IAircraftCrashedPayload>(
     'Came down',

@@ -1,11 +1,11 @@
-import type {
-  CombatLocation,
-  IAttackDeclaredPayload,
-  IGameSession,
-  IHexGrid,
-  IWeaponAttackData,
+import {
+  type CombatLocation,
+  GameEventType,
+  type IAttackDeclaredPayload,
+  type IGameSession,
+  type IHexGrid,
+  type IWeaponAttackData,
 } from '@/types/gameplay';
-
 import { entryAt, itemAt } from '@/utils/indexed';
 
 import type { ILiveWeaponCandidate } from './attackLegality';
@@ -68,6 +68,7 @@ import {
 import { effectiveSessionGrid } from './sessionTerrain';
 import { smallUnitDamageGroups } from './smallUnitFire';
 import { getPilotClusterModifier } from './specialWeaponMechanics';
+import { appendTaserShocks, rollTaserHit } from './taserHits';
 import { isDropShipUnit } from './unitFootprint';
 import { sessionCombatState } from './unitRosterTypes';
 import { weaponAttackGeometry } from './weaponAttackDistance';
@@ -414,8 +415,36 @@ function appendStoppedHit(
 /**
  * Apply every group of a hit in turn, each on the target the last one left,
  * then record them as one shot. Dice per group: location, then its criticals.
+ * A taser rolls for its shock first and gives it last.
  */
 export function applyWeaponHit(
+  input: IResolveWeaponHitInput,
+  prepared: IPreparedWeaponHit,
+): IGameSession {
+  const d6 = input.criticalD6Roller ?? d6RollerFromDice(input.diceRoller);
+  const taser = rollTaserHit(input.session, input, d6);
+  if (!taser) return applyDamageGroups(input, prepared);
+  const struck = applyDamageGroups(
+    input,
+    taser.takesTrooper
+      ? {
+          ...prepared,
+          weaponData: { ...prepared.weaponData, damage: 0 },
+          damageGroups: [0],
+        }
+      : prepared,
+  );
+  return appendTaserShocks(
+    struck,
+    taser,
+    struck.events
+      .slice(input.session.events.length)
+      .find(({ type }) => type === GameEventType.AttackResolved),
+    d6,
+  );
+}
+
+function applyDamageGroups(
   input: IResolveWeaponHitInput,
   prepared: IPreparedWeaponHit,
 ): IGameSession {

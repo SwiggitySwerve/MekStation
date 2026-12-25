@@ -15,7 +15,6 @@ import { entryAt, itemAt } from '@/utils/indexed';
 import type {
   HeatCriticalContext,
   HeatPhaseUnitContext,
-  HeatPhaseUnitState,
 } from './gameSessionHeat.types';
 
 import { selectHeatExplosionBin } from './ammoTracking/explosions';
@@ -47,8 +46,10 @@ import {
   canRollHeatStartup,
   getHeatShutdownCheck,
   getHeatStartupShutdownAction,
+  heatStartupNumber,
 } from './shutdownStartup';
 import { hasSPA } from './spaModifiers';
+import { heldDownByShock } from './tasers';
 
 function appendStartupAttemptIfEligible(
   session: IGameSession,
@@ -63,16 +64,21 @@ function appendStartupAttemptIfEligible(
     return session;
   }
 
-  const startupTN = getShutdownTN(
-    finalHeat,
-    context.hotDogTargetNumberModifier +
-      techOfficerHeatModifier(stateAfterDissipation),
+  const startupTN = heatStartupNumber(
+    stateAfterDissipation,
+    getShutdownTN(
+      finalHeat,
+      context.hotDogTargetNumberModifier +
+        techOfficerHeatModifier(stateAfterDissipation),
+    ),
   );
   const autoRestart = startupTN === 0;
   const startupRoll = canRollHeatStartup(stateAfterDissipation, startupTN)
     ? rollSkillCheck(
         context.diceRoller,
-        hasPilotingAptitude(stateAfterDissipation.abilities),
+        // The early start is plain dice.
+        !heldDownByShock(stateAfterDissipation) &&
+          hasPilotingAptitude(stateAfterDissipation.abilities),
       )
     : null;
   const startupSuccess = autoRestart

@@ -4,6 +4,7 @@ import { appendSwarmOrderEvents } from '@/utils/gameplay/battlearmor/swarmSessio
 import { settleFallsOnUnits } from '@/utils/gameplay/fallOnUnit';
 import { rollChainWhipGrapple } from '@/utils/gameplay/physicalAttacks/chainWhip';
 import { isAntiMekOrder } from '@/utils/gameplay/physicalTiming';
+import { appendDischarge } from '@/utils/gameplay/taserHits';
 import { entryAt } from '@/utils/indexed';
 
 import type {
@@ -143,6 +144,25 @@ export function applyPhysicalAttackResolution(
             attackType: options.attackType,
           },
           options.result,
+        ).events.slice(log.events.length),
+    );
+  }
+
+  if (options.result.hit && options.attackType === 'frenzy') {
+    currentState = applyRunnerCombatLog(
+      currentState,
+      { ...options, grid: nextGrid },
+      options.unitId,
+      (log) =>
+        appendDischarge(
+          log,
+          {
+            attackerId: options.unitId,
+            targetId: options.target.id,
+            damage: options.result.targetDamage,
+          },
+          nextGrid,
+          options.d6Roller,
         ).events.slice(log.events.length),
     );
   }
