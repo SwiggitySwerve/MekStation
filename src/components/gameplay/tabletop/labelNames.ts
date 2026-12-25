@@ -12,6 +12,8 @@ import type { GameSide } from '@/types/gameplay';
 export interface ILabelNameInput {
   readonly unitId: string;
   readonly name: string;
+  /** The design alone, where `name` also tells the pilot. */
+  readonly designName?: string;
   readonly designation: string;
   readonly side: GameSide;
 }
@@ -69,7 +71,10 @@ export function deriveLabelNames(
   const groups = new Map<string, ILabelNameInput[]>();
   const bases = new Map<string, string>();
   for (const input of inputs) {
-    const base = shortDisplayName(input.name, input.designation);
+    const base = shortDisplayName(
+      input.designName ?? input.name,
+      input.designation,
+    );
     bases.set(input.unitId, base);
     const key = `${input.side}\u0000${base.toLowerCase()}`;
     const group = groups.get(key);

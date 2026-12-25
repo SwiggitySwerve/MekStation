@@ -239,7 +239,8 @@ export function RecordSheetBody({
     <RecordSheetDisplay
       // A new sheet per unit, so its counts start at that unit's history.
       key={unitId}
-      unitName={selectedUnitInfo.name}
+      // The sheet names the pilot on a line of its own.
+      unitName={selectedUnitFromSession.designName ?? selectedUnitInfo.name}
       designation={selectedUnitFromSession.unitRef}
       state={selectedUnit}
       maxArmor={maxArmor[unitId] || {}}

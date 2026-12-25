@@ -84,6 +84,7 @@ import {
   advanceLabel,
   attackPassReason,
 } from './turnSequence/turnPresentation';
+import { useNamedBattle } from './unitDesignNames';
 
 export type { GameplayLayoutProps } from './GameplayLayout.types';
 
@@ -94,7 +95,7 @@ const NO_TARGETS: readonly string[] = [];
  * Main gameplay layout with split view.
  */
 export function GameplayLayout({
-  session,
+  session: recorded,
   serverBattle,
   planningPanel,
   selectedUnitId: orderedUnitId,
@@ -124,6 +125,7 @@ export function GameplayLayout({
   commandGate,
   className = '',
 }: GameplayLayoutProps): React.ReactElement {
+  const session = useNamedBattle(recorded);
   const { currentState, config, units } = session;
   const { compact, phoneLayout, battleLayout } = useBattlePresentation(
     session.id,

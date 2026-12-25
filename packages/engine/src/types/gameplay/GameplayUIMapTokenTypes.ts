@@ -215,6 +215,8 @@ export interface IUnitTokenBase {
   readonly unitId: string;
   /** Unit name for display */
   readonly name: string;
+  /** The design alone, where `name` also tells the pilot. */
+  readonly designName?: string;
   /** Side (for coloring) */
   readonly side: GameSide;
   /** Current position */
