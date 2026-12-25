@@ -28,7 +28,6 @@ import {
   createStatblockLogic,
   deletePilotLogic,
   loadPilotsLogic,
-  payFromPilotLogic,
   refreshPilotLogic,
   savePilotAwardsLogic,
   updatePilotLogic,
@@ -37,6 +36,7 @@ import {
   applyWoundLogic,
   healWoundsLogic,
   improveSkillLogic,
+  payFromPilotLogic,
   purchaseSPALogic,
   removeSPALogic,
 } from './usePilotStore.skills';

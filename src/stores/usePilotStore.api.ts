@@ -233,7 +233,7 @@ interface IPilotChange {
  * A change made before any list was loaded asks for the list without waiting:
  * until it arrives `vaultLoaded` says the vault is not complete.
  */
-async function sendPilotChange(
+export async function sendPilotChange(
   { id, path, init, removes = false }: IPilotChange,
   set: PilotSetFn,
   get: PilotGetFn,
@@ -282,27 +282,6 @@ export async function changePilot(
   }
   return null;
 }
-
-/**
- * Have the server take a price from a pilot's experience. The caller tells a
- * refusal and a lost answer (it throws) itself; the store's error is not set.
- */
-export const payFromPilotLogic = (
-  id: string,
-  route: string,
-  request: object,
-  set: PilotSetFn,
-  get: PilotGetFn,
-): Promise<PilotChangeResponse> =>
-  sendPilotChange(
-    {
-      id,
-      path: `${pilotPath(id)}/${route}`,
-      init: jsonRequest('POST', request),
-    },
-    set,
-    get,
-  );
 
 const pilotPath = (id: string): string => `/api/pilots/${id}`;
 

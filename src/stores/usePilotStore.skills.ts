@@ -19,9 +19,13 @@ import {
   PilotStatus,
 } from '@/types/pilot';
 
-import type { PilotGetFn, PilotSetFn } from './usePilotStore.types';
+import type {
+  PilotChangeResponse,
+  PilotGetFn,
+  PilotSetFn,
+} from './usePilotStore.types';
 
-import { changePilot } from './usePilotStore.api';
+import { changePilot, sendPilotChange } from './usePilotStore.api';
 
 /** Wound count above which a pilot is automatically marked KIA. */
 const WOUNDS_FOR_KIA = 6;
@@ -184,3 +188,28 @@ export async function removeSPALogic(
   );
   return changed !== null;
 }
+
+/**
+ * Have the server take a price from a pilot's experience. The caller tells a
+ * refusal and a lost answer (it throws) itself; the store's error is not set.
+ */
+export const payFromPilotLogic = (
+  id: string,
+  route: string,
+  request: object,
+  set: PilotSetFn,
+  get: PilotGetFn,
+): Promise<PilotChangeResponse> =>
+  sendPilotChange(
+    {
+      id,
+      path: `/api/pilots/${id}/${route}`,
+      init: {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(request),
+      },
+    },
+    set,
+    get,
+  );
