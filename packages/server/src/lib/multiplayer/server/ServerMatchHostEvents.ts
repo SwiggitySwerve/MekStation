@@ -67,7 +67,7 @@ export function stampRollsOnNewEvents(
 
 /**
  * Stamp an accepted intent's `intentId` onto the first of the events it
- * produced. Per `harden-multiplayer-transport` design D7, persisting
+ * produced. Persisting
  * the id alongside the event log is what lets the recovery routine
  * reconstruct the `AcceptedIntentTracker` after a server restart — a
  * previously-accepted intent re-sent post-restart is still rejected as
@@ -134,7 +134,7 @@ export async function broadcastEvent(
 }
 
 /**
- * The publication-outbox drain's broadcast (umbrella 7.1). Identical to
+ * The publication-outbox drain's broadcast. Identical to
  * `broadcastEvent` except every send runs in undelivered-only mode: a
  * viewer whose delivery cursor already records this authority sequence
  * is skipped instead of being assigned a second, fresh delivery number.

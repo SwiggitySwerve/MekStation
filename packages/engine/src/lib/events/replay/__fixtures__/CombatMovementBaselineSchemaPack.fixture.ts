@@ -1,6 +1,6 @@
 /**
  * Valid per-variant payload fixtures for the combat movement baseline
- * schema pack (replay-safety PR 5).
+ * schema pack.
  *
  * The `movement_declared` fixture carries the ENRICHED decomposition
  * surface (animation mode, full path, hex/straight/turning split, and a
@@ -201,7 +201,7 @@ export const VALID_COMBAT_MOVEMENT_EVENT_PAYLOADS: Readonly<
  * A pre-enrichment `movement_declared` payload: only the fields legacy
  * event streams serialized (no mode/path/steps/decomposition). The pack
  * test proves the baseline accepts it unchanged — legacy movement
- * compatibility is explicit in the schema, not reconstructed (task 5.3).
+ * compatibility is explicit in the schema, not reconstructed.
  */
 export const LEGACY_MOVEMENT_DECLARED_PAYLOAD: Readonly<
   Record<string, unknown>

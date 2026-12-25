@@ -65,9 +65,7 @@ export function normalizeTerrainBiome(value: string): CanonicalBiome {
   );
 }
 
-// =============================================================================
 // Field rules
-// =============================================================================
 
 /**
  * A whole number of at least `min`. The message states the rule because the
@@ -98,9 +96,7 @@ const AI_VARIANTS = [
   'skirmisher',
 ] as const;
 
-// =============================================================================
 // Per-side configuration schema
-// =============================================================================
 
 /**
  * Configuration for one side of a swarm duel.
@@ -153,9 +149,7 @@ export const SwarmSideConfigSchema = z.object({
   ),
 });
 
-// =============================================================================
 // Top-level swarm configuration schema
-// =============================================================================
 
 /**
  * Top-level config for a swarm run. Consumed by

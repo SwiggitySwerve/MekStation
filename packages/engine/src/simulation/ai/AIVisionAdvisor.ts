@@ -1,7 +1,7 @@
 /**
  * AI spotting and vision advisor — fog-of-war awareness.
  *
- * Per `add-ai-advanced-systems` design D3: the engine ships a per-side
+ * The engine ships a per-side
  * fog-of-war module (`packages/engine/src/lib/multiplayer/server/fogOfWar.ts`) that decides,
  * via `canPlayerSeeUnit` in `packages/engine/src/utils/gameplay/visibility.ts`, whether one
  * side can see a unit — line of sight within sensor range. The bot reads
@@ -26,7 +26,7 @@
  * knowledge of enemy positions; the advisor only *values* gaining spotting.
  *
  * This module is a pure deterministic function of unit / grid state — it
- * never consumes `SeededRandom` (design D6).
+ * never consumes `SeededRandom`.
  */
 
 import type {

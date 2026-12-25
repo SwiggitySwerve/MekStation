@@ -1,8 +1,7 @@
 /**
  * Match Log Service
  *
- * Per `add-victory-and-post-battle-summary` design D4 / D10:
- * persistence layer for `IPostBattleReport`. Reads/writes the
+ * Persistence layer for `IPostBattleReport`. Reads/writes the
  * `match_logs` SQLite table introduced in migration v5. The interactive
  * end-of-match finalize hook POSTs through here.
  *
@@ -23,10 +22,6 @@ import {
   type IPostBattleReport,
 } from '@/utils/gameplay/postBattleReport';
 
-// =============================================================================
-// Types
-// =============================================================================
-
 /**
  * Read-side result discriminator. Lets API consumers distinguish
  * "row missing" from "row exists but version is stale" without
@@ -37,10 +32,6 @@ export type MatchLogReadResult =
   | { readonly kind: 'not_found' }
   | { readonly kind: 'unversioned' }
   | { readonly kind: 'unsupported_version'; readonly version: number };
-
-// =============================================================================
-// Service
-// =============================================================================
 
 function getMatchLogDatabase(): Database.Database {
   const service = getSQLiteService();

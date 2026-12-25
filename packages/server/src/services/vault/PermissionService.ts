@@ -21,23 +21,17 @@ import {
 } from './PermissionRepository';
 import { scopeValidationError } from './scopeValidationError';
 
-// =============================================================================
-// Types
-// =============================================================================
-
 /**
  * Options for creating a permission grant
  */
 export interface IGrantPermissionOptions {
   /** Friend code of the grantee, or 'public' */
   granteeId: string;
-  /** Type of scope */
   scopeType: PermissionScopeType;
   /** ID of item/folder (null for category/all) */
   scopeId?: string | null;
   /** Category for category-level permissions */
   scopeCategory?: ContentCategory | null;
-  /** Permission level */
   level: PermissionLevel;
   /** Expiry time (null for never) */
   expiresAt?: string | null;
@@ -63,10 +57,6 @@ export interface IPermissionCheckResult {
   /** The effective permission level (null if no access) */
   level: PermissionLevel | null;
 }
-
-// =============================================================================
-// Service
-// =============================================================================
 
 /**
  * Permission Service for managing vault access permissions
@@ -115,9 +105,6 @@ export class PermissionService {
     }
   };
 
-  /**
-   * Revoke a permission by ID
-   */
   readonly revoke = async (
     permissionId: string,
   ): Promise<IPermissionOperationResult> => {
@@ -190,9 +177,6 @@ export class PermissionService {
     return this.repository.getAll();
   };
 
-  /**
-   * Update permission level
-   */
   readonly updateLevel = async (
     permissionId: string,
     level: PermissionLevel,
@@ -218,9 +202,6 @@ export class PermissionService {
     return this.repository.deleteByGrantee(granteeId);
   };
 
-  /**
-   * Revoke all permissions for an item
-   */
   readonly revokeAllForItem = async (
     scopeType: PermissionScopeType,
     scopeId: string,
@@ -228,10 +209,6 @@ export class PermissionService {
     return this.repository.deleteByItem(scopeType, scopeId);
   };
 }
-
-// =============================================================================
-// Singleton
-// =============================================================================
 
 const permissionServiceFactory = createSingleton(() => new PermissionService());
 

@@ -264,7 +264,7 @@ function collectHeatSourceTotals(
     heatFromOutside: externalHeatTaken(
       context.unitState,
       heatFromEnvironment,
-      fireCrossingHeat(turnEvents, context.unitId, context.options?.board),
+      fireCrossingHeat(turnEvents, context.unitState, context.options?.board),
     ),
   };
 }

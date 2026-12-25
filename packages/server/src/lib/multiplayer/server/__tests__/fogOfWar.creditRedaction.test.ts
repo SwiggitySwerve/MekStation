@@ -330,6 +330,11 @@ describe('DamageApplied: legacy and audience controls', () => {
   });
 });
 
+it('a viewer without a side who sees nothing receives no DamageApplied', () => {
+  const event = damageEvent(aeroDamage({ sourceUnitId: 'shooter' }));
+  expect(filter(event, OBSERVER, sees())).toBeNull();
+});
+
 describe('UnitDestroyed: hidden killer never reaches a viewer', () => {
   const killed = destroyedEvent(
     { unitId: 'target', cause: 'ct_destroyed', killerUnitId: 'shooter' },

@@ -1,6 +1,5 @@
 /**
- * SQLite correction-lease store (add-authoritative-history-branches
- * task 2.1; design D2).
+ * SQLite correction-lease store.
  *
  * Borrowed-handle adapter over migration 24's single table, the same idiom
  * as `SQLiteEventHistoryBranchStore`: it never opens or migrates a

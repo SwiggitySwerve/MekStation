@@ -275,7 +275,7 @@ export interface IPhysicalAttackInput {
    */
   readonly targetDistance?: number;
   /**
-   * Per `implement-physical-attack-phase` task 4.3 / 5.3: target movement
+   * Target movement
    * modifier applied to punch / kick / melee to-hit. Callers compute TMM
    * from the target's `movementThisTurn` + `hexesMovedThisTurn`.
    */
@@ -293,12 +293,12 @@ export interface IPhysicalAttackInput {
    */
   readonly targetEvasionBonus?: number;
   /**
-   * Per task 6.1: charge to-hit uses piloting + attacker-movement
+   * Charge to-hit uses piloting + attacker-movement
    * modifier. Callers derive this from the attacker's movementType.
    */
   readonly attackerMovementModifier?: number;
   /**
-   * Per task 3.6: DFA requires the attacker jumped this turn.
+   * DFA requires the attacker jumped this turn.
    */
   readonly attackerJumpedThisTurn?: boolean;
   /**
@@ -307,7 +307,7 @@ export interface IPhysicalAttackInput {
    */
   readonly attackerUsedMechanicalJumpBooster?: boolean;
   /**
-   * Per task 3.7: charge requires the attacker ran this turn.
+   * Charge requires the attacker ran this turn.
    */
   readonly attackerRanThisTurn?: boolean;
   /**
@@ -316,20 +316,20 @@ export interface IPhysicalAttackInput {
    */
   readonly attackerMovedBackwardThisTurn?: boolean;
   /**
-   * Per task 3.5: the same limb (arm OR leg) cannot both kick + punch
+   * The same limb (arm OR leg) cannot both kick + punch
    * in a single turn. Callers track which limbs have already been used
    * for a physical attack this turn.
    */
   readonly limbsUsedThisTurn?: readonly PhysicalAttackLimb[];
   /**
-   * Per task 2.3: the limb this declaration targets. Required for
+   * The limb this declaration targets. Required for
    * `punch` and `kick`. Drives the same-limb restriction + the actuator
    * lookup (future — actuator state per limb will be wired through
    * `componentDamage` once that interface supports left/right split).
    */
   readonly limb?: PhysicalAttackLimb;
   /**
-   * Per tasks 3.3 / 3.4: whether the punching arm's lower-arm / hand
+   * Whether the punching arm's lower-arm / hand
    * actuators are still present (intact OR damaged but installed).
    * Destruction flags live in `componentDamage.actuators`; these two
    * booleans capture the separate "is this actuator present at all?"
@@ -338,7 +338,7 @@ export interface IPhysicalAttackInput {
   readonly lowerArmActuatorPresent?: boolean;
   readonly handActuatorPresent?: boolean;
   /**
-   * Per task 3.4: similar absence tracking for the kicking leg's upper
+   * Similar absence tracking for the kicking leg's upper
    * leg + foot actuators.
    */
   readonly upperLegActuatorPresent?: boolean;
@@ -426,7 +426,7 @@ export interface IPhysicalAttackInput {
   readonly centerTorsoSensorHits?: number;
   readonly defenderHasMagneticClaws?: boolean;
   /**
-   * Per task 8.5: a push is only legal when the displacement destination
+   * A push is only legal when the displacement destination
    * is on-map and unoccupied. Undefined preserves legacy callers that have
    * not computed the push hex yet.
    */

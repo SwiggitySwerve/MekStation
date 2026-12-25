@@ -12,7 +12,7 @@
  * recoverActiveMatches / recover() — so an offline match plays from
  * the same truncated path on next start.
  *
- * Both read that path from the JOURNAL (U21): the candidate is anchored
+ * Both read that path from the JOURNAL: the candidate is anchored
  * to the journal's event at its base, and after the rewind the next
  * command lands on the candidate itself, where the match store has no
  * branch to answer from.

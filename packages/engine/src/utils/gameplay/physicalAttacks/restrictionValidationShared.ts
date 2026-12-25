@@ -77,7 +77,7 @@ export function physicalTargetObjectInvalidReason(
 }
 
 /**
- * Per `implement-physical-attack-phase` task 3.5: same limb (arm or leg)
+ * Same limb (arm or leg)
  * SHALL NOT be used for both a kick and a punch in the same turn.
  * Returns the conflict when `input.limb` is already in the used-list.
  */

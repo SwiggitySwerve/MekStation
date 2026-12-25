@@ -23,7 +23,7 @@ export type RearArmorLocation = 'center_torso' | 'left_torso' | 'right_torso';
  * A side torso takes its engine slots with it only when this is present
  * (`loseSideTorsoEngineSlots`), so every damage path supplies it.
  *
- * Per `add-combat-fidelity-suite` Phase 3: when present, `resolveDamage`
+ * When present, `resolveDamage`
  * dispatches `resolveCriticalHits()` for every location whose structure was
  * damaged and populates `IDamageResult.criticalHits[]` with the resolved
  * slots. Without it no critical is rolled.
@@ -73,7 +73,7 @@ export interface IUnitDamageState {
   readonly destroyed: boolean;
   readonly destructionCause?: UnitDestroyedCause;
   /**
-   * Per `add-combat-fidelity-suite` Phase 3: when supplied, `resolveDamage`
+   * When supplied, `resolveDamage`
    * dispatches `resolveCriticalHits` per location where the trigger
    * fires. Optional + last so existing callers compile unchanged.
    */
@@ -115,7 +115,7 @@ export interface IResolveDamageResult {
   /** Enhanced imaging's wound from the same hit, taken after VDNI's. */
   eiFeedbackPilotDamage?: IPilotDamageResult;
   /**
-   * Per `add-combat-fidelity-suite` Phase 3: when `state.criticalContext`
+   * When `state.criticalContext`
    * was populated and at least one crit triggered, this carries the
    * post-resolution `IComponentDamageState` for the runner to apply to
    * `IUnitGameState.componentDamage`. Undefined when no crits fired or
@@ -123,7 +123,7 @@ export interface IResolveDamageResult {
    */
   componentDamage?: IComponentDamageState;
   /**
-   * Per `add-combat-fidelity-suite` Phase 3: events produced by the
+   * Events produced by the
    * crit-resolver (`critical_hit_resolved` / `unit_destroyed` /
    * `pilot_hit` / `psr_triggered`) in causal order. The runner
    * translates these into game events and emits them after the
@@ -132,7 +132,7 @@ export interface IResolveDamageResult {
    */
   criticalEvents?: readonly CriticalHitEvent[];
   /**
-   * Per `add-combat-fidelity-suite` Phase 3: post-resolution slot
+   * Post-resolution slot
    * manifest with destroyed flags applied. The runner threads this
    * into the unit's persistent `criticalSlotManifest` so subsequent
    * shots see the already-destroyed slots and don't re-roll them.
