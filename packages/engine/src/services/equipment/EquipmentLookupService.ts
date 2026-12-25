@@ -39,33 +39,6 @@ import {
 } from './EquipmentLoaderService';
 
 /**
- * Equipment lookup service interface
- */
-export interface IEquipmentLookupService {
-  // Initialization
-  initialize(): Promise<void>;
-  isInitialized(): boolean;
-
-  // Single-item lookup
-  getById(id: string): IEquipmentItem | undefined;
-
-  // Combined filter query
-  query(criteria: IEquipmentQueryCriteria): IEquipmentItem[];
-
-  // Bulk accessors
-  getAllWeapons(): IWeapon[];
-  getAllAmmunition(): IAmmunition[];
-  /** Existing BattleMech browser inventory; lookup and query retain additional misc items. */
-  getAllEquipment(): IEquipmentItem[];
-  /** Family picker inventory; unknown applicability retains legacy browser membership. */
-  getBrowserEquipment(unitType: UnitType): IEquipmentItem[];
-
-  // Source info
-  getDataSource(): 'json' | 'fallback';
-  getLoadResult(): IEquipmentLoadResult | null;
-}
-
-/**
  * Categories of misc equipment to exclude from browser
  * (handled by Structure tab configuration)
  */
@@ -92,7 +65,7 @@ function groupById(
  * Uses JSON-based EquipmentLoaderService as primary data source.
  * Falls back to hardcoded TypeScript constants if JSON loading fails.
  */
-export class EquipmentLookupService implements IEquipmentLookupService {
+export class EquipmentLookupService {
   private equipmentCache: IEquipmentItem[] | null = null;
   /** The items of the cached list by id, in the order of the list. */
   private itemsById: ReadonlyMap<string, readonly IEquipmentItem[]> = new Map();

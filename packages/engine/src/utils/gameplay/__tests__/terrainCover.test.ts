@@ -18,8 +18,7 @@ import {
   getTargetCoverInfo,
   targetCoverOptionsForUnitState,
   terrainTagOffersCover,
-  tokenUsesMekHorizontalCover,
-  tokenUsesMekWaterCover,
+  tokenUsesMekCover,
   unitUsesMekCover,
 } from '../terrainCover';
 
@@ -409,16 +408,8 @@ describe('horizontal-cover unit eligibility', () => {
   });
 
   it('uses token discriminants for UI-side target eligibility', () => {
-    expect(tokenUsesMekHorizontalCover({ unitType: TokenUnitType.Mech })).toBe(
-      true,
-    );
-    expect(tokenUsesMekWaterCover({ unitType: TokenUnitType.Mech })).toBe(true);
-    expect(
-      tokenUsesMekHorizontalCover({ unitType: TokenUnitType.Vehicle }),
-    ).toBe(false);
-    expect(tokenUsesMekWaterCover({ unitType: TokenUnitType.Vehicle })).toBe(
-      false,
-    );
+    expect(tokenUsesMekCover({ unitType: TokenUnitType.Mech })).toBe(true);
+    expect(tokenUsesMekCover({ unitType: TokenUnitType.Vehicle })).toBe(false);
   });
 
   it('derives shared horizontal and water cover options from IUnitGameState family fields', () => {

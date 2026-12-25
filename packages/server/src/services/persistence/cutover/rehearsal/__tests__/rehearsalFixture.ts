@@ -1,5 +1,13 @@
 import Database from 'better-sqlite3';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  accessSync,
+  constants,
+  copyFileSync,
+  mkdtempSync,
+  mkdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -22,16 +30,34 @@ import {
 } from '../../campaign/__tests__/campaignArchiveFixture';
 import { FileRecordKind } from '../../files';
 
-export async function makeCopies() {
-  const base = mkdtempSync(join(tmpdir(), 'mekstation-offline-'));
+/**
+ * A new folder in memory where Linux offers one. A rehearsal waits for the disk
+ * after every copy and manifest, and no test here cuts the power.
+ */
+export function memoryDir(prefix: string): string {
+  let parent = '/dev/shm';
+  try {
+    accessSync(parent, constants.W_OK);
+  } catch {
+    parent = tmpdir();
+  }
+  return mkdtempSync(join(parent, prefix));
+}
+
+/** The copies of an offline company; its database is new, or `company`. */
+export async function makeCopies(company?: string) {
+  const base = memoryDir('mekstation-offline-');
   const source = join(base, 'copies');
   const files = join(source, 'files');
   mkdirSync(files, { recursive: true });
   const campaign = join(source, 'company.db');
   const matches = join(source, 'hosted.db');
   const browser = join(source, 'browser.json');
-  openArchive(campaign);
-  closeArchive();
+  if (company) copyFileSync(company, campaign);
+  else {
+    openArchive(campaign);
+    closeArchive();
+  }
   const server = new Database(matches);
   server.exec(
     "CREATE TABLE retained_unknown(id INTEGER PRIMARY KEY, data BLOB); INSERT INTO retained_unknown VALUES(1, X'002dff');",

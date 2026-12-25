@@ -8,7 +8,6 @@ import {
   mapEngineType,
   mapTechBase,
 } from '@/services/units/unitLoaderService/componentMappers';
-import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
 import {
   computeSupportVehicleEngineWeight,
   FIXED_WING_SUPPORT_MOTION,
@@ -16,7 +15,6 @@ import {
 } from '@/utils/construction/vehicle/engine';
 import {
   computePowerAmplifierWeight,
-  isPowerAmplifierEnergyWeapon,
   requiresPowerAmplifiers,
 } from '@/utils/construction/vehicle/powerAmplifier';
 import { getCatalogHeatNeutralWeaponHeat } from '@/utils/construction/vehicle/supportPayload';
@@ -29,7 +27,12 @@ import {
   aeroMounts,
   type IAeroEquipmentUnit,
 } from './aeroEquipmentCost';
-import { tonsOf, wholeCents, type IUnitMount } from './mounts';
+import {
+  isAmplifiedEnergyMount,
+  tonsOf,
+  wholeCents,
+  type IUnitMount,
+} from './mounts';
 import {
   barArmorCost,
   fittedChassisMods,
@@ -120,13 +123,7 @@ function energyWeaponCost(
   unpriced: Set<string>,
 ): number {
   const energy = mounts.filter(
-    ({ entry, weapon }) =>
-      weapon &&
-      entry?.category === 'Energy' &&
-      isPowerAmplifierEnergyWeapon({
-        ...entry,
-        category: EquipmentCategory.ENERGY_WEAPON,
-      }),
+    (mount) => mount.weapon && isAmplifiedEnergyMount(mount),
   );
   const heat = energy.reduce(
     (sum, { entry }) =>

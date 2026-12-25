@@ -187,6 +187,79 @@ describe('previewBattleSettlement', () => {
     );
   });
 
+  it('counts what the other waiting battles do to the same unit', () => {
+    const input = battle();
+    const other = (matchId: string, CT: number) =>
+      outcomeFixture({
+        matchId,
+        unitDeltas: [
+          unitDelta('unit-A', {
+            pilotRef: 'pilot-1',
+            armorRemaining: { CT, LT: 18, RT: 20 },
+            internalsRemaining: { CT: 16, LT: 12, RT: 12 },
+          }),
+        ],
+      });
+    const waiting = {
+      ...input,
+      campaign: {
+        ...input.campaign,
+        pendingBattleOutcomes: [
+          other('match-before', 25),
+          input.outcome,
+          other('match-after', 22),
+        ],
+      },
+    };
+    const before: unknown = deserialize(serialize(waiting));
+    const preview = previewBattleSettlement(waiting);
+    expect(waiting).toEqual(before);
+    expect(preview?.repairTickets).not.toEqual(
+      previewBattleSettlement(input)?.repairTickets,
+    );
+
+    // Apply on the page, then the day with the battles that still wait.
+    seedStores(input);
+    const applied = applyPostBattle(
+      input.outcome,
+      waiting.campaign,
+      campaignDayStores,
+    ).campaign;
+    const pipeline = new DayPipelineRegistry();
+    builtinProcessors(campaignDayStores).forEach(pipeline.register);
+    const day = pipeline.processDay(applied);
+
+    expect('failure' in day).toBe(false);
+    expect(work(preview?.repairTickets).length).toBeGreaterThan(0);
+    expect(work(preview?.repairTickets)).toEqual(
+      work(day.campaign.repairQueue),
+    );
+    expect(preview?.salvageReport).toEqual(
+      day.campaign.salvageReports?.[MATCH],
+    );
+    // Applied and not yet advanced: the same figures.
+    expect(previewBattleSettlement({ ...input, campaign: applied })).toEqual(
+      preview,
+    );
+  });
+
+  it('leaves out a waiting battle that cannot be worked out', () => {
+    const input = battle();
+    const broken = outcomeFixture({
+      matchId: 'broken',
+      unitDeltas: [unitDelta('unit-A', { pilotState: null as never })],
+    });
+    const preview = previewBattleSettlement({
+      ...input,
+      campaign: {
+        ...input.campaign,
+        pendingBattleOutcomes: [broken, input.outcome],
+      },
+    });
+    expect(logger.warn).toHaveBeenCalled();
+    expect(preview).toEqual(previewBattleSettlement(input));
+  });
+
   it('gives no preview when the battle cannot be worked out', () => {
     const input = battle();
     expect(

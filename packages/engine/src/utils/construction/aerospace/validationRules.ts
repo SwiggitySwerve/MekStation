@@ -60,9 +60,6 @@ import {
   getMaxSafeThrust,
   isEngineLegalForSubType,
 } from './thrustCalculations';
-// ============================================================================
-// Validation Error Shape
-// ============================================================================
 export type { AerospaceValidationError };
 
 // ============================================================================

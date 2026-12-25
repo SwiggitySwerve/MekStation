@@ -173,7 +173,12 @@ export function extractMtfNoCritLines(mtfText: string): readonly string[] {
   return results;
 }
 
-function resolveMtfTechContext(document: IMtfFailedEquipmentDocument): {
+/**
+ * The technology a 'Mech's equipment names are looked up with. The `techbase:`
+ * line of the source file decides, as in MegaMek (MtfFile.java:828-908); the
+ * saved value counts only without that line.
+ */
+export function resolveMtfTechContext(document: IMtfFailedEquipmentDocument): {
   readonly isClan: boolean;
   readonly isMixedTech: boolean;
 } {

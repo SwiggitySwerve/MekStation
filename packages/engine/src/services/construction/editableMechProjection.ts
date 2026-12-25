@@ -78,12 +78,6 @@ export interface IEditableMechProjectionInput {
     IComponentTechBases,
     TechBaseComponent.CHASSIS
   >;
-  /**
-   * Explicit chassis provenance for a caller that has no `bvContext`. No editor read point supplies
-   * it any more: they all get `bvContext` from {@link buildEditableMechProjectionInput}, and the
-   * projection falls back to `bvContext.source`.
-   */
-  readonly chassisSource?: Pick<IRawSerializedUnit, 'componentTechBases'>;
   readonly engineType: IEditableMech['engineType'];
   readonly engineRating: number;
   readonly internalStructureType: IEditableMech['structureType'];
@@ -127,7 +121,6 @@ const PROJECTION_INPUT_FIELDS = {
   techBase: true,
   techBaseMode: true,
   componentTechBases: true,
-  chassisSource: true,
   engineType: true,
   engineRating: true,
   internalStructureType: true,
@@ -175,7 +168,7 @@ export function projectEditableMech(
 ): IEditableMech {
   const sourceChassis = resolveUnitChassisTechBase(
     'battlemechs',
-    state.chassisSource ?? state.bvContext?.source ?? {},
+    state.bvContext?.source ?? {},
   );
   // The loader's binary IS fallback is not construction evidence. Only a
   // source-backed selection may replace the legacy BV owner's fallback.

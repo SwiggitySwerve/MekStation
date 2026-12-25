@@ -36,10 +36,6 @@ export function getValidatedSelectionUpdates(
   const updates: Partial<ComponentSelections> = {};
   const affectedSelections = COMPONENT_AFFECTED_SELECTIONS[component];
 
-  if (!affectedSelections || affectedSelections.length === 0) {
-    return updates;
-  }
-
   for (const selectionKey of affectedSelections) {
     switch (selectionKey) {
       case 'engineType':
@@ -122,9 +118,23 @@ export function getSelectionWithMemory(
   const updates: Partial<ComponentSelections> = {};
   const affectedSelections = COMPONENT_AFFECTED_SELECTIONS[component];
 
-  if (!affectedSelections || affectedSelections.length === 0) {
-    return updates;
-  }
+  /** Record the selection for one key, only when it moves. */
+  const apply = <K extends keyof ComponentSelections>(
+    key: K,
+    validator: ComponentValidator<ComponentSelections[K]>,
+    memoryValue: ComponentSelections[K] | undefined,
+    currentValue: ComponentSelections[K],
+  ): void => {
+    const newValue = getValueWithMemory(
+      validator,
+      currentValue,
+      newTechBase,
+      memoryValue,
+    );
+    if (newValue !== currentSelections[key]) {
+      updates[key] = newValue;
+    }
+  };
 
   for (const selectionKey of affectedSelections) {
     switch (selectionKey) {
@@ -132,83 +142,55 @@ export function getSelectionWithMemory(
         const memoryValue =
           memory.engine[newTechBase] &&
           resolveXXLEngineSide(memory.engine[newTechBase], newTechBase);
-        const newValue = getValueWithMemory(
+        apply(
+          'engineType',
           COMPONENT_VALIDATORS.engine,
+          memoryValue,
           // Both sides build an XXL, so the choice survives a side change.
           resolveXXLEngineSide(currentSelections.engineType, newTechBase),
-          newTechBase,
-          memoryValue,
         );
-        if (newValue !== currentSelections.engineType) {
-          updates.engineType = newValue;
-        }
         break;
       }
-      case 'gyroType': {
-        const memoryValue = memory.gyro[newTechBase];
-        const newValue = getValueWithMemory(
+      case 'gyroType':
+        apply(
+          'gyroType',
           COMPONENT_VALIDATORS.gyro,
+          memory.gyro[newTechBase],
           currentSelections.gyroType,
-          newTechBase,
-          memoryValue,
         );
-        if (newValue !== currentSelections.gyroType) {
-          updates.gyroType = newValue;
-        }
         break;
-      }
-      case 'internalStructureType': {
-        const memoryValue = memory.structure[newTechBase];
-        const newValue = getValueWithMemory(
+      case 'internalStructureType':
+        apply(
+          'internalStructureType',
           COMPONENT_VALIDATORS.structure,
+          memory.structure[newTechBase],
           currentSelections.internalStructureType,
-          newTechBase,
-          memoryValue,
         );
-        if (newValue !== currentSelections.internalStructureType) {
-          updates.internalStructureType = newValue;
-        }
         break;
-      }
-      case 'cockpitType': {
-        const memoryValue = memory.cockpit[newTechBase];
-        const newValue = getValueWithMemory(
+      case 'cockpitType':
+        apply(
+          'cockpitType',
           COMPONENT_VALIDATORS.cockpit,
+          memory.cockpit[newTechBase],
           currentSelections.cockpitType,
-          newTechBase,
-          memoryValue,
         );
-        if (newValue !== currentSelections.cockpitType) {
-          updates.cockpitType = newValue;
-        }
         break;
-      }
-      case 'heatSinkType': {
-        const memoryValue = memory.heatSink[newTechBase];
-        const newValue = getValueWithMemory(
+      case 'heatSinkType':
+        apply(
+          'heatSinkType',
           COMPONENT_VALIDATORS.heatSink,
+          memory.heatSink[newTechBase],
           currentSelections.heatSinkType,
-          newTechBase,
-          memoryValue,
         );
-        if (newValue !== currentSelections.heatSinkType) {
-          updates.heatSinkType = newValue;
-        }
         break;
-      }
-      case 'armorType': {
-        const memoryValue = memory.armor[newTechBase];
-        const newValue = getValueWithMemory(
+      case 'armorType':
+        apply(
+          'armorType',
           COMPONENT_VALIDATORS.armor,
+          memory.armor[newTechBase],
           currentSelections.armorType,
-          newTechBase,
-          memoryValue,
         );
-        if (newValue !== currentSelections.armorType) {
-          updates.armorType = newValue;
-        }
         break;
-      }
     }
   }
 

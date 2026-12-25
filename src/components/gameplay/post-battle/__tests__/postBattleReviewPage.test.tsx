@@ -474,6 +474,42 @@ describe('PostBattleReviewPage — salvage and repairs before the day advances',
     ).not.toBeInTheDocument();
   });
 
+  it('counts the damage another waiting battle did to the same unit', () => {
+    const store = seedBattle();
+    const [queued] = store.getState().pendingBattleOutcomes;
+    store.getState().enqueueOutcome({
+      ...queued,
+      matchId: 'match-002',
+      unitDeltas: [{ ...queued.unitDeltas[0], internalsRemaining: { CT: 6 } }],
+    });
+
+    render(<PostBattleReviewPage />);
+
+    expect(screen.getByTestId('repair-ticket-count')).toHaveTextContent('2');
+  });
+
+  it('opens a battle again after it was applied, with nothing left to apply', async () => {
+    const store = seedBattle();
+    const first = render(<PostBattleReviewPage />);
+    fireEvent.click(screen.getByTestId('apply-outcome-cta'));
+    await waitFor(() => expect(routerPush).toHaveBeenCalled());
+    first.unmount();
+    expect(store.getState().pendingBattleOutcomes).toEqual([]);
+    const settled = store.getState().campaign;
+
+    render(<PostBattleReviewPage />);
+
+    expect(
+      await screen.findByTestId('salvage-candidate-enemy-1'),
+    ).toHaveTextContent('Locust LCT-1V');
+    expect(screen.getByTestId('repair-ticket-count')).toHaveTextContent('1');
+    expect(screen.getByTestId('apply-outcome-cta')).toBeDisabled();
+    expect(
+      screen.getByText('This outcome is already part of the campaign.'),
+    ).toBeInTheDocument();
+    expect(store.getState().campaign).toBe(settled);
+  });
+
   it('tells a co-op guest that the host decides, and writes no vault record', async () => {
     const store = seedBattle();
     // A guest mirror cannot save, so put it in the store without saving.

@@ -1,9 +1,9 @@
 import type { ISerializedFluff } from '@/types/unit/UnitSerialization';
 
+import { catalogEquipmentId } from '@/services/units/catalogEquipmentId';
 import { itemAt } from '@/utils/indexed';
 
 import { normalizeLocation } from './MTFLocations';
-import { normalizeEquipmentId } from './MTFParser.mapping';
 import {
   findMtfLine,
   javaTrim,
@@ -159,7 +159,7 @@ export function parseWeapons(
         }
 
         weapons.push({
-          id: normalizeEquipmentId(weaponName),
+          id: catalogEquipmentId(weaponName),
           location,
           ...(isOmniPodMounted && { isOmniPodMounted: true }),
         });
@@ -226,12 +226,10 @@ export function parseCriticalSlots(
           !slotContent.startsWith('-') &&
           !slotContent.includes('('))
       ) {
-        if (currentLocation) {
-          criticalSlots[currentLocation] = padSlots(
-            currentSlots,
-            currentLocation,
-          );
-        }
+        criticalSlots[currentLocation] = padSlots(
+          currentSlots,
+          currentLocation,
+        );
         currentLocation = null;
         continue;
       }

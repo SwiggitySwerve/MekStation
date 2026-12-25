@@ -368,6 +368,11 @@
       "id": "searchlight",
       "spellings": ["Searchlight"],
       "source": "MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 MiscType.java:9199"
+    },
+    {
+      "id": "chaffpod",
+      "spellings": ["ISChaffPod"],
+      "source": "MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 MiscType.java:8712"
     }
   ],
   "armor": [

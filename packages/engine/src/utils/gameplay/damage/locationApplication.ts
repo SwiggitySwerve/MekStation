@@ -48,7 +48,7 @@ interface StructureDamageApplication {
   readonly transferredDamage: number;
 }
 
-export function applyDamageToLocationCore(
+export function applyDamageToLocation(
   state: IUnitDamageState,
   location: CombatLocation,
   damage: number,

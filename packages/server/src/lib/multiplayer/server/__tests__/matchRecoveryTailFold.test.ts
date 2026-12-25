@@ -604,7 +604,7 @@ describe('match recovery folds once and matches the frozen reference', () => {
   );
 
   it('on the journal arm with a checkpoint behind the head', async () => {
-    _setCombatJournalAuthorityModeForTests('shadow');
+    _setCombatJournalAuthorityModeForTests('enabled');
     try {
       await store.seedJournalFromInitialEvents!(MATCH_ID, EVENTS);
     } finally {

@@ -1,5 +1,4 @@
 import { BlkParserService } from '@/services/conversion/BlkParserService';
-import { normalizeEquipmentId as normalizeMTFEquipment } from '@/services/conversion/MTFParser.mapping';
 import { ProtoMechUnitHandler } from '@/services/units/handlers/ProtoMechUnitHandler';
 import { ProtoLocation } from '@/types/unit/ProtoMechInterfaces';
 import {
@@ -37,7 +36,6 @@ describe.each(native)('ProtoMek SRM %i', (rack, bv) => {
     names.flatMap((name) => [name, name.toLowerCase(), name.toUpperCase()]),
   )('resolves native %s independently of battle armor', (name) => {
     expect(normalizeEquipmentId(name)).toBe(id);
-    expect(normalizeMTFEquipment(name)).toBe(id);
     expect(getEquipmentEntry(name)).toMatchObject({
       id,
       techBase: 'CLAN',

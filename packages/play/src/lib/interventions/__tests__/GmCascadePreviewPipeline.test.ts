@@ -258,7 +258,7 @@ describe('GM cascade preview pipeline', () => {
     ).toMatchObject({
       status: 'blocked',
       appended: false,
-      reason: expect.stringContaining('freshness'),
+      reason: 'Something has changed since. Open this correction again.',
     });
     expect(ledger.getRecords()).toEqual([]);
   });
@@ -475,7 +475,7 @@ describe('GM cascade preview pipeline', () => {
 
     expect(again).toMatchObject({ status: 'blocked', appended: false, state });
     expect(again.status === 'blocked' && again.reason).toContain(
-      'already recorded',
+      'already been applied',
     );
     expect(ledger.getRecords()).toHaveLength(1);
     expect(actionLedger.getRecords()).toHaveLength(1);
@@ -603,7 +603,7 @@ describe('GM cascade preview pipeline', () => {
       appended: false,
       state,
     });
-    expect(result.reason).toContain('combat');
+    expect(result.reason).toContain('has changed since');
     expect(ledger.getRecords()).toEqual([]);
     expect(actionLedger.getRecords()).toEqual([]);
   });

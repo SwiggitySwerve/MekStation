@@ -76,15 +76,6 @@ export function layoutPipsInGroup(
   });
 }
 
-// ============================================================================
-// Wave-2 small-unit pip grids
-//
-// Two additive helpers for the Wave-2 infantry / battle-armor families.
-// They layer ONTO the per-location pip layout above — neither modifies
-// `layoutPipsInGroup` / `ArmorPipLayout`, so the mech and Wave-1 families
-// are unaffected.
-// ============================================================================
-
 /** One trooper column's per-suit armor pip count for the BA pip grid. */
 export interface BattleArmorTrooperPips {
   /** Zero-based trooper-column index (`0`..`5`). */

@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Mojibake guard (v2.1.0 L0-07).
  *
  * UTF-8 text that was decoded as Windows-1252/Latin-1 and re-encoded shows up
@@ -83,6 +83,9 @@ describe('shipped data text encoding (B7)', () => {
     const dataPattern = new RegExp(
       `${MOJIBAKE_PATTERN.source}|\\u00e3[\\u0080-\\u00bf]|\\u00c2[\\u0080-\\u00bf]|\\u00c2(?:$|\\s)`,
     );
+    // Every alternative starts with one of four letters: their UTF-8 bytes, or
+    // any escape sequence. Only such a file is parsed.
+    const MAY_HOLD_MOJIBAKE = /\xc3[\x82\x83\xa2\xa3]|\\u/;
     function inspect(value: unknown, location: string): void {
       if (typeof value === 'string') {
         if (dataPattern.test(value)) offenders.push(location);
@@ -96,7 +99,11 @@ describe('shipped data text encoding (B7)', () => {
       }
     }
     function inspectJsonFile(full: string): void {
-      const value: unknown = JSON.parse(fs.readFileSync(full, 'utf8'));
+      const bytes = fs.readFileSync(full, 'latin1');
+      if (!MAY_HOLD_MOJIBAKE.test(bytes)) return;
+      const value: unknown = JSON.parse(
+        Buffer.from(bytes, 'latin1').toString('utf8'),
+      );
       // The exact eight compatibility keys are the sole exceptions.
       if (full === path.join(BATTLEMECH_ROOT, 'index.json')) {
         const index = value as { units: { id: string }[] };

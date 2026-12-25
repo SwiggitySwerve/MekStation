@@ -6,10 +6,53 @@ import type { ITemporalEntity } from '@/types/core/ITemporalEntity';
  * browsing, filtering, and lookup purposes.
  */
 
+import type { EquipmentFlag } from '../enums/EquipmentFlag';
 import type { RulesLevel } from '../enums/RulesLevel';
 import type { TechBase } from '../enums/TechBase';
+import type { UnitType } from '../unit/BattleMechInterfaces';
 import type { EquipmentCategory } from './EquipmentCategory';
 import type { IWeapon } from './weapons/interfaces';
+
+/**
+ * Fields the electronics and misc equipment records share
+ */
+export interface IEquipmentItemBase extends Pick<
+  ITemporalEntity,
+  'introductionYear' | 'extinctionYear' | 'reintroductionYear'
+> {
+  readonly id: string;
+  readonly name: string;
+  readonly techBase: TechBase;
+  /** Present when the other technology may use the item too. */
+  readonly sharedTechBase?: true;
+  readonly rulesLevel: RulesLevel;
+  readonly weight: number;
+  readonly criticalSlots: number;
+  readonly costCBills: number;
+  readonly battleValue: number;
+  readonly special?: readonly string[];
+  /** ID for variable equipment formula lookup in FormulaRegistry */
+  readonly variableEquipmentId?: string;
+
+  /**
+   * Unit types that can mount this equipment.
+   * Critical for items like jump jets (mech vs vehicle variants), MASC, etc.
+   */
+  readonly allowedUnitTypes?: readonly UnitType[];
+
+  /**
+   * Equipment flags defining behavior and properties.
+   * Used to identify equipment type (JUMP_JET, MASC, TSM, etc.) and behaviors.
+   * @see EquipmentFlag
+   */
+  readonly flags?: readonly EquipmentFlag[];
+
+  /**
+   * Locations where this equipment can be mounted.
+   * If undefined, equipment can be mounted in any valid location for the unit type.
+   */
+  readonly allowedLocations?: readonly string[];
+}
 
 /**
  * Unified equipment item (for listing/browsing)

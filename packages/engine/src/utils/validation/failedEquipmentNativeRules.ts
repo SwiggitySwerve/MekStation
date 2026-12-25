@@ -384,11 +384,7 @@ export function resolvePinnedNativeEquipment(
       const sharedId = `ammo-lrtorpedo-${rack}`;
       const protoId = `clan-ammo-protomech-lrtorpedo-${rack}`;
       return {
-        id: ammoCatalog.has(sharedId)
-          ? sharedId
-          : ammoCatalog.has(protoId)
-            ? protoId
-            : protoId,
+        id: ammoCatalog.has(sharedId) ? sharedId : protoId,
         kind: 'ammo',
       };
     }

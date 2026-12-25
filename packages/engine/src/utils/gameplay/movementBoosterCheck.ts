@@ -10,7 +10,6 @@
  */
 import type {
   CombatLocation,
-  IGameEvent,
   IMovementCapability,
   IPendingPSR,
   IUnitGameState,
@@ -194,10 +193,9 @@ function appendCheckEvents<Log extends ICombatLog>(
 ): Log {
   const { phase, turn } = session.currentState;
   const base = { gameId: session.id, turn, phase, unitId };
-  const append = (log: Log, event: IGameEvent): Log => appendEvent(log, event);
   // A penalty on the dice is recorded as the same penalty on the target.
   const penalty = -resolution.check.rollModifier || 0;
-  const triggered = append(
+  const triggered = appendEvent(
     session,
     createPSRTriggeredEvent({
       ...base,
@@ -212,7 +210,7 @@ function appendCheckEvents<Log extends ICombatLog>(
   const usedEdge = resolution.attempts.length > 1;
   return resolution.attempts.reduce(
     (log, attempt) =>
-      append(
+      appendEvent(
         log,
         createPSRResolvedEvent({
           ...base,

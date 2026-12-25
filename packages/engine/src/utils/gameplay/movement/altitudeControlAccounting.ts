@@ -6,9 +6,19 @@ export interface IPendingAltitudeControlMovementCost {
   readonly mpCost: number;
 }
 
-function normalizeNonNegativeInteger(value: number | undefined): number {
+/** Missing and non-finite counts read as 0; others are floored, never below 0. */
+export function normalizeNonNegativeInteger(value: number | undefined): number {
   if (value === undefined || !Number.isFinite(value)) return 0;
   return Math.max(0, Math.floor(value));
+}
+
+/** Whether the recorded conversion mode is the LAM AirMek mode. */
+export function isLamAirMekConversionMode(unit: IUnitGameState): boolean {
+  return (
+    unit.conversionMode === 1 ||
+    unit.conversionMode === 'airmek' ||
+    unit.conversionMode === 'airmech'
+  );
 }
 
 export function pendingAltitudeControlMovementCost(

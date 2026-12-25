@@ -5,10 +5,7 @@ import {
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
-import {
-  resolveVehicleCrewEquipment,
-  withDerivedVehicleCrew,
-} from '@/unit-editor/vehicleCrewDerivation';
+import { withDerivedVehicleCrew } from '@/unit-editor/vehicleCrewDerivation';
 
 import scorpion from '../../../../../public/data/units/vehicles/Scorpion Light Tank.json';
 
@@ -42,7 +39,9 @@ it('a lookup serving its fallback list leaves crew unknown while the registry is
   const mount = state.equipment[0];
   // The fallback list does resolve the mount, so only the shared gate keeps it out.
   expect(lookup.getMountedById(mount.equipmentId, false)).toBeDefined();
-  expect(resolveVehicleCrewEquipment(mount.equipmentId, false)).toBeUndefined();
+  expect(
+    resolveCatalogMountedEquipment(mount.equipmentId, false),
+  ).toBeUndefined();
   expect(withDerivedVehicleCrew({ ...state, crewSize: 2 }).crewSize).toBeNull();
 });
 
@@ -58,6 +57,8 @@ it('a registry that finished a failed catalog load is not a ready catalog', asyn
   expect(
     resolveCatalogMountedEquipment(mount.equipmentId, false, true),
   ).toBeUndefined();
-  expect(resolveVehicleCrewEquipment(mount.equipmentId, false)).toBeUndefined();
+  expect(
+    resolveCatalogMountedEquipment(mount.equipmentId, false),
+  ).toBeUndefined();
   expect(withDerivedVehicleCrew({ ...state, crewSize: 2 }).crewSize).toBeNull();
 });

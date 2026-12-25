@@ -38,6 +38,7 @@ import {
   DEFAULT_RUN_COUNT,
   ERR_INVALID_RUN_COUNT,
   ERR_SYSTEMIC_FAILURE,
+  playRun,
   QuickResolveSystemicFailure,
   runBatch,
 } from '../QuickResolveService';
@@ -215,6 +216,35 @@ describe('QuickResolveService', () => {
     });
   });
 
+  describe('turns for the page', () => {
+    it('lets waiting work run after every battle, not after every tenth', async () => {
+      const order: string[] = [];
+      await runBatch(battleConfig, {
+        runs: 3,
+        baseSeed: 7,
+        onProgress: ({ runsCompleted }) => {
+          order.push(`run ${runsCompleted}`);
+          setTimeout(() => order.push(`page ${runsCompleted}`), 0);
+        },
+      });
+      expect(order).toEqual(['run 1', 'page 1', 'run 2', 'page 2', 'run 3']);
+    });
+
+    it('stops at the battle being played when Cancel is clicked', async () => {
+      const controller = new AbortController();
+      const result = await runBatch(battleConfig, {
+        runs: 5,
+        baseSeed: 7,
+        signal: controller.signal,
+        // The click waits behind the battle, as it does on the page.
+        onProgress: () => void setTimeout(() => controller.abort(), 0),
+      });
+      expect(result).toEqual(
+        await runBatch(battleConfig, { runs: 1, baseSeed: 7 }),
+      );
+    });
+  });
+
   describe('determinism contract — CRITICAL', () => {
     /**
      * If this test ever fails, do NOT change the test — investigate the
@@ -267,6 +297,17 @@ describe('QuickResolveService', () => {
       // The longest run stays inside the engine's turn limit.
       expect(result.turnCount.max).toBeLessThanOrEqual(8);
     });
+  });
+
+  it('does not keep the battle log of a finished run', () => {
+    const { report } = playRun(battleConfig, 999, 0);
+    // The movement and attacks of up to eight turns are gone.
+    expect(report?.turnCount).toBeGreaterThan(0);
+    expect(
+      report?.log.filter(
+        ({ type }) => type !== 'shutdown_check' && type !== 'unit_destroyed',
+      ),
+    ).toEqual([]);
   });
 
   describe('per-run error isolation', () => {

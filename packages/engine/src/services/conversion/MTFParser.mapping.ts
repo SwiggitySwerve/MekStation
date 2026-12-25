@@ -7,8 +7,6 @@ export {
   mapRulesLevel,
 } from './MTFVocabulary';
 
-import { normalizeEquipmentId as normalizeCatalogEquipmentId } from '@/utils/construction/equipmentBV/normalization';
-
 export function mapEraFromYear(year: number): string {
   if (year < 2005) return 'EARLY_SPACEFLIGHT';
   if (year < 2570) return 'AGE_OF_WAR';
@@ -72,21 +70,6 @@ export function mapConfiguration(configuration: string): string {
     /^(Biped|Quad|Tripod|LAM|QuadVee)\s+(?:omni(?:mek|mech)|frankenmek)$/i,
     '$1',
   );
-}
-
-function slugEquipmentId(name: string): string {
-  return name
-    .toLowerCase()
-    .replace(/[()]/g, '')
-    .replace(/\//g, '-')
-    .replace(/\s+/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '');
-}
-
-export function normalizeEquipmentId(name: string): string {
-  const normalized = normalizeCatalogEquipmentId(name);
-  return /[\s()]/.test(normalized) ? slugEquipmentId(normalized) : normalized;
 }
 
 export function generateUnitId(chassis: string, model: string): string {

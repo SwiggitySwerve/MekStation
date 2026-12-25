@@ -37,10 +37,6 @@ const BA_ARMOR_BV_MULTIPLIERS: Readonly<Record<BAArmorType, number>> = {
   [BAArmorType.FIRE_RESISTANT]: 1.4,
 };
 
-// =============================================================================
-// Public Types
-// =============================================================================
-
 /**
  * A single weapon mount on a BA trooper (homogeneous squad — every trooper
  * carries the same loadout, so this is "per trooper" by convention).
@@ -175,18 +171,10 @@ export type {
   IBABreakdown,
 } from '@/types/unit/BVBreakdownTypes';
 
-// =============================================================================
-// Armor-Type Multipliers
-// =============================================================================
-
 /** Armor rate relative to 2.5; stealth affects the defensive factor. */
 export function getBAArmorBVMultiplier(type: BAArmorType): number {
   return BA_ARMOR_BV_MULTIPLIERS[type] ?? 1.0;
 }
-
-// =============================================================================
-// Manipulator Melee BV
-// =============================================================================
 
 /** Anti-Mek claw BV only; MiscType.java:11768-11783 (pin 48fcb2f64). */
 export function getBAManipulatorMeleeBV(manipulator: BAManipulator): number {
@@ -198,10 +186,6 @@ export function getBAManipulatorMeleeBV(manipulator: BAManipulator): number {
       return 0;
   }
 }
-
-// =============================================================================
-// Defensive BV (Per Trooper)
-// =============================================================================
 
 /** Armor/internal BV multiplied by movement, stealth and camouflage. */
 export function calculateBADefensiveBV(
@@ -250,10 +234,6 @@ export function calculateBADefensiveBV(
     defensiveFactor,
   };
 }
-
-// =============================================================================
-// Offensive BV (Per Trooper)
-// =============================================================================
 
 /**
  * Resolve weapon BV — uses the shared catalog resolver so BA weapons pick up
@@ -450,10 +430,6 @@ export function battleArmorNativeEquipmentBV(
     })),
   );
 }
-
-// =============================================================================
-// Full BA BV
-// =============================================================================
 
 /**
  * Compute full BA BV with per-trooper breakdown, squad scaling, and pilot skill.

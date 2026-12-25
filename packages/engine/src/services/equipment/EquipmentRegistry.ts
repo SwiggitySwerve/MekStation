@@ -210,10 +210,7 @@ export class EquipmentRegistry {
    * Build name-to-ID mappings for fast lookups
    */
   private buildNameMappings(): void {
-    this.nameToIdMap.clear();
-    this.idToTypeMap.clear();
-    this.similarIndex = null;
-    this.similarCache.clear();
+    this.clearNameMappings();
 
     // Map weapons
     this.loader.getAllWeapons().forEach((weapon) => {

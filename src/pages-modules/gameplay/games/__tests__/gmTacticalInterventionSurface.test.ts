@@ -288,6 +288,21 @@ describe('gmTacticalInterventionSurface', () => {
       expect(setSession).toHaveBeenCalledWith(engine.getSession());
     });
 
+    it('says in one sentence why a unit without locations has no damage to set', () => {
+      const { result } = mount();
+      expect(
+        result.current!.preview({
+          commandId: 'gm.set-damage',
+          command: makeCommand('gm.set-damage'),
+          ctx,
+        }),
+      ).toMatchObject({
+        status: 'blocked',
+        reason: 'Damage can be corrected only on BattleMechs and vehicles.',
+        conflicts: [],
+      });
+    });
+
     it('moves the unit to the entered hex and facing', () => {
       const { engine, result } = mount();
       const preview = result.current!.preview({
@@ -405,7 +420,7 @@ describe('gmTacticalInterventionSurface', () => {
     expect(refused).toMatchObject({
       status: 'blocked',
       appended: false,
-      reason: expect.stringContaining('Game is not active'),
+      reason: 'The battle could not apply this correction.',
     });
     expect(setSession).not.toHaveBeenCalled();
     expect(result.current?.playerLog).toHaveLength(0);
@@ -494,8 +509,7 @@ describe('gmTacticalInterventionSurface', () => {
         ).toEqual({
           status: 'blocked',
           appended: false,
-          reason:
-            'This GM command has no event-backed live-session commit path.',
+          reason: 'This tool does not work in a battle yet.',
         });
       });
       expect(outsideEventLog).toEqual([]);

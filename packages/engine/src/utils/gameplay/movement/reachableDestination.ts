@@ -28,7 +28,7 @@ import { withPendingConversionProjection } from './conversionAccounting';
 import { pilotMovementFacts } from './costContext';
 import { getsUpForOrder, standUpHeatCost } from './declaredHeat';
 import { groundTurnRulesForUnit } from './groundTurnRules';
-import { movementModeForPath, movementModeForRange } from './mode';
+import { movementModeForPath } from './mode';
 import { calculateMovementHeat } from './modifiers';
 import { movementReserve } from './movementReserve';
 import { cutShortMoveLabel, mpSpentBeforeFall } from './movingOnAfterFall';
@@ -37,7 +37,6 @@ import { deriveJumpRangeHex } from './reachableJump';
 import { derivePrePathBlockedRangeHex } from './reachablePrePath';
 import {
   deriveHullDownExitProjection,
-  formatReservedMovementAfterLabel,
   formatReservedMovementCostReason,
   formatReservedMovementNoun,
 } from './reachableProjectionHelpers';
@@ -170,7 +169,7 @@ function buildDestinationProjectionContext(input: {
     partialWingJumpBonus: input.capability.partialWingJumpBonus,
     atmosphere: input.ruleOptions.environmentalConditions?.atmosphere,
   });
-  const movementMode = destinationMovementMode(input.mpType, input.capability);
+  const movementMode = movementModeForPath(input.mpType, input.capability);
   const costContext = movementCostContextForCapability(
     input.mpType,
     input.capability,
@@ -220,7 +219,7 @@ function buildDestinationProjectionContext(input: {
       pendingAltitudeControl,
       postureLabels.action,
     ),
-    reservedAfterLabel: formatReservedMovementAfterLabel(
+    reservedAfterLabel: formatReservedMovementNoun(
       cutShortMove,
       standingCost,
       pendingConversion,
@@ -252,15 +251,6 @@ function buildDestinationProjectionContext(input: {
       pendingAltitudeControl,
     ),
   };
-}
-
-function destinationMovementMode(
-  mpType: MovementType,
-  capability: IMovementCapability,
-): MovementTravelMode {
-  return mpType === MovementType.Jump
-    ? movementModeForRange(mpType, capability)
-    : movementModeForPath(mpType, capability);
 }
 
 function destinationPostureLabels(unit: IUnitGameState): {

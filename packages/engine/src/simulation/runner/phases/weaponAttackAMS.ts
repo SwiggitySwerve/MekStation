@@ -34,7 +34,6 @@ import { weaponTypeFromMountId } from './weaponAttackHelpers';
 export interface IReactiveAMSRunnerOptions {
   readonly incomingAttackArc?: FiringArc;
   readonly targetWeapons?: readonly IWeapon[];
-  readonly targetWeaponRoster?: readonly IWeapon[];
   readonly targetAmmoState?: Record<string, IAmmoSlotState>;
   readonly targetState?: IUnitGameState;
   readonly unavailableAMSWeaponIds?: readonly string[];
@@ -145,10 +144,6 @@ function findOperationalAMS(
 ): IWeapon | undefined {
   const eligibleAMS = getEligibleReactiveAMSMounts({
     mounts: options.targetWeapons,
-    roster:
-      options.targetWeaponRoster && options.targetWeaponRoster.length > 0
-        ? options.targetWeaponRoster
-        : undefined,
     targetState: options.targetState,
     targetAmmoState: options.targetAmmoState,
     incomingAttackArc: options.incomingAttackArc,
