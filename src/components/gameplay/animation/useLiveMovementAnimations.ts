@@ -26,6 +26,7 @@ import type {
   MovementAnimationMode,
 } from '@/types/gameplay';
 
+import { retold } from '@/components/gameplay/effects/pastEvents';
 import { isTokenVisibleToViewer } from '@/components/gameplay/fogVisibility';
 import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
 import {
@@ -94,6 +95,7 @@ export function useLiveMovementAnimations({
   const seenRef = useRef<{
     mapId: string;
     ids: Set<string>;
+    events: readonly IGameEvent[];
     visible: Map<string, boolean>;
   } | null>(null);
   const timersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(
@@ -123,11 +125,14 @@ export function useLiveMovementAnimations({
       seenRef.current = {
         mapId,
         ids: new Set(events.map((event) => event.id)),
+        events,
         visible: visibilityByUnit(tokens),
       };
       return;
     }
     const seen = seenRef.current.ids;
+    retold(seenRef.current.events, events)?.past.forEach((id) => seen.add(id));
+    seenRef.current.events = events;
     const wasVisible = seenRef.current.visible;
     seenRef.current.visible = visibilityByUnit(tokens);
     const tokenById = new Map(tokens.map((token) => [token.unitId, token]));

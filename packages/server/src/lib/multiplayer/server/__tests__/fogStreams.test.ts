@@ -14,8 +14,8 @@ import type { IServerMessage } from '@/types/multiplayer/Protocol';
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import {
   deviceView,
-  fogBattle,
   framesFor,
+  hostedFogBattle,
   newFold,
 } from '@/lib/battle-session/fogView/__tests__/fogBattle.test-helpers';
 import { buildMirrorSessionGated } from '@/lib/multiplayer/mirrorMatchSession';
@@ -48,22 +48,7 @@ const AUDIENCE_OF: Readonly<Record<string, FogAudience>> = {
 };
 const MEMBERS = Object.keys(AUDIENCE_OF);
 
-/** The recording as a match with hidden information would hold it. */
-const RECORD: readonly IGameEvent[] = fogBattle().map((event) => {
-  const {
-    aiDraws: _ai,
-    diceDraws: _dice,
-    localBatchSize: _batch,
-    ...payload
-  } = event.payload as unknown as Record<string, unknown>;
-  if (event.type === GameEventType.GameCreated)
-    payload.config = { ...(payload.config as object), fogOfWar: true };
-  return {
-    ...event,
-    gameId: MATCH,
-    payload: payload as unknown as IGameEvent['payload'],
-  };
-});
+const RECORD = hostedFogBattle(MATCH);
 const END = RECORD.findIndex(({ type }) => type === GameEventType.GameEnded);
 /** The host starts from the opening; the rest arrives while it runs. */
 const OPENING = 2;
