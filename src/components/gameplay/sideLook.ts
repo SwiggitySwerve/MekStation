@@ -61,8 +61,10 @@ export const EXTRA_SIDE_LOOKS: Readonly<Record<ExtraSide, IExtraSideLook>> = {
   },
 };
 
+/** False for a unit whose side is missing, which the turn order lists as
+ * unassigned. */
 export function isExtraSide(side: GameSide): side is ExtraSide {
-  return side !== GameSide.Player && side !== GameSide.Opponent;
+  return side in EXTRA_SIDE_LOOKS;
 }
 
 /** A side's colour, given what this place paints the first two. */
