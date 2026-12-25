@@ -953,6 +953,32 @@ function performSave(
 }
 
 /**
+ * A page that never read the server's record knows no version to write at, and
+ * the server would refuse its write as somebody else's. When the page has only
+ * a stored copy of a campaign the server has had, read the record first. Null
+ * when there is nothing to read; else null once the save can go on, or why the
+ * record could not be read.
+ */
+function openStoredCopy(get: PersistenceGet): Promise<string | null> | null {
+  const id = readLiveCampaign()?.id;
+  if (
+    !id ||
+    get().baseVersion > 0 ||
+    readRehydratedCampaignId() !== id ||
+    readCachedCampaignKey() === null
+  )
+    return null;
+  return get()
+    .loadCampaign(id)
+    .then((opened) => {
+      const { errorMessage, saveState } = get();
+      return !opened && saveState === 'error'
+        ? (errorMessage ?? 'load failed')
+        : null;
+    });
+}
+
+/**
  * One write of the live campaign at `baseVersion` (after any published load
  * lands). A saved answer is adopted unless a read already adopted a newer
  * row for this campaign. A refusal by an earlier write of ours is followed by
@@ -971,6 +997,8 @@ async function runSave(
   if (inFlightLoad !== null) {
     await inFlightLoad;
   }
+  const opening = openStoredCopy(get);
+  const unopened = opening && (await opening);
   // Check when the queued write actually runs, after any load has decided
   // pending-write adoption. Save now cannot bypass the held local conflict.
   const held = get();
@@ -1014,6 +1042,7 @@ async function runSave(
   dispatchSaveEvent(set, { type: 'operation-started' });
 
   try {
+    if (unopened !== null) throw new RetryableSaveError(unopened);
     const attempt = await putLiveCampaign(campaignId, baseVersion, get());
     if (attempt.status === 'refused') {
       // Not rolled back and not cleared: the server holds nothing newer, so
