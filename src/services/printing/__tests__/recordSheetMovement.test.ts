@@ -214,6 +214,8 @@ it.each([
       groundMP,
       jumpMP,
       umuMP,
+      // Typed in by hand; else the sheet prints what the design gives.
+      manualMPOverride: true,
       ...(motionType === SquadMotionType.BEAST
         ? { beastMount: declaration }
         : { motiveDeclaration: declaration }),

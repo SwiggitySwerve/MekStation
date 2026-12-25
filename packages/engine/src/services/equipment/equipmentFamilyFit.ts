@@ -208,9 +208,9 @@ const ITEM_EXCLUSIONS = byId([
     `,
   ],
   // MegaMek has no such weapons (no name of theirs in EquipmentType), so a
-  // suit's file would lose them. A saved suit keeps its own.
+  // unit's file would lose them. A saved design keeps its own.
   [
-    [UnitType.BATTLE_ARMOR],
+    [...GROUND, ...AERO, UnitType.BATTLE_ARMOR],
     `
     improved-medium-laser improved-small-laser
     `,

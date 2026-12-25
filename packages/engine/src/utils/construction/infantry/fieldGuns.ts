@@ -267,14 +267,22 @@ export function buildFieldGun(
 }
 
 /**
+ * The most rounds the editor gives one added gun: ten full bins. MegaMek sets
+ * no limit, but every bin is a line of the unit file.
+ */
+export function maxFieldGunRounds(weaponId: string): number {
+  return 10 * (findFieldGunById(weaponId)?.defaultAmmoRounds ?? 0);
+}
+
+/**
  * The bins a unit file lists for the rounds the editor shows on the guns: full
  * ones, then one with the rest (`:Shots6#`, BLKFile.java:279-287,361-364). A
  * gun from a loaded file shows none; its bins are mounted rows of their own.
  */
 export function fieldGunAmmoLines(
-  guns: readonly Pick<IInfantryFieldGun, 'weaponId' | 'ammoRounds'>[],
+  guns: readonly { readonly weaponId: string; readonly ammoRounds?: number }[],
 ): string[] {
-  return guns.flatMap(({ weaponId, ammoRounds }) => {
+  return guns.flatMap(({ weaponId, ammoRounds = 0 }) => {
     const { ammoName, defaultAmmoRounds: full } =
       findFieldGunById(weaponId) ?? {};
     if (!ammoName || !full || !(ammoRounds > 0)) return [];
