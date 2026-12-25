@@ -1887,6 +1887,25 @@ export class ServerMatchHost {
       `[ServerMatchHost ${this.matchId}] opening events not stored; host closed`,
       error,
     );
+    this.stopServing();
+  };
+
+  /** For how long nobody has been connected; 0 while there is work to send. */
+  emptyFor = (): number =>
+    this.unsentRetry === undefined ? this.lifecycle.emptyFor() : 0;
+
+  /** Whether anybody is connected. */
+  hasConnections = (): boolean => this.lifecycle.count() > 0;
+
+  /** Somebody asked for this host, so it is not let go just now. */
+  noteWanted = (): void => this.lifecycle.noteWanted();
+
+  /**
+   * Stop without ending the match: its stored row and events stay, and the
+   * next host is rebuilt from them.
+   */
+  stopServing = (): void => {
+    if (this.closed) return;
     this.closed = true;
     clearTimeout(this.unsentRetry);
     // Same teardown as closeMatch minus the store write: a socket that

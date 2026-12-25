@@ -133,7 +133,7 @@ test('three friends at one computer fight until one side is left', async ({
   request,
 }, info) => {
   test.setTimeout(180_000);
-  const page = await openContextPage(browser);
+  let page = await openContextPage(browser);
   const ids: string[] = [];
   const turn = page.getByTestId('shared-turn');
   const cover = page.getByTestId('pass-screen');
@@ -204,6 +204,20 @@ test('three friends at one computer fight until one side is left', async ({
     await battleAdvance(page).click();
 
     await expect(battlePhase(page)).toContainText('Melee');
+
+    // The browser is closed. The battle waits, and Running Matches in a new
+    // one leads back to it.
+    await page.context().close();
+    page = await openContextPage(browser);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/multiplayer');
+    await page.getByLabel('Vault Password').fill(PASSWORD);
+    await page.getByRole('button', { name: 'Sign In' }).click();
+    const back = page.getByRole('link', { name: /^Return to Dana vs Dana/ });
+    await expect(back).toBeVisible();
+    await picture('return');
+    await back.click();
+    await expect(battlePhase(page)).toContainText('Melee', { timeout: 30_000 });
 
     // Two concede, each for the side whose board it is.
     await concede(page);

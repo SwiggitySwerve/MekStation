@@ -38,10 +38,10 @@ describe('GET /api/multiplayer/lobbies', () => {
     expect(result.statusCode).toBe(401);
   });
 
-  it('includes spectatable matches when requested', async () => {
+  it('lists the running matches of the player who asks', async () => {
     authMock.mockResolvedValue({
       ok: true,
-      playerId: 'pid_viewer',
+      playerId: HOST.playerId,
       publicKey: 'pk',
       token: {},
     });
@@ -65,10 +65,20 @@ describe('GET /api/multiplayer/lobbies', () => {
     await handler(req, res);
     expect(result.statusCode).toBe(200);
     const body = result.body as {
-      spectatable: Array<{ matchId: string }>;
+      spectatable: Array<{ matchId: string; own: boolean }>;
     };
-    expect(body.spectatable).toHaveLength(1);
-    expect(body.spectatable[0].matchId).toBe('m-live');
+    expect(body.spectatable).toMatchObject([{ matchId: 'm-live', own: true }]);
+
+    // Nobody is connected, so to others it is not being played.
+    authMock.mockResolvedValue({
+      ok: true,
+      playerId: 'pid_viewer',
+      publicKey: 'pk',
+      token: {},
+    });
+    const other = mockReqRes({ query: { include: 'spectatable' } });
+    await handler(other.req, other.res);
+    expect(other.result.body).toMatchObject({ spectatable: [] });
   });
 
   it('405s a non-GET method', async () => {
