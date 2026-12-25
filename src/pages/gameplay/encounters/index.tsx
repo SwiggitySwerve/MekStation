@@ -20,6 +20,7 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import { pressedTint } from '@/components/units/pressedTint';
 import { buildEncounterDetailHref } from '@/lib/encounters/encounterRouteIdentity';
 import { draftFreeForAll } from '@/lib/multiplayer/client/matchDraft';
+import { useRunningBattles } from '@/pages-modules/gameplay/games/useUnfinishedBattles';
 import { useEncounterSelector } from '@/stores/useEncounterStore';
 import { EncounterStatus } from '@/types/encounter';
 import { getStatusLabel } from '@/utils/encounterStatus';
@@ -58,6 +59,7 @@ export default function EncountersListPage(): React.ReactElement {
   );
 
   const filteredEncounters = getFilteredEncounters();
+  const battles = useRunningBattles(filteredEncounters);
   const [isInitialized, setIsInitialized] = useState(false);
   // Local "seeding in progress" so we can disable the button while the
   // POST round-trip resolves. Tracked here rather than the store because
@@ -223,17 +225,14 @@ export default function EncountersListPage(): React.ReactElement {
           ) : (
             <div className={`grid grid-cols-1 gap-4 pb-20 ${GRID_COLUMNS}`}>
               {filteredEncounters.map((encounter) => (
-                <Link
-                  prefetch={false}
+                <EncounterCard
                   key={encounter.id}
+                  encounter={encounter}
                   href={buildEncounterDetailHref(encounter.id, {})}
-                  onClick={() => selectEncounter(encounter.id)}
-                >
-                  <EncounterCard
-                    encounter={encounter}
-                    rawForceIds={getEncounterRawForceIds(encounter.id)}
-                  />
-                </Link>
+                  onOpen={() => selectEncounter(encounter.id)}
+                  battleHref={battles.get(encounter.id)?.href}
+                  rawForceIds={getEncounterRawForceIds(encounter.id)}
+                />
               ))}
             </div>
           )}

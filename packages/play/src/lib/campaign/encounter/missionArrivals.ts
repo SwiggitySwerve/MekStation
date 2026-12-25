@@ -288,6 +288,34 @@ function interceptionTerms(unitIds: readonly string[]): IReinforcementTerms {
   };
 }
 
+export interface IEarlierLaunches {
+  /** Units that cannot reach the battle, and why. */
+  readonly unreachable: ReadonlyMap<string, string>;
+  /** Units that were sent and are on their way: they cannot be taken off. */
+  readonly committed: ReadonlySet<string>;
+}
+
+/** What earlier launches of the battle decided for these units. */
+export function earlierLaunches(
+  terms: IReinforcementTerms | undefined,
+  battle: IContractBattle | undefined,
+  unitIds: Iterable<string>,
+): IEarlierLaunches {
+  const unreachable = new Map<string, string>();
+  const committed = new Set<string>();
+  if (terms)
+    for (const unitId of unitIds) {
+      if (terms.present.has(unitId)) continue;
+      const refusal = terms.refusalOf(unitId);
+      const kept = battle?.reinforcements?.[terms.groupOf(unitId)];
+      if (refusal) unreachable.set(unitId, refusal);
+      // One that fought its way out may come, and does not have to.
+      else if (kept?.result !== 'intercepted' && kept?.unitIds.includes(unitId))
+        committed.add(unitId);
+    }
+  return { unreachable, committed };
+}
+
 /** The units of a selection that come from elsewhere, by force. */
 function forcesSent(
   { present, groupOf }: IReinforcementTerms,

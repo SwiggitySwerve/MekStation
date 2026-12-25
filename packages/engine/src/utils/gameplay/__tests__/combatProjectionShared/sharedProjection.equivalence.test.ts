@@ -12,6 +12,7 @@ import { Facing, GameSide, TerrainType } from '@/types/gameplay';
 
 import { deriveCombatRangeHexes } from '../../combatProjection.rangeHex';
 import { deriveSharedCombatRangeHexes } from '../../combatProjection.shared';
+import { combatProjectionStateInputs } from '../../combatProjection.state';
 import { selectCombatProjectionWeapons } from '../../combatProjection.weaponSelection';
 import { deriveValidWeaponTargetIds } from '../../combatTargetIds';
 import { hexesInRange } from '../../hexMath';
@@ -204,7 +205,8 @@ describe('shared whole-map combat projection (perf P5)', () => {
               grid,
               tokens,
               weapons,
-              combatState: state,
+              // As the map passes them, so the target ids below find its projection.
+              ...combatProjectionStateInputs(state),
             };
 
             const expected = referenceWithTrajectoryRules(input);

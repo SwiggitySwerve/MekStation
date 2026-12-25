@@ -26,12 +26,14 @@ export function SettleUnitList({
       {/* The list scrolls, so the sentence below it stays in view. */}
       <ul className="mt-1 max-h-[40dvh] space-y-2 overflow-y-auto p-1">
         {projection.units.map(
-          ({ unit, selected, status, pilotName, reasons }) => (
+          ({ unit, selected, committed, status, pilotName, reasons }) => (
             <li key={unit.unitId}>
               <Checkbox
                 checked={selected}
                 // A ticked unit that can no longer go can still be taken off.
-                disabled={locked || (status === 'blocked' && !selected)}
+                disabled={
+                  locked || committed || (status === 'blocked' && !selected)
+                }
                 onChange={() => onToggle(unit.unitId)}
                 label={
                   <span className="flex min-w-0 flex-wrap items-center gap-x-3">
@@ -41,6 +43,11 @@ export function SettleUnitList({
                     <CampaignFact icon="pilot" word="Pilot">
                       {pilotName ?? 'Unassigned'}
                     </CampaignFact>
+                    {committed && (
+                      <CampaignFact icon="clock" word="Arrival">
+                        Already Sent
+                      </CampaignFact>
+                    )}
                   </span>
                 }
               />

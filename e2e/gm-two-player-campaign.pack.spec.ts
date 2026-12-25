@@ -73,6 +73,7 @@ import {
   readServerStartMs,
 } from './helpers/serverRestartEvidence';
 import { battleAdvance, declineActivation } from './helpers/sharedBattle';
+import { shownDate } from './helpers/shownDate';
 
 /** The ally's own Locust has one point less here than the stock one. */
 const OWN_LEFT_ARM = locust.armor.allocation.LEFT_ARM - 1;
@@ -892,9 +893,9 @@ test('ten co-op missions in a row survive reloads and server kills, each counted
       await host.getByTestId('battle-correction-reason').fill('Wrong side');
       await host.getByTestId('battle-correction-ask').click();
       // Both battles were fought on one day, and neither was paid for.
-      const day = (
-        await readCampaign(request, campaignId)
-      ).body.currentDate.slice(0, 10);
+      const day = shownDate(
+        (await readCampaign(request, campaignId)).body.currentDate,
+      );
       const loss = host.getByTestId('battle-correction-loss');
       for (const fact of [
         new RegExp(`Campaign Day\\s*${day} → ${day}`),

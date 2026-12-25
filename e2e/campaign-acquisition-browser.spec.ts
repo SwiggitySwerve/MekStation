@@ -237,7 +237,7 @@ test.describe(
           ).toContainText('x2');
           await expect(
             page.getByTestId('acquisition-current-date'),
-          ).toContainText('3025-02-02');
+          ).toContainText('2/2/3025');
 
           await advanceSaved;
           await page.reload({ waitUntil: 'networkidle' });

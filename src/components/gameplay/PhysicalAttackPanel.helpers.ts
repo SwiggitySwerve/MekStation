@@ -76,7 +76,6 @@ export const REASON_COPY: Record<PhysicalAttackInvalidReason, string> = {
   TargetRetreated: 'Target has retreated',
   TargetEjected: 'Target has ejected',
   DifferentBoard: 'Target is on another board',
-  TargetPassenger: 'Target is being transported',
   TargetSwarming: 'Target is swarming another unit',
   TargetMakingDFA: 'Target is making a DFA attack',
   TargetMakingDisplacementAttack: 'Target is making a displacement attack',

@@ -281,16 +281,11 @@ export function setSalvageItemStatus(
   };
 
   if (decision === 'accepted' && candidate.source === 'unit') {
-    const updates = mutate(campaign);
-    const campaignInventory = projectCampaignInventory(
-      { ...campaign, ...updates },
-      useCampaignRosterStore.getState().pilots,
-      new Date().toISOString(),
-    );
-    const result = enrollSalvageUnit(campaign, candidate, {
-      ...updates,
-      campaignInventory,
-    } as Partial<ICampaign>).finally(() => pendingSalvageDecisions.delete(key));
+    const result = enrollSalvageUnit(
+      campaign,
+      candidate,
+      mutate(campaign),
+    ).finally(() => pendingSalvageDecisions.delete(key));
     pendingSalvageDecisions.set(key, result);
     return result;
   }

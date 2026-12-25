@@ -15,6 +15,7 @@ import type { IUnitMaintenance } from '@/types/campaign/quality/IUnitQuality';
 import type { IUnitIndexEntry } from '@/types/unit/UnitIndex';
 
 import { resolveMechBayLoadout } from '@/lib/campaign/bays/resolveMechBayUnit';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { buildMissionReadinessProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
 import { NodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { PartQuality } from '@/types/campaign/quality/PartQuality';
@@ -154,7 +155,7 @@ describe('MechBay', () => {
     expect(
       screen.getByTestId(`mech-bay-maintenance-${first.unitId}`),
     ).toHaveTextContent(
-      'Quality: C (Below Average). Last check 3025-01-08: rolled 4 against 9, was D, no technician had time.',
+      `Quality: C (Below Average). Last check ${formatCampaignDate('3025-01-08')}: rolled 4 against 9, was D, no technician had time.`,
     );
     expect(
       screen.getByTestId(`mech-bay-maintenance-${second.unitId}`),

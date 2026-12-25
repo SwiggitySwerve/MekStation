@@ -13,6 +13,7 @@ import {
   type Request,
 } from '@playwright/test';
 
+import { shownDate } from './helpers/shownDate';
 import {
   after,
   createCompany,
@@ -110,7 +111,7 @@ test.describe('Solo recovery between missions @campaign', () => {
       review.getByRole('heading', { name: quote.title, exact: true }),
     ).toBeVisible();
     await expect(review).toContainText(
-      `${before.currentDate.slice(0, 10)} → ${quote.endsOn.slice(0, 10)}`,
+      `${shownDate(before.currentDate)} → ${shownDate(quote.endsOn)}`,
     );
     await expect(confirm).toBeEnabled();
     await expect(confirm).toHaveText(/^Pay .+ and spend 1 day$/);
@@ -164,7 +165,7 @@ test.describe('Solo recovery between missions @campaign', () => {
     await expect(confirm).toBeEnabled();
     await expectFits(confirm);
     await expect(
-      page.getByText(`Solo operations · ${before.currentDate.slice(0, 10)}`),
+      page.getByText(`Solo operations · ${shownDate(before.currentDate)}`),
     ).toBeVisible();
 
     // Retry the same choice; the server answers with the saved desk.
@@ -179,7 +180,7 @@ test.describe('Solo recovery between missions @campaign', () => {
     });
     expect(sent[1]).toEqual(sent[0]);
 
-    const day = quote.endsOn.slice(0, 10);
+    const day = shownDate(quote.endsOn);
     await expect(outcome).toHaveText(
       new RegExp(
         `^${escapeRegExp(quote.title)} complete\\. Date ${day} · balance `,

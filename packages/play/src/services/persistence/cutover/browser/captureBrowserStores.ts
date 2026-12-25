@@ -49,6 +49,8 @@ export interface ICaptureOptions {
    */
   readonly databaseNames?: Readonly<Record<string, string>>;
   readonly now?: () => string;
+  /** What the capture holds for a localStorage value; by default the value. */
+  readonly storedText?: (value: string) => string;
 }
 
 /** Code-unit order, independent of the host locale. */
@@ -65,6 +67,7 @@ export function errorText(error: unknown): string {
 function captureLocalStorage(
   storage: Storage | null,
   refusals: IBrowserRefusal[],
+  storedText: (value: string) => string,
 ): ICapturedLocalStorage {
   if (!storage) {
     return { present: false, entries: [], proof: localStorageProof(false, []) };
@@ -77,8 +80,8 @@ function captureLocalStorage(
       if (key !== null) keys.push(key);
     }
     for (const key of keys.sort()) {
-      const value = storage.getItem(key);
-      if (value === null) {
+      const stored = storage.getItem(key);
+      if (stored === null) {
         refusals.push({
           code: BrowserRefusalCode.CaptureInterrupted,
           location: 'localStorage',
@@ -87,6 +90,7 @@ function captureLocalStorage(
         });
         continue;
       }
+      const value = storedText(stored);
       entries.push({
         key,
         value,
@@ -228,7 +232,11 @@ export async function captureBrowserStores(
 ): Promise<CaptureResult> {
   const refusals: IBrowserRefusal[] = [];
   const specs = options.databases ?? DEFAULT_BROWSER_DATABASES;
-  const localStorage = captureLocalStorage(handles.localStorage, refusals);
+  const localStorage = captureLocalStorage(
+    handles.localStorage,
+    refusals,
+    options.storedText ?? ((value) => value),
+  );
   const databases: ICapturedDatabase[] = [];
   for (const spec of specs) {
     const dbName = options.databaseNames?.[spec.name] ?? spec.name;

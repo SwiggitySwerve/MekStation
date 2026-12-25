@@ -5,7 +5,6 @@ import type { BattleUnitManifest } from '@/types/campaign/BattleUnitManifest';
  * pass the server's rules check. Standalone play keeps its recovery-first order.
  */
 import type { IGameSession } from '@/types/gameplay';
-import type { IBattleLaunchLinkage } from '@/types/gameplay/GameplaySessionPort';
 
 import {
   publishCombatOutcome,
@@ -24,17 +23,9 @@ import { writeIfRoom } from '@/stores/utils/clientSafeStorage';
 import { GameSide } from '@/types/gameplay';
 import { logger } from '@/utils/logger';
 
+import { type IPreBattleLaunchLinkage, nonEmpty } from './gameSessionRoute';
+
 export type BattleMode = 'auto' | 'interactive' | 'spectator';
-
-export interface IPreBattleLaunchLinkage extends IBattleLaunchLinkage {
-  readonly missionId?: string | null;
-}
-
-function nonEmpty(value: string | null | undefined): string | null {
-  return typeof value === 'string' && value.trim().length > 0
-    ? value.trim()
-    : null;
-}
 
 function hasCampaignOutcomeLinkage(
   linkage: IPreBattleLaunchLinkage | undefined,
@@ -42,26 +33,6 @@ function hasCampaignOutcomeLinkage(
   return Boolean(
     nonEmpty(linkage?.contractId) || nonEmpty(linkage?.scenarioId),
   );
-}
-
-export function buildGameSessionRoute(
-  sessionId: string,
-  linkage?: IPreBattleLaunchLinkage,
-): string {
-  const campaignId = nonEmpty(linkage?.campaignId);
-  const missionId =
-    nonEmpty(linkage?.missionId) ??
-    nonEmpty(linkage?.contractId) ??
-    nonEmpty(linkage?.scenarioId);
-  if (!campaignId || !missionId) {
-    return `/gameplay/games/${sessionId}`;
-  }
-
-  const params = new URLSearchParams({
-    campaignId,
-    missionId,
-  });
-  return `/gameplay/games/${sessionId}?${params.toString()}`;
 }
 
 /**

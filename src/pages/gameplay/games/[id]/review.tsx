@@ -38,6 +38,7 @@ import { Notice } from '@/components/ui/Notice';
 import { PageError } from '@/components/ui/PageLayout';
 import { destroyedAllies } from '@/lib/campaign/contracts/contractBattles';
 import {
+  reviewedPilotNames,
   reviewedUnitNames,
   type IReviewedCrew,
 } from '@/lib/campaign/processors/crewResults';
@@ -239,17 +240,6 @@ export function PostBattleReviewScreen({
 // =============================================================================
 // Page Wrapper
 // =============================================================================
-
-/** The roster's name for each unit's pilot; units without one are left out. */
-function rosterPilotNames(outcome: ICombatOutcome): Record<string, string> {
-  const { pilots } = useCampaignRosterStore.getState();
-  const names: Record<string, string> = {};
-  for (const { unitId, pilotRef } of outcome.unitDeltas) {
-    const pilot = pilots.find((p) => p.pilotId === (pilotRef ?? unitId));
-    if (pilot) names[unitId] = pilot.pilotName;
-  }
-  return names;
-}
 
 /** The employer's units the battle cost a contract that keeps a score. */
 function alliesLostBy(
@@ -507,7 +497,10 @@ export default function PostBattleReviewPage(): React.ReactElement {
               )
             : undefined
         }
-        pilotNames={rosterPilotNames(outcome)}
+        pilotNames={reviewedPilotNames(
+          outcome,
+          useCampaignRosterStore.getState().pilots,
+        )}
         careerKills={rosterCareerKills(outcome, outcomeApplied)}
         crews={crews}
         campaignOptions={campaign?.options}
