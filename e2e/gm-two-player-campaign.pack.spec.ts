@@ -879,7 +879,12 @@ test('ten co-op missions in a row survive reloads and server kills, each counted
           }),
         );
         const { body } = await readCampaign(request, campaignId);
-        expect(body.processedBattleIds).toEqual(kept);
+        // The lost one stays on the list, so that it never counts again.
+        expect(body.processedBattleIds).toEqual([
+          ...kept.slice(0, -1),
+          lost,
+          corrected,
+        ]);
         expect(body.battleCorrections).toEqual([
           expect.objectContaining({
             matchId: corrected,
