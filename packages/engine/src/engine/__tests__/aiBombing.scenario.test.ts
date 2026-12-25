@@ -190,7 +190,8 @@ it('does not fly for a crippled enemy, in the simulator neither', () => {
       'fighter',
       grid,
     );
-  const { fighter, far } = beforeFlight(battle).units;
+  const { fighter } = beforeFlight(battle).units;
+  const { far } = battle.getSession().currentState.units;
   if (!far) throw new Error('No second enemy');
   const alone = chooseFlight(fighter, [far], grid, { he: 5, cluster: 0 });
   const plan = alone && planFlight(fighter, alone, grid);
