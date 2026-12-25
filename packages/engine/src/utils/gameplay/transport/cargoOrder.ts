@@ -27,11 +27,7 @@ import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { swarmHostId } from '../battlearmor/swarm';
 import { createEventBase } from '../gameEvents/base';
 import { appendEvent } from '../gameSessionEvents';
-import {
-  applyUnitBoarded,
-  applyUnitGotOff,
-  passengersOf,
-} from '../gameState/passengerState';
+import { applyUnitBoarded, applyUnitGotOff } from '../gameState/passengerState';
 import { hexDistance } from '../hexMath';
 import {
   getMaxMP,
@@ -44,6 +40,7 @@ import { gridForForcedMovement } from '../movement/occupancy';
 import { resolveRuntimeMovementCapability } from '../movement/runtimeCapability';
 import { isLargeSupportTank, unitSightLevel } from '../movement/stacking';
 import { getUnitOperability } from '../unitOperability';
+import { passengersOf } from './passengers';
 import { freeRoomFor } from './troopRoom';
 
 /** Campaigns do not know of passengers yet, so their battles have none. */

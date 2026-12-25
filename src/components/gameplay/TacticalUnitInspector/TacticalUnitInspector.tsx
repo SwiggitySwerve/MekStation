@@ -26,7 +26,7 @@ import {
   type UseUnitInspectorProjectionOptions,
 } from '@/hooks/gameplay/useUnitInspectorProjection';
 import { holdStatusLines } from '@/utils/gameplay/battlearmor/swarm';
-import { passengerStatusLines } from '@/utils/gameplay/gameState/passengerState';
+import { passengerStatusLines } from '@/utils/gameplay/transport/passengers';
 
 import { FoggedContactPanel } from '../FoggedContactPanel';
 import { smallUnitKind, SmallUnitStatus } from '../SmallUnitStatus';

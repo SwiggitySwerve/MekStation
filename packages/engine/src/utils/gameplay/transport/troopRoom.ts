@@ -13,7 +13,7 @@ import type {
 import { getSurvivingTroopers } from '@/utils/gameplay/battlearmor/state';
 import { ceilToHalfTon } from '@/utils/physical/weightUtils';
 
-import { passengersOf } from '../gameState/passengerState';
+import { passengersOf } from './passengers';
 
 function livingTroopers({ combatState }: IUnitGameState): number {
   if (combatState?.kind === 'platoon')

@@ -8,12 +8,12 @@ import type {
 import type { ICargoOrder } from '@/types/gameplay/CargoOrder';
 
 import { Button } from '@/components/ui/Button';
-import { passengersOf } from '@/utils/gameplay/gameState/passengerState';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 import {
   cargoMpCost,
   cargoOffers,
 } from '@/utils/gameplay/transport/cargoOrder';
+import { passengersOf } from '@/utils/gameplay/transport/passengers';
 
 import { BattleOutlet, useBattleSurface } from './compactBattle/BattleSurface';
 import { MapMenuOrders } from './compactBattle/MapMenu';

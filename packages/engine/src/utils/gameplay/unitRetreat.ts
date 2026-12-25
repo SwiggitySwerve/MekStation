@@ -4,7 +4,7 @@ import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
 import { createUnitRetreatedEvent } from './gameEvents';
 import { appendEvent } from './gameSessionEvents';
-import { passengersOf } from './gameState/passengerState';
+import { passengersOf } from './transport/passengers';
 
 /**
  * Records that each unit aboard `unitId` is gone over `edge`, then the same of

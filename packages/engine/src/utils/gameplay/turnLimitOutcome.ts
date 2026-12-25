@@ -6,7 +6,7 @@ import {
 } from '@/types/gameplay/GameSessionInterfaces';
 
 import { battleSides, isFreeForAll, sidesStanding } from './battleSides';
-import { unitsPresent } from './gameState/passengerState';
+import { unitsPresent } from './transport/passengers';
 
 /** The `config.optionalRules` id: the side that dealt more damage wins at the turn limit. */
 export const TURN_LIMIT_BY_DAMAGE = 'turn_limit_by_damage';
