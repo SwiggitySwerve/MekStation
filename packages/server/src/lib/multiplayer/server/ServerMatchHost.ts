@@ -1334,10 +1334,33 @@ export class ServerMatchHost {
     this.lifecycle.noteInbound(socket);
   };
 
-  /** The connection answered a ping: what was sent before it arrived. */
+  /**
+   * The connection answered a ping: what was sent before it arrived. If the
+   * ping had no number and the connection still lacks events, all it was
+   * handed has arrived and no receipt has started its catch-up. With nothing
+   * left to confirm, the last receipt came while the queue still looked full:
+   * the answer starts the catch-up instead. Otherwise the receipts are lost,
+   * and it resumes on a new connection.
+   */
   notePong = (socket: IMatchSocket, data: unknown): void => {
     this.broadcaster.notePong(socket, data);
+    if (String(data) !== '' || !this.broadcaster.isBehind(socket)) return;
+    const playerId = this.lifecycle
+      .attachedSockets()
+      .find((attached) => attached.socket === socket)?.playerId;
+    if (playerId === undefined) return;
+    const confirmed = this.confirmedThrough(playerId);
+    if ((this.broadcaster.deliveredCursor(socket) ?? -1) <= confirmed)
+      void this.catchUpLackingTabs(playerId);
+    else if (this.broadcaster.isMute(socket, confirmed))
+      this.lifecycle.detach(socket);
   };
+
+  /** The last delivery number this player confirmed, or -1. */
+  private confirmedThrough = (playerId: string): number =>
+    this.deliveryCursors.issued(playerId) -
+    1 -
+    this.deliveryCursors.unacked(playerId);
 
   /**
    * Stream the event history >= `fromSeq` to one socket. Delegates to
@@ -2196,14 +2219,21 @@ export class ServerMatchHost {
         );
       }
     }
-    // Resume the same way a reconnect does, once little is unconfirmed and
-    // the connection has room. It starts after what this connection was
-    // handed, not after the receipt: the rest is still on its way, or the
-    // receipt is another tab's. A client that lost something on the way asks
-    // for it itself. A receipt for the last event a connection was handed
-    // resumes it however much is unconfirmed: no other receipt will follow.
+    await this.catchUpLackingTabs(playerId);
+  };
+
+  /**
+   * Resume this player's connections that lack events the same way a reconnect
+   * does, once little is unconfirmed and the connection has room. It starts
+   * after what the connection was handed, not after the last receipt: the rest
+   * is still on its way, or the receipt is another tab's. A client that lost
+   * something on the way asks for it itself. A connection whose last event is
+   * confirmed resumes however much is not: no other receipt will follow.
+   */
+  private async catchUpLackingTabs(playerId: string): Promise<void> {
     const fewUnconfirmed =
       this.deliveryCursors.unacked(playerId) < MAX_VIEWER_UNACKED;
+    const confirmed = this.confirmedThrough(playerId);
     const isolated = this.deliveryCursors.isIsolated(playerId);
     // Claimed together: a catch-up can publish the opponent's reply, which
     // must not overtake what this player's other tabs still lack.
@@ -2213,8 +2243,8 @@ export class ServerMatchHost {
         (attached) =>
           attached.playerId === playerId &&
           (fewUnconfirmed ||
-            this.broadcaster.deliveredCursor(attached.socket) ===
-              deliverySequence) &&
+            (this.broadcaster.deliveredCursor(attached.socket) ?? -1) <=
+              confirmed) &&
           this.broadcaster.claimCatchUp(attached.socket, isolated),
       );
     for (const { socket } of lacking) {
@@ -2240,7 +2270,7 @@ export class ServerMatchHost {
         this.tearDownRefusedJoin(socket);
       }
     }
-  };
+  }
 
   /**
    * A replay to one tab can number events that another tab of this player was

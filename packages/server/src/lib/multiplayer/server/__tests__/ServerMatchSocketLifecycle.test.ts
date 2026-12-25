@@ -196,7 +196,8 @@ describe('ServerMatchSocketLifecycle', () => {
     const pings: string[] = [];
     const socket = Object.assign(makeMockSocket(), {
       bufferedAmount: 0,
-      ping: (data: string) => void pings.push(data),
+      // Those without a number only ask whether everything has arrived.
+      ping: (data: string) => void (data !== '' && pings.push(data)),
     });
     lifecycle.attach(socket, 'p1');
     const chunks = 6;
@@ -227,6 +228,30 @@ describe('ServerMatchSocketLifecycle', () => {
     for (const made of [pings[0], pings.at(-1)!, '1000', 'x']) {
       wait(1);
       broadcaster.notePong(socket, made);
+    }
+    expect(lifecycle.count()).toBe(0);
+  });
+
+  it('counts no fraction between two pings as an answer', () => {
+    const { broadcaster, lifecycle } = makeLifecycle();
+    const socket = Object.assign(makeMockSocket(), {
+      bufferedAmount: 0,
+      ping: () => undefined,
+    });
+    lifecycle.attach(socket, 'p1');
+    broadcaster.safeSend(socket, {
+      kind: 'ReplayChunk',
+      matchId: 'match-lifecycle',
+      ts: new Date().toISOString(),
+      events: [],
+    });
+    socket.bufferedAmount = MAX_BUFFERED_BYTES + 1;
+    expect(broadcaster.admitForSend(socket)).toBe(false);
+    const limit = HEARTBEAT_TIMEOUT_MS / HEARTBEAT_INTERVAL_MS;
+    for (let tick = 1; tick <= limit + 1; tick += 1) {
+      broadcaster.notePong(socket, `${1 - 1 / (tick + 1)}`);
+      jest.advanceTimersByTime(HEARTBEAT_INTERVAL_MS);
+      lifecycle.noteInbound(socket);
     }
     expect(lifecycle.count()).toBe(0);
   });

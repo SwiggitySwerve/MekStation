@@ -10,12 +10,14 @@ import type { IServerMessage } from '@/types/multiplayer/Protocol';
 import { MembershipSourceUnavailableError } from '@/lib/multiplayer/server/authorization/MatchSeatMembershipSource';
 import { GamePhase } from '@/types/gameplay';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
+import { HEARTBEAT_INTERVAL_MS } from '@/types/multiplayer/Protocol';
 
 import { MAX_BUFFERED_BYTES } from '../ServerMatchBroadcaster';
 import {
   CREW_MATCH,
   CrewBattle,
   crewSocket,
+  refusals,
   type CrewSocket,
 } from './coopUnitControl.test-helpers';
 import { headOf } from './viewerHead.test-helpers';
@@ -316,4 +318,117 @@ it('gives a tab the new battle whole when its own replay of a rewind failed', as
     headOf(third.frames).streamGeneration,
   );
   expect(held(missed.frames.slice(before))).toEqual(whole);
+});
+
+describe('a slow connection that answers its pings but starts no catch-up', () => {
+  const pings: string[] = [];
+  let slow: SlowSocket;
+
+  /** Falls behind for three orders, then has room again. */
+  async function fallBehind(confirm: () => Promise<void>): Promise<void> {
+    battle = await CrewBattle.open({ teams: true });
+    await battle.untilPhase(GamePhase.Movement);
+    pings.length = 0;
+    slow = battle.sockets.get(VIEWER)!;
+    Object.assign(slow, { ping: (data: string) => void pings.push(data) });
+    jest.useFakeTimers();
+    block(slow);
+    for (let step = 0; step < 3; step += 1) await order();
+    expect(pings).toEqual(['']);
+    await confirm();
+  }
+  /** The browser answers: all it was handed has arrived. */
+  async function answer(): Promise<void> {
+    battle.host.notePong(slow, Buffer.from(pings.at(-1)!));
+    await battle.idle();
+  }
+  const attached = () => battle.host.socketCount() === 4;
+
+  afterEach(() => void jest.useRealTimers());
+
+  it('catches up when its last receipt came while the queue looked full', async () => {
+    await fallBehind(() => acknowledge(slow));
+    drain(slow);
+    await answer();
+    await expectWhole(slow.frames);
+    expect(attached()).toBe(true);
+  });
+
+  it('is closed half a heartbeat later when its receipts are lost', async () => {
+    await fallBehind(async () => undefined);
+    drain(slow);
+    await answer();
+    await answer();
+    expect(attached()).toBe(true);
+    jest.advanceTimersByTime(HEARTBEAT_INTERVAL_MS / 2);
+    expect(pings).toEqual(['', '']);
+    await answer();
+    expect(attached()).toBe(false);
+
+    const again = await openTab(slow);
+    await expectWhole([...slow.frames, ...again.frames]);
+  });
+
+  it('stays open while its receipts still arrive', async () => {
+    await fallBehind(async () => undefined);
+    const last = held(slow.frames).length - 1;
+    const { streamGeneration } = headOf(slow.frames);
+    for (let number = 0; number < last; number += 1) {
+      await answer();
+      jest.advanceTimersByTime(HEARTBEAT_INTERVAL_MS / 2);
+      await battle.host.handleDeliveryAck(VIEWER, number, streamGeneration);
+      battle.host.noteInbound(slow);
+    }
+    await answer();
+    expect(attached()).toBe(true);
+  });
+});
+
+const byNumber = (frames: readonly IServerMessage[]) =>
+  [...held(frames)].sort((a, b) => a.number - b.number);
+
+it('gives two tabs every event once after a restart although a number was not saved', async () => {
+  battle = await CrewBattle.open({ teams: true });
+  const first = battle.sockets.get(VIEWER)!;
+  const second = await openTab();
+  const save = battle.store.appendViewerDeliveryRecord;
+  let failed = 0;
+  jest
+    .spyOn(battle.store, 'appendViewerDeliveryRecord')
+    .mockImplementation(async (record) => {
+      if (record.playerId !== VIEWER || failed > 0) return save(record);
+      failed += 1;
+      throw new Error('disk busy');
+    });
+  // An order that is sealed until later gets a higher number than its place.
+  for (let step = 0; step < 14; step += 1) {
+    const unitId = battle.activeUnitId;
+    if (battle.state.phase !== GamePhase.WeaponAttack || unitId === null)
+      await order();
+    else
+      expect(
+        refusals(
+          await battle.order(battle.commander(unitId), {
+            kind: 'Attack',
+            attackerId: unitId,
+            targetId: ['unit-host', 'unit-ally'].includes(unitId)
+              ? 'unit-guest'
+              : 'unit-host',
+            weaponIds: ['all-weapons'],
+          }),
+        ),
+      ).toEqual([]);
+    if (step === 8) battle.host.detachSocket(second);
+    await acknowledge(first);
+  }
+  expect(failed).toBe(1);
+  await battle.restart();
+  for (const playerId of ['host', 'ally', 'rival']) await battle.join(playerId);
+  for (const tab of [first, second]) {
+    const again = await openTab(tab);
+    // An order that is still sealed is in the record, but not theirs to see.
+    expect(byNumber([...tab.frames, ...again.frames])).toEqual(
+      byNumber((await openTab()).frames),
+    );
+  }
 });

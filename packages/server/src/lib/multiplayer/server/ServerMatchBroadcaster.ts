@@ -12,6 +12,7 @@
 import type { IMatchSocket } from '@/lib/multiplayer/server/ServerMatchSocketTypes';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
+import { HEARTBEAT_INTERVAL_MS } from '@/types/multiplayer/Protocol';
 import { logger } from '@/utils/logger';
 
 /**
@@ -33,6 +34,8 @@ interface IBehind {
   queued: number;
   /** A catch-up is already on its way. */
   catchingUp: boolean;
+  /** How far its viewer had confirmed when `isMute` first saw that, and when. */
+  confirmed?: { readonly through: number; readonly at: number };
 }
 
 export class ServerMatchBroadcaster {
@@ -110,14 +113,34 @@ export class ServerMatchBroadcaster {
    * lowers `bufferedAmount` only once everything waiting is written, so on a
    * slow link this is the only sign of progress. Only a ping that was sent
    * and not answered yet counts, so made-up answers hold no connection open.
+   * Whole numbers only: there are endless fractions between two of them.
    */
   notePong = (socket: IMatchSocket, data: unknown): void => {
     const pings = this.pings.get(socket);
     const answer = Number(String(data));
-    if (!pings || !(answer > pings.answered && answer <= pings.sent)) return;
+    if (!pings || !Number.isInteger(answer)) return;
+    if (answer <= pings.answered || answer > pings.sent) return;
     pings.answered = answer;
     const state = this.behind.get(socket);
     if (state) state.since = Date.now();
+  };
+
+  /**
+   * Whether a behind connection confirms nothing although all it was handed
+   * has arrived. Ask when it answers a ping without a number, with the last
+   * number its viewer confirmed. Receipts it had already sent come before the
+   * answer, however slow the link is. It is asked once more half a heartbeat
+   * later, so that a device busy with what arrived has time to confirm it.
+   */
+  isMute = (socket: IMatchSocket, through: number): boolean => {
+    const state = this.behind.get(socket);
+    if (!state) return false;
+    const wait = HEARTBEAT_INTERVAL_MS / 2;
+    if (state.confirmed?.through === through)
+      return Date.now() - state.confirmed.at >= wait;
+    state.confirmed = { through, at: Date.now() };
+    setTimeout(() => socket.ping?.(''), wait).unref?.();
+    return false;
   };
 
   /**
@@ -180,6 +203,9 @@ export class ServerMatchBroadcaster {
     if (this.behind.has(socket)) return false;
     if (isSaturated(socket)) {
       this.fallBehind(socket);
+      // The answer tells when all it was handed has arrived. The heartbeat
+      // asks again, so this ping has no number either: see `isMute`.
+      socket.ping?.('');
       return false;
     }
     return true;

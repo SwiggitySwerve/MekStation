@@ -151,6 +151,9 @@ export class ServerMatchSocketLifecycle {
             ts: nowIso(),
           }),
         );
+        // The answer shows that all a behind connection was handed arrived.
+        // It is no progress by itself, so it has no number.
+        if (stuckSince !== undefined) socket.ping?.('');
       } catch {
         // Socket is dead — the next idle check will reap it.
       }

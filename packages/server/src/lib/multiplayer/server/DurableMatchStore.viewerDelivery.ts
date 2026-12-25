@@ -178,13 +178,32 @@ export function bindViewerDeliveryPersist(
   store: IMatchStore,
 ): ViewerDeliveryPersist | undefined {
   if (!hasViewerDeliveryStore(store)) return undefined;
-  const warnOnFailure = (write: Promise<void>): void => {
+  // A lost row makes a restart ignore all rows of its viewer and number them
+  // again, and another tab may still hold a position in the old numbers. So a
+  // failed row is written again before the viewer's next one.
+  const lostRows = new Map<string, readonly IViewerDeliveryRecord[]>();
+  const save = (
+    playerId: string,
+    records: readonly IViewerDeliveryRecord[],
+    write: Promise<void>,
+  ): void => {
     void write.catch((error: unknown) => {
+      lostRows.set(playerId, [...(lostRows.get(playerId) ?? []), ...records]);
       logger.warn(
         '[ViewerDeliveryCursors] persist failed; a missing row falls back to a full replay, which is safer than a shifted cursor',
         error,
       );
     });
+  };
+  const retryLostRows = ({
+    playerId,
+    deliverySequence,
+  }: IViewerDeliveryRecord): void => {
+    const lost = lostRows.get(playerId);
+    lostRows.delete(playerId);
+    // A number at or below a lost one starts another stream: a rewind.
+    if (lost?.every((row) => row.deliverySequence < deliverySequence))
+      save(playerId, lost, store.appendViewerDeliveryRecords(lost));
   };
   // Set only while `together` runs its synchronous work, so a live send,
   // which can't run during that work, always writes its row at once.
@@ -195,8 +214,12 @@ export function bindViewerDeliveryPersist(
     authoritySequence: number,
   ): void => {
     const record = { matchId, playerId, deliverySequence, authoritySequence };
-    if (held) held.push(record);
-    else warnOnFailure(store.appendViewerDeliveryRecord(record));
+    if (held) {
+      held.push(record);
+      return;
+    }
+    retryLostRows(record);
+    save(playerId, [record], store.appendViewerDeliveryRecord(record));
   };
   const together = <T>(work: () => T): T => {
     const records: IViewerDeliveryRecord[] = [];
@@ -206,8 +229,15 @@ export function bindViewerDeliveryPersist(
     } finally {
       // The numbers are issued even if `work` threw, so store them.
       held = null;
-      if (records.length > 0)
-        warnOnFailure(store.appendViewerDeliveryRecords(records));
+      const [first] = records;
+      if (first) {
+        retryLostRows(first);
+        save(
+          first.playerId,
+          records,
+          store.appendViewerDeliveryRecords(records),
+        );
+      }
     }
   };
   return Object.assign(persist, { together });
