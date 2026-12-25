@@ -68,7 +68,7 @@ function eventConsumesStandaloneStand(
  * via a movement declaration, lock, fall, or terminal unit event.
  */
 export function hasPendingStandaloneStandUp(
-  session: IGameSession | null | undefined,
+  session: Pick<IGameSession, 'currentState' | 'events'> | null | undefined,
   unitId: string | null | undefined,
   endExclusive = session?.events.length ?? 0,
 ): boolean {

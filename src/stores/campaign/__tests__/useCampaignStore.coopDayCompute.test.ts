@@ -43,6 +43,7 @@ import {
   uninstallCampaignPersistenceWiring,
 } from '@/stores/campaign/campaignPersistenceWiring';
 import { installServerCampaign } from '@/stores/campaign/campaignStoreAccessor';
+import { dropLostDayAwards } from '@/stores/campaign/lostDayAwards';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import {
@@ -154,6 +155,7 @@ function stubServer(server: IFakeServer): void {
         const body = JSON.parse(init?.body ?? '{}') as {
           envelope: SerializedCampaign;
           baseVersion: number;
+          pilotRecords?: readonly ({ pilotId: string } & Partial<IPilot>)[];
         };
         const days =
           (Date.parse(body.envelope.body.currentDate) -
@@ -183,6 +185,10 @@ function stubServer(server: IFakeServer): void {
           });
         }
         server.record = { ...body.envelope, version: current + 1 };
+        for (const { pilotId, ...records } of body.pilotRecords ?? []) {
+          const pilot = server.pilots.get(pilotId);
+          if (pilot) server.pilots.set(pilotId, { ...pilot, ...records });
+        }
         if (verdict === 'lose reply') throw new TypeError('network down');
         return jsonResponse(200, server.record);
       }
@@ -668,6 +674,38 @@ describe('a co-op day is computed, then saved whole', () => {
     expectWorked(world, 1);
   });
 
+  it('sends its awards with the save that lands when the page had not read the record', async () => {
+    const world = await buildWorld();
+    const { store, server, id } = world;
+    // The browser's stored copy after a reload whose read failed.
+    store.setState({ rehydratedCampaignId: id });
+    useCampaignPersistenceStore.setState({ baseVersion: 0 });
+    server.getMode = 'fail';
+    server.putMode = 'fail';
+
+    expect(await store.getState().advanceDay()).toBeNull();
+    await settle();
+    expect(server.record!.version).toBe(world.startVersion);
+    expect(server.pilots.get(VAULT_ID)?.awards).toEqual([]);
+
+    server.getMode = 'ok';
+    server.putMode = 'ok';
+    expect(await store.getState().advanceDay()).not.toBeNull();
+    await settle();
+
+    expectWorked(world, 1);
+    const saves = (global.fetch as jest.Mock).mock.calls
+      .filter(([url]) => String(url).startsWith('/api/campaigns/'))
+      .filter(([, init]) => init?.method === 'PUT')
+      .map(([, init]) => JSON.parse(init.body));
+    expect(saves[saves.length - 1].pilotRecords).toEqual([
+      expect.objectContaining({
+        pilotId: VAULT_ID,
+        awards: [expect.objectContaining({ awardId: 'award-1' })],
+      }),
+    ]);
+  });
+
   it('leaves another campaign alone that was opened while the day was saved', async () => {
     const { store, server, startDate } = await buildWorld();
     const original = store.getState().campaign!;
@@ -918,6 +956,97 @@ describe('a co-op day whose answer is lost', () => {
     expect(server.record!.version).toBe(startVersion + 1);
     expect(timesEarned()).toEqual([1]);
     expect(pilotPuts(server)).toHaveLength(1);
+  });
+
+  it('has given its awards when the page was closed first', async () => {
+    const { store, server, id } = await buildWorld([outcome('m-1')]);
+    server.onDaySave = () => {
+      server.getMode = 'fail';
+      return 'lose reply';
+    };
+    expect(await store.getState().advanceDay()).toBeNull();
+    await settle();
+    server.getMode = 'ok';
+    server.onDaySave = undefined;
+
+    dropLostDayAwards(id);
+    await reload(id);
+    await usePilotStore.getState().loadPilots();
+
+    expect(timesEarned()).toEqual([1]);
+    expect(server.pilots.get(VAULT_ID)?.awards).toHaveLength(1);
+    expect(pilotPuts(server)).toEqual([]);
+  });
+
+  it('shows its awards when something else changed the campaign first', async () => {
+    const { store, server, host, id } = await buildWorld([outcome('m-1')]);
+    server.onDaySave = () => {
+      server.getMode = 'fail';
+      return 'lose reply';
+    };
+    expect(await store.getState().advanceDay()).toBeNull();
+    await settle();
+    expect(vaultAwards()).toBe(0);
+    server.getMode = 'ok';
+    server.onDaySave = undefined;
+    host.commitGuestChange({ updatedAt: '3025-06-01T00:00:00.000Z' });
+
+    await refresh(id);
+    await settle();
+
+    expect(timesEarned()).toEqual([1]);
+    expect(server.pilots.get(VAULT_ID)?.awards).toHaveLength(1);
+  });
+
+  it('keeps its battles when the next Advance runs on top of another change', async () => {
+    const { store, server, host, startDate } = await buildWorld([
+      outcome('m-1'),
+    ]);
+    const battle = { matchId: 'm-1', campaignId: 'c' };
+    usePilotStore.setState(({ pilots }) => ({
+      pilots: pilots.map((pilot) => ({ ...pilot, battleRecords: [] })),
+    }));
+    server.onDaySave = () => {
+      server.getMode = 'fail';
+      return 'lose reply';
+    };
+    expect(await store.getState().advanceDay()).toBeNull();
+    await settle();
+    // What the day left on the server, and a guest's change of the date back.
+    const saved = server.pilots.get(VAULT_ID)!;
+    server.pilots.set(VAULT_ID, {
+      ...saved,
+      battleRecords: [battle],
+    } as unknown as IPilot);
+    host.commitGuestChange({
+      updatedAt: '3025-06-01T00:00:00.000Z',
+      currentDate: new Date(startDate).toISOString(),
+    });
+    server.getMode = 'ok';
+    server.onDaySave = undefined;
+
+    expect(await store.getState().advanceDay()).not.toBeNull();
+    await settle();
+
+    expect(server.pilots.get(VAULT_ID)?.battleRecords).toEqual([battle]);
+    expect(pilotPuts(server)).toHaveLength(1);
+  });
+
+  it('gives no awards for a day another change refused', async () => {
+    const { store, server, host } = await buildWorld();
+    server.onDaySave = () => {
+      host.commitGuestChange({ updatedAt: '3025-06-01T00:00:00.000Z' });
+      server.getMode = 'fail';
+      server.onDaySave = undefined;
+      server.putMode = 'fail';
+      throw new TypeError('network down');
+    };
+
+    expect(await store.getState().advanceDay()).toBeNull();
+    await settle();
+
+    expect(vaultAwards()).toBe(0);
+    expect(server.pilots.get(VAULT_ID)?.awards).toEqual([]);
   });
 
   it.each(['first', 'second'])(

@@ -1,7 +1,7 @@
 /**
- * Where "Assign pilot" on a blocked unit leads: pick a free pilot for it. A
- * unit with more seats lists its crew, the driver first, and takes further
- * people in or out.
+ * Where "Assign Pilot" on a blocked unit leads: pick a free pilot for it. A
+ * unit with more seats lists its crew, the driver first, takes further people
+ * in or out and lets them swap seats.
  */
 import Link from 'next/link';
 import React, { useState, useSyncExternalStore } from 'react';
@@ -28,9 +28,11 @@ import {
   EMPTY_SEAT,
   seatCount,
   seatName,
+  seatSwap,
 } from '@/lib/campaign/personnel/vehicleCrew';
 import {
   assignCampaignPilot,
+  reseatCampaignCrew,
   unassignCampaignPilot,
 } from '@/stores/campaign/campaignPilotAssignment';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
@@ -114,33 +116,52 @@ export function UnitPilotPicker({
                 </p>
                 {crew.length > 0 && <GroupHeading>Aboard</GroupHeading>}
                 <ul className="space-y-2" data-testid="unit-crew">
-                  {crew.map((member, place) => (
-                    <CampaignRow
-                      key={member.pilotId}
-                      inline
-                      title={member.pilotName}
-                      facts={
-                        <>
-                          <span>{seatName(limits, place)}</span>
-                          {badgeOf?.(member)}
-                        </>
-                      }
-                      actions={
-                        <Button
-                          variant="secondary"
-                          aria-label={`Unassign ${member.pilotName}`}
-                          onClick={() =>
-                            setError(
-                              unassignCampaignPilot(member.pilotId).reason ??
-                                null,
-                            )
-                          }
-                        >
-                          Unassign
-                        </Button>
-                      }
-                    />
-                  ))}
+                  {crew.map((member, place) => {
+                    const swap = seatSwap(unit, limits, place);
+                    return (
+                      <CampaignRow
+                        key={member.pilotId}
+                        inline
+                        title={member.pilotName}
+                        facts={
+                          <>
+                            <span>{seatName(limits, place)}</span>
+                            {badgeOf?.(member)}
+                          </>
+                        }
+                        actions={
+                          <>
+                            {swap && (
+                              <Button
+                                variant="secondary"
+                                aria-label={`Swap ${member.pilotName} to ${swap.seat}`}
+                                onClick={() =>
+                                  setError(
+                                    reseatCampaignCrew(unitId, swap.crew)
+                                      .reason ?? null,
+                                  )
+                                }
+                              >
+                                Swap to {swap.seat}
+                              </Button>
+                            )}
+                            <Button
+                              variant="secondary"
+                              aria-label={`Unassign ${member.pilotName}`}
+                              onClick={() =>
+                                setError(
+                                  unassignCampaignPilot(member.pilotId)
+                                    .reason ?? null,
+                                )
+                              }
+                            >
+                              Unassign
+                            </Button>
+                          </>
+                        }
+                      />
+                    );
+                  })}
                   {/* A 'Mech's free seats are named: each does its own work. */}
                   {mechCrewOf(limits) &&
                     crew.length > 0 &&

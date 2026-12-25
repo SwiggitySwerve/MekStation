@@ -136,6 +136,22 @@ export function addInventoryItem(
   return next.filter((entry) => entry.quantity > 0);
 }
 
+/**
+ * Takes the whole spare that does this job alone, if stores hold one. Asked
+ * before `takeFromCounts`, so a part of no recorded kind stays for a unit whose
+ * own kind is not in stores.
+ */
+export function takeSpare(
+  counts: Map<string, number>,
+  { spare, matched, quantity }: IRepairPartRequirement,
+): boolean {
+  const held = spare === undefined ? 0 : (counts.get(spare) ?? 0);
+  if (spare === undefined || matched || quantity <= 0 || held <= 0)
+    return false;
+  counts.set(spare, held - 1);
+  return true;
+}
+
 export function hasRequiredParts(
   inventory: IPartsInventory | undefined,
   requirements: readonly IRepairPartRequirement[],
@@ -145,6 +161,7 @@ export function hasRequiredParts(
   return requirements.every(
     (requirement) =>
       requirement.matched ||
+      takeSpare(counts, requirement) ||
       takeFromCounts(
         counts,
         partIdFor(requirement.partId),
@@ -169,7 +186,8 @@ export function consumeRequiredParts(
     const before = countParts(next);
     const after = new Map(before);
     const partId = partIdFor(requirement.partId);
-    takeFromCounts(after, partId, requirement.quantity, compatibleAmmo);
+    if (!takeSpare(after, requirement))
+      takeFromCounts(after, partId, requirement.quantity, compatibleAmmo);
     for (const [id, count] of Array.from(after)) {
       const change = count - (before.get(id) ?? 0);
       if (change < 0) next = consumePart(next, id, -change);

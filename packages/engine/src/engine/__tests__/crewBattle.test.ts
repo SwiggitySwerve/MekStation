@@ -11,9 +11,11 @@ import {
   type IPilotWakeUpRolledPayload,
   type IUnitGameState,
 } from '@/types/gameplay';
+import { CREW_SWAP_ORDER_ID } from '@/types/gameplay/GameSessionStatusEvents';
 import { MECH_CREW_ROLES } from '@/types/pilot/MechCrewType';
 import {
   crewLosses,
+  crewSwapOrders,
   gunnerModifier,
   pilotSeatModifier,
   primaryTargetLimit,
@@ -21,14 +23,17 @@ import {
   withCockpitSeatKilled,
   withCrewSeats,
 } from '@/utils/gameplay/crewSeats';
+import { equipmentOrders } from '@/utils/gameplay/equipmentSwitch';
 import { movementCheckEvent } from '@/utils/gameplay/gameSessionMidMoveChecks';
 import { deriveState } from '@/utils/gameplay/gameState/gameStateReducer';
 import { calculateSideInitiativeModifier } from '@/utils/gameplay/initiativeModifiers';
+import { resetPerTurnUnitFields } from '@/utils/gameplay/perTurnUnitFields';
 import {
   createDamagePSR,
   resolvePSR,
 } from '@/utils/gameplay/pilotingSkillRolls';
 import { buildPsrUnitModifierInputs } from '@/utils/gameplay/pilotingSkillRolls/unitModifierInputs';
+import { unitSystemStatus } from '@/utils/gameplay/unitOrders';
 
 import { visibleOpponents } from '../aiMovementPlanning';
 import { catalogBattle, type ICatalogBattle } from './catalogBattle';
@@ -309,4 +314,105 @@ it("replays a battle with its crew's own skills, and reports who was hit", () =>
     ['attacker', undefined],
     ['target', ['active', 'unconscious']],
   ]);
+});
+
+/** Swap at the end of the turn (Crew.java:1893-1904, MegaMek 48fcb2f64). */
+describe('a command console whose crew swaps seats', () => {
+  const console = (crewSkills: typeof SEATS | undefined = SEATS.slice(0, 2)) =>
+    catalogBattle(CONSOLE, 3, ATLAS, [], { attackerPilot: { crewSkills } });
+  const initiative = (battle: ICatalogBattle) =>
+    calculateSideInitiativeModifier(
+      {
+        ...battle.session.getSession().currentState,
+        units: { attacker: unit(battle, 'attacker') },
+      },
+      GameSide.Player,
+    );
+  /** The attacker orders in its own activation, after the target's. */
+  const inTurn = ({ session }: ICatalogBattle) => {
+    if (session.getActiveUnitId() === 'target')
+      session.passActivation('target');
+    return session;
+  };
+  const offered = (battle: ICatalogBattle) =>
+    equipmentOrders(inTurn(battle).getSession(), 'attacker')
+      .filter(({ weaponId }) => weaponId === CREW_SWAP_ORDER_ID)
+      .map(({ on, label }) => [on, label]);
+  const order = (battle: ICatalogBattle, on: boolean) =>
+    inTurn(battle).switchEquipment('attacker', on, CREW_SWAP_ORDER_ID);
+
+  it('keeps its seats until the turn ends, then fights with the other skills', () => {
+    const battle = console();
+    expect(offered(battle)).toEqual([[true, 'Swap Crew Seats']]);
+    order(battle, true);
+    expect(skills(unit(battle, 'attacker'))).toEqual([6, 2]);
+    expect(unitSystemStatus(unit(battle, 'attacker'))).toContain(
+      'Crew swaps seats at the end of the turn',
+    );
+
+    battle.nextWeaponPhase();
+    expect(skills(unit(battle, 'attacker'))).toEqual([1, 7]);
+    expect(offered(battle)).toEqual([[true, 'Swap Crew Seats']]);
+    const { currentState, events, id } = battle.session.getSession();
+    expect(deriveState(id, events).units).toEqual(currentState.units);
+    // Once is once.
+    battle.nextWeaponPhase();
+    expect(skills(unit(battle, 'attacker'))).toEqual([1, 7]);
+  });
+
+  it('can take the order back', () => {
+    const battle = console();
+    order(battle, true);
+    expect(offered(battle)).toEqual([[false, 'Keep Crew Seats']]);
+    order(battle, false);
+    battle.nextWeaponPhase();
+    expect(skills(unit(battle, 'attacker'))).toEqual([6, 2]);
+  });
+
+  it('gives no commander bonus in the turn after, since the new commander drove', () => {
+    const battle = console();
+    expect(initiative(battle)).toBe(2);
+    order(battle, true);
+    expect(initiative(battle)).toBe(2);
+    battle.nextWeaponPhase();
+    // The point left is the Command 'Mech quirk of this design.
+    expect(initiative(battle)).toBe(1);
+    battle.nextWeaponPhase();
+    expect(initiative(battle)).toBe(2);
+  });
+
+  it('stays as it is when the other one is out by then', () => {
+    const ordered = { ...unit(console(), 'attacker'), crewSwap: 'ordered' };
+    const next = (whole: IUnitGameState) =>
+      resetPerTurnUnitFields(whole, { presence: 'explicit' });
+    const alone = withCrewSeats(
+      ordered as IUnitGameState,
+      [Commander],
+      'unconscious',
+    );
+    expect(skills(next(alone))).toEqual([6, 2]);
+    expect(next(alone).crewSwap).toBeUndefined();
+  });
+
+  it('is not offered with the other one dead, or to another crew', () => {
+    const alone = withCrewSeats(
+      unit(console(), 'attacker'),
+      [Commander],
+      'dead',
+    );
+    expect(crewSwapOrders(alone)).toEqual([]);
+    expect(crewSwapOrders(unit(catalogBattle(TRIPOD, 3), 'attacker'))).toEqual(
+      [],
+    );
+  });
+
+  it('tells nobody but its own side of the order', () => {
+    const battle = console();
+    order(battle, true);
+    expect(
+      battle.session
+        .getSession()
+        .events.find(({ type }) => type === GameEventType.EquipmentSwitched),
+    ).toMatchObject({ visibility: 'actor-only' });
+  });
 });

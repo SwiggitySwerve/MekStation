@@ -19,6 +19,7 @@ import {
   seatCount,
   seatFor,
   seatName,
+  seatSwap,
   withoutSurplusCrew,
 } from '../vehicleCrew';
 import {
@@ -275,5 +276,21 @@ describe("a 'Mech with several seats", () => {
     ).toBe('COMMAND_CONSOLE');
     expect(designMechCrew({ ...mech, configuration: 'Biped' })).toBeNull();
     expect(designMechCrew({ unitType: 'Vehicle' })).toBeUndefined();
+  });
+});
+
+it("offers a 'Mech's crew the seat before theirs, a vehicle's the driver's", () => {
+  const unit = { pilotId: 'ann', crewIds: ['bo', 'cy'] };
+  const mech = { crewRole: Role.PILOT, mechCrew: 'SUPERHEAVY_TRIPOD' } as const;
+  expect([0, 1, 2, 3].map((place) => seatSwap(unit, mech, place))).toEqual([
+    undefined,
+    { seat: 'Pilot', crew: ['bo', 'ann', 'cy'] },
+    { seat: 'Gunner', crew: ['ann', 'cy', 'bo'] },
+    undefined,
+  ]);
+  const tank = { crewRole: Role.VEHICLE_DRIVER, crewSize: 3 };
+  expect(seatSwap(unit, tank, 2)).toEqual({
+    seat: 'Driver',
+    crew: ['cy', 'bo', 'ann'],
   });
 });

@@ -19,6 +19,7 @@ import type {
 } from '@/types/campaign/UnitCombatState';
 
 import { fetchAssignedDesign } from '@/lib/campaign/fetchAssignedDesign';
+import { sparesOf } from '@/lib/campaign/maxState/knownSpares';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { crewSeats } from '@/lib/campaign/personnel/vehicleCrew';
@@ -257,7 +258,10 @@ describe('campaign unit max-state population', () => {
         persisted,
       );
 
-      expect(loaded!['unit-1']).toEqual({ ...older, newPrice });
+      // The names of the spares are known, but not written into an older save.
+      const { spares, ...price } = newPrice!;
+      expect(loaded!['unit-1']).toEqual({ ...older, newPrice: price });
+      expect(sparesOf(loaded!['unit-1'])).toEqual(spares);
       // Nothing left to fill, so a second load writes nothing.
       expect(
         await prepareCampaignUnitMaxStates([unit], loaded, persisted),

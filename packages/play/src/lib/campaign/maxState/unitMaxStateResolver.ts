@@ -52,6 +52,7 @@ import { logger } from '@/utils/logger';
 
 import { mountedPartsOf } from '../maintenance/maintenanceParts';
 import { crewTradeOf } from '../personnel/crewTrade';
+import { rememberSpares, sparesOf, withSparesAsSaved } from './knownSpares';
 import { readUnitDesign } from './readUnitDesign';
 import { facilitiesOf, lacksFacilities } from './unitFacilities';
 import { unitNewPrice } from './unitNewPrice';
@@ -302,7 +303,8 @@ async function withMissingFacts(
   const whole = priced && limits.crewRole && !uncounted && !unfed && !still;
   // The server cannot read an unlinked custom design, so none is seated here.
   const seatsUnread = unit.unitSource !== 'custom' && lacksMechCrew(limits);
-  if (!unitRef || (whole && !seatsUnread)) return null;
+  const sparesUnread = mech && !sparesOf(limits);
+  if (!unitRef || (whole && !seatsUnread && !sparesUnread)) return null;
   try {
     const design = await readUnitDesign({ unitRef, sourceVersion }, readCustom);
     await loadCrewCatalog(design);
@@ -310,6 +312,7 @@ async function withMissingFacts(
       designFacts(design);
     const seats = unit.unitSource === 'custom' ? undefined : mechCrew;
     rememberMechCrew(limits, seats);
+    rememberSpares(limits, newPrice?.spares);
     if (whole) return null;
     const { enginePart = saved?.enginePart, upkeep = saved?.upkeep } =
       newPrice ?? {};
@@ -347,8 +350,11 @@ async function withMissingFacts(
       ...(size && { crewSize: size }),
       ...(counted && facilities),
     };
-    rememberMechCrew(next, seats);
-    return next;
+    // Under what is written, so after everything a save does not get is gone.
+    const written = withSparesAsSaved(limits, next);
+    rememberSpares(written, newPrice?.spares);
+    rememberMechCrew(written, seats);
+    return written;
   } catch (error) {
     logger.warn('Could not read the price and trade of a campaign unit', {
       unitRef,
@@ -479,10 +485,14 @@ async function nextAssignedLimits(
   if (answer.kind === 'bound') {
     const read = await limitsFromAssignedCopy(unit, answer);
     if (!read || !limits) return read;
-    const next = withMechCrewAsSaved(limits, read);
+    const spares = read.newPrice?.spares;
+    const next = withMechCrewAsSaved(limits, withSparesAsSaved(limits, read));
+    // Under what is written: without the seats, which are gone only now.
+    rememberSpares(next, spares);
     rememberMechCrew(limits, read.mechCrew);
     // Equal values need no write: a write on load moves the campaign head.
-    return limits.unitId === unit.unitId &&
+    const same =
+      limits.unitId === unit.unitId &&
       (!limits.assignedCopy ||
         (matchesAssignedMaxima(unit, limits) &&
           limits.assignedCopy.digest === answer.digest)) &&
@@ -508,9 +518,10 @@ async function nextAssignedLimits(
       next.newPrice?.upkeep?.industrial ===
         limits.newPrice?.upkeep?.industrial &&
       next.newPrice?.upkeep?.infantryMotion ===
-        limits.newPrice?.upkeep?.infantryMotion
-      ? KEEP
-      : next;
+        limits.newPrice?.upkeep?.infantryMotion;
+    if (!same) return next;
+    rememberSpares(limits, spares);
+    return KEEP;
   }
   logger.warn('Assigned design refused; repair limits withheld', {
     unitId: unit.unitId,

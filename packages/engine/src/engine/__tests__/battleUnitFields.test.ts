@@ -247,6 +247,7 @@ const SOURCE = {
   crewSeats: 'battle',
   crewSkills: 'pilot',
   seatAtControls: 'battle',
+  crewSwap: 'battle',
   destroyed: 'battle',
   destructionCause: 'battle',
   lockState: 'battle',

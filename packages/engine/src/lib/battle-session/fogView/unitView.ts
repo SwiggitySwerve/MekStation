@@ -226,6 +226,7 @@ const STATE_FIELDS = {
   pendingAction: 'never',
   pendingStealthArmorOn: 'never',
   pendingBlueShieldOn: 'never',
+  crewSwap: 'never',
   pendingECMMode: 'never',
   ghostTargetOrders: 'never',
   pendingGhostTargetSwitches: 'never',

@@ -36,6 +36,7 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
 import { reviveRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import {
   joinCrew,
+  reseatCrew,
   seatPilot,
   unseatPilot,
 } from '@/lib/campaign/personnel/pilotSeats';
@@ -146,6 +147,10 @@ export const useCampaignRosterStore = create<CampaignRosterStore>()(
       assignPilot: (unitId, pilotId) => {
         set((state) => seatPilot(state, unitId, pilotId));
         forgetLapsedCommanders(get());
+      },
+
+      reseatCrew: (unitId, crew) => {
+        set(({ units }) => ({ units: reseatCrew(units, unitId, crew) }));
       },
 
       unassignPilot: (pilotId) => {

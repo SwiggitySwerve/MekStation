@@ -10,12 +10,14 @@
  * stay awake, and a cockpit critical can kill one seat alone.
  */
 import type {
+  IEquipmentOrder,
   IGameState,
   IGameUnit,
   IPilotHitPayload,
   IUnitGameState,
 } from '@/types/gameplay';
 
+import { CREW_SWAP_ORDER_ID } from '@/types/gameplay/GameSessionStatusEvents';
 import {
   type CrewSeatStatus,
   getMechCrewRoles,
@@ -80,6 +82,59 @@ export function crewRoster(unit: CrewFacts): CrewRoster {
   });
 }
 
+type ConsoleCrew = SeatSkills & Pick<IUnitGameState, 'crewSeats' | 'crewSwap'>;
+
+/**
+ * The seat driving a command console. It stays at the controls while awake,
+ * also when the other wakes up (Crew.java:1746-1750).
+ */
+function consoleDriver(
+  unit: SeatSkills,
+  seats: PerCrewSeat<CrewSeatStatus> | undefined,
+): number {
+  const now = unit.seatAtControls ?? 0;
+  const other = 1 - now;
+  const isAwake = (seat: number) => (seats?.[seat] ?? 'active') === 'active';
+  return isAwake(now) || !isAwake(other) ? now : other;
+}
+
+/** The order to swap seats, or to stay after all. */
+export function crewSwapOrders(unit: ConsoleCrew): readonly IEquipmentOrder[] {
+  if (unit.crewType !== 'COMMAND_CONSOLE') return [];
+  const other = 1 - consoleDriver(unit, unit.crewSeats);
+  if (unit.crewSeats?.[other] === 'dead') return [];
+  const on = unit.crewSwap !== 'ordered';
+  return [
+    {
+      weaponId: CREW_SWAP_ORDER_ID,
+      on,
+      label: on ? 'Swap Crew Seats' : 'Keep Crew Seats',
+      detail: on
+        ? 'The other one drives and fires from next turn. No commander bonus to initiative in that turn.'
+        : 'Takes back the order to swap.',
+    },
+  ];
+}
+
+/**
+ * The crew as the next turn starts. Seats are swapped only if the other one is
+ * awake by then; the order is gone either way (Crew.java:1893-1904).
+ */
+export function nextTurnCrewSwap(unit: ConsoleCrew): Partial<IUnitGameState> {
+  if (unit.crewSwap === undefined) return {};
+  const other = 1 - consoleDriver(unit, unit.crewSeats);
+  if (
+    unit.crewSwap !== 'ordered' ||
+    (unit.crewSeats?.[other] ?? 'active') !== 'active'
+  )
+    return { crewSwap: undefined };
+  return {
+    seatAtControls: other,
+    ...skillsAtWork({ ...unit, seatAtControls: other }, unit.crewSeats),
+    crewSwap: 'done',
+  };
+}
+
 const SEAT_LOSS = { unconscious: 'Unconscious', dead: 'Dead' } as const;
 
 /** Who of the crew is out, for a unit's details: "Gunner Unconscious". */
@@ -117,6 +172,14 @@ export function hasActiveCommander(unit: CrewFacts): boolean {
     unit.crewType === 'COMMAND_CONSOLE' &&
     crewRoster(unit).every(({ status }) => status === 'active')
   );
+}
+
+/**
+ * The commander counts for initiative only when they did not drive last turn
+ * (Crew.java:1856-1867).
+ */
+export function hasCommanderForInitiative(unit: ConsoleCrew): boolean {
+  return hasActiveCommander(unit) && unit.crewSwap !== 'done';
 }
 
 /** A dual cockpit whose gunner has only the guns to mind. */
@@ -203,8 +266,7 @@ function seatsOnDuty(
   if (firstAwake < 0) return undefined;
   const onDuty = (seat: number) => (isAwake(seat) ? seat : firstAwake);
   const shared = crewType === 'COMMAND_CONSOLE';
-  const now = unit.seatAtControls ?? 0;
-  const driver = shared && isAwake(now) ? now : onDuty(0);
+  const driver = shared ? consoleDriver(unit, seats) : onDuty(0);
   const gunner = shared
     ? driver
     : onDuty(roles.indexOf(MECH_CREW_ROLES.Gunner));
