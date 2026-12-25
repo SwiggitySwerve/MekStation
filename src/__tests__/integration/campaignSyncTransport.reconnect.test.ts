@@ -22,6 +22,7 @@ import {
   HEARTBEAT_TIMEOUT_MS,
   RECONNECT_INITIAL_MS,
   RECONNECT_MAX_MS,
+  SOCKET_OPEN_TIMEOUT_MS,
 } from '@/types/multiplayer/Protocol';
 
 const ts = '2026-12-24T00:00:00.000Z';
@@ -269,7 +270,7 @@ describe('campaign transport reconnect', () => {
   it('gives up an open socket that never hears anything, and reconnects', () => {
     const h = harness();
     // Counted from the opening, not from the socket's creation.
-    jest.advanceTimersByTime(HEARTBEAT_TIMEOUT_MS / 2);
+    jest.advanceTimersByTime(SOCKET_OPEN_TIMEOUT_MS - 1);
     h.open();
     jest.advanceTimersByTime(HEARTBEAT_TIMEOUT_MS - 1);
     expect(h.latest().readyState).toBe(1);
@@ -286,11 +287,41 @@ describe('campaign transport reconnect', () => {
     h.open();
     h.drop();
     jest.advanceTimersByTime(RECONNECT_INITIAL_MS);
-    jest.advanceTimersByTime(HEARTBEAT_TIMEOUT_MS + RECONNECT_INITIAL_MS * 2);
+    h.transport.sendDecision('proposal-1', 'approve');
+    const hung = h.latest();
+    jest.advanceTimersByTime(SOCKET_OPEN_TIMEOUT_MS + RECONNECT_INITIAL_MS * 2);
     expect(h.sockets).toHaveLength(3);
-    jest.advanceTimersByTime(HEARTBEAT_TIMEOUT_MS + RECONNECT_INITIAL_MS * 4);
+    jest.advanceTimersByTime(SOCKET_OPEN_TIMEOUT_MS + RECONNECT_INITIAL_MS * 4);
     expect(h.sockets).toHaveLength(4);
     expect(states).toEqual([true]);
+
+    h.open();
+    hung.onopen?.({});
+    hung.onclose?.({});
+    jest.advanceTimersByTime(HEARTBEAT_TIMEOUT_MS - 1);
+    expect(h.sockets).toHaveLength(4);
+    expect(states).toEqual([true, false]);
+    expect(hung.sent).toEqual([]);
+    expect(h.sent().slice(0, 2)).toMatchObject([
+      { kind: 'CampaignJoin' },
+      { kind: 'CampaignDecision' },
+    ]);
+  });
+
+  it('keeps what waits for a first socket that never opens, and alarms nobody', () => {
+    const h = harness();
+    const errors = jest.fn();
+    h.transport.onError(errors);
+    h.transport.sendDecision('proposal-1', 'approve');
+    jest.advanceTimersByTime(SOCKET_OPEN_TIMEOUT_MS + RECONNECT_INITIAL_MS);
+    expect(h.sockets).toHaveLength(2);
+    h.open();
+    // It is still sent, so whoever waits for the answer must not be told no.
+    expect(errors).not.toHaveBeenCalled();
+    expect(h.sent().map((frame) => frame.kind)).toEqual([
+      'CampaignJoin',
+      'CampaignDecision',
+    ]);
   });
 
   it('tries at once when the browser comes back online', () => {
