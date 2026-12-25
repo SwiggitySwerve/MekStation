@@ -1,5 +1,7 @@
 import { expect, it } from '@jest/globals';
 
+import { validateCommittedMovement } from '@/utils/gameplay/movement/commitValidation';
+
 import type { IMovementCapability } from './reachable.test-helpers';
 
 import {
@@ -16,7 +18,7 @@ import {
 
 it('projects tracked road-bonus destinations one MP beyond base walking MP', () => {
   let grid = createHexGrid({ radius: 4 });
-  for (const q of [1, 2, 3]) {
+  for (const q of [0, 1, 2, 3]) {
     grid = setHex(
       grid,
       { q, r: 0 },
@@ -44,7 +46,7 @@ it('projects tracked road-bonus destinations one MP beyond base walking MP', () 
 
 it('gates represented infantry pavement bonus behind the TacOps option', () => {
   let grid = createHexGrid({ radius: 4 });
-  for (const q of [1, 2, 3]) {
+  for (const q of [0, 1, 2, 3]) {
     grid = setHex(
       grid,
       { q, r: 0 },
@@ -94,10 +96,11 @@ it('gates represented infantry pavement bonus behind the TacOps option', () => {
   });
 });
 
-it('requires dirt and gravel road bonus paths to match MegaMek motive eligibility', () => {
+// MegaMek 48fcb2f64 Compute.java:6338-6383 lets only paved hexes connect.
+it('gives no road bonus on a dirt or gravel road', () => {
   let dirtGrid = createHexGrid({ radius: 4 });
   let gravelGrid = createHexGrid({ radius: 4 });
-  for (const q of [1, 2, 3]) {
+  for (const q of [0, 1, 2, 3]) {
     dirtGrid = setHex(
       dirtGrid,
       { q, r: 0 },
@@ -141,20 +144,10 @@ it('requires dirt and gravel road bonus paths to match MegaMek motive eligibilit
     },
   ).find((r) => r.hex.q === 3 && r.hex.r === 0);
 
-  expect(hoverDirt).toMatchObject({ reachable: true, mpCost: 3 });
-  expect(trackedDirt).toMatchObject({
-    reachable: false,
-    mpCost: 3,
-    movementInvalidReason: 'InsufficientMP',
-    movementInvalidDetails: 'Path costs 3 MP, but only 2 MP is available',
-  });
-  expect(trackedGravel).toMatchObject({ reachable: true, mpCost: 3 });
-  expect(wheeledGravel).toMatchObject({
-    reachable: false,
-    mpCost: 3,
-    movementInvalidReason: 'InsufficientMP',
-    movementInvalidDetails: 'Path costs 3 MP, but only 2 MP is available',
-  });
+  expect(hoverDirt).toBeUndefined();
+  expect(trackedDirt).toBeUndefined();
+  expect(trackedGravel).toBeUndefined();
+  expect(wheeledGravel).toBeUndefined();
 });
 
 it('blocks naval movement under low bridges while letting submarines pass with depth clearance', () => {
@@ -199,3 +192,63 @@ it('blocks naval movement under low bridges while letting submarines pass with d
     reachable: true,
   });
 });
+
+// MegaMek 48fcb2f64 MoveStep.java:1121-1142.
+it.each([
+  ['a road', TerrainType.Road, 1, true],
+  ['pavement', TerrainType.Pavement, 1, true],
+  ['a bridge', TerrainType.Bridge, 1, true],
+  ['open ground', TerrainType.Clear, 0, false],
+])(
+  'gives a move that starts on %s its road bonus or not',
+  (_ground, type, level, reachable) => {
+    let grid = createHexGrid({ radius: 4 });
+    for (const q of [1, 2, 3]) {
+      grid = setHex(
+        grid,
+        { q, r: 0 },
+        terrainStringFromFeatures([{ type: TerrainType.Road, level: 1 }]),
+        0,
+      );
+    }
+    grid = setHex(
+      grid,
+      { q: 0, r: 0 },
+      terrainStringFromFeatures([{ type, level }]),
+      0,
+    );
+    const unit = { ...makeUnitAtOrigin(), facing: Facing.Southeast };
+    const to = { q: 3, r: 0 };
+    const path = [0, 1, 2, 3].map((q) => ({ q, r: 0 }));
+    for (const movementMode of ['tracked', 'wheeled', 'hover'] as const) {
+      const capability = { walkMP: 2, runMP: 2, jumpMP: 0, movementMode };
+      const inRange = deriveReachableHexes(
+        unit,
+        MovementType.Walk,
+        grid,
+        capability,
+      ).some((hex) => hex.reachable && hex.hex.q === 3 && hex.hex.r === 0);
+      const aimedAt = deriveMovementRangeHexForDestination(
+        unit,
+        MovementType.Walk,
+        grid,
+        capability,
+        to,
+      );
+      const order = validateCommittedMovement({
+        grid,
+        unit,
+        to,
+        facing: Facing.Southeast,
+        movementType: MovementType.Walk,
+        capability,
+        path,
+      });
+      expect([inRange, aimedAt?.reachable, order.valid]).toEqual([
+        reachable,
+        reachable,
+        reachable,
+      ]);
+    }
+  },
+);
