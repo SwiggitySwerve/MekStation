@@ -16,6 +16,7 @@ import { toast } from '@/components/shared/Toast';
 import { dueUnitDeliveries } from '@/lib/campaign/markets/unitDelivery';
 import { persistDayAwardGrants } from '@/lib/campaign/processors';
 import { rosterAfterRefits } from '@/lib/campaign/refit/refitDesign';
+import { isStorageFull } from '@/stores/utils/clientSafeStorage';
 import { ICampaign } from '@/types/campaign/Campaign';
 
 import type { IDayAdvanceSnapshot } from './dayAdvanceSnapshot';
@@ -50,6 +51,10 @@ import { useCampaignRosterStore } from './useCampaignRosterStore';
 export const errorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
+/** What a player can do about a full browser storage. */
+export const MAKE_ROOM =
+  'Keep this page open and make room: in the Customizer, close units you no longer need and discard their changes.';
+
 /**
  * Tell the player a day or a jump was not saved and what became of the
  * stores: `restoreFailure` is the message of the first restore that failed.
@@ -62,7 +67,9 @@ export function toastNotSaved(
   toast({
     message: restoreFailure
       ? `The ${what} was not saved (${reason}), and restoring the campaign failed (${restoreFailure}). Reload the campaign before you go on.`
-      : `The ${what} was not saved (${reason}). The campaign was restored; try again.`,
+      : isStorageFull(reason)
+        ? `The ${what} did not happen, because this browser's storage is full. Nothing was lost: the campaign is as it was before. ${MAKE_ROOM} Then try again.`
+        : `The ${what} was not saved (${reason}). The campaign was restored; try again.`,
     variant: 'error',
     duration: 7000,
   });

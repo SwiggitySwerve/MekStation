@@ -17,6 +17,7 @@ import {
   type ICampaignSyncTransport,
 } from '@/lib/campaign/coop/campaignSyncTransport';
 import { owesDayWork, withOwedDayWork } from '@/lib/campaign/owedDayWork';
+import { isStorageFull, writeIfRoom } from '@/stores/utils/clientSafeStorage';
 import { ICampaign } from '@/types/campaign/Campaign';
 import { INTENT_IDENTITY_CONFLICT_REASON } from '@/types/campaign/CampaignSync';
 import { logger } from '@/utils/logger';
@@ -34,6 +35,7 @@ import {
   commitDay,
   errorMessage,
   installDays,
+  MAKE_ROOM,
   toastNotSaved,
 } from './campaignDayCommit';
 import {
@@ -227,25 +229,24 @@ export async function advanceCoopDayThroughHost(
     const live = get().campaign;
     if (!moved && live) {
       const currentDate = addCampaignDays(live.currentDate, advance.days);
-      set({
-        campaign: {
-          ...live,
+      const owing: ICampaign = {
+        ...live,
+        currentDate,
+        owedDayWork: withOwedDayWork(
+          live.owedDayWork,
+          live.currentDate,
           currentDate,
-          owedDayWork: withOwedDayWork(
-            live.owedDayWork,
-            live.currentDate,
-            currentDate,
-          ),
-          owedJourney:
-            advance.travelToSystemId === undefined
-              ? undefined
-              : {
-                  systemId: advance.travelToSystemId,
-                  departs: live.currentDate.toISOString(),
-                  days: advance.days,
-                },
-        },
-      });
+        ),
+        owedJourney:
+          advance.travelToSystemId === undefined
+            ? undefined
+            : {
+                systemId: advance.travelToSystemId,
+                departs: live.currentDate.toISOString(),
+                days: advance.days,
+              },
+      };
+      writeIfRoom(() => set({ campaign: owing }));
     }
     return finishIfOwed(set, get, campaign, advance);
   }
@@ -321,8 +322,9 @@ function keepQueuedOutcomes(
   queued: CampaignStore['pendingBattleOutcomes'],
 ): void {
   const state = get();
-  if (state.campaign?.id !== campaignId) return;
-  const ledgers = mergeBattleOutcomeState(state.campaign, {
+  const { campaign } = state;
+  if (campaign?.id !== campaignId) return;
+  const ledgers = mergeBattleOutcomeState(campaign, {
     pendingBattleOutcomes: [...state.pendingBattleOutcomes, ...queued],
     processedBattleIds: state.processedBattleIds,
     reviewedBattleIds: state.reviewedBattleIds,
@@ -332,7 +334,7 @@ function keepQueuedOutcomes(
   ) {
     return;
   }
-  set({ ...ledgers, campaign: { ...state.campaign, ...ledgers } });
+  writeIfRoom(() => set({ ...ledgers, campaign: { ...campaign, ...ledgers } }));
 }
 
 /**
@@ -365,8 +367,11 @@ async function saveBeforeComputingDay(get: CampaignGet): Promise<boolean> {
   }
   // The caller finishes an owed day and says so.
   if (get().campaign?.owedDayWork) return false;
+  const reason = result.reason ?? 'the save was refused';
   toast({
-    message: `The day was not advanced: the campaign could not be saved before asking the host (${result.reason ?? 'the save was refused'}). Nothing was sent to the host; try again.`,
+    message: isStorageFull(reason)
+      ? `The day was not advanced, because this browser's storage is full. Nothing was lost, and nothing was sent to the host. ${MAKE_ROOM} Then try again.`
+      : `The day was not advanced: the campaign could not be saved before asking the host (${reason}). Nothing was sent to the host; try again.`,
     variant: 'error',
     duration: 7000,
   });

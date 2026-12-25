@@ -373,16 +373,21 @@ async function buildWorld(
   return { store, server, id };
 }
 
-/** Browser storage without room for a longer campaign; returns how to free it. */
-function fillBrowserStorage(): () => void {
+/** Browser storage with room for `free` more characters; returns how to undo it. */
+function limitBrowserStorage(free: number): () => void {
+  const used = (): number =>
+    Object.keys(localStorage).reduce(
+      (sum, key) => sum + key.length + localStorage.getItem(key)!.length,
+      0,
+    );
+  const room = used() + free;
   const write = Storage.prototype.setItem;
   const spy = jest
     .spyOn(Storage.prototype, 'setItem')
     .mockImplementation(function (this: Storage, key, value) {
-      if (
-        key === 'campaign-store' &&
-        value.length > (this.getItem(key) ?? '').length
-      )
+      const old = this.getItem(key);
+      const freed = old === null ? 0 : key.length + old.length;
+      if (used() - freed + key.length + value.length > room)
         throw new DOMException('exceeded the quota', 'QuotaExceededError');
       write.call(this, key, value);
     });
@@ -564,7 +569,7 @@ describe('K13 rollback of an unsaved day', () => {
     const world = await buildWorld(false);
     const before = observe(world);
     const stored = localStorage.getItem('campaign-store');
-    const free = fillBrowserStorage();
+    const free = limitBrowserStorage(100);
 
     expect(await world.store.getState().advanceDay()).toBeNull();
 
@@ -574,7 +579,7 @@ describe('K13 rollback of an unsaved day', () => {
     expect(after.pilots).toBe(before.pilots);
     expect(after.vault).toBe(before.vault);
     expect(localStorage.getItem('campaign-store')).toBe(stored);
-    expect(toastMessages().join('\n')).toMatch(/The campaign was restored/);
+    expect(toastMessages().join('\n')).toMatch(/storage is full/);
     free();
 
     expect(await world.store.getState().advanceDay()).not.toBeNull();
@@ -1105,6 +1110,139 @@ describe('K13 rollback through the co-op host path', () => {
     // The record the host committed has xp 0; that is the day's starting roster.
     expect(currentPilot().xp).toBe(0);
     expect(currentPilot().campaignMissions).toBe(0);
+  });
+});
+
+// =============================================================================
+// A browser storage with no room left
+// =============================================================================
+
+describe('a day the full browser storage refuses', () => {
+  beforeEach(() => {
+    resetWorld();
+    localStorage.clear();
+  });
+  afterEach(resetWorld);
+
+  const storedDate = (): string =>
+    (storedCampaign() as { currentDate: string }).currentDate;
+
+  /** The one message: what did not happen, that nothing is lost, what to do. */
+  function expectOneTrueMessage(did: RegExp): void {
+    const messages = toastMessages().filter((m) => !m.startsWith('Battle '));
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toMatch(did);
+    expect(messages[0]).toMatch(/storage is full/);
+    expect(messages[0]).toMatch(/[Nn]othing was lost/);
+    expect(messages[0]).toMatch(/Keep this page open.*make room/);
+    expect(messages[0]).not.toMatch(/restoring|quota/);
+  }
+
+  // The writer stamp in the storage differs in length from write to write, so
+  // each amount refuses at another write from run to run: all must hold.
+  it.each([
+    ['single-player', false],
+    ['co-op', true],
+  ])(
+    '%s: is undone with one true message, however little room there is',
+    async (_name, coop) => {
+      for (const free of [0, 0, 0, 1, 1, 2, 2, 3, 5, 10, 20, 90, 300, 530]) {
+        resetWorld();
+        localStorage.clear();
+        const world = await buildWorld(coop);
+        await useCampaignPersistenceStore.getState().saveCampaign();
+        const before = observe(world);
+        const day = before.campaign!.currentDate.toISOString();
+        const undo = limitBrowserStorage(free);
+
+        expect(await world.store.getState().advanceDay()).toBeNull();
+
+        expectOneTrueMessage(/The day advance did not happen/);
+        const after = observe(world);
+        expect(after.campaign!.currentDate.toISOString()).toBe(day);
+        expect(after.pending).toEqual(before.pending);
+        expect(after.pilots).toBe(before.pilots);
+        expect(after.vault).toBe(before.vault);
+        expect([...(after.missions?.keys() ?? [])]).toEqual([]);
+        expect(storedDate()).toBe(day);
+        expect(world.store.getState().dayAdvanceInFlight).toBe(false);
+        undo();
+
+        expect(await world.store.getState().advanceDay()).not.toBeNull();
+        expect(currentPilot().xp).toBe(10);
+      }
+    },
+  );
+
+  it('leaves the browser with the day it started from when the roster grew into the room the campaign gave up', async () => {
+    const world = await buildWorld(false, [
+      {
+        id: 'k13-swap',
+        phase: DayPhase.EVENTS,
+        displayName: 'K13 swap',
+        process(campaign) {
+          patchPilot({ pilotName: 'x'.repeat(2000) });
+          return { campaign: { ...campaign, name: 'K' }, events: [] };
+        },
+      },
+    ]);
+    world.store.getState().updateCampaign({ name: 'K'.repeat(4000) });
+    const day = world.store.getState().campaign!.currentDate.toISOString();
+    // The roster's growth fits, then the campaign shrinks by more. The save
+    // after it is made to fail, so the roster is the last thing to shrink.
+    const append = world.store.getState().appendActivityLogEntry;
+    world.store.setState({
+      appendActivityLogEntry: () => {
+        localStorage.setItem('another-window', 'x'.repeat(1500));
+        localStorage.setItem('another-window-2', 'x'.repeat(5000));
+      },
+    });
+    const undo = limitBrowserStorage(2100);
+
+    expect(await world.store.getState().advanceDay()).toBeNull();
+
+    undo();
+    world.store.setState({ appendActivityLogEntry: append });
+    expect(currentPilot().pilotName).toBe('Ace');
+    expect(storedDate()).toBe(day);
+  });
+
+  it('(co-op host) says that the host has the day when only this browser has no room for it', async () => {
+    const world = await buildWorld(true);
+    const host = controlledHost(world.server);
+    registerCampaignSyncTransport(host.transport);
+    const pending = world.store.getState().advanceDay();
+    host.commit();
+    const undo = limitBrowserStorage(300);
+
+    expect(await pending).toBeNull();
+
+    undo();
+    expectOneTrueMessage(/The host has advanced the day/);
+    expect(world.store.getState().dayAdvanceInFlight).toBe(false);
+  });
+
+  it('a saved day stands and says nothing when only the notes after it do not fit', async () => {
+    const world = await buildWorld(false);
+    const before = world.store.getState().campaign!.currentDate.getTime();
+    let undo = (): void => undefined;
+    const save = world.store.getState().saveCampaign;
+    world.store.setState({
+      saveCampaign: () => {
+        const result = save();
+        undo = limitBrowserStorage(-1);
+        return result;
+      },
+    });
+
+    expect(await world.store.getState().advanceDay()).not.toBeNull();
+
+    undo();
+    expect(world.store.getState().campaign!.currentDate.getTime()).toBe(
+      before + DAY_MS,
+    );
+    expect(toastMessages().join('\n')).not.toMatch(/storage|did not happen/);
+    expect(world.store.getState().dayAdvanceInFlight).toBe(false);
   });
 });
 

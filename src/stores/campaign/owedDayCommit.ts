@@ -19,6 +19,7 @@ import {
 } from '@/lib/campaign/processors/marketProcessors';
 import { isStarMapLoaded } from '@/lib/starmap/starMap';
 import { buildStarmapTravelPreview } from '@/lib/starmap/starmapTravelPreview';
+import { isStorageFull } from '@/stores/utils/clientSafeStorage';
 import { ICampaign } from '@/types/campaign/Campaign';
 
 import type {
@@ -30,6 +31,7 @@ import type {
 import {
   commitDay,
   installDays,
+  MAKE_ROOM,
   type DayNotSavedReporter,
 } from './campaignDayCommit';
 import {
@@ -56,7 +58,9 @@ export const toastHostAdvancedNotSaved: DayNotSavedReporter = (
   toast({
     message: restoreFailure
       ? `The day advance was not saved here (${reason}), and restoring the campaign failed (${restoreFailure}), but the host has advanced the day. Reload the campaign before you go on.`
-      : `The day advance was not saved here (${reason}), but the host has advanced the day. Advance the day again to finish it.`,
+      : isStorageFull(reason)
+        ? `The host has advanced the day, but this browser's storage is full, so its costs, healing and repairs are still to be done here. Nothing was lost. ${MAKE_ROOM} Then advance the day again to finish it.`
+        : `The day advance was not saved here (${reason}), but the host has advanced the day. Advance the day again to finish it.`,
     variant: 'error',
     duration: 7000,
   });
