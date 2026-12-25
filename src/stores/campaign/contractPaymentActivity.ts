@@ -1,15 +1,14 @@
 import type { IDayEvent } from '@/lib/campaign/dayPipeline';
 import type { ICampaign } from '@/types/campaign/Campaign';
 
-import { campaignDaysBetween } from '@/lib/campaign/campaignCalendar';
 import { formatCBills } from '@/types/campaign/Money';
 
 import type { CampaignStore } from './useCampaignStore.types';
 
 interface IContractPaymentActivityOptions {
-  readonly campaignDay?: number;
-  readonly dayId?: string;
-  readonly timestamp?: string;
+  readonly campaignDay: number;
+  readonly dayId: string;
+  readonly timestamp: string;
   /** The entry a payment event follows from, where the caller logs it. */
   readonly causeOf?: (event: IDayEvent) => string | undefined;
 }
@@ -31,12 +30,8 @@ export function appendContractPaymentActivityEntries(
   append: CampaignStore['appendActivityLogEntry'],
   campaign: ICampaign,
   events: readonly IDayEvent[],
-  options: IContractPaymentActivityOptions = {},
+  { campaignDay, dayId, timestamp, causeOf }: IContractPaymentActivityOptions,
 ): void {
-  const campaignDay = options.campaignDay ?? campaignDayFor(campaign);
-  const dayId =
-    options.dayId ?? campaign.currentDate.toISOString().slice(0, 10);
-  const timestamp = options.timestamp ?? new Date().toISOString();
   const emittedContractIds = new Set<string>();
 
   for (const event of events) {
@@ -78,7 +73,7 @@ export function appendContractPaymentActivityEntries(
     const contractName =
       typeof data.contractName === 'string' ? data.contractName : contractId;
 
-    const causedBy = options.causeOf?.(event);
+    const causedBy = causeOf?.(event);
     append({
       id: contractPayoutEntryId(campaign.id, contractId, dayId),
       ...(causedBy && { causedBy }),
@@ -94,9 +89,4 @@ export function appendContractPaymentActivityEntries(
       },
     });
   }
-}
-
-function campaignDayFor(campaign: ICampaign): number {
-  const startDate = campaign.campaignStartDate ?? campaign.currentDate;
-  return campaignDaysBetween(startDate, campaign.currentDate);
 }
