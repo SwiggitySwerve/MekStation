@@ -451,6 +451,7 @@ function NetworkedBattle({
   const recorded = useHexMapStateFromEvents(
     known ? NO_EVENTS : mirrorEvents,
     Infinity,
+    mirrorSession?.currentState,
   );
   const hexMapState = known ?? recorded;
   const commandResults = useMemo(

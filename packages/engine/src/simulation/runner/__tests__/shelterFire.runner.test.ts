@@ -12,8 +12,10 @@ import {
   GameStatus,
   type IGameEvent,
   type IGameState,
+  type IHexAttackDeclaredPayload,
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { isStrikeId } from '@/utils/gameplay/buildingStrikeOrder';
 import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 
 import { BotPlayer } from '../../ai/BotPlayer';
@@ -21,7 +23,7 @@ import { SideKeyedAIPlayer } from '../../ai/SideKeyedAIPlayer';
 import { DEFAULT_BEHAVIOR } from '../../ai/types';
 import { SeededRandom } from '../../core/SeededRandom';
 import { InvariantRunner } from '../../invariants/InvariantRunner';
-import { runAttackPhase } from '../phases';
+import { runAttackPhase, runPhysicalAttackPhase } from '../phases';
 import { runnerConstruction } from '../SimulationRunner.nativeUnits';
 
 /** Every die is a 5. */
@@ -36,6 +38,7 @@ function fire(
   player: (bot: BotPlayer) => IAIPlayer,
   facing: Facing,
   prone = false,
+  { range = 3, cf = 40, inTheOpen = false } = {},
 ) {
   const build = (id: string, side: GameSide, file: string, r: number) =>
     runnerConstruction({
@@ -54,7 +57,7 @@ function fire(
     'opponent-1',
     GameSide.Opponent,
     'infantry/foot-platoon-rifle',
-    -3,
+    -range,
   );
   const state: IGameState = {
     gameId: 'shelter',
@@ -65,20 +68,29 @@ function fire(
     units: {
       'player-1': { ...atlas.state, facing, secondaryFacing: facing, prone },
       'opponent-1': platoon.state,
+      ...(inTheOpen && {
+        'opponent-2': {
+          ...platoon.state,
+          id: 'opponent-2',
+          // Behind the 'Mech, where its guns do not reach.
+          position: { q: 0, r: 1 },
+        },
+      }),
     },
     turnEvents: [],
   };
   const open = createMinimalGrid(5);
   const hexes = new Map(open.hexes);
-  hexes.set('0,-3', {
-    ...hexes.get('0,-3')!,
+  const depot = `0,${-range}`;
+  hexes.set(depot, {
+    ...hexes.get(depot)!,
     terrain: terrainStringFromFeatures([
-      { type: TerrainType.Building, level: 1, constructionFactor: 40 },
+      { type: TerrainType.Building, level: 1, constructionFactor: cf },
     ]),
   });
   const events: IGameEvent[] = [];
   const random = new Fives(1);
-  const after = runAttackPhase({
+  const context = {
     botPlayer: player(new BotPlayer(random, DEFAULT_BEHAVIOR)),
     invariantRunner: new InvariantRunner(),
     violations: [],
@@ -89,14 +101,15 @@ function fire(
     weaponsByUnit: new Map([
       ['player-1', atlas.weapons],
       ['opponent-1', platoon.weapons],
+      ['opponent-2', platoon.weapons],
     ]),
-    state,
-  });
+  };
+  const after = runAttackPhase({ ...context, state });
   const shots = events.filter(
     ({ type, actorId }) =>
       type === GameEventType.HexAttackDeclared && actorId === 'player-1',
   );
-  return { after, events, shots };
+  return { after, context, events, shots };
 }
 
 it.each([
@@ -119,6 +132,41 @@ it.each([
   const { combatState } = after.units['opponent-1'];
   if (combatState?.kind !== 'platoon') throw new Error('No platoon');
   expect(combatState.state.survivingTroopers).toBeLessThan(28);
+});
+
+it('kicks a building next door, once', () => {
+  const { after, context, events } = fire((bot) => bot, Facing.North, false, {
+    range: 1,
+    cf: 90,
+  });
+  runPhysicalAttackPhase({ ...context, state: after });
+  const blows = events.filter(
+    ({ type, payload }) =>
+      type === GameEventType.HexAttackResolved &&
+      isStrikeId((payload as { weaponId: string }).weaponId),
+  );
+  expect(blows.map(({ payload }) => payload)).toEqual([
+    expect.objectContaining({ attackerId: 'player-1', targetKind: 'building' }),
+  ]);
+  expect(
+    events.filter(
+      ({ type, actorId }) =>
+        type === GameEventType.PhysicalAttackDeclared && actorId === 'player-1',
+    ),
+  ).toEqual([]);
+});
+
+it('strikes no building with an enemy next door in the open', () => {
+  const { shots } = fire((bot) => bot, Facing.North, false, {
+    range: 1,
+    cf: 90,
+    inTheOpen: true,
+  });
+  const ids = shots.flatMap(
+    ({ payload }) => (payload as IHexAttackDeclaredPayload).weaponAttacks,
+  );
+  expect(ids.length).toBeGreaterThan(0);
+  expect(ids.filter(({ weaponId }) => isStrikeId(weaponId))).toEqual([]);
 });
 
 it('fires the guns of one arm while the BattleMech lies prone', () => {
