@@ -212,8 +212,12 @@ it('accepts equivalent armor maps regardless of JSON object order', () => {
   });
 });
 
+/** One build of the examples, shared by the two tests that read them. */
+let built: ReturnType<typeof generatePortableUnitExamples> | undefined;
+const builtExamples = () => (built ??= generatePortableUnitExamples());
+
 it('keeps the catalog era when the editor has not changed the publication year', async () => {
-  const examples = await generatePortableUnitExamples();
+  const examples = await builtExamples();
   const families = ['vehicles', 'aerospace'] as const;
   const source = families.map((family) =>
     UnitContract.parse(
@@ -235,7 +239,7 @@ it('keeps the catalog era when the editor has not changed the publication year',
 });
 
 it('builds all seven catalog-derived examples deterministically, with portable round trips', async () => {
-  const examples = await generatePortableUnitExamples();
+  const examples = await builtExamples();
   expect(await generatePortableUnitExamples()).toEqual(examples);
   expect(Object.keys(examples).sort()).toEqual([...UNIT_FAMILIES].sort());
   for (const family of UNIT_FAMILIES) {

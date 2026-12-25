@@ -83,6 +83,41 @@ export function dayOf(iso: string): string {
   return iso.slice(0, 10);
 }
 
+/** Orders whose saved title puts the person elsewhere, as "What · Who". */
+const ORDER_TITLES: readonly (readonly [RegExp, string])[] = [
+  [/^Rest for (?:one day|\d+ days)$/, 'Rest'],
+  [/^(Clinic care|Simulator practice) for (.+)$/, '$1 · $2'],
+  [/^(.+) · \d+ days of practice for (.+)$/, 'Practice for $2 · $1'],
+  [/^(Train) (.+) in (.+)$/, '$1 $3 · $2'],
+];
+
+/** A receipt's title and its length, which the title does not repeat. */
+export function orderHeading(description: string): {
+  readonly title: string;
+  readonly days: string;
+} {
+  const [, title = description, days = ''] =
+    /^(.+) · (\d+ days?)$/.exec(description) ?? [];
+  const known = ORDER_TITLES.find(([words]) => words.test(title));
+  return { title: known ? title.replace(...known) : title, days };
+}
+
+/** A receipt's notes, one for each thing that happened, with its day. */
+export function orderResults(
+  notes: readonly string[],
+): readonly { readonly day?: string; readonly text: string }[] {
+  return notes.flatMap((note) => {
+    const [, day, said = note] =
+      /^(\d{4}-\d{2}-\d{2}): ([\s\S]*)$/.exec(note) ?? [];
+    // One maintenance check can say several things in one note.
+    return said
+      .split(
+        /(?<=\.) (?=(?:Maintenance (?:raised|lowered) the quality of|A bad maintenance check damaged) )/,
+      )
+      .map((text) => ({ day, text }));
+  });
+}
+
 /** The confirm button names what the player gives up: money, time or both. */
 export function recoveryActionLabel(quote: ISoloRecoveryQuote): string {
   if (quote.training) {

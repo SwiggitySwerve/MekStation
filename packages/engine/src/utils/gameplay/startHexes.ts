@@ -7,6 +7,8 @@
  * it), buildings and rocks with no way down are MekStation's own, since here
  * nobody chose the hex.
  *
+ * A force too wide for its row stands in ranks instead (`ranks`).
+ *
  * The hex is worked out once, when the battle is created, and recorded on the
  * unit. A battle recorded before this has none and keeps its start hexes.
  */
@@ -15,6 +17,7 @@ import type {
   IGameUnit,
   IHexCoordinate,
   IHexGrid,
+  IUnitGameState,
   MovementTravelMode,
 } from '@/types/gameplay';
 
@@ -25,7 +28,8 @@ import { itemAt } from '@/utils/indexed';
 import type { IMovementCostContext } from './movement/costContext';
 
 import { isFreeForAll, battleSides } from './battleSides';
-import { readBattleDeployment } from './deployPlacement';
+import { type IDeployPlacement, readBattleDeployment } from './deployPlacement';
+import { PLAYER_DEPLOY_ROW } from './deployRows';
 import { nearestHex } from './freeForAllPlacement';
 import { createInitialUnitState } from './gameState/initialization';
 import { getHex } from './hexGrid';
@@ -40,7 +44,7 @@ import { terrainFeaturesFromTag } from './movement/terrainFeatureQueries';
 import { isWaterDepthCostExemptMotive } from './movement/terrainRules';
 import { vehicleTerrainFacts } from './movement/vehicleTerrain';
 import { createGridFromHexTerrain } from './sessionTerrain';
-import { groundedDropShipFootprint } from './unitFootprint';
+import { groundedDropShipFootprint, isDropShipUnit } from './unitFootprint';
 
 interface IStarter {
   readonly movementType: MovementTravelMode;
@@ -123,11 +127,98 @@ function canLandOn(grid: IHexGrid, center: IHexCoordinate): boolean {
   );
 }
 
+/** The hexes a unit covers when it starts in one, and whether it may. */
+export function startNeeds(
+  grid: IHexGrid,
+  unit: IGameUnit,
+  state: IUnitGameState,
+) {
+  const starter = starterOf(unit);
+  const ship = isGroundedDropShipOccupant(state);
+  return {
+    ship,
+    cells: (hex: IHexCoordinate) =>
+      ship ? groundedDropShipFootprint(hex) : [hex],
+    // A unit in the air or carried by another stands on no hex.
+    allows: (hex: IHexCoordinate) =>
+      !isMovementOccupant(state) ||
+      (ship ? canLandOn(grid, hex) : canStartIn(grid, hex, starter)),
+  };
+}
+
+/**
+ * A force that does not fit on its row from the usual first hex. Placed one by
+ * one, the rest would follow the map's edge round the corner to the enemy. It
+ * stands in ranks instead, each filled from its middle: on its row, then behind
+ * it, and in front only when the board ends. Returns the hexes by the unit's
+ * index in `placements`, for the units that move.
+ */
+export function rankHexes(
+  placements: readonly IDeployPlacement[],
+  mapRadius: number,
+  deployRow = PLAYER_DEPLOY_ROW,
+): ReadonlyMap<number, IHexCoordinate> {
+  const board = hexesInRange({ q: 0, r: 0 }, mapRadius);
+  // The usual row, or the edge of a board that ends before it.
+  const row = Math.min(deployRow, mapRadius);
+  const starts = new Map<number, IHexCoordinate>();
+  for (const side of [1, -1]) {
+    const force = [...placements.keys()].filter(
+      (index) => itemAt(placements, index).position.r * side > 0,
+    );
+    const rows = force.map((index) => itemAt(placements, index).position.r);
+    if (new Set(rows).size <= 1) continue;
+    const depth = ({ r }: IHexCoordinate) => {
+      const behind = r * side - row;
+      return behind >= 0 ? behind : mapRadius - behind;
+    };
+    const fromMiddle = ({ q, r }: IHexCoordinate) => Math.abs(q + r / 2);
+    const places = board
+      .filter(({ r }) => r * side > 0)
+      .toSorted((a, b) => depth(a) - depth(b) || fromMiddle(a) - fromMiddle(b));
+    force.forEach((index, at) => starts.set(index, itemAt(places, at)));
+  }
+  return starts;
+}
+
+/** The units, each with its hex in the ranks where its force needs them. */
+function ranks(
+  payload: IGameCreatedPayload,
+  units: readonly IGameUnit[],
+): readonly IGameUnit[] {
+  if (isFreeForAll(battleSides(units)) || units.some(isDropShipUnit))
+    return units;
+  const { placements, campaignDeployment } = readBattleDeployment({
+    ...payload,
+    units,
+  });
+  if (!campaignDeployment) return units;
+  // A unit that arrives later needs no place yet.
+  const present = [...units.keys()].filter(
+    (index) => !itemAt(units, index).arrivesOnTurn,
+  );
+  const hexes = rankHexes(
+    present.map((index) => itemAt(placements, index)),
+    payload.config.mapRadius,
+    payload.config.deployRow,
+  );
+  const starts = new Map(
+    [...hexes].map(([at, hex]) => [itemAt(present, at), hex]),
+  );
+  return units.map((unit, index) => {
+    const startHex = starts.get(index);
+    return startHex ? { ...unit, startHex } : unit;
+  });
+}
+
 /** The opening's units, each with the hex it starts in where that had to move. */
 export function withStartHexes(
   payload: IGameCreatedPayload,
 ): readonly IGameUnit[] {
-  const units = payload.units.map(({ startHex: _, ...unit }) => unit);
+  const units = ranks(
+    payload,
+    payload.units.map(({ startHex: _, ...unit }) => unit),
+  );
   if (!payload.hexTerrain?.length) return units;
 
   const { mapRadius } = payload.config;
@@ -136,18 +227,7 @@ export function withStartHexes(
   const facts = units.map((unit, index) => {
     const { position, facing } = itemAt(placements, index);
     const state = createInitialUnitState(unit, position, facing);
-    const starter = starterOf(unit);
-    const ship = isGroundedDropShipOccupant(state);
-    return {
-      position,
-      ship,
-      cells: (hex: IHexCoordinate) =>
-        ship ? groundedDropShipFootprint(hex) : [hex],
-      // A unit in the air or carried by another stands on no hex.
-      allows: (hex: IHexCoordinate) =>
-        !isMovementOccupant(state) ||
-        (ship ? canLandOn(grid, hex) : canStartIn(grid, hex, starter)),
-    };
+    return { position, ...startNeeds(grid, unit, state) };
   });
   const misplaced = [...facts.keys()].filter((index) => {
     const { position, allows } = itemAt(facts, index);

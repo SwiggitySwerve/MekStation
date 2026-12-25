@@ -9,7 +9,10 @@ import type {
   IGameUnit,
   IUnitGameState,
 } from '@/types/gameplay';
-import type { IUnitArrivedPayload } from '@/types/gameplay/GameSessionStatusEvents';
+import type {
+  IArrivalHexChosenPayload,
+  IUnitArrivedPayload,
+} from '@/types/gameplay/GameSessionStatusEvents';
 
 /** Splits the opening's units into those on the board and those still coming. */
 export function holdReinforcements(
@@ -34,6 +37,27 @@ export function holdReinforcements(
   };
 }
 
+/** A unit of the battle, on the board or still on its way. */
+export const battleUnit = (
+  { units, reinforcements }: Pick<IGameState, 'units' | 'reinforcements'>,
+  unitId: string,
+): IUnitGameState | undefined =>
+  units[unitId] ?? reinforcements?.[unitId]?.unit;
+
+/** Every unit of the battle, on the board or still on its way. */
+export function unitsAndReinforcements({
+  units,
+  reinforcements,
+}: Pick<IGameState, 'units' | 'reinforcements'>): IGameState['units'] {
+  if (!reinforcements) return units;
+  return {
+    ...units,
+    ...Object.fromEntries(
+      Object.entries(reinforcements).map(([id, { unit }]) => [id, unit]),
+    ),
+  };
+}
+
 /**
  * Whether a side still has units coming. It is not beaten until they have
  * fought: MegaMek counts undeployed units as alive (`Game.java:777-789`).
@@ -45,6 +69,23 @@ export function hasReinforcementsComing(
   return Object.values(state.reinforcements ?? {}).some(
     ({ unit }) => `${unit.side}` === side,
   );
+}
+
+/** Keeps the hex with the unit until it arrives; null forgets it. */
+export function applyArrivalHexChosen(
+  state: IGameState,
+  { unitId, hex }: IArrivalHexChosenPayload,
+): IGameState {
+  const held = state.reinforcements?.[unitId];
+  if (!held) return state;
+  const { hex: _former, ...rest } = held;
+  return {
+    ...state,
+    reinforcements: {
+      ...state.reinforcements,
+      [unitId]: hex ? { ...rest, hex } : rest,
+    },
+  };
 }
 
 /** Puts an arriving unit on the board as it was held. */

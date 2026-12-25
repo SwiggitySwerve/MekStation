@@ -19,6 +19,7 @@ import {
   resolveExplosionDamage,
 } from './ammoTracking';
 import { crewRoster } from './crewSeats';
+import { lostThisPhase } from './criticalHitResolution/phaseLosses';
 import {
   explosionPhaseDamageField,
   PILOT_DEATH_WOUND_THRESHOLD,
@@ -112,6 +113,12 @@ function appendExplosionDamageCascade<Log extends ICombatLog>(
     totalDamage,
     d6Roller,
     optionalRules: session.config.optionalRules,
+    lostThisPhase: lostThisPhase(
+      session.events,
+      unitId,
+      session.currentState.turn,
+      phase,
+    ),
   });
   const preDestroyedSet = new Set<CombatLocation>(
     unit.destroyedLocations as readonly CombatLocation[],
@@ -281,6 +288,7 @@ function appendExplosionPilotDamage<Log extends ICombatLog>(
       consciousnessPassed,
       {
         knockedOutRoles: consciousnessCheck.knockedOutRoles,
+        pilotExtraHits: consciousnessCheck.pilotExtraHits,
         edgeReroll: consciousnessCheck.edgeReroll,
         edgeSuperseded: consciousnessCheck.edgeSuperseded,
         edgeTrigger: consciousnessCheck.edgeTrigger,

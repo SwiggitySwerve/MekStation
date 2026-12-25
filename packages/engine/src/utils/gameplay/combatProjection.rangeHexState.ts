@@ -11,6 +11,7 @@ import type {
 } from '@/types/gameplay';
 
 import { flightAttackBlockedReason } from './aerospace/flightAttack';
+import { spheroidGunBlockedReason } from './aerospace/spheroidGuns';
 import { indirectTrajectoryBlockedReason } from './attackLegality';
 import { isSecondaryTarget } from './attackTargets';
 import { chainWhipTargetBlockedReason } from './chainWhipHold';
@@ -202,6 +203,7 @@ export function createWeaponRuleBlocker({
   return (weapon) =>
     unavailable ??
     volleyFireBlockedReason(attackerUnit, weapon, proneFire) ??
+    spheroidGunBlockedReason(attackerUnit, projectedTargetUnit, weapon) ??
     hullDownLegWeaponBlockedReason(attackerUnit?.hullDown, weapon) ??
     hullDownVehicleFrontWeaponBlockedReason(
       attackerUnit?.hullDown,
@@ -249,6 +251,7 @@ export function deriveWeaponEnvironmentInvalidState({
   if (unavailable) return { reason: 'InvalidTarget', details: unavailable };
   return (
     waterAttackInvalidState({
+      attackerUnit,
       grid,
       attackerPosition,
       targetPosition,
@@ -258,6 +261,9 @@ export function deriveWeaponEnvironmentInvalidState({
     }) ??
     firstBlocked(weapons, (weapon) =>
       volleyFireBlockedReason(attackerUnit, weapon, proneFire),
+    ) ??
+    firstBlocked(weapons, (weapon) =>
+      spheroidGunBlockedReason(attackerUnit, projectedTargetUnit, weapon),
     ) ??
     firstBlocked(weapons, (weapon) =>
       hullDownLegWeaponBlockedReason(attackerUnit?.hullDown, weapon),
@@ -285,6 +291,7 @@ function waterAttackInvalidState({
   attackerPosition,
   targetPosition,
   targetContacts,
+  attackerUnit,
   target,
   weapons,
 }: {
@@ -292,6 +299,7 @@ function waterAttackInvalidState({
   readonly attackerPosition: IHexCoordinate;
   readonly targetPosition: IHexCoordinate;
   readonly targetContacts: readonly TargetContact[];
+  readonly attackerUnit?: IUnitGameState;
   readonly target?: IUnitGameState;
   readonly weapons: readonly IWeaponStatus[];
 }): IAttackInvalidState | undefined {
@@ -300,6 +308,7 @@ function waterAttackInvalidState({
         grid,
         attackerPosition,
         targetPosition,
+        attacker: attackerUnit,
         target,
         weapons,
       })
@@ -320,6 +329,7 @@ function firstBlocked(
 
 export function deriveAvailableWeaponState({
   distance,
+  attackerUnit,
   target,
   grid,
   attackerPosition,
@@ -331,6 +341,7 @@ export function deriveAvailableWeaponState({
   readonly distance?: number;
   /** What the building around the target takes of each hit. */
   readonly shelter?: number;
+  readonly attackerUnit?: IUnitGameState;
   readonly target?: IUnitGameState;
   readonly grid: IHexGrid;
   readonly attackerPosition: IHexCoordinate;
@@ -346,6 +357,7 @@ export function deriveAvailableWeaponState({
         grid,
         attackerPosition,
         targetPosition,
+        attacker: attackerUnit,
         target,
         weapon,
       }) && !weaponRuleBlockedReason(weapon),

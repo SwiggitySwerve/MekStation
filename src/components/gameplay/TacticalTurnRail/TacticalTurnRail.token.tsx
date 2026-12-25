@@ -117,7 +117,8 @@ export function RailToken({
     label.suffix && shortName !== unit.name
       ? `${shortName}, ${unit.name}`
       : unit.name;
-  const accessibleName = `${identity} — ${statusLabel}`;
+  const player = unit.playedBy ? ', played by the computer' : '';
+  const accessibleName = `${identity}${player} — ${statusLabel}`;
   const strike = unit.status === 'destroyed' ? 'line-through' : '';
 
   return (
@@ -182,6 +183,11 @@ export function RailToken({
           </span>
         )}
       </span>
+      {unit.playedBy && (
+        <span className="flex-shrink-0" aria-hidden="true">
+          (AI)
+        </span>
+      )}
       {unit.prone && owesTurn && (
         <span
           className="flex-shrink-0 opacity-90"

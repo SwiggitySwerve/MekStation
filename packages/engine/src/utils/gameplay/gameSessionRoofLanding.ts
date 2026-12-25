@@ -10,7 +10,6 @@ import {
   type IGameSession,
   type IHexCoordinate,
   type IHexGrid,
-  PSRTrigger,
 } from '@/types/gameplay';
 import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
 
@@ -28,10 +27,8 @@ import { appendEvent } from './gameSessionEvents';
 import { stopWhereMet } from './gameSessionMoveStop';
 import { coordToKey } from './hexMath';
 import { effectiveSessionGrid } from './sessionTerrain';
-import { appendUnitFall, type IUnitFall, pilotingTargetFor } from './unitFall';
-
-/** Damage of a collapse that makes the pilot's own roll 1 harder (`:462`). */
-const HEAVY_COLLAPSE = 20;
+import { collapseFall } from './structureFall';
+import { appendUnitFall, type IUnitFall } from './unitFall';
 
 /** The unit on the roof, and the board before the roof broke. */
 interface IUnderUnit {
@@ -99,32 +96,16 @@ export function fallWithRoof(
 ): IUnitFall {
   const unit = session.currentState.units[unitId]!;
   const entry = session.units.find(({ id }) => id === unitId);
-  const grid = effectiveSessionGrid(session, under.grid) ?? under.grid;
-  const reason = 'Building collapse';
-  const reasonCode = PSRTrigger.BuildingCollapse;
-  return {
-    unitId,
-    pilotingTarget: pilotingTargetFor(
-      unit,
-      unit.piloting ?? entry?.piloting ?? 5,
-      {
-        entityId: unitId,
-        reason,
-        reasonCode,
-        additionalModifier:
-          Math.ceil(constructionFactor / 10) >= HEAVY_COLLAPSE ? 1 : 0,
-        triggerSource: reasonCode,
-      },
-      session.config.optionalRules,
-      // The ground without the building, which is gone by now (`:461`).
-      { grid, hex },
-    ),
+  return collapseFall({
+    unit,
+    piloting: unit.piloting ?? entry?.piloting ?? 5,
+    optionalRules: session.config.optionalRules,
+    damage: Math.ceil(constructionFactor / 10),
     drop: { height: floors },
+    hex,
     d6Roller,
-    grid,
-    reason,
-    reasonCode,
-  };
+    grid: effectiveSessionGrid(session, under.grid) ?? under.grid,
+  });
 }
 
 export function landOnWeakRoof(

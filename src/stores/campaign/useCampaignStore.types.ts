@@ -153,8 +153,15 @@ export interface CampaignActions {
   saveCampaign: (
     options?: ICampaignSaveOptions,
   ) => MaybePromise<CampaignCommitResult>;
-  advanceDay: () => MaybePromise<DayReport | null>;
-  advanceDays: (count: number) => MaybePromise<DayReport[] | null>;
+  /**
+   * Days need the pilots' records. When these cannot be loaded nothing changes,
+   * unless the player chose `withoutPilotRecords` (useDayWarningGate asks).
+   */
+  advanceDay: (withoutPilotRecords?: boolean) => MaybePromise<DayReport | null>;
+  advanceDays: (
+    count: number,
+    withoutPilotRecords?: boolean,
+  ) => MaybePromise<DayReport[] | null>;
   /**
    * Play the time jump a game master accepted, as one commit of ordinary
    * days. Null once it stands, else why it was refused.
@@ -163,7 +170,10 @@ export interface CampaignActions {
     effect: IGmTimeCascadeProjectedEffect,
   ) => MaybePromise<string | null>;
   getCampaign: () => ICampaign | null;
-  updateCampaign: (updates: Partial<ICampaign>) => MaybePromise<void>;
+  /** A co-op campaign saves at once; a refused save is rolled back. */
+  updateCampaign: (
+    updates: Partial<ICampaign>,
+  ) => MaybePromise<CampaignCommitResult | void>;
   /**
    * Commit a roster change with the campaign changes that belong to it,
    * rolling back a refused save. `change` gives no roster to refuse.
@@ -212,7 +222,10 @@ export interface CampaignActions {
    * Advance Day does, and saves the whole journey once. Returns `false` on
    * blocked/no-op/invalid previews and when the journey was not saved.
    */
-  travelToSystem: (systemId: string) => MaybePromise<boolean>;
+  travelToSystem: (
+    systemId: string,
+    withoutPilotRecords?: boolean,
+  ) => MaybePromise<boolean>;
 }
 
 export type CampaignStore = CampaignState & CampaignActions;

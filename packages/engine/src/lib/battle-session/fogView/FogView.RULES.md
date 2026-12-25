@@ -17,6 +17,8 @@ Everything is an allow-list. A new field of a unit, of the state or of an
 event does not compile until somebody decides who may know it, and unknown
 data is left out at run time. The last step drops every value and key that is
 the id of a unit the audience has never had a contact for.
+A list of which the audience may see nothing is left out: an empty one would
+tell that the other side has entries.
 
 ## Rules
 
@@ -45,19 +47,31 @@ the id of a unit the audience has never had a contact for.
   who fired it unless that unit is in sight.
 - Work on demolition charges is a secret of its side. Where they go off is told
   to everyone, without who set them off unless that unit is in sight.
-- Watchers are told what both sides found out.
+- Watchers are told what every side but the unit's own found out, and a place
+  only if all of them hold the same one.
+- In a battle of several sides each side sees for itself. A player holds one
+  side, or they would see for two. A side that is out keeps its own view until
+  the battle ends.
+- Of the initiative everybody reads each side's last roll. Modifiers, and the
+  ties that give them away, are for the side itself.
 - Dice (`rolls`) are told to nobody: the first event of a command carries the
   dice of all its events. The results are told with each event.
-- The game master has the full record. They may tell the other side where a
-  unit is and how much they know of it, also past `fogDetail`. That is an
+- The game master has the full record. They may tell the other side, or one of
+  several, where a unit is and how much they know of it, also past `fogDetail`. That is an
   event of the battle (`UnitRevealed`): the side that is told sees it at
   once, the owner and the watchers after the battle. What is told is kept like
   what was found, and a unit out of sight is marked as one last seen there.
+- A game master without a side may correct the battle, one who plays may not.
+  A correction of a unit is told to its owner and to whoever sees the unit
+  where the correction leaves it, with the new value only if they know that
+  much of the unit. A unit put out of sight is not said to have gone anywhere;
+  a rescue is seen by whoever saw the unit. Initiative and objectives are told
+  to everyone, as ever.
 - After the battle everything is shown to everyone.
 
 ## What stays visible
 
-The turn order is common knowledge, so both sides see that the other side
+The turn order is common knowledge, so every side sees that another one
 took a turn, also when the unit that acted is not in sight. From this a
 player can count the units that still act. Who holds an objective is common
 knowledge too, also when the unit that holds it is not in sight.

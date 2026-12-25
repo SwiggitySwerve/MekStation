@@ -40,6 +40,8 @@ import {
   TerrainPreset,
   VictoryConditionType,
 } from '@/types/encounter';
+import { extremeTemperature } from '@/types/gameplay/EnvironmentalConditions';
+import { CONVOY_INTERDICTION } from '@/utils/gameplay/convoy/convoy';
 import { campaignOptionalRules } from '@/utils/gameplay/quirkModifiers';
 
 /**
@@ -79,6 +81,14 @@ function deriveVictoryConditions(
   scenarioType: string,
   isAttacker?: boolean,
 ): readonly IVictoryCondition[] {
+  if (scenarioType === CONVOY_INTERDICTION)
+    // As in MekHQ, no turn limit: the convoy gets away or it does not.
+    return [
+      {
+        type: VictoryConditionType.Mission,
+        mission: { kind: 'convoy', attacker: 'opponent' },
+      },
+    ];
   const mission = MISSION_BY_SCENARIO[scenarioType];
   if (mission && isAttacker !== undefined)
     return [
@@ -176,9 +186,9 @@ const WEATHER: Readonly<
 };
 
 /**
- * The scenario's light, weather, wind, gravity and air, as the battle uses
- * them. Its temperatures are never extreme enough to matter. The old 'dense',
- * 'toxic' and 'tainted' pressures of offers made earlier do nothing in battle.
+ * The scenario's light, weather, wind, gravity, air and temperature, as the
+ * battle uses them. Offers made earlier drew temperatures that are never
+ * extreme, and their 'dense', 'toxic' and 'tainted' pressures do nothing.
  */
 export function battleConditionsOf({
   light,
@@ -187,6 +197,8 @@ export function battleConditionsOf({
   gravity = 1,
   atmosphere,
   taint,
+  taintKind,
+  temperature,
 }: IScenarioConditions): IEnvironmentalConditions {
   return battleConditions({
     ...(light && { light }),
@@ -197,6 +209,8 @@ export function battleConditionsOf({
       ATMOSPHERE_OPTIONS.find(({ value }) => value === atmosphere)?.value ??
       'standard',
     ...(taint && { taint }),
+    ...(taintKind && { taintKind }),
+    temperature: extremeTemperature(temperature),
   });
 }
 
@@ -308,18 +322,48 @@ export function formatScenarioType(scenarioType: string): string {
     .join(' ');
 }
 
+/**
+ * The map radius that gives each unit about nine hexes, the enemy at its
+ * largest included.
+ */
+const roomyRadius = (playerUnits: number): number =>
+  Math.ceil(Math.sqrt(7.5 * playerUnits) - 0.5);
+
+/** The map radius of a mission: the middle board size, or more when crowded. */
+export function missionMapRadius(playerUnits: number): number {
+  return Math.max(8, roomyRadius(playerUnits));
+}
+
+/** Whether a loaded board leaves so many units a side little room. */
+export const isCrowded = (radius: number, playerUnits: number): boolean =>
+  radius < roomyRadius(playerUnits);
+
+/** A shorter road leaves no time to stop a convoy. */
+const CONVOY_RADIUS = 12;
+
 /** The map and the goal of a contract battle. */
-export function battleSetup({
-  scenarioType,
-  isAttacker,
-  conditions,
-}: Pick<IContractBattle, 'scenarioType' | 'isAttacker' | 'conditions'>): Pick<
-  IEncounter,
-  'mapConfig' | 'victoryConditions'
-> {
+export function battleSetup(
+  {
+    scenarioType,
+    isAttacker,
+    conditions,
+  }: Pick<IContractBattle, 'scenarioType' | 'isAttacker' | 'conditions'>,
+  /** Units the players send, where the map is really built. */
+  playerUnits = 0,
+): Pick<IEncounter, 'mapConfig' | 'victoryConditions'> {
   return {
-    // Four to six units a side play on the middle board size.
-    mapConfig: { ...deriveMapConfiguration(conditions, 0), radius: 8 },
+    mapConfig: {
+      ...deriveMapConfiguration(conditions, 0),
+      radius: Math.max(
+        missionMapRadius(playerUnits),
+        scenarioType === CONVOY_INTERDICTION ? CONVOY_RADIUS : 0,
+      ),
+    },
     victoryConditions: deriveVictoryConditions(scenarioType, isAttacker),
   };
 }
+
+/** The last turn of a contract battle. */
+export const battleLastTurn = (battle: IContractBattle): number | undefined =>
+  battleSetup(battle).victoryConditions.find(({ turnLimit }) => turnLimit)
+    ?.turnLimit;

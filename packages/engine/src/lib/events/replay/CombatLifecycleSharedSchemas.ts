@@ -82,6 +82,7 @@ const terrainFeatureSchema = z
     buildingId: z.string().optional(),
     fuelTankElevation: finiteNumber.optional(),
     fuelTankId: z.string().optional(),
+    fuelTankMagnitude: finiteNumber.optional(),
     isOnFire: z.boolean().optional(),
     isFrozen: z.boolean().optional(),
     cliffTopExits: z.array(finiteInt).optional(),
@@ -118,6 +119,7 @@ export const environmentalConditionsSchema = z
     gravity: finiteNumber,
     atmosphere: z.enum(['standard', 'high', 'thin', 'trace', 'vacuum']),
     taint: z.enum(['tainted', 'toxic']).optional(),
+    taintKind: z.enum(['caustic', 'poison']).optional(),
     temperature: z.enum(['extreme_cold', 'normal', 'extreme_heat']),
   })
   .strict();
@@ -387,6 +389,7 @@ const aerospaceInitSchema = z
     fuelPoints: finiteNumber,
     fuelRate: z.union([z.literal(0), z.literal(0.5)]).optional(),
     bombCapacity: finiteNumber.optional(),
+    bayCapacity: finiteNumber.optional(),
     safeThrust: finiteNumber,
     maxThrust: finiteNumber,
     altitude: finiteNumber.optional(),
@@ -537,6 +540,7 @@ const infantryInitSchema = z
     beastMount: z.string().optional(),
     damageDivisor: finiteNumber.positive().optional(),
     sealedSuits: z.boolean().optional(),
+    // Only in older recordings; nothing reads it.
     temperatureProtection: z.enum(['heat', 'cold', 'both']).optional(),
     demolitionCharges: z.literal(true).optional(),
     hasPheromoneEffuser: z.boolean().optional(),

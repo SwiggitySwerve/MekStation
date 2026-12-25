@@ -79,7 +79,7 @@ it('lets one unit of each side act in turn, the lowest roll first', () => {
   );
   const total = (side: GameSide) => {
     const roll = sideRolls!.find((each) => each.side === side)!;
-    return roll.rolls[0]! + roll.modifier;
+    return roll.rolls[0]! + roll.modifier!;
   };
   expect(order!.map(total)).toEqual(order!.map(total).sort((a, b) => a - b));
   expect(winner).toBe(order!.at(-1));

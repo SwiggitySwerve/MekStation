@@ -14,6 +14,7 @@ import { createEventBase } from './base';
 type PilotHitEdgeOptions = Pick<
   IPilotHitPayload,
   | 'knockedOutRoles'
+  | 'pilotExtraHits'
   | 'edgeReroll'
   | 'edgeSuperseded'
   | 'edgeTrigger'
@@ -95,6 +96,9 @@ export function createPilotHitEvent(
     ...(eventInput.edge?.knockedOutRoles?.length
       ? { knockedOutRoles: eventInput.edge.knockedOutRoles }
       : {}),
+    ...(eventInput.edge?.pilotExtraHits && {
+      pilotExtraHits: eventInput.edge.pilotExtraHits,
+    }),
     ...(eventInput.edge?.edgeReroll !== undefined
       ? { edgeReroll: eventInput.edge.edgeReroll }
       : {}),

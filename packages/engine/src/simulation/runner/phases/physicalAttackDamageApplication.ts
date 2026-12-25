@@ -14,6 +14,7 @@ import {
   type CriticalHitEvent,
   type CriticalSlotManifest,
 } from '@/utils/gameplay/criticalHitResolution';
+import { lostThisPhase } from '@/utils/gameplay/criticalHitResolution/phaseLosses';
 import {
   phaseDamageField,
   phaseDamageOf,
@@ -106,6 +107,12 @@ function resolvePhysicalDamageResult(
             optionalRules: options.optionalRules,
             criticalHitModifier: options.criticalHitModifier,
             gyroType: options.unitBefore.gyroType,
+            lostThisPhase: lostThisPhase(
+              options.events,
+              options.unitId,
+              options.state.turn,
+              GamePhase.PhysicalAttack,
+            ),
           },
         },
     options.hitLocation,

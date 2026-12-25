@@ -13,6 +13,7 @@ import { UnitComparisonLink } from '@/pages-modules/units/UnitComparisonLink';
 import { UnitDetailFacts } from '@/pages-modules/units/UnitDetailFacts';
 import { IUnitDetails } from '@/types/pages';
 import { isLookUpOnlyFamily, isUnitFamily } from '@/types/unit/UnitIndex';
+import { loadJson, untilAnswered } from '@/utils/loadJson';
 import { composeUnitName, fullChassis } from '@/utils/unit/composeUnitName';
 
 // Loaded only for these families: it names the guns from the equipment catalog.
@@ -40,6 +41,8 @@ export default function CanonicalUnitDetailPage(): React.ReactElement {
   const [unit, setUnit] = useState<IUnitDetails | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  /** What the page says while the server gives no answer. */
+  const [noAnswer, setNoAnswer] = useState<string | null>(null);
 
   useEffect(() => {
     if (!id || typeof id !== 'string') return;
@@ -52,35 +55,48 @@ export default function CanonicalUnitDetailPage(): React.ReactElement {
     setLoading(true);
     setError(null);
     setUnit(null);
+    setNoAnswer(null);
+    const { signal } = controller;
 
     async function fetchUnit() {
       try {
-        const response = await fetch(
-          `/api/units?id=${encodeURIComponent(id as string)}${family === 'battlemechs' ? '' : `&family=${family}`}`,
-          { signal: controller.signal },
+        const { data } = await untilAnswered(
+          () =>
+            loadJson<{ data?: IUnitDetails }>(
+              'The unit could not be loaded',
+              `/api/units?id=${encodeURIComponent(id as string)}${family === 'battlemechs' ? '' : `&family=${family}`}`,
+              { signal },
+            ),
+          setNoAnswer,
+          signal,
         );
-        const data = (await response.json()) as {
-          success: boolean;
-          data?: IUnitDetails;
-          error?: string;
-        };
-
-        if (controller.signal.aborted) return;
-        if (data.success && data.data) {
-          setUnit(data.data);
-        } else {
-          setError(data.error || 'Unit not found');
-        }
-      } catch {
-        if (!controller.signal.aborted) setError('Failed to load unit');
+        if (signal.aborted) return;
+        if (data) setUnit(data);
+        else setError('Unit not found');
+      } catch (reason) {
+        if (!signal.aborted) setError((reason as Error).message);
       } finally {
-        if (!controller.signal.aborted) setLoading(false);
+        if (!signal.aborted) {
+          setNoAnswer(null);
+          setLoading(false);
+        }
       }
     }
 
     fetchUnit();
     return () => controller.abort();
   }, [id, family]);
+
+  if (noAnswer) {
+    return (
+      <PageError
+        title="Error Loading Unit"
+        message={noAnswer}
+        backLink={listHref}
+        backLabel="Back to Unit Database"
+      />
+    );
+  }
 
   if (loading) {
     return <LoadingState fullPage message="Loading unit data..." />;

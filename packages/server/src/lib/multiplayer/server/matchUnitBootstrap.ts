@@ -50,8 +50,12 @@ import {
   assertFamilyInCampaign,
 } from '@/types/unit/CombatUnitFamily';
 import { parseUnitReference } from '@/types/unit/UnitIndex';
-import { isFreeForAll } from '@/utils/gameplay/battleSides';
-import { facingMiddle } from '@/utils/gameplay/freeForAllPlacement';
+import { battleSides, isFreeForAll } from '@/utils/gameplay/battleSides';
+import { convoyDeployRow } from '@/utils/gameplay/convoy/convoy';
+import {
+  facingMiddle,
+  freeForAllPlacements,
+} from '@/utils/gameplay/freeForAllPlacement';
 import { hiddenDeployRow } from '@/utils/gameplay/hiddenDeployRow';
 import { validateBattleFlags } from '@/utils/gameplay/houseRules';
 import {
@@ -189,6 +193,7 @@ async function adaptBootstrapUnit(
           name: record.name,
           pilotRef: record.pilotId ?? gameUnit.pilotRef,
           ...record.skills,
+          ...(record.crewSkills && { crewSkills: record.crewSkills }),
           ...record.pilotAbilities,
           ...(record.pilotToughness && {
             pilotToughness: record.pilotToughness,
@@ -294,11 +299,17 @@ export async function buildMatchHostBootstrapFromMeta(
     .filter((entry) => entry.gameUnit.side !== GameSide.Player)
     .map((entry) => entry.adapted);
 
-  const { mapRadius, terrain, board } = meta.config;
-  const grid = createEncounterGrid({ radius: mapRadius, terrain, board });
+  const { mapRadius, terrain, board, mission } = meta.config;
+  const grid = createEncounterGrid({
+    radius: mapRadius,
+    terrain,
+    board,
+    mission,
+  });
+  const sides = adapted.map(({ gameUnit }) => gameUnit);
   const deployRow = meta.config.fogOfWar
-    ? hiddenDeployRow(meta.config.mapRadius)
-    : undefined;
+    ? hiddenDeployRow(mapRadius, battleSides(sides).length)
+    : convoyDeployRow(mission, mapRadius);
   // The simulation seed above is public and the same in every match, so the
   // fields take a private one, like the dice. They are drawn once: recovery
   // reads them from the stored opening.
@@ -308,13 +319,16 @@ export async function buildMatchHostBootstrapFromMeta(
         options.diceSeed ?? randomInt(2 ** 32),
         minefieldSettingSchema.parse(meta.config.minefields),
         deployRow,
-        freeForAll ? adapted.map((entry) => entry.adapted.position) : undefined,
+        freeForAll
+          ? freeForAllPlacements(sides, mapRadius, undefined, deployRow).map(
+              ({ position }) => position,
+            )
+          : undefined,
       )
     : undefined;
 
   // Each condition the match carries is its own token; a battle has them all.
-  const { crippleThreshold, forceRetreat, customObjective, mission } =
-    meta.config;
+  const { crippleThreshold, forceRetreat, customObjective } = meta.config;
   const victoryConditions = [
     ...(crippleThreshold !== undefined
       ? [crippleVictoryToken(crippleThreshold)]

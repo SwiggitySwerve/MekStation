@@ -36,123 +36,68 @@ describe('CONTRACT_TYPE_DEFINITIONS', () => {
     expect(garrisonDef.name).toBe('Garrison Duty');
     expect(garrisonDef.group).toBe('garrison');
     expect(garrisonDef.durationMonths).toBe(18);
-    expect(garrisonDef.opsTempo.min).toBe(1.0);
-    expect(garrisonDef.opsTempo.max).toBe(1.0);
   });
 
-  it('should define cadre duty with 0.8 ops tempo', () => {
+  it('should define cadre duty with its length', () => {
     const cadreDef = CONTRACT_TYPE_DEFINITIONS[AtBContractType.CADRE_DUTY];
-    expect(cadreDef.opsTempo.min).toBe(0.8);
-    expect(cadreDef.opsTempo.max).toBe(0.8);
     expect(cadreDef.durationMonths).toBe(12);
   });
 
-  it('should define security duty with 1.2 ops tempo', () => {
+  it('should define security duty with its length', () => {
     const securityDef =
       CONTRACT_TYPE_DEFINITIONS[AtBContractType.SECURITY_DUTY];
-    expect(securityDef.opsTempo.min).toBe(1.2);
-    expect(securityDef.opsTempo.max).toBe(1.2);
     expect(securityDef.durationMonths).toBe(6);
   });
 
-  it('should define retainer with 1.3 ops tempo', () => {
+  it('should define retainer with its length', () => {
     const retainerDef = CONTRACT_TYPE_DEFINITIONS[AtBContractType.RETAINER];
-    expect(retainerDef.opsTempo.min).toBe(1.3);
-    expect(retainerDef.opsTempo.max).toBe(1.3);
     expect(retainerDef.durationMonths).toBe(12);
   });
 
-  it('should define diversionary raid with 1.8 ops tempo', () => {
-    const def = CONTRACT_TYPE_DEFINITIONS[AtBContractType.DIVERSIONARY_RAID];
-    expect(def.opsTempo.min).toBe(1.8);
-    expect(def.opsTempo.max).toBe(1.8);
-  });
-
-  it('should define objective raid with 1.6 ops tempo', () => {
-    const def = CONTRACT_TYPE_DEFINITIONS[AtBContractType.OBJECTIVE_RAID];
-    expect(def.opsTempo.min).toBe(1.6);
-    expect(def.opsTempo.max).toBe(1.6);
-  });
-
-  it('should define assassination with 1.9 ops tempo', () => {
-    const def = CONTRACT_TYPE_DEFINITIONS[AtBContractType.ASSASSINATION];
-    expect(def.opsTempo.min).toBe(1.9);
-    expect(def.opsTempo.max).toBe(1.9);
-  });
-
-  it('should define guerrilla warfare with 2.1 ops tempo and 24 months', () => {
+  it('should define guerrilla warfare with 24 months', () => {
     const def = CONTRACT_TYPE_DEFINITIONS[AtBContractType.GUERRILLA_WARFARE];
     expect(def.group).toBe('guerrilla');
-    expect(def.opsTempo.min).toBe(2.1);
-    expect(def.opsTempo.max).toBe(2.1);
     expect(def.durationMonths).toBe(24);
   });
 
-  it('should define espionage with 2.4 ops tempo', () => {
+  it('should define espionage with its length', () => {
     const def = CONTRACT_TYPE_DEFINITIONS[AtBContractType.ESPIONAGE];
-    expect(def.opsTempo.min).toBe(2.4);
-    expect(def.opsTempo.max).toBe(2.4);
     expect(def.durationMonths).toBe(12);
   });
 
-  it('should define sabotage with 2.4 ops tempo and 24 months', () => {
+  it('should define sabotage with 24 months', () => {
     const def = CONTRACT_TYPE_DEFINITIONS[AtBContractType.SABOTAGE];
-    expect(def.opsTempo.min).toBe(2.4);
-    expect(def.opsTempo.max).toBe(2.4);
     expect(def.durationMonths).toBe(24);
   });
 
-  it('should define terrorism with 1.9 ops tempo and 3 months', () => {
+  it('should define terrorism with 3 months', () => {
     const def = CONTRACT_TYPE_DEFINITIONS[AtBContractType.TERRORISM];
     expect(def.group).toBe('guerrilla');
-    expect(def.opsTempo.min).toBe(1.9);
-    expect(def.opsTempo.max).toBe(1.9);
     expect(def.durationMonths).toBe(3);
   });
 
-  it('should define planetary assault with 1.5 ops tempo and 9 months', () => {
+  it('should define planetary assault with 9 months', () => {
     const def = CONTRACT_TYPE_DEFINITIONS[AtBContractType.PLANETARY_ASSAULT];
     expect(def.group).toBe('special');
-    expect(def.opsTempo.min).toBe(1.5);
-    expect(def.opsTempo.max).toBe(1.5);
     expect(def.durationMonths).toBe(9);
   });
 
-  it('should define relief duty with 1.4 ops tempo and 9 months', () => {
+  it('should define relief duty with 9 months', () => {
     const def = CONTRACT_TYPE_DEFINITIONS[AtBContractType.RELIEF_DUTY];
     expect(def.group).toBe('special');
-    expect(def.opsTempo.min).toBe(1.4);
-    expect(def.opsTempo.max).toBe(1.4);
     expect(def.durationMonths).toBe(9);
   });
 
-  it('should define pirate hunting with 1.0 ops tempo and 6 months', () => {
+  it('should define pirate hunting with 6 months', () => {
     const def = CONTRACT_TYPE_DEFINITIONS[AtBContractType.PIRATE_HUNTING];
     expect(def.group).toBe('special');
-    expect(def.opsTempo.min).toBe(1.0);
-    expect(def.opsTempo.max).toBe(1.0);
     expect(def.durationMonths).toBe(6);
   });
 
-  it('should define mole hunting with 1.2 ops tempo and 6 months', () => {
+  it('should define mole hunting with 6 months', () => {
     const def = CONTRACT_TYPE_DEFINITIONS[AtBContractType.MOLE_HUNTING];
     expect(def.group).toBe('special');
-    expect(def.opsTempo.min).toBe(1.2);
-    expect(def.opsTempo.max).toBe(1.2);
     expect(def.durationMonths).toBe(6);
-  });
-
-  it('should have ops tempo range with min 0.8 and max 2.4', () => {
-    let minTempo = Infinity;
-    let maxTempo = -Infinity;
-
-    Object.values(CONTRACT_TYPE_DEFINITIONS).forEach((def) => {
-      minTempo = Math.min(minTempo, def.opsTempo.min);
-      maxTempo = Math.max(maxTempo, def.opsTempo.max);
-    });
-
-    expect(minTempo).toBe(0.8);
-    expect(maxTempo).toBe(2.4);
   });
 });
 

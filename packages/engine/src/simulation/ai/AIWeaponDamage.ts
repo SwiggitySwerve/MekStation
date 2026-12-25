@@ -102,7 +102,10 @@ export function damageAgainst(
     : averageSmallUnitDamage(
         {
           attacker: {},
-          target: { combatState },
+          target: {
+            combatState,
+            airConditions: target.estimatedShotContext?.unit?.airConditions,
+          },
           facts: undefined,
           weapon,
           shotsFired: 1,

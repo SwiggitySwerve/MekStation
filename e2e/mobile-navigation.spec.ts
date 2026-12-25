@@ -1,6 +1,14 @@
 import { test, expect, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 
 import { expectTouchTargets } from './helpers/compactLayout';
+
+const archer = JSON.parse(
+  readFileSync(
+    'public/data/units/battlemechs/1-age-of-war/standard/Archer ARC-2R.json',
+    'utf8',
+  ),
+) as { chassis: string };
 
 /**
  * Waits for React hydration. The hamburger's onClick is a React handler —
@@ -389,7 +397,18 @@ test.describe('Touch Interactions @mobile-touch', () => {
 
   test('draws every control of a page at least 44 px high', async ({
     page,
+    request,
   }) => {
+    // A saved design, so /units lists one whichever tests ran before.
+    const created = await request.post('/api/units/custom', {
+      data: {
+        chassis: archer.chassis,
+        variant: 'ARC-TOUCH',
+        data: { ...archer, model: 'ARC-TOUCH' },
+      },
+    });
+    if (created.status() !== 201)
+      expect(await created.text()).toContain('already exists');
     for (const path of [
       '/compendium/units',
       '/compendium/rules',
@@ -400,6 +419,10 @@ test.describe('Touch Interactions @mobile-touch', () => {
       await waitForHydration(page);
       const controls = page.locator('main').locator('a[href], button');
       await expect(controls.first()).toBeVisible();
+      if (path === '/units')
+        await expect(
+          controls.filter({ hasText: 'ARC-TOUCH' }).first(),
+        ).toBeVisible();
       const small = await controls.evaluateAll((all) =>
         all
           .filter((control) => control.checkVisibility())
@@ -410,6 +433,41 @@ test.describe('Touch Interactions @mobile-touch', () => {
           .filter(({ height }) => height < 44),
       );
       expect.soft(small, path).toEqual([]);
+    }
+  });
+
+  test('opens a row of a two-line list from its bottom edge', async ({
+    page,
+  }) => {
+    for (const path of ['/compendium/units', '/compendium/equipment']) {
+      await page.goto(path);
+      await waitForHydration(page);
+      const rows = page.getByRole('table').locator('tbody tr');
+      await expect(rows.nth(9)).toBeVisible();
+      const headings = await page.getByRole('columnheader').count();
+      const faults = await rows.evaluateAll(
+        (all, count) =>
+          all.flatMap((row) => {
+            row.scrollIntoView({ block: 'center' });
+            const { left, top, width, height } = row.getBoundingClientRect();
+            const missed = [0.05, 0.3, 0.9].filter((across) =>
+              [2, height / 2, height - 2].some(
+                (down) =>
+                  document
+                    .elementFromPoint(left + width * across, top + down)
+                    ?.closest('a') !== row.querySelector('a'),
+              ),
+            );
+            const cells = [...row.children].filter(
+              (cell) => getComputedStyle(cell).display !== 'none',
+            ).length;
+            return missed.length || cells !== count
+              ? [`${row.textContent}: ${missed.join()} ${cells} cells`]
+              : [];
+          }),
+        headings,
+      );
+      expect.soft(faults, path).toEqual([]);
     }
   });
 

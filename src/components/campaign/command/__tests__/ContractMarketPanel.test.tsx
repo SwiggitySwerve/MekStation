@@ -44,19 +44,19 @@ describe('ContractMarketPanel', () => {
     });
     const { rerender } = render(market('ankaa'));
     expect(await screen.findByTestId('offer-air-warning')).toHaveTextContent(
-      "1 of your 2 units cannot fight in this planet's air: Manticore.",
+      '1 of your 2 units cannot fight on this planet: Manticore.',
     );
     expect(
       screen.getByTestId(`offer-planet-${SAMPLE_OFFERS[0]!.id}`),
-    ).toHaveTextContent('On Ankaa: 0.7 G, Thin Air, Toxic Air');
+    ).toHaveTextContent(
+      'On Ankaa: 0.7 G, Thin Air, Poisonous Toxic Air, Extreme Heat',
+    );
 
     act(() =>
       useCampaignRosterStore.setState({ units: [unit('tank', 'Manticore')] }),
     );
     expect(
-      await screen.findByText(
-        "None of your units can fight in this planet's air.",
-      ),
+      await screen.findByText('None of your units can fight on this planet.'),
     ).toBeInTheDocument();
 
     rerender(market('terra'));
@@ -64,6 +64,31 @@ describe('ContractMarketPanel', () => {
     expect(
       screen.getByText('On Terra: Normal Gravity and Air'),
     ).toBeInTheDocument();
+  });
+
+  it('says how far the offer is and when it would start', async () => {
+    const campaign = createCampaign('Gray Dawn', 'mercenary');
+    const offer = SAMPLE_OFFERS[0]!;
+    const market = (systemId: string) => (
+      <ContractMarketPanel
+        offers={[{ ...offer, systemId }]}
+        campaign={{
+          ...campaign,
+          currentDate: new Date('3025-01-01T00:00:00.000Z'),
+          currentSystemId: 'terra',
+        }}
+        onAccept={() => {}}
+        onDecline={() => {}}
+      />
+    );
+    const { rerender } = render(market('Dieron'));
+    expect(
+      await screen.findByTestId(`offer-start-${offer.id}`),
+    ).toHaveTextContent(/^18 days of travel, starts \d/);
+    rerender(market('Terra'));
+    expect(screen.getByTestId(`offer-start-${offer.id}`)).toHaveTextContent(
+      'No travel, starts the day you sign',
+    );
   });
 
   it('renders a card for every contract offer', () => {

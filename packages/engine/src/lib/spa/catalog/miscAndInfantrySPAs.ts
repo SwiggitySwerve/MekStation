@@ -118,4 +118,18 @@ export const ATOW_SPAS: readonly ISPADefinition[] = [
     pipelines: ['initiative'],
     requiresDesignation: false,
   },
+  {
+    id: 'atow_fit',
+    displayName: 'Fit',
+    description:
+      'In a campaign: half the fatigue from a battle, at least 1 point, and injuries are 1 easier to heal under Alternate Medical.',
+    category: 'toughness',
+    source: 'ATOW',
+    xpCost: 40,
+    isFlaw: false,
+    isOriginOnly: false,
+    replaces: 'flaw_unfit',
+    pipelines: [],
+    requiresDesignation: false,
+  },
 ];

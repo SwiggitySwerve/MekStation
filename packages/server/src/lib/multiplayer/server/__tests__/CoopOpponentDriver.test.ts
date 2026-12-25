@@ -25,6 +25,7 @@ import {
   getUnitRepository,
   resetUnitRepository,
 } from '@/services/units/UnitRepository';
+import * as stayDown from '@/simulation/ai/AIStayDown';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import { FOG_FRAME_TYPE } from '@/types/gameplay/FogView';
@@ -92,6 +93,13 @@ jest.mock('@/lib/p2p/matchLogStorage', () => {
 
 // SWC exports are non-configurable getters. Copy the real exports so spies
 // can observe/inject at the driver boundary without replacing its behavior.
+jest.mock('@/simulation/ai/AIStayDown', () => ({
+  __esModule: true,
+  ...jest.requireActual<typeof import('@/simulation/ai/AIStayDown')>(
+    '@/simulation/ai/AIStayDown',
+  ),
+}));
+
 jest.mock('../CoopOpponentDriver', () => ({
   __esModule: true,
   ...jest.requireActual<typeof import('../CoopOpponentDriver')>(
@@ -1490,6 +1498,8 @@ describe.each(RELEASES)('turn sequence %s', (_release, v4) => {
           cryptoDice: true,
         });
         const source = scriptHostDice(faces);
+        // These tests are about the dice of getting up, so it wants to.
+        jest.spyOn(stayDown, 'staysDown').mockReturnValue(false);
         // Faces 0-3 give the opponent initiative. Legacy: the players, as
         // losers, move first. Release 4: the real driver defers to them.
         await intent({ kind: 'AdvancePhase' }, 'start-movement');
@@ -2403,63 +2413,100 @@ describe.each([false, true])(
       assertPrivate(guest.frames);
     });
 
-    it('refuses an opponent decision that leaves its activation open instead of committing it', async () => {
-      const { hostSocket, guestSocket } = await fixture(enabled);
-      await intent({ kind: 'AdvancePhase' }, 'start-movement');
-      const actual = jest.requireActual<
-        typeof import('../ServerMatchHostDecision')
-      >('../ServerMatchHostDecision').decideCommandBatch;
-      // Test-only: an AI that returns without acting for its unit.
-      const idle = jest
-        .spyOn(hostDecision, 'decideCommandBatch')
-        .mockImplementation((live, command, deps) =>
-          typeof command !== 'function'
-            ? actual(live, command, deps)
-            : actual(
-                live,
-                (scratch) => {
-                  Reflect.set(scratch, 'runAITurn', () => undefined);
-                  command(scratch);
-                },
-                deps,
-              ),
+    it.each([
+      {
+        fault: 'leaves its activation open',
+        remedy: 'a player joins again',
+        act: () => undefined,
+        restarts: false,
+      },
+      {
+        fault: 'fails',
+        remedy: 'the server restarts',
+        act: () => {
+          throw new Error('Only the active unit can declare or lock an action');
+        },
+        restarts: true,
+      },
+    ])(
+      'refuses an opponent decision that $fault, and goes on once $remedy',
+      async ({ act, restarts }) => {
+        const { hostSocket, guestSocket } = await fixture(enabled);
+        await intent({ kind: 'AdvancePhase' }, 'start-movement');
+        const actual = jest.requireActual<
+          typeof import('../ServerMatchHostDecision')
+        >('../ServerMatchHostDecision').decideCommandBatch;
+        // Test-only: an AI that does not act for its unit.
+        const idle = jest
+          .spyOn(hostDecision, 'decideCommandBatch')
+          .mockImplementation((live, command, deps) =>
+            typeof command !== 'function'
+              ? actual(live, command, deps)
+              : actual(
+                  live,
+                  (scratch) => {
+                    Reflect.set(scratch, 'runAITurn', act);
+                    command(scratch);
+                  },
+                  deps,
+                ),
+          );
+        // The player's move commits; the opponent's unfinished decision is
+        // refused with the generic reason, never the engine's.
+        expect(
+          (await playerMove()).filter((frame) => frame.kind === 'Error'),
+        ).toEqual([
+          expect.objectContaining({
+            code: 'INVALID_INTENT',
+            intentId: expect.stringMatching(/^coop-ai:/),
+            reason: 'That order is not possible now.',
+          }),
+        ]);
+        expect(await opponentCommandEvents()).toHaveLength(1); // the deferral
+        const session = host!.getSessionForTests();
+        expect(getActivePhaseUnitId(session)).toBe('opponent');
+        expect(session.currentState.units.opponent.lockState).toBe(
+          LockState.Pending,
         );
-      // The player's move commits; the opponent's unfinished decision is
-      // refused with the generic reason, never the engine's.
-      expect(
-        (await playerMove()).filter((frame) => frame.kind === 'Error'),
-      ).toEqual([
-        expect.objectContaining({
-          code: 'INVALID_INTENT',
-          intentId: expect.stringMatching(/^coop-ai:/),
-          reason: 'That order is not possible now.',
-        }),
-      ]);
-      expect(await opponentCommandEvents()).toHaveLength(1); // the deferral
-      const session = host!.getSessionForTests();
-      expect(getActivePhaseUnitId(session)).toBe('opponent');
-      expect(session.currentState.units.opponent.lockState).toBe(
-        LockState.Pending,
-      );
-      expect(opponentLocks(await store.getEvents(MATCH))).toEqual([]);
-      for (const frames of [hostSocket.frames, guestSocket.frames])
-        expect(JSON.stringify(frames)).not.toContain(
-          'opponent-decision-incomplete',
-        );
+        expect(opponentLocks(await store.getEvents(MATCH))).toEqual([]);
+        for (const frames of [hostSocket.frames, guestSocket.frames])
+          expect(JSON.stringify(frames)).not.toContain(
+            'opponent-decision-incomplete',
+          );
 
-      // The real AI completes the same activation on a seated retry.
-      idle.mockRestore();
-      await host!.handleSessionJoin(
-        hostSocket,
-        'host',
-        undefined,
-        undefined,
-        undefined,
-        REPLAY_FIDELITY_READER_MAX_VERSION,
-      );
-      expect(opponentLocks(await store.getEvents(MATCH))).toHaveLength(1);
-      expect(getActivePhaseUnitId(host!.getSessionForTests())).toBe('player-b');
-    });
+        // Nobody else can act for the computer meanwhile.
+        expect(
+          (
+            await intentAs(
+              'guest',
+              { kind: 'Pass', unitId: 'player-b' },
+              'wait',
+            )
+          ).filter((frame) => frame.kind === 'Error'),
+        ).toHaveLength(1);
+
+        // The real AI completes the same activation on a seated retry.
+        idle.mockRestore();
+        let joining = { ws: hostSocket, playerId: 'host' };
+        if (restarts) {
+          await coldReopen();
+          joining = { ws: socket(), playerId: 'guest' };
+          await host!.admitSocket(joining.ws, 'guest');
+        }
+        await host!.handleSessionJoin(
+          joining.ws,
+          joining.playerId,
+          undefined,
+          undefined,
+          undefined,
+          REPLAY_FIDELITY_READER_MAX_VERSION,
+        );
+        expect(opponentLocks(await store.getEvents(MATCH))).toHaveLength(1);
+        expect(getActivePhaseUnitId(host!.getSessionForTests())).toBe(
+          'player-b',
+        );
+      },
+    );
 
     it('reveals a visible opponent move at its lock to the seats, and to a watcher as both sides know it', async () => {
       const { hostSocket, guestSocket } = await fixture(enabled);

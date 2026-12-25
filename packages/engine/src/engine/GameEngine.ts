@@ -22,11 +22,12 @@ import {
   type IGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { type IHexGrid } from '@/types/gameplay/HexGridInterfaces';
+import { weaponsAboard } from '@/utils/gameplay/aerospace/podWeapons';
 import { resolveSwarmsAfterMovement } from '@/utils/gameplay/battlearmor/swarmAfterMove';
 import { ALL_GAME_SIDES, lastSideStanding } from '@/utils/gameplay/battleSides';
 import { collapseBuildings } from '@/utils/gameplay/buildingCollapse';
+import { convoyDeployRow } from '@/utils/gameplay/convoy/convoy';
 import { type D6Roller, diceRollerFromD6 } from '@/utils/gameplay/diceTypes';
-import { checkFaultsAtPhaseEnd } from '@/utils/gameplay/flawedCooling';
 import {
   checkAndQueueDamagePSRs,
   createGameSession,
@@ -54,7 +55,8 @@ import {
   forcedWithdrawalApplies,
   runMoraleAndWithdrawalPass,
 } from '@/utils/gameplay/morale';
-import { depthUnderSurface } from '@/utils/gameplay/movement/fallDrop';
+import { recordedMission } from '@/utils/gameplay/objectives/missionCondition';
+import { settlePhaseEnd } from '@/utils/gameplay/phaseEnd';
 import { rollSessionPilotWakeUps } from '@/utils/gameplay/pilotWakeUp';
 import {
   applyChangedSessionTerrain,
@@ -146,7 +148,15 @@ export class GameEngine {
       mission: config.mission,
       minefields:
         config.minefields ??
-        layMinefields(this.grid, this.seed, config.minefieldSetting),
+        layMinefields(
+          this.grid,
+          this.seed,
+          config.minefieldSetting,
+          convoyDeployRow(
+            recordedMission(this.victoryConditions),
+            this.mapRadius,
+          ),
+        ),
     };
     this.optionalRules = [...(config.optionalRules ?? [])];
     if (config.environmentalConditions !== undefined) {
@@ -187,7 +197,7 @@ export class GameEngine {
     }
     const grid = copySessionGrid(this.grid);
     const {
-      weaponsByUnit,
+      weaponsByUnit: builtWeapons,
       movementByUnit,
       gunneryByUnit,
       pilotingByUnit,
@@ -241,6 +251,11 @@ export class GameEngine {
       withHullBreaches(next, session.events.length, d6Roller);
 
     for (let turn = 0; turn < autoResolveTurnLimit; turn++) {
+      // Ask again after movement once the computer takes off or lands.
+      const weaponsByUnit = weaponsAboard(
+        builtWeapons,
+        session.currentState.units,
+      );
       session = rollInitiative(session, undefined, d6Roller);
       session = advancePhase(session);
       session = rollSessionStuckRecovery(session, grid, d6Roller);
@@ -265,7 +280,7 @@ export class GameEngine {
       const shelled = resolveIncomingArtillery(session, () => diceRoller, grid);
       if (shelled !== session)
         session = breached(checkAndQueueDamagePSRs(shelled));
-      session = checkFaultsAtPhaseEnd(session, diceRoller);
+      session = settlePhaseEnd(session, diceRoller, movementByUnit);
       if (withdraws) session = runMoraleAndWithdrawalPass(session);
       session = advancePhase(session);
 
@@ -297,7 +312,7 @@ export class GameEngine {
         }),
       );
       session = checkAndQueueDamagePSRs(session);
-      session = checkFaultsAtPhaseEnd(session, diceRoller);
+      session = settlePhaseEnd(session, diceRoller, movementByUnit);
       session = advancePhase(session);
       // PhysicalAttack phase
       // body — declare melee attacks via the bot, then resolve them.
@@ -315,14 +330,10 @@ export class GameEngine {
         }),
       );
       session = checkAndQueueDamagePSRs(session);
-      session = checkFaultsAtPhaseEnd(session, diceRoller);
+      session = settlePhaseEnd(session, diceRoller, movementByUnit);
       session = advancePhase(session);
       // The heat phase combines water depth with posture and working sinks.
       session = resolveHeatPhase(session, diceRoller, {
-        getWaterDepth: (unitId, position) => {
-          const unit = session.currentState.units[unitId];
-          return depthUnderSurface(grid, unit?.position ?? position);
-        },
         getEnvironmentHeatEffect: (_unitId, position) =>
           getGridTerrainHeatEffect(grid, position),
         board: grid,
@@ -344,7 +355,7 @@ export class GameEngine {
       session = rollSessionControlRolls(session, d6Roller, grid);
       session = rollSessionPilotWakeUps(session, d6Roller);
       session = resolveSuffocation(session, d6Roller);
-      session = checkFaultsAtPhaseEnd(session, diceRoller);
+      session = settlePhaseEnd(session, diceRoller, movementByUnit);
       if (withdraws) session = runMoraleAndWithdrawalPass(session);
       // A building that burned down falls on whoever is in it.
       const burned = collapseBuildings(

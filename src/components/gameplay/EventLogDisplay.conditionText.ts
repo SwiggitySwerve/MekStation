@@ -1,6 +1,9 @@
 import type { ObjectiveSide } from '@/types/scenario/ScenarioInterfaces';
 
-import { clearedInTheOpen } from '@/lib/battle-session/hiddenMinefields';
+import {
+  clearedInTheOpen,
+  isMinefieldFound,
+} from '@/lib/battle-session/hiddenMinefields';
 /**
  * Battle-log sentences for everything outside the move, shoot, damage and
  * heat cycle: explosions, stand-ups, shutdowns, vehicles, infantry,
@@ -54,6 +57,7 @@ import {
   type IArtilleryFiredPayload,
   type IHexAttackDeclaredPayload,
   type HexTargetKind,
+  type StructureKind,
   type IHexAttackResolvedPayload,
   type IPilotWakeUpRolledPayload,
   type IStartupAttemptPayload,
@@ -70,6 +74,7 @@ import {
   type IUnitControlChangedPayload,
   type IUnitRevealedPayload,
   type IUnitEjectedPayload,
+  type IArrivalHexChosenPayload,
   type IUnitArrivedPayload,
   type IUnitRetreatedPayload,
   type IUnitStoodPayload,
@@ -106,6 +111,7 @@ import {
 } from '@/utils/gameplay/ghostTargetState';
 import {
   isSearchlightOrder,
+  litByUntoldOrder,
   searchlightOrderText,
 } from '@/utils/gameplay/searchlights';
 
@@ -178,12 +184,15 @@ function condition<TPayload>(
   };
 }
 
-const HEX_TARGET: Record<HexTargetKind, string> = {
+const HEX_TARGET: Record<HexTargetKind | StructureKind, string> = {
   woods: 'woods at',
   ice: 'ice at',
   building: 'building at',
+  bridge: 'bridge at',
+  'fuel-tank': 'fuel tank at',
   ignite: 'hex',
   artillery: 'hex',
+  'micro-bomb': 'hex',
 };
 
 /** What a shot at a hex did; an artillery shell that misses lands elsewhere. */
@@ -253,7 +262,10 @@ const COMMAND_CHANGED_BY: Record<IUnitControlChangedPayload['reason'], string> =
       'Command changed: player lost connection, the computer takes over',
   };
 
-/** What a game master set, without saying who or why. */
+/**
+ * What a game master set, without saying who or why. Hidden information can
+ * cut the new value from the event; then only what kind of value it was.
+ */
 export function gmCorrectionText(
   p: IGmCorrectionAppliedPayload,
   unitName: UnitName,
@@ -261,14 +273,16 @@ export function gmCorrectionText(
 ): string {
   switch (p.family) {
     case 'heat':
-      return `Heat: ${p.heat}`;
+      return p.heat === undefined ? 'Heat corrected' : `Heat: ${p.heat}`;
     case 'position-facing':
       return `Placed: ${p.position.q},${p.position.r} ${FACING_LABELS[p.facing]}`;
     case 'damage':
+      if (p.location === undefined) return 'Damage corrected';
       return p.structure === 0
         ? `${humanLocation(p.location)} destroyed`
         : `${humanLocation(p.location)}: armor ${p.armor}, structure ${p.structure}`;
     case 'ammo':
+      if (p.remainingRounds === undefined) return 'Ammo corrected';
       return [
         'Ammo',
         // The icon in front of the row says "Ammo" already.
@@ -374,9 +388,9 @@ function equipmentOrderText(
   p: IEquipmentSwitchedPayload,
   name: (unitId: string) => string,
 ): string {
-  // Under fog the lighter may be missing; the units it lit are then our own.
-  if (!p.unitId)
-    return `An unseen unit lights up ${(p.litUnitIds ?? []).map(name).join(' and ')}`;
+  const lit = litByUntoldOrder(p);
+  if (lit)
+    return `${p.unitId ? name(p.unitId) : 'An unseen unit'} lights up ${lit.map(name).join(' and ')}`;
   if (p.weaponId && isSearchlightOrder(p.weaponId))
     return `${name(p.unitId)} ${searchlightOrderText(p.weaponId, p.on, name)}`;
   const ghost = ghostTargetOrder(p.weaponId);
@@ -477,7 +491,9 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
     (p) =>
       p.order === 'detonate' && p.troopers
         ? `Suicide implants of ${p.troopers} ${p.troopers === 1 ? 'trooper' : 'troopers'} set off; they go before this turn's fire`
-        : UNIT_ORDER_LOG_TEXT[p.order],
+        : p.charge
+          ? `The demolition charge at ${p.charge.hex.q},${p.charge.hex.r} explodes at the end of the turn, for ${p.charge.damage} damage`
+          : UNIT_ORDER_LOG_TEXT[p.order],
   ),
   [GameEventType.FacingChanged]: condition<IFacingChangedPayload>(
     'Turned',
@@ -489,7 +505,7 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.HexAttackDeclared]: condition<IHexAttackDeclaredPayload>(
     'Shooting at a hex',
     (p, name) =>
-      isBombing(p.targetKind)
+      isBombing(p.targetKind) || p.targetKind === 'micro-bomb'
         ? `${name(p.attackerId)} bombs ${p.hex.q},${p.hex.r}`
         : p.targetKind === 'ignite'
           ? `${name(p.attackerId)} shoots to light ${p.hex.q},${p.hex.r}`
@@ -505,7 +521,7 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.HexAttackResolved]: condition<IHexAttackResolvedPayload>(
     'Shot at a hex',
     (p, name) =>
-      isBombing(p.targetKind)
+      isBombing(p.targetKind) || p.targetKind === 'micro-bomb'
         ? `${name(p.attackerId)}: ${bombText(p)}`
         : p.targetKind === 'ignite'
           ? `${name(p.attackerId)}: ${p.weaponName} ${p.hit ? 'hit' : 'missed'} ${p.hex.q},${p.hex.r}${rollComparison(p.roll, p.toHitNumber)}${lightingText(p)}`
@@ -594,8 +610,8 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
     'Terrain changed',
     (p) => `${TERRAIN_CHANGE_TEXT[p.reason]} at ${p.hex.q},${p.hex.r}`,
   ),
-  // Only a detonation, a field a probe revealed and one a shell cleared in the
-  // open are public. Anything else stays unspecific so the row cannot give a
+  // Only a detonation, a field the viewer's side found and a known one that a
+  // shell cleared are told. Anything else stays unspecific so the row cannot give a
   // hidden field away.
   [GameEventType.MinefieldChanged]: condition<IMinefieldChangedPayload>(
     'Minefield changed',
@@ -603,11 +619,13 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
       (p.operation === 'detonate' || p.reason === 'movement_detonation') &&
       p.hex
         ? `Minefield exploded at ${p.hex.q},${p.hex.r}`
-        : p.reason === 'detection' && p.minefield?.revealed && p.hex
+        : isMinefieldFound(p) && p.hex
           ? `Active probe found a minefield at ${p.hex.q},${p.hex.r}`
           : clearedInTheOpen(p) && p.hex
             ? `Shell cleared the minefield at ${p.hex.q},${p.hex.r}`
-            : 'Minefield changed',
+            : p.reason === 'laid' && p.hex
+              ? `Mines laid at ${p.hex.q},${p.hex.r}, strength ${p.minefield?.density}`
+              : 'Minefield changed',
   ),
   [GameEventType.EmpMinefieldEffectApplied]:
     condition<IEmpMinefieldEffectAppliedPayload>(
@@ -651,7 +669,8 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   ),
   [GameEventType.UnitRevealed]: condition<IUnitRevealedPayload>(
     'Revealed by the game master',
-    (p) => REVEALED[p.detail],
+    (p, _unitName, sides) =>
+      `${REVEALED[p.detail]}${p.toSide ? ` to ${turnSideLabel(p.toSide, sides)}` : ''}`,
   ),
   [GameEventType.UnitRetreated]: condition<IUnitRetreatedPayload>(
     'Left the battlefield',
@@ -660,6 +679,15 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.UnitArrived]: condition<IUnitArrivedPayload>(
     'Reinforcement',
     () => 'Arrived as a reinforcement',
+  ),
+  [GameEventType.ArrivalHexChosen]: condition<IArrivalHexChosenPayload>(
+    'Arrival hex',
+    (p, name) =>
+      p.hex
+        ? `${name(p.unitId)} is to arrive at ${p.hex.q},${p.hex.r}`
+        : p.taken
+          ? `The hex chosen for ${name(p.unitId)} is not free. It arrives at the middle of its edge`
+          : `${name(p.unitId)} is to arrive at the middle of its edge`,
   ),
   [GameEventType.UnitEjected]: condition<IUnitEjectedPayload>(
     'Pilot ejected',

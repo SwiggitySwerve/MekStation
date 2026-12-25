@@ -214,6 +214,97 @@ describe('an impossible start hex', () => {
   });
 });
 
+describe('a force too wide for its row', () => {
+  const session = (
+    radius: number,
+    players: number,
+    opponents: number,
+    late: Partial<IGameUnit> = {},
+  ) =>
+    createGameSession(
+      {
+        mapRadius: radius,
+        turnLimit: 10,
+        victoryConditions: ['elimination'],
+        optionalRules: [],
+      },
+      Array.from(
+        { length: players + opponents },
+        (_, index): IGameUnit => ({
+          id: `u${index}`,
+          name: `u${index}`,
+          side: index < players ? GameSide.Player : GameSide.Opponent,
+          unitRef: 'x',
+          pilotRef: 'x',
+          gunnery: 4,
+          piloting: 5,
+          ...mek,
+          // Everybody after the first lance of the player's.
+          ...(index >= 4 && index < players ? late : {}),
+        }),
+      ),
+    );
+  const hexesOf = (battled: ReturnType<typeof session>, side: GameSide) =>
+    Object.values(battled.currentState.units)
+      .filter((unit) => unit.side === side)
+      .map((unit) => unit.position);
+
+  it.each([
+    [8, 8, 12],
+    [9, 12, 18],
+    [16, 36, 54],
+  ])(
+    'on a map of radius %i keeps %i units and %i enemies ten hexes apart',
+    (radius, players, opponents) => {
+      const battled = session(radius, players, opponents);
+      const ours = hexesOf(battled, GameSide.Player);
+      const theirs = hexesOf(battled, GameSide.Opponent);
+      expect(new Set([...ours, ...theirs].map(coordToKey)).size).toBe(
+        players + opponents,
+      );
+      const gaps = ours.flatMap((hex) =>
+        theirs.map((other) => hexDistance(hex, other)),
+      );
+      expect(Math.min(...gaps)).toBeGreaterThanOrEqual(10);
+      for (const hex of [...ours, ...theirs])
+        expect(hexDistance(hex, { q: 0, r: 0 })).toBeLessThanOrEqual(radius);
+    },
+  );
+
+  it('counts nobody who arrives later', () => {
+    const lance = (late?: Partial<IGameUnit>, players = 12) =>
+      hexesOf(session(8, players, 4, late), GameSide.Player).slice(0, 4);
+    expect(lance({ arrivesOnTurn: 5 })).toEqual(lance(undefined, 4));
+    expect(lance()).not.toEqual(lance(undefined, 4));
+  });
+
+  it.each([
+    [5, 2],
+    [5, 4],
+    [6, 2],
+    [6, 4],
+  ])(
+    'on a small map of radius %i both sides of %i start on their rows',
+    (radius, units) => {
+      const battled = session(radius, units, units);
+      const rows = (side: GameSide) =>
+        new Set(hexesOf(battled, side).map(({ r }) => r));
+      expect(rows(GameSide.Player)).toEqual(new Set([5]));
+      expect(rows(GameSide.Opponent)).toEqual(new Set([-5]));
+    },
+  );
+
+  it('leaves a force that fits its row where it always stood', () => {
+    const battled = session(8, 6, 11);
+    expect(
+      battled.events.some((event) =>
+        JSON.stringify(event).includes('startHex'),
+      ),
+    ).toBe(false);
+    expect(hexesOf(battled, GameSide.Player)[0]).toEqual(FIRST);
+  });
+});
+
 /** The same battle folded again from its saved events. */
 function battleFrom(session: ReturnType<typeof battle>) {
   const events = JSON.parse(

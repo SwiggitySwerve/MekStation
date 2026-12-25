@@ -1,4 +1,5 @@
 import type {
+  GameSide,
   IGameConfig,
   IGameCreatedPayload,
   IGameSession,
@@ -14,13 +15,16 @@ import type {
   IFogView,
 } from '@/types/gameplay/FogView';
 
+import { battleSides } from '@/utils/gameplay/battleSides';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
+import { unitsAndReinforcements } from '@/utils/gameplay/gameState/reinforcementState';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import type { SideKnowledge } from './knowledge';
 
-import { isUnknownMinefield } from '../hiddenMinefields';
+import { minefieldFor } from '../hiddenMinefields';
 import { knownRosterUnit, lostUnitState, seenUnitState } from './unitView';
+import { ViewCopy } from './viewCopy';
 
 type StateKey = keyof IGameState;
 
@@ -33,6 +37,7 @@ const STATE_KEYS = {
   wholeTorsoLoss: 'open',
   meleeDamageOnce: 'open',
   minesMetOnTheWay: 'open',
+  movementHeatWaits: 'open',
   sequencedTurns: 'open',
   sideOrder: 'open',
   rangedRules: 'open',
@@ -101,6 +106,7 @@ const OPENING_KEYS = {
   wholeTorsoLoss: 'open',
   meleeDamageOnce: 'open',
   minesMetOnTheWay: 'open',
+  movementHeatWaits: 'open',
   directResolution: 'open',
   hexTerrain: 'open',
   objectives: 'open',
@@ -138,6 +144,31 @@ export function ownsUnit(
   return unit.side === audience;
 }
 
+const seenBefore = new WeakMap<
+  IUnitGameState,
+  {
+    readonly detail: FogDetail;
+    readonly entry: IGameUnit | undefined;
+    readonly shown: IUnitGameState;
+  }
+>();
+
+/**
+ * What is seen of a state, worked out once: a state is never changed in place,
+ * and most events leave most units alone.
+ */
+function seenOnce(
+  unit: IUnitGameState,
+  detail: FogDetail,
+  entry: IGameUnit | undefined,
+): IUnitGameState {
+  const last = seenBefore.get(unit);
+  if (last?.detail === detail && last.entry === entry) return last.shown;
+  const shown = seenUnitState(unit, detail, entry);
+  seenBefore.set(unit, { detail, entry, shown });
+  return shown;
+}
+
 /** `contact` for a mark of an old place, `null` for a unit with no mark. */
 function unitOnBoard(
   unit: IUnitGameState,
@@ -145,23 +176,25 @@ function unitOnBoard(
   contact: IFogContact | undefined,
 ): IUnitGameState | null {
   if (!contact) return null;
-  if (contact.seen) return seenUnitState(unit, contact.detail, entry);
+  if (contact.seen) return seenOnce(unit, contact.detail, entry);
   return contact.lastKnown ? lostUnitState(unit, contact.lastKnown) : null;
 }
+
+/** An empty list would tell the audience that the other side has entries. */
+const orLeftOut = <T extends object>(list: T): T | undefined =>
+  Object.keys(list).length > 0 ? list : undefined;
 
 /** The networks with a member of the audience's own, for its own eyes. */
 function ownNetworks(
   networks: IGameState['c3Network'],
   own: ReadonlySet<string>,
 ): IGameState['c3Network'] {
-  return (
-    networks && {
-      ...networks,
-      networks: networks.networks.filter((network) =>
-        network.members.every((member) => own.has(member.entityId)),
-      ),
-    }
+  const known = orLeftOut(
+    (networks?.networks ?? []).filter((network) =>
+      network.members.every((member) => own.has(member.entityId)),
+    ),
   );
+  return known && { ...networks, networks: known };
 }
 
 /** The entries whose key the table calls `open`. */
@@ -212,11 +245,12 @@ function limbsAtHand(
       .filter(({ id }) => own.has(id))
       .map(({ position }) => coordToKey(position)),
   );
-  return (
-    limbsInHex &&
+  return orLeftOut(
     Object.fromEntries(
-      Object.entries(limbsInHex).filter(([hex]) => at.has(hex)),
-    )
+      Object.entries(limbsInHex ?? {}).filter(
+        ([hex, count]) => count > 0 && at.has(hex),
+      ),
+    ),
   );
 }
 
@@ -239,23 +273,26 @@ function knownMission(
   );
 }
 
-/** Drops keys without a value, as JSON does, so views compare alike. */
-function asJson<T>(value: T): T {
-  return JSON.parse(JSON.stringify(value)) as T;
-}
-
 /**
  * The view of `audience`. `contacts` is what it knows of units it does not
- * own. The result is plain JSON and shares nothing with the full state.
+ * own. The result is plain JSON and shares nothing with the full state. With the
+ * `copy` of the view before, what did not change is not built again.
  */
-export function buildFogView(source: IFogViewSource): IFogView {
+export function buildFogView(
+  source: IFogViewSource,
+  copy: ViewCopy = new ViewCopy(),
+): IFogView {
   const { session, audience, contacts } = source;
   const { currentState: state } = session;
-  const own = new Set<string>();
+  // Those still on their way are the side's own too.
+  const own = new Set(
+    Object.values(unitsAndReinforcements(state)).flatMap((unit) =>
+      ownsUnit(audience, unit) ? [unit.id] : [],
+    ),
+  );
   const entries = new Map(session.units.map((unit) => [unit.id, unit]));
   const units: Record<string, IUnitGameState> = {};
   for (const [id, unit] of Object.entries(state.units)) {
-    if (ownsUnit(audience, unit)) own.add(id);
     const shown = own.has(id)
       ? unit
       : unitOnBoard(unit, entries.get(id), contacts[id]);
@@ -286,9 +323,13 @@ export function buildFogView(source: IFogViewSource): IFogView {
       ...(c3State ? { c3State } : {}),
       ...(c3Network ? { c3Network } : {}),
       minefields: Object.fromEntries(
-        Object.entries(state.minefields ?? {}).filter(
-          ([, field]) => !isUnknownMinefield(field),
-        ),
+        Object.entries(state.minefields ?? {}).flatMap(([key, field]) => {
+          const known = minefieldFor(field, {
+            audience,
+            sides: battleSides(state.units),
+          });
+          return known ? [[key, known]] : [];
+        }),
       ),
       groundObjects: Object.fromEntries(
         Object.entries(state.groundObjects ?? {}).filter(
@@ -299,15 +340,15 @@ export function buildFogView(source: IFogViewSource): IFogView {
       terrainOverrides: knownTerrain(source, own),
       limbsInHex: limbsAtHand(state, own),
       mission: knownMission(state, own),
-      reinforcements:
-        state.reinforcements &&
+      reinforcements: orLeftOut(
         Object.fromEntries(
-          Object.entries(state.reinforcements).filter(
+          Object.entries(state.reinforcements ?? {}).filter(
             ([, { unit }]) => unit.side === audience,
           ),
         ),
-      demolitionCharges: state.demolitionCharges?.filter(
-        ({ side }) => side === audience,
+      ),
+      demolitionCharges: orLeftOut(
+        (state.demolitionCharges ?? []).filter(({ side }) => side === audience),
       ),
       fogView: {
         contacts,
@@ -316,7 +357,7 @@ export function buildFogView(source: IFogViewSource): IFogView {
       },
     },
   };
-  return withoutUnknownUnits(asJson(view), unknownUnits(source));
+  return copy.of(view, unknownUnits(source));
 }
 
 /** Units of the battle the audience has never had a contact for. */
@@ -326,38 +367,17 @@ export function unknownUnits({
   contacts,
 }: IFogViewSource): ReadonlySet<string> {
   return new Set(
-    Object.values(session.currentState.units)
+    Object.values(unitsAndReinforcements(session.currentState))
       .filter((unit) => !ownsUnit(audience, unit) && !contacts[unit.id])
       .map((unit) => unit.id),
   );
 }
 
-/**
- * The last gate: a copy without any value or key that is an unknown unit's
- * id, whatever rule let it through. A list loses the entry, a record the key.
- */
-export function withoutUnknownUnits<T>(
-  value: T,
-  unknown: ReadonlySet<string>,
-): T {
-  const names = (entry: unknown): boolean =>
-    typeof entry === 'string' && unknown.has(entry);
-  const clean = (entry: unknown): unknown => {
-    if (Array.isArray(entry))
-      return entry.filter((item) => !names(item)).map(clean);
-    if (typeof entry !== 'object' || entry === null) return entry;
-    return Object.fromEntries(
-      Object.entries(entry)
-        .filter(([key, held]) => !unknown.has(key) && !names(held))
-        .map(([key, held]) => [key, clean(held)]),
-    );
-  };
-  return unknown.size === 0 ? value : (clean(value) as T);
-}
-
 /** What the event rules may ask about the audience. */
 export interface IFogEventAudience {
   readonly audience: FogAudience;
+  /** The sides of the battle. */
+  readonly sides: readonly GameSide[];
   owns(unitId: string): boolean;
   /** In sight right after the event. Own units always are. */
   sees(unitId: string): boolean;

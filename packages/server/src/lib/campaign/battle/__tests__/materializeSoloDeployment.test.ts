@@ -22,6 +22,7 @@ import {
   VictoryConditionType,
 } from '@/types/encounter';
 import { ForcePosition, ForceType } from '@/types/force';
+import { UnsupportedBattleUnitError } from '@/types/unit/CombatUnitFamily';
 
 import atlas from '../../../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 import { materializeSoloDeployment } from '../materializeSoloDeployment';
@@ -439,6 +440,8 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
           conditions: { ...battleConditions({}), taint },
         }),
       );
+    // This class carries the sentence to the player.
+    expect(() => deploy('toxic')).toThrow(UnsupportedBattleUnitError);
     expect(() => deploy('toxic')).toThrow(
       /cannot fight in toxic air: it has no environmental sealing\.$/,
     );
@@ -554,7 +557,7 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
     expect(counts()).toEqual(before);
   });
 
-  it('deploys a full battalion against a drawn enemy of at most a company', () => {
+  it('deploys a full battalion against a drawn enemy of its size', () => {
     const { access } = setupCampaign(mode, 33);
     const rosterUnitIds = [...lance, ...extraUnitIds(33)];
     const selection = inCaller(() =>
@@ -572,8 +575,9 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
         .filter((slot) => slot.unitId)
         .map((slot) => slot.rosterUnitId),
     ).toEqual(rosterUnitIds);
-    expect(opponent.forceType).toBe(ForceType.Company);
-    expect(opponent.assignments.filter((slot) => slot.unitId)).toHaveLength(12);
+    expect(opponent.forceType).toBe(ForceType.Battalion);
+    // Never more than the largest formation holds.
+    expect(opponent.assignments.filter((slot) => slot.unitId)).toHaveLength(36);
   });
 
   it('refuses more units than the largest formation holds and says how to fix it, without writing anything', () => {

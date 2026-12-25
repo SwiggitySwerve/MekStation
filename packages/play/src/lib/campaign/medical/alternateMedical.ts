@@ -21,6 +21,7 @@ import {
 } from '@/lib/campaign/medical/medicalTypes';
 import { recoveryDaysOn } from '@/lib/campaign/personnel/statusRules';
 import { medicineTarget } from '@/lib/campaign/personnel/supportSkills';
+import { hasSPA } from '@/lib/spa';
 
 import type { RandomFn } from './standardMedical';
 
@@ -84,7 +85,9 @@ export function bodyScore(
  * number to roll). Every injury beyond the person's Toughness score makes it
  * harder (`:324`), an implant in the same limb by 4, and a doctor's abilities
  * take 1 off either (`getMiscPenalty`). The Toughness ability, which is not
- * the score, makes it 1 easier (`getSPAModifiers`). `margin` is the roll less
+ * the score, makes it 1 easier, and so does Fit (`getSPAModifiers`, `:182`);
+ * a Hypochondriac is 1 harder to heal (`:319`). Both are the patient's, from
+ * `abilities`, the ids on their pilot record. `margin` is the roll less
  * the number needed, within 10 (`ActionCheck.java`, `resolve`).
  */
 export function alternateMedicalCheck(
@@ -95,6 +98,7 @@ export function alternateMedicalCheck(
   options: ICampaignOptions,
   random: RandomFn,
   toughness = 0,
+  abilities: readonly string[] = [],
 ): IMedicalCheckResult {
   const modifiers: { name: string; value: number }[] = doctor
     ? [{ name: 'Surgery Skill', value: medicineTarget(doctor, doctorPilot) }]
@@ -105,6 +109,9 @@ export function alternateMedicalCheck(
       ];
   if (patient.traits?.toughness)
     modifiers.push({ name: 'Toughness', value: -1 });
+  if (hasSPA(abilities, 'atow_fit')) modifiers.push({ name: 'Fit', value: -1 });
+  if (hasSPA(abilities, 'unofficial_hypochondriac'))
+    modifiers.push({ name: 'Hypochondriac', value: 1 });
   // Someone nobody treats is their own healer.
   const healer = doctor ?? patient;
   const eased = (id: DoctorAbilityId) => (hasDoctorAbility(healer, id) ? 1 : 0);
@@ -158,6 +165,7 @@ export interface IAlternateDay {
   readonly options: ICampaignOptions;
   readonly date: Date;
   readonly doctorPilot: IPilot | null;
+  /** The ids on the patient's pilot record. */
   readonly abilities: readonly string[];
   /** The patient's Toughness score; absent means 0. */
   readonly toughness?: number;
@@ -228,6 +236,7 @@ export function alternateDay(
         options,
         random,
         toughness,
+        abilities,
       ).margin;
     // One day in 20 counts twice with Expert Holistic Care (`:326`).
     const twice = holistic && Math.floor(random() * 20) === 0;
@@ -260,7 +269,7 @@ export function alternateDay(
       // The same gain as a battle's, with no wounds: scaled by their traits.
       tired = {
         ...tired,
-        fatigue: fatigueAfterBattle(tired, points, 0, false),
+        fatigue: fatigueAfterBattle(tired, points, 0, false, abilities),
       };
     }
     if (effect === 'permanentWithComplication') {

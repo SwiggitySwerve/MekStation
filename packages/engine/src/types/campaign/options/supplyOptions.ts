@@ -33,6 +33,12 @@ export const SUPPLY_OPTIONS = byKey([
     'No Extinct Parts',
     'Parts nobody makes any more in the current year cannot be found.',
   ),
+  // 304.
+  toggle(
+    'factionIntroductionYears',
+    'Introduction Years By Faction',
+    'A faction that did not develop a part itself gets it years later, and gets a lost part back later. This counts for Limit Parts By Year and No Extinct Parts.',
+  ),
   // 302.
   toggle(
     'variableTechLevel',

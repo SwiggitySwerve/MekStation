@@ -83,6 +83,7 @@ const COMBAT_LIFECYCLE_PAYLOAD_SCHEMAS = {
       wholeTorsoLoss: z.literal(true).optional(),
       meleeDamageOnce: z.literal(true).optional(),
       minesMetOnTheWay: z.literal(true).optional(),
+      movementHeatWaits: z.literal(true).optional(),
       hexTerrain: z.array(hexTerrainSchema).optional(),
       c3Network: c3NetworkStateSchema.optional(),
       encounterMeta: encounterMetaSchema.optional(),
@@ -177,6 +178,7 @@ const recordedGameUnitSchema = gameUnitSchema
     campaignCondition: campaignConditionSchema.optional(),
     crewFatigue: crewFatigueSchema.optional(),
     arrivesOnTurn: z.number().int().min(2).optional(),
+    playedBy: z.literal('computer').optional(),
     startHex: hexCoordinateSchema.optional(),
   })
   .superRefine((unit, ctx) => {

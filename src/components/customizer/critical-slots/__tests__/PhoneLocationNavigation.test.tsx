@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 
 import { MechLocation } from '@/types/construction';
+import { EquipmentCategory } from '@/types/equipment';
 
 import { type LocationData, slotsToCritEntries } from '../criticalSlotTypes';
 import { PhoneLocationNavigation } from '../PhoneLocationNavigation';
@@ -136,8 +137,18 @@ it('shows displayed used occupancy in a single tablist, counting paired entries 
       {
         index: 0,
         isDoubleSlot: true,
-        primary: { index: 0, type: 'equipment', name: 'Heat Sink' },
-        secondary: { index: 0, type: 'equipment', name: 'Heat Sink' },
+        primary: {
+          index: 0,
+          type: 'equipment',
+          category: EquipmentCategory.MISC_EQUIPMENT,
+          name: 'Heat Sink',
+        },
+        secondary: {
+          index: 0,
+          type: 'equipment',
+          category: EquipmentCategory.MISC_EQUIPMENT,
+          name: 'Heat Sink',
+        },
       },
     ],
   };
@@ -173,6 +184,7 @@ it('stays on the location whose equipment was tapped, also when it is let go', (
   const laser = {
     index: 1,
     type: 'equipment' as const,
+    category: EquipmentCategory.ENERGY_WEAPON,
     name: 'Medium Laser',
     equipmentId: 'laser',
   };

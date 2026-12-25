@@ -39,7 +39,11 @@ interface ISkillImprovement {
 
 export class PilotService {
   private repo = getPilotRepository();
-  createPilot = (options: ICreatePilotOptions): IPilotOperationResult => {
+  /** Each create takes a random id unless the caller names the new pilot. */
+  createPilot = (
+    options: ICreatePilotOptions,
+    id?: string,
+  ): IPilotOperationResult => {
     const errors = this.validateCreateOptions(options);
     if (errors.length > 0) {
       return {
@@ -48,25 +52,30 @@ export class PilotService {
         errorCode: PilotErrorCode.ValidationError,
       };
     }
-    return this.repo.create(options);
+    return this.repo.create(options, id);
   };
   createFromTemplate = (
     level: PilotExperienceLevel,
     identity: IPilotIdentity,
+    id?: string,
   ): IPilotOperationResult => {
     const template = PILOT_TEMPLATES[level];
-    return this.repo.create({
-      identity,
-      type: PilotType.Persistent,
-      skills: template.skills,
-      startingXp: template.startingXp,
-      rank: this.getRankForLevel(level),
-    });
+    return this.repo.create(
+      {
+        identity,
+        type: PilotType.Persistent,
+        skills: template.skills,
+        startingXp: template.startingXp,
+        rank: this.getRankForLevel(level),
+      },
+      id,
+    );
   };
   createRandom = (
     identity: IPilotIdentity,
     randomFn: () => number = Math.random,
     skills?: IPilotSkills,
+    id?: string,
   ): IPilotOperationResult => {
     if (skills !== undefined) {
       const errors = validatePilotSkills(skills);
@@ -85,13 +94,16 @@ export class PilotService {
     const hasAbility = randomFn() < 0.2;
     const spa = hasAbility ? pickRandomSPA(randomFn) : null;
     const abilityIds = spa ? [spa.id] : undefined;
-    return this.repo.create({
-      identity,
-      type: PilotType.Persistent,
-      skills: resolvedSkills,
-      startingXp: 0,
-      abilityIds,
-    });
+    return this.repo.create(
+      {
+        identity,
+        type: PilotType.Persistent,
+        skills: resolvedSkills,
+        startingXp: 0,
+        abilityIds,
+      },
+      id,
+    );
   };
   updatePilot = (
     id: string,

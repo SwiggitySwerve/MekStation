@@ -21,6 +21,7 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     rentedHospitalPrice: 0,
     rentedKitchenPrice: 0,
     rentedGuardPrice: 0,
+    rentedRepairBayPrice: 0,
     xpPerMission: 1,
     xpPerKill: 1,
     xpCostMultiplier: 1.0,
@@ -63,7 +64,11 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     maxLoanPercent: 50,
     defaultLoanRate: 10,
     taxFrequency: 'annually',
-    useFoodAndHousing: true,
+    // MekHQ e7adc2c6f CampaignOption.java:821-836.
+    payForFood: false,
+    payForHousing: false,
+    financialYear: 'annual',
+    exportFinancialYear: false,
     // MekHQ e7adc2c6f CampaignOption.java:849-866, CampaignOptions.java:211.
     innerSphereUnitPriceMultiplier: 1,
     clanUnitPriceMultiplier: 1,
@@ -109,6 +114,7 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     contractTransportMultiplier: 1,
     contractSalvageMultiplier: 1,
     useNonNegotiableTerms: true,
+    reputationInBargaining: true,
     repaySalvageOverage: false,
     // MekHQ starts both of these on (CampaignOption.java:1053 and 1099).
     useClanSalvageClause: false,
@@ -123,6 +129,8 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     partSearchPeople: 'support',
     partSearchWaitDays: 7,
     noExtinctParts: false,
+    // CampaignOption.java:304-305.
+    factionIntroductionYears: false,
     variableTechLevel: false,
     partSearchJumps: 2,
     noClanTradeWithOthers: true,

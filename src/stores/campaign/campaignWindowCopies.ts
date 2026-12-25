@@ -12,14 +12,11 @@
  * The same holds inside one window that opens another campaign while edits of
  * the last one are unsaved.
  */
-import {
-  createJSONStorage,
-  type PersistStorage,
-  type StateStorage,
-} from 'zustand/middleware';
+import type { PersistStorage, StateStorage } from 'zustand/middleware';
 
 import { CAMPAIGN_STORE_PERSIST_NAME } from '@/lib/campaign/persistence/lifecycleStorage';
 import { CAMPAIGN_ROSTER_STORE_NAME } from '@/services/persistence/browserStoreNames';
+import { changedStateStorage } from '@/stores/utils/changedStateStorage';
 import {
   clientSafeStorage,
   writeIfRoom,
@@ -148,13 +145,15 @@ function dropOwnUnsavedCopy(campaignId: string): void {
 }
 
 /**
- * The campaign store's storage: `lifecycleAwareStorage`, with writers noted and
- * with what the campaign says of the roster stored beside it.
+ * The campaign store's storage: `changedStateStorage`, with writers noted and
+ * with what the campaign says of the roster stored beside it. The writer is
+ * noted on every `set`, also when the campaign needs no write: that is where a
+ * storage that takes nothing more shows.
  */
 export function campaignWindowStorage<S extends IPersistedCampaign>():
   | PersistStorage<S>
   | undefined {
-  const storage = createJSONStorage<S>(() => lifecycleAwareStorage);
+  const storage = changedStateStorage<S>();
   return (
     storage && {
       ...storage,
@@ -167,6 +166,8 @@ export function campaignWindowStorage<S extends IPersistedCampaign>():
       setItem: (name, value) => {
         if (typeof window === 'undefined') return;
         keepUnsavedCopy(value.state.campaign?.id ?? null);
+        // The lag is no store field. The new object it makes is always written,
+        // and so is the first one without it.
         const rosterLag = rosterCopyLag();
         void storage.setItem(
           name,
@@ -264,6 +265,20 @@ export function clearStoredClaim(campaignId: string): void {
     );
     write(WRITER_KEY, { ...writer, unsaved: false });
   });
+}
+
+/**
+ * Whether the browser storage holds edits of a campaign that the server has not
+ * taken and this window does not hold.
+ */
+export function holdsForeignEdits(campaignId: string): boolean {
+  const writer = read<IWriter>(WRITER_KEY);
+  return (
+    (writer?.unsaved === true &&
+      writer.campaignId === campaignId &&
+      !isOwn(writer)) ||
+    clientSafeStorage.getItem(unsavedKey(campaignId)) !== null
+  );
 }
 
 /** Deletes the copy put aside for a campaign. */

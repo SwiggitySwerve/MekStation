@@ -209,6 +209,11 @@ function lostBattle(matchId: string, crew = pilotId): ICombatOutcome {
     },
     unitDeltas: [
       unit('unit-a', GameSide.Player, true),
+      {
+        ...unit('ally-a', GameSide.Player, true),
+        pilotRef: undefined,
+        playedBy: 'computer',
+      },
       unit('enemy-a', GameSide.Opponent, false),
     ],
     capturedAt: '2026-12-24T12:00:00.000Z',
@@ -284,6 +289,11 @@ describe.each([true, false])('with the campaign log %s', (journal) => {
         battleIds: ['battle-2'],
       },
     });
+    // The employer's unit was destroyed too, and is not the company's to correct.
+    expect(battle?.units.map(({ unitId }) => unitId)).toEqual([
+      'unit-a',
+      'enemy-a',
+    ]);
     expect(battle?.units[0]).toMatchObject({
       name: 'Locust LCT-1V',
       pilotName: 'Natasha',

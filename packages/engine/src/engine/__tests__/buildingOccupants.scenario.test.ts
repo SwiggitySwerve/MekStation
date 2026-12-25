@@ -13,6 +13,7 @@ import {
   MovementType,
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { isStrikeId } from '@/utils/gameplay/buildingStrikeOrder';
 import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
 import { createUnitFellEvent } from '@/utils/gameplay/gameEvents';
 import { deriveState } from '@/utils/gameplay/gameState';
@@ -175,6 +176,25 @@ describe('infantry in a building that is shot at', () => {
     build(battle, [at(battle, 'target').position], 1, cf);
     shell(battle, 'medium-laser-1');
     expect(taken(battle)).toEqual(share);
+    expectReplay(battle);
+  });
+
+  it('takes its share of the shot after the one that broke the building', () => {
+    const battle = catalogBattle(ATLAS, 3, SQUAD);
+    build(battle, [at(battle, 'target').position], 1, 5);
+    battle.session.applyHexAttack({
+      attackerId: 'attacker',
+      hex: at(battle, 'target').position,
+      targetKind: 'building',
+      weaponIds: [
+        weapon(battle, 'medium-laser-1'),
+        weapon(battle, 'medium-laser-2'),
+      ],
+    });
+    battle.load([6, 6]);
+    battle.session.advancePhase();
+    // Each laser lets 4 in, then the building falls for 1, doubled.
+    expect(taken(battle)).toEqual([4, 4, 2]);
     expectReplay(battle);
   });
 
@@ -352,6 +372,47 @@ describe('the computer against infantry in a building', () => {
     battle.session.advancePhase();
     expect(taken(battle).length).toBeGreaterThan(0);
     expectReplay(battle);
+  });
+
+  // PhysicalCalculator.java:319-322.
+  it('kicks a building next door for the platoon in it, and fires as well', () => {
+    const battle = catalogBattle(ATLAS, 1, PLATOON);
+    build(battle, [at(battle, 'target').position], 1, 90);
+    battle.session.runAITurn(GameSide.Player);
+    const orders = payloads<{ weaponAttacks: { weaponId: string }[] }>(
+      battle,
+      GameEventType.HexAttackDeclared,
+    );
+    expect(orders).toHaveLength(1);
+    const ids = orders[0].weaponAttacks.map(({ weaponId }) => weaponId);
+    expect(ids.filter(isStrikeId)).toEqual([
+      expect.stringMatching(/^strike:kick:/),
+    ]);
+    expect(ids.length).toBeGreaterThan(1);
+    battle.load(Array.from({ length: 200 }, () => 3));
+    battle.session.advancePhase();
+    battle.session.advancePhase();
+    expect(
+      payloads<{ weaponId: string }>(
+        battle,
+        GameEventType.HexAttackResolved,
+      ).filter(({ weaponId }) => isStrikeId(weaponId)),
+    ).toHaveLength(1);
+    expect(declared(battle, GameEventType.PhysicalAttackDeclared)).toEqual([]);
+    expectReplay(battle);
+  });
+
+  it('leaves out the kick where its guns alone bring the building down', () => {
+    const battle = catalogBattle(ATLAS, 1, PLATOON);
+    build(battle, [at(battle, 'target').position], 1, 15);
+    battle.session.runAITurn(GameSide.Player);
+    const [order] = payloads<{ weaponAttacks: { weaponId: string }[] }>(
+      battle,
+      GameEventType.HexAttackDeclared,
+    );
+    const ids = order.weaponAttacks.map(({ weaponId }) => weaponId);
+    expect(ids.length).toBeGreaterThan(1);
+    expect(ids.filter(isStrikeId)).toEqual([]);
   });
 
   it.each([

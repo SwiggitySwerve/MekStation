@@ -318,6 +318,31 @@ describe('weaponMountFiringArc — single pure mount-aware facing/arc owner', ()
   });
 });
 
+describe('the side guns of a spheroid', () => {
+  // ComputeArc.java:392-402: ahead is the right side's, behind the left's.
+  it.each([
+    [{ q: 0, r: -2 }, 'RIGHT_SIDE'],
+    [{ q: 2, r: -2 }, 'RIGHT_SIDE'],
+    [{ q: 1, r: 1 }, 'RIGHT_SIDE'],
+    [{ q: 0, r: 2 }, 'LEFT_SIDE'],
+    [{ q: -1, r: 2 }, 'LEFT_SIDE'],
+    [{ q: -1, r: -1 }, 'LEFT_SIDE'],
+  ])('at %j fires the %s', (target, side) => {
+    const firing = ['LEFT_SIDE', 'RIGHT_SIDE'].filter((location) =>
+      weaponMountCanFireAtHex(
+        {
+          position: { q: 0, r: 0 },
+          facing: Facing.North,
+          combatStateKind: 'aero',
+        },
+        { id: 'gun', location, mountingArcs: Object.values(FiringArc) },
+        target,
+      ),
+    );
+    expect(firing).toEqual([side]);
+  });
+});
+
 describe('the wing guns of an aircraft', () => {
   // ComputeArc.java:287-306, MegaMek 48fcb2f64: each its half of the way ahead.
   it.each([

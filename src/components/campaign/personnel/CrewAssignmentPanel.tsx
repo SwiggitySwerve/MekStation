@@ -1,13 +1,13 @@
 /**
  * The side panel's Assignment tab: the pilot's unit in this campaign, or the
- * campaign's units that have no pilot, or a vehicle with a free seat, and
+ * campaign's units that have no pilot, or a free seat for a further person, and
  * need their trade. The survivor of a destroyed unit sees both.
  * Reads and writes the campaign roster, which is what readiness and launch
  * check.
  */
 
 import Link from 'next/link';
-import React, { useState } from 'react';
+import React, { useState, useSyncExternalStore } from 'react';
 import { useStore } from 'zustand';
 
 import { CampaignRow } from '@/components/campaign/CampaignRow';
@@ -17,9 +17,17 @@ import {
   hasCrewTrade,
   otherUnitsNote,
 } from '@/lib/campaign/personnel/crewTrade';
+import {
+  seatsKnown,
+  subscribeSeats,
+} from '@/lib/campaign/personnel/knownSeats';
 import { crewOf } from '@/lib/campaign/personnel/pilotSeats';
 import { isRosterPilotDeployable } from '@/lib/campaign/personnel/statusRules';
-import { crewSeats, seatCount } from '@/lib/campaign/personnel/vehicleCrew';
+import {
+  crewSeats,
+  seatCount,
+  seatTrade,
+} from '@/lib/campaign/personnel/vehicleCrew';
 import { pilotAssignmentHref } from '@/lib/campaign/readiness/selectUnitReadiness';
 import {
   assignCampaignPilot,
@@ -37,6 +45,7 @@ export function CrewAssignmentPanel({
   pilotId,
 }: CrewAssignmentPanelProps): React.ReactElement {
   const units = useCampaignRosterStore((state) => state.units);
+  const pilots = useCampaignRosterStore((state) => state.pilots);
   const getUnitReadiness = useCampaignRosterStore(
     (state) => state.getUnitReadiness,
   );
@@ -48,11 +57,11 @@ export function CrewAssignmentPanel({
     useCampaignStore(),
     (state) => state.campaign?.id,
   );
+  // Older 'Mechs and small craft show their seats once the load has read their designs.
+  useSyncExternalStore(subscribeSeats, seatsKnown, seatsKnown);
   const [error, setError] = useState<string | null>(null);
 
-  const pilot = useCampaignRosterStore((state) =>
-    state.pilots.find((entry) => entry.pilotId === pilotId),
-  );
+  const pilot = pilots.find((entry) => entry.pilotId === pilotId);
   const current = units.find((unit) => crewOf(unit).includes(pilotId));
   const currentSeats = current && seatCount(current, limits?.[current.unitId]);
   const crewHref =
@@ -77,7 +86,7 @@ export function CrewAssignmentPanel({
     )
     .map((unit) => ({
       ...unit,
-      trade: limits?.[unit.unitId]?.crewRole,
+      trade: seatTrade(unit, limits?.[unit.unitId], pilots),
       seats: seatCount(unit, limits?.[unit.unitId]),
     }));
   // Some of them have a pilot already and room for more.

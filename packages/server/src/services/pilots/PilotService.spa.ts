@@ -48,7 +48,13 @@ export function purchasePilotSPA(
   const designationError = validateDesignation(spa, options?.designation);
   if (designationError) return validationError(designationError);
 
-  const xpCost = spa.xpCost ?? 0;
+  // During creation the opposite is settled as `removePilotSPA` does, in the
+  // same sum: an Unfit pilot gives the 40 back and pays 40 for Fit.
+  const price = spa.xpCost ?? 0;
+  const opposite = repo.isInCreation(pilotId)
+    ? pilot.abilities.find((a) => a.abilityId === spa.replaces)
+    : undefined;
+  const xpCost = price - (opposite?.xpSpent ?? 0);
   const xpResult = applySpaXp(repo, pilotId, pilot, xpCost);
   if (xpResult) return xpResult;
 
@@ -57,7 +63,7 @@ export function purchasePilotSPA(
     spa.id,
     undefined,
     options?.designation,
-    xpCost,
+    price,
   );
 
   if (!addResult.success) {
@@ -65,7 +71,11 @@ export function purchasePilotSPA(
     return addResult;
   }
 
-  return { success: true, id: pilotId };
+  // The new ability takes the place of its opposite (PersonnelOptions.java:552-574
+  // at e7adc2c6).
+  return spa.replaces
+    ? repo.removeAbility(pilotId, spa.replaces)
+    : { success: true, id: pilotId };
 }
 
 export function removePilotSPA(

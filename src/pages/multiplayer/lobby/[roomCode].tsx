@@ -4,6 +4,7 @@
 import { useRouter } from 'next/router';
 import { useEffect, useMemo, useState } from 'react';
 
+import type { MatchLoadFailure } from '@/lib/multiplayer/client';
 import type { MultiplayerTokenState } from '@/lib/multiplayer/client/playerToken';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 import type { ILobbyUpdated } from '@/types/multiplayer/Protocol';
@@ -22,6 +23,7 @@ import { Button, Input, LoadingState, Notice } from '@/components/ui';
 import { useMultiplayerSession } from '@/hooks/useMultiplayerSession';
 import { SIGN_IN_EXPIRED } from '@/lib/multiplayer/client';
 import { buildWsUrl, mintToken } from '@/lib/multiplayer/client/playerToken';
+import { MATCH_LOAD_FAILED_TEXTS } from '@/lib/multiplayer/tacticalLifecycleState';
 import {
   LobbyMatchFrame,
   LobbyMatchHeader,
@@ -53,6 +55,13 @@ interface IResolveError {
 
 const INVITE_FAILED = 'The invite could not be opened';
 
+/**
+ * A running match has no room code any more. Its players return by its id,
+ * which is a UUID, in the place of the code.
+ */
+const isMatchId = (room: string): boolean =>
+  /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(room);
+
 function useInviteResolution(roomCode: string | null): {
   readonly resolution: IInviteResolution | null;
   readonly resolveError: IResolveError | null;
@@ -65,6 +74,10 @@ function useInviteResolution(roomCode: string | null): {
 
   useEffect(() => {
     if (!roomCode) return;
+    if (isMatchId(roomCode)) {
+      setResolution({ matchId: roomCode, status: 'active' });
+      return;
+    }
     let cancelled = false;
     setResolveError(null);
     void (async () => {
@@ -186,8 +199,8 @@ function LobbyAuthPrompt({
 }): React.ReactElement {
   return (
     <div className="text-text-theme-primary mx-auto max-w-md px-4 pt-4 pb-8 md:pt-8">
-      <MatchPageHeader title="Lobby">
-        <RoomCode code={roomCode} />
+      <MatchPageHeader title={isMatchId(roomCode) ? 'Your Match' : 'Lobby'}>
+        {!isMatchId(roomCode) && <RoomCode code={roomCode} />}
       </MatchPageHeader>
       <form
         onSubmit={(event) => {
@@ -229,8 +242,11 @@ function LobbyAuthPrompt({
 
 /** The page goes on trying; the button, once offered, tries at once. */
 function ConnectionLost({
+  loadFailed = false,
   onReconnect,
 }: {
+  /** The server answered that it could not load the match. */
+  readonly loadFailed?: MatchLoadFailure;
   readonly onReconnect: (() => void) | null;
 }): React.ReactElement {
   return (
@@ -245,7 +261,9 @@ function ConnectionLost({
           )
         }
       >
-        The connection was lost. Connecting again...
+        {loadFailed
+          ? MATCH_LOAD_FAILED_TEXTS[loadFailed]
+          : 'The connection was lost. Connecting again...'}
       </Notice>
     </div>
   );
@@ -253,8 +271,10 @@ function ConnectionLost({
 
 function LobbyJoiningState({
   error,
+  loadFailed = false,
   onReconnect,
 }: {
+  readonly loadFailed?: MatchLoadFailure;
   readonly error?: ReturnType<typeof useMultiplayerSession>['error'];
   readonly onReconnect: (() => void) | null;
 }): React.ReactElement {
@@ -262,8 +282,8 @@ function LobbyJoiningState({
     <div className="text-text-theme-primary mx-auto max-w-2xl px-4 pt-4 pb-8 md:pt-8">
       <MatchPageHeader title="Lobby" />
       <LoadingState message="Joining lobby..." />
-      {onReconnect ? (
-        <ConnectionLost onReconnect={onReconnect} />
+      {onReconnect || loadFailed ? (
+        <ConnectionLost loadFailed={loadFailed} onReconnect={onReconnect} />
       ) : (
         error && <Notice className="mt-2">{error.reason}</Notice>
       )}
@@ -393,6 +413,11 @@ export default function LobbyPage(): React.ReactElement {
     if (!roomCode || !tokenState || !resolution) return;
     storeMultiplayerToken(roomCode, tokenState, resolution.matchId);
   }, [roomCode, tokenState, resolution]);
+  // A lobby that never opened leaves no sign-in behind in this tab.
+  useEffect(() => {
+    if (roomCode && resolveError && !readMultiplayerMatchId(roomCode))
+      clearMultiplayerTokenCredential(roomCode);
+  }, [roomCode, resolveError]);
   const [password, setPassword] = useState<string>('');
   const [authError, setAuthError] = useState<string | null>(null);
 
@@ -506,6 +531,7 @@ export default function LobbyPage(): React.ReactElement {
     return (
       <LobbyJoiningState
         error={session.error}
+        loadFailed={session.clientLifecycle?.loadFailed}
         onReconnect={session.reconnectNow}
       />
     );
@@ -526,7 +552,11 @@ export default function LobbyPage(): React.ReactElement {
       <LobbyMatchFrame notice={sessionNotice}>
         <HomeDoorControl room={roomCode} auth={tokenState} session={session} />
         <NetworkedGameSurface
-          roomHeader={<LobbyMatchHeader roomCode={roomCode} />}
+          roomHeader={
+            <LobbyMatchHeader
+              roomCode={isMatchId(roomCode) ? undefined : roomCode}
+            />
+          }
           compactAvailability
           fitViewport
           mirrorSession={session.mirrorSession}
@@ -545,8 +575,8 @@ export default function LobbyPage(): React.ReactElement {
             (seat) =>
               seat.kind === 'spectator' && seat.occupant?.playerId === playerId,
           )}
-          onRevealUnit={(unitId, detail) =>
-            session.sendIntent({ kind: 'RevealUnit', unitId, detail })
+          onRevealUnit={(unitId, detail, toSide) =>
+            session.sendIntent({ kind: 'RevealUnit', unitId, detail, toSide })
           }
           status={session.status}
           pausedInfo={session.pausedInfo}
@@ -573,7 +603,12 @@ export default function LobbyPage(): React.ReactElement {
       data-layout="lobby"
       className="text-text-theme-primary mx-auto flex min-h-full max-w-4xl flex-col px-4 pt-4 md:min-h-0 md:py-8"
     >
-      {reconnecting && <ConnectionLost onReconnect={session.reconnectNow} />}
+      {reconnecting && (
+        <ConnectionLost
+          loadFailed={session.clientLifecycle?.loadFailed}
+          onReconnect={session.reconnectNow}
+        />
+      )}
       {/* Nothing sent now would reach the server, so every control is off. */}
       <fieldset
         disabled={reconnecting}

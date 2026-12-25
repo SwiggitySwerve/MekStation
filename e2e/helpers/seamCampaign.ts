@@ -72,30 +72,29 @@ export async function createUniqueSeamCampaign(
 /**
  * Click the FIRST available `add-unit-*` wizard template button twice —
  * guaranteeing two roster units share one canonical `unitRef` — plus one
- * click each on the next `extraTemplates` distinct templates, then add
- * and assign one pilot per unit. Returns the total unit count added.
+ * click each on the next `extraTemplates` distinct templates and one on the
+ * saved design named `savedDesign`, then add and assign one pilot per unit. Returns the total unit count added.
  *
  * WHY not `createCampaignViaWizard`'s own roster step (design D3's
  * mirrored-ref requirement, W2 group 4): that step cycles
  * `addUnitButtons.nth(index % availableUnitButtons)` for `rosterSize`
  * clicks, so a repeated `unitRef` only appears once `rosterSize` exceeds
  * the wizard's template count (4, `CreateCampaignPage.RosterStep.tsx`).
- * But the mission-readiness launch cap
- * (`DEFAULT_MAX_UNITS = 4`, `missionReadinessProjection.ts`) blocks
- * launching more than 4 SELECTED units — a 5-unit roster can never be
- * fully selected for launch, so the wraparound duplicate can never reach
- * battle. Explicitly clicking one template twice keeps the whole roster
- * (and thus the whole selection) inside the 4-unit cap while still
+ * But the launch page ticks only the first 4 units
+ * (`PRESELECTED_UNITS`, `missionReadinessProjection.ts`), so the
+ * wraparound duplicate of a 5-unit roster would stay home. Explicitly
+ * clicking one template twice keeps the whole roster ticked while still
  * guaranteeing the mirrored pair, "under the journey's own control"
  * (design D3) rather than depending on roster size arithmetic.
  */
 export async function addMirroredCanonicalRefRosterUnits(
   page: Page,
   extraTemplates = 0,
+  savedDesign?: string,
 ): Promise<number> {
   const addUnitButtons = page.locator('[data-testid^="add-unit-"]');
   await expect(addUnitButtons.first()).toBeVisible({ timeout: 10_000 });
-  const totalUnits = 2 + extraTemplates;
+  const totalUnits = 2 + extraTemplates + (savedDesign ? 1 : 0);
 
   // The mirrored pair: same template, distinct roster entries.
   await addUnitButtons.nth(0).click();
@@ -104,6 +103,10 @@ export async function addMirroredCanonicalRefRosterUnits(
   for (let index = 0; index < extraTemplates; index += 1) {
     await addUnitButtons.nth(index + 1).click();
   }
+  if (savedDesign)
+    await page
+      .getByRole('button', { name: `Add saved design ${savedDesign}` })
+      .click();
 
   for (let index = 0; index < totalUnits; index += 1) {
     await page.getByTestId('add-pilot-btn').click();
@@ -127,6 +130,8 @@ export interface MirroredRosterCampaignOptions {
    * inside the 4-unit mission-readiness launch cap).
    */
   readonly extraTemplates?: number;
+  /** Name of a design in the library that joins as the last unit. */
+  readonly savedDesign?: string;
 }
 
 /**
@@ -178,7 +183,11 @@ export async function createUniqueSeamCampaignWithMirroredRoster(
     page.getByRole('heading', { name: 'Configure Roster' }),
   ).toBeVisible();
 
-  await addMirroredCanonicalRefRosterUnits(page, options.extraTemplates ?? 0);
+  await addMirroredCanonicalRefRosterUnits(
+    page,
+    options.extraTemplates ?? 0,
+    options.savedDesign,
+  );
 
   await page.getByTestId('wizard-next-btn').click();
   await expect(

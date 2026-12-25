@@ -295,7 +295,7 @@ describe('M2 — Host Migration on Host Disconnect', () => {
     store.close();
   });
 
-  it('does not abort the match and migration survives the original host reconnecting', async () => {
+  it('does not abort the match, and the first host has the role again on return', async () => {
     const store = new DurableMatchStore({ path: ':memory:' });
     const matchId = 'migrate-reconnect';
     const host = await makeActiveHost(store, matchId);
@@ -309,8 +309,7 @@ describe('M2 — Host Migration on Host Disconnect', () => {
 
     expect(host.isClosed()).toBe(false); // never aborted
 
-    // The original host reconnects. Privilege STAYS migrated (design
-    // Open-Question resolution — no privilege ping-pong).
+    // The first host is back within the reconnect time (see hostReturns.test).
     const hostSock2 = makeSocket();
     host.attachSocket(hostSock2, 'pid_host');
     await host.handleSessionJoin(
@@ -324,7 +323,7 @@ describe('M2 — Host Migration on Host Disconnect', () => {
     await flush();
 
     const meta = await store.getMatchMeta(matchId);
-    expect(meta.hostPlayerId).toBe('pid_opp'); // still migrated
+    expect(meta.hostPlayerId).toBe('pid_host');
     expect(host.isClosed()).toBe(false);
     store.close();
   });

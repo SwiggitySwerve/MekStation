@@ -1,6 +1,6 @@
 /** The hosted board of a battle that arrives as a view of what one knows. */
 import '@testing-library/jest-dom';
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 
 import type { IGameEvent, IGameSession } from '@/types/gameplay';
 
@@ -132,6 +132,61 @@ describe('the board of a battle with hidden information', () => {
       inSight: { identified: true },
     });
     expect(steps.get('exact')).toBeNull();
+  });
+});
+
+describe('the page of a co-op mission with hidden information', () => {
+  /** The host in Command HQ holds the open record; a guest there does not. */
+  function showMission(session: IGameSession) {
+    const reveal = jest.fn();
+    render(
+      <NetworkedGameSurface
+        mirrorSession={session}
+        mirrorEvents={session.events}
+        seats={[]}
+        playerId="gm"
+        hostPlayerId="gm"
+        status="ready"
+        pausedInfo={null}
+        closedInfo={null}
+        intentError={null}
+        onClearIntentError={jest.fn()}
+        onSendGameIntent={jest.fn(() => true)}
+        unitOwners={new Map([['blue-1', 'blue']])}
+        spectator
+        onRevealUnit={reveal}
+      />,
+    );
+    return reveal;
+  }
+
+  it('lets the game master reveal an enemy to the company', () => {
+    const open = buildMirrorSessionGated(RECORD.slice(0, 3));
+    if (open.kind !== 'session') throw new Error(open.kind);
+    const reveal = showMission(open.session);
+    expect(screen.getByText('What Your Company Knows')).toBeInTheDocument();
+    expect(screen.getByText('What The Enemy Knows')).toBeInTheDocument();
+    const row = screen.getByTestId(`reveal-${GameSide.Player}-red-1`);
+    fireEvent.click(
+      within(row).getByRole('button', {
+        name: 'Rough Condition',
+        hidden: true,
+      }),
+    );
+    expect(reveal).toHaveBeenCalledWith('red-1', 'identified', GameSide.Player);
+  });
+
+  it('lets the game master correct a value', () => {
+    const open = buildMirrorSessionGated(RECORD.slice(0, 3));
+    if (open.kind !== 'session') throw new Error(open.kind);
+    showMission(open.session);
+    expect(screen.getByText('Correct a Value')).toBeInTheDocument();
+  });
+
+  it('offers neither to anybody who holds only a view', () => {
+    showMission(mirror('watcher', 3));
+    expect(screen.queryByTestId('game-master-reveal')).toBeNull();
+    expect(screen.queryByText('Correct a Value')).toBeNull();
   });
 });
 

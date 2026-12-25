@@ -39,6 +39,10 @@ import {
 export { resolveLiveWeaponLegalityRoster } from './criticalWeaponIdentity';
 import { itemAt } from '@/utils/indexed';
 
+import {
+  popUpMineFireModes,
+  popUpMineModeLabel,
+} from './battlearmor/popUpMines';
 import { isFlamer } from './damage/targetHeat';
 import { iNarcFireModes, isINarcBeaconWeapon } from './designatorMarkers';
 import { applyDestroyedArtemisFcsToWeapons } from './fireControlLoss';
@@ -71,6 +75,8 @@ export function weaponFireModes(
 ): readonly WeaponFireMode[] {
   if (isFlamer(weaponId, weaponName)) return ['Direct', 'Heat'];
   if (workingRiscPulseModule(unit, weaponId)) return ['Direct', 'Pulse'];
+  const mines = popUpMineFireModes(weaponId, weaponName, unit?.ammoState);
+  if (mines) return mines;
   const autocannon = autocannonFireModes(weaponId, weaponName, unit?.ammoState);
   if (autocannon) return autocannon;
   const mml = mmlFireModes(weaponId, weaponName, unit?.ammoState);
@@ -102,7 +108,11 @@ export function fireModeLabel(
     isINarcBeaconWeapon({ id: weaponId, name: weaponName })
   )
     return 'Homing';
-  return autocannonModeLabel(mode, weaponId, weaponName) ?? mode;
+  return (
+    popUpMineModeLabel(mode, weaponId, weaponName) ??
+    autocannonModeLabel(mode, weaponId, weaponName) ??
+    mode
+  );
 }
 
 /**
@@ -221,6 +231,7 @@ export function buildWeaponAttack(
     mediumRange: wData.mediumRange,
     longRange: wData.longRange,
     extremeRange: wData.extremeRange,
+    ...(wData.inFlight ? { inFlight: true } : {}),
     isCluster: false,
     isTorpedo: wData.isTorpedo,
     ...calledShotOf(options?.calledShots?.[weaponId]),
