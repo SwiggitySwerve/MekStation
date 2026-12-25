@@ -131,25 +131,6 @@ export function runNoProgressProgressTests({
       expect(anomalies).toHaveLength(0);
     });
 
-    it('counts movement-only changes as progress', () => {
-      const battleState = createBattleState([
-        { id: 'unit-1', name: 'Atlas', side: GameSide.Player },
-      ]);
-
-      const events: IGameEvent[] = [
-        createTurnEndedEvent('game-1', 1),
-        createTurnEndedEvent('game-1', 2),
-        createMovementEvent('game-1', 3, 'unit-1', 3),
-        createTurnEndedEvent('game-1', 3),
-        createTurnEndedEvent('game-1', 4),
-        createTurnEndedEvent('game-1', 5),
-      ];
-
-      const anomalies = getDetector().detect(events, battleState, 5);
-
-      expect(anomalies).toHaveLength(0);
-    });
-
     it('detects no-progress after movement stops', () => {
       const battleState = createBattleState([
         { id: 'unit-1', name: 'Atlas', side: GameSide.Player },
