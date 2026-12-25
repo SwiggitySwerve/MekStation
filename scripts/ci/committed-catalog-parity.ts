@@ -36,25 +36,6 @@ const Row = z.object({
   reason: z.string().optional(),
 });
 
-// These are Root's known classes at this measured commit, not predicates that
-// automatically classify every future change to the same fields.
-const knownClasses = [
-  ['mech Omni fields', 'isOmni / baseChassisHeatSinks'],
-  ['mech Clan name', 'clanName'],
-  ['mech slot-only equipment', 'equipment'],
-  ['Ares configuration', 'configuration'],
-  ['Tripod center-leg keys', 'armor.allocation.CL / CENTER_LEG; criticalSlots'],
-  ['Patchwork armor', 'armor.allocation'],
-  ['FrankenMek donor tonnage', 'structure.locationTonnage / typeByLocation'],
-  ['aerospace source tech type', 'sourceTechType'],
-].map(([name, fields]) => ({
-  name,
-  fields,
-  owner: 'C2',
-  direction: 'catalog-behind',
-  measuredCommit: '3e96c2283549ec025290382283b15b22c52c37bc',
-}));
-
 const record = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -94,7 +75,6 @@ export interface IObjectParity {
   status: 'not-measured' | 'partial' | 'measured';
   byFamily: Record<string, ICounts>;
   ledger: ILedgerRow[];
-  knownClasses: typeof knownClasses;
   errors: string[];
 }
 
@@ -107,7 +87,6 @@ export function buildObjectParity(
     status: 'not-measured',
     byFamily: {},
     ledger: [],
-    knownClasses,
     errors: [],
   };
   const byFile = new Map(joins.map((join) => [join.catalogFile, join]));

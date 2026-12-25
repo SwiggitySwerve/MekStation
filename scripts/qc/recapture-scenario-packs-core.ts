@@ -91,7 +91,6 @@ import {
 } from '../../e2e/scenario-packs/manifest';
 import { type ComparableTransaction } from '../../packages/play/src/lib/campaign/fastForward/invariants/comparableRunState';
 import { signFor } from '../../packages/play/src/lib/campaign/fastForward/invariants/ledger';
-import { CURRENT_CAMPAIGN_SCHEMA_VERSION } from '../../packages/play/src/lib/campaign/persistence/campaignMigration';
 import { MATCH_LOG_DB_VERSION } from '../../packages/play/src/lib/p2p/matchLogStorageSchema';
 import {
   campaignPackSchema,
@@ -117,10 +116,6 @@ const MINT_SCRIPT_PATH = path.join(
   'qc',
   'mint-scenario-pack.mjs',
 );
-
-// Referenced only for the doc comment above / readers cross-checking the
-// production ceiling this file's schema re-validation rides on.
-void CURRENT_CAMPAIGN_SCHEMA_VERSION;
 
 // =============================================================================
 // File backup/restore — a local recapture run must not dirty the tree

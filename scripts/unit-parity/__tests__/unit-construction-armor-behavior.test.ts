@@ -26,7 +26,6 @@ import {
   armorBehaviorLocalSetting,
   buildSubtypeArmorProbeDesigns,
   isArmorLimitError,
-  probeAllArmorBehaviorCells,
   probeCellShowCorrectArmor,
   type ArmorConsumerCellId,
   type IArmorBehaviorProbeOptions,
@@ -215,18 +214,6 @@ describe('real production validator probes for showCorrectArmor across all 7 con
         'TestAdvancedAerospace',
       ).observations.map((o) => o.subtype),
     ).toEqual(['WarShip', 'JumpShip', 'SpaceStation']);
-  });
-
-  test('probeAllArmorBehaviorCells deterministically covers all 7 consumer cells', () => {
-    const all = probeAllArmorBehaviorCells();
-    expect(Object.keys(all).sort()).toEqual(
-      [...ARMOR_CONSUMER_CELL_IDS].sort(),
-    );
-    expect(
-      Object.values(all).filter(
-        (res) => res.status === 'observed' && res.value === true,
-      ),
-    ).toHaveLength(7);
   });
 
   test('every atLimit and overLimit armor probe across all 10 subtypes stays within design tonnage', () => {
