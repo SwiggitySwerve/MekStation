@@ -71,6 +71,7 @@ function applyGmCombatProjectedEffect(
     case 'turn-order':
       return appendGmCombatEvent(applyTurnOrderEffect(state, effect), effect);
     case 'lifecycle':
+    case 'equipment-restore':
       return appendGmCombatEvent(
         patchUnit(state, effect.unitId, effect.after),
         effect,
