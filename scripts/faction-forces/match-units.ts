@@ -73,23 +73,21 @@ function hasAdvancedTech(
 
 /** Only 'Mechs and vehicles are balanced by their technology. */
 const isBalanced = ({ unitType = '' }: IUnitFile): boolean =>
-  !['Infantry', 'BattleArmor', 'Aerospace'].includes(unitType);
+  unitType !== 'Aerospace';
 
 /**
  * How the vehicles of a table move (IUnitGenerator.MIXED_TANK_VTOL): no rails
  * and nothing that floats.
  */
 const GROUND_AND_VTOL = ['Tracked', 'Wheeled', 'Hover', 'WiGE', 'VTOL'];
-/** What infantry on foot never uses (IUnitGenerator.ALL_INFANTRY_MODES). */
-const NOT_FOR_INFANTRY = ['SUBMARINE', 'VTOL'];
 
 /** Whether MekHQ draws a unit that moves like this one. */
 function movesRight({ unitType, motionType }: IUnitFile): boolean {
-  if (!motionType || ['BattleArmor', 'Aerospace'].includes(unitType ?? ''))
-    return true;
-  return unitType === 'Infantry'
-    ? !NOT_FOR_INFANTRY.includes(motionType)
-    : GROUND_AND_VTOL.includes(motionType);
+  return (
+    !motionType ||
+    unitType === 'Aerospace' ||
+    GROUND_AND_VTOL.includes(motionType)
+  );
 }
 
 const normal = (name: string): string =>
@@ -115,8 +113,6 @@ export function createUnitMatcher(input: {
   readonly introductory: ReadonlySet<string>;
   /** What the report calls them. */
   readonly kind: string;
-  /** A heavier unit is never drawn. */
-  readonly mostTons?: number;
 }) {
   const byName = new Map<string, ICatalogUnit>();
   for (const unit of input.catalog) {
@@ -165,8 +161,7 @@ export function createUnitMatcher(input: {
           !clan &&
           isBalanced(file) &&
           hasAdvancedTech(file, input.introductory),
-        ...((file.movement?.cruiseMP === 0 ||
-          unit.tonnage > (input.mostTons ?? Infinity)) && { neverDrawn: true }),
+        ...(file.movement?.cruiseMP === 0 && { neverDrawn: true }),
       };
     }
     found.set(key, facts);

@@ -6,7 +6,6 @@ import { createUnitMatcher } from '../match-units';
 import {
   createRatGenerator,
   AIRCRAFT_WEIGHTS,
-  TROOP_WEIGHTS,
   type IRatChassis,
   type IRatEraFaction,
   type IRatFaction,
@@ -214,57 +213,6 @@ it('draws tanks and VTOLs for the vehicles, but no trailer, train or boat', () =
   });
   const shares = sharesOf(generator, generator.getFaction('IS')!, 3000);
   expect(Object.fromEntries(shares)).toEqual({ Tank: 50, Copter: 50 });
-});
-
-it('draws infantry as the source has it, but none too heavy to carry', () => {
-  const platoon = (id: string, tonnage: number, motionType = 'FOOT') => ({
-    id,
-    chassis: id,
-    model: '',
-    tonnage,
-    techBase: 'INNER_SPHERE',
-    year: 2900,
-    path: motionType,
-  });
-  const { match } = createUnitMatcher({
-    catalog: [
-      platoon('Foot', 2.5),
-      platoon('Guns', 30),
-      platoon('Divers', 5, 'SUBMARINE'),
-    ],
-    nameChanges: '',
-    readUnit: ({ path }) => ({
-      unitType: 'Infantry',
-      engine: { type: '' },
-      armor: { type: '' },
-      motionType: path,
-      equipment: [{ id: 'rifle' }],
-    }),
-    introductory: new Set(),
-    kind: 'Infantry',
-    mostTons: 16,
-  });
-  const root = new DOMParser().parseFromString(
-    `<ratgen><factions><faction key="IS"><pctSL>0,0,0,0,0</pctSL><pctClan>100,100,100,100,100</pctClan><weightDistribution era="3000" unitType="Mek">0,0,0,1</weightDistribution></faction></factions><units>${[
-      'Foot',
-      'Guns',
-      'Divers',
-    ]
-      .map(
-        (name) =>
-          `<chassis name="${name}" unitType="Infantry"><availability>IS:6</availability><model name=""><availability>IS:8</availability></model></chassis>`,
-      )
-      .join('')}</units></ratgen>`,
-    'text/xml',
-  ).documentElement as Element;
-  const era = readEra(3000, root, match, 'infantry');
-  expect(era.factions).toEqual({ IS: {} });
-  const generator = createRatGenerator(
-    { factions: [faction('IS')], eras: [era] },
-    TROOP_WEIGHTS,
-  );
-  const shares = sharesOf(generator, generator.getFaction('IS')!, 3000);
-  expect(Object.fromEntries(shares)).toEqual({ Foot: 100 });
 });
 
 it('draws aerospace fighters by weight, and no conventional ones', () => {
