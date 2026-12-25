@@ -9,6 +9,7 @@ import {
   type ICustomUnitIndexEntry,
   type IVersionMetadata,
   type ISerializedUnitEnvelope,
+  type IUnitExportGroup,
   type ICloneNameSuggestion,
   type IUnitOperationResult,
   UnitErrorCode,
@@ -380,21 +381,20 @@ export class CustomUnitApiService {
     };
   };
 
-  /**
-   * Export a unit as JSON envelope
-   */
-  exportUnit = async (id: string): Promise<ISerializedUnitEnvelope | null> => {
-    const failed = 'The design could not be exported';
-    const response = await sendRequest(
-      failed,
-      `${API_BASE}/custom/${encodeURIComponent(id)}/export`,
+  /** Read up to MAX_EXPORT_GROUP designs for an export; see IUnitExportGroup. */
+  exportUnits = async (
+    ids: readonly string[],
+  ): Promise<IUnitExportGroup['designs']> => {
+    const { designs } = await loadJson<IUnitExportGroup>(
+      'The designs could not be exported',
+      `${API_BASE}/custom/export`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids }),
+      },
     );
-
-    if (response.status === 404) {
-      return null;
-    }
-
-    return readJson<ISerializedUnitEnvelope>(failed, response);
+    return designs;
   };
 
   /**

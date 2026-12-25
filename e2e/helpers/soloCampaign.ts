@@ -155,6 +155,7 @@ type DeskRequest =
   | 'Cancel'
   | 'SetHouseRules'
   | 'Recover'
+  | 'Buy'
   | 'AssignPilot';
 type BattleRequest =
   | 'Battle'

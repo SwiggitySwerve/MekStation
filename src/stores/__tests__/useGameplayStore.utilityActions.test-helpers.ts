@@ -147,9 +147,6 @@ function forceMovementState(session: IGameSession): IGameSession {
 function forceProneMovementState(session: IGameSession): IGameSession {
   return {
     ...session,
-    units: session.units.map((unit) =>
-      unit.id === 'player-a' ? { ...unit, piloting: 2 } : unit,
-    ),
     currentState: {
       ...session.currentState,
       status: GameStatus.Active,
@@ -262,7 +259,13 @@ describe('useGameplayStore utility actions', () => {
       },
     });
 
-    useGameplayStore.getState().handleAction('stand');
+    // Both dice roll 4: below 5 the unit stays prone.
+    const randomSpy = jest.spyOn(Math, 'random').mockReturnValue(0.5);
+    try {
+      useGameplayStore.getState().handleAction('stand');
+    } finally {
+      randomSpy.mockRestore();
+    }
 
     const updated = useGameplayStore.getState().session!;
     expect(

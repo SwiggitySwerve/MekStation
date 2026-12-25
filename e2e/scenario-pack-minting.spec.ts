@@ -76,6 +76,7 @@ import { seedHiringHall } from './helpers/campaignSeeders';
 import { startCoopMissionCampaign } from './helpers/coopMission';
 import {
   createUniqueSeamCampaignWithMirroredRoster,
+  launchedForces,
   launchSelectedRosterToPreBattle,
   openSeamMissionLaunchBriefing,
   selectAllRosterUnits,
@@ -663,6 +664,11 @@ async function mintCombatMidbattle(page: Page): Promise<void> {
   await openSeamMissionLaunchBriefing(page, campaign.campaignId);
   const selectedUnitCount = await selectAllRosterUnits(page);
   const launch = await launchSelectedRosterToPreBattle(page);
+  const { units } = await launchedForces(
+    page,
+    launch.encounterId,
+    selectedUnitCount,
+  );
 
   await page.goto(
     `/gameplay/encounters/${encodeURIComponent(launch.encounterId)}/pre-battle?seed=${COMBAT_MIDBATTLE_SEED}`,
@@ -682,13 +688,12 @@ async function mintCombatMidbattle(page: Page): Promise<void> {
   });
   await openBattleRoster(page);
 
-  const expectedUnitIdentities = selectedUnitCount * 2;
   await expect
     .poll(() => countMintedDistinctTestIdSuffixes(page, 'unit-token-'), {
       timeout: 20_000,
       message: 'waiting for every unit token to mount on the battle map',
     })
-    .toBe(expectedUnitIdentities);
+    .toBe(units);
   await closeBattleRoster(page);
 
   for (let advance = 0; advance < ADVANCES_TO_MID_BATTLE; advance += 1) {

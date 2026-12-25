@@ -429,6 +429,7 @@ function refusalState(
 /** Maps the shipped sync vocabulary onto the shared one. */
 function lifecycleFromSyncState(state: CampaignSyncUxState): LifecycleState {
   switch (state) {
+    case 'access-ended':
     case 'blocked':
       return 'blocked';
     // `resyncing` (a rebaseline landed) and `catching-up` (a first load)
@@ -465,6 +466,9 @@ export function toCampaignLifecyclePosture(
   facts: ICampaignLifecycleFacts,
 ): ICampaignLifecyclePosture {
   const lifecycleState = deriveGuestLifecycleState(sync.state, facts);
+  // Nothing the server refused earlier matters, or can be retried, any more.
+  if (sync.state === 'access-ended')
+    return { ...sync, lifecycleState, recovery: null };
   return {
     ...sync,
     lifecycleState,
@@ -481,6 +485,7 @@ function deriveGuestLifecycleState(
   syncState: CampaignSyncUxState,
   facts: ICampaignLifecycleFacts,
 ): LifecycleState {
+  if (syncState === 'access-ended') return 'blocked';
   // A refusal outranks the transport posture: being connected to a
   // source that will not take your command is exactly the situation
   // where a hopeful "up to date" reads as permission.

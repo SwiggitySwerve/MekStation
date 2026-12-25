@@ -14,6 +14,8 @@ const messages = {
   launched: 'Only an unlaunched review can be cancelled',
   reserve:
     'Only a reserve pilot, or one whose own unit is destroyed, can take this unit',
+  medical:
+    'This campaign is from before doctors worked on the days of an order, so it cannot use Alternate Medical.',
   destroyed: 'This unit is destroyed. Choose another one.',
 } as const;
 

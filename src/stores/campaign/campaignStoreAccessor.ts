@@ -28,6 +28,9 @@ interface CampaignStoreForRosterState {
   /** The unsaved-edit marker (`campaignPendingWrite`); optional for test doubles. */
   pendingWrite?: IPendingWrite | null;
   setPendingWrite?: (marker: IPendingWrite | null) => void;
+  /** The battle results it holds; optional for test doubles. */
+  pendingBattleOutcomes?: ICampaign['pendingBattleOutcomes'];
+  processedBattleIds?: ICampaign['processedBattleIds'];
   updateCampaign: (updates: Partial<ICampaign>) => void;
   switchCampaign: (
     campaign: ICampaign,
@@ -102,11 +105,14 @@ function duringServerInstall(
 }
 
 /** Install an authoritative row without making the dirty bridge treat it as an edit. */
-export function installServerCampaign(campaign: ICampaign): void {
+export function installServerCampaign(
+  campaign: ICampaign,
+  source: 'server' | 'server-only' = 'server',
+): void {
   const store = getCampaignStoreForRoster();
   if (!store) return;
   duringServerInstall(store, null, () =>
-    store.getState().switchCampaign(campaign, 'server'),
+    store.getState().switchCampaign(campaign, source),
   );
 }
 

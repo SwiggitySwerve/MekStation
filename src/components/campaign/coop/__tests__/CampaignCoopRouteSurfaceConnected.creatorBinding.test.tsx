@@ -5,7 +5,8 @@
  * whose id differs from the match id. A stored transport bound to another
  * campaign on the same match is never adopted (CF-H16), and a bound host
  * against a legacy server keeps one healthy socket across a remount
- * (CF-H6). Connections are real transports over in-file sockets.
+ * (CF-H6). A guest whose access the host ended reads that until the server
+ * serves them again. Connections are real transports over in-file sockets.
  */
 
 import { act, cleanup, render, screen } from '@testing-library/react';
@@ -30,6 +31,7 @@ import {
   storeCoopCampaignToken,
 } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { openCoopRuntimeSession } from '@/lib/campaign/coop/coopRuntimeSession';
+import { _resetEndedCoopSessionsForTest } from '@/lib/campaign/coop/coopSessionEnded';
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
 import {
   resetCampaignStore,
@@ -322,5 +324,67 @@ describe('CampaignCoopRouteSurfaceConnected creator binding (P2CG1G2)', () => {
 
     expect(mockSockets).toHaveLength(1);
     expect(socket.readyState).toBe(1);
+  });
+
+  describe('a guest whose access the host ended', () => {
+    beforeEach(() => {
+      _resetEndedCoopSessionsForTest();
+      storeToken('guest-player');
+    });
+
+    const refusal = (reason: string): unknown => ({
+      kind: 'Error',
+      matchId: MATCH_ID,
+      ts: TS,
+      code: 'AUTH_REJECTED',
+      reason,
+    });
+    const say = (frame: unknown): void =>
+      act(() => mockSockets.at(-1)?.inject(frame));
+    const status = (): HTMLElement => screen.getByTestId('campaign-sync-state');
+    const ENDED = /host ended your access.*ask the host to invite you again/i;
+
+    it.each(['membership-revoked', 'no-active-membership'])(
+      'reads so after %s, also on the next page, until they are let in again',
+      async (reason) => {
+        const page = mount('guest', true);
+        await settled();
+        say(legacyFrame(0, 'CampaignSnapshotPublished'));
+        expect(status()).toHaveTextContent('Up to date');
+        expect(screen.getByTestId('guest-mirror-sync-status')).toBeVisible();
+
+        say(refusal(reason));
+        act(() => mockSockets.at(-1)?.close());
+        expect(status()).toHaveTextContent(ENDED);
+        expect(status()).toHaveAttribute('data-state', 'blocked');
+        expect(screen.queryByTestId('guest-mirror-sync-status')).toBeNull();
+        expect(mockSockets).toHaveLength(1);
+
+        page.unmount();
+        mount('guest', true);
+        expect(status()).toHaveTextContent(ENDED);
+        await settled();
+        expect(mockSockets).toHaveLength(2);
+        say(legacyFrame(1, 'CampaignDayAdvanced'));
+        expect(status()).toHaveTextContent('Up to date');
+      },
+    );
+
+    it('stays so on a page loaded afterwards, without trying to connect again', async () => {
+      jest.useFakeTimers();
+      mount('guest', true);
+      await settled();
+      say(refusal('membership-revoked'));
+      expect(status()).toHaveTextContent(ENDED);
+      for (let round = 0; round < 4; round += 1) {
+        act(() => {
+          jest.advanceTimersByTime(QUIET_WINDOW_MS + 1);
+        });
+        await settled();
+      }
+      expect(mockSockets).toHaveLength(1);
+      expect(screen.queryByText(/could not connect/i)).toBeNull();
+      expect(status()).toHaveTextContent(ENDED);
+    });
   });
 });
