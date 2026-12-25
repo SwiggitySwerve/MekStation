@@ -7,14 +7,12 @@
 import type {
   IQuickGameInstance,
   IQuickGameScenarioConfig,
-  IQuickGameUnit,
 } from '@/types/quickgame';
 import type {
   EncounterMission,
   IBattleMissionSetting,
 } from '@/types/scenario/BattleMission';
 
-import { createQuickGameUnitRecord } from '@/lib/battle-session/quickGameBV';
 import { BiomeType, ScenarioObjectiveType } from '@/types/scenario';
 import { ENCOUNTER_MISSION_KINDS } from '@/types/scenario/BattleMission';
 
@@ -131,53 +129,12 @@ export function quickGameScenario(
   return QUICK_GAME_SCENARIOS[config?.scenarioType ?? 'Annihilation'];
 }
 
-const CONVOY_SIZE = 4;
-
 /** The side that brings a convoy in this setup, if it has one. */
 export function quickGameConvoySide(
   config: IQuickGameScenarioConfig | undefined,
 ): 'player' | 'opponent' | undefined {
   const { mission } = quickGameScenario(config);
   return mission?.kind === 'convoy' ? mission.attacker : undefined;
-}
-
-/**
- * The published unarmed Flatbed Truck (Introductory, wheeled 5/8). Recorded at
- * 0 Battle Value: a truck counts in no balance.
- */
-function convoyTrucks(): IQuickGameUnit[] {
-  return Array.from({ length: CONVOY_SIZE }, (_, index) => ({
-    ...createQuickGameUnitRecord({
-      sourceUnitId: 'vehicles:flatbed-truck',
-      name: `Convoy Truck ${index + 1}`,
-      chassis: 'Flatbed Truck',
-      variant: '',
-      bv: 0,
-      tonnage: 10,
-      gunnery: 4,
-      piloting: 5,
-      maxArmor: {},
-      maxStructure: {},
-    }),
-    instanceId: `convoy-truck-${index + 1}`,
-    isConvoy: true,
-  }));
-}
-
-/** The escorted side with its trucks, added to a force that has none yet. */
-export function withConvoyTrucks<T extends IQuickGameInstance>(game: T): T {
-  const side = quickGameConvoySide(game.scenarioConfig);
-  if (!side) return game;
-  const key = side === 'player' ? 'playerForce' : 'opponentForce';
-  const force = game[key];
-  if (!force) return game;
-  return {
-    ...game,
-    [key]: {
-      ...force,
-      units: [...force.units, ...convoyTrucks()],
-    },
-  };
 }
 
 /** The mission a launch records, naming the trucks of a convoy. */

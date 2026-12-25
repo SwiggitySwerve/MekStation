@@ -7,10 +7,8 @@ import type { FogDetail, IFogContact } from '@/types/gameplay/FogView';
 
 import { GameSide } from '@/types/gameplay';
 import { deriveState } from '@/utils/gameplay/gameState';
-import {
-  missionGoal,
-  missionStanding,
-} from '@/utils/gameplay/objectives/battleMissionText';
+import { missionStanding } from '@/utils/gameplay/objectives/battleMissionStanding';
+import { missionGoal } from '@/utils/gameplay/objectives/battleMissionText';
 
 import { buildFogView } from '../stateView';
 import { fogBattle } from './fogBattle.test-helpers';

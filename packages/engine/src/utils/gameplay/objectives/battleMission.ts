@@ -44,6 +44,7 @@ import { hasReachedTurnLimit } from '../turnLimitOutcome';
 import { isRepresentedUnitImmobile } from '../unitImmobility';
 import { getUnitOperability } from '../unitOperability';
 import { clearHexNearest } from './clearHex';
+import { exitsNeeded } from './missionExit';
 
 export const CONTROL_RADIUS = 1;
 const BASE_HOLD_TURNS = 2;
@@ -288,7 +289,7 @@ export function exitProgress(state: Pick<IGameState, 'mission' | 'units'>): {
   return {
     through,
     possible: through + onTheWay,
-    needed: Math.ceil((exit.unitIds.length * exit.percent) / 100),
+    needed: exitsNeeded(exit),
   };
 }
 

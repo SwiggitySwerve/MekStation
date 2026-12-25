@@ -1,7 +1,7 @@
 import type { IGameState } from '@/types/gameplay';
 
 import { GameSide } from '@/types/gameplay';
-import { missionStanding } from '@/utils/gameplay/objectives/battleMissionText';
+import { missionStanding } from '@/utils/gameplay/objectives/battleMissionStanding';
 import { battleGoal } from '@/utils/gameplay/objectives/crippleVictory';
 
 /** Who is still coming, and when. */
