@@ -67,13 +67,11 @@ import type { IGmAuthorityContext } from '@/types/interventions';
 
 import { HostAsGmMembershipSource } from '@/api-routes/hostAsGmMembershipSource';
 import {
-  FOG_DISABLED_STATE,
   isPreviewBody,
   readEffectiveRevision,
   refused,
   refuseReplacementEvents,
   statusForRefusal,
-  viewerIdsFor,
 } from '@/api-routes/rewindPreviewRouteSupport';
 import {
   initializeApiDatabase,
@@ -94,7 +92,10 @@ import {
 } from '@/lib/multiplayer/server/authorization/HumanActionAuthorizationGate';
 import { MatchSeatMembershipSource } from '@/lib/multiplayer/server/authorization/MatchSeatMembershipSource';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
-import { rewindMatchReaders } from '@/lib/multiplayer/server/history/CombatRewindBoundary';
+import {
+  rewindHostRefusal,
+  rewindMatchReaders,
+} from '@/lib/multiplayer/server/history/CombatRewindBoundary';
 import {
   matchStreamRef,
   previewGmCombatRewind,
@@ -102,10 +103,13 @@ import {
 import { GmPrivatePreviewRecordWriter } from '@/lib/multiplayer/server/history/GmPrivatePreviewRecordWriter';
 import { matchJournalBranchSegmentReader } from '@/lib/multiplayer/server/history/matchJournalBranchSegmentReader';
 import {
+  rewindViewers,
+  viewerIdsFor,
+} from '@/lib/multiplayer/server/history/rewindViewerProbe';
+import {
   isMatchNotFound,
   type IMatchMeta,
 } from '@/lib/multiplayer/server/IMatchStore';
-import { combatViewerProbe } from '@/lib/multiplayer/server/projection/combatViewerProbe';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { nowIso } from '@/types/multiplayer/Protocol';
 
@@ -171,16 +175,10 @@ export default async function handler(
       { kind: 'branch', streamType: 'match', streamId: matchId },
     );
 
-    // Fog would make the projection depend on engine state this route
-    // does not hold. Refused rather than answered from a placeholder:
-    // a blast radius computed against the wrong fog is worse than none.
-    if (meta.config.fogOfWar === true) {
-      refused(res, 409, {
-        kind: 'refused',
-        reason: 'fog-preview-unsupported',
-        detail:
-          'This match runs with fog of war; a rewind preview cannot yet be derived for it',
-      });
+    // Asked before anything is folded: the answer names hidden things.
+    const refusal = rewindHostRefusal(meta, viewer.principalId);
+    if (refusal) {
+      refused(res, statusForRefusal(refusal.reason), refusal);
       return;
     }
 
@@ -202,27 +200,28 @@ export default async function handler(
       ownedStateRefs: [`game:${matchId}`],
     };
 
+    const reader = matchJournalBranchSegmentReader(
+      new SQLiteEventJournal<IMatchJournalEnvelope>(
+        getSQLiteService().getDatabase(),
+        nowIso,
+      ),
+    );
+    const viewers = await rewindViewers({
+      meta,
+      branches,
+      reader,
+      stream,
+      head: head && { branchId: head.branchId, revision: priorHeadRevision },
+      targetRevision: body.targetRevision,
+    });
     const result = await previewGmCombatRewind(
       {
         db: getSQLiteService().getDatabase(),
         branches,
-        reader: matchJournalBranchSegmentReader(
-          new SQLiteEventJournal<IMatchJournalEnvelope>(
-            getSQLiteService().getDatabase(),
-            nowIso,
-          ),
-        ),
+        reader,
         priorHeadRevision,
         viewerIds: viewerIdsFor(meta),
-        probe: combatViewerProbe({
-          state: FOG_DISABLED_STATE,
-          audience: {
-            gmPlayerId: meta.hostPlayerId,
-            playerIds: meta.playerIds,
-            config: { fogOfWar: false },
-            sideAssignments: meta.sideAssignments,
-          },
-        }),
+        ...viewers,
         ...rewindMatchReaders(store),
       },
       authority,

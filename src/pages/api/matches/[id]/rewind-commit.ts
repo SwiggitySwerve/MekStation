@@ -25,11 +25,12 @@
  * branded first; the role is then derived from `meta.hostPlayerId`.
  * The actor is the branded principal, never a body field.
  *
- * `nowIso` is created HERE. The history module must not touch the clock.
+ * `nowIso` is handed over HERE. The history module must not touch the clock.
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
+import type { IMatchJournalEnvelope } from '@/lib/multiplayer/server/MatchStreamJournalMirror';
 import type { IRewindRebuildRequest } from '@/lib/multiplayer/server/ServerMatchHostRewindRebuild';
 import type { IGmAuthorityContext } from '@/types/interventions';
 
@@ -51,6 +52,7 @@ import {
   sendCaughtApiError,
 } from '@/api-routes/routeHelpers';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
+import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { SQLitePrivateRecordRepository } from '@/lib/events/privacy/SQLitePrivateRecordRepository';
 import { authenticateRequest } from '@/lib/multiplayer/server/auth';
 import {
@@ -64,15 +66,19 @@ import {
 } from '@/lib/multiplayer/server/authorization/HumanActionAuthorizationGate';
 import { MatchSeatMembershipSource } from '@/lib/multiplayer/server/authorization/MatchSeatMembershipSource';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
+import { rewindHostRefusal } from '@/lib/multiplayer/server/history/CombatRewindBoundary';
 import { commitGmCombatRewind } from '@/lib/multiplayer/server/history/GmCombatRewindCommit';
 import { matchStreamRef } from '@/lib/multiplayer/server/history/GmCombatRewindPreview';
 import { GmPrivatePreviewRecordWriter } from '@/lib/multiplayer/server/history/GmPrivatePreviewRecordWriter';
+import { matchJournalBranchSegmentReader } from '@/lib/multiplayer/server/history/matchJournalBranchSegmentReader';
+import { rewindViewers } from '@/lib/multiplayer/server/history/rewindViewerProbe';
 import {
   isMatchNotFound,
   type IMatchMeta,
 } from '@/lib/multiplayer/server/IMatchStore';
 import { getMatchHostRegistry } from '@/lib/multiplayer/server/MatchHostRegistry';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
+import { nowIso } from '@/types/multiplayer/Protocol';
 import { logger } from '@/utils/logger';
 
 /**
@@ -170,13 +176,9 @@ export default async function handler(
       return;
     }
 
-    if (meta.config.fogOfWar === true) {
-      refused(res, 409, {
-        kind: 'refused',
-        reason: 'fog-preview-unsupported',
-        detail:
-          'This match runs with fog of war; a rewind cannot yet be derived for it',
-      });
+    const refusal = rewindHostRefusal(meta, viewer.principalId);
+    if (refusal) {
+      refused(res, statusForRefusal(refusal.reason), refusal);
       return;
     }
 
@@ -195,12 +197,28 @@ export default async function handler(
       ownedStateRefs: [`game:${matchId}`],
     };
 
+    // Before the correction holds the stream: folding can take a while, and a
+    // command that lands meanwhile makes the named head stale.
+    const { probe } = await rewindViewers({
+      meta,
+      branches,
+      reader: matchJournalBranchSegmentReader(
+        new SQLiteEventJournal<IMatchJournalEnvelope>(
+          getSQLiteService().getDatabase(),
+          nowIso,
+        ),
+      ),
+      stream,
+      head: head && { branchId: head.branchId, revision: priorHeadRevision },
+      targetRevision: body.targetRevision,
+    });
     const result = await commitGmCombatRewind(
       buildGmCombatRewindCommitDeps({
         store,
         meta,
         priorHeadRevision,
-        nowIso: () => new Date().toISOString(),
+        probe,
+        nowIso,
       }),
       authority,
       {

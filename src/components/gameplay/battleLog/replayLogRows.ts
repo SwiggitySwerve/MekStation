@@ -149,9 +149,9 @@ function unitAt(
 }
 
 /** Names and sides exactly as the map labels show them. */
-function mapUnits(
+export function mapUnits(
   events: readonly IGameEvent[],
-  known: Readonly<Record<string, string>>,
+  known: Readonly<Record<string, string>> = {},
 ): ReadonlyMap<string, IReplayLogUnit> {
   const names = replayUnitNames(events);
   const opening = events.find((e) => e.type === GameEventType.GameCreated);

@@ -266,6 +266,7 @@ describe('previewGmCombatRewind', () => {
       probe: probe(),
       readOutcomeId: async () => null,
       isMatchCompleted: async () => false,
+      hostRefusal: async () => null,
       ...overrides,
     };
   }
