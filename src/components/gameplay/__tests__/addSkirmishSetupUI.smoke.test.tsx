@@ -19,8 +19,21 @@ import { TERRAIN_COLORS } from '@/constants/terrain';
 import { TerrainPreset } from '@/types/encounter';
 import { GameSide } from '@/types/gameplay';
 import { buildFromSkirmishConfig } from '@/utils/gameplay/preBattleSessionBuilder';
-import { createGridFromTerrainPreset } from '@/utils/gameplay/sessionTerrain';
+import {
+  createEncounterGrid,
+  createGridFromTerrainPreset,
+} from '@/utils/gameplay/sessionTerrain';
 import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
+
+jest.mock('@/utils/gameplay/sessionTerrain', () => {
+  const actual = jest.requireActual<
+    typeof import('@/utils/gameplay/sessionTerrain')
+  >('@/utils/gameplay/sessionTerrain');
+  return {
+    ...actual,
+    createEncounterGrid: jest.fn(actual.createEncounterGrid),
+  };
+});
 
 // ---------------------------------------------------------------------------
 // Shared fixtures
@@ -123,6 +136,23 @@ describe('preview terrain matches the battle grid', () => {
 });
 
 describe('preview of the map alone', () => {
+  it('draws the map again only when the mission is another one', () => {
+    const draw = jest.mocked(createEncounterGrid);
+    const preview = (attacker: 'player' | 'opponent') => (
+      <DeploymentZonePreview
+        radius={5}
+        preset={TerrainPreset.Clear}
+        mission={{ kind: 'convoy', attacker }}
+      />
+    );
+    draw.mockClear();
+    const { rerender } = render(preview('opponent'));
+    rerender(preview('opponent'));
+    expect(draw).toHaveBeenCalledTimes(1);
+    rerender(preview('player'));
+    expect(draw).toHaveBeenCalledTimes(2);
+  });
+
   it('marks no start hexes when no units are given', () => {
     render(<DeploymentZonePreview radius={5} preset={TerrainPreset.Clear} />);
     expect(screen.getByText('Map Preview')).toBeInTheDocument();

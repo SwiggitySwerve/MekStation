@@ -78,9 +78,13 @@ const UNEVEN_SHARE = 0.05;
 /** The height of a hex row, with hex centres one apart. */
 const ROW_HEIGHT = 0.866;
 
-/** The two rows the sides deploy on, or the edges of a smaller board. */
+/**
+ * The rows two sides deploy on, or the edges of a smaller board: the usual
+ * ones, and those one in from the edge (`hiddenDeployRow`, `convoyDeployRow`).
+ */
 const isStartRow = ({ r }: IHexCoordinate, radius: number) =>
-  Math.abs(r) === Math.min(PLAYER_DEPLOY_ROW, radius);
+  Math.abs(r) === Math.min(PLAYER_DEPLOY_ROW, radius) ||
+  Math.abs(r) === radius - 1;
 
 /** The three straight roads through the middle of a town. */
 const isTownRoad = ({ q, r }: IHexCoordinate) =>
@@ -130,49 +134,61 @@ function isEven<Value>(
   });
 }
 
-/** The first pattern that favours neither side and fits; none after a while. */
+/** The first pattern that favours neither side; none after a while. */
 function spread<Value>(
   hexes: readonly IHex[],
   radius: number,
   rng: SeededRandom,
   bands: Bands<Value>,
-  fits: (values: ReadonlyMap<IHex, Value>) => boolean = () => true,
 ): ReadonlyMap<IHex, Value> | undefined {
   for (let draw = 0; draw < MAX_DRAWS; draw++) {
     const values = layBands(hexes, radius, rng, bands);
-    if (isEven(values, bands, hexes.length) && fits(values)) return values;
+    if (isEven(values, bands, hexes.length)) return values;
   }
   return undefined;
 }
 
-/** Heavy woods stop a vehicle, so one that starts in them could not leave. */
-const onStartRow = (terrain: TerrainType | undefined) =>
-  terrain === TerrainType.HeavyWoods ? TerrainType.LightWoods : terrain;
-
-/** Whether a vehicle can drive between any two hexes of the start rows. */
-function isPassable(
+/**
+ * Heavy woods stop a vehicle. They become light woods on the start rows, and
+ * where a clearing would be closed in: a pass one hex wide leads out of it. So
+ * a vehicle can drive between any two hexes it may stand on, wherever a battle
+ * puts it.
+ */
+function openWoods(
   hexes: readonly IHex[],
   radius: number,
-  covers: ReadonlyMap<IHex, TerrainType>,
-): boolean {
-  const starts = hexes.filter(({ coord }) => isStartRow(coord, radius));
-  const open = new Map(
-    hexes
-      .filter(
-        (hex) =>
-          covers.get(hex) !== TerrainType.HeavyWoods ||
-          isStartRow(hex.coord, radius),
+  drawn: ReadonlyMap<IHex, TerrainType>,
+): ReadonlyMap<IHex, TerrainType> {
+  const covers = new Map(drawn);
+  const isHeavy = (hex: IHex) => covers.get(hex) === TerrainType.HeavyWoods;
+  for (const hex of hexes)
+    if (isHeavy(hex) && isStartRow(hex.coord, radius))
+      covers.set(hex, TerrainType.LightWoods);
+
+  const byKey = new Map(hexes.map((hex) => [coordToKey(hex.coord), hex]));
+  const cameFrom = new Map<IHex, IHex | undefined>();
+  const open = hexes.filter((hex) => !isHeavy(hex)).slice(0, 1);
+  for (const hex of open) cameFrom.set(hex, undefined);
+  // Open ground first, then the woods hex by hex, so a pass stays short.
+  const woods: IHex[] = [];
+  for (let at = open.pop(); at; at = open.pop() ?? woods.shift())
+    for (const coord of hexNeighbors(at.coord)) {
+      const next = byKey.get(coordToKey(coord));
+      if (!next || cameFrom.has(next)) continue;
+      cameFrom.set(next, at);
+      if (isHeavy(next)) {
+        woods.push(next);
+        continue;
+      }
+      open.push(next);
+      for (
+        let back: IHex | undefined = at;
+        back && isHeavy(back);
+        back = cameFrom.get(back)
       )
-      .map(({ coord }) => [coordToKey(coord), coord]),
-  );
-  const ahead = starts.slice(0, 1).map(({ coord }) => coord);
-  for (let at = ahead.pop(); at; at = ahead.pop()) {
-    open.delete(coordToKey(at));
-    ahead.push(
-      ...hexNeighbors(at).filter((next) => open.has(coordToKey(next))),
-    );
-  }
-  return !starts.some(({ coord }) => open.has(coordToKey(coord)));
+        covers.set(back, TerrainType.LightWoods);
+    }
+  return covers;
 }
 
 /** Lowers hexes until no step between neighbours is higher than one level. */
@@ -194,11 +210,10 @@ function naturalGround(
   mapNumber: number,
 ): ReadonlyMap<string, Ground> | undefined {
   const rng = new SeededRandom(seed + radius + mapNumber * NUMBER_STEP);
-  const covers = spread(hexes, radius, rng, cover, (values) =>
-    isPassable(hexes, radius, values),
-  );
+  const drawn = spread(hexes, radius, rng, cover);
   const raised = spread(hexes, radius, rng, heights);
-  if (!covers || !raised) return undefined;
+  if (!drawn || !raised) return undefined;
+  const covers = openWoods(hexes, radius, drawn);
   const levels = new Map(
     hexes.map((hex) => [coordToKey(hex.coord), raised.get(hex) ?? 0]),
   );
@@ -209,10 +224,7 @@ function naturalGround(
       return [
         key,
         {
-          terrain:
-            (isStartRow(hex.coord, radius)
-              ? onStartRow(covers.get(hex))
-              : covers.get(hex)) ?? TerrainType.Clear,
+          terrain: covers.get(hex) ?? TerrainType.Clear,
           elevation: levels.get(key) ?? 0,
         },
       ];

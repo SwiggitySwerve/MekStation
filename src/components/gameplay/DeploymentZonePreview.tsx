@@ -120,8 +120,15 @@ export function DeploymentZonePreview({
   disabled,
   board,
   unitsPerSide,
-  mission,
+  mission: given,
 }: DeploymentZonePreviewProps): React.ReactElement {
+  // A page may hand over a new object for the same mission at every render.
+  const kind = given?.kind;
+  const attacker = given?.attacker;
+  const mission = useMemo(
+    () => kind && attacker && { kind, attacker },
+    [kind, attacker],
+  );
   // Recompute everything when radius, preset or board changes — this guarantees
   // the spec's "preview updates within the same frame" requirement holds.
   const hexes = useMemo(
