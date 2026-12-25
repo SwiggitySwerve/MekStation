@@ -435,8 +435,7 @@ export class BranchCheckpointCache {
    *
    * Discovery only - it decides WHICH row to prove, never WHETHER it may
    * be trusted. Every admission decision stays in the repository's
-   * `selectRecoveryBaseAtRevision` (which shares one implementation of
-   * the digest law with `selectRecoveryBase`). The key columns are
+   * `selectRecoveryBaseAtRevision`. The key columns are
    * therefore REDUNDANT here on purpose,
    * and no behavioural test can kill them: dropping one only makes this
    * walk offer the verifier rows it is certain to reject. They stay so
