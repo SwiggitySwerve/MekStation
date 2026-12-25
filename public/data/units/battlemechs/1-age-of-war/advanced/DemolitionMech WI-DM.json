@@ -54,6 +54,16 @@
     {
       "id": "small-laser",
       "location": "CENTER_TORSO"
+    },
+    {
+      "id": "wrecking-ball",
+      "location": "LEFT_ARM",
+      "slots": [3, 4, 5, 6, 7]
+    },
+    {
+      "id": "rock-cutter",
+      "location": "RIGHT_ARM",
+      "slots": [3, 4, 5, 6, 7]
     }
   ],
   "criticalSlots": {

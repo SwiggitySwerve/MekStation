@@ -10,12 +10,12 @@ import type { DayReport } from '@/lib/campaign/dayAdvancement';
 
 import { toast } from '@/components/shared/Toast';
 import { addCampaignDays } from '@/lib/campaign/campaignCalendar';
+import { turnoverNeedsStarMap } from '@/lib/campaign/homeFaction';
 import { owesDayWork } from '@/lib/campaign/owedDayWork';
 import {
   refreshesContractMarket,
   refreshesUnitMarket,
 } from '@/lib/campaign/processors/marketProcessors';
-import { originsNeedStarMap } from '@/lib/campaign/turnover/modifiers/originModifiers';
 import { isStarMapLoaded } from '@/lib/starmap/starMap';
 import { buildStarmapTravelPreview } from '@/lib/starmap/starmapTravelPreview';
 import { ICampaign } from '@/types/campaign/Campaign';
@@ -94,8 +94,8 @@ export function finishOwedDay(
   if (oldest === undefined) return undefined;
   const needsMap =
     campaign.owedJourney ||
+    turnoverNeedsStarMap(campaign) ||
     campaign.options.usePlanetaryCostReductions ||
-    originsNeedStarMap(campaignDayStores.roster.getState().pilots) ||
     campaign.owedDayWork?.some(
       (day) =>
         refreshesContractMarket(campaign, new Date(day)) ||

@@ -1,7 +1,9 @@
 /** Changing one option of the loaded campaign. */
 import type { ICampaign } from '@/types/campaign/Campaign';
 
-import { capturingForce } from '@/lib/campaign/prisoners/fate';
+import { homeFaction, homeFactionChoices } from '@/lib/campaign/homeFaction';
+import { loadStarMap } from '@/lib/starmap/starMap';
+import { servesFaction } from '@/types/campaign/CampaignType';
 import {
   campaignOptionRefusal,
   campaignOptionResetRefusal,
@@ -43,19 +45,41 @@ export function changeCampaignOption(
   return { applied: true };
 }
 
-/** The campaign's House or Clan, set under the same rule as the options. */
-export function changeCampaignFaction(factionId: string): ICommandActionResult {
-  const store = getCampaignStore();
-  const { campaign } = store.getState();
-  if (!campaign) return { applied: false, reason: 'No campaign loaded' };
-  const reason = optionChangeRefusal(campaign);
+/**
+ * Names the House or Clan of a campaign that has none yet. It stays from then
+ * on, as with one named in the wizard.
+ */
+export async function setHomeFaction(
+  faction: string,
+): Promise<ICommandActionResult> {
+  const id = getCampaignStore().getState().campaign?.id;
+  try {
+    await loadStarMap();
+  } catch {
+    return {
+      applied: false,
+      reason: 'The list of factions could not be loaded.',
+    };
+  }
+  const { campaign, updateCampaign } = getCampaignStore().getState();
+  if (!campaign || campaign.id !== id)
+    return { applied: false, reason: 'No campaign loaded' };
+  const { campaignType, currentDate } = campaign;
+  const isChoice = homeFactionChoices(campaignType, currentDate).some(
+    ({ name }) => name === faction,
+  );
+  const reason =
+    optionChangeRefusal(campaign) ??
+    (homeFaction(campaign) !== undefined
+      ? 'This campaign already serves a faction.'
+      : !servesFaction(campaignType) || !isChoice
+        ? 'This campaign cannot serve that faction.'
+        : undefined);
   if (reason) return { applied: false, reason };
-  // Some older saves name their kind of force only in `factionId`, so it is
-  // kept in the type before the faction takes that place.
-  store.getState().updateCampaign({
-    factionId,
-    campaignType: capturingForce(campaign),
-  });
+  await updateCampaign({ factionId: faction });
+  // A co-op save the server refuses puts the campaign back.
+  if (getCampaignStore().getState().campaign?.factionId !== faction)
+    return { applied: false, reason: 'The faction could not be saved.' };
   useCampaignPersistenceStore.getState().markDirty();
   return { applied: true };
 }

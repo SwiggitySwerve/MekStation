@@ -1,6 +1,8 @@
 /** The player's pilot assignments on the live campaign roster. */
 import { crewTradeRefusal } from '@/lib/campaign/personnel/crewTrade';
+import { crewOf } from '@/lib/campaign/personnel/pilotSeats';
 import { isRosterPilotDeployable } from '@/lib/campaign/personnel/statusRules';
+import { seatFor } from '@/lib/campaign/personnel/vehicleCrew';
 
 import type { ICommandActionResult } from './campaignCommandActions';
 
@@ -21,7 +23,10 @@ export function rosterRefusal(): string | undefined {
   return undefined;
 }
 
-/** Seat a pilot in a unit, leaving any unit they had. */
+/**
+ * Seat a person in a unit, leaving any unit they had: in a vehicle that has a
+ * driver and a free seat as crew, otherwise as the pilot or driver.
+ */
 export function assignCampaignPilot(
   unitId: string,
   pilotId: string,
@@ -46,7 +51,16 @@ export function assignCampaignPilot(
     limits?.[unitId]?.crewRole,
   );
   if (wrongTrade) return { applied: false, reason: wrongTrade };
-  roster.assignPilot(unitId, pilotId);
+  if (crewOf(unit).includes(pilotId)) return { applied: true };
+  const seat = seatFor(
+    unit,
+    roster.pilots.find((entry) => entry.pilotId === unit.pilotId),
+    limits?.[unitId],
+  );
+  if (seat === 'full')
+    return { applied: false, reason: `${unit.unitName} has no free seat.` };
+  if (seat === 'join') roster.joinCrew(unitId, pilotId);
+  else roster.assignPilot(unitId, pilotId);
   useCampaignPersistenceStore.getState().markDirty();
   return { applied: true };
 }

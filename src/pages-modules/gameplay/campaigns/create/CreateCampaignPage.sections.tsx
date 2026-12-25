@@ -1,14 +1,11 @@
 import type { AppIconName } from '@/components/ui/AppIcon';
 
 import { CampaignChoiceCard } from '@/components/campaign/CampaignChoiceCard';
-import { CampaignFactionField } from '@/components/campaign/CampaignFactionField';
 import { CampaignFactList } from '@/components/campaign/CampaignFactList';
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignStartField } from '@/components/campaign/CampaignStartField';
-import { campaignFactionName } from '@/components/campaign/factionName';
 import { Input, Textarea } from '@/components/ui';
 import { ALL_PRESETS, CampaignPreset } from '@/types/campaign/CampaignPreset';
-import { campaignDateFrom } from '@/types/campaign/campaignStart';
 import {
   CAMPAIGN_TYPE_DESCRIPTIONS,
   CAMPAIGN_TYPE_DISPLAY,
@@ -21,6 +18,8 @@ import type {
   PresetStepProps,
   ReviewStepProps,
 } from './CreateCampaignPage.types';
+
+import { HomeFactionField } from './HomeFactionField';
 
 const TYPE_ICONS: Record<CampaignType, AppIconName> = {
   [CampaignType.MERCENARY]: 'money',
@@ -118,10 +117,10 @@ function ChoiceStep({
 
 export function CampaignTypeStep({
   campaignType,
-  startDate,
-  factionId,
-  onSelectFaction,
   onSelectType,
+  startDate,
+  homeFaction,
+  onHomeFactionChange,
 }: CampaignTypeStepProps): React.ReactElement {
   return (
     <ChoiceStep
@@ -140,14 +139,12 @@ export function CampaignTypeStep({
           />
         ))}
       </div>
-      <div className="mt-4 empty:hidden">
-        <CampaignFactionField
-          type={campaignType}
-          date={campaignDateFrom(startDate)}
-          value={factionId}
-          onChange={onSelectFaction}
-        />
-      </div>
+      <HomeFactionField
+        campaignType={campaignType}
+        startDate={startDate}
+        homeFaction={homeFaction}
+        onHomeFactionChange={onHomeFactionChange}
+      />
     </ChoiceStep>
   );
 }
@@ -186,7 +183,7 @@ export function ReviewStep({
   name,
   description,
   campaignType,
-  factionId,
+  homeFaction,
   selectedPresetName,
   selectedPresetDescription,
   unitCount,
@@ -204,9 +201,7 @@ export function ReviewStep({
             label: 'Campaign Type',
             value: CAMPAIGN_TYPE_DISPLAY[campaignType],
           },
-          ...(factionId
-            ? [{ label: 'Faction', value: campaignFactionName(factionId) }]
-            : []),
+          ...(homeFaction ? [{ label: 'Faction', value: homeFaction }] : []),
           { label: 'Start Date', value: startDate },
           { label: 'Preset', value: selectedPresetName ?? 'Custom' },
           {

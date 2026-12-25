@@ -16,11 +16,11 @@ import { isContract } from '@/types/campaign/Mission';
 import type { BarredJump, IRechargeStop } from './jumpGraph';
 
 import { selectActiveContracts } from '../campaign/campaignCommandSelectors';
-import { campaignFactionCodes } from '../campaign/campaignFaction';
 import {
   hasCommandCircuitAccess,
   isOutlawed,
 } from '../campaign/factionStanding/standingEffects';
+import { homeFactionCodes } from '../campaign/homeFaction';
 import { factionCodesOf } from './factionNames';
 import { starMap } from './starMap';
 import { DEFAULT_STARMAP_TRAVEL_RULES } from './starmapTravelRules';
@@ -64,7 +64,7 @@ function closures(campaign: ICampaign) {
   const { options, currentDate } = campaign;
   if (!options.trackFactionStanding) return undefined;
   if (options.standingClosesSystems === false) return undefined;
-  const own = campaignFactionCodes(campaign);
+  const own = homeFactionCodes(campaign);
   const standings = Object.values(campaign.factionStandings ?? {});
   if (
     own.length === 0 &&

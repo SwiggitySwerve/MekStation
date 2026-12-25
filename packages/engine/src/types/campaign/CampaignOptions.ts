@@ -53,6 +53,16 @@ export interface ICampaignOptions
   readonly tougherHealing?: boolean;
   readonly maxPatientsPerDoctor: number;
   readonly doctorsUseAdministration: boolean;
+  /** On contract, doctors need MASH theatres for their patients; absent means off. */
+  readonly useMASHTheatres?: boolean;
+  /** Patients one MASH theatre has beds for; absent means 25. */
+  readonly mashTheatreCapacity?: number;
+  /** Monthly price of a rented MASH theatre; absent or 0 means none for rent. */
+  readonly rentedHospitalPrice?: number;
+  /** Monthly price of a rented field kitchen; absent or 0 means none for rent. */
+  readonly rentedKitchenPrice?: number;
+  /** Monthly price of a rented squad of guards; absent or 0 means none for rent. */
+  readonly rentedGuardPrice?: number;
   readonly xpPerMission: number;
   readonly xpPerKill: number;
   readonly xpCostMultiplier: number;
@@ -300,6 +310,14 @@ export interface ICampaignOptions
   readonly useFatigue?: boolean;
   /** Fatigue one battle adds; absent means 1. */
   readonly fatigueRate?: number;
+  /** Effective fatigue that sends someone on leave; absent or 0 means never. */
+  readonly fatigueLeaveThreshold?: number;
+  /** Effective fatigue at which half a force stands it down; absent or 0 means never. */
+  readonly fatigueUndeploymentThreshold?: number;
+  /** People one field kitchen feeds; absent means 150. */
+  readonly fieldKitchenCapacity?: number;
+  /** Support staff need no field kitchen; absent means true. */
+  readonly fieldKitchenIgnoreNonCombatants?: boolean;
 
   readonly trackFactionStanding: boolean;
   readonly regardChangeMultiplier: number;

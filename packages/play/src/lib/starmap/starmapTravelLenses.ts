@@ -3,7 +3,7 @@ import type { IStarSystem } from '@/types/starmap/StarSystem';
 
 import { isTerminalMissionStatus } from '@/types/campaign/enums/MissionStatus';
 
-import { campaignFactionCodes } from '../campaign/campaignFaction';
+import { homeFactionCodes } from '../campaign/homeFaction';
 import { starMap } from './starMap';
 import {
   DEFAULT_STARMAP_TRAVEL_RULES,
@@ -79,7 +79,7 @@ function riskLevelFor(
   contractCount: number,
 ): StarmapRiskLevel {
   if (contractCount > 0) return 'high';
-  const own = campaignFactionCodes(campaign);
+  const own = homeFactionCodes(campaign);
   if (system.factionCodes.some((code) => own.includes(code) || code === 'CS')) {
     return 'low';
   }

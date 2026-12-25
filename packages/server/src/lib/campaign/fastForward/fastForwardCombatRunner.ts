@@ -74,6 +74,7 @@ import {
 import { assertSessionInflictedDamage } from '@/lib/campaign/fastForward/assertSessionInflictedDamage';
 import { deriveBattleSeed } from '@/lib/campaign/fastForward/deriveBattleSeed';
 import { NobodyCanDeployError } from '@/lib/campaign/fastForward/fastForwardBattleRunner';
+import { withCrewSkills } from '@/lib/campaign/personnel/vehicleCrew';
 import {
   type CanonicalCombatCatalogSnapshot,
   admitCampaignLaunch,
@@ -542,10 +543,11 @@ export async function runFastForwardBattle(
   // live SP auto-resolve launch uses. Roster-linked slots resolve against
   // the admitted launch roster, so each fights as its assigned revision.
   const pilots: readonly IPilot[] = stores.vault.getState().pilots;
+  const roster = stores.getRoster();
   const prepared = await buildPreparedBattleData({
     playerForce,
     opponentForce,
-    pilots,
+    pilots: withCrewSkills(pilots, roster.units, roster.pilots),
     campaignRoster: launchRoster,
     campaignDefinitionReader,
     readCampaignDesign,
@@ -583,8 +585,9 @@ export async function runFastForwardBattle(
     withCampaignConditions(
       prepared,
       campaign.unitCombatStates,
-      stores.getRoster().pilots,
+      roster.pilots,
       { campaign, crew: pilots },
+      roster.units,
     ),
     linkage,
   );

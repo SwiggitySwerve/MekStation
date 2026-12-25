@@ -14,7 +14,7 @@ import { CoopPlayersPanel } from '@/components/campaign/coop/CoopPlayersPanel';
 import { CampaignDashboard } from '@/components/campaign/dashboard/CampaignDashboard';
 import { ForceCounts } from '@/components/campaign/dashboard/CampaignDashboardCards';
 import { DayReportPanel } from '@/components/campaign/DayReportPanel';
-import { campaignFactionName } from '@/components/campaign/factionName';
+import { factionName } from '@/components/campaign/factionName';
 import { CampaignSharePanelConnected } from '@/components/campaign/share';
 import { Button, Notice, PageLayout } from '@/components/ui';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -401,7 +401,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
   return (
     <PageLayout
       title={campaign.name}
-      subtitle={`Faction: ${campaignFactionName(campaign.factionId)}`}
+      subtitle={`Faction: ${factionName(campaign.factionId)}`}
       maxWidth="wide"
       headerContent={
         <CampaignHeaderContent

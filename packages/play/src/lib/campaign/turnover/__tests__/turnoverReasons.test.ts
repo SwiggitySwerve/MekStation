@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from '@jest/globals';
+import { describe, expect, it } from '@jest/globals';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
@@ -96,27 +96,6 @@ describe('unit rating', () => {
 });
 
 describe('origin faction', () => {
-  beforeAll(loadStarMap);
-
-  it('keeps a House its own people and turns its enemies, once chosen', () => {
-    const of = (originFaction: string, factionId: string) =>
-      reasons(person('recruit', { originFaction }), {
-        ...force(CampaignType.HOUSE_COMMAND),
-        factionId,
-      });
-    expect(of('Davion', 'Davion')).toMatchObject({ 'Faction Loyalty': -1 });
-    // 3025, the third Succession War: the Combine fights the Federated Suns,
-    // the Lyrans do not.
-    expect(of('Kurita', 'Davion')).toMatchObject({ 'Enemy Faction': 4 });
-    expect(of('Steiner', 'Davion')).not.toHaveProperty('Enemy Faction');
-    expect(of('Steiner', 'Davion')).not.toHaveProperty('Faction Loyalty');
-    // A campaign from before the choice names only its type.
-    for (const origin of ['Davion', 'Kurita']) {
-      const unchosen = of(origin, CampaignType.HOUSE_COMMAND);
-      expect(unchosen).not.toHaveProperty('Enemy Faction');
-      expect(unchosen).not.toHaveProperty('Faction Loyalty');
-    }
-  });
   it('gives a company its own people the reasons of its kind', () => {
     const own = person('own');
     expect(reasons(own, force(CampaignType.HOUSE_COMMAND))).toMatchObject({
@@ -144,6 +123,22 @@ describe('origin faction', () => {
     expect(from('Wolf')).toMatchObject({ 'Clan Origin': -2 });
     expect(from('Kell Hounds')).toMatchObject({ 'Mercenary Origin': 1 });
     expect(from('Pirates')).toMatchObject({ 'Pirate Origin': 1 });
+  });
+
+  it('knows its own people and its enemies once the campaign names its House', async () => {
+    await loadStarMap();
+    const davion = force(CampaignType.HOUSE_COMMAND, {
+      factionId: 'Davion',
+      currentDate: new Date('3029-01-01'),
+    });
+    const from = (originFaction: string) =>
+      reasons(person('recruit', { originFaction }), davion);
+    expect(from('Davion')).toMatchObject({ 'Faction Loyalty': -1 });
+    expect(from('Liao')).toMatchObject({ 'At War With Their Faction': 4 });
+    expect(from('Steiner')).not.toHaveProperty('At War With Their Faction');
+    expect(reasons(person('own'), davion)).toMatchObject({
+      'Faction Loyalty': -1,
+    });
   });
 });
 

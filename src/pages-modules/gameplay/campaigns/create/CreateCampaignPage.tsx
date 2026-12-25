@@ -1,27 +1,22 @@
 import { useRouter } from 'next/router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
-import type { RosterUnitSource } from '@/types/campaign/RosterUnitSource';
-
 import { useToast } from '@/components/shared/Toast';
 import { Notice, PageLayout, StepIndicator } from '@/components/ui';
-import { campaignFactionsOn } from '@/lib/campaign/campaignFaction';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { CampaignPreset, ALL_PRESETS } from '@/types/campaign/CampaignPreset';
-import {
-  campaignDateFrom,
-  DEFAULT_CAMPAIGN_START,
-} from '@/types/campaign/campaignStart';
 import { CampaignType } from '@/types/campaign/CampaignType';
 
 import type {
   PilotAssignments,
+  RosterStepProps,
   SelectedPilot,
   SelectedUnit,
 } from './CreateCampaignPage.types';
 
 import { CampaignWizardActions } from './CreateCampaignPage.actions';
 import {
+  useCampaignKind,
   useCampaignRosterDraft,
   useCampaignWizardNavigation,
 } from './CreateCampaignPage.hooks';
@@ -50,12 +45,19 @@ import { unitYearProblem } from './CreateCampaignPage.utils';
 
 const WIZARD_STEPS = ['Basic Info', 'Type', 'Preset', 'Roster', 'Review'];
 
-interface StepContentInput {
+interface StepContentInput extends Pick<
+  RosterStepProps,
+  | 'onAddPilot'
+  | 'onAddTemplateUnit'
+  | 'onAssignPilot'
+  | 'onRemovePilot'
+  | 'onRemoveUnit'
+  | 'onSelectTrade'
+> {
   campaignType: CampaignType;
+  homeFaction: string;
   currentStep: number;
   description: string;
-  factionId?: string;
-  onSelectFaction: (faction: string) => void;
   name: string;
   pilotAssignments: PilotAssignments;
   selectedPilots: SelectedPilot[];
@@ -63,32 +65,20 @@ interface StepContentInput {
   selectedPresetDef?: (typeof ALL_PRESETS)[number];
   selectedUnits: SelectedUnit[];
   enrollmentRefusal: string | null;
-  onAddPilot: () => void;
-  onAddTemplateUnit: (
-    templateName: string,
-    tonnage: number,
-    unitRef: string,
-    unitSource?: RosterUnitSource,
-    sourceVersion?: number,
-    year?: number,
-  ) => void;
-  onAssignPilot: (unitId: string, pilotId: string) => void;
   onDescriptionChange: (description: string) => void;
   onNameChange: (name: string) => void;
-  onRemovePilot: (pilotId: string) => void;
-  onRemoveUnit: (unitId: string) => void;
   onSelectPreset: (preset: CampaignPreset) => void;
   onSelectType: (type: CampaignType) => void;
+  onHomeFactionChange: (faction: string) => void;
   startDate: string;
   onStartDateChange: (day: string) => void;
 }
 
 function renderStepContent({
   campaignType,
+  homeFaction,
   currentStep,
   description,
-  factionId,
-  onSelectFaction,
   name,
   pilotAssignments,
   selectedPilots,
@@ -99,12 +89,14 @@ function renderStepContent({
   onAddPilot,
   onAddTemplateUnit,
   onAssignPilot,
+  onSelectTrade,
   onDescriptionChange,
   onNameChange,
   onRemovePilot,
   onRemoveUnit,
   onSelectPreset,
   onSelectType,
+  onHomeFactionChange,
   startDate,
   onStartDateChange,
 }: StepContentInput): React.ReactNode {
@@ -126,8 +118,8 @@ function renderStepContent({
           campaignType={campaignType}
           onSelectType={onSelectType}
           startDate={startDate}
-          factionId={factionId}
-          onSelectFaction={onSelectFaction}
+          homeFaction={homeFaction}
+          onHomeFactionChange={onHomeFactionChange}
         />
       );
     case 2:
@@ -150,6 +142,7 @@ function renderStepContent({
           onAddPilot={onAddPilot}
           onRemovePilot={onRemovePilot}
           onAssignPilot={onAssignPilot}
+          onSelectTrade={onSelectTrade}
         />
       );
     case 4:
@@ -159,7 +152,7 @@ function renderStepContent({
           name={name}
           description={description}
           campaignType={campaignType}
-          factionId={factionId}
+          homeFaction={homeFaction}
           selectedPreset={selectedPreset}
           selectedPresetName={selectedPresetDef?.name}
           selectedPresetDescription={selectedPresetDef?.description}
@@ -180,24 +173,12 @@ export default function CreateCampaignPage(): React.ReactElement {
 
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
-  const [startDate, setStartDate] = useState(DEFAULT_CAMPAIGN_START);
-  const [campaignType, setCampaignType] = useState<CampaignType>(
-    CampaignType.MERCENARY,
-  );
+  const kind = useCampaignKind();
+  const { startDate, campaignType, homeFaction } = kind;
   const [selectedPreset, setSelectedPreset] = useState<CampaignPreset>(
     CampaignPreset.STANDARD,
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
-  // The first choice stands until the player picks one, and again whenever the
-  // type or date rules their pick out.
-  const [pickedFaction, setPickedFaction] = useState('');
-  const factions = campaignFactionsOn(
-    campaignType,
-    campaignDateFrom(startDate),
-  );
-  const factionId = factions.includes(pickedFaction)
-    ? pickedFaction
-    : factions[0];
 
   const {
     selectedUnits,
@@ -209,6 +190,7 @@ export default function CreateCampaignPage(): React.ReactElement {
     handleAddPilot,
     handleRemovePilot,
     handleAssignPilot,
+    handleSelectTrade,
   } = useCampaignRosterDraft();
 
   const { currentStep, localError, setLocalError, handleNext, handleBack } =
@@ -234,7 +216,7 @@ export default function CreateCampaignPage(): React.ReactElement {
             description,
             startDate,
             campaignType,
-            factionId,
+            homeFaction,
             selectedPreset,
             selectedUnits,
             selectedPilots,
@@ -249,7 +231,7 @@ export default function CreateCampaignPage(): React.ReactElement {
       description,
       startDate,
       campaignType,
-      factionId,
+      homeFaction,
       selectedPreset,
       selectedUnits,
       selectedPilots,
@@ -261,8 +243,8 @@ export default function CreateCampaignPage(): React.ReactElement {
     () =>
       submitCampaignCreation({
         campaignType,
+        homeFaction,
         description,
-        factionId,
         name,
         pilotAssignments,
         router,
@@ -277,8 +259,8 @@ export default function CreateCampaignPage(): React.ReactElement {
       }),
     [
       campaignType,
+      homeFaction,
       description,
-      factionId,
       name,
       pilotAssignments,
       router,
@@ -323,11 +305,9 @@ export default function CreateCampaignPage(): React.ReactElement {
   }, [router]);
 
   const stepContent = renderStepContent({
-    campaignType,
+    ...kind,
     currentStep,
     description,
-    factionId,
-    onSelectFaction: setPickedFaction,
     name,
     pilotAssignments,
     selectedPilots,
@@ -338,14 +318,12 @@ export default function CreateCampaignPage(): React.ReactElement {
     onAddPilot: handleAddPilot,
     onAddTemplateUnit: handleAddTemplateUnit,
     onAssignPilot: handleAssignPilot,
+    onSelectTrade: handleSelectTrade,
     onDescriptionChange: setDescription,
     onNameChange: setName,
     onRemovePilot: handleRemovePilot,
     onRemoveUnit: handleRemoveUnit,
     onSelectPreset: setSelectedPreset,
-    onSelectType: setCampaignType,
-    startDate,
-    onStartDateChange: setStartDate,
   });
 
   return (

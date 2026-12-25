@@ -48,7 +48,7 @@ it('rolls depth-aware entering-water PSRs on the way from complex terrain featur
   );
 });
 
-it('rolls building-collapse PSRs on the way when explicit unit load exceeds building CF', () => {
+it('rolls when a jump lands on a roof that cannot carry the unit', () => {
   const target = { q: 1, r: 0 };
   const grid = setTerrainFeatures(createMinimalGrid(3), target, [
     { type: TerrainType.Building, level: 2, constructionFactor: 40 },
@@ -61,12 +61,17 @@ it('rolls building-collapse PSRs on the way when explicit unit load exceeds buil
       tonnage: 55,
       unitType: UnitType.BATTLEMECH,
     },
-    { movementType: MovementType.Walk },
+    {
+      movementType: MovementType.Jump,
+      capability: { walkMP: 4, runMP: 6, jumpMP: 4 },
+    },
   );
   const payloads = psrPayloads(events);
 
   expect(next.units['player-1'].position).toEqual(target);
-  expect(next.units['player-1'].pendingPSRs ?? []).toEqual([]);
+  expect(next.units['player-1'].pendingPSRs).toMatchObject([
+    { reasonCode: PSRTrigger.BuildingCollapse },
+  ]);
   expect(payloads).toContainEqual(
     expect.objectContaining({
       unitId: 'player-1',
@@ -88,7 +93,10 @@ it('does not invent building-collapse PSRs without explicit load metadata', () =
     {
       unitType: UnitType.BATTLEMECH,
     },
-    { movementType: MovementType.Walk },
+    {
+      movementType: MovementType.Jump,
+      capability: { walkMP: 4, runMP: 6, jumpMP: 4 },
+    },
   );
 
   expect(next.units['player-1'].position).toEqual(target);

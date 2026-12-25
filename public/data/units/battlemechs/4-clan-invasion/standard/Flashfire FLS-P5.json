@@ -78,6 +78,11 @@
     {
       "id": "fluid-gun",
       "location": "RIGHT_ARM"
+    },
+    {
+      "id": "spikes",
+      "location": "LEFT_ARM",
+      "slots": [11]
     }
   ],
   "criticalSlots": {

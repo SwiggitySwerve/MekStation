@@ -1,3 +1,4 @@
+import type { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 /**
  * Server-side solo campaign enrollment.
  *
@@ -20,7 +21,6 @@ import {
   type AssignedConstruction,
   adaptAssignedConstruction,
 } from '@/engine/adapters/adaptAssignedDesign';
-import { campaignFactionsOn } from '@/lib/campaign/campaignFaction';
 import { createCampaignRootForce } from '@/lib/campaign/campaignRootForce';
 import { initializePersonnelMarket } from '@/lib/campaign/markets/personnelMarket';
 import {
@@ -195,6 +195,7 @@ function rosterPilot(
   hireDate: string,
   assignments: PilotAssignments,
   limits: Readonly<Record<string, IUnitMaxState>>,
+  reserveTrade: CampaignPersonnelRole | undefined,
 ): SerializedCampaignRosterEntry {
   const assignedUnitId = getAssignedUnitIdForPilot({ ...assignments }, pilotId);
   return {
@@ -203,7 +204,7 @@ function rosterPilot(
       wizardPilotName(index),
       hireDate,
       assignedUnitId === undefined
-        ? undefined
+        ? reserveTrade
         : limits[assignedUnitId]?.crewRole,
     ),
     ...(assignedUnitId === undefined ? {} : { assignedUnitId }),
@@ -228,17 +229,6 @@ export function buildSoloEnrollment(
     );
   const id = soloRequestIdSchema.parse(campaignId);
   const enrollment = soloEnrollmentSchema.parse(input);
-  const startDate = campaignDateFrom(
-    enrollment.startDate ?? DEFAULT_CAMPAIGN_START,
-  );
-  const { factionId, campaignType } = enrollment;
-  if (
-    factionId !== undefined &&
-    !campaignFactionsOn(campaignType, startDate).includes(factionId)
-  )
-    throw new SoloEnrollmentError(
-      `"${factionId}" is not a faction this campaign can belong to.`,
-    );
   const localAssignments = resolveAssignments(enrollment);
   // Resolve every design before any vault write.
   const designs = enrollment.selectedUnits.map((unit) =>
@@ -251,8 +241,8 @@ export function buildSoloEnrollment(
 
   const created = createCampaign(
     enrollment.name.trim(),
-    // A type without a House or Clan is recorded as the faction itself.
-    factionId ?? campaignType,
+    // A force that names no House or Clan keeps its type as the faction id.
+    enrollment.homeFaction ?? enrollment.campaignType,
     {
       ...applyPreset(enrollment.selectedPreset, enrollment.campaignType),
       // The Solo desk has no unit market.
@@ -261,7 +251,7 @@ export function buildSoloEnrollment(
       soloDayChecks: true,
     },
     enrollment.campaignType,
-    startDate,
+    campaignDateFrom(enrollment.startDate ?? DEFAULT_CAMPAIGN_START),
   );
   const description = enrollment.description.trim();
   const unitIds = designs.map(({ unit }) => unit.unitId);
@@ -295,7 +285,14 @@ export function buildSoloEnrollment(
         pilotId: assignments[unit.unitId],
       })),
       pilots: [...vaultIds.values()].map((pilotId, index) =>
-        rosterPilot(pilotId, index, hireDate, assignments, unitMaxStates),
+        rosterPilot(
+          pilotId,
+          index,
+          hireDate,
+          assignments,
+          unitMaxStates,
+          enrollment.selectedPilots[index]?.trade,
+        ),
       ),
       missions: [],
       activeMissionId: null,

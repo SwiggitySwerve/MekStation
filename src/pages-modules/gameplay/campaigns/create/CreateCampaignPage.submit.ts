@@ -81,9 +81,9 @@ interface AddSelectedPilotInput {
 
 interface SubmitCampaignInput {
   campaignType: CampaignType;
+  /** The House or Clan the force serves; empty when none is chosen. */
+  homeFaction?: string;
   description: string;
-  /** The chosen House or Clan; absent for the types without one. */
-  factionId?: string;
   name: string;
   pilotAssignments: PilotAssignments;
   router: NextRouter;
@@ -243,7 +243,7 @@ function createPilotState({
       pilot.vaultPilotId,
       pilot.name,
       hireDate,
-      assignedUnitId ? limits?.[assignedUnitId]?.crewRole : undefined,
+      assignedUnitId ? limits?.[assignedUnitId]?.crewRole : pilot.trade,
     ),
     assignedUnitId,
   };
@@ -255,8 +255,8 @@ function addSelectedPilotToRoster(input: AddSelectedPilotInput): void {
 
 export async function submitCampaignCreation({
   campaignType,
+  homeFaction = '',
   description,
-  factionId,
   name,
   pilotAssignments,
   router,
@@ -291,8 +291,8 @@ export async function submitCampaignCreation({
     const existingCampaign = store.getState().campaign;
     const choices = JSON.stringify([
       campaignType,
+      homeFaction,
       description,
-      factionId,
       name,
       pilotAssignments,
       selectedPilots,
@@ -309,12 +309,16 @@ export async function submitCampaignCreation({
       const presetOptions = applyPreset(selectedPreset, campaignType);
       campaignId = store
         .getState()
-        // A type without a House or Clan is recorded as the faction itself.
-        .createCampaign(name.trim(), factionId ?? campaignType, presetOptions, {
-          campaignType,
-          startDate: campaignDateFrom(startDate),
-          replacesId: retried?.campaignId,
-        });
+        .createCampaign(
+          name.trim(),
+          homeFaction || campaignType,
+          presetOptions,
+          {
+            campaignType,
+            startDate: campaignDateFrom(startDate),
+            replacesId: retried?.campaignId,
+          },
+        );
 
       if (!campaignId) {
         showToast({ message: 'Failed to create campaign', variant: 'error' });

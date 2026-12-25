@@ -218,5 +218,7 @@
   },
   "mulId": 8311,
   "role": "Skirmisher",
-  "source": "RG19"
+  "source": "RG19",
+  "isOmni": true,
+  "baseChassisHeatSinks": 10
 }

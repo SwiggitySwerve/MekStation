@@ -23,6 +23,7 @@ import {
 } from '@/lib/campaign/authority/sharedCampaignRules';
 import {
   pilotBattleWounds,
+  unitCrewFatigue,
   type ICampaignUnitRecord,
 } from '@/lib/campaign/battle/battleCondition';
 import { openBattles } from '@/lib/campaign/contracts/contractBattles';
@@ -34,6 +35,7 @@ import {
 } from '@/lib/campaign/encounter/battleOpponents';
 import { battleCrewFatigue } from '@/lib/campaign/fatigue/fatigue';
 import { deserializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
+import { vehicleCrewSkills } from '@/lib/campaign/personnel/vehicleCrew';
 import {
   selectUnitReadiness,
   projectReadinessAuthority,
@@ -302,14 +304,29 @@ export function admitCoopMission(
     const pilot = storedRoster?.pilots.find(
       (entry) => entry.pilotId === unit.pilotId,
     );
-    const crewFatigue = battleCrewFatigue(
+    const people = (storedRoster?.pilots ?? []).map(deserializeRosterEntry);
+    const crewFatigue = unitCrewFatigue(
       {
-        ...campaign.record.body,
-        campaignType: campaign.record.body.campaignType as CampaignType,
+        campaign: {
+          ...campaign.record.body,
+          campaignType: campaign.record.body.campaignType as CampaignType,
+        },
+        crew: people.flatMap(
+          ({ pilotId }) => getPilotRepository().getById(pilotId) ?? [],
+        ),
       },
+      unit,
       pilot && deserializeRosterEntry(pilot),
-      (pilot && getPilotRepository().getById(pilot.pilotId)) ?? null,
+      people,
       undefined,
+    );
+    // A crewed vehicle fights with its crew's skills.
+    const crewSkills = vehicleCrewSkills(
+      unit,
+      people,
+      (member) =>
+        getPilotRepository().getById(member.pilotId)?.skills ??
+        member.statblockData,
     );
     unitRecords.set(unitId, {
       ...(crewFatigue && { fatiguePoints: crewFatigue.points }),
@@ -317,7 +334,7 @@ export function admitCoopMission(
       state: campaign.record.body.unitCombatStates[unitId],
       pilotWounds: pilotBattleWounds(pilot && deserializeRosterEntry(pilot)),
       pilotId: pilot?.pilotId,
-      skills: pilot && pilotSkills(pilot),
+      skills: crewSkills ?? (pilot && pilotSkills(pilot)),
       pilotAbilities:
         pilot && pilotAbilities(pilot, body.config?.optionalRules),
     });

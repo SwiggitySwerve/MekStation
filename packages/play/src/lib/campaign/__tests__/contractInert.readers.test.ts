@@ -197,6 +197,8 @@ const ALLOWED: Record<string, string> = {
   'lib/campaign/encounter/battleOpponents.ts':
     'names the enemy of a mission its caller already launches; never writes',
   'lib/campaign/fastForward/fastForwardFixture.ts': 'test fixture builder',
+  'stores/campaign/rentFacilitiesAction.ts':
+    'asks rentFacilities, which rents only for selectActiveContracts',
   'pages-modules/gameplay/campaigns/missionLaunchPage.launch.ts':
     'asks the rules owner, which knows no rule of a newer contract',
 };

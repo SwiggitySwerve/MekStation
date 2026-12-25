@@ -36,7 +36,8 @@ export interface ISoloEnrollmentDraft {
   readonly description: string;
   readonly startDate: string;
   readonly campaignType: CampaignType;
-  readonly factionId?: string;
+  /** The House or Clan the force serves; empty when none is chosen. */
+  readonly homeFaction?: string;
   readonly selectedPreset: CampaignPreset;
   readonly selectedUnits: readonly SelectedUnit[];
   readonly selectedPilots: readonly SelectedPilot[];
@@ -76,7 +77,7 @@ function candidateEnrollment(draft: ISoloEnrollmentDraft): unknown {
     description: draft.description,
     startDate: draft.startDate,
     campaignType: draft.campaignType,
-    ...(draft.factionId === undefined ? {} : { factionId: draft.factionId }),
+    ...(draft.homeFaction ? { homeFaction: draft.homeFaction } : {}),
     selectedPreset: draft.selectedPreset,
     // Source and pinned revision travel whenever present: a custom design
     // without them would enroll as a different design.
@@ -93,6 +94,7 @@ function candidateEnrollment(draft: ISoloEnrollmentDraft): unknown {
     selectedPilots: draft.selectedPilots.map((pilot, index) => ({
       id: pilot.id,
       name: wizardPilotName(index),
+      ...(pilot.trade ? { trade: pilot.trade } : {}),
     })),
     pilotAssignments: { ...draft.pilotAssignments },
     selection: {
@@ -108,6 +110,7 @@ const FIELD_LABELS: Readonly<Record<string, string>> = {
   description: 'Description',
   startDate: 'Start date',
   campaignType: 'Campaign type',
+  homeFaction: 'Faction',
   selectedPreset: 'Preset',
   pilotAssignments: 'Pilot assignments',
 };

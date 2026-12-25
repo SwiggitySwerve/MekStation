@@ -187,6 +187,8 @@
   "mulId": 7717,
   "role": "Missile Boat",
   "source": "RG09",
+  "isOmni": true,
+  "baseChassisHeatSinks": 12,
   "weaponQuirks": {
     "CT:8:ISERPPC": ["em_interference"]
   }

@@ -4,15 +4,9 @@ import React, { useState } from 'react';
 import type { ICommandActionResult } from '@/stores/campaign/campaignCommandActions';
 import type { CampaignOptionValue } from '@/types/campaign/options/workingOptions';
 
-import { CampaignFactionField } from '@/components/campaign/CampaignFactionField';
-import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignOptionsPanel } from '@/components/campaign/command/CampaignOptionsPanel';
 import { CampaignPresetFileControls } from '@/components/campaign/command/CampaignPresetFileControls';
-import {
-  campaignFaction,
-  campaignFactionChoices,
-} from '@/lib/campaign/campaignFaction';
-import { capturingForce } from '@/lib/campaign/prisoners/fate';
+import { HomeFactionPanel } from '@/components/campaign/command/HomeFactionPanel';
 import {
   CampaignPageFrameFromShell,
   getLoadedCampaign,
@@ -22,10 +16,10 @@ import {
   useCampaignPageShell,
 } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
 import {
-  changeCampaignFaction,
   changeCampaignOption,
   optionChangeRefusal,
   resetCampaignOptions,
+  setHomeFaction,
 } from '@/stores/campaign/campaignOptionActions';
 import { changePriceCell } from '@/stores/campaign/priceGroupActions';
 
@@ -57,7 +51,6 @@ export default function CampaignOptionsPage(): React.ReactElement {
   });
   // A refused change is told above the options; a failed load replaces them.
   const loaded = !feedback || actionError !== null;
-  const kind = capturingForce(campaign);
 
   return (
     <CampaignPageFrameFromShell
@@ -70,19 +63,12 @@ export default function CampaignOptionsPage(): React.ReactElement {
       }}
     >
       {feedback}
-      {loaded && campaignFactionChoices(kind).length > 0 && (
-        <CampaignPanel title="Faction" className="mb-4">
-          <CampaignFactionField
-            type={kind}
-            date={campaign.currentDate}
-            value={campaignFaction({
-              campaignType: kind,
-              factionId: campaign.factionId,
-            })}
-            disabled={optionChangeRefusal(campaign) !== undefined}
-            onChange={(faction) => report(changeCampaignFaction(faction))}
-          />
-        </CampaignPanel>
+      {loaded && (
+        <HomeFactionPanel
+          campaign={campaign}
+          locked={optionChangeRefusal(campaign) !== undefined}
+          onSet={(faction) => void setHomeFaction(faction).then(report)}
+        />
       )}
       {loaded && (
         <CampaignOptionsPanel

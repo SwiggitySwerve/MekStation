@@ -22,6 +22,7 @@ import {
   getCapitalShipView,
   mapCapitalDefinitionToView,
   registerCapitalShipView,
+  releaseCapitalShipView,
 } from '@/services/units/unitLoaderService/capitalShipView';
 import { UnsupportedUnitConfigurationError } from '@/services/units/unitLoaderService/movementConfiguration';
 import { getAerospaceStore } from '@/stores/aerospaceStoreRegistry';
@@ -264,6 +265,23 @@ it('omits the KF drive section for a DropShip', async () => {
   await userEvent.click(screen.getByRole('tab', { name: 'Structure' }));
   expect(screen.queryByText('KF Drive and Sail')).not.toBeInTheDocument();
   expect(row('Structural Integrity')).toBe('16');
+});
+
+it('loads the ship again when the page was reloaded', async () => {
+  const tab = await openCapital('achilles-2582');
+  releaseCapitalShipView(tab.id);
+  // A reload restores the tab from storage.
+  mount(JSON.parse(JSON.stringify(tab)) as TabInfo);
+  expect(await screen.findByText('Read-Only')).toBeInTheDocument();
+  expect(row('Tonnage')).toBe('4,500 t');
+  expect(getCapitalShipView(tab.id)?.id).toBe(tab.id);
+});
+
+it('says so when the ship of a reloaded tab has left the library', async () => {
+  const tab = await openCapital('achilles-2582');
+  releaseCapitalShipView(tab.id);
+  mount({ ...tab, librarySource: { source: 'canonical', id: 'gone' } });
+  expect(await screen.findByText(/no longer loaded/)).toBeInTheDocument();
 });
 
 it('asks to reopen from the library when the view is no longer loaded', () => {

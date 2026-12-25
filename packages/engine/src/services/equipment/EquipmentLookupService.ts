@@ -78,6 +78,18 @@ const EXCLUDED_MISC_CATEGORIES: readonly MiscEquipmentCategory[] = [
   MiscEquipmentCategory.HEAT_SINK,
 ];
 
+function groupById(
+  items: readonly IEquipmentItem[],
+): ReadonlyMap<string, readonly IEquipmentItem[]> {
+  const byId = new Map<string, IEquipmentItem[]>();
+  for (const item of items) {
+    const same = byId.get(item.id);
+    if (same) same.push(item);
+    else byId.set(item.id, [item]);
+  }
+  return byId;
+}
+
 /**
  * Equipment Lookup Service implementation
  *
@@ -86,6 +98,8 @@ const EXCLUDED_MISC_CATEGORIES: readonly MiscEquipmentCategory[] = [
  */
 export class EquipmentLookupService implements IEquipmentLookupService {
   private equipmentCache: IEquipmentItem[] | null = null;
+  /** The items of the cached list by id, in the order of the list. */
+  private itemsById: ReadonlyMap<string, readonly IEquipmentItem[]> = new Map();
   private browserEquipmentCache: IEquipmentItem[] | null = null;
   private readonly lookupOnlyEquipment = new Set<IEquipmentItem>();
   private equipmentCacheSource: 'json' | 'fallback' | null = null;
@@ -320,9 +334,17 @@ export class EquipmentLookupService implements IEquipmentLookupService {
       } else {
         this.equipmentCache = getAllEquipmentItemsFallback();
       }
+      this.itemsById = groupById(this.equipmentCache);
       this.equipmentCacheSource = source;
     }
     return this.equipmentCache;
+  }
+
+  /** Every item with this id. Loading one unit asks for many ids, so the
+   * whole catalog is not walked for each. */
+  private withId(id: string): readonly IEquipmentItem[] {
+    this.getEquipment();
+    return this.itemsById.get(id) ?? [];
   }
 
   /**
@@ -332,7 +354,7 @@ export class EquipmentLookupService implements IEquipmentLookupService {
     const retired = retiredEquipment(id);
     return retired
       ? this.getMountedById(retired.id, retired.isAmmo)
-      : this.getEquipment().find((e) => e.id === id);
+      : this.withId(id)[0];
   };
 
   /**
@@ -341,9 +363,8 @@ export class EquipmentLookupService implements IEquipmentLookupService {
    * first item with its id.
    */
   getMountedById = (id: string, isAmmo: boolean): IEquipmentItem | undefined =>
-    this.getEquipment().find(
-      (e) =>
-        e.id === id && (e.category === EquipmentCategory.AMMUNITION) === isAmmo,
+    this.withId(id).find(
+      (e) => (e.category === EquipmentCategory.AMMUNITION) === isAmmo,
     ) ?? this.getById(id);
 
   /**
