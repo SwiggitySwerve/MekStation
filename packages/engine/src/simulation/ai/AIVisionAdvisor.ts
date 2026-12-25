@@ -201,22 +201,34 @@ export function adviseDestination(
     knownUnitIds,
   );
 
+  /** Everyone alive, seen with the mover at `at`. Enemies are the opponent. */
+  const visionWith = (
+    at: IHexCoordinate,
+    lancemateSide: GameSide,
+    occupantSide: GameSide,
+  ): VisibilityState =>
+    buildVisionState(
+      [
+        aiUnitToVisibilityUnit(movingUnit, GameSide.Player, at),
+        ...livingLancemates.map((mate) =>
+          aiUnitToVisibilityUnit(mate, lancemateSide),
+        ),
+        ...livingEnemies.map((enemy) =>
+          aiUnitToVisibilityUnit(enemy, GameSide.Opponent),
+        ),
+        ...extraOccupants.map((occ) =>
+          aiUnitToVisibilityUnit(occ, occupantSide),
+        ),
+      ],
+      grid,
+      optionalRules,
+    );
+
   // --- Scouting ---------------------------------------------------------
-  const originFriendlyState = buildVisionState(
-    [
-      aiUnitToVisibilityUnit(movingUnit, GameSide.Player),
-      ...livingLancemates.map((mate) =>
-        aiUnitToVisibilityUnit(mate, GameSide.Player),
-      ),
-      ...livingEnemies.map((enemy) =>
-        aiUnitToVisibilityUnit(enemy, GameSide.Opponent),
-      ),
-      ...extraOccupants.map((occ) =>
-        aiUnitToVisibilityUnit(occ, GameSide.Opponent),
-      ),
-    ],
-    grid,
-    optionalRules,
+  const originFriendlyState = visionWith(
+    movingUnit.position,
+    GameSide.Player,
+    GameSide.Opponent,
   );
   const spottedNowIds = new Set(
     visibleUnitsForPlayer(GameSide.Player, originFriendlyState),
@@ -227,21 +239,11 @@ export function adviseDestination(
 
   let scoutBonus = 0;
   if (unspottedEnemies.length > 0) {
-    const destMoverState = buildVisionState(
-      [
-        aiUnitToVisibilityUnit(movingUnit, GameSide.Player, destination),
-        ...livingLancemates.map((mate) =>
-          aiUnitToVisibilityUnit(mate, GameSide.Opponent),
-        ),
-        ...livingEnemies.map((enemy) =>
-          aiUnitToVisibilityUnit(enemy, GameSide.Opponent),
-        ),
-        ...extraOccupants.map((occ) =>
-          aiUnitToVisibilityUnit(occ, GameSide.Opponent),
-        ),
-      ],
-      grid,
-      optionalRules,
+    // Lancemates as opponents: only the mover spots for its side here.
+    const destMoverState = visionWith(
+      destination,
+      GameSide.Opponent,
+      GameSide.Opponent,
     );
     const spottedAtDestIds = new Set(
       visibleUnitsForPlayer(GameSide.Player, destMoverState),
@@ -254,21 +256,10 @@ export function adviseDestination(
   }
 
   // --- LOS-breaking -----------------------------------------------------
-  const originEnemyState = buildVisionState(
-    [
-      aiUnitToVisibilityUnit(movingUnit, GameSide.Player),
-      ...livingLancemates.map((mate) =>
-        aiUnitToVisibilityUnit(mate, GameSide.Player),
-      ),
-      ...extraOccupants.map((occ) =>
-        aiUnitToVisibilityUnit(occ, GameSide.Player),
-      ),
-      ...livingEnemies.map((enemy) =>
-        aiUnitToVisibilityUnit(enemy, GameSide.Opponent),
-      ),
-    ],
-    grid,
-    optionalRules,
+  const originEnemyState = visionWith(
+    movingUnit.position,
+    GameSide.Player,
+    GameSide.Player,
   );
   const spottedAtOrigin = canPlayerSeeUnit(
     GameSide.Opponent,
@@ -277,21 +268,10 @@ export function adviseDestination(
   );
   let losBreakBonus = 0;
   if (spottedAtOrigin) {
-    const destEnemyState = buildVisionState(
-      [
-        aiUnitToVisibilityUnit(movingUnit, GameSide.Player, destination),
-        ...livingLancemates.map((mate) =>
-          aiUnitToVisibilityUnit(mate, GameSide.Player),
-        ),
-        ...extraOccupants.map((occ) =>
-          aiUnitToVisibilityUnit(occ, GameSide.Player),
-        ),
-        ...livingEnemies.map((enemy) =>
-          aiUnitToVisibilityUnit(enemy, GameSide.Opponent),
-        ),
-      ],
-      grid,
-      optionalRules,
+    const destEnemyState = visionWith(
+      destination,
+      GameSide.Player,
+      GameSide.Player,
     );
     const spottedAtDestination = canPlayerSeeUnit(
       GameSide.Opponent,
