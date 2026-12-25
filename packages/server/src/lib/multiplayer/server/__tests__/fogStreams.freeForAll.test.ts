@@ -1,13 +1,9 @@
 /** Hidden information between several sides, from the server to each device. */
 import type { FogDetail } from '@/types/gameplay/FogView';
 
-import {
-  framesFor,
-  hostedFogBattle,
-  severalSidedBattle,
-} from '@/lib/battle-session/fogView/__tests__/fogBattle.test-helpers';
+import { framesFor } from '@/lib/battle-session/fogView/__tests__/fogBattle.test-helpers';
 import { buildMirrorSessionGated } from '@/lib/multiplayer/mirrorMatchSession';
-import { GameEventType, GameSide } from '@/types/gameplay';
+import { GameEventType } from '@/types/gameplay';
 
 import {
   BLUE,
@@ -19,47 +15,15 @@ import {
   hostOf,
   join,
   ledByWatcher,
-  MASTER,
   MATCH,
   ordered,
   publish,
   RED,
-  storeWith,
-  type IFogSeating,
   type IRecordedSocket,
+  battleOf,
 } from './fogStreams.test-helpers';
 
 const OPENING = 2;
-const GOLD = 'gold-player';
-const SEATS = [
-  [BLUE, GameSide.Player, 'alpha-1'],
-  [RED, GameSide.Opponent, 'bravo-1'],
-  [GREEN, GameSide.Third, 'charlie-1'],
-  [GOLD, GameSide.Fourth, 'delta-1'],
-] as const;
-
-function battleOf(sides: 3 | 4) {
-  const seats = SEATS.slice(0, sides);
-  const record = hostedFogBattle(MATCH, severalSidedBattle(sides));
-  const seating: IFogSeating = {
-    layout: `ffa-${sides}`,
-    players: seats.map(([playerId, side, slotId]) => ({
-      playerId,
-      side,
-      slotId,
-    })),
-  };
-  return {
-    record,
-    storeOf: (steps: number) =>
-      storeWith(record.slice(0, steps), 'active', seating),
-    audiences: [
-      ...seats.map(([id, side]) => [id, side] as const),
-      [EYES, 'watcher'] as const,
-    ],
-  };
-}
-
 const changesOf = (socket: IRecordedSocket) =>
   delivered(socket).map((item) => frameOf(item).changes);
 

@@ -9,7 +9,12 @@ import type { TeamLayout } from '@/types/multiplayer/Lobby';
 import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { InteractiveSession } from '@/engine/InteractiveSession';
+import {
+  hostedFogBattle,
+  severalSidedBattle,
+} from '@/lib/battle-session/fogView/__tests__/fogBattle.test-helpers';
 import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
+import { GameSide } from '@/types/gameplay';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
@@ -128,6 +133,38 @@ export async function storeWith(
   return store;
 }
 
+const GOLD = 'gold-player';
+const SEATS = [
+  [BLUE, GameSide.Player, 'alpha-1'],
+  [RED, GameSide.Opponent, 'bravo-1'],
+  [GREEN, GameSide.Third, 'charlie-1'],
+  [GOLD, GameSide.Fourth, 'delta-1'],
+] as const;
+
+/** A recorded battle of everyone against everyone, and who plays which side. */
+export function battleOf(sides: 3 | 4) {
+  const seats = SEATS.slice(0, sides);
+  const record = hostedFogBattle(MATCH, severalSidedBattle(sides));
+  const seating: IFogSeating = {
+    layout: `ffa-${sides}`,
+    players: seats.map(([playerId, side, slotId]) => ({
+      playerId,
+      side,
+      slotId,
+    })),
+  };
+  return {
+    record,
+    seating,
+    storeOf: (steps: number) =>
+      storeWith(record.slice(0, steps), 'active', seating),
+    audiences: [
+      ...seats.map(([id, side]) => [id, side] as const),
+      [EYES, 'watcher'] as const,
+    ],
+  };
+}
+
 export const MASTER = 'game-master';
 
 /** Hands the match to a host who holds no side and only watches. */
@@ -170,6 +207,19 @@ export async function join(
   return joining;
 }
 
+/** Gives an order the way a connected page does, and returns the answer. */
+export const orderFrom = (
+  host: ServerMatchHost,
+  playerId: string,
+  intentId: string,
+  intent: IIntent['intent'],
+) =>
+  host.handleIntent(
+    { kind: 'Intent', matchId: MATCH, ts: NOW, playerId, intentId, intent },
+    playerId,
+    playerId,
+  );
+
 /** What `players` are sent when `playerId` gives an order. */
 export async function ordered(
   store: InMemoryMatchStore,
@@ -179,22 +229,16 @@ export async function ordered(
 ) {
   const host = await hostOf(store);
   const sockets = new Map<string, IRecordedSocket>();
-  for (const id of players) sockets.set(id, await join(host, id));
+  for (const id of players) {
+    const joined = await join(host, id);
+    sockets.set(id, joined);
+    // A device confirms what it got, or the host stops sending.
+    await host.handleDeliveryAck(id, heldBy(joined) - 1);
+  }
   const before = new Map(
     [...sockets].map(([id, { sent }]) => [id, sent.length]),
   );
-  const answer = await host.handleIntent(
-    {
-      kind: 'Intent',
-      matchId: MATCH,
-      ts: NOW,
-      playerId,
-      intentId: 'the-order',
-      intent,
-    },
-    playerId,
-    playerId,
-  );
+  const answer = await orderFrom(host, playerId, 'the-order', intent);
   /** The messages this player got because of the order. */
   const news = (id: string): IRecordedSocket => ({
     ...sockets.get(id)!,
