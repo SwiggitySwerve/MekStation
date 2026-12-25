@@ -12,7 +12,7 @@ import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidel
 import { logger } from '@/utils/logger';
 
 import { getCampaignHostRegistry } from '../CampaignHostRegistry';
-import { getMatchHostRegistry } from '../MatchHostRegistry';
+import { getMatchHostRegistry, IDLE_BATTLE_MS } from '../MatchHostRegistry';
 import { decideCommandBatch } from '../ServerMatchHostDecision';
 import { MockWireSocket } from './campaignGrantChannel.test-helpers';
 import { openRouteFixture } from './coopMissionCreate.harness';
@@ -200,4 +200,27 @@ it('is refused once somebody has played on', async () => {
   });
   expect(running.isClosed()).toBe(false);
   expect(await store.getEvents(matchId)).toEqual(before);
+});
+
+it('is not taken for settling when the server fails to read it back', async () => {
+  const { store, host } = fixture;
+  const matchId = await launch(fixture);
+  const registry = getMatchHostRegistry();
+  const later = Date.now() + IDLE_BATTLE_MS;
+  const clock = jest.spyOn(Date, 'now').mockReturnValue(later);
+  await registry.releaseIdle();
+  clock.mockRestore();
+  expect(registry.get(matchId)).toBeNull();
+
+  jest.spyOn(store, 'getEvents').mockRejectedValueOnce(new Error('disk busy'));
+  expect(await askToSettle(matchId, host)).toEqual({
+    status: 500,
+    body: { error: 'The server could not settle this battle.' },
+  });
+  expect(registry.isSettling(matchId)).toBe(false);
+  expect((await listedBattle(fixture))?.settlement).toEqual({ state: 'open' });
+
+  await settle(fixture, matchId);
+  expect(store.checkMatchRecord(matchId).kind).toBe('intact');
+  expect(campaignBody(fixture).processedBattleIds).toEqual([matchId]);
 });
