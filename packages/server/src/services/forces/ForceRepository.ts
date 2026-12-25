@@ -31,6 +31,7 @@ import {
 import {
   createForceOperation,
   updateForceOperation,
+  assignmentWriteResult,
   updateAssignmentOperation,
   swapAssignmentsOperation,
 } from './ForceRepository.operations';
@@ -361,11 +362,13 @@ export class ForceRepository implements IForceRepository {
     const db = getSQLiteService().getDatabase();
 
     try {
-      db.prepare(
-        'UPDATE force_assignments SET pilot_id = NULL, unit_id = NULL, roster_unit_id = NULL, campaign_id = NULL WHERE id = ?',
-      ).run(assignmentId);
+      const { changes } = db
+        .prepare(
+          'UPDATE force_assignments SET pilot_id = NULL, unit_id = NULL, roster_unit_id = NULL, campaign_id = NULL WHERE id = ?',
+        )
+        .run(assignmentId);
 
-      return { success: true, id: assignmentId };
+      return assignmentWriteResult(assignmentId, changes);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown error';
       return {
