@@ -12,7 +12,7 @@ import {
   HOST_PASSWORD,
   seedIdentity,
 } from './helpers/coopMission';
-import { openDoor, picture } from './helpers/homeDoor';
+import { closeDoor, openDoor, picture } from './helpers/homeDoor';
 import {
   createUniqueSeamCampaignWithMirroredRoster,
   openSeamMissionLaunchBriefing,
@@ -28,6 +28,8 @@ async function enter(
   await friend.getByLabel('Your Name').fill('Robin');
   await friend.getByRole('button', { name: 'Join Game' }).click();
 }
+
+test.afterEach(({ request }) => closeDoor(request));
 
 test('a friend joins the co-op campaign over the home network', async ({
   browser,
