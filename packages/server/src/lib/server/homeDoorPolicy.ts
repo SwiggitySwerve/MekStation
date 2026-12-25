@@ -104,6 +104,7 @@ export type DoorRoute =
 /** The game the door is open for: a battle, or a co-op campaign. */
 export interface IDoorGame {
   readonly matchId: string;
+  /** What the game's page goes by: its code, or `matchId` in a running battle. */
   readonly roomCode: string;
   /** Set for a co-op campaign, whose session `matchId` then is. */
   readonly campaignId?: string;
