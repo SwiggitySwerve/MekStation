@@ -44,6 +44,11 @@ it.each<[GameEventType, Record<string, unknown>, string]>([
     'Atlas makes no ghost target',
   ],
   [
+    GameEventType.EquipmentSwitched,
+    { unitId: 'a', on: true, weaponId: 'ghost:ecm:?' },
+    'Atlas has chosen its ghost target',
+  ],
+  [
     GameEventType.GhostTargetRolled,
     {
       unitId: 'a',

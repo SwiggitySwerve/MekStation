@@ -1,6 +1,7 @@
 import React from 'react';
 
 import { MechLocation } from '@/types/construction';
+import { getLocationAbbreviation } from '@/types/construction/MechConfigurationSystem';
 import {
   darkenColor,
   getArmorStatusColor,
@@ -16,7 +17,7 @@ import type { BaseArmorLocationProps } from '../shared/ArmorVariantRenderHelpers
 import { ArmorCapacityFill } from '../shared/ArmorCapacityFill';
 import { ArmorLocationInteractionGroup } from '../shared/ArmorLocationInteractionGroup';
 import { ResolvedPosition } from '../shared/layout';
-import { getLocationLabel, hasTorsoRear } from '../shared/MechSilhouette';
+import { hasTorsoRear } from '../shared/MechSilhouette';
 
 type CleanTechLocationProps = BaseArmorLocationProps;
 
@@ -264,9 +265,8 @@ export function CleanTechLocation({
   isHovered,
   onClick,
   onHover,
-  configType = 'biped',
 }: CleanTechLocationProps): React.ReactElement {
-  const label = getLocationLabel(location, configType);
+  const label = getLocationAbbreviation(location);
   const showRear = hasTorsoRear(location);
   const isHead = location === MechLocation.HEAD;
   const values = resolveCleanTechArmorValues(data);

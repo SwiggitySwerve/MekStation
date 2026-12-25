@@ -6,16 +6,15 @@
  * renders it through `RecordSheetService.extractData` → `renderPreview`.
  */
 
-import React, { useMemo } from 'react';
+import React from 'react';
 
-import { useProtoMechStore } from '@/stores/useProtoMechStore';
 import { PAPER_DIMENSIONS, PaperSize } from '@/types/printing';
 
 import {
   RecordSheetCanvasPreview,
   useRecordSheetCanvasRenderer,
 } from '../preview/RecordSheetCanvasPreview';
-import { buildProtoMechUnitObject } from './buildProtoMechUnitObject';
+import { useProtoMechUnitObject } from './useProtoMechUnitObject';
 
 interface ProtoMechRecordSheetPreviewProps {
   /** Paper size for rendering. */
@@ -35,59 +34,7 @@ export function ProtoMechRecordSheetPreview({
   scale = 0.75,
   className = '',
 }: ProtoMechRecordSheetPreviewProps): React.ReactElement {
-  const source = useProtoMechStore((s) => s);
-  const id = useProtoMechStore((s) => s.id);
-  const name = useProtoMechStore((s) => s.name);
-  const chassis = useProtoMechStore((s) => s.chassis);
-  const model = useProtoMechStore((s) => s.model);
-  const tonnage = useProtoMechStore((s) => s.tonnage);
-  const techBase = useProtoMechStore((s) => s.techBase);
-  const rulesLevel = useProtoMechStore((s) => s.rulesLevel);
-  const year = useProtoMechStore((s) => s.year);
-  const pointSize = useProtoMechStore((s) => s.pointSize);
-  const armorByLocation = useProtoMechStore((s) => s.armorByLocation);
-  const mainGunWeaponId = useProtoMechStore((s) => s.mainGunWeaponId);
-  const walkMP = useProtoMechStore((s) => s.walkMP);
-  const jumpMP = useProtoMechStore((s) => s.jumpMP);
-  const glidingWings = useProtoMechStore((s) => s.glidingWings);
-
-  const unitObject = useMemo(
-    () =>
-      buildProtoMechUnitObject({
-        source,
-        id,
-        name,
-        chassis,
-        model,
-        tonnage,
-        techBase,
-        rulesLevel,
-        year,
-        pointSize,
-        armorByLocation,
-        mainGunWeaponId,
-        walkMP,
-        jumpMP,
-        glidingWings,
-      }),
-    [
-      source,
-      id,
-      name,
-      chassis,
-      model,
-      tonnage,
-      techBase,
-      rulesLevel,
-      year,
-      pointSize,
-      armorByLocation,
-      mainGunWeaponId,
-      walkMP,
-      jumpMP,
-      glidingWings,
-    ],
-  );
+  const unitObject = useProtoMechUnitObject();
 
   const drawing = useRecordSheetCanvasRenderer({
     unitObject,
