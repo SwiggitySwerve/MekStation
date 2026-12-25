@@ -9,8 +9,8 @@ import {
   type CoopBattle,
 } from '@/lib/campaign/coop/coopBattles';
 import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
+import { readSavedCampaignAgain } from '@/stores/campaign/campaignWindowSync';
 import { readGuestCampaignAgain } from '@/stores/campaign/coopCampaignProjection';
-import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { getCoopMatchId } from '@/types/campaign/CoopSession';
 import { oneAtATime } from '@/utils/oneAtATime';
 
@@ -38,7 +38,7 @@ export function promptsBattlesRead(message: IServerMessage): boolean {
 /**
  * The session's launched battles that the campaign does not count yet. When
  * one leaves the list its result is on the saved campaign, so the campaign is
- * read again, unless this page holds unsaved changes. The first list does the
+ * read again, unless the host has made an unsaved change. The first list does the
  * same, because a battle may have been counted while no page was looking.
  */
 export function useCoopBattles(
@@ -49,6 +49,7 @@ export function useCoopBattles(
   readonly refresh: () => Promise<void>;
 } {
   const matchId = getCoopMatchId(session);
+  const guest = session?.mode === 'guest';
   const [battles, setBattles] = useState<readonly CoopBattle[]>([]);
   const seen = useRef<readonly CoopBattle[] | null>(null);
   const shownMatch = useRef<string | undefined>(undefined);
@@ -81,15 +82,17 @@ export function useCoopBattles(
               );
             seen.current = next;
             setBattles(next);
-            const { dirty } = useCampaignPersistenceStore.getState();
-            if (counted && !dirty) await readGuestCampaignAgain(campaignId);
+            if (!counted) return;
+            await (guest
+              ? readGuestCampaignAgain(campaignId)
+              : readSavedCampaignAgain(campaignId));
           } catch {
             return;
           }
         },
         () => shownMatch.current === matchId,
       ),
-    [campaignId, matchId],
+    [campaignId, guest, matchId],
   );
 
   useEffect(() => {

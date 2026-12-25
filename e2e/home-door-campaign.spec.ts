@@ -64,6 +64,10 @@ test('a friend joins the co-op campaign over the home network', async ({
     await expect(host.getByTestId('coop-players')).toContainText('Robin');
     await expect(friend.getByTestId('coop-session-badge')).toBeVisible();
     await expect(friend.getByTestId('home-door-control')).toHaveCount(0);
+    // Only the host saves, so a guest reads nothing about saving.
+    await expect(
+      friend.getByRole('status', { name: 'Campaign save status' }),
+    ).toHaveCount(0);
     await picture(host, info, 'host-campaign');
     await picture(friend, info, 'friend-campaign');
 
