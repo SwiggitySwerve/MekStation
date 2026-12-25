@@ -262,7 +262,10 @@ describe.each([true, false])('with the campaign log %s', (journal) => {
       ...record().body,
       currentDate: '3025-07-15T00:00:00.000Z',
     });
-    expect(vaultPilot().battleRecords).toHaveLength(2);
+    // Whoever died in the first battle gets nothing from the next one.
+    expect(vaultPilot().battleRecords?.map(({ matchId }) => matchId)).toEqual([
+      'battle-1',
+    ]);
 
     const listed = await call<ICorrectableBattlesResponse>(
       correctionHandler,

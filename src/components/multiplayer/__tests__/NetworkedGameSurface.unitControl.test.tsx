@@ -58,7 +58,9 @@ const unit = (id: string, name: string, side: GameSide) => ({
 function crewBattle(): IGameSession {
   const created = createGameSession(
     {
-      mapRadius: 6,
+      // Rows two from the middle keep every unit inside a radius 4 board.
+      mapRadius: 4,
+      deployRow: 2,
       turnLimit: 0,
       victoryConditions: ['elimination'],
       optionalRules: [],

@@ -188,6 +188,7 @@ function hexShotEffect(p: IHexAttackResolvedPayload): string {
   if (p.homing && !p.homing.targetId) return ': no unit marked by TAG nearby';
   if (p.homing && !p.hit) return '';
   if (p.hit) return ` for ${p.damage}`;
+  if (p.flak && p.landed) return ` and burst at ${p.landed.q},${p.landed.r}`;
   if (p.landed) return ` and landed at ${p.landed.q},${p.landed.r}`;
   return p.targetKind === 'artillery' ? ' and landed off the map' : '';
 }
@@ -500,7 +501,7 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
         ? `${name(p.attackerId)}: ${bombText(p)}`
         : p.targetKind === 'ignite'
           ? `${name(p.attackerId)}: ${p.weaponName} ${p.hit ? 'hit' : 'missed'} ${p.hex.q},${p.hex.r}${rollComparison(p.roll, p.toHitNumber)}${lightingText(p)}`
-          : `${name(p.attackerId)}: ${p.weaponName} ${p.hit ? 'hit' : 'missed'} the ${HEX_TARGET[p.targetKind]} ${p.hex.q},${p.hex.r}${hexShotEffect(p)}${p.toHitNumber ? rollComparison(p.roll, p.toHitNumber) : ''}`,
+          : `${name(p.attackerId)}: ${p.weaponName} ${p.hit ? 'hit' : 'missed'} ${p.flak ? `${name(p.flak.targetId)} over` : `the ${HEX_TARGET[p.targetKind]}`} ${p.hex.q},${p.hex.r}${hexShotEffect(p)}${p.toHitNumber ? rollComparison(p.roll, p.toHitNumber) : ''}`,
     'attackerId',
   ),
   [GameEventType.SpottingDeclared]: condition<ISpottingDeclaredPayload>(

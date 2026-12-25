@@ -55,6 +55,7 @@ import { declareAuthoritativeAIAttack } from './aiAttackDeclaration';
 import { chooseAIBombing } from './aiBombing';
 import { giveGearOrder } from './aiGearOrders';
 import { holdsFireToLeave } from './aiHoldFire';
+import { sparedBy } from './aiHonor';
 import { visibleOpponents } from './aiMovementPlanning';
 import { executeAuthoritativeAIMovement } from './aiMovementResolution';
 import {
@@ -283,10 +284,11 @@ function shooterAndEnemies(
       ? {}
       : { torsoTwistRange: undefined, frontTurretMayTurn: undefined }),
   };
+  const spared = sparedBy(session, context.side);
   const enemies = buildEnemyAIUnits(
     { ...context, getSession: () => session },
     context.side,
-  ).filter(({ unitId }) => mayTarget(unitId));
+  ).filter(({ unitId }) => !spared.has(unitId) && mayTarget(unitId));
   const shooter = withAttackSight(aiUnit, enemies, context.grid, {
     currentState: session.currentState,
     events: session.events,
@@ -342,9 +344,12 @@ function antiMekTurn(
   const known = isSmallUnit(unit)
     ? viewerKnownSessionUnits(session, context.grid, context.side)
     : {};
+  const spared = sparedBy(session, context.side);
   return [
     { ...context, session, unit },
-    Object.values(known).filter(({ side }) => side !== context.side),
+    Object.values(known).filter(
+      ({ id, side }) => side !== context.side && !spared.has(id),
+    ),
     volley,
   ];
 }

@@ -50,6 +50,9 @@ export interface ICampaignLoan {
 
   /** Lifecycle status. */
   readonly status: CampaignLoanStatus;
+
+  /** The last instalment could not be paid. It is tried again every day. */
+  readonly overdue?: boolean;
 }
 
 // Loan Math (fixed at creation time)

@@ -410,7 +410,7 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
       ).toThrow('roll back');
       return refs;
     };
-    const fights = opponentCanFight('vacuum')!;
+    const fights = opponentCanFight({ atmosphere: 'vacuum' })!;
     // The enemy of the mission changes with the year.
     const drawn = ['3026', '3032', '3038', '3044', '3050', '3056'].map(
       (year) => {

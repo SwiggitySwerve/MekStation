@@ -13,6 +13,7 @@ import type {
   IUnitCombatDelta,
 } from '@/types/combat/CombatOutcome';
 
+import { statusForWounds } from '@/lib/campaign/personnel/statusRules';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import {
@@ -209,20 +210,6 @@ export function isContractOver(
   const mission = campaign.missions.get(captive.contractId);
   return !mission || isTerminalMissionStatus(mission.status);
 }
-
-/** The status of someone who joins or comes home with these wounds. */
-export const statusForWounds = ({
-  wounds,
-  recoveryTime,
-}: Pick<
-  ICampaignRosterEntry,
-  'wounds' | 'recoveryTime'
->): CampaignPilotStatus =>
-  wounds >= 5
-    ? CampaignPilotStatus.Critical
-    : wounds > 0 || recoveryTime > 0
-      ? CampaignPilotStatus.Wounded
-      : CampaignPilotStatus.Active;
 
 /** The roster change for people who come home: their wounds still count. */
 export function homecoming(

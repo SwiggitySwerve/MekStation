@@ -1,4 +1,7 @@
 {
+  "packages/server/src/lib/campaign/authority/__tests__/soloHeldPeople.test.ts": 6000,
+  "packages/server/src/lib/campaign/authority/__tests__/soloUnitSale.test.ts": 14000,
+  "packages/server/src/lib/campaign/recovery/__tests__/soloDayHeldPeople.test.ts": 4500,
   "src/components/customizer/vehicle/__tests__/VehicleStatusBar.equipmentWeight.test.tsx": 1360,
   "packages/server/src/lib/multiplayer/server/__tests__/drawnComputerUnit.test.ts": 5500,
   "packages/server/src/lib/multiplayer/server/__tests__/failedReadDelivery.test.ts": 8000,
@@ -786,6 +789,7 @@
   "src/components/customizer/shared/__tests__/BrowserDraftStatus.test.tsx": 560,
   "src/components/customizer/shared/__tests__/UnitEditControls.test.tsx": 680,
   "src/components/customizer/shared/__tests__/UnitSaveStatus.families.test.tsx": 910,
+  "src/components/customizer/shared/__tests__/UnitSaveStatus.kept.test.tsx": 2600,
   "src/components/customizer/shared/__tests__/UnitSaveStatus.test.tsx": 640,
   "src/components/customizer/shared/__tests__/UnitSaveSummary.test.tsx": 950,
   "src/components/customizer/shared/__tests__/UnrecoveredCriticalSlotsNotice.test.tsx": 1900,

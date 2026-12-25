@@ -239,6 +239,7 @@ const STATE_FIELDS = {
   spotTargetId: 'never',
   isRetreating: 'never',
   isWithdrawing: 'never',
+  crippledInTurn: 'never',
   retreatTargetEdge: 'never',
 } as const satisfies Record<keyof IUnitGameState, Shown>;
 

@@ -13,11 +13,7 @@ import { hexesInRange } from '@/utils/gameplay/hexMath';
 
 import type { IMovementProjectionRuleOptions } from './reachableProjectionTypes';
 
-import {
-  getMaxMP,
-  getPavementRoadBonusMP,
-  movementCostContextForCapability,
-} from './calculations';
+import { getMaxMP, movementCostContextForCapability } from './calculations';
 import { pilotMovementFacts } from './costContext';
 import { GroundSearchCache } from './groundSearchCache';
 import { movementModeForPath } from './mode';
@@ -28,6 +24,7 @@ import {
   projectMovementRangeHexForDestination,
   withStandUpHeat,
 } from './reachableDestination';
+import { roadBonusOn } from './roadBonus';
 import { resolveRuntimeMovementCapability } from './runtimeCapability';
 import { resolveStandingPostureAccounting } from './standaloneStandUp';
 import { getEnvironmentalMaxMP } from './validation';
@@ -68,6 +65,7 @@ export function deriveReachableHexes(
   const candidates = hexesInRange(
     unit.position,
     reachableCandidateRange({
+      grid,
       unit,
       mpType,
       capability: resolvedCapability,
@@ -94,6 +92,7 @@ export function deriveReachableHexes(
 }
 
 function reachableCandidateRange(input: {
+  readonly grid: IHexGrid;
   readonly unit: IUnitGameState;
   readonly mpType: MovementType;
   readonly capability: IMovementCapability;
@@ -127,5 +126,10 @@ function reachableCandidateRange(input: {
   return input.mpType === MovementType.Jump
     ? input.mp
     : pathBudget +
-        getPavementRoadBonusMP(projectionMovementMode, projectionCostContext);
+        roadBonusOn(
+          input.grid,
+          [input.unit.position],
+          projectionMovementMode,
+          projectionCostContext,
+        );
 }

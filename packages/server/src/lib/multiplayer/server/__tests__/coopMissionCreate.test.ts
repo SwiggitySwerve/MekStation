@@ -137,7 +137,7 @@ describe('co-op mission create through real auth, SQLite and combat hosts', () =
   });
 
   it('meets nobody who needs air in a vacuum', async () => {
-    const fights = opponentCanFight('vacuum')!;
+    const fights = opponentCanFight({ atmosphere: 'vacuum' })!;
     // A campaign that would meet such an enemy in ordinary air.
     const campaignId = Array.from(
       { length: 50 },
