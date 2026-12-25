@@ -1655,6 +1655,7 @@
   "packages/engine/src/utils/gameplay/__tests__/physicalAttacksDisplacement.test.ts",
   "packages/engine/src/utils/gameplay/__tests__/physicalTiming.smallUnits.test.ts",
   "packages/engine/src/utils/gameplay/__tests__/pilotAbilityProjection.test.ts",
+  "packages/engine/src/utils/gameplay/__tests__/pilotingGround.test.ts",
   "packages/engine/src/utils/gameplay/__tests__/pilotingSkillRolls.test.ts",
   "packages/engine/src/utils/gameplay/__tests__/postBattleReport.credit.test.ts",
   "packages/engine/src/utils/gameplay/__tests__/preBattleSessionBuilder.test.ts",

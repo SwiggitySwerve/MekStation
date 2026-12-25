@@ -144,6 +144,8 @@ export function appendRoll(
     state,
     unit,
     optionalRules: session.config.optionalRules,
+    // Neither a driving roll nor one for a wall reads the ground here.
+    ground: null,
   });
   const { turn } = session.currentState;
   const phase = GamePhase.Movement;
