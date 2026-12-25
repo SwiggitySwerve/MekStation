@@ -63,7 +63,6 @@ function DesktopSettingsDialogShell({
   const tabContentProps: TabContentProps = {
     localSettings: dialog.localSettings!,
     updateLocalSetting: dialog.updateLocalSetting,
-    handleSelectDirectory: dialog.handleSelectDirectory,
     handleReset: dialog.handleReset,
     api: dialog.api,
   };
