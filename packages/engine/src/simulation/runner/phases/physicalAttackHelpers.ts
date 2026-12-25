@@ -7,7 +7,6 @@ import {
   type PhysicalAttackINarcPodSelection,
   type PhysicalAttackLimb,
   isTargetDirectlyAhead,
-  isZweihanderPhysicalAttackType,
   type PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks';
 import {
@@ -34,66 +33,6 @@ export function armForPhysicalLimb(
 ): IPhysicalAttackInput['arm'] {
   if (isTorsoLimb(limb)) return undefined;
   return limb === 'leftArm' ? 'left' : 'right';
-}
-
-export function armWeaponsForPhysicalLimb(options: {
-  readonly limb: PhysicalAttackLimb | undefined;
-  readonly weaponsFiredFromLeftArm: readonly string[];
-  readonly weaponsFiredFromRightArm: readonly string[];
-}): readonly string[] {
-  if (isTorsoLimb(options.limb)) return [];
-  return options.limb === 'leftArm'
-    ? options.weaponsFiredFromLeftArm
-    : options.weaponsFiredFromRightArm;
-}
-
-export function weaponsFiredFromPhysicalAttackArm(options: {
-  readonly attackType: PhysicalAttackType;
-  readonly declaredTwoHandedZweihander?: boolean;
-  readonly limb: PhysicalAttackLimb | undefined;
-  readonly weaponsFiredFromEitherArm: readonly string[];
-  readonly weaponsFiredFromLeftArm: readonly string[];
-  readonly weaponsFiredFromRightArm: readonly string[];
-  readonly weaponsFiredThisTurn: readonly string[];
-}): IPhysicalAttackInput['weaponsFiredFromArm'] {
-  const {
-    attackType,
-    declaredTwoHandedZweihander,
-    limb,
-    weaponsFiredFromEitherArm,
-    weaponsFiredFromLeftArm,
-    weaponsFiredFromRightArm,
-    weaponsFiredThisTurn,
-  } = options;
-
-  if (
-    declaredTwoHandedZweihander &&
-    isZweihanderPhysicalAttackType(attackType)
-  ) {
-    return weaponsFiredFromEitherArm;
-  }
-  if (
-    attackType === 'thrash' ||
-    attackType === 'grapple' ||
-    attackType === 'leg-attack'
-  ) {
-    return weaponsFiredThisTurn;
-  }
-  if (attackType === 'push') {
-    return weaponsFiredFromEitherArm;
-  }
-  if (
-    attackType === 'punch' ||
-    attackType === 'brush-off' ||
-    isPhysicalWeaponAttack(attackType)
-  ) {
-    return armWeaponsForPhysicalLimb({
-      limb,
-      weaponsFiredFromLeftArm,
-      weaponsFiredFromRightArm,
-    });
-  }
-  return undefined;
 }
 
 export function defaultPhysicalAttackLimb(

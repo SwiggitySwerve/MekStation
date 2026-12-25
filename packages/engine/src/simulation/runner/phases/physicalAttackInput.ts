@@ -2,6 +2,7 @@ import type { IGameState, IHexGrid } from '@/types/gameplay';
 
 import { chainWhipInputFields } from '@/utils/gameplay/chainWhipHold';
 import { calculateFiringArc } from '@/utils/gameplay/firingArc';
+import { resolveWeaponsFiredForPhysicalAttack } from '@/utils/gameplay/gameSessionPhysicalWeaponUsage';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 import { hasNativeHitTable } from '@/utils/gameplay/nativeAttackHitEvents';
 import {
@@ -40,7 +41,6 @@ import {
   targetHasBrushOffINarcPods,
   targetIsSwarmingInfantryOnAttacker,
   terrainAtPosition,
-  weaponsFiredFromPhysicalAttackArm,
 } from './physicalAttackHelpers';
 
 type PhysicalAttackUnit = IGameState['units'][string];
@@ -86,17 +86,14 @@ export function buildPhysicalAttackInput(options: {
       attackerProne: unit.prone ?? false,
       attackerHullDown: unit.hullDown,
       attackerStuck: unit.isStuck ?? false,
-      weaponsFiredFromArm: weaponsFiredFromPhysicalAttackArm({
-        attackType,
-        declaredTwoHandedZweihander: selection.declaredTwoHandedZweihander,
-        limb: effectiveLimb,
-        weaponsFiredFromEitherArm:
-          selection.weaponUsage.weaponsFiredFromEitherArm,
-        weaponsFiredFromLeftArm: selection.weaponUsage.weaponsFiredFromLeftArm,
-        weaponsFiredFromRightArm:
-          selection.weaponUsage.weaponsFiredFromRightArm,
-        weaponsFiredThisTurn: selection.weaponUsage.weaponsFiredThisTurn,
-      }),
+      weaponsFiredFromArm: resolveWeaponsFiredForPhysicalAttack(
+        selection.weaponUsage,
+        {
+          attackType,
+          limb: effectiveLimb,
+          twoHandedZweihander: selection.declaredTwoHandedZweihander,
+        },
+      ),
       attackerDestroyedLocations: unit.destroyedLocations,
       attackerUnitType: unit.unitType,
       attackerIsQuad: unit.isQuad,

@@ -238,7 +238,13 @@ export function resolveRuntimePhysicalWeaponUsage(
  * forecast modals, and store commits.
  */
 export function resolveWeaponsFiredForPhysicalAttack(
-  usage: IRuntimePhysicalWeaponUsage,
+  usage: Pick<
+    IRuntimePhysicalWeaponUsage,
+    | 'weaponsFiredThisTurn'
+    | 'weaponsFiredFromLeftArm'
+    | 'weaponsFiredFromRightArm'
+    | 'weaponsFiredFromEitherArm'
+  >,
   options: IResolveWeaponsFiredForPhysicalAttackOptions,
 ): readonly string[] | undefined {
   const {
