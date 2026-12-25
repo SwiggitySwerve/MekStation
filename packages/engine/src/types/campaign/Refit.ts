@@ -9,7 +9,7 @@
  * Refit deliberately reuses — never reimplements — the existing
  * construction validation. A `proposed` order only advances to
  * `in-progress` once its `targetConfiguration` passes
- * `validateConstruction` (see `add-campaign-refit-and-prestige` design D4).
+ * `validateConstruction`.
  *
  * @module types/campaign/Refit
  */
@@ -98,7 +98,7 @@ export interface IRefitTargetDesign extends ISavedRefitDesign {
  *
  * The `targetConfiguration` is the full target unit build — produced by
  * the existing construction tooling, not by refit. `estimatedCost` and
- * `estimatedHours` are fixed when the order is committed (see design D3);
+ * `estimatedHours` are fixed when the order is committed;
  * `hoursCompleted` advances each day until it reaches `estimatedHours`.
  */
 export interface IRefitOrder {
@@ -164,8 +164,7 @@ export interface IRefitOrder {
 
   /**
    * Construction-validation errors surfaced when a `proposed → in-progress`
-   * advance was blocked by an invalid target (design D4). Absent on a
-   * valid order.
+   * advance was blocked by an invalid target. Absent on a valid order.
    */
   readonly validationErrors?: readonly string[];
 }

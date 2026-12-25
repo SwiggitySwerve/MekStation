@@ -123,8 +123,7 @@ export interface ITechnicalActivityPayload {
 }
 
 /**
- * Travel event — campaign force jumped between star systems.
- * Per `wire-starmap-into-campaign` (Wave 6.4): emitted by
+ * Travel event — campaign force jumped between star systems. Emitted by
  * `useCampaignStore.travelToSystem` when the player commits a jump.
  * The `fromSystemId` is the previous `campaign.currentSystemId` (or
  * `'terra'` when the field was unset — the legacy-campaign default).
@@ -228,7 +227,7 @@ export type IActivityLogEntry =
 // =============================================================================
 
 /**
- * Maximum entries retained in the activity log slice (task 1.2). When
+ * Maximum entries retained in the activity log slice. When
  * an `appendActivityLogEntry` call would push the size above this cap,
  * the slice drops the oldest entries (FIFO) until size <= cap. Bounded
  * retention is the only thing keeping the persisted log from growing
