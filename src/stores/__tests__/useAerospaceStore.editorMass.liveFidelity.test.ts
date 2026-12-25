@@ -41,7 +41,7 @@ describe('aerospace live-state, explicit-zero, sparse, bay-edit, and BLK fidelit
       expect(reimported.armorType).toBe(ArmorTypeEnum.FERRO_FIBROUS_IS);
     });
 
-    it('round-trips Omni FWS baseChassisFireConWeight without sourceOnly across editor mass and BLK export', async () => {
+    it('round-trips Omni FWS baseChassisFireConWeight across editor mass and BLK export', async () => {
       const zugvogelRow = fixedWingFixtures.rows.find((row) =>
         row.path.endsWith('Zugvogel Omni Support Aircraft Prime.blk'),
       );

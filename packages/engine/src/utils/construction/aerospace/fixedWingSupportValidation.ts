@@ -37,7 +37,6 @@ import type { VehicleSourceTechnologySlice } from '../vehicle/introYear';
 import type {
   AerospaceEditorMassGapCode,
   AerospaceEditorMassState,
-  AerospaceEditorSourceOnlyFacts,
 } from './editorMassTypes';
 
 import {
@@ -134,7 +133,6 @@ export function validateFixedWingSupportArcArmorTotals(
  */
 export function validateFixedWingSupportEditorArmor(
   state: AerospaceEditorMassState,
-  sourceOnly?: AerospaceEditorSourceOnlyFacts,
 ): string[] {
   const errors: string[] = [];
   const summed = sumValidatedArmorPoints(
@@ -148,8 +146,8 @@ export function validateFixedWingSupportEditorArmor(
     state.isFixedWingSupport === true
       ? state
       : { ...state, isFixedWingSupport: true };
-  const isPatchwork = isFwsArmorStatePatchwork(fwsState, sourceOnly);
-  const projected = projectAerospaceEditorMassDocument(fwsState, sourceOnly);
+  const isPatchwork = isFwsArmorStatePatchwork(fwsState);
+  const projected = projectAerospaceEditorMassDocument(fwsState);
   const armorGaps = projected.gaps.filter((gap) =>
     FWS_ARMOR_GAP_CODES.has(gap.code),
   );

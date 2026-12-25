@@ -21,11 +21,9 @@ import type {
   AerospaceEditorMassAvailable,
   AerospaceEditorMassGap,
   AerospaceEditorMassGapCode,
-  AerospaceEditorMassOptions,
   AerospaceEditorMassResult,
   AerospaceEditorMassState,
   AerospaceEditorMassUnavailable,
-  AerospaceEditorSourceOnlyFacts,
   AerospaceEditorVerifier,
 } from './editorMassTypes';
 
@@ -39,11 +37,9 @@ export type {
   AerospaceEditorMassAvailable,
   AerospaceEditorMassGap,
   AerospaceEditorMassGapCode,
-  AerospaceEditorMassOptions,
   AerospaceEditorMassResult,
   AerospaceEditorMassState,
   AerospaceEditorMassUnavailable,
-  AerospaceEditorSourceOnlyFacts,
   AerospaceEditorVerifier,
 };
 
@@ -107,12 +103,8 @@ function classifyUnavailableStatus(
  */
 export function computeAerospaceEditorMass(
   state: AerospaceEditorMassInput,
-  options?: AerospaceEditorMassOptions,
 ): AerospaceEditorMassResult {
-  const projected = projectAerospaceEditorMassDocument(
-    state,
-    options?.sourceOnly,
-  );
+  const projected = projectAerospaceEditorMassDocument(state);
   const { verifier, document, gaps } = projected;
 
   const hasHardBlockingGap = gaps.some((gap) =>

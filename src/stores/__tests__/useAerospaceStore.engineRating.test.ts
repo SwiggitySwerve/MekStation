@@ -10,7 +10,6 @@ import { TechBase } from '@/types/enums/TechBase';
 import { AerospaceEngineType } from '@/types/unit/AerospaceInterfaces';
 import { createDefaultAerospaceState } from '@/unit-editor/aerospaceState';
 import { projectAerospaceEditorMassDocument } from '@/utils/construction/aerospace/editorMassDocument';
-import { resolveActiveEngineType } from '@/utils/construction/aerospace/editorMassMappings';
 import {
   aerospaceEngineTypeForEngine,
   engineTypeForAerospaceEngine,
@@ -54,12 +53,6 @@ describe('coupled editor engine identity single owner', () => {
       expect(aerospaceEngineTypeForEngine(engineType)).toBe(expectedAero);
       expect(
         resolveAerospaceActiveEngineType(
-          { engineType, aerospaceEngineType: expectedAero },
-          false,
-        ),
-      ).toBe(engineType);
-      expect(
-        resolveActiveEngineType(
           { engineType, aerospaceEngineType: expectedAero },
           false,
         ),

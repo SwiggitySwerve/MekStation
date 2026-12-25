@@ -34,10 +34,7 @@ import {
 import { isValidWeight } from '@/utils/physical/weightUtils';
 import { assessWeightCap } from '@/utils/validation/unitWeight';
 
-import type {
-  AerospaceEditorMassState,
-  AerospaceEditorSourceOnlyFacts,
-} from './editorMassTypes';
+import type { AerospaceEditorMassState } from './editorMassTypes';
 import type { AerospaceValidationError } from './validationRules.types';
 
 import {
@@ -347,7 +344,6 @@ export const AERO_VALIDATION_RULE_IDS = [
 
 export interface FixedWingSupportEditorInput {
   readonly state: AerospaceEditorMassState;
-  readonly sourceOnly?: AerospaceEditorSourceOnlyFacts;
 }
 
 export interface FighterArmorValidationInput {
@@ -369,7 +365,7 @@ export interface AerospaceValidationInput {
    */
   readonly fighterArmor?: FighterArmorValidationInput;
   /**
-   * Optional live Fixed-Wing Support editor state (and unedited sourceOnly facts)
+   * Optional live Fixed-Wing Support editor state
    * for fuel and armor validation through the native rule owners. When omitted
    * for `isFixedWingSupport`, FWS arc totals are still checked against
    * `TestSupportVehicle.maxArmorFactor` without fabricating missing armor facts.
@@ -427,10 +423,7 @@ export function validateAerospaceUnit(
       : validateFuel(input.fuelTons ?? Number.NaN, input.subType)),
     ...(input.isFixedWingSupport
       ? (input.fixedWingSupport
-          ? validateFixedWingSupportEditorArmor(
-              input.fixedWingSupport.state,
-              input.fixedWingSupport.sourceOnly,
-            )
+          ? validateFixedWingSupportEditorArmor(input.fixedWingSupport.state)
           : validateFixedWingSupportArcArmorTotals(
               input.arcArmor,
               input.tonnage,

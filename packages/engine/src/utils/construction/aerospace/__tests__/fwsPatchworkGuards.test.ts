@@ -347,7 +347,6 @@ describe('FixedWingSupport unrepresentable patchwork armor guards', () => {
           armorType: ArmorTypeEnum.PATCHWORK,
           armorTypeByArc: undefined,
         },
-        undefined,
       ],
       [
         'explicit ArmorTypeEnum.PATCHWORK with armorTypeByArc',
@@ -356,7 +355,6 @@ describe('FixedWingSupport unrepresentable patchwork armor guards', () => {
           armorType: ArmorTypeEnum.PATCHWORK,
           armorTypeByArc: { NOSE: 4, RIGHT_WING: 0, LEFT_WING: 0, AFT: 0 },
         },
-        undefined,
       ],
       [
         'legacy STANDARD + armorTypeByArc (usesBarArmor omitted)',
@@ -366,7 +364,6 @@ describe('FixedWingSupport unrepresentable patchwork armor guards', () => {
           barRating: undefined,
           armorTypeByArc: { NOSE: 0, RIGHT_WING: 4, LEFT_WING: 0, AFT: 0 },
         },
-        undefined,
       ],
       [
         'BAR-flagged STANDARD + armorTypeByArc',
@@ -377,7 +374,6 @@ describe('FixedWingSupport unrepresentable patchwork armor guards', () => {
           armorTechRating: 3,
           armorTypeByArc: { NOSE: 0, RIGHT_WING: 10, LEFT_WING: 10, AFT: 0 },
         },
-        undefined,
       ],
       [
         'non-STANDARD (HARDENED) + armorTypeByArc',
@@ -386,7 +382,6 @@ describe('FixedWingSupport unrepresentable patchwork armor guards', () => {
           armorType: ArmorTypeEnum.HARDENED,
           armorTypeByArc: { NOSE: 4, RIGHT_WING: 0, LEFT_WING: 0, AFT: 0 },
         },
-        undefined,
       ],
       [
         'empty armorTypeByArc object',
@@ -395,20 +390,10 @@ describe('FixedWingSupport unrepresentable patchwork armor guards', () => {
           armorType: ArmorTypeEnum.STANDARD,
           armorTypeByArc: {},
         },
-        undefined,
-      ],
-      [
-        'sourceOnly unedited armorTypeCode=7',
-        {
-          usesBarArmor: false,
-          armorType: ArmorTypeEnum.STANDARD,
-          armorTypeByArc: undefined,
-        },
-        { armorTypeCode: 7, baselineArmorType: ArmorTypeEnum.STANDARD },
       ],
     ] as const)(
       'projects unsupported patchwork without fabricating arcs or computing uniform mass for %s',
-      (_label, stateOverrides, sourceOnly) => {
+      (_label, stateOverrides) => {
         const state = makeFwsEditorState(stateOverrides);
         const beforeArmorType = state.armorType;
         const beforeArmorTypeByArc =
@@ -417,7 +402,7 @@ describe('FixedWingSupport unrepresentable patchwork armor guards', () => {
             : undefined;
         const beforeArmorAllocation = { ...state.armorAllocation };
 
-        const projected = projectAerospaceEditorMassDocument(state, sourceOnly);
+        const projected = projectAerospaceEditorMassDocument(state);
         expect(projected.verifier).toBe('TestSupportVehicle');
         expect(projected.gaps).toEqual([]);
         expect(projected.document?.armorType).toBe(7);
@@ -428,17 +413,14 @@ describe('FixedWingSupport unrepresentable patchwork armor guards', () => {
           ),
         ).toEqual([]);
 
-        const mass = computeAerospaceEditorMass(state, { sourceOnly });
+        const mass = computeAerospaceEditorMass(state);
         expect(mass.available).toBe(false);
         if (!mass.available) {
           expect(mass.status).toBe('unsupported');
           expect(mass.reason).toMatch(UNSUPPORTED_FWS_PATCHWORK_RE);
         }
 
-        const validationErrors = validateFixedWingSupportEditorArmor(
-          state,
-          sourceOnly,
-        );
+        const validationErrors = validateFixedWingSupportEditorArmor(state);
         expect(validationErrors.join(' ')).toMatch(
           UNSUPPORTED_FWS_PATCHWORK_RE,
         );
@@ -479,12 +461,7 @@ describe('FixedWingSupport unrepresentable patchwork armor guards', () => {
         armorTypeByArc: undefined,
       });
 
-      const mass = computeAerospaceEditorMass(recovered, {
-        sourceOnly: {
-          armorTypeCode: 7,
-          baselineArmorType: ArmorTypeEnum.PATCHWORK,
-        },
-      });
+      const mass = computeAerospaceEditorMass(recovered);
       expect(mass.available).toBe(true);
     });
   });
