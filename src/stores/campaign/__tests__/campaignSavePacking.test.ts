@@ -185,44 +185,57 @@ describe('a campaign save that is being packed', () => {
     expect(persistence()).toMatchObject({ dirty: false, baseVersion: 2 });
   });
 
-  it.each([
-    ['fits the page-close save', ''],
-    ['is too large for it', 'x'.repeat(KEEPALIVE_FLUSH_BODY_CAP_BYTES)],
-  ])(
-    'sends the same requests on a page close as without packing when the campaign %s',
-    async (_case, description) => {
-      const closeDuringSave = async (canPack: boolean): Promise<Sent[]> => {
-        setCanPack(canPack);
-        version = 0;
-        sent = [];
-        persistence().reset();
-        persistence().initializeCreatedCampaign(live.getState().campaign.id);
-        edit('saved', description);
-        await jest.advanceTimersByTimeAsync(AUTO_SAVE_DEBOUNCE_MS);
-        window.dispatchEvent(new Event('pagehide'));
-        const inTheEvent = [...sent];
-        for (const finish of finishPacking) finish();
-        await settle();
-        expect(sent).toEqual(inTheEvent);
-        return inTheEvent;
-      };
-      const packing = await closeDuringSave(true);
-      expect(finishPacking).toHaveLength(1);
-      expect(packing[0]).toEqual({
-        form: 'plain',
-        baseVersion: 0,
-        name: 'saved',
-      });
-      // Without packing the save was answered before the close, so hold it.
-      jest.mocked(globalThis.fetch).mockImplementationOnce((_url, init) => {
-        const { envelope, baseVersion } = JSON.parse(String(init?.body)) as {
-          envelope: SerializedCampaign;
-          baseVersion: number;
-        };
-        sent.push({ form: 'plain', baseVersion, name: envelope.body.name });
-        return new Promise<Response>(() => undefined);
-      });
-      expect(await closeDuringSave(false)).toEqual(packing);
-    },
-  );
+  /** Closes the page while the save of `edit` is packed; what was sent then. */
+  const closeWhilePacking = async (description = ''): Promise<Sent[]> => {
+    edit('saved', description);
+    await jest.advanceTimersByTimeAsync(AUTO_SAVE_DEBOUNCE_MS);
+    expect(sent).toEqual([]);
+    edit('edited while packing', description);
+    window.dispatchEvent(new Event('pagehide'));
+    const inTheEvent = [...sent];
+    finishPacking[0]!();
+    await settle();
+    expect(sent).toEqual(inTheEvent);
+    return inTheEvent;
+  };
+
+  it('sends one save on a page close, the newest, which outlives the page', async () => {
+    expect(await closeWhilePacking()).toEqual([
+      { form: 'keepalive', baseVersion: 0, name: 'edited while packing' },
+    ]);
+  });
+
+  it('sends the save it was packing plain when the page-close save is too large', async () => {
+    expect(
+      await closeWhilePacking('x'.repeat(KEEPALIVE_FLUSH_BODY_CAP_BYTES)),
+    ).toEqual([{ form: 'plain', baseVersion: 0, name: 'saved' }]);
+  });
+
+  it('sends the save of a campaign the page has left on its own', async () => {
+    edit('left');
+    await jest.advanceTimersByTimeAsync(AUTO_SAVE_DEBOUNCE_MS);
+    const { campaign } = live.getState();
+    live.setState({ campaign: { ...campaign, id: 'next', name: 'next' } });
+    persistence().initializeCreatedCampaign('next');
+    persistence().markDirty();
+    window.dispatchEvent(new Event('pagehide'));
+    expect(sent.map(({ form, name }) => [form, name])).toEqual([
+      ['keepalive', 'next'],
+      ['plain', 'left'],
+    ]);
+  });
+
+  it('takes the answer of that save in a page that stays open', async () => {
+    edit('saved');
+    const saving = persistence().saveCampaign();
+    await settle();
+    window.dispatchEvent(new Event('pagehide'));
+    await saving;
+    expect(sent.map(({ form }) => form)).toEqual(['keepalive']);
+    expect(persistence()).toMatchObject({
+      dirty: false,
+      baseVersion: 1,
+      saveState: 'saved',
+    });
+  });
 });

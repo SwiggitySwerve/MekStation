@@ -13,13 +13,9 @@ import type {
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 import { parse as parseForm } from 'node:querystring';
-import { promisify } from 'node:util';
-import { gunzip, type ZlibOptions } from 'node:zlib';
+import { gunzipSync } from 'node:zlib';
 
 import { itemAt } from '@/utils/indexed';
-
-const gunzipBody: (body: Buffer, options: ZlibOptions) => Promise<Buffer> =
-  promisify(gunzip);
 
 type SizeLimit = NonNullable<
   Exclude<NonNullable<PageConfig['api']>['bodyParser'], false | undefined>
@@ -94,15 +90,14 @@ function decodeText(body: Buffer, charset: string): string {
 }
 
 /**
- * Unpack a gzip body. zlib stops at the first byte past the limit, so a small
- * body that unpacks to a huge one never takes more memory than a plain one.
+ * Unpack a gzip body, synchronously: waiting for a zlib thread would give a
+ * later save more time to overtake this one. zlib stops at the first byte past
+ * the limit, so a small body that unpacks to a huge one never takes more memory
+ * than a plain one.
  */
-async function unpack(
-  packed: Buffer,
-  limit: NonNullable<SizeLimit>,
-): Promise<Buffer> {
+function unpack(packed: Buffer, limit: NonNullable<SizeLimit>): Buffer {
   try {
-    return await gunzipBody(packed, { maxOutputLength: bodyLimitBytes(limit) });
+    return gunzipSync(packed, { maxOutputLength: bodyLimitBytes(limit) });
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ERR_BUFFER_TOO_LARGE') {
       throw new ApiRequestError(413, `Body exceeded ${limit} limit`);
@@ -121,7 +116,7 @@ export async function parseBody(
   const type = itemAt(contentType.split(';', 1), 0).trim().toLowerCase();
   const charset = /;\s*charset\s*=\s*"?([^\s;"]+)/i.exec(contentType)?.[1];
   const sent = await readBody(req, limit);
-  const body = packed ? await unpack(sent, limit) : sent;
+  const body = packed ? unpack(sent, limit) : sent;
   const text = decodeText(body, charset ?? 'utf-8');
   if (type === 'application/x-www-form-urlencoded') return parseForm(text);
   if (type !== 'application/json' && type !== 'application/ld+json') {
@@ -155,7 +150,8 @@ function declaresBody({ headers }: IncomingMessage): boolean {
 }
 
 /**
- * A handler that also takes its body gzipped (`Content-Encoding: gzip`). The
+ * A handler that also takes the body of a PUT gzipped (`Content-Encoding:
+ * gzip`); a guest at the home door sends none (`homeDoorCampaign.ts`). The
  * limit holds for the body as sent and as unpacked. The handler sees `req.body`
  * as if it had been sent plain, and does not run for a body that is refused.
  *
@@ -170,6 +166,7 @@ export function acceptPackedBody<T>(
   return async (req, res) => {
     if (req.body === undefined && declaresBody(req)) {
       const packed =
+        req.method === 'PUT' &&
         req.headers['content-encoding']?.trim().toLowerCase() === 'gzip';
       try {
         req.body = await parseBody(req, limit, packed);

@@ -84,6 +84,24 @@ describe('putCampaignSave', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it('sends the save again plain to a server that cannot unpack it', async () => {
+    fetchMock.mockResolvedValueOnce({ status: 400 } as Response);
+    expect(await putCampaignSave(URL, HEADERS, JSON_TEXT)).toBe(answer);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(sent(1)).toEqual({
+      method: 'PUT',
+      headers: HEADERS,
+      body: JSON_TEXT,
+    });
+  });
+
+  it.each([409, 413, 500])('sends a save answered %i once', async (status) => {
+    const refusal = { status } as Response;
+    fetchMock.mockResolvedValue(refusal);
+    expect(await putCampaignSave(URL, HEADERS, JSON_TEXT)).toBe(refusal);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it('passes on a failed request', async () => {
     fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
     await expect(putCampaignSave(URL, HEADERS, JSON_TEXT)).rejects.toThrow(

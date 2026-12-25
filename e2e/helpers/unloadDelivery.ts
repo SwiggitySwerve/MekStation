@@ -53,18 +53,6 @@ function matches(record: CampaignRecord, put: CapturedCampaignPut): boolean {
   return comparison.bodyMatches && comparison.savedAtMatches;
 }
 
-/** A save the page was still packing is sent by the page-close handler, just
- * ahead of the flush. No other save sent after pagehide counts as in time. */
-function sentAheadOfFlush(
-  put: CapturedCampaignPut,
-  puts: readonly CapturedCampaignPut[],
-): boolean {
-  return (
-    put.lifecycle === 'pagehide' &&
-    puts[puts.indexOf(put) + 1]?.keepalive === true
-  );
-}
-
 /** Payload dispatches are not receipts. CAS chain inference requires an exact
  * successor for every captured PUT, no duplicate base, no unexplained observed
  * revision, and context/page agreement. Worker writes are kept as potential
@@ -151,9 +139,8 @@ export function classifyUnloadDelivery(input: {
             typeof put.sinceEditMs === 'number' &&
             Number.isFinite(put.sinceEditMs) &&
             put.sinceEditMs >= 0 &&
-            (sentAheadOfFlush(put, puts) ||
-              (put.sinceEditMs <= timing.pagehideMs &&
-                (put.sincePagehideMs === null || put.sincePagehideMs === 0))) &&
+            put.sinceEditMs <= timing.pagehideMs &&
+            (put.sincePagehideMs === null || put.sincePagehideMs === 0) &&
             carriesEdit &&
             record.version === before.version + 1 &&
             matches(record, put) &&
@@ -172,7 +159,7 @@ export function classifyUnloadDelivery(input: {
   if (ordinaryObserved)
     return result(
       'delivered-observed-ordinary-save',
-      'API poll directly saw ordinary save base + 1 with exact body and savedAt, carrying the edit and sent by the page-close flush',
+      'API poll directly saw ordinary save base + 1 with exact body and savedAt, carrying the edit and sent at or before pagehide',
       ordinaryObserved.elapsedMs,
     );
   if (

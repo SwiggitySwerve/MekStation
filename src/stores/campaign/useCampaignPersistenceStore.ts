@@ -64,7 +64,11 @@ import {
   matchesFlushedCopy,
 } from './campaignFlushedCopy';
 import { snapshotCampaignRoster } from './campaignRosterStore.helpers';
-import { putCampaignSave, sendWaitingSavesNow } from './campaignSaveRequest';
+import {
+  putCampaignSave,
+  replaceWaitingSave,
+  sendWaitingSavesNow,
+} from './campaignSaveRequest';
 import { registerCampaignSaveSource } from './campaignSaveSource';
 import {
   INITIAL_CAMPAIGN_SAVE_STATE as INITIAL_STATE,
@@ -694,6 +698,9 @@ export function coopRecordAuthHeaders(
   return stored ? { Authorization: `Bearer ${stored.wireToken}` } : {};
 }
 
+const campaignUrl = (campaignId: string): string =>
+  `/api/campaigns/${encodeURIComponent(campaignId)}`;
+
 async function putLiveCampaign(
   campaignId: string,
   baseVersion: number,
@@ -723,7 +730,7 @@ async function putLiveCampaign(
     });
   }
   const response = await putCampaignSave(
-    `/api/campaigns/${encodeURIComponent(campaignId)}`,
+    campaignUrl(campaignId),
     {
       'Content-Type': 'application/json',
       ...lifecycleRulesRequestHeaders(),
@@ -1423,14 +1430,16 @@ function measureRequestBodyBytes(body: string): number {
 }
 
 /**
- * Fire and forget. The response is deliberately never read: this write is
- * not an acknowledgement, so nothing downstream may treat it as one. The
- * rejection handler exists only to keep a failed request from surfacing as
- * an unhandled rejection while the document is going away.
+ * Fire and forget. Nothing here reads the response, so this write is not an
+ * acknowledgement and nothing downstream may treat it as one. Only an ordinary
+ * save it replaces, one that was still being packed, takes the response as its
+ * own answer. The rejection handler exists only to keep a failed request from
+ * surfacing as an unhandled rejection while the document is going away.
  */
 function fireKeepaliveFlush(campaignId: string, body: string): void {
   try {
-    const pending = fetch(`/api/campaigns/${encodeURIComponent(campaignId)}`, {
+    const url = campaignUrl(campaignId);
+    const pending = fetch(url, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
@@ -1439,6 +1448,7 @@ function fireKeepaliveFlush(campaignId: string, body: string): void {
       body,
       keepalive: true,
     });
+    replaceWaitingSave(url, pending);
     void Promise.resolve(pending).then(
       () => undefined,
       () => undefined,
@@ -1478,9 +1488,7 @@ function flushPendingMutationsAction(
   set: PersistenceSet,
   get: PersistenceGet,
 ): CampaignPersistenceStore['flushPendingMutations'] {
-  return () => {
-    // An ordinary save this page has begun goes out first, whatever follows.
-    sendWaitingSavesNow();
+  const flush = (): void => {
     const state = get();
     // Nothing pending, already flushed for this pending set, or a copy the
     // server has never seen and must not acquire by accident (the same
@@ -1562,6 +1570,11 @@ function flushPendingMutationsAction(
       },
     });
     fireKeepaliveFlush(campaignId, body);
+  };
+  return () => {
+    flush();
+    // What the flush did not replace, and every save when it sent nothing.
+    sendWaitingSavesNow();
   };
 }
 

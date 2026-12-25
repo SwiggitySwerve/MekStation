@@ -93,6 +93,7 @@ describe.each([
     id: string,
     body: Buffer | string,
     headers: Record<string, string> = {},
+    method = 'PUT',
   ): Promise<Answer> {
     return new Promise((resolve, reject) => {
       const req = http.request(
@@ -100,7 +101,7 @@ describe.each([
           host: '127.0.0.1',
           port,
           path: `/api/campaigns/${id}`,
-          method: 'PUT',
+          method,
           headers: {
             'content-type': 'application/json',
             'content-length': Buffer.byteLength(body),
@@ -243,6 +244,20 @@ describe.each([
     const packedAsPlain = await put(id, gzipSync(text));
     expect(packedAsPlain).toEqual({ status: 400, text: 'Invalid JSON' });
     nothingStored(id);
+  });
+
+  // A guest at the home door may read this campaign, never save it.
+  it.each(['GET', 'DELETE'])('unpacks nothing for a %s', async (method) => {
+    const { id, body } = save();
+    await put(id, JSON.stringify(body));
+    const answer = await put(
+      id,
+      gzipSync('{}'),
+      { 'content-encoding': 'gzip' },
+      method,
+    );
+    expect(answer).toEqual({ status: 400, text: 'Invalid JSON' });
+    expect(readCampaign(id)).toMatchObject({ record: { version: 1 } });
   });
 
   it('takes a body sent in chunks, without its length', async () => {

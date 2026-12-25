@@ -4,12 +4,21 @@
  * slow link. The server takes both forms (`acceptPackedBody`).
  *
  * Packing takes a moment, and a page can close in it. The page close cannot
- * wait, so it calls `sendWaitingSavesNow`, which sends the same save plain
- * within the event. Each save is sent once, in one form or the other.
+ * wait: its own save goes in place of the one being packed
+ * (`replaceWaitingSave`), or that one is sent plain within the event
+ * (`sendWaitingSavesNow`). Each save is sent once, unless an older server
+ * refuses the packed form: then the plain one follows.
  */
 
-/** Sends each save that is still being packed, plain. */
-const waitingSaves = new Set<() => void>();
+interface IWaitingSave {
+  readonly url: string;
+  readonly sendPlain: () => Promise<Response>;
+  /** Ends the wait with this request; does nothing once it has ended. */
+  readonly finish: (request: () => Promise<Response>) => void;
+}
+
+/** The saves that are still being packed. */
+const waitingSaves = new Set<IWaitingSave>();
 
 function gzip(text: string): Promise<ArrayBuffer> {
   const packed = new Blob([text])
@@ -29,21 +38,44 @@ export function putCampaignSave(
     encoding?: Record<string, string>,
   ): Promise<Response> =>
     fetch(url, { method: 'PUT', headers: { ...headers, ...encoding }, body });
+  const sendPlain = (): Promise<Response> => send(json);
+  if (typeof CompressionStream === 'undefined') return sendPlain();
 
-  if (typeof CompressionStream === 'undefined') return send(json);
+  // A server that cannot unpack a body answers 400 and has stored nothing.
+  const sendPacked = async (packed: ArrayBuffer): Promise<Response> => {
+    const answer = await send(packed, { 'Content-Encoding': 'gzip' });
+    return answer.status === 400 ? sendPlain() : answer;
+  };
   return new Promise((resolve) => {
-    const sendPlain = (): void => {
-      if (waitingSaves.delete(sendPlain)) resolve(send(json));
+    const waiting: IWaitingSave = {
+      url,
+      sendPlain,
+      finish: (request) => {
+        if (waitingSaves.delete(waiting)) resolve(request());
+      },
     };
-    waitingSaves.add(sendPlain);
-    gzip(json).then((packed) => {
-      if (waitingSaves.delete(sendPlain))
-        resolve(send(packed, { 'Content-Encoding': 'gzip' }));
-    }, sendPlain);
+    waitingSaves.add(waiting);
+    gzip(json).then(
+      (packed) => waiting.finish(() => sendPacked(packed)),
+      () => waiting.finish(sendPlain),
+    );
   });
 }
 
-/** For a page that is closing: send what is still being packed, without waiting. */
+/**
+ * For the save of a closing page. A save to the same `url` that is still being
+ * packed is older and would be refused after it, or make the server refuse it:
+ * it is not sent, and `answer` is its answer too.
+ */
+export function replaceWaitingSave(
+  url: string,
+  answer: Promise<Response>,
+): void {
+  for (const waiting of waitingSaves)
+    if (waiting.url === url) waiting.finish(() => answer);
+}
+
+/** For a closing page: send what is still being packed, without waiting. */
 export function sendWaitingSavesNow(): void {
-  for (const sendPlain of waitingSaves) sendPlain();
+  for (const { finish, sendPlain } of waitingSaves) finish(sendPlain);
 }

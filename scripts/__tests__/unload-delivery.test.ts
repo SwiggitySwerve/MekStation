@@ -300,36 +300,6 @@ test('ordinary save can beat a competing keepalive at the same base', () => {
   );
 });
 
-test.each([
-  ['before', 0.2, 'delivered-observed-ordinary-save'],
-  ['after', 0.9, 'unattributable'],
-])(
-  'ordinary save sent during pagehide, %s the flush, is judged by that order',
-  (_order, sincePagehideMs, expected) => {
-    // A save still being packed goes out in the page-close handler, first.
-    const trial = ordinaryInput();
-    const ordinary = {
-      ...trial.puts[0],
-      sinceEditMs: 2000 + sincePagehideMs,
-      sincePagehideMs,
-      lifecycle: 'pagehide',
-    };
-    const flush = {
-      ...put(1, true),
-      sinceEditMs: 2000.5,
-      sincePagehideMs: 0.5,
-      lifecycle: 'pagehide',
-    };
-    flush.postData = (flush.postData ?? '').replace(
-      '"savedAt":"save-1"',
-      '"savedAt":"flush"',
-    );
-    trial.puts = sincePagehideMs < 0.5 ? [ordinary, flush] : [flush, ordinary];
-    trial.contextWrites = context(trial.puts);
-    expect(classifyUnloadDelivery(trial).class).toBe(expected);
-  },
-);
-
 test('ordinary save proves the pending outcome with the expected matchId', () => {
   const trial = ordinaryInput();
   trial.timing.expectedMatchId = 'match-edited';
