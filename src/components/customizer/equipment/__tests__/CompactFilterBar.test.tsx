@@ -199,6 +199,37 @@ describe('CompactFilterBar', () => {
   });
 
   describe('Hide Filters Toggle', () => {
+    it.each([
+      { where: 'low on the screen', bottom: 720, top: 234 },
+      { where: 'high on the screen', bottom: 100, top: 104 },
+      { where: 'on a screen shorter than it', bottom: 720, top: 8, tall: 2000 },
+    ])(
+      'opens the panel in view from a button $where',
+      async ({ bottom, top, tall = 600 }) => {
+        const height = window.innerHeight;
+        window.innerHeight = 844;
+        const box = jest
+          .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+          .mockReturnValue({ bottom, left: 0 } as DOMRect);
+        const panel = jest
+          .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
+          .mockReturnValue(tall);
+        try {
+          render(<CompactFilterBar {...defaultProps} />);
+          await userEvent.click(
+            screen.getByRole('button', { name: 'Visibility filters' }),
+          );
+          expect(
+            screen.getByRole('group', { name: 'Visibility filters' }),
+          ).toHaveStyle({ top: `${top}px` });
+        } finally {
+          box.mockRestore();
+          panel.mockRestore();
+          window.innerHeight = height;
+        }
+      },
+    );
+
     it('names the active visibility filters', () => {
       render(
         <CompactFilterBar

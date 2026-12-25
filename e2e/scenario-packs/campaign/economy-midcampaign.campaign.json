@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "campaignId": "pack:economy-midcampaign:campaign",
-  "savedAt": "2026-12-25T02:50:20.879Z",
-  "originDeviceId": "7237ce55-e05a-4947-8763-7a8c08d3a21e",
+  "savedAt": "2026-12-25T09:49:58.754Z",
+  "originDeviceId": "3fbcdc07-d81a-40a7-9491-4a77b18caa62",
   "version": 1,
   "body": {
     "id": "pack:economy-midcampaign:campaign",
@@ -49,8 +49,8 @@
           },
           "salvageRights": "None",
           "commandRights": "House",
-          "createdAt": "2026-12-25T02:50:18.952Z",
-          "updatedAt": "2026-12-25T02:50:20.834Z",
+          "createdAt": "2026-12-25T09:49:57.233Z",
+          "updatedAt": "2026-12-25T09:49:58.731Z",
           "battles": [
             {
               "id": "scn-fast-forward-fixture-contract-3025-06-13-ff-team-force-1",
@@ -85,7 +85,7 @@
           "description": "Daily salaries for 4 personnel"
         },
         {
-          "id": "tx-contract-close-fast-forward-fixture-contract-2026-12-25T02:50:20.834Z",
+          "id": "tx-contract-close-fast-forward-fixture-contract-2026-12-25T09:49:58.731Z",
           "type": "income",
           "amount": 450000,
           "date": "3025-06-14T00:00:00.000Z",
@@ -337,6 +337,7 @@
       "coreImmobileCharge": false,
       "coreSeatbelt": false,
       "coreWater": false,
+      "coreArtillery": false,
       "walkBackwardsLevels": false,
       "tacopsSprint": false,
       "narcImprovesToHit": false,
@@ -344,6 +345,7 @@
       "proneFireWithOneArm": false,
       "ecmLineEndsOnly": false,
       "probesSeeThroughWoods": false,
+      "ghostTargets": false,
       "maxUnitsPerLance": 4,
       "maxLancesPerCompany": 3,
       "enforceFormationRules": false,
@@ -410,7 +412,7 @@
     },
     "campaignType": "mercenary",
     "createdAt": "3025-06-13T00:00:00.000Z",
-    "updatedAt": "2026-12-25T02:50:20.864Z",
+    "updatedAt": "2026-12-25T09:49:58.744Z",
     "unitCombatStates": {
       "ff-roster-unit-1": {
         "unitId": "ff-roster-unit-1",
@@ -437,7 +439,7 @@
         "ammoRemaining": {},
         "combatReady": true,
         "lastCombatOutcomeId": null,
-        "lastUpdated": "2026-12-25T02:50:20.834Z"
+        "lastUpdated": "2026-12-25T09:49:58.731Z"
       }
     },
     "rosterProjection": {
@@ -447,7 +449,7 @@
           "unitId": "ff-roster-unit-1",
           "unitRef": "atlas-as7-d",
           "unitName": "atlas-as7-d",
-          "pilotId": "pilot-160f9aa0-de7c-4fe5-8ffe-961215c97b82",
+          "pilotId": "vault-pilot-001",
           "chassisVariant": "atlas-as7-d",
           "readiness": "Ready"
         },
@@ -478,13 +480,13 @@
       ],
       "pilots": [
         {
-          "pilotId": "pilot-160f9aa0-de7c-4fe5-8ffe-961215c97b82",
+          "pilotId": "vault-pilot-001",
           "pilotName": "Fixture Pilot 1",
           "status": "wounded",
           "wounds": 1,
           "recoveryTime": 7,
-          "xp": 4,
-          "campaignXpEarned": 4,
+          "xp": 5,
+          "campaignXpEarned": 5,
           "campaignKills": 1,
           "campaignMissions": 1,
           "primaryRole": "Pilot",
@@ -494,9 +496,9 @@
           "agedTo": 31,
           "injuries": [
             {
-              "id": "dd42951d-4c0d-459c-8a47-20a0da932b15:pilot-160f9aa0-de7c-4fe5-8ffe-961215c97b82:0",
-              "type": "Torn Muscle",
-              "location": "Back",
+              "id": "match-scn-fast-forward-fixture-contract-3025-06-13-ff-team-force-1:vault-pilot-001:0",
+              "type": "Broken Leg",
+              "location": "Right Leg",
               "severity": 1,
               "daysToHeal": 7,
               "permanent": false,
@@ -562,167 +564,17 @@
       "missionCount": 0
     },
     "salvageAllocations": {
-      "dd42951d-4c0d-459c-8a47-20a0da932b15": {
+      "match-scn-fast-forward-fixture-contract-3025-06-13-ff-team-force-1": {
         "pool": {
-          "battleId": "dd42951d-4c0d-459c-8a47-20a0da932b15",
+          "battleId": "match-scn-fast-forward-fixture-contract-3025-06-13-ff-team-force-1",
           "contractId": "fast-forward-fixture-contract",
-          "candidates": [
-            {
-              "source": "unit",
-              "recovery": {
-                "unitRef": "awesome-aws-8q",
-                "combatState": {
-                  "unitId": "opponent-1-awesome-aws-8q",
-                  "currentArmorPerLocation": {
-                    "head": 9,
-                    "center_torso": 20,
-                    "left_torso": 0,
-                    "right_torso": 10
-                  },
-                  "currentStructurePerLocation": {
-                    "head": 3,
-                    "center_torso": 10,
-                    "left_torso": 5,
-                    "right_torso": 5,
-                    "left_torso_rear": 5
-                  },
-                  "destroyedLocations": [],
-                  "destroyedComponents": [
-                    {
-                      "location": "left_torso",
-                      "slot": 0,
-                      "componentType": "engine",
-                      "name": "Engine",
-                      "destroyedAt": "dd42951d-4c0d-459c-8a47-20a0da932b15",
-                      "hits": [
-                        {
-                          "location": "left_torso",
-                          "slotIndex": 0,
-                          "componentType": "engine",
-                          "componentName": "Engine",
-                          "effect": "Engine hit - +5 heat/turn",
-                          "destroyed": true
-                        },
-                        {
-                          "location": "left_torso",
-                          "slotIndex": 1,
-                          "componentType": "engine",
-                          "componentName": "Engine",
-                          "effect": "Engine hit - +5 heat/turn",
-                          "destroyed": true
-                        },
-                        {
-                          "location": "left_torso",
-                          "slotIndex": 2,
-                          "componentType": "engine",
-                          "componentName": "Engine",
-                          "effect": "Engine hit - +5 heat/turn",
-                          "destroyed": true
-                        }
-                      ]
-                    }
-                  ],
-                  "heatEnd": 2,
-                  "ammoRemaining": {},
-                  "combatReady": false,
-                  "lastCombatOutcomeId": "dd42951d-4c0d-459c-8a47-20a0da932b15",
-                  "lastUpdated": "2026-12-25T02:50:20.804Z"
-                }
-              },
-              "unitId": "opponent-1-awesome-aws-8q",
-              "designation": "Unknown Mech",
-              "destroyedFromBattle": "dd42951d-4c0d-459c-8a47-20a0da932b15",
-              "finalStatus": "destroyed",
-              "damageLevel": "destroyed",
-              "originalValue": 2500000,
-              "recoveredValue": 0,
-              "recoveryPercentage": 0,
-              "repairCostEstimate": 0,
-              "disposition": "mercenary",
-              "status": "pending"
-            }
-          ],
+          "candidates": [],
           "totalEstimatedValue": 0,
           "hostileTerritory": false
         },
         "employerAward": {
           "side": "employer",
-          "candidates": [
-            {
-              "source": "unit",
-              "recovery": {
-                "unitRef": "awesome-aws-8q",
-                "combatState": {
-                  "unitId": "opponent-1-awesome-aws-8q",
-                  "currentArmorPerLocation": {
-                    "head": 9,
-                    "center_torso": 20,
-                    "left_torso": 0,
-                    "right_torso": 10
-                  },
-                  "currentStructurePerLocation": {
-                    "head": 3,
-                    "center_torso": 10,
-                    "left_torso": 5,
-                    "right_torso": 5,
-                    "left_torso_rear": 5
-                  },
-                  "destroyedLocations": [],
-                  "destroyedComponents": [
-                    {
-                      "location": "left_torso",
-                      "slot": 0,
-                      "componentType": "engine",
-                      "name": "Engine",
-                      "destroyedAt": "dd42951d-4c0d-459c-8a47-20a0da932b15",
-                      "hits": [
-                        {
-                          "location": "left_torso",
-                          "slotIndex": 0,
-                          "componentType": "engine",
-                          "componentName": "Engine",
-                          "effect": "Engine hit - +5 heat/turn",
-                          "destroyed": true
-                        },
-                        {
-                          "location": "left_torso",
-                          "slotIndex": 1,
-                          "componentType": "engine",
-                          "componentName": "Engine",
-                          "effect": "Engine hit - +5 heat/turn",
-                          "destroyed": true
-                        },
-                        {
-                          "location": "left_torso",
-                          "slotIndex": 2,
-                          "componentType": "engine",
-                          "componentName": "Engine",
-                          "effect": "Engine hit - +5 heat/turn",
-                          "destroyed": true
-                        }
-                      ]
-                    }
-                  ],
-                  "heatEnd": 2,
-                  "ammoRemaining": {},
-                  "combatReady": false,
-                  "lastCombatOutcomeId": "dd42951d-4c0d-459c-8a47-20a0da932b15",
-                  "lastUpdated": "2026-12-25T02:50:20.804Z"
-                }
-              },
-              "unitId": "opponent-1-awesome-aws-8q",
-              "designation": "Unknown Mech",
-              "destroyedFromBattle": "dd42951d-4c0d-459c-8a47-20a0da932b15",
-              "finalStatus": "destroyed",
-              "damageLevel": "destroyed",
-              "originalValue": 2500000,
-              "recoveredValue": 0,
-              "recoveryPercentage": 0,
-              "repairCostEstimate": 0,
-              "disposition": "employer",
-              "status": "awarded"
-            }
-          ],
+          "candidates": [],
           "totalValue": 0,
           "estimatedRepairCost": 0
         },
@@ -737,100 +589,27 @@
       }
     },
     "salvageReports": {
-      "dd42951d-4c0d-459c-8a47-20a0da932b15": {
-        "matchId": "dd42951d-4c0d-459c-8a47-20a0da932b15",
+      "match-scn-fast-forward-fixture-contract-3025-06-13-ff-team-force-1": {
+        "matchId": "match-scn-fast-forward-fixture-contract-3025-06-13-ff-team-force-1",
         "contractId": "fast-forward-fixture-contract",
-        "candidates": [
-          {
-            "source": "unit",
-            "recovery": {
-              "unitRef": "awesome-aws-8q",
-              "combatState": {
-                "unitId": "opponent-1-awesome-aws-8q",
-                "currentArmorPerLocation": {
-                  "head": 9,
-                  "center_torso": 20,
-                  "left_torso": 0,
-                  "right_torso": 10
-                },
-                "currentStructurePerLocation": {
-                  "head": 3,
-                  "center_torso": 10,
-                  "left_torso": 5,
-                  "right_torso": 5,
-                  "left_torso_rear": 5
-                },
-                "destroyedLocations": [],
-                "destroyedComponents": [
-                  {
-                    "location": "left_torso",
-                    "slot": 0,
-                    "componentType": "engine",
-                    "name": "Engine",
-                    "destroyedAt": "dd42951d-4c0d-459c-8a47-20a0da932b15",
-                    "hits": [
-                      {
-                        "location": "left_torso",
-                        "slotIndex": 0,
-                        "componentType": "engine",
-                        "componentName": "Engine",
-                        "effect": "Engine hit - +5 heat/turn",
-                        "destroyed": true
-                      },
-                      {
-                        "location": "left_torso",
-                        "slotIndex": 1,
-                        "componentType": "engine",
-                        "componentName": "Engine",
-                        "effect": "Engine hit - +5 heat/turn",
-                        "destroyed": true
-                      },
-                      {
-                        "location": "left_torso",
-                        "slotIndex": 2,
-                        "componentType": "engine",
-                        "componentName": "Engine",
-                        "effect": "Engine hit - +5 heat/turn",
-                        "destroyed": true
-                      }
-                    ]
-                  }
-                ],
-                "heatEnd": 2,
-                "ammoRemaining": {},
-                "combatReady": false,
-                "lastCombatOutcomeId": "dd42951d-4c0d-459c-8a47-20a0da932b15",
-                "lastUpdated": "2026-12-25T02:50:20.804Z"
-              }
-            },
-            "unitId": "opponent-1-awesome-aws-8q",
-            "designation": "Unknown Mech",
-            "destroyedFromBattle": "dd42951d-4c0d-459c-8a47-20a0da932b15",
-            "finalStatus": "destroyed",
-            "damageLevel": "destroyed",
-            "originalValue": 2500000,
-            "recoveredValue": 0,
-            "recoveryPercentage": 0,
-            "repairCostEstimate": 0,
-            "disposition": "employer",
-            "status": "awarded"
-          }
-        ],
+        "candidates": [],
         "totalValueEmployer": 0,
         "totalValueMercenary": 0,
         "hostileTerritoryPenalty": 1
       }
     },
     "pendingBattleOutcomes": [],
-    "processedBattleIds": ["dd42951d-4c0d-459c-8a47-20a0da932b15"],
+    "processedBattleIds": [
+      "match-scn-fast-forward-fixture-contract-3025-06-13-ff-team-force-1"
+    ],
     "battleUnitManifests": {},
     "dailyBattleAudit": [
       {
         "date": "3025-06-14",
         "matchesProcessed": 1,
         "matches": [],
-        "totalXpAwarded": 13,
-        "pilotsWounded": 2,
+        "totalXpAwarded": 14,
+        "pilotsWounded": 1,
         "pilotsKia": 0,
         "pilotsMia": 0,
         "salvageValueSecured": 0,
@@ -853,18 +632,20 @@
         "score": 49,
         "history": [
           {
-            "matchId": "dd42951d-4c0d-459c-8a47-20a0da932b15",
+            "matchId": "match-scn-fast-forward-fixture-contract-3025-06-13-ff-team-force-1",
             "delta": -1,
             "scoreAfter": 49,
             "reason": "Defeat, survived intact",
-            "appliedAt": "2026-12-25T02:50:20.834Z"
+            "appliedAt": "2026-12-25T09:49:58.731Z"
           }
         ]
       }
     ],
-    "moraleCountedMatchIds": ["dd42951d-4c0d-459c-8a47-20a0da932b15"]
+    "moraleCountedMatchIds": [
+      "match-scn-fast-forward-fixture-contract-3025-06-13-ff-team-force-1"
+    ]
   },
-  "instanceId": "7237ce55-e05a-4947-8763-7a8c08d3a21e",
+  "instanceId": "3fbcdc07-d81a-40a7-9491-4a77b18caa62",
   "authority": {
     "role": "source"
   }

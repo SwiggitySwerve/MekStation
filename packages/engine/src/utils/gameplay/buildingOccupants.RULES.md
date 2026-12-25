@@ -45,5 +45,9 @@ battle and a quick simulation the computer shoots at the building instead when
 that costs the infantry inside more than its best volley costs anyone
 (`aiShelterFire.ts`); it does not turn its torso for that shot, nor count a
 collapse. Campaign battles and the simulation runner have no shots at a hex.
-A unit pushed into a building breaks no wall (`TWGameManager.java:9751-9771`),
-and the computer does not weigh the roll when it picks its way.
+A unit pushed into a building breaks no wall (`TWGameManager.java:9751-9771`).
+The computer weighs the walls on its way when it picks where to go
+(`simulation/ai/AIWalls.ts`): the chance to fail, the damage and a building it
+brings down on itself. It does not look for another way to the same hex, does
+not count the infantry inside, and takes a building damaged earlier for the
+class it is now.

@@ -167,6 +167,21 @@ afterEach(() => {
 
 describe('useQuickResolve', () => {
   describe('initial state', () => {
+    it('loads the engine in a worker as soon as it is shown, and drops it when it closes', () => {
+      const terminate = jest.fn();
+      const Worker = jest.fn(() => ({ terminate }));
+      Object.assign(globalThis, { Worker });
+      try {
+        const { unmount } = renderHook(() => useQuickResolve(battleConfig));
+        expect(Worker).toHaveBeenCalledTimes(1);
+        expect(terminate).not.toHaveBeenCalled();
+        unmount();
+        expect(terminate).toHaveBeenCalled();
+      } finally {
+        Reflect.deleteProperty(globalThis, 'Worker');
+      }
+    });
+
     it('starts idle with no result, no error, and zero progress', () => {
       const { result } = renderHook(() => useQuickResolve(battleConfig));
 
