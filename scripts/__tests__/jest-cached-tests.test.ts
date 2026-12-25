@@ -52,7 +52,7 @@ const lib = require('../jest/cached-tests.js') as {
   }) => { keyFor: (file: string) => Keyed };
   createAnalysisStore: (
     dir: string,
-    digestOf: (rel: string) => string | undefined,
+    index: Map<string, string>,
     options?: { fresh?: boolean },
   ) => AnalysisStore;
   createStore: (dir: string) => Store;
@@ -1072,11 +1072,7 @@ describe('saved analyses', () => {
   ) {
     const dir = path.join(root, '.cache');
     const index = lib.buildFileIndex(root, '.cache/');
-    const analyses = lib.createAnalysisStore(
-      dir,
-      (rel) => index.get(rel),
-      options,
-    );
+    const analyses = lib.createAnalysisStore(dir, index, options);
     options.afterIndex?.();
     const env = { MODE: 'x' };
     const keyed = lib.createKeyer({ root, index, env, analyses }).keyFor(test);
@@ -1144,6 +1140,47 @@ describe('saved analyses', () => {
     plantWrongEntry(file);
     expect(keyWithStore(root, { fresh: true }).keyed).toEqual(keyed);
     expect(keyWithStore(root).keyed).toEqual(keyed);
+  });
+
+  it('does not keep the analysis of a symlink, whose digest is not that of its text', () => {
+    const root = makeRepo({
+      [test]: repo[test],
+      'src/target.txt': "import './leaf';\n",
+      'src/leaf.ts': repo['src/leaf.ts'],
+      'src/other.ts': repo['src/other.ts'],
+      '.gitignore': '.cache/\n',
+    });
+    fs.symlinkSync('target.txt', path.join(root, 'src/dep.ts'));
+    for (const args of [
+      ['init', '-q'],
+      ['add', '-A'],
+    ])
+      execFileSync('git', args, { cwd: root, stdio: 'ignore' });
+    const { file } = keyWithStore(root);
+    const saved = JSON.parse(fs.readFileSync(file, 'utf8')).files;
+    expect(Object.keys(saved)).toEqual(
+      expect.arrayContaining([test, 'src/leaf.ts']),
+    );
+    expect(saved).not.toHaveProperty(['src/dep.ts']);
+    write(root, { 'src/target.txt': "import './other';\n" });
+    expect(keyWithStore(root).keyed.closure).toContain('src/other.ts');
+  });
+
+  it('keeps nothing when the parser cannot be loaded', () => {
+    const root = makeRepo({ ...repo, [test]: "void import('./dep');\n" });
+    jest.isolateModules(() => {
+      jest.doMock('@swc/core', () => {
+        throw new Error('no native binding');
+      });
+      const bare = require('../jest/cached-tests.js') as typeof lib;
+      const index = bare.buildFileIndex(root, '.cache/');
+      const dir = path.join(root, '.cache');
+      const analyses = bare.createAnalysisStore(dir, index);
+      bare.createKeyer({ root, index, env: {}, analyses }).keyFor(test);
+      analyses.save();
+      expect(fs.existsSync(path.join(dir, 'analysis.json'))).toBe(false);
+    });
+    jest.dontMock('@swc/core');
   });
 
   it('keeps a folder that a test reads, also one added later', () => {

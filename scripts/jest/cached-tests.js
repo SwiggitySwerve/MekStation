@@ -923,10 +923,9 @@ function analysisVersion(nameMatchers) {
  * Keeps analyzeSource's result per file content in `dir`, so a run parses only
  * the files that changed since the restored cache was saved. An entry holds for one
  * path and one digest; a missing, damaged or older file only means parsing again.
- * `digestOf` gives no digest for a path whose digest is not that of its text (a
- * symlink). `fresh` ignores what is saved, so the daily uncached run replaces it.
+ * `fresh` ignores what is saved, so the daily uncached run replaces it.
  */
-function createAnalysisStore(dir, digestOf, { fresh = false } = {}) {
+function createAnalysisStore(dir, index, { fresh = false } = {}) {
   const file = path.join(dir, ANALYSIS_FILE);
   const used = {};
   let saved = {};
@@ -944,7 +943,7 @@ function createAnalysisStore(dir, digestOf, { fresh = false } = {}) {
       }
     },
     get(rel) {
-      const digest = digestOf(rel);
+      const digest = index.get(rel);
       const entry = Object.hasOwn(saved, rel) ? saved[rel] : undefined;
       if (!digest || entry?.digest !== digest) return undefined;
       used[rel] = entry;
@@ -956,9 +955,9 @@ function createAnalysisStore(dir, digestOf, { fresh = false } = {}) {
         tokens: new Set(info.tokens),
       };
     },
-    /** `bytes` are what was analyzed: a file edited since the index was built is not kept. */
+    /** `bytes` are what was analyzed: a file edited since the index was built is not kept, nor a symlink, whose digest is that of the link. */
     put(rel, info, bytes) {
-      const digest = digestOf(rel);
+      const digest = index.get(rel);
       if (!digest || (digest !== gitBlobDigest(bytes) && digest !== sha(bytes)))
         return;
       added += 1;
@@ -1685,11 +1684,12 @@ async function main(argv) {
       toPosix(path.relative(root, path.resolve(root, values['cache-dir']))) +
       '/';
     const index = buildFileIndex(root, cacheRel);
-    analyses = createAnalysisStore(
-      path.resolve(root, values['cache-dir']),
-      (rel) => (index.symlinks.has(rel) ? undefined : index.get(rel)),
-      { fresh: mode === 'record' },
-    );
+    if (mode !== 'off')
+      analyses = createAnalysisStore(
+        path.resolve(root, values['cache-dir']),
+        index,
+        { fresh: mode === 'record' },
+      );
     const keyer = createKeyer({
       root,
       index,
@@ -1714,7 +1714,7 @@ async function main(argv) {
     const run = await createJestExecutor({ root, baseArgs })(files);
     return run.exitCode;
   }
-  analyses.save();
+  analyses?.save();
   store.prune(Number(values['prune-days']));
   report.elapsedMs = Date.now() - started;
   report.testFiles = files;
