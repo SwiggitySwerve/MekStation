@@ -35,6 +35,9 @@ use its predicates instead of repeating status classifications.
   ([prices](../repair/supplyPrice.ts), [payment](../repair/orderPayment.ts)).
   An order the campaign cannot pay for is refused before its design is saved.
   The order keeps what was paid (`price`); an older order has none.
+  It is saved on its own (`saveTrade`). One the server refuses, or that cannot
+  be saved, is taken back whole: money, stored parts and ordered parts. So no
+  refused order is ever worked on, when cancelling would return nothing.
   Cancelling before any hour of work returns it. Afterwards nothing comes
   back, as in MekHQ. An order takes the stored parts it uses at once.
 - A refit that must still buy a part the campaign may not order is refused,
@@ -43,8 +46,9 @@ use its predicates instead of repeating status classifications.
   The refit bar, the editor's issue list and the order read the same answer.
   In a campaign refit it takes the place of the editor's check against the
   design's own year (`BattleMechIntroductionYear`), so with the campaign's year
-  limit off no year is asked about. A running order is not asked again. The server has no refit
-  admission check.
+  limit off no year is asked about. A running order is not asked again. The server does not ask it
+  either; it checks the work and the price
+  ([what it checks](../finances/savedMoneyRefusal.RULES.md)).
 - Old saves may contain duplicate open orders. Reads and serialization
   preserve every order. The day processor pauses all orders for that unit,
   reports a warning and continues unrelated units. Explicit cancellation

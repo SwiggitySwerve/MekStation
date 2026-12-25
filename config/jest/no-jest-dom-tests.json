@@ -2358,6 +2358,7 @@
   "packages/server/src/__tests__/api/campaigns/campaignPutLiveHost.test.ts",
   "packages/server/src/__tests__/api/campaigns/campaignPutMoney.test.ts",
   "packages/server/src/__tests__/api/campaigns/campaignPutNewRules.test.ts",
+  "packages/server/src/__tests__/api/campaigns/campaignPutRefit.test.ts",
   "packages/server/src/__tests__/api/campaigns/campaignRecordCommandRewrite.test.ts",
   "packages/server/src/__tests__/api/campaigns/campaignRecordJournalTransaction.test.ts",
   "packages/server/src/__tests__/api/campaigns/campaignRedeemRoute.test.ts",
