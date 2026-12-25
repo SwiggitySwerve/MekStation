@@ -220,6 +220,7 @@ function baseSession(status: 'lobby' | 'active'): IUseMultiplayerSessionResult {
   return {
     status: status === 'active' ? 'ready' : 'connecting',
     lobbyState: lobbyState(status),
+    ownPicks: null,
     events: [],
     error: null,
     sendIntent: jest.fn(),
@@ -315,6 +316,20 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     mockCapabilityInputs.length = 0;
     mockSurfaceProps.length = 0;
     mockCapabilities = undefined;
+  });
+
+  it('shows why the server refused an order', async () => {
+    mockSession = {
+      ...baseSession('lobby'),
+      status: 'ready',
+      intentError: { reason: 'Choose your unit first.' },
+    };
+    mockFetch();
+    render(<LobbyPage />);
+    await unlockVault();
+    expect(
+      await screen.findByText('Choose your unit first.'),
+    ).toBeInTheDocument();
   });
 
   it.each([true, false])(

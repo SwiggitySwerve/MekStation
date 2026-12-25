@@ -92,6 +92,22 @@ describe('FlightOrders', () => {
     );
   });
 
+  it('loads no more of a bomb than the stores of the company hold', () => {
+    open({
+      bombCapacity: 5,
+      bombStock: { he: 1, cluster: 0 },
+      flight: undefined,
+    });
+    press('Increase HE Bombs');
+    for (const type of ['HE', 'Cluster'])
+      expect(
+        screen.getByRole('button', { name: `Increase ${type} Bombs` }),
+      ).toBeDisabled();
+    expect(
+      screen.getByText(/stores hold 1 HE and 0 cluster bombs/),
+    ).toBeInTheDocument();
+  });
+
   it('offers no bombs to an aircraft that has flown', () => {
     open();
     expect(screen.queryByText('HE Bombs')).toBeNull();

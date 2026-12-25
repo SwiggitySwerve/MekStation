@@ -59,7 +59,7 @@ export interface IC3NetworkUnit {
   /**
    * Whether this unit's C3 is disrupted by ECM.
    * Set via {@link updateC3UnitECMStatus} after resolving ECM status with
-   * {@link resolveECMStatus} from electronicWarfare.ts, or use the convenience
+   * {@link isECMDisrupted}, or use the convenience
    * helper {@link resolveC3ECMDisruption} to batch-update all C3 members.
    */
   readonly ecmDisrupted: boolean;

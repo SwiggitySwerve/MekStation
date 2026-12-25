@@ -23,6 +23,7 @@ import {
   shieldOrderId,
   type ShieldMode,
 } from '@/types/gameplay/GameSessionStatusEvents';
+import { plural } from '@/utils/formatting/plural';
 
 import type { DiceRoller } from './diceTypes';
 import type { IOrderLog } from './orderLog';
@@ -49,6 +50,11 @@ import {
   VIBROBLADE_ARMS,
   workingVibroblade,
 } from './gameState/switchedEquipmentState';
+import {
+  ghostTargetOrders,
+  ghostTargetSwitchOrders,
+} from './ghostTargetOrders';
+import { ghostTargetOrder } from './ghostTargetState';
 import {
   radicalHeatSinksDamaged,
   radicalHeatSinkTarget,
@@ -214,7 +220,7 @@ function ammoDumpOrders(unit: IUnitGameState): readonly IEquipmentOrder[] {
       const on = bin.dump === undefined;
       const location = LOCATION_LABEL[bin.location.toLowerCase()];
       const type = getWeaponData(bin.weaponType)?.name ?? bin.weaponType;
-      const name = `${type}, ${location ?? bin.location}, ${bin.remainingRounds} rounds`;
+      const name = `${type}, ${location ?? bin.location}, ${plural(bin.remainingRounds, 'round')}`;
       return [
         {
           weaponId: ammoDumpOrderId(bin.binId),
@@ -248,6 +254,9 @@ function activationOrders(
     isActivationComplete(unit)
   )
     return [];
+  // Until that is settled nothing else is ordered.
+  const ghosts = ghostTargetOrders(log, unit);
+  if (ghosts.length > 0) return ghosts;
   const shield: IEquipmentOrder[] = [];
   if (
     unit.hasBlueShield &&
@@ -275,6 +284,7 @@ function activationOrders(
       : [];
   return [
     ...searchlightOrders(log, unit),
+    ...ghostTargetSwitchOrders(log.currentState, unit),
     ...shield,
     ...radicalHeatSinkOrders(unit),
     ...ammoDumpOrders(unit),
@@ -331,6 +341,10 @@ export function equipmentSwitchedEvent(
       phase,
       unitId,
     ),
+    // Only the roll tells the other side of a ghost target.
+    ...(ghostTargetOrder(weaponId)
+      ? { visibility: 'actor-only' as const }
+      : {}),
     payload: {
       unitId,
       on,

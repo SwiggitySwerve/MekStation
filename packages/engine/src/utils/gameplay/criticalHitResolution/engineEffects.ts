@@ -67,8 +67,7 @@ export function applyGyroHit(
   const updatedDamage = { ...componentDamage, gyroHits: newHits };
 
   // Per `structure-psr-reason-as-discriminated-code` (PR E): canonical
-  // damage-bucket reasonCode for crit-driven gyro PSRs. Mirrors the
-  // `createGyroPSR` factory.
+  // damage-bucket reasonCode for crit-driven gyro PSRs.
   events.push({
     type: 'psr_triggered',
     payload: {

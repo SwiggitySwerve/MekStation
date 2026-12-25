@@ -52,18 +52,18 @@ _Source:_ `openspec/planning/2026-09-12-roadmap-completion/roadmap.json`, `OD-mv
 - **One record for each piece of equipment** (24 December 2026). Of a doubled pair one record goes and its id stays as another name.
 - **A company may be hired against its own faction for now** (24 December 2026), until there is data on wars and alliances.
 - **A battle the campaign has already counted is corrected from the save before it** (24 December 2026). The corrected result is applied to that save, and the screen says first that everything played since is lost. Not built.
-- **A successful contract leads to a follow-up offer** (24 December 2026) from the same employer, with a 50% chance and at 10% more pay. MekHQ has only story arcs written by hand. Not built.
-- **Bombs of a company's aircraft come out of its stores** (24 December 2026), at 5,000 C-bills for each high-explosive bomb. Not built.
+- **A successful contract leads to a follow-up offer** (24 December 2026) from the same employer, with a 50% chance and at 10% more pay. MekHQ has only story arcs written by hand. The 10% is on the pay for each month, because the length differs with the work (chosen by an agent).
+- **Bombs of a company's aircraft come out of its stores** (24 December 2026), at 5,000 C-bills for each high-explosive bomb and 8,000 for each cluster bomb, MegaMek's prices.
 - **The campaign wizard asks a House Command campaign which House it serves** (24 December 2026). Built; a campaign made without an answer names its House on the Options page.
 - **Maintenance Time starts at 1** (24 December 2026), where MekHQ starts at 4. Kept as built.
-- **More about hidden information** (24 December 2026). In a match with hidden information each player picks their own 'Mechs (not built). Because sides take turns, both can count the units they cannot see; that is accepted. There is no fourth level of knowledge, "nothing".
-- **What co-op guests learn of a private game master act** (24 December 2026): a short notice without its content. Which units a force holds and who commands it are public. Not built.
-- **The host's screen shows a picture code (QR) for joining a home game** (24 December 2026). One small package may be added for it. Not built.
+- **More about hidden information** (24 December 2026). In a match with hidden information each player picks their own 'Mechs (built). Because sides take turns, both can count the units they cannot see; that is accepted. There is no fourth level of knowledge, "nothing".
+- **What co-op guests learn of a private game master act** (24 December 2026): a short notice without its content. Which units a force holds and who commands it are public. Built; no screen makes a private act yet.
+- **The host's screen shows a picture code (QR) for joining a home game** (24 December 2026). One small package may be added for it. Built.
 - **Signed orders wait** until a game can move between devices (24 December 2026).
 - **"Find a friend's club or group" and "Share chosen items with a peer" wait** (24 December 2026). Both are under [Later](OPEN-WORK.md#later).
-- **A new campaign saves a recovery file** (24 December 2026). Opening the file signs the owner in again on another device or after the browser's data is lost. Not built.
+- **A new campaign saves a recovery file** (24 December 2026). Opening the file signs the owner in again on another device or after the browser's data is lost. Built for solo campaigns, the only ones with an owner's sign-in. On another computer the file works only if that computer has the same campaign data.
 - **A new Solo company's first unit offers are there on its start date** (24 December 2026). Kept as built.
-- **A battle does not start before its pilots are loaded** (24 December 2026). The screen says why and offers to try again. Being built.
+- **A battle does not start before its pilots are loaded** (24 December 2026). The screen says why and offers to try again.
 
 ## Gun emplacements are for look-up only
 
@@ -105,14 +105,14 @@ Answers of 22 December 2026. The result is described in [Packages](../packages/R
 ## Battle rules follow MegaMek
 
 - 22 December 2026: "fix whatever you have to, we don't need to keep existing recordings, just recreate them afterwards". Ultra and rotary autocannons make one attack roll, initiative ties are rolled again and moving spotters follow MegaMek. Finished replays must still show what happened.
-- **Skidding follows MegaMek.** 24 December 2026: a turn in the last hex rolls only if the unit then leaves the hex (`Entity.java:9512`). This replaces the instruction of 18 December 2026 to roll there too. Not built.
+- **Skidding follows MegaMek.** 24 December 2026: a turn in the last hex rolls only if the unit then leaves the hex (`Entity.java:9512`). This replaces the instruction of 18 December 2026 to roll there too.
 - **Impossible start hexes.** 24 December 2026: a unit whose start hex on a loaded board is impossible, such as deep water or the inside of a building, starts in the nearest allowed hex. For new battles only, behind a new release rule. Not built.
-- **Ghost Targets.** 24 December 2026: build MegaMek's advanced ECM option (`GhostTargetHelper.java`, `GhostTargetAction.java`, `ComputeTargetToHitMods.java:170-203`) as a battle option, off by default. Not built.
-- **No Sensor Ghosts or Intel Advantage.** 24 December 2026: remove these two unused battle modifiers. The 'Mech quirk `sensor_ghosts` stays. Not done yet.
+- **Ghost Targets.** 24 December 2026: build MegaMek's advanced ECM option (`GhostTargetHelper.java`, `GhostTargetAction.java`, `ComputeTargetToHitMods.java:170-203`) as a battle option, off by default. Built.
+- **No Sensor Ghosts or Intel Advantage.** 24 December 2026: remove these two unused battle modifiers. The 'Mech quirk `sensor_ghosts` stays.
 - **Kept as built, though MegaMek differs.** 24 December 2026: a vehicle that fails to back over a level stays in its hex; indirect artillery is ordered in the weapon phase; Artillery Support is one Thumper with six shells, one a turn.
 - **The computer keeps playing simply.** 24 December 2026: it gives no charges, implants, clubs or strikes on buildings. Players can.
-- **Beast-mounted infantry has no Mount or Dismount.** 24 December 2026. Being built.
-- **Laying charges and detonating stay hidden from the other side until they happen.** 24 December 2026. Being built.
+- **Beast-mounted infantry has no Mount or Dismount.** 24 December 2026.
+- **Laying charges and detonating stay hidden from the other side until they happen.** 24 December 2026.
 - **A dropped player's units go to the host.** In co-op the host takes over the units of a player who leaves; the side does not concede. 22 December 2026, answered "also yes".
 - **Replays and online matches draw mechs at their real size.** 22 December 2026, "yes".
 
@@ -127,7 +127,7 @@ Answers of 23 December 2026.
   - ATM damage groups (line 15), 24 December 2026: change to Total Warfare's groups of 5 points; the Core groups of 6 used until then are offered as a house rule.
   - Shooting while prone (line 4), 24 December 2026: change to Total Warfare, so a 'Mech on two legs needs both arms; Core's one-armed shooting is offered as a house rule.
   - ECM between two units (line 91), 24 December 2026: Total Warfare for everything, so every hex on the line counts; Core's "only the two ends" is offered as a house rule.
-  - Artillery to-hit (line 9), 24 December 2026: Total Warfare stays the standard, +4 direct and +7 past 17 hexes; Core's +4 for every shot becomes a house rule. The house rule is not built.
+  - Artillery to-hit (line 9), 24 December 2026: Total Warfare stays the standard, +4 direct and +7 past 17 hexes; Core's +4 for every shot is offered as a house rule.
 - **Wrong equipment catalog values are corrected to match MegaMek as they are found.** First a named list, then: "Yeah fix the catalog errors as you find them". Every old and new value is reported.
 - **Quirks always apply, and can be turned off.** "Usually quirks are just a thing that will always happen all the time. [...] go ahead and build in the ability for them to be disabled if somebody really wants to".
 - **A shared game needs a game master.** "game master should probably be required, handing off combat to some kind of AI is not the best option right now but probably explore the possibilities". An automatic referee stays an idea to look into. The design is in [Shared games](SHARED-GAMES-DESIGN.md).
@@ -137,7 +137,7 @@ Answers of 23 December 2026.
 
 Answers of 24 December 2026.
 
-- **The Nightly runs once a night again,** at a quiet hour. Being built.
+- **The Nightly runs once a night again,** at a quiet hour.
 - **GitHub stays on the Free plan.**
 - **The largest code files are split after the landing** (#4007), in one go, when no other work is open.
 - **Junk found by the code audit is removed in small steps by type,** unused code first. Miniature files stay untouched.

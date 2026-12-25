@@ -138,12 +138,18 @@ export default function PilotDetailPage(): React.ReactElement {
   }
 
   if (!pilot) {
-    return (
+    return error ? (
+      <PageError
+        title="Could Not Load Pilot"
+        message={error}
+        backLink="/gameplay/pilots"
+        backLabel="Back to Roster"
+        onRetry={() => void loadPilots()}
+      />
+    ) : (
       <PageError
         title="Pilot Not Found"
-        message={
-          error || 'The requested pilot could not be found in the roster.'
-        }
+        message="The requested pilot could not be found in the roster."
         backLink="/gameplay/pilots"
         backLabel="Back to Roster"
       />

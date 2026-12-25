@@ -112,58 +112,6 @@ const CIVILIAN_ROLES = new Set([
   CampaignPersonnelRole.NOBLE,
 ]);
 
-export const ALL_CAMPAIGN_PERSONNEL_ROLES: readonly CampaignPersonnelRole[] =
-  Object.freeze([
-    CampaignPersonnelRole.PILOT,
-    CampaignPersonnelRole.LAM_PILOT,
-    CampaignPersonnelRole.AEROSPACE_PILOT,
-    CampaignPersonnelRole.VEHICLE_DRIVER,
-    CampaignPersonnelRole.VEHICLE_CREW_NAVAL,
-    CampaignPersonnelRole.VEHICLE_CREW_VTOL,
-    CampaignPersonnelRole.CONVENTIONAL_AIRCRAFT_PILOT,
-    CampaignPersonnelRole.PROTOMEK_PILOT,
-    CampaignPersonnelRole.BATTLE_ARMOUR,
-    CampaignPersonnelRole.SOLDIER,
-    CampaignPersonnelRole.VESSEL_PILOT,
-    CampaignPersonnelRole.VESSEL_GUNNER,
-    CampaignPersonnelRole.VESSEL_CREW,
-    CampaignPersonnelRole.VESSEL_NAVIGATOR,
-    CampaignPersonnelRole.TECH,
-    CampaignPersonnelRole.MEK_TECH,
-    CampaignPersonnelRole.MECHANIC,
-    CampaignPersonnelRole.AERO_TEK,
-    CampaignPersonnelRole.BA_TECH,
-    CampaignPersonnelRole.ASTECH,
-    CampaignPersonnelRole.DOCTOR,
-    CampaignPersonnelRole.MEDIC,
-    CampaignPersonnelRole.ADMIN_COMMAND,
-    CampaignPersonnelRole.ADMIN_LOGISTICS,
-    CampaignPersonnelRole.ADMIN_TRANSPORT,
-    CampaignPersonnelRole.ADMIN_HR,
-    CampaignPersonnelRole.DEPENDENT,
-    CampaignPersonnelRole.CIVILIAN_OTHER,
-    CampaignPersonnelRole.MERCHANT,
-    CampaignPersonnelRole.TEACHER,
-    CampaignPersonnelRole.LAWYER,
-    CampaignPersonnelRole.MUSICIAN,
-    CampaignPersonnelRole.CHEF,
-    CampaignPersonnelRole.BARTENDER,
-    CampaignPersonnelRole.FIREFIGHTER,
-    CampaignPersonnelRole.FARMER,
-    CampaignPersonnelRole.MINER,
-    CampaignPersonnelRole.FACTORY_WORKER,
-    CampaignPersonnelRole.COURIER,
-    CampaignPersonnelRole.GAMBLER,
-    CampaignPersonnelRole.HISTORIAN,
-    CampaignPersonnelRole.PAINTER,
-    CampaignPersonnelRole.RELIGIOUS_LEADER,
-    CampaignPersonnelRole.PSYCHOLOGIST,
-    CampaignPersonnelRole.NOBLE,
-    CampaignPersonnelRole.ADMIN,
-    CampaignPersonnelRole.SUPPORT,
-    CampaignPersonnelRole.UNASSIGNED,
-  ]);
-
 export function getRoleCategory(role: CampaignPersonnelRole): RoleCategory {
   if (COMBAT_ROLES.has(role)) {
     return 'combat';
@@ -184,16 +132,4 @@ export function isSupportRole(role: CampaignPersonnelRole): boolean {
 
 export function isCivilianRole(role: CampaignPersonnelRole): boolean {
   return CIVILIAN_ROLES.has(role);
-}
-
-export function getRolesByCategory(
-  category: RoleCategory,
-): CampaignPersonnelRole[] {
-  if (category === 'combat') {
-    return Array.from(COMBAT_ROLES);
-  }
-  if (category === 'support') {
-    return Array.from(SUPPORT_ROLES);
-  }
-  return Array.from(CIVILIAN_ROLES);
 }

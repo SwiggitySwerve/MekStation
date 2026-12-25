@@ -13,21 +13,10 @@ import type { IContractBattle } from './ContractBattle';
 import type { IContractLifecycleState } from './ContractLifecycleRules';
 import type { IContractTerms } from './contracts/contractTerms';
 import type { AtBContractType } from './contracts/contractTypes';
-import type { Money } from './Money';
-import type { IScenario } from './Scenario';
 import type { AtBMoraleLevel } from './scenario/scenarioTypes';
 
-import {
-  isTerminalMissionStatus,
-  MissionStatus,
-  missionPayoutOutcome,
-} from './enums/MissionStatus';
-import { ScenarioStatus } from './enums/ScenarioStatus';
-import {
-  type IPaymentTerms,
-  calculateTotalPayout,
-  createDefaultPaymentTerms,
-} from './PaymentTerms';
+import { MissionStatus } from './enums/MissionStatus';
+import { type IPaymentTerms, createDefaultPaymentTerms } from './PaymentTerms';
 
 // =============================================================================
 // Salvage Rights
@@ -190,6 +179,9 @@ export interface IContract extends IMission {
   /** AtB contract type (optional) */
   readonly atbContractType?: AtBContractType;
 
+  /** The contract whose success led to this one; absent on any other. */
+  readonly followUpOf?: string;
+
   /** Negotiable terms; absent on a contract from before there were any. */
   readonly terms?: IContractTerms;
 
@@ -218,138 +210,6 @@ export function contractBattleIds(
   return mission && isContract(mission)
     ? (mission.lifecycle?.results.map(({ matchId }) => matchId) ?? [])
     : [];
-}
-
-/**
- * Checks if all scenarios in a mission are complete.
- *
- * A mission is complete when ALL its scenarios have a terminal status
- * (Victory, Defeat, Draw, Cancelled, Mixed).
- * A mission with no scenarios is considered complete.
- *
- * @param mission - The mission to check
- * @param scenarios - Map of all scenarios (for lookup)
- * @returns true if all scenarios are in a terminal state
- *
- * @example
- * const complete = isMissionComplete(mission, scenarioMap);
- */
-export function isMissionComplete(
-  mission: IMission,
-  scenarios: Map<string, IScenario>,
-): boolean {
-  if (mission.scenarioIds.length === 0) return true;
-
-  const terminalStatuses: ScenarioStatus[] = [
-    ScenarioStatus.VICTORY,
-    ScenarioStatus.DEFEAT,
-    ScenarioStatus.DRAW,
-    ScenarioStatus.CANCELLED,
-    ScenarioStatus.MIXED,
-  ];
-
-  return mission.scenarioIds.every((id) => {
-    const scenario = scenarios.get(id);
-    if (!scenario) return true; // Missing scenarios treated as complete
-    return terminalStatuses.includes(scenario.status);
-  });
-}
-
-/**
- * Gets the active (non-terminal) scenarios for a mission.
- *
- * @param mission - The mission to query
- * @param scenarios - Map of all scenarios
- * @returns Array of active scenarios
- *
- * @example
- * const active = getActiveScenarios(mission, scenarioMap);
- */
-export function getActiveScenarios(
-  mission: IMission,
-  scenarios: Map<string, IScenario>,
-): IScenario[] {
-  const terminalStatuses: ScenarioStatus[] = [
-    ScenarioStatus.VICTORY,
-    ScenarioStatus.DEFEAT,
-    ScenarioStatus.DRAW,
-    ScenarioStatus.CANCELLED,
-    ScenarioStatus.MIXED,
-  ];
-
-  return mission.scenarioIds
-    .map((id) => scenarios.get(id))
-    .filter((s): s is IScenario => s !== undefined)
-    .filter((s) => !terminalStatuses.includes(s.status));
-}
-
-/**
- * Gets all scenarios for a mission.
- *
- * @param mission - The mission to query
- * @param scenarios - Map of all scenarios
- * @returns Array of scenarios (excludes missing references)
- */
-export function getMissionScenarios(
-  mission: IMission,
-  scenarios: Map<string, IScenario>,
-): IScenario[] {
-  return mission.scenarioIds
-    .map((id) => scenarios.get(id))
-    .filter((s): s is IScenario => s !== undefined);
-}
-
-/**
- * Calculates the total payout for a contract based on its mission status.
- *
- * Maps MissionStatus to contract outcome:
- * - SUCCESS → 'success'
- * - PARTIAL → 'partial'
- * - Everything else → 'failure'
- *
- * @param contract - The contract to calculate payout for
- * @returns Total payout as Money
- *
- * @example
- * const payout = getTotalPayout(contract);
- */
-export function getTotalPayout(contract: IContract): Money {
-  return calculateTotalPayout(
-    contract.paymentTerms,
-    missionPayoutOutcome(contract.status),
-  );
-}
-
-/**
- * Checks if a mission has any scenarios.
- *
- * @param mission - The mission to check
- * @returns true if the mission has at least one scenario
- */
-export function hasScenarios(mission: IMission): boolean {
-  return mission.scenarioIds.length > 0;
-}
-
-/**
- * Gets the number of scenarios in a mission.
- *
- * @param mission - The mission to query
- * @returns Number of scenario IDs
- */
-export function getScenarioCount(mission: IMission): number {
-  return mission.scenarioIds.length;
-}
-
-/**
- * Checks if a mission is in a terminal state.
- *
- * Terminal states: SUCCESS, PARTIAL, FAILED, BREACH
- *
- * @param mission - The mission to check
- * @returns true if the mission is in a terminal state
- */
-export function isTerminalStatus(mission: IMission): boolean {
-  return isTerminalMissionStatus(mission.status);
 }
 
 // =============================================================================

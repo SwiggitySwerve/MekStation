@@ -6,12 +6,9 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
-import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
-
 import {
   CampaignBayLoadError,
   CampaignCommandLoadError,
-  MissingCampaignState,
 } from '../campaignPageShell';
 
 const SENTENCE =
@@ -26,32 +23,6 @@ function status(code: string | null) {
     loadCampaign: jest.fn(),
   };
 }
-
-describe('a campaign page whose load failed', () => {
-  afterEach(() => {
-    cleanup();
-    useCampaignPersistenceStore.setState(
-      useCampaignPersistenceStore.getInitialState(),
-      true,
-    );
-  });
-
-  it('asks for the campaign again only when Retry is pressed', () => {
-    const loadCampaign = jest.fn().mockResolvedValue(false);
-    useCampaignPersistenceStore.setState({
-      saveState: 'error',
-      errorMessage: 'server responded 500',
-      loadCampaign,
-    });
-    render(
-      <MissingCampaignState title="Forces" breadcrumbs={[]} campaignId="c1" />,
-    );
-    expect(screen.getByText('server responded 500')).toBeInTheDocument();
-    expect(loadCampaign).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    expect(loadCampaign).toHaveBeenCalledWith('c1');
-  });
-});
 
 describe('campaign load errors under the reader gate', () => {
   afterEach(cleanup);

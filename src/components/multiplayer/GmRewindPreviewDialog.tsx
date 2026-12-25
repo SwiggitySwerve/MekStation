@@ -157,6 +157,12 @@ export function GmRewindPreviewDialog({
     () => rewindPointTurns(points, events),
     [points, events],
   );
+  // The closed list names no turn, and a phone cuts its text off.
+  const inFull = turns
+    .flatMap(({ label, points: listed }) =>
+      listed.map((point) => ({ ...point, label: `${label}, ${point.label}` })),
+    )
+    .find(({ revision }) => revision === target?.revision)?.label;
 
   const confirmArm: IGmRewindArm = rewindConfirmArm(
     outcome,
@@ -311,6 +317,7 @@ export function GmRewindPreviewDialog({
           <div className="mt-3">
             <Select
               label="Go Back To"
+              description={inFull}
               data-testid="gm-rewind-point"
               value={target.revision}
               disabled={committing}

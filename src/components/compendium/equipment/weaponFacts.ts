@@ -8,6 +8,7 @@ import type { IEquipmentItem } from '@/types/equipment';
 import { resolveCatalogDamage } from '@/services/equipment/catalogWeaponDamage';
 import { formulaEvaluator } from '@/services/equipment/FormulaEvaluator';
 import { VARIABLE_EQUIPMENT_FORMULAS } from '@/services/equipment/variableEquipmentFormulas';
+import { plural } from '@/utils/formatting/plural';
 import { missileRackSize } from '@/utils/gameplay/clusterWeapons/missileRack';
 import { damageAtRange } from '@/utils/gameplay/damage/rangeDamage';
 
@@ -39,7 +40,7 @@ function insideMinimum(weapon: WeaponFactsSource, damage: number): string {
   const inside = damageAtRange(weapon.name, damage, minimum);
   // A weapon that loses power with distance does its full damage up close.
   return inside < damage
-    ? `, or ${points(inside)} within ${minimum} hexes`
+    ? `, or ${points(inside)} within ${plural(minimum, 'hex', 'hexes')}`
     : '';
 }
 

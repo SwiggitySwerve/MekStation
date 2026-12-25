@@ -5,7 +5,6 @@ import {
   ScenarioGenerator,
   LIGHT_SKIRMISH,
   STANDARD_LANCE,
-  STRESS_TEST,
   createDefaultUnitWeights,
   createDefaultTerrainWeights,
 } from '../generator';
@@ -105,53 +104,10 @@ describe('Scenario Presets', () => {
     });
   });
 
-  describe('STRESS_TEST', () => {
-    it('should be a valid ISimulationConfig', () => {
-      expect(STRESS_TEST).toBeDefined();
-      expect(STRESS_TEST.seed).toBeDefined();
-      expect(STRESS_TEST.turnLimit).toBeDefined();
-      expect(STRESS_TEST.unitCount).toBeDefined();
-      expect(STRESS_TEST.mapRadius).toBeDefined();
-    });
-
-    it('should create 4v4 scenario', () => {
-      const configWithSeed = { ...STRESS_TEST, seed: 12345 };
-      const random = new SeededRandom(configWithSeed.seed);
-      const session = generator.generate(configWithSeed, random);
-
-      const playerUnits = session.units.filter(
-        (u: IGameUnit) => u.side === GameSide.Player,
-      );
-      const opponentUnits = session.units.filter(
-        (u: IGameUnit) => u.side === GameSide.Opponent,
-      );
-
-      expect(playerUnits.length).toBe(4);
-      expect(opponentUnits.length).toBe(4);
-    });
-
-    it('should use large map', () => {
-      expect(STRESS_TEST.mapRadius).toBe(10);
-    });
-
-    it('should produce valid IGameSession', () => {
-      const configWithSeed = { ...STRESS_TEST, seed: 12345 };
-      const random = new SeededRandom(configWithSeed.seed);
-      const session = generator.generate(configWithSeed, random);
-
-      expect(isGameSession(session)).toBe(true);
-    });
-
-    it('should have high turn limit for stress testing', () => {
-      expect(STRESS_TEST.turnLimit).toBeGreaterThanOrEqual(50);
-    });
-  });
-
   describe('all presets produce valid scenarios', () => {
     const presets = [
       { name: 'LIGHT_SKIRMISH', config: LIGHT_SKIRMISH },
       { name: 'STANDARD_LANCE', config: STANDARD_LANCE },
-      { name: 'STRESS_TEST', config: STRESS_TEST },
     ];
 
     it.each(presets)(
@@ -202,11 +158,6 @@ describe('Scenario Presets', () => {
       expect(STANDARD_LANCE.unitCount.player).toBe(4);
       expect(STANDARD_LANCE.unitCount.opponent).toBe(4);
     });
-
-    it('STRESS_TEST should have 4 units per side', () => {
-      expect(STRESS_TEST.unitCount.player).toBe(4);
-      expect(STRESS_TEST.unitCount.opponent).toBe(4);
-    });
   });
 
   describe('preset map sizes', () => {
@@ -216,9 +167,6 @@ describe('Scenario Presets', () => {
 
       expect(STANDARD_LANCE.mapRadius).toBeGreaterThanOrEqual(5);
       expect(STANDARD_LANCE.mapRadius).toBeLessThanOrEqual(10);
-
-      expect(STRESS_TEST.mapRadius).toBeGreaterThanOrEqual(5);
-      expect(STRESS_TEST.mapRadius).toBeLessThanOrEqual(10);
     });
   });
 });

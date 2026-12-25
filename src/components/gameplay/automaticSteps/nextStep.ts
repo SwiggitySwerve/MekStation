@@ -4,6 +4,7 @@
  * so the log cannot differ from pressing the button.
  */
 import { GamePhase, GameSide, type IGameSession } from '@/types/gameplay';
+import { choosesGhostTarget } from '@/utils/gameplay/electronicWarfare/ghostTargets';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
@@ -52,7 +53,8 @@ export function nextStep(input: INextStepInput): NextStep {
   if (winner) return winner === side ? 'choice' : (onOpponent ?? 'waiting');
   if (activeUnitId && state.units[activeUnitId]?.side === side) {
     const empty =
-      attackPassReason(state, activeUnitId, side) !== null ||
+      (attackPassReason(state, activeUnitId, side) !== null &&
+        !choosesGhostTarget(session, activeUnitId)) ||
       (state.phase === GamePhase.PhysicalAttack &&
         meleeIsEmpty(activeUnitId, input));
     return empty ? () => input.onPass(activeUnitId) : 'choice';

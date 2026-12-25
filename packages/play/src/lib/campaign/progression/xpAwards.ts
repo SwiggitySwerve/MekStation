@@ -22,19 +22,17 @@ import type { IPilot } from '@/types/pilot/PilotInterfaces';
  * Awards XP for scenario participation.
  *
  * @param entry - The roster entry receiving XP
- * @param pilot - The vault pilot (unused: XP goes to every roster entry)
  * @param options - Campaign options (uses scenarioXP)
- * @returns XP award event (never null)
+ * @returns XP award event
  *
  * @example
- * const event = awardScenarioXP(entry, pilot, options);
+ * const event = awardScenarioXP(entry, options);
  * // { personId: 'p1', source: 'scenario', amount: 1, description: 'Scenario participation' }
  */
 export function awardScenarioXP(
   entry: Pick<ICampaignRosterEntry, 'pilotId'>,
-  _pilot: IPilot | null,
   options: ICampaignOptions,
-): IXPAwardEvent | null {
+): IXPAwardEvent {
   // Scenario XP applies to all roster entries (PCs and NPCs) — campaign XP
   // tracking lives on the roster entry itself; nothing writes vault-side XP.
   const amount = options.scenarioXP ?? 1;
@@ -57,7 +55,6 @@ export function awardScenarioXP(
  * Otherwise: amount = Math.floor(killCount / threshold) * award
  *
  * @param entry - The roster entry receiving XP
- * @param pilot - The vault pilot (unused: XP goes to every roster entry)
  * @param killCount - Number of kills in this action
  * @param options - Campaign options (uses killsForXP, killXPAward)
  * @returns XP award event or null if below threshold
@@ -65,16 +62,15 @@ export function awardScenarioXP(
  * @example
  * // With threshold=2, award=1, killCount=5:
  * // amount = Math.floor(5/2) * 1 = 2
- * const event = awardKillXP(entry, pilot, 5, options);
+ * const event = awardKillXP(entry, 5, options);
  * // { personId: 'p1', source: 'kill', amount: 2, description: '5 kills' }
  *
  * // With threshold=2, killCount=1:
- * const event = awardKillXP(entry, pilot, 1, options);
+ * const event = awardKillXP(entry, 1, options);
  * // null (below threshold)
  */
 export function awardKillXP(
   entry: Pick<ICampaignRosterEntry, 'pilotId'>,
-  _pilot: IPilot | null,
   killCount: number,
   options: ICampaignOptions,
 ): IXPAwardEvent | null {
@@ -115,9 +111,9 @@ export function battleXP(
     readonly kills: number;
   },
 ): number {
-  const scenario = battle.killed ? null : awardScenarioXP(entry, null, options);
+  const scenario = battle.killed ? null : awardScenarioXP(entry, options);
   const kill = battle.won
-    ? awardKillXP(entry, null, Math.max(0, battle.kills), options)
+    ? awardKillXP(entry, Math.max(0, battle.kills), options)
     : null;
   return (scenario?.amount ?? 0) + (kill?.amount ?? 0);
 }

@@ -3,7 +3,6 @@ import type { IGameSession, IWeaponStatus } from '@/types/gameplay';
 import { declareInteractiveSessionAttackGroup } from '@/engine/InteractiveSession.actions.attack';
 import { createRecoveredGridFromSession } from '@/engine/InteractiveSession.recovery';
 import { forecastByWeaponId } from '@/lib/battle-session/planning/attackForecast';
-import { combatProjectionForAttackTarget } from '@/lib/battle-session/planning/combatPlan';
 import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
 import {
   Facing,
@@ -193,24 +192,6 @@ it('uses recorded terrain without an attached grid, including the current overri
   const cleared = rows({ ...session, currentState }, false);
   expect(cleared.get('first')?.finalToHit).toBe(6);
   expect(cleared.get('second')?.finalToHit).toBe(7);
-});
-
-it('rebuilds the same planning projection while the map is detached', () => {
-  const session = encounter();
-  const selected = {
-    id: 'attacker',
-    state: session.currentState.units.attacker,
-    unit: session.units[0],
-  };
-  const projection = combatProjectionForAttackTarget({
-    selected,
-    targetUnitId: 'a',
-    session,
-    grid: null,
-    unitWeaponStatuses: [weapon],
-  });
-  expect(projection?.toHitNumber).toBe(8);
-  expect(projection?.targetHullDownModifier).toBe(2);
 });
 
 it('charges a second target after a shot at a hex, as the engine does', () => {

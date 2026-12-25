@@ -1,51 +1,14 @@
-import type {
-  IFullUnit,
-  IHydratedUnitData,
-} from './atlasHydration.test-helpers';
+import type { IFullUnit } from './atlasHydration.test-helpers';
 
 import {
   ATLAS_CANONICAL_HEAT_SINKS,
   ATLAS_CANONICAL_TOTAL_ARMOR,
   ATLAS_TONNAGE,
-  AttackAI,
-  CriticalEffectType,
-  DEFAULT_COMPONENT_DAMAGE,
-  Facing,
-  FiringArc,
-  GameSide,
-  GroundMotionType,
-  LOCUST_CANONICAL_TOTAL_ARMOR,
-  LOCUST_TONNAGE,
-  WEAPON_CATALOG_FILES,
-  buildWeaponLookupFromCatalogFiles,
-  calculateCommandConsoleInitiativeBonus,
-  runnerConstruction,
-  createMinimalUnitState,
   catalogUnitById,
-  hydrateActiveProbesFromFullUnit,
   hydrateArmorFromFullUnit,
-  hydrateC3EquipmentFromFullUnit,
-  hydrateClawStateFromFullUnit,
-  hydrateCriticalSlotManifestFromFullUnit,
-  hydrateECMSuitesFromFullUnit,
-  hydrateEdgePointsFromFullUnit,
-  hydrateHasMASCFromFullUnit,
-  hydrateHasStealthArmorFromFullUnit,
-  hydrateHasSuperchargerFromFullUnit,
-  hydrateHasTSMFromFullUnit,
   hydrateHeatSinksFromFullUnit,
-  hydrateInitiativeEquipmentFromFullUnit,
   adaptUnitFromData,
-  toMovementCapability,
-  hydratePartialWingJumpBonusFromFullUnit,
-  hydratePilotAbilitiesFromFullUnit,
-  hydrateStructureFromFullUnit,
-  hydrateTalonStateFromFullUnit,
-  hydrateTargetingComputerEquipmentFromFullUnit,
-  resolveCatalogDamage,
-  resolveCriticalHits,
-  toCatalogAIUnitState,
-  weaponLookup,
+  mechStructureByLocation,
 } from './atlasHydration.test-helpers';
 
 it('hydrates prototype Artemis IV guidance from matching FCS and Artemis-capable ammo', () => {
@@ -123,7 +86,14 @@ it('hydrates Atlas internal structure: 100t profile (HD=3, CT=31, ST=21, arm=17,
   expect(fullUnit).not.toBeNull();
   if (!fullUnit) return;
 
-  const { structure, totalStructure } = hydrateStructureFromFullUnit(fullUnit);
+  const structure = mechStructureByLocation(
+    ATLAS_TONNAGE,
+    fullUnit.configuration,
+  );
+  const totalStructure = Object.values(structure).reduce(
+    (sum, points) => sum + points,
+    0,
+  );
   // 3 + 31 + 21*2 + 17*2 + 21*2 = 3 + 31 + 42 + 34 + 42 = 152.
   expect(totalStructure).toBe(152);
   expect(structure.head).toBe(3);

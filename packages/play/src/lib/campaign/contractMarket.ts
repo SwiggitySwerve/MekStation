@@ -23,7 +23,6 @@ import type {
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContract } from '@/types/campaign/Mission';
 
-import { isStarMapLoaded } from '@/lib/starmap/starMap';
 import { isContractInert } from '@/types/campaign/ContractLifecycleRules';
 import {
   type AtBContractType,
@@ -46,7 +45,6 @@ import {
   ATB_BASE_PAY_PER_MONTH_BY_TYPE,
   ATB_MIN_CONTRACT_BASE_PAY,
   CBILLS_PER_BV,
-  employersOn,
   PLACEHOLDER_BV_PER_UNIT,
 } from './contracts/contractMarketConstants';
 import {
@@ -64,9 +62,7 @@ import {
   generateRandomDuration,
   generateRandomSalvagePercent,
   randomContractType,
-  randomTarget,
   selectAtBContractType,
-  selectFollowupContractType,
 } from './contracts/contractSelection';
 import { contractEmployer, contractTarget } from './contracts/contractSides';
 import {
@@ -367,92 +363,4 @@ export function acceptContract(
     ...campaign,
     missions: updatedMissions,
   };
-}
-
-// =============================================================================
-// Followup Functions
-// =============================================================================
-
-/**
- * Generate a followup contract based on a completed contract.
- *
- * There is a 50% chance to generate a followup. If generated, the followup
- * retains the same employer and system but uses a different contract type
- * (from the same group if AtB) and scales payment up by 10%.
- *
- * @param campaign - Campaign context for BV and date calculations
- * @param completedContract - The contract that was just completed
- * @param random - Random function for testability (default: Math.random)
- * @returns A new followup contract, or null if chance fails
- */
-export function generateFollowupContract(
-  campaign: ICampaign,
-  completedContract: IContract,
-  random: RandomFn = defaultRandom,
-): IContract | null {
-  // 50% chance to generate a followup
-  if (random() >= 0.5) {
-    return null;
-  }
-
-  const employer = completedContract.employerId;
-  const system = completedContract.systemId;
-  // Drawn here and used below, once the type of work says whom it can be.
-  const targetRoll = random();
-  const _forceBV = calculateForceBV(campaign);
-
-  // Determine contract type - different from the completed one
-  const { typeName, atbType } = selectFollowupContractType(
-    completedContract,
-    random,
-  );
-
-  // Without the star map there is no diplomacy to ask.
-  const target = isStarMapLoaded()
-    ? contractTarget(campaign, { employer, type: atbType }, targetRoll)
-    : randomTarget(
-        employer,
-        () => targetRoll,
-        employersOn(campaign.currentDate),
-      );
-
-  // Scale payment up by 10%
-  const baseAmount = completedContract.paymentTerms.basePayment.amount;
-  const scaledPayment = new Money(Math.round(baseAmount * 1.1 * 100) / 100);
-
-  const salvagePercent = generateRandomSalvagePercent(random);
-  const paymentTerms = buildOutcomePaymentTerms(scaledPayment, salvagePercent);
-
-  // Duration: use AtB length if applicable, otherwise legacy random
-  let durationDays: number;
-  if (atbType) {
-    const lengthMonths = calculateContractLength(
-      atbType,
-      random,
-      campaign.options.variableContractLength,
-    );
-    durationDays = contractLengthToDays(lengthMonths);
-  } else {
-    durationDays = generateRandomDuration(random);
-  }
-
-  const contract = buildContractRecord({
-    id: generateContractId(),
-    name: generateContractName(typeName, employer),
-    system,
-    employer,
-    target,
-    paymentTerms,
-    startDate: campaign.currentDate,
-    durationDays,
-  });
-
-  if (atbType) {
-    return {
-      ...contract,
-      atbContractType: atbType,
-    };
-  }
-
-  return contract;
 }

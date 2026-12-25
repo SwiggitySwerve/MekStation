@@ -15,13 +15,13 @@ import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { Money } from '@/types/campaign/Money';
 
 import {
-  generateFollowupContract,
   generateContracts,
   generateAtBContracts,
   calculateAtBBasePayment,
   type RandomFn,
   EMPLOYER_FACTIONS,
 } from '../../contractMarket';
+import { generateFollowupContract } from '../../contracts/followUpContract';
 
 // =============================================================================
 // Helpers

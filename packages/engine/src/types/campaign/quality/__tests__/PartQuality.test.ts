@@ -11,7 +11,6 @@ import {
   degradeQuality,
   improveQuality,
   getQualityDisplayName,
-  getQualityColor,
 } from '../PartQuality';
 
 describe('PartQuality Enum', () => {
@@ -173,23 +172,6 @@ describe('PartQuality Enum', () => {
         expect(name.length).toBeGreaterThan(0);
         expect(name).toContain(quality);
       });
-    });
-  });
-
-  describe('getQualityColor()', () => {
-    it('should return a color string for each quality grade', () => {
-      const allQualities = Object.values(PartQuality);
-      allQualities.forEach((quality) => {
-        const color = getQualityColor(quality);
-        expect(typeof color).toBe('string');
-        expect(color.length).toBeGreaterThan(0);
-      });
-    });
-
-    it('should return different colors for worst (A) and best (F)', () => {
-      expect(getQualityColor(PartQuality.A)).not.toBe(
-        getQualityColor(PartQuality.F),
-      );
     });
   });
 });

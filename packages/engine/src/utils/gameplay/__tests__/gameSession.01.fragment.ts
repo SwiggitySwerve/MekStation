@@ -9,38 +9,14 @@ import {
   GamePhase,
   GameStatus,
   GameSide,
-  GameEventType,
-  LockState,
-  Facing,
-  MovementType,
   type IGameConfig,
   type IGameUnit,
   type IGameSession,
-  IGameEvent,
-  IHexCoordinate,
 } from '@/types/gameplay';
 import { STANDALONE_HOUSE_RULES } from '@/types/gameplay/HouseRules';
 import { identitySeed } from '@/utils/gameplay/identitySeed';
 
-import {
-  createGameSession,
-  startGame,
-  endGame,
-  appendEvent,
-  getEventsForTurn,
-  getEventsForPhase,
-  getNextPhase,
-  advancePhase,
-  canAdvancePhase,
-  roll2d6,
-  rollInitiative,
-  declareMovement,
-  lockMovement,
-  lockAttack,
-  replayToSequence,
-  replayToTurn,
-  generateGameLog,
-} from '../gameSession';
+import { createGameSession, startGame, endGame } from '../gameSession';
 
 // =============================================================================
 // Test Fixtures
@@ -96,19 +72,6 @@ function createActiveSession(): IGameSession {
   let session = createGameSession(config, units);
   session = startGame(session, GameSide.Player);
   return session;
-}
-
-function createMovementPhaseSession(): IGameSession {
-  let session = createActiveSession();
-  // Roll initiative first
-  session = rollInitiative(session);
-  // Advance to movement phase
-  session = advancePhase(session);
-  return session;
-}
-
-function createWeaponAttackPhaseSession(): IGameSession {
-  return advancePhase(createMovementPhaseSession());
 }
 
 // =============================================================================
@@ -326,7 +289,3 @@ describe('startGame', () => {
     expect(session.currentState.status).toBe(originalStatus);
   });
 });
-
-// =============================================================================
-// endGame Tests
-// =============================================================================

@@ -111,9 +111,6 @@ test.each([
       maxErrors: undefined,
       categories: undefined,
       unitCategories: undefined,
-      strictMode: true,
-      includeWarnings: true,
-      includeInfos: true,
     });
     if (name === 'metadata defaults') expect(input.era).toBe(Era.DARK_AGE);
     if (name === 'optional metadata')
@@ -195,9 +192,6 @@ test('forwards options and debounces edits while retaining the previous result',
       maxErrors: 2,
       categories: [ValidationCategory.ERA],
       unitCategories: [UnitCategory.MECH],
-      strictMode: false,
-      includeWarnings: false,
-      includeInfos: false,
       debounceMs: 100,
     };
     const { result } = renderHook(() => useUnitValidation(options), {

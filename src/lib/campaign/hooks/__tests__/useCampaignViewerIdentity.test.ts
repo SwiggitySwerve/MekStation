@@ -120,7 +120,7 @@ describe('useCampaignViewerIdentity', () => {
   /**
    * Role trap: mode host/guest is a chair label. Without a transport or
    * token there is no participant, and inventing `host`/`guest` from
-   * getCoopLocalPlayerId would mint a pair that the membership row
+   * the session's mode would mint a pair that the membership row
    * will not recognize.
    */
   it('never uses the host role label as a participantId', () => {

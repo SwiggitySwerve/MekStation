@@ -13,7 +13,6 @@ import type { IBaseUnit } from '../../types/unit/BaseUnitInterfaces';
 import { UnitType } from '../../types/unit/BattleMechInterfaces';
 import {
   type IUnitTypeHandler,
-  type IUnitTypeRegistry,
   UnitCategory,
   getUnitCategory,
 } from '../../types/unit/UnitTypeHandler';
@@ -29,7 +28,7 @@ import { FixedWingSupportUnitHandler } from './handlers/FixedWingSupportUnitHand
  * Manages registration and lookup of unit type handlers.
  * Use getUnitTypeRegistry() to access the singleton instance.
  */
-class UnitTypeRegistry implements IUnitTypeRegistry {
+class UnitTypeRegistry {
   private readonly fixedWingSupport = new FixedWingSupportUnitHandler();
   private readonly handlers: Map<UnitType, IUnitTypeHandler> = new Map();
 
@@ -161,7 +160,7 @@ const unitTypeRegistryFactory: SingletonFactory<UnitTypeRegistry> =
 /**
  * Get the singleton unit type registry instance
  */
-export function getUnitTypeRegistry(): IUnitTypeRegistry {
+export function getUnitTypeRegistry(): UnitTypeRegistry {
   return unitTypeRegistryFactory.get();
 }
 

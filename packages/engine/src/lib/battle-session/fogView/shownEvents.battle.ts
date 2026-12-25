@@ -187,6 +187,8 @@ export const BATTLE_RULES = {
     fromPhase: 'open',
     toPhase: 'open',
     sweptINarcPods: unitsInSight,
+    // The view itself says whose turn it is.
+    sittingOut: () => undefined,
   } satisfies Record<keyof IPhaseChangedPayload, Field>),
   [GameEventType.InitiativeRolled]: publicRule({
     playerRoll: 'open',

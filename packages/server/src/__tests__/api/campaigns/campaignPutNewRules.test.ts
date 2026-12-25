@@ -13,6 +13,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type { IRefitOrder } from '@/types/campaign/Refit';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
 import { saveCampaignRecordThroughJournal } from '@/lib/campaign/authority/campaignRecordJournalSave';
@@ -20,6 +21,7 @@ import { readCampaignJournalState } from '@/lib/campaign/authority/campaignRecor
 import { readSoloJournalState } from '@/lib/campaign/authority/soloJournal';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
+import { createRefitOrder } from '@/lib/campaign/refit/refitPipeline';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import idHandler from '@/pages/api/campaigns/[id]';
 import adoptHandler from '@/pages/api/campaigns/[id]/adopt';
@@ -33,6 +35,7 @@ import {
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
+import { RefitClass } from '@/types/campaign/Refit';
 
 import { useCampaignE2eEnvironment } from './campaignE2eEnvironment';
 
@@ -283,6 +286,54 @@ describe.each([
         await put(id, withOrders([old, typed, added], true), 2)
       ).res._getStatusCode(),
     ).toBe(200);
+  });
+
+  it('refuses a second open refit, but keeps an old save that has one', async () => {
+    const id = `refits-${mode}`;
+    const base = envelopeFor(id);
+    const refit = (
+      orderId: string,
+      status: IRefitOrder['status'] = 'proposed',
+    ) => ({
+      ...createRefitOrder({
+        id: orderId,
+        unitId: 'unit-0',
+        refitClass: RefitClass.A,
+        estimatedCost: 0,
+        estimatedHours: 8,
+        targetConfiguration: {} as IRefitOrder['targetConfiguration'],
+        createdAt: '3025-01-01T00:00:00Z',
+      }),
+      status,
+    });
+    const withRefits = (...refitOrders: IRefitOrder[]): SerializedCampaign => ({
+      ...base,
+      body: { ...base.body, refitOrders },
+    });
+    const statusOf = async (version: number, ...orders: IRefitOrder[]) => {
+      const { res } = await put(id, withRefits(...orders), version);
+      const { code } = res._getJSONData() as { code?: string };
+      return code ?? res._getStatusCode();
+    };
+
+    // A save from before the rule, with two open refits for one unit.
+    const [first, second, third] = ['a', 'b', 'c'].map((name) => refit(name));
+    if (!first || !second || !third) throw new Error('three orders');
+    expect(await statusOf(0, first, second)).toBe(200);
+    const loaded = await call(idHandler, 'GET', id);
+    expect(loaded.res._getStatusCode()).toBe(200);
+    expect(loaded.res._getJSONData()).toMatchObject({
+      body: { refitOrders: [{ id: 'a' }, { id: 'b' }] },
+    });
+    expect(await statusOf(1, first, second)).toBe(200);
+
+    expect(await statusOf(2, first, second, third)).toBe('REFIT_ALREADY_OPEN');
+    expect(await statusOf(2, first, third)).toBe('REFIT_ALREADY_OPEN');
+    const cancelled = refit('b', 'cancelled');
+    expect(await statusOf(2, first, cancelled)).toBe(200);
+    expect(await statusOf(3, first, second)).toBe('REFIT_ALREADY_OPEN');
+    const closed = refit('a', 'cancelled');
+    expect(await statusOf(3, closed, cancelled, third)).toBe(200);
   });
 
   it('rolls the whole create back when the rules transition fails', async () => {

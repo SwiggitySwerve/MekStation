@@ -775,33 +775,6 @@ export const QUIRK_CATALOG: Record<string, IQuirkCatalogEntry> = {
   },
 };
 
-/**
- * Get the number of quirks in the catalog.
- */
-export function getQuirkCatalogSize(): number {
-  return Object.keys(QUIRK_CATALOG).length;
-}
-
-/**
- * Get all quirks that affect a specific pipeline.
- */
-export function getQuirksForPipeline(
-  pipeline: import('./types').QuirkPipeline,
-): IQuirkCatalogEntry[] {
-  return Object.values(QUIRK_CATALOG).filter((q) =>
-    q.pipelines.includes(pipeline),
-  );
-}
-
-/**
- * Get all quirks in a specific category.
- */
-export function getQuirksByCategory(
-  category: import('./types').QuirkCategory,
-): IQuirkCatalogEntry[] {
-  return Object.values(QUIRK_CATALOG).filter((q) => q.category === category);
-}
-
 // Native ids: MegaMek 48fcb2f64 OptionsConstants.java:62,72-74,123,135-137.
 // Legacy saved ids remain the public catalog keys; normalize only at lookup.
 const NATIVE_QUIRK_IDS: Readonly<Record<string, string>> = {

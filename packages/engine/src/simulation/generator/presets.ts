@@ -13,10 +13,3 @@ export const STANDARD_LANCE: ISimulationConfig = {
   unitCount: { player: 4, opponent: 4 },
   mapRadius: 7,
 };
-
-export const STRESS_TEST: ISimulationConfig = {
-  seed: 0,
-  turnLimit: 50,
-  unitCount: { player: 4, opponent: 4 },
-  mapRadius: 10,
-};
