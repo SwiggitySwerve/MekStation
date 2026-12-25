@@ -31,7 +31,6 @@ import {
   parseNumericRaw,
   getBooleanFromRaw,
 } from './SpaceStationUnitHandler.helpers';
-import { SpaceStationType } from './SpaceStationUnitHandler.types';
 import {
   type UnitFieldParseMessages,
   type UnitValidationMessages,
@@ -39,13 +38,6 @@ import {
   createParseMessages,
   serializeConfigurationWithRulesLevel,
 } from './unitHandlerShared';
-
-// Re-export the handler-local interface and station-type enum so
-// existing consumers can still import them from this module (or via
-// the barrel `index.ts`). The canonical definitions now live in
-// `./SpaceStationUnitHandler.types` to break the orchestrator <->
-// leaf circular import.
-export { SpaceStationType };
 
 // ============================================================================
 // Space Station Unit Handler

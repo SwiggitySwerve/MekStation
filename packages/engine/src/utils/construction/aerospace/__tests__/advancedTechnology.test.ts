@@ -5,14 +5,14 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import type {
   AdvancedAerospaceEquipmentTechResolver,
   IAdvancedAerospaceEquipmentTechFact,
-} from '../advancedTechnology';
+} from '../advancedTechnology.types';
 import type { Source } from '../sourceWeight';
 
 import {
   advancedAerospaceTechnologyErrors,
   evaluateAdvancedAerospaceTechnology,
-  isNativeAdvancedAerospaceSource,
 } from '../advancedTechnology';
+import { isNativeAdvancedAerospaceSource } from '../advancedTechnologySource';
 
 function makeNativeBlk(
   overrides: Partial<IBlkDocument> & {

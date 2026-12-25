@@ -17,10 +17,8 @@ import {
   setSecondaryTurretTypeLogic,
   setTurretTypeLogic,
 } from '@/unit-editor/vehicleActions';
-import {
-  createEmptyVehicleArmorAllocation,
-  getTotalVehicleArmor,
-} from '@/unit-editor/vehicleState';
+import { createEmptyVehicleArmorAllocation } from '@/unit-editor/vehicleState';
+import { getTotalVehicleArmor } from '@/utils/construction/vehicle/armor';
 
 function makeState(overrides: Partial<VehicleStore> = {}): VehicleStore {
   return {

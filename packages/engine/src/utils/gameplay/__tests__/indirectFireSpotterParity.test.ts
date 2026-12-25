@@ -71,6 +71,7 @@ import { InfantryMorale } from '@/utils/gameplay/infantry/state';
 import { calculateLOS } from '@/utils/gameplay/lineOfSight';
 import { resolveOccupiedLineOfSightContext } from '@/utils/gameplay/lineOfSight.occupied';
 import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
+import { isGroundedUnit } from '@/utils/gameplay/unitFootprint';
 
 function makeHex(
   q: number,

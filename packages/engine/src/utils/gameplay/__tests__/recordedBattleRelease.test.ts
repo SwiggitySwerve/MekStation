@@ -41,7 +41,7 @@ it('extends the original two releases together in production and test builds', (
   }
 });
 it('uses the same seed for bare builders recreating one new match, independent of the local clock', () => {
-  const a = createGameCreatedEvent('mirror-1', config, []);
+  const a = createGameCreatedEvent({ gameId: 'mirror-1', config, units: [] });
   const b = createGameCreatedEvent({ gameId: 'mirror-1', config, units: [] });
   const c = createGameSession(config, [], { id: 'mirror-1' });
   expect(a.payload).toEqual(b.payload);

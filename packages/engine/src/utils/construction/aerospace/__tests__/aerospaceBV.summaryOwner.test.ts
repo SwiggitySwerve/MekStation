@@ -3,7 +3,6 @@ import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
 import { calculateAerospaceBV } from '../aerospaceBV';
 import { calculateAerospaceFinalBV } from '../aerospaceBVCalculations';
 import { aerospaceBVTerms } from '../bvTrace';
-import { calculateDropShipFinalBV } from '../dropShipComplete';
 
 const breakdown = () =>
   calculateAerospaceBV({
@@ -31,7 +30,6 @@ it.each(cases)(
   'exports the existing summary through the pure shared owner: %j',
   (options, factor) => {
     const result = calculateAerospaceFinalBV(1000, 0, options);
-    expect(result).toEqual(calculateDropShipFinalBV(1000, 0, options));
     expect(result.summaryModifier).toBeCloseTo(factor, 12);
     expect(result.final).toBe(Math.round(1000 * factor));
     const b = breakdown();

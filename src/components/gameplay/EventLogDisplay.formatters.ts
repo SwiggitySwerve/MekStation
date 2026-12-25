@@ -9,6 +9,7 @@ import {
 import { formatCondition } from '@/components/gameplay/EventLogDisplay.conditionText';
 import { formatRuntimeMovementStateChangedEvent } from '@/components/gameplay/EventLogDisplay.runtimeMovement';
 import { recordSheetWeaponLocationLabels } from '@/components/gameplay/recordSheetLiveFacts';
+import { shotWeaponName } from '@/lib/battle-session/battleWeaponNames';
 import {
   GameEventType,
   GameSide,
@@ -61,10 +62,7 @@ import {
 import { rollComparison } from './rollReadout';
 import { freeForAllName } from './sideLook';
 import { freeForAllInitiativeLine } from './turnSequence/initiativeLine';
-import {
-  formatAttackHitDetail,
-  shotWeaponName,
-} from './turnSequence/shotSummary';
+import { formatAttackHitDetail } from './turnSequence/shotSummary';
 import {
   battleOutcomeLabel,
   initiativeRerolls,

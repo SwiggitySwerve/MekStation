@@ -11,11 +11,11 @@ import {
 import { infantryEditorSchema } from '@/types/unit/SmallUnitSerialization';
 
 import { type InfantryStateLike } from './infantryBVAdapter';
+import { resolveEffectiveInfantryFacts } from './infantryEffectiveFacts';
 import {
   mapFieldGunAssignmentsFromInstallations,
-  resolveEffectiveInfantryFacts,
   syncMountedInstallationsArmorKit,
-} from './infantryEffectiveFacts';
+} from './infantryMotionFacts';
 import {
   hasTroopersAntiMekGear,
   infantryEditedEquipment,
@@ -26,14 +26,11 @@ import {
   upgradeLegacyInfantryState,
 } from './legacyInfantryUpgrade';
 import {
-  infantryMotiveForMotionType,
   mapSourceArmorKit,
   mapSourceMotion,
   mapSourceSpecialization,
   sourceBeastMount,
 } from './libraryMappingHelpers';
-
-export { infantryMotiveForMotionType };
 
 /**
  * The pinned MegaMek BV inputs of an editor platoon, new or from the library:

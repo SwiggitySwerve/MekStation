@@ -14,7 +14,7 @@ import { useGameplaySelector } from '@/stores/useGameplayStore';
 
 import { BattleSidesProvider } from './battleSidesContext';
 import { ElectedSpottersProvider } from './ElectedSpotters';
-import { HexMapDisplay } from './HexMapDisplay';
+import { HexMapDisplay } from './HexMapDisplay/HexMapDisplay';
 import {
   buildSpectatorTokens,
   buildUnitInfoLookup,

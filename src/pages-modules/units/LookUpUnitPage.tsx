@@ -17,9 +17,9 @@ import {
   TechBaseBadge,
 } from '@/components/ui';
 import { UnitQuirkSummary } from '@/components/units/UnitQuirkSummary';
-import { getEraForYear } from '@/types/enums/Era';
 import { parseRulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
+import { getEraForYear } from '@/types/temporal/Era';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { getEquipmentEntry } from '@/utils/construction/equipmentBV';
 import {

@@ -6,7 +6,7 @@
  * compare-and-swap, so two windows cannot both land it.
  */
 
-import type { DayReport } from '@/lib/campaign/dayAdvancement';
+import type { DayReport } from '@/lib/campaign/dayReportTypes';
 
 import { toast } from '@/components/shared/Toast';
 import { addCampaignDays } from '@/lib/campaign/campaignCalendar';

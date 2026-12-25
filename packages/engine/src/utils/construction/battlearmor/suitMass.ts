@@ -17,10 +17,11 @@
  * `48fcb2f64a1b3f2d575707ce5653dad64927b587`.
  */
 
+import type { BattleArmorBlkSource } from './sourceHeader';
+
 import { getBattleArmorMaxTrooperMassKg } from './mass';
 import {
   deriveBattleArmorSourceMass,
-  type BattleArmorBlkSource,
   type BattleArmorSourceMassFacts,
 } from './sourceMassAdapter';
 import {

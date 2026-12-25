@@ -1107,12 +1107,10 @@ BV and printing paths agree.
 
 ## Native-handler validation ownership
 
-`vehicleValidation.ts` exports `validateVehicleSourceRules` as the public vehicle
-validation boundary. `sourceRules.ts` owns the existing Tank, VTOL and support
-handler predicates; handlers pass their plain domain facts and keep service
-mass-resolution warnings and cargo information at their existing boundary.
-`equipmentValidation.ts` owns the equipment predicates formerly declared in the
-facade. Every existing public equipment export remains available through it.
+`sourceRules.ts` exports `validateVehicleSourceRules` and owns the existing
+Tank, VTOL and support handler predicates; handlers pass their plain domain facts
+and keep service mass-resolution warnings and cargo information at their
+existing boundary. `equipmentValidation.ts` exports the equipment predicates.
 
 The shared `unitTonnage.ts` and `unitWeight.ts` helpers own the range and
 total-weight comparisons, guards and diagnostic formatting.

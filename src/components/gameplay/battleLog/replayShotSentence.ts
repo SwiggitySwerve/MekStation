@@ -5,11 +5,11 @@ import {
   shotOutcome,
   ShotOutcomeKind,
 } from '@/components/gameplay/turnSequence/shotOutcome';
+import { attackSentence } from '@/components/gameplay/turnSequence/shotSummary';
 import {
-  attackSentence,
   mountKey,
   revealedWeaponNames,
-} from '@/components/gameplay/turnSequence/shotSummary';
+} from '@/lib/battle-session/battleWeaponNames';
 import { getAttackResolvedPayload } from '@/utils/gameplay/eventPayloads';
 
 export interface IReplayShotSentence {

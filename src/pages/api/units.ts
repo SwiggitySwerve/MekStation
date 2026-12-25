@@ -28,8 +28,8 @@ import { IUnitQueryCriteria } from '@/services/core/types';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { matchesUnitCriteria } from '@/services/units/matchesUnitCriteria';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
-import { Era } from '@/types/enums/Era';
 import { WeightClass } from '@/types/enums/WeightClass';
+import { Era } from '@/types/temporal/Era';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { isUnitFamily, matchesUnitFamily } from '@/types/unit/UnitIndex';
 import {

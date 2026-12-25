@@ -11,8 +11,6 @@ import fs from 'fs';
 import path from 'path';
 import React from 'react';
 
-import type { RecordSheetPrintableData } from '@/services/printing/RecordSheetService';
-
 import { buildAerospaceUnitObject } from '@/components/customizer/aerospace/buildAerospaceUnitObject';
 import { selectAerospaceRecordSheetUnitInput } from '@/components/customizer/aerospace/useAerospaceRecordSheetUnit';
 import { BattleArmorPreviewTab } from '@/components/customizer/battlearmor/BattleArmorPreviewTab';
@@ -30,6 +28,7 @@ import { buildVehicleUnitObject } from '@/components/customizer/vehicle/buildVeh
 import { useVehicleRecordSheetUnit } from '@/components/customizer/vehicle/useVehicleRecordSheetUnit';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { extractAerospaceData } from '@/services/printing/recordsheet/dataExtractors.aerospace';
+import { type RecordSheetPrintableData } from '@/services/printing/recordsheet/dispatchTarget';
 import { mapSimpleRecordSheetEquipment } from '@/services/printing/recordsheet/simpleEquipmentMapper';
 import { getRecordSheetService } from '@/services/printing/RecordSheetService';
 import { RecordSheetService } from '@/services/printing/RecordSheetService';
@@ -143,7 +142,6 @@ it('keeps an empty infantry model even if the platoon has a nickname', () => {
   const data = service.extractData(
     buildInfantryUnitObject({
       ...source,
-      source,
       name: 'The First',
       chassis: 'Jump Infantry',
       model: '',
@@ -670,9 +668,7 @@ it('dispatches infantry store protection and field-gun facts without losing sour
       editorState: source,
     })?.breakdown.final,
   ).toBe(expected);
-  const data = service.extractData(
-    buildInfantryUnitObject({ ...source, source }),
-  );
+  const data = service.extractData(buildInfantryUnitObject(source));
   expect(data.header.battleValue).toBe(expected);
   expect(data.header.tonnage).toBe(calculateInfantryTransportWeight(source));
 });
@@ -855,9 +851,7 @@ it('keeps explicit empty field-gun ammo pools on infantry state dispatch', () =>
       editorState: source,
     })?.breakdown.final,
   ).toBe(computeInfantryStateBV(source)?.final);
-  const data = service.extractData(
-    buildInfantryUnitObject({ ...source, source }),
-  );
+  const data = service.extractData(buildInfantryUnitObject(source));
   if (data.unitType !== 'infantry') throw new Error('Wrong sheet');
   expect(data.fieldGun?.ammoRounds).toBe(20);
 });

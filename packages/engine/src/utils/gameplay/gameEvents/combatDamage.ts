@@ -43,55 +43,8 @@ interface ICreateDamageAppliedEventInput
   readonly edge?: IHitLocationEdgeSpend;
 }
 
-type DamageAppliedLegacyArgs = [
-  sequence: number,
-  turn: number,
-  unitId: string,
-  location: string,
-  damage: number,
-  armorRemaining: number,
-  structureRemaining: number,
-  locationDestroyed: boolean,
-  criticals?: readonly string[],
-  phase?: GamePhase,
-];
-
-function damageAppliedInput(
-  input: ICreateDamageAppliedEventInput | string,
-  legacy: [] | DamageAppliedLegacyArgs,
-): ICreateDamageAppliedEventInput {
-  if (typeof input !== 'string') return input;
-  const args = legacy as DamageAppliedLegacyArgs;
-  const [
-    sequence,
-    turn,
-    unitId,
-    location,
-    damage,
-    armorRemaining,
-    structureRemaining,
-    locationDestroyed,
-    criticals,
-    phase,
-  ] = args;
-  return {
-    gameId: input,
-    sequence,
-    turn,
-    unitId,
-    location,
-    damage,
-    armorRemaining,
-    structureRemaining,
-    locationDestroyed,
-    criticals,
-    phase,
-  };
-}
-
 export function createDamageAppliedEvent(
-  input: ICreateDamageAppliedEventInput | string,
-  ...legacy: [] | DamageAppliedLegacyArgs
+  input: ICreateDamageAppliedEventInput,
 ): IGameEvent {
   const {
     armorRemaining,
@@ -113,7 +66,7 @@ export function createDamageAppliedEvent(
     sourceUnitId,
     turn,
     unitId,
-  } = damageAppliedInput(input, legacy);
+  } = input;
   const payload: IDamageAppliedPayload = {
     ...(aerospaceState ? { aerospaceState, aerospaceEvents } : {}),
     ...(sourceUnitId !== undefined ? { sourceUnitId } : {}),
@@ -153,36 +106,6 @@ interface ICreateLocationDestroyedEventInput extends ICombatEventContext {
   readonly phase?: GamePhase;
 }
 
-type LocationDestroyedLegacyArgs = [
-  sequence: number,
-  turn: number,
-  unitId: string,
-  location: string,
-  cascadedTo?: string,
-  viaTransfer?: boolean,
-  phase?: GamePhase,
-];
-
-function locationDestroyedInput(
-  input: ICreateLocationDestroyedEventInput | string,
-  legacy: [] | LocationDestroyedLegacyArgs,
-): ICreateLocationDestroyedEventInput {
-  if (typeof input !== 'string') return input;
-  const args = legacy as LocationDestroyedLegacyArgs;
-  const [sequence, turn, unitId, location, cascadedTo, viaTransfer, phase] =
-    args;
-  return {
-    gameId: input,
-    sequence,
-    turn,
-    unitId,
-    location,
-    cascadedTo,
-    viaTransfer,
-    phase,
-  };
-}
-
 /**
  * Per `integrate-damage-pipeline`: location's internal structure reached
  * zero. Optionally carries `cascadedTo` when destruction triggered a
@@ -193,8 +116,7 @@ function locationDestroyedInput(
  * damage flowed in from a previous destroyed location).
  */
 export function createLocationDestroyedEvent(
-  input: ICreateLocationDestroyedEventInput | string,
-  ...legacy: [] | LocationDestroyedLegacyArgs
+  input: ICreateLocationDestroyedEventInput,
 ): IGameEvent {
   const {
     blownOff,
@@ -206,7 +128,7 @@ export function createLocationDestroyedEvent(
     turn,
     unitId,
     viaTransfer,
-  } = locationDestroyedInput(input, legacy);
+  } = input;
   const payload: ILocationDestroyedPayload = {
     unitId,
     location,
@@ -236,44 +158,13 @@ interface ICreateTransferDamageEventInput extends ICombatEventContext {
   readonly phase?: GamePhase;
 }
 
-type TransferDamageLegacyArgs = [
-  sequence: number,
-  turn: number,
-  unitId: string,
-  fromLocation: string,
-  toLocation: string,
-  damage: number,
-  phase?: GamePhase,
-];
-
-function transferDamageInput(
-  input: ICreateTransferDamageEventInput | string,
-  legacy: [] | TransferDamageLegacyArgs,
-): ICreateTransferDamageEventInput {
-  if (typeof input !== 'string') return input;
-  const args = legacy as TransferDamageLegacyArgs;
-  const [sequence, turn, unitId, fromLocation, toLocation, damage, phase] =
-    args;
-  return {
-    gameId: input,
-    sequence,
-    turn,
-    unitId,
-    fromLocation,
-    toLocation,
-    damage,
-    phase,
-  };
-}
-
 /**
  * Per `integrate-damage-pipeline`: damage transferred from a destroyed
  * `fromLocation` to its canonical `toLocation`. Multiple events may fire in
  * sequence for a single shot (arm -> side torso -> center torso).
  */
 export function createTransferDamageEvent(
-  input: ICreateTransferDamageEventInput | string,
-  ...legacy: [] | TransferDamageLegacyArgs
+  input: ICreateTransferDamageEventInput,
 ): IGameEvent {
   const {
     damage,
@@ -284,7 +175,7 @@ export function createTransferDamageEvent(
     toLocation,
     turn,
     unitId,
-  } = transferDamageInput(input, legacy);
+  } = input;
   const payload: ITransferDamagePayload = {
     unitId,
     fromLocation,

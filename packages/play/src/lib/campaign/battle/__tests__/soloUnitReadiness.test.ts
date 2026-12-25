@@ -10,7 +10,7 @@ import {
   type ReadinessAuthority,
   type ReadinessCampaignFacts,
 } from '@/lib/campaign/readiness/selectUnitReadiness';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import {
   createInitialCombatState,

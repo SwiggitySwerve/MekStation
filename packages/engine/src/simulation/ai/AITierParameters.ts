@@ -150,40 +150,19 @@ export interface IAITierAdvancedParameters {
 /**
  * Full parameter set for one difficulty tier.
  *
- * Open by design: A1 defines `tier` and `movement`. A2 ADDs the optional
- * `resource` block. A3a ADDs the optional `coordination` block. A3b ADDs the
- * optional `objective` block. A4 ADDs the optional `advanced` block below,
- * without touching the fields declared above it.
+ * A1 defines `tier` and `movement`. A2 adds the `resource` block, A3a the
+ * `coordination` block, A3b the `objective` block and A4 the `advanced`
+ * block.
  */
 export interface IAITierParameters {
   readonly tier: AITierName;
   readonly movement: IAITierMovementParameters;
-  /**
-   * A2 resource-planning block. Optional so a tier record built before A2
-   * (or a hand-rolled test fixture) still type-checks; every entry in
-   * `AI_TIER_REGISTRY` populates it. Resolve it through
-   * `resolveResourceParameters` to get the inert default when absent.
-   */
-  readonly resource?: IAITierResourceParameters;
-  /**
-   * A3a coordination block. Optional so a tier record built before A3a
-   * (or a hand-rolled test fixture) still type-checks; every entry in
-   * `AI_TIER_REGISTRY` populates it. Resolve it through
-   * `resolveCoordinationParameters` to get the inert default when absent.
-   */
-  readonly coordination?: IAITierCoordinationParameters;
-  /**
-   * A3b objective-awareness block. Optional so a tier record built before
-   * A3b (or a hand-rolled test fixture) still type-checks; every entry in
-   * `AI_TIER_REGISTRY` populates it. Resolve it through
-   * `resolveObjectiveParameters` to get the inert default when absent.
-   */
-  readonly objective?: IAITierObjectiveParameters;
-  /**
-   * A4 advanced-systems block. Optional so a tier record built before A4
-   * (or a hand-rolled test fixture) still type-checks; every entry in
-   * `AI_TIER_REGISTRY` populates it. Resolve it through
-   * `resolveAdvancedParameters` to get the inert default when absent.
-   */
-  readonly advanced?: IAITierAdvancedParameters;
+  /** A2 resource-planning block. */
+  readonly resource: IAITierResourceParameters;
+  /** A3a coordination block. */
+  readonly coordination: IAITierCoordinationParameters;
+  /** A3b objective-awareness block. */
+  readonly objective: IAITierObjectiveParameters;
+  /** A4 advanced-systems block. */
+  readonly advanced: IAITierAdvancedParameters;
 }

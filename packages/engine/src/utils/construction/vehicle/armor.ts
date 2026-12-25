@@ -437,8 +437,3 @@ export function clampLocationArmor(
   });
   return Math.max(0, maximum === null ? points : Math.min(points, maximum));
 }
-
-export {
-  getTankMaxTotalArmor,
-  getSupportVehicleMaxTotalArmor,
-} from './armorLimits';

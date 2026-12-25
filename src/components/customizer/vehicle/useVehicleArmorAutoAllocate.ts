@@ -2,7 +2,6 @@ import { useCallback, useLayoutEffect, useRef } from 'react';
 import { shallow } from 'zustand/vanilla/shallow';
 
 import { useVehicleStoreApi } from '@/stores/useVehicleStore';
-import { selectVehicleBarMaterialRating } from '@/utils/construction/vehicle/editorArmor';
 
 import { useCustomizerConfirmation } from '../dialogs/CustomizerConfirmationProvider';
 
@@ -34,7 +33,7 @@ export function useVehicleArmorAutoAllocate(): () => void {
       armorType: state.armorType,
       armorTonnage: state.armorTonnage,
       barRating: state.barRating,
-      barMaterialRating: selectVehicleBarMaterialRating(state),
+      barMaterialRating: state.barMaterialRating,
       armorTechRating: state.armorTechRating,
       usesBarArmor: state.usesBarArmor,
       isSuperheavy: state.isSuperheavy,
@@ -58,8 +57,7 @@ export function useVehicleArmorAutoAllocate(): () => void {
           current.armorType === requested.armorType &&
           current.armorTonnage === requested.armorTonnage &&
           current.barRating === requested.barRating &&
-          selectVehicleBarMaterialRating(current) ===
-            requested.barMaterialRating &&
+          current.barMaterialRating === requested.barMaterialRating &&
           current.armorTechRating === requested.armorTechRating &&
           current.usesBarArmor === requested.usesBarArmor &&
           current.isSuperheavy === requested.isSuperheavy &&

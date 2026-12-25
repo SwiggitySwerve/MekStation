@@ -21,15 +21,13 @@ import vocabulary from '@/types/formats/mtf-component-vocabulary.json';
 import { isBattleArmorNeuralInterface } from '@/utils/construction/battlearmor/battleArmorMounts';
 import {
   createCatalogIndex,
+  getOrBuildLowerMappings,
   isAmmunitionEquipmentId,
   loadAmmunitionCatalog,
   loadEquipmentCatalog,
   loadNameMappings,
 } from '@/utils/construction/equipmentBV/catalogLoader';
-import {
-  getOrBuildLowerMappings,
-  patternCandidates,
-} from '@/utils/construction/equipmentBV/normalization';
+import { patternCandidates } from '@/utils/construction/equipmentBV/normalization';
 import {
   ABBREVIATION_MAP,
   AMMUNITION_NORMALIZATION_PATTERNS,

@@ -3,9 +3,9 @@
  * unless crew was authored (MML 62bf193 PrintMek.java:112-131,343-348;
  * MM 48fcb2f64 QuadVee.java:164-166), and its legs use the quad pip groups.
  */
-import type { IUnitConfig } from '@/services/printing/RecordSheetService';
 
 import { getMechType } from '@/services/printing/recordsheet/mechTypeUtils';
+import { type IUnitConfig } from '@/services/printing/recordsheet/types';
 import { RecordSheetService } from '@/services/printing/RecordSheetService';
 import { SVGRecordSheetRenderer } from '@/services/printing/svgRecordSheetRenderer';
 

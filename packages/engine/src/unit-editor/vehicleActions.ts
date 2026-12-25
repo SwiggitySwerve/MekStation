@@ -26,6 +26,7 @@ import { autoAllocateVehicleArmor } from '@/utils/construction/vehicle/editorArm
 import {
   computeStoredVehicleEngineRating,
   computeCruiseMPFromRating,
+  computeFlankMP,
   isSmallSupportVehicle,
 } from '@/utils/construction/vehicle/engine';
 import {
@@ -35,7 +36,6 @@ import {
 } from '@/utils/construction/vehicle/powerAmplifier';
 import { isValidWeight } from '@/utils/physical/weightUtils';
 
-import { calculateFlankMP } from './vehicleSelectors';
 import {
   type VehicleStore,
   type VehicleState,
@@ -95,7 +95,7 @@ export function setEngineRatingLogic(
   return {
     engineRating: rating,
     cruiseMP,
-    flankMP: calculateFlankMP(cruiseMP),
+    flankMP: computeFlankMP(cruiseMP),
     isModified: true,
     lastModifiedAt: Date.now(),
   };
@@ -107,7 +107,7 @@ export function setCruiseMPLogic(
 ): Partial<VehicleStore> {
   return {
     cruiseMP,
-    flankMP: calculateFlankMP(cruiseMP),
+    flankMP: computeFlankMP(cruiseMP),
     engineRating: computeStoredVehicleEngineRating(
       state.tonnage,
       cruiseMP,

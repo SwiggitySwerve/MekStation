@@ -113,15 +113,7 @@ describe('UnitReference — neutral dependency-free owner & pure UI isolation', 
         expect(Object.is(catalogBVReport.normalizeValidBV(-0), 0)).toBe(true);
         expect(catalogBVReport.normalizeValidBV(undefined)).toBeUndefined();
 
-        // PreBattlePage.sections itself uses only UnitReference statically
-        // (its barrel re-export of SkirmishLauncher is stubbed here to isolate
-        // PreBattlePage.sections' own dependency graph).
-        jest.doMock(
-          '@/pages-modules/gameplay/encounters/SkirmishLauncher',
-          () => ({
-            SkirmishLauncher: () => null,
-          }),
-        );
+        // PreBattlePage.sections itself uses only UnitReference statically.
         const preBattleSections = jest.requireActual<
           typeof import('@/pages-modules/gameplay/encounters/PreBattlePage.sections')
         >('@/pages-modules/gameplay/encounters/PreBattlePage.sections');
@@ -141,7 +133,6 @@ describe('UnitReference — neutral dependency-free owner & pure UI isolation', 
       jest.dontMock('@/stores/campaign/useCampaignStore');
       jest.dontMock('@/stores/campaign/useCampaignRosterStore');
       jest.dontMock('@/stores/campaign/useCampaignPersistenceStore');
-      jest.dontMock('@/pages-modules/gameplay/encounters/SkirmishLauncher');
     }
   });
 

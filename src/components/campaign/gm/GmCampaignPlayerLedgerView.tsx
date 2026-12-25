@@ -5,20 +5,15 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import { Card } from '@/components/ui';
 
 import { BattleCorrectionHistory } from './BattleCorrectionHistory';
-import {
-  buildPersistedCampaignEventRows,
-  GM_ACTOR_ID,
-} from './GmCampaignInterventionControlPlane.helpers';
+import { buildPersistedCampaignEventRows } from './GmCampaignInterventionControlPlane.helpers';
 import { LedgerProjection } from './GmCampaignLedgerProjection';
 
 interface GmCampaignPlayerLedgerViewProps {
   readonly campaign: ICampaign;
-  readonly actorId?: string;
 }
 
 export function GmCampaignPlayerLedgerView({
   campaign,
-  actorId = GM_ACTOR_ID,
 }: GmCampaignPlayerLedgerViewProps): React.ReactElement {
   const playerRows = useMemo(
     () =>
@@ -26,10 +21,8 @@ export function GmCampaignPlayerLedgerView({
         campaign.gmInterventionEvents,
         campaign.timeCascadeEvents,
         campaign.updatedAt,
-        actorId,
       ).playerRows,
     [
-      actorId,
       campaign.gmInterventionEvents,
       campaign.timeCascadeEvents,
       campaign.updatedAt,

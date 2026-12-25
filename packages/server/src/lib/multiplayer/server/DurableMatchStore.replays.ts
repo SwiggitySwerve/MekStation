@@ -21,7 +21,7 @@ const MATCH_REPLAY_SCHEMA_SQL = `
  * A record kept from another device is left out: it is saved from the names it
  * carries (`awayGame/keptReplay.ts`), which its match row here does not have.
  */
-const UNCHECKED_SQL = `
+export const UNCHECKED_SQL = `
   SELECT m.match_id AS matchId,
     EXISTS (
       SELECT 1 FROM mp_match_events AS e

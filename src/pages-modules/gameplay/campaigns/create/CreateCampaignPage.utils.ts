@@ -3,12 +3,6 @@ import type {
   SelectedUnit,
 } from './CreateCampaignPage.types';
 
-// Domain owner: the server enrollment resolves assignments the same way.
-export {
-  getAssignedUnitIdForPilot,
-  resolvePilotAssignmentsForSubmit,
-} from '@/lib/campaign/wizard/wizardEnrollment';
-
 export function createEntityId(prefix: 'unit' | 'pilot'): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 }

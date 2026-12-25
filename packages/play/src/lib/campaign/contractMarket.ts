@@ -10,8 +10,7 @@
  * The static lookup tables and tuning constants live in
  * ./contracts/contractMarketConstants, the seeded-randomness primitives in
  * ./contracts/contractRandomHelpers, and the per-attribute random selectors in
- * ./contracts/contractSelection. They are re-exported here so the public API
- * of this module remains unchanged for all existing importers and tests.
+ * ./contracts/contractSelection.
  *
  * @module lib/campaign/contractMarket
  */
@@ -74,32 +73,6 @@ import {
   getContractPayMultiplier,
 } from './markets/marketStandingIntegration';
 import { missionTransitionRefusal } from './missionStatusMachine';
-
-// =============================================================================
-// Re-exports - preserve the historical public API of this module
-// =============================================================================
-
-export {
-  CBILLS_PER_BV,
-  CONTRACT_GROUP_WEIGHTS,
-  CONTRACT_TYPES,
-  DURATION_MAX_DAYS,
-  DURATION_MIN_DAYS,
-  EMPLOYER_FACTIONS,
-  PAYMENT_MULTIPLIERS,
-  PLACEHOLDER_BV_PER_UNIT,
-  SALVAGE_MAX_PERCENT,
-  SALVAGE_MIN_PERCENT,
-} from './contracts/contractMarketConstants';
-export type { RandomFn } from './contracts/contractRandomHelpers';
-export {
-  generateContractName,
-  generateRandomDuration,
-  generateRandomSalvagePercent,
-  randomContractType,
-  randomTarget,
-  selectAtBContractType,
-} from './contracts/contractSelection';
 
 // =============================================================================
 // Core Functions

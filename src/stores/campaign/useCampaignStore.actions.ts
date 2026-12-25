@@ -324,27 +324,25 @@ function appendActivityLogEntryAction(
   set: CampaignSet,
   get: CampaignGet,
 ): CampaignStore['appendActivityLogEntry'] {
-  return (entry: IActivityLogEntry) => {
-    const filtered = get().activityLog.filter((e) => e.id !== entry.id);
+  return (...entries) => {
+    if (entries.length === 0) return;
     const { campaign } = get();
-    const isOpenCampaign =
-      campaign && (entry.campaignId ?? campaign.id) === campaign.id;
-    const next = [
-      ...filtered,
-      isOpenCampaign
-        ? {
-            campaignId: campaign.id,
-            campaignDate: campaign.currentDate.toISOString().slice(0, 10),
-            ...entry,
-          }
-        : entry,
-    ];
-    set({
-      activityLog:
-        next.length > ACTIVITY_LOG_MAX_ENTRIES
-          ? next.slice(next.length - ACTIVITY_LOG_MAX_ENTRIES)
-          : next,
-    });
+    let { activityLog } = get();
+    for (const entry of entries) {
+      const isOpenCampaign =
+        campaign && (entry.campaignId ?? campaign.id) === campaign.id;
+      activityLog = [
+        ...activityLog.filter((e) => e.id !== entry.id),
+        isOpenCampaign
+          ? {
+              campaignId: campaign.id,
+              campaignDate: campaign.currentDate.toISOString().slice(0, 10),
+              ...entry,
+            }
+          : entry,
+      ].slice(-ACTIVITY_LOG_MAX_ENTRIES);
+    }
+    set({ activityLog });
   };
 }
 

@@ -44,7 +44,6 @@ import { SAMPLE_VEHICLE_INIT } from '@/utils/gameplay/gameState/__tests__/initia
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
 import { validateCommittedMovement } from '@/utils/gameplay/movement/commitValidation';
 import { buildCommittedMovementContext } from '@/utils/gameplay/movement/commitValidationContext';
-import { resolveSingleForwardLateralShiftSurcharge } from '@/utils/gameplay/movement/lateralShift';
 
 import { makeUnitAtOrigin } from './reachable.test-helpers';
 
@@ -169,17 +168,6 @@ describe('buildCommittedMovementContext leg-profile delegation to lateralShift o
         movementType: MovementType.Walk,
       });
       expect(fromStamped?.movementCapability.mekLegProfile).toBeUndefined();
-
-      // Legacy fallback surcharge without movementContext sees non-quad capability.
-      const fallbackSurcharge = resolveSingleForwardLateralShiftSurcharge({
-        from: ORIGIN,
-        to: LATERAL_RIGHT,
-        fromFacing: Facing.North,
-        toFacing: Facing.North,
-        movementType: MovementType.Walk,
-        movementCapability: fromStamped?.movementCapability,
-      });
-      expect(fallbackSurcharge).toBe(1);
     }
 
     // QuadVee vehicle mode without unitHeightProfile (typed conversionMode + isQuad) also strips quad profile.

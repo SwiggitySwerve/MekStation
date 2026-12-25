@@ -1,6 +1,6 @@
-/** Stored enum spellings as a player reads them. */
-import { Era } from '@/types/enums/Era';
 import { parseRulesLevel } from '@/types/enums/RulesLevel';
+/** Stored enum spellings as a player reads them. */
+import { Era } from '@/types/temporal/Era';
 
 const ACRONYMS = new Set(
   'IS XL XXL ICE UMU MP VTOL BA BAR LAM MASC TSM VRRP FLL FRL RLL RRL'.split(

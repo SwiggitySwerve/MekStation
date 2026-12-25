@@ -74,8 +74,6 @@ function buildCombatProjectionByTargetId(
 }
 
 function buildBaseCommandPreviewInputs({
-  selectedUnitId,
-  unitWeapons,
   hitChance,
   movementInfo,
   hoveredHex,
@@ -85,8 +83,6 @@ function buildBaseCommandPreviewInputs({
   hoverUnreachable,
 }: Pick<
   IBuildCommandPreviewInputsParams,
-  | 'selectedUnitId'
-  | 'unitWeapons'
   | 'hitChance'
   | 'movementInfo'
   | 'hoveredHex'
@@ -95,15 +91,11 @@ function buildBaseCommandPreviewInputs({
   | 'hoverMpCost'
   | 'hoverUnreachable'
 >): ICommandPreviewInputs {
-  const weaponStatuses = selectedUnitId
-    ? (unitWeapons[selectedUnitId] ?? [])
-    : undefined;
   const sharedMovementInfo =
     movementInfo ??
     movementProjectionFromFrame(tacticalProjectionFrame, hoveredHex);
 
   return {
-    weaponStatuses,
     hitChance,
     ...(sharedMovementInfo ? { movementInfo: sharedMovementInfo } : {}),
     ...(highlightPath ? { highlightPath } : {}),

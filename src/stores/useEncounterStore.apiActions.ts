@@ -22,7 +22,6 @@ import type {
 import {
   encounterChanges,
   loadEncountersAction,
-  loadingSetter,
   reloadEncountersAfterMutation,
   type EncounterGet,
   type EncounterSet,
@@ -35,7 +34,7 @@ function createEncounterAction(
 ): EncounterStore['createEncounter'] {
   return async (input: ICreateEncounterInput) =>
     runLoadingStoreAction(
-      loadingSetter(set),
+      set,
       async () => {
         const { data } = await encounterChanges.sendChange(async () =>
           readJson<EncounterResponse>(
@@ -72,7 +71,7 @@ function changeEncounter(
   errorMessage: string,
 ): Promise<boolean> {
   return runLoadingStoreAction(
-    loadingSetter(set),
+    set,
     async () => {
       const { data, overlapped } = await encounterChanges.sendChange(async () =>
         readJson<EncounterResponse>(await request()),
@@ -175,7 +174,7 @@ function deleteEncounterAction(
 ): EncounterStore['deleteEncounter'] {
   return async (id: string) =>
     runLoadingStoreAction(
-      loadingSetter(set),
+      set,
       async () => {
         const { data } = await encounterChanges.sendChange(async () =>
           readJson<EncounterResponse>(
@@ -274,7 +273,7 @@ function seedSampleEncountersAction(
 ): EncounterStore['seedSampleEncounters'] {
   return async () =>
     runLoadingStoreAction(
-      loadingSetter(set),
+      set,
       async () => {
         const { data } = await encounterChanges.sendChange(async () =>
           readJson<SeedSamplesResponse>(
@@ -326,7 +325,7 @@ function launchEncounterAction(
 ): EncounterStore['launchEncounter'] {
   return async (id: string, options?: LaunchEncounterOptions) =>
     runLoadingStoreAction(
-      loadingSetter(set),
+      set,
       async () => {
         const { data } = await encounterChanges.sendChange(async () =>
           readJson<LaunchResponse>(
@@ -360,7 +359,7 @@ function cloneEncounterAction(
 ): EncounterStore['cloneEncounter'] {
   return async (id: string, newName: string) =>
     runLoadingStoreAction(
-      loadingSetter(set),
+      set,
       async () => {
         const { data } = await encounterChanges.sendChange(async () =>
           readJson<EncounterResponse>(
@@ -406,7 +405,7 @@ export function createEncounterApiActions(
   return {
     linkSession: (session) =>
       runLoadingStoreAction(
-        loadingSetter(set),
+        set,
         async () => {
           await encounterChanges.sendChange(() =>
             linkEncounterSession(session),

@@ -1,6 +1,7 @@
 import type { IWeapon } from '@/simulation/ai/types';
 import type { IAmmoSlotState } from '@/types/gameplay';
-import type { IAmmoConstructionData } from '@/utils/gameplay/ammoTracking';
+import type { VehicleArmorLocation } from '@/types/gameplay';
+import type { IAmmoConstructionData } from '@/types/gameplay/AmmoTypes';
 
 import {
   artemisLinksInEquipment,
@@ -19,9 +20,6 @@ import { normalizeArcLocation } from '@/utils/construction/aerospace/aerospaceBV
 import { isAerospaceUnitType } from '@/utils/construction/aerospace/aerospaceBVUnitAdapter';
 import { resolveAerospaceContractArc } from '@/utils/construction/contractBVUnitAdapter';
 import { isOneShotMissileBVWeapon } from '@/utils/construction/equipmentBV/weaponHeat';
-export { ammoFromWeapons } from '@/utils/gameplay/ammoTracking/weapons';
-import type { VehicleArmorLocation } from '@/types/gameplay';
-
 import { explosionDamagePerRound } from '@/utils/gameplay/ammoTracking/roundDamage';
 import { mountAmmoWeaponType } from '@/utils/gameplay/ammoTracking/state';
 import { isEnergyWeapon } from '@/utils/gameplay/ammoTracking/weapons';

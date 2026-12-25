@@ -16,19 +16,7 @@ import {
   projectPsrTriggerTarget,
 } from '@/utils/gameplay/pilotingSkillRolls/eventTargets';
 
-import type { GameplayEventContextArgs } from './eventContext';
-
 import * as statusCheckCommon from './statusChecksCommon';
-
-type PSRTriggeredEventArgs = [
-  ...GameplayEventContextArgs,
-  reason: string,
-  additionalModifier: number,
-  triggerSource: string,
-  basePilotingSkill?: number,
-  reasonCode?: PSRTrigger,
-  fixedTargetNumber?: number,
-];
 
 type ICreatePSRTriggeredEventInput =
   statusCheckCommon.IStatusCheckEventContext &
@@ -41,16 +29,6 @@ type ICreatePSRTriggeredEventInput =
       readonly fallDrop?: IFallDrop;
       readonly terrainLevel?: number;
     };
-
-type PSRResolvedEventArgs = [
-  ...GameplayEventContextArgs,
-  targetNumber: number,
-  roll: number,
-  modifiers: number,
-  passed: boolean,
-  reason: string,
-  reasonCode?: PSRTrigger,
-];
 
 type ICreatePSRResolvedEventInput = statusCheckCommon.IStatusCheckEventContext &
   IPSRResolutionTarget & {
@@ -71,9 +49,8 @@ type ICreatePSRResolvedEventInput = statusCheckCommon.IStatusCheckEventContext &
   >;
 
 export function createPSRTriggeredEvent(
-  ...args: [ICreatePSRTriggeredEventInput] | PSRTriggeredEventArgs
+  input: ICreatePSRTriggeredEventInput,
 ): IGameEvent {
-  const input = normalizePSRTriggeredEventInput(args);
   const payload: IPSRTriggeredPayload = {
     unitId: input.unitId,
     reason: input.reason,
@@ -98,9 +75,8 @@ export function createPSRTriggeredEvent(
 }
 
 export function createPSRResolvedEvent(
-  ...args: [ICreatePSRResolvedEventInput] | PSRResolvedEventArgs
+  input: ICreatePSRResolvedEventInput,
 ): IGameEvent {
-  const input = normalizePSRResolvedEventInput(args);
   const details = {
     roll: input.roll,
     modifiers: input.modifiers,
@@ -132,76 +108,4 @@ export function createPSRResolvedEvent(
     input,
     payload,
   );
-}
-
-function normalizePSRTriggeredEventInput(
-  args: [ICreatePSRTriggeredEventInput] | PSRTriggeredEventArgs,
-): ICreatePSRTriggeredEventInput {
-  if (typeof args[0] !== 'string') {
-    return args[0];
-  }
-
-  const [
-    gameId,
-    sequence,
-    turn,
-    phase,
-    unitId,
-    reason,
-    additionalModifier,
-    triggerSource,
-    basePilotingSkill,
-    reasonCode,
-    fixedTargetNumber,
-  ] = args as PSRTriggeredEventArgs;
-
-  return {
-    gameId,
-    sequence,
-    turn,
-    phase,
-    unitId,
-    reason,
-    additionalModifier,
-    triggerSource,
-    ...(basePilotingSkill !== undefined ? { basePilotingSkill } : {}),
-    ...(reasonCode !== undefined ? { reasonCode } : {}),
-    ...(fixedTargetNumber !== undefined ? { fixedTargetNumber } : {}),
-  };
-}
-
-function normalizePSRResolvedEventInput(
-  args: [ICreatePSRResolvedEventInput] | PSRResolvedEventArgs,
-): ICreatePSRResolvedEventInput {
-  if (typeof args[0] !== 'string') {
-    return args[0];
-  }
-
-  const [
-    gameId,
-    sequence,
-    turn,
-    phase,
-    unitId,
-    targetNumber,
-    roll,
-    modifiers,
-    passed,
-    reason,
-    reasonCode,
-  ] = args as PSRResolvedEventArgs;
-
-  return {
-    gameId,
-    sequence,
-    turn,
-    phase,
-    unitId,
-    targetNumber,
-    roll,
-    modifiers,
-    passed,
-    reason,
-    ...(reasonCode !== undefined ? { reasonCode } : {}),
-  };
 }

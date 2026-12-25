@@ -10,15 +10,15 @@ import { IUnitIndexEntry } from '@/services/core/types';
 import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
 import {
+  formatNativeUnitMass,
+  usesSmallSupportKilogramReadout,
+} from '@/utils/physical/unitMassFormatting';
+import {
   UNIT_TECH_LABELS,
   unitTechLabel,
   type UnitTechLabel,
 } from '@/utils/unit/unitTechLabel';
 
-import {
-  formatNativeUnitMass,
-  usesSmallSupportKilogramReadout,
-} from '../shared/unitMassFormatting';
 import { customizerStyles as cs } from '../styles';
 import { rowsWithWidestTexts, useLibraryRowGroups } from './libraryRowGroups';
 

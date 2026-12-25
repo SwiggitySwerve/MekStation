@@ -29,6 +29,7 @@ import {
   type IMovementDeclaredPayload,
   type IMovementInvalidPayload,
 } from '@/types/gameplay';
+import { toMovementCapability } from '@/utils/gameplay/adaptedUnitProjection';
 import { hexNeighbor } from '@/utils/gameplay/hexMath';
 import { validateCommittedMovement } from '@/utils/gameplay/movement/commitValidation';
 import {
@@ -38,10 +39,7 @@ import {
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import { projectStandUpPsr } from '@/utils/gameplay/standUpRules';
 
-import {
-  createMinimalGrid,
-  toMovementCapability,
-} from '../../GameEngine.helpers';
+import { createMinimalGrid } from '../../GameEngine.helpers';
 import { InteractiveSession } from '../../InteractiveSession';
 import { gameUnitsWithAdaptedCombatSeeds } from '../../InteractiveSession.setup';
 import { adaptUnitFromData } from '../CompendiumAdapter';

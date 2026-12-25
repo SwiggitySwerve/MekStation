@@ -36,10 +36,7 @@ export function InfantryRecordSheetPreview({
   className = '',
 }: InfantryRecordSheetPreviewProps): React.ReactElement {
   const source = useInfantryStore((s) => s);
-  const unitObject = useMemo(
-    () => buildInfantryUnitObject({ ...source, source }),
-    [source],
-  );
+  const unitObject = useMemo(() => buildInfantryUnitObject(source), [source]);
 
   const drawing = useRecordSheetCanvasRenderer({
     unitObject,

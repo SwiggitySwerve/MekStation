@@ -68,14 +68,8 @@ export class AttackAI {
 
   /**
    * Per `improve-bot-basic-combat-competence` task 2.5: pick the
-   * highest-score target via `scoreTarget`. Uses `random` only for
-   * tie-breaking. Pre-task this was a uniform random pick — the new
-   * pipeline preferentially fires on the most threatening / killable
-   * target.
-   *
-   * `attacker` is now required to compute the score; existing callers
-   * with only `targets + random` still get the deterministic-tiebreak
-   * behavior via the optional-attacker overload.
+   * highest-score target via `scoreTarget`, so the bot fires on the most
+   * threatening / killable target. Uses `random` only for tie-breaking.
    *
    * Per `add-ai-resource-planning` (A2): `resource` threads the tier's
    * resource block into `scoreTarget` so the crit-seeking term is applied.
@@ -85,24 +79,17 @@ export class AttackAI {
   selectTarget(
     targets: readonly IAIUnitState[],
     random: SeededRandom,
-    attacker?: IAIUnitState,
+    attacker: IAIUnitState,
     resource?: IAITierResourceParameters,
     options?: IAITargetEstimateOptions,
   ): IAIUnitState | null {
     if (targets.length === 0) {
       return null;
     }
-    if (!attacker) {
-      // Legacy uniform-random behavior preserved for tests / callers
-      // that don't yet supply the attacker.
-      const index = random.nextInt(targets.length);
-      return itemAt(targets, index);
-    }
     // Threat-scored pick: highest score wins; ties broken by random.
     // ALWAYS call `random.nextInt` (even when tied.length === 1) so the
-    // bot consumes a constant number of randoms per call, matching the
-    // legacy path's draw rate. This keeps downstream event sequences
-    // deterministic across runs that share a seed (regression: the
+    // bot consumes a constant number of randoms per call. This keeps downstream
+    // event sequences deterministic across runs that share a seed (regression: the
     // SimulationRunner determinism tests were flaky when the random
     // consumption depended on whether a tie existed).
     const engageableTargets = options?.enforceWeaponPlanningLegality

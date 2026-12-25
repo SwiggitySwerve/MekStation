@@ -1,13 +1,12 @@
 import { WeightClass } from '@/types/enums/WeightClass';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-
 import {
   formatKilograms,
   formatNativeUnitMass,
   getNativeMassLabel,
   smallSupportMassContextFromRecord,
   usesSmallSupportKilogramReadout,
-} from '../unitMassFormatting';
+} from '@/utils/physical/unitMassFormatting';
 
 describe('unitMassFormatting', () => {
   describe('usesSmallSupportKilogramReadout', () => {

@@ -26,7 +26,7 @@ import { getMTFCriticalSlotSystemToken } from '@/services/conversion/MTFVocabula
 import { serializeVehicleTurretContext } from '@/services/conversion/vehicleTurretContext';
 import { aerospaceContractArc } from '@/services/units/unitLoaderService/aerospaceDefinitionMapper';
 import { calculateAllocatedArmorTonnage } from '@/services/units/unitLoaderService/armorCalculations';
-import { getCriticalSlotsForLocation } from '@/services/units/unitLoaderService/criticalSlotEquipment';
+import { getCriticalSlotsForLocation } from '@/services/units/unitLoaderService/criticalSlotGrid';
 import { getMountedAmmoSourceToken } from '@/services/units/unitLoaderService/equipmentResolution';
 import {
   createLinkedAmmoWriter,

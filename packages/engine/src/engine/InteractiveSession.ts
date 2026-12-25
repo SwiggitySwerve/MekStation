@@ -95,6 +95,7 @@ import { battleMissionOpening } from '@/utils/gameplay/objectives/battleMission'
 import { type VictoryWinner } from '@/utils/gameplay/objectives/customVictory';
 import { recordedMission } from '@/utils/gameplay/objectives/missionCondition';
 import { cloneRecoveredGameConfig } from '@/utils/gameplay/recoveredGameConfig';
+import { seedHexTerrainFromGrid } from '@/utils/gameplay/sessionTerrain';
 import { orderStealthArmor } from '@/utils/gameplay/stealthArmorSwitch';
 import { giveUnitOrder } from '@/utils/gameplay/unitOrders';
 import { mayOrderTurretJamCleared } from '@/utils/gameplay/vehicleTurretLifecycle';
@@ -108,7 +109,6 @@ import {
   CombatOutcomeJournal,
   type IOutcomePublicationStorage,
 } from './combatOutcomeJournal';
-import { seedHexTerrainFromGrid } from './GameEngine.helpers';
 import {
   computeInteractiveSessionIndirectFireContext,
   getInteractiveSessionAvailableActions,
@@ -181,11 +181,6 @@ import {
   type IStrafeOrder,
 } from './InteractiveSession.strafing';
 import { createLegacyUnseededRecoveryD6Roller } from './legacyUnseededRecoveryD6Roller';
-
-export {
-  deriveAdaptedUnitsFromSession,
-  type ReadCustomCombatDefinition,
-} from './InteractiveSession.recovery';
 
 type InteractiveSessionConstructorArgs = [
   mapRadius: number,

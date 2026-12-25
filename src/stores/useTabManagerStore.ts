@@ -56,9 +56,6 @@ export interface TabInfo {
   };
 }
 
-export { UNIT_TEMPLATES } from '@/unit-editor/unitTemplates';
-export type { IMechTemplate as UnitTemplate } from '@/unit-editor/unitTemplates';
-
 // =============================================================================
 // Store Interface
 // =============================================================================

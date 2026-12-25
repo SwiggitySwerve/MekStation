@@ -75,18 +75,18 @@ export function checkAndQueueDamagePSRs<Log extends ICombatLog>(
       // record. `IGameUnit.piloting` is the unmodified skill value.
       currentSession = appendEvent(
         currentSession,
-        createPSRTriggeredEvent(
-          currentSession.id,
+        createPSRTriggeredEvent({
+          gameId: currentSession.id,
           sequence,
           turn,
           phase,
           unitId,
-          damagePSR.reason,
-          damagePSR.additionalModifier,
-          damagePSR.triggerSource,
-          unit?.piloting ?? unitState.piloting,
-          damagePSR.reasonCode,
-        ),
+          reason: damagePSR.reason,
+          additionalModifier: damagePSR.additionalModifier,
+          triggerSource: damagePSR.triggerSource,
+          basePilotingSkill: unit?.piloting ?? unitState.piloting,
+          reasonCode: damagePSR.reasonCode,
+        }),
       );
     }
   }
@@ -160,18 +160,18 @@ export function attemptStandUp(
   const triggeredSeq = currentSession.events.length;
   currentSession = appendEvent(
     currentSession,
-    createPSRTriggeredEvent(
-      currentSession.id,
-      triggeredSeq,
+    createPSRTriggeredEvent({
+      gameId: currentSession.id,
+      sequence: triggeredSeq,
       turn,
       phase,
       unitId,
-      psr.reason,
-      psr.additionalModifier,
-      psr.triggerSource,
-      unit.piloting,
-      psr.reasonCode,
-    ),
+      reason: psr.reason,
+      additionalModifier: psr.additionalModifier,
+      triggerSource: psr.triggerSource,
+      basePilotingSkill: unit.piloting,
+      reasonCode: psr.reasonCode,
+    }),
   );
 
   // 2. Roll the PSR with the same modifier projection the map exposes.

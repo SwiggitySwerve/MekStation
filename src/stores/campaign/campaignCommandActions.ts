@@ -536,12 +536,6 @@ export function declineContractOffer(contractId: string): ICommandActionResult {
     }
     const market = campaign.contractMarket;
     const offers = market?.offers ?? [];
-    const offer = offers.find((o) => o.id === contractId);
-    if (!offer) {
-      result = { applied: false, reason: 'Contract offer not found' };
-      return null;
-    }
-
     const declined = market?.declinedOfferIds ?? [];
 
     result = { applied: true };

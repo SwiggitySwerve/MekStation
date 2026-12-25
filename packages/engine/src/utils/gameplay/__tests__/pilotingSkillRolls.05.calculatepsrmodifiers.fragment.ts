@@ -13,33 +13,33 @@ import {
 describe('Piloting Skill Rolls', () => {
   describe('calculatePSRModifiers', () => {
     it('should apply Frogman only to depth-2+ entering-water PSRs for Meks', () => {
-      const depthTwoMods = calculatePSRModifiers(
-        createEnteringWaterPSR('unit-1', undefined, { waterDepth: 2 }),
-        DEFAULT_COMP_DAMAGE,
-        0,
-        [],
-        ['terrain-master-frogman'],
-        false,
-        'BattleMech',
-      );
-      const shallowWaterMods = calculatePSRModifiers(
-        createEnteringWaterPSR('unit-1', undefined, { waterDepth: 1 }),
-        DEFAULT_COMP_DAMAGE,
-        0,
-        [],
-        ['tm_frogman'],
-        false,
-        'BattleMech',
-      );
-      const vehicleMods = calculatePSRModifiers(
-        createEnteringWaterPSR('unit-1', undefined, { waterDepth: 2 }),
-        DEFAULT_COMP_DAMAGE,
-        0,
-        [],
-        ['tm_frogman'],
-        false,
-        'Vehicle',
-      );
+      const depthTwoMods = calculatePSRModifiers({
+        psr: createEnteringWaterPSR('unit-1', undefined, { waterDepth: 2 }),
+        componentDamage: DEFAULT_COMP_DAMAGE,
+        pilotWounds: 0,
+        unitQuirks: [],
+        pilotAbilities: ['terrain-master-frogman'],
+        isQuadMek: false,
+        unitType: 'BattleMech',
+      });
+      const shallowWaterMods = calculatePSRModifiers({
+        psr: createEnteringWaterPSR('unit-1', undefined, { waterDepth: 1 }),
+        componentDamage: DEFAULT_COMP_DAMAGE,
+        pilotWounds: 0,
+        unitQuirks: [],
+        pilotAbilities: ['tm_frogman'],
+        isQuadMek: false,
+        unitType: 'BattleMech',
+      });
+      const vehicleMods = calculatePSRModifiers({
+        psr: createEnteringWaterPSR('unit-1', undefined, { waterDepth: 2 }),
+        componentDamage: DEFAULT_COMP_DAMAGE,
+        pilotWounds: 0,
+        unitQuirks: [],
+        pilotAbilities: ['tm_frogman'],
+        isQuadMek: false,
+        unitType: 'Vehicle',
+      });
 
       expect(depthTwoMods).toEqual([
         {
@@ -60,20 +60,20 @@ describe('Piloting Skill Rolls', () => {
     });
 
     it('should apply Mountaineer only to entering-rubble PSRs', () => {
-      const rubbleMods = calculatePSRModifiers(
-        createRubblePSR('unit-1'),
-        DEFAULT_COMP_DAMAGE,
-        0,
-        [],
-        ['terrain-master-mountaineer'],
-      );
-      const damageMods = calculatePSRModifiers(
-        createPlainPSR('unit-1'),
-        DEFAULT_COMP_DAMAGE,
-        0,
-        [],
-        ['tm_mountaineer'],
-      );
+      const rubbleMods = calculatePSRModifiers({
+        psr: createRubblePSR('unit-1'),
+        componentDamage: DEFAULT_COMP_DAMAGE,
+        pilotWounds: 0,
+        unitQuirks: [],
+        pilotAbilities: ['terrain-master-mountaineer'],
+      });
+      const damageMods = calculatePSRModifiers({
+        psr: createPlainPSR('unit-1'),
+        componentDamage: DEFAULT_COMP_DAMAGE,
+        pilotWounds: 0,
+        unitQuirks: [],
+        pilotAbilities: ['tm_mountaineer'],
+      });
 
       expect(rubbleMods).toEqual([
         {
@@ -86,20 +86,20 @@ describe('Piloting Skill Rolls', () => {
     });
 
     it('should apply Swamp Beast only to swamp bog-down PSRs', () => {
-      const swampMods = calculatePSRModifiers(
-        createSwampBogDownPSR('unit-1'),
-        DEFAULT_COMP_DAMAGE,
-        0,
-        [],
-        ['terrain-master-swamp-beast'],
-      );
-      const damageMods = calculatePSRModifiers(
-        createPlainPSR('unit-1'),
-        DEFAULT_COMP_DAMAGE,
-        0,
-        [],
-        ['tm_swamp_beast'],
-      );
+      const swampMods = calculatePSRModifiers({
+        psr: createSwampBogDownPSR('unit-1'),
+        componentDamage: DEFAULT_COMP_DAMAGE,
+        pilotWounds: 0,
+        unitQuirks: [],
+        pilotAbilities: ['terrain-master-swamp-beast'],
+      });
+      const damageMods = calculatePSRModifiers({
+        psr: createPlainPSR('unit-1'),
+        componentDamage: DEFAULT_COMP_DAMAGE,
+        pilotWounds: 0,
+        unitQuirks: [],
+        pilotAbilities: ['tm_swamp_beast'],
+      });
 
       expect(swampMods).toEqual([
         {

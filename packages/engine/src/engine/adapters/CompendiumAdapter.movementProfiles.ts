@@ -10,16 +10,17 @@ import type {
 } from '@/types/gameplay/HexGridInterfaces';
 
 import {
+  isMekUnitType,
+  isTripodMekUnitType,
+} from '@/utils/unit/mekUnitTypeTokens';
+
+import {
   booleanField,
   normalizedKey,
   recordField,
   stringField,
 } from './CompendiumAdapter.fields';
-import {
-  isMekUnitType,
-  isTripodMekUnitType,
-  mekChassisIdentityFromUnitData,
-} from './CompendiumAdapter.unitIdentity';
+import { mekChassisIdentityFromUnitData } from './CompendiumAdapter.unitIdentity';
 
 const NO_MOVEMENT_HEAT_UNIT_TYPES = new Set([
   'infantry',
