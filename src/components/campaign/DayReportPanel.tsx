@@ -15,10 +15,15 @@ import {
   DailyCostBreakdown,
   TurnoverDepartureEvent,
 } from '@/lib/campaign/dayReportTypes';
+import {
+  displayTransactionType,
+  TransactionType,
+} from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
 
 import { campaignLogLine } from './campaignLogLine';
 import { CampaignLogWords, useReadableMessage } from './CampaignLogRow';
+import { TRANSACTION_KINDS } from './transactionKinds';
 import { TurnoverReportPanel } from './TurnoverReportPanel';
 
 interface DayReportPanelProps {
@@ -30,6 +35,7 @@ function aggregateCosts(reports: DayReport[]): DailyCostBreakdown {
   let salariesTotal = 0;
   let maintenanceTotal = 0;
   let loanRepaymentTotal = 0;
+  const bills = new Map<TransactionType, Money>();
   let maxPersonnel = 0;
   let maxUnits = 0;
 
@@ -37,15 +43,22 @@ function aggregateCosts(reports: DayReport[]): DailyCostBreakdown {
     salariesTotal += report.costs.salaries.amount;
     maintenanceTotal += report.costs.maintenance.amount;
     loanRepaymentTotal += report.costs.loanRepayment.amount;
+    for (const { type, amount } of report.costs.otherBills ?? [])
+      bills.set(type, (bills.get(type) ?? Money.ZERO).add(amount));
     maxPersonnel = Math.max(maxPersonnel, report.costs.personnelCount);
     maxUnits = Math.max(maxUnits, report.costs.unitCount);
   }
 
+  const otherBills = Array.from(bills, ([type, amount]) => ({ type, amount }));
   return {
+    otherBills,
     salaries: new Money(salariesTotal),
     maintenance: new Money(maintenanceTotal),
     loanRepayment: new Money(loanRepaymentTotal),
-    total: new Money(salariesTotal + maintenanceTotal + loanRepaymentTotal),
+    total: otherBills.reduce(
+      (sum, { amount }) => sum.add(amount),
+      new Money(salariesTotal + maintenanceTotal + loanRepaymentTotal),
+    ),
     personnelCount: maxPersonnel,
     unitCount: maxUnits,
   };
@@ -119,6 +132,24 @@ interface DayReportDayBodyProps {
   balance: Money;
 }
 
+/** Each bill that was paid, with the word its icon stands for. */
+function billsOf(costs: DailyCostBreakdown): readonly {
+  readonly type: TransactionType;
+  readonly word?: string;
+  readonly amount: Money;
+}[] {
+  return [
+    {
+      type: TransactionType.Salary,
+      word: 'Salaries',
+      amount: costs.salaries,
+    },
+    { type: TransactionType.Maintenance, amount: costs.maintenance },
+    { type: TransactionType.LoanPayment, amount: costs.loanRepayment },
+    ...(costs.otherBills ?? []),
+  ].filter(({ amount }) => !amount.isZero());
+}
+
 function DayReportDayBody({
   costs,
   healedPersonnel,
@@ -154,14 +185,15 @@ function DayReportDayBody({
           word="Costs"
           text={
             <span className="inline-flex flex-wrap gap-x-3">
-              <span>
-                <KindSign kind="salary" word="Salaries:" />{' '}
-                <LogMoney text={costs.salaries.format()} />
-              </span>
-              <span>
-                <KindSign kind="maintenance" word="Maintenance:" />{' '}
-                <LogMoney text={costs.maintenance.format()} />
-              </span>
+              {billsOf(costs).map(({ type, word, amount }) => (
+                <span key={type}>
+                  <KindSign
+                    kind={TRANSACTION_KINDS[type]}
+                    word={`${word ?? displayTransactionType(type)}:`}
+                  />{' '}
+                  <LogMoney text={amount.format()} />
+                </span>
+              ))}
             </span>
           }
           result={

@@ -307,9 +307,10 @@ function buildCampaignOperationsSummary(
       title: 'Battle Outcome Waiting',
       ...(canUseGmControls
         ? {
-            detail: `${pendingBattleCount} result${
-              pendingBattleCount === 1 ? '' : 's'
-            } need campaign application before the next clean day advance.`,
+            detail:
+              pendingBattleCount === 1
+                ? '1 battle result is applied when the day advances.'
+                : `${pendingBattleCount} battle results are applied when the day advances.`,
             href: `${campaignHref}/gm-ledger`,
             ctaLabel: 'Open GM Ledger',
           }
