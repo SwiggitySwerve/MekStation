@@ -2912,6 +2912,7 @@
   "packages/server/src/services/forces/__tests__/ForceRepository.test.ts",
   "packages/server/src/services/forces/__tests__/ForceService.pilotAssignmentLookup.test.ts",
   "packages/server/src/services/forces/__tests__/ForceService.test.ts",
+  "packages/server/src/services/forces/__tests__/forceDeletionEncounter.test.ts",
   "packages/server/src/services/forces/__tests__/nonMechReferences.integration.test.ts",
   "packages/server/src/services/forces/__tests__/nonMechRunner.integration.test.ts",
   "packages/server/src/services/matchLog/__tests__/MatchLogService.initialization.test.ts",
