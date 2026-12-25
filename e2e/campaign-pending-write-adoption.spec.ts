@@ -43,7 +43,6 @@
 
 import {
   expect,
-  test as base,
   type APIRequestContext,
   type Browser,
   type BrowserContext,
@@ -66,7 +65,7 @@ import {
   waitForCleanCampaign,
   type SweepWindow,
 } from './helpers/campaignUnload';
-import { startLoopbackRelay } from './helpers/loopbackRelay';
+import { test, type Link } from './helpers/relayedTest';
 import {
   captureCampaignPuts,
   compareCampaignPutRecord,
@@ -76,31 +75,6 @@ import {
   type CampaignRecord,
 } from './helpers/unloadFlushEvidence';
 import { WARM_PROBE_PATH } from './helpers/unloadObservation';
-
-type Link = Awaited<ReturnType<typeof startLoopbackRelay>>;
-
-/** Pages use the relay; `request` talks to the server itself, cut or not. */
-const test = base.extend<{ link: Link }>({
-  link: async ({}, provide, info) => {
-    const link = await startLoopbackRelay(info.project.use.baseURL ?? '');
-    try {
-      await provide(link);
-    } finally {
-      await link.close();
-    }
-  },
-  baseURL: async ({ link }, provide) => provide(link.origin),
-  request: async ({ playwright }, provide, info) => {
-    const api = await playwright.request.newContext({
-      baseURL: info.project.use.baseURL,
-    });
-    try {
-      await provide(api);
-    } finally {
-      await api.dispose();
-    }
-  },
-});
 
 /**
  * Discard the document with its connection cut, so its unload write is lost.

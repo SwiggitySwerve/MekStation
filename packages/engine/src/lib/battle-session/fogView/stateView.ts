@@ -30,6 +30,7 @@ type StateKey = keyof IGameState;
  */
 const STATE_KEYS = {
   directResolution: 'open',
+  wholeTorsoLoss: 'open',
   sequencedTurns: 'open',
   sideOrder: 'open',
   rangedRules: 'open',
@@ -94,6 +95,7 @@ const OPENING_KEYS = {
   replayFidelityVersion: 'open',
   turnSequence: 'open',
   searchlights: 'open',
+  wholeTorsoLoss: 'open',
   directResolution: 'open',
   hexTerrain: 'open',
   objectives: 'open',

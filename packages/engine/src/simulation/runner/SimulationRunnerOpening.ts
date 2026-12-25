@@ -20,6 +20,7 @@ import {
   searchlightOpening,
   withSearchlights,
 } from '@/utils/gameplay/searchlights';
+import { seedTorsoLoss, TORSO_LOSS_OPENING } from '@/utils/gameplay/torsoLoss';
 import { seedTurnLimitByDamage } from '@/utils/gameplay/turnLimitOutcome';
 
 import type { ISimulationConfig } from '../core/types';
@@ -50,6 +51,7 @@ export function createRunnerOpening({
     config: simulationBattleConfig(config, producerSeed),
     units,
     ...searchlightOpening(config),
+    ...TORSO_LOSS_OPENING,
     replayFidelityVersion: RECORDED_BATTLE_RELEASE.writer,
     // This log has no PhaseChanged or lock events; the fold must be told.
     directResolution: true,
@@ -69,6 +71,7 @@ export function createRunnerOpening({
   // Play on the verified recorded values, as the GameCreated fold does.
   const state = {
     ...initialState,
+    ...seedTorsoLoss(opening),
     units: withBattleCoreLegDamage(
       withBattleConditions(
         withSearchlights(initialState.units, opening),
