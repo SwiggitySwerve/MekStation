@@ -211,7 +211,7 @@ describe('GM damage, initiative, rescue and objective corrections', () => {
     });
     expect(value.status).toBe('ready');
     expect(value.publicEffect?.summary).toBe(
-      'GM correction of damage for Unit A.',
+      'Unit A · Left Arm: armor 4, structure 5',
     );
     expect(approve(value)).toMatchObject({
       family: 'damage',
@@ -271,7 +271,7 @@ describe('GM damage, initiative, rescue and objective corrections', () => {
     const value = preview('gm.set-heat-ammo', rounds(1));
     expect(value.status).toBe('ready');
     expect(value.publicEffect?.summary).toBe(
-      'GM correction of ammunition for Unit A: AC/20 Ammo, Left Torso, 1 round.',
+      'Unit A · Ammo: AC/20, Left Torso: 1 round',
     );
     expect(approve(value)).toMatchObject({
       family: 'ammo',
@@ -340,7 +340,9 @@ describe('GM damage, initiative, rescue and objective corrections', () => {
     const { engine, preview, approve } = mount();
     const value = preview('gm.set-lifecycle');
     expect(value.status).toBe('ready');
-    expect(value.publicEffect?.summary).toBe('GM marked Unit A as rescued.');
+    expect(value.publicEffect?.summary).toBe(
+      'Unit A · Rescued from the battlefield',
+    );
     expect(approve(value)).toMatchObject({ family: 'rescue', unitId: 'a' });
     engine.advancePhase();
     expect(engine.getState().units.a).toMatchObject({
@@ -362,7 +364,7 @@ describe('GM damage, initiative, rescue and objective corrections', () => {
     });
     expect(value.status).toBe('ready');
     expect(value.publicEffect?.summary).toBe(
-      'GM correction of an objective marker.',
+      'Objective: Opponent holds it, 2 turns held',
     );
     expect(approve(value)).toMatchObject({
       family: 'objective',
@@ -428,9 +430,7 @@ describe('GM damage, initiative, rescue and objective corrections', () => {
       changes: [{ location: 'left_arm', armor: 10, structure: 8 }],
     });
     expect(value.status).toBe('ready');
-    expect(value.publicEffect?.summary).toBe(
-      'GM correction of an attack on Unit A.',
-    );
+    expect(value.publicEffect?.summary).toBe('Unit A · Attack by Unit B: Miss');
     expect(approve(value)).toMatchObject({ family: 'attack', hit: false });
     engine.advancePhase();
     expect(engine.getState().units.a.armor).toEqual(ARMOR);

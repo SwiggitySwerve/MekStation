@@ -34,10 +34,9 @@ function makePreview(overrides: Partial<GmPreview> = {}): GmPreview {
       reason: 'Secret GM correction reason.',
       defaultOutcome: 'The original hit would stand.',
       hiddenNotes: 'Hidden ambush branch.',
-      manualTakeoverNotes: 'Use manual takeover if armor mapping changed.',
     },
     publicEffect: {
-      summary: 'Atlas damage corrected by the GM.',
+      summary: 'Atlas · Heat: 9 · Left Arm: armor 4, structure 5',
       changedStateRefs: ['unit:atlas-1:damage'],
     },
     projectedEvents: [],
@@ -57,7 +56,7 @@ function makePlayerLogRecord(
     actorId: 'gm-1',
     targetRefs: ['unit:atlas-1'],
     publicEffect: {
-      summary: 'Atlas damage corrected by the GM.',
+      summary: 'Atlas · Heat: 9 · Left Arm: armor 4, structure 5',
       changedStateRefs: ['unit:atlas-1:damage'],
     },
     createdAt: '2026-06-20T07:00:00.000Z',
@@ -380,19 +379,15 @@ describe('TacticalActionDock GM intervention surface', () => {
     expect(cancel).toHaveBeenCalledTimes(1);
   });
 
-  it.each(['cancel', 'approve', 'manual takeover'] as const)(
+  it.each(['cancel', 'approve'] as const)(
     'releases ownership after %s without cancelling again on unmount',
     (action) => {
-      const value = makePreview({
-        status:
-          action === 'manual takeover' ? 'requires-manual-takeover' : 'ready',
-      });
+      const value = makePreview();
       const cancel = jest.fn();
       const approve = jest.fn(() => ({
         status: 'approved' as const,
         appended: true,
       }));
-      const manualTakeover = jest.fn();
       const { unmount } = render(
         <TacticalActionDock
           ctx={makeCtx()}
@@ -402,17 +397,12 @@ describe('TacticalActionDock GM intervention surface', () => {
             preview: () => value,
             cancel,
             approve,
-            manualTakeover,
           }}
         />,
       );
       fireEvent.click(screen.getByTestId('command-btn-gm.advance-phase'));
       const name =
-        action === 'cancel'
-          ? 'Cancel GM intervention preview'
-          : action === 'approve'
-            ? 'Approve'
-            : 'Manual Takeover';
+        action === 'cancel' ? 'Cancel Advance Phase (GM)' : 'Approve';
       fireEvent.click(screen.getByRole('button', { name }));
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       unmount();
@@ -455,7 +445,12 @@ describe('TacticalActionDock GM intervention surface', () => {
     expect(dialog).not.toHaveTextContent(/\bready\b/);
     expect(
       within(dialog).getByTestId('gm-intervention-public-effect'),
-    ).toHaveTextContent('Atlas damage corrected by the GM.');
+    ).toHaveTextContent('Atlas · Heat 9 · Left Arm: armor 4, structure 5');
+    // The battle log's icon stands for the word it knows.
+    expect(within(dialog).getByText('Heat')).toHaveClass('sr-only');
+    expect(
+      within(dialog).queryByRole('button', { name: /takeover/i }),
+    ).not.toBeInTheDocument();
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Approve' }));
     expect(approve).toHaveBeenCalledWith(
@@ -473,7 +468,7 @@ describe('TacticalActionDock GM intervention surface', () => {
       privateMetadata: undefined,
       publicEffect: undefined,
       conflicts: [],
-      reason: 'Only the owning GM can request GM intervention previews.',
+      reason: 'Only the game master can do this.',
     });
 
     render(
@@ -493,61 +488,11 @@ describe('TacticalActionDock GM intervention surface', () => {
     expect(dialog).toHaveAttribute('data-gm-preview-status', 'rejected');
     expect(
       within(dialog).getByTestId('gm-intervention-refusal'),
-    ).toHaveTextContent(
-      'Why It CannotOnly the owning GM can request GM intervention previews.',
-    );
+    ).toHaveTextContent('Why It CannotOnly the game master can do this.');
     expect(dialog).not.toHaveTextContent(/rejected|Unavailable|Conflicts/);
     expect(
       within(dialog).getByRole('button', { name: 'Approve' }),
     ).toBeDisabled();
-  });
-
-  it('shows manual takeover state and routes the manual takeover control', () => {
-    const manualTakeover = jest.fn();
-    const manualPreview = makePreview({
-      status: 'requires-manual-takeover',
-      conflicts: [
-        {
-          code: 'reload-conflict',
-          message: 'Armor mapping changed and needs GM resolution.',
-          affectedRefs: ['unit:atlas-1:armor'],
-          requiresManualTakeover: true,
-        },
-      ],
-    });
-
-    render(
-      <TacticalActionDock
-        ctx={makeCtx()}
-        shellMode="gm"
-        onAction={jest.fn()}
-        gmIntervention={{
-          preview: jest.fn(() => manualPreview),
-          manualTakeover,
-        }}
-      />,
-    );
-
-    fireEvent.click(screen.getByTestId('command-btn-gm.advance-phase'));
-
-    const dialog = screen.getByRole('dialog', {
-      name: 'Advance Phase (GM)',
-    });
-    expect(dialog).toHaveAttribute(
-      'data-gm-preview-status',
-      'requires-manual-takeover',
-    );
-    expect(dialog).toHaveTextContent(
-      'Armor mapping changed and needs GM resolution.',
-    );
-    expect(
-      within(dialog).getByRole('button', { name: 'Approve' }),
-    ).toBeDisabled();
-
-    fireEvent.click(
-      within(dialog).getByRole('button', { name: 'Manual Takeover' }),
-    );
-    expect(manualTakeover).toHaveBeenCalledWith(manualPreview);
   });
 
   it('renders player-facing log entries without GM-private fields', () => {
@@ -564,7 +509,10 @@ describe('TacticalActionDock GM intervention surface', () => {
     );
 
     const log = screen.getByTestId('gm-intervention-player-log');
-    expect(log).toHaveTextContent('Atlas damage corrected by the GM.');
+    expect(log).toHaveAccessibleName('Corrections the Players See');
+    expect(log).toHaveTextContent('Heat 9');
+    expect(within(log).getByText('Heat')).toHaveClass('sr-only');
+    expect(within(log).getByText('Game master')).toHaveClass('sr-only');
     expect(log).not.toHaveTextContent('unit:atlas-1');
     expect(log).not.toHaveTextContent('Hidden ambush branch.');
     expect(log).not.toHaveTextContent('Secret GM correction reason.');

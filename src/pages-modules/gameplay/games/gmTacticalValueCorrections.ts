@@ -1,13 +1,19 @@
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { GmTacticalCommandId } from '@/lib/interventions';
-import type { IGameSession, ITacticalCommandContext } from '@/types/gameplay';
+import type {
+  IGameSession,
+  IGmCorrectionAppliedPayload,
+  ITacticalCommandContext,
+} from '@/types/gameplay';
 import type { GmCombatInterventionCorrection } from '@/types/interventions';
 
+import { gmCorrectionText } from '@/components/gameplay/EventLogDisplay.conditionText';
 import {
   NO_ATTACK,
   uncorrectedAttack,
 } from '@/components/gameplay/TacticalActionDock/gmAttackChoices';
 import { toGmCorrectionPayload } from '@/lib/interventions';
+import { battleSides } from '@/utils/gameplay/battleSides';
 import { correctableAttacks } from '@/utils/gameplay/gmAttackCorrection';
 import {
   correctableAmmoBins,
@@ -112,6 +118,17 @@ export function currentValueCorrection(
     default:
       return undefined;
   }
+}
+
+/** What an approval does, in the words of its row in the battle log. */
+export function correctionSummary(
+  { units, currentState }: IGameSession,
+  payload: IGmCorrectionAppliedPayload,
+): string {
+  const name = (id: string): string =>
+    units.find((unit) => unit.id === id)?.name ?? 'A unit';
+  const text = gmCorrectionText(payload, name, battleSides(currentState.units));
+  return 'unitId' in payload ? `${name(payload.unitId)} · ${text}` : text;
 }
 
 /** Why the live battle cannot record this value, or undefined. */

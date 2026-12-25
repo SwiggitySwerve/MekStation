@@ -464,7 +464,7 @@ test('E2E-77 seated non-host rewind commit is refused and leak-safe @conflict-pa
     expect(answer).toEqual({
       kind: 'refused',
       reason: 'gm-role-required',
-      detail: 'Only the owning GM can request GM intervention previews.',
+      detail: 'Only the game master can do this.',
     });
     console.log('[conflict-pack] captured=authorization-gm-role-required');
   } finally {

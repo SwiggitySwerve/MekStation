@@ -31,6 +31,7 @@ import { logger } from '@/utils/logger';
 
 import {
   correctionEventRefusal,
+  correctionSummary,
   currentValueCorrection,
   NOT_IN_PLAY,
   type IPreviewedCommand,
@@ -85,8 +86,10 @@ export function useGmTacticalInterventionSurface({
       const correction =
         request.correction ??
         currentValueCorrection(session, request.commandId, request.ctx);
+      const payload = correction && toGmCorrectionPayload(correction);
       const previewResult = createGmTacticalCommandPreview({
         combatCorrection: correction,
+        publicSummary: payload && correctionSummary(session, payload),
         ledger: ledgers.interventionLedger,
         session,
         state: session.currentState as IGmCombatInterventionState,
@@ -222,27 +225,14 @@ export function useGmTacticalInterventionSurface({
     ],
   );
 
-  const manualTakeover = useCallback(
-    (previewResult: IGmCascadePreview<IGmPrivateMetadata, IGmPublicEffect>) => {
-      logger.warn('[gm-intervention:manual-takeover-requested]', {
-        service: 'gm-intervention',
-        event: 'manual-takeover-requested',
-        interventionId: previewResult.interventionId,
-        conflicts: previewResult.conflicts.map((conflict) => conflict.code),
-      });
-    },
-    [],
-  );
-
   return useMemo(() => {
     if (!enabled || !session) return undefined;
     return {
       preview,
       approve,
-      manualTakeover,
       playerLog,
     };
-  }, [approve, enabled, manualTakeover, playerLog, preview, session]);
+  }, [approve, enabled, playerLog, preview, session]);
 }
 
 function createTacticalGmLedgers(_sessionLedgerKey: string): TacticalGmLedgers {

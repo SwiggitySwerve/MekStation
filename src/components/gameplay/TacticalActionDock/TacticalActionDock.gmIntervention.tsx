@@ -14,8 +14,11 @@ import type {
 } from '@/types/interventions';
 
 import { Button } from '@/components/ui/Button';
+import { LogSign } from '@/components/ui/Log';
+import { KindSign } from '@/components/ui/LogKind';
 import { Notice } from '@/components/ui/Notice';
 
+import { BattleLogWords, openingSign } from '../battleLog/BattleLogWords';
 import { useFormInView } from './useFormInView';
 
 export interface IGmTacticalCommandPreviewRequest {
@@ -42,9 +45,6 @@ export interface IGmTacticalInterventionSurface {
   readonly cancel?: (
     preview: IGmCascadePreview<IGmPrivateMetadata, IGmPublicEffect>,
   ) => void;
-  readonly manualTakeover?: (
-    preview: IGmCascadePreview<IGmPrivateMetadata, IGmPublicEffect>,
-  ) => void;
   readonly playerLog?: readonly IPlayerVisibleInterventionRecord<IGmPublicEffect>[];
 }
 
@@ -61,14 +61,12 @@ interface GmInterventionConfirmationPanelProps {
   readonly children?: React.ReactNode;
   readonly onApprove?: () => void;
   readonly onCancel: () => void;
-  readonly onManualTakeover?: () => void;
 }
 
 export function GmInterventionConfirmationPanel({
   previewState,
   onApprove,
   onCancel,
-  onManualTakeover,
   children,
 }: GmInterventionConfirmationPanelProps): React.ReactElement {
   const { commandLabel, preview } = previewState;
@@ -79,12 +77,8 @@ export function GmInterventionConfirmationPanel({
   const conflicts = preview.conflicts.filter(
     ({ message }) => message !== preview.reason,
   );
-  const manualTakeoverRequired =
-    preview.status === 'requires-manual-takeover' ||
-    preview.conflicts.some((conflict) => conflict.requiresManualTakeover);
   const ready = preview.status === 'ready';
   const approveDisabled = !ready || !onApprove;
-  const manualTakeoverDisabled = !manualTakeoverRequired || !onManualTakeover;
   const approvalIssueId = previewState.approvalIssue
     ? `${detailId}-approval-issue`
     : undefined;
@@ -112,7 +106,7 @@ export function GmInterventionConfirmationPanel({
           type="button"
           onClick={onCancel}
           data-testid="gm-intervention-cancel"
-          aria-label="Cancel GM intervention preview"
+          aria-label={`Cancel ${commandLabel}`}
         >
           Cancel
         </Button>
@@ -126,7 +120,11 @@ export function GmInterventionConfirmationPanel({
               What It Will Do
             </h4>
             <p id={detailId} className="text-text-theme-primary">
-              {preview.publicEffect?.summary ?? 'Players see no change.'}
+              {preview.publicEffect ? (
+                <CorrectionWords summary={preview.publicEffect.summary} />
+              ) : (
+                'Players see no change.'
+              )}
             </p>
           </section>
         ) : (
@@ -137,10 +135,7 @@ export function GmInterventionConfirmationPanel({
               className="!px-2 !py-1 !text-xs"
               data-testid="gm-intervention-refusal"
             >
-              {preview.reason ??
-                (manualTakeoverRequired
-                  ? 'This needs manual takeover.'
-                  : 'This cannot be approved.')}
+              {preview.reason ?? 'This cannot be approved.'}
             </Notice>
           </div>
         )}
@@ -156,9 +151,6 @@ export function GmInterventionConfirmationPanel({
               {conflicts.map((conflict) => (
                 <li key={`${conflict.code}:${conflict.message}`}>
                   {conflict.message}
-                  {conflict.requiresManualTakeover
-                    ? ' Manual takeover required.'
-                    : ''}
                 </li>
               ))}
             </ul>
@@ -188,16 +180,39 @@ export function GmInterventionConfirmationPanel({
         >
           Approve
         </Button>
-        <Button
-          type="button"
-          onClick={onManualTakeover}
-          disabled={manualTakeoverDisabled}
-          data-testid="gm-intervention-manual-takeover"
-        >
-          Manual Takeover
-        </Button>
       </div>
     </section>
+  );
+}
+
+/** A correction in the words and icons of its row in the battle log. */
+function CorrectionWords({
+  summary,
+}: {
+  readonly summary: string;
+}): React.ReactElement {
+  return (
+    <>
+      {summary.split(' · ').map((part, index) => {
+        const sign = openingSign(part);
+        return (
+          <React.Fragment key={index}>
+            {index > 0 && ' · '}
+            {sign && (
+              <>
+                <LogSign
+                  icon={sign.icon}
+                  className={sign.className}
+                  word={sign.word}
+                  title={sign.word}
+                />{' '}
+              </>
+            )}
+            <BattleLogWords text={sign ? sign.rest : part} />
+          </React.Fragment>
+        );
+      })}
+    </>
   );
 }
 
@@ -210,13 +225,14 @@ export function GmInterventionPlayerLog({
 
   return (
     <section
-      aria-label="Player-visible GM intervention log"
+      aria-label="Corrections the Players See"
       className="text-text-theme-secondary max-w-sm text-xs"
       data-testid="gm-intervention-player-log"
     >
       {records.map((record) => (
         <article key={record.id} data-gm-log-record-id={record.id}>
-          <span>{record.publicEffect.summary}</span>
+          <KindSign kind="gameMaster" />{' '}
+          <CorrectionWords summary={record.publicEffect.summary} />
         </article>
       ))}
     </section>
@@ -235,7 +251,6 @@ function PrivateDetail({
   const rows = [
     ['Default Outcome', privateMetadata?.defaultOutcome],
     ['Hidden Notes', privateMetadata?.hiddenNotes],
-    ['Manual Takeover', privateMetadata?.manualTakeoverNotes],
   ].filter((row) => row[1]);
   if (rows.length === 0) return null;
 
