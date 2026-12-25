@@ -22,6 +22,16 @@ const LAM_CONVERSION_MODE_BY_STRING = {
   wheeled: 'vehicle',
 } as const;
 
+/** Battle armor whose magnetic claws hold on harder. */
+export function hasMagneticClaws(
+  unit: Pick<IUnitGameState, 'combatState'> | undefined,
+): boolean {
+  return (
+    unit?.combatState?.kind === 'squad' &&
+    unit.combatState.state.hasMagneticClaws === true
+  );
+}
+
 export function isVehicleCrewStunned(
   unit: Pick<IUnitGameState, 'combatState'> | undefined,
 ): boolean {

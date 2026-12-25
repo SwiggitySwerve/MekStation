@@ -164,6 +164,8 @@ export const DISMOUNTED_BY: Record<ISwarmDismountedPayload['cause'], string> = {
   let_go: 'let go',
   host_jumped: 'thrown off by the jump',
   host_fell: 'thrown off by the fall',
+  host_in_fire: 'driven off by the fire',
+  host_in_deep_water: 'drowned in deep water',
 };
 
 const COMMAND_CHANGED_BY: Record<IUnitControlChangedPayload['reason'], string> =

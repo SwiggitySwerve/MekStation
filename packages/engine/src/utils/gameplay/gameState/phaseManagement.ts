@@ -16,7 +16,7 @@ import { resetPerTurnUnitFields } from '@/utils/gameplay/perTurnUnitFields';
 import { afterMovementRadicalHeatSinks } from '@/utils/gameplay/radicalHeatSinks';
 import { advanceVehicleCrewStun } from '@/utils/gameplay/vehicleCrewStun';
 
-import { advanceDemolition } from '../demolitionState';
+import { advanceDemolition, chargesAfterFire } from '../demolitionState';
 
 export function applyPhaseChanged(
   state: IGameState,
@@ -63,6 +63,7 @@ export function applyPhaseChanged(
 
   return {
     ...phaseState,
+    ...chargesAfterFire(phaseState, units),
     phase: payload.toPhase,
     activationIndex: 0,
     units,

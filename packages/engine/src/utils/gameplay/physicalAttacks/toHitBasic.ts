@@ -15,11 +15,15 @@ import {
   LOWER_ARM_PUNCH_MODIFIER,
   LOWER_LEG_KICK_MODIFIER,
   PUSH_TO_HIT_BONUS,
+  SHOULDER_PUSH_MODIFIER,
   UPPER_ARM_PUNCH_MODIFIER,
   UPPER_LEG_KICK_MODIFIER,
 } from './constants';
 import { kickActuatorDestroyed } from './kickLeg';
-import { selectedArmActuatorDown } from './restrictionLimbValidationHelpers';
+import {
+  armActuatorDown,
+  selectedArmActuatorDown,
+} from './restrictionLimbValidationHelpers';
 import {
   canCharge,
   canDFA,
@@ -294,6 +298,16 @@ export function calculatePushToHit(
   const baseToHit = input.pilotingSkill - PUSH_TO_HIT_BONUS;
   const modifiers: IPhysicalModifier[] = [];
 
+  // PushAttackAction.java:313-318.
+  for (const arm of ['left', 'right'] as const) {
+    if (armActuatorDown(input, arm, ActuatorType.SHOULDER)) {
+      modifiers.push({
+        name: `${arm === 'left' ? 'Left' : 'Right'} shoulder destroyed`,
+        value: SHOULDER_PUSH_MODIFIER,
+        source: 'actuator',
+      });
+    }
+  }
   appendCommonModifiers(modifiers, input);
   appendPilotAdvantageModifiers(modifiers, input);
   appendDarknessPhysicalModifiers(modifiers, input);

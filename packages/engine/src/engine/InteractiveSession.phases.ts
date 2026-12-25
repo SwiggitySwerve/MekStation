@@ -25,7 +25,7 @@ import {
   LockState,
   type IGameSession,
 } from '@/types/gameplay/GameSessionInterfaces';
-import { resolveJumpShakeOff } from '@/utils/gameplay/battlearmor/swarmSession';
+import { resolveSwarmsAfterMovement } from '@/utils/gameplay/battlearmor/swarmAfterMove';
 import { collapseBuildings } from '@/utils/gameplay/buildingCollapse';
 import { resolveDemolition } from '@/utils/gameplay/demolitionCharges';
 import { checkFlawedCooling } from '@/utils/gameplay/flawedCooling';
@@ -171,8 +171,8 @@ export function advanceInteractiveSessionPhase(
   if (phase === GamePhase.Movement) {
     // Lock any units that haven't been locked yet
     if (!sequencedTurns) session = lockStragglers(session, lockMovement);
-    // Swarmed units that jumped try to shake their squads off.
-    session = resolveJumpShakeOff(session, {
+    // Swarmed units that jumped or dropped may be rid of their squads.
+    session = resolveSwarmsAfterMovement(session, {
       d6Roller: context.d6RollerForResolvers() ?? missingDiceRoller,
       grid: context.grid?.(),
     });

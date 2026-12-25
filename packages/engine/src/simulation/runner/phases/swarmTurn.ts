@@ -14,11 +14,9 @@ import {
   type Facing,
   type IMovementDeclaredPayload,
 } from '@/types/gameplay';
+import { resolveSwarmsAfterMovement } from '@/utils/gameplay/battlearmor/swarmAfterMove';
 import { dislodgeFromDownedFlyers } from '@/utils/gameplay/battlearmor/swarmDislodge';
-import {
-  resolveJumpShakeOff,
-  resolveSwarmDamage,
-} from '@/utils/gameplay/battlearmor/swarmSession';
+import { resolveSwarmDamage } from '@/utils/gameplay/battlearmor/swarmSession';
 import {
   appendShakeOffSwarm,
   shakeOffSwarmBlockedReason,
@@ -73,14 +71,14 @@ export function applyRunnerSwarmDamage(
   );
 }
 
-/** Swarmed units that jumped try to shake their squads off. */
-export function applyRunnerJumpShakeOff(
+/** What the turn's moves do to swarming squads. */
+export function applyRunnerSwarmsAfterMovement(
   state: IGameState,
   context: IRunnerFallContext,
   d6Roller: D6Roller,
 ): IGameState {
   return withSwarms(state, context, (log) =>
-    resolveJumpShakeOff(log, { d6Roller, grid: context.grid }),
+    resolveSwarmsAfterMovement(log, { d6Roller, grid: context.grid }),
   );
 }
 

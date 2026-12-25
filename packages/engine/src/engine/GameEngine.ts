@@ -22,7 +22,7 @@ import {
   type IGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { type IHexGrid } from '@/types/gameplay/HexGridInterfaces';
-import { resolveJumpShakeOff } from '@/utils/gameplay/battlearmor/swarmSession';
+import { resolveSwarmsAfterMovement } from '@/utils/gameplay/battlearmor/swarmAfterMove';
 import { collapseBuildings } from '@/utils/gameplay/buildingCollapse';
 import { type D6Roller, diceRollerFromD6 } from '@/utils/gameplay/diceTypes';
 import {
@@ -244,7 +244,7 @@ export class GameEngine {
         gunneryByUnit,
         d6Roller,
       );
-      session = resolveJumpShakeOff(session, { d6Roller, grid });
+      session = resolveSwarmsAfterMovement(session, { d6Roller, grid });
       session = burnUnitsInFire(session, d6Roller, grid);
       if (withdraws) session = runMoraleAndWithdrawalPass(session);
       session = advancePhase(session);
