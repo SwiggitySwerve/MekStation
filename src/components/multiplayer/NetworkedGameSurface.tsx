@@ -329,6 +329,12 @@ function NetworkedBattle({
     receivedSession?.config.fogOfWar === true &&
     !receivedSession.currentState.fogView;
   const runsBattle = seesAll && hostPlayerId === playerId;
+  // A host who holds no side may still correct an open battle. The server asks
+  // again at every correction.
+  const correctsAsWatcher =
+    spectator &&
+    hostPlayerId === playerId &&
+    receivedSession?.config.fogOfWar !== true;
   const mirrorSession = useMemo(
     () =>
       seesAll && receivedSession
@@ -730,31 +736,35 @@ function NetworkedBattle({
       )}
     </>
   );
+  const playsAsHost =
+    authorityProjection.viewerRole === 'host-gm' && !spectator;
   const details = (
     <>
       {!roomHeader && (
         <ModeAvailabilityNotice mode="hosted" compact={compactAvailability} />
       )}
-      {!runsBattle && (
+      {!runsBattle && !correctsAsWatcher && (
         <NetworkedAuthorityStrip projection={authorityProjection} />
       )}
 
       {/* GM authority controls are gated by the PROJECTION's role, not by
             the raw player id - a spectator holding the host's id is still a
-            spectator - and the lobby route is their only mount. */}
-      {authorityProjection.viewerRole === 'host-gm' && !spectator && (
+            spectator, who may correct a value and nothing else. */}
+      {playsAsHost && (
         <>
           <NetworkedGmRewindControls rewind={rewind} paused={paused} />
           {!paused && results.ruling}
-          <NetworkedGmCorrection
-            session={mirrorSession}
-            unitNames={unitNames}
-            paused={paused || status !== 'ready'}
-            onCorrect={(corrections) =>
-              onSendGameIntent(gmCorrectionIntent(playerId, corrections))
-            }
-          />
         </>
+      )}
+      {(playsAsHost || (correctsAsWatcher && !completed)) && (
+        <NetworkedGmCorrection
+          session={mirrorSession}
+          unitNames={unitNames}
+          paused={paused || status !== 'ready'}
+          onCorrect={(corrections) =>
+            onSendGameIntent(gmCorrectionIntent(playerId, corrections))
+          }
+        />
       )}
 
       <NetworkedCommandResultFeed results={commandResults} />
@@ -785,13 +795,18 @@ function NetworkedBattle({
             playerSide={boardSide}
             watching={
               spectator && (
-                <SpectatorIndicator compact gameMaster={runsBattle} />
+                <SpectatorIndicator
+                  compact
+                  gameMaster={runsBattle || correctsAsWatcher}
+                />
               )
             }
             detailsAction={
-              reveals && (
+              !completed &&
+              (reveals || correctsAsWatcher) && (
                 <>
-                  Reveal Units<small>Game Master</small>
+                  {reveals ? 'Reveal Units' : 'Correct a Value'}
+                  <small>Game Master</small>
                 </>
               )
             }

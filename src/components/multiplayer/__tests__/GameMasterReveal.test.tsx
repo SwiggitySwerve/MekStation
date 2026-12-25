@@ -146,3 +146,17 @@ describe('the board of the game master', () => {
     expect(onRevealUnit.mock.calls).toEqual([['red-1', 'contact', 'side-3']]);
   });
 });
+
+it('offers the watching host of an open battle its corrections', async () => {
+  const open = fogBattle().slice(0, 2);
+  const { rerender } = render(board(open).element);
+  const button = () =>
+    screen.queryByRole('button', { name: /Correct a Value/ });
+  expect(button()).toHaveTextContent('Game Master');
+  fireEvent.click(button()!);
+  fireEvent.click(screen.getByText('Correct a Value', { selector: 'summary' }));
+  expect(await screen.findByLabelText('Correction')).toBeInTheDocument();
+  rerender(board(open, { playerId: 'somebody' }).element);
+  expect(button()).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('Correction')).not.toBeInTheDocument();
+});
