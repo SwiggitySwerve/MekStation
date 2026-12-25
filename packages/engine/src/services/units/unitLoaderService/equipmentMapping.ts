@@ -19,7 +19,10 @@ import {
   type ICriticalSlotEquipmentResult,
 } from './criticalSlotEquipment';
 import { getCriticalSlotsForLocation } from './criticalSlotGrid';
-import { type CriticalSlotSystemContext } from './criticalSlotRecognitionTypes';
+import {
+  type CriticalSlotSystemContext,
+  type UnitCriticalSlots,
+} from './criticalSlotRecognitionTypes';
 import { serializedHeatSinkType } from './criticalSlotResolution';
 import {
   getMountedEquipmentSourceToken,
@@ -28,8 +31,6 @@ import {
 } from './equipmentResolution';
 import { mountedDefinitionFields } from './mountedDefinitionFields';
 import { createSourceMountIdAllocator } from './mountInstanceId';
-
-type UnitCriticalSlots = Readonly<Record<string, ReadonlyArray<string | null>>>;
 
 export interface IMapEquipmentOptions {
   /**

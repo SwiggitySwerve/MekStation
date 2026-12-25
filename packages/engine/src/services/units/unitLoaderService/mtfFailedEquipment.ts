@@ -28,6 +28,7 @@ import {
 import type { IRawSerializedUnit } from './types';
 
 import { mapMechLocation } from './componentMappers';
+import { normalizeMatchKey } from './equipmentResolution';
 
 interface ISerializedMtfSource {
   readonly text?: string;
@@ -64,10 +65,6 @@ function readMtfSource(
       ? { failedEquipment: readStringArray(record.failedEquipment) }
       : {}),
   };
-}
-
-function normalizeMatchKey(name: string): string {
-  return name.toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 
 function deriveTechContext(

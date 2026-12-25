@@ -24,7 +24,7 @@ import type {
 } from '@/types/campaign/AssignedDesign';
 import type { IUnitMaxState } from '@/types/campaign/UnitCombatState';
 
-import { adaptAssignedDesign } from '@/engine/adapters/adaptAssignedDesign';
+import { adaptAssignedConstruction } from '@/engine/adapters/adaptAssignedDesign';
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import { isVehicleTrade } from '@/lib/campaign/personnel/vehicleCrew';
 import {
@@ -115,7 +115,7 @@ export function matchesAssignedMaxima(
 }
 
 /**
- * `adaptUnit` / `adaptAssignedDesign` are called without `initialDamage`,
+ * `adaptUnit` / `adaptAssignedConstruction` are called without `initialDamage`,
  * so these are the construction values, not a post-damage snapshot.
  */
 export function unitMaxStateFromAdapted(
@@ -386,8 +386,7 @@ async function limitsFromAssignedCopy(
   const identity = assignedIdentity(unit);
   if (!identity || copy.unitSource !== identity.unitSource) return null;
   try {
-    const adapted = await adaptAssignedDesign(identity.unitRef, copy);
-    if (!adapted) return null;
+    const adapted = adaptAssignedConstruction(identity.unitRef, copy);
     await loadCrewCatalog(copy.design);
     return unitMaxStateFromAdapted(unit.unitId, adapted, {
       assignedCopy: { ...identity, digest: copy.digest },

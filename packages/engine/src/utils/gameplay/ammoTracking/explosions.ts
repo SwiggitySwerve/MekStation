@@ -43,22 +43,6 @@ export function resolveAmmoExplosion(
   const bin = ammoState[binId];
   if (!bin) return null;
 
-  if (bin.remainingRounds <= 0) {
-    const updatedAmmoState: Record<string, IAmmoSlotState> = {
-      ...ammoState,
-      [binId]: { ...bin, remainingRounds: 0 },
-    };
-    return {
-      totalDamage: 0,
-      location: bin.location,
-      caseProtection,
-      binDestroyed: true,
-      updatedAmmoState,
-      binId,
-      weaponType: bin.weaponType,
-    };
-  }
-
   const totalDamage = bin.remainingRounds * damagePerRound;
 
   const updatedAmmoState: Record<string, IAmmoSlotState> = {

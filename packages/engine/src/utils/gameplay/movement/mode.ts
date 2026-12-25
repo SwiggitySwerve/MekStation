@@ -1,4 +1,4 @@
-import type { IMovementCapability, MovementTravelMode } from '@/types/gameplay';
+import type { IMovementCapability } from '@/types/gameplay';
 
 import { MovementType } from '@/types/gameplay';
 
@@ -43,11 +43,4 @@ export function movementModeForPath(
     return capability.movementMode;
   }
   return isRunningMovementType(movementType) ? 'run' : 'walk';
-}
-
-export function movementModeForRange(
-  movementType: MovementType,
-  capability?: IMovementCapability | null,
-): MovementTravelMode {
-  return movementModeForPath(movementType, capability);
 }

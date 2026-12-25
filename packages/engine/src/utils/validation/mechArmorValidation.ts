@@ -37,8 +37,6 @@ import {
   calculateArmorPoints,
   getMaxArmorForLocation,
   getMaxHeadArmor,
-  MAX_HEAD_ARMOR,
-  SUPERHEAVY_MAX_HEAD_ARMOR,
 } from '@/utils/construction/armorCalculations';
 
 export interface IBattleMechArmorLocationIssue {
@@ -69,8 +67,6 @@ export interface IBattleMechArmorValidationInput {
   readonly tonnage?: number;
   readonly configuration?: MechConfiguration;
   readonly frankenStructure?: Pick<ISerializedStructure, 'locationTonnage'>;
-  /** Explicit per-location internal structure points (used by legacy structure-map rules). */
-  readonly structurePoints?: Readonly<Record<string, number>>;
   /** Flat armor point map (e.g. `centerTorso`, `centerTorsoRear`, `MechLocation.*`). */
   readonly armorAllocation?: Readonly<Record<string, number>>;
   /** Projected per-location armor map (from `buildArmorByLocation`). */
@@ -115,19 +111,6 @@ const DEFAULT_DISPLAY_NAMES: Readonly<Record<string, string>> = {
   frontRightLeg: 'Front Right Leg',
   rearLeftLeg: 'Rear Left Leg',
   rearRightLeg: 'Rear Right Leg',
-  [MechLocation.HEAD]: 'Head',
-  [MechLocation.CENTER_TORSO]: 'Center Torso',
-  [MechLocation.LEFT_TORSO]: 'Left Torso',
-  [MechLocation.RIGHT_TORSO]: 'Right Torso',
-  [MechLocation.LEFT_ARM]: 'Left Arm',
-  [MechLocation.RIGHT_ARM]: 'Right Arm',
-  [MechLocation.LEFT_LEG]: 'Left Leg',
-  [MechLocation.RIGHT_LEG]: 'Right Leg',
-  [MechLocation.CENTER_LEG]: 'Center Leg',
-  [MechLocation.FRONT_LEFT_LEG]: 'Front Left Leg',
-  [MechLocation.FRONT_RIGHT_LEG]: 'Front Right Leg',
-  [MechLocation.REAR_LEFT_LEG]: 'Rear Left Leg',
-  [MechLocation.REAR_RIGHT_LEG]: 'Rear Right Leg',
 };
 
 function isHeadKey(key: string): boolean {
@@ -293,49 +276,19 @@ function collectLocationAggregates(
   return Array.from(aggregates.values());
 }
 
-function lookupStructurePoint(
-  structurePoints: Readonly<Record<string, number>> | undefined,
-  locationKey: string,
-): number | undefined {
-  if (!structurePoints) return undefined;
-  if (locationKey in structurePoints) {
-    return structurePoints[locationKey];
-  }
-  const normalizedTarget = locationKey.toLowerCase().replace(/[^a-z]/g, '');
-  for (const [key, value] of Object.entries(structurePoints)) {
-    if (key.toLowerCase().replace(/[^a-z]/g, '') === normalizedTarget) {
-      return value;
-    }
-  }
-  return undefined;
-}
-
 function resolveLocationMax(
   aggregate: ILocationAggregate,
   input: IBattleMechArmorValidationInput,
 ): number | undefined {
   const head = isHeadKey(aggregate.locationKey);
-  const explicitStructure = lookupStructurePoint(
-    input.structurePoints,
-    aggregate.locationKey,
-  );
 
   if (head) {
     if (input.tonnage !== undefined && input.tonnage > 0) {
       return getMaxHeadArmor(input.tonnage);
     }
-    if (explicitStructure !== undefined) {
-      return explicitStructure >= 4
-        ? SUPERHEAVY_MAX_HEAD_ARMOR
-        : MAX_HEAD_ARMOR;
-    }
     return aggregate.fallbackMax !== undefined && aggregate.fallbackMax > 0
       ? aggregate.fallbackMax
       : undefined;
-  }
-
-  if (explicitStructure !== undefined) {
-    return explicitStructure * 2;
   }
 
   if (input.tonnage !== undefined && input.tonnage > 0) {

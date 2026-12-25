@@ -1,5 +1,4 @@
 import type { IHexGrid } from '@/types/gameplay';
-import type { FiringArc } from '@/types/gameplay';
 
 import { hasAmmoForAI } from '@/utils/gameplay/ammoTracking/weapons';
 import {
@@ -22,7 +21,6 @@ import {
 import { weaponPassesRepresentedWaterAttackRules } from '@/utils/gameplay/underwaterAttacks';
 import { getVehicleWeaponArcs } from '@/utils/gameplay/vehicleFiringArc';
 import { weaponAttackGeometry } from '@/utils/gameplay/weaponAttackDistance';
-import { weaponMountCoversTargetArc } from '@/utils/gameplay/weaponMountArcs';
 import {
   type IAttackerArcContext,
   type IWeaponMountFacingProfile,
@@ -85,27 +83,6 @@ function effectiveAIMountArcProfile(
   }
 
   return weapon;
-}
-
-/**
- * Per `improve-bot-basic-combat-competence` task 3.2: true when a
- * weapon's mounted arc coverage includes the target's relative arc
- * from the attacker.
- *
- * Audit C-8 (2026-06-09): routed through the shared
- * `weaponMountCoversTargetArc` helper so multi-arc mounts (arm-mounted
- * mech weapons hydrate `mountingArcs` [Front, Left/Right] per MegaMek
- * `Mek.getWeaponArc`; vehicle sponsons/turrets do the same) union their
- * arcs instead of being read as singular-only. Semantics for legacy
- * shapes are unchanged: a weapon with NO arc metadata is treated as
- * OMNIDIRECTIONAL (the filter does not exclude it), and singular
- * `mountingArc` weapons cover exactly that one arc.
- */
-export function weaponCanCoverArc(
-  weapon: IWeapon,
-  targetArc: FiringArc,
-): boolean {
-  return weaponMountCoversTargetArc(weapon, targetArc);
 }
 
 /**

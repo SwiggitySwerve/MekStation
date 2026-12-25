@@ -23,7 +23,10 @@ export enum ValidationCategory {
  * Validation options
  */
 export interface IValidationOptions {
+  /** Include only specific categories */
   readonly categories?: ValidationCategory[];
+  /** Skip specific rule IDs */
   readonly skipRules?: string[];
+  /** Maximum errors before stopping */
   readonly maxErrors?: number;
 }

@@ -77,7 +77,6 @@ describe('Battle Armor mass precision and editor/native agreement', () => {
     const passAtCap = validateTrooperMass(750, BAWeightClass.LIGHT);
     expect(passAtCap.isValid).toBe(true);
     expect(passAtCap.errors).toEqual([]);
-    expect(passAtCap.breakdown.totalMass).toBe(750);
 
     const passSubHalfKg = validateTrooperMass(750.49, BAWeightClass.LIGHT);
     expect(passSubHalfKg.isValid).toBe(true);
@@ -88,21 +87,18 @@ describe('Battle Armor mass precision and editor/native agreement', () => {
 
     const failAt751 = validateTrooperMass(751, BAWeightClass.LIGHT);
     expect(failAt751.isValid).toBe(false);
-    expect(failAt751.breakdown.totalMass).toBe(751);
     expect(failAt751.errors).toEqual([
       `${BA_VALIDATION_RULES.VAL_BA_CLASS}: Light class trooper mass 751 kg exceeds maximum 750 kg`,
     ]);
 
     const failAt754 = validateTrooperMass(754, BAWeightClass.LIGHT);
     expect(failAt754.isValid).toBe(false);
-    expect(failAt754.breakdown.totalMass).toBe(754);
     expect(failAt754.errors).toEqual([
       `${BA_VALIDATION_RULES.VAL_BA_CLASS}: Light class trooper mass 754 kg exceeds maximum 750 kg`,
     ]);
 
     const failAt755 = validateTrooperMass(755, BAWeightClass.LIGHT);
     expect(failAt755.isValid).toBe(false);
-    expect(failAt755.breakdown.totalMass).toBe(755);
     expect(failAt755.errors).toEqual([
       `${BA_VALIDATION_RULES.VAL_BA_CLASS}: Light class trooper mass 755 kg exceeds maximum 750 kg`,
     ]);

@@ -15,6 +15,7 @@ export function representedWeaponMountArcs(
   return undefined;
 }
 
+/** A weapon without arc data covers every arc. */
 export function weaponMountCoversTargetArc(
   weapon: IWeaponMountArcProfile,
   targetArc: FiringArc | null | undefined,

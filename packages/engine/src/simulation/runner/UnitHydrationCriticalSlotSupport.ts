@@ -2,7 +2,6 @@ import {
   normalizeEquipmentSignalKey,
   normalizedWithoutTechPrefix,
 } from '@/utils/equipment/equipmentNameKeys';
-import { isRiscPulseModuleName } from '@/utils/gameplay/riscPulseModule';
 
 import type { IWeapon } from '../ai/types';
 import type { IUnitEquipmentEntry } from './UnitHydrationTypes';
@@ -54,12 +53,6 @@ export function isBlueShieldParticleFieldDamperCriticalSlot(
   return (
     normalizedWithoutTechPrefix(normalized) === 'blueshieldparticlefielddamper'
   );
-}
-
-export function isRiscLaserPulseModuleCriticalSlot(
-  normalized: string,
-): boolean {
-  return isRiscPulseModuleName(normalized);
 }
 
 export function blueShieldExplosionDamageForCriticalSlot(

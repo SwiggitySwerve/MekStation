@@ -120,6 +120,19 @@ export function weaponAsFiredAt(
     : { ...loaded, ammoWeaponType: weapon.ammoWeaponType, firingModes };
 }
 
+/** The longest reach among the weapons that still work; 0 without any. */
+export function longestWeaponRange(
+  attacker: Pick<IAIUnitState, 'ammoState' | 'weapons'>,
+): number {
+  let maxRange = 0;
+  for (const weapon of attacker.weapons) {
+    if (weapon.destroyed) continue;
+    const range = maximumWeaponRange(attacker, weapon);
+    if (range > maxRange) maxRange = range;
+  }
+  return maxRange;
+}
+
 /** How far the weapon reaches with the ammunition it has. */
 export function maximumWeaponRange(attacker: Loader, weapon: IWeapon): number {
   const { extremeRange, longRange } = weaponAsFiredAt(

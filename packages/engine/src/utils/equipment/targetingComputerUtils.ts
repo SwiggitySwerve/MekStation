@@ -76,6 +76,22 @@ export function getTargetingComputerFormulaId(techBase: TechBase): string {
 }
 
 /**
+ * The calculator's figures for a targeting computer; undefined when no
+ * direct-fire weapon tonnage is mounted.
+ */
+function targetingComputerProperties(
+  directFireWeaponTonnage: number,
+  techBase: TechBase,
+) {
+  if (directFireWeaponTonnage <= 0) return undefined;
+
+  return getEquipmentCalculatorService().calculateProperties(
+    getTargetingComputerFormulaId(techBase),
+    { directFireWeaponTonnage },
+  );
+}
+
+/**
  * Calculate targeting computer weight.
  * MegaMek 48fcb2f64: MiscType.java:614-616,12539-12544; RoundWeight.java:59-60,119-121,186-188.
  * Formula (gram-truncated whole-ton ceiling via FormulaEvaluator):
@@ -86,16 +102,8 @@ export function calculateTargetingComputerWeight(
   directFireWeaponTonnage: number,
   techBase: TechBase,
 ): number {
-  if (directFireWeaponTonnage <= 0) return 0;
-
-  const formulaId = getTargetingComputerFormulaId(techBase);
-  const result = getEquipmentCalculatorService().calculateProperties(
-    formulaId,
-    {
-      directFireWeaponTonnage,
-    },
-  );
-  return Math.max(1, result.weight);
+  const result = targetingComputerProperties(directFireWeaponTonnage, techBase);
+  return result ? Math.max(1, result.weight) : 0;
 }
 
 /**
@@ -106,16 +114,8 @@ export function calculateTargetingComputerSlots(
   directFireWeaponTonnage: number,
   techBase: TechBase,
 ): number {
-  if (directFireWeaponTonnage <= 0) return 0;
-
-  const formulaId = getTargetingComputerFormulaId(techBase);
-  const result = getEquipmentCalculatorService().calculateProperties(
-    formulaId,
-    {
-      directFireWeaponTonnage,
-    },
-  );
-  return Math.max(1, result.criticalSlots);
+  const result = targetingComputerProperties(directFireWeaponTonnage, techBase);
+  return result ? Math.max(1, result.criticalSlots) : 0;
 }
 
 /**

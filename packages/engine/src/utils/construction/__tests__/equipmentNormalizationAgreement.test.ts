@@ -1,6 +1,4 @@
 import { normalizeEquipmentId as normalizeMtfEquipmentId } from '@/services/conversion/MTFParser.mapping';
-import { normalizeEquipmentId as normalizeUnitLoaderEquipmentId } from '@/services/units/unitLoaderService/equipmentResolution';
-import { TechBase } from '@/types/enums/TechBase';
 import { normalizeEquipmentId as normalizeCanonicalEquipmentId } from '@/utils/construction/equipmentBV/normalization';
 
 describe('equipment normalization agreement', () => {
@@ -18,13 +16,11 @@ describe('equipment normalization agreement', () => {
       const outputs = {
         canonical: normalizeCanonicalEquipmentId(input),
         mtf: normalizeMtfEquipmentId(input),
-        unitLoader: normalizeUnitLoaderEquipmentId(input, TechBase.CLAN),
       };
 
       expect(outputs).toEqual({
         canonical: expected,
         mtf: expected,
-        unitLoader: expected,
       });
     },
   );

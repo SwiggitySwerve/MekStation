@@ -37,15 +37,7 @@ import { wigeBuildingClimbModeCost } from './wigeClimbModeCost';
 
 type TerrainFeature = ReturnType<typeof terrainFeaturesFromString>[number];
 
-interface IMovementTerrainSummary {
-  readonly terrainFeatures: readonly TerrainFeature[];
-  readonly hasWaterFeature: boolean;
-  readonly waterLevel: number;
-  readonly hasPavementSurfaceFeature: boolean;
-  readonly bridgeLevel: number | null;
-  readonly hasSurfaceIce: boolean;
-  readonly hasWoodsFeature: boolean;
-}
+type IMovementTerrainSummary = Readonly<IMutableMovementTerrainSummary>;
 
 export interface IMutableMovementTerrainSummary {
   terrainFeatures: readonly TerrainFeature[];
@@ -64,66 +56,47 @@ export interface IMutableMovementElevationStepCost {
   blockedReason?: string;
 }
 
-interface ITerrainFeatureAccumulator {
-  hasWaterFeature: boolean;
-  waterLevel: number;
-  hasPavementSurfaceFeature: boolean;
-  bridgeLevel: number | null;
-  hasIceFeature: boolean;
-  hasWoodsFeature: boolean;
-}
-
-function accumulateTerrainFeature(
-  feature: TerrainFeature,
-  acc: ITerrainFeatureAccumulator,
-): void {
-  if (feature.type === TerrainType.Water) {
-    acc.hasWaterFeature = true;
-    acc.waterLevel = Math.max(acc.waterLevel, feature.level);
-  }
-  if (feature.type === TerrainType.Bridge) {
-    acc.bridgeLevel = Math.max(acc.bridgeLevel ?? feature.level, feature.level);
-  }
-  if (feature.type === TerrainType.Ice) {
-    acc.hasIceFeature = true;
-  }
-  if (
-    feature.type === TerrainType.LightWoods ||
-    feature.type === TerrainType.HeavyWoods
-  ) {
-    acc.hasWoodsFeature = true;
-  }
-  if (isPavementSurfaceFeature(feature)) {
-    acc.hasPavementSurfaceFeature = true;
-  }
-}
-
 export function summarizeMovementTerrain(
   terrainText: string,
   summary: IMutableMovementTerrainSummary,
 ): void {
   const terrainFeatures = terrainFeaturesFromString(terrainText);
-  const acc: ITerrainFeatureAccumulator = {
-    hasWaterFeature: false,
-    waterLevel: 0,
-    hasPavementSurfaceFeature: false,
-    bridgeLevel: null,
-    hasIceFeature: false,
-    hasWoodsFeature: false,
-  };
+  let hasIceFeature = false;
+  // The caller reuses `summary`, so every field is set again.
+  summary.terrainFeatures = terrainFeatures;
+  summary.hasWaterFeature = false;
+  summary.waterLevel = 0;
+  summary.hasPavementSurfaceFeature = false;
+  summary.bridgeLevel = null;
+  summary.hasWoodsFeature = false;
 
   for (const feature of terrainFeatures) {
-    accumulateTerrainFeature(feature, acc);
+    if (feature.type === TerrainType.Water) {
+      summary.hasWaterFeature = true;
+      summary.waterLevel = Math.max(summary.waterLevel, feature.level);
+    }
+    if (feature.type === TerrainType.Bridge) {
+      summary.bridgeLevel = Math.max(
+        summary.bridgeLevel ?? feature.level,
+        feature.level,
+      );
+    }
+    if (feature.type === TerrainType.Ice) {
+      hasIceFeature = true;
+    }
+    if (
+      feature.type === TerrainType.LightWoods ||
+      feature.type === TerrainType.HeavyWoods
+    ) {
+      summary.hasWoodsFeature = true;
+    }
+    if (isPavementSurfaceFeature(feature)) {
+      summary.hasPavementSurfaceFeature = true;
+    }
   }
 
-  summary.terrainFeatures = terrainFeatures;
-  summary.hasWaterFeature = acc.hasWaterFeature;
-  summary.waterLevel = acc.waterLevel;
-  summary.hasPavementSurfaceFeature = acc.hasPavementSurfaceFeature;
-  summary.bridgeLevel = acc.bridgeLevel;
   summary.hasSurfaceIce =
-    acc.hasWaterFeature && acc.hasIceFeature && acc.waterLevel > 0;
-  summary.hasWoodsFeature = acc.hasWoodsFeature;
+    summary.hasWaterFeature && hasIceFeature && summary.waterLevel > 0;
 }
 
 export function movementTerrainEntryBlockedReason(input: {
@@ -214,7 +187,6 @@ export function waterTerrainBlockedReason(input: {
     !input.terrain.hasSurfaceIce &&
     input.terrain.waterLevel > 0 &&
     blocksWaterMovement(input.movementType, input.context) &&
-    !input.context.waterCapability?.fullyAmphibious &&
     !hasFrogmanWaterMovement(input.context)
   ) {
     return 'Water blocks ground movement';
@@ -452,32 +424,26 @@ function elevationCostMultiplier(
   return 1;
 }
 
-function hasMountaineerMovementRelief(
-  context: IMovementCostContext | undefined,
-): boolean {
-  return hasSPA(context?.pilotAbilities ?? [], 'tm_mountaineer');
+function hasMountaineerMovementRelief(context: IMovementCostContext): boolean {
+  return hasSPA(context.pilotAbilities ?? [], 'tm_mountaineer');
 }
 
-function hasNightwalkerMovementRelief(
-  context: IMovementCostContext | undefined,
-): boolean {
-  return hasSPA(context?.pilotAbilities ?? [], 'tm_nightwalker');
+function hasNightwalkerMovementRelief(context: IMovementCostContext): boolean {
+  return hasSPA(context.pilotAbilities ?? [], 'tm_nightwalker');
 }
 
 function representedLowLightMovementPenalty(
-  context: IMovementCostContext | undefined,
+  context: IMovementCostContext,
 ): number {
-  const light = context?.environmentalConditions?.light;
+  const light = context.environmentalConditions?.light;
   if (light === undefined) return 0;
   return REPRESENTED_LOW_LIGHT_MOVEMENT_PENALTIES[light] ?? 0;
 }
 
-function hasFrogmanWaterMovement(
-  context: IMovementCostContext | undefined,
-): boolean {
+function hasFrogmanWaterMovement(context: IMovementCostContext): boolean {
   return (
-    context?.waterCapability?.frogmanSpecialist === true ||
-    hasSPA(context?.pilotAbilities ?? [], 'tm_frogman')
+    context.waterCapability?.frogmanSpecialist === true ||
+    hasSPA(context.pilotAbilities ?? [], 'tm_frogman')
   );
 }
 

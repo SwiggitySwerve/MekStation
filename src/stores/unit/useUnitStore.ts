@@ -21,7 +21,7 @@ import {
   CreateUnitOptions,
   createDefaultUnitState,
 } from '@/unit-editor/unitState';
-import { pickPersistedUnitIdentityWithClanName } from '@/unit-editor/unitStoreIdentityActions';
+import { pickPersistedUnitIdentity } from '@/unit-editor/unitStoreIdentityActions';
 import { cloneSerializedStructure } from '@/utils/serialization/structureMetadata';
 
 import { mergeUnitDraftState } from './mergeUnitDraftState';
@@ -36,7 +36,8 @@ import { createTechBaseSlice } from './useUnitTechBaseStore';
 function pickPersistedUnitState(state: UnitStore): UnitState {
   return {
     ...getEditableUnitSnapshot(state),
-    ...pickPersistedUnitIdentityWithClanName(state),
+    ...pickPersistedUnitIdentity(state),
+    clanName: state.clanName,
     sourceDefinition: state.sourceDefinition,
     bvContext: state.bvContext,
     unrecoveredCriticalSlots: state.unrecoveredCriticalSlots,

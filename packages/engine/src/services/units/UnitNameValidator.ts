@@ -46,49 +46,10 @@ export interface IUnitNameComponents {
 }
 
 // =============================================================================
-// Service Interface
-// =============================================================================
-
-export interface IUnitNameValidator {
-  /**
-   * Validate a unit name against all existing units
-   * @param chassis - The chassis name (e.g., "Atlas")
-   * @param variant - The variant designation (e.g., "AS7-D")
-   * @param excludeUnitId - Optional unit ID to exclude from conflict check (for updates)
-   */
-  validateUnitName(
-    chassis: string,
-    variant: string,
-    excludeUnitId?: string,
-  ): Promise<INameValidationResult>;
-
-  /**
-   * Generate a unique name by appending a suffix
-   * @param chassis - Base chassis name
-   * @param variant - Base variant
-   * @returns A unique variant name
-   */
-  generateUniqueName(
-    chassis: string,
-    variant: string,
-  ): Promise<IUnitNameComponents>;
-
-  /**
-   * Normalize a name for case-insensitive comparison
-   */
-  normalizeForComparison(name: string): string;
-
-  /**
-   * Build the full display name from components
-   */
-  buildFullName(chassis: string, variant: string): string;
-}
-
-// =============================================================================
 // Implementation
 // =============================================================================
 
-class UnitNameValidatorService implements IUnitNameValidator {
+class UnitNameValidatorService {
   /**
    * Normalize a name for comparison
    * - Trim whitespace
@@ -117,6 +78,8 @@ class UnitNameValidatorService implements IUnitNameValidator {
    * Validate unit name against canonical and custom units
    *
    * CRITICAL: Canonical conflicts are ALWAYS blocked.
+   *
+   * @param excludeUnitId - Optional unit ID to exclude from conflict check (for updates)
    */
   async validateUnitName(
     chassis: string,
@@ -149,11 +112,7 @@ class UnitNameValidatorService implements IUnitNameValidator {
     const normalizedName = this.normalizeForComparison(fullName);
 
     // Check canonical units first - these are BLOCKED
-    const canonicalConflict = await this.checkCanonicalConflict(
-      trimmedChassis,
-      trimmedVariant,
-      normalizedName,
-    );
+    const canonicalConflict = await this.checkCanonicalConflict(normalizedName);
 
     if (canonicalConflict) {
       const suggested = await this.generateUniqueName(
@@ -171,8 +130,6 @@ class UnitNameValidatorService implements IUnitNameValidator {
 
     // Check custom units - these can be overwritten with user confirmation
     const customConflict = await this.checkCustomConflict(
-      trimmedChassis,
-      trimmedVariant,
       normalizedName,
       excludeUnitId,
     );
@@ -200,8 +157,6 @@ class UnitNameValidatorService implements IUnitNameValidator {
    * Returns true if there's a conflict (name is BLOCKED)
    */
   private async checkCanonicalConflict(
-    chassis: string,
-    variant: string,
     normalizedFullName: string,
   ): Promise<boolean> {
     try {
@@ -227,30 +182,23 @@ class UnitNameValidatorService implements IUnitNameValidator {
    * Returns the conflicting unit entry if found
    */
   private async checkCustomConflict(
-    chassis: string,
-    variant: string,
     normalizedFullName: string,
     excludeUnitId?: string,
   ): Promise<ICustomUnitIndexEntry | null> {
-    try {
-      const customUnits = await customUnitApiService.list();
+    const customUnits = await customUnitApiService.list();
 
-      const conflict = customUnits.find((entry) => {
-        // Skip the unit we're updating
-        if (excludeUnitId && entry.id === excludeUnitId) {
-          return false;
-        }
+    const conflict = customUnits.find((entry) => {
+      // Skip the unit we're updating
+      if (excludeUnitId && entry.id === excludeUnitId) {
+        return false;
+      }
 
-        const entryFullName = this.buildFullName(entry.chassis, entry.variant);
-        const normalizedEntry = this.normalizeForComparison(entryFullName);
-        return normalizedEntry === normalizedFullName;
-      });
+      const entryFullName = this.buildFullName(entry.chassis, entry.variant);
+      const normalizedEntry = this.normalizeForComparison(entryFullName);
+      return normalizedEntry === normalizedFullName;
+    });
 
-      return conflict || null;
-    } catch (error) {
-      logger.warn('Failed to check custom units:', error);
-      throw error;
-    }
+    return conflict || null;
   }
 
   /**

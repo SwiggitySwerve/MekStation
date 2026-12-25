@@ -32,10 +32,6 @@ type CatalogWeaponCandidate = ICatalogWeaponStats & {
   readonly techBase?: unknown;
 };
 
-function normalizeAmmoLookupKey(idOrName: string): string {
-  return normalizeCriticalSlotText(idOrName);
-}
-
 function readCatalogWeaponCandidate(
   raw: unknown,
 ): CatalogWeaponCandidate | null {
@@ -186,7 +182,7 @@ function addAmmoAlias(
 ): void {
   if (alias.length === 0) return;
   byAlias.set(alias, ammo);
-  byAlias.set(normalizeAmmoLookupKey(alias), ammo);
+  byAlias.set(normalizeCriticalSlotText(alias), ammo);
 }
 
 function readCatalogAmmoStats(raw: unknown): ICatalogAmmoStats | null {
@@ -254,7 +250,7 @@ export function buildAmmoLookupFromCatalogFiles(
     const legacy =
       byAlias.get(nativeIdentityId(idOrName) ?? idOrName) ??
       byAlias.get(previous) ??
-      byAlias.get(normalizeAmmoLookupKey(idOrName)) ??
+      byAlias.get(normalizeCriticalSlotText(idOrName)) ??
       null;
     const imported = byId.get(canonical);
     return preferRegistryEquipment(legacy, imported, idOrName);

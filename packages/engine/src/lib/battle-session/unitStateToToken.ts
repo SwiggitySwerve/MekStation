@@ -103,12 +103,6 @@ function normalizeLookupKey(value: string | undefined): string | undefined {
   return normalized.length > 0 ? normalized : undefined;
 }
 
-function vehicleMotionTypeFromGroundMotion(
-  motionType: GroundMotionType,
-): VehicleMotionType {
-  return VEHICLE_MOTION_TYPE_BY_GROUND_MOTION[motionType];
-}
-
 function fallbackVehicleMotionType(
   unitTypeKey: string,
   motionType: string | undefined,
@@ -411,9 +405,8 @@ export function unitStateToToken(
       return {
         ...base,
         unitType: TokenUnitType.Vehicle,
-        vehicleMotionType: vehicleMotionTypeFromGroundMotion(
-          cs.state.motionType,
-        ),
+        vehicleMotionType:
+          VEHICLE_MOTION_TYPE_BY_GROUND_MOTION[cs.state.motionType],
         altitude: vehicleAltitudeFromState(
           cs.state.motionType,
           cs.state.altitude,

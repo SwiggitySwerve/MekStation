@@ -34,8 +34,5 @@ export function createOpForConfig(
     },
     minLanceSize: 4,
     maxLanceSize: 12,
-    bvFloor: 0.85,
-    bvCeiling: 1.15,
-    allowCombinedArms: false,
   };
 }

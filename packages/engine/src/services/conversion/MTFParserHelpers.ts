@@ -226,12 +226,10 @@ export function parseCriticalSlots(
           !slotContent.startsWith('-') &&
           !slotContent.includes('('))
       ) {
-        if (currentLocation) {
-          criticalSlots[currentLocation] = padSlots(
-            currentSlots,
-            currentLocation,
-          );
-        }
+        criticalSlots[currentLocation] = padSlots(
+          currentSlots,
+          currentLocation,
+        );
         currentLocation = null;
         continue;
       }
