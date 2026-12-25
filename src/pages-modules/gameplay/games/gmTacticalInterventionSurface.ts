@@ -6,7 +6,6 @@ import type {
   IGmTacticalInterventionApprovalResult,
 } from '@/components/gameplay/TacticalActionDock';
 import type { InteractiveSession } from '@/engine/InteractiveSession';
-import type { GmTacticalCommandId } from '@/lib/interventions';
 import type { IGameSession } from '@/types/gameplay';
 import type {
   IGmAuthorityContext,
@@ -155,22 +154,6 @@ export function useGmTacticalInterventionSurface({
 
       if (previewResult.status !== 'ready') {
         return nonReadyApprovalResult(previewResult);
-      }
-
-      const uncommittableReason = uncommittableCommandReason(commandId);
-      if (uncommittableReason) {
-        logger.warn('[gm-intervention:approval-unsupported]', {
-          service: 'gm-intervention',
-          event: 'approval-unsupported',
-          interventionId: previewResult.interventionId,
-          commandId,
-          reason: uncommittableReason,
-        });
-        return {
-          status: 'unsupported',
-          appended: false,
-          reason: uncommittableReason,
-        };
       }
 
       const payload = correction && toGmCorrectionPayload(correction);
@@ -343,19 +326,4 @@ function nonReadyApprovalResult(
     return { status: previewResult.status, appended: false, reason };
   }
   return blockedApprovalResult(reason);
-}
-
-function uncommittableCommandReason(
-  commandId: GmTacticalCommandId,
-): string | undefined {
-  switch (commandId) {
-    case 'gm.correct-attack':
-      return 'Attack-resolution corrections are not yet appliable to the live session without new resolution semantics.';
-    case 'gm.reload-unit':
-      return 'Unit reload corrections require session-unit replacement semantics and are deferred from the tactical live-session commit seam.';
-    case 'gm.grant-resource':
-      return 'Resource grants target the campaign economy domain and are deferred from the tactical live-session commit seam.';
-    default:
-      return undefined;
-  }
 }

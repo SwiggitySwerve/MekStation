@@ -177,8 +177,7 @@ it('keeps a delivery through both kinds of saved record', async () => {
   ).toEqual(expected);
   const stored = JSON.parse(JSON.stringify(serializeCampaign(live())));
   expect(
-    (deserializeCampaign(stored, new Map(), new Map()) as ICampaignWithCommand)
-      .unitDeliveries,
+    (deserializeCampaign(stored) as ICampaignWithCommand).unitDeliveries,
   ).toEqual(expected);
 });
 

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// `npm run typecheck`: checks every TypeScript project with tsrs, all at once.
+// `npm run typecheck`: checks every TypeScript project with tsrs, `root`
+// first and then the others together: all at once needs over a quarter more memory.
 // Every project runs even when another fails; any failure fails the check.
 //   npm run typecheck -- engine play          only these projects
 //   npm run typecheck -- -p <tsconfig.json>   a config of your own
@@ -110,9 +111,15 @@ if (
 /** Checks the projects, reports the failures and remembers a full pass. */
 async function checkAll(root, projects, inputs, listings) {
   const listFiles = inputs ? ['--listFiles'] : [];
-  const results = await Promise.all(
-    projects.map((project) => check(project, listFiles)),
-  );
+  const isRoot = ([name]) => name === 'root';
+  const results = [];
+  for (const group of [
+    projects.filter(isRoot),
+    projects.filter((project) => !isRoot(project)),
+  ])
+    results.push(
+      ...(await Promise.all(group.map((project) => check(project, listFiles)))),
+    );
   const filesRead = new Set();
   for (const { name, passed, output } of results) {
     const messages = [];

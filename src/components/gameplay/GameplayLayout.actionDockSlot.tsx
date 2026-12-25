@@ -55,7 +55,6 @@ export function GameplayActionDockSlot({
   attackComposerContext,
   interactivePhase,
   isPlayerTurn,
-  canUndo,
   interactiveSession,
   sessionId,
   playerSide,
@@ -75,7 +74,6 @@ export function GameplayActionDockSlot({
   readonly attackComposerContext: IAttackComposerContext | undefined;
   readonly interactivePhase: InteractivePhase | undefined;
   readonly isPlayerTurn: boolean;
-  readonly canUndo: boolean;
   readonly interactiveSession:
     | (IGameplaySessionPort & IGameplaySessionIntents)
     | undefined;
@@ -197,7 +195,7 @@ export function GameplayActionDockSlot({
       <div className="hidden" data-testid="legacy-action-bar-mount">
         <ActionBar
           phase={actionContext.phase}
-          canUndo={canUndo}
+          canUndo={false}
           canAct={isPlayerTurn && commandGate?.available !== false}
           enterOwnedByRail={hasPhaseAdvanceControl}
           onAction={onAction}
