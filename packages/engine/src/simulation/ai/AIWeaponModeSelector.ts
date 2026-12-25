@@ -219,15 +219,14 @@ export function selectAmmoMode(
 /**
  * Select the firing mode for one weapon.
  *
- * When `weaponModeSelection` is disabled (or the weapon has no `firingModes`
- * metadata), the weapon's default mode is returned — single-mode
- * pass-through. Otherwise the mode-kind heuristic picks the
- * expected-damage-maximizing mode.
+ * A weapon without `firingModes` metadata passes through. The round of an LB-X
+ * or MML is chosen at every tier; other modes only with `weaponModeSelection`,
+ * by the heuristic of their kind, and otherwise the default mode is returned.
  *
  * @param weapon  the weapon to select a mode for
  * @param ctx     range / target / heat / ammo context
- * @param enabled the tier's `weaponModeSelection` flag — `false` forces the
- *                default mode (the `Green`/`Regular` inert path)
+ * @param enabled the tier's `weaponModeSelection` flag (off for `Green` and
+ *                `Regular`)
  */
 export function selectWeaponMode(
   weapon: IWeapon,
