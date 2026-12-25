@@ -380,7 +380,7 @@ function CatalogUnitRow({
         type="button"
         disabled={disabled}
         onClick={() => onAdd(toSelection(entry))}
-        className="bg-surface-base border-border-theme-subtle hover:bg-surface-raised flex w-full items-center justify-between rounded border px-3 py-2 text-left text-sm transition-colors"
+        className="bg-surface-base border-border-theme-subtle hover:bg-surface-raised flex w-full items-center justify-between rounded border px-3 py-2 text-left text-sm transition-colors pointer-coarse:min-h-11"
         data-testid={`${side}-catalog-${formatUnitReference(entry.id, entry.family)}`}
         aria-label={`${action} ${entry.chassis} ${entry.variant}`}
       >

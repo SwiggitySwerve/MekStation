@@ -11,11 +11,7 @@ import {
 } from '@/types/validation/UnitValidationInterfaces';
 import { mixedTechnologyErrors } from '@/utils/construction/mixedTechnology';
 
-import {
-  createEmptyRuleResult,
-  createRuleError,
-  createRuleResult,
-} from '../ruleResults';
+import { createRuleError, createRuleResult } from '../ruleResults';
 
 // MegaMek 48fcb2f64 TestEntity.java:1248-1303, called by TestMek.java:766.
 export const BattleMechAmmoTechLevel: IUnitValidationRuleDefinition = {
@@ -28,7 +24,7 @@ export const BattleMechAmmoTechLevel: IUnitValidationRuleDefinition = {
   applicableUnitTypes: [UnitType.BATTLEMECH, UnitType.OMNIMECH],
   validate({ unit }) {
     if (unit.rulesLevel !== RulesLevel.INTRODUCTORY)
-      return createEmptyRuleResult(this);
+      return createRuleResult(this);
     const definitions = new Map(
       (unit.equipmentCatalog ?? []).map((item) => [item.id, item]),
     );

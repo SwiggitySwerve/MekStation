@@ -12,11 +12,7 @@ import {
   type IUnitValidationError,
 } from '@/types/validation/UnitValidationInterfaces';
 
-import {
-  createEmptyRuleResult,
-  addRuleDiagnostic,
-  createRuleResult,
-} from '../ruleResults';
+import { addRuleDiagnostic, createRuleResult } from '../ruleResults';
 
 export const RulesLevelCompliance: IUnitValidationRuleDefinition = {
   id: 'VAL-UNIV-012',
@@ -36,7 +32,7 @@ export const RulesLevelCompliance: IUnitValidationRuleDefinition = {
     const errors: IUnitValidationError[] = [];
 
     if (rulesLevelFilter === undefined) {
-      return createEmptyRuleResult(this);
+      return createRuleResult(this);
     }
 
     if (compareRulesLevels(unit.rulesLevel, rulesLevelFilter) > 0) {

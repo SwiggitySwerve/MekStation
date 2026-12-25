@@ -462,7 +462,7 @@ function runSimulatedHit(options: {
     weapon: MEDIUM_LASER,
     attackRoll: options.attackRoll ?? 8,
     toHitNumber: options.toHitNumber ?? 6,
-    firingArc: options.arc,
+    firingArc: options.arc as FiringArc,
     partialCover: options.partialCover,
     hullDown: options.hullDown,
     d6Roller: dice.roller,

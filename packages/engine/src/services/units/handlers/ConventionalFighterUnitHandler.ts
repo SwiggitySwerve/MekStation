@@ -225,14 +225,3 @@ export class ConventionalFighterUnitHandler extends AbstractUnitTypeHandler<ICon
     return calculateAerospaceBVFromUnit(unit).final;
   }
 }
-
-// ============================================================================
-// Registration Helper
-// ============================================================================
-
-/**
- * Create Conventional Fighter handler instance
- */
-export function createConventionalFighterHandler(): ConventionalFighterUnitHandler {
-  return new ConventionalFighterUnitHandler();
-}

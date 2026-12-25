@@ -10,7 +10,7 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { calculateAerospaceBVFromUnit } from '@/utils/construction/aerospace/aerospaceBVUnitAdapter';
 
 import { createAerospaceHandler } from '../AerospaceUnitHandler';
-import { createConventionalFighterHandler } from '../ConventionalFighterUnitHandler';
+import { ConventionalFighterUnitHandler } from '../ConventionalFighterUnitHandler';
 import { createSmallCraftHandler } from '../SmallCraftUnitHandler';
 
 function makeDoc(overrides: Partial<IBlkDocument>): IBlkDocument {
@@ -49,7 +49,7 @@ const CASES = [
   },
   {
     label: 'Conventional fighter',
-    handler: createConventionalFighterHandler(),
+    handler: new ConventionalFighterUnitHandler(),
     doc: makeDoc({
       unitType: 'ConvFighter',
       mappedUnitType: UnitType.CONVENTIONAL_FIGHTER,

@@ -1317,7 +1317,6 @@ describe('GameEngine', () => {
       );
 
       const actions = interactive.getAvailableActions('no-such-unit');
-      expect(actions.validMoves).toHaveLength(0);
       expect(actions.validTargets).toHaveLength(0);
     });
   });

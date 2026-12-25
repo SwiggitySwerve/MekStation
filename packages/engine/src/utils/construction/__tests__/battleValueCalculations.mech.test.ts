@@ -1,11 +1,11 @@
 import { EngineType } from '@/types/construction/EngineType';
+import { calculateAmmoBVPools } from '@/utils/construction/battleValueAmmo';
 import {
   calculateTMM,
   calculateDefensiveBV,
   calculateOffensiveBVWithHeatTracking,
   calculateOffensiveSpeedFactor,
   calculateExplosivePenalties,
-  calculateAmmoBVWithExcessiveCap,
   getCockpitModifier,
   type DefensiveBVConfig,
   type ExplosiveEquipmentEntry,
@@ -1290,11 +1290,11 @@ describe('battleValueCalculations', () => {
   // AMMO BV WITH EXCESSIVE AMMO CAP
   // ============================================================================
 
-  describe('calculateAmmoBVWithExcessiveCap()', () => {
+  describe('calculateAmmoBVPools total', () => {
     describe('basic ammo BV summation', () => {
       it('should return 0 when no ammo is provided', () => {
         const weapons = [{ id: 'ac-20', bv: 178 }];
-        expect(calculateAmmoBVWithExcessiveCap(weapons, [])).toBe(0);
+        expect(calculateAmmoBVPools(weapons, []).total).toBe(0);
       });
 
       it('should sum multiple ammo tons of same type', () => {
@@ -1303,7 +1303,7 @@ describe('battleValueCalculations', () => {
           { id: 'ac20-ammo-1', bv: 22, weaponType: 'ac-20' },
           { id: 'ac20-ammo-2', bv: 22, weaponType: 'ac-20' },
         ];
-        expect(calculateAmmoBVWithExcessiveCap(weapons, ammo)).toBe(44);
+        expect(calculateAmmoBVPools(weapons, ammo).total).toBe(44);
       });
     });
 
@@ -1315,7 +1315,7 @@ describe('battleValueCalculations', () => {
           { id: 'ac20-ammo-2', bv: 100, weaponType: 'ac-20' },
         ];
         // Total ammo 200 > weapon 178 → capped at 178
-        expect(calculateAmmoBVWithExcessiveCap(weapons, ammo)).toBe(178);
+        expect(calculateAmmoBVPools(weapons, ammo).total).toBe(178);
       });
 
       it('should cap per weapon type independently', () => {
@@ -1329,7 +1329,7 @@ describe('battleValueCalculations', () => {
         ];
         // AC/20 ammo 200 > 178 → capped at 178
         // LRM-20 ammo 23 < 181 → full 23
-        expect(calculateAmmoBVWithExcessiveCap(weapons, ammo)).toBe(178 + 23);
+        expect(calculateAmmoBVPools(weapons, ammo).total).toBe(178 + 23);
       });
 
       it('should sum weapon BV across multiple weapons of same type for cap', () => {
@@ -1340,7 +1340,7 @@ describe('battleValueCalculations', () => {
         ];
         const ammo = [{ id: 'mg-ammo-1', bv: 8, weaponType: 'machine-gun' }];
         // Two MGs → weapon cap = 5 + 5 = 10; ammo 8 < 10 → full 8
-        expect(calculateAmmoBVWithExcessiveCap(weapons, ammo)).toBe(8);
+        expect(calculateAmmoBVPools(weapons, ammo).total).toBe(8);
       });
 
       it('should cap ammo when exceeding combined weapon BV of same type', () => {
@@ -1353,7 +1353,7 @@ describe('battleValueCalculations', () => {
           { id: 'mg-ammo-2', bv: 7, weaponType: 'machine-gun' },
         ];
         // Total ammo 14 > weapon 10 → capped at 10
-        expect(calculateAmmoBVWithExcessiveCap(weapons, ammo)).toBe(10);
+        expect(calculateAmmoBVPools(weapons, ammo).total).toBe(10);
       });
     });
 
@@ -1361,7 +1361,7 @@ describe('battleValueCalculations', () => {
       it('should return 0 BV for ammo with no matching weapon', () => {
         const weapons = [{ id: 'medium-laser-1', bv: 46 }];
         const ammo = [{ id: 'ac20-ammo-1', bv: 22, weaponType: 'ac-20' }];
-        expect(calculateAmmoBVWithExcessiveCap(weapons, ammo)).toBe(0);
+        expect(calculateAmmoBVPools(weapons, ammo).total).toBe(0);
       });
 
       it('should return 0 when no weapons are present', () => {
@@ -1369,7 +1369,7 @@ describe('battleValueCalculations', () => {
           { id: 'ac20-ammo-1', bv: 22, weaponType: 'ac-20' },
           { id: 'lrm20-ammo-1', bv: 23, weaponType: 'lrm-20' },
         ];
-        expect(calculateAmmoBVWithExcessiveCap([], ammo)).toBe(0);
+        expect(calculateAmmoBVPools([], ammo).total).toBe(0);
       });
 
       it('should only count ammo with matching weapons, ignore orphaned', () => {
@@ -1379,7 +1379,7 @@ describe('battleValueCalculations', () => {
           { id: 'lrm20-ammo-1', bv: 23, weaponType: 'lrm-20' },
         ];
         // AC/20 ammo matches → 22; LRM-20 ammo orphaned → 0
-        expect(calculateAmmoBVWithExcessiveCap(weapons, ammo)).toBe(22);
+        expect(calculateAmmoBVPools(weapons, ammo).total).toBe(22);
       });
     });
 
@@ -1387,19 +1387,19 @@ describe('battleValueCalculations', () => {
       it('should normalize instance-suffixed weapon IDs (ac20-1 → ac-20)', () => {
         const weapons = [{ id: 'ac20-1', bv: 178 }];
         const ammo = [{ id: 'ac20-ammo-1', bv: 22, weaponType: 'ac-20' }];
-        expect(calculateAmmoBVWithExcessiveCap(weapons, ammo)).toBe(22);
+        expect(calculateAmmoBVPools(weapons, ammo).total).toBe(22);
       });
 
       it('should normalize LRM weapon IDs (lrm20-1 → lrm-20)', () => {
         const weapons = [{ id: 'lrm20-1', bv: 181 }];
         const ammo = [{ id: 'lrm20-ammo-1', bv: 23, weaponType: 'lrm-20' }];
-        expect(calculateAmmoBVWithExcessiveCap(weapons, ammo)).toBe(23);
+        expect(calculateAmmoBVPools(weapons, ammo).total).toBe(23);
       });
 
       it('should normalize SRM weapon IDs (srm6-1 → srm-6)', () => {
         const weapons = [{ id: 'srm6-1', bv: 59 }];
         const ammo = [{ id: 'srm6-ammo-1', bv: 7, weaponType: 'srm-6' }];
-        expect(calculateAmmoBVWithExcessiveCap(weapons, ammo)).toBe(7);
+        expect(calculateAmmoBVPools(weapons, ammo).total).toBe(7);
       });
     });
 

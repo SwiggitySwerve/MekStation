@@ -111,7 +111,8 @@ function resolveBattleArmorMotionType(
 /**
  * Format one BA equipment line in MegaMek `BLKFile.encodeEquipmentLine` order
  * (`BLKFile.java:1499-1535`), combining qualifiers from `name` and (when encoded
- * by `smallUnitDefinitionMapper.ts:267-273`) `equipmentId` without duplication.
+ * by `smallUnitDefinitionMapper.ts` or by the editor's add, `sourceRow: null`)
+ * `equipmentId` without duplication.
  */
 export function formatBattleArmorEquipmentLine(
   eq: IBattleArmorMountedEquipment,
@@ -119,7 +120,7 @@ export function formatBattleArmorEquipmentLine(
   const parsedName = parseBattleArmorEquipmentLine(eq.name, 0);
   const idHasEncodedQualifiers =
     typeof eq.equipmentId === 'string' &&
-    eq.equipmentId.startsWith(`${eq.name}:`);
+    (eq.sourceRow === null || eq.equipmentId.startsWith(`${eq.name}:`));
   const parsedId = idHasEncodedQualifiers
     ? parseBattleArmorEquipmentLine(eq.equipmentId, 0)
     : undefined;

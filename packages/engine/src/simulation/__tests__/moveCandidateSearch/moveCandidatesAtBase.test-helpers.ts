@@ -3,6 +3,7 @@ import type {
   IHexGrid,
   IMovementCapability,
   IUnitPosition,
+  MovementTravelMode,
 } from '@/types/gameplay';
 
 import { MovementType } from '@/types/gameplay';
@@ -14,7 +15,6 @@ import {
   findPath,
   getMaxMP,
   type IMovementCostContext,
-  type UnitMovementType,
   movementModeForPath,
 } from '@/utils/gameplay/movement';
 import { calculateGroundPathTurningMpCost } from '@/utils/gameplay/movement/eventPath';
@@ -103,7 +103,7 @@ export function moveCandidatesAtBase(
 
 function toGroundUnitMovementType(
   movementType: MovementType,
-): UnitMovementType {
+): MovementTravelMode {
   return movementModeForPath(movementType) === 'run' ? 'run' : 'walk';
 }
 

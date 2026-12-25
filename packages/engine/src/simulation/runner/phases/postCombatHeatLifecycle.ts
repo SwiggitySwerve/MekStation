@@ -37,10 +37,9 @@ export type CriticalSlotManifestsByUnit = Map<string, CriticalSlotManifest>;
 export function wakePilotIfConsciousnessReturns(options: {
   readonly unit: IUnitGameState;
   readonly turn: number;
-  readonly emission: IHeatEmissionContext | undefined;
+  readonly emission: IHeatEmissionContext;
 }): IUnitGameState {
   const { emission, turn, unit } = options;
-  if (!emission) return unit;
   const { d6Roller, events, gameId } = emission;
   return rollPilotWakeUps(unit, events, turn, d6Roller).reduce((now, roll) => {
     events.push(
@@ -62,7 +61,7 @@ export function applyHeatShutdownCheck(options: {
   readonly heat: number;
   readonly turn: number;
   readonly hotDogTargetNumberModifier: number;
-  readonly emission: IHeatEmissionContext | undefined;
+  readonly emission: IHeatEmissionContext;
 }): { readonly unit: IUnitGameState; readonly shutdown: boolean } {
   const { emission, heat, hotDogTargetNumberModifier, turn, unit, unitId } =
     options;
@@ -74,7 +73,6 @@ export function applyHeatShutdownCheck(options: {
 
   if (
     unit.shutdown ||
-    !emission ||
     (shutdownTargetNumber <= 0 && heat < HEAT_THRESHOLDS.AUTO_SHUTDOWN)
   ) {
     return { unit, shutdown };
@@ -133,7 +131,7 @@ export function applyHeatAmmoExplosions(options: {
   readonly unit: IUnitGameState;
   readonly unitId: string;
   readonly heat: number;
-  readonly emission: IHeatEmissionContext | undefined;
+  readonly emission: IHeatEmissionContext;
   readonly weaponsByUnit?: ReadonlyMap<string, readonly IWeapon[]>;
   readonly targetNumberModifier: number;
   readonly maxTechHeatScale?: boolean;
@@ -150,10 +148,6 @@ export function applyHeatAmmoExplosions(options: {
     unitId,
     weaponsByUnit,
   } = options;
-  if (!emission) {
-    return { state: currentState, unit };
-  }
-
   const state = applyHeatInducedAmmoExplosions({
     currentState,
     unit,
@@ -180,10 +174,10 @@ export function applyHeatCriticalDamage(options: {
   readonly maxTechHeatScale?: boolean;
   readonly manifestsByUnit?: CriticalSlotManifestsByUnit;
   readonly optionalRules?: readonly string[];
-  readonly emission: IHeatEmissionContext | undefined;
+  readonly emission: IHeatEmissionContext;
 }): IGameState {
   const { emission, heat, state, unitId } = options;
-  if (!options.maxTechHeatScale || !emission) return state;
+  if (!options.maxTechHeatScale) return state;
   // A unit without slots of its own remembers a hit on the stock ones.
   if (!state.units[unitId]?.criticalSlotManifest)
     createWeaponAttackManifestResolver(options.manifestsByUnit)(unitId);
@@ -235,10 +229,9 @@ export function commitHeatPhaseUnit(options: {
 export function applyHeatRadicalSinks(options: {
   readonly unit: IUnitGameState;
   readonly turn: number;
-  readonly emission: IHeatEmissionContext | undefined;
+  readonly emission: IHeatEmissionContext;
 }): IUnitGameState {
   const { emission, turn, unit } = options;
-  if (!emission) return unit;
   const payload = rollRadicalHeatSinks(
     unit,
     () => emission.d6Roller() + emission.d6Roller(),
@@ -262,9 +255,8 @@ export function applyHeatRadicalSinks(options: {
 export function applyHeatBlueShield(
   state: IGameState,
   unitId: string,
-  emission: IHeatEmissionContext | undefined,
+  emission: IHeatEmissionContext,
 ): IGameState {
-  if (!emission) return state;
   const payload = rollBlueShield(
     entryAt(state.units, unitId),
     () => emission.d6Roller() + emission.d6Roller(),
