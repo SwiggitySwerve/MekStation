@@ -12,7 +12,12 @@ import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
 import { plural } from '@/utils/formatting/plural';
 
-import { captiveValue, isContractOver, withoutCaptives } from './captives';
+import {
+  captiveValue,
+  isContractOver,
+  openCaptiveOffer,
+  withoutCaptives,
+} from './captives';
 import { isBondsman } from './fate';
 import { prisonerEntry } from './patients';
 import { withoutPrisoners } from './ransom';
@@ -93,7 +98,7 @@ export function boughtBackPeople(
         pilotIds: [captive.pilotId],
         amount: captiveValue([captive.pilotId], roster),
       }
-    : pilotId === undefined && campaign.capturedRansomOffer;
+    : pilotId === undefined && openCaptiveOffer(campaign);
   if (!terms) return 'The enemy makes no such offer.';
   if (terms.amount > campaign.finances.balance.amount)
     return 'You do not have the money for this ransom.';

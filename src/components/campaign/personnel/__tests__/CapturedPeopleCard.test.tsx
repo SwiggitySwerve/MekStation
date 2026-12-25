@@ -8,6 +8,8 @@ import {
   resetCampaignStore,
   useCampaignStore,
 } from '@/stores/campaign/useCampaignStore';
+import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
+import { createContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
 
 import { CapturedPeopleCard } from '../CapturedPeopleCard';
@@ -36,15 +38,23 @@ it('pays the ransom, and says so when the money is missing', () => {
     // No such contract any more: they can be bought back at plain value.
     contractId: 'gone',
   };
+  const contract = createContract({
+    id: 'raid',
+    name: 'Raid',
+    employerId: 'Davion',
+    targetId: 'Kurita',
+    status: MissionStatus.ACTIVE,
+  });
   const { updateCampaign, campaign } = useCampaignStore().getState();
   const balance = () =>
     useCampaignStore().getState().campaign!.finances.balance.amount;
   const start = 5000;
   updateCampaign({
     finances: { ...campaign!.finances, balance: new Money(start) },
+    missions: new Map([[contract.id, contract]]),
     capturedPeople: [
       { ...captive, pilotId: 'a' },
-      { ...captive, pilotId: 'b' },
+      { ...captive, pilotId: 'b', contractId: contract.id },
     ],
     capturedRansomOffer: {
       pilotIds: ['b'],

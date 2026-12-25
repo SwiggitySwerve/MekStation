@@ -136,7 +136,14 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
   });
 
   it('keeps an open offer for our own people', () => {
-    const access = enroll(mode, '3025-01-06', (_saved, captive) => ({
+    const access = enroll(mode, '3025-01-06', (saved, captive) => ({
+      // The enemy asks a ransom only while the contract runs.
+      missions: [
+        ...saved.missions,
+        ...vaultSoloContracts(saved)
+          .slice(0, 1)
+          .map((one) => [one.id, { ...one, status: MissionStatus.ACTIVE }]),
+      ],
       capturedRansomOffer: {
         pilotIds: [captive],
         amount: 250_000,
