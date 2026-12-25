@@ -62,7 +62,7 @@ interface ICoopMissionLaunchSurfaceProps {
   readonly waitingFor?: string;
   /** Plain-language server refusal of this player's last pick. */
   readonly participationRefusal?: string | null;
-  /** True while a refusal leaves this player's pick unconfirmed. */
+  /** True while the server has not confirmed this player's pick. */
   readonly participationUnconfirmed?: boolean;
   /** Changes when the shared rules should be read again. */
   readonly rulesPrompts?: number;

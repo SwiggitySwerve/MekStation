@@ -65,7 +65,7 @@ export function useMissionForces(
   readonly localPick: MissionForcePick;
   readonly records: readonly ICoopParticipationRecord[];
   readonly refusal: string | null;
-  /** True while a refusal leaves this player with no pick that stands. */
+  /** True while the server has not confirmed the pick shown for this player. */
   readonly unconfirmed: boolean;
   /** Counts the frames after which the shared rules are read again. */
   readonly rulesPrompts: number;
@@ -225,6 +225,8 @@ export function useMissionForces(
       const local = playerId === localPlayerId;
       if (local) {
         askedRef.current = true;
+        // Without a seat nobody answers, so there is nothing to wait for.
+        setUnconfirmed(seat !== null);
         showLocalPick(pick);
       }
       (seat && boundCampaignSyncTransport(seat))?.sendParticipation(

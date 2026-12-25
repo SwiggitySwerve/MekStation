@@ -1339,6 +1339,26 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
     );
   });
 
+  it('launches only once the server has confirmed the host picked something else', async () => {
+    const { rootForce } = await mountHost();
+    const socket = sockets[0];
+    socket.open();
+    await act(async () => socket.inject(ownPick(rootForce.id, 'deploy')));
+    await act(async () => socket.inject(guestPick('deploy')));
+    const launch = screen.getByTestId('coop-launch-mission');
+    await waitFor(() => expect(launch).toBeEnabled());
+
+    fireEvent.click(screen.getByTestId('participation-command-hq'));
+    expect(launch).toBeDisabled();
+    await act(async () =>
+      socket.inject({
+        ...ownPick(rootForce.id, 'deploy'),
+        participation: { missionId: 'mission-alpha', choice: 'command-hq' },
+      }),
+    );
+    expect(launch).toBeEnabled();
+  });
+
   it('keeps launch unavailable when the first pick is refused', async () => {
     await mountHost();
     const socket = sockets[0];
