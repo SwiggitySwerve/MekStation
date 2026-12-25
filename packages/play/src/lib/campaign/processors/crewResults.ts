@@ -124,6 +124,22 @@ export interface IReviewedCrew {
   readonly others: readonly IReviewedPerson[];
 }
 
+/** The roster's names of the units in this battle, by the unit's id in it. */
+export function reviewedUnitNames(
+  campaign: ICampaign,
+  outcome: ICombatOutcome,
+  units: readonly IRosterUnitProjection[],
+): Readonly<Record<string, string>> {
+  return Object.fromEntries(
+    planOutcomeUnitWrites(campaign, outcome).writes.flatMap(
+      ({ delta, rosterUnitId }) => {
+        const unit = units.find(({ unitId }) => unitId === rosterUnitId);
+        return unit?.unitName ? [[delta.unitId, unit.unitName]] : [];
+      },
+    ),
+  );
+}
+
 /**
  * The crews of several people in this battle, by the unit's id in it. Once
  * `applied`, the roster already has the battle's kills. A battle from before
@@ -145,6 +161,7 @@ export function reviewedCrews({
 }): Readonly<Record<string, IReviewedCrew>> {
   const { writes, appliedManifest } = planOutcomeUnitWrites(campaign, outcome);
   const tracked = trackedPeople(outcome);
+  const unitNames = reviewedUnitNames(campaign, outcome, units);
   const crews: Record<string, IReviewedCrew> = {};
   for (const { delta, rosterUnitId } of writes) {
     const limits = campaign.unitMaxStates?.[rosterUnitId];
@@ -167,9 +184,7 @@ export function reviewedCrews({
       careerKills: person.campaignKills - (applied ? kills : 0),
     }));
     if (others.length === 0) continue;
-    const unitName = units.find(
-      ({ unitId }) => unitId === rosterUnitId,
-    )?.unitName;
+    const unitName = unitNames[delta.unitId];
     crews[delta.unitId] = {
       rosterUnitId,
       ...(unitName && { unitName }),

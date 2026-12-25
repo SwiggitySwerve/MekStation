@@ -17,7 +17,6 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useEffect, useId, useMemo, useState } from 'react';
 
-import type { IReviewedCrew } from '@/lib/campaign/processors/crewResults';
 import type { ICampaignOptions } from '@/types/campaign/Campaign';
 import type { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
@@ -37,6 +36,10 @@ import { Button, buttonClasses } from '@/components/ui/Button';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { Notice } from '@/components/ui/Notice';
 import { PageError } from '@/components/ui/PageLayout';
+import {
+  reviewedUnitNames,
+  type IReviewedCrew,
+} from '@/lib/campaign/processors/crewResults';
 import { writesPilotVault } from '@/lib/campaign/processors/pilotVaultReadiness';
 import { previewBattleSettlement } from '@/lib/campaign/processors/previewBattleSettlement';
 import { withDriversRolled } from '@/lib/campaign/processors/vehicleCrewFate';
@@ -70,6 +73,8 @@ export interface PostBattleReviewScreenProps {
   /** Resolved contract metadata for the contract panel. */
   readonly contractName?: string | null;
   readonly contractStatus?: MissionStatus | null;
+  /** The roster's unit names, keyed by unit id. */
+  readonly unitNames?: Readonly<Record<string, string>>;
   /** Pilot name lookup keyed by unit id. */
   readonly pilotNames?: Readonly<Record<string, string>>;
   /** Career kills before this battle, keyed by unit id. */
@@ -110,6 +115,7 @@ export function PostBattleReviewScreen({
   previewNote = null,
   contractName = null,
   contractStatus = null,
+  unitNames,
   pilotNames = {},
   careerKills,
   crews,
@@ -145,7 +151,12 @@ export function PostBattleReviewScreen({
         )}
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <CasualtyPanel outcome={outcome} playerSide={playerSide} />
+          <CasualtyPanel
+            outcome={outcome}
+            playerSide={playerSide}
+            unitNames={unitNames}
+            pilotNames={pilotNames}
+          />
           <PilotXpPanel
             outcome={outcome}
             playerSide={playerSide}
@@ -456,6 +467,15 @@ export default function PostBattleReviewPage(): React.ReactElement {
           recorded
             ? campaign?.missions.get(outcome.contractId ?? '')?.status
             : preview?.contractStatus
+        }
+        unitNames={
+          campaign
+            ? reviewedUnitNames(
+                campaign,
+                outcome,
+                useCampaignRosterStore.getState().units,
+              )
+            : undefined
         }
         pilotNames={rosterPilotNames(outcome)}
         careerKills={rosterCareerKills(outcome, outcomeApplied)}

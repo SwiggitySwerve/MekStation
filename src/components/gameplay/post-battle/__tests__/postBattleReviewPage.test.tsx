@@ -298,6 +298,37 @@ describe('PostBattleReviewPage — Apply before the pilot vault loaded (review F
     expect(crewmate).toHaveTextContent('Review GunnerGunner · Vedette');
   });
 
+  it('lists a damaged unit under its own name, with its pilot below', () => {
+    const store = seedUnloadedVault(200);
+    useCampaignRosterStore.setState({
+      units: [
+        {
+          unitId: 'unit-1',
+          unitName: 'Vedette',
+          chassisVariant: 'Vedette',
+          readiness: 'Ready',
+          pilotId: PILOT,
+        },
+      ],
+    });
+    const outcome = makeOutcome();
+    store.setState({
+      pendingBattleOutcomes: [
+        {
+          ...outcome,
+          unitDeltas: outcome.unitDeltas.map((delta) => ({
+            ...delta,
+            finalStatus: UnitFinalStatus.Damaged,
+          })),
+        },
+      ],
+    });
+    render(<PostBattleReviewPage />);
+    expect(screen.getByTestId('casualty-row-unit-1')).toHaveTextContent(
+      /^VedetteReview Pilot/,
+    );
+  });
+
   it('previews kill XP from the kills on the campaign roster', () => {
     const store = seedUnloadedVault(200);
     const { campaign } = store.getState();

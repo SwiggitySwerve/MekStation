@@ -180,6 +180,35 @@ describe('Post-battle review panels', () => {
     ).toHaveTextContent('Medium Laser');
   });
 
+  it('CasualtyPanel names the unit, with its pilot below', () => {
+    const outcome = makeOutcome();
+    const row = () => screen.getByTestId('casualty-row-unit-player-1');
+    const { rerender } = render(
+      <CasualtyPanel
+        outcome={outcome}
+        unitNames={{ 'unit-player-1': 'Ares ARS-V1 Zeus' }}
+        pilotNames={{ 'unit-player-1': 'Major Test' }}
+      />,
+    );
+    expect(row()).toHaveTextContent(/^Ares ARS-V1 ZeusMajor Test/);
+    // A unit without a pilot, and one the roster no longer has.
+    rerender(
+      <CasualtyPanel
+        outcome={outcome}
+        unitNames={{ 'unit-player-1': 'Ares ARS-V1 Zeus' }}
+      />,
+    );
+    expect(row()).toHaveTextContent(/^Ares ARS-V1 ZeusDamaged/);
+    const recorded = outcome.report.units[0].designation;
+    rerender(
+      <CasualtyPanel
+        outcome={outcome}
+        pilotNames={{ 'unit-player-1': recorded }}
+      />,
+    );
+    expect(row().textContent?.split(recorded)).toHaveLength(2);
+  });
+
   it('CasualtyPanel shows empty state when no units took damage', () => {
     const outcome = makeOutcome({
       unitDeltas: [
