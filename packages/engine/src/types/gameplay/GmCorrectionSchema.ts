@@ -72,8 +72,9 @@ export const gmCorrectionSchema = z.discriminatedUnion('family', [
         z
           .object({
             location: z.string().min(1),
-            armor: z.number().int().nonnegative(),
-            structure: z.number().int().nonnegative(),
+            // What support lasers leave is not always whole.
+            armor: z.number().nonnegative(),
+            structure: z.number().nonnegative(),
           })
           .strict(),
       ),

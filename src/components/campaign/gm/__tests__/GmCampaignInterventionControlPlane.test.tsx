@@ -33,7 +33,7 @@ function fixedNow(): string {
   return '3025-01-01T00:00:00.000Z';
 }
 
-/** Set by a test to make the next funds command need manual takeover. */
+/** Set by a test to make the next correction need manual takeover. */
 let mockConflicts: readonly IInterventionConflict[] | undefined;
 
 jest.mock('../GmCampaignInterventionControlPlane.helpers', () => {
@@ -51,6 +51,35 @@ jest.mock('../GmCampaignInterventionControlPlane.helpers', () => {
         payload: { ...command.payload, conflicts: mockConflicts },
       };
     },
+  };
+});
+
+jest.mock('../GmCampaignBaseFixCommands', () => {
+  const actual = jest.requireActual<
+    typeof import('../GmCampaignBaseFixCommands')
+  >('../GmCampaignBaseFixCommands');
+  const conflicted =
+    <TInput, TCommand extends { readonly payload?: object }>(
+      build: (input: TInput) => TCommand,
+    ) =>
+    (input: TInput): TCommand => {
+      const command = build(input);
+      return {
+        ...command,
+        payload: { ...command.payload, conflicts: mockConflicts },
+      };
+    };
+  return {
+    ...actual,
+    buildRepairCompletionCommand: conflicted(
+      actual.buildRepairCompletionCommand,
+    ),
+    buildSalvageProcessedCommand: conflicted(
+      actual.buildSalvageProcessedCommand,
+    ),
+    buildUnitReloadReconciliationCommand: conflicted(
+      actual.buildUnitReloadReconciliationCommand,
+    ),
   };
 });
 
@@ -582,6 +611,32 @@ describe('GmCampaignInterventionControlPlane control state (K11)', () => {
     );
     expect(screen.getByTestId('gm-ledger-preview-btn')).not.toBeDisabled();
     expect(playerRowCount()).toBe(1);
+  });
+
+  it.each([
+    ['funds', 'Finances'],
+    ['repair', 'Repairs'],
+    ['salvage', 'Salvage'],
+    ['unit-reload', 'Unit readiness'],
+  ])('logs a manual takeover of a %s correction under %s', (type, word) => {
+    const apply = jest.fn();
+    render(
+      <GmCampaignInterventionControlPlane
+        campaign={withCharge(makeCampaignWithBaseFixes())}
+        onApplyCampaignUpdate={apply}
+        now={fixedNow}
+      />,
+    );
+    mockConflicts = [CONTRACT_CONFLICT];
+    previewCorrection(type);
+    fireEvent.click(screen.getByTestId('gm-ledger-manual-btn'));
+
+    for (const row of ['player', 'gm']) {
+      expect(
+        within(screen.getByTestId(`gm-ledger-${row}-row-1`)).getByText(word),
+      ).toBeInTheDocument();
+    }
+    expect(apply).not.toHaveBeenCalled();
   });
 
   it('disables manual takeover once it is recorded', () => {

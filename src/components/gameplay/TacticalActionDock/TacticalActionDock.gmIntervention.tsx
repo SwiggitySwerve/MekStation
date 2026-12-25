@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React from 'react';
 
 import type { GmTacticalCommandId } from '@/lib/interventions';
 import type {
@@ -13,13 +13,13 @@ import type {
   IPlayerVisibleInterventionRecord,
 } from '@/types/interventions';
 
-import { campaignLogLine } from '@/components/campaign/campaignLogLine';
-import { CampaignLogWords } from '@/components/campaign/CampaignLogRow';
-import { type AppIconName } from '@/components/ui/AppIcon';
 import { Button } from '@/components/ui/Button';
-import { LogRow } from '@/components/ui/Log';
-import { LOG_KINDS, type LogKind } from '@/components/ui/LogKind';
+import { LogSign } from '@/components/ui/Log';
+import { KindLogRow } from '@/components/ui/LogKind';
 import { Notice } from '@/components/ui/Notice';
+
+import { BattleLogWords, openingSign } from '../battleLog/BattleLogWords';
+import { useFormInView } from './useFormInView';
 
 export interface IGmTacticalCommandPreviewRequest {
   readonly commandId: GmTacticalCommandId;
@@ -45,9 +45,6 @@ export interface IGmTacticalInterventionSurface {
   readonly cancel?: (
     preview: IGmCascadePreview<IGmPrivateMetadata, IGmPublicEffect>,
   ) => void;
-  readonly manualTakeover?: (
-    preview: IGmCascadePreview<IGmPrivateMetadata, IGmPublicEffect>,
-  ) => void;
   readonly playerLog?: readonly IPlayerVisibleInterventionRecord<IGmPublicEffect>[];
 }
 
@@ -64,34 +61,24 @@ interface GmInterventionConfirmationPanelProps {
   readonly children?: React.ReactNode;
   readonly onApprove?: () => void;
   readonly onCancel: () => void;
-  readonly onManualTakeover?: () => void;
 }
 
 export function GmInterventionConfirmationPanel({
   previewState,
   onApprove,
   onCancel,
-  onManualTakeover,
   children,
 }: GmInterventionConfirmationPanelProps): React.ReactElement {
   const { commandLabel, preview } = previewState;
-  const panel = useRef<HTMLElement>(null);
-  // The dock scrolls: a panel opened below its visible part comes into view.
-  useEffect(() => {
-    panel.current?.scrollIntoView?.({ block: 'nearest' });
-  }, [commandLabel]);
+  const panel = useFormInView<HTMLElement>(commandLabel);
   const titleId = `gm-intervention-confirm-title-${preview.interventionId}`;
   const detailId = `gm-intervention-confirm-detail-${preview.interventionId}`;
   // The refusal above already says what a conflict with the same words would.
   const conflicts = preview.conflicts.filter(
     ({ message }) => message !== preview.reason,
   );
-  const manualTakeoverRequired =
-    preview.status === 'requires-manual-takeover' ||
-    preview.conflicts.some((conflict) => conflict.requiresManualTakeover);
   const ready = preview.status === 'ready';
   const approveDisabled = !ready || !onApprove;
-  const manualTakeoverDisabled = !manualTakeoverRequired || !onManualTakeover;
   const approvalIssueId = previewState.approvalIssue
     ? `${detailId}-approval-issue`
     : undefined;
@@ -100,12 +87,13 @@ export function GmInterventionConfirmationPanel({
     <section
       ref={panel}
       role="dialog"
+      tabIndex={-1}
       aria-modal="false"
       aria-labelledby={titleId}
       aria-describedby={
         approvalIssueId ? `${detailId} ${approvalIssueId}` : detailId
       }
-      className="border-border-theme bg-surface-raised max-w-md rounded border p-3 text-sm shadow"
+      className="border-border-theme bg-surface-raised max-w-md rounded border p-3 text-sm shadow outline-none"
       data-testid="gm-intervention-confirmation"
       data-gm-preview-status={preview.status}
     >
@@ -118,7 +106,6 @@ export function GmInterventionConfirmationPanel({
           type="button"
           onClick={onCancel}
           data-testid="gm-intervention-cancel"
-          aria-label="Cancel GM intervention preview"
         >
           Cancel
         </Button>
@@ -132,7 +119,11 @@ export function GmInterventionConfirmationPanel({
               What It Will Do
             </h4>
             <p id={detailId} className="text-text-theme-primary">
-              {preview.publicEffect?.summary ?? 'Players see no change.'}
+              {preview.publicEffect ? (
+                <CorrectionWords summary={preview.publicEffect.summary} />
+              ) : (
+                'Players see no change.'
+              )}
             </p>
           </section>
         ) : (
@@ -143,10 +134,7 @@ export function GmInterventionConfirmationPanel({
               className="!px-2 !py-1 !text-xs"
               data-testid="gm-intervention-refusal"
             >
-              {preview.reason ??
-                (manualTakeoverRequired
-                  ? 'This needs manual takeover.'
-                  : 'This cannot be approved.')}
+              {preview.reason ?? 'This cannot be approved.'}
             </Notice>
           </div>
         )}
@@ -162,9 +150,6 @@ export function GmInterventionConfirmationPanel({
               {conflicts.map((conflict) => (
                 <li key={`${conflict.code}:${conflict.message}`}>
                   {conflict.message}
-                  {conflict.requiresManualTakeover
-                    ? ' Manual takeover required.'
-                    : ''}
                 </li>
               ))}
             </ul>
@@ -194,59 +179,40 @@ export function GmInterventionConfirmationPanel({
         >
           Approve
         </Button>
-        <Button
-          type="button"
-          onClick={onManualTakeover}
-          disabled={manualTakeoverDisabled}
-          data-testid="gm-intervention-manual-takeover"
-        >
-          Manual Takeover
-        </Button>
       </div>
     </section>
   );
 }
 
-/** The icon for what a correction changed; `kind` is what that icon says. */
-function correctionSign({
-  family,
+/** A correction in the words and icons of its row in the battle log. */
+function CorrectionWords({
   summary,
-  changedStateRefs,
-}: IGmPublicEffect): {
-  readonly icon: AppIconName;
-  readonly word: string;
-  readonly className?: string;
-  readonly kind?: LogKind;
-} {
-  const changed = (field: string): boolean =>
-    changedStateRefs.some((ref) => ref.endsWith(`:${field}`));
-  switch (family) {
-    case 'damage-critical':
-      return { ...LOG_KINDS.damaged, word: 'Damage', kind: 'damaged' };
-    case 'heat-ammo':
-      return changed('heat')
-        ? { icon: 'flame', word: 'Heat', className: 'text-orange-400' }
-        : { icon: 'ammo', word: 'Ammunition' };
-    case 'reposition-facing':
-      return changed('position')
-        ? { icon: 'movement', word: 'Movement' }
-        : { icon: 'turn', word: 'Facing' };
-    case 'turn-order':
-      if (/\bnext phase\b/.test(summary))
-        return { icon: 'step-forward', word: 'Phase' };
-      return /^GM rolled /.test(summary)
-        ? { ...LOG_KINDS.roll, kind: 'roll' }
-        : { icon: 'first', word: 'Initiative' };
-    case 'lifecycle':
-      if (/ as rescued\.$/.test(summary))
-        return { ...LOG_KINDS.rescued, kind: 'rescued' };
-      break;
-    case 'objective-state':
-      return { ...LOG_KINDS.objective, word: 'Objective', kind: 'objective' };
-    case 'attack-resolution':
-      return { ...LOG_KINDS.roll, kind: 'roll' };
-  }
-  return { ...LOG_KINDS.gameMaster, kind: 'gameMaster' };
+}: {
+  readonly summary: string;
+}): React.ReactElement {
+  return (
+    <>
+      {summary.split(' · ').map((part, index) => {
+        const sign = openingSign(part);
+        return (
+          <React.Fragment key={index}>
+            {index > 0 && ' · '}
+            {sign && (
+              <>
+                <LogSign
+                  icon={sign.icon}
+                  className={sign.className}
+                  word={sign.word}
+                  title={sign.word}
+                />{' '}
+              </>
+            )}
+            <BattleLogWords text={sign ? sign.rest : part} />
+          </React.Fragment>
+        );
+      })}
+    </>
+  );
 }
 
 export function GmInterventionPlayerLog({
@@ -258,30 +224,19 @@ export function GmInterventionPlayerLog({
 
   return (
     <section
-      aria-label="Player-visible GM intervention log"
+      aria-label="Corrections the Players See"
       className="text-text-theme-secondary max-w-sm text-xs"
       data-testid="gm-intervention-player-log"
     >
-      {records.map(({ id, publicEffect }) => {
-        const { summary } = publicEffect;
-        const sign = correctionSign(publicEffect);
-        return (
-          <LogRow
-            key={id}
-            icon={sign.icon}
-            iconClassName={sign.className}
-            iconTitle={sign.word}
-            title={summary}
-            text={
-              <CampaignLogWords
-                parts={campaignLogLine('technical', summary).parts}
-                rowKind={sign.kind ?? 'gameMaster'}
-              />
-            }
-            data-gm-log-record-id={id}
-          />
-        );
-      })}
+      {records.map((record) => (
+        <KindLogRow
+          key={record.id}
+          kind="gameMaster"
+          title={record.publicEffect.summary}
+          text={<CorrectionWords summary={record.publicEffect.summary} />}
+          data-gm-log-record-id={record.id}
+        />
+      ))}
     </section>
   );
 }
@@ -298,7 +253,6 @@ function PrivateDetail({
   const rows = [
     ['Default Outcome', privateMetadata?.defaultOutcome],
     ['Hidden Notes', privateMetadata?.hiddenNotes],
-    ['Manual Takeover', privateMetadata?.manualTakeoverNotes],
   ].filter((row) => row[1]);
   if (rows.length === 0) return null;
 

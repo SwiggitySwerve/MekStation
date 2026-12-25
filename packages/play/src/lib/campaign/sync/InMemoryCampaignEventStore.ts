@@ -18,7 +18,6 @@ import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 import { InMemoryStoreCapabilityPorts } from '@/lib/events/inMemoryStoreCapabilityPorts';
 
 import {
-  CampaignEventSequenceCollisionError,
   type CampaignCommandBatchResult,
   type ICampaignCommandBatchInput,
   type ICampaignCommandReceipt,
@@ -55,24 +54,6 @@ export class InMemoryCampaignEventStore
   ) {
     super(options.branchCreationSeam);
   }
-
-  appendEvent = async (
-    campaignId: string,
-    event: ICampaignEvent,
-  ): Promise<void> => {
-    const record = this.getOrCreate(campaignId);
-    // Sequence-collision check FIRST — a collision rejects and mutates
-    // nothing (the transactional all-or-nothing guarantee).
-    if (record.sequences.has(event.sequence)) {
-      throw new CampaignEventSequenceCollisionError(campaignId, event.sequence);
-    }
-    record.events.push(event);
-    record.sequences.add(event.sequence);
-    // Keep the log sorted so `getEvents` is a cheap slice/filter. A
-    // host always appends ascending, so this sort is near-free, but it
-    // makes an out-of-order append (a test, a recovery splice) correct.
-    record.events.sort((left, right) => left.sequence - right.sequence);
-  };
 
   appendCommandBatch = async (
     campaignId: string,

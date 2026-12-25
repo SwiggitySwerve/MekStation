@@ -6,23 +6,11 @@ import React from 'react';
 import { GmInterventionPlayerLog } from '../TacticalActionDock.gmIntervention';
 
 it.each([
-  ['damage-critical', 'GM correction of damage for Atlas.', 'damage', 'impact'],
-  ['heat-ammo', 'GM correction of heat for Atlas.', 'heat', 'flame'],
-  ['heat-ammo', 'GM correction of ammunition for Atlas.', 'ammo', 'ammo'],
-  ['reposition-facing', 'GM correction for Atlas.', 'position', 'movement'],
-  ['reposition-facing', 'GM correction for Atlas.', 'facing', 'turn'],
-  [
-    'turn-order',
-    'GM advanced the battle to the next phase.',
-    '',
-    'step-forward',
-  ],
-  ['turn-order', 'GM rolled initiative.', '', 'roll'],
-  ['turn-order', 'GM correction of initiative.', '', 'first'],
-  ['lifecycle', 'GM marked Destroyed Hope as rescued.', '', 'rescued'],
-  ['objective-state', 'GM correction of an objective marker.', '', 'objective'],
-  ['attack-resolution', 'Attack result corrected by the GM.', '', 'roll'],
-])('%s: "%s" (%s)', (family, summary, field, icon) => {
+  ['Heat 9', ['lock', 'flame']],
+  ['Damaged · 5 · Left Arm', ['lock', 'impact']],
+  // Written before corrections used the words of the battle log.
+  ['GM correction of heat for Destroyed Hope.', ['lock']],
+])('%s', (summary, icons) => {
   render(
     <GmInterventionPlayerLog
       records={[
@@ -35,8 +23,7 @@ it.each([
           targetRefs: [],
           publicEffect: {
             summary,
-            family,
-            changedStateRefs: [`unit:atlas-1:${field}`],
+            changedStateRefs: ['unit:atlas-1:heat'],
           },
           createdAt: '2026-06-20T07:00:00.000Z',
         },
@@ -44,10 +31,11 @@ it.each([
     />,
   );
   const row = screen.getByTitle(summary);
-  expect(row.querySelector('[data-icon-name]')).toHaveAttribute(
-    'data-icon-name',
-    icon,
-  );
+  expect(
+    Array.from(row.querySelectorAll('[data-icon-name]'), (icon) =>
+      icon.getAttribute('data-icon-name'),
+    ),
+  ).toEqual(icons);
   // A name that holds a standard word stays as written.
   expect(row).toHaveTextContent(summary);
 });

@@ -4,31 +4,37 @@ import type { GmCombatInterventionCorrection } from '@/types/interventions';
 import { structureLocationOf } from '@/utils/gameplay/gmDamageRules';
 
 /**
- * The battle event payload for a correction, or undefined when the correction
- * has none: heat alone, the rounds of one ammunition bin, a hex with a facing,
- * armor and structure at one location, winner with first mover, a rescue, an
- * attack, and an objective's controller with its turns held do.
+ * The battle events' payloads for a correction, one for each value it sets;
+ * none when it has no event. Heat, the rounds of one ammunition bin, a hex with
+ * a facing, armor and structure at one location, winner with first mover, a
+ * rescue, an attack, and an objective's controller with its turns held have one.
  */
-export function toGmCorrectionPayload(
+export function toGmCorrectionPayloads(
   correction: GmCombatInterventionCorrection,
-): IGmCorrectionAppliedPayload | undefined {
-  if (correction.family === 'heat-ammo') {
-    const { unitId, heat, ammo, ammoState } = correction;
-    // Counts by weapon (`ammo`) name no bin, so they have no event.
-    if (ammo) return undefined;
-    if (!ammoState)
-      return heat === undefined ? undefined : { family: 'heat', unitId, heat };
-    // One event sets one value: the rounds of one bin, with no heat.
-    const [bin, ...others] = Object.entries(ammoState);
-    return heat !== undefined || !bin || others.length
-      ? undefined
-      : {
-          family: 'ammo',
-          unitId,
-          binId: bin[0],
-          remainingRounds: bin[1].remainingRounds,
-        };
+): readonly IGmCorrectionAppliedPayload[] {
+  if (correction.family !== 'heat-ammo') {
+    const payload = onePayload(correction);
+    return payload ? [payload] : [];
   }
+  const { unitId, heat, ammo, ammoState } = correction;
+  const bins = Object.entries(ammoState ?? {});
+  // Counts by weapon (`ammo`) name no bin, so they have no event.
+  if (ammo || bins.length > 1) return [];
+  return [
+    ...(heat === undefined ? [] : [{ family: 'heat', unitId, heat } as const]),
+    ...bins.map(
+      ([binId, { remainingRounds }]) =>
+        ({ family: 'ammo', unitId, binId, remainingRounds }) as const,
+    ),
+  ];
+}
+
+function onePayload(
+  correction: Exclude<
+    GmCombatInterventionCorrection,
+    { readonly family: 'heat-ammo' }
+  >,
+): IGmCorrectionAppliedPayload | undefined {
   if (correction.family === 'reposition-facing') {
     const { unitId, position, facing, secondaryFacing } = correction;
     return position && facing !== undefined
