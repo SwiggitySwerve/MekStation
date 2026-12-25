@@ -27,7 +27,6 @@ const SALVAGE_LOADING = {
 export default function SalvagePage(): React.ReactElement {
   const shell = CampaignShell.useCampaignPageShell('Salvage');
   const loadStatus = CampaignShell.useCampaignLoadStatus();
-  const [, setDecisionTick] = useState(0);
   const [decisionError, setDecisionError] = useState<string | null>(null);
   const [deciding, setDeciding] = useState(false);
 
@@ -60,7 +59,6 @@ export default function SalvagePage(): React.ReactElement {
           setDecisionError(
             result.reason ?? 'The salvage decision could not be saved.',
           );
-        setDecisionTick((tick) => tick + 1);
       })
       .catch((error: unknown) => {
         setDecisionError(

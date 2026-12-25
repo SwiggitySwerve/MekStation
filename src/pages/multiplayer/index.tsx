@@ -29,18 +29,13 @@ import { mintToken } from '@/lib/multiplayer/client/playerToken';
 import { createMatch } from '@/pages-modules/multiplayer/createMatch';
 import { usePlayerSession } from '@/pages-modules/multiplayer/usePlayerSession';
 import { hidesInformation } from '@/utils/gameplay/hiddenInformation';
+import { readJson, sendRequest } from '@/utils/loadJson';
 
 // =============================================================================
 // Types
 // =============================================================================
 
 type Step = 'auth' | 'create' | 'join';
-
-interface IInviteResponse {
-  readonly matchId: string;
-  readonly status: string;
-  readonly layout?: string;
-}
 
 // =============================================================================
 // Page
@@ -99,7 +94,9 @@ export default function MultiplayerHubPage(): React.ReactElement {
    */
   async function handleJoin(roomCode: string): Promise<void> {
     await withAuth('join', async (auth) => {
-      const res = await fetch(
+      const failed = 'The match could not be joined';
+      const res = await sendRequest(
+        failed,
         `/api/multiplayer/invites/${encodeURIComponent(roomCode)}`,
         {
           headers: {
@@ -110,16 +107,11 @@ export default function MultiplayerHubPage(): React.ReactElement {
       if (res.status === 404) {
         throw new Error(`No active match with room code ${roomCode}`);
       }
-      if (!res.ok) {
-        const data = (await res.json()) as { error?: string };
-        throw new Error(data.error ?? `HTTP ${res.status}`);
-      }
       // Invite endpoint returns matchId+status — we use the room code
       // the user typed as the lobby URL key (it's the human-friendly
       // identifier; the lobby page resolves it again via the same
       // endpoint to fetch matchId).
-      const _data = (await res.json()) as IInviteResponse;
-      void _data;
+      await readJson(failed, res);
       void router.push(`/multiplayer/lobby/${encodeURIComponent(roomCode)}`);
     });
   }

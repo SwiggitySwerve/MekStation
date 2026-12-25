@@ -1,8 +1,15 @@
+import { useRouter } from 'next/router';
 import React, { useEffect, useState } from 'react';
 
+import type { IFailedLoadAnswer } from '@/stores/campaign/campaignSaveState.types';
+
 import { isElectron } from '@/components/settings/useElectron';
-import { PageError } from '@/components/ui';
+import { LoadingCards, PageError, PageLayout } from '@/components/ui';
 import { isLifecycleRefusalCode } from '@/lib/campaign/persistence/lifecycleReaderGate';
+import {
+  SOLO_CAMPAIGN_CODE,
+  soloOperationsPath,
+} from '@/lib/campaign/soloRoutes';
 import { CAMPAIGN_NOT_FOUND } from '@/stores/campaign/campaignSaveState';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 
@@ -10,8 +17,29 @@ export interface CampaignLoadFailure {
   /** The server answered, and it does not have this campaign. */
   readonly missing: boolean;
   readonly message: string;
-  /** Absent when asking again cannot help: this copy must be updated. */
+  /** Absent when asking again cannot help. */
   readonly onRetry?: () => void;
+  /** Where this campaign is shown instead. */
+  readonly leadsTo?: string;
+}
+
+/** The answer that failed the last load, if the server gave one. */
+export function useFailedLoad(): IFailedLoadAnswer | undefined {
+  return useCampaignPersistenceStore((state) =>
+    state.saveState === 'error' ? state.failedLoad : undefined,
+  );
+}
+
+/** The same request gets the same answer: a 4xx, except 408 and 429. */
+export function isFinalAnswer(answer: IFailedLoadAnswer | undefined): boolean {
+  const status = answer?.status;
+  return (
+    status !== undefined &&
+    status >= 400 &&
+    status < 500 &&
+    status !== 408 &&
+    status !== 429
+  );
 }
 
 /**
@@ -32,6 +60,7 @@ export function useCampaignLoadFailure(
   const loadCampaign = useCampaignPersistenceStore(
     (state) => state.loadCampaign,
   );
+  const failedLoad = useFailedLoad();
   const [failure, setFailure] = useState<
     (CampaignLoadFailure & { readonly campaignId: string }) | null
   >(null);
@@ -49,10 +78,23 @@ export function useCampaignLoadFailure(
       });
       return;
     }
+    const reason = `The campaign could not be read (${errorMessage ?? 'no answer'}).`;
+    if (isFinalAnswer(failedLoad)) {
+      setFailure({
+        campaignId,
+        missing,
+        message: reason,
+        leadsTo:
+          failedLoad?.code === SOLO_CAMPAIGN_CODE
+            ? soloOperationsPath(campaignId)
+            : undefined,
+      });
+      return;
+    }
     setFailure({
       campaignId,
       missing,
-      message: `The campaign could not be read (${errorMessage ?? 'no answer'}). MekStation keeps trying.`,
+      message: `${reason} MekStation keeps trying.`,
       onRetry: () => {
         setFailure(null);
         void loadCampaign(campaignId);
@@ -61,6 +103,7 @@ export function useCampaignLoadFailure(
   }, [
     campaignId,
     errorMessage,
+    failedLoad,
     loadCampaign,
     requested,
     saveRefusal,
@@ -75,6 +118,24 @@ export function CampaignLoadFailurePage({
 }: {
   readonly failure: CampaignLoadFailure;
 }): React.ReactElement {
+  const router = useRouter();
+  const { leadsTo } = failure;
+
+  useEffect(() => {
+    if (leadsTo) void router.replace(leadsTo);
+  }, [leadsTo, router]);
+
+  if (leadsTo) {
+    return (
+      <PageLayout
+        title="Campaign"
+        subtitle="Loading campaign..."
+        maxWidth="wide"
+      >
+        <LoadingCards />
+      </PageLayout>
+    );
+  }
   return (
     <PageError
       title="Could Not Load the Campaign"

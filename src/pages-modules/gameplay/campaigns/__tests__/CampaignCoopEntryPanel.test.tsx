@@ -481,6 +481,29 @@ describe('CampaignCoopEntryPanel onboarding affordances', () => {
     ).toHaveAttribute('href', '/settings#vault');
   });
 
+  it('stays open on Escape or a backdrop click while the join runs', async () => {
+    mockFetch.mockReturnValue(new Promise(() => undefined));
+    render(<CampaignCoopEntryPanel />);
+    fireEvent.click(screen.getByTestId('join-coop-campaign-btn'));
+    fireEvent.change(screen.getByTestId('join-coop-room-code-input'), {
+      target: { value: 'ABCDEF' },
+    });
+    fireEvent.change(screen.getByTestId('join-coop-password-input'), {
+      target: { value: 'vault-password' },
+    });
+    fireEvent.click(screen.getByTestId('join-coop-submit-btn'));
+    const dialog = screen.getByTestId('join-coop-dialog');
+
+    fireEvent.keyDown(screen.getByTestId('join-coop-room-code-input'), {
+      key: 'Escape',
+    });
+    // The backdrop is the dialog's parent.
+    fireEvent.mouseDown(dialog.parentElement!);
+    fireEvent.click(dialog.parentElement!);
+
+    expect(screen.queryByTestId('join-coop-dialog')).toBeInTheDocument();
+  });
+
   it('keeps the join error generic when invite lookup fails after minting', async () => {
     mockFetch.mockImplementation(async (url: string) => {
       if (url === '/api/multiplayer/auth/token') {
@@ -576,7 +599,7 @@ describe('CampaignCoopEntryPanel onboarding affordances', () => {
     mockGetCampaign.mockReturnValue({ id: 'campaign-host' });
     mockSaveCampaign.mockResolvedValue({
       status: 'error' as const,
-      errorMessage: 'server responded 500',
+      errorMessage: 'MekStation answered with error 500',
       retriedConflict: false,
     } as never);
     mockFetch.mockImplementation(async (url: string) => {
@@ -597,7 +620,7 @@ describe('CampaignCoopEntryPanel onboarding affordances', () => {
     fireEvent.click(screen.getByTestId('create-coop-campaign-btn'));
 
     const errorNotice = await screen.findByTestId('create-coop-unavailable');
-    expect(errorNotice).toHaveTextContent('server responded 500');
+    expect(errorNotice).toHaveTextContent('MekStation answered with error 500');
     expect(
       mockFetch.mock.calls.some(([url]) => url === '/api/multiplayer/matches'),
     ).toBe(false);
@@ -996,7 +1019,6 @@ describe('CampaignCoopEntryPanel credential choice (LSC-2)', () => {
     token?: () => Promise<Response> | Response;
     seat?: () => Promise<Response> | Response;
     seatList?: () => Promise<Response> | Response;
-    seatWrite?: () => Promise<Response> | Response;
   }
 
   /** Mint on either route succeeds unless overridden; the invite resolves to match-3. */
@@ -1014,7 +1036,7 @@ describe('CampaignCoopEntryPanel credential choice (LSC-2)', () => {
           if (body.action === 'mint') {
             return (overrides.seat ?? (() => reply(200, mintBody('Guest'))))();
           }
-          return overrides.seatWrite?.() ?? reply(404);
+          return reply(404);
         }
         if (url.startsWith('/api/multiplayer/invites/ABCDEF')) {
           return reply(200, {
@@ -1675,7 +1697,6 @@ describe('CampaignCoopEntryPanel credential choice (LSC-2)', () => {
         lists += 1;
         return lists === 2 ? pendingList.promise : reply(200, seatsBody(0));
       },
-      seatWrite: () => reply(503, {}),
     });
     const base = mockFetch.getMockImplementation()!;
     mockFetch.mockImplementation(

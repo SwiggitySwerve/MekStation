@@ -21,7 +21,6 @@ import {
   fetchSharedItemsList,
   requestVaultSync,
   revokeSharedItem,
-  sharedItemPath,
   withoutSharedItem,
 } from '@/pages-modules/shared/pageHelpers';
 import { SharedItemCard } from '@/pages-modules/shared/SharedItemCard';
@@ -66,10 +65,6 @@ export default function SharedPage(): React.ReactElement {
     }
   };
 
-  const handleView = (item: ISharedItem) => {
-    window.location.href = sharedItemPath(item);
-  };
-
   const handleRevoke = async (item: ISharedItem) => {
     setProcessingId(item.id);
     try {
@@ -100,6 +95,10 @@ export default function SharedPage(): React.ReactElement {
         message={error}
         backLink="/"
         backLabel="Return Home"
+        onRetry={() => {
+          setLoading(true);
+          void fetchSharedItems();
+        }}
       />
     );
   }
@@ -175,7 +174,6 @@ export default function SharedPage(): React.ReactElement {
                   item={item}
                   viewMode={viewMode}
                   isProcessing={processingId === item.id}
-                  onView={() => handleView(item)}
                   onRevoke={() => setRevoking(item)}
                 />
               ))}

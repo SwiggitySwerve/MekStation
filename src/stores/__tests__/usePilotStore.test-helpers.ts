@@ -171,7 +171,9 @@ describe('usePilotStore', () => {
         await result.current.loadPilots();
       });
 
-      expect(result.current.error).toContain('Failed to load pilots');
+      expect(result.current.error).toBe(
+        'The pilots could not be loaded. Check that MekStation is running, then try again.',
+      );
       expect(result.current.isLoading).toBe(false);
     });
 
@@ -184,7 +186,9 @@ describe('usePilotStore', () => {
         await result.current.loadPilots();
       });
 
-      expect(result.current.error).toBe('Network error');
+      expect(result.current.error).toBe(
+        'The pilots could not be loaded. Check that MekStation is running, then try again.',
+      );
       expect(result.current.isLoading).toBe(false);
     });
   });
@@ -821,6 +825,15 @@ describe('useFilteredPilots', () => {
     const { result } = renderHook(() => useFilteredPilots());
 
     expect(result.current).toHaveLength(2);
+  });
+
+  it('should ignore spaces around the search query', () => {
+    usePilotStore.setState({ searchQuery: ' viper ' });
+
+    const { result } = renderHook(() => useFilteredPilots());
+
+    expect(result.current).toHaveLength(1);
+    expect(result.current[0].callsign).toBe('Viper');
   });
 
   it('should handle empty search query', () => {

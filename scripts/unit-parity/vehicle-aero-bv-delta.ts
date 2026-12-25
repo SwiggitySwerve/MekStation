@@ -32,9 +32,9 @@ import {
   type IContractBVSource,
 } from '../../packages/engine/src/utils/construction/contractBVUnitAdapter';
 import { mechBVTerms } from '../../packages/engine/src/utils/construction/mechBV/bvTrace';
+import { calculateUnitBV as gateBV } from '../../packages/engine/src/utils/construction/mechBV/calculator';
 import { protoMechBVTerms } from '../../packages/engine/src/utils/construction/protomech';
 import { withProtoMechNativeIndices } from '../../packages/engine/src/utils/construction/protomech/nativeTraceEnrichment';
-import { calculateUnitBV as gateBV } from '../validate-units/validate-bv-calculator';
 import {
   buildDeltaReport,
   sourceKey,

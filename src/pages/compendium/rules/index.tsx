@@ -6,7 +6,7 @@ import React, { useEffect, useState } from 'react';
 
 import { CompendiumLayout } from '@/components/compendium';
 
-type AccentColor = 'amber' | 'cyan' | 'emerald' | 'rose' | 'violet';
+type AccentColor = 'amber' | 'cyan' | 'emerald' | 'rose';
 
 interface RuleItem {
   title: string;
@@ -193,12 +193,12 @@ const ruleSections: RuleSection[] = [
       {
         title: 'Standard Jump Jets',
         content:
-          'Light mechs: 0.5t each. Medium mechs: 1t each. Heavy mechs: 1t each. Assault mechs: 2t each.',
+          'Light mechs: 0.5t each. Medium mechs: 0.5t each. Heavy mechs: 1t each. Assault mechs: 1t each up to 85 tons, 2t each above.',
       },
       {
         title: 'Improved Jump Jets',
         content:
-          'Double the weight of standard jump jets but can jump farther (2× max jump MP).',
+          'Double the weight of standard jump jets, but can jump as far as the running MP instead of the walking MP.',
       },
       {
         title: 'MASC',
@@ -274,13 +274,6 @@ const accentColorStyles: Record<
     border: 'border-rose-500/30',
     navBg: 'hover:bg-rose-500/10',
     navActive: 'bg-rose-500/20 text-rose-400 border-rose-500/40',
-  },
-  violet: {
-    bg: 'bg-violet-500/20',
-    text: 'text-violet-400',
-    border: 'border-violet-500/30',
-    navBg: 'hover:bg-violet-500/10',
-    navActive: 'bg-violet-500/20 text-violet-400 border-violet-500/40',
   },
 };
 

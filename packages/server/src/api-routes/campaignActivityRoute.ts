@@ -1,12 +1,8 @@
 /**
  * `GET /api/campaigns/:id/activity` - one viewer's authoritative feed.
  *
- * This is the read that makes campaign activity recoverable at all. The
- * browser log it replaces lives in one device's storage, so "the GM
- * reloads the campaign" has never been a question the server could
- * answer; after this route it is, and the answer is derived from the
- * committed journal rather than from whatever that browser happened to
- * retain.
+ * The feed is derived from the committed journal, so it survives a reload or
+ * a change of device.
  *
  * Read-only by construction - there is no write path in this file, which
  * is how "reading your history never changes it" is guaranteed rather

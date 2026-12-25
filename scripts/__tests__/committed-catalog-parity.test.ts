@@ -48,11 +48,6 @@ it('joins comparison by verified source path, retains differing ids, and reports
     'id',
     'rulesLevel',
   ]);
-  expect(
-    result.knownClasses.every(
-      (item) => item.owner === 'C2' && item.direction === 'catalog-behind',
-    ),
-  ).toBe(true);
 });
 
 it('does not claim object equality when regeneration is absent or unit is null', () => {

@@ -135,6 +135,10 @@ describe('R4a server host bootstrap config preservation and trust boundary', () 
     const cripple = await open({ crippleThreshold: 40 });
     expect(cripple.crippleVictory).toMatchObject({ threshold: 40 });
     expect((await open({ forceRetreat: true })).retreatVictory).toBe(true);
+    // An encounter may carry both, and each ends the battle on its own.
+    const both = await open({ crippleThreshold: 40, forceRetreat: true });
+    expect(both.crippleVictory).toMatchObject({ threshold: 40 });
+    expect(both.retreatVictory).toBe(true);
     const plain = await open({});
     expect(plain.crippleVictory).toBeUndefined();
     expect(plain.retreatVictory).toBeUndefined();

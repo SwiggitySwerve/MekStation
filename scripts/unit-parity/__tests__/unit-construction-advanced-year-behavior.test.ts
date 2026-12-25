@@ -9,10 +9,8 @@ import {
   ADVANCED_YEAR_OWNER,
   ADVANCED_YEAR_RULE_PINS,
   advancedYearBehaviorLocalSetting,
-  buildAdvancedYearCellDesigns,
   isAdvancedTechArmorError,
   parseAdvancedTechArmorError,
-  probeAllAdvancedYearBehaviorCells,
   probeCellAdvancedGameYear,
   renderAdvancedYearBlk,
   type AdvancedYearCellId,
@@ -106,7 +104,7 @@ describe('pinned Java citations, cell scope, and module hygiene', () => {
     ]);
 
     const allSubtypes = ADVANCED_YEAR_CELL_IDS.flatMap((id) =>
-      buildAdvancedYearCellDesigns(id).map((d) => d.subtype),
+      ADVANCED_YEAR_DESIGN_SPECS[id].map((d) => d.subtype),
     );
     expect(allSubtypes).toEqual([
       'SmallCraft',
@@ -298,18 +296,6 @@ describe('real production assessAerospaceSource behavioral probes across all 3 c
       ).toEqual({ value: -1, owner: ADVANCED_YEAR_OWNER });
     },
   );
-
-  test('probeAllAdvancedYearBehaviorCells observes all 3 cells across all 5 concrete subtypes', () => {
-    const all = probeAllAdvancedYearBehaviorCells();
-    expect(Object.keys(all).sort()).toEqual([...ADVANCED_YEAR_CELL_IDS].sort());
-    for (const cellId of ADVANCED_YEAR_CELL_IDS) {
-      expect(all[cellId].status).toBe('observed');
-      expect(all[cellId].value).toBe(-1);
-    }
-    expect(
-      all['capital/TestAdvancedAerospace'].observations.map((o) => o.subtype),
-    ).toEqual(['JumpShip', 'WarShip', 'SpaceStation']);
-  });
 });
 
 describe('exact diagnostic attribution and isolated in-memory mutant kills', () => {

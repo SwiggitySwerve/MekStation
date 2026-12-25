@@ -86,20 +86,6 @@ describe('TacticalTurnRail compact battle header', () => {
     ).toHaveAccessibleName('Allied morale: Shaken, 3 of 7');
   });
 
-  it('wraps the morale readout with the host-supplied slot', () => {
-    render(
-      <TacticalTurnRail
-        {...props({
-          battleMorale: MORALE,
-          wrapMorale: (node) => <div data-testid="morale-slot">{node}</div>,
-        })}
-      />,
-    );
-    expect(
-      within(screen.getByTestId('morale-slot')).getByTestId('morale-indicator'),
-    ).toBeInTheDocument();
-  });
-
   it('omits morale when the session has none', () => {
     render(<TacticalTurnRail {...props()} />);
     expect(screen.queryByTestId('morale-indicator')).toBeNull();
@@ -112,7 +98,6 @@ describe('TacticalTurnRail compact battle header', () => {
           phaseAdvanceControl: {
             label: 'End Phase',
             disabled: false,
-            blockerReasons: [],
             hotkey: 'Enter',
             onAdvance: jest.fn(),
           },
@@ -146,7 +131,6 @@ describe('TacticalTurnRail compact battle header', () => {
           phaseAdvanceControl: {
             label: 'End Phase',
             disabled: false,
-            blockerReasons: [],
             onAdvance: jest.fn(),
           },
         })}
@@ -187,7 +171,6 @@ describe('TacticalTurnRail compact battle header', () => {
             label: 'End Phase',
             disabled: true,
             disabledReason: 'Atlas AS7-D: weapon attack',
-            blockerReasons: ['Atlas AS7-D: weapon attack'],
             hotkey: 'Enter',
             onAdvance: jest.fn(),
           },

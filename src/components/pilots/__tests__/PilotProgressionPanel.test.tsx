@@ -77,8 +77,14 @@ const paidTraining = (funds: number) =>
     </ToastProvider>,
   );
 
-it('shows the C-bill price beside the XP price', () => {
+it('shows the C-bill price beside the XP price, and the rule', () => {
   paidTraining(10_000_000);
+
+  expect(
+    screen.getByText(
+      'As in MekHQ, each step costs the XP price of the level it reaches.',
+    ),
+  ).toBeInTheDocument();
 
   const [gunnery] = screen.getAllByRole('button', { name: 'Upgrade' });
   expect(gunnery).toBeEnabled();

@@ -80,12 +80,6 @@ export interface IRewindRebuildHost {
 
 const REBUILD_LEASE_OWNER = (): string => `rewind-rebuild:${process.pid}`;
 
-export {
-  readActivatedBranchGameEvents,
-  readActivatedRewindPath,
-  type IActivatedRewindPath,
-} from './history/activatedRewindPath';
-
 /** Boot fold result: the truncated session and the branch it serves. */
 export interface IFoldedActivatedRewind {
   readonly session: IGameSession;

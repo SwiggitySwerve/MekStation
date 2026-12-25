@@ -4,11 +4,8 @@
  * command → validate → append (fsync) → acknowledge → project, in one
  * place, for campaigns whose authority is the journal.
  *
- * Until now that sequence only existed inside `CampaignMatchHost`, which
- * means it only ran when a MULTIPLAYER session happened to be open. A
- * campaign is not more or less authoritative depending on whether anyone
- * else is connected, so the pipeline is lifted out of the session and
- * keyed on authority instead.
+ * Whether a multiplayer session is open makes no difference here: authority
+ * decides, not who is connected.
  *
  * Three properties the ordering exists to give, none of which survive
  * being rearranged for convenience:
@@ -60,6 +57,7 @@ import { decideCampaignConflict } from '@/lib/campaign/authority/campaignConflic
 import { replayCampaignEvents } from '@/lib/campaign/sync/applyCampaignEvent';
 import { freezeCampaignEvent } from '@/lib/campaign/sync/campaignEventScope';
 import { readDurableStreamRebuild } from '@/lib/events/journal/EventHistoryDurableRebuild';
+import { ROOT_EVENT_BRANCH_ID } from '@/lib/events/journal/EventJournalContract';
 import { readDurableCampaignArtifactUse } from '@/lib/interventions/GmCampaignArtifactUseDurable';
 import { validateCampaignIntent } from '@/lib/multiplayer/server/CampaignMatchHostIntent';
 import { logger } from '@/utils/logger';
@@ -73,7 +71,6 @@ import {
 } from '../sync/JournalCampaignEventStore';
 import {
   appendDurableAcceptContract,
-  campaignCommandBranchId,
   lostRaceConflict,
 } from './campaignAcceptContractCommand';
 import { recordFirstJournalAuthorityCommand } from './campaignAuthorityMigration';
@@ -466,6 +463,12 @@ export async function executeCampaignCommand(
   // supplying it could authorise its own command.
   const priorState = replayCampaignEvents(request.campaignId, priorEvents);
 
+  // A retry of a committed command is answered before anything judges it: the
+  // state it would be judged against already holds its own effect.
+  if ((await deps.journal.getCommandReceipt(request.commandId)) !== null) {
+    return { kind: 'duplicate', commandId: request.commandId };
+  }
+
   // The command-based conflict decision (task 8.4). A refusal returns
   // here, BEFORE anything is derived or appended - which is how "SHALL
   // append nothing" is structural rather than remembered. `current` and
@@ -474,7 +477,7 @@ export async function executeCampaignCommand(
   // command against the current revision is not a separate code path, it
   // is the ordinary one.
   const head: ICampaignConflictHead = {
-    branchId: campaignCommandBranchId(),
+    branchId: ROOT_EVENT_BRANCH_ID,
     revision: priorEvents.length,
   };
   const decision = decideCampaignConflict(
@@ -513,39 +516,28 @@ export async function executeCampaignCommand(
     }
   }
 
-  // Task 6.2a: an acceptance is authorised by the offer the SOURCE holds,
-  // read under this command's own prepared transaction. It leaves the
-  // shared path here because its validation input - the compact contract -
-  // is not known until that read has happened.
-  if (request.intent.kind === 'AcceptContract') {
-    const outcome = await appendDurableAcceptContract(
-      deps.journal,
-      request,
-      request.intent,
-      priorEvents,
-      priorState,
-    );
-    return outcome.kind === 'refused'
-      ? outcome.result
-      : acknowledgeCommit(
-          store,
-          request.campaignId,
-          request.commandId,
-          outcome.events,
-          outcome.expectedDigest,
-        );
-  }
-
-  // K14b: a hire is priced by the offer the SOURCE holds, read under its
-  // own prepared transaction, for the same reason an acceptance is.
-  if (request.intent.kind === 'HireOffer') {
-    const outcome = await appendDurableHireOffer(
-      deps.journal,
-      request,
-      request.intent,
-      priorEvents,
-      priorState,
-    );
+  // An acceptance is authorised, and a hire priced, by the offer the SOURCE
+  // holds, read under the command's own prepared transaction. Both leave the
+  // shared path here because their validation input is not known until that
+  // read has happened.
+  const { intent } = request;
+  if (intent.kind === 'AcceptContract' || intent.kind === 'HireOffer') {
+    const outcome =
+      intent.kind === 'AcceptContract'
+        ? await appendDurableAcceptContract(
+            deps.journal,
+            request,
+            intent,
+            priorEvents,
+            priorState,
+          )
+        : await appendDurableHireOffer(
+            deps.journal,
+            request,
+            intent,
+            priorEvents,
+            priorState,
+          );
     return outcome.kind === 'refused'
       ? outcome.result
       : acknowledgeCommit(

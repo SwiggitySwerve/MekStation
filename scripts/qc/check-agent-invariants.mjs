@@ -31,6 +31,7 @@ import {
   walkCodeFiles,
 } from './agent-invariant-helpers.mjs';
 import { openSignalStore } from './signal-store.mjs';
+import { stripComments } from './source-scanner.ts';
 import { TEST_RESET_HOOKS } from './test-reset-hooks.mjs';
 import { checkWallClockBudgets } from './wall-clock-budget-gates.mjs';
 
@@ -83,7 +84,6 @@ function isCheckableDocToken(token, line) {
   }
   if (
     token.startsWith('@/') ||
-    token.startsWith('npm ') ||
     token.startsWith('http') ||
     token.startsWith('.next/') ||
     token.startsWith('/') ||
@@ -251,7 +251,10 @@ function checkSrcFile(root, relFile, signalStore, add) {
     );
   }
 
-  for (const { line, what } of ownIconLines(relFile, content)) {
+  // Comments are blanked by the parser, so comment marks inside a string or
+  // JSX text blank nothing.
+  const code = stripComments(content, relFile);
+  for (const { line, what } of ownIconLines(relFile, code)) {
     add(
       'one-icon-component',
       relFile,
@@ -465,21 +468,12 @@ function printHumanResult(result) {
 function main() {
   const args = process.argv.slice(2);
   let root = process.cwd();
-  let postPrune = true;
   let json = false;
 
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (arg === '--root' && args[i + 1]) {
       root = path.resolve(args[++i]);
-      continue;
-    }
-    if (arg === '--post-prune') {
-      postPrune = true;
-      continue;
-    }
-    if (arg === '--allow-legacy-clutter') {
-      postPrune = false;
       continue;
     }
     if (arg === '--json') {
@@ -492,7 +486,7 @@ function main() {
     }
   }
 
-  const result = auditAgentInvariants({ root, postPrune });
+  const result = auditAgentInvariants({ root });
   if (json) {
     console.log(JSON.stringify(result, null, 2));
   } else {

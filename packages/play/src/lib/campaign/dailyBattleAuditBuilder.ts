@@ -28,13 +28,10 @@ import {
   findClosedContractIds,
 } from '@/types/campaign/IDailyBattleAuditEntry';
 import { PilotFinalStatus } from '@/types/combat/CombatOutcome';
+import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
 import type { IDayEvent } from './dayPipeline';
 import type { ICampaignWithBattleState } from './processors/postBattleProcessor';
-
-// =============================================================================
-// Public API
-// =============================================================================
 
 /**
  * Aggregate the day's battle-effects events into a single audit entry.
@@ -42,8 +39,7 @@ import type { ICampaignWithBattleState } from './processors/postBattleProcessor'
  * @param params.before - Campaign snapshot BEFORE the day pipeline ran.
  * @param params.after - Campaign snapshot AFTER all processors ran.
  * @param params.beforeRoster - Roster pilot snapshot BEFORE the pipeline
- *   ran (per PR4 of `wire-iperson-hard-cutover`: replaces the personnel
- *   Map for XP-delta diffing).
+ *   ran, compared with `afterRoster` for the experience earned.
  * @param params.afterRoster - Roster pilot snapshot AFTER the pipeline ran.
  * @param params.appliedOutcomes - Outcomes the post-battle processor
  *   actually drained from the queue (i.e., `recentlyAppliedOutcomes`).
@@ -155,10 +151,6 @@ export function buildDailyBattleAuditEntry(params: {
   };
 }
 
-// =============================================================================
-// Append helper for callers
-// =============================================================================
-
 /**
  * Append a freshly-built audit entry to the campaign's
  * `dailyBattleAudit` ledger. Returns the campaign as-is when `entry` is
@@ -181,10 +173,6 @@ export function appendDailyBattleAuditEntry(
   } as ICampaign;
 }
 
-// =============================================================================
-// Helpers
-// =============================================================================
-
 /**
  * Walk `post_battle_applied` events and extract per-match pilot counts.
  * Used to populate the match summary line.
@@ -205,7 +193,8 @@ function pilotsTouchedPerOutcome(
 }
 
 /**
- * Collapse pilot final-statuses across all applied outcomes. The last
+ * Collapse the player side's pilot final-statuses across all applied
+ * outcomes. The last
  * outcome that touches a pilot wins — multi-match days where the same
  * pilot fought twice end up with the more recent state.
  */
@@ -215,6 +204,7 @@ function collapsePilotStatuses(
   const out = new Map<string, PilotFinalStatus>();
   for (const outcome of outcomes) {
     for (const delta of outcome.unitDeltas) {
+      if (delta.side !== GameSide.Player) continue;
       out.set(delta.unitId, delta.pilotState.finalStatus);
     }
   }
@@ -225,9 +215,6 @@ function collapsePilotStatuses(
  * Diff roster `campaignXpEarned` across before/after. Negative deltas
  * (XP being spent) are clamped to zero — this entry summarizes XP
  * AWARDED, not net XP.
- *
- * Per PR4 of `wire-iperson-hard-cutover`: roster snapshots are the
- * source of truth for XP attribution since the personnel Map is gone.
  */
 function computeXpDelta(
   beforeRoster: readonly ICampaignRosterEntry[],

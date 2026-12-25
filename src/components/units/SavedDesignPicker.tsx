@@ -81,10 +81,10 @@ export function SavedDesignPicker({
       {status === 'error' ? (
         <Button
           variant="secondary"
-          aria-label="Retry saved designs"
+          aria-label="Try Again: Saved Designs"
           onClick={() => setTick((value) => value + 1)}
         >
-          Retry
+          Try Again
         </Button>
       ) : null}
       {status === 'ready' && open.length > 0 ? (

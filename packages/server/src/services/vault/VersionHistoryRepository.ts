@@ -2,7 +2,7 @@
  * Version History Repository
  *
  * Handles persistence of version snapshots for shared items.
- * Enables rollback and version comparison functionality.
+ * Enables version comparison.
  */
 
 import type {
@@ -194,6 +194,28 @@ export class VersionHistoryRepository {
   };
 
   /**
+   * Get the oldest version still kept for an item
+   */
+  readonly getOldestVersion = async (
+    itemId: string,
+    contentType: ShareableContentType,
+  ): Promise<IVersionSnapshot | null> => {
+    await this.initialize();
+    const db = getSQLiteService().getDatabase();
+
+    const row = db
+      .prepare(
+        `SELECT * FROM version_history 
+         WHERE item_id = ? AND content_type = ? 
+         ORDER BY version ASC 
+         LIMIT 1`,
+      )
+      .get(itemId, contentType) as IStoredVersionSnapshot | undefined;
+
+    return row ? this.rowToSnapshot(row) : null;
+  };
+
+  /**
    * Get version by ID
    */
   readonly getVersionById = async (
@@ -266,35 +288,6 @@ export class VersionHistoryRepository {
     return row.total ?? 0;
   };
 
-  /**
-   * Get versions between two version numbers
-   */
-  readonly getVersionRange = async (
-    itemId: string,
-    contentType: ShareableContentType,
-    fromVersion: number,
-    toVersion: number,
-  ): Promise<IVersionSnapshot[]> => {
-    await this.initialize();
-    const db = getSQLiteService().getDatabase();
-
-    const rows = db
-      .prepare(
-        `SELECT * FROM version_history 
-         WHERE item_id = ? AND content_type = ? 
-         AND version >= ? AND version <= ?
-         ORDER BY version ASC`,
-      )
-      .all(
-        itemId,
-        contentType,
-        fromVersion,
-        toVersion,
-      ) as IStoredVersionSnapshot[];
-
-    return rows.map((row) => this.rowToSnapshot(row));
-  };
-
   // ===========================================================================
   // Delete Versions
   // ===========================================================================
@@ -311,76 +304,6 @@ export class VersionHistoryRepository {
       .run(id);
 
     return result.changes > 0;
-  };
-
-  /**
-   * Delete all versions for an item
-   */
-  readonly deleteAllVersions = async (
-    itemId: string,
-    contentType: ShareableContentType,
-  ): Promise<number> => {
-    await this.initialize();
-    const db = getSQLiteService().getDatabase();
-
-    const result = db
-      .prepare(
-        'DELETE FROM version_history WHERE item_id = ? AND content_type = ?',
-      )
-      .run(itemId, contentType);
-
-    return result.changes;
-  };
-
-  /**
-   * Delete versions older than a specific version (keep N most recent)
-   */
-  readonly pruneOldVersions = async (
-    itemId: string,
-    contentType: ShareableContentType,
-    keepCount: number,
-  ): Promise<number> => {
-    await this.initialize();
-    const db = getSQLiteService().getDatabase();
-
-    // Get the version number at the cutoff
-    const cutoffRow = db
-      .prepare(
-        `SELECT version FROM version_history 
-         WHERE item_id = ? AND content_type = ?
-         ORDER BY version DESC 
-         LIMIT 1 OFFSET ?`,
-      )
-      .get(itemId, contentType, keepCount - 1) as
-      | { version: number }
-      | undefined;
-
-    if (!cutoffRow) {
-      return 0; // Not enough versions to prune
-    }
-
-    const result = db
-      .prepare(
-        `DELETE FROM version_history 
-         WHERE item_id = ? AND content_type = ? AND version < ?`,
-      )
-      .run(itemId, contentType, cutoffRow.version);
-
-    return result.changes;
-  };
-
-  /**
-   * Delete versions older than a specific date
-   */
-  readonly pruneByDate = async (olderThan: string): Promise<number> => {
-    await this.initialize();
-    const db = getSQLiteService().getDatabase();
-
-    const result = db
-      .prepare('DELETE FROM version_history WHERE created_at < ?')
-      .run(olderThan);
-
-    return result.changes;
   };
 
   // ===========================================================================

@@ -330,10 +330,11 @@ test('E2E-35 a lost tactical player pauses the match until they are back @livene
         reader.close();
       }
     };
-    const goProne = (intentId: string): void =>
+    // The server keeps every order id for good, also those of an earlier try.
+    const goProne = (): void =>
       sendOrder(
         { tap: hostTap, matchId, playerId: launched.hostToken.playerId },
-        intentId,
+        `liveness-${crypto.randomUUID()}`,
         { kind: 'GoProne', unitId },
       );
 
@@ -342,7 +343,7 @@ test('E2E-35 a lost tactical player pauses the match until they are back @livene
     const before = events();
     await guestTap.withReconnectHeld(async () => {
       await expect(paused).toBeVisible({ timeout: 20_000 });
-      goProne('liveness-while-away');
+      goProne();
       await expect
         .poll(() => hostTap.frames.map((frame) => frame.code))
         .toContain('MATCH_PAUSED');
@@ -351,7 +352,7 @@ test('E2E-35 a lost tactical player pauses the match until they are back @livene
 
     await expect(paused).toHaveCount(0, { timeout: 30_000 });
     const guestHeld = guestTap.received.length;
-    goProne('liveness-after-return');
+    goProne();
     await expect.poll(events).toBeGreaterThan(before);
     await expect
       .poll(() =>

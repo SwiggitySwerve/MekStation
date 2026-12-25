@@ -146,7 +146,7 @@ describe('PostBattleReviewPage — Return to Campaign CTA', () => {
     fireEvent.click(screen.getByTestId('apply-outcome-cta'));
 
     expect(store.getState().reviewReady('match-001')).toBe(false);
-    expect(store.getState().getReviewedAt('match-001')).not.toBeNull();
+    expect(store.getState().reviewedBattleIds['match-001']).toBeDefined();
     expect(store.getState().getPendingOutcomeCount()).toBe(0);
   });
 });
@@ -286,14 +286,14 @@ describe('PostBattleReviewPage — Apply before the pilot vault loaded (review F
     // The pilot API is back: the retry has to load the vault (async) first.
     mockPilotApi(200);
     fireEvent.click(retry);
-    expect(retry).toHaveTextContent('Retrying…');
+    expect(retry).toHaveTextContent('Trying Again…');
 
     await waitFor(() =>
       expect(routerPush).toHaveBeenCalledWith(
         expect.stringContaining('pendingBattle=match-001'),
       ),
     );
-    expect(screen.queryByText('Retrying…')).not.toBeInTheDocument();
+    expect(screen.queryByText('Trying Again…')).not.toBeInTheDocument();
     expect(missions()).toBe(1);
     expect(records()).toEqual(['match-001']);
     expect(requests).toEqual([

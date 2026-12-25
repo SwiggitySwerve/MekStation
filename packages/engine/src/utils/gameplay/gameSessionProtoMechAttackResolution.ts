@@ -157,6 +157,8 @@ interface IResolutionContext {
     /** Torso equipment this hit or an earlier one destroyed. */
     lostEquipment: Set<string>;
     pilotWounds: number;
+    /** False once a check this hit or an earlier one failed. */
+    pilotConscious: boolean;
     edgePointsRemaining: number | undefined;
   };
 }
@@ -178,7 +180,7 @@ function emitPilotHit(
       edgePointsRemaining: live.edgePointsRemaining,
       turn: output.turn,
       unitId: input.targetId,
-      pilotConscious: input.targetState.pilotConscious,
+      pilotConscious: live.pilotConscious,
     },
   );
   output.emit(
@@ -202,6 +204,7 @@ function emitPilotHit(
     }),
   );
   live.pilotWounds = totalWounds;
+  if (check.conscious === false) live.pilotConscious = false;
   if (check.edgePointsRemaining !== undefined) {
     live.edgePointsRemaining = check.edgePointsRemaining;
   }
@@ -426,6 +429,7 @@ function resolutionContext(
       critsHit: { ...seed.critsHit },
       lostEquipment: new Set(input.targetState.destroyedEquipment),
       pilotWounds: seed.pilotWounds,
+      pilotConscious: input.targetState.pilotConscious,
       edgePointsRemaining: input.targetState.edgePointsRemaining,
     },
   };

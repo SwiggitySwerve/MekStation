@@ -116,6 +116,25 @@ describe('an AirMek over a mine', () => {
     });
     expect(events).toEqual([]);
   });
+
+  it.each([
+    [0, 1],
+    [1, 0],
+  ])('at height %i sets off %i vibrabombs', (lamAirMekAltitude, fields) => {
+    const { events } = minedBattle(LOCUST, {
+      type: 'vibrabomb',
+      damagePerLeg: 0,
+      density: 10,
+      setting: 20,
+    }).simulateIn([], { conversionMode: 'airmek', lamAirMekAltitude });
+    expect(
+      new Set(
+        events
+          .filter((event) => event.type === GameEventType.DamageApplied)
+          .map((event) => (event.payload as { unitId: string }).unitId),
+      ).size,
+    ).toBe(fields);
+  });
 });
 
 describe('a Mech that falls in a mined hex', () => {

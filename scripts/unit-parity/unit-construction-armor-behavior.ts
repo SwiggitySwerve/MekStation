@@ -23,8 +23,6 @@ import type {
 
 import {
   BEHAVIOR_GOAL_PINS,
-  defaultCheckCatalog,
-  evaluateProductionDesign,
   type BehaviorProbeStatus,
   type IRulePin,
   type IValidationOutcome,
@@ -32,15 +30,12 @@ import {
 import {
   buildSubtypeBoundaryProbeDesigns,
   probeBoundaryCell,
-  type BoundaryProbeVariant,
   type IBoundaryBehaviorProbeOptions,
-  type IBoundaryEvaluationRequest,
   type IBoundaryProbeConfig,
   type ISubtypeBoundaryProbeDesign,
   type ISubtypeBoundarySpecBuilder,
 } from './unit-construction-behavior-boundary';
 import {
-  probeCellsById,
   removeBlkTag,
   replaceBlkTag,
   replaceBlkTransporterPrefix,
@@ -124,13 +119,7 @@ const NON_CONSUMER_REASONS: Readonly<Record<ArmorNonConsumerCellId, string>> = {
 
 export type ArmorProbeStatus = BehaviorProbeStatus | 'non-armor-rejection';
 
-export type ArmorProbeVariant = BoundaryProbeVariant;
-
-export type IArmorEvaluationRequest = IBoundaryEvaluationRequest;
-
 export type IArmorBehaviorProbeOptions = IBoundaryBehaviorProbeOptions;
-
-export type ISubtypeArmorProbeDesign = ISubtypeBoundaryProbeDesign;
 
 export interface ISubtypeArmorObservation {
   readonly subtype: string;
@@ -446,7 +435,7 @@ const SUBTYPE_ARMOR_BUILDERS: Readonly<
  */
 export function buildSubtypeArmorProbeDesigns(
   cellId: ArmorConsumerCellId,
-): readonly ISubtypeArmorProbeDesign[] {
+): readonly ISubtypeBoundaryProbeDesign[] {
   return buildSubtypeBoundaryProbeDesigns(
     cellId,
     CELL_DESIGN_SPECS,
@@ -482,15 +471,12 @@ const ARMOR_PROBE_CONFIG: IBoundaryProbeConfig<
   consumerCellIds: ARMOR_CONSUMER_CELL_IDS,
   nonConsumerReasons: NON_CONSUMER_REASONS,
   rulePins: ARMOR_RULE_PINS,
-  cellSpecs: CELL_DESIGN_SPECS,
   builders: SUBTYPE_ARMOR_BUILDERS,
   probeName: 'armor',
   errorLabel: 'an armor-limit',
   nonMatchStatus: 'non-armor-rejection',
   nonMatchLabel: 'non-armor',
   isSpecificError: isArmorLimitError,
-  defaultCheckCatalog,
-  evaluateProductionDesign,
   toObservation: (base, armorErrors, nonArmorErrors) => ({
     ...base,
     armorErrors,
@@ -530,14 +516,5 @@ export function armorBehaviorLocalSetting(
     ctx.family,
     ctx.verifierClass,
     probeCellShowCorrectArmor(ctx.family, ctx.verifierClass, options),
-  );
-}
-
-/** Probe every pinned `showCorrectArmor` consumer cell deterministically. */
-export function probeAllArmorBehaviorCells(
-  options: IArmorBehaviorProbeOptions = {},
-): Record<ArmorConsumerCellId, IArmorBehaviorCellResult> {
-  return probeCellsById(ARMOR_CONSUMER_CELL_IDS, (family, verifierClass) =>
-    probeCellShowCorrectArmor(family, verifierClass, options),
   );
 }

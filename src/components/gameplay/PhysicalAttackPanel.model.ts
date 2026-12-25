@@ -21,11 +21,13 @@ import { coordToKey, hexDistance } from '@/utils/gameplay/hexMath';
 import { limbsOfOrder } from '@/utils/gameplay/physicalAttacks/bothArms';
 import { carriedWeaponLimb } from '@/utils/gameplay/physicalAttacks/carriedWeapons';
 import { physicalAttackCircumstances } from '@/utils/gameplay/physicalAttacks/circumstances';
+import { computePushDisplacement } from '@/utils/gameplay/physicalAttacks/displacementOutcomeValidation';
 import {
   buildPhysicalElevationContext,
   physicalAttackUnitHeight,
 } from '@/utils/gameplay/physicalAttacks/elevation';
 import { getEligiblePhysicalAttacks } from '@/utils/gameplay/physicalAttacks/eligibility';
+import { physicalAttackPushDestinationValid } from '@/utils/gameplay/physicalAttacks/pushDestination';
 import { physicalFlightFacts } from '@/utils/gameplay/physicalAttacks/targetFlight';
 import { buildPhysicalTerrainContext } from '@/utils/gameplay/physicalAttacks/terrain';
 import { isZweihanderPhysicalAttackType } from '@/utils/gameplay/physicalAttacks/types';
@@ -247,6 +249,7 @@ export function buildPhysicalAttackForecastInput({
   targetState,
   session,
   physicalAttackPlan,
+  selectedTargetIsINarcPod,
   attackerTonnage,
   targetTonnage,
   physicalGrid,
@@ -311,6 +314,7 @@ export function buildPhysicalAttackForecastInput({
     optionalRules: session?.config.optionalRules,
     attackerDestroyedLocations: selected.state.destroyedLocations,
     targetUnitType: targetUnit?.unitType,
+    targetIsINarcPod: selectedTargetIsINarcPod,
     ...physicalAttackCircumstances(selected.state, targetState),
     hexesMoved: selected.state.hexesMovedThisTurn,
     ...attackerWeaponUsage.forAttack({
@@ -374,15 +378,31 @@ export function buildPhysicalAttackIntent(
   option: IPhysicalAttackOption,
   selected: ISelectedUnitProjection | null,
   targetState: IUnitGameState | null,
+  grid: PhysicalGrid | null,
 ): PhysicalAttackIntent | null {
   if (!selected || !targetState) return null;
 
   const variant = intentVariantFor(option.attackType);
   if (!variant) return null;
-  return {
+  const intent = {
     variant,
     from: selected.state.position,
     to: targetState.position,
+  };
+  if (variant !== 'push') return intent;
+  const attackerFacing = selected.state.facing;
+  return {
+    ...intent,
+    pushDestination: computePushDisplacement(
+      targetState.position,
+      attackerFacing,
+    ),
+    pushDestinationValid: physicalAttackPushDestinationValid({
+      attackType: 'push',
+      grid: grid ?? undefined,
+      target: targetState,
+      attackerFacing,
+    }),
   };
 }
 

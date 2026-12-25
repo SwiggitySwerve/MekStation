@@ -40,7 +40,7 @@ import { createDefaultBattleArmorState } from '@/unit-editor/battleArmorState';
 import { serializeCustomSmallUnitState } from '@/utils/serialization/CustomUnitSerializer';
 
 import { BattleArmorStructureTab } from '../../battlearmor/BattleArmorStructureTab';
-import { InfantryBuildTab } from '../../infantry/InfantryBuildTab';
+import { InfantryPlatoonTab } from '../../infantry/InfantryPlatoonTab';
 import { ProtoMechStructureTab } from '../../protomech/ProtoMechStructureTab';
 
 // The browser fetches the equipment catalog; Jest reads it from disk.
@@ -221,7 +221,7 @@ const SHOWN_ONLY = [
         store,
         tab: (
           <InfantryStoreContext.Provider value={store}>
-            <InfantryBuildTab />
+            <InfantryPlatoonTab />
           </InfantryStoreContext.Provider>
         ),
       };

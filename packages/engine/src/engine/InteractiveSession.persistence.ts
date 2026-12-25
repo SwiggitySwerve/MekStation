@@ -28,10 +28,8 @@ import {
   type IInteractiveMatchLog,
 } from './InteractiveSession.host';
 
-export type OutcomePublicationStorage = IOutcomePublicationStorage;
-
 /** Whether `storage` is the app's own match log, outside a browser. */
-function isHostLogWithoutBrowser(storage: OutcomePublicationStorage): boolean {
+function isHostLogWithoutBrowser(storage: IOutcomePublicationStorage): boolean {
   return (
     storage === getInteractiveSessionHost()?.matchLog &&
     (getBrowserPage() === undefined || !hasIndexedDB())
@@ -40,7 +38,7 @@ function isHostLogWithoutBrowser(storage: OutcomePublicationStorage): boolean {
 
 export async function loadSessionOutcomePublication(
   session: IGameSession,
-  storage: OutcomePublicationStorage | undefined = getInteractiveSessionHost()
+  storage: IOutcomePublicationStorage | undefined = getInteractiveSessionHost()
     ?.matchLog,
 ): Promise<IOutcomePublicationRecord | undefined> {
   const terminal = getSessionTerminalEvent(session);

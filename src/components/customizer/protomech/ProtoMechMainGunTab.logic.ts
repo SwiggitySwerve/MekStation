@@ -43,7 +43,6 @@ export function useProtoMechMainGunTabControls(
   );
   const setMainGun = useProtoMechStore((s) => s.setMainGun);
   const removeEquipment = useProtoMechStore((s) => s.removeEquipment);
-  const setMainGunWeaponId = useProtoMechStore((s) => s.setMainGunWeaponId);
 
   const quad = chassisType === ProtoChassis.QUAD;
   const mounts = useMemo(
@@ -93,11 +92,8 @@ export function useProtoMechMainGunTabControls(
     (instanceId: string) => {
       if (readOnly) return;
       removeEquipment(instanceId);
-      // The label on the record sheet follows the first weapon left in the gun.
-      const remaining = mounts.find((m) => m.id !== instanceId);
-      setMainGunWeaponId(remaining?.equipmentId ?? null);
     },
-    [readOnly, removeEquipment, setMainGunWeaponId, mounts],
+    [readOnly, removeEquipment],
   );
 
   return {

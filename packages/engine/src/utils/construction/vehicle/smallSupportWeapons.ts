@@ -1,3 +1,4 @@
+import { parseMountSourceSize } from '@/utils/equipment/equipmentSize';
 import { entryAt } from '@/utils/indexed';
 
 import { hasNativeWeaponBVFlag } from '../equipmentBV/nativeWeaponFlags';
@@ -5,7 +6,6 @@ import { getNativeEquipmentLookupToken } from '../equipmentBV/normalization';
 import { SOURCE_LOOKUP_ALIASES } from '../equipmentBV/sourceLookupAliases';
 import clipAmmo from './supportClipAmmo.json';
 import { roundSupportComponentWeight } from './supportRounding';
-import { getMountSourceSize } from './variableEquipmentMass';
 
 // InfantrySupportMGLightWeapon.java:64–77 (MegaMek 48fcb2f64). "Machine Gun
 // (Light)" is the infantry gun's internal name; the battle-armor gun only
@@ -37,7 +37,7 @@ export function smallSupportClipWeight(
   sourceId: string,
   tonnage: number,
 ): number | undefined {
-  const size = getMountSourceSize(sourceId);
+  const size = parseMountSourceSize(sourceId);
   if (!Number.isFinite(size)) return undefined;
   if (size <= 1 || hasNativeWeaponBVFlag(id, 'infantry') === false) return 0;
   const tons = CLIP_TONS.get(id);

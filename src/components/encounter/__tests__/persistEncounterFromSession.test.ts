@@ -12,7 +12,7 @@ import {
  * Per `link-encounters-to-replays` PR 3 task 3.3: integration tests for
  * the browser-side persist trigger that fires when an encounter
  * session reaches a terminal state. The persist firing point lives on
- * the gameplay games page (`src/pages/gameplay/games/[id].tsx`); the
+ * the gameplay games page (`src/pages-modules/gameplay/games/GameSessionPage.tsx`); the
  * body-derivation logic is extracted to
  * `src/pages-modules/gameplay/games/persistEncounterFromSession.ts` so this
  * suite can pin the contract without mounting the full page.
@@ -268,21 +268,6 @@ describe('persistEncounterFromSession', () => {
     expect(result.ok).toBe(false);
     expect(result.error).toBe(networkError);
     // status is undefined — helper never throws.
-  });
-
-  it('honors a custom URL override (test contract pinning)', async () => {
-    const session = makeEncounterSession({ winner: GameSide.Player });
-    const fetchSpy = jest.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-    } as Response);
-
-    await persistEncounterFromSession(session, {
-      fetchImpl: fetchSpy as unknown as typeof fetch,
-      url: '/api/test-route',
-    });
-
-    expect(fetchSpy.mock.calls[0][0]).toBe('/api/test-route');
   });
 });
 

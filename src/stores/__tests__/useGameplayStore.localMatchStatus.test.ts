@@ -1,8 +1,4 @@
-import {
-  selectLocalMatchGraceRemainingMs,
-  selectLocalMatchStatus,
-  useGameplayStore,
-} from '@/stores/useGameplayStore';
+import { useGameplayStore } from '@/stores/useGameplayStore';
 import {
   GamePhase,
   GameStatus,
@@ -60,9 +56,9 @@ describe('useGameplayStore local reconnect match status', () => {
       .setLocalMatchStatus('guestPending', { nowMs: 1_000 });
 
     const state = useGameplayStore.getState();
-    expect(selectLocalMatchStatus(state)).toBe('guestPending');
+    expect(state.localMatchStatus).toBe('guestPending');
     expect(state.localMatchGraceDeadlineMs).toBe(1_000 + RECONNECT_GRACE_MS);
-    expect(selectLocalMatchGraceRemainingMs(state)).toBe(RECONNECT_GRACE_MS);
+    expect(state.localMatchGraceRemainingMs).toBe(RECONNECT_GRACE_MS);
     expect(state.reconnectGraceMs).toBe(RECONNECT_GRACE_MS);
   });
 
@@ -84,10 +80,6 @@ describe('useGameplayStore local reconnect match status', () => {
 
     store.setLocalMatchGraceDeadline(11_000, 1_000);
     expect(useGameplayStore.getState().localMatchGraceRemainingMs).toBe(10_000);
-
-    store.setLocalMatchGraceRemaining(3_500, 2_000);
-    expect(useGameplayStore.getState().localMatchGraceDeadlineMs).toBe(5_500);
-    expect(useGameplayStore.getState().localMatchGraceRemainingMs).toBe(3_500);
 
     store.setLocalMatchGraceDeadline(1_000, 2_000);
     expect(useGameplayStore.getState().localMatchGraceRemainingMs).toBe(0);

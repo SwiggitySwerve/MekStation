@@ -63,8 +63,6 @@ export function buildFastForwardRosterProjectionSnapshot(
 
 export interface DumpFastForwardCampaignPackOptions {
   readonly packId: string;
-  /** Defaults to `getDeviceId()` (the same call `putLiveCampaign` makes). */
-  readonly originDeviceId?: string;
 }
 
 export interface DumpFastForwardCampaignPackResult {
@@ -93,7 +91,7 @@ export function dumpAndCanonicalizeFastForwardCampaign(
   );
   const envelope = buildSerializedCampaign(
     campaign,
-    options.originDeviceId ?? getDeviceId(),
+    getDeviceId(),
     1,
     rosterProjection,
   );

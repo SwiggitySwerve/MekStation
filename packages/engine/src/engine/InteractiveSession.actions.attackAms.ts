@@ -214,7 +214,5 @@ export function buildSelectedAMSWeaponMounts(input: {
     };
   }
 
-  return {
-    mounts: Object.keys(snapshots).length > 0 ? snapshots : undefined,
-  };
+  return { mounts: snapshots };
 }

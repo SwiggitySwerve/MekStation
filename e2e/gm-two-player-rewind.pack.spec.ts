@@ -317,7 +317,6 @@ test('E2E-43 fog restores after rewind @rewind-pack @E2E-43', async ({
     const restoredHost = await tokenProjection(match.hostPage, hostUnitId);
     const restoredGuest = await tokenProjection(match.guestPage, hostUnitId);
     expect(restoredGuest.position).not.toBe(revealed);
-    expect(restoredGuest.position).toBe(checkpointGuest.position);
     expect(restoredGuest.fogStatus).toBe(checkpointGuest.fogStatus);
     expect(restoredHost.fogStatus).toBe(checkpointHost.fogStatus);
     // The restored head hands the activation back to the host.

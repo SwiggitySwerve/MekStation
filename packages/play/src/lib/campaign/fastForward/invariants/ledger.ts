@@ -14,10 +14,6 @@ import { Money } from '@/types/campaign/Money';
 
 import { CLOSURE_PAYMENT } from '../../contracts/contractPaymentIds';
 
-// =============================================================================
-// Balance reconciliation
-// =============================================================================
-
 /**
  * Assert the campaign's ending balance equals the starting balance
  * adjusted by every transaction's signed amount (spec scenario:
@@ -44,10 +40,6 @@ export function assertLedgerReconciles(
     );
   }
 }
-
-// =============================================================================
-// Contract payout exactly-once (bounded per D8 — see design R9)
-// =============================================================================
 
 /**
  * Assert a contract's closure payout posted exactly once: exactly one
@@ -85,10 +77,6 @@ export function assertContractPayoutExactlyOnce(
     );
   }
 }
-
-// =============================================================================
-// Salary-path mutual exclusion
-// =============================================================================
 
 /**
  * Assert exactly one salary path posted personnel costs across the run,

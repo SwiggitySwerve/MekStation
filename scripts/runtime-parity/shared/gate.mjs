@@ -774,19 +774,18 @@ export function evaluate(
       detail: `malformed: ${lastGreenIssue}; the committed baseline alone was used`,
     };
   } else if (
-    lastGreen.measure !== measure ||
-    (rules.requireSameBaselineBlob &&
-      lastGreen.baselineSha256 !== baselineSha256)
+    rules.requireSameBaselineBlob &&
+    lastGreen.baselineSha256 !== baselineSha256
   ) {
     report.lastGreen = {
       status: 'stale',
-      detail: `last green (${lastGreen.runSha ?? '?'}) was measured against a different baseline: the committed baseline alone was used`,
+      detail: `last green (${lastGreen.runSha}) was measured against a different baseline: the committed baseline alone was used`,
     };
   } else {
     tightening = lastGreen.units;
     report.lastGreen = {
       status: 'applied',
-      detail: `tightened to the last green nightly (${lastGreen.runSha ?? '?'})`,
+      detail: `tightened to the last green nightly (${lastGreen.runSha})`,
     };
   }
 
@@ -964,7 +963,15 @@ export function main(argv = process.argv.slice(2), deps = {}) {
         'RUN_INCOMPLETE',
         `${runDir} has no receipt.json and ${FACTS_FILE}`,
       );
-    const receipt = JSON.parse(receiptText);
+    let receipt;
+    try {
+      receipt = JSON.parse(receiptText);
+    } catch (error) {
+      throw new GateError(
+        'RUN_INCOMPLETE',
+        `receipt.json is not JSON: ${error.message}`,
+      );
+    }
     if (receipt.measure !== measure)
       throw new GateError(
         'RUN_INCOMPLETE',

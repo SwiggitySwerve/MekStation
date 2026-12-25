@@ -40,7 +40,7 @@ describe('Piloting Skill Rolls', () => {
       {
         fn: createDamagePSR,
         expectedSource: PSRTrigger.PhaseDamage20Plus,
-        expectedMod: 0,
+        expectedMod: 1,
       },
       {
         fn: createLegDamagePSR,

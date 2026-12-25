@@ -7,9 +7,7 @@
  * / resolver components stay dumb and the models are unit-testable
  * without React. Rules values are consumed verbatim:
  *   - toggle legality → `deriveWeaponLegalityForTarget` (phase 1, twist-aware);
- *   - forecast rows → `buildToHitForecast` with the composer's
- *     `ISecondaryTarget` context injected through
- *     `buildWeaponAttackAttackerToHitState`;
+ *   - forecast rows → `projectComposerAssignments`;
  *   - threshold chips → `getShutdownTN` / `getAmmoExplosionTN`
  *     (`packages/engine/src/constants/heat.ts`, the heat SSOT);
  *   - ledger totals → `deriveVolleyLedgerTotals` (phase 1).
@@ -52,7 +50,10 @@ import {
 import { aimableLocations, aimedLocationOf } from '@/utils/gameplay/aimedShots';
 import { fireModeHeat, shotsOfMode } from '@/utils/gameplay/autocannonModes';
 import { callableShots, calledShotCover } from '@/utils/gameplay/calledShots';
-import { primaryTargetLimit } from '@/utils/gameplay/crewSeats';
+import {
+  primaryTargetLimit,
+  techOfficerHeatModifier,
+} from '@/utils/gameplay/crewSeats';
 import { tracksHeat } from '@/utils/gameplay/damage/plasmaCannon';
 import { getTwistedFacing } from '@/utils/gameplay/firingArc';
 import { standingHeat } from '@/utils/gameplay/heat';
@@ -62,6 +63,7 @@ import {
   mmlOutOfIndirectRounds,
 } from '@/utils/gameplay/mmlRounds';
 import { combatComputerCooling } from '@/utils/gameplay/quirkModifiers';
+import { getHotDogHeatTargetNumberModifier } from '@/utils/gameplay/spaModifiers';
 import { hasTwoTurrets } from '@/utils/gameplay/vehicleFiringArc';
 import {
   turretFacingOf,
@@ -108,15 +110,6 @@ function viewerKnownState(
   return context.viewerTokens
     ? viewerKnownCombatState(session.currentState, context.viewerTokens)
     : session.currentState;
-}
-
-type SecondaryTargetContext = ReturnType<typeof deriveSecondaryTargetContext>;
-
-function secondaryPenalty(
-  secondaryContext: SecondaryTargetContext | undefined,
-): number | null {
-  if (!secondaryContext) return null;
-  return secondaryContext.inFrontArc ? 1 : 2;
 }
 
 function toggleDisabledReason({
@@ -246,7 +239,9 @@ function buildWeaponPaletteRow(
     assignedTargetId: assignment?.targetId ?? null,
     assignedTargetName: unitName(context, assignment?.targetId ?? null),
     isSecondaryAssignment: secondaryContext !== undefined,
-    secondaryPenalty: secondaryPenalty(secondaryContext),
+    secondaryPenalty: secondaryContext
+      ? (forecast?.secondaryPenalty ?? null)
+      : null,
     finalToHit: forecast?.finalToHit ?? null,
     hitProbability: forecast?.hitProbability ?? null,
     preview: previewForecast
@@ -509,8 +504,13 @@ export function buildLedgerModel(
       context.heatDissipation,
   );
 
-  const shutdownTN = getShutdownTN(projectedHeat);
-  const ammoTN = getAmmoExplosionTN(projectedHeat);
+  // The modifier the heat phase rolls both checks with.
+  const heatCheckModifier = context.unit
+    ? getHotDogHeatTargetNumberModifier(context.unit.abilities ?? []) +
+      techOfficerHeatModifier(context.unit)
+    : 0;
+  const shutdownTN = getShutdownTN(projectedHeat, heatCheckModifier);
+  const ammoTN = getAmmoExplosionTN(projectedHeat, heatCheckModifier);
   const chips: IThresholdChip[] = [
     {
       id: 'shutdown',

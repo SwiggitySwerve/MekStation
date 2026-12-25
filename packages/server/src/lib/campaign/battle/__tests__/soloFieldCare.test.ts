@@ -57,7 +57,7 @@ it('treats real battle wounds and trains the same pilot before the next paid mis
   await expectSameCustomPlay(async (mode) => {
     const { designId, access, first, final } = await findSoloBattle({
       needs: "two wounds for alpha's pilot in a 'Mech with no location lost",
-      firstSeed: 102,
+      firstSeed: 325,
       seeds: 250,
       play: async (rngSeed) => {
         restartWithLibrary();
@@ -150,12 +150,12 @@ it('treats real battle wounds and trains the same pilot before the next paid mis
     expect(machine().status).toBe('eligible');
     const initial = first.session.units.find((u) => u.pilotRef === pilotId)!;
     expect(order('practice', (q) => q.days > 1)).toMatchObject({
-      days: 7,
-      cost: 7000,
+      days: 11,
+      cost: 11000,
     });
-    expect(pilot().xp).toBe(8);
+    expect(pilot().xp).toBe(12);
     order('train', (q) => q.training?.skill === 'Piloting');
-    expect(pilot()).toMatchObject({ xp: 0, campaignXpEarned: 8 });
+    expect(pilot()).toMatchObject({ xp: 0, campaignXpEarned: 12 });
     const second = await deploy(access, 'after-field-care', 'locust-lct-1v');
     const unit = second.session.units.find((u) => u.pilotRef === pilotId)!;
     expect(unit.unitRef).toBe(designId);
@@ -170,7 +170,7 @@ it('treats real battle wounds and trains the same pilot before the next paid mis
       piloting: unit.piloting,
       gunnery: unit.gunnery,
     });
-    expect(pilot().campaignXpEarned - pilot().xp).toBe(8);
+    expect(pilot().campaignXpEarned - pilot().xp).toBe(12);
     const settled = read();
     expect(loadSoloBattle(access, matchId)).toEqual(final);
     expect(applySoloBattle(access, matchId)).toEqual(receipt);

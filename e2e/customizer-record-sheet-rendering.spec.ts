@@ -123,10 +123,6 @@ async function waitTwoAnimationFrames(page: Page) {
   );
 }
 
-async function afterViewportChange(page: Page) {
-  await waitTwoAnimationFrames(page);
-}
-
 async function noDocumentOverflow(page: Page) {
   expect(
     await page.evaluate(
@@ -327,7 +323,7 @@ test('preview zoom increments survive resize and fit width tracks until manual @
   const afterIn = await zoomPercent(page);
   expect(afterIn).toBe(Math.min(before + 15, 300));
   await page.setViewportSize({ width: 1280, height: 900 });
-  await afterViewportChange(page);
+  await waitTwoAnimationFrames(page);
   expect(await zoomPercent(page)).toBe(afterIn);
   await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
   const afterWait = await zoomPercent(page);
@@ -341,14 +337,14 @@ test('preview zoom increments survive resize and fit width tracks until manual @
   await waitTwoAnimationFrames(page);
   await expectFitWidthCanvas(page, LETTER.width);
   await page.setViewportSize({ width: 900, height: 800 });
-  await afterViewportChange(page);
+  await waitTwoAnimationFrames(page);
   await expectFitWidthCanvas(page, LETTER.width);
   const refit = await zoomPercent(page);
   await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
   const manual = await zoomPercent(page);
   expect(manual).toBe(Math.min(refit + 15, 300));
   await page.setViewportSize({ width: 1200, height: 800 });
-  await afterViewportChange(page);
+  await waitTwoAnimationFrames(page);
   expect(await zoomPercent(page)).toBe(manual);
   const manualBox = await previewCanvas(page).boundingBox();
   expect(manualBox).not.toBeNull();
@@ -373,7 +369,7 @@ test('preview zoom increments survive resize and fit width tracks until manual @
   expect(await paperRatio(page)).toBeCloseTo(LETTER_RATIO, 2);
   await noDocumentOverflow(page);
   await page.setViewportSize({ width: 390, height: 844 });
-  await afterViewportChange(page);
+  await waitTwoAnimationFrames(page);
   await openPaperView(page);
   expect(await zoomPercent(page)).toBe(manual);
   await expect(page.getByLabel('Current zoom', { exact: true })).toBeVisible();
@@ -505,7 +501,7 @@ test('a listed armor pattern that cannot load offers a paper retry without losin
   ).toBeDisabled();
   await expect(printButton(page)).toBeDisabled();
   await page.unroute('**/biped_pips/Armor_CT_47_Humanoid.svg');
-  await alert.getByRole('button', { name: 'Retry paper preview' }).click();
+  await alert.getByRole('button', { name: 'Try Again: Paper Preview' }).click();
   await waitForBacking(page, LETTER);
   await expect(previewCanvas(page)).toBeVisible();
   await expect(alert).toHaveCount(0);
@@ -932,7 +928,10 @@ test('a blocked print popup surfaces a recoverable error and Retry prints @custo
   expect(await printCount(page)).toBe(before);
   await expect(printButton(page)).toBeEnabled();
 
-  const retry = page.getByRole('button', { name: 'Retry print', exact: true });
+  const retry = page.getByRole('button', {
+    name: 'Try Again: Print',
+    exact: true,
+  });
   await expect(retry).toBeVisible();
   await retry.click();
   await expect.poll(async () => printCount(page)).toBe(before + 1);
@@ -962,7 +961,7 @@ test('a failed canvas export surfaces Retry and recovers to a one-page PDF @cust
 
   await expect(alert).not.toContainText(/Tainted|SecurityError/);
   const retry = page.getByRole('button', {
-    name: 'Retry PDF export',
+    name: 'Try Again: PDF Export',
     exact: true,
   });
   await expect(retry).toBeVisible();
@@ -1093,7 +1092,7 @@ test('Infantry preview shares zoom, fit modes, paper geometry and export @custom
   const manual = await zoomPercent(page);
   expect(manual).toBe(Math.min(before + 15, 300));
   await page.setViewportSize({ width: 1100, height: 850 });
-  await afterViewportChange(page);
+  await waitTwoAnimationFrames(page);
   expect(await zoomPercent(page)).toBe(manual);
   const paper = page.getByRole('combobox', {
     name: 'Paper Size',
@@ -1133,7 +1132,7 @@ test('Infantry preview shares zoom, fit modes, paper geometry and export @custom
   await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
   const mobileManual = await zoomPercent(page);
   await page.setViewportSize({ width: 390, height: 844 });
-  await afterViewportChange(page);
+  await waitTwoAnimationFrames(page);
   await openPaperView(page);
   expect(await zoomPercent(page)).toBe(mobileManual);
   await noDocumentOverflow(page);

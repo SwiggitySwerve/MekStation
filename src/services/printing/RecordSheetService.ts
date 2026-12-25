@@ -36,7 +36,6 @@ import {
   type IRecordSheetUnitInput,
   type RecordSheetPrintableData,
   type ExtractRecordSheetData,
-  type ExtractRecordSheetDataByType,
 } from '@/services/printing/recordsheet/dispatchTarget';
 import { getMechType } from '@/services/printing/recordsheet/mechTypeUtils';
 import { buildSPASection } from '@/services/printing/recordsheet/spaSection';
@@ -49,7 +48,6 @@ import {
   IRecordSheetData,
   IMechRecordSheetData,
   MechRecordSheetCrewSchema,
-  INonMechRecordSheetData,
   PaperSize,
   PAPER_DIMENSIONS,
   PDF_DPI_MULTIPLIER,
@@ -68,11 +66,7 @@ import { SVG_TEMPLATES, SVG_TEMPLATES_A4 } from './recordSheetTemplates';
 import { SVGRecordSheetRenderer } from './svgRecordSheetRenderer';
 import { renderToCanvasHighDPI } from './svgRecordSheetRenderer/canvas';
 import { renderCapitalSheetPages } from './svgRecordSheetRenderer/capitalRenderer';
-import { renderRecordSheetSVG } from './svgRecordSheetRenderer/renderer';
-import {
-  isTemplatedUnit,
-  renderTemplated,
-} from './svgRecordSheetRenderer/renderTemplated';
+import { renderTemplated } from './svgRecordSheetRenderer/renderTemplated';
 import { readSvgRootSize } from './svgRecordSheetRenderer/svgGeometry';
 
 /** Payload mech types whose configuration has a native crew type. */
@@ -281,7 +275,7 @@ export class RecordSheetService {
 
     switch (target.kind) {
       case 'mech':
-        return this.extractMechData(target.unit, pilotAbilities);
+        return this.extractMechData(target.unit, specialAbilities);
       case 'vehicle':
         return extractVehicleData(target.unit, specialAbilities);
       case 'aerospace':
@@ -298,17 +292,6 @@ export class RecordSheetService {
     }
   }
 
-  /**
-   * Backward-compatible alias retained for callers introduced during early
-   * Wave 2 scaffolding. Prefer `extractData`.
-   */
-  extractDataByType: ExtractRecordSheetDataByType = ((
-    targetOrUnit: IRecordSheetDispatchTarget | IRecordSheetUnitInput,
-    pilotAbilities?: readonly IPilotAbilityRef[],
-  ): IRecordSheetData => {
-    return this.extractData(targetOrUnit, pilotAbilities);
-  }) as ExtractRecordSheetDataByType;
-
   private assertUnsupportedTarget(target: never): never {
     throw new Error(`Unhandled record sheet target: ${String(target)}`);
   }
@@ -318,12 +301,8 @@ export class RecordSheetService {
    */
   private extractMechData(
     unit: IUnitConfig,
-    pilotAbilities?: readonly IPilotAbilityRef[],
+    specialAbilities: IMechRecordSheetData['specialAbilities'],
   ): IMechRecordSheetData {
-    const spaBlock = pilotAbilities
-      ? buildSPASection(pilotAbilities)
-      : { entries: [], hasContent: false };
-
     const mechType = getMechType(unit.configuration);
     // One native default: the 'Mech and its cockpit fix the crew type
     // (getMechCrewType), so without an explicit roster it is extracted with
@@ -352,7 +331,7 @@ export class RecordSheetService {
       criticals: extractCriticals(unit),
       pilot: undefined,
       ...(crew === undefined ? {} : { crew }),
-      specialAbilities: spaBlock.hasContent ? spaBlock.entries : undefined,
+      specialAbilities,
       mechType,
     };
   }
@@ -402,7 +381,7 @@ export class RecordSheetService {
     if (data.unitType === 'mech') {
       return this.getMechSVGString(data, paperSize);
     }
-    return this.buildNonMechSVG(data, paperSize);
+    return renderTemplated(data, paperSize);
   };
 
   /**
@@ -466,26 +445,6 @@ export class RecordSheetService {
     return renderer.getSVGString();
   }
 
-  /**
-   * Build an SVG string for any non-mech unit type.
-   *
-   * Every customizer-editable non-mech family — vehicle / aerospace /
-   * protomech (Wave 1) and infantry / battle armor (Wave 2) — renders
-   * through the canonical mm-data template path (`renderTemplated`),
-   * which falls back to the family skeleton renderer on any failure.
-   * `renderRecordSheetSVG` remains the skeleton-only path used by the
-   * fallback and by any unit type not yet templated.
-   */
-  private async buildNonMechSVG(
-    data: INonMechRecordSheetData,
-    paperSize: PaperSize,
-  ): Promise<string> {
-    if (isTemplatedUnit(data)) {
-      return renderTemplated(data, paperSize);
-    }
-    return renderRecordSheetSVG(data);
-  }
-
   // ── Print helpers ────────────────────────────────────────────────────────
 
   /**
@@ -532,42 +491,6 @@ export class RecordSheetService {
       closeOwned();
       throw error;
     }
-  };
-
-  /**
-   * Print record sheet using browser print dialog from an existing canvas.
-   */
-  print = (canvas: HTMLCanvasElement): void => {
-    const dataUrl = canvas.toDataURL('image/png');
-
-    const printWindow = openBrowserPrintWindow();
-
-    const windowDoc = (printWindow as { document?: Document }).document;
-    if (!windowDoc) {
-      throw new Error('Print window does not have document access');
-    }
-
-    windowDoc.write(`
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <title>Record Sheet</title>
-          <style>
-            @page { margin: 0; }
-            body { margin: 0; display: flex; justify-content: center; }
-            img { max-width: 100%; height: auto; }
-            @media print {
-              body { margin: 0; }
-              img { max-width: 100%; max-height: 100vh; }
-            }
-          </style>
-        </head>
-        <body>
-          <img src="${dataUrl}" onload="window.print(); window.close();" />
-        </body>
-      </html>
-    `);
-    windowDoc.close();
   };
 }
 

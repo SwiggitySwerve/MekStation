@@ -30,7 +30,10 @@ import type { PartQuality } from '@/types/campaign/quality/PartQuality';
 
 import { selectUnitFromRAT } from '@/constants/scenario/rats';
 import { ownUnitTable } from '@/lib/campaign/factionUnitTables';
-import { createKeyedRandom } from '@/lib/campaign/utils/campaignRng';
+import {
+  createKeyedRandom,
+  type RandomFn,
+} from '@/lib/campaign/utils/campaignRng';
 import { unitPriceTech } from '@/lib/finances/equipmentPrice';
 import { recordTransaction } from '@/lib/finances/FinanceService';
 import { groupMayBuy, statedMultiplier } from '@/lib/finances/priceSettings';
@@ -67,17 +70,6 @@ import {
 import { unitMarketRolls } from './unitMarketSellers';
 import { offerQuality } from './unitQuality';
 
-// =============================================================================
-// Types
-// =============================================================================
-
-/** Random number generator function type. Returns a number in [0, 1). */
-export type RandomFn = () => number;
-
-// =============================================================================
-// Constants
-// =============================================================================
-
 /** Price modifier lookup table: 2d6 roll -> modifier value. */
 const PRICE_MODIFIER_TABLE: ReadonlyArray<{
   maxRoll: number;
@@ -103,10 +95,6 @@ const BASE_PRICE_PERCENT = 100;
  * AbstractUnitMarket.java:227-230, MHQConstants.java:600).
  */
 export const BATTLE_OF_TUKAYYID = Date.UTC(3052, 4, 21);
-
-// =============================================================================
-// Core Functions
-// =============================================================================
 
 /**
  * Calculate the number of items available for a given rarity.

@@ -2,6 +2,8 @@ import React from 'react';
 
 import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
 
+import { PulseGroup } from './PulseGroup';
+
 export interface ShutdownOverlayProps {
   readonly active: boolean;
   readonly children?: React.ReactNode;
@@ -57,26 +59,24 @@ export function ShutdownOverlay({
         </g>
       )}
 
-      <circle
-        data-testid="shutdown-dim-disc"
-        cx="0"
-        cy="0"
-        r={radius}
-        fill="#0f172a"
-        opacity="0.58"
-        filter={`url(#${filterId})`}
-        pointerEvents="none"
+      <PulseGroup
+        active={!reducedMotion}
+        from={0.52}
+        to={0.68}
+        seconds={3}
+        testId="shutdown-flicker"
       >
-        {!reducedMotion && (
-          <animate
-            data-testid="shutdown-flicker"
-            attributeName="opacity"
-            values="0.52;0.68;0.52"
-            dur="3s"
-            repeatCount="indefinite"
-          />
-        )}
-      </circle>
+        <circle
+          data-testid="shutdown-dim-disc"
+          cx="0"
+          cy="0"
+          r={radius}
+          fill="#0f172a"
+          opacity={reducedMotion ? 0.58 : 1}
+          filter={`url(#${filterId})`}
+          pointerEvents="none"
+        />
+      </PulseGroup>
 
       <g data-testid="shutdown-label" pointerEvents="none">
         <rect

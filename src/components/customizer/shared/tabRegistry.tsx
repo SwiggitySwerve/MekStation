@@ -145,7 +145,7 @@ const SHARED_FLUFF: TabSpec = {
 /**
  * Canonical BattleMech tab set.
  *
- * Overview / Structure / Armor / Equipment / Critical Slots / Preview / Fluff
+ * Overview / Structure / Armor / Equipment / Critical Slots / Fluff / Preview
  *
  * These are the existing mech tabs, now expressed as a typed TabSpec[].
  * UnitEditorWithRouting uses DEFAULT_CUSTOMIZER_TABS directly (the old array)
@@ -174,12 +174,11 @@ export const MECH_TABS: TabSpec[] = [
   {
     id: 'criticals',
     label: 'Critical Slots',
-    ariaLabel: 'Critical Slots',
     icon: <AppIcon name="criticals" size="inline" />,
     component: CriticalSlotsTab,
   },
-  previewSpecFor(UnitType.BATTLEMECH),
   SHARED_FLUFF,
+  previewSpecFor(UnitType.BATTLEMECH),
 ];
 
 // =============================================================================

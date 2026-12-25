@@ -1,14 +1,14 @@
 /**
- * Co-op Campaign Play — runtime proposal validation (CO2).
+ * Co-op Campaign Play — runtime proposal validation.
  *
  * A Zod schema that rejects a malformed `IGuestProposal`
  * at the server boundary BEFORE it reaches the `CampaignMatchHost`
- * arbitration step (tasks 1.3). The campaign-tier analogue of CO1's
+ * arbitration step. The analogue for proposals of
  * `campaignSyncSchemas.parseCampaignIntent` — the host trusts a parsed
  * proposal's *shape* and only re-checks the wrapped intent against
  * authoritative state.
  *
- * A proposal's wrapped `intent` is validated with CO1's own
+ * A proposal's wrapped `intent` is validated with the campaign sync's own
  * `CampaignIntentSchema`, so a structurally-invalid intent fails the
  * proposal parse — there is one boundary, not two.
  */
@@ -19,12 +19,8 @@ import type { IGuestProposal } from './CoopCampaign';
 
 import { CampaignIntentSchema } from './campaignSyncSchemas';
 
-// =============================================================================
-// Guest proposal schema
-// =============================================================================
-
 /**
- * The schema for an `IGuestProposal`. The wrapped `intent` reuses CO1's
+ * The schema for an `IGuestProposal`. The wrapped `intent` reuses the
  * `CampaignIntentSchema` discriminated union, so a malformed intent
  * fails the whole proposal parse — the proposal boundary is the single
  * boundary for both shapes.
@@ -36,10 +32,6 @@ const GuestProposalSchema = z.object({
   ts: z.string().min(1),
   intent: CampaignIntentSchema,
 });
-
-// =============================================================================
-// Boundary helpers
-// =============================================================================
 
 /**
  * Parse an untrusted candidate into a typed `IGuestProposal`, or `null`

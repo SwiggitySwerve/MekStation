@@ -42,7 +42,6 @@ import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { IAdaptedUnit } from '@/engine/types';
 import type { CampaignSyncSession } from '@/lib/multiplayer/server/CampaignSyncSession';
 import type { IServerDiceRoller } from '@/lib/multiplayer/server/IServerDiceRoller';
-import type { IPublishNetworkedCommandResultInput } from '@/lib/multiplayer/server/ServerMatchHostCommandResults';
 import type { IReconnectRequestEnvelope } from '@/lib/p2p/gameSessionEnvelope';
 import type {
   IReconnectChannel,
@@ -93,7 +92,6 @@ import {
   type ShadowComparisonRecord,
 } from '@/lib/multiplayer/server/matchJournalAuthority';
 import {
-  MATCH_ROLLBACK_PRESERVED_FACTS,
   selectMatchRollbackReader,
   type MatchRollbackBlockedReason,
   type MatchRollbackReaderDecision,
@@ -113,9 +111,7 @@ import { IntentRateLimiter } from '@/lib/multiplayer/server/reconnection/IntentR
 import { PendingPeerTracker } from '@/lib/multiplayer/server/reconnection/PendingPeerTracker';
 import { SeededDiceRoller } from '@/lib/multiplayer/server/RollCapture';
 import { ServerMatchBroadcaster } from '@/lib/multiplayer/server/ServerMatchBroadcaster';
-import { publishNetworkedCommandResult } from '@/lib/multiplayer/server/ServerMatchHostCommandResults';
 import {
-  buildCommandResultContext,
   buildIntentContext,
   buildLobbyContext,
   buildReconnectContext,
@@ -426,7 +422,6 @@ export class ServerMatchHost {
       const rollbackReader = options.rollbackReader ?? {
         kind: 'blocked' as const,
         reason: 'recovery-selection-missing' as const,
-        preserved: MATCH_ROLLBACK_PRESERVED_FACTS,
       };
       this.journalAuthorityEnabled =
         rollbackReader.kind === 'journal-compatible';
@@ -1860,24 +1855,6 @@ export class ServerMatchHost {
     );
   };
 
-  publishHostCommandResult = async (
-    input: IPublishNetworkedCommandResultInput,
-  ): Promise<IEventMessage> => {
-    if (this.closed) {
-      throw new Error('Match is closed');
-    }
-
-    const message = await publishNetworkedCommandResult(
-      buildCommandResultContext(this.internals()),
-      input,
-    );
-    this.lastBroadcastSeq = Math.max(
-      this.lastBroadcastSeq,
-      (message.event as IGameEvent).sequence,
-    );
-    return message;
-  };
-
   /**
    * harden-multiplayer-transport (M2) test/observability: drop a
    * connection's rate-limit bucket. The WebSocket upgrade handler calls
@@ -2473,11 +2450,7 @@ export async function selectRecoveredMatchRollbackReader(
     });
   } catch (error) {
     logger.warn('[ServerMatchHost] rollback reader selection failed', error);
-    return {
-      kind: 'blocked',
-      reason: 'recovery-fact-read-failed',
-      preserved: MATCH_ROLLBACK_PRESERVED_FACTS,
-    };
+    return { kind: 'blocked', reason: 'recovery-fact-read-failed' };
   }
 }
 

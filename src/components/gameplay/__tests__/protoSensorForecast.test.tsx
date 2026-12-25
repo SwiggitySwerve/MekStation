@@ -6,58 +6,24 @@ import {
   laser,
   missile,
 } from '@/engine/__tests__/rangedProtoMechFixtures';
-import { forecastByWeaponId } from '@/lib/battle-session/planning/attackForecast';
-import { forecastOptionsForAttackPlan } from '@/lib/battle-session/planning/combatPlan';
+import { projectComposerAssignments } from '@/lib/battle-session/planning/attackForecast';
 import { weaponStatusForAttack } from '@/utils/gameplay/combatProjection.committedAttack';
-import {
-  buildToHitForecast,
-  weaponToForecastInput,
-} from '@/utils/gameplay/toHit/forecast';
-import {
-  buildWeaponAttackAttackerToHitState,
-  buildWeaponAttackTargetToHitState,
-} from '@/utils/gameplay/toHit/stateHydration';
 import { buildWeaponAttacks } from '@/utils/gameplay/weaponAttackBuilder';
 
+/** The composer's row and weapon option for one assigned shot. */
 function planning(
   range: number,
   settings: Parameters<typeof battle>[1] = {},
   indirect = false,
 ) {
   const session = battle(range, settings);
-  const selected = {
-    id: 'p1',
-    state: session.currentState.units.p1,
-    unit: session.units.find((u) => u.id === 'p1')!,
-  };
-  const attacker = buildWeaponAttackAttackerToHitState(
-    selected.state,
-    selected.unit.gunnery,
-  );
-  const target = buildWeaponAttackTargetToHitState(
-    session.currentState.units.e1,
-    false,
-  );
+  const state = session.currentState.units.p1;
   const weapon = indirect ? missile : laser;
-  const weapons = [weaponToForecastInput(weapon)];
-  const forecastOptions = forecastOptionsForAttackPlan({
-    isIndirectFire: indirect,
-    selected,
-    session,
-    targetUnitId: 'e1',
-  });
-  const [row] = buildToHitForecast(
-    attacker,
-    target,
-    weapons,
-    range,
-    forecastOptions,
-  );
   const status = weaponStatusForAttack(
     buildWeaponAttacks([weapon.id], [weapon])[0],
-    selected.state,
+    state,
   );
-  const composer = forecastByWeaponId(
+  const { forecasts, focusedCombat } = projectComposerAssignments(
     {
       focusedTargetId: 'e1',
       composedTwist: null,
@@ -72,7 +38,7 @@ function planning(
     {
       active: true,
       attackerId: 'p1',
-      unit: selected.state,
+      unit: state,
       session,
       grid: board,
       weapons: [status],
@@ -81,17 +47,14 @@ function planning(
       movementHeat: 0,
     },
   );
-  return { row, composer };
+  return { option: focusedCombat?.weaponRangeOptions[0], composer: forecasts };
 }
 
 describe('ProtoMech sensor restrictions in forecasts', () => {
   it('labels the refused shot out of range and omits its composer row', () => {
-    const { row, composer } = planning(5);
-    expect(row).toMatchObject({
-      outOfRange: true,
-      hitProbability: 0,
-      finalToHit: Infinity,
-    });
+    const { option, composer } = planning(5);
+    expect(option).toMatchObject({ inRange: false });
+    expect(option?.toHitNumber).toBeUndefined();
     expect(composer.size).toBe(0);
   });
   it.each([
@@ -100,24 +63,25 @@ describe('ProtoMech sensor restrictions in forecasts', () => {
     { range: 7, spotter: 3, tn: 10 },
     { range: 5, spotter: 2, tn: 6 },
   ])(
-    'prices the modal and composer from the same bracket %j',
+    'prices the weapon option and composer row from the same bracket %j',
     ({ range, tn, ...options }) => {
-      const { row, composer } = planning(range, options);
-      expect(row).toMatchObject({ outOfRange: false, finalToHit: tn });
+      const { option, composer } = planning(range, options);
+      expect(option).toMatchObject({ inRange: true, toHitNumber: tn });
       expect(composer.get(laser.id)).toMatchObject({ finalToHit: tn });
     },
   );
   it('does not rescue an indirect assignment through a direct C3 benefit', () => {
-    const { row, composer } = planning(5, { spotter: 1 }, true);
+    const { option, composer } = planning(5, { spotter: 1 }, true);
     expect(composer.size).toBe(0);
-    expect(row.outOfRange).toBe(true);
+    expect(option).toMatchObject({ inRange: false });
   });
   it('prices an effective Long C3 bracket at its hit probability', () => {
-    const { row } = planning(7, { spotter: 3 });
-    expect(row.hitProbability).toBe(17);
+    const { composer } = planning(7, { spotter: 3 });
+    expect(composer.get(laser.id)?.hitProbability).toBe(17);
   });
   it('refuses a Long shot when the head is gone', () => {
-    const { row } = planning(5, { hits: 'destroyed' });
-    expect(row.outOfRange).toBe(true);
+    expect(planning(5, { hits: 'destroyed' }).option).toMatchObject({
+      inRange: false,
+    });
   });
 });

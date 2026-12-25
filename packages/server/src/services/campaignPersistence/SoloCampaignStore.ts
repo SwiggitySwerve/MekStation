@@ -13,6 +13,8 @@ import {
 
 import type { ISoloCampaignAccess } from '@/types/campaign/SoloCampaign';
 
+import { tableExists } from '@/services/persistence/tableExists';
+
 import { ensureRuleReceipts } from './CampaignRuleReceipts';
 
 export type SoloMode = 'snapshot' | 'journal';
@@ -65,11 +67,7 @@ export function bindNewSoloOwner(
 }
 
 export function hasSoloRegistry(db: Database.Database): boolean {
-  return !!db
-    .prepare(
-      "SELECT 1 FROM sqlite_master WHERE type='table' AND name='solo_campaign_owners'",
-    )
-    .get();
+  return tableExists(db, 'solo_campaign_owners');
 }
 
 /** Revocation does not turn a solo campaign into a legacy one. */

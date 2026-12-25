@@ -209,7 +209,9 @@ describe('NodeCanonicalUnitService — index and unit loading (Task 2.7)', () =>
 
   it('sample-loads 50 representative units and all have a numeric tonnage', async () => {
     // Task 2.7 Test 2 — bulk parse 50 spread-sample units
-    const loaded = await service.getByIds(SAMPLE_50_IDS as string[]);
+    const loaded = (
+      await Promise.all(SAMPLE_50_IDS.map((id) => service.getById(id)))
+    ).filter((unit) => unit !== null);
 
     // All 50 must resolve — none may return null / be filtered out.
     expect(loaded.length).toBe(50);

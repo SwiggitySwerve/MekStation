@@ -28,7 +28,10 @@ import path from 'node:path';
 
 import type { IGameEvent } from '@/types/gameplay';
 
-import { type ApiErrorResponse } from '@/api-routes/routeHelpers';
+import {
+  rejectUnexpectedMethod,
+  type ApiErrorResponse,
+} from '@/api-routes/routeHelpers';
 import { rejectUnlessSameHost } from '@/lib/api/sameHostGuard';
 import {
   API_MUTATION_RATE_LIMIT,
@@ -141,11 +144,7 @@ export default async function handler(
     LoadResponse | BlockedResponse | { deleted: true } | ApiErrorResponse
   >,
 ): Promise<void> {
-  if (req.method !== 'GET' && req.method !== 'DELETE') {
-    res.setHeader('Allow', ['GET', 'DELETE']);
-    res.status(405).json({ error: `Method ${req.method} Not Allowed` });
-    return;
-  }
+  if (rejectUnexpectedMethod(req, res, ['GET', 'DELETE'])) return;
   if (req.method === 'DELETE') {
     applySecurityHeaders(res);
     if (rejectUnlessSameHost(req, res)) return;

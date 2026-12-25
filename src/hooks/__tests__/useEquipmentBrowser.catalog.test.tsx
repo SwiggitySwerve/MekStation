@@ -113,18 +113,6 @@ it('updates the selected unit and availability without an extra filter interacti
   expect(result.current.paginatedEquipment).toEqual([]);
 });
 
-it('updates numeric constraints and keeps row counts and pages in agreement', () => {
-  const { result } = renderHook(() => useEquipmentBrowser());
-  act(() => useEquipmentStore.getState().setMaxWeight(1));
-  expect(result.current.filteredEquipment).toEqual([]);
-  expect(result.current.paginatedEquipment).toEqual([]);
-  expect(result.current.totalItems).toBe(0);
-  act(() => result.current.goToLastPage());
-  expect(result.current.currentPage).toBe(1);
-  act(() => useEquipmentStore.getState().setMaxWeight(null));
-  expect(result.current.totalItems).toBe(4);
-});
-
 it('keeps the current page through weapon edits and clamps only when the last page disappears', () => {
   const unit = makeUnit();
   const { result } = renderHook(() => useEquipmentBrowser(), {

@@ -11,11 +11,7 @@ import type { IBlkDocument } from '../../types/formats/BlkFormat';
 import type { IBaseUnit } from '../../types/unit/BaseUnitInterfaces';
 
 import { UnitType } from '../../types/unit/BattleMechInterfaces';
-import {
-  type IUnitTypeHandler,
-  UnitCategory,
-  getUnitCategory,
-} from '../../types/unit/UnitTypeHandler';
+import { type IUnitTypeHandler } from '../../types/unit/UnitTypeHandler';
 import {
   createSingleton,
   type SingletonFactory,
@@ -31,8 +27,6 @@ import { FixedWingSupportUnitHandler } from './handlers/FixedWingSupportUnitHand
 class UnitTypeRegistry {
   private readonly fixedWingSupport = new FixedWingSupportUnitHandler();
   private readonly handlers: Map<UnitType, IUnitTypeHandler> = new Map();
-
-  constructor() {}
 
   /**
    * Register a handler for a unit type
@@ -96,61 +90,10 @@ class UnitTypeRegistry {
   };
 
   /**
-   * Get all handlers for a category
-   */
-  getHandlersByCategory = (
-    category: UnitCategory,
-  ): readonly IUnitTypeHandler[] => {
-    const result: IUnitTypeHandler[] = [];
-    const handlers = Array.from(this.handlers.values());
-    for (const handler of handlers) {
-      if (getUnitCategory(handler.unitType) === category) {
-        result.push(handler);
-      }
-    }
-    return result;
-  };
-
-  /**
    * Clear all registered handlers (for testing)
    */
   clear = (): void => {
     this.handlers.clear();
-  };
-
-  /**
-   * Get count of registered handlers
-   */
-  getHandlerCount = (): number => {
-    return this.handlers.size;
-  };
-
-  /**
-   * Get handler statistics
-   */
-  getStats = (): {
-    total: number;
-    byCategory: Record<UnitCategory, number>;
-    registeredTypes: UnitType[];
-  } => {
-    const byCategory: Record<UnitCategory, number> = {
-      [UnitCategory.MECH]: 0,
-      [UnitCategory.VEHICLE]: 0,
-      [UnitCategory.AEROSPACE]: 0,
-      [UnitCategory.PERSONNEL]: 0,
-    };
-
-    const handlers = Array.from(this.handlers.values());
-    for (const handler of handlers) {
-      const category = getUnitCategory(handler.unitType);
-      byCategory[category]++;
-    }
-
-    return {
-      total: this.handlers.size,
-      byCategory,
-      registeredTypes: Array.from(this.handlers.keys()),
-    };
   };
 }
 

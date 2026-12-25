@@ -5,5 +5,3 @@
 
 export * from './OpForGeneratorService';
 export * from './ScenarioGeneratorService';
-
-export { scenarioGenerator } from './ScenarioGeneratorService';

@@ -1,8 +1,7 @@
 /**
  * Battle Armor Armor Utilities
  *
- * Calculates armor mass, enforces per-class caps, and validates
- * armor type restrictions.
+ * Enforces per-class armor caps and armor type restrictions.
  *
  * Requirement: Armor Points per Trooper
  */
@@ -18,28 +17,6 @@ import {
 export interface ArmorValidationResult {
   readonly isValid: boolean;
   readonly errors: readonly string[];
-  /** Number of body slots reserved by the camo generator (0 or 1) */
-  readonly camoBodySlots: number;
-}
-
-/**
- * Compute the armor mass (kg) for a trooper at the given points and type.
- *
- * Formula: armorPoints × kgPerPoint
- */
-export function armorMassKg(
-  armorPoints: number,
-  armorType: BAArmorType,
-): number {
-  return armorPoints * BA_ARMOR_TYPE_DATA[armorType].kgPerPoint;
-}
-
-/**
- * Return the number of body slots consumed by a camouflage generator
- * for the given armor type (0 or 1).
- */
-export function camoBodySlots(armorType: BAArmorType): number {
-  return BA_ARMOR_TYPE_DATA[armorType].requiresCamoBodySlot ? 1 : 0;
 }
 
 /**
@@ -70,9 +47,5 @@ export function validateArmor(
     );
   }
 
-  return {
-    isValid: errors.length === 0,
-    errors,
-    camoBodySlots: camoBodySlots(armorType),
-  };
+  return { isValid: errors.length === 0, errors };
 }

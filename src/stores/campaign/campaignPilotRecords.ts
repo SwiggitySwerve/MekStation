@@ -20,7 +20,10 @@ import { useCampaignRosterStore } from './useCampaignRosterStore';
 
 const REQUEST_TIMEOUT_MS = 15_000;
 
-/** The last roster the server took, so an unchanged one is not sent again. */
+/**
+ * The last roster the server took, so an unchanged one is not sent again. It
+ * is once more after a corrected battle, which took the experience back.
+ */
 let lastSent = '';
 /** The request being answered, and the one call waiting for its turn. */
 let running: Promise<boolean> = Promise.resolve(true);
@@ -61,7 +64,8 @@ async function sendRoster(): Promise<boolean> {
       veteranAbility,
   );
   const body = JSON.stringify({ ...records, pilots });
-  if (pilots.length === 0 || body === lastSent) return true;
+  const sent = `${campaign.battleCorrections?.length ?? 0} ${body}`;
+  if (pilots.length === 0 || sent === lastSent) return true;
   try {
     const response = await fetch('/api/pilots/campaign-roster', {
       method: 'POST',
@@ -71,7 +75,7 @@ async function sendRoster(): Promise<boolean> {
     });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const answer = (await response.json()) as { pilots?: readonly IPilot[] };
-    lastSent = body;
+    lastSent = sent;
     showChangedPilots(answer.pilots ?? []);
     return true;
   } catch (error) {

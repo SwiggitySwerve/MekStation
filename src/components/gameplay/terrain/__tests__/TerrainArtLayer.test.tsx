@@ -407,3 +407,41 @@ describe('TerrainArtLayer — elevation shading always renders', () => {
     );
   });
 });
+
+describe('TerrainArtLayer — the side a contour line is drawn on', () => {
+  // [neighbour, its offset, side of the hex: right of / below the middle].
+  it.each([
+    ['north', 0, -1, 0, -1],
+    ['north-east', 1, -1, 1, -1],
+    ['south-east', 1, 0, 1, 1],
+    ['south', 0, 1, 0, 1],
+    ['south-west', -1, 1, -1, 1],
+    ['north-west', -1, 0, -1, -1],
+  ])('faces the higher %s neighbour', (_name, q, r, right, down) => {
+    const terrain = mkTerrain(0, 0, 0, []);
+    const lookup = new Map<string, IHexTerrain>([
+      ['0,0', terrain],
+      [`${q},${r}`, mkTerrain(q, r, 2, [])],
+    ]);
+    const { container } = renderInSvg(
+      <TerrainArtLayer
+        hex={{ q: 0, r: 0 }}
+        terrain={terrain}
+        terrainLookup={lookup}
+      />,
+    );
+    const line = container.querySelector(
+      "[data-testid^='terrain-contour-0-0-']",
+    );
+    const middle = (a: string, b: string) =>
+      Math.sign(
+        Math.round(
+          (Number(line?.getAttribute(a)) + Number(line?.getAttribute(b))) / 2,
+        ),
+      );
+
+    // Adding 0 turns -0 into 0.
+    expect(middle('x1', 'x2') + 0).toBe(right);
+    expect(middle('y1', 'y2') + 0).toBe(down);
+  });
+});

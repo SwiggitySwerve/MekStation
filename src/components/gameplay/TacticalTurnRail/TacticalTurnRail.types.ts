@@ -58,7 +58,6 @@ export interface PhaseAdvanceControlProps {
   readonly label: string;
   readonly disabled: boolean;
   readonly disabledReason?: string;
-  readonly blockerReasons: readonly string[];
   /**
    * Keyboard shortcut that already triggers this command (e.g. `Enter`).
    * Shown as a hint and exposed as `aria-keyshortcuts` only when supplied,
@@ -124,10 +123,5 @@ export interface TacticalTurnRailProps {
   readonly phaseAdvanceControl?: PhaseAdvanceControlProps;
   /** In-battle morale per side; rendered compactly beside the force groups. */
   readonly battleMorale?: Readonly<SideRecord<MoraleLevel>>;
-  /**
-   * Host wrapper for the morale readout, used to mount it in the named
-   * `morale-band` ShellSlot while it renders inside the rail.
-   */
-  readonly wrapMorale?: (morale: ReactNode) => ReactNode;
   readonly className?: string;
 }

@@ -301,15 +301,15 @@ it('shows recoverable diagnostics and never reposts on double-click or Enter aft
   expect(
     screen.getByRole('button', { name: 'Choose Another File' }),
   ).toBeEnabled();
-  await user.click(screen.getByRole('button', { name: 'Retry' }));
+  await user.click(screen.getByRole('button', { name: 'Try Again' }));
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'Malformed source',
   );
-  await user.click(screen.getByRole('button', { name: 'Retry' }));
+  await user.click(screen.getByRole('button', { name: 'Try Again' }));
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'Server unavailable',
   );
-  await user.click(screen.getByRole('button', { name: 'Retry' }));
+  await user.click(screen.getByRole('button', { name: 'Try Again' }));
   await waitFor(() =>
     expect(screen.getByRole('status')).toHaveTextContent('Imported'),
   );

@@ -13,6 +13,7 @@ import type {
 } from '@/types/gameplay/HexGridInterfaces';
 
 import { missionGoalFor } from '@/simulation/ai/AIMissionGoal';
+import { openingOf } from '@/simulation/ai/AIUnitProjection';
 import { requestAIMovement, type IAIPlayer } from '@/simulation/ai/IAIPlayer';
 import { MovementType } from '@/types/gameplay/HexGridInterfaces';
 import { pendingAltitudeControlMovementCost } from '@/utils/gameplay/movement/altitudeControlAccounting';
@@ -77,6 +78,7 @@ export function visibleOpponents(
   known = viewerKnownSessionUnits(session, grid, side),
 ): IAIUnitState[] {
   const sides = new Map(session.units.map((unit) => [unit.id, unit.side]));
+  const opening = openingOf(session.units);
   return Object.values(known)
     .filter((unit) => {
       const unitSide = unit.side ?? sides.get(unit.id);
@@ -89,6 +91,7 @@ export function visibleOpponents(
         unit,
         weaponsByUnit.get(unit.id) ?? [],
         gunneryByUnit.get(unit.id) ?? 4,
+        { opening },
       ),
     );
 }

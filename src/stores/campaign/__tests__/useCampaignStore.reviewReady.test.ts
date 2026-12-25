@@ -54,12 +54,4 @@ describe('useCampaignStore.reviewReady', () => {
     expect(store.getState().reviewReady('match-1')).toBe(true);
     expect(store.getState().reviewReady('match-2')).toBe(false);
   });
-
-  it('returns false again after the outcome has been dequeued', () => {
-    const store = createCampaignStore();
-    store.getState().enqueueOutcome(makeOutcome('match-1'));
-    expect(store.getState().reviewReady('match-1')).toBe(true);
-    store.getState().dequeueOutcome('match-1');
-    expect(store.getState().reviewReady('match-1')).toBe(false);
-  });
 });

@@ -299,7 +299,7 @@ export function writeIndexHtml(manifest, options = {}) {
 </head>
 <body>
 <h1>UX Walkthrough Audit — ${manifest.runId}</h1>
-<div class="authority-notice">⚠️ ${escapeHtml(manifest.authorityNotice ?? AUTHORITY_SPLIT_NOTICE)}</div>
+<div class="authority-notice">⚠️ ${escapeHtml(manifest.authorityNotice)}</div>
 <div class="summary">build: ${manifest.buildMode} · journeys: ${manifest.totals.journeys} (${manifest.totals.failedJourneys} failed) · steps: ${manifest.totals.steps} (${manifest.totals.failedSteps} failed, ${manifest.totals.stepsWithConsoleErrors} with console errors) · findings: ${manifest.totals.findings}</div>
 <div class="toc">${manifest.journeys.map((j) => `<a href="#${journeyAnchorId(j)}">${escapeHtml(j.journey)}</a>`).join('')}</div>
 ${sections}
@@ -314,7 +314,7 @@ export function writeReviewSkeleton(manifest, options = {}) {
   const lines = [
     `# UX Walkthrough Review - ${manifest.runId}`,
     '',
-    `> ${markdownText(manifest.authorityNotice ?? AUTHORITY_SPLIT_NOTICE)}`,
+    `> ${markdownText(manifest.authorityNotice)}`,
     '',
     '## TL;DR',
     '',

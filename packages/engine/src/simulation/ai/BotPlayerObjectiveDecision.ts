@@ -1,4 +1,4 @@
-import type { IHexCoordinate } from '@/types/gameplay';
+import { hexDistance } from '@/utils/gameplay/hexMath';
 
 import type { IAILanceContext } from './AILancePlanner';
 import type { IScoreMoveContext } from './MoveAI';
@@ -61,14 +61,7 @@ export function applyObjectiveTargetDiscipline(
   if (maxRange <= 0) return validTargets;
 
   const inDiscipline = validTargets.filter(
-    (target) => cubeHexDistance(hex, target.position) <= maxRange,
+    (target) => hexDistance(hex, target.position) <= maxRange,
   );
   return inDiscipline.length > 0 ? inDiscipline : validTargets;
-}
-
-function cubeHexDistance(a: IHexCoordinate, b: IHexCoordinate): number {
-  const dq = b.q - a.q;
-  const dr = b.r - a.r;
-  const ds = -dq - dr;
-  return (Math.abs(dq) + Math.abs(dr) + Math.abs(ds)) / 2;
 }

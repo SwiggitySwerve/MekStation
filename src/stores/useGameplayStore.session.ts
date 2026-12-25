@@ -219,24 +219,21 @@ export function deriveSupplementalDisplayData(
     // Weapons come from the engine's cached per-unit catalog data — the same
     // arrays the resolvers use — so the record sheet's weapons table and the
     // valid-target derivation stop depending on demo fixtures (task #14).
-    // Older mocks without the accessor keep the empty-map behavior.
-    if (typeof interactiveSession.getUnitWeapons === 'function') {
-      const engineWeapons = interactiveSession.getUnitWeapons(unit.id);
-      // Unknown ids also return []. Only publish an empty entry if the engine
-      // actually has a combat profile for this unit.
-      if (
-        engineWeapons.length > 0 ||
-        interactiveSession.hasUnitWeaponRoster?.(unit.id)
-      ) {
-        // A battle armor squad's weapons have no location: the squad fires them.
-        const unplaced =
-          session.currentState.units[unit.id]?.combatState?.kind === 'squad'
-            ? 'squad'
-            : 'unknown';
-        unitWeapons[unit.id] = engineWeapons.map((weapon) =>
-          weaponStatusFromEngineWeapon(weapon, unplaced),
-        );
-      }
+    const engineWeapons = interactiveSession.getUnitWeapons(unit.id);
+    // Unknown ids also return []. Only publish an empty entry if the engine
+    // actually has a combat profile for this unit.
+    if (
+      engineWeapons.length > 0 ||
+      interactiveSession.hasUnitWeaponRoster(unit.id)
+    ) {
+      // A battle armor squad's weapons have no location: the squad fires them.
+      const unplaced =
+        session.currentState.units[unit.id]?.combatState?.kind === 'squad'
+          ? 'squad'
+          : 'unknown';
+      unitWeapons[unit.id] = engineWeapons.map((weapon) =>
+        weaponStatusFromEngineWeapon(weapon, unplaced),
+      );
     }
   }
 

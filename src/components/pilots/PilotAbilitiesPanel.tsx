@@ -29,14 +29,14 @@ import type { ISPADefinition } from '@/types/spa/SPADefinition';
 
 import { useToast } from '@/components/shared/Toast';
 import {
-  SPA_CATEGORY_COLORS,
+  SPA_CATEGORY_DOT_CLASSES,
   SPA_CATEGORY_LABELS,
 } from '@/components/spa/SPAPicker';
 import { SPAPickerModal } from '@/components/spa/SPAPickerModal';
 import { Badge, Button, Card, Notice } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { getOwnedSPADefinition, spaNoEffect } from '@/lib/spa';
-import { usePilotSelector } from '@/stores/usePilotStore';
+import { usePilotSelector, usePilotStore } from '@/stores/usePilotStore';
 
 // =============================================================================
 // Props
@@ -106,7 +106,7 @@ function OwnedAbilityRow({
     );
   }
 
-  const colorSlug = SPA_CATEGORY_COLORS[spa.category] ?? 'slate';
+  const dotClass = SPA_CATEGORY_DOT_CLASSES[spa.category] ?? 'bg-slate-400';
   const categoryLabel = SPA_CATEGORY_LABELS[spa.category] ?? spa.category;
   const noEffect = spaNoEffect(abilityRef.abilityId);
 
@@ -119,7 +119,7 @@ function OwnedAbilityRow({
         <div className="flex flex-wrap items-center gap-2">
           <span
             aria-label={`Category: ${categoryLabel}`}
-            className={`inline-block h-2 w-2 rounded-full bg-${colorSlug}-400`}
+            className={`inline-block h-2 w-2 rounded-full ${dotClass}`}
           />
           <h4 className="text-text-theme-primary font-semibold">
             {spa.displayName}
@@ -237,12 +237,15 @@ export function PilotAbilitiesPanel({
         }
       } else {
         showToast({
-          message: error || `Failed to add ${spa.displayName}`,
+          // The store's reason for this call; `error` here is from the last render.
+          message:
+            usePilotStore.getState().error ||
+            `Failed to add ${spa.displayName}`,
           variant: 'error',
         });
       }
     },
-    [availableXp, error, pilot.id, purchaseSPA, showToast],
+    [availableXp, pilot.id, purchaseSPA, showToast],
   );
 
   const handleRemove = useCallback(
@@ -258,12 +261,14 @@ export function PilotAbilitiesPanel({
         showToast({ message: `${label} removed`, variant: 'success' });
       } else {
         showToast({
-          message: error || `Failed to remove ${label}`,
+          // The store's reason for this call; `error` here is from the last render.
+          message:
+            usePilotStore.getState().error || `Failed to remove ${label}`,
           variant: 'error',
         });
       }
     },
-    [error, pilot.id, removeSPA, showToast],
+    [pilot.id, removeSPA, showToast],
   );
 
   return (

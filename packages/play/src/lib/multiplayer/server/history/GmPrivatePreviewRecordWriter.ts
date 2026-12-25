@@ -97,12 +97,5 @@ function serializePreview(
       'GM preview records require a nonempty derived summary',
     );
   }
-  const payload = JSON.stringify({ preview, derivedSummary });
-  if (payload === undefined) {
-    throw new PrivateRecordError(
-      'invalid-record',
-      'GM preview is not serializable',
-    );
-  }
-  return payload;
+  return JSON.stringify({ preview, derivedSummary });
 }

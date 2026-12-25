@@ -169,3 +169,31 @@ it('respects a read-only support editor', () => {
     screen.getByRole('spinbutton', { name: 'Fuel Mass (t)' }),
   ).toBeDisabled();
 });
+
+it('lists each overloaded arc once, through later changes', () => {
+  const reported = jest.spyOn(console, 'error').mockImplementation(() => {});
+  const store = openStructure(false);
+  const load = (nose: number) =>
+    act(() =>
+      store.setState({
+        armorAllocation: {
+          ...store.getState().armorAllocation,
+          [AerospaceLocation.NOSE]: nose,
+          [AerospaceLocation.RIGHT_WING]: 100,
+          [AerospaceLocation.LEFT_WING]: 100,
+          [AerospaceLocation.AFT]: 100,
+        },
+      }),
+    );
+  const rows = () => screen.queryAllByText('[VAL-AERO-ARC-MAX]');
+
+  load(100);
+  expect(rows()).toHaveLength(4);
+  load(1);
+  expect(rows()).toHaveLength(3);
+  expect(screen.queryByText(/Nose.*exceeds max/i)).toBeNull();
+  load(100);
+  expect(rows()).toHaveLength(4);
+  expect(reported).not.toHaveBeenCalled();
+  reported.mockRestore();
+});

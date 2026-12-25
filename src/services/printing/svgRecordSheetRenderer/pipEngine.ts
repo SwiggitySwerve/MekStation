@@ -8,14 +8,9 @@
  *
  * The engine builds on `ArmorPipLayout` — the proven MegaMekLab-derived
  * region-geometry layout (mirroring `ArmorPipLayout.java` +
- * `PrintEntity.java`) — and adds two cross-family concerns:
- *
- *   - the `grouped`-layout element-lookup fallback: when a region's
- *     primary element ID is absent, retry `getElementById(id +
- *     "grouped")` (MegaMekLab `PrintEntity.java`);
- *   - the alternate-clustering flag (`groupByFive` in `ArmorPipLayout`,
- *     `ArmorPipLayout.java`'s grouped-by-five placement) surfaced so
- *     callers can request clustered pip placement.
+ * `PrintEntity.java`) — and surfaces its alternate-clustering flag
+ * (`groupByFive`, `ArmorPipLayout.java`'s grouped-by-five placement) so
+ * callers can request clustered pip placement.
  *
  * Region rect geometry is read from the `<rect>` `x/y/width/height`
  * attributes (`Bounds.fromRect`). When a caller instead measures via
@@ -54,64 +49,12 @@ export interface PipLayoutOptions {
 }
 
 /**
- * Resolve a pip-group element by ID, applying the `grouped`-layout
- * fallback when the primary ID is absent.
+ * Lay out `count` pips inside an already-resolved template region group.
  *
- * Mirrors MegaMekLab `PrintEntity.java`: armor diagrams may expose
- * either a primary pip region (`armorPipsLS`) or, when the canonical
- * sheet packs that location into a grouped cluster, only the
- * `<id>grouped` twin (`armorPipsLSgrouped`).
- *
- * @returns the resolved element, or `null` when neither ID exists.
- */
-export function resolvePipGroup(
-  svgDoc: Document,
-  groupId: string,
-): Element | null {
-  const primary = svgDoc.getElementById(groupId);
-  if (primary) {
-    return primary;
-  }
-  // Grouped-layout fallback — retry the `<id>grouped` element.
-  return svgDoc.getElementById(`${groupId}grouped`);
-}
-
-/**
- * Lay out `count` pip elements inside a template region group.
- *
- * Resolves the group (with the `grouped` fallback), then delegates to
- * `ArmorPipLayout.addPips`, which positions exactly `count` pips within
+ * Delegates to `ArmorPipLayout.addPips`, which positions the pips within
  * the region's measured `<rect>` bounds. A `count` of zero or fewer is
- * a no-op. An unresolvable group ID is a no-op (logged by the caller's
- * own diagnostics, not here — the engine stays pure).
- *
- * @returns `true` when the group resolved and layout ran, `false` when
- *   the group could not be resolved.
- */
-export function layoutPips(
-  svgDoc: Document,
-  groupId: string,
-  count: number,
-  options: PipLayoutOptions = {},
-): boolean {
-  if (count <= 0) {
-    return false;
-  }
-  const group = resolvePipGroup(svgDoc, groupId);
-  if (!group) {
-    return false;
-  }
-  layoutPipsInGroup(svgDoc, group, count, options);
-  return true;
-}
-
-/**
- * Lay out pips against an already-resolved group element.
- *
- * Used when the caller has resolved the group itself (e.g.
- * `TemplateRecordSheetRenderer.applyPips`). Skips the
- * `resolvePipGroup` step; the `grouped` fallback is the caller's
- * responsibility in that path.
+ * a no-op. Finding the group, including the `<id>grouped` fallback, is
+ * the caller's job (`TemplateRecordSheetRenderer.applyPips`).
  */
 export function layoutPipsInGroup(
   svgDoc: Document,
@@ -137,8 +80,8 @@ export function layoutPipsInGroup(
 //
 // Two additive helpers for the Wave-2 infantry / battle-armor families.
 // They layer ONTO the per-location pip layout above — neither modifies
-// `layoutPips` / `layoutPipsInGroup` / `ArmorPipLayout`, so the mech and
-// Wave-1 families are unaffected.
+// `layoutPipsInGroup` / `ArmorPipLayout`, so the mech and Wave-1 families
+// are unaffected.
 // ============================================================================
 
 /** One trooper column's per-suit armor pip count for the BA pip grid. */
@@ -202,12 +145,8 @@ const BA_PIP_CLASS = 'pip ba-armor';
 export function layoutBattleArmorPipGrid(
   svgDoc: Document,
   troopers: readonly BattleArmorTrooperPips[],
-  options: PipLayoutOptions = {},
 ): BattleArmorPipGridResult {
   const renderedByColumn = new Map<number, number>();
-  const fill = options.fill ?? FILL_WHITE;
-  const strokeWidth = options.strokeWidth ?? BA_PIP_STROKE_WIDTH;
-  const className = options.className ?? BA_PIP_CLASS;
 
   for (const trooper of troopers) {
     // A real adapter never produces a negative column or armor count;
@@ -239,9 +178,9 @@ export function layoutBattleArmorPipGrid(
         cx,
         cy,
         radius,
-        p === 0 ? TROOPER_FILL : fill,
-        strokeWidth,
-        className,
+        p === 0 ? TROOPER_FILL : FILL_WHITE,
+        BA_PIP_STROKE_WIDTH,
+        BA_PIP_CLASS,
       );
       region.parentNode?.appendChild(pip);
     }
@@ -271,13 +210,8 @@ const INFANTRY_PLATOON_PIP_CLASS = 'pip platoon-trooper';
 export function layoutInfantryPlatoonPipGrid(
   svgDoc: Document,
   platoonSize: number,
-  options: PipLayoutOptions = {},
 ): InfantryPlatoonPipGridResult {
   const occupied = Math.min(platoonSize, INFANTRY_MAX_TROOPERS);
-  const fill = options.fill ?? FILL_WHITE;
-  const strokeWidth = options.strokeWidth ?? DEFAULT_PIP_STROKE;
-  const className = options.className ?? INFANTRY_PLATOON_PIP_CLASS;
-
   let renderedCount = 0;
   for (let slot = 1; slot <= INFANTRY_MAX_TROOPERS; slot++) {
     const slotId = `${INFANTRY_TEMPLATE_IDS.soldierPrefix}${slot}`;
@@ -296,7 +230,7 @@ export function layoutInfantryPlatoonPipGrid(
     if (empty) {
       empty.setAttribute('visibility', active ? 'hidden' : 'visible');
       if (active) {
-        slotElement.classList.add(...className.split(/\s+/).filter(Boolean));
+        slotElement.classList.add(...INFANTRY_PLATOON_PIP_CLASS.split(' '));
         renderedCount++;
       }
       continue;
@@ -309,9 +243,9 @@ export function layoutInfantryPlatoonPipGrid(
       bounds.left + bounds.width / 2,
       bounds.centerY,
       Math.min(bounds.width, bounds.height) * 0.18,
-      fill,
-      strokeWidth,
-      className,
+      FILL_WHITE,
+      DEFAULT_PIP_STROKE,
+      INFANTRY_PLATOON_PIP_CLASS,
     );
     slotElement.parentNode?.appendChild(pip);
     renderedCount++;

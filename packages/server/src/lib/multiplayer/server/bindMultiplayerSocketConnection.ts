@@ -117,8 +117,14 @@ export async function bindMultiplayerSocketConnection({
           logger,
         }),
       )
-      .catch(() => {
-        // Binding already failed and the socket has been closed.
+      .catch((error: unknown) => {
+        // `ready` never rejects (a failed bind leaves it pending), so this
+        // is a throw while handling the message. Caught here so it does not
+        // go unhandled.
+        logger.error(
+          `[mp-socket] inbound handling failed matchId=${matchId}`,
+          error,
+        );
       });
   });
   const cleanupBoundSocket = (): void => {

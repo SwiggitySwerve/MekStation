@@ -108,13 +108,6 @@ export interface IUnitTypeHandler<T extends IBaseUnit = IBaseUnit> {
   serialize(unit: T): IUnitSerializeResult;
 
   /**
-   * Deserialize from standard format to unit interface
-   * @param serialized Serialized unit data
-   * @returns Parse result with unit or errors
-   */
-  deserialize(serialized: ISerializedUnit): IUnitParseResult<T>;
-
-  /**
    * Validate a unit according to type-specific rules
    * @param unit The unit to validate
    * @returns Validation result
@@ -152,11 +145,6 @@ export interface IUnitTypeHandler<T extends IBaseUnit = IBaseUnit> {
   canHandle(document: IBlkDocument): boolean;
 }
 
-// ============================================================================
-// Unit Category - Re-exported from validation interfaces
-// ============================================================================
-
-// UnitCategory is imported from validation interfaces to avoid duplication
 export { UnitCategory } from '../validation/UnitValidationInterfaces';
 
 /**

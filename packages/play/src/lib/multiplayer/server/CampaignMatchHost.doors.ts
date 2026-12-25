@@ -143,7 +143,7 @@ export async function openLocked(
 }
 
 /** A journey is judged against the star map, which is a download of its own. */
-async function loadStarMapForJourney(
+export async function loadStarMapForJourney(
   intent: CampaignHostCommand,
 ): Promise<void> {
   if (intent.kind === 'AdvanceDay' && intent.payload.travelToSystemId) {
@@ -340,7 +340,6 @@ class CampaignMissionLaunchRefusal extends Error {
     readonly code:
       | 'COOP_MISSION_INVALID_SESSION'
       | 'COOP_MISSION_LEGACY_RECEIPT'
-      | 'COOP_MISSION_JOURNAL_REQUIRED'
       | 'COOP_MISSION_STALE_HEAD',
   ) {
     super(code);
@@ -359,9 +358,6 @@ export async function announceMissionLaunchedLocked(
   }
   if (receipt.deployingPlayerIds === undefined) {
     throw new CampaignMissionLaunchRefusal('COOP_MISSION_LEGACY_RECEIPT');
-  }
-  if (!host.eventStore.appendCommandBatch) {
-    throw new CampaignMissionLaunchRefusal('COOP_MISSION_JOURNAL_REQUIRED');
   }
   const outcome = await host.commitEvents(
     [

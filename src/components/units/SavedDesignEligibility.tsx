@@ -126,10 +126,10 @@ export function SavedDesignEligibility({
           action={
             <Button
               variant="secondary"
-              aria-label="Retry Eligibility Check"
+              aria-label="Try Again: Eligibility Check"
               onClick={retry}
             >
-              Retry
+              Try Again
             </Button>
           }
         >

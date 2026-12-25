@@ -2,8 +2,10 @@
  * Version History Service
  *
  * Business logic for version history management including
- * tracking, diffing, and rollback functionality.
+ * tracking and diffing.
  */
+
+import { createHash } from 'node:crypto';
 
 import type {
   IVersionSnapshot,
@@ -13,7 +15,6 @@ import type {
 } from '@/types/vault';
 
 import { createSingleton } from '@/services/core/createSingleton';
-import { itemAt } from '@/utils/indexed';
 
 import {
   type VersionHistoryRepository,
@@ -34,24 +35,6 @@ export interface ISaveVersionOptions {
   skipIfUnchanged?: boolean;
 }
 
-/**
- * Result of a rollback operation
- */
-export interface IRollbackResult {
-  success: boolean;
-  restoredVersion?: IVersionSnapshot;
-  error?: string;
-}
-
-/**
- * Callback to apply restored content
- */
-export type ApplyContentFn = (
-  itemId: string,
-  contentType: ShareableContentType,
-  content: string,
-) => Promise<boolean>;
-
 // =============================================================================
 // Service
 // =============================================================================
@@ -61,18 +44,10 @@ export type ApplyContentFn = (
  */
 export class VersionHistoryService {
   private repository: VersionHistoryRepository;
-  private applyContentFn?: ApplyContentFn;
 
   constructor(repository?: VersionHistoryRepository) {
     this.repository = repository ?? getVersionHistoryRepository();
   }
-
-  /**
-   * Set the function to apply restored content during rollback
-   */
-  readonly setApplyContentFn = (fn: ApplyContentFn): void => {
-    this.applyContentFn = fn;
-  };
 
   // ===========================================================================
   // Version Tracking
@@ -88,7 +63,7 @@ export class VersionHistoryService {
     createdBy: string,
     options?: ISaveVersionOptions,
   ): Promise<IVersionSnapshot | null> => {
-    const contentHash = await this.computeHash(content);
+    const contentHash = this.computeHash(content);
 
     // Check if we should skip unchanged content
     if (options?.skipIfUnchanged) {
@@ -159,11 +134,12 @@ export class VersionHistoryService {
     itemId: string,
     contentType: ShareableContentType,
   ): Promise<IVersionHistorySummary> => {
-    const versions = await this.repository.getVersions(
+    const totalVersions = await this.repository.getVersionCount(
       itemId,
       contentType,
-      1000,
     );
+    const oldest = await this.repository.getOldestVersion(itemId, contentType);
+    const newest = await this.repository.getLatestVersion(itemId, contentType);
     const currentVersion = await this.repository.getCurrentVersionNumber(
       itemId,
       contentType,
@@ -177,12 +153,9 @@ export class VersionHistoryService {
       itemId,
       contentType,
       currentVersion,
-      totalVersions: versions.length,
-      oldestVersion:
-        versions.length > 0
-          ? itemAt(versions, versions.length - 1).createdAt
-          : null,
-      newestVersion: versions.length > 0 ? itemAt(versions, 0).createdAt : null,
+      totalVersions,
+      oldestVersion: oldest?.createdAt ?? null,
+      newestVersion: newest?.createdAt ?? null,
       totalSizeBytes,
     };
   };
@@ -216,28 +189,6 @@ export class VersionHistoryService {
     }
 
     return this.computeDiff(fromSnapshot, toSnapshot);
-  };
-
-  /**
-   * Compare a version with the latest
-   */
-  readonly diffWithLatest = async (
-    itemId: string,
-    contentType: ShareableContentType,
-    version: number,
-  ): Promise<IVersionDiff | null> => {
-    const snapshot = await this.repository.getVersion(
-      itemId,
-      contentType,
-      version,
-    );
-    const latest = await this.repository.getLatestVersion(itemId, contentType);
-
-    if (!snapshot || !latest) {
-      return null;
-    }
-
-    return this.computeDiff(snapshot, latest);
   };
 
   /**
@@ -301,151 +252,14 @@ export class VersionHistoryService {
   }
 
   // ===========================================================================
-  // Rollback
-  // ===========================================================================
-
-  /**
-   * Rollback to a specific version
-   */
-  readonly rollbackToVersion = async (
-    itemId: string,
-    contentType: ShareableContentType,
-    version: number,
-    createdBy: string,
-  ): Promise<IRollbackResult> => {
-    // Get the target version
-    const targetVersion = await this.repository.getVersion(
-      itemId,
-      contentType,
-      version,
-    );
-
-    if (!targetVersion) {
-      return {
-        success: false,
-        error: `Version ${version} not found`,
-      };
-    }
-
-    // Apply the content if we have a handler
-    if (this.applyContentFn) {
-      const applied = await this.applyContentFn(
-        itemId,
-        contentType,
-        targetVersion.content,
-      );
-
-      if (!applied) {
-        return {
-          success: false,
-          error: 'Failed to apply restored content',
-        };
-      }
-    }
-
-    // Save as a new version (rollback creates new version)
-    const newVersion = await this.saveVersion(
-      contentType,
-      itemId,
-      targetVersion.content,
-      createdBy,
-      { message: `Rollback to version ${version}` },
-    );
-
-    if (!newVersion) {
-      return {
-        success: false,
-        error: 'Failed to save rollback version',
-      };
-    }
-
-    return {
-      success: true,
-      restoredVersion: newVersion,
-    };
-  };
-
-  /**
-   * Rollback to a version by ID
-   */
-  readonly rollbackToVersionById = async (
-    versionId: string,
-    createdBy: string,
-  ): Promise<IRollbackResult> => {
-    const targetVersion = await this.repository.getVersionById(versionId);
-
-    if (!targetVersion) {
-      return {
-        success: false,
-        error: 'Version not found',
-      };
-    }
-
-    return this.rollbackToVersion(
-      targetVersion.itemId,
-      targetVersion.contentType,
-      targetVersion.version,
-      createdBy,
-    );
-  };
-
-  // ===========================================================================
-  // Maintenance
-  // ===========================================================================
-
-  /**
-   * Prune old versions, keeping only the most recent N
-   */
-  readonly pruneVersions = async (
-    itemId: string,
-    contentType: ShareableContentType,
-    keepCount: number,
-  ): Promise<number> => {
-    return this.repository.pruneOldVersions(itemId, contentType, keepCount);
-  };
-
-  /**
-   * Prune all versions older than a date
-   */
-  readonly pruneByDate = async (olderThan: Date): Promise<number> => {
-    return this.repository.pruneByDate(olderThan.toISOString());
-  };
-
-  /**
-   * Delete all versions for an item
-   */
-  readonly deleteAllVersions = async (
-    itemId: string,
-    contentType: ShareableContentType,
-  ): Promise<number> => {
-    return this.repository.deleteAllVersions(itemId, contentType);
-  };
-
-  // ===========================================================================
   // Helpers
   // ===========================================================================
 
   /**
    * Compute content hash
    */
-  private async computeHash(content: string): Promise<string> {
-    // Use SubtleCrypto if available (browser/Node 15+)
-    if (typeof crypto !== 'undefined' && crypto.subtle) {
-      const encoder = new TextEncoder();
-      const data = encoder.encode(content);
-      const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-      const hashArray = Array.from(new Uint8Array(hashBuffer));
-      return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
-    }
-
-    // Fallback: simple hash for testing
-    let hash = 0;
-    for (let i = 0; i < content.length; i++) {
-      const char = content.charCodeAt(i);
-      hash = (hash << 5) - hash + char;
-      hash = hash & hash; // Convert to 32bit integer
-    }
-    return Math.abs(hash).toString(16).padStart(8, '0');
+  private computeHash(content: string): string {
+    return createHash('sha256').update(content, 'utf8').digest('hex');
   }
 }
 

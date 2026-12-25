@@ -31,7 +31,6 @@ interface MovementPlanningSectionProps {
   readonly mpCost: number;
   readonly jumpHexes?: number;
   readonly movementHeatProfile?: MovementHeatProfile;
-  readonly onTypeChange: (type: MovementType) => void;
   readonly onFacingSelect: (facing: Facing) => void;
   readonly onCommit: () => void;
 }
@@ -164,7 +163,6 @@ export function PhysicalAttackPlanningSection({
           <div aria-disabled="true" inert data-testid="weapon-list-locked">
             <WeaponSelector
               weapons={weapons}
-              rangeToTarget={0}
               selectedWeaponIds={attackPlan.selectedWeapons}
               ammo={ammoMap}
               onToggle={() => undefined}

@@ -13,8 +13,6 @@
  *
  * These are PURE functions of an `ICampaign` — no store subscription, no
  * mutation. Bay pages call them against `getCampaign()`.
- *
- * @module stores/campaign/campaignBaySelectors
  */
 
 import type { IInventoryCampaignExtensions } from '@/lib/campaign/processors/inventoryProjectionProcessor';
@@ -33,18 +31,10 @@ import {
 } from '@/lib/campaign/inventory/projectCampaignInventory';
 import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
 
-// =============================================================================
-// Empty Projection Constants
-// =============================================================================
-
 /** Frozen empty bay array — shared so selectors return a stable reference. */
 const EMPTY_REPAIR_BAY: readonly IRepairBayItem[] = Object.freeze([]);
 const EMPTY_SALVAGE_BAY: readonly ISalvageBayItem[] = Object.freeze([]);
 const EMPTY_MEDICAL_BAY: readonly IMedicalBayItem[] = Object.freeze([]);
-
-// =============================================================================
-// Inventory Access
-// =============================================================================
 
 /**
  * Read the frozen `ICampaignInventory` off a campaign, or `null` when the
@@ -74,10 +64,6 @@ function projectInventoryForDisplay(
     )
   );
 }
-
-// =============================================================================
-// Bay Selectors
-// =============================================================================
 
 /**
  * Project the repair-bay line items. Returns an empty array for a
@@ -125,10 +111,6 @@ export function selectMedicalBay(
     EMPTY_MEDICAL_BAY
   );
 }
-
-// =============================================================================
-// Derived Bay Helpers
-// =============================================================================
 
 /**
  * Group repair-bay items by `unitId` for the Repair Bay's per-unit

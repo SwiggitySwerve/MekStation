@@ -13,6 +13,7 @@ import {
   type ILocationCriticals,
   type IRecordSheetCriticalSlot,
 } from '@/types/printing';
+import { getLocationsForMechType } from '@/utils/mech/mechLocationRegistry';
 import { composeUnitName } from '@/utils/unit/composeUnitName';
 
 import type { IUnitConfig } from './types';
@@ -24,7 +25,7 @@ import {
   formatEngineName,
 } from './criticalSlotUtils';
 import { isUnhittableEquipmentName } from './equipmentUtils';
-import { getMechType, getCriticalLocationsForMechType } from './mechTypeUtils';
+import { getMechType } from './mechTypeUtils';
 
 export { extractArmor } from './dataExtractors.armor';
 export { extractStructure } from './dataExtractors.structure';
@@ -114,7 +115,7 @@ export function extractCriticals(
   const mechType = getMechType(unit.configuration);
 
   // Get locations based on mech configuration
-  const locations = getCriticalLocationsForMechType(mechType);
+  const locations = getLocationsForMechType(mechType);
 
   // Calculate engine slot requirements
   const engineSlots = getEngineSlots(

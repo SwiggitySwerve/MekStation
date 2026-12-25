@@ -22,10 +22,10 @@ import {
 import { getBrowserPage } from '@/utils/browserPage';
 import { itemAt } from '@/utils/indexed';
 import { RecentCache } from '@/utils/recentCache';
-import { unitTechLabel } from '@/utils/unit/unitTechLabel';
 
 import type { IUnitIndexEntry, IUnitQueryCriteria } from '../core/types';
 
+import { matchesUnitCriteria } from './matchesUnitCriteria';
 import {
   mapRawIndexRows,
   type RawUnitIndexEntry,
@@ -68,7 +68,6 @@ export interface IFullUnit {
 export interface ICanonicalUnitService {
   getIndex(options?: UnitIndexOptions): Promise<readonly IUnitIndexEntry[]>;
   getById(id: string, options?: UnitLookupOptions): Promise<IFullUnit | null>;
-  getByIds(ids: string[], options?: UnitLookupOptions): Promise<IFullUnit[]>;
   query(criteria: IUnitQueryCriteria): Promise<readonly IUnitIndexEntry[]>;
 }
 
@@ -311,51 +310,13 @@ export class CanonicalUnitService implements ICanonicalUnitService {
   };
 
   /**
-   * Get multiple units by ID (parallel loading)
-   */
-  getByIds = async (
-    ids: string[],
-    options: UnitLookupOptions = {},
-  ): Promise<IFullUnit[]> => {
-    const results = await Promise.all(
-      ids.map((id) => this.getById(id, options)),
-    );
-    return results.filter((unit): unit is IFullUnit => unit !== null);
-  };
-
-  /**
    * Query units by criteria (filters index in memory)
    */
   query = async (
     criteria: IUnitQueryCriteria,
   ): Promise<readonly IUnitIndexEntry[]> => {
-    let results = await this.getIndex({ family: criteria.family });
-
-    if (criteria.techBase !== undefined) {
-      results = results.filter((e) => unitTechLabel(e) === criteria.techBase);
-    }
-
-    if (criteria.era !== undefined) {
-      results = results.filter((e) => e.era === criteria.era);
-    }
-
-    if (criteria.weightClass !== undefined) {
-      results = results.filter((e) => e.weightClass === criteria.weightClass);
-    }
-
-    if (criteria.unitType !== undefined) {
-      results = results.filter((e) => e.unitType === criteria.unitType);
-    }
-
-    if (criteria.minTonnage !== undefined) {
-      results = results.filter((e) => e.tonnage >= criteria.minTonnage!);
-    }
-
-    if (criteria.maxTonnage !== undefined) {
-      results = results.filter((e) => e.tonnage <= criteria.maxTonnage!);
-    }
-
-    return results;
+    const index = await this.getIndex({ family: criteria.family });
+    return index.filter((entry) => matchesUnitCriteria(entry, criteria));
   };
 
   invalidateUnit = (id: string, family?: UnitFamily): void => {

@@ -80,6 +80,7 @@ const mockCampaignRoutingState = {
   isCampaignSyncPending: false,
   returnToCampaign: jest.fn(),
   unavailableUnitId: null as string | null,
+  unavailableReason: null as string | null,
 };
 
 jest.mock('next/router', () => ({ useRouter: jest.fn() }));
@@ -87,6 +88,8 @@ jest.mock('next/router', () => ({ useRouter: jest.fn() }));
 jest.mock('@/stores/useTabManagerStore', () => ({
   useTabManagerStore: Object.assign(jest.fn(), {
     persist: { rehydrate: jest.fn(() => Promise.resolve()) },
+    subscribe: () => () => undefined,
+    getState: () => ({ tabs: [] }),
   }),
 }));
 
@@ -324,8 +327,15 @@ describe('CustomizerWithRouter route and persisted-tab composition', () => {
       '/gameplay/campaigns/campaign-1#campaign-save-status',
     );
     mockCampaignRoutingState.unavailableUnitId = campaignRoute.unitId;
+    mockCampaignRoutingState.unavailableReason =
+      'Atlas has no design on record, so its refit cannot be priced.';
     view.rerender(<CustomizerWithRouter />);
     expect(screen.queryByTestId('unit-type-router')).not.toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Atlas has no design on record, so its refit cannot be priced.',
+      ),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole('status', { name: 'Campaign save status' }),
     ).toHaveTextContent('Changes unsent');

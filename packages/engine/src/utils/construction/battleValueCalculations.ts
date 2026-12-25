@@ -46,9 +46,7 @@ import { isCapitalShipBVType } from './aerospace/aerospaceBVTypes';
 import { type ICapitalShipBVUnit } from './aerospace/capitalShipBV';
 import { type IDropShipBVUnit } from './aerospace/dropShipBV';
 import {
-  calculateDropShipBV,
   calculateLargeAerospaceBV,
-  type IDropShipBVBreakdown,
   type ILargeAerospaceBVBreakdown,
 } from './aerospace/dropShipComplete';
 import {
@@ -72,15 +70,13 @@ export * from './battleValueTotals';
 export * from './battleValuePilot';
 
 // Vehicle BV — separate calculator for combat vehicles, VTOLs, and support vehicles.
-// Callers use `calculateVehicleBV(input)` for vehicle units; the existing
-// `calculateTotalBV(config)` remains the mech/battlemech entry point.
+// Callers use `calculateVehicleBV(input)` for vehicle units; BattleMechs go
+// through `CalculationService`.
 export {
   calculateVehicleBV,
   calculateVehicleDefensiveBV,
   calculateVehicleOffensiveBV,
-  calculateVehicleTMM,
   calculateVehicleSpeedFactor,
-  getVehicleEffectiveMP,
 } from './vehicle/vehicleBV';
 export type {
   VehicleBVInput,
@@ -114,7 +110,6 @@ export {
   calculateBAOffensiveBV,
   getBAArmorBVMultiplier,
   getBAManipulatorMeleeBV,
-  getBAMoveClassMultiplier,
 } from './battlearmor/battleArmorBV';
 export type {
   BAAmmoBVMount,
@@ -129,17 +124,14 @@ export type {
 export {
   buildBattleArmorBVInput,
   calculateBattleArmorBVFromState,
-  partitionBAEquipment,
 } from './battlearmor/battleArmorBVAdapter';
 
 // Infantry BV — separate calculator for conventional infantry platoons.
 // Callers route infantry store state through `computeInfantryBVFromState`
 // in the adapter, which builds a well-typed `InfantryBVInput` and calls
-// `calculateInfantryBV`. The existing `calculateTotalBV(config)` remains the
-// mech/battlemech entry point.
+// `calculateInfantryBV`.
 export {
   calculateInfantryBV,
-  calculateInfantryPerTrooperBV,
   calculateInfantryPrimaryBV,
   calculateInfantrySecondaryBV,
   calculateInfantryFieldGunBV,
@@ -158,7 +150,6 @@ export type {
 export {
   calculateProtoMechBV,
   calculateProtoPointBV,
-  calculateProtoSpeedFactor,
   getProtoChassisMultiplier,
 } from './protomech/protoMechBV';
 export type {
@@ -256,7 +247,7 @@ export type UnitBVResult =
     }
   | {
       readonly kind: 'dropship';
-      readonly breakdown: IDropShipBVBreakdown;
+      readonly breakdown: ILargeAerospaceBVBreakdown;
     }
   | {
       readonly kind: 'protomech';
@@ -376,7 +367,7 @@ export function calculateBattleValueForUnit(
   if (unit?.unitType === UnitType.DROPSHIP) {
     return {
       kind: 'dropship',
-      breakdown: calculateDropShipBV(unit as IDropShipBVUnit, options),
+      breakdown: calculateLargeAerospaceBV(unit as IDropShipBVUnit, options),
     };
   }
   if (unit && (unit as IProtoMechUnit).unitType === UnitType.PROTOMECH) {

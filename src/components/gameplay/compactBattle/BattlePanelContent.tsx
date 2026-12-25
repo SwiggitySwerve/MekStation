@@ -8,7 +8,6 @@ import type { ComposerNextStep } from '../MovementIntentComposer/movementDecisio
 import type { IBattleControlsProps } from './PlayableBattle';
 
 import { viewerSideOf } from '../GameplayLayout.types';
-import { ShellSlot } from '../TacticalCommandShell';
 import { PassActivation } from '../TacticalTurnRail/PassActivation';
 import { shownBattleGoal } from '../turnSequence/shownBattleGoal';
 import {
@@ -77,7 +76,6 @@ export function BattlePanelContent({
   const quick = movement && !panels.movementTool;
   const detail = movement && !quick;
   const holding = moveStep === 'plot-or-stay';
-  const mapId = React.useId();
   const moreId = React.useId();
   const moreLabel = quick ? 'More movement options' : 'Back to movement';
   const recordId = focusedId ?? active ?? view.selectedUnitId;
@@ -174,7 +172,6 @@ export function BattlePanelContent({
               view={view}
               allies={allies}
               focusedId={focusedId}
-              compact
               onFocus={controls.view3d.active ? inspect : focusUnit}
             />
             {view.phoneLayout &&
@@ -287,21 +284,16 @@ export function BattlePanelContent({
           )}
         </div>
         <div hidden={panel !== 'unit'}>
-          <ShellSlot
-            id={compact ? 'mobile-drawer' : 'right-tray'}
-            ownerId={compact ? 'RecordSheetDrawer' : 'RecordSheetPanel'}
-          >
-            {panel === 'unit' &&
-              (compact ? (
-                inspectSheet(selected)
-              ) : (
-                <div data-testid="record-sheet-panel">
-                  {inspectSheet(selected)}
-                </div>
-              ))}
-          </ShellSlot>
+          {panel === 'unit' &&
+            (compact ? (
+              inspectSheet(selected)
+            ) : (
+              <div data-testid="record-sheet-panel">
+                {inspectSheet(selected)}
+              </div>
+            ))}
         </div>
-        <div hidden={panel !== 'map'} id={mapId} className={mapStyles.tools}>
+        <div hidden={panel !== 'map'} className={mapStyles.tools}>
           <div ref={panels.setMap} />
           {surface.mapSection === 'View' && !controls.view3d.active && (
             <button
@@ -335,13 +327,11 @@ export function BattlePanelContent({
               )
             }
             fullscreen={fullscreen}
-            showFullscreen={false}
             open={panel === 'menu'}
             onHelp={openHelp}
-            iconOnly
           />
           {controls.battleLayout && (
-            <BattleLayoutToggle iconOnly control={controls.battleLayout} />
+            <BattleLayoutToggle control={controls.battleLayout} />
           )}
           <div className={mapStyles.danger} ref={panels.setMenu} />
         </div>

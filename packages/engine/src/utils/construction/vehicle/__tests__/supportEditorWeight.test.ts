@@ -1,6 +1,6 @@
 /**
  * Support vehicle live editor weight composition, mounted turret/power-amp rules,
- * fuel & transport controls, and validation tests (Issue 2).
+ * fuel & transport controls, and validation tests.
  *
  * Pinned MegaMek (`config/reference-policy/derivation.json` `goalPins.megamek`
  * `48fcb2f64a1b3f2d575707ce5653dad64927b587`):

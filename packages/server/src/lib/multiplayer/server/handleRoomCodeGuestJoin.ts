@@ -244,6 +244,7 @@ export async function handleRoomCodeGuestJoin(
   };
   const fanout = liveFanoutDeps(
     deps,
+    channel,
     grant.campaignId,
     grant.grantId,
     principal,
@@ -359,7 +360,6 @@ async function hydrateFirstJoin(args: {
     deps.entry.campaignId,
     hostEvents,
     built.page.items,
-    built.page.deliveryEpochId,
     nowIso,
     deps.entry.hostPlayerId,
     (state) => campaignGrantPageView(built.page, state),
@@ -421,23 +421,20 @@ function flushPendingLive(
 }
 
 /**
- * Packs live-session deps after grantChannel has already been proven
- * non-null by handleRoomCodeGuestJoin. Ingest-only since the delivery
+ * Packs live-session deps around the grant channel that
+ * handleRoomCodeGuestJoin found present. Ingest-only since the delivery
  * unification: the session keeps the durable replica caught up and
  * never carries the client wire.
  */
 function liveFanoutDeps(
   joinDeps: IHandleRoomCodeGuestJoinDeps,
+  channel: ICampaignGrantChannelDeps,
   campaignId: string,
   grantId: string,
   principal: ReturnType<typeof mintVerifiedPrincipal>,
   projectDeps: IProjectCampaignStreamDeps,
   replica: SQLiteCampaignReplicaStore,
 ) {
-  const channel = joinDeps.grantChannel;
-  if (channel == null) {
-    throw new Error('live fan-out requires grant channel deps');
-  }
   return {
     matchId: joinDeps.matchId,
     campaignId,

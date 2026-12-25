@@ -99,7 +99,6 @@ function SpecialAbilitiesCard({
         <SPAList
           abilities={spaEntries}
           variant="expanded"
-          groupByCategory
           withTooltip
           ariaLabel="Pilot special abilities (read-only summary)"
         />
@@ -183,9 +182,7 @@ export function PilotOverviewTab({
 
       <div className="space-y-6">
         <CareerStatsCard careerStats={careerStats} />
-        {isPersistent && (
-          <AwardGrid pilotId={pilotId} showUnearned={true} columns={3} />
-        )}
+        {isPersistent && <AwardGrid pilotId={pilotId} />}
         {isPersistent && <AwardProgress pilotId={pilotId} />}
       </div>
     </div>

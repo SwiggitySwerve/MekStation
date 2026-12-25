@@ -751,11 +751,4 @@ describe('durable mission launch reconnect', () => {
       );
     },
   );
-
-  /**
-   * P2CE2: socket offers over one same-cut viewer-safe public bundle, each
-   * established only by a confirmed write. Real SQLite and verified journal;
-   * the only double is a callback-aware socket whose write completion the
-   * test controls. No receipt ACK or P2CA commit exists yet (P2CE3).
-   */
 });

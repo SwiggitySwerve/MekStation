@@ -73,6 +73,7 @@ import {
   selectUnitReadiness,
   type ISelectUnitReadinessInput,
 } from '@/lib/campaign/readiness/selectUnitReadiness';
+import { lostBattleIds } from '@/types/campaign/BattleCorrection';
 import { contractBattleIds } from '@/types/campaign/Mission';
 
 import {
@@ -91,6 +92,8 @@ export interface LaunchCoopMissionAdmission {
     readonly expectedHead: IExpectedBranchHead;
     /** Battles the contract already counts; each one is a match of its own. */
     readonly battlesFought?: number;
+    /** Battles a correction took off the campaign. */
+    readonly lostBattles?: readonly string[];
     readonly fetchImpl?: typeof fetch;
   };
 }
@@ -98,7 +101,7 @@ export interface LaunchCoopMissionAdmission {
 /** Which mission of which hosted session, and how far its contract is. */
 type CoopMissionIdentity = Pick<
   NonNullable<LaunchCoopMissionAdmission['mission']>,
-  'campaignId' | 'sessionId' | 'missionId' | 'battlesFought'
+  'campaignId' | 'sessionId' | 'missionId' | 'battlesFought' | 'lostBattles'
 >;
 
 /** Transient receipt only: never serialized into a campaign. */
@@ -589,11 +592,13 @@ export async function prepareCoopMissionLaunch({
     throw new Error('The mission is no longer available. Resync the campaign.');
   const mission = campaign.missions.get(missionKey);
   const battlesFought = contractBattleIds(mission).length;
+  const lostBattles = lostBattleIds(campaign);
   const identity = {
     campaignId: campaign.id,
     sessionId: matchId,
     missionId: missionKey,
     ...(battlesFought > 0 ? { battlesFought } : {}),
+    ...(lostBattles.length > 0 ? { lostBattles } : {}),
   };
   const { started, closed } = await readStartedCoopMission(identity);
   // The match id does not name the battle, and the page saves the encounter
@@ -613,7 +618,7 @@ export async function prepareCoopMissionLaunch({
   const recorded = await readRecordedCoopEncounter(
     mission?.scenarioIds ?? [],
     undefined,
-    [...contractBattleIds(mission), ...closed],
+    [...contractBattleIds(mission), ...lostBattles, ...closed],
   );
   if (recorded)
     return async () => ({
@@ -653,24 +658,20 @@ export async function prepareCoopMissionLaunch({
     sessionId: matchId,
   });
   assertOwnedForcesCurrent(ownedForces);
-  for (const contribution of contributions.filter(
-    (entry) => entry.participation === 'deploy',
-  )) {
-    for (const unitId of contribution.force.unitIds) {
-      const unit = byId.get(unitId);
-      if (!unit)
-        throw new Error('Deploying unit is missing from the campaign roster.');
-      const readiness = selectUnitReadiness({
-        unit,
-        campaign,
-        pilots: roster.pilots,
-        authority: launchHead.readinessAuthority,
-      });
-      const blocker = readiness.reasons.find(
-        (reason) => reason.severity === 'blocker',
-      );
-      if (blocker) throw new Error(blocker.message);
-    }
+  for (const unitId of deployingIds) {
+    const unit = byId.get(unitId);
+    if (!unit)
+      throw new Error('Deploying unit is missing from the campaign roster.');
+    const readiness = selectUnitReadiness({
+      unit,
+      campaign,
+      pilots: roster.pilots,
+      authority: launchHead.readinessAuthority,
+    });
+    const blocker = readiness.reasons.find(
+      (reason) => reason.severity === 'blocker',
+    );
+    if (blocker) throw new Error(blocker.message);
   }
 
   const revision = launchHead.kind === 'head' ? launchHead.revision : undefined;

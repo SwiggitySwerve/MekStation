@@ -22,21 +22,5 @@ export const MTF_LOCATION_CODES: Readonly<Record<string, string>> = {
  * keys it) or an enum key, which is returned as it is. */
 export function normalizeLocation(location: string): string {
   const code = MTF_LOCATION_CODES[location];
-  if (code) return code;
-  const locationMap: Record<string, string> = {
-    'Left Arm': 'LEFT_ARM',
-    'Right Arm': 'RIGHT_ARM',
-    'Left Torso': 'LEFT_TORSO',
-    'Right Torso': 'RIGHT_TORSO',
-    'Center Torso': 'CENTER_TORSO',
-    Head: 'HEAD',
-    'Left Leg': 'LEFT_LEG',
-    'Right Leg': 'RIGHT_LEG',
-    'Front Left Leg': 'FRONT_LEFT_LEG',
-    'Front Right Leg': 'FRONT_RIGHT_LEG',
-    'Rear Left Leg': 'REAR_LEFT_LEG',
-    'Rear Right Leg': 'REAR_RIGHT_LEG',
-  };
-
-  return locationMap[location] || location.toUpperCase().replace(/\s+/g, '_');
+  return code || location.toUpperCase().replace(/\s+/g, '_');
 }

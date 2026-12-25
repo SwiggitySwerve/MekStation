@@ -19,6 +19,7 @@ import {
   PilotStatus,
   PilotType,
 } from '@/types/pilot';
+import { loadJson } from '@/utils/loadJson';
 
 import type {
   ListPilotsResponse,
@@ -111,13 +112,11 @@ async function applyPilotList(
   set({ isLoading: true, error: null });
 
   try {
-    const response = await fetch('/api/pilots', {
-      signal: AbortSignal.timeout(PILOT_REQUEST_TIMEOUT_MS),
-    });
-    if (!response.ok) {
-      throw new Error(`Failed to load pilots: ${response.statusText}`);
-    }
-    const data = (await response.json()) as ListPilotsResponse;
+    const data = await loadJson<ListPilotsResponse>(
+      'The pilots could not be loaded',
+      '/api/pilots',
+      { signal: AbortSignal.timeout(PILOT_REQUEST_TIMEOUT_MS) },
+    );
     if (load < lastApplied) return latestLoad;
     lastApplied = load;
     const vault = new Map(get().pilots.map((p) => [p.id, p]));
@@ -456,6 +455,14 @@ function forgetIfSettled(id: string, change: IAwardChange): void {
  */
 export function markUnsavedPilotAwards(ids: Iterable<string>): void {
   for (const id of ids) awardChange(id).unsaved = true;
+}
+
+/** Waits for the award saves that are out; false when one failed. */
+export async function pilotAwardsSaved(): Promise<boolean> {
+  const saves = await Promise.all(
+    Array.from(awardSaves.values(), ({ save }) => save ?? true),
+  );
+  return saves.every(Boolean);
 }
 
 /** The day that granted these pilots awards was rolled back. */

@@ -21,6 +21,8 @@ import { plural } from '@/utils/formatting/plural';
 import { getEquipmentDisplayColors } from './equipment.helpers';
 import { fixedAmount, weaponDamage, weaponRangeText } from './weaponFacts';
 
+type BadgeVariant = React.ComponentProps<typeof Badge>['variant'];
+
 export interface EquipmentEntry extends Pick<
   IEquipmentItem,
   | 'damage'
@@ -134,23 +136,7 @@ export function EquipmentGridView({
 
               {/* Category badge - using centralized colors */}
               {colors && (
-                <Badge
-                  variant={
-                    colors.badgeVariant as
-                      | 'rose'
-                      | 'amber'
-                      | 'sky'
-                      | 'violet'
-                      | 'fuchsia'
-                      | 'slate'
-                      | 'yellow'
-                      | 'teal'
-                      | 'emerald'
-                      | 'lime'
-                      | 'red'
-                  }
-                  size="sm"
-                >
+                <Badge variant={colors.badgeVariant as BadgeVariant} size="sm">
                   {colors.label}
                 </Badge>
               )}
@@ -214,20 +200,7 @@ export function EquipmentListView({
               <div className="flex flex-shrink-0 items-center gap-1.5">
                 {colors && (
                   <Badge
-                    variant={
-                      colors.badgeVariant as
-                        | 'rose'
-                        | 'amber'
-                        | 'sky'
-                        | 'violet'
-                        | 'fuchsia'
-                        | 'slate'
-                        | 'yellow'
-                        | 'teal'
-                        | 'emerald'
-                        | 'lime'
-                        | 'red'
-                    }
+                    variant={colors.badgeVariant as BadgeVariant}
                     size="sm"
                   >
                     {colors.label}
@@ -278,23 +251,7 @@ const EQUIPMENT_COLUMNS: readonly DataColumn<EquipmentEntry>[] = [
       const colors = getEquipmentDisplayColors(eq.category, eq.name);
       return (
         colors && (
-          <Badge
-            variant={
-              colors.badgeVariant as
-                | 'rose'
-                | 'amber'
-                | 'sky'
-                | 'violet'
-                | 'fuchsia'
-                | 'slate'
-                | 'yellow'
-                | 'teal'
-                | 'emerald'
-                | 'lime'
-                | 'red'
-            }
-            size="sm"
-          >
+          <Badge variant={colors.badgeVariant as BadgeVariant} size="sm">
             {colors.label}
           </Badge>
         )

@@ -119,9 +119,6 @@ it.each([
     };
     const display = reopen('RISC Advanced Point Defense System Ammo');
     const native = reopen('ISAPDS Ammo');
-    process.stdout.write(
-      `APDS_MEASUREMENT ${JSON.stringify({ unit: file, loaded, display, native })}\n`,
-    );
     for (const result of [loaded, display, native]) {
       expect(result.defensiveEquipmentBV - otherDefensiveBV).toBe(mounts * 86);
     }
@@ -196,7 +193,6 @@ it('retains the standard AMS control through save and reopen', () => {
   const reopened = score(
     loader.mapToUnitState(parseUnit(JSON.parse(JSON.stringify(saved))), false),
   );
-  process.stdout.write(`AMS_CONTROL ${JSON.stringify({ loaded, reopened })}\n`);
   expect(loaded.defensiveEquipmentBV).toBe(43);
   expect(reopened.defensiveEquipmentBV).toBe(loaded.defensiveEquipmentBV);
 });

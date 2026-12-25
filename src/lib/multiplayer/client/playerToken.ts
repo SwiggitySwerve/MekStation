@@ -1,6 +1,7 @@
 import type { IPlayerToken } from '@/types/multiplayer/Player';
 
 import { decodeTokenFromWire } from '@/types/multiplayer/Player';
+import { requestOk } from '@/utils/loadJson';
 
 export interface MultiplayerTokenState {
   readonly wireToken: string;
@@ -17,15 +18,15 @@ export function buildWsUrl(matchId: string): string | null {
 export async function mintToken(
   password: string,
 ): Promise<MultiplayerTokenState> {
-  const res = await fetch('/api/multiplayer/auth/token', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ password }),
-  });
-  if (!res.ok) {
-    const data = (await res.json()) as { error?: string };
-    throw new Error(data.error ?? `HTTP ${res.status}`);
-  }
+  const res = await requestOk(
+    'You could not be signed in',
+    '/api/multiplayer/auth/token',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password }),
+    },
+  );
 
   const data = (await res.json()) as {
     token: string;

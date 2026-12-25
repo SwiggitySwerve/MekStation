@@ -33,7 +33,7 @@ export interface FacingPickerOverlayProps {
 // Phones: above the bottom camera row. `lg`: left of the camera column (up
 // to 14rem wide with layer names), itself left of the tactical tray.
 const OVERLAY_CLASS =
-  'pointer-events-auto absolute right-4 bottom-20 z-10 flex flex-col gap-1.5 rounded-xl border border-tactical-border bg-tactical-surface/92 p-2 text-xs text-tactical-text shadow-lg shadow-black/40 backdrop-blur-sm lg:right-[calc(var(--tactical-tray-width,0px)+14rem)] lg:bottom-4';
+  'pointer-events-auto absolute right-4 bottom-20 z-10 flex flex-col gap-1.5 max-md:right-2 max-md:p-1 rounded-xl border border-tactical-border bg-tactical-surface/92 p-2 text-xs text-tactical-text shadow-lg shadow-black/40 backdrop-blur-sm lg:right-[calc(var(--tactical-tray-width,0px)+14rem)] lg:bottom-4';
 
 interface IProneTurnDraft {
   /** 0 before a facing is picked. */

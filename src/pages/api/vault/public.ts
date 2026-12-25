@@ -71,11 +71,11 @@ export default async function handler(
 
     switch (req.method) {
       case 'GET':
-        return handleList(res, vaultService);
+        return await handleList(res, vaultService);
       case 'POST':
-        return handleMakePublic(req, res, vaultService);
+        return await handleMakePublic(req, res, vaultService);
       case 'DELETE':
-        return handleRemovePublic(req, res, vaultService);
+        return await handleRemovePublic(req, res, vaultService);
     }
   } catch (error) {
     sendLoggedApiError(res, 'Public sharing API error:', error);

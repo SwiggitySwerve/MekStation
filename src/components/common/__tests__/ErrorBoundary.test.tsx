@@ -11,10 +11,7 @@ import {
 } from '@testing-library/react';
 import React from 'react';
 
-import {
-  ErrorBoundary,
-  useErrorBoundary,
-} from '@/components/common/ErrorBoundary';
+import { ErrorBoundary } from '@/components/common/ErrorBoundary';
 
 // Mock navigator.clipboard
 const mockClipboard = {
@@ -134,25 +131,6 @@ describe('ErrorBoundary', () => {
         screen.queryByText('Something went wrong'),
       ).not.toBeInTheDocument();
     });
-
-    it('should call onError callback when error occurs', () => {
-      const onError = jest.fn();
-
-      render(
-        <ErrorBoundary onError={onError}>
-          <ThrowingComponent />
-        </ErrorBoundary>,
-      );
-
-      expect(onError).toHaveBeenCalled();
-      const mockCall = onError.mock as MockCall;
-      const errorArg = mockCall.calls[0][0];
-      if (!(errorArg instanceof Error)) {
-        throw new Error('Expected Error instance');
-      }
-      expect(errorArg).toBeInstanceOf(Error);
-      expect(errorArg.message).toBe('Test error');
-    });
   });
 
   describe('Recovery', () => {
@@ -170,7 +148,7 @@ describe('ErrorBoundary', () => {
 
     it('should track recovery attempts', () => {
       render(
-        <ErrorBoundary maxRecoveryAttempts={3}>
+        <ErrorBoundary>
           <ThrowingComponent />
         </ErrorBoundary>,
       );
@@ -484,49 +462,27 @@ describe('ErrorBoundary', () => {
   });
 });
 
-describe('useErrorBoundary hook', () => {
-  const TestHookComponent = () => {
-    const { error, handleError, clearError, hasError } = useErrorBoundary();
-
-    return (
-      <div>
-        <span data-testid="has-error">{hasError.toString()}</span>
-        <span data-testid="error-message">{error?.message || 'No error'}</span>
-        <button
-          onClick={() =>
-            handleError(new Error('Hook error'), { componentStack: '' })
-          }
-        >
-          Trigger Error
-        </button>
-        <button onClick={clearError}>Clear Error</button>
-      </div>
-    );
+it('stops offering Try Again after the last attempt of a child that keeps failing', () => {
+  jest.spyOn(console, 'error').mockImplementation(() => {});
+  const Failing = (): React.ReactElement => {
+    throw new Error('Still broken');
   };
+  render(
+    <ErrorBoundary>
+      <Failing />
+    </ErrorBoundary>,
+  );
+  const tryAgain = (label: string) =>
+    fireEvent.click(screen.getByRole('button', { name: label }));
 
-  it('should initialize with no error', () => {
-    render(<TestHookComponent />);
+  tryAgain('Try Again (1/3)');
+  tryAgain('Try Again (2/3)');
+  tryAgain('Try Again (3/3)');
+  expect(screen.queryByRole('button', { name: /Try Again/ })).toBeNull();
 
-    expect(screen.getByTestId('has-error').textContent).toBe('false');
-    expect(screen.getByTestId('error-message').textContent).toBe('No error');
-  });
-
-  it('should set error when handleError is called', () => {
-    render(<TestHookComponent />);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Trigger Error' }));
-
-    expect(screen.getByTestId('has-error').textContent).toBe('true');
-    expect(screen.getByTestId('error-message').textContent).toBe('Hook error');
-  });
-
-  it('should clear error when clearError is called', () => {
-    render(<TestHookComponent />);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Trigger Error' }));
-    expect(screen.getByTestId('has-error').textContent).toBe('true');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Clear Error' }));
-    expect(screen.getByTestId('has-error').textContent).toBe('false');
-  });
+  fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(
+    screen.getByRole('button', { name: 'Try Again (1/3)' }),
+  ).toBeInTheDocument();
+  jest.restoreAllMocks();
 });

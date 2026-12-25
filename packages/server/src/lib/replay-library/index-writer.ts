@@ -19,8 +19,6 @@
  *     module-level `Map` keyed by absolute path. Cross-process safety is
  *     out of scope — the swarm runner and quick-game persistence both run
  *     in the same Node process.
- *
- * PR 2 is Node-only; PR 5 will introduce env-aware abstraction for browser builds.
  */
 
 import { randomBytes } from 'node:crypto';
@@ -108,9 +106,10 @@ async function runSerialized<T>(
 }
 
 /**
- * Reads the existing manifest array from `indexPath`. Returns an empty array
- * when the file does not exist (writer-creates-when-absent path). Other read
- * or parse errors propagate.
+ * Reads the existing manifest array from `indexPath`. When the file does not
+ * exist, returns what a scan of the logs beside it finds, so the write that
+ * creates the file lists the games already on disk. Other read or parse errors
+ * propagate.
  */
 async function readExistingManifest(
   indexPath: string,
@@ -120,7 +119,10 @@ async function readExistingManifest(
     raw = await fs.readFile(indexPath, 'utf8');
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
-      return [];
+      // Loaded on demand, as the reader does.
+      const { scanReplayDirectory } = await import('./backfill-scan');
+      const cwd = path.dirname(path.dirname(indexPath));
+      return [...(await scanReplayDirectory({ cwd }))];
     }
     throw err;
   }
