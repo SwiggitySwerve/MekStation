@@ -329,6 +329,22 @@ it('corrects an attack of this turn, and says beforehand what changes', async ()
   );
 });
 
+it.each([
+  ['Attack', /^No attack of this turn can be corrected\./],
+  ['Lost Equipment', /^No equipment of this battle can be restored\./],
+  ['Damage', /^Damage can be corrected only on BattleMechs and vehicles\./],
+  ['Heat or Ammo', /^Change a value to correct it\.$/],
+])('says once why there is nothing to correct: %s', async (kind, reason) => {
+  const user = userEvent.setup();
+  render(surface(battle().events));
+  await user.click(screen.getByText('Correct a Value'));
+  await user.selectOptions(screen.getByLabelText('Correction'), kind);
+  expect(screen.getByText(reason)).toBe(
+    screen.getByTestId('gm-correction-status'),
+  );
+  expect(screen.getByRole('button', { name: 'Correct' })).toBeDisabled();
+});
+
 it('says why the battle does not take a value', async () => {
   const user = userEvent.setup();
   render(surface(battle().events));
