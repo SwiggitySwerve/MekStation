@@ -1,6 +1,11 @@
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 
 import { getPartialWingJumpWeightClassBonus } from '@/utils/construction/mechMovement';
+import {
+  isStandardTSMName,
+  normalizeEquipmentSignalKey,
+  normalizedWithoutTechPrefix,
+} from '@/utils/equipment/equipmentNameKeys';
 import { deriveEdgePointCountFromPilotAbilities } from '@/utils/gameplay/spaModifiers';
 
 import type {
@@ -14,12 +19,7 @@ import {
   equipmentSignalsFromFullUnit,
 } from './UnitHydrationEquipment';
 import { runnerCriticalLocationFromCatalogLocation } from './UnitHydrationLocations';
-import {
-  isStandardTSMName,
-  normalizeCriticalSlotText,
-  normalizeEquipmentSignalKey,
-  normalizedWithoutTechPrefix,
-} from './UnitHydrationText';
+import { normalizeCriticalSlotText } from './UnitHydrationText';
 
 interface IFullUnitHeatSinks {
   readonly count?: number;

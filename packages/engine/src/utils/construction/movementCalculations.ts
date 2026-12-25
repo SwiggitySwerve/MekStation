@@ -4,9 +4,9 @@
  * Functions for calculating movement points and related values.
  */
 
-import { isStandardTSMName } from '../../simulation/runner/UnitHydrationText';
 import { RulesLevel } from '../../types/enums/RulesLevel';
 import { TechBase } from '../../types/enums/TechBase';
+import { isStandardTSMName } from '../equipment/equipmentNameKeys';
 import {
   calculateMechRunMP,
   calculateMaxRunMPWithModifiers,
