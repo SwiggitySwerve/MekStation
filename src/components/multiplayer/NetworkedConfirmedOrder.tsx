@@ -1,7 +1,10 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 
+import type { ICommandAmount } from '@/types/gameplay';
+
 import { useBattleSurface } from '@/components/gameplay/compactBattle/BattleSurface';
 import { InlineOrderConfirmation } from '@/components/gameplay/compactBattle/InlineOrderConfirmation';
+import { chosenAmount, OrderAmount } from '@/components/gameplay/OrderAmount';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 
@@ -15,7 +18,9 @@ export interface IConfirmedOrderProps {
   readonly title: string;
   readonly body: string;
   readonly confirmLabel: string;
-  readonly onConfirm: () => void;
+  /** Asks for a number too, which `onConfirm` gets. */
+  readonly amount?: ICommandAmount;
+  readonly onConfirm: (amount?: number) => void;
   /** Bar-specific trigger styling; it must keep a 44px minimum height. */
   readonly triggerClassName?: string;
 }
@@ -36,12 +41,14 @@ export function ConfirmedOrder({
   title,
   body,
   confirmLabel,
+  amount,
   onConfirm,
   triggerClassName,
 }: IConfirmedOrderProps): React.ReactElement {
   const inline = Boolean(useBattleSurface());
   const opener = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
+  const [value, setValue] = useState(1);
   const sent = useRef(false);
   const bodyId = useId();
   useEffect(() => setOpen(false), [enabled, authorityKey]);
@@ -50,8 +57,11 @@ export function ConfirmedOrder({
     sent.current = true;
     setOpen(false);
     if (inline) opener.current?.focus();
-    if (enabled) onConfirm();
+    if (enabled) onConfirm(chosenAmount(amount, value));
   };
+  const picker = amount && (
+    <OrderAmount amount={amount} value={value} onChange={setValue} />
+  );
   const trigger = {
     type: 'button' as const,
     ref: opener,
@@ -62,6 +72,7 @@ export function ConfirmedOrder({
     'data-testid': testId,
     onClick: () => {
       sent.current = false;
+      setValue(amount?.max ?? 1);
       setOpen(true);
     },
   };
@@ -92,6 +103,7 @@ export function ConfirmedOrder({
             onDismiss={() => setOpen(false)}
           >
             {body}
+            {picker}
           </InlineOrderConfirmation>
         )
       ) : (
@@ -106,6 +118,7 @@ export function ConfirmedOrder({
           <p id={bodyId} className="text-text-theme-primary text-sm">
             {body}
           </p>
+          {picker}
           <div className="mt-6 flex justify-end gap-2">
             <Button
               type="button"
