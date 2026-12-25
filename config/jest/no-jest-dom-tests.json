@@ -2458,6 +2458,7 @@
   "packages/server/src/lib/campaign/authority/__tests__/soloUnitPurchase.test.ts",
   "packages/server/src/lib/campaign/authority/__tests__/soloWorkspace.test.ts",
   "packages/server/src/lib/campaign/battle/__tests__/adaptedUnitProjection.campaignBattle.test.ts",
+  "packages/server/src/lib/campaign/battle/__tests__/airReadiness.test.ts",
   "packages/server/src/lib/campaign/battle/__tests__/airlessOpponents.test.ts",
   "packages/server/src/lib/campaign/battle/__tests__/campaignAutomationMovement.test.ts",
   "packages/server/src/lib/campaign/battle/__tests__/campaignBattle.test.ts",
