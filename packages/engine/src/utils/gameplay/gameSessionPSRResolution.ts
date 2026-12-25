@@ -92,8 +92,8 @@ export function resolvePendingPSRs(
 }
 
 /**
- * Roll the unit's last queued check at once, with the same modifiers and
- * events as `resolvePendingPSRs`. On a failure `beforeFailure` runs after the
+ * Roll the unit's last queued check at once, or those `due`, with the same
+ * modifiers and events as `resolvePendingPSRs`. On a failure `beforeFailure` runs after the
  * roll and before what the failure does. A unit that cannot fall rolls
  * nothing and keeps the check queued.
  */
@@ -103,7 +103,8 @@ export function resolvePSRNow(
     readonly unitId: string;
     readonly d6Roller: D6Roller;
     readonly grid?: IHexGrid;
-    readonly beforeFailure: (session: IGameSession) => IGameSession;
+    readonly due?: (pending: readonly IPendingPSR[]) => readonly IPendingPSR[];
+    readonly beforeFailure?: (session: IGameSession) => IGameSession;
     readonly fallOverride?: () => IFallOverride | undefined;
   },
 ): IGameSession {
@@ -118,9 +119,12 @@ export function resolvePSRNow(
     grid,
   );
   if (!context) return session;
+  const { due = (pending) => pending.slice(-1) } = options;
+  const pendingPSRs = due(context.pendingPSRs);
+  if (pendingPSRs.length === 0) return session;
   return resolvePendingPsrForUnit(session, {
     ...context,
-    pendingPSRs: context.pendingPSRs.slice(-1),
+    pendingPSRs,
     beforeFailure,
     fallOverride,
   });

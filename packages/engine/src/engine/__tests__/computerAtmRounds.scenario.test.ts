@@ -1,7 +1,7 @@
 /**
- * The computer loads an ATM for the distance (MegaMek 48fcb2f64a1b Princess
- * FireControl.java:3856-3943) by the feed order a player gives, in a player's
- * battle and in the simulator.
+ * The computer loads an ATM for the distance by the feed order a player gives,
+ * in a player's battle and in the simulator. The distances are those of a table
+ * MegaMek has but its bot does not use; see `atmRoundsAt`.
  */
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { SeededRandom } from '@/simulation/core';

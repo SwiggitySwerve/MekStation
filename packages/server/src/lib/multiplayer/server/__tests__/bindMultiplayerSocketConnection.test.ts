@@ -55,6 +55,7 @@ function makeHost() {
     handleSessionJoin: jest.fn().mockResolvedValue(undefined),
     handleIntent: jest.fn().mockResolvedValue([]),
     noteInbound: jest.fn(),
+    notePong: jest.fn(),
     releaseConnection: jest.fn(),
   };
   return host;
@@ -257,6 +258,8 @@ describe('bindMultiplayerSocketConnection', () => {
     });
     await flushAsyncHandlers();
 
+    socket.emit('pong', Buffer.from('3'));
+    expect(host.notePong).toHaveBeenCalledWith(socket, Buffer.from('3'));
     expect(host.noteInbound).toHaveBeenCalledWith(socket);
     expect(host.handleSessionJoin).toHaveBeenCalledWith(
       socket,

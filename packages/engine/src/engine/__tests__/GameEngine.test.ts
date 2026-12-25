@@ -548,6 +548,7 @@ describe('GameEngine', () => {
           ...historical,
           replayFidelityVersion: 3,
           wholeTorsoLoss: true,
+          minesMetOnTheWay: true,
           config: { ...historical.config, houseRules: STANDALONE_HOUSE_RULES },
         });
         const facts = (log: typeof session.events) =>

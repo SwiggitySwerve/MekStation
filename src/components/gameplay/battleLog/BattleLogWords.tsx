@@ -56,6 +56,7 @@ const OPENING_SIGNS: Readonly<Record<string, ISign>> = {
   Sideslipped: { icon: 'sideslip', className: WARNING },
   'Bogged down while moving': { icon: 'bogged', className: WARNING },
   'Destroyed while moving': { icon: 'destroyed', className: DANGER },
+  'Set off a mine': { icon: 'mine', className: WARNING },
   Stuck: { icon: 'bogged', className: WARNING },
   'Piloting check': { icon: 'pilot', className: MOVE },
   'Control roll': { icon: 'pilot', className: MOVE },
