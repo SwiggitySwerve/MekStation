@@ -252,15 +252,7 @@ class VerifyingSQLiteEventJournal<
     if (eventBacked.length !== lastByStream.size)
       corrupt('Stream head count differs');
     for (const head of eventBacked) {
-      if (
-        typeof head.streamType !== 'string' ||
-        typeof head.streamId !== 'string' ||
-        typeof head.branchId !== 'string' ||
-        !Number.isSafeInteger(head.streamRevision) ||
-        typeof head.eventDigest !== 'string'
-      ) {
-        corrupt('Stored stream head is invalid');
-      }
+      if (!isTypedHead(head)) corrupt('Stored stream head is invalid');
       const expected = lastByStream.get(
         streamKey(head.streamType, head.streamId, head.branchId),
       );

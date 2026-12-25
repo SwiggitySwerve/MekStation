@@ -32,7 +32,6 @@ import {
   replayTurnCount,
 } from '@/lib/replay-library/eventMetadata';
 import { GameSide, ReplaySource, type IGameEvent } from '@/types/gameplay';
-import { serializeEvent } from '@/utils/gameplay/gameEvents/serialization';
 
 import { shouldPersistToDisk } from './shouldPersistToDisk';
 
@@ -165,7 +164,6 @@ export async function persistQuickGame(
   // pulls them in. `await import` returns the module namespace; the
   // bundler tree-shakes the dynamic-import branch when statically
   // confident the runtime is browser.
-  const { writeFile, mkdir } = await import('node:fs/promises');
   const path = await import('node:path');
   // Deep import (not the barrel) so the static-trace path in the
   // browser bundler never sees `node:fs/promises`. The dynamic
@@ -174,6 +172,8 @@ export async function persistQuickGame(
   // the barrel statically, we go directly to the source.
   const { appendManifestEntry } =
     await import('@/lib/replay-library/index-writer');
+  const { writeEventLog } =
+    await import('@/lib/simulation-files/eventLogPersistence');
 
   const stampedEvents = stampQuickReplaySource(input.events, input.bvTotal);
   const partitionDir = path.resolve(
@@ -181,12 +181,11 @@ export async function persistQuickGame(
     'simulation-reports',
     'quick',
   );
-  await mkdir(partitionDir, { recursive: true });
-  // NDJSON: one JSON-encoded event per line, `\n` separator, no trailing
-  // newline (matches the swarm format from PR 4).
-  const body = stampedEvents.map((event) => serializeEvent(event)).join('\n');
-  const filePath = path.resolve(partitionDir, `${input.gameId}.jsonl`);
-  await writeFile(filePath, body, 'utf-8');
+  const filePath = await writeEventLog(
+    input.gameId,
+    stampedEvents,
+    partitionDir,
+  );
 
   await appendManifestEntry(manifestEntry, { cwd: input.cwd });
 

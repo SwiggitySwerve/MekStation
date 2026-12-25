@@ -21,7 +21,6 @@
  * @module stores/campaign/campaignBayActions
  */
 
-import type { IInventoryProjectionSources } from '@/lib/campaign/inventory/projectCampaignInventory';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IPartsInventoryItem } from '@/types/campaign/PartsInventory';
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
@@ -59,9 +58,6 @@ import './useCampaignStore';
 // Campaign Mutation Surface
 // =============================================================================
 
-/** Campaign narrowed to the repair-queue / salvage write surface. */
-type ICampaignWithBays = ICampaign & IInventoryProjectionSources;
-
 /**
  * Apply a campaign mutation through the live campaign store and mark the
  * campaign dirty so the persistence store's debounced auto-save fires
@@ -70,17 +66,17 @@ type ICampaignWithBays = ICampaign & IInventoryProjectionSources;
  * @param mutate - pure transform producing the next campaign extension fields
  */
 function applyCampaignMutation(
-  mutate: (campaign: ICampaignWithBays) => Partial<ICampaign>,
+  mutate: (campaign: ICampaign) => Partial<ICampaign>,
 ): void {
   const store = getCampaignStoreForRoster();
   if (!store) return;
-  const campaign = store.getState().campaign as ICampaignWithBays | null;
+  const campaign = store.getState().campaign;
   if (!campaign) return;
 
   const updates = mutate(campaign);
   // Merge the mutation onto the campaign so the inventory re-projection
   // below sees the new `repairQueue` / `salvageAllocations` state.
-  const mutated = { ...campaign, ...updates } as ICampaignWithBays;
+  const mutated = { ...campaign, ...updates };
 
   // The frozen `ICampaignInventory` is a derived projection — it is
   // normally recomputed by the day-advancement `inventoryProjectionProcessor`.
@@ -275,7 +271,7 @@ export function setSalvageItemStatus(
   }
   if (pending) return pending;
 
-  const mutate = (campaign: ICampaignWithBays): Partial<ICampaign> => {
+  const mutate = (campaign: ICampaign): Partial<ICampaign> => {
     const allocation = campaign.salvageAllocations![allocationId];
     return {
       salvageAllocations: {

@@ -88,7 +88,7 @@ function targetPath(target: string): string {
     .replace(/^[a-z][a-z0-9+.-]*:\/\/[^/]*/i, '');
 }
 
-/** Decode a segment up to three times, or null if it is malformed. */
+/** Decode a path or segment up to three times, or null if it is malformed. */
 function decodeSegment(segment: string): string | null {
   let value = segment;
   for (let pass = 0; pass < 3; pass += 1) {
@@ -120,17 +120,8 @@ function leadsWithApiSegment(target: string): boolean {
 
 /** Preserve the existing conservative decoded reading, or null if malformed. */
 export function routedPath(target: string): string | null {
-  let path = targetPath(target);
-  for (let pass = 0; pass < 3; pass += 1) {
-    let decoded: string;
-    try {
-      decoded = decodeURIComponent(path);
-    } catch {
-      return null;
-    }
-    if (decoded === path) break;
-    path = decoded;
-  }
+  const path = decodeSegment(targetPath(target));
+  if (path === null) return null;
   const segments: string[] = [];
   for (const segment of path.replace(/\\/g, '/').split('/')) {
     if (segment === '' || segment === '.') continue;
