@@ -13,6 +13,7 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     medicalSystem: MedicalSystem.STANDARD,
     tougherHealing: true,
     useToughness: false,
+    useSupportEdge: false,
     maxPatientsPerDoctor: 25,
     doctorsUseAdministration: false,
     useMASHTheatres: false,

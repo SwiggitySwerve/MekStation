@@ -22,6 +22,7 @@ import {
 } from '@/types/gameplay';
 
 import { resolveDropshipIsSpheroid } from './aerospace/groundedDropshipHit';
+import { artilleryWeapon } from './artillery/artilleryWeapons';
 import { isImprovedATM } from './clusterWeapons/streak';
 import { hexDistance } from './hexMath';
 import {
@@ -434,7 +435,7 @@ export function needsIndirectAskedFor(
 function indirectWeaponKind(
   weaponId: string,
   weaponName: string | undefined,
-): 'launcher' | 'mortar' | undefined {
+): 'launcher' | 'mortar' | 'cannon' | undefined {
   const type = weaponTypeText(weaponId, weaponName).toLowerCase();
   if (type.includes('streak')) return undefined;
   // ThunderboltWeapon.java and CLIATMWeapon.java:75 set F_INDIRECT_FIRE.
@@ -449,6 +450,8 @@ function indirectWeaponKind(
   }
   // Mek Mortar — 'mortar' or 'mek-mortar'.
   if (type.includes('mortar')) return 'mortar';
+  // ArtilleryCannonWeapon.java:64. Larger artillery has rules of its own.
+  if (artilleryWeapon(weaponId, weaponName)?.kind === 'cannon') return 'cannon';
   return undefined;
 }
 

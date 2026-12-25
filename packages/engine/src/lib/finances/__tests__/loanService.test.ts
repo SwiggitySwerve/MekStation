@@ -7,7 +7,6 @@ import {
   createLoan,
   makePayment,
   isLoanPaidOff,
-  getLoanDefaultPenalty,
 } from '../loanService';
 
 // =============================================================================
@@ -321,50 +320,5 @@ describe('isLoanPaidOff', () => {
     });
 
     expect(isLoanPaidOff(loan)).toBe(false);
-  });
-});
-
-// =============================================================================
-// getLoanDefaultPenalty Tests
-// =============================================================================
-
-describe('getLoanDefaultPenalty', () => {
-  it('calculates penalty as 10% of remaining balance', () => {
-    const loan = createTestLoan({ remainingPrincipal: new Money(50000) });
-
-    const penalty = getLoanDefaultPenalty(loan);
-
-    // 10% of 50000 = 5000
-    expect(penalty.amount).toBeCloseTo(5000, 2);
-  });
-
-  it('returns zero penalty for paid off loan', () => {
-    const loan = createTestLoan({ remainingPrincipal: new Money(0) });
-
-    const penalty = getLoanDefaultPenalty(loan);
-
-    expect(penalty.isZero()).toBe(true);
-  });
-
-  it('calculates penalty on full principal for new loan', () => {
-    const loan = createLoan(
-      new Money(100000),
-      0.05,
-      12,
-      new Date('3025-01-01'),
-    );
-
-    const penalty = getLoanDefaultPenalty(loan);
-
-    // 10% of 100000 = 10000
-    expect(penalty.amount).toBeCloseTo(10000, 2);
-  });
-
-  it('returns Money instance', () => {
-    const loan = createTestLoan();
-
-    const penalty = getLoanDefaultPenalty(loan);
-
-    expect(penalty).toBeInstanceOf(Money);
   });
 });

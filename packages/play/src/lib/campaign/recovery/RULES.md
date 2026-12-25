@@ -43,11 +43,13 @@ In campaigns with `soloDayChecks`, set for new Solo campaigns, the days also run
 
 In campaigns with `soloDayCare`, set for new Solo campaigns, those days also run two steps of an ordinary day. While a hired doctor or medic is fit and somebody is wounded, the [healing processor](../processors/healingProcessor.ts) gives that day's care under the campaign's [medical options](../healingProcessing.ts) and dice stream; on other days the wounded rest as above. The clinic's patient takes no doctor's bed. The quote names the doctor without rolling and says the checks may shorten or lengthen the quoted recovery, and the receipt says who treated, who returned, what the doctor earned and how long the others still have. [Captured people](../prisoners/captives.ts) come home when their contract ended in success or a partial result, and then rest like anybody else. Older campaigns get neither.
 
-Left out of these days:
+The same days run [captured people's day](../processors/randomEventsProcessor.ts) (`processHeldPeople`), on both sides: a doctor's care for prisoners, the ransom offer the end of a contract brings, and new bondsmen. An offer that arrives during an order is repeated on the first of a month instead of lapsing, because the player has not seen it yet; one that was open before the order lapses as usual, and the quote says so. Monthly offers, prisoner events and the choice about too many prisoners need a running contract, so none comes up here.
 
-- Prisoner events are not run, because their ransom offers and choices need an answer and the desk has no screen that shows prisoners.
-- A ransom offer for captured people is not kept, because the desk cannot answer it.
-- Contract expiry, morale and events are not run: a finished battle closes its Solo contract, so none is normally left running between missions.
+Left out of these days: contract expiry, morale and events. A finished battle closes its Solo contract, so none is left running between missions.
+
+## Captured people
+
+The desk shows [our people in enemy hands and the prisoners](../prisoners/heldPeople.ts) and saves [the choices any campaign has](../prisoners/choices.ts): buy somebody back once their contract is over, pay or accept a ransom, release, recruit, or take a bondsman into service. Older campaigns have this too. [The service](../../../../../server/src/lib/campaign/authority/soloHeldPeople.ts) works out every amount, and a retry writes nothing.
 
 The [workspace service](../../../../../server/src/lib/campaign/authority/soloRecovery.ts) authorizes one current quote and records the expense at completion. A unique expense row, including for free rest, is the retry receipt. A failed transaction rolls back stock, clock, condition, balance, roster, vault skills and the journal checkpoint together. [Two missions](../../../../../server/src/lib/campaign/battle/__tests__/soloCustomRedeployment.test.ts), [field care](../../../../../server/src/lib/campaign/battle/__tests__/soloFieldCare.test.ts) and [transaction failures](../../../../../server/src/lib/campaign/authority/__tests__/soloRecoverySafety.test.ts) exercise the saved result.
 
@@ -58,3 +60,7 @@ New Solo campaigns have the unit market their preset gives, with a first set of 
 [Buying](../../../../../server/src/lib/campaign/authority/soloUnitPurchase.ts) names only the offer. Price, refusals, swindles and transit days are `purchaseUnit`'s ([market rules](../markets/RULES.md)). The payment, the offer, the design copy, the unit's limits, its roster row and its force membership are saved together, and a retry writes nothing. A bought unit has no pilot until one is assigned.
 
 A unit on its way joins on its day during an order: that day's checks, pay and upkeep include it. The quote says when it arrives, and resting until then is offered.
+
+## Selling a unit
+
+The desk sells a unit at the [sale price](../markets/unitSale.ts) of any campaign, worked out on the server from the design it keeps for the unit. [The service](../../../../../server/src/lib/campaign/authority/soloUnitSale.ts) refuses a price other than the current one. The unit leaves with its limits, condition and repair orders; its crew stays without a unit. When the employer offers money for a wreck, the desk asks for the choice first, by the [battle loss rules](../contracts/battleLossCompensation.ts).

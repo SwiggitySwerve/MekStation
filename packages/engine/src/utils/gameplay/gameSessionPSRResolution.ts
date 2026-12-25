@@ -199,6 +199,10 @@ function resolvePendingPsrForUnit(
   return resolveBatchedPsr(session, context);
 }
 
+/** The skill of who drives now. */
+const pilotingOf = ({ unit, unitState }: IPsrUnitResolutionContext): number =>
+  unitState.piloting ?? unit.piloting;
+
 function resolveDestroyedGyroPsr(
   session: IGameSession,
   context: IPsrUnitResolutionContext,
@@ -208,7 +212,7 @@ function resolveDestroyedGyroPsr(
 
   currentSession = appendUnitFall(currentSession, {
     unitId: context.unitId,
-    pilotingTarget: context.unit.piloting + DESTROYED_GYRO_FALL_MODIFIER,
+    pilotingTarget: pilotingOf(context) + DESTROYED_GYRO_FALL_MODIFIER,
     d6Roller: context.d6Roller,
     grid: context.grid,
     drop: context.pendingPSRs[0]?.fallDrop,
@@ -245,7 +249,7 @@ function resolveBatchedPsr(
   context: IPsrUnitResolutionContext,
 ): IGameSession {
   const batchResult = resolveAllPSRs({
-    pilotingSkill: context.unit.piloting,
+    pilotingSkill: pilotingOf(context),
     pendingPSRs: context.pendingPSRs,
     componentDamage: context.componentDamage,
     pilotWounds: context.unitState.pilotWounds,
@@ -325,7 +329,7 @@ function appendBatchedPsrAftermath(
   return appendUnitFall(failedSession, {
     unitId: context.unitId,
     pilotingTarget:
-      context.unit.piloting + (failed ? psrModifierTotal(failed) : 0),
+      pilotingOf(context) + (failed ? psrModifierTotal(failed) : 0),
     d6Roller: context.d6Roller,
     grid: context.grid,
     drop: failed?.psr.fallDrop,

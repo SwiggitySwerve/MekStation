@@ -327,7 +327,8 @@ function buildRow(
         icon: p.hit ? 'attack' : 'miss',
         actor: unit(p.attackerId),
         text: p.weaponName,
-        target: unit(p.homing?.targetId) ?? ground(p.targetKind, p.hex),
+        target:
+          unit((p.homing ?? p.flak)?.targetId) ?? ground(p.targetKind, p.hex),
         // A demolition charge explodes without a roll.
         ...(p.toHitNumber > 0 && { roll: rolled(p.roll, p.toHitNumber) }),
         result: hexShotResult(p),

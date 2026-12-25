@@ -11,9 +11,13 @@ import {
 import { infantryEditorSchema } from '@/types/unit/SmallUnitSerialization';
 
 import { type InfantryStateLike } from './infantryBVAdapter';
-import { resolveEffectiveInfantryFacts } from './infantryEffectiveFacts';
+import {
+  type EffectiveInfantryFacts,
+  resolveEffectiveInfantryFacts,
+} from './infantryEffectiveFacts';
 import {
   mapFieldGunAssignmentsFromInstallations,
+  resolveEffectiveInfantryMotion,
   syncMountedInstallationsArmorKit,
 } from './infantryMotionFacts';
 import {
@@ -32,6 +36,67 @@ import {
   sourceBeastMount,
 } from './libraryMappingHelpers';
 
+export interface PlatoonMovement {
+  readonly groundMP: number;
+  readonly jumpMP: number;
+  readonly umuMP: number;
+}
+
+/** The movement points typed in by hand, else those that follow the design. */
+function movementPoints(
+  state: InfantryState,
+  derived: EffectiveInfantryFacts['movement'],
+): PlatoonMovement {
+  const umuMP = state.umuMP ?? 0;
+  if (state.manualMPOverride)
+    return { groundMP: state.groundMP, jumpMP: state.jumpMP, umuMP };
+  return {
+    groundMP: derived.runMP ?? state.groundMP,
+    jumpMP: derived.jumpMP ?? state.jumpMP,
+    umuMP: derived.umuMP ?? umuMP,
+  };
+}
+
+/**
+ * The movement points to show for an editor platoon, and how many of them its
+ * support weapons cost. A platoon whose motion, mount or weapon names nothing
+ * shows its stored points.
+ */
+export function platoonMovement(
+  state: InfantryState,
+): PlatoonMovement & { readonly supportWeaponCost: PlatoonMovement } {
+  const points = (secondaryWeaponCount: number) =>
+    movementPoints(
+      state,
+      resolveEffectiveInfantryFacts({ ...state, secondaryWeaponCount })
+        .movement,
+    );
+  try {
+    if (!resolveEffectiveInfantryMotion(state).ok) return storedMovement(state);
+    const shown = points(state.secondaryWeaponCount);
+    const unburdened = points(0);
+    return {
+      ...shown,
+      supportWeaponCost: {
+        groundMP: unburdened.groundMP - shown.groundMP,
+        jumpMP: unburdened.jumpMP - shown.jumpMP,
+        umuMP: unburdened.umuMP - shown.umuMP,
+      },
+    };
+  } catch {
+    return storedMovement(state);
+  }
+}
+
+function storedMovement(state: InfantryState) {
+  return {
+    groundMP: state.groundMP,
+    jumpMP: state.jumpMP,
+    umuMP: state.umuMP ?? 0,
+    supportWeaponCost: { groundMP: 0, jumpMP: 0, umuMP: 0 },
+  };
+}
+
 /**
  * The pinned MegaMek BV inputs of an editor platoon, new or from the library:
  * native source modifiers with authoritative live editor overrides.
@@ -40,21 +105,14 @@ export function infantryLibraryBVInput(
   state: InfantryState,
 ): InfantryStateLike {
   const effective = resolveEffectiveInfantryFacts(state);
-  const derivedMovement = effective.movement;
-
-  const liveUmu = state.umuMP ?? 0;
-  const runMP = state.manualMPOverride
-    ? state.groundMP
-    : (derivedMovement.runMP ?? state.groundMP);
-  const jumpMP = state.manualMPOverride
-    ? state.jumpMP
-    : (derivedMovement.jumpMP ?? state.jumpMP);
-  const umuMP = state.manualMPOverride
-    ? liveUmu
-    : (derivedMovement.umuMP ?? liveUmu);
+  const {
+    groundMP: runMP,
+    jumpMP,
+    umuMP,
+  } = movementPoints(state, effective.movement);
 
   const movement = {
-    ...derivedMovement,
+    ...effective.movement,
     runMP,
     jumpMP,
     umuMP,
