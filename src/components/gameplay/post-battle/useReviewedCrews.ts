@@ -4,16 +4,16 @@ import { useEffect, useSyncExternalStore } from 'react';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import {
-  mechCrewsKnown,
-  subscribeMechCrews,
-} from '@/lib/campaign/personnel/knownMechCrews';
+  seatsKnown,
+  subscribeSeats,
+} from '@/lib/campaign/personnel/knownSeats';
 import {
   reviewedCrews,
   type IReviewedCrew,
 } from '@/lib/campaign/processors/crewResults';
 import { withDriversRolled } from '@/lib/campaign/processors/vehicleCrewFate';
 import { isOutcomeApplied } from '@/stores/campaign/campaignBattleOutcomeState';
-import { readMechCrews } from '@/stores/campaign/campaignUnitMaxStates';
+import { readSeats } from '@/stores/campaign/campaignUnitMaxStates';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 
@@ -21,7 +21,7 @@ export function useReviewedCrews(
   outcome: ICombatOutcome | null,
 ): Readonly<Record<string, IReviewedCrew>> | undefined {
   // The seats of an older save arrive once its designs are read.
-  useSyncExternalStore(subscribeMechCrews, mechCrewsKnown, mechCrewsKnown);
+  useSyncExternalStore(subscribeSeats, seatsKnown, seatsKnown);
   const state = useCampaignStore().getState();
   const { campaign } = state;
   const { pilots: roster, units } = useCampaignRosterStore.getState();
@@ -39,7 +39,7 @@ export function useReviewedCrews(
     .map(({ rosterUnitId }) => rosterUnitId)
     .join('\n');
   useEffect(() => {
-    if (crewed) void readMechCrews(crewed.split('\n'));
+    if (crewed) void readSeats(crewed.split('\n'));
   }, [crewed]);
   return crews;
 }

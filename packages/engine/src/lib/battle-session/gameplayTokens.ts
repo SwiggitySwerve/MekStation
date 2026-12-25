@@ -239,7 +239,6 @@ export function buildGameplayTokens(
           state,
           {
             ...unitInfo,
-            playedBy: sessionUnit?.playedBy,
             unitType: sessionUnit?.unitType,
             tonnage: sessionUnit
               ? (sessionUnit.tonnage ??

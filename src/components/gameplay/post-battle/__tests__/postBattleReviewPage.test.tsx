@@ -18,7 +18,7 @@ import React from 'react';
 
 import { withIdentityManifest } from '@/lib/campaign/__tests__/identityBattleUnitManifest';
 import { newContractRules } from '@/lib/campaign/contracts/contractCompletion';
-import { rememberMechCrew } from '@/lib/campaign/personnel/knownMechCrews';
+import { rememberSeats } from '@/lib/campaign/personnel/knownSeats';
 import * as battleHelpers from '@/lib/campaign/processors/postBattleProcessor.helpers';
 import { applySalvage } from '@/lib/campaign/processors/salvageProcessor';
 import PostBattleReviewPage from '@/pages/gameplay/games/[id]/review';
@@ -343,7 +343,7 @@ describe('PostBattleReviewPage — Apply before the pilot vault loaded (review F
     const crewmate = screen.getByTestId('pilot-row-unit-1-1');
     expect(crewmate).toHaveTextContent('Review GunnerCrew · Vedette');
     // An older save's Tripod, whose design is read after the page is drawn.
-    act(() => rememberMechCrew(limits, 'SUPERHEAVY_TRIPOD'));
+    act(() => rememberSeats(limits, { mechCrew: 'SUPERHEAVY_TRIPOD' }));
     expect(crewmate).toHaveTextContent('Review GunnerGunner · Vedette');
   });
 

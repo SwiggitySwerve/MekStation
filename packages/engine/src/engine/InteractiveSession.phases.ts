@@ -12,6 +12,7 @@
  * call order are identical to the pre-extraction class body.
  */
 
+import type { IMovementCapability } from '@/types/gameplay';
 import type {
   IHexCoordinate,
   IHexGrid,
@@ -28,7 +29,6 @@ import {
 import { resolveSwarmsAfterMovement } from '@/utils/gameplay/battlearmor/swarmAfterMove';
 import { collapseBuildings } from '@/utils/gameplay/buildingCollapse';
 import { resolveDemolition } from '@/utils/gameplay/demolitionCharges';
-import { checkFaultsAtPhaseEnd } from '@/utils/gameplay/flawedCooling';
 import {
   advancePhase,
   checkAndQueueDamagePSRs,
@@ -50,6 +50,7 @@ import { searchForMines } from '@/utils/gameplay/minefields/probeSearch';
 import { runMoraleAndWithdrawalPass } from '@/utils/gameplay/morale';
 import { applyMissionExits } from '@/utils/gameplay/morale/withdrawalProcessing';
 import { runSessionObjectivePass } from '@/utils/gameplay/objectives/objectiveSession';
+import { settlePhaseEnd } from '@/utils/gameplay/phaseEnd';
 import { rollSessionPilotWakeUps } from '@/utils/gameplay/pilotWakeUp';
 import { bringReinforcements } from '@/utils/gameplay/reinforcements';
 import { checkSearchlights } from '@/utils/gameplay/searchlightOrders';
@@ -83,6 +84,8 @@ export interface IInteractiveSessionPhaseContext {
   readonly diceRollerForResolvers: () => DiceRoller | undefined;
   /** Per-unit physical-attack context (tonnage / piloting / hexes moved). */
   readonly physicalContextByUnit: () => Map<string, IPhysicalAttackContext>;
+  /** What each unit can move, before damage. */
+  readonly movementByUnit: ReadonlyMap<string, IMovementCapability>;
   /** Full stable weapon inventory for legacy name-only damage attribution. */
   readonly weaponRosters?: WeaponRostersByUnit;
   /** Encounter grid for cover damage and physical displacement validation. */
@@ -203,9 +206,10 @@ export function advanceInteractiveSessionPhase(
     if (shelled !== session) session = settle(checkAndQueueDamagePSRs(shelled));
     // A withdrawing unit that
     // moved onto its target edge exits here via `UnitRetreated`.
-    session = checkFaultsAtPhaseEnd(
+    session = settlePhaseEnd(
       session,
       context.diceRollerForResolvers() ?? missingDiceRoller,
+      context.movementByUnit,
     );
     session = runMoraleAndWithdrawalPass(session);
     session = applyMissionExits(session);
@@ -233,9 +237,10 @@ export function advanceInteractiveSessionPhase(
     // Weapon-phase destruction
     // / vital crits feed the morale pass, which may break a side and
     // trip the Forced Withdrawal check.
-    session = checkFaultsAtPhaseEnd(
+    session = settlePhaseEnd(
       session,
       context.diceRollerForResolvers() ?? missingDiceRoller,
+      context.movementByUnit,
     );
     session = runMoraleAndWithdrawalPass(session);
     session = advancePhase(session);
@@ -260,9 +265,10 @@ export function advanceInteractiveSessionPhase(
     // also breach the 20+ threshold. Queue any new damage PSRs before
     // the phase flips so they resolve in the End phase.
     session = checkAndQueueDamagePSRs(session);
-    session = checkFaultsAtPhaseEnd(
+    session = settlePhaseEnd(
       session,
       context.diceRollerForResolvers() ?? missingDiceRoller,
+      context.movementByUnit,
     );
     session = runMoraleAndWithdrawalPass(session);
     session = advancePhase(session);
@@ -342,9 +348,10 @@ export function advanceInteractiveSessionPhase(
     // forced-withdrawal pass runs before the game-over guard so a
     // forced withdrawal that empties the board is reflected in the
     // victory check this same advance.
-    session = checkFaultsAtPhaseEnd(
+    session = settlePhaseEnd(
       session,
       context.diceRollerForResolvers() ?? missingDiceRoller,
+      context.movementByUnit,
     );
     session = runMoraleAndWithdrawalPass(session);
     session = runSessionObjectivePass(session);

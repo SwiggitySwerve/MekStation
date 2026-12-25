@@ -69,10 +69,11 @@ export function PendingOutcomesBanner({
         </p>
       )}
       <p className="text-text-theme-secondary mt-1 text-xs">
-        Review individual matches before the day pipeline drains the queue.
+        Damage, salvage and pay are booked when the day advances. You can look
+        at the result first.
       </p>
       <ul className="mt-3 flex flex-wrap gap-2">
-        {outcomes.map((outcome) => {
+        {outcomes.map((outcome, index) => {
           const error = applyErrors[outcome.matchId];
           const isError = Boolean(error);
           return (
@@ -88,9 +89,7 @@ export function PendingOutcomesBanner({
                 data-testid={`pending-outcome-link-${outcome.matchId}`}
                 title={error ?? undefined}
               >
-                {outcome.contractId
-                  ? `Match ${outcome.matchId.slice(0, 8)} (contract)`
-                  : `Match ${outcome.matchId.slice(0, 8)}`}
+                Review Result{outcomes.length > 1 ? ` ${index + 1}` : ''}
                 {isError ? ' — failed' : ''}
               </Link>
             </li>

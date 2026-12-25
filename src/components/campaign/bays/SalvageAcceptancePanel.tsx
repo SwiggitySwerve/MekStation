@@ -147,7 +147,7 @@ export function SalvageAcceptancePanel({
     return (
       <EmptyState
         title="No Salvage to Review"
-        message="Salvage candidates appear here after a contract battle is resolved."
+        message="Salvage appears here on the day after a contract battle."
         action={
           campaignId && (
             <Link

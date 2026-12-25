@@ -6,6 +6,7 @@
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
+import { CAMPAIGN_SAVE_MAX_BYTES } from '@/lib/campaign/persistence/campaignSaveLimit';
 import { hasRoomFor } from '@/stores/utils/clientSafeStorage';
 
 import {
@@ -92,14 +93,26 @@ export async function saveOpenCampaign(
   return saved.status === 'saved' ? { record: saved.record } : whyNotSaved();
 }
 
-/** The largest result measured took 485,000 characters. */
-export const RESULT_ROOM = 1_000_000;
+/**
+ * The room kept free for the result of one battle, in characters. Measured on
+ * 25 December 2026: twelve units against sixteen took 3.1 million, four against
+ * six 0.9 million, nearly all of it the event log.
+ */
+export const RESULT_ROOM = 4_000_000;
 
-/** Why no place could take the result of a battle fought now, or null. */
+/**
+ * Why no place could take the result of a battle fought now, or null. A guest's
+ * campaign is the host's to keep.
+ */
 export async function whyResultHasNoPlace(): Promise<string | null> {
+  if (openCampaign()?.coopSession?.mode === 'guest') return null;
   if (hasRoomFor(RESULT_ROOM)) return null;
   const saved = await saveOpenCampaign();
-  return typeof saved === 'string' ? battleNotFought(saved) : null;
+  if (typeof saved === 'string') return battleNotFought(saved);
+  const size = JSON.stringify(saved.record).length;
+  return size + RESULT_ROOM > CAMPAIGN_SAVE_MAX_BYTES
+    ? battleNotFought('the campaign has grown too large')
+    : null;
 }
 
 const holds = ({ body }: SerializedCampaign, matchId: string): boolean =>

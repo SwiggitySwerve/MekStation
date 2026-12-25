@@ -99,7 +99,7 @@ export function getRecentPromotionModifier(
 }
 
 /** Whole months between two days, 0 when the second comes first. */
-function monthsBetween(from: Date, to: Date): number {
+export function monthsBetween(from: Date, to: Date): number {
   const months =
     (to.getUTCFullYear() - from.getUTCFullYear()) * 12 +
     (to.getUTCMonth() - from.getUTCMonth()) -

@@ -522,11 +522,13 @@ test.describe('organic campaign contract acceptance', () => {
       await page.getByTestId('play-manually-btn').click();
       await page.waitForURL(/\/gameplay\/games\//, { timeout: 30_000 });
 
+      await page.getByTestId('compact-focus').click();
       await expect(
         page.getByRole('button', {
-          name: /^Focus on Griffin GRF-1N, allied, played by the computer/,
+          name: /^Focus on Griffin GRF-1N, played by the computer, /,
         }),
-      ).toBeVisible();
+      ).toContainText('Griffin (AI)');
+      await page.keyboard.press('Escape');
       const ally = page.getByRole('group', { name: /^Unit Griffin GRF-1N;/ });
       const start = (await ally.getAttribute('aria-label'))!;
       expect(start).toContain('position');

@@ -30,7 +30,7 @@ import {
   type ICampaignUnitRecord,
 } from '@/lib/campaign/battle/battleCondition';
 import { storedBombs } from '@/lib/campaign/battle/bombStores';
-import { learnMechCrews } from '@/lib/campaign/battle/learnMechCrews';
+import { learnSeats } from '@/lib/campaign/battle/learnSeats';
 import {
   deployedAirRefusal,
   opponentCanFight,
@@ -398,7 +398,7 @@ export function admitCoopMission(
     );
     // A crewed unit fights with its crew's skills.
     const { unitMaxStates } = campaign.record.body;
-    learnMechCrews(mission.campaignId, [unit], unitMaxStates);
+    learnSeats(mission.campaignId, [unit], unitMaxStates);
     const limits = unitMaxStates?.[unitId];
     const crewSkills = launchCrewSkills(
       unit,

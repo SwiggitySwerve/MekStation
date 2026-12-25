@@ -95,6 +95,16 @@ Solo operations close after one battle and keep the old rules.
   The company may give up four steps on at most two terms, and two steps buy one
   raise, twice at most. One administrator may haggle once for each offer. A
   contract without `terms` keeps the salvage it was signed with.
+  - **Reputation** (`../reputation/companyReputation.ts`) pays for raises before
+    steps do: one for each point above 0, two at most, each on another term
+    (ContractNegotiationDialog.java:231-233, :1045-1065). The points are not
+    used up. MekHQ allows one raise for each term in all; here the raises paid
+    with steps may still go to one term. The option `reputationInBargaining` is
+    on in new campaigns and off in a save without it.
+  - The score is never saved. It is MekHQ's default system
+    (ChaosReputation.java), read from finished contracts, loans, noticed
+    executions and hire dates. A finished contract without a known result or
+    date counts for nothing, and the dashboard says so.
   - Each term of an offer is non-negotiable one time in four
     (AbstractContractGeneration.java:671-682): it can be neither raised nor
     lowered, and haggling does not move it. The one attempt can go to an
