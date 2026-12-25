@@ -886,6 +886,93 @@ function analyzeSource(text, rel, nameMatchers) {
 }
 
 // ---------------------------------------------------------------------------
+// Saved analyses
+// ---------------------------------------------------------------------------
+
+const ANALYSIS_FILE = 'analysis.json';
+
+/**
+ * What every result of analyzeSource depends on besides the file itself: this
+ * script, the parser's version and the repo's top-level names. null when the parser
+ * cannot be named; then nothing is saved or reused.
+ */
+function analysisVersion(nameMatchers) {
+  try {
+    return sha(
+      JSON.stringify([
+        sha(fs.readFileSync(__filename)),
+        require('@swc/core/package.json').version,
+        process.versions.node,
+        nameMatchers.map(([matcher, prefix]) => [String(matcher), prefix]),
+      ]),
+    );
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Keeps analyzeSource's result per file content in `dir`, so a run parses only
+ * the files that changed since the restored cache was saved. An entry holds for one
+ * path and one digest; a missing, damaged or older file only means parsing again.
+ */
+function createAnalysisStore(dir, digestOf) {
+  const file = path.join(dir, ANALYSIS_FILE);
+  const used = {};
+  let saved = {};
+  let version = null;
+  let added = 0;
+  return {
+    open(nameMatchers) {
+      version = analysisVersion(nameMatchers);
+      try {
+        const stored = JSON.parse(fs.readFileSync(file, 'utf8'));
+        if (version && stored.version === version) saved = stored.files;
+      } catch {
+        // none yet: everything is parsed
+      }
+    },
+    get(rel) {
+      const digest = digestOf(rel);
+      const entry = Object.hasOwn(saved, rel) ? saved[rel] : undefined;
+      if (!digest || entry?.digest !== digest) return undefined;
+      used[rel] = entry;
+      const { info } = entry;
+      return {
+        ...info,
+        codeSpecs: new Set(info.codeSpecs),
+        envNames: new Set(info.envNames),
+        tokens: new Set(info.tokens),
+      };
+    },
+    put(rel, info) {
+      const digest = digestOf(rel);
+      if (!digest) return;
+      added += 1;
+      used[rel] = {
+        digest,
+        info: {
+          ...info,
+          codeSpecs: [...info.codeSpecs],
+          envNames: [...info.envNames],
+          tokens: [...info.tokens],
+        },
+      };
+    },
+    /** Write what this run used, if it parsed anything. Without the parser the analysis is coarser: not kept. */
+    save() {
+      if (!version || added === 0 || swcParseSync === null) return;
+      try {
+        fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(file, JSON.stringify({ version, files: used }));
+      } catch {
+        // the next run parses again
+      }
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Keyer
 // ---------------------------------------------------------------------------
 
@@ -895,16 +982,37 @@ function createKeyer({
   env = process.env,
   nodeVersion = process.versions.node,
   execOptions = [],
+  analyses,
 }) {
   const digests = createDigests(index);
   // Repo top-level names count as "named data" evidence for fs-reading code.
   const nameMatchers = buildNameMatchers(index);
+  analyses?.open(nameMatchers);
   const namedDirs = new Set(
     nameMatchers.map(([, prefix]) => prefix.replace(/\/$/, '')),
   );
   const analysisCache = new Map();
   const links = new Map(); // rel -> link(rel), as of index.version `linkedAt`
   let linkedAt;
+  // rel -> its `["path","digest"]` in a key, as of the same index.version
+  const entries = new Map();
+  const rank = new Map(digests.sorted.map(([rel], i) => [rel, i]));
+
+  /** The closure's files in path order. Ranks compare faster than paths; a file the index lacks has none. */
+  function inPathOrder(closure) {
+    const files = [...closure];
+    const ranks = files.map((rel) => rank.get(rel));
+    return ranks.includes(undefined)
+      ? files.sort()
+      : Array.from(Uint32Array.from(ranks).sort(), (i) => digests.sorted[i][0]);
+  }
+
+  function keyEntry(rel) {
+    let entry = entries.get(rel);
+    if (entry === undefined)
+      entries.set(rel, (entry = JSON.stringify([rel, digestOf(rel)])));
+    return entry;
+  }
   const isFile = (rel) => index.has(rel);
   const digestOf = (rel) => index.get(rel) ?? hashFile(root, rel);
 
@@ -912,11 +1020,15 @@ function createKeyer({
     if (!analysisCache.has(rel)) {
       let info = null;
       if (SOURCE_EXTENSIONS.test(rel)) {
-        info = analyzeSource(
-          fs.readFileSync(path.join(root, rel), 'utf8'),
-          rel,
-          nameMatchers,
-        );
+        info = analyses?.get(rel);
+        if (!info) {
+          info = analyzeSource(
+            fs.readFileSync(path.join(root, rel), 'utf8'),
+            rel,
+            nameMatchers,
+          );
+          analyses?.put(rel, info);
+        }
       }
       analysisCache.set(rel, info);
     }
@@ -998,6 +1110,7 @@ function createKeyer({
   function link(rel) {
     if (index.version !== linkedAt) {
       links.clear();
+      entries.clear();
       linkedAt = index.version;
     }
     let linked = links.get(rel);
@@ -1111,18 +1224,21 @@ function createKeyer({
         .filter((name, i, all) => all.indexOf(name) === i)
         .sort()
         .map((name) => [name, env[name] ?? null]);
-      const files = [...closure].sort();
+      const files = inPathOrder(closure);
+      // One JSON object, its long closure list joined from the shared entries.
+      const head = JSON.stringify({
+        global: globalDigest,
+        test: testRel,
+        skipsJestDom: skipListed?.has(testRel) ?? null,
+      });
+      const tail = JSON.stringify({
+        domains: [...domains].sort().map((d) => [d, digests.prefix(d)]),
+        repo: repoWide ? digests.prefix('') : null,
+        env: envEntries,
+      });
       return {
         key: sha(
-          JSON.stringify({
-            global: globalDigest,
-            test: testRel,
-            skipsJestDom: skipListed?.has(testRel) ?? null,
-            closure: files.map((f) => [f, digestOf(f)]),
-            domains: [...domains].sort().map((d) => [d, digests.prefix(d)]),
-            repo: repoWide ? digests.prefix('') : null,
-            env: envEntries,
-          }),
+          `${head.slice(0, -1)},"closure":[${files.map(keyEntry).join(',')}],${tail.slice(1)}`,
         ),
         repoWide,
         why,
@@ -1513,14 +1629,21 @@ async function main(argv) {
     );
   }
   let report;
+  let analyses;
   try {
     const cacheRel =
       toPosix(path.relative(root, path.resolve(root, values['cache-dir']))) +
       '/';
+    const index = buildFileIndex(root, cacheRel);
+    analyses = createAnalysisStore(
+      path.resolve(root, values['cache-dir']),
+      (rel) => index.get(rel),
+    );
     const keyer = createKeyer({
       root,
-      index: buildFileIndex(root, cacheRel),
+      index,
       execOptions: cacheExecOptions({ projects: values.project, passthrough }),
+      analyses,
     });
     report = await runCached({
       files,
@@ -1540,6 +1663,7 @@ async function main(argv) {
     const run = await createJestExecutor({ root, baseArgs })(files);
     return run.exitCode;
   }
+  analyses.save();
   store.prune(Number(values['prune-days']));
   report.elapsedMs = Date.now() - started;
   report.testFiles = files;
@@ -1576,6 +1700,7 @@ module.exports = {
   analyzeSource,
   batchFiles,
   buildFileIndex,
+  createAnalysisStore,
   createJestExecutor,
   createKeyer,
   createStore,

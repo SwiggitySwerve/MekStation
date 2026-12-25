@@ -23,6 +23,9 @@ interface Store {
   remove: (key: string) => void;
   prune: (days: number) => number;
 }
+interface AnalysisStore {
+  save: () => void;
+}
 interface Report {
   mode: string;
   files: number;
@@ -44,7 +47,12 @@ const lib = require('../jest/cached-tests.js') as {
     env?: Record<string, string | undefined>;
     nodeVersion?: string;
     execOptions?: string[];
+    analyses?: AnalysisStore;
   }) => { keyFor: (file: string) => Keyed };
+  createAnalysisStore: (
+    dir: string,
+    digestOf: (rel: string) => string | undefined,
+  ) => AnalysisStore;
   createStore: (dir: string) => Store;
   runCached: (opts: {
     files: string[];
@@ -1033,6 +1041,65 @@ describe('type-only imports in the key', () => {
         "import { Ghost } from './generated/ghost';\ntest('x', () => Ghost);\n",
     });
     expect(keyOf(root, 'src/t.test.ts').repoWide).toBe(true);
+  });
+});
+
+describe('saved analyses', () => {
+  const test = 'src/a.test.ts';
+  const repo = {
+    [test]: "import './dep';\n",
+    'src/dep.ts': "import './leaf';\nexport const mode = process.env.MODE;\n",
+    'src/leaf.ts': 'export const leaf = 1;\n',
+    'src/other.ts': 'export const other = 1;\n',
+  };
+
+  /** The key of the test with the analyses saved under .cache, and the saved file. */
+  function keyWithStore(root: string) {
+    const dir = path.join(root, '.cache');
+    const index = lib.buildFileIndex(root, '.cache/');
+    const analyses = lib.createAnalysisStore(dir, (rel) => index.get(rel));
+    const env = { MODE: 'x' };
+    const keyed = lib.createKeyer({ root, index, env, analyses }).keyFor(test);
+    analyses.save();
+    const plain = lib.createKeyer({ root, index, env }).keyFor(test);
+    return { keyed, plain, file: path.join(dir, 'analysis.json') };
+  }
+  /** Make the saved entry of src/dep.ts wrong, so that only a reuse can show it. */
+  function plantWrongEntry(file: string, change: Record<string, unknown> = {}) {
+    const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+    saved.files['src/dep.ts'].info.specs = ['./other'];
+    fs.writeFileSync(file, JSON.stringify({ ...saved, ...change }));
+  }
+
+  it('gives the same key as reading every file, before and after a change', () => {
+    const root = makeRepo(repo);
+    const first = keyWithStore(root);
+    expect(first.keyed).toEqual(first.plain);
+    const second = keyWithStore(root);
+    expect(second.keyed).toEqual(first.keyed);
+    write(root, { 'src/dep.ts': "import './other';\n" });
+    const third = keyWithStore(root);
+    expect(third.keyed).toEqual(third.plain);
+    expect(third.keyed.closure).toContain('src/other.ts');
+  });
+
+  it('reuses an entry only for the same content and the same version of this script', () => {
+    const root = makeRepo(repo);
+    const { file } = keyWithStore(root);
+    plantWrongEntry(file);
+    expect(keyWithStore(root).keyed.closure).toContain('src/other.ts');
+    plantWrongEntry(file, { version: 'older' });
+    expect(keyWithStore(root).keyed.closure).not.toContain('src/other.ts');
+    plantWrongEntry(file);
+    write(root, { 'src/dep.ts': `${repo['src/dep.ts']}// changed\n` });
+    expect(keyWithStore(root).keyed.closure).not.toContain('src/other.ts');
+  });
+
+  it('reads every file when the saved file is damaged', () => {
+    const root = makeRepo(repo);
+    const { keyed, file } = keyWithStore(root);
+    fs.writeFileSync(file, '{"version":');
+    expect(keyWithStore(root).keyed).toEqual(keyed);
   });
 });
 
