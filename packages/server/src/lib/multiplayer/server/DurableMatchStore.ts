@@ -1192,19 +1192,27 @@ export class DurableMatchStore
         reason = 'capability-db-unavailable';
       } else {
         const db = this.capabilityDatabase();
-        // A battle that was never journaled has no head. Its next order is
-        // not the first one of a history, so nothing is mirrored for it.
+        // The journal has no head, yet this order is not the first of the
+        // battle: mirroring it would start a history in the middle.
         if (
           mode === 'enabled' &&
-          !batch.journalAuthorityCommand &&
           batch.expectedRevision > 0 &&
           readEffectiveStreamHead(
             db,
             new SQLiteEventHistoryBranchStore(db),
             matchStreamRef(matchId),
           ).revision === 0
-        )
-          return;
+        ) {
+          // A battle never admitted to the journal is played without one,
+          // whoever gives the order. An admitted one must first recover its
+          // opening, which the retry of this command does.
+          if (
+            !batch.journalAuthorityCommand ||
+            this.getJournalAuthorityBaseline(matchId) === null
+          )
+            return;
+          throw new Error('journal-opening-missing');
+        }
         // An exact store retry must offer the original expectation so
         // the journal recognises its command identity if the first
         // mirror committed before a post-commit failure.
