@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import type { ICoopSession } from '@/types/campaign/CoopSession';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
@@ -12,6 +12,7 @@ import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthToken
 import { readGuestCampaignAgain } from '@/stores/campaign/coopCampaignProjection';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { getCoopMatchId } from '@/types/campaign/CoopSession';
+import { oneAtATime } from '@/utils/oneAtATime';
 
 /** How often the list is read again while a battle is on it. */
 const REFRESH_MS = 10_000;
@@ -50,42 +51,47 @@ export function useCoopBattles(
   const matchId = getCoopMatchId(session);
   const [battles, setBattles] = useState<readonly CoopBattle[]>([]);
   const seen = useRef<readonly CoopBattle[] | null>(null);
-  const asked = useRef(0);
+  const shownMatch = useRef<string | undefined>(undefined);
 
-  // A failed read keeps the last list; the next one tries again. Reads can
-  // overlap, and only the answer to the last one asked for counts.
-  const refresh = useCallback(async (): Promise<void> => {
-    const token = matchId ? readCoopCampaignToken(matchId) : null;
-    const order = (asked.current += 1);
-    if (!campaignId || !matchId || !token) return;
-    try {
-      const response = await fetch(
-        `/api/multiplayer/matches/${encodeURIComponent(matchId)}/battles`,
-        { headers: { Authorization: `Bearer ${token.wireToken}` } },
-      );
-      if (!response.ok) return;
-      const parsed = coopBattlesSchema.safeParse(await response.json());
-      if (!parsed.success || order !== asked.current) return;
-      const next = parsed.data.battles;
-      const counted =
-        !seen.current ||
-        seen.current.some(
-          (battle) => !next.some(({ matchId: id }) => id === battle.matchId),
-        );
-      seen.current = next;
-      setBattles(next);
-      const { dirty } = useCampaignPersistenceStore.getState();
-      if (counted && !dirty) await readGuestCampaignAgain(campaignId);
-    } catch {
-      return;
-    }
-  }, [campaignId, matchId]);
+  // A failed read keeps the last list; the next one tries again. The answer
+  // for a session the page has left is dropped.
+  const refresh = useMemo(
+    () =>
+      oneAtATime(async (): Promise<void> => {
+        const token = matchId ? readCoopCampaignToken(matchId) : null;
+        if (!campaignId || !matchId || !token) return;
+        try {
+          const response = await fetch(
+            `/api/multiplayer/matches/${encodeURIComponent(matchId)}/battles`,
+            { headers: { Authorization: `Bearer ${token.wireToken}` } },
+          );
+          if (!response.ok) return;
+          const parsed = coopBattlesSchema.safeParse(await response.json());
+          if (!parsed.success || shownMatch.current !== matchId) return;
+          const next = parsed.data.battles;
+          const counted =
+            !seen.current ||
+            seen.current.some(
+              (battle) =>
+                !next.some(({ matchId: id }) => id === battle.matchId),
+            );
+          seen.current = next;
+          setBattles(next);
+          const { dirty } = useCampaignPersistenceStore.getState();
+          if (counted && !dirty) await readGuestCampaignAgain(campaignId);
+        } catch {
+          return;
+        }
+      }),
+    [campaignId, matchId],
+  );
 
   useEffect(() => {
+    shownMatch.current = matchId;
     seen.current = null;
     setBattles([]);
     void refresh();
-  }, [refresh]);
+  }, [matchId, refresh]);
 
   const open = battles.some(({ state }) => state !== 'no-result');
   const settling = battles.some(

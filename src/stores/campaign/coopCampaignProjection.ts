@@ -7,6 +7,7 @@ import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync'
 
 import { projectAuthoritativeStateOntoCampaign } from '@/lib/campaign/coop/campaignMirrorProjection';
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
+import { oneAtATime } from '@/utils/oneAtATime';
 
 import { installProjectedServerCampaign } from './campaignStoreAccessor';
 import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
@@ -39,9 +40,6 @@ export function projectStateOntoCampaignStore(
   else store.setState({ campaign: projected });
 }
 
-/** The guest reads under way, by campaign; `again` when one was asked for since. */
-const reading = new Map<string, { again: boolean; done: Promise<void> }>();
-
 /**
  * One read of the host's saved record. A state that arrives during
  * the read is newer than the answer, which replaces the whole campaign, so it
@@ -56,29 +54,16 @@ async function readOnce(campaignId: string): Promise<void> {
     projectStateOntoCampaignStore(getCampaignStore(), campaignId, after);
 }
 
+/** One reader for each campaign, so that all of the page shares it. */
+const readers = new Map<string, () => Promise<void>>();
+
 /**
- * Read the host's saved record again for a guest, one read at a time: of two
- * at once the older answer could come last and put the older campaign back.
- * Asked for during a read, one more follows it, and the promise waits for that.
+ * Read the host's saved record again for a guest, one read at a time: an older
+ * answer that came last would put the older campaign back.
  */
 export function readGuestCampaignAgain(campaignId: string): Promise<void> {
-  const current = reading.get(campaignId);
-  if (current) {
-    current.again = true;
-    return current.done;
-  }
-  const entry = { again: false, done: Promise.resolve() };
-  reading.set(campaignId, entry);
-  const read = async (): Promise<void> => {
-    try {
-      do {
-        entry.again = false;
-        await readOnce(campaignId);
-      } while (entry.again);
-    } finally {
-      reading.delete(campaignId);
-    }
-  };
-  entry.done = read();
-  return entry.done;
+  const reader =
+    readers.get(campaignId) ?? oneAtATime(() => readOnce(campaignId));
+  readers.set(campaignId, reader);
+  return reader();
 }

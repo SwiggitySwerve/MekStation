@@ -67,14 +67,40 @@ it('asks once more soon for a battle that is not linked yet', async () => {
   expect(read).toHaveBeenCalledTimes(3);
 });
 
-it('keeps the newest list when an older answer comes later', async () => {
+// Each launch of the past comes again when the page connects.
+it('asks at most once more, however much news comes during a read', async () => {
   let late: (response: Response) => void = () => undefined;
   read.mockReturnValueOnce(new Promise((resolve) => (late = resolve)));
   const { result } = open();
   read.mockResolvedValue(answer([LINKED]));
-  await act(() => result.current.refresh());
-  await act(async () => late(answer([])));
+  const news = Array.from({ length: 10 }, () => result.current.refresh());
+  await pass(0);
+  expect(read).toHaveBeenCalledTimes(1);
+  await act(async () => {
+    late(answer([]));
+    await Promise.all(news);
+  });
+  expect(read).toHaveBeenCalledTimes(2);
   expect(result.current.battles).toEqual([LINKED]);
+});
+
+it('drops an answer for a session the page has left', async () => {
+  let late: (response: Response) => void = () => undefined;
+  read.mockReturnValueOnce(new Promise((resolve) => (late = resolve)));
+  storeCoopCampaignToken({
+    matchId: 'other',
+    playerId: 'guest',
+    wireToken: 'wire',
+    displayName: 'Guest',
+  });
+  const { result, rerender } = renderHook(
+    ({ id }) => useCoopBattles('camp', createGuestCoopSession(id, 'ABC234')),
+    { initialProps: { id: 'session' } },
+  );
+  rerender({ id: 'other' });
+  await pass(0);
+  await act(async () => late(answer([LINKED])));
+  expect(result.current.battles).toEqual([]);
 });
 
 it.each([
