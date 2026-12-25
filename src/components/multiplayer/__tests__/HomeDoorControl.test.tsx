@@ -113,6 +113,23 @@ it('offers this game while the connection is open for another one', async () => 
   expect(await screen.findByText('ABCD EFGH')).toBeInTheDocument();
 });
 
+// A host who came back by the match itself has no room code to compare.
+it('during the battle can turn off a connection open for another room', async () => {
+  current = {
+    ...openState,
+    status: { ...openState.status, roomCode: 'XYZ789' },
+  };
+  render(control({ status: 'active' }));
+  expect(
+    await screen.findByText('Your home network connection is open.'),
+  ).toBeVisible();
+  expect(screen.queryByText('ABCD EFGH')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Turn Off' }));
+  await waitFor(() =>
+    expect(screen.queryByRole('button')).not.toBeInTheDocument(),
+  );
+});
+
 it('during the battle says why the door closed itself', async () => {
   current = {
     addresses,
