@@ -122,6 +122,7 @@ export function weaponStatusForAttack(
     heat: weapon.heat,
     damage: weapon.damage,
     ranges: weaponRangeProfile(weapon),
+    ...(weapon.inFlight ? { inFlight: true } : {}),
     isTorpedo: weapon.isTorpedo,
     // Audit B-1 (W1.1): carry the called-shot election into the committed
     // projection so its hydrated attacker state matches declareAttack's and

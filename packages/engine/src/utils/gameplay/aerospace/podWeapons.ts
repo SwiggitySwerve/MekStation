@@ -10,6 +10,7 @@ import type { IAmmoSlotState } from '@/types/gameplay/GameSessionInterfaces';
 import { FiringArc } from '@/types/gameplay';
 
 import { bombsOf, POD_TYPES, POD_ITEMS, type PodType } from './bombs';
+import { weaponsWhereItIs } from './flightRanges';
 
 type PodWeapon = Pick<
   IWeapon,
@@ -164,16 +165,25 @@ export function podWeapons(unit: PodCarrier | undefined): readonly IWeapon[] {
   });
 }
 
-/** Each unit's weapons with those on its bomb points now. */
+/** A unit's weapons now: the guns over its ranges, and those it took aboard. */
+export function weaponsNow(
+  built: readonly IWeapon[],
+  unit: IUnitGameState | undefined,
+): readonly IWeapon[] {
+  const guns = weaponsWhereItIs(built, unit);
+  const pods = podWeapons(unit);
+  return pods.length > 0 ? [...guns, ...pods] : guns;
+}
+
+/** The weapons of every unit now. */
 export function weaponsAboard(
   built: Map<string, readonly IWeapon[]>,
   units: Readonly<Record<string, IUnitGameState>>,
 ): Map<string, readonly IWeapon[]> {
   const loaded = Object.values(units).flatMap((unit) => {
-    const pods = podWeapons(unit);
-    return pods.length > 0
-      ? [[unit.id, [...(built.get(unit.id) ?? []), ...pods]] as const]
-      : [];
+    const own = built.get(unit.id) ?? [];
+    const now = weaponsNow(own, unit);
+    return now === own ? [] : [[unit.id, now] as const];
   });
   return loaded.length > 0 ? new Map([...built, ...loaded]) : built;
 }
