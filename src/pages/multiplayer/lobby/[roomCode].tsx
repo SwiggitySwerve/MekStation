@@ -4,6 +4,7 @@
 import { useRouter } from 'next/router';
 import { useEffect, useMemo, useState } from 'react';
 
+import type { MatchLoadFailure } from '@/lib/multiplayer/client';
 import type { MultiplayerTokenState } from '@/lib/multiplayer/client/playerToken';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 import type { ILobbyUpdated } from '@/types/multiplayer/Protocol';
@@ -22,7 +23,7 @@ import { Button, Input, LoadingState, Notice } from '@/components/ui';
 import { useMultiplayerSession } from '@/hooks/useMultiplayerSession';
 import { SIGN_IN_EXPIRED } from '@/lib/multiplayer/client';
 import { buildWsUrl, mintToken } from '@/lib/multiplayer/client/playerToken';
-import { MATCH_LOAD_FAILED_TEXT } from '@/lib/multiplayer/tacticalLifecycleState';
+import { MATCH_LOAD_FAILED_TEXTS } from '@/lib/multiplayer/tacticalLifecycleState';
 import {
   LobbyMatchFrame,
   LobbyMatchHeader,
@@ -245,7 +246,7 @@ function ConnectionLost({
   onReconnect,
 }: {
   /** The server answered that it could not load the match. */
-  readonly loadFailed?: boolean;
+  readonly loadFailed?: MatchLoadFailure;
   readonly onReconnect: (() => void) | null;
 }): React.ReactElement {
   return (
@@ -261,7 +262,7 @@ function ConnectionLost({
         }
       >
         {loadFailed
-          ? MATCH_LOAD_FAILED_TEXT
+          ? MATCH_LOAD_FAILED_TEXTS[loadFailed]
           : 'The connection was lost. Connecting again...'}
       </Notice>
     </div>
@@ -273,7 +274,7 @@ function LobbyJoiningState({
   loadFailed = false,
   onReconnect,
 }: {
-  readonly loadFailed?: boolean;
+  readonly loadFailed?: MatchLoadFailure;
   readonly error?: ReturnType<typeof useMultiplayerSession>['error'];
   readonly onReconnect: (() => void) | null;
 }): React.ReactElement {
@@ -412,6 +413,11 @@ export default function LobbyPage(): React.ReactElement {
     if (!roomCode || !tokenState || !resolution) return;
     storeMultiplayerToken(roomCode, tokenState, resolution.matchId);
   }, [roomCode, tokenState, resolution]);
+  // A lobby that never opened leaves no sign-in behind in this tab.
+  useEffect(() => {
+    if (roomCode && resolveError && !readMultiplayerMatchId(roomCode))
+      clearMultiplayerTokenCredential(roomCode);
+  }, [roomCode, resolveError]);
   const [password, setPassword] = useState<string>('');
   const [authError, setAuthError] = useState<string | null>(null);
 

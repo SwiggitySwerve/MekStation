@@ -99,6 +99,7 @@ function selectedUnits(
       throw new Error('A selected unit is not in this campaign force');
     if (!unit.unitRef) throw new Error('A selected unit has no design');
     const barred = deployedAirRefusal(unit.unitRef, conditions);
+    // Its sentence reaches the player (soloCampaignRoute.ts).
     if (barred)
       throw new UnsupportedBattleUnitError(`${unit.unitName} ${barred}.`);
     // The roster reference keeps any pinned custom identity unchanged.

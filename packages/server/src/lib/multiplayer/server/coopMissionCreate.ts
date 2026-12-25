@@ -33,7 +33,6 @@ import {
 } from './coopMissionAdmission';
 import { sameCoopBoundDesigns } from './coopMissionAssignedDesign';
 import { readCurrentCoopMission } from './coopMissionOutcome';
-import { hidesInformation } from './fogMatchAdmission';
 import { getDefaultMatchStore } from './getDefaultMatchStore';
 import { getMatchHostRegistry } from './MatchHostRegistry';
 import {
@@ -79,10 +78,6 @@ export async function createCoopMissionMatch(
   }
   if (actorId !== entry.hostPlayerId) {
     throw new CoopMissionRefusal(403, 'COOP_MISSION_HOST_REQUIRED');
-  }
-  // Its units keep their campaign ids, which could name what is hidden.
-  if (hidesInformation(body.config)) {
-    throw new CoopMissionRefusal(400, 'COOP_MISSION_FOG_UNSUPPORTED');
   }
   // Admission draws the enemy from the tables that come with the map, or from
   // those of its rating and its vehicles.

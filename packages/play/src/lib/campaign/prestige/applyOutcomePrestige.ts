@@ -55,6 +55,7 @@ export function applyOutcomePrestige(
   const winner = outcome.report.winner;
 
   for (const delta of outcome.unitDeltas) {
+    if (delta.neverArrived) continue;
     const resolution = resolveDeltaRosterUnit(delta, manifest);
     if (resolution.kind !== 'roster') continue;
     const unitId = resolution.rosterUnitId;

@@ -52,6 +52,49 @@ beforeEach(() => {
 afterEach(() => jest.restoreAllMocks());
 
 describe('planBattleOutcome', () => {
+  it('counts whoever never reached the battle as not having fought', () => {
+    const s = scenario('victory');
+    const [own, ...others] = s.outcome.unitDeltas;
+    const { pilotState: _wounded, ...rest } = own;
+    const plan = (neverArrived?: true) =>
+      planBattleOutcome(
+        input(s, {
+          campaign: {
+            ...s.campaign,
+            options: { ...s.campaign.options, useFatigue: true },
+          },
+          outcome: {
+            ...s.outcome,
+            report: {
+              ...s.outcome.report,
+              units: s.outcome.report.units.map((unit) => ({
+                ...unit,
+                kills: 0,
+              })),
+            },
+            unitDeltas: [
+              {
+                ...unitDelta(own.unitId),
+                pilotRef: rest.pilotRef,
+                neverArrived,
+              },
+              ...others,
+            ],
+          },
+        }),
+      );
+    const patchOf = (planned: ReturnType<typeof plan>) =>
+      planned.pilotPatches.get('pilot-1');
+    expect(patchOf(plan())).toMatchObject({ campaignMissions: 3, xp: 4 });
+    expect(patchOf(plan(true))).toMatchObject({ campaignMissions: 2, xp: 3 });
+    expect(patchOf(plan())?.fatigue).toBe(1);
+    expect(patchOf(plan(true))).not.toHaveProperty('fatigue');
+    expect(s.roster[0]).toMatchObject({ pilotId: 'pilot-1', wounds: 2 });
+    expect(patchOf(plan(true))).toMatchObject({ wounds: 2 });
+    expect(plan().battleRecords.size).toBe(1);
+    expect(plan(true).battleRecords.size).toBe(0);
+  });
+
   it('takes the bombs a battle used out of the stores, once', () => {
     const s = scenario('victory');
     const lot = (inventoryId: string, partId: string, quantity: number) => ({

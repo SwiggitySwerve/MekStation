@@ -1,6 +1,6 @@
 /**
- * What waits for the commander, the contract that runs, the money and the
- * recent log, from one `IDashboardSummary` snapshot and the activity feed.
+ * What waits for the commander, the contract that runs, the money, the
+ * company's reputation and the recent log.
  * Moving the clock belongs to the page header alone.
  */
 
@@ -15,6 +15,7 @@ import {
   ActivityLogCard,
   FinancesCard,
   OperationsQueueCard,
+  ReputationCard,
 } from './CampaignDashboardCards';
 
 export function CampaignDashboard(): React.ReactElement | null {
@@ -43,11 +44,14 @@ export function CampaignDashboard(): React.ReactElement | null {
         campaignId={summary.campaignId}
         summary={summary.finances}
       />
-      <ActivityLogCard
-        campaignId={summary.campaignId}
-        rows={activityRows}
-        feed={feed}
-      />
+      <ReputationCard />
+      <div className="min-w-0 lg:col-span-2">
+        <ActivityLogCard
+          campaignId={summary.campaignId}
+          rows={activityRows}
+          feed={feed}
+        />
+      </div>
     </section>
   );
 }

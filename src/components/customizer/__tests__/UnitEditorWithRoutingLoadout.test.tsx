@@ -262,6 +262,8 @@ describe('the catalog and the loadout agree on each single-location choice', () 
         id,
         arm,
         target.assignment?.slots,
+        undefined,
+        undefined,
       );
       expect(store.getState().equipment.at(-1)?.slots).toEqual(
         target.assignment?.slots,
@@ -306,7 +308,13 @@ describe('the catalog and the loadout agree on each single-location choice', () 
         .find((option) => option.location === arm),
     ).toMatchObject({ canFit: true, availableSlots: 7 });
     act(() => result.current.handleQuickAssign(id, arm));
-    expect(updateEquipmentLocation).toHaveBeenCalledWith(id, arm, slots);
+    expect(updateEquipmentLocation).toHaveBeenCalledWith(
+      id,
+      arm,
+      slots,
+      undefined,
+      undefined,
+    );
   });
 
   test('a mounted fixed Omni component has no quick assignment, even from an old selection', () => {
@@ -336,6 +344,8 @@ describe('the catalog and the loadout agree on each single-location choice', () 
       id,
       MechLocation.RIGHT_ARM,
       [4],
+      undefined,
+      undefined,
     );
   });
 });

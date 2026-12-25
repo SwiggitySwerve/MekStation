@@ -466,17 +466,26 @@ export function resolveWeaponMountFacing(
 
 /**
  * A wing gun covers its own half of the arc, straight ahead and straight
- * behind included (ComputeArc.java:287-321). Vehicles have mounts of their own.
+ * behind included (ComputeArc.java:287-321). A spheroid's side guns, which turn
+ * all the way round, share those two lines: ahead is the right side's, behind
+ * the left's (:392-402). Vehicles have mounts of their own.
  */
 function wingCovers(
-  weapon: Pick<IWeaponMountFacingProfile, 'location' | 'vehicleMountLocation'>,
+  weapon: Pick<
+    IWeaponMountFacingProfile,
+    'location' | 'vehicleMountLocation' | 'mountingArcs'
+  >,
   angle: number,
 ): boolean {
   if (weapon.vehicleMountLocation != null) return true;
   const [, side] =
     /^(left|right)_(?:wing|side)$/i.exec(weapon.location ?? '') ?? [];
-  if (!side || angle === 0 || Math.abs(angle) === 180) return true;
-  return side.toLowerCase() === 'left' ? angle < 0 : angle > 0;
+  if (!side) return true;
+  const left = side.toLowerCase() === 'left';
+  const behind = Math.abs(angle) === 180;
+  if (angle === 0 || behind)
+    return (weapon.mountingArcs?.length ?? 0) <= 1 || left === behind;
+  return left ? angle < 0 : angle > 0;
 }
 
 /**

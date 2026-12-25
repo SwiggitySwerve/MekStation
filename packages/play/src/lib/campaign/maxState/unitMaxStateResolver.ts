@@ -27,14 +27,14 @@ import type { IUnitMaxState } from '@/types/campaign/UnitCombatState';
 import { adaptAssignedConstruction } from '@/engine/adapters/adaptAssignedDesign';
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import {
-  lacksMechCrew,
-  rememberMechCrew,
-  withMechCrewAsSaved,
-} from '@/lib/campaign/personnel/knownMechCrews';
+  lacksSeats,
+  rememberSeats,
+  withSeatsAsSaved,
+} from '@/lib/campaign/personnel/knownSeats';
 import { isVehicleTrade } from '@/lib/campaign/personnel/vehicleCrew';
 import {
   designCrewSize,
-  designMechCrew,
+  designSeats,
   loadCrewCatalog,
 } from '@/lib/campaign/personnel/vehicleCrewSize';
 import { refMatchesRecordedSource } from '@/lib/campaign/readiness/rosterDesignReference';
@@ -137,6 +137,7 @@ export function unitMaxStateFromAdapted(
     | 'crewRole'
     | 'crewSize'
     | 'mechCrew'
+    | 'vesselCrew'
     | 'fieldKitchens'
     | 'mashTheatres'
   > = {},
@@ -174,18 +175,20 @@ export function designFacts(
   | 'crewRole'
   | 'crewSize'
   | 'mechCrew'
+  | 'vesselCrew'
   | 'fieldKitchens'
   | 'mashTheatres'
 > {
   const newPrice = unitNewPrice(design);
   const crewRole = crewTradeOf(design);
   const crewSize = designCrewSize(design);
-  const mechCrew = designMechCrew(design);
+  const { mechCrew, vesselCrew } = designSeats(design);
   return {
     ...(newPrice && { newPrice }),
     ...(crewRole && { crewRole }),
     ...(crewSize && { crewSize }),
     ...(mechCrew !== undefined && { mechCrew }),
+    ...(vesselCrew !== undefined && { vesselCrew }),
     ...facilitiesOf(design, crewRole),
   };
 }
@@ -303,16 +306,22 @@ async function withMissingFacts(
   const unfed = lacksFacilities(limits);
   const whole = priced && limits.crewRole && !uncounted && !unfed && !still;
   // The server cannot read an unlinked custom design, so none is seated here.
-  const seatsUnread = unit.unitSource !== 'custom' && lacksMechCrew(limits);
+  const seatsUnread = unit.unitSource !== 'custom' && lacksSeats(limits);
   const sparesUnread = mech && !sparesOf(limits);
   if (!unitRef || (whole && !seatsUnread && !sparesUnread)) return null;
   try {
     const design = await readUnitDesign({ unitRef, sourceVersion }, readCustom);
     await loadCrewCatalog(design);
-    const { newPrice, crewRole, crewSize, mechCrew, ...facilities } =
-      designFacts(design);
-    const seats = unit.unitSource === 'custom' ? undefined : mechCrew;
-    rememberMechCrew(limits, seats);
+    const {
+      newPrice,
+      crewRole,
+      crewSize,
+      mechCrew,
+      vesselCrew,
+      ...facilities
+    } = designFacts(design);
+    const seats = unit.unitSource === 'custom' ? {} : { mechCrew, vesselCrew };
+    rememberSeats(limits, seats);
     rememberSpares(limits, newPrice?.spares);
     if (whole) return null;
     const { enginePart = saved?.enginePart, upkeep = saved?.upkeep } =
@@ -354,7 +363,7 @@ async function withMissingFacts(
     // Under what is written, so after everything a save does not get is gone.
     const written = withSparesAsSaved(limits, next);
     rememberSpares(written, newPrice?.spares);
-    rememberMechCrew(written, seats);
+    rememberSeats(written, seats);
     return written;
   } catch (error) {
     logger.warn('Could not read the price and trade of a campaign unit', {
@@ -488,10 +497,10 @@ async function nextAssignedLimits(
     const read = await limitsFromAssignedCopy(unit, answer);
     if (!read || !limits) return read;
     const spares = read.newPrice?.spares;
-    const next = withMechCrewAsSaved(limits, withSparesAsSaved(limits, read));
+    const next = withSeatsAsSaved(limits, withSparesAsSaved(limits, read));
     // Under what is written: without the seats, which are gone only now.
     rememberSpares(next, spares);
-    rememberMechCrew(limits, read.mechCrew);
+    rememberSeats(limits, read);
     // Equal values need no write: a write on load moves the campaign head.
     const same =
       limits.unitId === unit.unitId &&
@@ -506,6 +515,7 @@ async function nextAssignedLimits(
       // A size the catalog cannot give now keeps the one already saved.
       (next.crewSize === undefined || next.crewSize === limits.crewSize) &&
       next.mechCrew === limits.mechCrew &&
+      JSON.stringify(next.vesselCrew) === JSON.stringify(limits.vesselCrew) &&
       next.fieldKitchens === limits.fieldKitchens &&
       next.mashTheatres === limits.mashTheatres &&
       // Limits saved with fewer mounted items, or none, take them on this load.

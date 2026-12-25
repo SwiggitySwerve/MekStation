@@ -37,7 +37,10 @@ import {
   deserializeCampaignBody,
   serializeCampaign,
 } from '@/lib/campaign/persistence/serializeCampaign';
-import { rememberMechCrew } from '@/lib/campaign/personnel/knownMechCrews';
+import {
+  rememberSeats,
+  vesselCrewOf,
+} from '@/lib/campaign/personnel/knownSeats';
 import { fightingCrew } from '@/lib/campaign/personnel/vehicleCrew';
 import {
   planBattleOutcome,
@@ -148,6 +151,7 @@ export function attributeSoloDeployment(
       ...(prior?.crewRole && { crewRole: prior.crewRole }),
       ...(prior?.crewSize && { crewSize: prior.crewSize }),
       ...(prior?.mechCrew !== undefined && { mechCrew: prior.mechCrew }),
+      ...(prior?.vesselCrew !== undefined && { vesselCrew: prior.vesselCrew }),
       ...(prior?.fieldKitchens !== undefined && {
         fieldKitchens: prior.fieldKitchens,
       }),
@@ -159,7 +163,10 @@ export function attributeSoloDeployment(
     });
     unitMaxStates[id] = prior ? withSparesAsSaved(prior, next) : next;
     // Not written: the settlement below reads who sat where.
-    rememberMechCrew(unitMaxStates[id], fought.crewType);
+    rememberSeats(unitMaxStates[id], {
+      mechCrew: fought.crewType,
+      vesselCrew: vesselCrewOf(prior),
+    });
   }
   return { roster, unitMaxStates };
 }
@@ -240,12 +247,10 @@ export function planSoloSettlement(
     undefined,
     salvagePrices,
   );
-  const allocation = salvaged.campaign.salvageReports?.[matchId];
-  const allocated = salvaged.campaign.salvageAllocations?.[matchId];
-  if (!salvaged.summary.allocationCreated || !allocation || !allocated)
+  const allocation = salvaged.campaign.salvageAllocations?.[matchId];
+  if (!salvaged.summary.allocationCreated || !allocation)
     throw new Error('Unable to apply battle salvage');
   const labelled = labelSoloSalvage(
-    allocated,
     allocation,
     soloOpponentDesignations(
       battle.session.units,
@@ -257,11 +262,7 @@ export function planSoloSettlement(
     ...salvaged.campaign,
     salvageAllocations: {
       ...salvaged.campaign.salvageAllocations,
-      [matchId]: labelled.allocation,
-    },
-    salvageReports: {
-      ...salvaged.campaign.salvageReports,
-      [matchId]: labelled.report,
+      [matchId]: labelled,
     },
   };
   const queued = processSettlementRepairQueue(
@@ -318,7 +319,7 @@ export function planSoloSettlement(
     result,
     appliedAt: nowIso,
     payment: next.finances.balance - body.finances.balance,
-    salvageValue: allocation.totalValueMercenary,
+    salvageValue: allocation.mercenaryAward.totalValue,
     repairTickets:
       queued?.filter((ticket) => ticket.matchId === matchId).length ?? 0,
     pilotIds: plan.summary.pilotsUpdated.filter(

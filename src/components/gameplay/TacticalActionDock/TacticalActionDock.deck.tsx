@@ -19,9 +19,11 @@ import type {
 import { BattleOutlet, useBattleSurface } from '../compactBattle/BattleSurface';
 import { commandMenuItems, MapMenuOrders } from '../compactBattle/MapMenu';
 import { AmmoDumpShelf } from './AmmoDumpShelf';
+import { ChargeList } from './ChargeList';
 import {
   CLEAR_WEAPON_JAM_COMMAND,
   isAmmoDumpCommand,
+  isChargeCommand,
   SWITCH_EQUIPMENT_COMMAND,
   UNIT_ORDER_COMMAND,
 } from './commands/facingCommands';
@@ -117,20 +119,25 @@ export function CommandDeck({
   ).filter(
     (command) => command.category !== 'gm' && !isPhaseAdvanceCommand(command),
   );
+  const charges = systems.filter(({ command }) => isChargeCommand(command));
+  const systemButton = (entry: (typeof systems)[number]) => (
+    <CommandButton
+      key={entry.command.id}
+      command={entry.command}
+      availability={entry.availability}
+      showReason={refusedSpot.includes(entry)}
+      onActivate={(trigger) => onDispatch(entry.command, trigger)}
+    />
+  );
   return (
     <>
       <MapMenuOrders items={commandMenuItems(unitOrders, onDispatch)} />
       {systems.length + refusedSpot.length + dumps.length > 0 && (
         <BattleOutlet into="systems">
-          {[...systems, ...refusedSpot].map((entry) => (
-            <CommandButton
-              key={entry.command.id}
-              command={entry.command}
-              availability={entry.availability}
-              showReason={refusedSpot.includes(entry)}
-              onActivate={(trigger) => onDispatch(entry.command, trigger)}
-            />
-          ))}
+          <ChargeList>{charges.map(systemButton)}</ChargeList>
+          {[...systems, ...refusedSpot]
+            .filter((entry) => !charges.includes(entry))
+            .map(systemButton)}
           {dumps.length > 0 && (
             <AmmoDumpShelf>
               {dumps.map(({ command, availability }) => (

@@ -74,8 +74,13 @@ const AMMO: Readonly<Record<string, number>> = {
 export const sourceClan = (s: Source): boolean => isClanSourceChassis(s.type);
 const lines = (v: string | string[] = []) =>
   Array.isArray(v) ? v : v.split(/\r?\n/).filter(Boolean);
-/** Each line of the source's equipment blocks, with its block name and the
- * token without rear, bay-start and OmniPod markers. */
+/** A mount without rear, bay-start and OmniPod markers. */
+export const mountToken = (raw: string): string =>
+  raw
+    .replace(/^(?:(?:\(R\)|\(B\))\s*)+/i, '')
+    .replace(/^(?:r-|b-)+/i, '')
+    .replace(/:OMNI$/i, '');
+/** Each line of the source's equipment blocks, with its block name. */
 export const sourceMountLines = (
   s: Source,
 ): { arc: string; raw: string; token: string }[] =>
@@ -85,10 +90,7 @@ export const sourceMountLines = (
       lines(mounts).map((raw) => ({
         arc,
         raw,
-        token: raw
-          .replace(/^(?:(?:\(R\)|\(B\))\s*)+/i, '')
-          .replace(/^(?:r-|b-)+/i, '')
-          .replace(/:OMNI$/i, ''),
+        token: mountToken(raw),
       })),
     );
 export const sourcePoints = (s: Source): number =>

@@ -366,7 +366,8 @@ describe('A9c server host bootstrap unit-type, weapon-location, and environmenta
     );
     const createdUnits = (created?.payload as IGameCreatedPayload).units;
 
-    for (const unit of createdUnits) {
+    // The start hex a small map records is no part of the published schema.
+    for (const { startHex: _, ...unit } of createdUnits) {
       expect(gameUnitSchema.safeParse(unit).success).toBe(true);
     }
 
@@ -712,7 +713,8 @@ describe('A9c server host bootstrap unit-type, weapon-location, and environmenta
     const created = session
       .getSession()
       .events.find((event) => event.type === GameEventType.GameCreated);
-    for (const unit of (created?.payload as IGameCreatedPayload).units) {
+    const { units } = created?.payload as IGameCreatedPayload;
+    for (const { startHex: _, ...unit } of units) {
       expect(unit.unitType).toBeUndefined();
       expect(gameUnitSchema.safeParse(unit).success).toBe(true);
     }

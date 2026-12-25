@@ -32,6 +32,7 @@ import { contractBattleIds } from '@/types/campaign/Mission';
 import { logger } from '@/utils/logger';
 
 import type { OwnedForceMaterializationResult } from './campaignOwnedForceMaterialization';
+import type { MissionArrivals } from './missionArrivals';
 
 import { enemyEquipmentOf, missionBattleTerms } from './battleOpponents';
 import { battleSetup } from './buildEncounterFromScenario';
@@ -52,6 +53,7 @@ import {
   createAssignedForceWithUnits,
   createConfiguredEncounter,
   opponentsFor,
+  withLateEnemies,
 } from './materializeCampaignMissionEncounter.rest';
 
 type CampaignMissionSource = Pick<
@@ -66,6 +68,8 @@ export interface MaterializeCampaignMissionEncounterInput {
   /** The contract battle to fight; omit for an engagement of the player's own. */
   readonly battle?: IContractBattle;
   readonly rosterUnits: readonly IRosterUnitProjection[];
+  /** Units of a solo battle that arrive later; omit to start all on the map. */
+  readonly arrivals?: MissionArrivals;
   /** Current facts supplied by campaign launch adapters; omitted by legacy materialization seams. */
   readonly readinessContext?: Omit<ISelectUnitReadinessInput, 'unit'> & {
     readonly rosterUnits?: readonly IRosterUnitProjection[];
@@ -163,6 +167,7 @@ export async function materializeCampaignMissionEncounter({
   missionId,
   battle,
   rosterUnits,
+  arrivals,
   readinessContext,
   catalog,
   assignedDesigns,
@@ -234,7 +239,7 @@ export async function materializeCampaignMissionEncounter({
     const playerUnits =
       ownedForces?.kind === 'materialized'
         ? ownedPlayerForceUnits(ownedForces.slots)
-        : rosterUnitsToForceUnits(rosterUnits);
+        : rosterUnitsToForceUnits(rosterUnits, arrivals);
     // A battle opens its own encounter, never one that belongs to another.
     const reusable = battle
       ? battle.encounterId
@@ -306,47 +311,51 @@ export async function materializeCampaignMissionEncounter({
       }
     }
 
-    const playerForceId = await createAssignedForceWithUnits({
-      campaignId: campaign.id,
-      name: `${campaign.name} ${mission?.name ?? missionId} Lance`,
-      units: playerUnits,
-      fetchImpl,
-    });
-    const opponentForceId = await createAssignedForceWithUnits({
-      name: `${mission?.name ?? 'Campaign Mission'} OpFor`,
+    const { forceId: playerForceId, arrivals: ownArrivals } =
+      await createAssignedForceWithUnits({
+        campaignId: campaign.id,
+        name: `${campaign.name} ${mission?.name ?? missionId} ${playerUnits.length > 4 ? 'Company' : 'Lance'}`,
+        units: playerUnits,
+        fetchImpl,
+      });
+    const { units: enemies } = await opponentsFor({
       // An encounter-id seed would be natural, but this materializer's
       // REST flow must create forces before the encounter id exists. Campaign
       // plus mission is stable before force creation, and true repeat launches
       // short-circuit through the existing-scenario reuse branch above.
-      ...(await opponentsFor({
-        battle:
-          battle ??
-          missionBattleTerms(missionId, mission, campaign.currentDate),
-        equipment: enemyEquipmentOf(mission),
-        lances: enemyLancesOf(
-          campaign.options,
-          battle && battleSetup(battle).mapConfig.conditions,
-        ),
-        playerForceId,
-        playerUnits: playerUnits.length,
-        // A contract's later engagements meet other units.
-        seed: battle
-          ? campaign.id
-          : [
-              campaign.id,
-              missionId,
-              ...(fought.length ? [fought.length] : []),
-            ].join(':'),
-        air,
-        fetchImpl,
-      })),
+      battle:
+        battle ?? missionBattleTerms(missionId, mission, campaign.currentDate),
+      equipment: enemyEquipmentOf(mission),
+      lances: enemyLancesOf(
+        campaign.options,
+        battle && battleSetup(battle).mapConfig.conditions,
+      ),
+      playerForceId,
+      playerUnits: playerUnits.length,
+      // A contract's later engagements meet other units.
+      seed: battle
+        ? campaign.id
+        : [
+            campaign.id,
+            missionId,
+            ...(fought.length ? [fought.length] : []),
+          ].join(':'),
+      air,
       fetchImpl,
     });
+    const { forceId: opponentForceId, arrivals: enemyArrivals } =
+      await createAssignedForceWithUnits({
+        name: `${mission?.name ?? 'Campaign Mission'} OpFor`,
+        units: withLateEnemies(enemies, playerUnits),
+        fetchImpl,
+      });
     const encounterId = await createConfiguredEncounter({
       campaign,
       mission,
       missionId,
       battle,
+      playerUnits: playerUnits.length,
+      arrivals: { ...ownArrivals, ...enemyArrivals },
       fetchImpl,
     });
 

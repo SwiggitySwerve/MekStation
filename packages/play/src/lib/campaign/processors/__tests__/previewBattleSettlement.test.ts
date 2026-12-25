@@ -23,6 +23,7 @@ import {
   usePilotStore,
 } from '../../__tests__/campaignDayStores.test-helpers';
 import { DayPipelineRegistry } from '../../dayPipeline';
+import { salvageReport } from '../../salvage/storedSalvage';
 import { applyPostBattle } from '../postBattleProcessor';
 import { previewBattleSettlement } from '../previewBattleSettlement';
 import { builtinProcessors } from '../processorRegistration';
@@ -156,7 +157,7 @@ describe('previewBattleSettlement', () => {
 
     expect(preview?.salvageReport?.candidates.length).toBeGreaterThan(0);
     expect(preview?.repairTickets.length).toBeGreaterThan(0);
-    expect(preview?.salvageReport).toEqual(real.salvageReports?.[MATCH]);
+    expect(preview?.salvageReport).toEqual(salvageReport(real, MATCH));
     expect(preview?.repairTickets).toEqual(
       real.repairQueue?.filter((ticket) => ticket.matchId === MATCH),
     );
@@ -179,9 +180,7 @@ describe('previewBattleSettlement', () => {
     } as IPlanBattleOutcomeInput['campaign']);
 
     expect('failure' in day).toBe(false);
-    expect(preview?.salvageReport).toEqual(
-      day.campaign.salvageReports?.[MATCH],
-    );
+    expect(preview?.salvageReport).toEqual(salvageReport(day.campaign, MATCH));
     expect(work(preview?.repairTickets)).toEqual(
       work(day.campaign.repairQueue),
     );
@@ -234,9 +233,7 @@ describe('previewBattleSettlement', () => {
     expect(work(preview?.repairTickets)).toEqual(
       work(day.campaign.repairQueue),
     );
-    expect(preview?.salvageReport).toEqual(
-      day.campaign.salvageReports?.[MATCH],
-    );
+    expect(preview?.salvageReport).toEqual(salvageReport(day.campaign, MATCH));
     // Applied and not yet advanced: the same figures.
     expect(previewBattleSettlement({ ...input, campaign: applied })).toEqual(
       preview,

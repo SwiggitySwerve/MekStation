@@ -35,6 +35,7 @@ import type { ICampaignLoan } from '@/types/campaign/CampaignLoan';
 import type { IContract } from '@/types/campaign/Mission';
 
 import { partOrderRefusal } from '@/lib/campaign/acquisition/orderableParts';
+import { asOrdered } from '@/lib/campaign/acquisition/searchPlaces';
 import {
   addRequest,
   removeRequest,
@@ -42,7 +43,7 @@ import {
   normalizeShoppingList,
 } from '@/lib/campaign/acquisition/shoppingList';
 import { acceptContract as acceptContractEngine } from '@/lib/campaign/contractMarket';
-import { newContractRules } from '@/lib/campaign/contracts/contractCompletion';
+import { signedContract } from '@/lib/campaign/contracts/contractArrival';
 import { companyPartPrice } from '@/lib/campaign/contracts/employerSupport';
 import { standingsAfterAccept } from '@/lib/campaign/factionStanding/contractStanding';
 import { recruitRosterEntry } from '@/lib/campaign/markets/hiredRecruit';
@@ -197,15 +198,18 @@ export function addAcquisitionRequest(
       result = { applied: false, reason: refusal };
       return null;
     }
-    const request = createAcquisitionRequest({
-      partId,
-      partName,
-      quantity: params.quantity,
-      availability: params.availability,
-      isConsumable: params.isConsumable,
-      ...(price > 0 ? { price } : {}),
-      ...forUnitOf(campaign, partId),
-    });
+    const request = asOrdered(
+      campaign,
+      createAcquisitionRequest({
+        partId,
+        partName,
+        quantity: params.quantity,
+        availability: params.availability,
+        isConsumable: params.isConsumable,
+        ...(price > 0 ? { price } : {}),
+        ...forUnitOf(campaign, partId),
+      }),
+    );
     result = { applied: true, requestId: request.id };
     return {
       finances: payForOrder(campaign, {
@@ -477,10 +481,10 @@ export function acceptContractOffer(contractId: string): ICommandActionResult {
     // Route through the existing mission-contracts acceptance logic
     // (design D5) — it returns a campaign with the contract added to
     // `missions`. We only need the updated `missions` map.
-    const accepted: ICampaign = acceptContractEngine(campaign, {
-      ...offer,
-      ...newContractRules(offer, campaign.options),
-    });
+    const accepted: ICampaign = acceptContractEngine(
+      campaign,
+      signedContract(campaign, offer),
+    );
 
     // Drop the accepted offer from the market pool.
     const nextOffers: readonly IContract[] = offers.filter(
