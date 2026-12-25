@@ -63,7 +63,7 @@ export interface IAIAttackSight {
 }
 
 /** A prone unit plans with the weapons it may fire. */
-function withVolleyFire(
+export function withVolleyFire(
   attacker: IAIUnitState,
   unit: IUnitGameState | undefined,
   optionalRules: readonly string[] | undefined,

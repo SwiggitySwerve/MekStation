@@ -173,12 +173,13 @@ export function runMovementUnitTurn(
     ) ?? capabilityContext.capability;
   if (
     unit.prone &&
-    (!canAttemptRunnerStandUp({
-      unit,
-      capability: validationCapability,
-      validationHeat: capabilityContext.validationHeat,
-      optionalRules,
-    }) ||
+    (planned?.payload.staysDown ||
+      !canAttemptRunnerStandUp({
+        unit,
+        capability: validationCapability,
+        validationHeat: capabilityContext.validationHeat,
+        optionalRules,
+      }) ||
       (unit.movingOnAfterFall &&
         !mayStandAfterFall(unit, validationCapability)))
   ) {

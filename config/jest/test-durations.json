@@ -1315,6 +1315,7 @@
   "packages/engine/src/engine/__tests__/catalogUnits.scenario.test.ts": 18000,
   "packages/engine/src/engine/__tests__/combatAmmunitionSeeds.test.ts": 940,
   "packages/engine/src/engine/__tests__/computerBreaksTerrain.test.ts": 600,
+  "packages/engine/src/engine/__tests__/computerStaysDown.scenario.test.ts": 9000,
   "packages/engine/src/engine/__tests__/customCombatRecovery.recordedSnapshot.test.ts": 700,
   "packages/engine/src/engine/__tests__/customUnitCriticalManifest.l006.test.ts": 640,
   "packages/engine/src/engine/__tests__/damageableCover.integration.test.ts": 940,
