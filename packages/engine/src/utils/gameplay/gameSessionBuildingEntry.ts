@@ -141,11 +141,13 @@ export function breakThroughWall(walked: typeof walkedTo) {
     if (!current.currentState.units[unitId]?.destroyed) {
       return { session: current };
     }
+    const { counted, ...soFar } = walked(move, step);
     const ended = {
       unitId,
       cause: 'destroyed' as const,
       at: hex,
-      ...walked(move, step),
+      ...soFar,
+      ...counted,
     };
     return {
       session: appendEvent(

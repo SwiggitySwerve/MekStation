@@ -17,8 +17,8 @@ export function leavesMpToUse(
 }
 
 /**
- * Puts the unit where the move really ended, counts the hexes entered, and
- * moves the units that gave way.
+ * Puts the unit where the move really ended, counts the hexes entered and the
+ * kind of move reached, and moves the units that gave way.
  */
 export function applyMovementInterrupted(
   state: IGameState,
@@ -43,6 +43,16 @@ export function applyMovementInterrupted(
         facing: payload.facing,
         secondaryFacing: turretFacingAfterChassisTurn(unit, payload.facing),
         hexesMovedThisTurn: payload.hexesMoved,
+        ...(payload.movementType !== undefined
+          ? {
+              movementThisTurn: payload.movementType,
+              sprintedThisTurn: payload.movementType === MovementType.Sprint,
+            }
+          : {}),
+        // The runner adds movement heat in the Heat phase (actionLocking.ts).
+        ...(payload.heatChange !== undefined && !state.directResolution
+          ? { heat: unit.heat + payload.heatChange }
+          : {}),
         ...(payload.cause === 'skid' ? { skiddedThisTurn: true } : {}),
         // A screen told of the order after the fall would otherwise stand it up.
         ...(payload.cause === 'fall' ? { prone: true } : {}),

@@ -154,6 +154,8 @@ export const MOVEMENT_RULES = {
     facing: 'contact',
     hexesMoved: 'contact',
     mpSpent: 'exact',
+    movementType: 'contact',
+    heatChange: 'exact',
     path: 'contact',
     displaced: displacements,
     fallOnUnit: one(FALL_ON_UNIT),

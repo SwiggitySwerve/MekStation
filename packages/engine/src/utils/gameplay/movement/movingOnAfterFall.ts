@@ -81,17 +81,25 @@ export function carefulStandRefusal(mpSpent: number): string | null {
   return mpSpent > 1 ? 'Too much MP used for a careful stand' : null;
 }
 
-/** The unit's run MP now, after its damaged legs or motive system and heat. */
-function runMPNow(
+/** The unit's MP now, after its damaged legs or motive system and heat. */
+export function maxMPNow(
   unit: IUnitGameState,
   capability: IMovementCapability,
-): { readonly runMP: number; readonly legs: IMovementCapability } {
+): {
+  readonly walkMP: number;
+  readonly runMP: number;
+  readonly legs: IMovementCapability;
+} {
   const runtime =
     resolveRuntimeMovementCapability(unit, capability) ?? capability;
   const legs =
     resolveMovementCapabilityWithUnitLegProfile(unit, runtime) ?? runtime;
   const penalty = getHeatMovementPenalty(unit.heat);
-  return { runMP: getMaxMP(legs, MovementType.Run, penalty), legs };
+  return {
+    walkMP: getMaxMP(legs, MovementType.Walk, penalty),
+    runMP: getMaxMP(legs, MovementType.Run, penalty),
+    legs,
+  };
 }
 
 /** Whether the MP left after what the turn used pays for standing up. */
@@ -100,7 +108,7 @@ export function mayStandAfterFall(
   capability: IMovementCapability,
   standUpMode?: StandUpMode,
 ): boolean {
-  const { runMP, legs } = runMPNow(unit, capability);
+  const { runMP, legs } = maxMPNow(unit, capability);
   return runMP - mpSpentBeforeFall(unit) >= getStandingCost(legs, standUpMode);
 }
 
@@ -134,7 +142,7 @@ export function mayMoveOnAfterFall(
     return false;
   }
   const spent = mpSpentBeforeFall(unit);
-  if (runMPNow(unit, capability).runMP <= spent) return false;
+  if (maxMPNow(unit, capability).runMP <= spent) return false;
   return !(
     unit.prone &&
     spent > 0 &&

@@ -1,0 +1,86 @@
+/**
+ * What a move cut short counts as. MegaMek 48fcb2f64 keeps the kind of the last
+ * step taken, not of the order (MovePathHandler.java:3115-3117, 1235): a walk
+ * while the MP used is within the walk MP, then a run, then a sprint
+ * (MoveStep.java:2460-2540). Heat (HeatResolver.java:88-107), the unit's own
+ * fire and fire at it all read that kind.
+ */
+import {
+  MovementType,
+  type IMovementDeclaredPayload,
+  type IMovementInterruptedPayload,
+} from '@/types/gameplay';
+
+import type { IMovePricing } from './walkedMp';
+
+import { calculateMovementHeat } from './modifiers';
+import { maxMPNow } from './movingOnAfterFall';
+
+type Declared = Pick<IMovementDeclaredPayload, 'movementType' | 'mpUsed'>;
+type Counted = Pick<IMovementInterruptedPayload, 'movementType' | 'heatChange'>;
+
+/**
+ * The kind reached with `mpSpent`. A move that was not cut short keeps its
+ * order's, and so do a jump and an evading run.
+ */
+function kindReached(
+  { movementType, mpUsed }: Declared,
+  mpSpent: number,
+  { unit, capability }: IMovePricing,
+): MovementType {
+  const sprints = movementType === MovementType.Sprint;
+  if (!capability || mpSpent >= mpUsed) return movementType;
+  if (!sprints && movementType !== MovementType.Run) return movementType;
+  const { walkMP, runMP } = maxMPNow(unit, capability);
+  if (mpSpent <= walkMP) return MovementType.Walk;
+  return sprints && mpSpent <= runMP ? MovementType.Run : movementType;
+}
+
+/** What the log records when a unit counts as moving `to`, not `from`. */
+function countedAs(
+  from: MovementType,
+  to: MovementType,
+  hexesMoved: number,
+  { capability }: IMovePricing,
+): Counted {
+  if (from === to) return {};
+  const heatChange =
+    calculateMovementHeat(to, hexesMoved, capability) -
+    calculateMovementHeat(from, hexesMoved, capability);
+  return { movementType: to, ...(heatChange !== 0 ? { heatChange } : {}) };
+}
+
+/** What a move counts as when it stops with `mpSpent` used. */
+export function countedWhenStopped(
+  declared: Declared,
+  stopped: { readonly mpSpent: number; readonly hexesMoved: number },
+  pricing: IMovePricing,
+): Counted {
+  return countedAs(
+    declared.movementType,
+    kindReached(declared, stopped.mpSpent, pricing),
+    stopped.hexesMoved,
+    pricing,
+  );
+}
+
+/**
+ * What it counts as when it skids. A skid is a kind of its own with the heat of
+ * a run (MovePathHandler.java:3671, HeatResolver.java:96-98); `skiddedThisTurn`
+ * holds its to-hit numbers. `fallen` is what the fall before the slide counted.
+ */
+export function countedWhenSkidding(
+  declared: Declared,
+  hexesMoved: number,
+  pricing: IMovePricing,
+  fallen: Counted = {},
+): Counted {
+  // An evading run keeps its extra heat (Mek.java:1791-1795).
+  if (declared.movementType === MovementType.Evade) return {};
+  return countedAs(
+    fallen.movementType ?? declared.movementType,
+    MovementType.Run,
+    hexesMoved,
+    pricing,
+  );
+}

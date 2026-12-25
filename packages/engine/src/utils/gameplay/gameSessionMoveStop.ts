@@ -13,6 +13,7 @@ import { fallOnUnitEvents } from './fallOnUnit';
 import { createMovementInterruptedEvent } from './gameEvents/movementInterrupted';
 import { appendEvent } from './gameSessionEvents';
 import { coordToKey } from './hexMath';
+import { countedWhenStopped } from './movement/kindReached';
 import { hexesMovedSinceGearChange } from './movement/mixedMove';
 import { mpSpentBy } from './movement/walkedMp';
 import {
@@ -23,8 +24,8 @@ import {
 } from './movementLanding';
 
 /**
- * The hexes entered, those that count as moved, the MP spent and the facing
- * held when the unit reaches `step`.
+ * The hexes entered, those that count as moved, the MP spent, the facing held
+ * and the kind of move it counts as when the unit stops at `step`.
  */
 export function walkedTo(
   move: IMidMove,
@@ -34,6 +35,7 @@ export function walkedTo(
   readonly hexesMoved: number;
   readonly mpSpent: number;
   readonly facing: Facing;
+  readonly counted: ReturnType<typeof countedWhenStopped>;
 } {
   const path: IHexCoordinate[] = [move.declared.from];
   let facing = move.fromFacing;
@@ -60,7 +62,12 @@ export function walkedTo(
     move.grid,
     move.pricing,
   );
-  return { path, hexesMoved, mpSpent, facing };
+  const counted = countedWhenStopped(
+    move.declared,
+    { mpSpent, hexesMoved },
+    move.pricing,
+  );
+  return { path, hexesMoved, mpSpent, facing, counted };
 }
 
 /** The failure half of a roll made on the way, for `resolvePSRNow`. */
@@ -91,7 +98,10 @@ export function stopWhereMet(
   let landing: ILandingPlan | undefined;
   return {
     beforeFailure: (failed) => {
-      const { path, hexesMoved, mpSpent, facing } = walkedTo(move, step);
+      const { path, hexesMoved, mpSpent, facing, counted } = walkedTo(
+        move,
+        step,
+      );
       landing = planLanding(failed, {
         unitId,
         from: stop.from,
@@ -108,6 +118,7 @@ export function stopWhereMet(
         facing,
         hexesMoved,
         mpSpent,
+        ...counted,
         path,
         ...(displaced.length > 0 ? { displaced } : {}),
         ...(fallOnUnit ? { fallOnUnit } : {}),

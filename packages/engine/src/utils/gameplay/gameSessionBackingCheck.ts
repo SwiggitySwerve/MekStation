@@ -61,6 +61,7 @@ export function stayingBack(
       facing: soFar.facing,
       hexesMoved: soFar.hexesMoved,
       mpSpent: soFar.mpSpent,
+      ...soFar.counted,
       path: soFar.path,
       ...(displaced.length > 0 ? { displaced } : {}),
     };
