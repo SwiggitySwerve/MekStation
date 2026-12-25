@@ -2,6 +2,7 @@ import Link from 'next/link';
 import React from 'react';
 
 import type { BreadcrumbItem } from '@/components/ui';
+import type { IReinforcementChances } from '@/lib/campaign/encounter/missionArrivals';
 import type { IMissionReadinessProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
 import type { ArrivalOf } from '@/lib/campaign/readiness/useMissionArrivals';
 import type { ICampaign } from '@/types/campaign/Campaign';
@@ -27,7 +28,7 @@ import { titleWords } from '@/utils/formatting/titleWords';
 import { generateUUID } from '@/utils/uuid';
 
 import { MissionReadinessPanel } from '../../../components/campaign/missionLaunchReadinessPanel';
-import { ArrivalNotes, arrivalSummary } from './ArrivalNotes';
+import { ArrivalNotes, arrivalSummary, chanceWords } from './ArrivalNotes';
 import { battleFacts } from './missionContractDisplay';
 import { groundWords, MissionGroundControl } from './MissionGroundControl';
 import { MissionHiddenControl } from './MissionHiddenControl';
@@ -51,6 +52,10 @@ interface ISinglePlayerMissionLaunchSurfaceProps {
   readonly nobodyCanFight: boolean;
   /** Absent when everybody starts on the map. */
   readonly arrivalOf?: ArrivalOf;
+  /** The reinforcement roll, while a force that was chosen has one open. */
+  readonly chances?: IReinforcementChances;
+  /** The reinforcement rolls the player has yet to read. */
+  readonly rollResults?: React.ReactNode;
 }
 
 interface ICoopMissionLaunchSurfaceProps {
@@ -143,6 +148,8 @@ export function SinglePlayerMissionLaunchSurface({
   readinessProjection,
   nobodyCanFight,
   arrivalOf,
+  chances,
+  rollResults,
 }: ISinglePlayerMissionLaunchSurfaceProps): React.ReactElement {
   return (
     <PageLayout
@@ -160,6 +167,7 @@ export function SinglePlayerMissionLaunchSurface({
         <div className="space-y-4 lg:col-span-2">
           <MissionRefitReturnStatus customizerResult={customizerResult} />
           {nobodyCanFight && <NobodyCanFight campaign={loadedCampaign} />}
+          {rollResults}
 
           <MissionReadinessPanel
             arrivalOf={arrivalOf}
@@ -201,6 +209,9 @@ export function SinglePlayerMissionLaunchSurface({
                         value: arrivalSummary(readinessProjection, arrivalOf),
                       },
                     ]
+                  : []),
+                ...(chances
+                  ? [{ label: 'Reinforcements', value: chanceWords(chances) }]
                   : []),
                 ...(battle ? battleFacts(battle, loadedCampaign.forces) : []),
               ]}

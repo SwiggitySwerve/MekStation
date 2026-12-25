@@ -41,6 +41,14 @@ it is and no build that does not know it acts on it.
   units again as the player, and at least two more (`largestEnemy`, our own
   rule; MekHQ adds lances until the strength is met). A co-op mission with more
   than nine player units gets a larger map (`missionMapRadius`).
+- **Reinforcements** (`../encounter/missionArrivals.ts`): a force from outside
+  the battle's company rolls once, when the player launches. Until then the page
+  shows only the chances. The result is saved on the battle
+  (`IContractBattle.reinforcements`) before anything else happens, and the
+  dice belong to the battle and the force, so leaving, reloading or launching
+  again never rolls anew. Units that were sent stay with the battle, and a force
+  turned back cannot be sent to it again. A battle launched before results were
+  saved keeps the arrivals it had; nothing is written into it.
 - **An engagement of the player's own** can still be launched while no battle is
   open, and counts like any other.
 - **Enemy morale** is checked on the 1st of the month

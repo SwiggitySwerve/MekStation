@@ -90,6 +90,16 @@ export function offerBattle(
     : { ...contract, battles: [...battles, battle] };
 }
 
+/** Keeps the reinforcement rolls a launch made for a battle. */
+export function keepReinforcements<T extends IMission>(
+  mission: T,
+  { id, reinforcements }: IContractBattle,
+): T {
+  return reinforcements
+    ? updateBattle(mission, id, { reinforcements })
+    : mission;
+}
+
 /** Unchanged when the battle is not open. */
 export function refuseBattle<T extends IMission>(
   mission: T,

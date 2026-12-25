@@ -29,7 +29,7 @@ import { useForceStore } from '@/stores/useForceStore';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { usePilotStore } from '@/stores/usePilotStore';
 
-import { prepareSoloMissionEncounter } from './missionLaunchPage.launch';
+import { prepareSoloMissionEncounter } from './missionLaunchPage.solo';
 import { settlementRefusal } from './rosterUnitSelection';
 
 /**

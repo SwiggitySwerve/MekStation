@@ -23,8 +23,11 @@ import { AtBMoraleLevel } from '@/types/campaign/scenario/scenarioTypes';
 import {
   type IReinforcementTerms,
   missionArrivals,
+  reinforcementChances,
   reinforcementTarget,
   reinforcementTerms,
+  rollsOpen,
+  withReinforcementRolls,
 } from '../missionArrivals';
 
 const AT = '3025-01-01T00:00:00.000Z';
@@ -119,7 +122,20 @@ const termsOf = (
   });
 
 const punctual = (terms: IReinforcementTerms | undefined) =>
-  terms && { ...terms, delayOf: () => 1 as const };
+  terms && { ...terms, resultOf: () => ({ result: 'onTime' as const }) };
+
+/** The battle after a launch that sends `sent`. */
+const launched = (
+  campaign: ICampaign,
+  sent: readonly string[],
+  battle: IContractBattle = BATTLE,
+) => withReinforcementRolls(battle, termsOf(campaign, [], battle), sent);
+
+/** Rolls of 1200 battles, each its own. */
+const manyRolls = (campaign: ICampaign) =>
+  Array.from({ length: 1200 }, (_, index) =>
+    termsOf(campaign, [], { ...BATTLE, id: `scn-${index}` })!.roll('fire'),
+  );
 
 const SPEEDS = new Map([
   ['recon-1', 8],
@@ -186,33 +202,125 @@ it('starts the first to arrive when nobody of the company is sent', () => {
   );
 });
 
-it('holds up a force that fails its roll, the same at every look', () => {
-  const alwaysLate = company(undefined, {
-    // 7 + 3 for morale + 4 for skill: two dice cannot reach 14.
-    moraleLevel: AtBMoraleLevel.OVERWHELMING,
-    enemySkill: 6,
-  });
-  const late = missionArrivals(
-    termsOf(alwaysLate),
-    ['alpha-1', 'fire-1'],
-    SPEEDS,
-  );
-  expect(late.get('fire-1')!.delayed).toBe(true);
-  expect([16, 25]).toContain(late.get('fire-1')!.turn);
-  expect(
-    missionArrivals(termsOf(alwaysLate), ['alpha-1', 'fire-1'], SPEEDS),
-  ).toEqual(late);
+// 7 + 3 for morale + 4 for skill: two dice cannot reach 14.
+const HOPELESS = { moraleLevel: AtBMoraleLevel.OVERWHELMING, enemySkill: 6 };
+// 7 - 3 - 2 - 1: two dice cannot miss 1, but a 2 still fails.
+const CERTAIN = {
+  moraleLevel: AtBMoraleLevel.ROUTED,
+  enemySkill: 0,
+  commandRights: 'Liaison' as const,
+};
+
+it('holds up a force that rolled late, by the delay it rolled', () => {
+  const campaign = company();
+  const late = (delay: 2 | 3) => {
+    const reinforcements = {
+      fire: { result: 'late' as const, delay, unitIds: ['fire-1'] },
+    };
+    const terms = termsOf(campaign, [], { ...BATTLE, reinforcements });
+    return missionArrivals(terms, ['alpha-1', 'fire-1'], SPEEDS);
+  };
+  expect(late(2)).toEqual(new Map([['fire-1', { turn: 16, delayed: true }]]));
+  expect(late(3)).toEqual(new Map([['fire-1', { turn: 25, delayed: true }]]));
 });
 
-it('delays about as often as two dice miss 7', () => {
-  const campaign = company();
-  const delays = Array.from({ length: 1200 }, (_, index) =>
-    termsOf(campaign, [], { ...BATTLE, id: `scn-${index}` })!.delayOf('fire'),
+it('leaves out a force that was turned back', () => {
+  const terms = {
+    ...termsOf(company())!,
+    resultOf: (force: string) => ({
+      result: force === 'fire' ? ('turnedBack' as const) : ('onTime' as const),
+    }),
+  };
+  expect(
+    missionArrivals(terms, ['alpha-1', 'recon-1', 'fire-1'], SPEEDS),
+  ).toEqual(new Map([['recon-1', { turn: 3, delayed: false }]]));
+});
+
+it('rolls as often each way as the chances say', () => {
+  const rolls = manyRolls(company());
+  const share = (result: string) =>
+    (100 * rolls.filter((roll) => roll.result === result).length) /
+    rolls.length;
+  const chances = reinforcementChances(7);
+  expect(chances).toEqual({ onTime: 58, late: 39, turnedBack: 3 });
+  expect(termsOf(company())!.chances).toEqual(chances);
+  expect(Math.abs(share('onTime') - chances.onTime)).toBeLessThan(5);
+  expect(Math.abs(share('late') - chances.late)).toBeLessThan(5);
+  expect(Math.abs(share('turnedBack') - chances.turnedBack)).toBeLessThan(2);
+  expect(new Set(rolls.map(({ delay }) => delay))).toEqual(
+    new Set([undefined, 2, 3]),
   );
-  const share = delays.filter((delay) => delay > 1).length / delays.length;
-  expect(share).toBeGreaterThan(0.37);
-  expect(share).toBeLessThan(0.47);
-  expect(new Set(delays)).toEqual(new Set([1, 2, 3]));
+});
+
+it('turns a force back on a 2 however low the target is', () => {
+  expect(reinforcementTarget(CERTAIN)).toBeLessThan(2);
+  expect(reinforcementChances(1)).toEqual({
+    onTime: 97,
+    late: 0,
+    turnedBack: 3,
+  });
+  const results = new Set(
+    manyRolls(company(undefined, CERTAIN)).map(({ result }) => result),
+  );
+  expect(results).toEqual(new Set(['onTime', 'turnedBack']));
+});
+
+describe('a launch', () => {
+  it('rolls once for each force from elsewhere and keeps its units', () => {
+    const campaign = company();
+    const sent = ['alpha-1', 'recon-1', 'recon-2', 'fire-1'];
+    expect(rollsOpen(termsOf(campaign)!, sent)).toBe(true);
+    const battle = launched(campaign, sent);
+    expect(battle.reinforcements).toEqual({
+      recon: {
+        ...termsOf(campaign)!.roll('recon'),
+        unitIds: ['recon-1', 'recon-2'],
+      },
+      fire: { ...termsOf(campaign)!.roll('fire'), unitIds: ['fire-1'] },
+    });
+    expect(rollsOpen(termsOf(campaign, [], battle)!, sent)).toBe(false);
+  });
+
+  it('keeps the result when the contract changed since', () => {
+    const before = launched(company(undefined, HOPELESS), ['fire-1']);
+    expect(before.reinforcements!.fire.result).not.toBe('onTime');
+    const now = company(undefined, CERTAIN);
+    expect(launched(now, ['fire-1', 'fire-2'], before).reinforcements).toEqual({
+      fire: {
+        ...before.reinforcements!.fire,
+        unitIds: ['fire-1', 'fire-2'],
+      },
+    });
+  });
+
+  it('leaves a sent unit with its result when it changes forces', () => {
+    const reinforcements = {
+      fire: { result: 'turnedBack' as const, unitIds: ['alpha-1'] },
+    };
+    // Alpha-1 was in Fire when it was sent, and is in the battle's lance now.
+    const terms = termsOf(company(), [], { ...BATTLE, reinforcements })!;
+    expect(terms.present.has('alpha-1')).toBe(false);
+    expect(terms.resultOf(terms.groupOf('alpha-1'))?.result).toBe('turnedBack');
+  });
+
+  it('records that nobody came from elsewhere', () => {
+    expect(launched(company(), ['alpha-1']).reinforcements).toEqual({});
+  });
+});
+
+it('keeps the arrivals of a battle launched before results were kept', () => {
+  const campaign = company();
+  const rollOf = (more: Partial<IContractBattle>) =>
+    termsOf(campaign, [], { ...BATTLE, ...more })!;
+  // A battle whose dice show a 2, which only delayed then.
+  const id = Array.from({ length: 1200 }, (_, index) => `scn-${index}`).find(
+    (one) => rollOf({ id: one }).roll('fire').result === 'turnedBack',
+  )!;
+  const old = { ...BATTLE, id, encounterId: 'encounter-1' };
+  const terms = termsOf(campaign, [], old)!;
+  expect(terms.resultOf('fire')).toMatchObject({ result: 'late' });
+  expect(rollsOpen(terms, ['fire-1'])).toBe(false);
+  expect(launched(campaign, ['fire-1'], old)).toBe(old);
 });
 
 it('counts morale, the enemy’s skill and a liaison in the roll', () => {

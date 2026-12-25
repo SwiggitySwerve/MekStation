@@ -13,10 +13,14 @@ import {
 interface IShownArrival extends ILateArrival {
   /** The battle's last turn, for a unit that comes after it. */
   readonly battleEnds?: number;
+  /** Its force has not rolled yet: this is the turn when it is on time. */
+  readonly open?: boolean;
 }
 
 /** When a unit would arrive beside the units now chosen. */
-export type ArrivalOf = (unitId: string) => IShownArrival | 'start' | 'later';
+export type ArrivalOf = (
+  unitId: string,
+) => IShownArrival | 'start' | 'later' | 'turnedBack';
 
 /**
  * The arrival of each roster unit, or undefined when everybody starts on the
@@ -68,13 +72,19 @@ export function useMissionArrivals(
     const speeds = read?.key === key ? read.speeds : undefined;
     return (unitId) => {
       if (terms.present.has(unitId)) return 'start';
+      const rolled = terms.resultOf(terms.groupOf(unitId));
+      if (rolled?.result === 'turnedBack') return 'turnedBack';
       if (!speeds) return 'later';
       const sent = selected.includes(unitId) ? selected : [...selected, unitId];
       const arrival = missionArrivals(terms, sent, speeds).get(unitId);
-      if (!arrival) return 'start';
-      return lastTurn !== undefined && arrival.turn > lastTurn
-        ? { ...arrival, battleEnds: lastTurn }
-        : arrival;
+      if (!arrival)
+        return rolled ? 'start' : { turn: 1, delayed: false, open: true };
+      return {
+        ...arrival,
+        ...(!rolled && { open: true }),
+        ...(lastTurn !== undefined &&
+          arrival.turn > lastTurn && { battleEnds: lastTurn }),
+      };
     };
   }, [terms, key, read, selected, lastTurn]);
 }

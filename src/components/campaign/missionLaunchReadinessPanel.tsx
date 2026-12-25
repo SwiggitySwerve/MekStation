@@ -59,7 +59,19 @@ function launchReadinessLabel(projection: IMissionReadinessProjection): string {
 export function arrivalWords(arrival: ReturnType<ArrivalOf>): string {
   if (arrival === 'start') return 'on the Map';
   if (arrival === 'later') return 'Later';
-  return `on Turn ${arrival.turn}${arrival.delayed ? ' (Delayed)' : ''}`;
+  if (arrival === 'turnedBack') return 'Turned Back';
+  const when = arrival.turn > 1 ? `on Turn ${arrival.turn}` : 'on the Map';
+  if (arrival.open) return `${when} if on Time`;
+  return arrival.delayed ? `${when} (Late)` : when;
+}
+
+/** The same after a verb, for one unit. */
+function arrivalFact(arrival: ReturnType<ArrivalOf>): string {
+  const words = arrivalWords(arrival);
+  if (arrival === 'turnedBack') return words;
+  const starts =
+    arrival === 'start' || (typeof arrival === 'object' && arrival.turn === 1);
+  return `${starts ? 'Starts' : 'Arrives'} ${words}`;
 }
 
 /** Whether a unit comes after the battle's last turn. */
@@ -176,7 +188,10 @@ export function MissionReadinessPanel({
             >
               <Checkbox
                 checked={unitProjection.selected}
-                disabled={unitProjection.status === 'blocked'}
+                disabled={
+                  unitProjection.status === 'blocked' ||
+                  unitProjection.committed
+                }
                 onChange={() => onToggleUnit(unit.unitId)}
                 aria-label={`Deploy ${unit.unitName}`}
                 label={
@@ -215,10 +230,8 @@ export function MissionReadinessPanel({
                           word="Arrival"
                           data-testid={`mission-arrival-${unit.unitId}`}
                         >
-                          {arrivalOf(unit.unitId) === 'start'
-                            ? 'Starts'
-                            : 'Arrives'}{' '}
-                          {arrivalWords(arrivalOf(unit.unitId))}
+                          {arrivalFact(arrivalOf(unit.unitId))}
+                          {unitProjection.committed && ', Already Sent'}
                         </CampaignFact>
                       )}
                     </span>

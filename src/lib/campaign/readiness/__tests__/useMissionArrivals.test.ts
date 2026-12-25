@@ -18,7 +18,14 @@ const TERMS: IReinforcementTerms = {
   present: new Set(['own']),
   sooner: 0,
   groupOf: () => 'recon',
-  delayOf: () => 1,
+  chances: { onTime: 58, late: 39, turnedBack: 3 },
+  resultOf: () => ({ result: 'onTime' }),
+  roll: () => ({ result: 'onTime' }),
+};
+const NOT_ROLLED = { ...TERMS, resultOf: () => undefined };
+const BACK: IReinforcementTerms = {
+  ...TERMS,
+  resultOf: () => ({ result: 'turnedBack' }),
 };
 
 const realFetch = globalThis.fetch;
@@ -46,6 +53,28 @@ it('gives a unit’s turn beside the units chosen, chosen or not', async () => {
   // With nobody of the battle's force, the first to arrive start on the map.
   rerender({ selected: ['fast'] });
   expect(result.current?.('fast')).toBe('start');
+});
+
+it('marks a turn that counts only if the force is on time', async () => {
+  const { result, rerender } = renderHook(
+    ({ selected }) => useMissionArrivals(NOT_ROLLED, UNITS, selected),
+    { initialProps: { selected: ['own', 'fast'] } },
+  );
+  await waitFor(() =>
+    expect(result.current?.('fast')).toEqual({
+      turn: 3,
+      delayed: false,
+      open: true,
+    }),
+  );
+  rerender({ selected: ['fast'] });
+  expect(result.current?.('fast')).toMatchObject({ turn: 1, open: true });
+});
+
+it('knows a unit was turned back before any design is read', () => {
+  const { result } = renderHook(() => useMissionArrivals(BACK, UNITS, ['own']));
+  expect(result.current?.('own')).toBe('start');
+  expect(result.current?.('fast')).toBe('turnedBack');
 });
 
 it('says when a unit comes after the battle’s last turn', async () => {

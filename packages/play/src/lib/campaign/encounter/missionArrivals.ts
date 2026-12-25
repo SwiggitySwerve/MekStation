@@ -2,14 +2,18 @@
  * Which units sent to a contract battle come as reinforcements, and on what
  * turn (MekHQ e7adc2c). The battle belongs to one lance; its whole company
  * starts on the map (MekHQ's own rule is the lance alone), and units from
- * anywhere else arrive with their force. A force that fails its reinforcement
- * roll (`StratConRulesManager.java:2491-2640`) is held up: it takes two or
- * three times as long. MekHQ can also have it intercepted or turned back,
- * which does not happen here. The roll belongs to the battle and the force, so
- * the launch page shows what will happen.
+ * anywhere else arrive with their force. Each such force rolls once, at the
+ * launch (`StratConRulesManager.java:2491-2650`): a 2 turns it back whatever
+ * the target is, any other failure makes it take two or three times as long.
+ * MekHQ can also have it intercepted, which counts as late here. The result is
+ * kept on the battle, and the dice belong to the battle and the force, so
+ * another launch never rolls anew.
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
-import type { IContractBattle } from '@/types/campaign/ContractBattle';
+import type {
+  IContractBattle,
+  IReinforcementResult,
+} from '@/types/campaign/ContractBattle';
 import type { IForce } from '@/types/campaign/Force';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
@@ -39,7 +43,7 @@ const REGULAR = 2;
 
 export interface ILateArrival {
   readonly turn: number;
-  /** Its force failed the reinforcement roll. */
+  /** Its force rolled "late". */
   readonly delayed: boolean;
 }
 
@@ -55,8 +59,32 @@ export interface IReinforcementTerms {
   readonly sooner: number;
   /** The force a unit comes with; a unit in none comes alone. */
   readonly groupOf: (unitId: string) => string;
-  /** How many times as long that force takes. */
-  readonly delayOf: (group: string) => 1 | 2 | 3;
+  /** How the roll can end, in percent. */
+  readonly chances: IReinforcementChances;
+  /** The force's result, or undefined while it has not rolled. */
+  readonly resultOf: (group: string) => ReinforcementRoll | undefined;
+  readonly roll: (group: string) => ReinforcementRoll;
+}
+
+export type ReinforcementRoll = Omit<IReinforcementResult, 'unitIds'>;
+
+export interface IReinforcementChances {
+  readonly onTime: number;
+  readonly late: number;
+  readonly turnedBack: number;
+}
+
+/** The chances of two dice against `target`, in whole percent. */
+export function reinforcementChances(target: number): IReinforcementChances {
+  const totals = [1, 2, 3, 4, 5, 6].flatMap((a) =>
+    [1, 2, 3, 4, 5, 6].map((b) => a + b),
+  );
+  const percent = (count: number) => Math.round((100 * count) / totals.length);
+  const onTime = percent(
+    totals.filter((total) => total > 2 && total >= target).length,
+  );
+  const turnedBack = percent(1);
+  return { onTime, late: 100 - onTime - turnedBack, turnedBack };
 }
 
 /** The company the battle's lance is in, or that force itself. */
@@ -107,33 +135,95 @@ export function reinforcementTerms(
   )
     return undefined;
   const target = reinforcementTarget(contract);
-  const groups = new Map(
-    [...campaign.forces.values()].flatMap(({ id, unitIds }) =>
+  const kept = battle.reinforcements;
+  // A unit that was sent stays with the force it came with.
+  const sent = Object.entries(kept ?? {}).flatMap(([id, { unitIds }]) =>
+    unitIds.map((unitId) => [unitId, id] as const),
+  );
+  const groups = new Map([
+    ...[...campaign.forces.values()].flatMap(({ id, unitIds }) =>
       unitIds.map((unitId) => [unitId, id] as const),
     ),
-  );
+    ...sent,
+  ]);
+  const present = new Set(getAllUnits(force, campaign.forces));
+  for (const [unitId] of sent) present.delete(unitId);
+  // Launched before results were kept, when a 2 only delayed: the encounter
+  // it opened holds these arrivals.
+  const launchedBefore = !kept && battle.encounterId !== undefined;
+  const roll = (group: string): ReinforcementRoll => {
+    const random = createKeyedRandom(
+      campaign,
+      `reinforcements:${battle.id}:${group}`,
+    );
+    const die = () => Math.floor(random() * 6) + 1;
+    const total = die() + die();
+    if (total === 2 && !launchedBefore) return { result: 'turnedBack' };
+    if (total > 2 && total >= target) return { result: 'onTime' };
+    return { result: 'late', delay: random() < 0.5 ? 2 : 3 };
+  };
   return {
-    present: new Set(getAllUnits(force, campaign.forces)),
+    present,
     sooner:
       forceCommand(campaign.forces, force, roster).commander?.strategy ?? 0,
     groupOf: (unitId) => groups.get(unitId) ?? unitId,
-    delayOf: (group) => {
-      const random = createKeyedRandom(
-        campaign,
-        `reinforcements:${battle.id}:${group}`,
-      );
-      const die = () => Math.floor(random() * 6) + 1;
-      const roll = die() + die();
-      if (roll > 2 && roll >= target) return 1;
-      return random() < 0.5 ? 2 : 3;
-    },
+    chances: reinforcementChances(target),
+    resultOf: launchedBefore ? roll : (group) => kept?.[group],
+    roll,
   };
+}
+
+/** The units of a selection that come from elsewhere, by force. */
+function forcesSent(
+  { present, groupOf }: IReinforcementTerms,
+  sent: readonly string[],
+): ReadonlyMap<string, readonly string[]> {
+  const groups = new Map<string, readonly string[]>();
+  for (const id of sent) {
+    if (present.has(id)) continue;
+    const group = groupOf(id);
+    groups.set(group, [...(groups.get(group) ?? []), id]);
+  }
+  return groups;
+}
+
+/** Whether a launch with these units still has a force to roll for. */
+export const rollsOpen = (
+  terms: IReinforcementTerms,
+  sent: readonly string[],
+): boolean =>
+  Array.from(forcesSent(terms, sent).keys()).some(
+    (group) => !terms.resultOf(group),
+  );
+
+/**
+ * The battle as a launch with these units leaves it: every force sent has a
+ * result, a kept one unchanged. A battle launched before results were kept
+ * stays without them.
+ */
+export function withReinforcementRolls(
+  battle: IContractBattle,
+  terms: IReinforcementTerms | undefined,
+  sent: readonly string[],
+): IContractBattle {
+  const kept = battle.reinforcements;
+  if (!terms || (!kept && battle.encounterId !== undefined)) return battle;
+  const reinforcements: Record<string, IReinforcementResult> = { ...kept };
+  for (const [group, unitIds] of forcesSent(terms, sent)) {
+    const before = kept?.[group];
+    reinforcements[group] = {
+      ...(before ?? terms.roll(group)),
+      unitIds: Array.from(new Set([...(before?.unitIds ?? []), ...unitIds])),
+    };
+  }
+  return { ...battle, reinforcements };
 }
 
 /**
  * The late units among those sent. A force comes with its slowest unit; one
  * whose speed is not known holds nobody up and starts on the map. When nobody
- * would start on the map, the first to arrive do.
+ * would start on the map, the first to arrive do. A force that has not rolled
+ * counts as on time, and one that was turned back is not among the units.
  */
 export function missionArrivals(
   terms: IReinforcementTerms | undefined,
@@ -141,15 +231,18 @@ export function missionArrivals(
   speeds: ReadonlyMap<string, number>,
 ): MissionArrivals {
   if (!terms) return NO_ARRIVALS;
-  const groups = new Map<string, string[]>();
-  for (const id of sent) {
-    if (terms.present.has(id) || !speeds.has(id)) continue;
-    const group = terms.groupOf(id);
-    groups.set(group, [...(groups.get(group) ?? []), id]);
-  }
+  const coming = sent.filter(
+    (id) =>
+      terms.present.has(id) ||
+      terms.resultOf(terms.groupOf(id))?.result !== 'turnedBack',
+  );
+  const groups = forcesSent(
+    terms,
+    coming.filter((id) => speeds.has(id)),
+  );
   const late = new Map<string, ILateArrival>();
   for (const [group, members] of groups) {
-    const delay = terms.delayOf(group);
+    const { delay = 1 } = terms.resultOf(group) ?? {};
     const turn = arrivalTurn(
       members.map((id) => speeds.get(id) ?? 1),
       { sooner: terms.sooner, delay },
@@ -158,7 +251,7 @@ export function missionArrivals(
       for (const id of members) late.set(id, { turn, delayed: delay > 1 });
   }
   const arrivalOf = arrivalsOfSide(
-    sent,
+    coming,
     Object.fromEntries([...late].map(([id, { turn }]) => [id, turn])),
   );
   return new Map([...late].filter(([id]) => arrivalOf(id).arrivesOnTurn));

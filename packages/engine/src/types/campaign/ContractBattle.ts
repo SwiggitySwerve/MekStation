@@ -1,6 +1,15 @@
 /** A battle a contract offers the player, saved with that contract. */
 import type { CombatRole, IScenarioConditions } from './scenario/scenarioTypes';
 
+/** What became of a force sent to a battle from elsewhere. */
+export interface IReinforcementResult {
+  readonly result: 'onTime' | 'late' | 'turnedBack';
+  /** How many times as long a late force takes. */
+  readonly delay?: 2 | 3;
+  /** Its units that were sent; they stay with this battle. */
+  readonly unitIds: readonly string[];
+}
+
 export interface IContractBattle {
   /** The scenario id; a repeated day offers the same battle, not a second. */
   readonly id: string;
@@ -29,6 +38,12 @@ export interface IContractBattle {
   /** The encounter opened for it, and the match that decided it. */
   readonly encounterId?: string;
   readonly matchId?: string;
+  /**
+   * The reinforcement rolls made at its launch, by force; empty when nobody
+   * was sent from elsewhere. Absent before its first launch, and on a battle
+   * launched before results were kept.
+   */
+  readonly reinforcements?: Readonly<Record<string, IReinforcementResult>>;
   /** The day it was declined or let pass. A result still replaces this. */
   readonly refusedOn?: string;
 }
