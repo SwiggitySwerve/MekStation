@@ -4,7 +4,6 @@ import type {
   IGmCombatInterventionState,
   IGmCombatPublicEffect,
   IGmPrivateMetadata,
-  IInterventionConflict,
   IInterventionLedgerCommand,
   IInterventionLedgerImplementer,
   IInterventionLedgerPreview,
@@ -18,6 +17,7 @@ import {
   applyGmCombatProjectedEffects,
   projectCombatEffectsForRecord,
 } from './GmCombatInterventionProjection';
+import { blockedInterventionPreview, isRecord } from './gmInterventionHelpers';
 
 type CombatPreview = IInterventionLedgerPreview<
   IGmPrivateMetadata,
@@ -47,7 +47,8 @@ export function createGmCombatInterventionImplementer(): IInterventionLedgerImpl
     domain: COMBAT_DOMAIN,
     preview(command, state): CombatPreview {
       if (!isCombatCommandPayload(command.payload)) {
-        return blockedCombatPreview(
+        return blockedInterventionPreview(
+          COMBAT_DOMAIN,
           command,
           'combat-payload-invalid',
           'Combat intervention command requires a correction and GM-private reason.',
@@ -56,7 +57,8 @@ export function createGmCombatInterventionImplementer(): IInterventionLedgerImpl
 
       const projected = buildGmCombatProjectedEffect(command.payload, state);
       if (!projected.effect) {
-        return blockedCombatPreview(
+        return blockedInterventionPreview(
+          COMBAT_DOMAIN,
           command,
           projected.code,
           projected.reason,
@@ -107,31 +109,6 @@ export function registerGmCombatInterventionImplementer(
   );
 }
 
-function blockedCombatPreview(
-  command: IInterventionLedgerCommand,
-  code: string,
-  reason: string,
-  affectedRefs: readonly string[] = command.targetRefs,
-): CombatPreview {
-  const conflict: IInterventionConflict = {
-    code,
-    message: reason,
-    affectedRefs,
-  };
-
-  return {
-    domain: COMBAT_DOMAIN,
-    kind: command.kind,
-    status: 'blocked',
-    actorId: command.actorId,
-    targetRefs: command.targetRefs,
-    causedBy: command.causedBy,
-    supersedes: command.supersedes,
-    conflicts: [conflict],
-    reason,
-  };
-}
-
 function isCombatCommandPayload(
   payload: unknown,
 ): payload is IGmCombatInterventionCommandPayload {
@@ -149,8 +126,4 @@ function isCombatCommandPayload(
     payload.correction.family === 'attack-resolution' ||
     payload.correction.family === 'objective-state'
   );
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
 }

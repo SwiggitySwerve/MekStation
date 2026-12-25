@@ -7,6 +7,7 @@ import type {
   IMatchStore,
 } from '@/lib/multiplayer/server/IMatchStore';
 
+import { MatchNotFoundError } from '@/lib/multiplayer/server/IMatchStore';
 import {
   readCampaignSessionState,
   writeCampaignSessionActiveBranch,
@@ -270,7 +271,7 @@ describe('CampaignHostRegistry concurrent first joins', () => {
     const store = new InMemoryMatchStore({ quiet: true });
     await store.createMatch(matchMeta());
     const read = jest.spyOn(store, 'getMatchMeta');
-    read.mockRejectedValueOnce(new Error('metadata unavailable'));
+    read.mockRejectedValueOnce(new MatchNotFoundError('match-campaign'));
     const { registry, registration } = trackedRegistry(store);
     expect(
       await Promise.all([
@@ -281,6 +282,16 @@ describe('CampaignHostRegistry concurrent first joins', () => {
     expect(registration).not.toHaveBeenCalled();
     expect(await registry.getOrCreate('match-campaign')).not.toBeNull();
     expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it('rethrows a match store failure instead of answering unknown or not ended', async () => {
+    const store = new InMemoryMatchStore({ quiet: true });
+    const failure = new Error('metadata unavailable');
+    jest.spyOn(store, 'getMatchMeta').mockRejectedValue(failure);
+    const { registry } = trackedRegistry(store);
+
+    await expect(registry.getOrCreate('match-campaign')).rejects.toBe(failure);
+    await expect(registry.hasEnded('match-campaign')).rejects.toBe(failure);
   });
 
   it('keeps a pending key independent of another campaign session', async () => {

@@ -173,13 +173,7 @@ function assertGenerationCanAdvance(
   priorGeneration: number,
   stream: IEventHistoryStreamRef,
 ): void {
-  if (
-    Number.isSafeInteger(priorGeneration) &&
-    Number.isSafeInteger(priorGeneration + 1) &&
-    priorGeneration + 1 > priorGeneration
-  ) {
-    return;
-  }
+  if (Number.isSafeInteger(priorGeneration + 1)) return;
   throw new EventHistoryBranchError(
     GENERATION_EXHAUSTED,
     `Stream ${stream.streamType}/${stream.streamId} is at generation ${priorGeneration} and has no next safe integer to activate into`,

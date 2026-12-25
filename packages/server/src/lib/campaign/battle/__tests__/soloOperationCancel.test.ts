@@ -102,7 +102,9 @@ function vaultForce(name: string, pilotId?: string): string {
   return forceId;
 }
 const encounterOf = (encounterId: string) =>
-  getEncounterRepository().getEncounterWithRawIds(encounterId);
+  getEncounterRepository()
+    .getAllEncountersWithRawIds()
+    .find((entry) => entry.encounter.id === encounterId) ?? null;
 function released(access: ReturnType<typeof freshAccess>) {
   const desk = soloOperationDesk(access);
   expect(desk.operation).toBeNull();

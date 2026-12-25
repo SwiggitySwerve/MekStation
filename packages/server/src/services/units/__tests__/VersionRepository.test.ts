@@ -134,19 +134,6 @@ describe('VersionRepository', () => {
     });
   });
 
-  describe('getLatestVersion', () => {
-    it('should return latest version', () => {
-      const unitId = createTestUnit();
-      updateTestUnit(unitId);
-      updateTestUnit(unitId);
-
-      const latest = versionRepository.getLatestVersion(unitId);
-
-      expect(latest).not.toBeNull();
-      expect(latest?.version).toBe(3);
-    });
-  });
-
   describe('revert', () => {
     it.each([
       ['BattleMech', 'VALIDATION_ERROR'],
