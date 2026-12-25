@@ -191,6 +191,7 @@ async function readEncounter(
   return payload.encounter;
 }
 
+/** Reads a created force back through the router: the materializer returns only the encounter id. */
 async function readForce(
   fetchImpl: FetchImpl,
   forceId: string,
