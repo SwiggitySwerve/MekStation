@@ -176,6 +176,12 @@ export interface IContract extends IMission {
   /** AtB contract type (optional) */
   readonly atbContractType?: AtBContractType;
 
+  /**
+   * How skilled the enemy is, Ultra-Green 0 to Legendary 6; absent on a
+   * contract from before it was rated.
+   */
+  readonly enemySkill?: number;
+
   /** The contract whose success led to this one; absent on any other. */
   readonly followUpOf?: string;
 

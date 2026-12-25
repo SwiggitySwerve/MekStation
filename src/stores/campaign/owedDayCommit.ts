@@ -13,6 +13,7 @@ import { toast } from '@/components/shared/Toast';
 import { addCampaignDays } from '@/lib/campaign/campaignCalendar';
 import { turnoverNeedsStarMap } from '@/lib/campaign/homeFaction';
 import { owesDayWork } from '@/lib/campaign/owedDayWork';
+import { moraleNeedsStarMap } from '@/lib/campaign/processors/contractMoraleProcessor';
 import {
   refreshesContractMarket,
   refreshesUnitMarket,
@@ -116,6 +117,7 @@ export function finishOwedDays(
     owed.some(
       (day) =>
         refreshesContractMarket(campaign, new Date(day)) ||
+        moraleNeedsStarMap(campaign, new Date(day)) ||
         refreshesUnitMarket(campaign, new Date(day)),
     );
   if (needsMap && !isStarMapLoaded()) {

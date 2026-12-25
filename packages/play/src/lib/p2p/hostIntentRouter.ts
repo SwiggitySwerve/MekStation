@@ -19,8 +19,13 @@
  * the buffer drain helper exposes the queued intents so a UI banner
  * can show "1 pending action will run on reconnect".
  *
- * Pure module — no React, no global stores. Wiring is done by the
- * page-level hook.
+ * Pure module — no React, no global stores.
+ *
+ * Switched off, and kept on purpose: the owner decided on 23/24 December 2026
+ * to keep play between two browsers without a server for now. That is this
+ * folder, `src/lib/p2p`, and the reconnect channel of `ServerMatchHost`
+ * (`bindReconnectChannel`, `handleReconnectRequest`). Do not report them as
+ * unused.
  */
 
 import type {

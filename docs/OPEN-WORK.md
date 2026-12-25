@@ -32,6 +32,9 @@ Take an item off when it is built. Add one when you leave something undone. "Dec
   - If two co-op missions end at the same moment, the second one's salvage can stay in the shared pool after going back to the first. Very unlikely.
 - **Play ten co-op scenarios in a row with drops, restarts and corrections.** The Nightly has two browsers play ten missions of one contract, with reloads, a closed tab, three server kills, one campaign day and a funds correction in mid-battle (`e2e/gm-two-player-campaign.pack.spec.ts`). Missing: more than one guest, and corrections other than funds. Of the 80 acceptance scenarios, 23 have no browser test. A day advance is saved in two versions, so a guest briefly sees the new date without its effects. _Where:_ `scripts/qc/gm-two-player-acceptance-gates.cjs`, `src/stores/campaign/coopDayAdvance.ts`.
 - **Two windows with unsaved changes end in a choice.** The first save wins. A window whose change is a different one keeps it and must take the server's version to go on; nothing merges them. _Where:_ `campaignSaveState.RULES.md`.
+- **Passes that let a player into one campaign.** The server checks a signed pass, but nothing in the app signs one. This is about signing in, so it waits for the owner. _Where:_ `signCampaignGrantToken` in `packages/server/src/lib/campaign/grants/campaignGrantToken.ts`, `handleCampaignGrantJoin.ts`.
+- **Moving a running co-op campaign to another line of its history.** The registry and the delivery log can switch to another branch and start a new count; only tests do it. _Where:_ `advanceRevision` and `setActiveBranch` in `packages/server/src/lib/multiplayer/server/CampaignHostRegistry.ts`, `bumpGeneration` in `SQLiteDeliveryEpochStore.ts`.
+- **Private facts of a contract.** A co-op campaign stores them sealed beside the offer; only tests read them back. _Where:_ `campaignSourcePrivateOf` in `packages/play/src/lib/campaign/authority/campaignSourcePrivateEnvelope.ts`, `replayCampaignSourceContracts`.
 
 ## Campaign
 
@@ -55,6 +58,9 @@ Take an item off when it is built. Add one when you leave something undone. "Dec
 - **Rented repair bays.** MekHQ also rents out maintenance and factory bays (`FacilityRentals.java`); here a contract rents beds, kitchens and guards only. _Where:_ `packages/play/src/lib/campaign/facilities/rentals.ts`.
 - **Solo campaign days, the rest.** Prisoner and contract events do not run on the days an order takes, and a ransom offer for captured people is not kept, because the desk has no screen to answer them. Units can be bought there but not sold. Only the latest order's results are shown. Campaigns from before keep days without checks, a doctor's work or homecomings, and have no unit market. _Where:_ `packages/play/src/lib/campaign/recovery/soloDayChecks.ts`, `RULES.md` beside it.
 - **Getting back into your own campaign.** A solo campaign's recovery file signs the owner in again on the computer that has the campaign. Without the file the owner stays locked out there. On another computer the campaign itself has to come first: Export Data and Import Data in the desktop app bring it with a sign-in of its own, so the old file does not open that copy. Campaigns from before the file existed have one only after the owner presses Save Recovery File. A file cannot be withdrawn. _Where:_ `packages/server/src/lib/campaign/authority/soloAuthority.RULES.md`, `src/pages-modules/gameplay/campaigns/solo/recoveryFile.ts`.
+- **A loan payment that is missed.** The monthly payment is always booked, so the penalty of 10% is never charged. _Where:_ `getLoanDefaultPenalty` in `packages/engine/src/lib/finances/loanService.ts`.
+- **The pace of operations.** Each contract type has a range for it, and no pay uses it. _Where:_ `opsTempo` in `packages/engine/src/types/campaign/contracts/contractTypes.ts`.
+- **Scenario conditions that keep units out.** Low gravity should stop tanks, and a toxic atmosphere tanks and infantry; no battle asks. _Where:_ `getConditionEffects` in `packages/play/src/lib/campaign/scenario/scenarioConditions.ts`.
 
 ## Battles and rules
 
@@ -136,6 +142,7 @@ Take an item off when it is built. Add one when you leave something undone. "Dec
 
 - **Switch live data to the new format.** The conversion is rehearsed on copies only; no player's data has been switched. _Where:_ [the cutover rules](../packages/server/src/services/persistence/cutover/RULES.md).
 - **A deleted old campaign event is not noticed.** The check before each save finds an event that was changed, but not one that is missing or was moved out of the campaign's log (found while reviewing #3972). The check that does find it (`openVerifiedSQLiteEventJournal`) runs only in the switch to the new format. _Where:_ `packages/server/src/lib/campaign/authority/resolveCampaignAuthorityFromStores.ts`.
+- **Bringing old records into the new logs.** The code that imports an old battle's events, and the one that starts a campaign's log from its saved state, are called only by tests. They move stored data, so they wait for the owner. _Where:_ `importLegacyMatchEvents.ts` in `packages/server/src/lib/multiplayer/server/`, `importCampaignBaseline` in `packages/server/src/lib/campaign/authority/campaignAuthorityMigration.ts`.
 
 ## Miniatures
 

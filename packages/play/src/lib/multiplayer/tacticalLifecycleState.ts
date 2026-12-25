@@ -25,9 +25,10 @@ import { itemAt } from '@/utils/indexed';
  * The campaign and GM surfaces name their postures from the same union, and
  * the compiler is what keeps the three from drifting apart - a name added or
  * renamed here is added or renamed everywhere, which is the whole point of
- * having one vocabulary.
+ * having one vocabulary. `paused` is the campaign's: a paused battle has its
+ * own overlay.
  */
-export type TacticalLifecycleState = LifecycleState;
+export type TacticalLifecycleState = Exclude<LifecycleState, 'paused'>;
 
 /**
  * Owned by `add-authoritative-history-branches`; half of it is now LIVE.
