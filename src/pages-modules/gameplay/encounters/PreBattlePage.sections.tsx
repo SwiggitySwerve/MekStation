@@ -371,7 +371,7 @@ export function MapConfigEditor({
           {showMap && (
             <Disclosure
               title="Show Map"
-              className="border-border-theme-subtle mt-3 rounded border"
+              className="border-border-theme-subtle mt-3 max-w-xl rounded border"
             >
               <DeploymentZonePreview
                 radius={mapConfig.radius}

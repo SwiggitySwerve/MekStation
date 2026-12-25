@@ -300,7 +300,10 @@ export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
     <div className="flex flex-1 flex-col gap-4">
       <MatchSummary {...lobbyState} />
       {match?.terrain && (
-        <Disclosure title="Map">
+        <Disclosure
+          title="Map"
+          className="border-border-theme-subtle max-w-xl rounded border"
+        >
           <DeploymentZonePreview
             radius={match.mapRadius}
             preset={match.terrain}

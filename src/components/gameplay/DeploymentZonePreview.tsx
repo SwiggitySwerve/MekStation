@@ -213,6 +213,7 @@ export function DeploymentZonePreview({
           <Button
             type="button"
             variant="secondary"
+            className="shrink-0 whitespace-nowrap"
             disabled={disabled}
             onClick={() => onNewMap(newMapNumber())}
           >
