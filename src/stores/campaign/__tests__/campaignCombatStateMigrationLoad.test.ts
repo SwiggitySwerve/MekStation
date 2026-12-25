@@ -119,8 +119,6 @@ describe('the legacy combat-state migration on load', () => {
         {
           kind: 'committed',
           state: { campaignId },
-          receiptRevision: 4,
-          publicHead: 9,
         },
         { isCurrent: () => true },
       );

@@ -154,11 +154,7 @@ export function createCampaignStore(): StoreApi<CampaignStore> {
             };
           }
           const serialized = persistedData.campaign;
-          const campaign = deserializeCampaign(
-            serialized,
-            new Map(),
-            new Map(),
-          );
+          const campaign = deserializeCampaign(serialized);
           return {
             ...current,
             ...hydrateCampaignBattleState(campaign, current),

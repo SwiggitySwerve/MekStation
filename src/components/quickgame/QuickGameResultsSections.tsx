@@ -6,6 +6,7 @@
 import type React from 'react';
 
 import type { ICombatStats, IGameOutcome } from '@/lib/battle-session';
+import type { IGameEvent } from '@/types/gameplay';
 import type { IQuickGameUnit } from '@/types/quickgame/QuickGameInterfaces';
 import type { IKeyMoment } from '@/types/simulation-viewer/IKeyMoment';
 
@@ -13,7 +14,6 @@ import { Card } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { UnitEndSign } from '@/components/ui/LogKind';
 import { useQuickGameSelector } from '@/stores/useQuickGameStore';
-import { GamePhase } from '@/types/gameplay';
 import { plural } from '@/utils/formatting/plural';
 import { projectUnitPerformance } from '@/utils/gameplay/combatStatistics';
 
@@ -297,13 +297,10 @@ export function UnitStatusRow({
 }: {
   unit: IQuickGameUnit;
   forceType: 'player' | 'opponent';
-  events: readonly { type: string; turn: number; phase: GamePhase }[];
+  events: readonly IGameEvent[];
   condition?: IQuickGameUnitCondition;
 }): React.ReactElement {
-  const performance = projectUnitPerformance(
-    events as Parameters<typeof projectUnitPerformance>[0],
-    unit.instanceId,
-  );
+  const performance = projectUnitPerformance(events, unit.instanceId);
 
   const { text: statusText, color: statusColor } = unitStatusLabel(
     unit,
