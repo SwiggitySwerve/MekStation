@@ -463,7 +463,7 @@ test('three sides hide from each other, and the game master tells one', async ({
       master.page.getByTestId(`reveal-opponent-${MINE}`),
     ).toContainText('Not Found');
     const notice = charlie.page.getByTestId('reveal-notice');
-    await expect(notice).toContainText('shows you Warhammer');
+    await expect(notice).toContainText('shows you a unit: Warhammer');
     await expect(bravo.page.getByTestId('reveal-notice')).toHaveCount(0);
     await both(charlie.page, 'three-told');
     await notice.getByRole('button', { name: 'Show on Map' }).click();

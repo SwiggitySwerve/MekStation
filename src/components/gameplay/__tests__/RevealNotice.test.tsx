@@ -35,7 +35,9 @@ describe('the notice that the game master showed a unit', () => {
     const { tell, onShow } = show();
     expect(notice()).not.toBeInTheDocument();
     tell({ 'red-1': told(1) });
-    expect(notice()).toHaveTextContent('The game master shows you Warhammer');
+    expect(notice()).toHaveTextContent(
+      'The game master shows you a unit: Warhammer',
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Show on Map' }));
     expect(onShow).toHaveBeenCalledWith('red-1');
     tell({ 'red-1': told(1) });

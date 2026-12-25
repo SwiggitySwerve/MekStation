@@ -63,7 +63,7 @@ export function RevealNotice({
     >
       <AppIcon name="eye" size="inline" />
       <span className="min-w-0 flex-1 basis-40">
-        The game master shows you {name ?? 'a unit'}
+        The game master shows you a unit{name && `: ${name}`}
         {open.length > 1 && ` (1 of ${open.length})`}
       </span>
       <span className="ml-auto flex items-center gap-1">
