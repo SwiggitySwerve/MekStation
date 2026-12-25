@@ -11,7 +11,7 @@ import type {
 } from '@/types/combat/CombatOutcome';
 import type { IPostBattleReport } from '@/utils/gameplay/postBattleReport';
 
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import {
   COMBAT_OUTCOME_VERSION,

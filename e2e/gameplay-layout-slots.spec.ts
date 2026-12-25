@@ -1,21 +1,9 @@
 /**
  * GameplayLayout slot identity regression gate
  *
- * Locks in the slot-identity contract for the tactical-combat GameplayLayout
- * BEFORE Wave 7.1 PR-B refactors it into the TacticalCommandShell slot model.
- *
- * The failure mode this catches (Council Momus Attack #4):
- *   Shell migration produces a parallel layout hierarchy — e.g. shell wraps
- *   GameplayLayout instead of replacing it, leaving two `[data-testid="gameplay-layout"]`
- *   elements mounted simultaneously. The visual surface looks correct but the
- *   slot contract is silently broken (focus order, screen reader nav, event
- *   binding, persistence scope all duplicate). No existing test mounts the
- *   layout end-to-end and asserts cardinality, so the failure ships.
- *
- * This gate asserts each named structural slot resolves to EXACTLY ONE
- * element (or zero on viewports that don't render it). After Wave 7.1's
- * migration the test re-runs against the slot-composition shell; any
- * cardinality drift fails the gate.
+ * Each named part of the battle screen is there EXACTLY ONCE (or not at all on
+ * viewports that do not show it). Two copies look right but double the focus
+ * order, the screen reader parts and the event handlers.
  *
  * @tags @smoke @game @wave-7-gate
  */

@@ -159,7 +159,11 @@ export function buildWeaponLookupFromCatalogFiles(
 
   return (id: string) => {
     const identity = nativeIdentityId(id);
-    if (identity) return map.get(identity) ?? null;
+    if (identity) {
+      // The identity can be an imported record, which has no aliases in `map`.
+      const imported = allowRegistry ? generated.get(identity) : undefined;
+      return map.get(identity) ?? imported ?? null;
+    }
     const canonical = normalizeCatalogEquipmentId(id);
     const previous = normalizeCatalogEquipmentId(id, undefined, false);
     const normalized = normalizeEquipmentSignalKey(id);

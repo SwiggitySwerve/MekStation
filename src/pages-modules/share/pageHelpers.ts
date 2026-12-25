@@ -4,15 +4,18 @@ import type {
 } from '@/pages-modules/share/types';
 import type { IShareLink } from '@/types/vault';
 
+import { loadJson } from '@/utils/loadJson';
+
 export const idleShareAction: ActionState = {
   linkId: null,
   type: null,
 };
 
 export async function fetchShareLinksList(): Promise<IShareLink[]> {
-  const response = await fetch('/api/vault/share');
-  if (!response.ok) throw new Error('Failed to fetch share links');
-  const data = (await response.json()) as ShareLinksResponse;
+  const data = await loadJson<ShareLinksResponse>(
+    'Your share links could not be loaded',
+    '/api/vault/share',
+  );
   return data.links;
 }
 

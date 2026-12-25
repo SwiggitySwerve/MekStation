@@ -6,8 +6,6 @@ import Head from 'next/head';
 import { useRouter } from 'next/router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 
-import type { IQuickResolveBattleConfig } from '@/simulation/QuickResolveService';
-
 import { useToast } from '@/components/shared/Toast';
 import { PageLayout } from '@/components/ui';
 import { useQuickResolve } from '@/hooks/useQuickResolve';
@@ -22,7 +20,6 @@ import {
 } from '@/pages-modules/gameplay/encounters/PilotsNotLoadedNotice';
 import {
   buildQuickSimBreadcrumbs,
-  DEFAULT_RUN_COUNT,
   getQuickSimInitialState,
   QuickSimControls,
   QuickSimError,
@@ -32,6 +29,10 @@ import {
   usePreparedQuickSimBattle,
   useQuickSimCancellationTracking,
 } from '@/pages-modules/gameplay/encounters/quickSimPage.helpers';
+import {
+  DEFAULT_RUN_COUNT,
+  type IQuickResolveBattleConfig,
+} from '@/simulation/QuickResolveService';
 import { useEncounterSelector } from '@/stores/useEncounterStore';
 import { useForceSelector } from '@/stores/useForceStore';
 import { usePilotSelector } from '@/stores/usePilotStore';

@@ -189,25 +189,6 @@ test('forwards options and debounces edits while retaining the previous result',
   }
 });
 
-test('disabled validation keeps its loading/default UI without calling the validator', () => {
-  const { wrapper } = setup();
-  const { result } = renderHook(() => useUnitValidation({ disabled: true }), {
-    wrapper,
-  });
-  expect(validateUnit).not.toHaveBeenCalled();
-  expect(result.current).toEqual({
-    status: 'valid',
-    errorCount: 0,
-    warningCount: 0,
-    infoCount: 0,
-    isValid: true,
-    hasCriticalErrors: false,
-    result: null,
-    isLoading: true,
-    isValidating: false,
-  });
-});
-
 test('reports pending in the same render that the registry becomes ready', () => {
   jest.useFakeTimers();
   try {

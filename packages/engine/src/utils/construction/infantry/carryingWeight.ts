@@ -25,14 +25,14 @@ import type {
 } from './carryingWeightTypes';
 
 import { hasNativeBlkHeader } from '../blkSourceMass';
+import { buildEquipmentSource } from './infantryEffectiveFacts';
 import {
   AMBIGUOUS_INFANTRY_MECHANIZED_REASON,
-  buildEquipmentSource,
   MISSING_INFANTRY_BEAST_REASON,
   resolveEffectiveInfantryMotion,
   resolveEffectiveSpecializationMask,
-} from './infantryEffectiveFacts';
-import { normalizeFootToken } from './infantryMotionFacts';
+  normalizeFootToken,
+} from './infantryMotionFacts';
 import {
   infantryEditedEquipment,
   isAntiMekGearName,
@@ -50,12 +50,6 @@ import {
   computeInfantrySourceConstruction,
   type InfantrySourceConstructionResult,
 } from './sourceWeight';
-
-export type {
-  InfantryCarryingWeightStateInput,
-  InfantryCarryingWeightContractInput,
-  InfantryCarryingWeightUnitInput,
-} from './carryingWeightTypes';
 
 type MotionResolution =
   | { readonly ok: true; readonly motion: string }

@@ -21,7 +21,6 @@ export {
   calculateAerospaceDefensiveBV,
   calculateAerospaceSpeedFactor,
   calculateAerospaceOffensiveBV,
-  getAerospaceSubTypeMultiplier,
   calculateAerospaceBV,
 } from './aerospaceBVCalculator';
 export { getAerospacePilotMultiplier } from './aerospaceBVCalculations';

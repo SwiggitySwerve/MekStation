@@ -12,10 +12,7 @@
  *
  * # Module layout (decompose refactor)
  *
- * The individual phase
- * implementations live in co-located sibling modules and are re-exported
- * here so that the public API of `dayAdvancement.ts` is unchanged for all
- * existing importers/tests:
+ * The individual phase implementations live in co-located sibling modules:
  *
  *   - `dayReportTypes.ts`       — report/event interfaces + cost constants
  *   - `healingProcessing.ts`    — `processHealing` (personnel phase)
@@ -116,30 +113,6 @@ import {
   PERSONNEL_NEWS,
 } from './dayPipeline';
 import { asEventDataShape } from './utils/processorHelpers';
-
-// =============================================================================
-// Re-exports — preserve the historical public API of this module
-// =============================================================================
-//
-// The phase logic and shared types moved to sibling modules during the
-// decompose refactor. These re-exports keep every existing importer
-// (`useCampaignStore`, `DayReportPanel`, processors, tests, etc.) working
-// against `@/lib/campaign/dayAdvancement` exactly as before.
-
-export {
-  DEFAULT_DAILY_SALARY,
-  DEFAULT_DAILY_MAINTENANCE,
-} from './dayReportTypes';
-export type {
-  HealedPersonEvent,
-  ExpiredContractEvent,
-  DailyCostBreakdown,
-  TurnoverDepartureEvent,
-  DayReport,
-} from './dayReportTypes';
-export { processHealing } from './healingProcessing';
-export { processContracts } from './contractProcessing';
-export { processDailyCosts } from './dailyCostsProcessing';
 
 // =============================================================================
 // Pipeline Integration

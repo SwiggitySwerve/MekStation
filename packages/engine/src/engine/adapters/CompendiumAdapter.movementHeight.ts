@@ -1,6 +1,7 @@
 import type { MovementUnitHeightProfile } from '@/types/gameplay/HexGridInterfaces';
 
 import { INFANTRY_SAMPLE_MOUNTS } from '@/utils/construction/infantry/infantryMounts';
+import { isLamUnitType, isMekUnitType } from '@/utils/unit/mekUnitTypeTokens';
 
 import {
   lamConversionModeFromUnitData,
@@ -17,9 +18,7 @@ import {
   isAirborneRepresentedUnit,
   isConventionalInfantryUnitType,
   isDropshipUnitType,
-  isLamUnitType,
   isLargeTankUnitType,
-  isMekUnitType,
   isQuadVeeUnitData,
   isSmallCraftUnitType,
   isSuperHeavyRepresentedUnit,

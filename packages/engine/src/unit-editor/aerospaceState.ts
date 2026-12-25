@@ -42,10 +42,7 @@ import {
 } from '@/utils/construction/aerospace/crewCalculations';
 import {
   aerospaceEngineRatingForDesign,
-  aerospaceEngineTypeForEngine,
-  aerospaceSafeThrustForRating,
   engineTypeForAerospaceEngine,
-  type AerospaceDesignRatingInput,
 } from '@/utils/construction/aerospace/engineRating';
 import {
   calculateFuelPoints,
@@ -474,14 +471,6 @@ export function unitTypeForAerospaceSubType(
     return UnitType.CONVENTIONAL_FIGHTER;
   return UnitType.AEROSPACE;
 }
-
-export {
-  aerospaceEngineRatingForDesign,
-  aerospaceEngineTypeForEngine,
-  aerospaceSafeThrustForRating,
-  engineTypeForAerospaceEngine,
-  type AerospaceDesignRatingInput,
-};
 
 /**
  * Create default aerospace state

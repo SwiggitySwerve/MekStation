@@ -28,14 +28,16 @@ import type {
 } from './editorMassTypes';
 
 import {
+  resolveFighterArmor,
+  resolveSmallCraftArmor,
+} from './aerospaceArmorIdentity';
+import {
   COCKPIT_CODE_BY_TYPE,
   PATCHWORK_TAG_BY_ARC,
   buildEquipmentByLocation,
   getAerospaceEditorVerifier,
   isValidTechRating,
   resolveEditorTransporters,
-  resolveFighterArmor,
-  resolveSmallCraftArmor,
 } from './editorMassMappings';
 import {
   isClanAerospaceChassis,

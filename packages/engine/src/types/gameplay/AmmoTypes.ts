@@ -40,16 +40,6 @@ export interface IAmmoConstructionData {
 }
 
 /**
- * Legacy alias. Older call-sites in `GameSessionInterfaces.ts` referred to
- * the same shape as `IAmmoConstructionInit`; the alias keeps those imports
- * compiling while the canonical name converges on `IAmmoConstructionData`.
- *
- * @deprecated Use `IAmmoConstructionData`. Will be removed once all
- *   consumers migrate.
- */
-export type IAmmoConstructionInit = IAmmoConstructionData;
-
-/**
  * Only physical bins have capacity. Mount totals can count the same rounds
  * more than once when launchers share a supply.
  */

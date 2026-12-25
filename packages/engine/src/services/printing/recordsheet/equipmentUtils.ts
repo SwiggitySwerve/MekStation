@@ -89,7 +89,6 @@ export function lookupWeapon(
   // Imported records only enter through exact ids/owned Java aliases.
   const exact = resolveRegistryId(id ?? name) ?? resolveRegistryId(name);
   const imported = weapons.find((w) => w.id === exact);
-  weapons = weapons.filter((w) => isLegacyEquipmentId(w.id));
   const identity = nativeIdentityId(id ?? '') ?? nativeIdentityId(name);
   if (identity)
     return preferRegistryEquipment(
@@ -97,6 +96,7 @@ export function lookupWeapon(
       imported,
       id ?? name,
     );
+  weapons = weapons.filter((w) => isLegacyEquipmentId(w.id));
 
   // Try exact name match
   const byName = weapons.find((w) => w.name === name);

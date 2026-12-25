@@ -1,3 +1,4 @@
+import type { IUnitSaleValue } from '@/lib/finances/unitSaleValue';
 /**
  * What a whole-campaign save may do to the company's money. A page works out
  * its own changes and sends the finished record, so the server asks here
@@ -15,8 +16,6 @@ import type {
 
 import { signFor } from '@/lib/finances/transactionSign';
 import { Money } from '@/types/campaign/Money';
-
-import type { IUnitSaleValue } from '../markets/unitSale';
 
 import { orderOfBatch } from '../acquisition/shoppingList';
 import { companyPartPrice } from '../contracts/employerSupport';

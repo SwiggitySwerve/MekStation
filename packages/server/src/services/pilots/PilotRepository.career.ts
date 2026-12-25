@@ -1,29 +1,43 @@
+import type Database from 'better-sqlite3';
+
 import type { IPilot } from '@/types/pilot';
 
 import {
   PilotErrorCode,
   type IPilotOperationResult,
+  pilotNotFound,
 } from '@/services/pilots/PilotRepository.types';
 
 import { getSQLiteService } from '../persistence/SQLiteService';
+
+/** Runs one career write with a shared timestamp; a throw becomes a refusal. */
+function careerWrite(
+  pilotId: string,
+  action: string,
+  write: (db: Database.Database, now: string) => void,
+): IPilotOperationResult {
+  const db = getSQLiteService().getDatabase();
+  const now = new Date().toISOString();
+  try {
+    write(db, now);
+    return { success: true, id: pilotId };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Unknown error';
+    return {
+      success: false,
+      error: `Failed to ${action}: ${message}`,
+      errorCode: PilotErrorCode.DatabaseError,
+    };
+  }
+}
 
 export function addXp(
   pilotId: string,
   amount: number,
   exists: (id: string) => boolean,
 ): IPilotOperationResult {
-  const db = getSQLiteService().getDatabase();
-  const now = new Date().toISOString();
-
-  if (!exists(pilotId)) {
-    return {
-      success: false,
-      error: `Pilot ${pilotId} not found`,
-      errorCode: PilotErrorCode.NotFound,
-    };
-  }
-
-  try {
+  if (!exists(pilotId)) return pilotNotFound(pilotId);
+  return careerWrite(pilotId, 'add XP', (db, now) => {
     db.prepare(
       `
       UPDATE pilots SET 
@@ -33,16 +47,7 @@ export function addXp(
       WHERE id = ?
     `,
     ).run(amount, amount, now, pilotId);
-
-    return { success: true, id: pilotId };
-  } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unknown error';
-    return {
-      success: false,
-      error: `Failed to add XP: ${message}`,
-      errorCode: PilotErrorCode.DatabaseError,
-    };
-  }
+  });
 }
 
 export function spendXp(
@@ -50,17 +55,8 @@ export function spendXp(
   amount: number,
   getById: (id: string) => IPilot | null,
 ): IPilotOperationResult {
-  const db = getSQLiteService().getDatabase();
-  const now = new Date().toISOString();
-
   const pilot = getById(pilotId);
-  if (!pilot) {
-    return {
-      success: false,
-      error: `Pilot ${pilotId} not found`,
-      errorCode: PilotErrorCode.NotFound,
-    };
-  }
+  if (!pilot) return pilotNotFound(pilotId);
 
   if (!pilot.career || pilot.career.xp < amount) {
     return {
@@ -70,20 +66,11 @@ export function spendXp(
     };
   }
 
-  try {
+  return careerWrite(pilotId, 'spend XP', (db, now) => {
     db.prepare(
       `
       UPDATE pilots SET xp = xp - ?, updated_at = ? WHERE id = ?
     `,
     ).run(amount, now, pilotId);
-
-    return { success: true, id: pilotId };
-  } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unknown error';
-    return {
-      success: false,
-      error: `Failed to spend XP: ${message}`,
-      errorCode: PilotErrorCode.DatabaseError,
-    };
-  }
+  });
 }

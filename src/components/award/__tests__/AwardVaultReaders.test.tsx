@@ -246,7 +246,6 @@ describe('award progress derives from the vault battle records (T10)', () => {
       <AwardDetailModal
         award={getAwardById('warrior')!}
         pilotId={PILOT_ID}
-        isOpen
         onClose={() => undefined}
       />,
     );
@@ -280,7 +279,6 @@ describe('years-of-service awards', () => {
       <AwardDetailModal
         award={fiveYears}
         pilotId={PILOT_ID}
-        isOpen
         onClose={() => {}}
       />,
     );

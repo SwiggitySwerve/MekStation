@@ -14,7 +14,7 @@ import { isSourceMarkerRemoved } from '@/services/construction/editableMechProje
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { getArmorSaveDiagnostics } from '@/services/units/unitLoaderService/armorSaveLoss';
-import { getCriticalSlotsForLocation } from '@/services/units/unitLoaderService/criticalSlotEquipment';
+import { getCriticalSlotsForLocation } from '@/services/units/unitLoaderService/criticalSlotGrid';
 import { unitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
 import { useUnitStore, useUnitStoreApi } from '@/stores/useUnitStore';
 import { MovementEnhancementType } from '@/types/construction/MovementEnhancement';
@@ -232,9 +232,7 @@ export function useUnitLoadDiagnostics(): {
       }
       if (
         loaded?.entries !== undefined &&
-        live.unrecoveredCriticalSlots === undefined &&
-        live.sourceDefinition === sourceDefinition &&
-        live.bvContext === bvContext
+        live.unrecoveredCriticalSlots === undefined
       ) {
         store.setState({ unrecoveredCriticalSlots: loaded.entries });
       }

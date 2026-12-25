@@ -13,9 +13,10 @@ import {
   createDemoSession,
 } from '@/__fixtures__/gameplay';
 import { MAX_HEAT } from '@/constants/heat';
-import { GameSide } from '@/types/gameplay';
+import { GameEventType, GameSide, type IGameEvent } from '@/types/gameplay';
 import { DEFAULT_COMPONENT_DAMAGE } from '@/utils/gameplay/componentDamage';
 
+import { RecordSheetBody } from '../GameplayLayout.sections';
 import { RecordSheetDisplay } from '../RecordSheetDisplay';
 
 const OWN = 'unit-player-1';
@@ -115,6 +116,40 @@ describe('friendly record sheet instrument', () => {
     renderSheet({ heat: 16, lifeSupport: 1 });
     expect(screen.getByTestId('heat-effects')).toHaveTextContent(
       'Pilot heat damage (1 pt)',
+    );
+  });
+});
+
+describe('record sheet across a selection change', () => {
+  it("does not read another unit's earlier wounds as a new hit", () => {
+    const session = createDemoSession();
+    const [first, second] = session.units;
+    const sheet = (unit: (typeof session.units)[number]) => (
+      <RecordSheetBody
+        selectedUnitId={unit.id}
+        selectedUnit={session.currentState.units[unit.id]!}
+        selectedUnitInfo={{ name: unit.name, side: unit.side }}
+        selectedUnitFromSession={unit}
+        selectedUnitFogContact={null}
+        maxArmor={createDemoMaxArmor()}
+        maxStructure={createDemoMaxStructure()}
+        unitWeapons={{}}
+        pilotNames={{}}
+        heatSinks={{}}
+        unitSpas={{}}
+        visibleEvents={[
+          {
+            id: 'hit',
+            type: GameEventType.PilotHit,
+            payload: { unitId: second!.id },
+          } as unknown as IGameEvent,
+        ]}
+      />
+    );
+    const { rerender } = render(sheet(first!));
+    rerender(sheet(second!));
+    expect(screen.getByTestId('pilot-wounds')).not.toHaveAttribute(
+      'data-pulsing',
     );
   });
 });

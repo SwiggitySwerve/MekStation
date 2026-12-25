@@ -79,7 +79,6 @@ export interface ReviewStepProps {
   description: string;
   campaignType: CampaignType;
   homeFaction: string;
-  selectedPreset: CampaignPreset;
   selectedPresetName?: string;
   selectedPresetDescription?: string;
   unitCount: number;

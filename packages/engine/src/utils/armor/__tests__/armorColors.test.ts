@@ -4,14 +4,13 @@
  * Tests for armor visualization color constants and utility functions.
  */
 
+import { ARMOR_STATUS } from '@/constants/armorStatus';
+
 import {
-  ARMOR_STATUS,
   SELECTED_COLOR,
   SELECTED_STROKE,
   FRONT_ARMOR_COLOR,
   REAR_ARMOR_COLOR,
-  FRONT_RATIO,
-  REAR_RATIO,
   getArmorStatusColor,
   getTorsoFrontStatusColor,
   getTorsoRearStatusColor,
@@ -78,17 +77,6 @@ describe('Color Constants', () => {
   it('should use the theme cream for front armor and the secondary text tone for rear armor', () => {
     expect(FRONT_ARMOR_COLOR).toBe('var(--text-primary)');
     expect(REAR_ARMOR_COLOR).toBe('var(--text-secondary)');
-  });
-});
-
-describe('Armor Ratios', () => {
-  it('should have correct front/rear ratio values', () => {
-    expect(FRONT_RATIO).toBe(0.75);
-    expect(REAR_RATIO).toBe(0.25);
-  });
-
-  it('should sum to 1.0', () => {
-    expect(FRONT_RATIO + REAR_RATIO).toBe(1.0);
   });
 });
 

@@ -133,8 +133,8 @@ export function useFilteredPilots(): IPilot[] {
   if (showActiveOnly) {
     filtered = filtered.filter((p) => p.status === PilotStatus.Active);
   }
-  if (searchQuery.trim()) {
-    const query = searchQuery.toLowerCase();
+  const query = searchQuery.trim().toLowerCase();
+  if (query) {
     filtered = filtered.filter(
       (p) =>
         p.name.toLowerCase().includes(query) ||

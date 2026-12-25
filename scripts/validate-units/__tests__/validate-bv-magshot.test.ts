@@ -1,5 +1,5 @@
+import { calculateUnitBV } from '../../../packages/engine/src/utils/construction/mechBV/calculator';
 import { morpheus } from '../../__tests__/fixtures/morpheus-mrp-3w';
-import { calculateUnitBV } from '../validate-bv-calculator';
 
 // MegaMek 48fcb2f64: GaussWeapon.java:54-59; ISMagshotGaussRifle.java:59-77;
 // MekBVCalculator.java:204-215 reduces F_GAUSS deductions to one per critical.

@@ -14,8 +14,10 @@ import {
 } from '@/types/campaign/events/randomEventTypes';
 
 import { EVENT_RESPONSES } from '../events/prisoner/eventResponses';
-import { isPrisonerEventDay } from '../events/prisoner/prisonerEventProcessor';
-import { processPrisonerEvents } from '../events/prisonerEvents';
+import {
+  isPrisonerEventDay,
+  processPrisonerEvents,
+} from '../events/prisoner/prisonerEventProcessor';
 import { createDailyRandom, type RandomFn } from '../utils/campaignRng';
 import {
   DEFAULT_CAPACITY_PERCENT,

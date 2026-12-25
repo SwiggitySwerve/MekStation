@@ -18,10 +18,6 @@ import {
 
 import { type IPilotOperationResult, PilotErrorCode } from '../PilotRepository';
 
-// =============================================================================
-// Mock Repository
-// =============================================================================
-
 // Mock pilot storage
 const mockPilots = new Map<string, IPilot>();
 let mockIdCounter = 0;
@@ -162,10 +158,6 @@ jest.mock('../PilotRepository', () => ({
 // Import after mocks
 import { PilotService, resetPilotService } from '../PilotService';
 
-// =============================================================================
-// Helper Functions
-// =============================================================================
-
 function createMockIdentity(name: string): IPilotIdentity {
   return {
     name,
@@ -180,10 +172,6 @@ function clearMocks(): void {
   jest.clearAllMocks();
 }
 
-// =============================================================================
-// Tests
-// =============================================================================
-
 describe('PilotService', () => {
   let service: PilotService;
 
@@ -192,10 +180,6 @@ describe('PilotService', () => {
     resetPilotService();
     service = new PilotService();
   });
-
-  // ===========================================================================
-  // CRUD Operations
-  // ===========================================================================
 
   describe('CRUD Operations', () => {
     describe('createPilot', () => {
@@ -555,10 +539,6 @@ describe('PilotService', () => {
     });
   });
 
-  // ===========================================================================
-  // Skill Advancement
-  // ===========================================================================
-
   describe('Skill Advancement', () => {
     describe('canImproveGunnery', () => {
       it('should return true when pilot has enough XP', () => {
@@ -734,10 +714,6 @@ describe('PilotService', () => {
       });
     });
   });
-
-  // ===========================================================================
-  // XP Operations
-  // ===========================================================================
 
   describe('XP Operations', () => {});
 });

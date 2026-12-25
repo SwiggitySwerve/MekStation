@@ -15,7 +15,7 @@ import type {
 } from '@/types/campaign/SharedBattleRules';
 import type { IHouseRuleReview } from '@/utils/gameplay/houseRules';
 
-import { tableExists } from '@/services/persistence/tableExists';
+import { tableExists } from '@/services/persistence/sqliteSchema';
 import { hashState } from '@/utils/events/hashUtils';
 
 interface IReviewRow {

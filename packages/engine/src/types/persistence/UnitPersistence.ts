@@ -7,10 +7,10 @@
 import type { ResultType } from '@/types/common/result';
 import type { ISerializedUnitEnvelope as ISerializedUnitEnvelopeGeneric } from '@/types/unit/UnitSerialization';
 
-import type { Era } from '../enums/Era';
 import type { RulesLevel } from '../enums/RulesLevel';
 import type { TechBase } from '../enums/TechBase';
 import type { WeightClass } from '../enums/WeightClass';
+import type { Era } from '../temporal/Era';
 
 /**
  * Custom unit record as stored in database
@@ -164,8 +164,8 @@ export interface ICloneNameSuggestion {
  * Serialized unit envelope for export/import.
  *
  * Specialised alias of the generic `ISerializedUnitEnvelope` from
- * `@/types/unit/UnitSerialization` (the single source-of-truth definition,
- * PR6 collapse). The persistence layer pins the inner `unit` payload to a
+ * `@/types/unit/UnitSerialization` (the single source-of-truth
+ * definition). The persistence layer pins the inner `unit` payload to a
  * loose `Record<string, unknown>` because:
  * - Import files come from external sources (user uploads, other apps, etc.)
  * - Format must remain flexible for backward/forward compatibility

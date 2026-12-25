@@ -127,38 +127,28 @@ export default function CustomUnitsListPage(): React.ReactElement {
   ].filter(Boolean).length;
   const hasActiveFilters = activeFilterCount > 0;
 
-  useEffect(() => {
-    async function fetchUnits() {
-      try {
-        const response = await fetch('/api/units/custom');
-        const data = (await response.json()) as {
-          units?: UnitEntry[];
-          error?: string;
-        };
-
-        if (data.units) {
-          setUnits(data.units);
-        } else {
-          setError(data.error || 'Failed to load units');
-        }
-      } catch {
-        setError('Failed to connect to server');
-      } finally {
-        setLoading(false);
-      }
+  const fetchUnits = useCallback(async () => {
+    setError(null);
+    setLoading(true);
+    try {
+      setUnits([...(await customUnitApiService.list())]);
+    } catch (cause) {
+      setError((cause as Error).message);
+    } finally {
+      setLoading(false);
     }
-
-    fetchUnits();
   }, []);
+
+  useEffect(() => {
+    void fetchUnits();
+  }, [fetchUnits]);
 
   const refreshUnits = useCallback(() => {
     void customUnitApiService
       .list()
       .then((entries) => setUnits([...entries]))
       .catch(() =>
-        setError(
-          'Unit imported, but the library could not refresh. Reload to retry.',
-        ),
+        setError('Unit imported, but the library could not refresh.'),
       );
   }, []);
   useEffect(() => {
@@ -198,7 +188,13 @@ export default function CustomUnitsListPage(): React.ReactElement {
   }
 
   if (error) {
-    return <PageError title="Error Loading Units" message={error} />;
+    return (
+      <PageError
+        title="Error Loading Units"
+        message={error}
+        onRetry={() => void fetchUnits()}
+      />
+    );
   }
 
   return (

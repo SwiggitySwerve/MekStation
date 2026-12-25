@@ -137,7 +137,7 @@ describe('record sheet preview async rendering and print', () => {
       screen.getByTestId('sheet-canvas').closest('[aria-hidden="true"]'),
     ).not.toBeNull();
     await user.click(
-      screen.getByRole('button', { name: 'Retry paper preview' }),
+      screen.getByRole('button', { name: 'Try Again: Paper Preview' }),
     );
     expect(pendingRenders.map((r) => r.id)).toEqual(['draft', 'draft']);
     await act(async () => pendingRenders[1].resolve());
@@ -212,7 +212,7 @@ describe('record sheet preview async rendering and print', () => {
       expect(mockExportPDF).toHaveBeenCalledTimes(blocked ? 0 : 1);
       expect(screen.getAllByRole('alert')).toHaveLength(1);
       const retry = screen.queryByRole('button', {
-        name: 'Retry paper preview',
+        name: 'Try Again: Paper Preview',
       });
       expect(Boolean(retry)).toBe(retryable);
       if (retry) {

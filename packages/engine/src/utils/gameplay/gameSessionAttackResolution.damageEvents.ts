@@ -16,6 +16,7 @@ import type { CriticalHitEvent } from './criticalHitResolution/types';
 import type { D6Roller } from './diceTypes';
 
 import { armorPiercingCriticalModifier } from './armorPiercing';
+import { buildDefaultComponentDamageState } from './componentDamage';
 import {
   checkTACTrigger,
   processTAC,
@@ -42,7 +43,6 @@ import {
 } from './gameSessionAttackResolution.neuralFeedback';
 import {
   appendUnitDestroyedEvent,
-  buildDefaultComponentDamageState,
   emitCriticalEvents,
   type firingArcToString,
 } from './gameSessionAttackResolutionHelpers';
@@ -150,29 +150,28 @@ export function emitLocationDamageEvents<Log extends ICombatLog>(input: {
       );
       currentSession = appendEvent(
         currentSession,
-        createLocationDestroyedEvent(
-          currentSession.id,
-          currentSession.events.length,
-          input.turn,
-          input.targetId,
-          locationDamage.location,
-          cascadedArm,
-          locationDamage !== locationDamages[0],
-        ),
+        createLocationDestroyedEvent({
+          gameId: currentSession.id,
+          sequence: currentSession.events.length,
+          turn: input.turn,
+          unitId: input.targetId,
+          location: locationDamage.location,
+          cascadedTo: cascadedArm,
+          viaTransfer: locationDamage !== locationDamages[0],
+        }),
       );
 
       if (cascadedArm) {
         currentSession = appendEvent(
           currentSession,
-          createLocationDestroyedEvent(
-            currentSession.id,
-            currentSession.events.length,
-            input.turn,
-            input.targetId,
-            cascadedArm,
-            undefined,
-            false,
-          ),
+          createLocationDestroyedEvent({
+            gameId: currentSession.id,
+            sequence: currentSession.events.length,
+            turn: input.turn,
+            unitId: input.targetId,
+            location: cascadedArm,
+            viaTransfer: false,
+          }),
         );
       }
     }
@@ -183,15 +182,15 @@ export function emitLocationDamageEvents<Log extends ICombatLog>(input: {
     ) {
       currentSession = appendEvent(
         currentSession,
-        createTransferDamageEvent(
-          currentSession.id,
-          currentSession.events.length,
-          input.turn,
-          input.targetId,
-          locationDamage.location,
-          locationDamage.transferLocation,
-          locationDamage.transferredDamage,
-        ),
+        createTransferDamageEvent({
+          gameId: currentSession.id,
+          sequence: currentSession.events.length,
+          turn: input.turn,
+          unitId: input.targetId,
+          fromLocation: locationDamage.location,
+          toLocation: locationDamage.transferLocation,
+          damage: locationDamage.transferredDamage,
+        }),
       );
     }
   }
@@ -399,18 +398,18 @@ export function emitDamagePsrEvents(input: {
     ) {
       currentSession = appendEvent(
         currentSession,
-        createPSRTriggeredEvent(
-          currentSession.id,
-          currentSession.events.length,
-          input.turn,
-          GamePhase.WeaponAttack,
-          input.targetId,
-          'Leg damage (internal structure exposed)',
-          0,
-          'leg_damage',
-          targetUnit?.piloting,
-          PSRTrigger.LegDamage,
-        ),
+        createPSRTriggeredEvent({
+          gameId: currentSession.id,
+          sequence: currentSession.events.length,
+          turn: input.turn,
+          phase: GamePhase.WeaponAttack,
+          unitId: input.targetId,
+          reason: 'Leg damage (internal structure exposed)',
+          additionalModifier: 0,
+          triggerSource: 'leg_damage',
+          basePilotingSkill: targetUnit?.piloting,
+          reasonCode: PSRTrigger.LegDamage,
+        }),
       );
       break;
     }
@@ -427,18 +426,18 @@ export function emitDamagePsrEvents(input: {
   ) {
     currentSession = appendEvent(
       currentSession,
-      createPSRTriggeredEvent(
-        currentSession.id,
-        currentSession.events.length,
-        input.turn,
-        GamePhase.WeaponAttack,
-        input.targetId,
-        '20+ damage this phase',
-        0,
-        'phase_damage_20_plus',
-        targetUnit?.piloting,
-        PSRTrigger.PhaseDamage20Plus,
-      ),
+      createPSRTriggeredEvent({
+        gameId: currentSession.id,
+        sequence: currentSession.events.length,
+        turn: input.turn,
+        phase: GamePhase.WeaponAttack,
+        unitId: input.targetId,
+        reason: '20+ damage this phase',
+        additionalModifier: 0,
+        triggerSource: 'phase_damage_20_plus',
+        basePilotingSkill: targetUnit?.piloting,
+        reasonCode: PSRTrigger.PhaseDamage20Plus,
+      }),
     );
   }
 

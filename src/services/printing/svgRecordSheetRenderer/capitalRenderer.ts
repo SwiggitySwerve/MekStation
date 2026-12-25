@@ -18,7 +18,6 @@ import {
   paperDir,
 } from './renderTemplated';
 import { TemplateRecordSheetRenderer } from './templateRecordSheetRenderer';
-export { bindCapital } from './capital/bindings';
 export { capitalInventory } from './capital/inventory';
 
 const SVG = 'http://www.w3.org/2000/svg';

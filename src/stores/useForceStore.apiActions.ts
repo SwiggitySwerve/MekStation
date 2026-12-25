@@ -7,6 +7,7 @@ import type {
 } from '@/types/force';
 
 import { ForcePosition } from '@/types/force';
+import { loadJson } from '@/utils/loadJson';
 
 import type {
   AssignmentResponse,
@@ -45,11 +46,10 @@ function loadForcesAction(
       loadingSetter(set),
       async () => {
         const isStale = startList();
-        const response = await fetch('/api/forces');
-        if (!response.ok) {
-          throw new Error('Failed to load forces');
-        }
-        const data = await readJson<ListForcesResponse>(response);
+        const data = await loadJson<ListForcesResponse>(
+          'The forces could not be loaded',
+          '/api/forces',
+        );
         // The list may have been read before a change that finished meanwhile.
         if (isStale()) return get().loadForces();
         set({ forces: data.forces, isLoading: false });

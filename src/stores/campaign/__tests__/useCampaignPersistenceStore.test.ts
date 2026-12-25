@@ -18,7 +18,7 @@ import { toast } from '@/components/shared/Toast';
 import { storeCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import {
   createGuestCoopSession,
   createHostCoopSession,
@@ -1109,7 +1109,7 @@ describe('useCampaignPersistenceStore', () => {
       const state = useCampaignPersistenceStore.getState();
       expect(result).toEqual({
         status: 'error',
-        errorMessage: 'server responded 403',
+        errorMessage: 'MekStation answered with error 403',
       });
       expect(state.saveRefusal ?? null).toBeNull();
     });

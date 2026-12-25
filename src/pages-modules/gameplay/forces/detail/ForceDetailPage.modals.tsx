@@ -33,7 +33,8 @@ export function EditNameModal({
     setName(currentName);
     setDescription(currentDescription || '');
     setAffiliation(currentAffiliation || '');
-  }, [currentAffiliation, currentDescription, currentName]);
+    // Opening and closing both put the saved values back in the fields.
+  }, [currentAffiliation, currentDescription, currentName, isOpen]);
   const formId = useId();
   const reasonId = useId();
   const hasName = !!name.trim();

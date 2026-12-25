@@ -264,12 +264,7 @@ export default function ForceDetailPage(): React.ReactElement {
   );
 
   if (!isInitialized || forceLoading) {
-    return (
-      <ForceLoadingState
-        forceLoading={forceLoading}
-        isInitialized={isInitialized}
-      />
-    );
+    return <ForceLoadingState />;
   }
 
   if (!force) {

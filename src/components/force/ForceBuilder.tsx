@@ -46,8 +46,6 @@ export interface ForceBuilderProps {
   isSwapping?: boolean;
   /** Called when assignments should be swapped */
   onSwapAssignments?: (assignmentId1: string, assignmentId2: string) => void;
-  /** Additional CSS classes */
-  className?: string;
 }
 
 // =============================================================================
@@ -118,7 +116,6 @@ export function ForceBuilder({
   onMakeLead,
   isSwapping = false,
   onSwapAssignments,
-  className = '',
 }: ForceBuilderProps): React.ReactElement {
   const [firstSwapSlot, setFirstSwapSlot] = useState<string | null>(null);
   // Leaving swap mode forgets the first slot.
@@ -142,7 +139,7 @@ export function ForceBuilder({
   );
 
   return (
-    <div className={`space-y-4 ${className}`}>
+    <div className="space-y-4">
       <div className="-mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
         <Badge variant="slate">{getForceTypeName(force.forceType)}</Badge>
         <Badge variant={getStatusBadgeVariant(force.status)}>

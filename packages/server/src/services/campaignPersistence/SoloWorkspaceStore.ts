@@ -4,7 +4,7 @@
  */
 import type Database from 'better-sqlite3';
 
-import { tableExists } from '@/services/persistence/tableExists';
+import { tableExists } from '@/services/persistence/sqliteSchema';
 
 function installed(db: Database.Database): boolean {
   return tableExists(db, 'solo_campaign_workspaces');

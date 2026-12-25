@@ -1,12 +1,13 @@
 import type { StateCreator } from 'zustand';
 
+import { loadJson } from '@/utils/loadJson';
+
 import type {
   EncounterStore,
   ListEncountersResponse,
 } from './useEncounterStoreTypes';
 
 import {
-  readJson,
   runLoadingStoreAction,
   type LoadingStorePatch,
 } from './utils/apiStoreActions';
@@ -36,11 +37,10 @@ export function loadEncountersAction(
       loadingSetter(set),
       async () => {
         const isStale = encounterChanges.startList();
-        const response = await fetch('/api/encounters');
-        if (!response.ok) {
-          throw new Error('Failed to load encounters');
-        }
-        const data = await readJson<ListEncountersResponse>(response);
+        const data = await loadJson<ListEncountersResponse>(
+          'The encounters could not be loaded',
+          '/api/encounters',
+        );
         // An older request that answers last has an older list.
         if (request < shown) return;
         // This one may have been read before a change that finished meanwhile.
@@ -63,10 +63,10 @@ export async function reloadEncountersAfterMutation(
   get: EncounterGet,
 ): Promise<boolean> {
   await get().loadEncounters();
-  const { error } = get();
-  if (error === null) return true;
+  if (get().error === null) return true;
   set({
-    error: `Encounter saved, but the list could not be refreshed. Reload to see it. ${error}`,
+    error:
+      'Encounter saved, but the list could not be refreshed. Reload to see it.',
     isLoading: false,
   });
   return false;

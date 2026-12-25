@@ -30,6 +30,7 @@ import {
 
 import { rangedTargetNumber } from './toHit/aggregation';
 import { calculateToHit } from './toHit/calculate';
+import { calculateHexTargetTerrainModifier } from './toHit/environmentModifiers';
 
 /** What a gun is aimed at; artillery has its own rules (artillery/RULES.md). */
 export type TerrainTargetKind = Exclude<HexTargetKind, 'artillery'>;
@@ -178,7 +179,8 @@ function isAdjacentBuilding(
 
 /**
  * To-hit number of a hex. A hex is immobile (HexTarget.java:147-150) and its
- * own woods and smoke add nothing (Compute.java:3184-3260). An adjacent
+ * own woods and smoke add nothing, a heavy industrial zone adds 1
+ * (Compute.java:3184-3260, 3309-3311). An adjacent
  * building is hit without a roll (ComputeToHit.java:1100-1110): it gets the
  * target number 2, which every roll meets.
  */
@@ -223,6 +225,7 @@ export function hexTargetToHit(input: {
     minRange: input.minRange,
     weaponId: input.weaponId,
   });
+  const ownTerrain = calculateHexTargetTerrainModifier(input.hex);
   const modifiers: IToHitModifier[] = [
     ...base.modifiers.map(({ name, value, source, description }) => ({
       name,
@@ -230,6 +233,7 @@ export function hexTargetToHit(input: {
       source,
       description,
     })),
+    ...(ownTerrain ? [ownTerrain] : []),
     ...input.interveningTerrain,
   ];
   return { toHitNumber: rangedTargetNumber(modifiers), modifiers };

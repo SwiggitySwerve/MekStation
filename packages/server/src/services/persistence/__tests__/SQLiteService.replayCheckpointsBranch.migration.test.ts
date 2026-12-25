@@ -265,6 +265,6 @@ describe('replay checkpoint branch pin', () => {
         {},
         db.prepare('SELECT MAX(version) AS version FROM migrations').get(),
       ),
-    ).toStrictEqual({ version: 37 });
+    ).toStrictEqual({ version: 38 });
   });
 });

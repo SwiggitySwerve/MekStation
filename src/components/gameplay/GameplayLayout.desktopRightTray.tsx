@@ -5,7 +5,6 @@ import type { GameSide, IGameSession } from '@/types/gameplay';
 
 import type { IFoggedContact } from './fogVisibility';
 
-import { ShellSlot, useTacticalShell } from './TacticalCommandShell';
 import { TacticalUnitInspector } from './TacticalUnitInspector';
 
 export interface RecordSheetOrInspectorProps {
@@ -24,6 +23,9 @@ export interface RecordSheetOrInspectorProps {
    */
   readonly friendlyRecordSheet: React.ReactNode;
 }
+
+/** No per-opponent rules: the inspector uses its default for every opponent. */
+const NO_VISIBILITY_SCOPES = {};
 
 interface DesktopRightTrayProps extends RecordSheetOrInspectorProps {
   readonly expanded: boolean;
@@ -45,24 +47,22 @@ export function RecordSheetOrInspector({
   supplemental,
   friendlyRecordSheet,
 }: RecordSheetOrInspectorProps): React.ReactElement {
-  const { state } = useTacticalShell();
-  const inspectedUnitId = state.inspectedUnit ?? selectedUnitId;
-  const inspectedUnitSide = inspectedUnitId
-    ? session.currentState.units[inspectedUnitId]?.side
+  const inspectedUnitSide = selectedUnitId
+    ? session.currentState.units[selectedUnitId]?.side
     : null;
   const isFriendly = inspectedUnitSide === viewerSide;
 
-  return isFriendly || inspectedUnitId === null ? (
+  return isFriendly || selectedUnitId === null ? (
     <>{friendlyRecordSheet}</>
   ) : (
     <TacticalUnitInspector
-      inspectedUnitId={inspectedUnitId}
+      inspectedUnitId={selectedUnitId}
       session={session}
       viewerPlayerId={viewerPlayerId}
       viewerSide={viewerSide}
-      opponentVisibilityScopes={state.opponentVisibilityScopes}
+      opponentVisibilityScopes={NO_VISIBILITY_SCOPES}
       supplemental={supplemental}
-      fogContact={fogContactFor(inspectedUnitId)}
+      fogContact={fogContactFor(selectedUnitId)}
     />
   );
 }
@@ -80,37 +80,33 @@ export function DesktopRightTray({
     if (sheet.current) sheet.current.scrollTop = 0;
   }, [detail.selectedUnitId, detail.session.currentState.phase, expanded]);
 
-  return (
-    <ShellSlot id="right-tray" ownerId="RecordSheetPanel">
-      {expanded ? (
-        <aside
-          aria-label="Unit details"
-          className="bg-surface-base border-border-theme absolute inset-y-0 right-0 z-10 flex w-(--tactical-tray-width) flex-col border-l shadow-2xl"
-        >
-          <div
-            className="group absolute inset-y-0 -left-1.5 z-10 flex w-3 cursor-col-resize items-center justify-center"
-            onMouseDown={onStartDragging}
-            data-testid="resize-handle"
-          >
-            <span className="bg-border-theme-strong group-hover:bg-accent h-12 w-1 rounded-full" />
-          </div>
-          <div
-            ref={sheet}
-            className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
-            data-testid="record-sheet-panel"
-          >
-            {planningPanel}
-            <RecordSheetOrInspector {...detail} />
-          </div>
-        </aside>
-      ) : (
-        <div
-          data-testid="record-sheet-panel"
-          className="bg-surface-deep/90 text-text-theme-muted border-border-theme-subtle pointer-events-none absolute bottom-4 left-4 max-w-[40%] rounded-md border px-3 py-2 text-xs shadow-md"
-        >
-          {detail.friendlyRecordSheet}
-        </div>
-      )}
-    </ShellSlot>
+  return expanded ? (
+    <aside
+      aria-label="Unit details"
+      className="bg-surface-base border-border-theme absolute inset-y-0 right-0 z-10 flex w-(--tactical-tray-width) flex-col border-l shadow-2xl"
+    >
+      <div
+        className="group absolute inset-y-0 -left-1.5 z-10 flex w-3 cursor-col-resize items-center justify-center"
+        onMouseDown={onStartDragging}
+        data-testid="resize-handle"
+      >
+        <span className="bg-border-theme-strong group-hover:bg-accent h-12 w-1 rounded-full" />
+      </div>
+      <div
+        ref={sheet}
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+        data-testid="record-sheet-panel"
+      >
+        {planningPanel}
+        <RecordSheetOrInspector {...detail} />
+      </div>
+    </aside>
+  ) : (
+    <div
+      data-testid="record-sheet-panel"
+      className="bg-surface-deep/90 text-text-theme-muted border-border-theme-subtle pointer-events-none absolute bottom-4 left-4 max-w-[40%] rounded-md border px-3 py-2 text-xs shadow-md"
+    >
+      {detail.friendlyRecordSheet}
+    </div>
   );
 }

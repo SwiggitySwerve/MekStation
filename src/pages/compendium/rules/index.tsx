@@ -193,12 +193,12 @@ const ruleSections: RuleSection[] = [
       {
         title: 'Standard Jump Jets',
         content:
-          'Light mechs: 0.5t each. Medium mechs: 1t each. Heavy mechs: 1t each. Assault mechs: 2t each.',
+          'Light mechs: 0.5t each. Medium mechs: 0.5t each. Heavy mechs: 1t each. Assault mechs: 1t each up to 85 tons, 2t each above.',
       },
       {
         title: 'Improved Jump Jets',
         content:
-          'Double the weight of standard jump jets but can jump farther (2× max jump MP).',
+          'Double the weight of standard jump jets, but can jump as far as the running MP instead of the walking MP.',
       },
       {
         title: 'MASC',

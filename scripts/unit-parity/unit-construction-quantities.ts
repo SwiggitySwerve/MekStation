@@ -24,6 +24,7 @@ import {
   type IRawSerializedUnit,
 } from '../../packages/engine/src/services/units/unitLoaderService';
 import { getUnitTypeRegistry } from '../../packages/engine/src/services/units/UnitTypeRegistry';
+import { getTotalAllocatedArmor } from '../../packages/engine/src/types/construction/ArmorAllocation';
 import {
   getLocationSlotCount,
   getLocationsForConfig,
@@ -37,7 +38,6 @@ import {
   type IVehicle,
   type IVTOL,
 } from '../../packages/engine/src/types/unit/VehicleInterfaces';
-import { getTotalAllocatedArmor } from '../../packages/engine/src/unit-editor/unitState';
 import {
   getProtoArmorPoints,
   PROTO_CRITICAL_SLOT_COUNT,
@@ -255,7 +255,7 @@ function quantityEntry(
       status: 'failed-local',
       reason: fact.failure,
     };
-  const compared = compareVerifierNumber(java.value, fact.values[key], 'raw');
+  const compared = compareVerifierNumber(java.value, fact.values[key]);
   return {
     key,
     unit,

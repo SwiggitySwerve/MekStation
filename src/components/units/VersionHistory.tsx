@@ -197,10 +197,10 @@ export function VersionHistory(
             type="button"
             variant="secondary"
             size="sm"
-            aria-label="Retry Version History"
+            aria-label="Try Again: Version History"
             onClick={onRetry}
           >
-            Retry
+            Try Again
           </Button>
         </div>
       )}

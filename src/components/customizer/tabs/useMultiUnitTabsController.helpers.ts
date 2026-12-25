@@ -14,7 +14,7 @@ import {
   unitLoaderService,
   type FamilyEditorState,
 } from '@/services/units/unitLoaderService';
-import { registerCapitalShipView } from '@/services/units/unitLoaderService/capitalShipView';
+import { registerCapitalShipView } from '@/services/units/unitLoaderService/capitalShipViewRegistry';
 import { getStoreForUnitType } from '@/services/units/unitLoaderService/definitionTypes';
 import { createAerospaceFromFullState } from '@/stores/aerospaceStoreRegistry';
 import { createBattleArmorFromFullState } from '@/stores/battleArmorStoreRegistry';
@@ -24,11 +24,11 @@ import { createUnitFromFullState } from '@/stores/unitStoreRegistry';
 import {
   useTabManagerStore,
   type TabManagerState,
-  type UnitTemplate,
 } from '@/stores/useTabManagerStore';
 import { createVehicleFromFullState } from '@/stores/vehicleStoreRegistry';
 import { TechBase } from '@/types/enums/TechBase';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { type IMechTemplate as UnitTemplate } from '@/unit-editor/unitTemplates';
 import { logger } from '@/utils/logger';
 import { generateUUID } from '@/utils/uuid';
 

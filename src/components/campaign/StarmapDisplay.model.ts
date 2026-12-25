@@ -64,8 +64,6 @@ export interface StarmapDisplayProps {
     Record<string, IStarmapSystemAnnotation>
   >;
   readonly onSystemClick?: (id: string) => void;
-  readonly onSystemHover?: (id: string | null) => void;
-  readonly className?: string;
 }
 
 export const MIN_ZOOM = 0.1;

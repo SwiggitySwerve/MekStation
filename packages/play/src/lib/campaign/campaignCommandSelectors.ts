@@ -42,10 +42,6 @@ import { getAllUnits } from '@/types/campaign/Force';
 import { isContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
 
-// =============================================================================
-// Empty Projection Constants
-// =============================================================================
-
 /** Frozen empty offer / loan arrays — shared for a stable reference. */
 const EMPTY_PERSONNEL_OFFERS: readonly IPersonnelMarketOffer[] = Object.freeze(
   [],
@@ -60,10 +56,6 @@ const EMPTY_CONTRACT_MARKET: ICampaignContractMarket = Object.freeze({
   declinedOfferIds: Object.freeze([]),
 });
 
-// =============================================================================
-// Personnel Market
-// =============================================================================
-
 /**
  * Project the personnel-market hiring pool. Returns an empty array when
  * the campaign has no market this cycle (design D7 — empty, not error).
@@ -77,10 +69,6 @@ export function selectPersonnelMarket(
   const extended = normalizeMarketOffers(campaign) as ICampaignWithCommand;
   return extended.personnelMarket ?? EMPTY_PERSONNEL_OFFERS;
 }
-
-// =============================================================================
-// Finances
-// =============================================================================
 
 /**
  * Read the current campaign balance. Returns `Money.ZERO` for a campaign
@@ -199,10 +187,6 @@ export function selectDailyCostProjection(
   };
 }
 
-// =============================================================================
-// Loans
-// =============================================================================
-
 /**
  * Project the campaign's loan ledger. Returns an empty array for a
  * campaign that has never taken a loan (design D7).
@@ -228,10 +212,6 @@ export function selectActiveLoans(
 ): readonly ICampaignLoan[] {
   return selectLoans(campaign).filter((loan) => loan.status === 'active');
 }
-
-// =============================================================================
-// Contracts
-// =============================================================================
 
 /**
  * Get the contracts eligible for scenario generation.
@@ -284,10 +264,6 @@ export function selectActiveContract(
 ): IContract | null {
   return selectActiveContracts(campaign)[0] ?? null;
 }
-
-// =============================================================================
-// Contract Market
-// =============================================================================
 
 /**
  * Project the full contract-market state — offers plus declined-offer

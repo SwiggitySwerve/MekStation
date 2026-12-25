@@ -63,8 +63,6 @@ import { isDefinitionForFamily } from './definitionTypes';
 import { resolveEquipmentId } from './equipmentResolution';
 import { UnsupportedUnitConfigurationError } from './movementConfiguration';
 
-export { vehicleEditorSchema } from '@/types/unit/VehicleSerialization';
-
 type UnsupportedVehicleField =
   | 'unitType'
   | 'motionType'

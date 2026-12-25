@@ -15,23 +15,15 @@ import {
   checkEquipmentIntroductionYears,
   classifyEquipmentTechBase,
   equipmentIntroductionErrors,
-  INTRO_YEAR_MARGIN,
   isAmmoExcludedFromIntroYear,
-  isIntroducedByValidationYear,
   isRetrofittableIntroExemptEquipment,
   resolveEquipmentIntroYear,
-  resolveValidationYears,
   unitTechSideFromIdentity,
 } from '../equipmentIntroduction';
 import {
   decodeBlkUnitTechnology,
   decodeMtfUnitTechnology,
 } from '../unitTechnology';
-import {
-  INTRO_YEAR_MARGIN as CORE_INTRO_YEAR_MARGIN,
-  isIntroducedByValidationYear as coreIsIntroducedByValidationYear,
-  resolveValidationYears as coreResolveValidationYears,
-} from '../validationYear';
 
 // Owner ruling 2026-11-03. MegaMek 48fcb2f64 TechAdvancement.java:691-699,
 // 720-735 chooses the first available phase and applies its own approximation.
@@ -70,14 +62,6 @@ describe('pinned prototype dates, distinct from production or common dates', () 
       expect(violations(introductionYear - 5)).toEqual([]);
     },
   );
-});
-
-describe('equipmentIntroduction shared re-exports', () => {
-  it('re-exports the single validationYear owner symbols', () => {
-    expect(INTRO_YEAR_MARGIN).toBe(CORE_INTRO_YEAR_MARGIN);
-    expect(resolveValidationYears).toBe(coreResolveValidationYears);
-    expect(isIntroducedByValidationYear).toBe(coreIsIntroducedByValidationYear);
-  });
 });
 
 describe('tech-base classification and BOTH / mixed-tech rules (TestEntity.java:1500-1503)', () => {

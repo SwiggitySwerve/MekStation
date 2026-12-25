@@ -11,12 +11,12 @@ import { ForceCard } from '@/pages-modules/gameplay/encounters/PreBattlePage.sec
 import { resetCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { unitSearchService } from '@/services/units/UnitSearchService';
-import { Era } from '@/types/enums/Era';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
 import { ForcePosition, ForceStatus, ForceType } from '@/types/force';
 import { ICustomUnitIndexEntry } from '@/types/persistence/UnitPersistence';
+import { Era } from '@/types/temporal/Era';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 const battlemechIndex = JSON.parse(

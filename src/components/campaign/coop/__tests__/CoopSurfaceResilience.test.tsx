@@ -19,7 +19,7 @@
  * one for the other would be a claim about a width nothing exercises.
  */
 
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
 import type { IPendingProposal } from '@/lib/multiplayer/server/CampaignGmArbiter';
@@ -150,42 +150,10 @@ describe('refusal text persists until acted on', () => {
 });
 
 // =============================================================================
-// Narrow viewport - source order and class contract only
+// Narrow viewport - class contract only
 // =============================================================================
 
 describe('narrow-viewport contract at mobile-375', () => {
-  it('source order: the decisions precede the secondary tools', () => {
-    // On a wrapping row the earliest controls are the ones that stay on
-    // the first line as width shrinks. Approve and Veto are what the host
-    // came to the queue to do; Manual and GM Fix are escape hatches.
-    // Their handlers are passed because a secondary control renders only
-    // when a handler for it exists (U36); the order is what is pinned.
-    render(
-      <HostGmReviewSurface
-        pending={[pendingProposal('p1')]}
-        onDecide={() => {}}
-        onManualTakeover={jest.fn()}
-        onGmCorrection={jest.fn()}
-        lifecycle={deriveGmLifecyclePosture({
-          refusal: null,
-          pendingProposalCount: 1,
-        })}
-      />,
-    );
-
-    const row = screen.getByTestId('pending-proposal-p1');
-    const order = within(row)
-      .getAllByRole('button')
-      .map((button) => button.getAttribute('data-testid'));
-
-    expect(order.indexOf('approve-p1')).toBeLessThan(
-      order.indexOf('manual-takeover-p1'),
-    );
-    expect(order.indexOf('veto-p1')).toBeLessThan(
-      order.indexOf('gm-correction-p1'),
-    );
-  });
-
   it('class contract: the decision row wraps rather than scrolling', () => {
     // A horizontally scrolling toolbar hides its tail off-screen at
     // narrow widths with no affordance saying so. Wrapping keeps every

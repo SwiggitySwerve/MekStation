@@ -6,7 +6,7 @@ import type { MatchLogPrefixVerdict } from '@/lib/p2p/matchLogPrefix';
 import type { IGameSession } from '@/types/gameplay';
 import type { IGameplaySessionPort } from '@/types/gameplay/GameplaySessionPort';
 
-import { toastHelpers } from '@/components/shared/Toast';
+import { toast } from '@/components/shared/Toast';
 import { useP2PPeerPresence } from '@/hooks/useP2PPeerPresence';
 import {
   deriveReconnectRoomCode,
@@ -131,7 +131,7 @@ function persistSessionArtifact(
     } catch (error) {
       statuses.set(session.id, 'failed');
       logger.warn(failureMessage, { sessionId: session.id, error });
-      toastHelpers.error(failureMessage);
+      toast({ message: failureMessage, variant: 'error' });
     }
   })();
 }

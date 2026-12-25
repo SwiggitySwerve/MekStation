@@ -774,19 +774,18 @@ export function evaluate(
       detail: `malformed: ${lastGreenIssue}; the committed baseline alone was used`,
     };
   } else if (
-    lastGreen.measure !== measure ||
-    (rules.requireSameBaselineBlob &&
-      lastGreen.baselineSha256 !== baselineSha256)
+    rules.requireSameBaselineBlob &&
+    lastGreen.baselineSha256 !== baselineSha256
   ) {
     report.lastGreen = {
       status: 'stale',
-      detail: `last green (${lastGreen.runSha ?? '?'}) was measured against a different baseline: the committed baseline alone was used`,
+      detail: `last green (${lastGreen.runSha}) was measured against a different baseline: the committed baseline alone was used`,
     };
   } else {
     tightening = lastGreen.units;
     report.lastGreen = {
       status: 'applied',
-      detail: `tightened to the last green nightly (${lastGreen.runSha ?? '?'})`,
+      detail: `tightened to the last green nightly (${lastGreen.runSha})`,
     };
   }
 

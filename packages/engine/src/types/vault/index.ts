@@ -19,6 +19,3 @@ export * from './VaultContactTypes';
 
 // 5. Sync: ChangeLog, SyncState, P2P types
 export * from './VaultSyncTypes';
-
-// 6. Versioning: Version history, Offline queue types
-export * from './VaultVersioningTypes';

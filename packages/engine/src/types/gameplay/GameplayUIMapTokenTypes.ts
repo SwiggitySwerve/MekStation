@@ -207,11 +207,8 @@ export interface IBattleArmorPassengerBadge {
 /**
  * Visual token shared base — fields common to every per-type variant.
  *
- * Per Council #1 PR8 (Momus god-type concern), `IUnitToken` is now a
- * discriminated union over `unitType`. Each variant extends this base
- * with only its legal per-type fields. Per-type fields stay OPTIONAL —
- * fog-of-war redaction can strip them, and PR8 deliberately does not
- * promote them to required (out of scope per Oracle Phase 3 ruling).
+ * `IUnitToken` is a discriminated union over `unitType`. Each variant
+ * extends this base with only its legal per-type fields.
  */
 export interface IUnitTokenBase {
   /** Unit ID */
@@ -248,25 +245,23 @@ export interface IUnitTokenBase {
   /** Is this unit a valid target? */
   readonly isValidTarget: boolean;
   /**
-   * Per `add-attack-phase-ui` § 2.2: is this unit the currently
-   * locked-in attack target (i.e. `useGameplayStore.attackPlan.targetUnitId
-   * === unitId` during the Weapon Attack phase)?  When true the per-type
+   * Is this unit the currently locked-in attack target (i.e.
+   * `useGameplayStore.attackPlan.targetUnitId === unitId` during the
+   * Weapon Attack phase)?  When true the per-type
    * token renderers paint a pulsing red ring around the token.  Distinct
    * from `isValidTarget` (which flags every fireable enemy) — only one
    * token is the "active" target at a time.
    */
   readonly isActiveTarget?: boolean;
   /**
-   * Per `attack-phase-intent-composer` (design D6): is this unit a
-   * SECONDARY target of the composed volley (carries at least one weapon
-   * assignment but is not the primary)? Renders a visually distinct,
+   * Is this unit a SECONDARY target of the composed volley (carries at
+   * least one weapon assignment but is not the primary)? Renders a visually distinct,
    * non-color-redundant encoding (dashed ring) beside the primary's
    * pulsing ring. Mutually exclusive with `isActiveTarget` in practice.
    */
   readonly isSecondaryTarget?: boolean;
   /**
-   * Per `attack-phase-intent-composer` (Attack Intent Map Interaction):
-   * while the composer is active, set when NO weapon of the composing
+   * While the composer is active, set when NO weapon of the composing
    * unit can legally engage this enemy under the composed twist. The
    * value is the rules-backed reason, surfaced on inspection.
    */
@@ -345,8 +340,7 @@ export interface IAerospaceToken extends IUnitTokenBase {
   /**
    * Current altitude level (0–10). 0 = landed. Wired from
    * `IAerospaceCombatState.altitude` via the unified `unitStateToToken`
-   * adapter (`packages/engine/src/lib/battle-session/unitStateToToken.ts`). Per
-   * `wire-combat-behavior-dispatch` (Council #1 PR7).
+   * adapter (`packages/engine/src/lib/battle-session/unitStateToToken.ts`).
    */
   readonly altitude: number;
   /**
@@ -415,9 +409,6 @@ export interface IProtoMechToken extends IUnitTokenBase {
  * components accept their narrowed variant directly. Per-type fields are
  * required on their variants; fog-redacted hidden enemies are projected as
  * the safe Mech variant so these fields never leak through last-known tokens.
- *
- * Per Council #1 PR8 (Momus god-type concern). Replaces the prior flat
- * interface with 19 optional cross-type fields.
  */
 export type IUnitToken =
   | IMechToken

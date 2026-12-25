@@ -7,8 +7,11 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
 import { applyPreset } from '@/lib/campaign/presetService';
+import { customEnrollmentRefusal } from '@/lib/campaign/wizard/customEnrollmentRefusal';
 import {
+  getAssignedUnitIdForPilot,
   initialRosterPilotEntry,
+  resolvePilotAssignmentsForSubmit,
   wizardPilotName,
   wizardPilotOptions,
 } from '@/lib/campaign/wizard/wizardEnrollment';
@@ -32,12 +35,6 @@ import type {
   SelectedPilot,
   SelectedUnit,
 } from './CreateCampaignPage.types';
-
-import {
-  getAssignedUnitIdForPilot,
-  resolvePilotAssignmentsForSubmit,
-} from './CreateCampaignPage.utils';
-import { customEnrollmentRefusal } from './customEnrollmentVersion';
 
 type ToastVariant = 'success' | 'error';
 
@@ -366,8 +363,6 @@ export async function submitCampaignCreation({
       if (pending?.campaignId === campaignId)
         pending = { campaignId, choices, pilots };
     }
-
-    if (!campaignId) return;
 
     await store.getState().saveCampaign();
     // No option any more: a 409 is never retried, so opting out of a

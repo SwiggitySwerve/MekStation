@@ -75,10 +75,7 @@ function populateStaticAliasMappings(nameToIdMap: Map<string, string>): void {
   // Coolant Pod
   nameToIdMap.set('coolant-pod', 'coolant-pod');
 
-  // Rocket launchers with -pp suffix (prototype/primitive)
-  nameToIdMap.set('rocket-launcher-10-pp', 'rl10');
-  nameToIdMap.set('rocket-launcher-15-pp', 'rl15');
-  nameToIdMap.set('rocket-launcher-20-pp', 'rl20');
+  // Rocket launchers
   nameToIdMap.set('rocket-launcher-10', 'rl10');
   nameToIdMap.set('rocket-launcher-15', 'rl15');
   nameToIdMap.set('rocket-launcher-20', 'rl20');
@@ -101,9 +98,6 @@ function populateStaticAliasMappings(nameToIdMap: Map<string, string>): void {
 
   // Prototype weapons
   nameToIdMap.set('prototype-er-medium-laser', 'er-medium-laser');
-  nameToIdMap.set('prototype-rocket-launcher-10', 'rl10');
-  nameToIdMap.set('prototype-rocket-launcher-15', 'rl15');
-  nameToIdMap.set('prototype-rocket-launcher-20', 'rl20');
   nameToIdMap.set('er-large-laser-prototype', 'er-large-laser');
   nameToIdMap.set('prototype-er-large-laser', 'er-large-laser');
 

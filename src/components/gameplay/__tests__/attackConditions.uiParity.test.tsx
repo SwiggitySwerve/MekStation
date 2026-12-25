@@ -43,7 +43,6 @@ import type {
   IWeaponStatus,
 } from '@/types/gameplay';
 
-import { hexTerrainFromGrid } from '@/engine/GameEngine.helpers';
 import { declareInteractiveSessionAttackGroup } from '@/engine/InteractiveSession.actions.attack';
 import { projectComposerAssignments } from '@/lib/battle-session/planning/attackForecast';
 import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
@@ -69,18 +68,19 @@ import {
   startGame,
 } from '@/utils/gameplay/gameSession';
 import { appendEvent } from '@/utils/gameplay/gameSessionEvents';
-import { buildUnitInfoLookup } from '@/utils/gameplay/viewerVisibility';
+import { hexTerrainFromGrid } from '@/utils/gameplay/sessionTerrain';
+import {
+  buildUnitInfoLookup,
+  buildGameplayVisibilityState,
+} from '@/utils/gameplay/viewerVisibility';
 import { inferWeaponCategory } from '@/utils/gameplay/weaponAttackBuilder';
 
 import { buildWeaponPaletteRows } from '../AttackIntentComposer/AttackIntentComposer.model';
 import { GameplayLayout } from '../GameplayLayout';
 import { buildCommandPreviewInputs } from '../GameplayLayout.commandPreview';
 import { buildGameplayTacticalProjectionFrame } from '../GameplayLayout.tacticalProjection';
-import {
-  buildGameplayTokenProjection,
-  buildGameplayVisibilityState,
-} from '../GameplayLayout.tokens';
-import { HexMapDisplay } from '../HexMapDisplay';
+import { buildGameplayTokenProjection } from '../GameplayLayout.tokens';
+import { HexMapDisplay } from '../HexMapDisplay/HexMapDisplay';
 import {
   areLineOfSightOverlayPropsEqual,
   LineOfSightOverlay,

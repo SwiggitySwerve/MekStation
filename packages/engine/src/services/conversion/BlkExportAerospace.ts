@@ -23,7 +23,7 @@ import {
   resolveFighterArmor,
   resolveSmallCraftArmor,
   resolveSmallCraftArmorTag,
-} from '@/utils/construction/aerospace/editorMassMappings';
+} from '@/utils/construction/aerospace/aerospaceArmorIdentity';
 import {
   INVALID_FWS_FUEL_POINTS,
   isFwsFuelPointCount,

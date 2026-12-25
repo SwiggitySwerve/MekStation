@@ -105,10 +105,13 @@ export function WeaponSelector({
             // Default to -1 (energy / unlimited) when the unit has no
             // ammo entry — matches how `IAIUnitState.ammo` is shaped.
             const ammoRemaining = ammo[weapon.id] ?? -1;
-            const bracket = getWeaponRangeBracket(
-              rangeToTarget,
-              weaponRangeProfile(weapon),
-            );
+            const bracket =
+              rangeToTarget === undefined
+                ? undefined
+                : getWeaponRangeBracket(
+                    rangeToTarget,
+                    weaponRangeProfile(weapon),
+                  );
             return (
               <WeaponRow
                 key={weapon.id}
@@ -118,7 +121,9 @@ export function WeaponSelector({
                 ammoRemaining={ammoRemaining}
                 onToggle={() => onToggle(weapon.id)}
                 outOfRange={bracket === RangeBracket.OutOfRange}
-                activeRangeBracket={bracketLabel(bracket)}
+                activeRangeBracket={
+                  bracket === undefined ? null : bracketLabel(bracket)
+                }
               />
             );
           })}

@@ -2,7 +2,6 @@ import {
   useVehicleStoreApi,
   type VehicleStore,
 } from '@/stores/useVehicleStore';
-import { selectVehicleBarMaterialRating } from '@/utils/construction/vehicle/editorArmor';
 
 import { useArmorAutoAllocate } from '../shared/useArmorAutoAllocate';
 
@@ -14,7 +13,7 @@ const designFacts = (state: VehicleStore) => ({
   armorType: state.armorType,
   armorTonnage: state.armorTonnage,
   barRating: state.barRating,
-  barMaterialRating: selectVehicleBarMaterialRating(state),
+  barMaterialRating: state.barMaterialRating,
   armorTechRating: state.armorTechRating,
   usesBarArmor: state.usesBarArmor,
   isSuperheavy: state.isSuperheavy,

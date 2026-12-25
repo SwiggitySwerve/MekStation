@@ -6,16 +6,14 @@ import { GamePhase } from '@/types/gameplay';
 import type { ICriticalResolutionResult } from './criticalHitResolution';
 import type { D6Roller } from './diceTypes';
 
+import { buildDefaultComponentDamageState } from './componentDamage';
 import { resolveCriticalHits } from './criticalHitResolution';
 import {
   createDamageAppliedEvent,
   createLocationDestroyedEvent,
 } from './gameEvents';
 import { appendCritInducedAmmoExplosionEvents } from './gameSessionAttackResolution.ammoExplosions';
-import {
-  buildDefaultComponentDamageState,
-  emitCriticalEvents,
-} from './gameSessionAttackResolutionHelpers';
+import { emitCriticalEvents } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
 import { criticalSlotsNow } from './weaponExplosion';
 

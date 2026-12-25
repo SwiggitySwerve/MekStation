@@ -19,7 +19,7 @@ import {
   useCampaignStore,
 } from '@/stores/campaign/useCampaignStore';
 import { usePilotStore } from '@/stores/usePilotStore';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { createGuestCoopSession } from '@/types/campaign/CoopSession';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
@@ -323,14 +323,14 @@ describe('PostBattleReviewPage — Apply before the pilot vault loaded (review F
     // The pilot API is back: the retry has to load the vault (async) first.
     mockPilotApi(200);
     fireEvent.click(retry);
-    expect(retry).toHaveTextContent('Retrying…');
+    expect(retry).toHaveTextContent('Trying Again…');
 
     await waitFor(() =>
       expect(routerPush).toHaveBeenCalledWith(
         expect.stringContaining('pendingBattle=match-001'),
       ),
     );
-    expect(screen.queryByText('Retrying…')).not.toBeInTheDocument();
+    expect(screen.queryByText('Trying Again…')).not.toBeInTheDocument();
     expect(missions()).toBe(1);
     expect(records()).toEqual(['match-001']);
     expect(requests).toEqual([

@@ -105,7 +105,6 @@ export function createEmptyVTOLArmorAllocation(): IVTOLArmorAllocation {
 }
 
 // Compatibility export; construction owns installed-location arithmetic.
-export { getTotalVehicleArmor } from '@/utils/construction/vehicle/armor';
 
 // =============================================================================
 // Vehicle Mounted Equipment

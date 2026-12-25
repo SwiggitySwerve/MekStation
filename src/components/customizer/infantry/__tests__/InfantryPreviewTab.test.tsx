@@ -156,27 +156,7 @@ describe('InfantryRecordSheetPreview — latest render wins', () => {
 describe('buildInfantryUnitObject — record-sheet dispatch wiring', () => {
   it('builds an object that dispatches to the infantry kind', () => {
     const store = makeInfantryStore();
-    const s = store.getState();
-    const unitObject = buildInfantryUnitObject({
-      id: s.id,
-      name: s.name,
-      chassis: s.chassis,
-      model: s.model,
-      techBase: s.techBase,
-      rulesLevel: s.rulesLevel,
-      year: s.year,
-      platoonComposition: s.platoonComposition,
-      infantryMotive: s.infantryMotive,
-      armorKit: s.armorKit,
-      primaryWeapon: s.primaryWeapon,
-      primaryWeaponId: s.primaryWeaponId,
-      secondaryWeapon: s.secondaryWeapon,
-      secondaryWeaponId: s.secondaryWeaponId,
-      secondaryWeaponCount: s.secondaryWeaponCount,
-      fieldGuns: s.fieldGuns,
-      specialization: s.specialization,
-      hasAntiMechTraining: s.hasAntiMechTraining,
-    });
+    const unitObject = buildInfantryUnitObject(store.getState());
 
     expect(getRecordSheetDispatchKind(unitObject)).toBe('infantry');
     expect(dispatchTargetFromUnit(unitObject).kind).toBe('infantry');

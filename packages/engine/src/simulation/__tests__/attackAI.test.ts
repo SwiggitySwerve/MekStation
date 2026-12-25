@@ -161,6 +161,8 @@ describe('AttackAI', () => {
   });
 
   describe('selectTarget', () => {
+    const shooter = createMockUnit({ unitId: 'shooter' });
+
     it('should return a target from the provided list', () => {
       const attackAI = new AttackAI();
       const random = new SeededRandom(12345);
@@ -170,7 +172,7 @@ describe('AttackAI', () => {
         createMockUnit({ unitId: 'target-3' }),
       ];
 
-      const selected = attackAI.selectTarget(targets, random);
+      const selected = attackAI.selectTarget(targets, random, shooter);
 
       expect(selected).not.toBeNull();
       expect(targets.map((t) => t.unitId)).toContain(selected?.unitId);
@@ -180,7 +182,7 @@ describe('AttackAI', () => {
       const attackAI = new AttackAI();
       const random = new SeededRandom(12345);
 
-      const selected = attackAI.selectTarget([], random);
+      const selected = attackAI.selectTarget([], random, shooter);
 
       expect(selected).toBeNull();
     });
@@ -198,8 +200,8 @@ describe('AttackAI', () => {
       const random1 = new SeededRandom(54321);
       const random2 = new SeededRandom(54321);
 
-      const selected1 = attackAI.selectTarget(targets, random1);
-      const selected2 = attackAI.selectTarget(targets, random2);
+      const selected1 = attackAI.selectTarget(targets, random1, shooter);
+      const selected2 = attackAI.selectTarget(targets, random2, shooter);
 
       expect(selected1?.unitId).toBe(selected2?.unitId);
     });
@@ -213,7 +215,7 @@ describe('AttackAI', () => {
       const results = new Set<string>();
       for (let seed = 0; seed < 100; seed++) {
         const random = new SeededRandom(seed);
-        const selected = attackAI.selectTarget(targets, random);
+        const selected = attackAI.selectTarget(targets, random, shooter);
         if (selected) {
           results.add(selected.unitId);
         }

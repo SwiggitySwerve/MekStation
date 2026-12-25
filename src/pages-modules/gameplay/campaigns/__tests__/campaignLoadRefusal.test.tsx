@@ -41,7 +41,7 @@ describe('campaign load errors under the reader gate', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
     expect(reloadPage).toHaveBeenCalledTimes(1);
     expect(loadStatus.loadCampaign).not.toHaveBeenCalled();
-    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Try Again' })).toBeNull();
   });
 
   it('offers Reload, not Retry, on a command page', () => {
@@ -96,14 +96,16 @@ describe('campaign load errors under the reader gate', () => {
       render(
         <CampaignBayLoadError campaignId="c1" loadStatus={status(null)} />,
       );
-      expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: 'Try Again' }),
+      ).toBeInTheDocument();
     });
   });
 
   it('keeps Retry for every other error', () => {
     const loadStatus = status(null);
     render(<CampaignBayLoadError campaignId="c1" loadStatus={loadStatus} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
     expect(loadStatus.loadCampaign).toHaveBeenCalledWith('c1');
   });
 });

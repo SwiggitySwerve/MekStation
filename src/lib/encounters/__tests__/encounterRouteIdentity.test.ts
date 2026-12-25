@@ -214,6 +214,12 @@ describe('encounter page links', () => {
       }),
     ).toBe('/gameplay/encounters/enc-1/pre-battle?campaignId=camp-1');
     expect(
+      buildEncounterDetailHref('enc-1', {
+        campaignId: ' campaign-1 ',
+        missionId: '[missionId]',
+      }),
+    ).toBe('/gameplay/encounters/enc-1?campaignId=campaign-1');
+    expect(
       buildEncounterQuickSimHref('enc-1', {
         campaignId: '[campaignId]',
         missionId: [],

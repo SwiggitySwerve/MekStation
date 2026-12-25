@@ -847,3 +847,18 @@ describe('a refused desktop settings write', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 });
+
+describe('maximum recent files field', () => {
+  it('can be emptied and typed again', () => {
+    mockSettings = settings;
+    render(<DesktopSettingsDialog isOpen onClose={jest.fn()} />);
+    fireEvent.click(screen.getByRole('tab', { name: /Advanced/ }));
+    const field = () => screen.getByLabelText('Maximum recent files');
+
+    fireEvent.change(field(), { target: { value: '' } });
+    expect(field()).toHaveValue(null);
+    fireEvent.change(field(), { target: { value: '2' } });
+    fireEvent.change(field(), { target: { value: '25' } });
+    expect(field()).toHaveValue(25);
+  });
+});

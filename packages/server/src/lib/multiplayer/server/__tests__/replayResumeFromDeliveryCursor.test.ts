@@ -365,6 +365,7 @@ describe('resuming across an out-of-order sealed reveal', () => {
 
     Object.assign(seated.store, {
       appendViewerDeliveryRecord: async () => {},
+      appendViewerDeliveryRecords: async () => {},
       listViewerDeliveryRecords: async () =>
         record.map((slot, deliverySequence) => ({
           matchId: MATCH,

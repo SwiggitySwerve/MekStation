@@ -29,6 +29,7 @@ import {
   type BattleArmorState,
   createDefaultBattleArmorState,
 } from '@/unit-editor/battleArmorState';
+import { withMainGunLabel } from '@/unit-editor/protoMechMainGunLabel';
 import {
   type ProtoMechState,
   createDefaultProtoMechState,
@@ -60,8 +61,6 @@ import {
   mapUnitTechBaseIdentity,
 } from './componentMappers';
 import { UnsupportedUnitConfigurationError } from './movementConfiguration';
-
-export { PROTO_ARMOR_CODES } from '@/utils/construction/protomech/armorType';
 
 function enumValue<T extends string>(
   values: Record<string, T>,
@@ -184,9 +183,7 @@ export function mapProtoMechDefinitionToState(
         chassisType,
       ),
     hasMainGun: source.hasMainGun,
-    mainGunWeaponId: equipment.find(
-      (e) => e.location === ProtoMechLocation.MAIN_GUN,
-    )?.equipmentId,
+    ...withMainGunLabel({ equipment }),
     hasMyomerBooster,
     hasMagneticClamps: equipment.some(isProtoMagneticClampEquipment),
     armorType: PROTO_ARMOR_CODES[source.armor.type],
@@ -204,7 +201,6 @@ export function mapProtoMechDefinitionToState(
       chassisType,
       source.hasMainGun,
     ),
-    equipment,
     librarySource: definition,
     ...mapUnitTechBaseIdentity('protomechs', definition),
   };

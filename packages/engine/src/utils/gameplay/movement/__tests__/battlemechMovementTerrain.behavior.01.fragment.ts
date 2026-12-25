@@ -107,28 +107,28 @@ describe('BattleMech movement, terrain, and modifier behavior', () => {
     let grid = createHexGrid({ radius: 3 });
     grid = setHex(grid, { q: 0, r: -1 }, { terrain: TerrainType.LightWoods });
 
-    const lightWoods = validateMovement(
+    const lightWoods = validateMovement({
       grid,
-      positionAtOrigin(),
-      { q: 0, r: -1 },
-      Facing.North,
-      MovementType.Walk,
-      { walkMP: 2, runMP: 3, jumpMP: 0 },
-    );
+      position: positionAtOrigin(),
+      destination: { q: 0, r: -1 },
+      newFacing: Facing.North,
+      movementType: MovementType.Walk,
+      capability: { walkMP: 2, runMP: 3, jumpMP: 0 },
+    });
 
     expect(lightWoods.valid).toBe(true);
     expect(lightWoods.mpCost).toBe(2);
     expect(lightWoods.heatGenerated).toBe(1);
 
     grid = setHex(grid, { q: 0, r: -1 }, { terrain: TerrainType.HeavyWoods });
-    const heavyWoods = validateMovement(
+    const heavyWoods = validateMovement({
       grid,
-      positionAtOrigin(),
-      { q: 0, r: -1 },
-      Facing.North,
-      MovementType.Walk,
-      { walkMP: 2, runMP: 3, jumpMP: 0 },
-    );
+      position: positionAtOrigin(),
+      destination: { q: 0, r: -1 },
+      newFacing: Facing.North,
+      movementType: MovementType.Walk,
+      capability: { walkMP: 2, runMP: 3, jumpMP: 0 },
+    });
 
     expect(heavyWoods.valid).toBe(false);
     expect(heavyWoods.error).toContain('costs 3 MP');
@@ -137,14 +137,14 @@ describe('BattleMech movement, terrain, and modifier behavior', () => {
 
   it('charges same-hex facing changes as turning MP', () => {
     const grid = createHexGrid({ radius: 3 });
-    const result = validateMovement(
+    const result = validateMovement({
       grid,
-      positionAtOrigin(),
-      { q: 0, r: 0 },
-      Facing.Northeast,
-      MovementType.Walk,
-      { walkMP: 1, runMP: 2, jumpMP: 0 },
-    );
+      position: positionAtOrigin(),
+      destination: { q: 0, r: 0 },
+      newFacing: Facing.Northeast,
+      movementType: MovementType.Walk,
+      capability: { walkMP: 1, runMP: 2, jumpMP: 0 },
+    });
     const decomposition = decomposeMovementSteps({
       from: { q: 0, r: 0 },
       to: { q: 0, r: 0 },
@@ -152,6 +152,7 @@ describe('BattleMech movement, terrain, and modifier behavior', () => {
       toFacing: Facing.Northeast,
       movementType: MovementType.Walk,
       mpUsed: 1,
+      movementContext: {},
     });
 
     expect(result).toMatchObject({
@@ -180,28 +181,28 @@ describe('BattleMech movement, terrain, and modifier behavior', () => {
 
   it('charges terminal facing changes after ground movement', () => {
     const grid = createHexGrid({ radius: 3 });
-    const result = validateMovement(
+    const result = validateMovement({
       grid,
-      {
+      position: {
         ...positionAtOrigin(),
         facing: Facing.Southeast,
       },
-      { q: 1, r: 0 },
-      Facing.South,
-      MovementType.Walk,
-      { walkMP: 2, runMP: 3, jumpMP: 0 },
-    );
-    const overBudget = validateMovement(
+      destination: { q: 1, r: 0 },
+      newFacing: Facing.South,
+      movementType: MovementType.Walk,
+      capability: { walkMP: 2, runMP: 3, jumpMP: 0 },
+    });
+    const overBudget = validateMovement({
       grid,
-      {
+      position: {
         ...positionAtOrigin(),
         facing: Facing.Southeast,
       },
-      { q: 1, r: 0 },
-      Facing.South,
-      MovementType.Walk,
-      { walkMP: 1, runMP: 2, jumpMP: 0 },
-    );
+      destination: { q: 1, r: 0 },
+      newFacing: Facing.South,
+      movementType: MovementType.Walk,
+      capability: { walkMP: 1, runMP: 2, jumpMP: 0 },
+    });
     const decomposition = decomposeMovementSteps({
       from: { q: 0, r: 0 },
       to: { q: 1, r: 0 },
@@ -214,6 +215,7 @@ describe('BattleMech movement, terrain, and modifier behavior', () => {
         { q: 1, r: 0 },
       ],
       grid,
+      movementContext: {},
     });
 
     expect(result).toMatchObject({

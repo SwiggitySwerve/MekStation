@@ -24,7 +24,6 @@ import { pilotOrCrewState } from '../recordSheetLiveFacts';
 import { panelClass, remainingStructure } from '../soloUnitDisplay';
 import { shownBattleGoal } from '../turnSequence/shownBattleGoal';
 
-export { panelClass } from '../soloUnitDisplay';
 const headingClass = 'text-text-theme-primary text-sm font-semibold';
 
 const OWNER_TONE: Record<SoloActivationOwner, string> = {

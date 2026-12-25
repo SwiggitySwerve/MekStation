@@ -17,8 +17,8 @@ import {
 } from '@/services/persistence/IndexedDBService';
 import { getSavedUnitWeightClassFromData } from '@/services/units/customUnitMetadata';
 import { mapRowsSkippingFailures } from '@/services/units/unitIndexMapper';
-import { Era, getUnitEra } from '@/types/enums/Era';
 import { TechBase } from '@/types/enums/TechBase';
+import { Era, getUnitEra } from '@/types/temporal/Era';
 import { generateUUID } from '@/utils/uuid';
 
 /**
