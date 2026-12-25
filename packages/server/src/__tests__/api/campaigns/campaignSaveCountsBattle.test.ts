@@ -240,6 +240,43 @@ describe('a campaign with a shared log', () => {
     expect(record().body.finances.balance).toBe(after.body.finances.balance);
   });
 
+  it('keeps nothing of a save that failed, and counts the battle once after a reload', async () => {
+    const before = record();
+    const pool = await loggedPool();
+    const db = getSQLiteService().getDatabase();
+    // The receipt is written last, behind the row and the log.
+    db.exec(`CREATE TRIGGER no_receipt
+      BEFORE INSERT ON campaign_combat_outcome_inbox
+      BEGIN SELECT RAISE(ABORT, 'the disk is busy'); END`);
+    try {
+      expect((await countingPut([wonBattle('m-1')])).status).toBe(500);
+    } finally {
+      db.exec('DROP TRIGGER no_receipt');
+    }
+    expect(record()).toEqual(before);
+    expect(await loggedPool()).toBe(pool);
+
+    expect((await countingPut([wonBattle('m-1')])).status).toBe(200);
+    expect(await loggedPool()).toBe(WRECK);
+    expect(receipts()).toEqual(['m-1']);
+  });
+
+  it('counts once when two tabs of the host both count the battle', async () => {
+    const otherTab = record();
+    expect((await countingPut([wonBattle('m-1')])).status).toBe(200);
+    expect(
+      (await countingPut([wonBattle('m-1')], { base: otherTab })).status,
+    ).toBe(409);
+    // The other tab saves its own copy, the battle in it, over the new version.
+    const overtaken = { ...otherTab, version: record().version };
+    expect(
+      (await countingPut([wonBattle('m-1')], { base: overtaken })).status,
+    ).toBe(200);
+
+    expect(await loggedPool()).toBe(WRECK);
+    expect(receipts()).toEqual(['m-1']);
+  });
+
   it('takes a battle counted by the day the host ran without a connection', async () => {
     const day = new Date(record().body.currentDate);
     day.setUTCDate(day.getUTCDate() + 1);
