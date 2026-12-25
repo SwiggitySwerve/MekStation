@@ -49,8 +49,9 @@ successful approvals.
   gyro, cockpit, sensors, life support, actuators or ammunition stay, and so does
   any hit in a location that was destroyed afterwards. The statistics stay as
   rolled. A piece that two hits destroyed works again once both are taken back.
-- One approval in a solo battle may set the heat and the rounds of one bin: two
-  events, written only when neither is refused. A hosted order carries one value.
+- One approval may set the heat and the rounds of one bin: two events, written
+  only when neither is refused. A hosted order carries the two as a list. A
+  server from before that list cannot read it and refuses the order.
 - Stale ready previews are rechecked, and unknown preview IDs refuse before
   preparation, engine calls, session updates or ledger writes.
 - The public summary of a correction is the text of its row in the battle log

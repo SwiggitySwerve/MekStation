@@ -14,7 +14,10 @@ import type {
 } from '@/types/gameplay';
 
 import { GameEventType } from '@/types/gameplay';
+import { diceRollerFromD6 } from '@/utils/gameplay/diceTypes';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
+import { resolveHexAttacks } from '@/utils/gameplay/hexAttackResolution';
+import { START_FIRES } from '@/utils/gameplay/hexFireId';
 
 import type { InteractiveSession } from '../InteractiveSession';
 
@@ -176,6 +179,36 @@ it('harms them and heats the aircraft once', () => {
     hydrateGameSessionFromEvents(id, events).currentState.units.fighter
       ?.combatState,
   ).toEqual(currentState.units.fighter?.combatState);
+});
+
+it.each([
+  [[], [], 'the building'],
+  [[START_FIRES], [2, 3, 5, 5], 'the building, and lights its hex'],
+])('with the rules %j a hit on a building', (optionalRules, dice) => {
+  const session = overLand(3);
+  const planned = plan(session, order(run(1, 1), lasers.slice(0, 1)));
+  if (!planned.ok) throw new Error(planned.reason);
+  // The laser hits; then come the accident and the ignition, 7 + 2 + 0 here.
+  const queue = [6, 6, ...dice];
+  const d6 = jest.fn(() => {
+    const die = queue.shift();
+    if (die === undefined) throw new Error('Unexpected die');
+    return die;
+  });
+  const { events } = resolveHexAttacks(
+    {
+      ...planned.session,
+      config: { ...planned.session.config, optionalRules },
+    },
+    diceRollerFromD6(d6),
+    session.getGrid(),
+  );
+  expect(queue).toEqual([]);
+  expect(
+    events
+      .filter(({ type }) => type === GameEventType.TerrainChanged)
+      .map(({ payload }) => (payload as ITerrainChangedPayload).reason),
+  ).toEqual(dice.length ? ['weapons_fire', 'fire'] : ['weapons_fire']);
 });
 
 it('misses woods behind higher ground at altitude 1', () => {

@@ -16,6 +16,7 @@ import type {
 import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 
 import { takenBack } from '@/components/gameplay/TacticalActionDock/gmEquipmentChoices';
+import { currentValueCorrection } from '@/components/gameplay/TacticalActionDock/gmPlannedCorrection';
 import { recordEvent } from '@/engine/__tests__/recordEvent';
 import { recordPayload } from '@/engine/__tests__/recordHit';
 import { GameEngine } from '@/engine/GameEngine';
@@ -31,7 +32,6 @@ import {
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
 
 import { useGmTacticalInterventionSurface } from '../gmTacticalInterventionSurface';
-import { currentValueCorrection } from '../gmTacticalValueCorrections';
 
 const ARMOR = { head: 9, center_torso: 20, center_torso_rear: 6, left_arm: 10 };
 const STRUCTURE = { head: 3, center_torso: 16, left_arm: 8 };

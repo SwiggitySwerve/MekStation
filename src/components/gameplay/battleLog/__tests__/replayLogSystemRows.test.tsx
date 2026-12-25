@@ -167,6 +167,18 @@ it.each<[GameEventType, unknown, string]>([
   ],
   [
     T.HexAttackResolved,
+    {
+      ...hexShot,
+      hit: true,
+      damage: 5,
+      targetKind: 'building',
+      ignitionRoll: 10,
+      ignitionNumber: 9,
+    },
+    '<swords> Atlas LRM 15 → Building 4,-1 <roll>9<to-hit>7+ <impact> 5, Lit',
+  ],
+  [
+    T.HexAttackResolved,
     { ...hexShot, hit: false, damage: 0 },
     '<swords> Atlas LRM 15 → Woods 4,-1 <roll>9<to-hit>7+ <close>',
   ],
