@@ -56,7 +56,6 @@ const afterBattle = (wounds: number) =>
       side: GameSide.Player,
       pilotState: { finalStatus: PilotFinalStatus.Wounded, wounds },
     } as unknown as IUnitCombatDelta,
-    outcomeWonByPlayer: false,
     entry: person(),
     pilot: null,
   })!.patch;

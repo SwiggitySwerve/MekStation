@@ -73,7 +73,7 @@ describe('a save written before appliedOn existed', () => {
   });
 
   it('loads through the local-storage deserializer the same way', () => {
-    const campaign = deserializeCampaign(state, new Map(), new Map());
+    const campaign = deserializeCampaign(state);
     const entries = campaign.recentlyAppliedOutcomes ?? [];
 
     expect(entries.map((o) => o.matchId)).toEqual([

@@ -1,6 +1,8 @@
 import type { IHexCoordinate } from '@/types/gameplay';
 import type {
+  ITacticalMapProjectionSourceReference,
   TacticalMapCombatProjectionStatus,
+  TacticalMapHexProjectionIntent,
   TacticalMapHexProjectionStatus,
   TacticalMapMovementCostProjectionStatus,
   TacticalMapMovementHazardProjectionStatus,
@@ -13,6 +15,21 @@ export type SvgDataAttributes = Record<
   string,
   string | number | null | undefined
 >;
+
+/** The tactical projection of one hex, as the hex cell's layers receive it. */
+export interface HexTacticalProjectionProps {
+  readonly tacticalProjectionBlockedReasons?: readonly string[];
+  readonly tacticalProjectionCombatStatus?: TacticalMapCombatProjectionStatus;
+  readonly tacticalProjectionExplanation?: string;
+  readonly tacticalProjectionIntent?: TacticalMapHexProjectionIntent;
+  readonly tacticalProjectionMovementCostReasons?: readonly string[];
+  readonly tacticalProjectionMovementCostStatus?: TacticalMapMovementCostProjectionStatus;
+  readonly tacticalProjectionMovementHazardReasons?: readonly string[];
+  readonly tacticalProjectionMovementHazardStatus?: TacticalMapMovementHazardProjectionStatus;
+  readonly tacticalProjectionMovementStatus?: TacticalMapMovementProjectionStatus;
+  readonly tacticalProjectionSourceReferences?: readonly ITacticalMapProjectionSourceReference[];
+  readonly tacticalProjectionStatus?: TacticalMapHexProjectionStatus;
+}
 
 export function formatHexOverlayLabel({
   hex,
@@ -59,19 +76,21 @@ export function buildOverlayAttributes({
   tacticalProjectionMovementStatus,
   tacticalProjectionStatus,
   overlayState,
-}: {
+}: Pick<
+  HexTacticalProjectionProps,
+  | 'tacticalProjectionCombatStatus'
+  | 'tacticalProjectionExplanation'
+  | 'tacticalProjectionMovementCostReasons'
+  | 'tacticalProjectionMovementCostStatus'
+  | 'tacticalProjectionMovementHazardReasons'
+  | 'tacticalProjectionMovementHazardStatus'
+  | 'tacticalProjectionMovementStatus'
+  | 'tacticalProjectionStatus'
+> & {
   readonly overlayBlockedReasons?: string;
   readonly overlayLabel?: string;
   readonly overlayRuleReferences?: string;
   readonly overlaySourceReferences?: string;
-  readonly tacticalProjectionCombatStatus?: TacticalMapCombatProjectionStatus;
-  readonly tacticalProjectionExplanation?: string;
-  readonly tacticalProjectionMovementCostReasons?: readonly string[];
-  readonly tacticalProjectionMovementCostStatus?: TacticalMapMovementCostProjectionStatus;
-  readonly tacticalProjectionMovementHazardReasons?: readonly string[];
-  readonly tacticalProjectionMovementHazardStatus?: TacticalMapMovementHazardProjectionStatus;
-  readonly tacticalProjectionMovementStatus?: TacticalMapMovementProjectionStatus;
-  readonly tacticalProjectionStatus?: TacticalMapHexProjectionStatus;
   readonly overlayState: HexOverlayState;
 }): SvgDataAttributes {
   return {

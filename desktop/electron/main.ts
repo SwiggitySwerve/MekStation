@@ -249,6 +249,7 @@ class MekStationApp {
     });
 
     this.menuManager.initialize();
+    this.menuManager.setDeveloperTools(this.getSettings().enableDevTools);
 
     // Update recent files in menu
     if (this.recentFilesService) {
@@ -294,6 +295,7 @@ class MekStationApp {
   }): void {
     handleSettingsChange({
       event,
+      menuManager: this.menuManager,
       recentFilesService: this.recentFilesService,
       sendToRenderer: (channel, ...args) => {
         this.windows.broadcast(channel, ...args);

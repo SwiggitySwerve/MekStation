@@ -210,9 +210,7 @@ it('keeps a commander and a company from the host to a guest', async () => {
     window.localStorage.getItem(CAMPAIGN_STORE_PERSIST_NAME)!,
   );
   expect(
-    deserializeCampaign(cached.state.campaign, new Map(), new Map()).forces.get(
-      lance,
-    ),
+    deserializeCampaign(cached.state.campaign).forces.get(lance),
   ).toMatchObject(held);
   expect(new Map(row().body.forces).get(lance)).toMatchObject(held);
 

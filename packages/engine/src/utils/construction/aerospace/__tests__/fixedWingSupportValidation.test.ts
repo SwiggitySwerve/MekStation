@@ -19,9 +19,6 @@
  * - `mm-data`: `50f7efef0c9f775b0258f8283525ed4f906e1985`
  */
 
-import type { IBlkDocument } from '@/types/formats/BlkFormat';
-
-import { BlkParserService } from '@/services/conversion/BlkParserService';
 import fwsFixtures from '@/services/units/handlers/__tests__/fixtures/fixed-wing-support.json';
 import { getUnitSourceTechnology } from '@/services/units/handlers/blkUnitTechnology';
 import { FixedWingSupportUnitHandler } from '@/services/units/handlers/FixedWingSupportUnitHandler';
@@ -35,23 +32,13 @@ import {
   assessAerospaceSource,
   validateAerospaceSource,
 } from '../sourceValidation';
+import { parseBlkOrThrow } from './editorMass.liveFidelity.test-helpers';
+import {
+  importAndValidate,
+  parseBlkTags,
+} from './fixedWingSupport.test-helpers';
 
-const parser = new BlkParserService();
 const fwsHandler = new FixedWingSupportUnitHandler();
-
-function parseBlk(
-  tags: Readonly<Record<string, string | undefined>>,
-): IBlkDocument {
-  const content = Object.entries(tags)
-    .filter((entry): entry is [string, string] => entry[1] !== undefined)
-    .map(([tag, value]) => `<${tag}>\n${value}\n</${tag}>`)
-    .join('\n\n');
-  const parsed = parser.parse(content);
-  if (!parsed.success) {
-    throw new Error(`BLK parse failed: ${parsed.error.errors.join('; ')}`);
-  }
-  return parsed.data.document;
-}
 
 const BASE_FWS_TAGS: Readonly<Record<string, string | undefined>> = {
   BlockVersion: '1',
@@ -73,22 +60,6 @@ const BASE_FWS_TAGS: Readonly<Record<string, string | undefined>> = {
   armor: '10\n10\n10\n10',
 };
 
-function importAndValidate(doc: IBlkDocument, validationYear?: number) {
-  const parsed = fwsHandler.parse(doc);
-  if (!parsed.success) {
-    throw new Error(
-      `FWS handler parse failed: ${JSON.stringify(parsed.error)}`,
-    );
-  }
-  return {
-    unit: parsed.data.unit,
-    validation: fwsHandler.validate(
-      parsed.data.unit,
-      validationYear !== undefined ? { validationYear } : undefined,
-    ),
-  };
-}
-
 beforeAll(() => {
   initializeUnitTypeHandlers();
 });
@@ -96,7 +67,7 @@ beforeAll(() => {
 describe('FixedWingSupport introduction-year material priority (BLKFile.java:501-525, TestEntity.java:1513-1554)', () => {
   it('checks explicit non-BAR armor_type intro date even when barrating is present', () => {
     // IS Reactive armor (code 2, intro 3063) paired with barrating 10.
-    const reactiveDoc = parseBlk({
+    const reactiveDoc = parseBlkTags({
       ...BASE_FWS_TAGS,
       year: '3050',
       armor_type: '2',
@@ -119,7 +90,7 @@ describe('FixedWingSupport introduction-year material priority (BLKFile.java:501
     expect(importAndValidate(reactiveDoc, 3058).validation.isValid).toBe(true);
 
     // Clan Ferro-Lamellor (code 16, intro 3070) paired with barrating 10.
-    const lamellorDoc = parseBlk({
+    const lamellorDoc = parseBlkTags({
       ...BASE_FWS_TAGS,
       type: 'Clan Level 3',
       year: '3060',
@@ -138,7 +109,7 @@ describe('FixedWingSupport introduction-year material priority (BLKFile.java:501
     // Mixed (IS Chassis) + Ferro-Fibrous (1) + barrating 10 at year 2800:
     // Clan armor_tech_level=2 -> Clan FF (intro 2815 > 2805) fails;
     // omitted armor_tech_level -> IS FF (intro 2557 <= 2805) passes.
-    const clanFf = parseBlk({
+    const clanFf = parseBlkTags({
       ...BASE_FWS_TAGS,
       type: 'Mixed (IS Chassis) Advanced',
       year: '2800',
@@ -153,7 +124,7 @@ describe('FixedWingSupport introduction-year material priority (BLKFile.java:501
     );
     expect(validateAerospaceSourceIntroYears(clanFf, 2810)).toEqual([]);
 
-    const isFf = parseBlk({
+    const isFf = parseBlkTags({
       ...BASE_FWS_TAGS,
       type: 'Mixed (IS Chassis) Advanced',
       year: '2800',
@@ -166,7 +137,7 @@ describe('FixedWingSupport introduction-year material priority (BLKFile.java:501
   });
 
   it('keeps BAR armor (explicit 43..51 or barrating-only) and patchwork (7) working cleanly', () => {
-    const explicitBar = parseBlk({
+    const explicitBar = parseBlkTags({
       ...BASE_FWS_TAGS,
       year: '2100',
       armor_type: '51',
@@ -175,7 +146,7 @@ describe('FixedWingSupport introduction-year material priority (BLKFile.java:501
     });
     expect(validateAerospaceSourceIntroYears(explicitBar)).toEqual([]);
 
-    const barOnly = parseBlk({
+    const barOnly = parseBlkTags({
       ...BASE_FWS_TAGS,
       year: '2100',
       armor_type: undefined,
@@ -183,7 +154,7 @@ describe('FixedWingSupport introduction-year material priority (BLKFile.java:501
     });
     expect(validateAerospaceSourceIntroYears(barOnly)).toEqual([]);
 
-    const patchwork = parseBlk({
+    const patchwork = parseBlkTags({
       ...BASE_FWS_TAGS,
       year: '3050',
       armor_type: '7',
@@ -210,7 +181,7 @@ describe('FixedWingSupport armor point limit (TestSupportVehicle.java:585-620,10
   ] as const)(
     'allows %s t FWS at %i pts and rejects %i + 1 pts on source, direct, and handler paths',
     (tonnage, maxArmor) => {
-      const atMax = parseBlk({
+      const atMax = parseBlkTags({
         ...BASE_FWS_TAGS,
         tonnage: String(tonnage),
         SafeThrust: '2',
@@ -232,7 +203,7 @@ describe('FixedWingSupport armor point limit (TestSupportVehicle.java:585-620,10
         ),
       ).toEqual([]);
 
-      const overMax = parseBlk({
+      const overMax = parseBlkTags({
         ...BASE_FWS_TAGS,
         tonnage: String(tonnage),
         SafeThrust: '2',
@@ -260,7 +231,7 @@ describe('FixedWingSupport armor point limit (TestSupportVehicle.java:585-620,10
 
 describe('FixedWingSupport uniform armor over-allocation (TestSupportVehicle.java:630-639,1055; TestEntity.java:1106-1168)', () => {
   it('catches BAR 2 Tech B small FWS over-allocation (6 > 5, Outrider analogue) and passes at 5 pts', () => {
-    const over = parseBlk({
+    const over = parseBlkTags({
       ...BASE_FWS_TAGS,
       tonnage: '4.999',
       SafeThrust: '2',
@@ -278,7 +249,7 @@ describe('FixedWingSupport uniform armor over-allocation (TestSupportVehicle.jav
     expect(handlerErrors).toContain(expected);
     expect(handlerErrors.filter((e) => e === expected)).toHaveLength(1);
 
-    const exact = parseBlk({
+    const exact = parseBlkTags({
       ...BASE_FWS_TAGS,
       tonnage: '4.999',
       SafeThrust: '2',
@@ -293,7 +264,7 @@ describe('FixedWingSupport uniform armor over-allocation (TestSupportVehicle.jav
   });
 
   it('catches Standard (32 > 31, Air Car analogue) and Commercial (24 > 23) non-BAR uniform over-allocation', () => {
-    const standardOver = parseBlk({
+    const standardOver = parseBlkTags({
       ...BASE_FWS_TAGS,
       armor_type: '0',
       barrating: undefined,
@@ -308,7 +279,7 @@ describe('FixedWingSupport uniform armor over-allocation (TestSupportVehicle.jav
       expectedStd,
     ]);
 
-    const standardOk = parseBlk({
+    const standardOk = parseBlkTags({
       ...BASE_FWS_TAGS,
       armor_type: '0',
       barrating: undefined,
@@ -318,7 +289,7 @@ describe('FixedWingSupport uniform armor over-allocation (TestSupportVehicle.jav
     expect(validateAerospaceSource(standardOk)).toEqual([]);
     expect(importAndValidate(standardOk).validation.isValid).toBe(true);
 
-    const commercialOver = parseBlk({
+    const commercialOver = parseBlkTags({
       ...BASE_FWS_TAGS,
       armor_type: '10',
       barrating: '5',
@@ -332,7 +303,7 @@ describe('FixedWingSupport uniform armor over-allocation (TestSupportVehicle.jav
       expectedComm,
     ]);
 
-    const commercialOk = parseBlk({
+    const commercialOk = parseBlkTags({
       ...BASE_FWS_TAGS,
       armor_type: '10',
       barrating: '5',
@@ -346,7 +317,7 @@ describe('FixedWingSupport uniform armor over-allocation (TestSupportVehicle.jav
   it('honors authored armor_tech_level side override for Mixed-tech Ferro-Fibrous over-allocation at both half-ton and kg boundaries', () => {
     // Half-ton (150 t): 143 pts IS FF = 8.0 t -> floor(8.0 / 0.056) = 142 < 143 (over-allocated);
     // 143 pts Clan FF (armor_tech_level=2) = 7.5 t -> floor(7.5 / 0.052) = 144 >= 143 (valid).
-    const isFfOver = parseBlk({
+    const isFfOver = parseBlkTags({
       ...BASE_FWS_TAGS,
       type: 'Mixed (IS Chassis) Advanced',
       tonnage: '150',
@@ -362,7 +333,7 @@ describe('FixedWingSupport uniform armor over-allocation (TestSupportVehicle.jav
       'Armor allocated (143) exceeds the 142 points its armor tonnage provides',
     ]);
 
-    const clanFfOk = parseBlk({
+    const clanFfOk = parseBlkTags({
       ...BASE_FWS_TAGS,
       type: 'Mixed (IS Chassis) Advanced',
       tonnage: '150',
@@ -377,7 +348,7 @@ describe('FixedWingSupport uniform armor over-allocation (TestSupportVehicle.jav
 
     // Kilogram (< 5 t): 8 pts IS FF = 0.447 t -> floor(0.447 / 0.056) = 7 < 8 (over-allocated);
     // 8 pts Clan FF (armor_tech_level=2) = 0.417 t -> floor(0.417 / 0.052) = 8 >= 8 (valid).
-    const smallIsFfOver = parseBlk({
+    const smallIsFfOver = parseBlkTags({
       ...BASE_FWS_TAGS,
       type: 'Mixed (IS Chassis) Advanced',
       tonnage: '4.999',
@@ -392,7 +363,7 @@ describe('FixedWingSupport uniform armor over-allocation (TestSupportVehicle.jav
       'Armor allocated (8) exceeds the 7 points its armor tonnage provides',
     ]);
 
-    const smallClanFfOk = parseBlk({
+    const smallClanFfOk = parseBlkTags({
       ...BASE_FWS_TAGS,
       type: 'Mixed (IS Chassis) Advanced',
       tonnage: '4.999',
@@ -408,7 +379,7 @@ describe('FixedWingSupport uniform armor over-allocation (TestSupportVehicle.jav
   });
 
   it('reports unsupported patchwork diagnostic for patchwork FWS armor instead of treating it as valid', () => {
-    const patchwork = parseBlk({
+    const patchwork = parseBlkTags({
       ...BASE_FWS_TAGS,
       armor_type: '7',
       barrating: undefined,
@@ -438,7 +409,7 @@ describe('FixedWingSupport uniform armor over-allocation (TestSupportVehicle.jav
 
 describe('FixedWingSupport BAR range, tech-rating max, and Armored Chassis Mod (TestSupportVehicle.java:1057-1075,1291-1297)', () => {
   it('enforces BAR 2..10 range when barrating is omitted or out-of-range on BAR armor', () => {
-    const omittedBarOnBarCode = parseBlk({
+    const omittedBarOnBarCode = parseBlkTags({
       ...BASE_FWS_TAGS,
       armor_type: '51',
       barrating: undefined,
@@ -451,7 +422,7 @@ describe('FixedWingSupport BAR range, tech-rating max, and Armored Chassis Mod (
       'Armor must have a BAR between 2 and 10.',
     );
 
-    const outOfRangeBar = parseBlk({
+    const outOfRangeBar = parseBlkTags({
       ...BASE_FWS_TAGS,
       armor_type: '51',
       barrating: '11',
@@ -462,7 +433,7 @@ describe('FixedWingSupport BAR range, tech-rating max, and Armored Chassis Mod (
     );
 
     // Absent armor_type with invalid barrating=1: BAR error only, never misclassified as non-BAR.
-    const barOnlyOutOfRange = parseBlk({
+    const barOnlyOutOfRange = parseBlkTags({
       ...BASE_FWS_TAGS,
       armor_type: undefined,
       barrating: '1',
@@ -477,7 +448,7 @@ describe('FixedWingSupport BAR range, tech-rating max, and Armored Chassis Mod (
 
   it('enforces BAR armor tech-rating maximum including structural_tech_rating fallback and zero-armor designs', () => {
     // BAR 10 at Tech C (2) with 64 pts (Trireme analogue): both over-allocation and tech-rating max.
-    const bar10TechC = parseBlk({
+    const bar10TechC = parseBlkTags({
       ...BASE_FWS_TAGS,
       tonnage: '100',
       armor_type: '51',
@@ -494,7 +465,7 @@ describe('FixedWingSupport BAR range, tech-rating max, and Armored Chassis Mod (
     );
 
     // At 0 pts, weight is available (0 t) and tech-rating max STILL fails (TestSupportVehicle.java:1064-1073).
-    const bar10TechCZero = parseBlk({
+    const bar10TechCZero = parseBlkTags({
       ...BASE_FWS_TAGS,
       tonnage: '100',
       armor_type: '51',
@@ -510,7 +481,7 @@ describe('FixedWingSupport BAR range, tech-rating max, and Armored Chassis Mod (
     ]);
 
     // Omitting armor_tech_rating inherits structural_tech_rating=2 (BLKFixedWingSupportFile.java:138-142).
-    const inheritedTechC = parseBlk({
+    const inheritedTechC = parseBlkTags({
       ...BASE_FWS_TAGS,
       tonnage: '100',
       armor_type: '51',
@@ -525,7 +496,7 @@ describe('FixedWingSupport BAR range, tech-rating max, and Armored Chassis Mod (
   });
 
   it('requires Armored Chassis Mod for non-BAR uniform armor, accepts all aliases, and rejects FWS patchwork honestly', () => {
-    const missingAcm = parseBlk({
+    const missingAcm = parseBlkTags({
       ...BASE_FWS_TAGS,
       armor_type: '10',
       barrating: '5',
@@ -542,7 +513,7 @@ describe('FixedWingSupport BAR range, tech-rating max, and Armored Chassis Mod (
     ]);
 
     // Armored Motive System does NOT satisfy Armored Chassis Mod.
-    const motiveOnly = parseBlk({
+    const motiveOnly = parseBlkTags({
       ...BASE_FWS_TAGS,
       armor_type: '0',
       barrating: undefined,
@@ -560,7 +531,7 @@ describe('FixedWingSupport BAR range, tech-rating max, and Armored Chassis Mod (
       ['SV Chassis Mod [Armored Chassis]', true],
       ['ArmoredChassisMod', false],
     ] as const) {
-      const withAcm = parseBlk({
+      const withAcm = parseBlkTags({
         ...BASE_FWS_TAGS,
         armor_type: '10',
         barrating: '5',
@@ -580,7 +551,7 @@ describe('FixedWingSupport BAR range, tech-rating max, and Armored Chassis Mod (
 
     // Patchwork FWS (whether Nose is non-BAR or BAR) fails closed as unsupported
     // because pinned MegaMek BLKFile.loadSVArmor never loads Nose (index 0).
-    const patchworkNonBar = parseBlk({
+    const patchworkNonBar = parseBlkTags({
       ...BASE_FWS_TAGS,
       armor_type: '7',
       barrating: undefined,
@@ -594,7 +565,7 @@ describe('FixedWingSupport BAR range, tech-rating max, and Armored Chassis Mod (
       /patchwork.*unsupported.*FixedWingSupport/i,
     );
 
-    const patchworkBarNose = parseBlk({
+    const patchworkBarNose = parseBlkTags({
       ...BASE_FWS_TAGS,
       armor_type: '7',
       barrating: undefined,
@@ -612,7 +583,7 @@ describe('FixedWingSupport BAR range, tech-rating max, and Armored Chassis Mod (
 
 describe('FixedWingSupportUnitHandler import preservation and canonical parity', () => {
   it('resolves barrating-only armorType on import while preserving explicit material, tech, and FWS flags', () => {
-    const barOnlyDoc = parseBlk({
+    const barOnlyDoc = parseBlkTags({
       ...BASE_FWS_TAGS,
       type: 'Mixed (Clan Chassis) Advanced',
       tonnage: '120',
@@ -632,7 +603,7 @@ describe('FixedWingSupportUnitHandler import preservation and canonical parity',
     expect(barVal.isValid).toBe(true);
 
     // Medium FWS (<= 100 t) preserves isSupportVehicle === undefined and explicit non-BAR armorType.
-    const explicitCommercial = parseBlk({
+    const explicitCommercial = parseBlkTags({
       ...BASE_FWS_TAGS,
       tonnage: '50',
       armor_type: '10',
@@ -652,14 +623,13 @@ describe('FixedWingSupportUnitHandler import preservation and canonical parity',
     const allCanonical = [...fwsFixtures.rows, ...fwsFixtures.legacyRows];
     expect(allCanonical).toHaveLength(33);
     for (const row of allCanonical) {
-      const parsed = parser.parse(row.content);
-      if (!parsed.success) throw new Error(row.path);
-      const { validation } = importAndValidate(parsed.data.document);
+      const doc = parseBlkOrThrow(row.content);
+      const { validation } = importAndValidate(doc);
       expect({ path: row.path, isValid: validation.isValid }).toEqual({
         path: row.path,
         isValid: row.valid,
       });
-      const assessed = assessAerospaceSource(parsed.data.document);
+      const assessed = assessAerospaceSource(doc);
       expect({
         path: row.path,
         unexpectedArmorErrors: assessed.errors.filter((e) =>

@@ -1,4 +1,5 @@
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import { buildPhysicalAttackOptionsByTargetId } from '@/lib/battle-session/planning/physicalAttackOptions';
 import {
   Facing,
   GamePhase,
@@ -22,7 +23,40 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 
-import { buildCommandPreviewInputs } from '../GameplayLayout.commandPreview';
+import { visibleUnitIds } from '../fogVisibility';
+import {
+  buildCommandPreviewInputs,
+  type IBuildCommandPreviewInputsParams,
+} from '../GameplayLayout.commandPreview';
+import { buildGameplayTacticalProjectionFrame } from '../GameplayLayout.tacticalProjection';
+
+/**
+ * The preview inputs for a battle, with the projection frame and the physical
+ * option map built from it as the layout builds them, for the player's side.
+ */
+function buildLayoutPreviewInputs(
+  params: Omit<
+    IBuildCommandPreviewInputsParams,
+    'tacticalProjectionFrame' | 'physicalAttackOptionsByTargetId'
+  >,
+) {
+  const visible = visibleUnitIds(params.tokens);
+  return buildCommandPreviewInputs({
+    ...params,
+    tacticalProjectionFrame: buildGameplayTacticalProjectionFrame({
+      ...params,
+      sessionId: params.currentState.gameId,
+      playerSide: GameSide.Player,
+      hexTerrain: [],
+      movementRange: [],
+    }),
+    physicalAttackOptionsByTargetId: buildPhysicalAttackOptionsByTargetId({
+      ...params,
+      combatGrid: params.grid,
+      isTargetHidden: (id) => !visible.has(id),
+    }),
+  });
+}
 
 function makeUnitState({
   id,
@@ -147,7 +181,7 @@ export {
   TerrainType,
   TokenUnitType,
   UnitType,
-  buildCommandPreviewInputs,
+  buildLayoutPreviewInputs,
   createMinimalGrid,
   gridWithTerrain,
   makeState,

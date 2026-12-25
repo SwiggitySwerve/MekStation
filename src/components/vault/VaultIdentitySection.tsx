@@ -252,7 +252,6 @@ export function VaultIdentitySection(): React.ReactElement {
   const publicIdentity = useIdentitySelector((state) => state.publicIdentity);
   const isUnlocked = useIdentitySelector((state) => state.isUnlocked);
   const checkIdentity = useIdentitySelector((state) => state.checkIdentity);
-  const loading = useIdentitySelector((state) => state.loading);
 
   // Check identity status on mount
   useEffect(() => {
@@ -261,8 +260,9 @@ export function VaultIdentitySection(): React.ReactElement {
     }
   }, [initialized, checkIdentity]);
 
-  // Loading state
-  if (!initialized || loading) {
+  // Only the first check replaces the section: a form keeps what was typed
+  // while its own request runs.
+  if (!initialized) {
     return <LoadingState message="Loading vault identity..." />;
   }
 

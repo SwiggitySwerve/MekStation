@@ -162,10 +162,8 @@ describe('getActiveHeatEffects', () => {
     expect(effects).toHaveLength(1);
   });
 
-  it('should return +1 and +2 penalties at heat 13', () => {
-    const effects = getActiveHeatEffects(13);
-    expect(effects).toContain('+1 to-hit penalty');
-    expect(effects).toContain('+2 to-hit penalty');
+  it('should return only the +2 penalty at heat 13', () => {
+    expect(getActiveHeatEffects(13)).toEqual(['+2 to-hit penalty']);
   });
 
   it('should include shutdown check at heat 14+', () => {
@@ -173,13 +171,23 @@ describe('getActiveHeatEffects', () => {
     expect(effects).toContain('Shutdown check');
   });
 
-  it('should return automatic shutdown at heat 30', () => {
-    const effects = getActiveHeatEffects(30);
-    expect(effects).toContain('Automatic shutdown');
-    expect(effects).toContain('+4 to-hit penalty');
-    expect(effects).toContain('+3 to-hit penalty');
-    expect(effects).toContain('+2 to-hit penalty');
-    expect(effects).toContain('+1 to-hit penalty');
+  it('lists only the effect in force of each kind', () => {
+    expect(getActiveHeatEffects(28)).toEqual([
+      'Ammo explosion risk (TN 8)',
+      '+4 to-hit penalty',
+      'Shutdown check',
+    ]);
+    expect(getActiveHeatEffects(30)).toEqual([
+      'Automatic shutdown',
+      'Ammo explosion risk (TN 8)',
+      '+4 to-hit penalty',
+    ]);
+  });
+
+  it('lists pilot heat damage only for damaged life support', () => {
+    expect(getActiveHeatEffects(28).join()).not.toContain('Pilot');
+    expect(getActiveHeatEffects(15, 1)).toContain('Pilot heat damage (1 pt)');
+    expect(getActiveHeatEffects(25, 1)).toContain('Pilot heat damage (2 pts)');
   });
 });
 

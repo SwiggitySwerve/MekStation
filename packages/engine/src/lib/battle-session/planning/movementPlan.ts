@@ -4,7 +4,6 @@ import type {
   IHexCoordinate,
   IMovementCapability,
   IMovementRangeHex,
-  IMovementRangeModeOption,
 } from '@/types/gameplay';
 import type {
   MapMovementKind,
@@ -12,6 +11,7 @@ import type {
 } from '@/types/gameplay/MapMovementLegend';
 
 import { getHeatMovementPenalty } from '@/constants/heat';
+import { movementRangeOptionFor } from '@/lib/battle-session/planning/movementRangeOptions';
 import { GamePhase, GameSide, MovementType } from '@/types/gameplay';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import {
@@ -202,34 +202,6 @@ export function movementPathFromRangeHex(
   return [origin, movementRangeHex.hex];
 }
 
-function movementRangeModeOptionFor(
-  movementRangeHex: IMovementRangeHex,
-): IMovementRangeModeOption {
-  return {
-    movementType: movementRangeHex.movementType,
-    movementMode: movementRangeHex.movementMode,
-    reachable: movementRangeHex.reachable,
-    mpCost: movementRangeHex.mpCost,
-    terrainCost: movementRangeHex.terrainCost,
-    turningCost: movementRangeHex.turningCost,
-    elevationDelta: movementRangeHex.elevationDelta,
-    elevationCost: movementRangeHex.elevationCost,
-    heatGenerated: movementRangeHex.heatGenerated,
-    conversionStepCount: movementRangeHex.conversionStepCount,
-    conversionMpCost: movementRangeHex.conversionMpCost,
-    altitudeControlStepCount: movementRangeHex.altitudeControlStepCount,
-    altitudeControlMpCost: movementRangeHex.altitudeControlMpCost,
-    altitudeControlRequired: movementRangeHex.altitudeControlRequired,
-    altitudeControlMode: movementRangeHex.altitudeControlMode,
-    altitudeControlAltitude: movementRangeHex.altitudeControlAltitude,
-    hullDownExitRequired: movementRangeHex.hullDownExitRequired,
-    hullDownExitCost: movementRangeHex.hullDownExitCost,
-    blockedReason: movementRangeHex.blockedReason,
-    movementInvalidReason: movementRangeHex.movementInvalidReason,
-    movementInvalidDetails: movementRangeHex.movementInvalidDetails,
-  };
-}
-
 function chooseGroundOverlayPrimary(
   candidates: readonly IMovementRangeHex[],
   preferred: MovementType.Walk | MovementType.Run,
@@ -260,7 +232,7 @@ function withPrimaryMovementOptions(
   ];
   return {
     ...primary,
-    movementModeOptions: ordered.map(movementRangeModeOptionFor),
+    movementModeOptions: ordered.map(movementRangeOptionFor),
   };
 }
 

@@ -28,6 +28,7 @@ import {
   grantSnapshotMismatchFrame,
 } from '@/lib/campaign/delivery/campaignGrantChannelAuth';
 import { scopedSnapshotWireEvent } from '@/lib/campaign/delivery/foldCampaignGrantDelivery';
+import { logger } from '@/utils/logger';
 
 import type { IProjectCampaignStreamDeps } from './projectCampaignStreamForGrant';
 
@@ -442,8 +443,12 @@ class CampaignGrantChannelSession {
   /**
    * Closes as infrastructure. A store throw must not become AUTH_REJECTED.
    */
-  private failInternal(_error: unknown): void {
+  private failInternal(error: unknown): void {
     this.active = false;
+    logger.error(
+      `[campaign-grant] channel closed campaignId=${this.deps.campaignId} grantId=${this.deps.grantId}`,
+      error,
+    );
     const frame = grantChannelInternalFrame();
     this.deps.closeTyped(frame.code, frame.reason);
   }

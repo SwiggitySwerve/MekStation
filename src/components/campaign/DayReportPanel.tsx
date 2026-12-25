@@ -34,9 +34,7 @@ function aggregateCosts(reports: DayReport[]): DailyCostBreakdown {
   for (const report of reports) {
     salariesTotal += report.costs.salaries.amount;
     maintenanceTotal += report.costs.maintenance.amount;
-    // `loanRepayment` is optional on older serialized reports — default
-    // to zero so an aggregate over pre-CP2b reports still sums cleanly.
-    loanRepaymentTotal += report.costs.loanRepayment?.amount ?? 0;
+    loanRepaymentTotal += report.costs.loanRepayment.amount;
     maxPersonnel = Math.max(maxPersonnel, report.costs.personnelCount);
     maxUnits = Math.max(maxUnits, report.costs.unitCount);
   }

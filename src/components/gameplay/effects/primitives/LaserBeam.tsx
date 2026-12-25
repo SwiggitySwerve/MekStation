@@ -1,14 +1,11 @@
 import React from 'react';
 
 import {
+  ATTACK_GLOW_FILTER_ID,
   attackAnimationStyle,
   lineGeometry,
   type LineEffectProps,
 } from './shared';
-
-export interface LaserBeamProps extends LineEffectProps {
-  readonly glowFilterId?: string;
-}
 
 export function LaserBeam({
   start,
@@ -21,8 +18,7 @@ export function LaserBeam({
   projectileCount = 1,
   staggerMs = 0,
   testId = 'attack-effect-laser',
-  glowFilterId = 'attack-effect-glow',
-}: LaserBeamProps): React.ReactElement {
+}: LineEffectProps): React.ReactElement {
   const delay = delayMs + projectileIndex * staggerMs;
 
   const geometry = lineGeometry(start, end);
@@ -54,7 +50,7 @@ export function LaserBeam({
           strokeWidth={8}
           strokeLinecap="round"
           strokeOpacity={0.35}
-          filter={`url(#${glowFilterId})`}
+          filter={`url(#${ATTACK_GLOW_FILTER_ID})`}
         />
         <line
           x1={0}

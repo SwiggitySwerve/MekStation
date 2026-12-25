@@ -1,10 +1,7 @@
 import React from 'react';
 
 import type { IHexTerrain } from '@/types/gameplay';
-import type {
-  ITacticalMapHexProjection,
-  ITacticalMapProjectionSourceReference,
-} from '@/utils/gameplay/tacticalMapProjection';
+import type { ITacticalMapHexProjection } from '@/utils/gameplay/tacticalMapProjection';
 
 import { CoverLevel, TERRAIN_PROPERTIES } from '@/types/gameplay/TerrainTypes';
 import {
@@ -12,10 +9,6 @@ import {
   LOS_DENSITY_LIMITS,
   losDensityFamily,
 } from '@/utils/gameplay/lineOfSight.terrain';
-import {
-  formatTacticalProjectionRuleReferences,
-  formatTacticalProjectionSourceReferences,
-} from '@/utils/gameplay/tacticalMapProjection';
 import { getPrimaryTerrainFeature } from '@/utils/gameplay/terrainMovementCost';
 
 import type { IsometricTerrainOccluderInfo } from './projection';
@@ -27,6 +20,11 @@ import {
 } from './HexCell.labels';
 import { ProjectionContextRows } from './HexMapDisplay.projectionTooltipRows';
 import {
+  sourceReferencesForProjection,
+  tacticalProjectionDataAttributes,
+  tacticalProjectionSourceMetadata,
+} from './HexMapDisplay.tacticalProjectionAttributes';
+import {
   terrainCliffExitDetailLabel,
   terrainCliffExitDirectionsAttribute,
   terrainCliffExitLabelsAttribute,
@@ -36,42 +34,20 @@ import {
   terrainBuildingLevelsAttribute,
 } from './HexMapDisplay.terrainMetadata';
 
-const TERRAIN_ELEVATION_PROJECTION_CHANNEL = 'terrain-elevation';
-const SHARED_TACTICAL_PROJECTION_SOURCE = 'shared-tactical-map-projection';
-
-function terrainElevationSourceReferences(
-  projection: ITacticalMapHexProjection | undefined,
-): readonly ITacticalMapProjectionSourceReference[] {
-  return (
-    projection?.sourceReferences.filter(
-      (source) => source.channel === TERRAIN_ELEVATION_PROJECTION_CHANNEL,
-    ) ?? []
-  );
-}
-
 function terrainElevationSourceAttributes(
   terrain: IHexTerrain,
   projection: ITacticalMapHexProjection | undefined,
 ): Record<string, string | number | undefined> {
-  const sourceReferences = terrainElevationSourceReferences(projection);
-  const sourceRefsAttribute =
-    formatTacticalProjectionSourceReferences(sourceReferences) || undefined;
-  const ruleRefsAttribute =
-    formatTacticalProjectionRuleReferences(sourceReferences) || undefined;
+  const source = tacticalProjectionSourceMetadata(
+    sourceReferencesForProjection(projection, 'terrain-elevation'),
+    'terrain-elevation',
+  );
   const terrainTypes = terrain.features.map((feature) => feature.type);
-  const projectionChannel =
-    sourceReferences.length > 0
-      ? TERRAIN_ELEVATION_PROJECTION_CHANNEL
-      : undefined;
   const cliffExitDirections = terrainCliffExitDirectionsAttribute(terrain);
   const cliffExitLabels = terrainCliffExitLabelsAttribute(terrain);
 
   return {
-    'data-tactical-projection-source': projectionChannel
-      ? SHARED_TACTICAL_PROJECTION_SOURCE
-      : undefined,
-    'data-tactical-projection-channel': projectionChannel,
-    'data-tactical-rules-surface': projectionChannel,
+    ...tacticalProjectionDataAttributes(source),
     'data-tactical-projection-intent': projection?.intent,
     'data-tactical-projection-status': projection?.status,
     'data-terrain-primary': getPrimaryTerrainFeature(terrain)?.type ?? 'clear',
@@ -83,8 +59,8 @@ function terrainElevationSourceAttributes(
     'data-terrain-cliff-exits': cliffExitDirections,
     'data-terrain-cliff-exit-labels': cliffExitLabels,
     'data-elevation': terrain.elevation,
-    'data-terrain-source-refs': sourceRefsAttribute,
-    'data-terrain-rule-refs': ruleRefsAttribute,
+    'data-terrain-source-refs': source.sourceRefs,
+    'data-terrain-rule-refs': source.ruleRefs,
   };
 }
 
@@ -165,6 +141,45 @@ export function IsometricOccluderContextRows({
   );
 }
 
+/** The building and cliff-edge rows; the caller names their test ids. */
+function TerrainFeatureRows({
+  terrain,
+  sourceAttributes,
+  buildingTestId,
+  cliffExitsTestId,
+}: {
+  readonly terrain: IHexTerrain;
+  readonly sourceAttributes: Record<string, string | number | undefined>;
+  readonly buildingTestId: string;
+  readonly cliffExitsTestId: string;
+}): React.ReactElement {
+  const buildingDetailLabel = terrainBuildingDetailLabel(terrain);
+  const cliffExitDetailLabel = terrainCliffExitDetailLabel(terrain);
+
+  return (
+    <>
+      {buildingDetailLabel && (
+        <div
+          data-testid={buildingTestId}
+          data-terrain-building-ids={terrainBuildingIdsAttribute(terrain)}
+          data-terrain-building-levels={terrainBuildingLevelsAttribute(terrain)}
+          data-terrain-construction-factors={terrainBuildingConstructionFactorsAttribute(
+            terrain,
+          )}
+          {...sourceAttributes}
+        >
+          Building: {buildingDetailLabel}
+        </div>
+      )}
+      {cliffExitDetailLabel && (
+        <div data-testid={cliffExitsTestId} {...sourceAttributes}>
+          {cliffExitDetailLabel}
+        </div>
+      )}
+    </>
+  );
+}
+
 export function TerrainHoverTooltip({
   terrain,
   projection,
@@ -175,12 +190,6 @@ export function TerrainHoverTooltip({
   readonly isometricOccluderInfo?: IsometricTerrainOccluderInfo;
 }): React.ReactElement {
   const terrainTypes = terrain.features.map((feature) => feature.type);
-  const buildingIdAttribute = terrainBuildingIdsAttribute(terrain);
-  const buildingLevelAttribute = terrainBuildingLevelsAttribute(terrain);
-  const buildingCfAttribute =
-    terrainBuildingConstructionFactorsAttribute(terrain);
-  const buildingDetailLabel = terrainBuildingDetailLabel(terrain);
-  const cliffExitDetailLabel = terrainCliffExitDetailLabel(terrain);
   const heatEffect = terrain.features.reduce(
     (total, feature) => total + TERRAIN_PROPERTIES[feature.type].heatEffect,
     0,
@@ -209,25 +218,12 @@ export function TerrainHoverTooltip({
       <div data-testid="hex-terrain-tooltip-elevation" {...sourceAttributes}>
         Elevation: {formatElevationLabel(terrain.elevation)}
       </div>
-      {buildingDetailLabel && (
-        <div
-          data-testid="hex-terrain-tooltip-building-id"
-          data-terrain-building-ids={buildingIdAttribute}
-          data-terrain-building-levels={buildingLevelAttribute}
-          data-terrain-construction-factors={buildingCfAttribute}
-          {...sourceAttributes}
-        >
-          Building: {buildingDetailLabel}
-        </div>
-      )}
-      {cliffExitDetailLabel && (
-        <div
-          data-testid="hex-terrain-tooltip-cliff-exits"
-          {...sourceAttributes}
-        >
-          {cliffExitDetailLabel}
-        </div>
-      )}
+      <TerrainFeatureRows
+        terrain={terrain}
+        sourceAttributes={sourceAttributes}
+        buildingTestId="hex-terrain-tooltip-building-id"
+        cliffExitsTestId="hex-terrain-tooltip-cliff-exits"
+      />
       <div data-testid="hex-terrain-tooltip-cover">
         Cover: {terrainCoverLabel(terrain)}
       </div>
@@ -270,12 +266,6 @@ export function TerrainContextRows({
   readonly testIdPrefix: string;
 }): React.ReactElement {
   const terrainTypes = terrain.features.map((feature) => feature.type);
-  const buildingIdAttribute = terrainBuildingIdsAttribute(terrain);
-  const buildingLevelAttribute = terrainBuildingLevelsAttribute(terrain);
-  const buildingCfAttribute =
-    terrainBuildingConstructionFactorsAttribute(terrain);
-  const buildingDetailLabel = terrainBuildingDetailLabel(terrain);
-  const cliffExitDetailLabel = terrainCliffExitDetailLabel(terrain);
   const sourceAttributes = terrainElevationSourceAttributes(
     terrain,
     projection,
@@ -295,25 +285,12 @@ export function TerrainContextRows({
       >
         Elevation: {formatElevationLabel(terrain.elevation)}
       </div>
-      {buildingDetailLabel && (
-        <div
-          data-testid={`${testIdPrefix}-building-context`}
-          data-terrain-building-ids={buildingIdAttribute}
-          data-terrain-building-levels={buildingLevelAttribute}
-          data-terrain-construction-factors={buildingCfAttribute}
-          {...sourceAttributes}
-        >
-          Building: {buildingDetailLabel}
-        </div>
-      )}
-      {cliffExitDetailLabel && (
-        <div
-          data-testid={`${testIdPrefix}-cliff-exits-context`}
-          {...sourceAttributes}
-        >
-          {cliffExitDetailLabel}
-        </div>
-      )}
+      <TerrainFeatureRows
+        terrain={terrain}
+        sourceAttributes={sourceAttributes}
+        buildingTestId={`${testIdPrefix}-building-context`}
+        cliffExitsTestId={`${testIdPrefix}-cliff-exits-context`}
+      />
     </div>
   );
 }

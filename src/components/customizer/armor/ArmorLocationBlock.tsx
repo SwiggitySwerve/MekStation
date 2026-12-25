@@ -20,8 +20,6 @@ export interface ArmorLocationBlockProps {
   current: number;
   /** Maximum armor value; null means there is no individual maximum. */
   max: number | null;
-  /** Pip orientation (default 'row') */
-  orientation?: 'row' | 'column';
   /** Pip size in pixels (default 8) */
   pipSize?: number;
   /** Extra CSS classes on the outer wrapper */
@@ -46,7 +44,6 @@ export function ArmorLocationBlock({
   label,
   current,
   max,
-  orientation = 'row',
   pipSize = 8,
   className = '',
   accentClass = 'text-cyan-400',
@@ -82,7 +79,6 @@ export function ArmorLocationBlock({
           label={label}
           current={current}
           max={safeMax}
-          orientation={orientation}
           pipSize={pipSize}
         />
       ) : (

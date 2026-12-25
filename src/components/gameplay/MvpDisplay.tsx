@@ -28,8 +28,6 @@ export interface MvpDisplayProps {
   /** Pilot names by unit id. Without one the unit's name is the headline. */
   readonly pilotNames?: Record<string, string>;
   readonly heading?: 'h2' | 'h3';
-  /** Optional className for layout overrides. */
-  readonly className?: string;
 }
 
 // =============================================================================
@@ -45,7 +43,6 @@ export function MvpDisplay({
   report,
   pilotNames = {},
   heading: Heading = 'h3',
-  className = '',
 }: MvpDisplayProps): React.ReactElement {
   const mvp = report.mvpUnitId
     ? report.units.find((u) => u.unitId === report.mvpUnitId)
@@ -54,7 +51,7 @@ export function MvpDisplay({
   if (!mvp) {
     return (
       <div
-        className={`bg-surface-base border-border-theme-subtle rounded-lg border p-6 text-center ${className}`}
+        className="bg-surface-base border-border-theme-subtle rounded-lg border p-6 text-center"
         data-testid="mvp-display-empty"
       >
         <Heading className="text-text-theme-secondary mb-2 text-sm font-medium tracking-wider uppercase">
@@ -73,7 +70,7 @@ export function MvpDisplay({
 
   return (
     <div
-      className={`bg-surface-base border-accent rounded-lg border-2 p-6 shadow-lg ${className}`}
+      className="bg-surface-base border-accent rounded-lg border-2 p-6 shadow-lg"
       data-testid="mvp-display"
     >
       <Heading className="text-accent mb-4 text-sm font-bold tracking-wider uppercase">

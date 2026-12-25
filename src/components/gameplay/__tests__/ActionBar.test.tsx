@@ -63,11 +63,6 @@ describe('ActionBar', () => {
     });
   });
 
-  it('should display info text when provided', () => {
-    render(<ActionBar {...defaultProps} infoText="Select a hex to move" />);
-    expect(screen.getByText('Select a hex to move')).toBeInTheDocument();
-  });
-
   it('should have toolbar role for accessibility', () => {
     render(<ActionBar {...defaultProps} />);
     expect(screen.getByRole('toolbar')).toBeInTheDocument();

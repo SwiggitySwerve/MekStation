@@ -23,7 +23,9 @@ const SMALL_CRAFT_MINIMUM_CREW_AND_QUARTERS_THRESHOLD_TONS = 25;
  * True when a Small Craft exceeds the emergency-scale threshold and requires
  * standard crew and quarters allocation (`TestSmallCraft.java:340-342`).
  */
-function smallCraftRequiresMinimumCrewAndQuarters(tonnage: number): boolean {
+export function smallCraftRequiresMinimumCrewAndQuarters(
+  tonnage: number,
+): boolean {
   return (
     Number.isFinite(tonnage) &&
     tonnage > SMALL_CRAFT_MINIMUM_CREW_AND_QUARTERS_THRESHOLD_TONS
@@ -32,7 +34,7 @@ function smallCraftRequiresMinimumCrewAndQuarters(tonnage: number): boolean {
 
 /**
  * True when an emergency-scale Small Craft (`0 < tonnage <= 25`) with a present
- * `<transporters>` array and un-diverged crew explicitly proves `0 t` quarters.
+ * `<transporters>` array without quarters lines explicitly proves `0 t` quarters.
  *
  * Standard Small Craft (`tonnage > 25`) require explicit quarters lines because
  * live crew edits strip quarters from `state.transporters` while leaving bay
@@ -41,10 +43,8 @@ function smallCraftRequiresMinimumCrewAndQuarters(tonnage: number): boolean {
 export function isSmallCraftZeroQuartersProven(
   tonnage: number,
   rawQuartersLineCount: number,
-  quartersAllowed: boolean,
 ): boolean {
   return (
-    quartersAllowed &&
     rawQuartersLineCount === 0 &&
     Number.isFinite(tonnage) &&
     tonnage > 0 &&

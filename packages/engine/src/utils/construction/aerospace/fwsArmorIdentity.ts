@@ -108,30 +108,19 @@ export function isFwsBlkPatchwork(input: {
 
 /**
  * Single-owner predicate for FixedWingSupport editor or parsed-unit patchwork
- * armor state (`ArmorTypeEnum.PATCHWORK`, numeric code `7`, any `armorTypeByArc`
- * map, or unedited `sourceOnly.armorTypeCode === 7`).
+ * armor state (`ArmorTypeEnum.PATCHWORK`, numeric code `7`, or any
+ * `armorTypeByArc` map).
  */
-export function isFwsArmorStatePatchwork(
-  state: {
-    readonly armorType?: ArmorTypeEnum | number;
-    readonly armorTypeByArc?: Readonly<Record<string, number>>;
-  },
-  sourceOnly?: {
-    readonly armorTypeCode?: number;
-    readonly baselineArmorType?: ArmorTypeEnum;
-  },
-): boolean {
+export function isFwsArmorStatePatchwork(state: {
+  readonly armorType?: ArmorTypeEnum | number;
+  readonly armorTypeByArc?: Readonly<Record<string, number>>;
+}): boolean {
   if (typeof state.armorType === 'number') {
     if (state.armorType === JAVA_PATCHWORK_ARMOR_CODE) return true;
   } else if (state.armorType === ArmorTypeEnum.PATCHWORK) {
     return true;
   }
-  if (state.armorTypeByArc !== undefined) return true;
-  return (
-    sourceOnly?.armorTypeCode === JAVA_PATCHWORK_ARMOR_CODE &&
-    (sourceOnly.baselineArmorType === undefined ||
-      state.armorType === sourceOnly.baselineArmorType)
-  );
+  return state.armorTypeByArc !== undefined;
 }
 
 /**
@@ -294,13 +283,8 @@ export interface FwsEditorArmorProjectionResult {
  */
 export function resolveFwsEditorArmorProjection(
   state: FwsArmorStateFacts,
-  sourceOnly?: {
-    readonly armorTypeCode?: number;
-    readonly armorTechLevel?: number;
-    readonly baselineArmorType?: ArmorTypeEnum;
-  },
 ): FwsEditorArmorProjectionResult {
-  if (isFwsArmorStatePatchwork(state, sourceOnly)) {
+  if (isFwsArmorStatePatchwork(state)) {
     return {
       usesBarArmor: false,
       armorType: JAVA_PATCHWORK_ARMOR_CODE,
@@ -311,7 +295,6 @@ export function resolveFwsEditorArmorProjection(
   const gaps: FwsEditorArmorProjectionResult['gaps'][number][] = [];
   let armorType: number | undefined;
   let barRating: number | undefined;
-  let armorTechLevel: number | undefined;
 
   if (usesBarArmor) {
     let pushedBarGap = false;
@@ -367,17 +350,12 @@ export function resolveFwsEditorArmorProjection(
       barRating = state.barRating;
     }
   }
-  if (
-    sourceOnly?.armorTypeCode !== undefined &&
-    (sourceOnly.baselineArmorType === undefined ||
-      state.armorType === sourceOnly.baselineArmorType)
-  ) {
-    armorType = sourceOnly.armorTypeCode;
-    armorTechLevel = sourceOnly.armorTechLevel;
-  } else {
-    const armorSpec = resolveFwsNonBarArmor(state.armorType);
-    armorType = armorSpec.code;
-    armorTechLevel = armorSpec.techLevel;
-  }
-  return { usesBarArmor, armorType, barRating, armorTechLevel, gaps };
+  const armorSpec = resolveFwsNonBarArmor(state.armorType);
+  return {
+    usesBarArmor,
+    armorType: armorSpec.code,
+    barRating,
+    armorTechLevel: armorSpec.techLevel,
+    gaps,
+  };
 }

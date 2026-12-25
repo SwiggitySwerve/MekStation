@@ -26,3 +26,7 @@ export function loadCatalogAerospaceState(fileName: string) {
     state: mapAerospaceDefinitionToState(parsed),
   };
 }
+
+export function loadCatalogState(fileName: string) {
+  return loadCatalogAerospaceState(fileName).state;
+}

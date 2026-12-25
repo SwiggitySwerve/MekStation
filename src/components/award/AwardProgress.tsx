@@ -7,7 +7,10 @@ import React, { useMemo } from 'react';
 
 import { Card } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
-import { getCriteriaValue } from '@/lib/campaign/awards/awardCriteria';
+import {
+  getCriteriaValue,
+  hasCareerProgress,
+} from '@/lib/campaign/awards/awardCriteria';
 import {
   IAward,
   IPilotAward,
@@ -84,7 +87,8 @@ function shouldSkipAward(award: IAward, earnedAwardIds: Set<string>): boolean {
   return (
     (earnedAwardIds.has(award.id) && !award.repeatable) ||
     Boolean(award.secret) ||
-    !DISPLAY_CRITERIA_TYPES.has(award.criteria.type)
+    !DISPLAY_CRITERIA_TYPES.has(award.criteria.type) ||
+    !hasCareerProgress(award)
   );
 }
 

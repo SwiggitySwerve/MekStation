@@ -6,13 +6,13 @@ import { abbreviateBattleWeapon } from '@/utils/equipment/equipmentNameAbbreviat
 
 import type { IDemoPlayback, IDemoScenario, IDemoStep } from './types';
 
+import { movementTypeLabel } from '../movementTypeLabels';
 import styles from './DemoActionLine.module.css';
 import { DemoAttackPair } from './DemoAttackPair';
 import { DemoCallsign } from './DemoCallsign';
 import {
   DEMO_EFFECT_GROUP_ORDER,
   demoAttack,
-  moveLabel,
   type IDemoAttack,
   demoUnitName,
   DemoStepKind,
@@ -26,7 +26,7 @@ import { demoStage } from './DemoPhaseRail';
 import { StepIcon } from './DemoStepIcon';
 import { hexCount, initiativeLabels } from './scenario.script';
 
-const FOCUS_RING =
+export const FOCUS_RING =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tactical-primary focus-visible:ring-inset';
 
 export function DemoEffectPicker({
@@ -249,7 +249,7 @@ function TimelineAction({
   let detail: string | undefined;
   if (move && actorId) {
     left = <DemoCallsign step={step} id={actorId} />;
-    right = moveLabel(move.mode);
+    right = movementTypeLabel(move.mode);
     detail = hexCount(move.path.length - 1);
   } else if (initiative) {
     const { side, choice, score } = initiativeLabels(initiative);

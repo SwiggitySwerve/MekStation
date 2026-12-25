@@ -6,8 +6,10 @@
  * the UI-shell counterpart to the in-process integration test
  * `src/__tests__/integration/phase4CampaignRoundTrip.test.ts`. The
  * Jest test exercises the wiring; this Playwright test confirms the
- * dashboard banner + audit feed render the same state once the play
- * loop completes.
+ * same effects reach the live browser stores once the play loop
+ * completes: contract status, audit ledger entry, repair tickets and
+ * salvage report. It does not look at the dashboard banner or the
+ * audit feed.
  *
  * Strategy: rather than walk the multi-step UI wizards (campaign
  * create → roster → contract generate → encounter launch → tactical
@@ -43,6 +45,7 @@ async function waitForCampaignStoreReady(page: Page): Promise<void> {
       };
       return win.__ZUSTAND_STORES__?.campaign !== undefined;
     },
+    undefined,
     { timeout: 15000 },
   );
 }

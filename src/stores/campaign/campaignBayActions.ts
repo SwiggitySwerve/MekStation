@@ -147,11 +147,6 @@ export function reorderRepairTicketPriority(
 export type SalvageDecision = 'accepted' | 'declined';
 
 /**
- * Result of a salvage accept/decline request.
- */
-export type ISalvageDecisionResult = ISalvageEnrollmentResult;
-
-/**
  * Map the bay UI's `accepted | declined` decision onto the engine's
  * `ISalvageCandidate.status` vocabulary. An accepted unit stays `awarded`,
  * since the bay derives its acceptance from enrollment; an accepted part has
@@ -184,7 +179,7 @@ function salvageInventoryItem(entry: ISalvageBayEntry): IPartsInventoryItem {
 
 const pendingSalvageDecisions = new Map<
   string,
-  Promise<ISalvageDecisionResult>
+  Promise<ISalvageEnrollmentResult>
 >();
 
 /**
@@ -203,7 +198,7 @@ const pendingSalvageDecisions = new Map<
 export function setSalvageItemStatus(
   partId: string,
   decision: SalvageDecision,
-): MaybePromise<ISalvageDecisionResult> {
+): MaybePromise<ISalvageEnrollmentResult> {
   const campaign = getCampaignStoreForRoster()?.getState().campaign;
   if (!campaign) return { applied: false, reason: 'No campaign is loaded.' };
   if (campaign.coopSession?.mode === 'guest')

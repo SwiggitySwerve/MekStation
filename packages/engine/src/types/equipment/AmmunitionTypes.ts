@@ -28,6 +28,7 @@ export enum AmmoCategory {
   ARTILLERY = 'Artillery',
   AMS = 'AMS',
   CAPITAL = 'Capital',
+  ENERGY = 'Energy',
   OTHER = 'Other',
 }
 

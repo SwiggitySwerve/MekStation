@@ -5,8 +5,6 @@
  * pulling in React, which keeps the type surface clean.
  */
 
-import type { ReactNode } from 'react';
-
 import type { IPhaseQueueProjection } from '@/hooks/gameplay';
 import type {
   GamePhase,
@@ -47,9 +45,6 @@ export interface IRailUnit {
   readonly shortName?: string;
   readonly side: GameSide | null;
   readonly status: UnitRailStatus;
-  /** True when this is the currently-active unit (same as status === 'active'
-   *  but explicit for clarity in template expressions). */
-  readonly isActive: boolean;
   /** Prone units still act (stand attempt); the token flags the posture. */
   readonly prone?: boolean;
 }

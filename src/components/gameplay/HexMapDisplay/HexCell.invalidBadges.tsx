@@ -11,6 +11,7 @@ import {
   HexCellSvgTextBadge,
   type MovementProjectionBadgeProps,
 } from './HexCell.badgePrimitives';
+import { movementReasonText } from './HexMapDisplay.movementReasonContext';
 import {
   tacticalProjectionDataAttributes,
   tacticalProjectionSourceMetadata,
@@ -132,16 +133,6 @@ function resolveMovementInvalidBadgeLabel(
   )?.label;
 }
 
-function movementReasonText(
-  movementInfo: IMovementRangeHex,
-): string | undefined {
-  return (
-    movementInfo.movementInvalidDetails ??
-    movementInfo.blockedReason ??
-    movementInfo.movementInvalidReason
-  );
-}
-
 function combatReasonText(combatInfo: ICombatRangeHex): string | undefined {
   return (
     combatInfo.attackInvalidDetails ??
@@ -150,25 +141,6 @@ function combatReasonText(combatInfo: ICombatRangeHex): string | undefined {
     combatInfo.blockedReason ??
     combatInfo.attackInvalidReason
   );
-}
-
-function movementSourceReferencesFor(
-  sourceReferences:
-    | readonly ITacticalMapProjectionSourceReference[]
-    | undefined,
-): readonly ITacticalMapProjectionSourceReference[] {
-  return tacticalProjectionSourceReferencesFor(sourceReferences, 'movement');
-}
-
-function combatSourceReferencesFor(
-  sourceReferences:
-    | readonly ITacticalMapProjectionSourceReference[]
-    | undefined,
-): readonly ITacticalMapProjectionSourceReference[] {
-  return tacticalProjectionSourceReferencesFor(sourceReferences, [
-    'combat',
-    'los-blocker',
-  ]);
 }
 
 function formatMovementInvalidBadgeLabel(
@@ -293,7 +265,10 @@ export function MovementInvalidBadge(
       reasonCode={movementInfo.movementInvalidReason}
       reasonKind="movement"
       projectionExplanation={projectionExplanation}
-      sourceReferences={movementSourceReferencesFor(sourceReferences)}
+      sourceReferences={tacticalProjectionSourceReferencesFor(
+        sourceReferences,
+        'movement',
+      )}
     />
   );
 }
@@ -317,7 +292,10 @@ export function CombatInvalidBadge({
 
   const label = formatCombatInvalidBadgeLabel(combatInfo);
   const reason = combatReasonText(combatInfo);
-  const combatSourceReferences = combatSourceReferencesFor(sourceReferences);
+  const combatSourceReferences = tacticalProjectionSourceReferencesFor(
+    sourceReferences,
+    ['combat', 'los-blocker'],
+  );
   return (
     <Badge
       x={x}

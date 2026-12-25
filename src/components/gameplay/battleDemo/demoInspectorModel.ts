@@ -63,10 +63,6 @@ export function impactLabel(impact: DemoImpact): string {
   return IMPACT_LABELS[impact];
 }
 
-export function moveLabel(mode: MovementAnimationMode): string {
-  return movementTypeLabel(mode);
-}
-
 function cueFor(step: IDemoStep, index: number): IDemoEffectCue | null {
   if (step.shot) {
     const { weaponName, impact } = step.shot;
@@ -95,7 +91,7 @@ function cueFor(step: IDemoStep, index: number): IDemoEffectCue | null {
       stepId: step.id,
       index,
       group: DemoEffectGroup.Movement,
-      label: moveLabel(step.move.mode),
+      label: movementTypeLabel(step.move.mode),
     };
   }
   return null;

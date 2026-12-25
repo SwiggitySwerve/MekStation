@@ -131,16 +131,19 @@ export const MechStructureRequired = requiredComponentRule({
 });
 
 /**
- * VAL-MECH-005: Minimum Heat Sinks (BattleMech/OmniMech only)
+ * VAL-MECH-005: Minimum Heat Sinks (BattleMech/OmniMech/IndustrialMech)
  */
 export const MechMinimumHeatSinks: IUnitValidationRuleDefinition = {
   id: 'VAL-MECH-005',
   name: 'Minimum Heat Sinks',
-  description:
-    "BattleMech and OmniMech must have at least the engine's weight-free heat sinks",
+  description: "A 'Mech must have at least the engine's weight-free heat sinks",
   category: MECH_CATEGORY_RULES_HEAT_CATEGORY,
   priority: 24,
-  applicableUnitTypes: [UnitType.BATTLEMECH, UnitType.OMNIMECH],
+  applicableUnitTypes: [
+    UnitType.BATTLEMECH,
+    UnitType.OMNIMECH,
+    UnitType.INDUSTRIALMECH,
+  ],
 
   canValidate(context: IUnitValidationContext): boolean {
     return requiresMinimumHeatSinks(context.unitType);

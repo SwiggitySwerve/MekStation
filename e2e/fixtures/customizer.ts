@@ -124,6 +124,7 @@ export async function waitForTabManagerStoreReady(page: Page): Promise<void> {
     () => {
       return window.__ZUSTAND_STORES__?.tabManager !== undefined;
     },
+    undefined,
     { timeout: 10000 },
   );
 }

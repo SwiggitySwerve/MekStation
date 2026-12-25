@@ -472,15 +472,13 @@ export function unitTypeForAerospaceSubType(
   return UnitType.AEROSPACE;
 }
 
-export const generateAerospaceId = (): string => generateUUID();
-
 /**
  * Create default aerospace state
  */
 export function createDefaultAerospaceState(
   options: CreateAerospaceOptions,
 ): AerospaceState {
-  const id = options.id ?? generateAerospaceId();
+  const id = options.id ?? generateUUID();
   const now = Date.now();
   const isConventional = options.isConventional ?? false;
   const isSmallCraft = options.isSmallCraft ?? false;

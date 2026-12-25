@@ -32,6 +32,8 @@ import {
   type FailedEquipmentProfile,
 } from '@/utils/validation/failedEquipment';
 
+import { getNativeBlkDocument } from './blkUnitTechnology';
+
 export interface IBlkFailedEquipmentContext {
   readonly unitType: UnitType;
   readonly isSupportVehicle?: boolean;
@@ -74,17 +76,6 @@ function dedupeNames(names: readonly string[]): readonly string[] {
     }
   }
   return unique;
-}
-
-function getNativeBlkFailedEquipmentSource(
-  unit: Pick<
-    IBaseUnit,
-    'nativeAerospaceConstruction' | 'nativePersonnelConstruction'
-  >,
-): IBlkDocument | undefined {
-  const source =
-    unit.nativeAerospaceConstruction ?? unit.nativePersonnelConstruction;
-  return source && hasNativeBlkHeader(source) ? source : undefined;
 }
 
 /**
@@ -136,7 +127,7 @@ export function withNativeBlkFailedEquipment<T extends IBaseUnit>(
     // Store the values on this unit. Object identity is lost on storage
     // round trips, and a global registry can mistake another unit's list
     // for this unit's original loader result.
-    ...(getNativeBlkFailedEquipmentSource(unit)
+    ...(getNativeBlkDocument(unit)
       ? { parsedFailedEquipment: Object.freeze([...snapshot]) }
       : {}),
   };
@@ -164,7 +155,7 @@ export function blkFailedEquipmentErrors(
   >,
   context: IBlkFailedEquipmentContext,
 ): string[] {
-  const nativeSource = getNativeBlkFailedEquipmentSource(unit);
+  const nativeSource = getNativeBlkDocument(unit);
   if (nativeSource) {
     const evaluation = evaluateBlkFailedEquipment(nativeSource);
     if (
