@@ -127,10 +127,11 @@ describe('a kick at a tank', () => {
   });
 });
 
+// Each in the densest woods it may enter: heavy ones are closed to a tank.
 describe.each([
-  ['tank', DEMOLISHER],
-  ['Mech', ATLAS],
-])('a kick at a %s', (_name, target) => {
+  ['tank', DEMOLISHER, 'light woods', 'lightWoods', 1],
+  ['Mech', ATLAS, 'heavy woods', 'woods', 2],
+] as const)('a kick at a %s', (_name, target, place, woods, penalty) => {
   const inTheOpen = closeQuarters(DASHER, target);
   const home =
     inTheOpen.session.getSession().currentState.units.target.position;
@@ -160,7 +161,7 @@ describe.each([
   const plain = numbers({}, false);
 
   it.each([
-    ['heavy woods', { woods: [home] }, false, 2],
+    [place, { [woods]: [home] }, false, penalty],
     ['a swamp that holds it', {}, true, -2],
   ])('in %s', (_place, setting, stuck, change) => {
     const { player, simulator } = numbers(setting, stuck);

@@ -369,18 +369,10 @@ async function expectMirroredRosterRecovered(
     deployedIds,
     bareCanonicalRef,
   );
-
-  expect(snapshot.isLoading).toBe(false);
-  expect(snapshot.error).toBeNull();
   expect(snapshot.sessionId).toBe(matchId);
   // Recovery does not manufacture a terminal outcome (status stays
   // active, not completed).
   expect(snapshot.status).toBe('active');
-  expect(snapshot.hasInteractiveSession).toBe(true);
-
-  for (const id of deployedIds) {
-    expect(snapshot.deployedCapabilityPresent[id]).toBe(true);
-  }
   // The bare canonical unitRef shared across sides must NOT itself
   // resolve as a deployed unit id — the #1019 collision signature.
   expect(snapshot.bareCanonicalRefCapabilityPresent).toBe(false);

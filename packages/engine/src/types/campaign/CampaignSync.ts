@@ -687,10 +687,6 @@ export type CampaignIntentRejectionReason =
   /** A journey to a system closed to the company (starmap/systemAccess). */
   | 'system-closed';
 
-/**
- * The result of validating one campaign intent against authoritative
- * state. Per design D8.
- */
 export const CAMPAIGN_STALE_HEAD = 'CAMPAIGN_STALE_HEAD' as const;
 
 /**

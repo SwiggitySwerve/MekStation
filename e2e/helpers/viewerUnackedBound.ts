@@ -18,13 +18,6 @@ import {
   type IMatchToken,
 } from './gmTwoPlayerMatchFlow';
 import { type IIntentTap } from './viewerUnackedBoundEvidence';
-
-export type { IActorPages, IIntentTap } from './viewerUnackedBoundEvidence';
-export type {
-  IViewerBoundEvidence,
-  IViewerDeliveryRow,
-  IViewerIssuedAck,
-} from './viewerUnackedBoundEvidence';
 export {
   assertContiguousFromZero,
   deliveryRowsFor,
@@ -35,7 +28,6 @@ export {
   playerUnacked,
   readViewerBoundEvidence,
   unitTokenIds,
-  viewerUnacked,
   VIEWER_UNACKED_CAP,
 } from './viewerUnackedBoundEvidence';
 

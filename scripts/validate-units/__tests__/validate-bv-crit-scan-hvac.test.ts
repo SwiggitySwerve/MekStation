@@ -11,12 +11,15 @@ import { scanCrits } from '../../../packages/engine/src/utils/construction/valid
 
 const HVAC10 = 'Hyper Velocity Auto Cannon/10';
 
-function unitWith(criticalSlots: Record<string, (string | null)[]>): UnitData {
+function unitWith(
+  criticalSlots: Record<string, (string | null)[]>,
+  tonnage = 65,
+): UnitData {
   return {
     id: 'hvac-test',
     chassis: 'Test',
     model: 'HVAC',
-    tonnage: 65,
+    tonnage,
     techBase: 'INNER_SPHERE',
     configuration: 'Biped',
     engine: { type: 'XL', rating: 260 },
@@ -72,6 +75,16 @@ describe('HVAC explosive penalty counts mounted weapons, not slots', () => {
   ])('records one entry for a single %s', (name, slots) => {
     const unit = unitWith({ RIGHT_TORSO: Array<string>(slots).fill(name) });
     expect(hvacEntries(unit)).toHaveLength(1);
+  });
+
+  // MekBVCalculator.java:240-251 counts every slot of a superheavy's weapon;
+  // Mek.java:3490 gives it half as many slots.
+  it.each([
+    [100, 1],
+    [105, 3],
+  ])('at %i tons records %i for a three-slot HVAC/10', (tonnage, entries) => {
+    const unit = unitWith({ RIGHT_TORSO: Array(3).fill(HVAC10) }, tonnage);
+    expect(hvacEntries(unit)).toHaveLength(entries);
   });
 
   it('gives the Temax Cat layout Java 31: 2 ammo x 15 + HVAC 1', () => {

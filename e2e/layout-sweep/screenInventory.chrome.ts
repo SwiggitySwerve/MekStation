@@ -93,11 +93,11 @@ export const CAMPAIGN_NAV_OVERLAP_TARGETS: readonly CheckTarget[] = [
   CAMPAIGN_NAV_COMMAND_GROUP,
 ];
 
-const COMBAT_TACTICAL_TURN_RAIL = affordance({
+export const COMBAT_TACTICAL_TURN_RAIL_TARGET = affordance({
   label: 'tactical turn rail',
   testId: 'tactical-turn-rail',
 });
-const COMBAT_HEX_MAP_CANVAS = affordance({
+export const COMBAT_HEX_MAP_CANVAS_TARGET = affordance({
   label: 'hex map canvas',
   testId: 'hex-map-container',
 });
@@ -117,6 +117,3 @@ export const APP_SHELL_CHROME_OVERLAP_TARGETS: readonly CheckTarget[] = [
   CHROME_GAMEPLAY.icon,
   CHROME_GAMEPLAY.labeled,
 ];
-
-export const COMBAT_TACTICAL_TURN_RAIL_TARGET = COMBAT_TACTICAL_TURN_RAIL;
-export const COMBAT_HEX_MAP_CANVAS_TARGET = COMBAT_HEX_MAP_CANVAS;

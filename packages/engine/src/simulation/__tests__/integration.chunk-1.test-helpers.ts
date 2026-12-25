@@ -113,7 +113,6 @@ describe('Simulation System Integration', () => {
         STATISTICAL_GAME_COUNT,
         config,
         undefined,
-        undefined,
         createInvariantRunner(),
       );
 
