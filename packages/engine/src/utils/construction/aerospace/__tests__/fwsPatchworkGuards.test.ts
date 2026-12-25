@@ -22,11 +22,6 @@
  * - `mm-data` `50f7efef0c9f775b0258f8283525ed4f906e1985`
  */
 
-import fs from 'node:fs';
-import path from 'node:path';
-
-import type { IBlkDocument } from '@/types/formats/BlkFormat';
-
 import { exportAerospaceUnit } from '@/services/conversion/BlkExportAerospace';
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { FixedWingSupportUnitHandler } from '@/services/units/handlers/FixedWingSupportUnitHandler';
@@ -39,12 +34,14 @@ import { isDefinitionForFamily } from '@/services/units/unitLoaderService/defini
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
-import { UnitContract } from '@/types/contracts';
 import { TechBase } from '@/types/enums/TechBase';
 import {
   createDefaultAerospaceState,
   type AerospaceState,
 } from '@/unit-editor/aerospaceState';
+import { parseBlkOrThrow } from '@/utils/construction/aerospace/__tests__/editorMass.liveFidelity.test-helpers';
+import { loadCatalogState } from '@/utils/construction/aerospace/__tests__/editorMass.test-helpers';
+import { buildFwsBlk } from '@/utils/construction/aerospace/__tests__/fwsArmorMaterialFlow.test-helpers';
 import { computeAerospaceEditorMass } from '@/utils/construction/aerospace/editorMass';
 import { projectAerospaceEditorMassDocument } from '@/utils/construction/aerospace/editorMassDocument';
 import { validateFixedWingSupport } from '@/utils/construction/aerospace/fixedWingSupport';
@@ -66,40 +63,12 @@ const UNSUPPORTED_FWS_PATCHWORK_RE =
 function buildFwsBlkText(
   overrides: Readonly<Record<string, string | undefined>> = {},
 ): string {
-  const tags: Record<string, string | undefined> = {
-    BlockVersion: '1',
-    Version: 'MAM0',
-    UnitType: 'FixedWingSupport',
+  return buildFwsBlk({
     Name: 'Patchwork Guard Probe',
     Model: 'PG-1',
-    year: '3145',
-    type: 'IS Level 3',
-    motion_type: 'Aerodyne',
-    Tonnage: '50',
-    SafeThrust: '4',
-    engine_type: '0',
-    heatsinks: '0',
-    sink_type: '0',
-    fuel: '10',
-    structural_tech_rating: '3',
-    engine_tech_rating: '3',
-    armor_tech_rating: '3',
     armor: '16\n8\n8\n8',
-    'Body Equipment': 'Armored Chassis',
     ...overrides,
-  };
-  return Object.entries(tags)
-    .filter((entry): entry is [string, string] => entry[1] !== undefined)
-    .map(([key, value]) => `<${key}>\n${value}\n</${key}>`)
-    .join('\n\n');
-}
-
-function parseBlk(blkText: string): IBlkDocument {
-  const parsed = parser.parse(blkText);
-  if (!parsed.success) {
-    throw new Error(`BLK parse failed: ${parsed.error.errors.join('; ')}`);
-  }
-  return parsed.data.document;
+  });
 }
 
 function makeFwsEditorState(
@@ -125,21 +94,6 @@ function makeFwsEditorState(
     },
     ...overrides,
   };
-}
-
-function loadCatalogAerospaceState(fileName: string): AerospaceState {
-  const parsed = UnitContract.parse(
-    JSON.parse(
-      fs.readFileSync(
-        path.join(process.cwd(), 'public/data/units/aerospace', fileName),
-        'utf8',
-      ),
-    ),
-  );
-  if (!isDefinitionForFamily('aerospace', parsed)) {
-    throw new Error(`Expected aerospace unit for ${fileName}`);
-  }
-  return mapAerospaceDefinitionToState(parsed);
 }
 
 beforeAll(() => {
@@ -212,7 +166,7 @@ describe('FixedWingSupport unrepresentable patchwork armor guards', () => {
     });
 
     it('throws BlkProjectionError if projectAerospaceBlkDefinition receives a synthetic FWS unit with armorTypeByArc', () => {
-      const doc = parseBlk(buildFwsBlkText({ armor_type: '0' }));
+      const doc = parseBlkOrThrow(buildFwsBlkText({ armor_type: '0' }));
       const parsed = fwsHandler.parse(doc);
       expect(parsed.success).toBe(true);
       if (!parsed.success) return;
@@ -233,7 +187,7 @@ describe('FixedWingSupport unrepresentable patchwork armor guards', () => {
 
   describe('2. Native support extraction, mass, and validation boundaries', () => {
     it('fails closed in extractSupportPatchworkArmor, parseFixedWingSupportBlk, and computeFixedWingSupportWeight', () => {
-      const doc = parseBlk(
+      const doc = parseBlkOrThrow(
         buildFwsBlkText({
           armor_type: '7',
           Nose_armor_type: '4',
@@ -263,7 +217,7 @@ describe('FixedWingSupport unrepresentable patchwork armor guards', () => {
     });
 
     it('fails closed in parseFixedWingSupportBlk and computeFixedWingSupportWeight on stray per-location patchwork tags with non-7 armor_type', () => {
-      const doc = parseBlk(
+      const doc = parseBlkOrThrow(
         buildFwsBlkText({
           armor_type: '0',
           'Left Wing_barrating': '5',
@@ -278,7 +232,7 @@ describe('FixedWingSupport unrepresentable patchwork armor guards', () => {
     });
 
     it('reports unsupported patchwork diagnostic across source, direct, and handler validation while keeping legacy parse readable and preserving hull armor cap', () => {
-      const overCapPatchwork = parseBlk(
+      const overCapPatchwork = parseBlkOrThrow(
         buildFwsBlkText({
           armor_type: '7',
           Nose_armor_type: '0',
@@ -326,7 +280,7 @@ describe('FixedWingSupport unrepresentable patchwork armor guards', () => {
     });
 
     it('reports unsupported patchwork in validateFixedWingSupportSourceArmor even when armor_type is non-7 but per-location tags exist', () => {
-      const strayTagDoc = parseBlk(
+      const strayTagDoc = parseBlkOrThrow(
         buildFwsBlkText({
           armor_type: '0',
           Body_armor_type: '23',
@@ -524,7 +478,7 @@ describe('FixedWingSupport unrepresentable patchwork armor guards', () => {
     );
 
     it('fails closed on native IConventionalFighter FWS export when nativeDoc has per-location barrating tags even with non-7 armor_type', () => {
-      const doc = parseBlk(
+      const doc = parseBlkOrThrow(
         buildFwsBlkText({
           armor_type: '0',
           'Left Wing_barrating': '5',
@@ -542,9 +496,7 @@ describe('FixedWingSupport unrepresentable patchwork armor guards', () => {
 
   describe('5. Non-FWS patchwork and uniform FWS controls remain preserved', () => {
     it('preserves Nanook ASF patchwork in editor mass and pure-tech ASF patchwork in BLK export', () => {
-      const nanook = loadCatalogAerospaceState(
-        "Sangihe Shrike-Thrush 'Nanook'.json",
-      );
+      const nanook = loadCatalogState("Sangihe Shrike-Thrush 'Nanook'.json");
       const mass = computeAerospaceEditorMass(nanook);
       expect(mass.available).toBe(true);
       if (mass.available) {

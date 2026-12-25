@@ -29,7 +29,6 @@
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
 
 import { blkEngineCode } from '@/services/conversion/blkEngineIdentity';
-import { BlkParserService } from '@/services/conversion/BlkParserService';
 import fwsFixtures from '@/services/units/handlers/__tests__/fixtures/fixed-wing-support.json';
 import { FixedWingSupportUnitHandler } from '@/services/units/handlers/FixedWingSupportUnitHandler';
 import { initializeUnitTypeHandlers } from '@/services/units/handlers/initializeHandlers';
@@ -54,8 +53,12 @@ import {
   validateFixedWingSupportSourceFuel,
 } from '../fixedWingSupport';
 import { assessAerospaceSource } from '../sourceValidation';
+import { parseBlkOrThrow } from './editorMass.liveFidelity.test-helpers';
+import {
+  importAndValidate,
+  parseBlkTags,
+} from './fixedWingSupport.test-helpers';
 
-const parser = new BlkParserService();
 const fwsHandler = new FixedWingSupportUnitHandler();
 
 const BASE_FWS_TAGS: Readonly<Record<string, string | undefined>> = {
@@ -78,33 +81,6 @@ const BASE_FWS_TAGS: Readonly<Record<string, string | undefined>> = {
   barrating: '6',
   armor: '10\n10\n10\n10',
 };
-
-function parseBlk(
-  tags: Readonly<Record<string, string | undefined>>,
-): IBlkDocument {
-  const content = Object.entries(tags)
-    .filter((entry): entry is [string, string] => entry[1] !== undefined)
-    .map(([tag, value]) => `<${tag}>\n${value}\n</${tag}>`)
-    .join('\n\n');
-  const parsed = parser.parse(content);
-  if (!parsed.success) {
-    throw new Error(`BLK parse failed: ${parsed.error.errors.join('; ')}`);
-  }
-  return parsed.data.document;
-}
-
-function importAndValidate(doc: IBlkDocument) {
-  const parsed = fwsHandler.parse(doc);
-  if (!parsed.success) {
-    throw new Error(
-      `FWS handler parse failed: ${JSON.stringify(parsed.error)}`,
-    );
-  }
-  return {
-    unit: parsed.data.unit,
-    validation: fwsHandler.validate(parsed.data.unit),
-  };
-}
 
 beforeAll(() => {
   initializeUnitTypeHandlers();
@@ -367,19 +343,21 @@ describe('FixedWingSupport requiresFuel and kgPerFuelPoint (FixedWingSupport.jav
 describe('resolveFwsBlkFuelPoints 4-way boundary (BLKFixedWingSupportFile.java:89-93, BuildingBlock.java:245-291)', () => {
   it('distinguishes present positive/zero/comma ints, native missing, malformed/negative, and partial docs', () => {
     expect(
-      resolveFwsBlkFuelPoints(parseBlk({ ...BASE_FWS_TAGS, fuel: '250' })),
+      resolveFwsBlkFuelPoints(parseBlkTags({ ...BASE_FWS_TAGS, fuel: '250' })),
     ).toEqual({
       status: 'present',
       fuelPoints: 250,
     });
     expect(
-      resolveFwsBlkFuelPoints(parseBlk({ ...BASE_FWS_TAGS, fuel: '0' })),
+      resolveFwsBlkFuelPoints(parseBlkTags({ ...BASE_FWS_TAGS, fuel: '0' })),
     ).toEqual({
       status: 'present',
       fuelPoints: 0,
     });
     expect(
-      resolveFwsBlkFuelPoints(parseBlk({ ...BASE_FWS_TAGS, fuel: '1,200' })),
+      resolveFwsBlkFuelPoints(
+        parseBlkTags({ ...BASE_FWS_TAGS, fuel: '1,200' }),
+      ),
     ).toEqual({
       status: 'present',
       fuelPoints: 1200,
@@ -387,20 +365,22 @@ describe('resolveFwsBlkFuelPoints 4-way boundary (BLKFixedWingSupportFile.java:8
 
     // Native BLK omitting <fuel> is missing (BLKFixedWingSupportFile.java:90-92), never 0.
     expect(
-      resolveFwsBlkFuelPoints(parseBlk({ ...BASE_FWS_TAGS, fuel: undefined })),
+      resolveFwsBlkFuelPoints(
+        parseBlkTags({ ...BASE_FWS_TAGS, fuel: undefined }),
+      ),
     ).toEqual({ status: 'missing' });
 
     // Malformed and negative <fuel> tags are invalid, never 0 and never permissive parseFloat prefixes.
     for (const badToken of ['', 'abc', '1.5', '10x', '-5', 'NaN', 'Infinity']) {
       const resolved = resolveFwsBlkFuelPoints(
-        parseBlk({ ...BASE_FWS_TAGS, fuel: badToken }),
+        parseBlkTags({ ...BASE_FWS_TAGS, fuel: badToken }),
       );
       expect(resolved.status).toBe('invalid');
     }
 
     // Partial non-native mock without UnitType header and without fuel abstains.
     const partialDoc: IBlkDocument = {
-      ...parseBlk(BASE_FWS_TAGS),
+      ...parseBlkTags(BASE_FWS_TAGS),
       fuel: undefined,
       rawTags: { Tonnage: '50' },
     };
@@ -410,7 +390,7 @@ describe('resolveFwsBlkFuelPoints 4-way boundary (BLKFixedWingSupportFile.java:8
 
     // Projected non-native editor document with explicit typed fuel=0 resolves as present 0.
     const projectedZero: IBlkDocument = {
-      ...parseBlk(BASE_FWS_TAGS),
+      ...parseBlkTags(BASE_FWS_TAGS),
       fuel: 0,
       rawTags: {},
     };
@@ -431,7 +411,7 @@ describe('One fuel input for source validity, measured mass and edits', () => {
   ])(
     'measures the same fuel points as the handler for %s',
     (fuel, points, weight) => {
-      const doc = parseBlk({ ...BASE_FWS_TAGS, fuel: String(fuel) });
+      const doc = parseBlkTags({ ...BASE_FWS_TAGS, fuel: String(fuel) });
       const { unit } = importAndValidate(doc);
       expect(unit.fuel).toBe(points);
       expect(computeFixedWingSupportWeight(doc)).toMatchObject({
@@ -445,7 +425,7 @@ describe('One fuel input for source validity, measured mass and edits', () => {
   );
 
   it('rejects a zero-fuel source once at each public boundary', () => {
-    const doc = parseBlk({ ...BASE_FWS_TAGS, fuel: '0' });
+    const doc = parseBlkTags({ ...BASE_FWS_TAGS, fuel: '0' });
     const { validation } = importAndValidate(doc);
     expect(validateFixedWingSupport(doc)).toEqual([FWS_FUEL_REQUIRED_ERROR]);
     expect(assessAerospaceSource(doc).errors).toEqual([
@@ -457,7 +437,7 @@ describe('One fuel input for source validity, measured mass and edits', () => {
   it.each(['Hull Equipment', 'slotless_equipment', 'Unrecognized Equipment'])(
     'does not count an uninstalled Prop mod in %s as a fuel exemption',
     (tag) => {
-      const doc = parseBlk({
+      const doc = parseBlkTags({
         ...BASE_FWS_TAGS,
         fuel: '0',
         [tag]: 'PropChassisMod',
@@ -472,7 +452,7 @@ describe('One fuel input for source validity, measured mass and edits', () => {
   );
 
   it('honors the authored numeric engine code and rejects a malformed numeric prefix', () => {
-    const native = parseBlk(BASE_FWS_TAGS);
+    const native = parseBlkTags(BASE_FWS_TAGS);
     const doc = {
       ...native,
       rawTags: { ...native.rawTags, engine_type: '1x' },
@@ -503,7 +483,7 @@ describe('One fuel input for source validity, measured mass and edits', () => {
   });
 
   it('remeasures an edited fuel quantity and clears stale native errors without mutating the source', () => {
-    const doc = parseBlk({ ...BASE_FWS_TAGS, fuel: '0' });
+    const doc = parseBlkTags({ ...BASE_FWS_TAGS, fuel: '0' });
     const { unit } = importAndValidate(doc);
     const base = fwsHandler.calculateWeight(unit);
     const repaired = { ...unit, fuel: 25 };
@@ -520,7 +500,9 @@ describe('One fuel input for source validity, measured mass and edits', () => {
 
   it('can repair excess fuel and a malformed source without accepting other supplied overweight totals', () => {
     for (const fuel of ['3000', '5x']) {
-      const { unit } = importAndValidate(parseBlk({ ...BASE_FWS_TAGS, fuel }));
+      const { unit } = importAndValidate(
+        parseBlkTags({ ...BASE_FWS_TAGS, fuel }),
+      );
       const repaired = { ...unit, fuel: 25 };
       expect(fwsHandler.validate(repaired).errors).toEqual([]);
       expect(
@@ -562,7 +544,7 @@ describe('Direct validateFixedWingSupport and FixedWingSupportUnitHandler fuel e
         { engine_type: '0', motion_type: 'Airship' },
       ],
     ] as const) {
-      const doc = parseBlk({
+      const doc = parseBlkTags({
         ...BASE_FWS_TAGS,
         fuel: '0',
         ...overrides,
@@ -579,7 +561,7 @@ describe('Direct validateFixedWingSupport and FixedWingSupportUnitHandler fuel e
 
     // Verify handler end-to-end on loadable engines (Fusion, ICE, Fuel Cell, Fission, Battery).
     for (const engineCode of ['0', '1', '6', '7', '11']) {
-      const doc = parseBlk({
+      const doc = parseBlkTags({
         ...BASE_FWS_TAGS,
         engine_type: engineCode,
         fuel: '0',
@@ -602,7 +584,7 @@ describe('Direct validateFixedWingSupport and FixedWingSupportUnitHandler fuel e
       'PropChassisMod:OMNI',
     ]) {
       for (const engineType of ['0', '7', '12', undefined]) {
-        const doc = parseBlk({
+        const doc = parseBlkTags({
           ...BASE_FWS_TAGS,
           engine_type: engineType,
           fuel: '0',
@@ -617,7 +599,7 @@ describe('Direct validateFixedWingSupport and FixedWingSupportUnitHandler fuel e
 
     // Handler end-to-end: Prop + Fusion and Prop + Fission with <fuel>0</fuel> are valid!
     for (const engineType of ['0', '7']) {
-      const doc = parseBlk({
+      const doc = parseBlkTags({
         ...BASE_FWS_TAGS,
         engine_type: engineType,
         fuel: '0',
@@ -631,7 +613,7 @@ describe('Direct validateFixedWingSupport and FixedWingSupportUnitHandler fuel e
 
     // Prop + ICE / Fuel Cell / Battery still require fuel!
     for (const engineType of ['1', '6', '11']) {
-      const doc = parseBlk({
+      const doc = parseBlkTags({
         ...BASE_FWS_TAGS,
         engine_type: engineType,
         fuel: '0',
@@ -645,7 +627,7 @@ describe('Direct validateFixedWingSupport and FixedWingSupportUnitHandler fuel e
   });
 
   it('accepts minimal positive <fuel>1</fuel> on every engine', () => {
-    const doc = parseBlk({
+    const doc = parseBlkTags({
       ...BASE_FWS_TAGS,
       engine_type: '1',
       fuel: '1',
@@ -658,7 +640,7 @@ describe('Direct validateFixedWingSupport and FixedWingSupportUnitHandler fuel e
 
   it('fails closed on native missing or malformed <fuel> without conflating with authoritative zero', () => {
     for (const badFuel of [undefined, '', 'abc', '1.5', '10x', '-5']) {
-      const doc = parseBlk({ ...BASE_FWS_TAGS, fuel: badFuel });
+      const doc = parseBlkTags({ ...BASE_FWS_TAGS, fuel: badFuel });
       expect(validateFixedWingSupportSourceFuel(doc)).toEqual([]);
       expect(validateFixedWingSupport(doc)).not.toContain(
         FWS_FUEL_REQUIRED_ERROR,
@@ -673,7 +655,7 @@ describe('Direct validateFixedWingSupport and FixedWingSupportUnitHandler fuel e
   });
 
   it('enforces fuel on edited parsed units and in-memory FWS units without nativeAerospaceConstruction', () => {
-    const validDoc = parseBlk({
+    const validDoc = parseBlkTags({
       ...BASE_FWS_TAGS,
       engine_type: '0',
       fuel: '100',
@@ -688,7 +670,11 @@ describe('Direct validateFixedWingSupport and FixedWingSupportUnitHandler fuel e
     expect(editedZeroVal.errors).toContain(FWS_FUEL_REQUIRED_ERROR);
 
     // Mutating fuel -> 100 on a parsed zero-fuel FWS clears the fuel error.
-    const zeroDoc = parseBlk({ ...BASE_FWS_TAGS, engine_type: '0', fuel: '0' });
+    const zeroDoc = parseBlkTags({
+      ...BASE_FWS_TAGS,
+      engine_type: '0',
+      fuel: '0',
+    });
     const { unit: parsedZero } = importAndValidate(zeroDoc);
     expect(fwsHandler.validate(parsedZero).errors).toContain(
       FWS_FUEL_REQUIRED_ERROR,
@@ -730,7 +716,7 @@ describe('Direct validateFixedWingSupport and FixedWingSupportUnitHandler fuel e
 
   it('abstains on partial non-native BLK mocks lacking fuel or engine_type', () => {
     const partialNoFuel: IBlkDocument = {
-      ...parseBlk(BASE_FWS_TAGS),
+      ...parseBlkTags(BASE_FWS_TAGS),
       fuel: undefined,
       rawTags: { Tonnage: '50' },
     };
@@ -738,7 +724,7 @@ describe('Direct validateFixedWingSupport and FixedWingSupportUnitHandler fuel e
     expect(validateFixedWingSupport(partialNoFuel)).toEqual([]);
 
     const partialNoEngine: IBlkDocument = {
-      ...parseBlk(BASE_FWS_TAGS),
+      ...parseBlkTags(BASE_FWS_TAGS),
       fuel: 0,
       engineType: undefined,
       rawTags: { Tonnage: '50' },
@@ -933,9 +919,7 @@ describe('Canonical 33-unit mm-data FixedWingSupport parity', () => {
     expect(allCanonical).toHaveLength(33);
 
     for (const row of allCanonical) {
-      const parsedBlk = parser.parse(row.content);
-      if (!parsedBlk.success) throw new Error(row.path);
-      const doc = parsedBlk.data.document;
+      const doc = parseBlkOrThrow(row.content);
 
       expect({
         path: row.path,

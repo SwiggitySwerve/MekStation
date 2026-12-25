@@ -27,10 +27,10 @@ import {
 import { BayType } from '@/types/unit/CapitalShipInterfaces';
 import { createDefaultAerospaceState } from '@/unit-editor/aerospaceState';
 import {
-  loadCatalogState,
   importAerospaceBlk,
   parseBlkOrThrow,
 } from '@/utils/construction/aerospace/__tests__/editorMass.liveFidelity.test-helpers';
+import { loadCatalogState } from '@/utils/construction/aerospace/__tests__/editorMass.test-helpers';
 
 import { computeAerospaceEditorMass } from '../editorMass';
 

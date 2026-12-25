@@ -9,10 +9,10 @@ import fixedWingFixtures from '@/services/units/handlers/__tests__/fixtures/fixe
 import { createAerospaceStore } from '@/stores/useAerospaceStore';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import {
-  loadCatalogState,
   importAerospaceBlk,
   parseBlkOrThrow,
 } from '@/utils/construction/aerospace/__tests__/editorMass.liveFidelity.test-helpers';
+import { loadCatalogState } from '@/utils/construction/aerospace/__tests__/editorMass.test-helpers';
 import { computeAerospaceEditorMass } from '@/utils/construction/aerospace/editorMass';
 import { computeAerospaceConstructionMass } from '@/utils/construction/aerospace/sourceMass';
 
