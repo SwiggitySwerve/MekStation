@@ -128,7 +128,7 @@ test('a friend joins from their own MekStation and keeps the battle', async ({
     });
     await friend.goto(`${friends.url}/replay-library`);
     const row = friend.getByTestId(`replay-row-${match.matchId}`);
-    await expect(row).toBeVisible();
+    await expect(row).toContainText('Dana vs Robin');
     await picture(friend, info, 'friend-library');
     await row
       .getByRole('link', { name: /watch/i })
@@ -136,7 +136,7 @@ test('a friend joins from their own MekStation and keeps the battle', async ({
       .first()
       .click();
     await expect(
-      friend.getByRole('heading', { name: "Battle on a Friend's Computer" }),
+      friend.getByRole('heading', { name: 'Dana vs Robin' }),
     ).toBeVisible();
     await expect(friend.getByText('Press Play to start')).toBeVisible();
     await picture(friend, info, 'friend-replay');
