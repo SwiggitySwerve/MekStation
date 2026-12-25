@@ -138,12 +138,12 @@ function hexShotResult(p: IHexAttackResolvedPayload): string {
   if (isBombing(p.targetKind) && !p.hit)
     return p.landed ? `Fell at ${p.landed.q},${p.landed.r}` : 'Off the Map';
   if (!p.hit) return missText(p);
-  if (p.targetKind !== 'ignite') return `Damage ${p.damage}`;
   const { ignitionNumber, ignitionRoll } = p;
-  return ignitionNumber !== undefined &&
-    (ignitionRoll ?? ignitionNumber) >= ignitionNumber
-    ? 'Lit'
-    : 'No Fire';
+  const lit =
+    ignitionNumber !== undefined &&
+    (ignitionRoll ?? ignitionNumber) >= ignitionNumber;
+  if (p.targetKind === 'ignite') return lit ? 'Lit' : 'No Fire';
+  return `Damage ${p.damage}${lit ? ', Lit' : ''}`;
 }
 
 /** The ground a shot was aimed at, with its hex. */
