@@ -3,7 +3,7 @@
 // through tsx at start took 23 s for about 1,100 modules idle, 58 s under CPU
 // load, and more than the 120 s readiness window under heavier load, so an
 // image has the bundles only. Plain CommonJS so server.js can
-// require it from the standalone bundle, which copies src/ verbatim.
+// require it from the standalone image, which ships this file as it is.
 
 const SERVER_RUNTIME_BUNDLE_DIR = 'server-runtime';
 

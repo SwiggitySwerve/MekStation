@@ -1,4 +1,5 @@
 import { build } from 'esbuild';
+import fs from 'node:fs';
 import { createRequire, isBuiltin } from 'node:module';
 import path from 'node:path';
 
@@ -20,13 +21,16 @@ const {
  * (runtime-packages.mjs) already ships them, and Next keeps its own copies.
  * The tsconfig is the same one tsx reads, so paths, JSX and class-field
  * semantics match the sources `npm run dev` loads.
- * @param {string} sourceDir directory holding the entries and tsconfig.json;
- *   hydration passes the image itself, so source maps name its own src/
+ * @param {string} sourceDir directory holding the entries and tsconfig.json
  * @param {string} imageDir directory that receives server-runtime/
  * @param {{
  *   bundles?: Record<string, { entry: string, output: string }>,
  *   allowlist?: { file: string, construct: string, reason: string }[],
- * }} [options] fixture entries and allowlist in place of the real ones (tests only)
+ *   mapsNameImage?: boolean,
+ * }} [options] other entries, a fixture allowlist (tests only), and whether the
+ *   source maps name each source by its place under imageDir instead of
+ *   sourceDir: an installed app has no checkout, so its stack traces must not
+ *   name the folder it was built in
  * @returns {Promise<{ files: string[], externals: string[] }>} the written
  *   bundle paths, and the package requests the bundles leave external
  */
@@ -36,6 +40,7 @@ export async function bundleServerRuntime(
   {
     bundles = SERVER_RUNTIME_BUNDLES,
     allowlist = SERVER_RUNTIME_GRAPH_ALLOWLIST,
+    mapsNameImage = false,
   } = {},
 ) {
   const outDir = path.join(imageDir, SERVER_RUNTIME_BUNDLE_DIR);
@@ -44,10 +49,14 @@ export async function bundleServerRuntime(
   const inputs = new Set();
   for (const { entry, output } of Object.values(bundles)) {
     const outfile = path.join(outDir, output);
-    const { metafile, warnings } = await build({
+    const { metafile, outputFiles, warnings } = await build({
       absWorkingDir: sourceDir,
       entryPoints: [path.join(sourceDir, entry)],
-      outfile,
+      // Not written here: esbuild only makes the source paths relative to it.
+      outfile: mapsNameImage
+        ? path.join(sourceDir, SERVER_RUNTIME_BUNDLE_DIR, output)
+        : outfile,
+      write: false,
       bundle: true,
       platform: 'node',
       format: 'cjs',
@@ -56,7 +65,6 @@ export async function bundleServerRuntime(
       target: 'node24',
       packages: 'external',
       tsconfig: path.join(sourceDir, 'tsconfig.json'),
-      // Sources are relative to outfile: ../src/... when sourceDir is the image.
       sourcemap: 'inline',
       sourcesContent: false,
       logLevel: 'silent',
@@ -80,6 +88,8 @@ export async function bundleServerRuntime(
         if (external && !isBuiltin(request)) externals.add(request);
       }
     }
+    fs.mkdirSync(outDir, { recursive: true });
+    fs.writeFileSync(outfile, outputFiles[0].contents);
     files.push(outfile);
   }
   // esbuild bundles these without a warning, but they change meaning once bundled.
