@@ -80,6 +80,7 @@ export function resetPerTurnUnitFields(
     ...nextTurnSwitchedGear(unit),
     ...nextTurnImpHits(unit),
     ...(unit.clearingJams ? { clearingJams: undefined } : {}),
+    ...(unit.minelaying ? { minelaying: undefined } : {}),
     ...(unit.madeMovementAttackThisTurn
       ? { madeMovementAttackThisTurn: undefined }
       : {}),

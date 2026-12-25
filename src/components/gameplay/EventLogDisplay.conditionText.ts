@@ -350,6 +350,8 @@ const UNIT_ORDER_LOG_TEXT: Readonly<Record<UnitOrder, string>> = {
   'lay-charges': 'Starts laying demolition charges',
   'set-charges': 'Demolition charges set',
   'detonate-charges': 'Demolition charges explode at the end of the turn',
+  'lay-mines': 'Laid mines, so it does not fire this turn',
+  'lay-mines-after-move': 'Mines after its move: order given or taken back',
 };
 
 const GHOST_TARGET_RESULT: Readonly<

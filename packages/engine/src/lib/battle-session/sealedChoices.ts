@@ -15,10 +15,12 @@ import {
   type IGameSession,
   type IHexAttackDeclaredPayload,
   type IUnitOrderGivenPayload,
+  type UnitOrder,
 } from '@/types/gameplay';
 import { isIndirectOrder } from '@/utils/gameplay/artillery/indirectFire';
 import { isDemolitionOrder } from '@/utils/gameplay/demolitionState';
 import { isDetonationOrder } from '@/utils/gameplay/infantry/identity';
+import { isMineLayingOrder } from '@/utils/gameplay/minefields/mineDispensers';
 
 /** Whether this audience may see the unit whose movement lock is given. */
 export type SealedLockAudience = (lock: IGameEvent) => boolean;
@@ -89,11 +91,14 @@ export function isSecretFireMission({
   );
 }
 
+const isSecretUnitOrder = (order: UnitOrder): boolean =>
+  isDemolitionOrder(order) || isMineLayingOrder(order);
+
 /**
  * An order only its side is told of while the battle runs: such artillery, work
- * on demolition charges, or the hex a reinforcement is to arrive in. The others
- * learn of it from what comes of it, the shell coming down, the charges going
- * off or the unit arriving, and of all of them at the end.
+ * on demolition charges, laying mines, or the hex a reinforcement is to arrive
+ * in. The others learn of it from what comes of it, the shell coming down, the
+ * charges going off or the unit arriving, and of all of them at the end.
  */
 export function isSecretOrder(event: {
   readonly type: string;
@@ -103,7 +108,7 @@ export function isSecretOrder(event: {
     isSecretFireMission(event) ||
     event.type === GameEventType.ArrivalHexChosen ||
     (event.type === GameEventType.UnitOrderGiven &&
-      isDemolitionOrder((event.payload as IUnitOrderGivenPayload).order))
+      isSecretUnitOrder((event.payload as IUnitOrderGivenPayload).order))
   );
 }
 

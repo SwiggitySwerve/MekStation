@@ -12,6 +12,7 @@
   "packages/server/src/lib/multiplayer/server/__tests__/sealedDetonation.test.ts": 3500,
   "packages/engine/src/engine/__tests__/mountedInfantry.scenario.test.ts": 1500,
   "packages/server/src/lib/multiplayer/server/__tests__/secretDemolition.test.ts": 3900,
+  "packages/server/src/lib/multiplayer/server/__tests__/secretMineLaying.test.ts": 2000,
   "packages/server/src/lib/multiplayer/server/__tests__/secretGhostTargets.test.ts": 4000,
   "packages/engine/src/engine/__tests__/battleMission.scenario.test.ts": 7000,
   "packages/engine/src/engine/__tests__/bridgeCollapse.scenario.test.ts": 3500,

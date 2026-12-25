@@ -652,6 +652,13 @@ export interface IUnitGameState {
    */
   readonly ecmSuites?: readonly IECMSuiteMount[];
   readonly activeProbes?: readonly IActiveProbeMount[];
+  /** Mine dispensers built into the unit, with the loads each has left. */
+  readonly mineDispensers?: readonly IMineDispenser[];
+  /**
+   * This turn: ordered to lay mines after its move, or done laying them, which
+   * keeps it from firing.
+   */
+  readonly minelaying?: 'ordered' | 'laid';
   /** Armor remaining per location */
   readonly armor: Record<string, number>;
   /** Structure remaining per location */
@@ -1047,6 +1054,12 @@ export type RepresentedMinefieldType =
   | 'active'
   | 'emp'
   | 'inferno';
+
+/** One mine dispenser: where it is mounted and the loads left in it. */
+export interface IMineDispenser {
+  readonly location: string;
+  readonly loads: number;
+}
 
 export interface IRepresentedMinefieldState {
   /** Omitted preserves legacy represented conventional mine fixtures. */

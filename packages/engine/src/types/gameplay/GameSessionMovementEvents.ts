@@ -336,12 +336,15 @@ export const UNIT_ORDERS = [
   'lay-charges',
   'set-charges',
   'detonate-charges',
+  'lay-mines',
+  'lay-mines-after-move',
 ] as const;
 
 /**
  * An ECM suite's mode, the reactor's manual switch, a dodge, what Variable Range
  * Targeting is set to, clearing jammed Rotary autocannons, setting off
- * suicide implants, or laying, setting and exploding demolition charges.
+ * suicide implants, laying, setting and exploding demolition charges, or laying
+ * mines from a dispenser.
  */
 export type UnitOrder = (typeof UNIT_ORDERS)[number];
 

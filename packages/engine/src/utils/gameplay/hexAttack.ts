@@ -122,6 +122,7 @@ import {
 import { directMortarModifiers } from './indirectFire';
 import { resolveRepresentedIndirectFire } from './indirectFireResolution';
 import { calculateOccupiedLOS } from './lineOfSight.occupied';
+import { mineLayingBlockedReason } from './minefields/mineDispensers';
 import { mmlAmmunition } from './mmlRounds';
 import { getWeaponRangeBracket, weaponRangeProfile } from './range';
 import { terrainFeaturesFromString } from './terrainEncoding';
@@ -301,7 +302,8 @@ export function cannotFireReason(
   if (unit.isEvading) return 'An evading unit cannot fire';
   const held =
     chainWhipTargetBlockedReason(unit, undefined) ??
-    demolitionBlockedReason(unit);
+    demolitionBlockedReason(unit) ??
+    mineLayingBlockedReason(unit);
   if (held) return held;
   if (unit.sprintedThisTurn) return 'A sprinting unit cannot fire';
   return undefined;

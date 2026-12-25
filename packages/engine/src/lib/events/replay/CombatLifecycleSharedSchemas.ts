@@ -842,6 +842,9 @@ export const gameUnitSchema = z
     capacitorWeaponIds: z.array(z.string()).optional(),
     ecmSuites: z.array(ecmSuiteMountSchema).optional(),
     activeProbes: z.array(activeProbeMountSchema).optional(),
+    mineDispensers: z
+      .array(z.object({ location: z.string(), loads: finiteNumber }).strict())
+      .optional(),
     conversionMode: z
       .union([movementConversionModeSchema, finiteNumber])
       .optional(),

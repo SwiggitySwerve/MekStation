@@ -371,6 +371,7 @@ export interface IGameUnit {
   readonly capacitorWeaponIds?: IUnitGameState['capacitorWeaponIds'];
   readonly ecmSuites?: IUnitGameState['ecmSuites'];
   readonly activeProbes?: IUnitGameState['activeProbes'];
+  readonly mineDispensers?: IUnitGameState['mineDispensers'];
   /** The mode a convertible unit starts the battle in. */
   readonly conversionMode?: IUnitGameState['conversionMode'];
   /**

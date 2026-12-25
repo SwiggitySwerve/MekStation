@@ -73,6 +73,7 @@ const UNIT_FIELDS = {
 
   activeMASC: 'owner',
   activeProbes: 'owner',
+  mineDispensers: 'owner',
   activeSupercharger: 'owner',
   ammoConstruction: 'owner',
   apolloWeaponIds: 'owner',

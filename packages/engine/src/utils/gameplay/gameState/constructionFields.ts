@@ -39,6 +39,7 @@ export const CONSTRUCTION_FIELDS = [
   'leftArmHasClaw',
   'leftArmHasTalons',
   'leftLegHasTalons',
+  'mineDispensers',
   'nonFusionEngine',
   'partialWingJumpBonus',
   'rightArmHasClaw',
