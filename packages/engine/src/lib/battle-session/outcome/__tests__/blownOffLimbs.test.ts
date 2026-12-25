@@ -128,23 +128,26 @@ it.each<[string, readonly Step[], (string | number)[]]>([
   expect(leftOf('left_arm', steps)).toEqual(left);
 });
 
-const slot = (slotIndex: number, name: string) => (session: IGameSession) =>
-  appendEvent(
-    session,
-    createCriticalHitResolvedEvent(
-      session.id,
-      session.events.length,
-      session.currentState.turn,
-      session.currentState.phase,
-      PLAYER,
-      'left_arm',
-      slotIndex,
-      'equipment',
-      name,
-      'equipment_destroyed',
-      true,
-    ),
-  );
+const slot =
+  (slotIndex: number, name: string, ammoBinId?: string) =>
+  (session: IGameSession) =>
+    appendEvent(
+      session,
+      createCriticalHitResolvedEvent(
+        session.id,
+        session.events.length,
+        session.currentState.turn,
+        session.currentState.phase,
+        PLAYER,
+        'left_arm',
+        slotIndex,
+        'equipment',
+        name,
+        'equipment_destroyed',
+        true,
+        ammoBinId,
+      ),
+    );
 
 it('keeps what a hit broke before the arm came off', () => {
   const { criticalHits, destroyedComponents } = deltaAfter([
@@ -177,6 +180,23 @@ it('keeps what a hit broke before the arm went with its side torso', () => {
 
 it.each<[string, readonly Step[], number, number]>([
   ['keeps its rounds when it was blown off', blownOff, 15, 15],
+  [
+    'keeps them when the bin was hit only as it came off',
+    [hit('left_arm', 0, 5), slot(4, 'LRM Ammo', 'left_arm'), ...blownOff],
+    15,
+    15,
+  ],
+  [
+    'has none left in a bin destroyed before it was blown off',
+    [
+      hit('left_arm', 0, 6),
+      slot(4, 'LRM Ammo', 'left_arm'),
+      hit('left_arm', 0, 5),
+      ...blownOff,
+    ],
+    0,
+    15,
+  ],
   [
     'keeps them when it went with its side torso, which loses its own',
     [
