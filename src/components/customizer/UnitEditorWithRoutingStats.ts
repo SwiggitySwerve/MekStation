@@ -211,8 +211,12 @@ export function useUnitEditorRoutingStats(
   const maxRunMP = useMemo(() => {
     const equipmentNames = equipment.map((item) => item.name);
     const modifiers = getMovementModifiersFromEquipment(equipmentNames);
-    return calculateMaxRunMPWithModifiers(calculations.walkMP, modifiers);
-  }, [equipment, calculations.walkMP]);
+    return calculateMaxRunMPWithModifiers(
+      calculations.walkMP,
+      modifiers,
+      armorType,
+    );
+  }, [equipment, calculations.walkMP, armorType]);
 
   const effectiveTechBaseMode = useMemo(() => {
     if (techBaseMode === TechBaseMode.MIXED) {
