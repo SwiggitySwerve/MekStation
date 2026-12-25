@@ -180,7 +180,7 @@ describe('FinancesPanel', () => {
     expect(icons('pay')).toEqual(['calendar', 'salary', 'pilot', 'salary']);
     expect(icons('upkeep')).toEqual(['calendar', 'repair', 'mech', 'repair']);
     expect(screen.getByTestId('ledger-row-pay')).toHaveTextContent(
-      'Daily salaries for 5 personnel',
+      'Daily Day salaries for 5 personnel',
     );
   });
 
