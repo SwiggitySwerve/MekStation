@@ -478,6 +478,9 @@ export class CampaignHostRegistry {
    */
   endSession = async (matchId: string): Promise<EndCampaignSessionResult> => {
     if (await this.hasActiveBattle(matchId)) return 'battle-in-progress';
+    // An ended session is not opened again, so a battle that waits goes first.
+    const { settleSessionMissions } = await import('./coopBattleSettlement');
+    await settleSessionMissions(this.matches(), matchId);
     await this.matches().updateMatchMeta(matchId, {
       status: 'completed',
       roomCode: null,
@@ -519,6 +522,11 @@ export class CampaignHostRegistry {
       return;
     }
     this.dispose(entry.matchId);
+  };
+
+  /** Let go of a session opened for a moment, unless somebody has joined it. */
+  releaseUnattended = (matchId: string): void => {
+    if (this.entries.get(matchId)?.isUnattended()) this.dispose(matchId);
   };
 
   private hasActiveBattle = async (sessionId: string): Promise<boolean> =>

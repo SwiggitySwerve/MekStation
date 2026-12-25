@@ -16,6 +16,15 @@ const MATCH_REPLAY_SCHEMA_SQL = `
   );
 `;
 
+/** Whether an event of the match `alias` names ends the battle. */
+export const hasGameEndedSql = (alias: string): string => `EXISTS (
+      SELECT 1 FROM mp_match_events AS e
+      WHERE e.match_id = ${alias}.match_id
+        AND CASE WHEN json_valid(e.event_json)
+          THEN json_extract(e.event_json, '$.type') END
+          = '${GameEventType.GameEnded}'
+    )`;
+
 /**
  * Completed matches without a row; `ended` says one of their events ends them.
  * A record kept from another device is left out: it is saved from the names it
@@ -23,13 +32,7 @@ const MATCH_REPLAY_SCHEMA_SQL = `
  */
 export const UNCHECKED_SQL = `
   SELECT m.match_id AS matchId,
-    EXISTS (
-      SELECT 1 FROM mp_match_events AS e
-      WHERE e.match_id = m.match_id
-        AND CASE WHEN json_valid(e.event_json)
-          THEN json_extract(e.event_json, '$.type') END
-          = '${GameEventType.GameEnded}'
-    ) AS ended
+    ${hasGameEndedSql('m')} AS ended
   FROM mp_matches AS m
   WHERE m.status = 'completed'
     AND NOT EXISTS (
