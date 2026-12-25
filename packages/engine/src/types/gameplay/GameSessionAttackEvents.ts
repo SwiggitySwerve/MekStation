@@ -123,6 +123,8 @@ export interface IWeaponAttackData {
   readonly weaponName: string;
   /** Damage per hit */
   readonly damage: number;
+  /** What it deals in each bracket of the air; an aircraft in flight only. */
+  readonly attackValues?: import('./CombatWeaponTypes').AttackValues;
   /** Heat generated */
   readonly heat: number;
   /** Range brackets, recorded only for a Sandblaster, whose bonus reads them. */

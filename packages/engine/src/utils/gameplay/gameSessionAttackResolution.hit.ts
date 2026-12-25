@@ -11,6 +11,8 @@ import { entryAt, itemAt } from '@/utils/indexed';
 import type { ILiveWeaponCandidate } from './attackLegality';
 import type { calculateFiringArc } from './firingArc';
 
+import { airAttackValue, attackValueGroups } from './aerospace/airDamage';
+import { isInFlight } from './aerospace/flightStatus';
 import { isApolloGuided } from './apolloGuidance';
 import { isExplicitIndirectWeapon } from './attackResolutionLifecycle';
 import { isPopUpMineLauncher } from './battlearmor/popUpMines';
@@ -121,7 +123,12 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
   const weaponDamage = iNarcRoundDamage(
     input.ammoBinIdForResolved ?? undefined,
     ppcHitDamage(
-      damageAtRange(input.weaponName, input.weaponData.damage, distance),
+      damageAtRange(
+        input.weaponName,
+        input.weaponData.damage,
+        distance,
+        isInFlight(attacker),
+      ),
       input.weaponName,
       holdsCharge(attacker.ppcCapacitors?.[input.weaponId]),
       target,
@@ -131,6 +138,18 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
     ...input.weaponData,
     damage: weaponDamage,
   };
+  const inAir = airAttackValue(
+    {
+      ...input.weaponData,
+      weaponId: input.weaponId,
+      weaponName: input.weaponName,
+      shotsFired: input.shotsFired,
+      clusterRound: input.clusterRound,
+    },
+    input.targetState,
+    distance,
+  );
+  if (inAir) return prepareAirHit(input, inAir);
   const smallUnitGroups = smallUnitDamageGroups({
     attacker,
     target: input.targetState,
@@ -304,6 +323,39 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
           : [damage],
       isClusterRack: rackSize !== undefined,
       isIndirectFire,
+    },
+  };
+}
+
+/**
+ * A hit for the attack value of a gun in the air. A Low Profile target halves
+ * the value itself, and an anti-missile system takes points off it.
+ */
+function prepareAirHit(
+  input: IResolveWeaponHitInput,
+  { value, groups }: NonNullable<ReturnType<typeof airAttackValue>>,
+): ReturnType<typeof prepareWeaponHit> {
+  const { damage } = resolveLowProfileGlancingHit({
+    targetQuirks: input.targetState.unitQuirks,
+    attackRoll: input.attackRollTotal,
+    toHitNumber: input.weaponToHitNumber,
+    damage: value,
+    projectileResolved: false,
+  });
+  const engaged = resolveSelectedAMSCluster({
+    ...input,
+    damage,
+    attackValue: true,
+    incomingArc: input.firingArc,
+  });
+  const landed = engaged?.damage ?? damage;
+  return {
+    session: engaged?.session ?? input.session,
+    prepared: {
+      weaponData: { ...input.weaponData, damage: landed },
+      damageGroups: attackValueGroups(landed, groups),
+      isClusterRack: true,
+      isIndirectFire: false,
     },
   };
 }

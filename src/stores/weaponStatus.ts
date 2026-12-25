@@ -72,6 +72,8 @@ export function weaponStatusFromEngineWeapon(
         }
       : {}),
     ...(weapon.isTorpedo ? { isTorpedo: true } : {}),
+    ...(weapon.attackValues ? { attackValues: weapon.attackValues } : {}),
+    ...(weapon.inFlight ? { inFlight: true } : {}),
   };
 }
 

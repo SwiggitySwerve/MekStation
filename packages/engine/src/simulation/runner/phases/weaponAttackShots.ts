@@ -15,6 +15,7 @@ import {
   type IHexGrid,
   type RangeBracket,
 } from '@/types/gameplay';
+import { airAttackValue } from '@/utils/gameplay/aerospace/airDamage';
 import { findAvailableAmmoBin } from '@/utils/gameplay/ammoTracking';
 import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import {
@@ -67,6 +68,7 @@ import {
   type getSelectedFiringMode,
   hasAmmoForValidShot,
   markWeaponFiredForHeat,
+  resolveAirHit,
   resolveSpecialProjectileHit,
   selectedShotCount,
   shotsFiredThisAttack,
@@ -379,7 +381,12 @@ function resolveShotOnBoard(
   const shotWeapon = {
     ...oneShot,
     damage: ppcHitDamage(
-      damageAtRange(baseWeapon.name, oneShot.damage, distance),
+      damageAtRange(
+        baseWeapon.name,
+        oneShot.damage,
+        distance,
+        baseWeapon.inFlight,
+      ),
       baseWeapon.name,
       holdsCharge(currentState.units[unitId]?.ppcCapacitors?.[weaponId]),
       targetBefore,
@@ -502,18 +509,40 @@ function resolveShotOnBoard(
     optionalRules,
   };
   const targetIsPlatoon = targetBefore.combatState?.kind === 'platoon';
-  const smallUnitGroups = smallUnitDamageGroups({
-    attacker: attackerBefore,
-    target: targetBefore,
-    facts: attackerBefore.smallUnitWeaponsById?.[weaponId],
-    weapon: shotWeapon,
-    shotsFired,
-    clusterRound: selectedMode?.id === 'cluster',
+  const inAir = airAttackValue(
+    {
+      weaponId,
+      weaponName: baseWeapon.name,
+      mode,
+      attackValues: baseWeapon.inFlight ? baseWeapon.attackValues : undefined,
+      shotsFired,
+      clusterRound: selectedMode?.id === 'Cluster',
+    },
+    targetBefore,
     distance,
-    d6Roller,
-  });
-  const resolvedShot: ReturnType<typeof resolveSpecialProjectileHit> =
-    smallUnitGroups
+  );
+  const smallUnitGroups = inAir
+    ? undefined
+    : smallUnitDamageGroups({
+        attacker: attackerBefore,
+        target: targetBefore,
+        facts: attackerBefore.smallUnitWeaponsById?.[weaponId],
+        weapon: shotWeapon,
+        shotsFired,
+        clusterRound: selectedMode?.id === 'Cluster',
+        distance,
+        d6Roller,
+      });
+  const resolvedShot: ReturnType<typeof resolveSpecialProjectileHit> = inAir
+    ? resolveAirHit({
+        shotWeapon,
+        inAir,
+        d6Roller,
+        clusterContext,
+        attackRoll,
+        toHitNumber: declaredAttack.toHitNumber,
+      })
+    : smallUnitGroups
       ? { weapon: shotWeapon, damageGroups: smallUnitGroups }
       : resolveSpecialProjectileHit({
           baseWeapon,
@@ -536,8 +565,9 @@ function resolveShotOnBoard(
   });
 
   // A burst puts each hit on its own location and spends a round for each. A
-  // cluster shot spends one round and splits into groups. No weapon does both.
-  const isBurst = shotsFired > 1;
+  // cluster shot spends one round and splits into groups, and so does a burst
+  // from the air, whose other rounds are spent below.
+  const isBurst = shotsFired > 1 && !inAir;
   const {
     damageGroups = plasmaDamageGroups(shotWeapon, targetBefore, d6Roller) ?? [
       resolvedShot.weapon.damage,
@@ -623,7 +653,8 @@ function resolveShotOnBoard(
   }
 
   // Every hit of a burst spent its round; spend the shots that missed.
-  return consumeWeaponRounds(isBurst ? shotsFired - resolvedHits : 0, {
+  const unspent = isBurst ? shotsFired - resolvedHits : shotsFired - 1;
+  return consumeWeaponRounds(inAir || isBurst ? unspent : 0, {
     currentState,
     events,
     gameId,

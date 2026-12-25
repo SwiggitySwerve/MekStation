@@ -10,6 +10,7 @@ import type {
 import { RangeBracket } from '@/types/gameplay';
 import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 
+import { airAttackValue, attackValueGroups } from './aerospace/airDamage';
 import { shotsOfMode } from './autocannonModes';
 import { roundsPerShot } from './clusterWeapons';
 import { averageThroughShelter } from './clusterWeapons/projectileDamage';
@@ -50,10 +51,32 @@ export function weaponImpactForStatus(
   shelter = 0,
 ): ICombatWeaponImpact {
   const ammoRemaining = weapon.ammoRemaining;
+  const inAir =
+    target && distance !== undefined
+      ? airAttackValue(
+          {
+            ...weapon,
+            weaponId: weapon.id,
+            weaponName: weapon.name,
+            attackValues: weapon.inFlight ? weapon.attackValues : undefined,
+            shotsFired: shotsOfMode(weapon.mode),
+            clusterRound: weapon.mode === 'Cluster',
+          },
+          target,
+          distance,
+        )
+      : undefined;
+  const landsInAir =
+    inAir &&
+    attackValueGroups(inAir.value, inAir.groups).reduce(
+      (sum, points) => sum + Math.max(0, points - shelter),
+      0,
+    );
   const listed = damageAtRange(
     weapon.name,
     weaponDamageValue(weapon),
     distance,
+    weapon.inFlight,
   );
   const rated = {
     id: weapon.id,
@@ -88,6 +111,7 @@ export function weaponImpactForStatus(
     weaponName: weapon.name,
     heat: weapon.heat,
     damage:
+      landsInAir ??
       burned ??
       smallUnitDamage ??
       averageThroughShelter(

@@ -84,6 +84,10 @@ const weaponAttackDataSchema = z
     weaponId: z.string(),
     weaponName: z.string(),
     damage: finiteNumber,
+    attackValues: z
+      .tuple([finiteNumber, finiteNumber, finiteNumber, finiteNumber])
+      .readonly()
+      .optional(),
     heat: finiteNumber,
     shortRange: finiteNumber.optional(),
     mediumRange: finiteNumber.optional(),
@@ -189,7 +193,7 @@ const amsInterceptionPublicSchema = z
     attackerId: z.string(),
     incomingWeaponId: z.string(),
     amsWeaponId: z.string(),
-    resolution: z.enum(['cluster-table', 'single-missile']),
+    resolution: z.enum(['cluster-table', 'single-missile', 'attack-value']),
     incomingProjectiles: finiteNumber,
     projectilesIntercepted: finiteNumber,
     projectilesRemaining: finiteNumber,

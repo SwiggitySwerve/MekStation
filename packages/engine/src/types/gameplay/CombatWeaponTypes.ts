@@ -10,6 +10,9 @@ import type { VehicleArmorLocation } from './VehicleCombatInterfaces';
 /** The last bracket a weapon fires in from an aircraft in flight. */
 export type AirReach = 'short' | 'medium' | 'long' | 'extreme';
 
+/** What a gun deals in each of those brackets (`airDamage.ts`). */
+export type AttackValues = readonly [number, number, number, number];
+
 /**
  * Simplified weapon interface for AI decision-making.
  * Contains only the fields needed to determine if a weapon can fire.
@@ -37,6 +40,12 @@ export interface IWeapon {
 
   /** How far a gun of an aircraft reaches in the air. */
   readonly airReach?: AirReach;
+
+  /** What it deals there, which counts only in flight. */
+  readonly attackValues?: AttackValues;
+
+  /** The same without the Artemis system linked to it. */
+  readonly unguidedAttackValues?: AttackValues;
 
   /** Set while the ranges are those of the air (`flightRanges.ts`). */
   readonly inFlight?: boolean;

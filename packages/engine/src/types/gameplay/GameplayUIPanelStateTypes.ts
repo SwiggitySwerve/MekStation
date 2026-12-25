@@ -5,7 +5,7 @@
 import type { WeaponCategory } from '@/types/equipment/weapons/interfaces';
 
 import type { AimedLocation } from './CombatLocationTypes';
-import type { AirReach } from './CombatWeaponTypes';
+import type { AirReach, AttackValues } from './CombatWeaponTypes';
 import type { ILayoutConfig } from './GameplayUIMapTokenTypes';
 import type { IToHitModifier } from './GameSessionInterfaces';
 import type { IMovementInvalidPayload } from './GameSessionMovementEvents';
@@ -231,6 +231,8 @@ export interface IWeaponStatus {
   };
   /** How far a gun of an aircraft reaches in the air. */
   readonly airReach?: AirReach;
+  /** What it deals in each bracket there. */
+  readonly attackValues?: AttackValues;
   /** Set while the ranges are those of the air. */
   readonly inFlight?: boolean;
   /** How far it shoots under water; absent for one that is silent there. */

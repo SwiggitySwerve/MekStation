@@ -15,7 +15,7 @@ import { weaponsWhereItIs } from './flightRanges';
 
 type PodWeapon = Pick<
   IWeapon,
-  'shortRange' | 'mediumRange' | 'longRange' | 'damage'
+  'shortRange' | 'mediumRange' | 'longRange' | 'damage' | 'attackValues'
 >;
 
 /**
@@ -31,6 +31,7 @@ const PODS: Record<PodType, PodWeapon> = {
     mediumRange: 12,
     longRange: 12,
     damage: 10,
+    attackValues: [6, 6, 0, 0],
   },
   // ISBombTAG.java:53-70, WeaponType.java:834.
   tagPod: {
@@ -155,6 +156,7 @@ export function podWeapons(unit: PodCarrier | undefined): readonly IWeapon[] {
         id: weaponId(unit.id, type, index),
         heat: 0,
         minRange: 0,
+        inFlight: true,
         ammoPerTon: hasOneShot(type) ? 1 : -1,
         ammoWeaponType: podId(type),
         // MegaMek mounts them all in the nose (Aero.availableBombLocation).

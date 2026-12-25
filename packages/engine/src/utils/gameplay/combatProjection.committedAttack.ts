@@ -122,7 +122,9 @@ export function weaponStatusForAttack(
     heat: weapon.heat,
     damage: weapon.damage,
     ranges: weaponRangeProfile(weapon),
-    ...(weapon.inFlight ? { inFlight: true } : {}),
+    ...(weapon.inFlight
+      ? { inFlight: true, attackValues: weapon.attackValues }
+      : {}),
     ...(weapon.underWater ? { underWater: weapon.underWater } : {}),
     isTorpedo: weapon.isTorpedo,
     // Audit B-1 (W1.1): carry the called-shot election into the committed

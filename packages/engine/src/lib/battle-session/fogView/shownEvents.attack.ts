@@ -107,6 +107,7 @@ export function weaponRows(number: Gate, working: Gate): Field {
       // Whom it bursts at is shown with the burst.
       flakTargetId: { attacker: 'owner' },
       damage: WEAPON,
+      attackValues: WEAPON,
       heat: SHEET,
       shortRange: WEAPON,
       mediumRange: WEAPON,
