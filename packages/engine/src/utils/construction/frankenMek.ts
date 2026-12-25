@@ -9,6 +9,7 @@ import type { ISerializedStructure } from '@/types/unit/UnitSerialization';
 
 import {
   getInternalStructureDefinition,
+  InternalStructureType,
   mapDonorStructureType,
 } from '@/types/construction/InternalStructureType';
 import {
@@ -152,22 +153,76 @@ export function setFrankenDonorTonnage(
     location,
   );
   const key = frankenLocationKey(location);
-  // Weight reads a location's tonnage only where its type is stated.
-  const types = Object.fromEntries(
-    getLocationsForConfig(configuration).map((each) => {
-      const eachKey = frankenLocationKey(each);
-      return [eachKey, structure.typeByLocation?.[eachKey] ?? structure.type];
-    }),
-  );
   return {
     ...structure,
     locationTonnage: {
       ...structure.locationTonnage,
       [key]: Math.max(min, Math.min(max, Math.round(value))),
     },
-    typeByLocation: { ...structure.typeByLocation, ...types },
+    // Weight reads a location's tonnage only where its type is stated.
+    typeByLocation: {
+      ...structure.typeByLocation,
+      ...statedTypes(structure, configuration),
+    },
   };
 }
+
+/** Every location's structure type by name, as weight reads it. */
+function statedTypes(
+  structure: ISerializedStructure,
+  configuration: MechConfiguration,
+): Record<string, string> {
+  return Object.fromEntries(
+    getLocationsForConfig(configuration).map((location) => [
+      frankenLocationKey(location),
+      frankenDonorTypeName(structure, location),
+    ]),
+  );
+}
+
+/** One location's structure type by name. The whole 'Mech is of that type once
+ * every location has it (Mek.java:841-849, 969-974). */
+export function setFrankenDonorType(
+  structure: ISerializedStructure,
+  configuration: MechConfiguration,
+  location: MechLocation,
+  type: string,
+): ISerializedStructure {
+  const typeByLocation = {
+    ...statedTypes(structure, configuration),
+    [frankenLocationKey(location)]: type,
+  };
+  const uniform = new Set(Object.values(typeByLocation)).size === 1;
+  return { ...structure, ...(uniform ? { type } : {}), typeByLocation };
+}
+
+/** The critical slots a structure type takes in one location of a FrankenMek
+ * (Mek.java:802-838). Clan Endo Steel and Endo-Composite have none in the head
+ * and one elsewhere. */
+export function frankenStructureSlots(
+  type: InternalStructureType,
+  location: MechLocation,
+): number {
+  switch (type) {
+    case InternalStructureType.ENDO_STEEL_IS:
+      if (SIDE_TORSOS.has(location)) return 3;
+      return ARMS.has(location) ? 2 : 1;
+    case InternalStructureType.ENDO_STEEL_CLAN:
+    case InternalStructureType.ENDO_COMPOSITE:
+      return location === MechLocation.HEAD ? 0 : 1;
+    default:
+      return 0;
+  }
+}
+
+const SIDE_TORSOS: ReadonlySet<MechLocation> = new Set([
+  MechLocation.LEFT_TORSO,
+  MechLocation.RIGHT_TORSO,
+]);
+const ARMS: ReadonlySet<MechLocation> = new Set([
+  MechLocation.LEFT_ARM,
+  MechLocation.RIGHT_ARM,
+]);
 
 /** Whether the locations use different structure types. */
 export function hasHybridStructure(structure: ISerializedStructure): boolean {

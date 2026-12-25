@@ -3,7 +3,7 @@ import type { IMechFrameFacts } from '@/types/validation/UnitValidationInterface
 import type { UnitState } from '@/unit-editor/unitState';
 import type { ArmActuatorConfig } from '@/utils/construction/slotOperations/topology';
 
-import { isSourceMarkerRemoved } from '@/services/construction/editableMechProjection';
+import { keptSourceCells } from '@/services/construction/editableMechProjection';
 import { parseCriticalSlotToken } from '@/services/units/unitLoaderService/equipmentResolution';
 import { mapSerializedStructureType } from '@/types/construction/InternalStructureType';
 import {
@@ -74,25 +74,12 @@ function projectArms(
  * with ("Clan Endo Steel") and no type change has replaced, then the placed ones.
  * The editor has no type of its own for prototype Endo Steel. */
 function structureSlots(
-  state: Pick<
-    UnitState,
-    'equipment' | 'bvContext' | 'armorType' | 'internalStructureType'
-  >,
+  state: Pick<UnitState, 'equipment'> & Parameters<typeof keptSourceCells>[0],
 ): readonly IStructureSlot[] {
-  const { bvContext, armorType, internalStructureType } = state;
   const placed = `${INTERNAL_STRUCTURE_EQUIPMENT_ID}-`;
   return [
-    ...(bvContext?.sourceOnlySlots ?? [])
-      .filter(
-        (cell) =>
-          cell.kind === 'structure-marker' &&
-          !isSourceMarkerRemoved(
-            cell,
-            bvContext!.types,
-            armorType,
-            internalStructureType,
-          ),
-      )
+    ...keptSourceCells(state)
+      .filter((cell) => cell.kind === 'structure-marker')
       .map(({ location, text }) => {
         const [, side, name = text] =
           /^(IS|Clan)\s+(.*?)(?:\s+Prototype)?$/i.exec(text) ?? [];
@@ -114,6 +101,19 @@ function structureSlots(
         })),
       ),
   ];
+}
+
+/** How many critical slots the structure of this design takes, with those that
+ * have no place yet. */
+export function structureSlotCount(
+  state: Parameters<typeof structureSlots>[0],
+): number {
+  const unplaced = state.equipment.filter(
+    ({ equipmentId, location }) =>
+      !location &&
+      equipmentId.startsWith(`${INTERNAL_STRUCTURE_EQUIPMENT_ID}-`),
+  );
+  return structureSlots(state).length + unplaced.length;
 }
 
 /**
