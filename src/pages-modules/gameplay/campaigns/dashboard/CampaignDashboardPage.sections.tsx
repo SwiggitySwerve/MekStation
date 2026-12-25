@@ -192,7 +192,11 @@ interface CampaignRosterCardProps {
   readinessByUnitId?: ReadonlyMap<string, IMissionReadinessUnitProjection>;
 }
 
-/** The share of armor and structure this unit has lost, as on its roster card. */
+/**
+ * The share of armor and structure this unit has lost, as on its roster card:
+ * a bar, or a notice when the unit has a combat record and no maxima to
+ * measure it against.
+ */
 function DashboardRosterUnitDamageBar({
   unitId,
 }: {
@@ -204,10 +208,21 @@ function DashboardRosterUnitDamageBar({
   // write.
   const percent = useStore(storeApi, ({ campaign }) => {
     const record = campaign?.unitCombatStates[unitId];
+    if (!record) return 0;
     const limits = campaign?.unitMaxStates?.[unitId];
-    return record && limits ? computeDamagePercent(record, limits) : null;
+    return limits ? computeDamagePercent(record, limits) : null;
   });
-  if (!percent) return null;
+  if (percent === null) {
+    return (
+      <p
+        className="text-text-theme-muted mt-2 text-xs italic"
+        data-testid="roster-unit-damage-unavailable"
+      >
+        Maxima unavailable
+      </p>
+    );
+  }
+  if (percent === 0) return null;
   return (
     <div className="mt-2">
       <div className="bg-surface-raised h-1.5 overflow-hidden rounded-full">
@@ -251,7 +266,7 @@ export function CampaignRosterCard({
                 unitId={unit.unitId}
                 reasons={readinessByUnitId?.get(unit.unitId)?.reasons ?? []}
               />
-              {unit.readiness === 'Damaged' && (
+              {unit.readiness !== 'Destroyed' && (
                 <DashboardRosterUnitDamageBar unitId={unit.unitId} />
               )}
             </CampaignRow>
