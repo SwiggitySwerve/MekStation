@@ -11,7 +11,12 @@ import { exitsNeeded } from './missionExit';
 export type Side = `${GameSide}`;
 export type MissionState = Pick<
   IGameState,
-  'fogView' | 'mission' | 'objectives' | 'units' | 'victoryPoints'
+  | 'fogView'
+  | 'mission'
+  | 'objectives'
+  | 'passengers'
+  | 'units'
+  | 'victoryPoints'
 >;
 
 const LABELS: Readonly<

@@ -29,6 +29,23 @@ export const passengersOf = (
     (passenger) => passenger.carrierId === carrierId,
   );
 
+/**
+ * The units that are here: on the board, or aboard one that is, whose hex they
+ * share. For what counts a side's units; not for what happens on the board.
+ */
+export function unitsPresent({
+  units,
+  passengers,
+}: Pick<IGameState, 'units' | 'passengers'>): IGameState['units'] {
+  if (!passengers) return units;
+  const present = { ...units };
+  for (const [id, { carrierId, unit }] of Object.entries(passengers)) {
+    const { position } = units[carrierId] ?? unit;
+    present[id] = { ...unit, position };
+  }
+  return present;
+}
+
 /** The units, each carrier with the number it now has aboard. */
 function withCounts(
   units: IGameState['units'],
@@ -119,8 +136,14 @@ export function reduceWithPassengers(
       delete units[id];
       still[id] = { ...passenger, unit };
     } else {
-      const { position } = units[passenger.carrierId] ?? unit;
-      units[id] = { ...unit, position };
+      const { position, hasRetreated, retreatTargetEdge } =
+        units[passenger.carrierId] ?? unit;
+      units[id] = {
+        ...unit,
+        position,
+        // It leaves over the edge its carrier made for.
+        ...(hasRetreated && { retreatTargetEdge }),
+      };
     }
   }
   return withPassengers({ ...next, units }, still);

@@ -72,7 +72,7 @@ export function withPassengerLosses(
 
 /**
  * One passenger at random takes the whole damage (TWGameManager.java:
- * 22373-22384). It is in no hex, so not in the open.
+ * 22373-22384). It is in no hex, so not in the open, and nobody gets the kill.
  */
 function cargoHit(
   session: IGameSession,
@@ -93,7 +93,7 @@ function cargoHit(
       phase: session.currentState.phase,
       history: session.events,
       roster: session.units,
-      attackerId: carrierId,
+      attackerId: struck.unit.id,
       attackerPosition: undefined,
       targetState: struck.unit,
       damage,

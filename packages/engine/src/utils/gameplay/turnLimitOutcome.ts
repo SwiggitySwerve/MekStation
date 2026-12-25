@@ -6,6 +6,7 @@ import {
 } from '@/types/gameplay/GameSessionInterfaces';
 
 import { battleSides, isFreeForAll, sidesStanding } from './battleSides';
+import { unitsPresent } from './gameState/passengerState';
 
 /** The `config.optionalRules` id: the side that dealt more damage wins at the turn limit. */
 export const TURN_LIMIT_BY_DAMAGE = 'turn_limit_by_damage';
@@ -103,12 +104,12 @@ export function seedTurnLimitByDamage(
  * not all it had. Surviving-unit counts never decide.
  */
 export function resolveTurnLimitWinner(
-  state: Pick<IGameState, 'units' | 'pointsAtOpening'>,
+  state: Pick<IGameState, 'units' | 'passengers' | 'pointsAtOpening'>,
 ): GameSide | 'draw' {
   const start = state.pointsAtOpening;
   if (!start) return 'draw';
   const lost = (side: GameSide): number =>
-    Object.values(state.units).reduce((total, unit) => {
+    Object.values(unitsPresent(state)).reduce((total, unit) => {
       const atOpening = start[unit.id];
       return unit.side === side && atOpening !== undefined
         ? total + atOpening - pointsLeft(unit)

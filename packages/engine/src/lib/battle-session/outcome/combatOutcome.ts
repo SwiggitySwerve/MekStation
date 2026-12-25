@@ -49,6 +49,7 @@ import { arcArmorKey } from '@/utils/gameplay/aerospace/state';
 import { pilotHits } from '@/utils/gameplay/crewSeats';
 import { isUnitCrippled } from '@/utils/gameplay/crippledUnit';
 import { PILOT_DEATH_WOUND_THRESHOLD } from '@/utils/gameplay/damage/constants';
+import { unitsPresent } from '@/utils/gameplay/gameState/passengerState';
 import { hitsTakenBack } from '@/utils/gameplay/gmEquipmentCorrection';
 import { derivePostBattleReport } from '@/utils/gameplay/postBattleReport';
 import { lostLocationsByName } from '@/utils/gameplay/torsoLoss';
@@ -423,10 +424,11 @@ export function deriveUnitCombatDeltas(
 ): IUnitCombatDelta[] {
   const criticalHits = lastingCriticalHits(session.events);
   const loaded = bombsLoaded(session);
+  const present = unitsPresent(session.currentState);
   return session.units.map((unit) =>
     unitToDelta(
       unit,
-      session.currentState.units[unit.id],
+      present[unit.id],
       criticalHits.get(unit.id),
       loaded.get(unit.id),
     ),
