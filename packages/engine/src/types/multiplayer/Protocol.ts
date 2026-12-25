@@ -155,7 +155,7 @@ const DeliveryAckSchema = z.object({
  * (out-of-phase, wrong side, unknown unit, etc.) and either applies +
  * broadcasts the resulting events or replies with an `Error` envelope.
  *
- * Wave 1 supports `Move`, `Stand`, `GoProne`, `ActivateMovementEnhancement`,
+ * Wave 1 supports `Move`, `Stand`, `GoProne`, `ChangeAltitude`, `ActivateMovementEnhancement`,
  * `TorsoTwist`, `ClearTurretJam`,
  * `ClearWeaponJam`, `SwitchStealthArmor`, `SwitchEquipment`, `UnitOrder`, `Attack`, `HexAttack`,
  * `Physical`,
@@ -177,6 +177,8 @@ export const MoveIntentSchema = z.object({
   backwardHexes: z.array(z.number().int().min(1)).max(100).optional(),
   /** A swarmed vehicle's driver shakes the squad off with this move. */
   shakeOffSwarm: z.literal(true).optional(),
+  /** A prone unit turns in its hex and does not get up. */
+  stayProne: z.literal(true).optional(),
   hullDownEntryAttempt: z.boolean().optional(),
 });
 
@@ -188,6 +190,13 @@ const StandIntentSchema = z.object({
 const GoProneIntentSchema = z.object({
   kind: z.literal('GoProne'),
   unitId: z.string().min(1),
+});
+
+/** Climb or descend one level. The server works out the altitude and cost. */
+export const ChangeAltitudeIntentSchema = z.object({
+  kind: z.literal('ChangeAltitude'),
+  unitId: z.string().min(1),
+  direction: z.enum(['up', 'down']),
 });
 
 export const ActivateMovementEnhancementIntentSchema = z.object({
@@ -439,6 +448,7 @@ export const IntentPayloadSchema = z.discriminatedUnion('kind', [
   MoveIntentSchema,
   StandIntentSchema,
   GoProneIntentSchema,
+  ChangeAltitudeIntentSchema,
   ActivateMovementEnhancementIntentSchema,
   TorsoTwistIntentSchema,
   ClearTurretJamIntentSchema,

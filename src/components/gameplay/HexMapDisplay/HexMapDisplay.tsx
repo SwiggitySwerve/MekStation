@@ -353,6 +353,7 @@ export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
                 viewerSide={props.spectator ? null : friendlySide}
                 controlInsets={interaction.controlInsets}
                 waypoints={props.waypoints}
+                traces={props.movementTraces}
                 tokens={tokens}
                 moving={movementAnimationsByUnit}
                 targetUnitId={props.targetUnitId}

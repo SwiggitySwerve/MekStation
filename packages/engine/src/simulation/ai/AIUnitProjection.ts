@@ -1,6 +1,7 @@
 import type { IUnitGameState } from '@/types/gameplay/GameSessionInterfaces';
 
 import { BASE_HEAT_SINKS } from '@/constants/heat';
+import { MovementType } from '@/types/gameplay';
 import {
   ammoFromWeapons,
   selectedAmmoWeaponType,
@@ -27,6 +28,8 @@ import {
   narcPodTeams,
 } from '@/utils/gameplay/missileGuidance';
 import { pilotMovementFacts } from '@/utils/gameplay/movement/costContext';
+import { standUpHeatCost } from '@/utils/gameplay/movement/declaredHeat';
+import { planRunningWithDamagePSR } from '@/utils/gameplay/movement/runningDamagePsr';
 import { nativeDamageTargetBlockedReason } from '@/utils/gameplay/nativeDamageTarget';
 import { combatComputerCooling } from '@/utils/gameplay/quirkModifiers';
 import {
@@ -201,6 +204,13 @@ export function projectAIUnit(
       ? { combatStateKind: unit.combatState.kind }
       : {}),
     ...(!tracksHeat(unit) && { tracksHeat: false }),
+    ...(standUpHeatCost(unit) === 0 && { heatPerStand: 0 }),
+    ...(planRunningWithDamagePSR({
+      unitId: unit.id,
+      unit,
+      movementType: MovementType.Run,
+      steps: [{ kind: 'forward', index: 0 }],
+    }) && { rollsWhenRunning: true }),
     ...(projectedAirborne !== undefined
       ? { isAirborne: projectedAirborne }
       : {}),

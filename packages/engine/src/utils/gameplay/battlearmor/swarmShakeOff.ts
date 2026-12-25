@@ -114,6 +114,7 @@ interface IDraftedMove {
   readonly path: readonly IHexCoordinate[];
   readonly backward?: true;
   readonly backwardHexes?: readonly number[];
+  readonly stayProne?: true;
 }
 
 /**

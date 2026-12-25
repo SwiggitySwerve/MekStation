@@ -23,11 +23,13 @@ import {
   boosterBattle,
   capacitorBattle,
   enemyStealthBattle,
+  flyingSquadBattle,
   holdUntil,
   jammedGunBattle,
   jammedTankBattle,
   stealthBattle,
   tankBattle,
+  vtolBattle,
 } from './systemOrders.test-helpers';
 
 const clear = { kind: 'ClearTurretJam', unitId: playerId } as const;
@@ -229,3 +231,33 @@ it.each([
     expect(saveCampaignBattle(reopen(end)).digest).toBe(save.finishedDigest);
   },
 );
+
+const altitude = (direction: 'up' | 'down', unitId = playerId) =>
+  ({ kind: 'ChangeAltitude', unitId, direction }) as const;
+const altitudeOf = (battle: ICampaignBattle) => {
+  const { combatState } = unit(battle);
+  return combatState?.kind === 'vehicle' || combatState?.kind === 'squad'
+    ? combatState.state.altitude
+    : undefined;
+};
+
+it('lands a flying squad and takes it off again, one level at a time', () => {
+  const battle = flyingSquadBattle();
+  expect(() => order(battle, altitude('up'))).toThrow();
+  expect(() => order(battle, altitude('down', opponentId))).toThrow();
+
+  const down = order(battle, altitude('down'));
+  expect(altitudeOf(down)).toBe(0);
+  expect(unit(down).pendingAltitudeControlMpCost).toBe(1);
+  expect(down.commands.at(-1)?.action).toEqual(altitude('down'));
+  expect(() => order(down, altitude('down'))).toThrow();
+  expect(altitudeOf(order(down, altitude('up')))).toBe(1);
+  expect(reopen(down).session.currentState).toEqual(down.session.currentState);
+});
+
+it('climbs a VTOL, and refuses an altitude order outside movement', () => {
+  const battle = vtolBattle();
+  const up = order(battle, altitude('up'));
+  expect(altitudeOf(up)).toBe((altitudeOf(battle) ?? 0) + 1);
+  expect(() => order(tankBattle(), altitude('up'))).toThrow();
+});

@@ -9,6 +9,7 @@ import type {
 
 import { legAttackDamage } from '../battlearmor/baCombat';
 import { getSurvivingTroopers } from '../battlearmor/state';
+import { squadAltitude } from '../movement/squadFlight';
 import { hasSPA } from '../spaModifiers/canonicalize';
 import {
   antiMekFacts,
@@ -35,6 +36,8 @@ export interface ILegAttackFacts extends IAntiMekFacts {
   /** Too heavy, or without the hands for it. */
   readonly cannotClimb?: boolean;
   readonly motion?: 'vtol' | 'umu' | 'hover';
+  /** From the recorded altitude; absent when none is recorded. */
+  readonly flying?: boolean;
   readonly targetHasTracks: boolean;
   readonly targetDestroyedLocations: readonly string[];
 }
@@ -46,8 +49,10 @@ export function legAttackFacts(
 ): ILegAttackFacts | undefined {
   const shared = antiMekFacts(attacker, target);
   if (!shared) return undefined;
+  const altitude = squadAltitude(attacker);
   const climbed = {
     ...shared,
+    ...(altitude !== undefined && { flying: altitude > 0 }),
     targetHasTracks: Object.values(target.criticalSlotManifest ?? {}).some(
       (slots) =>
         slots.some(({ componentName }) =>
@@ -116,8 +121,12 @@ export function canLegAttack(
   if ((input.weaponsFiredFromArm?.length ?? 0) > 0) {
     return blocked('The unit fired weapons this turn', 'SquadFiredThisTurn');
   }
-  // A VTOL squad has no landed state here, so it is always in flight.
-  if (facts.motion === 'vtol' || (input.elevationDifference ?? 0) < 0) {
+  // Not from above the 'Mech (Compute.java:6052-6054). With no altitude
+  // recorded, a VTOL squad is in the air.
+  if (
+    (facts.flying ?? facts.motion === 'vtol') ||
+    (input.elevationDifference ?? 0) < 0
+  ) {
     return blocked('The unit is above the target', 'SquadFlying');
   }
   const targetDepth =

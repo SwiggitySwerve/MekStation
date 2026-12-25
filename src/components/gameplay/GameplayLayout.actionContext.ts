@@ -12,6 +12,10 @@ import type { IPhysicalAttackOption } from '@/utils/gameplay/physicalAttacks/typ
 
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 import {
+  infantryAltitudeControl,
+  landingHexFull,
+} from '@/utils/gameplay/movement/altitudeOrder';
+import {
   hasWorkingMASC,
   hasWorkingSupercharger,
 } from '@/utils/gameplay/movement/movementBoosterState';
@@ -96,6 +100,7 @@ export function buildTacticalActionContext({
     activeUnitHullDown: selectedUnit?.hullDown ?? false,
     activeUnitLockState: selectedUnit?.lockState,
     activeUnitHeat: selectedUnit?.heat ?? 0,
+    activeUnitMpSpentBeforeFall: selectedUnit?.movingOnAfterFall?.mpSpent,
     activeUnitHasPlannedMovement: hasPlannedMovement(
       plannedMovement,
       selectedUnit,
@@ -108,6 +113,14 @@ export function buildTacticalActionContext({
     activeUnitConversionMode: selectedUnit?.conversionMode,
     activeUnitVehicleMotionType: getVehicleMotionType(selectedUnit),
     activeUnitVehicleAltitude: getVehicleAltitude(selectedUnit),
+    activeUnitInfantryAltitude: selectedUnit
+      ? infantryAltitudeControl(selectedUnit, selectedMovementCapability)
+      : undefined,
+    activeUnitAltitudeMpSpent: selectedUnit?.pendingAltitudeControlMpCost,
+    activeUnitLandingHexFull:
+      !!selectedUnit &&
+      !!grid &&
+      landingHexFull(selectedUnit, session.currentState.units, grid),
     activeUnitProtoGlider: getProtoGliderState(selectedUnit),
     activeUnitProtoAltitude: getProtoAltitude(selectedUnit),
     activeUnitLamAirMekAltitude: selectedUnit?.lamAirMekAltitude,

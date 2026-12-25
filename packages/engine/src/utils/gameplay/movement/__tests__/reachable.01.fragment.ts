@@ -135,7 +135,8 @@ it('subtracts MegaMek GET_UP MP before projecting hull-down ground reach', () =>
   );
   expect(maxHullDownWalk).toMatchObject({
     mpCost: 4,
-    heatGenerated: 1,
+    // Getting up builds 1 of it (MovePathHandler.java:3037-3047).
+    heatGenerated: 2,
     reachable: true,
     movementType: MovementType.Walk,
     hullDownExitRequired: true,
