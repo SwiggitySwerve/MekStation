@@ -201,9 +201,6 @@ export async function runSwarmMode(
   );
   const catalog = prewarmResult.catalog;
 
-  getBehaviorVariant(config.sideA.aiVariant as AIVariantName);
-  getBehaviorVariant(config.sideB.aiVariant as AIVariantName);
-
   const batchTimestamp = new Date().toISOString().replace(/[:.]/g, '-');
   const swarmEventLogDir = path.resolve('simulation-reports', 'swarm');
   const configName = path.basename(configPath, path.extname(configPath));

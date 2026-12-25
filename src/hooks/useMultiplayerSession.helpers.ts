@@ -8,7 +8,6 @@ import type {
 } from '@/lib/multiplayer/client';
 import type { TacticalLifecycleProjectionSignal } from '@/lib/multiplayer/tacticalLifecycleState';
 import type {
-  IIntentPayload,
   ILobbyUpdated,
   IMatchPaused,
   IOwnPicks,
@@ -139,11 +138,13 @@ export function connectMultiplayerSession(
       params.setMirrorLog([]);
     }
   });
-  const unsubEvent = client.on(
-    'event',
-    createMultiplayerEventHandler({ ...params, client, mirrorReplacement }),
+  const eventContext = { ...params, client, mirrorReplacement };
+  const unsubEvent = client.on('event', (raw) =>
+    handleMultiplayerEvent(raw, eventContext),
   );
-  const unsubError = client.on('error', createClientErrorHandler(params));
+  const unsubError = client.on('error', (payload) =>
+    handleClientError(payload, params),
+  );
   const unsubClose = client.on('close', createClientCloseHandler(params));
   const unsubLifecycle = client.on('lifecycle', () => {
     params.setClientLifecycle(client.lifecycle());
@@ -211,14 +212,6 @@ export function createStreamReplacedHandler(context: {
   };
 }
 
-export function sendClientIntent(
-  client: IMultiplayerClient | null,
-  intent: IIntentPayload,
-): void {
-  if (!client) return;
-  client.send(intent);
-}
-
 /**
  * WHAT: Maps a client-emitted error payload onto the tactical projection channel.
  * WHY: handleClientError used to drop every non-rebuild code, so a STALE_BRANCH
@@ -232,12 +225,6 @@ export function mapClientErrorToProjectionSignal(
   const code = Reflect.get(payload, 'code');
   if (typeof code !== 'string') return null;
   return projectionSignalFromServerError(code, payload);
-}
-
-function createMultiplayerEventHandler(
-  context: EventHandlerContext,
-): (raw: unknown) => void {
-  return (raw) => handleMultiplayerEvent(raw, context);
 }
 
 function handleMultiplayerEvent(
@@ -417,15 +404,6 @@ function appendGameEvent(raw: unknown, context: EventHandlerContext): void {
   if (replaces) context.mirrorReplacement.pending = false;
   context.setMirrorLog((prev) => (replaces ? [raw] : prev.concat([raw])));
   context.setLastSeq(context.client.lastSeq());
-}
-
-function createClientErrorHandler(
-  setters: Pick<
-    MultiplayerSetters,
-    'setError' | 'setIntentError' | 'setProjectionSignal' | 'setStatus'
-  >,
-): (payload: unknown) => void {
-  return (payload) => handleClientError(payload, setters);
 }
 
 function handleClientError(

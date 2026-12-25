@@ -7,7 +7,6 @@ import React, { useEffect, useState } from 'react';
  * count, and a drill-down to the unit's Repair Bay detail.
  */
 
-import type { IUnitMaxState } from '@/types/campaign/UnitCombatState';
 import type { IUnitIndexEntry, UnitFamily } from '@/types/unit/UnitIndex';
 
 import { MechBay } from '@/components/campaign/bays/MechBay';
@@ -48,13 +47,6 @@ interface UnitsIndexApiResponse {
   readonly data?: unknown;
 }
 
-export interface MechBayUnitLoadoutMaps {
-  readonly unitTonnageById: ReadonlyMap<string, number>;
-  readonly unitBattleValueById: ReadonlyMap<string, number>;
-  readonly unresolvedUnitIds: ReadonlySet<string>;
-  readonly customBvAvailableIds: ReadonlySet<string>;
-}
-
 function isUnitIndexEntryArray(value: unknown): value is IUnitIndexEntry[] {
   return Array.isArray(value);
 }
@@ -79,42 +71,6 @@ async function loadCanonicalIndexWithBV(
   } catch {
     return [];
   }
-}
-
-export function buildMechBayUnitLoadoutMaps({
-  units,
-  unitConfigurations,
-  unitMaxStates,
-  canonicalIndex,
-  savedDesigns = [],
-  customBattleValues,
-}: {
-  readonly units: readonly {
-    readonly unitId: string;
-    readonly unitRef?: string;
-    readonly unitSource?: unknown;
-    readonly tonnage?: number;
-  }[];
-  readonly unitConfigurations?: Readonly<
-    Record<string, { readonly tonnage: number }>
-  >;
-  readonly unitMaxStates?: Readonly<Record<string, IUnitMaxState>>;
-  readonly canonicalIndex: readonly IUnitIndexEntry[];
-  readonly savedDesigns?: readonly {
-    readonly id: string;
-    readonly tonnage: number;
-    readonly battleValue?: number;
-  }[];
-  readonly customBattleValues?: ReadonlyMap<string, number>;
-}): MechBayUnitLoadoutMaps {
-  return resolveMechBayLoadout({
-    units,
-    unitConfigurations,
-    unitMaxStates,
-    canonicalIndex,
-    savedDesigns,
-    customBattleValues,
-  });
 }
 
 export default function MechBayPage(): React.ReactElement {
@@ -226,7 +182,7 @@ export default function MechBayPage(): React.ReactElement {
     unitBattleValueById,
     unresolvedUnitIds,
     customBvAvailableIds,
-  } = buildMechBayUnitLoadoutMaps({
+  } = resolveMechBayLoadout({
     units,
     unitConfigurations: campaign.unitConfigurations,
     unitMaxStates: campaign.unitMaxStates,

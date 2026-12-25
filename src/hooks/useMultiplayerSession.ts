@@ -63,7 +63,6 @@ import {
   type IntentNoticeKind,
   connectMultiplayerSession,
   resetMultiplayerConnectionState,
-  sendClientIntent,
 } from './useMultiplayerSession.helpers';
 
 // =============================================================================
@@ -289,7 +288,7 @@ export function useMultiplayerSession(
   }, [url, matchId, auth?.playerId]);
 
   const sendIntent = useCallback((intent: IIntentPayload) => {
-    sendClientIntent(clientRef.current, intent);
+    clientRef.current?.send(intent);
   }, []);
 
   // Build the mirror session + its event list from the uncapped log.
