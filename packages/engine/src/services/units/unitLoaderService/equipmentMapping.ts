@@ -10,7 +10,7 @@ import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipme
 import type { ISerializedEquipmentInput } from '@/types/unit/UnitSerialization';
 
 import { EquipmentCategory } from '@/types/equipment';
-import { sizeRoboticControl } from '@/utils/construction/roboticControl';
+import { sizeByUnitTonnage } from '@/utils/construction/unitTonnageMount';
 import { logger } from '@/utils/logger';
 
 import { mapMechLocation } from './componentMappers';
@@ -166,7 +166,7 @@ export function mapEquipmentWithDiagnostics(
 
   const restored = restoreCriticalSlotEquipmentWithDiagnostics(
     keptSerialized,
-    mapped.map((item) => sizeRoboticControl(item, tonnage)),
+    mapped.map((item) => sizeByUnitTonnage(item, tonnage)),
     unitTechBase,
     unitTechBaseMode,
     unitCriticalSlots,
