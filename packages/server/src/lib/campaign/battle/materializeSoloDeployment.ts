@@ -42,6 +42,7 @@ import {
 import { VictoryConditionType, type TerrainPreset } from '@/types/encounter';
 import { ForcePosition } from '@/types/force';
 import { PilotType } from '@/types/pilot';
+import { UnsupportedBattleUnitError } from '@/types/unit/CombatUnitFamily';
 import { type IMinefieldSetting } from '@/utils/gameplay/minefields/minefieldSetting';
 
 import { deployedAirRefusal, opponentCanFight } from './opponentCanFight';
@@ -96,7 +97,8 @@ function selectedUnits(
       throw new Error('A selected unit is not in this campaign force');
     if (!unit.unitRef) throw new Error('A selected unit has no design');
     const barred = deployedAirRefusal(unit.unitRef, conditions);
-    if (barred) throw new Error(`${unit.unitName} ${barred}.`);
+    if (barred)
+      throw new UnsupportedBattleUnitError(`${unit.unitName} ${barred}.`);
     // The roster reference keeps any pinned custom identity unchanged.
     return { unitRef: unit.unitRef, pilotRef: unit.pilotId, rosterUnitId };
   });
