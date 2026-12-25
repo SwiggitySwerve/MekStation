@@ -15,7 +15,7 @@ import {
   type FogDetail,
   type IFogContact,
 } from '@/types/gameplay/FogView';
-import { isOffMap } from '@/utils/gameplay/aerospace/flightState';
+import { isOffMap } from '@/utils/gameplay/aerospace/flightStatus';
 import { battleSides } from '@/utils/gameplay/battleSides';
 import {
   canPlayerSeeUnit,

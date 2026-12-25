@@ -204,6 +204,18 @@ it.each<[GameEventType, unknown, string]>([
     '<swords> Atlas Demolition Charge → Building 4,-1 <impact> 32',
   ],
   [
+    T.HexAttackResolved,
+    {
+      ...hexShot,
+      hit: false,
+      damage: 10,
+      targetKind: 'micro-bomb',
+      weaponName: 'Bomb Rack (Micro)',
+      landed: { q: 4, r: 0 },
+    },
+    '<swords> Atlas Bomb Rack (Micro) → Hex 4,-1 <roll>9<to-hit>7+ Fell at 4,0',
+  ],
+  [
     T.UnitOrderGiven,
     { ...unit, order: 'eccm' },
     '<sensors> Atlas ECCM <skip-forward>',

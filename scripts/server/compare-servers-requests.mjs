@@ -684,9 +684,13 @@ export function readRequests(ids) {
 /** The browser-test routes: refused unless the server runs in test mode. */
 export function testRouteRequests() {
   return [
-    ...['fault', 'performance-probe', 'token-ttl', 'vault-identity'].map(
-      (name) => ({ url: `/api/e2e/${name}?runId=compare&matchId=x` }),
-    ),
+    ...[
+      'fault',
+      'performance-probe',
+      'release-match',
+      'token-ttl',
+      'vault-identity',
+    ].map((name) => ({ url: `/api/e2e/${name}?runId=compare&matchId=x` })),
     { url: '/api/e2e/token-ttl?runId=other' },
     {
       method: 'POST',

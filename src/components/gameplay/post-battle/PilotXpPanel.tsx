@@ -17,6 +17,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Card, CardSection } from '@/components/ui/Card';
 import { LogSign } from '@/components/ui/Log';
 import { KindSign } from '@/components/ui/LogKind';
+import { seatState } from '@/lib/campaign/personnel/vehicleCrew';
 import { battleXP } from '@/lib/campaign/progression/xpAwards';
 import {
   createDefaultCampaignOptions,
@@ -86,7 +87,8 @@ function xpGain(
     { pilotId: delta.pilotRef ?? delta.unitId, campaignKills },
     options,
     {
-      killed: delta.pilotState.finalStatus === PilotFinalStatus.KIA,
+      killed:
+        seatState(delta.pilotState, 0).finalStatus === PilotFinalStatus.KIA,
       kills: kills ?? 0,
       neverArrived: delta.neverArrived,
     },
@@ -111,13 +113,14 @@ function PilotRow({
   readonly careerKills: Readonly<Record<string, number>>;
   readonly options: ICampaignOptions;
 }): React.ReactElement {
-  const { variant, label } = pilotStatusBadge(delta.pilotState.finalStatus);
+  const pilot = seatState(delta.pilotState, 0);
+  const { variant, label } = pilotStatusBadge(pilot.finalStatus);
   const displayName = pilotNames[delta.unitId] ?? unnamedPilot(outcome, delta);
   const xp = xpGain(outcome, delta, options, careerKills[delta.unitId] ?? 0);
-  const isKia = delta.pilotState.finalStatus === PilotFinalStatus.KIA;
+  const isKia = pilot.finalStatus === PilotFinalStatus.KIA;
   // Clamp wounds to the 0..6 tracker capacity so junk data never
   // produces 7+ filled dots.
-  const wounds = Math.min(6, Math.max(0, delta.pilotState.wounds));
+  const wounds = Math.min(6, Math.max(0, pilot.wounds));
 
   return (
     <li

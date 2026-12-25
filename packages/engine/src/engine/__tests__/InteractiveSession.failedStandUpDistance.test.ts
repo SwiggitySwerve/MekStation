@@ -303,7 +303,7 @@ describe('G8: human failed stand-up records explicit zero hexesMoved and accurat
       facing: unitBefore.facing,
       prone: true,
       hexesMovedThisTurn: 0,
-      heat: 1,
+      heat: 0,
       lockState: LockState.Locked,
     });
 
@@ -607,7 +607,7 @@ describe('G8: human failed stand-up records explicit zero hexesMoved and accurat
     expect(liveUnit).toMatchObject({
       prone: true,
       hexesMovedThisTurn: 0,
-      heat: 1,
+      heat: 0,
       lockState: LockState.Locked,
     });
     expect(

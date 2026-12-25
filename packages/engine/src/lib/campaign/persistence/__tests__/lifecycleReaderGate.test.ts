@@ -1,8 +1,10 @@
 import { stagedContract } from '@/lib/campaign/contracts/__tests__/contractCompletion.fixtures';
 
 import {
+  bodyHoldsInertContract,
   judgeLifecycleGate,
   scanLifecycleRequirement,
+  textMayHoldInertContract,
 } from '../lifecycleReaderGate';
 
 const v2 = stagedContract();
@@ -175,5 +177,45 @@ describe('judgeLifecycleGate', () => {
         });
       }
     });
+  });
+});
+
+describe('textMayHoldInertContract', () => {
+  const FIELD = 'lifecycleRulesVersion';
+  // As written in the text, so also shapes that JSON.stringify never makes.
+  const versions = [
+    ...['1', '2', '3', '12', '21', '0', '-1', '1.5', '2.5', '1e1', '2e0'],
+    ...['null', 'true', '"2"', '"3"', '{}', '[2]', '99999999999999999999'],
+  ];
+  const fields = [
+    ...versions.map((version) => `"${FIELD}":${version}`),
+    `"${FIELD}" : 3`,
+    `"${FIELD}":\n3`,
+    `"lifecycleRules\\u0056ersion":3`,
+    `"${FIELD}":2,"${FIELD}":3`,
+    `"${FIELD}":3,"${FIELD}":2`,
+    `"name":"\\"${FIELD}\\":3"`,
+    `"deep":{"${FIELD}":3}`,
+  ];
+  const bodies = (field: string) => [
+    `{"missions":[["m1",{"id":"m1",${field}}]]}`,
+    `{"missions":[["m1",{${field},"id":"m1"}],["m2",{"${FIELD}":2}]]}`,
+    `{"missions":[],"contractMarket":{"offers":[{${field}}]}}`,
+    `{"missions":[["m1",{"note":{${field}}}]],${field}}`,
+  ];
+
+  it('never misses a contract that the parsed body shows as inert', () => {
+    const texts = fields.flatMap(bodies);
+    const inert = texts.filter((text) =>
+      bodyHoldsInertContract(JSON.parse(text)),
+    );
+    expect(inert.length).toBeGreaterThan(40);
+    expect(inert.filter((text) => !textMayHoldInertContract(text))).toEqual([]);
+  });
+
+  it('is false for a save whose contracts this build acts on', () => {
+    for (const body of [bodyWith(), bodyWith(legacy), bodyWith(legacy, v2)]) {
+      expect(textMayHoldInertContract(JSON.stringify(body))).toBe(false);
+    }
   });
 });

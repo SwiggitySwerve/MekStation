@@ -9,6 +9,7 @@
 
 import type {
   AirTaint,
+  AirTaintKind,
   AtmosphereCondition,
 } from '@/types/gameplay/EnvironmentalConditions';
 
@@ -209,4 +210,6 @@ export interface IScenarioConditions {
 
   /** Unbreathable air of the planet. */
   readonly taint?: AirTaint;
+  /** Absent on battles offered before it was read. */
+  readonly taintKind?: AirTaintKind;
 }

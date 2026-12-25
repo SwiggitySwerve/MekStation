@@ -54,7 +54,6 @@ import {
   forcedWithdrawalApplies,
   runMoraleAndWithdrawalPass,
 } from '@/utils/gameplay/morale';
-import { depthUnderSurface } from '@/utils/gameplay/movement/fallDrop';
 import { rollSessionPilotWakeUps } from '@/utils/gameplay/pilotWakeUp';
 import {
   applyChangedSessionTerrain,
@@ -319,10 +318,6 @@ export class GameEngine {
       session = advancePhase(session);
       // The heat phase combines water depth with posture and working sinks.
       session = resolveHeatPhase(session, diceRoller, {
-        getWaterDepth: (unitId, position) => {
-          const unit = session.currentState.units[unitId];
-          return depthUnderSurface(grid, unit?.position ?? position);
-        },
         getEnvironmentHeatEffect: (_unitId, position) =>
           getGridTerrainHeatEffect(grid, position),
         board: grid,

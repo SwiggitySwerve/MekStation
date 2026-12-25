@@ -306,12 +306,19 @@ export const AttackIntentSchema = attackGroup.extend({
 });
 export type IAttackIntent = z.infer<typeof AttackIntentSchema>;
 
-/** Fire at the woods, the ice or the building in a hex or to light it, or artillery at the hex. */
+/** Fire at the woods, the ice or the building in a hex or to light it, artillery at the hex, or the bomb of a flying squad on its own. */
 export const HexAttackIntentSchema = z.object({
   kind: z.literal('HexAttack'),
   attackerId: z.string().min(1),
   hex: orderHex.strict(),
-  targetKind: z.enum(['woods', 'ice', 'building', 'ignite', 'artillery']),
+  targetKind: z.enum([
+    'woods',
+    'ice',
+    'building',
+    'ignite',
+    'artillery',
+    'micro-bomb',
+  ]),
   weaponIds: z.array(z.string().min(1)).min(1),
   /** Artillery fires rounds that follow a TAG mark. */
   homing: z.literal(true).optional(),
@@ -627,7 +634,9 @@ export const IntentSchema = z.object({
 export type IIntent = z.infer<typeof IntentSchema>;
 
 /**
- * Client and server send independent keepalives every 20 seconds.
+ * Client and server send independent keepalives every 20 seconds. The client
+ * also sends each of the server's back with its `ts`, once it has handled all
+ * that came before it.
  * A caught-up client also uses an inbound heartbeat to retry confirmed
  * orders whose journal publication is pending.
  */
@@ -983,6 +992,10 @@ export const ErrorCodeSchema = z.enum([
 ]);
 export type IErrorCode = z.infer<typeof ErrorCodeSchema>;
 
+/** Reason of an `INTERNAL_ERROR` Close: the match is stored but could not be
+ * read. The client tries again. */
+export const MATCH_LOAD_FAILED = 'match-load-failed';
+
 /** The command committed. Request its publication using the original envelope. */
 export const RETRY_COMMITTED_ORDER = 'retry-committed-order';
 
@@ -1185,6 +1198,10 @@ export type ISeatTimedOut = z.infer<typeof SeatTimedOutSchema>;
  * NOT abort — authority always lived on the server, so this is a
  * privilege reassignment, not a state transfer. `previousHostPlayerId`
  * lets the UI explain the change ("X dropped — Y is now host").
+ *
+ * `reason: 'first-host-returned'`: the first host came back in time and has
+ * the role again. A first host who comes back too late gets one frame without
+ * a reason, for them alone, that names the current host.
  */
 const HostMigratedSchema = z.object({
   kind: z.literal('HostMigrated'),
@@ -1192,6 +1209,7 @@ const HostMigratedSchema = z.object({
   ts: tsSchema,
   previousHostPlayerId: z.string().min(1),
   hostPlayerId: z.string().min(1),
+  reason: z.literal('first-host-returned').optional(),
 });
 
 const CampaignSnapshotMessageSchema = z.object({

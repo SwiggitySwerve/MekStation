@@ -17,13 +17,21 @@ const SHORT: Readonly<Record<string, string>> = {
   cl: 'center_leg',
 };
 
+const locationKey = (location: string): string =>
+  SHORT[location.toLowerCase()] ?? location.toLowerCase();
+
 /** `left_leg` or `LL` as "Left Leg". */
 function locationWords(location: string): string {
-  const key = location.toLowerCase();
-  return (SHORT[key] ?? key)
+  return locationKey(location)
     .split(/[_ -]+/)
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join(' ');
+}
+
+/** The location an ammunition bin sits in, `left_torso`; none for one shot. */
+export function ammoBinPlace(binId: string): string | undefined {
+  const [, location] = /^([a-z_]+)-\d+-/i.exec(binId) ?? [];
+  return location && locationKey(location);
 }
 
 /**

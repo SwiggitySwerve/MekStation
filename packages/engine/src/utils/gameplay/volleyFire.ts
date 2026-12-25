@@ -1,11 +1,15 @@
 /**
  * Which weapons a unit may fire together in one turn: a prone 'Mech props
- * itself up on an arm, and a ProtoMech fires its main gun or its arms. The
- * player's screens, the declaration, the simulator and the computer all ask
- * here.
+ * itself up on an arm, a ProtoMech fires its main gun or its arms, and battle
+ * armor lays its pop-up mines alone. The player's screens, the declaration, the
+ * simulator and the computer all ask here.
  */
 import type { IWeaponIdentityCandidate } from './criticalWeaponManifestStatus';
 
+import {
+  popUpMineGroups,
+  popUpMinesAloneReason,
+} from './battlearmor/popUpMines';
 import {
   type IProneFireContext,
   proneFireBlockedReason,
@@ -25,6 +29,12 @@ export function volleyFireBlockedReason(
   weapon: IWeaponIdentityCandidate,
   context: IVolleyFireContext = {},
 ): string | undefined {
+  const alone = popUpMinesAloneReason(
+    weapon,
+    context.declaredWeaponIds,
+    context.roster,
+  );
+  if (alone) return alone;
   return unit?.combatState?.kind === 'proto'
     ? protoFireBlockedReason(unit, weapon, context)
     : proneFireBlockedReason(unit, weapon, context);
@@ -44,6 +54,8 @@ export function volleyWeaponChoice<T extends IWeaponIdentityCandidate>(
 } {
   if (unit.combatState?.kind === 'proto')
     return protoWeaponChoice(unit, weapons);
+  if (unit.combatState?.kind === 'squad')
+    return { weapons, groupByWeapon: popUpMineGroups(weapons) };
   const { armByWeapon, ...choice } = proneWeaponChoice(unit, weapons, context);
   return { ...choice, ...(armByWeapon && { groupByWeapon: armByWeapon }) };
 }

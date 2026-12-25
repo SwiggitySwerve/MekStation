@@ -1,12 +1,17 @@
 /**
  * The server pauses a co-op session, and its running battle, when the game
  * master's last connection closes. Every campaign page therefore holds one:
- * the co-op surface opens it where it is shown, the page frame elsewhere.
+ * the co-op surface opens it where it is shown, the page frame elsewhere. In
+ * the same way the frame tells a guest that the host ended their access.
  */
-import { render } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 
+import {
+  _resetEndedCoopSessionsForTest,
+  setCoopAccessEnded,
+} from '@/lib/campaign/coop/coopSessionEnded';
 import { createCampaign } from '@/types/campaign/Campaign';
 
 import { CampaignPageFrame } from '../campaignPageShell';
@@ -73,3 +78,35 @@ it.each([
   unmount();
   expect(mockClose).toHaveBeenCalledTimes(times);
 });
+
+it.each([
+  ['without the co-op surface', undefined, 1],
+  ['with it, which says so itself', 'finances', 0],
+] as const)(
+  'an ended access is said once on a page %s, until it is given back',
+  (_, coopRouteId, times) => {
+    _resetEndedCoopSessionsForTest();
+    mockHosts = false;
+    render(
+      <CampaignPageFrame
+        campaign={{
+          ...campaign,
+          coopSession: { mode: 'guest', roomCode: 'ABC234', matchId: 'match' },
+        }}
+        title="Page"
+        subtitle=""
+        currentPage="gm-ledger"
+        breadcrumbs={[]}
+        coopRouteId={coopRouteId}
+      >
+        body
+      </CampaignPageFrame>,
+    );
+    const said = () => screen.queryAllByText(/host ended your access/i);
+    expect(said()).toHaveLength(0);
+    act(() => setCoopAccessEnded('match', true));
+    expect(said()).toHaveLength(times);
+    act(() => setCoopAccessEnded('match', false));
+    expect(said()).toHaveLength(0);
+  },
+);

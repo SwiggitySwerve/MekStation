@@ -26,7 +26,6 @@ import {
   UNIT_ORDERS,
 } from '@/types/gameplay';
 import { projectAdaptedUnits } from '@/utils/gameplay/adaptedUnitProjection';
-import { unitsAndReinforcements } from '@/utils/gameplay/gameState/reinforcementState';
 import { orderedAltitudeDirection } from '@/utils/gameplay/movement/altitudeOrder';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 import { orderedStealthArmorOn } from '@/utils/gameplay/stealthArmorSwitch';
@@ -102,9 +101,10 @@ export function ServerBattle(props: IServerBattleProps): React.ReactElement {
         order.kind === 'ChooseC3Network' ||
         order.kind === 'ChooseArrivalHex'
       ) {
-        // Not an activation: any unit of the player's own may be named.
+        // Not an activation: any unit of the player's own may be named, also one
+        // still on its way.
         if (
-          unitsAndReinforcements(session.currentState)[order.unitId]?.side !==
+          session.units.find(({ id }) => id === order.unitId)?.side !==
             playerSide ||
           commandedBy?.(order.unitId)
         )

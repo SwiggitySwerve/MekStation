@@ -37,7 +37,7 @@ import {
 } from '@/lib/multiplayer/turnOwnership';
 import { GamePhase, GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { MovementType } from '@/types/gameplay/HexGridInterfaces';
-import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
 import { hasEjectionSystem } from '@/utils/gameplay/ejection';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
 

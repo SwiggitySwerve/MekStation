@@ -128,7 +128,8 @@ describe('InteractiveSession movement validation', () => {
     expect(payload.mpUsed).toBe(2);
     expect(payload.heatGenerated).toBe(1);
     expect(next.currentState.units['unit-player'].position).toEqual(target);
-    expect(next.currentState.units['unit-player'].heat).toBe(1);
+    // The Heat phase adds it.
+    expect(next.currentState.units['unit-player'].heat).toBe(0);
   });
 
   it('commits TacOps Sprint beyond run MP with sprint state and heat', () => {
@@ -170,7 +171,7 @@ describe('InteractiveSession movement validation', () => {
     });
     expect(next.currentState.units['unit-player']).toMatchObject({
       position: target,
-      heat: 3,
+      heat: 0,
       movementThisTurn: MovementType.Sprint,
       sprintedThisTurn: true,
     });

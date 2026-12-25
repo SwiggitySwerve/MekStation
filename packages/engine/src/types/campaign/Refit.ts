@@ -94,8 +94,12 @@ export interface IRefitSpare {
   readonly partName: string;
   readonly quantity: number;
   /** What it was on the unit: a part damaged by then is not kept. */
-  readonly system?: 'gyro' | 'cockpit' | 'frame';
+  readonly system?: 'gyro' | 'cockpit' | 'frame' | 'engine' | 'item';
   readonly location?: string;
+  /** The slots an item filled there, which say which damage was its own. */
+  readonly slots?: readonly number[];
+  /** Tons of the unit, for a part whose name does not say what it fits. */
+  readonly unitTonnage?: number;
   /** Points of a whole frame. */
   readonly structure?: number;
 }
@@ -153,6 +157,11 @@ export interface IRefitOrder {
    * An order without it finishes without a roll, as older orders do.
    */
   readonly difficulty?: number;
+  /**
+   * The person who works on it (`refitTechnicians.ts`); null when nobody was
+   * free. Absent in older orders, which the best technician on duty finishes.
+   */
+  readonly technicianId?: string | null;
   /** The roll failed: the hours started over and the next end needs no roll. */
   readonly failedCheck?: true;
 
