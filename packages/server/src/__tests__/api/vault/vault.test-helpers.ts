@@ -26,7 +26,12 @@ import signHandler from '@/pages/api/vault/sign';
 import versionsHandler from '@/pages/api/vault/versions/index';
 
 // Mock services
-jest.mock('@/services/vault/IdentityService');
+jest.mock('@/services/vault/IdentityService', () => ({
+  ...jest.createMockFromModule<object>('@/services/vault/IdentityService'),
+  getPublicIdentity: jest.fn(
+    jest.requireActual('@/services/vault/IdentityService').getPublicIdentity,
+  ),
+}));
 jest.mock('@/services/vault/IdentityRepository');
 jest.mock('@/services/vault/VaultService');
 jest.mock('@/services/vault/ShareLinkService');
