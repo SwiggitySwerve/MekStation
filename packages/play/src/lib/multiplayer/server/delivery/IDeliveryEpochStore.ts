@@ -1,6 +1,5 @@
 /**
- * Server-internal durable viewer delivery-epoch contract (authority-audit
- * PR 7, design D2).
+ * Server-internal durable viewer delivery-epoch contract.
  *
  * The store keys one opaque epoch per complete 8-tuple derived from the
  * current branded viewer plus the requested stream and projector version
@@ -16,8 +15,8 @@
  * lives in the projection layer so this module never imports journal
  * row types.
  *
- * Live socket and route wiring is owned by PR 8. This module never
- * imports the private-record storage class.
+ * This module does no live socket or route wiring, and it never imports
+ * the private-record storage class.
  */
 
 import type { IAuthorizedViewer } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';

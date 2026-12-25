@@ -10,9 +10,7 @@ import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { logger } from '@/utils/logger';
 
-// =============================================================================
 // Splitter — Contract Branch
-// =============================================================================
 
 /**
  * Clamp a raw mercenary-percent into a safe 0..100 range. Logs a warning
@@ -45,7 +43,7 @@ function clampSalvagePercent(raw: number, contractId: string | null): number {
  * Derive a numeric mercenary percent from a contract. Honours the
  * explicit `salvagePercent` first; otherwise maps the legacy enum.
  *
- * Mapping (Wave 3 MVP):
+ * Mapping:
  *   `None` → 0, `Exchange` → 50, `Integrated` → 50.
  */
 export function resolveSalvagePercent(contract: IContract | null): number {
@@ -96,7 +94,7 @@ function sumAward(candidates: readonly ISalvageCandidate[]): {
  * each candidate to whichever side is currently furthest below its
  * target. Deterministic for fixed inputs (no RNG, no map iteration).
  *
- * Per spec: total value within ±10% of target is acceptable; the greedy
+ * Total value within ±10% of target is acceptable; the greedy
  * algorithm hits this on any non-degenerate pool.
  */
 export function splitByContract(
@@ -235,9 +233,7 @@ export function splitForCash(
   };
 }
 
-// =============================================================================
 // Hostile Territory Modifier
-// =============================================================================
 
 /**
  * Halve the mercenary award when the player withdrew from hostile

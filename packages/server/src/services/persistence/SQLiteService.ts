@@ -124,7 +124,6 @@ export class SQLiteService {
       // Enable foreign keys
       db.pragma('foreign_keys = ON');
 
-      // Run migrations
       this.runMigrations();
     } catch (error) {
       // Reset only the in-process handle. Never replace or remove the user's file.
@@ -183,7 +182,6 @@ export class SQLiteService {
   private runMigrations(): void {
     if (!this.db) return;
 
-    // Get current migration version
     const currentVersion = this.getCurrentMigrationVersion();
 
     // A file recorded above everything this build knows was written by a
@@ -218,9 +216,6 @@ export class SQLiteService {
     images?.keep(this.db, MIGRATIONS);
   }
 
-  /**
-   * Get current migration version
-   */
   private getCurrentMigrationVersion(): number {
     if (!this.db) return 0;
 
@@ -239,7 +234,6 @@ export class SQLiteService {
         return 0;
       }
 
-      // Get max version
       const result = this.db
         .prepare(
           `

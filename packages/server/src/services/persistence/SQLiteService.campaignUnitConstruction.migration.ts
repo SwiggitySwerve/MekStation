@@ -1,6 +1,5 @@
 /**
- * Immutable construction assigned to a campaign roster unit
- * (preserve-design-and-campaign-unit-identity task 1.2.2).
+ * Immutable construction assigned to a campaign roster unit.
  *
  * One row per (campaign, roster unit): the design reference, its source,
  * the pinned custom version (canonical rows carry none) and the exact

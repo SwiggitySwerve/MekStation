@@ -1,6 +1,5 @@
 /**
- * Viewer publication boundary for live, replay, and SessionJoin frames
- * (authority-audit PR 8).
+ * Viewer publication boundary for live, replay, and SessionJoin frames.
  *
  * Pure guards: no IO, no Date, no store access. The host resolves the
  * branded viewer, then asks this module whether a frame may be sent.
@@ -18,12 +17,12 @@
  *
  * The parity law is about the AUDIENCE decision: it does not rewrite a
  * payload it decided a viewer may have. Removing server-only authority
- * fields is a separate law, and umbrella task 11.1 applies it here -
- * once, in `decideEvent` (events) and `guardReplayFrames` (envelopes),
- * which live, baseline, and replay all reach - via the projector
- * functions. Doing it per surface let them disagree. An event with
- * nothing to remove keeps its identity, so a frame the projector does
- * not touch is still the object the authority published.
+ * fields is a separate law, applied here - once, in `decideEvent`
+ * (events) and `guardReplayFrames` (envelopes), which live, baseline, and
+ * replay all reach - via the projector functions. Doing it per surface
+ * let them disagree. An event with nothing to remove keeps its identity,
+ * so a frame the projector does not touch is still the object the
+ * authority published.
  */
 
 import type { IGameEvent } from '@/types/gameplay';

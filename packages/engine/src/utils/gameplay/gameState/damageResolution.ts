@@ -69,7 +69,7 @@ export function applyDamageApplied(
   const newArmor = { ...unit.armor };
   const newStructure = { ...unit.structure };
 
-  // Per `add-bot-retreat-behavior` § 2 (Trigger A): bootstrap the retreat
+  // Bootstrap the retreat
   // baseline. If a producer didn't seed `startingInternalStructure` for
   // this location yet, capture the pre-damage value as the starting
   // baseline. The first damage event for a location is the canonical

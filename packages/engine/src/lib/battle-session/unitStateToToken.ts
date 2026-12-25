@@ -1,7 +1,7 @@
 /**
  * Unified `unitStateToToken` projection adapter.
  *
- * Per `wire-combat-behavior-dispatch` (Council #1 PR7), this is the single
+ * This is the single
  * shared call-site that converts `IUnitGameState` into `IUnitToken` for
  * tactical-map and spectator-view rendering. It narrows on
  * `IUnitGameState.combatState.kind` and projects per-type fields

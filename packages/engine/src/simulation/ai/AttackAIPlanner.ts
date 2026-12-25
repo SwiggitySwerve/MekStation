@@ -68,11 +68,10 @@ export class AttackAI {
   }
 
   /**
-   * Per `improve-bot-basic-combat-competence` task 2.5: pick the
-   * highest-score target via `scoreTarget`, so the bot fires on the most
-   * threatening / killable target. Uses `random` only for tie-breaking.
+   * Pick the highest-score target via `scoreTarget`, so the bot fires on the
+   * most threatening / killable target. Uses `random` only for tie-breaking.
    *
-   * Per `add-ai-resource-planning` (A2): `resource` threads the tier's
+   * `resource` threads the tier's
    * resource block into `scoreTarget` so the crit-seeking term is applied.
    * Omitted (or with a zero `critSeekingWeight`) the score is the legacy
    * threat-only value — every existing caller is unaffected.
@@ -145,7 +144,7 @@ export class AttackAI {
   }
 
   /**
-   * Per `add-ai-resource-planning` (A2): the resource-aware fire-list
+   * The resource-aware fire-list
    * planner. Wraps `selectWeapons` with the three A2 priority modulators —
    * ammo-runway conservation, weapon-mode selection — and reports the
    * per-weapon mode so the caller can record it on the declared attack.
@@ -283,7 +282,7 @@ export class AttackAI {
 }
 
 /**
- * Per `add-ai-resource-planning` (A2): one entry in a resource-planned fire
+ * One entry in a resource-planned fire
  * list — the weapon, its selected firing mode, and its ammo runway. Returned
  * by `AttackAI.planFireList`.
  */

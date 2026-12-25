@@ -1,5 +1,5 @@
 /**
- * Campaign baseline schema pack (replay-safety PR 3).
+ * Campaign baseline schema pack.
  *
  * Strict concrete v1 payload schemas for every `CampaignEventType`
  * variants, registered at baseline v1 with no transitions. The nested

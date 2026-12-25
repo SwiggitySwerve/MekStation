@@ -1,5 +1,5 @@
 /**
- * Redeeming a share on the consuming device (task 2.2, design D2).
+ * Redeeming a share on the consuming device.
  *
  * This is the flow that finally PRODUCES a `role: 'replica'` campaign
  * record. Until now every stored campaign was a source, because a

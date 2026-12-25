@@ -38,9 +38,7 @@ export function getInstalledVehicleTurretType(
   return type === TurretType.DUAL ? TurretType.SINGLE : type;
 }
 
-// =============================================================================
 // Turret Weight Computation
-// =============================================================================
 
 /**
  * Compute turret structure weight from the weight of equipment mounted in it.
@@ -330,9 +328,7 @@ export function computeVehicleTurretMechanismWeight(
   };
 }
 
-// =============================================================================
 // Turret Eligibility
-// =============================================================================
 
 /** S10/S12: explicit per-turret allowance, never a total pod budget.
  * Tank.java:3135-3169; TestTank.java:182-234,842-879 (48fcb2f6).

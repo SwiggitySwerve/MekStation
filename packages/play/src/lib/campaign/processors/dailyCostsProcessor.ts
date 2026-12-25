@@ -76,7 +76,7 @@ export function createDailyCostsProcessor(
       }
 
       // Spread the updated loan ledger alongside finances so loan
-      // repayment (design D4 — `add-campaign-command-ui`) advances the
+      // repayment advances the
       // loan `remainingBalance` / `status` on the persisted campaign.
       const updatedCampaign: ICampaign = {
         ...campaign,

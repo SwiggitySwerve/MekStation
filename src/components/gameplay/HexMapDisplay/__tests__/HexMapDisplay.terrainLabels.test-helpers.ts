@@ -53,6 +53,7 @@ const TERRAIN_COORDS: readonly IHexCoordinate[] = [
   { q: -1, r: 2 },
   { q: 0, r: 2 },
   { q: 1, r: 2 },
+  { q: 3, r: 0 },
 ];
 
 const TERRAIN_BADGE_BY_TYPE = {
@@ -61,6 +62,7 @@ const TERRAIN_BADGE_BY_TYPE = {
   [TerrainType.Road]: 'RD',
   [TerrainType.LightWoods]: 'LWD',
   [TerrainType.HeavyWoods]: 'HWD',
+  [TerrainType.Jungle]: 'JGL',
   [TerrainType.Rough]: 'RGH',
   [TerrainType.Rubble]: 'RBL',
   [TerrainType.Water]: 'WTR',

@@ -1,6 +1,5 @@
 /**
- * The combat `IViewerProjectionProbe`
- * (add-authoritative-history-branches; umbrella 13.5).
+ * The combat `IViewerProjectionProbe`.
  *
  * The impact derivation asks one question per viewer - "did what this
  * viewer sees change between these two heads?" - and can only answer it
