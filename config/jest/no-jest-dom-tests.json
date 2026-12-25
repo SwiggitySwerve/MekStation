@@ -3317,6 +3317,7 @@
   "scripts/miniatures/__tests__/galleryPantherGuns.test.ts",
   "scripts/miniatures/__tests__/galleryParallelArmBarrels.test.ts",
   "scripts/miniatures/__tests__/galleryParallelLip.test.ts",
+  "scripts/miniatures/__tests__/galleryPhoenixHawkBody.test.ts",
   "scripts/miniatures/__tests__/galleryPieceEvidence.test.ts",
   "scripts/miniatures/__tests__/galleryPipelineWiring.test.ts",
   "scripts/miniatures/__tests__/galleryPitchedSleeve.test.ts",
