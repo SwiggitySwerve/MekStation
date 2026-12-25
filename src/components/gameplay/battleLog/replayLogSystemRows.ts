@@ -116,6 +116,12 @@ const ORDER_ROWS: Readonly<
     text: 'Charges',
     result: 'end of turn',
   },
+  'lay-mines': { sign: 'mine', text: 'Laid mines', result: 'no fire' },
+  'lay-mines-after-move': {
+    sign: 'mine',
+    text: 'Mines after move',
+    result: 'order changed',
+  },
 };
 
 /** "1 trooper", "7 troopers". */
@@ -150,7 +156,10 @@ function hexShotResult(p: IHexAttackResolvedPayload): string {
     return p.landed ? `Fell at ${p.landed.q},${p.landed.r}` : 'Off the Map';
   if (!p.hit) return missText(p);
   if (p.weaponId === BOMBS.inferno.weaponId) return '5 Infernos';
-  if (p.weaponId === BOMBS.thunder.weaponId) return 'Mines Laid';
+  if (p.weaponId === BOMBS.thunder.weaponId || p.round === 'fascam')
+    return 'Mines Laid';
+  if (p.round === 'smoke') return 'Smoke Laid';
+  if (p.round === 'flechette') return 'Flechettes';
   const { ignitionNumber, ignitionRoll } = p;
   const lit =
     ignitionNumber !== undefined &&

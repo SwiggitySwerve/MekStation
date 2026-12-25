@@ -5,6 +5,7 @@ import type {
   AttackVisualCategory,
   HeatVisualThreshold,
 } from './GameSessionCoreTypes';
+import type { ArtilleryRound } from './GameSessionHexAttackEvents';
 /**
  * Game session attack, heat, and PSR event payloads
  */
@@ -131,6 +132,8 @@ export interface IWeaponAttackData {
   readonly landsTurn?: number;
   /** An artillery round that follows a TAG mark. */
   readonly homing?: true;
+  /** The special artillery round fired; absent for a standard or a homing one. */
+  readonly round?: ArtilleryRound;
   /** The enemy it follows if several are marked; otherwise the nearest. */
   readonly homingTargetId?: string;
   /** The enemy in the air an artillery shell bursts at. */
@@ -146,6 +149,7 @@ export interface IWeaponAttackData {
 }
 
 export type {
+  ArtilleryRound,
   BombingKind,
   HexTargetKind,
   StructureKind,
@@ -429,6 +433,7 @@ export interface IPilotHitPayload {
     | 'myomer_booster'
     | 'g_forces'
     | 'suffocation'
+    | 'caustic_air'
     | 'suicide_implants'
     | 'ejection';
   /** Consciousness check required? */
@@ -554,6 +559,11 @@ export interface ICriticalHitResolvedPayload {
    * criticals derive damage from ammo state instead.
    */
   readonly explosionDamage?: number;
+  /**
+   * The damage behind a cargo hit on a vehicle with units aboard; one of them
+   * takes it in the events that follow.
+   */
+  readonly cargoDamage?: number;
   readonly effect: string;
   readonly destroyed: boolean;
   /** A turret jam the crew can clear; older jams were locks. */

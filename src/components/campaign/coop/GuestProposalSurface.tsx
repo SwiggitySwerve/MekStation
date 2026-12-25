@@ -1,24 +1,22 @@
 /**
- * GuestProposalSurface — the guest-facing campaign-action surface (CO2).
+ * GuestProposalSurface — the guest-facing campaign-action surface.
  *
  * A guest in a shared co-op campaign does NOT mutate campaign state — a
- * guest campaign action is an `IGuestProposal` the GM arbitrates
- * (design D4). This surface presents what the guest can ask for on a page
+ * guest campaign action is an `IGuestProposal` the GM arbitrates.
+ * This surface presents what the guest can ask for on a page
  * as PROPOSAL controls:
  *
  *   - submitting a control raises a proposal and shows a PENDING
  *     indicator on that action; a duplicate submit of the same action
- *     is disabled while it is unresolved (spec "Guest Proposal Feedback
- *     Surface");
+ *     is disabled while it is unresolved;
  *   - on resolution the surface shows whether the proposal committed a
  *     campaign event, was vetoed by the GM, or failed mechanical
  *     validation — a GM veto reads visually distinct from an impossible
- *     action (spec scenario "Veto is distinct from a mechanical
- *     rejection").
+ *     action.
  *
  * The surface is presentational — the proposal lifecycle is owned by
- * the `useGuestProposals` hook the caller supplies. It introduces no
- * transport (design D7).
+ * the `useGuestProposals` hook the caller supplies. It has no transport
+ * of its own.
  */
 
 import React from 'react';
@@ -57,12 +55,12 @@ export interface GuestProposalSurfaceProps {
   /** Why a proposal of this page is not offered now. */
   readonly note?: string;
   /**
-   * Synchronization posture of the guest's replica (task 5.6). Controls
+   * Synchronization posture of the guest's replica. Controls
    * are offered ONLY when it says commands are enabled: proposing from a
    * view that is mid-backfill, reconnecting, or refused means proposing
    * blind against state that has already moved. Omitted on surfaces with
-   * no replica behind them, which keeps the pre-5.6 behaviour for them
-   * rather than silently disabling controls that were always safe.
+   * no replica behind them, where only a pending proposal disables a
+   * control.
    */
   readonly syncPosture?: ICampaignLifecyclePosture;
   /**
@@ -81,7 +79,7 @@ export interface GuestProposalSurfaceProps {
 /**
  * Badge colour per resolution status. A vetoed proposal is amber (a GM
  * decision); a mechanically-rejected proposal is red (an impossible action) —
- * the two are deliberately visually distinct (spec).
+ * the two are deliberately visually distinct.
  */
 const STATUS_VARIANTS: Partial<
   Record<string, 'sky' | 'emerald' | 'amber' | 'red'>
@@ -212,8 +210,7 @@ export function GuestProposalSurface({
           // and a server refusal - `toCampaignLifecyclePosture` folds a
           // standing refusal into `commandsEnabled` - so this one read
           // withholds the control for a rebuild and a stale branch as
-          // well as for a backfill. The `data-sync-blocked` locator keeps
-          // its shipped name for the readers already walking it.
+          // well as for a backfill.
           const blockedByPosture =
             syncPosture !== undefined && !syncPosture.commandsEnabled;
           const unavailable = pending || blockedByPosture;
@@ -249,7 +246,7 @@ export function GuestProposalSurface({
       </div>
 
       {/*
-        The decision announcement (umbrella 19.3). Separate from the feed
+        The decision announcement. Separate from the feed
         below rather than a live region wrapped around it: the feed holds
         pending rows too, so a region around the whole list would re-read
         the entire queue on every change, which is how live regions turn

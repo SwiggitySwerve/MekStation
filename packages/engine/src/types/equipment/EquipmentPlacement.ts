@@ -113,6 +113,13 @@ export const PLACEMENT_RULES: readonly EquipmentPlacementRule[] = [
     canSplit: false,
     maxPerLocation: 3,
   },
+  {
+    equipmentId: 'prototype-improved-jump-jet',
+    restriction: LocationRestriction.TORSO_OR_LEG,
+    mustBeContiguous: false,
+    canSplit: false,
+    maxPerLocation: 6,
+  },
 ] as const;
 
 const TORSO_LOCATION_VALUES = [

@@ -40,7 +40,7 @@ test('a friend joins the co-op campaign over the home network', async ({
   const friend = await (await browser.newContext()).newPage();
   const refused: string[] = [];
   friend.on('response', (response) => {
-    // The battle page also asks for these lists and does without them.
+    // The battle page also asks for these two lists and does without them.
     if (
       response.status() === 403 &&
       !/\/api\/(forces|pilots)$/.test(response.url())
@@ -99,7 +99,15 @@ test('a friend joins the co-op campaign over the home network', async ({
     await host.getByTestId('coop-launch-mission').click();
     await host.waitForURL(/\/gameplay\/encounters\//);
 
-    await friend.getByTestId('coop-join-mission').click();
+    // The launch page, the missions and the dashboard all lead into the battle.
+    const openBattle = friend.getByRole('link', { name: 'Open Battle' });
+    await expect(openBattle).toBeVisible();
+    await friend.goto(`${door.url}/gameplay/campaigns/${campaignId}/missions`);
+    await expect(openBattle).toBeVisible();
+    await friend.goto(`${door.url}/gameplay/campaigns/${campaignId}`);
+    await expect(openBattle).toBeVisible();
+    await picture(friend, info, 'friend-open-battle');
+    await openBattle.click();
     await expect(battleAdvance(friend)).toContainText('Roll Initiative');
     // The friend's page is loaded again in the middle of the battle.
     await friend.reload();
@@ -119,7 +127,7 @@ test('a friend joins the co-op campaign over the home network', async ({
     await enter(friend, again);
     await friend.waitForURL(`**/gameplay/campaigns/${campaignId}`);
     await friend.goto(again.url + launchPath);
-    await expect(friend.getByTestId('coop-join-mission')).toBeVisible();
+    await expect(openBattle).toBeVisible();
     await expect(host.getByText('Robin', { exact: false })).not.toHaveCount(0);
 
     // A player's own MekStation keeps the campaign to read when the host is

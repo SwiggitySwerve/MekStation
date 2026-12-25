@@ -1,6 +1,5 @@
 /**
- * /api/campaigns/[id]/adopt — legacy browser-copy adoption (task 1.4, D8;
- * OD-mvp-hard-cutover).
+ * /api/campaigns/[id]/adopt — legacy browser-copy adoption.
  *
  * POST takes the browser's serialized campaign and makes this server its
  * source instance. While journal authority is on, the adoption first
@@ -119,7 +118,7 @@ export default async function handler(
     }
     const existing = readCampaign(id);
     // Before the 409 below, which returns the stored record as `current`: a
-    // reader that cannot process its contracts must not receive it (S1b).
+    // reader that cannot process its contracts must not receive it.
     if (
       refuseCampaignLifecycle(req, res, {
         operation: 'write',

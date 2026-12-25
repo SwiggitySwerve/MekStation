@@ -197,10 +197,10 @@ describe('scenarioGenerationProcessor', () => {
       );
     });
 
-    it('stays away from a shared campaign', () => {
+    it('joins a shared campaign too', () => {
       const coopSession = createHostCoopSession('ABC234', 'session');
-      expect(offered('Integrated', { coopSession })).not.toHaveProperty(
-        'allies',
+      expect(offered('Integrated', { coopSession })).toEqual(
+        offered('Integrated'),
       );
     });
   });

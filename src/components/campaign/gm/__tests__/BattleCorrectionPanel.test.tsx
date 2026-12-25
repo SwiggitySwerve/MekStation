@@ -5,6 +5,7 @@ import React from 'react';
 import type { ICorrectableBattlesResponse } from '@/types/campaign/BattleCorrection';
 import type { ICampaign } from '@/types/campaign/Campaign';
 
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import {
   correctCountedBattle,
   loadCorrectableBattles,
@@ -103,11 +104,16 @@ it('says what is lost before it sends only what was changed', async () => {
   jest.mocked(loadCorrectableBattles).mockResolvedValue(answer(5));
   fireEvent.click(ask);
   const facts = await screen.findByTestId('battle-correction-loss');
-  expect(facts).toHaveTextContent('3025-02-09 → 3025-01-05');
+  expect(facts).toHaveTextContent(
+    `${formatCampaignDate('3025-02-09')} → ${formatCampaignDate('3025-01-05')}`,
+  );
   expect(facts).toHaveTextContent('Later Battles That No Longer Count1');
   expect(facts).toHaveTextContent('Recruit Rosa');
   expect(
-    screen.getByText(/Everything played since 3025-01-05 is lost/),
+    screen.getByText(
+      `Everything played since ${formatCampaignDate('3025-01-05')} is lost`,
+      { exact: false },
+    ),
   ).toBeInTheDocument();
   expect(correctCountedBattle).not.toHaveBeenCalled();
 

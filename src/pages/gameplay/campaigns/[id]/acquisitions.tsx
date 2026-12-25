@@ -19,6 +19,7 @@ import {
   partSaleRefusal,
   storedParts,
 } from '@/lib/campaign/markets/partSale';
+import { daysAwaitPilotVault } from '@/lib/campaign/processors/pilotVaultReadiness';
 import { orderRating } from '@/lib/campaign/repair/orderedKind';
 import { orderRefund } from '@/lib/campaign/repair/orderPayment';
 import { partsNeeded } from '@/lib/campaign/repair/partsNeeded';
@@ -35,6 +36,7 @@ import {
   removeAcquisitionRequest,
   type IAddAcquisitionRequestParams,
 } from '@/stores/campaign/campaignCommandActions';
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { sellParts } from '@/stores/campaign/partSaleActions';
 import { saveTrade } from '@/stores/campaign/saveTrade';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
@@ -113,13 +115,13 @@ export default function AcquisitionsPage(): React.ReactElement {
 
   // A co-op advance answers with a Promise, which is truthy whether or not the
   // day was saved: await it, then judge the report.
-  const handleAdvanceDay = async (): Promise<void> => {
+  const handleAdvanceDay = async (withoutPilots: boolean): Promise<boolean> => {
     setActionError(null);
-    const report = await shell.store.getState().advanceDay();
-    if (!report) {
+    const report = await shell.store.getState().advanceDay(withoutPilots);
+    // Pilots that did not load have their own question.
+    if (!report && !daysAwaitPilotVault(campaign, campaignDayStores))
       setActionError('The acquisition processor could not advance the day.');
-      return;
-    }
+    return report !== null;
   };
 
   return (
@@ -163,9 +165,7 @@ export default function AcquisitionsPage(): React.ReactElement {
           odds={odds}
           onAddRequest={(params) => void handleAddRequest(params)}
           onRemoveRequest={(id) => void handleRemoveRequest(id)}
-          onAdvanceDay={() =>
-            dayWarnings.guard(1, () => void handleAdvanceDay())
-          }
+          onAdvanceDay={() => dayWarnings.guard(1, handleAdvanceDay)}
           isAdvancing={isAdvancing}
           arrivalOf={
             canRate
@@ -174,7 +174,11 @@ export default function AcquisitionsPage(): React.ReactElement {
           }
           nextSearchOf={(request) =>
             campaign.options.useAcquisitionSystem
-              ? nextSearchDate(request, campaign.options.partSearchWaitDays)
+              ? nextSearchDate(
+                  request,
+                  campaign.currentDate,
+                  campaign.options.partSearchWaitDays,
+                )
               : undefined
           }
         />

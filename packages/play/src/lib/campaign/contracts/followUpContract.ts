@@ -122,6 +122,9 @@ export function generateFollowupContract(
     ...(completed.enemySkill !== undefined && {
       enemySkill: completed.enemySkill,
     }),
+    ...(completed.enemyEquipment !== undefined && {
+      enemyEquipment: completed.enemyEquipment,
+    }),
     // The campaign's date: a battle planned twice gives the same offer.
     createdAt: madeOn,
     updatedAt: madeOn,

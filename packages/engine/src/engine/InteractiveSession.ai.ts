@@ -161,6 +161,7 @@ function runInteractiveSessionMovementAI(
       unitSide !== context.side ||
       unit.destroyed ||
       swarmHostId(unit) !== undefined ||
+      unit.cameOffHost ||
       unit.layingCharges !== undefined ||
       isHeldByChainWhip(unit) ||
       isActivationComplete(unit)
@@ -377,7 +378,7 @@ function runInteractiveSessionWeaponAI(
     ) {
       continue;
     }
-    if (unit.layingCharges) {
+    if (unit.layingCharges || unit.minelaying === 'laid') {
       setSession(lockAttack(session, unitId));
       continue;
     }

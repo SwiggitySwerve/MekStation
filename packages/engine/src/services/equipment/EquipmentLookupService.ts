@@ -78,6 +78,7 @@ export class EquipmentLookupService {
   /** The items of the cached list by id, in the order of the list. */
   private itemsById: ReadonlyMap<string, readonly IEquipmentItem[]> = new Map();
   private browserEquipmentCache: IEquipmentItem[] | null = null;
+  private designEquipmentCache: IEquipmentItem[] | null = null;
   private readonly lookupOnlyEquipment = new Set<IEquipmentItem>();
   private equipmentCacheSource: 'json' | 'fallback' | null = null;
   private initPromise: Promise<void> | null = null;
@@ -150,6 +151,7 @@ export class EquipmentLookupService {
     // Clear caches so next access rebuilds with the live source.
     this.equipmentCache = null;
     this.browserEquipmentCache = null;
+    this.designEquipmentCache = null;
     this.lookupOnlyEquipment.clear();
   }
 
@@ -306,6 +308,7 @@ export class EquipmentLookupService {
     if (!this.equipmentCache || this.equipmentCacheSource !== source) {
       this.lookupOnlyEquipment.clear();
       this.browserEquipmentCache = null;
+      this.designEquipmentCache = null;
       if (source === 'json') {
         this.equipmentCache = this.buildEquipmentItemsFromLoader();
       } else {
@@ -421,6 +424,23 @@ export class EquipmentLookupService {
     return (this.browserEquipmentCache ??= items.filter(
       (item) => !this.lookupOnlyEquipment.has(item),
     ));
+  };
+
+  /**
+   * Everything a design can mount, one record per id, for the design checks. A
+   * Miscellaneous record whose id is also a weapon's stays out, so a mount is
+   * checked as the weapon.
+   */
+  getDesignEquipment = (): IEquipmentItem[] => {
+    const listed = this.getAllEquipment();
+    if (!this.designEquipmentCache) {
+      const ids = new Set(listed.map(({ id }) => id));
+      this.designEquipmentCache = [
+        ...listed,
+        ...[...this.lookupOnlyEquipment].filter(({ id }) => !ids.has(id)),
+      ];
+    }
+    return this.designEquipmentCache;
   };
 
   /** What this family's equipment picker offers. `fitsFamily` owns the rule. */

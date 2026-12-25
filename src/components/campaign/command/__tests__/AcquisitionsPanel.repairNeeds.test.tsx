@@ -173,7 +173,7 @@ it('says before the click what a cancelled order gives back', async () => {
   expect(screen.queryByTestId('acquisition-request-here')).toBeNull();
   await userEvent.click(screen.getByText('Delivered Orders (1)'));
   // An order nobody has found yet has no date to show.
-  const day = formatCampaignDate(new Date('3025-01-01'));
+  const day = formatCampaignDate('3025-01-01');
   expect(screen.getAllByText(`Ordered: ${day}`)).toHaveLength(2);
   expect(screen.getByText(`Arrived: ${day}`)).toBeInTheDocument();
   expect(screen.queryByText(/Not set/)).toBeNull();

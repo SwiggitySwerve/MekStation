@@ -263,6 +263,87 @@ describe('who gets the kill', () => {
   });
 });
 
+describe('a pilot who ejects', () => {
+  const left = (reason: string, at?: Step[2]): Step => [
+    GameEventType.UnitEjected,
+    { unitId: 't', reason },
+    at,
+  ];
+
+  it('leaves the kill to the hit that fired the seat, though the unit stands', () => {
+    const session = battle(
+      shot('a'),
+      damage(9),
+      on(GameEventType.AmmoExplosion),
+      left('automatic'),
+      damage(4),
+      shot('b'),
+    );
+    expect(killer(session)).toBe('a');
+    expect(projectKillCredits(session.events)).toMatchObject([
+      { cause: 'ejection', victimId: 't' },
+    ]);
+    expect(projectUnitPerformance(session.events, 't').survived).toBe(false);
+  });
+
+  it('is one kill when the explosion then destroys the unit', () => {
+    const session = battle(
+      shot('a'),
+      damage(9),
+      on(GameEventType.AmmoExplosion),
+      left('automatic'),
+      damage(40),
+      destroyed('ammo_explosion'),
+    );
+    expect(killer(session)).toBe('a');
+    // The key moments look the killer up by the event of the destruction.
+    expect(projectKillCredits(session.events)).toMatchObject([
+      { cause: 'ammo_explosion', sequence: session.events.length - 1 },
+    ]);
+  });
+
+  it('keeps the first killer when somebody else hits the wreck', () => {
+    const session = battle(
+      shot('a'),
+      damage(9),
+      left('automatic'),
+      shot('b'),
+      damage(9),
+      destroyed(),
+    );
+    expect(killer(session)).toBe('a');
+    expect(projectKillCredits(session.events)).toHaveLength(1);
+  });
+
+  it.each<[string, readonly Step[]]>([
+    [
+      'heat set off the ammunition',
+      [
+        shot('a'),
+        damage(9),
+        left('automatic', { phase: GamePhase.Heat }),
+        destroyed('ammo_explosion', { phase: GamePhase.Heat }),
+      ],
+    ],
+    [
+      'it was an order in the next turn',
+      [
+        shot('a'),
+        damage(9),
+        left('player_declared', { turn: 3, phase: GamePhase.Movement }),
+      ],
+    ],
+    [
+      'it was an order right after a hit',
+      [shot('a'), damage(9), left('player_declared')],
+    ],
+  ])('is a loss without a killer when %s', (_label, steps) => {
+    const session = battle(...steps);
+    expect(killer(session)).toBeNull();
+    expect(projectKillCredits(session.events)).toHaveLength(1);
+  });
+});
+
 describe('damage counted once', () => {
   it('does not count again what carried into the next location', () => {
     const session = battle(

@@ -61,6 +61,14 @@ export function registerAppEvents({
       });
   });
 
+  // A page may ask to stay, as a running battle does. Electron then leaves the
+  // window open without a word, and by now the server behind it is gone.
+  app.on('web-contents-created', (_event, contents) => {
+    contents.on('will-prevent-unload', (event) => {
+      if (cleanupState !== 'idle') event.preventDefault();
+    });
+  });
+
   // Last line of defence: never leave the embedded server orphaned.
   app.on('will-quit', () => {
     stopEmbeddedServer();

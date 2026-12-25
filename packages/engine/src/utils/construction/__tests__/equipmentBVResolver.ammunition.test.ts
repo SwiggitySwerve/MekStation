@@ -85,11 +85,15 @@ it.each(collisions)(
 it('resolves every ammunition record including IDs shared with weapons', () => {
   const entries = AMMUNITION_CATALOG_FILES.flatMap((file) => file.items ?? []);
   // 30 semi-guided LRM, MML, Thunderbolt and anti-armor SRM records are
-  // hand-written, and so are the five bombs aircraft carry.
+  // hand-written, and so are the eleven loads of bomb points, 21 special
+  // artillery and mortar rounds, 42 LRM and SRM rounds of one launcher size
+  // and 2 Clan light machine gun bins.
   expect(entries).toHaveLength(
     289 +
       30 +
-      5 +
+      11 +
+      21 +
+      44 +
       javaCatalogAdditions.filter((row) => row.kind === 'ammunition').length,
   );
   for (const entry of entries) {

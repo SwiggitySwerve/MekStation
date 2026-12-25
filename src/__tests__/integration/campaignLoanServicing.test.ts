@@ -55,7 +55,7 @@ describe('campaign loan servicing through day advancement', () => {
     resetCampaignStore();
     useCampaignRosterStore.getState().reset();
     useCampaignPersistenceStore.getState().reset();
-    usePilotStore.setState({ pilots: [] });
+    usePilotStore.setState({ pilots: [], vaultLoaded: true });
     _resetDayPipeline();
     _resetBuiltinRegistration();
   });

@@ -10,10 +10,13 @@
  * sealed suit or a ride (ConvInfantry.java:1209-1227).
  */
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
+import type { IUnitGameState } from '@/types/gameplay';
 import type { IAirDoom } from '@/types/unit/CombatUnitFamily';
 
 import { recordField, stringField } from './CompendiumAdapter.fields';
+import { squadLoad } from './CompendiumAdapter.movementInfantry';
 import {
+  isBattleArmorDefinition,
   isInfantryDefinition,
   platoonSurvivesAir,
   platoonTemperatures,
@@ -35,6 +38,22 @@ export function airDoom(fullUnit: IFullUnit): IAirDoom {
         taintDoom: { from: 'toxic', why: NOT_SEALED } as const,
       }),
   };
+}
+
+/**
+ * Clan suits close their own holes, unless an exoskeleton gave that up
+ * (BattleArmor.java:1864-1870). No catalog squad mounts a HarJel system. A
+ * vehicle without sealing lets the air in slowly.
+ */
+export function airSeal(fullUnit: IFullUnit): Pick<IUnitGameState, 'airSeal'> {
+  const unit = fullUnit as Record<string, unknown>;
+  if (isVehicleDefinition(fullUnit))
+    return isAirtight(fullUnit) ? {} : { airSeal: 'none' };
+  return isBattleArmorDefinition(fullUnit) &&
+    squadLoad(unit).clan &&
+    !(unit.isExoskeleton === true && unit.clanExoWithoutHarJel === true)
+    ? { airSeal: 'harjel' }
+    : {};
 }
 
 function platoonDoom(fullUnit: IFullUnit): IAirDoom {

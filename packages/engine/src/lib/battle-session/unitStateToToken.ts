@@ -300,6 +300,7 @@ export interface IUnitTokenInfo {
   /** The design alone when the full label also identifies a pilot. */
   readonly designName?: string;
   readonly side: GameSide;
+  readonly playedBy?: 'computer';
   readonly unitType?: string;
   /** Session unit tonnage, used when the state carries none. */
   readonly tonnage?: number;
@@ -353,6 +354,7 @@ export function unitStateToToken(
     name: unitInfo.name,
     ...(unitInfo.designName ? { designName: unitInfo.designName } : {}),
     side: unitInfo.side,
+    ...(unitInfo.playedBy && { playedBy: unitInfo.playedBy }),
     position: state.position,
     facing: state.facing,
     ...torso,
@@ -420,8 +422,14 @@ export function unitStateToToken(
           cs.state.motionType,
           cs.state.altitude,
         ),
-        // An observed-facing snapshot does not leak where a turret points now.
-        ...(fog.facing === undefined ? vehicleTurretFacings(state) : {}),
+        // An observed-facing snapshot does not leak where a turret points now,
+        // nor who got on or off since.
+        ...(fog.facing === undefined && {
+          ...vehicleTurretFacings(state),
+          ...(state.passengersAboard && {
+            passengersAboard: state.passengersAboard,
+          }),
+        }),
       };
     case 'platoon':
       return {
