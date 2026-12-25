@@ -88,6 +88,31 @@ it('opens for a running battle, whose page goes by the match id', async () => {
   });
 });
 
+describe('once somebody else is the host', () => {
+  const moved = {
+    ...meta,
+    hostPlayerId: 'pid_friend',
+    status: 'active',
+    firstHost: { playerId: 'pid_host' },
+  };
+
+  it('still opens a running battle for whoever hosted first', async () => {
+    mockGetMeta.mockResolvedValue(moved);
+    expect((await call('POST')).status).toBe(200);
+  });
+
+  it.each([
+    ['a lobby', { status: 'lobby' }],
+    ['a campaign', { coopCampaign: { campaignId: 'camp-1' } }],
+    ['a battle somebody else hosted first', { firstHost: { playerId: 'x' } }],
+    ['a battle whose first host nobody noted', { firstHost: undefined }],
+  ])('does not open %s', async (_name, change) => {
+    mockGetMeta.mockResolvedValue({ ...moved, roomCode: 'ABC234', ...change });
+    expect((await call('POST')).status).toBe(403);
+    expect(door.open).not.toHaveBeenCalled();
+  });
+});
+
 it('opens for a co-op campaign with the campaign it is for', async () => {
   mockGetMeta.mockResolvedValue({
     ...meta,

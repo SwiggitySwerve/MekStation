@@ -8,6 +8,7 @@ import { useState } from 'react';
 
 import { Button, Notice } from '@/components/ui';
 import { scanLink } from '@/lib/multiplayer/homeDoorStatus';
+import { isAtHomeDoor } from '@/utils/browserPage';
 
 import { HomeNetworkSelect, homeAddress } from './HomeNetworkSelect';
 import { PictureCode } from './PictureCode';
@@ -15,7 +16,10 @@ import { useHomeDoor } from './useHomeDoor';
 
 export interface IHomeDoorControlProps {
   readonly matchId: string;
-  /** The viewer's own sign-in; only the host's is shown the control. */
+  /**
+   * The viewer's own sign-in. Only the host's is shown the control, and in a
+   * battle also the first host's.
+   */
   readonly auth: {
     readonly wireToken: string;
     readonly token: { readonly playerId: string };
@@ -24,6 +28,7 @@ export interface IHomeDoorControlProps {
   readonly session: {
     readonly lobbyState: {
       readonly hostPlayerId: string;
+      readonly firstHostPlayerId?: string;
       readonly status: string;
     } | null;
   };
@@ -178,8 +183,15 @@ export function HomeDoorControl({
   friendAway,
 }: IHomeDoorControlProps): React.ReactElement | null {
   const lobby = session.lobbyState;
-  if (lobby?.hostPlayerId !== auth.token.playerId) return null;
+  if (!lobby) return null;
   const inBattle = lobby.status !== 'lobby';
+  // In a battle the host role can move to a friend, but not this computer's
+  // home network: it stays with whoever hosted first.
+  const { playerId } = auth.token;
+  const mayOpen =
+    lobby.hostPlayerId === playerId ||
+    (inBattle && lobby.firstHostPlayerId === playerId);
+  if (!mayOpen || isAtHomeDoor()) return null;
   return (
     <HomeDoorPanel
       matchId={matchId}

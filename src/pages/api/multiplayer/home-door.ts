@@ -3,7 +3,8 @@
  *
  * `GET`    - the home network addresses of this computer and the door's state.
  * `POST`   - open the door for one battle or co-op campaign, before or during
- *            the battle: `{address, matchId}` with the host's bearer token.
+ *            the battle: `{address, matchId}` with the host's bearer token, or in
+ *            a running battle the first host's.
  * `DELETE` - close it and drop everyone who came through it.
  *
  * The door itself refuses this route: it is not on its allow list.
@@ -28,7 +29,7 @@ function state(door: IHomeDoor) {
   return { addresses: door.addresses(), status: door.status() };
 }
 
-/** Open the door for the game whose host is asking. */
+/** Open the door for the game whose host, or first host, is asking. */
 async function open(
   door: IHomeDoor,
   req: NextApiRequest,
@@ -59,7 +60,13 @@ async function open(
     res.status(404).json({ error: 'This game is over.' });
     return;
   }
-  if (meta.hostPlayerId !== auth.playerId) {
+  // The host role of a running battle can move to a friend, who is refused
+  // this route; whoever hosted first can still open the door.
+  const hostedFirst =
+    meta.status === 'active' &&
+    !meta.coopCampaign &&
+    meta.firstHost?.playerId === auth.playerId;
+  if (meta.hostPlayerId !== auth.playerId && !hostedFirst) {
     res.status(403).json({ error: 'Only the host can let others join.' });
     return;
   }

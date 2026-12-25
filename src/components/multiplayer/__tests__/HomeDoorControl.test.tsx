@@ -32,7 +32,12 @@ beforeEach(() => {
 });
 
 const control = (
-  props: { host?: string; status?: string; friendAway?: boolean } = {},
+  props: {
+    host?: string;
+    status?: string;
+    friendAway?: boolean;
+    firstHost?: string;
+  } = {},
 ) => (
   <HomeDoorControl
     matchId="match-1"
@@ -42,6 +47,7 @@ const control = (
       lobbyState: {
         hostPlayerId: props.host ?? 'pid_host',
         status: props.status ?? 'lobby',
+        firstHostPlayerId: props.firstHost,
       },
     }}
   />
@@ -51,6 +57,38 @@ it('draws nothing for a player who is not the host', () => {
   const { container } = render(control({ host: 'pid_other' }));
   expect(container).toBeEmptyDOMElement();
   expect(fetchMock).not.toHaveBeenCalled();
+});
+
+describe('in a battle somebody else has become the host of', () => {
+  afterEach(() => {
+    document.cookie = 'mekstation_door=; max-age=0';
+  });
+  const battle = (firstHost?: string, host = 'pid_other') =>
+    control({ host, firstHost, status: 'active', friendAway: true });
+
+  it('stays with whoever hosted first', async () => {
+    render(battle('pid_host'));
+    expect(
+      await screen.findByRole('button', { name: 'Let Friends Back In' }),
+    ).toBeVisible();
+  });
+
+  it('is not shown to anybody else at this computer', () => {
+    for (const firstHost of ['pid_third', undefined]) {
+      const { container } = render(battle(firstHost));
+      expect(container).toBeEmptyDOMElement();
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('is never shown to a friend from the home network, host or not', () => {
+    document.cookie = 'mekstation_door=1';
+    for (const host of ['pid_other', 'pid_host']) {
+      const { container } = render(battle('pid_host', host));
+      expect(container).toBeEmptyDOMElement();
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 });
 
 it('asks which network when there are several, then shows the code', async () => {
