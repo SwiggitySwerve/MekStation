@@ -278,3 +278,42 @@ it.each(['before the receipt', 'with the catch-up claimed'])(
     expect(numbers).toEqual(numbers.map((_, index) => index));
   },
 );
+
+it('gives a tab the new battle whole when its own replay of a rewind failed', async () => {
+  battle = await CrewBattle.open({ teams: true });
+  await battle.untilPhase(GamePhase.Movement);
+  const target = battle.host.highestSeq();
+  await order();
+  await order();
+  const missed = battle.sockets.get(VIEWER)!;
+  const other = await openTab();
+  const resolver = Reflect.get(battle.host, 'viewerResolver');
+  const resolve = resolver.resolve.bind(resolver);
+  let failures = 0;
+  jest
+    .spyOn(resolver, 'resolve')
+    .mockImplementation(async (principal: unknown, matchId: unknown) => {
+      const viewer = await resolve(principal, matchId);
+      if (failures === 0 && JSON.stringify(principal).includes(VIEWER)) {
+        failures += 1;
+        jest
+          .spyOn(battle.store, 'getEvents')
+          .mockRejectedValueOnce(new Error('disk busy'));
+      }
+      return viewer;
+    });
+  const before = missed.frames.length;
+  await battle.rewindTo(target);
+  expect(failures).toBe(1);
+  expect(
+    missed.frames.slice(before).some((f) => f.kind === 'ReplayStart'),
+  ).toBe(false);
+  const third = await openTab();
+  await acknowledge(third);
+  await order();
+  const whole = held(third.frames);
+  expect(headOf(other.frames).streamGeneration).toBe(
+    headOf(third.frames).streamGeneration,
+  );
+  expect(held(missed.frames.slice(before))).toEqual(whole);
+});
