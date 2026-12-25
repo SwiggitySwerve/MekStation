@@ -1025,7 +1025,7 @@ test('one map and one order survive touch, inspection and rotation @game', async
   ).toHaveCount(1);
   await orders(page).tap();
   await page
-    .getByRole('button', { name: 'Pass activation', exact: true })
+    .getByRole('button', { name: 'Pass Activation', exact: true })
     .tap();
   await expect(advance(page)).toBeEnabled();
   await expect(advance(page)).toContainText('Lock Movement');
@@ -1144,7 +1144,7 @@ test('Map floats by its trigger without taking a column or a row from the battle
     // Only a wide window keeps Pass on the board beside Orders.
     const pass = page
       .getByTestId('compact-pass')
-      .getByRole('button', { name: 'Pass activation', exact: true });
+      .getByRole('button', { name: 'Pass Activation', exact: true });
     if (wide) {
       await expect(pass).toBeInViewport({ ratio: 1 });
       await pass.tap({ trial: true });
@@ -2913,7 +2913,7 @@ test('a tablet inspection stays open across the breakpoint without changing the 
   // Pass stays on the board at this width and leaves it on the tablet.
   const pass = page
     .getByTestId('compact-pass')
-    .getByRole('button', { name: 'Pass activation', exact: true });
+    .getByRole('button', { name: 'Pass Activation', exact: true });
   await expect(pass).toBeInViewport({ ratio: 1 });
   await pass.tap({ trial: true });
   expect(await draft(page)).toEqual(staged);

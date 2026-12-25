@@ -689,7 +689,7 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
       .toBe('#fbbf24');
     await waitForNextFrame(page, beforeActivation);
     await page
-      .getByRole('button', { name: 'Pass activation', exact: true })
+      .getByRole('button', { name: 'Pass Activation', exact: true })
       .click();
     await completePhase(page, 'Lock Movement');
     await expect(page.getByTestId('weapon-wheel-grip')).toBeVisible();

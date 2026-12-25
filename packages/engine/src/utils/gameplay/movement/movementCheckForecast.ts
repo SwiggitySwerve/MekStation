@@ -11,9 +11,10 @@ import { buildPsrUnitModifierInputs } from '@/utils/gameplay/pilotingSkillRolls/
 import type { IPlannedMovementTerrainEffect } from './terrainPsrTriggers';
 
 /** The unit facts the session's PSR resolution reads. */
-interface IMovementCheckForecastUnit {
+interface IPsrForecastUnit {
   readonly state: IUnitGameState;
-  readonly unit: IGameUnit | undefined;
+  /** Its roster entry; one that knows only the skill leaves the rest to `state`. */
+  readonly unit: (Partial<IGameUnit> & Pick<IGameUnit, 'piloting'>) | undefined;
   readonly optionalRules: readonly string[] | undefined;
 }
 
@@ -23,7 +24,7 @@ interface IMovementCheckForecastUnit {
  */
 export function projectMovementCheckForecast(
   planned: readonly IPlannedMovementTerrainEffect[],
-  forecastUnit: IMovementCheckForecastUnit,
+  forecastUnit: IPsrForecastUnit,
 ): readonly IMovementCheckForecast[] {
   return planned.flatMap(({ effect, step }) => {
     // No roll, so nothing to forecast.
@@ -63,7 +64,7 @@ export function projectMovementCheckForecast(
  */
 export function forecastPsrTargetNumber(
   psr: IPendingPSR,
-  { state, unit, optionalRules }: IMovementCheckForecastUnit,
+  { state, unit, optionalRules }: IPsrForecastUnit,
 ): number | undefined {
   if (!unit || state.destroyed || !state.pilotConscious) return undefined;
   if (psr.automaticFailure) return undefined;

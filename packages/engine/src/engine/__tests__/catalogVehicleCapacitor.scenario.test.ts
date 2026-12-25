@@ -116,8 +116,11 @@ describe('a fighter with a PPC capacitor', () => {
   it('may charge it', () => {
     const battle = catalogBattle(LUCIFER, 9);
     battle.session.applyAttack('target', 'attacker', []);
+    // Its two ATM launchers may also choose between their ER and HE rounds.
     expect(
-      equipmentOrders(session(battle), 'attacker').map((o) => o.weaponId),
+      equipmentOrders(session(battle), 'attacker')
+        .map((order) => order.weaponId)
+        .filter((id) => !id?.startsWith('feed:lucifer-iii-c-clatm9-')),
     ).toEqual(ppcs(battle.attacker));
   });
 });
