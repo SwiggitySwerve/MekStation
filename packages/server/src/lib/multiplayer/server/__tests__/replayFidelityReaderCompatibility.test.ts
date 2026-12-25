@@ -249,7 +249,7 @@ describe('reader capability over the serialized socket and real host', () => {
           undefined,
           maximum,
           undefined, // The client has no previous stream generation.
-          rulesFingerprint(),
+          rulesFingerprint() ?? '', // A test run has none; the socket says so.
         );
         expect(f.socket.sent.map((message) => message.kind)).toContain(
           'ReplayChunk',
