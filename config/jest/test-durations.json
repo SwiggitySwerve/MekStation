@@ -1656,7 +1656,7 @@
   "packages/server/src/lib/multiplayer/server/__tests__/hostedPilotAbilities.test.ts": 2000,
   "packages/server/src/lib/multiplayer/server/__tests__/getCampaignEventStore.test.ts": 1250,
   "packages/server/src/lib/multiplayer/server/__tests__/getDefaultMatchStore.test.ts": 1790,
-  "packages/server/src/lib/multiplayer/server/__tests__/handleRoomCodeGuestJoin.liveRules.test.ts": 17370,
+  "packages/server/src/lib/multiplayer/server/__tests__/handleRoomCodeGuestJoin.rejoin.test.ts": 3000,
   "packages/server/src/lib/multiplayer/server/__tests__/handleRoomCodeGuestJoin.test.ts": 1640,
   "packages/server/src/lib/multiplayer/server/__tests__/hardenedTransport.test.ts": 1610,
   "packages/server/src/lib/multiplayer/server/__tests__/healCommittedParticipantRemovals.test.ts": 920,
