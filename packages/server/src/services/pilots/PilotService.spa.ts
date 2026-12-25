@@ -65,7 +65,11 @@ export function purchasePilotSPA(
     return addResult;
   }
 
-  return { success: true, id: pilotId };
+  // The new ability takes the place of its opposite (PersonnelOptions.java:552-574
+  // at e7adc2c6). A price or gift of experience for that one stays as it was.
+  return spa.replaces
+    ? repo.removeAbility(pilotId, spa.replaces)
+    : { success: true, id: pilotId };
 }
 
 export function removePilotSPA(

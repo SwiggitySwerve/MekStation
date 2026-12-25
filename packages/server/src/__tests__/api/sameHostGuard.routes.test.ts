@@ -133,6 +133,7 @@ const PINNED_ROUTE_URLS: readonly string[] = [
   '/api/multiplayer/matches/[id]/spectate',
   '/api/pilots',
   '/api/pilots/[id]',
+  '/api/pilots/[id]/buy-edge',
   '/api/pilots/[id]/improve-gunnery',
   '/api/pilots/[id]/improve-piloting',
   '/api/pilots/[id]/learn-trade',

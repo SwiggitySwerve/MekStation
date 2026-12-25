@@ -251,6 +251,26 @@ describe('PilotService.createRandom', () => {
 // =============================================================================
 
 describe('PilotService.purchaseSPA', () => {
+  it('sells Fit to an Unfit pilot, who then is Unfit no more', () => {
+    const { id } = makePilot(50);
+    mockRepo.addAbility(id, 'flaw_unfit');
+    expect(new PilotService().purchaseSPA(id, 'atow_fit').success).toBe(true);
+    const pilot = mockPilots.get(id)!;
+    expect(pilot.abilities.map((one) => one.abilityId)).toEqual(['atow_fit']);
+    expect(pilot.career?.xp).toBe(10);
+  });
+
+  it.each(['flaw_unfit', 'unofficial_hypochondriac'])(
+    'gives %s only to a pilot still being created',
+    (flaw) => {
+      const { id } = makePilot(0);
+      expect(new PilotService().purchaseSPA(id, flaw).success).toBe(false);
+      mockRepo.isInCreation.mockReturnValue(true);
+      expect(new PilotService().purchaseSPA(id, flaw).success).toBe(true);
+      expect(mockPilots.get(id)!.career?.xp).toBeGreaterThan(0);
+    },
+  );
+
   it.each([
     ['iron-man', 'iron_man'],
     ['iron-will', 'iron_man'],
