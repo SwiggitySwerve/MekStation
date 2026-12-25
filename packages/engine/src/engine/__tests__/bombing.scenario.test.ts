@@ -268,13 +268,14 @@ describe('a laser-guided bomb', () => {
     marked: string | undefined,
     given: IBombOrder,
     left?: (session: IGameSession) => IGameEvent,
+    tagger = marked === 'foe' ? 'friend' : 'far',
   ) => {
     const battle = armed(4, undefined, { ...PLACES, friend: { q: 0, r: 2 } });
     let session = declareBombing(battle.getSession(), given);
     const mark =
       marked &&
       designatorMarkerPayload({
-        attackerId: marked === 'foe' ? 'friend' : 'far',
+        attackerId: tagger,
         targetId: marked,
         weapon: { id: 'tag', name: 'TAG' },
         teamId: undefined,
@@ -331,6 +332,11 @@ describe('a laser-guided bomb', () => {
     ],
   ])('gains nothing from a marked unit that %s', (_, left) => {
     expect(needed('foe', guided, left)).toEqual([6]);
+  });
+
+  // BombAttackHandler.java:161-164: only a friend's TAG helps.
+  it('gains nothing from the mark of another side', () => {
+    expect(needed('foe', guided, undefined, 'far')).toEqual([6]);
   });
 
   it('deals its 10 points to its hex', () => {

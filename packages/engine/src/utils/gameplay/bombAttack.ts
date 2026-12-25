@@ -84,7 +84,7 @@ export const bombNeeds = (
     : toHitNumber;
 
 /**
- * Whether TAG marked an enemy in the hex; it has fired by the time bombs fall
+ * Whether a friend's TAG marked an enemy in the hex; it fires before bombs fall
  * (BombAttackHandler.java:158-181).
  */
 const isMarked = (
