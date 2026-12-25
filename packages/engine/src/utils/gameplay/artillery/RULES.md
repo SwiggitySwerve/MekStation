@@ -21,7 +21,12 @@ a hosted battle, the computer and the simulator use these same functions.
   cannot move (`ComputeToHit.java:1851-1952`). Woods and smoke in between count
   only when the shooter sees the hex.
 - A cannon has ordinary ranges and modifiers, without the bonus for an immobile
-  target (`ArtilleryCannonWeaponHandler.java`).
+  target (`ArtilleryCannonWeaponHandler.java`). Without sight of the hex it
+  lobs its shell where a friend sees it, at +1 and with the spotter's
+  penalties, as long-range missiles do. `ComputeToHitIsImpossible.java:1731`
+  waives the spotter, but line 532 still refuses the blocked shot. With sight
+  MegaMek lets the player ask for the lob too, which only costs +1; that is not
+  offered here.
 - A miss lands in one of the six directions, as far as the roll fell short; a
   target number under 2 counts as 2. Oblique Artilleryman takes 2 hexes off. A
   cannon drifts half as far, rounded up (`Scatter.java:52-68`,
@@ -109,6 +114,5 @@ A shell that lands on a minefield clears it on 10 or more, after its damage
 the hex it lands in counts. Homing rounds clear nothing, and neither do our
 bombs: MegaMek's fuel-air bombs do, which do not exist here.
 
-Limits. The catalog has no Copperhead round. Aircraft do not fire artillery, and a cannon needs line
-of sight. Nobody can aim at mines on purpose. Advanced scatter, flak and
+Limits. The catalog has no Copperhead round. Aircraft do not fire artillery. Nobody can aim at mines on purpose. Advanced scatter, flak and
 special rounds other than the standard one do not exist here.

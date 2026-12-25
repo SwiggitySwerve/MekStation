@@ -507,13 +507,18 @@ export function previewHexAttack(
           unitWeapons,
         })
       : [];
-  // Without sight a launcher that can lobs its missiles where a friend sees
-  // the hex; with it, that shot is not allowed.
+  // Without sight a launcher or cannon that can lobs its shot where a friend
+  // sees the hex; with it, that shot is not allowed.
   const lobs = new Map(
-    sight.hasLOS || targetKind === 'artillery'
+    sight.hasLOS
       ? []
       : unitWeapons.flatMap(({ id, name }) => {
-          if (!canWeaponFireIndirectly(id, 'Indirect', name)) return [];
+          if (
+            !canWeaponFireIndirectly(id, 'Indirect', name) ||
+            (artilleryWeapon(id, name) !== undefined) !==
+              (targetKind === 'artillery')
+          )
+            return [];
           const lob = resolveRepresentedIndirectFire({
             attackerId,
             attackingUnitIds: attackingUnitIdsForState(
@@ -550,7 +555,12 @@ export function previewHexAttack(
     attacks.map((weapon) => [
       weapon.weaponId,
       sight.hasLOS || targetKind === 'artillery' || lobs.has(weapon.weaponId)
-        ? weaponBlockedReason(context, weapon, distance, sight.hasLOS)
+        ? weaponBlockedReason(
+            context,
+            weapon,
+            distance,
+            sight.hasLOS || lobs.has(weapon.weaponId),
+          )
         : NO_SIGHT,
     ]),
   );
