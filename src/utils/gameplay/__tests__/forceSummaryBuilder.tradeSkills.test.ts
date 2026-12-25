@@ -38,7 +38,7 @@ it.each([
     jest.mocked(fetchAssignedDesign).mockResolvedValue({
       kind: 'bound',
       unitSource: 'canonical',
-      design: tank as Record<string, unknown>,
+      design: tank,
       digest: 'a'.repeat(64),
     });
     const base = createCampaign('Briefing', 'mercenary');
