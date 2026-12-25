@@ -168,6 +168,12 @@ function movementPreconditionFailure(
   if (isStuckMovementBlocked(input.position, input.movementType)) {
     return invalidMovement('Unit is stuck');
   }
+  if (
+    input.movementType === MovementType.Evade &&
+    input.capability.evadeBarred
+  ) {
+    return invalidMovement(input.capability.evadeBarred);
+  }
   // A turn made while standing up is not a move.
   if (
     input.movementType === MovementType.Run &&

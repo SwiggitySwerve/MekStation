@@ -345,10 +345,14 @@ function conversionModeMovementHeatProfile(
 export const TAXIING_AIRCRAFT_CANNOT_RUN_REASON =
   'An aircraft on the ground taxis: it cannot run';
 
+export const LANDED_AIRCRAFT_CANNOT_EVADE_REASON =
+  'An aircraft on the ground cannot evade';
+
 /**
  * An aircraft on the ground, or a Land-Air 'Mech there in fighter mode, moves
  * at one speed and does not run (MegaMek 48fcb2f64 Aero.java:1656-1665,
- * LandAirMek.java:416-423).
+ * LandAirMek.java:416-423). On the ground only a 'Mech or a vehicle may evade,
+ * and a Land-Air 'Mech stays a 'Mech (MovementDisplay.java:4138).
  */
 function withTaxiLimit(
   unit: IUnitGameState,
@@ -359,9 +363,14 @@ function withTaxiLimit(
     profile?.kind === 'lam'
       ? isLamFighterMode(unit, profile) && !isAirborneAeroState(unit)
       : unit.combatState?.kind === 'aero' && !isInFlight(unit);
-  return taxis && !capability.runBarred
-    ? { ...capability, runBarred: TAXIING_AIRCRAFT_CANNOT_RUN_REASON }
-    : capability;
+  if (!taxis) return capability;
+  return {
+    ...capability,
+    runBarred: capability.runBarred ?? TAXIING_AIRCRAFT_CANNOT_RUN_REASON,
+    ...(profile?.kind === 'lam'
+      ? {}
+      : { evadeBarred: LANDED_AIRCRAFT_CANNOT_EVADE_REASON }),
+  };
 }
 
 function infantryMountHeight(
