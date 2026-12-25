@@ -72,4 +72,13 @@ it('pays the ransom, and says so when the money is missing', () => {
   expect(balance()).toBe(start - 1000);
   expect(screen.queryByRole('alert')).toBeNull();
   expect(screen.getAllByRole('button', { name: /Buy Back/ })).toHaveLength(1);
+
+  const store = useCampaignStore();
+  React.act(() =>
+    store.setState(({ campaign: paid }) => ({
+      campaign: paid && { ...paid, coopSession: { mode: 'guest' } },
+    })),
+  );
+  expect(screen.queryByRole('button')).toBeNull();
+  expect(screen.getByTestId('host-only')).toHaveTextContent('pay a ransom');
 });
