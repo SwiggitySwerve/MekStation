@@ -65,6 +65,7 @@ export function buildTacticalMapHexProjectionLookup({
   combatRangeLookup,
   highlightPathIndexLookup = new Map(),
   legacyAttackRangeLookup = new Set(),
+  bareLookup,
 }: BuildTacticalMapHexProjectionLookupInput): ReadonlyMap<
   string,
   ITacticalMapHexProjection
@@ -75,17 +76,26 @@ export function buildTacticalMapHexProjectionLookup({
 
   for (const hex of hexes) {
     const key = coordToKey(hex);
+    const bare = bareLookup?.get(key);
+    const isBare =
+      !movementRangeLookup.has(key) &&
+      !combatRangeLookup.has(key) &&
+      !combatLosBlockerRefsByKey.has(key) &&
+      !highlightPathIndexLookup.has(key) &&
+      !legacyAttackRangeLookup.has(key);
     projections.set(
       key,
-      buildTacticalMapHexProjection({
-        hex,
-        terrain: terrainLookup.get(key) ?? defaultHexTerrain(hex),
-        movement: movementRangeLookup.get(key),
-        combat: combatRangeLookup.get(key),
-        combatLosBlockerFor: combatLosBlockerRefsByKey.get(key) ?? [],
-        pathIndex: highlightPathIndexLookup.get(key),
-        inLegacyAttackRange: legacyAttackRangeLookup.has(key),
-      }),
+      bare && isBare
+        ? bare
+        : buildTacticalMapHexProjection({
+            hex,
+            terrain: terrainLookup.get(key) ?? defaultHexTerrain(hex),
+            movement: movementRangeLookup.get(key),
+            combat: combatRangeLookup.get(key),
+            combatLosBlockerFor: combatLosBlockerRefsByKey.get(key) ?? [],
+            pathIndex: highlightPathIndexLookup.get(key),
+            inLegacyAttackRange: legacyAttackRangeLookup.has(key),
+          }),
     );
   }
 

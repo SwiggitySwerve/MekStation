@@ -617,6 +617,9 @@ describe('fix-battle-phase-progression Task Group 2', () => {
           expect(orders).toHaveTextContent(/Evading/);
         } else expect(screen.queryByTestId('compact-orders')).toBeNull();
         let pass: HTMLElement;
+        expect(
+          panel.closest('[data-battle-root]')!.hasAttribute('data-pass-beside'),
+        ).toBe(screen.queryByTestId('compact-pass') !== null);
         if (width === WIDE) {
           // A wide board keeps Pass beside the order and explains it from
           // the centred phase pill.
