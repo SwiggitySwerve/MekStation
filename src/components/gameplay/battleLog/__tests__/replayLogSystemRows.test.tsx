@@ -62,18 +62,18 @@ it.each<[GameEventType, unknown, string]>([
   [
     T.EquipmentSwitched,
     { ...unit, weaponId: 'searchlight', on: false },
-    '<power> Atlas Searchlight off',
+    '<searchlight> Atlas Searchlight off',
   ],
   [
     T.EquipmentSwitched,
     { ...unit, weaponId: 'light:o1', on: true, litUnitIds: ['o1'] },
-    '<eye> Atlas Searchlight → Locust',
+    '<searchlight> Atlas Searchlight → Locust',
   ],
   // The lighter is out of sight, and a second unit stood in its beam.
   [
     T.EquipmentSwitched,
     { weaponId: 'light:p1', on: true, litUnitIds: ['p1', 'o1'] },
-    '<eye> Unseen unit Searchlight → Atlas + Locust',
+    '<searchlight> Unseen unit Searchlight → Atlas + Locust',
   ],
   [
     T.EquipmentSwitched,
@@ -101,7 +101,7 @@ it.each<[GameEventType, unknown, string]>([
   [
     T.SearchlightChecked,
     { ...unit, location: 'left_torso', roll: 8, destroyed: true },
-    '<eye> Atlas Searchlight <roll>8 <close>',
+    '<searchlight> Atlas Searchlight <roll>8 <close>',
   ],
   [
     T.MinefieldChanged,
