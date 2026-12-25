@@ -37,9 +37,7 @@ import {
   serializeConfigurationWithRulesLevel,
 } from './unitHandlerShared';
 
-// ============================================================================
 // JumpShip Unit Handler
-// ============================================================================
 
 /**
  * Handler for JumpShip units
@@ -164,9 +162,7 @@ export class JumpShipUnitHandler extends AbstractUnitTypeHandler<IJumpShip> {
   }
 }
 
-// ============================================================================
 // Registration Helper
-// ============================================================================
 
 /**
  * Create JumpShip handler instance

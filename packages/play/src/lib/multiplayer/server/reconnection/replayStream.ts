@@ -3,8 +3,7 @@
  * `ReplayChunk[]` → `ReplayEnd` envelope sequence the server uses to
  * stream missed events to a (re)connecting client.
  *
- * Wave 4 of Phase 4. Wave 1 only ever sent a single chunk; Wave 4
- * paginates so that long matches don't push a single megabyte payload.
+ * Paginated so that long matches don't push a single megabyte payload.
  *
  * Why pure: the host previously inlined this logic in `sendReplay`,
  * which made it hard to test the chunking math without a live socket.
@@ -21,9 +20,7 @@ import {
   nowIso,
 } from '@/types/multiplayer/Protocol';
 
-// =============================================================================
 // Output shape
-// =============================================================================
 
 /**
  * Bundle of envelopes ready for the host to push down the socket. The
@@ -36,9 +33,7 @@ export interface IReplayStreamFrames {
   readonly end: IServerMessage;
 }
 
-// =============================================================================
 // streamReplay
-// =============================================================================
 
 /**
  * Build the envelope triple that streams `events` (already filtered to

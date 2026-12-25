@@ -9,9 +9,7 @@ import {
   PilotExperienceLevel,
 } from '@/types/pilot/PilotInterfaces';
 
-// =============================================================================
 // Skill Constants
-// =============================================================================
 
 /** Minimum skill value (best possible) */
 export const MIN_SKILL_VALUE = 1;
@@ -31,16 +29,12 @@ export const DEFAULT_PILOT_SKILLS: IPilotSkills = {
   piloting: DEFAULT_PILOTING,
 };
 
-// =============================================================================
 // Wound Constants
-// =============================================================================
 
 /** Maximum wounds before death */
 export const MAX_WOUNDS = 6;
 
-// =============================================================================
 // XP Constants
-// =============================================================================
 
 /**
  * XP costs to improve gunnery skill.
@@ -92,9 +86,7 @@ export function getPilotingImprovementCost(
   return PILOTING_IMPROVEMENT_COSTS[currentLevel] ?? null;
 }
 
-// =============================================================================
 // Pilot Templates
-// =============================================================================
 
 /**
  * Predefined pilot templates for quick generation.
@@ -130,9 +122,7 @@ export const PILOT_TEMPLATES: Record<PilotExperienceLevel, IPilotTemplate> = {
   },
 };
 
-// =============================================================================
 // Skill Rating Helpers
-// =============================================================================
 
 /**
  * Get descriptive label for a skill level.
@@ -155,9 +145,7 @@ export function getPilotRating(skills: IPilotSkills): string {
   return `${skills.gunnery}/${skills.piloting}`;
 }
 
-// =============================================================================
 // Validation Helpers
-// =============================================================================
 
 /**
  * Validate a skill value is within bounds.

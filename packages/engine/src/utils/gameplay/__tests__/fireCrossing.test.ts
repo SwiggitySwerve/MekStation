@@ -8,6 +8,12 @@ import { fireCrossingHeat, firesEntered } from '../fireCrossing';
 import { createHexGrid } from '../hexGrid';
 import { terrainStringFromFeatures } from '../terrainEncoding';
 
+const ME = { id: 'me', armor: { head: 9 } };
+const SHEDS_HEAT = {
+  ...ME,
+  armorTypeByLocation: { head: 'Heat-Dissipating' },
+};
+
 const row = (length: number): IHexCoordinate[] =>
   Array.from({ length }, (_, r) => ({ q: 0, r }));
 
@@ -33,14 +39,14 @@ const walked = (path: readonly IHexCoordinate[], movementType: MovementType) =>
 
 it('heats by 2 for each burning hex walked out of, not the last one', () => {
   const walk = [walked(row(4), MovementType.Walk)];
-  expect(fireCrossingHeat(walk, 'me', board([1, 2, 3]))).toBe(4);
+  expect(fireCrossingHeat(walk, ME, board([1, 2, 3]))).toBe(4);
   expect(firesEntered(walk, 'me', board([0, 1, 3]))).toBe(2);
-  expect(fireCrossingHeat(walk, 'other', board([1, 2]))).toBe(0);
+  expect(fireCrossingHeat(walk, { ...ME, id: 'other' }, board([1, 2]))).toBe(0);
 });
 
 it('lets a jump leave only the hex it started in', () => {
   const jump = [walked(row(4), MovementType.Jump)];
-  expect(fireCrossingHeat(jump, 'me', board([0, 1, 2]))).toBe(2);
+  expect(fireCrossingHeat(jump, ME, board([0, 1, 2]))).toBe(2);
   expect(firesEntered(jump, 'me', board([0, 1, 2, 3]))).toBe(0);
 });
 
@@ -52,7 +58,7 @@ it('does not heat an aircraft that flies over', () => {
       flight: { velocity: 3, altitude: 2 },
     }),
   ];
-  expect(fireCrossingHeat(flown, 'me', board([0, 1, 2]))).toBe(0);
+  expect(fireCrossingHeat(flown, ME, board([0, 1, 2]))).toBe(0);
   expect(firesEntered(flown, 'me', board([0, 1, 2, 3]))).toBe(0);
 });
 
@@ -61,15 +67,20 @@ it('counts only the hexes of a move that ended early', () => {
     walked(row(4), MovementType.Run),
     event(GameEventType.MovementInterrupted, { path: row(2) }),
   ];
-  expect(fireCrossingHeat(fell, 'me', board([0, 1, 2]))).toBe(2);
+  expect(fireCrossingHeat(fell, ME, board([0, 1, 2]))).toBe(2);
 });
 
 it('does not heat for a fire lit after the move', () => {
   const walk = [walked(row(3), MovementType.Walk)];
-  expect(fireCrossingHeat(walk, 'me', board([1], true))).toBe(0);
+  expect(fireCrossingHeat(walk, ME, board([1], true))).toBe(0);
 });
 
 it('counts towards the limit of outside heat', () => {
   expect(externalHeatTaken({ pendingExternalHeat: 9 }, 5, 4)).toBe(10);
   expect(externalHeatTaken({}, 0, 4)).toBe(4);
+});
+
+it("halves each hex's heat for armor that sheds heat", () => {
+  const walk = [walked(row(4), MovementType.Walk)];
+  expect(fireCrossingHeat(walk, SHEDS_HEAT, board([1, 2]))).toBe(2);
 });

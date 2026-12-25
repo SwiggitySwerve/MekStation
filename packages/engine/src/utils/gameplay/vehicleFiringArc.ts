@@ -23,9 +23,7 @@ import {
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
 
-// =============================================================================
 // Turret Arc
-// =============================================================================
 
 /**
  * The arcs a turret weapon reaches.
@@ -59,9 +57,7 @@ export function getTurretArcs(
   }
 }
 
-// =============================================================================
 // Location-Based Firing Arc
-// =============================================================================
 
 /**
  * Compute which firing arc a weapon mounted at `mountLocation` covers
@@ -128,9 +124,7 @@ export function getVehicleWeaponArcs(params: {
   }
 }
 
-// =============================================================================
 // Convenience
-// =============================================================================
 
 /**
  * True if the vehicle's primary turret cannot turn: locked, or jammed until

@@ -42,9 +42,7 @@ import { partitionVehicleBVMounts } from './vehicleBVMounts';
 import { hasVehicleStealth } from './vehicleBVMovement';
 import { projectNativeVehiclePatchwork } from './vehiclePatchworkProjection';
 
-// -----------------------------------------------------------------------------
 // Turret mapping
-// -----------------------------------------------------------------------------
 
 /**
  * Map the enum-based `TurretType` to the BV-side `VehicleBVTurret` kind.
@@ -75,9 +73,7 @@ function toTurretConfig(
   return { kind };
 }
 
-// -----------------------------------------------------------------------------
 // Armor & structure totals
-// -----------------------------------------------------------------------------
 
 /**
  * Sum every numeric field in the armor allocation record to produce total
@@ -116,9 +112,7 @@ function projectArmorAllocation(
   );
 }
 
-// -----------------------------------------------------------------------------
 // Shared vehicle BV input fact validators (single owner for contract & domain)
-// -----------------------------------------------------------------------------
 
 const VALID_GROUND_MOTION_TYPES = new Set<string>(
   Object.values(GroundMotionType),
@@ -222,9 +216,7 @@ export function validateVehicleSupportBarRating(
   }
 }
 
-// -----------------------------------------------------------------------------
 // Store-state subset for BV computation
-// -----------------------------------------------------------------------------
 
 /**
  * Minimal subset of `VehicleState` needed to compute BV. Keeping this narrow
@@ -328,9 +320,7 @@ export function computeVehicleBVFromState(
   return calculateVehicleBVFromUnit(vehicleBVUnitFromState(state), state);
 }
 
-// -----------------------------------------------------------------------------
 // IVehicleUnit → VehicleBVInput
-// -----------------------------------------------------------------------------
 
 /**
  * Per-unit BV options (skill overrides). Mirrors the option bag accepted by

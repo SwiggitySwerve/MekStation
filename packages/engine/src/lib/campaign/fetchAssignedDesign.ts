@@ -1,6 +1,5 @@
 /**
- * Browser reader for one roster unit's assigned design copy
- * (preserve-design-and-campaign-unit-identity task 1.2.2).
+ * Browser reader for one roster unit's assigned design copy.
  *
  * Browser-safe: no SQLite, no server services. It asks
  * `GET /api/campaigns/:id/assigned-design`, which checks the identity

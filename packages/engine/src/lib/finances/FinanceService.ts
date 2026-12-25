@@ -21,19 +21,13 @@ import { Money } from '@/types/campaign/Money';
 import { unitQuietDay } from './maintenanceCost';
 import { TRANSACTION_TYPE_SIGN } from './transactionSign';
 
-// =============================================================================
-// Constants
-// =============================================================================
-
 /** Default daily salary per person in C-bills */
 export const DEFAULT_DAILY_SALARY = 50;
 
 /** Daily maintenance per unit in C-bills where every unit costs the same */
 export const DEFAULT_DAILY_MAINTENANCE = 100;
 
-// =============================================================================
 // maintenanceToday
-// =============================================================================
 
 /** How far a day without a combat contract moves the check cycle. */
 const QUIET_PACE = 0.25;
@@ -116,9 +110,7 @@ export function maintenanceToday(
   return { runs, pace, charged, costOf };
 }
 
-// =============================================================================
 // recordTransaction
-// =============================================================================
 
 /**
  * Records a transaction in the campaign finances.

@@ -9,7 +9,7 @@ const digest = (column: string): string =>
   `length(${column}) = 64 AND ${column} NOT GLOB '*[^0-9a-f]*'`;
 
 /**
- * Replay checkpoint storage (replay-safety PR 15A, per design D6).
+ * Replay checkpoint storage.
  *
  * ADDITIVE ONLY: one new table binding exactly the PR-14
  * IReplayCheckpointMetadata identity set plus the cached state bytes.
@@ -26,7 +26,7 @@ const digest = (column: string): string =>
  *
  * The digest columns enforce sha256 hex shape at the row level; whether
  * state_json actually hashes to state_digest is repository-level
- * integrity (PR 15B) - SQLite CHECKs cannot hash.
+ * integrity - SQLite CHECKs cannot hash.
  *
  * The UNIQUE identity tuple doubles as the selection index (SQLite
  * scans it in either direction), so no extra index is needed for

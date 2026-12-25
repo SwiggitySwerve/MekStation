@@ -73,10 +73,6 @@ import {
   validateVehicleReportedWeight,
 } from './vehicleUnitHandlerWeight';
 
-// ============================================================================
-// Constants
-// ============================================================================
-
 /**
  * Motion type string to enum mapping
  */
@@ -112,9 +108,7 @@ const VEHICLE_LOCATION_MAP: Record<
   body: VehicleLocation.BODY,
 };
 
-// ============================================================================
 // Vehicle Unit Handler
-// ============================================================================
 
 /**
  * Handler for combat vehicle units
@@ -440,9 +434,7 @@ export class VehicleUnitHandler extends AbstractUnitTypeHandler<IVehicle> {
   }
 }
 
-// ============================================================================
 // Registration Helper
-// ============================================================================
 
 /**
  * Create and optionally register the vehicle handler

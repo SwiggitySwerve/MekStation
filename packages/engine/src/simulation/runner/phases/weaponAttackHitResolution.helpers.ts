@@ -91,13 +91,12 @@ export function emitCoveredLegMiss(options: {
 }
 
 /**
- * Per `add-combat-fidelity-suite` Phase 4 (`combat-resolution` delta —
- * Ammo Consumption and Explosion Events): when a non-energy weapon fires,
- * decrement its ammo bin and emit `AmmoConsumed`. Energy weapons (laser /
- * PPC / flamer with no bin) are skipped via `firesWithoutAmmo`; source-backed plasma
+ * Ammo Consumption and Explosion Events: when a non-energy weapon fires,
+ * decrement its ammo bin and emit `AmmoConsumed`. Energy weapons (laser / PPC /
+ * flamer with no bin) are skipped via `firesWithoutAmmo`; source-backed plasma
  * AmmoWeapon families remain ammo-fed despite their energy flag. When the unit
- * has no `ammoState` populated (synthetic test fixtures, legacy session)
- * the consumption is silently skipped — pre-P4 behaviour preserved.
+ * has no `ammoState` populated (synthetic test fixtures, legacy session) the
+ * consumption is silently skipped.
  *
  * Extracted from `resolveWeaponHit` so the ammo-consumption branch reads
  * as one cohesive step. Returns the (possibly updated) game state; the

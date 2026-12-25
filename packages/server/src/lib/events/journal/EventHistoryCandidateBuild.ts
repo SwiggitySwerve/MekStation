@@ -1,6 +1,5 @@
 /**
- * Authorized correction candidate creation (add-authoritative-history-branches
- * task 2.1, candidate half; design D2).
+ * Authorized correction candidate creation.
  *
  * PR 1 shipped branch creation as a CAPABILITY: `createBranch` refuses
  * unless the store was constructed with an `IBranchCreationSeam` that
@@ -74,8 +73,7 @@ export interface ICandidateBuildRequest
   extends IEventHistoryStreamRef, IHeldCorrectionLease {
   readonly createdAt: string;
   /**
-   * Where to CUT, when that is not where the correction is FENCED
-   * (umbrella 16.2, finding #87).
+   * Where to CUT, when that is not where the correction is FENCED.
    *
    * These were one number, and conflating them made a rewind impossible
    * to express. The lease's expected revision must equal the live head -
@@ -208,8 +206,7 @@ export function blockBuildingBranch(
 }
 
 /**
- * The revision the candidate is cut at, validated against the lease
- * (umbrella 16.2, finding #87).
+ * The revision the candidate is cut at, validated against the lease.
  *
  * A requested base is never trusted, because the lease is what the caller
  * proved and the base is what the caller asked for. Three refusals, each
@@ -249,8 +246,7 @@ function resolveCandidateBaseRevision(
 }
 
 /**
- * Anchor the candidate's journal head at the base it was cut from
- * (umbrella 16.2, Wave D2 finding #80).
+ * Anchor the candidate's journal head at the base it was cut from.
  *
  * `createBranch` writes `event_history_branches` and nothing else, so
  * before this a candidate had NO `event_journal_stream_heads` row - and

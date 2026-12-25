@@ -30,9 +30,7 @@ export type CustomUnitDefinitionReader = (
   id: string,
 ) => unknown | Promise<unknown>;
 
-// =============================================================================
 // Engine Configuration
-// =============================================================================
 
 /**
  * Configuration for the GameEngine.
@@ -67,9 +65,7 @@ export interface IGameEngineConfig {
   readonly environmentalConditions?: IGameConfig['environmentalConditions'];
 }
 
-// =============================================================================
 // Adapted Unit
-// =============================================================================
 
 /**
  * Extended unit game state with engine-specific data.
@@ -123,9 +119,7 @@ export interface IAdaptedUnit extends IUnitGameState {
   readonly infantryTraits?: IMovementCapability['infantryTraits'];
 }
 
-// =============================================================================
 // Interactive Session
-// =============================================================================
 
 /**
  * Available actions for a unit in the current phase.
@@ -138,9 +132,7 @@ export interface IAvailableActions {
   }[];
 }
 
-// =============================================================================
 // Weapon Data (for adapter)
-// =============================================================================
 
 /**
  * The IWeapon fields a weapon has when first built from catalog data.
@@ -160,9 +152,7 @@ export type IWeaponData = Pick<
   | 'destroyed'
 >;
 
-// =============================================================================
 // Adapter Options
-// =============================================================================
 
 /**
  * Options for adapting a unit from compendium data.

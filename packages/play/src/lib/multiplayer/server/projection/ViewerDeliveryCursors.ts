@@ -1,5 +1,5 @@
 /**
- * Per-viewer delivery sequence (umbrella task 11.1, first slice).
+ * Per-viewer delivery sequence.
  *
  * `multiplayer-sync` requires the server to "assign a gapless delivery
  * sequence independently for each viewer projection stream". Today the

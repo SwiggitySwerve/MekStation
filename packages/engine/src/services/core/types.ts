@@ -4,9 +4,7 @@
  * Shared types used across all service domains.
  */
 
-// ============================================================================
 // VALIDATION TYPES
-// ============================================================================
 
 /**
  * Validation severity levels
@@ -57,9 +55,7 @@ export function invalidResult(errors: IValidationError[]): IValidationResult {
   };
 }
 
-// ============================================================================
 // UNIT TYPES
-// ============================================================================
 
 // Re-export unit index and query types from canonical location
 export type {
@@ -67,9 +63,7 @@ export type {
   IUnitQueryCriteria,
 } from '@/types/unit/UnitIndex';
 
-// ============================================================================
 // EQUIPMENT TYPES
-// ============================================================================
 
 // Re-export equipment query and calculation types from canonical location
 export type {
@@ -78,9 +72,7 @@ export type {
   ICalculatedEquipmentProperties,
 } from '@/types/equipment/EquipmentQuery';
 
-// ============================================================================
 // IMPORT/EXPORT TYPES
-// ============================================================================
 
 /**
  * Import result for a single file
@@ -92,6 +84,4 @@ export interface IImportResult {
   readonly errors?: readonly string[];
 }
 
-// ============================================================================
 // PAGINATION TYPES
-// ============================================================================

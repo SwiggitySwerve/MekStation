@@ -180,12 +180,11 @@ export async function hydrateRecoverableSessionFromMatchLog(
 }
 
 /**
- * Cold recovery through the registered replay pipeline (replay-safety
- * PR 19A): the stored match-log events are gated as `match-log-idb`
- * object-backed history - legacy attribution, composed baseline
- * schemas, provenance, census projector - BEFORE any game-state
- * hydration. A blocked gate throws the typed corrupt error carrying
- * the gate evidence and hydrates NOTHING (no partial baseline); the
+ * Cold recovery through the registered replay pipeline: the stored match-log
+ * events are gated as `match-log-idb` object-backed history - legacy
+ * attribution, composed baseline schemas, provenance, census projector - BEFORE
+ * any game-state hydration. A blocked gate throws the typed corrupt error
+ * carrying the gate evidence and hydrates NOTHING (no partial baseline); the
  * snapshot derivation downstream (`createRecoveredGridFromSession`,
  * `fromSessionAsync`) therefore only ever consumes gated history. The
  * returned report carries the surface identity septet that must match

@@ -194,7 +194,7 @@ type InteractiveSessionConstructorArgs = [
   d6Roller?: D6Roller,
   optionalRules?: readonly string[],
   victoryConditions?: readonly string[],
-  // Per `add-sp-combat-determinism` design D3: the resolved seed the
+  // The resolved seed the
   // caller's `d6Roller` (and, for engine callers, `random`) was
   // derived from. Hosted private dice always use the injected callback.
   seed?: number,
@@ -244,10 +244,10 @@ export class InteractiveSession
   private readonly weaponsByUnit: Map<string, readonly IWeapon[]>;
   private readonly movementByUnit: Map<string, IMovementCapability>;
   private readonly gunneryByUnit: Map<string, number>;
-  // Per `wire-bot-ai-helpers-and-capstone`: piloting + tonnage are
+  // Piloting + tonnage are
   // required by `declarePhysicalAttack` / `resolveAllPhysicalAttacks`.
-  // Sourced from `IGameUnit` (piloting) and the adapter (tonnage stays
-  // as the Phase 1 default until catalog data flows through).
+  // Sourced from `IGameUnit` (piloting) and the adapter (tonnage falls
+  // back to 65t when the catalog value is unusable).
   private readonly pilotingByUnit: Map<string, number>;
   private readonly tonnageByUnit: Map<string, number>;
   private readonly random: SeededRandom;
@@ -255,7 +255,7 @@ export class InteractiveSession
   private readonly botPlayer: BotPlayer;
   private runtimeContext: IInteractiveSessionRuntimeContext;
   /**
-   * Per `add-authoritative-roll-arbitration` (Wave 3a): on the server
+   * On the server
    * path, callers (`ServerMatchHost`) inject a roller backed by
    * `crypto.randomBytes` (or by a debug `SeededRandom` when the
    * `?seed=N` query param is set) so the server is the SOLE source of
@@ -491,7 +491,7 @@ export class InteractiveSession
   }
 
   /**
-   * Per `harden-multiplayer-transport` (M2), design D3 — adopt a
+   * Adopt a
    * pre-built `IGameSession` (rebuilt by replaying a persisted event
    * log) into a live `InteractiveSession`.
    *
@@ -720,7 +720,7 @@ export class InteractiveSession
   };
 
   /**
-   * Per `add-movement-phase-ui` § 2: surface the cached
+   * Surface the cached
    * `IMovementCapability` (walk/run/jump MP) for a unit so the
    * Movement-phase UI can derive reachable hexes without
    * re-adapting the unit catalog. Returns `null` when the id is
@@ -756,7 +756,7 @@ export class InteractiveSession
     this.tonnageByUnit.get(unitId);
 
   /**
-   * Per `add-movement-phase-ui` § 2: expose the cached `IHexGrid`
+   * Expose the cached `IHexGrid`
    * the engine builds at session start. The UI's
    * `deriveReachableHexes` + A* path-preview helpers both need the
    * same grid the pathfinder uses so movement costs stay in lockstep
@@ -771,8 +771,7 @@ export class InteractiveSession
   };
 
   /**
-   * Per `add-indirect-fire-and-spotter-network` §1 (Engine Integration Contract):
-   * single integration point between the engine and the indirect-fire helper.
+   * Single integration point between the engine and the indirect-fire helper.
    *
    * Enumerates `ISpotterCandidate[]` from the current `gameState`, calls the
    * existing `resolveIndirectFire` helper, and returns an `IIndirectFireResolution`
@@ -1060,7 +1059,7 @@ export class InteractiveSession
   };
 
   /**
-   * Per `add-combat-morale-and-withdrawal` (D4): the player-facing
+   * The player-facing
    * withdrawal action. Declares withdrawal for an owned unit toward the
    * chosen map `edge`. Emits a `WithdrawalDeclared` event
    * (`declaredBy: 'player'`) — the unit is then routed through the same
@@ -1102,12 +1101,11 @@ export class InteractiveSession
   };
 
   /**
-   * Per `wire-vibroclaw-attack-dispatch` (battle-armor-combat "Vibroclaw
-   * Attack"): declare and resolve a BA vibro-claw melee attack. Legality
-   * (squad attacker with claws, adjacency, supported target type) is
-   * checked in the dispatch; success appends the `VibroClawAttackResolved`
-   * record event plus per-cluster `DamageApplied` events; rejections
-   * return the typed reason for the UI.
+   * Battle-armor-combat "Vibroclaw Attack": declare and resolve a BA vibro-claw
+   * melee attack. Legality (squad attacker with claws, adjacency, supported
+   * target type) is checked in the dispatch; success appends the
+   * `VibroClawAttackResolved` record event plus per-cluster `DamageApplied`
+   * events; rejections return the typed reason for the UI.
    */
   declareVibroClawAttack = (
     squadId: string,
@@ -1164,24 +1162,20 @@ export class InteractiveSession
   };
 
   /**
-   * Per `add-victory-and-post-battle-summary` task 1.3 + B3 from the
-   * Phase 1 review: end the match by surrender from `side`. Appends a
-   * `GameEnded` event with `reason: 'concede'` and the OPPOSITE side
-   * as winner.
+   * End the match by surrender from `side`. Appends a `GameEnded` event with
+   * `reason: 'concede'` and the OPPOSITE side as winner.
    *
-   * Per `add-victory-and-post-battle-summary` design D2 + spec scenario
-   * "Concede rejected after completion": when the session is not in
-   * `GameStatus.Active` (e.g., already `Completed` because the AI just
-   * destroyed the player force, or the session is still in `Setup`),
-   * the call SHALL throw `Error('Game is not active')` rather than
-   * silently no-op. Surfacing the contract violation is what lets
-   * tests + UI guards catch a wrongly-routed concede press.
+   * Spec scenario "Concede rejected after completion": when the session is not
+   * in `GameStatus.Active` (e.g., already `Completed` because the AI just
+   * destroyed the player force, or the session is still in `Setup`), the call
+   * SHALL throw `Error('Game is not active')` rather than silently no-op.
+   * Surfacing the contract violation is what lets tests + UI guards catch a
+   * wrongly-routed concede press.
    *
-   * Wave 5 (`wire-encounter-to-campaign-round-trip`): every entry point
-   * that may transition the session into `Completed` (concede here,
-   * advancePhase / runAITurn / applyAttack indirectly via the auto-end
-   * check) routes through `tryFinalizeAndPublish` so the
-   * `CombatOutcomeReady` bus event fires exactly once per session.
+   * Every entry point that may transition the session into `Completed` (concede
+   * here, advancePhase / runAITurn / applyAttack indirectly via the auto-end
+   * check) routes through `tryFinalizeAndPublish` so the `CombatOutcomeReady`
+   * bus event fires exactly once per session.
    */
   concede = (side: GameSide): void => {
     concedeInteractiveSession(this.runtimeContext, side);
@@ -1196,7 +1190,7 @@ export class InteractiveSession
   };
 
   /**
-   * Wave 4 reconnect timeout: an expired grace window is neither side's
+   * Reconnect timeout: an expired grace window is neither side's
    * victory, but it must still append a terminal `GameEnded` event so
    * persisted logs and reconnect replay converge on a completed match.
    */
@@ -1234,15 +1228,14 @@ export class InteractiveSession
   };
 
   /**
-   * Per `add-combat-outcome-model` task 3.1: derive the campaign-facing
+   * Derive the campaign-facing
    * `ICombatOutcome` for the just-finished match. Only valid once the
    * session has reached `GameStatus.Completed`; throws
    * `CombatNotCompleteError` otherwise so callers cannot accidentally
    * persist outcomes mid-match.
    *
-   * `options.contractId` / `options.scenarioId` are the Wave 5 wiring
-   * hooks: the engine never knows them, but the campaign orchestrator
-   * passes them through here so the persisted outcome is self-describing.
+   * `options.contractId` / `options.scenarioId` override the session's
+   * own linkage, so the persisted outcome is self-describing.
    */
   getOutcome = (options: IDeriveCombatOutcomeOptions = {}): ICombatOutcome => {
     return getInteractiveSessionOutcome(this.runtimeContext, options);

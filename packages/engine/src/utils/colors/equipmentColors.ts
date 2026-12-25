@@ -46,9 +46,7 @@ export const HEATSINK_COLORS: CategoryColorDefinition = {
   accentBorder: 'border-l-cyan-400',
 };
 
-// =============================================================================
 // Public API - Get colors for equipment
-// =============================================================================
 
 /**
  * Get full color definition for an equipment category
