@@ -30,7 +30,10 @@ import type { PartQuality } from '@/types/campaign/quality/PartQuality';
 
 import { selectUnitFromRAT } from '@/constants/scenario/rats';
 import { ownUnitTable } from '@/lib/campaign/factionUnitTables';
-import { createKeyedRandom } from '@/lib/campaign/utils/campaignRng';
+import {
+  createKeyedRandom,
+  type RandomFn,
+} from '@/lib/campaign/utils/campaignRng';
 import { unitPriceTech } from '@/lib/finances/equipmentPrice';
 import { recordTransaction } from '@/lib/finances/FinanceService';
 import { groupMayBuy, statedMultiplier } from '@/lib/finances/priceSettings';
@@ -66,13 +69,6 @@ import {
 } from './unitMarketDesigns';
 import { unitMarketRolls } from './unitMarketSellers';
 import { offerQuality } from './unitQuality';
-
-// =============================================================================
-// Types
-// =============================================================================
-
-/** Random number generator function type. Returns a number in [0, 1). */
-export type RandomFn = () => number;
 
 // =============================================================================
 // Constants

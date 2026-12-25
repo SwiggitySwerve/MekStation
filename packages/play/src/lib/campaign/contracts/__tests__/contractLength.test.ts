@@ -9,10 +9,11 @@
 
 import { AtBContractType } from '@/types/campaign/contracts/contractTypes';
 
+import type { RandomFn } from '../../utils/campaignRng';
+
 import {
   calculateContractLength,
   contractLengthToDays,
-  type RandomFn,
 } from '../contractLength';
 
 /**
