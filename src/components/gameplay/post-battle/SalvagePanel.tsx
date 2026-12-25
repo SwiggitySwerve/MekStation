@@ -159,7 +159,9 @@ export function SalvagePanel({
           data-testid="salvage-totals"
         >
           <div className="bg-surface-raised/30 rounded-md p-3">
-            <div className="text-text-theme-secondary text-xs">{COMPANY}</div>
+            <div className="text-text-theme-secondary text-xs">
+              Your Company
+            </div>
             <div
               className="mt-1 whitespace-nowrap text-emerald-400 tabular-nums"
               data-testid="salvage-total-mercenary"
@@ -168,7 +170,7 @@ export function SalvagePanel({
             </div>
           </div>
           <div className="bg-surface-raised/30 rounded-md p-3">
-            <div className="text-text-theme-secondary text-xs">{EMPLOYER}</div>
+            <div className="text-text-theme-secondary text-xs">Employer</div>
             <div
               className="mt-1 whitespace-nowrap text-cyan-400 tabular-nums"
               data-testid="salvage-total-employer"

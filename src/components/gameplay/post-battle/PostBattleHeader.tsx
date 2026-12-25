@@ -96,9 +96,9 @@ export function PostBattleHeader({
         <KindSign
           kind={battleEndKind(reasonText, outcome.endReason, outcomeKey)}
           word=""
-        />{' '}
-        {reasonText} &middot; <KindSign kind="turns" word="Turn" />{' '}
-        {outcome.report.turnCount}
+        />
+        <span className="ml-1.5">{reasonText}</span> &middot;{' '}
+        <KindSign kind="turns" word="Turn" /> {outcome.report.turnCount}
         {winnerName && (
           <>
             {' '}

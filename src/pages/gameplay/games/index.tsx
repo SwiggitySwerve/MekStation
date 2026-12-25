@@ -87,8 +87,8 @@ function GameCard({
               game.result ?? 'draw',
             )}
             word=""
-          />{' '}
-          {game.reasonLabel}
+          />
+          <span className="ml-1.5">{game.reasonLabel}</span>
         </span>
       </p>
       <div

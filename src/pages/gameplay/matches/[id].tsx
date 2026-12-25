@@ -102,8 +102,8 @@ function MatchReportHeader({
         <KindSign
           kind={battleEndKind(reasonText, report.reason, outcome.result)}
           word=""
-        />{' '}
-        {reasonText}
+        />
+        <span className="ml-1.5">{reasonText}</span>
         {winnerName && (
           <>
             {' '}

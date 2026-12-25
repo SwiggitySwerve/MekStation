@@ -145,11 +145,7 @@ export function RepairPreviewPanel({
           >
             <div>
               <div className="text-text-theme-secondary text-xs">
-                <LogSign
-                  icon="repair"
-                  word="Repair Tickets"
-                  title="Repair Tickets"
-                />
+                Repair Tickets
               </div>
               <div
                 className="text-text-theme-primary font-mono text-lg"
@@ -160,7 +156,7 @@ export function RepairPreviewPanel({
             </div>
             <div className="text-right">
               <div className="text-text-theme-secondary text-xs">
-                <LogSign icon="clock" word="Tech-Hours" title="Tech-Hours" />
+                Tech-Hours
               </div>
               <div
                 className="font-mono text-lg text-cyan-400"

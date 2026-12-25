@@ -52,9 +52,10 @@ export function CampaignLogWords({
           );
         if (kind === rowKind)
           return (
-            <span key={index} className="sr-only">
-              {text}
-            </span>
+            <React.Fragment key={index}>
+              <span className="sr-only">{text}</span>
+              {index > 0 && text.endsWith(' ') && ' '}
+            </React.Fragment>
           );
         return (
           <React.Fragment key={index}>
@@ -100,6 +101,7 @@ export function CampaignLogRow({
               <LogSign
                 icon={outcome === 'done' ? 'check' : 'close'}
                 word=""
+                title={outcome === 'done' ? 'Done' : 'Failed'}
                 className={
                   outcome === 'done' ? 'text-emerald-400' : 'text-red-400'
                 }

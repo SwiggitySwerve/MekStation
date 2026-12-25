@@ -5,8 +5,6 @@
  */
 import { useId, useMemo } from 'react';
 
-import { type AppIconName } from '@/components/ui/AppIcon';
-import { LogSign } from '@/components/ui/Log';
 import { KindSign } from '@/components/ui/LogKind';
 import {
   GameEventType,
@@ -78,8 +76,8 @@ function LossText({
   );
 }
 
-/** One number of a unit's losses: its icon, what it counts, and the colour. */
-type Figure = readonly [AppIconName, string, number | undefined, string];
+/** One number of a unit's losses: what it counts, and the colour. */
+type Figure = readonly [string, number | undefined, string];
 
 /**
  * Troopers each platoon and squad lost, by unit id: the strength a
@@ -162,34 +160,19 @@ export function BattleLosses({
           const troopers = view.troopers.get(unitId);
           const figures: readonly Figure[] = [
             [
-              'impact',
               'Damage Taken',
               view.performances.get(unitId)?.damageReceived ?? 0,
               'text-red-400',
             ],
             ...(troopers === undefined
               ? ([
-                  ['shield', 'Armor Lost', loss?.armorLost, 'text-cyan-400'],
-                  [
-                    'structure',
-                    'Structure Lost',
-                    loss?.structureLost,
-                    'text-amber-400',
-                  ],
+                  ['Armor Lost', loss?.armorLost, 'text-cyan-400'],
+                  ['Structure Lost', loss?.structureLost, 'text-amber-400'],
                 ] as const)
-              : ([
-                  ['pilot', 'Troopers Lost', troopers, 'text-red-400'],
-                ] as const)),
-            [
-              'overkill',
-              'Excess Damage',
-              loss?.excessDamage,
-              'text-violet-300',
-            ],
+              : ([['Troopers Lost', troopers, 'text-red-400']] as const)),
+            ['Excess Damage', loss?.excessDamage, 'text-violet-300'],
             ...(heat
-              ? ([
-                  ['flame', 'Heat From Hits', heat, 'text-orange-400'],
-                ] as const)
+              ? ([['Heat From Hits', heat, 'text-orange-400']] as const)
               : []),
           ];
           return (
@@ -203,10 +186,10 @@ export function BattleLosses({
                 </p>
               )}
               <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4">
-                {figures.map(([icon, label, value, tone]) => (
+                {figures.map(([label, value, tone]) => (
                   <div key={label}>
                     <dt className="text-text-theme-secondary text-xs">
-                      <LogSign icon={icon} word={label} title={label} />
+                      {label}
                     </dt>
                     <dd
                       className={

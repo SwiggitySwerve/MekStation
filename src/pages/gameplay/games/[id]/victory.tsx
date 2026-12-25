@@ -144,8 +144,8 @@ export function VictoryScreen({
               <KindSign
                 kind={battleEndKind(reasonText, report.reason, outcome)}
                 word=""
-              />{' '}
-              {reasonText}
+              />
+              <span className="ml-1.5">{reasonText}</span>
               {winnerName && (
                 <>
                   {' '}
