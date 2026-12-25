@@ -18,6 +18,8 @@ export interface IPreviewedCommand {
   readonly correction?: GmCombatInterventionCorrection;
 }
 
+export const NOT_IN_PLAY = 'Only a battle in play can be corrected.';
+
 /** The commands that write a battle event, and what each lacks without one. */
 const NOTHING_TO_SET: Partial<Record<GmTacticalCommandId, string>> = {
   'gm.set-heat-ammo': 'Select a unit first.',
@@ -113,8 +115,7 @@ export function correctionEventRefusal(
   if (!nothingToSet) return undefined;
   if (networked)
     return 'Corrections work only in a battle played on this device.';
-  if (!interactiveSession)
-    return 'Cannot correct a battle without a live engine session.';
+  if (!interactiveSession) return NOT_IN_PLAY;
   const payload = correction && toGmCorrectionPayload(correction);
   return payload
     ? interactiveSession.getGmCorrectionRefusal(payload)

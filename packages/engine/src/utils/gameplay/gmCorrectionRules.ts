@@ -90,7 +90,7 @@ function objectiveRefusal(
   const marker = Object.values(state.objectives ?? {}).find(
     (held) => held.id === objectiveId,
   );
-  if (!marker) return `There is no objective "${objectiveId}" in this battle.`;
+  if (!marker) return 'This battle has no such objective.';
   const most = Math.max(0, marker.holdTurnsRequired - 1);
   if (
     !Number.isSafeInteger(holdProgress) ||
@@ -164,7 +164,7 @@ function damageRefusal(
     return 'Damage can be corrected only on BattleMechs and vehicles.';
   const { maxArmor, maxStructure } = values;
   if (maxArmor === undefined || maxStructure === undefined)
-    return `This unit has no "${location}" location with recorded armor and structure.`;
+    return 'This unit has no such location.';
   const limb = !unit.combatState && LIMB.test(location);
   if (values.destroyed || !values.structure) {
     if (!limb)
@@ -276,13 +276,13 @@ export function getGmCorrectionRefusal(
   correction: IGmCorrectionAppliedPayload,
 ): string | undefined {
   const state = session.currentState;
-  if (state.status !== GameStatus.Active) return 'Game is not active';
+  if (state.status !== GameStatus.Active) return 'This battle is not in play.';
   if (correction.family === 'initiative')
     return initiativeRefusal(session, correction);
   if (correction.family === 'objective')
     return objectiveRefusal(state, correction);
   const unit = state.units[correction.unitId];
-  if (!unit) return `Unit "${correction.unitId}" is not in this battle.`;
+  if (!unit) return 'This unit is not in this battle.';
   if (!getUnitOperability(unit).onField)
     return 'This unit has left the battle.';
 
