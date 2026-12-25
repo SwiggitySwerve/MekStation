@@ -154,7 +154,7 @@ export function ArrivalOrders({
                   aria-label={`Clear Hex for ${name}`}
                   onClick={() => clear(unitId)}
                 >
-                  Clear Hex
+                  Clear
                 </Button>
               )}
               <Button
@@ -165,7 +165,7 @@ export function ArrivalOrders({
                   pick(unitId);
                 }}
               >
-                {hex ? 'Change Hex' : 'Choose Hex'}
+                {hex ? 'Change' : 'Choose Hex'}
               </Button>
             </span>
           </li>
