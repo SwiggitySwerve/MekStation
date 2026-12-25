@@ -77,6 +77,7 @@ function buildBaseToHit(
   const flightModifier = flightAttackModifier(
     participants.attackerUnit,
     participants.targetUnit,
+    primaryWeapon?.weaponName,
   );
   const baseAttackerToHitState = buildWeaponAttackAttackerToHitState(
     participants.attackerUnit,

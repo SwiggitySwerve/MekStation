@@ -29,6 +29,7 @@ import { GameLoading } from '@/pages-modules/gameplay/games/GameSessionPage.stat
 import { useGmTacticalInterventionSurface } from '@/pages-modules/gameplay/games/gmTacticalInterventionSurface';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { useQuickGameStore } from '@/stores/useQuickGameStore';
+import { withWeaponsAboard } from '@/stores/weaponStatus';
 import { GamePhase, GameSide, GameStatus } from '@/types/gameplay';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
@@ -118,9 +119,16 @@ export default function GameSessionPage(): React.ReactElement {
     standActiveUnit,
     ui,
     unitSpas,
-    unitWeapons,
+    unitWeapons: listedWeapons,
     validTargetIds,
   } = bindings;
+  const unitWeapons = useMemo(
+    () =>
+      session
+        ? withWeaponsAboard(listedWeapons, session.currentState.units)
+        : listedWeapons,
+    [listedWeapons, session],
+  );
 
   const isCompletedForRedirect =
     session?.currentState.status === GameStatus.Completed;

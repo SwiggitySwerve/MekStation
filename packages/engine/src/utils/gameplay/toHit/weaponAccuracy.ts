@@ -56,7 +56,7 @@ const WEAPON_MODIFIERS: readonly (readonly [name: RegExp, value: number])[] = [
   // RLWeapon.java:70, PrototypeRLWeapon.java:70, PrimRLWeapon.java:60.
   [/^(?:prototype )?(?:rocket launcher|rl) ?\d+$/, 1],
   // BombISRL10.java:85, BombISRLP10.java:85: a fighter's bomb pods.
-  [/^rocket launcher (?:\(prototype\) )?pod$/, 1],
+  [/^rocket launcher (?:\(prototype\) )?(?:10 )?pod$/, 1],
   // ISMekTaser.java:82, ISBATaser.java:79.
   [/^(?:battlemech|battle armor) taser$/, 1],
   // ISSilverBulletGauss.java:88.

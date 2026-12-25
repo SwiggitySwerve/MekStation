@@ -16,6 +16,7 @@ import {
   BOMB_TYPES,
   BOMBS,
   bombCount,
+  isBomb,
   bombLoad,
   bombsOf,
   type BombType,
@@ -70,6 +71,8 @@ export function storedBombs({
       pendingBattleOutcomes.flatMap(({ unitDeltas }) => unitDeltas),
     ),
   );
-  const bombs = bombLoad((type) => counts.get(bombPartId(type)) ?? 0);
+  const bombs = bombLoad((type) =>
+    isBomb(type) ? (counts.get(bombPartId(type)) ?? 0) : 0,
+  );
   return bombCount(bombs) > 0 ? bombs : undefined;
 }

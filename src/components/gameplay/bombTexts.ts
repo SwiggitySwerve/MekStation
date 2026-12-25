@@ -1,5 +1,5 @@
 /** What the screens call each bomb and say of it. */
-import type { BombType } from '@/utils/gameplay/aerospace/bombs';
+import type { BombType, LoadType } from '@/utils/gameplay/aerospace/bombs';
 
 import { BOMBS } from '@/utils/gameplay/aerospace/bombs';
 import { THUNDER_DENSITY } from '@/utils/gameplay/minefields/thunderMines';
@@ -13,6 +13,15 @@ export const BOMB_LABELS = {
   fuelAirSmall: 'Small Fuel-Air Bombs',
   fuelAirLarge: 'Large Fuel-Air Bombs',
 } as const satisfies Record<BombType, string>;
+
+/** The labels of all it may load: bombs, and weapons in their place. */
+export const LOAD_LABELS = {
+  ...BOMB_LABELS,
+  rocketPod: 'Rocket Launcher Pods',
+  tagPod: 'TAG Pods',
+  airToAirArrow: 'Air-to-Air Arrow Missiles',
+  lightAirToAir: 'Light Air-to-Air Missiles',
+} as const satisfies Record<LoadType, string>;
 
 const fuelAir = (size: string, damage: string, rings: string) =>
   `A ${size} fuel-air bomb deals ${damage} damage to everyone in its hex and in the ${rings} rings around it. It may kill infantry outright, up to 7 hexes away, light hexes and clear mines. Thin air halves its damage; without air it does nothing.`;

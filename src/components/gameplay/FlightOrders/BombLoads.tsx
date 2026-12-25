@@ -7,7 +7,8 @@ import {
   allBombs,
   BAY_BOMBS_PER_TURN,
   bayBombsToLoad,
-  BOMB_TYPES,
+  isBomb,
+  LOAD_TYPES,
   bombBattleValue,
   bombCount,
   bombPoints,
@@ -17,7 +18,7 @@ import {
   pointsOf,
 } from '@/utils/gameplay/aerospace/bombs';
 
-import { BOMB_LABELS } from '../bombTexts';
+import { LOAD_LABELS } from '../bombTexts';
 import { Field } from './Field';
 
 type Load = Pick<IAircraftOrders, 'bombs' | 'bayBombs'>;
@@ -43,24 +44,25 @@ export function BombLoads({
   const inBay = bayBombsToLoad(unit);
   const all = allBombs(orders) ?? EMPTY;
   // Stores name a later type only when they hold some.
-  const types = BOMB_TYPES.filter((type) => !stores || type in stores);
+  const types = LOAD_TYPES.filter((type) => !stores || type in stores);
   const steppers = (
+    offered: typeof types,
     places: number,
     load: typeof bombs,
     prefix: string,
     change: (next: typeof bombs) => void,
   ) =>
-    types.map((type) => (
+    offered.map((type) => (
       <Field
         key={prefix + type}
         caption={
           prefix +
-          BOMB_LABELS[type] +
+          LOAD_LABELS[type] +
           (pointsOf(type) > 1 ? ` (${pointsOf(type)} Points)` : '')
         }
       >
         <Stepper
-          label={prefix + BOMB_LABELS[type]}
+          label={prefix + LOAD_LABELS[type]}
           className="w-36"
           value={bombsOf(load, type)}
           min={0}
@@ -80,9 +82,11 @@ export function BombLoads({
   return (
     <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
       {outside > 0 &&
-        steppers(outside, bombs, '', (next) => onChange({ bombs: next }))}
+        steppers(types, outside, bombs, '', (next) =>
+          onChange({ bombs: next }),
+        )}
       {inBay > 0 &&
-        steppers(inBay, bayBombs, 'Bay: ', (next) =>
+        steppers(types.filter(isBomb), inBay, bayBombs, 'Bay: ', (next) =>
           onChange({ bayBombs: next }),
         )}
       <p className="text-tactical-text-secondary text-xs">
@@ -93,7 +97,7 @@ export function BombLoads({
         {bombCount(all) > 0 &&
           ` They add ${calculateAdjustedBV(bombBattleValue(all), unit.gunnery ?? 4, unit.piloting ?? 5)} to its Battle Value.`}
         {stores &&
-          ` The company's stores hold ${types.map((type) => `${bombsOf(stores, type)} ${BOMB_LABELS[type]}`).join(', ')}.`}
+          ` The company's stores hold ${types.map((type) => `${bombsOf(stores, type)} ${LOAD_LABELS[type]}`).join(', ')}.`}
       </p>
     </div>
   );

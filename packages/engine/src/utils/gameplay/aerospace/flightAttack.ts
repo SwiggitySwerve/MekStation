@@ -22,6 +22,8 @@ import {
 } from '../groundToGround';
 import { hexDistance, hexEquals, hexNeighbor } from '../hexMath';
 import { isSmallUnit } from '../infantry/identity';
+import { isAirborneVTOLOrWiGEForPhysicalAttack } from '../physicalAttacks/unitState';
+import { isAirToAirMissile } from './podWeapons';
 import { isStrafing, STRAFE_ALTITUDE, withStrafing } from './strafing';
 
 type Units = IGameState['units'];
@@ -351,6 +353,7 @@ type FlightTarget = AirborneGameUnitInput & {
 function flightModifierLines(
   attacker: FlightAttacker,
   target: FlightTarget,
+  weaponName: string | undefined,
 ): readonly (readonly [string, number])[] {
   const strikes = isAirborneGameUnit(attacker);
   const airTarget = isAirborneGameUnit(target);
@@ -370,6 +373,12 @@ function flightModifierLines(
     lines.push(['strike', 2]);
     if (attacker.abilities?.includes('golden_goose'))
       lines.push(['Golden Goose', -1]);
+  }
+  // ComputeToHit.java:866-883.
+  if (strikes && !airTarget && isAirToAirMissile(weaponName ?? '')) {
+    if (!isAirborneVTOLOrWiGEForPhysicalAttack(target, undefined))
+      lines.push(['air-to-air missile at the ground', 4]);
+    if (own && own.altitude < 4) lines.push(['missile fired low', 3]);
   }
   if (!airTarget || target.combatState?.kind !== 'aero') return lines;
   const { state } = target.combatState;
@@ -409,8 +418,9 @@ function flightModifierLines(
 export function flightAttackModifier(
   attacker: FlightAttacker,
   target: FlightTarget,
+  weaponName?: string,
 ): IToHitModifierDetail | null {
-  const lines = flightModifierLines(attacker, target);
+  const lines = flightModifierLines(attacker, target, weaponName);
   if (lines.length === 0) return null;
   return {
     name: isAirborneGameUnit(attacker) ? 'Attack from the air' : 'Aircraft',

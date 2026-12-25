@@ -94,6 +94,31 @@ describe('FlightOrders', () => {
     );
   });
 
+  it('loads weapons on the bomb points outside, and none in the bay', () => {
+    const { fly } = open(
+      { bombCapacity: 7, bayCapacity: 5, flight: undefined },
+      { unitQuirks: ['internal_bomb'] },
+    );
+    press('Increase Air-to-Air Arrow Missiles');
+    press('Increase Rocket Launcher Pods');
+    expect(screen.getByText(/6 of 7 bomb points used/)).toHaveTextContent(
+      'They add 75 to its Battle Value.',
+    );
+    expect(
+      screen.getByRole('button', {
+        name: 'Increase Light Air-to-Air Missiles',
+      }),
+    ).toBeDisabled();
+    expect(screen.queryByText(/^Bay: TAG/)).toBeNull();
+    press('Fly');
+    expect(fly).toHaveBeenCalledWith(
+      'fighter',
+      expect.objectContaining({
+        bombs: { he: 0, cluster: 0, airToAirArrow: 1, rocketPod: 1 },
+      }),
+    );
+  });
+
   it('loads the bomb bay of an aircraft with the quirk, at no thrust', () => {
     const { fly } = open(
       { bayCapacity: 2, flight: undefined },

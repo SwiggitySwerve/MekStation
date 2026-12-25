@@ -656,3 +656,26 @@ test('a Stuka takes bombs aboard and drops them out of a dive @game', async ({
     )
     .toBe(true);
 });
+
+test('a Stuka can fire the rocket pod it took aboard @game', async ({
+  page,
+}, info) => {
+  await startMovement(page, 'aerospace:stuka-stu-k5', 'Stuka STU-K5');
+  await openOrders(page);
+  const flight = page.getByRole('group', { name: 'Flight Orders' });
+  await flight
+    .getByRole('button', { name: 'Increase Rocket Launcher Pods' })
+    .click();
+  await flight.getByRole('button', { name: 'Fly', exact: true }).click();
+  await expect
+    .poll(async () => (await playerUnit(page)).lockState)
+    .not.toBe('pending');
+  await holdUntilShooting(page);
+  await onBothScreens(page, info, 'rocket-pod', async () => {
+    await openWeaponWheel(page);
+    await page.keyboard.press('End');
+    const pod = page.getByRole('button', { name: /^Rocket Launcher 10 Pod/ });
+    await expect(pod).toBeInViewport();
+    await expect(pod).toBeEnabled();
+  });
+});

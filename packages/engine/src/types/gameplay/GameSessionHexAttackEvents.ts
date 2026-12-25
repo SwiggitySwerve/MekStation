@@ -20,7 +20,10 @@ export type HexTargetKind =
 /** How an aircraft drops bombs on a hex: out of a dive or in level flight. */
 export type BombingKind = 'dive-bomb' | 'altitude-bomb';
 
-/** Bombs by type. Battles recorded before the later types hold the first two. */
+/**
+ * Bombs by type, then the weapons carried in their place. Battles recorded
+ * before the later types hold the first two.
+ */
 export interface IBombLoad {
   readonly he: number;
   readonly cluster: number;
@@ -29,6 +32,10 @@ export interface IBombLoad {
   readonly thunder?: number;
   readonly fuelAirSmall?: number;
   readonly fuelAirLarge?: number;
+  readonly rocketPod?: number;
+  readonly tagPod?: number;
+  readonly airToAirArrow?: number;
+  readonly lightAirToAir?: number;
 }
 
 /** The shape of a stored or sent bomb load, with the check its counts take. */
@@ -42,6 +49,10 @@ export const bombLoadShape = <Count extends z.ZodType<number>>(
   thunder: count.optional(),
   fuelAirSmall: count.optional(),
   fuelAirLarge: count.optional(),
+  rocketPod: count.optional(),
+  tagPod: count.optional(),
+  airToAirArrow: count.optional(),
+  lightAirToAir: count.optional(),
 });
 
 /**
