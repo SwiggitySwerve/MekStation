@@ -4,50 +4,26 @@ import {
   GameStatus,
   GameSide,
   LockState,
-  Facing,
-  MovementType,
   type IGameEvent,
   type IGameUnit,
-  IUnitGameState,
   type IGameConfig,
-  IGameState,
   type IGameCreatedPayload,
   type IGameStartedPayload,
   type IGameEndedPayload,
-  IPhaseChangedPayload,
-  IInitiativeOrderSetPayload,
-  IInitiativeRolledPayload,
-  IAttacksRevealedPayload,
-  IMovementDeclaredPayload,
-  IDamageAppliedPayload,
-  IDesignatorMarkerAppliedPayload,
-  IHeatPayload,
-  IMinefieldChangedPayload,
-  IPilotHitPayload,
-  IPhysicalAttackResolvedPayload,
-  ISwarmDismountedPayload,
-  IUnitDestroyedPayload,
 } from '@/types/gameplay';
 /**
  * Game State Tests
  *
  * Tests for event-sourced game state derivation.
  */
-import { UnitType } from '@/types/unit';
-import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import {
-  createInitialUnitState,
-  createInitialGameState,
-  applyEvent,
   deriveState,
   deriveStateAtSequence,
   deriveStateAtTurn,
   getActiveUnits,
   getUnitsAwaitingAction,
   allUnitsLocked,
-  isGameOver,
-  checkVictoryConditions,
 } from '../gameState';
 import { createStateWithUnits } from './gameState.test-helpers';
 

@@ -10,9 +10,7 @@ import {
   synthesizeGameUnits,
   type IGameCreatedPayload,
   type IHydratedUnitData,
-  ISimulationConfig,
   makeConfig,
-  hydratedC3Unit,
 } from './SimulationRunner.gameCreated.test-helpers';
 
 describe('SimulationRunner GameCreated seed event', () => {

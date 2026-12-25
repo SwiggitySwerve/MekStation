@@ -1,35 +1,4 @@
-import { RangeBracket, MovementType, PSRTrigger } from '@/types/gameplay';
-import { IAttackerState, ITargetState } from '@/types/gameplay';
-
-import {
-  UNIT_QUIRK_IDS,
-  WEAPON_QUIRK_IDS,
-  calculateTargetingQuirkModifier,
-  hasLowProfile,
-  calculatePilotingQuirkPSRModifier,
-  getBattleFistPunchToHitModifier,
-  hasNoArms,
-  isLowArmsRestricted,
-  calculateInitiativeQuirkModifier,
-  calculateSensorGhostsModifier,
-  calculateMultiTracModifier,
-  getRuggedMaintenanceMultiplier,
-  getAntiMekActuatorTargetModifier,
-  calculateAccurateWeaponModifier,
-  calculateInaccurateWeaponModifier,
-  calculateStableWeaponModifier,
-  getWeaponCoolingHeatModifier,
-  getWeaponQuirks,
-  parseWeaponQuirksFromMTF,
-  parseWeaponQuirksFromBLK,
-  calculateAttackerQuirkModifiers,
-  getQuirkCatalogSize,
-  getQuirksForPipeline,
-  getQuirksByCategory,
-  hasQuirk,
-  QUIRK_CATALOG,
-} from '../quirkModifiers';
-import { calculateToHit } from '../toHit';
+import { hasQuirk } from '../quirkModifiers';
 
 // =============================================================================
 // Targeting Quirks (Task 12.3)

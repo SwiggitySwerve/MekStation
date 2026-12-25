@@ -1,4 +1,3 @@
-import type { IUnitGameState } from '@/types/gameplay';
 import type { IAmmoSlotState } from '@/types/gameplay/GameSessionInterfaces';
 
 import {
@@ -6,19 +5,10 @@ import {
   consumeAmmo,
   hasAmmoForWeapon,
   getFireableWeapons,
-  resolveAmmoExplosion,
-  getCASEProtection,
-  getHeatAmmoExplosionTN,
-  checkHeatAmmoExplosion,
-  selectRandomAmmoBin,
   getTotalAmmo,
-  getAmmoBinsAtLocation,
   findAvailableAmmoBin,
-  isEnergyWeapon,
   normalizeAmmoWeaponType,
   type IAmmoConstructionData,
-  caseProtectionForLocation,
-  resolveBattleMechAmmoExplosionPilotDamage,
 } from '../ammoTracking';
 
 // =============================================================================
@@ -50,18 +40,6 @@ function makeConstructionData(
     ...overrides,
   };
 }
-
-function makeCaseUnit(overrides: Partial<IUnitGameState> = {}): IUnitGameState {
-  return {
-    armor: {},
-    structure: {},
-    destroyedLocations: [],
-    caseProtection: {},
-    ...overrides,
-  } as IUnitGameState;
-}
-
-const fixedDiceRoller = (value: number) => () => value;
 
 // =============================================================================
 // Task 6.3: Initialize Ammo State
@@ -376,7 +354,3 @@ describe('getFireableWeapons', () => {
     expect(fireable).toEqual(['w1', 'w3']);
   });
 });
-
-// =============================================================================
-// Task 6.6: Ammo Explosion
-// =============================================================================

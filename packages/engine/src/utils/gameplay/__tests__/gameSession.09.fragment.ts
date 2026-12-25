@@ -6,39 +6,13 @@
  */
 
 import {
-  GamePhase,
-  GameStatus,
   GameSide,
   GameEventType,
-  LockState,
-  Facing,
-  MovementType,
   type IGameConfig,
   type IGameUnit,
-  type IGameSession,
-  IGameEvent,
-  IHexCoordinate,
 } from '@/types/gameplay';
 
-import {
-  createGameSession,
-  startGame,
-  endGame,
-  appendEvent,
-  getEventsForTurn,
-  getEventsForPhase,
-  getNextPhase,
-  advancePhase,
-  canAdvancePhase,
-  roll2d6,
-  rollInitiative,
-  declareMovement,
-  lockMovement,
-  lockAttack,
-  replayToSequence,
-  replayToTurn,
-  generateGameLog,
-} from '../gameSession';
+import { createGameSession, startGame, rollInitiative } from '../gameSession';
 
 // =============================================================================
 // Test Fixtures
@@ -65,48 +39,6 @@ function createTestUnit(overrides: Partial<IGameUnit> = {}): IGameUnit {
     piloting: 5,
     ...overrides,
   };
-}
-
-function createTestUnits(): readonly IGameUnit[] {
-  return [
-    createTestUnit({ id: 'player-1', name: 'Atlas', side: GameSide.Player }),
-    createTestUnit({
-      id: 'player-2',
-      name: 'Hunchback',
-      side: GameSide.Player,
-    }),
-    createTestUnit({
-      id: 'opponent-1',
-      name: 'Marauder',
-      side: GameSide.Opponent,
-    }),
-    createTestUnit({
-      id: 'opponent-2',
-      name: 'Warhammer',
-      side: GameSide.Opponent,
-    }),
-  ];
-}
-
-function createActiveSession(): IGameSession {
-  const config = createTestConfig();
-  const units = createTestUnits();
-  let session = createGameSession(config, units);
-  session = startGame(session, GameSide.Player);
-  return session;
-}
-
-function createMovementPhaseSession(): IGameSession {
-  let session = createActiveSession();
-  // Roll initiative first
-  session = rollInitiative(session);
-  // Advance to movement phase
-  session = advancePhase(session);
-  return session;
-}
-
-function createWeaponAttackPhaseSession(): IGameSession {
-  return advancePhase(createMovementPhaseSession());
 }
 
 // =============================================================================

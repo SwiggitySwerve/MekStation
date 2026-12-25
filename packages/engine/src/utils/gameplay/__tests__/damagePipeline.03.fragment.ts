@@ -6,7 +6,6 @@
  * side torso cascade, head full damage, damageThisPhase tracking
  */
 
-import { WeaponCategory } from '@/types/equipment/weapons/interfaces';
 import {
   GamePhase,
   GameStatus,
@@ -15,80 +14,13 @@ import {
   LockState,
   Facing,
   MovementType,
-  RangeBracket,
-  FiringArc,
-  type IGameConfig,
-  type IGameUnit,
-  IGameSession,
   type IGameState,
   type IUnitGameState,
-  IAttackDeclaredPayload,
-  IAttackResolvedPayload,
-  ICriticalHitResolvedPayload,
-  IDamageAppliedPayload,
-  IWeaponAttack,
 } from '@/types/gameplay';
 
-import {
-  resolveDamage,
-  applyDamageWithTransfer,
-  applyDamageToLocation,
-  createDamageState,
-  type IUnitDamageState,
-} from '../damage';
+import { resolveDamage, type IUnitDamageState } from '../damage';
 import { createDamageAppliedEvent } from '../gameEvents';
-import {
-  createGameSession,
-  startGame,
-  declareAttack,
-  lockAttack,
-  resolveAttack,
-  resolveAllAttacks,
-  DiceRoller,
-} from '../gameSession';
-import { rollInitiative, advancePhase } from '../gameSession';
-import { emitCriticalEvents } from '../gameSessionAttackResolutionHelpers';
-import { applyEvent, createInitialUnitState } from '../gameState';
-
-// =============================================================================
-// Helpers
-// =============================================================================
-
-function createTestConfig(): IGameConfig {
-  return {
-    mapRadius: 10,
-    turnLimit: 0,
-    victoryConditions: ['elimination'],
-    optionalRules: [],
-  };
-}
-
-function createTestUnit(overrides: Partial<IGameUnit> = {}): IGameUnit {
-  return {
-    id: 'unit-1',
-    name: 'Test Mech',
-    side: GameSide.Player,
-    unitRef: 'test',
-    pilotRef: 'pilot-1',
-    gunnery: 4,
-    piloting: 5,
-    heatSinks: 10,
-    // Seed ammo bins so ammo-consuming weapon tests (AC/20, etc.) can
-    // fire. Per wire-ammo-consumption, firing with no matching non-empty
-    // bin emits AttackInvalid instead of AttackResolved.
-    ammoConstruction: [
-      {
-        binId: 'bin-ac20-1',
-        weaponType: 'AC/20',
-        location: 'rt',
-        maxRounds: 40,
-        damagePerRound: 20,
-        isExplosive: true,
-      },
-    ],
-    ...overrides,
-  };
-}
+import { applyEvent } from '../gameState';
 
 function createTestDamageState(
   overrides: Partial<IUnitDamageState> = {},
@@ -295,7 +227,3 @@ describe('Damage Pipeline - damageThisPhase Tracking', () => {
     expect(newState.units['unit-1'].damageThisPhase).toBe(0);
   });
 });
-
-// =============================================================================
-// Full Pipeline Integration Tests
-// =============================================================================

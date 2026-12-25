@@ -26,14 +26,12 @@ import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import {
   DEFAULT_BEHAVIOR,
   type IAIUnitState,
-  type IBotBehavior,
   type IWeapon,
 } from '@/simulation/ai/types';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   Facing,
   FiringArc,
-  GameEventType,
   GamePhase,
   GameSide,
   GameStatus,
@@ -44,7 +42,6 @@ import {
 } from '@/types/gameplay';
 import { applyDamageApplied } from '@/utils/gameplay/gameState/damageResolution';
 import { applyUnitRetreated } from '@/utils/gameplay/gameState/extendedCombat';
-import { createInitialUnitState } from '@/utils/gameplay/gameState/initialization';
 
 // ---------------------------------------------------------------------------
 // Test fixtures
