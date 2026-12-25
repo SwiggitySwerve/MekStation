@@ -14,6 +14,7 @@ import type {
 import { GameEventType } from '@/types/gameplay';
 import { toCanonicalJson } from '@/utils/events/hashUtils';
 
+import { isLegActuator } from './criticalHitResolution/actuatorEffects';
 import { deriveState } from './gameState';
 import { applyEvent } from './gameState/eventDispatch';
 import { structureLocationOf, type Correction } from './gmDamageRules';
@@ -56,11 +57,11 @@ export function hitsTakenBack(
 
 /** What the battle did because of this hit, or undefined. */
 function whatFollowed(
-  { events }: IGameSession,
+  { events, currentState }: IGameSession,
   hitSequence: number,
   hit: ICriticalHitResolvedPayload,
 ): string | undefined {
-  const { unitId, componentType, location, ammoBinId } = hit;
+  const { unitId, componentType, location, slotIndex, ammoBinId } = hit;
   const since = <Payload>(
     type: GameEventType,
     counts: (payload: Payload) => boolean = () => true,
@@ -87,8 +88,9 @@ function whatFollowed(
     )
       ? 'This ammunition exploded.'
       : undefined;
-  if (componentType === 'engine') {
+  if (componentType === 'engine' || componentType === 'heat_sink') {
     if (
+      componentType === 'engine' &&
       since<IUnitDestroyedPayload>(
         GameEventType.UnitDestroyed,
         ({ cause }) => cause === 'engine_destroyed',
@@ -119,7 +121,11 @@ function whatFollowed(
       : undefined;
   const steadies =
     componentType === 'gyro' ||
-    (componentType === 'actuator' && location.endsWith('_leg'));
+    isLegActuator(
+      currentState.units[unitId]?.criticalSlotManifest?.[location]?.find(
+        (slot) => slot.slotIndex === slotIndex,
+      )?.actuatorType,
+    );
   if (steadies && since(GameEventType.UnitFell))
     return 'The unit has fallen since this hit.';
   return undefined;
