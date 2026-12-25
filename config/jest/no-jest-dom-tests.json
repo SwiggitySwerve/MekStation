@@ -350,6 +350,7 @@
   "packages/engine/src/lib/battle-session/planning/__tests__/movementIntentRoutes.jumpPricing.test.ts",
   "packages/engine/src/lib/battle-session/planning/__tests__/movementIntentRoutes.lateralAndHullDown.test.ts",
   "packages/engine/src/lib/battle-session/planning/__tests__/movementIntentRoutes.routeBudgets.test.ts",
+  "packages/engine/src/lib/battle-session/planning/__tests__/movementPlan.hullDown.test.ts",
   "packages/engine/src/lib/battle-session/planning/__tests__/planningWeapons.test.ts",
   "packages/engine/src/lib/campaign/__tests__/fetchAssignedDesign.test.ts",
   "packages/engine/src/lib/campaign/medical/__tests__/medicalTypes.test.ts",

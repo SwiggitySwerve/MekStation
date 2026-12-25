@@ -60,6 +60,8 @@ export function movementRangeOptionFor(
     automaticLandingDistance: movementInfo.automaticLandingDistance,
     automaticLandingMinimumDistance:
       movementInfo.automaticLandingMinimumDistance,
+    hullDownExitRequired: movementInfo.hullDownExitRequired,
+    hullDownExitCost: movementInfo.hullDownExitCost,
     blockedReason: movementInfo.blockedReason,
     movementInvalidReason: movementInfo.movementInvalidReason,
     movementInvalidDetails: movementInfo.movementInvalidDetails,
