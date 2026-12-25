@@ -62,6 +62,8 @@ export interface IForceSummaryUnitInput {
   readonly gunnery: number | null;
   /** Pilot piloting skill (lower is better). `null` => default. */
   readonly piloting: number | null;
+  /** The unit has a pilot whose skills are not at hand. None are assumed. */
+  readonly pilotNotLoaded?: boolean;
   /**
    * Per-weapon damage values used to compute DPT potential. Each entry
    * contributes `damage` to the total — no probability applied (this is
@@ -102,8 +104,7 @@ interface IForceSummarySpaEntry {
 }
 
 /**
- * Aggregated per-side force statistics. All numeric fields default to
- * zero for an empty force; `spaSummary` defaults to an empty array.
+ * Aggregated per-side force statistics. Totals are zero for an empty force; `spaSummary` defaults to an empty array.
  */
 export interface IForceSummary {
   readonly side: GameSide;
@@ -111,10 +112,10 @@ export interface IForceSummary {
   readonly totalTonnage: number;
   /** Total heat dissipation per turn (singles ×1 + doubles ×2). */
   readonly heatDissipation: number;
-  /** Arithmetic mean of contributing pilots' gunnery (lower is better). */
-  readonly avgGunnery: number;
-  /** Arithmetic mean of contributing pilots' piloting (lower is better). */
-  readonly avgPiloting: number;
+  /** Mean gunnery of the known pilots (lower is better); null without any. */
+  readonly avgGunnery: number | null;
+  /** Mean piloting of the known pilots (lower is better); null without any. */
+  readonly avgPiloting: number | null;
   /**
    * Sum of every weapon's damage value at medium range. No probability
    * factor — pure "if every weapon hit" potential.
@@ -128,6 +129,7 @@ export interface IForceSummary {
    * Best-effort warnings the panel can surface. Examples:
    * - `"Force contains unknown units"` when invalid entries were skipped
    * - `"Unit has no assigned pilot"` when default skills were applied
+   * - `"Average skills leave out pilots who are not loaded"`
    */
   readonly warnings: readonly string[];
 }
@@ -140,7 +142,7 @@ export interface IForceSummary {
  * Derive a force summary from a normalized input. Skips entries flagged
  * `invalid` and emits a warning so the panel can surface a hint.
  *
- * Empty inputs return an all-zero summary — this is the supported
+ * Empty inputs return zero totals — this is the supported
  * "Configure forces" placeholder state.
  */
 export function deriveForceSummary(input: IForceSummaryInput): IForceSummary {
@@ -160,6 +162,10 @@ export function deriveForceSummary(input: IForceSummaryInput): IForceSummary {
     );
   }
 
+  if (validUnits.some((unit) => unit.pilotNotLoaded)) {
+    warnings.push('Average skills leave out pilots who are not loaded');
+  }
+
   // Empty force shortcut — keep numeric fields zeroed, spas empty.
   // Freeze so consumers can't mutate the snapshot (Force Config
   // Stability requirement).
@@ -169,8 +175,8 @@ export function deriveForceSummary(input: IForceSummaryInput): IForceSummary {
       totalBV: 0,
       totalTonnage: 0,
       heatDissipation: 0,
-      avgGunnery: 0,
-      avgPiloting: 0,
+      avgGunnery: null,
+      avgPiloting: null,
       weaponDamagePerTurnPotential: 0,
       spaSummary: Object.freeze([]) as readonly IForceSummarySpaEntry[],
       unitCount: 0,
@@ -202,17 +208,18 @@ export function deriveForceSummary(input: IForceSummaryInput): IForceSummary {
 
     // Pilot skills: missing pilot falls back to default 4/5 and emits
     // a warning the first time it happens (don't spam per-unit).
-    const gunnery = unit.gunnery ?? DEFAULT_GUNNERY;
-    const piloting = unit.piloting ?? DEFAULT_PILOTING;
-    if (unit.gunnery === null || unit.piloting === null) {
-      if (!pilotlessFlagged) {
+    if (!unit.pilotNotLoaded) {
+      if (
+        (unit.gunnery === null || unit.piloting === null) &&
+        !pilotlessFlagged
+      ) {
         warnings.push('Unit has no assigned pilot');
         pilotlessFlagged = true;
       }
+      gunneryAccumulator += unit.gunnery ?? DEFAULT_GUNNERY;
+      pilotingAccumulator += unit.piloting ?? DEFAULT_PILOTING;
+      pilotedUnits += 1;
     }
-    gunneryAccumulator += gunnery;
-    pilotingAccumulator += piloting;
-    pilotedUnits += 1;
 
     // DPT potential: pure sum of every weapon's medium-range damage.
     for (const weapon of unit.weapons) {
@@ -235,8 +242,10 @@ export function deriveForceSummary(input: IForceSummaryInput): IForceSummary {
     }
   }
 
-  const avgGunnery = pilotedUnits > 0 ? gunneryAccumulator / pilotedUnits : 0;
-  const avgPiloting = pilotedUnits > 0 ? pilotingAccumulator / pilotedUnits : 0;
+  const avgGunnery =
+    pilotedUnits > 0 ? gunneryAccumulator / pilotedUnits : null;
+  const avgPiloting =
+    pilotedUnits > 0 ? pilotingAccumulator / pilotedUnits : null;
 
   // Freeze SPA entries + their unitIds arrays so consumers can't mutate
   // the snapshot at runtime. Spec (game-session-management §
