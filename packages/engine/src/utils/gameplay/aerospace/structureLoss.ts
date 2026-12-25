@@ -1,7 +1,7 @@
 import type { IUnitGameState } from '@/types/gameplay';
 import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
-import { AerospaceArc } from '@/types/unit/AerospaceInterfaces';
+import { STRUCTURE_ALONE } from '@/types/unit/AerospaceArcTypes';
 
 import type { D6Roller } from '../diceTypes';
 
@@ -10,7 +10,6 @@ import { createDamageAppliedEvent } from '../gameEvents';
 import { appendUnitDestroyedEvent } from '../gameSessionAttackResolutionHelpers';
 import { appendEvent } from '../gameSessionEvents';
 import { AerospaceEventType } from './events';
-import { getArcArmor } from './state';
 
 /**
  * Points of structure an aircraft loses by itself, past its armor and with no
@@ -44,14 +43,13 @@ export function appendStructureLoss<Log extends ICombatLog>(
     phase,
     unitId: unit.id,
     sourceUnitId: unit.id,
-    // No location is rolled; the armor there stays as it is.
-    location: AerospaceArc.NOSE,
+    location: STRUCTURE_ALONE,
     damage: points,
     // MegaMek lowers the structure alone, which is no damage of the phase.
     phaseDamage: 0,
-    armorRemaining: getArcArmor(state, AerospaceArc.NOSE),
+    armorRemaining: 0,
     structureRemaining: newSI,
-    locationDestroyed: destroyed,
+    locationDestroyed: false,
     aerospaceState: {
       ...state,
       currentSI: newSI,

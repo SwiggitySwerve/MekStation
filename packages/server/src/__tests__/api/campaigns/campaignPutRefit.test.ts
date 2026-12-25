@@ -10,9 +10,10 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IRefitOrder } from '@/types/campaign/Refit';
 import type { UnitState } from '@/unit-editor/unitState';
 
+import { changeBays } from '@/lib/campaign/facilities/repairBays';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
-import { refitDifficulty } from '@/lib/campaign/refit/refitCheck';
+import { refitDifficulty, refitTarget } from '@/lib/campaign/refit/refitCheck';
 import { refitCostsQuality } from '@/lib/campaign/refit/refitClass';
 import { refitPartsCost } from '@/lib/campaign/refit/refitParts';
 import { createRefitOrder } from '@/lib/campaign/refit/refitPipeline';
@@ -218,6 +219,25 @@ it('takes a refit as the page works it out and refuses one that claims better', 
     /changed after it was ordered/,
   );
   expect(await put(later({}), 2)).toBe(200);
+});
+
+it('takes a refit whose unit stands in a rented bay', async () => {
+  const campaign = base();
+  const start: ICampaign = {
+    ...campaign,
+    missions: new Map(),
+    options: { ...campaign.options, rentedRepairBayPrice: 100 },
+  };
+  await put(start, 0);
+  const { order, price } = honestOrder(start);
+  const rented = changeBays(start, { 'unit-a': 'factory' });
+  if (typeof rented === 'string') throw new Error(rented);
+  const housed = { ...start, ...rented };
+  expect(refitTarget(housed, undefined, 'unit-a', 3)).toBe(
+    refitTarget(start, undefined, 'unit-a', 3) - 4,
+  );
+  expect(await put(housed, 1)).toBe(200);
+  expect(await put(placed(housed, order, price), 2)).toBe(200);
 });
 
 it('takes a refit cancelled before the save, and not one reopened after its refund', async () => {

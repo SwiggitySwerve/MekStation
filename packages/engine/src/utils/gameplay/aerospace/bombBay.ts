@@ -17,8 +17,10 @@ import { roll2d6, type D6Roller } from '../diceTypes';
 import { createPSRResolvedEvent } from '../gameEvents';
 import { appendEvent } from '../gameSessionEvents';
 import { isAirborneGameUnit } from '../groundToGround';
+import { getUnitOperability } from '../unitOperability';
 import { bombCount, bombDamageInBay } from './bombs';
 import { halvedByCase } from './criticalHits';
+import { pendingExit } from './flightState';
 import { appendStructureLoss } from './structureLoss';
 
 /** The bay blows up on this much or more. */
@@ -47,7 +49,11 @@ function wasHitFromTheGround(
   );
 }
 
-/** Roll for every open bay with a bomb left in it, after the control rolls. */
+/**
+ * Roll for every open bay with a bomb left in it, after the control rolls. An
+ * aircraft that leaves the map this turn is gone by then, also one that comes
+ * back (TWPhasePreparationManager.java:252, TWGameManager.java:18922).
+ */
 export function appendBombBayFires<Log extends ICombatLog>(
   log: Log,
   turnEvents: readonly IGameEvent[],
@@ -55,7 +61,12 @@ export function appendBombBayFires<Log extends ICombatLog>(
 ): Log {
   const { units, turn } = log.currentState;
   return Object.values(units).reduce((current, unit) => {
-    if (unit.combatState?.kind !== 'aero' || unit.destroyed) return current;
+    if (
+      unit.combatState?.kind !== 'aero' ||
+      !getUnitOperability(unit).onField ||
+      pendingExit(unit)
+    )
+      return current;
     const { bayBombs, flight } = unit.combatState.state;
     if (
       !flight?.bayOpened ||

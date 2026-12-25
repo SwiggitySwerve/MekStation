@@ -113,6 +113,7 @@ function getAttackParticipants(
   if (!targetUnit) throw new Error(`Target unit ${targetId} not found`);
   const invalid = evaluateAttackDeclaration({
     session,
+    volleyTargetIds: context.volleyTargetIds,
     attackerId,
     targetId,
     weaponIds,
@@ -201,6 +202,7 @@ export const declareAttack: DeclareAttack = (...args) => {
     selectedAMSWeaponMounts,
     attackerRoster,
     grid,
+    volleyTargetIds,
   ] = args;
   let context: IDeclareAttackContext = {
     grid,
@@ -218,6 +220,7 @@ export const declareAttack: DeclareAttack = (...args) => {
     selectedAMSWeaponIds,
     selectedAMSWeaponMounts,
     attackerRoster,
+    volleyTargetIds,
   };
 
   assertWeaponAttackPhase(session);

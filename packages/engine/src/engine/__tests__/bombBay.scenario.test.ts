@@ -16,12 +16,14 @@ import {
   planBombing,
   type IBombOrder,
 } from '@/utils/gameplay/bombAttack';
+import { ejectionEvents } from '@/utils/gameplay/ejection';
 import {
   createAttackResolvedEvent,
   createDamageAppliedEvent,
 } from '@/utils/gameplay/gameEvents';
 import { rollSessionControlRolls } from '@/utils/gameplay/gameSessionControlRolls';
 import { appendEvent } from '@/utils/gameplay/gameSessionCore';
+import { stampFoldRevision } from '@/utils/gameplay/gameState/foldRevision';
 import { resolveHexAttacks } from '@/utils/gameplay/hexAttackResolution';
 
 import type { InteractiveSession } from '../InteractiveSession';
@@ -254,6 +256,41 @@ describe('fire from the ground on the open bay', () => {
   ])('does not roll when %s', (_, load, shooter) => {
     const session = ended(shotAt(bombed(load, 2), shooter), 6, 6);
     expect(checks(session)).toEqual([]);
+  });
+
+  it.each(['for-good', 'return'] as const)(
+    'does not roll for one that leaves the map (%s)',
+    (exit) => {
+      const hit = shotAt(bombed({ bayBombs: HE(3) }, 2), 'foe');
+      const { unit, state } = bomber(hit);
+      if (!state.flight) throw new Error('It did not fly');
+      const currentState = {
+        ...hit.currentState,
+        units: {
+          ...hit.currentState.units,
+          bomber: {
+            ...unit,
+            combatState: {
+              kind: 'aero' as const,
+              state: { ...state, flight: { ...state.flight, exit } },
+            },
+          },
+        },
+      };
+      stampFoldRevision(currentState, hit.events);
+      const session = ended({ ...hit, currentState }, 6, 6);
+      expect(checks(session)).toEqual([]);
+      expect(session.currentState.units.bomber?.destroyed).toBeFalsy();
+    },
+  );
+
+  it('does not roll for one whose pilot has ejected', () => {
+    const hit = shotAt(bombed({ bayBombs: HE(3) }, 2), 'foe');
+    const empty = ejectionEvents(hit, 'bomber', {
+      d6Roller: dice(),
+      reason: 'automatic',
+    }).reduce(appendEvent, hit);
+    expect(checks(ended(empty, 6, 6))).toEqual([]);
   });
 
   it('does not roll when nothing hurt it', () => {

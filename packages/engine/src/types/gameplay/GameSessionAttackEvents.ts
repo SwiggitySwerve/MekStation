@@ -148,6 +148,7 @@ export interface IWeaponAttackData {
 export type {
   BombingKind,
   HexTargetKind,
+  StructureKind,
   IArtilleryFiredPayload,
   IBombLoad,
   IHexAttackDeclaredPayload,

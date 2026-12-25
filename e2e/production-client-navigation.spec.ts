@@ -62,6 +62,34 @@ test.describe('production client route transitions', () => {
     await expectNoNextAssetFailures(assetFailures);
   });
 
+  test('a page whose data comes slowly opens without loading the app again', async ({
+    page,
+  }) => {
+    let send = (): void => undefined;
+    const sent = new Promise<void>((resolve) => {
+      send = resolve;
+    });
+    let held = 0;
+    // The service worker asks too, which only a route of the context sees.
+    await page
+      .context()
+      .route('**/_next/data/**/gameplay/demo.json*', async (route) => {
+        held += 1;
+        await sent;
+        await route.continue();
+      });
+    await page.goto('/gameplay/games');
+    await waitForHydration(page);
+    await markLoadedPage(page);
+    await page.getByRole('link', { name: 'Guided Battle' }).first().click();
+    await page.waitForTimeout(4_000);
+    expect(held).toBeGreaterThan(0);
+    send();
+
+    await expect(page).toHaveURL('/gameplay/demo');
+    await expectPageNotLoadedAgain(page);
+  });
+
   test('Campaigns create action renders the campaign wizard after client routing', async ({
     page,
   }) => {

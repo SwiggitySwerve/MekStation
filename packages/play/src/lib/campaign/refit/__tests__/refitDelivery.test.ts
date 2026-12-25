@@ -29,6 +29,16 @@ it('orders each part with its own rating, and one nothing rates with D', () => {
   ]);
 });
 
+it('marks what the campaign bars on the day of the order', () => {
+  const barred = (options: object) =>
+    refitRequests({ ...campaign, options } as unknown as ICampaign, 'refit-1', [
+      { partId: 'medium-laser', value: 1 },
+      { partId: 'er-large-laser', value: 1 },
+    ]).map(({ barredWhenOrdered }) => barredWhenOrdered);
+  expect(barred({ noExtinctParts: true })).toEqual([undefined, true]);
+  expect(barred({})).toEqual([undefined, undefined]);
+});
+
 it('names a part once when some of it was found before the rest', () => {
   const [order] = refitRequests(campaign, 'refit-1', [
     { partId: 'medium-laser', name: 'Medium Laser', value: 3, quantity: 3 },

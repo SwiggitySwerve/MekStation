@@ -308,9 +308,13 @@ export function flightPlan(
         [],
         () => 6,
       ).map(({ reason }) => reason),
-      strainRolls: strainChecks(flown, flight.thrustByHex).map(
-        ({ reason }) => reason,
-      ),
+      strainRolls: strainChecks(
+        flown,
+        flight.thrustByHex,
+        unit.combatState?.kind === 'aero'
+          ? unit.combatState.state.currentVelocity
+          : 0,
+      ).map(({ reason }) => reason),
       leftMap: flight.leftMap,
       returnTurn:
         flight.leftMap && !orders.leaveForGood

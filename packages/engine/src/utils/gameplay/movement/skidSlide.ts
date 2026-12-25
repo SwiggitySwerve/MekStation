@@ -45,7 +45,7 @@ export interface ISlideObstacle {
 export interface ISlideInput {
   readonly grid: IHexGrid;
   readonly mode: MovementTravelMode;
-  /** A 'Mech takes skid damage for every hex it slides. */
+  /** A 'Mech on its feet takes skid damage for every hex it slides. */
   readonly isMek: boolean;
   readonly tonnage: number;
   /** What a building it runs into takes: the damage of its charge. */
