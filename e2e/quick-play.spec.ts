@@ -338,6 +338,15 @@ test.describe('Quick Play Interactive Recovery', () => {
         path: testInfo.outputPath('spectator-battle-cold-recovered.png'),
         fullPage: true,
       });
+
+      // Unfinished Battles opens it as watched again, in a tab of its own.
+      const list = await page.context().newPage();
+      await list.goto('/gameplay/games');
+      await list.getByRole('link', { name: /^Continue/ }).click();
+      await expect(list).toHaveURL(launchedUrl);
+      await expect(
+        list.getByRole('heading', { name: /AI vs AI.*Spectator Mode/i }),
+      ).toBeVisible({ timeout: 20_000 });
     },
   );
 });

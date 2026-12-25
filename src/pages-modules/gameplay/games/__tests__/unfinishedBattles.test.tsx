@@ -171,7 +171,7 @@ it('opens a battle the computer plays alone as watched again', async () => {
   });
   // A later order keeps the mark.
   await matchLogStorage.upsertMatchMetadata({ matchId: 'watched' });
-  expect((await findUnfinishedBattles())[0].href).toBe(
+  expect((await findUnfinishedBattles()).battles[0].href).toBe(
     '/gameplay/games/watched?spectator=1',
   );
 });
