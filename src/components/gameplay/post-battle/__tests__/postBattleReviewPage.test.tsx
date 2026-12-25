@@ -17,7 +17,8 @@ import {
 import React from 'react';
 
 import { withIdentityManifest } from '@/lib/campaign/__tests__/identityBattleUnitManifest';
-import { rememberMechCrew } from '@/lib/campaign/personnel/knownMechCrews';
+import { newContractRules } from '@/lib/campaign/contracts/contractCompletion';
+import { rememberSeats } from '@/lib/campaign/personnel/knownSeats';
 import * as battleHelpers from '@/lib/campaign/processors/postBattleProcessor.helpers';
 import { applySalvage } from '@/lib/campaign/processors/salvageProcessor';
 import PostBattleReviewPage from '@/pages/gameplay/games/[id]/review';
@@ -32,7 +33,7 @@ import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { createGuestCoopSession } from '@/types/campaign/CoopSession';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
-import { createContract } from '@/types/campaign/Mission';
+import { createContract, type IContract } from '@/types/campaign/Mission';
 import {
   CombatEndReason,
   COMBAT_OUTCOME_VERSION,
@@ -146,6 +147,53 @@ describe('PostBattleReviewPage — Return to Campaign CTA', () => {
     expect(store.getState().processedBattleIds).not.toContain('match-001');
     expect(store.getState().reviewReady('match-001')).toBe(true);
     expect(screen.getByTestId('retry-application-cta')).toBeInTheDocument();
+  });
+
+  it('names the employer’s units lost on a contract that keeps a score', () => {
+    const outcome = makeOutcome();
+    const [own] = outcome.unitDeltas;
+    const store = useCampaignStore();
+    store.getState().createCampaign('Review', 'mercenary');
+    const open = (rules: Partial<IContract>) => {
+      const contract = createContract({
+        id: 'contract-1',
+        name: 'Garrison',
+        employerId: 'Davion',
+        targetId: 'Liao',
+        status: MissionStatus.ACTIVE,
+      });
+      store.getState().updateCampaign({
+        missions: new Map([[contract.id, { ...contract, ...rules }]]),
+      });
+      const { unmount } = render(<PostBattleReviewPage />);
+      const row = screen.queryByTestId('contract-allies-lost')?.textContent;
+      unmount();
+      return row;
+    };
+    store.getState().enqueueOutcome({
+      ...outcome,
+      contractId: 'contract-1',
+      unitDeltas: [
+        own,
+        {
+          ...own,
+          unitId: 'ally-1',
+          unitRef: 'griffin-grf-1n',
+          playedBy: 'computer',
+          destroyed: true,
+          finalStatus: UnitFinalStatus.Destroyed,
+        },
+      ],
+    });
+    expect(
+      open(
+        newContractRules({
+          startDate: '3025-01-01T00:00:00.000Z',
+          endDate: '3025-04-01T00:00:00.000Z',
+        }),
+      ),
+    ).toContain('griffin-grf-1nContract score −1');
+    expect(open({})).toBeUndefined();
   });
 
   it('marks the battle reviewed and drains the pending queue when no campaign is loaded', () => {
@@ -295,7 +343,7 @@ describe('PostBattleReviewPage — Apply before the pilot vault loaded (review F
     const crewmate = screen.getByTestId('pilot-row-unit-1-1');
     expect(crewmate).toHaveTextContent('Review GunnerCrew · Vedette');
     // An older save's Tripod, whose design is read after the page is drawn.
-    act(() => rememberMechCrew(limits, 'SUPERHEAVY_TRIPOD'));
+    act(() => rememberSeats(limits, { mechCrew: 'SUPERHEAVY_TRIPOD' }));
     expect(crewmate).toHaveTextContent('Review GunnerGunner · Vedette');
   });
 

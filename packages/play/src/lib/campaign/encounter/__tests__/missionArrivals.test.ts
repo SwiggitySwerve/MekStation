@@ -9,6 +9,7 @@ import {
   withNewForce,
   withUnitInForce,
 } from '@/lib/campaign/campaignForces';
+import { orderBattle } from '@/lib/campaign/contracts/contractBattles';
 import { applyPreset } from '@/lib/campaign/presetService';
 import { createCampaign } from '@/types/campaign/Campaign';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
@@ -306,6 +307,23 @@ describe('a launch', () => {
   it('records that nobody came from elsewhere', () => {
     expect(launched(company(), ['alpha-1']).reinforcements).toEqual({});
   });
+});
+
+it('keeps the rolls of a battle called off and ordered again', () => {
+  const campaign = company();
+  const fought = {
+    ...launched(campaign, ['alpha-1', 'fire-1']),
+    encounterId: 'encounter-1',
+  };
+  const contract = {
+    ...(campaign.missions.get('contract-1') as IContract),
+    battles: [{ ...fought, refusedOn: '3025-01-01' }],
+  };
+  expect(orderBattle(contract, BATTLE).battles).toEqual([fought]);
+  // For another force Alpha would be the reinforcement: everybody rolls anew.
+  expect(orderBattle(contract, { ...BATTLE, forceId: 'fire' }).battles).toEqual(
+    [{ ...fought, forceId: 'fire', reinforcements: {} }],
+  );
 });
 
 it('keeps the arrivals of a battle launched before results were kept', () => {

@@ -49,8 +49,24 @@ it is and no build that does not know it acts on it.
   again never rolls anew. Units that were sent stay with the battle, and a force
   turned back cannot be sent to it again. A battle launched before results were
   saved keeps the arrivals it had; nothing is written into it.
+- **The employer's units** (`employerAllies.ts`) are drawn when a mercenary
+  company is offered a battle and saved with it: one 'Mech under House command, two under
+  Integrated, medium ones, or light ones for a force on patrol or in training.
+  The computer plays them. They do not count towards the enemy's strength, and
+  nothing that happens to them reaches the roster, the pay or the salvage. Each one
+  destroyed takes 1 from the contract's score (`destroyedAllies`). In a
+  breakthrough they count among the units that must leave the map.
 - **An engagement of the player's own** can still be launched while no battle is
-  open, and counts like any other.
+  open, and counts like any other. Nothing limits how many are fought in a day.
+- **A convoy to interdict** (`convoyInterdiction.ts`) is ordered by the player
+  where an engagement of their own can be launched, on a contract with weekly
+  battles. It is then a battle like the others, against an enemy as strong as
+  the units sent and four Flatbed Trucks on top, and is won once three trucks
+  are destroyed. Two that leave over the far edge lose it. Both sides start on
+  opposite edges, as in MekHQ, and a road crosses the map. There is no turn
+  limit, calling it off costs nothing, and ordering it again on the same day
+  brings the same battle. MekHQ e7adc2c starts it only by the player's order too
+  (`StratConRulesManager.startInterdictionScenario`).
 - **Enemy morale** is checked on the 1st of the month
   (`contractMoraleProcessor.ts`). A rout ends the contract the next day with the
   whole payment. On garrison work the contract stays and the enemy returns after

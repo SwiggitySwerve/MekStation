@@ -30,7 +30,7 @@ export function ArmorSaveLossNotice({
       </h3>
       <p>
         {loss?.message ??
-          `The editor shows Standard armor. Saving keeps ${armor.sourceType} unless you change the armor type.`}
+          `The editor shows Standard armor. Saving keeps ${armor.name} armor unless you change the armor type.`}
       </p>
       <p className="text-text-theme-secondary mt-1">
         {loss?.consequence ??

@@ -15,6 +15,7 @@ import {
   type IAttackIntentState,
 } from '@/types/gameplay';
 import { deriveValidWeaponTargetIds } from '@/utils/gameplay/combatTargetIds';
+import { isComputerPlayed } from '@/utils/gameplay/computerPlayed';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
 import { canAdvancePhase } from '@/utils/gameplay/gameSessionCore';
 import { opposingSide } from '@/utils/gameplay/morale/moraleShift';
@@ -87,14 +88,16 @@ export function runAITurnLogic(
     if (interactiveSession.getState().sequencedTurns) {
       const current = interactiveSession.getSession();
       const winner = pendingInitiativeWinner(current);
+      const side = unitId && current.currentState.units[unitId]?.side;
       if (winner === GameSide.Opponent && !unitId)
         interactiveSession.advancePhase(opposingSide(winner));
       else if (
         unitId &&
         unitId === getActivePhaseUnitId(current) &&
-        current.currentState.units[unitId]?.side === GameSide.Opponent
+        side &&
+        (side === GameSide.Opponent || isComputerPlayed(current, unitId))
       )
-        interactiveSession.runAITurn(GameSide.Opponent, unitId);
+        interactiveSession.runAITurn(side, unitId);
       else if (
         !unitId &&
         current.currentState.phase === GamePhase.End &&
@@ -283,7 +286,8 @@ export function handleInteractiveTokenClickLogic(
   if (
     state.sequencedTurns &&
     unit.side === GameSide.Player &&
-    unitId !== getActivePhaseUnitId(interactiveSession.getSession())
+    (unitId !== getActivePhaseUnitId(interactiveSession.getSession()) ||
+      isComputerPlayed(interactiveSession.getSession(), unitId))
   )
     return;
 

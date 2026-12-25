@@ -29,11 +29,13 @@ import {
 } from '@/lib/interventions/GmCampaignArtifactUseGuard';
 import { lostBattleIds } from '@/types/campaign/BattleCorrection';
 import { contractBattleIds } from '@/types/campaign/Mission';
+import { convoyTrucksIn } from '@/utils/gameplay/convoy/convoy';
 import { logger } from '@/utils/logger';
 
 import type { OwnedForceMaterializationResult } from './campaignOwnedForceMaterialization';
 import type { MissionArrivals } from './missionArrivals';
 
+import { battleAllies } from '../contracts/contractBattles';
 import { missionBattleTerms } from './battleOpponents';
 import { ownedPlayerForceUnits } from './campaignOwnedForceMaterialization';
 import {
@@ -58,7 +60,7 @@ type CampaignMissionSource = Pick<
   ICampaign,
   'id' | 'name' | 'currentDate' | 'missions' | 'refitOrders'
 > &
-  Partial<Pick<ICampaign, 'options' | 'battleCorrections'>>;
+  Partial<Pick<ICampaign, 'options' | 'battleCorrections' | 'coopSession'>>;
 
 export interface MaterializeCampaignMissionEncounterInput {
   readonly campaign: CampaignMissionSource;
@@ -339,7 +341,10 @@ export async function materializeCampaignMissionEncounter({
     const { forceId: opponentForceId, arrivals: enemyArrivals } =
       await createAssignedForceWithUnits({
         name: `${mission?.name ?? 'Campaign Mission'} OpFor`,
-        units: withLateEnemies(enemies, playerUnits),
+        units: [
+          ...withLateEnemies(enemies, playerUnits),
+          ...convoyTrucksIn(battle),
+        ],
         fetchImpl,
       });
     const encounterId = await createConfiguredEncounter({
@@ -347,7 +352,8 @@ export async function materializeCampaignMissionEncounter({
       mission,
       missionId,
       battle,
-      playerUnits: playerUnits.length,
+      // The employer's units need room on the map too.
+      playerUnits: playerUnits.length + battleAllies(campaign, battle).length,
       arrivals: { ...ownArrivals, ...enemyArrivals },
       fetchImpl,
     });

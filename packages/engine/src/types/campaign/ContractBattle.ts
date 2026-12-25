@@ -10,6 +10,13 @@ export interface IReinforcementResult {
   readonly unitIds: readonly string[];
 }
 
+/** A unit of the employer in a battle; the computer plays it. */
+export interface IBattleAlly {
+  readonly unitRef: string;
+  /** The design's name. */
+  readonly name: string;
+}
+
 export interface IContractBattle {
   /** The scenario id; a repeated day offers the same battle, not a second. */
   readonly id: string;
@@ -35,6 +42,12 @@ export interface IContractBattle {
    * Absent on a battle offered without such rights; refusing that one counts.
    */
   readonly turningPoint?: boolean;
+  /**
+   * The employer's units on the player's side. Absent when it sends none, on a
+   * battle offered before employers sent any, and in a co-op campaign. Read it
+   * through `battleAllies`.
+   */
+  readonly allies?: readonly IBattleAlly[];
   /** The encounter opened for it, and the match that decided it. */
   readonly encounterId?: string;
   readonly matchId?: string;
@@ -44,6 +57,8 @@ export interface IContractBattle {
    * launched before results were kept.
    */
   readonly reinforcements?: Readonly<Record<string, IReinforcementResult>>;
+  /** Employer's units destroyed in it; absent when none was. */
+  readonly alliesLost?: number;
   /** The day it was declined or let pass. A result still replaces this. */
   readonly refusedOn?: string;
 }
