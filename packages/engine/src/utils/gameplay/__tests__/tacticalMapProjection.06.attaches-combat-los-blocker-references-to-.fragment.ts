@@ -6,6 +6,7 @@ import {
   TerrainType,
   buildTacticalMapHexProjectionLookup,
   combat,
+  movement,
   terrain,
 } from './tacticalMapProjection.test-helpers';
 
