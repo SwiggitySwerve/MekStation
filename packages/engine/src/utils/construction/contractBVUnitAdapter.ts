@@ -222,7 +222,7 @@ function lookup<T>(
 }
 
 /** The launcher that a name of both sides, such as "LRT 20", means on this unit. */
-function sidedEquipmentId(id: string, clan: boolean): string {
+export function sidedEquipmentId(id: string, clan: boolean): string {
   const route = techRoute(id);
   if (!route || route.CLAN === route.INNER_SPHERE) return id;
   return clan ? route.CLAN : route.INNER_SPHERE;

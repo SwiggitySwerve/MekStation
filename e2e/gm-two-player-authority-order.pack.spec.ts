@@ -11,7 +11,7 @@
  * the other is refused as given on an older battle and given again, so the
  * two first/last ranges cannot weave.
  *
- * E2E-04's door is the active host unit's real Hold position control: one
+ * E2E-04's door is the active host unit's real Hold Position control: one
  * Stationary Move commits MovementDeclared + MovementLocked as one batch.
  * Closing Movement with AdvancePhase now commits a single event, so it can
  * no longer prove a multi-event batch.

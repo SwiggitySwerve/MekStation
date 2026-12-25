@@ -9,7 +9,7 @@ import {
   type IGameEvent,
 } from '@/types/gameplay/GameSessionInterfaces';
 
-import type { BattleState } from './types';
+import type { BasicBattleState } from '../shared/battleState';
 
 import { type BattleStateSnapshot, snapshotsEqual } from '../shared/snapshots';
 import {
@@ -58,7 +58,7 @@ export class NoProgressDetector {
    */
   detect(
     events: readonly IGameEvent[],
-    battleState: BattleState,
+    battleState: BasicBattleState,
     threshold: number = DEFAULT_NO_PROGRESS_THRESHOLD,
   ): IAnomaly[] {
     const state = this.initializeTrackingState();
@@ -84,7 +84,7 @@ export class NoProgressDetector {
 
   private processEvent(
     event: IGameEvent,
-    battleState: BattleState,
+    battleState: BasicBattleState,
     state: DetectorTrackingState,
     threshold: number,
   ): void {
@@ -106,7 +106,7 @@ export class NoProgressDetector {
 
   private processTurnEnded(
     event: IGameEvent,
-    battleState: BattleState,
+    battleState: BasicBattleState,
     state: DetectorTrackingState,
     threshold: number,
   ): void {
@@ -150,7 +150,7 @@ export class NoProgressDetector {
   private updateNoProgressState(
     event: IGameEvent,
     currentSnapshot: BattleStateSnapshot,
-    battleState: BattleState,
+    battleState: BasicBattleState,
     state: DetectorTrackingState,
     threshold: number,
   ): void {

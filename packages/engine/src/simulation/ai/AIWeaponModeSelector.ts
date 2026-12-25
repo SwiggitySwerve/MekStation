@@ -12,12 +12,10 @@ import { itemAt } from '@/utils/indexed';
  * Per `add-ai-resource-planning` design D4: multi-mode weapons (LB-X
  * cluster/slug, Ultra/Rotary rate-of-fire) always fire their default mode in
  * the legacy bot. This selector picks the mode that maximizes *expected
- * damage* given range, the target's armour state, and the remaining heat
- * budget.
+ * damage* given range and the remaining heat budget; ammunition is picked for
+ * the range or the target.
  *
- *   - **LB-X** — cluster mode against an armour-stripped or fast/evading
- *     target (cluster hits spread and crit-seek); slug mode against a fresh,
- *     fully-armoured target at short range.
+ *   - **LB-X** — the round the target calls for (`AIRoundsByTarget.ts`).
  *   - **Ultra / Rotary** — the higher rate of fire when the heat budget and
  *     ammo runway both allow; the lower rate when heat or ammo is
  *     constrained.
@@ -30,7 +28,7 @@ import { itemAt } from '@/utils/indexed';
  * Pure and deterministic — never consumes `SeededRandom` (design D6).
  */
 
-import type { IAIStructureState, IWeapon, IWeaponFiringMode } from './types';
+import type { IWeapon, IWeaponFiringMode } from './types';
 
 /** Mode-id constants for the LB-X cluster/slug family. */
 export const LBX_CLUSTER_MODE_ID: WeaponFireMode = 'Cluster';
@@ -61,16 +59,14 @@ export interface IWeaponModeSelection {
 }
 
 /**
- * Context the selector needs to weigh modes: the engagement range and the
- * target's structural state plus the heat budget the attacker has left.
+ * Context the selector needs to weigh modes: the engagement range, the target
+ * and the heat budget the attacker has left.
  */
 export interface IWeaponModeContext {
   /** Hex distance to the target. */
   readonly distance: number;
-  /** The target's armour / structure snapshot, if known. */
-  readonly targetStructure?: IAIStructureState;
-  /** Whether the target is actively evading (ran / jumped this turn). */
-  readonly targetEvading?: boolean;
+  /** Whether an LB-X fires cluster rounds at the target; false when left out. */
+  readonly callsForCluster?: () => boolean;
   /**
    * Heat headroom the attacker has left this turn — `safeHeatThreshold`
    * minus heat already committed (movement + weapons chosen so far). A mode
@@ -140,64 +136,16 @@ function modeToSelection(
   };
 }
 
-/**
- * True when the target is "exposed" — any location has stripped armour
- * (armour at zero) or prior internal damage. Cluster fire's spread is worth
- * more against an exposed target because individual cluster hits can reach
- * open internal structure and seek a crit.
- */
-function isTargetExposed(structure: IAIStructureState | undefined): boolean {
-  if (!structure) return false;
-  for (const [loc, armorMax] of Object.entries(structure.armorMaxByLocation)) {
-    if (armorMax > 0 && (structure.armorByLocation[loc] ?? armorMax) <= 0) {
-      return true;
-    }
-  }
-  for (const [loc, internalMax] of Object.entries(
-    structure.internalMaxByLocation,
-  )) {
-    if (
-      internalMax > 0 &&
-      (structure.internalByLocation[loc] ?? internalMax) < internalMax
-    ) {
-      return true;
-    }
-  }
-  return false;
-}
-
-/**
- * Pick the firing mode for the LB-X cluster/slug family.
- *
- * Cluster mode is chosen when the target is exposed (stripped armour / prior
- * internal damage) or evading — its spread reliably lands hits and seeks
- * crits on an opened unit, and lands *some* damage on a hard-to-hit target.
- * Slug mode is chosen against a fresh, fully-armoured, stationary target at
- * short range — a focused slug punches a single deep wound to start cracking
- * armour. Beyond short range slug accuracy falls off, so cluster is
- * preferred there too.
- */
+/** The round an LB-X fires: the one the target calls for, or the one it has. */
 function selectClusterSlugMode(
-  weapon: IWeapon,
   cluster: IWeaponFiringMode,
   slug: IWeaponFiringMode,
-  ctx: IWeaponModeContext,
+  { callsForCluster, hasRounds = () => true }: IWeaponModeContext,
 ): IWeaponFiringMode {
-  const exposed = isTargetExposed(ctx.targetStructure);
-  const evading = ctx.targetEvading === true;
-  const loaded = [cluster, slug].filter(
-    (mode) => ctx.hasRounds?.(mode) ?? true,
-  );
-  const [onlyLoaded, otherLoaded] = loaded;
-  if (onlyLoaded && !otherLoaded) return onlyLoaded;
-  // Cluster against an opened or evading target.
-  if (exposed || evading) return cluster;
-  // Slug against a fresh target only at short range — `weapon.shortRange`
-  // bounds the slug's reliable bracket.
-  if (ctx.distance <= weapon.shortRange) return slug;
-  // Beyond short range against a fresh target — cluster's spread beats a
-  // long slug shot.
-  return cluster;
+  const [wanted, other] = callsForCluster?.()
+    ? [cluster, slug]
+    : [slug, cluster];
+  return !hasRounds(wanted) && hasRounds(other) ? other : wanted;
 }
 
 /**
@@ -300,8 +248,8 @@ export function selectWeaponMode(
   const defaultMode =
     modes.modes.find((m) => m.id === modes.defaultModeId) ?? firstMode;
 
-  // Every tier loads an MML for the range: it is no finer skill.
-  if (!enabled && modes.kind !== 'ammo-mode') {
+  // Every tier picks the round of an MML and an LB-X: it is no finer skill.
+  if (!enabled && modes.kind !== 'ammo-mode' && modes.kind !== 'cluster-slug') {
     return modeToSelection(weapon, defaultMode, ctx);
   }
 
@@ -313,7 +261,7 @@ export function selectWeaponMode(
       itemAt(modes.modes, modes.modes.length - 1);
     return modeToSelection(
       weapon,
-      selectClusterSlugMode(weapon, cluster, slug, ctx),
+      selectClusterSlugMode(cluster, slug, ctx),
       ctx,
     );
   }

@@ -6,13 +6,12 @@
  * (MovePathHandler.java:4738).
  */
 import { FiringArc, GamePhase } from '@/types/gameplay';
-import { isLargeSupportVehicle } from '@/utils/construction/vehicle/engine';
 
 import type {
   IMidMoveCheckResult,
   MidMoveCheckHandler,
-  walkedTo,
 } from './gameSessionMidMoveChecks';
+import type { walkedTo } from './gameSessionMoveStop';
 
 import { fallOnUnitsIn, harmInfantryInBuilding } from './buildingCollapse';
 import { phaseStartTerrain, standingBuildingOf } from './buildingShelter';
@@ -25,6 +24,7 @@ import { checkAndQueueDamagePSRs } from './gameSessionPSR';
 import { appendMotiveRoll } from './gameSessionSlideDamage';
 import { appendRoll } from './gameSessionVehicleSlide';
 import { coordToKey, hexNeighbor } from './hexMath';
+import { damageToWall, harmOfWall } from './movement/buildingWalls';
 import { effectiveSessionGrid } from './sessionTerrain';
 import { unitMass } from './unitFall';
 
@@ -67,7 +67,7 @@ export function breakThroughWall(walked: typeof walkedTo) {
             targetId: unitId,
             sourceId: unitId,
             // One blow, not groups of five.
-            groups: [Math.ceil(building.constructionFactor / 10)],
+            groups: [harmOfWall(building.constructionFactor)],
             arc: side,
             fromFront: !backwards,
             from: hexNeighbor(
@@ -86,12 +86,7 @@ export function breakThroughWall(walked: typeof walkedTo) {
       }
     }
 
-    const mass = unitMass(unit, current.units);
-    const large =
-      unit.combatState?.kind === 'vehicle' &&
-      unit.unitType === 'Support Vehicle' &&
-      isLargeSupportVehicle(mass, unit.combatState.state.motionType);
-    const damage = psr ? Math.ceil(mass / 10) * (large ? 2 : 1) : 1;
+    const damage = damageToWall(unit, unitMass(unit, current.units), !psr);
     const change = computeBuildingDamageTerrainChange({
       grid,
       coord: hex,

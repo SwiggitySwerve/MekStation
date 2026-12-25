@@ -15,6 +15,7 @@ import type {
 } from '@/types/interventions';
 import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 
+import { recordEvent } from '@/engine/__tests__/recordEvent';
 import { GameEngine } from '@/engine/GameEngine';
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { applyGmCombatProjectedEffects } from '@/lib/interventions/GmCombatInterventionProjection';
@@ -376,11 +377,80 @@ describe('GM damage, initiative, rescue and objective corrections', () => {
     });
   });
 
+  it('gives back what an attack took and records the ruling', () => {
+    const battle = liveBattle();
+    const attackSequence = battle.getSession().events.length;
+    const record = (type: GameEventType, payload: object) =>
+      recordEvent(
+        battle,
+        ({ id, currentState: { turn, phase } }, sequence) =>
+          ({
+            id: `${type}-${sequence}`,
+            gameId: id,
+            timestamp: '2026-12-25T00:00:00.000Z',
+            sequence,
+            turn,
+            phase,
+            type,
+            payload,
+          }) as IGameEvent,
+      );
+    record(GameEventType.AttackResolved, {
+      attackerId: 'b',
+      targetId: 'a',
+      weaponId: 'laser',
+      roll: 8,
+      toHitNumber: 7,
+      hit: true,
+      location: 'left_arm',
+      damage: 12,
+    });
+    record(GameEventType.DamageApplied, {
+      unitId: 'a',
+      location: 'left_arm',
+      damage: 12,
+      armorRemaining: 0,
+      structureRemaining: 6,
+      locationDestroyed: false,
+    });
+    const { engine, preview, approve } = mount(battle);
+    expect(preview('gm.correct-attack')).toMatchObject({
+      status: 'blocked',
+      reason: 'Change what the attack did. This is how it stands.',
+    });
+    const value = preview('gm.correct-attack', {
+      family: 'attack-resolution',
+      unitId: 'a',
+      attackerId: 'b',
+      attackSequence,
+      weaponId: 'laser',
+      hit: false,
+      changes: [{ location: 'left_arm', armor: 10, structure: 8 }],
+    });
+    expect(value.status).toBe('ready');
+    expect(value.publicEffect?.summary).toBe(
+      'GM correction of an attack on Unit A.',
+    );
+    expect(approve(value)).toMatchObject({ family: 'attack', hit: false });
+    engine.advancePhase();
+    expect(engine.getState().units.a.armor).toEqual(ARMOR);
+  });
+
+  it('says when no attack of this turn can be corrected', () => {
+    const { preview } = mount();
+    expect(preview('gm.correct-attack')).toMatchObject({
+      status: 'blocked',
+      reason: expect.stringMatching(/^No attack of this turn/),
+      conflicts: [],
+    });
+  });
+
   it('says a battle without objectives has none', () => {
     const { preview } = mount();
     expect(preview('gm.set-objective')).toMatchObject({
       status: 'blocked',
       reason: 'This battle has no objectives.',
+      conflicts: [],
     });
   });
 });

@@ -41,7 +41,7 @@ export function DemoEffectPicker({
   return (
     <div className="min-w-0 flex-[1_1_100px]">
       <label htmlFor={pickerId} className="sr-only">
-        Jump to effect
+        Jump to Effect
       </label>
       <select
         id={pickerId}
@@ -162,7 +162,7 @@ function TurnGroup({
               attack &&
               !step.title.includes(attack.action) &&
               attack.action,
-            kind === DemoStepKind.Melee && 'Melee attack',
+            kind === DemoStepKind.Melee && 'Melee Attack',
             stage,
           ]
             .filter(Boolean)

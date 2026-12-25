@@ -19,17 +19,8 @@ interface ICombatEventContext {
   readonly turn: number;
 }
 
-interface ICreateAttackDeclaredEventInput extends ICombatEventContext {
-  readonly attackerId: string;
-  readonly targetId: string;
-  readonly weapons: readonly string[];
-  readonly toHitNumber: number;
-  readonly modifiers: readonly IToHitModifier[];
-  readonly weaponAttacks?: readonly IWeaponAttackData[];
-  readonly rangeBracket?: RangeBracket;
-}
-
-type AttackDeclaredLegacyArgs = [
+export function createAttackDeclaredEvent(
+  gameId: string,
   sequence: number,
   turn: number,
   attackerId: string,
@@ -39,55 +30,7 @@ type AttackDeclaredLegacyArgs = [
   modifiers: readonly IToHitModifier[],
   weaponAttacks?: readonly IWeaponAttackData[],
   rangeBracket?: RangeBracket,
-];
-
-function attackDeclaredInput(
-  input: ICreateAttackDeclaredEventInput | string,
-  legacy: [] | AttackDeclaredLegacyArgs,
-): ICreateAttackDeclaredEventInput {
-  if (typeof input !== 'string') return input;
-  const args = legacy as AttackDeclaredLegacyArgs;
-  const [
-    sequence,
-    turn,
-    attackerId,
-    targetId,
-    weapons,
-    toHitNumber,
-    modifiers,
-    weaponAttacks,
-    rangeBracket,
-  ] = args;
-  return {
-    gameId: input,
-    sequence,
-    turn,
-    attackerId,
-    targetId,
-    weapons,
-    toHitNumber,
-    modifiers,
-    weaponAttacks,
-    rangeBracket,
-  };
-}
-
-export function createAttackDeclaredEvent(
-  input: ICreateAttackDeclaredEventInput | string,
-  ...legacy: [] | AttackDeclaredLegacyArgs
 ): IGameEvent {
-  const {
-    attackerId,
-    gameId,
-    modifiers,
-    rangeBracket,
-    sequence,
-    targetId,
-    toHitNumber,
-    turn,
-    weaponAttacks,
-    weapons,
-  } = attackDeclaredInput(input, legacy);
   const payload: IAttackDeclaredPayload = {
     attackerId,
     targetId,

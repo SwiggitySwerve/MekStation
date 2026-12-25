@@ -288,7 +288,7 @@ export function BudgetResolver({
   const lockInLabel = lockBlocked
     ? 'Lock in movement (blocked: no valid movement mode)'
     : stationaryLockIn
-      ? 'Hold position (lock in as Stationary)'
+      ? 'Hold Position (lock in as Stationary)'
       : pendingMode === null
         ? 'Lock in movement (select a budget first)'
         : `Lock in movement at ${MOVEMENT_TYPE_LABEL[pendingMode]}`;
@@ -387,7 +387,7 @@ export function BudgetResolver({
                 className="size-6"
               />
             ) : stationaryLockIn ? (
-              'Hold position'
+              'Hold Position'
             ) : (
               'Lock In'
             )}

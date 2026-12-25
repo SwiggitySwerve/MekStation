@@ -53,6 +53,8 @@ export default function GmLedgerPage(): React.ReactElement {
       ? `${campaign.name} — correct funds, repairs, salvage, time or a battle`
       : `${campaign.name} — corrections the GM has made`,
     currentPage: 'gm-ledger',
+    // The game master's own link is opened by the page frame.
+    coopRouteId: canUseGmControls ? undefined : 'gm-ledger',
   } as const;
 
   return (

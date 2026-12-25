@@ -230,7 +230,7 @@ async function seatedHost() {
     undefined,
     REPLAY_FIDELITY_READER_MAX_VERSION,
   );
-  return { host, sockA, sockB };
+  return { host, store, sockA, sockB };
 }
 
 /** One phase advance driven by the host player. */
@@ -340,5 +340,255 @@ describe('per-viewer fact fan-out honours the bounded queue', () => {
     const viewerStream = [...received, ...replayed];
     expect(new Set(viewerStream).size).toBe(viewerStream.length);
     expect(viewerStream).toEqual(viewerStream.map((_, index) => index));
+  });
+
+  /** The stream pB's client reads: it names it in receipts and requests. */
+  let generation: string;
+  /** pB held everything up to `held`, then missed two phase advances. */
+  async function stalledViewer() {
+    const { host, store, sockA, sockB } = await seatedHost();
+    const held = Math.max(...deliveredSequences(sockB));
+    generation = headOf(sockB.sent).streamGeneration;
+    sockB.buffered = MAX_BUFFERED_BYTES + 1;
+    await advance(host, 0);
+    await advance(host, 1);
+    sockB.sent.length = 0;
+    return { host, store, sockA, sockB, held };
+  }
+  const ack = (host: ServerMatchHost, sequence: number) =>
+    host.handleDeliveryAck('pB', sequence, generation);
+  const replays = (socket: { sent: unknown[] }) =>
+    (socket.sent as { kind?: string }[]).filter(
+      (frame) => frame.kind === 'ReplayStart',
+    ).length;
+
+  it('catches a drained viewer up on its own connection, then sends live again', async () => {
+    const { host, sockB, held } = await stalledViewer();
+    sockB.buffered = 0;
+    await ack(host, held);
+
+    const missed = deliveredSequences(sockB);
+    expect(missed.length).toBeGreaterThan(0);
+    expect(missed).toEqual(missed.map((_, index) => held + 1 + index));
+    expect(host.viewerIssued('pB')).toBe(held + 1 + missed.length);
+
+    await advance(host, 2);
+    const all = deliveredSequences(sockB);
+    expect(all.length).toBeGreaterThan(missed.length);
+    expect(all).toEqual(all.map((_, index) => held + 1 + index));
+    expect(replays(sockB)).toBe(1);
+  });
+
+  it('adds nothing to a queue that is still over the limit', async () => {
+    const { host, sockB, held } = await stalledViewer();
+    await ack(host, held);
+    expect(sockB.sent).toEqual([]);
+  });
+
+  it('answers a burst of receipts with one catch-up', async () => {
+    // The client acknowledges every event of a replay on its own.
+    const { host, sockB, held } = await stalledViewer();
+    sockB.buffered = 0;
+    await Promise.all(
+      Array.from({ length: held + 1 }, (_, sequence) => ack(host, sequence)),
+    );
+    expect(held).toBeGreaterThan(0);
+    expect(replays(sockB)).toBe(1);
+  });
+
+  it("resumes a slow tab from its own position, not from the other tab's receipt", async () => {
+    const { host, sockA, sockB, held } = await stalledViewer();
+    const fastTab = makeSocket();
+    await host.handleSessionJoin(
+      fastTab,
+      'pB',
+      undefined,
+      MATCH,
+      undefined,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
+    const newest = Math.max(...deliveredSequences(fastTab));
+    expect(newest).toBeGreaterThan(held);
+    const fastBefore = fastTab.sent.length;
+    const otherBefore = sockA.sent.length;
+
+    sockB.buffered = 0;
+    await ack(host, newest);
+
+    const missed = deliveredSequences(sockB);
+    expect(missed[0]).toBe(held + 1);
+    expect(missed.at(-1)).toBe(newest);
+    expect(fastTab.sent.length).toBe(fastBefore);
+    expect(sockA.sent.length).toBe(otherBefore);
+  });
+
+  it('keeps the order when the receipt lands between two events of one command', async () => {
+    const { host, sockA, sockB, held } = await stalledViewer();
+    const sendToA = sockA.send;
+    let sent = 0;
+    let caughtUp: Promise<void> | undefined;
+    // pA's copy of an event goes out just before pB's is decided.
+    sockA.send = (data: string) => {
+      sendToA(data);
+      if ((JSON.parse(data) as { kind?: string }).kind !== 'Event') return;
+      sent += 1;
+      if (sent !== 2) return;
+      sockB.buffered = 0;
+      caughtUp = ack(host, held);
+    };
+    await advance(host, 2);
+    expect(caughtUp).toBeDefined();
+    await caughtUp;
+
+    const missed = deliveredSequences(sockB);
+    expect(missed.length).toBeGreaterThan(sent);
+    expect(missed).toEqual(missed.map((_, index) => held + 1 + index));
+    expect(host.viewerIssued('pB')).toBe(held + 1 + missed.length);
+  });
+
+  it('sends nothing twice when the first receipts of a replay come in', async () => {
+    // The seat confirmed everything before it reloaded, so little is
+    // unconfirmed, yet most of the new replay is still on its way.
+    const { host, sockB } = await seatedHost();
+    await advance(host, 0);
+    generation = headOf(sockB.sent).streamGeneration;
+    await ack(host, host.viewerIssued('pB') - 1);
+    host.detachSocket(sockB);
+    const reloaded = makeSocket();
+    await host.handleSessionJoin(
+      reloaded,
+      'pB',
+      undefined,
+      MATCH,
+      undefined,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
+    const given = Math.max(...deliveredSequences(reloaded));
+    expect(given).toBeGreaterThan(2);
+    reloaded.buffered = MAX_BUFFERED_BYTES + 1;
+    await advance(host, 1);
+    reloaded.buffered = 0;
+    for (let sequence = 0; sequence <= given; sequence += 1)
+      await ack(host, sequence);
+
+    const all = deliveredSequences(reloaded);
+    expect(all).toHaveLength(host.viewerIssued('pB'));
+    expect(all.length).toBeGreaterThan(given + 1);
+    expect(all).toEqual(all.map((_, index) => index));
+    expect(replays(reloaded)).toBe(2);
+  });
+
+  it('closes only the slow tab when its catch-up cannot read the match', async () => {
+    const { host, store, sockA, sockB } = await stalledViewer();
+    const fastTab = makeSocket();
+    await host.handleSessionJoin(
+      fastTab,
+      'pB',
+      undefined,
+      MATCH,
+      undefined,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
+    const closed: string[] = [];
+    sockA.close = () => void closed.push('pA');
+    sockB.close = () => void closed.push('slow tab');
+    fastTab.close = () => void closed.push('fast tab');
+    const newest = Math.max(...deliveredSequences(fastTab));
+    sockB.buffered = 0;
+    jest
+      .spyOn(store, 'getEvents')
+      .mockRejectedValueOnce(new Error('SQLITE_BUSY'));
+
+    // A receipt that throws costs the tab that sent it its connection.
+    await expect(ack(host, newest)).resolves.toBeUndefined();
+    expect(new Set(closed)).toEqual(new Set(['slow tab']));
+    expect(host.socketCount()).toBe(2);
+
+    await advance(host, 2);
+    const fast = deliveredSequences(fastTab);
+    expect(fast.length).toBeGreaterThan(newest + 1);
+    expect(fast).toEqual(fast.map((_, index) => index));
+  });
+
+  it('does not attach a connection again that closed before its catch-up ran', async () => {
+    const { host, sockB, held } = await stalledViewer();
+    sockB.buffered = 0;
+    const caughtUp = ack(host, held);
+    sockB.readyState = 3;
+    host.detachSocket(sockB);
+    await caughtUp;
+    expect(host.socketCount()).toBe(1);
+  });
+
+  /** pB's client asks again on its own connection, as after a gap. */
+  const askAgain = (
+    host: ServerMatchHost,
+    socket: ReturnType<typeof makeSocket>,
+    cursor: number,
+  ) =>
+    host.handleSessionJoin(
+      socket,
+      'pB',
+      undefined,
+      MATCH,
+      cursor,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+      generation,
+    );
+
+  it('closes a client that asks again without reading, and sends it nothing more', async () => {
+    const { host, sockA, sockB, held } = await stalledViewer();
+    let closed = 0;
+    sockB.close = () => {
+      closed += 1;
+      sockB.readyState = 3;
+    };
+    const others = sockA.sent.length;
+    await askAgain(host, sockB, held);
+    expect(sockB.sent).toEqual([]);
+    expect(closed).toBe(1);
+    expect(host.socketCount()).toBe(1);
+    await advance(host, 2);
+    expect(sockA.sent.length).toBeGreaterThan(others);
+
+    // Its next connection starts empty and is served from where it was.
+    const next = makeSocket();
+    await askAgain(host, next, held);
+    const missed = deliveredSequences(next);
+    expect(missed.length).toBeGreaterThan(0);
+    expect(missed).toEqual(missed.map((_, index) => held + 1 + index));
+  });
+
+  it('serves a client that asks again after a gap once its queue has room', async () => {
+    const { host, sockB, held } = await stalledViewer();
+    let closed = 0;
+    sockB.close = () => void (closed += 1);
+    sockB.buffered = MAX_BUFFERED_BYTES;
+    await askAgain(host, sockB, held);
+    const missed = deliveredSequences(sockB);
+    expect(missed.length).toBeGreaterThan(0);
+    expect(missed).toEqual(missed.map((_, index) => held + 1 + index));
+    expect(closed).toBe(0);
+  });
+
+  it("keeps the connection when its catch-up runs after the client's own request", async () => {
+    // The answer to the request fills the queue; the catch-up that a
+    // receipt had already claimed must not take that for a client that
+    // does not read, nor send the same events again.
+    const { host, sockB, held } = await stalledViewer();
+    let closed = 0;
+    sockB.close = () => void (closed += 1);
+    sockB.buffered = 0;
+    const send = sockB.send;
+    sockB.send = (data: string) => {
+      send(data);
+      sockB.buffered = MAX_BUFFERED_BYTES + 1;
+    };
+    await Promise.all([askAgain(host, sockB, held), ack(host, held)]);
+    const missed = deliveredSequences(sockB);
+    expect(missed.length).toBeGreaterThan(0);
+    expect(missed).toEqual(missed.map((_, index) => held + 1 + index));
+    expect(replays(sockB)).toBe(1);
+    expect(closed).toBe(0);
   });
 });

@@ -21,7 +21,7 @@ import type { IBlkDocument } from '@/types/formats/BlkFormat';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { createAerospaceHandler } from '../AerospaceUnitHandler';
-import { createConventionalFighterHandler } from '../ConventionalFighterUnitHandler';
+import { ConventionalFighterUnitHandler } from '../ConventionalFighterUnitHandler';
 import { createSmallCraftHandler } from '../SmallCraftUnitHandler';
 
 // ============================================================================
@@ -94,7 +94,7 @@ describe('AerospaceUnitHandler Tier 1 Invariants', () => {
 //
 
 describe('ConventionalFighterUnitHandler Tier 1 Invariants', () => {
-  const handler = createConventionalFighterHandler();
+  const handler = new ConventionalFighterUnitHandler();
 
   function makeDoc(overrides: Partial<IBlkDocument> = {}): IBlkDocument {
     return {

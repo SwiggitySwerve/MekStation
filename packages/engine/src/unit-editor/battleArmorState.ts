@@ -29,6 +29,7 @@ import {
 } from '@/types/unit/PersonnelInterfaces';
 import { deriveBattleArmorSuitMassFromState } from '@/utils/construction/battlearmor/suitMass';
 import { bareMountId } from '@/utils/construction/equipmentBV/sourceLookupAliases';
+import { getAmmunitionEntry } from '@/utils/construction/equipmentBVResolver';
 import { composeUnitName } from '@/utils/unit/composeUnitName';
 import { generateUUID } from '@/utils/uuid';
 
@@ -47,13 +48,17 @@ export function createBattleArmorMountedEquipment(
   location?: BattleArmorLocation,
 ): IBattleArmorMountedEquipment {
   const resolvedLocation = location ?? BattleArmorLocation.SQUAD;
+  const isAmmunition = item.category === EquipmentCategory.AMMUNITION;
+  const catalogId = bareMountId(item.id, isAmmunition);
+  // A new bin holds the shots of its type (AmmoMounted.java:52, 48fcb2f64);
+  // a suit has no weight while a bin does not say how many it holds.
+  const shots = isAmmunition
+    ? getAmmunitionEntry(catalogId)?.shotsPerTon
+    : undefined;
   return {
     id: instanceId,
     sourceRow: null,
-    equipmentId: bareMountId(
-      item.id,
-      item.category === EquipmentCategory.AMMUNITION,
-    ),
+    equipmentId: shots ? `${catalogId}:Shots${shots}#` : catalogId,
     name: item.name,
     location: resolvedLocation,
     isAPMount: false,

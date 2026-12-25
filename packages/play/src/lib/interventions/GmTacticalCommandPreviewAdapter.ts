@@ -10,7 +10,6 @@ import type {
   IGmCascadePreview,
   IGmPrivateMetadata,
   IGmPublicEffect,
-  IGmUnitReloadInterventionCommandPayload,
   IInterventionLedgerCommand,
 } from '@/types/interventions';
 
@@ -37,16 +36,10 @@ export const GM_TACTICAL_COMMAND_IDS = [
   'gm.set-lifecycle',
   'gm.correct-attack',
   'gm.set-objective',
-  'gm.reload-unit',
-  'gm.grant-resource',
 ] as const;
 
 export type GmTacticalCommandId = (typeof GM_TACTICAL_COMMAND_IDS)[number];
 
-type CombatGmTacticalCommandId = Exclude<
-  GmTacticalCommandId,
-  'gm.reload-unit' | 'gm.grant-resource'
->;
 type CombatCorrectionBuilder = <TState>(
   input: ICreateGmTacticalCommandPreviewInput<TState>,
 ) => GmCombatInterventionCorrection;
@@ -66,12 +59,8 @@ export interface ICreateGmTacticalCommandPreviewInput<TState> {
   readonly interventionId?: string;
 }
 
-const NON_COMBAT_COMMAND_IDS = new Set<GmTacticalCommandId>([
-  'gm.reload-unit',
-  'gm.grant-resource',
-]);
 const DEFAULT_COMBAT_CORRECTION_BUILDERS: Record<
-  CombatGmTacticalCommandId,
+  GmTacticalCommandId,
   CombatCorrectionBuilder
 > = {
   'gm.advance-phase': (input) => ({
@@ -103,13 +92,11 @@ const DEFAULT_COMBAT_CORRECTION_BUILDERS: Record<
   }),
   'gm.correct-attack': (input) => ({
     family: 'attack-resolution',
-    attackId: '',
-    attackerId: input.ctx.activeUnitId ?? '',
-    targetId: input.ctx.targetUnitId ?? '',
-    weaponId: '',
-    roll: Number.NaN,
-    toHitNumber: Number.NaN,
+    unitId: selectedOrActiveUnitId(input.ctx),
+    attackerId: '',
+    attackSequence: 0,
     hit: false,
+    changes: [],
   }),
   'gm.set-objective': () => ({
     family: 'objective-state',
@@ -126,26 +113,21 @@ const DEFAULT_REASON_BY_COMMAND: Record<GmTacticalCommandId, string> = {
   'gm.set-lifecycle': 'GM requested a tactical unit lifecycle correction.',
   'gm.correct-attack': 'GM requested a tactical attack-resolution correction.',
   'gm.set-objective': 'GM requested a tactical objective-state correction.',
-  'gm.reload-unit': 'GM requested an active-unit source data reload.',
-  'gm.grant-resource': 'GM requested a tactical resource correction.',
 };
 const DEFAULT_PUBLIC_SUMMARY_BY_COMMAND: Record<
   GmTacticalCommandId,
   PublicSummaryBuilder
 > = {
-  'gm.advance-phase': () =>
-    'GM preview requested for a combat phase correction.',
+  'gm.advance-phase': () => 'GM advanced the battle to the next phase.',
   'gm.set-position-facing': (unitName) =>
     `GM correction of position and facing for ${unitName}.`,
   'gm.set-damage': (unitName) => `GM correction of damage for ${unitName}.`,
   'gm.set-heat-ammo': (unitName) => `GM correction of heat for ${unitName}.`,
   'gm.set-initiative': () => 'GM correction of initiative.',
   'gm.set-lifecycle': (unitName) => `GM marked ${unitName} as rescued.`,
-  'gm.correct-attack': () =>
-    'GM preview requested for an attack-resolution correction.',
+  'gm.correct-attack': (unitName) =>
+    `GM correction of an attack on ${unitName}.`,
   'gm.set-objective': () => 'GM correction of an objective marker.',
-  'gm.reload-unit': () => 'GM preview requested for a tactical correction.',
-  'gm.grant-resource': () => 'GM preview requested for a tactical correction.',
 };
 
 export function buildGmTacticalCommandIntent(
@@ -197,16 +179,6 @@ export function createGmTacticalCommandPreview<TState>(
 export function buildGmTacticalLedgerCommand<TState>(
   input: ICreateGmTacticalCommandPreviewInput<TState>,
 ): IInterventionLedgerCommand {
-  const { commandId } = input;
-
-  if (commandId === 'gm.grant-resource') {
-    return buildEconomyCommand(input);
-  }
-
-  if (commandId === 'gm.reload-unit') {
-    return buildUnitReloadCommand(input);
-  }
-
   return buildCombatCommand(
     input,
     input.combatCorrection ?? buildDefaultCombatCorrection(input),
@@ -243,58 +215,10 @@ function advancePhaseTarget<TState>(
     : (input.session?.currentState.phase ?? input.ctx.phase);
 }
 
-function buildUnitReloadCommand<TState>(
-  input: ICreateGmTacticalCommandPreviewInput<TState>,
-): IInterventionLedgerCommand<IGmUnitReloadInterventionCommandPayload> {
-  const { authority, ctx, visibleToPlayerIds } = input;
-  const unitId = selectedOrActiveUnitId(ctx);
-  const payload: IGmUnitReloadInterventionCommandPayload = {
-    unitId,
-    sourceUnitsByRef: {},
-    privateMetadata: buildPrivateMetadata(input),
-    publicSummary: `GM preview requested for active-unit reload on ${unitNameForSummary(input.session, unitId)}.`,
-    visibleToPlayerIds,
-  };
-
-  return {
-    domain: 'unit-reload',
-    kind: 'reload',
-    actorId: authority.actorId,
-    targetRefs: [`unit:${unitId}`, `game:${authority.gameId}`],
-    payload,
-  };
-}
-
-function buildEconomyCommand<TState>(
-  input: ICreateGmTacticalCommandPreviewInput<TState>,
-): IInterventionLedgerCommand {
-  const { authority, visibleToPlayerIds } = input;
-  return {
-    domain: 'economy',
-    kind: 'add',
-    actorId: authority.actorId,
-    targetRefs: [
-      authority.campaignId
-        ? `campaign:${authority.campaignId}`
-        : `game:${authority.gameId}`,
-      `economy:${authority.gameId}`,
-    ],
-    payload: {
-      privateMetadata: buildPrivateMetadata(input),
-      publicSummary: 'GM preview requested for a resource correction.',
-      visibleToPlayerIds,
-    },
-  };
-}
-
 function buildDefaultCombatCorrection<TState>(
   input: ICreateGmTacticalCommandPreviewInput<TState>,
 ): GmCombatInterventionCorrection {
-  const { commandId } = input;
-  if (isNonCombatCommandId(commandId)) {
-    throw new Error(`${commandId} does not map to a combat correction.`);
-  }
-  return DEFAULT_COMBAT_CORRECTION_BUILDERS[commandId](input);
+  return DEFAULT_COMBAT_CORRECTION_BUILDERS[input.commandId](input);
 }
 
 function targetRefsForCombatCorrection(
@@ -306,16 +230,10 @@ function targetRefsForCombatCorrection(
     case 'damage-critical':
     case 'heat-ammo':
     case 'lifecycle':
+    case 'attack-resolution':
       return [`unit:${correction.unitId}`];
     case 'turn-order':
       return [`game:${gameId}`, `game:${gameId}:turn-order`];
-    case 'attack-resolution':
-      return [
-        `game:${gameId}`,
-        `attack-resolution:${correction.attackId || 'unresolved'}`,
-        `unit:${correction.attackerId || 'unresolved-attacker'}`,
-        `unit:${correction.targetId || 'unresolved-target'}`,
-      ];
     case 'objective-state':
       return [
         `game:${gameId}`,
@@ -368,10 +286,4 @@ function unitNameForSummary(
 
 function selectedOrActiveUnitId(ctx: ITacticalCommandContext): string {
   return ctx.selectedUnitId ?? ctx.activeUnitId ?? 'unselected';
-}
-
-function isNonCombatCommandId(
-  commandId: GmTacticalCommandId,
-): commandId is Exclude<GmTacticalCommandId, CombatGmTacticalCommandId> {
-  return NON_COMBAT_COMMAND_IDS.has(commandId);
 }

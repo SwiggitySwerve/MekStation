@@ -13,7 +13,6 @@ import {
   LAM_LOCATIONS,
   QUADVEE_LOCATIONS,
   getLocationsForConfiguration,
-  getLocationsForConfigurationString,
   getLocationsForMechType,
 } from '../mechLocationRegistry';
 
@@ -194,95 +193,6 @@ describe('mechLocationRegistry', () => {
         expect(Array.isArray(result)).toBe(true);
         expect(result.length).toBeGreaterThan(0);
       });
-    });
-  });
-
-  describe('getLocationsForConfigurationString', () => {
-    describe('case variations', () => {
-      it('handles "Biped" (Title case)', () => {
-        const result = getLocationsForConfigurationString('Biped');
-        expect(result).toBe(BIPED_LOCATIONS);
-      });
-
-      it('handles "biped" (lowercase)', () => {
-        const result = getLocationsForConfigurationString('biped');
-        expect(result).toBe(BIPED_LOCATIONS);
-      });
-
-      it('handles "BIPED" (uppercase)', () => {
-        const result = getLocationsForConfigurationString('BIPED');
-        expect(result).toBe(BIPED_LOCATIONS);
-      });
-
-      it('handles "Quad" (Title case)', () => {
-        const result = getLocationsForConfigurationString('Quad');
-        expect(result).toBe(QUAD_LOCATIONS);
-      });
-
-      it('handles "quad" (lowercase)', () => {
-        const result = getLocationsForConfigurationString('quad');
-        expect(result).toBe(QUAD_LOCATIONS);
-      });
-
-      it('handles "QUAD" (uppercase)', () => {
-        const result = getLocationsForConfigurationString('QUAD');
-        expect(result).toBe(QUAD_LOCATIONS);
-      });
-
-      it('handles "Tripod" (Title case)', () => {
-        const result = getLocationsForConfigurationString('Tripod');
-        expect(result).toBe(TRIPOD_LOCATIONS);
-      });
-
-      it('handles "tripod" (lowercase)', () => {
-        const result = getLocationsForConfigurationString('tripod');
-        expect(result).toBe(TRIPOD_LOCATIONS);
-      });
-
-      it('handles "TRIPOD" (uppercase)', () => {
-        const result = getLocationsForConfigurationString('TRIPOD');
-        expect(result).toBe(TRIPOD_LOCATIONS);
-      });
-
-      it('handles "Lam" (Title case)', () => {
-        const result = getLocationsForConfigurationString('Lam');
-        expect(result).toBe(LAM_LOCATIONS);
-      });
-
-      it('handles "lam" (lowercase)', () => {
-        const result = getLocationsForConfigurationString('lam');
-        expect(result).toBe(LAM_LOCATIONS);
-      });
-
-      it('handles "LAM" (uppercase)', () => {
-        const result = getLocationsForConfigurationString('LAM');
-        expect(result).toBe(LAM_LOCATIONS);
-      });
-
-      it('handles "Quadvee" (Title case)', () => {
-        const result = getLocationsForConfigurationString('Quadvee');
-        expect(result).toBe(QUADVEE_LOCATIONS);
-      });
-
-      it('handles "quadvee" (lowercase)', () => {
-        const result = getLocationsForConfigurationString('quadvee');
-        expect(result).toBe(QUADVEE_LOCATIONS);
-      });
-
-      it('handles "QUADVEE" (uppercase)', () => {
-        const result = getLocationsForConfigurationString('QUADVEE');
-        expect(result).toBe(QUADVEE_LOCATIONS);
-      });
-    });
-
-    it('returns BIPED_LOCATIONS as fallback for unknown string', () => {
-      const result = getLocationsForConfigurationString('unknown');
-      expect(result).toBe(BIPED_LOCATIONS);
-    });
-
-    it('returns BIPED_LOCATIONS for empty string', () => {
-      const result = getLocationsForConfigurationString('');
-      expect(result).toBe(BIPED_LOCATIONS);
     });
   });
 

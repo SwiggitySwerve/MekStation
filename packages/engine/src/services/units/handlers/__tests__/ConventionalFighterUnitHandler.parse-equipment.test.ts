@@ -11,10 +11,7 @@ import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
 import { AerospaceCockpitType } from '@/types/unit/AerospaceInterfaces';
 
-import {
-  type ConventionalFighterUnitHandler,
-  createConventionalFighterHandler,
-} from '../ConventionalFighterUnitHandler';
+import { ConventionalFighterUnitHandler } from '../ConventionalFighterUnitHandler';
 // ============================================================================
 import {
   createMockBlkDocument,
@@ -27,7 +24,7 @@ describe('ConventionalFighterUnitHandler', () => {
   let handler: ConventionalFighterUnitHandler;
 
   beforeEach(() => {
-    handler = createConventionalFighterHandler();
+    handler = new ConventionalFighterUnitHandler();
   });
 
   describe('parse', () => {

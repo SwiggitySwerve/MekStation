@@ -315,7 +315,6 @@ export class InfantryUnitHandler extends AbstractUnitTypeHandler<IInfantry> {
         unitType: UnitType.INFANTRY,
         weightClass: WeightClass.LIGHT,
         tonnage: commonFields.tonnage || 0.1,
-        totalWeight: commonFields.tonnage || 0.1,
       }),
       ...typeSpecificFields,
     } as IInfantry;

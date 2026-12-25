@@ -9,12 +9,7 @@ import {
   LOCATION_SLOT_COUNTS,
 } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
-import {
-  buildSlotsByLocation,
-  getLocationsForConfiguration,
-  getLocationDisplayName,
-  LOCATION_DISPLAY_NAMES,
-} from '@/utils/validation/slotValidationUtils';
+import { buildSlotsByLocation } from '@/utils/validation/slotValidationUtils';
 
 // Helper to create mock equipment (minimal interface for slot calculation)
 function createMockEquipment(
@@ -28,83 +23,6 @@ function createMockEquipment(
 }
 
 describe('Slot Validation Utilities', () => {
-  describe('LOCATION_DISPLAY_NAMES', () => {
-    it('should have display names for all MechLocation values', () => {
-      const mechLocations = Object.values(MechLocation);
-
-      mechLocations.forEach((location) => {
-        expect(LOCATION_DISPLAY_NAMES[location]).toBeDefined();
-        expect(typeof LOCATION_DISPLAY_NAMES[location]).toBe('string');
-        expect(LOCATION_DISPLAY_NAMES[location].length).toBeGreaterThan(0);
-      });
-    });
-  });
-
-  describe('getLocationsForConfiguration', () => {
-    it('should return biped locations for BIPED config', () => {
-      const locations = getLocationsForConfiguration(MechConfiguration.BIPED);
-
-      expect(locations).toContain(MechLocation.HEAD);
-      expect(locations).toContain(MechLocation.CENTER_TORSO);
-      expect(locations).toContain(MechLocation.LEFT_TORSO);
-      expect(locations).toContain(MechLocation.RIGHT_TORSO);
-      expect(locations).toContain(MechLocation.LEFT_ARM);
-      expect(locations).toContain(MechLocation.RIGHT_ARM);
-      expect(locations).toContain(MechLocation.LEFT_LEG);
-      expect(locations).toContain(MechLocation.RIGHT_LEG);
-
-      // Should NOT have quad/tripod locations
-      expect(locations).not.toContain(MechLocation.FRONT_LEFT_LEG);
-      expect(locations).not.toContain(MechLocation.CENTER_LEG);
-    });
-
-    it('should return quad locations for QUAD config', () => {
-      const locations = getLocationsForConfiguration(MechConfiguration.QUAD);
-
-      expect(locations).toContain(MechLocation.HEAD);
-      expect(locations).toContain(MechLocation.CENTER_TORSO);
-      expect(locations).toContain(MechLocation.FRONT_LEFT_LEG);
-      expect(locations).toContain(MechLocation.FRONT_RIGHT_LEG);
-      expect(locations).toContain(MechLocation.REAR_LEFT_LEG);
-      expect(locations).toContain(MechLocation.REAR_RIGHT_LEG);
-
-      // Should NOT have biped arm locations
-      expect(locations).not.toContain(MechLocation.LEFT_ARM);
-      expect(locations).not.toContain(MechLocation.RIGHT_ARM);
-    });
-
-    it('should return same locations for QUAD and QUADVEE', () => {
-      const quadLocations = getLocationsForConfiguration(
-        MechConfiguration.QUAD,
-      );
-      const quadveeLocations = getLocationsForConfiguration(
-        MechConfiguration.QUADVEE,
-      );
-
-      expect(quadLocations.sort()).toEqual(quadveeLocations.sort());
-    });
-
-    it('should return tripod locations for TRIPOD config', () => {
-      const locations = getLocationsForConfiguration(MechConfiguration.TRIPOD);
-
-      expect(locations).toContain(MechLocation.CENTER_LEG);
-      expect(locations).toContain(MechLocation.LEFT_ARM);
-      expect(locations).toContain(MechLocation.RIGHT_ARM);
-      expect(locations).toContain(MechLocation.LEFT_LEG);
-      expect(locations).toContain(MechLocation.RIGHT_LEG);
-      expect(locations).toHaveLength(9); // 4 torso + 2 arms + 3 legs
-    });
-
-    it('should return biped locations when undefined', () => {
-      const locations = getLocationsForConfiguration(undefined);
-      const bipedLocations = getLocationsForConfiguration(
-        MechConfiguration.BIPED,
-      );
-
-      expect(locations.sort()).toEqual(bipedLocations.sort());
-    });
-  });
-
   describe('buildSlotsByLocation', () => {
     it('should initialize all locations with 0 used slots', () => {
       const result = buildSlotsByLocation([], MechConfiguration.BIPED);
@@ -113,6 +31,12 @@ describe('Slot Validation Utilities', () => {
         expect(entry.used).toBe(0);
         expect(entry.max).toBeGreaterThan(0);
       });
+    });
+
+    it('should use the biped locations when undefined', () => {
+      expect(buildSlotsByLocation([])).toEqual(
+        buildSlotsByLocation([], MechConfiguration.BIPED),
+      );
     });
 
     it('should use correct max slots from LOCATION_SLOT_COUNTS', () => {
@@ -195,19 +119,6 @@ describe('Slot Validation Utilities', () => {
 
       expect(quadResult[MechLocation.LEFT_ARM]).toBeUndefined();
       expect(quadResult[MechLocation.FRONT_LEFT_LEG]).toBeDefined();
-    });
-  });
-
-  describe('getLocationDisplayName', () => {
-    it('should return correct display names', () => {
-      expect(getLocationDisplayName(MechLocation.HEAD)).toBe('Head');
-      expect(getLocationDisplayName(MechLocation.CENTER_TORSO)).toBe(
-        'Center Torso',
-      );
-      expect(getLocationDisplayName(MechLocation.LEFT_ARM)).toBe('Left Arm');
-      expect(getLocationDisplayName(MechLocation.FRONT_LEFT_LEG)).toBe(
-        'Front Left Leg',
-      );
     });
   });
 });

@@ -579,7 +579,7 @@ async function captureTacticalCommandScreen(
   );
   await expect(budgets).toBeHidden();
   const hold = page.getByTestId('movement-lock-in-btn');
-  await expect(hold).toHaveAccessibleName(/^Hold position/);
+  await expect(hold).toHaveAccessibleName(/^Hold Position/);
   await expect(hold).toBeEnabled();
   const more = panel.getByRole('button', { name: 'More movement options' });
   const posture = panel.getByTestId('movement-posture-palette');
@@ -609,7 +609,7 @@ async function captureTacticalCommandScreen(
   await cost.getByRole('button', { name: 'Remove Evade' }).click();
   await expect(drafts).toHaveCount(0);
   await panel.getByRole('button', { name: 'Back to movement' }).click();
-  await expect(hold).toHaveAccessibleName(/^Hold position/);
+  await expect(hold).toHaveAccessibleName(/^Hold Position/);
   await closeBattlePanel(page);
 
   const menu = battleMenu(page);

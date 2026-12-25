@@ -1134,11 +1134,10 @@ async function runLoad(
           rehydratedCampaignId: readRehydratedCampaignId(),
           serverLookup: 'absent',
         });
-        if (offer.kind === 'adoptable') {
-          dispatchSaveEvent(set, { type: 'record-missing', adoptable: true });
-          return false;
-        }
-        dispatchSaveEvent(set, { type: 'record-missing', adoptable: false });
+        dispatchSaveEvent(set, {
+          type: 'record-missing',
+          adoptable: offer.kind === 'adoptable',
+        });
         return false;
       }
       if (response.status === 426) {

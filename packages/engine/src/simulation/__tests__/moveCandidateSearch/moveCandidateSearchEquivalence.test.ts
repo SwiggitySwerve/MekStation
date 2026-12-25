@@ -16,13 +16,33 @@ import { getMaxMP } from '@/utils/gameplay/movement';
 
 import type { IMove } from '../../ai/types';
 
-import { getValidMoveCandidates } from '../../ai/MoveAI.movement';
+import { getValidMoveCandidates as candidatesWithPaths } from '../../ai/MoveAI.movement';
 import { SeededRandom } from '../../core/SeededRandom';
 import { moveCandidatesAtBase } from './moveCandidatesAtBase.test-helpers';
 import {
   evaluateCorrectedMoveCandidatesOracle,
   isUnchangedCandidateDomain,
 } from './moveCandidatesCorrectedOracle.test-helpers';
+
+/**
+ * The candidates without the route kept for a building on the way, which the
+ * two oracles do not know. Each route must lead step by step to its move's hex.
+ */
+function getValidMoveCandidates(
+  ...input: Parameters<typeof candidatesWithPaths>
+): readonly IMove[] {
+  return candidatesWithPaths(...input).map(({ path, ...move }) => {
+    if (path) {
+      const steps = path.slice(1).map((hex, i) => hexDistance(path[i]!, hex));
+      expect(steps.every((step) => step === 1)).toBe(true);
+      expect([path[0], path.at(-1)]).toEqual([
+        input[1].coord,
+        move.destination,
+      ]);
+    }
+    return move;
+  });
+}
 
 /**
  * Dual-control equivalence suite for `getValidMoveCandidates`:

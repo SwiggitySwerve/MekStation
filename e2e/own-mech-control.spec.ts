@@ -1,7 +1,8 @@
 /**
  * Two people on one side of a hosted match. Each orders only their own
  * 'Mech, a forged order for the other's is refused, the host corrects a value,
- * and takes over for a player who dropped out until that player returns.
+ * and takes over for a player who dropped out until that player returns. In a
+ * match for two the host corrects a shot and a kick at a tank.
  */
 import {
   expect,
@@ -23,8 +24,10 @@ import {
   tapErrorFrames,
 } from './helpers/gmTwoPlayerMatchFlow';
 import { sendOrder } from './helpers/gmTwoPlayerOrders';
+import { advanceToMovement, completePhase } from './helpers/gmTwoPlayerTurns';
 import {
   battleAdvance,
+  battlePanel,
   closeBattlePanel,
   openBattleDetails,
 } from './helpers/sharedBattle';
@@ -36,9 +39,17 @@ const UNITS = [
   ['cal-marauder', 'marauder-mad-3r', 'opponent', { q: 2, r: 0 }],
   ['computer-atlas', 'atlas-as7-d', 'opponent', { q: 2, r: -1 }],
 ] as const;
+const DUEL = [
+  ['dana-atlas', 'atlas-as7-d', 'player', { q: 0, r: 1 }],
+  ['cal-tank', 'vehicles:demolisher-ii-heavy-tank', 'opponent', { q: 0, r: 0 }],
+] as const;
 
-/** Dana hosts, with Bea on the same side and the computer beside Cal. */
-async function createMatch(request: APIRequestContext): Promise<string> {
+/** Dana hosts, with Bea on the same side and the computer beside Cal, or
+ * plays Cal alone. */
+async function createMatch(
+  request: APIRequestContext,
+  units: typeof UNITS | typeof DUEL = UNITS,
+): Promise<string> {
   const auth = await request.post('/api/multiplayer/auth/token', {
     data: { password: PASSWORD },
   });
@@ -48,10 +59,11 @@ async function createMatch(request: APIRequestContext): Promise<string> {
     headers: { Authorization: `Bearer ${token}` },
     data: {
       displayName: 'Dana',
-      layout: '2v2',
-      aiSlots: ['bravo-2'],
+      ...(units === UNITS
+        ? { layout: '2v2', aiSlots: ['bravo-2'] }
+        : { layout: '1v1' }),
       config: { mapRadius: 5, turnLimit: 5 },
-      unitBootstrap: UNITS.map(([unitId, unitRef, side, startHex]) => ({
+      unitBootstrap: units.map(([unitId, unitRef, side, startHex]) => ({
         unitId,
         unitRef,
         side,
@@ -225,6 +237,149 @@ test('each player commands their own unit and the host can take over', async ({
     await picture(dana, info, 'battle-log');
   } finally {
     await Promise.all([dana, bea, cal].map((page) => page.context().close()));
+    await deleteIdentities(request, ids);
+  }
+});
+
+test('the host corrects a shot and a kick at a tank, and the guest still has both after a reload', async ({
+  browser,
+  request,
+}, info) => {
+  test.setTimeout(180_000);
+  const ids: string[] = [];
+  const [dana, cal] = await Promise.all(
+    [0, 1].map(() => openContextPage(browser)),
+  );
+  const socket = tapErrorFrames(dana);
+  await socket.install();
+  try {
+    let room = '';
+    for (const [page, name, slotId] of [
+      [dana, 'Dana', 'alpha-1'],
+      [cal, 'Cal', 'bravo-1'],
+    ] as const) {
+      ids.push((await seedIdentity(request, name, PASSWORD)).id);
+      room ||= await createMatch(request, DUEL);
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto(`/multiplayer/lobby/${room}`);
+      await connectLobby(page, PASSWORD);
+      await markReady(page, slotId);
+    }
+    await dana.getByRole('button', { name: /^launch match$/i }).click();
+    await advanceToMovement(dana, cal);
+
+    const joined = JSON.parse(socket.sent[0]) as {
+      matchId: string;
+      playerId: string;
+    };
+    // The host puts the tank in front of the Atlas, in the next hex.
+    for (const [unitId, , , position] of DUEL) {
+      const facing = unitId === 'dana-atlas' ? 0 : 3;
+      const seen = socket.received.length;
+      sendOrder({ tap: socket, ...joined }, crypto.randomUUID(), {
+        kind: 'GmCorrection',
+        correction: {
+          family: 'position-facing',
+          unitId,
+          position,
+          facing,
+          secondaryFacing: facing,
+        },
+      });
+      await expect
+        .poll(() => socket.received.slice(seen).join(''))
+        .toContain('gm_correction_applied');
+    }
+    await completePhase(dana, cal);
+    const order = async (intent: Record<string, unknown>) => {
+      await expect(pass(dana)).toBeEnabled({ timeout: 20_000 });
+      const seen = socket.received.length;
+      sendOrder({ tap: socket, ...joined }, crypto.randomUUID(), {
+        ...intent,
+        attackerId: 'dana-atlas',
+        targetId: 'cal-tank',
+      });
+      await expect
+        .poll(() => socket.received.slice(seen).join(''))
+        .toContain('attack_declared');
+    };
+    // One laser and one kick. The dice fall as they may.
+    await order({
+      kind: 'Attack',
+      weaponIds: ['atlas-as7-d-medium-laser-1'],
+    });
+    await completePhase(dana, cal);
+    await order({
+      kind: 'Physical',
+      attackType: 'kick',
+      limb: 'leftLeg',
+    });
+    await completePhase(dana, cal);
+    expect(socket.frames).toEqual([]);
+
+    const tank = async () => {
+      await cal.getByTestId('unit-token-cal-tank').click();
+      await expect(battlePanel(cal)).toBeVisible();
+      const text = await battlePanel(cal).innerText();
+      await closeBattlePanel(cal);
+      return text;
+    };
+    const asRolled = await tank();
+
+    // The host turns each of the two around.
+    await openBattleDetails(dana, 'Match Details');
+    const fix = dana.getByTestId('networked-gm-correction');
+    await fix.getByText('Correct a Value').click();
+    await fix.getByLabel('Correction').selectOption({ label: 'Attack' });
+    const attacks = fix.getByLabel('Attack', { exact: true });
+    await expect(attacks.locator('option')).toHaveText([
+      /kick/i,
+      /Medium Laser/,
+    ]);
+    for (const made of ['Medium Laser', 'kick']) {
+      const option = attacks.locator('option', { hasText: made });
+      await attacks.selectOption((await option.getAttribute('value'))!);
+      const result = fix.getByLabel('Result');
+      const hit = (await result.inputValue()) === 'hit';
+      await result.selectOption(hit ? 'miss' : 'hit');
+      // Neither attack does 7, so the two rulings never cancel out.
+      if (!hit) {
+        await fix.getByLabel('Location').selectOption({ label: 'Front' });
+        await fix.getByLabel('Damage').fill('7');
+      }
+      await expect(fix.getByTestId('gm-attack-changes')).toContainText('→');
+      await picture(dana, info, 'correct-' + made.replace(' ', '-'));
+      await fix.getByTestId('gm-correction-apply').click();
+      await expect(fix.getByTestId('gm-correction-status')).toHaveText(
+        'Corrected. Every player sees the new value.',
+      );
+    }
+
+    const rulings = async () => {
+      await cal.getByTestId('compact-menu').click();
+      await cal.getByTestId('event-log-toggle').click();
+      const rows = cal
+        .getByTestId('event-log-content')
+        .getByRole('listitem')
+        .filter({ hasText: /(Medium Laser|Kick) \(GM\)/ });
+      await expect(rows).toHaveCount(2, { timeout: 20_000 });
+      const text = await rows.allInnerTexts();
+      await closeBattlePanel(cal);
+      return text;
+    };
+    const told = await rulings();
+    await expect.poll(tank).not.toBe(asRolled);
+    const corrected = await tank();
+    await cal.reload();
+    await expect(cal.locator('[data-battle-root]')).toBeVisible({
+      timeout: 30_000,
+    });
+    expect(await rulings()).toEqual(told);
+    await expect.poll(tank).toBe(corrected);
+    await picture(cal, info, 'guest-reloaded');
+    expect(socket.frames).toEqual([]);
+  } finally {
+    await Promise.all([dana, cal].map((page) => page.context().close()));
     await deleteIdentities(request, ids);
   }
 });

@@ -86,7 +86,6 @@ import {
   applyMovementDeclared,
   applyMovementEnhancementActivated,
   applyMovementLocked,
-  applyPhysicalAttackLocked,
   applyRuntimeMovementStateChanged,
 } from './actionLocking';
 import { applyAircraftCrashed } from './aircraftCrash';
@@ -314,7 +313,7 @@ const EVENT_HANDLERS: Partial<Record<GameEventType, EventHandler>> = {
   [GameEventType.UnitStood]: withPayload<IUnitStoodPayload>(applyUnitStood),
   [GameEventType.PhysicalAttackDeclared]:
     withPayload<IPhysicalAttackDeclaredPayload>(applyPhysicalAttackDeclared),
-  [GameEventType.PhysicalAttackLocked]: applyPhysicalAttackLocked,
+  [GameEventType.PhysicalAttackLocked]: applyAttackLocked,
   [GameEventType.LocationDestroyed]:
     withPayload<ILocationDestroyedPayload>(applyLimbLeftInHex),
   [GameEventType.PhysicalAttackResolved]:

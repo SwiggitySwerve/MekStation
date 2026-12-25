@@ -241,6 +241,48 @@ describe('buildDailyBattleAuditEntry', () => {
     expect(entry?.pilotsKia).toBe(0);
   });
 
+  // A battle names its units by itself, so two pilots of the same design carry
+  // the same unit id in two battles of one day.
+  it('counts two pilots whose units share an id, and one pilot once', () => {
+    const wounded = {
+      conscious: true,
+      wounds: 1,
+      killed: false,
+      finalStatus: PilotFinalStatus.Wounded,
+    };
+    const fight = (
+      matchId: string,
+      pilotRef: string,
+      pilotState?: IUnitCombatDelta['pilotState'],
+    ) =>
+      makeOutcome({
+        matchId,
+        unitDeltas: [
+          makeDelta({
+            unitId: 'player-1-atlas-as7-d',
+            pilotRef,
+            ...(pilotState && { pilotState }),
+          }),
+        ],
+      });
+    const entry = buildDailyBattleAuditEntry({
+      before: makeCampaign(),
+      after: makeCampaign(),
+      beforeRoster: [],
+      afterRoster: [],
+      appliedOutcomes: [
+        fight('match-1', 'pilot-A', wounded),
+        fight('match-2', 'pilot-B'),
+        fight('match-3', 'pilot-C', wounded),
+        fight('match-4', 'pilot-C', wounded),
+      ],
+      events: [],
+      date: new Date('3025-06-15'),
+    });
+
+    expect(entry?.pilotsWounded).toBe(2);
+  });
+
   it('sums campaignXpEarned delta across before/after roster snapshots', () => {
     // Per PR4 of `wire-iperson-hard-cutover`: XP delta now diffs the
     // beforeRoster/afterRoster snapshots (the legacy personnel Map is

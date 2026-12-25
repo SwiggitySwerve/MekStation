@@ -1,5 +1,3 @@
-import type { ArmorTypeEnum } from '@/types/construction/ArmorType';
-import type { VehicleEngineType } from '@/types/construction/EngineType';
 import type { ProtoMechState } from '@/unit-editor/protoMechState';
 
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
@@ -20,9 +18,6 @@ import {
   type BattleArmorWeightClassLabel,
 } from '@/utils/construction/battlearmor/weightClass';
 import { entryAt } from '@/utils/indexed';
-
-import { encodeBlkArmorType } from './BlkArmorCodes';
-import { encodeBlkEngine } from './blkEngineIdentity';
 
 export function formatMotionType(motionType: GroundMotionType): string {
   const map: Record<GroundMotionType, string> = {
@@ -70,14 +65,6 @@ export function formatTechType(
   if (techBase === TechBase.CLAN && rulesLevel === RulesLevel.INTRODUCTORY)
     return 'Clan Level 2';
   return `${base} ${levelMap[rulesLevel] || 'Level 2'}`;
-}
-
-export function formatEngineTypeCode(engineType: VehicleEngineType): string {
-  return encodeBlkEngine(engineType);
-}
-
-export function formatArmorTypeCode(armorType: ArmorTypeEnum): string {
-  return String(encodeBlkArmorType(armorType));
 }
 
 export function formatArmorTechCode(techBase: TechBase): string {

@@ -14,6 +14,7 @@ import type {
   IGameUnit,
   IHexCoordinate,
   IHexGrid,
+  MovementTravelMode,
 } from '@/types/gameplay';
 
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
@@ -21,7 +22,6 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { itemAt } from '@/utils/indexed';
 
 import type { IMovementCostContext } from './movement/costContext';
-import type { UnitMovementType } from './movement/types';
 
 import { isFreeForAll, battleSides } from './battleSides';
 import { readBattleDeployment } from './deployPlacement';
@@ -42,7 +42,7 @@ import { createGridFromHexTerrain } from './sessionTerrain';
 import { groundedDropShipFootprint } from './unitFootprint';
 
 interface IStarter {
-  readonly movementType: UnitMovementType;
+  readonly movementType: MovementTravelMode;
   readonly context: IMovementCostContext;
   readonly infantry: boolean;
   /** Levels above the ground. */
@@ -56,7 +56,7 @@ function starterOf(unit: IGameUnit): IStarter {
     unit.unitType === UnitType.BATTLE_ARMOR;
   const movementType = (unit.movementMode ??
     unit.motionType?.toLowerCase() ??
-    'walk') as UnitMovementType;
+    'walk') as MovementTravelMode;
   return {
     movementType,
     infantry,

@@ -662,7 +662,7 @@ describe('GM objective correction', () => {
     [marker('player', 3), /0 to 2.*never .*wins/],
     [marker('player', -1), /0 to 2/],
     [marker('player', 0.5), /0 to 2/],
-    [{ ...marker('player', 1), objectiveId: 'nowhere' }, /no objective/i],
+    [{ ...marker('player', 1), objectiveId: 'nowhere' }, /no such objective/i],
   ])('refuses %j', async (correction, reason) => {
     expectRefused(await withObjective(), correction, reason);
   });

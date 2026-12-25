@@ -12,7 +12,7 @@ import { BattleArmorChassisType } from '@/types/unit/PersonnelInterfaces';
 // MiscType.java:11906-12035 (pin 48fcb2f64).
 const nameSet = (...names: string[]) =>
   new Set(names.map((name) => name.toLowerCase()));
-const MYOMER_BOOSTER = nameSet(
+export const MYOMER_BOOSTER = nameSet(
   'CLBAMyomerBooster',
   'CLBAMB',
   'BAMyomerBooster',

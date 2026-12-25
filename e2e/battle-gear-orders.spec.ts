@@ -527,7 +527,7 @@ test('a Stuka turns, flies its orders and takes no ground moves @game', async ({
     // The ground movement panel stays away.
     await expect(page.getByText(/Commit Move/)).toHaveCount(0);
     await expect(
-      page.getByRole('button', { name: 'Pass activation', exact: true }),
+      page.getByRole('button', { name: 'Pass Activation', exact: true }),
     ).toHaveCount(0);
   });
   await flight.getByRole('button', { name: 'Turn Left' }).click();

@@ -268,22 +268,10 @@ export function effectiveSafeThrust(
 /** The key an arc's armor is kept under: `LeftWing` is `leftWing`. */
 export function arcArmorKey(
   arc: Exclude<AerospaceArc, AerospaceArc.FUSELAGE>,
-): string {
-  return arc.charAt(0).toLowerCase() + arc.slice(1);
+): keyof IAerospaceArcArmor {
+  return (arc.charAt(0).toLowerCase() +
+    arc.slice(1)) as keyof IAerospaceArcArmor;
 }
-
-const arcArmorReaders: Record<
-  AerospaceArc,
-  (armor: IAerospaceArcArmor) => number
-> = {
-  [AerospaceArc.NOSE]: (armor) => armor.nose,
-  [AerospaceArc.LEFT_WING]: (armor) => armor.leftWing ?? 0,
-  [AerospaceArc.RIGHT_WING]: (armor) => armor.rightWing ?? 0,
-  [AerospaceArc.LEFT_SIDE]: (armor) => armor.leftSide ?? 0,
-  [AerospaceArc.RIGHT_SIDE]: (armor) => armor.rightSide ?? 0,
-  [AerospaceArc.AFT]: (armor) => armor.aft,
-  [AerospaceArc.FUSELAGE]: () => 0,
-};
 
 /**
  * Read armor for a given arc from the combat state.
@@ -294,28 +282,9 @@ export function getArcArmor(
   state: IAerospaceCombatState,
   arc: AerospaceArc,
 ): number {
-  return arcArmorReaders[arc]?.(state.armorByArc) ?? 0;
+  if (arc === AerospaceArc.FUSELAGE) return 0;
+  return state.armorByArc[arcArmorKey(arc)] ?? 0;
 }
-
-const arcArmorWriters: Partial<
-  Record<
-    AerospaceArc,
-    (armor: IAerospaceArcArmor, value: number) => IAerospaceArcArmor
-  >
-> = {
-  [AerospaceArc.NOSE]: (armor, value) => ({ ...armor, nose: value }),
-  [AerospaceArc.LEFT_WING]: (armor, value) => ({ ...armor, leftWing: value }),
-  [AerospaceArc.RIGHT_WING]: (armor, value) => ({
-    ...armor,
-    rightWing: value,
-  }),
-  [AerospaceArc.LEFT_SIDE]: (armor, value) => ({ ...armor, leftSide: value }),
-  [AerospaceArc.RIGHT_SIDE]: (armor, value) => ({
-    ...armor,
-    rightSide: value,
-  }),
-  [AerospaceArc.AFT]: (armor, value) => ({ ...armor, aft: value }),
-};
 
 /**
  * Return a new arc-armor map with `value` written to `arc`.
@@ -325,7 +294,8 @@ export function setArcArmor(
   arc: AerospaceArc,
   value: number,
 ): IAerospaceArcArmor {
-  return arcArmorWriters[arc]?.(armor, value) ?? armor;
+  if (arc === AerospaceArc.FUSELAGE) return armor;
+  return { ...armor, [arcArmorKey(arc)]: value };
 }
 
 // ============================================================================

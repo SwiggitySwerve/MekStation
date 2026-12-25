@@ -16,6 +16,7 @@ import {
   buildEnemyAIUnits,
   chooseInteractiveAntiMekOrder,
   chooseInteractiveGearOrders,
+  chooseInteractiveShelterFire,
   chooseInteractiveWeaponAttack,
 } from '@/engine/InteractiveSession.ai';
 import { buildInteractiveSessionUnitMaps } from '@/engine/InteractiveSession.setup';
@@ -24,6 +25,7 @@ import {
   type CampaignAction,
 } from '@/lib/campaign/battle/campaignAction';
 import { deriveBattleSeed } from '@/lib/campaign/fastForward/deriveBattleSeed';
+import { plannedShotOrders } from '@/simulation/ai/AISwitchedGear';
 import { shouldClearRotaryJams } from '@/simulation/ai/AIUnitOrders';
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
@@ -140,13 +142,32 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
     });
     const antiMek = chooseInteractiveAntiMekOrder(context, unit, proposal);
     if (antiMek) return { kind: 'Physical', attackerId: unitId, ...antiMek };
+    const shelling = chooseInteractiveShelterFire(context, unit, proposal, {
+      canTwist: composed,
+    });
     // One order to a step; the shots are chosen anew after each.
-    const order = chooseInteractiveGearOrders(context, unit, proposal).find(
-      (gear) => giveGearOrder(session, unitId, gear) !== session,
-    );
+    const order = (
+      shelling
+        ? plannedShotOrders(shelling.turns)
+        : chooseInteractiveGearOrders(context, unit, proposal)
+    ).find((gear) => giveGearOrder(session, unitId, gear) !== session);
     if (order) return { ...order, unitId };
+    if (shelling) {
+      const { hex, weaponIds: guns, ...shot } = shelling.order;
+      return {
+        kind: 'HexAttack',
+        ...shot,
+        hex: { ...hex },
+        weaponIds: [...guns],
+      };
+    }
     if (!proposal) return pass;
-    const { targetId, weapons: weaponIds, secondaryFacing } = proposal.payload;
+    const {
+      targetId,
+      weapons: weaponIds,
+      secondaryFacing,
+      frontTurretFacing,
+    } = proposal.payload;
     const modesByWeaponId = weaponFireModesOf(proposal.payload);
     const aimedLocation = proposal.payload.aimedLocations?.[targetId];
     // The computer calls a direction, never the bare cost of one.
@@ -164,6 +185,7 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
       ...(composed && aimedLocation ? { aimedLocation } : {}),
       ...(composed && calledShots ? { calledShots } : {}),
       ...(secondaryFacing !== undefined ? { secondaryFacing } : {}),
+      ...(frontTurretFacing !== undefined ? { frontTurretFacing } : {}),
     };
   }
   if (unit.isWithdrawing) return pass;

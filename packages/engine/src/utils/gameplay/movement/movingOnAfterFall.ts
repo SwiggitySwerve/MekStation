@@ -1,11 +1,12 @@
 /**
- * Moving on after a fall or a sideslip. With `falls_end_movement` off (the
+ * Moving on after a fall, a sideslip or a mine. With `falls_end_movement` off (the
  * default, MegaMek GameOptions.java:292), a unit that fell during its own move
  * acts again at once while its MP used is below its run MP, unless it jumped or
  * stood carefully (MovePathHandler.java:1868-1900). A failed stand-up is such
  * a fall too (MovePathHandler.java:3037-3063); a skid ends the turn (:3660).
  * A vehicle whose sideslip leaves it MP acts again too, unless it is destroyed
  * or is a VTOL or WiGE back on the ground (MovePathHandler.java:3769-3785).
+ * So does a unit that set off a mine before its last step (:4103).
  * The unit keeps the MP and hexes it used (MoveStep.java:1053-1054).
  */
 import { getHeatMovementPenalty } from '@/constants/heat';
@@ -42,13 +43,14 @@ export function cutShortMoveLabel(
   unit: Pick<IUnitGameState, 'movingOnAfterFall' | 'combatState'>,
 ): string | null {
   if (mpSpentBeforeFall(unit) === 0) return null;
+  if (unit.movingOnAfterFall?.mine) return 'the move over the mine';
   return unit.combatState?.kind === 'vehicle'
     ? 'the move before the sideslip'
     : 'the move before the fall';
 }
 
 /**
- * Why an order cannot follow a fall or sideslip: it cannot jump, nor change
+ * Why an order cannot follow a fall, a sideslip or a mine: it cannot jump, nor change
  * facing without moving. MegaMek refuses a jump while prone
  * (MoveStep.java:2276) and gives no next turn after one (MovePathHandler.java:1882).
  */
@@ -64,10 +66,10 @@ export function movingOnRefusal(
     ((order?.to && !hexEquals(order.to, unit.position)) ||
       (order?.facing !== undefined && order.facing !== unit.facing))
   ) {
-    return 'A unit moving on after a fall or sideslip must move or end its move';
+    return 'A unit moving on after its first move must move or end its move';
   }
   if (movementType === MovementType.Jump) {
-    return 'A unit moving on after a fall or sideslip cannot jump';
+    return 'A unit moving on after its first move cannot jump';
   }
   return standUpMode === 'careful'
     ? carefulStandRefusal(mpSpentBeforeFall(unit))

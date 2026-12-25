@@ -159,6 +159,29 @@ async function nameHouse(page: Page, factionId: string): Promise<void> {
   }, factionId);
 }
 
+/** Every campaign subtitle the page shows from now on, in order. */
+async function recordFactions(page: Page): Promise<() => Promise<string[]>> {
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    (window as unknown as { __factions: string[] }).__factions = seen;
+    new MutationObserver(() => {
+      const [shown] =
+        /Faction: [\w ]+/.exec(
+          document.querySelector('h1')?.parentElement?.innerText ?? '',
+        ) ?? [];
+      if (shown && shown !== seen.at(-1)) seen.push(shown);
+    }).observe(document.body, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+  });
+  return () =>
+    page.evaluate(
+      () => (window as unknown as { __factions: string[] }).__factions,
+    );
+}
+
 /** The day of the campaign the page holds; not every page shows it. */
 async function readHeldDate(page: Page): Promise<string | undefined> {
   return page.evaluate(() => {
@@ -450,6 +473,7 @@ test.describe('live co-op campaign two-browser journey', () => {
         .getByTestId('join-coop-password-input')
         .fill(GUEST_PASSWORD);
 
+      const factionsShown = await recordFactions(guestPage);
       const guestTokenResponse = guestPage.waitForResponse(
         (response) =>
           response.url().includes('/api/multiplayer/auth/token') &&
@@ -476,6 +500,7 @@ test.describe('live co-op campaign two-browser journey', () => {
       await expect(
         guestPage.getByText('Faction: Draconis Combine'),
       ).toBeVisible({ timeout: 20_000 });
+      expect(await factionsShown()).toEqual(['Faction: Draconis Combine']);
       await nameHouse(hostPage, 'Federated Suns');
       await expect
         .poll(readFaction, { timeout: 20_000 })
