@@ -430,8 +430,8 @@ export interface IUnitGameState {
   /** Hexes moved this turn */
   readonly hexesMovedThisTurn: number;
   /**
-   * Set while a unit whose move a fall ended may still move: the MP and hexes
-   * used. Cleared when its movement locks or the turn ends.
+   * Set while a unit whose move a fall or sideslip ended may still move: the
+   * MP and hexes used. Cleared when its movement locks or the turn ends.
    */
   readonly movingOnAfterFall?: {
     readonly mpSpent: number;
@@ -498,6 +498,11 @@ export interface IUnitGameState {
   readonly hasIndustrialTSM?: boolean;
   /** An IndustrialMech, whose sensors fail at the first hit. */
   readonly hasIndustrialStructure?: boolean;
+  /**
+   * An IndustrialMech on a combustion or fuel cell engine: standing up builds
+   * no heat (MegaMek 48fcb2f64 MovePathHandler.java:3040-3047).
+   */
+  readonly standsWithoutHeat?: boolean;
   /** MASC installed; activation is explicit per combat state/intent. */
   readonly hasMASC?: boolean;
   /** Supercharger installed; activation is explicit per combat state/intent. */

@@ -22,6 +22,7 @@ import { narcHelpsToHit } from '@/utils/gameplay/designatorMarkers';
 import { isIndirectFireCapable } from '@/utils/gameplay/indirectFire';
 import { resolveIndirectFireLosContext } from '@/utils/gameplay/indirectFireSpotters';
 import { calculateLOS, type ILOSResult } from '@/utils/gameplay/lineOfSight';
+import { standUpTryHeat } from '@/utils/gameplay/movement/declaredHeat';
 import { proneWeaponChoice } from '@/utils/gameplay/proneFire';
 import { weaponRangeProfile } from '@/utils/gameplay/range';
 import { recordedFiringFacts } from '@/utils/gameplay/recordedFiringFacts';
@@ -82,9 +83,16 @@ export function withAttackSight(
     readonly environmentalConditions?: IAIUnitState['environmentalConditions'];
   },
 ): IAIUnitState {
+  const state = currentState.units[unit.unitId];
+  const standUpHeatThisTurn = state
+    ? standUpTryHeat(
+        events.filter(({ turn }) => turn === currentState.turn),
+        state,
+      )
+    : 0;
   const attacker = withProneFire(
-    unit,
-    currentState.units[unit.unitId],
+    standUpHeatThisTurn ? { ...unit, standUpHeatThisTurn } : unit,
+    state,
     optionalRules,
   );
   const firingFacts = recordedFiringFacts(currentState, events, rosterUnits)?.[

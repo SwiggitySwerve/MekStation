@@ -1,6 +1,7 @@
 import type { IBudgetProjectionContext } from '@/lib/battle-session/planning/movementIntent';
 import type { IGroundTurnRules } from '@/utils/gameplay/movement/groundTurnRules';
 
+import { turnsWhileProne } from '@/lib/battle-session/planning/movementIntent.composition';
 import {
   MovementType,
   type IEnvironmentalConditions,
@@ -91,7 +92,7 @@ export function implicitStandingMpCostForIntent(
   hasJustStood = false,
 ): number {
   const spent = mpSpentBeforeFall(unit);
-  if (hasStandUpPostureBeforeLocomotion(intent)) {
+  if (turnsWhileProne(intent) || hasStandUpPostureBeforeLocomotion(intent)) {
     return spent;
   }
   return (
@@ -112,7 +113,12 @@ export function intentStartsAfterStanding(
   mode: MovementType,
   hasJustStood = false,
 ): boolean {
-  if (mode === MovementType.Jump || mode === MovementType.Stationary) {
+  if (
+    mode === MovementType.Jump ||
+    mode === MovementType.Stationary ||
+    // A unit that stays prone pays for its turn.
+    turnsWhileProne(intent)
+  ) {
     return false;
   }
   return (
