@@ -39,7 +39,7 @@ export function daysAwaitPilotVault(
 
 /**
  * Load the vault before days are played, when they need it. Null when there is
- * nothing to wait for. Days still pass when the load fails.
+ * nothing to wait for. After a load that failed `daysAwaitPilotVault` stays true.
  */
 export function loadPilotVaultForDays(
   campaign: ICampaign,

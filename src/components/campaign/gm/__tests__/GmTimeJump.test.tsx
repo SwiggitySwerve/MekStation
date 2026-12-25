@@ -367,6 +367,19 @@ describe('a game master time jump', () => {
     expect(useCampaignRosterStore.getState().pilots[0].xp).toBeGreaterThan(0);
   });
 
+  it('takes the last correction away while the next preview waits', async () => {
+    open(company());
+    render(<Ledger />);
+    previewJump('1');
+    await approve();
+    expect(screen.getByTestId('gm-ledger-preview-time-effect')).toBeVisible();
+
+    act(() => void holdPilots());
+    previewJump('45');
+    expect(screen.getByTestId('gm-ledger-preview-missing')).toBeVisible();
+    expect(screen.queryByTestId('gm-ledger-preview-time-effect')).toBeNull();
+  });
+
   it('says when the pilots could not be loaded, and tries again', async () => {
     open(company());
     const arrive = holdPilots();

@@ -5,8 +5,9 @@
  * for one 15 s abort per day (PILOT_REQUEST_TIMEOUT_MS, usePilotStore.api.ts).
  *
  * - One GET per run, whether the API fails at once or hangs until the abort.
- *   Every day still stands, the battle stays queued with the existing error,
- *   and the error is toasted once.
+ *   No day passes then.
+ * - A run the player starts without the pilot records sends none: every day
+ *   stands, the battle stays queued, and its error is toasted once.
  * - A later, separate advance tries the load again.
  * - A load that succeeds on day 1 applies the battle once.
  *
@@ -107,16 +108,27 @@ describe('2.3.84: a multi-day advance tries the vault load once', () => {
   beforeEach(resetDayWorld);
   afterEach(resetDayWorld);
 
-  it('a failing pilot API: Advance Week sends one GET, all 7 days stand, the battle stays queued with one error', async () => {
+  it('a failing pilot API: Advance Week sends one GET and no day passes', async () => {
+    const { store, held } = await buildUnloadedWorld();
+    const before = store.getState().campaign;
+
+    const pending = store.getState().advanceDays(7);
+    await failOpenGets(held);
+    expect(await pending).toBeNull();
+
+    expect(gets(held)).toHaveLength(1);
+    expect(store.getState().campaign).toBe(before);
+    expect(store.getState().dayAdvanceInFlight).toBe(false);
+  });
+
+  it('without the pilot records, as the player chose: Advance Week sends no GET, all 7 days stand, the battle stays queued with one error', async () => {
     const { store, held, pilotId } = await buildUnloadedWorld();
     const start = store.getState().campaign!.currentDate.getTime();
 
-    const pending = store.getState().advanceDays(7);
-    for (let day = 0; day < 7; day += 1) await failOpenGets(held);
-    const reports = await pending;
+    const reports = await store.getState().advanceDays(7, true);
     await drain(held);
 
-    expect(gets(held)).toHaveLength(1);
+    expect(gets(held)).toHaveLength(0);
     expect(reports).toHaveLength(7);
     expect(store.getState().campaign!.currentDate.getTime()).toBe(
       start + 7 * DAY_MS,
@@ -125,10 +137,10 @@ describe('2.3.84: a multi-day advance tries the vault load once', () => {
     expectQueuedWithError(store, pilotId, held);
   });
 
-  it('a pilot API that never answers: Advance Week finishes once the one GET hits its 15 s abort', async () => {
+  it('a pilot API that never answers: Advance Week ends once the one GET hits its 15 s abort', async () => {
     const timeouts = controlAbortTimeouts();
-    const { store, held, pilotId } = await buildUnloadedWorld();
-    const start = store.getState().campaign!.currentDate.getTime();
+    const { store, held } = await buildUnloadedWorld();
+    const before = store.getState().campaign;
 
     const run = track(store.getState().advanceDays(7));
     await flush();
@@ -138,7 +150,7 @@ describe('2.3.84: a multi-day advance tries the vault load once', () => {
     expect(run.settled).toBe(false);
 
     // The bound passes: every abort timeout the store asked for fires. The
-    // GET aborts, and the rest of the week runs at once.
+    // GET aborts, and the week ends before its first day.
     for (const { controller } of timeouts) {
       controller.abort(
         new DOMException('The operation timed out.', 'TimeoutError'),
@@ -153,19 +165,16 @@ describe('2.3.84: a multi-day advance tries the vault load once', () => {
     expect(gets(held)[0].signal).toBe(timeouts[0].controller.signal);
     expect(gets(held)).toHaveLength(1);
     expect(open(held, 'GET')).toEqual([]);
-    expect(run.value).toHaveLength(7);
-    expect(store.getState().campaign!.currentDate.getTime()).toBe(
-      start + 7 * DAY_MS,
-    );
+    expect(run.value).toBeNull();
+    expect(store.getState().campaign).toBe(before);
     expect(store.getState().dayAdvanceInFlight).toBe(false);
-    expectQueuedWithError(store, pilotId, held);
   });
 
   it('a later, separate advance tries the load again, and applies the battle once it loads', async () => {
     const { store, held, pilotId } = await buildUnloadedWorld();
     const failed = store.getState().advanceDays(7);
-    for (let day = 0; day < 7; day += 1) await failOpenGets(held);
-    await failed;
+    await failOpenGets(held);
+    expect(await failed).toBeNull();
     await drain(held);
     expect(gets(held)).toHaveLength(1);
 
@@ -198,16 +207,14 @@ describe('2.3.84: a multi-day advance tries the vault load once', () => {
     expect(vaultErrorToasts()).toEqual([]);
   });
 
-  it('single-day advances are unchanged: each one after a failure tries the load again', async () => {
-    const { store, held, pilotId } = await buildUnloadedWorld();
+  it('a single day after a failure tries the load again', async () => {
+    const { store, held } = await buildUnloadedWorld();
 
     for (let day = 1; day <= 2; day += 1) {
       const pending = store.getState().advanceDay();
       await failOpenGets(held);
-      expect(await pending).not.toBeNull();
-      await drain(held);
+      expect(await pending).toBeNull();
       expect(gets(held)).toHaveLength(day);
     }
-    expectQueuedWithError(store, pilotId, held);
   });
 });

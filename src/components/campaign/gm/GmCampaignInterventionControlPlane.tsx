@@ -381,7 +381,7 @@ export function GmCampaignInterventionControlPlane({
         )
       ) : null}
 
-      {preview ? (
+      {preview && !missing ? (
         <GmPreviewPanel
           preview={preview}
           base={previewBase}
