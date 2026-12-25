@@ -92,17 +92,19 @@ export {
   buildStandIntent,
   buildTorsoTwistIntent,
   buildWithdrawIntent,
-  type IActivateMovementEnhancementIntentPayload,
-  type IConcedeIntentPayload,
-  type IDeclareAttackIntentPayload,
-  type IDeclareMovementIntentPayload,
-  type IDeclarePhysicalIntentPayload,
-  type IEjectIntentPayload,
-  type IEndPhaseIntentPayload,
-  type IGoProneIntentPayload,
-  type IChangeAltitudeIntentPayload,
-  type IStandIntentPayload,
-  type IWithdrawIntentPayload,
+} from './intentTranslationBuilders';
+export type {
+  IActivateMovementEnhancementIntentPayload,
+  IConcedeIntentPayload,
+  IDeclareAttackIntentPayload,
+  IDeclareMovementIntentPayload,
+  IDeclarePhysicalIntentPayload,
+  IEjectIntentPayload,
+  IEndPhaseIntentPayload,
+  IGoProneIntentPayload,
+  IChangeAltitudeIntentPayload,
+  IStandIntentPayload,
+  IWithdrawIntentPayload,
 } from './intentTranslationPayloads';
 
 // =============================================================================
@@ -187,8 +189,6 @@ export type IntentTranslationResult =
 export interface IIntentTranslationAuthorityContext {
   /** Authoritative battle map grid used for movement, LOS, range, cover, and fog checks. */
   readonly grid?: IHexGrid;
-  /** Legacy alias for `grid`; honored when `grid` is omitted. */
-  readonly movementGrid?: IHexGrid;
   readonly movementByUnit?: ReadonlyMap<string, IMovementCapability>;
   readonly weaponsByUnit?: ReadonlyMap<string, readonly IWeapon[]>;
   /**

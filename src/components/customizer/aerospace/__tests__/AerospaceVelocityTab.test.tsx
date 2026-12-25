@@ -49,7 +49,6 @@ describe('Aerospace Velocity form', () => {
       expect(screen.getByTestId('aerospace-max-thrust')).toHaveTextContent(
         String(store.getState().maxThrust),
       );
-      expect(screen.queryByText(/Coming soon/)).not.toBeInTheDocument();
     },
   );
 

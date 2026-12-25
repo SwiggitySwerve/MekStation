@@ -14,7 +14,6 @@ import {
   DFA_DAMAGE_MULTIPLIER,
   DFA_TARGET_DAMAGE_DIVISOR,
   KICK_DAMAGE_DIVISOR,
-  LANCE_CHARGE_DAMAGE_MULTIPLIER,
   PUNCH_DAMAGE_DIVISOR,
 } from './constants';
 import {
@@ -391,21 +390,13 @@ export function calculateRetractableBladeDamage(
 }
 
 /**
- * Per `implement-physical-attack-phase` task 9.4: lance damage is
- * floor(weight / 5); when the attacker is charging (caller sets
- * `attackType: 'charge'` with lance context, or passes an override via
- * `hexesMoved`), the result is doubled. We keep the charge-multiplier
- * decision at the caller (`resolvePhysicalAttack`) because the same
- * lance-equipped mech can deliver either a stationary swing or a charge.
+ * A fifth of the tonnage (ClubAttackAction.java:114). A charge gets nothing
+ * from a lance in Total Warfare (TWRulesPhysical.java:155).
  */
-export function calculateLanceDamage(
-  input: IPhysicalAttackInput,
-  isCharging: boolean = false,
-): number {
-  const base = handWeaponBaseDamage('lance', input.attackerTonnage);
+export function calculateLanceDamage(input: IPhysicalAttackInput): number {
   return strengthenedWeaponDamage(
     input,
-    isCharging ? base * LANCE_CHARGE_DAMAGE_MULTIPLIER : base,
+    handWeaponBaseDamage('lance', input.attackerTonnage),
   );
 }
 

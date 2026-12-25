@@ -368,17 +368,12 @@ function automaticPhysicalAttackSelection(options: {
       targetObjectType: physicalTargetObjectTypeForUnitType(target.unitType),
       weaponsFiredThisTurn: options.weaponUsage.weaponsFiredThisTurn,
       optionalRules: options.optionalRules,
-      tacOpsGrapplingEnabled:
-        options.optionalRules?.includes('tacops_grappling'),
       attackerGrappledTargetId: options.unit.grappledUnitId,
       targetGrappledTargetId: target.grappledUnitId,
       attackerIsGrappleAttacker: options.unit.isGrappleAttacker,
       targetIsGrappleAttacker: target.isGrappleAttacker,
       attackerChainWhipGrappled: options.unit.isChainWhipGrappled,
       ...chainWhipInputFields(options.unit, target),
-      tacOpsJumpJetAttackEnabled: options.optionalRules?.includes(
-        'tacops_jump_jet_attack',
-      ),
       jumpJetAttackSelectedLeg: 'right',
       rightReadyJumpJetCount: options.movement.attackerJumpJetMP,
       leftLegWeaponFiredThisTurn:

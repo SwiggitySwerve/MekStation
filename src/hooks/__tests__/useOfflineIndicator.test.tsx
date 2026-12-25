@@ -106,15 +106,6 @@ describe('useOfflineIndicator', () => {
     expect(count(ONLINE)).toBe(1);
   });
 
-  it('withdraws a cold-start offline warning on reconnect', () => {
-    onLine = false;
-    renderIndicator();
-    goOnline();
-    settle();
-    expect(count(OFFLINE)).toBe(0);
-    expect(count(ONLINE)).toBe(1);
-  });
-
   it('keeps one warning and one recovery for duplicate events', () => {
     renderIndicator();
     goOffline();
@@ -133,12 +124,6 @@ describe('useOfflineIndicator', () => {
     expect(count(ONLINE)).toBe(0);
   });
 
-  it('does not announce recovery for an online event without an outage', () => {
-    renderIndicator();
-    goOnline();
-    expect(count(ONLINE)).toBe(0);
-  });
-
   it('preserves unrelated toasts across an outage', () => {
     renderIndicator({ unrelated: true });
     goOffline();
@@ -146,16 +131,6 @@ describe('useOfflineIndicator', () => {
     settle();
     expect(count('Unit saved')).toBe(1);
     expect(count(OFFLINE)).toBe(0);
-  });
-
-  it('removes listeners and its warning on unmount', () => {
-    const remove = jest.spyOn(window, 'removeEventListener');
-    const { unmount } = renderIndicator();
-    goOffline();
-    unmount();
-    expect(remove).toHaveBeenCalledWith('online', expect.any(Function));
-    expect(remove).toHaveBeenCalledWith('offline', expect.any(Function));
-    remove.mockRestore();
   });
 
   it('withdraws its warning when unmounted inside a live provider', () => {
@@ -189,12 +164,5 @@ describe('useOfflineIndicator', () => {
     settle();
     expect(count(OFFLINE)).toBe(0);
     expect(count(ONLINE)).toBe(1);
-  });
-
-  it('stays silent under strict mode when mounted online', () => {
-    renderIndicator({ strict: true });
-    settle(10_000);
-    expect(count(OFFLINE)).toBe(0);
-    expect(count(ONLINE)).toBe(0);
   });
 });

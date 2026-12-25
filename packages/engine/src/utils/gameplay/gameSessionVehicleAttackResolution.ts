@@ -102,7 +102,7 @@ export function emitVehicleAttackHit(
     ? ([0, 0] as const)
     : rollLocationDice(params.diceRoller);
   const { aimedLocation } = params.weaponData;
-  const hitLocation = determineVehicleHitLocationFromRoll(
+  const rolledLocation = determineVehicleHitLocationFromRoll(
     struckSide,
     locationDice,
     {
@@ -119,6 +119,10 @@ export function emitVehicleAttackHit(
     },
     params.d6Roller,
   );
+
+  const hitLocation = params.sparesMotive
+    ? { ...rolledLocation, motiveModifier: undefined }
+    : rolledLocation;
 
   const inferno = isInfernoShot(params.weaponData);
   output.emit(

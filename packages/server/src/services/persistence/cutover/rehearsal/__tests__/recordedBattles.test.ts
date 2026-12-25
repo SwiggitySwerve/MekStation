@@ -23,6 +23,7 @@ import {
   startGame,
 } from '@/utils/gameplay/gameSession';
 
+import { openStoreCopies } from '../../__tests__/storeCopies';
 import {
   analyzeFileHistory,
   FileRecordKind,
@@ -37,14 +38,12 @@ import {
   HOSTED_DONE,
   HOSTED_LEGACY,
   HOSTED_LIVE,
-  openHistoryCopies,
 } from '../../histories/__tests__/historyStores';
 import { inventorySqliteLinks, type ISqliteLinkInventory } from '../../links';
 import {
   AT,
   buildLinkStores,
   HOSTED_MATCH,
-  openCopies,
   ORDINARY_MATCH,
 } from '../../links/__tests__/linkStores';
 import { reconcileBrowserLinks } from '../../reconcile';
@@ -70,7 +69,7 @@ beforeAll(async () => {
     configurable: true,
   });
   paths = await buildLinkStores(fresh());
-  const archived = openCopies(paths, fresh());
+  const archived = openStoreCopies(paths, fresh());
   try {
     const stored = readOpeningReceipt(archived.campaign, ORDINARY_MATCH)!;
     opening = checkStoredOpening(stored).accepted!.first;
@@ -78,7 +77,7 @@ beforeAll(async () => {
     archived.close();
   }
   durable = await buildHistoryStores(fresh());
-  const copy = openHistoryCopies(durable, fresh());
+  const copy = openStoreCopies(durable, fresh());
   try {
     histories = await inspectSqliteHistories(copy);
     links = inventorySqliteLinks(copy);
@@ -120,7 +119,7 @@ async function ordinary(
   events?: readonly IGameEvent[],
   browser = false,
 ) {
-  const copy = openCopies(paths, fresh(), {
+  const copy = openStoreCopies(paths, fresh(), {
     campaign:
       status === 'superseded'
         ? "UPDATE encounters SET status='ready',game_session_id=NULL WHERE id='enc-ordinary'"
@@ -218,7 +217,7 @@ it('distinguishes resumable and historical active matches from finished history'
 });
 
 async function inspectHostedCampaignId(campaignId: unknown) {
-  const copy = openHistoryCopies(durable, fresh(), {
+  const copy = openStoreCopies(durable, fresh(), {
     matches: (db) => {
       db.prepare(
         `UPDATE mp_matches SET meta_json = json_set(
@@ -272,7 +271,7 @@ it.each([
 
 it('blocks unexplained superseded events even after the hosted match has ended', async () => {
   const control = async (extra: string) => {
-    const copy = openHistoryCopies(durable, fresh(), {
+    const copy = openStoreCopies(durable, fresh(), {
       matches: `DELETE FROM mp_match_events WHERE match_id <> '${HOSTED_DONE}';
         DELETE FROM mp_matches WHERE match_id <> '${HOSTED_DONE}';
         ${extra}`,
@@ -304,7 +303,7 @@ it('blocks unexplained superseded events even after the hosted match has ended',
 });
 
 it('detects a recording whose opening agrees with a real hosted match but whose suffix does not', async () => {
-  const copy = openHistoryCopies(durable, fresh());
+  const copy = openStoreCopies(durable, fresh());
   try {
     const events = (
       copy.matches
@@ -355,7 +354,7 @@ it('refuses an unknown or inconsistent hosted lifecycle even if the log alone fo
 });
 
 it('blocks a launched hosted encounter whose match has been lost or whose completion still needs repair', () => {
-  const copy = openCopies(paths, fresh());
+  const copy = openStoreCopies(paths, fresh());
   try {
     const inventory = inventorySqliteLinks(copy);
     const hosted = inventory.battles.find((b) => b.matchId === HOSTED_MATCH)!;

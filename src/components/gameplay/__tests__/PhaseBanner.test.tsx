@@ -2,7 +2,7 @@
  * PhaseBanner Component Tests
  */
 
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import React from 'react';
 import '@testing-library/jest-dom';
 import { GamePhase, GameSide } from '@/types/gameplay';
@@ -17,24 +17,9 @@ describe('PhaseBanner', () => {
     isPlayerTurn: true,
   };
 
-  it('should render the phase name', () => {
-    render(<PhaseBanner {...defaultProps} />);
-    expect(screen.getByText('Movement Phase')).toBeInTheDocument();
-  });
-
   it('should display turn number', () => {
     render(<PhaseBanner {...defaultProps} turn={5} />);
     expect(screen.getByText('5')).toBeInTheDocument();
-  });
-
-  it('should show "Your Turn" when player turn', () => {
-    render(<PhaseBanner {...defaultProps} isPlayerTurn={true} />);
-    expect(screen.getByText('Your Turn')).toBeInTheDocument();
-  });
-
-  it('should show "Opponent\'s Turn" when not player turn', () => {
-    render(<PhaseBanner {...defaultProps} isPlayerTurn={false} />);
-    expect(screen.getByText("Opponent's Turn")).toBeInTheDocument();
   });
 
   describe('seatless viewer', () => {

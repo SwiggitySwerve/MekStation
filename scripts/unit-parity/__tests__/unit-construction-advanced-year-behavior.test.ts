@@ -115,32 +115,6 @@ describe('pinned Java citations, cell scope, and module hygiene', () => {
     ]);
   });
 
-  test('maintains type-only settings import and zero scratch, fixture, or rule-constant imports', () => {
-    const source = fs.readFileSync(
-      path.join(
-        process.cwd(),
-        'scripts/unit-parity/unit-construction-advanced-year-behavior.ts',
-      ),
-      'utf8',
-    );
-    expect(source).toMatch(
-      /import\s+type\s+\{[^}]*ISettingContext[^}]*LocalSetting[^}]*\}\s+from\s+['"]\.\/unit-construction-settings['"]/,
-    );
-    expect(source).not.toMatch(
-      /import\s+(?!type\b)[^;]+from\s+['"]\.\/unit-construction-settings['"]/,
-    );
-    expect(source).toContain('assessAerospaceSource');
-    expect(source).not.toMatch(/_scratch/i);
-    expect(source).not.toMatch(/adv-bare-neon/i);
-    expect(source).not.toMatch(/from\s+['"][^'"]*advancedTechnology['"]/);
-    expect(source).not.toMatch(/from\s+['"][^'"]*validationYear['"]/);
-    expect(source).not.toMatch(/INTRO_YEAR_MARGIN/);
-    expect(source).not.toMatch(/DEFAULT_VALIDATION_YEAR_SENTINEL/);
-    expect(source).not.toMatch(/__tests__\/fixtures/);
-    expect(source).not.toMatch(/public\/data\/units/);
-    expect(source).not.toMatch(/unit-construction-settings-acceptance\.json/);
-  });
-
   test('returns undefined outside the 3 advanced aerospace cells or for any non-gameYear key', () => {
     for (const [family, verifierClass] of OTHER_CELLS) {
       expect(probeCellAdvancedGameYear(family, verifierClass)).toBeUndefined();

@@ -353,3 +353,7 @@ describe('IPostBattleReport schema', () => {
     expect(report.version).toBe(POST_BATTLE_REPORT_VERSION);
   });
 });
+
+// =============================================================================
+// Post-battle schema versioning
+// =============================================================================

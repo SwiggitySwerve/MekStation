@@ -206,7 +206,7 @@ function authorityFor(
   diceRoller?: DiceRoller,
 ): IIntentTranslationAuthorityContext {
   return {
-    movementGrid: grid,
+    grid,
     movementByUnit: new Map([['guest-0', capability]]),
     ...(diceRoller ? { diceRoller } : {}),
   };

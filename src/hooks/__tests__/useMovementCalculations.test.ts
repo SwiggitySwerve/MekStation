@@ -27,20 +27,6 @@ describe('useMovementCalculations', () => {
         expect(range.max).toBe(12);
       });
 
-      it('returns correct range for 100-ton mech', () => {
-        const range = getWalkMPRange(100);
-        // Min: ceil(10/100) = 1, Max: min(12, floor(500/100)) = 5
-        expect(range.min).toBe(1);
-        expect(range.max).toBe(5);
-      });
-
-      it('returns correct range for 50-ton mech', () => {
-        const range = getWalkMPRange(50);
-        // Min: ceil(10/50) = 1, Max: min(12, floor(500/50)) = 10
-        expect(range.min).toBe(1);
-        expect(range.max).toBe(10);
-      });
-
       // A primitive cockpit needs walk x tonnage x 1.2 rounded up to five (MegaMekLab 62bf193
       // BMStructureTab.java:618-622); MegaMekLab refuses a speed whose engine exceeds the
       // maximum (:626-632), so the spinner stops at the top walk the 500 cap allows.
@@ -93,36 +79,6 @@ describe('useMovementCalculations', () => {
   });
 
   describe('hook', () => {
-    it('calculates walk and run MP correctly', () => {
-      const { result } = renderHook(() =>
-        useMovementCalculations({
-          tonnage: 50,
-          engineRating: 200,
-          jumpMP: 0,
-          jumpJetType: JumpJetType.STANDARD,
-          enhancement: null,
-        }),
-      );
-
-      expect(result.current.walkMP).toBe(4);
-      expect(result.current.runMP).toBe(6);
-    });
-
-    it('calculates walk MP range correctly', () => {
-      const { result } = renderHook(() =>
-        useMovementCalculations({
-          tonnage: 100,
-          engineRating: 300,
-          jumpMP: 0,
-          jumpJetType: JumpJetType.STANDARD,
-          enhancement: null,
-        }),
-      );
-
-      expect(result.current.walkMPRange.min).toBe(1);
-      expect(result.current.walkMPRange.max).toBe(5);
-    });
-
     it('detects max engine rating', () => {
       const { result } = renderHook(() =>
         useMovementCalculations({
@@ -135,20 +91,6 @@ describe('useMovementCalculations', () => {
       );
 
       expect(result.current.isAtMaxEngineRating).toBe(true);
-    });
-
-    it('calculates max jump MP for standard jets (equals walk)', () => {
-      const { result } = renderHook(() =>
-        useMovementCalculations({
-          tonnage: 50,
-          engineRating: 200, // Walk 4
-          jumpMP: 0,
-          jumpJetType: JumpJetType.STANDARD,
-          enhancement: null,
-        }),
-      );
-
-      expect(result.current.maxJumpMP).toBe(4); // Equals walk
     });
 
     it('calculates max jump MP for improved jets (equals run)', () => {

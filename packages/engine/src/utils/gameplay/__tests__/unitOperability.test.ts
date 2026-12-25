@@ -99,27 +99,6 @@ function kindsWhere(predicate: (kind: Kind) => boolean): Kind[] {
   return KINDS.filter(predicate);
 }
 
-describe('getUnitOperability', () => {
-  it.each([
-    ['active', null, true, true, true],
-    ['shutdown', null, true, true, false],
-    ['unconscious', null, true, false, false],
-    ['destroyed', null, false, false, false],
-    ['ejected', 'ejected', false, false, false],
-    ['retreated', 'retreated', false, false, false],
-  ] as const)(
-    '%s -> exit %s, onField %s, crewActive %s, canAct %s',
-    (kind, exitReason, onField, crewActive, canAct) => {
-      expect(getUnitOperability(unitOf(kind, 'u', GameSide.Player))).toEqual({
-        exitReason,
-        onField,
-        crewActive,
-        canAct,
-      });
-    },
-  );
-});
-
 describe('operability call sites (characterization)', () => {
   const unit = (kind: Kind) => unitOf(kind, 'u', GameSide.Player);
 

@@ -11,6 +11,7 @@ import { Money } from '@/types/campaign/Money';
 
 import type { TurnoverModifierResult } from './modifiers/types';
 
+import { roll2d6 } from '../utils/campaignDice';
 import { TURNOVER_MODIFIER_REGISTRY } from './modifierRegistry';
 import {
   ageOn,
@@ -46,10 +47,6 @@ export interface TurnoverReport {
   readonly totalChecked: number;
   readonly totalDepartures: number;
   readonly totalPayout: Money;
-}
-
-export function roll2d6(random: RandomFn): number {
-  return Math.floor(random() * 6) + 1 + Math.floor(random() * 6) + 1;
 }
 
 /**

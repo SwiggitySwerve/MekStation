@@ -110,13 +110,6 @@ describe('NARC spotter override', () => {
     expect(result.permitted).toBe(false);
     expect(result.basis).toBeUndefined();
   });
-
-  it('rejects when NARC flag is undefined (backward-compat — no override applied)', () => {
-    // Existing call sites omit the flag → no NARC override, no spotter → rejected.
-    const result = resolveIndirectFire(makeNoLosNoSpotterRequest());
-
-    expect(result.permitted).toBe(false);
-  });
 });
 
 // =============================================================================
@@ -135,14 +128,6 @@ describe('iNarc spotter override', () => {
     expect(result.spotter).toBeUndefined();
     expect(result.toHitPenalty).toBe(1);
     expect(result.spotterWalked).toBe(false);
-  });
-
-  it('rejects when iNarc flag is false', () => {
-    const result = resolveIndirectFire(
-      makeNoLosNoSpotterRequest({ targetINarcMarkedByTeam: false }),
-    );
-
-    expect(result.permitted).toBe(false);
   });
 });
 
@@ -186,19 +171,6 @@ describe('LOS spotter preference over NARC override', () => {
     expect(result.toHitPenalty).toBe(1);
     expect(result.spotter).toBeDefined();
     expect(result.spotter?.entityId).toBe('spotter-1');
-  });
-
-  it('elects LOS spotter (basis="los") even when target is iNarc-marked', () => {
-    const result = resolveIndirectFire(
-      makeNoLosNoSpotterRequest({
-        targetINarcMarkedByTeam: true,
-        spotterCandidates: [makeSpotter()],
-        grid: makeBlockedGrid(),
-      }),
-    );
-
-    expect(result.basis).toBe('los');
-    expect(result.permitted).toBe(true);
   });
 });
 

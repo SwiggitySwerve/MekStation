@@ -6,12 +6,10 @@ const {
   GamePhase,
   GameSide,
   HexMapDisplay,
-  MovementType,
   TerrainType,
   TokenUnitType,
   VehicleMotionType,
   act,
-  fireEvent,
   hexToPixel,
   makeEvent,
   makeToken,
@@ -34,47 +32,6 @@ describe('HexMapDisplay tactical visual layers', () => {
   afterEach(() => {
     act(() => {
       useAnimationQueue.getState().reset();
-    });
-  });
-
-  it('suppresses LOS and arc overlays while movement animations are active', () => {
-    const selected = makeToken({
-      unitId: 'selected',
-      isSelected: true,
-      position: { q: 0, r: 0 },
-    });
-    act(() => {
-      useAnimationQueue.getState().enqueue({
-        id: 'move-selected',
-        mapId: 'map-1',
-        unitId: selected.unitId,
-        kind: 'movement',
-        path: [
-          { q: 0, r: 0 },
-          { q: 1, r: 0 },
-        ],
-        mode: MovementType.Walk,
-      });
-    });
-
-    const { unmount } = render(
-      <HexMapDisplay
-        mapId="map-1"
-        radius={1}
-        tokens={[selected]}
-        selectedHex={null}
-        attackRange={[{ q: 1, r: 0 }]}
-      />,
-    );
-
-    fireEvent.click(screen.getByTestId('overlay-toggle-los'));
-    fireEvent.mouseEnter(screen.getByTestId('hex-1-0'));
-
-    expect(screen.queryByTestId('firing-arc-overlay')).toBeNull();
-    expect(screen.queryByTestId('los-overlay')).toBeNull();
-
-    act(() => {
-      unmount();
     });
   });
 

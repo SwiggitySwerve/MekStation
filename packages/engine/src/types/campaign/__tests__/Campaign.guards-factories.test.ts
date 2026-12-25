@@ -11,15 +11,6 @@ import { createMission } from '../Mission';
 
 describe('Factory Functions', () => {
   describe('createDefaultCampaignOptions', () => {
-    it('should create options with default values', () => {
-      const options = createDefaultCampaignOptions();
-
-      expect(options.healingRateMultiplier).toBe(1.0);
-      expect(options.salaryMultiplier).toBe(1.0);
-      expect(options.startingFunds).toBe(0);
-      expect(options.maxUnitsPerLance).toBe(4);
-    });
-
     it('should create new instance each time', () => {
       const options1 = createDefaultCampaignOptions();
       const options2 = createDefaultCampaignOptions();

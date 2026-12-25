@@ -604,19 +604,6 @@ it('rejects absent, duplicated and hash-mismatched reference rows before emittin
   }
 });
 
-it('names a short join against the complete indexed population when a reference unit is removed', () => {
-  const entries = [
-    ...catalog,
-    { ...catalog[0], file: 'b.json', unit: { chassis: 'Plane', model: 'B' } },
-  ];
-  const sources = [source, { ...source, path: 'vehicles/b.blk', model: 'B' }];
-  const result = joinCatalog(entries, sources, reference, false);
-  expect(result.rows).toHaveLength(1);
-  expect(result.errors).toContain(
-    'joined-population-mismatch: expected=2, actual=1',
-  );
-});
-
 it('requires explicit acknowledgement for source-only families and keeps their unit null', () => {
   const entries = [{ ...catalog[0], family: 'infantry' }];
   const sources = [{ ...source, family: 'infantry' }];

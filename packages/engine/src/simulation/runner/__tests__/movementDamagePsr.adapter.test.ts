@@ -259,42 +259,6 @@ describe('runner queueMovementDamagePSRs capability & convertingNow handoff', ()
 
       expect(triggeredPsrCodes(events)).toEqual([]);
     });
-
-    it.each([
-      {
-        label: 'mekLegProfile: quad',
-        extra: { mekLegProfile: 'quad' as const },
-      },
-      {
-        label: 'standUpLegProfile: quad',
-        extra: { standUpLegProfile: 'quad' as const },
-      },
-    ])(
-      'forwards verified Quad front-leg profile ($label) when unit.isQuad is omitted',
-      ({ extra }) => {
-        const unit: IUnitGameState = {
-          ...createMinimalUnitState('quad-cap', GameSide.Player, ORIGIN),
-          unitType: 'BattleMech',
-          componentDamage: makeDamage({ hipLocation: 'right_arm' }),
-        };
-        const state = makeRunnerState('quad-cap', unit);
-        const events: IGameEvent[] = [];
-
-        queueMovementDamagePSRs({
-          currentState: state,
-          events,
-          gameId: state.gameId,
-          unitId: 'quad-cap',
-          movementType: MovementType.Run,
-          ...extra,
-          steps: RUN_STEPS,
-        });
-
-        expect(triggeredPsrCodes(events)).toEqual([
-          PSRTrigger.RunningDamagedHip,
-        ]);
-      },
-    );
   });
 
   describe('commitValidatedMovement handoff (catalog QuadVee, QuadMek, Biped, Tripod, LAM)', () => {

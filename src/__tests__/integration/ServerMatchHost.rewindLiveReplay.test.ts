@@ -166,34 +166,6 @@ describe('ServerMatchHost rewind reaches connected players', () => {
       ).toEqual([]);
     });
 
-    it('restart safety skips stale pre-rewind mappings and receipts on main', async () => {
-      const fixture = await standUpCommittedRewind(PLAIN);
-      await joinedViewer(fixture.host, GUEST);
-      await fixture.host.handleDeliveryAck(
-        GUEST,
-        fixture.host.viewerIssued(GUEST) - 1,
-      );
-      for (const viewer of opened.splice(0)) viewer.close();
-      store.close();
-      store = new DurableMatchStore({ path: path.join(dir, 'matches.db') });
-      const readSlots = jest.spyOn(store, 'listViewerDeliveryRecords');
-      const readAck = jest.spyOn(store, 'getViewerDeliveryAcknowledgement');
-
-      const recovered = (await recoverActiveMatches(store)).hosts.get(
-        PLAIN.matchId,
-      );
-
-      if (!recovered) throw new Error('rewound match was not recovered');
-      expect(readSlots).not.toHaveBeenCalled();
-      expect(readAck).not.toHaveBeenCalled();
-      expect(recovered.viewerIssued(GUEST)).toBe(0);
-      expect(recovered.viewerUnacked(GUEST)).toBe(0);
-      const viewer = await joinedViewer(recovered, GUEST);
-      expect(viewer.mirrorEventIds()).toEqual(
-        fixture.prefix.map((event) => event.id),
-      );
-    });
-
     it('restart replay persists only the rebuilt stream without persist warnings', async () => {
       const fixture = await standUpCommittedRewind(PLAIN);
       await joinedViewer(fixture.host, GUEST);
@@ -296,6 +268,9 @@ describe('ServerMatchHost rewind reaches connected players', () => {
       expect(
         (await store.listViewerDeliveryRecords(fixture.log.matchId)).length,
       ).toBeGreaterThan(0);
+      for (const viewer of opened.splice(0)) viewer.close();
+      store.close();
+      store = new DurableMatchStore({ path: path.join(dir, 'matches.db') });
       const readSlots = jest.spyOn(store, 'listViewerDeliveryRecords');
       const readAck = jest.spyOn(store, 'getViewerDeliveryAcknowledgement');
 

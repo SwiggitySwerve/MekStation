@@ -76,7 +76,7 @@ export function DamageMatrix({
           size="hero"
           className="mx-auto mb-3 opacity-50"
         />
-        <p className="text-lg font-medium">No damage dealt</p>
+        <p className="text-lg font-medium">No Damage Dealt</p>
         <p className="text-text-theme-secondary mt-1 text-sm">
           No combat damage was recorded in this battle.
         </p>

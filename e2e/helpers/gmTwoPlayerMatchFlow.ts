@@ -1,13 +1,6 @@
 /**
  * The front-door 1v1 match flow the GM/two-player packs drive.
  *
- * Promoted verbatim from `gm-two-player-fault.pack.spec.ts`, which had
- * carried these helpers inline since it shipped. The restart, resilience
- * and fault packs each grew their own copy of this flow, and each of
- * their headers says the consolidation is "deferred to the next e2e
- * seam" - the failure pack (umbrella 22.2) is that seam, and a fourth
- * copy would have been the wrong way to open it.
- *
  * Everything here goes through production surfaces: vault unlock, match
  * creation, room-code join, ready-up, launch, phase advance. No store
  * injection, no hand-seeded rows. The only test-only routes touched are

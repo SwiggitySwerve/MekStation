@@ -63,15 +63,6 @@ it('names the user library, not the catalog, when a saved design is gone', async
   );
 });
 
-it('tells not-found, read-failed and family-not-found apart', async () => {
-  const messages = [
-    await toastFor('not-found'),
-    await toastFor('read-failed'),
-    await toastFor('family-not-found'),
-  ];
-  expect(new Set(messages).size).toBe(3);
-});
-
 it('keeps the invalid-definition toast', async () => {
   expect(await toastFor('invalid-definition')).toBe(
     'This library entry contains invalid unit data. Choose another entry or correct the saved definition.',

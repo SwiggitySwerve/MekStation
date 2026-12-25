@@ -1,8 +1,11 @@
 /**
- * The check on a board an encounter carries. The browser builds it from a
- * file, so the server reads it with this before it stores or uses it.
+ * The check on a board an encounter or a hosted match carries. The browser
+ * builds it from a file, so the server reads it with this before it stores or
+ * uses it.
  */
 import { z } from 'zod';
+
+import type { IImportedBoard } from '@/types/encounter';
 
 import { hexTerrainSchema } from '@/lib/events/replay/CombatLifecycleSharedSchemas';
 import { hexDistance } from '@/utils/gameplay/hexMath';
@@ -34,7 +37,7 @@ const boardHexSchema = hexTerrainSchema.extend({
     .max(20),
 });
 
-const importedBoardSchema = z
+export const importedBoardSchema: z.ZodType<IImportedBoard> = z
   .strictObject({
     name: z.string().min(1).max(BOARD_NAME_LIMIT),
     radius: z.literal([...SUPPORTED_MAP_RADII]),

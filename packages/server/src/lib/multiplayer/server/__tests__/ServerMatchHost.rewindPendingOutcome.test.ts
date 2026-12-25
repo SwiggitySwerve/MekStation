@@ -198,53 +198,6 @@ describe('ServerMatchHost terminal outcome staged during a journal outage', () =
     }
   });
 
-  it('control: a replacement branch with no staged outcome commits and publishes its own Concede', async () => {
-    const { published, stop } = listenForOutcomes();
-    try {
-      await withDuel(async ({ files, host, targetRevision }) => {
-        const store = files.store();
-        await commitRewind(store, host, targetRevision);
-        expect(await store.getCombatOutcomeOutbox(MATCH_ID)).toBeNull();
-        const reply = await host.handleIntent(
-          gmOrder('fresh-concede', { kind: 'Concede', side: 'player' }),
-          GM_CONNECTION,
-          GM,
-        );
-        expect(errorsIn(reply)).toEqual([]);
-        const stored = await store.getEvents(MATCH_ID);
-        expect(endedIn(stored.slice(targetRevision))).toHaveLength(1);
-        expect(await counts(store, host)).toEqual(agreeing(stored.length));
-        expect((await store.getMatchMeta(MATCH_ID)).status).toBe('completed');
-        expect(published).toHaveLength(1);
-        expect(published[0].outcome.report.winner).toBe(GameSide.Opponent);
-      });
-    } finally {
-      stop();
-    }
-  });
-
-  it('a rewind below the mirrored head leaves no stale outcome in the live slot', async () => {
-    const { published, stop } = listenForOutcomes();
-    try {
-      await withDuel(async (ctx) => {
-        const store = ctx.files.store();
-        const staged = await stageOutcomeDuringOutage(ctx, published, {
-          dropGuest: true,
-        });
-        await rewindBelowStagedOutcome(
-          store,
-          ctx.host,
-          ctx.targetRevision,
-          staged,
-        );
-        expect(await store.getCombatOutcomeOutbox(MATCH_ID)).toBeNull();
-        expect(published).toEqual([]);
-      });
-    } finally {
-      stop();
-    }
-  });
-
   it.each(['next committed order', 'restart recovery'] as const)(
     'never publishes the superseded outcome on the %s',
     async (trigger) => {

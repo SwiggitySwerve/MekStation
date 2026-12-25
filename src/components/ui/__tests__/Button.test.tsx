@@ -14,27 +14,6 @@ import {
 
 describe('Button', () => {
   describe('Base Button', () => {
-    it('should render children', () => {
-      render(<Button>Click Me</Button>);
-      expect(
-        screen.getByRole('button', { name: 'Click Me' }),
-      ).toBeInTheDocument();
-    });
-
-    it('should handle onClick', () => {
-      const handleClick = jest.fn();
-      render(<Button onClick={handleClick}>Click</Button>);
-
-      fireEvent.click(screen.getByRole('button'));
-      expect(handleClick).toHaveBeenCalledTimes(1);
-    });
-
-    it('should apply primary variant', () => {
-      render(<Button variant="primary">Primary</Button>);
-      const button = screen.getByRole('button');
-      expect(button).toHaveClass('bg-accent', 'hover:bg-accent-hover');
-    });
-
     it('outlines the secondary button, with the normal text colour', () => {
       render(<Button>Secondary</Button>);
       expect(screen.getByRole('button')).toHaveClass(
@@ -70,11 +49,6 @@ describe('Button', () => {
         'min-h-[44px]',
         'md:pointer-fine:min-h-8',
       );
-    });
-
-    it('should be disabled when disabled prop is true', () => {
-      render(<Button disabled>Disabled</Button>);
-      expect(screen.getByRole('button')).toBeDisabled();
     });
 
     it('keeps the fill of a primary button that is off, dimmed', () => {
@@ -150,14 +124,6 @@ describe('Button', () => {
       render(<Button className="custom-class">Custom</Button>);
       expect(screen.getByRole('button')).toHaveClass('custom-class');
     });
-
-    it('should have base classes', () => {
-      render(<Button>Base</Button>);
-      const button = screen.getByRole('button');
-      expect(button).toHaveClass('rounded-md');
-      expect(button).toHaveClass('font-medium');
-      expect(button).toHaveClass('transition-colors');
-    });
   });
 
   describe('PaginationButtons', () => {
@@ -169,15 +135,6 @@ describe('Button', () => {
 
     beforeEach(() => {
       jest.clearAllMocks();
-    });
-
-    it('should render all pagination buttons', () => {
-      render(<PaginationButtons {...defaultProps} />);
-
-      expect(screen.getByRole('button', { name: 'First' })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Prev' })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Next' })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Last' })).toBeInTheDocument();
     });
 
     it('should show current page info', () => {

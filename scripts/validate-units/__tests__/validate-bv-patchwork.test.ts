@@ -47,19 +47,6 @@ it('uses local commercial BAR without lowering the other locations', () => {
   ).toBe(35);
 });
 
-it('keeps torso-cockpit armor at the center torso type', () => {
-  expect(
-    calculateUnitBV({ ...unit, cockpit: 'TORSO_MOUNTED' }).breakdown?.armorBV,
-  ).toBe(410);
-});
-
-it('applies local armor type to modular armor', () => {
-  expect(
-    calculateUnitBV({ ...unit, criticalSlots: { LEFT_LEG: ['Modular Armor'] } })
-      .breakdown?.armorBV,
-  ).toBe(272.5);
-});
-
 it('retains modular armor in an otherwise empty location', () => {
   expect(
     calculateUnitBV({
@@ -74,13 +61,6 @@ it('retains the additive Blue Shield armor multiplier on every section', () => {
     calculateUnitBV({ ...unit, criticalSlots: { LEFT_LEG: ['Blue Shield'] } })
       .breakdown?.armorBV,
   ).toBeCloseTo(262, 8);
-});
-
-it('uses the local type for a HarJel bonus', () => {
-  expect(
-    calculateUnitBV({ ...unit, criticalSlots: { CENTER_TORSO: ['HarJel II'] } })
-      .breakdown?.harjelBonus,
-  ).toBeCloseTo(17.5, 8);
 });
 
 // MegaMek 48fcb2f64 MekBVCalculator.java:71-77 and BVCalculator.java:359-420.

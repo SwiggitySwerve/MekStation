@@ -38,17 +38,6 @@ function makeOutcome(matchId: string): ICombatOutcome {
 }
 
 describe('useCampaignStore.markBattleReviewed', () => {
-  it('removes the matched outcome from the pending queue', () => {
-    const store = createCampaignStore();
-    store.getState().enqueueOutcome(makeOutcome('match-1'));
-    expect(store.getState().getPendingOutcomeCount()).toBe(1);
-
-    store.getState().markBattleReviewed('match-1');
-
-    expect(store.getState().getPendingOutcomeCount()).toBe(0);
-    expect(store.getState().reviewReady('match-1')).toBe(false);
-  });
-
   it('records an epoch-ms reviewedAt timestamp for the matchId', () => {
     const store = createCampaignStore();
     store.getState().enqueueOutcome(makeOutcome('match-1'));

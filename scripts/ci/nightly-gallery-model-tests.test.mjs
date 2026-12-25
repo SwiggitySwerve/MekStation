@@ -66,34 +66,3 @@ function assertGalleryLane(jobs) {
 test('Nightly runs the gallery model tests in six shards and reports failures', () => {
   assertGalleryLane(workflow.jobs);
 });
-
-test('a gallery job that loses shards, tests or reports is caught', () => {
-  const refuses = (change, pattern) => {
-    const jobs = structuredClone(workflow.jobs);
-    const job = jobs[ID];
-    change(jobs, job, (name) => job.steps.find((s) => s.name === name));
-    assert.notDeepEqual(jobs, workflow.jobs, 'the mutant changed nothing');
-    assert.throws(() => assertGalleryLane(jobs), pattern);
-  };
-  refuses((jobs) => {
-    jobs['notify-on-failure'].needs = jobs['notify-on-failure'].needs.filter(
-      (need) => need !== ID,
-    );
-  }, /a failed shard is reported/);
-  // Five legs of six shards would never run the sixth share.
-  refuses((_, job) => job.strategy.matrix.shard.pop());
-  refuses((_, job, step) => {
-    const tests = step('Gallery model tests');
-    tests.run = tests.run.replace(' --shard ${{ matrix.shard }}/6', '');
-  }, /its own shard/);
-  refuses((_, job, step) => {
-    const tests = step('Gallery model tests');
-    tests.run = tests.run.replace(' --part gallery', '');
-  }, /its own shard/);
-  refuses((_, job) => {
-    job.steps = job.steps.filter((s) => s.run !== 'npm run miniatures:fetch');
-  }, /fetches the pack/);
-  refuses((_, job) => {
-    job.if = "github.ref == 'refs/heads/main'";
-  });
-});

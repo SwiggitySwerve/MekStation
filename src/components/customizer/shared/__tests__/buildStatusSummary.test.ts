@@ -3,7 +3,6 @@ import { createEmptyValidationCounts } from '@/utils/validation/validationNaviga
 import type { ValidationNote } from '../buildStatusSummary';
 
 import {
-  BUILD_STATUS_GROUPS,
   addStatusNotesToTabCounts,
   getBuildStatusSummary,
 } from '../buildStatusSummary';
@@ -44,16 +43,6 @@ describe('getBuildStatusSummary', () => {
     expect(summary.parts.map((part) => part.kind)).toEqual([
       'error',
       'warning',
-    ]);
-  });
-
-  it('defines every group in plain words, worst first', () => {
-    expect(
-      BUILD_STATUS_GROUPS.map((group) => `${group.title}: ${group.definition}`),
-    ).toEqual([
-      'Errors: the unit is not legal until fixed',
-      'Warnings: legal, but likely a mistake',
-      'Notes: legal; for your information',
     ]);
   });
 

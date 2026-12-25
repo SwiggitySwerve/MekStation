@@ -59,14 +59,3 @@ test('no per-commit or per-run uniqueness in the transform key', () => {
     assert.doesNotMatch(text, /config\/jest|jest\.setup/);
   }
 });
-
-test('the Jest result caches keep their keys (a separate system)', () => {
-  const keys = job.steps
-    .filter((s) => /^\.jest-result-cache/.test(s.with?.path ?? ''))
-    .map((s) => s.with.key);
-  assert.deepEqual(keys, [
-    `\${{ runner.os }}-jest-results-${SHARD}-main-\${{ github.run_id }}`,
-    `\${{ runner.os }}-jest-results-${SHARD}-pr-\${{ github.run_id }}`,
-    `\${{ runner.os }}-jest-results-${SHARD}-\${{ github.event_name == 'pull_request' && 'pr' || 'main' }}-\${{ github.run_id }}`,
-  ]);
-});

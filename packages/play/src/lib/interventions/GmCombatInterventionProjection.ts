@@ -8,6 +8,8 @@ import type {
   IInterventionLedgerRecord,
 } from '@/types/interventions';
 
+import { definedObjectPatch } from './gmInterventionHelpers';
+
 type CombatRecord = IInterventionLedgerRecord<
   IGmPrivateMetadata,
   IGmCombatPublicEffect,
@@ -52,7 +54,7 @@ function applyGmCombatProjectedEffect(
   switch (effect.family) {
     case 'reposition-facing':
       return appendGmCombatEvent(
-        patchUnit(state, effect.unitId, definedUnitPatch(effect.after)),
+        patchUnit(state, effect.unitId, definedObjectPatch(effect.after)),
         effect,
       );
     case 'damage-critical':
@@ -62,7 +64,7 @@ function applyGmCombatProjectedEffect(
       );
     case 'heat-ammo':
       return appendGmCombatEvent(
-        patchUnit(state, effect.unitId, definedUnitPatch(effect.after)),
+        patchUnit(state, effect.unitId, definedObjectPatch(effect.after)),
         effect,
       );
     case 'turn-order':
@@ -93,7 +95,7 @@ function damagePatch(
     { readonly family: 'damage-critical' }
   >,
 ): Partial<IGmCombatInterventionUnitState> {
-  const patch = definedUnitPatch(effect.after);
+  const patch = definedObjectPatch(effect.after);
   const combat = state.units[effect.unitId]?.combatState;
   if (combat?.kind !== 'vehicle') return patch;
   return {
@@ -194,13 +196,4 @@ function appendGmCombatEvent(
     ...state,
     gmInterventionEvents: [...(state.gmInterventionEvents ?? []), effect],
   };
-}
-
-function definedUnitPatch<T extends Partial<IGmCombatInterventionUnitState>>(
-  value: T,
-): Partial<IGmCombatInterventionUnitState> {
-  const entries = Object.entries(value).filter(
-    ([, entryValue]) => entryValue !== undefined,
-  );
-  return Object.fromEntries(entries) as Partial<IGmCombatInterventionUnitState>;
 }

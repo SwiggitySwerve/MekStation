@@ -19,6 +19,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type {
   IDailyBattleAuditEntry,
+  IDailyBattleAuditExtensions,
   IDailyBattleMatchRef,
 } from '@/types/campaign/IDailyBattleAuditEntry';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
@@ -162,11 +163,8 @@ export function appendDailyBattleAuditEntry(
 ): ICampaign {
   if (!entry) return campaign;
   const ledger =
-    (
-      campaign as ICampaign & {
-        dailyBattleAudit?: readonly IDailyBattleAuditEntry[];
-      }
-    ).dailyBattleAudit ?? [];
+    (campaign as ICampaign & IDailyBattleAuditExtensions).dailyBattleAudit ??
+    [];
   return {
     ...campaign,
     dailyBattleAudit: [...ledger, entry],

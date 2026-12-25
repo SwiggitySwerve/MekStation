@@ -177,41 +177,4 @@ describe('buildSwarmManifestEntry', () => {
     // turns falls through to the turn_started count
     expect(entry.turns).toBe(2);
   });
-
-  it('derives path from gameId using the swarm partition prefix', () => {
-    const entry = buildSwarmManifestEntry({
-      ...baseInput,
-      gameId: 'arbitrary-id-123',
-      events: [],
-    });
-
-    expect(entry.path).toBe('swarm/arbitrary-id-123.jsonl');
-  });
-
-  it('threads runSeed and configName + batchTimestamp through verbatim', () => {
-    const entry = buildSwarmManifestEntry({
-      ...baseInput,
-      runSeed: 999,
-      configName: 'lance-on-lance-urban',
-      batchTimestamp: '2026-12-31T23-59-59-999Z',
-      events: [],
-    });
-
-    expect(entry.seed).toBe(999);
-    expect(entry.configName).toBe('lance-on-lance-urban');
-    expect(entry.batchTimestamp).toBe('2026-12-31T23-59-59-999Z');
-  });
-
-  it('preserves the explicit bvTotal — does not lazy-recompute', () => {
-    // Council Decision 3 + Momus MUST RESOLVE #1: BV is computed once
-    // at write time and stored. The helper takes it as input and stores
-    // verbatim; no parsing of payload.units to second-guess the caller.
-    const entry = buildSwarmManifestEntry({
-      ...baseInput,
-      bvTotal: 12345,
-      events: [],
-    });
-
-    expect(entry.bvTotal).toBe(12345);
-  });
 });

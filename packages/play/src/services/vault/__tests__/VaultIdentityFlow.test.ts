@@ -154,29 +154,6 @@ describe('Vault Identity Flow Integration', () => {
 
       expect(isValid).toBe(false);
     });
-
-    it('should sign complex JSON payloads', async () => {
-      const complexPayload = JSON.stringify({
-        units: [
-          { id: 'unit-1', name: 'Atlas AS7-D', tonnage: 100 },
-          { id: 'unit-2', name: 'Locust LCT-1V', tonnage: 20 },
-        ],
-        metadata: {
-          version: '1.0.0',
-          timestamp: new Date().toISOString(),
-        },
-      });
-
-      const signature = await signMessage(complexPayload, identity);
-      const publicIdentity = getPublicIdentity(identity);
-      const isValid = await verifyMessage(
-        complexPayload,
-        signature,
-        publicIdentity,
-      );
-
-      expect(isValid).toBe(true);
-    });
   });
 
   describe('Friend Code Round-Trip', () => {

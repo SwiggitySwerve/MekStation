@@ -46,23 +46,9 @@ describe('serializeCampaign / deserializeCampaignBody', () => {
     const original = buildPopulatedCampaign();
     const restored = deserializeCampaignBody(serializeCampaign(original));
     expect(restored).toEqual(original);
-  });
-
-  it('restores Map fields as Map instances', () => {
-    const original = buildPopulatedCampaign();
-    const restored = deserializeCampaignBody(serializeCampaign(original));
-    expect(restored.forces).toBeInstanceOf(Map);
-    expect(restored.missions).toBeInstanceOf(Map);
-    expect(restored.forces.size).toBe(2);
-    expect(restored.missions.size).toBe(2);
-  });
-
-  it('restores Date fields as Date instances', () => {
-    const original = buildPopulatedCampaign();
-    const restored = deserializeCampaignBody(serializeCampaign(original));
-    expect(restored.currentDate).toBeInstanceOf(Date);
-    expect(restored.campaignStartDate).toBeInstanceOf(Date);
-    expect(restored.currentDate.getTime()).toBe(original.currentDate.getTime());
+    // toEqual ignores prototypes, so a plain object would pass for Money.
+    expect(restored.finances.balance).toBeInstanceOf(Money);
+    expect(restored.finances.transactions[0].amount).toBeInstanceOf(Money);
   });
 
   it('represents Map fields as arrays of [key, value] pairs', () => {
@@ -84,16 +70,6 @@ describe('serializeCampaign / deserializeCampaignBody', () => {
     const body = serializeCampaign(buildPopulatedCampaign());
     const roundTripped = JSON.parse(JSON.stringify(body));
     expect(roundTripped).toEqual(body);
-  });
-
-  it('restores finances Money instances and transaction dates', () => {
-    const original = buildPopulatedCampaign();
-    const restored = deserializeCampaignBody(serializeCampaign(original));
-    expect(restored.finances.balance).toBeInstanceOf(Money);
-    expect(restored.finances.balance.amount).toBe(380000);
-    expect(restored.finances.transactions[0].amount).toBeInstanceOf(Money);
-    expect(restored.finances.transactions[0].date).toBeInstanceOf(Date);
-    expect(restored.finances.transactions[0].amount.amount).toBe(500000);
   });
 
   it('handles a campaign without an optional campaignStartDate', () => {

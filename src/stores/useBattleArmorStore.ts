@@ -8,6 +8,7 @@ import { createContext, useContext } from 'react';
 import { create, StoreApi, useStore } from 'zustand';
 import { persist } from 'zustand/middleware';
 
+import { DRAFT_PREFIX } from '@/services/persistence/customizerDraftKeys';
 import { createUnitStorePersistOptions } from '@/stores/unitStorePersistOptions';
 import {
   BattleArmorState,
@@ -114,7 +115,7 @@ export function createBattleArmorStore(
         };
       },
       createUnitStorePersistOptions(
-        `megamek-battlearmor-${initialState.id}`,
+        `${DRAFT_PREFIX.battleArmor}-${initialState.id}`,
         withUnitLibraryReceipt((state: BattleArmorStore) =>
           pickPersistedBattleArmorState(state),
         ),

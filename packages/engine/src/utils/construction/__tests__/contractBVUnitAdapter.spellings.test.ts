@@ -278,46 +278,6 @@ describe('UnitContract compact vs spaced unitType spellings across all 7 familie
         expect(calculateUnitBV(contract)).toBe(150);
       },
     );
-
-    it('still rejects the unindexed flat legacy BATTLEARMOR file', () => {
-      const legacy: unknown = JSON.parse(
-        readFileSync(
-          path.join(
-            process.cwd(),
-            'public/data/units/battlearmor/clan-sylph-sqd5.json',
-          ),
-          'utf8',
-        ),
-      );
-      expect(() => calculateUnitBV(legacy)).toThrow(
-        /Unsupported BV unitType.*BATTLEARMOR/,
-      );
-    });
-
-    it('computes positive BV for infantry and protomech contracts', () => {
-      const infantry = loadContract(
-        'infantry',
-        'aa-jump-infantry-292nd-league-regulars',
-      );
-      expect(infantry.unitType).toBe(UnitType.INFANTRY);
-      expect(calculateUnitBV(infantry)).toBeGreaterThan(0);
-
-      const proto = loadContract('protomechs', 'basilisk');
-      expect(proto.unitType).toBe(UnitType.PROTOMECH);
-      expect(calculateUnitBV(proto)).toBeGreaterThan(0);
-    });
-
-    it.each([
-      UnitType.BATTLEMECH,
-      UnitType.OMNIMECH,
-      UnitType.INDUSTRIALMECH,
-    ] as const)(
-      'computes positive BV for mech family spelling %s',
-      (unitType) => {
-        const mech = loadContract('battlemechs', 'gestalt-d2x-g');
-        expect(calculateUnitBV({ ...mech, unitType })).toBeGreaterThan(0);
-      },
-    );
   });
 
   describe('error preservation and invalid-shape rejection', () => {

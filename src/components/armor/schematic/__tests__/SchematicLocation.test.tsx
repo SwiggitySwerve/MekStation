@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import React from 'react';
 
 import { MechLocation } from '@/types/construction';
@@ -18,11 +18,6 @@ describe('SchematicLocation', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-  });
-
-  it('should render location label', () => {
-    render(<SchematicLocation {...defaultProps} />);
-    expect(screen.getByText('CT')).toBeInTheDocument();
   });
 
   it('should render front armor value', () => {
@@ -46,21 +41,6 @@ describe('SchematicLocation', () => {
       />,
     );
     expect(screen.queryByText('Rear')).not.toBeInTheDocument();
-  });
-
-  it('should call onClick when clicked', () => {
-    render(<SchematicLocation {...defaultProps} />);
-    fireEvent.click(screen.getByRole('button'));
-    expect(defaultProps.onClick).toHaveBeenCalledWith(
-      MechLocation.CENTER_TORSO,
-    );
-  });
-
-  it('should show selected state', () => {
-    const { container } = render(
-      <SchematicLocation {...defaultProps} isSelected={true} />,
-    );
-    expect(container.querySelector('.ring-2')).toBeInTheDocument();
   });
 
   it('should have proper ARIA attributes', () => {

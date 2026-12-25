@@ -68,6 +68,8 @@ export function queueMovementTerrainPSRs(options: {
     });
 
   for (const effect of effects) {
+    // A wall is broken on the way (`walkMovementChecks`), never queued.
+    if (effect.kind === 'wall') continue;
     if (effect.kind === 'stuck') {
       currentState = {
         ...currentState,

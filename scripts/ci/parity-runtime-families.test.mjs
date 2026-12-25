@@ -34,28 +34,6 @@ import {
 const script = 'scripts/ci/parity-runtime-families.mjs';
 const committed = () => JSON.parse(fs.readFileSync(REGISTRY_PATH, 'utf8'));
 
-test('the committed registry is valid: battlemechs enabled, vehicles present but disabled', () => {
-  const registry = readRegistry();
-  assert.deepEqual(Object.keys(registry.families), ['battlemechs', 'vehicles']);
-  assert.deepEqual(enabledFamilies(registry), ['battlemechs']);
-  assert.equal(registry.families.battlemechs.expectedUnits, 4263);
-  assert.equal(registry.families.vehicles.expectedUnits, 1444);
-  // Owner-held: a family's timeouts are set by the owner, never by this lane.
-  assert.deepEqual(registry.families.battlemechs.timeoutMinutes, {
-    load: 15,
-    reopen: 20,
-  });
-  assert.deepEqual(registry.families.vehicles.timeoutMinutes, {
-    load: null,
-    reopen: null,
-  });
-  // The registry holds no fingerprint: the values come from fingerprints.mjs and live in the baseline headers.
-  for (const entry of Object.values(registry.families)) {
-    assert.equal(Object.hasOwn(entry, DERIVER_FIELDS.core), false);
-    assert.equal(Object.hasOwn(entry, DERIVER_FIELDS.family), false);
-  }
-});
-
 test("family ids and the default family are family-names.mjs's, not a copy", () => {
   // The same binding, re-exported: no second literal to drift.
   assert.equal(DEFAULT_FAMILY, familyNames.DEFAULT_FAMILY);

@@ -11,6 +11,8 @@ import {
   type IObjectiveMarker,
 } from '@/types/scenario/ScenarioInterfaces';
 
+import { definedObjectPatch, isNonEmptyString } from './gmInterventionHelpers';
+
 type LifecycleEffect = Extract<
   IGmCombatProjectedEffect,
   { readonly family: 'lifecycle' }
@@ -150,15 +152,6 @@ export function buildObjectiveMarkerAfter(
   return isObjectiveMarker(marker) ? marker : undefined;
 }
 
-function definedObjectPatch<T extends Record<string, unknown>>(
-  value: T,
-): Partial<T> {
-  const entries = Object.entries(value).filter(
-    ([, entryValue]) => entryValue !== undefined,
-  );
-  return Object.fromEntries(entries) as Partial<T>;
-}
-
 export function validateAttackResolutionCorrection(
   correction: IGmCombatAttackResolutionCorrection,
 ): string | undefined {
@@ -175,10 +168,6 @@ export function validateAttackResolutionCorrection(
   }
 
   return undefined;
-}
-
-function isNonEmptyString(value: unknown): value is string {
-  return typeof value === 'string' && value.trim().length > 0;
 }
 
 function isFiniteNumber(value: unknown): value is number {

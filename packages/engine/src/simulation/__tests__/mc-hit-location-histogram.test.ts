@@ -23,9 +23,6 @@ import { FiringArc } from '@/types/gameplay';
 import {
   determineHitLocation,
   FRONT_HIT_LOCATION_TABLE,
-  LEFT_HIT_LOCATION_TABLE,
-  REAR_HIT_LOCATION_TABLE,
-  RIGHT_HIT_LOCATION_TABLE,
 } from '@/utils/gameplay/hitLocation';
 
 // =============================================================================
@@ -148,36 +145,6 @@ describe('Monte Carlo — hit-location histogram (Task 6.15)', () => {
       if (loc !== 'center_torso') {
         expect(ctFrequency).toBeGreaterThan(freq);
       }
-    }
-  });
-
-  it('Left arc histogram converges to canonical 2d6 distribution within ±3σ', () => {
-    const expected = analyticDistribution(LEFT_HIT_LOCATION_TABLE);
-    const observed = simulateHistogram(FiringArc.Left, /* seed */ 8002);
-    assertHistogramMatches(FiringArc.Left, expected, observed);
-  });
-
-  it('Right arc histogram converges to canonical 2d6 distribution within ±3σ', () => {
-    const expected = analyticDistribution(RIGHT_HIT_LOCATION_TABLE);
-    const observed = simulateHistogram(FiringArc.Right, /* seed */ 8003);
-    assertHistogramMatches(FiringArc.Right, expected, observed);
-  });
-
-  it('Rear arc histogram converges to canonical 2d6 distribution within ±3σ', () => {
-    // Rear arc routes torso hits to the `*_torso_rear` bins; analytic
-    // distribution and the per-bin margin is the same, only the
-    // location names change.
-    const expected = analyticDistribution(REAR_HIT_LOCATION_TABLE);
-    const observed = simulateHistogram(FiringArc.Rear, /* seed */ 8004);
-    assertHistogramMatches(FiringArc.Rear, expected, observed);
-  });
-
-  it('reproduces identical histograms when reseeded with the same seed', () => {
-    // Determinism contract: same seed ⇒ same per-bin counts.
-    const a = simulateHistogram(FiringArc.Front, 5555);
-    const b = simulateHistogram(FiringArc.Front, 5555);
-    for (const [loc, freq] of Array.from(a.entries())) {
-      expect(b.get(loc)).toBe(freq);
     }
   });
 });

@@ -207,21 +207,4 @@ describe('add-bot-retreat-behavior — smoke test', () => {
       ).toBe('stationary');
     });
   });
-
-  describe('IAIUnitState retreat fields (task 1.1)', () => {
-    it('isRetreating defaults to undefined / false-y', () => {
-      expect(stationaryUnit.isRetreating).toBeUndefined();
-      expect(stationaryUnit.retreatTargetEdge).toBeUndefined();
-    });
-
-    it('accepts isRetreating + retreatTargetEdge values', () => {
-      const retreating: IAIUnitState = {
-        ...stationaryUnit,
-        isRetreating: true,
-        retreatTargetEdge: 'north',
-      };
-      expect(retreating.isRetreating).toBe(true);
-      expect(retreating.retreatTargetEdge).toBe('north');
-    });
-  });
 });

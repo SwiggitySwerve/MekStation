@@ -11,42 +11,49 @@ import { saveBeforeTrade } from './saveBeforeTrade';
 import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 import { useCampaignStore as getCampaignStore } from './useCampaignStore';
-import { persistCampaignRecord } from './useCampaignStore.persistence';
 
 /**
  * Make `trade` and save it. A trade the save refuses is taken back, unless the
- * campaign has changed again meanwhile. A campaign that is only in this browser
- * has no save, so its trades just happen.
+ * campaign has changed again meanwhile. So is one the browser storage has no
+ * room for: its write throws with the trade already in the store. A campaign
+ * that is only in this browser has no save, so its trades just happen.
  */
 export async function saveTrade(
   trade: () => ICommandActionResult,
 ): Promise<ICommandActionResult> {
-  if (useCampaignPersistenceStore.getState().legacyUnadopted) return trade();
-  const unsaved = await saveBeforeTrade();
+  const { legacyUnadopted } = useCampaignPersistenceStore.getState();
+  const unsaved = legacyUnadopted ? null : await saveBeforeTrade();
   if (unsaved) return { applied: false, reason: unsaved };
   const store = getCampaignStore();
   const { campaign: before } = store.getState();
   const { pilots: pilotsBefore } = useCampaignRosterStore.getState();
-  const result = trade();
-  if (!result.applied || !before) return result;
+  let result: ICommandActionResult;
+  try {
+    result = trade();
+  } catch (error) {
+    try {
+      store.setState({ campaign: before });
+    } catch {
+      // Not even that write fits: the store has the campaign back, and the
+      // browser still holds the one from before the trade.
+    }
+    return {
+      applied: false,
+      reason: error instanceof Error ? error.message : String(error),
+    };
+  }
+  if (!result.applied || !before || legacyUnadopted) return result;
 
   const { campaign: traded } = store.getState();
   const { pilots } = useCampaignRosterStore.getState();
   const saved = await useCampaignPersistenceStore.getState().saveCampaign();
   if (saved.status === 'saved') return result;
 
-  const now = store.getState();
-  if (now.campaign === traded) {
+  if (store.getState().campaign === traded) {
     store.setState({ campaign: before });
     const roster = useCampaignRosterStore.getState();
     if (roster.pilots === pilots)
       roster.replacePilotsForCampaign(before.id, pilotsBefore);
-    persistCampaignRecord(
-      before,
-      now.pendingBattleOutcomes,
-      now.processedBattleIds,
-      now.reviewedBattleIds,
-    );
   }
   return {
     applied: false,

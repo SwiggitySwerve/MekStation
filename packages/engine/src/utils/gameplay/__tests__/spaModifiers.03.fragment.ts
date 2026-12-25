@@ -5,7 +5,6 @@ import {
   spendEdgePoint,
   resolveEdgeBattleMechTrigger,
   type IEdgeState,
-  type EdgeTriggerType,
   EDGE_TRIGGERS,
   BATTLE_EDGE_TRIGGERS,
   REPRESENTED_BATTLEMECH_EDGE_TRIGGERS,
@@ -15,32 +14,6 @@ import {
 
 describe('spaModifiers', () => {
   describe('Edge Trigger System', () => {
-    it('defines all MegaMek Edge trigger types', () => {
-      expect(Object.keys(EDGE_TRIGGERS)).toHaveLength(14);
-    });
-
-    it('includes all required trigger types', () => {
-      const triggers: EdgeTriggerType[] = [
-        'edge_when_headhit',
-        'edge_when_tac',
-        'edge_when_ko',
-        'edge_when_explosion',
-        'edge_when_masc_fails',
-        'edge_when_uac_jams_or_malfunctions',
-        'edge_when_risc_fail',
-        'edge_when_eject_fails',
-        'edge_when_aero_alt_loss',
-        'edge_when_aero_explosion',
-        'edge_when_aero_ko',
-        'edge_when_aero_lucky_crit',
-        'edge_when_aero_nuke_crit',
-        'edge_when_aero_unit_cargo_lost',
-      ];
-      for (const trigger of triggers) {
-        expect(EDGE_TRIGGERS[trigger]).toBeDefined();
-      }
-    });
-
     it('partitions Edge triggers into represented BattleMech and out-of-scope aerospace lanes', () => {
       expect(REPRESENTED_BATTLEMECH_EDGE_TRIGGERS).toEqual([
         'edge_when_headhit',

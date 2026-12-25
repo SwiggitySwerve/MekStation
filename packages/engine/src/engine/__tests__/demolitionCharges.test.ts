@@ -2,8 +2,6 @@
 import type { IHexAttackResolvedPayload, UnitOrder } from '@/types/gameplay';
 
 import { filterSealedChoices } from '@/lib/battle-session/sealedChoices';
-import { acceptAttributedReplayEvent } from '@/lib/events/replay/ReplayEventAcceptance';
-import { bindLegacyJsonImage } from '@/lib/events/replay/ReplayLegacySourceAdapters';
 import {
   Facing,
   GameEventType,
@@ -16,7 +14,6 @@ import {
   createDamageAppliedEvent,
   createPhaseChangedEvent,
 } from '@/utils/gameplay/gameEvents';
-import { prepareEventForSerialization } from '@/utils/gameplay/gameEvents/serialization';
 import { createTerrainChangedEvent } from '@/utils/gameplay/gameEvents/status';
 import { appendEvent } from '@/utils/gameplay/gameSession';
 import { deriveState } from '@/utils/gameplay/gameState';
@@ -28,6 +25,7 @@ import {
 } from '@/utils/gameplay/unitOrders';
 
 import { catalogBattle, type ICatalogBattle } from './catalogBattle';
+import { expectReloads } from './expectReloads';
 
 const SAPPERS = 'infantry/foot-platoon-fwlm-sappers-2315+';
 const RIFLES = 'infantry/clan-foot-point-anti-mech-rifle';
@@ -255,18 +253,6 @@ describe('demolition charges', () => {
     const battle = layFor(battleAt(40), 7);
     battle.session.giveUnitOrder('attacker', 'detonate-charges');
     battle.nextWeaponPhase();
-    const { id, events, currentState } = battle.session.getSession();
-    const stored = events.map((event) =>
-      JSON.parse(JSON.stringify(prepareEventForSerialization(event))),
-    );
-    expect(deriveState(id, stored)).toEqual(currentState);
-    for (const event of stored) {
-      expect(() =>
-        acceptAttributedReplayEvent(
-          bindLegacyJsonImage('match-log-idb', 2, event),
-          'match-log-idb',
-        ),
-      ).not.toThrow();
-    }
+    expectReloads(battle.session.getSession());
   });
 });

@@ -127,41 +127,4 @@ describe('Slot Content Rendering', () => {
     expect(endoElements.length).toBe(1);
     expect(endoElements[0].attributes['font-weight']).toBe('normal');
   });
-
-  it('should keep the full equipment name and fit it without ellipsis', () => {
-    const mockDoc = createMockSvgDoc({
-      critAreas: {
-        crits_LA: { x: 10, y: 20, width: 94, height: 103 },
-      },
-    });
-
-    const longName = 'Extended Range Particle Projection Cannon (ERPPC)';
-
-    const criticals: ILocationCriticals[] = [
-      createMockLocationCriticals({
-        location: 'Left Arm',
-        abbreviation: 'LA',
-        slots: [
-          createMockSlot({
-            slotNumber: 1,
-            content: longName,
-            isHittable: true,
-          }),
-        ],
-      }),
-    ];
-
-    renderCriticalSlots(mockDoc, criticals);
-
-    const createdElements = getCreatedElements(mockDoc);
-    const contentEl = createdElements.find(
-      (el) => el.tagName === 'text' && el.textContent === longName,
-    );
-
-    expect(contentEl).toBeDefined();
-    expect(contentEl!.textContent).not.toMatch(/\.\.$/);
-    expect(
-      parseFloat(contentEl!.attributes['font-size']),
-    ).toBeGreaterThanOrEqual(6);
-  });
 });

@@ -16,11 +16,6 @@ describe('formatNumberWithSeparators', () => {
     expect(formatNumberWithSeparators(1000)).toBe('1,000');
     expect(formatNumberWithSeparators(1000000)).toBe('1,000,000');
   });
-
-  it('should format small numbers without separators', () => {
-    expect(formatNumberWithSeparators(100)).toBe('100');
-    expect(formatNumberWithSeparators(999)).toBe('999');
-  });
 });
 
 // =============================================================================

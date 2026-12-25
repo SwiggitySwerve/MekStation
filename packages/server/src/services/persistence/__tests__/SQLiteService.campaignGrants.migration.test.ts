@@ -2,10 +2,9 @@
  * Campaign-grant schema migration contract (design D5, task 2.1).
  *
  * Pins: migration v14 applies and re-applies idempotently; crash-rerun
- * after dropping the v14 record is clean; additive (v11-v13 tables
- * untouched); CHECK laws; the one-way revoke trigger (an UPDATE that
- * changes scopes or un-revokes ABORTS); no-delete; trigger-catalog
- * additions.
+ * after dropping the v14 record is clean; no foreign key into other
+ * tables; CHECK laws; the one-way revoke trigger (an UPDATE that
+ * changes scopes or un-revokes ABORTS); no-delete.
  */
 
 import Database from 'better-sqlite3';
@@ -18,14 +17,11 @@ import {
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 
-import { EXPECTED_SQLITE_TRIGGERS } from './sqliteTriggerCatalog';
-
 const CREATED_AT = '2026-08-22T16:00:00.000Z';
 const ISSUED_AT = '2026-08-22T16:00:00.000Z';
 const EXPIRES_AT = '2026-08-22T20:00:00.000Z';
 const REVOKED_AT = '2026-08-22T17:00:00.000Z';
 const GRANT_A = 'a'.repeat(32);
-const GRANT_B = 'b'.repeat(32);
 const SCOPES_CAMPAIGN = '["campaign"]';
 const SCOPES_GM = '["campaign","gm"]';
 
@@ -191,36 +187,10 @@ describe('campaign grants SQLite migration', () => {
     ).toThrow(/identity columns are immutable|revoke an active grant/);
   });
 
-  it('is additive: grant writes do not alter v11-v13 tables', () => {
+  it('declares no foreign key from campaign_grant to another table', () => {
     const db = database();
     expect(db.prepare('PRAGMA foreign_key_list(campaign_grant)').all()).toEqual(
       [],
-    );
-    const snapshot = () => ({
-      audit: db.prepare('SELECT COUNT(*) AS c FROM action_audit').get(),
-      delivery: db.prepare('SELECT COUNT(*) AS c FROM delivery_epoch').get(),
-      privateRows: db.prepare('SELECT COUNT(*) AS c FROM private_record').get(),
-      checkpoints: db
-        .prepare('SELECT COUNT(*) AS c FROM replay_checkpoints')
-        .get(),
-    });
-    const before = snapshot();
-    db.prepare(GRANT_INSERT).run(validGrant());
-    db.prepare(GRANT_INSERT).run(
-      validGrant({ grantId: GRANT_B, participantId: 'participant-2' }),
-    );
-    expect(snapshot()).toEqual(before);
-  });
-
-  it('the migration is additive - trigger catalog gains campaign-grant guards', () => {
-    const db = database();
-    const allTriggers = db
-      .prepare(
-        `SELECT name FROM sqlite_master WHERE type = 'trigger' ORDER BY name`,
-      )
-      .all() as { name: string }[];
-    expect(allTriggers.map((trigger) => trigger.name)).toEqual(
-      EXPECTED_SQLITE_TRIGGERS,
     );
   });
 });

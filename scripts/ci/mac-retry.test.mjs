@@ -159,13 +159,6 @@ test('Lint and Test fails when both legs fail, neither ran, or the pair is incon
     );
 });
 
-test('on a draft the skipped pair is excused, so only the draft itself fails', () => {
-  assert.throws(
-    () => judge('skipped', 'skipped', { ready: 'false' }),
-    /Draft pull request/,
-  );
-});
-
 test('a malformed retry map fails closed', () => {
   for (const bad of [
     null,

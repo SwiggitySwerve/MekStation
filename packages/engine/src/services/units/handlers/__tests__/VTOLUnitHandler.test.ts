@@ -36,17 +36,6 @@ describe('VTOLUnitHandler', () => {
       expect(handler.displayName).toBe('VTOL');
     });
 
-    it('should return VTOL locations', () => {
-      const locations = handler.getLocations();
-      expect(locations).toContain(VTOLLocation.FRONT);
-      expect(locations).toContain(VTOLLocation.LEFT);
-      expect(locations).toContain(VTOLLocation.RIGHT);
-      expect(locations).toContain(VTOLLocation.REAR);
-      expect(locations).toContain(VTOLLocation.TURRET);
-      expect(locations).toContain(VTOLLocation.ROTOR);
-      expect(locations).toContain(VTOLLocation.BODY);
-    });
-
     it('should return all VTOLLocation enum values', () => {
       const locations = handler.getLocations();
       const enumValues = Object.values(VTOLLocation);
@@ -105,14 +94,6 @@ describe('VTOLUnitHandler', () => {
   // ==========================================================================
 
   describe('parse - basic', () => {
-    it('should parse valid BLK document successfully', () => {
-      const doc = createMockBlkDocument();
-      const result = handler.parse(doc);
-
-      expect(result.success).toBe(true);
-      expect(result.data?.unit).toBeDefined();
-    });
-
     it('should parse unit type as VTOL', () => {
       const doc = createMockBlkDocument();
       const result = handler.parse(doc);

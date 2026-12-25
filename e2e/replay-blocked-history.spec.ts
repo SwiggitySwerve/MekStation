@@ -140,7 +140,7 @@ test.describe('Replay Library blocked-state UI @replay @blocked-state', () => {
         await expect(page.getByTestId('replay-blocked-reasons')).toContainText(
           'invalid-payload (damage_applied)',
         );
-        await expect(panel).toContainText('What you can do');
+        await expect(panel).toContainText('What You Can Do');
         // The REAL player surfaces never mount for a blocked history.
         await expect(page.getByTestId('quickgame-replay-panel')).toHaveCount(0);
         await expect(page.getByTestId('replay-controls')).toHaveCount(0);

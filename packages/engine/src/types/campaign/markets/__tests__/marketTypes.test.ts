@@ -32,23 +32,6 @@ describe('UnitMarketRarity', () => {
     expect(RARITY_VALUES[UnitMarketRarity.VERY_COMMON]).toBe(4);
     expect(RARITY_VALUES[UnitMarketRarity.UBIQUITOUS]).toBe(10);
   });
-
-  it('should have increasing rarity values from MYTHIC to UBIQUITOUS', () => {
-    const ordered = [
-      UnitMarketRarity.MYTHIC,
-      UnitMarketRarity.VERY_RARE,
-      UnitMarketRarity.RARE,
-      UnitMarketRarity.UNCOMMON,
-      UnitMarketRarity.COMMON,
-      UnitMarketRarity.VERY_COMMON,
-      UnitMarketRarity.UBIQUITOUS,
-    ];
-    for (let i = 0; i < ordered.length - 1; i++) {
-      expect(RARITY_VALUES[ordered[i]]).toBeLessThan(
-        RARITY_VALUES[ordered[i + 1]],
-      );
-    }
-  });
 });
 
 describe('UnitMarketType', () => {

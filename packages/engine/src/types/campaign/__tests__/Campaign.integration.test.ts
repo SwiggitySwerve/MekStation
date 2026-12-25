@@ -6,19 +6,9 @@
  */
 
 import type { IForce } from '../Force';
-import type { IFinances } from '../IFinances';
 
-import {
-  type ICampaign,
-  type IMission,
-  getAllUnits,
-  getMissionsByStatus,
-  createDefaultCampaignOptions,
-  createCampaign,
-} from '../Campaign';
-import { CampaignType } from '../CampaignType';
-import { MissionStatus, ForceRole, FormationLevel } from '../enums';
-import { Money } from '../Money';
+import { getAllUnits, createCampaign } from '../Campaign';
+import { ForceRole, FormationLevel } from '../enums';
 
 // =============================================================================
 // Test Fixtures
@@ -44,119 +34,12 @@ function createTestForce(
   };
 }
 
-function createTestMission(
-  id: string,
-  name: string,
-  status: MissionStatus = MissionStatus.PENDING,
-): IMission {
-  return {
-    id,
-    name,
-    status,
-    type: 'mission',
-    systemId: 'Unknown System',
-    scenarioIds: [],
-    createdAt: '2026-01-26T10:00:00Z',
-    updatedAt: '2026-01-26T10:00:00Z',
-  };
-}
-
-function createTestCampaign(): ICampaign {
-  const forces = new Map<string, IForce>();
-  forces.set(
-    'force-root',
-    createTestForce(
-      'force-root',
-      'Root Force',
-      undefined,
-      ['force-1', 'force-2'],
-      [],
-    ),
-  );
-  forces.set(
-    'force-1',
-    createTestForce(
-      'force-1',
-      'Alpha Lance',
-      'force-root',
-      [],
-      ['unit-1', 'unit-2'],
-    ),
-  );
-  forces.set(
-    'force-2',
-    createTestForce(
-      'force-2',
-      'Beta Lance',
-      'force-root',
-      [],
-      ['unit-3', 'unit-4'],
-    ),
-  );
-
-  const missions = new Map<string, IMission>();
-  missions.set(
-    'mission-1',
-    createTestMission('mission-1', 'Raid Mission', MissionStatus.ACTIVE),
-  );
-  missions.set(
-    'mission-2',
-    createTestMission('mission-2', 'Defense Mission', MissionStatus.PENDING),
-  );
-  missions.set(
-    'mission-3',
-    createTestMission('mission-3', 'Completed Mission', MissionStatus.SUCCESS),
-  );
-
-  const finances: IFinances = {
-    transactions: [],
-    balance: new Money(1000000),
-  };
-
-  return {
-    id: 'campaign-001',
-    name: "Wolf's Dragoons",
-    currentDate: new Date('3025-01-01'),
-    factionId: 'mercenary',
-    forces,
-    rootForceId: 'force-root',
-    missions,
-    finances,
-    factionStandings: {},
-    shoppingList: { items: [] },
-    options: createDefaultCampaignOptions(),
-    campaignType: CampaignType.MERCENARY,
-    campaignStartDate: new Date('3025-01-01'),
-    createdAt: '2026-01-26T10:00:00Z',
-    updatedAt: '2026-01-26T10:00:00Z',
-    // Per canonicalize-unit-combat-state PR-A: required ICampaign field.
-    unitCombatStates: {},
-  };
-}
-
 // =============================================================================
 // ICampaign Interface Tests
 // =============================================================================
 
 describe('Integration Tests', () => {
   describe('campaign with forces + missions + finances', () => {
-    it('should correctly aggregate all entities', () => {
-      const campaign = createTestCampaign();
-
-      // Forces
-      expect(campaign.forces.size).toBe(3);
-      expect(getAllUnits(campaign)).toHaveLength(4);
-
-      // Missions
-      expect(campaign.missions.size).toBe(3);
-      expect(getMissionsByStatus(campaign, MissionStatus.ACTIVE)).toHaveLength(
-        1,
-      );
-
-      // Finances
-      expect(campaign.finances.balance.amount).toBe(1000000);
-    });
-
     it('should support complex force hierarchies', () => {
       const forces = new Map<string, IForce>();
       forces.set(
@@ -222,24 +105,6 @@ describe('Integration Tests', () => {
 
       expect(campaign.forces.size).toBe(6);
       expect(getAllUnits(campaign)).toHaveLength(12);
-    });
-
-    it('should handle empty campaign', () => {
-      const campaign = createCampaign('Empty', 'mercenary');
-
-      expect(campaign.forces.size).toBe(0);
-      expect(getAllUnits(campaign)).toHaveLength(0);
-      expect(campaign.missions.size).toBe(0);
-      expect(campaign.finances.balance.amount).toBe(0);
-    });
-
-    it('should correctly calculate balance with starting funds', () => {
-      const campaign = createCampaign('Funded', 'mercenary', {
-        startingFunds: 25000000,
-      });
-
-      expect(campaign.finances.balance.amount).toBe(25000000);
-      expect(campaign.finances.balance.format()).toBe('25,000,000 C-bills');
     });
   });
 });

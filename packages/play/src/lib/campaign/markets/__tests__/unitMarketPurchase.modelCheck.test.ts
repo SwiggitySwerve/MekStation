@@ -489,7 +489,6 @@ describe('unit market purchase exhaustive model check (money and stock)', () => 
     if (!result.proved) {
       throw new Error(formatModelCheckFailure(result, formatAction));
     }
-    expect(result.proved).toBe(true);
     expect(result).toMatchObject({
       statesExplored: 568,
       transitionsExplored: 3296,

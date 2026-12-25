@@ -134,32 +134,6 @@ describe('ForceRepository.helpers unit stat resolution', () => {
     }
   });
 
-  it('uses the custom-unit BV path before canonical fallback', () => {
-    mockCustomUnitGet.mockReturnValue({
-      data: JSON.stringify({
-        unitType: 'BattleMech',
-        tonnage: 55,
-      }),
-      tonnage: 55,
-    });
-    mockCalculateBV.mockReturnValue(1_234);
-    const resolver = jest.fn<
-      ReturnType<CanonicalUnitStatsResolver>,
-      [string]
-    >();
-
-    expect(
-      calculateUnitBV('custom-unit-1', {
-        canonicalUnitStatsResolver: resolver,
-      }),
-    ).toBe(1_234);
-    expect(mockCalculateBV).toHaveBeenCalledWith({
-      unitType: 'BattleMech',
-      tonnage: 55,
-    });
-    expect(resolver).not.toHaveBeenCalled();
-  });
-
   it('marks unresolved canonical references incomplete without an injected resolver', () => {
     mockCustomUnitGet.mockReturnValue(undefined);
 

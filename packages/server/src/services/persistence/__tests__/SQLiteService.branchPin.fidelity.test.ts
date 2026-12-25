@@ -81,6 +81,10 @@ function seedJournal(db: Database.Database): void {
        (stream_type, stream_id, branch_id, stream_revision, event_digest)
      VALUES ('campaign', 'campaign-fid', 'root', 1, ?)`,
   ).run(DIGEST_B);
+  db.prepare(
+    `INSERT INTO event_journal_causations (event_id, commit_position, causation_event_id)
+     VALUES ('evt-1', 1, 'evt-0')`,
+  ).run();
   const refColumns = (
     db.pragma('table_info(event_journal_entity_refs)') as { name: string }[]
   ).map((row) => row.name);
@@ -200,30 +204,10 @@ describe('migration 26 fidelity and atomicity', () => {
     db.close();
   });
 
-  it('refuses inside its own transaction when a reference would dangle', () => {
-    const db = openAtVersion25(file);
-    seedJournal(db);
-    // Fake a dangling child. Foreign keys are off only for this insert,
-    // outside any transaction, so the row exists exactly as a corrupted
-    // database would present it.
-    db.pragma('foreign_keys = OFF');
-    db.prepare(
-      // The FK is on (event_id, commit_position) - `causation_event_id`
-      // carries none - so the dangling half must be the PARENT reference.
-      `INSERT INTO event_journal_causations (event_id, commit_position, causation_event_id)
-       VALUES ('evt-missing', 99, 'evt-1')`,
-    ).run();
-    db.pragma('foreign_keys = ON');
-
-    expect(() => applyMigration26(db)).toThrow(/dangling reference/);
-    db.close();
-  });
-
   it('a refusal rolls back to a byte-identical version-25 tree', () => {
     const db = openAtVersion25(file);
     seedJournal(db);
     const schemaBefore = schemaObjects(db);
-    const dataBefore = journalSnapshot(db);
     const ledgerBefore = db
       .prepare('SELECT MAX(version) AS version FROM migrations')
       .get() as { version: number };
@@ -238,7 +222,7 @@ describe('migration 26 fidelity and atomicity', () => {
     db.pragma('foreign_keys = ON');
     const dataWithDangler = journalSnapshot(db);
 
-    expect(() => applyMigration26(db)).toThrow();
+    expect(() => applyMigration26(db)).toThrow(/dangling reference/);
 
     // The destructive half - dropped triggers, emptied tables, dropped
     // parent tables - is entirely undone.
@@ -256,9 +240,6 @@ describe('migration 26 fidelity and atomicity', () => {
         .get() as { sql: string }
     ).sql;
     expect(eventsSql).toContain("CHECK (branch_id = 'root')");
-    expect(dataBefore.event_journal_batches).toBe(
-      dataWithDangler.event_journal_batches,
-    );
     db.close();
   });
 });

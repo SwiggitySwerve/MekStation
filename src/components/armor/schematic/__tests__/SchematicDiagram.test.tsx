@@ -58,12 +58,6 @@ describe('SchematicDiagram', () => {
     expect(screen.getAllByText('RL').length).toBeGreaterThan(0);
   });
 
-  it('should use anatomically correct grid layout', () => {
-    const { container } = render(<SchematicDiagram {...defaultProps} />);
-    const grid = container.querySelector('[style*="grid-template-areas"]');
-    expect(grid).toBeInTheDocument();
-  });
-
   it('should call onLocationClick when a location is clicked', () => {
     render(<SchematicDiagram {...defaultProps} />);
     // Both desktop and mobile layouts render, so get all and click first

@@ -8,19 +8,11 @@
  * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
  */
 import Database from 'better-sqlite3';
-import { createHash } from 'node:crypto';
-import {
-  copyFileSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-} from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import type { InteractiveSession } from '@/engine/InteractiveSession';
-import type { IGameEvent } from '@/types/gameplay';
 
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { DurableMatchStore } from '@/lib/multiplayer/server/DurableMatchStore';
@@ -40,13 +32,14 @@ import {
   SqliteHistorySeverity,
   verifyHostedContinuations,
 } from '..';
+import { openStoreCopies } from '../../__tests__/storeCopies';
 import { digestOf } from '../historyCollector';
+import { fileSha, readMatchEvents, refuseFetch } from './continuationChecks';
 import {
   buildHistoryStores,
   HOSTED_LEGACY,
   HOSTED_LIVE,
   type IHistoryStorePaths,
-  openHistoryCopies,
 } from './historyStores';
 import {
   buildRewoundStores,
@@ -96,22 +89,7 @@ let copy = 0;
 beforeAll(async () => {
   dir = mkdtempSync(path.join(tmpdir(), 'rewound-continuations-'));
   paths = await buildHistoryStores(dir);
-  const db = new Database(paths.matchPath, {
-    readonly: true,
-    fileMustExist: true,
-  });
-  let live: IGameEvent[];
-  try {
-    live = (
-      db
-        .prepare(
-          'SELECT event_json FROM mp_match_events WHERE match_id = ? ORDER BY sequence',
-        )
-        .all(HOSTED_LIVE) as { event_json: string }[]
-    ).map((row) => JSON.parse(row.event_json) as IGameEvent);
-  } finally {
-    db.close();
-  }
+  const live = readMatchEvents(paths.matchPath, HOSTED_LIVE);
   // Cut between the choice and phase change, at the opening, and before the cut;
   // then the opening cut played on and rewound again at a boundary.
   for (const [name, scenario] of [
@@ -140,34 +118,20 @@ afterAll(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-let realFetch: typeof globalThis.fetch | undefined;
-const fetchSpy = jest.fn(async () => {
-  throw new Error('Verification never fetches');
-});
-beforeEach(() => {
-  fetchSpy.mockClear();
-  realFetch = globalThis.fetch;
-  globalThis.fetch = fetchSpy as unknown as typeof fetch;
-});
-afterEach(() => {
-  globalThis.fetch = realFetch as typeof fetch;
-});
-
-const fileSha = (file: string) =>
-  createHash('sha256').update(readFileSync(file)).digest('hex');
+const fetchSpy = refuseFetch();
 
 const hosted = (id: string) => `${SqliteHistoryKind.HostedMatch}:match/${id}`;
 
 async function prove(
   built: IRewoundStores,
-  mutate: Parameters<typeof openHistoryCopies>[2] = {},
+  mutate: Parameters<typeof openStoreCopies>[2] = {},
 ): Promise<{
   inspection: ISqliteHistoryReport;
   reason: (matchId: string) => string | undefined;
 }> {
   const target = path.join(dir, `copy-${(copy += 1)}`);
   mkdirSync(target);
-  const copies = openHistoryCopies(
+  const copies = openStoreCopies(
     { ...paths, campaignPath: built.campaignPath, matchPath: built.matchPath },
     target,
     mutate,
@@ -440,7 +404,7 @@ describe('rewound hosted continuations', () => {
     const built = rewound.folded;
     const target = path.join(dir, `copy-${(copy += 1)}`);
     mkdirSync(target);
-    const copies = openHistoryCopies(
+    const copies = openStoreCopies(
       {
         ...paths,
         campaignPath: built.campaignPath,
@@ -480,7 +444,7 @@ describe('rewound hosted continuations', () => {
       expect(second).toBe(built.branchId);
       const target = path.join(dir, `copy-${(copy += 1)}`);
       mkdirSync(target);
-      const copies = openHistoryCopies(
+      const copies = openStoreCopies(
         {
           ...paths,
           campaignPath: built.campaignPath,

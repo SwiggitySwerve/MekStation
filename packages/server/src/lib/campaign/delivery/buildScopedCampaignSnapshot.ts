@@ -61,11 +61,6 @@ import {
   projectCampaignStreamForGrant,
 } from './projectCampaignStreamForGrant';
 
-export {
-  SNAPSHOT_CUT_PAST_HEAD_REASON,
-  SNAPSHOT_GRANT_MISMATCH_REASON,
-} from '@/lib/campaign/delivery/campaignGrantSnapshotTypes';
-
 export interface IBuildScopedCampaignSnapshotRequest {
   readonly principal: IVerifiedPrincipal;
   readonly grantId: string;
