@@ -107,6 +107,9 @@ export async function prepareCoopMission(
       missionKey,
       input.battleKey,
       input.ground,
+      contributions
+        .filter(({ participation }) => participation === 'deploy')
+        .reduce((sum, { force }) => sum + force.unitIds.length, 0),
     ),
     contributions,
     selectedUnits: roster.units,

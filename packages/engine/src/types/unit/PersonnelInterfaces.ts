@@ -253,8 +253,6 @@ export interface IInfantry extends ISquadUnit {
   readonly damageDivisor?: number;
   /** Space suits, which keep gas out. */
   readonly sealedSuits?: boolean;
-  /** The extreme temperatures the platoon can fight in; absent, neither. */
-  readonly temperatureProtection?: 'heat' | 'cold' | 'both';
   /** Carries demolition charges to lay in buildings. */
   readonly demolitionCharges?: true;
   /** Trained for hostile planets: extreme temperatures do not slow it. */
