@@ -12,7 +12,6 @@ import {
   sendLoggedApiError,
   type ApiErrorResponse,
 } from '@/api-routes/routeHelpers';
-import { isShareableContentType } from '@/api-routes/shareableContentType';
 import { getVersionHistoryService } from '@/services/vault/VersionHistoryService';
 
 // =============================================================================
@@ -42,7 +41,7 @@ export default async function handler(
       return res.status(400).json({ error: 'itemId is required' });
     }
 
-    if (!isShareableContentType(contentType)) {
+    if (!isValidContentType(contentType)) {
       return res.status(400).json({ error: 'Invalid or missing contentType' });
     }
 
@@ -78,4 +77,12 @@ export default async function handler(
     sendLoggedApiError(res, 'Version diff API error:', error);
     return;
   }
+}
+
+// =============================================================================
+// Helpers
+// =============================================================================
+
+function isValidContentType(type: unknown): type is ShareableContentType {
+  return ['unit', 'pilot', 'force', 'encounter'].includes(type as string);
 }

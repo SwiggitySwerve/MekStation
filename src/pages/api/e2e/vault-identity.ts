@@ -196,12 +196,18 @@ async function handleDelete(
     return;
   }
 
-  // A restore target that no longer exists is reported, not thrown:
-  // the harness cannot know whether the identity it saw at start was
-  // removed by something else meanwhile, and failing teardown over it
-  // would turn a tidy-up into a test failure.
-  const restored = (await repository.getById(restoreActiveId)) !== null;
-  if (restored) await repository.setActive(restoreActiveId);
+  let restored = false;
+  {
+    // A restore target that no longer exists is reported, not thrown:
+    // the harness cannot know whether the identity it saw at start was
+    // removed by something else meanwhile, and failing teardown over it
+    // would turn a tidy-up into a test failure.
+    const existing = await repository.getById(restoreActiveId);
+    if (existing) {
+      await repository.setActive(restoreActiveId);
+      restored = true;
+    }
+  }
 
   res.status(200).json({ success: true, deleted, restored });
 }

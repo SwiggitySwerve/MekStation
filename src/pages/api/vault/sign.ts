@@ -9,9 +9,12 @@
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
-import type { IBundleMetadata, IShareableBundle } from '@/types/vault';
+import type {
+  IBundleMetadata,
+  IShareableBundle,
+  ShareableContentType,
+} from '@/types/vault';
 
-import { isShareableContentType } from '@/api-routes/shareableContentType';
 import { BUILD_VERSION } from '@/constants/appVersion';
 import { rejectUnlessSameHost } from '@/lib/api/sameHostGuard';
 import {
@@ -21,7 +24,6 @@ import {
   rateLimit,
   rejectRateLimited,
 } from '@/lib/api/security';
-import { BUNDLE_VERSION } from '@/services/vault/BundleService';
 import { getIdentityRepository } from '@/services/vault/IdentityRepository';
 import {
   unlockIdentity,
@@ -48,6 +50,9 @@ interface BundleItem {
   [key: string]: unknown;
 }
 
+/** Current bundle format version */
+const BUNDLE_VERSION = '1.0.0';
+
 export default async function handler(
   req: NextApiRequest,
   res: NextApiResponse,
@@ -68,7 +73,10 @@ export default async function handler(
       return res.status(400).json({ error: 'Password is required' });
     }
 
-    if (!isShareableContentType(contentType)) {
+    if (
+      typeof contentType !== 'string' ||
+      !['unit', 'pilot', 'force', 'encounter'].includes(contentType)
+    ) {
       return res.status(400).json({ error: 'Invalid content type' });
     }
 
@@ -107,7 +115,7 @@ export default async function handler(
     // Create bundle metadata
     const metadata: IBundleMetadata = {
       version: BUNDLE_VERSION,
-      contentType,
+      contentType: contentType as ShareableContentType,
       itemCount: typedItems.length,
       author: getPublicIdentity(identity),
       createdAt: new Date().toISOString(),
