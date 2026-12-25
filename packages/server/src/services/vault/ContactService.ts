@@ -23,14 +23,6 @@ import {
 } from './ContactRepository';
 import { getIdentityRepository } from './IdentityRepository';
 
-// =============================================================================
-// Types
-// =============================================================================
-
-// =============================================================================
-// Service
-// =============================================================================
-
 /**
  * Service for managing vault contacts
  */
@@ -110,16 +102,10 @@ export class ContactService {
     };
   };
 
-  /**
-   * Get all contacts
-   */
   readonly getAllContacts = async (): Promise<IContact[]> => {
     return this.repository.getAll();
   };
 
-  /**
-   * Get contact by ID
-   */
   readonly getContact = async (id: string): Promise<IContact | null> => {
     return this.repository.getById(id);
   };
@@ -154,17 +140,10 @@ export class ContactService {
     return this.repository.updateNotes(id, notes?.trim() || null);
   };
 
-  /**
-   * Remove a contact
-   */
   readonly removeContact = async (id: string): Promise<boolean> => {
     return this.repository.delete(id);
   };
 }
-
-// =============================================================================
-// Singleton
-// =============================================================================
 
 const contactServiceFactory = createSingleton(() => new ContactService());
 

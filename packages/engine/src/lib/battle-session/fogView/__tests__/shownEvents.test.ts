@@ -342,6 +342,24 @@ describe('attacks', () => {
     expect(shown(GameEventType.HexAttackDeclared, own)).toEqual(own);
   });
 
+  it('tells only the owner which mark a homing round waits for', () => {
+    const homing = { weaponId: 'arrow-iv', homing: true };
+    const order = {
+      attackerId: 'foe-seen',
+      hex: hex(2),
+      targetKind: 'artillery',
+      range: 4,
+      weaponAttacks: [{ ...homing, homingTargetId: 'foe-seen' }],
+    };
+    const exact = audience({ seen: { 'foe-seen': 'exact' } });
+    expect(shown(GameEventType.HexAttackDeclared, order, exact)).toEqual({
+      ...order,
+      weaponAttacks: [homing],
+    });
+    const own = { ...order, attackerId: 'own-1' };
+    expect(shown(GameEventType.HexAttackDeclared, own)).toEqual(own);
+  });
+
   it('shows artillery being fired, not when it lands', () => {
     const fired = {
       attackerId: 'foe-seen',
@@ -674,6 +692,17 @@ describe('facts of the whole battle', () => {
         minefield: revealed,
       }),
     ).toEqual({ operation: 'reveal', hex: hex(5), minefield: revealed });
+    // A shell that clears a field unknown to all says nothing.
+    const cleared = { ...change, operation: 'remove', reason: 'clearing' };
+    expect(
+      shown(GameEventType.MinefieldChanged, { ...cleared, minefield: field }),
+    ).toBeNull();
+    expect(
+      shown(GameEventType.MinefieldChanged, {
+        ...cleared,
+        minefield: revealed,
+      }),
+    ).toMatchObject({ operation: 'remove', minefield: revealed });
   });
 
   it('corrects an unseen unit in silence', () => {

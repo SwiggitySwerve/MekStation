@@ -33,9 +33,7 @@ import {
 import { generateScenarioTerrainMap } from '../../utils/gameplay/scenarioTerrain';
 import { opForGenerator } from './OpForGeneratorService';
 
-// =============================================================================
 // Scenario Generator Class
-// =============================================================================
 
 const MAX_OPPONENT_DRAWS = 20;
 
@@ -113,9 +111,9 @@ export class ScenarioGeneratorService {
     // Calculate effective turn limit (may be modified)
     const turnLimit = this.calculateTurnLimit(template, modifiers);
 
-    // Procedurally generate the battle map terrain from the selected preset
-    // (`add-procedural-map-variety`). The preset's feature directives are
-    // overlaid on base biome generation so the map reflects the preset.
+    // Procedurally generate the battle map terrain from the selected preset.
+    // The preset's feature directives are overlaid on base biome generation so
+    // the map reflects the preset.
     const generatedMap = this.generateMapTerrain(mapPreset, config.seed);
 
     // Clear seed after generation
@@ -433,9 +431,7 @@ export class ScenarioGeneratorService {
   }
 }
 
-// =============================================================================
 // Singleton Instance
-// =============================================================================
 
 /**
  * Singleton scenario generator service.

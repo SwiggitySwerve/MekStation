@@ -1,11 +1,11 @@
 /**
  * Scenario Pack Schemas
  *
- * zod validation schemas for the scenario-pack layer (design D3): the
+ * zod validation schemas for the scenario-pack layer: the
  * campaign-pack envelope schema (the deserializer-required field floor +
  * the id-linkage fields the stamper depends on), the encounter-pack
  * (match-log) schema (`GameCreated`-first + finite seed), and the pack
- * manifest-entry schema (design D2). Every schema failure surfaces the
+ * manifest-entry schema. Every schema failure surfaces the
  * offending path — zod's default behavior — so a drifted pack fails
  * loud, never soft-skips (the wound this capability defends against:
  * `isValidPutBody`'s 4 shallow checks + the unchecked read-side casts,
@@ -23,9 +23,7 @@ import { z } from 'zod';
 
 import { CURRENT_CAMPAIGN_SCHEMA_VERSION } from '@/lib/campaign/persistence/campaignMigration';
 
-// =============================================================================
 // Shared leaf schemas
-// =============================================================================
 
 /** A non-empty string — every id field in a pack payload needs at least this. */
 const idStringSchema = z.string().min(1);
@@ -35,8 +33,8 @@ const idStringSchema = z.string().min(1);
  * Mirrors the production read path exactly: `deserializeCampaignBody`
  * rehydrates date fields via a bare `new Date(value)` with no format
  * check, so `new Date(<garbage>)` silently produces an `Invalid Date`
- * that loads and lies (design D3's silent-stale-envelope wound). This
- * schema is the loader's fail-loud substitute for that missing check.
+ * that loads and lies. This schema is the loader's fail-loud substitute
+ * for that missing check.
  */
 const parseableDateTimeSchema = z.string().superRefine((value, ctx) => {
   if (Number.isNaN(new Date(value).getTime())) {
@@ -47,9 +45,7 @@ const parseableDateTimeSchema = z.string().superRefine((value, ctx) => {
   }
 });
 
-// =============================================================================
 // Campaign pack schema — the deserializer floor + id-linkage fields
-// =============================================================================
 
 /**
  * JSON-safe transaction shape (`SerializedTransaction`). Every field
@@ -68,7 +64,7 @@ const serializedTransactionSchema = z
 
 /**
  * `SerializedFinances` — `deserializeFinances` maps over `transactions`
- * and wraps `balance` in a `Money`; both are hard-read (design D3).
+ * and wraps `balance` in a `Money`; both are hard-read.
  * `loans` is optional on the interface and untouched by the floor.
  */
 const serializedFinancesSchema = z
@@ -80,7 +76,7 @@ const serializedFinancesSchema = z
 
 /**
  * The id-bearing slice of `IForce` the stamper's graph-consistency check
- * depends on (design D3: "the forces entry tuples and IForce id
+ * depends on ("the forces entry tuples and IForce id
  * fields"). The rest of `IForce`'s shape is not load-bearing for the
  * pack floor and passes through untouched.
  */
@@ -112,8 +108,8 @@ const missionEntrySchema = z.tuple([
 /**
  * `SerializedCampaignRosterMissionRecord` (`SerializedCampaign.ts:129-140`).
  * `encounterId`/`gameSessionId` are the two verified cross-store
- * references (design D11.2) — optional here (their absence is the legal
- * post-strip shape a canonicalized pack carries), stripped by the
+ * references — optional here (their absence is the legal post-strip
+ * shape a canonicalized pack carries), stripped by the
  * minter's canonicalizer, never rejected by this schema.
  */
 const rosterMissionRecordSchema = z
@@ -132,8 +128,8 @@ const rosterMissionRecordSchema = z
   .passthrough();
 
 /**
- * `SerializedCampaignRosterState` — "full rosterProjection linkage"
- * (design D3): its own nested `campaignId`, the pilot entries' `pilotId`
+ * `SerializedCampaignRosterState` — full rosterProjection linkage: its
+ * own nested `campaignId`, the pilot entries' `pilotId`
  * (`CampaignRosterEntry.ts:55`), and the mission records above. `units`
  * is validated only for array shape — `IRosterUnitProjection`'s full
  * shape is not part of the deserializer floor.
@@ -150,7 +146,7 @@ const rosterProjectionSchema = z
   .passthrough();
 
 /**
- * `SerializedCampaignBody` — the deserializer floor (design D3):
+ * `SerializedCampaignBody` — the deserializer floor:
  * `deserializeCampaignBody` (`serializeCampaign.ts:209-270`) hard-reads
  * `id`, `name`, `currentDate`, `factionId`, `forces`, `rootForceId`,
  * `missions`, `finances`, `factionStandings`, `options`, `campaignType`,
@@ -184,7 +180,7 @@ const serializedCampaignBodySchema = z
 /**
  * `SerializedCampaign` — the full envelope skeleton wrapping the body
  * floor above. `schemaVersion` is rejected outright when it claims a
- * version newer than this build's ladder understands (design D3: "A
+ * version newer than this build's ladder understands ("A
  * pack claiming a FUTURE version fails loud — nothing can honestly have
  * minted it"); an older, migratable `schemaVersion` is accepted here —
  * the production migration ladder (`migrateSerializedCampaign`) is what
@@ -214,9 +210,7 @@ export const campaignPackSchema = z
 
 export type CampaignPackPayload = z.infer<typeof campaignPackSchema>;
 
-// =============================================================================
 // Encounter (match-log) pack schema — GameCreated-first + finite seed
-// =============================================================================
 
 /**
  * One captured `IGameEvent`-shaped record (`GameSessionCoreTypes.ts`).
@@ -249,10 +243,9 @@ const matchesRowSchema = z
 
 /**
  * The encounter pack payload: a captured match-log event stream plus its
- * `matches`-row fields (design D3 / D4.2). Shape chosen to feed directly
+ * `matches`-row fields. Shape chosen to feed directly
  * into the shared `seedMatchLog(page, matchId, events, matchesRow)`
- * helper (`e2e/helpers/matchLogSeeding.ts`, W2 task 2.1) — `matchId` at
- * the top level (the row key + the remap target), `events` as the raw
+ * helper (`e2e/helpers/matchLogSeeding.ts`) — `matchId` at
  * ordered `IGameEvent` stream `seedMatchLog` wraps into `matchEvents`
  * records, `matchesRow` as its optional peer/status metadata.
  *
@@ -307,9 +300,7 @@ export const encounterPackSchema = z
 
 export type EncounterPackPayload = z.infer<typeof encounterPackSchema>;
 
-// =============================================================================
-// Manifest entry schema (design D2)
-// =============================================================================
+// Manifest entry schema
 
 /**
  * The closed six-tag subsystem vocabulary. Kept literally equal to
@@ -317,7 +308,7 @@ export type EncounterPackPayload = z.infer<typeof encounterPackSchema>;
  * `packSchemas.test.ts` asserts the two vocabularies stay identical
  * (spec: "Subsystem vocabulary stays closed and aligned"). This is the
  * pack library's own copy so `src/` code never imports from `e2e/`
- * (design D5) — only the test file imports `e2e/flows/manifest.ts`, and
+ * — only the test file imports `e2e/flows/manifest.ts`, and
  * only as a guard.
  */
 export const PACK_SUBSYSTEMS = [
@@ -331,13 +322,13 @@ export const PACK_SUBSYSTEMS = [
 
 const packSubsystemSchema = z.enum(PACK_SUBSYSTEMS);
 
-/** Closed `postLoadActions` vocabulary (design D8) — deliberately hard to grow. */
+/** Closed `postLoadActions` vocabulary — deliberately hard to grow. */
 const POST_LOAD_ACTIONS = ['advance-day'] as const;
 
 const postLoadActionSchema = z.enum(POST_LOAD_ACTIONS);
 
 /**
- * `parityAnchorJourney` binding format (design D2/D9):
+ * `parityAnchorJourney` binding format:
  * `flow:<flowId>@<checkpoint>` | `anchor:<spec-basename>` |
  * `fast-forward:<fixtureId>`.
  */
@@ -348,7 +339,7 @@ const parityAnchorJourneySchema = z
     'parityAnchorJourney must match flow:<id>@<checkpoint> | anchor:<basename> | fast-forward:<fixtureId>',
   );
 
-/** kebab-case pack id (design D2: "unique kebab-case `id`"). */
+/** kebab-case pack id ("unique kebab-case `id`"). */
 const packIdSchema = z
   .string()
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'pack id must be kebab-case');
@@ -389,7 +380,7 @@ const manifestEntryBaseFields = {
 } as const;
 
 /**
- * A single pack registry entry (design D2). Discriminated on `kind` so a
+ * A single pack registry entry. Discriminated on `kind` so a
  * campaign entry's `pins` shape (`schemaVersion`) and an encounter
  * entry's (`matchLogDbVersion`) cannot cross-contaminate.
  */
@@ -413,7 +404,7 @@ export const manifestEntrySchema = z.discriminatedUnion('kind', [
 export type ManifestEntry = z.infer<typeof manifestEntrySchema>;
 
 /**
- * The manifest module's own format version (design D2) — distinct from
+ * The manifest module's own format version — distinct from
  * and never conflated with the campaign envelope's `schemaVersion`. A
  * registry test asserts the registry module's declared `manifestVersion`
  * equals this constant, failing loud on mismatch (spec: "A stale

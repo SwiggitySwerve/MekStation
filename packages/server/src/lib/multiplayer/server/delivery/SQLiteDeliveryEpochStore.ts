@@ -1,5 +1,5 @@
 /**
- * SQLite delivery-epoch store (authority-audit PR 7, design D2).
+ * SQLite delivery-epoch store.
  *
  * Borrowed-handle adapter over the v13 delivery_epoch,
  * delivery_event_mapping, and delivery_generation tables. Epoch ids are

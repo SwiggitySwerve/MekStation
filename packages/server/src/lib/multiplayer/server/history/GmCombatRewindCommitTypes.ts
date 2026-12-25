@@ -1,6 +1,5 @@
 /**
- * Closed result vocabulary for the combat rewind COMMIT
- * (add-authoritative-history-branches; seam 3b-iv-a).
+ * Closed result vocabulary for the combat rewind COMMIT.
  *
  * Preview members are reused verbatim so a surface that already branches
  * on `GmCombatRewindPreviewRefusal` can keep one switch. The three

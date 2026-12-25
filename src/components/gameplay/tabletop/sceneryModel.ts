@@ -7,6 +7,7 @@
 import type { IHexTerrain, ITerrainFeature } from '@/types/gameplay';
 
 import { TerrainType } from '@/types/gameplay';
+import { foliageLevel } from '@/utils/gameplay/foliage';
 
 import { populateScenery } from './sceneryPopulate';
 import { createSceneryRandom, type ISceneryRandom } from './sceneryRandom';
@@ -39,8 +40,8 @@ function themeFor(terrain: IHexTerrain | undefined): SceneryTheme | null {
   const building = has(TerrainType.Building);
   if (building) return buildingTheme(building);
   if (has(TerrainType.HeavyIndustrial)) return 'industrial';
-  if (has(TerrainType.HeavyWoods)) return 'heavyWoods';
-  if (has(TerrainType.LightWoods)) return 'lightWoods';
+  const trees = Math.max(0, ...terrain.features.map(foliageLevel));
+  if (trees > 0) return trees === 1 ? 'lightWoods' : 'heavyWoods';
   if (has(TerrainType.Rubble)) return 'rubble';
   if (has(TerrainType.Rough)) return 'rough';
   return null;

@@ -36,9 +36,7 @@ export type KeyMomentHandler = (
   createMoment: MomentFactory,
 ) => IKeyMoment[];
 
-// =============================================================================
 // Event Payload Types
-// =============================================================================
 // Audit 2026-06-09 G (W5.1b): the detector-local payload duplicates
 // (ICriticalHitPayload / IAmmoExplosionPayload / IHeatEffectAppliedPayload /
 // IAttackResolvedExtended) that lived here "until added to
@@ -48,9 +46,7 @@ export type KeyMomentHandler = (
 // `@/types/gameplay/GameSessionInterfaces` and are consumed directly via
 // the typed `getPayload(event, GameEventType.X)` lookup — no local copies.
 
-// =============================================================================
 // Internal Tracking State
-// =============================================================================
 
 export interface DetectorTrackingState {
   // Tier 1 tracking
@@ -85,10 +81,6 @@ export interface DetectorTrackingState {
   // ID generation
   momentCounter: number;
 }
-
-// =============================================================================
-// Constants
-// =============================================================================
 
 /** Mapping from key moment type to its tier */
 export const TIER_MAP: Readonly<Record<KeyMomentType, 1 | 2 | 3>> = {
@@ -137,10 +129,6 @@ export const LEG_ACTUATOR_COMPONENTS = new Set([
   'lower_leg_actuator',
   'foot_actuator',
 ]);
-
-// =============================================================================
-// Utility Functions
-// =============================================================================
 
 /**
  * Calculates normalized BV advantage for the player side.

@@ -94,10 +94,13 @@ describe('mirror status bridge', () => {
     expect(posture.commandsEnabled).toBe(false);
   });
 
-  it('treats a disconnected host as retrying', () => {
-    expect(campaignSyncPostureFromMirrorStatus('paused').state).toBe(
+  it('tells a lost connection from an absent game master', () => {
+    expect(campaignSyncPostureFromMirrorStatus('reconnecting').state).toBe(
       'retrying',
     );
+    const away = campaignSyncPostureFromMirrorStatus('paused');
+    expect(away.state).toBe('paused');
+    expect(away.commandsEnabled).toBe(false);
   });
 
   it('only reports live once the mirror is synced', () => {

@@ -1,6 +1,6 @@
 /**
  * Valid per-variant payload fixtures for the combat ranged/indirect
- * baseline schema pack (replay-safety PR 6).
+ * baseline schema pack.
  *
  * `attack_resolved` ships BOTH stored forms: the public payload (with
  * the full Edge/ammo/cluster audit surface) and the fog-of-war REDACTED

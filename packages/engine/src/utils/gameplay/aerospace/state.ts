@@ -16,9 +16,7 @@ import type {
 
 import { AerospaceArc } from '../../../types/unit/AerospaceInterfaces';
 
-// ============================================================================
 // Arc → armor map
-// ============================================================================
 
 /**
  * Armor remaining per firing arc.
@@ -42,9 +40,7 @@ export type AerospaceAirborneState =
   | 'airborne'
   | 'landing';
 
-// ============================================================================
 // Attack direction (inbound attack relative to target facing)
-// ============================================================================
 
 /**
  * Attack direction used when choosing an aerospace hit-location table.
@@ -58,9 +54,7 @@ export enum AerospaceAttackDirection {
   REAR = 'rear',
 }
 
-// ============================================================================
 // Combat state
-// ============================================================================
 
 /** How an aircraft goes off the map: to come back, or for good. */
 export type FlightExit = 'return' | 'for-good';
@@ -166,10 +160,9 @@ export interface IAerospaceCombatState {
   readonly baseMaxThrust: number;
   /**
    * Current altitude band (0 = landed; positive integers = airborne in
-   * standard altitude bands per BattleTech aerospace rules). Per
-   * `wire-combat-behavior-dispatch` (Council #1), this field is the canonical
-   * altitude source consumed by `unitStateToToken`. The factory defaults to
-   * `1` (airborne) — matching the prior render-time fallback in
+   * standard altitude bands per BattleTech aerospace rules). This field is the
+   * canonical altitude source consumed by `unitStateToToken`. The factory
+   * defaults to `1` (airborne) — matching the prior render-time fallback in
    * `AerospaceToken`; velocity is projected alongside altitude by the same
    * adapter.
    */
@@ -261,9 +254,7 @@ export function effectiveSafeThrust(
   );
 }
 
-// ============================================================================
 // Arc lookup helpers
-// ============================================================================
 
 /** The key an arc's armor is kept under: `LeftWing` is `leftWing`. */
 export function arcArmorKey(
@@ -298,9 +289,7 @@ export function setArcArmor(
   return { ...armor, [arcArmorKey(arc)]: value };
 }
 
-// ============================================================================
 // State construction
-// ============================================================================
 
 /**
  * Build a fresh combat state for an aerospace unit at battle start.

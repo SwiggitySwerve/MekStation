@@ -1,5 +1,5 @@
 /**
- * ServerMatchHostCapture — the Wave 3a authoritative-roll-arbitration
+ * ServerMatchHostCapture — the authoritative-roll-arbitration
  * state for one `ServerMatchHost`.
  *
  * Why a separate collaborator: the host's roll-capture concern is a

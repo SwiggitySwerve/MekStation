@@ -323,7 +323,7 @@ export class CampaignHostRegistry {
       // K14b: hires and acceptances are judged against the market the
       // campaign's saved row holds. With no database there is no saved
       // market, and the host refuses both rather than trust the caller.
-      // 2.3.61: the marker the saved-row rewrite (U35e) branches on.
+      // 2.3.61: the marker the saved-row rewrite branches on.
       ...(sqliteReady()
         ? {
             intentContext: sourceRowMarketIntentContext(

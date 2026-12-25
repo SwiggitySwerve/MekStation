@@ -17,8 +17,8 @@
  * `scn-<contractId>-<dateKey>-<forceId>`), so folding it into the seed
  * makes the seed a property of the scenario FIXED AT GENERATION — never
  * of the day the battle is elected to be fought. This is load-bearing
- * for the live-parity acceptance's deferred-fight ordering variation
- * (design D7 rule 3): a scenario fought one day later than the
+ * for the live-parity acceptance's deferred-fight ordering variation:
+ * a scenario fought one day later than the
  * fast-forward run resolves with the IDENTICAL seed, so any divergence
  * is orchestration-order-sensitivity, not dice.
  *

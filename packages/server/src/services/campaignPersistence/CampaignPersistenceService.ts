@@ -1,12 +1,12 @@
 /**
  * Campaign Persistence Service
  *
- * Server-side store for `SerializedCampaign` envelopes. Per
- * `add-campaign-persistence` design D8 this persists through the shared
+ * Server-side store for `SerializedCampaign` envelopes. This
+ * persists through the shared
  * `mekstation.db` SQLite backend under a dedicated `campaigns` table
  * (its own keyspace) — no new database engine.
  *
- * Optimistic-concurrency stale-write guard (design D5): a `PUT` carries
+ * Optimistic-concurrency stale-write guard: a `PUT` carries
  * the `baseVersion` the client last read. `saveCampaign` compares it to
  * the stored record's `version`; a mismatch returns a `conflict` result
  * carrying the current record rather than silently overwriting. A clean

@@ -98,7 +98,7 @@ export function canDFA(
 }
 
 /**
- * Per `implement-physical-attack-phase` task 3.7: charge requires the
+ * Charge requires the
  * attacker to have run this turn.
  */
 export function canCharge(
@@ -125,7 +125,7 @@ export function canCharge(
 }
 
 /**
- * Per `implement-physical-attack-phase` task 8.5: a push cannot be
+ * A push cannot be
  * declared when the target's displacement hex is blocked or off-map.
  */
 function pushAttackerCapabilityRestriction(

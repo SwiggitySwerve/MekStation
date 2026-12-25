@@ -342,6 +342,19 @@ it('does not say who laid or found a minefield', () => {
   }
 });
 
+it.each([
+  [{ damagePerLeg: 6 }, 'Shell cleared the minefield at 1,2'],
+  [{ damagePerLeg: 6, hidden: true }, 'Minefield changed'],
+])('a shell clears the minefield %j', (minefield, expected) => {
+  const { text } = line(GameEventType.MinefieldChanged, {
+    operation: 'remove',
+    reason: 'clearing',
+    hex: { q: 1, r: 2 },
+    minefield,
+  });
+  expect(text).toBe(expected);
+});
+
 it('says where an active probe found a minefield', () => {
   const { text } = line(GameEventType.MinefieldChanged, {
     operation: 'set',
