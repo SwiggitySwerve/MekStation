@@ -15,7 +15,11 @@ const nightly = () => parse(fs.readFileSync(workflowFile, 'utf8'));
 
 test('Nightly builds the production image and health-checks it, outside every PR trigger', () => {
   const wf = nightly();
-  assert.deepEqual(Object.keys(wf.on).sort(), ['workflow_dispatch']);
+  assert.deepEqual(Object.keys(wf.on).sort(), [
+    'schedule',
+    'workflow_dispatch',
+  ]);
+  assert.deepEqual(wf.on.schedule, [{ cron: '17 6 * * *' }], 'once a night');
   const census = inducedWorkflowCensus(process.cwd(), ['Dockerfile']);
   assert.ok(!census.files.includes('nightly-validation.yml'));
   const job = wf.jobs['docker-health'];

@@ -6,6 +6,7 @@ import type {
 import type { CarriedCriticalHit } from '@/types/gameplay/CampaignCondition';
 
 import { MOTIVE_SYSTEM } from '@/types/gameplay/CampaignCondition';
+import { torsoStructureMirror } from '@/types/gameplay/CombatLocationHelpers';
 import {
   applyAerospaceCritical,
   type AerospaceCritCategory,
@@ -13,6 +14,7 @@ import {
 import { applyDestroyedLocationPhysicalEquipmentState } from '@/utils/gameplay/physicalAttacks/equipmentLifecycle';
 
 import { applyMotiveDamageToState } from '../motiveDamage';
+import { withLocationLost } from '../torsoLoss';
 import { applyCriticalHitToUnit } from './damageResolution';
 
 /** One carried hit, folded by the owner of the damage it did. */
@@ -81,14 +83,25 @@ function withCrewAwake(unit: IUnitGameState): IUnitGameState {
 export function applyCarriedDamage(
   unit: IUnitGameState,
   condition: IGameUnit['campaignCondition'],
+  wholeTorsoLoss: true | undefined,
 ): IUnitGameState {
-  const lost = condition?.destroyedLocations ?? [];
+  const carried = condition?.destroyedLocations ?? [];
   const hits = condition?.criticalHits ?? [];
+  // The campaign names each torso once, by its front.
+  const torsos = wholeTorsoLoss ? carried.filter(torsoStructureMirror) : [];
+  const { destroyedLocations: lost, ...held } = torsos.reduce<
+    ReturnType<typeof withLocationLost>
+  >((sofar, torso) => withLocationLost(sofar, torso, wholeTorsoLoss), {
+    armor: unit.armor,
+    structure: unit.structure,
+    destroyedLocations: carried.filter((place) => !torsos.includes(place)),
+  });
   if (!lost.length && !hits.length) return unit;
   const vehicle = unit.combatState?.kind === 'vehicle' && unit.combatState;
   const without = applyDestroyedLocationPhysicalEquipmentState(
     {
       ...unit,
+      ...held,
       destroyedLocations: [...lost],
       ...(vehicle && {
         combatState: {
