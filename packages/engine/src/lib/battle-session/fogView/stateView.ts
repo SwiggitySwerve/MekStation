@@ -5,6 +5,7 @@ import type {
   IGameSession,
   IGameState,
   IGameUnit,
+  IPassenger,
   IUnitGameState,
 } from '@/types/gameplay';
 /** The battle state as one audience may know it, built from an allow-list. */
@@ -156,6 +157,37 @@ function unitOnBoard(
   return contact.lastKnown ? lostUnitState(unit, contact.lastKnown) : null;
 }
 
+/** A passenger of an enemy; the space it takes would tell its strength. */
+function seenPassenger(
+  { carrierId, unit, ...place }: IPassenger,
+  { detail }: IFogContact,
+  entry: IGameUnit | undefined,
+): IPassenger {
+  return {
+    carrierId,
+    ...(detail === 'exact' ? place : {}),
+    unit: seenUnitState(unit, detail, entry),
+  } as IPassenger;
+}
+
+/** Left out when there is none to show: an empty list tells of one unseen. */
+function knownPassengers(
+  { session, contacts }: IFogViewSource,
+  own: ReadonlySet<string>,
+  entries: ReadonlyMap<string, IGameUnit>,
+): IGameState['passengers'] {
+  const known = Object.entries(session.currentState.passengers ?? {}).flatMap(
+    ([id, passenger]): readonly (readonly [string, IPassenger])[] => {
+      if (own.has(id)) return [[id, passenger]];
+      const contact = contacts[id];
+      return contact?.seen
+        ? [[id, seenPassenger(passenger, contact, entries.get(id))]]
+        : [];
+    },
+  );
+  return known.length > 0 ? Object.fromEntries(known) : undefined;
+}
+
 /** The networks with a member of the audience's own, for its own eyes. */
 function ownNetworks(
   networks: IGameState['c3Network'],
@@ -271,6 +303,12 @@ export function buildFogView(
       : unitOnBoard(unit, entries.get(id), contacts[id]);
     if (shown) units[id] = shown;
   }
+  // One that boarded out of sight leaves its mark: without it, all would know.
+  for (const [id, { unit }] of Object.entries(state.passengers ?? {})) {
+    const contact = contacts[id];
+    if (!own.has(id) && contact?.lastKnown && !contact.seen)
+      units[id] = lostUnitState(unit, contact.lastKnown);
+  }
   const roster: Record<string, IGameUnit> = {};
   for (const unit of session.units) {
     const contact = contacts[unit.id];
@@ -320,11 +358,7 @@ export function buildFogView(
             ([, { unit }]) => unit.side === audience,
           ),
         ),
-      passengers:
-        state.passengers &&
-        Object.fromEntries(
-          Object.entries(state.passengers).filter(([id]) => own.has(id)),
-        ),
+      passengers: knownPassengers(source, own, entries),
       demolitionCharges: state.demolitionCharges?.filter(
         ({ side }) => side === audience,
       ),
