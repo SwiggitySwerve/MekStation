@@ -138,7 +138,7 @@ export async function main(argv = process.argv.slice(2)) {
     summary.referenceSha = ref.runtimeSHA;
     summary.node = { version: receipt.node, platform: receipt.platform };
     // A port branch's HEAD is never the reference's SHA (it adds the port's own files), so this is
-    // information unless asked for; product-tree identity is proved with `git diff <runtimeSHA> HEAD -- src public`.
+    // information unless asked for; product-tree identity is proved with `git diff <runtimeSHA> HEAD -- src packages public`.
     if (values['require-same-sha'] && !summary.sameRuntimeSha) code = 1;
   }
   fs.mkdirSync(values.out, { recursive: true });

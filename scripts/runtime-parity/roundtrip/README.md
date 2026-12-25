@@ -117,7 +117,7 @@ a worse count and passes a better one by reading the direction from the file, no
 checks the port's per-unit load and reopen BVs against a reference census of the same SHA, requires the
 unit sets to be identical (`--subset` says a run was deliberately narrowed), and lists every difference. A port branch's HEAD is
 never the reference's SHA, so the SHA is recorded unless `--require-same-sha` is given; prove the product tree is identical with
-`git diff <runtimeSHA> HEAD -- src public`.
+`git diff <runtimeSHA> HEAD -- src packages public`.
 
 ## Files
 
