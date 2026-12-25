@@ -2,6 +2,8 @@
 import type { IWeapon } from '@/simulation/ai/types';
 import type { IUnitGameState, IWeaponStatus } from '@/types/gameplay';
 
+import { flightRanges } from '@/utils/gameplay/aerospace/flightRanges';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
 import { podWeapons } from '@/utils/gameplay/aerospace/podWeapons';
 import { weaponRangeProfile } from '@/utils/gameplay/range';
 import { inferWeaponCategory } from '@/utils/gameplay/weaponAttackBuilder';
@@ -50,12 +52,22 @@ export function weaponStatusFromEngineWeapon(
     heat: weapon.heat,
     damage: weapon.damage,
     ranges: weaponRangeProfile(weapon),
+    ...(weapon.airReach ? { airReach: weapon.airReach } : {}),
   };
 }
 
+const inFlight = (weapon: IWeaponStatus): IWeaponStatus =>
+  weapon.airReach
+    ? {
+        ...weapon,
+        ranges: weaponRangeProfile(flightRanges(weapon.airReach)),
+        inFlight: true,
+      }
+    : weapon;
+
 /**
- * The weapon lists with what each aircraft took on its bomb points: the store
- * reads the lists once, before anything takes off.
+ * The weapon lists with the ranges of each aircraft in flight and what it took
+ * on its bomb points: the store reads the lists once, before anything takes off.
  */
 export function withWeaponsAboard<
   T extends Readonly<Record<string, readonly IWeaponStatus[]>>,
@@ -63,12 +75,13 @@ export function withWeaponsAboard<
   const loaded = Object.values(units).flatMap((unit) => {
     const own = unitWeapons[unit.id];
     const pods = own ? podWeapons(unit) : [];
-    return own && pods.length > 0
+    const flies = isInFlight(unit);
+    return own && (flies || pods.length > 0)
       ? [
           [
             unit.id,
             [
-              ...own,
+              ...(flies ? own.map(inFlight) : own),
               ...pods.map((pod) =>
                 weaponStatusFromEngineWeapon(pod, 'unknown'),
               ),

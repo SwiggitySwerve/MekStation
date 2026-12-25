@@ -5,6 +5,7 @@
 import type { WeaponCategory } from '@/types/equipment/weapons/interfaces';
 
 import type { AimedLocation } from './CombatLocationTypes';
+import type { AirReach } from './CombatWeaponTypes';
 import type { ILayoutConfig } from './GameplayUIMapTokenTypes';
 import type { IToHitModifier } from './GameSessionInterfaces';
 import type { IMovementInvalidPayload } from './GameSessionMovementEvents';
@@ -228,6 +229,10 @@ export interface IWeaponStatus {
     readonly extreme?: number;
     readonly minimum?: number;
   };
+  /** How far a gun of an aircraft reaches in the air. */
+  readonly airReach?: AirReach;
+  /** Set while the ranges are those of the air. */
+  readonly inFlight?: boolean;
   /** True for represented torpedo weapons that must remain in water. */
   readonly isTorpedo?: boolean;
   /**
