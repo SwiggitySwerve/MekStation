@@ -12,6 +12,7 @@ import {
   assertReplayFidelityRuleRelease,
   isReplayFidelityRuleEnabled,
 } from '@/types/gameplay/ReplayFidelityVersion';
+import { createGameCreatedEvent } from '@/utils/gameplay/gameEvents/lifecycle';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
 
 import {
@@ -20,6 +21,21 @@ import {
 } from './replayFidelityVersion.rules.fixture';
 
 describe('producer-rules version contract', () => {
+  it('stamps both factory overloads with the shared writer 3', () => {
+    const config = {
+      mapRadius: 3,
+      turnLimit: 1,
+      victoryConditions: [],
+      optionalRules: [],
+    };
+    expect(RECORDED_BATTLE_RELEASE.writer).toBe(3);
+    for (const event of [
+      createGameCreatedEvent({ gameId: 'stamp-test', config, units: [] }),
+      createGameCreatedEvent({ gameId: 'stamp-test', config, units: [] }),
+    ])
+      expect(event.payload).toHaveProperty('replayFidelityVersion', 3);
+  });
+
   it('keeps the historical recording raw bytes and absent stamp unchanged on import/export', () => {
     const bytes = readFileSync(
       'e2e/scenario-packs/encounter/combat-midbattle.matchlog.json',

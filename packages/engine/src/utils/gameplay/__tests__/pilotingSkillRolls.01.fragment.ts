@@ -211,6 +211,21 @@ describe('Piloting Skill Rolls', () => {
       ]);
     });
 
+    it('should apply DFA miss +4 modifier', () => {
+      const psr: IPendingPSR = createDFAMissPSR('unit-1');
+      const roller = makeDiceSequence([5, 4]); // total = 9
+      const result = resolvePSR({
+        pilotingSkill: 5,
+        psr,
+        componentDamage: DEFAULT_COMP_DAMAGE,
+        pilotWounds: 0,
+        diceRoller: roller,
+      });
+
+      expect(result.targetNumber).toBe(9); // 5 + 4
+      expect(result.passed).toBe(true); // 9 >= 9
+    });
+
     it('should apply source-backed DFA attacker +4 modifier', () => {
       const psr: IPendingPSR = createDFAAttackerPSR('unit-1');
       const roller = makeDiceSequence([5, 4]); // total = 9

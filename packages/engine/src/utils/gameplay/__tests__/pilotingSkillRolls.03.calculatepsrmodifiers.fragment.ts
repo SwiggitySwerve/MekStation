@@ -11,6 +11,7 @@ import {
   PSRTrigger,
   UNIT_QUIRK_IDS,
   calculatePSRModifiers,
+  createDFAMissPSR,
   createPlainPSR,
   createKickedPSR,
   createPushedPSR,
@@ -94,6 +95,18 @@ describe('Piloting Skill Rolls', () => {
       const actuatorMods = mods.filter((m) => m.source === 'actuator');
       expect(actuatorMods).toHaveLength(3);
       expect(actuatorMods.reduce((s, m) => s + m.value, 0)).toBe(3);
+    });
+
+    it('should include PSR additional modifier', () => {
+      const psr: IPendingPSR = createDFAMissPSR('unit-1');
+      const mods = calculatePSRModifiers({
+        psr,
+        componentDamage: DEFAULT_COMP_DAMAGE,
+        pilotWounds: 0,
+      });
+      const dfaMod = mods.find((m) => m.source === PSRTrigger.DFAMiss);
+      expect(dfaMod).toBeDefined();
+      expect(dfaMod!.value).toBe(4);
     });
 
     it('should include source-backed skidding movement-distance modifier', () => {

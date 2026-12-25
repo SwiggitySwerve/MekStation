@@ -168,6 +168,17 @@ describe('Slot Validation Utilities', () => {
       expect(result[MechLocation.LEFT_ARM]?.used).toBe(1);
     });
 
+    it('should ignore equipment with empty slots array', () => {
+      const equipment: IEquipmentSlotAllocation[] = [
+        createMockEquipment(MechLocation.LEFT_ARM, []),
+        createMockEquipment(MechLocation.LEFT_ARM, [0, 1]),
+      ];
+
+      const result = buildSlotsByLocation(equipment, MechConfiguration.BIPED);
+
+      expect(result[MechLocation.LEFT_ARM]?.used).toBe(2);
+    });
+
     it('should include display names', () => {
       const result = buildSlotsByLocation([], MechConfiguration.BIPED);
 

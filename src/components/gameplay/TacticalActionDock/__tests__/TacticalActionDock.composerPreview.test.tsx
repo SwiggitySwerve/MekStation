@@ -104,4 +104,22 @@ describe('TacticalActionDock movement preview under the composer', () => {
       'Destination is blocked by terrain',
     );
   });
+
+  it('keeps the weapon preview', () => {
+    render(
+      <TacticalActionDock
+        ctx={makeCtx({ phase: GamePhase.WeaponAttack, targetUnitId: null })}
+        shellMode="combat"
+        onAction={jest.fn()}
+        previewInputs={{
+          combatInfo: makeCombatInfo(),
+        }}
+      />,
+    );
+
+    expect(screen.getByTestId('command-preview-weapon')).toHaveAttribute(
+      'data-command-preview-target',
+      'enemy-x',
+    );
+  });
 });

@@ -135,6 +135,15 @@ describe('improve-bot-basic-combat-competence — smoke test', () => {
       const target = ai.selectTarget([small, big], random, attacker);
       expect(target?.unitId).toBe('big');
     });
+
+    it('returns null when target list is empty', () => {
+      const ai = new AttackAI();
+      const attacker = makeUnit('a', { q: 0, r: 0 }, [
+        makeWeapon('mlaser', 5, 3),
+      ]);
+      const random = new SeededRandom(1);
+      expect(ai.selectTarget([], random, attacker)).toBeNull();
+    });
   });
 
   describe('applyHeatBudget (task 5)', () => {
