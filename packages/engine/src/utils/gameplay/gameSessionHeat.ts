@@ -41,7 +41,11 @@ export function resolveHeatPhase(
   const getOrSeedCriticalManifest = (unitId: string): CriticalSlotManifest => {
     const existing = options?.criticalManifestsByUnit?.get(unitId);
     if (existing) return existing;
-    const seeded = buildDefaultCriticalSlotManifest();
+    // What the unit carries now, destroyed slots included
+    // (HeatResolver.java:937-960).
+    const seeded =
+      currentSession.currentState.units[unitId]?.criticalSlotManifest ??
+      buildDefaultCriticalSlotManifest();
     options?.criticalManifestsByUnit?.set(unitId, seeded);
     return seeded;
   };
