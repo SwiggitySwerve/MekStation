@@ -432,6 +432,7 @@ function weaponBlockedReason(
       grid,
       attackerPosition: unit.position,
       targetPosition: hex,
+      target: undefined,
       weapon,
     });
   if (water) return water.details;

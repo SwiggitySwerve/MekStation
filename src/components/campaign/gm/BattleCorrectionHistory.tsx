@@ -6,6 +6,7 @@ import type {
   IBattleResultSummary,
 } from '@/types/campaign/BattleCorrection';
 
+import { LogSign } from '@/components/ui/Log';
 import { KindLogRow, KindSign, type LogKind } from '@/components/ui/LogKind';
 import { GameSide } from '@/types/gameplay';
 import { plural } from '@/utils/formatting/plural';
@@ -28,18 +29,70 @@ export const winnerOf = (winner: BattleWinner) =>
 
 const COUNTS: readonly {
   readonly key: Exclude<keyof IBattleResultSummary, 'winner'>;
-  readonly label: string;
+  /** Whose units; left out for the pilots. */
+  readonly side?: GameSide;
+  readonly who: string;
+  readonly fate: 'destroyed' | 'killed';
 }[] = [
-  { key: 'companyUnitsDestroyed', label: 'company units destroyed' },
-  { key: 'enemyUnitsDestroyed', label: 'enemy units destroyed' },
-  { key: 'pilotsKilled', label: 'pilots killed' },
+  {
+    key: 'companyUnitsDestroyed',
+    side: GameSide.Player,
+    who: 'company units',
+    fate: 'destroyed',
+  },
+  {
+    key: 'enemyUnitsDestroyed',
+    side: GameSide.Opponent,
+    who: 'enemy units',
+    fate: 'destroyed',
+  },
+  { key: 'pilotsKilled', who: 'pilots', fate: 'killed' },
 ];
 
+/** The company's own force or the enemy's, as its icon in the side's colour. */
+export function ForceSign({
+  side,
+  word,
+}: {
+  readonly side: GameSide;
+  readonly word: string;
+}): React.ReactElement {
+  return (
+    <LogSign
+      icon="force"
+      word={word}
+      title={word}
+      className={
+        side === GameSide.Player
+          ? 'text-tactical-allied'
+          : 'text-tactical-opposing'
+      }
+    />
+  );
+}
+
 /** The numbers a correction changed, such as "pilots killed 1 → 0". */
-function changedCounts({ before, after }: IBattleCorrectionRecord): string {
-  return COUNTS.filter(({ key }) => before[key] !== after[key])
-    .map(({ key, label }) => `${label} ${before[key]} → ${after[key]}`)
-    .join(', ');
+function ChangedCounts({
+  before,
+  after,
+}: IBattleCorrectionRecord): React.ReactElement {
+  return (
+    <>
+      {COUNTS.filter(({ key }) => before[key] !== after[key]).map(
+        ({ key, side, who, fate }, index) => (
+          <React.Fragment key={key}>
+            {index > 0 && ', '}
+            {side ? (
+              <ForceSign side={side} word={who} />
+            ) : (
+              <KindSign kind="person" word={who} />
+            )}{' '}
+            <KindSign kind={fate} word={fate} /> {before[key]} → {after[key]}
+          </React.Fragment>
+        ),
+      )}
+    </>
+  );
 }
 
 /** What replaced what, for every player of the campaign, the newest first. */
@@ -74,7 +127,7 @@ export function BattleCorrectionHistory({
                     <KindSign kind={is.kind} word={is.label} />
                   </>
                 )}{' '}
-                {changedCounts(correction)}
+                <ChangedCounts {...correction} />
               </>
             }
             detail={

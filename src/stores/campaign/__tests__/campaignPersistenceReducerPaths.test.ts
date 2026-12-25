@@ -1,3 +1,5 @@
+import type { IMission } from '@/types/campaign/Campaign';
+
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { createHostCoopSession } from '@/types/campaign/CoopSession';
 
@@ -7,6 +9,7 @@ import {
 } from '../campaignPersistenceWiring';
 import {
   captureDayAdvanceSnapshot,
+  recordPipelineWrites,
   recordStoredCampaign,
   rollbackDayAdvance,
 } from '../dayAdvanceSnapshot';
@@ -146,6 +149,38 @@ describe('external campaign persistence writer ordering', () => {
       }
     },
   );
+
+  it('keeps the missions of a newer server record over those from before the day', () => {
+    const store = useCampaignStore();
+    store.getState().createCampaign('Alpha', 'mercenary');
+    const mission = (id: string, name: string) =>
+      ({ id, name }) as unknown as IMission;
+    const missionsOf = (...missions: IMission[]) =>
+      new Map(missions.map((each) => [each.id, each]));
+    const missionsStore = store.getState().missionsStore!;
+    missionsStore.setState({ missions: missionsOf(mission('a', 'before')) });
+    const campaign = store.getState().campaign!;
+    const snapshot = captureDayAdvanceSnapshot(store.getState, campaign);
+    const day = missionsOf(mission('a', 'day'), mission('b', 'day'));
+    recordPipelineWrites(snapshot, day);
+    missionsStore.setState({ missions: day });
+    const record = {
+      ...campaign,
+      missions: missionsOf(mission('a', 'server')),
+    };
+    store.setState({ campaign: record });
+    useCampaignPersistenceStore.setState({
+      baseVersion: 4,
+      lastPersistedCampaign: record,
+    });
+
+    expect(
+      rollbackDayAdvance(store.setState, store.getState, snapshot),
+    ).toBeNull();
+    expect([...missionsStore.getState().missions.values()]).toEqual([
+      mission('a', 'server'),
+    ]);
+  });
 
   it('does not restore persistence over a later selected campaign', () => {
     const store = useCampaignStore();

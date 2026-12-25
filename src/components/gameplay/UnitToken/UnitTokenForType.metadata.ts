@@ -150,6 +150,9 @@ export function formatTokenAriaLabel({
       ? `source position ${formatTokenHex(sourcePosition)}`
       : null,
     visibleToViewer ? `facing ${token.facing}` : null,
+    visibleToViewer && token.secondaryFacing !== undefined
+      ? `torso facing ${token.secondaryFacing}`
+      : null,
     ...tokenTypeLabelParts(token),
     token.isActiveUnit && !token.isDestroyed ? 'active unit' : null,
     token.isProne && !token.isDestroyed ? 'prone' : null,

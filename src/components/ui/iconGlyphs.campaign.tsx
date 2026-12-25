@@ -156,4 +156,37 @@ export const campaignGlyphs = {
       <path d="M8 7V3h8v4M2 13h20M12 11v4" />
     </>
   ),
+  overhead: <path d="M4 22V3h11v19M15 9h5v13M2 22h20M8 7h3M8 11h3M8 15h3" />,
+  food: (
+    <path d="M7 2v20M3 2v5a4 4 0 0 0 8 0V2M17 22V2c3 2 4 5 4 8 0 2-1 4-4 4" />
+  ),
+  tax: (
+    <>
+      <path d="M19 5 5 19" />
+      <circle cx="7" cy="7" r="3.5" />
+      <circle cx="17" cy="17" r="3.5" />
+    </>
+  ),
+  tired: (
+    <>
+      <rect x="2" y="7" width="17" height="10" rx="2" />
+      <path d="M22 10.5v3M6 10.5v3" />
+    </>
+  ),
+  ordered: <path d="M8 4H4v18h16V4h-4M8 2h8v4H8V2ZM8 11h8M8 16h5" />,
+  prisoner: <path d="M3 3h18v18H3V3ZM8 3v18M12 3v18M16 3v18" />,
+  standing: (
+    <path d="M7 10v11H3V10h4ZM7 11l4-9a3 3 0 0 1 3 3v4h5a2 2 0 0 1 2 2.3l-1.3 8a2 2 0 0 1-2 1.7H7" />
+  ),
+  morale: (
+    <>
+      <circle cx="12" cy="12" r="10" />
+      <path d="M8 14.5a5 5 0 0 0 8 0M8.5 9v.01M15.5 9v.01" />
+    </>
+  ),
+  auction: (
+    <path d="m13 3 7 7-3.5 3.5-7-7L13 3ZM13 10l-9 9M12 21h9M8 5l3-3M18.5 15.5l3-3" />
+  ),
+  difficulty: <path d="M4 21v-5M9.5 21v-9M15 21V8M20.5 21V3" />,
+  comeback: <path d="M2 5l7 9 4-4 8-7m-6 0h6v6M2 21h20" />,
 } satisfies Record<string, React.ReactNode>;

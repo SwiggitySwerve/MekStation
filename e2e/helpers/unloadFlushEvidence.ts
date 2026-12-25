@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { isDeepStrictEqual } from 'node:util';
+import { gunzipSync } from 'node:zlib';
 
 import { isJsonRecord, putBaseVersion } from './browserWriteComparison';
 
@@ -17,6 +18,8 @@ export interface CapturedCampaignPut {
   url: string;
   keepalive: boolean;
   postData: string | null;
+  /** The gzipped body as base64, as captured in the page. */
+  packedPostData?: string;
   documentTimeMs: number;
   documentOriginMs?: number;
   issueEpochMs?: number;
@@ -108,9 +111,18 @@ export async function captureCampaignPuts(page: Page): Promise<void> {
             url: url.href,
             keepalive:
               init?.keepalive ?? (input instanceof Request && input.keepalive),
-            // The production flush and ordinary save both use a string init.body.
-            // Other shapes remain explicitly unreadable, never guessed.
+            // The production flush is a string, an ordinary save gzipped bytes
+            // that `readCapturedPuts` unpacks. Other shapes remain explicitly
+            // unreadable, never guessed.
             postData: typeof init?.body === 'string' ? init.body : null,
+            packedPostData:
+              init?.body instanceof ArrayBuffer
+                ? btoa(
+                    Array.from(new Uint8Array(init.body), (byte) =>
+                      String.fromCharCode(byte),
+                    ).join(''),
+                  )
+                : undefined,
             documentTimeMs,
             documentOriginMs: performance.timeOrigin,
             issueEpochMs,
@@ -141,10 +153,20 @@ export async function resetCapturedPuts(page: Page): Promise<void> {
 export async function readCapturedPuts(
   page: Page,
 ): Promise<CapturedCampaignPut[]> {
-  return page.evaluate(
+  const puts = await page.evaluate(
     (key) =>
       JSON.parse(sessionStorage.getItem(key) ?? '[]') as CapturedCampaignPut[],
     CAPTURE_KEY,
+  );
+  return puts.map(({ packedPostData, ...put }) =>
+    packedPostData === undefined
+      ? put
+      : {
+          ...put,
+          postData: gunzipSync(Buffer.from(packedPostData, 'base64')).toString(
+            'utf8',
+          ),
+        },
   );
 }
 

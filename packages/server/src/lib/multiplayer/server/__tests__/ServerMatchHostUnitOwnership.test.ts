@@ -9,10 +9,13 @@
  * it never receives the commanding principal at all.
  */
 
+import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { IAdaptedUnit } from '@/engine/types';
 
 import { makeMediumLaser } from '@/engine/__tests__/attackSessionFixtures';
+import { recordPayload } from '@/engine/__tests__/recordHit';
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { GameEventType, GamePhase } from '@/types/gameplay';
 import {
@@ -22,13 +25,28 @@ import {
   MovementType,
   type IGameUnit,
 } from '@/types/gameplay';
+import { gmCorrectionSchema } from '@/types/gameplay/GmCorrectionSchema';
+import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
-import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
+import {
+  GmCorrectionIntentSchema,
+  type IIntent,
+  nowIso,
+} from '@/types/multiplayer/Protocol';
+import { gmEquipmentCorrection } from '@/utils/gameplay/gmEquipmentCorrection';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost } from '../ServerMatchHost';
 
 const MATCH = 'm-seated';
+const BIN = {
+  binId: 'left_torso-0-ac-20-ammo',
+  weaponType: 'ac-20',
+  location: 'left_torso',
+  maxRounds: 5,
+  damagePerRound: 20,
+  isExplosive: true,
+} as const;
 
 function adapted(
   id: string,
@@ -162,7 +180,7 @@ async function makeHost(coop: boolean, sequencedTurns = false) {
     gameUnits: [
       gameUnit('unit-A', GameSide.Player),
       gameUnit('unit-A2', GameSide.Player),
-      gameUnit('unit-foe', GameSide.Opponent),
+      { ...gameUnit('unit-foe', GameSide.Opponent), ammoConstruction: [BIN] },
     ],
     diceSeed: 9,
   });
@@ -217,7 +235,7 @@ async function makeHost(coop: boolean, sequencedTurns = false) {
     };
   };
 
-  return { move, host, matchId };
+  return { move, host, matchId, store };
 }
 
 describe('ServerMatchHost unit ownership', () => {
@@ -359,6 +377,121 @@ it('checks the authenticated seat before accepting an order or passing a unit', 
   expect(
     read().events.some((e) => e.type === GameEventType.AttackResolved),
   ).toBe(false);
+});
+
+it('restores a gun for everyone, also for a guest who comes back', async () => {
+  const { host, matchId, store } = await makeHost(false);
+  const hitSequence = recordPayload(
+    Reflect.get(host, 'session') as InteractiveSession,
+    GameEventType.CriticalHitResolved,
+    {
+      unitId: 'unit-foe',
+      location: 'left_arm',
+      slotIndex: 5,
+      componentType: 'weapon',
+      componentName: 'Medium Laser',
+      weaponId: 'unit-foe-laser',
+      effect: 'Weapon destroyed',
+      destroyed: true,
+    },
+  );
+  await store.appendEvent(
+    matchId,
+    host.getSessionForTests().events[hitSequence],
+  );
+  const lost = () =>
+    host.getSessionForTests().currentState.units['unit-foe'].componentDamage
+      ?.weaponsDestroyed;
+  expect(lost()).toEqual(['unit-foe-laser']);
+  const worked = gmEquipmentCorrection(host.getSessionForTests(), hitSequence);
+  if ('refusal' in worked) throw new Error(worked.refusal);
+  const correction = gmCorrectionSchema.parse(worked.correction);
+  const send = async (playerId: string) =>
+    (
+      await host.handleIntent(
+        {
+          kind: 'Intent',
+          matchId,
+          ts: nowIso(),
+          playerId,
+          intentId: `restore-${playerId}`,
+          intent: { kind: 'GmCorrection', correction },
+        },
+        `conn-${playerId}`,
+        playerId,
+      )
+    ).find((frame) => frame.kind === 'Error');
+  expect(await send('pB')).toMatchObject({
+    reason: 'Only the host can correct the battle.',
+  });
+  expect(lost()).toEqual(['unit-foe-laser']);
+  expect(await send('pA')).toBeUndefined();
+  expect(lost()).toEqual([]);
+
+  const back = makeSocket();
+  await host.admitSocket(back, 'pB');
+  await host.handleSessionJoin(
+    back,
+    'pB',
+    undefined,
+    undefined,
+    undefined,
+    REPLAY_FIDELITY_READER_MAX_VERSION,
+  );
+  // The test wrote the hit straight into the log, so nobody was sent it live
+  // and its delivery number is late. The replay itself is in the log's order.
+  const told = (back.sent as { kind: string; events?: object[] }[])
+    .flatMap((frame) =>
+      frame.kind === 'ReplayChunk' ? (frame.events ?? []) : [],
+    )
+    .map((event, sequence) => ({ ...event, sequence }));
+  const seen = buildMirrorSession(told);
+  expect(seen?.currentState.units).toEqual(
+    host.getSessionForTests().currentState.units,
+  );
+});
+
+it('sets heat and the rounds of a bin with one order, or neither', async () => {
+  const { host, matchId, store } = await makeHost(false);
+  const unitId = 'unit-foe';
+  const order = async (heat: number, remainingRounds: number) => {
+    const intent = GmCorrectionIntentSchema.parse({
+      kind: 'GmCorrection',
+      correction: [
+        { family: 'heat', unitId, heat },
+        { family: 'ammo', unitId, binId: BIN.binId, remainingRounds },
+      ],
+    });
+    const frames = await host.handleIntent(
+      {
+        kind: 'Intent',
+        matchId,
+        ts: nowIso(),
+        playerId: 'pA',
+        intentId: `both-${heat}-${remainingRounds}`,
+        intent,
+      },
+      'conn-pA',
+      'pA',
+    );
+    return frames.find((frame) => frame.kind === 'Error');
+  };
+  const held = () => {
+    const foe = host.getSessionForTests().currentState.units[unitId];
+    return [foe.heat, foe.ammoState?.[BIN.binId].remainingRounds];
+  };
+
+  // Six rounds do not fit, so the heat stays too.
+  expect(await order(7, 6)).toMatchObject({ code: 'INVALID_INTENT' });
+  expect(held()).toEqual([0, 5]);
+  expect(await order(7, 2)).toBeUndefined();
+  expect(held()).toEqual([7, 2]);
+  expect(
+    (await store.getEvents(matchId)).slice(-2).map(({ payload }) => payload),
+  ).toMatchObject([
+    { family: 'heat', heat: 7 },
+    { family: 'ammo', remainingRounds: 2 },
+  ]);
 });
 
 it('takes a correction from the host alone, for a unit on either side', async () => {

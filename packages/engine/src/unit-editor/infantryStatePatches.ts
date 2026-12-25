@@ -28,21 +28,15 @@ import {
   SPEC_SCUBA,
   specializationBitFor,
 } from '@/utils/construction/infantry/libraryMappingHelpers';
+import { getInfantryKitDivisor } from '@/utils/construction/infantry/nativeArmorKits';
 
 import type { InfantryState } from './infantryState';
 
 import { modifiedPatch } from './unitStoreIdentityActions';
 
-const ARMOR_KIT_DAMAGE_DIVISORS: Readonly<
-  Partial<Record<InfantryArmorKit, number>>
-> = {
-  [InfantryArmorKit.ABLATIVE]: 1.5,
-  [InfantryArmorKit.CLAN]: 2,
-};
-
-/** Get damage divisor for armor kit. */
 function getArmorKitDivisor(kit: InfantryArmorKit): number {
-  return ARMOR_KIT_DAMAGE_DIVISORS[kit] ?? 1;
+  const name = EDITOR_ARMOR_KIT_TO_MEGAMEK[kit];
+  return (name === undefined ? undefined : getInfantryKitDivisor(name)) ?? 1;
 }
 
 function deriveBeastAwareDivisor(nextCore: InfantryState): number {
