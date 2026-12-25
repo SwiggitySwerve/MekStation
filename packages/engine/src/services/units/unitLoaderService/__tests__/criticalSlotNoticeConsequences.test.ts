@@ -390,8 +390,8 @@ it.each([
     '2-star-league/advanced/Screamer LAM SCR-1X-LAM',
     'Avionics',
   ],
-] as const)('%s', (_name, file, text, isCanonical?) => {
-  const { legacy, saved } = unpreservableRoundTrip(file, isCanonical !== false);
+] as const)('%s', (_name, file, text, isCanonical: boolean = true) => {
+  const { legacy, saved } = unpreservableRoundTrip(file, isCanonical);
   const entries =
     legacy.unrecoveredCriticalSlots?.filter((e) => e.text === text) ?? [];
   expect(entries.length).toBeGreaterThan(0);
