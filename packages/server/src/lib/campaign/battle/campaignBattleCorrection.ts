@@ -233,6 +233,9 @@ export async function correctCountedBattle({
         ...save.outcomes.map((one) => one.matchId),
         ...lostBattleIds(body),
       ]),
+      (current.body.rosterProjection?.pilots ?? []).map(
+        ({ pilotId }) => pilotId,
+      ),
     );
     dropBattleSaves(db, campaignId, save.record.version);
   };
