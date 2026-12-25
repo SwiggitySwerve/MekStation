@@ -12,7 +12,7 @@ export function useFlightDraft(
   unit: IUnitGameState | null | undefined,
 ): IAircraftOrders | null {
   const draft = useGameplaySelector((state) => state.flightOrders);
-  if (!unit || draft?.unitId !== unit.id) return null;
+  if (!unit || !draft || draft.unitId !== unit.id) return null;
   const takesOff = draft.orders.takeOff !== undefined;
   return takesOff === isLandedAircraft(unit) ? draft.orders : null;
 }
