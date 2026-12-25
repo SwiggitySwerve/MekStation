@@ -137,7 +137,7 @@ const verdict = (words: string): RegExp =>
 /** How a battle ended for the company, first in what its message tells. */
 const battleResult = (word: string): RegExp =>
   new RegExp(
-    `(?<=^Battle (?:recorded(?: for ".*")?|corrected and recorded again): )${word}, (?=\\d+ pilots?\\b)`,
+    `(?<=^Battle (?:recorded|corrected and recorded again)(?: for ".*")?: )${word}, (?=\\d+ pilots?\\b)`,
   );
 
 /**
@@ -274,15 +274,22 @@ const WORD_KINDS: readonly (readonly [RegExp, LogKind | undefined, string?])[] =
     [/(?<=^Contract ".*"): enemy morale (?=.+ to )/, 'morale', 'enemy morale'],
     [/^Standing with (?=.+ (?:rose|fell) to )/, 'standing'],
     [/^Battle recorded(?:: | for (?="))/, 'battle'],
-    [/^Battle corrected and recorded again: /, 'battle', 'corrected'],
+    [
+      /^Battle corrected and recorded again(?:: | for (?="))/,
+      'battle',
+      'corrected',
+    ],
     [battleResult('victory'), 'victory'],
     [battleResult('defeat'), 'defeat'],
     [battleResult('draw'), 'draw'],
     [
-      /(?<=^Battle [a-z ]+: (?:[a-z]+, )?\d+ pilots?) earned experience(?=,|$)/,
+      /(?<=^Battle [a-z ]+(?:".*")?: (?:[a-z]+, )?\d+ pilots?) earned experience(?=,|$)/,
       'experience',
     ],
-    [/(?<=^Battle [a-z ]+: .*), contract paid /, 'moneyIn'],
+    [
+      /(?<=^Battle [a-z ]+(?:".*")?: .* earned experience), contract paid /,
+      'moneyIn',
+    ],
     [/^Scenario generated for /, 'mission', 'new scenario:'],
     [/^Battle ready to launch: /, 'mission', 'ready to launch:'],
     [/^Launched mission /, 'mission', 'launched'],
