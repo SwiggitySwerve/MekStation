@@ -56,6 +56,37 @@ describe('deriveMovementRangeHexForDestination', () => {
     });
   });
 
+  it.each([
+    [
+      { prone: true },
+      { walkMP: 5, runMP: 8, jumpMP: 0 },
+      'Unit needs 7 MP for the move before the fall (5 MP) and stand (2 MP), but max range for walk is 5',
+    ],
+    [
+      {},
+      { walkMP: 4, runMP: 6, jumpMP: 0 },
+      'Unit needs 5 MP for the move before the fall (5 MP), but max range for walk is 4',
+    ],
+    [
+      {},
+      { walkMP: 6, runMP: 9, jumpMP: 0 },
+      'Destination is 3 hexes away, but max range for walk after the move before the fall is 1',
+    ],
+  ])('names the MP a cut short move spent: %j %j', (posture, cap, reason) => {
+    const projected = deriveMovementRangeHexForDestination(
+      {
+        ...makeUnitAtOrigin(),
+        ...posture,
+        movingOnAfterFall: { mpSpent: 5, hexesMoved: 1 },
+      },
+      MovementType.Walk,
+      createHexGrid({ radius: 5 }),
+      cap,
+      { q: 3, r: 0 },
+    );
+    expect(projected?.blockedReason).toBe(reason);
+  });
+
   it('projects a passable path that exceeds MP with terrain and elevation costs', () => {
     let grid = createHexGrid({ radius: 5 });
     grid = setHex(grid, { q: 1, r: 0 }, TerrainType.Clear, 0);
