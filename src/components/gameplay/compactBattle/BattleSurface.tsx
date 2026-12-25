@@ -24,6 +24,8 @@ export type MapSection = (typeof COMPACT_MAP_GROUPS)[number];
 
 export interface IBattleSurface extends IBattleShots {
   readonly desktop?: boolean;
+  /** The game master corrects units here instead of playing them. */
+  readonly gmTools?: boolean;
   readonly serverMode?: IServerBattleControls['mode'];
   readonly commandGate?: CommandAvailability;
   readonly fullscreen?: IBattleFullscreen;

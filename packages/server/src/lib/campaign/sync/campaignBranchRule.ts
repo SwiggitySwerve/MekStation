@@ -19,13 +19,19 @@
  * than as two members of a storage adapter.
  */
 
+import type { IEventHistoryStreamRef } from '@/lib/events/journal/EventHistoryBranchContract';
 import type { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 
 import { readActiveBranchHead } from '@/lib/events/journal/EventHistoryExpectedHead';
 import { ROOT_EVENT_BRANCH_ID } from '@/lib/events/journal/EventJournalContract';
 
 /** The stream type every campaign journal record carries. */
-const CAMPAIGN_STREAM_TYPE = 'campaign';
+export const CAMPAIGN_STREAM_TYPE = 'campaign';
+
+/** The stream a campaign's authoritative history lives on. */
+export function campaignStreamRef(campaignId: string): IEventHistoryStreamRef {
+  return { streamType: CAMPAIGN_STREAM_TYPE, streamId: campaignId };
+}
 
 /**
  * A command named a branch that is not the stream's effective one.
@@ -69,11 +75,8 @@ export function resolveCampaignBranchId(
   const effective =
     branches === undefined
       ? ROOT_EVENT_BRANCH_ID
-      : readActiveBranchHead(
-          branches,
-          { streamType: CAMPAIGN_STREAM_TYPE, streamId: campaignId },
-          0,
-        ).branchId;
+      : readActiveBranchHead(branches, campaignStreamRef(campaignId), 0)
+          .branchId;
   if (requested !== undefined && requested !== effective) {
     throw new CampaignStaleBranchError(campaignId, requested, effective);
   }

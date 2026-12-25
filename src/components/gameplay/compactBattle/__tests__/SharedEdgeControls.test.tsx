@@ -254,7 +254,7 @@ it.each([
         panel={null}
         show={jest.fn()}
         history={null}
-        passOnly={false}
+        passOnly={undefined}
         passControl={{ unitName: 'Atlas', disabled: false, onPass }}
         decision={null}
         facingHost={jest.fn()}

@@ -26,12 +26,23 @@ export const HIDDEN_INFORMATION_OPTIONS: readonly {
 ];
 
 export const HIDDEN_INFORMATION_HELP =
-  "Enemy units stay hidden until one of your side's units sees them. A unit first shows as a contact, and you learn more each phase it stays in sight. The sides start at opposite map edges. The host chooses all 'Mechs, so the host knows what the enemy brings.";
+  "Enemy units stay hidden until one of your side's units sees them. A unit first shows as a contact, and you learn more each phase it stays in sight. The sides start at opposite map edges. Each player chooses their own unit in the lobby, and nobody else sees it.";
 
 /** What each side knows is worked out for two sides, never for more. */
 export function canHideInformation(layout: TeamLayout): boolean {
   return hasTwoSides(layout);
 }
+
+/** Whether a match set up like this hides anything. */
+export const hidesInformation = ({
+  layout,
+  hiddenInformation = '',
+}: {
+  readonly layout: TeamLayout;
+  readonly hiddenInformation?: string;
+}): boolean =>
+  canHideInformation(layout) &&
+  hiddenInformationOf(hiddenInformation).fogOfWar === true;
 
 export const HIDDEN_INFORMATION_NEEDS_TWO_SIDES =
   'Not available in a free-for-all: everyone sees every unit.';

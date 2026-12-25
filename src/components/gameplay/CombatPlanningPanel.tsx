@@ -72,14 +72,6 @@ export interface CombatPlanningPanelProps {
    * the physical phase.
    */
   onPhysicalAttackIntentChange?: (intent: PhysicalAttackIntent | null) => void;
-  /**
-   * Per `add-physical-attack-phase-ui` task 1.2: tonnage of the
-   * currently selected attacker, forwarded to the physical attack
-   * panel so the eligibility projection can return correctly sized
-   * damage / self-risk numbers. Optional because the weapon / movement
-   * sub-panels don't need it.
-   */
-  attackerTonnage?: number;
   /** Optional className */
   className?: string;
 }
@@ -91,7 +83,6 @@ export function CombatPlanningPanel({
   movementHeatProfile,
   weapons = [],
   onPhysicalAttackIntentChange,
-  attackerTonnage,
   className = '',
 }: CombatPlanningPanelProps): React.ReactElement | null {
   // Reasoning: each of these reads is a primitive selector so Zustand
@@ -187,7 +178,6 @@ export function CombatPlanningPanel({
   if (phase === GamePhase.PhysicalAttack) {
     return (
       <PhysicalAttackPlanningSection
-        attackerTonnage={attackerTonnage}
         attackPlan={attackPlan}
         className={className}
         onIntentChange={onPhysicalAttackIntentChange}

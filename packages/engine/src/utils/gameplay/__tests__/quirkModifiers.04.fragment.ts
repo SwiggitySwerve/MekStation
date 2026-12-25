@@ -2,13 +2,7 @@ import type { IAttackerState, ITargetState } from '@/types/gameplay';
 
 import { RangeBracket, MovementType } from '@/types/gameplay';
 
-import {
-  UNIT_QUIRK_IDS,
-  getQuirkCatalogSize,
-  getQuirksForPipeline,
-  getQuirksByCategory,
-  QUIRK_CATALOG,
-} from '../quirkModifiers';
+import { UNIT_QUIRK_IDS, QUIRK_CATALOG } from '../quirkModifiers';
 import { calculateToHit } from '../toHit';
 
 // =============================================================================
@@ -225,24 +219,6 @@ describe('calculateToHit integration with quirks', () => {
 // =============================================================================
 
 describe('Quirk Catalog', () => {
-  it('has all unit and weapon quirks', () => {
-    const size = getQuirkCatalogSize();
-    expect(size).toBeGreaterThanOrEqual(30);
-  });
-
-  it('can filter by pipeline', () => {
-    const toHitQuirks = getQuirksForPipeline('to-hit');
-    expect(toHitQuirks.length).toBeGreaterThan(5);
-    toHitQuirks.forEach((q) => expect(q.pipelines).toContain('to-hit'));
-  });
-
-  it('can filter by category', () => {
-    const targeting = getQuirksByCategory('targeting');
-    expect(targeting.length).toBe(8);
-    expect(targeting).toContainEqual(QUIRK_CATALOG.anti_air);
-    targeting.forEach((q) => expect(q.category).toBe('targeting'));
-  });
-
   it('all catalog entries have required fields', () => {
     Object.values(QUIRK_CATALOG).forEach((entry) => {
       expect(entry.id).toBeTruthy();

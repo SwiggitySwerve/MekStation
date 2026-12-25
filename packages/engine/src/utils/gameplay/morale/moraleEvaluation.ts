@@ -15,7 +15,6 @@ import {
   GameSide,
   type IGameEvent,
   type IGameState,
-  type IMoraleShiftedPayload,
   type MoraleLevel,
   type SideRecord,
 } from '@/types/gameplay';
@@ -145,23 +144,6 @@ export function deriveAllMoraleShifts(
   }
 
   return result;
-}
-
-/**
- * Fold the `MoraleShifted` events in a log into the running per-side
- * `battleMorale`. Used by the reducer to reconstruct morale from the
- * event stream.
- */
-export function deriveBattleMorale(
-  events: readonly IGameEvent[],
-): SideRecord<MoraleLevel> {
-  const morale: SideRecord<MoraleLevel> = { ...DEFAULT_BATTLE_MORALE };
-  for (const event of events) {
-    if (event.type !== GameEventType.MoraleShifted) continue;
-    const payload = event.payload as IMoraleShiftedPayload;
-    morale[payload.side] = payload.to;
-  }
-  return morale;
 }
 
 /**

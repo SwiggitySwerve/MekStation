@@ -257,7 +257,7 @@ describe('reconcile batch door — finding #78', () => {
         const funds = await doors.applyHostIntent(
           spend(25_000, 'batch-door-funds'),
         );
-        const salvage = await doors.creditSalvagePool(50_000, 'batch-door');
+        const salvage = await doors.creditSalvagePool(50_000);
         const roster = await doors.applyRosterUnitChange(
           CAMPAIGN_ID,
           'removed',
@@ -266,7 +266,6 @@ describe('reconcile batch door — finding #78', () => {
             designation: 'Atlas AS7-D',
             status: 'destroyed',
           },
-          'batch-door-roster',
         );
         return [funds.ok, salvage.ok, roster.ok];
       }),

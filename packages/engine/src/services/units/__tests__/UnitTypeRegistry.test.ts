@@ -17,10 +17,7 @@ import {
   resetHandlerInitialization,
 } from '../handlers/initializeHandlers';
 import { createVehicleHandler } from '../handlers/VehicleUnitHandler';
-import {
-  type UnitTypeRegistry,
-  getUnitTypeRegistry,
-} from '../UnitTypeRegistry';
+import { getUnitTypeRegistry } from '../UnitTypeRegistry';
 
 // ============================================================================
 // Tests
@@ -29,14 +26,14 @@ import {
 describe('UnitTypeRegistry', () => {
   beforeEach(() => {
     // Clear registry before each test
-    const registry = getUnitTypeRegistry() as UnitTypeRegistry;
+    const registry = getUnitTypeRegistry();
     registry.clear();
     resetHandlerInitialization();
   });
 
   afterEach(() => {
     // Clean up
-    const registry = getUnitTypeRegistry() as UnitTypeRegistry;
+    const registry = getUnitTypeRegistry();
     registry.clear();
     resetHandlerInitialization();
   });
@@ -183,7 +180,7 @@ describe('UnitTypeRegistry', () => {
       getUnitTypeRegistry().register(createAerospaceHandler());
       getUnitTypeRegistry().register(createBattleArmorHandler());
 
-      const registry = getUnitTypeRegistry() as UnitTypeRegistry;
+      const registry = getUnitTypeRegistry();
       const stats = registry.getStats();
 
       expect(stats.total).toBe(3);
@@ -196,7 +193,7 @@ describe('UnitTypeRegistry', () => {
       getUnitTypeRegistry().register(createVehicleHandler());
       getUnitTypeRegistry().register(createAerospaceHandler());
 
-      const registry = getUnitTypeRegistry() as UnitTypeRegistry;
+      const registry = getUnitTypeRegistry();
       expect(registry.getHandlerCount()).toBe(2);
     });
   });
@@ -218,14 +215,10 @@ describe('UnitTypeRegistry', () => {
 
     it('should not re-register on second call', () => {
       initializeUnitTypeHandlers();
-      const count1 = (
-        getUnitTypeRegistry() as UnitTypeRegistry
-      ).getHandlerCount();
+      const count1 = getUnitTypeRegistry().getHandlerCount();
 
       initializeUnitTypeHandlers();
-      const count2 = (
-        getUnitTypeRegistry() as UnitTypeRegistry
-      ).getHandlerCount();
+      const count2 = getUnitTypeRegistry().getHandlerCount();
 
       expect(count1).toBe(count2);
     });

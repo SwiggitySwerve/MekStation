@@ -86,7 +86,9 @@ export function createGameCreatedEvent(
     replayFidelityVersion: input.sequencedTurns
       ? LIVE_TURN_RELEASE.writer
       : RECORDED_BATTLE_RELEASE.writer,
-    ...(input.sequencedTurns ? { turnSequence: 'alternating' as const } : {}),
+    ...(input.sequencedTurns
+      ? { turnSequence: 'alternating' as const }
+      : { meleeDamageOnce: true as const }),
     config: battleConfigForRecording(input.config, input.gameId),
     units: input.units,
     ...searchlightOpening(input.config),

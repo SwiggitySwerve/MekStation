@@ -6,7 +6,6 @@
 
 import type Database from 'better-sqlite3';
 
-import type { IRetainedSourceEvent } from '@/lib/campaign/rebuild/CampaignReplacementReplay';
 import type { ICampaignJournalEnvelope } from '@/lib/campaign/sync/JournalCampaignEventStore';
 import type { IEventHistoryCorrectionLease } from '@/lib/events/journal/EventHistoryCorrectionLeaseContract';
 import type { IEventJournal } from '@/lib/events/journal/EventJournalContract';
@@ -15,7 +14,6 @@ import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 
 import { campaignStreamRef } from '@/lib/campaign/authority/campaignLaunchHead';
 import { readCampaignBranchAnchor } from '@/lib/campaign/rebuild/CampaignBranchAnchor';
-import { replayCampaignReplacement } from '@/lib/campaign/rebuild/CampaignReplacementReplay';
 import { appendCampaignCommandBatch } from '@/lib/campaign/sync/JournalCampaignEventStore';
 import { SQLiteEventHistoryArtifactManifestStore } from '@/lib/events/journal/EventHistoryArtifactManifest';
 import { EventHistoryBranchError } from '@/lib/events/journal/EventHistoryBranchContract';
@@ -245,27 +243,6 @@ export function blockStrandedTargetCandidates(
   }
 }
 
-/**
- * D-3b: the saga was blocked by a non-retryable refusal, so its
- * candidate is dead. A failure to block must not replace the blocked
- * answer the caller is owed; the next mint's sweep retries it.
- */
-export function blockTargetCandidate(
-  campaignDb: Database.Database,
-  campaignId: string,
-  branchId: string,
-): void {
-  try {
-    const stream = campaignStreamRef(campaignId);
-    const branches = new SQLiteEventHistoryBranchStore(campaignDb);
-    if (branches.readBranch(stream, branchId)?.status === 'building') {
-      branches.transitionBranchStatus(stream, branchId, 'blocked');
-    }
-  } catch {
-    // Left `building`; the next sweep blocks it.
-  }
-}
-
 export function mintTargetCandidateBranch(
   campaignDb: Database.Database,
   lease: IEventHistoryCorrectionLease,
@@ -292,18 +269,6 @@ export function mintTargetCandidateBranch(
       ? {}
       : { baseRevision: input.baseRevision }),
   }).branchId;
-}
-
-export async function replayRetainedOntoCandidate(
-  journal: IEventJournal<ICampaignJournalEnvelope>,
-  campaignDb: Database.Database,
-  input: {
-    readonly campaignId: string;
-    readonly candidateBranchId: string;
-    readonly events: readonly IRetainedSourceEvent[];
-  },
-): Promise<void> {
-  await replayCampaignReplacement(journal, campaignDb, input);
 }
 
 export async function appendReplacementConsequenceBatch(

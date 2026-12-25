@@ -86,11 +86,6 @@ export class IntentRateLimiter {
     this.buckets.delete(connectionKey);
   }
 
-  /** Test/observability: current (fractional) token count for a key. */
-  tokensFor(connectionKey: string): number {
-    return this.refill(connectionKey).tokens;
-  }
-
   /**
    * Lazily refill the bucket for `connectionKey` based on elapsed
    * wall-clock, creating a full bucket on first use.

@@ -25,6 +25,7 @@ import { AtBMoraleLevel } from '@/types/campaign/scenario/scenarioTypes';
 import { missionTransitionRefusal } from '../missionStatusMachine';
 import { refusedBattles } from './contractBattles';
 import { contractLengthToDays } from './contractLength';
+import { INSTALLMENT_PAYMENT, SETTLEMENT_PAYMENT } from './contractPaymentIds';
 
 export type ContractVerdict =
   | MissionStatus.SUCCESS
@@ -211,7 +212,7 @@ export function planInstallments(
       number,
       dueOn: due.toISOString(),
       amountCents,
-      txId: `tx-contract-installment-${contract.id}-${number}`,
+      txId: `${INSTALLMENT_PAYMENT}${contract.id}-${number}`,
     };
   });
 }
@@ -278,7 +279,7 @@ export function completeContract(
   const policy = getContractLifecyclePolicy(contract.lifecycleRulesVersion);
   if (policy.kind !== 'staged') return policy;
   const state = stateOf(contract);
-  const txId = `tx-contract-settlement-${contract.id}`;
+  const txId = `${SETTLEMENT_PAYMENT}${contract.id}`;
   const existing = transactions.find((transaction) => transaction.id === txId);
   if (state.settlement || existing) {
     return {

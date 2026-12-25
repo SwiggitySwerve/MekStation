@@ -47,6 +47,7 @@ import { unitPriceGroup } from '@/types/campaign/options/priceGroups';
 import { NEW_UNIT_MAINTENANCE } from '@/types/campaign/quality/IUnitQuality';
 import { itemAt } from '@/utils/indexed';
 
+import { roll1d6, roll2d6 } from '../utils/campaignDice';
 import {
   boughtUnitId,
   marketFundsRefusal,
@@ -119,7 +120,7 @@ export function calculateItemCount(
   random: RandomFn,
   modifier = 0,
 ): number {
-  const d6roll = Math.floor(random() * 6) + 1;
+  const d6roll = roll1d6(random);
   return Math.max(0, d6roll + RARITY_VALUES[rarity] + modifier - 3);
 }
 
@@ -133,9 +134,7 @@ export function calculatePricePercent(
   random: RandomFn,
   marketModifier = 0,
 ): number {
-  const d1 = Math.floor(random() * 6) + 1;
-  const d2 = Math.floor(random() * 6) + 1;
-  const roll = d1 + d2;
+  const roll = roll2d6(random);
 
   let modifier = 0;
   for (const entry of PRICE_MODIFIER_TABLE) {
@@ -328,7 +327,7 @@ function swindleLoss(
   price: number,
 ): number | undefined {
   const random = createKeyedRandom(campaign, `unit-swindle:${offerId}`);
-  const die = Math.floor(random() * 6) + 1;
+  const die = roll1d6(random);
   return die < 3 ? Math.round(price / die) : undefined;
 }
 

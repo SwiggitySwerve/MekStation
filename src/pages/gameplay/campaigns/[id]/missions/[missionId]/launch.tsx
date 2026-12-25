@@ -114,7 +114,6 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
         pilots: rosterPilots,
         repairBay: selectRepairBay(campaign ?? null),
         selectedRosterUnitIds: selectedRosterUnitIds ?? undefined,
-        maxUnits: 4,
         baseCampaignHref: campaign
           ? `/gameplay/campaigns/${encodeURIComponent(campaign.id)}`
           : undefined,

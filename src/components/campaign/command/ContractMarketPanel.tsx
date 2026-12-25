@@ -63,7 +63,7 @@ interface OfferCardProps {
   readonly onDecline: (offerId: string) => void;
   /** Opens the negotiation of an offer; absent where nobody can bargain. */
   readonly onNegotiate?: (offerId: string) => void;
-  /** True while an action for this offer is in flight. */
+  /** True while an action for any offer is in flight: they run one by one. */
   readonly isBusy: boolean;
   readonly blockedReason?: string;
 }
@@ -299,7 +299,7 @@ export function ContractMarketPanel({
           onAccept={onAccept}
           onDecline={onDecline}
           onNegotiate={onNegotiate}
-          isBusy={busyOfferId === offer.id}
+          isBusy={!!busyOfferId}
           blockedReason={blockedReason}
         />
       ))}

@@ -2,8 +2,19 @@ import type { IHexCoordinate } from '@/types/gameplay';
 
 export type ECMType = 'guardian' | 'angel' | 'clan';
 
-/** 'ecm-eccm' is an Angel suite's "ECM & ECCM"; no board suite carries it. */
-export type ECMMode = 'ecm' | 'eccm' | 'ecm-eccm' | 'off';
+/**
+ * 'ecm-eccm' is an Angel suite's "ECM & ECCM"; no board suite carries it. The
+ * ghost modes are for `ghostTargets.ts`: an Angel suite keeps an ECM or ECCM
+ * field beside them, another suite has none.
+ */
+export type ECMMode =
+  | 'ecm'
+  | 'eccm'
+  | 'ecm-eccm'
+  | 'off'
+  | 'ghost'
+  | 'ecm-ghost'
+  | 'eccm-ghost';
 
 export interface IECMSuite {
   readonly type: ECMType;
@@ -46,15 +57,6 @@ export interface IActiveProbeMount {
   readonly type: ActiveProbeType;
   readonly sourceEquipmentId: string;
   readonly sourceLocation?: string;
-}
-
-export interface IECMStatus {
-  readonly ecmProtected: boolean;
-  readonly ecmDisrupted: boolean;
-  readonly electronicsNullified: boolean;
-  readonly friendlyECMSources: readonly string[];
-  readonly enemyECMSources: readonly string[];
-  readonly eccmSources: readonly string[];
 }
 
 export interface IElectronicWarfareState {

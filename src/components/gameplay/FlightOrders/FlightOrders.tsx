@@ -17,6 +17,7 @@ import {
   Stepper,
 } from '@/components/ui';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
+import { plural } from '@/utils/formatting/plural';
 import {
   BOMB_TYPES,
   bombCount,
@@ -268,7 +269,7 @@ export function FlightOrders({
               className="border-tactical-border flex items-center gap-1 rounded-md border pl-2"
             >
               {turn.direction === 'left' ? 'Left' : 'Right'} after{' '}
-              {turn.afterHexes} hexes
+              {plural(turn.afterHexes, 'hex', 'hexes')}
               <IconButton
                 icon="close"
                 label={`Remove Turn ${index + 1}`}

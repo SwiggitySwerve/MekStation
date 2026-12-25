@@ -25,7 +25,6 @@ import {
   useTempCampaignDatabase,
 } from '@/__tests__/api/campaigns/campaignJournalEffectsFixture';
 import { authoritativeStateFromSerializedCampaign } from '@/lib/campaign/authority/campaignSourceGenesis';
-import { _resetActiveCoopHosts } from '@/lib/campaign/coop/coopHostRegistry';
 import { ROOM_CODE_GUEST_REPLICA_SEQUENCE_OFFSET } from '@/lib/campaign/coop/roomCodeGuestHydration';
 import {
   canonicalizeCampaignJson,
@@ -95,7 +94,6 @@ describe('U98 grant wake: the live session equals a fresh full projection', () =
   afterEach(() => {
     clearMeasurement();
     _resetCampaignHostRegistry();
-    _resetActiveCoopHosts();
   });
 
   it('after a 600-event batch, an adoption, a removal and a second adoption', async () => {
