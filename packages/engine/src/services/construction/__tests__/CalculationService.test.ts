@@ -551,6 +551,15 @@ describe('CalculationService', () => {
       expect(profile.alphaStrikeHeat).toBe(0);
     });
 
+    it('counts a Laser Heat Sink as dissipating 2', () => {
+      const mech = createTestMech({
+        heatSinkType: HeatSinkType.LASER,
+        heatSinkCount: 10,
+      });
+
+      expect(service.calculateHeatProfile(mech).heatDissipated).toBe(20);
+    });
+
     it('should handle legacy double heat sink string', () => {
       const mech = createTestMech({
         heatSinkType: 'double' as HeatSinkType,

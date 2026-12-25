@@ -13,7 +13,10 @@ import type { VaultFolderRepository } from './VaultFolderRepository';
 
 import { getContactRepository } from './ContactRepository';
 
-/** Grant a scope to a friend code, under the contact's own name if known. */
+/**
+ * Grant a scope to a friend code, under the contact's own name if known.
+ * Throws the reason when the service refuses the grant.
+ */
 async function grantToContact(
   permissionService: PermissionService,
   friendCode: string,
@@ -24,12 +27,13 @@ async function grantToContact(
   >,
 ): Promise<void> {
   const contact = await getContactRepository().getByFriendCode(friendCode);
-  await permissionService.grant({
+  const result = await permissionService.grant({
     granteeId: friendCode,
     granteeName: contact ? contact.nickname || contact.displayName : friendCode,
     ...scope,
     level,
   });
+  if (!result.success) throw new Error(result.error);
 }
 
 export async function shareFolderWithContact(
@@ -39,12 +43,11 @@ export async function shareFolderWithContact(
   contactFriendCode: string,
   level: PermissionLevel,
 ): Promise<boolean> {
-  await folderRepo.setFolderShared(folderId, true);
-
   await grantToContact(permissionService, contactFriendCode, level, {
     scopeType: 'folder',
     scopeId: folderId,
   });
+  await folderRepo.setFolderShared(folderId, true);
 
   return true;
 }

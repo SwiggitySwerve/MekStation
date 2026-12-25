@@ -6,6 +6,7 @@ import { webcrypto } from 'node:crypto';
 
 import type { PermissionScopeType } from '@/types/vault';
 
+import folderShareHandler from '@/pages/api/vault/folders/[id]/share';
 import shareHandler from '@/pages/api/vault/share/[id]';
 import {
   getSQLiteService,
@@ -21,6 +22,7 @@ import {
   getShareLinkService,
   resetShareLinkService,
 } from '@/services/vault/ShareLinkService';
+import { getVaultService } from '@/services/vault/VaultService';
 
 const NOW = '2026-11-08T12:00:00.000Z';
 const INPUTS = ['2026-11-08T01:00:00+14:00', 'Nov 8 2026'];
@@ -318,5 +320,26 @@ describe('vault sharing with real in-memory SQLite', () => {
     expect((await shares().redeem(link.token)).success).toBe(true);
     expect((await shares().updateMaxUses(link.id, null)).success).toBe(true);
     expect((await shares().redeem(link.token)).success).toBe(true);
+  });
+
+  it('does not report or mark a folder share that no grant was made for', async () => {
+    jest.useRealTimers();
+    const folder = await getVaultService().createFolder('Refused Share');
+    const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+      method: 'POST',
+      query: { id: folder.id },
+      body: { contacts: [{ friendCode: '', level: 'read' }] },
+    });
+
+    await folderShareHandler(req, res);
+
+    expect(res._getJSONData()).toEqual({
+      success: true,
+      shared: 0,
+      failed: 1,
+    });
+    expect((await getVaultService().getFolder(folder.id))?.isShared).toBe(
+      false,
+    );
   });
 });

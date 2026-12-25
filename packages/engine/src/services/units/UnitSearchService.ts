@@ -154,9 +154,11 @@ export class UnitSearchService implements IUnitSearchService {
     // loads never leak partial canonical state.
     const nextAllUnits = new Map<string, IUnitIndexEntry>();
 
-    // Load canonical units
+    // Load canonical units. Strict, so a family that fails to load rejects
+    // this run and the next initialize() tries again.
     const canonicalUnits = await getCanonicalUnitService().getIndex({
       family: 'all',
+      strict: true,
     });
     for (const unit of canonicalUnits) {
       const normalized = normalizeIndexEntry(unit);

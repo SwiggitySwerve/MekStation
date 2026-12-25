@@ -198,15 +198,6 @@ const CATALOG_BV_OVERRIDES: Record<string, { bv: number; heat: number }> = {
   isthunderbolt10: { bv: 127, heat: 5 },
   isthunderbolt15: { bv: 229, heat: 7 },
   isthunderbolt20: { bv: 305, heat: 8 },
-  // One-shot Thunderbolts: heat / 4 per MegaMek one-shot rule
-  'thunderbolt-5-os': { bv: 13, heat: 0.75 },
-  'thunderbolt-10-os': { bv: 25, heat: 1.25 },
-  'thunderbolt-15-os': { bv: 46, heat: 1.75 },
-  'thunderbolt-20-os': { bv: 61, heat: 2 },
-  'thunderbolt-5-i-os': { bv: 13, heat: 0.75 },
-  'thunderbolt-10-i-os': { bv: 25, heat: 1.25 },
-  'thunderbolt-15-i-os': { bv: 46, heat: 1.75 },
-  'thunderbolt-20-i-os': { bv: 61, heat: 2 },
   // Mech Mortars: BV/heat per MegaMek ISMekMortar/CLMekMortar source files
   'mech-mortar-1': { bv: 10, heat: 1 },
   'mech-mortar-2': { bv: 14, heat: 2 },
