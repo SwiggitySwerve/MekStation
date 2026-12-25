@@ -39,6 +39,7 @@ const STANDING: ReadonlySet<string> = new Set([
   'repair_blocked',
   'refit-conflict',
   'post_battle_apply_failed',
+  'loan_missed',
 ]);
 
 const BATTLE_APPLIED = 'post_battle_applied';

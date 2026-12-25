@@ -101,6 +101,8 @@ export function removePendingProposal(
 
 /** What the guest panel shows about its mirror. */
 export function guestMirrorSummaryOf(input: {
+  /** The host removed this player or withdrew their access. */
+  readonly accessEnded: boolean;
   readonly mirrorCampaign: ICampaignAuthoritativeState | null;
   /** This window's own connection is being restored. */
   readonly reconnecting: boolean;
@@ -111,15 +113,17 @@ export function guestMirrorSummaryOf(input: {
   const { mirrorCampaign, hasToken } = input;
   return {
     // Without a connection of its own the guest cannot know about the GM.
-    status: input.reconnecting
-      ? 'reconnecting'
-      : input.gmAway
-        ? 'paused'
-        : mirrorCampaign
-          ? 'synced'
-          : hasToken
-            ? 'connecting'
-            : 'missing-token',
+    status: input.accessEnded
+      ? 'access-ended'
+      : input.reconnecting
+        ? 'reconnecting'
+        : input.gmAway
+          ? 'paused'
+          : mirrorCampaign
+            ? 'synced'
+            : hasToken
+              ? 'connecting'
+              : 'missing-token',
     balance: mirrorCampaign?.balance,
     salvagePool: mirrorCampaign?.salvagePool,
     // Every unit of the company, destroyed ones included.

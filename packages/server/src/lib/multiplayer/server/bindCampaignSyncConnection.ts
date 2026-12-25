@@ -1,8 +1,11 @@
 import type { ICampaignGrantLiveSource } from '@/lib/campaign/delivery/campaignGrantChannelSession';
 import type { ICampaignGrantSigner } from '@/lib/campaign/grants/ICampaignGrantStore';
-import type { SQLiteCampaignReplicaStore } from '@/lib/campaign/replica/SQLiteCampaignReplicaStore';
 import type { CampaignArtifactUseReader } from '@/lib/interventions/GmCampaignArtifactUseDurable';
-import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
+import type {
+  CampaignHostCommand,
+  CampaignIntentResult,
+  ICampaignEvent,
+} from '@/types/campaign/CampaignSync';
 import type {
   ICampaignClientMessage,
   IServerMessage,
@@ -39,10 +42,7 @@ import type {
 } from './CampaignHostRegistry';
 import type { IMatchSocket } from './ServerMatchSocketTypes';
 
-import {
-  createCampaignGrantChannelDepsFromSqlite,
-  createCampaignReplicaStoreFromSqlite,
-} from './campaignGrantChannelDeps';
+import { createCampaignGrantChannelDepsFromSqlite } from './campaignGrantChannelDeps';
 import { getCampaignHostRegistry } from './CampaignHostRegistry';
 import {
   errorFrame,
@@ -151,12 +151,6 @@ export interface IBindCampaignSyncConnectionDeps {
    */
   membership?: ICampaignSessionMembershipPort | null;
   /**
-   * Durable replica for the room-code guest path. Omitted sockets try
-   * the process database; explicit null keeps joinGuest (unit tests
-   * that are not proving grant/replica plumbing).
-   */
-  replicaStore?: SQLiteCampaignReplicaStore | null;
-  /**
    * Issuer pinned on auto-issued room-code grants. Omitted joins mint
    * a process-local keypair once.
    */
@@ -239,7 +233,6 @@ export async function bindCampaignSyncConnection({
   logger = console,
   grantChannel,
   grantLiveSource,
-  replicaStore,
   roomCodeGrantIssuer,
   membership,
   artifactUse,
@@ -268,10 +261,7 @@ export async function bindCampaignSyncConnection({
    * another participant's place in the stream by naming their grant.
    */
   const boundGrants = new Map<string, IBoundGrantSession>();
-  let cleanedUp = false;
   const cleanup = (): void => {
-    if (cleanedUp) return;
-    cleanedUp = true;
     cleanupFns.forEach((fn) => fn());
     cleanupFns.clear();
     boundGrants.clear();
@@ -303,14 +293,19 @@ export async function bindCampaignSyncConnection({
       logger,
       grantChannel,
       grantLiveSource,
-      replicaStore,
       roomCodeGrantIssuer,
       membership,
       artifactUse,
     });
   });
-  socket.on('close', cleanup);
-  socket.on('error', cleanup);
+  // A join still being answered registers its live attach after this runs,
+  // so the socket is cleaned up again once that join has settled.
+  const gone = (): void => {
+    cleanup();
+    void joinsBySocket.get(socket)?.then(cleanup);
+  };
+  socket.on('close', gone);
+  socket.on('error', gone);
 
   return { entry };
 }
@@ -328,7 +323,6 @@ interface IHandleInboundDeps {
   logger: Pick<Console, 'error' | 'warn' | 'log'>;
   grantChannel?: ICampaignGrantChannelDeps | null;
   grantLiveSource?: ICampaignGrantLiveSource;
-  replicaStore?: SQLiteCampaignReplicaStore | null;
   roomCodeGrantIssuer?: ICampaignGrantSigner;
   membership?: ICampaignSessionMembershipPort | null;
   artifactUse?: CampaignArtifactUseReader;
@@ -347,7 +341,6 @@ async function handleInbound({
   logger,
   grantChannel,
   grantLiveSource,
-  replicaStore,
   roomCodeGrantIssuer,
   membership,
   artifactUse,
@@ -474,7 +467,6 @@ async function handleInbound({
       logger,
       grantChannel,
       grantLiveSource,
-      replicaStore,
       roomCodeGrantIssuer,
       membership,
       artifactUse,
@@ -510,7 +502,6 @@ async function dispatchCampaignEnvelope({
   logger,
   grantChannel,
   grantLiveSource,
-  replicaStore,
   roomCodeGrantIssuer,
   membership,
   artifactUse,
@@ -526,8 +517,6 @@ async function dispatchCampaignEnvelope({
         cleanup,
         cleanupFns,
         grantChannel,
-        grantLiveSource,
-        replicaStore,
         roomCodeGrantIssuer,
         membership,
       });
@@ -908,13 +897,12 @@ async function handleCampaignHostIntent({
     return;
   }
 
-  const result = await entry.host.applyHostIntent(envelope.intent);
+  const result = await commitCampaignHostIntent(
+    entry,
+    envelope.intent,
+    membership,
+  );
   if (result.ok) {
-    // This command's committed batch is already in hand. Apply its durable
-    // revocation synchronously rather than rescanning the journal, so the
-    // normal path completes the audit event, seat revoke, and retained-set
-    // removal as one logical command operation.
-    applyCommittedParticipantRemovals(entry, result.events, membership);
     // The sender's own answer, for a fresh commit and for a replay of one
     // alike: the broadcast event names no intent, and a replay has none.
     send(socket, {
@@ -951,6 +939,23 @@ async function handleCampaignHostIntent({
           ),
     );
   }
+}
+
+/**
+ * Commits a command as the host and applies the player removals in it: its
+ * committed batch is already in hand, so the audit event, seat revoke and
+ * retained-set removal complete as one operation without rescanning the
+ * journal.
+ */
+export async function commitCampaignHostIntent(
+  entry: ICampaignHostRegistryEntry,
+  intent: CampaignHostCommand,
+  membership?: ICampaignSessionMembershipPort | null,
+): Promise<CampaignIntentResult> {
+  const result = await entry.host.applyHostIntent(intent);
+  if (result.ok)
+    applyCommittedParticipantRemovals(entry, result.events, membership);
+  return result;
 }
 
 /**
@@ -997,6 +1002,15 @@ function applyCommittedParticipantRemovals(
       participantId: event.payload.participantId,
       revokedAt: event.ts,
     });
+    // Still seated: they were invited again after this removal.
+    if (
+      membership?.isActive(
+        entry.campaignId,
+        entry.matchId,
+        event.payload.participantId,
+      )
+    )
+      continue;
     entry.syncSession.applyCommittedParticipantRemoval(event);
     // Once per removal: a later healing pass revokes nothing.
     if (revokedNow) {
@@ -1029,8 +1043,6 @@ interface ICampaignJoinRequest {
   cleanup: () => void;
   cleanupFns: Set<() => void>;
   grantChannel?: ICampaignGrantChannelDeps | null;
-  grantLiveSource?: ICampaignGrantLiveSource;
-  replicaStore?: SQLiteCampaignReplicaStore | null;
   roomCodeGrantIssuer?: ICampaignGrantSigner;
   membership?: ICampaignSessionMembershipPort | null;
 }
@@ -1066,12 +1078,15 @@ function joinWhenGmReturns(join: ICampaignJoinRequest): void {
     if (paused) return;
     stop();
     cleanupFns.delete(stop);
-    void handleCampaignJoin(join).catch((error: unknown) => {
-      serverLogger.error(
-        `[campaign-sync] waiting join failed matchId=${matchId}`,
-        error,
-      );
-    });
+    joinsBySocket.set(
+      socket,
+      handleCampaignJoin(join).catch((error: unknown) => {
+        serverLogger.error(
+          `[campaign-sync] waiting join failed matchId=${matchId}`,
+          error,
+        );
+      }),
+    );
   });
   cleanupFns.add(stop);
 }
@@ -1086,8 +1101,6 @@ async function handleCampaignJoin(join: ICampaignJoinRequest): Promise<void> {
     cleanup,
     cleanupFns,
     grantChannel,
-    grantLiveSource,
-    replicaStore,
     roomCodeGrantIssuer,
     membership,
   } = join;
@@ -1207,17 +1220,13 @@ async function handleCampaignJoin(join: ICampaignJoinRequest): Promise<void> {
     }
   }
 
-  const resolvedChannel = resolveGrantChannel(grantChannel);
-  const resolvedReplica = resolveReplicaStore(replicaStore, resolvedChannel);
   const guestOutcome = await handleRoomCodeGuestJoin({
     envelope,
     entry,
     matchId,
     verifiedPlayerId,
     cleanupFns,
-    grantChannel: resolvedChannel,
-    replicaStore: resolvedReplica,
-    liveSource: grantLiveSource ?? hostAppendLiveSource(entry),
+    grantChannel: resolveGrantChannel(grantChannel),
     send: (message) => send(socket, message),
     closeTyped: (code, reason) =>
       closeWithTypedError({
@@ -1251,8 +1260,8 @@ async function handleCampaignJoin(join: ICampaignJoinRequest): Promise<void> {
     send(socket, errorFrame(matchId, 'UNKNOWN_MATCH', 'unknown-room-code'));
     return;
   }
-  // The resync arm below is only reached when the grant/replica route
-  // fell back (for example explicit unavailable adapters). It can
+  // The resync arm below is only reached when the grant route
+  // fell back (for example an explicit unavailable adapter). It can
   // therefore be a never-bound newcomer even though the grant route
   // binds seats, so the durable seat is reserved before it streams.
   const seat = membership?.bind({
@@ -1503,9 +1512,15 @@ async function handleCampaignParticipation({
   });
   if (!chosen.ok)
     send(socket, errorFrame(matchId, 'INVALID_INTENT', chosen.reason));
+  // Only the host's own frame says anything about the ground.
+  const groundChanged =
+    verifiedPlayerId === entry.hostPlayerId &&
+    (envelope.forPlayerId ?? verifiedPlayerId) === verifiedPlayerId &&
+    entry.setMissionGround(missionId, envelope.ground);
+  const ground = entry.getMissionGround(missionId);
   // Every pick of the mission, because one pick can move another player's
   // force. When nothing changed only who asked hears what stands.
-  const changed = chosen.ok && !chosen.unchanged;
+  const changed = groundChanged || (chosen.ok && !chosen.unchanged);
   for (const record of entry.getParticipationRecords(missionId)) {
     const frame = {
       kind: 'CampaignParticipation' as const,
@@ -1513,6 +1528,7 @@ async function handleCampaignParticipation({
       ts: nowIso(),
       playerId: record.playerId,
       role: record.role,
+      ...(record.role === 'host' && ground !== undefined ? { ground } : {}),
       participation: {
         missionId,
         choice: record.choice,
@@ -1637,23 +1653,6 @@ function resolveGrantChannel(
       nowMs: () => Date.parse(nowIso()),
       nowIso,
     });
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Uses an injected replica when present, including explicit null.
- * Omitted deps try the process database beside the grant channel clock.
- */
-function resolveReplicaStore(
-  injected: SQLiteCampaignReplicaStore | null | undefined,
-  grantChannel: ICampaignGrantChannelDeps | null,
-): SQLiteCampaignReplicaStore | null {
-  if (injected !== undefined) return injected;
-  if (grantChannel == null) return null;
-  try {
-    return createCampaignReplicaStoreFromSqlite(grantChannel.nowIso);
   } catch {
     return null;
   }

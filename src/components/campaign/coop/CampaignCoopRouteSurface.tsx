@@ -241,7 +241,8 @@ export interface CampaignCoopRouteSurfaceProps {
       | 'synced'
       | 'missing-token'
       | 'reconnecting'
-      | 'paused';
+      | 'paused'
+      | 'access-ended';
     readonly balance?: number;
     readonly salvagePool?: number;
     readonly rosterUnitCount?: number;
@@ -416,6 +417,8 @@ export function CampaignCoopRouteSurface(
     // Guest mode is render-only on the dashboard — proposals get raised
     // from the mutation sub-routes, not the dashboard summary.
     if (dashboardMount) {
+      // What a guest can see and do here no longer holds then.
+      const accessEnded = guestMirrorSummary?.status === 'access-ended';
       return (
         <div
           data-testid="campaign-coop-route-surface-guest-dashboard-banner"
@@ -433,14 +436,16 @@ export function CampaignCoopRouteSurface(
             inference channel the scoped projection and snapshot proofs
             exist to close.
           */}
-          <p>
-            Only the host changes this campaign. You can propose spending under
-            Finances & Loans and salvage in the Mech Bay.{' '}
-            <span data-testid="guest-scoped-perspective-label">
-              Some of what the host does is private and not shown to you.
-            </span>
-          </p>
-          {guestMirrorSummary ? (
+          {!accessEnded && (
+            <p>
+              Only the host changes this campaign. You can propose spending
+              under Finances & Loans and salvage in the Mech Bay.{' '}
+              <span data-testid="guest-scoped-perspective-label">
+                Some of what the host does is private and not shown to you.
+              </span>
+            </p>
+          )}
+          {guestMirrorSummary && !accessEnded ? (
             <dl
               className="mt-3 grid grid-cols-3 gap-x-4 gap-y-1 text-xs"
               data-testid="guest-mirror-sync-summary"

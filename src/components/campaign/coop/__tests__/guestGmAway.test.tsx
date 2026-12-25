@@ -36,6 +36,7 @@ function renderGuest(
           balance: 1_000_000,
         },
         hasToken: true,
+        accessEnded: false,
         ...facts,
       })}
     />,

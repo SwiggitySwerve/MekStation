@@ -1,6 +1,7 @@
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
 
 import { holdsFireToLeave } from '@/engine/aiHoldFire';
+import { sparedBy } from '@/engine/aiHonor';
 import {
   chooseAntiMekOrder,
   type IAntiMekOrder,
@@ -205,10 +206,11 @@ export function declareWeaponAttacksForUnit(options: {
     unit,
     options.weaponsByUnit?.get(options.unitId),
   );
+  const spared = sparedBy(options, unit.side);
   const enemyUnits = weaponPhaseEnemyUnits({
     state: options.currentState,
     attacker: unit,
-    allAIUnits: [...options.allAIUnits],
+    allAIUnits: options.allAIUnits.filter(({ unitId }) => !spared.has(unitId)),
   });
   const shooter = withAttackSight(aiUnit, enemyUnits, options.grid, options);
   const blind = sensorsDestroyedReason(unit);
@@ -359,10 +361,14 @@ function antiMekOrder(
 ): IAntiMekOrder | null {
   if (!isSmallUnit(unit)) return null;
   const units = Object.values(options.currentState.units);
+  const spared = sparedBy(options, unit.side);
   return chooseAntiMekOrder({
     unit,
     enemies: units.filter(
-      (enemy) => enemy.side !== unit.side && getUnitOperability(enemy).onField,
+      (enemy) =>
+        enemy.side !== unit.side &&
+        !spared.has(enemy.id) &&
+        getUnitOperability(enemy).onField,
     ),
     attack,
     weapons: options.weaponsByUnit?.get(unit.id) ?? [],

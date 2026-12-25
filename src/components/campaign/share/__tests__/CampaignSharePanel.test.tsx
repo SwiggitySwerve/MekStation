@@ -11,7 +11,7 @@
  *   fails would be its own lie.
  */
 
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 
 import type { ICampaignGrant } from '@/lib/campaign/grants/ICampaignGrantStore';
@@ -33,8 +33,11 @@ function grant(overrides: Partial<ICampaignGrant> = {}): ICampaignGrant {
 }
 
 describe('CampaignSharePanel', () => {
-  it('lists a grant with its scopes and offers revoke', () => {
-    const onRevoke = jest.fn();
+  it('lists a grant with its scopes and offers revoke', async () => {
+    const onRevoke = jest
+      .fn<Promise<boolean>, [string]>()
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(true);
     render(
       <CampaignSharePanel
         authority={{ role: 'source' }}
@@ -48,8 +51,57 @@ describe('CampaignSharePanel', () => {
     expect(screen.getByTestId('share-grant-scopes-grant-1')).toHaveTextContent(
       'Whole Campaign, Team alpha',
     );
-    fireEvent.click(screen.getByTestId('share-grant-revoke-grant-1'));
+    const press = () =>
+      act(async () => {
+        fireEvent.click(screen.getByTestId('share-grant-revoke-grant-1'));
+      });
+    await press();
     expect(onRevoke).toHaveBeenCalledWith('grant-1');
+    expect(screen.getByText(/could not be revoked/i)).toBeVisible();
+    await press();
+    expect(screen.queryByText(/could not be revoked/i)).toBeNull();
+  });
+
+  it('asks before it revokes a player of the running session', async () => {
+    let answer: (revoked: boolean) => void = () => undefined;
+    const onRevoke = jest.fn(
+      () => new Promise<boolean>((resolve) => (answer = resolve)),
+    );
+    render(
+      <CampaignSharePanel
+        authority={{ role: 'source' }}
+        grants={[
+          grant({ grantId: 'grant-2', participantId: 'pid_later' }),
+          grant(),
+        ]}
+        onRevoke={onRevoke}
+        playersInSession={['pid_later']}
+      />,
+    );
+    const press = (name: string) =>
+      fireEvent.click(
+        within(screen.getByRole('dialog')).getByRole('button', { name }),
+      );
+
+    fireEvent.click(screen.getByTestId('share-grant-revoke-grant-2'));
+    expect(screen.getByRole('dialog')).toHaveTextContent(
+      'Guest 2 stops receiving this campaign',
+    );
+    press('Keep Player');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(onRevoke).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByTestId('share-grant-revoke-grant-2'));
+    press('Remove Player');
+    expect(onRevoke).toHaveBeenCalledWith('grant-2');
+    await act(async () => answer(false));
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'The player could not be removed.',
+    );
+
+    press('Remove Player');
+    await act(async () => answer(true));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('names a player in words and tells two apart, oldest first', () => {

@@ -205,7 +205,7 @@ it.each([
 it('refuses a torso-mounted cockpit that pushes a Clan XXL engine onto a source marker', () => {
   const patch = { cockpitType: CockpitType.TORSO_MOUNTED };
   expect(() => save({ ...load(LOCUST), ...patch })).toThrow(
-    'The layout edit conflicts with read-only Clan Endo Steel at Left Torso [4]. Your draft remains open.',
+    'The layout edit conflicts with read-only Clan Endo Steel at Left Torso, slot 5. Your draft remains open.',
   );
   expect(
     Object.values(

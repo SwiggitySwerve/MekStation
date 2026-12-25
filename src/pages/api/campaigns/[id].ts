@@ -2,7 +2,7 @@
  * /api/campaigns/[id] item endpoint
  *
  * GET    — returns the stored `SerializedCampaign`, `404` if absent.
- * PUT    — persists a `SerializedCampaign` with the optimistic-concurrency
+ * PUT    — persists a `SerializedCampaign`, sent plain or gzipped, with the optimistic-concurrency
  *          stale-write guard; `409 Conflict` (with the current record)
  *          on a `baseVersion` mismatch, otherwise `200` with the stored
  *          record at its incremented `version`. A journal-native save or
@@ -51,7 +51,7 @@
  *  - "Clean write increments the version", "Stale write is rejected"
  */
 
-import type { NextApiRequest, NextApiResponse } from 'next';
+import type { NextApiRequest, NextApiResponse, PageConfig } from 'next';
 
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
@@ -91,6 +91,7 @@ import { EXPECTED_HEAD_RESYNC_ACTION } from '@/lib/events/journal/EventHistoryEx
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { getCampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
 import { announceForceDetails } from '@/lib/multiplayer/server/campaignNotices';
+import { acceptPackedBody } from '@/lib/server/requestBody';
 import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import {
   deleteCampaign,
@@ -311,14 +312,16 @@ function sendAuthorityRefusal(
 /**
  * A campaign carries the event log of each battle that awaits review or was
  * applied in the last 31 days, so it soon passes Next's 1 MB default and
- * every save was refused 413. Same ceiling as the battle routes.
+ * every save was refused 413. Same ceiling as the battle routes. The browser
+ * sends its saves packed, so the handler reads the body, not Next.
  */
-export const config = {
-  api: { bodyParser: { sizeLimit: '16mb' } },
-};
+const BODY_LIMIT = '16mb';
+export const config: PageConfig = { api: { bodyParser: false } };
+
+export default acceptPackedBody(BODY_LIMIT, handler);
 
 /** GET reads, PUT saves and DELETE removes one campaign record (see the header). */
-export default async function handler(
+async function handler(
   req: NextApiRequest,
   res: NextApiResponse<
     | SerializedCampaign

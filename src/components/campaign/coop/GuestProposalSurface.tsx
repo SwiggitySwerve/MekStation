@@ -125,6 +125,8 @@ export function GuestProposalSurface({
   syncPosture,
   onClearLifecycleRefusal = () => {},
 }: GuestProposalSurfaceProps): React.ReactElement {
+  // A removed guest can propose nothing, now or later.
+  const accessEnded = syncPosture?.state === 'access-ended';
   // The newest RESOLVED proposal, which is what the announcement speaks.
   // Newest rather than first: `useGuestProposals` appends, so the last
   // resolved entry is the decision that just arrived - announcing the
@@ -144,7 +146,7 @@ export function GuestProposalSurface({
             onClear={onClearLifecycleRefusal}
           />
         )}
-        {note && (
+        {note && !accessEnded && (
           <p className="text-text-theme-secondary mt-2 text-sm">{note}</p>
         )}
       </div>
@@ -191,9 +193,11 @@ export function GuestProposalSurface({
         />
       )}
 
-      <p className="text-text-theme-secondary mb-3 text-sm">
-        {note ?? 'The host decides on each one.'}
-      </p>
+      {!accessEnded && (
+        <p className="text-text-theme-secondary mb-3 text-sm">
+          {note ?? 'The host decides on each one.'}
+        </p>
+      )}
 
       {/* Action controls — each raises a proposal, not a direct commit. */}
       <div className="flex flex-wrap gap-2">

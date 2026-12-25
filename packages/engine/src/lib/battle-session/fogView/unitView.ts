@@ -169,6 +169,8 @@ const STATE_FIELDS = {
   pilotToughness: 'exact',
   pilotConscious: 'exact',
   crewSeats: 'exact',
+  crewSkills: 'exact',
+  seatAtControls: 'exact',
   damageThisPhase: 'exact',
   componentDamage: 'exact',
   canUnstickByJumping: 'exact',
@@ -239,6 +241,7 @@ const STATE_FIELDS = {
   spotTargetId: 'never',
   isRetreating: 'never',
   isWithdrawing: 'never',
+  crippledInTurn: 'never',
   retreatTargetEdge: 'never',
 } as const satisfies Record<keyof IUnitGameState, Shown>;
 

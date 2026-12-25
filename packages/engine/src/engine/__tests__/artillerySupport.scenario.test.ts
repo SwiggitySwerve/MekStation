@@ -158,6 +158,36 @@ describe('Artillery Support', () => {
     );
   });
 
+  it('can belong to a third side alone', () => {
+    const sides = [GameSide.Player, GameSide.Opponent, GameSide.Third];
+    const units = sides.map((side) => adapted(ATLAS, side, side));
+    const session = new GameEngine({
+      seed: 7,
+      mapRadius: 10,
+      optionalRules: ['side-3_artillery_support'],
+    }).createInteractiveSession(
+      units.slice(0, 1),
+      units.slice(1),
+      sides.map((side) => pilot(side, side)),
+    );
+    while (session.getSession().currentState.phase !== GamePhase.WeaponAttack)
+      session.advancePhase();
+    const hex = session.getSession().currentState.units.player.position;
+    const callers = sides.filter((attackerId) =>
+      previewHexAttack({
+        session: session.getSession(),
+        grid: createMinimalGrid(10),
+        attackerId,
+        hex,
+        targetKind: 'artillery',
+        unitWeapons: units[0]!.weapons,
+      }).weapons.some(
+        ({ weaponId, shot }) => weaponId === SUPPORT_GUN.weaponId && shot,
+      ),
+    );
+    expect(callers).toEqual([GameSide.Third]);
+  });
+
   it('is called in by a computer unit without artillery of its own', () => {
     const battle = battleWith(THEIRS);
     const order = chooseArtilleryOrder({

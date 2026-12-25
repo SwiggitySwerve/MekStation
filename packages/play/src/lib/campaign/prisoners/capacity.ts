@@ -4,7 +4,10 @@
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
-import type { IPrisoner } from '@/types/campaign/Prisoner';
+import type {
+  IPrisoner,
+  IPrisonerCapacityBreakdown,
+} from '@/types/campaign/Prisoner';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
 import {
@@ -56,19 +59,6 @@ const NOT_GUARD_UNITS: ReadonlySet<UnitFamily> = new Set<UnitFamily>([
   'infantry',
   'battlearmor',
 ]);
-
-export interface IPrisonerCapacityBreakdown {
-  readonly base: number;
-  readonly soldiers: number;
-  readonly battleArmour: number;
-  /** Added by the units of security forces, to the sum of the above. */
-  readonly securityPercent: number;
-  /** Temporary capacity, applied to the result. */
-  readonly percent: number;
-  /** Rented guards, whom the percentages do not touch. */
-  readonly rented: number;
-  readonly total: number;
-}
 
 /** The people and units of a campaign that can stand guard. */
 export interface IPrisonerGuards {

@@ -13,11 +13,14 @@ import { getCoopMatchId } from '@/types/campaign/CoopSession';
 
 /** How often the list is read again while a battle is on it. */
 const REFRESH_MS = 10_000;
+/** The same while the server settles one. */
+const SETTLING_REFRESH_MS = 2_000;
 
 /**
  * The session's launched battles that the campaign does not count yet. When
  * one leaves the list its result is on the saved campaign, so the campaign is
- * read again, unless this page holds unsaved changes.
+ * read again, unless this page holds unsaved changes. The first list does the
+ * same, because a battle may have been counted while no page was looking.
  */
 export function useCoopBattles(
   campaignId: string | undefined,
@@ -28,7 +31,7 @@ export function useCoopBattles(
 } {
   const matchId = getCoopMatchId(session);
   const [battles, setBattles] = useState<readonly CoopBattle[]>([]);
-  const seen = useRef<readonly CoopBattle[]>([]);
+  const seen = useRef<readonly CoopBattle[] | null>(null);
 
   // A failed read keeps the last list; the next one tries again.
   const refresh = useCallback(async (): Promise<void> => {
@@ -43,9 +46,11 @@ export function useCoopBattles(
       const parsed = coopBattlesSchema.safeParse(await response.json());
       if (!parsed.success) return;
       const next = parsed.data.battles;
-      const counted = seen.current.some(
-        (battle) => !next.some(({ matchId: id }) => id === battle.matchId),
-      );
+      const counted =
+        !seen.current ||
+        seen.current.some(
+          (battle) => !next.some(({ matchId: id }) => id === battle.matchId),
+        );
       seen.current = next;
       setBattles(next);
       const { dirty } = useCampaignPersistenceStore.getState();
@@ -56,17 +61,23 @@ export function useCoopBattles(
   }, [campaignId, matchId]);
 
   useEffect(() => {
-    seen.current = [];
+    seen.current = null;
     setBattles([]);
     void refresh();
   }, [refresh]);
 
   const open = battles.some(({ state }) => state !== 'no-result');
+  const settling = battles.some(
+    ({ settlement }) => settlement?.state === 'running',
+  );
   useEffect(() => {
     if (!open) return undefined;
-    const timer = setInterval(() => void refresh(), REFRESH_MS);
+    const timer = setInterval(
+      () => void refresh(),
+      settling ? SETTLING_REFRESH_MS : REFRESH_MS,
+    );
     return () => clearInterval(timer);
-  }, [open, refresh]);
+  }, [open, refresh, settling]);
 
   return { battles, refresh };
 }

@@ -54,6 +54,7 @@ import {
   submitGuestProposalOverTransport,
   upsertPendingProposal,
 } from './campaignCoopSurfaceHelpers';
+import { useCoopAccessEnded } from './CoopAccessEndedNotice';
 import { pendingProposalFromWire } from './pendingProposalFromWire';
 import { SharedBattleRulesPanelConnected } from './SharedBattleRulesPanelConnected';
 import { useCampaignQuietWatch } from './useCampaignQuietWatch';
@@ -92,6 +93,7 @@ export function CampaignCoopRouteSurfaceConnected({
   const roomCode = campaign?.coopSession?.roomCode;
   const matchId = getCoopMatchId(campaign?.coopSession);
   const mirrorCampaign = useCampaignMirrorStore((state) => state.campaign);
+  const accessEnded = useCoopAccessEnded(matchId);
   // Host-side audit stream (task 3.6). Guests never populate this.
   const [auditEvents, setAuditEvents] = useState<readonly ICampaignEvent[]>([]);
   const [pending, setPending] = useState<readonly IPendingProposal[]>([]);
@@ -441,12 +443,14 @@ export function CampaignCoopRouteSurfaceConnected({
   const guestMirrorSummary = useMemo(() => {
     if (campaign?.coopSession?.mode !== 'guest') return undefined;
     return guestMirrorSummaryOf({
+      accessEnded,
       mirrorCampaign,
       reconnecting,
       gmAway,
       hasToken: readCoopCampaignToken(matchId) !== null,
     });
   }, [
+    accessEnded,
     campaign?.coopSession?.mode,
     gmAway,
     matchId,
@@ -486,7 +490,7 @@ export function CampaignCoopRouteSurfaceConnected({
           : recoveryError}
       </p>
       {surface}
-      {dashboardMount && campaignId && matchId ? (
+      {dashboardMount && campaignId && matchId && !accessEnded ? (
         <SharedBattleRulesPanelConnected
           campaignId={campaignId}
           sessionId={matchId}

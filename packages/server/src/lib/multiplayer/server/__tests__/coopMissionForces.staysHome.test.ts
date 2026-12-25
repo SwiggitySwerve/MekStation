@@ -105,7 +105,7 @@ describe('co-op pick of a force holding a unit that stays home', () => {
       matchId: fixture.entry.matchId,
       verifiedPlayerId: fixture.host.playerId,
       logger: { error: jest.fn(), log: jest.fn(), warn: jest.fn() },
-      replicaStore: null,
+      grantChannel: null,
     });
     socket.emit(
       'message',
