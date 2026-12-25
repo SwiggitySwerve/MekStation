@@ -233,7 +233,7 @@ export function createPhysicalAttackResolvedEvent(
 
 /**
  * Per `wire-bot-ai-helpers-and-capstone`: emitted when a bot-controlled
- * unit crosses its retreat trigger. `edge` is the resolved concrete edge
+ * unit is crippled and withdraws. `edge` is the resolved concrete edge
  * (`'nearest'` is converted upstream by `resolveEdge`). `phase` carries
  * the phase at the time of trigger so replay consumers can show "X
  * started retreating during Movement on turn 4".
@@ -245,7 +245,7 @@ export function createRetreatTriggeredEvent(
   phase: GamePhase,
   unitId: string,
   edge: 'north' | 'south' | 'east' | 'west',
-  reason: 'structural_threshold' | 'vital_crit',
+  reason: IRetreatTriggeredPayload['reason'],
 ): IGameEvent {
   const payload: IRetreatTriggeredPayload = {
     unitId,

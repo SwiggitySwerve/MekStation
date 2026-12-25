@@ -184,7 +184,7 @@ export function toAIUnitState(
       opening,
     ),
     piloting: unit.piloting ?? DEFAULT_PILOTING,
-    ...(unit.isWithdrawing && {
+    ...((unit.isRetreating || unit.isWithdrawing) && {
       isRetreating: true,
       retreatTargetEdge: unit.retreatTargetEdge,
     }),

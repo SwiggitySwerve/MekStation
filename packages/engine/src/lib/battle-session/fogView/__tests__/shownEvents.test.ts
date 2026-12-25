@@ -543,6 +543,26 @@ describe('a unit and its moves', () => {
     expect(shown(GameEventType.UnitRetreated, left)).toEqual(left);
   });
 
+  it('says that a unit in sight withdraws, not where to', () => {
+    const leaves = { unitId: 'foe-seen', edge: 'north', reason: 'crippled' };
+    expect(shown(GameEventType.RetreatTriggered, leaves)).toEqual({
+      unitId: 'foe-seen',
+    });
+    const order = { unitId: 'foe-seen', edge: 'north', turn: 2 };
+    expect(
+      shown(GameEventType.WithdrawalDeclared, {
+        ...order,
+        declaredBy: 'forced',
+      }),
+    ).toEqual({ unitId: 'foe-seen', declaredBy: 'forced', turn: 2 });
+    expect(
+      shown(GameEventType.WithdrawalDeclared, {
+        ...order,
+        declaredBy: 'player',
+      }),
+    ).toBeNull();
+  });
+
   it('keeps orders to the owner', () => {
     const order = { unitId: 'own-1', order: 'dodge' };
     expect(shown(GameEventType.UnitOrderGiven, order)).toEqual(order);
