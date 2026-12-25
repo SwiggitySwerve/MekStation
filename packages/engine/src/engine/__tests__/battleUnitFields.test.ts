@@ -54,6 +54,9 @@ const SOURCE = {
   },
   terrainGear: { unit: 'vehicles/Bombduster' },
   airSeal: 'scenario',
+  troopRooms: { unit: 'vehicles/Maxim Heavy Hover Transport' },
+  transportMass: { unit: 'battlearmor/Elemental Battle Armor [Laser](Sqd5)' },
+  passengersAboard: 'battle',
   initiativeHQBonus: 'nothing yet',
   initiativeCommandBonus: 'nothing yet',
   neuralInterfaceMode: 'scenario',
@@ -183,7 +186,6 @@ const SOURCE = {
   ppcCapacitors: 'battle',
 
   armsFlipped: 'nothing yet',
-  isPassenger: 'nothing yet',
   isAirborne: 'nothing yet',
   occupiedBuildingId: 'nothing yet',
   isBracing: 'nothing yet',

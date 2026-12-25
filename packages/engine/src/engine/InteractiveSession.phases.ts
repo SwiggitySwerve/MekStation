@@ -166,9 +166,10 @@ export function advanceInteractiveSessionPhase(
   }
 
   // In thin air the damage is committed first, so that its breaches belong to
-  // this phase and the passes after it see them.
+  // this phase and the passes after it see them. So it is with passengers, who
+  // may have to leave a wreck.
   const settle = (next: IGameSession): IGameSession => {
-    if (!breachesHulls(next)) return next;
+    if (!breachesHulls(next) && !next.currentState.passengers) return next;
     context.setSession(next);
     return context.getSession();
   };

@@ -374,6 +374,8 @@ export interface IGameUnit {
   readonly hasSearchlight?: IUnitGameState['hasSearchlight'];
   readonly terrainGear?: IUnitGameState['terrainGear'];
   readonly airSeal?: IUnitGameState['airSeal'];
+  readonly troopRooms?: IUnitGameState['troopRooms'];
+  readonly transportMass?: IUnitGameState['transportMass'];
   readonly capacitorWeaponIds?: IUnitGameState['capacitorWeaponIds'];
   readonly ecmSuites?: IUnitGameState['ecmSuites'];
   readonly activeProbes?: IUnitGameState['activeProbes'];
@@ -462,11 +464,6 @@ export interface IGameUnit {
    * source-backed push declarations with rear-flipped arms.
    */
   readonly armsFlipped?: boolean;
-  /**
-   * Optional transport/passenger state copied into combat state. Explicit true
-   * blocks source-backed physical target declarations against this unit.
-   */
-  readonly isPassenger?: boolean;
   /**
    * Optional swarm-attack state copied into combat state. Explicit true blocks
    * source-backed physical target declarations against this unit.

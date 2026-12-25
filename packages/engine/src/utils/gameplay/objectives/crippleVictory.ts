@@ -13,6 +13,7 @@ import type { IObjectiveOutcome } from '@/types/scenario/ScenarioInterfaces';
 
 import { sidesStanding } from '../battleSides';
 import { isUnitCrippled } from '../crippledUnit';
+import { unitsPresent } from '../transport/passengers';
 import { getUnitOperability } from '../unitOperability';
 import { missionGoal } from './battleMissionText';
 import { crippleThreshold } from './crippleCondition';
@@ -109,8 +110,9 @@ export function evaluateCrippleVictory(
   const condition = state.crippleVictory;
   if (!condition) return null;
 
+  const present = Object.values(unitsPresent(state));
   const isCrippled = (side: GameSide) => {
-    const units = Object.values(state.units).filter((u) => u.side === side);
+    const units = present.filter((u) => u.side === side);
     // Units on their way belong to the force and are fit.
     const waiting = Object.values(state.reinforcements ?? {}).filter(
       ({ unit }) => unit.side === side,

@@ -5,6 +5,7 @@ import type { IStarSystem } from '@/types/starmap/StarSystem';
 
 import { StarSystemSearch } from '@/components/campaign/StarSystemSearch';
 import { Button, Input, Notice, Select } from '@/components/ui';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { plural } from '@/utils/formatting/plural';
 
 import type {
@@ -16,7 +17,6 @@ import type {
 import {
   entryEffectCents,
   formatCents,
-  formatDate,
   formatSignedCents,
 } from './GmCampaignInterventionControlPlane.helpers';
 import {
@@ -266,7 +266,7 @@ export function GmCampaignInterventionActions({
               label="Entry To Reverse"
               options={entries.map((each) => ({
                 value: each.id,
-                label: `${formatDate(each.date.toISOString())} ${each.description} (${formatSignedCents(entryEffectCents(each))})`,
+                label: `${formatCampaignDate(each.date)} ${each.description} (${formatSignedCents(entryEffectCents(each))})`,
               }))}
               value={entry.id}
               onChange={(event) =>

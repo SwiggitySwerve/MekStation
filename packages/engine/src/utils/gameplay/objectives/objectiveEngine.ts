@@ -17,6 +17,7 @@ import { GameSide } from '@/types/gameplay';
 import { ScenarioObjectiveType } from '@/types/scenario/ScenarioInterfaces';
 import { lastSideStanding } from '@/utils/gameplay/battleSides';
 import { coordToKey } from '@/utils/gameplay/hexMath';
+import { unitsPresent } from '@/utils/gameplay/transport/passengers';
 import { hasReachedTurnLimit } from '@/utils/gameplay/turnLimitOutcome';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 
@@ -291,7 +292,7 @@ function evaluateBreakthrough(
   const requiredUnits = Math.max(1, ...markers.map((m) => m.holdTurnsRequired));
 
   let reached = 0;
-  for (const unit of Object.values(state.units)) {
+  for (const unit of Object.values(unitsPresent(state))) {
     if (unit.side !== GameSide.Player) continue;
     if (!unitOccupiesHexes(unit)) continue;
     if (exitHexKeys.has(coordToKey(unit.position))) reached += 1;

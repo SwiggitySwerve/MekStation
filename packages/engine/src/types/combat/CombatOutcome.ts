@@ -216,6 +216,12 @@ export interface ICombatOutcome {
    * outcomes, which are valued from the battle value estimate.
    */
   readonly opponentNewPrices?: Readonly<Record<string, IUnitNewPrice>>;
+  /**
+   * Set when the browser's stored event log could not be read: `report.log` is
+   * empty because the log is missing, not because nothing happened. This is the
+   * stored text, kept as it was (`waitingLogs.ts`).
+   */
+  readonly unreadableLog?: string;
 }
 
 /**

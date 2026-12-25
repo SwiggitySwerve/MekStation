@@ -25,6 +25,7 @@ import {
   _resetCampaignHostRegistry,
   getCampaignHostRegistry,
 } from '../CampaignHostRegistry';
+import { readCoopMissionOutcome } from '../coopMissionOutcome';
 import {
   _resetMatchHostRegistry,
   bootstrapMultiplayerServer,
@@ -198,6 +199,41 @@ it('keeps no session open that nobody has joined', async () => {
   req.body = { envelope: stored.record, baseVersion: stored.record.version };
   await campaignRoute(req, res);
   expect(res.statusCode).toBe(200);
+});
+
+it('counts from its own log when a browser sent the result without one', async () => {
+  await finishCutShort('campaigns');
+  _resetCampaignHostRegistry();
+  const stored = readCampaign(fixture.entry.campaignId);
+  assert.ok(stored.kind === 'ok');
+  const { record } = stored;
+  const meta = await fixture.store.getMatchMeta(missionMatch);
+  const fought = await readCoopMissionOutcome(fixture.store, meta);
+  assert.ok(fought);
+  const unread = {
+    ...fought,
+    report: { ...fought.report, log: [] },
+    unreadableLog: 'packed-text-1:cut',
+  };
+  const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+    method: 'PUT',
+    query: { id: fixture.entry.campaignId },
+  });
+  req.body = {
+    envelope: {
+      ...record,
+      body: { ...record.body, pendingBattleOutcomes: [unread] },
+    },
+    baseVersion: record.version,
+  };
+  await campaignRoute(req, res);
+  expect(res.statusCode).toBe(200);
+
+  await restart();
+
+  expect(counted()).toEqual([missionMatch]);
+  expect(body().pendingBattleOutcomes ?? []).toEqual([]);
+  expect(earned()).toBeGreaterThan(0);
 });
 
 it('keeps a session open that was open before', async () => {

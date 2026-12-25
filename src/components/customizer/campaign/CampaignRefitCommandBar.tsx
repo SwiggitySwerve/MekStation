@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui';
 import { Button } from '@/components/ui/Button';
 import { Notice } from '@/components/ui/Notice';
 import { useWeightValidation } from '@/hooks/validation/useWeightValidation';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { navigateToCampaignCustomizerReturn } from '@/lib/campaign/customizer/campaignCustomizerNavigation';
 import { buildCampaignCustomizerReturnHref } from '@/lib/campaign/customizer/campaignCustomizerRoute';
 import {
@@ -132,7 +133,7 @@ export function CampaignRefitCommandBar({
       }));
   const canSaveRefit = canOrder && isOrderable && !quote?.refusal && !isSaving;
 
-  // Single muted context string: campaign, plain campaign date (never raw ISO),
+  // Single muted context string: campaign, its date,
   // budget, rules level, and the refit constraint label. Shown truncated with a
   // title tooltip; the build-delta count is surfaced separately above it.
   const refitContextSummary = session
@@ -428,10 +429,6 @@ function unplacedMessage(names: readonly string[]): string {
     return many > 1 ? `${many} × ${name}` : name;
   });
   return `Place these items on the unit before ordering: ${items.join(', ')}.`;
-}
-
-function formatCampaignDate(value: string): string {
-  return value.includes('T') ? value.slice(0, 10) : value;
 }
 
 function formatRefitConstraintLabel(value: string): string {
