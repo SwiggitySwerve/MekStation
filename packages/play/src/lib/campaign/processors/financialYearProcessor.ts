@@ -1,6 +1,7 @@
 /**
  * Reports a financial year on the day after it ended (MekHQ e7adc2c6f
- * Finances.java:357-366). A campaign from before the option reports none.
+ * Finances.java:357-366). A campaign from before the option reports none, and
+ * none reports a year that was over when the campaign began.
  */
 import {
   financialYearEndedBefore,
@@ -27,8 +28,10 @@ export const financialYearProcessor: IDayProcessor = {
   displayName: 'Financial Year',
 
   process(campaign, date) {
-    const { options, finances } = campaign;
-    const reports = (options.financialYear ?? 'calendar') !== 'calendar';
+    const { options, finances, campaignStartDate } = campaign;
+    const reports =
+      (options.financialYear ?? 'calendar') !== 'calendar' &&
+      !(campaignStartDate && date <= campaignStartDate);
     const year = reports && financialYearEndedBefore(options, date);
     if (!year) return { events: [], campaign };
     const { income, costs } = summarizeFinancePeriod(finances, year);
