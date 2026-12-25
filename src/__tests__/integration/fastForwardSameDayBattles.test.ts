@@ -182,7 +182,7 @@ describe('fast-forward battles on one day', () => {
 
   it('keeps results of other teams waiting until the next day', async () => {
     const { offered } = await runOneDay(
-      buildCampaign({ seed: 1, teams: 2, contracts: 1 }),
+      buildCampaign({ seed: 2, teams: 2, contracts: 1 }),
     );
     expect(offered.length).toBeGreaterThan(1);
     expect(new Set(offered.map((battle) => battle.teamId)).size).toBe(

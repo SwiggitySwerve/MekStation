@@ -107,7 +107,9 @@ test('three people fight until one side is left', async ({
       await pass(page).click();
     }
 
-    // One leaves; two sides still stand.
+    // One leaves; two sides still stand. The last pass closes an open menu,
+    // so it has to have reached this screen first.
+    await expect(battleAdvance(bea)).toBeEnabled({ timeout: 20_000 });
     await concede(bea);
     await expect(cal.getByTestId('unit-token-bea-atlas')).toHaveCount(0, {
       timeout: 20_000,

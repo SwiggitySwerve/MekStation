@@ -51,7 +51,7 @@ function forward(
 
 function codes(effects: readonly MovementTerrainEffect[]): readonly string[] {
   return effects.map((effect) =>
-    effect.kind === 'psr' ? (effect.psr.reasonCode ?? '') : `stuck`,
+    effect.kind === 'psr' ? (effect.psr.reasonCode ?? '') : effect.kind,
   );
 }
 
@@ -224,7 +224,7 @@ describe('planMovementTerrainEffects (shared movement terrain PSR producer)', ()
     ).toEqual([]);
   });
 
-  it('T-X4b ice-covered water is walked on: ice roll only, no water roll', () => {
+  it('T-X4b ice-covered water is walked on: it may break, with an ice roll and no water roll', () => {
     // The unit stands on the ice surface, so checkWaterMove's elevation < 0
     // condition (Entity.java:9622) fails.
     const iceWater = features(
@@ -238,7 +238,7 @@ describe('planMovementTerrainEffects (shared movement terrain PSR producer)', ()
           steps: [forward(0, A, B)],
         }),
       ),
-    ).toEqual([PSRTrigger.MovingOnIce]);
+    ).toEqual([PSRTrigger.MovingOnIce, 'ice']);
   });
 
   it('T-X5 skid: a running turn on pavement scales with hexes moved before it', () => {
