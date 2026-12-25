@@ -144,7 +144,7 @@ export function findPhysicalAttackTargetState(
 
 /**
  * Stand-in weight when the engine has no entry, matching the engine's own
- * attacker default (`buildEnginePhysicalContext`) and the commit store's.
+ * attacker default (`buildEnginePhysicalContext`).
  */
 const PHYSICAL_ATTACK_STAND_IN_TONNAGE = 65;
 
@@ -187,8 +187,7 @@ interface BuildPhysicalAttackOptionsArgs {
   physicalAttackPlan: IPhysicalAttackPlan;
   selectedTargetIsINarcPod: boolean;
   attackerTonnage: number;
-  /** From `resolvePhysicalAttackTonnages`; omitted only by direct callers. */
-  targetTonnage?: number;
+  targetTonnage: number;
   physicalGrid: PhysicalGrid | null;
   attackerWeapons?: ICommitPhysicalAttackArgs['attackerWeapons'];
   /** The engine's jump MP, which limits a DFA on a flying target. */

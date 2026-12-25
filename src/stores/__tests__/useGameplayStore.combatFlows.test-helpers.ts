@@ -1118,6 +1118,8 @@ describe('usePhysicalAttackPlanStore', () => {
       interactiveSession: fake,
       attackerId: 'phys-attacker',
       attackerPiloting: 4,
+      attackerTonnage: 65,
+      targetTonnage: 65,
     });
     expect(next).toBeNull();
   });
@@ -1216,6 +1218,8 @@ describe('usePhysicalAttackPlanStore', () => {
       interactiveSession: fake,
       attackerId: 'phys-attacker',
       attackerPiloting: 4,
+      attackerTonnage: 65,
+      targetTonnage: 65,
     });
     expect(usePhysicalAttackPlanStore.getState().physicalAttackPlan).toEqual({
       targetUnitId: null,
