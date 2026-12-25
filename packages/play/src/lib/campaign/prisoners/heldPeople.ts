@@ -12,7 +12,7 @@ import {
   prisonerWounds,
   type IPrisonerGuards,
 } from './capacity';
-import { captiveValue, isContractOver } from './captives';
+import { captiveValue, isContractOver, openCaptiveOffer } from './captives';
 import { guardedPrisoners, isBondsman } from './fate';
 
 /** Our people in enemy hands; undefined when there are none. */
@@ -20,7 +20,8 @@ export function capturedPeopleView(
   campaign: ICampaign,
   roster: readonly ICampaignRosterEntry[],
 ): ICapturedPeopleView | undefined {
-  const { capturedPeople, capturedRansomOffer: offer } = campaign;
+  const { capturedPeople } = campaign;
+  const offer = openCaptiveOffer(campaign);
   if (!capturedPeople?.length) return undefined;
   return {
     people: capturedPeople.map((captive) => {

@@ -26,6 +26,8 @@ import {
 } from '@/lib/campaign/battle/soloOperations';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
+import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
+import { createContract } from '@/types/campaign/Mission';
 
 import { decideSoloHeldPeople } from '../soloHeldPeople';
 
@@ -119,9 +121,21 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
   });
 
   it('pays the open offer for our people, once', () => {
+    const raid = createContract({
+      id: 'raid',
+      name: 'Raid',
+      employerId: 'Davion',
+      targetId: 'Liao',
+      status: MissionStatus.ACTIVE,
+    });
     const { access, pilotId } = enroll(mode);
     saveProgress(access, (saved) => ({
       ...saved,
+      missions: [...saved.missions, [raid.id, raid]],
+      capturedPeople: saved.capturedPeople!.map((one) => ({
+        ...one,
+        contractId: raid.id,
+      })),
       capturedRansomOffer: {
         pilotIds: [pilotId],
         amount: 70_000,

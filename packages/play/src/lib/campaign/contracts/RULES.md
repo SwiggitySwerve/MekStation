@@ -64,7 +64,9 @@ Solo operations close after one battle and keep the old rules.
   none. A bonus or cut is a share of one month's base pay, in its own ledger
   entry; the settlement does not count it.
 - **Prisoners** (`../prisoners/`) come from won contract battles. A contract that
-  ends brings a ransom offer for the ones it took.
+  ends brings a ransom offer for the ones it took. It also closes the enemy's
+  monthly offer for ours (`openCaptiveOffer`), as in MekHQ, where that offer is
+  answered at once: from then on there is only the plain price.
 - **Standing** (`../factionStanding/contractStanding.ts`) moves once for each
   contract, whichever way it ends.
 - **Terms** (`contractTerms.ts`) are kept in `contract.terms`: pay, repair

@@ -30,6 +30,7 @@ import { isRosterPilotRecovering } from '@/lib/campaign/personnel/statusRules';
 import { settleCrews } from '@/lib/campaign/personnel/vehicleCrew';
 import {
   isContractOver,
+  openCaptiveOffer,
   processCaptiveDay,
 } from '@/lib/campaign/prisoners/captives';
 import { createHealingProcessor } from '@/lib/campaign/processors/healingProcessor';
@@ -201,7 +202,7 @@ function previewPrisoners(
 ): string | undefined {
   const { prisoners, prisonerCustody, capturedPeople } = campaign;
   const first = monthStart(dates);
-  const offers = [campaign.prisonerRansomOffer, campaign.capturedRansomOffer];
+  const offers = [campaign.prisonerRansomOffer, openCaptiveOffer(campaign)];
   const lapses =
     first !== undefined &&
     offers.some((offer) => offer && offer.offeredOn < first);

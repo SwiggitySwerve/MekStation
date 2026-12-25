@@ -49,7 +49,7 @@ export function CapturedPeoplePanel({
             <p className="text-text-theme-secondary text-sm">
               The enemy asks {formatCBills(offer.amount)} for{' '}
               {offer.pilotIds.length} of {people.length}. The offer lapses at
-              the start of next month.
+              the start of next month, or when the contract ends.
             </p>
             {onPayRansom && (
               <>
