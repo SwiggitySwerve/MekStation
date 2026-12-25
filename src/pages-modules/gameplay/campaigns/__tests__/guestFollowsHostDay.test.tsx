@@ -131,3 +131,53 @@ it.each([
   });
   expect(loadCampaign).toHaveBeenCalledWith(ID);
 });
+
+it.each([
+  ['Forces', ForcesPage],
+  ['Missions', MissionsPage],
+])(
+  '%s keeps a day that arrives while the saved campaign is read',
+  async (_name, Page) => {
+    const saved = {
+      ...createCampaign('Guest Copy', 'mercenary'),
+      id: ID,
+      campaignStartDate: new Date('3025-07-01T00:00:00.000Z'),
+      currentDate: new Date('3025-07-01T00:00:00.000Z'),
+      coopSession: createGuestCoopSession(MATCH, 'ABC234'),
+    };
+    campaignStore().getState().switchCampaign(saved);
+    render(<Page />);
+    const send = (message: IServerMessage) =>
+      act(async () => listeners.forEach((listener) => listener(message)));
+    await send(hostDay(0, 0));
+
+    // Every read from here on is answered with the record of the first day.
+    const answers: (() => void)[] = [];
+    jest
+      .mocked(useCampaignPersistenceStore.getState().loadCampaign)
+      .mockImplementation(
+        () =>
+          new Promise((resolve) =>
+            answers.push(() => {
+              campaignStore()
+                .getState()
+                .switchCampaign({ ...saved, factionId: 'Draconis Combine' });
+              resolve(true);
+            }),
+          ),
+      );
+    await send({
+      kind: 'CampaignForcesChanged',
+      matchId: MATCH,
+      ts: '3025-07-01T00:00:00.000Z',
+    });
+    const asked = answers.splice(0);
+    expect(asked.length).toBeGreaterThan(0);
+    await send(hostDay(1, 1));
+    await act(async () => asked.forEach((answer) => answer()));
+
+    const { campaign } = campaignStore().getState();
+    expect(campaign?.factionId).toBe('Draconis Combine');
+    expect(campaign?.currentDate.toISOString().slice(0, 10)).toBe('3025-07-02');
+  },
+);
