@@ -57,6 +57,7 @@ export function rollSessionStuckRecovery(
       piloting: gameUnit.piloting,
       componentDamage: unit.componentDamage ?? createDefaultComponentDamage(),
       d6Roller,
+      optionalRules: next.config.optionalRules,
     });
     next = appendEvent(
       next,

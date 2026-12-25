@@ -174,11 +174,14 @@ function resolveRunnerStandUpAttempt(
     unit.componentDamage ?? DEFAULT_COMPONENT_DAMAGE,
     unit.pilotWounds,
     d6Roller,
-    buildPsrUnitModifierInputs({
-      ...unit,
-      criticalSlotManifest:
-        options.manifestsByUnit?.get(unitId) ?? unit.criticalSlotManifest,
-    }),
+    {
+      ...buildPsrUnitModifierInputs({
+        ...unit,
+        criticalSlotManifest:
+          options.manifestsByUnit?.get(unitId) ?? unit.criticalSlotManifest,
+      }),
+      optionalRules: options.optionalRules,
+    },
   );
   const modifiers = result.modifiers.reduce(
     (total, modifier) => total + modifier.value,
