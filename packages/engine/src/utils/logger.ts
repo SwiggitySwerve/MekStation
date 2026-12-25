@@ -34,7 +34,6 @@ export interface IDiagnosticLogEntry extends IDiagnosticLogInput {
 
 let testMode: boolean = false;
 let diagnosticCaptureEnabled: boolean = false;
-let diagnosticContext: IDiagnosticLogContext = {};
 let capturedDiagnostics: IDiagnosticLogEntry[] = [];
 
 function getEnvironment(): 'development' | 'production' | 'test' {
@@ -87,13 +86,9 @@ function boundDiagnosticValue(value: unknown, depth = 0): unknown {
 
 function buildDiagnosticEntry(input: IDiagnosticLogInput): IDiagnosticLogEntry {
   return {
-    ...diagnosticContext,
     ...input,
     timestamp: new Date().toISOString(),
-    entityIds: {
-      ...diagnosticContext.entityIds,
-      ...input.entityIds,
-    },
+    entityIds: { ...input.entityIds },
     metadata: boundDiagnosticValue(input.metadata ?? {}) as Record<
       string,
       unknown
@@ -159,37 +154,4 @@ export function clearCapturedDiagnostics(): void {
 
 export function getCapturedDiagnostics(): IDiagnosticLogEntry[] {
   return [...capturedDiagnostics];
-}
-
-export function setDiagnosticContext(
-  context: IDiagnosticLogContext,
-): () => void {
-  const previous = diagnosticContext;
-  diagnosticContext = {
-    ...diagnosticContext,
-    ...context,
-    entityIds: {
-      ...diagnosticContext.entityIds,
-      ...context.entityIds,
-    },
-  };
-  return () => {
-    diagnosticContext = previous;
-  };
-}
-
-export function clearDiagnosticContext(): void {
-  diagnosticContext = {};
-}
-
-export function withDiagnosticContext<T>(
-  context: IDiagnosticLogContext,
-  callback: () => T,
-): T {
-  const restore = setDiagnosticContext(context);
-  try {
-    return callback();
-  } finally {
-    restore();
-  }
 }

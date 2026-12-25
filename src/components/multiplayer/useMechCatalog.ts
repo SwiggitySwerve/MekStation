@@ -7,13 +7,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { IUnitIndexEntry } from '@/services/core/types';
 
-import { quickGameTonnage } from '@/lib/battle-session/quickGameBV';
+import { quickGameTonnage } from '@/lib/battle-session/quickGameTonnage';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
-import {
-  listQuickGameSavedDesigns,
-  loadQuickGameSavedDesign,
-} from '@/services/units/quickGameSavedDesigns';
 import { mapCustomUnitIndexEntry } from '@/services/units/unitIndexMapper';
 import { isCustomCombatReference } from '@/types/contracts/CustomCombatSnapshot';
 import {
@@ -36,6 +32,9 @@ export interface IMatchUnits extends IMechCatalog {
   /** The name of a seat's unit; never its reference. */
   readonly unitName: (unitRef: string) => string;
 }
+
+/** Reading a design needs the equipment catalog, so it is fetched on first use. */
+const savedDesigns = () => import('@/services/units/quickGameSavedDesigns');
 
 const familyOf = (unitRef: string): UnitFamily =>
   parseUnitReference(unitRef).family ?? 'battlemechs';
@@ -94,7 +93,7 @@ async function readValues(
  */
 async function readOwnDesigns(): Promise<readonly IUnitIndexEntry[]> {
   const [accepted, saved] = await Promise.all([
-    listQuickGameSavedDesigns(),
+    savedDesigns().then((service) => service.listQuickGameSavedDesigns()),
     customUnitApiService.list(),
   ]);
   const rows = new Map(saved.map((row) => [row.id, row]));
@@ -175,7 +174,7 @@ export function useMechCatalog(
     for (const unitRef of designKey.split(',').filter(Boolean)) {
       readOnce(
         `design:${unitRef}`,
-        () => loadQuickGameSavedDesign(unitRef),
+        async () => (await savedDesigns()).loadQuickGameSavedDesign(unitRef),
         ({ name, tonnage, bv }) =>
           setDesigns((now) => ({
             ...now,

@@ -586,13 +586,3 @@ export const MORALE_LEVELS: readonly MoraleLevel[] = [
   'INSPIRED',
   'OVERWHELMING',
 ] as const;
-
-/**
- * Per `add-combat-morale-and-withdrawal` (D1): in-battle per-side
- * morale. Carried on the derived game state — `battleMorale` records a
- * `MoraleLevel` for every `GameSide`, every side starting at `STEADY`.
- * Reconstructed deterministically by replaying `MoraleShifted` events.
- */
-export interface ISessionMoraleState {
-  readonly battleMorale: Record<GameSide, MoraleLevel>;
-}

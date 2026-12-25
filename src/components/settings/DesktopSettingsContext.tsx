@@ -19,7 +19,7 @@ import React, {
   ReactNode,
 } from 'react';
 
-// Loaded only inside the desktop app.
+// Both are loaded only inside the desktop app.
 const DesktopBridge = dynamic(
   () =>
     import('@/components/desktop/DesktopBridge').then(
@@ -27,8 +27,14 @@ const DesktopBridge = dynamic(
     ),
   { ssr: false },
 );
+const DesktopSettingsDialog = dynamic(
+  () =>
+    import('./DesktopSettingsDialog').then(
+      (module) => module.DesktopSettingsDialog,
+    ),
+  { ssr: false },
+);
 
-import { DesktopSettingsDialog } from './DesktopSettingsDialog';
 import { useElectron, isElectron } from './useElectron';
 
 // Context types
@@ -94,9 +100,15 @@ export function DesktopSettingsProvider({
   return (
     <DesktopSettingsContext.Provider value={contextValue}>
       {children}
-      {api && bridgeReady && <DesktopBridge api={api} />}
-      {/* Render the settings dialog */}
-      <DesktopSettingsDialog isOpen={isSettingsOpen} onClose={closeSettings} />
+      {api && bridgeReady && (
+        <>
+          <DesktopBridge api={api} />
+          <DesktopSettingsDialog
+            isOpen={isSettingsOpen}
+            onClose={closeSettings}
+          />
+        </>
+      )}
     </DesktopSettingsContext.Provider>
   );
 }

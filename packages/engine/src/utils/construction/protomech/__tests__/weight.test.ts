@@ -3,7 +3,7 @@ import { ProtoMechLocation as L } from '@/types/construction/UnitLocation';
 import { getCatalogHeatNeutralWeaponHeat } from '../../vehicle/supportPayload';
 import {
   computeProtoWeight,
-  getProtoMinimumWeight,
+  computeProtoWeightBreakdown,
   getProtoMountWeight,
 } from '../weight';
 
@@ -32,17 +32,21 @@ describe('native ProtoMech weight accounting', () => {
   });
 
   it('includes structure, controls and odd-count Standard armor', () => {
-    expect(getProtoMinimumWeight(base)).toBe(1.15);
-    expect(getProtoMinimumWeight({ ...base, weightPerUnit: 10 })).toBe(1.9);
+    expect(computeProtoWeightBreakdown(base).minimum).toBe(1.15);
+    expect(
+      computeProtoWeightBreakdown({ ...base, weightPerUnit: 10 }).minimum,
+    ).toBe(1.9);
   });
 
   it.each([99])('retains the existing armor guard for %s', (armorType) => {
-    expect(getProtoMinimumWeight({ ...base, armorType })).toBeUndefined();
+    expect(
+      computeProtoWeightBreakdown({ ...base, armorType }).minimum,
+    ).toBeUndefined();
   });
 
   it('does not invent an engine mass outside the supported table', () => {
     expect(
-      getProtoMinimumWeight({ ...base, engineRating: 501 }),
+      computeProtoWeightBreakdown({ ...base, engineRating: 501 }).minimum,
     ).toBeUndefined();
   });
 
@@ -52,9 +56,12 @@ describe('native ProtoMech weight accounting', () => {
       { equipmentId: 'Clan Ammo SRM-2 (10)', location: L.TORSO },
       { equipmentId: 'CLERMediumLaser', location: L.MAIN_GUN },
     ];
-    expect(getProtoMinimumWeight({ ...base, equipment })).toBe(3.35);
+    expect(computeProtoWeightBreakdown({ ...base, equipment }).minimum).toBe(
+      3.35,
+    );
     expect(
-      getProtoMinimumWeight({ ...base, equipment, hasMainGun: true }),
+      computeProtoWeightBreakdown({ ...base, equipment, hasMainGun: true })
+        .minimum,
     ).toBe(5.6);
   });
 
@@ -63,7 +70,9 @@ describe('native ProtoMech weight accounting', () => {
       { equipmentId: 'not-in-catalog', location: L.TORSO },
       { equipmentId: 'ProtoMagneticClamp', location: L.TORSO },
     ];
-    expect(getProtoMinimumWeight({ ...base, equipment })).toBe(1.4);
+    expect(computeProtoWeightBreakdown({ ...base, equipment }).minimum).toBe(
+      1.4,
+    );
   });
 
   it.each([
@@ -84,7 +93,7 @@ describe('native ProtoMech weight accounting', () => {
         ...base,
         equipment: [{ equipmentId, location: L.TORSO }],
       };
-      expect(getProtoMinimumWeight(unit)).toBe(minimum);
+      expect(computeProtoWeightBreakdown(unit).minimum).toBe(minimum);
       expect(computeProtoWeight(unit)).toEqual({ total, missingEquipment: [] });
     },
   );
@@ -93,7 +102,7 @@ describe('native ProtoMech weight accounting', () => {
     'preserves unavailable complete mass for %s',
     (equipmentId) => {
       const unit = { ...base, equipment: [{ equipmentId, location: L.TORSO }] };
-      expect(getProtoMinimumWeight(unit)).toBe(1.15);
+      expect(computeProtoWeightBreakdown(unit).minimum).toBe(1.15);
       expect(computeProtoWeight(unit)).toEqual({
         total: null,
         missingEquipment: [equipmentId],

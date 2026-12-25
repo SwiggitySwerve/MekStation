@@ -4,7 +4,6 @@ import type {
   IGmInterventionRedactionEnvelope,
   IGmPrivateMetadata,
   IGmPublicEffect,
-  IGmVisibleInterventionRecord,
   IInterventionLedgerCommand,
   IInterventionLedgerPreview,
   IInterventionLedgerRecord,
@@ -152,18 +151,6 @@ export function projectInterventionRecordForPlayer<
     publicEffect: record.publicEffect,
     createdAt: record.createdAt,
     approvedAt: record.approvedAt,
-  };
-}
-
-export function projectInterventionRecordForGm<
-  TPrivate extends IGmPrivateMetadata,
-  TPublic extends IGmPublicEffect,
->(
-  record: IInterventionLedgerRecord<TPrivate, TPublic>,
-): IGmVisibleInterventionRecord<TPrivate, TPublic> {
-  return {
-    ...projectInterventionRecordForPlayer(record),
-    privateMetadata: record.privateMetadata,
   };
 }
 

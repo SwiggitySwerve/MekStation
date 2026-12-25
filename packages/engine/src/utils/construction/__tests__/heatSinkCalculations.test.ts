@@ -31,7 +31,6 @@ import {
   calculateHeatSinkWeight,
   getHeatSinkSummary,
   heatSinkMinimumError,
-  validateHeatSinks,
 } from '../heatSinkCalculations';
 
 describe('getWeightFreeEngineHeatSinks [HS-FREE][FUSION]', () => {
@@ -159,40 +158,6 @@ describe('calculateExternalHeatSinkSlots (slot count for external sinks)', () =>
   });
 });
 
-describe('validateHeatSinks', () => {
-  it('flags fewer than 10 heat sinks', () => {
-    const r = validateHeatSinks(
-      5,
-      HeatSinkType.SINGLE,
-      200,
-      EngineType.STANDARD,
-    );
-    expect(r.isValid).toBe(false);
-    expect(r.errors.some((e) => /Minimum 10/.test(e))).toBe(true);
-  });
-
-  it('passes for 10+ heat sinks', () => {
-    const r = validateHeatSinks(
-      10,
-      HeatSinkType.SINGLE,
-      250,
-      EngineType.STANDARD,
-    );
-    expect(r.isValid).toBe(true);
-  });
-
-  it('warns about excessive externals (>20)', () => {
-    // 250 fusion = 10 integral; 35 total = 25 external → warning
-    const r = validateHeatSinks(
-      35,
-      HeatSinkType.SINGLE,
-      250,
-      EngineType.STANDARD,
-    );
-    expect(r.warnings.length).toBeGreaterThan(0);
-  });
-});
-
 describe('getHeatSinkSummary', () => {
   it('returns the full configuration breakdown', () => {
     // 250 fusion → 10 integral; 14 total → 4 external; first-10 free → 4 t weight
@@ -232,12 +197,9 @@ describe('getHeatSinkSummary', () => {
 });
 
 describe('unknown heat sink type', () => {
-  it('counts one point and one slot per sink, and is refused', () => {
+  it('counts one point and one slot per sink', () => {
     const unknown = 'INVALID' as unknown as HeatSinkType;
     expect(calculateHeatDissipation(unknown, 10)).toBe(10);
     expect(calculateExternalHeatSinkSlots(5, unknown)).toBe(5);
-    const result = validateHeatSinks(15, unknown, 250, EngineType.STANDARD);
-    expect(result.isValid).toBe(false);
-    expect(result.errors[0]).toContain('Unknown heat sink type');
   });
 });
