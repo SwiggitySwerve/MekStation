@@ -29,7 +29,6 @@ describe('BA defensive fixtures (complete totals pending part 2)', () => {
         { id: 'small-laser', bvOverride: 9 },
       ],
       ammo: [{ id: 'srm-2-ammo', bvOverride: 3 }],
-      hasMagneticClamp: true,
       gunnery: 4,
       piloting: 5,
     });
@@ -55,7 +54,6 @@ describe('BA defensive fixtures (complete totals pending part 2)', () => {
         { id: 'machine-gun', bvOverride: 5 },
       ],
       ammo: [{ id: 'mg-ammo', bvOverride: 1 }],
-      hasMagneticClamp: false,
       gunnery: 4,
       piloting: 5,
     });
@@ -77,7 +75,6 @@ describe('BA defensive fixtures (complete totals pending part 2)', () => {
       },
       weapons: [{ id: 'er-small-laser', bvOverride: 17 }],
       ammo: [],
-      hasMagneticClamp: false,
       gunnery: 4,
       piloting: 5,
     });
@@ -99,7 +96,6 @@ describe('BA defensive fixtures (complete totals pending part 2)', () => {
       },
       weapons: [{ id: 'srm-2', bvOverride: 21 }],
       ammo: [{ id: 'srm-2-ammo', bvOverride: 3 }],
-      hasMagneticClamp: true,
       gunnery: 4,
       piloting: 5,
     });
@@ -124,7 +120,6 @@ describe('BA defensive fixtures (complete totals pending part 2)', () => {
         { id: 'heavy-support-laser', bvOverride: 15 },
       ],
       ammo: [{ id: 'srm-4-ammo', bvOverride: 5 }],
-      hasMagneticClamp: true,
       gunnery: 4,
       piloting: 5,
     });

@@ -7,6 +7,7 @@ import {
   VictoryConditionType,
   type IEncounter,
 } from '@/types/encounter';
+import { logger } from '@/utils/logger';
 
 import type { EncounterEdit } from '../useEncounterEdits';
 
@@ -176,4 +177,27 @@ it.each([
   fireEvent.change(field, { target: { value: '750' } });
   fireEvent.blur(field);
   expect(field).toHaveValue(label === 'Max Turns' ? 99 : 100);
+});
+
+it('still sends what is typed after a save that throws', async () => {
+  jest.spyOn(logger, 'error').mockImplementation(() => undefined);
+  const onSave = jest.fn().mockRejectedValueOnce(new Error('broken'));
+  render(<EncounterRulesSection encounter={encounter} onSave={onSave} />);
+  fireEvent.click(screen.getByText('Edit Victory Conditions and Rules'));
+  const limit = screen.getByLabelText('Max Turns');
+
+  await act(async () => {
+    fireEvent.change(limit, { target: { value: '1' } });
+    fireEvent.change(limit, { target: { value: '15' } });
+  });
+  await act(async () => {
+    fireEvent.change(limit, { target: { value: '20' } });
+  });
+
+  expect(onSave.mock.calls).toEqual([
+    [destroyAllWithin(1)],
+    [destroyAllWithin(15)],
+    [destroyAllWithin(20)],
+  ]);
+  jest.restoreAllMocks();
 });

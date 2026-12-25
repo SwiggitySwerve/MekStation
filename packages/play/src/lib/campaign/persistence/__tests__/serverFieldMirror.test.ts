@@ -1,31 +1,9 @@
 /**
- * W3.1 follow-on (T3, 2026-06-09 audit remediation) — server-side campaign
- * serialization field mirror.
- *
- * W3.1 fixed the STORE persistence path (`useCampaignStore.persistence.ts`)
- * to round-trip 13 previously-dropped campaign fields. The SERVER path
- * (`serializeCampaign` -> `SerializedCampaignBody`, consumed by the
- * autosave / `useCampaignPersistenceStore` flow via
- * `buildSerializedCampaign`) still dropped: `combatTeams`, `refitOrders`,
- * `unitConfigurations`, `unitPrestige`, `moraleState`, `moraleTransitions`,
- * `currentSystemId`, `coopSession`, the command-extension fields
- * (`personnelMarket`, `contractMarket`, `activeContract`, `unitMarket`), and
- * `finances.loans` (the amortization ledger — Money + Date instances that
- * need the same flattening the store path applies via
- * `SerializedAmortizedLoan`).
- *
- * These tests prove:
- *  1. every dropped field survives a serialize -> JSON -> deserialize
- *     round trip (RED pre-fix),
- *  2. `finances.loans` rehydrates with live `Money` / `Date` instances
- *     (RED pre-fix),
- *  3. a pre-fix-shaped payload (none of the new fields) still loads with
- *     sane defaults (GREEN pre- and post-fix — the fields are optional,
- *     so no schema bump / migration rung is needed),
- *  4. a compile-time drift guard: every key of `ICampaignWithCommand`
- *     must be carried by `SerializedCampaignBody` — the same convention
- *     the store test (campaignPersistenceRoundTrip.test.ts) uses over
- *     `SerializedCampaignState`.
+ * The server body (`serializeCampaign` -> `SerializedCampaignBody`) carries
+ * every campaign field. Loan amounts and dates come back as live `Money` and
+ * `Date` instances. The fields are optional: a payload saved before they
+ * existed loads with defaults and needs no schema bump. The type check below
+ * fails when a campaign key is missing from the body.
  */
 
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';

@@ -83,8 +83,11 @@ export interface EffectiveInfantryFacts {
   readonly damageDivisorOverridden: boolean;
 }
 
-function buildEquipmentSource(
-  state: Pick<InfantryState, 'mountedInstallations' | 'librarySource'>,
+/** The edited mounts when there are any, else the library source's equipment. */
+export function buildEquipmentSource(
+  state: Pick<InfantryEquipmentSourceInput, 'mountedInstallations'> & {
+    readonly librarySource?: Pick<InfantryEquipmentSourceInput, 'equipment'>;
+  },
 ): InfantryEquipmentSourceInput | undefined {
   if (state.mountedInstallations !== undefined) {
     return { mountedInstallations: state.mountedInstallations };

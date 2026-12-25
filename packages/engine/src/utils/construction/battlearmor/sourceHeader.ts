@@ -84,7 +84,6 @@ export interface ParsedBAHeader {
   readonly modularTurret: boolean;
   readonly turretGap?: string;
   readonly miscTurretWeight?: number;
-  readonly miscTurretGap?: string;
 }
 
 export type BAHeaderParseResult =
@@ -360,7 +359,6 @@ export function parseBattleArmorBlkHeader(
           turret.modularTurret,
         )
       : undefined;
-  const miscTurretGap = turret.gap;
 
   return {
     ok: true,
@@ -389,7 +387,6 @@ export function parseBattleArmorBlkHeader(
       modularTurret: turret.modularTurret,
       turretGap: turret.gap,
       miscTurretWeight,
-      miscTurretGap,
     },
   };
 }

@@ -32,10 +32,6 @@ import {
   type IDayProcessorResult,
 } from '../dayPipeline';
 
-// =============================================================================
-// Campaign Extension
-// =============================================================================
-
 /**
  * Campaign field written by the inventory projection processor. Optional
  * so existing `ICampaign` consumers are unaffected.
@@ -50,10 +46,6 @@ export interface IInventoryCampaignExtensions {
 
 /** Campaign narrowed to the projection processor's write surface. */
 export type ICampaignWithInventory = ICampaign & IInventoryCampaignExtensions;
-
-// =============================================================================
-// Pure Apply Helper
-// =============================================================================
 
 /**
  * Attach a freshly-projected `ICampaignInventory` to a campaign.
@@ -81,10 +73,6 @@ export function attachCampaignInventory(
     campaignInventory: inventory,
   };
 }
-
-// =============================================================================
-// Day Processor
-// =============================================================================
 
 /**
  * Inventory projection day processor.

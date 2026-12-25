@@ -9,7 +9,7 @@ import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { RulesLevel, Era, getEraForYear, TechBase } from '@/types/enums';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { getMaxTotalArmor } from '@/utils/construction/armorCalculations';
-import { resolveEditorInstallation } from '@/utils/construction/editorMechWeight';
+import { resolveEditorInstallationBreakdown } from '@/utils/construction/editorMechWeight';
 import { getEquipmentSlotIssues } from '@/utils/construction/slotOperations/placement';
 import { isExplicitValidationYear } from '@/utils/construction/validationYear';
 import { getEquipmentPayloadWeight } from '@/utils/equipment/equipmentWeightAccounting';
@@ -72,7 +72,7 @@ export function projectMechBuildConfig(
   state: MechConstructionSelections & Pick<UnitState, 'armorAllocation'>,
 ): MechBuildConfig {
   const selections = getMechConstructionSelections(state);
-  const { components } = resolveEditorInstallation(
+  const { components } = resolveEditorInstallationBreakdown(
     selections.tonnage,
     selections,
     selections.configuration,

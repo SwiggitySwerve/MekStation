@@ -1,9 +1,6 @@
 /**
- * Phase 2 F3 server-host fog visibility producer tests:
- * verifies `ServerMatchHostReplay.withVisibilityAssignments` threads the host
- * session's `grid` and `optionalRules` into fog visibility filtering without
- * weakening
- * B14 fog containment (`b14FogContainment.test.ts` remains untouched and green).
+ * Both visibility producers pass the session's `grid` and `optionalRules` to
+ * fog filtering.
  */
 
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';

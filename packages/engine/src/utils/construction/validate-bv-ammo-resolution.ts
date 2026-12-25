@@ -52,7 +52,6 @@ function buildAmmoLookup(): Map<string, { bv: number; weaponType: string }> {
 
 export function resolveAmmoByPattern(
   name: string,
-  _techBase: string,
 ): { bv: number; weaponType: string } | null {
   const lu = buildAmmoLookup();
 

@@ -63,10 +63,7 @@ class HostCampaignEventJournal implements IEventJournal<ICampaignJournalEnvelope
     private readonly readEvents: HostCampaignEventReader,
   ) {}
 
-  /**
-   * Always refuses. Dual-writing the source journal is task 1.2/5.7,
-   * not the guest-path adapter.
-   */
+  /** Always refuses: this adapter only reads the host log. */
   public async append(
     _input: IAppendEventBatch<ICampaignJournalEnvelope>,
   ): Promise<never> {

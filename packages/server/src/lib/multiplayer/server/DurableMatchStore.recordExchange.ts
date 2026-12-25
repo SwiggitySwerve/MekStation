@@ -24,7 +24,7 @@ import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 
 import type { MatchRecordBook } from './DurableMatchStore.record';
 
-import { hidesInformation } from './fogMatchAdmission';
+import { hidesInformation, recordIsClosed } from './fogMatchAdmission';
 import { findBrokenEntry, matchRecordHeaderDigest } from './matchRecord';
 import {
   asRows,
@@ -50,8 +50,8 @@ export interface IAdoptedMatchRecord {
   /** Where the record was taken from. */
   readonly keptFrom: string;
   /**
-   * The device that leads the match says the battle is over, so an order in
-   * `entries` is open although the entry that ends the battle is still to come.
+   * The device that leads the match says the battle is over, so nothing in
+   * `entries` is hidden although the entry that ends it is still to come.
    */
   readonly finished?: boolean;
 }
@@ -125,7 +125,7 @@ export class MatchRecordExchange {
       head.newest?.sequence !== proven.sequence ||
       head.newest.digest !== proven.digest ||
       matchRecordHeaderDigest(head.header) !== proven.headerDigest ||
-      hidesInformation(this.meta(matchId).config)
+      recordIsClosed(this.meta(matchId))
     )
       return null;
     return {
@@ -147,18 +147,19 @@ export class MatchRecordExchange {
     const own = this.ownRecord(matchId);
     if ('reason' in own) return own;
     const { entries, proven } = own;
+    proven.ended ??= hasCommittedGameEnded(entries.map(({ event }) => event));
+    if (hidesInformation(this.meta(matchId).config) && !proven.ended)
+      return fogRefused();
     if (proven.open === undefined) {
       const open = openEntries(entries);
       const last = open.at(-1);
       const hidden = hiddenInformation(
         open,
         last && this.book.stateAt(matchId, last.sequence, last.digest),
+        this.finished(matchId, proven),
       );
       if (hidden) return hidden;
       proven.open = open.length;
-      proven.ended =
-        open.length === entries.length &&
-        hasCommittedGameEnded(open.map(({ event }) => event));
     }
     return { ...own, entries: entries.slice(0, proven.open) };
   }
@@ -329,7 +330,7 @@ export class MatchRecordExchange {
   }
 
   /**
-   * This device's whole record, checked, unless the match hides anything. The
+   * This device's whole record, checked, unless it is still closed. The
    * chain is worked out over every event each time, so an earlier one that was
    * changed or removed is noticed; only signatures not yet checked by this
    * process are checked.
@@ -342,7 +343,7 @@ export class MatchRecordExchange {
         null,
         'This device holds no signed record of the match.',
       );
-    if (hidesInformation(this.meta(matchId).config)) return fogRefused();
+    if (recordIsClosed(this.meta(matchId))) return fogRefused();
     const { header, entries, lastSequence } = record;
     const headerDigest = matchRecordHeaderDigest(header);
     const known = provenRecords(this.db);

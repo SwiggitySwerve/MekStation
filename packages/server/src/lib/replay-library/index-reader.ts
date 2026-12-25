@@ -4,14 +4,7 @@
  * with future `ReplaySource` variants — entries whose `replaySource` is not a
  * recognized enum value are skipped (with a debug log) so a newer build
  * writing a future variant cannot crash this reader.
- *
- * Per add-replay-library spec (Central Replay Index Reader requirement):
- *   - Skip + debug-log unknown variants
- *   - When the index file is missing, invoke the backfill scan and return
- *     its result. PR 2 ships the reader with a stub fallback (returns an
- *     empty array); PR 3 plugs the real `scanReplayDirectory` in.
- *
- * PR 2 is Node-only; PR 5 will introduce env-aware abstraction for browser builds.
+ * A missing index file runs the backfill scan instead.
  */
 
 import { promises as fs } from 'node:fs';
@@ -59,7 +52,7 @@ export interface IReadReplayIndexOptions {
   readonly cwd?: string;
   /** Library listing opts in; persistence dedup reads must remain read-only. */
   readonly repairStored?: boolean;
-  /** Override the missing-file fallback (defaults to the empty-array stub). */
+  /** Override the missing-file fallback (defaults to the real backfill scan). */
   readonly backfillScan?: BackfillScan;
 }
 

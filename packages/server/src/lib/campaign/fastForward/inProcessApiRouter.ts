@@ -18,26 +18,6 @@
  * breaks the fast-forward suite loudly in jest instead of rotting
  * silently as an absorbed 404 (risk R1).
  *
- * Task 1.1 route inventory — every entry below corresponds to one of
- * `materializeCampaignMissionEncounter`'s five call shapes
- * (`materializeCampaignMissionEncounter.ts:94-285`) plus the fast-forward
- * combat runner's force read-back (design D2, group 3) and its encounter
- * session link + completion (S1b):
- *
- * | Method | Path                                | Handler module                                  |
- * |--------|-------------------------------------|--------------------------------------------------|
- * | POST   | /api/forces                         | src/pages/api/forces/index.ts                    |
- * | GET    | /api/forces/:id                     | src/pages/api/forces/[id].ts                     |
- * | PUT    | /api/forces/assignments/:id         | src/pages/api/forces/assignments/[id].ts         |
- * | POST   | /api/encounters                     | src/pages/api/encounters/index.ts                |
- * | GET    | /api/encounters/:id                 | src/pages/api/encounters/[id]/index.ts           |
- * | GET    | /api/encounters/:id/validate        | src/pages/api/encounters/[id]/validate.ts        |
- * | PATCH  | /api/encounters/:id                 | src/pages/api/encounters/[id]/index.ts           |
- * | PUT    | /api/encounters/:id/player-force    | src/pages/api/encounters/[id]/player-force.ts    |
- * | PUT    | /api/encounters/:id/opponent-force  | src/pages/api/encounters/[id]/opponent-force.ts  |
- * | POST   | /api/encounters/:id/session         | src/pages/api/encounters/[id]/session.ts         |
- * | PATCH  | /api/encounters/:id/session         | src/pages/api/encounters/[id]/session.ts         |
- *
  * Every request carries a loopback `Host`: these handlers run in this
  * process, so the session route's same-host guard sees the truth.
  *
@@ -59,10 +39,6 @@ import assignmentHandler from '@/pages/api/forces/assignments/[id]';
 import forcesHandler from '@/pages/api/forces/index';
 import { installNodeCanonicalUnitStatsResolver } from '@/services/forces/ForceRepository.helpers.server';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
-
-// =============================================================================
-// Route table
-// =============================================================================
 
 /** The shape every Pages Router API handler exports as its default. */
 type ApiRouteHandler = (
@@ -188,10 +164,6 @@ function matchRoute(
   return undefined;
 }
 
-// =============================================================================
-// SQLite bootstrap
-// =============================================================================
-
 /**
  * Initialize the real SQLite service at `:memory:` plus the canonical
  * unit-stats resolver the force/encounter handlers need at request time.
@@ -205,10 +177,6 @@ export function initializeInProcessApiDatabase(): void {
   installNodeCanonicalUnitStatsResolver();
   getSQLiteService({ path: ':memory:' }).initialize();
 }
-
-// =============================================================================
-// Response shim
-// =============================================================================
 
 /**
  * Minimal `fetch` `Response` surface the materializer's `readApiJson`
@@ -236,10 +204,6 @@ function adaptMockResponse(res: MockResponseLike): MinimalFetchResponse {
     },
   };
 }
-
-// =============================================================================
-// Fetch shim
-// =============================================================================
 
 function resolvePathname(input: RequestInfo | URL): string {
   const raw =

@@ -39,7 +39,6 @@ export type ILargeAerospaceBVBreakdown =
         readonly unresolvedMounts: readonly [];
         readonly incompleteReasons: readonly [];
       });
-export type IDropShipBVBreakdown = ILargeAerospaceBVBreakdown;
 
 /** Shared complete composition; unresolved facts retain defensive-only scope. */
 export function calculateLargeAerospaceBV(
@@ -112,12 +111,4 @@ export function calculateLargeAerospaceBV(
       arcs: resolution.arcs,
     },
   );
-}
-
-/** Existing DropShip entry delegates to the shared composition owner. */
-export function calculateDropShipBV(
-  unit: IDropShipBVUnit,
-  options: Pick<IDropShipFinalOptions, 'gunnery' | 'piloting'> = {},
-): IDropShipBVBreakdown {
-  return calculateLargeAerospaceBV(unit, options);
 }

@@ -18,7 +18,6 @@ export function baseInput(
     },
     weapons: [],
     ammo: [],
-    hasMagneticClamp: false,
     gunnery: 4,
     piloting: 5,
     ...overrides,

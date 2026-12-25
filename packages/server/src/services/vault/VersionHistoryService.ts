@@ -2,7 +2,7 @@
  * Version History Service
  *
  * Business logic for version history management including
- * tracking, diffing, and rollback functionality.
+ * tracking and diffing.
  */
 
 import { createHash } from 'node:crypto';
@@ -35,24 +35,6 @@ export interface ISaveVersionOptions {
   skipIfUnchanged?: boolean;
 }
 
-/**
- * Result of a rollback operation
- */
-export interface IRollbackResult {
-  success: boolean;
-  restoredVersion?: IVersionSnapshot;
-  error?: string;
-}
-
-/**
- * Callback to apply restored content
- */
-export type ApplyContentFn = (
-  itemId: string,
-  contentType: ShareableContentType,
-  content: string,
-) => Promise<boolean>;
-
 // =============================================================================
 // Service
 // =============================================================================
@@ -62,18 +44,10 @@ export type ApplyContentFn = (
  */
 export class VersionHistoryService {
   private repository: VersionHistoryRepository;
-  private applyContentFn?: ApplyContentFn;
 
   constructor(repository?: VersionHistoryRepository) {
     this.repository = repository ?? getVersionHistoryRepository();
   }
-
-  /**
-   * Set the function to apply restored content during rollback
-   */
-  readonly setApplyContentFn = (fn: ApplyContentFn): void => {
-    this.applyContentFn = fn;
-  };
 
   // ===========================================================================
   // Version Tracking
@@ -276,102 +250,6 @@ export class VersionHistoryService {
       modifications,
     };
   }
-
-  // ===========================================================================
-  // Rollback
-  // ===========================================================================
-
-  /**
-   * Writes a saved version's content back through the apply function and
-   * records that as a new version. With no apply function set it refuses
-   * and records nothing.
-   */
-  readonly rollbackToVersion = async (
-    itemId: string,
-    contentType: ShareableContentType,
-    version: number,
-    createdBy: string,
-  ): Promise<IRollbackResult> => {
-    // Get the target version
-    const targetVersion = await this.repository.getVersion(
-      itemId,
-      contentType,
-      version,
-    );
-
-    if (!targetVersion) {
-      return {
-        success: false,
-        error: `Version ${version} not found`,
-      };
-    }
-
-    if (!this.applyContentFn) {
-      return {
-        success: false,
-        error:
-          'Restoring a saved version is not supported; nothing was changed',
-      };
-    }
-
-    const applied = await this.applyContentFn(
-      itemId,
-      contentType,
-      targetVersion.content,
-    );
-
-    if (!applied) {
-      return {
-        success: false,
-        error: 'Failed to apply restored content',
-      };
-    }
-
-    // Save as a new version (rollback creates new version)
-    const newVersion = await this.saveVersion(
-      contentType,
-      itemId,
-      targetVersion.content,
-      createdBy,
-      { message: `Rollback to version ${version}` },
-    );
-
-    if (!newVersion) {
-      return {
-        success: false,
-        error: 'Failed to save rollback version',
-      };
-    }
-
-    return {
-      success: true,
-      restoredVersion: newVersion,
-    };
-  };
-
-  /**
-   * Rollback to a version by ID
-   */
-  readonly rollbackToVersionById = async (
-    versionId: string,
-    createdBy: string,
-  ): Promise<IRollbackResult> => {
-    const targetVersion = await this.repository.getVersionById(versionId);
-
-    if (!targetVersion) {
-      return {
-        success: false,
-        error: 'Version not found',
-      };
-    }
-
-    return this.rollbackToVersion(
-      targetVersion.itemId,
-      targetVersion.contentType,
-      targetVersion.version,
-      createdBy,
-    );
-  };
 
   // ===========================================================================
   // Helpers

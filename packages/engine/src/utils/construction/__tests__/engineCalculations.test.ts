@@ -20,7 +20,6 @@ import {
   calculateWalkMP,
   getBaseEngineWeight,
   getEngineCTSlots,
-  isFusionEngine,
   validateEngineForTonnage,
   validateEngineRating,
 } from '../engineCalculations';
@@ -184,19 +183,6 @@ describe('validateEngineForTonnage', () => {
 
   it('passes for legal engine/tonnage combinations', () => {
     expect(validateEngineForTonnage(200, 50).isValid).toBe(true);
-  });
-});
-
-describe('isFusionEngine', () => {
-  it('returns true for fusion family', () => {
-    expect(isFusionEngine(EngineType.STANDARD)).toBe(true);
-    expect(isFusionEngine(EngineType.XL_IS)).toBe(true);
-  });
-
-  it('returns false for ICE / fuel cell / fission', () => {
-    expect(isFusionEngine(EngineType.ICE)).toBe(false);
-    expect(isFusionEngine(EngineType.FUEL_CELL)).toBe(false);
-    expect(isFusionEngine(EngineType.FISSION)).toBe(false);
   });
 });
 
