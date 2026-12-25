@@ -43577,5 +43577,190 @@
         "Support Vehicle"
       ]
     }
+  },
+  {
+    "file": "ammunition/java-registry.json",
+    "index": 122,
+    "id": "is-ammo-sc-mortar-4-registry",
+    "sha256": "07109400658ea66f4638e9492b0d38a754c8654bf2d9c8530bcd86f4293eea36",
+    "item": {
+      "id": "is-ammo-sc-mortar-4-registry",
+      "name": "Shaped Charge Mortar 4 Ammo",
+      "category": "Artillery",
+      "techBase": "BOTH",
+      "rulesLevel": "STANDARD",
+      "weight": 1,
+      "criticalSlots": 1,
+      "battleValue": 3.6,
+      "introductionYear": 2521,
+      "reintroductionYear": 3043,
+      "variant": "Standard",
+      "shotsPerTon": 6,
+      "kgPerShot": 166.66666666666666,
+      "compatibleWeaponIds": ["mech-mortar-4", "clan-mech-mortar-4"],
+      "costPerTon": 28000,
+      "isExplosive": true,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo SC Mortar-4",
+        "Java ammoType:rackSize MEK_MORTAR:4",
+        "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/java-registry.json",
+    "index": 123,
+    "id": "clan-ammo-sc-mortar-1-registry",
+    "sha256": "0b4dd5ee57b9ff2d4766f3d82de94eb46d177caace43b768da05f14758a3381e",
+    "item": {
+      "id": "clan-ammo-sc-mortar-1-registry",
+      "name": "Shaped Charge Mortar 1 Ammo",
+      "category": "Artillery",
+      "techBase": "CLAN",
+      "rulesLevel": "STANDARD",
+      "weight": 1,
+      "criticalSlots": 1,
+      "battleValue": 1.2,
+      "introductionYear": 2830,
+      "variant": "Standard",
+      "shotsPerTon": 24,
+      "kgPerShot": 41.666666666666664,
+      "compatibleWeaponIds": [
+        "clan-mech-mortar-1",
+        "mech-mortar-1",
+        "is-mech-mortar-1-registry"
+      ],
+      "costPerTon": 28000,
+      "isExplosive": true,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SC Mortar-1",
+        "Java ammoType:rackSize MEK_MORTAR:1",
+        "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/java-registry.json",
+    "index": 124,
+    "id": "clan-ammo-sc-mortar-2-registry",
+    "sha256": "3d3e8e4b43d2b946a8c53a59240a0a1070e17fe6f0c534d22c8b3dc95cc25cba",
+    "item": {
+      "id": "clan-ammo-sc-mortar-2-registry",
+      "name": "Shaped Charge Mortar 2 Ammo",
+      "category": "Artillery",
+      "techBase": "CLAN",
+      "rulesLevel": "STANDARD",
+      "weight": 1,
+      "criticalSlots": 1,
+      "battleValue": 2.4,
+      "introductionYear": 2830,
+      "variant": "Standard",
+      "shotsPerTon": 12,
+      "kgPerShot": 83.33333333333333,
+      "compatibleWeaponIds": [
+        "clan-mech-mortar-2",
+        "mech-mortar-2",
+        "is-mech-mortar-2-registry"
+      ],
+      "costPerTon": 28000,
+      "isExplosive": true,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SC Mortar-2",
+        "Java ammoType:rackSize MEK_MORTAR:2",
+        "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/java-registry.json",
+    "index": 125,
+    "id": "clan-ammo-sc-mortar-4-registry",
+    "sha256": "4bc2f93d13ac738779bdf168045caa77c93b511a340efef1229e6defa8e9f3e2",
+    "item": {
+      "id": "clan-ammo-sc-mortar-4-registry",
+      "name": "Shaped Charge Mortar 4 Ammo",
+      "category": "Artillery",
+      "techBase": "CLAN",
+      "rulesLevel": "STANDARD",
+      "weight": 1,
+      "criticalSlots": 1,
+      "battleValue": 3.6,
+      "introductionYear": 2830,
+      "variant": "Standard",
+      "shotsPerTon": 6,
+      "kgPerShot": 166.66666666666666,
+      "compatibleWeaponIds": ["clan-mech-mortar-4", "mech-mortar-4"],
+      "costPerTon": 28000,
+      "isExplosive": true,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SC Mortar-4",
+        "Java ammoType:rackSize MEK_MORTAR:4",
+        "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
+    }
   }
 ]

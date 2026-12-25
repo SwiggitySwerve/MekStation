@@ -2098,6 +2098,22 @@
     {
       "internalName": "ProtoTypeArrowIV",
       "id": "prototypearrowiv-registry"
+    },
+    {
+      "internalName": "IS Ammo SC Mortar-4",
+      "id": "is-ammo-sc-mortar-4-registry"
+    },
+    {
+      "internalName": "Clan Ammo SC Mortar-1",
+      "id": "clan-ammo-sc-mortar-1-registry"
+    },
+    {
+      "internalName": "Clan Ammo SC Mortar-2",
+      "id": "clan-ammo-sc-mortar-2-registry"
+    },
+    {
+      "internalName": "Clan Ammo SC Mortar-4",
+      "id": "clan-ammo-sc-mortar-4-registry"
     }
   ]
 }

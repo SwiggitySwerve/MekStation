@@ -8665,5 +8665,22 @@
   "IS Ammo SG Mortar-4": "is-ammo-sg-mortar-4",
   "Semi-Guided Mortar 4 Ammo": "is-ammo-sg-mortar-4",
   "IS Ammo SG Mortar-8": "is-ammo-sg-mortar-8",
-  "Semi-Guided Mortar 8 Ammo": "is-ammo-sg-mortar-8"
+  "Semi-Guided Mortar 8 Ammo": "is-ammo-sg-mortar-8",
+  "IS Ammo SC Mortar-4": "is-ammo-sc-mortar-4-registry",
+  "Shaped Charge Mortar 4 Ammo": "is-ammo-sc-mortar-4-registry",
+  "ISArmorPiercingMortarAmmo4": "is-ammo-sc-mortar-4-registry",
+  "ISSCMortarAmmo4": "is-ammo-sc-mortar-4-registry",
+  "is-ammo-sc-mortar-4": "is-ammo-sc-mortar-4-registry",
+  "Clan Ammo SC Mortar-1": "clan-ammo-sc-mortar-1-registry",
+  "CLArmorPiercingMortarAmmo1": "clan-ammo-sc-mortar-1-registry",
+  "CLSCMortarAmmo1": "clan-ammo-sc-mortar-1-registry",
+  "clan-ammo-sc-mortar-1": "clan-ammo-sc-mortar-1-registry",
+  "Clan Ammo SC Mortar-2": "clan-ammo-sc-mortar-2-registry",
+  "CLArmorPiercingMortarAmmo2": "clan-ammo-sc-mortar-2-registry",
+  "CLSCMortarAmmo2": "clan-ammo-sc-mortar-2-registry",
+  "clan-ammo-sc-mortar-2": "clan-ammo-sc-mortar-2-registry",
+  "Clan Ammo SC Mortar-4": "clan-ammo-sc-mortar-4-registry",
+  "CLArmorPiercingMortarAmmo4": "clan-ammo-sc-mortar-4-registry",
+  "CLSCMortarAmmo4": "clan-ammo-sc-mortar-4-registry",
+  "clan-ammo-sc-mortar-4": "clan-ammo-sc-mortar-4-registry"
 }
