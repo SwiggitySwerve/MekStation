@@ -25,6 +25,7 @@ import type {
   PilotSetFn,
 } from './usePilotStore.types';
 
+import { jsonRequest } from './pilotAnswers';
 import { changePilot, sendPilotChange } from './usePilotStore.api';
 
 /** Wound count above which a pilot is automatically marked KIA. */
@@ -49,11 +50,7 @@ export async function improveSkillLogic(
       id: pilotId,
       path: `/api/pilots/${pilotId}/improve-${skill}`,
       init: terms
-        ? {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ campaign: terms }),
-          }
+        ? jsonRequest('POST', { campaign: terms })
         : { method: 'POST' },
     },
     `Failed to improve ${skill}`,
@@ -150,14 +147,10 @@ export async function purchaseSPALogic(
     {
       id: pilotId,
       path: `/api/pilots/${pilotId}/purchase-ability`,
-      init: {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          spaId,
-          designation: options?.designation,
-        }),
-      },
+      init: jsonRequest('POST', {
+        spaId,
+        designation: options?.designation,
+      }),
     },
     'Failed to purchase SPA',
     set,
@@ -176,11 +169,7 @@ export async function removeSPALogic(
     {
       id: pilotId,
       path: `/api/pilots/${pilotId}/purchase-ability`,
-      init: {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ spaId }),
-      },
+      init: jsonRequest('DELETE', { spaId }),
     },
     'Failed to remove SPA',
     set,
@@ -204,11 +193,7 @@ export const payFromPilotLogic = (
     {
       id,
       path: `/api/pilots/${id}/${route}`,
-      init: {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(request),
-      },
+      init: jsonRequest('POST', request),
     },
     set,
     get,

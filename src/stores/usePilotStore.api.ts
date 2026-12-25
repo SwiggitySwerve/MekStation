@@ -27,7 +27,13 @@ import type {
   PilotSetFn,
 } from './usePilotStore.types';
 
-import { inListOrder, type IPilotRead, withVaultAwards } from './pilotAnswers';
+import {
+  inListOrder,
+  type IPilotChange,
+  type IPilotRead,
+  jsonRequest,
+  withVaultAwards,
+} from './pilotAnswers';
 import {
   keepUnsavedRecords,
   restoreUnsavedRecords,
@@ -213,15 +219,6 @@ export async function refreshPilotLogic(
   if (!(await readPilotAgain(id, set, get))) set({ error: NOT_REFRESHED });
 }
 
-interface IPilotChange {
-  /** Unknown until the server answers for a new pilot. */
-  readonly id?: string;
-  readonly path: string;
-  readonly init: RequestInit;
-  /** The change deletes the pilot. */
-  readonly removes?: boolean;
-}
-
 /**
  * Send a change to one pilot and show the pilot the server returns. Throws
  * only when there is no answer; never because something failed after it.
@@ -284,12 +281,6 @@ export async function changePilot(
 }
 
 const pilotPath = (id: string): string => `/api/pilots/${id}`;
-
-const jsonRequest = (method: string, body: unknown): RequestInit => ({
-  method,
-  headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify(body),
-});
 
 /**
  * Shared POST-pilot helper. The three create flows (full / template /

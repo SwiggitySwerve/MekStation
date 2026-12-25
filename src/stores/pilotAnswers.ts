@@ -1,4 +1,4 @@
-/** How pilots answered by the server go into the pilot store's list. */
+/** What the pilot store asks of the server, and how its answers go into the list. */
 import type { IPilot } from '@/types/pilot';
 
 /** A request in flight whose answer holds pilots as the server had them. */
@@ -43,3 +43,18 @@ export const inListOrder = (pilots: readonly IPilot[]): IPilot[] =>
     (a, b) =>
       compareText(a.name, b.name) || compareText(a.createdAt, b.createdAt),
   );
+
+export interface IPilotChange {
+  /** Unknown until the server answers for a new pilot. */
+  readonly id?: string;
+  readonly path: string;
+  readonly init: RequestInit;
+  /** The change deletes the pilot. */
+  readonly removes?: boolean;
+}
+
+export const jsonRequest = (method: string, body: unknown): RequestInit => ({
+  method,
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(body),
+});
