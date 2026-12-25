@@ -41,11 +41,11 @@ export function MissionArrivalControl({
         ]}
         description={
           <span className="text-sm">
-            {rolled
-              ? 'Forces have already rolled for this battle, so the choice stands.'
-              : allowed
-                ? "Only the company of the battle's force starts on the map. Each other force rolls once when you launch, and may be late, turned back or caught."
-                : 'The campaign option Reinforcements Arrive Later is off.'}
+            {!allowed
+              ? 'The campaign option Reinforcements Arrive Later is off.'
+              : rolled
+                ? 'Forces have already rolled for this battle, so the choice stands.'
+                : "Only the company of the battle's force starts on the map. Each other force rolls once when you launch, and may be late, turned back or caught."}
           </span>
         }
       />

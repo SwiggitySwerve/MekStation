@@ -95,7 +95,10 @@ import {
   type MissionForcePick,
   useMissionForces,
 } from '@/pages-modules/gameplay/campaigns/useMissionForces';
-import { useReinforcementTerms } from '@/pages-modules/gameplay/campaigns/useReinforcementTerms';
+import {
+  useArrivalsToTell,
+  useReinforcementTerms,
+} from '@/pages-modules/gameplay/campaigns/useReinforcementTerms';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { ForceRole } from '@/types/campaign/enums';
 
@@ -127,9 +130,12 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
   const ownBattle = battleToFight(mission, battleKey ?? rolled?.battleId);
   const rolledCount = Object.keys(ownBattle?.reinforcements ?? {}).length;
   const laterAllowed = !!campaign?.options.reinforcementsArriveLater;
-  // The guests learn which battle it is, and that its forces have rolled.
-  const arrivesLater =
-    chosenLater || rolledCount > 0 || !!ownBattle?.interceptedFrom;
+  const toTell = useArrivalsToTell(
+    campaign,
+    missionKey,
+    ownBattle,
+    chosenLater,
+  );
   const {
     matchId,
     localPlayerId,
@@ -142,10 +148,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
     choose,
   } = useMissionForces(campaign, missionKey, {
     ground: ground ? groundWords(ground) : undefined,
-    later:
-      hosting && ownBattle && laterAllowed && arrivesLater
-        ? { battleId: ownBattle.id, rolled: rolledCount }
-        : undefined,
+    later: toTell,
   });
   const hostRecord = records.find((record) => record.role === 'host');
   const hostLater = hosting ? undefined : hostRecord?.later;
@@ -177,12 +180,15 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
   );
   const battleId = battle?.id;
   const airRefusals = useAirRefusals(rosterUnits, harmfulBattleAir(battle));
+  const told =
+    battle && hostLater?.battleId === battle.id ? hostLater : undefined;
   const { terms, unreachable, committed } = useReinforcementTerms(
     campaign,
     missionKey,
     battle,
     rosterUnits,
-    hosting ? chosenLater : !!battle && hostLater?.battleId === battle.id,
+    hosting ? chosenLater : !!told,
+    told,
   );
   const [selectedRosterUnitIds, setSelectedRosterUnitIds] = useState<
     readonly string[] | null
@@ -578,6 +584,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
           battle={battle}
           campaign={loadedCampaign}
           arrivalOf={arrivalOf}
+          numbersKnown={hosting || !!told}
           units={readinessProjection.units}
           battleHref={battleHref}
         />

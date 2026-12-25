@@ -8,7 +8,8 @@ import { readGuestCampaignAgain } from '@/stores/campaign/coopCampaignProjection
 
 /**
  * Reads the campaign again for a guest when the host's page knows of other
- * reinforcement rolls than this one: the live stream does not carry them.
+ * reinforcement rolls than this one: the live stream does not carry them. A read
+ * that failed is tried again when the host's page next says so.
  */
 export function useHostRolls(
   campaign: ICampaign | null,
@@ -25,5 +26,5 @@ export function useHostRolls(
   useEffect(() => {
     if (guestCampaignId && differs)
       void readGuestCampaignAgain(guestCampaignId);
-  }, [differs, guestCampaignId, told?.rolled]);
+  }, [differs, guestCampaignId, told]);
 }

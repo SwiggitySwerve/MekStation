@@ -29,6 +29,7 @@ export function CoopReinforcements({
   battle,
   campaign,
   arrivalOf,
+  numbersKnown,
   units,
   battleHref,
 }: {
@@ -37,11 +38,13 @@ export function CoopReinforcements({
   readonly battle: IContractBattle;
   readonly campaign: ICampaign;
   readonly arrivalOf?: ArrivalOf;
+  /** False for a guest until the host's page has said chances and turns. */
+  readonly numbersKnown: boolean;
   readonly units: readonly IMissionReadinessUnitProjection[];
   readonly battleHref: (battleId: string) => string;
 }): React.ReactElement | null {
   const rolled = Object.keys(battle.reinforcements ?? {});
-  const open = deployments.flatMap(({ name, force }) => {
+  const open = (numbersKnown ? deployments : []).flatMap(({ name, force }) => {
     const groups = new Set(
       force.unitIds.filter((id) => !terms.present.has(id)).map(terms.groupOf),
     );
@@ -66,7 +69,7 @@ export function CoopReinforcements({
           forces={rolled}
           battle={battle}
           campaign={campaign}
-          arrivalOf={arrivalOf}
+          arrivalOf={numbersKnown ? arrivalOf : undefined}
           units={units}
           battleHref={battleHref}
         />

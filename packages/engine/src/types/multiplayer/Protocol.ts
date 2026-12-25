@@ -752,15 +752,32 @@ export type ICampaignParticipationPayload = z.infer<
   typeof CampaignParticipationPayloadSchema
 >;
 
+const percentSchema = z.number().int().min(0).max(100);
+
 /** What the host chose for the battle, for the others to read. */
 const missionHostChoicesShape = {
   /** The words for the ground; a board name has up to 100. */
   ground: z.string().min(1).max(120).optional(),
-  /** The battle other forces arrive later in, and how many have rolled. */
+  /**
+   * The battle other forces arrive later in, and how many have rolled. The rest
+   * depends on who commands: a guest cannot read the pilots that decide it.
+   */
   later: z
     .object({
       battleId: z.string().min(1),
       rolled: z.number().int().nonnegative(),
+      /** Turns the commander's Strategy takes off. */
+      sooner: z.number().int().nonnegative(),
+      /** How each force's roll can end, by force. */
+      chances: z.record(
+        z.string().min(1),
+        z.object({
+          onTime: percentSchema,
+          late: percentSchema,
+          caught: percentSchema,
+          turnedBack: percentSchema,
+        }),
+      ),
     })
     .optional(),
 };

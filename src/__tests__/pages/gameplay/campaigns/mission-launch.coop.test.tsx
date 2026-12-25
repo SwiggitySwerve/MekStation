@@ -1013,6 +1013,12 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
       'All Forces Start on the Map',
     ],
     [
+      'the option went off after forces had rolled',
+      TURNED_BACK,
+      false,
+      'The campaign option Reinforcements Arrive Later is off.',
+    ],
+    [
       'forces have rolled already',
       TURNED_BACK,
       true,
@@ -2127,13 +2133,21 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
         choice: 'deploy',
         forceId: 'force-host',
       },
-      later: { battleId: 'scn-1', rolled },
+      later: {
+        battleId: 'scn-1',
+        rolled,
+        sooner: 0,
+        // The host knows who commands; this page would work out another number.
+        chances: {
+          'force-guest': { onTime: 40, late: 29, caught: 8, turnedBack: 23 },
+        },
+      },
     });
     mockLoadPersistedCampaign.mockClear();
     await act(async () => sockets[0].inject(hostPick(0)));
     expect(arrival()).toHaveTextContent('Other Forces Arrive Later');
     expect(screen.getByTestId('coop-reinforcements')).toHaveTextContent(
-      /You may have to sit this battle out: \d+% that your only force/,
+      /40% On Time, 29% Late, 8% Caught, 23% Turned Back.*You may have to sit this battle out: 31% that your only force/,
     );
     expect(mockLoadPersistedCampaign).not.toHaveBeenCalled();
 
@@ -2150,6 +2164,26 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
     expect(screen.getByTestId('coop-reinforcements')).toHaveTextContent(
       /turned back/i,
     );
+  });
+
+  it('shows a guest results but no chances before the host has said any', async () => {
+    mockLoadPersistedCampaign.mockReset().mockResolvedValue(true);
+    mockGetCampaign.mockReturnValue({
+      ...makeTravelCampaign({
+        reinforcements: {
+          'force-other': { result: 'late', delay: 2, unitIds: ['u-other-1'] },
+        },
+      }),
+      coopSession: createGuestCoopSession(MATCH, 'ABC234'),
+    });
+    await act(async () => render(<CoopMissionLaunchPage />));
+    fireEvent.click(screen.getByTestId('participation-deploy'));
+    fireEvent.change(screen.getByLabelText('Your Force'), {
+      target: { value: 'force-guest' },
+    });
+    const panel = screen.getByTestId('coop-reinforcements');
+    expect(panel).toHaveTextContent('LateIt arrives later.');
+    expect(panel).not.toHaveTextContent('%');
   });
 
   it('opens the battle for a guest who waits here when the host launches', async () => {

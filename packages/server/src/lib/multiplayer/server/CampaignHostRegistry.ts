@@ -206,8 +206,7 @@ class CampaignHostRegistryEntry implements ICampaignHostRegistryEntry {
     this.hostChoices.set(missionId, { ground, later });
     return (
       before.ground !== ground ||
-      before.later?.battleId !== later?.battleId ||
-      before.later?.rolled !== later?.rolled
+      JSON.stringify(before.later) !== JSON.stringify(later)
     );
   };
 
