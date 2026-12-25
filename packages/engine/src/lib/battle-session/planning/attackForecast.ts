@@ -20,6 +20,7 @@ import { GameSide, type Facing } from '@/types/gameplay';
 import { aimedLocationOf, askedAimOf } from '@/utils/gameplay/aimedShots';
 import { declaredWeaponIdsForTurn } from '@/utils/gameplay/attackLegality';
 import { attackingUnitIdsForState } from '@/utils/gameplay/attackResolutionLifecycle';
+import { primaryFireTargetThisTurn } from '@/utils/gameplay/attackTargets';
 import { callableShots, calledShotCover } from '@/utils/gameplay/calledShots';
 import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
 import { combatStateForProjection } from '@/utils/gameplay/combatProjection.state';
@@ -174,6 +175,18 @@ export function composedWeaponIds(
   ];
 }
 
+/** The first target of the turn: a hex already shot at, else the draft's. */
+export function primaryTargetOf(
+  intent: IAttackIntentState,
+  { session, attackerId }: IAttackComposerContext,
+): string | undefined {
+  const fired =
+    session && attackerId
+      ? primaryFireTargetThisTurn(session, attackerId)
+      : undefined;
+  return fired ?? selectPrimaryTargetId(intent) ?? undefined;
+}
+
 type VolleyGroup = ReturnType<typeof selectVolleyGroups>[number];
 
 interface IComposerProjection {
@@ -190,7 +203,7 @@ export function projectComposerAssignments(
 ): IComposerProjection {
   return projectVolleyGroups(
     selectVolleyGroups(intent),
-    selectPrimaryTargetId(intent) ?? undefined,
+    primaryTargetOf(intent, context),
     intent,
     context,
   );
@@ -268,7 +281,7 @@ function projectCandidates(
   };
   const { forecasts, focusedCombat } = projectVolleyGroups(
     [previewGroup],
-    selectPrimaryTargetId(intent) ?? focusedTargetId,
+    primaryTargetOf(intent, context) ?? focusedTargetId,
     intent,
     context,
   );
@@ -300,7 +313,7 @@ export function previewWeaponAtTarget(
   if (!group) return undefined;
   return projectVolleyGroups(
     [{ ...group, weaponIds: [weaponId] }],
-    selectPrimaryTargetId(draft) ?? undefined,
+    primaryTargetOf(draft, context),
     draft,
     context,
   ).focusedCombat;

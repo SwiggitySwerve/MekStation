@@ -71,7 +71,7 @@ type VehicleCriticalHandler = (
 const VEHICLE_CRITICAL_EFFECT_HANDLERS: Readonly<
   Record<string, VehicleCriticalHandler>
 > = {
-  ammo_explosion: destroyVehicle('ammo_explosion'),
+  ammo_explosion: applyAmmoExplosion,
   commander_hit: applyCommanderHit,
   copilot_hit: applyCommanderHit,
   crew_killed: destroyVehicle('crew_killed'),
@@ -178,6 +178,16 @@ function destroyVehicle(
     destroyed: true,
     destructionCause: cause,
   });
+}
+
+/** Battles recorded before the blast was resolved wrecked the vehicle here. */
+function applyAmmoExplosion(
+  vehicle: IVehicleCombatState,
+  payload: ICriticalHitResolvedPayload,
+): IVehicleCombatState {
+  return payload.blastFollows
+    ? vehicle
+    : destroyVehicle('ammo_explosion')(vehicle, payload);
 }
 
 function applyDriverHit(vehicle: IVehicleCombatState): IVehicleCombatState {

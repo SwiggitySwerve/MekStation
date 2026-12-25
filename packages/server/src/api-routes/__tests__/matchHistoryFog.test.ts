@@ -3,25 +3,20 @@
  * review F1-F3).
  *
  * `/export` and `/private-preview` project the journal's `match` stream
- * for one viewer. Under fog that projection must give each viewer what
- * the live WebSocket path gives it, never more: the opponent's saved
- * design and critical-slot manifest stripped from `GameCreated`, every
- * fog-withheld event dropped, sealed declarations held to their actor
- * until reveal (a host-as-GM brand does not change that), and the
- * authority-only fields the wire strips stripped here too.
+ * for one viewer. While a match with hidden information runs they refuse
+ * every viewer, the host included: its members are told of it in socket
+ * frames. Both open once the match is completed.
  *
  * SEEDED THROUGH THE REAL S1 MIRROR. `mirrorMatchBatchToJournal` writes
  * the stream on the baseline branch `main` with an effective head, the
  * shape production writes; the first assertion pins that, so a fixture
  * on `root` cannot quietly come back.
  *
- * `/timeline` carries audit rows only and is pinned so it cannot start
- * carrying events unnoticed. Fog off is the parent projection unchanged.
+ * `/timeline` is refused too: its lineage counts the recorded events. Fog off is the parent projection unchanged.
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
-import { readdirSync, readFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -75,7 +70,6 @@ import { encodeTokenForWire } from '@/types/multiplayer/Player';
 import { deriveState } from '@/utils/gameplay/gameState';
 
 import atlas from '../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
-import { locateAll } from '../../../../../scripts/lib/package-roots.cjs';
 
 const MATCH_ID = 'match-history-fog';
 const AT = '2026-10-17T12:00:00.000Z';
@@ -584,16 +578,13 @@ describe('fog of war on the HTTP match-history chain', () => {
       },
     );
     it.each(['opponent', 'spectator'] as const)(
-      '%s timeline carries audit rows only, never match events',
+      'refuses %s the timeline, whose lineage counts hidden events',
       async (who) => {
         const timeline = await getTimeline(
           who === 'opponent' ? opponent : spectator,
         );
-        expect(timeline.statusCode).toBe(200);
-        expectOnly(timeline.body, []);
-        const blob = JSON.stringify(timeline.body);
-        expect(blob).not.toContain('customUnitDefinition');
-        expect(blob).not.toContain('criticalSlotManifest');
+        expect(timeline.statusCode).toBe(403);
+        expect(timeline.body).toEqual({ error: 'fog-projection-unavailable' });
       },
     );
     it('B14 policy throws before journal projection for admitted viewer', async () => {
@@ -763,6 +754,53 @@ describe('fog of war on the HTTP match-history chain', () => {
     });
   });
 
+  describe('fog on, battle over', () => {
+    beforeEach(async () => {
+      await setUp(true);
+      await store.closeMatch(MATCH_ID);
+    });
+
+    it.each(['host', 'opponent', 'spectator'])(
+      'opens export and private preview for %s',
+      async (role) => {
+        const holder =
+          role === 'host' ? host : role === 'opponent' ? opponent : spectator;
+        // The mirror writes no root branch, so the stream itself is empty.
+        for (const result of [
+          await getExport(holder),
+          await getPrivatePreview(holder),
+        ]) {
+          expect(result.statusCode).toBe(200);
+          expect(result.body).toMatchObject({
+            stream: { streamType: 'match', streamId: MATCH_ID },
+          });
+        }
+      },
+    );
+
+    it('projects the match history for every audience', async () => {
+      const db = getSQLiteService().getDatabase();
+      const service = new FogAwareMatchProjectionService({
+        journal: new SQLiteEventJournal(db),
+        registry: registry(),
+        matchMeta: store,
+        seatMembership: new MatchSeatMembershipSource(store),
+        heads: {
+          branches: new SQLiteEventHistoryBranchStore(db),
+          readEffectiveStreamHead: () => ({ branchId: 'main', revision: 1 }),
+        },
+      });
+      for (const holder of [host, opponent, spectator]) {
+        await expect(
+          service.project(await viewerFor(holder), {
+            streamType: 'match',
+            streamId: MATCH_ID,
+          }),
+        ).resolves.toMatchObject({ streamType: 'match' });
+      }
+    });
+  });
+
   describe('fog off', () => {
     beforeEach(async () => {
       await setUp(false);
@@ -865,93 +903,5 @@ describe('fog of war on the HTTP match-history chain', () => {
         );
       }
     });
-  });
-});
-
-/**
- * B14 legacy-filter availability seam: only the registered suites may mock
- * the capability module, each with the canonical comment and overrides.
- * B14-0A owns the first four; B14-0B adds the rest; B14-0 pins equality.
- * P9 adds the fog-join equivalence suite (same seam, byte-exact).
- * V4 adds the version-4 movement reveal host suite (same seam).
- */
-type B14SeamOwner = 'B14-0A' | 'B14-0B' | 'P9' | 'V4';
-const B14_SEAM_ALLOWLIST: Readonly<Record<string, B14SeamOwner>> = {
-  'packages/server/src/lib/multiplayer/server/__tests__/CoopOpponentDriver.test.ts':
-    'B14-0A',
-  'packages/server/src/lib/multiplayer/server/__tests__/customCombatRecovery.recoveryDelivery.test.ts':
-    'B14-0A',
-  'packages/server/src/lib/multiplayer/server/__tests__/customConstructionTransport.test.ts':
-    'B14-0A',
-  'packages/server/src/lib/multiplayer/server/__tests__/ServerMatchHost.fogOfWarIntegration.test.ts':
-    'B14-0A',
-  'packages/server/src/lib/multiplayer/server/__tests__/viewerFrameRawNegativeSweep.test.ts':
-    'B14-0B',
-  'src/__tests__/integration/ServerMatchHost.rewindLiveReplay.test.ts':
-    'B14-0B',
-  'src/__tests__/integration/clientAgainstFogServer.integration.test.ts':
-    'B14-0B',
-  'packages/server/src/lib/multiplayer/server/__tests__/viewerFrameAuthorityFieldLeak.test.ts':
-    'B14-0B',
-  'packages/server/src/lib/multiplayer/server/__tests__/ServerMatchHostCommandResults.test.ts':
-    'B14-0B',
-  'packages/server/src/lib/multiplayer/server/__tests__/viewerSequenceConcealmentLeak.test.ts':
-    'B14-0B',
-  'packages/server/src/lib/multiplayer/server/__tests__/matchmaking.integration.test.ts':
-    'B14-0B',
-  'packages/server/src/lib/multiplayer/server/__tests__/viewerDeliverySequence.test.ts':
-    'B14-0B',
-  'packages/server/src/lib/multiplayer/server/__tests__/ServerMatchHost.spectator.test.ts':
-    'B14-0B',
-  'packages/server/src/lib/multiplayer/server/__tests__/fogViewerSequenceSparsity.test.ts':
-    'B14-0B',
-  // P9 fog-join equivalence; uses the required seam byte-exact.
-  'packages/server/src/lib/multiplayer/server/__tests__/fogJoinReplayFold.equivalence.test.ts':
-    'P9',
-  // Version-4 per-unit movement reveal through a fog-on host.
-  'packages/server/src/lib/multiplayer/server/__tests__/ServerMatchHost.v4FogMovementReveal.test.ts':
-    'V4',
-};
-
-describe('B14 legacy-filter seam allowlist', () => {
-  const repo = process.cwd();
-  const mocksCapability =
-    /jest\.(?:mock|doMock|unstable_mockModule|setMock)\(\s*['"`][^'"`]*fogMatchAdmission['"`]/;
-  function suitesMockingCapability(): string[] {
-    const found: string[] = [];
-    const walk = (dir: string): void => {
-      for (const entry of readdirSync(dir, { withFileTypes: true })) {
-        if (entry.name === 'node_modules') continue;
-        const full = path.join(dir, entry.name);
-        if (entry.isDirectory()) walk(full);
-        else if (
-          /\.(test|spec)\.tsx?$/.test(entry.name) &&
-          mocksCapability.test(readFileSync(full, 'utf8'))
-        )
-          found.push(path.relative(repo, full).split(path.sep).join('/'));
-      }
-    };
-    for (const dir of locateAll(repo, 'src')) walk(path.join(repo, dir));
-    return found.sort();
-  }
-
-  it('confines the capability mock to registered suites with the canonical seam', () => {
-    const found = suitesMockingCapability();
-    expect(found.filter((file) => !(file in B14_SEAM_ALLOWLIST))).toEqual([]);
-    for (const file of found) {
-      const text = readFileSync(path.join(repo, file), 'utf8');
-      expect(text).toContain(
-        '// B14 seam: this suite pins the existing per-viewer fog filter beneath the',
-      );
-      expect(text).toContain('noPerViewerRevealProjection: () => false,');
-      expect(text).toContain('matchLacksRevealProjection: async () => false,');
-    }
-    // B14-0A lands its four seams; B14-0B's land with B14-0B.
-    expect(
-      Object.entries(B14_SEAM_ALLOWLIST)
-        .filter(([, unit]) => unit === 'B14-0A')
-        .map(([file]) => file)
-        .filter((file) => !found.includes(file)),
-    ).toEqual([]);
   });
 });

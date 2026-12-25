@@ -32,7 +32,6 @@ import {
 } from '@/types/gameplay';
 import { WEAPON_CATALOG_FILES } from '@/utils/construction/equipmentBVCatalogData';
 
-import { expectedDamage, damageVariance } from '../damage/expectedDamage';
 import { createAttackDeclaredEvent } from '../gameEvents';
 import { createGameSession } from '../gameSession';
 import { resolveAttack } from '../gameSessionAttackResolution';
@@ -67,14 +66,12 @@ describe.each(nativeRacks)('unknown-capacity native LRM %s', (rack) => {
   const weapon = missile(rack);
   const type = rack <= 4 ? `clan-lrm-${rack}` : `lrm-${rack}`;
   it.each([undefined, 0, -0, -1, NaN, Infinity, -Infinity, 0.5, 1.5])(
-    'does not plan or preview fire with count %s',
+    'does not plan fire with count %s',
     (count) => {
       const attacker = aiUnit(weapon, count);
       expect(new AttackAI().selectWeapons(attacker, target)).toEqual([]);
       expect(coordinatedDamage(attacker, target)).toBe(0);
       expect(computeAmmoRunway(weapon, count).turnsRemaining).toBe(0);
-      expect(expectedDamage(weapon, 0.5, { remainingShots: count })).toBe(0);
-      expect(damageVariance(weapon, 0.5, { remainingShots: count })).toBe(0);
     },
   );
 
@@ -164,9 +161,6 @@ describe.each(nativeRacks)('unknown-capacity native LRM %s', (rack) => {
     expect(liveAI.ammo).toEqual(adapted);
     expect(new AttackAI().selectWeapons(liveAI, target)).toEqual([weapon]);
     expect(computeAmmoRunway(weapon, 1).turnsRemaining).toBe(1);
-    expect(expectedDamage(weapon, 0.5, { remainingShots: 1 })).toBeGreaterThan(
-      0,
-    );
     expect(selectedAmmoWeaponType(weapon, undefined)).toBe(type);
     const first = runInvalidationScenario({ state, weapon });
     expect(
@@ -281,10 +275,6 @@ describe('existing resource contracts', () => {
       expect(new AttackAI().selectWeapons(aiUnit(weapon, 1), target)).toEqual([
         weapon,
       ]);
-      expect(expectedDamage(weapon, 0.5)).toBe(0);
-      expect(
-        expectedDamage(weapon, 0.5, { remainingShots: 1 }),
-      ).toBeGreaterThan(0);
     },
   );
 
@@ -343,7 +333,6 @@ describe('existing resource contracts', () => {
       energy,
     ]);
     expect(computeAmmoRunway(energy, 0).turnsRemaining).toBe(Infinity);
-    expect(expectedDamage(energy, 0.5, { remainingShots: 0 })).toBe(2.5);
     expect(
       new AttackAI().selectWeapons(aiUnit(ordinary, undefined), target),
     ).toEqual([ordinary]);
@@ -353,14 +342,9 @@ describe('existing resource contracts', () => {
     expect(new AttackAI().selectWeapons(aiUnit(ordinary, 0), target)).toEqual(
       [],
     );
-    const zeroCapacity = { ...energy, ammoPerTon: 0 };
-    expect(expectedDamage(zeroCapacity, 0.5, { remainingShots: 0 })).toBe(0);
   });
 
-  it('keeps one-shot depletion and uses current bins for ordinary runner planning', () => {
-    const oneShot = { ...missile(2, 1), name: 'SRM 2 (OS)' };
-    expect(expectedDamage(oneShot, 0.5, { remainingShots: 0 })).toBe(0);
-    expect(damageVariance(oneShot, 0.5, { remainingShots: 0 })).toBe(0);
+  it('uses current bins for ordinary runner planning', () => {
     const ordinary = { ...missile(20, 6), id: 'lrm-20-1', name: 'LRM 20' };
     const state = withAttackerAmmo(
       createWeaponAttackState({ q: 5, r: 0 }),

@@ -5,7 +5,7 @@
  * sequence independently for each viewer projection stream". Today the
  * wire carries the global AUTHORITY sequence instead, and under fog a
  * viewer's slice of it is full of holes — holes that both leak how many
- * events were concealed (see `viewerSequenceConcealmentLeak`) and make
+ * events were concealed (see `fogStreams`) and make
  * client-side gap detection impossible, because a hole is
  * indistinguishable from a legitimately withheld event.
  *
@@ -78,6 +78,13 @@ export class ViewerDeliveryCursors {
    */
   private readonly isolationResume = new Map<string, number>();
 
+  /**
+   * Viewers numbered from zero again. Their stored rows describe the earlier
+   * stream, so nothing more is stored: after a restart they are sent the
+   * whole stream anyway.
+   */
+  private readonly unsaved = new Set<string>();
+
   constructor(private readonly persist?: ViewerDeliveryPersist) {}
 
   /**
@@ -98,6 +105,7 @@ export class ViewerDeliveryCursors {
     if (authority >= 0 && this.isolationResume.get(playerId) === authority) {
       this.isolationResume.delete(playerId);
     }
+    if (this.unsaved.has(playerId)) return deliverySequence;
     try {
       this.persist?.(playerId, deliverySequence, authority);
     } catch (error) {
@@ -249,10 +257,11 @@ export class ViewerDeliveryCursors {
    *
    * NOT called on disconnect: a reconnecting participant must not have
    * their stream renumbered from zero, or their cursor would point into
-   * a different stream than the one they resume against. Reserved for
-   * match teardown.
+   * a different stream than the one they resume against. Called when
+   * they are given another stream, sent whole from its start.
    */
   forget(playerId: string): void {
+    this.unsaved.add(playerId);
     this.delivered.delete(playerId);
     this.lastAcked.delete(playerId);
     this.isolated.delete(playerId);
@@ -276,6 +285,7 @@ export class ViewerDeliveryCursors {
    * frames, including hidden facts the new head no longer holds.
    */
   discardAll(): void {
+    this.unsaved.clear();
     this.delivered.clear();
     this.lastAcked.clear();
     this.isolated.clear();

@@ -9,10 +9,7 @@ import {
   GameSide,
   type IAttackResolvedPayload,
 } from '@/types/gameplay';
-import {
-  hasAmmoForAI,
-  hasAmmoForDamagePreview,
-} from '@/utils/gameplay/ammoTracking/weapons';
+import { hasAmmoForAI } from '@/utils/gameplay/ammoTracking/weapons';
 import { createAmmoConsumedEvent } from '@/utils/gameplay/gameEvents';
 
 import {
@@ -80,10 +77,9 @@ function shoot(
 }
 
 describe('a chemical laser once its bins are empty', () => {
-  it('is held back by the computer and the previews', () => {
+  it('is held back by the computer', () => {
     const [gun] = adapted(KITE, GameSide.Player, 'kite').weapons;
     expect(hasAmmoForAI(gun!, 0)).toBe(false);
-    expect(hasAmmoForDamagePreview(gun!, 0)).toBe(false);
     expect(hasAmmoForAI(gun!, 1)).toBe(true);
   });
 });

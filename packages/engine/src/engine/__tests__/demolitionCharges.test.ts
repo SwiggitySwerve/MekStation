@@ -122,8 +122,13 @@ describe('demolition charges', () => {
     expect(state(battle).units.attacker.layingCharges).toBeUndefined();
     expect(state(battle).demolitionCharges).toHaveLength(1);
     battle.session.giveUnitOrder('attacker', 'detonate-charges');
+    const { platoon } = state(battle).units.attacker.structure;
     battle.nextWeaponPhase();
-    expect(cfOf(battle)).toBe('clear');
+    expect(cfOf(battle)).toBe('rubble');
+    // It falls on the platoon that stayed in it.
+    expect(state(battle).units.attacker.structure.platoon).toBeLessThan(
+      platoon!,
+    );
     expect(demolitionOrders(battle)).toEqual([]);
   });
 

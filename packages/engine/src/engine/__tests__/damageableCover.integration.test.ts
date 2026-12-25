@@ -36,6 +36,7 @@ describe('damage to cover on a recorded partial-cover leg hit', () => {
     const resolved = resolveAllAttacks(declared, dice, undefined, grid);
     expect(changes(resolved)).toHaveLength(1);
     expect(features(createRecoveredGridFromSession(resolved))).toEqual([
+      { type: TerrainType.Rubble, level: 1 },
       { type: TerrainType.Road, level: 1 },
     ]);
     expect(Array.from(grid.hexes)).toEqual(original);
@@ -103,7 +104,7 @@ describe('damage to cover on a recorded partial-cover leg hit', () => {
           .map((event) => event.payload),
       ).toMatchObject([{ toHitNumber: 3 }, { toHitNumber: 2 }]);
       expect(features(createRecoveredGridFromSession(result))).toEqual([
-        { type: TerrainType.Clear, level: 0 },
+        { type: TerrainType.Rubble, level: 1 },
       ]);
       expect(features(grid)[0].constructionFactor).toBe(5);
     }

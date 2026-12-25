@@ -80,7 +80,7 @@ export interface ICampaignActivityEntry {
    * from it would let arithmetic on their own feed reveal how many facts
    * were withheld and where they fell - the side channel
    * `campaignViewerProjection` strips `sequence` from its digest
-   * material to avoid, and the one `viewerSequenceConcealmentLeak`
+   * material to avoid, and the one `fogStreams`
    * measures on the match side.
    */
   readonly ordinal: number;

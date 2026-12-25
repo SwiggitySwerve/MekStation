@@ -122,6 +122,7 @@ export function UnitTokenWrapper({
           observedFacing={
             lastKnown && !tabletopProjection ? lastKnown.facing : null
           }
+          upright={tabletopProjection?.upright}
         />
       </g>
     );
@@ -159,7 +160,7 @@ export function UnitTokenWrapper({
               onClick={onClick}
               onDoubleClick={onDoubleClick}
             />
-            {renderFogMarker(token)}
+            {renderFogMarker(token, tabletopProjection?.upright)}
             {tabletopProjection && movementAnimation && (
               <TabletopMovingHeading
                 unitId={token.unitId}
