@@ -18,7 +18,7 @@ import { authorizeHumanAction } from '@/lib/multiplayer/server/authorization/Hum
 import { MatchSeatMembershipSource } from '@/lib/multiplayer/server/authorization/MatchSeatMembershipSource';
 import {
   FOG_REFUSAL,
-  noPerViewerRevealProjection,
+  recordIsClosed,
 } from '@/lib/multiplayer/server/fogMatchAdmission';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import { matchStreamRef } from '@/lib/multiplayer/server/history/GmCombatRewindPreview';
@@ -64,7 +64,7 @@ export default async function handler(
     }
 
     // Host/GM privilege is no fog exemption: the digest is hidden-dependent.
-    if (noPerViewerRevealProjection(meta.config)) {
+    if (recordIsClosed(meta)) {
       res.status(403).json({ error: FOG_REFUSAL });
       return;
     }

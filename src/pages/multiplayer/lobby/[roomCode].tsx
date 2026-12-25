@@ -99,6 +99,8 @@ function useAutoOccupySeat(
 ): void {
   useEffect(() => {
     if (!session.lobbyState || !tokenState) return;
+    // The host got a seat with the match. Without one they left it on purpose.
+    if (session.lobbyState.hostPlayerId === tokenState.token.playerId) return;
     const ownSeat = session.lobbyState.seats.find(
       (s) => s.occupant?.playerId === tokenState.token.playerId,
     );
@@ -524,6 +526,14 @@ export default function LobbyPage(): React.ReactElement {
           }
           onMarkSeatAi={(slotId) =>
             session.sendIntent({ kind: 'MarkSeatAi', slotId })
+          }
+          // A host without a side runs the battle and gives no unit orders.
+          spectator={lobbySeats.some(
+            (seat) =>
+              seat.kind === 'spectator' && seat.occupant?.playerId === playerId,
+          )}
+          onRevealUnit={(unitId, detail) =>
+            session.sendIntent({ kind: 'RevealUnit', unitId, detail })
           }
           status={session.status}
           pausedInfo={session.pausedInfo}

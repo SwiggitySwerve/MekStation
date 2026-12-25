@@ -76,6 +76,8 @@ export interface IServerBattleControls {
   readonly paused?: boolean;
   /** Stands in the orders' place for somebody who only watches. */
   readonly watching?: React.ReactNode;
+  /** Names what a watcher can do in the details; then a button opens them. */
+  readonly detailsAction?: React.ReactNode;
   readonly source: IGameplaySessionPort;
   readonly details: React.ReactNode;
   readonly detailsLabel: string;

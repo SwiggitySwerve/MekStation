@@ -25,11 +25,13 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
+import type { IFogFramePayload } from '@/types/gameplay/FogView';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
 import type { IVaultIdentity } from '@/types/vault';
 
 import { buildGmCombatRewindCommitDeps } from '@/api-routes/rewindCommitDeps';
+import { applyViewChanges } from '@/lib/battle-session/fogView/viewPatch';
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { issuePlayerToken } from '@/lib/multiplayer/client/issuePlayerToken';
@@ -85,16 +87,6 @@ import {
   wireViewer,
   type IWiredViewer,
 } from './lobbyWiredViewer.test-helpers';
-
-// B14 seam: this suite pins the existing per-viewer fog filter beneath the
-// B14 refusal. Production has no per-viewer reveal projection and refuses.
-jest.mock('@/lib/multiplayer/server/fogMatchAdmission', () => ({
-  ...jest.requireActual<
-    typeof import('@/lib/multiplayer/server/fogMatchAdmission')
-  >('@/lib/multiplayer/server/fogMatchAdmission'),
-  noPerViewerRevealProjection: () => false,
-  matchLacksRevealProjection: async () => false,
-}));
 
 const AT = '2026-09-02T00:00:00.000Z';
 const SEED = 42;
@@ -518,10 +510,16 @@ describe('ServerMatchHost rewind reaches connected players', () => {
 
       const pushedToGm = gm.sent.slice(marks.gm);
       const pushedToGuest = guest.sent.slice(marks.guest);
-      // The owner of the moving unit sees its movement; the opponent does not.
-      expect(replayedIds(pushedToGm)).toContain(hidden!.id);
+      // The owner of the moving unit is told of its movement and sees it
+      // where it went; the opponent is not told and does not.
+      expect(shownTypes(pushedToGm)).toContain(GameEventType.MovementDeclared);
       expect(replayedIds(pushedToGuest).length).toBeGreaterThan(0);
-      expect(replayedIds(pushedToGuest)).not.toContain(hidden!.id);
+      expect(shownTypes(pushedToGuest)).not.toContain(
+        GameEventType.MovementDeclared,
+      );
+      const { to } = hidden!.payload as { readonly to: unknown };
+      expect(positionSeen(pushedToGm, 'u-p1')).toEqual(to);
+      expect(positionSeen(pushedToGuest, 'u-p1')).not.toEqual(to);
       // Both are player-role viewers in a tactical match: neither gets
       // the authority sequence or the GM-only record reference.
       for (const frame of [...pushedToGm, ...pushedToGuest]) {
@@ -882,6 +880,31 @@ function replayedIds(frames: readonly IServerMessage[]): string[] {
       ? frame.events.map((event) => (event as { readonly id: string }).id)
       : [],
   );
+}
+
+function framesOf(frames: readonly IServerMessage[]): IFogFramePayload[] {
+  return frames
+    .flatMap(eventsOf)
+    .map((event) => (event as { payload: IFogFramePayload }).payload);
+}
+
+/** The battle events a viewer of a fogged match was shown. */
+function shownTypes(frames: readonly IServerMessage[]): GameEventType[] {
+  return framesOf(frames).flatMap(({ events }) =>
+    events.map((event) => (event as IGameEvent).type),
+  );
+}
+
+/** Where the view built from these frames has a unit. */
+function positionSeen(
+  frames: readonly IServerMessage[],
+  unitId: string,
+): unknown {
+  const view = applyViewChanges(
+    {},
+    framesOf(frames).flatMap(({ changes }) => changes),
+  ) as { state: { units: Record<string, { position?: unknown }> } };
+  return view.state.units[unitId]?.position;
 }
 
 /** The frames minus what legitimately differs between two sends: ts and the marker. */

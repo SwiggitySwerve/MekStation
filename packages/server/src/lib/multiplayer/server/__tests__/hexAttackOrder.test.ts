@@ -8,7 +8,12 @@ import type { IWeapon } from '@/simulation/ai/types';
 import { toServerIntent } from '@/lib/multiplayer/gameIntentMap';
 import { hostedBattleIntent } from '@/lib/multiplayer/hostedBattleIntent';
 import { resetCanonicalUnitService } from '@/services/units/CanonicalUnitService';
-import { GameEventType, GamePhase, TerrainType } from '@/types/gameplay';
+import {
+  Facing,
+  GameEventType,
+  GamePhase,
+  TerrainType,
+} from '@/types/gameplay';
 import { previewHexAttack } from '@/utils/gameplay/hexAttack';
 import { coordToKey, hexNeighbor } from '@/utils/gameplay/hexMath';
 import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
@@ -36,15 +41,30 @@ afterEach(async () => {
 
 /** The hex next to where `unit-guest` stands when the woods are fired on. */
 const WOODS = { q: 0, r: 5 };
+/** The hex in front of it. */
+const DEPOT = hexNeighbor({ q: -1, r: 5 }, Facing.North);
 
-/** `unit-guest` is active and light woods stand next to it. */
+/** `unit-guest` is active, between light woods and a depot in front of it. */
 async function open() {
   battle = await CrewBattle.open({
-    terrain: ({ hexes }) =>
+    terrain: ({ hexes }) => {
       hexes.set(coordToKey(WOODS), {
         ...hexes.get(coordToKey(WOODS))!,
         terrain: TerrainType.LightWoods,
-      }),
+      });
+      hexes.set(coordToKey(DEPOT), {
+        ...hexes.get(coordToKey(DEPOT))!,
+        elevation: hexes.get(coordToKey({ q: -1, r: 5 }))!.elevation,
+        terrain: terrainStringFromFeatures([
+          {
+            type: TerrainType.Building,
+            level: 1,
+            buildingId: 'depot',
+            constructionFactor: 40,
+          },
+        ]),
+      });
+    },
   });
   await battle.untilPhase(GamePhase.WeaponAttack);
   await battle.untilActive('unit-guest');
@@ -96,22 +116,9 @@ it('resolves the fire of the owner at the woods', async () => {
 
 it('carries a kick at a building to the melee phase', async () => {
   const { payload } = await open();
-  const session = Reflect.get(battle.host, 'session') as InteractiveSession;
   const { position, facing } = battle.state.units['unit-guest'];
   const hex = hexNeighbor(position, facing);
-  const { hexes } = session.getGrid();
-  hexes.set(coordToKey(hex), {
-    ...hexes.get(coordToKey(hex))!,
-    elevation: hexes.get(coordToKey(position))!.elevation,
-    terrain: terrainStringFromFeatures([
-      {
-        type: TerrainType.Building,
-        level: 1,
-        buildingId: 'depot',
-        constructionFactor: 40,
-      },
-    ]),
-  });
+  expect(hex).toEqual(DEPOT);
   const kick = {
     ...payload,
     hex,

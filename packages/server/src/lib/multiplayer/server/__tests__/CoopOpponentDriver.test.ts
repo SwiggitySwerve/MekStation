@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
+import type { IFogFramePayload } from '@/types/gameplay/FogView';
 
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
@@ -26,6 +27,7 @@ import {
 } from '@/services/units/UnitRepository';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
+import { FOG_FRAME_TYPE } from '@/types/gameplay/FogView';
 import {
   GameEventType,
   GamePhase,
@@ -72,16 +74,6 @@ import {
 } from '../ServerMatchHostDecision';
 import * as journalAuthority from '../ServerMatchHostJournalAuthority';
 import { commitJournalAuthorityCommand } from '../ServerMatchHostJournalAuthority';
-
-// B14 seam: this suite pins the existing per-viewer fog filter beneath the
-// B14 refusal. Production has no per-viewer reveal projection and refuses.
-jest.mock('@/lib/multiplayer/server/fogMatchAdmission', () => ({
-  ...jest.requireActual<
-    typeof import('@/lib/multiplayer/server/fogMatchAdmission')
-  >('@/lib/multiplayer/server/fogMatchAdmission'),
-  noPerViewerRevealProjection: () => false,
-  matchLacksRevealProjection: async () => false,
-}));
 
 // Jest's shared environment is jsdom; the production server never writes
 // the browser match log. Only this unrelated browser persistence is inert.
@@ -149,6 +141,14 @@ function bounded<T>(signal: Promise<T>): Promise<T> {
   ]).finally(() => clearTimeout(timeout!));
 }
 
+/** The match has fog on, so what a seat is shown travels inside a frame. */
+function eventsIn(event: unknown): readonly IGameEvent[] {
+  const { type, payload } = event as { type: string; payload: unknown };
+  return type === FOG_FRAME_TYPE
+    ? ((payload as IFogFramePayload).events as readonly IGameEvent[])
+    : [event as IGameEvent];
+}
+
 function socket() {
   const frames: IServerMessage[] = [];
   const moveLocksAtDelivery: string[][] = [];
@@ -158,13 +158,13 @@ function socket() {
     send: (data: string) => {
       const frame = JSON.parse(data) as IServerMessage;
       if (frame.kind === 'Event') {
-        const move = frame.event as IGameEvent;
-        if (isOpponentEvent(move, GameEventType.MovementDeclared))
-          moveLocksAtDelivery.push(
-            opponentLocks(host!.getSessionForTests().events)
-              .filter((lock) => lock.turn === move.turn)
-              .map((lock) => lock.id),
-          );
+        for (const move of eventsIn(frame.event))
+          if (isOpponentEvent(move, GameEventType.MovementDeclared))
+            moveLocksAtDelivery.push(
+              opponentLocks(host!.getSessionForTests().events)
+                .filter((lock) => lock.turn === move.turn)
+                .map((lock) => lock.id),
+            );
       }
       frames.push(frame);
       listeners.forEach((listener) => listener(frame));
@@ -213,7 +213,8 @@ async function fixture(
     createdAt: AT,
     updatedAt: AT,
     config: {
-      mapRadius: 6,
+      // On a map this small the sides start in sight of each other.
+      mapRadius: 5,
       turnLimit: 5,
       fogOfWar: true,
       ...(scope === 'versus' ? {} : { houseRules: CAMPAIGN_RULES }),
@@ -413,7 +414,7 @@ const isOpponentEvent = (event: IGameEvent, type: GameEventType) =>
  */
 function assertHidden(frames: readonly IServerMessage[], turn?: number) {
   const live = frames.flatMap((frame) =>
-    frame.kind === 'Event' ? [frame.event as IGameEvent] : [],
+    frame.kind === 'Event' ? eventsIn(frame.event) : [],
   );
   // A socket may request multiple complete replays. A lock in a second
   // replay cannot authorize a move that appeared in the first.
@@ -423,7 +424,7 @@ function assertHidden(frames: readonly IServerMessage[], turn?: number) {
     if (frame.kind === 'ReplayChunk') {
       const window = windows.at(-1);
       if (!window) throw new Error('Replay chunk before start');
-      window.push(...(frame.events as IGameEvent[]));
+      window.push(...frame.events.flatMap(eventsIn));
     }
   }
   for (const stream of [live, ...windows]) {
@@ -456,20 +457,26 @@ function assertAttacksSealed(frames: readonly IServerMessage[]) {
   let revealed = 0;
   for (const frame of frames) {
     if (frame.kind !== 'Event') continue;
-    const event = frame.event as IGameEvent;
-    if (event.type === GameEventType.AttacksRevealed)
-      closed.add(`${event.turn}:${event.phase}`);
-    if (event.type === GameEventType.PhaseChanged)
-      closed.add(
-        `${event.turn}:${(event.payload as { fromPhase?: string }).fromPhase}`,
-      );
-    if (
-      (event.type === GameEventType.AttackDeclared ||
-        event.type === GameEventType.PhysicalAttackDeclared) &&
-      declaringUnit(event) === 'opponent'
-    ) {
-      if (closed.has(`${event.turn}:${event.phase}`)) revealed += 1;
-      else early.push(event);
+    // One frame is one recorded step: the orders it opens come in it, ahead
+    // of the event that closes their phase.
+    const step = eventsIn(frame.event);
+    for (const event of step) {
+      if (event.type === GameEventType.AttacksRevealed)
+        closed.add(`${event.turn}:${event.phase}`);
+      if (event.type === GameEventType.PhaseChanged)
+        closed.add(
+          `${event.turn}:${(event.payload as { fromPhase?: string }).fromPhase}`,
+        );
+    }
+    for (const event of step) {
+      if (
+        (event.type === GameEventType.AttackDeclared ||
+          event.type === GameEventType.PhysicalAttackDeclared) &&
+        declaringUnit(event) === 'opponent'
+      ) {
+        if (closed.has(`${event.turn}:${event.phase}`)) revealed += 1;
+        else early.push(event);
+      }
     }
   }
   expect(early).toEqual([]);
@@ -2432,7 +2439,7 @@ describe.each([false, true])(
       expect(getActivePhaseUnitId(host!.getSessionForTests())).toBe('player-b');
     });
 
-    it('reveals a visible opponent move at its lock to the seats, never to a fogged spectator', async () => {
+    it('reveals a visible opponent move at its lock to the seats, and to a watcher as both sides know it', async () => {
       const { hostSocket, guestSocket } = await fixture(enabled);
       await intent({ kind: 'AdvancePhase' }, 'start-movement');
       await playerMove();
@@ -2441,9 +2448,9 @@ describe.each([false, true])(
         frames
           .flatMap((frame) =>
             frame.kind === 'Event'
-              ? [frame.event as IGameEvent]
+              ? eventsIn(frame.event)
               : frame.kind === 'ReplayChunk'
-                ? (frame.events as IGameEvent[])
+                ? frame.events.flatMap(eventsIn)
                 : [],
           )
           .filter((event) =>
@@ -2466,7 +2473,14 @@ describe.each([false, true])(
       });
       const watcher = await joinAs('watcher');
       expect(watcher.frames.map((frame) => frame.kind)).toContain('ReplayEnd');
-      expect(declarations(watcher.frames)).toEqual([]);
+      // The opponent knows its own move and the players saw it, so a watcher
+      // is told it, with no more than the players read.
+      expect(declarations(watcher.frames).map((move) => move.payload)).toEqual(
+        declarations(hostSocket.frames).map((move) => move.payload),
+      );
+      expect(declarations(watcher.frames)[0]!.payload).not.toHaveProperty(
+        'mpUsed',
+      );
       // Reconnect agrees with live delivery for each entitled seat.
       for (const seat of ['host', 'guest']) {
         const rejoined = await joinAs(seat);

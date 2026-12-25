@@ -132,12 +132,22 @@ export function deriveTokenVisibility(
   state: IGameSession['currentState']['units'][string],
 ): ITokenVisibility {
   const isFogActive = params.config.fogOfWar === true;
+  // The server already decided for a battle that arrives as a view. A watcher
+  // owns nothing: every unit it knows is a contact.
+  const contacts = params.visibilityState.fogView?.contacts;
   // A unit the roster does not list has no known owner: under fog it is a
   // hidden enemy, never the viewer's own or a visible contact.
-  const isOwnedSide = unitInfo?.side === params.playerSide;
+  const isOwnedSide =
+    unitInfo?.side === params.playerSide && !contacts?.[unitId];
   const isVisibleEnemy =
     unitInfo !== undefined &&
-    canPlayerSeeUnit(params.localFogPlayerId, unitId, params.visibilityState);
+    (contacts
+      ? contacts[unitId]?.seen === true
+      : canPlayerSeeUnit(
+          params.localFogPlayerId,
+          unitId,
+          params.visibilityState,
+        ));
   const isHidden = isFogActive && !isOwnedSide && !isVisibleEnemy;
   return {
     isHidden,

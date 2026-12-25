@@ -390,7 +390,7 @@ describe('GET /api/matches/:id/head', () => {
       },
     );
 
-    it.each(['active', 'completed'] as const)(
+    it.each(['lobby', 'active'] as const)(
       'refuses a fog-on host with no head when the match is %s',
       async (status) => {
         fogConfig({ mapRadius: 4, turnLimit: 5, fogOfWar: true }, status);
@@ -401,6 +401,20 @@ describe('GET /api/matches/:id/head', () => {
         });
       },
     );
+
+    it('serves a fog-on host the head and digest once the match is completed', async () => {
+      seedActivatedHead();
+      fogConfig({ mapRadius: 4, turnLimit: 5, fogOfWar: true }, 'completed');
+      const result = await getHead(host.wire);
+      expect(result.statusCode).toBe(200);
+      expect(result.body).toStrictEqual({
+        branchId: 'candidate-1',
+        revision: 2,
+        effectiveGeneration: 2,
+        digest: ACTIVE_DIGEST,
+        rewindPoints: [],
+      });
+    });
 
     it('refuses a fog host before any head or journal read', async () => {
       seedActivatedHead();

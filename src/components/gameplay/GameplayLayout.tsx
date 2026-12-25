@@ -9,6 +9,7 @@ import { hexTerrainFromGrid } from '@/engine/GameEngine.helpers';
 import { usePhaseQueueProjection } from '@/hooks/gameplay';
 import { revealedWeaponNames } from '@/lib/battle-session/battleWeaponNames';
 import { buildEventWeaponLookup } from '@/lib/battle-session/battleWeaponNames';
+import { foggedContactOf } from '@/lib/battle-session/fogView/foggedContact';
 import { buildEventActorLookup } from '@/lib/battle-session/gameplayTokens';
 import { deriveAttackInfeasibleReasons } from '@/lib/battle-session/planning/attackFeasibility';
 import {
@@ -472,10 +473,12 @@ export function GameplayLayout({
   );
   const fogContactFor = useCallback(
     (unitId: string) =>
-      isHiddenFromViewer(unitId)
+      // A battle that arrives as a view says how much is known of each unit.
+      foggedContactOf(currentState, unitId) ??
+      (isHiddenFromViewer(unitId)
         ? fogContactFromToken(tokens.find((token) => token.unitId === unitId))
-        : null,
-    [isHiddenFromViewer, tokens],
+        : null),
+    [currentState, isHiddenFromViewer, tokens],
   );
   const selectedUnitModel = useMemo(
     () =>
