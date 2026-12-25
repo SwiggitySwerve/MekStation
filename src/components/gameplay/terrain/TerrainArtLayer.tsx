@@ -26,6 +26,7 @@ import {
 import { shadingFor } from '@/utils/terrain/elevationShading';
 
 import { hexPath, hexToPixel } from '../HexMapDisplay/renderHelpers';
+import { tabletopDirectionForEdge } from '../tabletop/TabletopTile.model';
 import {
   TerrainBaseLayer,
   TerrainContourLines,
@@ -84,8 +85,10 @@ export const TerrainArtLayer = React.memo(function TerrainArtLayer({
   );
 
   const contours = React.useMemo(() => {
-    const neighborElevs = hexNeighbors(hex).map((neighbor) =>
-      elevationLookup(neighbor, terrainLookup),
+    const neighbors = hexNeighbors(hex);
+    // One elevation per side of the hex, from the neighbour across it.
+    const neighborElevs = neighbors.map((_, edge) =>
+      elevationLookup(neighbors[tabletopDirectionForEdge(edge)], terrainLookup),
     );
     return contourSegmentsFor({ x, y }, elevation, neighborElevs);
   }, [hex, elevation, terrainLookup, x, y]);

@@ -162,7 +162,7 @@ export type BranchRecoveryOutcome<TState> =
  * uses for its scope keys. A match and a campaign that happened to share
  * an id cannot collide, and no schema change is needed to say so.
  */
-function checkpointStreamKey(stream: IEventHistoryStreamRef): string {
+export function checkpointStreamKey(stream: IEventHistoryStreamRef): string {
   return JSON.stringify([stream.streamType, stream.streamId]);
 }
 

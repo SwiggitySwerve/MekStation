@@ -13,7 +13,10 @@ import type {
   IUnitToken,
   IWeaponStatus,
 } from '@/types/gameplay';
-import type { ITacticalMapProjectionFrame } from '@/utils/gameplay/tacticalMapProjection';
+import type {
+  ITacticalMapHexProjection,
+  ITacticalMapProjectionFrame,
+} from '@/utils/gameplay/tacticalMapProjection';
 
 import { withSameHexMovementOptions } from '@/lib/battle-session/planning/movementRangeOptions';
 import { GamePhase } from '@/types/gameplay';
@@ -23,8 +26,11 @@ import {
   combatStateForProjection,
 } from '@/utils/gameplay/combatProjection.state';
 import { selectCombatProjectionWeapons } from '@/utils/gameplay/combatProjection.weaponSelection';
-import { coordToKey } from '@/utils/gameplay/hexMath';
-import { buildTacticalMapHexProjectionLookup } from '@/utils/gameplay/tacticalMapProjection';
+import { coordToKey, hexEquals } from '@/utils/gameplay/hexMath';
+import {
+  buildTacticalMapHexProjection,
+  buildTacticalMapHexProjectionLookup,
+} from '@/utils/gameplay/tacticalMapProjection';
 import { viewerKnownCombatState } from '@/utils/gameplay/viewerTokenVisibility';
 
 import { generateHexesInRadius } from './HexMapDisplay/renderHelpers';
@@ -46,8 +52,16 @@ export interface BuildGameplayTacticalProjectionFrameParams {
   readonly selectedWeaponIds?: readonly string[];
   readonly optionalRules?: readonly string[];
   readonly environmentalConditions?: IEnvironmentalConditions;
+  /** This terrain with nothing projected on it: `buildBareLookup`. */
+  readonly bareLookup?: ReadonlyMap<string, ITacticalMapHexProjection>;
 }
 
+/**
+ * The shared frame, built in three steps so that a hex keeps its projection
+ * object, and its map cell is not drawn again, until its own facts change:
+ * the bare terrain, then the ranges of the selected unit, then the one
+ * hovered hex.
+ */
 export function useGameplayTacticalProjection({
   sessionId,
   mapRadius,
@@ -65,11 +79,15 @@ export function useGameplayTacticalProjection({
   selectedWeaponIds,
   optionalRules,
   environmentalConditions,
-}: BuildGameplayTacticalProjectionFrameParams): {
+}: Omit<BuildGameplayTacticalProjectionFrameParams, 'bareLookup'>): {
   readonly tacticalProjectionFrame: ITacticalMapProjectionFrame;
   readonly movementProjectionByHex: Readonly<Record<string, IMovementRangeHex>>;
 } {
-  const tacticalProjectionFrame = useMemo(
+  const bareLookup = useMemo(
+    () => buildBareLookup(mapRadius, hexTerrain),
+    [mapRadius, hexTerrain],
+  );
+  const restingFrame = useMemo(
     () =>
       buildGameplayTacticalProjectionFrame({
         sessionId,
@@ -82,21 +100,21 @@ export function useGameplayTacticalProjection({
         tokens,
         hexTerrain,
         movementRange,
-        hoverMovementInfo,
         grid,
         unitWeapons,
         selectedWeaponIds,
         optionalRules,
         environmentalConditions,
+        bareLookup,
       }),
     [
       activeTargetId,
+      bareLookup,
       currentState,
       events,
       environmentalConditions,
       grid,
       hexTerrain,
-      hoverMovementInfo,
       mapRadius,
       movementRange,
       optionalRules,
@@ -107,6 +125,10 @@ export function useGameplayTacticalProjection({
       tokens,
       unitWeapons,
     ],
+  );
+  const tacticalProjectionFrame = useMemo(
+    () => withHoveredHex(restingFrame, movementRange, hoverMovementInfo),
+    [restingFrame, movementRange, hoverMovementInfo],
   );
   const movementProjectionByHex = useMemo(
     () => movementProjectionByHexFromFrame(tacticalProjectionFrame),
@@ -133,13 +155,11 @@ export function buildGameplayTacticalProjectionFrame({
   selectedWeaponIds,
   optionalRules,
   environmentalConditions,
+  bareLookup,
 }: BuildGameplayTacticalProjectionFrameParams): ITacticalMapProjectionFrame {
   const hexes = generateHexesInRadius(mapRadius);
   const terrainLookup = buildTerrainLookup(hexTerrain);
-  const movementRangeLookup = buildMovementRangeLookup(
-    movementRange,
-    hoverMovementInfo,
-  );
+  const movementRangeLookup = buildMovementRangeLookup(movementRange);
   const combatRangeLookup = buildCombatRangeLookup({
     currentState,
     events,
@@ -155,7 +175,7 @@ export function buildGameplayTacticalProjectionFrame({
     environmentalConditions,
   });
 
-  return {
+  const restingFrame: ITacticalMapProjectionFrame = {
     source: 'shared-engine-projection',
     sourceId: `${sessionId}:${currentState.phase}:${selectedUnitId ?? 'none'}`,
     label: 'GameplayLayout shared tactical projection frame',
@@ -164,8 +184,53 @@ export function buildGameplayTacticalProjectionFrame({
       terrainLookup,
       movementRangeLookup,
       combatRangeLookup,
-      legacyAttackRangeLookup: new Set(),
+      bareLookup,
     }),
+  };
+  return withHoveredHex(restingFrame, movementRange, hoverMovementInfo);
+}
+
+function buildBareLookup(
+  mapRadius: number,
+  hexTerrain: readonly IHexTerrain[],
+): ReadonlyMap<string, ITacticalMapHexProjection> {
+  return buildTacticalMapHexProjectionLookup({
+    hexes: generateHexesInRadius(mapRadius),
+    terrainLookup: buildTerrainLookup(hexTerrain),
+    movementRangeLookup: new Map(),
+    combatRangeLookup: new Map(),
+  });
+}
+
+/**
+ * The live hover row changes the facts of its own hex only. Route previews
+ * and the unreachable mark reach the map as separate props.
+ */
+function withHoveredHex(
+  restingFrame: ITacticalMapProjectionFrame,
+  movementRange: readonly IMovementRangeHex[],
+  hoverMovementInfo: IMovementRangeHex | undefined,
+): ITacticalMapProjectionFrame {
+  if (!hoverMovementInfo) return restingFrame;
+  const key = coordToKey(hoverMovementInfo.hex);
+  const resting = restingFrame.lookup.get(key);
+  if (!resting) return restingFrame;
+  const rangeRows = movementRange.filter(({ hex }) =>
+    hexEquals(hex, resting.hex),
+  );
+  const hovered = buildTacticalMapHexProjection({
+    hex: resting.hex,
+    terrain: resting.terrain,
+    movement: withSameHexMovementOptions(
+      withHoverMovementRows(rangeRows, hoverMovementInfo),
+    ),
+    combat: resting.combat,
+    combatLosBlockerFor: resting.combatLosBlockerFor,
+    inLegacyAttackRange: false,
+  });
+  return {
+    ...restingFrame,
+    lookup: new Map(restingFrame.lookup).set(key, hovered),
   };
 }
 
@@ -189,7 +254,6 @@ function buildTerrainLookup(
 
 function buildMovementRangeLookup(
   movementRange: readonly IMovementRangeHex[],
-  hoverMovementInfo: IMovementRangeHex | undefined,
 ): ReadonlyMap<string, IMovementRangeHex> {
   const grouped = new Map<string, IMovementRangeHex[]>();
   for (const movement of movementRange) {
@@ -197,13 +261,6 @@ function buildMovementRangeLookup(
     const entries = grouped.get(key) ?? [];
     entries.push(movement);
     grouped.set(key, entries);
-  }
-  if (hoverMovementInfo) {
-    const key = coordToKey(hoverMovementInfo.hex);
-    grouped.set(
-      key,
-      withHoverMovementRows(grouped.get(key) ?? [], hoverMovementInfo),
-    );
   }
 
   const lookup = new Map<string, IMovementRangeHex>();

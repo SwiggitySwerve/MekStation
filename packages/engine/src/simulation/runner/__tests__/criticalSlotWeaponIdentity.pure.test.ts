@@ -2,7 +2,7 @@
  * Phase 2 follow-through tests for pure, stateless critical-slot weapon
  * identity binding across the real hydration boundary (`UnitHydrationCriticalSlots.ts`),
  * explicit per-slot classification (`UnitHydrationCriticalSlotClassification.ts`),
- * and deterministic direct singular lookups (`UnitHydrationCriticalSlotSupport.ts`).
+ * and deterministic direct singular lookups (`criticalSlotWeaponIdentity.ts`).
  *
  * Pinned MegaMek citations (`config/reference-policy/derivation.json`
  * `goalPins.megamek` = `48fcb2f64a1b3f2d575707ce5653dad64927b587`):
@@ -23,12 +23,12 @@ import type { AmmoLookup } from '@/simulation/runner/UnitHydrationTypes';
 
 import { catalogUnitById } from '@/__tests__/helpers/catalogUnits.test-helpers';
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
+import { resolveSingularCriticalSlotWeaponBinding } from '@/simulation/runner/criticalSlotWeaponIdentity';
 import {
   defaultCatalogAmmoLookup,
   hydrateCriticalSlotManifestFromFullUnit,
 } from '@/simulation/runner/UnitHydration';
 import { classifyCriticalSlotComponent } from '@/simulation/runner/UnitHydrationCriticalSlotClassification';
-import { weaponForCriticalSlot } from '@/simulation/runner/UnitHydrationCriticalSlotSupport';
 import { FiringArc } from '@/types/gameplay';
 
 function makeWeapon(
@@ -234,13 +234,25 @@ describe('Phase 2 pure location-level critical-slot weapon binding', () => {
 
     // Repeated ambiguous singular calls return undefined every time (no guessing, no cursor drift).
     expect(
-      weaponForCriticalSlot('Medium Laser', 'CENTER_TORSO', repeated),
+      resolveSingularCriticalSlotWeaponBinding(
+        'Medium Laser',
+        'CENTER_TORSO',
+        repeated,
+      )?.weapon,
     ).toBeUndefined();
     expect(
-      weaponForCriticalSlot('Medium Laser', 'CENTER_TORSO', repeated),
+      resolveSingularCriticalSlotWeaponBinding(
+        'Medium Laser',
+        'CENTER_TORSO',
+        repeated,
+      )?.weapon,
     ).toBeUndefined();
     expect(
-      weaponForCriticalSlot('Medium Laser', 'CENTER_TORSO', repeated),
+      resolveSingularCriticalSlotWeaponBinding(
+        'Medium Laser',
+        'CENTER_TORSO',
+        repeated,
+      )?.weapon,
     ).toBeUndefined();
 
     // Direct singular classification keeps componentType:'weapon' without inventing weaponId.
@@ -259,24 +271,41 @@ describe('Phase 2 pure location-level critical-slot weapon binding', () => {
 
     // Explicit occurrenceIndex remains deterministic and pure.
     expect(
-      weaponForCriticalSlot('Medium Laser', 'CENTER_TORSO', repeated, {
-        occurrenceIndex: 0,
-      })?.id,
+      resolveSingularCriticalSlotWeaponBinding(
+        'Medium Laser',
+        'CENTER_TORSO',
+        repeated,
+        {
+          occurrenceIndex: 0,
+        },
+      )?.weapon?.id,
     ).toBe('medium-laser-0');
     expect(
-      weaponForCriticalSlot('Medium Laser', 'CENTER_TORSO', repeated, {
-        occurrenceIndex: 1,
-      })?.id,
+      resolveSingularCriticalSlotWeaponBinding(
+        'Medium Laser',
+        'CENTER_TORSO',
+        repeated,
+        {
+          occurrenceIndex: 1,
+        },
+      )?.weapon?.id,
     ).toBe('medium-laser-1');
     expect(
-      weaponForCriticalSlot('Medium Laser', 'CENTER_TORSO', repeated, {
-        occurrenceIndex: 2,
-      }),
+      resolveSingularCriticalSlotWeaponBinding(
+        'Medium Laser',
+        'CENTER_TORSO',
+        repeated,
+        {
+          occurrenceIndex: 2,
+        },
+      )?.weapon,
     ).toBeUndefined();
 
     // Unambiguous single mount and front-vs-rear arc disambiguation still resolve directly.
     expect(
-      weaponForCriticalSlot('Medium Laser', 'CENTER_TORSO', [ml0])?.id,
+      resolveSingularCriticalSlotWeaponBinding('Medium Laser', 'CENTER_TORSO', [
+        ml0,
+      ])?.weapon?.id,
     ).toBe('medium-laser-0');
     const frontLaser = makeWeapon({
       id: 'medium-laser-0',
@@ -291,10 +320,11 @@ describe('Phase 2 pure location-level critical-slot weapon binding', () => {
       mountingArcs: [FiringArc.Rear],
     });
     expect(
-      weaponForCriticalSlot('Medium Laser (R)', 'CENTER_TORSO', [
-        frontLaser,
-        rearLaser,
-      ])?.id,
+      resolveSingularCriticalSlotWeaponBinding(
+        'Medium Laser (R)',
+        'CENTER_TORSO',
+        [frontLaser, rearLaser],
+      )?.weapon?.id,
     ).toBe('medium-laser-1');
     expect(
       classifyCriticalSlotComponent('Medium Laser', 'CENTER_TORSO', [

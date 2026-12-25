@@ -4,7 +4,6 @@ import type {
   IGmTimeCascadeInterventionState,
   IGmPrivateMetadata,
   IInterventionLedgerCommand,
-  InterventionDomain,
 } from '@/types/interventions';
 
 import { createCampaign } from '@/types/campaign/Campaign';
@@ -44,10 +43,6 @@ interface DeferredCommandPayload {
   readonly privateMetadata: IGmPrivateMetadata;
 }
 
-const deferredDomains = [
-  'time',
-] as const satisfies readonly InterventionDomain[];
-
 const gmAuthority: IGmAuthorityContext = {
   actorId: 'gm-1',
   role: 'gm',
@@ -78,14 +73,12 @@ function makeState(): CampaignBoundaryState {
   };
 }
 
-function makeCommand(
-  domain: InterventionDomain,
-): IInterventionLedgerCommand<DeferredCommandPayload> {
+function makeCommand(): IInterventionLedgerCommand<DeferredCommandPayload> {
   return {
-    domain,
-    kind: domain === 'time' ? 'fix' : 'undo',
+    domain: 'time',
+    kind: 'fix',
     actorId: 'gm-1',
-    targetRefs: [`${domain}:root`],
+    targetRefs: ['time:root'],
     payload: {
       privateMetadata: {
         reason: 'GM wants to adjust a campaign cascade.',
@@ -138,64 +131,61 @@ function makeRegisteredTimeCommand(): IInterventionLedgerCommand<IGmTimeCascadeI
 }
 
 describe('GM campaign intervention boundaries', () => {
-  it.each(deferredDomains)(
-    'defers %s interventions without mutating campaign roots',
-    (domain) => {
-      const state = makeState();
-      const ledger = new InterventionLedger<CampaignBoundaryState>();
-      const logs: Array<{
-        readonly message: string;
-        readonly entry: IGmDeferredInterventionAttemptLog;
-      }> = [];
+  it('defers time interventions without mutating campaign roots', () => {
+    const state = makeState();
+    const ledger = new InterventionLedger<CampaignBoundaryState>();
+    const logs: Array<{
+      readonly message: string;
+      readonly entry: IGmDeferredInterventionAttemptLog;
+    }> = [];
 
-      const preview = createGmCascadePreview({
-        ledger,
-        command: makeCommand(domain),
-        state,
-        authority: gmAuthority,
-        interventionId: `gm-int-${domain}`,
-        emitDeferredLog(message, entry): void {
-          logs.push({ message, entry });
-        },
-      });
-      const result = approveGmCascadePreview({
-        ledger,
-        preview,
-        state,
-      });
+    const preview = createGmCascadePreview({
+      ledger,
+      command: makeCommand(),
+      state,
+      authority: gmAuthority,
+      interventionId: 'gm-int-time',
+      emitDeferredLog(message, entry): void {
+        logs.push({ message, entry });
+      },
+    });
+    const result = approveGmCascadePreview({
+      ledger,
+      preview,
+      state,
+    });
 
-      expect(preview).toMatchObject({
-        interventionId: `gm-int-${domain}`,
-        status: 'deferred',
-        domain,
-        targetRefs: [`${domain}:root`],
-        affectedStateRefs: [`${domain}:root`],
-        projectedEvents: [],
-        conflicts: [],
-      });
-      expect(result).toMatchObject({
-        status: 'blocked',
-        state,
-        appended: false,
-      });
-      expect(result.state).toBe(state);
-      expect(ledger.getRecords()).toEqual([]);
-      expect(logs).toHaveLength(1);
-      expect(logs[0]).toMatchObject({
-        message: '[gm-intervention:domain-deferred]',
-        entry: {
-          level: 'warn',
-          service: 'gm-intervention',
-          event: 'domain-deferred',
-          actorId: 'gm-1',
-          domain,
-          kind: domain === 'time' ? 'fix' : 'undo',
-          targetRefs: [`${domain}:root`],
-        },
-      });
-      expect(JSON.stringify(result.state)).toBe(JSON.stringify(makeState()));
-    },
-  );
+    expect(preview).toMatchObject({
+      interventionId: 'gm-int-time',
+      status: 'deferred',
+      domain: 'time',
+      targetRefs: ['time:root'],
+      affectedStateRefs: ['time:root'],
+      projectedEvents: [],
+      conflicts: [],
+    });
+    expect(result).toMatchObject({
+      status: 'blocked',
+      state,
+      appended: false,
+    });
+    expect(result.state).toBe(state);
+    expect(ledger.getRecords()).toEqual([]);
+    expect(logs).toHaveLength(1);
+    expect(logs[0]).toMatchObject({
+      message: '[gm-intervention:domain-deferred]',
+      entry: {
+        level: 'warn',
+        service: 'gm-intervention',
+        event: 'domain-deferred',
+        actorId: 'gm-1',
+        domain: 'time',
+        kind: 'fix',
+        targetRefs: ['time:root'],
+      },
+    });
+    expect(JSON.stringify(result.state)).toBe(JSON.stringify(makeState()));
+  });
 
   it('logs deferred time attempts without exposing hidden scenario notes', () => {
     const state = makeState();
@@ -207,7 +197,7 @@ describe('GM campaign intervention boundaries', () => {
 
     const preview = createGmCascadePreview({
       ledger,
-      command: makeCommand('time'),
+      command: makeCommand(),
       state,
       authority: gmAuthority,
       interventionId: 'gm-int-safe-log',

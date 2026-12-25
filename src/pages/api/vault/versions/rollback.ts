@@ -2,6 +2,9 @@
  * Version Rollback API
  *
  * POST /api/vault/versions/rollback - Rollback to a specific version
+ *
+ * Refused with 400 while the version history service has no way to write
+ * content back (VersionHistoryService.rollbackToVersion); nothing is changed.
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

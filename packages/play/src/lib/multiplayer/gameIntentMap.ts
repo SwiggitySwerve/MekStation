@@ -87,10 +87,6 @@ export interface IStandPayload {
   readonly unitId: string;
 }
 
-export interface IGoPronePayload {
-  readonly unitId: string;
-}
-
 export interface IChangeAltitudePayload {
   readonly unitId: string;
   readonly direction: 'up' | 'down';
@@ -99,11 +95,6 @@ export interface IChangeAltitudePayload {
 export interface IActivateMovementEnhancementPayload {
   readonly unitId: string;
   readonly enhancement: MovementEnhancementActivationKind;
-}
-
-export interface ITorsoTwistPayload {
-  readonly unitId: string;
-  readonly secondaryFacing: number;
 }
 
 export interface IClearTurretJamPayload {
@@ -196,11 +187,6 @@ export interface IEjectPayload {
 
 export type WithdrawalEdge = 'north' | 'south' | 'east' | 'west';
 
-export interface IWithdrawPayload {
-  readonly unitId: string;
-  readonly edge: WithdrawalEdge;
-}
-
 // =============================================================================
 // Intent constructors
 // =============================================================================
@@ -225,13 +211,6 @@ export function standIntent(
   return { type: 'stand', payload, authorPeerId };
 }
 
-export function goProneIntent(
-  authorPeerId: string,
-  payload: IGoPronePayload,
-): IGameIntent {
-  return { type: 'goProne', payload, authorPeerId };
-}
-
 export function changeAltitudeIntent(
   authorPeerId: string,
   payload: IChangeAltitudePayload,
@@ -244,13 +223,6 @@ export function activateMovementEnhancementIntent(
   payload: IActivateMovementEnhancementPayload,
 ): IGameIntent {
   return { type: 'activateMovementEnhancement', payload, authorPeerId };
-}
-
-export function torsoTwistIntent(
-  authorPeerId: string,
-  payload: ITorsoTwistPayload,
-): IGameIntent {
-  return { type: 'torsoTwist', payload, authorPeerId };
 }
 
 export function clearTurretJamIntent(
@@ -371,13 +343,6 @@ export function ejectIntent(
   payload: IEjectPayload,
 ): IGameIntent {
   return { type: 'eject', payload, authorPeerId };
-}
-
-export function withdrawIntent(
-  authorPeerId: string,
-  payload: IWithdrawPayload,
-): IGameIntent {
-  return { type: 'withdraw', payload, authorPeerId };
 }
 
 export function declareResultIntent(

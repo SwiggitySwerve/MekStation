@@ -159,14 +159,10 @@ const charge = buildPhysicalAttackCommands().find(
 )!;
 
 export {
-  CoverLevel,
   GamePhase,
   MovementType,
   RangeBracket,
   buildCommandPreview,
-  buildMovementCommands,
-  buildPhysicalAttackCommands,
-  buildWeaponAttackCommands,
   charge,
   fire,
   makeCombatInfo,

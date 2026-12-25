@@ -5,10 +5,9 @@ const {
   TacticalCommandShell,
   act,
   render,
-  renderHook,
   useShellSlotRegistryContext,
-  useTacticalShell,
 } = H;
+
 describe('ShellSlot', () => {
   function renderShellWith(children: React.ReactNode) {
     return render(

@@ -104,14 +104,6 @@ export function buildCommandPreview(
 ): ICommandPreview | null {
   if (!command) return null;
 
-  // If the command supplies its own preview() builder use it first —
-  // adapter authors can return a more accurate preview when the
-  // engine state is reachable in context.
-  if (command.preview) {
-    const builderResult = command.preview(ctx);
-    if (builderResult) return builderResult;
-  }
-
   switch (command.category) {
     case 'movement':
       return buildMovementPreview(inputs);

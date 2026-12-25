@@ -189,7 +189,7 @@ export function DeploymentZonePreview({
             Deployment Preview
           </h3>
           <span className="text-text-theme-muted text-xs">
-            r={radius} · {hexes.length} hexes
+            r={radius} · {plural(hexes.length, 'hex', 'hexes')}
           </span>
         </div>
 

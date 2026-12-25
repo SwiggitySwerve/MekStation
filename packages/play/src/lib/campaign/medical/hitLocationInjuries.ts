@@ -7,6 +7,7 @@ import type { IInjury } from '@/types/campaign/Person';
 
 import type { RandomFn } from './standardMedical';
 
+import { roll1d6, roll2d6 } from '../utils/campaignDice';
 import { abilityTimePercent, healingDays } from './advancedMedical';
 import { isMissingLimb, type INewInjury } from './alternateInjuries';
 
@@ -77,7 +78,6 @@ const PERMANENT = new Set(['CTE', 'Severed Spine', 'Missing Limb']);
 /** These take a d6 of days more (`InjuryTypes.java`, `modifyInjuryTime`). */
 const EXTRA_DIE = new Set(['Laceration', 'Fracture', 'Puncture']);
 
-const d6 = (random: RandomFn) => Math.floor(random() * 6) + 1;
 const percentile = (random: RandomFn) => Math.floor(random() * 100);
 
 function baseDays(type: string, severity: number): number {
@@ -97,7 +97,7 @@ function advancedInjury(
   { id, date, abilities, random }: INewInjury,
   severity = 1,
 ): IInjury {
-  const extra = type === 'Laceration' ? d6(random) : 0;
+  const extra = type === 'Laceration' ? roll1d6(random) : 0;
   const first = healingDays(
     baseDays(type, severity) + extra,
     abilities,
@@ -105,8 +105,8 @@ function advancedInjury(
   );
   let percent = 100;
   const swing = percentile(random);
-  if (swing < 5) percent += d6(random) < 4 ? swing : -swing;
-  const time = first + (EXTRA_DIE.has(type) ? d6(random) : 0);
+  if (swing < 5) percent += roll1d6(random) < 4 ? swing : -swing;
+  const time = first + (EXTRA_DIE.has(type) ? roll1d6(random) : 0);
   const days = Math.max(
     1,
     Math.round((time * percent * abilityTimePercent(abilities)) / 10_000),
@@ -190,7 +190,7 @@ function hitInjuries(
       let roll = Math.floor(random() * 200) + 1;
       location = table.find(([chances]) => (roll -= chances) <= 0)![1];
     } while (missing.has(location));
-    const twice = d6(random) + d6(random) + hits + (inCockpit ? 0 : 2) > 12;
+    const twice = roll2d6(random) + hits + (inCockpit ? 0 : 2) > 12;
     taken.set(location, (taken.get(location) ?? 0) + (twice ? 2 : 1));
   }
   let fresh = Array.from(taken).flatMap(([location, count]) =>

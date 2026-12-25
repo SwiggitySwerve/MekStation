@@ -13,7 +13,6 @@ export interface BaseEffectProps {
   readonly durationMs?: number;
   readonly delayMs?: number;
   readonly testId?: string;
-  readonly reducedMotion?: boolean;
 }
 
 export interface LineEffectProps extends BaseEffectProps {
@@ -26,6 +25,7 @@ export interface LineEffectProps extends BaseEffectProps {
 
 export interface PointEffectProps extends BaseEffectProps {
   readonly center: EffectPoint;
+  readonly reducedMotion?: boolean;
 }
 
 export type AttackEffectAnimationName =

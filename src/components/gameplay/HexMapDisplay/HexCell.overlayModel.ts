@@ -22,7 +22,6 @@ export type HexOverlayKind =
   | 'hover';
 
 export interface HexOverlayState {
-  readonly fill: string | null;
   readonly hasOverlay: boolean;
   readonly isLegacyAttackRangeFallback: boolean;
   readonly kind: HexOverlayKind | null;
@@ -48,12 +47,11 @@ interface HexOverlayStateOptions {
 
 function createOverlayState(
   paint: HexOverlayState['paint'],
-  options: Omit<HexOverlayState, 'hasOverlay' | 'paint' | 'fill'>,
+  options: Omit<HexOverlayState, 'hasOverlay' | 'paint'>,
 ): HexOverlayState {
   return {
     ...options,
     paint,
-    fill: paint && MAP_HEX_PAINT[paint].fill,
     hasOverlay: options.kind !== null,
   };
 }

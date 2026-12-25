@@ -5,6 +5,10 @@ import {
   preferRegistryEquipment,
   NAME_MAPPINGS_DATA,
 } from '@/utils/construction/equipmentBVCatalogData';
+import {
+  normalizeEquipmentSignalKey,
+  normalizedWithoutTechPrefix,
+} from '@/utils/equipment/equipmentNameKeys';
 
 import type {
   AmmoLookup,
@@ -13,11 +17,7 @@ import type {
   WeaponLookup,
 } from './UnitHydrationTypes';
 
-import {
-  normalizeCriticalSlotText,
-  normalizeEquipmentSignalKey,
-  normalizedWithoutTechPrefix,
-} from './UnitHydrationText';
+import { normalizeCriticalSlotText } from './UnitHydrationText';
 
 const SOURCE_BACKED_WEAPON_LOOKUP_ALIASES = {
   'plasma-cannon': 'clan-plasma-cannon',
@@ -28,17 +28,9 @@ const SOURCE_BACKED_WEAPON_LOOKUP_ALIASES = {
   isplasmarifle: 'plasma-rifle',
 } satisfies Readonly<Record<string, string>>;
 
-interface CatalogWeaponCandidate {
-  readonly id: string;
-  readonly name: string;
-  readonly subType?: string;
-  readonly damage: number | string;
-  readonly heat: number;
-  readonly ranges: ICatalogWeaponStats['ranges'];
-  readonly ammoPerTon: number;
-  readonly special: readonly string[];
+type CatalogWeaponCandidate = ICatalogWeaponStats & {
   readonly techBase?: unknown;
-}
+};
 
 function normalizeAmmoLookupKey(idOrName: string): string {
   return normalizeCriticalSlotText(idOrName);

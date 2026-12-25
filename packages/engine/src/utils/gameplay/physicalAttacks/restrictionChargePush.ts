@@ -5,12 +5,12 @@ import type { IPhysicalAttackInput, IPhysicalAttackRestriction } from './types';
 import { firedMovementAttackRestriction } from './chargeAndFire';
 import { physicalElevationRestriction } from './elevation';
 import {
-  bothArmsCarryingCargo,
   chargeAttackerCapabilityRestriction,
   chargeAttackerMovementRestriction,
   chargeTargetClassRestriction,
   chargeTargetStateRestriction,
-} from './restrictionActionValidationHelpers';
+} from './restrictionChargeValidationHelpers';
+import { bothArmsCarryingCargo } from './restrictionLimbValidationHelpers';
 import {
   DEFAULT_STANDING_MEK_HEIGHT,
   PUSH_BLOCKED_TARGET_OBJECT_TYPES,

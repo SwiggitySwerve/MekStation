@@ -20,9 +20,6 @@ import type {
 // Constants
 // =============================================================================
 
-/** Current identity format version */
-const IDENTITY_VERSION = '1.0.0';
-
 /** Friend code alphabet (unambiguous characters) */
 const FRIEND_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -481,4 +478,4 @@ export async function verifyMessage(
 // Export Utilities
 // =============================================================================
 
-export { toBase64, fromBase64, IDENTITY_VERSION, FRIEND_CODE_ALPHABET };
+export { toBase64, fromBase64, FRIEND_CODE_ALPHABET };

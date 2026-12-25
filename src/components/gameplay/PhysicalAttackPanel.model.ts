@@ -247,6 +247,7 @@ export function buildPhysicalAttackForecastInput({
   targetState,
   session,
   physicalAttackPlan,
+  selectedTargetIsINarcPod,
   attackerTonnage,
   targetTonnage,
   physicalGrid,
@@ -311,6 +312,7 @@ export function buildPhysicalAttackForecastInput({
     optionalRules: session?.config.optionalRules,
     attackerDestroyedLocations: selected.state.destroyedLocations,
     targetUnitType: targetUnit?.unitType,
+    targetIsINarcPod: selectedTargetIsINarcPod,
     ...physicalAttackCircumstances(selected.state, targetState),
     hexesMoved: selected.state.hexesMovedThisTurn,
     ...attackerWeaponUsage.forAttack({

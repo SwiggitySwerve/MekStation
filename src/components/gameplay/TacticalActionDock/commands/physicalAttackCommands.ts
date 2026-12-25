@@ -11,6 +11,7 @@ import type { ITacticalCommandContext } from '@/types/gameplay';
 import { GamePhase, type ITacticalCommand } from '@/types/gameplay';
 import {
   physicalAttackTypeLabel,
+  type PhysicalAttackLimb,
   type PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks/types';
 
@@ -71,17 +72,15 @@ function gasCommands(
       ),
     )
     .map((attackType) =>
-      declaredAttackCommand(attackType, physicalAttackTypeLabel(attackType)),
+      attackCommand(attackType, physicalAttackTypeLabel(attackType)),
     );
 }
 
-/**
- * An attack that names no limb: open when the projection allows it, and
- * committed as its attack type alone.
- */
-function declaredAttackCommand(
+/** An order that needs nothing but the target, and a fixed limb if it has one. */
+function attackCommand(
   attackType: PhysicalAttackType,
   label: string,
+  limb?: PhysicalAttackLimb,
 ): ITacticalCommand {
   return {
     id: `physical.${attackType}`,
@@ -92,12 +91,15 @@ function declaredAttackCommand(
     undoable: false,
     targetsEnemy: true,
     availability: (ctx) => requireProjectedPhysicalAttack(ctx, [attackType]),
-    commit: () => ({ actionId: 'physical-attack', payload: { attackType } }),
+    commit: () => ({
+      actionId: 'physical-attack',
+      payload: { attackType, ...(limb ? { limb } : {}) },
+    }),
   };
 }
 
 /** A ProtoMech's attack on a unit in its own hex. */
-const PhysicalFrenzyCommand = declaredAttackCommand('frenzy', 'Frenzy');
+const PhysicalFrenzyCommand = attackCommand('frenzy', 'Frenzy');
 
 const PhysicalVibroClawCommand: ITacticalCommand = {
   id: 'physical.vibro-claw',
@@ -118,77 +120,29 @@ const PhysicalVibroClawCommand: ITacticalCommand = {
   },
 };
 
-const PhysicalPunchCommand = declaredAttackCommand('punch', 'Punch');
-const PhysicalKickCommand = declaredAttackCommand('kick', 'Kick');
-const PhysicalPushCommand = declaredAttackCommand('push', 'Push');
-const PhysicalTripCommand = declaredAttackCommand('trip', 'Trip');
-const PhysicalThrashCommand = declaredAttackCommand('thrash', 'Thrash');
-
-const PhysicalJumpJetAttackCommand: ITacticalCommand = {
-  id: 'physical.jump-jet-attack',
-  category: 'physical',
-  label: 'Jump Jet Attack',
-  phaseConstraints: [GamePhase.PhysicalAttack],
-  requiresConfirmation: true,
-  undoable: false,
-  targetsEnemy: true,
-  availability(ctx) {
-    return requireProjectedPhysicalAttack(ctx, ['jump-jet-attack']);
-  },
-  commit() {
-    return {
-      actionId: 'physical-attack',
-      payload: { attackType: 'jump-jet-attack', limb: 'rightLeg' },
-    };
-  },
-};
-
-const PhysicalBrushOffCommand: ITacticalCommand = {
-  id: 'physical.brush-off',
-  category: 'physical',
-  label: 'Brush Off',
-  phaseConstraints: [GamePhase.PhysicalAttack],
-  requiresConfirmation: true,
-  undoable: false,
-  targetsEnemy: true,
-  availability(ctx) {
-    return requireProjectedPhysicalAttack(ctx, ['brush-off']);
-  },
-  commit() {
-    return {
-      actionId: 'physical-attack',
-      payload: { attackType: 'brush-off', limb: 'rightArm' },
-    };
-  },
-};
-
-const PhysicalGrappleCommand = declaredAttackCommand('grapple', 'Grapple');
-const PhysicalBreakGrappleCommand = declaredAttackCommand(
+const PhysicalPunchCommand = attackCommand('punch', 'Punch');
+const PhysicalKickCommand = attackCommand('kick', 'Kick');
+const PhysicalPushCommand = attackCommand('push', 'Push');
+const PhysicalTripCommand = attackCommand('trip', 'Trip');
+const PhysicalThrashCommand = attackCommand('thrash', 'Thrash');
+const PhysicalJumpJetAttackCommand = attackCommand(
+  'jump-jet-attack',
+  'Jump Jet Attack',
+  'rightLeg',
+);
+const PhysicalBrushOffCommand = attackCommand(
+  'brush-off',
+  'Brush Off',
+  'rightArm',
+);
+const PhysicalGrappleCommand = attackCommand('grapple', 'Grapple');
+const PhysicalBreakGrappleCommand = attackCommand(
   'break-grapple',
   'Break Grapple',
 );
-const PhysicalChargeCommand = declaredAttackCommand('charge', 'Charge');
-
-const PhysicalDeathFromAboveCommand: ITacticalCommand = {
-  id: 'physical.dfa',
-  category: 'physical',
-  label: 'Death From Above',
-  phaseConstraints: [GamePhase.PhysicalAttack],
-  requiresConfirmation: true,
-  undoable: false,
-  targetsEnemy: true,
-  availability(ctx) {
-    const base = requireProjectedPhysicalAttack(ctx, ['dfa']);
-    if (!base.available) return base;
-    // DFA requires jump-jet capacity. Until the context carries unit
-    // capabilities, the engine refuses non-jumping units. Wave 7.3+
-    // upgrades this to a `disabledReason: "No jump jets equipped."`
-    return { available: true };
-  },
-  commit() {
-    return { actionId: 'physical-attack', payload: { attackType: 'dfa' } };
-  },
-};
+const PhysicalChargeCommand = attackCommand('charge', 'Charge');
+// The rules refuse a unit without jump jets.
+const PhysicalDeathFromAboveCommand = attackCommand('dfa', 'Death From Above');
 
 /**
  * A hand weapon's command: open only when the unit holds the weapon, and

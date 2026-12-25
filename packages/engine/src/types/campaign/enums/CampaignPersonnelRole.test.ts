@@ -9,8 +9,6 @@ import {
   isCombatRole,
   isSupportRole,
   isCivilianRole,
-  getRolesByCategory,
-  ALL_CAMPAIGN_PERSONNEL_ROLES,
 } from './CampaignPersonnelRole';
 
 describe('CampaignPersonnelRole Enum Expansion', () => {
@@ -188,58 +186,19 @@ describe('CampaignPersonnelRole Enum Expansion', () => {
     });
   });
 
-  describe('getRolesByCategory()', () => {
-    it('should return 14 combat roles', () => {
-      const combatRoles = getRolesByCategory('combat');
-      expect(combatRoles).toHaveLength(14);
+  describe('role category sets', () => {
+    const roles = Object.values(CampaignPersonnelRole);
+
+    it('should have 14 combat roles', () => {
+      expect(roles.filter(isCombatRole)).toHaveLength(14);
     });
 
-    it('should return 12 support roles', () => {
-      const supportRoles = getRolesByCategory('support');
-      expect(supportRoles).toHaveLength(12);
+    it('should have 12 support roles', () => {
+      expect(roles.filter(isSupportRole)).toHaveLength(12);
     });
 
-    it('should return 19 civilian roles', () => {
-      const civilianRoles = getRolesByCategory('civilian');
-      expect(civilianRoles).toHaveLength(19);
-    });
-
-    it('should return all combat roles', () => {
-      const combatRoles = getRolesByCategory('combat');
-      expect(combatRoles).toContain(CampaignPersonnelRole.PILOT);
-      expect(combatRoles).toContain(CampaignPersonnelRole.SOLDIER);
-      expect(combatRoles).toContain(CampaignPersonnelRole.AEROSPACE_PILOT);
-    });
-
-    it('should return all support roles', () => {
-      const supportRoles = getRolesByCategory('support');
-      expect(supportRoles).toContain(CampaignPersonnelRole.TECH);
-      expect(supportRoles).toContain(CampaignPersonnelRole.DOCTOR);
-      expect(supportRoles).toContain(CampaignPersonnelRole.ADMIN_COMMAND);
-    });
-
-    it('should return all civilian roles', () => {
-      const civilianRoles = getRolesByCategory('civilian');
-      expect(civilianRoles).toContain(CampaignPersonnelRole.DEPENDENT);
-      expect(civilianRoles).toContain(CampaignPersonnelRole.MERCHANT);
-      expect(civilianRoles).toContain(CampaignPersonnelRole.TEACHER);
-    });
-  });
-
-  describe('ALL_CAMPAIGN_PERSONNEL_ROLES Array', () => {
-    it('should contain all 48 roles', () => {
-      expect(ALL_CAMPAIGN_PERSONNEL_ROLES).toHaveLength(48);
-    });
-
-    it('should be frozen (immutable)', () => {
-      expect(Object.isFrozen(ALL_CAMPAIGN_PERSONNEL_ROLES)).toBe(true);
-    });
-
-    it('should contain all enum values', () => {
-      const enumValues = Object.values(CampaignPersonnelRole);
-      enumValues.forEach((role) => {
-        expect(ALL_CAMPAIGN_PERSONNEL_ROLES).toContain(role);
-      });
+    it('should have 19 civilian roles', () => {
+      expect(roles.filter(isCivilianRole)).toHaveLength(19);
     });
   });
 });

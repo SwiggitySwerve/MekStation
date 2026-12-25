@@ -30,11 +30,7 @@ import { MECH_SPRITE_DIAMETER } from '@/constants/hexMap';
 import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
 import { hex6ToRotationDeg } from '@/lib/battle-session/facingRules';
 import { GameSide } from '@/types/gameplay';
-import {
-  ARCHETYPE_GLYPHS,
-  SPRITE_ANCHOR_X,
-  SPRITE_ANCHOR_Y,
-} from '@/utils/sprites/spriteCatalog';
+import { ARCHETYPE_GLYPHS } from '@/utils/sprites/spriteCatalog';
 import { selectSprite } from '@/utils/sprites/spriteSelector';
 
 import { freeForAllName, isExtraSide, sideColor } from '../sideLook';
@@ -329,9 +325,3 @@ function stripOuterSvg(svg: string): string {
   if (openEnd < 0 || closeStart < 0) return svg;
   return svg.slice(openEnd + 1, closeStart);
 }
-
-// Reference the anchor constants so callers that destructure this file
-// (e.g., snapshot generators) can verify the hex center alignment matches
-// the catalog. Re-exports are avoided to keep the public API tight.
-void SPRITE_ANCHOR_X;
-void SPRITE_ANCHOR_Y;

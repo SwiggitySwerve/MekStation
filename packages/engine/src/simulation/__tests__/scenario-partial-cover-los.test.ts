@@ -70,7 +70,7 @@ describe('Scenario: partial cover LOS (P6b — task 6.13)', () => {
   // The leg-hit → miss rule and the runner's `partialCover` wiring landed in
   // the `complete-partial-cover-rules` change:
   //   - `weaponAttack.ts` derives `partialCover` from the target hex's
-  //     terrain via `hexProvidesPartialCover` and threads it into both the
+  //     terrain via `getHexCoverInfo` and threads it into both the
   //     to-hit calculation and `resolveWeaponHit`.
   //   - `resolveWeaponHit` converts a leg hit-location roll on a covered
   //     target into a miss before any damage applies.

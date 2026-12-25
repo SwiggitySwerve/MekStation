@@ -195,6 +195,31 @@ describe('Spotter Mechanics', () => {
       expect(result!.spotter.entityId).toBe('stander');
     });
 
+    it('counts the +1 for a spotter that attacked when picking one', () => {
+      const fired = makeSpotter({
+        entityId: 'fired',
+        position: { q: 4, r: 0 },
+        attackedThisTurn: true,
+      });
+      const idle = makeSpotter({
+        entityId: 'idle',
+        position: { q: 2, r: 0 },
+      });
+      const pick = (tagged?: boolean) =>
+        findBestSpotter(
+          [fired, idle],
+          'attacker-1',
+          'team-A',
+          { q: 5, r: 0 },
+          makeClearGrid(),
+          undefined,
+          tagged,
+        )?.spotter.entityId;
+      expect(pick()).toBe('idle');
+      // A tagged target costs the attacker nothing, so the nearer one wins.
+      expect(pick(true)).toBe('fired');
+    });
+
     it('should fall back to walking spotter when no stationary available', () => {
       const walking = makeSpotter({
         entityId: 'walker',

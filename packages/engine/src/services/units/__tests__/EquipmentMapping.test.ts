@@ -1,12 +1,12 @@
-import { mapEquipment } from '@/services/units/unitLoaderService/equipmentMapping';
+import { mapEquipmentWithDiagnostics } from '@/services/units/unitLoaderService/equipmentMapping';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
 
-describe('mapEquipment', () => {
+describe('mapEquipmentWithDiagnostics', () => {
   it('preserves serialized placement metadata for unresolved equipment', () => {
-    const [mapped] = mapEquipment(
+    const [mapped] = mapEquipmentWithDiagnostics(
       [
         {
           id: 'unknown-roundtrip-equipment',
@@ -19,7 +19,7 @@ describe('mapEquipment', () => {
       TechBase.INNER_SPHERE,
       TechBaseMode.INNER_SPHERE,
       undefined,
-    );
+    ).equipment;
 
     expect(mapped).toMatchObject({
       equipmentId: 'unknown-roundtrip-equipment',

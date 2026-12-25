@@ -57,19 +57,12 @@ export interface HexCellRenderModelOptions extends HexTacticalProjectionProps {
 }
 
 export interface HexCellRenderModel {
-  readonly combatLosBlockerReasons?: string;
-  readonly combatLosBlockerTargetHexes?: string;
   readonly hexLabel: string;
   readonly movementOptions: readonly NonNullable<
     IMovementRangeHex['movementModeOptions']
   >[number][];
   readonly overlayAttributes: SvgDataAttributes;
-  readonly overlayBlockedReasons?: string;
-  readonly overlayLabel?: string;
-  readonly overlayRuleReferences?: string;
-  readonly overlaySourceReferences?: string;
   readonly rootAttributes: SvgDataAttributes;
-  readonly terrainFeatures: NonNullable<IHexTerrain['features']>;
   readonly terrainType: string | null;
 }
 
@@ -230,17 +223,10 @@ export function buildHexCellRenderModel(
   });
 
   return {
-    combatLosBlockerReasons,
-    combatLosBlockerTargetHexes,
     hexLabel,
     movementOptions,
     overlayAttributes,
-    overlayBlockedReasons,
-    overlayLabel,
-    overlayRuleReferences,
-    overlaySourceReferences,
     rootAttributes,
-    terrainFeatures,
     terrainType,
   };
 }

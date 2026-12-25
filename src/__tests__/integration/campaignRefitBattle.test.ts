@@ -21,8 +21,8 @@ import { buildPreparedBattleData } from '@/lib/battle-session/preBattleSessionBu
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { serializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import { createRefitProcessor } from '@/lib/campaign/processors/refitProcessor';
+import { STANDARD_50_TON_CONFIGURATION } from '@/lib/campaign/refit/__tests__/standardConfiguration.test-helpers';
 import { refitWait } from '@/lib/campaign/refit/refitDelivery';
-import { DEFAULT_UNIT_CONFIGURATION } from '@/lib/campaign/refit/unitConfiguration';
 import { partsNeeded } from '@/lib/campaign/repair/partsNeeded';
 import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
 import { readRecordedCatalogDesigns } from '@/lib/multiplayer/server/coopMissionAssignedDesign';
@@ -86,7 +86,7 @@ const atlasUnit: IRosterUnitProjection = {
   readiness: 'Ready',
 };
 const current: MechBuildConfig = {
-  ...DEFAULT_UNIT_CONFIGURATION,
+  ...STANDARD_50_TON_CONFIGURATION,
   tonnage: 100,
   engineRating: 300,
   totalArmorPoints: 304,

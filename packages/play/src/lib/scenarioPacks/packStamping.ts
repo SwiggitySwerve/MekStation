@@ -374,9 +374,6 @@ export interface CanonicalizedEncounterPackResult {
   readonly ids: CanonicalizedEncounterIds;
 }
 
-/** `campaign-<epoch>-<rand>` / `force-<epoch>-<rand>` / `mission-<epoch>-<rand>` (`Campaign.ts:599-626`, `campaignRosterStore.helpers.ts:36-38`). */
-const WALL_CLOCK_ID_PATTERN = /^(?:campaign|force|mission)-\d+-[a-z0-9]+$/;
-
 /**
  * Canonicalizes a captured pack payload's id graph to deterministic,
  * pack-scoped template ids (design D11) and strips the cross-store
@@ -562,16 +559,6 @@ function canonicalizeCampaignPackPayload(
     remapTable,
     `canonicalizePackPayload(campaign, packId=${packId})`,
   );
-  assertNoWallClockResidueInFamily(
-    [clone.campaignId, clone.body?.id, clonedRosterProjection?.campaignId],
-    `canonicalizePackPayload(campaign, packId=${packId})`,
-  );
-  for (const mission of clonedRosterProjection?.missions ?? []) {
-    assertNoWallClockResidueInFamily(
-      [mission.id, mission.campaignId],
-      `canonicalizePackPayload(campaign, packId=${packId})`,
-    );
-  }
 
   return { payload: clone, ids: { campaignId: canonicalCampaignId } };
 }
@@ -604,23 +591,4 @@ function canonicalizeEncounterPackPayload(
   );
 
   return { payload: clone, ids: { matchId: canonicalMatchId } };
-}
-
-/**
- * Design D11.1's "no wall-clock-shaped id survives" check, scoped ONLY
- * to the fields that ARE part of a tracked remap family (never the
- * whole document — a legitimate, deliberately-untouched `rootForceId`
- * like `force-1720000000000-abc1234` would otherwise false-positive;
- * force ids are explicitly out of this implementation's remap scope,
- * design D4.1's "self-contained graph" allowance).
- */
-function assertNoWallClockResidueInFamily(
-  familyValues: ReadonlyArray<string | undefined>,
-  context: string,
-): void {
-  for (const value of familyValues) {
-    if (value && WALL_CLOCK_ID_PATTERN.test(value)) {
-      throw new PackIdResidueError(context, '(remapped-family field)', value);
-    }
-  }
 }

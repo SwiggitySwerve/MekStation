@@ -20,6 +20,9 @@ import type { IVerifiedPrincipal } from '@/lib/multiplayer/server/authorization/
 /** Seats the program admits: one GM, two tactical players. */
 export type CampaignSeat = 'gm' | 'player';
 
+/** Tactical seats available per session (the program's "exactly two"). */
+export const TACTICAL_SEAT_LIMIT = 2;
+
 export interface ICampaignSessionMembership {
   readonly campaignId: string;
   readonly sessionId: string;

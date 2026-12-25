@@ -32,8 +32,10 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IEncounter } from '@/types/encounter';
 
-import { buildEncounterFromScenario } from '@/lib/campaign/encounter/buildEncounterFromScenario';
-import { isScenarioGeneratedPayload } from '@/lib/campaign/encounter/scenarioEventPayload';
+import {
+  buildEncounterFromScenario,
+  type IScenarioGeneratedPayload,
+} from '@/lib/campaign/encounter/buildEncounterFromScenario';
 
 import {
   DayPhase,
@@ -80,6 +82,28 @@ export type ICampaignWithBridgeState = ICampaign & IBridgeCampaignExtensions;
  * day's `scenario_generated` events exist when the bridge consumes them.
  */
 const SCENARIO_ENCOUNTER_BRIDGE_PHASE: number = DayPhase.EVENTS + 10;
+
+/**
+ * Narrow an arbitrary day-event `data` record to the
+ * `scenario_generated` payload shape. Guards the bridge against
+ * malformed or partial events without throwing.
+ */
+export function isScenarioGeneratedPayload(
+  data: unknown,
+): data is IScenarioGeneratedPayload {
+  if (typeof data !== 'object' || data === null) return false;
+  const payload = data as Partial<IScenarioGeneratedPayload>;
+  return (
+    typeof payload.scenarioType === 'string' &&
+    typeof payload.opForBV === 'number' &&
+    typeof payload.teamId === 'string' &&
+    typeof payload.contractId === 'string' &&
+    typeof payload.contractName === 'string' &&
+    typeof payload.scenarioId === 'string' &&
+    typeof payload.conditions === 'object' &&
+    payload.conditions !== null
+  );
+}
 
 // =============================================================================
 // Pure Bridge Application

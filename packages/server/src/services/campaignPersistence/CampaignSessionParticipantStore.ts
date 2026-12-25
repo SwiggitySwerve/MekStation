@@ -27,11 +27,11 @@ import type {
   BindParticipantResult,
 } from '@/lib/events/storeCapabilityPorts';
 
+import { TACTICAL_SEAT_LIMIT } from '@/lib/events/storeCapabilityPorts';
 import { isSqliteUniqueConstraintError } from '@/services/persistence/sqliteConstraintErrors';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 
-/** Tactical seats available per session (the program's "exactly two"). */
-export const TACTICAL_SEAT_LIMIT = 2;
+export { TACTICAL_SEAT_LIMIT };
 
 interface IRow {
   readonly campaign_id: string;

@@ -124,9 +124,7 @@ function blkTypeHeader(
   if (chassis === 'CLAN') return 'Clan Level 2';
   if (chassis === 'INNER_SPHERE' || chassis === 'IS') return 'IS Level 2';
   const normalized = techBase?.trim().toUpperCase() ?? '';
-  return normalized === 'CLAN' || normalized === TechBase.CLAN.toUpperCase()
-    ? 'Clan Level 2'
-    : 'IS Level 2';
+  return normalized === 'CLAN' ? 'Clan Level 2' : 'IS Level 2';
 }
 
 function computeProjectedCarryingWeight(

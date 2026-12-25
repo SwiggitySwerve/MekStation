@@ -1,7 +1,7 @@
 // Shared comparison rules for the runtime-parity tools. They are C1's, not a second mapping:
 // parity-0c/compare/compare-family.cjs and term-compare.ts compare raw term keys one by one with
 // |a - b| <= 1e-9 * max(1, |b|) and no comparator folding, so a Java term the runtime does not
-// name is `absent`, never silently matched. Totals (BV) compare exactly; the tolerance is for
+// name is `absent`, never silently matched. The tolerance is for
 // aggregates and terms only (large-aero aggregates move about 1 ulp with list order).
 
 export const REL_TOL = 1e-9;
@@ -11,9 +11,6 @@ export const closeEnough = (a, b) =>
   typeof a === 'number' &&
   typeof b === 'number' &&
   Math.abs(a - b) <= REL_TOL * Math.max(1, Math.abs(b));
-
-/** Exact equality for totals; null never equals a number. */
-export const sameTotal = (a, b) => a !== null && a !== undefined && a === b;
 
 const category = (key) => key.split('.')[0];
 
@@ -61,13 +58,3 @@ export function diffTerms(a, b) {
   }
   return diffs;
 }
-
-/** The sequence a validation issue list is compared on: severity, raw field and message, in order. */
-export const issueSignature = (issues) =>
-  (issues ?? []).map((i) => [
-    String(i.severity),
-    i.field ?? null,
-    String(i.message),
-  ]);
-
-export const sameSequence = (a, b) => JSON.stringify(a) === JSON.stringify(b);

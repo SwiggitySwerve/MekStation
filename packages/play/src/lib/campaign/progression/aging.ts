@@ -8,6 +8,8 @@ import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import { experienceRank } from '@/lib/campaign/personnel/supportSkills';
 
+import { roll1d6 } from '../utils/campaignDice';
+
 const COMING_OF_AGE = 16;
 const COMING_OF_AGE_XP = 5;
 
@@ -56,7 +58,7 @@ export function rollBirthDate(
   random: () => number,
   today: Date,
 ): string {
-  const die = () => Math.floor(random() * 6) + 1;
+  const die = () => roll1d6(random);
   const dice = 2 * experienceRank(entry, pilot) + 1;
   let age = 14;
   for (let count = 0; count < dice; count++) {

@@ -7,7 +7,7 @@ import {
 import { turnUnit } from '@/utils/gameplay/__tests__/sequencedRoster';
 
 import { createPSRResolvedEvent } from '../gameEvents';
-import { serializeEvents } from '../gameEvents/serialization';
+import { serializeEvent } from '../gameEvents/serialization';
 import { createGameSession, startGame } from '../gameSession';
 import { attemptStandUp, resolvePendingPSRs } from '../gameSessionPSR';
 import { createDefaultComponentDamage } from '../gameSessionPSRResolution';
@@ -83,7 +83,7 @@ describe('session PSR automatic failure writers', () => {
       passed: false,
     });
     expect(resolved[0].payload).not.toHaveProperty('targetNumber');
-    expect(() => serializeEvents(next.events)).not.toThrow();
+    expect(() => next.events.map((e) => serializeEvent(e))).not.toThrow();
     expect(
       next.events.some((event) => event.type === GameEventType.UnitFell),
     ).toBe(true);
@@ -102,7 +102,7 @@ describe('session PSR automatic failure writers', () => {
     });
     expect(resolved?.payload).not.toHaveProperty('targetNumber');
     expect(roller).not.toHaveBeenCalled();
-    expect(() => serializeEvents(next.events)).not.toThrow();
+    expect(() => next.events.map((e) => serializeEvent(e))).not.toThrow();
     expect(
       next.events.some((event) => event.type === GameEventType.UnitStood),
     ).toBe(false);

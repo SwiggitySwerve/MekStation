@@ -9,7 +9,6 @@
  * entry is missing. A missing or deleted design leaves the entry absent;
  * nothing is ever substituted.
  */
-import { render, screen } from '@testing-library/react';
 
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { ICampaign } from '@/types/campaign/Campaign';
@@ -73,7 +72,7 @@ const canonicalMock = jest.requireMock(
 /** The accessor signature `registerCampaignStoreAccessor` expects. */
 type MockAccessor = Parameters<typeof registerCampaignStoreAccessor>[0];
 
-import { RosterUnitCard } from '@/components/campaign/RosterStateCards';
+import { computeDamagePercent } from '@/components/campaign/RosterStateCards';
 
 import {
   installCampaignPersistenceWiring,
@@ -421,7 +420,7 @@ describe('campaign unit max-state population', () => {
     expect(customUnitApiService.getById).not.toHaveBeenCalled();
   });
 
-  it('names the unavailable revision on the roster even before the unit takes damage', async () => {
+  it('leaves the entry absent when the recorded revision is unavailable', async () => {
     seedCampaign();
     const unit = projection({
       unitSource: 'custom',
@@ -431,10 +430,10 @@ describe('campaign unit max-state population', () => {
     useCampaignRosterStore.getState().addUnit(unit);
     jest.mocked(customUnitApiService.getVersion).mockResolvedValue(null);
     await ensureCampaignUnitMaxStates();
-    render(<RosterUnitCard unit={unit} />);
+    expect(customUnitApiService.getVersion).toHaveBeenCalledWith(CUSTOM_REF, 7);
     expect(
-      screen.getByTestId('roster-unit-damage-unavailable'),
-    ).toHaveTextContent(/repair limits unavailable for version 7/i);
+      store.getState().campaign?.unitMaxStates?.['unit-1'],
+    ).toBeUndefined();
   });
 
   it.each(['capital', 'battlearmor', 'infantry', 'protomechs'])(
@@ -522,7 +521,7 @@ describe('campaign unit max-state population', () => {
     expect(store.getState().campaign?.unitMaxStates?.['unit-1']).toBeDefined();
   });
 
-  it('renders a real damage percentage on the roster card once maxima are populated', async () => {
+  it('yields a real damage percentage once maxima are populated', async () => {
     seedCampaign();
     useCampaignRosterStore.getState().addUnit(projection());
     await ensureCampaignUnitMaxStates();
@@ -546,12 +545,10 @@ describe('campaign unit max-state population', () => {
       },
     });
 
-    render(<RosterUnitCard unit={projection()} />);
-
-    expect(screen.getByTestId('roster-unit-damage-percent')).toHaveTextContent(
-      `${Math.round((100 * armor) / (armor + structure))}%`,
+    const state = store.getState().campaign!.unitCombatStates['unit-1'];
+    expect(computeDamagePercent(state, maxState)).toBe(
+      Math.round((100 * armor) / (armor + structure)),
     );
-    expect(screen.queryByTestId('roster-unit-damage-unavailable')).toBeNull();
   });
 
   describe('a persisted roster reads its assigned copies (task 1.2.2)', () => {

@@ -4,16 +4,12 @@
  * Tests for exporting ISerializedUnit objects to MTF (MegaMek Text Format) strings.
  */
 
-import type {
-  ISerializedUnit,
-  ISerializedFluff,
-} from '@/types/unit/UnitSerialization';
+import type { ISerializedFluff } from '@/types/unit/UnitSerialization';
 
 import {
   type MTFExportService,
   getMTFExportService,
 } from '@/services/conversion/MTFExportService';
-import { getMTFParserService } from '@/services/conversion/MTFParserService';
 
 import { createMinimalUnit } from './MTFExportService.test-helpers';
 
@@ -202,10 +198,7 @@ describe('MTFExportService', () => {
     });
 
     it('should omit fluff section when undefined', () => {
-      const unit = createMinimalUnit() as ISerializedUnit & {
-        fluff?: ISerializedFluff;
-      };
-      delete unit.fluff;
+      const unit = createMinimalUnit();
       const result = service.export(unit);
 
       expect(result.content).not.toContain('overview:');

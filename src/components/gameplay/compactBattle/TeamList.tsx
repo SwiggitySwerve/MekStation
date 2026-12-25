@@ -24,7 +24,6 @@ interface ITeamListProps {
   >;
   readonly allies: ReadonlySet<string>;
   readonly focusedId: string | null;
-  readonly compact?: boolean;
   readonly onFocus: (id: string) => void;
 }
 
@@ -52,11 +51,10 @@ export function TeamList({
   allies,
   focusedId,
   onFocus,
-  compact,
 }: ITeamListProps): React.ReactElement {
   const { session, phaseQueueProjection: queue } = view;
   const units = session.units.filter((unit) => allies.has(unit.id));
-  const labels = shortUnitLabels(units, compact ? 'pill' : 'rail');
+  const labels = shortUnitLabels(units, 'pill');
   const list = useRef<HTMLUListElement>(null);
   const [cursor, setCursor] = useState<string | null>(null);
   const ids = units.map((unit) => unit.id);
@@ -128,11 +126,8 @@ export function TeamList({
                 name={focused ? 'location' : 'mech'}
                 className="size-5 shrink-0"
               />
-              <span>{compact ? (short ?? name) : label}</span>
-              <span
-                className={compact ? 'sr-only' : teamStyles.status}
-                data-status={status}
-              >
+              <span>{short ?? name}</span>
+              <span className="sr-only" data-status={status}>
                 {summary}
               </span>
               {status === 'active' && (

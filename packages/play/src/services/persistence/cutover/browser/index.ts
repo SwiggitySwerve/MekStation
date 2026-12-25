@@ -46,11 +46,6 @@ export {
 } from './buildBrowserInventory';
 export { computeDesignContentHash } from './browserInventoryItems';
 export {
-  reportBrowserInventory,
-  type IBrowserInventoryIssueTally,
-  type IBrowserInventoryReport,
-} from './browserInventoryReport';
-export {
   BROWSER_INVENTORY_FORMAT,
   BROWSER_INVENTORY_FORMAT_VERSION,
   BrowserInventoryIssueCode,

@@ -158,13 +158,10 @@ export const registryPreviousId = (
 // the converter's list id, so both sides of a mount reach one identity. A list id
 // whose Java item has one owner (e.g. a prototype) names the same id for both sides.
 const techRoutes = new Map(
-  Object.entries(
-    (
-      registryRouting as {
-        techRoutes?: Record<string, { INNER_SPHERE: string; CLAN: string }>;
-      }
-    ).techRoutes ?? {},
-  ).map(([name, route]) => [name.toLowerCase(), route]),
+  Object.entries(registryRouting.techRoutes).map(([name, route]) => [
+    name.toLowerCase(),
+    route,
+  ]),
 );
 export const techRoute = (
   name: string,

@@ -10,14 +10,12 @@ import {
   MovementType,
   RangeBracket,
   FiringArc,
-  type CombatLocation,
   type CombatLocationValues,
 } from '@/types/gameplay';
 // Cluster Weapons
 import {
   lookupClusterHits,
   getNearestClusterSize,
-  groupClusterHitsByLocation,
   CLUSTER_HIT_TABLE,
 } from '@/utils/gameplay/clusterWeapons';
 // Damage
@@ -38,18 +36,15 @@ import {
   createDiceRoll,
   isCriticalLocation,
   isHeadHit,
-  usesRearArmor,
   getLocationDisplayName,
 } from '@/utils/gameplay/hitLocation';
 // To-Hit Calculation
 import {
   createBaseModifier,
-  calculateRangeModifier,
   calculateAttackerMovementModifier,
   calculateHeatModifier,
   calculateMinimumRangeModifier,
   calculateToHit,
-  simpleToHit,
   getProbability,
   RANGE_MODIFIERS,
   ATTACKER_MOVEMENT_MODIFIERS,
@@ -85,29 +80,6 @@ describe('To-Hit Calculation', () => {
       expect(ATTACKER_MOVEMENT_MODIFIERS[MovementType.Run]).toBe(2);
       expect(ATTACKER_MOVEMENT_MODIFIERS[MovementType.Evade]).toBe(2);
       expect(ATTACKER_MOVEMENT_MODIFIERS[MovementType.Jump]).toBe(3);
-    });
-  });
-
-  describe('calculateRangeModifier', () => {
-    it('should return short range modifier for close targets', () => {
-      const modifier = calculateRangeModifier(2, 3, 6, 15);
-      expect(modifier.value).toBe(0);
-      expect(modifier.source).toBe('range');
-    });
-
-    it('should return medium range modifier', () => {
-      const modifier = calculateRangeModifier(5, 3, 6, 15);
-      expect(modifier.value).toBe(2);
-    });
-
-    it('should return long range modifier', () => {
-      const modifier = calculateRangeModifier(10, 3, 6, 15);
-      expect(modifier.value).toBe(4);
-    });
-
-    it('should return out of range for distant targets', () => {
-      const modifier = calculateRangeModifier(20, 3, 6, 15);
-      expect(modifier.value).toBe(Infinity);
     });
   });
 
@@ -167,40 +139,6 @@ describe('To-Hit Calculation', () => {
       const modifier = calculateMinimumRangeModifier(3, 6);
       expect(modifier).not.toBeNull();
       expect(modifier!.value).toBe(4); // 6 - 3 + canonical +1 = 4
-    });
-  });
-
-  describe('simpleToHit', () => {
-    it('should calculate simple to-hit number', () => {
-      const result = simpleToHit(4, RangeBracket.Short);
-      expect(result.finalToHit).toBe(4); // Just gunnery at short range
-      expect(result.impossible).toBe(false);
-    });
-
-    it('should accumulate all modifiers', () => {
-      const result = simpleToHit(
-        4,
-        RangeBracket.Medium,
-        MovementType.Run,
-        MovementType.Walk,
-        5,
-        8,
-      );
-      // 4 (gunnery) + 2 (medium) + 2 (run) + 2 (TMM for 5 hexes → bracket 5-6) + 1 (heat 8 → +1) = 11
-      expect(result.finalToHit).toBe(11);
-    });
-
-    it('should mark impossible when to-hit > 12', () => {
-      const result = simpleToHit(
-        4,
-        RangeBracket.Long,
-        MovementType.Jump,
-        MovementType.Jump,
-        15,
-        15,
-      );
-      expect(result.impossible).toBe(true);
-      expect(result.probability).toBe(0);
     });
   });
 
@@ -295,17 +233,6 @@ describe('Hit Location', () => {
 
     it('should return false for other locations', () => {
       expect(isHeadHit('center_torso')).toBe(false);
-    });
-  });
-
-  describe('usesRearArmor', () => {
-    it('should return true for rear locations', () => {
-      expect(usesRearArmor('center_torso_rear')).toBe(true);
-      expect(usesRearArmor('left_torso_rear')).toBe(true);
-    });
-
-    it('should return false for front locations', () => {
-      expect(usesRearArmor('center_torso')).toBe(false);
     });
   });
 
@@ -529,34 +456,6 @@ describe('Cluster Weapons', () => {
 
     it('should use exact column for now-supported sizes', () => {
       expect(lookupClusterHits(7, 7)).toBe(4);
-    });
-  });
-
-  describe('groupClusterHitsByLocation', () => {
-    it('should group hits by location', () => {
-      const hits = [
-        {
-          location: 'left_arm' as CombatLocation,
-          damage: 1,
-          roll: createDiceRoll(3, 3),
-        },
-        {
-          location: 'left_arm' as CombatLocation,
-          damage: 1,
-          roll: createDiceRoll(3, 4),
-        },
-        {
-          location: 'center_torso' as CombatLocation,
-          damage: 1,
-          roll: createDiceRoll(3, 4),
-        },
-      ];
-
-      const grouped = groupClusterHitsByLocation(hits);
-
-      expect(grouped.get('left_arm')?.count).toBe(2);
-      expect(grouped.get('left_arm')?.totalDamage).toBe(2);
-      expect(grouped.get('center_torso')?.count).toBe(1);
     });
   });
 });

@@ -71,8 +71,6 @@ export interface ICampaignReplicaSyncOptions {
   readonly store: SQLiteCampaignReplicaStore;
   readonly socketFactory: (url: string) => IReplicaSyncSocket;
   readonly nowIso: () => string;
-  /** Called when a delivery is durably ingested, for test observation. */
-  readonly onIngested?: (throughSequence: number) => void;
   /** Called when the connection ends, with the reason if it failed. */
   readonly onClosed?: (reason: string | null) => void;
 }
@@ -245,7 +243,6 @@ export class CampaignReplicaSyncClient {
     const last = delivery.items[delivery.items.length - 1];
     if (last !== undefined) {
       this.acknowledge(delivery.deliveryEpochId, last.deliverySequence);
-      this.options.onIngested?.(last.deliverySequence);
     }
   }
 

@@ -296,24 +296,7 @@ describe('UnitLoaderService Equipment Resolution', () => {
       expect(result.resolvedId).toBe('clan-uac-5');
     });
 
-    it('should resolve via normalized registry lookup if direct normalization fails to find in lookup service', () => {
-      mockEquipmentLookupService.getById.mockReturnValue(undefined);
-      mockRegistry.isReady.mockReturnValue(true);
-
-      // First lookup for the original ID fails
-      mockRegistry.lookup.mockReturnValueOnce({
-        found: false,
-        equipment: null,
-        category: null,
-      });
-
-      // Second lookup for the normalized ID succeeds - use null for equipment since it just triggers the fallback
-      mockRegistry.lookup.mockReturnValueOnce({
-        found: true,
-        equipment: null,
-        category: EquipmentType.WEAPON,
-      });
-
+    it('should resolve a normalized ID from the lookup service', () => {
       mockEquipmentLookupService.getById.mockImplementation((id: string) => {
         if (id === 'uac-5') {
           return createMockEquipment(

@@ -20,6 +20,7 @@ import {
   ScenarioObjectiveType,
 } from '@/types/scenario';
 import { Era } from '@/types/temporal/Era';
+import { plural } from '@/utils/formatting/plural';
 
 import {
   GeneratorConfig,
@@ -183,7 +184,7 @@ export function ScenarioGenerator({
           <div className="text-text-theme-secondary text-sm">
             Player Force:{' '}
             <span className="text-text-theme-primary font-medium">
-              {playerUnitCount} units
+              {plural(playerUnitCount, 'unit')}
             </span>{' '}
             |{' '}
             <span className="text-text-theme-primary font-medium">

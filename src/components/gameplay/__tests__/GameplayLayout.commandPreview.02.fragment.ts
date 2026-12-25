@@ -1,36 +1,18 @@
 import * as H from './GameplayLayout.commandPreview.test-helpers';
 
 const {
-  Facing,
   GamePhase,
   GameSide,
-  GameStatus,
-  LockState,
   MovementType,
-  RangeBracket,
-  TerrainType,
-  TokenUnitType,
   UnitType,
   buildLayoutPreviewInputs,
-  coordToKey,
   createMinimalGrid,
-  gridWithTerrain,
   makeState,
   makeToken,
   makeUnitBinding,
   makeUnitState,
-  makeWeapon,
-  terrainStringFromFeatures,
 } = H;
 
-type IGameState = H.IGameState;
-type IGameUnit = H.IGameUnit;
-type IHexCoordinate = H.IHexCoordinate;
-type IHexGrid = H.IHexGrid;
-type IMovementRangeHex = H.IMovementRangeHex;
-type IUnitGameState = H.IUnitGameState;
-type IUnitToken = H.IUnitToken;
-type IWeaponStatus = H.IWeaponStatus;
 describe('buildCommandPreviewInputs', () => {
   it('bridges the selected physical target and attack type into the shared physical projection', () => {
     const currentState = makeState({

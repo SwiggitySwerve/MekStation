@@ -34,6 +34,7 @@ import type {
 } from '@/types/multiplayer/Protocol';
 
 import { withoutDiceRecord } from '@/lib/battle-session/hiddenMinefields';
+import { withoutGhostTarget } from '@/utils/gameplay/ghostTargetState';
 
 import type { IAuthorizedViewer } from '../authorization/AuthorizedViewer';
 import type { IReplayStreamFrames } from '../reconnection/replayStream';
@@ -119,12 +120,21 @@ function isVisibleToViewer(
     return isOwnerAudienceMatch(viewer, payload);
   }
   if (decision.kind === 'sealed-to-actor-until-revealed') {
-    return (
-      context?.isSealedChoiceRevealed?.(event, viewer) === true ||
-      context?.isActorOwnedByViewer?.(viewer, event) === true
-    );
+    return isOwnOrRevealed(viewer, event, context);
   }
   return true;
+}
+
+/** An order of the viewer's own, or one that has been opened to it. */
+function isOwnOrRevealed(
+  viewer: IAuthorizedViewer,
+  event: unknown,
+  context: IViewerAudienceRuntimeContext | undefined,
+): boolean {
+  return (
+    context?.isSealedChoiceRevealed?.(event, viewer) === true ||
+    context?.isActorOwnedByViewer?.(viewer, event) === true
+  );
 }
 
 /**
@@ -340,13 +350,14 @@ export class ViewerPublicationBoundary {
     if (projected.kind === 'failure') {
       return { kind: 'failure', error: projected.error };
     }
+    // The other side learns that a ghost target is chosen, not whom it is for.
+    const told = isOwnOrRevealed(viewer, event, context)
+      ? projected.event
+      : withoutGhostTarget(projected.event as IGameEvent);
     if (context?.hidesMinefields !== true || viewer.role === 'gm') {
-      return { kind: 'send', value: projected.event };
+      return { kind: 'send', value: told };
     }
-    return {
-      kind: 'send',
-      value: withoutDiceRecord(projected.event as IGameEvent),
-    };
+    return { kind: 'send', value: withoutDiceRecord(told as IGameEvent) };
   }
 
   /**

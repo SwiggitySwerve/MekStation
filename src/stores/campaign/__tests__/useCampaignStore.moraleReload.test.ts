@@ -29,25 +29,6 @@ jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
 
 beforeAll(loadStarMap);
 
-const localStorageMock = (() => {
-  let store: Record<string, string> = {};
-  return {
-    getItem: (key: string) => store[key] ?? null,
-    setItem: (key: string, value: string) => {
-      store[key] = value;
-    },
-    removeItem: (key: string) => {
-      delete store[key];
-    },
-    clear: () => {
-      store = {};
-    },
-  };
-})();
-
-Object.defineProperty(window, 'localStorage', { value: localStorageMock });
-Object.defineProperty(global, 'localStorage', { value: localStorageMock });
-
 // A fixed in-game date. `createCampaign` stamps the real clock, and the morale
 // window keeps an outcome only if `capturedAt` is on or before the campaign
 // date, so an outcome stamped from `new Date()` a millisecond after the
@@ -106,7 +87,7 @@ function seedPilots(): void {
 
 beforeEach(() => {
   jest.mocked(toast).mockClear();
-  localStorageMock.clear();
+  localStorage.clear();
   resetEventStore();
   resetSequence(0);
   _resetDayPipeline();

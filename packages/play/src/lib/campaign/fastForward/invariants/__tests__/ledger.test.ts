@@ -6,6 +6,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import type { Transaction } from '@/types/campaign/Transaction';
 
+import { signFor, TRANSACTION_TYPE_SIGN } from '@/lib/finances/transactionSign';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
 
@@ -13,8 +14,6 @@ import {
   assertContractPayoutExactlyOnce,
   assertLedgerReconciles,
   assertSalaryPathMutualExclusion,
-  signFor,
-  TRANSACTION_TYPE_SIGN,
 } from '../ledger';
 
 function makeTx(overrides: Partial<Transaction> = {}): Transaction {

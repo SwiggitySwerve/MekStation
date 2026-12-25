@@ -34,7 +34,6 @@ import {
 import { buildPersistedCampaignEventRows } from '@/components/campaign/gm/GmCampaignInterventionControlPlane.helpers';
 import { authoritativeStateFromSerializedCampaign } from '@/lib/campaign/authority/campaignSourceGenesis';
 import { applyAuthoritativeStateToGuestCampaign } from '@/lib/campaign/coop/campaignMirrorProjection';
-import { _resetActiveCoopHosts } from '@/lib/campaign/coop/coopHostRegistry';
 import { applyCampaignEvent } from '@/lib/campaign/sync/applyCampaignEvent';
 import { bindCampaignSyncConnection } from '@/lib/multiplayer/server/bindCampaignSyncConnection';
 import {
@@ -179,7 +178,6 @@ describe('U97 a co-op GM funds correction reaches the record intervention histor
 
   afterEach(() => {
     _resetCampaignHostRegistry();
-    _resetActiveCoopHosts();
   });
 
   afterAll(async () => {

@@ -1,10 +1,7 @@
 import { AerospaceArc } from '@/types/unit/AerospaceInterfaces';
 
 import { getMachineGunArrayBVGroup } from '../battleValueAmmo';
-import {
-  linkAerospaceMachineGunArrayBVWeapons,
-  linkMachineGunArrayBVWeapons,
-} from '../equipmentBV/weaponLinks';
+import { linkMachineGunArrayBVWeapons } from '../equipmentBV/weaponLinks';
 
 const group = getMachineGunArrayBVGroup('mga');
 const gun = <Location>(location: Location) => ({
@@ -52,15 +49,6 @@ it('keeps physical locations, calibers and caller-excluded ammo distinct', () =>
     linked,
   ]);
   expect(linked.bv).toBeCloseTo(3.35, 8);
-});
-
-it('preserves the existing aerospace entry point for older callers', () => {
-  const linked = array('Front');
-  linkAerospaceMachineGunArrayBVWeapons([
-    ...Array.from({ length: 4 }, () => gun('Front')),
-    linked,
-  ]);
-  expect(linked.bv).toBeCloseTo(13.4, 8);
 });
 
 it.each([undefined, gun('Rear'), { ...gun('Front'), ammoGroup: 'other' }])(

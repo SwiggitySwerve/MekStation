@@ -11,7 +11,7 @@ import {
 } from '@/types/construction/ArmorType';
 import { getCockpitDefinition } from '@/types/construction/CockpitType';
 import { getMechConversionWeight } from '@/types/construction/lamConfig';
-import { formatTonnage, tonnageDifference } from '@/utils/physical/tonnage';
+import { formatTonnage } from '@/utils/physical/tonnage';
 
 import type {
   ConstructionStepResult,
@@ -275,12 +275,4 @@ export function getMechWeightBreakdown(
     heatSinkSummary,
     jumpJetSlots,
   };
-}
-
-/** Calculate total weight of structural components. */
-export function calculateStructuralWeight(config: MechBuildConfig): number {
-  return getMechWeightBreakdown(
-    config,
-    calculateArmorWeight(config.totalArmorPoints, config.armorType),
-  ).weights.totalStructuralWeight;
 }

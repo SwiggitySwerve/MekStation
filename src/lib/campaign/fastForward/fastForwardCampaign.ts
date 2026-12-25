@@ -5,15 +5,8 @@
  * runs the registered day pipeline (`registerBuiltinProcessors()` +
  * `getDayPipeline().processDay(campaign)`, `useCampaignStore.dayActions.ts:
  * 181-252`) with the store's combat-outcome-bus subscription and
- * `pendingBattleOutcomes` drain wired in. `packages/play/src/lib/campaign/dayAdvancement.ts`'s
- * top-level `advanceDay`/`advanceDays` are an explicitly-documented
- * "registry-free fallback" for callers that bypass the store — driving a
- * multi-day campaign run through fast-forward via that fallback would skip
- * `scenarioEncounterBridgeProcessor`, `postBattleProcessor`, and every other
- * registered processor, defeating the entire point of this capability. This
- * module therefore imports nothing from `dayAdvancement.ts` (task 2.2's grep
- * gate enforces the absence literally) and loops `useCampaignStore().advanceDay()`
- * instead.
+ * `pendingBattleOutcomes` drain wired in, so this module loops
+ * `useCampaignStore().advanceDay()`.
  *
  * Two hard rules this driver implements:
  *
@@ -58,7 +51,6 @@ import type {
 import type { ICampaignWithBridgeState } from '@/lib/campaign/processors/scenarioEncounterBridgeProcessor';
 /** Fail-loud expectations (spec: "Fixture Expectations Fail Loud"). */
 import type { IExpectedBranchHead } from '@/lib/events/journal/EventHistoryExpectedHead';
-import type { MaybePromise } from '@/stores/campaign/useCampaignStore.types';
 import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { readCampaignLaunchHead } from '@/lib/campaign/encounter/readCampaignLaunchHead';
@@ -133,19 +125,6 @@ export interface FastForwardRunReport {
 // =============================================================================
 
 const DEFAULT_MAX_DRAIN_DAYS = 5;
-
-function isPromiseLike<T>(value: MaybePromise<T>): value is Promise<T> {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'then' in value &&
-    typeof (value as { then?: unknown }).then === 'function'
-  );
-}
-
-async function resolveMaybePromise<T>(value: MaybePromise<T>): Promise<T> {
-  return isPromiseLike(value) ? await value : value;
-}
 
 /** The day report's sentence for a battle nobody was able to deploy to. */
 function describeBattleNotFought(
@@ -289,7 +268,7 @@ export async function fastForwardCampaign(
 
   // (b) Loop the store's registered-pipeline `advanceDay` action.
   async function advanceOneDay(): Promise<DayReport> {
-    const outcome = await resolveMaybePromise(store.getState().advanceDay());
+    const outcome = await store.getState().advanceDay();
     if (!outcome) {
       throw new Error(
         'fastForwardCampaign: advanceDay() returned null — the campaign failed to commit (no campaign loaded, a day processor threw, or saveCampaign() rejected the write)',

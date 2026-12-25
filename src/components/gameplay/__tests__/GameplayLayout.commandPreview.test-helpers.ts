@@ -176,15 +176,12 @@ export {
   Facing,
   GamePhase,
   GameSide,
-  GameStatus,
-  LockState,
   MovementType,
   RangeBracket,
   TerrainType,
   TokenUnitType,
   UnitType,
   buildLayoutPreviewInputs,
-  coordToKey,
   createMinimalGrid,
   gridWithTerrain,
   makeState,
@@ -195,13 +192,4 @@ export {
   terrainStringFromFeatures,
 };
 
-export type {
-  IGameState,
-  IGameUnit,
-  IHexCoordinate,
-  IHexGrid,
-  IMovementRangeHex,
-  IUnitGameState,
-  IUnitToken,
-  IWeaponStatus,
-};
+export type { IMovementRangeHex };

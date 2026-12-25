@@ -87,8 +87,7 @@ import { ViewerAudienceProjectorRegistry } from '@/lib/multiplayer/server/projec
 import { ViewerProjectionService } from '@/lib/multiplayer/server/projection/ViewerProjectionService';
 import {
   VIEWER_PROJECTION_MESSAGES,
-  type ViewerProjectionError,
-  isViewerProjectionError,
+  ViewerProjectionError,
 } from '@/lib/multiplayer/server/projection/ViewerProjectionTypes';
 import {
   getSQLiteService,
@@ -499,7 +498,7 @@ async function catchProjection(run: IAsyncRun): Promise<ViewerProjectionError> {
   try {
     await run();
   } catch (error) {
-    if (isViewerProjectionError(error)) return error;
+    if (error instanceof ViewerProjectionError) return error;
     throw error;
   }
   throw new Error('expected ViewerProjectionError');

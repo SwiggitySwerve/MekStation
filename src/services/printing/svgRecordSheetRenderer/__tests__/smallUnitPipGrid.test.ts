@@ -9,7 +9,7 @@
 import {
   layoutBattleArmorPipGrid,
   layoutInfantryPlatoonPipGrid,
-  layoutPips,
+  layoutPipsInGroup,
 } from '../pipEngine';
 
 /** Build a parsed SVG document from markup. */
@@ -189,13 +189,12 @@ describe('layoutInfantryPlatoonPipGrid', () => {
 });
 
 describe('per-location pip layout is unchanged by the Wave-2 additions', () => {
-  it('layoutPips still lays out pips in a single region group', () => {
+  it('layoutPipsInGroup still lays out pips in a single region group', () => {
     // The Wave-1 per-location path: a single `<rect>` region group.
     const doc = parseSvg(
       '<svg xmlns="http://www.w3.org/2000/svg"><g id="armorPipsFR"><rect x="0" y="0" width="100" height="50"/></g></svg>',
     );
-    const ran = layoutPips(doc, 'armorPipsFR', 12);
-    expect(ran).toBe(true);
+    layoutPipsInGroup(doc, doc.getElementById('armorPipsFR')!, 12);
     expect(countCircles(doc, 'armorPipsFR')).toBe(12);
   });
 });

@@ -80,14 +80,8 @@ export interface CampaignRosterActions {
     pilots: ICampaignRosterEntry[],
   ) => boolean;
 
-  /** Remove a unit from the roster */
-  removeUnit: (unitId: string) => void;
-
   /** Add a pilot to the roster */
   addPilot: (pilot: ICampaignRosterEntry) => void;
-
-  /** Remove a pilot from the roster */
-  removePilot: (pilotId: string) => void;
 
   /**
    * Apply per-pilot patches in a single setState. Each entry in `patches`
@@ -114,17 +108,6 @@ export interface CampaignRosterActions {
   /** Get unit readiness status */
   getUnitReadiness: (unitId: string) => UnitReadiness;
 
-  /**
-   * Get all units with condition derived from current campaign facts.
-   * Returned shape matches `IRosterUnitProjection` (which itself carries
-   * `readiness`) — preserved as a separate accessor for legacy callers
-   * that explicitly typed the field as `Array<... & { readiness }>`.
-   */
-  getUnitsWithReadiness: () => IRosterUnitProjection[];
-
-  /** Get units with no deployment blockers */
-  getDeployableUnits: () => IRosterUnitProjection[];
-
   /** Create a new mission record */
   createMission: (
     name: string,
@@ -146,9 +129,6 @@ export interface CampaignRosterActions {
 
   /** Get the active mission */
   getActiveMission: () => ICampaignMissionRecord | null;
-
-  /** Set active mission ID (when navigating to battle) */
-  setActiveMission: (missionId: string | null) => void;
 
   /** Reset roster state */
   reset: () => void;

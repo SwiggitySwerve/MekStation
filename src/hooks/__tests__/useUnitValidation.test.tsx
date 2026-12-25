@@ -1,5 +1,4 @@
 import { act, renderHook } from '@testing-library/react';
-import { writeFileSync } from 'node:fs';
 import { createElement, type ReactNode } from 'react';
 
 import { validateUnit } from '@/services/validation/UnitValidationOrchestrator';
@@ -30,7 +29,6 @@ jest.mock('@/services/validation/UnitValidationOrchestrator', () => {
   return { ...actual, validateUnit: jest.fn(actual.validateUnit) };
 });
 
-const receipts: unknown[] = [];
 const initial = createDefaultUnitState({
   id: 'cv1',
   name: 'CV1 Control',
@@ -52,13 +50,6 @@ function setup(patch: Partial<UnitState> = {}) {
 beforeEach(() => {
   mockReady = false;
   jest.mocked(validateUnit).mockClear();
-});
-afterAll(() => {
-  if (process.env.CV1_UI_RECEIPT)
-    writeFileSync(
-      process.env.CV1_UI_RECEIPT,
-      JSON.stringify(receipts, null, 2),
-    );
 });
 
 test.each([
@@ -111,9 +102,6 @@ test.each([
       maxErrors: undefined,
       categories: undefined,
       unitCategories: undefined,
-      strictMode: true,
-      includeWarnings: true,
-      includeInfos: true,
     });
     if (name === 'metadata defaults') expect(input.era).toBe(Era.DARK_AGE);
     if (name === 'optional metadata')
@@ -139,22 +127,6 @@ test.each([
           .sort(),
       ).toEqual(['VAL-BM-011', 'VAL-BM-013']);
     }
-    const { result: validation, ...ui } = result.current;
-    receipts.push({
-      name,
-      input,
-      options,
-      ui,
-      diagnostics: validation?.results.map(
-        ({ ruleId, passed, errors, warnings, infos }) => ({
-          ruleId,
-          passed,
-          errors,
-          warnings,
-          infos,
-        }),
-      ),
-    });
   },
 );
 
@@ -195,9 +167,6 @@ test('forwards options and debounces edits while retaining the previous result',
       maxErrors: 2,
       categories: [ValidationCategory.ERA],
       unitCategories: [UnitCategory.MECH],
-      strictMode: false,
-      includeWarnings: false,
-      includeInfos: false,
       debounceMs: 100,
     };
     const { result } = renderHook(() => useUnitValidation(options), {
@@ -218,11 +187,6 @@ test('forwards options and debounces edits while retaining the previous result',
       3070,
     );
     expect(result.current.isValidating).toBe(false);
-    receipts.push({
-      name: 'debounce',
-      inputs: jest.mocked(validateUnit).mock.calls,
-      status: result.current.status,
-    });
   } finally {
     jest.useRealTimers();
   }

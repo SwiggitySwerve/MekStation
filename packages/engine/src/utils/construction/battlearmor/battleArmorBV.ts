@@ -193,35 +193,6 @@ export function getBAArmorBVMultiplier(type: BAArmorType): number {
 }
 
 // =============================================================================
-// Move Class Multipliers
-// =============================================================================
-
-/**
- * Legacy move-class lookup, retained for public API compatibility.
- * The pinned defensive calculation no longer uses this table.
- *
- *   PA(L) / Light      = 0.5
- *   Medium             = 0.75
- *   Heavy              = 1.0
- *   Assault            = 1.5
- */
-export function getBAMoveClassMultiplier(weightClass: BAWeightClass): number {
-  switch (weightClass) {
-    case BAWeightClass.PA_L:
-    case BAWeightClass.LIGHT:
-      return 0.5;
-    case BAWeightClass.MEDIUM:
-      return 0.75;
-    case BAWeightClass.HEAVY:
-      return 1.0;
-    case BAWeightClass.ASSAULT:
-      return 1.5;
-    default:
-      return 0.5;
-  }
-}
-
-// =============================================================================
 // Manipulator Melee BV
 // =============================================================================
 

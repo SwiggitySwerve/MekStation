@@ -48,8 +48,6 @@ import type {
   CampaignIntentResult,
   ICampaignAuthoritativeState,
   ICampaignEvent,
-  ICampaignIntentError,
-  ICampaignSnapshotPublishedPayload,
 } from '@/types/campaign/CampaignSync';
 import type { ICoopBattleConsequences } from '@/types/campaign/CoopBattleConsequences';
 
@@ -299,11 +297,6 @@ export class CampaignMatchHost {
     };
   };
 
-  /** Number of currently-subscribed clients. Test/observability. */
-  subscriberCount = (): number => {
-    return this.subscribers.size;
-  };
-
   // ---------------------------------------------------------------------------
   // Authoritative state access
   // ---------------------------------------------------------------------------
@@ -372,15 +365,6 @@ export class CampaignMatchHost {
   /** The campaign event log facade — for the sync-session replay path. */
   getEventLog = (): CampaignEventLog => {
     return this.log;
-  };
-
-  /**
-   * Build a fresh `CampaignSnapshotPublished` payload from the host's
-   * CURRENT authoritative state. The sync session sends this as the
-   * baseline a joining (or large-gap-resyncing) guest seeds from.
-   */
-  buildSnapshotPayload = (): ICampaignSnapshotPublishedPayload => {
-    return { state: this.state };
   };
 
   /**
@@ -510,21 +494,6 @@ export class CampaignMatchHost {
     this.runExclusive(() =>
       applyRosterUnitChangeLocked(this.doorContext(), campaignId, change, unit),
     );
-
-  /**
-   * Build the typed error envelope for a rejected intent, carrying the
-   * originating `intentId` for guest-side correlation. The transport
-   * layer (`CampaignSyncSession`) sends this to the originating client.
-   */
-  static toIntentError(
-    intentId: string,
-    rejection: Extract<CampaignIntentResult, { ok: false }>,
-  ): ICampaignIntentError {
-    // Spread rather than rebuild: the stale-head arm carries a head and
-    // a recovery action, and picking fields by hand is how they got
-    // dropped on the way to the wire in the first place.
-    return { ...rejection, intentId };
-  }
 
   // ---------------------------------------------------------------------------
   // Internals

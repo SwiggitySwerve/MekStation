@@ -11,7 +11,7 @@ import { EquipmentCategory } from '@/types/equipment';
 import {
   recognizeCriticalSlotEntries,
   recoverCriticalSlotEntries,
-  restoreCriticalSlotEquipment,
+  restoreCriticalSlotEquipmentWithDiagnostics,
 } from '../criticalSlotEquipment';
 import { sourceCriticalWeapons } from '../sourceWeaponMounts';
 
@@ -219,14 +219,14 @@ it('keeps legacy recovery order and non-Omni suffix behavior without recovering 
       'IS Ferro-Fibrous',
     ],
   };
-  const recovered = restoreCriticalSlotEquipment(
+  const recovered = restoreCriticalSlotEquipmentWithDiagnostics(
     [],
     [],
     context.unitTechBase,
     context.unitTechBaseMode,
     critical,
     45,
-  );
+  ).equipment;
   expect(
     recovered.map((item) => [
       item.equipmentId,
