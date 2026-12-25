@@ -10,6 +10,10 @@ use its predicates instead of repeating status classifications.
   Completed and cancelled orders are terminal no-ops. Hours, validation
   history, estimates and targets remain intact. Cancelled orders cannot
   advance, consume hours or apply their target configuration.
+- A refit starts from a design on record: the unit's design reference, or for a
+  unit without one the configuration the campaign holds for it. A unit with
+  neither cannot be refit, as there is nothing to price it against; the refit
+  editor says so and builds nothing.
 - An order names the complete design the unit becomes (`targetDesign`), saved
   to the library when it is ordered. The server keeps a copy from that save on,
   so later library edits cannot change or stop the refit. On completion the
@@ -45,6 +49,8 @@ use its predicates instead of repeating status classifications.
   preserve every order. The day processor pauses all orders for that unit,
   reports a warning and continues unrelated units. Explicit cancellation
   by order ID resolves the conflict without choosing a target implicitly.
+  The server refuses a save that opens a second refit for a unit
+  (`savedRefitRefusal`); duplicates it already stores stay savable.
 - Campaign actions refuse guest writes and stale campaign contexts before
   mutation. Host changes use the existing versioned campaign save path.
   Refits have no dedicated journal intent; no protocol is introduced here.

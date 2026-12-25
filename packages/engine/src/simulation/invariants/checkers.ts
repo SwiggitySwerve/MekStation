@@ -3,7 +3,7 @@
  * Pure functions that check game state invariants.
  */
 
-import { type IGameState, type IGameEvent, GamePhase } from '@/types/gameplay';
+import { type IGameState } from '@/types/gameplay';
 
 import type { IViolation } from './types';
 
@@ -99,120 +99,6 @@ export function checkArmorBounds(state: IGameState): readonly IViolation[] {
         });
       }
     }
-  }
-
-  return violations;
-}
-
-export function checkDestroyedUnitsStayDestroyed(
-  currentState: IGameState,
-  previousState: IGameState | undefined,
-): readonly IViolation[] {
-  if (!previousState) return [];
-
-  const violations: IViolation[] = [];
-
-  for (const [unitId, previousUnit] of Object.entries(previousState.units)) {
-    const currentUnit = currentState.units[unitId];
-    if (!currentUnit) continue;
-
-    if (previousUnit.destroyed && !currentUnit.destroyed) {
-      violations.push({
-        invariant: 'destroyed_units_stay_destroyed',
-        severity: 'critical',
-        message: `Unit ${unitId} was destroyed but has been resurrected`,
-        context: {
-          unitId,
-        },
-      });
-    }
-  }
-
-  return violations;
-}
-
-export function checkPhaseTransitions(
-  currentState: IGameState,
-  previousState: IGameState | undefined,
-): readonly IViolation[] {
-  if (!previousState) return [];
-
-  const violations: IViolation[] = [];
-  const fromPhase = previousState.phase;
-  const toPhase = currentState.phase;
-
-  if (fromPhase === toPhase) return [];
-
-  const validTransitions: Record<GamePhase, GamePhase[]> = {
-    [GamePhase.Initiative]: [GamePhase.Movement],
-    [GamePhase.Movement]: [GamePhase.WeaponAttack],
-    [GamePhase.WeaponAttack]: [GamePhase.PhysicalAttack, GamePhase.Heat],
-    [GamePhase.PhysicalAttack]: [GamePhase.Heat],
-    [GamePhase.Heat]: [GamePhase.End],
-    [GamePhase.End]: [GamePhase.Initiative],
-  };
-
-  const allowedNextPhases = validTransitions[fromPhase] || [];
-  if (!allowedNextPhases.includes(toPhase)) {
-    violations.push({
-      invariant: 'phase_transitions',
-      severity: 'critical',
-      message: `Invalid phase transition from ${fromPhase} to ${toPhase}`,
-      context: {
-        fromPhase,
-        toPhase,
-        allowedNextPhases,
-      },
-    });
-  }
-
-  return violations;
-}
-
-export function checkSequenceMonotonicity(
-  events: readonly IGameEvent[],
-): readonly IViolation[] {
-  const violations: IViolation[] = [];
-
-  let prev: IGameEvent | undefined;
-  for (const curr of events) {
-    if (prev && curr.sequence <= prev.sequence) {
-      violations.push({
-        invariant: 'sequence_monotonicity',
-        severity: 'critical',
-        message: `Event sequence out of order: ${prev.sequence} -> ${curr.sequence}`,
-        context: {
-          previousEventId: prev.id,
-          previousSequence: prev.sequence,
-          currentEventId: curr.id,
-          currentSequence: curr.sequence,
-        },
-      });
-    }
-    prev = curr;
-  }
-
-  return violations;
-}
-
-export function checkTurnNonDecreasing(
-  currentState: IGameState,
-  previousState: IGameState | undefined,
-): readonly IViolation[] {
-  if (!previousState) return [];
-
-  const violations: IViolation[] = [];
-
-  if (currentState.turn < previousState.turn) {
-    violations.push({
-      invariant: 'turn_non_decreasing',
-      severity: 'critical',
-      message: `Turn number decreased from ${previousState.turn} to ${currentState.turn}`,
-      context: {
-        previousTurn: previousState.turn,
-        currentTurn: currentState.turn,
-      },
-    });
   }
 
   return violations;

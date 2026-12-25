@@ -37,8 +37,8 @@ a recovery switch.
 mutating its input. It is the only switch that creates missing critical-entry
 mounts: ammo, bomb bays, sinks, grouped
 source weapons, CASE, electronics and mobility enhancements. The exhaustive
-kind switch has no default arm: armor and structure markers,
-configuration-system and unclassified kinds explicitly return no allocations.
+kind switch has no default arm: armor and structure markers and unclassified
+kinds explicitly return no allocations.
 A new kind requires its own arm and must satisfy the never check.
 Marker cells stay in the residual and notice; recognition grants them no
 recovery or hydration.
@@ -348,8 +348,7 @@ registry owns their accepted contract discriminators and available store mapper.
   mount using the shared equipment resolver and location/mount owners.
 - Engine identities use the BLK engine owner. Unsupported identities throw
   `UnsupportedVehicleConfigurationError`,
-  a subtype of `UnsupportedUnitConfigurationError`, with code
-  `unsupported-configuration`, field and value. Unsupported motion and armor
+  a subtype of `UnsupportedUnitConfigurationError`, with field and value. Unsupported motion and armor
   identities also fail explicitly. Invalid/missing facts remain parse errors.
   The error message is plain sentence-case copy shown to users, such as "The
   vehicle editor cannot open vehicles with heavy industrial armor yet."; it never

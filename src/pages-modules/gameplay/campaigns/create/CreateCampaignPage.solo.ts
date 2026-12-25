@@ -10,6 +10,7 @@ import { useCallback, useRef, useState } from 'react';
 import type { HouseRulesDraft } from '@/types/gameplay/HouseRules';
 
 import { soloOperationsPath } from '@/lib/campaign/soloRoutes';
+import { saveRecoveryFile } from '@/pages-modules/gameplay/campaigns/solo/recoveryFile';
 import { createSoloWorkspace } from '@/pages-modules/gameplay/campaigns/solo/soloClient';
 
 import {
@@ -73,8 +74,18 @@ export function useSoloCampaignSubmit({
       const campaignId = campaignIdRef.current;
       try {
         await createSoloWorkspace(campaignId, derivation.enrollment);
+        const name = derivation.enrollment.name.trim();
+        // The campaign exists by now, so a missing file does not undo it.
+        const saved = await saveRecoveryFile(campaignId, name).then(
+          () => true,
+          () => false,
+        );
         showToast({
-          message: `Campaign "${derivation.enrollment.name.trim()}" created successfully!`,
+          message:
+            `Campaign "${name}" created successfully! ` +
+            (saved
+              ? 'Keep its recovery file: it opens the campaign again if this browser loses its data.'
+              : 'Its recovery file was not saved. Save it under Recovery File on the campaign page.'),
           variant: 'success',
         });
         await router.push(soloOperationsPath(campaignId));

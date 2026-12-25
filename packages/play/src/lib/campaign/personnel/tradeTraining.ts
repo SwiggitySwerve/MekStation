@@ -97,7 +97,7 @@ export function tradeCost(
       (sum, { rating, base }) =>
         sum +
         newSkillCost(base - skills[rating]) *
-          calculateTraitMultiplier({ traits }, null, rating),
+          calculateTraitMultiplier({ traits }, rating),
       0,
     );
   return Math.max(1, Math.round(cost * xpCostMultiplier));

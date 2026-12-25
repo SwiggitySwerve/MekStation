@@ -1,38 +1,7 @@
 import * as H from './addInteractiveCombatCoreUI.smoke.test-helpers';
 
-const {
-  Facing,
-  GameEventType,
-  GamePhase,
-  GameSide,
-  GameplayLayout,
-  React,
-  act,
-  createDemoHeatSinks,
-  createDemoMaxArmor,
-  createDemoMaxStructure,
-  createDemoPilotNames,
-  createDemoSession,
-  createDemoUnitSpas,
-  createDemoWeapons,
-  createInteractiveSessionStub,
-  createMinimalGrid,
-  createSmallLaser,
-  createWeaponPhaseSession,
-  fireEvent,
-  render,
-  renderLayout,
-  screen,
-  usePhysicalAttackPlanStore,
-} = H;
+const { fireEvent, renderLayout, screen } = H;
 
-type IDamageAppliedPayload = H.IDamageAppliedPayload;
-type IGameEvent = H.IGameEvent;
-type IGameSession = H.IGameSession;
-type IHexGrid = H.IHexGrid;
-type IWeaponStatus = H.IWeaponStatus;
-type InteractiveSession = H.InteractiveSession;
-type PhysicalAttackIntent = H.PhysicalAttackIntent;
 describe('12.4 Narrow viewport collapses record sheet into drawer', () => {
   /**
    * jsdom's default matchMedia mock (defined in jest.setup.js)

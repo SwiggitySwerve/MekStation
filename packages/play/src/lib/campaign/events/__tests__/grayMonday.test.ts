@@ -1,7 +1,6 @@
 import {
   processGrayMonday,
   GRAY_MONDAY,
-  _resetGrayMondayCounter,
 } from '@/lib/campaign/events/grayMonday';
 import {
   RandomEventCategory,
@@ -9,10 +8,6 @@ import {
 } from '@/types/campaign/events/randomEventTypes';
 
 describe('grayMonday', () => {
-  beforeEach(() => {
-    _resetGrayMondayCounter();
-  });
-
   describe('GRAY_MONDAY constants', () => {
     it('should export GRAY_MONDAY with correct dates', () => {
       expect(GRAY_MONDAY.START).toEqual({ year: 3132, month: 8, day: 3 });

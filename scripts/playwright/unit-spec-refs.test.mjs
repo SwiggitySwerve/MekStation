@@ -131,14 +131,14 @@ test('no unit change returns empty without reading a repository and preserves th
     version: 1,
     milliseconds: Object.fromEntries(tests.map(({ key }) => [key, 100])),
   };
-  // Pinned for the worker-adjusted planner (gates 1 worker, library-smoke 4 workers, split=test).
+  // Pinned for the worker-adjusted planner (gates in lanes, library-smoke 4 workers, split=test).
   // Every test is weighed, so unknownKeys is [].
   assert.equal(
     crypto
       .createHash('sha256')
       .update(JSON.stringify(planShards(tests, timing)))
       .digest('hex'),
-    'bba12ba6ce195d829142441a48cc532052ee66c85bbc4e2a0128613e6079b50b',
+    'c4a44ffecabadd6deb59e4f6aecb02fb65ba5d7edb17761f229ca0116c2ec654',
   );
   assert.equal(
     JSON.stringify(planShards(tests, timing, 2, [])),
@@ -200,9 +200,9 @@ test('the workflow transports the generated JSON to all existing shard invocatio
   assert.equal(detect.run, 'node scripts/ci/ci-changes.mjs --no-annotations');
   assert.deepEqual(jobs.e2e.strategy, {
     'fail-fast': false,
-    matrix: { shard: [1, 2, 3] },
+    matrix: { shard: [1, 2] },
   });
-  assert.equal(jobs.e2e['timeout-minutes'], 15);
+  assert.equal(jobs.e2e['timeout-minutes'], 25);
   // The suites run one after another: another suite beside them made the gates
   // and the data specs pass their time limits.
   const data = jobs.e2e.steps[at('Run data- and flow-keyed regression specs')];
@@ -212,7 +212,7 @@ test('the workflow transports the generated JSON to all existing shard invocatio
   );
   assert.equal(
     data.run,
-    'node scripts/playwright/run-ci-e2e.mjs test --data-specs --project=chromium --workers=1 --shard=${{ matrix.shard }}/3 --output=test-results/data',
+    'node scripts/playwright/run-ci-e2e.mjs test --data-specs --project=chromium --workers=1 --shard=${{ matrix.shard }}/2 --output=test-results/data',
   );
   assert.equal(
     data.env.MEKSTATION_E2E_SERVER_COMMAND,
@@ -302,7 +302,10 @@ test('data files are allocated by measured file weight; unmeasured tests take th
     .flatMap(({ tasks }) => tasks)
     .filter(({ suite }) => suite === 'data');
   assert.equal(
-    tasks.reduce((sum, t) => sum + t.milliseconds, 0),
+    Math.round(
+      tasks.reduce((sum, t) => sum + t.milliseconds, 0) *
+        suitesForDataSpecs(data).at(-1).lanes,
+    ),
     153218,
   );
   assert.equal(plan.unknown, 1);

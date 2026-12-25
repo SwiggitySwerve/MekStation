@@ -1,13 +1,6 @@
 import type { IHexCoordinate, IUnitToken } from '@/types/gameplay';
 
-function tokenFogDisplayFields(token: IUnitToken): Partial<IUnitToken> {
-  return token.fogStatus === 'hidden'
-    ? { designation: '?', name: 'Hidden contact' }
-    : {};
-}
-
 export function tokenFogOpacity(token: IUnitToken): number {
-  if (token.fogStatus === 'hidden') return 0.45;
   if (token.fogStatus === 'lastKnown') return 0.62;
   return 1;
 }
@@ -50,13 +43,11 @@ export function renderTimeToken({
   return isAnimating
     ? ({
         ...token,
-        ...tokenFogDisplayFields(token),
         isValidTarget,
         facing,
       } as IUnitToken)
     : ({
         ...token,
-        ...tokenFogDisplayFields(token),
         isValidTarget,
         position: displayPosition,
       } as IUnitToken);

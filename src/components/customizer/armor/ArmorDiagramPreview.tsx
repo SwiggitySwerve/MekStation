@@ -26,7 +26,6 @@ import {
   NeonOperatorDiagram,
   TacticalHUDDiagram,
   PremiumMaterialDiagram,
-  MegaMekDiagram,
 } from './variants';
 
 /**
@@ -36,57 +35,27 @@ import {
  */
 export const DIAGRAM_VARIANT_INFO: Record<
   ArmorDiagramVariant,
-  { name: string; description: string; features: string[] }
+  { name: string; description: string }
 > = {
   [VARIANT_IDS.STANDARD]: {
     name: VARIANT_NAMES[VARIANT_IDS.STANDARD],
     description: VARIANT_DESCRIPTIONS[VARIANT_IDS.STANDARD],
-    features: [
-      'Realistic mech silhouette',
-      'Bottom-up capacity fills',
-      'Plain bold numbers',
-      'Stacked front/rear',
-    ],
   },
   [VARIANT_IDS.GLOW]: {
     name: VARIANT_NAMES[VARIANT_IDS.GLOW],
     description: VARIANT_DESCRIPTIONS[VARIANT_IDS.GLOW],
-    features: [
-      'Wireframe outline',
-      'Glowing edge effects',
-      'Progress ring indicators',
-      'Stacked front/rear',
-    ],
   },
   [VARIANT_IDS.HUD]: {
     name: VARIANT_NAMES[VARIANT_IDS.HUD],
     description: VARIANT_DESCRIPTIONS[VARIANT_IDS.HUD],
-    features: [
-      'Geometric shapes',
-      'LED number display',
-      'Scanline capacity fill',
-      'Stacked front/rear',
-    ],
   },
   [VARIANT_IDS.CHROMATIC]: {
     name: VARIANT_NAMES[VARIANT_IDS.CHROMATIC],
     description: VARIANT_DESCRIPTIONS[VARIANT_IDS.CHROMATIC],
-    features: [
-      'Realistic contour',
-      'Beveled capacity fills',
-      'Circular badges',
-      'Stacked front/rear',
-    ],
   },
   [VARIANT_IDS.MEGAMEK]: {
     name: VARIANT_NAMES[VARIANT_IDS.MEGAMEK],
     description: VARIANT_DESCRIPTIONS[VARIANT_IDS.MEGAMEK],
-    features: [
-      'Classic beige/cream palette',
-      'Layered shadow/fill/outline',
-      'PDF record sheet proportions',
-      'Dark text on light fills',
-    ],
   },
 };
 
@@ -155,8 +124,6 @@ export function ArmorDiagramPreview({
         return <TacticalHUDDiagram {...diagramProps} />;
       case 'premium-material':
         return <PremiumMaterialDiagram {...diagramProps} />;
-      case 'megamek':
-        return <MegaMekDiagram {...diagramProps} />;
       default:
         return <CleanTechDiagram {...diagramProps} />;
     }

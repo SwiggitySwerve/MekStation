@@ -4,10 +4,7 @@ import { join } from 'node:path';
 import { getEquipmentCalculatorService } from '@/services/equipment/EquipmentCalculatorService';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
-import {
-  getVariableEquipmentFormulas,
-  VARIABLE_EQUIPMENT_FORMULAS,
-} from '@/services/equipment/variableEquipmentFormulas';
+import { VARIABLE_EQUIPMENT_FORMULAS } from '@/services/equipment/variableEquipmentFormulas';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { EquipmentCategory } from '@/types/equipment';
 
@@ -69,8 +66,8 @@ it('exposes the native sizing identity without replacing API IDs or duplicating 
       .filter((item) => item.id === 'claw'),
   ).toEqual([]);
   expect(Object.keys(VARIABLE_EQUIPMENT_FORMULAS)).toContain('claw');
-  expect(getVariableEquipmentFormulas('claw')).toBe(
-    getVariableEquipmentFormulas('claws'),
+  expect(VARIABLE_EQUIPMENT_FORMULAS['claw']).toBe(
+    VARIABLE_EQUIPMENT_FORMULAS['claws'],
   );
 });
 

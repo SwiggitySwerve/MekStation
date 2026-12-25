@@ -1,23 +1,13 @@
 /**
  * Autocannon Mechanics Module
  *
- * Names the autocannon families. Rate of fire, cluster hits and jams resolve in
- * simulation/runner/phases/weaponAttackFiringModes.ts.
+ * Names the LB-X family. `autocannonModes.ts` owns the Ultra, Rotary and LB-X
+ * fire modes.
  */
 
 // =============================================================================
 // Weapon Type Detection
 // =============================================================================
-
-export function isUltraAC(weaponId: string): boolean {
-  const id = weaponId.toLowerCase();
-  return /^(?:clan-)?uac-\d+$/.test(id) || id.includes('ultra');
-}
-
-export function isRotaryAC(weaponId: string): boolean {
-  const id = weaponId.toLowerCase();
-  return /^(?:clan-)?rac-\d+$/.test(id) || id.includes('rotary');
-}
 
 export function isLBXAC(weaponId: string): boolean {
   const id = weaponId.toLowerCase();

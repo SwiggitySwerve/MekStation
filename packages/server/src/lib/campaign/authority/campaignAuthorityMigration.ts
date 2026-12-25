@@ -303,29 +303,3 @@ export function rollbackToSnapshotAuthority(
     marker: { ...marker, state: 'legacy', blocked: null },
   };
 }
-
-/**
- * Metadata every materialized campaign snapshot binds (D10): recovery
- * discards a materialization whose fingerprint differs from the live
- * pipeline even when projector version and stored digest still match.
- */
-export interface IMaterializedCampaignSnapshotMeta {
-  readonly branchId: 'root';
-  readonly revision: number;
-  readonly projectorVersion: number;
-  readonly schemaPipelineFingerprint: string;
-  readonly stateDigest: string;
-}
-
-export function isMaterializedSnapshotCompatible(
-  meta: IMaterializedCampaignSnapshotMeta,
-  current: {
-    readonly projectorVersion: number;
-    readonly schemaPipelineFingerprint: string;
-  },
-): boolean {
-  return (
-    meta.projectorVersion === current.projectorVersion &&
-    meta.schemaPipelineFingerprint === current.schemaPipelineFingerprint
-  );
-}

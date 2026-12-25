@@ -1,7 +1,4 @@
-import type { WeaponFireMode } from '@/types/gameplay';
-
 import { GamePhase } from '@/types/gameplay';
-import { isIndirectFireCapable } from '@/utils/gameplay/indirectFire';
 
 import type { GetFn, SetFn } from './useGameplayStore.combatFlowTypes';
 
@@ -36,59 +33,6 @@ export function clearAttackPlanLogic(set: SetFn): void {
     },
     ui: { ...state.ui, targetUnitId: null },
   }));
-}
-
-export function setPlannedWeaponModeLogic(
-  weaponId: string,
-  mode: WeaponFireMode,
-  set: SetFn,
-): void {
-  set((state) => {
-    const selectedUnitId = state.ui.selectedUnitId;
-    if (!selectedUnitId) {
-      return {
-        attackPlan: {
-          ...state.attackPlan,
-          weaponModeError: 'Select a unit before changing weapon mode',
-        },
-      };
-    }
-
-    const unitModes = state.weaponModesByUnitId[selectedUnitId] ?? {};
-    const unitWeapons = state.unitWeapons[selectedUnitId] ?? [];
-    const weaponName =
-      unitWeapons.find((weapon) => weapon.id === weaponId)?.name ?? weaponId;
-
-    if (mode === 'Indirect' && !isIndirectFireCapable(weaponId, weaponName)) {
-      return {
-        attackPlan: {
-          ...state.attackPlan,
-          weaponModeError: `${weaponName} cannot fire indirectly`,
-        },
-        weaponModesByUnitId: {
-          ...state.weaponModesByUnitId,
-          [selectedUnitId]: {
-            ...unitModes,
-            [weaponId]: 'Direct',
-          },
-        },
-      };
-    }
-
-    return {
-      attackPlan: {
-        ...state.attackPlan,
-        weaponModeError: null,
-      },
-      weaponModesByUnitId: {
-        ...state.weaponModesByUnitId,
-        [selectedUnitId]: {
-          ...unitModes,
-          [weaponId]: mode,
-        },
-      },
-    };
-  });
 }
 
 /**

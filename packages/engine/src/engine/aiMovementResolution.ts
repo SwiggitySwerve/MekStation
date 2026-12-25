@@ -190,16 +190,7 @@ function executeProneAIMovement(
         ...reserveOptions,
       },
     );
-    session = appendInteractiveMovementTerrainEffects(session, {
-      grid,
-      unitId,
-      fromFacing: unit.facing,
-      capability,
-      d6Roller: input.d6Roller ?? missingDiceRoller,
-      checkRoller: createD6Roller(
-        diceRollerFromD6(input.d6Roller ?? missingDiceRoller),
-      ),
-    });
+    session = appendAITerrainEffects(session, input);
     return endOrder({ ...input, session });
   }
 
@@ -225,6 +216,23 @@ function executeProneAIMovement(
     return commitStandUpInPlace(session, movementType, standingCost, true);
   }
   return endOrder({ ...input, session });
+}
+
+/** Apply the terrain effects of the input unit's just-declared move. */
+function appendAITerrainEffects(
+  session: IGameSession,
+  input: IExecuteAuthoritativeAIMovementInput,
+): IGameSession {
+  const { grid, unitId, unit, capability } = input;
+  const d6Roller = input.d6Roller ?? missingDiceRoller;
+  return appendInteractiveMovementTerrainEffects(session, {
+    grid,
+    unitId,
+    fromFacing: unit.facing,
+    capability,
+    d6Roller,
+    checkRoller: createD6Roller(diceRollerFromD6(d6Roller)),
+  });
 }
 
 /** End the unit's move, or give its next order when a fall lets it move on. */
@@ -416,16 +424,7 @@ export function executeAuthoritativeAIMovement(
         ...declaredAIMovementReserveOptions(unit),
       },
     );
-    session = appendInteractiveMovementTerrainEffects(session, {
-      grid,
-      unitId,
-      fromFacing: unit.facing,
-      capability,
-      d6Roller: input.d6Roller ?? missingDiceRoller,
-      checkRoller: createD6Roller(
-        diceRollerFromD6(input.d6Roller ?? missingDiceRoller),
-      ),
-    });
+    session = appendAITerrainEffects(session, input);
   }
 
   return endOrder({ ...input, session });

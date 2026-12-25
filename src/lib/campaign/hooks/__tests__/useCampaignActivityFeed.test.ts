@@ -400,6 +400,17 @@ describe('useCampaignActivityFeed', () => {
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledTimes(2);
     });
+    // A private act adds a row too.
+    act(() => {
+      transport.emit({
+        kind: 'GameMasterActed',
+        matchId: MATCH_ID,
+        ts: '3025-01-04T00:00:00.000Z',
+      });
+    });
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+    });
   });
   it('unmount aborts the in-flight request', () => {
     loadCoopPair();

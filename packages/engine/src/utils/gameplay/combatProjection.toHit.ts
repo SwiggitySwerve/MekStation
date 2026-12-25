@@ -28,6 +28,10 @@ import {
   boardNarcPodModifiers,
   isTagDesignatorWeapon,
 } from './designatorMarkers';
+import {
+  ghostTargetEffect,
+  ghostTargetModifiers,
+} from './electronicWarfare/ghostTargets';
 import { loadedSemiGuided } from './indirectFireSemiGuided';
 import { impossibleRangeModifier } from './toHit/rangeModifiers';
 export { deriveIndirectFireProjection } from './combatProjection.indirectFire';
@@ -144,6 +148,16 @@ export function buildAttackContextModifiers({
       interveningEffects: interveningTerrainEffects,
       targetTerrain: targetTerrainFeatures,
     }),
+    ...ghostTargetModifiers(
+      ghostTargetEffect(state, attackerUnit, targetUnit),
+      {
+        isTag: weapon !== undefined && isTagDesignatorWeapon(weapon),
+        followsTag:
+          targetUnit.tagDesignated === true &&
+          weapon !== undefined &&
+          loadedSemiGuided(attackerUnit.ammoState, weapon),
+      },
+    ),
     flightAttackModifier(attackerUnit, targetUnit),
     ...buildEnvironmentalAttackModifiers({
       environmentalConditions,

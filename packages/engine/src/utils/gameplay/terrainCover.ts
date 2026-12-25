@@ -7,7 +7,6 @@
  */
 
 import type {
-  IGameUnit,
   IHex,
   IHexCoordinate,
   IHexGrid,
@@ -133,21 +132,6 @@ function formatHexLabel(hex: IHexCoordinate): string {
 
 function formatElevation(elevation: number): string {
   return elevation >= 0 ? `+${elevation}` : `${elevation}`;
-}
-
-/**
- * Return whether a hex's terrain grants its occupant partial cover.
- *
- * `IHex.terrain` is a free `string` (forward-compat). An unrecognised or
- * absent terrain value - including the all-clear grid the simulation runner
- * currently builds - yields `false`, so this never throws and never
- * over-reports cover.
- */
-export function hexProvidesPartialCover(
-  hex: IHex | undefined,
-  options: ITargetCoverOptions = {},
-): boolean {
-  return getHexCoverInfo(hex, options).partialCover;
 }
 
 /**
@@ -349,18 +333,6 @@ export function unitUsesMekCover(
   return true;
 }
 
-export function gameUnitUsesMekHorizontalCover(
-  unit: Pick<IGameUnit, 'unitType'> | undefined,
-): boolean {
-  return unitUsesMekCover(unit);
-}
-
-export function gameUnitUsesMekWaterCover(
-  unit: Pick<IGameUnit, 'unitType'> | undefined,
-): boolean {
-  return unitUsesMekCover(unit);
-}
-
 export function targetCoverOptionsForUnitState(
   unit: TargetCoverUnitStateInput | undefined,
 ): ITargetCoverOptions {
@@ -398,7 +370,7 @@ export function resolveTargetCoverOptions(
  * The AI move scorer's cover term - per `add-ai-terrain-aware-movement`
  * design D5 - rewards a destination hex that offers "partial cover or
  * better", so it needs the partial-OR-full predicate rather than the
- * partial-only `hexProvidesPartialCover`. The argument is the raw
+ * partial-only `getHexCoverInfo(...).partialCover`. The argument is the raw
  * `IHex.terrain` string tag; an unrecognised or absent tag yields `false`.
  */
 export function terrainTagOffersCover(terrain: string | undefined): boolean {

@@ -7,6 +7,7 @@ import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { campaignEventFromMessage } from '@/lib/campaign/coop/campaignSyncTransport';
 import { campaignJsonEquals } from '@/lib/campaign/delivery/foldCampaignGrantDelivery';
+import { countReplicaRows } from '@/lib/campaign/replica/__tests__/replicaTestHarness';
 import {
   MockWireSocket,
   drain,
@@ -51,7 +52,7 @@ describe('room-code guest grant path', () => {
 
     const first = await joinGuest();
     const grantId = activeGuestGrantId();
-    const storedBefore = await replica.storedEventCount(CAMPAIGN_ID, grantId);
+    const storedBefore = countReplicaRows(CAMPAIGN_ID, grantId);
     expect(storedBefore).toBeGreaterThan(0);
     first.close();
 
@@ -67,7 +68,7 @@ describe('room-code guest grant path', () => {
     const snapshot = guestSnapshotState(second);
     expect(snapshot.day).toBe(2);
     expect(snapshot.balance).toBe(1_000_000);
-    const storedAfter = await replica.storedEventCount(CAMPAIGN_ID, grantId);
+    const storedAfter = countReplicaRows(CAMPAIGN_ID, grantId);
     expect(storedAfter).toBe(storedBefore);
 
     const beforeLive = second.sent.length;

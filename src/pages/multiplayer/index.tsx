@@ -1,6 +1,7 @@
 /**
  * `/multiplayer`: join a match, or say what kind of battle to create and go
- * on to its 'Mechs.
+ * on to its units. With hidden information they are chosen in the lobby, so the
+ * match is created here.
  *
  * A player signs in with the vault password, which mints a short-lived token
  * through `/api/multiplayer/auth/token`. It stays in memory only.
@@ -25,19 +26,15 @@ import {
   useMatchDraft,
 } from '@/lib/multiplayer/client/matchDraft';
 import { mintToken } from '@/lib/multiplayer/client/playerToken';
+import { createMatch } from '@/pages-modules/multiplayer/createMatch';
 import { usePlayerSession } from '@/pages-modules/multiplayer/usePlayerSession';
+import { hidesInformation } from '@/utils/gameplay/hiddenInformation';
 
 // =============================================================================
 // Types
 // =============================================================================
 
 type Step = 'auth' | 'create' | 'join';
-
-interface IInviteResponse {
-  readonly matchId: string;
-  readonly status: string;
-  readonly layout?: string;
-}
 
 // =============================================================================
 // Page
@@ -115,8 +112,7 @@ export default function MultiplayerHubPage(): React.ReactElement {
       // the user typed as the lobby URL key (it's the human-friendly
       // identifier; the lobby page resolves it again via the same
       // endpoint to fetch matchId).
-      const _data = (await res.json()) as IInviteResponse;
-      void _data;
+      await res.json();
       void router.push(`/multiplayer/lobby/${encodeURIComponent(roomCode)}`);
     });
   }
@@ -147,7 +143,7 @@ export default function MultiplayerHubPage(): React.ReactElement {
             className="text-text-theme-secondary mb-3 text-sm"
           >
             Your vault password shows the other players that it is you. Once it
-            is typed, Join Match and Choose Units also sign you in.
+            is typed, joining or creating a match also signs you in.
           </p>
           <div className="md:flex md:items-start md:gap-4">
             <form
@@ -184,7 +180,7 @@ export default function MultiplayerHubPage(): React.ReactElement {
         </Card>
       )}
 
-      {/* On a phone Create comes before the list, which can be long. */}
+      {/* On a phone Create comes before the longer parts. */}
       <div className="grid items-start gap-6 md:grid-cols-2 md:grid-rows-[auto_auto_1fr]">
         <Card as="section">
           <h2 className="text-text-theme-primary mb-4 text-lg font-semibold">
@@ -195,12 +191,6 @@ export default function MultiplayerHubPage(): React.ReactElement {
             busy={busy === 'join'}
             error={errorOf('join')}
           />
-        </Card>
-        <Card as="section">
-          <h2 className="text-text-theme-primary mb-4 text-lg font-semibold">
-            Join a Friend at Home
-          </h2>
-          <AwayGames />
         </Card>
         <Card
           as="section"
@@ -213,8 +203,17 @@ export default function MultiplayerHubPage(): React.ReactElement {
             draft={draft}
             onChange={updateMatchDraft}
             onSubmit={() =>
-              void withAuth('create', async () => {
-                await router.push('/multiplayer/create');
+              void withAuth('create', async (auth) => {
+                if (!hidesInformation(draft)) {
+                  await router.push('/multiplayer/create');
+                  return;
+                }
+                const result = await createMatch(draft, auth);
+                if ('refused' in result)
+                  throw new Error('The server refused this match.');
+                await router.push(
+                  `/multiplayer/lobby/${encodeURIComponent(result.roomCode)}`,
+                );
               })
             }
             busy={busy === 'create'}
@@ -222,6 +221,12 @@ export default function MultiplayerHubPage(): React.ReactElement {
             defaultName={tokenState?.displayName}
             secondary={!tokenState}
           />
+        </Card>
+        <Card as="section">
+          <h2 className="text-text-theme-primary mb-4 text-lg font-semibold">
+            Join a Friend at Home
+          </h2>
+          <AwayGames />
         </Card>
         <div className="grid gap-6">
           <Card as="section">

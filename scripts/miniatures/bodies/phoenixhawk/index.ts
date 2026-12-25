@@ -1,22 +1,9 @@
-import { partList, type IPart } from '../mesh';
-import { place } from '../solids';
-import { arm } from './arms';
-import { helmet } from './helmet';
-import { leg } from './legs';
-import { pack } from './pack';
-import { receiver } from './receiver';
-import { torso } from './torso';
+import { sculptedBody } from '../sculpted';
+import list from './parts.json';
 
-/** Phoenix Hawk PXH-1 in a left-foot lead. */
-export function phoenixHawk(): IPart[] {
-  const { parts, part } = partList();
-  torso(part);
-  helmet((name, mesh) => part(name, place(mesh, { at: [0, 1.05, 0.38] })));
-  for (const side of [1, -1] as const) {
-    pack(part, side);
-    arm(part, side);
-    leg(part, side);
-  }
-  receiver(part);
-  return parts;
-}
+/** PXH-1 without its guns. The bands of the waist stay with the belt, and the
+ * chest turns above them. */
+export const phoenixHawk = sculptedBody(
+  list,
+  /^ct-(apron|back-(band|core)|belt|buckle|cheek|frame-(hip-joint|socket|waist)|groin|link|socket|tail|waist-(clip|high|low|mid))/,
+);

@@ -1,21 +1,6 @@
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 
-import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { CustomUnitApiService } from '@/services/units/CustomUnitApiService';
-
-// Mock dependencies
-jest.mock('@/services/units/CanonicalUnitService', () => {
-  const _mock_canonicalUnitService = {
-    getIndex: jest.fn(),
-    getById: jest.fn(),
-    query: jest.fn(),
-  };
-  return { getCanonicalUnitService: () => _mock_canonicalUnitService };
-});
-
-const mockCanonicalUnitService = getCanonicalUnitService() as jest.Mocked<
-  ReturnType<typeof getCanonicalUnitService>
->;
 
 // Mock fetch globally
 global.fetch = jest.fn();
@@ -303,88 +288,6 @@ describe('CustomUnitApiService', () => {
       expect(result.success).toBe(false);
       if (result.success) return;
       expect(result.error.message).toBe('Not found');
-    });
-  });
-
-  describe('isCanonical', () => {
-    it('should check if unit is canonical', async () => {
-      mockCanonicalUnitService.getIndex.mockResolvedValue([
-        // @ts-expect-error - Partial mock of IUnitIndexEntry for testing
-        {
-          id: 'canon-1',
-          chassis: 'Atlas',
-          variant: 'AS7-D',
-        },
-      ]);
-
-      const result = await service.isCanonical('Atlas', 'AS7-D');
-      expect(result).toBe(true);
-
-      const result2 = await service.isCanonical('Custom', 'Mech');
-      expect(result2).toBe(false);
-    });
-  });
-
-  describe('checkSaveAllowed', () => {
-    it('should allow saving existing custom units', async () => {
-      const unit: IFullUnit = {
-        id: 'custom-1',
-        chassis: 'Atlas',
-        variant: 'AS7-X',
-        tonnage: 100,
-      } as IFullUnit;
-
-      const result = await service.checkSaveAllowed(unit, 'custom-1');
-
-      expect(result.success).toBe(true);
-    });
-
-    it('should block canonical units', async () => {
-      const unit: IFullUnit = {
-        id: 'canon-1',
-        chassis: 'Atlas',
-        variant: 'AS7-D',
-        tonnage: 100,
-      } as IFullUnit;
-
-      mockCanonicalUnitService.getIndex.mockResolvedValue([
-        // @ts-expect-error - Partial mock of IUnitIndexEntry for testing
-        {
-          id: 'canon-1',
-          chassis: 'Atlas',
-          variant: 'AS7-D',
-        },
-      ]);
-
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({
-          chassis: 'Atlas',
-          variant: 'AS7-D',
-          suggestedVariant: 'AS7-D-Custom-1',
-        }),
-      } as Response);
-
-      const result = await service.checkSaveAllowed(unit);
-
-      expect(result.success).toBe(false);
-      expect(result.requiresRename).toBe(true);
-      expect(result.suggestedName).toBeDefined();
-    });
-
-    it('should allow new custom units', async () => {
-      const unit: IFullUnit = {
-        id: 'temp',
-        chassis: 'Custom',
-        variant: 'Mech',
-        tonnage: 50,
-      } as IFullUnit;
-
-      mockCanonicalUnitService.getIndex.mockResolvedValue([]);
-
-      const result = await service.checkSaveAllowed(unit);
-
-      expect(result.success).toBe(true);
     });
   });
 

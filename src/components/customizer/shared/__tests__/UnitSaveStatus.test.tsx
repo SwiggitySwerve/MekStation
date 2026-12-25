@@ -6,11 +6,11 @@ import { TechBase } from '@/types/enums/TechBase';
 import { createLibrarySaveReceipt } from '@/unit-editor/unitEditSnapshot';
 
 import {
-  UnitSaveStatus,
   libraryNeedsSave,
   librarySaveExplanation,
   librarySaveLabel,
 } from '../UnitSaveStatus';
+import { LibraryStatusProbe } from './LibraryStatusProbe.test-support';
 
 jest.mock('@/stores/unitStoreRegistry', () => ({
   getUnitStore: jest.fn(),
@@ -50,7 +50,7 @@ describe('UnitSaveStatus', () => {
       librarySave: { ...receipt, fingerprint: 'old-writer-bytes' },
     });
     mockGetUnitStore.mockReturnValue(store);
-    render(<UnitSaveStatus unitId={store.getState().id} />);
+    render(<LibraryStatusProbe unitId={store.getState().id} />);
     expect(screen.getByRole('status')).toHaveTextContent(
       'Saved with an older version of MekStation. Save again to update the library copy.',
     );
@@ -67,7 +67,7 @@ describe('UnitSaveStatus', () => {
     );
     store.setState({ librarySave: legacy });
     mockGetUnitStore.mockReturnValue(store);
-    render(<UnitSaveStatus unitId={store.getState().id} />);
+    render(<LibraryStatusProbe unitId={store.getState().id} />);
     expect(screen.getByRole('status')).toHaveTextContent(
       'Library status unknown',
     );
@@ -80,7 +80,7 @@ describe('UnitSaveStatus', () => {
 
   it('does not invent a library identity when none has been recorded', () => {
     mockGetUnitStore.mockReturnValue(undefined);
-    render(<UnitSaveStatus unitId="missing" />);
+    render(<LibraryStatusProbe unitId="missing" />);
     expect(screen.getByRole('status')).toHaveTextContent('Not in Library');
     expect(screen.getByRole('status')).not.toHaveTextContent(/latest/i);
   });
@@ -95,7 +95,7 @@ describe('UnitSaveStatus', () => {
       isModified: false,
     });
     mockGetUnitStore.mockReturnValue(store);
-    render(<UnitSaveStatus unitId={store.getState().id} />);
+    render(<LibraryStatusProbe unitId={store.getState().id} />);
     expect(screen.getByRole('status')).toHaveTextContent('In Library v2');
 
     act(() => {

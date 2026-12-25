@@ -14,7 +14,6 @@ import { resolveLayout } from '../LayoutEngine';
 import {
   GEOMETRIC_BIPED_LAYOUT,
   REALISTIC_BIPED_LAYOUT,
-  MEGAMEK_BIPED_LAYOUT,
   BATTLEMECH_BIPED_LAYOUT,
 } from '../layouts/BipedLayout';
 import {
@@ -38,7 +37,7 @@ import {
   ResolvedLayout,
   ResolvedPosition,
 } from '../LayoutTypes';
-import { validateLayout, formatValidationResult } from '../LayoutValidator';
+import { validateLayout } from '../LayoutValidator';
 
 /**
  * All layouts to test
@@ -47,7 +46,6 @@ const ALL_LAYOUTS: MechLayoutConfig[] = [
   // Biped layouts
   GEOMETRIC_BIPED_LAYOUT,
   REALISTIC_BIPED_LAYOUT,
-  MEGAMEK_BIPED_LAYOUT,
   BATTLEMECH_BIPED_LAYOUT,
   // Quad layouts
   GEOMETRIC_QUAD_LAYOUT,
@@ -142,13 +140,8 @@ describe('Layout Validation', () => {
     it('should pass validation without errors', () => {
       const result = validateLayout(layout, config);
 
-      if (!result.valid) {
-        console.error(`Validation failed for ${config.name}:`);
-        console.error(formatValidationResult(result));
-      }
-
+      expect(result.errors).toEqual([]);
       expect(result.valid).toBe(true);
-      expect(result.errors).toHaveLength(0);
     });
 
     it('should have no overlapping non-connected parts', () => {

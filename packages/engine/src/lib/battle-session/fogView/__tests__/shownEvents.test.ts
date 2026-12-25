@@ -388,6 +388,34 @@ describe('attacks', () => {
     expect(shown(GameEventType.HexAttackResolved, lost)).toBeNull();
   });
 
+  it('shows everyone a demolition charge going off, not who set it off', () => {
+    const blast = {
+      attackerId: 'foe-lost',
+      hex: hex(2),
+      targetKind: 'building',
+      weaponId: 'demolition-charge',
+      weaponName: 'Demolition Charge',
+      roll: 0,
+      toHitNumber: 0,
+      hit: true,
+      damage: 32,
+      heat: 0,
+      shotsFired: 0,
+    };
+    expect(shown(GameEventType.HexAttackResolved, blast)).toEqual({
+      hex: hex(2),
+      targetKind: 'building',
+      weaponId: 'demolition-charge',
+      weaponName: 'Demolition Charge',
+      hit: true,
+      damage: 32,
+    });
+    // A shot at a building goes with whoever fired it.
+    expect(
+      shown(GameEventType.HexAttackResolved, { ...blast, weaponId: 'ac-20' }),
+    ).toBeNull();
+  });
+
   it('counts only the attackers it lists', () => {
     expect(
       shown(GameEventType.AttacksRevealed, {
@@ -511,6 +539,16 @@ describe('a unit and its moves', () => {
 });
 
 describe('facts of the whole battle', () => {
+  it('does not say who sits out a phase', () => {
+    const phases = { fromPhase: 'initiative', toPhase: 'movement' };
+    expect(
+      shown(GameEventType.PhaseChanged, {
+        ...phases,
+        sittingOut: ['foe-seen'],
+      }),
+    ).toEqual(phases);
+  });
+
   it('lists only swept pods in sight', () => {
     expect(
       shown(GameEventType.PhaseChanged, {

@@ -16,7 +16,7 @@
  */
 import { CI_SUITES } from '../playwright/ci-e2e-plan.mjs';
 
-const prShards = [1, 2, 3];
+const prShards = [1, 2];
 const prShard = '${{ matrix.shard }}/' + prShards.length;
 const gates = CI_SUITES.find(({ name }) => name === 'gates');
 
@@ -32,7 +32,6 @@ export const requiredAggregatorNeeds = [
   'detect-changes',
   'static-checks',
   'engine-tests',
-  'play-tests',
   'server-tests',
   'web-tests',
   'catalog-and-model-tests',
@@ -102,7 +101,9 @@ export const requiredWorkflowTokens = [
     tokens: [
       'name: Run full-size combat proofs',
       // One line, unlike the small-batch run of the same file.
-      'run: npx jest --selectProjects unit --ci --cacheDirectory=.jest-cache --runTestsByPath packages/engine/src/simulation/__tests__/simulation-combat-integration.test.ts',
+      'run: node scripts/ci/background-step.mjs start combat-proofs -- npx jest --selectProjects unit --ci --cacheDirectory=.jest-cache --runTestsByPath packages/engine/src/simulation/__tests__/simulation-combat-integration.test.ts',
+      // It runs in the background: only this step reports its result.
+      'run: node scripts/ci/background-step.mjs wait combat-proofs',
     ],
   },
   {
@@ -169,13 +170,13 @@ export const requiredWorkflowJobContracts = [
     id: 'customizer-regressions-gate',
     jobId: 'e2e',
     jobName: `E2E (${prShard})`,
-    // No needs: the shards start at once and detect the changes themselves.
     requiredNeeds: [],
-    // Drafts hold the shards; the aggregator accepts that skip only while
-    // Detect Changes reports the run's PR as a draft.
+    // A change without code or e2e files needs no shard, and drafts hold them;
+    // the aggregator accepts a skip only while Detect Changes reports one of
+    // these gates off.
     jobIf:
-      "needs.detect-changes.outputs.ready == 'true' && needs.detect-changes.outputs.tests == 'true'",
-    timeoutMinutes: 15,
+      "needs.detect-changes.outputs.browser == 'true' && needs.detect-changes.outputs.ready == 'true' && needs.detect-changes.outputs.tests == 'true'",
+    timeoutMinutes: 25,
     matrixShards: prShards,
     skipIf:
       "steps.changes.outputs.code != 'true' && steps.changes.outputs.e2e != 'true'",

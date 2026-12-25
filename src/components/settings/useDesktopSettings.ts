@@ -62,8 +62,6 @@ interface UseDesktopSettingsResult {
   ) => Promise<IServiceResult>;
   /** Reset settings to defaults */
   resetSettings: () => Promise<IServiceResult>;
-  /** Reload settings from disk */
-  reloadSettings: () => Promise<void>;
 }
 
 /**
@@ -201,6 +199,5 @@ export function useDesktopSettings(): UseDesktopSettingsResult {
     isElectron: api !== null,
     updateSettings,
     resetSettings,
-    reloadSettings: loadSettings,
   };
 }

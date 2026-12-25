@@ -1,7 +1,7 @@
 // The one owner of the ports no repo server may bind. T3 Code's MCP server
 // listens on 3773; an app served on 127.0.0.1:3773 took every agent's T3
 // tools down (2026-12-09 14:20Z). Plain CommonJS so server.js can require it
-// from the standalone bundle, which copies src/ verbatim.
+// from the standalone image, which ships this file as it is.
 
 const T3_MCP_PORT = 3773;
 

@@ -10,13 +10,13 @@
 
 import type { ILegacyCombatStateQuarantineStore } from '@/services/persistence/legacyCombatStateQuarantineStore';
 
-import { campaignDaysBetween } from '@/lib/campaign/campaignCalendar';
 import { migrateSessionKeyedCombatStates } from '@/lib/campaign/migrateSessionKeyedCombatStates';
 import { getDeviceId } from '@/lib/campaign/persistence/deviceId';
 import { writePendingQuarantineRecords } from '@/lib/campaign/quarantineUnappliedDeltas';
 import { createIndexedDbLegacyCombatStateQuarantineStore } from '@/services/persistence/legacyCombatStateQuarantineStore';
 import { logger } from '@/utils/logger';
 
+import { campaignDayFor } from './campaignDayActivity';
 import { getCampaignStoreForRoster } from './campaignStoreAccessor';
 import { useCampaignStore } from './useCampaignStore';
 
@@ -99,10 +99,7 @@ async function migrateLiveCampaign(
       .appendActivityLogEntry({
         id: `act-technical-legacy-combat-state-cleanup-${campaign.id}`,
         timestamp: migratedAt,
-        campaignDay: campaignDaysBetween(
-          campaign.campaignStartDate ?? campaign.currentDate,
-          campaign.currentDate,
-        ),
+        campaignDay: campaignDayFor(campaign),
         message: `Removed ${removed} enemy-unit combat state${removed === 1 ? '' : 's'} written by an earlier bug`,
         category: 'technical',
         payload: {

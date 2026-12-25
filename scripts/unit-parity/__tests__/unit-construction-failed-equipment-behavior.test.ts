@@ -34,7 +34,6 @@ import {
   UNKNOWN_FAILED_EQUIPMENT_TOKEN,
   defaultEvaluateFailedEquipment,
   failedEquipmentBehaviorLocalSetting,
-  probeAllFailedEquipmentCells,
   probeCellShowFailedEquip,
   type IFailedEquipmentProbeOptions,
 } from '../unit-construction-failed-equipment-behavior';
@@ -279,7 +278,10 @@ describe('real production validator probes for showFailedEquip across all 11 cel
   });
 
   test('verifies exact error specificity across all 14 active subtypes (zero unrelated mass or slot failures)', () => {
-    const all = probeAllFailedEquipmentCells();
+    const all = BEHAVIOR_CELL_IDS.map((cellId) => {
+      const [family, verifierClass] = cellId.split('/');
+      return probeCellShowFailedEquip(family, verifierClass);
+    });
     const singleErrorSubtypes = new Set([
       'BattleMech',
       'ProtoMek',
@@ -299,7 +301,7 @@ describe('real production validator probes for showFailedEquip across all 11 cel
       'BattleArmor',
     ]);
     const seen = new Set<string>();
-    for (const cell of Object.values(all)) {
+    for (const cell of all) {
       if (cell.status !== 'observed') continue;
       for (const obs of cell.observations) {
         seen.add(obs.subtype);
@@ -389,17 +391,6 @@ describe('real production validator probes for showFailedEquip across all 11 cel
       verifierClass: 'TestInfantry',
     });
     expect(local).toHaveProperty('gap');
-  });
-
-  test('probeAllFailedEquipmentCells covers all 11 cells deterministically', () => {
-    const all = probeAllFailedEquipmentCells();
-    expect(Object.keys(all).sort()).toEqual([...BEHAVIOR_CELL_IDS].sort());
-    expect(
-      Object.values(all).filter((r) => r.status === 'observed'),
-    ).toHaveLength(10);
-    expect(
-      Object.values(all).filter((r) => r.status === 'inapplicable'),
-    ).toHaveLength(1);
   });
 
   test('uninitialized equipment catalog fails closed as unsupported-fallback', () => {
@@ -604,9 +595,6 @@ describe('adverse-condition detection: specificity, controls, Mek ignores, Proto
       withEvaluator((req) => {
         if (req.probeCase === 'unknown') {
           return okOutcome(false, [expectedUnknown]);
-        }
-        if (req.probeCase === 'mek-near-miss') {
-          return okOutcome(true);
         }
         return okOutcome(true);
       }),

@@ -14,8 +14,6 @@ export const ENGINE_RATING_MIN = 10;
 export const ENGINE_RATING_INCREMENT = 5;
 
 // Weight calculation
-export const STRUCTURE_WEIGHT_PERCENT = 0.1;
-export const COCKPIT_WEIGHT_STANDARD = 3;
 
 // =====================================================
 // UNIT TONNAGE RANGES - Canonical per-unit-type limits
@@ -33,7 +31,7 @@ export const BATTLEMECH_TONNAGE = { min: 10, max: 200, step: 5 } as const;
  * Heaviest combat vehicle MegaMek accepts for a motion type, ordinary or
  * SuperHeavy (`TestTank.maxTonnage`, TestTank.java:132-141). With
  * `getSupportVehicleMaxTonnage` the one owner of vehicle maximum tonnage: the
- * handlers, VAL-VEH-005 and the status bar read these two.
+ * handlers and the status bar read these two.
  */
 export function getTankMaxTonnage(
   motionType: string | undefined,

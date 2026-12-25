@@ -39,13 +39,6 @@ jest.mock('@/stores/campaign/useCampaignRosterStore', () => ({
   ) => selector({ units: mockRosterUnits }),
 }));
 
-// The editor is built from whatever configuration the campaign holds.
-jest.mock('@/lib/campaign/refit/unitConfiguration', () => ({
-  resolveUnitConfiguration: (campaign: { engineRating: number }) => ({
-    engineRating: campaign.engineRating,
-    tonnage: 100,
-  }),
-}));
 jest.mock('@/lib/campaign/customizer/campaignCustomizerSession', () => ({
   buildCampaignEditorUnitState: (input: unknown) => input,
   campaignEditorSessionKey: (...parts: string[]) => parts.join(':'),
@@ -74,6 +67,14 @@ const mockCampaignStore = createStore<{
 jest.mock('@/stores/campaign/useCampaignStore', () => ({
   useCampaignStore: () => mockCampaignStore,
 }));
+
+// A campaign holding one recorded design for the routed unit.
+function campaignWithDesign(engineRating: number) {
+  return {
+    id: 'cached-campaign',
+    unitConfigurations: { 'unit-atlas': { engineRating, tonnage: 100 } },
+  };
+}
 
 function renderRouting({
   editorUnitId,
@@ -248,7 +249,7 @@ describe('useCampaignCustomizerRouting campaign load', () => {
     // wrote the cached engine back over the server's.
     mockRosterUnits.push({ unitId: 'unit-atlas', unitName: 'Atlas' });
     mockCampaignStore.setState({
-      campaign: { id: 'cached-campaign', engineRating: 250 } as never,
+      campaign: campaignWithDesign(250) as never,
       rehydratedCampaignId: 'cached-campaign',
     });
     let finishLoad!: (loaded: boolean) => void;
@@ -268,7 +269,7 @@ describe('useCampaignCustomizerRouting campaign load', () => {
     await act(async () => {
       mockPersistenceState.baseVersion = 2;
       mockCampaignStore.setState({
-        campaign: { id: 'cached-campaign', engineRating: 300 } as never,
+        campaign: campaignWithDesign(300) as never,
       });
       finishLoad(true);
     });
@@ -287,7 +288,7 @@ describe('useCampaignCustomizerRouting campaign load', () => {
   it('falls back to the cached copy when the server load fails', async () => {
     mockRosterUnits.push({ unitId: 'unit-atlas', unitName: 'Atlas' });
     mockCampaignStore.setState({
-      campaign: { id: 'cached-campaign', engineRating: 250 } as never,
+      campaign: campaignWithDesign(250) as never,
       rehydratedCampaignId: 'cached-campaign',
     });
     mockLoadCampaign.mockResolvedValue(false);
@@ -299,6 +300,25 @@ describe('useCampaignCustomizerRouting campaign load', () => {
     );
     expect(mockLoadCampaign).toHaveBeenCalledTimes(1);
     expect(result.current.campaignSession).not.toBeNull();
+  });
+
+  it('refuses a refit of a unit with no design on record and says why', async () => {
+    mockRosterUnits.push({ unitId: 'unit-atlas', unitName: 'Atlas' });
+    mockPersistenceState.baseVersion = 2;
+    mockCampaignStore.setState({
+      campaign: { id: 'cached-campaign' } as ICampaign,
+      rehydratedCampaignId: 'cached-campaign',
+    });
+
+    const { result } = renderRouting({ editorUnitId: EDITOR_UNIT_ID });
+
+    await waitFor(() => expect(result.current.isCampaignLoading).toBe(false));
+    expect(mockCreateUnitFromFullState).not.toHaveBeenCalled();
+    expect(result.current.campaignSession).toBeNull();
+    expect(result.current.unavailableUnitId).toBe('unit-atlas');
+    expect(result.current.unavailableReason).toBe(
+      'Atlas has no design on record, so its refit cannot be priced.',
+    );
   });
 });
 
@@ -384,5 +404,8 @@ describe('useCampaignCustomizerRouting assigned designs', () => {
     expect(result.current.isCampaignLoading).toBe(false);
     expect(result.current.campaignSession).toBeNull();
     expect(mockCreateUnitFromFullState).not.toHaveBeenCalled();
+    expect(result.current.unavailableReason).toBe(
+      'Assigned design for unit-atlas could not be verified.',
+    );
   });
 });

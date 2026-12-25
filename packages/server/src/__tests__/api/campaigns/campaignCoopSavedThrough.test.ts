@@ -20,7 +20,6 @@ import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
 import { authoritativeStateFromSerializedCampaign } from '@/lib/campaign/authority/campaignSourceGenesis';
-import { _resetActiveCoopHosts } from '@/lib/campaign/coop/coopHostRegistry';
 import {
   _resetCampaignHostRegistry,
   getCampaignHostRegistry,
@@ -124,7 +123,6 @@ describe('2.3.61 a live co-op host stamps the revision its saved row includes on
 
   afterEach(() => {
     _resetCampaignHostRegistry();
-    _resetActiveCoopHosts();
   });
 
   it('(st1) snapshot authority: a committed command puts the log ahead of the row until a host save carrying its revision lands', async () => {

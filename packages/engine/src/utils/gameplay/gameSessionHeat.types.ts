@@ -6,7 +6,6 @@ import type {
 } from '@/types/gameplay';
 
 import type { ITurnAttackLifecycle } from './attackResolutionLifecycle';
-import type { CriticalSlotManifest } from './criticalHitResolution';
 import type { D6Roller, DiceRoller } from './diceTypes';
 
 export interface IResolveHeatPhaseOptions {
@@ -19,7 +18,6 @@ export interface IResolveHeatPhaseOptions {
   readonly board?: IHexGrid;
   readonly environmentalConditions?: IEnvironmentalConditions;
   readonly maxTechHeatScale?: boolean;
-  readonly criticalManifestsByUnit?: Map<string, CriticalSlotManifest>;
   readonly maxTechCriticalLocationRoller?: () => number;
 }
 
@@ -40,7 +38,6 @@ export interface HeatPhaseUnitContext {
 
 export interface HeatCriticalContext {
   readonly enabled: boolean;
-  readonly getOrSeedCriticalManifest: (unitId: string) => CriticalSlotManifest;
   readonly heatCriticalD6Roller: D6Roller;
   readonly maxTechCriticalLocationRoller: () => number;
 }

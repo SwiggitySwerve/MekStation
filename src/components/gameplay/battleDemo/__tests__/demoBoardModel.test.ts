@@ -16,7 +16,6 @@ import {
   KILL_STEP,
   MOVE_STEP,
   SCENARIO,
-  VANISH_STEP,
   WALK_PATH,
 } from './demoBoard.fixture';
 
@@ -27,12 +26,12 @@ const grid = (hex: { q: number; r: number }) => ({
 
 describe('demoBoardTokens', () => {
   it('reads the before state until the result and the after state from it', () => {
-    const before = demoBoardTokens(SCENARIO, MOVE_STEP, {
+    const before = demoBoardTokens(MOVE_STEP, {
       resolved: false,
       selectedId: null,
       omitId: null,
     });
-    const after = demoBoardTokens(SCENARIO, MOVE_STEP, {
+    const after = demoBoardTokens(MOVE_STEP, {
       resolved: true,
       selectedId: null,
       omitId: null,
@@ -48,14 +47,14 @@ describe('demoBoardTokens', () => {
   });
 
   it('flags the actor and the selected unit, and omits the moving unit', () => {
-    const tokens = demoBoardTokens(SCENARIO, MOVE_STEP, {
+    const tokens = demoBoardTokens(MOVE_STEP, {
       resolved: false,
       selectedId: 'ogre',
       omitId: 'alpha',
     });
     expect(tokens.map((t) => t.unitId)).toEqual(['bravo', 'ogre']);
     expect(tokens.find((t) => t.unitId === 'ogre')?.isSelected).toBe(true);
-    const resolved = demoBoardTokens(SCENARIO, MOVE_STEP, {
+    const resolved = demoBoardTokens(MOVE_STEP, {
       resolved: true,
       selectedId: null,
       omitId: null,
@@ -66,7 +65,7 @@ describe('demoBoardTokens', () => {
   });
 
   it('leaves a destroyed unit on the board as a wreck', () => {
-    const killed = demoBoardTokens(SCENARIO, KILL_STEP, {
+    const killed = demoBoardTokens(KILL_STEP, {
       resolved: true,
       selectedId: null,
       omitId: null,
@@ -76,20 +75,6 @@ describe('demoBoardTokens', () => {
       isActiveUnit: false,
       position: { q: 2, r: -1 },
     });
-    const scenario = {
-      ...SCENARIO,
-      steps: [MOVE_STEP, JUMP_STEP, VANISH_STEP],
-    };
-    const vanished = demoBoardTokens(scenario, VANISH_STEP, {
-      resolved: true,
-      selectedId: null,
-      omitId: null,
-    });
-    expect(vanished.find((t) => t.unitId === 'ogre')).toMatchObject({
-      isDestroyed: true,
-      position: { q: 2, r: -1 },
-    });
-    expect(vanished.filter((t) => t.unitId === 'ogre')).toHaveLength(1);
   });
 });
 

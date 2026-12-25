@@ -32,10 +32,6 @@ import {
   registerCampaignSyncTransport,
   type ICampaignSyncTransport,
 } from '@/lib/campaign/coop/campaignSyncTransport';
-import {
-  _resetActiveCoopHosts,
-  registerActiveCoopHost,
-} from '@/lib/campaign/coop/coopHostRegistry';
 import { _resetDayPipeline } from '@/lib/campaign/dayPipeline';
 import { _resetBuiltinRegistration } from '@/lib/campaign/processors';
 import { InMemoryCampaignEventStore } from '@/lib/campaign/sync/InMemoryCampaignEventStore';
@@ -128,7 +124,7 @@ async function flushAsync(): Promise<void> {
 /**
  * Create a co-op HOST campaign on the real store and stand up a real
  * `CampaignMatchHost` for it (the piece production session-lifecycle
- * wiring will own — see coopHostRegistry module docs).
+ * wiring will own).
  */
 async function setupHostedCoopCampaign(): Promise<{
   campaignId: string;
@@ -152,7 +148,6 @@ async function setupHostedCoopCampaign(): Promise<{
     },
   });
   await host.open();
-  registerActiveCoopHost(host);
   return { campaignId, host, matchId };
 }
 
@@ -182,7 +177,6 @@ function resetWorld(): void {
   jest.restoreAllMocks();
   resetCampaignStore();
   _resetCombatOutcomeBus();
-  _resetActiveCoopHosts();
   _resetCampaignSyncTransportsForTest();
   _resetDayPipeline();
   _resetBuiltinRegistration();
@@ -284,7 +278,6 @@ describe('co-op battle completion reconciles over campaign sync (D-4)', () => {
       initialState: createEmptyCampaignState(campaignId),
     });
     await host.open();
-    registerActiveCoopHost(host);
 
     const outcome = makeCoopOutcome('match-solo-1');
     publishCombatOutcome({ matchId: outcome.matchId, outcome });

@@ -275,7 +275,8 @@ export function aerospaceSourceMixedTechnologyErrors(source: Source): string[] {
 
 /**
  * Equipment-only introduction-year check for `TestAero` & `FixedWingSupport`
- * (`TestEntity.java:1487-1512,1612-1622`).
+ * (`TestEntity.java:1487-1512,1612-1622`). Only `TestAero:828` and
+ * `TestSupportVehicle:1221` run it, not TestSmallCraft or TestAdvancedAerospace.
  */
 export function validateAerospaceSourceEquipmentIntroYears(
   source: Source,

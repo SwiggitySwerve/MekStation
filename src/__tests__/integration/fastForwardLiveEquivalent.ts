@@ -253,6 +253,8 @@ export async function fightBridgedScenarioLiveEquivalent(
     }
   ).force;
 
+  // The page loads the pilot list again before it launches.
+  usePilotStore.setState({ pilots: [...getPilotRepository().list()] });
   const pilots = usePilotStore.getState().pilots;
   const prepared = await buildPreparedBattleData({
     playerForce,

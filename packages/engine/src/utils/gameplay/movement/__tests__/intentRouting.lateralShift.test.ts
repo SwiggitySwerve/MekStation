@@ -1,7 +1,6 @@
 /**
  * Focused regression tests for single-step forward lateral shifts in
- * `intentRouting.ts` (`routeLeg`, `routeLegMemoized`, `routeLegMemoKey`,
- * `reachableEnvelopesByMode`, `placeableWaypointHexes`).
+ * `intentRouting.ts` (`routeLeg`, `routeLegMemoized`, `routeLegMemoKey`).
  *
  * Pinned MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`:
  * - `megamek/src/megamek/common/moves/MovePath.java:271-292` (`canShift`)
@@ -30,9 +29,6 @@ import {
 import { movementCostContextForCapability } from '@/utils/gameplay/movement/calculations';
 import { validateCommittedMovement } from '@/utils/gameplay/movement/commitValidation';
 import {
-  isPlaceableWaypoint,
-  placeableWaypointHexes,
-  reachableEnvelopesByMode,
   routeLeg,
   routeLegMemoized,
   routeLegMemoKey,
@@ -198,52 +194,6 @@ describe('intentRouting single-step forward lateral shift parity (G1)', () => {
       conversionMode: 'tracked',
     });
     expect(routeLeg(lateralRequest(grid, veeUnit, veeCap, NE))).toBeNull();
-  });
-
-  it('includes exact-MP MA QuadMek forward lateral shifts in reachableEnvelopesByMode and placeableWaypointHexes', () => {
-    const grid = createHexGrid({ radius: 3 });
-    const maQuad = makeMaQuad();
-    const walk1 = quadCap(1, 2);
-
-    const byMode = reachableEnvelopesByMode({
-      unit: maQuad,
-      grid,
-      capability: walk1,
-      consumedMp: 0,
-      affordableBudgets: [
-        { mode: MovementType.Walk, budgetMp: 1 },
-        { mode: MovementType.Run, budgetMp: 2 },
-      ],
-    });
-    const walkNe = byMode
-      .get(MovementType.Walk)
-      ?.find((h) => coordToKey(h.hex) === coordToKey(NE));
-    expect(walkNe).toMatchObject({ reachable: true, mpCost: 1 });
-
-    const placeableWalkOnly = placeableWaypointHexes({
-      unit: maQuad,
-      grid,
-      capability: walk1,
-      consumedMp: 0,
-      affordableBudgets: [{ mode: MovementType.Walk, budgetMp: 1 }],
-    });
-    expect(placeableWalkOnly.has(coordToKey(NE))).toBe(true);
-    expect(placeableWalkOnly.has(coordToKey(NW))).toBe(true);
-
-    // Control: ordinary QuadMek at Walk 1 cannot place NE/NW under Walk 1.
-    const ordinaryQuad = { ...makeUnitAtOrigin(), isQuad: true };
-    expect(
-      isPlaceableWaypoint(
-        {
-          unit: ordinaryQuad,
-          grid,
-          capability: walk1,
-          consumedMp: 0,
-          affordableBudgets: [{ mode: MovementType.Walk, budgetMp: 1 }],
-        },
-        NE,
-      ),
-    ).toBe(false);
   });
 
   it('separates routeLegMemoKey across lateralShiftUnit and mekLegProfile changes', () => {

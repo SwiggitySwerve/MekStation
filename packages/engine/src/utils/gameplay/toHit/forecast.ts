@@ -219,17 +219,3 @@ export function buildToHitForecast(
     };
   });
 }
-
-/**
- * Sum of expected hits across all weapons in the forecast (per task
- * 6.5: modal footer shows the overall expected hits count).
- * Out-of-range weapons contribute 0.
- */
-export function expectedHitsTotal(
-  forecast: readonly IWeaponForecastRow[],
-): number {
-  return forecast.reduce(
-    (sum, row) => sum + (row.outOfRange ? 0 : row.hitProbability / 100),
-    0,
-  );
-}

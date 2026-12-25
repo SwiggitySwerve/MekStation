@@ -299,5 +299,3 @@ export function PhysicalAttackIntentArrow(
       return <PushGhost {...props} projection={projection} />;
   }
 }
-
-export default PhysicalAttackIntentArrow;

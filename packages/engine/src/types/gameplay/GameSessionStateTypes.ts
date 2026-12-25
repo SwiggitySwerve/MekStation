@@ -848,6 +848,8 @@ export interface IUnitGameState {
     readonly hex: IHexCoordinate;
     readonly turns: number;
   };
+  /** The phase it was recorded to sit out (`IPhaseChangedPayload.sittingOut`). */
+  readonly sitsOutPhase?: GamePhase;
   /** The crew clears them this turn and does not attack. */
   readonly clearingJams?: boolean;
   /** Weapons that are jammed (UAC/RAC jam mechanic) */
@@ -884,6 +886,19 @@ export interface IUnitGameState {
    * in any other battle and on a unit that carries none.
    */
   readonly searchlight?: 'on' | 'off' | 'destroyed';
+  /**
+   * The ghost target named this turn for each piece of gear that makes them;
+   * null for none, or once rolled for (`ghostTargetOrders.ts`).
+   */
+  readonly ghostTargetOrders?: Readonly<Record<string, string | null>>;
+  /** Gear switched over to ghost targets (`ghostTargetSwitches`). */
+  readonly ghostTargetSwitches?: Readonly<Record<string, boolean>>;
+  /** The same as ordered, until the next turn starts. */
+  readonly pendingGhostTargetSwitches?: Readonly<Record<string, boolean>>;
+  /** Ghost targets that protect the unit this turn, 3 at most. */
+  readonly ghostTargetCover?: number;
+  /** Ghost targets that jam the unit's own fire this turn, 3 at most. */
+  readonly ghostTargetJamming?: number;
   /**
    * Per `wire-bot-ai-helpers-and-capstone`: bot-controlled unit has
    * committed to retreat. Set true by `RetreatTriggered` reducer; never
@@ -1066,6 +1081,8 @@ export interface IGameState {
   readonly ecmLineEndsOnly?: true;
   /** An optional rule of the opening. Owner: `electronicWarfare/probeWoodsRule.ts`. */
   readonly probesSeeThroughWoods?: true;
+  /** An optional rule of the opening. Owner: `electronicWarfare/ghostTargets.ts`. */
+  readonly ghostTargets?: true;
   /**
    * Armor, structure and troopers each unit had at the opening, kept only when
    * damage decides the turn limit. Owner: `turnLimitOutcome.ts`.

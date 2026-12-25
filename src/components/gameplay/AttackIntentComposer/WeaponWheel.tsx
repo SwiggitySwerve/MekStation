@@ -151,7 +151,7 @@ export function WeaponWheel({
             ))}
         </>
       )}
-      <div id={id} className={styles.slots}>
+      <div id={id}>
         {!rows.length && <span>No weapons</span>}
         {!!rows.length &&
           slots.map(({ index, offset }) => {

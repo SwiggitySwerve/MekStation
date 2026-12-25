@@ -2,6 +2,7 @@
 import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 
 import {
+  isSetCell,
   PRICE_GROUPS,
   PRICE_TECHS,
   priceGroupPath,
@@ -76,7 +77,7 @@ export function changedInside(
   return Object.entries(options.priceGroups ?? {}).filter(([cellId, cell]) => {
     const [group = '', tech = ''] = cellId.split('|');
     return (
-      (cell.multiplier !== undefined || cell.mayBuy !== undefined) &&
+      isSetCell(cell) &&
       (techs as readonly string[]).includes(tech) &&
       priceGroupPath(group)
         .slice(1)

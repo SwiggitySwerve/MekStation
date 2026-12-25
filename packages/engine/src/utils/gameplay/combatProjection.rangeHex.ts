@@ -252,6 +252,10 @@ function buildCombatRangeHex(
   const targetVisibilityState = targetState.shouldProjectSelectedTarget
     ? targetState.selectedTargetContact!.visibility
     : summarizeTargetVisibility(targetContacts);
+  const visibilityBlockedReason = visibilityBlockedReasonForHex(
+    targetVisibilityState,
+    targetState.visibleTargetUnitIds.length,
+  );
   const attackInvalidState = deriveAttackInvalidState({
     hasTarget:
       targetState.shouldProjectSelectedTarget ||
@@ -269,10 +273,7 @@ function buildCombatRangeHex(
     los,
     operationalWeaponCount: input.operationalWeapons.length,
     weaponReadinessInvalidState: input.weaponReadinessInvalidState,
-    visibilityBlockedReason: visibilityBlockedReasonForHex(
-      targetVisibilityState,
-      targetState.visibleTargetUnitIds.length,
-    ),
+    visibilityBlockedReason,
     weaponEnvironmentInvalidState: deriveWeaponEnvironmentInvalidState({
       proneFire,
       grid,
@@ -310,6 +311,11 @@ function buildCombatRangeHex(
   const targetAirborneTerrainFeatures = terrainFeaturesFromString(
     terrainHex?.terrain ?? '',
   );
+  const usableRangeBracket = deriveUsableRangeBracket({
+    availableWeapons: availableWeaponState.availableWeapons,
+    distance: rangeArc.distance,
+    fallbackRangeBracket: rangeArc.rangeBracket,
+  });
   const toHitProjection = attackable
     ? deriveToHitProjection({
         attacker,
@@ -317,11 +323,7 @@ function buildCombatRangeHex(
         firingFacts: input.firingFactsByUnit?.[attacker.unitId],
         targetUnitId: targetState.projectedTargetUnitId,
         combatState,
-        rangeBracket: deriveUsableRangeBracket({
-          availableWeapons: availableWeaponState.availableWeapons,
-          distance: rangeArc.distance,
-          fallbackRangeBracket: rangeArc.rangeBracket,
-        }),
+        rangeBracket: usableRangeBracket,
         distance: rangeArc.distance,
         weapons: availableWeaponState.availableWeapons,
         targetPartialCover: targetCoverState.targetCover.partialCover,
@@ -336,12 +338,7 @@ function buildCombatRangeHex(
       })
     : undefined;
   const effectiveRangeBracket =
-    toHitProjection?.rangeBracket ??
-    deriveUsableRangeBracket({
-      availableWeapons: availableWeaponState.availableWeapons,
-      distance: rangeArc.distance,
-      fallbackRangeBracket: rangeArc.rangeBracket,
-    });
+    toHitProjection?.rangeBracket ?? usableRangeBracket;
   const weaponRangeOptions = withPerWeaponToHitProjections({
     enabled: attackable && toHitProjection !== undefined,
     options: baseWeaponRangeOptions,
@@ -415,10 +412,7 @@ function buildCombatRangeHex(
     targetVisibilityState,
     visibleTargetUnitIds: targetState.visibleTargetUnitIds,
     obscuredTargetUnitIds: targetState.obscuredTargetUnitIds,
-    visibilityBlockedReason: visibilityBlockedReasonForHex(
-      targetVisibilityState,
-      targetState.visibleTargetUnitIds.length,
-    ),
+    visibilityBlockedReason,
     attackable,
     weaponIdsInRange: rangeArc.weaponIdsInRange,
     weaponIdsInArc: rangeArc.weaponIdsInArc,

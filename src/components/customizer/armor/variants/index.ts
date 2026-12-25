@@ -11,5 +11,3 @@ export { NeonOperatorDiagram } from './NeonOperatorDiagram';
 export { TacticalHUDDiagram } from './TacticalHUDDiagram';
 
 export { PremiumMaterialDiagram } from './PremiumMaterialDiagram';
-
-export { MegaMekDiagram } from './MegaMekDiagram';

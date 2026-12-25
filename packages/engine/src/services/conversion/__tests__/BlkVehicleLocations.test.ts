@@ -11,10 +11,7 @@ import {
   BLK_VEHICLE_ARMOR_LOCATIONS,
 } from '@/types/formats/BlkFormat';
 
-import {
-  getBlkParserService,
-  resetBlkParserService,
-} from '../BlkParserService';
+import { BlkParserService } from '../BlkParserService';
 import {
   blkEquipmentBlockLocation,
   isSuperHeavyTank,
@@ -38,19 +35,17 @@ function javaArmorByKey(row: (typeof fixtures.rows)[number]) {
 }
 
 describe('BLK vehicle location model', () => {
-  const parser = (() => {
-    resetBlkParserService();
-    return getBlkParserService();
-  })();
+  const parser = new BlkParserService();
 
   describe.each(fixtures.rows)('$path', (row) => {
     it('parses and projects armor per location like MegaMek getOArmor', () => {
-      const result = parser.parseByUnitType(row.content);
+      const result = parser.parse(row.content);
       expect(result.success).toBe(true);
-      if (!result.success || result.result.kind !== 'vehicle') {
-        throw new Error('expected a vehicle result');
-      }
-      expect(result.result.data.armorByLocation).toEqual(javaArmorByKey(row));
+      if (!result.success) throw new Error('parse failed');
+      const { unitType, motionType, tonnage, armor } = result.data.document;
+      expect(
+        resolveBlkVehicleArmor(unitType, motionType, tonnage, armor),
+      ).toEqual(javaArmorByKey(row));
     });
   });
 

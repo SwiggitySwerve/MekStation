@@ -12,6 +12,7 @@ import {
 import { buildUpdateQuery } from '@/services/pilots/PilotRepository.queries';
 import {
   PilotErrorCode,
+  pilotNotFound,
   type IPilotOperationResult,
 } from '@/services/pilots/PilotRepository.types';
 import {
@@ -22,9 +23,8 @@ import {
 } from '@/services/pilots/pilotStatus';
 import {
   type IPilot,
-  type IKillRecord,
-  type IMissionRecord,
   type IPilotAbilityDesignation,
+  type IPilotWithHistory,
   type ICreatePilotOptions,
   PilotStatus,
   DEFAULT_PILOT_SKILLS,
@@ -37,7 +37,7 @@ import * as careerOps from './PilotRepository.career';
 import {
   encodeDesignation,
   readPilot,
-  rowToPilot,
+  rowsToPilots,
   type PilotRow,
 } from './PilotRepository.helpers';
 
@@ -53,6 +53,17 @@ function databaseErrorMessage(error: unknown): string {
     return (error as { message: string }).message;
   }
   return 'Unknown error';
+}
+
+function databaseFailure(
+  action: string,
+  error: unknown,
+): IPilotOperationResult {
+  return {
+    success: false,
+    error: `Failed to ${action}: ${databaseErrorMessage(error)}`,
+    errorCode: PilotErrorCode.DatabaseError,
+  };
 }
 
 // =============================================================================
@@ -73,7 +84,8 @@ export interface IPilotRepository {
   create(options: ICreatePilotOptions): IPilotOperationResult;
   update(id: string, updates: Partial<IPilot>): IPilotOperationResult;
   delete(id: string): IPilotOperationResult;
-  getById(id: string): IPilot | null;
+  getById(id: string): IPilotWithHistory | null;
+  /** Pilots without their kill and mission records. */
   list(): readonly IPilot[];
   listByStatus(status: PilotStatus): readonly IPilot[];
   exists(id: string): boolean;
@@ -93,14 +105,6 @@ export interface IPilotRepository {
    * and an undone purchase should not inflate the lifetime counter.
    */
   refundXp(pilotId: string, amount: number): IPilotOperationResult;
-  recordKill(
-    pilotId: string,
-    kill: Omit<IKillRecord, 'date'>,
-  ): IPilotOperationResult;
-  recordMission(
-    pilotId: string,
-    mission: Omit<IMissionRecord, 'date'>,
-  ): IPilotOperationResult;
   addXp(pilotId: string, amount: number): IPilotOperationResult;
   spendXp(pilotId: string, amount: number): IPilotOperationResult;
 }
@@ -168,12 +172,7 @@ export class PilotRepository implements IPilotRepository {
 
       return { success: true, id };
     } catch (error) {
-      const message = databaseErrorMessage(error);
-      return {
-        success: false,
-        error: `Failed to create pilot: ${message}`,
-        errorCode: PilotErrorCode.DatabaseError,
-      };
+      return databaseFailure('create pilot', error);
     }
   };
 
@@ -184,13 +183,7 @@ export class PilotRepository implements IPilotRepository {
     const db = getSQLiteService().getDatabase();
     const now = new Date().toISOString();
 
-    if (!this.exists(id)) {
-      return {
-        success: false,
-        error: `Pilot ${id} not found`,
-        errorCode: PilotErrorCode.NotFound,
-      };
-    }
+    if (!this.exists(id)) return pilotNotFound(id);
 
     try {
       if ('status' in updates) {
@@ -224,12 +217,7 @@ export class PilotRepository implements IPilotRepository {
 
       return { success: true, id };
     } catch (error) {
-      const message = databaseErrorMessage(error);
-      return {
-        success: false,
-        error: `Failed to update pilot: ${message}`,
-        errorCode: PilotErrorCode.DatabaseError,
-      };
+      return databaseFailure('update pilot', error);
     }
   };
 
@@ -239,31 +227,20 @@ export class PilotRepository implements IPilotRepository {
   delete = (id: string): IPilotOperationResult => {
     const db = getSQLiteService().getDatabase();
 
-    if (!this.exists(id)) {
-      return {
-        success: false,
-        error: `Pilot ${id} not found`,
-        errorCode: PilotErrorCode.NotFound,
-      };
-    }
+    if (!this.exists(id)) return pilotNotFound(id);
 
     try {
       db.prepare('DELETE FROM pilots WHERE id = ?').run(id);
       return { success: true, id };
     } catch (error) {
-      const message = databaseErrorMessage(error);
-      return {
-        success: false,
-        error: `Failed to delete pilot: ${message}`,
-        errorCode: PilotErrorCode.DatabaseError,
-      };
+      return databaseFailure('delete pilot', error);
     }
   };
 
   /**
    * Get a pilot by ID
    */
-  getById = (id: string): IPilot | null =>
+  getById = (id: string): IPilotWithHistory | null =>
     readPilot(getSQLiteService().getDatabase(), id);
 
   /**
@@ -275,7 +252,7 @@ export class PilotRepository implements IPilotRepository {
     const rows = db
       .prepare('SELECT * FROM pilots ORDER BY name')
       .all() as PilotRow[];
-    return rows.map((row) => rowToPilot(row));
+    return rowsToPilots(rows, db);
   };
 
   listByStatus = (status: PilotStatus): readonly IPilot[] => {
@@ -284,7 +261,7 @@ export class PilotRepository implements IPilotRepository {
     const rows = db
       .prepare('SELECT * FROM pilots WHERE status = ? ORDER BY name')
       .all(status) as PilotRow[];
-    return rows.map((row) => rowToPilot(row));
+    return rowsToPilots(rows, db);
   };
 
   /**
@@ -313,9 +290,8 @@ export class PilotRepository implements IPilotRepository {
   };
 
   /**
-   * Add an ability to a pilot. Phase 5 Wave 2a accepts an optional
-   * designation payload + xpSpent so the editor can record the exact cost
-   * paid (for refunds) and the option chosen (for record sheet display).
+   * Add an ability to a pilot. The optional designation (the option chosen)
+   * is shown on the record sheet; `xpSpent` is the price paid, for refunds.
    */
   addAbility = (
     pilotId: string,
@@ -327,17 +303,9 @@ export class PilotRepository implements IPilotRepository {
     const db = getSQLiteService().getDatabase();
     const now = new Date().toISOString();
 
-    if (!this.exists(pilotId)) {
-      return {
-        success: false,
-        error: `Pilot ${pilotId} not found`,
-        errorCode: PilotErrorCode.NotFound,
-      };
-    }
+    if (!this.exists(pilotId)) return pilotNotFound(pilotId);
 
     try {
-      // Wave 2b — JSON-encode the typed designation body so the storage
-      // shape matches the discriminated union without a schema change.
       const encoded = encodeDesignation(designation);
       db.prepare(
         `
@@ -360,12 +328,7 @@ export class PilotRepository implements IPilotRepository {
 
       return { success: true, id: pilotId };
     } catch (error) {
-      const message = databaseErrorMessage(error);
-      return {
-        success: false,
-        error: `Failed to add ability: ${message}`,
-        errorCode: PilotErrorCode.DatabaseError,
-      };
+      return databaseFailure('add ability', error);
     }
   };
 
@@ -378,13 +341,7 @@ export class PilotRepository implements IPilotRepository {
     const db = getSQLiteService().getDatabase();
     const now = new Date().toISOString();
 
-    if (!this.exists(pilotId)) {
-      return {
-        success: false,
-        error: `Pilot ${pilotId} not found`,
-        errorCode: PilotErrorCode.NotFound,
-      };
-    }
+    if (!this.exists(pilotId)) return pilotNotFound(pilotId);
 
     try {
       db.prepare(
@@ -392,12 +349,7 @@ export class PilotRepository implements IPilotRepository {
       ).run(amount, now, pilotId);
       return { success: true, id: pilotId };
     } catch (error) {
-      const message = databaseErrorMessage(error);
-      return {
-        success: false,
-        error: `Failed to refund XP: ${message}`,
-        errorCode: PilotErrorCode.DatabaseError,
-      };
+      return databaseFailure('refund XP', error);
     }
   };
 
@@ -416,27 +368,8 @@ export class PilotRepository implements IPilotRepository {
       ).run(pilotId, abilityId);
       return { success: true, id: pilotId };
     } catch (error) {
-      const message = databaseErrorMessage(error);
-      return {
-        success: false,
-        error: `Failed to remove ability: ${message}`,
-        errorCode: PilotErrorCode.DatabaseError,
-      };
+      return databaseFailure('remove ability', error);
     }
-  };
-
-  recordKill = (
-    pilotId: string,
-    kill: Omit<IKillRecord, 'date'>,
-  ): IPilotOperationResult => {
-    return careerOps.recordKill(pilotId, kill, this.exists.bind(this));
-  };
-
-  recordMission = (
-    pilotId: string,
-    mission: Omit<IMissionRecord, 'date'>,
-  ): IPilotOperationResult => {
-    return careerOps.recordMission(pilotId, mission, this.exists.bind(this));
   };
 
   addXp = (pilotId: string, amount: number): IPilotOperationResult => {
@@ -446,10 +379,6 @@ export class PilotRepository implements IPilotRepository {
   spendXp = (pilotId: string, amount: number): IPilotOperationResult => {
     return careerOps.spendXp(pilotId, amount, this.getById.bind(this));
   };
-
-  // =============================================================================
-  // Private Helpers
-  // =============================================================================
 }
 
 // Singleton instance

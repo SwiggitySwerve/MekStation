@@ -187,9 +187,7 @@ it('prices a suit and its armor by the design, without training', () => {
   expect(suitPart).toBe(SUIT);
   const armor = 10 * 10_000;
   const suit = partPrices!['battle-suit-elemental-battle-armor-ap-gauss']!;
-  expect(partPrices!['battle-armor-pt'] ?? partPrices!['battle-armor']).toBe(
-    10_000,
-  );
+  expect(partPrices!['battle-armor']).toBe(10_000);
   // Medium chassis, three jump MP and an AP Gauss rifle, for each of five.
   expect(suit).toBeGreaterThanOrEqual(100_000 + 3 * 75_000);
   // A whole new squad also pays training and the Clan's better structure.

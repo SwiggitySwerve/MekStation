@@ -103,16 +103,6 @@ export class HumanActionAuthorizationError extends Error {
 const SAFE_REFUSAL = 'Authorization refused';
 
 /**
- * True only for HumanActionAuthorizationError instances. Structural
- * copies and plain `{code, message}` objects are not this error.
- */
-export function isHumanActionAuthorizationError(
-  candidate: unknown,
-): candidate is HumanActionAuthorizationError {
-  return candidate instanceof HumanActionAuthorizationError;
-}
-
-/**
  * Rechecks active viewer membership and requested entity/stream scope.
  *
  * `matchId` is the session the caller is operating in (the host match),

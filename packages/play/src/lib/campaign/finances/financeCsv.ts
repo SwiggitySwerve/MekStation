@@ -5,8 +5,8 @@
 
 import type { Transaction } from '@/types/campaign/Transaction';
 
-import { signFor } from '@/lib/campaign/fastForward/invariants/ledger';
 import { displayPartNames } from '@/lib/campaign/repair/partDisplayName';
+import { signFor } from '@/lib/finances/transactionSign';
 import { displayTransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money, withWholeCBills } from '@/types/campaign/Money';
 

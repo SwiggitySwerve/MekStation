@@ -42,6 +42,20 @@ bashTest('a failing check fails its wait with the same exit code', async () => {
   assert.match(out.text(), /broken/);
 });
 
+bashTest("a check's summary reaches the step that waits for it", async () => {
+  const dir = tmp();
+  const summary = path.join(dir, 'step.md');
+  fs.writeFileSync(summary, 'before\n');
+  start('table', 'echo "| MISMATCH |" >> "$GITHUB_STEP_SUMMARY"; exit 1', {
+    dir,
+  });
+  assert.equal(
+    await wait('table', { dir, out: sink(), pollMs: 20, summary }),
+    1,
+  );
+  assert.equal(fs.readFileSync(summary, 'utf8'), 'before\n| MISMATCH |\n');
+});
+
 test('a check that was never started fails its wait', async () => {
   const dir = tmp();
   const out = sink();

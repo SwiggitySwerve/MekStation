@@ -37,6 +37,7 @@ const STATE_KEYS = {
   rangedRules: 'open',
   ecmLineEndsOnly: 'open',
   probesSeeThroughWoods: 'open',
+  ghostTargets: 'open',
   gameId: 'open',
   status: 'open',
   turn: 'open',
