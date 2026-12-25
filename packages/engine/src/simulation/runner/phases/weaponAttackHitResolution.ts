@@ -14,7 +14,8 @@ import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
 import type { ILOSDamageableCoverProvider } from '@/utils/gameplay/lineOfSight';
 
-import { iatmRound } from '@/utils/gameplay/ammoTracking/state';
+import { GamePhase } from '@/types/gameplay';
+import { atmRound } from '@/utils/gameplay/ammoTracking/state';
 import { armorPiercingCriticalModifier } from '@/utils/gameplay/armorPiercing';
 import {
   checkTACTrigger,
@@ -55,6 +56,7 @@ import {
   applyCritAmmoExplosions,
   applyDumpingAmmoExplosions,
 } from './weaponAttackAmmoExplosions';
+import { shelterRunnerBlows } from './weaponAttackDamageableCover';
 import { emitCritEvents, toFiringArc } from './weaponAttackHelpers';
 import {
   type DestructionCause,
@@ -171,8 +173,59 @@ export function resolveWeaponHit(options: {
     });
   }
 
-  const native = tryResolveNativeRunnerHit(options);
-  if (native) return native;
+  // A building takes its part of a hit on a unit inside it, before that unit's
+  // own damage. The 'Mech path does it once cover has had its say.
+  const shelter = (damage: number) => {
+    if (!(damage > 0) || options.mode === 'Heat') return damage;
+    const sheltered = shelterRunnerBlows({
+      state: currentState,
+      events,
+      gameId,
+      grid,
+      phase: GamePhase.WeaponAttack,
+      attackerId: unitId,
+      targetId,
+      damages: [damage],
+    });
+    currentState = sheltered.state;
+    return sheltered.damages[0] ?? damage;
+  };
+  const native = entryAt(currentState.units, targetId).combatState;
+  const reaching = native ? shelter(weapon.damage) : weapon.damage;
+  if (native && reaching === 0 && weapon.damage > 0) {
+    appendAttackResolvedEvent({
+      events,
+      gameId,
+      turn: currentState.turn,
+      payload: {
+        attackerId: unitId,
+        targetId,
+        weaponId,
+        roll: attackRoll,
+        toHitNumber,
+        hit: true,
+        damage: 0,
+        heat: weapon.heat,
+        attackerArc: firingArc,
+      },
+      actorId: unitId,
+    });
+    return consumeWeaponAmmo({
+      currentState,
+      events,
+      gameId,
+      attackerId: unitId,
+      weapon,
+      ammoWeaponType,
+      ammoSpent: options.ammoSpent,
+    });
+  }
+  const nativeState = tryResolveNativeRunnerHit({
+    ...options,
+    currentState,
+    weapon: { ...weapon, damage: reaching },
+  });
+  if (nativeState) return nativeState;
 
   const { calledShotDirection: called } = options;
   const hitOptions = {
@@ -239,28 +292,32 @@ export function resolveWeaponHit(options: {
       projectileCount,
     });
 
+  const damageReaching = shelter(shotDamage);
+  const stopped = shotDamage > 0 && damageReaching === 0;
+
   // Before the hit's own damage (TWDamageManager.java:950-960).
-  currentState = applyDumpingAmmoExplosions(
-    {
-      events,
-      gameId,
-      targetId,
-      unitId,
-      d6Roller,
-      weaponsByUnit,
-      manifestsByUnit,
-      optionalRules,
-    },
-    currentState,
-    [location],
-  );
+  if (!stopped)
+    currentState = applyDumpingAmmoExplosions(
+      {
+        events,
+        gameId,
+        targetId,
+        unitId,
+        d6Roller,
+        weaponsByUnit,
+        manifestsByUnit,
+        optionalRules,
+      },
+      currentState,
+      [location],
+    );
 
   const targetBefore = entryAt(currentState.units, targetId);
   const { damage, targetHeat } = hitEffect(
     {
       weaponId: weapon.id,
       weaponName: weapon.name,
-      damage: shotDamage,
+      damage: damageReaching,
       mode: options.mode,
     },
     targetBefore,
@@ -268,6 +325,35 @@ export function resolveWeaponHit(options: {
     d6Roller,
     optionalRules,
   );
+  // The building stopped all of it: nothing is struck, though heat still lands.
+  if (stopped) {
+    appendWeaponHitResolvedEvent({
+      events,
+      gameId,
+      turn: currentState.turn,
+      unitId,
+      targetId,
+      weaponId,
+      attackRoll,
+      toHitNumber,
+      location,
+      damage,
+      targetHeat,
+      heat: weapon.heat,
+      projectileCount,
+      firingArc,
+      hitLocationResult,
+    });
+    return consumeWeaponAmmo({
+      currentState: withTargetHeat(currentState, targetId, targetHeat),
+      events,
+      gameId,
+      attackerId: unitId,
+      weapon,
+      ammoWeaponType,
+      ammoSpent: options.ammoSpent,
+    });
+  }
   const damageState = buildDamageState(
     targetBefore,
     currentState.units[unitId]?.position,
@@ -453,7 +539,7 @@ export function resolveWeaponHit(options: {
     targetHeat,
     // A replayed pulse hit is known by the bin its round came from.
     impBinId:
-      options.roundBin && iatmRound(options.roundBin) === 'imp'
+      options.roundBin && atmRound(options.roundBin) === 'imp'
         ? options.roundBin.binId
         : undefined,
     heat: weapon.heat,

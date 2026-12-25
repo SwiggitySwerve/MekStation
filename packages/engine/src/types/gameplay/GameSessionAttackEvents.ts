@@ -356,6 +356,7 @@ export interface IHeatPayload {
     | 'weapons'
     | 'engine_hit'
     | 'stealth_armor'
+    | 'emp_interference'
     | 'flawed_cooling'
     | 'environment'
     | 'dissipation'
@@ -555,6 +556,11 @@ export interface ICriticalHitResolvedPayload {
   readonly destroyed: boolean;
   /** A turret jam the crew can clear; older jams were locks. */
   readonly clearableTurretJam?: boolean;
+  /**
+   * A vehicle's ammunition whose blast is in the events that follow; an older
+   * ammunition critical wrecked the vehicle by itself.
+   */
+  readonly blastFollows?: boolean;
   readonly missing?: boolean;
   readonly breached?: boolean;
   /** Remaining Edge points after a critical-slot Edge replacement. */

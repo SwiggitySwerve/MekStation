@@ -7,6 +7,17 @@
  * @module services/equipment/aliases/legacy
  */
 
+// Optional quantity prefix + techbase + equipment
+// Examples: "1-ismediumlaser", "clerlargelaser", "1-islbxac10", "1-is-coolant-pod"
+const LEGACY_ID_PATTERNS = [
+  // With quantity prefix and hyphenated techbase: "1-is-coolant-pod"
+  /^(\d+)-(is|cl)-(.+)$/i,
+  // With quantity prefix: "1-ismediumlaser"
+  /^(\d+)-?(is|cl)(.+)$/i,
+  // Without quantity: "ismediumlaser", "clerlargelaser"
+  /^(is|cl)(.+)$/i,
+];
+
 /**
  * Parse legacy MegaMek-style equipment IDs
  * Formats like: "1-ismediumlaser", "2-clermediumlaser", "1-islbxac10"
@@ -19,21 +30,10 @@
  * @returns Canonical equipment ID or null if not a legacy format
  */
 export function parseLegacyMegaMekId(legacyId: string): string | null {
-  // Match pattern: optional quantity prefix + techbase + equipment
-  // Examples: "1-ismediumlaser", "clerlargelaser", "1-islbxac10", "1-is-coolant-pod"
-  const patterns = [
-    // With quantity prefix and hyphenated techbase: "1-is-coolant-pod"
-    /^(\d+)-(is|cl)-(.+)$/i,
-    // With quantity prefix: "1-ismediumlaser"
-    /^(\d+)-?(is|cl)(.+)$/i,
-    // Without quantity: "ismediumlaser", "clerlargelaser"
-    /^(is|cl)(.+)$/i,
-  ];
-
   let techBase: 'is' | 'cl' | null = null;
   let equipName: string = '';
 
-  for (const pattern of patterns) {
+  for (const pattern of LEGACY_ID_PATTERNS) {
     const match = legacyId.match(pattern);
     if (match) {
       // Every pattern ends with the tech base and the name.
@@ -56,14 +56,9 @@ export function parseLegacyMegaMekId(legacyId: string): string | null {
   return canonicalId;
 }
 
-/**
- * Convert MegaMek concatenated equipment name to slug format
- */
-function convertMegaMekNameToSlug(name: string, techBase: 'is' | 'cl'): string {
-  const prefix = techBase === 'cl' ? 'clan-' : '';
-
-  // Common weapon patterns
-  const weaponPatterns: [RegExp, string][] = [
+/** What each concatenated name becomes, for one tech base. */
+function namePatterns(prefix: string): readonly [RegExp, string][] {
+  return [
     // Lasers
     [/^ersmalllaser$/, `${prefix}er-small-laser`],
     [/^ermediumlaser$/, `${prefix}er-medium-laser`],
@@ -208,9 +203,22 @@ function convertMegaMekNameToSlug(name: string, techBase: 'is' | 'cl'): string {
     [/^laserAMS$/, `${prefix}laser-ams`],
     [/^clams$/, 'clan-ams'],
   ];
+}
+
+// Compiled once: an unresolved name tries all of them, and a unit has many.
+const NAME_PATTERNS = {
+  is: namePatterns(''),
+  cl: namePatterns('clan-'),
+};
+
+/**
+ * Convert MegaMek concatenated equipment name to slug format
+ */
+function convertMegaMekNameToSlug(name: string, techBase: 'is' | 'cl'): string {
+  const prefix = techBase === 'cl' ? 'clan-' : '';
 
   // Try each pattern
-  for (const [pattern, replacement] of weaponPatterns) {
+  for (const [pattern, replacement] of NAME_PATTERNS[techBase]) {
     if (pattern.test(name)) {
       return name.replace(pattern, replacement);
     }

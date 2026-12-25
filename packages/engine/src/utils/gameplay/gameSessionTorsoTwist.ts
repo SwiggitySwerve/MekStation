@@ -12,6 +12,7 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { entryAt } from '@/utils/indexed';
 
 import { armsHoldTorso } from './armFlip';
+import { primaryTargetThisTurn } from './attackTargets';
 import { getTorsoTwistFromSecondaryFacing } from './firingArc';
 import { createFacingChangedEvent } from './gameEvents';
 import { appendEvent } from './gameSessionEvents';
@@ -28,6 +29,7 @@ type TorsoTwistLegalityReason =
   | 'prone'
   | 'bracing'
   | 'already-twisted'
+  | 'already-fired'
   | 'no-twist-quirk'
   | 'arms-flipped'
   | 'quad-torso'
@@ -109,6 +111,10 @@ export function validateTorsoTwist(
   }
   if (armsHoldTorso(session, unitId))
     return { ok: false, reason: 'arms-flipped' };
+
+  // Shots declared at a hex were aimed from the torso as it stands.
+  if (primaryTargetThisTurn(session, unitId) !== undefined)
+    return { ok: false, reason: 'already-fired' };
 
   const normalized = normalizeFacing(secondaryFacing);
   if (hexsideDistance(unit.facing, normalized) > range) {

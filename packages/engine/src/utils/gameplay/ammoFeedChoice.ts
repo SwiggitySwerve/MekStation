@@ -22,6 +22,7 @@ import {
   titleCase,
 } from './ammoFeedOrder';
 import {
+  atmRound,
   binsFor,
   heldRound,
   isInfernoBin,
@@ -46,7 +47,7 @@ const ROUND_WORD: Readonly<Record<string, string>> = {
 const kindOf = (bin: IAmmoSlotState): string =>
   [
     ROUND_WORD[heldRound(bin.weaponType) ?? ''] ??
-      (isInfernoBin(bin) ? 'Inferno' : ''),
+      (isInfernoBin(bin) ? 'Inferno' : (atmRound(bin)?.toUpperCase() ?? '')),
     bin.munition ? titleCase(bin.munition, '-') : '',
   ]
     .filter(Boolean)

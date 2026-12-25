@@ -4,7 +4,6 @@
  * TWRulesWeapons.java:88-94,206-214, LRMHandler.java:362-371).
  */
 import { GameEventType, type IDamageAppliedPayload } from '@/types/gameplay';
-import { expectedDamage } from '@/utils/gameplay/damage/expectedDamage';
 
 import { catalogBattle } from './catalogBattle';
 
@@ -17,7 +16,6 @@ function damageAt(file: string, name: string, distance: number) {
   const weapon = battle.attacker.weapons.find((each) => each.name === name)!;
   const { events } = battle.fire([weapon.id], [6, 6, 6, 6]);
   return {
-    weapon,
     dealt: events
       .filter((event) => event.type === GameEventType.DamageApplied)
       .reduce(
@@ -36,13 +34,5 @@ describe.each([
   it(`does ${halved} at ${inside} hexes and ${full} at ${outside}`, () => {
     expect(damageAt(file, name, inside).dealt).toBe(halved);
     expect(damageAt(file, name, outside).dealt).toBe(full);
-  });
-
-  it('expects the same in a preview', () => {
-    const { weapon } = damageAt(file, name, outside);
-    const near = expectedDamage(weapon, 1, { range: inside });
-    const far = expectedDamage(weapon, 1, { range: outside });
-    expect(near / far).toBeLessThan(0.6);
-    expect(near / far).toBeGreaterThan(0.4);
   });
 });

@@ -108,6 +108,31 @@ describe('choosing the ammunition a weapon is fed from', () => {
     ]);
   });
 
+  it('tells the rounds of an ATM apart, also in one location', () => {
+    const hellhound = plain('Hellhound 5');
+    const rounds = [' HE', ' ER', ''].map((round) => `Clan Ammo ATM-6${round}`);
+    const file = {
+      ...hellhound,
+      criticalSlots: {
+        ...hellhound.criticalSlots,
+        LEFT_TORSO: hellhound.criticalSlots!.LEFT_TORSO.map((slot) =>
+          slot === null ? (rounds.shift() ?? null) : slot,
+        ),
+      },
+    };
+    const battle = battleOf(file);
+    const launcher = weapon(battle, 'atm-6-1');
+    expect(feeds(battle, launcher).map((o) => o.label)).toEqual([
+      expect.stringContaining('from Right Arm, '),
+      expect.stringContaining('from Left Torso HE, '),
+      expect.stringContaining('from Left Torso ER, '),
+      expect.stringContaining('from Left Torso, '),
+    ]);
+    choose(battle, launcher, /Left Torso ER/);
+    const [binId] = drawn(battle, [launcher]);
+    expect(battle.state().ammoState?.[binId!]?.weaponType).toMatch(/er$/i);
+  });
+
   it('offers nothing when every bin is alike', () => {
     expect(feeds(battleOf(plain('Atlas AS7-D')))).toEqual([]);
   });
