@@ -177,7 +177,7 @@ export interface ICampaign {
   /** Salvage allocations awaiting or reflecting player accept/decline decisions. */
   readonly salvageAllocations?: Readonly<Record<string, ISalvageAllocation>>;
 
-  /** UI/report summaries for generated salvage allocations. */
+  /** Older battles' salvage reports; `storedSalvage.ts` reads them. */
   readonly salvageReports?: Readonly<Record<string, ISalvageReport>>;
 
   /** Battle outcomes still awaiting campaign application. */
