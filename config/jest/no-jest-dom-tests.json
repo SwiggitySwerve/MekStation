@@ -1158,6 +1158,7 @@
   "packages/engine/src/unit-editor/__tests__/useVehicleStore.secondaryTurret.test.ts",
   "packages/engine/src/unit-editor/__tests__/vehicleArmorProjection.characterization.test.ts",
   "packages/engine/src/unit-editor/__tests__/vehicleCrewCatalogGate.test.ts",
+  "packages/engine/src/utils/__tests__/encounterForceName.test.ts",
   "packages/engine/src/utils/__tests__/encounterStatus.test.ts",
   "packages/engine/src/utils/__tests__/equipmentNameAbbreviations.test.ts",
   "packages/engine/src/utils/__tests__/loadJson.test.ts",
