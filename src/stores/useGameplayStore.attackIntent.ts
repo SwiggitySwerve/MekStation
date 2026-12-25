@@ -12,7 +12,7 @@ import type {
   IGameSession,
 } from '@/types/gameplay';
 import type { IHexAttackOrder } from '@/utils/gameplay/hexAttack';
-import type { VehicleTurret } from '@/utils/gameplay/vehicleTurretLifecycle';
+import type { PhysicalAttackType } from '@/utils/gameplay/physicalAttacks/types';
 
 import {
   INITIAL_ATTACK_INTENT_STATE,
@@ -209,7 +209,29 @@ export function holdFireLogic(get: GetFn, set: SetFn): void {
   );
 }
 
-/** Fire the selected unit's chosen weapons at a hex and release it. */
+/** Give the selected infantry's leg or swarm order and release it. */
+export function commitAntiMekOrderLogic(
+  get: GetFn,
+  set: SetFn,
+  targetId: string,
+  attackType: PhysicalAttackType,
+): void {
+  const { interactiveSession, ui } = get();
+  const attackerId = ui.selectedUnitId;
+  if (!interactiveSession || !attackerId) return;
+  const before = interactiveSession.getSession();
+  interactiveSession.applyPhysicalAttack(attackerId, targetId, attackType);
+  if (isVolleySettled(before, interactiveSession.getSession(), attackerId)) {
+    finishCommit(interactiveSession, set);
+  } else {
+    set({ session: interactiveSession.getSession() });
+  }
+}
+
+/**
+ * Fire the selected unit's chosen weapons at a hex. It is released unless it
+ * keeps firing: then it stays selected and starts a new draft.
+ */
 export function commitHexAttackLogic(
   get: GetFn,
   set: SetFn,
@@ -229,5 +251,12 @@ export function commitHexAttackLogic(
     return;
   }
   interactiveSession.applyHexAttack(order);
-  finishCommit(interactiveSession, set);
+  if (!order.keepsFiring) {
+    finishCommit(interactiveSession, set);
+    return;
+  }
+  set({
+    session: interactiveSession.getSession(),
+    attackIntent: INITIAL_ATTACK_INTENT_STATE,
+  });
 }

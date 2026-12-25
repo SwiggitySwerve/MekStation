@@ -1,8 +1,8 @@
 /**
  * Semi-guided LRMs against a TAG-marked target, Total Warfare rules (MegaMek
  * 48fcb2f64a1b, ComputeTargetToHitMods.java:253-265, ComputeTerrainMods.java:
- * 164-191, ComputeToHit.java:472-474 and 1687-1689). The catalog holds no
- * semi-guided ammunition, so the units' own LRM bins are renamed.
+ * 164-191, ComputeToHit.java:472-474 and 1687-1689). The units' own LRM
+ * bins are renamed to the semi-guided rounds.
  */
 import type {
   IAttackDeclaredPayload,

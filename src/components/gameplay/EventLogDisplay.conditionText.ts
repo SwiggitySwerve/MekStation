@@ -8,6 +8,7 @@ import type { ObjectiveSide } from '@/types/scenario/ScenarioInterfaces';
  * Redacted and imported events can lack any field, so a sentence is used
  * only when it is complete. Otherwise the row says what kind of event it was.
  */
+import { ammoBinTitle } from '@/lib/campaign/repair/partDisplayName';
 import {
   GameEventType,
   GameSide,
@@ -58,6 +59,7 @@ import {
   type ITurretLockedPayload,
   type IGmCorrectionAppliedPayload,
   type IUnitControlChangedPayload,
+  type IUnitRevealedPayload,
   type IUnitEjectedPayload,
   type IUnitRetreatedPayload,
   type IUnitStoodPayload,
@@ -89,7 +91,20 @@ const TERRAIN_CHANGE_TEXT: Record<ITerrainChangedPayload['reason'], string> = {
   battlefield_wreckage: 'Wreckage left',
   damageable_cover_hit: 'Cover damaged',
   weapons_fire: 'Terrain damaged',
+  fire: 'Fire',
+  smoke: 'Smoke changed',
 };
+
+/** Whether a hit meant to light the hex did, with its roll. */
+function lightingText({
+  hit,
+  ignitionRoll,
+  ignitionNumber,
+}: IHexAttackResolvedPayload): string {
+  if (!hit || ignitionNumber === undefined) return '';
+  const lit = (ignitionRoll ?? ignitionNumber) >= ignitionNumber;
+  return `, ${lit ? 'set it on fire' : 'no fire'}${ignitionRoll === undefined ? '' : rollComparison(ignitionRoll, ignitionNumber)}`;
+}
 
 type UnitName = (unitId: string) => string;
 
@@ -152,6 +167,12 @@ export const DISMOUNTED_BY: Record<ISwarmDismountedPayload['cause'], string> = {
   host_fell: 'thrown off by the fall',
 };
 
+const REVEALED: Record<IUnitRevealedPayload['detail'], string> = {
+  contact: 'The game master revealed its position',
+  identified: 'The game master revealed its position and rough condition',
+  exact: 'The game master revealed everything about it',
+};
+
 const COMMAND_CHANGED_BY: Record<IUnitControlChangedPayload['reason'], string> =
   {
     'owner-disconnected':
@@ -170,6 +191,8 @@ function gmCorrectionText(p: IGmCorrectionAppliedPayload): string {
       return `Placed: ${p.position.q},${p.position.r} ${FACING_LABELS[p.facing]}`;
     case 'damage':
       return `${humanLocation(p.location)}: armor ${p.armor}, structure ${p.structure}`;
+    case 'ammo':
+      return `${ammoBinTitle(p.binId) ?? 'Ammunition'}: ${plural(p.remainingRounds, 'round')}`;
     case 'initiative':
       return `Initiative: ${turnSideLabel(p.winner)} won, ${turnSideLabel(p.firstMover)} moves first`;
     case 'rescue':
@@ -199,6 +222,10 @@ const UNIT_ORDER_LOG_TEXT: Readonly<Record<UnitOrder, string>> = {
   'start-up': 'Started up',
   dodge: 'Dodging: +2 to physical attacks against it this turn',
   'clear-jam': 'Clearing a jam, so it makes no attacks this turn',
+  detonate: "Suicide implants set off; they go before this turn's fire",
+  'lay-charges': 'Starts laying demolition charges',
+  'set-charges': 'Demolition charges set',
+  'detonate-charges': 'Demolition charges explode at the end of the turn',
 };
 
 /** What an equipment order says in the log. */
@@ -291,13 +318,17 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.HexAttackDeclared]: condition<IHexAttackDeclaredPayload>(
     'Shooting at a hex',
     (p, name) =>
-      `${name(p.attackerId)} shoots at the ${p.targetKind} at ${p.hex.q},${p.hex.r}`,
+      p.targetKind === 'ignite'
+        ? `${name(p.attackerId)} shoots to light ${p.hex.q},${p.hex.r}`
+        : `${name(p.attackerId)} shoots at the ${p.targetKind} at ${p.hex.q},${p.hex.r}`,
     'attackerId',
   ),
   [GameEventType.HexAttackResolved]: condition<IHexAttackResolvedPayload>(
     'Shot at a hex',
     (p, name) =>
-      `${name(p.attackerId)}: ${p.weaponName} ${p.hit ? `hit the ${p.targetKind} at ${p.hex.q},${p.hex.r} for ${p.damage}` : `missed the ${p.targetKind} at ${p.hex.q},${p.hex.r}`}${rollComparison(p.roll, p.toHitNumber)}`,
+      p.targetKind === 'ignite'
+        ? `${name(p.attackerId)}: ${p.weaponName} ${p.hit ? 'hit' : 'missed'} ${p.hex.q},${p.hex.r}${rollComparison(p.roll, p.toHitNumber)}${lightingText(p)}`
+        : `${name(p.attackerId)}: ${p.weaponName} ${p.hit ? `hit the ${p.targetKind} at ${p.hex.q},${p.hex.r} for ${p.damage}` : `missed the ${p.targetKind} at ${p.hex.q},${p.hex.r}`}${p.toHitNumber ? rollComparison(p.roll, p.toHitNumber) : ''}`,
     'attackerId',
   ),
   [GameEventType.SpottingDeclared]: condition<ISpottingDeclaredPayload>(
@@ -422,6 +453,10 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.UnitControlChanged]: condition<IUnitControlChangedPayload>(
     'Command changed',
     (p) => COMMAND_CHANGED_BY[p.reason],
+  ),
+  [GameEventType.UnitRevealed]: condition<IUnitRevealedPayload>(
+    'Revealed by the game master',
+    (p) => REVEALED[p.detail],
   ),
   [GameEventType.UnitRetreated]: condition<IUnitRetreatedPayload>(
     'Left the battlefield',

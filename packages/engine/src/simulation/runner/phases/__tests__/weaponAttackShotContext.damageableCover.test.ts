@@ -217,12 +217,14 @@ describe('weaponAttackShotContext — shared damageable cover (F1/F2/F3)', () =>
     );
     expect(terrainChanged?.payload).toMatchObject({
       hex: { q: 1, r: 0 },
-      terrain: TerrainType.Clear,
+      terrain: TerrainType.Rubble,
       reason: 'damageable_cover_hit',
       sourceUnitId: 'p1',
     });
-    expect(afterHit.terrainOverrides?.['1,0']?.terrain).toBe(TerrainType.Clear);
-    expect(grid.hexes.get('1,0')?.terrain).toBe(TerrainType.Clear);
+    expect(afterHit.terrainOverrides?.['1,0']?.terrain).toBe(
+      TerrainType.Rubble,
+    );
+    expect(grid.hexes.get('1,0')?.terrain).toBe(TerrainType.Rubble);
   });
 
   it('routes indirect fire to the short building in the target hex and leaves spotter cover alone', () => {

@@ -19,6 +19,7 @@ import {
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { getAllUnits } from '@/types/campaign/Force';
 import { Money } from '@/types/campaign/Money';
+import { plural } from '@/utils/formatting/plural';
 
 import type { ICampaignDayStores } from '../campaignDayStores';
 
@@ -32,6 +33,7 @@ import {
   isFirstOfYear,
 } from '../dayPipeline';
 import { housingStandingMultiplier } from '../factionStanding/housingStanding';
+import { planetaryCostShare } from '../planetaryCostReductions';
 
 interface FinancialStepResult {
   readonly events: IDayEvent[];
@@ -218,14 +220,16 @@ function processDailyMaintenance(
     return { events: [], campaign };
   }
 
-  const totalMaintenance = new Money(today.costOf(allUnitIds));
+  const totalMaintenance = new Money(
+    today.costOf(allUnitIds, planetaryCostShare(campaign, 'maintenance', date)),
+  );
 
   return charge(campaign, {
     id: `tx-maintenance-${date.toISOString()}`,
     type: TransactionType.Maintenance,
     amount: totalMaintenance,
     date,
-    description: `Daily maintenance for ${unitCount} units`,
+    description: `Daily maintenance for ${plural(unitCount, 'unit')}`,
   });
 }
 

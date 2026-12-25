@@ -85,14 +85,14 @@ export function SelectableCard({
   readonly children: React.ReactNode;
 }): React.ReactElement {
   return (
-    <div className="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-start">
+    <div className="flex min-w-0 items-start gap-1">
       <Checkbox
         label={<span className="sr-only">Select {name}</span>}
         checked={selected}
         onChange={onSelectedChange}
         className="shrink-0 self-start [&_label]:min-w-6 [&_label]:justify-center pointer-coarse:[&_label]:min-w-11"
       />
-      <div className="grid min-w-0 grid-cols-1 sm:flex-1">{children}</div>
+      <div className="grid min-w-0 flex-1 grid-cols-1">{children}</div>
     </div>
   );
 }

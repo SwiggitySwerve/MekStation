@@ -36,7 +36,7 @@ describe('CreateMatchForm', () => {
       '4 vs 4 (8 Seats)',
     ]);
     expect(size).toHaveAccessibleDescription(
-      "2 to 8 seats, up to 4 per side, one 'Mech each. At least one person must play; the computer can fill other seats. Up to 16 people can watch once the battle starts.",
+      '2 to 8 seats, up to 4 per side, one unit each. At least one person must play; the computer can fill other seats. Up to 16 people can watch once the battle starts.',
     );
     expect(screen.getByLabelText('Map Radius')).toHaveAccessibleDescription(
       '4 to 20 hexes',
@@ -55,6 +55,24 @@ describe('CreateMatchForm', () => {
     expect(select).toHaveValue('');
     fireEvent.change(select, { target: { value: 'few' } });
     expect(onChange).toHaveBeenLastCalledWith({ minefields: 'few' });
+  });
+
+  it('offers how much a side may learn of the enemy', () => {
+    const { onChange } = renderForm();
+    const select = screen.getByLabelText('Hidden Information');
+    expect(Array.from(select.children, (option) => option.textContent)).toEqual(
+      [
+        'Off: Both Sides See Everything',
+        'On: Everything About Units You Find',
+        'On: Rough Condition of Units You Find',
+        'On: Only the Position of Units You Find',
+      ],
+    );
+    expect(select).toHaveValue('');
+    fireEvent.change(select, { target: { value: 'identified' } });
+    expect(onChange).toHaveBeenLastCalledWith({
+      hiddenInformation: 'identified',
+    });
   });
 
   it('has the same fields for every team size', () => {
@@ -86,7 +104,7 @@ describe('CreateMatchForm', () => {
       optionalRules: ['quirks_off'],
     });
 
-    fireEvent.click(screen.getByRole('button', { name: "Choose 'Mechs" }));
+    fireEvent.click(screen.getByRole('button', { name: 'Choose Units' }));
     expect(onSubmit).toHaveBeenCalledTimes(1);
   });
 

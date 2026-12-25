@@ -1,49 +1,73 @@
 import type {
   IMatchConfig,
+  IMatchMeta,
   IMatchStore,
 } from '@/lib/multiplayer/server/IMatchStore';
 import type { IMatchSocket } from '@/lib/multiplayer/server/ServerMatchSocketTypes';
 
 import { nowIso } from '@/types/multiplayer/Protocol';
 
-/** Fixed, secret-free refusal reason for B14 fog containment. */
+/** Fixed, secret-free refusal reason for a record that hides something. */
 export const FOG_REFUSAL = 'fog-projection-unavailable';
 
 /**
- * The single B14 capability predicate: "no per-viewer reveal projection
- * available for this match". Fog-on private reads are served only through a
- * per-viewer projection, and none exists yet, so fog-on and unknown
- * configuration refuse. A known config that omits the legacy flag is fog-off.
+ * Whether the record of a match holds what its members may not all read. An
+ * unknown configuration counts as hiding. A config without the flag does not.
  */
-export function noPerViewerRevealProjection(
-  config: IMatchConfig | undefined,
-): boolean {
+export function hidesInformation(config: IMatchConfig | undefined): boolean {
   return config === undefined || config.fogOfWar === true;
+}
+
+/**
+ * Whether the full record stays closed to everybody but the server. A match
+ * with hidden information is told to its members as frames (`fogFrames.ts`)
+ * while it runs; the record opens once it is over.
+ */
+export function recordIsClosed(
+  meta: Pick<IMatchMeta, 'config' | 'status'> | undefined,
+): boolean {
+  if (!hidesInformation(meta?.config)) return false;
+  return meta?.config === undefined || meta.status !== 'completed';
 }
 
 /** Fixed, secret-free reason when fog configuration cannot be read. */
 export const FOG_CONFIG_UNAVAILABLE = 'match configuration unavailable';
 
-/** Readable fog-on/unknown policy (WS 1008) or unreadable config (WS 1011). */
+/** Unknown config (WS 1008) or unreadable config (WS 1011). */
 export type FogRefusal = 'policy' | 'unavailable';
 
+async function readConfig(
+  store: Pick<IMatchStore, 'getMatchMeta'>,
+  matchId: string,
+): Promise<{ readonly config: IMatchConfig | undefined } | null> {
+  try {
+    return { config: (await store.getMatchMeta(matchId)).config };
+  } catch {
+    return null;
+  }
+}
+
 /**
- * `false` means a per-viewer reveal projection is available. Otherwise the
- * refusal kind: an unreadable config is an infrastructure failure, never a
- * delivery permission. Always awaited: the legacy-filter seams pin it as
- * Promise-returning.
+ * Why a socket may not be served, or `false`. Without its configuration
+ * nobody knows what the match hides, so nothing is sent.
  */
-export async function matchLacksRevealProjection(
+export async function socketRefusal(
   store: Pick<IMatchStore, 'getMatchMeta'>,
   matchId: string,
 ): Promise<false | FogRefusal> {
-  let config: IMatchConfig | undefined;
-  try {
-    config = (await store.getMatchMeta(matchId)).config;
-  } catch {
-    return 'unavailable';
-  }
-  return noPerViewerRevealProjection(config) ? 'policy' : false;
+  const read = await readConfig(store, matchId);
+  if (read === null) return 'unavailable';
+  return read.config === undefined ? 'policy' : false;
+}
+
+/** The same for the channel between two devices, which has no frames. */
+export async function peerChannelRefusal(
+  store: Pick<IMatchStore, 'getMatchMeta'>,
+  matchId: string,
+): Promise<false | FogRefusal> {
+  const read = await readConfig(store, matchId);
+  if (read === null) return 'unavailable';
+  return hidesInformation(read.config) ? 'policy' : false;
 }
 
 /**

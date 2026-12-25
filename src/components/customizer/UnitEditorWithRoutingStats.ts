@@ -125,8 +125,8 @@ export function useUnitEditorRoutingStats(
   );
 
   const maxArmorPoints = useMemo(
-    () => getMaxTotalArmor(tonnage, configuration),
-    [tonnage, configuration],
+    () => getMaxTotalArmor(tonnage, configuration, frankenStructure),
+    [tonnage, configuration, frankenStructure],
   );
 
   const componentSelections = useMemo(

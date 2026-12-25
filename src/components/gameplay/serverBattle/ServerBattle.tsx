@@ -49,6 +49,7 @@ export interface IServerBattleProps {
   readonly paused?: boolean;
   /** Set for somebody who only watches: shown instead of the orders. */
   readonly watching?: React.ReactNode;
+  readonly detailsAction?: React.ReactNode;
   readonly details: React.ReactNode;
   readonly notice?: React.ReactNode;
 }
@@ -130,7 +131,18 @@ export function ServerBattle(props: IServerBattleProps): React.ReactElement {
       playerAdapted?.find((unit) => unit.id === id)?.weapons ?? [],
     [playerAdapted],
   );
-  const store = useServerOrders(session, actor, key, send, weaponsOf);
+  const tonnageOf = useCallback(
+    (id: string) => playerAdapted?.find((unit) => unit.id === id)?.tonnage,
+    [playerAdapted],
+  );
+  const store = useServerOrders(
+    session,
+    actor,
+    key,
+    send,
+    weaponsOf,
+    tonnageOf,
+  );
   return (
     <BattleDraftContext.Provider value={store}>
       <ProjectedBattle
@@ -157,6 +169,7 @@ function ProjectedBattle({
   mode,
   paused,
   watching,
+  detailsAction,
   details,
   notice,
   activeUnitId,
@@ -262,6 +275,9 @@ function ProjectedBattle({
     isHidden: (id) => isUnitHiddenFromViewer(viewer, id),
     tonnageByUnit: tonnage,
     weapons: actor ? display.unitWeapons[actor] : undefined,
+    attackerJumpMP: actor
+      ? source.getMovementCapability(actor)?.jumpMP
+      : undefined,
     send,
   });
   return (
@@ -274,6 +290,7 @@ function ProjectedBattle({
         commandedBy,
         paused,
         watching,
+        detailsAction,
         source,
         details,
         detailsLabel: mode === 'hosted' ? 'Match Details' : 'Campaign',

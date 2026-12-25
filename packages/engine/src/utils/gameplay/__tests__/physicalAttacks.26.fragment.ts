@@ -33,12 +33,12 @@ describe('physicalAttacks', () => {
       expect(result).toBeNull();
     });
 
-    it('should prefer DFA when jumping', () => {
+    it('weighs a DFA by what it does beyond the damage to itself', () => {
       const result = chooseBestPhysicalAttack(80, 5, DEFAULT_COMPONENT_DAMAGE, {
         isJumping: true,
       });
-      // DFA = ceil(80/10)×3 = 24 > kick = 16
-      expect(result).toBe('dfa');
+      // DFA 24 less its own 16 = 8 < kick 16
+      expect(result).toBe('kick');
     });
 
     it('should prefer charge with many hexes moved', () => {

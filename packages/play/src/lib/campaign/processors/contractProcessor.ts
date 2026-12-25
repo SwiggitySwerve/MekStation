@@ -39,6 +39,7 @@ import {
   applyContractStanding,
   standingChangeEvents,
 } from '../factionStanding/contractStanding';
+import { salvageRepayment } from '../salvage/salvageRepayment';
 import { asEventDataRecord } from '../utils/processorHelpers';
 import { applyContractClosure } from './contractClosure';
 
@@ -136,6 +137,23 @@ export const contractProcessor: IDayProcessor = {
           payment,
         ));
       events.push(...day.events);
+      // Salvage kept beyond the share is repaid at the final payment.
+      const repaid =
+        !mission.lifecycle?.settlement && day.contract.lifecycle?.settlement
+          ? salvageRepayment(campaign, day.contract)
+          : undefined;
+      if (repaid) {
+        ({ balance, transactions } = recordTransaction(
+          { balance, transactions },
+          repaid,
+        ));
+        events.push({
+          type: 'salvage_repaid',
+          description: `${repaid.description}: ${repaid.amount.format()}`,
+          severity: 'warning',
+          data: { contractId: id, payoutAmount: repaid.amount.amount },
+        });
+      }
     }
 
     // -----------------------------------------------------------------

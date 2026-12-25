@@ -1,4 +1,4 @@
-﻿import { partList, type IPart } from '../mesh';
+import { partList, type IPart } from '../mesh';
 import { eachSide } from '../shapes';
 import { arms } from './arms';
 import { helmet } from './helmet';

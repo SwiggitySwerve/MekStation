@@ -15,7 +15,9 @@ import type {
 } from '@/types/gameplay';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
 
+import { shelterAbsorption } from '@/utils/gameplay/buildingShelter';
 import { hydrateC3NetworkStateFromGameState } from '@/utils/gameplay/c3Network';
+import { CALLED_SHOTS } from '@/utils/gameplay/calledShotsId';
 import { narcHelpsToHit } from '@/utils/gameplay/designatorMarkers';
 import { isIndirectFireCapable } from '@/utils/gameplay/indirectFire';
 import { resolveIndirectFireLosContext } from '@/utils/gameplay/indirectFireSpotters';
@@ -39,6 +41,8 @@ interface IAIIndirectSight {
 export interface IAIAttackSight {
   readonly direct: ILOSResult;
   readonly indirect: ReadonlyMap<string, IAIIndirectSight>;
+  /** What the building around the target takes of each hit. */
+  readonly shelter?: number;
 }
 
 /** A prone unit plans with the weapons it may fire. */
@@ -87,11 +91,13 @@ export function withAttackSight(
     attacker.unitId
   ];
   const narcRule = narcHelpsToHit(optionalRules);
+  const calledRule = optionalRules?.includes(CALLED_SHOTS) === true;
   const shooter =
     firingFacts ||
     environmentalConditions ||
     currentState.rangedRules ||
-    narcRule
+    narcRule ||
+    calledRule
       ? {
           ...attacker,
           ...(currentState.rangedRules && {
@@ -99,6 +105,7 @@ export function withAttackSight(
           }),
           ...(environmentalConditions && { environmentalConditions }),
           ...(narcRule && { narcHelpsToHit: true }),
+          ...(calledRule && { calledShots: true }),
           ...(firingFacts && { firingFacts }),
         }
       : attacker;
@@ -169,7 +176,24 @@ export function withAttackSight(
         }
       }
     }
-    sightByTarget.set(target.unitId, { direct: directLosResult, indirect });
+    const targetState = currentState.units[target.unitId];
+    const shelter = targetState
+      ? shelterAbsorption(
+          {
+            events,
+            turn: currentState.turn,
+            phase: currentState.phase,
+            board: grid,
+          },
+          targetState,
+          currentState.units[attacker.unitId],
+        )
+      : 0;
+    sightByTarget.set(target.unitId, {
+      direct: directLosResult,
+      indirect,
+      ...(shelter > 0 && { shelter }),
+    });
   }
   return {
     ...shooter,

@@ -22,6 +22,7 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
 import type { Transaction } from '@/types/campaign/Transaction';
 
 import { isRosterPilotPaid } from '@/lib/campaign/personnel/statusRules';
+import { planetaryCostShare } from '@/lib/campaign/planetaryCostReductions';
 import {
   maintenanceToday,
   recordTransaction,
@@ -32,6 +33,7 @@ import { loanInstalment } from '@/types/campaign/CampaignLoan';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { getAllUnits } from '@/types/campaign/Force';
 import { Money } from '@/types/campaign/Money';
+import { plural } from '@/utils/formatting/plural';
 
 import {
   type DailyCostBreakdown,
@@ -148,14 +150,16 @@ export function processDailyCosts(
   let maintenance = Money.ZERO;
   const today = maintenanceToday(campaign);
   if (!options.useRoleBasedSalaries && today.charged && unitCount > 0) {
-    maintenance = new Money(today.costOf(unitIds)).rounded();
+    maintenance = new Money(
+      today.costOf(unitIds, planetaryCostShare(campaign, 'maintenance')),
+    ).rounded();
 
     finances = recordTransaction(finances, {
       id: `tx-maintenance-${campaign.currentDate.toISOString()}`,
       type: TransactionType.Maintenance,
       amount: maintenance,
       date: campaign.currentDate,
-      description: `Daily maintenance for ${unitCount} units`,
+      description: `Daily maintenance for ${plural(unitCount, 'unit')}`,
     });
   }
 

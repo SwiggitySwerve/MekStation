@@ -17,6 +17,7 @@ import type {
   ISwarmDismountedPayload,
   ITrooperKilledPayload,
 } from './BattleArmorCombatInterfaces';
+import type { FogDetail } from './FogView';
 import type {
   IAttackDeclaredPayload,
   IAttackInvalidPayload,
@@ -295,6 +296,8 @@ export interface ILocationDestroyedPayload {
   readonly location: string;
   readonly cascadedTo?: string;
   readonly viaTransfer?: boolean;
+  /** An arm or leg blown off whole, which stays lying in the hex. */
+  readonly blownOff?: true;
 }
 
 /**
@@ -572,6 +575,13 @@ export type IGmCorrectionAppliedPayload =
       readonly structure: number;
     }
   | {
+      /** Rounds left in one ammunition bin of the unit. */
+      readonly family: 'ammo';
+      readonly unitId: string;
+      readonly binId: string;
+      readonly remainingRounds: number;
+    }
+  | {
       /** The side that won initiative this turn and the side that moves first. */
       readonly family: 'initiative';
       readonly winner: GameSide;
@@ -588,6 +598,15 @@ export type IGmCorrectionAppliedPayload =
       readonly controlSide: ObjectiveSide;
       readonly holdProgress: number;
     };
+
+/**
+ * What the game master told the other side about `unitId`: where it is, and
+ * how much they know of it from now on.
+ */
+export interface IUnitRevealedPayload {
+  readonly unitId: string;
+  readonly detail: FogDetail;
+}
 
 /**
  * Names the player who commands a unit of a shared battle from this event
@@ -624,10 +643,14 @@ export interface ITerrainChangedPayload {
   readonly reason:
     | 'battlefield_wreckage'
     | 'damageable_cover_hit'
-    | 'weapons_fire';
+    | 'weapons_fire'
+    | 'fire'
+    | 'smoke';
   readonly sourceEventId?: string;
   readonly sourceUnitId?: string;
   readonly optionalRule?: string;
+  /** Where the wind blows, rolled for the battle's first fire. */
+  readonly windDirection?: Facing;
 }
 
 export interface IMinefieldChangedPayload {
@@ -864,6 +887,7 @@ export type GameEventPayload =
   | IWithdrawalDeclaredPayload
   | IForcedWithdrawalTriggeredPayload
   | IUnitControlChangedPayload
+  | IUnitRevealedPayload
   | IGmCorrectionAppliedPayload
   // Wave 8 PR-K4: indirect-fire dispatch events.
   | IIndirectFireSpotterSelectedPayload

@@ -12,118 +12,34 @@
  * Heat impact: the footer sums the heat cost of the currently
  * selected weapons so the player can sanity-check before opening the
  * forecast modal.
- *
- * Per `add-what-if-to-hit-preview` § 8: when the parent wires in the
- * `attacker` + `target` projections AND flips `previewEnabled = true`,
- * each row reveals three extra columns — Exp. Dmg, ± stddev, Crit % —
- * derived from `previewAttackOutcome`. Toggling the "Preview Damage"
- * header switch never fires events or mutates session state (zero-
- * commit guarantee — see preview.ts and the integration test).
  */
 import React, { useMemo, useState } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
-import { Notice } from '@/components/ui/Notice';
 import { RangeBracket } from '@/types/gameplay';
 import { isAMSMount } from '@/utils/gameplay/amsEligibility';
-import { weaponRangeProfile } from '@/utils/gameplay/range';
-import { forecastWeaponRange } from '@/utils/gameplay/toHit/forecast';
 import {
-  previewAttackOutcome,
-  type IAttackPreview,
-} from '@/utils/gameplay/toHit/preview';
+  getWeaponRangeBracket,
+  weaponRangeProfile,
+} from '@/utils/gameplay/range';
 
 import type { WeaponSelectorProps } from './WeaponSelector.types';
 
-import { bracketLabelForProjection } from './WeaponSelector.range';
+import { bracketLabel } from './WeaponSelector.range';
 import { WeaponRow } from './WeaponSelector.row';
-import { PreviewToggle } from './WeaponSelectorPreviewToggle';
 
 export function WeaponSelector({
   weapons,
   rangeToTarget,
   selectedWeaponIds,
-  weaponModesByWeaponId,
-  weaponModeError = null,
   ammo,
   onToggle,
-  onModeChange,
-  attacker = null,
-  target = null,
-  previewEnabled = false,
-  onTogglePreview,
-  className = '',
-  activeRangeBracket,
-  forecastOptions,
 }: WeaponSelectorProps): React.ReactElement {
-  const ranges = useMemo(
-    () =>
-      new Map(
-        weapons.map((weapon) => {
-          const { bracket } = forecastWeaponRange(
-            attacker,
-            weaponRangeProfile(weapon),
-            rangeToTarget,
-            forecastOptions,
-            weaponModesByWeaponId?.[weapon.id] === 'Indirect',
-          );
-          return [weapon.id, bracket] as const;
-        }),
-      ),
-    [weapons, attacker, rangeToTarget, forecastOptions, weaponModesByWeaponId],
-  );
-
   const totalHeat = useMemo(() => {
     return weapons
       .filter((w) => selectedWeaponIds.includes(w.id))
       .reduce((sum, w) => sum + w.heat, 0);
   }, [weapons, selectedWeaponIds]);
-
-  /**
-   * Per `add-what-if-to-hit-preview` § 7.4: memoize preview per
-   * `{attackerId, targetId, weaponId, previewEnabled}` tuple. We don't
-   * have ids in the projections so we close over their reference
-   * identity — the parent already memoizes both via `useMemo`, so a
-   * change in either flows through naturally. Spec scenario "Memo hit
-   * when inputs unchanged" is satisfied because `previews` is a stable
-   * reference until any of these inputs change.
-   *
-   * When `previewEnabled === false` OR attacker/target are missing,
-   * the map is the empty object — the projection short-circuit per
-   * § 7.2 ("no `previewAttackOutcome` computation SHALL occur").
-   */
-  const previews = useMemo<Record<string, IAttackPreview | null>>(() => {
-    if (!previewEnabled || !attacker || !target) return {};
-    const out: Record<string, IAttackPreview | null> = {};
-    for (const w of weapons) {
-      const outOfRange = ranges.get(w.id) === RangeBracket.OutOfRange;
-      // Per spec scenario "Preview null for out-of-range weapons":
-      // out-of-range previews must be `null` so the row renders "—"
-      // not zeroed numbers.
-      if (outOfRange) {
-        out[w.id] = null;
-        continue;
-      }
-      out[w.id] = previewAttackOutcome({
-        attacker,
-        target,
-        weapon: w,
-        range: rangeToTarget,
-        remainingShots: ammo[w.id],
-        forecastOptions,
-      });
-    }
-    return out;
-  }, [
-    previewEnabled,
-    attacker,
-    target,
-    weapons,
-    rangeToTarget,
-    ammo,
-    ranges,
-    forecastOptions,
-  ]);
 
   // Per `add-attack-phase-ui` task 3.1: the Weapons list is collapsible
   // so the action panel stays compact when the player has already
@@ -134,7 +50,7 @@ export function WeaponSelector({
   if (weapons.length === 0) {
     return (
       <div
-        className={`text-text-theme-muted text-sm ${className}`}
+        className="text-text-theme-muted text-sm"
         data-testid="weapon-selector-empty"
       >
         No weapons available.
@@ -146,7 +62,7 @@ export function WeaponSelector({
 
   return (
     <div
-      className={`flex flex-col gap-2 ${className}`}
+      className="flex flex-col gap-2"
       data-testid="weapon-selector"
       data-expanded={expanded}
     >
@@ -177,9 +93,6 @@ export function WeaponSelector({
             {weapons.filter((w) => !isAMSMount(w.id, w.name)).length} selected)
           </span>
         </button>
-        {onTogglePreview && (
-          <PreviewToggle enabled={previewEnabled} onToggle={onTogglePreview} />
-        )}
       </header>
       {expanded && (
         <ul
@@ -191,11 +104,9 @@ export function WeaponSelector({
             // Default to -1 (energy / unlimited) when the unit has no
             // ammo entry — matches how `IAIUnitState.ammo` is shaped.
             const ammoRemaining = ammo[weapon.id] ?? -1;
-            const preview = previews[weapon.id] ?? null;
-            const mode = weaponModesByWeaponId?.[weapon.id] ?? 'Direct';
-            const bracket = ranges.get(weapon.id);
-            const activeBracket = bracketLabelForProjection(
-              activeRangeBracket === undefined ? bracket : activeRangeBracket,
+            const bracket = getWeaponRangeBracket(
+              rangeToTarget,
+              weaponRangeProfile(weapon),
             );
             return (
               <WeaponRow
@@ -205,24 +116,13 @@ export function WeaponSelector({
                 selected={selectedWeaponIds.includes(weapon.id)}
                 ammoRemaining={ammoRemaining}
                 onToggle={() => onToggle(weapon.id)}
-                mode={mode}
-                onModeChange={
-                  onModeChange
-                    ? (nextMode) => onModeChange(weapon.id, nextMode)
-                    : undefined
-                }
-                preview={preview}
-                showPreview={previewEnabled && Boolean(attacker && target)}
                 outOfRange={bracket === RangeBracket.OutOfRange}
-                activeRangeBracket={activeBracket}
+                activeRangeBracket={bracketLabel(bracket)}
               />
             );
           })}
         </ul>
       )}
-      <Notice className="!px-2 !py-1 !text-xs" data-testid="weapon-mode-error">
-        {weaponModeError}
-      </Notice>
       <div
         className="text-text-theme-secondary border-border-theme-subtle border-t pt-2 text-xs"
         data-testid="weapon-selector-total-heat"

@@ -117,7 +117,7 @@ describe('Valkyrie body', () => {
     expect(blocked).toEqual([]);
   });
   it('reproduces the registered body without any input files', () => {
-    expect(BODIES.valkyrie?.inputs).toEqual([]);
+    expect(BODIES.valkyrie.inputs).toBeUndefined();
     const fresh = BODIES.valkyrie.make(new Map());
     expect(encodeStl(fresh.flatMap((p) => p.mesh)).sha256).toBe(
       '1692bd6028b4c28cda71fde915ec03221eab86d8cdf0aac6095d2daf508f1b3e',

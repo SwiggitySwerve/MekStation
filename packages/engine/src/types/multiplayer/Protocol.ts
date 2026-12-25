@@ -32,6 +32,7 @@ import {
   AIMED_LOCATIONS,
   CALLED_SHOTS_DIRECTIONS,
 } from '@/types/gameplay/CombatLocationTypes';
+import { FOG_DETAILS } from '@/types/gameplay/FogView';
 import { PHYSICAL_ATTACK_LIMBS } from '@/types/gameplay/GameSessionAttackEvents';
 import { GamePhase, GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { UNIT_ORDERS } from '@/types/gameplay/GameSessionMovementEvents';
@@ -263,13 +264,15 @@ export const AttackIntentSchema = attackGroup.extend({
 });
 export type IAttackIntent = z.infer<typeof AttackIntentSchema>;
 
-/** Fire at the woods or the building in a hex; the unit fires at nothing else. */
+/** Fire at the woods or the building in a hex, or to light it; the unit fires at nothing else. */
 export const HexAttackIntentSchema = z.object({
   kind: z.literal('HexAttack'),
   attackerId: z.string().min(1),
   hex: orderHex.strict(),
-  targetKind: z.enum(['woods', 'building']),
+  targetKind: z.enum(['woods', 'building', 'ignite']),
   weaponIds: z.array(z.string().min(1)).min(1),
+  /** The unit's other weapons still get a target of their own. */
+  keepsFiring: z.literal(true).optional(),
 });
 
 export const PhysicalIntentSchema = z.object({
@@ -318,6 +321,17 @@ const WithdrawIntentSchema = z.object({
   kind: z.literal('Withdraw'),
   unitId: z.string().min(1),
   edge: z.enum(['north', 'south', 'east', 'west']),
+});
+
+/**
+ * The game master of a match with hidden information tells the other side
+ * where a unit is and how much they know of it. Only a host who holds no side
+ * may send it.
+ */
+const RevealUnitIntentSchema = z.object({
+  kind: z.literal('RevealUnit'),
+  unitId: z.string().min(1),
+  detail: z.enum(FOG_DETAILS),
 });
 
 // ---------------------------------------------------------------------------
@@ -442,6 +456,7 @@ export const IntentPayloadSchema = z.discriminatedUnion('kind', [
   ConcedeIntentSchema,
   EjectIntentSchema,
   WithdrawIntentSchema,
+  RevealUnitIntentSchema,
   OccupySeatIntentSchema,
   LeaveSeatIntentSchema,
   ReassignSeatIntentSchema,
@@ -990,6 +1005,8 @@ export const LobbyUpdatedSchema = z.object({
       rules: z.array(z.string()),
       /** Names of the units each seat starts with, by slot id. */
       units: z.record(z.string(), z.array(z.string())),
+      /** Set when the sides do not see everything about each other. */
+      hiddenInformation: z.literal(true).optional(),
     })
     .optional(),
   /**

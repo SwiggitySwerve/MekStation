@@ -211,6 +211,21 @@ export function isInfernoBin(bin: Pick<IAmmoSlotState, 'weaponType'>): boolean {
   return normalizeAmmoWeaponType(bin.weaponType) === 'srm-inferno';
 }
 
+export type AtmRound = 'he' | 'er' | 'iiw' | 'imp';
+
+/**
+ * The round of an ATM bin that does not hold standard ones: High-Explosive or
+ * Extended-Range, and for an improved ATM also Improved Inferno or Improved
+ * Magnetic Pulse (AmmoType.java:7722,7847, MegaMek 48fcb2f64). The bin's own
+ * type names it, `clan-ammo-iatm-3-iiw`.
+ */
+export function atmRound(
+  bin: Pick<IAmmoSlotState, 'weaponType'>,
+): AtmRound | undefined {
+  const round = /atm-?\d+-(he|er|iiw|imp)(?![a-z])/i.exec(bin.weaponType)?.[1];
+  return round?.toLowerCase() as AtmRound | undefined;
+}
+
 /** Tubes of a standard SRM launcher; a Streak launcher fires no infernos. */
 function srmTubes(weaponType: string): number | undefined {
   const tubes = /^SRM:(\d+)$/.exec(ammunitionTypeOf(weaponType).group)?.[1];

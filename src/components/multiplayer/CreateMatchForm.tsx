@@ -1,5 +1,5 @@
 /**
- * What kind of battle it is. The 'Mechs come on the next page, so this form
+ * What kind of battle it is. The units come on the next page, so this form
  * has the same height for every team size.
  *
  * Sizes come from the layout table the server seats players by, and the
@@ -22,6 +22,10 @@ import {
 import { MAX_SPECTATORS_PER_MATCH } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 import { defaultSeats, HOSTED_LAYOUTS } from '@/types/multiplayer/Lobby';
 import {
+  HIDDEN_INFORMATION_HELP,
+  HIDDEN_INFORMATION_OPTIONS,
+} from '@/utils/gameplay/hiddenInformation';
+import {
   MINEFIELD_HELP,
   MINEFIELD_OPTIONS,
 } from '@/utils/gameplay/minefields/minefieldSetting';
@@ -31,7 +35,7 @@ import { teamSize } from './teamSize';
 export interface ICreateMatchFormProps {
   readonly draft: IMatchDraft;
   readonly onChange: (patch: Partial<IMatchDraft>) => void;
-  /** Goes on to the 'Mechs. */
+  /** Goes on to the units. */
   readonly onSubmit: () => void;
   readonly busy?: boolean;
   readonly error?: string | null;
@@ -51,7 +55,7 @@ const LAYOUT_OPTIONS = HOSTED_LAYOUTS.map((layout) => {
 
 const SEATS = HOSTED_LAYOUTS.map((layout) => defaultSeats(layout).length);
 
-const PLAYER_LIMITS = `${Math.min(...SEATS)} to ${Math.max(...SEATS)} seats, up to ${Math.max(...SEATS) / 2} per side, one 'Mech each. At least one person must play; the computer can fill other seats. Up to ${MAX_SPECTATORS_PER_MATCH} people can watch once the battle starts.`;
+const PLAYER_LIMITS = `${Math.min(...SEATS)} to ${Math.max(...SEATS)} seats, up to ${Math.max(...SEATS) / 2} per side, one unit each. At least one person must play; the computer can fill other seats. Up to ${MAX_SPECTATORS_PER_MATCH} people can watch once the battle starts.`;
 
 const MAP_RADIUS = { min: 4, max: 20 };
 const TURN_LIMIT = { min: 5, max: 50 };
@@ -136,6 +140,15 @@ export function CreateMatchForm({
         onChange={(e) => onChange({ minefields: e.target.value })}
         options={[...MINEFIELD_OPTIONS]}
       />
+      <Select
+        id="cm-hiddenInformation"
+        label="Hidden Information"
+        description={<span className="text-sm">{HIDDEN_INFORMATION_HELP}</span>}
+        variant="compact"
+        value={draft.hiddenInformation ?? ''}
+        onChange={(e) => onChange({ hiddenInformation: e.target.value })}
+        options={[...HIDDEN_INFORMATION_OPTIONS]}
+      />
       <Disclosure
         title={ruleGroupTitle(
           'Battle Rules',
@@ -158,7 +171,7 @@ export function CreateMatchForm({
         fullWidth
         disabled={busy}
       >
-        Choose &apos;Mechs
+        Choose Units
       </Button>
     </form>
   );

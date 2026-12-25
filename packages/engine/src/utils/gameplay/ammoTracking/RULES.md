@@ -68,24 +68,13 @@ The live-bin AI projection affects ordinary catalog weapons too: unmatched bins
 suppress their selection even when the legacy count map had no entry. Both bots
 can exclude a Vehicle Flamer despite the firing paths' energy bypass.
 
-## Preview consumers
+## The locked weapon list
 
 The planning section uses that projection when `ammoState` is present; an
 absent bin-state field retains the legacy `ammo` map. An explicit empty bin
-state yields zero for counted weapons. The selector and forecast modal pass
-the projected count to `previewAttackOutcome` without adding damage rules.
-Missing counts stay undefined. Ammo-only updates invalidate selector previews.
-Both planning sections memoize projection by weapons, legacy ammo and live bin
-state. Unrelated renders reuse the map and the selector's preview results.
-
-The shared projection includes unknown-capacity missiles as well as
-positive-capacity weapons. The selector and forecast modal show positive
-damage with supplied compatible whole rounds, zero with unavailable counts,
-and refresh after depletion or replenishment. Energy
-previews are unaffected, and rendering invokes no attack callback.
+state yields zero for counted weapons, and missing counts stay undefined. The
+section memoizes the projection by weapons, legacy ammo and live bin state.
 
 The `CombatPlanningPanel` weapon-phase route returns null in favor of
 the attack intent composer. The Physical Attack route is live: its locked weapon
-list shows current Ammo: N / No ammo badges. A legacy -1 count on an ammo
-weapon reaches the preview owner
-unchanged and gives zero damage; no production writer of that sentinel is known.
+list shows current Ammo: N / No ammo badges.

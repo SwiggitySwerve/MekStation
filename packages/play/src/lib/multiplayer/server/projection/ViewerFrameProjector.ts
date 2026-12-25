@@ -58,7 +58,7 @@ import {
  *
  * `sequence` is the member that DOES carry information. Under fog the
  * holes in a player's slice of it counted concealed events
- * (`viewerSequenceConcealmentLeak`). Player payloads SHALL NOT expose
+ * (`fogStreams`). Player payloads SHALL NOT expose
  * hidden authority identifiers or gaps that reveal concealed events
  * (`Authority and Viewer Sequences Are Separate`). Removal is
  * per-viewer at this projector, not at the event source: GM/authority

@@ -1650,6 +1650,7 @@
       "costCBills": 15000,
       "battleValue": 18,
       "introductionYear": 3064,
+      "clanIntroductionYear": null,
       "special": [],
       "allowedUnitTypes": [
         "BattleMech",
@@ -1689,6 +1690,7 @@
       "costCBills": 30000,
       "battleValue": 23,
       "introductionYear": 3064,
+      "clanIntroductionYear": null,
       "special": [],
       "allowedUnitTypes": [
         "BattleMech",
@@ -1728,6 +1730,7 @@
       "costCBills": 45000,
       "battleValue": 24,
       "introductionYear": 3064,
+      "clanIntroductionYear": null,
       "special": [],
       "allowedUnitTypes": [
         "BattleMech",

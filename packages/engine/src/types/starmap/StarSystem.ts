@@ -26,6 +26,15 @@ export interface IStarSystem {
   readonly population?: number;
 }
 
+/** MekHQ e7adc2c6f universe/enums/HiringHallLevel.java:47-52. */
+export enum HiringHallLevel {
+  NONE,
+  QUESTIONABLE,
+  MINOR,
+  STANDARD,
+  GREAT,
+}
+
 export type TechRating = 'Advanced' | 'A' | 'B' | 'C' | 'D' | 'F' | 'Regressed';
 export type PlanetaryRating = 'A' | 'B' | 'C' | 'D' | 'F';
 

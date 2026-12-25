@@ -424,3 +424,12 @@ describe('cancellation at the canonical read boundary', () => {
     },
   );
 });
+
+it.each([
+  [1, 'Imported 1 unit'],
+  [3, 'Imported 3 units'],
+])('reports an import of %i in words', (count, message) => {
+  const { result } = renderHook(() => useMultiUnitTabsController());
+  act(() => result.current.handleImportComplete(count));
+  expect(showToast).toHaveBeenLastCalledWith({ message, variant: 'success' });
+});

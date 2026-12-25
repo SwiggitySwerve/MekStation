@@ -15,6 +15,7 @@ import type { TurretType } from '../unit/VehicleInterfaces';
 import type { IAmmoConstructionInit } from './AmmoTypes';
 import type { ICrewFatigue } from './CrewFatigue';
 import type { IEnvironmentalConditions } from './EnvironmentalConditions';
+import type { FogDetail } from './FogView';
 import type { GameSide } from './GameSessionCoreTypes';
 import type { IUnitGameState } from './GameSessionStateTypes';
 import type { MovementMotiveMode, RangeBracket } from './HexGridInterfaces';
@@ -43,6 +44,10 @@ export interface IGameConfig {
   readonly neuralInterfaceMode?: string | null;
   /** Double-blind tactical visibility mode for multiplayer/fog-aware UIs. */
   readonly fogOfWar?: boolean;
+  /** With hidden information: the most a side learns of an enemy unit. Absent: all. */
+  readonly fogDetail?: FogDetail;
+  /** How far from the middle row each side starts. Absent: the usual rows. */
+  readonly deployRow?: number;
   /** Environmental conditions (default: standard daylight, 1.0g, etc.) */
   readonly environmentalConditions?: IEnvironmentalConditions;
   /**
@@ -319,6 +324,7 @@ export interface IGameUnit {
   readonly rightArmHasTalons?: IUnitGameState['rightArmHasTalons'];
   readonly leftArmHasClaw?: IUnitGameState['leftArmHasClaw'];
   readonly rightArmHasClaw?: IUnitGameState['rightArmHasClaw'];
+  readonly nonFusionEngine?: IUnitGameState['nonFusionEngine'];
   readonly hasStealthArmor?: IUnitGameState['hasStealthArmor'];
   readonly hasBlueShield?: IUnitGameState['hasBlueShield'];
   readonly hasRadicalHeatSinks?: IUnitGameState['hasRadicalHeatSinks'];
@@ -535,11 +541,14 @@ export interface IGameUnit {
     readonly hasBodyLauncher?: true;
     readonly cannotClimbLegs?: true;
     readonly hasMagneticClaws?: true;
+    /** The squad has jump MP, so it flies clear of a host downed in the air. */
+    readonly flies?: true;
     readonly swarmDamage?: {
       readonly perTrooper: number;
       readonly flat: number;
     };
     readonly jumpsOnBooster?: true;
+    readonly fireResistant?: true;
     readonly motion?: 'vtol' | 'umu';
   };
   readonly vehicleInit?: {

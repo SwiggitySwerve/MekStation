@@ -1,9 +1,17 @@
 import type {
   ICombatRangeHex,
+  ICombatWeaponImpact,
   ICombatWeaponRangeOption,
 } from '@/types/gameplay';
 import type { ICombatProjectionInput } from '@/utils/gameplay/combatProjection.types';
 
+import { TerrainType } from '@/types/gameplay';
+import { expectedDamageForProjection } from '@/utils/gameplay/combatProjection.expectedDamage';
+import { hexLine } from '@/utils/gameplay/hexMath';
+import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
+import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
+
+import { coordToKey } from './fixtures';
 import { referenceDeriveCombatRangeHexes } from './rangeHex.reference';
 
 const { deriveCombatRangeHexes } = jest.requireActual<
@@ -40,9 +48,91 @@ function withHorizontalCoverHex(expected: ICombatRangeHex): ICombatRangeHex {
 }
 
 /**
+ * What a building of construction factor 40, the only one in the fixture, lets
+ * through of each mount's hit: 4 less per blow (WeaponHandler.java:1812-1827),
+ * and the launcher's ten missiles are two blows of five.
+ */
+const SHELTERED_DAMAGE: Readonly<Record<string, number>> = {
+  'medium-laser': 1,
+  'lrm-10': 2,
+  ppc: 6,
+  'ac-20': 16,
+  'rear-small-laser': 0,
+};
+
+/** Whether the target stands wholly inside a building the shot comes into. */
+function isSheltered(
+  { attacker, combatState, grid }: ICombatProjectionInput,
+  { hex, validTargetUnitIds, targetUnitIds }: ICombatRangeHex,
+  targetUnitId: string | null | undefined,
+): boolean {
+  const id =
+    targetUnitId && targetUnitIds.includes(targetUnitId)
+      ? targetUnitId
+      : (validTargetUnitIds[0] ?? targetUnitIds[0]);
+  const target = id === undefined ? undefined : combatState?.units[id];
+  if (!target || !attacker) return false;
+  const floors = (at: typeof hex) =>
+    terrainFeaturesFromString(
+      grid.hexes.get(coordToKey(at))?.terrain ?? '',
+    ).find(({ type }) => type === TerrainType.Building)?.level ?? 0;
+  const top = target.prone ? 0 : (target.unitHeight ?? 1);
+  if (floors(hex) <= top) return false;
+  const shooter = combatState?.units[attacker.unitId];
+  const shooterTop = shooter?.prone ? 0 : (shooter?.unitHeight ?? 1);
+  return !(
+    floors(attacker.position) > shooterTop &&
+    hexLine(attacker.position, hex).every((at) => floors(at) > 0)
+  );
+}
+
+function withShelter(
+  input: ICombatProjectionInput,
+  expected: ICombatRangeHex,
+): ICombatRangeHex {
+  if (!isSheltered(input, expected, input.targetUnitId)) return expected;
+  const sheltered = <T extends ICombatWeaponImpact>(shot: T): T => ({
+    ...shot,
+    damage: SHELTERED_DAMAGE[shot.weaponId] ?? shot.damage,
+  });
+  const availableWeaponImpacts = expected.availableWeaponImpacts.map(sheltered);
+  const weaponRangeOptions = expected.weaponRangeOptions.map((option) => {
+    const { damage } = sheltered(option);
+    return {
+      ...option,
+      damage,
+      ...(option.expectedDamage !== undefined &&
+        option.toHitNumber !== undefined && {
+          expectedDamage:
+            Math.round(damage * getTwoD6HitProbability(option.toHitNumber)) /
+            100,
+        }),
+    };
+  });
+  return {
+    ...expected,
+    availableWeaponImpacts,
+    availableWeaponDamage: availableWeaponImpacts.reduce(
+      (sum, { damage }) => sum + damage,
+      0,
+    ),
+    weaponRangeOptions,
+    expectedDamage:
+      expected.expectedDamage === undefined
+        ? undefined
+        : expectedDamageForProjection(
+            availableWeaponImpacts,
+            weaponRangeOptions,
+            expected.toHitNumber,
+          ),
+  };
+}
+
+/**
  * Keep the pre-P5 implementation intact. Two fixture volleys have different
  * trajectory rules, the live ECM suite now explains its refusal, and
- * horizontal partial cover now exposes its provider hex. Derive their full
+ * horizontal partial cover now exposes its provider hex, and a building takes
+ * part of each hit on a unit inside it. Derive their full
  * expected records from the frozen results before consulting either current
  * implementation. Every other hex is compared verbatim.
  *
@@ -60,8 +150,9 @@ export function referenceWithTrajectoryRules(
   )
     return deriveCombatRangeHexes(input);
   return referenceDeriveCombatRangeHexes(input).map((frozen) => {
-    const expected = withHorizontalCoverHex(
-      trajectoryExpectation(input, frozen),
+    const expected = withShelter(
+      input,
+      withHorizontalCoverHex(trajectoryExpectation(input, frozen)),
     );
     if (expected !== frozen) {
       // Check the uncached result independently of the cache hit/miss loops.

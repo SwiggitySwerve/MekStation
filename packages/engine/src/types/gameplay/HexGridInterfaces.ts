@@ -346,6 +346,13 @@ export interface IInfantryMovementTraits {
     /** Deepest water the beast enters. */
     readonly maxWaterDepth: number;
   };
+  /**
+   * A platoon that prosthetic wings can lift; a VTOL platoon flies already.
+   * `support` marks the weapons that cost it 1 MP of powered flight.
+   */
+  readonly wings?: { readonly support?: true };
+  /** Glider wings in this air: any drop is legal. Set in battle. */
+  readonly glides?: true;
 }
 
 /**
@@ -430,6 +437,8 @@ export interface IMovementCapability {
   readonly runBarred?: string;
   /** Cruise MP or thrust motive and engine damage have already taken off `walkMP`. */
   readonly motiveDamageWalkMP?: number;
+  /** MP already taken off by iATM Improved Magnetic Pulse warheads. */
+  readonly impPulseMP?: number;
 }
 
 /**

@@ -21,6 +21,9 @@ export function applyTerrainChanged(
 
   return {
     ...state,
+    ...(payload.windDirection !== undefined
+      ? { windDirection: payload.windDirection }
+      : {}),
     terrainOverrides: {
       ...state.terrainOverrides,
       [key]: {

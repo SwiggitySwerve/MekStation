@@ -1,5 +1,6 @@
 import type { ISourceOnlyCriticalSlot } from '@/services/units/unitLoaderService/criticalSlotRecognitionTypes';
 import type { IRawSerializedUnit } from '@/services/units/unitLoaderService/types';
+import type { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import type { EngineType } from '@/types/construction/EngineType';
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 import type { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
@@ -176,6 +177,31 @@ export function getRetainedEquipmentWeight(
     jumpJetType,
   );
   return { retainedEquipmentWeight, jets };
+}
+
+/** The location of each placed jump jet: mounted jets, then source-only cells
+ * (an improved jet fills two cells). */
+export function installedJumpJetLocations(
+  equipment: readonly IMountedEquipmentInstance[],
+  sourceOnlySlots: readonly ISourceOnlyCriticalSlot[] = [],
+): MechLocation[] {
+  const mounted = equipment.flatMap((item) =>
+    item.location && JUMP_JET_EQUIPMENT_IDS.includes(item.equipmentId)
+      ? [item.location]
+      : [],
+  );
+  const occupied = representedCriticalSlots(equipment);
+  const improvedCells = new Map<MechLocation, number>();
+  const source = sourceOnlySlots.flatMap((cell) => {
+    if (occupied.get(cell.location)?.has(cell.slot)) return [];
+    const name = parseCriticalSlotToken(cell.text).lookupToken.toLowerCase();
+    if (name === 'jump jet') return [cell.location];
+    if (name !== 'improved jump jet') return [];
+    const cells = (improvedCells.get(cell.location) ?? 0) + 1;
+    improvedCells.set(cell.location, cells);
+    return cells % 2 === 0 ? [cell.location] : [];
+  });
+  return [...mounted, ...source];
 }
 
 /** Only intact, unchanged source layouts can refine a movement summary.

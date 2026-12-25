@@ -11,6 +11,8 @@ import type { IAmmoSlotState, ILocationDamage } from '@/types/gameplay';
 
 import type { ArmorTypeByLocation } from './damage/specialArmor';
 
+import { findAvailableAmmoBin } from './ammoTracking/state';
+
 /** What one hit did to the location it struck. */
 type IStruckLocation = Pick<ILocationDamage, 'armorDamage'> &
   Partial<
@@ -21,6 +23,19 @@ export function isArmorPiercingBin(
   bin: Pick<IAmmoSlotState, 'munition'> | undefined | null,
 ): boolean {
   return bin?.munition === 'armor-piercing';
+}
+
+/**
+ * Whether the bin this weapon would draw from now holds armor-piercing rounds:
+ * one owner for the to-hit of a battle and of the computer's estimate.
+ */
+export function firesArmorPiercing(
+  ammoState: Readonly<Record<string, IAmmoSlotState>> | undefined,
+  weapon: { readonly id: string; readonly name?: string },
+): boolean {
+  return isArmorPiercingBin(
+    findAvailableAmmoBin(ammoState ?? {}, weapon.name ?? weapon.id, weapon.id),
+  );
 }
 
 /** By the gun's calibre (TWRulesAmmo.java:50-67). */

@@ -13,6 +13,7 @@ import {
 } from '@/types/gameplay';
 import { tracksHeat } from '@/utils/gameplay/damage/plasmaCannon';
 import { externalHeatTaken } from '@/utils/gameplay/damage/targetHeat';
+import { empInterferenceHeat } from '@/utils/gameplay/empInterference';
 import { calculateEnvironmentalHeatModifier } from '@/utils/gameplay/environmentalModifiers';
 import { flawedCoolingHeat } from '@/utils/gameplay/flawedCooling';
 import {
@@ -72,6 +73,7 @@ interface IHeatAccounting {
     | 'external'
     | 'engine_hit'
     | 'stealth_armor'
+    | 'emp_interference'
     | 'flawed_cooling'
     | 'environment'
     | 'firing'
@@ -101,6 +103,7 @@ function selectGeneratedHeatSource(options: {
   readonly externalHeat: number;
   readonly engineHeat: number;
   readonly stealthHeat: number;
+  readonly empHeat: number;
   readonly coolingFlawHeat: number;
   readonly environmentHeat: number;
   readonly weaponHeat: number;
@@ -108,6 +111,7 @@ function selectGeneratedHeatSource(options: {
 }): IHeatAccounting['source'] {
   const {
     coolingFlawHeat,
+    empHeat,
     engineHeat,
     environmentHeat,
     externalHeat,
@@ -118,6 +122,7 @@ function selectGeneratedHeatSource(options: {
   if (externalHeat > 0) return 'external';
   if (engineHeat > 0) return 'engine_hit';
   if (stealthHeat > 0) return 'stealth_armor';
+  if (empHeat > 0) return 'emp_interference';
   if (coolingFlawHeat > 0) return 'flawed_cooling';
   if (environmentHeat > weaponHeat && environmentHeat > movementHeat) {
     return 'environment';
@@ -133,6 +138,8 @@ export function computeHeatAccounting(options: {
   readonly declaredMovementHeat?: number;
   /** Heat of this turn's tries to stand up. */
   readonly standUpHeat?: number;
+  /** Heat of the fires this turn's moves went through. */
+  readonly fireCrossingHeat?: number;
   /** Weapons declared in Pulse mode this turn. */
   readonly pulsedWeaponIds?: ReadonlySet<string>;
   readonly weaponsByUnit?: ReadonlyMap<string, readonly IWeapon[]>;
@@ -160,6 +167,7 @@ export function computeHeatAccounting(options: {
   const componentDamage = unit.componentDamage ?? DEFAULT_COMPONENT_DAMAGE;
   const engineHeat = engineHitHeat(unit);
   const stealthHeat = stealthArmorHeat(unit);
+  const empHeat = empInterferenceHeat(unit);
   // HeatResolver.java:488-495.
   const coolingFlawHeat = flawedCoolingHeat(unit);
   const radicalDamageHeat = radicalHeatSinkDamageHeat(unit, weaponHeat > 0);
@@ -191,7 +199,11 @@ export function computeHeatAccounting(options: {
   const hotDogTargetNumberModifier = getHotDogHeatTargetNumberModifier(
     unit.abilities ?? [],
   );
-  const externalHeat = externalHeatTaken(unit, environmentHeat);
+  const externalHeat = externalHeatTaken(
+    unit,
+    environmentHeat,
+    options.fireCrossingHeat,
+  );
   const externalHeatThisTurn =
     Math.max(0, unit.externalHeatThisTurn ?? 0) + externalHeat;
 
@@ -203,6 +215,7 @@ export function computeHeatAccounting(options: {
     movementHeat +
     engineHeat +
     stealthHeat +
+    empHeat +
     coolingFlawHeat +
     environmentHeat +
     externalHeat;
@@ -242,6 +255,7 @@ export function computeHeatAccounting(options: {
       externalHeat,
       engineHeat,
       stealthHeat,
+      empHeat,
       coolingFlawHeat,
       environmentHeat,
       weaponHeat: weaponHeat + gearHeat,

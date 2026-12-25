@@ -6,6 +6,7 @@
 
 import type { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import type { CockpitType } from '@/types/construction/CockpitType';
+import type { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import type { EngineType } from '@/types/construction/EngineType';
 import type { GyroType } from '@/types/construction/GyroType';
 import type { HeatSinkType } from '@/types/construction/HeatSinkType';
@@ -31,6 +32,8 @@ export interface MechBuildConfig extends IStructureWeightContext {
   /** Installed jet count or mechanical booster size, excluding wing and underwater MP. */
   jumpMP: number;
   jumpJetType?: JumpJetType;
+  /** Where each placed jet sits; only a FrankenMek's jet weight reads it. */
+  jumpJetLocations?: readonly MechLocation[];
   lamType?: string;
 }
 

@@ -139,6 +139,7 @@ export interface IWeaponAttackData {
 }
 
 export type {
+  HexTargetKind,
   IHexAttackDeclaredPayload,
   IHexAttackResolvedPayload,
 } from './GameSessionHexAttackEvents';
@@ -353,6 +354,7 @@ export interface IHeatPayload {
     | 'weapons'
     | 'engine_hit'
     | 'stealth_armor'
+    | 'emp_interference'
     | 'flawed_cooling'
     | 'environment'
     | 'dissipation'
@@ -468,7 +470,7 @@ export interface IAmmoExplosionPayload {
   /** The most the structure takes; only in a battle with capped explosions. */
   readonly reducedTo?: number;
   /** Why the bin exploded */
-  /** `DumpingHit`: a rear torso hit on a unit dumping the bin. */
+  /** `DumpingHit`: a rear (torso) hit on a unit dumping the bin. */
   readonly source: 'HeatInduced' | 'CritInduced' | 'DumpingHit';
 }
 
@@ -551,6 +553,11 @@ export interface ICriticalHitResolvedPayload {
   readonly destroyed: boolean;
   /** A turret jam the crew can clear; older jams were locks. */
   readonly clearableTurretJam?: boolean;
+  /**
+   * A vehicle's ammunition whose blast is in the events that follow; an older
+   * ammunition critical wrecked the vehicle by itself.
+   */
+  readonly blastFollows?: boolean;
   readonly missing?: boolean;
   readonly breached?: boolean;
   /** Remaining Edge points after a critical-slot Edge replacement. */
@@ -734,6 +741,8 @@ export type PhysicalAttackEventType =
   | 'pheromone-gas'
   | 'swarm'
   | 'stop-swarm'
+  | 'find-club'
+  | 'club'
   | 'hatchet'
   | 'sword'
   | 'mace'
@@ -751,6 +760,10 @@ export type PhysicalAttackEventType =
   | 'spot-welder'
   | 'chain-whip'
   | 'vibroblade';
+
+/** What a 'Mech can take out of its own hex and swing as a club. */
+export const IMPROVISED_CLUB_TYPES = ['tree', 'girder', 'limb'] as const;
+export type ImprovisedClubType = (typeof IMPROVISED_CLUB_TYPES)[number];
 
 /** What a physical attack strikes with; torsos hold industrial tools. */
 export const PHYSICAL_ATTACK_LIMBS = [
@@ -882,6 +895,19 @@ export interface IPhysicalAttackResolvedPayload {
   readonly automaticHit?: boolean;
   readonly automaticHitReason?: string;
   readonly selectedINarcPod?: PhysicalAttackINarcPodSelection;
+  /**
+   * Set on a chain whip's grapple of an arm, and with `check: 'hold'` on the
+   * later roll that keeps it. The arms are each unit's own.
+   */
+  readonly chainWhipGrapple?: {
+    readonly attackerArm: 'left' | 'right';
+    readonly targetArm: 'left' | 'right';
+    readonly check?: 'hold';
+  };
+  /** The club a find-club order picked up. */
+  readonly foundClub?: ImprovisedClubType;
+  /** Set when the swing broke or dropped the attacker's club. */
+  readonly clubLost?: true;
   /**
    * Per `add-authoritative-roll-arbitration` (Wave 3a): consumed d6s for
    * the to-hit + hit-location rolls (location omitted on miss). OPTIONAL.

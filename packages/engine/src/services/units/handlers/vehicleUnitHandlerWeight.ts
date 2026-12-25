@@ -270,6 +270,8 @@ export function measureVehicleUnitWeight(
     armorSourceError: unit.armorSourceError,
     totalArmorPoints: unit.totalArmorPoints,
     armorAllocation: armor.armorAllocation,
+    armorTypeByLocation: unit.armorTypeByLocation,
+    armorByLocation: armor.armorAllocation,
     turret: unit.turret,
     secondaryTurret: unit.secondaryTurret,
     isOmni: unit.isOmni,
@@ -396,6 +398,8 @@ export function measureVTOLUnitWeight(
     armorSourceError: unit.armorSourceError,
     totalArmorPoints: unit.totalArmorPoints,
     armorAllocation: armor.armorAllocation,
+    armorTypeByLocation: unit.armorTypeByLocation,
+    armorByLocation: armor.armorAllocation,
     turret: unit.chinTurret,
     // BLKVTOLFile.java:132-133,190-196 never installs a secondary turret or reads baseChassisTurret2Weight.
     secondaryTurret: undefined,

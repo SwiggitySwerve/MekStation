@@ -321,6 +321,7 @@ describe('melee inside one hex', () => {
     expect(ran(north(1))).toBe(false);
   });
 
+  // Nothing is ahead of the feet in the same hex (PushAttackAction.java:245-248).
   it('refuses a push there', () => {
     const { resolved } = attack(
       battle([
@@ -332,7 +333,7 @@ describe('melee inside one hex', () => {
     );
     expect(resolved).toMatchObject({
       hit: false,
-      location: 'TargetNotAdjacent',
+      location: 'TargetNotDirectlyAhead',
     });
   });
 });

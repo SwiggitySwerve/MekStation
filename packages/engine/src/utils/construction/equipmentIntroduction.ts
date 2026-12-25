@@ -56,8 +56,12 @@ export interface IIntroYearEquipmentRecord {
   readonly introductionYear?: number;
   /** Optional explicit IS-side date when a source owns distinct side dates. */
   readonly isIntroductionYear?: number;
-  /** Clan-side date of an item whose sides differ; `introductionYear` is then the Inner Sphere's. */
-  readonly clanIntroductionYear?: number;
+  /**
+   * Clan-side date of an item whose sides differ; `introductionYear` is then
+   * the Inner Sphere's. Null: MegaMek gives the Clans no date, so no year
+   * check refuses the item in a Clan design.
+   */
+  readonly clanIntroductionYear?: number | null;
 }
 
 export interface IEquipmentIntroViolation {
@@ -144,7 +148,7 @@ const CANONICAL_EQUIPMENT_TECH_SIDES: Readonly<
  * while preserving direct catalog IDs such as `b-pod`
  * (aligned with `equipmentBV/normalization.ts:146-148`).
  */
-function stripEquipmentMountDecorators(raw: string): string {
+export function stripEquipmentMountDecorators(raw: string): string {
   const base = itemAt(raw.split(':'), 0).trim();
   if (!base) return '';
   if (loadEquipmentCatalog().has(base.toLowerCase())) {

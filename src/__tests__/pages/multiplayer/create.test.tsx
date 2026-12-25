@@ -17,7 +17,7 @@ import {
   updateMatchDraft,
 } from '@/lib/multiplayer/client/matchDraft';
 import { buildHostGameUnitFromAdapted } from '@/lib/multiplayer/server/matchHostBootstrapSeeds';
-import ChooseMechsPage from '@/pages/multiplayer/create';
+import ChooseUnitsPage from '@/pages/multiplayer/create';
 import { usePilotStore } from '@/stores/usePilotStore';
 import { GameSide } from '@/types/gameplay';
 import { IPilot, PilotStatus } from '@/types/pilot';
@@ -46,11 +46,51 @@ const CATALOG = [
   tonnage,
   bv,
 }));
+const TANK = 'vehicles:demolisher';
+const OWN_MECH = 'custom-mech';
+const OWN_TANK = 'vehicles:custom-tank';
+
 jest.mock('@/services/units/CanonicalUnitService', () => ({
   // The list in the browser has no Battle Value; the server adds it.
   getCanonicalUnitService: () => ({
-    getIndex: async () => CATALOG.map(({ bv: _bv, ...mech }) => mech),
+    getIndex: async (options?: { family: string }) =>
+      options?.family === 'vehicles'
+        ? [
+            {
+              family: 'vehicles',
+              id: 'demolisher',
+              chassis: 'Demolisher',
+              variant: 'Heavy Tank',
+              name: 'Demolisher Heavy Tank',
+              tonnage: 80,
+            },
+          ]
+        : CATALOG.map(({ bv: _bv, ...mech }) => mech),
   }),
+}));
+
+/** Two designs a battle accepts and one it refuses, which is not offered. */
+const LIBRARY = [
+  [OWN_MECH, 'Atlas', 'Workshop', 100],
+  ['custom-tank', 'Ram', 'Mk II', 60],
+  ['custom-refused', 'Atlas', 'Refused', 100],
+].map(([id, chassis, variant, tonnage]) => ({
+  id,
+  chassis,
+  variant,
+  tonnage,
+}));
+jest.mock('@/services/units/CustomUnitApiService', () => ({
+  customUnitApiService: { list: async () => LIBRARY },
+}));
+jest.mock('@/services/units/quickGameSavedDesigns', () => ({
+  listQuickGameSavedDesigns: async () => [{ id: OWN_MECH }, { id: OWN_TANK }],
+  loadQuickGameSavedDesign: async (id: string) => {
+    if (id === OWN_MECH)
+      return { name: 'Atlas Workshop', tonnage: 100, bv: 2000 };
+    if (id === OWN_TANK) return { name: 'Ram Mk II', tonnage: 60, bv: 900 };
+    throw new Error('The saved design is unavailable.');
+  },
 }));
 
 const pilot = (
@@ -103,7 +143,7 @@ async function open(
     isLoading: false,
     error,
   });
-  const view = render(<ChooseMechsPage />);
+  const view = render(<ChooseUnitsPage />);
   await act(async () => undefined);
   return view;
 }
@@ -111,7 +151,7 @@ async function open(
 const select = (name: string) =>
   screen.getByLabelText(name) as HTMLSelectElement;
 const mech = (seat: string) =>
-  screen.getByRole('button', { name: new RegExp(`^${seat} 'Mech: `) });
+  screen.getByRole('button', { name: new RegExp(`^${seat} Unit: `) });
 /** Opens the picker of a seat or side, searches and takes the one match. */
 const pickMech = (seat: string, query: string) => {
   fireEvent.click(mech(seat));
@@ -151,14 +191,16 @@ beforeEach(() => {
       meta: { matchId: 'm', roomCode: 'ROOM01' },
     }),
   });
-  readValues.mockReset().mockResolvedValue({
+  readValues.mockReset().mockImplementation(async (url: string) => ({
     json: async () => ({
       success: true,
-      data: Object.fromEntries(CATALOG.map(({ id, bv }) => [id, bv])),
+      data: url.includes('family=vehicles')
+        ? { [TANK]: 1500 }
+        : Object.fromEntries(CATALOG.map(({ id, bv }) => [id, bv])),
     }),
-  });
+  }));
   globalThis.fetch = jest.fn((url: string, init?: RequestInit) =>
-    url === '/api/catalog?bvOnly=true' ? readValues() : fetchMock(url, init),
+    url.startsWith('/api/catalog?') ? readValues(url) : fetchMock(url, init),
   ) as unknown as typeof fetch;
   session = {
     wireToken: 'wire',
@@ -170,7 +212,7 @@ afterEach(() => {
   globalThis.fetch = realFetch;
 });
 
-describe("Choose 'Mechs", () => {
+describe('Choose Units', () => {
   it('creates the match with the offered units and opens its lobby', async () => {
     await open({ mapRadius: 6 });
     expect(screen.getByTestId('match-setup')).toHaveTextContent(
@@ -210,6 +252,17 @@ describe("Choose 'Mechs", () => {
     expect(body.config.minefields).toEqual({ count: 8, density: 10 });
   });
 
+  it('sends how much a side may learn of the enemy, and says so', async () => {
+    await open({ hiddenInformation: 'identified' });
+    expect(screen.getByTestId('match-setup')).toHaveTextContent(
+      'Hidden Information, Rough Condition of Units You Find',
+    );
+    expect((await create()).config).toMatchObject({
+      fogOfWar: true,
+      fogDetail: 'identified',
+    });
+  });
+
   it('gives a whole side one Mech of the catalog, and one seat another', async () => {
     await open({ layout: '4v4', optionalRules: ['quirks_off'] });
     pickMech('Every Bravo', 'griffin');
@@ -219,7 +272,7 @@ describe("Choose 'Mechs", () => {
     expect(mech('Alpha 4')).toHaveTextContent('Atlas AS7-D');
 
     pickMech('Bravo 2', 'marauder');
-    expect(mech('Every Bravo')).toHaveTextContent("Different 'Mechs");
+    expect(mech('Every Bravo')).toHaveTextContent('Different Units');
 
     const body = await create();
     expect(body.config.optionalRules).toEqual(['quirks_off']);
@@ -232,6 +285,61 @@ describe("Choose 'Mechs", () => {
     ]);
     // The server names units from its own catalog.
     expect(body.unitBootstrap?.some((unit) => 'name' in unit)).toBe(false);
+  });
+
+  it('brings a vehicle and designs of the library, by their names', async () => {
+    await open({ layout: '2v2' });
+    const family = (seat: string, value: string) => {
+      fireEvent.click(mech(seat));
+      pick(`Unit family for ${seat} Unit`, value);
+    };
+    /** Takes the row of this name in the open picker. */
+    const take = async (name: string) => {
+      const row = await screen.findByRole('button', { name: `Choose ${name}` });
+      await act(async () => {
+        fireEvent.click(row);
+      });
+    };
+
+    fireEvent.click(mech('Alpha 1'));
+    // A design the battle refuses is not offered.
+    await screen.findByRole('button', {
+      name: 'Choose Atlas Workshop (Custom)',
+    });
+    expect(screen.queryByRole('button', { name: /Refused/ })).toBeNull();
+    fireEvent.change(screen.getByLabelText(/^Search units/), {
+      target: { value: 'workshop' },
+    });
+    await take('Atlas Workshop (Custom)');
+    family('Bravo 1', 'vehicles');
+    await take('Demolisher Heavy Tank');
+    family('Bravo 2', 'vehicles');
+    await take('Ram Mk II (Custom)');
+
+    expect(mech('Alpha 1')).toHaveTextContent('Atlas Workshop (Custom)');
+    expect(mech('Bravo 1')).toHaveTextContent('Demolisher Heavy Tank');
+    expect(mech('Bravo 2')).toHaveTextContent('Ram Mk II (Custom)');
+    expect(screen.getByRole('region', { name: 'Bravo' })).toHaveTextContent(
+      '140 Tons · 2,400 BV',
+    );
+    expect(screen.getByRole('region', { name: 'Alpha' })).toHaveTextContent(
+      '200 Tons · 3,897 BV',
+    );
+
+    const body = await create();
+    expect(body.unitBootstrap?.map((unit) => unit.unitRef)).toEqual([
+      OWN_MECH,
+      'atlas-as7-d',
+      TANK,
+      OWN_TANK,
+    ]);
+    expect(body.unitBootstrap?.some((unit) => 'name' in unit)).toBe(false);
+  });
+
+  it('never shows the reference of a design that is gone', async () => {
+    await open({ seats: { 'bravo-1': { unitRef: 'custom-gone' } } });
+    expect(mech('Bravo 1')).toHaveTextContent('Unavailable Design');
+    expect(mech('Bravo 1')).not.toHaveTextContent('custom-gone');
   });
 
   it('adds up tonnage and Battle Value, but only values it knows', async () => {
@@ -268,7 +376,7 @@ describe("Choose 'Mechs", () => {
       }),
     });
     await open({ seats: { 'bravo-1': { unitRef: 'gone' } } });
-    expect(mech('Bravo 1')).toHaveTextContent("Unknown 'Mech");
+    expect(mech('Bravo 1')).toHaveTextContent('Unknown Unit');
     await create();
     const refusal = screen.getByRole('alert');
     expect(refusal).toHaveTextContent(

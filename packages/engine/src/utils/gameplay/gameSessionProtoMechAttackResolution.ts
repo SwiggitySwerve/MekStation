@@ -39,6 +39,7 @@ import type {
 
 import { PILOT_DEATH_WOUND_THRESHOLD } from './damage/constants';
 import { resolvePilotConsciousnessCheck } from './damage/pilot';
+import { infernoTriples, isInfernoShot } from './damage/targetHeat';
 import { roll2d6 } from './diceTypes';
 import {
   createAttackResolvedEvent,
@@ -56,6 +57,11 @@ import {
 } from './protomech/criticalHits';
 import { applyProtoLocationDamage } from './protomech/damage';
 import { determineProtoHitLocationFromRoll } from './protomech/hitLocation';
+import {
+  isProtoLocation,
+  type IProtoMechLiveProtection,
+  protoMechLiveProtection,
+} from './protomech/liveProtection';
 import { isSupportedProtoMechDamageState } from './protomech/structure';
 
 /** `componentType` of non-Head ProtoMech system criticals. */
@@ -63,19 +69,10 @@ const PROTO_SYSTEM_CRITICAL_COMPONENT = 'proto_system';
 /** `componentType` of Head criticals; folded into `sensorHits`. */
 const PROTO_HEAD_CRITICAL_COMPONENT = 'sensor';
 
-const PROTO_LOCATIONS: readonly ProtoLocation[] = Object.values(ProtoLocation);
-
 /** Live view of a ProtoMech assembled from authoritative state. */
-interface IProtoMechLiveState {
-  readonly armor: Partial<Record<ProtoLocation, number>>;
-  readonly structure: Partial<Record<ProtoLocation, number>>;
-  readonly destroyed: ReadonlySet<ProtoLocation>;
+interface IProtoMechLiveState extends IProtoMechLiveProtection {
   readonly critsHit: Partial<Record<ProtoLocation, number>>;
   readonly pilotWounds: number;
-}
-
-function isProtoLocation(value: string): value is ProtoLocation {
-  return (PROTO_LOCATIONS as readonly string[]).includes(value);
 }
 
 /**
@@ -120,36 +117,15 @@ export function buildProtoMechLiveState(
   protoState: IProtoMechCombatState,
   history: readonly IGameEvent[],
 ): IProtoMechLiveState {
-  const armor: Partial<Record<ProtoLocation, number>> = {};
-  const structure: Partial<Record<ProtoLocation, number>> = {};
-  for (const location of PROTO_LOCATIONS) {
-    const liveArmor = targetState.armor[location];
-    const liveStructure = targetState.structure[location];
-    const seedArmor = protoState.armorByLocation[location];
-    const seedStructure = protoState.structureByLocation[location];
-    if (liveArmor !== undefined || seedArmor !== undefined) {
-      armor[location] = liveArmor ?? seedArmor;
-    }
-    if (liveStructure !== undefined || seedStructure !== undefined) {
-      structure[location] = liveStructure ?? seedStructure;
-    }
-  }
-
-  const destroyed = new Set<ProtoLocation>(protoState.destroyedLocations);
-  for (const location of targetState.destroyedLocations) {
-    if (isProtoLocation(location)) destroyed.add(location);
-  }
-
+  const protection = protoMechLiveProtection(targetState, protoState);
   const critsHit = countProtoMechCriticalsHit(history, targetState.id);
   // A destroyed location has every slot hit (`Entity.destroyLocation`).
-  for (const location of destroyed) {
+  for (const location of protection.destroyed) {
     critsHit[location] = PROTO_CRITICAL_SLOTS[location];
   }
 
   return {
-    armor,
-    structure,
-    destroyed,
+    ...protection,
     critsHit,
     pilotWounds: targetState.pilotWounds,
   };
@@ -190,8 +166,14 @@ function requireLive(
 
 type ProtoDestructionCause = 'damage' | 'pilot_death';
 
+/** What damage to a ProtoMech reads, whether a weapon did it or a fire. */
+type BurningProtoMech = Pick<
+  INativeAttackHit,
+  'targetId' | 'attackerId' | 'targetState' | 'd6Roller' | 'diceRoller'
+>;
+
 interface IResolutionContext {
-  readonly input: INativeAttackHit;
+  readonly input: BurningProtoMech;
   readonly output: INativeHitEventWriter;
   live: {
     armor: Partial<Record<ProtoLocation, number>>;
@@ -361,8 +343,73 @@ export function emitProtoMechAttackHit(
         `callers must refuse the attack before firing.`,
     );
   }
+  const ctx = resolutionContext(input, protoState, output, history);
+  if (isInfernoShot(input.weaponData)) {
+    const { missiles, triples } = infernoTriples(
+      input.weaponData.damage,
+      input.targetState.pendingExternalHeat,
+    );
+    emitAttackResolved(input, output, undefined, 0, missiles);
+    let cause: ProtoDestructionCause | undefined;
+    for (let triple = 0; triple < triples && !cause; triple++)
+      cause = burnLocation(ctx, protoState);
+    return cause;
+  }
+
+  const { location } = rollLocation(input, protoState);
+  emitAttackResolved(
+    input,
+    output,
+    location ?? undefined,
+    input.weaponData.damage,
+  );
+
+  // A near miss deals no damage (`TWDamageManager.java:318-329`).
+  if (location === null) return undefined;
+
+  return applyProtoDamageChain(ctx, location, input.weaponData.damage);
+}
+
+/**
+ * Fire on a ProtoMech, from every third inferno missile or a burning hex: the
+ * location rolled is gone, without a critical roll; on a near miss nothing is
+ * (TWGameManager.java:7690-7726, :17637-17670).
+ */
+export function burnProtoMech(
+  input: BurningProtoMech,
+  protoState: IProtoMechCombatState,
+  output: INativeHitEventWriter,
+  history: readonly IGameEvent[],
+): ProtoDestructionCause | undefined {
+  return burnLocation(
+    resolutionContext(input, protoState, output, history),
+    protoState,
+  );
+}
+
+function burnLocation(
+  ctx: IResolutionContext,
+  protoState: IProtoMechCombatState,
+): ProtoDestructionCause | undefined {
+  const { location } = rollLocation(ctx.input, protoState);
+  if (location === null || ctx.live.destroyed.has(location)) return undefined;
+  return applyProtoDamageChain(
+    ctx,
+    location,
+    requireLive(ctx.live.armor, location, 'armor') +
+      requireLive(ctx.live.structure, location, 'structure'),
+    false,
+  );
+}
+
+function resolutionContext(
+  input: BurningProtoMech,
+  protoState: IProtoMechCombatState,
+  output: INativeHitEventWriter,
+  history: readonly IGameEvent[],
+): IResolutionContext {
   const seed = buildProtoMechLiveState(input.targetState, protoState, history);
-  const ctx: IResolutionContext = {
+  return {
     input,
     output,
     live: {
@@ -374,45 +421,46 @@ export function emitProtoMechAttackHit(
       edgePointsRemaining: input.targetState.edgePointsRemaining,
     },
   };
+}
 
-  const locationRoll = input.diceRoller();
-  const hit = determineProtoHitLocationFromRoll(
-    [locationRoll.dice[0] ?? 0, locationRoll.dice[1] ?? 0],
-    {
-      chassisType: protoState.chassisType,
-      hasMainGun: protoState.hasMainGun,
-    },
-  );
+function rollLocation(input: BurningProtoMech, state: IProtoMechCombatState) {
+  const { dice } = input.diceRoller();
+  return determineProtoHitLocationFromRoll([dice[0] ?? 0, dice[1] ?? 0], state);
+}
 
+function emitAttackResolved(
+  input: INativeAttackHit,
+  output: INativeHitEventWriter,
+  location: ProtoLocation | undefined,
+  damage: number,
+  targetHeat?: number,
+): void {
   output.emit(
-    createAttackResolvedEvent(
-      output.gameId,
-      output.nextSequence,
-      output.turn,
-      input.attackerId,
-      input.targetId,
-      input.weaponId,
-      input.attackRollTotal,
-      input.toHitNumber,
-      true,
-      hit.location ?? undefined,
-      input.weaponData.damage,
-      input.weaponData.heat,
-      input.attackDirection,
-      input.ammoBinId ?? null,
-    ),
+    createAttackResolvedEvent({
+      gameId: output.gameId,
+      sequence: output.nextSequence,
+      turn: output.turn,
+      attackerId: input.attackerId,
+      targetId: input.targetId,
+      weaponId: input.weaponId,
+      roll: input.attackRollTotal,
+      toHitNumber: input.toHitNumber,
+      hit: true,
+      location,
+      damage,
+      targetHeat,
+      heat: input.weaponData.heat,
+      attackerArc: input.attackDirection,
+      ammoBinId: input.ammoBinId ?? null,
+    }),
   );
-
-  // A near miss deals no damage (`TWDamageManager.java:318-329`).
-  if (hit.location === null) return undefined;
-
-  return applyProtoDamageChain(ctx, hit.location, input.weaponData.damage);
 }
 
 function applyProtoDamageChain(
   ctx: IResolutionContext,
   firstLocation: ProtoLocation,
   damage: number,
+  rollsCriticals = true,
 ): ProtoDestructionCause | undefined {
   const { input, output, live } = ctx;
   let location: ProtoLocation | null = firstLocation;
@@ -458,7 +506,7 @@ function applyProtoDamageChain(
     }
     if (step.unitDestroyed) return 'damage';
 
-    if (step.criticalRoll) {
+    if (step.criticalRoll && rollsCriticals) {
       const cause = resolveCriticals(ctx, location);
       if (cause) return cause;
     }

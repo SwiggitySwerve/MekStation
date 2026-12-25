@@ -4,24 +4,18 @@
  * projection, planning panels). Pure: no React, no authoritative state is
  * changed, and authoritative validation never reads these.
  */
-import type {
-  Facing,
-  IGameState,
-  IHexCoordinate,
-  IUnitToken,
-} from '@/types/gameplay';
+import type { IGameState, IHexCoordinate, IUnitToken } from '@/types/gameplay';
+import type { ILastKnownInspectorView } from '@/types/gameplay/TacticalInspectorInterfaces';
 
 /**
  * What a side panel may show of a unit fog hides from the viewer: the ghost
  * the map draws (last observed hex and facing), or nothing when the map
  * draws no ghost. Never live state.
  */
-export interface IFoggedContact {
-  readonly lastKnown: {
-    readonly position: IHexCoordinate;
-    readonly facing: Facing;
-  } | null;
-}
+export type IFoggedContact = Pick<
+  ILastKnownInspectorView,
+  'lastKnown' | 'seenOnTurn' | 'inSight'
+>;
 
 /** The fogged contact for a hidden unit, read from its map token. */
 export function fogContactFromToken(

@@ -587,7 +587,7 @@ const FWS_DESIGN: IBlkDesignSpec = {
 // ---------------------------------------------------------------------------
 // 7. SmallCraft (aerospace/TestSmallCraft)
 // 150 t Aerodyne, SafeThrust 4, SI 6, year 3050, IS Level 2, 10 SHS, fuel 800,
-// armor 160 pts [40,40,40,40], crew 4, crewquarters 28.0 t (4 berths).
+// armor 160 pts [40,40,40,40], crew 4, officers 1, crewquarters 28.0 t (4 berths).
 // Cargo bay tuned for exact 150.0 t baseline, -10 t underweight, +10 t overweight.
 // ---------------------------------------------------------------------------
 
@@ -613,6 +613,7 @@ function makeSmallCraftBlk(opts: {
     ['armor_type', '0'],
     ['armor', ['40', '40', '40', '40']],
     ['crew', '4'],
+    ['officers', '1'],
     ['passengers', '0'],
     ['life_boat', '0'],
     ['escape_pod', '0'],
@@ -710,6 +711,8 @@ const DROPSHIP_DESIGN: IBlkDesignSpec = {
 
 // ---------------------------------------------------------------------------
 // 9. WarShip, JumpShip, SpaceStation (capital/TestAdvancedAerospace)
+// WarShip and SpaceStation carry their minimum crew with one gunner to spare
+// for the weapon the failed-equipment probe mounts.
 // ---------------------------------------------------------------------------
 
 function makeWarShipBlk(opts: {
@@ -735,8 +738,8 @@ function makeWarShipBlk(opts: {
     ['armor', ['10', '10', '10', '10', '10', '10']],
     ['kf_core', '1'],
     ['sail', '1'],
-    ['crew', '60'],
-    ['officers', String(opts.officers ?? 12)],
+    ['crew', '86'],
+    ['officers', String(opts.officers ?? 15)],
     ['gunners', '0'],
     ['passengers', '0'],
     ['marines', '0'],
@@ -746,7 +749,7 @@ function makeWarShipBlk(opts: {
     [
       'transporters',
       [
-        'crewquarters:420.0:0:-1::-1:0',
+        'crewquarters:602.0:0:-1::-1:0',
         `cargobay:${opts.cargoTons.toFixed(1)}:1:1::-1:0`,
       ],
     ],
@@ -759,14 +762,14 @@ const WARSHIP_DESIGN: IBlkDesignSpec = {
   expectedHandler: 'WarShipUnitHandler',
   owner:
     'packages/engine/src/services/units/handlers/WarShipUnitHandler.ts validate -> packages/engine/src/utils/construction/aerospace/sourceValidation.ts validateAerospaceSource',
-  invalidMutation: 'officers 1 below required officer count (10) for 60 crew',
+  invalidMutation: 'officers 1 below required officer count (15) for 86 crew',
   designTons: 200000,
   underweightDeltaTons: 500,
   overweightDeltaTons: 500,
-  baseline: makeWarShipBlk({ cargoTons: 74440 }),
-  invalid: makeWarShipBlk({ cargoTons: 74440, officers: 1 }),
-  underweight: makeWarShipBlk({ cargoTons: 73940 }),
-  overweight: makeWarShipBlk({ cargoTons: 74940 }),
+  baseline: makeWarShipBlk({ cargoTons: 74258 }),
+  invalid: makeWarShipBlk({ cargoTons: 74258, officers: 1 }),
+  underweight: makeWarShipBlk({ cargoTons: 73758 }),
+  overweight: makeWarShipBlk({ cargoTons: 74758 }),
 };
 
 function makeJumpShipBlk(opts: {
@@ -847,8 +850,8 @@ function makeSpaceStationBlk(opts: {
     ['fuel', '1000'],
     ['armor_type', '41'],
     ['armor', ['10', '10', '10', '10', '10', '10']],
-    ['crew', '12'],
-    ['officers', String(opts.officers ?? 4)],
+    ['crew', '56'],
+    ['officers', String(opts.officers ?? 10)],
     ['gunners', '0'],
     ['passengers', '0'],
     ['marines', '0'],
@@ -858,7 +861,7 @@ function makeSpaceStationBlk(opts: {
     [
       'transporters',
       [
-        'crewquarters:84.0:0:-1::-1:0',
+        'crewquarters:392.0:0:-1::-1:0',
         `cargobay:${opts.cargoTons.toFixed(1)}:1:1::-1:0`,
       ],
     ],
@@ -871,14 +874,14 @@ const SPACE_STATION_DESIGN: IBlkDesignSpec = {
   expectedHandler: 'SpaceStationUnitHandler',
   owner:
     'packages/engine/src/services/units/handlers/SpaceStationUnitHandler.ts validate -> packages/engine/src/utils/construction/aerospace/sourceValidation.ts validateAerospaceSource',
-  invalidMutation: 'officers 0 below required officer count (2) for 12 crew',
+  invalidMutation: 'officers 0 below required officer count (10) for 56 crew',
   designTons: 50000,
   underweightDeltaTons: 500,
   overweightDeltaTons: 500,
-  baseline: makeSpaceStationBlk({ cargoTons: 48596.5 }),
-  invalid: makeSpaceStationBlk({ cargoTons: 48596.5, officers: 0 }),
-  underweight: makeSpaceStationBlk({ cargoTons: 48096.5 }),
-  overweight: makeSpaceStationBlk({ cargoTons: 49096.5 }),
+  baseline: makeSpaceStationBlk({ cargoTons: 48288.5 }),
+  invalid: makeSpaceStationBlk({ cargoTons: 48288.5, officers: 0 }),
+  underweight: makeSpaceStationBlk({ cargoTons: 47788.5 }),
+  overweight: makeSpaceStationBlk({ cargoTons: 48788.5 }),
 };
 
 // ---------------------------------------------------------------------------
