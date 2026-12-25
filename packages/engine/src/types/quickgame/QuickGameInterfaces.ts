@@ -303,10 +303,6 @@ export interface IQuickGameActions {
   clearGame: () => void;
   /** Clear error */
   clearError: () => void;
-  /** Restore from session storage */
-  restoreFromSession: () => boolean;
-  /** Save to session storage */
-  saveToSession: () => void;
 }
 
 // =============================================================================

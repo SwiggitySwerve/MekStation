@@ -55,8 +55,6 @@ interface ToastContextValue {
   showToast: (config: Omit<ToastConfig, 'id'>) => string;
   /** Dismiss a specific toast */
   dismissToast: (id: string) => void;
-  /** Dismiss all toasts */
-  dismissAll: () => void;
 }
 
 // =============================================================================
@@ -136,7 +134,7 @@ const ToastContext = createContext<ToastContextValue | null>(null);
 /**
  * Hook to access toast functionality
  *
- * @returns Toast context with showToast, dismissToast, dismissAll functions
+ * @returns Toast context with showToast and dismissToast functions
  * @throws Error if used outside of ToastProvider
  *
  * @example
@@ -318,17 +316,12 @@ export function ToastProvider({
     );
   }, []);
 
-  const dismissAll = useCallback(() => {
-    setToasts([]);
-  }, []);
-
   const contextValue: ToastContextValue = useMemo(
     () => ({
       showToast,
       dismissToast,
-      dismissAll,
     }),
-    [dismissAll, dismissToast, showToast],
+    [dismissToast, showToast],
   );
 
   useEffect(() => {
@@ -393,5 +386,3 @@ export const toastHelpers = {
   info: (message: string, duration?: number): void =>
     toast({ message, variant: 'info', duration }),
 };
-
-export default Toast;

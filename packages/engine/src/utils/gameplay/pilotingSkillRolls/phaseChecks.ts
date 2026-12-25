@@ -3,11 +3,7 @@
  * Functions for checking PSR triggers and managing phase-related PSR logic.
  */
 
-import type {
-  IComponentDamageState,
-  IUnitGameState,
-  IPendingPSR,
-} from '@/types/gameplay';
+import type { IUnitGameState, IPendingPSR } from '@/types/gameplay';
 
 import { hasDualCockpitPilot } from '../crewSeats';
 import { createDamagePSR } from './damageFactories';
@@ -38,14 +34,4 @@ export function checkPhaseDamagePSR(
     return createDamagePSR(unitState.id);
   }
   return null;
-}
-
-/**
- * Check if a gyro is destroyed (2 hits for standard gyro).
- * A destroyed gyro means automatic fall — no PSR possible.
- */
-export function isGyroDestroyed(
-  componentDamage: IComponentDamageState,
-): boolean {
-  return componentDamage.gyroHits >= 2;
 }

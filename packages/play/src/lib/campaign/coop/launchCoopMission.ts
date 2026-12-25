@@ -653,24 +653,20 @@ export async function prepareCoopMissionLaunch({
     sessionId: matchId,
   });
   assertOwnedForcesCurrent(ownedForces);
-  for (const contribution of contributions.filter(
-    (entry) => entry.participation === 'deploy',
-  )) {
-    for (const unitId of contribution.force.unitIds) {
-      const unit = byId.get(unitId);
-      if (!unit)
-        throw new Error('Deploying unit is missing from the campaign roster.');
-      const readiness = selectUnitReadiness({
-        unit,
-        campaign,
-        pilots: roster.pilots,
-        authority: launchHead.readinessAuthority,
-      });
-      const blocker = readiness.reasons.find(
-        (reason) => reason.severity === 'blocker',
-      );
-      if (blocker) throw new Error(blocker.message);
-    }
+  for (const unitId of deployingIds) {
+    const unit = byId.get(unitId);
+    if (!unit)
+      throw new Error('Deploying unit is missing from the campaign roster.');
+    const readiness = selectUnitReadiness({
+      unit,
+      campaign,
+      pilots: roster.pilots,
+      authority: launchHead.readinessAuthority,
+    });
+    const blocker = readiness.reasons.find(
+      (reason) => reason.severity === 'blocker',
+    );
+    if (blocker) throw new Error(blocker.message);
   }
 
   const revision = launchHead.kind === 'head' ? launchHead.revision : undefined;

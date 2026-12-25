@@ -48,11 +48,6 @@ export interface CameraControls {
   readonly panBy: (dx: number, dy: number) => void;
   /** Pan by exactly one hex-width in a direction. */
   readonly panByHex: (dir: 'up' | 'down' | 'left' | 'right') => void;
-  /** Set zoom to absolute scale with optional cursor-anchor. */
-  readonly zoomTo: (
-    scale: number,
-    cursorPoint?: { x: number; y: number },
-  ) => void;
   /** Zoom in by one keystroke (`+`). */
   readonly zoomIn: () => void;
   /** Zoom out by one keystroke (`-`). */
@@ -62,8 +57,6 @@ export interface CameraControls {
    * snaps instantly when the user has requested reduced motion.
    */
   readonly centerOn: (hex: IHexCoordinate) => void;
-  /** Whether reduced motion is currently requested by the OS. */
-  readonly prefersReducedMotion: boolean;
 }
 
 /**
@@ -98,12 +91,6 @@ export function useCameraControls(
     [interaction],
   );
 
-  const zoomTo = useCallback(
-    (scale: number, cursorPoint?: { x: number; y: number }) =>
-      interaction.zoomTo(scale, cursorPoint),
-    [interaction],
-  );
-
   // From the live zoom: `interaction.zoom` lags a wheel burst or pinch
   // still in flight, and stepping from it would zoom backwards.
   const zoomIn = useCallback(
@@ -129,22 +116,18 @@ export function useCameraControls(
       pan: interaction.pan,
       panBy,
       panByHex,
-      zoomTo,
       zoomIn,
       zoomOut,
       centerOn,
-      prefersReducedMotion,
     }),
     [
       interaction.zoom,
       interaction.pan,
       panBy,
       panByHex,
-      zoomTo,
       zoomIn,
       zoomOut,
       centerOn,
-      prefersReducedMotion,
     ],
   );
 }

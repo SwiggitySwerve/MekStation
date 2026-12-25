@@ -3,7 +3,7 @@ import { CriticalEffectType, type ICriticalEffect } from '@/types/gameplay';
 const STATIC_EFFECT_DESCRIPTIONS: Partial<Record<CriticalEffectType, string>> =
   {
     [CriticalEffectType.EngineHit]: 'Engine hit - +5 heat/turn',
-    [CriticalEffectType.GyroHit]: 'Gyro hit - +3 PSR modifier',
+    [CriticalEffectType.GyroHit]: 'Gyro hit',
     [CriticalEffectType.CockpitHit]: 'Cockpit hit - pilot killed',
     [CriticalEffectType.SensorHit]: 'Sensor hit - to-hit penalty',
     [CriticalEffectType.HeatSinkDestroyed]:

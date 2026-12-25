@@ -648,22 +648,25 @@ export class CampaignSyncSession {
     }
 
     const highest = await this.host.getEventLog().nextSequence();
-    const gap = highest - 1 - lastSeq;
+    const snapshotted = highest - 1 - lastSeq > RESYNC_SNAPSHOT_GAP;
     const delivered: ICampaignEvent[] = [];
 
-    if (gap > RESYNC_SNAPSHOT_GAP) {
-      // Buffer before choosing the baseline cut, just as joinMember does.
-      const buffered: ICampaignEvent[] = [];
-      const liveUnsub = this.host.subscribe((event) => buffered.push(event));
-      try {
-        const revision = await this.currentRevision();
-        const history = await this.host.getEventLog().getCampaignEvents(0);
-        const baseline = this.buildBaselineEvent(
-          revision,
-          participantId,
-          history,
-        );
-        gate.seed(history);
+    // Buffer before reading the log, just as joinMember does: a commit that
+    // lands while this resync awaits is in neither the read nor the live
+    // subscription made at the end.
+    const buffered: ICampaignEvent[] = [];
+    const liveUnsub = this.host.subscribe((event) => buffered.push(event));
+    try {
+      // What the viewer holds: the tail after it is streamed.
+      const revision = snapshotted ? await this.currentRevision() : lastSeq;
+      // The whole log is read so the gate's latch sees what this viewer was
+      // withheld before that revision.
+      const history = await this.host.getEventLog().getCampaignEvents(0);
+      const baseline = snapshotted
+        ? this.buildBaselineEvent(revision, participantId, history)
+        : undefined;
+      gate.seed(history);
+      if (baseline) {
         delivered.push(baseline);
         rawSink(baseline);
         if (participantId !== undefined) {
@@ -677,39 +680,26 @@ export class CampaignSyncSession {
           rawSink,
           delivered,
         );
-        const seen = new Set<number>();
-        const tail = await this.host
-          .getEventLog()
-          .getCampaignEvents(revision + 1);
-        for (const event of [...tail, ...buffered]) {
-          if (event.sequence <= revision || seen.has(event.sequence)) continue;
-          seen.add(event.sequence);
-          delivered.push(event);
-          gate.offer(event);
-        }
-        return {
-          ok: true,
-          delivered,
-          snapshotted: true,
-          disconnect: this.subscribeLive(gate, participantId),
-        };
-      } finally {
-        liveUnsub();
       }
+      const seen = new Set<number>();
+      const tail = snapshotted
+        ? await this.host.getEventLog().getCampaignEvents(revision + 1)
+        : history;
+      for (const event of [...tail, ...buffered]) {
+        if (event.sequence <= revision || seen.has(event.sequence)) continue;
+        seen.add(event.sequence);
+        delivered.push(event);
+        gate.offer(event);
+      }
+      return {
+        ok: true,
+        delivered,
+        snapshotted,
+        disconnect: this.subscribeLive(gate, participantId),
+      };
+    } finally {
+      liveUnsub();
     }
-
-    // Small-gap path — stream only the missing tail (sequence > lastSeq).
-    // The whole log is read so the gate's latch sees what this viewer was
-    // withheld before lastSeq; only the tail is offered.
-    const history = await this.host.getEventLog().getCampaignEvents(0);
-    gate.seed(history);
-    for (const event of history) {
-      if (event.sequence <= lastSeq) continue;
-      delivered.push(event);
-      gate.offer(event);
-    }
-    const unsubscribe = this.subscribeLive(gate, participantId);
-    return { ok: true, delivered, snapshotted: false, disconnect: unsubscribe };
   };
 
   /**

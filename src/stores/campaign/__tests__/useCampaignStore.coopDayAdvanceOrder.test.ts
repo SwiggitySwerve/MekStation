@@ -238,17 +238,11 @@ async function advanceOnce(answer: 'commit' | 'refuse') {
 }
 
 describe('U96 co-op host day advance: the command first, then the save', () => {
-  const measured: Record<string, unknown> = {};
   beforeEach(resetWorld);
   afterEach(resetWorld);
-  afterAll(() => {
-    // eslint-disable-next-line no-console
-    console.log(`U96_R2 ${JSON.stringify(measured)}`);
-  });
 
   it('(R2 commit) sends AdvanceDay first and saves the day after the host committed it, at the rewritten version', async () => {
     const run = await advanceOnce('commit');
-    measured.commit = run;
 
     expect(run.timeline).toEqual([
       { step: 'intent:AdvanceDay' },
@@ -262,7 +256,6 @@ describe('U96 co-op host day advance: the command first, then the save', () => {
 
   it('(R2 refusal) a refused AdvanceDay saves nothing, keeps the day and reports the refusal', async () => {
     const run = await advanceOnce('refuse');
-    measured.refusal = run;
 
     expect(run.timeline).toEqual([{ step: 'intent:AdvanceDay' }]);
     expect(run.reportReturned).toBe(false);

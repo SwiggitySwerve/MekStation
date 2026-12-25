@@ -2,7 +2,7 @@
  * Custom Unit API Service
  *
  * Client-side service for interacting with the custom units REST API.
- * Provides CRUD operations, version management, and canonical unit protection.
+ * Provides CRUD operations and version management.
  */
 
 import {
@@ -17,7 +17,6 @@ import { loadJson, refusalText } from '@/utils/loadJson';
 
 import type { IFullUnit } from './CanonicalUnitService';
 
-import { getCanonicalUnitService } from './CanonicalUnitService';
 import {
   parseCustomUnitDetailsResponse,
   parseUnitImportResponse,
@@ -104,13 +103,11 @@ export interface ICustomUnitApiService {
   ): Promise<ISaveResult>;
   delete(id: string): Promise<IUnitOperationResult>;
 
-  // Canonical protection
-  isCanonical(chassis: string, variant: string): Promise<boolean>;
+  // Clone naming
   suggestCloneName(
     chassis: string,
     variant: string,
   ): Promise<ICloneNameSuggestion>;
-  checkSaveAllowed(unit: IFullUnit, originalId?: string): Promise<ISaveResult>;
 
   // Version management
   getVersionHistory(id: string): Promise<readonly IVersionMetadata[]>;
@@ -303,19 +300,6 @@ export class CustomUnitApiService implements ICustomUnitApiService {
   };
 
   /**
-   * Check if a chassis/variant combination is a canonical unit
-   */
-  isCanonical = async (chassis: string, variant: string): Promise<boolean> => {
-    const index = await getCanonicalUnitService().getIndex();
-    const normalizedName = `${chassis} ${variant}`.toLowerCase();
-
-    return index.some(
-      (entry) =>
-        `${entry.chassis} ${entry.variant}`.toLowerCase() === normalizedName,
-    );
-  };
-
-  /**
    * Get a suggested clone name
    */
   suggestCloneName = async (
@@ -338,36 +322,6 @@ export class CustomUnitApiService implements ICustomUnitApiService {
     }
 
     return response.json() as Promise<ICloneNameSuggestion>;
-  };
-
-  /**
-   * Check if saving is allowed and get rename suggestion if needed
-   */
-  checkSaveAllowed = async (
-    unit: IFullUnit,
-    originalId?: string,
-  ): Promise<ISaveResult> => {
-    const chassis = unit.chassis;
-    const variant = unit.variant;
-
-    // If this is an existing custom unit, saving is always allowed
-    if (originalId?.startsWith('custom-')) {
-      return { success: true };
-    }
-
-    // Check if it's a canonical unit
-    const isCanon = await this.isCanonical(chassis, variant);
-    if (isCanon) {
-      const suggestion = await this.suggestCloneName(chassis, variant);
-      return {
-        success: false,
-        error: 'Cannot overwrite canonical unit',
-        requiresRename: true,
-        suggestedName: suggestion,
-      };
-    }
-
-    return { success: true };
   };
 
   /**

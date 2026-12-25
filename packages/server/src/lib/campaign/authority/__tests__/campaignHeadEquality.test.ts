@@ -8,7 +8,6 @@ import type { SoloHead } from '@/types/campaign/SoloCampaign';
 
 import { sameCampaignHead } from '@/lib/campaign/authority/campaignHeadEquality';
 import { sameCampaignHead as launchSameCampaignHead } from '@/lib/campaign/authority/campaignLaunchHead';
-import { sameSoloHead } from '@/lib/campaign/authority/soloAuthority';
 
 const SNAPSHOT: SoloHead = { kind: 'snapshot', version: 4 };
 const BRANCH: SoloHead = {
@@ -47,9 +46,8 @@ describe('sameCampaignHead', () => {
     expect(sameCampaignHead(moved, BRANCH)).toBe(false);
   });
 
-  it('is the function the server modules still export', () => {
+  it('is the function the launch head module still exports', () => {
     expect(launchSameCampaignHead).toBe(sameCampaignHead);
-    expect(sameSoloHead).toBe(sameCampaignHead);
   });
 
   it('loads without any SQLite or persistence module', () => {

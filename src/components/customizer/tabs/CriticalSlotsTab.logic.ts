@@ -10,7 +10,6 @@ import { MechConfiguration } from '@/types/construction/MechConfigurationSystem'
 import { getUnallocatedUnhittables } from '@/utils/construction/slotOperations';
 
 import type { LocationData } from '../critical-slots';
-import type { CriticalSlotPlacementOption } from './CriticalSlotsTab.placement';
 
 import { slotsToCritEntries } from '../critical-slots';
 import { buildPlacementFingerprint } from './CriticalSlotsTab.auto';
@@ -47,12 +46,8 @@ interface AutoModeSettingsView {
 interface UseCriticalSlotsTabLogicResult {
   readonly locations: readonly MechLocation[];
   readonly isBiped: boolean;
-  readonly handlePlaceInLocation: (location: MechLocation) => void;
   readonly placementIssues: readonly ICriticalSlotIssue[];
-  readonly placementOptions: readonly CriticalSlotPlacementOption[];
-  readonly handleUnassignSelected: () => void;
   readonly isSuperheavy: boolean;
-  readonly selectedEquipment: IMountedEquipmentInstance | null;
   readonly unassignedEquipment: readonly IMountedEquipmentInstance[];
   readonly isOmni: boolean;
   readonly autoModeSettings: AutoModeSettingsView;
@@ -115,15 +110,13 @@ export function useCriticalSlotsTabLogic({
   );
 
   const getLocationData = useCallback(
-    (location: MechLocation, excludedEquipmentId?: string): LocationData => {
+    (location: MechLocation): LocationData => {
       const slots = buildLocationSlots(
         location,
         engineType,
         engineRating,
         gyroType,
-        excludedEquipmentId
-          ? equipment.filter((item) => item.instanceId !== excludedEquipmentId)
-          : equipment,
+        equipment,
         armActuators,
         cockpitType,
         configuration,
@@ -154,9 +147,8 @@ export function useCriticalSlotsTabLogic({
         readOnly,
         location,
         getLocationData,
-        unitIsSuperheavy,
       }),
-    [selectedEquipment, readOnly, getLocationData, unitIsSuperheavy],
+    [selectedEquipment, readOnly, getLocationData],
   );
 
   const handleSlotClick = useCallback(
@@ -191,7 +183,6 @@ export function useCriticalSlotsTabLogic({
         slotIndex,
         equipmentId,
         getLocationData,
-        unitIsSuperheavy,
         updateEquipmentLocation,
         onSelectEquipment,
       });
@@ -200,7 +191,6 @@ export function useCriticalSlotsTabLogic({
       readOnly,
       equipment,
       getLocationData,
-      unitIsSuperheavy,
       updateEquipmentLocation,
       onSelectEquipment,
     ],
@@ -299,41 +289,23 @@ export function useCriticalSlotsTabLogic({
     [onSelectEquipment],
   );
 
-  const {
-    locations,
-    isBiped,
-    placementIssues,
-    placementOptions,
-    handlePlaceInLocation,
-    handleUnassignSelected,
-    unassignedEquipment,
-  } = useCriticalSlotPlacement({
-    readOnly,
-    isOmni,
-    equipment,
-    selectedEquipment,
-    configuration,
-    engineType,
-    engineRating,
-    gyroType,
-    armActuators,
-    cockpitType,
-    tonnage,
-    getLocationData,
-    updateEquipmentLocation,
-    clearEquipmentLocation,
-    onSelectEquipment,
-  });
+  const { locations, isBiped, placementIssues, unassignedEquipment } =
+    useCriticalSlotPlacement({
+      equipment,
+      configuration,
+      engineType,
+      engineRating,
+      gyroType,
+      armActuators,
+      cockpitType,
+      tonnage,
+    });
 
   return {
     locations,
     isBiped,
-    handlePlaceInLocation,
     placementIssues,
-    placementOptions,
-    handleUnassignSelected,
     isSuperheavy: unitIsSuperheavy,
-    selectedEquipment,
     unassignedEquipment,
     isOmni,
     autoModeSettings,

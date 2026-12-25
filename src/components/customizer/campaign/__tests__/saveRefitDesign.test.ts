@@ -1,6 +1,6 @@
 /** The order's design is the whole unit in the editor, saved as a new one. */
 import { buildCampaignEditorUnitState } from '@/lib/campaign/customizer/campaignCustomizerSession';
-import { DEFAULT_UNIT_CONFIGURATION } from '@/lib/campaign/refit/unitConfiguration';
+import { STANDARD_50_TON_CONFIGURATION } from '@/lib/campaign/refit/__tests__/standardConfiguration.test-helpers';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import {
   createUnitFromFullState,
@@ -25,7 +25,7 @@ beforeEach(() => {
         chassisVariant: 'CN9-A',
         readiness: 'Ready',
       },
-      currentConfiguration: DEFAULT_UNIT_CONFIGURATION,
+      currentConfiguration: STANDARD_50_TON_CONFIGURATION,
       rulesLevel: RulesLevel.STANDARD,
     }),
   );

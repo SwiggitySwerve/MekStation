@@ -6,7 +6,6 @@
 
 import { SmallCraftLocation } from '@/types/construction/UnitLocation';
 import { TechBase, RulesLevel } from '@/types/enums';
-import { IBlkDocument } from '@/types/formats/BlkFormat';
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 

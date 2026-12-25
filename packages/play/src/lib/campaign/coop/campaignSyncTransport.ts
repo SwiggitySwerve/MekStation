@@ -579,17 +579,14 @@ function defaultCampaignSocketUrl(): string {
 
 function defaultSocketFactory(): CampaignSyncSocketFactory {
   return (url: string, protocols?: string[]) => {
-    const Ctor =
-      typeof globalThis !== 'undefined'
-        ? (
-            globalThis as {
-              WebSocket?: new (
-                url: string,
-                protocols?: string[],
-              ) => ICampaignSyncWebSocket;
-            }
-          ).WebSocket
-        : undefined;
+    const Ctor = (
+      globalThis as {
+        WebSocket?: new (
+          url: string,
+          protocols?: string[],
+        ) => ICampaignSyncWebSocket;
+      }
+    ).WebSocket;
     if (!Ctor) {
       throw new Error(
         'No WebSocket constructor available; pass options.socketFactory',

@@ -18,7 +18,6 @@ import {
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 
-export { OrdinaryRulesRefused as FastForwardRulesRefused };
 /** Read under one SQLite snapshot. Never defaults and never writes. */
 export function readFastForwardBattleRules(
   campaignId: string,

@@ -225,5 +225,3 @@ function ContainedToast({
     />
   );
 }
-
-export default AwardEarnedToast;

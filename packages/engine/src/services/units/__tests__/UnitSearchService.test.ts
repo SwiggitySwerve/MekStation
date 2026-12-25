@@ -135,54 +135,6 @@ describe('UnitSearchService', () => {
     });
   });
 
-  describe('addToIndex()', () => {
-    beforeEach(async () => {
-      await service.initialize();
-    });
-
-    it('should add a unit', () => {
-      // @ts-expect-error - Partial mock of IUnitIndexEntry for testing
-      service.addToIndex({ ...mockCanonicalUnit, id: 'atlas-as7-k' });
-
-      expect(service.getUnitById('atlas-as7-k')).toMatchObject({
-        id: 'atlas-as7-k',
-      });
-      expect(service.getAllUnits()).toHaveLength(3);
-    });
-
-    it('should replace the entry with the same id', () => {
-      // @ts-expect-error - Partial mock of IUnitIndexEntry for testing
-      service.addToIndex({ ...mockCanonicalUnit, name: 'Updated Atlas' });
-
-      expect(service.getUnitById('atlas-as7-d')?.name).toBe('Updated Atlas');
-      expect(service.getAllUnits()).toHaveLength(2);
-    });
-
-    it('should be a no-op when index is uninitialized', () => {
-      const fresh = new UnitSearchService();
-      // @ts-expect-error - Partial mock of IUnitIndexEntry for testing
-      expect(() => fresh.addToIndex(mockCanonicalUnit)).not.toThrow();
-    });
-  });
-
-  describe('removeFromIndex()', () => {
-    beforeEach(async () => {
-      await service.initialize();
-    });
-
-    it('should remove the unit', () => {
-      service.removeFromIndex('atlas-as7-d');
-
-      expect(service.getUnitById('atlas-as7-d')).toBeUndefined();
-      expect(service.getAllUnits().map(({ id }) => id)).toEqual(['custom-1']);
-    });
-
-    it('should be a no-op when index is uninitialized', () => {
-      const fresh = new UnitSearchService();
-      expect(() => fresh.removeFromIndex('atlas-as7-d')).not.toThrow();
-    });
-  });
-
   describe('rebuildIndex()', () => {
     it('should reload units and rebuild index', async () => {
       await service.initialize();

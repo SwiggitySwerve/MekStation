@@ -60,7 +60,6 @@ export function sourceOnlyCriticalSlotsOf(
     return fixed;
   };
   const preservable = (cell: IRecognizedCriticalEntry) =>
-    cell.kind !== 'configuration-system' &&
     isValidLocationForConfig(cell.location, configuration) &&
     cell.slot < LOCATION_SLOT_COUNTS[cell.location] &&
     !fixedAt(cell.location).has(cell.slot) &&

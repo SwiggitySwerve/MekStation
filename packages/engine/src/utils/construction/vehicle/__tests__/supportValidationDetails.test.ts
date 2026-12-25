@@ -332,41 +332,28 @@ describe('F4d turret minimum check: small support (< 5 t) uses native kg rule be
     }
   });
 
-  it('enforces the same native kg rule on secondary turrets of < 5 t small support vehicles', () => {
-    const missingSecondary = validateVehicleConstruction(
-      smallSupportTurretInput({
-        turretType: TurretType.DUAL,
-        turretEquipmentWeight: 0.02,
-        turretStructureWeight: 0.002,
-        secondaryTurretType: TurretType.SINGLE,
-        secondaryTurretEquipmentWeight: 0.02,
-        secondaryTurretStructureWeight: 0,
-      }),
-    );
-    expect(
-      missingSecondary.errors.filter((e) => e.ruleId === 'VAL-VEHICLE-TURRET'),
-    ).toEqual([
+  // TestTank.java:210-226 (getTankWeightDualTurret, 48fcb2f64): the second
+  // turret of a small support vehicle weighs in half tons, not kilograms.
+  it('holds the second turret of a < 5 t small support vehicle to half tons', () => {
+    const secondaryErrors = (secondaryTurretStructureWeight: number) =>
+      validateVehicleConstruction(
+        smallSupportTurretInput({
+          turretType: TurretType.DUAL,
+          turretEquipmentWeight: 0.02,
+          turretStructureWeight: 0.002,
+          secondaryTurretType: TurretType.SINGLE,
+          secondaryTurretEquipmentWeight: 0.02,
+          secondaryTurretStructureWeight,
+        }),
+      ).errors.filter((e) => e.ruleId === 'VAL-VEHICLE-TURRET');
+
+    expect(secondaryErrors(0.5)).toEqual([]);
+    expect(secondaryErrors(0.002)).toEqual([
       {
         ruleId: 'VAL-VEHICLE-TURRET',
-        message:
-          'Secondary: Turret mechanism weight should be 2 kg — found 0 kg',
+        message: expect.stringMatching(/^Secondary: .*0\.5/),
       },
     ]);
-
-    const exactSecondary = validateVehicleConstruction(
-      smallSupportTurretInput({
-        turretType: TurretType.DUAL,
-        turretEquipmentWeight: 0.02,
-        turretStructureWeight: 0.002,
-        secondaryTurretType: TurretType.SINGLE,
-        secondaryTurretEquipmentWeight: 0.02,
-        secondaryTurretStructureWeight: 0.002,
-      }),
-    );
-    expect(
-      exactSecondary.errors.filter((e) => e.ruleId === 'VAL-VEHICLE-TURRET'),
-    ).toEqual([]);
-    expect(exactSecondary.isValid).toBe(true);
   });
 
   it('preserves zero-equipment pass, pending mass incompleteness, invalid component reporting, and >= 5 t / overall policy', () => {

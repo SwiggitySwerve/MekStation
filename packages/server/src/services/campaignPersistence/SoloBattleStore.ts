@@ -8,6 +8,7 @@ import type { ICampaignBattleSave } from '@/lib/campaign/battle/campaignBattle';
 import type { IGameEvent } from '@/types/gameplay';
 
 import { encounterSessionEvidenceError } from '@/services/encounter/EncounterLifecycle';
+import { tableExists } from '@/services/persistence/tableExists';
 import {
   EncounterStatus,
   type IEncounter,
@@ -30,11 +31,7 @@ export interface ISoloBattleRecord {
 }
 
 function installed(db: Database.Database) {
-  return !!db
-    .prepare(
-      "SELECT 1 FROM sqlite_master WHERE type='table' AND name='solo_battles'",
-    )
-    .get();
+  return tableExists(db, 'solo_battles');
 }
 
 export function hasSoloBattle(
@@ -86,14 +83,7 @@ export function readSoloScenario(
   db: Database.Database,
   encounterId: string,
 ): IEncounterCampaignMeta | undefined {
-  if (
-    !db
-      .prepare(
-        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='solo_encounter_sources'",
-      )
-      .get()
-  )
-    return;
+  if (!tableExists(db, 'solo_encounter_sources')) return;
   return db
     .prepare(`SELECT campaign_id AS campaignId,mission_id AS contractId,scenario_id AS scenarioId
     FROM solo_encounter_sources WHERE encounter_id=?`)

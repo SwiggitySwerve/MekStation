@@ -21,17 +21,12 @@ import { EngineType } from '@/types/construction/EngineType';
 import {
   AerospaceLocation,
   ProtoMechLocation,
-  VTOLLocation,
-  VehicleLocation,
 } from '@/types/construction/UnitLocation';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import vocabulary from '@/types/formats/mtf-component-vocabulary.json';
 import { ConventionalFighterEngineType } from '@/types/unit/AerospaceInterfaces';
-import {
-  GroundMotionType,
-  SquadMotionType,
-} from '@/types/unit/BaseUnitInterfaces';
+import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
   BattleArmorChassisType,
@@ -48,19 +43,15 @@ import {
   exportAerospace,
 } from '../BlkExportServiceCore.exporters';
 import {
-  aerospaceLocationToBlockName,
   formatAerospaceArmor,
   formatArmorTechCode,
   formatArmorTypeCode,
   formatBAChassisType,
-  formatBAMotionType,
   formatBAWeightClass,
   formatEngineTypeCode,
-  formatInfantryMotionType,
   formatMotionType,
   formatProtoMechArmor,
   formatTechType,
-  formatVehicleArmor,
 } from '../BlkExportServiceCore.formatters';
 import { BlkParserService } from '../BlkParserService';
 import {
@@ -90,38 +81,6 @@ describe('BlkExportServiceCore.formatters', () => {
 
     it('falls back to "Tracked" for an unknown motion type', () => {
       expect(formatMotionType('UNKNOWN' as GroundMotionType)).toBe('Tracked');
-    });
-  });
-
-  // ============================================================================
-  // formatBAMotionType / formatInfantryMotionType — pass-through (with FOOT default)
-  // ============================================================================
-  describe('formatBAMotionType()', () => {
-    it('passes through known squad motion types', () => {
-      expect(formatBAMotionType(SquadMotionType.JUMP)).toBe(
-        SquadMotionType.JUMP,
-      );
-      expect(formatBAMotionType(SquadMotionType.UMU)).toBe(SquadMotionType.UMU);
-    });
-
-    it('falls back to FOOT for falsy input', () => {
-      expect(formatBAMotionType('' as SquadMotionType)).toBe(
-        SquadMotionType.FOOT,
-      );
-    });
-  });
-
-  describe('formatInfantryMotionType()', () => {
-    it('passes through known squad motion types', () => {
-      expect(formatInfantryMotionType(SquadMotionType.MECHANIZED)).toBe(
-        SquadMotionType.MECHANIZED,
-      );
-    });
-
-    it('falls back to FOOT for falsy input', () => {
-      expect(formatInfantryMotionType('' as SquadMotionType)).toBe(
-        SquadMotionType.FOOT,
-      );
     });
   });
 
@@ -265,76 +224,6 @@ describe('BlkExportServiceCore.formatters', () => {
   });
 
   // ============================================================================
-  // formatVehicleArmor() — newline-joined BLK order: Front/Right/Left/Rear/Turret,
-  // or Front/Right/Left/Rear/Rotor/Turret for VTOLs
-  // ============================================================================
-  describe('formatVehicleArmor()', () => {
-    it('emits Front/Right/Left/Rear/Turret on a non-VTOL vehicle', () => {
-      const allocation = {
-        [VehicleLocation.FRONT]: 30,
-        [VehicleLocation.LEFT]: 24,
-        [VehicleLocation.RIGHT]: 26,
-        [VehicleLocation.REAR]: 20,
-        [VehicleLocation.TURRET]: 15,
-      };
-      expect(formatVehicleArmor(allocation, false, true)).toBe(
-        '30\n26\n24\n20\n15',
-      );
-    });
-
-    it('emits Rotor before Turret as lines 5 and 6 for VTOLs', () => {
-      const allocation: Record<string, number> = {
-        [VehicleLocation.FRONT]: 10,
-        [VehicleLocation.LEFT]: 9,
-        [VehicleLocation.RIGHT]: 11,
-        [VehicleLocation.REAR]: 10,
-        [VehicleLocation.TURRET]: 7,
-        [VTOLLocation.ROTOR]: 2,
-      };
-      expect(formatVehicleArmor(allocation, true, true)).toBe(
-        '10\n11\n9\n10\n2\n7',
-      );
-    });
-
-    // MegaMek reads a fifth Tank value (sixth for a VTOL) as a turret, so a
-    // turretless vehicle stops at four (VTOL five): BLKFile.java:947-965,
-    // BLKTankFile.java:185, BLKVTOLFile.java:132.
-    it('omits the Turret value of a turretless Tank', () => {
-      const allocation = {
-        [VehicleLocation.FRONT]: 30,
-        [VehicleLocation.LEFT]: 24,
-        [VehicleLocation.RIGHT]: 26,
-        [VehicleLocation.REAR]: 20,
-        [VehicleLocation.TURRET]: 15,
-      };
-      expect(formatVehicleArmor(allocation, false, false)).toBe(
-        '30\n26\n24\n20',
-      );
-    });
-
-    it('omits the Turret value of a turretless VTOL but keeps the Rotor', () => {
-      const allocation: Record<string, number> = {
-        [VehicleLocation.FRONT]: 10,
-        [VehicleLocation.LEFT]: 9,
-        [VehicleLocation.RIGHT]: 11,
-        [VehicleLocation.REAR]: 10,
-        [VehicleLocation.TURRET]: 7,
-        [VTOLLocation.ROTOR]: 2,
-      };
-      expect(formatVehicleArmor(allocation, true, false)).toBe(
-        '10\n11\n9\n10\n2',
-      );
-    });
-
-    it('emits zeros for missing locations', () => {
-      expect(formatVehicleArmor({}, false, true)).toBe('0\n0\n0\n0\n0');
-      expect(formatVehicleArmor({}, true, true)).toBe('0\n0\n0\n0\n0\n0');
-      expect(formatVehicleArmor({}, false, false)).toBe('0\n0\n0\n0');
-      expect(formatVehicleArmor({}, true, false)).toBe('0\n0\n0\n0\n0');
-    });
-  });
-
-  // ============================================================================
   // formatAerospaceArmor() — newline-joined Nose/RightWing/LeftWing/Aft
   // ============================================================================
   describe('formatAerospaceArmor()', () => {
@@ -378,27 +267,6 @@ describe('BlkExportServiceCore.formatters', () => {
         hasMainGun: false,
       } as unknown as ProtoMechState;
       expect(formatProtoMechArmor(unit)).toBe('0\n0\n0\n0\n0');
-    });
-  });
-
-  // ============================================================================
-  // aerospaceLocationToBlockName()
-  // ============================================================================
-  describe('aerospaceLocationToBlockName()', () => {
-    it.each([
-      [AerospaceLocation.NOSE, 'Nose'],
-      [AerospaceLocation.LEFT_WING, 'Left Wing'],
-      [AerospaceLocation.RIGHT_WING, 'Right Wing'],
-      [AerospaceLocation.AFT, 'Aft'],
-      [AerospaceLocation.FUSELAGE, 'Fuselage'],
-    ])('maps %s to "%s"', (input, expected) => {
-      expect(aerospaceLocationToBlockName(input)).toBe(expected);
-    });
-
-    it('falls back to "Nose" for unknown', () => {
-      expect(aerospaceLocationToBlockName('UNKNOWN' as AerospaceLocation)).toBe(
-        'Nose',
-      );
     });
   });
 });

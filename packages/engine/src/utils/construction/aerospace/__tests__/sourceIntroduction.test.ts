@@ -8,12 +8,12 @@ import {
   javaAerospaceCockpitIntroduction,
   resolveAerospaceSourceTechSide,
   resolveIntroYearAerospaceFamily,
+  validateAerospaceSourceEquipmentIntroYears,
   validateAerospaceSourceIntroYears,
 } from '../sourceIntroduction';
 import {
   assessAerospaceSource,
   validateAerospaceSource,
-  validateEquipmentIntroYears,
 } from '../sourceValidation';
 
 const parser = new BlkParserService();
@@ -273,7 +273,9 @@ describe('aerospace sourceIntroduction (pinned TestAero & TestSupportVehicle)', 
       };
       expect(validateAerospaceSourceIntroYears(source)).toEqual([]);
       expect(validateAerospaceSourceIntroYears(source, 2000)).toEqual([]);
-      expect(validateEquipmentIntroYears(source, 2000)).toEqual([]);
+      expect(validateAerospaceSourceEquipmentIntroYears(source, 2000)).toEqual(
+        [],
+      );
       expect(
         assessAerospaceSource(source, 2000).errors.filter((e) =>
           /has intro date of/.test(e),

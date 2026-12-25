@@ -2,10 +2,7 @@ import type { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import type { VehicleEngineType } from '@/types/construction/EngineType';
 import type { ProtoMechState } from '@/unit-editor/protoMechState';
 
-import {
-  AerospaceLocation,
-  VehicleLocation,
-} from '@/types/construction/UnitLocation';
+import { AerospaceLocation } from '@/types/construction/UnitLocation';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { standardArmorTechLevel } from '@/types/formats/ArmorTechSide';
@@ -13,13 +10,8 @@ import armorOrder from '@/types/formats/blk-aerospace-armor.json';
 import {
   BLK_PROTOMECH_ARMOR_LOCATIONS,
   BLK_PROTOMECH_CHASSIS,
-  BLK_VEHICLE_ARMOR_LOCATIONS,
-  BLK_VTOL_ARMOR_LOCATIONS,
 } from '@/types/formats/BlkFormat';
-import {
-  GroundMotionType,
-  SquadMotionType,
-} from '@/types/unit/BaseUnitInterfaces';
+import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { BattleArmorChassisType } from '@/types/unit/PersonnelInterfaces';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 import {
@@ -48,10 +40,6 @@ export function formatMotionType(motionType: GroundMotionType): string {
   return map[motionType] || 'Tracked';
 }
 
-export function formatBAMotionType(motionType: SquadMotionType): string {
-  return motionType || SquadMotionType.FOOT;
-}
-
 export function formatBAChassisType(
   chassisType: BattleArmorChassisType,
 ): string {
@@ -65,10 +53,6 @@ export function formatBAWeightClass(
     battleArmorWeightClassToCode(weightClass) ??
       BATTLE_ARMOR_DEFAULT_WEIGHT_CLASS_CODE,
   );
-}
-
-export function formatInfantryMotionType(motionType: SquadMotionType): string {
-  return motionType || SquadMotionType.FOOT;
 }
 
 /** Clan technology has no introductory level (BLKFile.java:691-703, :1396-1408). */
@@ -98,25 +82,6 @@ export function formatArmorTypeCode(armorType: ArmorTypeEnum): string {
 
 export function formatArmorTechCode(techBase: TechBase): string {
   return String(standardArmorTechLevel(techBase));
-}
-
-/**
- * MegaMek reads the `<armor>` length to decide whether a vehicle has a turret
- * (`BLKTankFile.java:185`, `BLKVTOLFile.java:132`), so a turretless vehicle
- * stops before the Turret value: four values for a Tank, five for a VTOL.
- */
-export function formatVehicleArmor(
-  allocation: Record<string, number>,
-  isVTOL: boolean,
-  hasTurret: boolean,
-): string {
-  const locations = isVTOL
-    ? BLK_VTOL_ARMOR_LOCATIONS
-    : BLK_VEHICLE_ARMOR_LOCATIONS;
-  return locations
-    .filter((location) => hasTurret || location !== VehicleLocation.TURRET)
-    .map((location) => allocation[location] || 0)
-    .join('\n');
 }
 
 export function formatAerospaceArmor(
@@ -152,17 +117,4 @@ export function formatProtoMechMotion(chassis: ProtoChassis): string {
   );
   if (!entry) throw new Error(`Unsupported ProtoMek chassis: ${chassis}`);
   return entry[0];
-}
-
-export function aerospaceLocationToBlockName(
-  location: AerospaceLocation,
-): string {
-  const map: Record<AerospaceLocation, string> = {
-    [AerospaceLocation.NOSE]: 'Nose',
-    [AerospaceLocation.LEFT_WING]: 'Left Wing',
-    [AerospaceLocation.RIGHT_WING]: 'Right Wing',
-    [AerospaceLocation.AFT]: 'Aft',
-    [AerospaceLocation.FUSELAGE]: 'Fuselage',
-  };
-  return map[location] || 'Nose';
 }

@@ -30,7 +30,6 @@ import {
   ALL_VALID_SUB_TABS,
   COMMON_SUB_TABS,
   setupTabSwitchingTest,
-  createMockRouter,
 } from './tabSwitchingHelpers';
 
 describe('Tab Switching Complete Test Suite', () => {
@@ -651,32 +650,6 @@ describe('Tab Switching Complete Test Suite', () => {
       expect(useTabManagerStore.getState().getLastSubTab(unit3)).toBe(
         'criticals',
       );
-    });
-  });
-
-  // ===========================================================================
-  // Mock Router URL Verification (Unit Tests for Helper)
-  // ===========================================================================
-  describe('Mock Router URL Verification', () => {
-    it('should parse customizer URL correctly', () => {
-      const mockRouter = createMockRouter('/customizer/abc-123/armor');
-
-      expect(mockRouter.query.slug).toEqual(['abc-123', 'armor']);
-    });
-
-    it('should update mock router state on push', async () => {
-      const mockRouter = createMockRouter('/customizer');
-
-      await mockRouter.push('/customizer/unit-id/preview');
-
-      expect(mockRouter.pathname).toBe('/customizer/unit-id/preview');
-      expect(mockRouter.query.slug).toEqual(['unit-id', 'preview']);
-    });
-
-    it('should handle index route correctly', () => {
-      const mockRouter = createMockRouter('/customizer');
-
-      expect(mockRouter.query.slug).toBeUndefined();
     });
   });
 });

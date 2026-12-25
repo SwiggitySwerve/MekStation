@@ -178,6 +178,7 @@ export function resolveExplosionDamage(options: {
           unit.unitType,
         ),
         optionalRules: options.optionalRules,
+        gyroType: unit.gyroType,
       },
     },
     location,

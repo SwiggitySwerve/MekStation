@@ -1,4 +1,4 @@
-import { DEFAULT_UNIT_CONFIGURATION } from '@/lib/campaign/refit/unitConfiguration';
+import { STANDARD_50_TON_CONFIGURATION } from '@/lib/campaign/refit/__tests__/standardConfiguration.test-helpers';
 import { TechBase } from '@/types/enums';
 import { createDefaultUnitState } from '@/unit-editor/unitState';
 import { projectMechBuildConfig } from '@/utils/validation/mechValidationProjection';
@@ -15,7 +15,7 @@ test('campaign extraction delegates to the shared owner without a local projecti
     tonnage: 50,
     techBase: TechBase.INNER_SPHERE,
   });
-  const marker = { ...DEFAULT_UNIT_CONFIGURATION, tonnage: 35 };
+  const marker = { ...STANDARD_50_TON_CONFIGURATION, tonnage: 35 };
   const owner = jest.mocked(projectMechBuildConfig);
   owner.mockReturnValue(marker);
   expect(extractMechBuildConfigFromUnitState(state)).toBe(marker);
