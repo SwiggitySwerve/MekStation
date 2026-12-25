@@ -12,8 +12,8 @@ interface CampaignRowProps {
   readonly actions?: React.ReactNode;
   /** One short button stays beside the name on a phone too. */
   readonly inline?: boolean;
-  /** 4 for a row under an h3. */
-  readonly level?: 3 | 4;
+  /** One below the heading the row stands under. */
+  readonly level?: 3 | 4 | 5;
   readonly className?: string;
   /** Opens this entry: the title becomes a button and the whole row reacts. */
   readonly onSelect?: () => void;
@@ -34,7 +34,7 @@ export function CampaignRow({
   selected = false,
   'data-testid': testId,
 }: CampaignRowProps): React.ReactElement {
-  const Heading = `h${level}` as 'h3' | 'h4';
+  const Heading = `h${level}` as 'h3' | 'h4' | 'h5';
   return (
     <li
       data-testid={testId}

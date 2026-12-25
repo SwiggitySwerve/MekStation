@@ -21,11 +21,15 @@ import {
   Notice,
   Select,
 } from '@/components/ui';
-import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
+import {
+  AvailabilityRating,
+  UNRATED_PART_AVAILABILITY,
+} from '@/types/campaign/acquisition/acquisitionTypes';
 import { formatCBills } from '@/types/campaign/Money';
 
 import { NameSearch } from '../NameSearch';
 import { AcquisitionRequestRow, InventoryRow } from './AcquisitionRows';
+import { OrderPrice } from './OrderPrice';
 
 interface AcquisitionFormValues {
   readonly partName: string;
@@ -71,28 +75,6 @@ const availabilityOptions = Object.values(AvailabilityRating).map((value) => ({
   label: value,
 }));
 
-/** The price of an order, and whether the campaign can pay it. */
-function OrderPrice({
-  price,
-  funds,
-  testId,
-}: {
-  readonly price: number;
-  readonly funds: number;
-  readonly testId: string;
-}): React.ReactElement {
-  return (
-    <p
-      id={testId}
-      className={`text-sm ${price > funds ? 'text-red-400' : 'text-text-theme-secondary'}`}
-      data-testid={testId}
-    >
-      {price === 0 ? 'No charge' : formatCBills(price)}
-      {price > funds ? ' (not enough funds)' : ''}
-    </p>
-  );
-}
-
 export function AcquisitionsPanel({
   actionError,
   availabilityOf,
@@ -114,7 +96,7 @@ export function AcquisitionsPanel({
   const [partId, setPartId] = useState('medium-laser');
   const [quantity, setQuantity] = useState('1');
   const [availability, setAvailability] = useState<AvailabilityRating>(
-    AvailabilityRating.D,
+    UNRATED_PART_AVAILABILITY,
   );
   const items = useMemo(
     () =>

@@ -374,7 +374,10 @@ test.describe('Campaign economy browser proof', () => {
         await expect(
           page.getByTestId('repair-ticket-ticket-armor-ct'),
         ).toContainText('6h');
-        await page.getByTestId('repair-ticket-down-ticket-armor-ct').click();
+        await page
+          .locator('[data-testid^="repair-location-down-"]')
+          .first()
+          .click();
         const repairPriorities = await page.evaluate(() => {
           type StoreApi = { getState: () => Record<string, any> };
           type ExposedStore = StoreApi | (() => StoreApi);

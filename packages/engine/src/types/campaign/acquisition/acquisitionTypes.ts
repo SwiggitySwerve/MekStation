@@ -26,6 +26,9 @@ export enum AvailabilityRating {
   X = 'X',
 }
 
+/** What a part the availability table does not know is ordered at, unless the player says otherwise. */
+export const UNRATED_PART_AVAILABILITY = AvailabilityRating.D;
+
 /**
  * Target Numbers for regular parts by availability rating
  *

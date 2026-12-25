@@ -2,13 +2,14 @@
  * Repair Bay
  *
  * The repair-ticket queue (CP2a — `add-campaign-bay-ui`, design D3).
- * Renders `ICampaignInventory.repairBay` as one collapsible row per unit; each ticket
- * shows its kind, location, expected hours, parts-ready flag, and status.
+ * Renders `ICampaignInventory.repairBay` as one collapsible row per unit, its
+ * tickets under the location they repair; each ticket is called by the part it
+ * replaces and shows its hours and status.
  *
- * The one mutation is priority reorder — the player moves a ticket up or
- * down within its unit group, which writes a `priority` ordinal onto the
- * campaign's `repairQueue` tickets via `reorderRepairTicketPriority`. The
- * displayed `expectedHours` and `partsReady` are read-only projections.
+ * The player moves a ticket within its location, or a whole location, which
+ * writes a `priority` ordinal onto the campaign's `repairQueue` tickets, and
+ * orders all the parts a unit lacks at once. The displayed `expectedHours` and
+ * `partsReady` are read-only projections.
  *
  * @module components/campaign/bays/RepairBay
  */
@@ -16,6 +17,7 @@
 import Link from 'next/link';
 import React from 'react';
 
+import type { IUnitPartsOrder } from '@/lib/campaign/acquisition/unitPartsOrder';
 import type { IRepairBayItem } from '@/types/campaign/CampaignInventory';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
@@ -25,9 +27,11 @@ import {
   repairWorkLabel,
   unitLocationDisplayLabel,
 } from '@/components/campaign/campaignStatusLabels';
+import { OrderPrice } from '@/components/campaign/command/OrderPrice';
 import { HostOnly } from '@/components/campaign/coop/HostOnly';
 import {
   Badge,
+  Button,
   buttonClasses,
   Disclosure,
   EmptyState,
@@ -36,6 +40,27 @@ import {
 import { groupRepairBayByUnit } from '@/lib/campaign/bays/campaignBaySelectors';
 import { formatTechHours } from '@/lib/campaign/repair/techHours';
 import { plural } from '@/utils/formatting/plural';
+
+/** The unit's tickets by location, each location where its first ticket stands. */
+function byLocation(
+  tickets: readonly IRepairBayItem[],
+): readonly (readonly [string, readonly IRepairBayItem[]])[] {
+  const places = new Map<string, IRepairBayItem[]>();
+  for (const ticket of tickets) {
+    const place = ticket.location ?? '';
+    const known = places.get(place);
+    if (known) known.push(ticket);
+    else places.set(place, [ticket]);
+  }
+  return Array.from(places);
+}
+
+/** `list` with the entries at `index` and `index + step` swapped. */
+function swapped<T>(list: readonly T[], index: number, step: number): T[] {
+  const next = [...list];
+  [next[index], next[index + step]] = [next[index + step], next[index]];
+  return next;
+}
 
 const STATUS_VARIANT = {
   done: 'emerald',
@@ -48,34 +73,69 @@ const STATUS_VARIANT = {
 // Ticket Row
 // =============================================================================
 
+/** Up and down in the repair order; nothing where there is no order to change. */
+function OrderArrows({
+  what,
+  isFirst,
+  isLast,
+  onMove,
+  testId,
+}: {
+  readonly what: string;
+  readonly isFirst: boolean;
+  readonly isLast: boolean;
+  readonly onMove: (step: -1 | 1) => void;
+  readonly testId: (way: 'up' | 'down') => string;
+}): React.ReactElement | null {
+  if (isFirst && isLast) return null;
+  return (
+    <HostOnly>
+      <IconButton
+        icon="arrow-up"
+        iconSize="inline"
+        label={`Raise ${what} Priority`}
+        onClick={() => onMove(-1)}
+        disabled={isFirst}
+        className="disabled:opacity-30"
+        data-testid={testId('up')}
+      />
+      <IconButton
+        icon="arrow-down"
+        iconSize="inline"
+        label={`Lower ${what} Priority`}
+        onClick={() => onMove(1)}
+        disabled={isLast}
+        className="disabled:opacity-30"
+        data-testid={testId('down')}
+      />
+    </HostOnly>
+  );
+}
+
 interface RepairTicketRowProps {
   /** The repair-bay line item. */
   readonly ticket: IRepairBayItem;
   /** True when the campaign's stores can fill this ticket's parts. */
   readonly inStores: boolean;
-  /** True when this is the first ticket in its unit group. */
+  /** True when this is the first ticket of its location. */
   readonly isFirst: boolean;
-  /** True when this is the last ticket in its unit group. */
+  /** True when this is the last ticket of its location. */
   readonly isLast: boolean;
-  /** Move this ticket one step earlier in its unit's repair order. */
-  readonly onMoveUp: () => void;
-  /** Move this ticket one step later in its unit's repair order. */
-  readonly onMoveDown: () => void;
+  /** Move this ticket one step earlier (-1) or later (1) in its location. */
+  readonly onMove: (step: -1 | 1) => void;
 }
 
 /**
- * One repair ticket. The kind / location / expected-hours / parts-ready
- * fields are read-only projections. A ticket the stores can fill says so and
+ * One repair ticket, called by the part it replaces or else its kind of work;
+ * its location stands above it. A ticket the stores can fill says so and
  * shows as queued rather than parts-needed, without changing what is saved.
- * The up/down controls are the only mutation (priority reorder, design D3).
  */
 function RepairTicketRow({
   ticket,
   inStores,
   isFirst,
   isLast,
-  onMoveUp,
-  onMoveDown,
+  onMove,
 }: RepairTicketRowProps): React.ReactElement {
   const fromStores = !ticket.partsReady && inStores;
   const status =
@@ -96,19 +156,13 @@ function RepairTicketRow({
 
   return (
     <CampaignRow
-      level={4}
+      level={5}
       data-testid={`repair-ticket-${ticket.ticketId}`}
-      title={repairWorkLabel(ticket)}
+      title={ticket.componentName ?? repairWorkLabel(ticket)}
       facts={
         <>
-          {ticket.componentName && <span>{ticket.componentName}</span>}
           {ticket.replacements !== undefined && (
             <span>{plural(ticket.replacements, 'trooper')}</span>
-          )}
-          {ticket.location && (
-            <CampaignFact icon="location" word="Location">
-              {unitLocationDisplayLabel(ticket.location)}
-            </CampaignFact>
           )}
           <CampaignFact
             icon="clock"
@@ -139,32 +193,13 @@ function RepairTicketRow({
           >
             {repairStatusDisplayLabel(status === 'done' ? 'completed' : status)}
           </Badge>
-          {/* Priority reorder controls — the only mutation (design D3). One
-              ticket alone has no order to change. */}
-          {!(isFirst && isLast) && (
-            <>
-              <HostOnly>
-                <IconButton
-                  icon="arrow-up"
-                  iconSize="inline"
-                  label="Raise Repair Priority"
-                  onClick={onMoveUp}
-                  disabled={isFirst}
-                  className="disabled:opacity-30"
-                  data-testid={`repair-ticket-up-${ticket.ticketId}`}
-                />
-                <IconButton
-                  icon="arrow-down"
-                  iconSize="inline"
-                  label="Lower Repair Priority"
-                  onClick={onMoveDown}
-                  disabled={isLast}
-                  className="disabled:opacity-30"
-                  data-testid={`repair-ticket-down-${ticket.ticketId}`}
-                />
-              </HostOnly>
-            </>
-          )}
+          <OrderArrows
+            what="Repair"
+            isFirst={isFirst}
+            isLast={isLast}
+            onMove={onMove}
+            testId={(way) => `repair-ticket-${way}-${ticket.ticketId}`}
+          />
         </>
       }
     />
@@ -186,6 +221,12 @@ interface RepairUnitGroupProps {
   readonly inStores?: ReadonlySet<string>;
   /** Hours still to work, by ticket id, for tickets already started. */
   readonly hoursLeft?: ReadonlyMap<string, number>;
+  /** The parts the unit lacks, to order together. */
+  readonly order?: IUnitPartsOrder;
+  readonly funds: number;
+  readonly onOrder: () => void;
+  /** True while an order is being saved. */
+  readonly isOrdering: boolean;
   /** True to show the tickets without the player opening the row. */
   readonly open: boolean;
   /**
@@ -197,8 +238,9 @@ interface RepairUnitGroupProps {
 
 /**
  * One unit's repair tickets under a row that opens and closes. The row sums
- * up the tickets, their hours and how many lack parts. Reorder swaps adjacent tickets and
- * hands the full new order up to the page, which persists it.
+ * up the tickets, their hours and how many lack parts. Reorder swaps adjacent
+ * tickets of a location, or adjacent locations, and hands the full new order
+ * up to the page, which persists it.
  */
 function RepairUnitGroup({
   unitId,
@@ -206,6 +248,10 @@ function RepairUnitGroup({
   tickets,
   inStores,
   hoursLeft,
+  order,
+  funds,
+  onOrder,
+  isOrdering,
   open,
   onReorder,
 }: RepairUnitGroupProps): React.ReactElement {
@@ -217,15 +263,10 @@ function RepairUnitGroup({
     (t) => !t.partsReady && !inStores?.has(t.ticketId),
   ).length;
 
-  /** Swap the tickets at `index` and `index + delta`, then persist. */
-  const move = (index: number, delta: number): void => {
-    const target = index + delta;
-    if (target < 0 || target >= tickets.length) return;
-    const next = [...tickets];
-    const [moved] = next.splice(index, 1);
-    next.splice(target, 0, moved);
-    onReorder(next.map((t) => t.ticketId));
-  };
+  const places = byLocation(tickets);
+  const save = (next: typeof places): void =>
+    onReorder(next.flatMap(([, list]) => list.map((t) => t.ticketId)));
+  const priceId = `repair-order-price-${unitId}`;
 
   return (
     <Disclosure
@@ -251,19 +292,75 @@ function RepairUnitGroup({
         </span>
       }
     >
-      <ul className="space-y-2">
-        {tickets.map((ticket, index) => (
-          <RepairTicketRow
-            key={ticket.ticketId}
-            ticket={ticket}
-            inStores={inStores?.has(ticket.ticketId) ?? false}
-            isFirst={index === 0}
-            isLast={index === tickets.length - 1}
-            onMoveUp={() => move(index, -1)}
-            onMoveDown={() => move(index, 1)}
-          />
+      {order && order.parts.length > 0 && (
+        <HostOnly>
+          <div className="mb-3 flex flex-wrap items-center justify-end gap-3">
+            <OrderPrice price={order.price} funds={funds} testId={priceId} />
+            <Button
+              variant="primary"
+              disabled={order.price > funds || isOrdering}
+              aria-describedby={priceId}
+              onClick={onOrder}
+              data-testid={`repair-order-parts-${unitId}`}
+            >
+              Order Missing Parts
+            </Button>
+          </div>
+        </HostOnly>
+      )}
+      {order && order.parts.length === 0 && waiting > order.barred.length && (
+        <p className="text-text-theme-secondary mb-3 text-sm">
+          All missing parts are on order.
+        </p>
+      )}
+      {order && order.barred.length > 0 && (
+        <p className="text-text-theme-secondary mb-3 text-sm">
+          Cannot be ordered in this campaign: {order.barred.join(', ')}.
+        </p>
+      )}
+      <div className="space-y-4">
+        {places.map(([place, list], at) => (
+          <section key={place} data-testid={`repair-location-${place}`}>
+            {place && (
+              <div className="mb-1 flex flex-wrap items-center gap-x-3">
+                <h4 className="text-text-theme-primary text-sm font-semibold">
+                  {unitLocationDisplayLabel(place)}
+                </h4>
+                <span className="text-text-theme-muted text-xs">
+                  {plural(list.length, 'ticket')}
+                </span>
+                <OrderArrows
+                  what={unitLocationDisplayLabel(place)}
+                  isFirst={at === 0}
+                  isLast={at === places.length - 1}
+                  onMove={(step) => save(swapped(places, at, step))}
+                  testId={(way) => `repair-location-${way}-${place}`}
+                />
+              </div>
+            )}
+            <ul className="space-y-2">
+              {list.map((ticket, index) => (
+                <RepairTicketRow
+                  key={ticket.ticketId}
+                  ticket={ticket}
+                  inStores={inStores?.has(ticket.ticketId) ?? false}
+                  isFirst={index === 0}
+                  isLast={index === list.length - 1}
+                  onMove={(step) =>
+                    save(
+                      places.map((one) =>
+                        one[0] === place
+                          ? [place, swapped(list, index, step)]
+                          : one,
+                      ),
+                    )
+                  }
+                />
+              ))}
+            </ul>
+          </section>
         ))}
-      </ul>
+      </div>
     </Disclosure>
   );
 }
@@ -281,6 +378,13 @@ export interface RepairBayProps {
   readonly inStores?: ReadonlySet<string>;
   /** Hours still to work, by ticket id, for tickets already started. */
   readonly hoursLeft?: ReadonlyMap<string, number>;
+  /** The parts a unit lacks. Without it nothing can be ordered here. */
+  readonly orderFor?: (unitId: string) => IUnitPartsOrder;
+  /** Order them; the page saves and reports. */
+  readonly onOrderParts?: (unitId: string) => void;
+  readonly isOrdering?: boolean;
+  /** C-bills the campaign can spend. */
+  readonly funds?: number;
   /**
    * Persist a reorder — receives the new ticket-id order for one unit
    * group. The page wires this to `reorderRepairTicketPriority`.
@@ -305,6 +409,10 @@ export function RepairBay({
   units,
   inStores,
   hoursLeft,
+  orderFor,
+  onOrderParts,
+  isOrdering = false,
+  funds = 0,
   onReorder,
   focusUnitId,
   campaignId,
@@ -363,6 +471,10 @@ export function RepairBay({
           tickets={grouped.get(unitId) ?? []}
           inStores={inStores}
           hoursLeft={hoursLeft}
+          order={orderFor?.(unitId)}
+          funds={funds}
+          onOrder={() => onOrderParts?.(unitId)}
+          isOrdering={isOrdering}
           open={unitIds.length === 1 || unitId === focusUnitId}
           onReorder={onReorder}
         />
