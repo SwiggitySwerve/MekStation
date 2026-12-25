@@ -9,7 +9,11 @@
  * Bare `'water'` maps to depth 1 (knee-deep) per convention.
  */
 
-import type { IHexCoordinate, IHexGrid } from '@/types/gameplay';
+import type {
+  IHexCoordinate,
+  IHexGrid,
+  ITerrainFeature,
+} from '@/types/gameplay';
 
 import { TerrainType } from '@/types/gameplay';
 import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
@@ -23,6 +27,21 @@ export function waterDepthAtPosition(
   if (!hex) return 0;
   return parseWaterDepth(hex.terrain);
 }
+
+/** How deep a unit in this terrain stands; ice or a bridge holds it up. */
+export function standingWaterDepth(terrain: string): number {
+  return isHeldAboveWater(terrainFeaturesFromString(terrain))
+    ? 0
+    : parseWaterDepth(terrain);
+}
+
+/** Whether ice or a bridge covers the water of the hex. */
+export const isHeldAboveWater = (
+  features: readonly ITerrainFeature[],
+): boolean =>
+  features.some(
+    ({ type }) => type === TerrainType.Ice || type === TerrainType.Bridge,
+  );
 
 export function parseWaterDepth(terrain: string): number {
   if (terrain.startsWith('water')) {

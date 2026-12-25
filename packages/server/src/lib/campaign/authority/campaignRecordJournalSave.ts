@@ -27,6 +27,7 @@ import {
   type CampaignSaveResult,
 } from '@/services/campaignPersistence/CampaignPersistenceService';
 
+import { countedBattles, type ICountedBattles } from '../battle/countedBattles';
 import {
   CAMPAIGN_STREAM_TYPE,
   toJournalBatch,
@@ -69,29 +70,48 @@ function campaignRootRevision(
 }
 
 /**
- * One `BattleResultRecorded` per battle this co-op record counts and the
- * stored row does not, from `sequence` on. Read before the row is written.
+ * The battles this co-op record counts and the stored row does not: what they
+ * bring (`countedBattles`), then one `BattleResultRecorded` each, from
+ * `sequence` on. Null without such battles. Read before the row is written.
  */
-function battleResultEvents(
+function newBattles(
+  db: Database.Database,
   record: SerializedCampaign,
+  state: ICampaignAuthoritativeState,
   sequence: number,
   ts: string,
-): readonly ICampaignEvent[] {
-  if (!record.body.coopSession) return [];
+): ICountedBattles | null {
+  if (!record.body.coopSession) return null;
   const stored = readCampaign(record.campaignId);
-  if (stored.kind !== 'ok') return [];
-  return newBattleResults(stored.record.body, record.body).map(
-    (payload, index) =>
-      freezeCampaignEvent({
-        sequence: sequence + index,
-        campaignId: record.campaignId,
-        ts,
-        authorPlayerId: 'system',
-        type: 'BattleResultRecorded',
-        scope: 'campaign',
-        payload,
-      }),
+  if (stored.kind !== 'ok') return null;
+  const results = newBattleResults(stored.record.body, record.body);
+  if (results.length === 0) return null;
+  const { events, salvagePool, writeReceipts } = countedBattles(
+    db,
+    stored.record.body,
+    record,
+    state,
+    sequence,
   );
+  return {
+    salvagePool,
+    writeReceipts,
+    events: [
+      ...events,
+      ...results.map(
+        (payload, index): ICampaignEvent =>
+          freezeCampaignEvent({
+            sequence: sequence + events.length + index,
+            campaignId: record.campaignId,
+            ts,
+            authorPlayerId: 'system',
+            type: 'BattleResultRecorded',
+            scope: 'campaign',
+            payload,
+          }),
+      ),
+    ],
+  };
 }
 
 /**
@@ -129,8 +149,9 @@ function dayAdvancedEvents(
  * checkpoint appends at the stream's next
  * sequence; a genesis at sequence 0, and a committed genesis also writes
  * the journal-native marker on the same handle. A co-op record that counts
- * new battles appends their results ahead of the snapshot, and one that moves
- * the date its day after it. A genesis refused by the
+ * new battles appends what they bring and their results ahead of the
+ * snapshot, and their receipts are written with it; one that moves the date
+ * appends its day after it. A genesis refused by the
  * revision or command-identity guard keeps the row and writes no marker
  * (what such a create did before); any other append that does not commit
  * throws, and a throw rolls back the row, the append and the marker.
@@ -170,7 +191,11 @@ export async function saveCampaignRecordThroughJournal(
   const campaignId = input.envelope.campaignId;
   const genesis = input.purpose === 'genesis';
   return journal.appendPreparedWithExtension<
-    { readonly record: SerializedCampaign; readonly pin: boolean },
+    {
+      readonly record: SerializedCampaign;
+      readonly pin: boolean;
+      readonly battles: ICountedBattles | null;
+    },
     CampaignRecordJournalSaveResult
   >(
     (db) => {
@@ -209,10 +234,11 @@ export async function saveCampaignRecordThroughJournal(
         ? withNewCampaignRules(plan.record)
         : withJournalHouseRules(plan.record, journalState);
       const next = genesis ? 0 : campaignRootRevision(db, campaignId);
-      const results =
+      const battles =
         genesis || input.goingBack
-          ? []
-          : battleResultEvents(record, next, input.occurredAt);
+          ? null
+          : newBattles(db, record, journalState, next, input.occurredAt);
+      const results = battles?.events ?? [];
       const snapshot = campaignSnapshotCommand({
         envelope: record,
         purpose: input.purpose,
@@ -220,7 +246,10 @@ export async function saveCampaignRecordThroughJournal(
         occurredAt: input.occurredAt,
         journalState: pin
           ? { ...journalState, houseRules: record.body.houseRules }
-          : journalState,
+          : {
+              ...journalState,
+              salvagePool: battles?.salvagePool ?? journalState.salvagePool,
+            },
       });
       if (snapshot.kind !== 'ready') {
         return { kind: 'refused', result: snapshot };
@@ -236,19 +265,20 @@ export async function saveCampaignRecordThroughJournal(
             );
       return {
         kind: 'ready',
-        context: { record, pin },
+        context: { record, pin, battles },
         raw: toJournalBatch({
           ...snapshot,
           events: [...results, ...snapshot.events, ...day],
         }),
       };
     },
-    (db, { record, pin }, append) => {
+    (db, { record, pin, battles }, append) => {
       input.goingBack?.before();
       if (!pin) campaignRecordRow.write(db, record);
       input.alongside?.();
       const appended = append();
       if (appended.kind === 'committed') {
+        battles?.writeReceipts(appended.receipt);
         if (genesis) {
           writeCampaignMigrationMarker(
             createJournalNativeMarker(campaignId),

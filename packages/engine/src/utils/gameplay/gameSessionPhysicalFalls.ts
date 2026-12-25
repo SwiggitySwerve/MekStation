@@ -14,6 +14,7 @@ import {
 
 import type { D6Roller } from './diceTypes';
 
+import { skillsInBattle } from './crewSeats';
 import { fallOnUnitEvents } from './fallOnUnit';
 import { appendEvent } from './gameSessionCore';
 import { fallDropBetween, shoveDrop } from './movement/fallDrop';
@@ -174,9 +175,7 @@ export function appendShovedUnitFalls(
         )
       : shoved;
     const unit = current.currentState.units[displacement.unitId];
-    const piloting = current.units.find(
-      (entry) => entry.id === displacement.unitId,
-    )?.piloting;
+    const piloting = skillsInBattle(current, displacement.unitId).piloting;
     if (!unit || piloting === undefined) return current;
     const fall = shovedUnitFall(
       {

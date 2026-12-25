@@ -68,6 +68,15 @@ export const PERSONNEL_OPTIONS: Record<string, ICampaignOptionMeta> = {
     type: 'boolean',
     defaultValue: defaults.useToughness ?? false,
   },
+  useSupportEdge: {
+    key: 'useSupportEdge',
+    group: OptionGroupId.Medical,
+    label: 'Edge For Doctors',
+    description:
+      'Doctors can buy Edge and use it to roll a treatment that went wrong again. Points they have bought are kept while this is off, and count again when it is on. Edge in battle has its own option, Use Edge.',
+    type: 'boolean',
+    defaultValue: defaults.useSupportEdge ?? false,
+  },
   maxPatientsPerDoctor: {
     key: 'maxPatientsPerDoctor',
     group: OptionGroupId.Medical,

@@ -21,6 +21,8 @@ import { getCampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRe
 import { settleCoopMission } from '@/lib/multiplayer/server/coopBattleSettlement';
 import { readCurrentCoopMission } from '@/lib/multiplayer/server/coopMissionOutcome';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
+import { getMatchHostRegistry } from '@/lib/multiplayer/server/MatchHostRegistry';
+import { settlementOfOpenBattle } from '@/lib/multiplayer/server/settleCoopBattle';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 import { activeCampaignSessionMembership } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
 import { readLinkedEncounterId } from '@/services/encounter/hostedEncounterCompletion';
@@ -37,6 +39,16 @@ async function battleState(
   return (await settleCoopMission(getDefaultMatchStore(), meta))
     ? null
     : 'result-pending';
+}
+
+/** What the battle's players can know of settling it without playing. */
+async function settlementOf(
+  matchId: string,
+): Promise<CoopBattle['settlement']> {
+  const now = getMatchHostRegistry().settlements.get(matchId);
+  if (now?.state === 'running') return now;
+  const state = await settlementOfOpenBattle(getDefaultMatchStore(), matchId);
+  return state && (now ?? { state });
 }
 
 /** Each open mission's current battle, if one was launched and still counts for nothing. */
@@ -78,6 +90,9 @@ async function openCoopBattles(
           missionId,
           scenarioId: match.config.scenarioId ?? undefined,
           state,
+          ...(state === 'fighting'
+            ? { settlement: await settlementOf(matchId) }
+            : {}),
           ...(encounterId ? { encounterId } : {}),
         },
       ];

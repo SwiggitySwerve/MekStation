@@ -41,6 +41,7 @@ import {
   formatUnitReference,
   parseUnitReference,
 } from '@/types/unit/UnitIndex';
+import { withAddedGunRounds } from '@/utils/construction/infantry/addedGunRounds';
 import { ammoFromWeapons } from '@/utils/gameplay/ammoTracking/weapons';
 import { mekCrewType } from '@/utils/gameplay/crewFatigue';
 
@@ -143,9 +144,10 @@ function adaptedUnitOptionalState(
  * simulated battles alike.
  */
 export function adaptUnitFromData(
-  fullUnit: IFullUnit,
+  source: IFullUnit,
   options: IAdaptUnitOptions = {},
 ): IAdaptedUnit {
+  const fullUnit = withAddedGunRounds(source);
   return { ...adaptConstruction(fullUnit, options), ...airDoom(fullUnit) };
 }
 

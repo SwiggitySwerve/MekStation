@@ -39,6 +39,10 @@ function randomEventToDay(evt: IRandomEvent): IDayEvent {
   };
 }
 
+/** Where this campaign's player answers an offer: Solo has a desk of its own. */
+const answerPlace = ({ options }: ICampaign): string =>
+  options.soloDayCare ? 'campaign desk' : 'Personnel page';
+
 /** Says that a ransom offer came in, on the day it does. */
 function newRansomOffer(before: ICampaign, after: ICampaign): IDayEvent[] {
   const offer = after.prisonerRansomOffer;
@@ -47,7 +51,7 @@ function newRansomOffer(before: ICampaign, after: ICampaign): IDayEvent[] {
   return [
     {
       type: 'prisoner_ransom_offer',
-      description: `A ransom of ${new Money(offer.amount).format()} is offered for ${plural(offer.prisonerIds.length, 'prisoner')}. Answer it on the Personnel page.`,
+      description: `A ransom of ${new Money(offer.amount).format()} is offered for ${plural(offer.prisonerIds.length, 'prisoner')}. Answer it on the ${answerPlace(after)}.`,
       severity: 'info',
       data: { ...offer },
     },
@@ -76,7 +80,7 @@ function captiveEvents(
       ? [
           {
             type: 'captive_ransom_offer',
-            description: `The enemy asks ${new Money(offer.amount).format()} for ${offer.pilotIds.length} of your captured people. Answer on the Personnel page.`,
+            description: `The enemy asks ${new Money(offer.amount).format()} for ${offer.pilotIds.length} of your captured people. Answer on the ${answerPlace(after)}.`,
             severity: 'info' as const,
             data: { ...offer },
           },
@@ -137,6 +141,50 @@ export function processCalendarEvents(
   };
 }
 
+/**
+ * One day for captured people on either side: a doctor's care and the events
+ * of the prisoners, who of ours comes home, and the offers. Changes the roster
+ * of `stores`; `freed` names who came home.
+ */
+export function processHeldPeople(
+  before: ICampaign,
+  date: Date,
+  stores: Pick<ICampaignDayStores, 'roster' | 'vault'>,
+): {
+  readonly campaign: ICampaign;
+  readonly events: readonly IDayEvent[];
+  readonly freed: readonly string[];
+} {
+  const roster = stores.roster.getState();
+  // A doctor's work comes first, so the day counts the wounds it leaves.
+  const care = before.prisoners?.length
+    ? treatPrisoners(
+        before,
+        date,
+        roster.pilots,
+        buildPilotLookup(stores.vault.getState().pilots),
+        theatreBeds(before, roster),
+      )
+    : { campaign: before, patches: new Map<string, never>() };
+  if (care.patches.size) roster.applyPilotPatches(care.patches);
+  const prisoners = processPrisonerDay(care.campaign, date, roster);
+  const { campaign, freed } = processCaptiveDay(
+    prisoners.campaign,
+    date,
+    roster.pilots,
+  );
+  roster.applyPilotPatches(homecoming(freed, roster.pilots));
+  return {
+    campaign,
+    freed,
+    events: [
+      ...newRansomOffer(before, campaign),
+      ...captiveEvents(freed, before, campaign),
+      ...prisoners.events.map(randomEventToDay),
+    ],
+  };
+}
+
 export function createRandomEventsProcessor(
   stores: ICampaignDayStores,
 ): IDayProcessor {
@@ -146,45 +194,14 @@ export function createRandomEventsProcessor(
     displayName: 'Random Events',
     process(before: ICampaign, date: Date): IDayProcessorResult {
       // Prisoners have their own option and stream (processPrisonerDay).
-      const roster = stores.roster.getState();
-      // A doctor's work comes first, so the day counts the wounds it leaves.
-      const care = before.prisoners?.length
-        ? treatPrisoners(
-            before,
-            date,
-            roster.pilots,
-            buildPilotLookup(stores.vault.getState().pilots),
-            theatreBeds(before, roster),
-          )
-        : { campaign: before, patches: new Map<string, never>() };
-      if (care.patches.size) roster.applyPilotPatches(care.patches);
-      const prisoners = processPrisonerDay(care.campaign, date, roster);
-      const captives = processCaptiveDay(
-        prisoners.campaign,
-        date,
-        roster.pilots,
-      );
-      roster.applyPilotPatches(homecoming(captives.freed, roster.pilots));
-      const campaign = captives.campaign;
-      const ransom = [
-        ...newRansomOffer(before, campaign),
-        ...captiveEvents(captives.freed, before, campaign),
-      ];
-      if (campaign.options.useRandomEvents === false) {
-        return {
-          events: [...ransom, ...prisoners.events.map(randomEventToDay)],
-          campaign,
-        };
-      }
-
-      const calendar = processCalendarEvents(campaign, date);
-      const dayEvents: IDayEvent[] = [
-        ...ransom,
-        ...prisoners.events.map(randomEventToDay),
-        ...calendar.events.map(randomEventToDay),
-      ];
-
-      return { events: dayEvents, campaign: calendar.campaign };
+      const held = processHeldPeople(before, date, stores);
+      if (held.campaign.options.useRandomEvents === false)
+        return { events: [...held.events], campaign: held.campaign };
+      const calendar = processCalendarEvents(held.campaign, date);
+      return {
+        events: [...held.events, ...calendar.events.map(randomEventToDay)],
+        campaign: calendar.campaign,
+      };
     },
   };
 }

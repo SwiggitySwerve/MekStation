@@ -53,6 +53,8 @@ export interface ICampaignOptions
   readonly tougherHealing?: boolean;
   /** Everyone has a Toughness score (`personnel/toughness.ts`). */
   readonly useToughness?: boolean;
+  /** Doctors buy and use Edge (`medical/doctorAbilities.ts`); absent means off. */
+  readonly useSupportEdge?: boolean;
   readonly maxPatientsPerDoctor: number;
   readonly doctorsUseAdministration: boolean;
   /** On contract, doctors need MASH theatres for their patients; absent means off. */

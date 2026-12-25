@@ -73,7 +73,7 @@ export function checkAndQueueDamagePSRs<Log extends ICombatLog>(
       // (piloting-skill-rolls delta): carry the unit's base piloting
       // skill onto the trigger event so consumers can render the full
       // PSR target-number arithmetic without joining to the unit
-      // record. `IGameUnit.piloting` is the unmodified skill value.
+      // record. It is the unmodified skill of who drives now.
       currentSession = appendEvent(
         currentSession,
         createPSRTriggeredEvent({
@@ -85,7 +85,7 @@ export function checkAndQueueDamagePSRs<Log extends ICombatLog>(
           reason: damagePSR.reason,
           additionalModifier: damagePSR.additionalModifier,
           triggerSource: damagePSR.triggerSource,
-          basePilotingSkill: unit?.piloting ?? unitState.piloting,
+          basePilotingSkill: unitState.piloting ?? unit?.piloting,
           reasonCode: damagePSR.reasonCode,
         }),
       );
@@ -128,6 +128,7 @@ export function attemptStandUp(
   }
   const unit = session.units.find((u) => u.id === unitId);
   if (!unit) return session;
+  const piloting = unitState.piloting ?? unit.piloting;
 
   let currentSession = session;
 
@@ -171,14 +172,14 @@ export function attemptStandUp(
       reason: psr.reason,
       additionalModifier: psr.additionalModifier,
       triggerSource: psr.triggerSource,
-      basePilotingSkill: unit.piloting,
+      basePilotingSkill: piloting,
       reasonCode: psr.reasonCode,
     }),
   );
 
   // 2. Roll the PSR with the same modifier projection the map exposes.
   //    Impossible stand-up targets resolve as automatic failures.
-  const tn = standUpPsr.targetNumber ?? unit.piloting;
+  const tn = standUpPsr.targetNumber ?? piloting;
   const roll = standUpPsr.impossibleReason
     ? { total: 0, dice: [0, 0] as const }
     : rollSkillCheck(diceRoller, hasPilotingAptitude(unitState.abilities));

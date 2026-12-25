@@ -1,3 +1,5 @@
+import type { IFlak } from '@/utils/gameplay/artillery/flak';
+
 import type { IWeaponAttackData } from './GameSessionAttackEvents';
 import type { IHexCoordinate } from './HexGridInterfaces';
 
@@ -68,6 +70,8 @@ export interface IHexAttackResolvedPayload {
   readonly firedTurn?: number;
   /** A homing round, with the unit marked by TAG that it followed, if any. */
   readonly homing?: { readonly targetId?: string };
+  /** The shell bursts in the air: at whom and how high. */
+  readonly flak?: IFlak;
   /** A friend watched the indirect shell land, so the next one is corrected. */
   readonly spotter?: {
     readonly forwardObserver?: true;
