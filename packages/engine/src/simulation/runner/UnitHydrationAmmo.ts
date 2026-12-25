@@ -207,6 +207,7 @@ export function hydrateAmmoStateFromFullUnit(
     ...UNIT_DEFINITION_FAMILIES.aerospace.unitTypes,
     // Field guns.
     ...UNIT_DEFINITION_FAMILIES.infantry.unitTypes,
+    ...UNIT_DEFINITION_FAMILIES.protomechs.unitTypes,
   ];
   if (nativeTypes.includes(fullUnit.unitType))
     return hydrateNativeAmmo(fullUnit, ammoLookup);
@@ -291,6 +292,22 @@ export function oneShotAmmoState(
   return state;
 }
 
+/**
+ * A ProtoMech's ammunition is counted in shots, not tons, and its unit file
+ * ends the name with that count, `Clan Ammo SRM-2 (10)`
+ * (BLKProtoMekFile.java:198-229, 48fcb2f64).
+ */
+function countedRounds(mount: {
+  readonly id: string;
+  readonly name?: string;
+}): { readonly id: string; readonly shots?: number } {
+  const count = / \((\d+)\)$/.exec(mount.name ?? '')?.[1];
+  const ending = `-${count}`;
+  return count !== undefined && mount.id.endsWith(ending)
+    ? { id: mount.id.slice(0, -ending.length), shots: Number(count) }
+    : { id: mount.id };
+}
+
 /** One equipment occurrence is one physical bin; retain native location keys.
  */
 function hydrateNativeAmmo(
@@ -306,7 +323,8 @@ function hydrateNativeAmmo(
     const clan =
       /^cl(?!uster)/i.test(mount.id) ||
       (!/^is/i.test(mount.id) && fullUnit.techBase === 'CLAN');
-    const group = getNativeAmmoBVGroup(mount.id);
+    const { id, shots = bin.shots } = countedRounds(mount);
+    const group = getNativeAmmoBVGroup(id);
     const compatible = ammo.compatibleWeaponIds.filter(
       (id) => !group || getNativeAmmoBVGroup(id) === group,
     );
@@ -323,7 +341,7 @@ function hydrateNativeAmmo(
     const ownType =
       group === undefined || getNativeAmmoBVGroup(weaponType) === group
         ? weaponType
-        : mount.id;
+        : id;
     const location = mount.location.toLowerCase();
     // A design saved with a retired id keeps the bin name its campaign holds.
     const named = currentEquipmentId(mount.id) === bin.ammoId;
@@ -333,8 +351,8 @@ function hydrateNativeAmmo(
       binId,
       weaponType: ownType,
       location,
-      remainingRounds: bin.shots,
-      maxRounds: bin.shots,
+      remainingRounds: shots,
+      maxRounds: shots,
       isExplosive: ammo.isExplosive,
       ...(munition && { munition }),
     };

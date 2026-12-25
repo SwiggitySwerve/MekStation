@@ -186,5 +186,7 @@
   },
   "mulId": 9495,
   "role": "Skirmisher",
-  "source": "Shrap11"
+  "source": "Shrap11",
+  "isOmni": true,
+  "baseChassisHeatSinks": 8
 }

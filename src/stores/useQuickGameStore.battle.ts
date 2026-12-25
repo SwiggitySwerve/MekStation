@@ -12,10 +12,14 @@ import {
   createGridFromGeneratedMap,
   createMinimalGrid,
 } from '@/engine/GameEngine.helpers';
+import { asFought } from '@/lib/quick-game/quickGameAsFought';
+import { withConvoyRoad } from '@/lib/quick-game/quickGameConvoyRoad';
 import {
   quickGameConditions,
   quickGameMinefields,
+  quickGameRules,
 } from '@/lib/quick-game/quickGameOpponent';
+import { quickGameMission } from '@/lib/quick-game/quickGameScenarios';
 import { GameSide, type IGameUnit } from '@/types/gameplay';
 import { IQuickGameForce, IQuickGameInstance } from '@/types/quickgame';
 import { resolveBattleSeed } from '@/utils/gameplay/identitySeed';
@@ -28,14 +32,17 @@ export { useGameplayStore } from '@/stores/useGameplayStore';
 type AdaptedQuickGameUnits = Awaited<ReturnType<typeof adaptUnits>>;
 
 interface QuickGameBattleSetup {
+  /** The game as fought, with a convoy's trucks and the reinforcements. */
+  readonly game: IQuickGameInstance;
   readonly playerAdapted: AdaptedQuickGameUnits;
   readonly opponentAdapted: AdaptedQuickGameUnits;
   readonly gameUnits: IGameUnit[];
 }
 
 export async function prepareQuickGameBattle(
-  game: IQuickGameInstance,
+  setupGame: IQuickGameInstance,
 ): Promise<QuickGameBattleSetup> {
+  const game = asFought(setupGame);
   const playerAdapted = await adaptUnits(
     game.playerForce.units,
     GameSide.Player,
@@ -46,6 +53,7 @@ export async function prepareQuickGameBattle(
   );
 
   return {
+    game,
     playerAdapted,
     opponentAdapted,
     gameUnits: [
@@ -67,6 +75,9 @@ function buildGameUnits(
     pilotRef: unit.pilotName ?? 'Unknown',
     gunnery: unit.gunnery,
     piloting: unit.piloting,
+    ...(unit.arrivesOnTurn === undefined
+      ? {}
+      : { arrivesOnTurn: unit.arrivesOnTurn }),
   }));
 }
 
@@ -82,7 +93,14 @@ export function createEngineForQuickGame(
 ): { engine: GameEngine; gameUnits: readonly IGameUnit[] } {
   const mapRadius = game.scenario?.mapPreset.radius ?? 7;
   const grid = game.scenario?.generatedMap
-    ? createGridFromGeneratedMap(mapRadius, game.scenario.generatedMap)
+    ? createGridFromGeneratedMap(
+        mapRadius,
+        withConvoyRoad(
+          game.scenario.generatedMap,
+          mapRadius,
+          game.scenarioConfig,
+        ),
+      )
     : undefined;
 
   const seed = seedOverride ?? Date.now();
@@ -92,7 +110,8 @@ export function createEngineForQuickGame(
     turnLimit: game.scenario?.turnLimit,
     grid,
     environmentalConditions: quickGameConditions(game),
-    optionalRules: game.scenarioConfig.optionalRules,
+    optionalRules: quickGameRules(game),
+    mission: quickGameMission(game),
     minefields: quickGameMinefields(
       game,
       grid ?? createMinimalGrid(mapRadius),

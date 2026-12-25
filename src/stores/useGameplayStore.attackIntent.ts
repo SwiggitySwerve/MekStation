@@ -11,7 +11,6 @@ import type {
   IGameplayUIState,
   IGameSession,
 } from '@/types/gameplay';
-import type { IHexAttackOrder } from '@/utils/gameplay/hexAttack';
 import type { PhysicalAttackType } from '@/utils/gameplay/physicalAttacks/types';
 
 import {
@@ -229,13 +228,14 @@ export function commitAntiMekOrderLogic(
 }
 
 /**
- * Fire the selected unit's chosen weapons at a hex. It is released unless it
+ * Give an order to fire that is no volley. The unit is released unless it
  * keeps firing: then it stays selected and starts a new draft.
  */
-export function commitHexAttackLogic(
+export function commitFireLogic(
   get: GetFn,
   set: SetFn,
-  order: IHexAttackOrder,
+  fire: (battle: NonNullable<ReturnType<GetFn>['interactiveSession']>) => void,
+  keepsFiring = false,
 ): void {
   const { interactiveSession, session } = get();
   if (!interactiveSession) return;
@@ -250,8 +250,8 @@ export function commitHexAttackLogic(
   ) {
     return;
   }
-  interactiveSession.applyHexAttack(order);
-  if (!order.keepsFiring) {
+  fire(interactiveSession);
+  if (!keepsFiring) {
     finishCommit(interactiveSession, set);
     return;
   }

@@ -163,22 +163,6 @@ export function getRetainedEquipmentWeightBreakdown(
   };
 }
 
-export function getRetainedEquipmentWeight(
-  input: RetainedEquipmentWeightInput,
-  jumpMP: number,
-  jumpJetType: JumpJetType,
-): {
-  readonly retainedEquipmentWeight: number;
-  readonly jets: { readonly count: number; readonly type: JumpJetType };
-} {
-  const { retainedEquipmentWeight, jets } = getRetainedEquipmentWeightBreakdown(
-    input,
-    jumpMP,
-    jumpJetType,
-  );
-  return { retainedEquipmentWeight, jets };
-}
-
 /** The location of each placed jump jet: mounted jets, then source-only cells
  * (an improved jet fills two cells). */
 export function installedJumpJetLocations(

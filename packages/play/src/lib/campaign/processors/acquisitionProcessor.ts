@@ -96,6 +96,8 @@ function processDeliveries(
       events.push(
         createAcquisitionEvent('delivery', request, request.deliveryDate),
       );
+      // A refit's part is fitted by the refit; it is never a spare.
+      if (request.refitOrderId) continue;
       deliveredItems.push({
         inventoryId: acquisitionInventoryId(request.id),
         partId: request.partId,

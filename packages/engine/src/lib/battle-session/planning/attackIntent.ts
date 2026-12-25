@@ -220,16 +220,16 @@ export function selectPrimaryTargetId(
   return state.assignments[0]?.targetId ?? null;
 }
 
+/** Every assigned target once, the primary first. */
+export function selectTargetIds(state: IAttackIntentState): readonly string[] {
+  return [...new Set(state.assignments.map(({ targetId }) => targetId))];
+}
+
 /** Target ids carrying at least one assignment, beyond the primary. */
 export function selectSecondaryTargetIds(
   state: IAttackIntentState,
 ): readonly string[] {
-  const primary = selectPrimaryTargetId(state);
-  const seen = new Set<string>();
-  for (const assignment of state.assignments) {
-    if (assignment.targetId !== primary) seen.add(assignment.targetId);
-  }
-  return Array.from(seen);
+  return selectTargetIds(state).slice(1);
 }
 
 /** The called shots of a target's group, when it has any. */

@@ -62,6 +62,16 @@
     {
       "id": "er-medium-laser",
       "location": "HEAD"
+    },
+    {
+      "id": "hatchet",
+      "location": "LEFT_ARM",
+      "slots": [4, 5]
+    },
+    {
+      "id": "smallshield",
+      "location": "RIGHT_ARM",
+      "slots": [4, 5, 6]
     }
   ],
   "criticalSlots": {

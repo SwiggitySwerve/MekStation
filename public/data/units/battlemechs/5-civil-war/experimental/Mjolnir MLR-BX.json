@@ -58,6 +58,11 @@
     {
       "id": "srm-4",
       "location": "RIGHT_ARM"
+    },
+    {
+      "id": "mace",
+      "location": "LEFT_ARM",
+      "slots": [4, 5, 6]
     }
   ],
   "criticalSlots": {

@@ -19,6 +19,7 @@ import {
   resolveDamage,
   resolveInternalDamage,
 } from '@/utils/gameplay/damage';
+import { mountJamRoll } from '@/utils/gameplay/directionalTorsoMounts';
 import { buildDefaultComponentDamageState } from '@/utils/gameplay/gameSessionAttackResolutionHelpers';
 import {
   applyPhysicalEquipmentCriticalEvents,
@@ -31,6 +32,7 @@ import {
   applyDamageResultToState,
   buildDamageState,
 } from '../SimulationRunnerState';
+import { rollMountJam } from './mountJam';
 import { emitNeuralFeedbackPilotEvent } from './neuralFeedbackEvents';
 import { emitPhysicalCriticalEvents } from './physicalAttackCriticalEvents';
 import { appendUnitDestroyedEvent, createGameEvent } from './utils';
@@ -166,6 +168,7 @@ function emitPhysicalDamageAppliedEvents(options: {
   sourceUnitId?: string;
   damageResult: PhysicalDamageResult;
   edge?: IHitLocationEdgeSpend;
+  jam?: ReturnType<typeof mountJamRoll>;
 }): void {
   for (const [
     index,
@@ -189,7 +192,7 @@ function emitPhysicalDamageAppliedEvents(options: {
           ...(options.sourceUnitId !== undefined
             ? { sourceUnitId: options.sourceUnitId }
             : {}),
-          ...(index === 0 ? options.edge : {}),
+          ...(index === 0 ? { ...options.edge, ...options.jam } : {}),
         },
         options.sourceUnitId ?? options.unitId,
       ),
@@ -325,7 +328,19 @@ export function applyPhysicalDamage(
     damageCriticalEvents: damageResult.criticalEvents,
   });
 
-  emitPhysicalDamageAppliedEvents({ ...options, nextState, damageResult });
+  const mount = rollMountJam(
+    nextState,
+    options.unitId,
+    damageResult.result.locationDamages[0],
+    options.d6Roller,
+  );
+  nextState = mount.state;
+  emitPhysicalDamageAppliedEvents({
+    ...options,
+    nextState,
+    damageResult,
+    jam: mount.jam,
+  });
   emitPhysicalCriticalEventsForDamage({
     events: options.events,
     gameId: options.gameId,

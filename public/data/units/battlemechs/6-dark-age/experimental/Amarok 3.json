@@ -86,6 +86,36 @@
     {
       "id": "small-pulse-laser",
       "location": "CENTER_TORSO"
+    },
+    {
+      "id": "spikes",
+      "location": "LEFT_ARM",
+      "slots": [7]
+    },
+    {
+      "id": "spikes",
+      "location": "RIGHT_ARM",
+      "slots": [7]
+    },
+    {
+      "id": "spikes",
+      "location": "LEFT_TORSO",
+      "slots": [10]
+    },
+    {
+      "id": "spikes",
+      "location": "RIGHT_TORSO",
+      "slots": [10]
+    },
+    {
+      "id": "spikes",
+      "location": "CENTER_TORSO",
+      "slots": [11]
+    },
+    {
+      "id": "spikes",
+      "location": "HEAD",
+      "slots": [3]
     }
   ],
   "criticalSlots": {

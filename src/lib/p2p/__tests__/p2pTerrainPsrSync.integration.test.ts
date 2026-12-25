@@ -148,6 +148,7 @@ describe('P2P sync of interactive terrain PSRs', () => {
       concede: () => undefined,
       stand: () => undefined,
       goProne: () => undefined,
+      changeAltitude: () => undefined,
       activateMovementEnhancement: () => undefined,
       advancePhase: () => undefined,
       broadcastRejection: () => undefined,

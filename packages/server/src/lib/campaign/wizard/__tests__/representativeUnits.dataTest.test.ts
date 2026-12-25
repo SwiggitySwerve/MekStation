@@ -45,6 +45,7 @@ describe('wizard representative units', () => {
       expect(fullUnit).not.toBeNull();
       expect(catalogEntry).toBeDefined();
       expect(catalogEntry?.name).toBe(representativeUnit.unitName);
+      expect(fullUnit?.year).toBe(representativeUnit.year);
       expect(catalogEntry?.weightClass).toBe(representativeUnit.weightClass);
       expect(catalogEntry?.tonnage).toBeGreaterThan(0);
       expect(fullUnit?.tonnage).toBe(catalogEntry?.tonnage);

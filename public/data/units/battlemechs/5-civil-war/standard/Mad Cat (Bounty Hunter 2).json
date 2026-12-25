@@ -214,5 +214,8 @@
   },
   "mulId": 5803,
   "role": "Brawler",
-  "source": "BD:BH"
+  "source": "BD:BH",
+  "isOmni": true,
+  "baseChassisHeatSinks": 15,
+  "clanName": "Timber Wolf"
 }

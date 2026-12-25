@@ -8,6 +8,7 @@
 import type { IMatchDraft } from '@/lib/multiplayer/client/matchDraft';
 import type { TeamLayout } from '@/types/multiplayer/Lobby';
 
+import { BattleConditionsControls } from '@/components/gameplay/BattleConditionsControls';
 import { Button, Checkbox, Input, Notice, Select } from '@/components/ui';
 import { Disclosure } from '@/components/ui/Disclosure';
 import {
@@ -20,9 +21,16 @@ import {
   type IBattleSetupRule,
 } from '@/constants/scenario/battleSetupRules';
 import { MAX_SPECTATORS_PER_MATCH } from '@/lib/multiplayer/server/lobby/spectatorSeats';
-import { defaultSeats, HOSTED_LAYOUTS } from '@/types/multiplayer/Lobby';
+import { CUSTOM_OBJECTIVE_MAX_LENGTH } from '@/types/encounter';
 import {
+  defaultSeats,
+  hasTwoSides,
+  HOSTED_LAYOUTS,
+} from '@/types/multiplayer/Lobby';
+import {
+  canHideInformation,
   HIDDEN_INFORMATION_HELP,
+  HIDDEN_INFORMATION_NEEDS_TWO_SIDES,
   HIDDEN_INFORMATION_OPTIONS,
 } from '@/utils/gameplay/hiddenInformation';
 import {
@@ -30,6 +38,13 @@ import {
   MINEFIELD_OPTIONS,
 } from '@/utils/gameplay/minefields/minefieldSetting';
 
+import {
+  CUSTOM_OBJECTIVE,
+  OBJECTIVE_NEEDS_TWO_SIDES,
+  OBJECTIVE_OPTIONS,
+  objectiveSummary,
+  playedObjective,
+} from './matchObjective';
 import { teamSize } from './teamSize';
 
 export interface ICreateMatchFormProps {
@@ -49,7 +64,7 @@ const LAYOUT_OPTIONS = HOSTED_LAYOUTS.map((layout) => {
   const seats = defaultSeats(layout);
   return {
     value: layout,
-    label: `${teamSize(seats)} (${seats.length} Seats)`,
+    label: `${layout.startsWith('ffa') ? 'Free-for-All' : teamSize(seats)} (${seats.length} Seats)`,
   };
 });
 
@@ -70,6 +85,8 @@ export function CreateMatchForm({
   secondary,
 }: ICreateMatchFormProps): React.ReactElement {
   const { layout, mapRadius, turnLimit, optionalRules } = draft;
+  const canHide = canHideInformation(layout);
+  const objective = playedObjective(draft);
   const ruleBox = (rule: IBattleSetupRule) => (
     <Checkbox
       key={rule.id}
@@ -132,6 +149,34 @@ export function CreateMatchForm({
         />
       </div>
       <Select
+        id="cm-objective"
+        label="Objective"
+        description={
+          <span className="text-sm">
+            {hasTwoSides(layout)
+              ? objectiveSummary(objective)
+              : OBJECTIVE_NEEDS_TWO_SIDES}
+          </span>
+        }
+        variant="compact"
+        disabled={!hasTwoSides(layout)}
+        value={objective}
+        onChange={(e) => onChange({ objective: e.target.value })}
+        options={OBJECTIVE_OPTIONS}
+      />
+      {objective === CUSTOM_OBJECTIVE && (
+        <Input
+          id="cm-customObjective"
+          label="Objective Description"
+          variant="compact"
+          type="text"
+          required
+          maxLength={CUSTOM_OBJECTIVE_MAX_LENGTH}
+          value={draft.customObjective ?? ''}
+          onChange={(e) => onChange({ customObjective: e.target.value })}
+        />
+      )}
+      <Select
         id="cm-minefields"
         label="Minefields"
         description={<span className="text-sm">{MINEFIELD_HELP}</span>}
@@ -140,12 +185,25 @@ export function CreateMatchForm({
         onChange={(e) => onChange({ minefields: e.target.value })}
         options={[...MINEFIELD_OPTIONS]}
       />
+      <Disclosure title="Battle Conditions">
+        <BattleConditionsControls
+          conditions={draft.conditions}
+          onChange={(conditions) => onChange({ conditions })}
+        />
+      </Disclosure>
       <Select
         id="cm-hiddenInformation"
         label="Hidden Information"
-        description={<span className="text-sm">{HIDDEN_INFORMATION_HELP}</span>}
+        description={
+          <span className="text-sm">
+            {canHide
+              ? HIDDEN_INFORMATION_HELP
+              : HIDDEN_INFORMATION_NEEDS_TWO_SIDES}
+          </span>
+        }
         variant="compact"
-        value={draft.hiddenInformation ?? ''}
+        disabled={!canHide}
+        value={canHide ? (draft.hiddenInformation ?? '') : ''}
         onChange={(e) => onChange({ hiddenInformation: e.target.value })}
         options={[...HIDDEN_INFORMATION_OPTIONS]}
       />

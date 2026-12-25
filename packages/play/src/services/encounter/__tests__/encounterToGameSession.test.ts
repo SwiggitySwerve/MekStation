@@ -16,6 +16,7 @@ import {
 import { ForcePosition, ForceStatus, ForceType } from '@/types/force';
 import { GameSide } from '@/types/gameplay';
 import { PilotStatus, PilotType } from '@/types/pilot';
+import { recordedMission } from '@/utils/gameplay/objectives/missionCondition';
 
 import {
   buildGameConfigFromEncounter,
@@ -127,6 +128,10 @@ describe('buildGameConfigFromEncounter', () => {
         { type: VictoryConditionType.TurnLimit, turnLimit: 15 },
         { type: VictoryConditionType.Cripple, threshold: 75 },
         { type: VictoryConditionType.Custom, description: 'escape zone' },
+        {
+          type: VictoryConditionType.Mission,
+          mission: { kind: 'control_points', attacker: 'player' },
+        },
       ],
     });
     const config = buildGameConfigFromEncounter(encounter);
@@ -135,7 +140,12 @@ describe('buildGameConfigFromEncounter', () => {
       'turn_limit:15',
       'cripple_force:75',
       'custom:escape zone',
+      'mission:control_points:player',
     ]);
+    expect(recordedMission(config.victoryConditions)).toEqual({
+      kind: 'control_points',
+      attacker: 'player',
+    });
   });
 
   it('copies optionalRules', () => {

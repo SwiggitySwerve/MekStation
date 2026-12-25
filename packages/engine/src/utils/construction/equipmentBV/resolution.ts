@@ -159,10 +159,6 @@ export const getEquipmentEntry = memoizeEquipmentLookup(
   },
 );
 
-export function isResolvable(equipmentId: string): boolean {
-  return getEquipmentEntry(equipmentId) !== undefined;
-}
-
 export function getAmmunitionEntry(
   ammoId: string,
 ): EquipmentCatalogEntry | undefined {
@@ -193,10 +189,6 @@ export function resolveAmmoBV(ammoId: string): AmmoBVResult {
     weaponType: entry.id.replace(/-ammo$/, '').replace(/^ammo-/, ''),
     resolved: true,
   };
-}
-
-export function getCatalogSize(): number {
-  return loadEquipmentCatalog().size;
 }
 
 const normalizeAmmunitionWeightName = (name: string) =>

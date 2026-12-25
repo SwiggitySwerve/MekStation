@@ -7,6 +7,9 @@ import {
   type IPhaseChangedPayload,
   LockState,
 } from '@/types/gameplay';
+import { afterStrike } from '@/utils/gameplay/aerospace/flightAttack';
+import { aircraftNewRound } from '@/utils/gameplay/aerospace/flightState';
+import { withoutLostQuarry } from '@/utils/gameplay/bloodStalker';
 import { sweepINarcPods } from '@/utils/gameplay/iNarcPodSweep';
 import {
   clearPendingMovementCosts,
@@ -14,9 +17,10 @@ import {
 } from '@/utils/gameplay/movement/perTurnMovementState';
 import { resetPerTurnUnitFields } from '@/utils/gameplay/perTurnUnitFields';
 import { afterMovementRadicalHeatSinks } from '@/utils/gameplay/radicalHeatSinks';
+import { withoutSearchlightGlare } from '@/utils/gameplay/searchlights';
 import { advanceVehicleCrewStun } from '@/utils/gameplay/vehicleCrewStun';
 
-import { advanceDemolition } from '../demolitionState';
+import { advanceDemolition, chargesAfterFire } from '../demolitionState';
 
 export function applyPhaseChanged(
   state: IGameState,
@@ -32,9 +36,13 @@ export function applyPhaseChanged(
   const entersMovement = payload.toPhase === GamePhase.Movement;
   const units = { ...phaseState.units };
   for (const [unitId, held] of Object.entries(units)) {
+    const kept = withoutSearchlightGlare(
+      withoutLostQuarry(held, phaseState.units),
+    );
+    const { isDodging, ...rest } =
+      state.phase === GamePhase.WeaponAttack ? afterStrike(kept) : kept;
     // A dodge lasts for the turn's physical attacks (TWGameManager.java:1578),
     // which shooting may split in two.
-    const { isDodging, ...rest } = held;
     const unit =
       isDodging &&
       (payload.toPhase === GamePhase.WeaponAttack ||
@@ -63,6 +71,7 @@ export function applyPhaseChanged(
 
   return {
     ...phaseState,
+    ...chargesAfterFire(phaseState, units),
     phase: payload.toPhase,
     activationIndex: 0,
     units,
@@ -92,10 +101,11 @@ export function applyStampedPhase(
     return { ...state, phase };
   const units = { ...state.units };
   for (const [unitId, held] of Object.entries(units)) {
+    const dark = withoutSearchlightGlare(held);
     const unit =
       phase === GamePhase.WeaponAttack
-        ? afterMovementRadicalHeatSinks(held)
-        : held;
+        ? afterMovementRadicalHeatSinks(dark)
+        : afterStrike(dark);
     units[unitId] = unit.damageThisPhase
       ? { ...unit, damageThisPhase: 0 }
       : unit;
@@ -118,10 +128,14 @@ export function applyTurnStarted(
     // if a caller advanced past End without resolving, a stale queue
     // would carry into a fresh turn). TW p.52: PSRs do not persist
     // across turn boundaries.
-    // advanceVehicleCrewStun (C14) is its own once-per-round step, not part of
-    // the shared per-turn unit fields.
+    // advanceVehicleCrewStun (C14) and aircraftNewRound are once-per-round
+    // steps of their own, not part of the shared per-turn unit fields.
     units[unitId] = advanceVehicleCrewStun(
-      advanceDemolition(resetPerTurnUnitFields(held, { presence: 'explicit' })),
+      advanceDemolition(
+        resetPerTurnUnitFields(aircraftNewRound(held, event.turn), {
+          presence: 'explicit',
+        }),
+      ),
     );
     // A new round counts toward a tired crew's fatigue (Entity.java:8224).
     if (held.crewFatigue)
@@ -137,6 +151,7 @@ export function applyTurnStarted(
     ...(state.sequencedTurns
       ? { firstMover: undefined, initiativeWinner: undefined }
       : {}),
+    ...(state.sideOrder ? { sideOrder: undefined } : {}),
     phase: GamePhase.Initiative,
     activationIndex: 0,
     units,
@@ -159,12 +174,13 @@ export function applyInitiativeRolled(
 
 export function applyInitiativeOrderSet(
   state: IGameState,
-  payload: Pick<IInitiativeOrderSetPayload, 'winner' | 'firstMover'>,
+  payload: Pick<IInitiativeOrderSetPayload, 'winner' | 'firstMover' | 'order'>,
 ): IGameState {
   return {
     ...state,
     initiativeWinner: payload.winner,
     firstMover: payload.firstMover,
+    ...(payload.order ? { sideOrder: payload.order } : {}),
     activationIndex: 0,
   };
 }

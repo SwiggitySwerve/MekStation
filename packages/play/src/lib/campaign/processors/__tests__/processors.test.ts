@@ -404,6 +404,7 @@ describe('registerBuiltinProcessors', () => {
         'faction-standing',
         'scenario-encounter-bridge',
         'inventory-projection',
+        'lapsed-commanders',
         'refit',
         'morale',
         'aging',
@@ -418,7 +419,7 @@ describe('registerBuiltinProcessors', () => {
     registerBuiltinProcessors(campaignDayStores);
 
     const processors = getDayPipeline().getProcessors();
-    expect(processors).toHaveLength(30);
+    expect(processors).toHaveLength(31);
   });
 
   it('should register processors in correct phase order', () => {

@@ -66,6 +66,11 @@
     {
       "id": "mml-7",
       "location": "RIGHT_TORSO"
+    },
+    {
+      "id": "heavy-duty-pile-driver",
+      "location": "LEFT_ARM",
+      "slots": [2, 3, 4, 5, 6, 7, 8, 9]
     }
   ],
   "criticalSlots": {

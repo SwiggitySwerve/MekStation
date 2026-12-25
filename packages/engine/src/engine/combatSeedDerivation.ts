@@ -35,7 +35,6 @@ import { logger } from '@/utils/logger';
 
 import type { CustomUnitDefinitionReader, IAdaptedUnit } from './types';
 
-import { adaptUnit } from './adapters/CompendiumAdapter';
 import { gameUnitsWithAdaptedCombatSeeds } from './InteractiveSession.setup';
 
 /**
@@ -52,6 +51,7 @@ export async function deriveCombatSeededGameUnits(
   units: readonly IGameUnit[],
   readCustom?: CustomUnitDefinitionReader,
 ): Promise<readonly IGameUnit[]> {
+  const { adaptUnit } = await import('./adapters/CompendiumAdapter');
   const adapted: IAdaptedUnit[] = [];
   for (const gameUnit of units) {
     const adaptedUnit = await adaptUnit(

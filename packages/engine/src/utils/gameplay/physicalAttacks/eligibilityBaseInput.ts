@@ -16,6 +16,7 @@ import {
   physicalTargetObjectTypeForUnitType,
 } from './types';
 import {
+  hasMagneticClaws,
   isAirborneVTOLOrWiGEForPhysicalAttack,
   isVehicleCrewStunned,
 } from './unitState';
@@ -273,7 +274,8 @@ export function buildEligibilityBaseInput(options: {
     torsoMountedCockpit: context.torsoMountedCockpit,
     headSensorHits: context.headSensorHits,
     centerTorsoSensorHits: context.centerTorsoSensorHits,
-    defenderHasMagneticClaws: context.defenderHasMagneticClaws,
+    defenderHasMagneticClaws:
+      context.defenderHasMagneticClaws ?? hasMagneticClaws(target),
     pushDestinationValid: context.pushDestinationValid,
     ...pilotTraitFields(attacker, context),
     elevationDifference: context.elevationDifference,

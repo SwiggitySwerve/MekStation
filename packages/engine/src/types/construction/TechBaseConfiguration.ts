@@ -197,16 +197,6 @@ export const TECH_BASE_MODE_LABELS: Record<TechBaseMode, string> = {
 };
 
 /**
- * Complete tech base configuration for a unit
- */
-export interface ITechBaseConfiguration {
-  /** Global tech base mode */
-  mode: TechBaseMode;
-  /** Per-component tech base settings (only used when mode is 'mixed') */
-  components: IComponentTechBases;
-}
-
-/**
  * Creates default component tech bases for a given tech base
  */
 export function createDefaultComponentTechBases(

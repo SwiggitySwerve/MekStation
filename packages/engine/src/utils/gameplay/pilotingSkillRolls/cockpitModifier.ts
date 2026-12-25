@@ -17,6 +17,8 @@ interface ICockpitPilotingInput {
   readonly neuralInterfaceMode?: string | null;
   readonly hasDNICockpitMod?: boolean;
   readonly isTripodMek?: boolean;
+  /** What the pilot's seat of a crew adds (`pilotSeatModifier`). */
+  readonly pilotSeatModifier?: number;
 }
 
 /**
@@ -24,13 +26,18 @@ interface ICockpitPilotingInput {
  * `Mek.addEntityBonuses` (Mek.java:4166-4188): +1 for a small cockpit, which
  * Small Pilot or an active buffered VDNI cancels; +1 for a torso-mounted one,
  * which nothing cancels, and +4 more once its head sensors, or all three of
- * its sensors, are gone. A tripod's dedicated pilot gives -1; its one cockpit
- * slot holds the whole crew, so a live tripod still has that pilot
- * (TripodMek.java:274-281).
+ * its sensors, are gone. A crew of several counts its pilot's seat instead; a tripod
+ * recorded without its crew has its dedicated pilot (TripodMek.java:274-281).
  */
 export function cockpitPilotingModifiers(
   input: ICockpitPilotingInput,
 ): readonly { readonly name: string; readonly value: number }[] {
+  if (input.pilotSeatModifier)
+    return [
+      input.pilotSeatModifier < 0
+        ? { name: 'Dedicated pilot', value: input.pilotSeatModifier }
+        : { name: 'Pilot out', value: input.pilotSeatModifier },
+    ];
   if (input.isTripodMek) return [{ name: 'Dedicated pilot', value: -1 }];
   switch (input.cockpitType) {
     case CockpitType.SMALL:

@@ -8,12 +8,14 @@ import type {
   IPilotHitPayload,
   IUnitGameState,
 } from '@/types/gameplay';
+import type { MechCrewRole } from '@/types/pilot/MechCrewType';
 
 import { GameEventType } from '@/types/gameplay';
 import { itemAt } from '@/utils/indexed';
 
 import type { D6Roller } from './diceTypes';
 
+import { crewRoster } from './crewSeats';
 import { resolvePilotWakeUpCheck } from './damage/pilot';
 import { createPilotWakeUpRolledEvent } from './gameEvents';
 import { appendEvent } from './gameSessionEvents';
@@ -29,6 +31,7 @@ function knockedOutThisTurn(
   events: readonly IGameEvent[],
   unitId: string,
   turn: number,
+  role?: MechCrewRole,
 ): boolean {
   for (let i = events.length - 1; i >= 0; i--) {
     const event = itemAt(events, i);
@@ -37,8 +40,10 @@ function knockedOutThisTurn(
     const hit = event.payload as IPilotHitPayload;
     if (
       hit.unitId === unitId &&
-      hit.consciousnessCheckRequired &&
-      hit.consciousnessCheckPassed === false
+      (role === undefined
+        ? hit.consciousnessCheckRequired &&
+          hit.consciousnessCheckPassed === false
+        : hit.knockedOutRoles?.includes(role))
     ) {
       return true;
     }
@@ -46,36 +51,56 @@ function knockedOutThisTurn(
   return false;
 }
 
-/** The pilot's roll this turn; undefined when there is none to make. */
-export function rollPilotWakeUp(
+/** The pilot's roll this turn, or one for each crew member who is out. */
+export function rollPilotWakeUps(
   unit: IUnitGameState,
   events: readonly IGameEvent[],
   turn: number,
   d6Roller: D6Roller,
 ) {
   if (
-    unit.pilotConscious ||
     unit.destroyed ||
     unit.hasRetreated ||
     unit.hasEjected ||
-    CREWS_WITHOUT_ROLL.includes(unit.combatState?.kind) ||
-    knockedOutThisTurn(events, unit.id, turn)
+    CREWS_WITHOUT_ROLL.includes(unit.combatState?.kind)
   ) {
-    return undefined;
+    return [];
   }
+  const out = unit.crewType
+    ? crewRoster(unit).flatMap(({ role, status }) =>
+        status === 'unconscious' ? [role] : [],
+      )
+    : unit.pilotConscious
+      ? []
+      : [undefined];
+  return out.flatMap((role) =>
+    knockedOutThisTurn(events, unit.id, turn, role)
+      ? []
+      : rollOne(unit, role, d6Roller),
+  );
+}
+
+function rollOne(
+  unit: IUnitGameState,
+  role: MechCrewRole | undefined,
+  d6Roller: D6Roller,
+) {
   const check = resolvePilotWakeUpCheck(
     unit.pilotWounds,
-    unit.pilotConscious,
+    false,
     unit.abilities ?? [],
     d6Roller,
   );
-  if (!check.wakeUpRoll || check.wakeUpTarget === undefined) return undefined;
-  return {
-    unitId: unit.id,
-    targetNumber: check.wakeUpTarget,
-    roll: check.wakeUpRoll.total,
-    awake: check.conscious === true,
-  };
+  if (!check.wakeUpRoll || check.wakeUpTarget === undefined) return [];
+  return [
+    {
+      unitId: unit.id,
+      targetNumber: check.wakeUpTarget,
+      roll: check.wakeUpRoll.total,
+      awake: check.conscious === true,
+      ...(role && { crewRole: role }),
+    },
+  ];
 }
 
 export function rollSessionPilotWakeUps(
@@ -83,18 +108,22 @@ export function rollSessionPilotWakeUps(
   d6Roller: D6Roller,
 ): IGameSession {
   const { turn, phase, units } = session.currentState;
-  return Object.values(units).reduce((next, unit) => {
-    const roll = rollPilotWakeUp(unit, next.events, turn, d6Roller);
-    if (!roll) return next;
-    return appendEvent(
-      next,
-      createPilotWakeUpRolledEvent({
-        gameId: next.id,
-        sequence: next.events.length,
-        turn,
-        phase,
-        ...roll,
-      }),
-    );
-  }, session);
+  return Object.values(units).reduce(
+    (log, unit) =>
+      rollPilotWakeUps(unit, log.events, turn, d6Roller).reduce(
+        (next, roll) =>
+          appendEvent(
+            next,
+            createPilotWakeUpRolledEvent({
+              gameId: next.id,
+              sequence: next.events.length,
+              turn,
+              phase,
+              ...roll,
+            }),
+          ),
+        log,
+      ),
+    session,
+  );
 }

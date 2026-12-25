@@ -2,7 +2,7 @@
  * Scenario Generator Service Tests
  */
 
-import { Faction } from '@/constants/scenario/rats';
+import { loadFactionForces } from '@/constants/scenario/rats/factionForces';
 import {
   BiomeType,
   OpForSkillLevel,
@@ -14,6 +14,8 @@ import {
   ScenarioGeneratorService,
   scenarioGenerator,
 } from '../ScenarioGeneratorService';
+
+beforeAll(loadFactionForces);
 
 describe('ScenarioGeneratorService', () => {
   let service: ScenarioGeneratorService;
@@ -27,7 +29,7 @@ describe('ScenarioGeneratorService', () => {
       return service.generate({
         playerBV: 2000,
         playerUnitCount: 4,
-        faction: Faction.PIRATES,
+        faction: 'PIR',
         era: Era.LATE_SUCCESSION_WARS,
         scenarioType: ScenarioObjectiveType.Destroy,
         difficulty,
@@ -75,7 +77,7 @@ describe('ScenarioGeneratorService', () => {
       const result = service.generate({
         playerBV: 5000,
         playerUnitCount: 4,
-        faction: Faction.DRACONIS_COMBINE,
+        faction: 'DC',
         era: Era.LATE_SUCCESSION_WARS,
         difficulty: 1.0,
         maxModifiers: 2,
@@ -96,7 +98,7 @@ describe('ScenarioGeneratorService', () => {
         playerBV: 5000,
         playerUnitCount: 4,
         scenarioType: ScenarioObjectiveType.Defend,
-        faction: Faction.PIRATES,
+        faction: 'PIR',
         era: Era.CLAN_INVASION,
         difficulty: 1.0,
         maxModifiers: 0,
@@ -111,7 +113,7 @@ describe('ScenarioGeneratorService', () => {
         playerBV: 5000,
         playerUnitCount: 4,
         biome: BiomeType.Urban,
-        faction: Faction.PIRATES,
+        faction: 'PIR',
         era: Era.CLAN_INVASION,
         difficulty: 1.0,
         maxModifiers: 0,
@@ -125,7 +127,7 @@ describe('ScenarioGeneratorService', () => {
       const result = service.generate({
         playerBV: 6000,
         playerUnitCount: 4,
-        faction: Faction.LYRAN_COMMONWEALTH,
+        faction: 'LA',
         era: Era.LATE_SUCCESSION_WARS,
         difficulty: 1.0,
         maxModifiers: 0,
@@ -142,7 +144,7 @@ describe('ScenarioGeneratorService', () => {
       const result = service.generate({
         playerBV: 5000,
         playerUnitCount: 4,
-        faction: Faction.PIRATES,
+        faction: 'PIR',
         era: Era.CLAN_INVASION,
         difficulty: 1.0,
         maxModifiers: 3,
@@ -159,7 +161,7 @@ describe('ScenarioGeneratorService', () => {
         const result = service.generate({
           playerBV: 5000,
           playerUnitCount: 4,
-          faction: Faction.PIRATES,
+          faction: 'PIR',
           era: Era.CLAN_INVASION,
           difficulty: 1.0,
           maxModifiers: 3,
@@ -176,7 +178,7 @@ describe('ScenarioGeneratorService', () => {
       const config = {
         playerBV: 5000,
         playerUnitCount: 4,
-        faction: Faction.PIRATES,
+        faction: 'PIR',
         era: Era.CLAN_INVASION,
         difficulty: 1.0,
         maxModifiers: 2,
@@ -201,7 +203,7 @@ describe('ScenarioGeneratorService', () => {
         playerBV: 5000,
         playerUnitCount: 4,
         scenarioType: ScenarioObjectiveType.Defend,
-        faction: Faction.PIRATES,
+        faction: 'PIR',
         era: Era.CLAN_INVASION,
         difficulty: 1.0,
         maxModifiers: 0,
@@ -216,7 +218,7 @@ describe('ScenarioGeneratorService', () => {
       const easyResult = service.generate({
         playerBV: 5000,
         playerUnitCount: 4,
-        faction: Faction.PIRATES,
+        faction: 'PIR',
         era: Era.CLAN_INVASION,
         difficulty: 0.5,
         maxModifiers: 0,
@@ -226,7 +228,7 @@ describe('ScenarioGeneratorService', () => {
       const hardResult = service.generate({
         playerBV: 5000,
         playerUnitCount: 4,
-        faction: Faction.PIRATES,
+        faction: 'PIR',
         era: Era.CLAN_INVASION,
         difficulty: 1.5,
         maxModifiers: 0,
@@ -249,7 +251,7 @@ describe('ScenarioGeneratorService', () => {
       const result = service.generate({
         playerBV: 5000,
         playerUnitCount: 4,
-        faction: Faction.DRACONIS_COMBINE,
+        faction: 'DC',
         era: Era.LATE_SUCCESSION_WARS,
         difficulty: 1.0,
         maxModifiers: 0,
@@ -269,7 +271,7 @@ describe('ScenarioGeneratorService', () => {
       const cfg = {
         playerBV: 5000,
         playerUnitCount: 4,
-        faction: Faction.DRACONIS_COMBINE,
+        faction: 'DC',
         era: Era.LATE_SUCCESSION_WARS,
         difficulty: 1.0,
         maxModifiers: 0,
@@ -285,7 +287,7 @@ describe('ScenarioGeneratorService', () => {
       const result = service.generate({
         playerBV: 5000,
         playerUnitCount: 4,
-        faction: Faction.DRACONIS_COMBINE,
+        faction: 'DC',
         era: Era.LATE_SUCCESSION_WARS,
         difficulty: 1.0,
         maxModifiers: 0,
@@ -302,7 +304,7 @@ describe('ScenarioGeneratorService', () => {
       const result = service.generate({
         playerBV: 5000,
         playerUnitCount: 4,
-        faction: Faction.DRACONIS_COMBINE,
+        faction: 'DC',
         era: Era.LATE_SUCCESSION_WARS,
         difficulty: 1.0,
         maxModifiers: 0,
@@ -400,7 +402,7 @@ describe('ScenarioGeneratorService', () => {
       const result = scenarioGenerator.generate({
         playerBV: 5000,
         playerUnitCount: 4,
-        faction: Faction.PIRATES,
+        faction: 'PIR',
         era: Era.CLAN_INVASION,
         difficulty: 1.0,
         maxModifiers: 0,

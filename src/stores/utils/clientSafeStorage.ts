@@ -98,15 +98,6 @@ export function safeGetItem(key: string): string | null {
 }
 
 /**
- * Safely set item in localStorage (no-op during SSR).
- * Use this for one-off writes outside of Zustand persist middleware.
- */
-export function safeSetItem(key: string, value: string): void {
-  if (typeof window === 'undefined') return;
-  localStorage.setItem(key, value);
-}
-
-/**
  * Safely remove item from localStorage (no-op during SSR).
  * Use this for one-off deletions outside of Zustand persist middleware.
  */

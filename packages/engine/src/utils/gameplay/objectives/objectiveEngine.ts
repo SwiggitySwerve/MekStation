@@ -15,10 +15,12 @@ import type {
 
 import { GameSide } from '@/types/gameplay';
 import { ScenarioObjectiveType } from '@/types/scenario/ScenarioInterfaces';
+import { lastSideStanding } from '@/utils/gameplay/battleSides';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { hasReachedTurnLimit } from '@/utils/gameplay/turnLimitOutcome';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 
+import { advanceMajorityControl, evaluateBattleMission } from './battleMission';
 import { evaluateCrippleVictory } from './crippleVictory';
 import { evaluateRetreatVictory } from './retreatVictory';
 
@@ -124,6 +126,21 @@ export function advanceObjectiveControl(
   state: IGameState,
 ): IObjectiveControlChange {
   const previousControlSide = marker.controlSide;
+  if (marker.controlRule === 'majority') {
+    const next = advanceMajorityControl(marker, state);
+    const changed = next.controlSide !== previousControlSide;
+    const lost = changed && previousControlSide !== 'neutral';
+    return {
+      marker: next,
+      captured: changed && next.controlSide !== 'neutral',
+      lost,
+      // Losing a point records a count of 0, but not that nobody holds it now.
+      progressChanged:
+        next.holdProgress !== (lost ? 0 : marker.holdProgress) ||
+        (changed && next.controlSide === 'neutral'),
+      previousControlSide,
+    };
+  }
   const { player, opponent } = occupantsByHex(state, marker.hexKey);
   const contested = player > 0 && opponent > 0;
 
@@ -183,29 +200,17 @@ export const ATTACKER_SIDE: ObjectiveSide = 'player';
 const DEFENDER_SIDE: ObjectiveSide = 'opponent';
 
 /**
- * Counts participating (alive, non-withdrawn) units on a side.
- */
-function countParticipating(state: IGameState, side: GameSide): number {
-  return Object.values(state.units).filter(
-    (u) => u.side === side && unitOccupiesHexes(u),
-  ).length;
-}
-
-/**
  * Resolves a markerless (Destroy) scenario: a side wins when every
- * enemy unit is destroyed or withdrawn. Mutual elimination is a draw
+ * enemy unit is destroyed or withdrawn and none is still to come. Mutual elimination is a draw
  * and returns `null` (the destruction fallback handles draw labelling).
  */
 function evaluateDestroy(state: IGameState): IObjectiveOutcome | null {
-  const playerAlive = countParticipating(state, GameSide.Player) > 0;
-  const opponentAlive = countParticipating(state, GameSide.Opponent) > 0;
-
-  if (playerAlive && opponentAlive) return null;
-  if (!playerAlive && !opponentAlive) return null;
+  const winningSide = lastSideStanding(state);
+  if (winningSide === null || winningSide === 'draw') return null;
 
   return {
     decided: true,
-    winningSide: playerAlive ? GameSide.Player : GameSide.Opponent,
+    winningSide,
     reason: 'objective',
     objectiveType: ScenarioObjectiveType.Destroy,
   };
@@ -336,6 +341,7 @@ export function evaluateObjectiveOutcome(
   state: IGameState,
   turnLimit = 0,
 ): IObjectiveOutcome | null {
+  if (state.mission) return evaluateBattleMission(state, turnLimit);
   const markers = Object.values(state.objectives ?? {});
 
   const [firstMarker] = markers;

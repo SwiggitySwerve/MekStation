@@ -318,7 +318,7 @@ describe('runner queueMovementDamagePSRs capability & convertingNow handoff', ()
           conversionMode: 1,
           componentDamage: damage,
         });
-        expect('isQuad' in arion).toBe(false);
+        expect('isQuad' in arion).toBe(true);
 
         const result = runCommit({
           unitId: 'arion-settled',
@@ -339,7 +339,7 @@ describe('runner queueMovementDamagePSRs capability & convertingNow handoff', ()
         const intact = makeCatalogRunnerUnit('arion-mek', arionCatalog, {
           componentDamage: makeDamage({ hipLocation: frontLeg }),
         });
-        expect('isQuad' in intact).toBe(false);
+        expect('isQuad' in intact).toBe(true);
 
         const intactResult = runCommit({
           unitId: 'arion-mek',

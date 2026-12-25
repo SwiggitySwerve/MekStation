@@ -16,6 +16,7 @@ import { InteractiveSession } from '@/engine/GameEngine';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { GameEventType, TerrainType } from '@/types/gameplay';
+import { previewHexAttack } from '@/utils/gameplay/hexAttack';
 import { START_FIRES } from '@/utils/gameplay/hexFireId';
 import { hexNeighbor } from '@/utils/gameplay/hexMath';
 import { createGridFromHexTerrain } from '@/utils/gameplay/sessionTerrain';
@@ -24,6 +25,8 @@ import { useHexAttackPick } from '../HexAttackDialog';
 
 function battle(
   minRange = 0,
+  name?: string,
+  binId = 'bin',
   rules: readonly string[] = [],
   tiles: readonly IHexTerrain[] = [],
   weaponCount = 1,
@@ -39,7 +42,23 @@ function battle(
   const [shooter, defender] = units(weaponCount);
   const attacker = {
     ...shooter,
-    weapons: shooter.weapons.map((weapon) => ({ ...weapon, minRange })),
+    weapons: shooter.weapons.map((weapon) => ({
+      ...weapon,
+      minRange,
+      ...(name && { name }),
+    })),
+    ...(name && {
+      ammoConstruction: [
+        {
+          binId,
+          weaponType: name,
+          location: 'left_torso',
+          maxRounds: 5,
+          damagePerRound: 5,
+          isExplosive: true,
+        },
+      ],
+    }),
   };
   const live = new InteractiveSession(
     7,
@@ -113,6 +132,8 @@ it('strikes a building next door, once the arm holds its fire', () => {
   const hex = hexNeighbor(placements[0].position, placements[0].facing);
   const { live, grid } = battle(
     0,
+    undefined,
+    undefined,
     [],
     [
       {
@@ -155,8 +176,61 @@ it('states the chance to hit in percent', () => {
   expect(screen.getByText(/To hit 4\+ \(92%\)/)).toBeInTheDocument();
 });
 
+it('fires homing rounds when the player picks them', () => {
+  const { live, grid } = battle(0, 'Arrow IV', 'arrowivhomingammo');
+  const weapons = useGameplayStore.getState().hexAttackWeapons('attacker');
+  const hex = [...grid.hexes.values()]
+    .map(({ coord }) => coord)
+    .find((coord) =>
+      previewHexAttack({
+        session: live.getSession(),
+        grid,
+        attackerId: 'attacker',
+        hex: coord,
+        targetKind: 'artillery',
+        homing: true,
+        unitWeapons: weapons,
+      }).weapons.some(({ shot }) => shot),
+    )!;
+  render(<Screen live={live} grid={grid} hex={hex} />);
+  fireEvent.click(screen.getByText('click hex'));
+
+  // The only bin holds homing rounds.
+  expect(screen.getByText('Out of ammunition')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Homing' }));
+  expect(screen.getByText(/To hit 4\+/)).toBeInTheDocument();
+  expect(screen.getByText(/marked by TAG this turn/)).toBeInTheDocument();
+  expect(screen.queryByTestId('artillery-blast')).toBeNull();
+  fireEvent.click(screen.getByTestId('hex-attack-fire'));
+  expect(declared(live)[0]?.payload).toMatchObject({
+    weaponAttacks: [{ homing: true, toHitNumber: 4 }],
+  });
+});
+
+it('offers artillery any hex and names everyone in the blast', () => {
+  const { live, grid } = battle(0, 'Thumper Cannon');
+  const { attacker, target } = live.getSession().currentState.units;
+  render(<Screen live={live} grid={grid} hex={target.position} />);
+  fireEvent.click(screen.getByText('click hex'));
+
+  expect(screen.getByText('Shoot at Hex')).toBeInTheDocument();
+  expect(screen.getByTestId('artillery-blast')).toHaveTextContent(/Damage 5/);
+  expect(screen.getByTestId('artillery-blast')).not.toHaveTextContent(
+    /Your Side/,
+  );
+  fireEvent.click(screen.getByTestId('hex-attack-fire'));
+  expect(declared(live)[0]?.payload).toMatchObject({
+    targetKind: 'artillery',
+    hex: target.position,
+  });
+  // The rest of the unit's guns may still fire.
+  expect(live.getSession().currentState.units.attacker.lockState).toBe(
+    attacker.lockState,
+  );
+});
+
 it('offers to set the hex on fire with Starting Fires', () => {
-  const { live, grid } = battle(0, [START_FIRES]);
+  const { live, grid } = battle(0, undefined, 'bin', [START_FIRES]);
   render(<Screen live={live} grid={grid} hex={adjacent} />);
   fireEvent.click(screen.getByText('click hex'));
   fireEvent.click(screen.getByRole('button', { name: 'Set on Fire' }));
@@ -167,7 +241,7 @@ it('offers to set the hex on fire with Starting Fires', () => {
 });
 
 it('keeps the unit firing when a weapon is left for another target', () => {
-  const { live, grid } = battle(0, [], [], 2);
+  const { live, grid } = battle(0, undefined, undefined, [], [], 2);
   useGameplayStore.getState().selectUnit('attacker');
   render(<Screen live={live} grid={grid} hex={adjacent} />);
   fireEvent.click(screen.getByText('click hex'));

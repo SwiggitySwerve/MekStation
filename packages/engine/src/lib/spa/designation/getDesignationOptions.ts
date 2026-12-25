@@ -215,15 +215,3 @@ export function getDesignationOptions(
   }
   return getOptionsForKind(kind);
 }
-
-/**
- * Convenience predicate — true when the SPA has a deferred designation
- * (currently only `target`). The picker uses this to swap the select
- * control for an explanatory placeholder.
- */
-export function isDeferredDesignationType(
-  type: SPADesignationType | undefined,
-): boolean {
-  if (!type) return false;
-  return catalogDesignationToKind(type) === 'target';
-}

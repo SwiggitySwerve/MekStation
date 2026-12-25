@@ -1,0 +1,79 @@
+/**
+ * A Solo battle of a unit with named crew aboard: it is fought with the fit
+ * crew's skills, and the settlement credits each of them as well.
+ */
+import {
+  readSoloSource,
+  soloDatabase,
+} from '@/lib/campaign/authority/soloAuthority';
+import { saveSoloProgress } from '@/lib/campaign/authority/soloProgress';
+import { crewOf } from '@/lib/campaign/personnel/pilotSeats';
+import { getPilotRepository } from '@/services/pilots/PilotRepository';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
+import { GameSide } from '@/types/gameplay';
+
+import {
+  launchSoloEncounter,
+  previewSoloEncounter,
+  simulateSoloBattle,
+} from '../soloEncounter';
+import { applySoloBattle } from '../soloSettlement';
+import { createSoloPilot, setupSolo, withSoloDatabase } from './soloFixture';
+
+withSoloDatabase();
+
+it('fights with the crew and credits each of them once', async () => {
+  // The crew is read off the record, whatever the design: the fixture's
+  // 'Mech stands in for a vehicle.
+  const { access, selection, pilotId, unitId } = setupSolo('snapshot');
+  const mate = createSoloPilot('Mate', 6);
+  const db = soloDatabase();
+  db.transaction(() => {
+    const source = readSoloSource(db, access);
+    const { body } = source.record;
+    const roster = body.rosterProjection!;
+    const [driver] = roster.pilots;
+    saveSoloProgress(db, access, source, {
+      ...body,
+      rosterProjection: {
+        ...roster,
+        units: roster.units.map((unit) => ({ ...unit, crewIds: [mate] })),
+        pilots: [
+          driver!,
+          {
+            ...driver!,
+            pilotId: mate,
+            pilotName: 'Mate',
+            wounds: 0,
+            unitRef: undefined,
+          },
+        ],
+      },
+    });
+  }).immediate();
+
+  const opened = await launchSoloEncounter(access, {
+    ...previewSoloEncounter(access, selection).request,
+    launchId: 'crewed',
+  });
+  // Gunnery 2 and 6 average to 4; the driver alone would shoot at 2.
+  expect(
+    opened.session.units.find((unit) => unit.side === GameSide.Player),
+  ).toMatchObject({ pilotRef: pilotId, gunnery: 4, piloting: 4 });
+  const { id } = opened.session;
+  simulateSoloBattle(access, id, opened.session.events.length);
+  const receipt = applySoloBattle(access, id);
+  expect(receipt.pilotIds).toEqual([pilotId]);
+  expect(receipt.crewIds).toEqual([mate]);
+  const roster = readSoloSource(db, access).record.body.rosterProjection!;
+  const member = roster.pilots.find((p) => p.pilotId === mate)!;
+  expect(member.campaignMissions).toBe(1);
+  // The match's own id rolls a wreck's casualties: the dead give up the seat.
+  const dead = member.status === CampaignPilotStatus.KIA;
+  expect(member.assignedUnitId).toBe(dead ? undefined : unitId);
+  // Aboard either way while alive: as crew, or as driver if the driver died.
+  expect(crewOf(roster.units[0]!).includes(mate)).toBe(!dead);
+  expect(getPilotRepository().getById(mate)!.battleRecords).toHaveLength(1);
+  expect(applySoloBattle(access, id)).toEqual(receipt);
+  expect(getPilotRepository().getById(mate)!.battleRecords).toHaveLength(1);
+});

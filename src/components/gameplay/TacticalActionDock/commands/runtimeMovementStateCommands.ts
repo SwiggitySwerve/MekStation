@@ -1,23 +1,20 @@
-import {
-  normalizedCommandConversionMode,
-  runtimeLamAirMekAutomaticLandingPatch,
-  runtimeConversionActionUnavailableReason,
-  runtimeConversionCommandMetadata,
-} from '@/lib/battle-session/planning/runtimeConversionRules';
+import { runtimeStateUnavailableReason } from '@/lib/battle-session/planning/runtimeMovementStateAvailability';
 import {
   GamePhase,
   type ITacticalCommand,
   type ITacticalCommandContext,
-  type MovementConversionMode,
 } from '@/types/gameplay';
 
+import { buildMovementStateOrderCommands } from './movementStateOrderCommands';
 import { buildRuntimeAltitudeCommands } from './runtimeAltitudeCommands';
-import { runtimeStateUnavailableReason } from './runtimeMovementStateAvailability';
 
 export function buildRuntimeMovementStateCommands(
   ctx: ITacticalCommandContext | undefined,
 ): readonly ITacticalCommand[] {
-  const commands: ITacticalCommand[] = [...buildRuntimeAltitudeCommands(ctx)];
+  const commands: ITacticalCommand[] = [
+    ...buildRuntimeAltitudeCommands(ctx),
+    ...buildMovementStateOrderCommands(ctx),
+  ];
 
   const profile = ctx?.movementCapability?.unitHeightProfile;
   if (!profile) return commands;
@@ -26,23 +23,6 @@ export function buildRuntimeMovementStateCommands(
     commands.push(
       MovementInfantryMountCommand,
       MovementInfantryDismountCommand,
-    );
-    return commands;
-  }
-
-  if (profile.kind === 'lam') {
-    commands.push(
-      createConversionCommand('mek', 'Mek Mode'),
-      createConversionCommand('airmek', 'AirMek Mode'),
-      createConversionCommand('fighter', 'Fighter Mode'),
-    );
-    return commands;
-  }
-
-  if (profile.kind === 'quadvee') {
-    commands.push(
-      createConversionCommand('mek', 'Mek Mode'),
-      createConversionCommand('vehicle', 'Vehicle Mode'),
     );
     return commands;
   }
@@ -122,62 +102,3 @@ const MovementInfantryDismountCommand: ITacticalCommand = {
     };
   },
 };
-
-function createConversionCommand(
-  conversionMode: MovementConversionMode,
-  label: string,
-): ITacticalCommand {
-  return {
-    id: `movement.convert.${conversionMode}`,
-    category: 'movement',
-    label,
-    phaseConstraints: [GamePhase.Movement],
-    requiresConfirmation: false,
-    undoable: true,
-    availability(ctx) {
-      const unavailable = runtimeStateUnavailableReason(ctx);
-      if (unavailable) return { available: false, reason: unavailable };
-      const profile = ctx.movementCapability?.unitHeightProfile;
-      if (profile?.kind !== 'lam' && profile?.kind !== 'quadvee') {
-        return {
-          available: false,
-          reason: 'Unit has no conversion movement profile.',
-        };
-      }
-      if (
-        normalizedCommandConversionMode(
-          ctx.activeUnitConversionMode,
-          profile,
-        ) === normalizedCommandConversionMode(conversionMode, profile)
-      ) {
-        return {
-          available: false,
-          reason: `Unit is already in ${label}.`,
-        };
-      }
-      const conversionUnavailable = runtimeConversionActionUnavailableReason(
-        ctx,
-        conversionMode,
-      );
-      if (conversionUnavailable) {
-        return { available: false, reason: conversionUnavailable };
-      }
-      return { available: true };
-    },
-    commit(ctx) {
-      const metadata = runtimeConversionCommandMetadata(ctx, conversionMode);
-
-      return {
-        actionId: 'runtime-movement-state',
-        payload: {
-          source: 'conversion_action',
-          conversionMode,
-          conversionStepCount: metadata.conversionStepCount,
-          conversionMpCost: metadata.conversionMpCost,
-          ...runtimeLamAirMekAutomaticLandingPatch(ctx, conversionMode),
-          unitHeight: null,
-        },
-      };
-    },
-  };
-}

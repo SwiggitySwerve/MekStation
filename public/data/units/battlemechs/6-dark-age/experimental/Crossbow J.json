@@ -90,6 +90,12 @@
     {
       "id": "improved-heavy-large-laser",
       "location": "RIGHT_ARM"
+    },
+    {
+      "id": "talons",
+      "location": "LEFT_LEG",
+      "slots": [4, 5],
+      "isOmniPodMounted": true
     }
   ],
   "criticalSlots": {
@@ -205,5 +211,7 @@
   },
   "mulId": 8245,
   "role": "Skirmisher",
-  "source": "RG17"
+  "source": "RG17",
+  "isOmni": true,
+  "baseChassisHeatSinks": 10
 }

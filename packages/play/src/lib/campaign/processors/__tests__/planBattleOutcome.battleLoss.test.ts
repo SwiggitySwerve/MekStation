@@ -178,20 +178,20 @@ it('takes the campaign price settings', () => {
   ]);
 });
 
-it('takes the multiplier saved on the offer, not the option of today', () => {
+it('takes the multiplier of today, not the one saved on the offer', () => {
   const input = setup();
   const contract = input.campaign.missions.get('contract-1') as IContract;
   const { campaign } = planBattleOutcome({
     ...input,
     campaign: {
       ...input.campaign,
-      options: { ...input.campaign.options, contractBattleLossMultiplier: 10 },
+      options: { ...input.campaign.options, contractBattleLossMultiplier: 0.5 },
       missions: new Map([
         [
           contract.id,
           {
             ...contract,
-            terms: { ...contract.terms!, multipliers: { battleLoss: 0.5 } },
+            terms: { ...contract.terms!, multipliers: { battleLoss: 10 } },
           },
         ],
       ]),

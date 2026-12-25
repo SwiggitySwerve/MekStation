@@ -319,14 +319,10 @@ describe('Cover eligibility — prone BattleMech vs partial cover (3C)', () => {
     expect(adjacent.finalToHit).toBe(2);
   });
 
-  it('keeps prone BattleMech in depth-1 water or behind elevation +1 at TN 5 in combat projection', () => {
+  it('keeps a prone BattleMech behind a hill as high as itself at TN 5 in combat projection, and out of sight in depth-1 water', () => {
     const grid = createHexGrid({ radius: 3 });
-    grid.hexes.set('2,0', {
-      ...grid.hexes.get('2,0')!,
-      terrain: terrainStringFromFeatures([
-        { type: TerrainType.Water, level: 1 },
-      ]),
-    });
+    for (const key of ['1,0', '2,0'])
+      grid.hexes.set(key, { ...grid.hexes.get(key)!, elevation: 1 });
 
     const state = makeCombatState({ prone: true, hullDown: false });
     const attacker = makeToken({
@@ -341,20 +337,32 @@ describe('Cover eligibility — prone BattleMech vs partial cover (3C)', () => {
       isProne: true,
     });
 
-    const projected = deriveCombatRangeHexes({
-      attacker,
-      hexes: Array.from(grid.hexes.values(), (h) => h.coord),
-      grid,
-      tokens: [attacker, target],
-      weapons: [makeWeapon()],
-      combatState: state,
-    }).find((hex) => hex.hex.q === 2 && hex.hex.r === 0);
+    const projectTarget = () =>
+      deriveCombatRangeHexes({
+        attacker,
+        hexes: Array.from(grid.hexes.values(), (h) => h.coord),
+        grid,
+        tokens: [attacker, target],
+        weapons: [makeWeapon()],
+        combatState: state,
+      }).find((hex) => hex.hex.q === 2 && hex.hex.r === 0);
 
+    const projected = projectTarget();
     expect(projected).toBeDefined();
     expect(projected!.targetPartialCover).toBe(false);
     expect(projected!.targetCoverModifier).toBe(0);
     expect(projected!.targetHullDownModifier).toBeUndefined();
     expect(projected!.toHitNumber).toBe(5);
+
+    grid.hexes.set('1,0', { ...grid.hexes.get('1,0')!, elevation: 0 });
+    grid.hexes.set('2,0', {
+      ...grid.hexes.get('2,0')!,
+      elevation: 0,
+      terrain: terrainStringFromFeatures([
+        { type: TerrainType.Water, level: 1 },
+      ]),
+    });
+    expect(projectTarget()!.toHitNumber).toBeUndefined();
   });
 });
 

@@ -424,36 +424,3 @@ export function getPrevSpeed(current: PlaybackSpeed): PlaybackSpeed {
 export function formatSpeed(speed: PlaybackSpeed): string {
   return `${speed}x`;
 }
-
-/**
- * Format remaining time for display (mm:ss).
- */
-export function formatRemainingTime(
-  currentIndex: number,
-  totalEvents: number,
-  baseInterval: number,
-  speed: PlaybackSpeed,
-): string {
-  if (totalEvents === 0) return '0:00';
-  const remainingEvents = totalEvents - currentIndex - 1;
-  const totalMs = remainingEvents * (baseInterval / speed);
-  const totalSec = Math.floor(totalMs / 1000);
-  const min = Math.floor(totalSec / 60);
-  const sec = totalSec % 60;
-  return `${min}:${sec.toString().padStart(2, '0')}`;
-}
-
-/**
- * Format elapsed time for display (mm:ss).
- */
-export function formatElapsedTime(
-  currentIndex: number,
-  baseInterval: number,
-  speed: PlaybackSpeed,
-): string {
-  const totalMs = currentIndex * (baseInterval / speed);
-  const totalSec = Math.floor(totalMs / 1000);
-  const min = Math.floor(totalSec / 60);
-  const sec = totalSec % 60;
-  return `${min}:${sec.toString().padStart(2, '0')}`;
-}

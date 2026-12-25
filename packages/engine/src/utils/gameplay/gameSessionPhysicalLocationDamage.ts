@@ -18,6 +18,7 @@ import {
   resolveDamage as resolveDamagePipeline,
 } from './damage';
 import { SPIKES_BROKEN } from './damage/spikeBreakage';
+import { mountJamRoll } from './directionalTorsoMounts';
 import { createDamageAppliedEvent } from './gameEvents';
 import { appendDumpingAmmoExplosions } from './gameSessionAttackResolution.ammoExplosions';
 import { emitPilotAndDestructionEvents } from './gameSessionAttackResolution.damageEvents';
@@ -67,7 +68,7 @@ export function resolvePhysicalLocationDamage(
   location: CombatLocation,
   damage: number,
   d6Roller: D6Roller,
-  hitKind: 'physical' | null = 'physical',
+  hitKind: 'physical' | 'area-effect' | null = 'physical',
   attackerPosition?: IHexCoordinate,
 ): PhysicalDamageResult {
   return resolveDamagePipeline(
@@ -121,7 +122,16 @@ export function appendPhysicalLocationDamage<Log extends ICombatLog>(
         armorRemaining: locationDamage.armorRemaining,
         structureRemaining: locationDamage.structureRemaining,
         locationDestroyed: locationDamage.destroyed,
-        ...(index === 0 ? { edge: options.edge } : {}),
+        ...(index === 0
+          ? {
+              edge: options.edge,
+              ...mountJamRoll(
+                currentSession.currentState.units[options.unitId],
+                locationDamage,
+                options.d6Roller,
+              ),
+            }
+          : {}),
       }),
     );
   }

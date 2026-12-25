@@ -161,6 +161,7 @@ describe('runMovementUnitTurn prone stand-up handling', () => {
       GameEventType.PSRTriggered,
       GameEventType.PSRResolved,
       GameEventType.UnitStood,
+      GameEventType.MovementDeclared,
     ]);
     expect(events[0].payload as IPSRTriggeredPayload).toMatchObject({
       unitId: 'player-1',
@@ -204,8 +205,16 @@ describe('runMovementUnitTurn prone stand-up handling', () => {
     expect(events.slice(0, 3).map((event) => event.type)).toEqual([
       GameEventType.PSRTriggered,
       GameEventType.PSRResolved,
-      GameEventType.UnitFell,
+      GameEventType.MovementDeclared,
     ]);
+    // The order of the try comes before the fall it leads to.
+    expect(events[2].payload as IMovementDeclaredPayload).toMatchObject({
+      standUpAttempt: true,
+      standUpSucceeded: false,
+      mpUsed: 2,
+      hexesMoved: 0,
+    });
+    expect(events[3].type).toBe(GameEventType.UnitFell);
     expect(events.at(-1)).toMatchObject({
       type: GameEventType.PilotHit,
       payload: { source: 'fall', wounds: 1 },
@@ -237,6 +246,7 @@ describe('runMovementUnitTurn prone stand-up handling', () => {
       GameEventType.PSRTriggered,
       GameEventType.PSRResolved,
       GameEventType.UnitStood,
+      GameEventType.MovementDeclared,
     ]);
     expect(oneTwoWalk.next.units['player-1'].prone).toBe(false);
     expect(oneTwoWalk.next.units['player-1'].position).toEqual(ORIGIN);
@@ -251,6 +261,7 @@ describe('runMovementUnitTurn prone stand-up handling', () => {
       GameEventType.PSRTriggered,
       GameEventType.PSRResolved,
       GameEventType.UnitStood,
+      GameEventType.MovementDeclared,
     ]);
     expect(oneTwoRun.next.units['player-1'].prone).toBe(false);
 
@@ -264,6 +275,7 @@ describe('runMovementUnitTurn prone stand-up handling', () => {
       GameEventType.PSRTriggered,
       GameEventType.PSRResolved,
       GameEventType.UnitStood,
+      GameEventType.MovementDeclared,
     ]);
     expect(oneOne.next.units['player-1'].prone).toBe(false);
     expect(oneOne.next.units['player-1'].position).toEqual(ORIGIN);
@@ -295,6 +307,7 @@ describe('runMovementUnitTurn prone stand-up handling', () => {
       GameEventType.PSRTriggered,
       GameEventType.PSRResolved,
       GameEventType.UnitStood,
+      GameEventType.MovementDeclared,
     ]);
     expect(next.units['player-1'].prone).toBe(false);
     expect(next.units['player-1'].position).toEqual(ORIGIN);
@@ -314,6 +327,7 @@ describe('runMovementUnitTurn prone stand-up handling', () => {
       GameEventType.PSRTriggered,
       GameEventType.PSRResolved,
       GameEventType.UnitStood,
+      GameEventType.MovementDeclared,
     ]);
     expect(heat5.next.units['player-1'].prone).toBe(false);
 
@@ -341,6 +355,7 @@ describe('runMovementUnitTurn prone stand-up handling', () => {
       GameEventType.PSRTriggered,
       GameEventType.PSRResolved,
       GameEventType.UnitStood,
+      GameEventType.MovementDeclared,
     ]);
     expect(heat10Tsm.next.units['player-1'].prone).toBe(false);
   });
@@ -436,6 +451,7 @@ describe('runMovementUnitTurn prone stand-up handling', () => {
       GameEventType.PSRTriggered,
       GameEventType.PSRResolved,
       GameEventType.UnitStood,
+      GameEventType.MovementDeclared,
     ]);
     expect(heavyDuty.next.units['player-1'].prone).toBe(false);
 
@@ -468,6 +484,7 @@ describe('runMovementUnitTurn prone stand-up handling', () => {
       GameEventType.PSRTriggered,
       GameEventType.PSRResolved,
       GameEventType.UnitStood,
+      GameEventType.MovementDeclared,
     ]);
   });
 

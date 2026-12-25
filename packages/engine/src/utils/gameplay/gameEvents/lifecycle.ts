@@ -22,6 +22,7 @@ import {
 } from '@/types/gameplay/ReplayFidelityVersion';
 
 import { readBattleOpening, battleConfigForRecording } from '../battleOpening';
+import { searchlightOpening } from '../searchlights';
 import { createEventBase } from './base';
 
 type GameCreatedEventArgs = [
@@ -43,6 +44,7 @@ interface ICreateGameCreatedEventInput {
   readonly units: readonly IGameUnit[];
   readonly encounterMeta?: IEncounterMeta;
   readonly objectives?: Record<string, IObjectiveMarker>;
+  readonly mission?: IGameCreatedPayload['mission'];
   readonly hexTerrain?: readonly IHexTerrain[];
   readonly c3Network?: IC3NetworkState;
   readonly groundObjects?: Record<string, IRepresentedGroundObjectState>;
@@ -86,6 +88,7 @@ export function createGameCreatedEvent(
     ...(input.sequencedTurns ? { turnSequence: 'alternating' as const } : {}),
     config: battleConfigForRecording(input.config, input.gameId),
     units: input.units,
+    ...searchlightOpening(input.config),
     ...(input.encounterMeta !== undefined
       ? { encounterMeta: input.encounterMeta }
       : {}),
@@ -96,6 +99,7 @@ export function createGameCreatedEvent(
     Object.keys(input.objectives).length > 0
       ? { objectives: input.objectives }
       : {}),
+    ...(input.mission !== undefined ? { mission: input.mission } : {}),
     ...(input.c3Network !== undefined && input.c3Network.networks.length > 0
       ? { c3Network: input.c3Network }
       : {}),

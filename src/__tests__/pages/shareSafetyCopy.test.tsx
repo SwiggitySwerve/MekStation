@@ -129,7 +129,7 @@ describe('handing a design over', () => {
     render(page);
 
     const note = await screen.findByRole('note');
-    expect(note).toHaveTextContent(/cannot send a design with a link/);
+    expect(note).toHaveTextContent(/work only on this computer/);
     expect(note).toHaveTextContent(/Download MTF or Download BLK/);
     expect(note).toHaveTextContent(/Import Unit/);
     expect(screen.getByRole('link', { name: 'My Units' })).toHaveAttribute(

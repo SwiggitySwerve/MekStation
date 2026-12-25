@@ -12,6 +12,11 @@ import path from 'node:path';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
 import { ReplayQuarantineRegistry } from '@/lib/events/replay/ReplayQuarantineRegistry';
+import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
+import {
+  getSQLiteService,
+  resetSQLiteService,
+} from '@/services/persistence/SQLiteService';
 import { GamePhase } from '@/types/gameplay';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
@@ -50,6 +55,14 @@ interface IProofRow {
   readonly signature: string | null;
 }
 
+/** The event journal that belongs to a match file, as a device holds both. */
+const journalOf = (file: string): string => `${file}.journal`;
+
+function useJournal(file: string): void {
+  resetSQLiteService();
+  getSQLiteService({ path: journalOf(file) }).initialize();
+}
+
 /** The file as the version before signed records left it. */
 function asOlderVersion(file: string): void {
   const older = new Database(file);
@@ -80,6 +93,8 @@ function replayStates(events: readonly IGameEvent[]) {
 describe('the signed record of a hosted match', () => {
   let root: string;
   let played: string;
+  /** The same opening, played by a host that keeps no journal. */
+  let playedUnjournaled: string;
   let playedErrors: unknown[][];
   let store: DurableMatchStore;
   const hosts: ServerMatchHost[] = [];
@@ -109,15 +124,26 @@ describe('the signed record of a hosted match', () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'match-record-'));
     played = path.join(root, 'played.db');
     const errors = jest.spyOn(logger, 'error').mockImplementation(() => {});
+    playedUnjournaled = path.join(root, 'unjournaled.db');
+    _setCombatJournalAuthorityModeForTests('off');
+    const older = new DurableMatchStore({ path: playedUnjournaled });
+    await startRewindableDuel(older, false);
+    older.close();
+    _setCombatJournalAuthorityModeForTests(null);
+    errors.mockClear();
+    useJournal(played);
     const first = new DurableMatchStore({ path: played });
-    await startRewindableDuel(first, false);
+    await startRewindableDuel(first, true);
     playedErrors = errors.mock.calls;
     first.close();
+    resetSQLiteService();
   });
 
   beforeEach(() => {
     const file = path.join(fs.mkdtempSync(path.join(root, 'case-')), 'm.db');
     fs.copyFileSync(played, file);
+    fs.copyFileSync(journalOf(played), journalOf(file));
+    useJournal(file);
     store = new DurableMatchStore({ path: file });
     jest.spyOn(logger, 'error').mockImplementation(() => {});
     jest.spyOn(logger, 'warn').mockImplementation(() => {});
@@ -125,8 +151,10 @@ describe('the signed record of a hosted match', () => {
 
   afterEach(() => {
     _setFailAtHeadUpdateForTests(false);
+    _setCombatJournalAuthorityModeForTests(null);
     jest.restoreAllMocks();
     store.close();
+    resetSQLiteService();
   });
 
   afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -187,6 +215,7 @@ describe('the signed record of a hosted match', () => {
 
   const reopen = (file: string) => {
     store.close();
+    useJournal(file);
     store = new DurableMatchStore({ path: file });
   };
   const concede = (host: ServerMatchHost) =>
@@ -339,19 +368,34 @@ describe('the signed record of a hosted match', () => {
     );
   });
 
-  it('leaves no half entry when the write is cut off', async () => {
-    const host = (await restart()).hosts.get(MATCH)!;
-    const before = rows();
-    _setFailAtHeadUpdateForTests(true);
-    await expect(playOn(host, 'cut')).rejects.toThrow();
-    _setFailAtHeadUpdateForTests(false);
+  // The journaled host answers a failed write and stays open; the older
+  // host, without a journal, closes the match.
+  it.each<[string, 'enabled' | 'off', number]>([
+    ['a journaled battle', 'enabled', 1],
+    ['a battle without a journal', 'off', 0],
+  ])(
+    'leaves no half entry when the write is cut off, %s',
+    async (_host, mode, stillOpen) => {
+      _setCombatJournalAuthorityModeForTests(mode);
+      if (mode === 'off') {
+        // A match file alone, as a battle begun before the journal has.
+        store.close();
+        resetSQLiteService();
+        store = new DurableMatchStore({ path: playedUnjournaled });
+      }
+      const host = (await restart()).hosts.get(MATCH)!;
+      const before = rows();
+      _setFailAtHeadUpdateForTests(true);
+      await expect(playOn(host, 'cut')).rejects.toThrow();
+      _setFailAtHeadUpdateForTests(false);
 
-    expect(rows()).toEqual(before);
-    expect(store.checkMatchRecord(MATCH)).toMatchObject({ kind: 'intact' });
-    const again = (await restart()).hosts;
-    // The cut-off command closed the match; its record is whole either way.
-    expect(again.size).toBe(0);
-  });
+      expect(rows()).toEqual(before);
+      expect(store.checkMatchRecord(MATCH)).toMatchObject({ kind: 'intact' });
+      const again = (await restart()).hosts;
+      // Either way the record is whole.
+      expect(again.size).toBe(stillOpen);
+    },
+  );
 
   it('plays a running match of an older version on and never signs it', async () => {
     const file = path.join(root, 'older.db');
@@ -379,8 +423,12 @@ describe('the signed record of a hosted match', () => {
     // What a power cut leaves: the files on disk as each proof is written.
     store.getDatabase().function('cut_power', () => {
       const cut = path.join(root, `cut-${cuts.length}.db`);
-      for (const suffix of ['', '-wal'])
-        fs.copyFileSync(file + suffix, cut + suffix);
+      for (const [from, to] of [
+        [file, cut],
+        [journalOf(file), journalOf(cut)],
+      ])
+        for (const suffix of ['', '-wal'])
+          fs.copyFileSync(from + suffix, to + suffix);
       cuts.push(cut);
       return null;
     });
@@ -439,6 +487,21 @@ describe('the signed record of a hosted match', () => {
     expect(logger.error).toHaveBeenCalledWith(
       expect.stringContaining('Entry 2 is missing'),
     );
+  });
+
+  it('gives the part before the first damaged entry, and none without damage', async () => {
+    expect(store.intactMatchPart(MATCH)).toBeNull();
+    const events = await store.getEvents(MATCH);
+    edit(
+      `UPDATE mp_match_events SET event_json = json_set(event_json, '$.turn', 99)
+        WHERE sequence = 3`,
+    );
+    expect(store.intactMatchPart(MATCH)).toMatchObject({
+      sequence: 3,
+      message: 'Entry 3 was changed after it was written.',
+      events: events.slice(0, 3),
+      header: { matchId: MATCH },
+    });
   });
 
   it('starts the record when the lobby closes, with the players it then has', async () => {

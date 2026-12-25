@@ -106,3 +106,17 @@ export function resolveSelectedStandUpImpossibleReason({
     unitType: selectedUnitFromSession?.unitType,
   }).impossibleReason;
 }
+
+/** What each unit weighs in the session's melee, where the session tells. */
+export function unitTonnages(
+  source: IGameplaySessionPort | undefined,
+  units: IGameSession['units'],
+): ReadonlyMap<string, number> | undefined {
+  if (!source?.getUnitTonnage) return undefined;
+  const tonnages = new Map<string, number>();
+  for (const { id } of units) {
+    const tons = source.getUnitTonnage(id);
+    if (tons !== undefined) tonnages.set(id, tons);
+  }
+  return tonnages;
+}

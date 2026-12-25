@@ -14,6 +14,7 @@ import {
   type IHexGrid,
   type IHexTerrain,
   LockState,
+  type SideRecord,
 } from '@/types/gameplay';
 import { entryAt, itemAt } from '@/utils/indexed';
 import { generateUUID } from '@/utils/uuid';
@@ -83,7 +84,7 @@ export interface ICreateGameSessionOptions {
   readonly createdAt?: string;
   readonly hostPeerId?: string | null;
   readonly guestPeerId?: string | null;
-  readonly sideOwners?: Readonly<Record<GameSide, string>> | null;
+  readonly sideOwners?: Readonly<SideRecord<string>> | null;
   /**
    * Per `link-encounters-to-replays` PR 3: optional encounter snapshot
    * stamped onto the GameCreated event payload when the session
@@ -98,6 +99,8 @@ export interface ICreateGameSessionOptions {
   readonly c3Network?: IC3NetworkState;
   readonly groundObjects?: IGameCreatedPayload['groundObjects'];
   readonly minefields?: IGameCreatedPayload['minefields'];
+  readonly objectives?: IGameCreatedPayload['objectives'];
+  readonly mission?: IGameCreatedPayload['mission'];
 }
 
 export function createGameSession(
@@ -119,6 +122,8 @@ export function createGameSession(
       c3Network: options.c3Network,
       groundObjects: options.groundObjects,
       minefields: options.minefields,
+      objectives: options.objectives,
+      mission: options.mission,
     }),
     options.quickMeta?.bvTotal,
   );
@@ -383,7 +388,8 @@ export function canAdvancePhase(session: IGameSession): boolean {
   return true;
 }
 
-export { roll2d6, rollInitiative } from './turnSequence';
+export { roll2d6 } from './freeForAllInitiative';
+export { rollInitiative } from './turnSequence';
 import { torsoResetEvents } from './gameSessionTorsoTwist';
 
 export function lockMovement(

@@ -23,7 +23,8 @@ const HOT_FIGHTER = 'aerospace/Ironsides IRN-SD3';
 
 /** A hit on the nose armor. One die of an aircraft's hit takes two draws. */
 const NOSE_HIT = [6, 6, 3, 3, 4, 3];
-const FAIL = [1, 1];
+/** A failed roll, and one altitude lost by it. */
+const FAIL = [1, 1, 1];
 const PASS = [6, 6];
 
 function finishTurn({ session }: ICatalogBattle): void {
@@ -46,7 +47,7 @@ function flight({ session }: ICatalogBattle, unitId: string) {
 
 /** A medium laser hits the fighter, and the turn ends on `endDice`. */
 function strikeFighter(endDice: readonly number[]): ICatalogBattle {
-  const battle = catalogBattle(FIRESTARTER, 3, FIGHTER);
+  const battle = catalogBattle(FIRESTARTER, 1, FIGHTER);
   const laser = battle.attacker.weapons.find((w) => /laser/i.test(w.name))!;
   battle.fire([laser.id], NOSE_HIT);
   battle.load(endDice);
@@ -141,7 +142,7 @@ it('rolls for a fighter that ends the turn hot', () => {
 });
 
 it('rolls the same in the simulator', () => {
-  const battle = catalogBattle(FIRESTARTER, 3, FIGHTER);
+  const battle = catalogBattle(FIRESTARTER, 1, FIGHTER);
   const laser = battle.attacker.weapons.find((w) => /laser/i.test(w.name))!;
   battle.fire([laser.id], NOSE_HIT);
   const { currentState, events: fought } = battle.session.getSession();
@@ -151,7 +152,7 @@ it('rolls the same in the simulator', () => {
     state: currentState,
     events,
     gameId: 'simulated',
-    random: new SeededRandom(7),
+    random: new SeededRandom(2),
   });
 
   const [check] = events
@@ -159,6 +160,7 @@ it('rolls the same in the simulator', () => {
     .map(({ payload }) => payload as IPSRResolvedPayload);
   expect(check).toMatchObject({ unitId: 'target', reason: '5 damage' });
   const { combatState } = next.units.target;
+  expect(next.units.target.destroyed).toBe(false);
   expect(combatState?.kind === 'aero' && combatState.state.outOfControl).toBe(
     !check.passed,
   );

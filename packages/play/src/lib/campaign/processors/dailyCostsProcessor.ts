@@ -1,5 +1,6 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 
+import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { plural } from '@/utils/formatting/plural';
 
 import type { ICampaignDayStores } from '../campaignDayStores';
@@ -11,6 +12,7 @@ import {
   DayPhase,
   type IDayEvent,
 } from '../dayPipeline';
+import { payRent } from '../facilities/rentals';
 import { asEventDataRecord } from '../utils/processorHelpers';
 
 export function createDailyCostsProcessor(
@@ -21,7 +23,15 @@ export function createDailyCostsProcessor(
     phase: DayPhase.FINANCES,
     displayName: 'Daily Costs',
 
-    process(campaign: ICampaign): IDayProcessorResult {
+    process(before: ICampaign, date: Date): IDayProcessorResult {
+      const { campaign, news } = payRent(before, date);
+      const rent: IDayEvent[] = news.map(({ text, amount }) => ({
+        type: 'transaction',
+        description: text,
+        severity:
+          amount === undefined ? ('warning' as const) : ('info' as const),
+        data: { transactionType: TransactionType.Rent, amount },
+      }));
       const result = processDailyCosts(
         campaign,
         stores.roster.getState().pilots,
@@ -33,10 +43,10 @@ export function createDailyCostsProcessor(
         result.loans.length === 0 &&
         peacetime.length === 0
       ) {
-        return { events: [], campaign };
+        return { events: rent, campaign };
       }
 
-      const events: IDayEvent[] = [];
+      const events: IDayEvent[] = [...rent];
 
       if (result.costs.total.amount > 0) {
         events.push({

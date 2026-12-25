@@ -10,7 +10,6 @@
  */
 import {
   DATE_NONE,
-  DEFAULT_VALIDATION_YEAR_SENTINEL,
   getOmniIntroductionYear,
   hasOriginalBuildYear,
   INTRO_YEAR_MARGIN,
@@ -24,7 +23,6 @@ import {
 describe('validationYear core constants and sentinels', () => {
   it('matches pinned MegaMek default margin and sentinels', () => {
     expect(INTRO_YEAR_MARGIN).toBe(5);
-    expect(DEFAULT_VALIDATION_YEAR_SENTINEL).toBe(-1);
     expect(DATE_NONE).toBe(-1);
   });
 

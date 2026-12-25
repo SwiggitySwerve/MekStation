@@ -90,9 +90,9 @@ jest.mock('@/lib/battle-session/tacticalNavigation', () => {
   };
 });
 
-jest.mock('@/pages/gameplay/games/[id]', () => ({
-  __esModule: true,
-  default: () => null,
+jest.mock('@/pages-modules/gameplay/games/GameSessionLoader', () => ({
+  GameSession: () => null,
+  loadGameSession: jest.fn(),
 }));
 
 import { QuickGamePlay } from '../QuickGamePlay';
