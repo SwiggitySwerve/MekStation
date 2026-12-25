@@ -1344,6 +1344,7 @@
   "packages/engine/src/utils/construction/infantry/__tests__/infantryBVAdapter.weaponResolution.test.ts",
   "packages/engine/src/utils/construction/infantry/__tests__/infantryBVInputGuard.test.ts",
   "packages/engine/src/utils/construction/infantry/__tests__/infantryPortableRoundTrip.test.ts",
+  "packages/engine/src/utils/construction/infantry/__tests__/infantrySourceMounts.test.ts",
   "packages/engine/src/utils/construction/infantry/__tests__/infantryWeaponOneSource.test.ts",
   "packages/engine/src/utils/construction/infantry/__tests__/infantryWeaponResolver.test.ts",
   "packages/engine/src/utils/construction/infantry/__tests__/legacyInfantryBackcompat.test.ts",
