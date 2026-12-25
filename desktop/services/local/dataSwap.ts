@@ -8,7 +8,12 @@
 import * as fs from 'fs/promises';
 import * as path from 'path';
 
-import { APP_FILE, carryOverSecrets } from './dataExport';
+import {
+  APP_FILE,
+  carryOverSecrets,
+  COPIED_REPLAYS_FILE,
+  REPLAYS_DIR,
+} from './dataExport';
 import { MAIN_DB, MATCHES_DB, OLDER_MATCHES, STAGED_FILES } from './dataImport';
 import { takeOwnership } from './soloOwnership';
 
@@ -81,7 +86,10 @@ export async function clearImport(userDataPath: string): Promise<void> {
   });
 }
 
-/** Which folders an import of the staged files replaces. */
+/**
+ * Which folders an import of the staged files replaces. Replays are replaced
+ * only by a file that holds some: earlier versions did not export them.
+ */
 export async function planSwap(userDataPath: string): Promise<ISwapItem[]> {
   const staged = path.join(userDataPath, STAGING_DIR, STAGED_FILES);
   const live = await fs.readdir(userDataPath);
@@ -109,6 +117,7 @@ export async function swapIn(
   const previous = path.join(userDataPath, journal.previous);
   await fs.mkdir(previous, { recursive: true });
   await prepareDataFolder(userDataPath, previous);
+  await prepareReplays(userDataPath, previous);
   for (const database of [MAIN_DB, MATCHES_DB]) {
     // After a crash the old folder may already be set aside.
     const aside = path.join(previous, database);
@@ -179,6 +188,30 @@ async function prepareDataFolder(
         recursive: true,
       });
     }
+  }
+}
+
+/**
+ * Gives the staged replays this computer's list of older recordings it already
+ * copied, so that replaced or deleted ones do not come back at the next start.
+ */
+async function prepareReplays(
+  userDataPath: string,
+  previous: string,
+): Promise<void> {
+  const staged = path.join(
+    userDataPath,
+    STAGING_DIR,
+    STAGED_FILES,
+    REPLAYS_DIR,
+  );
+  if (!(await exists(staged))) return;
+  // After a crash the old folder may already be set aside.
+  for (const old of [previous, userDataPath]) {
+    const list = path.join(old, REPLAYS_DIR, COPIED_REPLAYS_FILE);
+    if (!(await exists(list))) continue;
+    await fs.copyFile(list, path.join(staged, COPIED_REPLAYS_FILE));
+    return;
   }
 }
 

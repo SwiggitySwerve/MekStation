@@ -15,10 +15,6 @@ import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { Profession, type IRankSystem } from '@/types/campaign/ranks/rankTypes';
 
-// =============================================================================
-// Role → Profession Mapping
-// =============================================================================
-
 const ROLE_TO_PROFESSION: ReadonlyMap<CampaignPersonnelRole, Profession> =
   new Map([
     // MekWarrior
@@ -78,10 +74,6 @@ export function mapRoleToProfession(role: CampaignPersonnelRole): Profession {
   return ROLE_TO_PROFESSION.get(role) ?? Profession.CIVILIAN;
 }
 
-// =============================================================================
-// Rank Name Resolution
-// =============================================================================
-
 /**
  * The name a profession uses for a rank, else its MekWarrior name; undefined
  * when the rank has neither.
@@ -129,10 +121,6 @@ export function namedRankIndexes(
   );
 }
 
-// =============================================================================
-// Officer Status
-// =============================================================================
-
 /**
  * Checks if a roster entry holds an officer rank.
  *
@@ -161,10 +149,6 @@ export function isOfficerByIndex(
   return rankIndex >= rankSystem.officerCut;
 }
 
-// =============================================================================
-// Promotion and Demotion
-// =============================================================================
-
 /**
  * What giving someone another rank writes to their roster entry, or a sentence
  * that says why it cannot be done. Any named rank may be chosen directly. Only
@@ -191,10 +175,6 @@ export function rankChange(
     : { rankIndex };
 }
 
-// =============================================================================
-// Time in Rank
-// =============================================================================
-
 export interface TimeInRankResult {
   readonly days: number;
   readonly months: number;
@@ -216,7 +196,6 @@ export function getTimeInRank(
   entry: ICampaignRosterEntry,
   currentDate: string,
 ): TimeInRankResult {
-  // lastPromotionDate mirrors old person.lastRankChangeDate; hireDate mirrors recruitmentDate
   return timeSince(entry.lastPromotionDate ?? entry.hireDate, currentDate);
 }
 
@@ -263,34 +242,4 @@ function timeSince(startDate: Date, currentDate: string): TimeInRankResult {
   }
 
   return { days: totalDays, months, years, display };
-}
-
-// =============================================================================
-// Recently Promoted Check
-// =============================================================================
-
-/**
- * Checks if a roster entry was recently promoted (within a threshold).
- *
- * @param entry - The roster entry to check
- * @param currentDate - ISO date string for the current date
- * @param monthsThreshold - Number of months to consider "recent" (default: 6)
- * @returns true if the entry was promoted within the threshold period
- */
-export function isRecentlyPromoted(
-  entry: ICampaignRosterEntry,
-  currentDate: string,
-  monthsThreshold: number = 6,
-): boolean {
-  if (!entry.lastPromotionDate) {
-    return false;
-  }
-
-  const promotionDate = new Date(entry.lastPromotionDate);
-  const current = new Date(currentDate);
-
-  const thresholdDate = new Date(current);
-  thresholdDate.setUTCMonth(thresholdDate.getUTCMonth() - monthsThreshold);
-
-  return promotionDate >= thresholdDate;
 }

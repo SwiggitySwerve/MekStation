@@ -395,8 +395,7 @@ export type ICommandPreview =
 /**
  * Side-effect contract returned by `command.commit(state)`. Command
  * surfaces dispatch the underlying `actionId` through the existing
- * `onAction(actionId, payload?)` channel; the `engineMutation` is
- * reserved for the future direct-dispatch refactor.
+ * `onAction(actionId, payload?)` channel.
  */
 export interface ICommandCommitResult {
   /** Action id forwarded to `onAction` for the existing engine plumbing. */

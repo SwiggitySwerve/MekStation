@@ -15,7 +15,6 @@ import {
   useRecordSheetCanvasRenderer,
 } from './RecordSheetCanvasPreview';
 import { buildBattleMechPreviewProjection } from './recordSheetPreview.logic';
-import { RecordSheetPreviewUnavailable } from './RecordSheetPreviewUnavailable';
 import { usePreviewUnitState } from './usePreviewUnitState';
 
 interface RecordSheetPreviewProps {
@@ -34,12 +33,7 @@ export function RecordSheetPreview({
   unitConfig,
   service,
 }: RecordSheetPreviewProps): React.ReactElement {
-  const {
-    isReady: equipmentRegistryReady,
-    status: equipmentRegistryStatus,
-    error: equipmentRegistryError,
-    retry: retryEquipmentRegistry,
-  } = useEquipmentRegistry();
+  const { isReady: equipmentRegistryReady } = useEquipmentRegistry();
 
   // Same unit state as PreviewTab: the one owner's BV projection input plus the sheet-only fields.
   const previewState = usePreviewUnitState();
@@ -59,16 +53,6 @@ export function RecordSheetPreview({
     errorMessage: 'Error rendering BattleMech record sheet preview:',
   });
   const { width, height } = PAPER_DIMENSIONS[paperSize];
-
-  if (equipmentRegistryStatus === 'failed') {
-    return (
-      <RecordSheetPreviewUnavailable
-        className={`record-sheet-preview ${className}`}
-        error={equipmentRegistryError}
-        onRetry={retryEquipmentRegistry}
-      />
-    );
-  }
 
   return (
     <RecordSheetCanvasPreview

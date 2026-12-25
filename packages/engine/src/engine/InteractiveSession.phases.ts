@@ -28,7 +28,7 @@ import {
 import { resolveSwarmsAfterMovement } from '@/utils/gameplay/battlearmor/swarmAfterMove';
 import { collapseBuildings } from '@/utils/gameplay/buildingCollapse';
 import { resolveDemolition } from '@/utils/gameplay/demolitionCharges';
-import { checkFlawedCooling } from '@/utils/gameplay/flawedCooling';
+import { checkFaultsAtPhaseEnd } from '@/utils/gameplay/flawedCooling';
 import {
   advancePhase,
   checkAndQueueDamagePSRs,
@@ -119,18 +119,6 @@ function lockStragglers(
 }
 
 /**
- * The rolls the ending phase calls for: on a searchlight a hit reached, then on
- * a flawed cooling system.
- */
-function checkCoolingAtPhaseEnd(
-  context: IInteractiveSessionPhaseContext,
-  session: IGameSession,
-): IGameSession {
-  const dice = context.diceRollerForResolvers() ?? missingDiceRoller;
-  return checkFlawedCooling(checkSearchlights(session, dice), dice);
-}
-
-/**
  * Run the phase-transition branch for the session's current `GamePhase`
  * and write the resulting session back onto the coordinator. This is the
  * verbatim body of `InteractiveSession.advancePhase()` minus the trailing
@@ -217,7 +205,10 @@ export function advanceInteractiveSessionPhase(
     if (shelled !== session) session = settle(checkAndQueueDamagePSRs(shelled));
     // Per `add-combat-morale-and-withdrawal`: a withdrawing unit that
     // moved onto its target edge exits here via `UnitRetreated`.
-    session = checkCoolingAtPhaseEnd(context, session);
+    session = checkFaultsAtPhaseEnd(
+      session,
+      context.diceRollerForResolvers() ?? missingDiceRoller,
+    );
     session = runMoraleAndWithdrawalPass(session);
     session = applyMissionExits(session);
     session = advancePhase(session);
@@ -244,7 +235,10 @@ export function advanceInteractiveSessionPhase(
     // Per `add-combat-morale-and-withdrawal`: weapon-phase destruction
     // / vital crits feed the morale pass, which may break a side and
     // trip the Forced Withdrawal check.
-    session = checkCoolingAtPhaseEnd(context, session);
+    session = checkFaultsAtPhaseEnd(
+      session,
+      context.diceRollerForResolvers() ?? missingDiceRoller,
+    );
     session = runMoraleAndWithdrawalPass(session);
     session = advancePhase(session);
     context.setSession(session);
@@ -268,7 +262,10 @@ export function advanceInteractiveSessionPhase(
     // also breach the 20+ threshold. Queue any new damage PSRs before
     // the phase flips so they resolve in the End phase.
     session = checkAndQueueDamagePSRs(session);
-    session = checkCoolingAtPhaseEnd(context, session);
+    session = checkFaultsAtPhaseEnd(
+      session,
+      context.diceRollerForResolvers() ?? missingDiceRoller,
+    );
     session = runMoraleAndWithdrawalPass(session);
     session = advancePhase(session);
     context.setSession(session);
@@ -352,7 +349,10 @@ export function advanceInteractiveSessionPhase(
     // forced-withdrawal pass runs before the game-over guard so a
     // forced withdrawal that empties the board is reflected in the
     // victory check this same advance.
-    session = checkCoolingAtPhaseEnd(context, session);
+    session = checkFaultsAtPhaseEnd(
+      session,
+      context.diceRollerForResolvers() ?? missingDiceRoller,
+    );
     session = runMoraleAndWithdrawalPass(session);
     session = runSessionObjectivePass(session);
     // The End-phase advance is gated on `isGameOver`, which inspects

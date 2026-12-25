@@ -126,6 +126,7 @@ export const ICON_ARTWORK = [
   'src/components/gameplay/MovementIntentComposer/MovementSpeed.tsx',
   'src/components/gameplay/PilotWoundFlash.tsx',
   'src/components/gameplay/UnitToken/',
+  'src/components/gameplay/effects/MotionClip.tsx',
   'src/components/gameplay/miniatureWorkshop/',
   'src/components/gameplay/minimap/',
   'src/components/gameplay/overlays/',

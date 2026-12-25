@@ -14,10 +14,6 @@
 
 import type { CampaignPersonnelRole } from '../enums/CampaignPersonnelRole';
 
-// =============================================================================
-// Unit Market Enums
-// =============================================================================
-
 /**
  * Rarity levels for unit market offers.
  *
@@ -79,10 +75,6 @@ export const MARKET_TYPE_QUALITY: Record<UnitMarketType, string> = {
   [UnitMarketType.CIVILIAN]: 'F',
 };
 
-// =============================================================================
-// Personnel Market Enums
-// =============================================================================
-
 /**
  * Personnel market generation styles.
  *
@@ -107,10 +99,6 @@ export enum MarketExperienceLevel {
   VETERAN = 'veteran',
   ELITE = 'elite',
 }
-
-// =============================================================================
-// Unit Market Offer Interface
-// =============================================================================
 
 /**
  * A unit available for purchase on the unit market.
@@ -165,10 +153,6 @@ export interface IUnitDelivery {
   /** The day it joins, as YYYY-MM-DD. */
   readonly arrivesOn: string;
 }
-
-// =============================================================================
-// Personnel Market Offer Interface
-// =============================================================================
 
 /**
  * A person available for hire on the personnel market.

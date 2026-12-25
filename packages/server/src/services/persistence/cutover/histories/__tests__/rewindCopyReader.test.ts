@@ -12,6 +12,7 @@ import path from 'node:path';
 import type { IGameEvent } from '@/types/gameplay';
 
 import { DurableMatchStore } from '@/lib/multiplayer/server/DurableMatchStore';
+import * as activatedPath from '@/lib/multiplayer/server/history/activatedRewindPath';
 import * as rewind from '@/lib/multiplayer/server/ServerMatchHostRewindRebuild';
 import * as sqliteService from '@/services/persistence/SQLiteService';
 import { GameEventType } from '@/types/gameplay';
@@ -91,7 +92,7 @@ describe('ServerMatchHostRewindRebuild copy reads', () => {
     });
     const db = openCampaignCopy();
     try {
-      const activated = await rewind.readActivatedRewindPath(
+      const activated = await activatedPath.readActivatedRewindPath(
         guarded(db),
         continued.matchId,
       );
@@ -120,7 +121,7 @@ describe('ServerMatchHostRewindRebuild copy reads', () => {
         continued.played[2].payload,
       );
 
-      const explicit = await rewind.readActivatedBranchGameEvents(
+      const explicit = await activatedPath.readActivatedBranchGameEvents(
         continued.matchId,
         continued.branchId,
         3,
@@ -146,7 +147,7 @@ describe('ServerMatchHostRewindRebuild copy reads', () => {
     });
     try {
       await expect(
-        rewind.readActivatedRewindPath(guarded(db), HOSTED_LIVE),
+        activatedPath.readActivatedRewindPath(guarded(db), HOSTED_LIVE),
       ).resolves.toBeNull();
     } finally {
       db.close();
@@ -168,14 +169,14 @@ describe('ServerMatchHostRewindRebuild copy reads', () => {
       capabilityDb: () => sqliteService.getSQLiteService().getDatabase(),
     });
     try {
-      const copied = await rewind.readActivatedRewindPath(
+      const copied = await activatedPath.readActivatedRewindPath(
         guarded(db),
         continued.matchId,
       );
       const global = jest.mocked(sqliteService.getSQLiteService);
       global.mockClear();
       // No handle: the default reads the global service.
-      const byDefault = await rewind.readActivatedBranchGameEvents(
+      const byDefault = await activatedPath.readActivatedBranchGameEvents(
         continued.matchId,
         continued.branchId,
         copied!.throughRevision,

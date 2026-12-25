@@ -168,13 +168,10 @@ export const resolveNodeCanonicalUnitStats: CanonicalUnitStatsResolver = (
   const catalog = getNodeCanonicalUnitService();
   const requestedFamily: UnitFamily = reference.family ?? 'battlemechs';
   const index = catalog.getIndexSync({ family: requestedFamily });
-  const entry =
-    typeof catalog.getIndexEntrySync === 'function'
-      ? catalog.getIndexEntrySync(unitId, {
-          family: requestedFamily,
-          rawIndex: index,
-        })
-      : index.find((unit) => unit.id === reference.id);
+  const entry = catalog.getIndexEntrySync(unitId, {
+    family: requestedFamily,
+    rawIndex: index,
+  });
 
   if (!entry) {
     return missingUnitStats(unitId);

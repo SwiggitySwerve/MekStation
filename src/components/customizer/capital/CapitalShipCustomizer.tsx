@@ -382,16 +382,7 @@ export function CapitalShipShell({
   return (
     <ErrorBoundary key={activeTab.id} componentName="CapitalShipViewer">
       <CapitalShipViewContext.Provider value={view}>
-        <CustomizerCatalogBoundary
-          family={activeTab.unitType}
-          tabs={CAPITAL_SHIP_TABS}
-          readOnly
-          diagram={
-            <div data-testid="capital-loading-locations">
-              <CapitalArmorPanel />
-            </div>
-          }
-        >
+        <CustomizerCatalogBoundary>
           <CapitalShipCustomizer />
         </CustomizerCatalogBoundary>
       </CapitalShipViewContext.Provider>
