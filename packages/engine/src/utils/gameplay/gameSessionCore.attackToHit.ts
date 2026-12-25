@@ -80,7 +80,7 @@ function buildBaseToHit(
   );
   const baseAttackerToHitState = buildWeaponAttackAttackerToHitState(
     participants.attackerUnit,
-    participants.attacker.gunnery,
+    participants.attackerUnit.gunnery ?? participants.attacker.gunnery,
     primaryWeapon
       ? {
           id: primaryWeapon.weaponId,

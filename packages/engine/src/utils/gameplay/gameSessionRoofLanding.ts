@@ -88,7 +88,7 @@ export function landOnWeakRoof(
     unitId,
     pilotingTarget: pilotingTargetFor(
       unit,
-      entry?.piloting ?? unit.piloting ?? 5,
+      unit.piloting ?? entry?.piloting ?? 5,
       {
         entityId: unitId,
         reason,

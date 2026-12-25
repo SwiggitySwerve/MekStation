@@ -21,6 +21,7 @@ import {
   withCockpitSeatKilled,
   withCrewSeats,
 } from '@/utils/gameplay/crewSeats';
+import { movementCheckEvent } from '@/utils/gameplay/gameSessionMidMoveChecks';
 import { deriveState } from '@/utils/gameplay/gameState/gameStateReducer';
 import { calculateSideInitiativeModifier } from '@/utils/gameplay/initiativeModifiers';
 import {
@@ -29,6 +30,7 @@ import {
 } from '@/utils/gameplay/pilotingSkillRolls';
 import { buildPsrUnitModifierInputs } from '@/utils/gameplay/pilotingSkillRolls/unitModifierInputs';
 
+import { visibleOpponents } from '../aiMovementPlanning';
 import { catalogBattle, type ICatalogBattle } from './catalogBattle';
 
 const MECHS = 'battlemechs/';
@@ -221,6 +223,53 @@ it.each([
     );
   },
 );
+
+it('shoots, drives and is judged by the skills of who took over', () => {
+  const battle = catalogBattle(TRIPOD, 3, ATLAS, [], {
+    attackerPilot: { crewSkills: SEATS.slice(0, 2) },
+  });
+  const declared = () =>
+    battle
+      .fire([battle.attacker.weapons[0].id], [1, 1, 3, 3])
+      .events.find(({ type }) => type === GameEventType.AttackDeclared)
+      ?.payload as IAttackDeclaredPayload;
+  const whole = declared();
+  battle.nextWeaponPhase();
+  battle.session.applyAttack('target', 'attacker', [
+    battle.target.weapons.find(({ name }) => /medium laser/i.test(name))!.id,
+  ]);
+  battle.load([6, 6, 6, 6, ...PASSES, ...FAILS]);
+  battle.session.advancePhase();
+  battle.load(Array<number>(12).fill(1));
+  battle.nextWeaponPhase();
+  // The pilot's 6 for the gunner's 1, and 2 for doing both.
+  expect(declared().toHitNumber).toBe(whole.toHitNumber + 5 + 2);
+
+  const session = battle.session.getSession();
+  const [seen] = visibleOpponents(
+    session,
+    battle.session.getGrid(),
+    GameSide.Opponent,
+    new Map(),
+    new Map([['attacker', 1]]),
+  );
+  expect(seen.gunnery).toBe(6);
+  const psr = createDamagePSR('attacker');
+  const trigger = (held: typeof session) =>
+    movementCheckEvent(held, 0, 'attacker', psr).payload;
+  expect(trigger(session)).toMatchObject({ basePilotingSkill: 2 });
+  const { attacker } = session.currentState.units;
+  const pilotOut = withCrewSeats(
+    withCrewSeats(attacker, [Gunner], 'active'),
+    [Pilot],
+    'unconscious',
+  );
+  const units = { ...session.currentState.units, attacker: pilotOut };
+  const currentState = { ...session.currentState, units };
+  expect(trigger({ ...session, currentState })).toMatchObject({
+    basePilotingSkill: 7,
+  });
+});
 
 it.each([TRIPOD, QUADVEE, CONSOLE])(
   '%s: a crew recorded without skills of its own keeps the one pair',

@@ -91,7 +91,7 @@ export function visibleOpponents(
       toAIUnitState(
         unit,
         weaponsByUnit.get(unit.id) ?? [],
-        gunneryByUnit.get(unit.id) ?? 4,
+        unit.gunnery ?? gunneryByUnit.get(unit.id) ?? 4,
         { opening },
       ),
     );
@@ -124,7 +124,7 @@ export function chooseAIMovement(
     ...toAIUnitState(
       unit,
       weaponsByUnit.get(unitId) ?? [],
-      gunneryByUnit.get(unitId) ?? 4,
+      unit.gunnery ?? gunneryByUnit.get(unitId) ?? 4,
       { hasJustStood: hasPendingStandaloneStandUp(session, unitId) },
     ),
     ...(missionGoal ? { missionGoal } : {}),

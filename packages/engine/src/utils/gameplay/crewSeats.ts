@@ -8,7 +8,7 @@
  * `pilotWounds` counts for every living seat. Each seat rolls for itself to
  * stay awake, and a cockpit critical can kill one seat alone.
  */
-import type { IUnitGameState } from '@/types/gameplay';
+import type { IGameState, IGameUnit, IUnitGameState } from '@/types/gameplay';
 
 import {
   type CrewSeatStatus,
@@ -25,6 +25,10 @@ type SeatSkills = Pick<
   IUnitGameState,
   'crewType' | 'crewSkills' | 'seatAtControls'
 >;
+interface ISkillsLog {
+  readonly currentState: Pick<IGameState, 'units'>;
+  readonly units?: readonly Pick<IGameUnit, 'id' | 'gunnery' | 'piloting'>[];
+}
 type SkillsAtWork = Partial<
   Pick<IUnitGameState, 'gunnery' | 'piloting' | 'seatAtControls'>
 >;
@@ -185,6 +189,22 @@ export function seatFields(
   seats: PerCrewSeat<CrewSeatStatus>,
 ): SkillsAtWork & Pick<IUnitGameState, 'crewSeats'> {
   return { crewSeats: seats, ...skillsAtWork(unit, seats) };
+}
+
+/**
+ * A unit's skills at this point of the battle. The opening's are read only for
+ * a unit whose state does not carry its own.
+ */
+export function skillsInBattle(
+  { currentState, units }: ISkillsLog,
+  unitId: string,
+): { readonly gunnery?: number; readonly piloting?: number } {
+  const now = currentState.units[unitId];
+  const opening = units?.find(({ id }) => id === unitId);
+  return {
+    gunnery: now?.gunnery ?? opening?.gunnery,
+    piloting: now?.piloting ?? opening?.piloting,
+  };
 }
 
 /** The crew after these seats change; the unit can act while one is awake. */
