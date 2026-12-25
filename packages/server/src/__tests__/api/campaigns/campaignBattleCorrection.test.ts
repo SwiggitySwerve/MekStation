@@ -357,6 +357,37 @@ describe.each([true, false])('with the campaign log %s', (journal) => {
     expect(record().body.battleCorrections).toHaveLength(2);
     expect(vaultPilot().battleRecords ?? []).toEqual([]);
   });
+
+  it('names a battle as lost only in the correction that lost it', async () => {
+    await put(first().body);
+    for (const id of ['battle-1', 'battle-2', 'battle-3'])
+      await count(lostBattle(id));
+    const correct = (matchId: string) =>
+      call(correctionHandler, 'POST', spare(record().version, matchId));
+    expect((await correct('battle-2')).status).toBe(200);
+    await count(record().body.pendingBattleOutcomes![0]!);
+
+    const { body } = await call<ICorrectableBattlesResponse>(
+      correctionHandler,
+      'GET',
+    );
+    expect(
+      body.battles.find(({ matchId }) => matchId === 'battle-1')?.lost
+        .battleIds,
+    ).toEqual(['battle-2']);
+    expect((await correct('battle-1')).status).toBe(200);
+    const back = record().body;
+    expect(back.battleCorrections?.map(({ lost }) => lost.battleIds)).toEqual([
+      ['battle-3'],
+      ['battle-2'],
+    ]);
+    // Neither may count, however late its result arrives.
+    expect([...(back.processedBattleIds ?? [])].sort()).toEqual([
+      'battle-2',
+      'battle-3',
+    ]);
+    expect(vaultPilot().battleRecords ?? []).toEqual([]);
+  });
 });
 
 it('keeps what a pilot did for another campaign since', async () => {
