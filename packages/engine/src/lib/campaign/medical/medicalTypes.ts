@@ -38,23 +38,6 @@ export enum MedicalSystem {
  *
  * Medical checks determine healing progress, complications, and outcomes
  * for injuries. Results track the roll, modifiers, and healing impact.
- *
- * @example
- * const result: IMedicalCheckResult = {
- *   patientId: 'person-001',
- *   doctorId: 'person-002',
- *   system: MedicalSystem.STANDARD,
- *   roll: 8,
- *   targetNumber: 6,
- *   margin: 2,
- *   outcome: 'healed',
- *   injuryId: 'inj-001',
- *   healingDaysReduced: 7,
- *   modifiers: [
- *     { name: 'Doctor Skill', value: 2 },
- *     { name: 'Injury Severity', value: -1 }
- *   ]
- * };
  */
 export interface IMedicalCheckResult {
   /** ID of the patient being treated */
@@ -107,24 +90,6 @@ export interface IMedicalCheckResult {
  *
  * Surgery results extend medical check results with additional outcomes
  * specific to surgical procedures (permanent injury removal, prosthetics).
- *
- * @example
- * const result: ISurgeryResult = {
- *   patientId: 'person-001',
- *   doctorId: 'person-002',
- *   system: MedicalSystem.ADVANCED,
- *   roll: 10,
- *   targetNumber: 8,
- *   margin: 2,
- *   outcome: 'permanent_healed',
- *   injuryId: 'inj-001',
- *   healingDaysReduced: 30,
- *   modifiers: [
- *     { name: 'Surgical Facility', value: 2 }
- *   ],
- *   permanentRemoved: true,
- *   prostheticInstalled: false
- * };
  */
 export interface ISurgeryResult extends IMedicalCheckResult {
   /** Whether a permanent injury was removed by surgery */

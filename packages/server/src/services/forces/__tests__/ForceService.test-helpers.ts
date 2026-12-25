@@ -388,6 +388,26 @@ describe('ForceService', () => {
         true,
       );
     });
+
+    it('refuses a type without sub-forces while the force has some', () => {
+      const company = newForce(ForceType.Company);
+      const lance = newForce(ForceType.Lance);
+      service.updateForce(lance, { parentId: company });
+
+      expect(
+        service.updateForce(company, { forceType: ForceType.Lance }),
+      ).toEqual({ success: false, error: 'lance cannot have sub-forces' });
+      expect(service.getForce(company)?.forceType).toBe(ForceType.Company);
+      expect(
+        service.updateForce(company, { forceType: ForceType.Battalion })
+          .success,
+      ).toBe(true);
+
+      service.updateForce(lance, { parentId: null });
+      expect(
+        service.updateForce(company, { forceType: ForceType.Lance }).success,
+      ).toBe(true);
+    });
   });
 
   describe('Pilot Assignment', () => {

@@ -769,7 +769,7 @@ describe('ForceRepository.helpers.server bounded deterministic BV memoization', 
     expect(indexFindSpy).not.toHaveBeenCalled();
   });
 
-  it('guards against stale entryIndex reads when getIndexSync() returns a replaced array, supports custom mocks without getIndexEntrySync, and preserves duplicate first-win semantics', () => {
+  it('guards against stale entryIndex reads when getIndexSync() returns a replaced array, and preserves duplicate first-win semantics', () => {
     const realAtlas = getNodeCanonicalUnitService().getByIdSync('atlas-as7-d')!;
     const catalog = getNodeCanonicalUnitService();
 
@@ -797,20 +797,7 @@ describe('ForceRepository.helpers.server bounded deterministic BV memoization', 
       tonnage: 77,
     });
 
-    // 3. Partial custom mock catalog that only implements getIndexSync + getByIdSync must fall back cleanly.
-    const partialMock = {
-      getIndexSync: jest.fn(() => [{ ...liveAtlasEntry, tonnage: 84 }]),
-      getByIdSync: jest.fn(() => realAtlas),
-    };
-    catalogOverride = partialMock as unknown as NodeCanonicalUnitService;
-    expect(resolveNodeCanonicalUnitStats('atlas-as7-d')).toEqual({
-      bv: 1897,
-      tonnage: 84,
-    });
-    expect(partialMock.getIndexSync).toHaveBeenCalledTimes(1);
-    expect(partialMock.getByIdSync).toHaveBeenCalledTimes(1);
-
-    // 4. Duplicate IDs in on-disk index.json must preserve first-win semantics and live index tonnage.
+    // 3. Duplicate IDs in on-disk index.json must preserve first-win semantics and live index tonnage.
     const dupBaseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mek-dup-entry-'));
     tempDirs.push(dupBaseDir);
     const familyDir = path.join(

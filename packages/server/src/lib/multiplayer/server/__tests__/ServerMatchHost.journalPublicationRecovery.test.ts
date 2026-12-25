@@ -2,9 +2,8 @@
  * Journal publication recovery: a command the store committed while the
  * combat journal mirror was unavailable.
  *
- * Split from ServerMatchHost.generationRecovery.test.ts. The client,
- * host, GM rewind commit, restart recovery and both SQLite files are
- * real; only the sockets are in-process, and the outage is the store's
+ * The client, host, GM rewind commit, restart recovery and both SQLite files
+ * are real; only the sockets are in-process, and the outage is the store's
  * capability database reporting itself unavailable. Every case runs with
  * combat journal authority enabled and asserts that:
  *
@@ -71,7 +70,6 @@ installWarmReconnectEnvironment();
 
 jest.setTimeout(60000);
 
-// Same describe title as before the split, so full test names are unchanged.
 describe('ServerMatchHost stream generation across rewinds', () => {
   it.each([false, true])(
     'retains a committed order on the live client until the journal returns (replacement = %s)',

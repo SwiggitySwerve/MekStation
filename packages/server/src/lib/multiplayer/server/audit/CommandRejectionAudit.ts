@@ -2,13 +2,9 @@
  * The live command path's rejection-audit port (umbrella task 18.2;
  * `Audit Captures Action Provenance`).
  *
- * The store this writes to is not new: `action_audit` shipped with
- * authority-audit PR 4, append-once on `command_id`, with
- * `command-rejected` already reserved in its closed safe-reason set and
- * a CHECK that forbids a rejected row from carrying a committed
- * revision range. What was missing was a caller - `recordLifecycle` had
- * test callers only - so a refusal on the wire left no trace anywhere.
- * This module is that caller, and nothing more.
+ * Rejected rows go to `action_audit`, append-once on `command_id`. The
+ * table's CHECK forbids a rejected row from carrying a committed revision
+ * range.
  *
  * Three laws it exists to keep:
  *

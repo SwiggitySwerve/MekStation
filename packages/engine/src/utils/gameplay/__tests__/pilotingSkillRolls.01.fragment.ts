@@ -12,7 +12,7 @@ import {
   UNIT_QUIRK_IDS,
   createDFAAttackerPSR,
   createDFAMissPSR,
-  createDamagePSR,
+  createPlainPSR,
   createMASCFailurePSR,
   createShutdownPSR,
   getMASCOrSuperchargerFailureTargetNumber,
@@ -23,7 +23,7 @@ import {
 describe('Piloting Skill Rolls', () => {
   describe('resolvePSR', () => {
     it('should pass when roll exactly meets target number (meet-or-beat)', () => {
-      const psr: IPendingPSR = createDamagePSR('unit-1');
+      const psr: IPendingPSR = createPlainPSR('unit-1');
       const roller = makeDiceSequence([3, 2]); // total = 5
       const result = resolvePSR(5, psr, DEFAULT_COMP_DAMAGE, 0, roller);
 
@@ -33,7 +33,7 @@ describe('Piloting Skill Rolls', () => {
     });
 
     it('should add actuator damage modifiers', () => {
-      const psr: IPendingPSR = createDamagePSR('unit-1');
+      const psr: IPendingPSR = createPlainPSR('unit-1');
       const compDamage: IComponentDamageState = {
         ...DEFAULT_COMP_DAMAGE,
         actuatorsByLocation: {

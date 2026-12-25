@@ -7,7 +7,6 @@
  * Published receipt identity stamps accepted rows exactly once.
  *
  * Server-internal only (design D2): no IAuthorizedViewer in this API.
- * Not wired into live intent/command paths; later PRs own that seam.
  */
 
 import type Database from 'better-sqlite3';

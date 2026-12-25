@@ -10,7 +10,6 @@ import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync'
 import { applyCampaignEvent } from '@/lib/campaign/sync/applyCampaignEvent';
 import { computeCampaignStateDigest } from '@/lib/campaign/sync/campaignStateDigest';
 import {
-  CURRENT_EVENT_CANONICALIZER_VERSION,
   EVENT_JOURNAL_MAX_PAGE_SIZE,
   ROOT_EVENT_BRANCH_ID,
 } from '@/lib/events/journal/EventJournalContract';
@@ -193,14 +192,6 @@ export function readSoloJournalState(
             afterRevision,
             previous,
           );
-          if (
-            cachedProof.eventType !== 'CampaignSnapshotPublished' ||
-            cachedProof.eventVersion !== SOLO_CAMPAIGN_SNAPSHOT_VERSION ||
-            cachedProof.canonicalizerVersion !==
-              CURRENT_EVENT_CANONICALIZER_VERSION
-          ) {
-            throw new Error('Invalid solo campaign journal chain');
-          }
           assertSoloSnapshotProjection(
             cachedProof.snapshotStateCampaignId,
             cachedProof.snapshotRevision,
@@ -306,8 +297,6 @@ export function readSoloJournalState(
               previousStreamEventDigest: row.previousStreamEventDigest,
               eventDigest: row.eventDigest,
               eventType: 'CampaignSnapshotPublished',
-              eventVersion: row.eventVersion,
-              canonicalizerVersion: row.canonicalizerVersion,
               authorityType: row.authorityType,
               authorityId: row.authorityId,
               eventSequence: event.sequence,

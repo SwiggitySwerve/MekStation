@@ -6,35 +6,6 @@ import { Page } from '@playwright/test';
 export type ScenarioTemplateType = 'duel' | 'skirmish' | 'battle' | 'custom';
 
 /**
- * Terrain preset types
- */
-export type TerrainPreset =
-  | 'clear'
-  | 'light_woods'
-  | 'heavy_woods'
-  | 'urban'
-  | 'rough';
-
-/**
- * Deployment zone directions
- */
-export type DeploymentZone = 'north' | 'south' | 'east' | 'west';
-
-/**
- * Map configuration options
- */
-export interface TestMapConfig {
-  /** Map radius in hexes. Defaults to 15 */
-  radius?: number;
-  /** Terrain preset. Defaults to 'clear' */
-  terrain?: TerrainPreset;
-  /** Player deployment zone. Defaults to 'south' */
-  playerDeploymentZone?: DeploymentZone;
-  /** Opponent deployment zone. Defaults to 'north' */
-  opponentDeploymentZone?: DeploymentZone;
-}
-
-/**
  * Options for creating a test encounter
  */
 export interface TestEncounterOptions {
@@ -44,20 +15,6 @@ export interface TestEncounterOptions {
   description?: string;
   /** Scenario template type. Defaults to 'skirmish' */
   template?: ScenarioTemplateType;
-}
-
-/**
- * Extended options for creating an encounter with full configuration
- */
-export interface TestEncounterFullOptions extends TestEncounterOptions {
-  /** Player force ID */
-  playerForceId?: string;
-  /** Opponent force ID */
-  opponentForceId?: string;
-  /** Map configuration */
-  mapConfig?: TestMapConfig;
-  /** Optional rules to enable */
-  optionalRules?: string[];
 }
 
 /**
@@ -116,24 +73,6 @@ export async function createTestEncounter(
 }
 
 /**
- * Creates a duel encounter (1v1).
- *
- * @param page - Playwright page object
- * @param name - Encounter name
- * @returns The created encounter ID or null
- */
-export async function createDuelEncounter(
-  page: Page,
-  name?: string,
-): Promise<string | null> {
-  return createTestEncounter(page, {
-    name: name || `Duel ${Date.now()}`,
-    template: 'duel',
-    description: 'One-on-one combat',
-  });
-}
-
-/**
  * Creates a skirmish encounter (small-scale battle).
  *
  * @param page - Playwright page object
@@ -148,24 +87,6 @@ export async function createSkirmishEncounter(
     name: name || `Skirmish ${Date.now()}`,
     template: 'skirmish',
     description: 'Small-scale combat engagement',
-  });
-}
-
-/**
- * Creates a battle encounter (large-scale engagement).
- *
- * @param page - Playwright page object
- * @param name - Encounter name
- * @returns The created encounter ID or null
- */
-export async function createBattleEncounter(
-  page: Page,
-  name?: string,
-): Promise<string | null> {
-  return createTestEncounter(page, {
-    name: name || `Battle ${Date.now()}`,
-    template: 'battle',
-    description: 'Large-scale combat engagement',
   });
 }
 
@@ -272,55 +193,6 @@ export async function getEncounter(
     // encounters is an array, not a Map
     return state.encounters.find((e) => e.id === id) || null;
   }, encounterId);
-}
-
-/**
- * Updates encounter map configuration.
- *
- * @param page - Playwright page object
- * @param encounterId - The encounter ID to update
- * @param mapConfig - Map configuration to set
- */
-export async function setEncounterMapConfig(
-  page: Page,
-  encounterId: string,
-  mapConfig: TestMapConfig,
-): Promise<void> {
-  await page.evaluate(
-    async ({ encounterId, mapConfig }) => {
-      const stores = (
-        window as unknown as {
-          __ZUSTAND_STORES__?: {
-            encounter?: {
-              getState: () => {
-                updateMapConfig: (
-                  encounterId: string,
-                  config: {
-                    radius?: number;
-                    terrain?: string;
-                    playerDeploymentZone?: string;
-                    opponentDeploymentZone?: string;
-                  },
-                ) => Promise<void>;
-              };
-            };
-          };
-        }
-      ).__ZUSTAND_STORES__;
-
-      if (!stores?.encounter) {
-        throw new Error('Encounter store not exposed');
-      }
-
-      await stores.encounter.getState().updateMapConfig(encounterId, {
-        radius: mapConfig.radius ?? 15,
-        terrain: mapConfig.terrain ?? 'clear',
-        playerDeploymentZone: mapConfig.playerDeploymentZone ?? 'south',
-        opponentDeploymentZone: mapConfig.opponentDeploymentZone ?? 'north',
-      });
-    },
-    { encounterId, mapConfig },
-  );
 }
 
 /**

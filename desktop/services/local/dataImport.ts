@@ -8,7 +8,14 @@ import * as fs from 'fs/promises';
 import { DatabaseSync } from 'node:sqlite';
 import * as path from 'path';
 
-import { APP_FILE, assertIntact, SIDECAR } from './dataExport';
+import {
+  APP_FILE,
+  assertIntact,
+  REPLAY_FILE,
+  REPLAYS_DIR,
+  replayFiles,
+  SIDECAR,
+} from './dataExport';
 import {
   DAMAGED_ZIP,
   extractZipEntry,
@@ -28,6 +35,7 @@ export interface IStoredCounts {
   readonly forces: number;
   readonly encounters: number;
   readonly matches: number;
+  readonly replays: number;
 }
 
 export interface IDatabaseVersions {
@@ -176,7 +184,7 @@ function targetFor(name: string): string | null {
   const [area, ...parts] = name.split('/');
   const first = parts[0];
   const last = parts[parts.length - 1];
-  if (area !== 'files' || !first || !last) return null;
+  if (!first || !last) return null;
   // No empty, dot or dot-dot part, and nothing a file system reads otherwise
   // (a drive or stream, a trailing dot or space, a Windows device name).
   const unsafe = (part: string): boolean =>
@@ -184,7 +192,13 @@ function targetFor(name: string): string | null {
     /[\\:\x00-\x1f]|[. ]$/.test(part) ||
     /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(part);
   const relative = parts.join('/');
+  if (area === 'replays' && REPLAY_FILE.test(relative)) {
+    return parts.some(unsafe)
+      ? null
+      : path.join(STAGED_FILES, REPLAYS_DIR, ...parts);
+  }
   if (
+    area !== 'files' ||
     parts.some(unsafe) ||
     first.toLowerCase() === '.metadata' ||
     APP_FILE.test(relative.toLowerCase()) ||
@@ -298,6 +312,9 @@ export async function countStored(root: string): Promise<IStoredCounts> {
       (sum, file) => sum + count(file, 'mp_matches'),
       0,
     ),
+    replays: (await replayFiles(path.join(root, REPLAYS_DIR))).filter((name) =>
+      name.endsWith('.jsonl'),
+    ).length,
   };
 }
 

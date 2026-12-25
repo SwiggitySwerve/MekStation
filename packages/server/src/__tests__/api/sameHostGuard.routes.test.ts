@@ -172,7 +172,6 @@ const PINNED_ROUTE_URLS: readonly string[] = [
   '/api/vault/versions',
   '/api/vault/versions/[id]',
   '/api/vault/versions/diff',
-  '/api/vault/versions/rollback',
 ];
 
 function listRouteUrls(): string[] {

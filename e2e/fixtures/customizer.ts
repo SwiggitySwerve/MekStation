@@ -254,31 +254,6 @@ export async function getActiveTabId(page: Page): Promise<string | null> {
 }
 
 /**
- * Gets all open tabs
- */
-export async function getOpenTabs(page: Page): Promise<
-  Array<{
-    id: string;
-    name: string;
-    unitType: string;
-  }>
-> {
-  return page.evaluate(() => {
-    const stores = window.__ZUSTAND_STORES__;
-
-    if (!stores?.tabManager) {
-      return [];
-    }
-
-    return stores.tabManager.getState().tabs.map((t) => ({
-      id: t.id,
-      name: t.name,
-      unitType: t.unitType,
-    }));
-  });
-}
-
-/**
  * Closes a tab by unit ID
  */
 export async function closeTab(page: Page, unitId: string): Promise<void> {
@@ -287,19 +262,6 @@ export async function closeTab(page: Page, unitId: string): Promise<void> {
 
     if (stores?.tabManager) {
       stores.tabManager.getState().closeTab(id);
-    }
-  }, unitId);
-}
-
-/**
- * Selects a tab by unit ID
- */
-export async function selectTab(page: Page, unitId: string): Promise<void> {
-  await page.evaluate((id) => {
-    const stores = window.__ZUSTAND_STORES__;
-
-    if (stores?.tabManager) {
-      stores.tabManager.getState().selectTab(id);
     }
   }, unitId);
 }
@@ -679,8 +641,6 @@ export interface CreateExoticMechOptions {
   walkMP?: number;
   /** Configuration type */
   configuration: MechConfigurationType;
-  /** Initial LAM mode (for LAM only) */
-  lamMode?: LAMModeType;
 }
 
 /**
@@ -721,7 +681,6 @@ export async function createExoticMech(
   options: CreateExoticMechOptions,
 ): Promise<string> {
   const configuration = toMechConfiguration(options.configuration);
-  const lamMode = options.lamMode ? toLAMMode(options.lamMode) : undefined;
   // First create a standard mech
   const unitId = await createMechUnit(page, {
     name: options.name ?? `Test ${options.configuration} ${Date.now()}`,
@@ -732,7 +691,7 @@ export async function createExoticMech(
 
   // Then set the configuration via store action
   await page.evaluate(
-    ({ id, configuration: nextConfiguration, isLAM, lamMode: nextLAMMode }) => {
+    ({ id, configuration: nextConfiguration }) => {
       const registry = window.__UNIT_REGISTRY__;
 
       if (!registry) {
@@ -744,19 +703,11 @@ export async function createExoticMech(
         throw new Error(`Unit store not found for ID: ${id}`);
       }
 
-      const state = store.getState();
-      state.setConfiguration(nextConfiguration);
-
-      // Set LAM mode if applicable
-      if (isLAM && nextLAMMode && state.setLAMMode) {
-        state.setLAMMode(nextLAMMode);
-      }
+      store.getState().setConfiguration(nextConfiguration);
     },
     {
       id: unitId,
       configuration,
-      isLAM: configuration === MechConfiguration.LAM,
-      lamMode,
     },
   );
 

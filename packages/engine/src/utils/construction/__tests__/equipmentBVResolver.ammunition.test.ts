@@ -214,7 +214,6 @@ it('keeps the critical-slot validator fallback contextual', () => {
     lo: 'probe ammo',
     loc: 'RT',
     ml: null,
-    unitTechBase: 'CLAN',
   });
   expect(scan.ammo).toEqual([
     { id: 'Probe Ammo', bv: 13, weaponType: customAmmo.id, location: 'RT' },
@@ -227,7 +226,6 @@ it('keeps the critical-slot validator fallback contextual', () => {
     lo: 'probe ammo',
     loc: 'RT',
     ml: null,
-    unitTechBase: 'CLAN',
   });
   expect(withoutAmmo.ammo).toEqual([]);
 });

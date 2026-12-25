@@ -18,7 +18,7 @@ import {
   EquipmentBrowserReadPage,
   UnitBrowserPage,
   UnitBrowserReadPage,
-} from './pages';
+} from './pages/compendium.page';
 
 // ============================================================================
 // Compendium Hub Tests

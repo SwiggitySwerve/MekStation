@@ -115,7 +115,7 @@ describe('vehicle crew construction (derived, Compute.getFullCrewSize)', () => {
   });
 
   // Compute.getDoctorCrew / getMedicCrew (:7696-7722) read Mounted.getSize(), 1 when
-  // the source names no size. One size reader (getMountSourceSize) serves mass and
+  // the source names no size. One size reader (parseMountSourceSize) serves mass and
   // crew: an editor-added MASH (no `:size:`) is size 1, 1 doctor + 4 medics.
   it.each([
     ['an editor-added MASH (no size qualifier)', undefined, 4 + 5],

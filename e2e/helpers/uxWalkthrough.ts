@@ -414,16 +414,6 @@ export function createWalkthroughRecorder(
   function step(
     title: string,
     action: (page: Page) => Promise<void>,
-    options?: { readonly note?: string },
-  ): Promise<number>;
-  function step(
-    title: string,
-    action: (page: Page) => Promise<void>,
-    options?: WalkthroughStepOptions,
-  ): Promise<number>;
-  function step(
-    title: string,
-    action: (page: Page) => Promise<void>,
     options?: WalkthroughStepOptions,
   ): Promise<number> {
     return recordStep(title, action, options);
@@ -436,16 +426,6 @@ export function createWalkthroughRecorder(
    * the assigned step index so callers (e.g. flow-audit findings) can
    * reference it without maintaining a parallel counter of their own.
    */
-  function checkpoint(
-    name: string,
-    action: (page: Page) => Promise<void>,
-    options?: { readonly note?: string },
-  ): Promise<number>;
-  function checkpoint(
-    name: string,
-    action: (page: Page) => Promise<void>,
-    options?: WalkthroughStepOptions,
-  ): Promise<number>;
   function checkpoint(
     name: string,
     action: (page: Page) => Promise<void>,

@@ -339,7 +339,6 @@ describe('BatchRunner', () => {
         2,
         createTestConfig({ turnLimit: 3 }),
         undefined,
-        undefined,
         createAlwaysFiringRunner(),
       );
 

@@ -171,17 +171,9 @@ interface IPostureEvidence {
   readonly text: string;
   readonly gateRefused: boolean;
   readonly refusalReason: string | null;
-  readonly ariaSnapshot: string;
 }
 
 interface ILifecycleHarness {
-  /** Envelope identity harvested from this page's own outbound frames. */
-  readonly identity: {
-    readonly matchId: string;
-    readonly playerId: string;
-  } | null;
-  /** Send one raw client->server frame on the page's own socket. */
-  send(frame: WireFrame): void;
   /** How many forwarded events of `type` reached the page, live or replayed. */
   deliveredCount(type: string): number;
   /** Swallow the next delivered frame once, opening a gap. */
@@ -592,7 +584,7 @@ async function capturePosture(
   const ariaSnapshot = await banner.ariaSnapshot();
   expect(ariaSnapshot).toContain(text);
   if (gateClosed) expect(ariaSnapshot).toContain(COMMANDS_PAUSED_HINT);
-  evidence.push({ state, text, gateRefused, refusalReason, ariaSnapshot });
+  evidence.push({ state, text, gateRefused, refusalReason });
 }
 
 /**
@@ -679,9 +671,6 @@ async function declareAttack(
  * the shipped client contract already specifies.
  */
 async function installLifecycleHarness(page: Page): Promise<ILifecycleHarness> {
-  let identity: { readonly matchId: string; readonly playerId: string } | null =
-    null;
-  let sendToServer: ((text: string) => void) | null = null;
   let closeServer: (() => void) | null = null;
   let dropDelivery = false;
   let dropIntent = false;
@@ -705,19 +694,11 @@ async function installLifecycleHarness(page: Page): Promise<ILifecycleHarness> {
     (url) => url.pathname === '/api/multiplayer/socket',
     (route) => {
       const server = route.connectToServer();
-      sendToServer = (text) => server.send(text);
       closeServer = () => void server.close();
       // Withheld frames belong to the socket they came from.
       withheld.length = 0;
       route.onMessage((message) => {
         const frame = parseFrame(message);
-        if (frame !== null && identity === null) {
-          const matchId = stringField(frame, 'matchId');
-          const playerId = stringField(frame, 'playerId');
-          if (matchId !== null && playerId !== null) {
-            identity = { matchId, playerId };
-          }
-        }
         // Dropped on the way OUT, so the server never sees the command and
         // nothing can ever receipt it. The client keeps its pendingIntents
         // entry (client.ts:1336), which is the whole posture.
@@ -780,13 +761,6 @@ async function installLifecycleHarness(page: Page): Promise<ILifecycleHarness> {
   );
 
   return {
-    get identity() {
-      return identity;
-    },
-    send: (frame) => {
-      if (sendToServer === null) throw new Error('No server handle yet');
-      sendToServer(JSON.stringify(frame));
-    },
     deliveredCount: (type) => delivered.get(type) ?? 0,
     dropNextDelivery: () => {
       dropDelivery = true;

@@ -5,7 +5,7 @@
  * - Identity management (create, unlock, update)
  * - Folder operations (CRUD, hierarchy)
  * - Share links (create, redeem, expire)
- * - Version history (create, list, diff, rollback)
+ * - Version history (create, list, diff)
  * - Permissions (bulk operations)
  * - Signing (bundle creation)
  */
@@ -14,7 +14,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 
 import { createMocks } from 'node-mocks-http';
 
-import { resetApiRateLimitersForTests } from '@/lib/api/security';
+import { _resetRateLimitBucketsForTests } from '@/lib/api/security';
 import folderByIdHandler from '@/pages/api/vault/folders/[id]';
 import foldersHandler from '@/pages/api/vault/folders/index';
 import shareIndexHandler from '@/pages/api/vault/share/index';
@@ -1263,7 +1263,7 @@ describe('Vault Sign API', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    resetApiRateLimitersForTests();
+    _resetRateLimitBucketsForTests();
     previousE2EMode = process.env.NEXT_PUBLIC_E2E_MODE;
     process.env.NEXT_PUBLIC_E2E_MODE = 'false';
     (getIdentityRepository as jest.Mock).mockReturnValue(mockRepository);
@@ -1274,7 +1274,7 @@ describe('Vault Sign API', () => {
 
   afterEach(() => {
     jest.restoreAllMocks();
-    resetApiRateLimitersForTests();
+    _resetRateLimitBucketsForTests();
     if (previousE2EMode === undefined) {
       delete process.env.NEXT_PUBLIC_E2E_MODE;
     } else {

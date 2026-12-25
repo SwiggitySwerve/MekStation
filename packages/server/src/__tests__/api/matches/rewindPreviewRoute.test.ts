@@ -263,6 +263,18 @@ describe('POST /api/matches/[id]/rewind-preview', () => {
     };
   }
 
+  it('answers 500, not 404, when the match cannot be read', async () => {
+    const options = { bearer: host.wire, body: body() };
+    jest
+      .spyOn(store, 'getMatchMeta')
+      .mockRejectedValueOnce(new Error('disk I/O error'));
+
+    const { status, json } = await call(options);
+
+    expect(status).toBe(500);
+    expect(json).toEqual({ error: 'disk I/O error' });
+  });
+
   it('gives the host a preview of what the rewind would touch', async () => {
     const { status, json } = await call({ bearer: host.wire });
 

@@ -121,7 +121,10 @@ describe('deriveCoopBattleConsequences — from a combat outcome', () => {
       scenarioId: 'scenario-1',
       endReason: CombatEndReason.Destruction,
       // Every persisted outcome carries the session log; exits are read from it.
-      report: { log: [] } as unknown as ICombatOutcome['report'],
+      report: {
+        winner: GameSide.Player,
+        log: [],
+      } as unknown as ICombatOutcome['report'],
       capturedAt: '2026-05-19T12:00:00.000Z',
       unitDeltas: [
         {

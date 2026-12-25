@@ -3,8 +3,7 @@
  *
  * Every human lookup/export/erase/redact rechecks authorizeHumanAction
  * kind 'private-audit', then requires server-derived role gm. Access
- * rows never receive a payload column. Not a live-path chokepoint;
- * later PRs own wiring.
+ * rows never receive a payload column.
  */
 
 import type Database from 'better-sqlite3';

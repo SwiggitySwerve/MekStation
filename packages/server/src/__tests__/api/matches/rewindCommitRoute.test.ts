@@ -340,6 +340,18 @@ describe('POST /api/matches/[id]/rewind-commit', () => {
     expect(json.reason).toBe('no-authoritative-history');
   });
 
+  it('answers 500, not 404, when the match cannot be read', async () => {
+    const options = { bearer: host.wire, body: body() };
+    jest
+      .spyOn(store, 'getMatchMeta')
+      .mockRejectedValueOnce(new Error('disk I/O error'));
+
+    const { status, json } = await call(options);
+
+    expect(status).toBe(500);
+    expect(json).toEqual({ error: 'disk I/O error' });
+  });
+
   it('answers 404 for a match nobody has created, not a body the client could mistake for success', async () => {
     const { status, json } = await call({
       bearer: host.wire,

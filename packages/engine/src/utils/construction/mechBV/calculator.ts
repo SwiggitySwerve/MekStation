@@ -1,7 +1,4 @@
-/** Shared BattleMech BV owner. Rules: the `../battleValue*.RULES.md` files.
- * Gate rules retained for numerical parity; pure scan helpers
- * remain at their compatibility paths until a separate relocation can fit the lane budget.
- */
+/** Shared BattleMech BV owner. Rules: the `../battleValue*.RULES.md` files. */
 import type { UnitData, ValidationResult } from '../validate-bv-types';
 
 import {

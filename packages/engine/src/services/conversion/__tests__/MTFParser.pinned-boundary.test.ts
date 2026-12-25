@@ -34,10 +34,9 @@ const armorNames: Record<string, string> = {
 };
 
 // Pinned Java 48fcb2f64a1b3f2d575707ce5653dad64927b587: MtfFile.java:414-531.
-// Evidence: _scratch/sm-audit-reports/parity-3.2-mtf-armor-coverage/import-six/
-// ArmorRoundTripProbe.java loads the same SHA-256-checked original bytes.
+// MegaMek loaded the same SHA-256-checked original bytes.
 // Armor tech bases are absent from parser output for all six; Patchwork also
-// lacks per-location types. Those import gaps are documented in REPORT.md.
+// lacks per-location types.
 const newlyAcceptedArmor = [
   // Probe output: java-Jenner JR7-K Grace.json
   {

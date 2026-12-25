@@ -190,16 +190,6 @@ test.describe('Campaign Detail Page @campaign', () => {
       morale: 80,
     });
 
-    // PT-009: `setSearchQuery` was removed from the campaign store. The
-    // original code here used it to nudge React subscribers
-    // after a programmatic campaign creation. The downstream waitFor below
-    // covers the same need on its own — if the new campaign card doesn't
-    // appear within 10s, the assertion fails with a clear signal anyway.
-    // No-op placeholder retained for future store-nudge needs.
-    await page.evaluate(() => {
-      /* no-op — see PT-009 comment above */
-    });
-
     // Wait for the campaign created in this setup, not an unrelated persisted card.
     await page
       .getByTestId(`campaign-card-${campaignId}`)

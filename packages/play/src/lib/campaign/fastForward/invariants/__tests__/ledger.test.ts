@@ -6,6 +6,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import type { Transaction } from '@/types/campaign/Transaction';
 
+import { recordTransaction } from '@/lib/finances/FinanceService';
 import { signFor, TRANSACTION_TYPE_SIGN } from '@/lib/finances/transactionSign';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
@@ -48,6 +49,18 @@ describe('TRANSACTION_TYPE_SIGN / signFor', () => {
 });
 
 describe('assertLedgerReconciles', () => {
+  it.each(Object.values(TransactionType))(
+    'accepts the balance the ledger gets by booking %s',
+    (type) => {
+      const before = new Money(1000);
+      const booked = recordTransaction(
+        { balance: before, transactions: [] },
+        makeTx({ type }),
+      );
+      assertLedgerReconciles(before, booked.transactions, booked.balance);
+    },
+  );
+
   it('passes when the ending balance equals starting balance + Income - a subtractive type in one run', () => {
     const starting = new Money(1000);
     const transactions = [

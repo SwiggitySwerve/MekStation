@@ -7,6 +7,11 @@ export function getPartialWingJumpWeightClassBonus(tonnage: number): number {
   return tonnage <= 55 ? 2 : 1;
 }
 
+/** True for hardened armor, in catalog or display spelling. */
+export function isHardenedArmor(armorType?: string): boolean {
+  return armorType?.toLowerCase() === 'hardened';
+}
+
 export interface IMechRunModifiers {
   readonly masc?: boolean;
   readonly supercharger?: boolean;
@@ -38,19 +43,27 @@ export function calculateMechRunMP(
 export interface MovementModifiers {
   /** Bonus added to the base run multiplier. */
   runMultiplierBonus: number;
-  /** Flat MP added after multiplication in the legacy preview. */
+  /** Walk MP added before the run multiplier applies. */
   flatMPBonus: number;
 }
 
-/** Legacy enhancement preview policy, retained unchanged during extraction. */
+/**
+ * Run MP with the 'Mech's enhancements working, or undefined without any.
+ * Hot TSM raises the walk MP itself (MegaMek 48fcb2f64, BipedMek.java:189-199),
+ * so it is added before the run rule multiplies and rounds up.
+ */
 export function calculateMaxRunMPWithModifiers(
   walkMP: number,
   modifiers: MovementModifiers,
+  armorType?: string,
 ): number | undefined {
   if (walkMP <= 0) return 0;
   if (modifiers.runMultiplierBonus === 0 && modifiers.flatMPBonus === 0) {
     return undefined;
   }
-  const totalMultiplier = BASE_RUN_MULTIPLIER + modifiers.runMultiplierBonus;
-  return Math.floor(walkMP * totalMultiplier) + modifiers.flatMPBonus;
+  return calculateMechRunMP(walkMP + modifiers.flatMPBonus, {
+    masc: modifiers.runMultiplierBonus > 0,
+    supercharger: modifiers.runMultiplierBonus > 0.5,
+    hardenedArmor: isHardenedArmor(armorType),
+  });
 }

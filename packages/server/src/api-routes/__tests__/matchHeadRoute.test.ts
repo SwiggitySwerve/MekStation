@@ -326,6 +326,15 @@ describe('GET /api/matches/:id/head', () => {
     expect(result.body).toStrictEqual({ error: 'unknown match' });
   });
 
+  it('answers 500, not 404, when the match cannot be read', async () => {
+    jest
+      .spyOn(store, 'getMatchMeta')
+      .mockRejectedValueOnce(new Error('disk I/O error'));
+    const result = await getHead(host.wire);
+    expect(result.statusCode).toBe(500);
+    expect(result.body).toStrictEqual({ error: 'disk I/O error' });
+  });
+
   it('answers no head without inventing a genesis digest', async () => {
     const result = await getHead(host.wire);
     expect(result.statusCode).toBe(404);

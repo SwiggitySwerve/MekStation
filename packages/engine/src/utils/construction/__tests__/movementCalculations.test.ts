@@ -86,6 +86,22 @@ describe('movementCalculations', () => {
       expect(calculateMaxRunMPWithModifiers(5, modifiers)).toBe(10); // floor(5 * 2.0) = 10
     });
 
+    // Java: +2 walk MP, less 1 for the 9 heat (BipedMek.java:178-188), then
+    // half as much again, rounded up (Entity.java:4015-4016).
+    it.each([
+      [4, 8],
+      [5, 9],
+      [6, 11],
+    ])('runs from the walk MP that hot TSM gives: %i to %i', (walk, run) => {
+      const modifiers = { runMultiplierBonus: 0, flatMPBonus: 1 };
+      expect(calculateMaxRunMPWithModifiers(walk, modifiers)).toBe(run);
+    });
+
+    it('takes 1 MP off for hardened armor', () => {
+      const modifiers = { runMultiplierBonus: 0.5, flatMPBonus: 0 };
+      expect(calculateMaxRunMPWithModifiers(5, modifiers, 'Hardened')).toBe(9);
+    });
+
     it('should return 0 for zero walk MP', () => {
       const modifiers = { runMultiplierBonus: 0.5, flatMPBonus: 0 };
       expect(calculateMaxRunMPWithModifiers(0, modifiers)).toBe(0);
@@ -168,12 +184,12 @@ describe('movementCalculations', () => {
 
     it('should calculate enhanced max run MP with both MASC and Supercharger', () => {
       const enhanced = calculateEnhancedMaxRunMP(5, 'MASC', true);
-      expect(enhanced).toBe(12); // floor(5 * 2.5) = 12
+      expect(enhanced).toBe(13); // ceil(5 * 2.5) = 13
     });
 
     it('should calculate enhanced run MP with TSM', () => {
       const enhanced = calculateEnhancedMaxRunMP(5, 'TSM', false);
-      expect(enhanced).toBe(8); // floor(5 * 1.5) + 1 = 8
+      expect(enhanced).toBe(9); // ceil((5 + 1) * 1.5) = 9
     });
 
     it('should return undefined for no enhancement', () => {
@@ -187,7 +203,7 @@ describe('movementCalculations', () => {
         'Triple-Strength Myomer',
         false,
       );
-      expect(enhanced).toBe(calculateRunMP(6) + 1);
+      expect(enhanced).toBe(calculateRunMP(6 + 1));
     });
   });
 });

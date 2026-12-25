@@ -45,8 +45,6 @@ export interface ISoloSnapshotRowProof {
   readonly previousStreamEventDigest: string | null;
   readonly eventDigest: string;
   readonly eventType: 'CampaignSnapshotPublished';
-  readonly eventVersion: number;
-  readonly canonicalizerVersion: number;
   readonly authorityType: string;
   readonly authorityId: string;
   readonly eventSequence: number;

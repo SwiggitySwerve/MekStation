@@ -2823,5 +2823,6 @@
   "src/components/customizer/tabs/__tests__/useMultiUnitTabsController.aerospaceSave.test.tsx": 2930,
   "packages/server/src/lib/simulation-files/__tests__/snapshotManager.simulationDevelopmentOpening.test.ts": 3980,
   "packages/server/src/lib/simulation-files/__tests__/integration.reportAndSnapshot.test.ts": 5630,
-  "packages/server/src/services/forces/__tests__/ForceRepository.helpers.server.bvAdapter.catalog.test.ts": 20030
+  "packages/server/src/services/forces/__tests__/ForceRepository.helpers.server.bvAdapter.catalog.test.ts": 20030,
+  "src/__tests__/integration/forceSlotReload.test.tsx": 2800
 }

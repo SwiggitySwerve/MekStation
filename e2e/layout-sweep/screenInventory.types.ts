@@ -118,7 +118,6 @@ export interface SweptScreenEntry extends BaseEntry {
   readonly primaryAffordances: readonly CheckTarget[];
   readonly overlapTargets: readonly CheckTarget[];
   readonly canvasLocator?: CheckTarget;
-  readonly remountPerViewport?: boolean;
   readonly quarantine?: readonly QuarantineEntry[];
 }
 

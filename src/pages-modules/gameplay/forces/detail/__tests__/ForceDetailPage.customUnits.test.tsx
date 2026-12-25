@@ -178,7 +178,8 @@ describe('ForceDetailPage', () => {
         'assignment-1',
         'assignment-2',
       );
-      expect(forceState.loadForces).toHaveBeenCalledTimes(2);
+      // A saved swap is in the store already; a failed one loads the list.
+      expect(forceState.loadForces).toHaveBeenCalledTimes(success ? 1 : 2);
     },
   );
 });

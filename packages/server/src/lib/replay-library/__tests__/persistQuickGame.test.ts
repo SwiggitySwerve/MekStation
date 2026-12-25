@@ -6,9 +6,7 @@
  * AND replaySource=Quick stamped on every event.
  *
  * Tests use a tmpdir cwd to avoid touching the real
- * `simulation-reports/` tree. The Node-vs-browser branch in
- * `persistQuickGame` falls through to the Node path here because
- * `process.versions.node` is set under jest.
+ * `simulation-reports/` tree.
  */
 
 import { sha256 } from 'js-sha256';
@@ -435,14 +433,7 @@ describe('persistQuickGame (Node env)', () => {
       'simulation-reports',
       'replay-index.json',
     );
-    const indexJson = JSON.parse(await readFile(indexPath, 'utf-8')) as {
-      entries: unknown[];
-    };
-    // Index file format from PR 2 stores entries under `entries: []`.
-    // If the writer's serialization shape is just an array, adapt:
-    const entries: unknown[] = Array.isArray(indexJson)
-      ? indexJson
-      : indexJson.entries;
+    const entries = JSON.parse(await readFile(indexPath, 'utf-8')) as unknown[];
     expect(entries).toHaveLength(1);
     const entry = entries[0] as { replaySource: ReplaySource; id: string };
     expect(entry.replaySource).toBe(ReplaySource.Quick);
