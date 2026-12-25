@@ -75,6 +75,7 @@ export function criticalRollTargetOf(
   return {
     unitQuirks: state.unitQuirks,
     hasIndustrialStructure: state.hasIndustrialStructure,
+    structureTypeByLocation: state.structureTypeByLocation,
     armorTypeByLocation: state.armorTypeByLocation,
     armor: {
       ...state.armor,

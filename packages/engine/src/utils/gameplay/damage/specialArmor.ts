@@ -304,13 +304,23 @@ export function phaseDamageField(
 }
 
 /**
- * The same for exploding ammunition: a location adds the armor blown off and
- * the structure lost (TWRulesExplosions.java:118-119, TWDamageManager.java:1012
- * and 1086), not what CASE vents or what moves on.
+ * What exploding ammunition adds to the phase total in a location: the armor
+ * blown off and the structure lost (TWRulesExplosions.java:118-119,
+ * TWDamageManager.java:1012 and 1086), not what CASE vents or what moves on.
  */
+export function explosionPhaseDamage(
+  hit: Pick<ILocationDamage, 'armorDamage' | 'phaseDamage' | 'structureDamage'>,
+): number {
+  return hit.phaseDamage ?? hit.armorDamage + hit.structureDamage;
+}
+
+/** `explosionPhaseDamage` as its DamageApplied event records it. */
 export function explosionPhaseDamageField(
-  hit: Pick<ILocationDamage, 'armorDamage' | 'damage' | 'structureDamage'>,
+  hit: Pick<
+    ILocationDamage,
+    'armorDamage' | 'damage' | 'phaseDamage' | 'structureDamage'
+  >,
 ): { readonly phaseDamage?: number } {
-  const kept = hit.armorDamage + hit.structureDamage;
+  const kept = explosionPhaseDamage(hit);
   return kept === hit.damage ? {} : { phaseDamage: kept };
 }

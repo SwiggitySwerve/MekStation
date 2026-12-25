@@ -74,6 +74,7 @@ export function prototypeSession(
     readonly armor?: number;
     readonly armorType?: string;
     readonly hasIndustrialStructure?: boolean;
+    readonly reinforcedStructure?: boolean;
     readonly unitType?: UnitType;
     readonly attackerQuirks?: readonly string[];
   } = {},
@@ -97,6 +98,9 @@ export function prototypeSession(
         unitType: options.unitType,
         unitQuirks: quirks,
         hasIndustrialStructure: options.hasIndustrialStructure,
+        ...(options.reinforcedStructure && {
+          structureTypeByLocation: { center_torso: 'reinforced' },
+        }),
         armorByLocation: { center_torso: options.armor ?? 0 },
         ...(options.armorType
           ? { armorTypeByLocation: { center_torso: options.armorType } }

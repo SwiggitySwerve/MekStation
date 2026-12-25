@@ -17,7 +17,10 @@ import {
   caseProtectionForLocation,
   resolveExplosionDamage,
 } from '@/utils/gameplay/ammoTracking';
-import { explosionPhaseDamageField } from '@/utils/gameplay/damage';
+import {
+  explosionPhaseDamage,
+  explosionPhaseDamageField,
+} from '@/utils/gameplay/damage';
 import {
   hasAutomaticSeat,
   recordedBattlefield,
@@ -301,7 +304,7 @@ export function applyExplosion(
         // Armor blown off and structure lost count toward the 20-point roll
         // (TWRulesExplosions.java:118-119, TWDamageManager.java:1012,1086).
         damageThisPhase: locationDamages.reduce(
-          (sum, hit) => sum + hit.armorDamage + hit.structureDamage,
+          (sum, hit) => sum + explosionPhaseDamage(hit),
           damaged.damageThisPhase ?? 0,
         ),
       },

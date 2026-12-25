@@ -14,6 +14,7 @@ import type {
   CriticalSlotManifest,
 } from '../criticalHitResolution/types';
 import type { ArmorTypeByLocation } from './specialArmor';
+import type { StructureTypeByLocation } from './structureTypes';
 
 export type RearArmorLocation = 'center_torso' | 'left_torso' | 'right_torso';
 
@@ -51,6 +52,7 @@ export interface IUnitDamageState {
   readonly armorTypeByLocation?: ArmorTypeByLocation;
   readonly unitQuirks?: readonly string[];
   readonly hasIndustrialStructure?: boolean;
+  readonly structureTypeByLocation?: StructureTypeByLocation;
   /** Points the Cowl quirk can still stop of a hit on the head. */
   readonly cowlArmor?: number;
   readonly pilotWounds: number;

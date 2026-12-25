@@ -53,6 +53,8 @@ interface IScenario {
   readonly structure: number;
   /** Armor already shot away before the explosion. */
   readonly currentArmor?: number;
+  /** Structure that takes more or less than the damage. */
+  readonly structureType?: 'composite' | 'reinforced';
   readonly secondBin?: boolean;
 }
 
@@ -88,6 +90,9 @@ function sessionFor(scenario: IScenario): IGameSession {
         center_torso: scenario.inner?.structure ?? 21,
         [location]: scenario.structure,
       },
+      ...(scenario.structureType && {
+        structureTypeByLocation: { [location]: scenario.structureType },
+      }),
       caseProtection: {
         ...(scenario.level === 'none' ? {} : { [location]: scenario.level }),
         ...(scenario.inner?.level
@@ -419,6 +424,30 @@ describe.each(SITES)('explosion containment: %s', (_name, explode) => {
     expect(outcome.unit.structure.center_torso).toBe(21);
     expect(outcome.unit.destroyed).toBe(false);
   });
+
+  // TWDamageManager.java:979-1092; the excess of 12 structure goes inward.
+  it.each([
+    ['composite', 'none', 5, 2, 21, 5],
+    ['composite', 'none', 10, 0, 17, 16],
+    ['composite', 'case', 10, 0, 21, 12],
+    ['composite', 'case_ii', 5, 10, 21, 5],
+    ['reinforced', 'none', 10, 7, 21, 10],
+    ['reinforced', 'none', 27, 0, 18, 15],
+    ['reinforced', 'case', 20, 2, 21, 20],
+    ['reinforced', 'case', 27, 0, 21, 12],
+    ['reinforced', 'case_ii', 5, 11, 21, 5],
+  ] as const)(
+    '%s structure with protection %s and %i damage keeps %i of 12, the center torso %i',
+    (structureType, level, damage, left, center, phase) => {
+      const { unit } = explode(
+        { ...torso, structureType, level, damage },
+        CRITS_PREVENTED,
+      );
+      expect(unit.structure.right_torso).toBe(left);
+      expect(unit.structure.center_torso).toBe(center);
+      expect(unit.damageThisPhase).toBe(phase);
+    },
+  );
 });
 
 /** MegaMek 48fcb2f64a1b CoreRulesExplosions.java:57-111, CoreRulesPilot.java:188. */
@@ -493,6 +522,21 @@ describe.each(SITES)('capped explosions: %s', (_name, explode) => {
 
     expect(outcome.unit.structure.center_torso).toBe(11);
   });
+
+  it.each([
+    ['composite', 0, 7],
+    ['reinforced', 2, 21],
+  ] as const)(
+    'gives %s structure of 12 the same 20: %i left, the center torso %i',
+    (structureType, left, center) => {
+      const { unit } = explode(
+        { ...torso, level: 'none', structure: 12, structureType },
+        [],
+      );
+      expect(unit.structure.right_torso).toBe(left);
+      expect(unit.structure.center_torso).toBe(center);
+    },
+  );
 
   it.each([
     [true, 1],

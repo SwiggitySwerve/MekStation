@@ -10,6 +10,7 @@ import { applyPhysicalCriticalHits } from '@/simulation/runner/phases/physicalAt
 
 import { buildDefaultComponentDamageState } from '../componentDamage';
 import { resolveCriticalHits } from '../criticalHitResolution';
+import { criticalRollModifier } from '../criticalHitResolution/criticalRollModifier';
 import { appendPhysicalCriticalChecks } from '../gameSessionPhysicalCriticals';
 import { unitFallEvents } from '../unitFall';
 import {
@@ -120,6 +121,34 @@ it.each(Object.entries(PHYSICAL))(
     expect(criticalEvents(play(bare, 8))).toHaveLength(1);
   },
 );
+
+/** TWGameManager.java:23298-23301. */
+it.each(Object.entries({ ...PHYSICAL, ...THROUGH_ARMOR, 'a fall': fall }))(
+  'reinforced structure takes 1 off a critical roll from %s',
+  (cause, play) => {
+    const count = (roll: number) =>
+      criticalEvents(
+        play(
+          prototypeSession([], {
+            armor: cause === 'a fall' ? 0 : 20,
+            reinforcedStructure: true,
+          }),
+          roll,
+        ),
+      ).length;
+    expect(count(8)).toBe(0);
+    expect(count(9)).toBe(1);
+  },
+);
+
+it('a hit in the back meets the reinforced structure of the torso', () => {
+  const target = {
+    armor: {},
+    structureTypeByLocation: { left_torso: 'reinforced' },
+  } as const;
+  expect(criticalRollModifier(target, 'left_torso_rear')).toBe(-1);
+  expect(criticalRollModifier(target, 'right_torso')).toBe(0);
+});
 
 /** TWGameManager.java:23292-23295 and 23403-23405. */
 describe('an IndustrialMech', () => {

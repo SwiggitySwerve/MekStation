@@ -1,4 +1,7 @@
+import { getFrontCombatLocation, type CombatLocation } from '@/types/gameplay';
+
 import type { ArmorTypeByLocation } from '../damage/specialArmor';
+import type { StructureTypeByLocation } from '../damage/structureTypes';
 
 import { getCriticalRollQuirkModifier } from '../quirkModifiers/defensiveQuirks';
 
@@ -10,13 +13,15 @@ export interface ICriticalRollTarget {
   readonly armorTypeByLocation?: ArmorTypeByLocation;
   /** An IndustrialMech; no other unit states it. */
   readonly hasIndustrialStructure?: boolean;
+  readonly structureTypeByLocation?: StructureTypeByLocation;
 }
 
 /**
  * What the struck unit itself adds to a critical roll, whatever caused the
  * roll: its quirks, -2 while the location still has Anti-Penetrative Ablation
- * armor, and +2 for an IndustrialMech. MegaMek 48fcb2f64 `criticalEntity`,
- * TWGameManager.java:23254-23264 and 23292-23295.
+ * armor, +2 for an IndustrialMech and -1 for a location of reinforced
+ * structure. MegaMek 48fcb2f64 `criticalEntity`, TWGameManager.java:23254-23264
+ * and 23292-23301.
  */
 export function criticalRollModifier(
   target: ICriticalRollTarget,
@@ -25,9 +30,13 @@ export function criticalRollModifier(
   const type = target.armorTypeByLocation?.[location] ?? '';
   const ablates =
     (target.armor[location] ?? 0) > 0 && /^anti[^a-z]?penetrative/i.test(type);
+  const structureLocation = getFrontCombatLocation(location as CombatLocation);
   return (
     getCriticalRollQuirkModifier(target.unitQuirks) +
     (ablates ? -2 : 0) +
-    (target.hasIndustrialStructure ? 2 : 0)
+    (target.hasIndustrialStructure ? 2 : 0) -
+    (target.structureTypeByLocation?.[structureLocation] === 'reinforced'
+      ? 1
+      : 0)
   );
 }

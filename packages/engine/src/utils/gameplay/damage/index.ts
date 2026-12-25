@@ -16,6 +16,7 @@ export { resolveDamage, resolveInternalDamage } from './resolve';
 export {
   armorNegatedHit,
   hardenedCriticalModifier,
+  explosionPhaseDamage,
   explosionPhaseDamageField,
   phaseDamageField,
   phaseDamageOf,
