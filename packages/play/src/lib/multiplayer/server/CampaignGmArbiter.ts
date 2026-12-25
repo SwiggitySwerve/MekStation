@@ -420,7 +420,7 @@ export class CampaignGmArbiter {
    * and listeners notified.
    *
    * Returns `null` when no proposal with that id is queued (already
-   * resolved by the host, mode flipped, or the timer fired twice).
+   * resolved by the host, or the timer fired twice).
    */
   autoVetoForTimeout = (proposalId: string): GuestProposalResult | null => {
     const entry = this.pending.get(proposalId);

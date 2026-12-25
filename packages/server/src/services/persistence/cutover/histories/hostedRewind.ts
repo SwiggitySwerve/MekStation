@@ -22,13 +22,13 @@ import type { IEventHistorySupersession } from '@/lib/events/journal/EventHistor
 import type { IGameEvent } from '@/types/gameplay';
 
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
-import { matchStreamRef } from '@/lib/multiplayer/server/history/GmCombatRewindPreview';
-import { readMatchSupersessionChain } from '@/lib/multiplayer/server/matchSupersessionChain';
 import {
   type IActivatedRewindPath,
   readActivatedBranchGameEvents,
   readActivatedRewindPath,
-} from '@/lib/multiplayer/server/ServerMatchHostRewindRebuild';
+} from '@/lib/multiplayer/server/history/activatedRewindPath';
+import { matchStreamRef } from '@/lib/multiplayer/server/history/GmCombatRewindPreview';
+import { readMatchSupersessionChain } from '@/lib/multiplayer/server/matchSupersessionChain';
 
 import type { SqliteLinkReader } from '../links/sqliteLinkReader';
 import type { IStoredEventRow } from './hostedHistories';
