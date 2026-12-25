@@ -1,4 +1,8 @@
-/** The colours and shapes the two sides have on the battle map. */
+import type { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
+
+import { EXTRA_SIDE_LOOKS, isExtraSide } from '@/components/gameplay/sideLook';
+
+/** The colours and shapes the first two sides have on the battle map. */
 const SIDE_LOOK = {
   player: {
     edge: 'border-t-tactical-allied',
@@ -9,6 +13,12 @@ const SIDE_LOOK = {
     mark: 'bg-tactical-opposing rotate-45',
   },
 } as const;
+
+/** Any later side of a free-for-all: a square in its map colour. */
+const EXTRA_LOOK = {
+  edge: 'border-t-[var(--side-color)]',
+  mark: 'bg-[var(--side-color)]',
+};
 
 /**
  * One side of a hosted match: its name in its colour over a list of seats.
@@ -22,7 +32,7 @@ export function SidePanel({
   children,
 }: {
   readonly name: string;
-  readonly battleSide: keyof typeof SIDE_LOOK;
+  readonly battleSide: `${GameSide}`;
   /** What the side adds up to, under its name. */
   readonly summary?: string;
   /** Acts on the whole side, at the right end of its heading. */
@@ -30,11 +40,13 @@ export function SidePanel({
   /** One `<li>` per seat. */
   readonly children: React.ReactNode;
 }): React.ReactElement {
-  const look = SIDE_LOOK[battleSide];
+  const side = battleSide as GameSide;
+  const extra = isExtraSide(side) ? EXTRA_SIDE_LOOKS[side].varClass : '';
+  const look = isExtraSide(side) ? EXTRA_LOOK : SIDE_LOOK[side];
   return (
     <section
       aria-label={name}
-      className={`border-border-theme bg-surface-base min-w-0 rounded-lg border border-t-2 ${look.edge}`}
+      className={`border-border-theme bg-surface-base min-w-0 rounded-lg border border-t-2 ${extra} ${look.edge}`}
     >
       <div className="border-border-theme-subtle flex items-center justify-between gap-3 border-b px-4 py-2">
         <div className="min-w-0 leading-tight">

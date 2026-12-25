@@ -9,7 +9,6 @@ import type { IAwayCampaign } from '@/lib/multiplayer/awayCampaign';
 import type { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 
 import { pilotStatusDisplayLabel } from '@/components/campaign/campaignStatusLabels';
-import { factionName } from '@/components/campaign/factionName';
 import {
   Card,
   DataTable,
@@ -19,6 +18,7 @@ import {
   type DataColumn,
 } from '@/components/ui';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
+import { factionName } from '@/lib/campaign/factionName';
 import { formatCBills } from '@/types/campaign/Money';
 
 type Unit = IAwayCampaign['units'][number];
