@@ -18,8 +18,13 @@ const base: ICampaign = {
 const usual = global.fetch;
 let version: number;
 let hold: Promise<void> | undefined;
+/** Fails once the page gives the request up. */
+const givenUp = (signal?: AbortSignal | null) =>
+  new Promise<never>((_done, fail) => {
+    signal?.addEventListener('abort', () => fail(signal.reason as Error));
+  });
 /** Record reads, each answered with what was saved when it was asked for. */
-const read = jest.fn(async (): Promise<Response> => {
+const read = jest.fn(async (_url: string, init?: RequestInit) => {
   const saved = JSON.stringify(
     buildSerializedCampaign(
       { ...base, name: `Version ${version}` },
@@ -27,7 +32,7 @@ const read = jest.fn(async (): Promise<Response> => {
       version,
     ),
   );
-  await hold;
+  await Promise.race([hold, givenUp(init?.signal)]);
   return {
     ok: true,
     status: 200,
@@ -49,6 +54,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  jest.restoreAllMocks();
   global.fetch = usual;
 });
 
@@ -70,4 +76,47 @@ it('ends with the newest record when an older answer comes last', async () => {
   version = 3;
   await readGuestCampaignAgain('shared');
   expect(shown()).toBe('Version 3');
+});
+
+it('gives up a read that never gets an answer, and shows the newest record', async () => {
+  const limit = new AbortController();
+  const timeout = jest
+    .spyOn(AbortSignal, 'timeout')
+    .mockReturnValueOnce(limit.signal);
+  useCampaignStore().setState({ campaign: base });
+  hold = new Promise(() => undefined);
+  const first = readGuestCampaignAgain('shared');
+  await settle();
+  version = 2;
+  hold = undefined;
+  const later = readGuestCampaignAgain('shared');
+  await settle();
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(timeout).toHaveBeenCalledWith(15_000);
+
+  limit.abort(new Error('too late'));
+  await Promise.all([first, later]);
+  expect(read).toHaveBeenCalledTimes(2);
+  expect(shown()).toBe('Version 2');
+});
+
+it('does not read again for a campaign the player has left', async () => {
+  useCampaignStore().setState({ campaign: base });
+  let release: () => void = () => undefined;
+  hold = new Promise((done) => (release = done));
+  const first = readGuestCampaignAgain('shared');
+  await settle();
+  const later = readGuestCampaignAgain('shared');
+  // They open their own campaign as soon as the first answer is shown.
+  const leave = useCampaignStore().subscribe(({ campaign }) => {
+    if (campaign?.name !== 'Version 1') return;
+    leave();
+    useCampaignStore().setState({
+      campaign: { ...base, id: 'own', name: 'Own' },
+    });
+  });
+  release();
+  await Promise.all([first, later]);
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(shown()).toBe('Own');
 });

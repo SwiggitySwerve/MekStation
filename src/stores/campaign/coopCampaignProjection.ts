@@ -39,6 +39,9 @@ export function projectStateOntoCampaignStore(
   else store.setState({ campaign: projected });
 }
 
+/** A read without an answer must not hold up the ones after it for good. */
+const READ_TIMEOUT_MS = 15_000;
+
 /** The guest reads under way, by campaign; `again` when one was asked for since. */
 const reading = new Map<string, { again: boolean; done: Promise<void> }>();
 
@@ -50,7 +53,9 @@ const reading = new Map<string, { again: boolean; done: Promise<void> }>();
  */
 async function readOnce(campaignId: string): Promise<void> {
   const before = useCampaignMirrorStore.getState().campaign;
-  await useCampaignPersistenceStore.getState().loadCampaign(campaignId);
+  await useCampaignPersistenceStore
+    .getState()
+    .loadCampaign(campaignId, AbortSignal.timeout(READ_TIMEOUT_MS));
   const { campaign: after } = useCampaignMirrorStore.getState();
   if (after !== before)
     projectStateOntoCampaignStore(getCampaignStore(), campaignId, after);
@@ -60,6 +65,7 @@ async function readOnce(campaignId: string): Promise<void> {
  * Read the host's saved record again for a guest, one read at a time: of two
  * at once the older answer could come last and put the older campaign back.
  * Asked for during a read, one more follows it, and the promise waits for that.
+ * None follows once the player has opened another campaign.
  */
 export function readGuestCampaignAgain(campaignId: string): Promise<void> {
   const current = reading.get(campaignId);
@@ -74,7 +80,10 @@ export function readGuestCampaignAgain(campaignId: string): Promise<void> {
       do {
         entry.again = false;
         await readOnce(campaignId);
-      } while (entry.again);
+      } while (
+        entry.again &&
+        getCampaignStore().getState().campaign?.id === campaignId
+      );
     } finally {
       reading.delete(campaignId);
     }
