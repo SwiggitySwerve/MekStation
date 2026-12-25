@@ -21,8 +21,10 @@ import { Money } from '@/types/campaign/Money';
 import {
   unitMarketProcessor,
   personnelMarketProcessor,
-  contractMarketProcessor,
+  createContractMarketProcessor,
 } from '../marketProcessors';
+
+const contractMarketProcessor = createContractMarketProcessor();
 
 // A month start draws contract offers, which need the map.
 beforeAll(loadStarMap);

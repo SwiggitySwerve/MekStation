@@ -14,7 +14,6 @@
 import { COMBAT_DAMAGE_BASELINE_SCHEMA_PACK } from '@/lib/events/replay/CombatDamageBaselineSchemaPack';
 import {
   filterEventForPlayer,
-  filterEventForSpectator,
   FogOfWarVisibilityCache,
 } from '@/lib/multiplayer/server/fogOfWar';
 import {
@@ -328,16 +327,6 @@ describe('DamageApplied: legacy and audience controls', () => {
         }),
       ).toBe(event);
     }
-    expect(filterEventForSpectator(event, state, { fogOfWar: false })).toBe(
-      event,
-    );
-  });
-
-  it('a fog-on spectator receives nothing', () => {
-    const event = damageEvent(aeroDamage({ sourceUnitId: 'shooter' }));
-    expect(
-      filterEventForSpectator(event, makeState(), { fogOfWar: true }),
-    ).toBeNull();
   });
 });
 

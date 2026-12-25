@@ -563,7 +563,7 @@ describe('U94 - the small-gap tail and live fan-out obey the baseline law', () =
     const { host, session, roomCode } = await journalSession();
     await host._commitEventsForTests(hiddenPilot('gm', 'pilot-gm-only'));
     await appendCheckpoint(host);
-    session.hostDisconnected();
+    host.close();
 
     const rebuilt = new CampaignMatchHost({
       campaignId: CAMPAIGN_ID,

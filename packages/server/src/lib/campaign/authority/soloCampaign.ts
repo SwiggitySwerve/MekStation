@@ -129,6 +129,7 @@ export function createSoloCampaign(
     .immediate();
 }
 
+/** What the stored record says the rules are; only the tests ask. */
 export function readSoloRules(access: ISoloCampaignAccess): {
   readonly head: SoloHead;
   readonly rules: ReturnType<typeof reviewHouseRules>;
