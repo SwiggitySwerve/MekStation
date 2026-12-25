@@ -6,10 +6,6 @@
  * silently, and that uninstall stops the bridge.
  */
 
-import type { StoreApi } from 'zustand';
-
-import { createStore } from 'zustand/vanilla';
-
 import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
@@ -18,27 +14,8 @@ import {
   installCampaignPersistenceWiring,
   uninstallCampaignPersistenceWiring,
 } from '../campaignPersistenceWiring';
-import { registerCampaignStoreAccessor } from '../campaignStoreAccessor';
 import { useCampaignPersistenceStore } from '../useCampaignPersistenceStore';
-
-interface MockCampaignStore {
-  campaign: ICampaign | null;
-  updateCampaign: (updates: Partial<ICampaign>) => void;
-}
-
-type MockAccessor = Parameters<typeof registerCampaignStoreAccessor>[0];
-
-function makeMockStore(initial: ICampaign | null): StoreApi<MockCampaignStore> {
-  return createStore<MockCampaignStore>((set, get) => ({
-    campaign: initial,
-    updateCampaign: (updates) => {
-      const current = get().campaign;
-      set({
-        campaign: current ? { ...current, ...updates } : (updates as ICampaign),
-      });
-    },
-  }));
-}
+import { registerStubCampaignStore } from './stubCampaignStore.test-helpers';
 
 describe('campaignPersistenceWiring', () => {
   let campaign: ICampaign;
@@ -55,10 +32,7 @@ describe('campaignPersistenceWiring', () => {
   });
 
   it('marks the persistence store dirty when the live campaign mutates', () => {
-    const store = makeMockStore(campaign);
-    registerCampaignStoreAccessor(
-      () => store as unknown as ReturnType<MockAccessor>,
-    );
+    const store = registerStubCampaignStore(campaign);
     installCampaignPersistenceWiring();
     expect(useCampaignPersistenceStore.getState().dirty).toBe(false);
 
@@ -67,10 +41,7 @@ describe('campaignPersistenceWiring', () => {
   });
 
   it('does not mark dirty when a campaign is first loaded from null', () => {
-    const store = makeMockStore(null);
-    registerCampaignStoreAccessor(
-      () => store as unknown as ReturnType<MockAccessor>,
-    );
+    const store = registerStubCampaignStore(null);
     installCampaignPersistenceWiring();
 
     // null -> campaign is a load, not an edit.
@@ -83,10 +54,7 @@ describe('campaignPersistenceWiring', () => {
   });
 
   it('is idempotent — a second install does not double-subscribe', () => {
-    const store = makeMockStore(campaign);
-    registerCampaignStoreAccessor(
-      () => store as unknown as ReturnType<MockAccessor>,
-    );
+    const store = registerStubCampaignStore(campaign);
     installCampaignPersistenceWiring();
     installCampaignPersistenceWiring();
 
@@ -95,10 +63,7 @@ describe('campaignPersistenceWiring', () => {
   });
 
   it('uninstall stops the dirty bridge', () => {
-    const store = makeMockStore(campaign);
-    registerCampaignStoreAccessor(
-      () => store as unknown as ReturnType<MockAccessor>,
-    );
+    const store = registerStubCampaignStore(campaign);
     installCampaignPersistenceWiring();
     uninstallCampaignPersistenceWiring();
     useCampaignPersistenceStore.getState().reset();
