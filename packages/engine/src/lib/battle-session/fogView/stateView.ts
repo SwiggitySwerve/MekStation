@@ -21,6 +21,7 @@ import type { SideKnowledge } from './knowledge';
 
 import { isUnknownMinefield } from '../hiddenMinefields';
 import { knownRosterUnit, lostUnitState, seenUnitState } from './unitView';
+import { ViewCopy } from './viewCopy';
 
 type StateKey = keyof IGameState;
 
@@ -239,16 +240,15 @@ function knownMission(
   );
 }
 
-/** Drops keys without a value, as JSON does, so views compare alike. */
-function asJson<T>(value: T): T {
-  return JSON.parse(JSON.stringify(value)) as T;
-}
-
 /**
  * The view of `audience`. `contacts` is what it knows of units it does not
- * own. The result is plain JSON and shares nothing with the full state.
+ * own. The result is plain JSON and shares nothing with the full state. With the
+ * `copy` of the view before, what did not change is not built again.
  */
-export function buildFogView(source: IFogViewSource): IFogView {
+export function buildFogView(
+  source: IFogViewSource,
+  copy: ViewCopy = new ViewCopy(),
+): IFogView {
   const { session, audience, contacts } = source;
   const { currentState: state } = session;
   const own = new Set<string>();
@@ -316,7 +316,7 @@ export function buildFogView(source: IFogViewSource): IFogView {
       },
     },
   };
-  return withoutUnknownUnits(asJson(view), unknownUnits(source));
+  return copy.of(view, unknownUnits(source));
 }
 
 /** Units of the battle the audience has never had a contact for. */
@@ -330,29 +330,6 @@ export function unknownUnits({
       .filter((unit) => !ownsUnit(audience, unit) && !contacts[unit.id])
       .map((unit) => unit.id),
   );
-}
-
-/**
- * The last gate: a copy without any value or key that is an unknown unit's
- * id, whatever rule let it through. A list loses the entry, a record the key.
- */
-export function withoutUnknownUnits<T>(
-  value: T,
-  unknown: ReadonlySet<string>,
-): T {
-  const names = (entry: unknown): boolean =>
-    typeof entry === 'string' && unknown.has(entry);
-  const clean = (entry: unknown): unknown => {
-    if (Array.isArray(entry))
-      return entry.filter((item) => !names(item)).map(clean);
-    if (typeof entry !== 'object' || entry === null) return entry;
-    return Object.fromEntries(
-      Object.entries(entry)
-        .filter(([key, held]) => !unknown.has(key) && !names(held))
-        .map(([key, held]) => [key, clean(held)]),
-    );
-  };
-  return unknown.size === 0 ? value : (clean(value) as T);
 }
 
 /** What the event rules may ask about the audience. */
