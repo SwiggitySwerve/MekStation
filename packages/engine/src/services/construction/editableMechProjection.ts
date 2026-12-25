@@ -12,6 +12,7 @@ import type {
 } from '@/types/equipment/MountedEquipment';
 import type { Era } from '@/types/temporal/Era';
 import type { UnitState } from '@/unit-editor/unitState';
+import type { JumpJetType } from '@/utils/construction/movementCalculations';
 import type { UnitData } from '@/utils/construction/validate-bv-types';
 
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
@@ -25,6 +26,7 @@ import {
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import { calculateRatedWalkMP } from '@/utils/construction/engineCalculations';
 import { mountedCriticalName } from '@/utils/construction/equipmentBVCatalogData';
+import { mechJumpMP } from '@/utils/construction/frankenJump';
 import { getSlotParts } from '@/utils/construction/slotOperations/parts';
 import {
   joinPairedSlotTexts,
@@ -67,7 +69,9 @@ export function buildEditableArmorAllocation(
 
 export interface IEditableMechProjectionInput {
   readonly bvContext?: IMechBVContext;
+  /** The jets, as the editor counts them (`mechJumpMP`). */
   readonly jumpMP?: number;
+  readonly jumpJetType?: JumpJetType;
   readonly name: string;
   readonly chassis: string;
   readonly model: string;
@@ -114,6 +118,7 @@ export type EditableMechProjectionInput = IEditableMechProjectionInput &
 const PROJECTION_INPUT_FIELDS = {
   bvContext: true,
   jumpMP: true,
+  jumpJetType: true,
   name: true,
   chassis: true,
   model: true,
@@ -180,7 +185,7 @@ export function projectEditableMech(
   return {
     id,
     bvContext: state.bvContext,
-    jumpMP: state.jumpMP,
+    jumpMP: state.jumpMP === undefined ? undefined : mechJumpMP(state),
     chassis: state.chassis || state.name.split(' ')[0] || 'Unknown',
     variant:
       state.model || state.name.split(' ').slice(1).join(' ') || 'Custom',
