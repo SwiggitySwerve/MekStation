@@ -120,6 +120,7 @@ export interface ICatalogBattleSetting {
   readonly foe?: string;
   /** Hexes with heavy woods. */
   readonly woods?: readonly IHexCoordinate[];
+  readonly lightWoods?: readonly IHexCoordinate[];
   /** Hexes raised one level, or by `level`. */
   readonly hills?: readonly (IHexCoordinate & { readonly level?: number })[];
   /** Hexes with water of depth 1. */
@@ -142,11 +143,18 @@ export interface ICatalogBattleSetting {
 }
 
 function gridWith(setting: ICatalogBattleSetting): IHexGrid {
-  const { woods = [], water = [], hills = [], buildings = [] } = setting;
+  const {
+    woods = [],
+    lightWoods = [],
+    water = [],
+    hills = [],
+    buildings = [],
+  } = setting;
   const grid = createMinimalGrid(20);
   const hexes = new Map(grid.hexes);
   for (const [coord, terrain] of [
     ...woods.map((at) => [at, TerrainType.HeavyWoods] as const),
+    ...lightWoods.map((at) => [at, TerrainType.LightWoods] as const),
     ...water.map((at) => [at, WATER] as const),
     ...buildings.map(
       ({ q, r, cf }) =>
