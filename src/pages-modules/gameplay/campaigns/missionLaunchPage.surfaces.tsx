@@ -183,7 +183,7 @@ export function SinglePlayerMissionLaunchSurface({
                   label: 'Units Selected',
                   value: `${readinessProjection.selectedUnits.length} / ${readinessProjection.units.length}`,
                 },
-                ...(battle ? battleFacts(battle, loadedCampaign.forces) : []),
+                ...(battle ? battleFacts(battle, loadedCampaign) : []),
               ]}
             />
             <Notice className="mt-3" data-testid="mission-launch-error">
@@ -284,7 +284,7 @@ export function CoopMissionLaunchSurface({
           <CampaignFactList
             className="max-w-xl"
             data-testid="coop-launch-battle"
-            facts={battleFacts(battle, loadedCampaign.forces, () => groundText)}
+            facts={battleFacts(battle, loadedCampaign, () => groundText)}
           />
         )}
         {guest && !battle && (

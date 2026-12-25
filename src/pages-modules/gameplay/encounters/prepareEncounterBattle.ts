@@ -14,6 +14,7 @@ import {
   getAssignedUnitIds,
 } from '@/lib/battle-session/preBattleSessionBuilder';
 import { withCampaignConditions } from '@/lib/campaign/battle/battleCondition';
+import { encounterAllies } from '@/lib/campaign/contracts/contractBattles';
 import { fetchAssignedDesign } from '@/lib/campaign/fetchAssignedDesign';
 import { withCrewSkills } from '@/lib/campaign/personnel/vehicleCrew';
 import { settleQueuedBattles } from '@/stores/campaign/settleQueuedBattles';
@@ -37,6 +38,8 @@ interface IEncounterBattleInput {
   readonly opponentForce: IForce;
   readonly pilots: readonly IPilot[];
   readonly resolved: IResolvedLaunchCampaign;
+  /** The encounter being fought; its contract battle may bring allies. */
+  readonly encounterId?: string | null;
   readonly reviewedRules: (campaignId: string) => RecordedHouseRules;
   readonly gameConfig?: EncounterBattleConfig;
   readonly mapConfig?: IMapConfiguration;
@@ -58,6 +61,7 @@ export async function prepareEncounterBattle({
   opponentForce,
   pilots,
   resolved,
+  encounterId,
   reviewedRules,
   gameConfig,
   mapConfig,
@@ -79,6 +83,7 @@ export async function prepareEncounterBattle({
   if (roster) await settleQueuedBattles();
   // The campaign's people and units, when this battle is one of its own.
   const own = roster ? useCampaignRosterStore.getState() : undefined;
+  const shared = roster ? getCampaignStore().getState().campaign : null;
   const prepared = await buildPreparedBattleData({
     playerForce,
     opponentForce,
@@ -89,6 +94,8 @@ export async function prepareEncounterBattle({
       ? (unit) => fetchAssignedDesign(campaignId, unit)
       : undefined,
     optionalRules: gameConfig?.optionalRules,
+    allies:
+      shared && encounterId ? encounterAllies(shared, encounterId) : undefined,
   });
   if (!prepared.playerAdapted.length || !prepared.opponentAdapted.length)
     throw new Error('Failed to load unit data for one or both forces');

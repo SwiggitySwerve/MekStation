@@ -195,7 +195,7 @@ function collapsePilotStatuses(
   const out = new Map<string, PilotFinalStatus>();
   for (const outcome of outcomes) {
     for (const delta of outcome.unitDeltas) {
-      if (delta.side !== GameSide.Player) continue;
+      if (delta.side !== GameSide.Player || delta.playedBy) continue;
       out.set(delta.pilotRef ?? delta.unitId, delta.pilotState.finalStatus);
     }
   }

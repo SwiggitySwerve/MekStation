@@ -28,6 +28,7 @@ import {
 } from '@/lib/encounters/encounterRouteIdentity';
 import { isModeDisabled } from '@/lib/multiplayer/modeAvailability';
 import { useSyncRoomSelector } from '@/lib/p2p/useSyncRoomStore';
+import { EncounterAllies } from '@/pages-modules/gameplay/encounters/EncounterAllies';
 import {
   EncounterBattleRules,
   useEncounterBattleRules,
@@ -426,6 +427,11 @@ export default function PreBattlePage(): React.ReactElement {
                 opponent={opponentSummary}
               />
             </div>
+
+            <EncounterAllies
+              campaignId={launchLinkage?.campaignId}
+              encounterId={encounter.id}
+            />
           </>
         )}
 

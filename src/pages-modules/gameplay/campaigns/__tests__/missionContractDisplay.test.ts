@@ -60,7 +60,7 @@ it('tells the player what a battle will be fought in', () => {
       offeredOn: '3025-01-03',
       dueOn: '3025-01-10',
     },
-    new Map(),
+    { forces: new Map() },
   );
   expect(facts).toContainEqual({
     label: 'Conditions',

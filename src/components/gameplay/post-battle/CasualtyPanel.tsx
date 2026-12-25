@@ -178,6 +178,7 @@ export function CasualtyPanel({
   const casualties = outcome.unitDeltas.filter(
     (d) =>
       d.side === playerSide &&
+      !d.playedBy &&
       (d.finalStatus !== UnitFinalStatus.Intact ||
         readDeltaExitReason(outcome, d) !== null),
   );

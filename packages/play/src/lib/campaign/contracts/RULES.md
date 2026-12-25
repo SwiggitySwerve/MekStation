@@ -38,6 +38,11 @@ it is and no build that does not know it acts on it.
   sends (`selectBattleOpponents`), from the enemy faction's table where there is
   one. The percentage is the difficulty option times 85 to 120%, plus 5 points
   for each level of enemy morale (our own rule).
+- **The employer's units** (`employerAllies.ts`) are drawn when a battle is
+  offered and saved with it: one 'Mech under House command, two under
+  Integrated, medium ones, or light ones for a force on patrol or in training.
+  The computer plays them. They do not count towards the enemy's strength, and
+  nothing that happens to them reaches the roster, the pay or the salvage.
 - **An engagement of the player's own** can still be launched while no battle is
   open, and counts like any other.
 - **Enemy morale** is checked on the 1st of the month

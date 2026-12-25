@@ -6,6 +6,7 @@ import type { IContract } from '@/types/campaign/Mission';
 import { describeBattleConditions } from '@/constants/scenario/battleConditions';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import {
+  battleAllies,
   refusalCounts,
   refusedBattles,
 } from '@/lib/campaign/contracts/contractBattles';
@@ -110,20 +111,31 @@ function battleGoalLabel(battle: IContractBattle): string {
 /** What the player knows about an open battle before fighting it. */
 export function battleFacts(
   battle: IContractBattle,
-  forces: ReadonlyMap<string, Pick<IForce, 'name'>>,
+  campaign: Pick<ICampaign, 'coopSession'> & {
+    readonly forces: ReadonlyMap<string, Pick<IForce, 'name'>>;
+  },
   /** The words for the ground, where it is not simply the battle's own. */
   groundText = (own: string) => own,
 ): readonly { readonly label: string; readonly value: string }[] {
   const { terrain, conditions } = battleSetup(battle).mapConfig;
+  const allies = battleAllies(campaign, battle);
   const role = FORCE_ROLES.find(({ value }) => value === battle.role)?.label;
   return [
     { label: 'Battle', value: formatScenarioType(battle.scenarioType) },
     {
       label: 'Met By',
-      value: [forces.get(battle.forceId)?.name, role]
+      value: [campaign.forces.get(battle.forceId)?.name, role]
         .filter(Boolean)
         .join(' · '),
     },
+    ...(allies.length > 0
+      ? [
+          {
+            label: 'Allies',
+            value: `${allies.map(({ name }) => name).join(' and ')}, played by the computer`,
+          },
+        ]
+      : []),
     {
       label: 'Enemy Strength',
       value: `${battle.strengthPercent}% of the units you send`,

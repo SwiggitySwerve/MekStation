@@ -19,6 +19,7 @@ import {
   createDefaultCampaignOptions,
 } from '@/types/campaign/Campaign';
 import { CampaignType } from '@/types/campaign/CampaignType';
+import { createHostCoopSession } from '@/types/campaign/CoopSession';
 import { ForceRole, FormationLevel } from '@/types/campaign/enums';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { Money } from '@/types/campaign/Money';
@@ -150,6 +151,50 @@ describe('scenarioGenerationProcessor', () => {
 
     it('should process on Monday dates', () => {
       expect(eventsOn('2025-01-27')).toHaveLength(1);
+    });
+  });
+
+  describe('the employer’s units', () => {
+    const offered = (
+      commandRights: IContract['commandRights'],
+      overrides: Partial<ICampaign> = {},
+    ) => {
+      const contract = createMockContract({
+        employerId: 'Federated Suns',
+        commandRights,
+        terms: {} as IContract['terms'],
+        battles: [],
+      });
+      const campaign = createMockCampaign({
+        currentDate: new Date('3025-01-03T12:00:00.000Z'),
+        options: { ...createMockCampaign().options, useAtBScenarios: true },
+        combatTeams: [createMockTeam()],
+        missions: new Map([[contract.id, contract]]),
+        ...overrides,
+      });
+      const { missions } = createScenarioGenerationProcessor(
+        createConstantRandom(0.01),
+      ).process(campaign, campaign.currentDate).campaign;
+      const [battle, ...more] = (missions.get(contract.id) as IContract)
+        .battles!;
+      expect(more).toEqual([]);
+      // Whether a battle counts for victory depends on the command rights too.
+      return { ...battle, turningPoint: undefined };
+    };
+
+    it('joins the battle and changes nothing else in it', () => {
+      const alone = offered('Independent');
+      expect(alone).not.toHaveProperty('allies');
+      const ally = { unitRef: expect.any(String), name: expect.any(String) };
+      expect(offered('House')).toEqual({ ...alone, allies: [ally] });
+      expect(offered('Integrated')).toEqual({ ...alone, allies: [ally, ally] });
+    });
+
+    it('stays away from a shared campaign', () => {
+      const coopSession = createHostCoopSession('ABC234', 'session');
+      expect(offered('Integrated', { coopSession })).not.toHaveProperty(
+        'allies',
+      );
     });
   });
 

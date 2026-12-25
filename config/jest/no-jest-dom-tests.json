@@ -2019,6 +2019,7 @@
   "packages/play/src/lib/campaign/contracts/__tests__/contractLength.test.ts",
   "packages/play/src/lib/campaign/contracts/__tests__/contractLocation.test.ts",
   "packages/play/src/lib/campaign/contracts/__tests__/contractPayOptions.test.ts",
+  "packages/play/src/lib/campaign/contracts/__tests__/employerAllies.test.ts",
   "packages/play/src/lib/campaign/contracts/__tests__/enemySkill.test.ts",
   "packages/play/src/lib/campaign/contracts/__tests__/followUpContract.test.ts",
   "packages/play/src/lib/campaign/contracts/__tests__/missedBattles.test.ts",

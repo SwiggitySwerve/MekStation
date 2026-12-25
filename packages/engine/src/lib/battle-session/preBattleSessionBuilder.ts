@@ -8,6 +8,7 @@ import type {
   BattleUnitManifest,
   BattleUnitManifestEntry,
 } from '@/types/campaign/BattleUnitManifest';
+import type { IBattleAlly } from '@/types/campaign/ContractBattle';
 import type { IForce } from '@/types/force';
 import type { IPilot } from '@/types/pilot';
 
@@ -20,6 +21,7 @@ import { refMatchesRecordedSource } from '@/lib/campaign/readiness/rosterDesignR
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { isCustomCombatReference } from '@/services/units/customCombatDefinition';
 import { customCombatVersionReader } from '@/services/units/customCombatVersionReader';
+import { ForcePosition } from '@/types/force';
 import { GameSide, type IGameUnit } from '@/types/gameplay';
 import { assertFamilyInCampaign } from '@/types/unit/CombatUnitFamily';
 import { parseUnitReference } from '@/types/unit/UnitIndex';
@@ -67,6 +69,8 @@ interface IBuildPreparedBattleDataInput {
   campaignRoster?: readonly CampaignRosterBinding[] | null;
   /** The battle's optional rules; they decide whether pilots start with Edge. */
   readonly optionalRules?: readonly string[];
+  /** Units beside the player's force that the computer plays. */
+  readonly allies?: readonly IBattleAlly[];
 }
 
 export interface IPreparedBattleData {
@@ -412,9 +416,21 @@ export async function buildPreparedBattleData({
   campaignRoster,
   campaignDefinitionReader,
   optionalRules,
+  allies = [],
 }: IBuildPreparedBattleDataInput): Promise<IPreparedBattleData> {
-  const playerAssignments =
+  const forceAssignments =
     playerForce?.assignments.filter(hasAssignedUnit) ?? [];
+  // The allies come last, so the units of the force keep their ids.
+  const playerAssignments = [
+    ...forceAssignments,
+    ...allies.map(({ unitRef }, index) => ({
+      id: `ally-${index + 1}`,
+      pilotId: null,
+      unitId: unitRef,
+      position: ForcePosition.Member,
+      slot: forceAssignments.length + index + 1,
+    })),
+  ];
   const opponentAssignments =
     opponentForce?.assignments.filter(hasAssignedUnit) ?? [];
 
@@ -459,12 +475,22 @@ export async function buildPreparedBattleData({
     playerResolvedUnitRefs,
     optionalRules,
   );
+  const allyIds = new Set(
+    playerSessionAdapted.slice(forceAssignments.length).map(({ id }) => id),
+  );
 
   return {
     ...(assignedCatalogUnits.length ? { assignedCatalogUnits } : {}),
     playerAdapted: playerSessionAdapted,
     opponentAdapted: opponentSessionAdapted,
-    gameUnits,
-    unitManifest: buildPlayerUnitManifest(playerAssignments),
+    gameUnits: gameUnits.map((unit) =>
+      allyIds.has(unit.id) ? { ...unit, playedBy: 'computer' as const } : unit,
+    ),
+    unitManifest: {
+      ...buildPlayerUnitManifest(playerAssignments),
+      ...Object.fromEntries(
+        Array.from(allyIds, (id) => [id, { notOnRoster: true as const }]),
+      ),
+    },
   };
 }

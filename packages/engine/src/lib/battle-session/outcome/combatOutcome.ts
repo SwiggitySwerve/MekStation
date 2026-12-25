@@ -396,6 +396,7 @@ function unitToDelta(
     ...(unit.campaignCondition && {
       openingCondition: unit.campaignCondition,
     }),
+    ...(unit.playedBy && { playedBy: unit.playedBy }),
     ...(criticalHits && { criticalHits }),
     ...(used && { bombsUsed: used }),
     heatEnd: state?.heat ?? 0,

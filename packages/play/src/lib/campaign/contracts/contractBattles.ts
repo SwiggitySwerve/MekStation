@@ -4,7 +4,11 @@
  * `contract.battles` is absent on a contract signed without weekly battles,
  * and every function here leaves such a contract as it is.
  */
-import type { IContractBattle } from '@/types/campaign/ContractBattle';
+import type { ICampaign } from '@/types/campaign/Campaign';
+import type {
+  IBattleAlly,
+  IContractBattle,
+} from '@/types/campaign/ContractBattle';
 import type { IContract, IMission } from '@/types/campaign/Mission';
 
 import { isContractInert } from '@/types/campaign/ContractLifecycleRules';
@@ -129,6 +133,30 @@ export const isBattleEncounter = (
   !!mission &&
   isContract(mission) &&
   !!mission.battles?.some((battle) => battle.encounterId === encounterId);
+
+/**
+ * The employer's units in a battle. None in a co-op campaign, whose missions
+ * have no place for them, not even in a battle offered before it was shared.
+ */
+export const battleAllies = (
+  campaign: Pick<ICampaign, 'coopSession'>,
+  battle: IContractBattle | undefined,
+): readonly IBattleAlly[] =>
+  campaign.coopSession ? [] : (battle?.allies ?? []);
+
+/** The employer's units in the battle an encounter was opened for. */
+export function encounterAllies(
+  campaign: Pick<ICampaign, 'coopSession' | 'missions'>,
+  encounterId: string,
+): readonly IBattleAlly[] {
+  for (const mission of campaign.missions.values()) {
+    const battle =
+      isContract(mission) &&
+      mission.battles?.find((one) => one.encounterId === encounterId);
+    if (battle) return battleAllies(campaign, battle);
+  }
+  return [];
+}
 
 /** Links the encounter opened for a battle, so its result finds the way back. */
 export function linkBattleEncounter<T extends IMission>(
