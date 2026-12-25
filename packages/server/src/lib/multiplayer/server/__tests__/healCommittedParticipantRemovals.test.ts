@@ -107,7 +107,7 @@ async function gmJoin(
     verifiedPlayerId: 'pid_host',
     logger: { error: jest.fn(), log: jest.fn(), warn: jest.fn() },
     membership,
-    replicaStore: null,
+    grantChannel: null,
   });
   socket.inbound({
     kind: 'CampaignJoin',

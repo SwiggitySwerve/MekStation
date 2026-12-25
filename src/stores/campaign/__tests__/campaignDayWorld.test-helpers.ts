@@ -4,22 +4,16 @@
  * processor registered. Pilot requests go to the real Pages Router handlers
  * over the real `PilotService` / `PilotRepository` on in-memory SQLite, each
  * held until the test serves and answers it (heldPilotRequests). Campaign
- * requests go to a small versioned record stub; the co-op host answers only
- * when the test says so. No sleeps.
+ * requests go to a small versioned record stub, which holds its answer to a
+ * save when the test says so. No sleeps.
  */
 
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
-import type { ICampaignIntent } from '@/types/campaign/CampaignSync';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
-import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { withIdentityManifest } from '@/lib/campaign/__tests__/identityBattleUnitManifest';
-import {
-  _resetCampaignSyncTransportsForTest,
-  registerCampaignSyncTransport,
-  type ICampaignSyncTransport,
-} from '@/lib/campaign/coop/campaignSyncTransport';
+import { _resetCampaignSyncTransportsForTest } from '@/lib/campaign/coop/campaignSyncTransport';
 import {
   getDayPipeline,
   _resetDayPipeline,
@@ -73,8 +67,6 @@ import {
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
 const postBattleProcessor = createPostBattleProcessor(campaignDayStores);
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 // =============================================================================
 // Campaign record stub: the item route's version compare-and-swap and read
@@ -131,100 +123,6 @@ function routeCampaignRequests(server: ICampaignServer): void {
 }
 
 // =============================================================================
-// A co-op host that answers AdvanceDay only when the test says so
-// =============================================================================
-
-export interface IControlledHost {
-  readonly transport: ICampaignSyncTransport;
-  readonly sent: ICampaignIntent[];
-  /**
-   * The host commits the AdvanceDay as the real one does: the record moves a
-   * day and a version and owes that day's work, then the intent is acked.
-   */
-  readonly commit: () => void;
-  /** The host refuses the AdvanceDay with an Error frame. */
-  readonly refuse: () => void;
-}
-
-function controlledHost(
-  server: ICampaignServer,
-  matchId: string,
-): IControlledHost {
-  const handlers = new Set<(message: IServerMessage) => void>();
-  const sent: ICampaignIntent[] = [];
-  const emit = (message: IServerMessage): void =>
-    [...handlers].forEach((handler) => handler(message));
-  return {
-    sent,
-    commit: () => {
-      const record = server.record as SerializedCampaign;
-      server.record = {
-        ...record,
-        version: record.version + 1,
-        body: {
-          ...record.body,
-          currentDate: new Date(
-            Date.parse(record.body.currentDate) + DAY_MS,
-          ).toISOString(),
-          owedDayWork: [
-            ...(record.body.owedDayWork ?? []),
-            record.body.currentDate,
-          ],
-        },
-      };
-      const ts = new Date().toISOString();
-      emit({
-        kind: 'CampaignEvent',
-        matchId,
-        ts,
-        event: {
-          sequence: 3,
-          campaignId: sent[sent.length - 1].campaignId,
-          ts,
-          authorPlayerId: 'host-player',
-          type: 'CampaignDayAdvanced',
-          scope: 'campaign',
-          payload: { newDay: sent.length },
-        },
-      } as IServerMessage);
-      emit({
-        kind: 'IntentAck',
-        matchId,
-        ts,
-        intentId: sent[sent.length - 1].intentId,
-      } as IServerMessage);
-    },
-    refuse: () =>
-      emit({
-        kind: 'Error',
-        intentId: sent[sent.length - 1].intentId,
-        code: 'INVALID_INTENT',
-        reason: 'not now',
-      } as unknown as IServerMessage),
-    transport: {
-      matchId,
-      playerId: 'host-player',
-      role: 'host',
-      sendProposal: jest.fn(),
-      sendDecision: jest.fn(),
-      sendParticipation: jest.fn(),
-      sendHostIntent: (intent) => {
-        sent.push(intent as ICampaignIntent);
-      },
-      onFrame: (handler) => {
-        handlers.add(handler);
-        return () => {
-          handlers.delete(handler);
-        };
-      },
-      onError: () => () => undefined,
-      close: jest.fn(),
-      lastSeq: () => -1,
-    },
-  };
-}
-
-// =============================================================================
 // World
 // =============================================================================
 
@@ -251,7 +149,7 @@ export function resetDayWorld(): void {
   resetCampaignPilotRecordsForTests();
 }
 
-export type DayWorldMode = 'single' | 'coop' | 'liveHost';
+export type DayWorldMode = 'single' | 'coop';
 
 export interface IDayWorldOptions {
   readonly matchId: string;
@@ -264,10 +162,8 @@ export interface IDayWorldOptions {
 
 /**
  * A campaign on `date` with one vault pilot on its roster and only
- * `processor` registered. `coop` makes it a saved co-op host campaign;
- * `liveHost` also registers a host transport, so the day goes through the
- * host (advanceCoopDayThroughHost); without it a co-op day runs locally and
- * its save is asynchronous (commitDay).
+ * `processor` registered. `coop` makes it a saved co-op host campaign, whose
+ * day waits for its save (advanceCoopDay).
  */
 export async function buildDayWorld(
   mode: DayWorldMode,
@@ -320,9 +216,7 @@ export async function buildDayWorld(
   const pipeline = getDayPipeline();
   pipeline.getProcessors().forEach((p) => pipeline.unregister(p.id));
   pipeline.register(options.processor);
-  const host = controlledHost(server, options.matchId);
-  if (mode === 'liveHost') registerCampaignSyncTransport(host.transport);
-  return { store, held, server, host, pilotId };
+  return { store, held, server, pilotId };
 }
 
 /** Send a pilot list load and let the server handle it now (from SQLite). */
@@ -422,7 +316,7 @@ export function battleOutcome(pilotId: string): ICombatOutcome {
   });
 }
 
-/** A campaign with the battle queued for the vault pilot. */
+/** A campaign with the battle queued for the vault pilot, saved if co-op. */
 export async function buildBattleWorld(mode: DayWorldMode) {
   const world = await buildDayWorld(mode, {
     matchId: MATCH_ID,
@@ -436,5 +330,8 @@ export async function buildBattleWorld(mode: DayWorldMode) {
     pendingBattleOutcomes: [outcome],
     campaign: { ...campaign, pendingBattleOutcomes: [outcome] },
   });
+  if (mode === 'coop') {
+    await useCampaignPersistenceStore.getState().saveCampaign();
+  }
   return { ...world, outcome };
 }

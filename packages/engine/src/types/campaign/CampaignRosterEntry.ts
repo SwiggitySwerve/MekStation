@@ -240,6 +240,15 @@ export interface ICampaignRosterEntry {
   /** Faction a recruit came from; absent means the campaign's own. */
   readonly originFaction?: string;
 
+  /** Abilities a doctor bought here, by id (`medical/doctorAbilities.ts`). */
+  readonly doctorAbilities?: readonly string[];
+
+  /** Edge points a doctor bought here. */
+  readonly edge?: number;
+
+  /** Edge points used, which come back after `until`, a Monday. */
+  readonly edgeSpent?: { readonly points: number; readonly until: string };
+
   /** Leadership skill level bought here, 1 to 10; absent means none. */
   readonly leadership?: number;
 }

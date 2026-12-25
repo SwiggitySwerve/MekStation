@@ -209,9 +209,9 @@ export function isMoveDamage(event: IGameEvent): boolean {
 }
 
 /**
- * The events with each order's MP as that order really spent it, where the
- * record says: a stopped move spent less than declared, and an order given
- * after a fall records the whole turn's MP.
+ * The events with each order's MP and kind as that order really went, where
+ * the record says: a stopped move spent less than declared and may have been
+ * no run yet, and an order given after a fall records the whole turn's MP.
  */
 export function withMpSpent(
   events: readonly IGameEvent[],
@@ -227,12 +227,13 @@ export function withMpSpent(
     index: number,
     before: number,
     after: number,
+    kind?: Pick<IMovementInterruptedPayload, 'movementType'>,
   ): void => {
     orders.set(unitId, { index, before, after });
     const event = events[index];
     made[index] = {
       ...event,
-      payload: { ...event.payload, mpUsed: after - before },
+      payload: { ...event.payload, ...kind, mpUsed: after - before },
     } as IGameEvent;
   };
   events.forEach((event, index) => {
@@ -244,9 +245,16 @@ export function withMpSpent(
       if (finite(mpUsed))
         record(unitId, index, afterFall && order ? order.after : 0, mpUsed);
     } else if (event.type === GameEventType.MovementInterrupted && order) {
-      const { mpSpent } = event.payload as IMovementInterruptedPayload;
+      const { mpSpent, movementType } =
+        event.payload as IMovementInterruptedPayload;
       if (mpSpent !== undefined && finite(mpSpent))
-        record(unitId, order.index, order.before, mpSpent);
+        record(
+          unitId,
+          order.index,
+          order.before,
+          mpSpent,
+          movementType && { movementType },
+        );
     }
   });
   return made;

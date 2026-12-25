@@ -96,7 +96,8 @@ function deriveImmobileOrRuntimeBlockedRangeHex(
     input.dist > 0 &&
     input.capability.runBarred
       ? input.capability.runBarred
-      : null);
+      : null) ??
+    (input.mpType === MovementType.Evade ? input.capability.evadeBarred : null);
   if (immobileReason) {
     return input.withReservedProjection(
       immobileMovementRangeHex({

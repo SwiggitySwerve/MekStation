@@ -58,7 +58,7 @@ describe('salvage eligibility follows the exit', () => {
       expect(
         deriveCoopBattleConsequences({
           outcome,
-          campaignId: 'c',
+          campaign: { id: 'c' },
           playerSide: GameSide.Player,
           missionPayout: 0,
           designations: {},
@@ -110,7 +110,7 @@ describe('salvage eligibility follows the exit', () => {
     const consequences = (outcome: ICombatOutcome) =>
       deriveCoopBattleConsequences({
         outcome,
-        campaignId: 'c',
+        campaign: { id: 'c' },
         playerSide: GameSide.Player,
         missionPayout: 0,
         designations: {},

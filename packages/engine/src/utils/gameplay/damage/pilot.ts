@@ -69,11 +69,11 @@ function getConsciousnessTarget(
   pilotAbilities: readonly string[],
   pilotToughness: number,
 ): number {
-  const toughnessModifier = Math.max(0, Math.trunc(pilotToughness));
   return (
     consciousnessTargetForHits(totalWounds) +
     getConsciousnessCheckModifier(pilotAbilities) -
-    toughnessModifier
+    // RulesPilot.java:72: a score below 0 makes it harder.
+    Math.trunc(pilotToughness)
   );
 }
 

@@ -211,14 +211,13 @@ const NOT_SESSIONS: Readonly<Record<string, readonly string[]>> = {
   'src/lib/replay-library/publishServerReplay.ts#publishServerReplay': [
     '...encounter',
   ],
-  'src/simulation/runner/phases/movementStandUp.ts#resolveRunnerStandUps': [
-    '...options',
-  ],
   'src/simulation/runner/phases/movementStuckRecovery.ts#runStuckRecoveryRolls':
     ['...options'],
+  'src/simulation/runner/phases/movementUnitTurn.ts#endOrder': ['...options'],
   'src/simulation/runner/phases/movementUnitTurn.ts#runMovementUnitTurn': [
     '...options',
   ],
+  'src/simulation/runner/phases/movementUnitTurn.ts#standUp': ['...options'],
   'src/simulation/runner/phases/physicalAttackDamageApplication.ts#applyPhysicalAmmoExplosions':
     ['...options'],
   'src/simulation/runner/phases/physicalAttackTurn.ts#resolveRunnerChainWhipHolds':

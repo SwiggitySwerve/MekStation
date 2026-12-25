@@ -116,6 +116,11 @@ const USED_BEFORE_MINE_ROW = {
   label: 'Used Over The Mine',
 } as const;
 
+const USED_BEFORE_FIND_ROW = {
+  id: 'used-before-find',
+  label: 'Used Finding Mines',
+} as const;
+
 const IMPLICIT_STAND_UP_ROW = {
   id: 'implicit-stand-up',
   label: 'Stand Up',
@@ -253,9 +258,11 @@ export function MovementIntentComposer({
           ? undefined
           : unit.movingOnAfterFall.mine
             ? USED_BEFORE_MINE_ROW
-            : unit.combatState?.kind === 'vehicle'
-              ? USED_BEFORE_SIDESLIP_ROW
-              : USED_BEFORE_FALL_ROW;
+            : unit.movingOnAfterFall.probe
+              ? USED_BEFORE_FIND_ROW
+              : unit.combatState?.kind === 'vehicle'
+                ? USED_BEFORE_SIDESLIP_ROW
+                : USED_BEFORE_FALL_ROW;
 
   const ledgerRows = useMemo(
     () =>

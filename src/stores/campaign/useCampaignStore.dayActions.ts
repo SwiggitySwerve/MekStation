@@ -40,8 +40,7 @@ import { campaignDayStores } from './campaignDayStores';
 import { journeyAdvance } from './campaignJourney';
 import { timeJumpAdvance } from './campaignTimeJump';
 import {
-  advanceCoopDayThroughHost,
-  coopHostTransport,
+  advanceCoopDay,
   warnCoopDayAdvanceWithoutHost,
 } from './coopDayAdvance';
 import { inHostClockTurn } from './hostClockTurn';
@@ -121,10 +120,9 @@ function advanceDayAction(
  * When a queued battle needs the pilot vault and it never loaded, the vault
  * loads first (`loadVault`, loadPilotVaultFor by default); if that fails the
  * battle stays queued. The designs its wrecks are named and priced by load at
- * the same time. A co-op campaign whose host transport is active
- * advances through the host first (advanceCoopDayThroughHost). Any other
- * campaign runs the day locally and saves it; a co-op host whose socket is
- * not up then warns that guests may need to refetch once the save committed.
+ * the same time. A co-op campaign's save moves the shared clock
+ * (advanceCoopDay); a host whose socket is not up then warns that guests may
+ * need to refetch.
  * Finding parts by the planet the company is on needs the star map first, and
  * so does a contract battle, for its gravity, a housing bill that standing
  * changes, a refresh of either market, and the turnover of a force that names
@@ -197,15 +195,10 @@ function advanceHostOrLocalDay(
 ): MaybePromise<DayReport | null> {
   const finished = finishOwedDays(set, get, campaign, advance.run);
   if (finished !== undefined) return finished;
-  const transport = coopHostTransport(campaign);
-  if (transport) {
-    return advanceCoopDayThroughHost(set, get, transport, campaign, advance);
+  if (!campaign.coopSession) {
+    return advanceDayLocally(set, get, campaign, advance);
   }
-  const report = advanceDayLocally(set, get, campaign, advance);
-  if (!isPromiseLike(report)) {
-    return report;
-  }
-  return report.then((committed) => {
+  return advanceCoopDay(set, get, campaign, advance).then((committed) => {
     if (committed) warnCoopDayAdvanceWithoutHost(campaign);
     return committed;
   });

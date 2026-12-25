@@ -16,7 +16,7 @@ import {
   type IMovementCostContext,
   movementCostContextForStep,
 } from './calculations';
-import { hexHasPavementRoadBonusSurface } from './pathfinding';
+import { entersOnlyPavementOrRoad } from './pathfinding';
 
 export function finalStepCost(
   grid: IHexGrid,
@@ -169,10 +169,10 @@ export function allowedPathCostFor(
   pathBudget: number,
   maxPathCost: number,
 ): number {
-  const onRoad = path
-    .slice(1)
-    .every((step) => hexHasPavementRoadBonusSurface(grid, step, movementMode));
-  return maxPathCost > pathBudget && onRoad ? maxPathCost : pathBudget;
+  return maxPathCost > pathBudget &&
+    entersOnlyPavementOrRoad(grid, path, movementMode)
+    ? maxPathCost
+    : pathBudget;
 }
 
 export function overBudgetRangeHex({

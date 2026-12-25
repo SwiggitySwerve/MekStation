@@ -20,6 +20,7 @@ import React from 'react';
 import type { ISalvageBayItem } from '@/types/campaign/CampaignInventory';
 
 import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
+import { HostOnly } from '@/components/campaign/coop/HostOnly';
 import {
   Badge,
   Button,
@@ -80,31 +81,35 @@ function SalvageRow({ item, onDecide }: SalvageRowProps): React.ReactElement {
               {item.status}
             </Badge>
           </span>
-          <Button
-            onClick={() => onDecide(item.partId, 'accepted')}
-            disabled={item.status === 'accepted'}
-            aria-describedby={
-              item.status === 'accepted'
-                ? `salvage-status-${item.partId}`
-                : undefined
-            }
-            data-testid={`salvage-accept-${item.partId}`}
-          >
-            Accept
-          </Button>
-          <Button
-            variant="danger"
-            onClick={() => onDecide(item.partId, 'declined')}
-            disabled={item.status === 'declined' || item.status === 'accepted'}
-            aria-describedby={
-              item.status === 'pending'
-                ? undefined
-                : `salvage-status-${item.partId}`
-            }
-            data-testid={`salvage-decline-${item.partId}`}
-          >
-            Decline
-          </Button>
+          <HostOnly>
+            <Button
+              onClick={() => onDecide(item.partId, 'accepted')}
+              disabled={item.status === 'accepted'}
+              aria-describedby={
+                item.status === 'accepted'
+                  ? `salvage-status-${item.partId}`
+                  : undefined
+              }
+              data-testid={`salvage-accept-${item.partId}`}
+            >
+              Accept
+            </Button>
+            <Button
+              variant="danger"
+              onClick={() => onDecide(item.partId, 'declined')}
+              disabled={
+                item.status === 'declined' || item.status === 'accepted'
+              }
+              aria-describedby={
+                item.status === 'pending'
+                  ? undefined
+                  : `salvage-status-${item.partId}`
+              }
+              data-testid={`salvage-decline-${item.partId}`}
+            >
+              Decline
+            </Button>
+          </HostOnly>
         </>
       }
     />
@@ -180,6 +185,7 @@ export function SalvageAcceptancePanel({
         </div>
       </Card>
 
+      <HostOnly to="accept or decline salvage" />
       <ul className="space-y-2">
         {salvageBay.map((item) => (
           <SalvageRow key={item.partId} item={item} onDecide={onDecide} />
