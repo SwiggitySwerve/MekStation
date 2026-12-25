@@ -50,7 +50,7 @@ function computerFires(
   battle.session.runAITurn(GameSide.Opponent);
   // Good rolls: an improved ATM that misses spends nothing.
   battle.load([6, 6, 6, 6]);
-  battle.nextWeaponPhase();
+  battle.session.advancePhase();
   const { currentState, events } = battle.session.getSession();
   return spent(events, currentState.units.target!.ammoState!);
 }
@@ -96,6 +96,18 @@ describe('the round a computer-run ATM fires', () => {
     );
     expect(rounds).toEqual(['he', 'he']);
   });
+
+  it.each([
+    ['vehicles/Mars Assault Vehicle (ATM)', 12, 'er'],
+    ['vehicles/Drillson Heavy Hover Tank C 2', 3, 'he'],
+  ])(
+    'is chosen for the vehicle %s at %i hexes: %s',
+    (unit, distance, round) => {
+      const rounds = computerFires(unit, distance);
+      expect(rounds.length).toBeGreaterThan(0);
+      expect(new Set(rounds)).toEqual(new Set([round]));
+    },
+  );
 
   it('is the next best one when the best has run out', () => {
     expect(computerFires(without(HELLHOUND, /ATM-9 HE/), 6)).toEqual([
