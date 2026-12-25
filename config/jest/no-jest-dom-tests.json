@@ -2790,6 +2790,7 @@
   "packages/server/src/lib/multiplayer/server/__tests__/computersFightOn.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/concealedRoster.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/coopBattleSettlement.test.ts",
+  "packages/server/src/lib/multiplayer/server/__tests__/coopMissionAllies.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/coopMissionAnnouncement.reconnect.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/coopMissionAnnouncement.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/coopMissionCreate.assignedDesign.test.ts",
