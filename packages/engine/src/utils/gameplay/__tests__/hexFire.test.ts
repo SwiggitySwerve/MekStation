@@ -146,12 +146,12 @@ describe('the end of a turn with a fire', () => {
     expect(getGridTerrainHeatEffect(burning, { q: 0, r: 0 })).toBe(5);
   });
 
-  it('burns 2 points off a building and goes out with it', () => {
+  it('burns 2 points off a building and goes out over its rubble', () => {
     expect(endTurn([at(0, 0, building(12), fire)], [1]).features(0, 0)).toEqual(
       [building(10), fire],
     );
     expect(endTurn([at(0, 0, building(2), fire)], [1]).types(0, 0)).toEqual([
-      TerrainType.Clear,
+      TerrainType.Rubble,
     ]);
   });
 

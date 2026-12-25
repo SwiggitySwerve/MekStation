@@ -1,7 +1,7 @@
 /**
  * The era modifier of a campaign's faction, which useEraMods adds to every
- * maintenance check (MekHQ e7adc2c6f unit/Maintenance.java:732-734,
- * universe/Faction.java:285-312).
+ * maintenance check and refit roll (MekHQ e7adc2c6f unit/Maintenance.java:732-734,
+ * Campaign.java:4667-4669, universe/Faction.java:285-312).
  *
  * The numbers are `eraMods` of mm-data 50f7efef data/universe/factions:
  * MERC.yml:41 and PIR.yml:37, DC.yml:41, FS.yml:38, LA.yml:43 and FWL.yml:42,
@@ -34,7 +34,7 @@ const ROWS: Readonly<Record<CampaignType, readonly number[]>> = {
 };
 
 /** What the era adds to a check on `date`; 0 while useEraMods is off. */
-export function eraMaintenanceModifier(
+export function eraCheckModifier(
   {
     campaignType,
     factionId,

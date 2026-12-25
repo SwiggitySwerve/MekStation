@@ -19,6 +19,7 @@ import type {
   IAttackDeclaredPayload,
   IAttackInvalidPayload,
 } from '@/types/gameplay/GameSessionAttackEvents';
+import type { IHexAttackDeclaredPayload } from '@/types/gameplay/GameSessionHexAttackEvents';
 import type {
   IGameSession,
   IUnitGameState,
@@ -51,6 +52,7 @@ import {
 import { demolitionBlockedReason } from './demolitionState';
 import { tagTargetBlockedReason } from './designatorMarkers';
 import { stealthSecondaryTargetBlockedReason } from './electronicWarfare/fromUnits';
+import { coordToKey } from './hexMath';
 import { normalizeWeaponMountLocation } from './hullDownRestrictions';
 import {
   indirectWithDirectLosBlockedReason,
@@ -541,18 +543,31 @@ export function findDuplicateWeaponIds(weaponIds: readonly string[]): string[] {
   return [...duplicates];
 }
 
+/**
+ * What the unit has declared to shoot at this turn, in order. A hex counts as
+ * a target like a unit; its coordinates stand for the target's id.
+ */
 export function* declaredAttacksForTurn(
   session: Pick<IGameSession, 'events' | 'currentState'>,
   attackerId: string,
-): Generator<IAttackDeclaredPayload> {
+): Generator<
+  Pick<IAttackDeclaredPayload, 'targetId' | 'weapons' | 'weaponAttacks'>
+> {
   const currentTurn = session.currentState.turn;
   for (const event of session.events) {
-    if (
-      event.turn !== currentTurn ||
-      event.type !== GameEventType.AttackDeclared
-    ) {
+    if (event.turn !== currentTurn) continue;
+    if (event.type === GameEventType.HexAttackDeclared) {
+      const shots = event.payload as IHexAttackDeclaredPayload;
+      if (shots.attackerId !== attackerId) continue;
+      const { weaponAttacks } = shots;
+      yield {
+        targetId: coordToKey(shots.hex),
+        weapons: weaponAttacks.map(({ weaponId }) => weaponId),
+        weaponAttacks,
+      };
       continue;
     }
+    if (event.type !== GameEventType.AttackDeclared) continue;
     const payload = event.payload as IAttackDeclaredPayload;
     if (payload.attackerId !== attackerId) continue;
     yield payload;
