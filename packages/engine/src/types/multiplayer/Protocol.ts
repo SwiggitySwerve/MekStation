@@ -308,6 +308,8 @@ export const HexAttackIntentSchema = z.object({
   homing: z.literal(true).optional(),
   /** The enemy such a round follows if several are marked. */
   homingTargetId: z.string().min(1).optional(),
+  /** Artillery bursts at this enemy, which flies over the hex. */
+  flakTargetId: z.string().min(1).optional(),
   /** The unit's other weapons still get a target of their own. */
   keepsFiring: z.literal(true).optional(),
   /** Turn the torso or main turret, and a front turret, before firing. */

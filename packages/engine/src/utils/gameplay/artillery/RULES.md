@@ -84,6 +84,25 @@ other: number 11 before adjustment, on the map after the next turn's movement,
 and corrected by whoever saw the last one land. The caller spends no heat or
 ammunition and its skills do not count. The number of shells is ours.
 
+## At units in the air
+
+- A piece may name an enemy in the air over the hex, directly and only with
+  sight. Infantry may do so too. At an aircraft there is no shortest range, the
+  range is at most 17 hexes and leaves the altitude out, and altitude 8 is the
+  limit; at a VTOL, WiGE or the like it is 7 to 17 hexes
+  (`ComputeToHitIsImpossible.java:1183-1217, 1662-1677`).
+- The number is gunnery, the shooter's movement, abilities and quirks, +3 (+4
+  under `core_artillery`) and -2 for flak, with +1 for an aircraft at altitude 4
+  to 6 and +2 above. Heat, damage, a second target and how the target flies do
+  not count (`ComputeToHit.java:1884-1922`).
+- The shell bursts at the target's hex and height; a miss drifts and bursts at
+  the same height. At an aircraft it hits all aircraft in that one hex at that
+  altitude and nothing else. At a VTOL it has the blast of a shell, downward
+  too, and hits only what flies; woods and buildings at its level take damage
+  (`AreaEffectHelper.java:479-535, 1122-1225`, `TWGameManager.java:32114`).
+- MegaMek's cannon can name an aircraft as an ordinary gun does. Ours cannot.
+- Without a unit named, a shell hits the ground and leaves aircraft alone.
+
 ## Homing rounds
 
 - An Arrow IV fires homing rounds from their own bins; the order says which
@@ -114,5 +133,5 @@ A shell that lands on a minefield clears it on 10 or more, after its damage
 the hex it lands in counts. Homing rounds clear nothing, and neither do our
 bombs: MegaMek's fuel-air bombs do, which do not exist here.
 
-Limits. The catalog has no Copperhead round. Aircraft do not fire artillery. Nobody can aim at mines on purpose. Advanced scatter, flak and
+Limits. The catalog has no Copperhead round. Aircraft do not fire artillery. Nobody can aim at mines on purpose. Advanced scatter and
 special rounds other than the standard one do not exist here.
