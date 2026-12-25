@@ -234,9 +234,9 @@ describe('FinancesPanel', () => {
     );
     const costs = screen.getByTestId('finances-daily-cost');
     expect(costs).toHaveTextContent('14,514 C-bills');
-    expect(costs).toHaveTextContent('Loan Repayment 3,014 C-bills');
+    expect(costs).toHaveTextContent('Loan Repayment3,014 C-bills');
     expect(screen.getByTestId('finances-bills-month')).toHaveTextContent(
-      'Charged on the 1st of each month: Salaries 225,000 C-bills',
+      'Charged on the 1st of Each MonthSalaries225,000 C-bills',
     );
     expect(screen.queryByTestId('finances-bills-week')).toBeNull();
   });

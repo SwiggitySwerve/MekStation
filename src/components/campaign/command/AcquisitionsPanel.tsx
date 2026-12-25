@@ -20,6 +20,7 @@ import {
   Notice,
   Select,
 } from '@/components/ui';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 import { formatCBills } from '@/types/campaign/Money';
 
@@ -329,12 +330,13 @@ export function AcquisitionsPanel({
               className="text-text-theme-secondary text-sm"
             >
               Today:{' '}
-              <span
+              <time
                 className="text-text-theme-primary tabular-nums"
+                dateTime={currentDate.toISOString().slice(0, 10)}
                 data-testid="acquisition-current-date"
               >
-                {currentDate.toISOString().slice(0, 10)}
-              </span>
+                {formatCampaignDate(currentDate)}
+              </time>
             </CampaignFact>
           </div>
           <div className="flex flex-wrap items-center gap-2">

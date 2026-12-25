@@ -18,6 +18,7 @@ import type { IDailyCostProjection } from '@/lib/campaign/dailyCostProjection';
 import type { ICampaignLoan } from '@/types/campaign/CampaignLoan';
 import type { Transaction } from '@/types/campaign/Transaction';
 
+import { CampaignFactList } from '@/components/campaign/CampaignFactList';
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
 import { HostOnly } from '@/components/campaign/coop/HostOnly';
@@ -41,15 +42,25 @@ interface BalanceSummaryProps {
 }
 
 const BILL_DAYS = [
-  { due: 'month', when: 'Charged on the 1st of each month' },
-  { due: 'week', when: 'Charged each Monday' },
+  { due: 'month', when: 'Charged on the 1st of Each Month' },
+  { due: 'week', when: 'Charged Each Monday' },
 ] as const;
 
-/** The costs by name, in one line. */
-function costLine(costs: IDailyCostProjection['perDay']): string {
-  return costs
-    .map(({ label, amount }) => `${label} ${new Money(amount).format()}`)
-    .join(' · ');
+/** The costs by name, one a line. */
+function CostList({
+  costs,
+}: {
+  readonly costs: IDailyCostProjection['perDay'];
+}): React.ReactElement {
+  return (
+    <CampaignFactList
+      className="mt-2"
+      facts={costs.map(({ label, amount }) => ({
+        label,
+        value: new Money(amount).format(),
+      }))}
+    />
+  );
 }
 
 /**
@@ -78,19 +89,20 @@ function BalanceSummary({
         <p className="text-text-theme-primary text-2xl font-semibold">
           {new Money(dailyCost.total).format()}
         </p>
-        <p className="text-text-theme-secondary mt-1 text-xs">
-          {costLine(dailyCost.perDay)}
-        </p>
+        {dailyCost.perDay.length > 0 && <CostList costs={dailyCost.perDay} />}
         {BILL_DAYS.map(({ due, when }) => {
           const bills = dailyCost.bills.filter((bill) => bill.due === due);
           return bills.length > 0 ? (
-            <p
+            <div
               key={due}
-              className="text-text-theme-secondary mt-1 text-xs"
+              className="mt-3"
               data-testid={`finances-bills-${due}`}
             >
-              {when}: {costLine(bills)}
-            </p>
+              <h3 className="text-text-theme-primary text-sm font-semibold">
+                {when}
+              </h3>
+              <CostList costs={bills} />
+            </div>
           ) : null;
         })}
         {dailyCost.unknownRunningCosts > 0 && (

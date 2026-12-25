@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 
 import { AcquisitionsPanel } from '../AcquisitionsPanel';
@@ -149,7 +150,13 @@ it('says before the click what a cancelled order gives back', async () => {
         items: [
           { ...order, id: 'paid', status: 'in_transit', price: 80_000 },
           { ...order, id: 'free', status: 'pending', orderedDate: undefined },
-          { ...order, id: 'here', status: 'delivered', price: 80_000 },
+          {
+            ...order,
+            id: 'here',
+            status: 'delivered',
+            price: 80_000,
+            deliveryDate: '3025-01-01',
+          },
         ],
       }}
       partsInventory={[]}
@@ -166,7 +173,9 @@ it('says before the click what a cancelled order gives back', async () => {
   expect(screen.queryByTestId('acquisition-request-here')).toBeNull();
   await userEvent.click(screen.getByText('Delivered Orders (1)'));
   // An order nobody has found yet has no date to show.
-  expect(screen.getAllByText('Ordered: 3025-01-01')).toHaveLength(2);
+  const day = formatCampaignDate(new Date('3025-01-01'));
+  expect(screen.getAllByText(`Ordered: ${day}`)).toHaveLength(2);
+  expect(screen.getByText(`Arrived: ${day}`)).toBeInTheDocument();
   expect(screen.queryByText(/Not set/)).toBeNull();
   expect(
     screen.getByTestId('acquisition-remove-paid'),

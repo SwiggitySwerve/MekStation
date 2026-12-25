@@ -41,7 +41,7 @@ function StatusSign({
 }
 
 function formatDate(value: string): string {
-  return new Date(value).toISOString().slice(0, 10);
+  return formatCampaignDate(new Date(value));
 }
 
 function oddsText({ needed, who, where }: ISearchOdds): string {
@@ -100,7 +100,8 @@ export function AcquisitionRequestRow({
           ) : null}
           {request.deliveryDate ? (
             <span className="text-text-theme-primary font-semibold">
-              Arrives: {formatDate(request.deliveryDate)}
+              {request.status === 'delivered' ? 'Arrived' : 'Arrives'}:{' '}
+              {formatDate(request.deliveryDate)}
             </span>
           ) : null}
         </>
@@ -173,7 +174,7 @@ export function InventoryRow({
       facts={
         <>
           <CampaignFact icon="calendar" word="Acquired">
-            {new Date(item.acquiredAt).toISOString().slice(0, 10)}
+            {formatDate(item.acquiredAt)}
           </CampaignFact>
         </>
       }
