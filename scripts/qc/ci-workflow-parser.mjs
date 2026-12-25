@@ -167,22 +167,21 @@ export function validateJobTokens(workflowJobs, contract, errors) {
             ': only a draft may skip this job',
     );
   validateExecutionSafety(job, 'job-level', invalidSteps);
-  const timeoutMinutes = contract.timeoutMinutes ?? 20;
-  if (job['timeout-minutes'] !== timeoutMinutes)
-    invalidSteps.push('job timeout must be ' + timeoutMinutes + ' minutes');
-  if (contract.matrixShards) {
-    // Dropping a shard from the matrix would silently skip that shard's
-    // slice of every spec, so the shard list is part of the contract. An
-    // include/exclude override (or any other key) could drop or add legs.
-    const matrix = job.strategy?.matrix;
-    if (
-      JSON.stringify(Object.keys(matrix ?? {})) !== '["shard"]' ||
-      JSON.stringify(matrix.shard) !== JSON.stringify(contract.matrixShards)
-    )
-      invalidSteps.push(
-        'matrix shards must be ' + JSON.stringify(contract.matrixShards),
-      );
-  }
+  if (job['timeout-minutes'] !== contract.timeoutMinutes)
+    invalidSteps.push(
+      'job timeout must be ' + contract.timeoutMinutes + ' minutes',
+    );
+  // Dropping a shard from the matrix would silently skip that shard's
+  // slice of every spec, so the shard list is part of the contract. An
+  // include/exclude override (or any other key) could drop or add legs.
+  const matrix = job.strategy?.matrix;
+  if (
+    JSON.stringify(Object.keys(matrix ?? {})) !== '["shard"]' ||
+    JSON.stringify(matrix.shard) !== JSON.stringify(contract.matrixShards)
+  )
+    invalidSteps.push(
+      'matrix shards must be ' + JSON.stringify(contract.matrixShards),
+    );
   const steps = Array.isArray(job.steps) ? job.steps : [];
   const skipStep = steps.find(
     (step) => step?.name === 'Skip (no code or e2e changes)',
@@ -236,15 +235,10 @@ export function validateJobTokens(workflowJobs, contract, errors) {
     validateExecutionSafety(step, requiredRun.id, invalidSteps);
   }
 
-  // A job without uploadFailureIf (the E2E build) carries no failure report.
-  const requiresUpload = contract.uploadFailureIf !== undefined;
-  const uploadStep = requiresUpload
-    ? steps.find((step) => step?.name === 'Upload Playwright report')
-    : undefined;
-  if (
-    requiresUpload &&
-    (!uploadStep || uploadStep.if !== contract.uploadFailureIf)
-  )
+  const uploadStep = steps.find(
+    (step) => step?.name === 'Upload Playwright report',
+  );
+  if (!uploadStep || uploadStep.if !== contract.uploadFailureIf)
     invalidSteps.push(
       'upload step must use failure() || cancelled() and the code/e2e condition',
     );
@@ -301,12 +295,9 @@ export function validateJobTokens(workflowJobs, contract, errors) {
   }
   const uploadPaths = String(uploadStep?.with?.path ?? '').split(/\s+/);
   if (
-    requiresUpload &&
-    (uploadStep?.uses !== 'actions/upload-artifact@v7' ||
-      uploadStep?.with?.['retention-days'] !== 7 ||
-      (contract.uploadPaths ?? ['test-results', 'playwright-report']).some(
-        (required) => !uploadPaths.includes(required),
-      ))
+    uploadStep?.uses !== 'actions/upload-artifact@v7' ||
+    uploadStep?.with?.['retention-days'] !== 7 ||
+    contract.uploadPaths.some((required) => !uploadPaths.includes(required))
   ) {
     invalidSteps.push(
       'failure artifact upload must retain report and test-results for 7 days',

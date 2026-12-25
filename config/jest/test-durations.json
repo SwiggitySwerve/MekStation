@@ -359,6 +359,7 @@
   "packages/server/src/__tests__/api/campaigns/campaignAdoptRoute.test.ts": 1280,
   "packages/server/src/__tests__/api/campaigns/campaignAssignedDesignRoute.test.ts": 5160,
   "packages/server/src/__tests__/api/campaigns/campaignAuthorityBlocked.test.ts": 1090,
+  "packages/server/src/__tests__/api/campaigns/campaignBattleCorrection.test.ts": 5000,
   "packages/server/src/__tests__/api/campaigns/campaignCommandsRoute.rebuild.test.ts": 1230,
   "packages/server/src/__tests__/api/campaigns/campaignCommandsRoute.staleHead.test.ts": 1780,
   "packages/server/src/__tests__/api/campaigns/campaignCommandsRoute.test.ts": 1750,
@@ -760,7 +761,7 @@
   "src/components/customizer/equipment/__tests__/EquipmentCatalogCard.test.tsx": 830,
   "src/components/customizer/infantry/__tests__/InfantryBuildStatus.test.tsx": 3520,
   "src/components/customizer/infantry/__tests__/InfantryCustomizer.carryingWeight.test.tsx": 1300,
-  "src/components/customizer/infantry/__tests__/InfantryCustomizer.confirmation.test.tsx": 780,
+  "src/components/customizer/infantry/__tests__/InfantryCustomizer.navigation.test.tsx": 780,
   "src/components/customizer/infantry/__tests__/InfantryFieldGuns.identity.test.tsx": 3990,
   "src/components/customizer/infantry/__tests__/InfantryPreviewTab.test.tsx": 1900,
   "src/components/customizer/infantry/__tests__/InfantryPreviewTab.unresolvedWeapon.test.tsx": 1540,
@@ -934,8 +935,7 @@
   "src/components/gameplay/TacticalActionDock/__tests__/TacticalActionDock.test.tsx": 3650,
   "src/components/gameplay/TacticalActionDock/__tests__/useCommandRegistry.test.ts": 1890,
   "src/components/gameplay/TacticalActionDock/commands/__tests__/movementCommands.test.ts": 880,
-  "src/components/gameplay/TacticalCommandShell/__tests__/TacticalCommandShell.spotter.test.tsx": 1300,
-  "src/components/gameplay/TacticalCommandShell/__tests__/TacticalCommandShell.test.tsx": 970,
+  "src/components/gameplay/__tests__/electedSpotters.test.tsx": 1300,
   "src/components/gameplay/TacticalTurnRail/__tests__/TacticalTurnRail.compactGrid.test.tsx": 1020,
   "src/components/gameplay/TacticalTurnRail/__tests__/TacticalTurnRail.compactHeader.test.tsx": 1520,
   "src/components/gameplay/TacticalTurnRail/__tests__/TacticalTurnRail.test.tsx": 1210,
@@ -2362,6 +2362,7 @@
   "src/stores/__tests__/vehicleFlank.consumers.characterization.test.tsx": 1040,
   "src/stores/__tests__/vehicleTonnage.consumers.test.tsx": 3380,
   "src/stores/__tests__/vehicleWeightClassDerived.test.ts": 790,
+  "src/stores/campaign/__tests__/correctCountedBattle.test.ts": 1300,
   "src/stores/campaign/__tests__/campaignBattleUnitManifests.test.ts": 850,
   "src/stores/campaign/__tests__/campaignBayActions.test.ts": 820,
   "src/stores/campaign/__tests__/campaignCacheIdentity.test.ts": 1340,
@@ -2841,5 +2842,6 @@
   "src/components/customizer/tabs/__tests__/useMultiUnitTabsController.aerospaceSave.test.tsx": 2930,
   "packages/server/src/lib/simulation-files/__tests__/snapshotManager.simulationDevelopmentOpening.test.ts": 3980,
   "packages/server/src/lib/simulation-files/__tests__/integration.reportAndSnapshot.test.ts": 5630,
-  "packages/server/src/services/forces/__tests__/ForceRepository.helpers.server.bvAdapter.catalog.test.ts": 20030
+  "packages/server/src/services/forces/__tests__/ForceRepository.helpers.server.bvAdapter.catalog.test.ts": 20030,
+  "src/__tests__/integration/forceSlotReload.test.tsx": 2800
 }

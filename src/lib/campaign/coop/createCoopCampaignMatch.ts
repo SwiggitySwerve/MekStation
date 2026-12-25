@@ -5,6 +5,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { buildCampaignAuthoritativeState } from '@/lib/campaign/coop/campaignAuthoritativeState';
 import { rememberHostedCoopMatch } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
+import { loadJson } from '@/utils/loadJson';
 
 const COOP_MATCH_CONFIG: IMatchConfig = {
   mapRadius: 8,
@@ -33,29 +34,28 @@ export async function createCoopCampaignMatch(
     readonly token: { readonly playerId: string };
   },
 ): Promise<{ readonly matchId: string; readonly roomCode?: string }> {
-  const res = await fetch('/api/multiplayer/matches', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${auth.wireToken}`,
-    },
-    body: JSON.stringify({
-      config: COOP_MATCH_CONFIG,
-      layout: '1v1',
-      hostSeatKind: 'spectator',
-      displayName: auth.displayName,
-      coopCampaign: {
-        campaignId: campaign.id,
-        state: buildCampaignAuthoritativeState(campaign, rosterUnits),
-        arbitrationMode: 'host-review',
+  const data = await loadJson<ICreateMatchResponse>(
+    'The campaign could not be opened for others',
+    '/api/multiplayer/matches',
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${auth.wireToken}`,
       },
-    }),
-  });
-  if (!res.ok) {
-    const data = (await res.json().catch(() => ({}))) as { error?: string };
-    throw new Error(data.error ?? `HTTP ${res.status}`);
-  }
-  const data = (await res.json()) as ICreateMatchResponse;
+      body: JSON.stringify({
+        config: COOP_MATCH_CONFIG,
+        layout: '1v1',
+        hostSeatKind: 'spectator',
+        displayName: auth.displayName,
+        coopCampaign: {
+          campaignId: campaign.id,
+          state: buildCampaignAuthoritativeState(campaign, rosterUnits),
+          arbitrationMode: 'host-review',
+        },
+      }),
+    },
+  );
   rememberHostedCoopMatch(data.matchId, auth.token.playerId);
   return {
     matchId: data.matchId,

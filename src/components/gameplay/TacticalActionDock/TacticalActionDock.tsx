@@ -1,6 +1,6 @@
 /**
- * TacticalActionDock — the primary command surface inside the
- * `bottom-dock` ShellSlot.
+ * TacticalActionDock — the primary command surface at the
+ * bottom of the battle screen.
  *
  * Replaces ActionBar's flat action list with a category-grouped view
  * over the unified command registry. Same `onAction(actionId, payload?)`
@@ -146,9 +146,7 @@ export interface TacticalActionDockProps {
 /**
  * The tactical action dock — primary command surface.
  *
- * Renders inside the `bottom-dock` ShellSlot of GameplayLayout.
- * Replaces the old ActionBar content; the slot wrapper itself is
- * unchanged, so the e2e gate test continues to pass.
+ * Renders at the bottom of GameplayLayout.
  */
 export function TacticalActionDock({
   ctx,

@@ -16,8 +16,6 @@ interface SyncStatusIndicatorProps {
   connectionState: ConnectionState;
   /** Number of connected peers (excluding self) */
   peerCount: number;
-  /** Additional CSS classes */
-  className?: string;
 }
 
 // =============================================================================
@@ -70,14 +68,13 @@ function getStatusConfig(
 export function SyncStatusIndicator({
   connectionState,
   peerCount,
-  className = '',
 }: SyncStatusIndicatorProps): React.ReactElement {
   const config = getStatusConfig(connectionState, peerCount);
 
   return (
     <span
       role="status"
-      className={`inline-flex items-center gap-2 ${className}`}
+      className="inline-flex items-center gap-2"
       aria-label={`Sync status: ${config.label}`}
     >
       {/* Status dot with optional pulse */}

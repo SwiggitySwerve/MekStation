@@ -192,7 +192,7 @@ export interface IBattleArmorVibroClawResult {
 
 /**
  * `VibroClawAttackResolved` game-event payload — emitted by the vibro-claw
- * dispatch for every resolved attack (per `wire-vibroclaw-attack-dispatch`).
+ * dispatch for every resolved attack.
  * Damage application itself flows through standard `DamageApplied` events.
  */
 export interface IVibroClawAttackResolvedPayload {

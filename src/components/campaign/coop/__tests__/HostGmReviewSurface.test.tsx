@@ -68,16 +68,10 @@ function pendingContract(id: string): IPendingProposal {
 
 describe('HostGmReviewSurface — pending list', () => {
   it('shows host-GM command authority and full decision controls', () => {
-    const onPreview = jest.fn();
-    const onManualTakeover = jest.fn();
-    const onGmCorrection = jest.fn();
     render(
       <HostGmReviewSurface
         pending={[pendingSpend('p1')]}
         onDecide={() => {}}
-        onPreview={onPreview}
-        onManualTakeover={onManualTakeover}
-        onGmCorrection={onGmCorrection}
         authorityProjection={buildCoopCampaignAuthorityProjection({
           mode: 'host',
           routeId: 'dashboard',
@@ -108,14 +102,6 @@ describe('HostGmReviewSurface — pending list', () => {
     expect(screen.getByTestId('pending-proposal-p1')).not.toHaveTextContent(
       'guest-pl',
     );
-
-    screen.getByTestId('preview-p1').click();
-    screen.getByTestId('manual-takeover-p1').click();
-    screen.getByTestId('gm-correction-p1').click();
-
-    expect(onPreview).toHaveBeenCalledWith('p1');
-    expect(onManualTakeover).toHaveBeenCalledWith('p1');
-    expect(onGmCorrection).toHaveBeenCalledWith('p1');
   });
 
   it('lists pending proposals with balance and effect context', () => {

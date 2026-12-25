@@ -2,8 +2,8 @@
  * WaypointLayer
  *
  * Per `tactical-movement-intent-composer` (tactical-map-interface delta, ADDED
- * requirement "Waypoint Composition Interaction", task 3.4): renders the
- * composed Locomotion Path as anchored legs with:
+ * requirement "Waypoint Composition Interaction", task 3.4): annotates the
+ * composed Locomotion Path (MovementTraces draws the path itself) with:
  *
  *  - a distinct marker at every Waypoint,
  *  - a Pivot Point indicator (with its facing-change MP) wherever travel
@@ -74,8 +74,6 @@ import {
 export interface WaypointLayerProps extends IWaypointPath {
   /** Pop the final leg (fired when the last waypoint marker is clicked). */
   readonly onPopLastWaypoint?: () => void;
-  /** MovementTraces already draws the accepted per-hex path on the live board. */
-  readonly showConnections?: boolean;
   /** Optional testid passthrough. */
   readonly testId?: string;
 }
@@ -370,7 +368,6 @@ export function WaypointLayer({
   onPopLastWaypoint,
   routeTotal,
   totalInSummary,
-  showConnections = true,
   testId = 'waypoint-layer',
 }: WaypointLayerProps): React.ReactElement | null {
   const projection = useOverlayTabletopProjection();
@@ -385,26 +382,6 @@ export function WaypointLayer({
 
   return (
     <g data-testid={testId} data-waypoint-count={legs.length}>
-      {/* Anchored leg polylines (composed path spine). */}
-      {showConnections &&
-        legs.map((leg, index) => {
-          const from = overlayHexCenter(projection, leg.from.hex);
-          const to = overlayHexCenter(projection, leg.to.hex);
-          return (
-            <line
-              key={`waypoint-leg-${index}`}
-              x1={from.x}
-              y1={from.y}
-              x2={to.x}
-              y2={to.y}
-              stroke="#2563eb"
-              strokeWidth={3}
-              strokeOpacity={0.7}
-              strokeLinecap="round"
-              pointerEvents="none"
-            />
-          );
-        })}
       {showBadge && (
         <TipBadge
           leg={legs[lastIndex]}

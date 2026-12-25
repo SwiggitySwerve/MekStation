@@ -37,8 +37,8 @@ export const COMBAT_OUTCOME_VERSION: CombatOutcomeVersion = 1;
 
 /**
  * Reason a tactical session ended. Mirrors the union used on
- * `IGameEndedPayload.reason` plus an explicit `WITHDRAWAL` value so
- * Phase 3 retreat resolution maps cleanly onto the campaign layer.
+ * `IGameEndedPayload.reason` plus an explicit `WITHDRAWAL` value so a
+ * retreat maps cleanly onto the campaign layer.
  */
 export enum CombatEndReason {
   Destruction = 'destruction',
@@ -153,9 +153,8 @@ export interface IUnitCombatDelta {
 }
 
 /**
- * Top-level combat outcome. Composes the existing Phase 1
- * `IPostBattleReport` under `report` and adds the per-unit deltas plus
- * scenario / contract linkage that Phase 3 wiring (Wave 5) populates.
+ * Top-level combat outcome. Composes the `IPostBattleReport` under
+ * `report` and adds the per-unit deltas plus scenario / contract linkage.
  */
 export interface ICombatOutcome {
   /** Stamped to `COMBAT_OUTCOME_VERSION` at derivation time. */
@@ -164,18 +163,16 @@ export interface ICombatOutcome {
   readonly matchId: string;
   /**
    * Campaign contract this match resolved, when available. Null when
-   * the session was a one-off skirmish or before Wave 5 wiring populates
-   * it.
+   * the session was a one-off skirmish.
    */
   readonly contractId: string | null;
   /**
-   * Scenario instance this match represents, when available. Null until
-   * Wave 5 wiring populates it.
+   * Scenario instance this match represents, when available, else null.
    */
   readonly scenarioId: string | null;
   /** End reason normalized to the `CombatEndReason` enum. */
   readonly endReason: CombatEndReason;
-  /** Composed Phase 1 after-action report (UI-compatible). */
+  /** Composed after-action report (UI-compatible). */
   readonly report: IPostBattleReport;
   /** Per-unit campaign-facing deltas. */
   readonly unitDeltas: readonly IUnitCombatDelta[];

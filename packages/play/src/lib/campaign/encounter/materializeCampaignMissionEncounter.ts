@@ -23,6 +23,7 @@ import {
   type CampaignArtifactUseConsult,
   type InvalidatedCampaignArtifactRefusal,
 } from '@/lib/interventions/GmCampaignArtifactUseGuard';
+import { lostBattleIds } from '@/types/campaign/BattleCorrection';
 import { contractBattleIds } from '@/types/campaign/Mission';
 import { logger } from '@/utils/logger';
 
@@ -54,7 +55,7 @@ type CampaignMissionSource = Pick<
   ICampaign,
   'id' | 'name' | 'currentDate' | 'missions' | 'refitOrders'
 > &
-  Partial<Pick<ICampaign, 'options'>>;
+  Partial<Pick<ICampaign, 'options' | 'battleCorrections'>>;
 
 export interface MaterializeCampaignMissionEncounterInput {
   readonly campaign: CampaignMissionSource;
@@ -220,7 +221,7 @@ export async function materializeCampaignMissionEncounter({
     logLaunchRosterPreflightDiagnostics(campaign, missionId, rosterUnits);
     assertLaunchRoster(rosterUnits);
     const mission = campaign.missions.get(missionId);
-    const fought = contractBattleIds(mission);
+    const fought = [...contractBattleIds(mission), ...lostBattleIds(campaign)];
     // Both tactical slots field onto ONE player side (co-op D1); slot
     // attribution stays on `ownedForces.slots` for seat validation.
     const playerUnits =

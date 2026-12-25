@@ -310,3 +310,33 @@ describe('damage numbers across hits', () => {
     expect(shown(container)).toEqual(['-20']);
   });
 });
+
+describe('crit bursts across hits', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  const burst = (critCount: number) => (
+    <svg>
+      <CritHitOverlay critCount={critCount} />
+    </svg>
+  );
+  const tick = (ms: number) => act(() => jest.advanceTimersByTime(ms));
+
+  it('still removes a burst when another crit lands before it fades', () => {
+    const { rerender, queryAllByTestId } = render(burst(1));
+    tick(10);
+    rerender(burst(2));
+    tick(2000);
+    expect(queryAllByTestId('crit-hit-burst')).toHaveLength(0);
+  });
+
+  it('keeps a queued burst when another crit lands before it starts', () => {
+    const { rerender, queryAllByTestId } = render(burst(2));
+    tick(10);
+    rerender(burst(3));
+    tick(200);
+    expect(queryAllByTestId('crit-hit-burst')).toHaveLength(3);
+    tick(2000);
+    expect(queryAllByTestId('crit-hit-burst')).toHaveLength(0);
+  });
+});

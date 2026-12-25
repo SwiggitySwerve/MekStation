@@ -357,13 +357,17 @@ describe('CampaignsListPage multi-campaign backend list', () => {
     expect(
       await screen.findByTestId('campaigns-list-error'),
     ).toBeInTheDocument();
-    expect(screen.getByText(/server responded 500/)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'The campaigns could not be loaded. Check that MekStation is running, then try again.',
+      ),
+    ).toBeInTheDocument();
     expect(
       screen.queryByTestId('campaigns-empty-state'),
     ).not.toBeInTheDocument();
 
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
     });
 
     expect(
@@ -397,8 +401,15 @@ describe('CampaignsListPage multi-campaign backend list', () => {
       await screen.findByTestId('campaign-card-campaign-local'),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/Stored campaign list could not refresh/),
+      screen.getByText(
+        'The campaigns could not be loaded. Check that MekStation is running, then try again.',
+      ),
     ).toBeInTheDocument();
+    const asked = (global.fetch as jest.Mock).mock.calls.length;
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+    });
+    expect(global.fetch).toHaveBeenCalledTimes(asked + 1);
     expect(
       screen.queryByTestId('campaigns-list-error'),
     ).not.toBeInTheDocument();

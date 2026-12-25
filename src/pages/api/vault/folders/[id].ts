@@ -61,11 +61,11 @@ export default async function handler(
 
     switch (req.method) {
       case 'GET':
-        return handleGet(id, req, res, vaultService);
+        return await handleGet(id, req, res, vaultService);
       case 'PATCH':
-        return handleUpdate(id, req, res, vaultService);
+        return await handleUpdate(id, req, res, vaultService);
       case 'DELETE':
-        return handleDelete(id, res, vaultService);
+        return await handleDelete(id, res, vaultService);
     }
   } catch (error) {
     sendLoggedApiError(res, 'Folder API error:', error);
@@ -114,7 +114,8 @@ async function handleUpdate(
     return res.status(404).json({ error: 'Folder not found' });
   }
 
-  // Update name if provided
+  // Refusals come before the first write: the name is checked here, and the
+  // move, which can be refused, is made before the name and description.
   if (name !== undefined) {
     if (typeof name !== 'string' || name.trim().length === 0) {
       return res.status(400).json({ error: 'Folder name cannot be empty' });
@@ -124,12 +125,6 @@ async function handleUpdate(
         .status(400)
         .json({ error: 'Folder name cannot exceed 100 characters' });
     }
-    await vaultService.renameFolder(id, name.trim());
-  }
-
-  // Update description if provided
-  if (description !== undefined) {
-    await vaultService.setFolderDescription(id, description);
   }
 
   // Update parent if provided
@@ -147,6 +142,15 @@ async function handleUpdate(
         .status(400)
         .json({ error: 'Cannot move folder (circular reference detected)' });
     }
+  }
+
+  if (name !== undefined) {
+    await vaultService.renameFolder(id, name.trim());
+  }
+
+  // Update description if provided
+  if (description !== undefined) {
+    await vaultService.setFolderDescription(id, description);
   }
 
   // Return updated folder

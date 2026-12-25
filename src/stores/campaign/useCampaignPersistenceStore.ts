@@ -793,7 +793,7 @@ async function putLiveCampaign(
   }
   if (!response.ok) {
     const { status } = response;
-    const message = `server responded ${status}`;
+    const message = `MekStation answered with error ${status}`;
     throw status >= 500 || status === 429 || status === 408
       ? new RetryableSaveError(message)
       : new Error(message);
@@ -1126,7 +1126,7 @@ function loadCampaignAction(
 /** The server answered a load, but not with the campaign. */
 class FailedLoad extends Error {
   constructor(readonly answer: IFailedLoadAnswer) {
-    super(`server responded ${answer.status}`);
+    super(`MekStation answered with error ${answer.status}`);
   }
 }
 
@@ -1417,7 +1417,7 @@ async function runAdoptLegacyCampaign(
       }
     }
     if (!response.ok) {
-      throw new Error(`server responded ${response.status}`);
+      throw new Error(`MekStation answered with error ${response.status}`);
     }
     const record = (await response.json()) as SerializedCampaign;
     applySavedRecord(set, record);
@@ -1860,6 +1860,7 @@ function resolveConflictTakeServerAction(
       migrated.campaignId,
       migrated.body.rosterProjection,
     );
+    writeCachedCampaignKey(migrated);
     dispatchSaveEvent(set, {
       type: 'conflict-record-taken',
       record: migrated,

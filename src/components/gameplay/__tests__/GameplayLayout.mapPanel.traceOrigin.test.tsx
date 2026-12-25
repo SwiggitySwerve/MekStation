@@ -11,7 +11,6 @@ import type { GameplayLayoutControls } from '@/components/gameplay/GameplayLayou
 import type { IGameEvent, IGameSession, IUnitToken } from '@/types/gameplay';
 
 import { GameplayMapPanel } from '@/components/gameplay/GameplayLayout.mapPanel';
-import { TacticalCommandShell } from '@/components/gameplay/TacticalCommandShell';
 import {
   Facing,
   GamePhase,
@@ -105,41 +104,39 @@ function panel(
     handleCloseHelp: jest.fn(),
   } as unknown as GameplayLayoutControls;
   return (
-    <TacticalCommandShell viewerPlayerId="p1" shellMode="combat">
-      <GameplayMapPanel
-        isNarrow={false}
-        mapPanelWidth={100}
-        session={session}
-        tokens={tokens}
-        visibleEvents={events}
-        movementEvents={events}
-        selectedUnit={null}
-        hexTerrain={[]}
-        tacticalProjectionFrame={
-          { lookup: new Map() } as unknown as React.ComponentProps<
-            typeof GameplayMapPanel
-          >['tacticalProjectionFrame']
-        }
-        movementRange={[]}
-        activeTargetId={null}
-        unitWeapons={{}}
-        miniatureRoster={null}
-        playerSide={GameSide.Player}
-        highlightPath={[]}
-        hoverMpCost={undefined}
-        hoverUnreachable={false}
-        mpLegend={undefined}
-        onMovementModeSelect={undefined}
-        onHexHover={undefined}
-        intentComposer={undefined}
-        onInteractionReady={jest.fn()}
-        controls={controls}
-        physicalAttackIntent={undefined}
-        interactivePhase={undefined}
-        hitChance={undefined}
-        {...overrides}
-      />
-    </TacticalCommandShell>
+    <GameplayMapPanel
+      isNarrow={false}
+      mapPanelWidth={100}
+      session={session}
+      tokens={tokens}
+      visibleEvents={events}
+      movementEvents={events}
+      selectedUnit={null}
+      hexTerrain={[]}
+      tacticalProjectionFrame={
+        { lookup: new Map() } as unknown as React.ComponentProps<
+          typeof GameplayMapPanel
+        >['tacticalProjectionFrame']
+      }
+      movementRange={[]}
+      activeTargetId={null}
+      unitWeapons={{}}
+      miniatureRoster={null}
+      playerSide={GameSide.Player}
+      highlightPath={[]}
+      hoverMpCost={undefined}
+      hoverUnreachable={false}
+      mpLegend={undefined}
+      onMovementModeSelect={undefined}
+      onHexHover={undefined}
+      intentComposer={undefined}
+      onInteractionReady={jest.fn()}
+      controls={controls}
+      physicalAttackIntent={undefined}
+      interactivePhase={undefined}
+      hitChance={undefined}
+      {...overrides}
+    />
   );
 }
 

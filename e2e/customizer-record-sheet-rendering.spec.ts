@@ -501,7 +501,7 @@ test('a listed armor pattern that cannot load offers a paper retry without losin
   ).toBeDisabled();
   await expect(printButton(page)).toBeDisabled();
   await page.unroute('**/biped_pips/Armor_CT_47_Humanoid.svg');
-  await alert.getByRole('button', { name: 'Retry paper preview' }).click();
+  await alert.getByRole('button', { name: 'Try Again: Paper Preview' }).click();
   await waitForBacking(page, LETTER);
   await expect(previewCanvas(page)).toBeVisible();
   await expect(alert).toHaveCount(0);
@@ -928,7 +928,10 @@ test('a blocked print popup surfaces a recoverable error and Retry prints @custo
   expect(await printCount(page)).toBe(before);
   await expect(printButton(page)).toBeEnabled();
 
-  const retry = page.getByRole('button', { name: 'Retry print', exact: true });
+  const retry = page.getByRole('button', {
+    name: 'Try Again: Print',
+    exact: true,
+  });
   await expect(retry).toBeVisible();
   await retry.click();
   await expect.poll(async () => printCount(page)).toBe(before + 1);
@@ -958,7 +961,7 @@ test('a failed canvas export surfaces Retry and recovers to a one-page PDF @cust
 
   await expect(alert).not.toContainText(/Tainted|SecurityError/);
   const retry = page.getByRole('button', {
-    name: 'Retry PDF export',
+    name: 'Try Again: PDF Export',
     exact: true,
   });
   await expect(retry).toBeVisible();

@@ -145,7 +145,11 @@ export async function settleCoopMission(
     const record = settleableRecord(campaignId);
     if (!record) return false;
     if (isBattleOutcomeApplied(record.body, meta.matchId)) return true;
-    const outcome = await readCoopMissionOutcome(store, meta);
+    // A corrected result waits on the record and replaces what was fought.
+    const outcome =
+      record.body.pendingBattleOutcomes?.find(
+        ({ matchId }) => matchId === meta.matchId,
+      ) ?? (await readCoopMissionOutcome(store, meta));
     if (!outcome) return false;
     const entry = await getCampaignHostRegistry().getOrCreate(sessionId);
     return entry ? await settle(entry, outcome) : false;

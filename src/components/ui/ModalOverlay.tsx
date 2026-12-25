@@ -182,6 +182,8 @@ function CenteredModalOverlay({
         onKeyDown={(event) => {
           event.stopPropagation();
           if (event.key === 'Escape') {
+            // Content that used the key, such as a search box, marks it so.
+            if (event.defaultPrevented) return;
             event.preventDefault();
             if (!preventClose) onClose();
           } else trapFocus(event, false);

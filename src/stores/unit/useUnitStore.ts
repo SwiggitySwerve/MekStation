@@ -90,11 +90,11 @@ export function createUnitStore(initialState: UnitState): StoreApi<UnitStore> {
         // Compose action slices
         ...wrapUnitEditActions(
           {
-            ...createArmorSlice(set, get),
+            ...createArmorSlice(set),
             ...createEquipmentSlice(set, get),
             ...createCrewSlice(set, get),
             ...createFluffSlice(set),
-            ...createStructureSlice(set, get),
+            ...createStructureSlice(set),
             ...createTechBaseSlice(set, get),
           },
           () => store,

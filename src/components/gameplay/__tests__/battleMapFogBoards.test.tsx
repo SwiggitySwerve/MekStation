@@ -24,7 +24,6 @@ import {
   worldToMinimapPixel,
 } from '@/components/gameplay/minimap/minimapGeometry';
 import { buildTabletopMinimapBoard } from '@/components/gameplay/minimap/minimapTabletop';
-import { TacticalCommandShell } from '@/components/gameplay/TacticalCommandShell';
 import { useAnimationQueue } from '@/stores/useAnimationQueue';
 import {
   Facing,
@@ -139,40 +138,38 @@ function renderPanel(
           : null
       }
     >
-      <TacticalCommandShell viewerPlayerId="p1" shellMode="combat">
-        <GameplayMapPanel
-          isNarrow={false}
-          mapPanelWidth={100}
-          session={session}
-          tokens={tokens}
-          visibleEvents={visibleEvents}
-          movementEvents={visibleEvents}
-          selectedUnit={selectedUnit}
-          hexTerrain={[]}
-          tacticalProjectionFrame={
-            { lookup: new Map() } as unknown as React.ComponentProps<
-              typeof GameplayMapPanel
-            >['tacticalProjectionFrame']
-          }
-          movementRange={[]}
-          activeTargetId={null}
-          unitWeapons={{}}
-          miniatureRoster={null}
-          playerSide={GameSide.Player}
-          highlightPath={[]}
-          hoverMpCost={undefined}
-          hoverUnreachable={false}
-          mpLegend={undefined}
-          onMovementModeSelect={undefined}
-          onHexHover={undefined}
-          intentComposer={undefined}
-          onInteractionReady={jest.fn()}
-          controls={controls}
-          physicalAttackIntent={undefined}
-          interactivePhase={undefined}
-          hitChance={undefined}
-        />
-      </TacticalCommandShell>
+      <GameplayMapPanel
+        isNarrow={false}
+        mapPanelWidth={100}
+        session={session}
+        tokens={tokens}
+        visibleEvents={visibleEvents}
+        movementEvents={visibleEvents}
+        selectedUnit={selectedUnit}
+        hexTerrain={[]}
+        tacticalProjectionFrame={
+          { lookup: new Map() } as unknown as React.ComponentProps<
+            typeof GameplayMapPanel
+          >['tacticalProjectionFrame']
+        }
+        movementRange={[]}
+        activeTargetId={null}
+        unitWeapons={{}}
+        miniatureRoster={null}
+        playerSide={GameSide.Player}
+        highlightPath={[]}
+        hoverMpCost={undefined}
+        hoverUnreachable={false}
+        mpLegend={undefined}
+        onMovementModeSelect={undefined}
+        onHexHover={undefined}
+        intentComposer={undefined}
+        onInteractionReady={jest.fn()}
+        controls={controls}
+        physicalAttackIntent={undefined}
+        interactivePhase={undefined}
+        hitChance={undefined}
+      />
     </BattleSurface.Provider>,
   );
   return controls;

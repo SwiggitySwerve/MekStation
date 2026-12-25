@@ -81,6 +81,7 @@ async function readValues(
 ): Promise<Readonly<Record<string, number>>> {
   const query = family === 'battlemechs' ? '' : `family=${family}&`;
   const res = await fetch(`/api/catalog?${query}bvOnly=true`);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const { data = {} } = (await res.json()) as {
     data?: Readonly<Record<string, number>>;
   };

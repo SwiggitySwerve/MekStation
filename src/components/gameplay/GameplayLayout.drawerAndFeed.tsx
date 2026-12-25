@@ -4,7 +4,6 @@ import type { IGameEvent } from '@/types/gameplay';
 
 import { EventLogDisplay } from './EventLogDisplay';
 import { RecordSheetDrawer } from './GameplayLayout.sections';
-import { ShellSlot } from './TacticalCommandShell';
 
 export function GameplayMobileRecordSheetDrawer({
   isNarrow,
@@ -19,11 +18,9 @@ export function GameplayMobileRecordSheetDrawer({
 }): React.ReactElement | null {
   if (!isNarrow) return null;
   return (
-    <ShellSlot id="mobile-drawer" ownerId="RecordSheetDrawer">
-      <RecordSheetDrawer open={drawerOpen} onToggle={onToggleDrawer}>
-        {children}
-      </RecordSheetDrawer>
-    </ShellSlot>
+    <RecordSheetDrawer open={drawerOpen} onToggle={onToggleDrawer}>
+      {children}
+    </RecordSheetDrawer>
   );
 }
 
@@ -51,17 +48,15 @@ export function GameplayEventLogSlot({
     [onCenterUnit],
   );
   return (
-    <ShellSlot id="feed" ownerId="EventLogDisplay">
-      <EventLogDisplay
-        events={visibleEvents}
-        collapsed={collapsed}
-        onCollapsedChange={onCollapsedChange}
-        floating={floating}
-        maxHeight={floating ? 240 : 150}
-        actorLookup={actorLookup}
-        locatedUnitIds={locatedUnitIds}
-        onRowFocus={centerRow}
-      />
-    </ShellSlot>
+    <EventLogDisplay
+      events={visibleEvents}
+      collapsed={collapsed}
+      onCollapsedChange={onCollapsedChange}
+      floating={floating}
+      maxHeight={floating ? 240 : 150}
+      actorLookup={actorLookup}
+      locatedUnitIds={locatedUnitIds}
+      onRowFocus={centerRow}
+    />
   );
 }

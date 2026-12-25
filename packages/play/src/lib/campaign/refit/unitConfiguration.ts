@@ -11,13 +11,6 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
 
-/**
- * The recorded configuration of a unit, or undefined when the campaign has
- * none.
- *
- * @param campaign - the campaign to read
- * @param unitId - the unit whose configuration is wanted
- */
 export function resolveUnitConfiguration(
   campaign: ICampaign,
   unitId: string,

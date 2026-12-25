@@ -51,9 +51,9 @@ export default async function handler(
 
     switch (req.method) {
       case 'GET':
-        return handleGet(id, res, versionService);
+        return await handleGet(id, res, versionService);
       case 'DELETE':
-        return handleDelete(id, res, versionService);
+        return await handleDelete(id, res, versionService);
     }
   } catch (error) {
     sendLoggedApiError(res, 'Version API error:', error);

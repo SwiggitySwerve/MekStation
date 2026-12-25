@@ -8,8 +8,6 @@ import React, { useMemo, useRef, useState } from 'react';
 import type { IEventMarker } from '@/hooks/replay';
 import type { IGameEvent } from '@/types/gameplay';
 
-import { EventCategory } from '@/types/events';
-
 import { KeyMomentMarkers } from './KeyMomentMarkers';
 import { PhaseChangeMarkers } from './PhaseChangeMarkers';
 import { replayMarkerScale } from './replayMarkerScale';
@@ -18,10 +16,9 @@ import { replayMarkerScale } from './replayMarkerScale';
 // Types
 // =============================================================================
 
-/** Game markers need no remapping. Audit entries can supply a category. */
+/** Game markers need no remapping. */
 type TimelineMarker = Omit<IEventMarker, 'turn' | 'type'> & {
   readonly type: string;
-  readonly category?: EventCategory;
 };
 
 export interface ReplayTimelineProps {
@@ -46,28 +43,6 @@ export interface ReplayTimelineProps {
   keyMoments?: readonly IGameEvent[];
   phaseChanges?: readonly IGameEvent[];
 }
-
-// =============================================================================
-// Category Colors
-// =============================================================================
-
-const CATEGORY_COLORS: Record<EventCategory, string> = {
-  [EventCategory.Game]: 'bg-amber-500',
-  [EventCategory.Campaign]: 'bg-cyan-500',
-  [EventCategory.Pilot]: 'bg-emerald-500',
-  [EventCategory.Repair]: 'bg-violet-500',
-  [EventCategory.Award]: 'bg-rose-500',
-  [EventCategory.Meta]: 'bg-slate-400',
-};
-
-const CATEGORY_HOVER_COLORS: Record<EventCategory, string> = {
-  [EventCategory.Game]: 'hover:bg-amber-400',
-  [EventCategory.Campaign]: 'hover:bg-cyan-400',
-  [EventCategory.Pilot]: 'hover:bg-emerald-400',
-  [EventCategory.Repair]: 'hover:bg-violet-400',
-  [EventCategory.Award]: 'hover:bg-rose-400',
-  [EventCategory.Meta]: 'hover:bg-slate-300',
-};
 
 // =============================================================================
 // Component
@@ -188,20 +163,13 @@ export function ReplayTimeline({
           <div className="absolute inset-0 flex items-center">
             {markers.map((marker) => {
               const isCurrentEvent = marker.sequence === currentSequence;
-              const category = marker.category ?? EventCategory.Game;
-              const categoryColor =
-                CATEGORY_COLORS[category] ||
-                CATEGORY_COLORS[EventCategory.Meta];
-              const hoverColor =
-                CATEGORY_HOVER_COLORS[category] ||
-                CATEGORY_HOVER_COLORS[EventCategory.Meta];
 
               // Growing over time only under the pointer: each frame of it makes
               // the browser sort the whole board into layers again.
               return (
                 <div
                   key={marker.id}
-                  className={`absolute w-1.5 cursor-pointer rounded-full hover:transition-all hover:duration-150 ${categoryColor} ${hoverColor} ${isCurrentEvent ? 'h-6 shadow-lg ring-2 ring-white/50' : 'h-3 opacity-70 hover:h-5 hover:opacity-100'} `}
+                  className={`absolute w-1.5 cursor-pointer rounded-full bg-amber-500 hover:bg-amber-400 hover:transition-all hover:duration-150 ${isCurrentEvent ? 'h-6 shadow-lg ring-2 ring-white/50' : 'h-3 opacity-70 hover:h-5 hover:opacity-100'} `}
                   style={{
                     left: `${marker.position * 100}%`,
                     transform: 'translateX(-50%)',

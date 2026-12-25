@@ -21,7 +21,7 @@ import React, { useMemo } from 'react';
 import type { ISPADesignation } from '@/types/pilot/SPADesignation';
 
 import {
-  SPA_CATEGORY_COLORS,
+  SPA_CATEGORY_DOT_CLASSES,
   SPA_CATEGORY_LABELS,
 } from '@/components/spa/SPAPicker';
 import { getOwnedSPADefinition, spaNoEffect } from '@/lib/spa';
@@ -46,8 +46,6 @@ export interface SPABadgeProps {
   variant?: SPABadgeVariant;
   /** When true (default) hover/focus shows the SPATooltip overlay. */
   withTooltip?: boolean;
-  /** Additional CSS classes appended to the root. */
-  className?: string;
 }
 
 // =============================================================================
@@ -65,7 +63,6 @@ export function SPABadge({
   xpSpent,
   variant = 'compact',
   withTooltip = true,
-  className = '',
 }: SPABadgeProps): React.ReactElement | null {
   // Resolve once per render. The catalog is a frozen map so the lookup
   // is O(1); memoising guards against deep prop trees re-running the
@@ -73,23 +70,23 @@ export function SPABadge({
   const spa = useMemo(() => getOwnedSPADefinition(spaId), [spaId]);
   if (!spa) return null;
 
-  const colorSlug = SPA_CATEGORY_COLORS[spa.category] ?? 'slate';
+  const dotClass = SPA_CATEGORY_DOT_CLASSES[spa.category] ?? 'bg-slate-400';
   const categoryLabel = SPA_CATEGORY_LABELS[spa.category] ?? spa.category;
   const designationLabel = formatDesignation(designation);
   const noEffect = spaNoEffect(spaId);
 
-  // Compose the pill body. The category accent dot uses the same Tailwind
-  // color slug as the SPAPicker for visual continuity.
+  // Compose the pill body. The category accent dot uses the same dot
+  // colour as the SPAPicker for visual continuity.
   const pill = (
     <span
       data-testid={`spa-badge-${spa.id}`}
       data-category={spa.category}
       tabIndex={withTooltip ? 0 : -1}
-      className={`border-border-theme-subtle bg-surface-raised/40 text-text-theme-primary focus:ring-accent/40 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium focus:ring-2 focus:outline-none ${className}`}
+      className="border-border-theme-subtle bg-surface-raised/40 text-text-theme-primary focus:ring-accent/40 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium focus:ring-2 focus:outline-none"
     >
       <span
         aria-label={`Category: ${categoryLabel}`}
-        className={`inline-block h-1.5 w-1.5 rounded-full bg-${colorSlug}-400`}
+        className={`inline-block h-1.5 w-1.5 rounded-full ${dotClass}`}
       />
       <span>{spa.displayName}</span>
       {designationLabel && (

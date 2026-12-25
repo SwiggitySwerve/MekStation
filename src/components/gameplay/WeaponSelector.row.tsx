@@ -13,7 +13,7 @@ import {
 
 interface WeaponRowProps {
   weapon: IWeapon;
-  rangeToTarget: number;
+  rangeToTarget?: number;
   selected: boolean;
   ammoRemaining: number;
   onToggle: () => void;
@@ -41,10 +41,10 @@ function WeaponRow({
   // Anything > 0 has ammo. Exactly 0 is empty. The lookup defaults to
   // -1 in the parent so weapons without bins are treated as energy.
   const noAmmo = ammoRemaining === 0;
-  const minimumRangePenalty = minimumRangePenaltyForWeapon(
-    rangeToTarget,
-    weapon,
-  );
+  const minimumRangePenalty =
+    rangeToTarget === undefined
+      ? 0
+      : minimumRangePenaltyForWeapon(rangeToTarget, weapon);
   const insideMinimumRange = minimumRangePenalty > 0;
 
   // Listed with its ammunition, but it chooses its own targets.

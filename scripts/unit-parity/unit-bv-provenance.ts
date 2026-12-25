@@ -41,29 +41,9 @@ export function readTrustedReferences(
   reference: string,
   policyFile: string | undefined,
   out: string,
-  mode: IReferenceTrustMode | undefined,
-  includeIdentity: true,
-): ITrustedReferences;
-export function readTrustedReferences(
-  reference: string,
-  policyFile: string | undefined,
-  out: string,
   mode?: IReferenceTrustMode,
-): unknown[];
-export function readTrustedReferences(
-  reference: string,
-  policyFile: string | undefined,
-  out: string,
-  mode?: IReferenceTrustMode,
-  includeIdentity = false,
-): unknown[] | ITrustedReferences {
-  const { rows, identity } = readCheckedReferenceInput(
-    reference,
-    policyFile,
-    out,
-    mode,
-  );
-  return includeIdentity ? { rows, identity } : rows;
+): unknown[] {
+  return readCheckedReferenceInput(reference, policyFile, out, mode).rows;
 }
 
 /** Report the digest of the bytes actually decoded and trust-checked in this run. */

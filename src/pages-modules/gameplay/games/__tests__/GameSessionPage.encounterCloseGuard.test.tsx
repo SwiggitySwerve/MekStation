@@ -19,7 +19,7 @@ const mockFinalize = jest.fn<Promise<void>, [IGameSession]>(async () => {});
 const mockPersistenceToast = jest.fn();
 
 jest.mock('@/components/shared/Toast', () => ({
-  toastHelpers: { error: (message: string) => mockPersistenceToast(message) },
+  toast: ({ message }: { message: string }) => mockPersistenceToast(message),
 }));
 
 jest.mock('@/pages-modules/gameplay/games/persistEncounterFromSession', () => ({

@@ -6,8 +6,7 @@
  * polish swaps that for:
  *   - `MechSprite` — resolves the right archetype × weight silhouette,
  *     rotates it to match `token.facing`, applies side tint + selection ring
- *     + colorblind-safe shape overlay, and collapses to an archetype glyph
- *     at low zoom.
+ *     + colorblind-safe shape overlay.
  *   - `ArmorPipRing` — draws 6 or 8 pip dots around the sprite that encode
  *     per-location armor / structure state.
  *
@@ -62,12 +61,6 @@ const MECH_RING_RADIUS = HEX_SIZE * 0.7;
 
 export interface MechTokenProps extends ITokenSharedProps {
   token: IMechToken;
-  /**
-   * Current map zoom factor (1.0 = 100%). Forwarded to the sprite + pip
-   * ring so they can collapse at low zoom. Defaults to 1 so callers that
-   * don't pipe zoom through continue to get the full-fidelity render.
-   */
-  zoom?: number;
 }
 
 /**
@@ -76,7 +69,6 @@ export interface MechTokenProps extends ITokenSharedProps {
 export const MechToken = React.memo(function MechToken({
   token,
   eventState,
-  zoom = 1,
 }: MechTokenProps): React.ReactElement {
   const isDestroyed = token.isDestroyed || eventState.destroyed;
   // Tabletop mode draws a projected 3D miniature; its name and heading tag
@@ -184,16 +176,11 @@ export const MechToken = React.memo(function MechToken({
       )}
 
       {/* Armor pip ring — painted under the sprite so the silhouette sits
-          above the dots at the ring radius. Passes through zoom so the
-          ring simplifies / disappears at low zoom per spec. Tabletop draws
-          it only from projected pip data: the ring reads a missing state as
+          above the dots at the ring radius. Tabletop draws it
+          only from projected pip data: the ring reads a missing state as
           all-full, which would claim undamaged armour nothing reported. */}
       {(!tabletop || token.armorPipState !== undefined) && (
-        <ArmorPipRing
-          state={token.armorPipState}
-          zoom={zoom}
-          patternKey={token.unitId}
-        />
+        <ArmorPipRing state={token.armorPipState} patternKey={token.unitId} />
       )}
 
       {tabletop ? (
@@ -205,8 +192,8 @@ export const MechToken = React.memo(function MechToken({
       ) : (
         <>
           {/* Main silhouette (+ selection ring + colorblind shape overlay). */}
-          <MechSprite token={token} zoom={zoom} isSelected={token.isSelected} />
-          {renderDesignation(token.designation, zoom)}
+          <MechSprite token={token} isSelected={token.isSelected} />
+          {renderDesignation(token.designation)}
         </>
       )}
 
@@ -217,17 +204,13 @@ export const MechToken = React.memo(function MechToken({
 });
 
 /**
- * Flat-mode designation label below the sprite. Font size floors at 10px per
- * spec scenario "text labels scale with zoom but never below 10px"; the dark
- * halo (painted under the fill) keeps the light text legible on pale terrain.
+ * Flat-mode designation label below the sprite. The dark halo (painted
+ * under the fill) keeps the light text legible on pale terrain.
  */
-function renderDesignation(
-  designation: string,
-  zoom: number,
-): React.ReactElement {
-  const fontSize = Math.max(10, 10 * Math.min(1.4, zoom));
-  // Reserve the central 24 map units for the letters. Even at maximum
-  // zoom the halo then clears the centre-torso pip at seven o'clock.
+function renderDesignation(designation: string): React.ReactElement {
+  const fontSize = 10;
+  // Reserve the central 24 map units for the letters. The halo then clears
+  // the centre-torso pip at seven o'clock.
   const textLength =
     designation.length >= 3
       ? Math.min(HEX_SIZE * 0.6, designation.length * fontSize * 0.75)

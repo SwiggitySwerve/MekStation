@@ -13,17 +13,6 @@ export interface LocationArmorData {
 }
 
 /**
- * Props shared by all armor diagram modes
- */
-export interface ArmorDiagramBaseProps {
-  armorData: LocationArmorData[];
-  selectedLocation: MechLocation | null;
-  unallocatedPoints: number;
-  onLocationClick: (location: MechLocation) => void;
-  className?: string;
-}
-
-/**
  * Locations that have rear armor (torsos only)
  */
 const TORSO_LOCATIONS: readonly MechLocation[] = [
@@ -67,9 +56,3 @@ export const LOCATION_SHORT_LABELS: Record<MechLocation, string> = {
   [MechLocation.AFT]: 'AFT',
   [MechLocation.FUSELAGE]: 'FUS',
 };
-
-// Re-export UI components from separate TSX file
-export {
-  ArmorStatusLegend,
-  ArmorDiagramInstructions,
-} from './ArmorStatusLegend';

@@ -461,8 +461,8 @@ export interface IUnitGameState {
    */
   readonly usedMechanicalJumpBoosterThisTurn?: boolean;
   /**
-   * Per `add-encounter-swarm-harness` Phase 1: pilot gunnery skill copied
-   * from the binding `IGameUnit` at session-creation time. Optional for
+   * Pilot gunnery skill copied from the binding `IGameUnit` at
+   * session-creation time. Optional for
    * backward compat with synthetic unit fixtures (`createMinimalUnitState`)
    * that do not seed pilot data — `toAIUnitState` falls back to
    * `DEFAULT_GUNNERY` when absent. Pilot skills do not change mid-match,
@@ -471,8 +471,8 @@ export interface IUnitGameState {
    */
   readonly gunnery?: number;
   /**
-   * Per `add-encounter-swarm-harness` Phase 1: pilot piloting skill copied
-   * from the binding `IGameUnit` at session-creation time. Same fallback
+   * Pilot piloting skill copied from the binding `IGameUnit` at
+   * session-creation time. Same fallback
    * semantics as `gunnery` — `DEFAULT_PILOTING` applies when absent.
    */
   readonly piloting?: number;
@@ -641,10 +641,10 @@ export interface IUnitGameState {
   /** Structure remaining per location */
   readonly structure: Record<string, number>;
   /**
-   * Per `add-bot-retreat-behavior` § 2 (Trigger A): starting internal-structure
-   * points per location, captured at session creation. Used by the retreat
-   * trigger to compute `sum(starting - current) / sum(starting)` — the
-   * spec-mandated points-of-internal-structure ratio (NOT the legacy
+   * Starting internal-structure points per location, captured at session
+   * creation. Used by the retreat trigger to compute
+   * `sum(starting - current) / sum(starting)` — the
+   * points-of-internal-structure ratio (NOT the legacy
    * count-of-destroyed-locations ratio).
    *
    * Optional for backward compat: when missing or empty, callers fall back
@@ -890,20 +890,20 @@ export interface IUnitGameState {
   /** Ghost targets that jam the unit's own fire this turn, 3 at most. */
   readonly ghostTargetJamming?: number;
   /**
-   * Per `wire-bot-ai-helpers-and-capstone`: bot-controlled unit has
-   * committed to retreat. Set true by `RetreatTriggered` reducer; never
+   * Bot-controlled unit has committed to retreat. Set true by
+   * `RetreatTriggered` reducer; never
    * cleared back to false in the same match (one-way latch).
    */
   readonly isRetreating?: boolean;
   /**
-   * Per `wire-bot-ai-helpers-and-capstone`: the concrete edge the unit
-   * is heading toward once retreating. Set once on `RetreatTriggered`
+   * The concrete edge the unit is heading toward once retreating. Set
+   * once on `RetreatTriggered`
    * and locked. `undefined` until retreat begins.
    */
   readonly retreatTargetEdge?: 'north' | 'south' | 'east' | 'west';
   /**
-   * Per `add-bot-retreat-behavior` § 7.4: set `true` by the
-   * `UnitRetreated` reducer once a retreating unit reaches its target
+   * Set `true` by the `UnitRetreated` reducer once a retreating unit
+   * reaches its target
    * map edge. Victory-check treats `hasRetreated` as "no longer
    * participating" (equivalent to destroyed for side-elimination
    * purposes) but keeps it distinct from `destroyed` so post-battle
@@ -917,8 +917,8 @@ export interface IUnitGameState {
    */
   readonly hasEjected?: boolean;
   /**
-   * Per `add-combat-morale-and-withdrawal` (D4): set `true` by the
-   * `WithdrawalDeclared` reducer when a human player declares
+   * Set `true` by the `WithdrawalDeclared` reducer when a human player
+   * declares
    * withdrawal for this unit, or when the Forced Withdrawal rule
    * auto-withdraws it. Distinct from `isRetreating` (which is the
    * bot-only damage-trigger latch) so the two entry points stay
@@ -1168,11 +1168,10 @@ export interface IGameState {
    */
   readonly objectives?: Record<string, IObjectiveMarker>;
   /**
-   * Per `add-combat-morale-and-withdrawal` (D1): in-battle per-side
-   * morale. Every side starts at `STEADY`; the `MoraleShifted` reducer
-   * mutates this in response to combat events. Reconstructed
-   * deterministically by replaying the event log. Independent of
-   * campaign-layer morale (`Contract Morale Tracking`) — D3.
+   * In-battle per-side morale. Every side starts at `STEADY`; the
+   * `MoraleShifted` reducer mutates this in response to combat events.
+   * Reconstructed deterministically by replaying the event log.
+   * Independent of campaign-layer morale.
    */
   readonly battleMorale?: SideRecord<MoraleLevel>;
   /**
