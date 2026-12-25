@@ -25,6 +25,7 @@ import type { IBattleArmorCombatState } from './BattleArmorCombatInterfaces';
 import type { CombatLocation } from './CombatLocationTypes';
 import type { ICrewFatigueState } from './CrewFatigue';
 import type { IEnvironmentalConditions } from './EnvironmentalConditions';
+import type { IFogViewState } from './FogView';
 import type {
   ImprovisedClubType,
   IUnitDestroyedPayload,
@@ -1039,6 +1040,8 @@ export interface IGameState {
    * `objectives/retreatVictory.ts`.
    */
   readonly retreatVictory?: true;
+  /** Only in a fogged battle's view on a player's device. */
+  readonly fogView?: IFogViewState;
   /** Game ID */
   readonly gameId: string;
   /** Current status */

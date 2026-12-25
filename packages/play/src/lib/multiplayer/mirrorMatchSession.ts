@@ -44,6 +44,12 @@ import {
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
 import { itemAt } from '@/utils/indexed';
 
+import {
+  fogMirrorSession,
+  readFogStream,
+  type IFogViewStream,
+} from './fogMirrorSession';
+
 // =============================================================================
 // Event coercion
 // =============================================================================
@@ -108,7 +114,7 @@ export function buildMirrorSession(
   rawEvents: readonly unknown[],
 ): IGameSession | null {
   const gated = buildMirrorSessionGated(rawEvents);
-  return gated.kind === 'session' ? gated.session : null;
+  return 'session' in gated ? gated.session : null;
 }
 
 export type MirrorSessionGateResult =
@@ -123,7 +129,21 @@ export type MirrorSessionGateResult =
       readonly session: IGameSession;
       readonly events: readonly IGameEvent[];
       readonly report: IReplaySurfaceReport;
+    }
+  | {
+      /** A fogged battle: what this player knows, not a history to replay. */
+      readonly kind: 'view';
+      readonly session: IGameSession;
+      readonly events: readonly IGameEvent[];
     };
+
+/** A battle that arrives as a view is shown as the server composed it. */
+function fogMirrorResult(stream: IFogViewStream): MirrorSessionGateResult {
+  const session = fogMirrorSession(stream);
+  return session
+    ? { kind: 'view', session, events: session.events }
+    : { kind: 'pending' };
+}
 
 /**
  * Live catch-up through the registered replay pipeline (replay-safety
@@ -143,6 +163,9 @@ export function buildMirrorSessionGated(
   const ordered = orderGameEvents(rawEvents);
   const [seed] = ordered;
   if (!seed) return { kind: 'pending' };
+  const fogged = readFogStream(ordered);
+  if (fogged?.kind === 'view') return fogMirrorResult(fogged);
+  if (fogged) return buildMirrorSessionGated(fogged.record);
   // The seed event MUST be `GameCreated` for `hydrateGameSessionFromEvents`
   // to recover the config + unit roster. A fog-on stream can omit
   // mid-match events but never the public `GameCreated` seed, so the
