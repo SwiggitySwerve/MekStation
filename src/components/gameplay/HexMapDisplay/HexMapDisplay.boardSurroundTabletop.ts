@@ -39,6 +39,7 @@ import {
   type IBoardSurroundShade,
   type IPoint,
   type IStackArt,
+  NON_CONTINUING_TERRAIN,
   stackArtFor,
 } from './HexMapDisplay.boardSurround';
 import { rotateMapPoint } from './projection';
@@ -179,8 +180,10 @@ function ringOneGround(
 function standingFeatures(
   terrain: IHexTerrain | undefined,
 ): readonly ITerrainFeature[] {
-  return (terrain?.features ?? []).filter((feature) =>
-    TABLETOP_STANDING_TERRAIN.has(feature.type),
+  return (terrain?.features ?? []).filter(
+    (feature) =>
+      TABLETOP_STANDING_TERRAIN.has(feature.type) &&
+      !NON_CONTINUING_TERRAIN.has(feature.type),
   );
 }
 

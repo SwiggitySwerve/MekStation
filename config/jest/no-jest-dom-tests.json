@@ -3684,6 +3684,7 @@
   "src/__tests__/integration/coopGmInterventionHistory.test.ts",
   "src/__tests__/integration/coopMissionLaunchCheckpoint.test.ts",
   "src/__tests__/integration/coopMutationPersistence.test.ts",
+  "src/__tests__/integration/encounterEditAnswer.test.ts",
   "src/__tests__/integration/fastForwardBattleRules.test.ts",
   "src/__tests__/integration/fastForwardCampaign.test.ts",
   "src/__tests__/integration/fastForwardCombatRunner.test.ts",
