@@ -3,6 +3,7 @@ import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 import type { IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
 import type { IIndirectFireResolution } from '@/types/gameplay/IndirectFireInterfaces';
 
+import { isStrafing } from '@/utils/gameplay/aerospace/strafing';
 import {
   canWeaponFireIndirectly,
   evaluateIndirectLosWeaponGate,
@@ -45,7 +46,9 @@ function attackVisibilityBlockedReason(
   targetUnit: IGameSession['currentState']['units'][string],
 ): string | undefined {
   if (input.session.config.fogOfWar !== true) return undefined;
-  if (targetUnit.side === attackerUnit.side) return undefined;
+  // A strafing run hits whoever stands in its hexes, seen or not.
+  if (targetUnit.side === attackerUnit.side || isStrafing(attackerUnit))
+    return undefined;
   if (!input.grid) {
     return 'Target visibility cannot be verified without the battle map grid';
   }

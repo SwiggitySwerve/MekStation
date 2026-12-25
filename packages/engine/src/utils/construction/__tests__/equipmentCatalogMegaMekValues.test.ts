@@ -69,3 +69,8 @@ it.each([
 ])('%s has the MegaMek price and weight', (id, values) => {
   expect(catalogRecord(id)).toMatchObject(values);
 });
+
+// AmmoType.java:6194, 6233, 6325 (MegaMek 48fcb2f64).
+it.each(['gauss-ammo', 'ap-gauss-ammo'])('%s does not explode', (id) => {
+  expect(catalogRecord(id)).toMatchObject({ isExplosive: false });
+});

@@ -5,6 +5,9 @@ import type { IPlayerToken } from '@/types/multiplayer/Player';
 
 import { modeAvailability } from '@/lib/multiplayer/modeAvailability';
 
+jest.mock('@/components/multiplayer/AwayGames', () => ({
+  AwayGames: () => <div data-testid="away-games" />,
+}));
 jest.mock('@/components/multiplayer/CreateMatchForm', () => ({
   CreateMatchForm: () => <div data-testid="create-match-form" />,
 }));

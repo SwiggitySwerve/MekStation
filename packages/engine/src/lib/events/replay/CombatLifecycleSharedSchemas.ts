@@ -46,6 +46,7 @@ import { TerrainType } from '@/types/gameplay/TerrainTypeDefinitions';
 import { MECH_CREW_TYPES } from '@/types/pilot/MechCrewType';
 import { SPA_UNIT_TYPES } from '@/types/pilot/SPADesignation';
 import { Era } from '@/types/temporal/Era';
+import { AerospaceArc } from '@/types/unit/AerospaceArcTypes';
 import {
   GroundMotionType,
   SquadMotionType,
@@ -386,6 +387,8 @@ const aerospaceInitSchema = z
       .strict(),
     heatSinks: finiteNumber,
     fuelPoints: finiteNumber,
+    fuelRate: z.literal(0.5).optional(),
+    bombCapacity: finiteNumber.optional(),
     safeThrust: finiteNumber,
     maxThrust: finiteNumber,
     altitude: finiteNumber.optional(),
@@ -395,6 +398,7 @@ const aerospaceInitSchema = z
       .enum(['grounded', 'taking-off', 'airborne', 'landing'])
       .optional(),
     dogfightWith: z.string().optional(),
+    spheroid: z.literal(true).optional(),
   })
   .strict();
 
@@ -780,6 +784,8 @@ export const gameUnitSchema = z
           damage: finiteNumber,
           longRange: finiteNumber,
           ammoType: z.string().optional(),
+          name: z.string().optional(),
+          arc: z.nativeEnum(AerospaceArc).optional(),
         }),
       )
       .optional(),

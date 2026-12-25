@@ -169,7 +169,12 @@ function createTestWeapon(id: string): IWeapon {
 }
 
 function makeAdaptedUnit(unitRef: string, side: GameSide): IAdaptedUnit | null {
-  const sheet = CANONICAL_COMBAT_SHEETS[unitRef];
+  // A drawn opponent can be any design; it fights with the Locust's sheet.
+  const sheet =
+    CANONICAL_COMBAT_SHEETS[unitRef] ??
+    (side === GameSide.Opponent
+      ? CANONICAL_COMBAT_SHEETS['locust-lct-1v']
+      : undefined);
   if (!sheet) return null;
   return {
     id: unitRef,

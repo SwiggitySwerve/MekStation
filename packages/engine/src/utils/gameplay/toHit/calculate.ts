@@ -46,6 +46,7 @@ import {
   calculateShieldModifier,
   calculateAttackerProneModifier,
   calculateOutOfControlModifier,
+  calculateAircraftSystemModifiers,
   calculateSpottingAttackerModifier,
   calculateIndirectFireModifier,
   calculateCalledShotModifier,
@@ -447,6 +448,7 @@ function collectAttackerConditionModifiers({
     modifiers,
     calculateOutOfControlModifier(attacker.outOfControl),
   );
+  modifiers.push(...calculateAircraftSystemModifiers(attacker.aircraftHits));
 
   return modifiers;
 }

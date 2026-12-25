@@ -29,7 +29,9 @@ import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 import { getFrontCombatLocation } from '@/types/gameplay/CombatLocationHelpers';
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 
+import { flightAttackBlockedReason } from './aerospace/flightAttack';
 import { groundToAirIndirectWeaponBlockedReason } from './aerospace/groundToAir';
+import { isStrafing } from './aerospace/strafing';
 import { isSecondaryTarget } from './attackTargets';
 import { swarmHostId } from './battlearmor/swarm';
 import {
@@ -635,9 +637,13 @@ export function evaluateAttackDeclaration(input: {
   if (!targetOnField.onField) {
     return invalidTargetFailure(targetOnField.details!, input.weaponIds[0]);
   }
+  // Every shot of a strafing run uses the same weapons and none is secondary.
+  const strafes = isStrafing(input.attackerUnit);
   const unavailable =
     chainWhipTargetBlockedReason(input.attackerUnit, input.targetId) ??
     nativeDamageTargetBlockedReason(input.targetUnit) ??
+    (input.targetUnit &&
+      flightAttackBlockedReason(input.attackerUnit, input.targetUnit)) ??
     stealthSecondaryTargetBlockedReason(
       input.targetUnit,
       isSecondaryTarget(
@@ -657,11 +663,13 @@ export function evaluateAttackDeclaration(input: {
       duplicateId,
     );
   }
-  const [reusedId] = findAlreadyDeclaredWeaponIdsForTurn(
-    input.session,
-    input.attackerId,
-    input.weaponIds,
-  );
+  const [reusedId] = strafes
+    ? []
+    : findAlreadyDeclaredWeaponIdsForTurn(
+        input.session,
+        input.attackerId,
+        input.weaponIds,
+      );
   if (reusedId !== undefined) {
     return invalidTargetFailure(
       `Weapon '${reusedId}' has already been declared this turn`,

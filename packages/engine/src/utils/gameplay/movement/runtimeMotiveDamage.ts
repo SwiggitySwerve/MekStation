@@ -1,6 +1,7 @@
 import type { IMovementCapability, IUnitGameState } from '@/types/gameplay';
 
 import { computeFlankMP } from '@/utils/construction/vehicle/engine';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
 import { thrustAfterEngineHits } from '@/utils/gameplay/aerospace/state';
 import { impMPLoss } from '@/utils/gameplay/damage/impWarheads';
 
@@ -14,17 +15,26 @@ import { withWalkMP } from './movementCapability';
  * this; it records what it took off, so doing it again changes nothing.
  */
 export function withMotiveDamage(
-  { combatState }: IUnitGameState,
+  unit: IUnitGameState,
   capability: IMovementCapability,
 ): IMovementCapability {
+  const { combatState } = unit;
   if (combatState?.kind === 'aero') {
-    if (
-      capability.motiveDamageWalkMP !== undefined ||
-      !combatState.state.engineHits
-    ) {
-      return capability;
-    }
+    if (capability.motiveDamageWalkMP !== undefined) return capability;
     const thrust = thrustAfterEngineHits(combatState.state, capability.walkMP);
+    // On the ground it taxis at half its thrust and cannot run, and a
+    // spheroid does not move (Aero.java:517, 1656-1665). A LandAirMech has
+    // its own ground movement (runtimeCapability.ts).
+    if (!isInFlight(unit) && capability.unitHeightProfile?.kind !== 'lam') {
+      const walkMP = combatState.state.spheroid ? 0 : Math.floor(thrust / 2);
+      return {
+        ...capability,
+        walkMP,
+        runMP: walkMP,
+        motiveDamageWalkMP: capability.walkMP - walkMP,
+      };
+    }
+    if (!combatState.state.engineHits) return capability;
     return {
       ...withWalkMP(capability, thrust),
       motiveDamageWalkMP: capability.walkMP - thrust,

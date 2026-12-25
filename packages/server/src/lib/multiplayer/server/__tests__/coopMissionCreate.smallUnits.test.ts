@@ -10,6 +10,7 @@ import {
   readCampaign,
   saveCampaign,
 } from '@/services/campaignPersistence/CampaignPersistenceService';
+import { fieldedBattleValue } from '@/services/forces/ForceRepository.helpers.server';
 import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
 import { GameSide } from '@/types/gameplay';
 
@@ -105,10 +106,18 @@ it('opens with the troopers and armor each unit has left', async () => {
     structure: squad.currentStructurePerLocation,
     destroyedLocations: ['trooper_2'],
   });
-  // Two small units meet one 'Mech, not one each.
-  expect(
-    [...units.values()].filter(({ side }) => side === GameSide.Opponent),
-  ).toHaveLength(1);
+  // Small units meet an enemy worth about as much as they are, not a 'Mech
+  // of any weight each.
+  const worth = (side: GameSide): number =>
+    fieldedBattleValue(
+      fixture!.campaignId,
+      [...units.values()]
+        .filter((unit) => unit.side === side)
+        .map(({ unitRef }) => ({ unitRef })),
+    );
+  const sent = worth(GameSide.Player);
+  expect(sent).toBeGreaterThan(0);
+  expect(Math.abs(worth(GameSide.Opponent) - sent)).toBeLessThan(sent * 0.15);
 });
 
 it('refuses a platoon with no trooper left', async () => {

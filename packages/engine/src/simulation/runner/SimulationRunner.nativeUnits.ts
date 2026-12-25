@@ -28,6 +28,7 @@ import {
 } from '@/types/gameplay';
 import { formatUnitReference } from '@/types/unit/UnitIndex';
 import { isAerospaceUnitType } from '@/utils/construction/aerospace/aerospaceBVUnitAdapter';
+import { withBattleFuel } from '@/utils/gameplay/aerospace/fuel';
 import { isAntiArmorBin } from '@/utils/gameplay/antiArmorMissiles';
 import { isArmorPiercingBin } from '@/utils/gameplay/armorPiercing';
 import { roll2d6 } from '@/utils/gameplay/diceTypes';
@@ -104,10 +105,14 @@ export function runnerConstruction(
   return {
     unit,
     movement: toMovementCapability(adapted),
-    state: createInitialUnitState(
-      withBattleQuirks(unit, optionalRules),
-      data.position,
-      facingForPositionedUnit(side),
+    state: withBattleFuel(
+      createInitialUnitState(
+        withBattleQuirks(unit, optionalRules),
+        data.position,
+        facingForPositionedUnit(side),
+      ),
+      unit,
+      optionalRules,
     ),
     weapons: adapted.weapons.map(withCatalogFiringModes),
   };
@@ -206,6 +211,7 @@ export function tryResolveNativeRunnerHit(
     attackerState: currentState.units[options.unitId],
     attackRollTotal: options.attackRoll,
     toHitNumber: options.toHitNumber,
+    laterHit: options.ammoSpent,
     attackDirection: options.firingArc,
     grid: options.grid,
     diceRoller,

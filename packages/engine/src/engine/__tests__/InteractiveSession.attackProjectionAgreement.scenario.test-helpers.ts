@@ -3668,10 +3668,13 @@ it('keeps airborne aerospace targets exempt from minimum-range preview and commi
   }).find((hex) => hex.hex.q === 3 && hex.hex.r === 0);
 
   expect(projection).toBeDefined();
+  // MegaMek 48fcb2f64, Compute.java:2018-2065: range 3 + 2x3 = 9, medium.
+  // 4 gunnery + 2 range + 1 nose-on = 7.
   expect(projection).toMatchObject({
     attackable: true,
-    rangeBracket: RangeBracket.Short,
-    toHitNumber: 5,
+    distance: 9,
+    rangeBracket: RangeBracket.Medium,
+    toHitNumber: 7,
   });
   expect(projection?.minimumRangePenalty).toBeUndefined();
   expect(projection?.minimumRangeReason).toBeUndefined();
@@ -3685,7 +3688,7 @@ it('keeps airborne aerospace targets exempt from minimum-range preview and commi
   expect(projection?.toHitModifiers).toEqual(
     expect.arrayContaining([
       expect.objectContaining({
-        name: 'Ground-to-air altitude',
+        name: 'Aircraft',
         value: 1,
         source: 'other',
       }),
@@ -3716,7 +3719,7 @@ it('keeps airborne aerospace targets exempt from minimum-range preview and commi
   expect(payload.modifiers).toEqual(
     expect.arrayContaining([
       expect.objectContaining({
-        name: 'Ground-to-air altitude',
+        name: 'Aircraft',
         value: 1,
         source: 'other',
       }),
@@ -4286,14 +4289,31 @@ it.each([
   },
 );
 
-it('keeps airborne attacker indirect-fire rejection aligned with committed LOS rejection', () => {
+// A battle recorded before aircraft flew holds only the airborne flag: it has
+// no path, so the blocked view is refused as indirect fire from the air. A
+// fighter with a combat state must first have flown over its target
+// (MegaMek 48fcb2f64, ComputeToHitIsImpossible.java:940-1110).
+it.each([
+  {
+    attacker: 'an airborne attacker without flight records',
+    airborne: () => ({ isAirborne: true }),
+    reason: 'NoLineOfSight',
+  },
+  {
+    attacker: 'a fighter that has not flown over the target',
+    airborne: () => ({
+      combatState: {
+        kind: 'aero' as const,
+        state: makeAerospaceCombatState(3),
+      },
+    }),
+    reason: 'InvalidTarget',
+  },
+])('keeps the refusal of $attacker aligned with the commit', (scenario) => {
   let session = setupIndirectSessionAtWeaponAttack();
   session = withUnitState(session, 'a1', {
     ...session.currentState.units.a1,
-    combatState: {
-      kind: 'aero',
-      state: makeAerospaceCombatState(3),
-    },
+    ...scenario.airborne(),
   });
   const grid = makeIndirectFireGrid();
   const attackerToken = makeToken({
@@ -4338,7 +4358,7 @@ it('keeps airborne attacker indirect-fire rejection aligned with committed LOS r
     losState: 'blocked',
     attackable: false,
     indirectFireAvailable: undefined,
-    attackInvalidReason: 'NoLineOfSight',
+    attackInvalidReason: scenario.reason,
   });
 
   const result = applyInteractiveSessionAttack({

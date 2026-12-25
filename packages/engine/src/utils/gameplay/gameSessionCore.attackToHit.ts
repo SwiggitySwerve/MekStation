@@ -14,7 +14,7 @@ import type {
   IndirectFireResolutionInput,
 } from './gameSessionCore.attack.types';
 
-import { calculateGroundToAirAltitudeModifier } from './aerospace/groundToAir';
+import { flightAttackModifier } from './aerospace/flightAttack';
 import {
   buildSecondaryTargetState,
   fireTargetsThisTurn,
@@ -85,7 +85,7 @@ function buildBaseToHit(
   indirectFireResolution: IIndirectFireResolution | undefined,
 ) {
   const primaryWeapon = context.weapons[0];
-  const groundToAirAltitudeModifier = calculateGroundToAirAltitudeModifier(
+  const flightModifier = flightAttackModifier(
     participants.attackerUnit,
     participants.targetUnit,
   );
@@ -134,7 +134,7 @@ function buildBaseToHit(
     },
   );
   const shotModifiers = [
-    ...(groundToAirAltitudeModifier ? [groundToAirAltitudeModifier] : []),
+    ...(flightModifier ? [flightModifier] : []),
     ...(primaryWeapon
       ? boardNarcPodModifiers(
           context.session.currentState.units,

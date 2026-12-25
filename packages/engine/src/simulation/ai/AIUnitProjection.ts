@@ -207,6 +207,9 @@ export function projectAIUnit(
           ...(onlyMainGunTurns(unit) && { onlyMainGunTurns: true }),
         }
       : {}),
+    ...(unit.combatState?.kind === 'aero'
+      ? { combatState: unit.combatState }
+      : {}),
     ...(!tracksHeat(unit) && { tracksHeat: false }),
     ...(standUpHeatCost(unit) === 0 && { heatPerStand: 0 }),
     ...(planRunningWithDamagePSR({

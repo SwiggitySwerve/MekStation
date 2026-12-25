@@ -13,6 +13,7 @@ import type {
   IDeclaredAttackToHit,
 } from './gameSessionCore.attack.types';
 
+import { isStrafing } from './aerospace/strafing';
 import { selectIndirectVolleyWeaponIds } from './attackResolutionLifecycle';
 import {
   createAttackDeclaredEvent,
@@ -68,7 +69,7 @@ export function createDeclaredAttackEvent(
   const weaponIds = context.weapons.map((weapon) => weapon.weaponId);
   const sequence = context.session.events.length;
   const { turn } = context.session.currentState;
-  const baseEvent = createAttackDeclaredEvent(
+  const declared = createAttackDeclaredEvent(
     context.session.id,
     sequence,
     turn,
@@ -79,6 +80,18 @@ export function createDeclaredAttackEvent(
     toHit.modifiers,
     weaponAttackData(context, toHit),
   );
+
+  const baseEvent = isStrafing(
+    context.session.currentState.units[context.attackerId],
+  )
+    ? {
+        ...declared,
+        payload: {
+          ...(declared.payload as IAttackDeclaredPayload),
+          strafing: true as const,
+        },
+      }
+    : declared;
 
   if (
     context.selectedAMSWeaponIds === undefined &&

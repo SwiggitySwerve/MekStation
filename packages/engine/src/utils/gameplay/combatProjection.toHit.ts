@@ -18,7 +18,7 @@ import { itemAt } from '@/utils/indexed';
 import type { IIndirectFireProjection } from './combatProjection.indirectFire';
 import type { ICombatLineOfSightContext } from './combatProjection.los';
 
-import { calculateGroundToAirAltitudeModifier } from './aerospace/groundToAir';
+import { flightAttackModifier } from './aerospace/flightAttack';
 import { buildSecondaryTargetState } from './attackTargets';
 import {
   buildC3TargetingOptions,
@@ -134,7 +134,7 @@ export function buildAttackContextModifiers({
       target: targetUnit,
       interveningEffects: interveningTerrainEffects,
     }),
-    calculateGroundToAirAltitudeModifier(attackerUnit, targetUnit),
+    flightAttackModifier(attackerUnit, targetUnit),
     ...buildEnvironmentalAttackModifiers({
       environmentalConditions,
       weapon,

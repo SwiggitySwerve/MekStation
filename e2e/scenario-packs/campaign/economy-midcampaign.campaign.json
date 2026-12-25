@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "campaignId": "pack:economy-midcampaign:campaign",
-  "savedAt": "2026-12-24T12:27:01.304Z",
-  "originDeviceId": "99183c58-a6ac-4428-aefc-6feb50fc2561",
+  "savedAt": "2026-12-24T21:05:24.173Z",
+  "originDeviceId": "1dbeb904-9c8d-4196-a5fb-ce84ddb8a5d6",
   "version": 1,
   "body": {
     "id": "pack:economy-midcampaign:campaign",
@@ -31,7 +31,7 @@
         {
           "id": "fast-forward-fixture-contract",
           "name": "Fast-Forward Fixture Patrol Contract",
-          "status": "Partial Success",
+          "status": "Failed",
           "type": "contract",
           "systemId": "Unknown System",
           "scenarioIds": [],
@@ -49,8 +49,8 @@
           },
           "salvageRights": "None",
           "commandRights": "House",
-          "createdAt": "2026-12-24T12:27:00.807Z",
-          "updatedAt": "2026-12-24T12:27:01.270Z",
+          "createdAt": "2026-12-24T21:05:23.286Z",
+          "updatedAt": "2026-12-24T21:05:24.151Z",
           "battles": [
             {
               "id": "scn-fast-forward-fixture-contract-3025-06-13-ff-team-force-1",
@@ -84,11 +84,11 @@
           "description": "Daily salaries for 4 personnel"
         },
         {
-          "id": "tx-contract-close-fast-forward-fixture-contract-2026-12-24T12:27:01.270Z",
+          "id": "tx-contract-close-fast-forward-fixture-contract-2026-12-24T21:05:24.151Z",
           "type": "income",
-          "amount": 450000,
+          "amount": 300000,
           "date": "3025-06-14T00:00:00.000Z",
-          "description": "Final payment for contract Fast-Forward Fixture Patrol Contract (Partial Success)"
+          "description": "Final payment for contract Fast-Forward Fixture Patrol Contract (Failed)"
         },
         {
           "id": "tx-salary-3025-06-14T00:00:00.000Z",
@@ -98,22 +98,22 @@
           "description": "Daily salaries for 4 personnel"
         }
       ],
-      "balance": 1449600
+      "balance": 1299600
     },
     "factionStandings": {
       "fixture-employer": {
         "factionId": "fixture-employer",
-        "regard": 0.8389666155301909,
+        "regard": -2.5168998465905728,
         "level": 4,
         "accoladeLevel": 0,
         "censureLevel": 0,
         "history": [
           {
             "date": "3025-06-14T00:00:00.000Z",
-            "delta": 0.8389666155301909,
-            "reason": "Contract partial: Fast-Forward Fixture Patrol Contract",
+            "delta": -2.5168998465905728,
+            "reason": "Contract failure: Fast-Forward Fixture Patrol Contract",
             "previousRegard": 0,
-            "newRegard": 0.8389666155301909,
+            "newRegard": -2.5168998465905728,
             "previousLevel": 4,
             "newLevel": 4,
             "contractId": "fast-forward-fixture-contract"
@@ -123,17 +123,17 @@
       },
       "fixture-target": {
         "factionId": "fixture-target",
-        "regard": -0.41948330776509546,
+        "regard": 1.2584499232952864,
         "level": 4,
         "accoladeLevel": 0,
         "censureLevel": 0,
         "history": [
           {
             "date": "3025-06-14T00:00:00.000Z",
-            "delta": -0.41948330776509546,
-            "reason": "Contract partial: Fast-Forward Fixture Patrol Contract (opposing)",
+            "delta": 1.2584499232952864,
+            "reason": "Contract failure: Fast-Forward Fixture Patrol Contract (opposing)",
             "previousRegard": 0,
-            "newRegard": -0.41948330776509546,
+            "newRegard": 1.2584499232952864,
             "previousLevel": 4,
             "newLevel": 4,
             "contractId": "fast-forward-fixture-contract"
@@ -232,6 +232,7 @@
       "contractBattleLossMultiplier": 1,
       "contractTransportMultiplier": 1,
       "contractSalvageMultiplier": 1,
+      "useNonNegotiableTerms": true,
       "partSearchSkill": "nobody",
       "partSearchPeople": "support",
       "partSearchWaitDays": 7,
@@ -347,6 +348,8 @@
       "fatigueRate": 1,
       "trackFactionStanding": true,
       "regardChangeMultiplier": 1,
+      "standingClosesSystems": true,
+      "standingCommandCircuit": true,
       "useAcquisitionSystem": false,
       "planetAffectsParts": false,
       "acquisitionTransitUnit": "month",
@@ -380,32 +383,58 @@
     },
     "campaignType": "mercenary",
     "createdAt": "3025-06-13T00:00:00.000Z",
-    "updatedAt": "2026-12-24T12:27:01.297Z",
+    "updatedAt": "2026-12-24T21:05:24.167Z",
     "unitCombatStates": {
       "ff-roster-unit-1": {
         "unitId": "ff-roster-unit-1",
         "currentArmorPerLocation": {
           "head": 4,
-          "center_torso": 27,
-          "left_torso": 16,
-          "right_torso": 6
+          "center_torso": 0,
+          "left_torso": 12,
+          "right_torso": 22
         },
         "currentStructurePerLocation": {
           "head": 3,
-          "center_torso": 31,
+          "center_torso": 28,
           "left_torso": 21,
           "right_torso": 21,
           "left_torso_rear": 21,
-          "center_torso_rear": 31,
+          "center_torso_rear": 28,
           "right_torso_rear": 21
         },
         "destroyedLocations": [],
-        "destroyedComponents": [],
-        "heatEnd": 0,
+        "destroyedComponents": [
+          {
+            "location": "center_torso",
+            "slot": 0,
+            "componentType": "engine",
+            "name": "Engine",
+            "destroyedAt": "4692953e-95b0-4d5b-81c0-821892f29eef",
+            "hits": [
+              {
+                "location": "center_torso",
+                "slotIndex": 0,
+                "componentType": "engine",
+                "componentName": "Engine",
+                "effect": "Engine hit - +5 heat/turn",
+                "destroyed": true
+              },
+              {
+                "location": "center_torso",
+                "slotIndex": 1,
+                "componentType": "engine",
+                "componentName": "Engine",
+                "effect": "Engine hit - +5 heat/turn",
+                "destroyed": true
+              }
+            ]
+          }
+        ],
+        "heatEnd": 7,
         "ammoRemaining": {},
         "combatReady": true,
         "lastCombatOutcomeId": null,
-        "lastUpdated": "2026-12-24T12:27:01.270Z"
+        "lastUpdated": "2026-12-24T21:05:24.151Z"
       }
     },
     "rosterProjection": {
@@ -415,7 +444,7 @@
           "unitId": "ff-roster-unit-1",
           "unitRef": "atlas-as7-d",
           "unitName": "atlas-as7-d",
-          "pilotId": "pilot-3ff3556f-ffb0-40e9-8dff-d8c70a169948",
+          "pilotId": "pilot-890d1ac0-bbda-4900-b5c4-0f526cf08ac4",
           "chassisVariant": "atlas-as7-d",
           "readiness": "Ready"
         },
@@ -446,13 +475,13 @@
       ],
       "pilots": [
         {
-          "pilotId": "pilot-3ff3556f-ffb0-40e9-8dff-d8c70a169948",
+          "pilotId": "pilot-890d1ac0-bbda-4900-b5c4-0f526cf08ac4",
           "pilotName": "Fixture Pilot 1",
           "status": "wounded",
-          "wounds": 4,
-          "recoveryTime": 28,
-          "xp": 4,
-          "campaignXpEarned": 4,
+          "wounds": 2,
+          "recoveryTime": 14,
+          "xp": 2,
+          "campaignXpEarned": 2,
           "campaignKills": 0,
           "campaignMissions": 1,
           "primaryRole": "Pilot",
@@ -462,16 +491,7 @@
           "agedTo": 31,
           "injuries": [
             {
-              "id": "c2cf4c57-be55-4d5b-abdd-1fc8f49b5491:pilot-3ff3556f-ffb0-40e9-8dff-d8c70a169948:0",
-              "type": "Broken Arm",
-              "location": "Left Arm",
-              "severity": 1,
-              "daysToHeal": 7,
-              "permanent": false,
-              "acquired": "3025-06-14T00:00:00.000Z"
-            },
-            {
-              "id": "c2cf4c57-be55-4d5b-abdd-1fc8f49b5491:pilot-3ff3556f-ffb0-40e9-8dff-d8c70a169948:1",
+              "id": "4692953e-95b0-4d5b-81c0-821892f29eef:pilot-890d1ac0-bbda-4900-b5c4-0f526cf08ac4:0",
               "type": "Broken Leg",
               "location": "Left Leg",
               "severity": 1,
@@ -480,18 +500,9 @@
               "acquired": "3025-06-14T00:00:00.000Z"
             },
             {
-              "id": "c2cf4c57-be55-4d5b-abdd-1fc8f49b5491:pilot-3ff3556f-ffb0-40e9-8dff-d8c70a169948:2",
-              "type": "Concussion",
-              "location": "Head",
-              "severity": 1,
-              "daysToHeal": 7,
-              "permanent": false,
-              "acquired": "3025-06-14T00:00:00.000Z"
-            },
-            {
-              "id": "c2cf4c57-be55-4d5b-abdd-1fc8f49b5491:pilot-3ff3556f-ffb0-40e9-8dff-d8c70a169948:3",
+              "id": "4692953e-95b0-4d5b-81c0-821892f29eef:pilot-890d1ac0-bbda-4900-b5c4-0f526cf08ac4:1",
               "type": "Broken Arm",
-              "location": "Right Arm",
+              "location": "Left Arm",
               "severity": 1,
               "daysToHeal": 7,
               "permanent": false,
@@ -506,8 +517,8 @@
           "status": "active",
           "wounds": 0,
           "recoveryTime": 0,
-          "xp": 3,
-          "campaignXpEarned": 3,
+          "xp": 1,
+          "campaignXpEarned": 1,
           "campaignKills": 0,
           "campaignMissions": 0,
           "primaryRole": "Pilot",
@@ -523,8 +534,8 @@
           "status": "active",
           "wounds": 0,
           "recoveryTime": 0,
-          "xp": 3,
-          "campaignXpEarned": 3,
+          "xp": 1,
+          "campaignXpEarned": 1,
           "campaignKills": 0,
           "campaignMissions": 0,
           "primaryRole": "Pilot",
@@ -540,8 +551,8 @@
           "status": "active",
           "wounds": 0,
           "recoveryTime": 0,
-          "xp": 3,
-          "campaignXpEarned": 3,
+          "xp": 1,
+          "campaignXpEarned": 1,
           "campaignKills": 0,
           "campaignMissions": 0,
           "primaryRole": "Pilot",
@@ -557,9 +568,9 @@
       "missionCount": 0
     },
     "salvageAllocations": {
-      "c2cf4c57-be55-4d5b-abdd-1fc8f49b5491": {
+      "4692953e-95b0-4d5b-81c0-821892f29eef": {
         "pool": {
-          "battleId": "c2cf4c57-be55-4d5b-abdd-1fc8f49b5491",
+          "battleId": "4692953e-95b0-4d5b-81c0-821892f29eef",
           "contractId": "fast-forward-fixture-contract",
           "candidates": [],
           "totalEstimatedValue": 0,
@@ -582,8 +593,8 @@
       }
     },
     "salvageReports": {
-      "c2cf4c57-be55-4d5b-abdd-1fc8f49b5491": {
-        "matchId": "c2cf4c57-be55-4d5b-abdd-1fc8f49b5491",
+      "4692953e-95b0-4d5b-81c0-821892f29eef": {
+        "matchId": "4692953e-95b0-4d5b-81c0-821892f29eef",
         "contractId": "fast-forward-fixture-contract",
         "candidates": [],
         "totalValueEmployer": 0,
@@ -592,15 +603,15 @@
       }
     },
     "pendingBattleOutcomes": [],
-    "processedBattleIds": ["c2cf4c57-be55-4d5b-abdd-1fc8f49b5491"],
+    "processedBattleIds": ["4692953e-95b0-4d5b-81c0-821892f29eef"],
     "battleUnitManifests": {},
     "dailyBattleAudit": [
       {
         "date": "3025-06-14",
         "matchesProcessed": 1,
         "matches": [],
-        "totalXpAwarded": 13,
-        "pilotsWounded": 2,
+        "totalXpAwarded": 5,
+        "pilotsWounded": 1,
         "pilotsKia": 0,
         "pilotsMia": 0,
         "salvageValueSecured": 0,
@@ -623,18 +634,28 @@
         "score": 49,
         "history": [
           {
-            "matchId": "c2cf4c57-be55-4d5b-abdd-1fc8f49b5491",
+            "matchId": "4692953e-95b0-4d5b-81c0-821892f29eef",
             "delta": -1,
             "scoreAfter": 49,
             "reason": "Defeat, survived intact",
-            "appliedAt": "2026-12-24T12:27:01.270Z"
+            "appliedAt": "2026-12-24T21:05:24.151Z"
           }
         ]
       }
     ],
-    "moraleCountedMatchIds": ["c2cf4c57-be55-4d5b-abdd-1fc8f49b5491"]
+    "moraleState": "unhappy",
+    "moraleTransitions": [
+      {
+        "from": "steady",
+        "to": "unhappy",
+        "direction": "down",
+        "reason": "Morale fell: 1 recent defeat",
+        "occurredAt": "3025-06-14T00:00:00.000Z"
+      }
+    ],
+    "moraleCountedMatchIds": ["4692953e-95b0-4d5b-81c0-821892f29eef"]
   },
-  "instanceId": "99183c58-a6ac-4428-aefc-6feb50fc2561",
+  "instanceId": "1dbeb904-9c8d-4196-a5fb-ce84ddb8a5d6",
   "authority": {
     "role": "source"
   }

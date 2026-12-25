@@ -26,6 +26,8 @@ import type {
   IIndirectFireResolution,
   WeaponFireMode,
 } from '@/types/gameplay/IndirectFireInterfaces';
+import type { IAircraftOrders } from '@/utils/gameplay/aerospace/flightState';
+import type { IBombOrder } from '@/utils/gameplay/bombAttack';
 import type { D6Roller } from '@/utils/gameplay/diceTypes';
 import type { IHexAttackOrder } from '@/utils/gameplay/hexAttack';
 import type {
@@ -58,6 +60,7 @@ import {
   type StandUpMode,
   type UnitOrder,
 } from '@/types/gameplay/GameSessionInterfaces';
+import { flyStraightOn } from '@/utils/gameplay/aerospace/flightAction';
 import {
   dispatchVibroClawAttack,
   type VibroClawDispatchResult,
@@ -106,6 +109,7 @@ import {
   getInteractiveSessionState,
   getInteractiveSessionUnitWeapons,
 } from './InteractiveSession.accessors';
+import { applyInteractiveSessionFlight } from './InteractiveSession.actions.flight';
 import {
   activateInteractiveSessionMovementEnhancement,
   applyInteractiveSessionAttackCommand,
@@ -124,7 +128,10 @@ import {
   type ApplyMovementArgs,
   type IInteractiveSessionPhysicalAttackOptions,
 } from './InteractiveSession.commands';
-import { applyInteractiveSessionHexAttackCommand } from './InteractiveSession.hexAttack';
+import {
+  applyInteractiveSessionBombing,
+  applyInteractiveSessionHexAttackCommand,
+} from './InteractiveSession.hexAttack';
 import {
   getInteractiveSessionHost,
   requireHostMatchLog,
@@ -163,6 +170,10 @@ import {
   buildInteractiveSessionUnitMaps,
   gameUnitsWithAdaptedCombatSeeds,
 } from './InteractiveSession.setup';
+import {
+  applyInteractiveSessionStrafe,
+  type IStrafeOrder,
+} from './InteractiveSession.strafing';
 import { createLegacyUnseededRecoveryD6Roller } from './legacyUnseededRecoveryD6Roller';
 
 export {
@@ -768,6 +779,19 @@ export class InteractiveSession
     applyInteractiveSessionMovementCommand(this.runtimeContext, ...args);
   };
 
+  /** Fly an aircraft; it moves in no other way while it is in the air. */
+  fly = (unitId: string, orders: IAircraftOrders): void => {
+    assertActiveUnit(this.session, unitId);
+    this.assertActiveForAction();
+    this.session = applyInteractiveSessionFlight(
+      this.session,
+      unitId,
+      orders,
+      this.getGrid(),
+    );
+    tryFinalizeAndPublishInteractiveSession(this.runtimeContext);
+  };
+
   attemptStandUp = (unitId: string, mode?: StandUpMode): void => {
     assertActiveUnit(this.session, unitId);
     attemptInteractiveSessionStandUp(this.runtimeContext, unitId, mode);
@@ -959,6 +983,18 @@ export class InteractiveSession
     applyInteractiveSessionHexAttackCommand(this.runtimeContext, order);
   };
 
+  /** Fly a strafing run with the aircraft's energy weapons; refusals throw. */
+  strafe = (order: IStrafeOrder): void => {
+    this.assertActiveForAction();
+    applyInteractiveSessionStrafe(this.runtimeContext, order);
+  };
+
+  /** Drop bombs on hexes the aircraft flew over; refusals throw. */
+  bomb = (order: IBombOrder): void => {
+    this.assertActiveForAction();
+    applyInteractiveSessionBombing(this.runtimeContext, order);
+  };
+
   applyPhysicalAttack = (
     attackerId: string,
     targetId: string,
@@ -1058,7 +1094,12 @@ export class InteractiveSession
 
   passActivation = (unitId: string): void => {
     this.assertActiveForAction();
-    this.runtimeContext.setSession(passPhaseActivation(this.session, unitId));
+    const { phase } = this.session.currentState;
+    const flown =
+      phase === GamePhase.Movement
+        ? flyStraightOn(this.session, unitId, this.getGrid())
+        : this.session;
+    this.runtimeContext.setSession(passPhaseActivation(flown, unitId));
   };
 
   /**

@@ -30,10 +30,13 @@ import { buildPhysicalAttackCommands } from './commands/physicalAttackCommands';
 import { buildUtilityCommands } from './commands/utilityCommands';
 import { buildWeaponAttackCommands } from './commands/weaponAttackCommands';
 
-/** The command context, plus whether the acting unit is a platoon, a squad or
- * a ProtoMech. */
+/**
+ * The command context, plus whether the acting unit is a platoon, a squad or a
+ * ProtoMech, and whether it is an aircraft in the air.
+ */
 export type ICommandRegistryContext = ITacticalCommandContext & {
   readonly activeUnitSmallKind?: 'platoon' | 'squad' | 'proto';
+  readonly activeUnitInFlight?: boolean;
 };
 
 /** Posture orders, which neither people on foot nor ProtoMechs have. */
@@ -90,13 +93,16 @@ export function buildCommandRegistry(
     families.push(...buildGmReferralCommands());
   }
 
-  // A unit that may be started up is shut down: it cannot move or turn.
-  const down = ctx.activeUnitOrders?.includes('start-up');
+  // A unit that may be started up is shut down: it cannot move or turn. An
+  // aircraft in flight moves and turns by its flight orders only.
+  const noGroundMoves =
+    ctx.activeUnitInFlight || ctx.activeUnitOrders?.includes('start-up');
   return filterCommandsByPhase(families, ctx.phase).filter(
     ({ id, category }) =>
       (!ctx.activeUnitSmallKind ||
         isForSmallUnit(id, ctx.activeUnitSmallKind)) &&
-      (!down || (category !== 'movement' && !id.startsWith('facing.rotate'))),
+      (!noGroundMoves ||
+        (category !== 'movement' && !id.startsWith('facing.rotate'))),
   );
 }
 
@@ -144,6 +150,7 @@ export function useCommandRegistry(
       ctx.activeUnitEquipmentOrders,
       ctx.activeUnitOrders,
       ctx.activeUnitSmallKind,
+      ctx.activeUnitInFlight,
       ctx.movementCapability?.unitHeight,
       ctx.movementCapability?.unitHeightProfile?.kind,
       ctx.movementCapability?.unitHeightProfile?.kind === 'infantry_mount'

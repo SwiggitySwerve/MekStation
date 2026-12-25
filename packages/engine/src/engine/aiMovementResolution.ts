@@ -10,6 +10,8 @@ import { getHeatMovementPenalty } from '@/constants/heat';
 import { shouldClearRotaryJams } from '@/simulation/ai/AIUnitOrders';
 import { GameEventType } from '@/types/gameplay/GameSessionInterfaces';
 import { MovementType } from '@/types/gameplay/HexGridInterfaces';
+import { flyAircraft } from '@/utils/gameplay/aerospace/flightAction';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
 import { diceRollerFromD6 } from '@/utils/gameplay/diceTypes';
 import { createGoProneMovementDeclaredEvent } from '@/utils/gameplay/gameEvents';
 import {
@@ -40,6 +42,7 @@ import { appendMovementBoosterChecks } from '@/utils/gameplay/movementBoosterChe
 import { giveUnitOrder } from '@/utils/gameplay/unitOrders';
 import { entryAt } from '@/utils/indexed';
 
+import { chooseAIFlight } from './aiFlight';
 import {
   chooseAIMovement,
   declaredAIMovementPath,
@@ -49,6 +52,7 @@ import {
 } from './aiMovementPlanning';
 import { chooseAIShakeOffOrder, executeAIShakeOff } from './aiShakeOffSwarm';
 import { canAttemptAIStandUp } from './aiStandUp';
+import { lockMovementOrFlyOn } from './InteractiveSession.actions.flight';
 import {
   diceRollerForResolvers,
   missingDiceRoller,
@@ -291,6 +295,15 @@ export function executeAuthoritativeAIMovement(
   input: IExecuteAuthoritativeAIMovementInput,
 ): IGameSession {
   const { grid, unitId, unit, capability } = input;
+  if (isInFlight(unit)) {
+    const orders = chooseAIFlight(input.session, unitId, grid);
+    const flown = orders && flyAircraft(input.session, unitId, orders, grid);
+    return lockMovementOrFlyOn(
+      flown?.ok ? flown.log : input.session,
+      unitId,
+      grid,
+    );
+  }
   if (shouldClearRotaryJams(unit, input.weaponsByUnit.get(unitId) ?? [])) {
     const cleared = giveUnitOrder(input.session, unitId, 'clear-jam');
     // The unit still moves, at a walk at most.

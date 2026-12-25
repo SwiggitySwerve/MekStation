@@ -317,3 +317,28 @@ describe('weaponMountFiringArc — single pure mount-aware facing/arc owner', ()
     expect(isTargetInAttackerTorsoFrontArc(ctx, { q: 2, r: -1 })).toBe(true);
   });
 });
+
+describe('the wing guns of an aircraft', () => {
+  // ComputeArc.java:287-306, MegaMek 48fcb2f64: each its half of the way ahead.
+  it.each([
+    ['LEFT_WING', { q: 0, r: -2 }, true],
+    ['RIGHT_WING', { q: 0, r: -2 }, true],
+    ['LEFT_WING', { q: -1, r: -1 }, true],
+    ['RIGHT_WING', { q: -1, r: -1 }, false],
+    ['LEFT_WING', { q: 1, r: -2 }, false],
+    ['RIGHT_WING', { q: 1, r: -2 }, true],
+    ['LEFT_WING', { q: 0, r: 2 }, false],
+  ])('%s fires at %j: %s', (location, target, covered) => {
+    expect(
+      weaponMountCanFireAtHex(
+        {
+          position: { q: 0, r: 0 },
+          facing: Facing.North,
+          combatStateKind: 'aero',
+        },
+        { id: 'gun', location, mountingArcs: [FiringArc.Front] },
+        target,
+      ),
+    ).toBe(covered);
+  });
+});

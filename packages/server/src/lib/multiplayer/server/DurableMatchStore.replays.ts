@@ -16,7 +16,11 @@ const MATCH_REPLAY_SCHEMA_SQL = `
   );
 `;
 
-/** Completed matches without a row; `ended` says one of their events ends them. */
+/**
+ * Completed matches without a row; `ended` says one of their events ends them.
+ * A record kept from another device is left out: it is saved from the names it
+ * carries (`awayGame/keptReplay.ts`), which its match row here does not have.
+ */
 const UNCHECKED_SQL = `
   SELECT m.match_id AS matchId,
     EXISTS (
@@ -30,6 +34,10 @@ const UNCHECKED_SQL = `
   WHERE m.status = 'completed'
     AND NOT EXISTS (
       SELECT 1 FROM mp_match_replays AS r WHERE r.match_id = m.match_id
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM mp_match_records AS k
+      WHERE k.match_id = m.match_id AND k.kept_from IS NOT NULL
     )
 `;
 

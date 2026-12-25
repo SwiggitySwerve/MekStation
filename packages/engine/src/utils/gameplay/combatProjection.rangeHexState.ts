@@ -10,6 +10,7 @@ import type {
   IWeaponStatus,
 } from '@/types/gameplay';
 
+import { flightAttackBlockedReason } from './aerospace/flightAttack';
 import { indirectTrajectoryBlockedReason } from './attackLegality';
 import { isSecondaryTarget } from './attackTargets';
 import { chainWhipTargetBlockedReason } from './chainWhipHold';
@@ -165,6 +166,7 @@ function shotBlockedReason(
     (attacker && sensorsDestroyedReason(attacker)) ??
     (attacker && target && chainWhipTargetBlockedReason(attacker, target.id)) ??
     nativeDamageTargetBlockedReason(target) ??
+    (attacker && target && flightAttackBlockedReason(attacker, target)) ??
     (target &&
       stealthSecondaryTargetBlockedReason(
         target,

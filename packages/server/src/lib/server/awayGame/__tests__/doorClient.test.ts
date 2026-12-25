@@ -1,0 +1,392 @@
+/**
+ * The friend's side of the home door, against a small server on 127.0.0.1. The
+ * client is told it dials a home address; the injected `request` is what takes
+ * the connection to loopback.
+ *
+ * @jest-environment node
+ */
+import type { IncomingMessage, Server, ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
+
+import { createServer, request } from 'node:http';
+
+import { createHomeDoor } from '../../homeDoor';
+import {
+  createDoorClient,
+  type DoorRequest,
+  type IDoorClientOptions,
+} from '../doorClient';
+
+const HOST = '192.168.1.20';
+const SESSION = 'mekstation_door_session_match-1=abc_DEF-123';
+
+interface ISeen {
+  method?: string;
+  url?: string;
+  headers: IncomingMessage['headers'];
+  hosts: string[];
+  body: string;
+}
+
+const toLoopback: DoorRequest = (options, onResponse) =>
+  request({ ...options, host: '127.0.0.1' }, onResponse);
+
+let server: Server;
+let port: number;
+let seen: ISeen[];
+let answer: (req: IncomingMessage, res: ServerResponse) => void;
+
+beforeEach(async () => {
+  seen = [];
+  server = createServer((req, res) => {
+    let body = '';
+    req.on('data', (chunk) => (body += chunk));
+    req.on('end', () => {
+      seen.push({
+        method: req.method,
+        url: req.url,
+        headers: req.headers,
+        hosts: req.rawHeaders.filter(
+          (_, i) => i % 2 === 1 && /^host$/i.test(req.rawHeaders[i - 1]),
+        ),
+        body,
+      });
+      answer(req, res);
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  port = (server.address() as AddressInfo).port;
+});
+
+afterEach(async () => {
+  server.closeAllConnections();
+  await new Promise((resolve) => server.close(resolve));
+});
+
+const client = (more: Partial<IDoorClientOptions> = {}) =>
+  createDoorClient({ host: HOST, port, request: toLoopback, ...more });
+
+const reply =
+  (status: number, body = '', headers: Record<string, string> = {}) =>
+  (_req: IncomingMessage, res: ServerResponse) => {
+    res.writeHead(status, headers);
+    res.end(body);
+  };
+
+const json = (body: unknown) => reply(200, JSON.stringify(body));
+
+const joined = reply(303, '', {
+  Location: '/multiplayer/lobby/ABC234',
+  'Set-Cookie': `${SESSION}; Path=/; HttpOnly`,
+});
+
+const IDENTITY = {
+  token: 'wire-token',
+  expiresAt: '2026-12-24T12:00:00.000Z',
+  playerId: 'pid_1',
+  displayName: 'Robin',
+  publicKey: 'key',
+  matchId: 'match-1',
+};
+
+const GAME = {
+  kind: 'battle',
+  matchId: 'match-1',
+  roomCode: 'ABC234',
+  campaignId: null,
+  build: {
+    appVersion: '1.4.0',
+    rulesFingerprint: null,
+    catalogFingerprint: 'c',
+  },
+  recordKey: 'key',
+  battles: ['match-1'],
+};
+
+const COPY = {
+  kind: 'copy',
+  header: {
+    formatVersion: 1,
+    matchId: 'match-1',
+    startedAt: '2026-12-24T10:00:00.000Z',
+    appVersion: '1.4.0',
+    rulesFingerprint: null,
+    catalogFingerprint: null,
+    gmPlayerId: 'pid_host',
+    players: [{ playerId: 'pid_host', side: 'player', later: 1 }],
+    addedByANewerBuild: true,
+  },
+  headerDigest: 'h',
+  entries: [
+    {
+      sequence: 0,
+      event: { type: 'game_created', payload: { nested: [1] } },
+      digest: 'd',
+      stateDigest: null,
+      signer: null,
+      signature: null,
+    },
+  ],
+  more: false,
+  lastSequence: 0,
+  finished: false,
+};
+
+describe('createDoorClient', () => {
+  it.each(['127.0.0.1', '8.8.8.8', 'localhost'])('will not dial %s', (host) => {
+    expect(() => createDoorClient({ host, port: 3816 })).toThrow();
+  });
+
+  it('will not dial a port below 1024', () => {
+    expect(() => createDoorClient({ host: HOST, port: 22 })).toThrow();
+  });
+});
+
+describe('door client join', () => {
+  it('posts the form with one Host header and keeps the session', async () => {
+    answer = joined;
+    const door = client();
+    await expect(
+      door.join({ code: 'ABCD EFGH', name: 'Robin & Sam' }),
+    ).resolves.toEqual({ kind: 'joined', session: SESSION });
+    expect(seen[0]).toMatchObject({
+      method: 'POST',
+      url: '/door',
+      hosts: [`${HOST}:${port}`],
+    });
+    expect(seen[0].headers['content-type']).toBe(
+      'application/x-www-form-urlencoded',
+    );
+    expect(seen[0].headers.cookie).toBeUndefined();
+    expect(Object.fromEntries(new URLSearchParams(seen[0].body))).toEqual({
+      code: 'ABCD EFGH',
+      name: 'Robin & Sam',
+    });
+    answer = json(IDENTITY);
+    await expect(door.identity()).resolves.toEqual({
+      kind: 'answer',
+      value: IDENTITY,
+    });
+    expect(seen[1]).toMatchObject({
+      method: 'POST',
+      url: '/api/door/identity',
+    });
+    expect(seen[1].headers.cookie).toBe(SESSION);
+  });
+
+  it('returns with the session it was given', async () => {
+    answer = joined;
+    await client({ sessions: [SESSION] }).join({ code: 'A', name: 'Robin' });
+    expect(seen[0].headers.cookie).toBe(SESSION);
+  });
+
+  it.each([
+    'mekstation_door_session_m=a; b=c',
+    'mekstation_door_session_m=a\r\nX: y',
+    'another_cookie=abc',
+  ])('never sends %j as a session', async (session) => {
+    answer = joined;
+    await client({ sessions: [session] }).join({ code: 'A', name: 'Robin' });
+    expect(seen[0].headers.cookie).toBeUndefined();
+  });
+
+  it.each([
+    [401, 'wrong-code'],
+    [429, 'blocked'],
+    [400, 'bad-name'],
+    [403, 'not-a-door'],
+    [200, 'not-a-door'],
+    [303, 'not-a-door'],
+  ])('reads status %i without a session as %s', async (status, reason) => {
+    answer = reply(status, '<!doctype html>');
+    const result = await client().join({ code: 'A', name: 'Robin' });
+    expect(result).toMatchObject({ kind: 'refused', reason });
+    expect(result).toHaveProperty('message', expect.stringMatching(/\.$/));
+  });
+
+  it('says unreachable when nothing listens', async () => {
+    const door = client();
+    await new Promise((resolve) => server.close(resolve));
+    await expect(
+      door.join({ code: 'A', name: 'Robin' }),
+    ).resolves.toMatchObject({ reason: 'unreachable' });
+  });
+
+  it('is what the real door takes', async () => {
+    const real = createHomeDoor({
+      port: 0,
+      listAddresses: () => [
+        { name: 'lo-test', address: '127.0.0.1', netmask: '255.0.0.0' },
+      ],
+      handleRequest: async () => undefined,
+      acceptSocket: () => undefined,
+    });
+    await real.open({
+      address: '127.0.0.1',
+      matchId: 'match-1',
+      roomCode: 'ABC234',
+    });
+    try {
+      const status = real.status();
+      if (!status.open) throw new Error('not open');
+      const through: Partial<IDoorClientOptions> = {
+        port: status.port,
+        // The real door is bound to loopback, so it expects that Host.
+        request: (options, onResponse) =>
+          toLoopback(
+            {
+              ...options,
+              headers: {
+                ...options.headers,
+                Host: `127.0.0.1:${status.port}`,
+              },
+            },
+            onResponse,
+          ),
+      };
+      const enter = async (session?: string) => {
+        const door = client({ ...through, sessions: session ? [session] : [] });
+        const entry = await door.join({ code: status.code, name: 'Robin' });
+        if (entry.kind !== 'joined') throw new Error(entry.message);
+        const identity = await door.identity();
+        if (identity.kind !== 'answer') throw new Error(identity.message);
+        return { session: entry.session, identity: identity.value };
+      };
+      const first = await enter();
+      expect(first.identity).toMatchObject({
+        displayName: 'Robin',
+        matchId: 'match-1',
+      });
+      const back = await enter(first.session);
+      expect(back.identity.playerId).toBe(first.identity.playerId);
+    } finally {
+      await real.close();
+    }
+  });
+});
+
+describe('door client answers', () => {
+  it('reads the game', async () => {
+    answer = json(GAME);
+    await expect(client({ sessions: [SESSION] }).game()).resolves.toEqual({
+      kind: 'answer',
+      value: GAME,
+    });
+    expect(seen[0]).toMatchObject({ method: 'GET', url: '/api/door/game' });
+  });
+
+  it('keeps every signed field of a record page', async () => {
+    answer = json(COPY);
+    await expect(client().record('match-1', 3)).resolves.toEqual({
+      kind: 'answer',
+      value: COPY,
+    });
+    expect(seen[0].url).toBe('/api/door/record/match-1/3');
+  });
+
+  it('passes on the host’s refusal of a record', async () => {
+    const refusal = {
+      kind: 'refused',
+      reason: 'hidden-information',
+      sequence: null,
+      message: 'Not while the battle hides things.',
+    };
+    answer = json(refusal);
+    await expect(client().record('match-1', 0)).resolves.toEqual({
+      kind: 'answer',
+      value: refusal,
+    });
+  });
+
+  it('takes a record page far over the small limit', async () => {
+    answer = json({
+      ...COPY,
+      entries: [
+        { ...COPY.entries[0], event: { text: 'x'.repeat(200 * 1024) } },
+      ],
+    });
+    await expect(client().record('match-1', 0)).resolves.toMatchObject({
+      kind: 'answer',
+    });
+  });
+
+  it('says not joined when the door does not know the session', async () => {
+    answer = reply(403, '<!doctype html>');
+    await expect(client().game()).resolves.toMatchObject({
+      kind: 'refused',
+      reason: 'not-joined',
+    });
+  });
+
+  it('follows no redirect', async () => {
+    answer = reply(302, '', {
+      Location: `http://127.0.0.1:${port}/elsewhere`,
+    });
+    await expect(client().game()).resolves.toMatchObject({
+      reason: 'not-a-door',
+    });
+    expect(seen.map((one) => one.url)).toEqual(['/api/door/game']);
+  });
+
+  it.each([
+    ['text that is not JSON', 'oops {'],
+    ['JSON of another shape', JSON.stringify({ kind: 'battle' })],
+    [
+      'an answer over 64 kB',
+      JSON.stringify({ ...GAME, pad: 'x'.repeat(70000) }),
+    ],
+  ])('refuses %s', async (_name, body) => {
+    answer = reply(200, body);
+    await expect(client().game()).resolves.toMatchObject({
+      reason: 'not-a-door',
+    });
+    await expect(client().identity()).resolves.toMatchObject({
+      reason: 'not-a-door',
+    });
+  });
+
+  it.each([
+    ['a sequence that is not an integer', { sequence: 1.5 }],
+    ['an event that is not an object', { event: [] }],
+    ['a missing signature', { signature: undefined }],
+  ])('refuses a record with %s', async (_name, change) => {
+    answer = json({ ...COPY, entries: [{ ...COPY.entries[0], ...change }] });
+    await expect(client().record('match-1', 0)).resolves.toMatchObject({
+      reason: 'not-a-door',
+    });
+  });
+
+  it('refuses a record page over 8 MB', async () => {
+    answer = reply(200, 'x'.repeat(8 * 1024 * 1024 + 1));
+    await expect(client().record('match-1', 0)).resolves.toMatchObject({
+      reason: 'not-a-door',
+    });
+  });
+
+  it.each([
+    ['says nothing', () => undefined],
+    [
+      'only drips',
+      (_req: IncomingMessage, res: ServerResponse) => {
+        res.writeHead(200);
+        const drip = setInterval(() => res.write(' '), 20);
+        res.on('close', () => clearInterval(drip));
+      },
+    ],
+  ])('gives up on a host that %s', async (_name, slow) => {
+    answer = slow;
+    await expect(client({ timeoutMs: 200 }).game()).resolves.toMatchObject({
+      reason: 'unreachable',
+    });
+  });
+
+  it('says unreachable when the answer is cut short', async () => {
+    answer = (_req, res) => {
+      res.writeHead(200, { 'Content-Length': '100' });
+      res.write('{', () => res.destroy());
+    };
+    await expect(client().game()).resolves.toMatchObject({
+      reason: 'unreachable',
+    });
+  });
+});

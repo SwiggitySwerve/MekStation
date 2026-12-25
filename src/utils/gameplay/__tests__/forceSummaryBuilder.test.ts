@@ -166,13 +166,13 @@ describe('buildForceSummaryInput', () => {
       side: GameSide.Player,
       force: force([{ unitId: 'locust', pilotId: 'p-1' }]),
       pilots: [
-        pilot('p-1', 4, 5, ['weapon_specialist', 'golden_goose', 'marksman']),
+        pilot('p-1', 4, 5, ['weapon_specialist', 'hvy_lifter', 'marksman']),
       ],
       preloadedUnits: new Map([['locust', fullUnit('locust')]]),
     });
     expect(input.units[0].spas.map((s) => s.name)).toEqual([
       'Weapon Specialist',
-      'Golden Goose (No Effect Yet)',
+      'Heavy Lifter (No Effect Yet)',
       'Marksman (No Effect)',
     ]);
   });

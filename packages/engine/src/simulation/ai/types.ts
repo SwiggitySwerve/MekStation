@@ -262,6 +262,8 @@ export interface IAIUnitState {
   readonly combatStateKind?: string;
   /** A four-legged ProtoMech (`onlyMainGunTurns`). */
   readonly onlyMainGunTurns?: boolean;
+  /** An aircraft's: its altitude and flight are part of every range. */
+  readonly combatState?: IUnitGameState['combatState'];
 
   /** False for a unit without a heat scale (`tracksHeat`); omitted = it has one. */
   readonly tracksHeat?: boolean;

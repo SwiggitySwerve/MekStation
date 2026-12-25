@@ -66,8 +66,11 @@ export interface IServerMatchHostLobbyContext extends IServerMatchHostCaptureCon
   readonly takeOverSeat: (
     playerId: string,
   ) => Promise<readonly IServerMessage[]>;
-  /** The computer has the player's seat; units they stood in for do not. */
-  readonly noteSeatReplaced: (playerId: string) => Promise<void>;
+  /**
+   * The computer has the player's seat; units they stood in for do not. What
+   * is returned writes it into the battle, once everyone knows the new seats.
+   */
+  readonly noteSeatReplaced: (playerId: string) => Promise<() => Promise<void>>;
   /** Seats past their reconnect time with nobody to stand in yet. */
   readonly unattendedSlots: readonly string[];
   /** Whether the player has an open connection to this match. */
@@ -363,9 +366,11 @@ export async function handleLobbyIntent(
       'Lobby update conflicted with concurrent changes; retry',
     );
   }
-  if (attempt.mutation?.clearPendingFor !== undefined) {
-    ctx.pendingPeers.clearPending(attempt.mutation.clearPendingFor);
-    await ctx.noteSeatReplaced(attempt.mutation.clearPendingFor);
+  const replaced = attempt.mutation?.clearPendingFor;
+  let recordReplaced: (() => Promise<void>) | undefined;
+  if (replaced !== undefined) {
+    ctx.pendingPeers.clearPending(replaced);
+    recordReplaced = await ctx.noteSeatReplaced(replaced);
   }
 
   const update = lobbyUpdate(
@@ -376,6 +381,7 @@ export async function handleLobbyIntent(
   );
   ctx.broadcast(update);
   out.push(update);
+  await recordReplaced?.();
   ctx.maybeResume();
   return out;
 }

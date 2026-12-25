@@ -1,0 +1,586 @@
+{
+  "notice": [
+    "MegaMek Data (C) 2025-2026 by The MegaMek Team is licensed under CC BY-NC-SA 4.0.",
+    "To view a copy of this license, visit https://creativecommons.org/licenses/by-nc-sa/4.0/",
+    "",
+    "NOTICE: The MegaMek organization is a non-profit group of volunteers",
+    "creating free software for the BattleTech community.",
+    "",
+    "MechWarrior, BattleMech, `Mech and AeroTech are registered trademarks",
+    "of The Topps Company, Inc. All Rights Reserved.",
+    "",
+    "Catalyst Game Labs and the Catalyst Game Labs logo are trademarks of",
+    "InMediaRes Productions, LLC.",
+    "",
+    "MechWarrior Copyright Microsoft Corporation. MegaMek Data was created under",
+    "Microsoft's \"Game Content Usage Rules\"",
+    "<https://www.xbox.com/en-US/developers/rules> and it is not endorsed by or",
+    "affiliated with Microsoft."
+  ],
+  "source": {
+    "mm-data": "50f7efef0c9f775b0258f8283525ed4f906e1985"
+  },
+  "tableYears": {
+    "first": 2750,
+    "last": 3160
+  },
+  "factions": [
+    {
+      "code": "ARC",
+      "name": "Aurigan Coalition",
+      "nameChanges": [
+        {
+          "year": 3022,
+          "name": "Arano Restoration"
+        },
+        {
+          "year": 3026,
+          "name": "Aurigan Coalition"
+        }
+      ],
+      "yearsActive": [
+        {
+          "start": 2910,
+          "end": 3028
+        }
+      ]
+    },
+    {
+      "code": "ARD",
+      "name": "Aurigan Directorate",
+      "nameChanges": [],
+      "yearsActive": [
+        {
+          "start": 3022,
+          "end": 3025
+        }
+      ]
+    },
+    {
+      "code": "CBS",
+      "name": "Clan Blood Spirit",
+      "nameChanges": [],
+      "yearsActive": [
+        {
+          "start": 2807,
+          "end": 3082
+        }
+      ]
+    },
+    {
+      "code": "CC",
+      "name": "Capellan Confederation",
+      "nameChanges": [],
+      "yearsActive": [
+        {
+          "start": 2367
+        }
+      ]
+    },
+    {
+      "code": "CCC",
+      "name": "Clan Cloud Cobra",
+      "nameChanges": [],
+      "yearsActive": [
+        {
+          "start": 2807,
+          "end": 3085
+        }
+      ]
+    },
+    {
+      "code": "CCO",
+      "name": "Clan Coyote",
+      "nameChanges": [],
+      "yearsActive": [
+        {
+          "start": 2807,
+          "end": 3085
+        }
+      ]
+    },
+    {
+      "code": "CDP",
+      "name": "Calderon Protectorate",
+      "nameChanges": [],
+      "yearsActive": [
+        {
+          "start": 3066
+        }
+      ]
+    },
+    {
+      "code": "CDS",
+      "name": "Clan Sea Fox",
+      "nameChanges": [
+        {
+          "year": 2984,
+          "name": "Clan Diamond Shark"
+        },
+        {
+          "year": 3100,
+          "name": "Clan Sea Fox"
+        }
+      ],
+      "yearsActive": [
+        {
+          "start": 2807
+        }
+      ]
+    },
+    {
+      "code": "CFM",
+      "name": "Clan Fire Mandrill",
+      "nameChanges": [],
+      "yearsActive": [
+        {
+          "start": 2807,
+          "end": 3073
+        }
+      ]
+    },
+    {
+      "code": "CGB",
+      "name": "Clan Ghost Bear",
+      "nameChanges": [
+        {
+          "year": 3060,
+          "name": "Ghost Bear Dominion"
+        }
+      ],
+      "yearsActive": [
+        {
+          "start": 2807,
+          "end": 3103
+        }
+      ]
+    },
+    {
+      "code": "CGS",
+      "name": "Clan Goliath Scorpion",
+      "nameChanges": [
+        {
+          "year": 3080,
+          "name": "Escorpión Imperio"
+        },
+        {
+          "year": 3141,
+          "name": "Scorpion Empire"
+        }
+      ],
+      "yearsActive": [
+        {
+          "start": 2807
+        }
+      ]
+    },
+    {
+      "code": "CHH",
+      "name": "Clan Hell's Horses",
+      "nameChanges": [],
+      "yearsActive": [
+        {
+          "start": 2807
+        }
+      ]
+    },
+    {
+      "code": "CIH",
+      "name": "Clan Ice Hellion",
+      "nameChanges": [],
+      "yearsActive": [
+        {
+          "start": 2807,
+          "end": 3074
+        }
+      ]
+    },
+    {
+      "code": "CJF",
+      "name": "Clan Jade Falcon",
+      "nameChanges": [],
+      "yearsActive": [
+        {
+          "start": 2807
+        }
+      ]
+    },
+    {
+      "code": "CNC",
+      "name": "Clan Nova Cat",
+      "nameChanges": [],
+      "yearsActive": [
+        {
+          "start": 2807,
+          "end": 3143
+        }
+      ]
+    },
+    {
+      "code": "CS",
+      "name": "SLCOMNET",
+      "nameChanges": [
+        {
+          "year": 2788,
+          "name": "ComStar"
+        }
+      ],
+      "yearsActive": [
+        {
+          "start": 2784,
+          "end": 3081
+        }
+      ]
+    },
+    {
+      "code": "CSA",
+      "name": "Clan Star Adder",
+      "nameChanges": [],
+      "yearsActive": [
+        {
+          "start": 2807,
+          "end": 3085
+        }
+      ]
+    },
+    {
+      "code": "CSJ",
+      "name": "Clan Smoke Jaguar",
+      "nameChanges": [],
+      "yearsActive": [
+        {
+          "start": 2807,
+          "end": 3060
+        }
+      ]
+    },
+    {
+      "code": "CSR",
+      "name": "Clan Snow Raven",
+      "nameChanges": [
+        {
+          "year": 3083,
+          "name": "Raven Alliance"
+        }
+      ],
+      "yearsActive": [
+        {
+          "start": 2807,
+          "end": 3082
+        }
+      ]
+    },
+    {
+      "code": "CSV",
+      "name": "Clan Steel Viper",
+      "nameChanges": [],
+      "yearsActive": [
+        {
+          "start": 2807,
+          "end": 3075
+        }
+      ]
+    },
+    {
+      "code": "CW",
+      "name": "Clan Wolf",
+      "nameChanges": [],
+      "yearsActive": [
+        {
+          "start": 2807,
+          "end": 3142
+        }
+      ]
+    },
+    {
+      "code": "CWE",
+      "name": "Wolf Empire",
+      "nameChanges": [],
+      "yearsActive": [
+        {
+          "start": 3143
+        }
+      ]
+    },
+    {
+      "code": "DC",
+      "name": "Draconis Combine",
+      "nameChanges": [],
+      "yearsActive": [
+        {
+          "start": 2319
+        }
+      ]
+    },
+    {
+      "code": "FC",
+      "name": "Federated Commonwealth",
+      "nameChanges": [
+        {
+          "year": 3028,
+          "name": "Federated Commonwealth Alliance"
+        },
+        {
+          "year": 3055,
+          "name": "Federated Commonwealth"
+        }
+      ],
+      "yearsActive": [
+        {
+          "start": 3028,
+          "end": 3067
+        }
+      ]
+    },
+    {
+      "code": "FRR",
+      "name": "Free Rasalhague Republic",
+      "nameChanges": [],
+      "yearsActive": [
+        {
+          "start": 3034,
+          "end": 3103
+        }
+      ]
+    },
+    {
+      "code": "FS",
+      "name": "Federated Suns",
+      "nameChanges": [],
+      "yearsActive": [
+        {
+          "start": 2317
+        }
+      ]
+    },
+    {
+      "code": "FWL",
+      "name": "Free Worlds League",
+      "nameChanges": [
+        {
+          "year": 3079,
+          "name": "Former Free Worlds League"
+        },
+        {
+          "year": 3139,
+          "name": "Free Worlds League"
+        }
+      ],
+      "yearsActive": [
+        {
+          "start": 2271
+        }
+      ]
+    },
+    {
+      "code": "HL",
+      "name": "Hanseatic League",
+      "nameChanges": [],
+      "yearsActive": [
+        {
+          "start": 2891,
+          "end": 3141
+        }
+      ]
+    },
+    {
+      "code": "LA",
+      "name": "Lyran Commonwealth",
+      "nameChanges": [
+        {
+          "year": 3058,
+          "name": "Lyran Alliance"
+        },
+        {
+          "year": 3085,
+          "name": "Lyran Commonwealth"
+        }
+      ],
+      "yearsActive": [
+        {
+          "start": 2341
+        }
+      ]
+    },
+    {
+      "code": "MERC",
+      "name": "Mercenary",
+      "nameChanges": [],
+      "yearsActive": []
+    },
+    {
+      "code": "MH",
+      "name": "Marian Hegemony",
+      "nameChanges": [],
+      "yearsActive": [
+        {
+          "start": 2920
+        }
+      ]
+    },
+    {
+      "code": "MOC",
+      "name": "Magistracy of Canopus",
+      "nameChanges": [],
+      "yearsActive": [
+        {
+          "start": 2530
+        }
+      ]
+    },
+    {
+      "code": "NC",
+      "name": "Nueva Castile",
+      "nameChanges": [],
+      "yearsActive": [
+        {
+          "start": 2392,
+          "end": 3080
+        }
+      ]
+    },
+    {
+      "code": "OA",
+      "name": "Outworlds Alliance",
+      "nameChanges": [
+        {
+          "year": 3083,
+          "name": "Raven Alliance"
+        }
+      ],
+      "yearsActive": [
+        {
+          "start": 2413,
+          "end": 3082
+        }
+      ]
+    },
+    {
+      "code": "PIR",
+      "name": "Pirate",
+      "nameChanges": [],
+      "yearsActive": []
+    },
+    {
+      "code": "RA",
+      "name": "Raven Alliance",
+      "nameChanges": [],
+      "yearsActive": [
+        {
+          "start": 3083
+        }
+      ]
+    },
+    {
+      "code": "RD",
+      "name": "Rasalhague Dominion",
+      "nameChanges": [],
+      "yearsActive": [
+        {
+          "start": 3103
+        }
+      ]
+    },
+    {
+      "code": "ROS",
+      "name": "Republic of the Sphere",
+      "nameChanges": [],
+      "yearsActive": [
+        {
+          "start": 3081,
+          "end": 3151
+        }
+      ]
+    },
+    {
+      "code": "RWR",
+      "name": "Rim Worlds Republic",
+      "nameChanges": [
+        {
+          "year": 2767,
+          "name": "Amaris Empire"
+        }
+      ],
+      "yearsActive": [
+        {
+          "start": 2250,
+          "end": 2769
+        }
+      ]
+    },
+    {
+      "code": "SIC",
+      "name": "St. Ives Compact",
+      "nameChanges": [],
+      "yearsActive": [
+        {
+          "start": 3029,
+          "end": 3063
+        }
+      ]
+    },
+    {
+      "code": "SL",
+      "name": "Star League",
+      "nameChanges": [],
+      "yearsActive": [
+        {
+          "start": 2571,
+          "end": 2780
+        },
+        {
+          "start": 3058,
+          "end": 3067
+        }
+      ]
+    },
+    {
+      "code": "SLIE",
+      "name": "Exodus Fleet",
+      "nameChanges": [
+        {
+          "year": 2786,
+          "name": "Star League-in-Exile"
+        }
+      ],
+      "yearsActive": [
+        {
+          "start": 2784,
+          "end": 2801
+        }
+      ]
+    },
+    {
+      "code": "TC",
+      "name": "Taurian Concordat",
+      "nameChanges": [],
+      "yearsActive": [
+        {
+          "start": 2335
+        }
+      ]
+    },
+    {
+      "code": "TH",
+      "name": "Terran Hegemony",
+      "nameChanges": [],
+      "yearsActive": [
+        {
+          "start": 2315,
+          "end": 2788
+        }
+      ]
+    },
+    {
+      "code": "WOB",
+      "name": "Word of Blake",
+      "nameChanges": [],
+      "yearsActive": [
+        {
+          "start": 3052,
+          "end": 3081
+        }
+      ]
+    }
+  ]
+}
