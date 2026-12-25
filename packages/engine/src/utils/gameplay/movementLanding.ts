@@ -22,6 +22,7 @@ import { type D6Roller, rollD6 } from './diceTypes';
 import { pickFallTarget, rollCollision } from './fallOnUnit';
 import { createUnitDestroyedEvent } from './gameEvents';
 import { appendEvent } from './gameSessionEvents';
+import { breakWallsOfShoves } from './gameSessionForcedWall';
 import { appendShovedUnitFalls } from './gameSessionPhysicalFalls';
 import { appendDisplacedUnitChecks } from './gameSessionPhysicalPsrEvents';
 import { coordToKey, hexNeighbor } from './hexMath';
@@ -198,7 +199,7 @@ export function appendLandingLosses(
 
 /**
  * What the pushed units go through once the mover has landed: their rolls, the
- * fall of one shoved off a ledge and the mines they are pushed into.
+ * fall of one shoved off a ledge, the walls they break and the mines they are pushed into.
  */
 export function appendDisplacedAftermath(
   session: IGameSession,
@@ -226,6 +227,13 @@ export function appendDisplacedAftermath(
     fallsOnUnits: [],
     d6Roller,
     grid,
+  });
+  current = breakWallsOfShoves(current, {
+    displacements: displaced,
+    moverId,
+    grid,
+    d6Roller,
+    phase: GamePhase.Movement,
   });
   return appendDisplacementMines(current, {
     grid,
