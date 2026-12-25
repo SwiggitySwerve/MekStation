@@ -441,16 +441,21 @@ it('has both try again after a failed stand, with the MP it cost gone', () => {
   const { played, simulated } = bothDrivers(
     made,
     [...DOWN, ...sixes(12), 1, 1, 1, 1],
-    { simulated: [1, 1, ...sixes(7), 1, 1] },
+    { seed: 2, simulated: [1, 1, ...sixes(7), 1, 1] },
   );
 
   const [, failed, stood] = orders(played);
   expect(failed).toMatchObject({
     to: made.ahead(1),
     standUpSucceeded: false,
+    // Whatever it stood up for, it has only walked (MovePathHandler.java:3053).
+    movementType: MovementType.Walk,
     mpUsed: 3,
   });
-  expect(stood).toMatchObject({ standUpSucceeded: true });
+  expect(stood).toMatchObject({
+    standUpSucceeded: true,
+    movementType: MovementType.Run,
+  });
   expect(stood.to).not.toEqual(made.ahead(1));
   expect(stood.mpUsed).toBeGreaterThan(5);
   expect(orders(simulated).slice(1)).toMatchObject([failed, stood]);

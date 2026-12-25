@@ -198,12 +198,11 @@ export function runMovementUnitTurn(
         : after,
       unitId,
     );
-  /** One try to stand up, in place or to go on as the given kind of move. */
-  const standUp = (state: IGameState, goesOnAs?: MovementType): IGameState =>
+  const standUp = (state: IGameState, goesOn?: boolean): IGameState =>
     resolveRunnerStandUp(
       { ...options, currentState: state, grid },
       validationCapability,
-      goesOnAs,
+      goesOn,
     );
 
   // MegaMek ranks standing up and going on with any other path
@@ -280,7 +279,7 @@ export function runMovementUnitTurn(
 
   let readyState = boostedState;
   if (unit.prone) {
-    readyState = standUp(boostedState, moveEvent.payload.movementType);
+    readyState = standUp(boostedState, true);
     // A failed stand is a fall: with MP left it tries again.
     if (entryAt(readyState.units, unitId).prone) return endOrder(readyState);
   }

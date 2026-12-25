@@ -20,7 +20,11 @@ import { standInPlaceAfterFall } from './movingOnAfterFall';
 import { resolveRuntimeMovementCapability } from './runtimeCapability';
 import { getStandingCost } from './validation';
 
-/** The move and MP a stand in place is recorded as. */
+/**
+ * The move and MP a stand in place is recorded as, also when it fails on the
+ * way to more: MegaMek takes the type of the step that failed
+ * (MovePathHandler.java:3053).
+ */
 export function inPlaceStandUpPlan(
   unit: IUnitGameState,
   capability: IMovementCapability,

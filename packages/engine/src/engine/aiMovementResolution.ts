@@ -38,7 +38,6 @@ import {
   inPlaceStandUpPlan,
   standInPlaceOrder,
 } from '@/utils/gameplay/movement/standInPlace';
-import { getStandingCost } from '@/utils/gameplay/movement/validation';
 import { appendMovementBoosterChecks } from '@/utils/gameplay/movementBoosterCheck';
 import { giveUnitOrder } from '@/utils/gameplay/unitOrders';
 import { entryAt } from '@/utils/indexed';
@@ -88,14 +87,13 @@ function executeProneAIMovement(
   /** Record a stand-up attempt that enters no hex, and end the unit's move. */
   const commitStandUpInPlace = (
     attempted: IGameSession,
-    movementType: MovementType,
-    mpUsed: number,
     standUpSucceeded: boolean,
   ): IGameSession => {
+    const { movementType, standingCost } = inPlaceStandUpPlan(unit, capability);
     const order = standInPlaceOrder(
       unit,
       capability,
-      { movementType, mpUsed },
+      { movementType, mpUsed: standingCost },
       standUpSucceeded,
     );
     const declared = declareMovement(
@@ -152,13 +150,7 @@ function executeProneAIMovement(
       'normal',
       capability,
       grid,
-      (attempted) =>
-        commitStandUpInPlace(
-          attempted,
-          moveEvent.payload.movementType,
-          getStandingCost(capability, 'normal'),
-          false,
-        ),
+      (attempted) => commitStandUpInPlace(attempted, false),
     );
     const standUpSucceeded = session.events
       .slice(beforeStandEventCount)
@@ -198,7 +190,6 @@ function executeProneAIMovement(
 
   // No move, or none the board allows: attempt in-place GET_UP
   // (MegaMek 48fcb2f64 `MoveStep.java:2680-2685,3104-3114`).
-  const { movementType, standingCost } = inPlaceStandUpPlan(unit, capability);
   const beforeStandEventCount = session.events.length;
   session = attemptStandUp(
     session,
@@ -207,15 +198,14 @@ function executeProneAIMovement(
     'normal',
     capability,
     grid,
-    (attempted) =>
-      commitStandUpInPlace(attempted, movementType, standingCost, false),
+    (attempted) => commitStandUpInPlace(attempted, false),
   );
   const standUpSucceeded = session.events
     .slice(beforeStandEventCount)
     .some((event) => event.type === GameEventType.UnitStood);
 
   if (standUpSucceeded) {
-    return commitStandUpInPlace(session, movementType, standingCost, true);
+    return commitStandUpInPlace(session, true);
   }
   return endOrder({ ...input, session });
 }

@@ -240,17 +240,13 @@ function recordRunnerStand(
   before: IGameState['units'][string],
   capability: IMovementCapability,
   succeeded: boolean,
-  movementType?: MovementType,
 ): IGameState {
   const { events, gameId, unitId } = options;
   const plan = inPlaceStandUpPlan(before, capability);
   const order = standInPlaceOrder(
     before,
     capability,
-    {
-      movementType: movementType ?? plan.movementType,
-      mpUsed: plan.standingCost,
-    },
+    { movementType: plan.movementType, mpUsed: plan.standingCost },
     succeeded,
   );
   const { heatGenerated, ...ofTheTurn } = orderOfTheTurn(
@@ -287,26 +283,19 @@ function recordRunnerStand(
 }
 
 /**
- * One try to stand. With `goesOnAs`, the kind of move it stands up for, a
- * passed try records nothing: the order of that move does.
+ * One try to stand. When the unit `goesOn`, a passed try records nothing: the
+ * order of the move it stood up for does.
  */
 export function resolveRunnerStandUp(
   options: IRunnerStandUpOptions,
   capability: IMovementCapability,
-  goesOnAs?: MovementType,
+  goesOn = false,
 ): IGameState {
   const before = options.currentState.units[options.unitId]!;
   return resolveRunnerStandUpAttempt(options, (state, succeeded) =>
-    succeeded && goesOnAs
+    succeeded && goesOn
       ? state
-      : recordRunnerStand(
-          state,
-          options,
-          before,
-          capability,
-          succeeded,
-          goesOnAs,
-        ),
+      : recordRunnerStand(state, options, before, capability, succeeded),
   );
 }
 

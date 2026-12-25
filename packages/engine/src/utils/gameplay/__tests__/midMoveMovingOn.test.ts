@@ -538,6 +538,31 @@ const refusal = (session: IGameSession) => {
 const added = (before: IGameSession, after: IGameSession) =>
   after.events.slice(before.events.length).map((event) => event.type);
 
+describe('a failed stand', () => {
+  it('counts as a walk while its MP is a walk, whatever was ordered', () => {
+    // MegaMek takes the step that failed (MovePathHandler.java:3053).
+    const made = lyingProne();
+    const { position, facing } = m1(made.lying);
+    const tried = applyInteractiveSessionMovement({
+      session: made.lying,
+      grid: made.grid,
+      movementByUnit: made.movementByUnit,
+      unitId: 'm1',
+      to: made.route[1],
+      facing,
+      movementType: MovementType.Run,
+      diceRoller: dice([1, 1]),
+    });
+    expect(declarations(tried).at(-1)).toMatchObject({
+      to: position,
+      standUpSucceeded: false,
+      movementType: MovementType.Walk,
+      mpUsed: 2,
+      heatGenerated: 1,
+    });
+  });
+});
+
 describe('turning while prone', () => {
   it('turns in the hex and stays prone, 1 MP a hexside, with no stand roll', () => {
     const made = scene();

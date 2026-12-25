@@ -39,6 +39,7 @@ import {
   movingOnRefusal,
   standInPlaceAfterFall,
 } from '@/utils/gameplay/movement/movingOnAfterFall';
+import { inPlaceStandUpPlan } from '@/utils/gameplay/movement/standInPlace';
 
 export function inPlaceWalkHeat(
   movementCapability: IMovementCapability | undefined,
@@ -63,7 +64,6 @@ export function commitFailedStandUpMovement(input: {
   readonly unitId: string;
   readonly from: IHexCoordinate;
   readonly facing: Facing;
-  readonly movementType: MovementType;
   readonly movementCapability: IMovementCapability;
   readonly standUpMode: StandUpMode;
   readonly pendingConversion: IPendingConversionMovementCost;
@@ -79,7 +79,8 @@ export function commitFailedStandUpMovement(input: {
       getHeatMovementPenalty(unit.heat),
     ),
     {
-      movementType: input.movementType,
+      movementType: inPlaceStandUpPlan(unit, input.movementCapability)
+        .movementType,
       mpUsed:
         getStandingCost(input.movementCapability, input.standUpMode) +
         input.pendingConversion.mpCost +
@@ -94,12 +95,10 @@ export function commitFailedStandUpMovement(input: {
     input.facing,
     movementType,
     spentMp,
-    movementType === input.movementType
-      ? inPlaceWalkHeat(input.movementCapability)
-      : calculateMovementHeat(movementType, 0, {
-          movementMode: input.movementCapability.movementMode,
-          movementHeatProfile: input.movementCapability.movementHeatProfile,
-        }),
+    // As `standInPlaceOrder` charges it.
+    unit.movingOnAfterFall
+      ? calculateMovementHeat(movementType, 0, input.movementCapability)
+      : inPlaceWalkHeat(input.movementCapability),
     failedStandPath,
     {
       standUpAttempt: true,
@@ -163,7 +162,6 @@ export function attemptOrderedStandUp(
       unitId,
       from: unit.position,
       facing: unit.facing,
-      movementType: MovementType.Walk,
       movementCapability,
       standUpMode,
       pendingConversion: pendingConversionMovementCost(unit),
