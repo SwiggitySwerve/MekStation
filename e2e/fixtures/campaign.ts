@@ -1,10 +1,5 @@
 import { expect, Page } from '@playwright/test';
 
-import {
-  LIFECYCLE_RULES_READER_MAX,
-  LIFECYCLE_RULES_REQUEST_HEADER,
-} from '../../packages/engine/src/types/campaign/ContractLifecycleRules';
-
 /**
  * Waits for the campaign store to be exposed on `window.__ZUSTAND_STORES__`.
  *
@@ -342,9 +337,7 @@ export async function savedCampaign(
   campaignId: string,
 ): Promise<SavedCampaignBody> {
   const response = await page.request.get(`/api/campaigns/${campaignId}`, {
-    headers: {
-      [LIFECYCLE_RULES_REQUEST_HEADER]: String(LIFECYCLE_RULES_READER_MAX),
-    },
+    headers: { 'X-MekStation-Lifecycle-Rules': '2' },
   });
   expect(response.status(), 'the server SHALL have the campaign').toBe(200);
   return ((await response.json()) as { body: SavedCampaignBody }).body;
