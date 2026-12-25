@@ -276,10 +276,6 @@ export interface ITacticalCommandContext {
   readonly activeUnitTerrain?: string;
   /** Active unit elevation at its current hex, when represented by the map. */
   readonly activeUnitElevation?: number;
-  /** Runtime mounted state for represented conventional infantry controls. */
-  readonly activeUnitInfantryMounted?: boolean;
-  /** Runtime or imported mount height for represented conventional infantry. */
-  readonly activeUnitInfantryMountHeight?: number;
   /** Source-backed reason the active unit cannot complete a stand-up attempt. */
   readonly activeUnitStandUpImpossibleReason?: string;
   /** Active unit component damage used by posture commands with damage-scaled costs. */

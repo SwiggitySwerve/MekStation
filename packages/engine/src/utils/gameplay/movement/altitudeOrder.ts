@@ -327,7 +327,8 @@ export function orderedAltitudeDirection(
 
 /**
  * A movement-state patch as the engine takes it from a screen: an altitude
- * order is checked and rebuilt, any other patch passes.
+ * order is checked and rebuilt, any other patch passes. Beast-mounted infantry
+ * gets no order to mount or dismount; only older recordings hold one.
  */
 export function checkedMovementStatePatch(
   session: IGameSession,
@@ -336,6 +337,7 @@ export function checkedMovementStatePatch(
   unitId: string,
   patch: AltitudePatch,
 ): AltitudePatch | undefined {
+  if (patch.source === 'infantry_mount_action') return undefined;
   if (patch.source !== 'altitude_control_action') return patch;
   const direction = orderedAltitudeDirection(
     session.currentState.units[unitId],
