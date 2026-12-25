@@ -647,6 +647,26 @@ describe('facts of the whole battle', () => {
     expect(shown(GameEventType.InitiativeRolled, roll)).toEqual(mine);
   });
 
+  it('tells the last roll of each of three sides, and all of its own', () => {
+    const rolled = {
+      winner: 'side-3',
+      sideRolls: [
+        { side: 'player', rolls: [7, 4], modifier: 1 },
+        { side: 'opponent', rolls: [6, 9], modifier: 2 },
+        { side: 'side-3', rolls: [11], modifier: 0 },
+      ],
+    };
+    // An earlier roll was a tie, which gives the other modifier away.
+    expect(shown(GameEventType.InitiativeRolled, rolled)).toEqual({
+      winner: 'side-3',
+      sideRolls: [
+        { side: 'player', rolls: [7, 4], modifier: 1 },
+        { side: 'opponent', rolls: [9] },
+        { side: 'side-3', rolls: [11] },
+      ],
+    });
+  });
+
   it('never tells of morale, which moves with unseen losses', () => {
     for (const side of ['player', 'opponent'])
       expect(

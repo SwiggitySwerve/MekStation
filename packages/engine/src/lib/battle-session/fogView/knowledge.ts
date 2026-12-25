@@ -161,27 +161,20 @@ export function knowledgeAfter(
 }
 
 /**
- * What two sides both know of a unit: the lesser step, and the place the one
- * who lost it first still holds. Where neither place is the older, none.
+ * What two sides both know of a unit: the lesser step, and a place only if both
+ * hold the same one.
  */
 function bothKnow(one: IFogContact, other: IFogContact): IFogContact {
-  const [less, more] =
-    one.turn < other.turn || (one.turn === other.turn && !one.seen)
-      ? [one, other]
-      : [other, one];
-  const { lastKnown, ...rest } = less;
-  const agreed =
-    more.lastKnown &&
-    (less.turn < more.turn ||
-      less.seen !== more.seen ||
-      JSON.stringify(lastKnown) === JSON.stringify(more.lastKnown));
+  const same =
+    JSON.stringify(one.lastKnown) === JSON.stringify(other.lastKnown);
   return {
-    ...rest,
     detail:
       further(one.detail, other.detail) === one.detail
         ? other.detail
         : one.detail,
-    ...(lastKnown && agreed ? { lastKnown } : {}),
+    seen: one.seen && other.seen,
+    turn: Math.min(one.turn, other.turn),
+    ...(one.lastKnown && same ? { lastKnown: one.lastKnown } : {}),
   };
 }
 

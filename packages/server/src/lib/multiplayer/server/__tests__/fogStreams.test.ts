@@ -474,6 +474,23 @@ describe('who gets which stream', () => {
     expect(access(sides, role, false)).toBe('all');
   });
 
+  it('never shows a third side to somebody who holds two', () => {
+    const seen = fogAccess(
+      {
+        config: { mapRadius: 12, turnLimit: 12, fogOfWar: true },
+        hostPlayerId: 'somebody',
+        status: 'active',
+        seats: [],
+        sideAssignments: [plays('player'), plays('opponent')],
+        unitBootstrap: (['player', 'opponent', 'side-3'] as const).map(
+          (side) => ({ unitId: side, unitRef: side, side }),
+        ),
+      },
+      { principalId: BLUE, role: 'player' },
+    );
+    expect(seen).toBe('watcher');
+  });
+
   it('shows no side to anybody in the lobby, where seats change hands', () => {
     expect(access([plays('player')], 'player', true, { status: 'lobby' })).toBe(
       'watcher',

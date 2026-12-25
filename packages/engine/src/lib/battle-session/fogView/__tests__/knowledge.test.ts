@@ -249,25 +249,24 @@ describe('what a side knows of an enemy unit', () => {
       expect(watched(undefined, now)).toBeUndefined();
     });
 
-    it('is the least of what they know, at the place that is older', () => {
-      for (const both of [watched(now, old), watched(old, now)])
-        expect(both).toEqual(old);
+    it('is the least of what they know of it', () => {
       expect(watched(now, contact('identified', true, 5, HERE))).toEqual(
         contact('identified', true, 5, HERE),
       );
-      // Lost this turn, elsewhere, by one who still knows its design.
-      expect(watched(now, contact('exact', false, 5, THERE))).toEqual(
-        contact('exact', false, 5, THERE),
-      );
+      for (const both of [
+        watched(now, contact('identified', false, 2, HERE)),
+        watched(contact('identified', false, 2, HERE), now),
+      ])
+        expect(both).toEqual(contact('identified', false, 2, HERE));
     });
 
-    it('has no place where one knows none or they disagree', () => {
-      expect(watched(old, contact('exact', false, 3))).toEqual(
-        contact('contact', false, 2),
-      );
-      expect(watched(old, contact('contact', false, 2, HERE))).toEqual(
-        contact('contact', false, 2),
-      );
+    it('has no place unless all of them hold the same one', () => {
+      const lost = contact('contact', false, 2);
+      expect(watched(now, old)).toEqual(lost);
+      expect(watched(old, now)).toEqual(lost);
+      expect(watched(old, contact('exact', false, 3))).toEqual(lost);
+      const wreck = { ...THERE, destroyed: true } as const;
+      expect(watched(old, contact('contact', false, 2, wreck))).toEqual(lost);
     });
   });
 

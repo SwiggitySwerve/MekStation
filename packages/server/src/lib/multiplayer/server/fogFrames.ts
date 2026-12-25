@@ -17,6 +17,7 @@ import {
   GameSide,
   type IGameEvent,
 } from '@/types/gameplay/GameSessionInterfaces';
+import { battleSides } from '@/utils/gameplay/battleSides';
 
 /** `all`: the full record, as in a match without hidden information. */
 export type FogAccess = FogAudience | 'all';
@@ -32,14 +33,20 @@ export function leadsMatch(
 /**
  * What a member of a match may be sent. Playing outranks every other role: a
  * game master or host who holds a side knows what that side knows. A host
- * without a side is the game master. Somebody who plays both sides has both
- * halves anyway. Seats change hands freely in the lobby, the host's too, so
+ * without a side is the game master. Somebody who plays every side has all
+ * of it anyway; the lobby gives nobody two sides of several, who would else
+ * see for both. Seats change hands freely in the lobby, the host's too, so
  * nobody is shown more than a watcher before the launch.
  */
 export function fogAccess(
   meta: Pick<
     IMatchMeta,
-    'config' | 'hostPlayerId' | 'seats' | 'sideAssignments' | 'status'
+    | 'config'
+    | 'hostPlayerId'
+    | 'seats'
+    | 'sideAssignments'
+    | 'status'
+    | 'unitBootstrap'
   >,
   viewer: Pick<IAuthorizedViewer, 'principalId' | 'role'>,
 ): FogAccess {
@@ -53,7 +60,13 @@ export function fogAccess(
       .map((assignment) => assignment.side),
   );
   if (side === undefined) return outside;
-  if (others.length > 0) return 'all';
+  if (others.length > 0) {
+    const units = (meta.unitBootstrap ?? []).map((unit) => ({
+      side: unit.side as GameSide,
+    }));
+    const holdsAll = battleSides(units).length === others.length + 1;
+    return holdsAll ? 'all' : 'watcher';
+  }
   return side as GameSide;
 }
 
