@@ -109,11 +109,24 @@ describe('the terrain a local battle draws', () => {
   // The battle changes its own grid in place, so the page sees the same grid
   // all the time and only the battle's state says that something changed.
   it('is the recorded terrain after every step of whole battles', () => {
+    // Every way in which a battle changes its ground.
+    const wanted = [
+      'battlefield_wreckage',
+      'damageable_cover_hit',
+      'fire',
+      'smoke',
+      'weapons_fire',
+    ];
     const reasons = new Set<string>();
-    for (const [seed, foe] of [
-      [13, locust],
-      [13, wreck],
-    ] as const) {
+    // Whether woods catch fire is up to the dice, so more battles follow until
+    // all of them have been seen.
+    for (
+      let round = 0;
+      round < 12 && reasons.size < wanted.length;
+      round += 1
+    ) {
+      const seed = 13 + Math.floor(round / 2);
+      const foe = round % 2 === 0 ? locust : wreck;
       const units = (['a', 'b', 'c'] as const).flatMap((id, index) => [
         {
           ...adapted(
@@ -169,14 +182,7 @@ describe('the terrain a local battle draws', () => {
         if (type === GameEventType.TerrainChanged)
           reasons.add((payload as ITerrainChangedPayload).reason);
     }
-    // Every way in which a battle changes its ground has been seen.
-    expect([...reasons].sort()).toEqual([
-      'battlefield_wreckage',
-      'damageable_cover_hit',
-      'fire',
-      'smoke',
-      'weapons_fire',
-    ]);
+    expect([...reasons].sort()).toEqual(wanted);
   }, 120_000);
 });
 
