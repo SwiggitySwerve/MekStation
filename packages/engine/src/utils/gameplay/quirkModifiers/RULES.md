@@ -89,13 +89,15 @@ gaps remain; this is not full critical-system or quirk parity.
 
 At the same pin, `Quirks.java:167-168` registers `poor_work` and `prototype`.
 [TWGameManager.java:23254-23259](https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/server/totalWarfare/TWGameManager.java#L23254-L23259)
-adds +1 and +2 to `critMod` for the damaged unit before it hands over to the
+adds +1 and +2 to `critMod` for the damaged unit in `criticalEntity`, before the
 vehicle (`criticalTank`), aircraft (`criticalAero`) or 'Mech and ProtoMech
-roll. `getCriticalRollQuirkModifier` owns both through exact native
-membership; duplicate ids do not stack and near ids are not aliases.
+roll. `getCriticalRollQuirkModifier` owns both through exact native membership; duplicate ids do not stack and near ids are not aliases.
 
-Vehicles, aircraft and ProtoMechs add it where they roll, so every cause of a
-critical has it. BattleMechs add it to ranged criticals and to those of an
+Vehicles and ProtoMechs add it where they roll. Two rolls go past
+`criticalEntity` and have no quirks: the one of a vehicle standing in a fire
+(`criticalTank`, :17645; `unitsInFire.ts` takes the quirks off again) and all
+those of a damaged aircraft (`criticalAero`, :23105-23140), the only ones an
+aircraft makes here. BattleMechs add it to ranged criticals and to those of an
 ammunition explosion. Low Profile glancing damage stays halved; its -2
 critical-table modifier cancels Prototype's +2. The critical owner still decides
 the count and slot effects. Forced-single checks, including the existing armored

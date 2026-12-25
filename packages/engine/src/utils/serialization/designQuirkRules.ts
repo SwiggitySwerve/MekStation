@@ -45,7 +45,7 @@ const POOR_AIM = [
 
 const TARGETING = [...IMPROVED_TARGETING, ...POOR_AIM];
 
-/** Both add to every critical roll against the unit. */
+/** Both add to the critical rolls against the unit, but not an aircraft. */
 const CRITICAL = ['poor_work', 'prototype'];
 
 /**
@@ -66,11 +66,11 @@ const VEHICLE_QUIRKS = [
 
 /**
  * The same for fighters and small craft (Quirks.java:323-356). Life support,
- * piloting and good_rep quirks change nothing for an aircraft here.
+ * piloting, workmanship, prototype and good_rep quirks change nothing for an
+ * aircraft here.
  */
 const AIRCRAFT_QUIRKS = [
   ...TARGETING,
-  ...CRITICAL,
   ...AIRCRAFT_ONLY,
   'combat_computer',
   'cramped_cockpit',

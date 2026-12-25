@@ -31,6 +31,7 @@ import {
 import { resolveVehicleCriticalRoll } from './gameSessionVehicleCriticalResolution';
 import { firesCanStart, isBurning } from './hexFire';
 import { buildNativeDamageBatch } from './nativeAttackHitEvents';
+import { getCriticalRollQuirkModifier } from './quirkModifiers/defensiveQuirks';
 import { effectiveSessionGrid, terrainFeaturesAt } from './sessionTerrain';
 import { rerollWithEdge } from './spaModifiers/edgeTriggers';
 import { getUnitLifecycle } from './unitOperability';
@@ -58,7 +59,9 @@ export function canBurn(unit: IUnitGameState): boolean {
   );
 }
 
-/** A critical on the front at -2, none of it for a support vehicle. */
+/** A critical on the front at -2, none of it for a support vehicle. The fire
+ * makes the roll itself (TWGameManager.java:17645), so what the vehicle's quirks
+ * add to every other critical roll is taken off again. */
 function burnVehicle(
   unit: IUnitGameState,
   definition: IGameUnit | undefined,
@@ -83,7 +86,8 @@ function burnVehicle(
         ),
     },
     unit.combatState.state,
-    unitType === UnitType.SUPPORT_VEHICLE ? 0 : -2,
+    (unitType === UnitType.SUPPORT_VEHICLE ? 0 : -2) -
+      getCriticalRollQuirkModifier(unit.unitQuirks),
   );
   return vehicle.destroyed
     ? mapVehicleDestructionCause(vehicle.destructionCause)

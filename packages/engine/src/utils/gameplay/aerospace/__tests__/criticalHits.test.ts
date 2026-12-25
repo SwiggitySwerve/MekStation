@@ -139,23 +139,20 @@ describe("MegaMek's critical table", () => {
     expect(roll(4, 4)).toMatchObject({ category: 'avionics' });
   });
 
-  // TWGameManager.java:23254-23259.
-  it.each([
-    [['prototype'], 2],
-    [['poor_work'], 1],
-    [['prototype', 'poor_work'], 3],
-  ])('adds the aircraft quirks %j to the roll', (unitQuirks, bonus) => {
+  // Damage calls criticalAero itself (TWGameManager.java:23105-23140), past the
+  // quirks of criticalEntity (:23254-23259).
+  it('adds nothing for Prototype and Poor Workmanship', () => {
     const roll = (total: number) =>
       resolveAerospaceCriticalHit({
         unitId: 'asf-1',
         arc: AerospaceArc.NOSE,
         state: mkState(),
         location: { direction: FRONT, total: 6 },
-        unit: { unitQuirks },
+        unit: { unitQuirks: ['prototype', 'poor_work'] },
         diceRoller: dice(1, total - 1),
       }).category;
-    expect(roll(7 - bonus)).toBe('none');
-    expect(roll(8 - bonus)).toBe('avionics');
+    expect(roll(7)).toBe('none');
+    expect(roll(8)).toBe('avionics');
   });
 });
 

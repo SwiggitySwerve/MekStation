@@ -22,11 +22,7 @@ import {
   roll2d6,
   type D6Roller,
 } from '../diceTypes';
-import {
-  getCriticalRollQuirkModifier,
-  hasQuirk,
-  UNIT_QUIRK_IDS,
-} from '../quirkModifiers';
+import { hasQuirk, UNIT_QUIRK_IDS } from '../quirkModifiers';
 import {
   type IEdgeSpend,
   spendAircraftEdge,
@@ -341,10 +337,7 @@ export function resolveAerospaceCriticalHit(
   const roller: D6Roller = params.diceRoller ?? defaultD6Roller;
   const roll = roll2d6(roller);
   const category: AerospaceCritCategory =
-    roll.total +
-      (params.modifier ?? 0) +
-      getCriticalRollQuirkModifier(unit.unitQuirks) >=
-    8
+    roll.total + (params.modifier ?? 0) >= 8
       ? aerospaceCritForLocation(params.state, params.location)
       : 'none';
   const rolled = {

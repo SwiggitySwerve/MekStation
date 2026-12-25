@@ -43,9 +43,9 @@ export function getWeakLegsCriticalLocations(
 }
 
 /**
- * What a unit's own quirks add to the critical rolls against it, whatever its
- * kind: +2 for Prototype and +1 for Poor Workmanship. MegaMek 48fcb2f64
- * TWGameManager.java:23254-23259.
+ * What the quirks of a 'Mech, ProtoMech or vehicle add to the critical rolls
+ * against it (an aircraft's add nothing, RULES.md): +2 for Prototype and +1 for
+ * Poor Workmanship. MegaMek 48fcb2f64 TWGameManager.java:23254-23259.
  */
 export function getCriticalRollQuirkModifier(
   unitQuirks: readonly string[] = [],
