@@ -10,6 +10,7 @@ import {
   type IUnitRetreatedPayload,
   type IWithdrawalDeclaredPayload,
   type MoraleLevel,
+  type SideRecord,
 } from '@/types/gameplay';
 
 import { clearAttackLinks } from '../attackLinks';
@@ -89,7 +90,7 @@ export function applyNeuralInterfaceStateChanged(
   );
 }
 
-const DEFAULT_BATTLE_MORALE: Readonly<Record<GameSide, MoraleLevel>> = {
+const DEFAULT_BATTLE_MORALE: Readonly<SideRecord<MoraleLevel>> = {
   [GameSide.Player]: 'STEADY',
   [GameSide.Opponent]: 'STEADY',
 };

@@ -46,6 +46,7 @@ import {
 } from '@/types/gameplay';
 import { plural } from '@/utils/formatting/plural';
 import { shotsOfMode } from '@/utils/gameplay/autocannonModes';
+import { ALL_GAME_SIDES } from '@/utils/gameplay/battleSides';
 import {
   IMPROVISED_CLUB_NAMES,
   physicalAttackTypeLabel,
@@ -57,6 +58,8 @@ import {
   pilotingTriggerText,
 } from './pilotingReadout';
 import { rollComparison } from './rollReadout';
+import { freeForAllName } from './sideLook';
+import { freeForAllInitiativeLine } from './turnSequence/initiativeLine';
 import {
   formatAttackHitDetail,
   shotWeaponName,
@@ -74,6 +77,10 @@ interface IEventFormatContext {
   readonly weaponLookup: Record<string, string>;
   /** Resolve a unit id to its display name (falls back to the raw id). */
   readonly unitName: (unitId: string) => string;
+  /** The battle's sides; empty when the caller reads one event alone. */
+  readonly sides: readonly GameSide[];
+  /** Free-for-all acting order, for the initiative line. */
+  readonly order?: readonly GameSide[];
 }
 
 interface IEventFormatParts {
@@ -180,15 +187,25 @@ function formatPhaseChanged(
   return { text: `${swept ?? ''}${phaseEntryStage(entry)} begins` };
 }
 
-function formatInitiativeOrder(event: IGameEvent): IEventFormatParts {
+function formatInitiativeOrder(
+  event: IGameEvent,
+  { sides }: IEventFormatContext,
+): IEventFormatParts {
   const { firstMover } = event.payload as IInitiativeOrderSetPayload;
-  return { text: `${turnSideLabel(firstMover)} goes first` };
+  return { text: `${turnSideLabel(firstMover, sides)} goes first` };
 }
 
-function formatInitiativeRolled(event: IGameEvent): IEventFormatParts {
+function formatInitiativeRolled(
+  event: IGameEvent,
+  { sides, order }: IEventFormatContext,
+): IEventFormatParts {
   const payload = event.payload as IInitiativeRolledPayload;
+  if (payload.sideRolls)
+    return {
+      text: `Initiative · ${freeForAllInitiativeLine(payload, order)}. ${freeForAllName(payload.winner)} wins.`,
+    };
   const { player, opponent, tied } = initiativeScores(payload);
-  const winner = turnSideLabel(payload.winner);
+  const winner = turnSideLabel(payload.winner, sides);
   const rerolls = initiativeRerolls(payload);
   return {
     text: `Initiative: Player ${player} vs Opponent ${opponent}. ${winner} wins${tied ? ' the tie' : ''}.${rerolls ? ` ${rerolls}.` : ''}`,
@@ -248,6 +265,7 @@ export const STOPPED: Record<IMovementInterruptedPayload['cause'], string> = {
   skid: 'Skidded',
   sideslip: 'Sideslipped',
   'bog-down': 'Bogged down while moving',
+  backing: 'Could not back over the level',
 };
 
 /** The hexes of a move that ended early; a slide counts those driven too. */
@@ -589,27 +607,34 @@ function formatPilotHit(
   };
 }
 
-function formatMoraleShift(event: IGameEvent): IEventFormatParts {
+function formatMoraleShift(
+  event: IGameEvent,
+  { sides }: IEventFormatContext,
+): IEventFormatParts {
   const { side, from, to, cause } = event.payload as IMoraleShiftedPayload;
   // Older or partially disclosed entries may only have the event name.
   if (
-    (side !== GameSide.Player && side !== GameSide.Opponent) ||
+    !ALL_GAME_SIDES.includes(side) ||
     !MORALE_LEVELS.includes(from) ||
     !MORALE_LEVELS.includes(to)
   )
     return { text: 'Morale shifted' };
   const change = `${moraleLabel(from)} → ${moraleLabel(to)}`;
   const detail = typeof cause === 'string' && cause ? ` (${cause})` : '';
-  return { side, text: `${turnSideLabel(side)} morale · ${change}${detail}` };
+  return {
+    side,
+    text: `${turnSideLabel(side, sides)} morale · ${change}${detail}`,
+  };
 }
 
-function formatGameEnded(event: IGameEvent): IEventFormatParts {
+function formatGameEnded(
+  event: IGameEvent,
+  { sides }: IEventFormatContext,
+): IEventFormatParts {
   const { winner, reason } = event.payload as IGameEndedPayload;
   const outcome =
-    winner === GameSide.Player ||
-    winner === GameSide.Opponent ||
-    winner === 'draw'
-      ? ` · ${battleOutcomeLabel(winner)}`
+    winner === 'draw' || ALL_GAME_SIDES.includes(winner)
+      ? ` · ${battleOutcomeLabel(winner, sides)}`
       : '';
   const detail =
     typeof reason === 'string' && reason
@@ -726,8 +751,8 @@ const EVENT_FORMATTERS: Partial<Record<GameEventType, EventFormatter>> = {
     formatRuntimeMovementStateChanged,
   [GameEventType.AttackDeclared]: formatAttackDeclared,
   [GameEventType.AttackResolved]: formatAttackResolved,
-  [GameEventType.HexAttackResolved]: (event, { unitName }) => ({
-    ...formatCondition(event, unitName)!,
+  [GameEventType.HexAttackResolved]: (event, { unitName, sides }) => ({
+    ...formatCondition(event, unitName, sides)!,
     icon: (event.payload as { hit: boolean }).hit ? 'attack' : 'miss',
   }),
   [GameEventType.PhysicalAttackDeclared]: formatPhysicalAttackDeclared,
@@ -757,14 +782,17 @@ export function formatEvent(
   event: IGameEvent,
   weaponLookup: Record<string, string> = {},
   actorLookup: Record<string, string> = {},
+  battle: Partial<Pick<IEventFormatContext, 'sides' | 'order'>> = {},
 ): IFormattedEvent {
   const unitName = (unitId: string): string => actorLookup[unitId] ?? unitId;
+  const { sides = [], order } = battle;
   const formatter = EVENT_FORMATTERS[event.type];
   const formatted: IEventFormatParts = formatter
-    ? formatter(event, { weaponLookup, unitName })
+    ? formatter(event, { weaponLookup, unitName, sides, order })
     : (formatCondition(
         event,
         (unitId) => actorLookup[unitId] ?? 'an unidentified unit',
+        sides,
       ) ?? {
         text:
           event.type.charAt(0).toUpperCase() +

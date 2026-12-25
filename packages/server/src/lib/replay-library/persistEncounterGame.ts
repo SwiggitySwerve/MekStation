@@ -41,6 +41,7 @@
 // Turbopack's chunking still walks value re-exports in the barrel even
 // when the import is `import type`, hence the deep path.
 
+import type { BattleWinner } from '@/lib/battle-session/GameOutcomeCalculator';
 import type { IEncounterReplayManifestEntry } from '@/lib/replay-library/types';
 import type { ScenarioTemplateType } from '@/types/encounter/EncounterInterfaces';
 
@@ -49,7 +50,8 @@ import {
   replayCampaignLink,
   replayTurnCount,
 } from '@/lib/replay-library/eventMetadata';
-import { GameSide, ReplaySource, type IGameEvent } from '@/types/gameplay';
+import { ReplaySource, type IGameEvent } from '@/types/gameplay';
+import { ALL_GAME_SIDES } from '@/utils/gameplay/battleSides';
 import { serializeEvent } from '@/utils/gameplay/gameEvents/serialization';
 
 /**
@@ -64,12 +66,14 @@ import { serializeEvent } from '@/utils/gameplay/gameEvents/serialization';
 export interface IPersistEncounterGameInput {
   readonly gameId: string;
   readonly events: readonly IGameEvent[];
-  readonly winner: 'player' | 'opponent' | 'draw' | null;
+  readonly winner: BattleWinner | null;
   readonly encounterId: string;
   readonly encounterName: string;
   readonly templateType: ScenarioTemplateType | null;
   readonly playerForceSummary: string;
   readonly opponentSummary: string;
+  /** When the battle ended; the time of writing when omitted. */
+  readonly createdAt?: string;
   /**
    * Optional override for the working directory. Tests inject a
    * tmpdir; production callers omit and we fall back to
@@ -111,7 +115,7 @@ export interface IPersistEncounterGameResult {
  * Duplicated from `persistQuickGame.ts` — shared helper
  * would couple two source-specific persist paths and is rejected.
  */
-function shouldPersistToDisk(cwdProvided: boolean): boolean {
+export function shouldPersistToDisk(cwdProvided: boolean): boolean {
   const isNode =
     typeof process !== 'undefined' &&
     typeof (process as { versions?: { node?: string } }).versions?.node ===
@@ -162,9 +166,8 @@ export function buildEncounterManifestEntry(
   // Winner: collapse 'draw' (and missing) to null per the manifest entry
   // contract. Encounter games can end in a draw if the turn limit is
   // reached without destruction, same as quick games.
-  let manifestWinner: GameSide | null = null;
-  if (winner === 'player') manifestWinner = GameSide.Player;
-  else if (winner === 'opponent') manifestWinner = GameSide.Opponent;
+  const manifestWinner =
+    ALL_GAME_SIDES.find((side) => `${side}` === winner) ?? null;
 
   const turns = replayTurnCount(events);
 
@@ -183,7 +186,7 @@ export function buildEncounterManifestEntry(
     id: gameId,
     replaySource: ReplaySource.Encounter,
     path: `encounter/${gameId}.jsonl`,
-    createdAt: new Date().toISOString(),
+    createdAt: input.createdAt ?? new Date().toISOString(),
     turns,
     winner: manifestWinner,
     bvTotal,

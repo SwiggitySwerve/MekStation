@@ -52,7 +52,7 @@ export function shouldRetreat(
  * `'none'`, returns null.
  */
 export function resolveEdge(
-  behavior: IBotBehavior,
+  behavior: Pick<IBotBehavior, 'retreatEdge'>,
   position: IHexCoordinate,
   mapRadius: number,
 ): ConcreteRetreatEdge {

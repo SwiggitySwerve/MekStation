@@ -392,12 +392,23 @@ export enum GameEventType {
 }
 
 /**
- * Side/team in the game.
+ * Side/team in the game. The third side and later exist only in a
+ * free-for-all battle, where every side fights every other.
  */
 export enum GameSide {
   Player = 'player',
   Opponent = 'opponent',
+  Third = 'side-3',
+  Fourth = 'side-4',
+  Fifth = 'side-5',
+  Sixth = 'side-6',
+  Seventh = 'side-7',
+  Eighth = 'side-8',
 }
+
+/** One value a side: always for the first two, for the others when they fight. */
+export type SideRecord<T> = Record<GameSide.Player | GameSide.Opponent, T> &
+  Partial<Record<GameSide, T>>;
 
 /**
  * Origin domain of a replay event log. Discriminates the five replay sources
@@ -439,6 +450,7 @@ export const GAME_INTENT_TYPES = [
   'declareMovement',
   'stand',
   'goProne',
+  'changeAltitude',
   'activateMovementEnhancement',
   'torsoTwist',
   'clearTurretJam',

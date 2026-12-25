@@ -36,6 +36,7 @@ import type {
   GameStatus,
   LockState,
   MoraleLevel,
+  SideRecord,
 } from './GameSessionCoreTypes';
 import type { IRepresentedGroundObjectState } from './GameSessionGroundObjectEvents';
 import type { IGameEvent } from './GameSessionStatusEvents';
@@ -430,8 +431,8 @@ export interface IUnitGameState {
   /** Hexes moved this turn */
   readonly hexesMovedThisTurn: number;
   /**
-   * Set while a unit whose move a fall ended may still move: the MP and hexes
-   * used. Cleared when its movement locks or the turn ends.
+   * Set while a unit whose move a fall or sideslip ended may still move: the
+   * MP and hexes used. Cleared when its movement locks or the turn ends.
    */
   readonly movingOnAfterFall?: {
     readonly mpSpent: number;
@@ -498,6 +499,11 @@ export interface IUnitGameState {
   readonly hasIndustrialTSM?: boolean;
   /** An IndustrialMech, whose sensors fail at the first hit. */
   readonly hasIndustrialStructure?: boolean;
+  /**
+   * An IndustrialMech on a combustion or fuel cell engine: standing up builds
+   * no heat (MegaMek 48fcb2f64 MovePathHandler.java:3040-3047).
+   */
+  readonly standsWithoutHeat?: boolean;
   /** MASC installed; activation is explicit per combat state/intent. */
   readonly hasMASC?: boolean;
   /** Supercharger installed; activation is explicit per combat state/intent. */
@@ -1054,6 +1060,8 @@ export interface IGameState {
   readonly initiativeWinner?: GameSide;
   /** Side that moves first this turn */
   readonly firstMover?: GameSide;
+  /** Free-for-all battles only: every side, first to act first, this turn. */
+  readonly sideOrder?: readonly GameSide[];
   /** Index of next unit to act (for alternating phases) */
   readonly activationIndex: number;
   /** Per-unit states */
@@ -1096,7 +1104,7 @@ export interface IGameState {
    * deterministically by replaying the event log. Independent of
    * campaign-layer morale (`Contract Morale Tracking`) — D3.
    */
-  readonly battleMorale?: Record<GameSide, MoraleLevel>;
+  readonly battleMorale?: SideRecord<MoraleLevel>;
   /**
    * Optional battle-wide electromagnetic interference condition. Initiative
    * consumes this only where a source-backed rule names EMI explicitly.
@@ -1140,7 +1148,7 @@ export interface IGameSession {
   /** Network guest peer id for P2P sessions; absent/null until joined */
   readonly guestPeerId?: string | null;
   /** Peer id that controls each side in networked sessions */
-  readonly sideOwners?: Readonly<Record<GameSide, string>> | null;
+  readonly sideOwners?: Readonly<SideRecord<string>> | null;
 }
 
 /**

@@ -27,17 +27,23 @@ import { canFall } from './terrainPsrTriggers';
 /**
  * Why this unit may not sprint, or null. Only 'Mechs sprint. A destroyed hip
  * holds the sprint at the running MP (Mek.java:1799-1801), and a unit that
- * cannot run cannot sprint (MoveStep.java:2532).
+ * cannot run cannot sprint (MoveStep.java:2532). A unit that already stood
+ * with the Stand Up order rolled without the sprinting +2 of
+ * `standingMover`, so it may not sprint this turn.
  */
 export function sprintBlockedReason(
   capability: IMovementCapability,
   optionalRules: readonly string[] | undefined,
+  stoodWithOwnOrder = false,
 ): string | null {
   if (!optionalRules?.includes(TACOPS_SPRINT)) {
     return 'Sprinting is an optional rule that is off in this battle';
   }
   if (capability.movementHeatProfile !== 'mek') {
     return "Only a 'Mech may sprint";
+  }
+  if (stoodWithOwnOrder) {
+    return 'This unit used Stand Up this turn: choose Sprint while still prone, which stands and sprints in one order';
   }
   return capability.runMP > capability.walkMP &&
     getSprintMPForCapability(capability) > capability.runMP

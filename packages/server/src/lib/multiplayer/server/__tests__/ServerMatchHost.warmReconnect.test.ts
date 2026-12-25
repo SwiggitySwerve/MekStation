@@ -52,6 +52,7 @@ import {
   WARM_RECONNECT_GM,
   WARM_RECONNECT_GUEST,
   WARM_RECONNECT_MATCH_ID,
+  seatHost,
 } from './warmReconnectMatch.test-helpers';
 import {
   createWarmReconnectFiles,
@@ -269,6 +270,7 @@ async function reopenAndRecover(
   };
   const recovery = await recoverActiveMatches(store);
   const replacement = recovery.hosts.get(MATCH_ID);
+  if (replacement) seatHost(replacement);
   return {
     lastJournalRecovery,
     reopened,

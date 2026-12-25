@@ -98,6 +98,11 @@ const UNIT_ORDERS: {
   }),
   Stand: (unitId) => ({ kind: 'Stand', unitId }),
   GoProne: (unitId) => ({ kind: 'GoProne', unitId }),
+  ChangeAltitude: (unitId) => ({
+    kind: 'ChangeAltitude',
+    unitId,
+    direction: 'up',
+  }),
   ActivateMovementEnhancement: (unitId) => ({
     kind: 'ActivateMovementEnhancement',
     unitId,

@@ -65,6 +65,7 @@ export function useServerOrders(
           ...(move.backwardHexes
             ? { backwardHexes: [...move.backwardHexes] }
             : {}),
+          ...(move.stayProne ? { stayProne: true } : {}),
           ...order,
         });
       },

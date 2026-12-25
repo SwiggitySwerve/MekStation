@@ -149,7 +149,9 @@ export function advanceInteractiveSessionPhase(
         undefined,
         context.d6RollerForResolvers(),
       );
-      if (sequencedTurns) {
+      // The winner chooses next. With more than two sides nobody does: the
+      // roll has set the order, and movement starts.
+      if (sequencedTurns && !session.currentState.firstMover) {
         context.setSession(session);
         return;
       }

@@ -9,7 +9,7 @@
  * - The rail is a PROJECTION of session state, NOT an initiative engine.
  *   All ordering logic stays in the game engine; this hook only reads it.
  * - `initiativeOrder` is derived from `session.units` ordered by their
- *   side vs the `firstMover`, then by insertion order (the engine owns
+ *   side's place in the acting order, then by insertion order (the engine owns
  *   canonical order, this projection just re-reads it).
  * - Blockers are units whose action is not Locked, Revealed, or Resolved and
  *   who are not destroyed/retreated/withdrawn — i.e., they still owe an
@@ -35,6 +35,7 @@ import { getPhaseActivationOrder } from '@/utils/gameplay/gameSession';
 import {
   isActivationComplete,
   phaseAlternation,
+  sideActingOrder,
 } from '@/utils/gameplay/gameSessionActivation';
 
 import { hasPhaseQueue, projectActiveUnitId } from './phaseQueueProjection';
@@ -60,7 +61,7 @@ export interface IPhaseBlocker {
  *
  * Per the spec's "Tactical Phase Queue Projection" requirement:
  *  - `initiativeOrder`: full list of unit IDs in the order they activate
- *    this phase (first-mover side first, then opposing side).
+ *    this phase (first-mover side first, then the other sides).
  *  - `unresolvedUnits`: subset of `initiativeOrder` that still owe an
  *    action (not Locked/Revealed/Resolved and still in play).
  *  - `blockers`: same as unresolvedUnits but with richer context so the
@@ -116,48 +117,42 @@ export function usePhaseQueueProjection(
     if (!session) return EMPTY_PROJECTION;
 
     const { currentState, units: gameUnits } = session;
-    const { phase, turn, firstMover, units: unitStates } = currentState;
+    const { phase, turn, units: unitStates } = currentState;
 
-    // The first mover determines ordering; the active unit determines current
-    // ownership once the queue advances.
-    const firstMoverSide: GameSide = firstMover ?? GameSide.Player;
-    const opposingSide: GameSide =
-      firstMoverSide === GameSide.Player ? GameSide.Opponent : GameSide.Player;
+    // The sides in the order they act (first mover first); the active unit
+    // determines current ownership once the queue advances.
+    const actingOrder = sideActingOrder(currentState);
+    const firstMoverSide: GameSide = actingOrder[0] ?? GameSide.Player;
 
-    // Build unit lists grouped by side (first-mover side goes first per
-    // BattleTech's alternating-activation rule). Within each side we
-    // preserve the canonical insertion order from `session.units`.
-    const firstMoverUnits: IGameUnit[] = [];
-    const opposingUnits: IGameUnit[] = [];
+    // One unit list per side. Within each side we preserve the canonical
+    // insertion order from `session.units`.
+    const bySide = new Map<GameSide, IGameUnit[]>(
+      actingOrder.map((side) => [side, []]),
+    );
     const unassignedUnits: IGameUnit[] = [];
     const resolvedSideByUnitId = new Map<UnitId, GameSide | null>();
     for (const gameUnit of gameUnits) {
       const resolvedSide =
         unitStates[gameUnit.id]?.side ?? gameUnit.side ?? null;
       resolvedSideByUnitId.set(gameUnit.id, resolvedSide);
-      if (resolvedSide === firstMoverSide) {
-        firstMoverUnits.push(gameUnit);
-      } else if (resolvedSide === opposingSide) {
-        opposingUnits.push(gameUnit);
-      } else {
-        unassignedUnits.push(gameUnit);
-      }
+      const list = resolvedSide ? bySide.get(resolvedSide) : undefined;
+      (list ?? unassignedUnits).push(gameUnit);
     }
+    const sideLists = [...bySide.values()];
 
     // For alternating phases the activation order is strictly interleaved:
-    // F[0], O[0], F[1], O[1], … (BattleTech standard). For non-alternating
+    // one unit per side in turn (BattleTech standard). For non-alternating
     // phases (Initiative, Heat, End) the full list is still meaningful
     // for display purposes but no unit "acts" individually.
     let activationOrder: UnitId[];
     if (hasPhaseQueue(phase)) {
       activationOrder = phaseAlternation(
         currentState,
-        firstMoverUnits.map(({ id }) => id),
-        opposingUnits.map(({ id }) => id),
+        ...sideLists.map((units) => units.map(({ id }) => id)),
       );
     } else {
       // Non-alternating: show all units, first-mover side first.
-      activationOrder = [...firstMoverUnits, ...opposingUnits].map((u) => u.id);
+      activationOrder = sideLists.flat().map((u) => u.id);
     }
     // The engine filters each force BEFORE interleaving. Keep this eligible
     // queue separate from the full display roster so terminal units remain

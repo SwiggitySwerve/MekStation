@@ -22,14 +22,17 @@ import {
 } from '@/utils/gameplay/visibility';
 
 export type SideKnowledge = Readonly<Record<string, IFogContact>>;
-export type FogKnowledge = Readonly<Record<GameSide, SideKnowledge>>;
+const SIDES = [GameSide.Player, GameSide.Opponent] as const;
+/** Only a battle of two sides hides information (`canHideInformation`). */
+type FogSide = (typeof SIDES)[number];
+export type FogKnowledge = Readonly<
+  Record<FogSide, SideKnowledge> & Partial<Record<GameSide, SideKnowledge>>
+>;
 
 export const NO_KNOWLEDGE: FogKnowledge = {
   [GameSide.Player]: {},
   [GameSide.Opponent]: {},
 };
-
-const SIDES = [GameSide.Player, GameSide.Opponent] as const;
 
 /** Left the map for good, or an aircraft that flew over its edge for a while. */
 const isAway = (unit: VisibilityState['units'][string]): boolean =>
@@ -132,7 +135,7 @@ export function knowledgeAfter(
   most: FogDetail = 'exact',
   tells = true,
 ): FogKnowledge {
-  const known = (side: GameSide): SideKnowledge =>
+  const known = (side: FogSide): SideKnowledge =>
     Object.fromEntries(
       Object.values(state.units).flatMap((unit) => {
         if (unit.side === side) return [];
@@ -164,5 +167,5 @@ export function contactsOf(
 ): SideKnowledge {
   return audience === 'watcher'
     ? Object.assign({}, ...SIDES.map((side) => knowledge[side]))
-    : knowledge[audience];
+    : (knowledge[audience] ?? {});
 }

@@ -81,11 +81,24 @@ export interface IApplyMovementInput {
   readonly diceRoller?: DiceRoller;
   /** Normal GET_UP or TacOps CAREFUL_STAND for prone stand-up attempts. */
   readonly standUpMode?: StandUpMode;
+  /** A prone unit turns in its hex and does not get up. */
+  readonly stayProne?: boolean;
   /** MegaMek HULL_DOWN posture transition for standing Mek-style units. */
   readonly hullDownEntryAttempt?: boolean;
   /** MegaMek GO_PRONE posture transition from hull-down to prone. */
   readonly goProneAttempt?: boolean;
 }
+
+/** What an order says beyond its destination, facing, mode and path. */
+export type IApplyMovementOrder = Pick<
+  IApplyMovementInput,
+  | 'backward'
+  | 'backwardHexes'
+  | 'shakeOffSwarm'
+  | 'stayProne'
+  | 'hullDownEntryAttempt'
+  | 'goProneAttempt'
+>;
 
 /**
  * Declare and lock a unit's movement for the current Movement phase.
@@ -143,6 +156,7 @@ export function applyInteractiveSessionMovement(
     backward: input.backward,
     backwardHexes: input.backwardHexes,
     standUpMode: input.standUpMode,
+    stayProne: input.stayProne,
     hasJustStood,
     environmentalConditions: input.session.config.environmentalConditions,
     optionalRules: input.session.config.optionalRules,
@@ -305,7 +319,7 @@ export function applyInteractiveSessionMovement(
 
   const standUpAttempt =
     movementCapability !== undefined &&
-    movementAttemptsStandUp(unit, input.movementType);
+    movementAttemptsStandUp(unit, input.movementType, input.stayProne);
   const hullDownExitAttempt =
     movementCapability !== undefined &&
     getHullDownExitCost(unit, movementCapability, input.movementType) > 0;
@@ -380,6 +394,7 @@ export function applyInteractiveSessionMovement(
       backward: input.backward || validation.backward,
       backwardHexes: validation.backwardHexes,
       shakeOffSwarm: input.shakeOffSwarm,
+      stayProne: input.stayProne,
       standUpAttempt,
       standUpSucceeded,
       standUpMode,

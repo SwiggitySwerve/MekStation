@@ -23,6 +23,7 @@ import {
 } from '@/types/gameplay/GameSessionInterfaces';
 import { type IHexGrid } from '@/types/gameplay/HexGridInterfaces';
 import { resolveJumpShakeOff } from '@/utils/gameplay/battlearmor/swarmSession';
+import { ALL_GAME_SIDES, lastSideStanding } from '@/utils/gameplay/battleSides';
 import { collapseBuildings } from '@/utils/gameplay/buildingCollapse';
 import { type D6Roller, diceRollerFromD6 } from '@/utils/gameplay/diceTypes';
 import {
@@ -51,7 +52,6 @@ import {
   copySessionGrid,
 } from '@/utils/gameplay/sessionTerrain';
 import { resolveTurnLimitWinner } from '@/utils/gameplay/turnLimitOutcome';
-import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 import { burnUnitsInFire } from '@/utils/gameplay/unitsInFire';
 import { waterDepthAtPosition } from '@/utils/gameplay/waterDepth';
 
@@ -84,8 +84,7 @@ type GameEndedReason = IGameEndedPayload['reason'];
 function gameOutcomeWinnerToGameEndedWinner(
   winner: IGameOutcome['winner'],
 ): GameSide | 'draw' {
-  if (winner === 'draw') return 'draw';
-  return winner === 'player' ? GameSide.Player : GameSide.Opponent;
+  return ALL_GAME_SIDES.find((side) => `${side}` === winner) ?? 'draw';
 }
 
 function gameOutcomeReasonToGameEndedReason(
@@ -392,20 +391,7 @@ export class GameEngine {
   }
 
   private determineWinnerFromState(state: IGameState): GameSide | 'draw' {
-    const remainsInForce = (u: IGameState['units'][string]): boolean =>
-      getUnitOperability(u).onField;
-
-    const playerAlive = Object.values(state.units).some(
-      (u) => u.side === GameSide.Player && remainsInForce(u),
-    );
-    const opponentAlive = Object.values(state.units).some(
-      (u) => u.side === GameSide.Opponent && remainsInForce(u),
-    );
-
-    if (!playerAlive && !opponentAlive) return 'draw';
-    if (!opponentAlive) return GameSide.Player;
-    if (!playerAlive) return GameSide.Opponent;
-    return resolveTurnLimitWinner(state);
+    return lastSideStanding(state) ?? resolveTurnLimitWinner(state);
   }
 
   private endSessionFromOutcome(

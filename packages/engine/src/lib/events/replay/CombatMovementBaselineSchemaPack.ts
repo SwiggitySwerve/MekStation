@@ -252,6 +252,7 @@ const COMBAT_MOVEMENT_PAYLOAD_SCHEMAS = {
       standUpAttempt: z.boolean().optional(),
       standUpSucceeded: z.boolean().optional(),
       standUpMode: standUpModeSchema.optional(),
+      stayProne: z.literal(true).optional(),
       hullDownExitAttempt: z.boolean().optional(),
       afterFall: z.literal(true).optional(),
       hullDownEntryAttempt: z.boolean().optional(),
@@ -297,7 +298,7 @@ const COMBAT_MOVEMENT_PAYLOAD_SCHEMAS = {
   [GameEventType.MovementInterrupted]: z
     .object({
       unitId: z.string(),
-      cause: z.enum(['fall', 'skid', 'sideslip', 'bog-down']),
+      cause: z.enum(['fall', 'skid', 'sideslip', 'bog-down', 'backing']),
       at: hexCoordinateSchema,
       facing: facingSchema,
       hexesMoved: finiteInt,

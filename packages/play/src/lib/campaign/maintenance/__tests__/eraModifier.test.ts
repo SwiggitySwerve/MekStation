@@ -1,14 +1,14 @@
 /** Which faction's row a campaign reads, and where the eras change. */
 import { CampaignType } from '@/types/campaign/CampaignType';
 
-import { eraMaintenanceModifier } from '../eraModifier';
+import { eraCheckModifier } from '../eraModifier';
 
 const modifier = (
   campaignType: CampaignType,
   year: number,
   factionId: string = campaignType,
 ) =>
-  eraMaintenanceModifier(
+  eraCheckModifier(
     { campaignType, factionId, options: { useEraMods: true } as never },
     new Date(`${year}-06-01T00:00:00.000Z`),
   );

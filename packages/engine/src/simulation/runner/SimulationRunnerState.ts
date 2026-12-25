@@ -394,7 +394,7 @@ export function determineWinner(
   // takes precedence over the destruction comparison below.
   const objectiveOutcome = evaluateObjectiveOutcome(state, turnLimit);
   if (objectiveOutcome !== null) {
-    return `${objectiveOutcome.winningSide}`;
+    return runnerWinner(objectiveOutcome.winningSide);
   }
 
   const playerAlive = Object.values(state.units).some(
@@ -410,6 +410,14 @@ export function determineWinner(
   // Both still standing: the turn limit, unless the run was halted. Where the
   // opening lets damage decide it, the result names the GameEnded winner.
   return !halted && state.pointsAtOpening
-    ? `${resolveTurnLimitWinner(state)}`
+    ? runnerWinner(resolveTurnLimitWinner(state))
     : null;
+}
+
+/** The automatic simulator only ever runs player against opponent. */
+function runnerWinner(
+  winner: GameSide | 'draw',
+): 'player' | 'opponent' | 'draw' {
+  if (winner === 'draw') return winner;
+  return winner === GameSide.Player ? 'player' : 'opponent';
 }

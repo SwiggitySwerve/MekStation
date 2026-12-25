@@ -14,7 +14,7 @@ export function calculateAttackerMovementModifier(
   movementType: MovementType,
   attacker?: Pick<
     IAttackerState,
-    'unitType' | 'combatStateKind' | 'isAirborne'
+    'unitType' | 'combatStateKind' | 'isAirborne' | 'skiddedThisTurn'
   >,
 ): IToHitModifierDetail {
   // MegaMek 48fcb2f64, Compute.java:2791-2794, before the Jumping Jack branch.
@@ -22,8 +22,14 @@ export function calculateAttackerMovementModifier(
   // Safe and over-thrust are not walking or running (Compute.java:2807-2830).
   const flying =
     attacker?.combatStateKind === 'aero' && attacker.isAirborne === true;
-  const value =
-    infantry || flying ? 0 : ATTACKER_MOVEMENT_MODIFIERS[movementType];
+  const exempt = infantry || flying;
+  // A skid replaces the walk or run number with +3 (Compute.java:2811-2812).
+  const skidded = !exempt && attacker?.skiddedThisTurn === true;
+  const value = exempt
+    ? 0
+    : skidded
+      ? 3
+      : ATTACKER_MOVEMENT_MODIFIERS[movementType];
   return {
     name: 'Attacker Movement',
     value,
@@ -32,7 +38,9 @@ export function calculateAttackerMovementModifier(
       ? 'Infantry movement has no attack penalty'
       : flying
         ? 'Flight has no attack penalty'
-        : `Attacker ${movementType}: +${value}`,
+        : skidded
+          ? `Attacker ran and skidded: +${value}`
+          : `Attacker ${movementType}: +${value}`,
   };
 }
 

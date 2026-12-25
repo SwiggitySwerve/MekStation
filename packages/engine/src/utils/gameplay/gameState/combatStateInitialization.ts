@@ -137,6 +137,16 @@ function buildAerospaceCombatState(
   return { kind: 'aero', state };
 }
 
+/** A unit that may land starts at the altitude its opening records. */
+function atOpeningAltitude<T extends { readonly altitude?: number }>(
+  state: T,
+  { infantryAltitude }: IGameUnit,
+): T {
+  return infantryAltitude === undefined
+    ? state
+    : { ...state, altitude: infantryAltitude };
+}
+
 /**
  * A platoon that carries losses starts with the troopers it has left. Its
  * `startingTroopers` stays the design's, which is what MegaMek measures losses
@@ -176,12 +186,15 @@ function buildInfantryCombatState(
     : 0;
   return {
     kind: 'platoon',
-    state: {
-      ...state,
-      ...(legMasc && { legMasc }),
-      // Added only when it counts, so other battles' states are as before.
-      ...(mountSizeToHit !== 0 && { mountSizeToHit }),
-    },
+    state: atOpeningAltitude(
+      {
+        ...state,
+        ...(legMasc && { legMasc }),
+        // Added only when it counts, so other battles' states are as before.
+        ...(mountSizeToHit !== 0 && { mountSizeToHit }),
+      },
+      unit,
+    ),
   };
 }
 
@@ -246,7 +259,8 @@ function buildBattleArmorCombatState(
     fireResistant: init.fireResistant,
     motion: init.motion,
   });
-  if (!condition) return { kind: 'squad', state: whole };
+  const opened = atOpeningAltitude(whole, unit);
+  if (!condition) return { kind: 'squad', state: opened };
   const troopers = whole.troopers.map((trooper, index) => {
     const location = trooperLocation(index);
     const alive = entryAt(condition.structure, location) > 0;
@@ -256,7 +270,7 @@ function buildBattleArmorCombatState(
       armorRemaining: alive ? entryAt(condition.armor, location) : 0,
     };
   });
-  return { kind: 'squad', state: { ...whole, troopers } };
+  return { kind: 'squad', state: { ...opened, troopers } };
 }
 
 function requireInit<K extends keyof IGameUnit>(

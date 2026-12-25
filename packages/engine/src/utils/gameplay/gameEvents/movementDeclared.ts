@@ -47,6 +47,8 @@ export interface IMovementDeclaredEventOptions {
   readonly standUpAttempt?: boolean;
   readonly standUpSucceeded?: boolean;
   readonly standUpMode?: StandUpMode;
+  /** A prone unit turns in its hex and stays prone. */
+  readonly stayProne?: boolean;
   readonly hullDownExitAttempt?: boolean;
   readonly afterFall?: true;
   readonly hullDownEntryAttempt?: boolean;
@@ -163,6 +165,7 @@ export function movementDeclaredPayload(
     ...(options?.standUpAttempt && options.standUpMode
       ? { standUpMode: options.standUpMode }
       : {}),
+    ...(options?.stayProne ? { stayProne: true as const } : {}),
     ...(options?.hullDownExitAttempt ? { hullDownExitAttempt: true } : {}),
     ...(options?.afterFall ? { afterFall: true as const } : {}),
     ...(options?.hullDownEntryAttempt

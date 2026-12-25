@@ -555,6 +555,7 @@ function LegacySoloBoard({
                 moverId={flier ? null : moverId}
                 previewPath={destination?.path}
                 previewMode={plan.movementType}
+                previewBackward={plan.backward}
               />
             }
             hexTerrain={hexTerrain}
