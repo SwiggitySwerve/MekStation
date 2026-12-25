@@ -9,9 +9,7 @@
 import { PilotSkillTemplate } from '@/types/encounter/EncounterInterfaces';
 import { itemAt } from '@/utils/indexed';
 
-// =============================================================================
 // IPilotSkillTemplate Interface
-// =============================================================================
 
 /**
  * Skill range definition for a pilot experience band.
@@ -24,9 +22,7 @@ export interface IPilotSkillTemplate {
   readonly pilotingRange: readonly [number, number];
 }
 
-// =============================================================================
 // Skill Band Definitions
-// =============================================================================
 
 /**
  * Green pilots: 5/6 skills (least experienced).

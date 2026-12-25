@@ -12,9 +12,7 @@ import {
 
 import { facingToAngle, hexAngle, hexEquals } from './hexMath';
 
-// =============================================================================
 // Arc Constants
-// =============================================================================
 
 /**
  * Arc boundaries in degrees, relative to facing.
@@ -27,9 +25,7 @@ const ARC_HALF_WIDTHS = {
   front: 60,
 };
 
-// =============================================================================
 // Arc Determination
-// =============================================================================
 
 /** Degrees from the facing to `target`, clockwise, from -180 to 180. */
 export function angleOffFacing(
@@ -120,9 +116,7 @@ export function firingArcProjectionLabel(
   }
 }
 
-// =============================================================================
 // Weapon Arc Validation
-// =============================================================================
 
 /**
  * Check if a weapon can fire at a target based on its mounting arc.

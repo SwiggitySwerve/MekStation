@@ -16,9 +16,7 @@ import {
 } from '@/services/core/createSingleton';
 import { itemAt } from '@/utils/indexed';
 
-// =============================================================================
 // Event Store Service
-// =============================================================================
 
 /**
  * In-memory event store implementation.
@@ -28,9 +26,7 @@ export class EventStoreService {
   private events: IBaseEvent[] = [];
   private latestSequence = 0;
 
-  // ===========================================================================
   // Append Operations
-  // ===========================================================================
 
   /**
    * Append a single event to the store.
@@ -72,9 +68,7 @@ export class EventStoreService {
     this.latestSequence = itemAt(sorted, sorted.length - 1).sequence;
   };
 
-  // ===========================================================================
   // Query Operations
-  // ===========================================================================
 
   /**
    * Query events with filters and pagination.
@@ -128,9 +122,7 @@ export class EventStoreService {
     return this.events;
   };
 
-  // ===========================================================================
   // Internal Methods
-  // ===========================================================================
 
   /**
    * Apply filters to events.
@@ -225,9 +217,7 @@ export class EventStoreService {
     return sorted;
   }
 
-  // ===========================================================================
   // Utility Methods
-  // ===========================================================================
 
   /**
    * Clear all events (for testing).
@@ -238,9 +228,7 @@ export class EventStoreService {
   };
 }
 
-// =============================================================================
 // Singleton Instance
-// =============================================================================
 
 const eventStoreFactory: SingletonFactory<EventStoreService> = createSingleton(
   (): EventStoreService => new EventStoreService(),

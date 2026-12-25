@@ -100,7 +100,7 @@ export function resetPerTurnUnitFields(
           empShutdownTurns: advanceEmpShutdownTurns(unit.empShutdownTurns),
           isSpotting: false,
           spotTargetId: undefined,
-          // C7 PR3 / D8: a bare TurnStarted (the runner's log has no
+          // A bare TurnStarted (the runner's log has no
           // PhaseChanged) must not leave damage from the last phase of the
           // previous turn behind.
           damageThisPhase: 0,

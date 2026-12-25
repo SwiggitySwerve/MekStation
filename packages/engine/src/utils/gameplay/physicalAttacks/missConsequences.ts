@@ -6,6 +6,8 @@ import { calculateBrushOffDamage, isTwoHandedZweihanderAttack } from './damage';
 interface PhysicalMissConsequences {
   attackerPSR: boolean;
   attackerPSRModifier: number;
+  /** A second roll, at no modifier, for the two-handed grip on a mace. */
+  attackerGripPSR?: true;
   attackerDamage: number;
   hitTable?: 'punch' | 'kick';
 }
@@ -32,11 +34,15 @@ const PHYSICAL_MISS_CONSEQUENCE_RESOLVERS = {
     attackerPSRModifier: DFA_MISS_PSR_MODIFIER,
     attackerDamage: 0,
   }),
-  // TWGameManager.java:14466-14475, TWRulesPhysical.getMaceMissedPSR.
-  mace: () => ({
+  // TWGameManager.java:14462-14493, TWRulesPhysical.getMaceMissedPSR. Held in
+  // both hands, the miss owes the roll of any two-handed swing as well.
+  mace: (input) => ({
     attackerPSR: true,
     attackerPSRModifier: 2,
     attackerDamage: 0,
+    ...(input && isTwoHandedZweihanderAttack(input)
+      ? { attackerGripPSR: true }
+      : {}),
   }),
   'brush-off': (input) => ({
     attackerPSR: false,

@@ -1,7 +1,7 @@
 import { hexDistance } from '@/utils/gameplay/hexMath';
 
 import { artilleryWeapon, blastRadius } from '../artilleryWeapons';
-import { blastCells, scatterDistance, scatteredHex } from '../blast';
+import { scatterDistance, scatteredHex, shellBlast } from '../blast';
 
 const at = { q: 0, r: 0 };
 
@@ -35,11 +35,17 @@ describe('artilleryWeapon', () => {
   );
 });
 
-describe('blastCells', () => {
+describe('shellBlast', () => {
   const shell = { damage: 25, falloff: 10 };
+  const impact = (terrain: string, elevation: number) => ({
+    coord: at,
+    occupantId: null,
+    terrain,
+    elevation,
+  });
 
   it('loses 10 with every hex and level on open ground', () => {
-    const cells = blastCells(shell, at, 2, false);
+    const cells = shellBlast(shell, at, impact('clear', 2));
     const damageAt = (distance: number, level: number) => [
       ...new Set(
         cells
@@ -60,7 +66,7 @@ describe('blastCells', () => {
   });
 
   it('spreads up and down in a building', () => {
-    const levels = blastCells(shell, at, 0, true)
+    const levels = shellBlast(shell, at, impact('building', 0))
       .filter(({ hex }) => hexDistance(hex, at) === 0)
       .map(({ level, damage }) => [level, damage]);
     expect(levels).toEqual([

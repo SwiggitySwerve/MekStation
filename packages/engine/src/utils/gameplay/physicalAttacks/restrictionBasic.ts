@@ -135,7 +135,7 @@ export function canPunch(
     };
   }
 
-  // Per task 3.1: shoulder destroyed disqualifies the arm entirely.
+  // Shoulder destroyed disqualifies the arm entirely.
   if (selectedArmActuatorDestroyed(input, ActuatorType.SHOULDER)) {
     return {
       allowed: false,
@@ -144,7 +144,7 @@ export function canPunch(
     };
   }
 
-  // Per task 3.1: the arm that fired a weapon this turn cannot punch.
+  // The arm that fired a weapon this turn cannot punch.
   if (input.weaponsFiredFromArm && input.weaponsFiredFromArm.length > 0) {
     return {
       allowed: false,
@@ -172,7 +172,7 @@ export function canPunch(
   const zweihanderRestriction = zweihanderDeclarationRestriction(input);
   if (!zweihanderRestriction.allowed) return zweihanderRestriction;
 
-  // Per task 3.3: punch requires lower arm OR hand actuator present.
+  // Punch requires lower arm OR hand actuator present.
   // `undefined` means "caller didn't supply presence info" → fall back
   // to legacy behavior (allowed). Explicit `false` for both blocks the
   // attack.
@@ -187,7 +187,7 @@ export function canPunch(
     };
   }
 
-  // Per task 3.5: same limb already used this turn → reject.
+  // Same limb already used this turn → reject.
   if (limbConflict(input.limb, input.limbsUsedThisTurn)) {
     return {
       allowed: false,
@@ -283,7 +283,7 @@ export function canKick(
     };
   }
 
-  // Per task 3.2: hip crit disqualifies the leg entirely.
+  // Hip crit disqualifies the leg entirely.
   if (actuators[ActuatorType.HIP]) {
     return {
       allowed: false,
@@ -292,7 +292,7 @@ export function canKick(
     };
   }
 
-  // Per task 3.4: kick requires upper leg + foot actuators present.
+  // Kick requires upper leg + foot actuators present.
   if (input.upperLegActuatorPresent === false) {
     return {
       allowed: false,
@@ -322,7 +322,7 @@ export function canKick(
     };
   }
 
-  // Per task 3.5: same limb already used this turn → reject.
+  // Same limb already used this turn → reject.
   if (limbConflict(input.limb, input.limbsUsedThisTurn)) {
     return {
       allowed: false,
@@ -403,6 +403,6 @@ export function canMeleeWeapon(
 }
 
 /**
- * Per `implement-physical-attack-phase` task 3.6: DFA requires the
+ * DFA requires the
  * attacker to have jumped this turn.
  */

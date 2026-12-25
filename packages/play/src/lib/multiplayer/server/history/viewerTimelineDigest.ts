@@ -1,12 +1,11 @@
 /**
- * The timeline and export arms' per-viewer projection digest
- * (umbrella 12.2, closing 12.1's `Timeline and Export Use the Same
- * Viewer Projection`).
+ * The timeline and export arms' per-viewer projection digest (spec
+ * scenario `Timeline and Export Use the Same Viewer Projection`).
  *
- * The six-surface inventory recorded why these two arms could not share
- * the campaign projector: an action-audit row is not a campaign event -
- * it has no scope stamp, no sequence, and no ledger fold, so there is no
- * event identity to unify. What it DOES have is a per-viewer visibility
+ * These two arms cannot share the campaign projector: an action-audit row
+ * is not a campaign event - it has no scope stamp, no sequence, and no
+ * ledger fold, so there is no event identity to unify. What it DOES have
+ * is a per-viewer visibility
  * decision (`mapTimelineEntries`: the GM sees every actor principal and
  * the committed revision range; a player sees their own principal and
  * neither revision key), and that decision is exactly what the shared

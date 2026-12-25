@@ -1,6 +1,6 @@
 /**
- * One recipient's campaign wire gate (umbrella 11.1 scope boundary plus the
- * 12.1 baseline law, roadmap unit U94).
+ * One recipient's campaign wire gate (the scope boundary plus the
+ * baseline law).
  *
  * The scope boundary alone admits a stored full-state
  * `CampaignSnapshotPublished` to every viewer, because genesis, record

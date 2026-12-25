@@ -33,6 +33,7 @@ import { missSpendsAmmoAndHeat } from './clusterWeapons';
 import { isPlasmaCannon, isPlasmaRifle } from './damage/plasmaCannon';
 import { isFlamer } from './damage/targetHeat';
 import { BUILDING_RUBBLE } from './damageableCover';
+import { isFoliage } from './foliage';
 import { createTerrainChangedEvent } from './gameEvents';
 import { appendEvent } from './gameSessionEvents';
 import { START_FIRES } from './hexFireId';
@@ -78,13 +79,11 @@ const burnsSinceEarlier = (features: Features) =>
 export function isIgnitable(features: Features): boolean {
   return (
     standingBuilding(features) !== undefined ||
-    features.some(({ type }) =>
-      [
-        TerrainType.LightWoods,
-        TerrainType.HeavyWoods,
-        TerrainType.PlantedField,
-        TerrainType.HeavyIndustrial,
-      ].includes(type),
+    features.some(
+      (feature) =>
+        isFoliage(feature) ||
+        feature.type === TerrainType.PlantedField ||
+        feature.type === TerrainType.HeavyIndustrial,
     )
   );
 }
@@ -103,6 +102,7 @@ export function ignitionModifier(
     features.some((each) => each.type === type && each.level >= level);
   return (
     (building ? buildingClass(building.constructionFactor ?? 0) - 3 : 0) +
+    (has(TerrainType.Jungle) ? 1 : 0) +
     (has(TerrainType.PlantedField) ? -1 : 0) +
     (has(TerrainType.Snow, 2) ? 2 : 0) +
     { none: 0, light_rain: 1, heavy_rain: 2, snow: 2 }[

@@ -1,5 +1,5 @@
 /**
- * The first ReplayProjector over IGameSession (umbrella task 15.2 MATCH).
+ * The first ReplayProjector over IGameSession.
  *
  * Completeness is asserted over Object.values(GameEventType) only.
  * REPLAY_BASELINE_CANONICAL_EVENT_TYPES also names campaign types this

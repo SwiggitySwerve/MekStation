@@ -44,6 +44,11 @@ it is and no build that does not know it acts on it.
   (`contractMoraleProcessor.ts`). A rout ends the contract the next day with the
   whole payment. On garrison work the contract stays and the enemy returns after
   one to three months with reinforcements.
+- **The enemy's skill** (`enemySkill.ts`) is rated when an offer is made, from the
+  enemy's faction, the year, the work and the world, without dice. A Green or
+  worse enemy breaks more easily and an Elite one less; minor powers, rebels,
+  pirates and mercenaries break more easily, Clans less. A contract from before
+  keeps 0. A follow-up keeps the skill of the contract it came from.
 
 Solo operations close after one battle and keep the old rules.
 

@@ -1,5 +1,5 @@
 /**
- * SQLite replay checkpoint repository (replay-safety PR 15B).
+ * SQLite replay checkpoint repository.
  *
  * Borrowed-handle adapter (same idiom as the SQLite event journal)
  * over the PR-15A `replay_checkpoints` table. Checkpoints stay

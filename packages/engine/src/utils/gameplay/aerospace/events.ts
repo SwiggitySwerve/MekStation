@@ -8,9 +8,7 @@
 
 import type { AerospaceArc } from '../../../types/unit/AerospaceInterfaces';
 
-// ============================================================================
 // Event tag enum
-// ============================================================================
 
 export enum AerospaceEventType {
   /** SI value changed (usually decreased). */
@@ -23,9 +21,7 @@ export enum AerospaceEventType {
   UNIT_DESTROYED = 'UnitDestroyed',
 }
 
-// ============================================================================
 // Event payloads
-// ============================================================================
 
 export interface ISIReducedEvent {
   readonly type: AerospaceEventType.SI_REDUCED;

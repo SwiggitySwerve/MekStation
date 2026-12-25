@@ -12,9 +12,7 @@ import {
 } from '@/types/events';
 import { generateUUID } from '@/utils/uuid';
 
-// =============================================================================
 // Sequence Management
-// =============================================================================
 
 /**
  * Global sequence counter for event ordering.
@@ -51,9 +49,7 @@ export function setSequence(value: number): void {
   globalSequence = value;
 }
 
-// =============================================================================
 // Event ID Generation
-// =============================================================================
 
 /**
  * Generate a unique event ID.
@@ -62,9 +58,7 @@ export function createEventId(): string {
   return generateUUID();
 }
 
-// =============================================================================
 // Event Factory
-// =============================================================================
 
 /**
  * Create a new event with all required fields.

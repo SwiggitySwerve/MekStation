@@ -5,9 +5,7 @@
 import { HEX6_LABELS } from '@/lib/battle-session/facingRules';
 import { Facing } from '@/types/gameplay';
 
-// =============================================================================
 // Facing Operations
-// =============================================================================
 
 /**
  * Rotate facing clockwise by N steps (60 degrees each).
@@ -29,9 +27,7 @@ export function rotateFacingCounterClockwise(
   return ((((facing - steps) % 6) + 6) % 6) as Facing;
 }
 
-// =============================================================================
 // Facing Names
-// =============================================================================
 
 /**
  * Get facing name for display.

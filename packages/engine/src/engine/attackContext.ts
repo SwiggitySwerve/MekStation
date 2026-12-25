@@ -4,10 +4,7 @@
  * Single entry point that consolidates the three parallel
  * `computeIndirectFireContext` callers (interactive `applyInteractiveSessionAttack`,
  * bot `runAttackPhase`, Quick-Sim `runWeaponAttackPhase`) into one
- * discriminated-union producer. A 4th caller (aerospace deployment,
- * Wave 9 PR-M) is queued — extracting the seam NOW pre-empts the
- * four-way drift the OMO Council Phase-2 hephaestus seat flagged
- * during Wave 8 gap close-out (PR-K11 / G8).
+ * discriminated-union producer.
  *
  * The function walks the supplied `weaponIds` and picks the FIRST
  * weapon whose `computeIndirectFireContext` returns

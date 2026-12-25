@@ -76,10 +76,6 @@ import {
   withConstructionDiagnostics,
 } from './unitHandlerShared';
 
-// ============================================================================
-// Constants
-// ============================================================================
-
 /**
  * Motion type string to enum mapping
  */
@@ -100,9 +96,7 @@ const LOCATION_MAP: Readonly<Record<string, BattleArmorLocation>> = {
   turret: BattleArmorLocation.TURRET,
 };
 
-// ============================================================================
 // Battle Armor Unit Handler
-// ============================================================================
 
 /**
  * Handler for Battle Armor units

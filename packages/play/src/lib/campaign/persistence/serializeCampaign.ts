@@ -32,9 +32,7 @@ import {
   rehydrateMissionMap,
 } from './missionSerialization';
 
-// =============================================================================
 // Finances (nested Money + Date)
-// =============================================================================
 
 /**
  * Flatten `IFinances` into a JSON-safe shape — `Money` instances become
@@ -112,9 +110,7 @@ function deserializeFinances(finances: SerializedFinances): IFinances {
   };
 }
 
-// =============================================================================
 // Campaign body
-// =============================================================================
 
 /**
  * Serialize a live `ICampaign` into a JSON-safe `SerializedCampaignBody`:
@@ -172,9 +168,9 @@ export function serializeCampaign(campaign: ICampaign): SerializedCampaignBody {
     owedJourney: campaign.owedJourney,
     recentlyAppliedOutcomes: campaign.recentlyAppliedOutcomes,
     dailyBattleAudit,
-    // The loan ledger (CP2b — `add-campaign-command-ui`, design D4) is
-    // a campaign-extension field; every `ICampaignLoan` field is already
-    // a JSON-safe scalar so it serializes directly. Omitted when absent.
+    // The loan ledger is a campaign-extension field; every `ICampaignLoan`
+    // field is already a JSON-safe scalar so it serializes directly. Omitted
+    // when absent.
     loans: extended.loans,
     // Audit D-10 (W3.4): the replayability seed travels with the body.
     rngSeed: campaign.rngSeed,
@@ -267,7 +263,7 @@ export function deserializeCampaignBody(
       new Date(body.currentDate),
     ),
     dailyBattleAudit: body.dailyBattleAudit,
-    // Restore the loan ledger (design D4). Absent on pre-CP2b snapshots,
+    // Restore the loan ledger. Absent on pre-CP2b snapshots,
     // in which case the campaign simply carries no `loans` field.
     ...(body.loans !== undefined ? { loans: body.loans } : {}),
     // Audit D-10 (W3.4): restore the replayability seed. Absent on

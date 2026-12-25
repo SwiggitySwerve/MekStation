@@ -1,6 +1,6 @@
 /**
  * `POST /api/campaigns/:id/launch-authority` - may this launch proceed,
- * and with whose forces (umbrella task 10.3).
+ * and with whose forces.
  *
  * The browser cannot answer either question. It has no SQLite, so it
  * cannot read the branch store or the durable force claims, and it must

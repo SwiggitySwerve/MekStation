@@ -1,6 +1,5 @@
 /**
- * Campaign source-instance genesis (design-campaign-authority-and-sync
- * task 1.1, journal half; design D1/D2/D10).
+ * Campaign source-instance genesis.
  *
  * When journal authority is enabled, campaign creation appends one genesis
  * event — a `CampaignSnapshotPublished` of the created campaign's

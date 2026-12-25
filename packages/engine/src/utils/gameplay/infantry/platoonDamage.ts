@@ -118,6 +118,7 @@ export function platoonDamagePoints(input: IPlatoonDamageInput): number {
 const SHELTER: ReadonlySet<string> = new Set<string>([
   TerrainType.LightWoods,
   TerrainType.HeavyWoods,
+  TerrainType.Jungle,
   TerrainType.Rough,
   TerrainType.Rubble,
   TerrainType.Swamp,
@@ -127,7 +128,7 @@ const SHELTER: ReadonlySet<string> = new Set<string>([
 /**
  * Whether a platoon in this hex counts as in the open (ServerHelper.java:
  * 97-122). Urban guerrillas are also sheltered on pavement and road. MegaMek
- * also excepts jungle, fuel tank and fortified hexes and fully dug-in
+ * also excepts fuel tank and fortified hexes and fully dug-in
  * platoons, none of which a battle here can represent.
  */
 export function isPlatoonInOpen({
