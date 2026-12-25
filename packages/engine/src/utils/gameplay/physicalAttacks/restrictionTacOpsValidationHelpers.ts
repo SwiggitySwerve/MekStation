@@ -1,6 +1,5 @@
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 
-import { type BreakGrappleAttackInvalidReason } from './breakGrappleEligibility';
 import { type BrushOffAttackInvalidReason } from './brushOffEligibility';
 import { type GrappleAttackInvalidReason } from './grappleEligibility';
 import {
@@ -31,7 +30,12 @@ export function tripAttackEnabled(input: IPhysicalAttackInput): boolean {
 }
 
 /** TacOps jump-jet attack enabled via flag or optional-rule aliases. */
-export function jumpJetAttackEnabled(input: IPhysicalAttackInput): boolean {
+export function jumpJetAttackEnabled(
+  input: Pick<
+    IPhysicalAttackInput,
+    'optionalRules' | 'tacOpsJumpJetAttackEnabled'
+  >,
+): boolean {
   return (
     input.tacOpsJumpJetAttackEnabled === true ||
     optionalRuleEnabled(input.optionalRules, TACOPS_JUMP_JET_ATTACK_OPTIONS)
@@ -39,7 +43,9 @@ export function jumpJetAttackEnabled(input: IPhysicalAttackInput): boolean {
 }
 
 /** TacOps grappling enabled via flag or optional-rule aliases. */
-export function grapplingEnabled(input: IPhysicalAttackInput): boolean {
+export function grapplingEnabled(
+  input: Pick<IPhysicalAttackInput, 'optionalRules' | 'tacOpsGrapplingEnabled'>,
+): boolean {
   return (
     input.tacOpsGrapplingEnabled === true ||
     optionalRuleEnabled(input.optionalRules, TACOPS_GRAPPLING_OPTIONS)
@@ -152,11 +158,4 @@ export function mapGrappleInvalidReason(
     default:
       return reasonCode;
   }
-}
-
-/** Maps break-grapple eligibility reason codes (pass-through). */
-export function mapBreakGrappleInvalidReason(
-  reasonCode: BreakGrappleAttackInvalidReason | undefined,
-): PhysicalAttackInvalidReason | undefined {
-  return reasonCode;
 }
