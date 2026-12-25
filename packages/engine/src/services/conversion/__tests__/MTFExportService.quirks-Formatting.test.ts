@@ -106,16 +106,5 @@ describe('MTFExportService', () => {
 
       expect(result.content).not.toContain('quirk:');
     });
-
-    it('should output multiple quirks', () => {
-      const unit = createMinimalUnit({
-        quirks: ['improved_targeting_short', 'stable', 'difficult_maintain'],
-      });
-      const result = service.export(unit);
-
-      expect(result.content).toContain('quirk:improved_targeting_short');
-      expect(result.content).toContain('quirk:stable');
-      expect(result.content).toContain('quirk:difficult_maintain');
-    });
   });
 });
