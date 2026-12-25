@@ -19,6 +19,7 @@ import type {
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
 import { pilotHeldBySoloWorkspace } from '@/api-routes/legacySoloWorkspaceGuard';
+import { getSPADefinition } from '@/lib/spa';
 import { PilotStatus, PilotType } from '@/types/pilot';
 import { generateUUID } from '@/utils/uuid';
 
@@ -53,10 +54,13 @@ export function applyCampaignPilotRecords(
     UPDATE pilots SET xp = xp + ?, total_xp_earned = total_xp_earned + ?,
       updated_at = ? WHERE id = ?`);
 
-  // The table holds an ability once per pilot.
+  // The table holds an ability once per pilot. A pilot who has bought the
+  // opposite since keeps that one.
   const addAbility = db.prepare(`
     INSERT OR IGNORE INTO pilot_abilities (id, pilot_id, ability_id, acquired_date)
-    VALUES (?, ?, ?, ?)`);
+    SELECT @id, @pilotId, @ability, @now WHERE NOT EXISTS (
+      SELECT 1 FROM pilot_abilities
+       WHERE pilot_id = @pilotId AND ability_id = @opposite)`);
 
   db.transaction(() => {
     for (const { pilotId, earned, unspent, recruit, ...given } of pilots) {
@@ -79,7 +83,13 @@ export function applyCampaignPilotRecords(
       const { implants = [], veteranAbility } = given;
       for (const ability of [...implants, veteranAbility]) {
         if (!ability) continue;
-        addAbility.run(generateUUID(), pilotId, ability, now);
+        addAbility.run({
+          id: generateUUID(),
+          pilotId,
+          ability,
+          now,
+          opposite: getSPADefinition(ability)?.replaces ?? null,
+        });
         changed.add(pilotId);
       }
       const credited = readCredited.get(pilotId, campaignId) as

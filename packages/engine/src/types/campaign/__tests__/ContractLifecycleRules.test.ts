@@ -8,27 +8,49 @@ import {
   CURRENT_LIFECYCLE_RULES_WRITER,
   getContractLifecyclePolicy,
   hasContractLifecycleRule,
+  hasContractStarted,
 } from '../ContractLifecycleRules';
 
 describe('contract lifecycle version owner', () => {
   it('signs contracts under the staged rules and keeps them off legacy ones', () => {
-    expect(CURRENT_LIFECYCLE_RULES_WRITER).toBe(2);
-    expect(getContractLifecyclePolicy(2)).toEqual({
-      kind: 'staged',
-      version: 2,
-    });
-    for (const rule of Object.keys(
-      CONTRACT_LIFECYCLE_RULES,
-    ) as (keyof typeof CONTRACT_LIFECYCLE_RULES)[]) {
-      expect(CONTRACT_LIFECYCLE_RULES[rule].introducedIn).toBe(2);
-      for (const version of [undefined, 1, 3])
-        expect(
+    expect(CURRENT_LIFECYCLE_RULES_WRITER).toBe(3);
+    for (const version of [2, 3])
+      expect(getContractLifecyclePolicy(version)).toEqual({
+        kind: 'staged',
+        version,
+      });
+    // Appended to, never changed: a signed contract keeps what it was signed
+    // under.
+    const introduced = {
+      stagedCompletion: 2,
+      installments: 2,
+      monthlyMorale: 2,
+      startsOnArrival: 3,
+    };
+    expect(Object.keys(CONTRACT_LIFECYCLE_RULES)).toEqual(
+      Object.keys(introduced),
+    );
+    for (const [rule, since] of Object.entries(introduced) as [
+      keyof typeof CONTRACT_LIFECYCLE_RULES,
+      number,
+    ][])
+      for (const version of [undefined, 1, 2, 3, 4])
+        expect([
+          rule,
+          version,
           hasContractLifecycleRule({ lifecycleRulesVersion: version }, rule),
-        ).toBe(false);
-      expect(hasContractLifecycleRule({ lifecycleRulesVersion: 2 }, rule)).toBe(
-        true,
-      );
-    }
+        ]).toEqual([rule, version, version !== 4 && (version ?? 1) >= since]);
+  });
+
+  it('lets only a contract signed under the arrival rule wait for its start', () => {
+    const today = new Date('3025-03-10T00:00:00.000Z');
+    const starting = (lifecycleRulesVersion?: number, startDate?: string) =>
+      hasContractStarted({ lifecycleRulesVersion, startDate }, today);
+    expect(starting(3, '3025-03-11T00:00:00.000Z')).toBe(false);
+    expect(starting(3, '3025-03-10T00:00:00.000Z')).toBe(true);
+    expect(starting(3)).toBe(true);
+    for (const older of [undefined, 1, 2])
+      expect(starting(older, '3025-07-01T00:00:00.000Z')).toBe(true);
   });
 
   it('forbids numeric lifecycle cutoffs outside the owner', () => {

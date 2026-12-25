@@ -16,6 +16,7 @@ import { renderHook } from '@testing-library/react';
 import { useUnitCalculations } from '@/hooks/useUnitCalculations';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { CockpitType } from '@/types/construction/CockpitType';
+import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { EngineType } from '@/types/construction/EngineType';
 import { GyroType } from '@/types/construction/GyroType';
 import { HeatSinkType } from '@/types/construction/HeatSinkType';
@@ -183,6 +184,18 @@ describe('useUnitCalculations', () => {
       // 4 external Clan doubles = 8 slots
       expect(result.current.heatSinkSlots).toBe(8);
     });
+  });
+
+  it('counts a slot only for an arm actuator that is there', () => {
+    const slots = (hand: boolean, lowerArm: boolean) =>
+      renderHook(() =>
+        useUnitCalculations(50, {
+          ...createISComponentSelections(50),
+          armActuators: { [MechLocation.LEFT_ARM]: { hand, lowerArm } },
+        }),
+      ).result.current.totalSystemSlots;
+    expect(slots(true, true) - slots(false, true)).toBe(1);
+    expect(slots(true, true) - slots(false, false)).toBe(2);
   });
 
   // ===========================================================================

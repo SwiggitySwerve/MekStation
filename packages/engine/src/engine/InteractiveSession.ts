@@ -59,9 +59,10 @@ import {
   type MovementEnhancementActivationKind,
   type MovementStateOrder,
   type StandUpMode,
+  type IUnitOrderChoice,
   type UnitOrder,
 } from '@/types/gameplay/GameSessionInterfaces';
-import { flyStraightOn } from '@/utils/gameplay/aerospace/flightAction';
+import { weaponsAboard } from '@/utils/gameplay/aerospace/podWeapons';
 import { chooseArrivalHex } from '@/utils/gameplay/arrivalHex';
 import {
   dispatchVibroClawAttack,
@@ -117,7 +118,10 @@ import {
   getInteractiveSessionMovementCapability,
   getInteractiveSessionUnitWeapons,
 } from './InteractiveSession.accessors';
-import { applyInteractiveSessionFlight } from './InteractiveSession.actions.flight';
+import {
+  applyInteractiveSessionFlight,
+  lockMovementOrFlyOn,
+} from './InteractiveSession.actions.flight';
 import {
   activateInteractiveSessionMovementEnhancement,
   applyInteractiveSessionAttackCommand,
@@ -370,6 +374,8 @@ export class InteractiveSession
   }
 
   private createRuntimeContext(): IInteractiveSessionRuntimeContext {
+    const armedNow = () =>
+      weaponsAboard(this.weaponsByUnit, this.session.currentState.units);
     const adoptSession = (session: IGameSession): void => {
       const previousSession = this.session;
       this.session = this.localRandom
@@ -387,7 +393,10 @@ export class InteractiveSession
     };
     return {
       gameConfig: this.gameConfig,
-      weaponsByUnit: this.weaponsByUnit,
+      // An aircraft takes weapons aboard as it takes off.
+      get weaponsByUnit() {
+        return armedNow();
+      },
       movementByUnit: this.movementByUnit,
       gunneryByUnit: this.gunneryByUnit,
       pilotingByUnit: this.pilotingByUnit,
@@ -813,6 +822,7 @@ export class InteractiveSession
         unitId,
         orders,
         this.getGrid(),
+        this.d6Roller ?? (() => this.random.nextInt(6) + 1),
       ),
     );
     tryFinalizeAndPublishInteractiveSession(this.runtimeContext);
@@ -874,7 +884,7 @@ export class InteractiveSession
   giveUnitOrder = (
     unitId: string,
     order: UnitOrder | MovementStateOrder,
-    troopers?: number,
+    choice?: IUnitOrderChoice,
   ): void => {
     assertActiveUnit(this.session, unitId);
     this.assertActiveForAction();
@@ -891,7 +901,7 @@ export class InteractiveSession
           d6Roller: this.d6Roller ?? (() => this.random.nextInt(6) + 1),
           grid: this.grid,
         },
-        troopers,
+        choice,
       ),
     );
   };
@@ -1152,12 +1162,20 @@ export class InteractiveSession
 
   passActivation = (unitId: string): void => {
     this.assertActiveForAction();
-    const { phase } = this.session.currentState;
-    const flown =
-      phase === GamePhase.Movement
-        ? flyStraightOn(this.session, unitId, this.getGrid())
-        : this.session;
-    this.runtimeContext.setSession(passPhaseActivation(flown, unitId));
+    if (this.session.currentState.phase !== GamePhase.Movement) {
+      this.runtimeContext.setSession(passPhaseActivation(this.session, unitId));
+      return;
+    }
+    assertActiveUnit(this.session, unitId);
+    this.runtimeContext.setSession(
+      lockMovementOrFlyOn(
+        this.session,
+        unitId,
+        this.getGrid(),
+        this.d6Roller ?? (() => this.random.nextInt(6) + 1),
+      ),
+    );
+    tryFinalizeAndPublishInteractiveSession(this.runtimeContext);
   };
 
   /**

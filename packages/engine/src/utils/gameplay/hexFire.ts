@@ -155,6 +155,13 @@ function withFire(features: Features): Features {
   return [...features, { type: TerrainType.Fire, level: 1, justLit: true }];
 }
 
+/** An inferno bomb's fire (Terrains.java:104); an ordinary one is 1. */
+const INFERNO_BOMB_FIRE = 3;
+
+/** An inferno fire needs nothing to burn (FireProcessor.java:165-169). */
+const burnsWithoutFuel = (features: Features): boolean =>
+  features.some(({ type, level }) => type === TerrainType.Fire && level > 1);
+
 /** One hex rewritten from `features`, as the event that records it. */
 function change(
   hex: IHex,
@@ -260,6 +267,35 @@ export function lightHex<Log extends ICombatLog>(
   return tile && isIgnitable(features) && !isBurning(features)
     ? record(log, change(tile, withFire(features), 'fire', attackerId))
     : log;
+}
+
+/**
+ * The fire of an inferno bomb, on any ground and over a lesser fire
+ * (TWGameManager.java:25474-25500, :32434-32438).
+ */
+export function lightInfernoBomb<Log extends ICombatLog>(
+  log: Log,
+  hex: IHexCoordinate,
+  attackerId: string,
+  grid: IHexGrid | undefined,
+): Log {
+  const { optionalRules, environmentalConditions } = log.config;
+  const atmosphere = environmentalConditions?.atmosphere;
+  const tile = effectiveSessionGrid(log, grid)?.hexes.get(coordToKey(hex));
+  if (
+    !tile ||
+    !firesCanStart(optionalRules) ||
+    atmosphere === 'vacuum' ||
+    atmosphere === 'trace'
+  )
+    return log;
+  const features = terrainFeaturesFromString(tile.terrain);
+  if (burnsWithoutFuel(features)) return log;
+  const lit: Features = [
+    ...features.filter(({ type }) => type !== TerrainType.Fire),
+    { type: TerrainType.Fire, level: INFERNO_BOMB_FIRE, justLit: true },
+  ];
+  return record(log, change(tile, lit, 'fire', attackerId));
 }
 
 /**
@@ -601,7 +637,7 @@ export function endTurnFires<Log extends ICombatLog>(
     const left = burnsSinceEarlier(features) ? burnedDown(features) : features;
     board.set(
       hex,
-      isIgnitable(left)
+      isIgnitable(left) || burnsWithoutFuel(left)
         ? left
         : left.filter(({ type }) => type !== TerrainType.Fire),
     );

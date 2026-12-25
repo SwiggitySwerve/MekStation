@@ -6,6 +6,9 @@ import type {
   IUnitGameState,
 } from '@/types/gameplay';
 
+import { TerrainType } from '@/types/gameplay/TerrainTypes';
+
+import { hasQuadVeeWheels, rollsOnDrives } from '../movement/quadVee';
 import {
   terrainAt,
   terrainFeaturesFromTag,
@@ -42,7 +45,8 @@ export function takesGround(psr: IPendingPSR): boolean {
 
 /**
  * The ground's modifier for a unit that is on it (Entity.java:13623-13627).
- * A vehicle's driving rolls bring their own (`vehicleTerrainModifier`).
+ * A vehicle's driving rolls bring their own (`vehicleTerrainModifier`). A
+ * QuadVee on its wheels takes 1 for thin snow (QuadVee.java:500-505).
  */
 export function groundUnder(
   unit: IUnitGameState,
@@ -55,8 +59,14 @@ export function groundUnder(
     (unit.lamAirMekAltitude ?? 0) > 0
   )
     return 0;
-  return terrainPilotingModifier(
-    terrainFeaturesFromTag(terrainAt(ground.grid, ground.hex ?? unit.position)),
-    abilities,
+  const features = terrainFeaturesFromTag(
+    terrainAt(ground.grid, ground.hex ?? unit.position),
   );
+  const thinSnow =
+    rollsOnDrives(unit) &&
+    hasQuadVeeWheels(unit) &&
+    features.some(
+      ({ type, level }) => type === TerrainType.Snow && level === 1,
+    );
+  return terrainPilotingModifier(features, abilities) + (thinSnow ? 1 : 0);
 }

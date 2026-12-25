@@ -142,6 +142,9 @@ test('a joined branch also gets the tests that name no changed file', () => {
     'scripts/__tests__/callers.test.ts':
       'readdirSync(dir).filter((name) => /\\.(ts|tsx)$/.test(name));',
     'scripts/__tests__/data.test.ts': "readdirSync('public/data');",
+    'packages/play/src/readiness.ts': '',
+    'packages/server/src/deploy.ts': "import '@/readiness';",
+    'packages/server/src/__tests__/casualty.test.ts': "import '../deploy';",
     [`${engine}/rules/fall.ts`]: '',
     [`${engine}/engine/__tests__/fire.scenario.test.ts`]: '',
     [`${engine}/engine/__tests__/catalogArmor.test.ts`]: '',
@@ -173,6 +176,11 @@ test('a joined branch also gets the tests that name no changed file', () => {
     ['links.test.tsx', 'reaches sections.tsx through battle.tsx'],
     readsSource,
   ]);
+  // From one package into the next.
+  assert.deepEqual(choose('packages/play/src/readiness.ts', true), [
+    ['casualty.test.ts', 'reaches readiness.ts through deploy.ts'],
+    readsSource,
+  ]);
   const named = ['ruleTypes.test.ts', 'named after ruleTypes.ts'];
   assert.deepEqual(choose(`${engine}/rules/fall.ts`, false), [named]);
   assert.deepEqual(choose(`${engine}/rules/fall.ts`, true), [
@@ -185,4 +193,34 @@ test('a joined branch also gets the tests that name no changed file', () => {
     ['catalogArmor.test.ts', 'an engine scenario'],
   ]);
   assert.deepEqual(choose('README.md', true), []);
+});
+
+test('a file split into parts is one step for a joined branch', () => {
+  const sources = {
+    'src/token/Token.marks.tsx': '',
+    'src/token/Token.tsx': "import './Token.marks';",
+    'src/map/Map.layers.tsx': "import '../token/Token';",
+    'src/map/Map.tsx': "import './Map.layers';",
+    'src/map/__tests__/Map.opening.test.tsx': "import '../Map';",
+    'src/map/Mapper.tsx': "import './Map.layers';",
+    'src/map/__tests__/Mapper.test.tsx': "import '../Mapper';",
+    'src/page/Page.tsx': "import '../map/Map';",
+    'src/page/__tests__/Page.test.tsx': "import '../Page';",
+  };
+  const { chosen } = chooseTests(
+    ['src/token/Token.marks.tsx'],
+    Object.keys(sources),
+    (name) => sources[name],
+    true,
+  );
+  // Not the page or the mapper: they are one step further.
+  assert.deepEqual(
+    [...chosen],
+    [
+      [
+        'src/map/__tests__/Map.opening.test.tsx',
+        'reaches Token.marks.tsx through Map.tsx',
+      ],
+    ],
+  );
 });

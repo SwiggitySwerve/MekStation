@@ -238,4 +238,46 @@ describe('a campaign save that is being packed', () => {
       saveState: 'saved',
     });
   });
+
+  describe('without a whole answer the server may have stored it', () => {
+    const answers = {
+      lost: async () => Promise.reject(new TypeError('Failed to fetch')),
+      cut: async () =>
+        ({
+          ok: true,
+          status: 200,
+          json: async (): Promise<unknown> =>
+            Promise.reject(new TypeError('network error')),
+        }) as Response,
+      // An older server cannot unpack a save, and has stored nothing.
+      'too old': async () =>
+        ({ ok: false, status: 400, json: async () => null }) as Response,
+    };
+    const unanswered = { status: 'error', temporary: 'unanswered' };
+
+    it.each([
+      ['packed', ['lost'], unanswered],
+      ['packed', ['cut'], unanswered],
+      ['page-close', ['lost'], unanswered],
+      ['page-close', ['cut'], unanswered],
+      ['packed', ['too old', 'lost'], unanswered],
+      ['packed', ['too old', 'cut'], unanswered],
+      ['packed', ['too old'], { status: 'saved' }],
+    ] as const)('%s save, answers %j', async (form, given, expected) => {
+      const fetchMock = jest.mocked(globalThis.fetch);
+      for (const answer of given)
+        fetchMock.mockImplementationOnce(answers[answer]);
+      edit('saved');
+      const saving = persistence().saveCampaign();
+      await settle();
+      if (form === 'packed') finishPacking[0]!();
+      else window.dispatchEvent(new Event('pagehide'));
+
+      expect(await saving).toMatchObject(expected);
+      expect(fetchMock.mock.calls[0]?.[1]?.keepalive ?? false).toBe(
+        form === 'page-close',
+      );
+      expect(persistence().dirty).toBe(expected.status === 'error');
+    });
+  });
 });

@@ -31,13 +31,20 @@ import {
   RepairPreviewPanel,
   SalvagePanel,
 } from '@/components/gameplay/post-battle';
+import { useReviewedCrews } from '@/components/gameplay/post-battle/useReviewedCrews';
 import { Button, buttonClasses } from '@/components/ui/Button';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { Notice } from '@/components/ui/Notice';
 import { PageError } from '@/components/ui/PageLayout';
+import { destroyedAllies } from '@/lib/campaign/contracts/contractBattles';
+import {
+  reviewedUnitNames,
+  type IReviewedCrew,
+} from '@/lib/campaign/processors/crewResults';
 import { writesPilotVault } from '@/lib/campaign/processors/pilotVaultReadiness';
 import { previewBattleSettlement } from '@/lib/campaign/processors/previewBattleSettlement';
 import { withDriversRolled } from '@/lib/campaign/processors/vehicleCrewFate';
+import { salvageReport } from '@/lib/campaign/salvage/storedSalvage';
 import { loadWreckDesigns } from '@/lib/campaign/salvage/wreckDesigns';
 import { isOutcomeApplied } from '@/stores/campaign/campaignBattleOutcomeState';
 import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
@@ -50,6 +57,8 @@ import {
 } from '@/stores/campaign/reviewedOutcome';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
+import { hasContractLifecycleRule } from '@/types/campaign/ContractLifecycleRules';
+import { type IMission, isContract } from '@/types/campaign/Mission';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
 // =============================================================================
@@ -68,10 +77,15 @@ export interface PostBattleReviewScreenProps {
   /** Resolved contract metadata for the contract panel. */
   readonly contractName?: string | null;
   readonly contractStatus?: MissionStatus | null;
+  readonly alliesLost?: readonly string[];
+  /** The roster's unit names, keyed by unit id. */
+  readonly unitNames?: Readonly<Record<string, string>>;
   /** Pilot name lookup keyed by unit id. */
   readonly pilotNames?: Readonly<Record<string, string>>;
   /** Career kills before this battle, keyed by unit id. */
   readonly careerKills?: Readonly<Record<string, number>>;
+  /** The crews of several people, keyed by unit id. */
+  readonly crews?: Readonly<Record<string, IReviewedCrew>>;
   /** Side this UI player controls. Defaults to Player. */
   readonly playerSide?: GameSide;
   /** The campaign's options, which the XP preview reads. */
@@ -106,8 +120,11 @@ export function PostBattleReviewScreen({
   previewNote = null,
   contractName = null,
   contractStatus = null,
+  alliesLost,
+  unitNames,
   pilotNames = {},
   careerKills,
+  crews,
   playerSide = GameSide.Player,
   campaignOptions,
   onApply,
@@ -140,12 +157,18 @@ export function PostBattleReviewScreen({
         )}
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <CasualtyPanel outcome={outcome} playerSide={playerSide} />
+          <CasualtyPanel
+            outcome={outcome}
+            playerSide={playerSide}
+            unitNames={unitNames}
+            pilotNames={pilotNames}
+          />
           <PilotXpPanel
             outcome={outcome}
             playerSide={playerSide}
             pilotNames={pilotNames}
             careerKills={careerKills}
+            crews={crews}
             options={campaignOptions}
           />
           <SalvagePanel report={salvageReport} />
@@ -153,6 +176,7 @@ export function PostBattleReviewScreen({
             outcome={outcome}
             contractStatus={contractStatus}
             contractName={contractName}
+            alliesLost={alliesLost}
           />
           <div className="lg:col-span-2">
             <RepairPreviewPanel tickets={repairTickets} />
@@ -227,6 +251,25 @@ function rosterPilotNames(outcome: ICombatOutcome): Record<string, string> {
   return names;
 }
 
+/** The employer's units the battle cost a contract that keeps a score. */
+function alliesLostBy(
+  outcome: ICombatOutcome,
+  mission: IMission | undefined,
+): readonly string[] {
+  const scored =
+    mission &&
+    isContract(mission) &&
+    hasContractLifecycleRule(mission, 'stagedCompletion');
+  if (!scored) return [];
+  const { units } = outcome.report;
+  return destroyedAllies(outcome).map(
+    ({ unitId, unitRef }) =>
+      units.find((unit) => unit.unitId === unitId)?.designation ??
+      unitRef ??
+      unitId,
+  );
+}
+
 /** Each unit's pilot's kills before this battle, which counts once applied. */
 function rosterCareerKills(
   outcome: ICombatOutcome,
@@ -268,6 +311,8 @@ export default function PostBattleReviewPage(): React.ReactElement {
     if (!isClient && !asked) return null;
     return findOutcome(store, matchId);
   }, [isClient, store, matchId, asked]);
+
+  const crews = useReviewedCrews(outcome);
 
   const missing = isClient && matchId !== '' && !outcome;
   useEffect(() => {
@@ -401,7 +446,7 @@ export default function PostBattleReviewPage(): React.ReactElement {
   // What the campaign has recorded for this battle wins; until it has any, the
   // day's own steps are previewed on the campaign as it is.
   const campaign = store.getState().campaign;
-  const recordedReport = campaign?.salvageReports?.[outcome.matchId];
+  const recordedReport = campaign && salvageReport(campaign, outcome.matchId);
   const recordedTickets =
     campaign?.repairQueue?.filter(
       (ticket) => ticket.matchId === outcome.matchId,
@@ -449,8 +494,22 @@ export default function PostBattleReviewPage(): React.ReactElement {
             ? campaign?.missions.get(outcome.contractId ?? '')?.status
             : preview?.contractStatus
         }
+        alliesLost={alliesLostBy(
+          outcome,
+          campaign?.missions.get(outcome.contractId ?? ''),
+        )}
+        unitNames={
+          campaign
+            ? reviewedUnitNames(
+                campaign,
+                outcome,
+                useCampaignRosterStore.getState().units,
+              )
+            : undefined
+        }
         pilotNames={rosterPilotNames(outcome)}
         careerKills={rosterCareerKills(outcome, outcomeApplied)}
+        crews={crews}
         campaignOptions={campaign?.options}
         onApply={handleApply}
         isApplying={isApplying}

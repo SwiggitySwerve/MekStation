@@ -213,6 +213,7 @@ function evaluateShot(
       abilities: ctx.attacker.abilities ?? base?.abilities,
     },
     { ...target, position: ctx.target.position, facing: ctx.target.facing },
+    weapon?.name,
   );
   if (flight) modifiers.push(flight);
   if (weapon) {

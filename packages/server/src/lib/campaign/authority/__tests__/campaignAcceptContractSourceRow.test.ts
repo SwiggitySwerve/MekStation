@@ -34,6 +34,8 @@ import type {
 import type { IContract, IMission } from '@/types/campaign/Mission';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
+import { signedContract } from '@/lib/campaign/contracts/contractArrival';
+import { deserializeCampaignBody } from '@/lib/campaign/persistence/serializeCampaign';
 import { replayCampaignEvents } from '@/lib/campaign/sync/applyCampaignEvent';
 import { readCampaignJournalEvents } from '@/lib/campaign/sync/campaignJournalReads';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
@@ -43,6 +45,7 @@ import {
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
+import { LIFECYCLE_RULES_READER_MAX } from '@/types/campaign/ContractLifecycleRules';
 import { AtBContractType } from '@/types/campaign/contracts/contractTypes';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { Money } from '@/types/campaign/Money';
@@ -170,7 +173,9 @@ describe('accepted contract materializes into the source record', () => {
         name: 'Grey Death Legion',
         factionId: 'mercenary',
         currentDate: '3025-01-03',
-        finances: { balance: 1_000_000 },
+        finances: { balance: 1_000_000, transactions: [] },
+        options: {},
+        currentSystemId: 'galatea',
         ...body,
       },
       savedAt: NOW,
@@ -255,7 +260,7 @@ describe('accepted contract materializes into the source record', () => {
           ...JSON.parse(JSON.stringify(stored)),
           status: 'Active',
           // It runs to its end date and pays monthly.
-          lifecycleRulesVersion: 2,
+          lifecycleRulesVersion: 3,
           lifecycle: {
             termDays: 90,
             results: [],
@@ -297,6 +302,33 @@ describe('accepted contract materializes into the source record', () => {
     expect(
       bodyOf(cold).contractMarket?.offers.map((one) => one.id),
     ).toStrictEqual([remaining.id]);
+  });
+
+  it('(a3) starts the contract on the day the company can be there, as the browser does', async () => {
+    const stored = {
+      ...offer(STORED_ID),
+      startDate: NOW,
+      endDate: '3025-04-03T00:00:00.000Z',
+    };
+    seedSourceRecord({
+      missions: [],
+      currentSystemId: 'terra',
+      contractMarket: { offers: [stored], declinedOfferIds: [] },
+    });
+    const seeded = JSON.parse(readRow(getSQLiteService().getDatabase()).payload)
+      .body as SerializedCampaign['body'];
+
+    const result = await run(acceptContract(STORED_ID), 'cmd-accept');
+    expect(result.kind).toBe('committed');
+
+    const [, signed] = bodyOf(readRow(getSQLiteService().getDatabase()))
+      .missions![0];
+    const { startDate, endDate } = signedContract(
+      deserializeCampaignBody(seeded),
+      stored,
+    );
+    expect(startDate! > NOW).toBe(true);
+    expect(signed).toMatchObject({ startDate, endDate });
   });
 
   it.each([
@@ -509,7 +541,7 @@ describe('accepted contract materializes into the source record', () => {
         offers: [
           {
             ...offer(STORED_ID),
-            lifecycleRulesVersion: 3,
+            lifecycleRulesVersion: LIFECYCLE_RULES_READER_MAX + 1,
             lifecycle: {
               termDays: 90,
               results: [],

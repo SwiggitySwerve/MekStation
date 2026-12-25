@@ -12,7 +12,10 @@ import type { IFinances } from '@/types/campaign/IFinances';
 import type { Transaction } from '@/types/campaign/Transaction';
 
 import { getMissionsByStatus } from '@/types/campaign/Campaign';
-import { isContractInert } from '@/types/campaign/ContractLifecycleRules';
+import {
+  hasContractStarted,
+  isContractInert,
+} from '@/types/campaign/ContractLifecycleRules';
 import { AtBContractType } from '@/types/campaign/contracts/contractTypes';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { isContract } from '@/types/campaign/Mission';
@@ -69,7 +72,9 @@ export function maintenanceToday(
     .filter(isContract)
     .filter(
       (one) =>
-        !isContractInert(one) && (!one.endDate || new Date(one.endDate) > date),
+        !isContractInert(one) &&
+        hasContractStarted(one, date) &&
+        (!one.endDate || new Date(one.endDate) > date),
     );
   const combat = contracts.some(
     ({ atbContractType: type }) =>

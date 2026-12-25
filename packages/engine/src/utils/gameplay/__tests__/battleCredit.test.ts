@@ -147,6 +147,24 @@ describe('who gets the kill', () => {
     ).toBe('a');
   });
 
+  it('the same shooter when the pilot ejects as the ammunition goes up', () => {
+    expect(
+      killer(
+        battle(
+          shot('a'),
+          damage(9),
+          on(GameEventType.CriticalHitResolved, { destroyed: true }),
+          on(GameEventType.AmmoExplosion),
+          on(GameEventType.PilotHit, { source: 'ammo_explosion' }),
+          on(GameEventType.UnitEjected, { reason: 'automatic' }),
+          on(GameEventType.PilotHit, { source: 'ejection' }),
+          damage(40),
+          destroyed('ammo_explosion'),
+        ),
+      ),
+    ).toBe('a');
+  });
+
   it('the kicker, not whoever shot earlier', () => {
     expect(
       killer(

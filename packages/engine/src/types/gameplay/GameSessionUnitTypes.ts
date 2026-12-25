@@ -180,6 +180,11 @@ export interface IGameUnit {
    */
   readonly arrivesOnTurn?: number;
   /**
+   * Set for a unit that fights on a player's side but is the computer's to
+   * play. Recorded openings only. Owner: `utils/gameplay/computerPlayed.ts`.
+   */
+  readonly playedBy?: 'computer';
+  /**
    * Where this unit starts when its usual start hex is impossible for it; absent
    * when it is not, and in every battle recorded before this. Recorded openings
    * only. Owner: `utils/gameplay/startHexes.ts`.
@@ -191,6 +196,11 @@ export interface IGameUnit {
   readonly id: string;
   /** Unit name */
   readonly name: string;
+  /**
+   * The design alone, where `name` also tells the pilot. Set for display only
+   * and never recorded. Owner: `components/gameplay/unitDesignNames.ts`.
+   */
+  readonly designName?: string;
   /** Which side this unit belongs to */
   readonly side: GameSide;
   /** Unit reference (ID from unit database) */
@@ -563,6 +573,8 @@ export interface IGameUnit {
     readonly spheroid?: true;
     /** Bombs it can be loaded with; absent for none. */
     readonly bombCapacity?: number;
+    /** Bombs its bomb bay holds; absent without the quirk for it. */
+    readonly bayCapacity?: number;
   };
   readonly infantryInit?: import('@/types/unit/PersonnelInterfaces').IInfantry;
   /**

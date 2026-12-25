@@ -3,6 +3,7 @@ import type { IGameSession, IGameUnit } from '@/types/gameplay';
 import { GamePhase } from '@/types/gameplay';
 import { itemAt } from '@/utils/indexed';
 
+import { spheroidGunBlockedReason } from './aerospace/spheroidGuns';
 import { amsAsWeaponBlockedReason } from './amsEligibility';
 import { artilleryAsGunBlockedReason } from './artillery/artilleryWeapons';
 import {
@@ -112,6 +113,7 @@ function getAttackParticipants(
   if (!targetUnit) throw new Error(`Target unit ${targetId} not found`);
   const invalid = evaluateAttackDeclaration({
     session,
+    volleyTargetIds: context.volleyTargetIds,
     attackerId,
     targetId,
     weaponIds,
@@ -151,7 +153,9 @@ function getAttackParticipants(
         amsReason,
         weapon.weaponId,
       );
-    const prone = volleyFireBlockedReason(attackerUnit, weapon, proneFire);
+    const prone =
+      volleyFireBlockedReason(attackerUnit, weapon, proneFire) ??
+      spheroidGunBlockedReason(attackerUnit, targetUnit, weapon);
     if (prone)
       return appendAttackInvalid(
         session,
@@ -198,6 +202,7 @@ export const declareAttack: DeclareAttack = (...args) => {
     selectedAMSWeaponMounts,
     attackerRoster,
     grid,
+    volleyTargetIds,
   ] = args;
   let context: IDeclareAttackContext = {
     grid,
@@ -215,6 +220,7 @@ export const declareAttack: DeclareAttack = (...args) => {
     selectedAMSWeaponIds,
     selectedAMSWeaponMounts,
     attackerRoster,
+    volleyTargetIds,
   };
 
   assertWeaponAttackPhase(session);

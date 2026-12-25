@@ -56,7 +56,7 @@ export function refitTarget(
   return (
     (technician ? technicianTarget(technician) : WORKSHOP_SKILL) +
     difficulty +
-    repairSite(campaign).modifier +
+    repairSite(campaign, unitId).modifier +
     quirk +
     eraCheckModifier(campaign, campaign.currentDate)
   );

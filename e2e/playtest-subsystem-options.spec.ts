@@ -40,7 +40,10 @@ for (const [screen, viewport] of [
       test.slow();
       await page.setViewportSize(viewport);
       const id = await seedSavedCampaign(page, 'Options');
-      await page.getByRole('group', { name: 'Command' }).click();
+      // A phone folds all pages into one button and shows both groups open.
+      if (screen === 'phone')
+        await page.getByRole('button', { name: /^Section: Dashboard/ }).click();
+      else await page.getByRole('group', { name: 'Command' }).click();
       await page.getByRole('link', { name: 'Options', exact: true }).click();
       await expect(page).toHaveURL(new RegExp(`/${id}/options$`));
 

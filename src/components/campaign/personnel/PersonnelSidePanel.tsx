@@ -5,7 +5,7 @@
  * Surfaces four tabs:
  *   - Progression — wraps the existing PilotProgressionPanel
  *   - Abilities   — wraps the existing PilotAbilitiesPanel, then ImplantShop;
- *                   DoctorAbilities for a doctor without a pilot record
+ *                   DoctorAbilities for everyone who treats patients
  *   - Assignment  — CrewAssignmentPanel, over this campaign's roster
  *   - Service     — ServicePanel: rank, time in rank and shares
  *
@@ -24,14 +24,17 @@ import { PilotAbilitiesPanel } from '@/components/pilots/PilotAbilitiesPanel';
 import { PilotProgressionPanel } from '@/components/pilots/PilotProgressionPanel';
 import { Button, TabPanel, Tabs } from '@/components/ui';
 import { isFullTimeDoctor } from '@/lib/campaign/medical/doctorAbilities';
-import { supportSkillText } from '@/lib/campaign/personnel/supportSkills';
+import {
+  isDoctor,
+  supportSkillText,
+} from '@/lib/campaign/personnel/supportSkills';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { usePilotById } from '@/stores/usePilotStore';
 
+import { CommandSkills } from './CommandSkills';
 import { CrewAssignmentPanel } from './CrewAssignmentPanel';
 import { DoctorAbilities } from './DoctorAbilities';
 import { ImplantShop } from './ImplantShop';
-import { LeadershipSkill } from './LeadershipSkill';
 import { ServicePanel } from './ServicePanel';
 
 // =============================================================================
@@ -105,7 +108,7 @@ export function PersonnelSidePanel({
       <>
         <PilotProgressionPanel pilot={pilot} campaignTerms={campaignTerms} />
         <div className="mt-4">
-          <LeadershipSkill pilotId={pilotId} />
+          <CommandSkills pilotId={pilotId} />
         </div>
       </>
     );
@@ -113,16 +116,21 @@ export function PersonnelSidePanel({
 
   const renderAbilities = (): React.ReactElement => {
     if (readOnlyReason) return renderReadOnly();
+    const doctor = entry && isDoctor(entry) && (
+      <DoctorAbilities key={pilotId} pilotId={pilotId} />
+    );
     if (!pilot)
-      return entry && isFullTimeDoctor(entry) ? (
-        <DoctorAbilities pilotId={pilotId} />
-      ) : (
-        noRecord
+      return (
+        <>
+          {!(entry && isFullTimeDoctor(entry)) && noRecord}
+          {doctor}
+        </>
       );
     return (
       <>
         <PilotAbilitiesPanel pilot={pilot} isCreationFlow={false} />
         <ImplantShop pilotId={pilotId} />
+        {doctor}
       </>
     );
   };
