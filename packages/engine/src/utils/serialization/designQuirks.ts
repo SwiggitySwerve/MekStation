@@ -54,7 +54,8 @@ function resolveQuirkWeaponId(name: string): string | undefined {
 
 /**
  * Whether `name`, as a unit file spells a weapon, is this mount. The name owns
- * its side, independent of any unit or mount mode. MegaMek also requires a weapon or club (Entity.java:17284-17287); the
+ * its side, independent of any unit or mount mode. MegaMek also requires a
+ * weapon or club (Entity.java:17284-17287); the
  * catalog's categories cannot express that, so only ammunition is excluded.
  */
 function isWeapon(name: string, mount: INamedMount): boolean {
