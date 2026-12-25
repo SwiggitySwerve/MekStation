@@ -3,6 +3,7 @@ import { getFrontCombatLocation, type CombatLocation } from '@/types/gameplay';
 import type { ArmorTypeByLocation } from '../damage/specialArmor';
 import type { StructureTypeByLocation } from '../damage/structureTypes';
 
+import { isAblationArmor } from '../damage/specialArmor';
 import { getCriticalRollQuirkModifier } from '../quirkModifiers/defensiveQuirks';
 
 /** What a critical roll reads off the unit it strikes. */
@@ -27,9 +28,9 @@ export function criticalRollModifier(
   target: ICriticalRollTarget,
   location: string,
 ): number {
-  const type = target.armorTypeByLocation?.[location] ?? '';
   const ablates =
-    (target.armor[location] ?? 0) > 0 && /^anti[^a-z]?penetrative/i.test(type);
+    (target.armor[location] ?? 0) > 0 &&
+    isAblationArmor(target.armorTypeByLocation?.[location]);
   const structureLocation = getFrontCombatLocation(location as CombatLocation);
   return (
     getCriticalRollQuirkModifier(target.unitQuirks) +
