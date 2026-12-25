@@ -14,21 +14,16 @@ import { representedUnitMoveRefusal } from '@/utils/gameplay/unitImmobility';
 
 import {
   hasPendingAltitudeControlMovementCost,
-  pendingAltitudeControlMovementCost,
   type IPendingAltitudeControlMovementCost,
 } from './altitudeControlAccounting';
 import {
   hasPendingConversionMovementCost,
-  pendingConversionMovementCost,
   type IPendingConversionMovementCost,
 } from './conversionAccounting';
 import { movementDeclarationLockInvalidState } from './declarationEligibility';
 import { resolveMovementCapabilityWithUnitLegProfile } from './lateralShift';
-import {
-  cutShortMoveLabel,
-  mpSpentBeforeFall,
-  movingOnRefusal,
-} from './movingOnAfterFall';
+import { movementReserve } from './movementReserve';
+import { cutShortMoveLabel, movingOnRefusal } from './movingOnAfterFall';
 import { resolveStandingPostureAccounting } from './standaloneStandUp';
 import { isStuckMovementBlocked } from './stuckState';
 import { getEnvironmentalMaxMP } from './validation';
@@ -129,13 +124,8 @@ export function buildCommittedMovementContext(input: {
       standUpMode,
       hasJustStood: input.hasJustStood,
     });
-  const pendingConversion = pendingConversionMovementCost(input.unit);
-  const pendingAltitudeControl = pendingAltitudeControlMovementCost(input.unit);
-  const reservedCost =
-    standingCost +
-    pendingConversion.mpCost +
-    pendingAltitudeControl.mpCost +
-    mpSpentBeforeFall(input.unit);
+  const { pendingConversion, pendingAltitudeControl, reservedCost } =
+    movementReserve(input.unit, standingCost);
 
   return {
     movementCapability,

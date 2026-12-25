@@ -1689,6 +1689,7 @@
   "packages/engine/src/utils/gameplay/__tests__/specialArmorDamage.test.ts",
   "packages/engine/src/utils/gameplay/__tests__/specialWeaponMechanics.test.ts",
   "packages/engine/src/utils/gameplay/__tests__/stackedHexes.test.ts",
+  "packages/engine/src/utils/gameplay/__tests__/startHexes.test.ts",
   "packages/engine/src/utils/gameplay/__tests__/stealthArmor.test.ts",
   "packages/engine/src/utils/gameplay/__tests__/streakMiss.test.ts",
   "packages/engine/src/utils/gameplay/__tests__/tacticalMapProjection.test.ts",
