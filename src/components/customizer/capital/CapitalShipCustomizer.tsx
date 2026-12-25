@@ -34,6 +34,7 @@ import { PaperSize } from '@/types/printing';
 
 import { CustomizerLoadingSkeleton } from '../CustomizerLoadingSkeleton';
 import { CustomizerCatalogBoundary } from '../shared/CustomizerCatalogBoundary';
+import { tabInFamily } from '../shared/tabInFamily';
 import { CapitalPreviewTab } from './CapitalPreviewTab';
 import { useCapitalShipView } from './useCapitalShipView';
 
@@ -340,12 +341,17 @@ function CapitalStatusBar({
   );
 }
 
-function CapitalShipCustomizer(): React.ReactElement {
+function CapitalShipCustomizer({
+  activeTab: unit,
+  activeTabId,
+  onTabChange,
+}: CustomizerShellProps): React.ReactElement {
   const view = useContext(CapitalShipViewContext);
   const { tabBarProps, activeTab, TabComponent } = useCustomizerTabShell({
     specs: CAPITAL_SHIP_TABS,
     state: {},
-    initialTab: 'overview',
+    initialTab: tabInFamily(CAPITAL_SHIP_TABS, unit.unitType, activeTabId),
+    onTabChange,
   });
   return (
     <div
@@ -365,9 +371,10 @@ function CapitalShipCustomizer(): React.ReactElement {
 }
 
 /** Descriptor shell: shows the frozen view of this tab; creates no store. */
-export function CapitalShipShell({
-  activeTab,
-}: CustomizerShellProps): React.ReactElement {
+export function CapitalShipShell(
+  props: CustomizerShellProps,
+): React.ReactElement {
+  const { activeTab } = props;
   const view = useCapitalShipView(activeTab);
   if (view === undefined) {
     return (
@@ -383,7 +390,7 @@ export function CapitalShipShell({
     <ErrorBoundary key={activeTab.id} componentName="CapitalShipViewer">
       <CapitalShipViewContext.Provider value={view}>
         <CustomizerCatalogBoundary>
-          <CapitalShipCustomizer />
+          <CapitalShipCustomizer {...props} />
         </CustomizerCatalogBoundary>
       </CapitalShipViewContext.Provider>
     </ErrorBoundary>

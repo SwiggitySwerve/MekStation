@@ -101,6 +101,26 @@ function mount(tab: TabInfo) {
   );
 }
 
+it('opens the tab the address names and follows it', async () => {
+  const tab = await openCapital('crucible-station');
+  const router = (activeTabId: 'overview' | 'structure' | 'preview') => (
+    <UnitTypeRouter
+      activeTab={tab}
+      activeTabId={activeTabId}
+      onTabChange={onTabChange}
+    />
+  );
+  const onTabChange = jest.fn();
+  const { rerender } = render(router('structure'));
+  const isOpen = (name: string) =>
+    screen.getByRole('tab', { name }).getAttribute('aria-selected');
+  expect(isOpen('Structure')).toBe('true');
+  rerender(router('overview'));
+  expect(isOpen('Overview')).toBe('true');
+  await userEvent.click(screen.getByRole('tab', { name: 'Structure' }));
+  expect(onTabChange).toHaveBeenCalledWith('structure');
+});
+
 /** The value cell of the definition row with this exact label. */
 function row(label: string): string | null {
   const term = screen

@@ -62,6 +62,10 @@ export function hydrateOrCreateBattleArmor(
   return battleArmorRegistry.hydrateOrCreate(battleArmorId, fallbackOptions);
 }
 
+export function unregisterBattleArmorStore(battleArmorId: string): boolean {
+  return battleArmorRegistry.unregister(battleArmorId);
+}
+
 export function clearAllBattleArmorStores(clearStorage = false): void {
   battleArmorRegistry.clearAll(clearStorage);
 }

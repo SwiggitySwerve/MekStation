@@ -3,6 +3,7 @@ import { join } from 'node:path';
 
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
+import { resolveEquipmentBV } from '@/utils/construction/equipmentBVResolver';
 
 import { UnitLoaderService } from '../unitLoader';
 
@@ -55,4 +56,25 @@ it.each([
   );
   expect(launchers.every((item) => item.slots?.length === slots)).toBe(true);
   expect(getEquipmentLookupService().getById(id)?.introductionYear).toBe(2095);
+});
+
+// PrototypeRL10/15/20.java:55-57,67: each spelling of a prototype launcher is
+// the prototype, not the later production rack, for the item and for its BV.
+it.each([
+  ['10', 'clrocketlauncher10prototype-registry', 15],
+  ['15', 'clrocketlauncher15prototype-registry', 18],
+  ['20', 'rocketlauncher20prototype-registry', 19],
+])('finds the prototype rocket launcher %s by every name', (size, id, bv) => {
+  for (const name of [
+    `Prototype Rocket Launcher ${size}`,
+    `prototype-rocket-launcher-${size}`,
+    `rocket-launcher-${size}-pp`,
+    `CLRocketLauncher${size}Prototype`,
+  ]) {
+    expect([name, getEquipmentRegistry().lookup(name).equipment?.id]).toEqual([
+      name,
+      id,
+    ]);
+    expect([name, resolveEquipmentBV(name).battleValue]).toEqual([name, bv]);
+  }
 });
