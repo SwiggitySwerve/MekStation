@@ -20,8 +20,8 @@ export const MAP_SHEET = 17;
 export const DIRECT_FIRE_MODIFIER = 4;
 
 /**
- * Why the weapon cannot fire directly over this distance. A piece needs no
- * sight of the hex; a cannon is an ordinary gun until its shell lands.
+ * Why the weapon cannot fire at a hex over this distance. A piece needs no
+ * sight of it; a cannon needs its own or, with `hasSight` too, a friend's.
  */
 export function directFireBlockedReason(
   { kind }: Pick<IArtilleryWeapon, 'kind'>,

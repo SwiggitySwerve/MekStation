@@ -102,7 +102,7 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
     session.units,
   );
   const context = { ...maps, side, getSession: () => session, grid, botPlayer };
-  const gunnery = maps.gunneryByUnit.get(unitId);
+  const gunnery = unit.gunnery ?? maps.gunneryByUnit.get(unitId);
   if (gunnery === undefined) throw new Error('Missing campaign pilot');
   // A crippled unit is told to withdraw first; its turn goes on after that.
   const [order] = withRetreats(session, botPlayer, [unitId]).events.slice(

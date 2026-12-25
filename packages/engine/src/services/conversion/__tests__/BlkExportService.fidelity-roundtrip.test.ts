@@ -608,7 +608,8 @@ describe('BLK export fidelity — Infantry & ProtoMech', () => {
     const reopened = parseBlkOrThrow(blk);
     expect(reopened.motionType).toBe('Jump');
     expect(reopened.rawTags['specialization']).toBe('512');
-    expect(reopened.rawTags['antimek']).toBe('4');
+    expect(reopened.rawTags['antimek']).toBeUndefined();
+    expect(blk).toMatch(/<Troopers Equipment>[^<]*AntiMekGear/);
 
     const mass = computeInfantrySourceConstruction(reopened);
     expect(mass.available).toBe(true);

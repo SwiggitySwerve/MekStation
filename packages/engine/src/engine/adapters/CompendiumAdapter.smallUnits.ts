@@ -7,6 +7,7 @@ import { z } from 'zod';
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { IWeapon } from '@/simulation/ai/types';
 import type { IAmmoSlotState, IGameUnit } from '@/types/gameplay';
+import type { AirTaint } from '@/types/gameplay/EnvironmentalConditions';
 import type { ISmallUnitWeaponFacts } from '@/types/gameplay/SmallUnitWeaponTypes';
 import type { IInfantry } from '@/types/unit/PersonnelInterfaces';
 
@@ -29,7 +30,10 @@ import { parseInfantryMount } from '@/utils/construction/infantry/infantryMounts
 import { findInfantryWeapon } from '@/utils/construction/infantry/infantryWeaponResolver';
 import { mapInfantryDefinition } from '@/utils/construction/infantry/libraryMapping';
 import { specializationBitFor } from '@/utils/construction/infantry/libraryMappingHelpers';
-import { infantryTemperatureProtection } from '@/utils/construction/infantry/nativeArmorKits';
+import {
+  infantryTemperatureProtection,
+  kitAir,
+} from '@/utils/construction/infantry/nativeArmorKits';
 import { isPrimaryWeaponDamageCapped } from '@/utils/construction/infantry/primaryWeaponDamage';
 import { selectedAmmoWeaponType } from '@/utils/gameplay/ammoTracking/weapons';
 import { artilleryWeapon } from '@/utils/gameplay/artillery/artilleryWeapons';
@@ -248,6 +252,32 @@ const infantrySource = z.object({
     .optional(),
 });
 
+function readPlatoon(fullUnit: IFullUnit | IUnitContract) {
+  const definition = UnitContract.parse(fullUnit);
+  const config = mapInfantryDefinition(definition);
+  return {
+    definition,
+    state: {
+      ...createDefaultInfantryState({ ...config, id: definition.id }),
+      ...config,
+    },
+  };
+}
+
+/**
+ * The worst air a platoon lives in: it needs the kit and XCT training
+ * (ConvInfantry.java:378-414).
+ */
+export function platoonSurvivesAir(fullUnit: IFullUnit): AirTaint | undefined {
+  const { definition, state } = readPlatoon(fullUnit);
+  const { specializations = 0 } = infantrySource.parse(definition);
+  const trained =
+    (specializations & specializationBitFor(InfantrySpecialization.XCT)) !== 0;
+  return trained
+    ? kitAir(resolveEffectiveInfantryFacts(state).armorKit)
+    : undefined;
+}
+
 /**
  * A platoon's construction record, its one small arms line and its field guns.
  *
@@ -259,13 +289,8 @@ const infantrySource = z.object({
 export function adaptInfantryConstruction(
   fullUnit: IFullUnit | IUnitContract,
 ): ISmallUnitConstruction & { readonly infantryInit: IInfantry } {
-  const definition = UnitContract.parse(fullUnit);
+  const { definition, state } = readPlatoon(fullUnit);
   const source = infantrySource.parse(definition);
-  const config = mapInfantryDefinition(definition);
-  const state = {
-    ...createDefaultInfantryState({ ...config, id: definition.id }),
-    ...config,
-  };
   const troopers = state.squadSize * state.numberOfSquads;
   const bv = calculateUnitBV(definition);
   const era = getEraForYear(source.year);

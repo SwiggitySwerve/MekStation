@@ -3,7 +3,10 @@
  * opponent record, credential, or draft selection is part of the response.
  */
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
-import type { SerializedCampaignBody } from '@/types/campaign/SerializedCampaign';
+import type {
+  SerializedCampaignBody,
+  SerializedCampaignRosterState,
+} from '@/types/campaign/SerializedCampaign';
 import type { ISoloCampaignAccess } from '@/types/campaign/SoloCampaign';
 import type {
   ISoloOperationDesk,
@@ -15,7 +18,12 @@ import { betweenSoloMissions } from '@/lib/campaign/authority/soloRoster';
 import { describeSoloOffer } from '@/lib/campaign/battle/soloOffers';
 import { selectSoloUnitReadiness } from '@/lib/campaign/battle/soloUnitReadiness';
 import { soloPersonnelMarket } from '@/lib/campaign/markets/soloPersonnelMarket';
+import { deserializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import { deserializeCampaignBody } from '@/lib/campaign/persistence/serializeCampaign';
+import {
+  capturedPeopleView,
+  prisonersView,
+} from '@/lib/campaign/prisoners/heldPeople';
 import { projectReadinessAuthority } from '@/lib/campaign/readiness/selectUnitReadiness';
 import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
 import { salvageReports } from '@/lib/campaign/salvage/storedSalvage';
@@ -33,6 +41,7 @@ import { soloDatabase } from '../authority/soloAuthority';
 import { soloCrewRoster, soloSeats } from '../authority/soloCrewTrade';
 import { soloOptionsOf } from '../authority/soloOptions';
 import { soloRecoveryQuotes } from '../authority/soloRecovery';
+import { soloUnitSales } from '../authority/soloUnitSale';
 import { assertSoloWorkspace } from '../authority/soloWorkspace';
 import { readSoloEncounterSnapshot } from './soloEncounter';
 import { vaultSoloContracts } from './soloOperationReview';
@@ -116,6 +125,18 @@ function unitMarketOf(
   };
 }
 
+/** Captured people on either side, as any campaign shows them. */
+function heldPeopleOf(
+  body: SerializedCampaignBody,
+  { units, pilots: saved }: SerializedCampaignRosterState,
+): Pick<ISoloOperationDesk, 'captured' | 'prisoners'> {
+  const campaign = deserializeCampaignBody(body);
+  const pilots = saved.map(deserializeRosterEntry);
+  const captured = capturedPeopleView(campaign, pilots);
+  const prisoners = prisonersView(campaign, { units, pilots });
+  return { ...(captured && { captured }), ...(prisoners && { prisoners }) };
+}
+
 export function soloOperationDesk(
   access: ISoloCampaignAccess,
 ): ISoloOperationDesk {
@@ -191,6 +212,8 @@ export function soloOperationDesk(
         ...(betweenSoloMissions(body, !!stage) && {
           hiring: soloPersonnelMarket(deserializeCampaignBody(body)),
           ...unitMarketOf(body),
+          ...soloUnitSales(body, saved),
+          ...heldPeopleOf(body, saved),
         }),
         transactions: body.finances.transactions,
         salvage: salvageReports(body),

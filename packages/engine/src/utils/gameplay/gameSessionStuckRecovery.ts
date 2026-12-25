@@ -32,6 +32,7 @@ export function rollSessionStuckRecovery(
     const gameUnit = next.units.find((entry) => entry.id === unitId);
     if (!gameUnit) continue;
     const unit = entryAt(next.currentState.units, unitId);
+    const piloting = unit.piloting ?? gameUnit.piloting;
     const { turn } = next.currentState;
     const psr = createStuckRecoveryPSR(grid, unitId, unit);
 
@@ -46,7 +47,7 @@ export function rollSessionStuckRecovery(
         reason: psr.reason,
         additionalModifier: psr.additionalModifier,
         triggerSource: psr.triggerSource,
-        basePilotingSkill: gameUnit.piloting,
+        basePilotingSkill: piloting,
         reasonCode: psr.reasonCode,
       }),
     );
@@ -54,7 +55,7 @@ export function rollSessionStuckRecovery(
     const result = rollStuckRecoveryPSR({
       unit,
       psr,
-      piloting: gameUnit.piloting,
+      piloting,
       componentDamage:
         unit.componentDamage ?? buildDefaultComponentDamageState(),
       d6Roller,

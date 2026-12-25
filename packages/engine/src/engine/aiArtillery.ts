@@ -4,6 +4,7 @@ import type { IGameSession, IGameState, IHexGrid } from '@/types/gameplay';
 import { chooseArtilleryOrder } from '@/simulation/ai/artilleryOrders';
 import { declareHexAttack } from '@/utils/gameplay/hexAttack';
 
+import { sparedBy } from './aiHonor';
 import { canUnitBeTargeted } from './GameEngine.phaseGuards';
 
 /**
@@ -21,9 +22,11 @@ export function withArtilleryOrder(input: {
 }): IGameSession {
   const { session, unitId, weapons, grid } = input;
   const side = session.currentState.units[unitId]?.side;
+  const spared = sparedBy(session, side);
   const known = Object.fromEntries(
     Object.entries(input.known).filter(
-      ([, unit]) => unit.side === side || canUnitBeTargeted(unit),
+      ([id, unit]) =>
+        unit.side === side || (canUnitBeTargeted(unit) && !spared.has(id)),
     ),
   );
   const order = chooseArtilleryOrder({
