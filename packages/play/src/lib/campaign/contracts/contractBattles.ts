@@ -13,6 +13,11 @@ import type { IContract, IMission } from '@/types/campaign/Mission';
 
 import { isContractInert } from '@/types/campaign/ContractLifecycleRules';
 import { isContract } from '@/types/campaign/Mission';
+import {
+  CombatEndReason,
+  type ICombatOutcome,
+  type IUnitCombatDelta,
+} from '@/types/combat/CombatOutcome';
 
 /** A battle offered as a day closes can be fought on the seven days after it. */
 const BATTLE_DAYS = 7;
@@ -205,14 +210,39 @@ export const waitingResult = <T extends { readonly scenarioId: string | null }>(
 export const ALREADY_FOUGHT =
   'This battle was fought. Its result is waiting to be applied.';
 
-/** Records which match decided a battle. */
+/**
+ * The employer's units a battle cost, each worth -1 contract score. MekHQ
+ * CommonObjectiveFactory.java:60-86 (e7adc2c): only a destroyed one counts,
+ * not one left behind or whose pilot ejected. An aborted battle has no score.
+ */
+export const destroyedAllies = ({
+  endReason,
+  unitDeltas,
+}: Pick<
+  ICombatOutcome,
+  'endReason' | 'unitDeltas'
+>): readonly IUnitCombatDelta[] =>
+  endReason === CombatEndReason.Aborted
+    ? []
+    : unitDeltas.filter(({ playedBy, destroyed }) => playedBy && destroyed);
+
+/** The employer's units destroyed in all battles of a contract. */
+export const alliesLost = (contract: IContract): number =>
+  (contract.battles ?? []).reduce((sum, one) => sum + (one.alliesLost ?? 0), 0);
+
+/** Records which match decided a battle, and what it cost the employer. */
 export function settleBattle(
   contract: IContract,
-  outcome: { readonly matchId: string; readonly scenarioId: string | null },
+  outcome: ICombatOutcome,
 ): IContract {
   const { matchId, scenarioId } = outcome;
   const battle = contract.battles?.find(
     (one) => one.matchId === undefined && isResultOf(one, scenarioId),
   );
-  return battle ? updateBattle(contract, battle.id, { matchId }) : contract;
+  if (!battle) return contract;
+  const lost = destroyedAllies(outcome).length;
+  return updateBattle(contract, battle.id, {
+    matchId,
+    ...(lost > 0 && { alliesLost: lost }),
+  });
 }

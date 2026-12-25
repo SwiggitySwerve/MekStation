@@ -45,7 +45,8 @@ it is and no build that does not know it acts on it.
   company is offered a battle and saved with it: one 'Mech under House command, two under
   Integrated, medium ones, or light ones for a force on patrol or in training.
   The computer plays them. They do not count towards the enemy's strength, and
-  nothing that happens to them reaches the roster, the pay or the salvage. In a
+  nothing that happens to them reaches the roster, the pay or the salvage. Each one
+  destroyed takes 1 from the contract's score (`destroyedAllies`). In a
   breakthrough they count among the units that must leave the map.
 - **An engagement of the player's own** can still be launched while no battle is
   open, and counts like any other.

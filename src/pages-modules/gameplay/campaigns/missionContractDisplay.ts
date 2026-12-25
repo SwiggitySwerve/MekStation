@@ -6,6 +6,7 @@ import type { IContract } from '@/types/campaign/Mission';
 import { describeBattleConditions } from '@/constants/scenario/battleConditions';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import {
+  alliesLost,
   battleAllies,
   refusalCounts,
   refusedBattles,
@@ -163,6 +164,7 @@ export function contractProgress(
     return [];
   const count = (result: string) =>
     lifecycle.results.filter((one) => one.result === result).length;
+  const lost = alliesLost(contract);
   const { settlement, installments } = lifecycle;
   const next = planInstallments(contract).find(
     ({ number, dueOn }) =>
@@ -181,6 +183,9 @@ export function contractProgress(
             value: String(refusedBattles(contract).length),
           },
         ]
+      : []),
+    ...(lost > 0
+      ? [{ label: 'Employer’s Units Lost', value: String(lost) }]
       : []),
     {
       label: 'Enemy Morale',

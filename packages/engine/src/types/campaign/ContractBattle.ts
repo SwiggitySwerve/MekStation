@@ -42,6 +42,8 @@ export interface IContractBattle {
   /** The encounter opened for it, and the match that decided it. */
   readonly encounterId?: string;
   readonly matchId?: string;
+  /** Employer's units destroyed in it; absent when none was. */
+  readonly alliesLost?: number;
   /** The day it was declined or let pass. A result still replaces this. */
   readonly refusedOn?: string;
 }
