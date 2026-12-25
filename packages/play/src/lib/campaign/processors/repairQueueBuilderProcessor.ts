@@ -113,9 +113,8 @@ function processOutcomeUnit(
  *
  * Runs in DayPhase.UNITS (alongside repair/maintenance work). Wave 5
  * (final integration) may re-order relative to other Wave 2/3a/3b
- * processors — this processor is order-tolerant as long as
- * `unitCombatStates` and (optionally) `salvagePool` are populated by
- * the time it runs.
+ * processors: this one is order-tolerant as long as `unitCombatStates` is
+ * populated by the time it runs.
  */
 export const repairQueueBuilderProcessor: IDayProcessor = {
   id: 'repair-queue-builder',

@@ -72,6 +72,8 @@ export interface BuildMissionReadinessProjectionInput {
   readonly assignedDesigns?: IAssignedDesignAdmissions;
   readonly campaign?: ReadinessCampaignFacts | null;
   readonly authority?: ReadinessAuthority;
+  readonly minUnits?: number;
+  readonly maxUnits?: number;
   readonly baseCampaignHref?: string;
 }
 
@@ -150,6 +152,8 @@ export function buildMissionReadinessProjection({
   selectedRosterUnitIds,
   catalog,
   assignedDesigns,
+  minUnits = DEFAULT_MIN_UNITS,
+  maxUnits = DEFAULT_MAX_UNITS,
   baseCampaignHref,
 }: BuildMissionReadinessProjectionInput): IMissionReadinessProjection {
   const pilotById = new Map(pilots.map((pilot) => [pilot.pilotId, pilot]));
@@ -181,7 +185,7 @@ export function buildMissionReadinessProjection({
     selectedRosterUnitIds === undefined
       ? projected
           .filter((unit) => unit.status !== 'blocked')
-          .slice(0, DEFAULT_MAX_UNITS)
+          .slice(0, maxUnits)
           .map((unit) => unit.unit.unitId)
       : uniqueIds(selectedRosterUnitIds);
   const selectedIdSet = new Set(selectedIds);
@@ -211,18 +215,22 @@ export function buildMissionReadinessProjection({
       message: `Selected unit ${unitId} is missing from the campaign roster.`,
     });
   }
-  if (selectedIds.length < DEFAULT_MIN_UNITS) {
+  if (selectedIds.length < minUnits) {
     unresolvedBlockers.push({
       code: 'roster_minimum',
       severity: 'blocker',
-      message: `Select at least ${DEFAULT_MIN_UNITS} deployable unit before launch.`,
+      message: `Select at least ${minUnits} deployable unit${
+        minUnits === 1 ? '' : 's'
+      } before launch.`,
     });
   }
-  if (selectedIds.length > DEFAULT_MAX_UNITS) {
+  if (selectedIds.length > maxUnits) {
     unresolvedBlockers.push({
       code: 'roster_maximum',
       severity: 'blocker',
-      message: `Select no more than ${DEFAULT_MAX_UNITS} units for this mission.`,
+      message: `Select no more than ${maxUnits} unit${
+        maxUnits === 1 ? '' : 's'
+      } for this mission.`,
     });
   }
   for (const selectedUnit of selectedUnits) {
