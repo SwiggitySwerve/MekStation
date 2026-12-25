@@ -221,7 +221,8 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 3085,
-      "special": ["Variable weight"]
+      "special": ["Variable weight"],
+      "allowedUnitTypes": ["ProtoMech"]
     },
     {
       "id": "vtoljetbooster",
@@ -4535,7 +4536,8 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 2295,
-      "special": ["Variable weight"]
+      "special": ["Variable weight"],
+      "allowedUnitTypes": ["BattleMech", "OmniMech", "IndustrialMech"]
     },
     {
       "id": "flotationhull",

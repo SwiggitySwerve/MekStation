@@ -151,8 +151,9 @@ export function useCriticalSlotsTabLogic({
         readOnly,
         location,
         getLocationData,
+        configuration,
       }),
-    [selectedEquipment, readOnly, getLocationData],
+    [selectedEquipment, readOnly, getLocationData, configuration],
   );
 
   const handleSlotClick = useCallback(
@@ -164,6 +165,7 @@ export function useCriticalSlotsTabLogic({
         slotIndex,
         getLocationData,
         getAssignableSlots,
+        configuration,
         updateEquipmentLocation,
         onSelectEquipment,
       });
@@ -173,6 +175,7 @@ export function useCriticalSlotsTabLogic({
       selectedEquipment,
       getLocationData,
       getAssignableSlots,
+      configuration,
       updateEquipmentLocation,
       onSelectEquipment,
     ],
@@ -187,6 +190,7 @@ export function useCriticalSlotsTabLogic({
         slotIndex,
         equipmentId,
         getLocationData,
+        configuration,
         updateEquipmentLocation,
         onSelectEquipment,
       });
@@ -195,6 +199,7 @@ export function useCriticalSlotsTabLogic({
       readOnly,
       equipment,
       getLocationData,
+      configuration,
       updateEquipmentLocation,
       onSelectEquipment,
     ],
