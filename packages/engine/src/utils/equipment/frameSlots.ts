@@ -103,9 +103,11 @@ export function frameSlotToken(equipmentId: string): string | undefined {
   return frameSlotKinds().byId.get(equipmentId)?.token;
 }
 
-/** The marker of a cell that older saves wrote with the item's own name. */
+/** The marker of a cell that older saves wrote with the item's own name, or
+ * with its id once they had opened such a save as unknown equipment. */
 export function frameSlotTokenByName(name: string): string | undefined {
-  return frameSlotKinds().byName.get(name)?.token;
+  const { byId, byName } = frameSlotKinds();
+  return (byName.get(name) ?? byId.get(name))?.token;
 }
 
 /** Every slot item the selected type takes, none of them placed by a user. */

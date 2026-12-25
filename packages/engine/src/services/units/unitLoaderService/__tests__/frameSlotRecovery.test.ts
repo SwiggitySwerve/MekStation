@@ -2,13 +2,18 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import type {
+  ICriticalSlotPart,
+  IMountedEquipmentInstance,
+} from '@/types/equipment/MountedEquipment';
 import type { UnitState } from '@/unit-editor/unitState';
 
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
+import { InternalStructureType } from '@/types/construction/InternalStructureType';
 import { EquipmentCategory } from '@/types/equipment';
-import { isFrameSlotId } from '@/utils/equipment/frameSlots';
+import { frameSlotToken, isFrameSlotId } from '@/utils/equipment/frameSlots';
 
 import { parseUnit } from '../unitContractAdapter';
 import { loader, read, save } from './criticalSlotMarkerResidual.test-helpers';
@@ -171,4 +176,146 @@ it.each([
     count,
   );
   expect(frame(state).filter(({ name }) => token.endsWith(name))).toEqual([]);
+});
+
+/**
+ * What an earlier version wrote on the second save, after it had opened its own
+ * file as unknown equipment: the raw item id in every cell, still listed.
+ */
+function savedTwiceEarlier(
+  state: UnitState,
+  placeOf: (
+    item: IMountedEquipmentInstance,
+    index: number,
+  ) => ICriticalSlotPart,
+) {
+  const document = save(state);
+  const ids = new Map(
+    frame(state).map(({ equipmentId }) => [
+      frameSlotToken(equipmentId),
+      equipmentId,
+    ]),
+  );
+  const criticalSlots = Object.fromEntries(
+    Object.entries(
+      document.criticalSlots as Record<string, (string | null)[]>,
+    ).map(([location, cells]) => [
+      location,
+      cells.map((cell) => (ids.has(cell ?? undefined) ? null : cell)),
+    ]),
+  );
+  const listed = frame(state).map((item, index) => {
+    const { location, slots } = placeOf(item, index);
+    for (const slot of slots) criticalSlots[location]![slot] = item.equipmentId;
+    return {
+      id: item.equipmentId,
+      location: location as string,
+      slots: [...slots],
+      isRearMounted: false,
+      isRemovable: false,
+      isOmniPodMounted: false,
+    };
+  });
+  return {
+    document,
+    earlier: {
+      ...document,
+      equipment: [...document.equipment, ...listed],
+      criticalSlots,
+    },
+  };
+}
+const ownPlace = ({ location, slots }: IMountedEquipmentInstance) => ({
+  location: location!,
+  slots: slots ?? [],
+});
+
+it.each([
+  ['Endo Steel and Ferro-Fibrous', HERMES],
+  ['Stealth', '4-clan-invasion/advanced/Anubis ABS-3R'],
+])('opens %s that an earlier version saved twice', (_name, file) => {
+  const { document, earlier } = savedTwiceEarlier(
+    loader.mapToUnitState(read(file), true),
+    ownPlace,
+  );
+  const opened = loader.mapToUnitState(parseUnit(earlier), false);
+  expect(opened.failedEquipment).toBeUndefined();
+  expect(opened.unrecoveredCriticalSlots).toEqual([]);
+  expect(save(opened)).toEqual(document);
+});
+
+it.each([
+  [
+    'in its own place',
+    (item: IMountedEquipmentInstance) => ({
+      ...ownPlace(item),
+      slots: ownPlace(item).slots.slice(0, 1),
+    }),
+  ],
+  [
+    'and put into one torso by Auto-Fill',
+    (_item: IMountedEquipmentInstance, index: number) => ({
+      location: MechLocation.LEFT_TORSO,
+      slots: [index + 3],
+    }),
+  ],
+])(
+  'gives Stealth shrunk to one slot, %s, its two slots back',
+  (_name, place) => {
+    const source = loader.mapToUnitState(
+      read('4-clan-invasion/advanced/Anubis ABS-3R'),
+      true,
+    );
+    const bare = {
+      ...source,
+      // Stealth alone, with room in the left torso for the misplaced slots.
+      internalStructureType: InternalStructureType.STANDARD,
+      equipment: source.equipment.filter(
+        (item) =>
+          item.name === 'Stealth' ||
+          (!isFrameSlotId(item.equipmentId) &&
+            item.location !== MechLocation.LEFT_TORSO),
+      ),
+    };
+    const { earlier } = savedTwiceEarlier(bare, place);
+    const file = JSON.stringify(earlier);
+    const opened = loader.mapToUnitState(parseUnit(earlier), false);
+    expect(JSON.stringify(earlier)).toBe(file);
+    expect(opened.failedEquipment).toBeUndefined();
+    const pairs = named(opened, 'Stealth').map(({ location, slots }) => [
+      location,
+      slots?.length,
+    ]);
+    expect(pairs).toHaveLength(6);
+    expect(pairs).toEqual(
+      expect.arrayContaining(
+        named(source, 'Stealth').map(({ location }) => [location, 2]),
+      ),
+    );
+    expect(sourceOnly(opened)).toEqual([]);
+    expect(named(reopen(opened), 'Stealth')).toHaveLength(6);
+    expect(
+      Object.values(save(opened).criticalSlots as Record<string, unknown[]>)
+        .flat()
+        .filter((cell) => /stealth/i.test(String(cell))),
+    ).toEqual(Array.from({ length: 12 }, () => 'IS Stealth'));
+  },
+);
+
+it('keeps Stealth that a stored draft still holds shrunk to one slot', () => {
+  const source = loader.mapToUnitState(
+    read('4-clan-invasion/advanced/Anubis ABS-3R'),
+    true,
+  );
+  const draft = {
+    ...source,
+    equipment: source.equipment.map((item) =>
+      item.name === 'Stealth'
+        ? { ...item, criticalSlots: 1, slots: item.slots?.slice(0, 1) }
+        : item,
+    ),
+  };
+  expect(
+    named(reopen(draft), 'Stealth').map(({ slots }) => slots?.length),
+  ).toEqual([2, 2, 2, 2, 2, 2]);
 });

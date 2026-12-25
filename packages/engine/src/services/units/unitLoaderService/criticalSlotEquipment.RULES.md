@@ -141,9 +141,14 @@ type takes, and every open cell has the type's own token and lies outside fixed
 systems. Any other count or token stays in the source-only cells.
 
 A saved unit file holds a placed slot as its cell alone, as the catalog does;
-only an unplaced one is listed. Fingerprints list both, so the receipt of a
+only one without all its slots is listed. Fingerprints list both, so the receipt of a
 stored draft still matches. These mounts never reach the BV equipment list.
 A change of type, also through the tech base, replaces all of them.
+
+Earlier editor saves listed placed slots too and wrote the item's name into the
+cells, or its id after a second save. Both open as the type's slots. Stealth
+that such a save had shrunk to one slot gets its two slots back in its own
+place, or waits unplaced when that is full. Opening does not change the file.
 
 A Stealth pair keeps its place when it is taken out of its slots, so Reset and
 Auto-Fill return all six. Auto-Fill, Compact, Sort and quick placement leave the

@@ -1,10 +1,15 @@
 /** Endo Steel, Ferro-Fibrous and other type slots, read back from their cells. */
+import type { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
+import type { UnitState } from '@/unit-editor/unitState';
+import type { KeptCell } from '@/utils/construction/slotOperations';
 
+import { fillUnhittableSlots } from '@/utils/construction/slotOperations';
 import {
   createFrameSlots,
   frameSlotTemplate,
   frameSlotToken,
+  hasFixedFrameSlots,
 } from '@/utils/equipment/frameSlots';
 
 import type { ISerializedEquipmentPlacement } from './criticalSlotListedMounts';
@@ -29,6 +34,70 @@ export function restoreSerializedFrameSlot(
         slots: item.slots,
       }
     : item;
+}
+
+/**
+ * Stealth pairs an older save had shrunk to one slot, whole again: each goes to
+ * its own place as Auto-Fill does it, or waits there without slots when it is
+ * full. The mounts of the file itself stay as they are.
+ */
+export function wholeFrameSlots(
+  equipment: readonly IMountedEquipmentInstance[],
+  layout: Pick<
+    UnitState,
+    | 'engineType'
+    | 'engineRating'
+    | 'gyroType'
+    | 'configuration'
+    | 'armActuators'
+    | 'cockpitType'
+  >,
+  keptCells: readonly KeptCell[],
+): readonly IMountedEquipmentInstance[] {
+  const short = new Set(
+    equipment
+      .filter(
+        ({ equipmentId, criticalSlots, slots }) =>
+          hasFixedFrameSlots(equipmentId) &&
+          slots !== undefined &&
+          slots.length > 0 &&
+          slots.length < criticalSlots,
+      )
+      .map(({ instanceId }) => instanceId),
+  );
+  if (short.size === 0) return equipment;
+  const held = new Set<MechLocation>();
+  const loose = equipment.map((item) => {
+    if (!hasFixedFrameSlots(item.equipmentId) || !item.location) return item;
+    // Auto-Fill had put several into one torso; only one of them is at home.
+    const isHome = !held.has(item.location);
+    held.add(item.location);
+    return short.has(item.instanceId)
+      ? {
+          ...item,
+          location: isHome ? item.location : undefined,
+          slots: undefined,
+        }
+      : item;
+  });
+  const places = new Map(
+    fillUnhittableSlots(
+      loose,
+      layout.engineType,
+      layout.engineRating,
+      layout.gyroType,
+      layout.configuration,
+      layout.armActuators,
+      layout.cockpitType,
+      keptCells,
+    ).assignments.map((place) => [place.instanceId, place]),
+  );
+  return loose.map((item) => {
+    const place = short.has(item.instanceId) && places.get(item.instanceId);
+    return place
+      ? { ...item, location: place.location, slots: place.slots }
+      : item;
+  });
 }
 
 /**

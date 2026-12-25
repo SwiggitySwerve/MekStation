@@ -91,7 +91,10 @@ import {
   projectVehicleInternalType,
 } from '@/utils/construction/vehicle/vehicleContractProjection';
 import { getVehicleWeightClass } from '@/utils/construction/vehicle/weightClass';
-import { frameSlotToken } from '@/utils/equipment/frameSlots';
+import {
+  frameSlotTemplate,
+  frameSlotToken,
+} from '@/utils/equipment/frameSlots';
 import { getEraForYear } from '@/utils/temporal/eraUtils';
 
 import { carriedDesignQuirks } from './carriedWeaponQuirks';
@@ -263,12 +266,14 @@ function serializeEquipment(
       ? createSourceMountLinkWriter(equipment, idOf)
       : createLinkedAmmoWriter(equipment, idOf, idOf);
   // A placed slot of the armor or structure type is its cell alone, as in every
-  // unit file. Only one without a place needs an entry. Fingerprints keep all
+  // unit file. One without all its slots needs an entry. Fingerprints keep all
   // entries, so a stored draft still matches its receipt.
   const listed =
     purpose === 'document'
       ? equipment.filter(
-          (item) => !frameSlotToken(item.equipmentId) || !item.slots?.length,
+          (item) =>
+            (item.slots?.length ?? 0) <
+            (frameSlotTemplate(item.equipmentId)?.criticalSlots ?? Infinity),
         )
       : equipment;
   return listed.map((item) => {
