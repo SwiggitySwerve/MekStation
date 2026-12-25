@@ -10,6 +10,12 @@ import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 
+import {
+  isLamAirMekConversionMode,
+  normalizeNonNegativeInteger,
+  pendingAltitudeControlMovementCost,
+} from './altitudeControlAccounting';
+
 const AUTOMATIC_WIGE_LANDING_REASON =
   'MegaMek automatic WiGE landing: unit moved below the minimum airborne distance';
 
@@ -31,20 +37,6 @@ interface IAutomaticWigeLandingOptions {
   readonly movementMode?: string;
 }
 
-function normalizedAltitude(value: number | undefined): number {
-  return value === undefined || !Number.isFinite(value)
-    ? 0
-    : Math.max(0, Math.floor(value));
-}
-
-function isLamAirMekMode(unit: IUnitGameState): boolean {
-  return (
-    unit.conversionMode === 1 ||
-    unit.conversionMode === 'airmek' ||
-    unit.conversionMode === 'airmech'
-  );
-}
-
 function automaticWigeLandingOwner(
   unit: IUnitGameState,
 ): IAutomaticWigeLandingOwner | undefined {
@@ -52,7 +44,9 @@ function automaticWigeLandingOwner(
     unit.combatState?.kind === 'vehicle' &&
     unit.combatState.state.motionType === GroundMotionType.WIGE
   ) {
-    const altitude = normalizedAltitude(unit.combatState.state.altitude);
+    const altitude = normalizeNonNegativeInteger(
+      unit.combatState.state.altitude,
+    );
     return altitude > 0
       ? { kind: 'vehicle', altitude, minimumDistance: 5 }
       : undefined;
@@ -62,14 +56,16 @@ function automaticWigeLandingOwner(
     unit.combatState?.kind === 'proto' &&
     unit.combatState.state.chassisType === ProtoChassis.GLIDER
   ) {
-    const altitude = normalizedAltitude(unit.combatState.state.altitude);
+    const altitude = normalizeNonNegativeInteger(
+      unit.combatState.state.altitude,
+    );
     return altitude > 0
       ? { kind: 'proto', altitude, minimumDistance: 4 }
       : undefined;
   }
 
-  if (isLamAirMekMode(unit)) {
-    const altitude = normalizedAltitude(unit.lamAirMekAltitude);
+  if (isLamAirMekConversionMode(unit)) {
+    const altitude = normalizeNonNegativeInteger(unit.lamAirMekAltitude);
     return altitude > 0
       ? { kind: 'lam', altitude, minimumDistance: 5 }
       : undefined;
@@ -87,15 +83,6 @@ function pathHexesMoved(
   return hexDistance(origin, destination);
 }
 
-function hexesMovedThisTurn(
-  unit: Pick<IUnitGameState, 'hexesMovedThisTurn'>,
-): number {
-  const moved = unit.hexesMovedThisTurn;
-  return moved === undefined || !Number.isFinite(moved)
-    ? 0
-    : Math.max(0, Math.floor(moved));
-}
-
 function isHoverExemptMovement(options: IAutomaticWigeLandingOptions): boolean {
   return options.movementMode === 'hover';
 }
@@ -111,10 +98,11 @@ export function automaticWigeLandingContext(
   if (!owner) return undefined;
   if (movementType === MovementType.Jump) return undefined;
   if (isHoverExemptMovement(options)) return undefined;
-  if (normalizedAltitudeControlSteps(unit) > 0) return undefined;
+  if (pendingAltitudeControlMovementCost(unit).stepCount > 0) return undefined;
 
   const distance =
-    hexesMovedThisTurn(unit) + pathHexesMoved(unit.position, destination, path);
+    normalizeNonNegativeInteger(unit.hexesMovedThisTurn) +
+    pathHexesMoved(unit.position, destination, path);
   if (distance >= owner.minimumDistance) return undefined;
 
   return {
@@ -166,13 +154,4 @@ export function automaticWigeLandingRuntimePatch(
     case 'lam':
       return { source: 'automatic_wige_landing', lamAirMekAltitude: 0 };
   }
-}
-
-function normalizedAltitudeControlSteps(
-  unit: Pick<IUnitGameState, 'pendingAltitudeControlStepCount'>,
-): number {
-  const steps = unit.pendingAltitudeControlStepCount;
-  return steps === undefined || !Number.isFinite(steps)
-    ? 0
-    : Math.max(0, Math.floor(steps));
 }

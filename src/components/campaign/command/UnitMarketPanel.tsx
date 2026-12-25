@@ -17,7 +17,7 @@ import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
 import { Button, buttonClasses, EmptyState } from '@/components/ui';
 import { unitOfferPrice } from '@/lib/campaign/markets/unitMarket';
 import { UnitMarketType } from '@/types/campaign/markets/marketTypes';
-import { Money } from '@/types/campaign/Money';
+import { formatCBills } from '@/types/campaign/Money';
 import {
   getQualityDisplayName,
   type PartQuality,
@@ -32,7 +32,6 @@ const SELLER: Readonly<Record<UnitMarketType, string>> = {
   [UnitMarketType.CIVILIAN]: 'Civilian Market',
 };
 
-const cbills = (amount: number): string => new Money(amount).format();
 const quality = (grade: string, reversed?: boolean): string =>
   getQualityDisplayName(grade as PartQuality, reversed);
 
@@ -132,7 +131,7 @@ export function UnitOfferList({
               <>
                 <span className="text-right">
                   <span className="text-text-theme-primary block text-sm font-semibold tabular-nums">
-                    {cbills(price)} ({offer.pricePercent}% of new)
+                    {formatCBills(price)} ({offer.pricePercent}% of new)
                   </span>
                   {short && (
                     <span id={whyId} className="block text-xs text-red-400">
@@ -317,7 +316,7 @@ export function UnitMarketPanel({
                           onClick={() => onSell(quote)}
                           data-testid={`sell-unit-${unit.unitId}`}
                         >
-                          Sell For {cbills(quote.price)}
+                          Sell For {formatCBills(quote.price)}
                         </Button>
                       </>
                     ) : (
@@ -337,7 +336,7 @@ export function UnitMarketPanel({
                   {quote ? (
                     <div data-testid={`unit-price-${unit.unitId}`}>
                       <p className={line}>
-                        {cbills(quote.newPrice)} new | Quality:{' '}
+                        {formatCBills(quote.newPrice)} new | Quality:{' '}
                         {quality(quote.quality, qualityNamesReversed)}
                       </p>
                       {quote.quirks.length > 0 ? (

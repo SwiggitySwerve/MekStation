@@ -8,7 +8,7 @@
  * (match file + campaign file), and one row restarts both so a head
  * that lived only in an open handle cannot pass.
  *
- * Branch fixtures explicitly select shadow mode; the production constant
+ * Branch fixtures explicitly select enabled mode; the production constant
  * is never touched. The last row alone clears the override and pins the
  * shipped default.
  */
@@ -30,7 +30,7 @@ import { EXPECTED_HEAD_RESYNC_ACTION } from '@/lib/events/journal/EventHistoryEx
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { INTENT_REFUSAL_REASONS } from '@/lib/multiplayer/server/intentRefusal';
 import {
-  _resetProcessShadowStatsForTests,
+  _resetJournalMirrorFailuresForTests,
   _setCombatJournalAuthorityModeForTests,
   COMBAT_JOURNAL_AUTHORITY_MODE,
   getCombatJournalAuthorityMode,
@@ -213,14 +213,14 @@ beforeEach(async () => {
   matchDbPath = path.join(dir, 'multiplayer-matches.db');
   resetSQLiteService();
   openCampaign();
-  _resetProcessShadowStatsForTests();
-  _setCombatJournalAuthorityModeForTests('shadow');
+  _resetJournalMirrorFailuresForTests();
+  _setCombatJournalAuthorityModeForTests('enabled');
   store = openStore();
 });
 
 afterEach(async () => {
   _setCombatJournalAuthorityModeForTests(null);
-  _resetProcessShadowStatsForTests();
+  _resetJournalMirrorFailuresForTests();
   store.close();
   resetSQLiteService();
   await rm(dir, { recursive: true, force: true, maxRetries: 3 });

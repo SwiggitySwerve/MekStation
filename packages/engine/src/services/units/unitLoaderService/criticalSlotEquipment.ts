@@ -68,6 +68,17 @@ export interface ICriticalSlotEquipmentResult {
   readonly sourceOnlyCriticalSlots: readonly ISourceOnlyCriticalSlot[];
 }
 
+/** The cells of a source mount, a split one from the location that lists it. */
+function placementAt(
+  { summaryIds: _summaryIds, ...mount }: ISourceCriticalWeapon,
+  listed: string | undefined,
+): Omit<ISourceCriticalWeapon, 'summaryIds'> {
+  const { location, slots, splitSlots } = mount;
+  return splitSlots && splitSlots.location === listed
+    ? { ...mount, ...splitSlots, splitSlots: { location, slots } }
+    : mount;
+}
+
 export function restoreCriticalSlotEquipmentWithDiagnostics(
   serialized: readonly ISerializedEquipmentPlacement[],
   mapped: readonly IMountedEquipmentInstance[],
@@ -300,7 +311,6 @@ export function restoreCriticalSlotEquipmentWithDiagnostics(
       tonnage,
       unitTechBase === TechBase.CLAN,
     )) {
-      const { summaryIds: _summaryIds, ...placement } = mount;
       const index = placed.findIndex(
         (item, i) =>
           !consumed.has(i) &&
@@ -325,7 +335,7 @@ export function restoreCriticalSlotEquipmentWithDiagnostics(
         ) {
           placed[index] = {
             ...itemAt(placed, index),
-            ...placement,
+            ...placementAt(mount, itemAt(placed, index).location),
             equipmentId: itemAt(placed, index).equipmentId,
             isRearMounted:
               itemAt(serialized, index).isRearMounted ?? mount.isRearMounted,

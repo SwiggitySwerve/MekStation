@@ -19,6 +19,7 @@
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
 
 import { readBlkProtoEquipmentEntry } from '@/services/conversion/BlkProtoEquipmentEntry';
+import { isSuperHeavyTank } from '@/services/conversion/blkVehicleArmorLayout';
 import { parseBattleArmorEquipmentLine } from '@/utils/construction/battlearmor/sourceEquipment';
 
 export type BlkLoaderFamily =
@@ -77,18 +78,6 @@ export function resolveBlkLoaderFamily(
     : undefined;
 }
 
-/** `BLKTankFile.java:94-123`: superheavy threshold by movement mode and tonnage. */
-function isSuperHeavyTank(document: IBlkDocument): boolean {
-  const motion = (document.motionType ?? '').trim().toLowerCase();
-  const weight = document.tonnage;
-  if (motion === 'hover') return weight > 50;
-  if (motion === 'naval' || motion === 'submarine') return weight > 300;
-  if (motion === 'tracked') return weight > 100;
-  // MegaMek reads "glider" as WiGE (EntityMovementMode.java, parseFromString).
-  if (['wheeled', 'wige', 'glider'].includes(motion)) return weight > 80;
-  return false;
-}
-
 /** Location block names read by the pinned Java loader for this BLK document. */
 export function getBlkLoadedLocations(
   document: IBlkDocument,
@@ -98,7 +87,7 @@ export function getBlkLoadedLocations(
   const armorLen = document.armor.length;
   switch (family) {
     case 'tank': {
-      if (isSuperHeavyTank(document)) {
+      if (isSuperHeavyTank(document.motionType?.trim(), document.tonnage)) {
         const locs = [
           'Front',
           'Front Right',

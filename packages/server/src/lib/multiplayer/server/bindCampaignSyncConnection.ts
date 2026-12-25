@@ -24,7 +24,6 @@ import {
 } from '@/lib/multiplayer/server/CampaignProgressionGate';
 import { ServerMatchBroadcaster } from '@/lib/multiplayer/server/ServerMatchBroadcaster';
 import { ServerMatchSocketLifecycle } from '@/lib/multiplayer/server/ServerMatchSocketLifecycle';
-import { normalizeRoomCode } from '@/lib/p2p/roomCodes';
 import { CAMPAIGN_STALE_HEAD } from '@/types/campaign/CampaignSync';
 import {
   assertKnownCampaignSyncFrameKind,
@@ -61,7 +60,10 @@ import {
   handleCampaignGrantJoin,
   type ICampaignGrantChannelDeps,
 } from './handleCampaignGrantJoin';
-import { handleRoomCodeGuestJoin } from './handleRoomCodeGuestJoin';
+import {
+  handleRoomCodeGuestJoin,
+  roomCodeAdmitsGuest,
+} from './handleRoomCodeGuestJoin';
 import { getMatchHostRegistry } from './MatchHostRegistry';
 
 export interface IWireCampaignSocket extends IMatchSocket {
@@ -113,9 +115,7 @@ export interface ICampaignSessionMembershipPort {
 
 /**
  * What the seat store answered, narrowed to the discriminant this layer
- * acts on. The store returns richer rows; nothing here needs them, and
- * keeping the port thin is the same instinct that kept it to three
- * questions in the first place.
+ * acts on. The store returns richer rows; nothing here needs them.
  */
 export interface ICampaignSeatBindOutcome {
   readonly kind:
@@ -146,13 +146,8 @@ export interface IBindCampaignSyncConnectionDeps {
    */
   grantLiveSource?: ICampaignGrantLiveSource;
   /**
-   * Durable session membership (umbrella 6.1/6.2).
-   *
-   * Present in production; a socket bound WITHOUT it keeps the
-   * pre-6.2 behaviour of deciding admission from the room code alone,
-   * which is what lets this land without rewriting every caller at
-   * once. Absence is the structural flag - there is no silent fallback
-   * hiding inside the store.
+   * Durable session membership. Present in production; a socket bound
+   * WITHOUT it decides admission from the room code alone.
    */
   membership?: ICampaignSessionMembershipPort | null;
   /**
@@ -598,8 +593,8 @@ async function dispatchCampaignEnvelope({
       if (refusedWhilePaused(entry, socket, matchId)) {
         return;
       }
-      // CHANGE spec campaign-persistence lines 80-85: refuse before
-      // dispatch so a proposal cannot commit into a rebuilding stream.
+      // Refuse before dispatch so a proposal cannot commit into a rebuilding
+      // stream.
       if (
         refusedWhileCampaignRebuilding(entry.campaignId, matchId, (message) =>
           send(socket, message),
@@ -869,21 +864,14 @@ async function handleCampaignHostIntent({
     if (entry.hasReconciledBattle(battleMatchId)) {
       return;
     }
-    // Recorded BEFORE the first await, not after the walk (finding #78).
-    // `emit` is synchronous, so a duplicate frame's handler starts while
-    // this one is suspended on the walk; a record on the far side of the
-    // await meant both frames passed the check and both walked. The
-    // funds door dedupes on its intentId, but salvage and roster carry
-    // no identity and re-committed - five events for a three-event
-    // battle. Check and record now share one synchronous span, which is
-    // the only span nothing can interleave with.
+    // Recorded BEFORE the first await: `emit` is synchronous, so a duplicate
+    // frame's handler starts while this one is suspended on the walk. Salvage
+    // and roster carry no identity, so a second walk would commit them again.
     entry.recordReconciledBattle(battleMatchId);
 
-    // Recorded before the await; cleared whenever the walk does not
-    // succeed. A `!result.ok` return is one failure shape. A THROW is
-    // the other: without this wrap the dispatch catch closes the socket
-    // and the record outlives the attempt, so a reconnect retry is
-    // swallowed (finding #78).
+    // Cleared whenever the walk does not succeed. A THROW counts too: without
+    // this wrap the record would outlive the attempt and a reconnect retry
+    // would be swallowed.
     let walkSucceeded = false;
     try {
       const result = await reconcileCoopBattle(
@@ -1049,28 +1037,15 @@ async function handleCampaignJoin({
   roomCodeGrantIssuer?: ICampaignGrantSigner;
   membership?: ICampaignSessionMembershipPort | null;
 }): Promise<void> {
-  // Durable membership decides first (umbrella 6.1/6.2). Two things
-  // become possible only once it does:
-  //
-  // - A REVOKED participant is refused even holding a valid room code.
-  //   Before this, revocation lasted exactly as long as they stayed
-  //   disconnected, because the code was the whole check.
-  // - A returning member is routed by their membership rather than by
-  //   re-presenting the invite, so an expired or rotated code stops
-  //   locking out people already admitted.
-  if (membership) {
-    if (membership.isRevoked(entry.campaignId, matchId, verifiedPlayerId)) {
-      send(socket, errorFrame(matchId, 'AUTH_REJECTED', 'membership-revoked'));
-      return;
-    }
+  // Durable membership decides first: a REVOKED participant is refused even
+  // holding a valid room code, and a returning member needs none.
+  if (membership?.isRevoked(entry.campaignId, matchId, verifiedPlayerId)) {
+    send(socket, errorFrame(matchId, 'AUTH_REJECTED', 'membership-revoked'));
+    return;
   }
 
-  // Registration happens on each ACCEPTED path below, never here.
-  // Doing it up front put the socket in the broadcast set before the
-  // room code was checked, so a guest refused with UNKNOWN_MATCH stayed
-  // a fan-out recipient and kept receiving the campaign's events - a
-  // refusal that refused nothing. Umbrella 6.1: authenticated membership
-  // precedes socket attachment.
+  // Registration happens on each ACCEPTED path below, never here: a guest
+  // refused for the room code must not become a fan-out recipient.
   const role: 'host' | 'guest' =
     verifiedPlayerId === entry.hostPlayerId ? 'host' : 'guest';
   // Every accepted arm below ends here, so this is also where the socket
@@ -1086,17 +1061,11 @@ async function handleCampaignJoin({
     );
   };
   if (role === 'host') {
-    // Claim the gm seat BEFORE anything else happens, because the two
-    // authorities can disagree. `role` is host by comparing the verified
-    // principal to the registry's OWN in-memory `hostPlayerId`, while
-    // durable membership is what actually decides - and its
-    // single-active-GM index answers `gm-seat-taken` when a different
-    // identity already holds the seat for this session.
-    //
-    // That answer used to be discarded, and the session was RESUMED
-    // first, so a contested GM unpaused a live campaign on its way to
-    // being ignored. Ordering is the fix as much as the refusal is:
-    // nothing may resume, attach, or subscribe until the seat is ours.
+    // Claim the gm seat BEFORE anything else happens. `role` compares the
+    // verified principal to the registry's in-memory `hostPlayerId`, but
+    // durable membership decides, and it answers `gm-seat-taken` when a
+    // different identity holds the seat. Nothing may resume, attach, or
+    // subscribe until the seat is ours.
     const gmSeat = membership?.bind({
       campaignId: entry.campaignId,
       sessionId: matchId,
@@ -1121,14 +1090,12 @@ async function handleCampaignJoin({
       entry.syncSession.noteGmDisconnected();
     });
     addSocketToMatch(matchId, socket);
-    // The SAME session hydration and scoped live attach every other arm
-    // uses (finding #12, delivery unification) - never a hand-built
-    // snapshot plus a direct unscoped host.subscribe. The session's
-    // baseline names the match and the revision it is a baseline OF,
-    // the GM viewer admits every scope, and the session refuses to
-    // retain the GM, so the launch gate never waits on the authority
-    // itself. `joinMember` cannot refuse here: the session opened at
-    // registration and `noteGmConnected` above cleared any pause.
+    // The same session hydration and scoped live attach as every other arm.
+    // The baseline names the match and its revision, the GM viewer admits
+    // every scope, and the session does not retain the GM, so the launch gate
+    // never waits on the authority itself. `joinMember` cannot refuse here:
+    // the session opened at registration and `noteGmConnected` above cleared
+    // any pause.
     const gmJoin = await entry.syncSession.joinMember(
       (event) => sendCampaignEvent(socket, matchId, event),
       verifiedPlayerId,
@@ -1154,10 +1121,8 @@ async function handleCampaignJoin({
   if (
     membership?.isActive(entry.campaignId, matchId, verifiedPlayerId) === true
   ) {
-    // Routed by MEMBERSHIP, not by the invite. Re-presenting
-    // `entry.roomCode` on their behalf worked only while the invite was
-    // still live, so expiring it locked out the people already inside -
-    // exactly backwards, since expiry exists to stop NEWCOMERS.
+    // Routed by MEMBERSHIP, not by the invite: an expired invite stops
+    // newcomers, not the people already inside.
     const rejoin = await entry.syncSession.joinMember(
       (event) => sendCampaignEvent(socket, matchId, event),
       verifiedPlayerId,
@@ -1206,28 +1171,15 @@ async function handleCampaignJoin({
     return;
   }
 
-  // No fallback to `entry.roomCode`. Substituting the session's OWN
-  // code for a missing one made omitting the invite equivalent to
-  // presenting the correct invite, so any authenticated player who knew
-  // the match id could join a campaign they were never invited to - the
-  // room code protected nothing against them. A newcomer must present a
-  // code; a durable member never reaches here, because the membership
-  // path above already admitted them. Presenting the CURRENT invite is
-  // also what distinguishes a returning guest (quoting `lastSeq`) from
-  // anyone who merely knows the match id.
-  // Seat before stream. The durable seat is claimed, and only then does
-  // resyncGuest or joinGuest hydrate - a refused newcomer must never
-  // leave with the baseline in hand. The store's bind transaction stays
-  // the single authority on seat count (two newcomers racing for the
-  // last seat are separated by the database, not by this pre-check),
-  // and a bound-but-unstreamed member is simply a durable member: a
-  // transient stream failure does not unseat them, and their retry
-  // takes the membership path.
-  const issuedInvite = entry.syncSession.getRoomCode();
-  if (
-    issuedInvite === null ||
-    normalizeRoomCode(envelope.roomCode ?? '') !== issuedInvite
-  ) {
+  // A newcomer must present the current invite. No fallback to
+  // `entry.roomCode`: then anyone who knew the match id could join.
+  // A durable member never reaches here.
+  //
+  // Seat before stream: a refused newcomer must never leave with the baseline
+  // in hand. The store's bind transaction is the single authority on seat
+  // count. A bound but unstreamed member is simply a durable member, whose
+  // retry takes the membership path.
+  if (!roomCodeAdmitsGuest(entry, envelope.roomCode)) {
     send(socket, errorFrame(matchId, 'UNKNOWN_MATCH', 'unknown-room-code'));
     return;
   }
@@ -1315,16 +1267,9 @@ async function handleCampaignProposal({
   entry: ICampaignHostRegistryEntry;
   matchId: string;
 }): Promise<void> {
-  // The envelope's identity is proved - the inbound guard closes any
-  // socket whose `playerId` differs from the one the connection
-  // authenticated as. The PROPOSAL carries its own author one level
-  // down, and that field was never compared to it, so a player could
-  // file a request under someone else's name.
-  //
-  // That matters because the field is not decoration: the GM's review
-  // surface renders `proposal.proposingPlayerId` directly, so it decides
-  // whose name sits next to a request the GM is about to approve. An
-  // unchecked string was choosing what the deciding authority believed.
+  // The envelope's identity is proved, but the PROPOSAL carries its own
+  // author one level down. The GM's review surface renders that field, so it
+  // must name the player who sent it.
   const claimedProposer = readStringField(
     envelope.proposal,
     'proposingPlayerId',
@@ -1398,15 +1343,9 @@ async function handleCampaignDecision({
   matchId: string;
 }): Promise<void> {
   if (envelope.playerId !== entry.hostPlayerId) {
-    // GM review is the entire point of `host-review` mode, and without
-    // this a guest could submit a proposal and immediately approve
-    // their own - committing it to the campaign with the GM never
-    // consulted. `handleCampaignHostIntent` has always checked this;
-    // the decision path simply never did.
-    //
-    // Comparing the ENVELOPE's playerId is safe because the inbound
-    // guard upstream closes any socket whose envelope claims an
-    // identity other than the one the connection proved.
+    // Without this a guest could approve their own proposal. The envelope's
+    // playerId is safe to compare because the inbound guard closes any socket
+    // whose envelope claims another identity.
     send(
       socket,
       errorFrame(

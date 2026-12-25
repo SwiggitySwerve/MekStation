@@ -11,8 +11,8 @@ import {
 import { loadEquipmentCatalog } from '@/utils/construction/equipmentBV/catalogLoader';
 import { techRoute } from '@/utils/construction/equipmentBVCatalogData';
 
-// The weapons list has display names. A normalized "LRT 15" may already
-// point to the other variant. Trust a complete native group only when the
+// The weapons list has display names, and "LRT 15" does not say which side's
+// launcher it is. Trust a complete native group only when the
 // two ids are the catalog's alternatives for that name (MtfFile.java:1052,
 // 1210-1212 at 48fcb2f64, ISLRT15.java:56-71 and CLLRT15.java:55-69), or when
 // both items have one display name, as the one-shot SRM launchers do.
@@ -28,9 +28,10 @@ function isOtherTechVariant(
     (name !== undefined && catalog.get(listed)?.name === name) ||
     names.some((alias) => {
       const route = techRoute(alias);
+      if (!route) return false;
+      const sides = [route.INNER_SPHERE, route.CLAN];
       return (
-        (route?.INNER_SPHERE === native && route.CLAN === listed) ||
-        (route?.CLAN === native && route.INNER_SPHERE === listed)
+        sides.includes(native) && (sides.includes(listed) || alias === listed)
       );
     })
   );

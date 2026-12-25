@@ -426,12 +426,13 @@ test.describe('Encounter Flow - Auto-Resolve', () => {
         /^(Turn limit reached|Last side standing|Your side has no units left|No units left on either side|Objective complete|(Your|Enemy) Force Crippled|Both Forces Crippled)$/,
       );
 
-      // On a phone the last column, Status, is not cut off.
+      // On a phone the last figure, Status, is not cut off.
       await page.setViewportSize({ width: 390, height: 844 });
       const results = page.getByTestId('victory-unit-summary');
       const box = (await results.boundingBox())!;
       const status = (await results
-        .getByRole('columnheader', { name: 'Status' })
+        .locator('[data-label="Status"]')
+        .first()
         .boundingBox())!;
       expect(status.x + status.width).toBeLessThanOrEqual(box.x + box.width);
 

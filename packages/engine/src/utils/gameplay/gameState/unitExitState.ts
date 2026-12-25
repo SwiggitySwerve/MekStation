@@ -93,7 +93,7 @@ export function applyNeuralInterfaceStateChanged(
   );
 }
 
-const DEFAULT_BATTLE_MORALE: Readonly<SideRecord<MoraleLevel>> = {
+export const DEFAULT_BATTLE_MORALE: Readonly<SideRecord<MoraleLevel>> = {
   [GameSide.Player]: 'STEADY',
   [GameSide.Opponent]: 'STEADY',
 };

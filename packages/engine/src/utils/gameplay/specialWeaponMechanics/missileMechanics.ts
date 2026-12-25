@@ -64,21 +64,16 @@ export function isNarcCompatibleMissileWeapon(weaponId: string): boolean {
     id.includes('lrm') ||
     id.includes('srm') ||
     id.includes('mml') ||
-    id.includes('nlrm') ||
     TORPEDO_LAUNCHER.test(id)
   );
 }
 
 export function isMRM(weaponId: string): boolean {
-  return (
-    weaponId.toLowerCase().startsWith('mrm') ||
-    weaponId.toLowerCase().includes('mrm')
-  );
+  return weaponId.toLowerCase().includes('mrm');
 }
 
 export function isNarc(weaponId: string): boolean {
-  const id = weaponId.toLowerCase();
-  return id === 'narc' || id === 'inarc' || id.includes('narc');
+  return weaponId.toLowerCase().includes('narc');
 }
 
 export function isSemiGuidedLRM(weaponId: string): boolean {

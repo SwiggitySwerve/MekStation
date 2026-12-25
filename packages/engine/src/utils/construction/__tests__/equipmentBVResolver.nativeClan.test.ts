@@ -1,5 +1,4 @@
 import { getWeaponData } from '@/engine/adapters/CompendiumAdapter.weaponData';
-import { normalizeEquipmentId as normalizeMTFEquipment } from '@/services/conversion/MTFParser.mapping';
 import { nativeClanWeapons } from '@/services/equipment/__tests__/NativeClanWeapons.test.helpers';
 import { ProtoLocation } from '@/types/unit/ProtoMechInterfaces';
 import {
@@ -24,7 +23,6 @@ describe.each(nativeClanWeapons)(
       names.flatMap((name) => [name, name.toLowerCase(), name.toUpperCase()]),
     )('resolves native %s', (name) => {
       expect(normalizeEquipmentId(name)).toBe(expected.id);
-      expect(normalizeMTFEquipment(name)).toBe(expected.id);
       expect(getEquipmentEntry(name)).toMatchObject({
         id: expected.id,
         techBase: 'CLAN',

@@ -224,6 +224,7 @@ export function prepareSerializedMechFacts(
     },
     {
       ignoreUnresolvedSummary: isNativeMtfWithCriticalSlots(raw),
+      cellsAreSource: isNativeMtfWithCriticalSlots(raw),
     },
   );
 

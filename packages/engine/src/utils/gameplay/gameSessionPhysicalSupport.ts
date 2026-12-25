@@ -97,7 +97,10 @@ export function departedTargetReason(
 export function appendInvalidPhysicalResolution(
   session: IGameSession,
   turn: number,
-  payload: IPhysicalAttackDeclaredPayload,
+  payload: Pick<
+    IPhysicalAttackDeclaredPayload,
+    'attackerId' | 'targetId' | 'attackType'
+  >,
   reason: string,
 ): IGameSession {
   return appendEvent(

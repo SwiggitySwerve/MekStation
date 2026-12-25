@@ -135,21 +135,5 @@ export function canFireFromArc(
   weaponArc: FiringArc,
   targetArc: FiringArc,
 ): boolean {
-  if (weaponArc === FiringArc.Front) {
-    return targetArc === FiringArc.Front;
-  }
-
-  if (weaponArc === FiringArc.Rear) {
-    return targetArc === FiringArc.Rear;
-  }
-
-  if (weaponArc === FiringArc.Left) {
-    return targetArc === FiringArc.Left;
-  }
-
-  if (weaponArc === FiringArc.Right) {
-    return targetArc === FiringArc.Right;
-  }
-
-  return false;
+  return weaponArc === targetArc;
 }

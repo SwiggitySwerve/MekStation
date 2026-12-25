@@ -48,8 +48,9 @@ import {
 } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
 import { physicalCriticalLocationEvents } from './gameSessionPhysicalCriticals';
+import { isLegLocation } from './hitLocation';
 import { isSmallUnit } from './infantry/identity';
-import { checkPhaseDamagePSR, isLegLocation } from './pilotingSkillRolls';
+import { checkPhaseDamagePSR } from './pilotingSkillRolls';
 import { criticalSlotsNow } from './weaponExplosion';
 
 export type AttackDamageResult = ReturnType<typeof resolveDamagePipeline>;

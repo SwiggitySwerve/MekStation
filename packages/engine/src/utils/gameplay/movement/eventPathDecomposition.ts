@@ -224,17 +224,11 @@ export function lateralShiftMpSurcharge(
   return resolveSingleForwardLateralShiftSurcharge(input);
 }
 
-function canDecomposeLateralStep(
-  input: Omit<IDecomposeMovementInput, 'mpUsed' | 'grid' | 'startedProne'>,
-): boolean {
-  return lateralShiftMpSurcharge(input) !== null;
-}
-
 /**
  * Single owner for subtracting pre-move reserves (standing / hull-down exit /
  * conversion / altitude control) from `mpUsed` before `decomposeMovementSteps`
  * compares against `lateralMovementCost`, strictly gated by
- * `canDecomposeLateralStep` so non-qualifying moves never collide with a
+ * `lateralShiftMpSurcharge` so non-qualifying moves never collide with a
  * lateral price.
  */
 export function resolveDecompositionMpUsedForLateralShift(
@@ -250,7 +244,7 @@ export function resolveDecompositionMpUsedForLateralShift(
   ) {
     return input.mpUsed;
   }
-  return canDecomposeLateralStep(travelInput(input))
+  return lateralShiftMpSurcharge(travelInput(input)) !== null
     ? Math.max(0, input.mpUsed - reservedCost)
     : input.mpUsed;
 }

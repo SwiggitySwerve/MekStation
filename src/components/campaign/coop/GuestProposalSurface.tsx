@@ -127,7 +127,8 @@ const GUEST_BLOCKED_REASON_ID = 'guest-command-blocked-reason';
 
 /**
  * The guest's campaign-action surface — proposal controls plus a live
- * proposal feed.
+ * proposal feed. On a page with nothing to propose, only whether the guest is
+ * in step with the host.
  */
 export function GuestProposalSurface({
   api,
@@ -143,6 +144,21 @@ export function GuestProposalSurface({
   const newestDecision = [...api.proposals]
     .reverse()
     .find((entry) => entry.status !== 'pending');
+
+  if (actions.length === 0) {
+    return (
+      <div data-testid="guest-proposal-surface">
+        {syncPosture && <CampaignSyncStateBanner posture={syncPosture} />}
+        {syncPosture?.recovery && (
+          <LifecycleRecoveryNotice
+            recovery={syncPosture.recovery}
+            side="guest"
+            onClear={onClearLifecycleRefusal}
+          />
+        )}
+      </div>
+    );
+  }
 
   return (
     <CampaignPanel

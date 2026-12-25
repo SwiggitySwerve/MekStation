@@ -30,7 +30,7 @@ export const SOURCE_LOOKUP_ALIASES: Readonly<Record<string, string>> = {
   'medium-chemical-laser': 'clan-medium-chemical-laser',
   'risc-hyper-laser': 'isrischyperlaser-registry',
   'wire-guided-missile-launcher': 'wire-guided-missile-launcher-registry',
-  // FU-101: the MTF crit token of ISFluidGun (48fcb2f6: 6 BV, 2 t, 2 slots).
+  // The MTF crit token of ISFluidGun (48fcb2f6: 6 BV, 2 t, 2 slots).
   'is fluid gun': 'fluid-gun',
   // Pinned EquipmentType lookup names; preserve the registered variant.
   'clapgaussrifle-ammo': 'apgaussrifle',
@@ -108,13 +108,13 @@ export const SOURCE_LOOKUP_ALIASES: Readonly<Record<string, string>> = {
   // name CLBALightMG), whatever the unit is.
   'machine gun (light)': 'machine-gun-light-registry',
   'machine-gun-light': 'machine-gun-light-registry',
-  // FU-101: the MTF crit token of Clan Mech Mortar-4 (48fcb2f6), which the
+  // The MTF crit token of Clan Mech Mortar-4 (48fcb2f6), which the
   // general normalizer shortens to "clan mech mortar".
   'clan mech mortar-4': 'clan-mech-mortar-4',
   // Lookup name of ISMASS (MiscType.java:4947-4950, 48fcb2f6), which the
   // general normalizer leaves as "clan mass".
   'clan mass': 'mass',
-  // FU-101 crit tokens with an existing record of Java's values (48fcb2f64):
+  // Crit tokens with an existing record of Java's values (48fcb2f64):
   // CLERPulseLaserSmall.java:59 (36 BV, 1.5 t), ISMekTaser.java:70 (40 BV, 4 t),
   // AmmoType.java:13938 / :14120 / :10867.
   clersmallpulselaser: 'clan-er-small-pulse-laser',
@@ -141,7 +141,7 @@ export const SOURCE_LOOKUP_ALIASES: Readonly<Record<string, string>> = {
   'is-ammo-mml-3-srm-artemis-capable': 'is-ammo-mml-3-srm-registry',
 };
 
-/** Exact native identities at MegaMek 48fcb2f6; FU-79 IDENTITY-REVIEW.md. */
+/** Exact native identities at MegaMek 48fcb2f6. */
 const NATIVE_IDENTITY_CORRECTIONS: Readonly<Record<string, string>> = {
   clerflamer: 'clan-er-flamer',
   'is heavy machine gun ammo': 'heavy-machine-gun-ammo-full',

@@ -23,7 +23,7 @@ import { createPersistedHost } from '@/lib/multiplayer/server/__tests__/matchHos
 import { DurableMatchStore } from '@/lib/multiplayer/server/DurableMatchStore';
 import { matchJournalBranchSegmentReader } from '@/lib/multiplayer/server/history/matchJournalBranchSegmentReader';
 import {
-  _resetProcessShadowStatsForTests,
+  _resetJournalMirrorFailuresForTests,
   _setCombatJournalAuthorityModeForTests,
 } from '@/lib/multiplayer/server/matchJournalAuthority';
 import {
@@ -139,7 +139,7 @@ export async function runSwampLaunchContract(
       getSQLiteService({
         path: path.join(directory, 'journal.db'),
       }).initialize();
-      _resetProcessShadowStatsForTests();
+      _resetJournalMirrorFailuresForTests();
     }
     _setCombatJournalAuthorityModeForTests(authority ? 'enabled' : 'off');
     const single =
@@ -414,7 +414,7 @@ export async function runSwampLaunchContract(
     store?.close();
     _setCombatJournalAuthorityModeForTests(null);
     if (mode === 'hosted-enabled') {
-      _resetProcessShadowStatsForTests();
+      _resetJournalMirrorFailuresForTests();
       resetSQLiteService();
     }
     await rm(directory, { recursive: true, force: true });

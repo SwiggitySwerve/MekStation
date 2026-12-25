@@ -147,12 +147,7 @@ export function hydrateHasMASCFromFullUnit(fullUnit: IFullUnit): boolean {
   ).movement;
   if (movement?.hasMASC === true) return true;
 
-  return (
-    movementEnhancementsContainSignal(fullUnit, isMASCSignal) ||
-    equipmentSignalsFromFullUnit(fullUnit).some((signal) =>
-      isMASCSignal(signal.id),
-    )
-  );
+  return hasMountedItem(fullUnit, isMASCSignal);
 }
 
 export function hydrateHasSuperchargerFromFullUnit(
@@ -165,12 +160,7 @@ export function hydrateHasSuperchargerFromFullUnit(
   ).movement;
   if (movement?.hasSupercharger === true) return true;
 
-  return (
-    movementEnhancementsContainSignal(fullUnit, isSuperchargerSignal) ||
-    equipmentSignalsFromFullUnit(fullUnit).some((signal) =>
-      isSuperchargerSignal(signal.id),
-    )
-  );
+  return hasMountedItem(fullUnit, isSuperchargerSignal);
 }
 
 function isTargetingComputerSignal(id: string): boolean {

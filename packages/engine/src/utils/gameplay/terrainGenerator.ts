@@ -141,7 +141,6 @@ function selectTerrainFromWeights(
   weights: Partial<Record<TerrainType, number>>,
   roll: number,
   noiseValue: number,
-  elevation: number,
   isLowElevation: boolean,
 ): TerrainType {
   const entries = Object.entries(weights) as [TerrainType, number][];
@@ -225,7 +224,6 @@ export function generateTerrain(config: TerrainGeneratorConfig): IHexTerrain[] {
         weights,
         roll,
         (terrainNoise + 1) / 2,
-        clampedElevation,
         isLowElevation,
       );
 

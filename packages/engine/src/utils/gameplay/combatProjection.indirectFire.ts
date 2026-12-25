@@ -1,6 +1,5 @@
 import type {
   IGameState,
-  IGameUnit,
   IHexCoordinate,
   IHexGrid,
   IndirectFireBasis,
@@ -75,8 +74,6 @@ export function deriveIndirectFireProjection({
   grid,
   optionalRules,
   losContext,
-  pilotSpasByUnitId,
-  rosterUnits,
   semiGuidedEquipment,
 }: {
   readonly attacker: IUnitToken;
@@ -89,8 +86,6 @@ export function deriveIndirectFireProjection({
   readonly grid: IHexGrid;
   readonly optionalRules?: readonly string[];
   readonly losContext?: ICombatLineOfSightContext;
-  readonly pilotSpasByUnitId?: Readonly<Record<string, readonly string[]>>;
-  readonly rosterUnits?: readonly Pick<IGameUnit, 'id' | 'unitType'>[];
   readonly semiGuidedEquipment?: IWeaponEquipmentFlags;
 }): IIndirectFireProjection | undefined {
   if (!directLosBlocked || !combatState) return undefined;
@@ -109,9 +104,7 @@ export function deriveIndirectFireProjection({
     gameState: combatState,
     grid,
     targetEntityId: targetUnitId,
-    pilotSpasByUnitId,
     optionalRules,
-    rosterUnits,
     losContext,
     directLosBlocked: true,
     semiGuidedEquipment,

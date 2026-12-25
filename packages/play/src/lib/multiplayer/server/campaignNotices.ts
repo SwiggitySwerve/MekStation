@@ -3,7 +3,8 @@
  * changed or a member reviewed them (`announceRulesReview`), its public
  * forces changed, or the game master acted in private. The names and roles of
  * the forces are in the saved record only, so the save itself announces them
- * (`announceForceDetails`), and only for forces the log has made public.
+ * (`announceForceDetails`), and only for forces the log has made public. The
+ * campaign's House or Clan is there too and is announced the same way.
  *
  * Rules and forces are saved in a whole-state `CampaignSnapshotPublished`,
  * and the wire gate withholds that snapshot from a player who was withheld an
@@ -194,13 +195,30 @@ export function watchCampaignNotices(
     },
     saved: (before, after) =>
       onceSeeded(() => {
-        if (publicDetailsMoved(current, before, after))
+        if (
+          before.factionId !== after.factionId ||
+          publicDetailsMoved(current, before, after)
+        )
           changed('CampaignForcesChanged');
       }),
   };
 }
 
-const hubs = new WeakMap<object, ICampaignNoticeHub>();
+const HUBS_SLOT_KEY = Symbol.for('mekstation.multiplayer.campaignNoticeHubs');
+
+type GlobalHubsSlot = typeof globalThis & {
+  [HUBS_SLOT_KEY]?: WeakMap<object, ICampaignNoticeHub>;
+};
+
+/**
+ * The hubs of the process, held on globalThis like the campaign registry whose
+ * entries own them: the socket admits a guest in one module graph of the
+ * server, and the campaign route announces a save in another.
+ */
+const hubs = ((globalThis as GlobalHubsSlot)[HUBS_SLOT_KEY] ??= new WeakMap<
+  object,
+  ICampaignNoticeHub
+>());
 
 /**
  * The one notice hub for `owner` (a campaign registry entry). It holds a
@@ -261,8 +279,8 @@ export function announceRulesReview(owner: object): void {
 }
 
 /**
- * The host saved `after` over `before`: tells the guests if the name, size,
- * type or role of a public force moved. A force the log has not made public
+ * The host saved `after` over `before`: tells the guests if the campaign's
+ * House or Clan changed, or the name, size, type or role of a public force. A force the log has not made public
  * is passed over in silence.
  */
 export function announceForceDetails(

@@ -109,19 +109,9 @@ function normalizeIndexEntry(unit: IUnitIndexEntry): IUnitIndexEntry {
 }
 
 /**
- * Unit search service interface
- */
-export interface IUnitSearchService {
-  initialize(): Promise<void>;
-  getAllUnits(family?: UnitFamily | 'all'): readonly IUnitIndexEntry[];
-  getUnitById(id: string, family?: UnitFamily): IUnitIndexEntry | undefined;
-  rebuildIndex(): Promise<void>;
-}
-
-/**
  * Unit Search Service implementation
  */
-export class UnitSearchService implements IUnitSearchService {
+export class UnitSearchService {
   private allUnits: Map<string, IUnitIndexEntry> = new Map();
   private initialized = false;
   private initPromise: Promise<void> | null = null;

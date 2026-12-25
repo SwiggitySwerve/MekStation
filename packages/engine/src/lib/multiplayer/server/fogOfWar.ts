@@ -3,7 +3,6 @@ import {
   type GamePhase,
   type GameSide,
   type GameEventPayload,
-  type GameEventVisibility,
   type IAttackResolvedPayload,
   type IGameCreatedPayload,
   type IGameEvent,
@@ -30,8 +29,6 @@ import {
   withoutHiddenSweptUnits,
 } from './fogOfWarCreditRedaction';
 import { redactNonOwnerGameCreatedUnit } from './fogOfWarUnitRedaction';
-
-export type FogEventVisibility = GameEventVisibility;
 
 export interface IFogOfWarConfig {
   readonly fogOfWar?: boolean;
@@ -126,12 +123,6 @@ export class FogOfWarVisibilityCache {
 
 const stateCaches = new WeakMap<IGameState, FogOfWarVisibilityCache>();
 
-export function classifyEventVisibility(
-  event: Pick<IGameEvent, 'type' | 'visibility'>,
-): FogEventVisibility {
-  return classifyGameEventVisibility(event);
-}
-
 export function filterEventForPlayer(
   event: IGameEvent,
   playerId: string,
@@ -176,7 +167,7 @@ export function filterEventForPlayer(
   invalidateCacheForEvent(event, cache);
   const context = createFilterContext(playerId, state, options, cache);
 
-  switch (classifyEventVisibility(event)) {
+  switch (classifyGameEventVisibility(event)) {
     case 'public':
       return filterPublicEvent(event, context);
     case 'actor-only':
