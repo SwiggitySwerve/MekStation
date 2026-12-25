@@ -571,8 +571,6 @@ test.describe('organic campaign contract acceptance', () => {
       await expect(page.getByTestId('auto-resolve-btn')).toBeEnabled({
         timeout: 20_000,
       });
-      // The contract sets the objective.
-      await expect(page.getByTestId('victory-condition-select')).toBeDisabled();
     },
   );
 
@@ -587,7 +585,8 @@ test.describe('organic campaign contract acceptance', () => {
       await expect(page.getByText(ALLY)).toBeVisible();
       await page.getByTestId('launch-mission-direct').click();
       await page.waitForURL(/\/gameplay\/encounters\//, { timeout: 30_000 });
-      await page.getByTestId('launch-encounter-btn').click();
+      // The contract sets the objective.
+      await expect(page.getByTestId('victory-condition-select')).toBeDisabled();
       const listed = page.getByTestId('ally-row');
       await expect(listed).toContainText('Griffin GRF-1N');
       await expect(listed).toContainText('Employer, played by the computer');
