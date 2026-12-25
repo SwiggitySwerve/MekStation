@@ -88,22 +88,21 @@ export function meltHex<Log extends ICombatLog>(
     ({ type }) => type === TerrainType.Water || type === TerrainType.Mud,
   );
   const { phase, turn } = log.currentState;
-  return dropThroughIce(
-    appendEvent(
-      log,
-      createTerrainChangedEvent(log.id, log.events.length, turn, phase, {
-        hex: tile.coord,
-        terrain: terrainStringFromFeatures(
-          wet ? left : [...left, { type: TerrainType.Mud, level: 1 }],
-        ),
-        elevation: tile.elevation,
-        previousTerrain: tile.terrain,
-        previousElevation: tile.elevation,
-        reason: 'melted',
-        sourceUnitId,
-      }),
-    ),
-    hex,
-    { d6Roller, grid },
+  const melted = appendEvent(
+    log,
+    createTerrainChangedEvent(log.id, log.events.length, turn, phase, {
+      hex: tile.coord,
+      terrain: terrainStringFromFeatures(
+        wet ? left : [...left, { type: TerrainType.Mud, level: 1 }],
+      ),
+      elevation: tile.elevation,
+      previousTerrain: tile.terrain,
+      previousElevation: tile.elevation,
+      reason: 'melted',
+      sourceUnitId,
+    }),
   );
+  return features.some(({ type }) => type === TerrainType.Ice)
+    ? dropThroughIce(melted, hex, { d6Roller, grid })
+    : melted;
 }
