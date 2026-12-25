@@ -230,16 +230,20 @@ export function CoopMissionLaunchSurface({
             refreshKey={rulesPrompts}
           />
         )}
-        {(battle || guest) && (
+        {battle && (
           <CampaignFactList
             className="max-w-xl"
             data-testid="coop-launch-battle"
-            facts={
-              battle
-                ? battleFacts(battle, loadedCampaign.forces, () => groundText)
-                : [{ label: 'Ground', value: groundText }]
-            }
+            facts={battleFacts(battle, loadedCampaign.forces, () => groundText)}
           />
+        )}
+        {guest && !battle && (
+          <p
+            data-testid="coop-guest-ground"
+            className="border-border-theme-subtle text-text-theme-secondary max-w-xl rounded border px-3 py-2 text-sm font-medium"
+          >
+            Ground · {groundText}
+          </p>
         )}
         {!guest && (
           <MissionGroundControl

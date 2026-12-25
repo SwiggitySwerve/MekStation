@@ -1460,7 +1460,7 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
       coopSession: createGuestCoopSession(MATCH, 'ABC234'),
     });
     await act(async () => render(<CoopMissionLaunchPage />));
-    const facts = () => screen.getByTestId('coop-launch-battle');
+    const facts = () => screen.getByTestId('coop-guest-ground');
     expect(facts()).toHaveTextContent('Clear, Unless the Host Changes It');
     sockets[0].open();
     const hostPick = {
