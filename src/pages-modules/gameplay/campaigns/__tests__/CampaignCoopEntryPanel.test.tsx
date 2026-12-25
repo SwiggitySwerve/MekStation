@@ -1,5 +1,6 @@
 import {
   act,
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -850,6 +851,23 @@ describe('CampaignCoopEntryPanel guest creator binding (P2CG1G2, G2-BOOT-1)', ()
       );
     },
   );
+
+  it('leaves a player where they went during the read of the record', async () => {
+    let answer: (loaded: boolean) => void = () => undefined;
+    mockLoadCampaign.mockImplementationOnce(
+      () => new Promise((resolve) => (answer = resolve)),
+    );
+    respond(identity);
+    await submitJoin();
+    await waitFor(() => expect(mockEntrySockets).toHaveLength(1));
+    await act(async () => mockEntrySockets[0].inject(snapshot()));
+    await waitFor(() =>
+      expect(mockLoadCampaign).toHaveBeenCalledWith('guest-campaign-1'),
+    );
+    cleanup();
+    await act(async () => answer(true));
+    expect(mockRouterPush).not.toHaveBeenCalled();
+  });
 
   it('surfaces an unsettled-campaign guest refusal and closes its join transport', async () => {
     const message =
