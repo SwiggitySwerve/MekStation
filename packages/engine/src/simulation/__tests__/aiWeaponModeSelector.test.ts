@@ -2,16 +2,11 @@
  * Tests for the AI Weapon-Mode Selector — multi-mode weapon mode choice.
  *
  * Covers `add-ai-resource-planning` Requirement "Multi-Mode Weapon Selection":
- * scenarios "LB-X picks cluster against an exposed target", "LB-X picks slug
- * against a fresh target", "Rate-of-fire weapon drops to single fire under
+ * scenarios "Rate-of-fire weapon drops to single fire under
  * heat pressure", and "Single-mode weapon passes through unchanged".
  */
 
-import type {
-  IAIStructureState,
-  IWeapon,
-  IWeaponFiringModes,
-} from '../ai/types';
+import type { IWeapon, IWeaponFiringModes } from '../ai/types';
 
 import {
   type IWeaponModeContext,
@@ -111,25 +106,9 @@ function singleModeWeapon(): IWeapon {
   };
 }
 
-const FRESH_STRUCTURE: IAIStructureState = {
-  armorByLocation: { center_torso: 21, left_torso: 14, right_torso: 14 },
-  armorMaxByLocation: { center_torso: 21, left_torso: 14, right_torso: 14 },
-  internalByLocation: { center_torso: 11, left_torso: 7, right_torso: 7 },
-  internalMaxByLocation: { center_torso: 11, left_torso: 7, right_torso: 7 },
-};
-
-const EXPOSED_STRUCTURE: IAIStructureState = {
-  armorByLocation: { center_torso: 21, left_torso: 0, right_torso: 14 },
-  armorMaxByLocation: { center_torso: 21, left_torso: 14, right_torso: 14 },
-  internalByLocation: { center_torso: 11, left_torso: 3, right_torso: 7 },
-  internalMaxByLocation: { center_torso: 11, left_torso: 7, right_torso: 7 },
-};
-
 function ctx(overrides: Partial<IWeaponModeContext> = {}): IWeaponModeContext {
   return {
     distance: 5,
-    targetStructure: FRESH_STRUCTURE,
-    targetEvading: false,
     heatHeadroom: 100,
     ammoTurnsRemaining: Infinity,
     ...overrides,
@@ -138,42 +117,40 @@ function ctx(overrides: Partial<IWeaponModeContext> = {}): IWeaponModeContext {
 
 describe('AIWeaponModeSelector.selectWeaponMode', () => {
   describe('LB-X cluster/slug', () => {
-    it('picks cluster against an armour-stripped target', () => {
-      const sel = selectWeaponMode(
-        lbxWeapon(),
-        ctx({ targetStructure: EXPOSED_STRUCTURE }),
-        true,
-      );
-      expect(sel.modeId).toBe('Cluster');
-      expect(sel.effectiveDamage).toBe(6);
-    });
+    // Green and Regular computers too: picking a round is no finer skill.
+    it.each([true, false])(
+      'fires the round the target calls for (mode selection %s)',
+      (enabled) => {
+        const pick = (cluster: boolean, distance: number) =>
+          selectWeaponMode(
+            lbxWeapon(),
+            ctx({ callsForCluster: () => cluster, distance }),
+            enabled,
+          );
+        expect(pick(true, 4)).toMatchObject({
+          modeId: 'Cluster',
+          effectiveDamage: 6,
+        });
+        expect(pick(false, 4)).toMatchObject({
+          modeId: 'Direct',
+          effectiveDamage: 10,
+        });
+        expect(pick(false, 14).modeId).toBe('Direct');
+      },
+    );
 
-    it('picks cluster against an evading target even when fresh', () => {
-      const sel = selectWeaponMode(
-        lbxWeapon(),
-        ctx({ targetStructure: FRESH_STRUCTURE, targetEvading: true }),
-        true,
-      );
-      expect(sel.modeId).toBe('Cluster');
-    });
-
-    it('picks slug against a fresh fully-armoured target at short range', () => {
-      const sel = selectWeaponMode(
-        lbxWeapon(),
-        ctx({ targetStructure: FRESH_STRUCTURE, distance: 4 }),
-        true,
-      );
-      expect(sel.modeId).toBe('Direct');
-      expect(sel.effectiveDamage).toBe(10);
-    });
-
-    it('picks cluster against a fresh target beyond short range', () => {
-      const sel = selectWeaponMode(
-        lbxWeapon(),
-        ctx({ targetStructure: FRESH_STRUCTURE, distance: 14 }),
-        true,
-      );
-      expect(sel.modeId).toBe('Cluster');
+    it('fires the round it has left', () => {
+      const pick = (cluster: boolean) =>
+        selectWeaponMode(
+          lbxWeapon(),
+          ctx({
+            callsForCluster: () => cluster,
+            hasRounds: ({ id }) => (id === 'Cluster') !== cluster,
+          }),
+          true,
+        ).modeId;
+      expect(pick(true)).toBe('Direct');
+      expect(pick(false)).toBe('Cluster');
     });
   });
 
@@ -266,13 +243,7 @@ describe('AIWeaponModeSelector.selectWeaponMode', () => {
 
     it('mode selection disabled forces the default mode on a multi-mode weapon', () => {
       // weaponModeSelection = false (the Green/Regular inert path).
-      const sel = selectWeaponMode(
-        lbxWeapon(),
-        ctx({ targetStructure: EXPOSED_STRUCTURE }),
-        false,
-      );
-      // Default LB-X mode is slug — even against an exposed target the
-      // selector is bypassed entirely.
+      const sel = selectWeaponMode(ultraWeapon(), ctx(), false);
       expect(sel.modeId).toBe('Direct');
     });
   });

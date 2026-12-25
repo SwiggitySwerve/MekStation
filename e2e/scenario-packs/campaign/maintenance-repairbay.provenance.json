@@ -1,7 +1,7 @@
 {
   "genesisSource": "fast-forward:maintenance-repairbay",
-  "mintedAt": "2026-12-25T02:51:18.350Z",
-  "baseCommit": "5fa01b8b65c80f8f5d6a88a54236c1012184e3c1",
+  "mintedAt": "2026-12-25T10:27:43.652Z",
+  "baseCommit": "123516a31de041ab3928eba18517c4519778380d",
   "invariantSummary": {
     "battles": [
       {
@@ -89,7 +89,7 @@
             "armorRemaining": {
               "head": 4,
               "center_torso": 7,
-              "left_torso": 10,
+              "left_torso": 5,
               "right_torso": 5
             },
             "internalsRemaining": {
@@ -97,6 +97,7 @@
               "center_torso": 10,
               "left_torso": 5,
               "right_torso": 5,
+              "left_torso_rear": 5,
               "center_torso_rear": 10,
               "right_torso_rear": 5
             }
@@ -110,14 +111,13 @@
               "head": 9,
               "center_torso": 10,
               "left_torso": 10,
-              "right_torso": 5
+              "right_torso": 10
             },
             "internalsRemaining": {
               "head": 3,
               "center_torso": 10,
               "left_torso": 5,
               "right_torso": 5,
-              "right_torso_rear": 5,
               "center_torso_rear": 10
             }
           },
@@ -211,19 +211,20 @@
             "unitId": "opponent-1-crosscut-ed-x4k-loggermech",
             "side": "opponent",
             "destroyed": false,
-            "finalStatus": "intact",
+            "finalStatus": "damaged",
             "armorRemaining": {
               "head": 9,
               "center_torso": 20,
               "left_torso": 5,
-              "right_torso": 10
+              "right_torso": 5
             },
             "internalsRemaining": {
               "head": 3,
               "center_torso": 10,
               "left_torso": 5,
               "right_torso": 5,
-              "left_torso_rear": 5
+              "left_torso_rear": 5,
+              "right_torso_rear": 5
             }
           },
           {
@@ -235,21 +236,20 @@
               "head": 9,
               "center_torso": 20,
               "left_torso": 10,
-              "right_torso": 5
+              "right_torso": 10
             },
             "internalsRemaining": {
               "head": 3,
               "center_torso": 10,
               "left_torso": 5,
-              "right_torso": 5,
-              "right_torso_rear": 5
+              "right_torso": 5
             }
           },
           {
             "unitId": "opponent-3-locust-lct-1v",
             "side": "opponent",
             "destroyed": false,
-            "finalStatus": "intact",
+            "finalStatus": "damaged",
             "armorRemaining": {
               "head": 9,
               "center_torso": 15,
@@ -361,8 +361,8 @@
     "xpCounters": [
       {
         "unitId": "ff-roster-unit-1",
-        "xp": 4,
-        "campaignXpEarned": 4,
+        "xp": 5,
+        "campaignXpEarned": 5,
         "campaignKills": 1,
         "campaignMissions": 1
       },

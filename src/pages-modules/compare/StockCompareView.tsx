@@ -5,7 +5,7 @@ import { useEffect, useState, useCallback, useId } from 'react';
 
 import type { IUnitDetails } from '@/types/pages';
 
-import { Input } from '@/components/ui';
+import { Input, Notice } from '@/components/ui';
 import {
   ComparisonGrid,
   CompareSearchResults,
@@ -25,6 +25,8 @@ export function StockCompareView(): React.ReactElement {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedUnits, setSelectedUnits] = useState<IUnitDetails[]>([]);
   const [loadingUnits, setLoadingUnits] = useState<Set<string>>(new Set());
+  /** Name of the last picked unit when it could not be loaded. */
+  const [failedUnit, setFailedUnit] = useState<string | null>(null);
   const hintId = useId();
   const full = selectedUnits.length >= MAX_COMPARE;
 
@@ -73,6 +75,7 @@ export function StockCompareView(): React.ReactElement {
       if (selectedUnits.some((u) => u.id === entry.id)) return;
 
       setLoadingUnits((prev) => new Set(prev).add(entry.id));
+      setFailedUnit(null);
 
       try {
         const response = await fetch(
@@ -83,16 +86,16 @@ export function StockCompareView(): React.ReactElement {
           data?: IUnitDetails;
         };
 
-        if (data.success && data.data) {
-          // Other picks may have landed while this one loaded.
-          setSelectedUnits((prev) =>
-            prev.length >= MAX_COMPARE
-              ? prev
-              : [...prev, data.data as IUnitDetails],
-          );
-        }
+        const unit = data.success ? data.data : undefined;
+        if (!unit) throw new Error(`No unit data for ${entry.id}`);
+        // Other picks may have landed while this one loaded.
+        setSelectedUnits((prev) =>
+          prev.length >= MAX_COMPARE ? prev : [...prev, unit],
+        );
+        setSearchTerm('');
       } catch (err) {
         logger.error('Failed to load unit:', err);
+        setFailedUnit(entry.name);
       } finally {
         setLoadingUnits((prev) => {
           const next = new Set(prev);
@@ -100,8 +103,6 @@ export function StockCompareView(): React.ReactElement {
           return next;
         });
       }
-
-      setSearchTerm('');
     },
     [selectedUnits],
   );
@@ -123,6 +124,11 @@ export function StockCompareView(): React.ReactElement {
           variant="large"
           aria-label="Search units to compare"
         />
+
+        <Notice className="mt-2">
+          {failedUnit &&
+            `Could not load ${failedUnit}. Pick it again to retry.`}
+        </Notice>
 
         <CompareSearchResults
           catalogStatus={typeof catalog === 'string' ? catalog : 'ready'}

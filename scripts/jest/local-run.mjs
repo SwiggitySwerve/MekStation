@@ -1,6 +1,6 @@
 /**
  * Keeps local Jest runs small. Hosted CI (the `CI` variable) is never changed:
- * no refusal, no slot, no worker limit.
+ * no refusal, no slot, no worker limit, no memory limit.
  *
  * At most SLOTS runs work at once on this machine, whichever worktree they
  * start in. A slot is a lock on /tmp/mek-test-slot-<n>, held by the `flock`
@@ -12,6 +12,10 @@ import { spawnSync } from 'node:child_process';
 const SLOTS = [1, 2, 3];
 const SLOT_BUSY = 75;
 const LOCAL_WORKERS = 3;
+/** Without a limit V8 lets a worker grow past 3 GB before it cleans up. */
+const LOCAL_HEAP_MB = 1500;
+/** Sets another limit in MB; 0 is none. */
+const HEAP_ENV = 'MEK_JEST_HEAP_MB';
 
 /** Jest options whose value is the next argument, so that is not a file. */
 const TAKES_VALUE =
@@ -73,8 +77,40 @@ export const withFewWorkers = (args) =>
     ? args
     : [...args, `--maxWorkers=${LOCAL_WORKERS}`];
 
-/** spawnSync that first waits for a free slot when it runs locally. */
+const heapLimit = (env) => Number(env[HEAP_ENV] || LOCAL_HEAP_MB);
+
+/** Whether this file limits the heap: not on hosted CI, nor over a limit in NODE_OPTIONS. */
+const limitsHeap = (env) =>
+  !isHosted(env) &&
+  heapLimit(env) > 0 &&
+  !/--max[-_]old[-_]space[-_]size/.test(env.NODE_OPTIONS ?? '');
+
+/** `env` with the heap limit for a local Jest and its workers. */
+export function withHeapLimit(env = process.env) {
+  if (!limitsHeap(env)) return env;
+  const limit = `--max-old-space-size=${heapLimit(env)}`;
+  return { ...env, NODE_OPTIONS: `${env.NODE_OPTIONS ?? ''} ${limit}`.trim() };
+}
+
+/** What a failed local run says about the limit, or null when it had none. */
+export function heapLimitHint(env = process.env) {
+  if (!limitsHeap(env)) return null;
+  return `If a test above ran out of memory, that is the local limit of ${heapLimit(env)} MB for each Jest process, not a broken test: ${HEAP_ENV}=4000 raises it, 0 removes it.`;
+}
+
+/** spawnSync of Jest that first waits for a free slot when it runs locally. */
 export function spawnInSlot(command, args, options) {
+  const env = options?.env ?? process.env;
+  const result = spawnWhenFree(command, args, {
+    ...options,
+    env: withHeapLimit(env),
+  });
+  const hint = heapLimitHint(env);
+  if (result.status !== 0 && hint) console.error(hint);
+  return result;
+}
+
+function spawnWhenFree(command, args, options) {
   const useSlots =
     !isHosted() &&
     !args.some((arg) => HOLDS_NO_SLOT.test(arg)) &&

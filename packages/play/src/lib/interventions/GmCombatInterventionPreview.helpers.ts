@@ -164,7 +164,7 @@ export function validateAttackResolutionCorrection(
     !isFiniteNumber(correction.toHitNumber) ||
     typeof correction.hit !== 'boolean'
   ) {
-    return 'Attack-resolution correction requires attackId, attackerId, targetId, weaponId, numeric roll/toHitNumber, and hit.';
+    return 'Choose the attack to correct, its roll and whether it hit.';
   }
 
   return undefined;

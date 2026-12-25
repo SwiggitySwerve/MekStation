@@ -46,6 +46,7 @@ export interface IServerBattleProps {
   readonly session: IGameSession;
   readonly playerSide: GameSide;
   readonly activeUnitId: string | null;
+  /** Undefined while the designs are still being read. */
   readonly playerAdapted?: readonly ISoloCombatProfile[];
   readonly movementCapabilities?: ReadonlyMap<string, IMovementCapability>;
   readonly gate: CommandAvailability;
@@ -263,10 +264,16 @@ function ProjectedBattle({
             else send({ kind: 'AdvancePhase' });
           },
         };
-  const missingProfile =
-    !!actor &&
-    ((state.phase === GamePhase.Movement && !movement.capability) ||
-      (state.phase !== GamePhase.Movement && !display.unitWeapons[actor]));
+  const known =
+    !actor ||
+    (state.phase === GamePhase.Movement
+      ? movement.capability
+      : display.unitWeapons[actor]);
+  const missingProfile = known
+    ? undefined
+    : playerAdapted
+      ? 'unavailable'
+      : 'loading';
   const melee = useServerMelee({
     key: orderKey,
     session,
