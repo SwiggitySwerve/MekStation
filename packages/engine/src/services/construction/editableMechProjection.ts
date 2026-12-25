@@ -11,12 +11,14 @@ import type {
   IMountedEquipmentInstance,
 } from '@/types/equipment/MountedEquipment';
 import type { Era } from '@/types/temporal/Era';
+import type { ISerializedStructure } from '@/types/unit/UnitSerialization';
 import type { UnitState } from '@/unit-editor/unitState';
 import type { JumpJetType } from '@/utils/construction/movementCalculations';
 import type { UnitData } from '@/utils/construction/validate-bv-types';
 
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { EngineType } from '@/types/construction/EngineType';
+import { mapDonorStructureType } from '@/types/construction/InternalStructureType';
 import {
   resolveUnitChassisTechBase,
   serializeComponentTechBases,
@@ -28,6 +30,7 @@ import { calculateRatedWalkMP } from '@/utils/construction/engineCalculations';
 import { mountedCriticalName } from '@/utils/construction/equipmentBVCatalogData';
 import { mechJumpMP } from '@/utils/construction/frankenJump';
 import { getSlotParts } from '@/utils/construction/slotOperations/parts';
+import { frankenDonorTypeName } from '@/utils/construction/structureCalculations';
 import {
   joinPairedSlotTexts,
   pairedSlotTexts,
@@ -257,38 +260,62 @@ export interface IMechBVContext {
   readonly sourceOnlySlots?: readonly ISourceOnlyCriticalSlot[];
 }
 
+/** The structure type of one location; a FrankenMek states its own there. */
+function structureTypeAt(
+  location: MechLocation,
+  type: IEditableMech['structureType'],
+  franken: ISerializedStructure | undefined,
+): IEditableMech['structureType'] {
+  return franken?.typeByLocation
+    ? mapDonorStructureType(frankenDonorTypeName(franken, location))
+    : type;
+}
+
 /**
- * A source armor or structure marker is gone once the live type of its kind
- * differs from the loaded baseline: changing that type replaces the old
- * markers. Other source-only cells are never removed by a type change.
+ * A source armor or structure marker is gone once the live type of its kind,
+ * in a FrankenMek that of its location, differs from the loaded baseline:
+ * changing that type replaces the old markers. Other source-only cells are
+ * never removed by a type change.
  */
 export function isSourceMarkerRemoved(
-  cell: Pick<ISourceOnlyCriticalSlot, 'kind'>,
-  types: IMechBVContext['types'],
-  armorType: IEditableMech['armorType'],
-  internalStructureType: IEditableMech['structureType'],
+  cell: Pick<ISourceOnlyCriticalSlot, 'kind' | 'location'>,
+  { types, source }: Pick<IMechBVContext, 'types' | 'source'>,
+  live: Pick<IEditableMech, 'armorType' | 'structureType' | 'frankenStructure'>,
 ): boolean {
-  if (cell.kind === 'armor-marker') return armorType !== types.armorType;
+  if (cell.kind === 'armor-marker') return live.armorType !== types.armorType;
   if (cell.kind === 'structure-marker')
-    return internalStructureType !== types.internalStructureType;
+    return (
+      structureTypeAt(
+        cell.location,
+        live.structureType,
+        live.frankenStructure,
+      ) !==
+      structureTypeAt(
+        cell.location,
+        types.internalStructureType,
+        source.structure,
+      )
+    );
   return false;
 }
 
 /** The source cells a save of this unit writes back; nothing may take them. */
 export function keptSourceCells(
-  state: Pick<UnitState, 'armorType' | 'internalStructureType'> & {
+  state: Pick<
+    UnitState,
+    'armorType' | 'internalStructureType' | 'frankenStructure'
+  > & {
     readonly bvContext?: IMechBVContext;
   },
 ): readonly ISourceOnlyCriticalSlot[] {
   const context = state.bvContext;
   return (context?.sourceOnlySlots ?? []).filter(
     (cell) =>
-      !isSourceMarkerRemoved(
-        cell,
-        context!.types,
-        state.armorType,
-        state.internalStructureType,
-      ),
+      !isSourceMarkerRemoved(cell, context!, {
+        armorType: state.armorType,
+        structureType: state.internalStructureType,
+        frankenStructure: state.frankenStructure,
+      }),
   );
 }
 
@@ -410,12 +437,12 @@ export function buildEditableMechBVInput(mech: IEditableMech): UnitData {
     );
   };
   // A changed armor or structure type drops its old source markers.
-  if (types)
-    for (const cell of context?.sourceOnlySlots ?? []) {
+  if (context)
+    for (const cell of context.sourceOnlySlots ?? []) {
       const cells = criticalSlots[critLocation(cell.location)];
       if (
         cells?.[cell.slot] === cell.text &&
-        isSourceMarkerRemoved(cell, types, mech.armorType, mech.structureType)
+        isSourceMarkerRemoved(cell, context, mech)
       )
         cells[cell.slot] = null;
     }

@@ -2,13 +2,15 @@
  * The Structure tab's FrankenMek switch and donor tonnage fields, and the
  * armor limits that follow them.
  */
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
 import { buildArmorData } from '@/components/customizer/tabs/ArmorTab.logic';
 import { StructureTab } from '@/components/customizer/tabs/StructureTab';
 import { createUnitStore, UnitStoreContext } from '@/stores/unit/useUnitStore';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
+import { InternalStructureType } from '@/types/construction/InternalStructureType';
+import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import {
@@ -45,7 +47,7 @@ it('says why a Standard design cannot be a FrankenMek', () => {
   expect(
     screen.getByText(/needs the Experimental rules level/),
   ).toBeInTheDocument();
-  expect(screen.queryByText('Donor Tonnage')).not.toBeInTheDocument();
+  expect(screen.queryByText(/^Donor Tonnage/)).not.toBeInTheDocument();
 });
 
 it('turns a design into a FrankenMek and changes a donor tonnage', () => {
@@ -71,6 +73,29 @@ it('turns a design into a FrankenMek and changes a donor tonnage', () => {
   fireEvent.click(frankenSwitch());
   expect(store.getState().frankenStructure).toBeUndefined();
   expect(screen.getByLabelText('Structure')).toBeEnabled();
+});
+
+it('changes the structure type of one location', () => {
+  const store = renderTab({ rulesLevel: RulesLevel.EXPERIMENTAL });
+  fireEvent.click(frankenSwitch());
+  const arm = screen.getByLabelText('Left Arm structure');
+  const names = () =>
+    Array.from(arm.querySelectorAll('option'), (option) => option.textContent);
+  expect(arm).toHaveValue(InternalStructureType.STANDARD);
+  expect(names()).not.toContain('Endo Steel (Clan)');
+
+  fireEvent.change(arm, {
+    target: { value: InternalStructureType.ENDO_STEEL_IS },
+  });
+  expect(arm).toHaveValue(InternalStructureType.ENDO_STEEL_IS);
+  expect(store.getState().equipment.map(({ location }) => location)).toEqual([
+    MechLocation.LEFT_ARM,
+    MechLocation.LEFT_ARM,
+  ]);
+
+  // A mixed design may use the other tech base's types.
+  act(() => store.setState({ techBaseMode: TechBaseMode.MIXED }));
+  expect(names()).toContain('Endo Steel (Clan)');
 });
 
 it('shows armor limits by donor tonnage', () => {

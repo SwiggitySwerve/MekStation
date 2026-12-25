@@ -30,6 +30,7 @@ export type CatalogPlacementState = Pick<
   | 'armActuators'
   | 'armorType'
   | 'internalStructureType'
+  | 'frankenStructure'
   | 'bvContext'
 >;
 

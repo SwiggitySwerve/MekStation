@@ -20,7 +20,11 @@ export type CriticalSlotSystemContext = Pick<
   Partial<
     Pick<
       UnitState,
-      'configuration' | 'enhancement' | 'armorType' | 'internalStructureType'
+      | 'configuration'
+      | 'enhancement'
+      | 'armorType'
+      | 'internalStructureType'
+      | 'frankenStructure'
     >
   >;
 
