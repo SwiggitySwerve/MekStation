@@ -206,11 +206,10 @@ async function streamFileSummary(filePath: string): Promise<IFileSummary> {
   const rl = createInterface({ input: stream, crlfDelay: Infinity });
   let gameCreated: IGameEvent | null = null;
   let gameEnded: IGameEvent | null = null;
-  const lines: string[] = [];
+  const events: IGameEvent[] = [];
   for await (const line of rl) {
     const trimmed = line.trim();
     if (!trimmed) continue;
-    lines.push(trimmed);
     let parsed: IGameEvent;
     try {
       parsed = JSON.parse(trimmed) as IGameEvent;
@@ -223,8 +222,10 @@ async function streamFileSummary(filePath: string): Promise<IFileSummary> {
     if (parsed.type === ('game_ended' as GameEventType)) {
       gameEnded = parsed;
     }
+    if (typeof parsed === 'object' && !Array.isArray(parsed))
+      events.push(parsed);
   }
-  return { gameCreated, gameEnded, lines };
+  return { gameCreated, gameEnded, events };
 }
 async function deriveBaseFields(
   filePath: string,
@@ -241,7 +242,7 @@ async function deriveBaseFields(
     }
   }
   const winner = resolveWinner(summary.gameEnded);
-  const turns = resolveTurns(summary);
+  const turns = replayTurnCount(summary.events);
   const bvTotal = computeBvTotal(summary.gameCreated, relativePath);
   return { path: relativePath, createdAt, turns, winner, bvTotal };
 }
@@ -249,19 +250,6 @@ function resolveWinner(gameEnded: IGameEvent | null): GameSide | null {
   if (!gameEnded) return null;
   const payload = gameEnded.payload as IGameEndedPayload;
   return ALL_GAME_SIDES.find((side) => side === payload.winner) ?? null;
-}
-function resolveTurns(summary: IFileSummary): number {
-  const events: IGameEvent[] = [];
-  for (const line of summary.lines) {
-    try {
-      const event: unknown = JSON.parse(line);
-      if (event && typeof event === 'object' && !Array.isArray(event))
-        events.push(event as IGameEvent);
-    } catch {
-      continue;
-    }
-  }
-  return replayTurnCount(events);
 }
 function computeBvTotal(
   gameCreated: IGameEvent | null,
