@@ -1,5 +1,5 @@
 /**
- * Movement Intent slice (change `tactical-movement-intent-composer`, design D5).
+ * Movement Intent slice.
  *
  * Pure reducers over the stored `IMovementIntentState` (`items` + `lockedMode`)
  * plus derived selectors that total the composed ledger and project the
@@ -85,19 +85,11 @@ export {
   type IComposedMovementDeclaration,
 } from '@/lib/battle-session/planning/movementIntent.composition';
 
-// ---------------------------------------------------------------------------
-// Initial state
-// ---------------------------------------------------------------------------
-
 /** Empty composition: no intent items, no locked mode. */
 export const INITIAL_MOVEMENT_INTENT_STATE: IMovementIntentState = {
   items: [],
   lockedMode: null,
 };
-
-// ---------------------------------------------------------------------------
-// Reducers (pure)
-// ---------------------------------------------------------------------------
 
 function withoutProneTurn(
   items: readonly IIntentItem[],
@@ -152,7 +144,7 @@ export function removeIntentItemReducer(
  * Append a Waypoint to the (single) Locomotion Path Intent Item. When no
  * locomotion item exists yet, one is created with the leg's routed path;
  * otherwise the leg is appended to the existing item's legs. The leg carries
- * its rules-derived `mpCost` from the caller (waypoint routing engine, phase 2).
+ * its rules-derived `mpCost` from the caller (the waypoint routing engine).
  * `finalFacing` tracks the facing picked at the newest waypoint.
  */
 export function appendWaypointReducer(
@@ -317,10 +309,6 @@ export function lockInReducer(
 ): IMovementIntentState {
   return { ...state, lockedMode: mode };
 }
-
-// ---------------------------------------------------------------------------
-// Derived selectors (pure)
-// ---------------------------------------------------------------------------
 
 /**
  * The candidate movement modes projected as Movement Budgets. Walk/Run/Jump

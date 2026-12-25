@@ -1,6 +1,5 @@
 /**
- * Reads of a composed Movement Intent (change
- * `tactical-movement-intent-composer`, design D5): the drafted same-hex turn,
+ * Reads of a composed Movement Intent: the drafted same-hex turn,
  * the ledger MP totals and the single declaration Lock In commits. These are
  * pure functions of the stored `IMovementIntentState` (a Jump budget prices
  * legs by `jumpLegMpCost`, the price `routeLeg` gives a Jump leg);
@@ -22,10 +21,6 @@ import { moveGears } from '@/utils/gameplay/movement/mixedMove';
 import { itemAt } from '@/utils/indexed';
 
 export type LocomotionItem = Extract<IIntentItem, { kind: 'locomotion' }>;
-
-// ---------------------------------------------------------------------------
-// Drafted same-hex turn
-// ---------------------------------------------------------------------------
 
 /**
  * A drafted same-hex turn ("Turn in place"): a locomotion item with no legs
@@ -79,10 +74,6 @@ export function withoutSameHexTurn(
     ? items.filter((item) => !isSameHexTurnItem(item))
     : items;
 }
-
-// ---------------------------------------------------------------------------
-// Ledger totals
-// ---------------------------------------------------------------------------
 
 /**
  * Sum the MP cost of every composed Intent Item. Posture items contribute
@@ -160,10 +151,6 @@ export function composedJumpHexes(
     ? locomotionCostsForMode(locomotion, MovementType.Jump).travelMp
     : 0;
 }
-
-// ---------------------------------------------------------------------------
-// Commit translation (task 1.4)
-// ---------------------------------------------------------------------------
 
 /**
  * The single movement declaration the composed intent commits into the
@@ -255,7 +242,7 @@ export function intentToMovementDeclaration(
 /**
  * Translate a composed movement intent + the player's locked-in mode into the
  * single `applyMovement`-shaped declaration. The locomotion legs' routed paths
- * (built in phase 2 by the same pathfinder the legacy hover-preview uses) are
+ * (built by the same pathfinder the legacy hover-preview uses) are
  * concatenated, de-duplicating the shared anchor hex between consecutive legs,
  * and prefixed with the unit's start hex — exactly the `path` array the legacy
  * `IPlannedMovement` carries. Posture-only intents (no locomotion) declare a

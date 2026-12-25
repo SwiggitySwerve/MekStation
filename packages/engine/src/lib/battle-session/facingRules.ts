@@ -20,10 +20,6 @@ export const HEX6_LABELS: PerFacing<string> = [
   'NW',
 ] as const;
 
-// =============================================================================
-// Rotation Helpers
-// =============================================================================
-
 /**
  * Convert a 6-hex Facing value (0-5) to a clockwise SVG rotation in degrees.
  * North (0) → 0°, Northeast (1) → 60°, …, Northwest (5) → 300°.
