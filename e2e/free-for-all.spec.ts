@@ -3,7 +3,7 @@
  * concession and ends with the last side standing: once with a computer each,
  * once with all three at the same one.
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import {
   connectLobby,
@@ -138,12 +138,13 @@ test('three friends at one computer fight until one side is left', async ({
   const turn = page.getByTestId('shared-turn');
   const cover = page.getByTestId('pass-screen');
   /** One picture for a desktop and one for a phone. */
-  const picture = async (name: string) => {
+  const picture = async (name: string, of?: Locator) => {
     for (const [width, height] of [
       [390, 844],
       [1440, 900],
     ]) {
       await page.setViewportSize({ width, height });
+      await of?.scrollIntoViewIfNeeded();
       await page.screenshot({
         path: info.outputPath(`${name}-${width}.png`),
       });
@@ -215,7 +216,7 @@ test('three friends at one computer fight until one side is left', async ({
     await page.getByRole('button', { name: 'Sign In' }).click();
     const back = page.getByRole('link', { name: /^Return to Dana vs Dana/ });
     await expect(back).toBeVisible();
-    await picture('return');
+    await picture('return', back);
     await back.click();
     await expect(battlePhase(page)).toContainText('Melee', { timeout: 30_000 });
 
