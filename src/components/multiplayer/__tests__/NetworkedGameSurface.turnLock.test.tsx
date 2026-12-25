@@ -106,7 +106,7 @@ function sequencedShooting(
 ): IGameSession {
   const setup = createGameSession(
     {
-      mapRadius: 6,
+      mapRadius: 4,
       turnLimit: 0,
       victoryConditions: ['elimination'],
       optionalRules: [],
