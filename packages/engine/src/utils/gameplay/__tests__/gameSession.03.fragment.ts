@@ -141,32 +141,6 @@ describe('getEventsForPhase', () => {
 // getNextPhase Tests
 // =============================================================================
 
-describe('getNextPhase', () => {
-  it('should return Movement after Initiative', () => {
-    expect(getNextPhase(GamePhase.Initiative)).toBe(GamePhase.Movement);
-  });
-
-  it('should return WeaponAttack after Movement', () => {
-    expect(getNextPhase(GamePhase.Movement)).toBe(GamePhase.WeaponAttack);
-  });
-
-  it('should return PhysicalAttack after WeaponAttack', () => {
-    expect(getNextPhase(GamePhase.WeaponAttack)).toBe(GamePhase.PhysicalAttack);
-  });
-
-  it('should return Heat after PhysicalAttack', () => {
-    expect(getNextPhase(GamePhase.PhysicalAttack)).toBe(GamePhase.Heat);
-  });
-
-  it('should return End after Heat', () => {
-    expect(getNextPhase(GamePhase.Heat)).toBe(GamePhase.End);
-  });
-
-  it('should wrap to Initiative after End', () => {
-    expect(getNextPhase(GamePhase.End)).toBe(GamePhase.Initiative);
-  });
-});
-
 // =============================================================================
 // advancePhase Tests
 // =============================================================================

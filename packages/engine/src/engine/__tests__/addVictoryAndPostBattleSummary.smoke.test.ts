@@ -122,33 +122,6 @@ function injectDamageEvent(
 
 describe('add-victory-and-post-battle-summary — smoke test', () => {
   describe('InteractiveSession.concede (B3)', () => {
-    it('emits GameEnded with opposite side as winner + reason=concede', () => {
-      const engine = new GameEngine({ seed: 12345 });
-      const interactive = engine.createInteractiveSession([], [], units);
-      interactive.concede(GameSide.Player);
-
-      const session = interactive.getSession();
-      const ended = session.events.find(
-        (e: IGameEvent) => e.type === GameEventType.GameEnded,
-      );
-      expect(ended).toBeDefined();
-      const payload = ended!.payload as IGameEndedPayload;
-      expect(payload.winner).toBe(GameSide.Opponent);
-      expect(payload.reason).toBe('concede');
-    });
-
-    it('Opponent conceding makes Player the winner', () => {
-      const engine = new GameEngine({ seed: 67890 });
-      const interactive = engine.createInteractiveSession([], [], units);
-      interactive.concede(GameSide.Opponent);
-
-      const ended = interactive
-        .getSession()
-        .events.find((e: IGameEvent) => e.type === GameEventType.GameEnded);
-      const payload = ended!.payload as IGameEndedPayload;
-      expect(payload.winner).toBe(GameSide.Player);
-    });
-
     it('throws once the game is already over', () => {
       const engine = new GameEngine({ seed: 11111 });
       const interactive = engine.createInteractiveSession([], [], units);

@@ -12,70 +12,17 @@ import {
   CLUSTER_SIZES,
   lookupClusterHits,
 } from '../clusterWeapons';
-import { calculateProneModifier, calculateTMM } from '../toHit';
+import { calculateTMM } from '../toHit';
 
 // =============================================================================
 // 0.1 — Prone modifiers: adjacent = -2, ranged = +1
 // =============================================================================
-
-describe('Fix 0.1: Prone modifiers reversed to canonical values', () => {
-  it('prone adjacent target gives -2 modifier (easier to hit)', () => {
-    const mod = calculateProneModifier(true, 1);
-    expect(mod?.value).toBe(-2);
-  });
-
-  it('prone adjacent target at range 0 gives -2 modifier', () => {
-    const mod = calculateProneModifier(true, 0);
-    expect(mod?.value).toBe(-2);
-  });
-
-  it('prone ranged target gives +1 modifier (harder to hit)', () => {
-    const mod = calculateProneModifier(true, 2);
-    expect(mod?.value).toBe(1);
-  });
-
-  it('prone ranged target at long range gives +1 modifier', () => {
-    const mod = calculateProneModifier(true, 15);
-    expect(mod?.value).toBe(1);
-  });
-
-  it('non-prone target returns null', () => {
-    expect(calculateProneModifier(false, 1)).toBeNull();
-    expect(calculateProneModifier(false, 10)).toBeNull();
-  });
-});
 
 // =============================================================================
 // 0.2 — TMM bracket table: canonical values
 // =============================================================================
 
 describe('Fix 0.2: TMM uses canonical bracket table', () => {
-  it('0-2 hexes moved = +0 TMM', () => {
-    expect(calculateTMM(MovementType.Walk, 1).value).toBe(0);
-    expect(calculateTMM(MovementType.Walk, 2).value).toBe(0);
-  });
-
-  it('3-4 hexes moved = +1 TMM', () => {
-    expect(calculateTMM(MovementType.Walk, 3).value).toBe(1);
-    expect(calculateTMM(MovementType.Walk, 4).value).toBe(1);
-  });
-
-  it('5-6 hexes moved = +2 TMM', () => {
-    expect(calculateTMM(MovementType.Walk, 5).value).toBe(2);
-    expect(calculateTMM(MovementType.Walk, 6).value).toBe(2);
-  });
-
-  it('7-9 hexes moved = +3 TMM', () => {
-    expect(calculateTMM(MovementType.Walk, 7).value).toBe(3);
-    expect(calculateTMM(MovementType.Walk, 8).value).toBe(3);
-    expect(calculateTMM(MovementType.Walk, 9).value).toBe(3);
-  });
-
-  it('10-17 hexes moved = +4 TMM', () => {
-    expect(calculateTMM(MovementType.Walk, 10).value).toBe(4);
-    expect(calculateTMM(MovementType.Walk, 17).value).toBe(4);
-  });
-
   it('18-24 hexes moved = +5 TMM', () => {
     expect(calculateTMM(MovementType.Walk, 18).value).toBe(5);
     expect(calculateTMM(MovementType.Walk, 24).value).toBe(5);

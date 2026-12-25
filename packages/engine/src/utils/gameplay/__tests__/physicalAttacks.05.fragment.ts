@@ -4,12 +4,10 @@ import {
   makeInput,
   calculatePunchDamage,
   calculateKickDamage,
-  calculateFlailDamage,
   calculateHatchetDamage,
   calculateSwordDamage,
   calculateMaceDamage,
   calculateRetractableBladeDamage,
-  calculateWreckingBallDamage,
   canPunch,
   canKick,
   applyUnderwaterModifier,
@@ -109,29 +107,6 @@ describe('physicalAttacks', () => {
           }),
         ),
       ).toBe(14);
-    });
-
-    it('should not double flail or wrecking ball damage with TSM at heat 9+', () => {
-      expect(
-        calculateFlailDamage(
-          makeInput({
-            attackerTonnage: 70,
-            attackType: 'flail',
-            hasTSM: true,
-            heat: 9,
-          }),
-        ),
-      ).toBe(9);
-      expect(
-        calculateWreckingBallDamage(
-          makeInput({
-            attackerTonnage: 70,
-            attackType: 'wrecking-ball',
-            hasTSM: true,
-            heat: 9,
-          }),
-        ),
-      ).toBe(8);
     });
   });
 

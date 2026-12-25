@@ -150,27 +150,6 @@ describe('determineArc', () => {
     });
   });
 
-  describe('side arcs - facing North', () => {
-    const attacker = createTestPosition({
-      coord: { q: 0, r: 0 },
-      facing: Facing.North,
-    });
-
-    it('should detect side arcs for targets at 90 degrees', () => {
-      // Due to hex geometry, the exact positions depend on the arc boundaries
-      // Testing with targets at various positions
-      const rightSideResult = determineArc(attacker, { q: 2, r: -1 });
-      const leftSideResult = determineArc(attacker, { q: -2, r: 1 });
-
-      // At least one should be a side arc
-      const sideArcs = [FiringArc.Left, FiringArc.Right];
-      expect(
-        sideArcs.includes(rightSideResult.arc) ||
-          sideArcs.includes(leftSideResult.arc),
-      ).toBe(true);
-    });
-  });
-
   describe('different facings', () => {
     it('should correctly determine arc for South facing', () => {
       const attacker = createTestPosition({

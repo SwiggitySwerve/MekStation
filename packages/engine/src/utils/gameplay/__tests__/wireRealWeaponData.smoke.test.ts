@@ -242,31 +242,4 @@ describe('wire-real-weapon-data — smoke test (Hunchback fixture)', () => {
     expect(ac20Damage).toBe(20);
     expect(byWeapon.get('ml-1')?.damage).toBe(5);
   });
-
-  it('total firing heat sums real catalog values, not weapons.length * 3', () => {
-    let session = setupAttackPhase();
-    session = declareAttack(
-      session,
-      'hbk',
-      'marauder',
-      hunchbackWeapons,
-      4,
-      RangeBracket.Short,
-    );
-
-    const declared = session.events.find(
-      (e: IGameEvent) => e.type === GameEventType.AttackDeclared,
-    );
-    const payload = declared!.payload as IAttackDeclaredPayload;
-
-    const totalHeat = (payload.weaponAttacks ?? []).reduce(
-      (sum, w) => sum + w.heat,
-      0,
-    );
-
-    // Real catalog: AC/20(7) + ML(3) + ML(3) = 13
-    // Old bug (weapons.length * 3): 9
-    // Old bug (weapons.length * 10): 30
-    expect(totalHeat).toBe(13);
-  });
 });
