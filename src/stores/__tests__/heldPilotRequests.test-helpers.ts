@@ -6,7 +6,7 @@
  * and, separately, when its response reaches the client. No sleeps.
  */
 
-import type { NextApiRequest, NextApiResponse } from 'next';
+import type { NextApiHandler, NextApiRequest, NextApiResponse } from 'next';
 
 import { createMocks, type RequestMethod } from 'node-mocks-http';
 
@@ -14,12 +14,19 @@ import type { IPilot } from '@/types/pilot';
 
 import pilotByIdHandler from '@/pages/api/pilots/[id]';
 import improveGunneryHandler from '@/pages/api/pilots/[id]/improve-gunnery';
+import learnTradeHandler from '@/pages/api/pilots/[id]/learn-trade';
 import trainLeadershipHandler from '@/pages/api/pilots/[id]/train-leadership';
 import campaignRosterHandler from '@/pages/api/pilots/campaign-roster';
 import pilotsHandler from '@/pages/api/pilots/index';
 import { getPilotRepository } from '@/services/pilots';
 import { usePilotStore } from '@/stores/usePilotStore';
 import { PilotType } from '@/types/pilot/PilotInterfaces';
+
+const ACTIONS: Readonly<Record<string, NextApiHandler | undefined>> = {
+  '/improve-gunnery': improveGunneryHandler,
+  '/train-leadership': trainLeadershipHandler,
+  '/learn-trade': learnTradeHandler,
+};
 
 export function createVaultPilot(name: string): string {
   const result = getPilotRepository().create({
@@ -89,16 +96,12 @@ function routePilotRequest(request: HeldRequest): Promise<Response> {
       request.body,
     );
   }
-  const [, id = '', action] =
-    /^\/api\/pilots\/([^/]+)(\/improve-gunnery|\/train-leadership)?$/.exec(
+  const [, id = '', action = ''] =
+    /^\/api\/pilots\/([^/]+)(\/improve-gunnery|\/train-leadership|\/learn-trade)?$/.exec(
       request.path,
     ) ?? [];
   return callPilotHandler(
-    action === '/train-leadership'
-      ? trainLeadershipHandler
-      : action
-        ? improveGunneryHandler
-        : pilotByIdHandler,
+    ACTIONS[action] ?? pilotByIdHandler,
     request.method,
     { id },
     request.body,

@@ -175,5 +175,8 @@
   },
   "mulId": 7558,
   "role": "Sniper",
-  "source": "RG07"
+  "source": "RG07",
+  "isOmni": true,
+  "baseChassisHeatSinks": 7,
+  "clanName": "Mist Lynx"
 }

@@ -190,5 +190,7 @@
   },
   "mulId": 1783,
   "role": "Brawler",
-  "source": "TR:3058U,TR:CI"
+  "source": "TR:3058U,TR:CI",
+  "isOmni": true,
+  "baseChassisHeatSinks": 14
 }

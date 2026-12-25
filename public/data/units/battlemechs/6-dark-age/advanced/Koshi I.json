@@ -191,5 +191,8 @@
   },
   "mulId": 7557,
   "role": "Striker",
-  "source": "RG07"
+  "source": "RG07",
+  "isOmni": true,
+  "baseChassisHeatSinks": 7,
+  "clanName": "Mist Lynx"
 }

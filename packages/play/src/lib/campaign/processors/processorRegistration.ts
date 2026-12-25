@@ -15,6 +15,7 @@ import { factionStandingProcessor } from './factionStandingProcessor';
 import { createFinancialProcessor } from './financialProcessor';
 import { createHealingProcessor } from './healingProcessor';
 import { createInventoryProjectionProcessor } from './inventoryProjectionProcessor';
+import { createLapsedCommanderProcessor } from './lapsedCommanderProcessor';
 import {
   createContractMarketProcessor,
   personnelMarketProcessor,
@@ -144,6 +145,8 @@ export function builtinProcessors(
     factionStandingProcessor,
     scenarioEncounterBridgeProcessor,
     createInventoryProjectionProcessor(stores),
+    // After every step that changes a person's status.
+    createLapsedCommanderProcessor(stores),
   ];
 }
 

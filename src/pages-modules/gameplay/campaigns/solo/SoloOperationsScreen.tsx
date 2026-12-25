@@ -256,6 +256,13 @@ export function SoloOperationsScreen(props: ISoloScreenProps): ReactElement {
                   pilotId,
                 })
               }
+              onUnassign={(pilotId) =>
+                void submit({
+                  kind: 'UnassignPilot',
+                  expected: desk.head,
+                  pilotId,
+                })
+              }
             />
           )}
           <SoloRosterPanel desk={desk} />

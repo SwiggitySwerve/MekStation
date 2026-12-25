@@ -315,4 +315,5 @@ export function mapCapitalDefinitionToView(
 export {
   getCapitalShipView,
   registerCapitalShipView,
+  releaseCapitalShipView,
 } from './capitalShipViewRegistry';

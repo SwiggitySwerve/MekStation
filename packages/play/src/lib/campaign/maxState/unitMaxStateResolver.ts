@@ -26,6 +26,11 @@ import type { IUnitMaxState } from '@/types/campaign/UnitCombatState';
 
 import { adaptAssignedDesign } from '@/engine/adapters/adaptAssignedDesign';
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
+import {
+  designCrewSize,
+  isVehicleTrade,
+  loadCrewCatalog,
+} from '@/lib/campaign/personnel/vehicleCrew';
 import { refMatchesRecordedSource } from '@/lib/campaign/readiness/rosterDesignReference';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { isCustomCombatReference } from '@/services/units/customCombatDefinition';
@@ -41,6 +46,7 @@ import { logger } from '@/utils/logger';
 import { mountedPartsOf } from '../maintenance/maintenanceParts';
 import { crewTradeOf } from '../personnel/crewTrade';
 import { readUnitDesign } from './readUnitDesign';
+import { facilitiesOf, lacksFacilities } from './unitFacilities';
 import { unitNewPrice } from './unitNewPrice';
 
 /**
@@ -116,7 +122,13 @@ export function unitMaxStateFromAdapted(
   adapted: IAdaptedUnit,
   provenance: Pick<
     IUnitMaxState,
-    'designRevision' | 'assignedCopy' | 'newPrice' | 'crewRole'
+    | 'designRevision'
+    | 'assignedCopy'
+    | 'newPrice'
+    | 'crewRole'
+    | 'crewSize'
+    | 'fieldKitchens'
+    | 'mashTheatres'
   > = {},
 ): IUnitMaxState {
   const maxAmmoPerBin = ammoCapacityByBin(adapted.ammoConstruction);
@@ -146,10 +158,19 @@ export function unitMaxStateFromAdapted(
 /** What the campaign reads from the raw design next to its limits. */
 export function designFacts(
   design: unknown,
-): Pick<IUnitMaxState, 'newPrice' | 'crewRole'> {
+): Pick<
+  IUnitMaxState,
+  'newPrice' | 'crewRole' | 'crewSize' | 'fieldKitchens' | 'mashTheatres'
+> {
   const newPrice = unitNewPrice(design);
   const crewRole = crewTradeOf(design);
-  return { ...(newPrice && { newPrice }), ...(crewRole && { crewRole }) };
+  const crewSize = designCrewSize(design);
+  return {
+    ...(newPrice && { newPrice }),
+    ...(crewRole && { crewRole }),
+    ...(crewSize && { crewSize }),
+    ...facilitiesOf(design, crewRole),
+  };
 }
 
 /**
@@ -185,6 +206,7 @@ export async function resolveUnitConstruction(
     const design =
       adapted.customUnitDefinition ??
       (await getCanonicalUnitService().getById(unitRef));
+    await loadCrewCatalog(design);
     return {
       design: adapted,
       limits: unitMaxStateFromAdapted(unit.unitId, adapted, {
@@ -213,7 +235,8 @@ export async function resolveUnitMaxState(
 
 /**
  * A saved entry given the price, upkeep facts, 'Mech engine part, suit part
- * (with the part prices that go with it) or crew trade it lacks, else null.
+ * (with the part prices that go with it), crew trade or vehicle crew size it
+ * lacks, else null.
  * Limits and a saved price are kept; a saved custom version is read at that
  * version.
  */
@@ -232,11 +255,15 @@ async function withMissingFacts(
     (saved.enginePart || !mech) &&
     (saved.suitPart || !squad) &&
     (saved.upkeep.infantryMotion || !platoon);
-  if (!unitRef || (priced && limits.crewRole)) return null;
+  const uncounted =
+    isVehicleTrade(limits.crewRole) && limits.crewSize === undefined;
+  const unfed = lacksFacilities(limits);
+  if (!unitRef || (priced && limits.crewRole && !uncounted && !unfed))
+    return null;
   try {
-    const { newPrice, crewRole } = designFacts(
-      await readUnitDesign({ unitRef, sourceVersion }, readCustom),
-    );
+    const design = await readUnitDesign({ unitRef, sourceVersion }, readCustom);
+    await loadCrewCatalog(design);
+    const { newPrice, crewRole, crewSize, ...facilities } = designFacts(design);
     const { enginePart = saved?.enginePart, upkeep = saved?.upkeep } =
       newPrice ?? {};
     // Nothing new to add when neither can be read from the design.
@@ -257,11 +284,17 @@ async function withMissingFacts(
             }),
           };
     const trade = limits.crewRole ? undefined : crewRole;
-    return price || trade
+    const size = limits.crewSize === undefined ? crewSize : undefined;
+    const counted =
+      lacksFacilities({ ...limits, crewRole: limits.crewRole ?? trade }) &&
+      Object.keys(facilities).length > 0;
+    return price || trade || size || counted
       ? {
           ...limits,
           ...(price && { newPrice: price }),
           ...(trade && { crewRole: trade }),
+          ...(size && { crewSize: size }),
+          ...(counted && facilities),
         }
       : null;
   } catch (error) {
@@ -277,8 +310,8 @@ async function withMissingFacts(
  * Resolve maxima for every roster unit that has no entry yet.
  *
  * Returns newly resolved entries, and verified entries that lacked a new price,
- * a 'Mech engine part, a suit part or a crew trade, with their limits
- * unchanged. Units that cannot be resolved are absent from the result.
+ * a 'Mech engine part, a suit part, a crew trade or a vehicle's crew size,
+ * with their limits unchanged. Units that cannot be resolved are absent from the result.
  */
 export async function resolveMissingUnitMaxStates(
   units: readonly IMaxStateRosterUnit[],
@@ -324,6 +357,7 @@ async function limitsFromAssignedCopy(
   try {
     const adapted = await adaptAssignedDesign(identity.unitRef, copy);
     if (!adapted) return null;
+    await loadCrewCatalog(copy.design);
     return unitMaxStateFromAdapted(unit.unitId, adapted, {
       assignedCopy: { ...identity, digest: copy.digest },
       ...designFacts(copy.design),
@@ -398,6 +432,10 @@ async function nextAssignedLimits(
       next.cruiseMP === limits.cruiseMP &&
       next.safeThrust === limits.safeThrust &&
       next.crewRole === limits.crewRole &&
+      // A size the catalog cannot give now keeps the one already saved.
+      (next.crewSize === undefined || next.crewSize === limits.crewSize) &&
+      next.fieldKitchens === limits.fieldKitchens &&
+      next.mashTheatres === limits.mashTheatres &&
       // Limits saved with fewer mounted items, or none, take them on this load.
       next.mountedParts?.length === limits.mountedParts?.length &&
       next.newPrice?.cBills === limits.newPrice?.cBills &&

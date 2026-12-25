@@ -54,6 +54,31 @@
     {
       "id": "laser-ams",
       "location": "LEFT_TORSO"
+    },
+    {
+      "id": "spikes",
+      "location": "LEFT_ARM",
+      "slots": [7]
+    },
+    {
+      "id": "spikes",
+      "location": "RIGHT_ARM",
+      "slots": [7]
+    },
+    {
+      "id": "spikes",
+      "location": "LEFT_TORSO",
+      "slots": [8]
+    },
+    {
+      "id": "spikes",
+      "location": "RIGHT_TORSO",
+      "slots": [9]
+    },
+    {
+      "id": "spikes",
+      "location": "HEAD",
+      "slots": [3]
     }
   ],
   "criticalSlots": {
