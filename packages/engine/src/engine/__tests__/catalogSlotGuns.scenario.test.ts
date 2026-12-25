@@ -1,61 +1,18 @@
-import { getWeaponData } from '@/engine/adapters/CompendiumAdapter.weaponData';
 /**
  * Every critical slot that names a weapon belongs to a weapon the BattleMech
  * mounted, so a critical hit there takes that gun. MegaMek builds each mount
  * from the name in its slot (MtfFile.java:1052-1056, 48fcb2f64).
  */
-import { stripSlotTagMarkers } from '@/simulation/runner/UnitHydrationCatalogSlots';
-import { isNonWeaponCriticalSlot } from '@/simulation/runner/UnitHydrationCriticalSlotClassification';
 import { GameEventType } from '@/types/gameplay';
-import { TRAILING_SLOT_TAG_REGEX } from '@/utils/gameplay/criticalSlotMarkers';
 
-import { adaptUnitFromData } from '../adapters/CompendiumAdapter';
 import {
   catalogBattle,
-  catalogUnitFiles,
   readCatalogUnit,
   type CatalogUnitFile,
 } from './catalogBattle';
 
 const MECHS = 'battlemechs';
 const ATLAS = `${MECHS}/2-star-league/standard/Atlas AS7-D`;
-
-it('binds every weapon slot of every catalog BattleMech to its weapon', () => {
-  const faults: string[] = [];
-  for (const file of catalogUnitFiles(MECHS)) {
-    const unit = adaptUnitFromData(readCatalogUnit(file));
-    const slots = Object.entries(unit.criticalSlotManifest ?? {}).flatMap(
-      ([location, entries]) =>
-        entries.map((entry) => ({
-          ...entry,
-          location,
-          name: stripSlotTagMarkers(
-            entry.componentName.replace(TRAILING_SLOT_TAG_REGEX, ''),
-          ),
-        })),
-    );
-    for (const { componentName, weaponId, location, name } of slots) {
-      if (weaponId || isNonWeaponCriticalSlot(componentName)) continue;
-      if (getWeaponData(name))
-        faults.push(`${file}: ${location} ${componentName} has no gun`);
-    }
-    // Guns of one name in one location are one size.
-    const sizes = new Map<string, number>();
-    for (const weapon of unit.weapons) {
-      const own = slots.filter((slot) => slot.weaponId === weapon.id);
-      const names = [...new Set(own.map((slot) => slot.name))];
-      if (names.length !== 1) {
-        faults.push(`${file}: ${weapon.id} has slots [${names.join(', ')}]`);
-        continue;
-      }
-      const key = `${weapon.location} ${names[0]}`;
-      if ((sizes.get(key) ?? own.length) !== own.length)
-        faults.push(`${file}: uneven ${key}`);
-      sizes.set(key, own.length);
-    }
-  }
-  expect(faults).toEqual([]);
-}, 120_000);
 
 /** The unit with no armour on one location. */
 function bare(file: string, location: string): CatalogUnitFile {

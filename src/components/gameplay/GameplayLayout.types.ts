@@ -88,7 +88,8 @@ export interface IServerBattleControls {
   >;
   readonly tonnageByUnit: ReadonlyMap<string, number>;
   readonly advance?: import('./TacticalTurnRail').PhaseAdvanceControlProps;
-  readonly missingProfile?: boolean;
+  /** Why the acting unit has no equipment data here; it can only pass. */
+  readonly missingProfile?: 'loading' | 'unavailable';
 }
 
 export interface GameplayLayoutProps {
