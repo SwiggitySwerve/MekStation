@@ -219,7 +219,10 @@ describe('runInteractiveSessionAITurn unit scoping', () => {
       const context = createAIContext(
         () => session,
         (next) => (session = next),
-        { playPhysicalAttackPhase } as unknown as BotPlayer,
+        {
+          evaluateRetreat: () => null,
+          playPhysicalAttackPhase,
+        } as unknown as BotPlayer,
       );
       runInteractiveSessionAITurn(context, selectedUnitId);
       const state = session.currentState;
@@ -257,7 +260,10 @@ describe('runInteractiveSessionAITurn unit scoping', () => {
     const context = createAIContext(
       () => session,
       (next) => (session = next),
-      { playPhysicalAttackPhase } as unknown as BotPlayer,
+      {
+        evaluateRetreat: () => null,
+        playPhysicalAttackPhase,
+      } as unknown as BotPlayer,
     );
     const eventsBefore = session.events.length;
     runInteractiveSessionAITurn(context, 'opponent-1');

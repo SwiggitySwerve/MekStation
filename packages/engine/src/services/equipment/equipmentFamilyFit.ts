@@ -53,14 +53,26 @@ const AMMO_EXCLUSIONS = byId([
     enhancedlrm5-semi-guided ac-2-ap-ammo ac-2-precision-ammo ac-5-ap-ammo
     lb-2-x-ammo lb-5-x-ammo lrm-fragmentation-ammo lrm-swarm-ammo
     lrm-thunder-ammo srm-fragmentation-ammo srm-inferno-ammo
-    srm-tandem-charge-ammo
+    srm-tandem-charge-ammo clan-ammo-iatm-3-iiw clan-ammo-iatm-6-iiw
+    clan-ammo-iatm-9-iiw clan-ammo-iatm-12-iiw clan-ammo-iatm-3-imp
+    clan-ammo-iatm-6-imp clan-ammo-iatm-9-imp clan-ammo-iatm-12-imp
+    narc-explosivepods inarc-ecm-pods inarc-explosive-pods
+    inarc-haywire-pods inarc-nemesis-pods
     `,
   ],
-  // AeroUtil:156-159.
+  // MekUtil:1277 and AeroUtil:156-159 allow it; TankUtil and ProtoMekUtil have
+  // no such rule.
   [
-    [UnitType.SMALL_CRAFT],
+    [...VEHICLES, UnitType.PROTOMECH, UnitType.SMALL_CRAFT],
     `
     coolant-pod-registry
+    `,
+  ],
+  // A second record of narc-ammo.
+  [
+    [...GROUND, ...AERO, UnitType.PROTOMECH, UnitType.BATTLE_ARMOR],
+    `
+    narc-pods
     `,
   ],
   // Its record has no weight per shot, so a suit with it cannot be weighed.

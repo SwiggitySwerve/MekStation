@@ -1,5 +1,6 @@
 import type {
   IGameUnit,
+  IHexGrid,
   IMovementCapability,
   MovementStandUpArmActuator,
   IUnitGameState,
@@ -70,6 +71,7 @@ export function projectRosterStandUpPsr(
   movementCapability: IMovementCapability | undefined,
   standUpMode: StandUpMode,
   optionalRules: readonly string[] | undefined,
+  grid: IHexGrid | undefined,
 ): IStandUpPsrProjection {
   return projectStandUpPsr({
     unitState,
@@ -78,6 +80,7 @@ export function projectRosterStandUpPsr(
     movementCapability,
     standUpMode,
     optionalRules,
+    grid,
   });
 }
 
@@ -88,6 +91,7 @@ export function projectStandUpPsr({
   movementCapability,
   standUpMode = 'normal',
   optionalRules = [],
+  grid,
 }: {
   readonly unitState: IUnitGameState;
   readonly unitPiloting?: number;
@@ -95,13 +99,15 @@ export function projectStandUpPsr({
   readonly movementCapability?: IMovementCapability;
   readonly standUpMode?: StandUpMode;
   readonly optionalRules?: readonly string[];
+  /** The board the unit stands up on. */
+  readonly grid: IHexGrid | undefined;
 }): IStandUpPsrProjection {
   const psr = createStandingUpPSR(unitState.id);
   const modifiers = calculatePSRModifiers({
     psr,
     componentDamage: unitState.componentDamage ?? DEFAULT_COMPONENT_DAMAGE,
     pilotWounds: unitState.pilotWounds,
-    ...buildPsrUnitModifierInputs(unitState),
+    ...buildPsrUnitModifierInputs(unitState, { grid }),
     optionalRules,
     unitType: unitState.unitType ?? unitType,
     pilotingSkill: unitPiloting,

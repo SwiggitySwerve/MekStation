@@ -313,6 +313,24 @@ describe('launchCoopMission - authenticated shared mission creation', () => {
     expect(launched).toEqual([]);
   });
 
+  it("passes on the server's words about a design that is gone", async () => {
+    const error = 'Atlas cannot deploy: its saved design is gone.';
+    missionFetch.mockResolvedValueOnce({
+      ok: false,
+      status: 409,
+      json: async () => ({ code: 'COOP_MISSION_DESIGN_UNAVAILABLE', error }),
+    } as Response);
+
+    await expect(
+      launchCoopMission(
+        BASE_ENCOUNTER,
+        hostDeploy(),
+        fakeService().service,
+        launchAdmission(),
+      ),
+    ).resolves.toEqual({ ok: false, error });
+  });
+
   it('retries an identical remote create after local partial failure without changing the shared mission id', async () => {
     const { service, created } = fakeService(1);
     const first = await launchCoopMission(

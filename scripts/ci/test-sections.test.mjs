@@ -148,6 +148,13 @@ test('a joined branch also gets the tests that name no changed file', () => {
     [`${engine}/engine/__tests__/session.test.ts`]: '',
     [`${engine}/rules/__tests__/parts.test.ts`]: "import './parts.fragment';",
     [`${engine}/rules/__tests__/parts.fragment.ts`]: "import '../fall';",
+    [`${engine}/rules/ruleTypes.ts`]:
+      "/** All rules. */\nexport { fall, type IFall } from './fall';\nexport * from './kick';",
+    [`${engine}/rules/__tests__/ruleTypes.test.ts`]: "import '../ruleTypes';",
+    [`${engine}/rules/__tests__/far.test.ts`]: "import '../ruleTypes';",
+    [`${engine}/rules/usesFall.ts`]:
+      "export * from './fall';\nexport const b = 1;",
+    [`${engine}/rules/__tests__/uses.test.ts`]: "import '../usesFall';",
     [`${engine}/rules/__tests__/list.test.ts`]: "read('src/rules/fall.ts');",
   };
   const choose = (file, bundle) =>
@@ -166,9 +173,12 @@ test('a joined branch also gets the tests that name no changed file', () => {
     ['links.test.tsx', 'reaches sections.tsx through battle.tsx'],
     readsSource,
   ]);
-  assert.deepEqual(choose(`${engine}/rules/fall.ts`, false), []);
+  const named = ['ruleTypes.test.ts', 'named after ruleTypes.ts'];
+  assert.deepEqual(choose(`${engine}/rules/fall.ts`, false), [named]);
   assert.deepEqual(choose(`${engine}/rules/fall.ts`, true), [
-    ['parts.test.ts', 'uses fall.ts through its helpers'],
+    named,
+    ['parts.test.ts', 'uses fall.ts through other files'],
+    ['far.test.ts', 'uses fall.ts through other files'],
     readsSource,
     ['list.test.ts', 'names fall.ts'],
     ['fire.scenario.test.ts', 'an engine scenario'],

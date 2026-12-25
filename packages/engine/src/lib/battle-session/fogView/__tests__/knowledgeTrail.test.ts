@@ -2,7 +2,7 @@
 import { GameEventType, GameSide } from '@/types/gameplay';
 
 import { KnowledgeTrail } from '../knowledgeTrail';
-import { deviceView, fogBattle, framesFor } from './fogBattle.test-helpers';
+import { deviceView, fogBattle, recordedFold } from './fogBattle.test-helpers';
 
 const RECORD = fogBattle();
 const END = RECORD.findIndex(({ type }) => type === GameEventType.GameEnded);
@@ -13,7 +13,7 @@ const CHECKS = RECORD.slice(0, END).flatMap(({ type }, index) =>
 
 const contactsTold = (side: GameSide, steps: number) =>
   (
-    deviceView(framesFor(side, RECORD.slice(0, steps))).state.fogView as {
+    deviceView(recordedFold(side).frames.slice(0, steps)).state.fogView as {
       readonly contacts: unknown;
     }
   ).contacts;

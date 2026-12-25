@@ -13,7 +13,6 @@ import {
   hasTerrainFeature,
   terrainAt,
   terrainFeaturesFromTag,
-  terrainPilotingModifier,
 } from './terrainFeatureQueries';
 import { isPavementSurfaceFeature } from './terrainRules';
 
@@ -88,22 +87,32 @@ export function planSkiddingPSRs(
   const features = terrainFeaturesFromTag(
     terrainAt(context.grid, context.step.at),
   );
-  // Ice that is not also a paved surface adds its own +4 (checkSkid,
-  // Entity.java:9486-9489).
-  const ice =
-    hasTerrainFeature(features, TerrainType.Ice) &&
-    !features.some(
-      (feature) => feature.level > 0 && isPavementSurfaceFeature(feature),
-    );
+  const next = context.steps.find(
+    (step) => step.index > context.step.index && isHexEnteringStep(step),
+  );
+  // From one paved hex to the next the ground does not count (checkSkid,
+  // Entity.java:9486-9492).
+  const paved =
+    isPaved(features) &&
+    isPaved(terrainFeaturesFromTag(terrainAt(context.grid, next?.to)));
   return [
-    createSkiddingPSR(
-      context.unitId,
-      context.step.index,
-      calculateMovementBeforeSkidModifier(
-        countHexesMovedBeforeStep(context.steps, context.step.index),
-      ) + (ice ? terrainPilotingModifier(features, []) : 0),
-    ),
+    {
+      ...createSkiddingPSR(
+        context.unitId,
+        context.step.index,
+        calculateMovementBeforeSkidModifier(
+          countHexesMovedBeforeStep(context.steps, context.step.index),
+        ),
+      ),
+      ...(paved ? { noGround: true } : {}),
+    },
   ];
+}
+
+function isPaved(features: readonly ITerrainFeature[]): boolean {
+  return features.some(
+    (feature) => feature.level > 0 && isPavementSurfaceFeature(feature),
+  );
 }
 
 function isHexEnteringStep(step: TerrainBearingMovementStep): boolean {
@@ -156,9 +165,6 @@ function isSkidTerrain(
   return (
     hasTerrainFeature(terrainFeatures, TerrainType.Pavement) ||
     hasTerrainFeature(terrainFeatures, TerrainType.Ice) ||
-    (sequenced &&
-      terrainFeatures.some(
-        (feature) => feature.level > 0 && isPavementSurfaceFeature(feature),
-      ))
+    (sequenced && isPaved(terrainFeatures))
   );
 }
