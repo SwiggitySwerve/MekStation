@@ -160,6 +160,9 @@ interface CampaignRouteLoaderState {
   readonly isLoadingCampaign: boolean;
 }
 
+/** How long a campaign page waits before it asks again after a failed read. */
+const LOAD_RETRY_MS = 5_000;
+
 export function useCampaignRouteLoader({
   campaign,
   isClient,
@@ -213,11 +216,17 @@ export function useCampaignRouteLoader({
       return;
     }
 
-    setRequestedCampaignId(routeCampaignId);
     // A bought unit whose arrival was not saved joins once the campaign is read.
-    void Promise.resolve(loadCampaign(routeCampaignId)).then((loaded) => {
-      if (loaded) return deliverDueUnits(getCampaignStore().getState);
-    });
+    const load = () =>
+      void Promise.resolve(loadCampaign(routeCampaignId)).then((loaded) => {
+        if (loaded) return deliverDueUnits(getCampaignStore().getState);
+      });
+    if (requestedCampaignId === routeCampaignId) {
+      const retry = setTimeout(load, LOAD_RETRY_MS);
+      return () => clearTimeout(retry);
+    }
+    setRequestedCampaignId(routeCampaignId);
+    load();
   }, [
     baseVersion,
     campaign,
