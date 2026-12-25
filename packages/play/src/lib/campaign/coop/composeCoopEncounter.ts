@@ -33,10 +33,6 @@ import type { CoopParticipationChoice } from '@/types/campaign/CoopCampaign';
 import type { IForce } from '@/types/campaign/Force';
 import type { IEncounter } from '@/types/encounter';
 
-// =============================================================================
-// Co-op force contribution
-// =============================================================================
-
 /**
  * One player's contribution to a co-op mission launch — the player, the
  * force they bring, and their per-mission participation choice.
@@ -51,10 +47,6 @@ export interface ICoopForceContribution {
   /** The player's per-mission `deploy` / `command-hq` choice (design D2). */
   readonly participation: CoopParticipationChoice;
 }
-
-// =============================================================================
-// Composed co-op force
-// =============================================================================
 
 /**
  * The deployed-side roster of one composed co-op encounter — every unit
@@ -92,10 +84,6 @@ export interface ICoopEncounterComposition {
   readonly coopSeats: readonly ICoopUnitSeat[];
 }
 
-// =============================================================================
-// Composition result
-// =============================================================================
-
 /**
  * Stable rejection reasons a co-op composition can fail with. Surfaced
  * so the launch UI and tests can branch on the cause.
@@ -115,10 +103,6 @@ export type CoopCompositionRejection =
 export type CoopCompositionResult =
   | { readonly ok: true; readonly composition: ICoopEncounterComposition }
   | { readonly ok: false; readonly reason: CoopCompositionRejection };
-
-// =============================================================================
-// Composition
-// =============================================================================
 
 /**
  * Compose a co-op encounter from a base encounter and both players'

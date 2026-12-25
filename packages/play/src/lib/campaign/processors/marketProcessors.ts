@@ -8,16 +8,6 @@
  *
  * Each processor checks its corresponding campaign option before running.
  *
- * Per audit finding D-7 (2026-06-09, remediation W3.4): generated offers
- * are STORED on the campaign's command-extension fields (`unitMarket`,
- * `personnelMarket`, `contractMarket`) — the surfaces the command UI
- * pages read — instead of being discarded while the day report claimed a
- * refresh happened.
- *
- * Per audit finding D-10 (same wave): offer rolls draw from the
- * campaign's seeded daily streams (`createDailyRandom`) instead of raw
- * `Math.random`, so market refreshes are replayable.
- *
  * @module lib/campaign/processors/marketProcessors
  */
 
@@ -46,10 +36,6 @@ import {
   type IDayEvent,
   isFirstOfMonth,
 } from '../dayPipeline';
-
-// =============================================================================
-// Unit Market Processor
-// =============================================================================
 
 /**
  * Whether processing `date` draws new units, which needs the factions' tables
@@ -109,10 +95,6 @@ export const unitMarketProcessor: IDayProcessor = {
   },
 };
 
-// =============================================================================
-// Personnel Market Processor
-// =============================================================================
-
 /**
  * Generates daily personnel market offers.
  *
@@ -164,10 +146,6 @@ export const personnelMarketProcessor: IDayProcessor = {
     return { events, campaign: updated };
   },
 };
-
-// =============================================================================
-// Contract Market Processor
-// =============================================================================
 
 /**
  * Whether processing `date` draws new offers, which needs the star map

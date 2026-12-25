@@ -2,7 +2,7 @@
  * API-SAME-HOST-1: the same-host guard covers every API route and the
  * WebSocket upgrade, proven three ways.
  *
- *  1. A route census pins the 104 route files under src/pages/api, so a new
+ *  1. A route census pins the route files under src/pages/api, so a new
  *     route fails here until a reviewer has looked at it against the guard.
  *  2. Credential and encounter-session handlers refuse a bad Host, Origin
  *     or fetch site before body parsing or KDF work (direct-handler rows).

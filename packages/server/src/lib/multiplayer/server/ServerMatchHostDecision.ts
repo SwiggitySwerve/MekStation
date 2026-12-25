@@ -7,9 +7,6 @@
  * dispatches through the existing `dispatchToEngine` table, and returns
  * the ordered new events plus a post-state digest. The live session is
  * not advanced, appended to, or given a capture.
- *
- * Callable and proven here; not wired into production dispatch. Task
- * 2.3 owns routing the host through append-at-revision.
  */
 
 import type { IDecideCommandBatchDeps } from '@/lib/multiplayer/server/matchJournalAuthority';

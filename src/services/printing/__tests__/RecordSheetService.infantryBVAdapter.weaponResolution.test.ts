@@ -30,9 +30,7 @@ function sheetPrimary(primaryWeapon: string, primaryWeaponId?: string) {
 
 describe('infantry BV adapter weapon resolution', () => {
   it('resolves one weapon reference to the same weapon on the sheet and in BV', () => {
-    // A name-only reference in another case: the sheet and BV used to
-    // disagree (the sheet matched names exactly and printed zeros, BV
-    // matched them case-insensitively).
+    // The sheet and BV both match a name-only reference in any letter case.
     const byName = computeInfantryBVFromState(
       state({ primaryWeapon: 'laser rifle', primaryWeaponId: undefined }),
     );

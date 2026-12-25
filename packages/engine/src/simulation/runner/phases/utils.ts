@@ -4,7 +4,6 @@ import type { D6Roller } from '@/utils/gameplay/hitLocation';
 import {
   GameEventType,
   GamePhase,
-  GameSide,
   type IGameEvent,
   type IGameState,
   type IAttackResolvedPayload,
@@ -12,6 +11,7 @@ import {
   type IUnitDestroyedPayload,
   type ReplaySource,
 } from '@/types/gameplay';
+import { deriveSide } from '@/utils/gameplay/gameEvents/base';
 import { projectPsrTriggerTarget } from '@/utils/gameplay/pilotingSkillRolls/eventTargets';
 
 import type { SeededRandom } from '../../core/SeededRandom';
@@ -36,28 +36,6 @@ export function resetPhaseDamage(state: IGameState): IGameState {
     units[id] = { ...unit, damageThisPhase: 0 };
   }
   return units === state.units ? state : { ...state, units };
-}
-
-/**
- * Per `denormalize-event-envelope-and-close-emission-contract-gaps`
- * (game-event-system delta — Event Envelope Side Denormalization): derive
- * the `side` field from the `actorId` prefix using the same lookup the
- * runner already uses for its `player-N` / `opponent-N` unit ids. This is
- * the canonical chokepoint — `createGameEvent` is the single emission
- * builder used by every runner phase, so populating `side` here means
- * every event lands on the wire with side already denormalized.
- *
- * Returns `undefined` for ids that don't match either prefix (system
- * events with no actor, or test fixtures with synthetic ids); the
- * envelope omits the field in that case so consumers can fall back to
- * `MetricsCollector.sideFromUnitId` if they need to derive it from
- * `payload.unitId` instead.
- */
-function deriveSide(actorId: string | undefined): GameSide | undefined {
-  if (!actorId) return undefined;
-  if (actorId.startsWith('player-')) return GameSide.Player;
-  if (actorId.startsWith('opponent-')) return GameSide.Opponent;
-  return undefined;
 }
 
 export interface ICreateGameEventInput {

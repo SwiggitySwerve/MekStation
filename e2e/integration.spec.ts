@@ -176,13 +176,8 @@ test.describe('Compendium Integration @integration @compendium', () => {
 
     // Units link
     const unitsLink = page.locator('a[href*="/compendium/units"]').first();
-    const count = await unitsLink.count();
-
-    if (count > 0) {
-      await unitsLink.click();
-      await waitForHydration(page);
-      await expect(page).toHaveURL(/units/);
-    }
+    await unitsLink.click();
+    await expect(page).toHaveURL(/units/);
   });
 });
 

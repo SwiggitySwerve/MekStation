@@ -5,10 +5,6 @@
 
 import type { IAutoGrantCriteria } from '../campaign/awards/autoAwardTypes';
 
-// =============================================================================
-// Enums
-// =============================================================================
-
 /**
  * Award rarity tiers.
  */
@@ -65,10 +61,6 @@ export enum CriteriaType {
   Custom = 'custom',
 }
 
-// =============================================================================
-// Award Criteria Interfaces
-// =============================================================================
-
 /**
  * Base criteria interface for award requirements.
  */
@@ -94,10 +86,6 @@ export interface IAwardProgress {
   /** Percentage complete (0-100) */
   readonly percentage: number;
 }
-
-// =============================================================================
-// Award Definition Interfaces
-// =============================================================================
 
 /**
  * Award definition - the template for an award.
@@ -155,10 +143,6 @@ export interface IAwardContext {
   readonly data?: Record<string, unknown>;
 }
 
-// =============================================================================
-// Pilot Statistics Interfaces
-// =============================================================================
-
 /**
  * Combat statistics for a pilot.
  */
@@ -215,10 +199,6 @@ export interface IPilotStats {
   readonly updatedAt: string;
 }
 
-// =============================================================================
-// Store Interfaces
-// =============================================================================
-
 /**
  * Result of checking award criteria.
  */
@@ -230,10 +210,6 @@ export interface IAwardCheckResult {
   /** Current progress toward award */
   readonly progress: IAwardProgress;
 }
-
-// =============================================================================
-// Utility Functions
-// =============================================================================
 
 /**
  * Create empty combat stats.

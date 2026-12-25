@@ -388,8 +388,6 @@ describe('VehicleWeightBreakdown.verifierRounded', () => {
     expect(tankWeights?.verifierRounded).toBe(50);
 
     // Combat VTOL BLK with fractional cargo (19.75 t exact, 20 t verifier).
-    // 20 t VTOL fusion (cruise 8 -> rating 160 - 0? wait: VTOL suspension 20 t = 65 -> 20*8 - 65 = 95 -> rating 95).
-    // Verify via exact and roundStandardConstructionMass(exact) with 0.25 t cargo ensuring exact ends in .25 or .75.
     const vtolBlk = [
       '<UnitType>',
       'VTOL',

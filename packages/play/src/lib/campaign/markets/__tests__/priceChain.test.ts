@@ -153,7 +153,7 @@ const outcome = {
   matchId: 'match-1',
   contractId: 'contract-1',
   capturedAt: '3025-06-15T00:00:00Z',
-  report: { log: [], units: [] },
+  report: { winner: GameSide.Player, log: [], units: [] },
   unitDeltas: [destroyed],
 } as unknown as ICombatOutcome;
 

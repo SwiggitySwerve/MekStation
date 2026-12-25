@@ -1,12 +1,8 @@
 /**
  * 16.4-c: the command pipeline consults later-use before validate.
  *
- * Predicted red before the product edit:
- *   - sealed AcceptContract commits instead of invalidated-artifact
- *   - artifactUse on deps is an excess-property type error
- * Never-activated, unknown-id, and uninitialized-SQLite already commit
- * today; those rows pin the usable answers so the default cannot start
- * throwing.
+ * A never-activated artifact, an unknown id and an uninitialized SQLite must
+ * not be refused: the default reader may not start throwing.
  */
 
 import type Database from 'better-sqlite3';
@@ -199,13 +195,8 @@ describe('campaign command pipeline artifact use', () => {
      * consult, so the market carries every id they name - otherwise they
      * would stop at the durability gate and stop proving anything.
      *
-     * Task 6.2a-3 (RE-2): the offer must now be a FAITHFULLY SERIALIZED
-     * contract, because the acceptance copies it into the source record.
-     * These fixtures previously carried `paymentTerms: {}` and no
-     * `createdAt` / `updatedAt`, which no offer a real market wrote ever
-     * looks like (`buildContractRecord` -> `createContract` stamps both, and
-     * `Money.toJSON` emits numbers) - so they are completed here rather than
-     * the guard being loosened to admit a shape production never produces.
+     * The offer is a fully serialized contract, because the acceptance copies
+     * it into the source record.
      */
     function seedDurableMarket(): void {
       const offers = [CONTRACT_ID, 'contract-never-named'].map((id) => ({

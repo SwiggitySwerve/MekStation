@@ -135,7 +135,7 @@ describe('what a part costs', () => {
     const names = ['Gauss Rifle', 'ER PPC', 'IS Ammo AC/20', 'Hip'];
     const outcome = {
       matchId: 'm1',
-      report: { log: [] },
+      report: { winner: GameSide.Player, log: [] },
       unitDeltas: [
         {
           unitId: 'enemy',

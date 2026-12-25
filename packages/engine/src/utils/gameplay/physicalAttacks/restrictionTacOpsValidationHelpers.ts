@@ -1,19 +1,14 @@
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 
+import { hasOptionalRule } from '../optionalRuleKeys';
 import { type BrushOffAttackInvalidReason } from './brushOffEligibility';
 import { type GrappleAttackInvalidReason } from './grappleEligibility';
 import {
   type JumpJetAttackInvalidReason,
   type JumpJetAttackSelectedLeg,
 } from './jumpJetAttackEligibility';
-import { optionalRuleEnabled } from './restrictionChargeValidationHelpers';
 import { attackerLocationDestroyed } from './restrictionLimbValidationHelpers';
-import {
-  TACOPS_GRAPPLING_OPTIONS,
-  TACOPS_JUMP_JET_ATTACK_OPTIONS,
-  TACOPS_TRIP_ATTACK_OPTIONS,
-  explicitNonMekUnitType,
-} from './restrictionValidationShared';
+import { explicitNonMekUnitType } from './restrictionValidationShared';
 import { type ThrashAttackInvalidReason } from './thrashEligibility';
 import { type TripAttackInvalidReason } from './tripEligibility';
 import {
@@ -25,7 +20,12 @@ import {
 export function tripAttackEnabled(input: IPhysicalAttackInput): boolean {
   return (
     input.tacOpsTripAttackEnabled === true ||
-    optionalRuleEnabled(input.optionalRules, TACOPS_TRIP_ATTACK_OPTIONS)
+    hasOptionalRule(
+      input.optionalRules,
+      'tacopstripattack',
+      'advancedcombattacopstripattack',
+      'tacopstrip',
+    )
   );
 }
 
@@ -38,7 +38,12 @@ export function jumpJetAttackEnabled(
 ): boolean {
   return (
     input.tacOpsJumpJetAttackEnabled === true ||
-    optionalRuleEnabled(input.optionalRules, TACOPS_JUMP_JET_ATTACK_OPTIONS)
+    hasOptionalRule(
+      input.optionalRules,
+      'tacopsjumpjetattack',
+      'advancedcombattacopsjumpjetattack',
+      'jumpjetattack',
+    )
   );
 }
 
@@ -48,7 +53,12 @@ export function grapplingEnabled(
 ): boolean {
   return (
     input.tacOpsGrapplingEnabled === true ||
-    optionalRuleEnabled(input.optionalRules, TACOPS_GRAPPLING_OPTIONS)
+    hasOptionalRule(
+      input.optionalRules,
+      'tacopsgrappling',
+      'advancedcombattacopsgrappling',
+      'grappling',
+    )
   );
 }
 
