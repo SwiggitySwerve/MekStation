@@ -30,9 +30,9 @@ export function setOffEmp(
   trigger: IUnitGameState,
   hex: IHexCoordinate,
   minefield: IRepresentedMinefieldState,
-): void {
+): boolean {
   if ((host.tonnageOf(trigger.id) ?? 0) <= (minefield.setting ?? 0) - 10)
-    return;
+    return false;
 
   const others = Object.values(host.state().units).filter(
     (unit) =>
@@ -50,6 +50,7 @@ export function setOffEmp(
     d6Roller: host.d6Roller,
   });
   if (used) host.changeMinefield(used);
+  return true;
 }
 
 /**

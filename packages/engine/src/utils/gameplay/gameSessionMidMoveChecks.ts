@@ -26,25 +26,17 @@ import type {
   TerrainBearingMovementStep,
 } from './movement/terrainPsrTriggers';
 import type { IPlannedMovementCheck } from './movement/vehicleControlChecks';
+import type { IMovePricing } from './movement/walkedMp';
 
-import { fallOnUnitEvents } from './fallOnUnit';
 import { createPSRTriggeredEvent } from './gameEvents';
-import { createMovementInterruptedEvent } from './gameEvents/movementInterrupted';
 import { stayingBack } from './gameSessionBackingCheck';
 import { breakThroughWall } from './gameSessionBuildingEntry';
 import { appendEvent } from './gameSessionEvents';
 import { slidingAfter } from './gameSessionMekSkid';
+import { stopWhereMet, walkedTo } from './gameSessionMoveStop';
 import { resolvePSRNow } from './gameSessionPSRResolution';
 import { resolveVehicleControl } from './gameSessionVehicleSlide';
 import { coordToKey } from './hexMath';
-import { hexesMovedSinceGearChange } from './movement/mixedMove';
-import { type IMovePricing, mpSpentBy } from './movement/walkedMp';
-import {
-  appendDisplacedAftermath,
-  appendLandingLosses,
-  planLanding,
-  type ILandingPlan,
-} from './movementLanding';
 
 /** The declared move being walked. */
 export interface IMidMove {
@@ -127,54 +119,22 @@ function fallHex(
   return from && to && from.elevation < to.elevation ? step.from : step.to;
 }
 
-/**
- * The hexes entered, those that count as moved, the MP spent and the facing
- * held when the unit reaches `step`.
- */
-export function walkedTo(
-  move: IMidMove,
-  step: TerrainBearingMovementStep,
-): {
-  readonly path: readonly IHexCoordinate[];
-  readonly hexesMoved: number;
-  readonly mpSpent: number;
-  readonly facing: Facing;
-} {
-  const path: IHexCoordinate[] = [move.declared.from];
-  let facing = move.fromFacing;
-  for (const taken of move.steps) {
-    if (taken.index > step.index) break;
-    if (taken.kind === 'turn') facing = taken.toFacing;
-    if (taken.kind === 'forward' || taken.kind === 'lateral')
-      path.push(taken.to);
-  }
-  const walked = hexesMovedSinceGearChange(path, move.declared.backwardHexes);
-  // An order given after a fall also counts the hexes of the earlier ones.
-  const hexesMoved = move.declared.afterFall
-    ? walked +
-      (move.declared.hexesMoved ?? 0) -
-      hexesMovedSinceGearChange(
-        move.declared.path ?? [],
-        move.declared.backwardHexes,
-      )
-    : walked;
-  const mpSpent = mpSpentBy(
-    move.declared,
-    move.steps,
-    step.index,
-    move.grid,
-    move.pricing,
-  );
-  return { path, hexesMoved, mpSpent, facing };
-}
-
 /** Roll now; a failure stops the move and the unit falls or bogs down. */
 const rollWhereMet: MidMoveCheckHandler = (session, { psr, step, move }) => {
   const { declared, grid, d6Roller } = move;
   const { unitId } = declared;
-  let ended: IMovementInterruptedPayload | undefined;
-  let landing: ILandingPlan | undefined;
-  let rolled = resolvePSRNow(
+  const at = fallHex(grid, step, psr) ?? declared.to;
+  const bogged = psr.reasonCode === PSRTrigger.SwampBogDown;
+  const stop = stopWhereMet(move, step, {
+    cause: bogged ? 'bog-down' : 'fall',
+    from:
+      step.from && coordToKey(step.from) !== coordToKey(at)
+        ? step.from
+        : (step.to ?? at),
+    at,
+    height: bogged ? 0 : (psr.fallDrop?.height ?? 0),
+  });
+  const rolled = resolvePSRNow(
     appendEvent(
       session,
       movementCheckEvent(session, session.events.length, unitId, psr),
@@ -183,71 +143,11 @@ const rollWhereMet: MidMoveCheckHandler = (session, { psr, step, move }) => {
       unitId,
       d6Roller: move.checkRoller ?? d6Roller,
       grid,
-      beforeFailure: (failed) => {
-        const { path, hexesMoved, mpSpent, facing } = walkedTo(move, step);
-        const lands = fallHex(grid, step, psr) ?? declared.to;
-        const bogged = psr.reasonCode === PSRTrigger.SwampBogDown;
-        const otherHex =
-          step.from && coordToKey(step.from) !== coordToKey(lands)
-            ? step.from
-            : (step.to ?? lands);
-        landing = planLanding(failed, {
-          unitId,
-          from: otherHex,
-          at: lands,
-          height: bogged ? 0 : (psr.fallDrop?.height ?? 0),
-          grid,
-          d6Roller,
-        });
-        const { at, displaced, fallOnUnit } = landing;
-        ended = {
-          unitId,
-          cause: bogged ? 'bog-down' : 'fall',
-          at,
-          facing,
-          hexesMoved,
-          mpSpent,
-          path,
-          ...(displaced.length > 0 ? { displaced } : {}),
-          ...(fallOnUnit ? { fallOnUnit } : {}),
-        };
-        // A bog-down in the declared last hex and facing cuts nothing off.
-        const complete =
-          bogged &&
-          facing === declared.facing &&
-          coordToKey(at) === coordToKey(declared.to);
-        const stopped = complete
-          ? failed
-          : appendEvent(
-              failed,
-              createMovementInterruptedEvent({
-                gameId: failed.id,
-                sequence: failed.events.length,
-                turn: failed.currentState.turn,
-                payload: ended,
-              }),
-            );
-        const lost = appendLandingLosses(stopped, landing);
-        return fallOnUnit?.hit
-          ? fallOnUnitEvents(lost, fallOnUnit, { d6Roller, grid }).reduce(
-              appendEvent,
-              lost,
-            )
-          : lost;
-      },
-      fallOverride: () => landing?.fall,
+      beforeFailure: stop.beforeFailure,
+      fallOverride: stop.fallOverride,
     },
   );
-  if (landing) {
-    rolled = appendDisplacedAftermath(rolled, {
-      moverId: unitId,
-      displaced: landing.displaced,
-      aside: landing.aside,
-      grid,
-      d6Roller,
-    });
-  }
-  return { session: rolled, ended };
+  return { session: stop.settled(rolled), ended: stop.ended() };
 };
 
 const enterBuilding = breakThroughWall(walkedTo);

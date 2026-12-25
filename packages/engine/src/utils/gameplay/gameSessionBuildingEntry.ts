@@ -11,8 +11,8 @@ import { isLargeSupportVehicle } from '@/utils/construction/vehicle/engine';
 import type {
   IMidMoveCheckResult,
   MidMoveCheckHandler,
-  walkedTo,
 } from './gameSessionMidMoveChecks';
+import type { walkedTo } from './gameSessionMoveStop';
 
 import { fallOnUnitsIn, harmInfantryInBuilding } from './buildingCollapse';
 import { phaseStartTerrain, standingBuildingOf } from './buildingShelter';
