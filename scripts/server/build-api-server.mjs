@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { buildIdentity } from '../next/build-identity.mjs';
+import { buildIdentity, buildNumberOf } from '../next/build-identity.mjs';
 import { bundleServerRuntime } from '../next/server-runtime-bundle.mjs';
 import { keepBattleValues } from '../next/store-battle-values.mjs';
 
@@ -65,6 +65,7 @@ fs.writeFileSync(
   identity,
   `Object.assign(process.env, ${JSON.stringify({
     NEXT_PUBLIC_APP_VERSION: version,
+    NEXT_PUBLIC_BUILD_VERSION: `${version}+${buildNumberOf()}`,
     ...build,
     STORED_BATTLE_VALUES_FILE: await keepBattleValues(
       root,
