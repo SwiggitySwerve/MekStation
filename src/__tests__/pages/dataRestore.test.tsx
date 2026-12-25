@@ -51,6 +51,14 @@ describe('data restore page', () => {
     await waitFor(() => expect(api.finishPageData).toHaveBeenCalledWith(null));
   });
 
+  it('says so when the app cannot note how it went', async () => {
+    const api = show();
+    api.finishPageData.mockRejectedValue(new Error('ENOSPC'));
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'The import could not be finished. Your earlier data is kept.',
+    );
+  });
+
   it('reports why the data could not be written', async () => {
     mockReplace.mockRejectedValueOnce(new Error('Storage is full'));
     const api = show();

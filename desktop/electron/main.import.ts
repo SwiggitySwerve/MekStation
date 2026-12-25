@@ -20,6 +20,7 @@ import type {
 
 import { exportUserData, IExportDatabases } from '../services/local/dataExport';
 import {
+  assertRoomForPageData,
   countStored,
   IDatabaseVersions,
   MAIN_DB,
@@ -77,6 +78,8 @@ export interface IDataImportContext {
     versions: IDatabaseVersions,
   ) => Promise<string | null>;
   readonly userDataPath: string;
+  /** Free bytes on the disk that holds a folder; measured when left out. */
+  readonly freeBytes?: (folder: string) => Promise<number>;
 }
 
 /** Restarts the app, so that files can be moved while nothing has them open. */
@@ -189,6 +192,7 @@ export class DataImport {
           browserDataFile,
           path.join(this.staging, OLD_BROWSER_DATA),
         );
+        await assertRoomForPageData(this.staging, this.context.freeBytes);
         await writeJournal(userDataPath, {
           state: 'apply',
           items: await planSwap(userDataPath),

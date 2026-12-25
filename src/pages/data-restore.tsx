@@ -36,15 +36,28 @@ async function restore(api: IElectronAPI, onPercent: OnPercent): Promise<void> {
 export default function DataRestorePage(): React.ReactElement {
   const started = useRef(false);
   const [percent, setPercent] = useState(0);
+  const [stuck, setStuck] = useState(false);
 
   useEffect(() => {
     if (started.current) return;
     started.current = true;
     const api = window.electronAPI;
-    void (api ? restore(api, setPercent) : Promise.resolve()).then(() =>
-      window.location.replace('/'),
+    void (api ? restore(api, setPercent) : Promise.resolve()).then(
+      () => window.location.replace('/'),
+      () => setStuck(true),
     );
   }, []);
+
+  // The app could not even note how it went, as on a full disk. It takes the
+  // import up again at the next start.
+  if (stuck) {
+    return (
+      <p role="alert" className="text-text-theme-primary p-6 text-center">
+        The import could not be finished. Your earlier data is kept. Free some
+        disk space, then start MekStation again to continue.
+      </p>
+    );
+  }
 
   return (
     <p role="status" className="text-text-theme-primary p-6 text-center">

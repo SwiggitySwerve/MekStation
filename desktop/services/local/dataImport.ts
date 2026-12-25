@@ -315,6 +315,22 @@ export async function countStored(root: string): Promise<IStoredCounts> {
   };
 }
 
+/**
+ * Refuses while the disk has no room for the page data of a checked import,
+ * which the browser storage takes up a second time.
+ */
+export async function assertRoomForPageData(
+  staging: string,
+  freeBytes: (folder: string) => Promise<number> = diskFree,
+): Promise<void> {
+  const { size } = await fs.stat(path.join(staging, STAGED_BROWSER_DATA));
+  const free = await freeBytes(staging);
+  if (size <= free) return;
+  throw new Error(
+    `There is not enough free disk space. The import takes another ${megabytes(size)} and ${megabytes(free)} are free.`,
+  );
+}
+
 async function diskFree(folder: string): Promise<number> {
   const { bavail, bsize } = await fs.statfs(folder);
   return bavail * bsize;

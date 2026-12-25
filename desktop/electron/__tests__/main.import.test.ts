@@ -99,9 +99,10 @@ describe('desktop data import', () => {
     }
   }
 
-  const importer = () =>
+  const importer = (freeBytes?: () => Promise<number>) =>
     new DataImport(
       {
+        freeBytes,
         appOrigin: 'http://127.0.0.1:3001',
         appVersion: '1.0.0',
         applySettings,
@@ -166,6 +167,21 @@ describe('desktop data import', () => {
       status: 'failed',
     });
     expect(restart).not.toHaveBeenCalled();
+  });
+
+  it('changes nothing when the disk has no room for the page data', async () => {
+    const asked = importer(async () => 11);
+    await asked.inspect(asking);
+    await expect(
+      asked.apply(await pageData('{}'), asking),
+    ).resolves.toMatchObject({
+      status: 'failed',
+      error: expect.stringContaining('not enough free disk space'),
+    });
+    expect(release).toHaveBeenCalledTimes(1);
+    expect(restart).not.toHaveBeenCalled();
+    expect(await readJournal(mine)).toBeNull();
+    expect(units(mine)).toEqual([{ id: 'locust' }]);
   });
 
   it('shows page data only of a checked file, and only to the window that asked', async () => {
