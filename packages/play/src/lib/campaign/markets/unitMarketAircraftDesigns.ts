@@ -1,0 +1,285 @@
+/**
+ * The conventional fighters and small craft the unit market sells: well known
+ * designs, rows of `UNIT_MARKET_DESIGNS`. No Clan conventional fighter is
+ * listed, so a Clan company is offered none.
+ */
+import type { IUnitMarketDesign } from './unitMarketDesigns';
+
+import { craft } from './unitMarketCraftDesigns';
+
+const conventional = (
+  id: string,
+  chassis: string,
+  model: string,
+  year: number,
+  baseCost: number,
+): IUnitMarketDesign =>
+  craft('conventionalFighter', id, chassis, model, year, baseCost, false);
+
+const smallCraft = (
+  id: string,
+  chassis: string,
+  model: string,
+  year: number,
+  baseCost: number,
+  clan = false,
+): IUnitMarketDesign =>
+  craft('smallCraft', id, chassis, model, year, baseCost, clan);
+
+export const CONVENTIONAL_FIGHTER_MARKET_DESIGNS: readonly IUnitMarketDesign[] =
+  [
+    conventional(
+      'hurricane-conventional-fighter',
+      'Hurricane Conventional Fighter',
+      '',
+      2297,
+      236343.75,
+    ),
+    conventional(
+      'mosquito-light-fighter',
+      'Mosquito Light Fighter',
+      '',
+      2302,
+      278250,
+    ),
+    conventional(
+      'colt-medium-fighter-lrm',
+      'Colt Medium Fighter',
+      '(LRM)',
+      2354,
+      451890,
+    ),
+    conventional(
+      'colt-medium-fighter-srm',
+      'Colt Medium Fighter',
+      '(SRM)',
+      2375,
+      565290,
+    ),
+    conventional(
+      'vendetta-medium-fighter',
+      'Vendetta Medium Fighter',
+      '',
+      2328,
+      1295016.25,
+    ),
+    conventional('mustang-fighter', 'Mustang Fighter', '', 2463, 2163200),
+    conventional(
+      'planetlifter-air-transport',
+      'Planetlifter Air Transport',
+      '',
+      2598,
+      345083.34,
+    ),
+    conventional(
+      'light-strike-fighter-angel',
+      'Light Strike Fighter',
+      'Angel',
+      2643,
+      239365,
+    ),
+    conventional(
+      'light-strike-fighter-owl',
+      'Light Strike Fighter',
+      'Owl',
+      2673,
+      239365,
+    ),
+    conventional(
+      'light-strike-fighter-comet',
+      'Light Strike Fighter',
+      'Comet',
+      2703,
+      239365,
+    ),
+    conventional(
+      'light-strike-fighter-suzume-sparrow',
+      'Light Strike Fighter',
+      "Suzume ('Sparrow')",
+      2801,
+      145915,
+    ),
+    conventional(
+      'heavy-strike-fighter-meteor',
+      'Heavy Strike Fighter',
+      'Meteor',
+      2665,
+      1401461.25,
+    ),
+    conventional(
+      'heavy-strike-fighter-inseki',
+      'Heavy Strike Fighter',
+      'Inseki',
+      2683,
+      1401461.25,
+    ),
+    conventional(
+      'heavy-strike-fighter-inseki-ii',
+      'Heavy Strike Fighter',
+      'Inseki II',
+      2793,
+      1530698.75,
+    ),
+    conventional(
+      'heavy-strike-fighter-bat-hawk',
+      'Heavy Strike Fighter',
+      'Bat Hawk',
+      2916,
+      613480,
+    ),
+    conventional(
+      'medium-strike-fighter-defender',
+      'Medium Strike Fighter',
+      'Defender',
+      2701,
+      297393.75,
+    ),
+    conventional(
+      'medium-strike-fighter-steinadler-golden-eagle',
+      'Medium Strike Fighter',
+      'Steinadler (Golden Eagle)',
+      2720,
+      297393.75,
+    ),
+    conventional(
+      'medium-strike-fighter-kaiseradler-imperial-eagle',
+      'Medium Strike Fighter',
+      'Kaiseradler (Imperial Eagle)',
+      2841,
+      339918.75,
+    ),
+    conventional(
+      'medium-strike-fighter-crane',
+      'Medium Strike Fighter',
+      'Crane',
+      2853,
+      289518.75,
+    ),
+    conventional('guardian-fighter', 'Guardian Fighter', '', 2831, 253293.34),
+    conventional('guardian-fighter-b', 'Guardian Fighter', 'B', 3012, 185460),
+    conventional(
+      'bluehawk-combat-support-fighter-msf-42',
+      'Bluehawk Combat Support Fighter',
+      'MSF-42',
+      3019,
+      724916.67,
+    ),
+    conventional(
+      'protector-combat-support-fighter-asf-23',
+      'Protector Combat Support Fighter',
+      'ASF-23',
+      3019,
+      724916.67,
+    ),
+    conventional('mechbuster', 'Mechbuster', '', 3023, 767791.67),
+    conventional('mechbuster-srm', 'Mechbuster', '(SRM)', 3024, 820541.67),
+    conventional('mechbuster-laser', 'Mechbuster', '(Laser)', 3024, 565791.67),
+    conventional('boeing-jump-bomber', 'Boeing Jump Bomber', '', 3037, 159060),
+    conventional(
+      'medium-strike-fighter-defender-ii',
+      'Medium Strike Fighter',
+      'Defender II',
+      3038,
+      514518.75,
+    ),
+    conventional(
+      'guardian-fighter-c',
+      'Guardian Fighter',
+      'C',
+      3058,
+      293993.34,
+    ),
+    conventional(
+      'heavy-strike-fighter-meteor-g',
+      'Heavy Strike Fighter',
+      'Meteor-G',
+      3060,
+      1608241.25,
+    ),
+    conventional(
+      'heavy-strike-fighter-meteor-u',
+      'Heavy Strike Fighter',
+      'Meteor-U',
+      3063,
+      1582516.25,
+    ),
+    conventional(
+      'light-strike-fighter-owl-iii',
+      'Light Strike Fighter',
+      'Owl III',
+      3062,
+      337225,
+    ),
+    conventional(
+      'raubvogel-aerobomber-ab-18c',
+      'Raubvogel Aerobomber',
+      'AB-18C',
+      3064,
+      749516.25,
+    ),
+  ];
+
+export const SMALL_CRAFT_MARKET_DESIGNS: readonly IUnitMarketDesign[] = [
+  smallCraft(
+    'ares-assault-craft-mkiii',
+    'Ares Assault Craft',
+    'Mk.III',
+    2451,
+    13752500,
+  ),
+  smallCraft('lyonesse-escort', 'Lyonesse Escort', '', 2513, 12631387.5),
+  smallCraft('aquarius-escort', 'Aquarius Escort', '', 2515, 14221500),
+  smallCraft('shuttle-st-46', 'Shuttle', 'ST-46', 2528, 4353300),
+  smallCraft('dropshuttle-k-1', 'DropShuttle', 'K-1', 2536, 9497250),
+  smallCraft(
+    'long-range-shuttlecraft-kr-61',
+    'Long-Range Shuttlecraft',
+    'KR-61',
+    2598,
+    4170300,
+  ),
+  smallCraft('bus-s-7a', 'Bus', 'S-7A', 2602, 3745500),
+  smallCraft(
+    'dragonstar-passenger-transport',
+    'Dragonstar Passenger Transport',
+    '',
+    2610,
+    9192200,
+  ),
+  smallCraft(
+    'tigress-close-patrol-craft-tig-15',
+    'Tigress Close Patrol Craft',
+    'TIG-15',
+    2790,
+    8736400,
+  ),
+  smallCraft(
+    'ares-assault-craft-mark-vii',
+    'Ares Assault Craft',
+    'Mark VII',
+    2824,
+    7122400,
+  ),
+  smallCraft('battle-taxi-nl-42', 'Battle Taxi', 'NL-42', 3053, 14710500),
+  smallCraft('aquarius-escort-m1', 'Aquarius Escort', 'M1', 3073, 16371500),
+  smallCraft(
+    'ares-assault-craft-mark-vii-c',
+    'Ares Assault Craft',
+    'Mark VII-C',
+    2841,
+    7284400,
+    true,
+  ),
+  smallCraft('bus-s-7ac', 'Bus', 'S-7AC', 2843, 3802500, true),
+  smallCraft(
+    'long-range-shuttlecraft-kr-61c',
+    'Long-Range Shuttlecraft',
+    'KR-61C',
+    2851,
+    4033800,
+    true,
+  ),
+  smallCraft('shuttle-st-46c', 'Shuttle', 'ST-46C', 2897, 4363800, true),
+  smallCraft('dropshuttle-k-1c', 'DropShuttle', 'K-1C', 2914, 9896000, true),
+  smallCraft('nl-45-gunboat', 'NL-45 Gunboat', '', 3094, 22721519.78, true),
+];
