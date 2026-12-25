@@ -38,6 +38,7 @@ import { isGroundToGroundGameAttack } from '@/utils/gameplay/groundToGround';
 import { loadedSemiGuided } from '@/utils/gameplay/indirectFireSemiGuided';
 import { calculateLOS } from '@/utils/gameplay/lineOfSight';
 import { hasGunneryAptitude } from '@/utils/gameplay/naturalAptitude';
+import { isArmLocation } from '@/utils/gameplay/overheadArms';
 import { strictestApplicableMinimumRange } from '@/utils/gameplay/range';
 import { getTargetCoverInfo } from '@/utils/gameplay/terrainCover';
 import {
@@ -185,6 +186,10 @@ function evaluateShot(
       targetUnit: { ...target, heat: ctx.target.heat },
     }),
   ];
+  const probeRelief = ctx.usesIndirectFire
+    ? indirect?.probeRelief
+    : ctx.attacker.sightByTarget?.get(ctx.target.unitId)?.probeRelief;
+  if (probeRelief) modifiers.push(probeRelief);
   const flight = flightAttackModifier(
     {
       ...shooter,
@@ -368,6 +373,7 @@ export function estimateAIAttackToHit(
   const grid = options?.grid;
   const sight = attacker.sightByTarget?.get(target.unitId);
   const los =
+    (isArmLocation(options?.weapon?.location) ? sight?.fromArms : undefined) ??
     sight?.direct ??
     (grid !== undefined
       ? calculateLOS(attacker.position, target.position, grid)

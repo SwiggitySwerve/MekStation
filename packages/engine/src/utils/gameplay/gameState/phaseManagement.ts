@@ -9,6 +9,7 @@ import {
 } from '@/types/gameplay';
 import { afterStrike } from '@/utils/gameplay/aerospace/flightAttack';
 import { aircraftNewRound } from '@/utils/gameplay/aerospace/flightState';
+import { withoutLostQuarry } from '@/utils/gameplay/bloodStalker';
 import { sweepINarcPods } from '@/utils/gameplay/iNarcPodSweep';
 import {
   clearPendingMovementCosts,
@@ -16,6 +17,7 @@ import {
 } from '@/utils/gameplay/movement/perTurnMovementState';
 import { resetPerTurnUnitFields } from '@/utils/gameplay/perTurnUnitFields';
 import { afterMovementRadicalHeatSinks } from '@/utils/gameplay/radicalHeatSinks';
+import { withoutSearchlightGlare } from '@/utils/gameplay/searchlights';
 import { advanceVehicleCrewStun } from '@/utils/gameplay/vehicleCrewStun';
 
 import { advanceDemolition, chargesAfterFire } from '../demolitionState';
@@ -34,8 +36,11 @@ export function applyPhaseChanged(
   const entersMovement = payload.toPhase === GamePhase.Movement;
   const units = { ...phaseState.units };
   for (const [unitId, held] of Object.entries(units)) {
+    const kept = withoutSearchlightGlare(
+      withoutLostQuarry(held, phaseState.units),
+    );
     const { isDodging, ...rest } =
-      state.phase === GamePhase.WeaponAttack ? afterStrike(held) : held;
+      state.phase === GamePhase.WeaponAttack ? afterStrike(kept) : kept;
     // A dodge lasts for the turn's physical attacks (TWGameManager.java:1578),
     // which shooting may split in two.
     const unit =
@@ -96,10 +101,11 @@ export function applyStampedPhase(
     return { ...state, phase };
   const units = { ...state.units };
   for (const [unitId, held] of Object.entries(units)) {
+    const dark = withoutSearchlightGlare(held);
     const unit =
       phase === GamePhase.WeaponAttack
-        ? afterMovementRadicalHeatSinks(held)
-        : afterStrike(held);
+        ? afterMovementRadicalHeatSinks(dark)
+        : afterStrike(dark);
     units[unitId] = unit.damageThisPhase
       ? { ...unit, damageThisPhase: 0 }
       : unit;

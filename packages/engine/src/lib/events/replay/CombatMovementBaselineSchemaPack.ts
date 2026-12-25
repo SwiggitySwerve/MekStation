@@ -51,6 +51,7 @@ export type CombatMovementEventType =
   | GameEventType.C3NetworkChosen
   | GameEventType.EquipmentSwitched
   | GameEventType.BlueShieldChecked
+  | GameEventType.SearchlightChecked
   | GameEventType.RadicalHeatSinksChecked
   | GameEventType.CoolingFlawChecked
   | GameEventType.AircraftCrashed;
@@ -360,6 +361,15 @@ const COMBAT_MOVEMENT_PAYLOAD_SCHEMAS = {
       unitId: z.string(),
       on: z.boolean(),
       weaponId: z.string().optional(),
+      litUnitIds: z.array(z.string()).optional(),
+    })
+    .strict(),
+  [GameEventType.SearchlightChecked]: z
+    .object({
+      unitId: z.string(),
+      location: z.string(),
+      roll: finiteInt,
+      destroyed: z.boolean(),
     })
     .strict(),
   [GameEventType.BlueShieldChecked]: z

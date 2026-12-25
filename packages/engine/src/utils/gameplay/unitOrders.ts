@@ -295,9 +295,15 @@ export function giveUnitOrder(
     : ordered;
 }
 
+const SEARCHLIGHT_NAMES = {
+  on: 'On',
+  off: 'Off',
+  destroyed: 'Destroyed',
+} as const;
+
 /**
- * What the unit's ECM suite, range targeting, crew fatigue, dodge and shields
- * read as, for a unit's details.
+ * What the unit's ECM suite, range targeting, crew fatigue, searchlight, dodge
+ * and shields read as, for a unit's details.
  */
 export function unitSystemStatus(unit: IUnitGameState): readonly string[] {
   const [suite] = intactECMSuites(unit);
@@ -320,6 +326,9 @@ export function unitSystemStatus(unit: IUnitGameState): readonly string[] {
   }
   const fatigue = crewFatigueStatus(unit);
   if (fatigue) lines.push(fatigue);
+  if (unit.searchlight)
+    lines.push(`Searchlight: ${SEARCHLIGHT_NAMES[unit.searchlight]}`);
+  if (unit.isIlluminated) lines.push('Lit by a Searchlight');
   if (unit.isDodging) lines.push('Dodging');
   if (unit.clearingJams) lines.push('Clearing a Jam');
   const demolition = demolitionStatus(unit);

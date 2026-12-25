@@ -211,7 +211,11 @@ function assignmentsToGameUnits(
       pilotRef: assignment.pilotId ?? '',
       gunnery: pilot?.skills.gunnery ?? DEFAULT_GUNNERY,
       piloting: pilot?.skills.piloting ?? DEFAULT_PILOTING,
-      ...projectAssignedPilotAbilities(pilot ?? undefined, optionalRules),
+      ...projectAssignedPilotAbilities(
+        pilot ?? undefined,
+        optionalRules,
+        assignment.position,
+      ),
     });
   }
 

@@ -11,6 +11,7 @@ import { type D6Roller, defaultD6Roller } from './diceTypes';
 import {
   calculateSideInitiativeModifier,
   hasSideTacticalGeniusInitiativeReroll,
+  sideInitiativeAptitude,
 } from './initiativeModifiers';
 
 /** Ends the rerolls when a roller can only tie (TurnOrdered.java:411). */
@@ -18,6 +19,22 @@ export const MAX_TIE_REROLLS = 100;
 
 export function roll2d6(diceRoller: D6Roller = defaultD6Roller): number {
   return diceRoller() + diceRoller();
+}
+
+/**
+ * Every roll of a side, ties and rerolls too, uses its commander's aptitude
+ * (MegaMek 48fcb2f64a1b InitiativeRoll.java:153-171).
+ */
+export function rollSideInitiative(
+  state: IGameState,
+  side: GameSide,
+  diceRoller: D6Roller,
+): number {
+  const aptitude = sideInitiativeAptitude(state, side);
+  if (!aptitude) return roll2d6(diceRoller);
+  const dice = [diceRoller(), diceRoller(), diceRoller()];
+  const left = aptitude === 'best' ? Math.min(...dice) : Math.max(...dice);
+  return dice.reduce((sum, die) => sum + die, -left);
 }
 
 interface ISideRolls extends ISideInitiativeRoll {
@@ -40,6 +57,7 @@ function compareRolls(a: ISideRolls, b: ISideRolls): number {
 
 /** Tied sides roll again among themselves (TurnOrdered.java:512-547). */
 function breakTies(
+  state: IGameState,
   sides: readonly ISideRolls[],
   diceRoller: D6Roller,
   depth = 0,
@@ -51,8 +69,9 @@ function breakTies(
     if (tied.length < 2) continue;
     for (const each of tied) settled.add(each);
     if (depth >= MAX_TIE_REROLLS) continue;
-    for (const each of tied) each.rolls.push(roll2d6(diceRoller));
-    breakTies(tied, diceRoller, depth + 1);
+    for (const each of tied)
+      each.rolls.push(rollSideInitiative(state, each.side, diceRoller));
+    breakTies(state, tied, diceRoller, depth + 1);
   }
 }
 
@@ -73,11 +92,11 @@ export function rollFreeForAllInitiative(
   const sides = sidesStanding(state).map(
     (side): ISideRolls => ({
       side,
-      rolls: [roll2d6(diceRoller)],
+      rolls: [rollSideInitiative(state, side, diceRoller)],
       modifier: calculateSideInitiativeModifier(state, side),
     }),
   );
-  breakTies(sides, diceRoller);
+  breakTies(state, sides, diceRoller);
 
   const used = new Set<GameSide>();
   for (;;) {
@@ -91,7 +110,11 @@ export function rollFreeForAllInitiative(
     if (!genius)
       return { order: order.map(({ side }) => side), sideRolls: sides };
     used.add(genius.side);
-    genius.rolls[genius.rolls.length - 1] = roll2d6(diceRoller);
-    breakTies(sides, diceRoller);
+    genius.rolls[genius.rolls.length - 1] = rollSideInitiative(
+      state,
+      genius.side,
+      diceRoller,
+    );
+    breakTies(state, sides, diceRoller);
   }
 }

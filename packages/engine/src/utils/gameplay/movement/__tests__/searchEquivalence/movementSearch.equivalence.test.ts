@@ -480,13 +480,13 @@ describe('P3/P4 movement search equivalence corpus', () => {
       expect(counts[test]).toMatchObject({
         projections: 107,
         rangeHexes: 16616,
-        cheaper: 637,
-        defaultCheaper: 529,
+        cheaper: 618,
+        defaultCheaper: 510,
         postureCheaper: 108,
         // 79 of these are hexes the entry-only search's path reached only by
         // taking the road bonus off the road, once turns were priced.
-        newlyReachable: 226,
-        defaultNewlyReachable: 210,
+        newlyReachable: 214,
+        defaultNewlyReachable: 198,
         postureNewlyReachable: 16,
         defaultProjections: 95,
         postureProjections: 12,

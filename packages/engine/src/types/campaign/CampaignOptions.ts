@@ -270,6 +270,8 @@ export interface ICampaignOptions
   readonly proneFireWithOneArm?: boolean;
   /** Set to count enemy ECM at the two ends of a line only. */
   readonly ecmLineEndsOnly?: boolean;
+  /** Set to give -1 to hit through woods with an active probe in range. */
+  readonly probesSeeThroughWoods?: boolean;
   readonly useAtBScenarios?: boolean;
   readonly difficultyMultiplier?: number;
 

@@ -39,6 +39,7 @@ export const UNIT_QUIRK_IDS = {
   ATMOSPHERIC_FLYER: 'atmo_flyer',
   ATMOSPHERIC_INSTABILITY: 'atmo_instability',
   NO_EJECTION: 'no_eject',
+  DIFFICULT_EJECT: 'difficult_eject',
 
   // Physical quirks
   BATTLE_FISTS_LA: 'battle_fists_la',
@@ -111,14 +112,10 @@ const WITHOUT_EFFECT: readonly (readonly [
   ['docking_arms', 'Docking Arms', true],
   ['fast_reload', 'Fast Reload', true],
   ['fine_manipulators', 'Fine Manipulators', true],
-  ['hyper_actuator', 'Hyper-Extending Actuators', true],
   ['imp_com', 'Improved Communications', true],
-  ['imp_sensors', 'Improved Sensors', true],
   ['internal_bomb', 'Internal Bomb Bay', true],
   ['nimble_jumper', 'Nimble Jumper', true],
   ['rumble_seat', 'Rumble Seat', true],
-  ['scout_bike', 'Scout Bike', true],
-  ['searchlight', 'Searchlight', true],
   ['trailer_hitch', 'Trailer Hitch', true],
   ['ubiquitous_is', 'Ubiquitous (Inner Sphere)', true, 'campaign'],
   ['ubiquitous_clan', 'Ubiquitous (Clans)', true, 'campaign'],
@@ -128,7 +125,6 @@ const WITHOUT_EFFECT: readonly (readonly [
   ['vtol_rotor_dual', 'Dual VTOL Rotor', true],
   ['bad_rep_is', 'Bad Reputation (Inner Sphere)', false, 'campaign'],
   ['bad_rep_clan', 'Bad Reputation (Clans)', false, 'campaign'],
-  ['difficult_eject', 'Difficult Ejection', false],
   ['em_inter_whole', 'EM Interference (Whole Unit)', false],
   ['illegal_design', 'Illegal Design', false],
   ['large_dropper', 'Large Dropper', false],
@@ -149,7 +145,6 @@ const WITHOUT_EFFECT: readonly (readonly [
   ['em_interference', 'EM Interference', false, 'weapon'],
   ['exposed_linkage', 'Exposed Weapon Linkage', false, 'weapon'],
   ['non_functional', 'Non-Functional Weapon', false, 'weapon'],
-  ['static_feed', 'Static Ammo Feed', false, 'weapon'],
 ];
 
 /**
@@ -170,6 +165,33 @@ export const QUIRK_CATALOG: Record<string, IQuirkCatalogEntry> = {
       },
     ]),
   ),
+  searchlight: {
+    id: 'searchlight',
+    name: 'Searchlight',
+    category: 'combat',
+    pipelines: ['to-hit', 'movement'],
+    combatEffect:
+      "Carries a searchlight for night battles; 'Mechs and vehicles have one anyway",
+    isPositive: true,
+  },
+  hyper_actuator: {
+    id: 'hyper_actuator',
+    name: 'Hyper-Extending Actuators',
+    category: 'combat',
+    pipelines: ['to-hit'],
+    combatEffect:
+      'The arms can be flipped to fire to the rear, even with lower arms and hands',
+    isPositive: true,
+  },
+  static_feed: {
+    id: 'static_feed',
+    name: 'Static Ammo Feed',
+    category: 'weapon',
+    pipelines: ['to-hit'],
+    combatEffect:
+      'Its ammunition feed can only be moved to a bin of the same kind of round',
+    isPositive: false,
+  },
   [UNIT_QUIRK_IDS.POWER_REVERSE]: {
     id: UNIT_QUIRK_IDS.POWER_REVERSE,
     name: 'Power Reverse',
@@ -184,6 +206,15 @@ export const QUIRK_CATALOG: Record<string, IQuirkCatalogEntry> = {
     category: 'campaign',
     pipelines: ['campaign'],
     combatEffect: '-1 to campaign maintenance checks',
+    isPositive: true,
+  },
+  imp_sensors: {
+    id: 'imp_sensors',
+    name: 'Improved Sensors',
+    category: 'combat',
+    pipelines: ['to-hit'],
+    combatEffect:
+      'With Active Probes See Through Woods on, works as an active probe that takes 1 off shots through or into woods up to 4 hexes away (5 for Clan units), or adds 2 hexes to a fitted probe',
     isPositive: true,
   },
   difficult_maintain: {
@@ -253,6 +284,14 @@ export const QUIRK_CATALOG: Record<string, IQuirkCatalogEntry> = {
     pipelines: ['to-hit', 'damage'],
     combatEffect: 'Gets no partial cover as a target',
     isPositive: false,
+  },
+  scout_bike: {
+    id: 'scout_bike',
+    name: 'Scout Bike',
+    category: 'piloting',
+    pipelines: ['movement'],
+    combatEffect: 'A hover or wheeled combat vehicle may enter light woods',
+    isPositive: true,
   },
   animalistic: {
     id: 'animalistic',
@@ -439,6 +478,14 @@ export const QUIRK_CATALOG: Record<string, IQuirkCatalogEntry> = {
     category: 'piloting',
     pipelines: ['psr'],
     combatEffect: '+1 to control rolls of an aircraft',
+    isPositive: false,
+  },
+  [UNIT_QUIRK_IDS.DIFFICULT_EJECT]: {
+    id: UNIT_QUIRK_IDS.DIFFICULT_EJECT,
+    name: 'Difficult Ejection',
+    category: 'combat',
+    pipelines: ['ejection'],
+    combatEffect: 'One more hit to the pilot after a badly failed ejection',
     isPositive: false,
   },
   [UNIT_QUIRK_IDS.NO_EJECTION]: {
