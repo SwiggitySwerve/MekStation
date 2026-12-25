@@ -11,6 +11,8 @@ import {
 import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
 import { parseRosterUnitSource } from '@/types/campaign/RosterUnitSource';
 
+import type { AirRefusals } from './airReadiness';
+
 import {
   type IAssignedDesignAdmissions,
   assignedDesignVerdictFor,
@@ -72,6 +74,8 @@ export interface BuildMissionReadinessProjectionInput {
   readonly assignedDesigns?: IAssignedDesignAdmissions;
   readonly campaign?: ReadinessCampaignFacts | null;
   readonly authority?: ReadinessAuthority;
+  /** Units the battle's air would kill; null while that is being read. */
+  readonly airRefusals?: AirRefusals | null;
   readonly baseCampaignHref?: string;
 }
 
@@ -93,6 +97,7 @@ function buildUnitProjection({
   baseCampaignHref,
   campaign,
   authority,
+  airRefusal,
 }: {
   readonly unit: IRosterUnitProjection;
   readonly selected: boolean;
@@ -104,6 +109,7 @@ function buildUnitProjection({
   readonly baseCampaignHref: string | undefined;
   readonly campaign?: ReadinessCampaignFacts | null;
   readonly authority?: ReadinessAuthority;
+  readonly airRefusal?: string;
 }): IMissionReadinessUnitProjection {
   const reasons: IMissionReadinessReason[] = [];
   const parsedSource = parseRosterUnitSource(unit.unitSource);
@@ -125,6 +131,13 @@ function buildUnitProjection({
     authority,
   });
   reasons.push(...readiness.reasons);
+  if (airRefusal)
+    reasons.push({
+      code: 'unsurvivable_air',
+      severity: 'blocker',
+      subjectId: unit.unitId,
+      message: airRefusal,
+    });
 
   return {
     unit: readiness.unit,
@@ -150,6 +163,7 @@ export function buildMissionReadinessProjection({
   selectedRosterUnitIds,
   catalog,
   assignedDesigns,
+  airRefusals,
   baseCampaignHref,
 }: BuildMissionReadinessProjectionInput): IMissionReadinessProjection {
   const pilotById = new Map(pilots.map((pilot) => [pilot.pilotId, pilot]));
@@ -175,6 +189,7 @@ export function buildMissionReadinessProjection({
       baseCampaignHref,
       campaign,
       authority,
+      airRefusal: airRefusals?.get(unit.unitId),
     }),
   );
   const selectedIds =
@@ -243,7 +258,7 @@ export function buildMissionReadinessProjection({
   const blockedUnitIds = unitProjections
     .filter((unit) => unit.status === 'blocked')
     .map((unit) => unit.unit.unitId);
-  const canLaunch = unresolvedBlockers.length === 0;
+  const canLaunch = unresolvedBlockers.length === 0 && airRefusals !== null;
 
   return {
     campaignId,
@@ -259,6 +274,7 @@ export function buildMissionReadinessProjection({
     warnings,
     canLaunch,
     loading:
+      airRefusals === null ||
       catalog?.status === 'loading' ||
       authority?.kind === 'loading' ||
       hasPendingAssignedDesigns(assignedDesigns),

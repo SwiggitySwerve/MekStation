@@ -150,6 +150,7 @@ function SideRoster({
           .filter((unit) => unit.side === side)
           .map((unit) => {
             const due = currentState.reinforcements?.[unit.id];
+            const now = currentState.units[unit.id];
             return (
               <div
                 key={unit.id}
@@ -163,7 +164,7 @@ function SideRoster({
                 <span className="text-text-theme-muted">
                   {due
                     ? `Arrives Turn ${due.turn}`
-                    : `${unit.gunnery}/${unit.piloting}`}
+                    : `${now?.gunnery ?? unit.gunnery}/${now?.piloting ?? unit.piloting}`}
                 </span>
               </div>
             );

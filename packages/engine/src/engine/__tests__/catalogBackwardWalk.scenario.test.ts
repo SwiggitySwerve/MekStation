@@ -296,9 +296,11 @@ describe('other ground units backing up a level', () => {
   });
 
   // MovePathHandler.java:1874-1882 and :4103: the blast gives it another turn.
-  it('acts again when a mine went off before the level it cannot climb', () => {
-    // Fast enough to pay for the hex and the climb.
-    const tank = 'vehicles/Vedette Medium Tank';
+  // Stopped after one hex, a flank move counts as a cruise, also after that.
+  it.each([
+    ['at cruise', 'vehicles/Vedette Medium Tank', MovementType.Walk],
+    ['at flank', 'vehicles/Sekhmet Assault Vehicle', MovementType.Run],
+  ])('acts again after a mine and a failed climb %s', (_name, tank, speed) => {
     const { position } = unit(mover({}, [], tank, 10));
     const behind = (hexes: number) => ({
       q: position.q,
@@ -321,7 +323,7 @@ describe('other ground units backing up a level', () => {
     );
     // The field goes off; no lasting harm, and the driving roll fails.
     battle.load([6, 6, ...Array.from({ length: 20 }, () => 1)]);
-    order(battle, 0, 2, Facing.North);
+    order(battle, 0, 2, Facing.North, speed);
 
     expect(
       battle.session
@@ -332,6 +334,7 @@ describe('other ground units backing up a level', () => {
     expect(unit(battle)).toMatchObject({
       position: behind(1),
       hexesMovedThisTurn: 1,
+      movementThisTurn: MovementType.Walk,
       lockState: LockState.Planning,
       movingOnAfterFall: { mpSpent: 1, hexesMoved: 1, mine: true },
     });

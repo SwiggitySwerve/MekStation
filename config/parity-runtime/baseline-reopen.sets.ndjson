@@ -616,13 +616,13 @@
 {"u":"battlemechs/celerity-clr-02-x-d","rawIdentityLosses":["HD:4:ISC3iUnit","HD:5:ISC3iUnit"]}
 {"u":"battlemechs/celerity-clr-03-o","rawIdentityLosses":["HD:4:ISTAG (OMNIPOD)","HD:5:ISC3SlaveUnit (OMNIPOD)","LT:6:ISDoubleHeatSink","LT:7:ISDoubleHeatSink","LT:8:ISDoubleHeatSink"]}
 {"u":"battlemechs/celerity-clr-03-oa","rawIdentityLosses":["HD:4:CLSRM6 (IOS) (OMNIPOD)","HD:5:CLSRM6 (IOS) (OMNIPOD)","LT:6:ISDoubleHeatSink","LT:7:ISDoubleHeatSink","LT:8:ISDoubleHeatSink"]}
-{"u":"battlemechs/celerity-clr-03-ob","rawIdentityLosses":["HD:4:ISAngelECMSuite (OMNIPOD)","HD:5:ISAngelECMSuite (OMNIPOD)"]}
-{"u":"battlemechs/celerity-clr-03-oc","rawIdentityLosses":["HD:4:BeagleActiveProbe (OMNIPOD)","HD:5:BeagleActiveProbe (OMNIPOD)","RT:7:RemoteSensorDispenser (OMNIPOD)"]}
+{"u":"battlemechs/celerity-clr-03-ob","rawIdentityLosses":["HD:4:ISAngelECMSuite (OMNIPOD)","HD:5:ISAngelECMSuite (OMNIPOD)","LT:6:ISDoubleHeatSink","LT:7:ISDoubleHeatSink","LT:8:ISDoubleHeatSink"]}
+{"u":"battlemechs/celerity-clr-03-oc","rawIdentityLosses":["HD:4:BeagleActiveProbe (OMNIPOD)","HD:5:BeagleActiveProbe (OMNIPOD)","LT:6:ISDoubleHeatSink","LT:7:ISDoubleHeatSink","LT:8:ISDoubleHeatSink","RT:7:RemoteSensorDispenser (OMNIPOD)"]}
 {"u":"battlemechs/celerity-clr-03-od","rawIdentityLosses":["HD:4:ER Flamer (OMNIPOD)","HD:5:ER Flamer (OMNIPOD)","LT:6:ISDoubleHeatSink","LT:7:ISDoubleHeatSink","LT:8:ISDoubleHeatSink"]}
 {"u":"battlemechs/celerity-clr-03-oe","rawIdentityLosses":["HD:4:CLImprovedMediumHeavyLaser (OMNIPOD)","HD:5:CLImprovedMediumHeavyLaser (OMNIPOD)","LT:6:ISDoubleHeatSink","LT:7:ISDoubleHeatSink","LT:8:ISDoubleHeatSink","RT:6:CLERMediumLaser (OMNIPOD)"]}
 {"u":"battlemechs/celerity-clr-03omm-rajah","rawIdentityLosses":["LT:4:CLERSmallLaser","RT:4:CLERSmallLaser"]}
 {"u":"battlemechs/celerity-clr-04-r","rawIdentityLosses":["LT:6:ISDoubleHeatSink","LT:7:ISDoubleHeatSink","LT:8:ISDoubleHeatSink"]}
-{"u":"battlemechs/celerity-clr-05-x"}
+{"u":"battlemechs/celerity-clr-05-x","rawIdentityLosses":["LT:6:ISDoubleHeatSink","LT:7:ISDoubleHeatSink","LT:8:ISDoubleHeatSink"]}
 {"u":"battlemechs/centurion-cn10-b","rawIdentityLosses":["CT:11:ISMediumPulseLaser (R)","LT:3:ISArtemisIV","RA:3:ISLBXAC10","RA:4:ISLBXAC10","RA:5:ISLBXAC10","RA:6:ISLBXAC10","RA:7:ISLBXAC10","RA:8:ISLBXAC10","RT:5:ISCASE"]}
 {"u":"battlemechs/centurion-cn10-d","rawIdentityLosses":["CT:10:ISERMediumLaser (R)","LT:2:ISDoubleHeatSink","LT:3:ISDoubleHeatSink","LT:4:ISDoubleHeatSink","LT:7:ISArtemisIV","RA:3:ISLBXAC10","RA:4:ISLBXAC10","RA:5:ISLBXAC10","RA:6:ISLBXAC10","RA:7:ISLBXAC10","RA:8:ISLBXAC10","RT:2:ISDoubleHeatSink","RT:3:ISDoubleHeatSink","RT:4:ISDoubleHeatSink","RT:9:ISCASEII"]}
 {"u":"battlemechs/centurion-cn10-j","rawIdentityLosses":["CT:11:ISMediumPulseLaser (R)","LT:3:ISArtemisIV","RA:3:ISLBXAC10","RA:4:ISLBXAC10","RA:5:ISLBXAC10","RA:6:ISLBXAC10","RA:7:ISLBXAC10","RA:8:ISLBXAC10","RT:5:ISCASE"]}
@@ -3075,7 +3075,7 @@
 {"u":"battlemechs/revenant-ubm-2r2","rawIdentityLosses":["LT:0:ISDoubleHeatSink","LT:1:ISDoubleHeatSink","LT:2:ISDoubleHeatSink","LT:3:ISERSmallLaser","RT:0:ISDoubleHeatSink","RT:1:ISDoubleHeatSink","RT:2:ISDoubleHeatSink","RT:3:ISDoubleHeatSink","RT:4:ISDoubleHeatSink","RT:5:ISDoubleHeatSink","RT:6:ISERSmallLaser"]}
 {"u":"battlemechs/revenant-ubm-2r3","rawIdentityLosses":["LT:0:ISDoubleHeatSink","LT:1:ISDoubleHeatSink","LT:2:ISDoubleHeatSink","RT:0:ISDoubleHeatSink","RT:1:ISDoubleHeatSink","RT:2:ISDoubleHeatSink","RT:3:ISDoubleHeatSink","RT:4:ISDoubleHeatSink","RT:5:ISDoubleHeatSink","RT:6:ISERPPC","RT:7:ISERPPC","RT:8:ISERPPC"]}
 {"u":"battlemechs/revenant-ubm-2r4","rawIdentityLosses":["LT:0:ISDoubleHeatSink","LT:1:ISDoubleHeatSink","LT:2:ISDoubleHeatSink","LT:4:ISGuardianECMSuite","LT:5:ISGuardianECMSuite","LT:6:RemoteSensorDispenser","RT:0:ISDoubleHeatSink","RT:10:ISTAG","RT:1:ISDoubleHeatSink","RT:2:ISDoubleHeatSink","RT:3:ISDoubleHeatSink","RT:4:ISDoubleHeatSink","RT:5:ISDoubleHeatSink","RT:6:BeagleActiveProbe","RT:7:BeagleActiveProbe","RT:8:ISC3SlaveUnit","RT:9:RemoteSensorDispenser"]}
-{"u":"battlemechs/revenant-ubm-2r7"}
+{"u":"battlemechs/revenant-ubm-2r7","rawIdentityLosses":["LT:0:ISDoubleHeatSink","LT:1:ISDoubleHeatSink","LT:2:ISDoubleHeatSink","RT:0:ISDoubleHeatSink","RT:1:ISDoubleHeatSink","RT:2:ISDoubleHeatSink","RT:3:ISDoubleHeatSink","RT:4:ISDoubleHeatSink","RT:5:ISDoubleHeatSink"]}
 {"u":"battlemechs/rhino-unknown","rawIdentityLosses":["FLL:4:CLERMediumLaser","FLL:5:CLERMediumLaser","FRL:4:CLERMediumLaser","FRL:5:CLERMediumLaser","HD:3:CLERMediumLaser"]}
 {"u":"battlemechs/rifleman-c","rawIdentityLosses":["LA:2:CLLargePulseLaser","LA:3:CLLargePulseLaser","LA:4:CLLBXAC5","LA:5:CLLBXAC5","LA:6:CLLBXAC5","LA:7:CLLBXAC5","RA:2:CLLargePulseLaser","RA:3:CLLargePulseLaser","RA:4:CLLBXAC5","RA:5:CLLBXAC5","RA:6:CLLBXAC5","RA:7:CLLBXAC5"]}
 {"u":"battlemechs/rifleman-c-2","rawIdentityLosses":["LA:2:CLERLargeLaser","LA:3:CLImprovedMediumHeavyLaser","LA:4:CLImprovedMediumHeavyLaser","RA:2:CLERLargeLaser","RA:3:CLImprovedMediumHeavyLaser","RA:4:CLImprovedMediumHeavyLaser"]}

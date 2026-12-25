@@ -4,16 +4,8 @@ import type { IGmTimeCascadeProjectedEffect } from '@/types/interventions';
 import { toast } from '@/components/shared/Toast';
 import { addCampaignDays } from '@/lib/campaign/campaignCalendar';
 import { DayReport } from '@/lib/campaign/dayReportTypes';
-import { standingChangesHousingCost } from '@/lib/campaign/factionStanding/housingStanding';
-import { turnoverNeedsStarMap } from '@/lib/campaign/homeFaction';
-import { moraleNeedsStarMap } from '@/lib/campaign/processors/contractMoraleProcessor';
-import {
-  refreshesContractMarket,
-  refreshesUnitMarket,
-} from '@/lib/campaign/processors/marketProcessors';
 import { loadPilotVaultFor } from '@/lib/campaign/processors/pilotVaultReadiness';
 import { loadWreckDesigns } from '@/lib/campaign/salvage/wreckDesigns';
-import { mayOfferContractBattle } from '@/lib/campaign/scenario/scenarioConditions';
 import { isStarMapLoaded } from '@/lib/starmap/starMap';
 import {
   logTravelCommitSucceeded,
@@ -46,7 +38,7 @@ import {
 import { inHostClockTurn } from './hostClockTurn';
 import { isPromiseLike } from './maybePromise';
 import { finishOwedDays } from './owedDayCommit';
-import { withStarMap } from './withStarMap';
+import { daysNeedStarMap, withStarMap } from './withStarMap';
 
 type LoadPilotVault = (
   campaign: ICampaign,
@@ -123,10 +115,8 @@ function advanceDayAction(
  * the same time. A co-op campaign's save moves the shared clock
  * (advanceCoopDay); a host whose socket is not up then warns that guests may
  * need to refetch.
- * Finding parts by the planet the company is on needs the star map first, and
- * so does a contract battle, for its gravity, a housing bill that standing
- * changes, a refresh of either market, and the turnover of a force that names
- * its House or Clan. A campaign opened while the map or the vault loads is left alone.
+ * Days that need the star map (daysNeedStarMap) load it first. A campaign
+ * opened while the map or the vault loads is left alone.
  */
 function advanceOneDay(
   set: CampaignSet,
@@ -146,20 +136,13 @@ function advanceOneDay(
     return null;
   }
   if (
-    (campaign.options.planetAffectsParts ||
-      campaign.options.usePlanetaryCostReductions ||
-      standingChangesHousingCost(campaign) ||
-      mayOfferContractBattle(campaign) ||
-      turnoverNeedsStarMap(campaign) ||
+    !isStarMapLoaded() &&
+    daysNeedStarMap(
+      campaign,
       Array.from({ length: advance.days }, (_, index) =>
         addCampaignDays(campaign.currentDate, index),
-      ).some(
-        (day) =>
-          refreshesContractMarket(campaign, day) ||
-          moraleNeedsStarMap(campaign, day) ||
-          refreshesUnitMarket(campaign, day),
-      )) &&
-    !isStarMapLoaded()
+      ),
+    )
   ) {
     return withStarMap(null, () =>
       get().campaign?.id === campaign.id

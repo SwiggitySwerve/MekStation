@@ -27,7 +27,7 @@ import {
   isRosterPilotDeployable,
   isRosterPilotRecovering,
   recoveryDaysOn,
-  RETURNED_TO_DUTY,
+  recovered,
 } from '@/lib/campaign/personnel/statusRules';
 import { formatCBills } from '@/types/campaign/Money';
 import { plural } from '@/utils/formatting/plural';
@@ -73,7 +73,7 @@ function returnedToDuty(
   entry: SerializedCampaignRosterEntry,
 ): SerializedCampaignRosterEntry {
   const injuries = entry.injuries?.filter(({ permanent }) => permanent);
-  return { ...entry, ...RETURNED_TO_DUTY, ...(injuries ? { injuries } : {}) };
+  return { ...entry, ...recovered(entry), ...(injuries ? { injuries } : {}) };
 }
 
 /**
@@ -167,7 +167,7 @@ export function restDaysNeeded(
       healing,
       campaign.options.medicalSystem,
     );
-    if (rested.status === RETURNED_TO_DUTY.status) return index + 1;
+    if (canReturnToDuty(rested.injuries, rested.recoveryTime)) return index + 1;
   }
   return Math.max(1, entry.recoveryTime);
 }

@@ -122,6 +122,7 @@ import {
   COMMAND_RECEIPT_COLUMNS,
   anotherMatchHoldsCommand,
   readCommandReceipt,
+  readCommandActors,
   readLastCommandReceipt,
   readCommandReceipts,
   readSupersededCommand,
@@ -1431,6 +1432,9 @@ export class DurableMatchStore
   ): Promise<IMatchCommandReceipt | null> => {
     return readLastCommandReceipt(this.db, matchId);
   };
+
+  getCommandActors = async (matchId: string): Promise<readonly string[]> =>
+    readCommandActors(this.db, matchId);
 
   hasSupersededCommand = async (
     matchId: string,

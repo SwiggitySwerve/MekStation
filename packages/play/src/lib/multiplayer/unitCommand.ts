@@ -175,7 +175,7 @@ export function missionTakeOverPlayer(
 
 /**
  * Whether the host may take over the seat now: its player is being waited
- * for and is on the host's own side. A seat on the other side would show the
+ * for and is on a side of the host's own. A seat on another side would show the
  * host both hands, so that one goes to a teammate there or to the computer.
  */
 export function mayTakeOverSeat(
@@ -189,12 +189,14 @@ export function mayTakeOverSeat(
   );
   const sides = battleSidesOfSeats(seats.filter(isPlayingSeat));
   const awaited = playing.find((seat) => seat.slotId === slotId);
-  const own = playing.find((seat) => seat.occupant?.playerId === hostPlayerId);
   return (
     awaited !== undefined &&
-    own !== undefined &&
-    awaited !== own &&
+    awaited.occupant?.playerId !== hostPlayerId &&
     awaitedSlots.includes(slotId) &&
-    sides.get(awaited.side) === sides.get(own.side)
+    playing.some(
+      (seat) =>
+        seat.occupant?.playerId === hostPlayerId &&
+        sides.get(seat.side) === sides.get(awaited.side),
+    )
   );
 }

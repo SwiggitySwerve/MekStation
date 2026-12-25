@@ -1,5 +1,10 @@
 import { expect, Page } from '@playwright/test';
 
+import {
+  LIFECYCLE_RULES_READER_MAX,
+  LIFECYCLE_RULES_REQUEST_HEADER,
+} from '../../packages/engine/src/types/campaign/ContractLifecycleRules';
+
 /**
  * Waits for the campaign store to be exposed on `window.__ZUSTAND_STORES__`.
  *
@@ -312,4 +317,35 @@ export async function deleteCampaign(
       throw new Error(`Failed to delete server campaign: ${response.status}`);
     }
   }, campaignId);
+}
+
+/** The parts of a saved campaign that browser tests about money read. */
+export interface SavedCampaignBody {
+  readonly currentDate: string;
+  readonly finances: {
+    readonly balance: number;
+    readonly transactions: readonly {
+      readonly type: string;
+      readonly amount: number;
+      readonly description: string;
+    }[];
+  };
+  readonly [field: string]: unknown;
+}
+
+/**
+ * The campaign as the server has it. A screen shows a change before the server
+ * has it, so poll this until the change is there, then reload.
+ */
+export async function savedCampaign(
+  page: Page,
+  campaignId: string,
+): Promise<SavedCampaignBody> {
+  const response = await page.request.get(`/api/campaigns/${campaignId}`, {
+    headers: {
+      [LIFECYCLE_RULES_REQUEST_HEADER]: String(LIFECYCLE_RULES_READER_MAX),
+    },
+  });
+  expect(response.status(), 'the server SHALL have the campaign').toBe(200);
+  return ((await response.json()) as { body: SavedCampaignBody }).body;
 }

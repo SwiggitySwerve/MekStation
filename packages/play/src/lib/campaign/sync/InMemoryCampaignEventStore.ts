@@ -112,13 +112,16 @@ export class InMemoryCampaignEventStore
   getEvents = async (
     campaignId: string,
     fromSeq = 0,
+    limit?: number,
   ): Promise<readonly ICampaignEvent[]> => {
     const record = this.logs.get(campaignId);
     if (!record) return [];
     if (fromSeq <= 0) {
-      return record.events.slice();
+      return record.events.slice(0, limit);
     }
-    return record.events.filter((event) => event.sequence >= fromSeq);
+    return record.events
+      .filter((event) => event.sequence >= fromSeq)
+      .slice(0, limit);
   };
 
   highestSequence = async (campaignId: string): Promise<number> => {

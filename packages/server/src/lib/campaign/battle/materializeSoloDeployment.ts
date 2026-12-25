@@ -44,7 +44,7 @@ import { ForcePosition } from '@/types/force';
 import { PilotType } from '@/types/pilot';
 import { type IMinefieldSetting } from '@/utils/gameplay/minefields/minefieldSetting';
 
-import { opponentCanFight } from './opponentCanFight';
+import { deployedAirRefusal, opponentCanFight } from './opponentCanFight';
 import { createSoloScenarioEncounter } from './soloScenario';
 
 export interface ISoloDeploymentRequest {
@@ -75,6 +75,7 @@ function selectedUnits(
   { record, journalState }: ISoloAuthority,
   forceId: string,
   rosterUnitIds: readonly string[],
+  conditions: ISoloDeploymentRequest['conditions'],
 ): AssignedForceUnit[] {
   const roster = record.body.rosterProjection;
   if (!roster || roster.campaignId !== record.campaignId)
@@ -94,6 +95,8 @@ function selectedUnits(
     if (!members.includes(rosterUnitId) || !unit || others.length > 0)
       throw new Error('A selected unit is not in this campaign force');
     if (!unit.unitRef) throw new Error('A selected unit has no design');
+    const barred = deployedAirRefusal(unit.unitRef, conditions);
+    if (barred) throw new Error(`${unit.unitName} ${barred}.`);
     // The roster reference keeps any pinned custom identity unchanged.
     return { unitRef: unit.unitRef, pilotRef: unit.pilotId, rosterUnitId };
   });
@@ -128,7 +131,7 @@ function opponentUnits(
     playerUnits: player.length,
     unitLimit,
     seed: `${campaignId}:${missionId}`,
-    canFight: opponentCanFight(conditions?.atmosphere),
+    canFight: opponentCanFight(conditions),
   }).map(({ unitRef }) => ({ unitRef }));
 }
 
@@ -223,7 +226,12 @@ export function materializeSoloDeployment(
   });
   const source = readSoloAuthority(db, access);
   const { campaignId } = source.record;
-  const player = selectedUnits(source, forceId, rosterUnitIds);
+  const player = selectedUnits(
+    source,
+    forceId,
+    rosterUnitIds,
+    input.conditions,
+  );
   // Refuse a force that does not fit before any row is written.
   SoloDeploymentCapacityError.check(player.length, settings.mapConfig.radius);
   const opponents = opponentUnits(

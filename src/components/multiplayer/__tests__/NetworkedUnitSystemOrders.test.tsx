@@ -6,6 +6,7 @@ import type { InteractiveSession } from '@/engine/InteractiveSession';
 
 import {
   ACTOR,
+  implantBattle,
   jamTurret,
   stealthBattle,
   tankBattle,
@@ -84,6 +85,21 @@ describe('unit system orders in the online bar', () => {
     expect(sent.mock.calls[0][0]).toMatchObject({
       type: 'giveUnitOrder',
       payload: { unitId: ACTOR, order: 'eccm' },
+    });
+  });
+
+  it('sends how many implants go off', () => {
+    const sent = open(implantBattle('platoon'));
+    const button = 'unit-order-detonate-button';
+    fireEvent.click(screen.getByTestId(button));
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Troopers' }), {
+      target: { value: '2' },
+    });
+    expect(screen.getByRole('dialog')).toHaveTextContent('2 of');
+    fireEvent.click(screen.getByTestId(`${button}-confirm`));
+    expect(sent.mock.calls[0][0]).toMatchObject({
+      type: 'giveUnitOrder',
+      payload: { unitId: ACTOR, order: 'detonate', troopers: 2 },
     });
   });
 

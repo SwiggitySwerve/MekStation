@@ -160,6 +160,15 @@ it.each([
   expect(getEquipmentLookupService().getById(id)?.id).toBe(id);
 });
 
+// MegaMek has no such weapons, so a unit's file would lose them.
+it.each(['improved-small-laser', 'improved-medium-laser'])(
+  'offers %s to no unit and still knows its record',
+  (id) => {
+    expect(offeredTo(id)).toEqual([]);
+    expect(getEquipmentLookupService().getById(id)?.id).toBe(id);
+  },
+);
+
 it('keeps Taser Ammo for battle armor, which carries it in official units', () => {
   expect(offeredTo('taser-ammo-registry', true)).toContain(BATTLE_ARMOR);
 });

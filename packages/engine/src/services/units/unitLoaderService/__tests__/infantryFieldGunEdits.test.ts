@@ -24,6 +24,13 @@ const ac2Rows: Mount[] = [
   { id: 'is-ammo-ac-2', name: 'IS Ammo AC/2', location: 'FIELD_GUNS' },
 ];
 
+/** The row of an added gun's bin, spelled as in a unit file. */
+const bin = (name: string): Mount => ({
+  id: name,
+  name,
+  location: 'FIELD_GUNS',
+});
+
 function gun(id: string) {
   const entry = FIELD_GUN_CATALOG.find((g) => g.id === id);
   if (!entry) throw new Error(`no field gun ${id}`);
@@ -58,13 +65,14 @@ it('removes one gun type and keeps the other type with its bin untouched', () =>
   expect(stored.equipment?.[1]).toEqual(source.equipment?.[7]);
 });
 
-it('adds a gun as a bare row without inventing ammunition or mount metadata', () => {
+it('adds a gun and its bin as bare rows without inventing mount metadata', () => {
   const state = opened(catalog);
   const edited = { ...state, fieldGuns: [...state.fieldGuns, gun('ac2')] };
   // A type the source never named takes the equipment catalog id.
   expectSavedAs(edited, [
     ...rows,
     { id: 'ac-2', name: 'Autocannon/2', location: 'FIELD_GUNS' },
+    bin('IS Ammo AC/2'),
   ]);
 });
 
@@ -74,6 +82,7 @@ it('adds another gun of an existing type and keeps the existing bins', () => {
   expectSavedAs(edited, [
     ...rows,
     { id: 'autocannon-5', name: 'Autocannon/5', location: 'FIELD_GUNS' },
+    bin('IS Ammo AC/5'),
   ]);
 });
 
@@ -94,6 +103,7 @@ it('writes the installation on a new design without a library source', () => {
       name: 'Autocannon/2',
       location: 'FIELD_GUNS',
     }),
+    bin('IS Ammo AC/2'),
   ]);
   expect(reopened.fieldGuns).toEqual(state.fieldGuns);
   expect(computeInfantryStateBV(reopened)).toEqual(

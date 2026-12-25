@@ -1,5 +1,5 @@
 /**
- * Where "Assign pilot" on a blocked unit leads: pick a free pilot for it. A
+ * Where "Assign Pilot" on a blocked unit leads: pick a free pilot for it. A
  * vehicle with more seats lists its crew, the driver first, and takes further
  * people in or out.
  */
