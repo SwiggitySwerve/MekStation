@@ -25,12 +25,6 @@ function getCurrentAssets(): string[] {
     .filter((p) => !p.startsWith('templates/')); // Skip legacy templates folder (copies)
 }
 
-// Map our local paths to mm-data paths
-function mapToMmDataPath(localPath: string): string {
-  // Our paths match mm-data paths directly
-  return localPath;
-}
-
 async function testUrl(
   url: string,
 ): Promise<{ ok: boolean; status: number; time: number }> {
@@ -67,9 +61,8 @@ async function main() {
     const batch = assets.slice(i, i + BATCH_SIZE);
     const results = await Promise.all(
       batch.map(async (asset) => {
-        const mmDataPath = mapToMmDataPath(asset);
-        const cdnUrl = `${CDN_BASE}/${mmDataPath}`;
-        const rawUrl = `${GITHUB_RAW_BASE}/${mmDataPath}`;
+        const cdnUrl = `${CDN_BASE}/${asset}`;
+        const rawUrl = `${GITHUB_RAW_BASE}/${asset}`;
 
         const cdnResult = await testUrl(cdnUrl);
 

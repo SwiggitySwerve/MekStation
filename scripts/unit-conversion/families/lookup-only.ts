@@ -14,7 +14,7 @@ import { getText, parseMulId, parseNumber, quirkFields } from '../blk-fields';
 import { pick } from '../catalog';
 import { Float, type JsonObject } from '../json';
 import { SourceError, truncate } from '../python-values';
-import { blkTechFields, eraOfYear } from '../tables';
+import { blkTechFields, equipmentId, eraOfYear } from '../tables';
 
 export interface LookUpSource {
   readonly tags: BlkTags;
@@ -148,7 +148,6 @@ export function suffixedEquipment(
   tags: BlkTags,
   block: string,
   location: string,
-  equipmentId: (name: string) => string,
 ): JsonObject[] {
   const lines = tags.get(block) ?? [];
   return (typeof lines === 'string' ? [lines] : lines).map((name) => {

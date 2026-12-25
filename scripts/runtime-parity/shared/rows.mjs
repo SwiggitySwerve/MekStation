@@ -743,7 +743,7 @@ export const validateReceipt = (receipt) => {
     );
   const shards = parsed.data.captureShards;
   for (const run of parsed.data.runs) {
-    if ((run.shards?.length ?? undefined) !== shards)
+    if (run.shards?.length !== shards)
       throw new Error(
         `a run lists ${run.shards?.length ?? 'no'} shard(s) where captureShards is ${shards ?? 'absent'}`,
       );
