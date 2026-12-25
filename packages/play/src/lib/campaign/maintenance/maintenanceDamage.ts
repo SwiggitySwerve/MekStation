@@ -24,6 +24,7 @@
  */
 import type { IMaintenanceDamage } from '@/types/campaign/quality/IUnitQuality';
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
+import type { CarriedCriticalHit } from '@/types/gameplay/CampaignCondition';
 
 import {
   createInitialCombatState,
@@ -54,7 +55,7 @@ export interface IMaintenanceBreakage {
 }
 
 /** Whether the record already lists this item as out of use. */
-function isBroken(
+export function isBroken(
   { destroyedComponents }: IUnitCombatState,
   part: ICheckedPart,
 ): boolean {
@@ -77,10 +78,11 @@ function isBroken(
   );
 }
 
-const hitOn = (
+/** The hit that takes this part out of use. */
+export const hitOn = (
   { slotCount: _, ...part }: ICheckedPart,
   effect = 'Maintenance damage',
-) => ({ ...part, effect, destroyed: true });
+): CarriedCriticalHit => ({ ...part, effect, destroyed: true });
 
 /** The slots of one record entry: an item's one, or a system's hit slots. */
 type Slots = readonly [ICheckedPart, ...ICheckedPart[]];
