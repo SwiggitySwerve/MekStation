@@ -10,7 +10,12 @@ import { buildVisibilityState } from '@/utils/gameplay/visibility';
 import { contactsOf, knowledgeAfter, NO_KNOWLEDGE } from '../knowledge';
 import { buildFogView } from '../stateView';
 import { ViewCopy, withoutUnknownUnits } from '../viewCopy';
-import { AUDIENCES, fogBattle, GRID, newFold } from './fogBattle.test-helpers';
+import {
+  AUDIENCES,
+  fogBattle,
+  GRID,
+  recordedFold,
+} from './fogBattle.test-helpers';
 
 const events = fogBattle();
 
@@ -51,12 +56,10 @@ describe.each(AUDIENCES)('the views of %s', (audience: FogAudience) => {
   });
 
   it('keep what an event left alone instead of copying it again', () => {
-    const fold = newFold(audience);
     const openings = new Set<unknown>();
     const units = new Set<unknown>();
-    for (const event of events) {
-      fold.next(event);
-      const { opening, state } = fold.current()!;
+    for (const view of recordedFold(audience).views) {
+      const { opening, state } = view!;
       openings.add(opening);
       for (const unit of Object.values(state.units as object)) units.add(unit);
     }
