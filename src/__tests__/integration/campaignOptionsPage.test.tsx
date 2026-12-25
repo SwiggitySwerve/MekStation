@@ -423,6 +423,27 @@ describe('the page', () => {
     ).toBeInTheDocument();
   });
 
+  it('counts and resets the whole campaign, whatever the page shows', () => {
+    changeCampaignOption('salaryMultiplier', 2);
+    changeCampaignOption('scenarioXP', 7);
+    render(<CampaignOptionsPage />);
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search options' }), {
+      target: { value: 'wounded pilot' },
+    });
+    filters();
+    choose('Applies To', 'units');
+    expect(row('salaryMultiplier')).toBeNull();
+    expect(
+      screen.getByText('2 changed, compared with a new Custom campaign.'),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Reset All' }));
+    expect(
+      within(screen.getByRole('dialog')).getAllByRole('checkbox'),
+    ).toHaveLength(2);
+    confirm();
+    expect(changedIds()).toEqual([]);
+  });
+
   it('keeps an unticked setting, and everything after Cancel', () => {
     changeCampaignOption('salaryMultiplier', 2);
     changeCampaignOption('scenarioXP', 7);

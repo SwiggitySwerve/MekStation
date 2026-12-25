@@ -1,6 +1,6 @@
 /**
  * The campaign's options by section, with a search, filters and resets. A
- * change is saved at once. The page owns every change.
+ * change is saved automatically. The page owns every change.
  */
 import React, {
   useDeferredValue,

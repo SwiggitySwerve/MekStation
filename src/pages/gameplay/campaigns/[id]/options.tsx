@@ -58,7 +58,7 @@ export default function CampaignOptionsPage(): React.ReactElement {
       frame={{
         title: 'Campaign Options',
         subtitle:
-          'What the game charges, awards and checks. Changes are saved at once.',
+          'What the game charges, awards and checks. Changes are saved automatically.',
         currentPage: 'options',
       }}
     >
