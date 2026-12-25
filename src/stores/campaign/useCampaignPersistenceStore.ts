@@ -158,6 +158,12 @@ export type CampaignPersistenceSaveResult =
        * later save can still persist them. Absent for every other error.
        */
       readonly refusal?: ICampaignSaveRefusal;
+      /**
+       * A later save can get past this error, and stores the change at most
+       * once. `unanswered`: the server may have stored the save. `busy`: it
+       * answered, but not for good. Absent in co-op, which is rolled back.
+       */
+      readonly temporary?: 'unanswered' | 'busy';
     };
 
 export interface ICampaignSaveOptions {
@@ -403,9 +409,9 @@ function restartSaveRetries(): void {
 }
 
 /**
- * Try a failed save again after the next wait, through the ordinary save
- * path and its version token. It sends nothing unless the same campaign is
- * still open with unsaved edits and no conflict.
+ * Try a failed or cancelled save again after the next wait, through the ordinary
+ * save path and its version token. It sends nothing unless the same campaign
+ * is still open with unsaved edits and no conflict.
  */
 function armSaveRetry(
   set: PersistenceSet,
@@ -643,6 +649,15 @@ export function deserializeCampaignRecord(
 /** A save that got no answer, or a status a later attempt can get past. */
 class RetryableSaveError extends Error {}
 
+/** No answer, or only a part of one: the server may have stored the save. */
+class UnansweredSaveError extends RetryableSaveError {}
+
+function saveUnanswered(error: unknown): never {
+  throw new UnansweredSaveError(
+    error instanceof Error ? error.message : 'save failed',
+  );
+}
+
 type SaveAttemptResult =
   | {
       readonly status: 'saved';
@@ -795,11 +810,7 @@ async function putLiveCampaign(
           : undefined,
       pilotRecords,
     }),
-  ).catch((error: unknown) => {
-    throw new RetryableSaveError(
-      error instanceof Error ? error.message : 'save failed',
-    );
-  });
+  ).catch(saveUnanswered);
   if (response.status === 409) {
     const body: unknown = await response.json();
     const blocked = readBlockedSave(body);
@@ -838,10 +849,14 @@ async function putLiveCampaign(
       ? new RetryableSaveError(message)
       : new Error(message);
   }
-  return {
-    status: 'saved',
-    record: (await response.json()) as SerializedCampaign,
-  };
+  try {
+    return {
+      status: 'saved',
+      record: (await response.json()) as SerializedCampaign,
+    };
+  } catch (error) {
+    return saveUnanswered(error);
+  }
 }
 
 /**
@@ -856,6 +871,17 @@ function fetchCampaignRecord(id: string): Promise<Response> {
     cache: 'no-store',
     headers: lifecycleRulesRequestHeaders(),
   });
+}
+
+/** The version of the row the server holds, or null if it cannot be read. */
+export async function readServerVersion(id: string): Promise<number | null> {
+  try {
+    const response = await fetchCampaignRecord(id);
+    const record = (await response.json()) as SerializedCampaign;
+    return response.ok ? record.version : null;
+  } catch {
+    return null;
+  }
 }
 
 function applySavedRecord(
@@ -1192,7 +1218,15 @@ async function runSave(
         );
       }
     }
-    return { status: 'error', errorMessage: message };
+    return {
+      status: 'error',
+      errorMessage: message,
+      ...(error instanceof RetryableSaveError &&
+        !isCoopCampaign(campaign) && {
+          temporary:
+            error instanceof UnansweredSaveError ? 'unanswered' : 'busy',
+        }),
+    };
   }
 }
 
@@ -1782,19 +1816,28 @@ function reconcileAfterDiscardFlushAction(
   return () => {
     const flushed = issuedFlush;
     const state = get();
-    // Nothing was flushed, nothing is owed, or the write path is closed
+    // Nothing is owed, or the write path is closed
     // for the same reasons the flush itself declines. A conflict is left
     // alone deliberately: auto-save is disabled there until the player
     // resolves it, and re-arming would fight that.
     if (
-      flushed === null ||
       !state.dirty ||
       state.legacyUnadopted ||
       state.saveState === 'conflict'
     ) {
       return;
     }
-    if (isCoopCampaign(readLiveCampaign())) {
+    const live = readLiveCampaign();
+    if (isCoopCampaign(live)) {
+      return;
+    }
+    if (flushed === null) {
+      // An ordinary save was answered while the tab was hidden and settled
+      // the flush, which had cancelled the save of an edit made since. No
+      // save runs, waits or has failed, so that edit gets its turn back.
+      if (state.saveState === 'idle' && autoSaveTimer === null && live) {
+        armSaveRetry(set, get, live.id);
+      }
       return;
     }
     // Consumed: one reconciliation per flush, so a second visible

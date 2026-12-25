@@ -121,13 +121,13 @@ describe('PhysicalAttackPlanningSection layout', () => {
     const locked = screen.getByTestId('weapon-list-locked');
     expect(precedes(skip, locked)).toBe(true);
     expect(locked).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getByText(/Weapons locked/)).toBeInTheDocument();
+    expect(
+      locked.closest('details')?.querySelector('summary'),
+    ).toHaveTextContent('Weapons (Locked)');
     expect(screen.getByTestId('physical-attack-empty')).toHaveTextContent(
       'No valid melee targets in reach',
     );
-    expect(
-      screen.queryByText(/Pick an enemy in reach/),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/Tap a target below/)).not.toBeInTheDocument();
     expect(
       screen.getByTestId('physical-attack-phase-announcement'),
     ).toHaveTextContent('no eligible targets in reach');
@@ -141,15 +141,13 @@ describe('PhysicalAttackPlanningSection layout', () => {
     renderSection(seed({ q: 1, r: 0 }, squad));
 
     expect(screen.getByText(/in this squad's own hex/)).toBeInTheDocument();
-    expect(
-      screen.queryByText(/Pick an enemy in reach/),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/Tap a target below/)).not.toBeInTheDocument();
   });
 
   it('keeps the pick-a-target direction and target list ahead of the locked weapons when an enemy is adjacent', () => {
     renderSection(seed({ q: 1, r: 0 }));
 
-    expect(screen.getByText(/Pick an enemy in reach/)).toBeInTheDocument();
+    expect(screen.getByText(/Tap a target below/)).toBeInTheDocument();
     const targets = screen.getByTestId('physical-attack-target-list');
     expect(precedes(targets, screen.getByTestId('weapon-list-locked'))).toBe(
       true,
