@@ -255,7 +255,8 @@ test.describe(
               principal: 8_000_000,
               interestRate: 0.1,
               termDays: 365,
-              dailyRepayment: 24_110,
+              // More than the 2,500,000 the company has.
+              dailyRepayment: 2_600_000,
               remainingBalance: 5_200_000,
               takenOnDate: '3024-06-01',
               status: 'active',

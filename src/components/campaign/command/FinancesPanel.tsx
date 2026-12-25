@@ -25,6 +25,7 @@ import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
 import { HostOnly } from '@/components/campaign/coop/HostOnly';
 import { Badge, Button, EmptyState } from '@/components/ui';
+import { paymentPossible } from '@/lib/campaign/finances/loanDefault';
 import { Money } from '@/types/campaign/Money';
 import { plural } from '@/utils/formatting/plural';
 
@@ -123,6 +124,7 @@ function BalanceSummary({
 // =============================================================================
 
 interface OutstandingLoansProps {
+  readonly balance: Money;
   /** The campaign's active loans. */
   readonly loans: readonly ICampaignLoan[];
   /** False when the campaign's options turned loans off. */
@@ -137,6 +139,7 @@ interface OutstandingLoansProps {
  */
 function OutstandingLoans({
   loans,
+  balance,
   canBorrow,
   onDefault,
 }: OutstandingLoansProps): React.ReactElement {
@@ -186,7 +189,7 @@ function OutstandingLoans({
               >
                 {loan.overdue ? 'overdue' : loan.status}
               </Badge>
-              {loan.overdue && (
+              {loan.overdue && !paymentPossible(loan, balance.amount) && (
                 <HostOnly>
                   <Button
                     size="sm"
@@ -200,7 +203,13 @@ function OutstandingLoans({
               )}
             </>
           }
-        />
+        >
+          {loan.overdue && paymentPossible(loan, balance.amount) && (
+            <p className="text-text-theme-secondary text-xs">
+              {paymentPossible(loan, balance.amount)}
+            </p>
+          )}
+        </CampaignRow>
       ))}
     </ul>
   );
@@ -255,6 +264,7 @@ export function FinancesPanel({
         </h2>
         <OutstandingLoans
           loans={activeLoans}
+          balance={balance}
           canBorrow={loanRate !== null}
           onDefault={onDefault}
         />
