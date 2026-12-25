@@ -31,7 +31,6 @@ import type {
 import {
   commitDay,
   installDays,
-  MAKE_ROOM,
   type DayNotSavedReporter,
 } from './campaignDayCommit';
 import {
@@ -43,6 +42,7 @@ import {
 import { daysOfRun, startDayRun } from './campaignDayRun';
 import { campaignDayStores } from './campaignDayStores';
 import { journeyAdvance } from './campaignJourney';
+import { MAKE_ROOM, whatIsKept } from './campaignStorageFull';
 import { captureDayAdvanceSnapshot } from './dayAdvanceSnapshot';
 import { isPromiseLike } from './maybePromise';
 import { withStarMap } from './withStarMap';
@@ -51,20 +51,19 @@ import { withStarMap } from './withStarMap';
  * The host has the day, but its work was not saved here: the campaign shows
  * the host's record, which still owes the day.
  */
-export const toastHostAdvancedNotSaved: DayNotSavedReporter = (
-  reason,
-  restoreFailure,
-) =>
-  toast({
-    message: restoreFailure
-      ? `The day advance was not saved here (${reason}), and restoring the campaign failed (${restoreFailure}), but the host has advanced the day. Reload the campaign before you go on.`
-      : isStorageFull(reason)
-        ? `The host has advanced the day, but this browser's storage is full, so its costs, healing and repairs are still to be done here. Nothing was lost. ${MAKE_ROOM} Then advance the day again to finish it.`
-        : `The day advance was not saved here (${reason}), but the host has advanced the day. Advance the day again to finish it.`,
-    variant: 'error',
-    // Stays until it is closed: it tells the player what to do.
-    duration: isStorageFull(reason) ? 0 : 7000,
-  });
+export const toastHostAdvancedNotSaved =
+  (get: CampaignGet): DayNotSavedReporter =>
+  (reason, restoreFailure) =>
+    toast({
+      message: restoreFailure
+        ? `The day advance was not saved here (${reason}), and restoring the campaign failed (${restoreFailure}), but the host has advanced the day. Reload the campaign before you go on.`
+        : isStorageFull(reason)
+          ? `The host has advanced the day, but this browser's storage is full, so its costs, healing and repairs are still to be done here. ${whatIsKept(get())} ${MAKE_ROOM} Then advance the day again to finish it.`
+          : `The day advance was not saved here (${reason}), but the host has advanced the day. Advance the day again to finish it.`,
+      variant: 'error',
+      // Stays until it is closed: it tells the player what to do.
+      duration: isStorageFull(reason) ? 0 : 7000,
+    });
 
 /**
  * The advance the oldest owed day of `campaign` (on that day's date) belongs
@@ -206,7 +205,7 @@ function finishOwedStep(
         advance,
       );
     },
-    toastHostAdvancedNotSaved,
+    toastHostAdvancedNotSaved(get),
   );
   if (!isJourney) return report;
   // A journey is saved whole and reported as one.

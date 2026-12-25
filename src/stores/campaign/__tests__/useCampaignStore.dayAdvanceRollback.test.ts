@@ -18,6 +18,7 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 import type { IPilot } from '@/types/pilot';
 
+import { publishCombatOutcome } from '@/engine/combatOutcomeBus';
 import {
   _resetCampaignSyncTransportsForTest,
   registerCampaignSyncTransport,
@@ -1208,6 +1209,41 @@ describe('a day the full browser storage refuses', () => {
     world.store.setState({ appendActivityLogEntry: append });
     expect(currentPilot().pilotName).toBe('Ace');
     expect(storedDate()).toBe(day);
+  });
+
+  it('says that a battle result does not fit, and stores it once there is room', async () => {
+    const world = await buildWorld(false);
+    const storedMatches = (): string[] =>
+      (
+        storedCampaign() as { pendingBattleOutcomes: ICombatOutcome[] }
+      ).pendingBattleOutcomes.map(({ matchId }) => matchId);
+    const result = { matchId: 'm-big', outcome: outcome('m-big') };
+    const messages = (): string[] =>
+      toastMessages().filter((message) => !message.startsWith('Battle '));
+    const undo = limitBrowserStorage(100);
+
+    // Not taken: the battle offers its result again, also after a reload.
+    expect(publishCombatOutcome(result)).toBe(false);
+    expect(publishCombatOutcome(result)).toBe(false);
+
+    expect(messages()).toEqual([
+      expect.stringMatching(
+        /result of this battle is not stored.*storage is full.*Keep this page open.*make room/,
+      ),
+    ]);
+    expect(storedMatches()).not.toContain('m-big');
+
+    expect(await world.store.getState().advanceDay()).toBeNull();
+
+    expect(messages()).toHaveLength(2);
+    expect(messages()[1]).toMatch(/The day advance did not happen/);
+    expect(messages()[1]).toMatch(/result of a battle is not stored/);
+    expect(messages()[1]).not.toMatch(/[Nn]othing was lost/);
+    undo();
+
+    expect(publishCombatOutcome(result)).toBe(true);
+    expect(storedMatches()).toContain('m-big');
+    expect(messages()).toHaveLength(2);
   });
 
   it('(co-op host) says that the host has the day when only this browser has no room for it', async () => {

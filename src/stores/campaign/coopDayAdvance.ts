@@ -35,7 +35,6 @@ import {
   commitDay,
   errorMessage,
   installDays,
-  MAKE_ROOM,
   toastNotSaved,
 } from './campaignDayCommit';
 import {
@@ -43,6 +42,7 @@ import {
   type ICampaignAdvance,
   type IComputedDay,
 } from './campaignDayCompute';
+import { MAKE_ROOM, whatIsKept } from './campaignStorageFull';
 import {
   captureDayAdvanceSnapshot,
   recordPipelineWrites,
@@ -140,6 +140,7 @@ export async function advanceCoopDayThroughHost(
     days = computeDays(get, base, snapshot, asked);
   } catch (error) {
     toastNotSaved(
+      get,
       asked.name,
       errorMessage(error),
       rollbackDayAdvance(set, get, snapshot),
@@ -295,7 +296,7 @@ export async function advanceCoopDayThroughHost(
         queuedBeforeRefresh,
       );
     },
-    toastHostAdvancedNotSaved,
+    toastHostAdvancedNotSaved(get),
   );
 }
 
@@ -370,7 +371,7 @@ async function saveBeforeComputingDay(get: CampaignGet): Promise<boolean> {
   const reason = result.reason ?? 'the save was refused';
   toast({
     message: isStorageFull(reason)
-      ? `The day was not advanced, because this browser's storage is full. Nothing was lost, and nothing was sent to the host. ${MAKE_ROOM} Then try again.`
+      ? `The day was not advanced, because this browser's storage is full. ${whatIsKept(get())} Nothing was sent to the host. ${MAKE_ROOM} Then try again.`
       : `The day was not advanced: the campaign could not be saved before asking the host (${reason}). Nothing was sent to the host; try again.`,
     variant: 'error',
     // Stays until it is closed: it tells the player what to do.

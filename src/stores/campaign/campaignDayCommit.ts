@@ -37,6 +37,7 @@ import {
 } from './campaignDayCompute';
 import { campaignDayStores } from './campaignDayStores';
 import { syncCampaignPilotRecords } from './campaignPilotRecords';
+import { MAKE_ROOM, whatIsKept } from './campaignStorageFull';
 import {
   captureDayAdvanceSnapshot,
   recordStoredCampaign,
@@ -51,15 +52,12 @@ import { useCampaignRosterStore } from './useCampaignRosterStore';
 export const errorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
-/** What a player can do about a full browser storage. */
-export const MAKE_ROOM =
-  'Keep this page open and make room: in the Customizer, close units you no longer need and discard their changes.';
-
 /**
  * Tell the player a day or a jump was not saved and what became of the
  * stores: `restoreFailure` is the message of the first restore that failed.
  */
 export function toastNotSaved(
+  get: CampaignGet,
   what: string,
   reason: string,
   restoreFailure: string | null,
@@ -68,7 +66,7 @@ export function toastNotSaved(
     message: restoreFailure
       ? `The ${what} was not saved (${reason}), and restoring the campaign failed (${restoreFailure}). Reload the campaign before you go on.`
       : isStorageFull(reason)
-        ? `The ${what} did not happen, because this browser's storage is full. Nothing was lost: the campaign is as it was before. ${MAKE_ROOM} Then try again.`
+        ? `The ${what} did not happen, because this browser's storage is full. The campaign is as it was before it. ${whatIsKept(get())} ${MAKE_ROOM} Then try again.`
         : `The ${what} was not saved (${reason}). The campaign was restored; try again.`,
     variant: 'error',
     // Stays until it is closed: it tells the player what to do.
@@ -133,7 +131,7 @@ export function advanceDayLocally(
         advance,
       ),
     (reason, restoreFailure) =>
-      toastNotSaved(advance.name, reason, restoreFailure),
+      toastNotSaved(get, advance.name, reason, restoreFailure),
   );
 }
 
