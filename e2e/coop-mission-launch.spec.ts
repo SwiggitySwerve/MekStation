@@ -157,7 +157,14 @@ test('two players launch a co-op mission, fight it and see it counted', async ({
 
     const fight = async (): Promise<string> => {
       await pickForces(host, guest, launchPath);
+      // The guest has the Missions page open before there is a battle.
+      const list = guest.waitForResponse(/\/matches\/[^/]+\/battles$/);
+      await guest.goto(missionsPath);
+      expect(await (await list).json()).toEqual({ battles: [] });
       await launchAndWatch(host);
+      await expect(
+        guest.getByRole('link', { name: 'Open Battle' }),
+      ).toBeVisible();
       return host.url();
     };
     const lost = await fight();

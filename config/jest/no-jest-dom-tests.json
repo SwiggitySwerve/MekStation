@@ -3788,6 +3788,7 @@
   "src/components/campaign/coop/__tests__/PrivateActWatcher.test.tsx",
   "src/components/campaign/coop/__tests__/campaignCoopSurfaceHelpers.test.ts",
   "src/components/campaign/coop/__tests__/guestUnitCount.test.tsx",
+  "src/components/campaign/coop/__tests__/useCoopBattles.test.ts",
   "src/components/campaign/coop/__tests__/useSharedBattleRules.head.test.ts",
   "src/components/campaign/gm/__tests__/GmCampaignInterventionControlPlane.approval.test.tsx",
   "src/components/campaign/gm/__tests__/gmControlPlaneState.test.ts",

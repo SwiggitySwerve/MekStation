@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { ICoopSession } from '@/types/campaign/CoopSession';
+import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
+import { campaignEventFromMessage } from '@/lib/campaign/coop/campaignSyncTransport';
 import {
   coopBattlesSchema,
   type CoopBattle,
@@ -15,6 +17,22 @@ import { getCoopMatchId } from '@/types/campaign/CoopSession';
 const REFRESH_MS = 10_000;
 /** The same while the server settles one. */
 const SETTLING_REFRESH_MS = 2_000;
+/** After a launch, the time the host's page gets to link the battle. */
+const LINK_MS = 2_000;
+
+/**
+ * Whether a frame of the campaign's connection can change the list: a battle
+ * was launched or counted, or the connection starts over from a baseline and
+ * may have missed either.
+ */
+export function promptsBattlesRead(message: IServerMessage): boolean {
+  const event = campaignEventFromMessage(message);
+  return (
+    event?.type === 'CampaignMissionLaunched' ||
+    event?.type === 'BattleResultRecorded' ||
+    (event?.type === 'CampaignSnapshotPublished' && event.sequence < 0)
+  );
+}
 
 /**
  * The session's launched battles that the campaign does not count yet. When
@@ -32,10 +50,13 @@ export function useCoopBattles(
   const matchId = getCoopMatchId(session);
   const [battles, setBattles] = useState<readonly CoopBattle[]>([]);
   const seen = useRef<readonly CoopBattle[] | null>(null);
+  const asked = useRef(0);
 
-  // A failed read keeps the last list; the next one tries again.
+  // A failed read keeps the last list; the next one tries again. Reads can
+  // overlap, and only the answer to the last one asked for counts.
   const refresh = useCallback(async (): Promise<void> => {
     const token = matchId ? readCoopCampaignToken(matchId) : null;
+    const order = (asked.current += 1);
     if (!campaignId || !matchId || !token) return;
     try {
       const response = await fetch(
@@ -44,7 +65,7 @@ export function useCoopBattles(
       );
       if (!response.ok) return;
       const parsed = coopBattlesSchema.safeParse(await response.json());
-      if (!parsed.success) return;
+      if (!parsed.success || order !== asked.current) return;
       const next = parsed.data.battles;
       const counted =
         !seen.current ||
@@ -78,6 +99,15 @@ export function useCoopBattles(
     );
     return () => clearInterval(timer);
   }, [open, refresh, settling]);
+
+  const unlinked = battles.some(
+    ({ state, encounterId }) => state === 'fighting' && !encounterId,
+  );
+  useEffect(() => {
+    if (!unlinked) return undefined;
+    const timer = setTimeout(() => void refresh(), LINK_MS);
+    return () => clearTimeout(timer);
+  }, [refresh, unlinked]);
 
   return { battles, refresh };
 }
