@@ -377,6 +377,26 @@ export function createRatGenerator(
     lineageYear: number,
     year?: number,
   ): IRating | undefined {
+    // Every equipment rating asks for the same ones.
+    const known =
+      lookedUp.get(ratings) ?? new Map<string, IRating | undefined>();
+    lookedUp.set(ratings, known);
+    const key = `${faction?.key} ${lineageYear} ${year}`;
+    if (!known.has(key))
+      known.set(key, lookUpAnew(ratings, faction, lineageYear, year));
+    return known.get(key);
+  }
+  const lookedUp = new Map<
+    ReadonlyMap<string, IRating>,
+    Map<string, IRating | undefined>
+  >();
+
+  function lookUpAnew(
+    ratings: ReadonlyMap<string, IRating>,
+    faction: IRatFaction | undefined,
+    lineageYear: number,
+    year?: number,
+  ): IRating | undefined {
     let found: IRating | undefined;
     if (faction) {
       for (const code of lineage(faction, lineageYear)) {
