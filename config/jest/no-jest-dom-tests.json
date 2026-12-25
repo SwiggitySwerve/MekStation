@@ -2248,6 +2248,7 @@
   "packages/play/src/lib/campaign/refit/__tests__/refitWork.test.ts",
   "packages/play/src/lib/campaign/repair/__tests__/beyondRepair.test.ts",
   "packages/play/src/lib/campaign/repair/__tests__/partDisplayName.test.ts",
+  "packages/play/src/lib/campaign/repair/__tests__/partsLostWithLocation.test.ts",
   "packages/play/src/lib/campaign/repair/__tests__/ratedEngine.test.ts",
   "packages/play/src/lib/campaign/repair/__tests__/repairQueueBuilder.reconcile.test.ts",
   "packages/play/src/lib/campaign/repair/__tests__/repairQueueBuilder.test.ts",
