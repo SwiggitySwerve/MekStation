@@ -17,12 +17,16 @@ import {
   UnitFinalStatus,
 } from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay';
+import { buildDefaultComponentDamageState } from '@/utils/gameplay/componentDamage';
+import { resolveCriticalHits } from '@/utils/gameplay/criticalHitResolution';
 
 import hunchback from '../../../../../../../public/data/units/battlemechs/2-star-league/standard/Hunchback HBK-4G.json';
+import madCat from '../../../../../../../public/data/units/battlemechs/3-succession-wars/advanced/Mad Cat Prime.json';
 import catapult from '../../../../../../../public/data/units/battlemechs/3-succession-wars/experimental/Catapult CPLT-C3.json';
 import daedalus from '../../../../../../../public/data/units/battlemechs/4-clan-invasion/standard/Daedalus DAD-4A.json';
 import manticore from '../../../../../../../public/data/units/vehicles/Manticore Heavy Tank.json';
 import { battleCondition } from '../../battle/battleCondition';
+import { breakParts } from '../../maintenance/maintenanceDamage';
 import { unitMaxStateFromAdapted } from '../../maxState/unitMaxStateResolver';
 import { applyUnitDelta } from '../../processors/postBattleProcessor.helpers';
 import { buildTicketsFromUnitState } from '../repairQueueBuilder';
@@ -183,6 +187,43 @@ it('takes jump jets, heat sinks and engine slots, but no structure', () => {
   expect(whyUnitStaysHome(state, limits)).toMatch(/engine/);
 });
 
+it('asks for the same when the arm is blown off, which hits its every slot', () => {
+  const { design, limits } = designOf(daedalus);
+  const dice = [6, 6];
+  const { events, locationBlownOff } = resolveCriticalHits(
+    'unit-1',
+    'right_arm',
+    design.criticalSlotManifest!,
+    buildDefaultComponentDamageState(),
+    () => dice.shift() ?? 1,
+  );
+  expect(locationBlownOff).toBe(true);
+  const hits = events.flatMap(({ type, payload }) =>
+    type === 'critical_hit_resolved' ? [payload as CarriedCriticalHit] : [],
+  );
+  expect(hits.length).toBeGreaterThan(8);
+  const asked = (criticalHits: readonly CarriedCriticalHit[]) =>
+    [...partsAsked(battle(limits, ['right_arm'], criticalHits), limits)].sort();
+  expect(asked(hits)).toEqual(asked([]));
+  expect(asked([])).toHaveLength(4);
+});
+
+it('leaves an XL engine that lost a side torso one more hit to take', () => {
+  const { limits } = designOf(madCat);
+  const state = battle(limits, ['left_torso', 'left_arm']);
+  // The two slots that went with the torso are on record.
+  const engine = state.destroyedComponents.find(
+    ({ componentType }) => componentType === 'engine',
+  );
+  expect(engine?.hits).toHaveLength(2);
+  const broken = breakParts(limits, state, () => 1, '3025-01-06');
+  expect(
+    broken?.state.destroyedComponents.find(
+      ({ componentType }) => componentType === 'engine',
+    )?.hits,
+  ).toHaveLength(3);
+});
+
 it('asks for one weapon when both locations it is split over are lost', () => {
   const { limits } = designOf(catapult);
   const state = battle(limits, ['right_torso', 'right_arm']);
@@ -213,6 +254,45 @@ it.each(['right_torso', 'right_arm'])(
     ).toHaveLength(0);
   },
 );
+
+it('keeps two versions of one design apart, whichever was read last', () => {
+  const { design } = designOf(hunchback);
+  const { right_torso: torso = [], right_arm: arm = [] } =
+    design.criticalSlotManifest!;
+  // The same autocannon with two of its slots in the arm.
+  const moved = torso
+    .filter(({ componentName }) => componentName === 'Autocannon/20')
+    .slice(-2);
+  const other = {
+    ...design,
+    criticalSlotManifest: {
+      ...design.criticalSlotManifest!,
+      right_torso: torso.filter((slot) => !moved.includes(slot)),
+      right_arm: [
+        ...arm,
+        ...moved.map((slot, index) => ({ ...slot, slotIndex: 10 + index })),
+      ],
+    },
+  };
+  const read = (version: 'a' | 'b') =>
+    unitMaxStateFromAdapted('unit-1', version === 'a' ? design : other, {
+      assignedCopy: {
+        unitRef: 'own-hunchback',
+        unitSource: 'custom',
+        digest: version.repeat(64),
+      },
+    });
+  const lostWithArm = (limits: IUnitMaxState) =>
+    partsAsked(battle(limits, ['right_arm']), limits).some((part) =>
+      /Autocannon/.test(part),
+    );
+  expect(moved).toHaveLength(2);
+  const [first, second] = [read('a'), read('b')];
+  expect(second.mountedParts).toEqual(first.mountedParts);
+  expect([lostWithArm(first), lostWithArm(second)]).toEqual([false, true]);
+  read('a');
+  expect([lostWithArm(first), lostWithArm(second)]).toEqual([false, true]);
+});
 
 it('takes the guns of a lost turret and no others', () => {
   const { design, limits } = designOf(manticore);

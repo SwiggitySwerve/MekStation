@@ -6,14 +6,15 @@ import type {
   IDestroyedComponent,
   IUnitCombatState,
   IUnitMaxState,
+  IUnitMountedPart,
 } from '@/types/campaign/UnitCombatState';
 import type { CarriedCriticalHit } from '@/types/gameplay/CampaignCondition';
 
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { MOTIVE_SYSTEM } from '@/types/gameplay/CampaignCondition';
 
-import { hitOn, isBroken } from '../maintenance/maintenanceDamage';
-import { partsMountedIn } from '../maintenance/maintenanceParts';
+import { hitOn, isBroken, isHitOn } from '../maintenance/maintenanceDamage';
+import { partsMountedIn } from '../maxState/splitWeapons';
 import { blownOffLimbs } from './blownOffLimb';
 import { ammoBinPlace } from './partDisplayName';
 
@@ -71,6 +72,30 @@ export function withNewHits(
 }
 
 /**
+ * The record's parts without the entries of this battle that ask for nothing in
+ * the locations it cost the unit. Blowing a limb off hits every slot in it: a
+ * heat sink three times, and structure as well. There each mounted part is
+ * listed once. Systems of the whole unit stay, as does all from before.
+ */
+function listedOnce(
+  components: readonly IDestroyedComponent[],
+  lost: readonly string[],
+  mounted: readonly IUnitMountedPart[] | undefined,
+  matchId: string,
+): readonly IDestroyedComponent[] {
+  if (!mounted) return components;
+  const listed = new Set<IUnitMountedPart>();
+  return components.filter(({ hits, destroyedAt }) => {
+    const [hit] = hits ?? [];
+    if (!hit || WHOLE_UNIT_PARTS.has(hit.componentType)) return true;
+    const part = mounted.find((one) => isHitOn(one, hit));
+    const again = !part || listed.has(part);
+    if (part) listed.add(part);
+    return destroyedAt !== matchId || !lost.includes(hit.location) || !again;
+  });
+}
+
+/**
  * The record with everything mounted in the locations a battle took out of
  * use, and their ammunition gone. MegaMek 48fcb2f64a1b marks all of it
  * destroyed, or missing with a limb that was blown off (MULParser.java:3454-
@@ -96,13 +121,22 @@ export function withPartsLostIn(
     limits && VehicleLocation.FRONT in limits.maxStructurePerLocation
       ? 'weapon_destroyed'
       : 'Location lost';
-  const hits = partsMountedIn(limits?.mountedParts ?? [], lost)
+  const hits = (limits ? partsMountedIn(limits, lost) : [])
     .filter((part) => !isBroken(state, part))
     .map((part) => hitOn(part, effect));
   const places = new Set(lost.map((place) => place.toLowerCase()));
   return {
     ...state,
-    destroyedComponents: withNewHits(state.destroyedComponents, hits, matchId),
+    destroyedComponents: withNewHits(
+      listedOnce(
+        state.destroyedComponents,
+        lost,
+        limits?.mountedParts,
+        matchId,
+      ),
+      hits,
+      matchId,
+    ),
     ammoRemaining: Object.fromEntries(
       Object.entries(state.ammoRemaining).map(([bin, rounds]) => [
         bin,
