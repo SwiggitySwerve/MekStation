@@ -169,6 +169,31 @@ describe('hard flying (MovePathHandler.java:2613-2686)', () => {
     expect(fighter.destroyed).toBe(false);
   });
 
+  it('counts the speed it had before the move', () => {
+    // Safe thrust 6: 13 is one above twice that, 12 is not.
+    const slowing = fly(
+      battle({ currentSI: 2, currentVelocity: 13 }),
+      { velocity: 12, altitude: 8, turns: [] },
+      dice(6, 6),
+    );
+    expect(checksOf(slowing)[0]).toMatchObject({
+      reasonCode: 'structural_stress',
+      targetNumber: 11,
+    });
+  });
+
+  it('names no place that was struck', () => {
+    const session = battle({ currentSI: 3 });
+    const flown = fly(session, CLIMB, dice(1, 1));
+    expect(
+      flown.events.find(({ type }) => type === GameEventType.DamageApplied)
+        ?.payload,
+    ).toMatchObject({ location: 'StructuralIntegrity', structureRemaining: 2 });
+    expect(stateOf(fighterOf(flown)).armorByArc).toEqual(
+      stateOf(fighterOf(session)).armorByArc,
+    );
+  });
+
   it('rolls again for the next hex, with the structure that is left', () => {
     const flown = fly(
       battle({ currentSI: 3 }),

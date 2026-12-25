@@ -34,11 +34,13 @@ function aeroStateOf(
 /**
  * The roll that `thrust` in one hex calls for above the structural integrity
  * (IAero.java:324-336). MegaMek notes a move above safe thrust only when it is
- * over (:1235), so this roll does not know of it.
+ * over (:1235), so this roll does not know of it. `velocity` is that before
+ * the move: an ordinary change counts from the next turn (:3283-3306).
  */
 function structureCheck(
   unit: IUnitGameState,
   thrust: number,
+  velocity: number,
 ): IStrainCheck | undefined {
   const state = aeroStateOf(unit);
   if (!state || thrust <= state.currentSI) return undefined;
@@ -46,7 +48,11 @@ function structureCheck(
   return {
     reasonCode: PSRTrigger.StructuralStress,
     reason: `${thrust} thrust in one hex, structural integrity ${state.currentSI}`,
-    targetNumber: controlRollTarget(unit, before, thrust - state.currentSI),
+    targetNumber: controlRollTarget(
+      unit,
+      { ...before, currentVelocity: velocity },
+      thrust - state.currentSI,
+    ),
   };
 }
 
@@ -68,11 +74,13 @@ function pilotCheck(
 export function strainChecks(
   unit: IUnitGameState,
   thrustByHex: readonly number[],
+  velocityBefore: number,
 ): readonly IStrainCheck[] {
   return thrustByHex.flatMap((thrust) =>
-    [structureCheck(unit, thrust), pilotCheck(unit, thrust)].filter(
-      (check) => check !== undefined,
-    ),
+    [
+      structureCheck(unit, thrust, velocityBefore),
+      pilotCheck(unit, thrust),
+    ].filter((check) => check !== undefined),
   );
 }
 
@@ -84,6 +92,7 @@ export function appendFlightStrain<Log extends ICombatLog>(
   log: Log,
   unitId: string,
   thrustByHex: readonly number[],
+  velocityBefore: number,
   d6Roller: D6Roller,
 ): Log {
   let current = log;
@@ -118,7 +127,7 @@ export function appendFlightStrain<Log extends ICombatLog>(
     let unit = unitNow();
     const state = aeroStateOf(unit);
     if (!unit || !state) return current;
-    if (fails(structureCheck(unit, thrust), unit, true)) {
+    if (fails(structureCheck(unit, thrust, velocityBefore), unit, true)) {
       current = appendStructureLoss(current, unit, 1, d6Roller);
       unit = unitNow();
       if (!unit || unit.destroyed) return current;

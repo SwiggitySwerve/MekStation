@@ -207,6 +207,7 @@ describe('fire at an aircraft in flight', () => {
 
   it.each([
     // [altitudes apart, hexes apart, refused]; 16 hexes are one of range.
+    [0, 0, true],
     [0, 1, false],
     [1, 16, true],
     [1, 17, false],

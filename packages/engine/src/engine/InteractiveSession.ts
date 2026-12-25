@@ -61,7 +61,6 @@ import {
   type StandUpMode,
   type UnitOrder,
 } from '@/types/gameplay/GameSessionInterfaces';
-import { flyStraightOn } from '@/utils/gameplay/aerospace/flightAction';
 import {
   dispatchVibroClawAttack,
   type VibroClawDispatchResult,
@@ -115,7 +114,10 @@ import {
   getInteractiveSessionMovementCapability,
   getInteractiveSessionUnitWeapons,
 } from './InteractiveSession.accessors';
-import { applyInteractiveSessionFlight } from './InteractiveSession.actions.flight';
+import {
+  applyInteractiveSessionFlight,
+  lockMovementOrFlyOn,
+} from './InteractiveSession.actions.flight';
 import {
   activateInteractiveSessionMovementEnhancement,
   applyInteractiveSessionAttackCommand,
@@ -1133,17 +1135,20 @@ export class InteractiveSession
 
   passActivation = (unitId: string): void => {
     this.assertActiveForAction();
-    const { phase } = this.session.currentState;
-    const flown =
-      phase === GamePhase.Movement
-        ? flyStraightOn(
-            this.session,
-            unitId,
-            this.getGrid(),
-            this.d6Roller ?? (() => this.random.nextInt(6) + 1),
-          )
-        : this.session;
-    this.runtimeContext.setSession(passPhaseActivation(flown, unitId));
+    if (this.session.currentState.phase !== GamePhase.Movement) {
+      this.runtimeContext.setSession(passPhaseActivation(this.session, unitId));
+      return;
+    }
+    assertActiveUnit(this.session, unitId);
+    this.runtimeContext.setSession(
+      lockMovementOrFlyOn(
+        this.session,
+        unitId,
+        this.getGrid(),
+        this.d6Roller ?? (() => this.random.nextInt(6) + 1),
+      ),
+    );
+    tryFinalizeAndPublishInteractiveSession(this.runtimeContext);
   };
 
   /**

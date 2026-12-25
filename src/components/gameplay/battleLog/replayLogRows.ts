@@ -36,6 +36,7 @@ import {
   type GameSide,
   UNSEEN_SPOTTER_NAME,
 } from '@/types/gameplay';
+import { STRUCTURE_ALONE } from '@/types/unit/AerospaceArcTypes';
 import { plural } from '@/utils/formatting/plural';
 import { ALL_GAME_SIDES } from '@/utils/gameplay/battleSides';
 import { mountJams } from '@/utils/gameplay/directionalTorsoMounts';
@@ -356,6 +357,15 @@ function rowParts(
           actor: unit(hit.unitId),
           text: `Platoon loses ${plural(hit.damage, 'trooper')}`,
           result: `${hit.structureRemaining} left`,
+        };
+      if (hit.location === STRUCTURE_ALONE)
+        return {
+          icon: 'damage',
+          actor: unit(hit.unitId),
+          text: 'Structure damaged',
+          ...(finite(hit.structureRemaining) && {
+            result: `${hit.structureRemaining} structural integrity left`,
+          }),
         };
       const at = trooper ? `Trooper ${trooperIndex + 1}` : place(hit.location);
       if (!at || !finite(hit.damage)) return undefined;
