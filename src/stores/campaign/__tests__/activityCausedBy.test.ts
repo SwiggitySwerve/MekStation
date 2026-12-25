@@ -115,7 +115,11 @@ it('links a standing change to a contract that ran out, or closed with a payment
 
 it('links a battle applied from its review page just as a day step does', () => {
   const entries: IActivityLogEntry[] = [];
-  emitBattleActivityEntries((entry) => entries.push(entry), campaign, BATTLE);
+  emitBattleActivityEntries(
+    (...lines) => entries.push(...lines),
+    campaign,
+    BATTLE,
+  );
   expect(links(entries)).toEqual(links(logDay(BATTLE)));
   // The log is shared by every campaign: each line says whose it is.
   expect(new Set(entries.map((entry) => entry.campaignId))).toEqual(
@@ -134,11 +138,18 @@ it('links the repairs of a later day to the battle, and names what each is about
   expect(news.about).toEqual({ pilotId: 'p1', matchId: 'm1' });
 });
 
-it('links the travel fee to the jump it paid for', () => {
-  const entries: IActivityLogEntry[] = [];
+it('stores the lines of a battle at once, as each write saves the campaign', () => {
+  const write = jest.fn();
+  emitBattleActivityEntries(write, campaign, BATTLE);
+  expect(write).toHaveBeenCalledTimes(1);
+  expect(write.mock.calls[0].length).toBeGreaterThan(1);
+});
+
+it('links the travel fee to the jump it paid for, and stores both at once', () => {
+  const write = jest.fn();
   const get = (() => ({
     campaign,
-    appendActivityLogEntry: (entry: IActivityLogEntry) => entries.push(entry),
+    appendActivityLogEntry: write,
   })) as unknown as CampaignGet;
   journeyAdvance(get, 'sirius', {
     elapsedDays: 7,
@@ -147,6 +158,8 @@ it('links the travel fee to the jump it paid for', () => {
     destinationSystem: { id: 'sirius', name: 'Sirius' },
     travelFees: { isZero: () => false, amount: 10, format: () => '10 C-bills' },
   } as unknown as Parameters<typeof journeyAdvance>[2]).arrive?.([]);
+  expect(write).toHaveBeenCalledTimes(1);
+  const entries: IActivityLogEntry[] = write.mock.calls[0];
   expect(entries.map(({ causedBy }) => causedBy)).toEqual([
     undefined,
     entries[0].id,
@@ -175,7 +188,7 @@ it('links profit shares to the payment they come from', () => {
 
   // The contract ended with a battle applied before this day step.
   const before: IActivityLogEntry[] = [];
-  emitBattleActivityEntries((entry) => before.push(entry), campaign, [
+  emitBattleActivityEntries((...lines) => before.push(...lines), campaign, [
     event('contract_payment', { contractId: 'k1', payoutAmount: 100 }),
   ]);
   const [late] = logDay([

@@ -10,7 +10,6 @@ import type {
 
 import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
-import { persistCampaignRecord } from './useCampaignStore.persistence';
 
 function commitRosterChangeAction(
   set: CampaignSet,
@@ -54,8 +53,6 @@ function commitRosterChangeAction(
       (force) => force !== expected.forces.get(force.id),
     );
     const { units: beforeUnits, pilots: beforePilots } = roster;
-    const { pendingBattleOutcomes, processedBattleIds, reviewedBattleIds } =
-      get();
     const nextUnits = [...next.units];
     const nextPilots = [...next.pilots];
     const nextCampaign = {
@@ -81,13 +78,6 @@ function commitRosterChangeAction(
           if (force) forcesStore.getState().addForce(force);
         }
       }
-      const active = get().campaign;
-      persistCampaignRecord(
-        active?.id === expected.id ? active : expected,
-        pendingBattleOutcomes,
-        processedBattleIds,
-        reviewedBattleIds,
-      );
     };
     try {
       if (
@@ -103,14 +93,8 @@ function commitRosterChangeAction(
         const committed = forcesStore?.getState().getForce(force.id);
         if (committed) nextForces.set(committed.id, committed);
       }
-      set({ campaign: nextCampaign });
       // Cache writes that can fail happen before the acknowledged server write.
-      persistCampaignRecord(
-        nextCampaign,
-        pendingBattleOutcomes,
-        processedBattleIds,
-        reviewedBattleIds,
-      );
+      set({ campaign: nextCampaign });
       useCampaignPersistenceStore.getState().markDirty();
       const result = await useCampaignPersistenceStore
         .getState()
