@@ -38777,7 +38777,7 @@
     "file": "miscellaneous/other.json",
     "index": 214,
     "id": "environmental-sealing-mech",
-    "sha256": "caa5c32867057f96d09e547a4f61fab1434e7d167227669814bf09cdeb87a77d",
+    "sha256": "5b166a6f5e8dca74e7867db4f978210c6936fabb0d7936681275bc4cfa751b54",
     "item": {
       "id": "environmental-sealing-mech",
       "name": "Environmental Sealing (Mech)",
@@ -38797,7 +38797,8 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 2295,
-      "special": ["Variable weight"]
+      "special": ["Variable weight"],
+      "allowedUnitTypes": ["BattleMech", "OmniMech", "IndustrialMech"]
     }
   },
   {

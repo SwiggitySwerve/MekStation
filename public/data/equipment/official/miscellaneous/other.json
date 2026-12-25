@@ -4536,7 +4536,8 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 2295,
-      "special": ["Variable weight"]
+      "special": ["Variable weight"],
+      "allowedUnitTypes": ["BattleMech", "OmniMech", "IndustrialMech"]
     },
     {
       "id": "flotationhull",

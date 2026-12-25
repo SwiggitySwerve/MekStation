@@ -185,8 +185,7 @@ const ITEM_EXCLUSIONS = byId([
   [
     MECHS,
     `
-    cargo-container-10-tons dumper-front dumper-left dumper-rear dumper-right
-    ladder liquid-storage
+    dumper-front dumper-left dumper-rear dumper-right ladder liquid-storage
     `,
   ],
   // Nor can the battle armor editor set the size of a storage. The interface

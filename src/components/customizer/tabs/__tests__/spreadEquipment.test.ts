@@ -12,15 +12,22 @@ import { fitsFamily } from '@/services/equipment/equipmentFamilyFit';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { UnitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
+import {
+  initializeUnitValidationRules,
+  resetUnitValidationRules,
+} from '@/services/validation/initializeUnitValidation';
+import { validateUnit } from '@/services/validation/UnitValidationOrchestrator';
 import { previewCatalogEquipmentPlacement } from '@/stores/unit/catalogEquipmentPlacement';
 import { createNewUnitStore } from '@/stores/useUnitStore';
 import { MechLocation } from '@/types/construction';
+import { InternalStructureType } from '@/types/construction/InternalStructureType';
 import { TechBase } from '@/types/enums';
 import { Era } from '@/types/temporal/Era';
 import { MechConfiguration, UnitType } from '@/types/unit/BattleMechInterfaces';
 import { getSlotParts } from '@/utils/construction/slotOperations/parts';
 import { PlacementBlock } from '@/utils/construction/slotOperations/placementOptions';
 import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
+import { projectMechValidation } from '@/utils/validation/mechValidationProjection';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
   readJsonFile: async (file: string) =>
@@ -35,7 +42,9 @@ jest.mock('@/services/equipment/EquipmentFileReader', () => ({
 beforeAll(async () => {
   await getEquipmentRegistry().initialize();
   await getEquipmentLookupService().initialize();
+  initializeUnitValidationRules();
 });
+afterAll(() => resetUnitValidationRules());
 
 const DAMPER = 'blue-shield-particle-field-damper';
 
@@ -175,4 +184,85 @@ it('puts Talons in both legs', () => {
     MechLocation.RIGHT_LEG,
     MechLocation.RIGHT_LEG,
   ]);
+});
+
+// MiscType.java:660-666,10126-10135 and TestMek.java:1095-1102.
+describe("an IndustrialMech's own equipment", () => {
+  const SEALING = 'environmental-sealing-mech';
+  const CONTAINER = 'cargo-container-10-tons';
+
+  it('seals every location at a tenth of the tonnage', () => {
+    const store = newMech();
+    store.getState().setInternalStructureType(InternalStructureType.INDUSTRIAL);
+    expect(
+      store.getState().addEquipmentAtLocation(item(SEALING), MechLocation.HEAD)
+        .success,
+    ).toBe(true);
+    expect(mountOf(store, SEALING)).toMatchObject({
+      weight: 5,
+      criticalSlots: 8,
+    });
+    expect(filled(store, SEALING)).toEqual(
+      [...EVERY_LOCATION_BUT_HEAD, MechLocation.HEAD].sort(),
+    );
+    store.getState().setTonnage(35);
+    expect(mountOf(store, SEALING).weight).toBe(3.5);
+
+    const saved = serializeCustomUnitState(store.getState(), {
+      id: 'sealed',
+      chassis: 'Sealed',
+      variant: 'T',
+      era: Era.DARK_AGE,
+    });
+    const again = new UnitLoaderService().mapToUnitState({ ...saved }, false);
+    expect(
+      again.equipment.filter((e) => e.equipmentId === SEALING),
+    ).toMatchObject([{ weight: 3.5, criticalSlots: 8 }]);
+    expect(again.bvContext?.sourceOnlySlots ?? []).toEqual([]);
+  });
+
+  it('carries a ten ton container in one slot', () => {
+    const store = newMech();
+    store.getState().setInternalStructureType(InternalStructureType.INDUSTRIAL);
+    store
+      .getState()
+      .addEquipmentAtLocation(item(CONTAINER), MechLocation.LEFT_TORSO);
+    expect(mountOf(store, CONTAINER)).toMatchObject({
+      weight: 10,
+      criticalSlots: 1,
+      location: MechLocation.LEFT_TORSO,
+    });
+  });
+
+  it.each([SEALING, CONTAINER])('refuses %s on another frame', (id) => {
+    const store = newMech();
+    expect(
+      store
+        .getState()
+        .addEquipmentAtLocation(item(id), MechLocation.LEFT_TORSO),
+    ).toEqual({
+      success: false,
+      error: 'Only an IndustrialMech can mount this equipment.',
+    });
+  });
+
+  it.each([
+    [SEALING, InternalStructureType.STANDARD, 1],
+    [SEALING, InternalStructureType.INDUSTRIAL, 0],
+    [CONTAINER, InternalStructureType.STANDARD, 0],
+  ])('checks %s on a frame of %s structure', (id, structure, errors) => {
+    const store = newMech();
+    store.getState().setInternalStructureType(structure);
+    store.getState().addEquipment(item(id));
+    const unit = projectMechValidation(store.getState(), {
+      totalStructuralWeight: 20,
+      equipmentRegistryReady: true,
+      equipmentCatalog: getEquipmentLookupService().getAllEquipment(),
+    });
+    expect(
+      validateUnit(unit).results.flatMap((result) =>
+        result.ruleId === 'VAL-BM-020' ? result.errors : [],
+      ),
+    ).toHaveLength(errors);
+  });
 });

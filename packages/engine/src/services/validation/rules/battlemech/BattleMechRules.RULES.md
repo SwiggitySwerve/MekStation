@@ -85,3 +85,10 @@ fighters, fixed-wing support and battle armor. Pinned MegaMek `48fcb2f64`
 C3i and each Nova CEWS counts, and masters count only beside one of those
 without a slave. ProtoMechs, infantry, small craft, DropShips and capital craft
 are exempt there.
+
+## Equipment of an IndustrialMech
+
+`needsIndustrialMech` (`packages/engine/src/utils/construction/industrialEquipment.ts`)
+owns which mounts only an IndustrialMech may carry (VAL-BM-020). The picker asks
+`mayAddToFrame` in the same file, which also keeps the cargo container off other
+'Mechs, although a design that carries one stays valid.
