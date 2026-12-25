@@ -153,6 +153,7 @@ function buildWorld() {
       if (!pilot) throw new Error(`expected pilot ${id} in SQLite`);
       return pilot;
     }),
+    vaultLoaded: true,
   });
   registerBuiltinProcessors(campaignDayStores);
   const pipeline = getDayPipeline();

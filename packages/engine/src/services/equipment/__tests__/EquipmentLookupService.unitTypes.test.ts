@@ -26,7 +26,7 @@ beforeEach(() => {
   resetEquipmentLookupService();
 });
 
-it('offers a bomb to no unit: it is stocked, never mounted', async () => {
+it('offers a bomb or pod to no unit: it is stocked, never mounted', async () => {
   const service = getEquipmentLookupService();
   await service.initialize();
   for (const id of [
@@ -35,6 +35,12 @@ it('offers a bomb to no unit: it is stocked, never mounted', async () => {
     'bomb-laser-guided',
     'bomb-inferno',
     'bomb-thunder',
+    'bomb-fuel-air-small',
+    'bomb-fuel-air-large',
+    'rocket-pod',
+    'tag-pod',
+    'air-to-air-arrow',
+    'light-air-to-air',
   ]) {
     expect(service.getById(id)?.category).toBe(EquipmentCategory.AMMUNITION);
     for (const type of Object.values(UnitType))

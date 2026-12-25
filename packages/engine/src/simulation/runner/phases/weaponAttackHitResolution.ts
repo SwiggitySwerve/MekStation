@@ -17,6 +17,7 @@ import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolutio
 import type { ILOSDamageableCoverProvider } from '@/utils/gameplay/lineOfSight';
 
 import { GamePhase } from '@/types/gameplay';
+import { getFrontCombatLocation } from '@/types/gameplay/CombatLocationHelpers';
 import { atmRound } from '@/utils/gameplay/ammoTracking/state';
 import { armorPiercingCriticalModifier } from '@/utils/gameplay/armorPiercing';
 import {
@@ -29,6 +30,7 @@ import {
   processTAC,
 } from '@/utils/gameplay/criticalHitResolution';
 import { humanTroCriticalModifier } from '@/utils/gameplay/criticalHitResolution/humanTro';
+import { lostThisPhase } from '@/utils/gameplay/criticalHitResolution/phaseLosses';
 import {
   armorNegatedHit,
   hardenedCriticalModifier,
@@ -407,6 +409,12 @@ export function resolveWeaponHit(options: {
       targetBefore.unitQuirks,
       targetBefore.unitType,
     );
+  const lostBefore = lostThisPhase(
+    events,
+    targetId,
+    currentState.turn,
+    GamePhase.WeaponAttack,
+  );
   const damageStateWithCtx = {
     ...damageState,
     turn: currentState.turn,
@@ -417,6 +425,7 @@ export function resolveWeaponHit(options: {
       criticalHitModifier,
       optionalRules,
       gyroType: targetBefore.gyroType,
+      lostThisPhase: lostBefore,
     },
   };
   const damageResult = resolveDamage(
@@ -471,6 +480,22 @@ export function resolveWeaponHit(options: {
       {
         pilotAbilities: targetBefore.abilities ?? [],
         edgePointsRemaining: damageStateAfterCriticals.edgePointsRemaining,
+        armor: damageStateAfterCriticals.armor,
+        destroyedLocations: damageStateAfterCriticals.destroyedLocations,
+        // This hit's own losses are not in the log yet.
+        lostThisPhase: (at) =>
+          lostBefore(at) ||
+          locationDamages.some(
+            (hit) =>
+              hit.destroyed &&
+              getFrontCombatLocation(hit.location as CombatLocation) === at,
+          ) ||
+          criticalEventsAfterDamage.some(
+            ({ type, payload }) =>
+              type === 'critical_hit_resolved' &&
+              payload.destroyed &&
+              payload.location === at,
+          ),
         turn: currentState.turn,
         unitId: targetId,
         criticalHitModifier: criticalHitModifier + modifier,

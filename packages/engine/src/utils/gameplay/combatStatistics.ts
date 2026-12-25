@@ -3,7 +3,10 @@
  * Aggregate combat statistics from game events.
  */
 
-import type { ITransferDamagePayload } from '@/types/gameplay/GameSessionStatusEvents';
+import type {
+  ITransferDamagePayload,
+  IUnitEjectedPayload,
+} from '@/types/gameplay/GameSessionStatusEvents';
 
 import {
   type CombatLocation,
@@ -68,9 +71,10 @@ export interface IKillCredit {
   readonly killerId: string | undefined;
   readonly victimId: string;
   readonly turn: number;
-  /** Sequence of the UnitDestroyed event. */
+  /** Sequence of the UnitDestroyed event, else of the ejection. */
   readonly sequence: number;
-  readonly cause: IUnitDestroyedPayload['cause'];
+  /** `ejection` when the pilot left a unit that nothing destroyed. */
+  readonly cause: IUnitDestroyedPayload['cause'] | 'ejection';
 }
 
 interface IUnitPerformance {
@@ -205,10 +209,16 @@ interface ICombatCredits {
  *
  * Damage that carries into the next location is counted there, not twice, and
  * a unit is destroyed once however often an old log repeats it.
+ *
+ * A unit is also lost when its pilot ejects (TWGameManager.java:30278). A seat
+ * that fires by itself during a hit is that hit's kill; an order gives nobody
+ * one, since MegaMek removes the unit without `creditKill`. If the unit is
+ * destroyed afterwards it stays one loss, with the killer it already had; a
+ * destruction may still name one when the ejection had none.
  */
 function projectCombatCredits(events: readonly IGameEvent[]): ICombatCredits {
   const damage: IDamageCredit[] = [];
-  const kills: IKillCredit[] = [];
+  const kills = new Map<string, IKillCredit>();
   const destroyed = new Set<string>();
   const lostLocations = new Set<string>();
   let hit: IOpenHit | undefined;
@@ -226,8 +236,10 @@ function projectCombatCredits(events: readonly IGameEvent[]): ICombatCredits {
       const killer =
         loss.killerUnitId ??
         (hit && continuesHit(event, hit) ? hit.lastBlowBy : undefined);
-      kills.push({
-        killerId: killer === loss.unitId ? undefined : killer,
+      kills.set(loss.unitId, {
+        killerId:
+          kills.get(loss.unitId)?.killerId ??
+          (killer === loss.unitId ? undefined : killer),
         victimId: loss.unitId,
         turn: event.turn,
         sequence: event.sequence,
@@ -243,6 +255,22 @@ function projectCombatCredits(events: readonly IGameEvent[]): ICombatCredits {
       hit = undefined;
     if (hit && event.type === GameEventType.AmmoExplosion)
       hit = { ...hit, exploded: true };
+
+    if (event.type === GameEventType.UnitEjected) {
+      const { unitId, reason } = event.payload as IUnitEjectedPayload;
+      if (!kills.has(unitId))
+        kills.set(unitId, {
+          killerId:
+            reason === 'automatic' && hit?.lastBlowBy !== unitId
+              ? hit?.lastBlowBy
+              : undefined,
+          victimId: unitId,
+          turn: event.turn,
+          sequence: event.sequence,
+          cause: 'ejection',
+        });
+      continue;
+    }
 
     const payload = getDamageAppliedPayload(event);
     if (!payload) continue;
@@ -280,7 +308,7 @@ function projectCombatCredits(events: readonly IGameEvent[]): ICombatCredits {
     }
   }
 
-  return { damage, kills };
+  return { damage, kills: Array.from(kills.values()) };
 }
 
 /** The credit of each DamageApplied event, looked up by the event. */
@@ -360,7 +388,7 @@ export function projectHeatFromHits(
   return heat;
 }
 
-/** Every destroyed unit once, with its killer when the log shows one. */
+/** Every destroyed or abandoned unit once, with its killer when the log shows one. */
 export function projectKillCredits(
   events: readonly IGameEvent[],
 ): readonly IKillCredit[] {

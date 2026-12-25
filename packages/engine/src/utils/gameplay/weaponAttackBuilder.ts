@@ -234,6 +234,7 @@ export function buildWeaponAttack(
     mediumRange: wData.mediumRange,
     longRange: wData.longRange,
     extremeRange: wData.extremeRange,
+    ...(wData.inFlight ? { inFlight: true } : {}),
     isCluster: false,
     isTorpedo: wData.isTorpedo,
     ...calledShotOf(options?.calledShots?.[weaponId]),
