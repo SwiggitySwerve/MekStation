@@ -38,13 +38,16 @@ export function applyMovementInterrupted(
         ...(payload.cause === 'fall' ? { prone: true } : {}),
         // A jump ends the turn where it lands (MovePathHandler.java:1882), a
         // skid where it stops (:3660).
-        ...((payload.cause === 'fall' || payload.cause === 'sideslip') &&
+        ...((payload.cause === 'fall' ||
+          payload.cause === 'sideslip' ||
+          payload.cause === 'mine') &&
         payload.mpSpent !== undefined &&
         unit.movementThisTurn !== MovementType.Jump
           ? {
               movingOnAfterFall: {
                 mpSpent: payload.mpSpent,
                 hexesMoved: payload.hexesMoved,
+                ...(payload.cause === 'mine' ? { mine: true as const } : {}),
               },
             }
           : {}),

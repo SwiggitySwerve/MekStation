@@ -85,6 +85,7 @@ const COMBAT_LIFECYCLE_PAYLOAD_SCHEMAS = {
       searchlights: z.literal(true).optional(),
       wholeTorsoLoss: z.literal(true).optional(),
       meleeDamageOnce: z.literal(true).optional(),
+      minesMetOnTheWay: z.literal(true).optional(),
       hexTerrain: z.array(hexTerrainSchema).optional(),
       c3Network: c3NetworkStateSchema.optional(),
       encounterMeta: encounterMetaSchema.optional(),

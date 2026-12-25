@@ -33,6 +33,12 @@ import { stayingBack } from './gameSessionBackingCheck';
 import { breakThroughWall } from './gameSessionBuildingEntry';
 import { appendEvent } from './gameSessionEvents';
 import { slidingAfter } from './gameSessionMekSkid';
+import {
+  type IMovesMines,
+  lastMinedStep,
+  minesMetOnTheWay,
+  minesOnTheWay,
+} from './gameSessionMoveMines';
 import { stopWhereMet, walkedTo } from './gameSessionMoveStop';
 import { resolvePSRNow } from './gameSessionPSRResolution';
 import { resolveVehicleControl } from './gameSessionVehicleSlide';
@@ -169,22 +175,44 @@ export const MID_MOVE_CHECK_HANDLERS: Partial<
   [PSRTrigger.Skidding]: slidingAfter(rollWhereMet),
 };
 
+interface IWalkedChecks extends IMidMoveCheckResult {
+  readonly queued: readonly IPlannedMovementTerrainEffect[];
+}
+
 /**
- * Walk the terrain checks in step order. Returns the checks still to be queued
- * and, when one ended the move, how it ended.
+ * Walk the terrain checks and the mines in step order. Returns the checks still
+ * to be queued and, when one ended the move, how it ended.
  */
 export function walkMovementChecks(
   session: IGameSession,
   move: IMidMove,
   terrainChecks: readonly IPlannedMovementCheck[],
-): IMidMoveCheckResult & {
-  readonly queued: readonly IPlannedMovementTerrainEffect[];
-} {
+): IWalkedChecks {
+  if (!minesMetOnTheWay(session.currentState, move.declared))
+    return walkChecks(session, move, terrainChecks);
+  const mines = minesOnTheWay(move);
+  const walked = walkChecks(session, move, terrainChecks, mines);
+  return { ...mines.finish(walked), queued: walked.queued };
+}
+
+function walkChecks(
+  session: IGameSession,
+  move: IMidMove,
+  terrainChecks: readonly IPlannedMovementCheck[],
+  mines?: IMovesMines,
+): IWalkedChecks {
   const jumped = move.declared.movementType === MovementType.Jump;
   const queued: IPlannedMovementTerrainEffect[] = [];
   let current = session;
   for (const planned of terrainChecks) {
     const { effect, step, control } = planned;
+    if (mines) {
+      const blast = mines.enterUpTo(current, lastMinedStep(planned));
+      current = blast.session;
+      const mover = current.currentState.units[move.declared.unitId];
+      if (blast.ended || mover?.destroyed)
+        return { session: current, ended: blast.ended, queued };
+    }
     if (control && !jumped) {
       const slid = resolveVehicleControl(current, {
         control,

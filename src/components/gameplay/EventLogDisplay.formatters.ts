@@ -267,6 +267,7 @@ export const STOPPED: Record<IMovementInterruptedPayload['cause'], string> = {
   'bog-down': 'Bogged down while moving',
   backing: 'Could not back over the level',
   destroyed: 'Destroyed while moving',
+  mine: 'Moves on after a mine',
 };
 
 /** The hexes of a move that ended early; a slide counts those driven too. */

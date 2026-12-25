@@ -77,6 +77,11 @@ export interface IMineHost {
   /** The motive roll a mine makes a vehicle take, as from a side hit. */
   readonly shakeVehicleMotive: (unitId: string) => void;
   readonly queuePsr: (unitId: string, psr: IPendingPSR) => void;
+  /**
+   * Roll what a struck 'Mech owes at once. Left out, the rolls wait for the end
+   * of the phase, as they do after a jump or a push.
+   */
+  readonly rollNow?: (unitId: string) => void;
   readonly emp: (effect: IEmpMinefieldEffectAppliedPayload) => void;
   readonly infernoHeat: (
     unitId: string,
@@ -208,6 +213,7 @@ export function enterMinedHex(
   if (!detonates(unit, host.d6Roller, minefield.detonationTarget)) return false;
 
   setOffOnMech(host, unitId, to, minefield);
+  host.rollNow?.(unitId);
   return true;
 }
 
@@ -535,6 +541,8 @@ function fireVibrabombs(
       }
       const native = struck !== undefined && hasOwnMineTable(struck);
       (native ? blastNative : strikeByDensity)(host, target, density);
+      // Every 'Mech it strikes, moving or not (TWGameManager.java:8498,8765).
+      if (!native) host.rollNow?.(target);
     }
     changeAfterDetonation(host, unitId, mineCoord, minefield);
   }
