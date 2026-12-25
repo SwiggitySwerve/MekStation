@@ -92,6 +92,7 @@ const CONSEQUENCE_EVENT_TYPES: ReadonlySet<GameEventType> = new Set([
   GameEventType.AmmoExplosion,
   GameEventType.AmmoConsumed,
   GameEventType.PilotHit,
+  GameEventType.UnitEjected,
   GameEventType.PSRTriggered,
   GameEventType.MotiveDamaged,
   GameEventType.MotivePenaltyApplied,

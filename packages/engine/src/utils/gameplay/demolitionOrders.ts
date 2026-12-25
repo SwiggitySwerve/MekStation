@@ -3,6 +3,7 @@
  * their buttons, so it stays free of the explosion (`demolitionCharges.ts`).
  */
 import type {
+  IChargeChoice,
   IDemolitionCharge,
   IGameSession,
   IUnitGameState,
@@ -19,6 +20,7 @@ import { isStandingBridge, isStandingFuelTank } from './damageableCover';
 import {
   carriesCharges,
   chargeDamage,
+  chargesWaiting,
   type DemolitionOrder,
 } from './demolitionState';
 import { isTargetableBuilding } from './hexTarget';
@@ -32,6 +34,23 @@ export function structureIn(
   if (features.some(isTargetableBuilding)) return 'building';
   if (features.some(isStandingBridge)) return 'bridge';
   return features.some(isStandingFuelTank) ? 'fuel-tank' : undefined;
+}
+
+/** The charges the side of the unit can still set off, and what each stands in. */
+export function chargesToSetOff(
+  log: Pick<IGameSession, 'events' | 'currentState'>,
+  unit: Pick<IUnitGameState, 'side'> | undefined,
+): readonly (IChargeChoice & {
+  readonly structure: 'building' | StructureKind;
+})[] {
+  if (!unit) return [];
+  return chargesWaiting(
+    log.currentState.demolitionCharges ?? [],
+    unit.side,
+  ).flatMap(({ hex, damage }) => {
+    const structure = structureIn(log, hex);
+    return structure ? [{ hex, damage, structure }] : [];
+  });
 }
 
 /** Whether the unit may be given the order in its weapon phase turn. */
@@ -53,11 +72,6 @@ export function mayOrderDemolition(
       // Also when the building fell meanwhile, so the troopers are free again.
       return chargeDamage(unit) > 0;
     case 'detonate-charges':
-      return (log.currentState.demolitionCharges ?? []).some(
-        (charge) =>
-          charge.side === unit.side &&
-          !charge.setOffBy &&
-          structureIn(log, charge.hex) !== undefined,
-      );
+      return chargesToSetOff(log, unit).length > 0;
   }
 }

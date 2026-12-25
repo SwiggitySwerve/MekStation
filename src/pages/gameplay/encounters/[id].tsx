@@ -43,6 +43,7 @@ import { useEncounterSelector } from '@/stores/useEncounterStore';
 import { useForceSelector } from '@/stores/useForceStore';
 import { usePilotSelector } from '@/stores/usePilotStore';
 import { EncounterStatus } from '@/types/encounter';
+import { encounterDescription } from '@/utils/encounterDescription';
 import { logger } from '@/utils/logger';
 
 export default function EncounterDetailPage(): React.ReactElement {
@@ -226,7 +227,7 @@ export default function EncounterDetailPage(): React.ReactElement {
   return (
     <PageLayout
       title={encounter.name}
-      subtitle={encounter.description}
+      subtitle={encounterDescription(encounter)}
       breadcrumbs={buildEncounterBreadcrumbs(encounter.name)}
       backLink="/gameplay/encounters"
       backLabel="Back to Encounters"

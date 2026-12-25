@@ -21,14 +21,19 @@ import {
   type ICombatOutcome,
   type IUnitCombatDelta,
 } from '@/types/combat/CombatOutcome';
+import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import {
   createPilotHitEvent,
   createUnitDestroyedEvent,
   createUnitRetreatedEvent,
 } from '@/utils/gameplay/gameEvents';
+import { createGameSession, startGame } from '@/utils/gameplay/gameSession';
+import { endGame } from '@/utils/gameplay/gameSessionCore';
 
-import { readDeltaExitReason } from '../deltaExitReason';
+import { deriveCombatOutcome } from '../combatOutcome';
+import { isSalvageFor, readDeltaExitReason } from '../deltaExitReason';
 import {
+  config,
   ENEMY,
   STAYER,
   eject,
@@ -37,6 +42,7 @@ import {
   type Step,
   PLAYER,
   at,
+  units,
 } from './combatOutcomeExits.test-helpers';
 const destroy =
   (
@@ -67,6 +73,26 @@ function deltaOf(outcome: ICombatOutcome, unitId: string): IUnitCombatDelta {
   if (!delta) throw new Error(`no delta for ${unitId}`);
   return delta;
 }
+
+it('marks who never reached the battle, whom nobody can take', () => {
+  let session = startGame(
+    createGameSession(
+      config,
+      units.map((unit) =>
+        unit.id === STAYER ? { ...unit, arrivesOnTurn: 5 } : unit,
+      ),
+    ),
+    GameSide.Player,
+  );
+  session = endGame(session, GameSide.Player, 'destruction');
+  const outcome = deriveCombatOutcome(session);
+  const [own, enemy, stayer] = outcome.unitDeltas;
+  expect(own).not.toHaveProperty('neverArrived');
+  expect(isSalvageFor(GameSide.Player, outcome, enemy)).toBe(true);
+  expect(stayer.neverArrived).toBe(true);
+  expect(stayer).toMatchObject({ destroyed: false, finalStatus: 'intact' });
+  expect(isSalvageFor(GameSide.Player, outcome, stayer)).toBe(false);
+});
 
 describe('deriveCombatOutcome: exitReason', () => {
   it('records an ejection; the unit is not scored destroyed and the pilot lives', () => {
