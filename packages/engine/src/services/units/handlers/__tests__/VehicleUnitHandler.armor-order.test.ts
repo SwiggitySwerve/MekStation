@@ -1,6 +1,6 @@
 import { createHash } from 'crypto';
 
-import { formatVehicleArmor } from '@/services/conversion/BlkExportServiceCore.formatters';
+import { exportVehicleUnit } from '@/services/conversion/BlkExportVehicle';
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import {
   VehicleLocation,
@@ -19,6 +19,11 @@ import sources from './fixtures/armor-order-sources.json';
  * The fixtures are the original mm-data 50f7efef bytes.
  */
 const parser = new BlkParserService();
+/** The values of the `<armor>` block the BLK exporter writes for a unit. */
+const exportedArmor = (unit: Parameters<typeof exportVehicleUnit>[0]) =>
+  exportVehicleUnit(unit)
+    .content?.match(/<armor>\n([\s\S]*?)\n<\/armor>/)?.[1]
+    .split('\n');
 const source = (name: string) => {
   const found = sources.find((entry) => entry.path.endsWith(name));
   if (!found) throw new Error(`missing fixture ${name}`);
@@ -58,11 +63,7 @@ describe('BLK vehicle armor order (Front, Right, Left, Rear, ...)', () => {
   it('exports turretless Maxim Flanker back in BLK order, four values', () => {
     const loaded = new VehicleUnitHandler().parse(source('Maxim Flanker.blk'));
     if (!loaded.success) throw new Error(JSON.stringify(loaded.error));
-    expect(
-      formatVehicleArmor(loaded.data.unit.armorByLocation, false, false).split(
-        '\n',
-      ),
-    ).toEqual(['20', '46', '10', '12']);
+    expect(exportedArmor(loaded.data.unit)).toEqual(['20', '46', '10', '12']);
   });
 
   it('loads Red Kite with the rotor before the chin turret', () => {
@@ -84,11 +85,8 @@ describe('BLK vehicle armor order (Front, Right, Left, Rear, ...)', () => {
     const document = source('Red Kite Attack VTOL.blk');
     const loaded = handler.parse(document);
     if (!loaded.success) throw new Error(JSON.stringify(loaded.error));
-    const exported = formatVehicleArmor(
-      loaded.data.unit.armorByLocation,
-      true,
-      true,
-    ).split('\n');
-    expect(exported).toEqual(document.armor?.map(String));
+    expect(exportedArmor(loaded.data.unit)).toEqual(
+      document.armor?.map(String),
+    );
   });
 });

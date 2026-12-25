@@ -77,6 +77,7 @@ import {
   createGmTwoPlayerCampaignFixture,
   vaultMintResponse,
 } from './fixtures/gmTwoPlayerCampaign';
+import { installPendingFrameCounter } from './helpers/pendingFrames';
 
 type Fixture = Awaited<ReturnType<typeof createGmTwoPlayerCampaignFixture>>;
 type Client = Fixture['clients'][number];
@@ -408,6 +409,7 @@ async function installObserver(
     address,
     { timeout: 120_000 },
   );
+  await page.evaluate(installPendingFrameCounter);
   await page.evaluate(observerScript, address);
 }
 
@@ -424,6 +426,7 @@ async function armObserver(
   target: BrowserContext,
   address: SessionAddress,
 ): Promise<void> {
+  await target.addInitScript(installPendingFrameCounter);
   await target.addInitScript(
     ({ input, source }) => {
       const attach = new Function(`return (${source})`)() as (
@@ -502,17 +505,6 @@ function observerScript(input: SessionAddress): void {
         : 1;
       state.maxFrameBytes = Math.max(state.maxFrameBytes, bytes);
       state.maxFrameEvents = Math.max(state.maxFrameEvents, eventCount);
-      // APPLICATION-LEVEL depth: delivered, not yet painted.
-      state.pendingEnvelopes += 1;
-      state.pendingBytes += bytes;
-      state.peakPendingEnvelopes = Math.max(
-        state.peakPendingEnvelopes,
-        state.pendingEnvelopes,
-      );
-      state.peakPendingBytes = Math.max(
-        state.peakPendingBytes,
-        state.pendingBytes,
-      );
       const sequence =
         typeof record.event?.sequence === 'number' ? record.event.sequence : -1;
       // A resync baseline is stamped sequence -1 but leaves the client
@@ -536,11 +528,10 @@ function observerScript(input: SessionAddress): void {
       if (sequence >= 0) {
         state.appliedSequence = Math.max(state.appliedSequence, sequence);
       }
-      const drainedEnvelopes = state.pendingEnvelopes;
-      const drainedBytes = state.pendingBytes;
-      requestAnimationFrame(() => {
-        state.pendingEnvelopes -= drainedEnvelopes;
-        state.pendingBytes -= drainedBytes;
+      // APPLICATION-LEVEL depth: delivered, not yet painted.
+      const count = window.__E2E_COUNT_PENDING_FRAME__;
+      if (!count) throw new Error('pending frame counter not installed');
+      count(state, bytes, () => {
         if (sequence < 0 || serverTs === '') return;
         state.highestSequence = Math.max(state.highestSequence, sequence);
         frames.push({ sequence, serverTs, renderedAtMs: performance.now() });

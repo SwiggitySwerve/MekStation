@@ -219,9 +219,6 @@ export function useUnitEditorRoutingStats(
   }, [equipment, calculations.walkMP, armorType]);
 
   const effectiveTechBaseMode = useMemo(() => {
-    if (techBaseMode === TechBaseMode.MIXED) {
-      return TechBaseMode.MIXED;
-    }
     if (isEffectivelyMixed(componentTechBases)) {
       return TechBaseMode.MIXED;
     }

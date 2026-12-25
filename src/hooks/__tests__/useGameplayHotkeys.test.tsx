@@ -25,11 +25,9 @@ function makeCamera(): CameraControls {
     pan: { x: 0, y: 0 },
     panBy: jest.fn(),
     panByHex: jest.fn(),
-    zoomTo: jest.fn(),
     zoomIn: jest.fn(),
     zoomOut: jest.fn(),
     centerOn: jest.fn(),
-    prefersReducedMotion: false,
   };
 }
 

@@ -155,7 +155,6 @@ describe('Family index', () => {
     ['Small Craft', 'subType'],
     ['Support Vehicle', 'motionType'],
     ['BattleArmor', 'weightClass'],
-    ['Battle Armor', 'weightClass'],
   ])('adds one field for %s: %s', (unitType, field) => {
     const extras = { subType: 'S', motionType: 'M', weightClass: 'W' };
     const row = rowOf({ unitType, ...extras });

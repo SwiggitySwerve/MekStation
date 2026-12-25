@@ -111,19 +111,11 @@ a worse count and passes a better one by reading the direction from the file, no
 | `noticeResidual.equal`       | units whose notice residual equals the non-system lost cells                      | higher-is-better |
 | `noLossConfirmation.after`   | the same read on the reopened store: **not gated**, no direction (`gated: false`) | none             |
 
-## Compare tool
-
-`node scripts/runtime-parity/roundtrip/compare.mjs --rows <rows.ndjson> --ref <A-units.json> --out <dir> [--receipt <receipt.json>] [--subset] [--require-same-sha]`
-checks the port's per-unit load and reopen BVs against a reference census of the same SHA, requires the
-unit sets to be identical (`--subset` says a run was deliberately narrowed), and lists every difference. A port branch's HEAD is
-never the reference's SHA, so the SHA is recorded unless `--require-same-sha` is given; prove the product tree is identical with
-`git diff <runtimeSHA> HEAD -- src packages public`.
-
 ## Files
 
 `run.mjs` (spec), `capture.jest.js` (the Jest/jsdom capture, selected only by `config/jest/runtime-roundtrip.config.js`, not
-named `*.test.*`), `round-trip-diff.js`, `report.mjs` (rows and counts), `compare.mjs`, `term-drift.mjs`. Tests: `node --test
-scripts/runtime-parity/roundtrip/run.test.mjs scripts/runtime-parity/roundtrip/compare.test.mjs scripts/runtime-parity/roundtrip/term-drift.test.mjs`
+named `*.test.*`), `round-trip-diff.js`, `report.mjs` (rows and counts), `term-drift.mjs`. Tests: `node --test
+scripts/runtime-parity/roundtrip/run.test.mjs scripts/runtime-parity/roundtrip/term-drift.test.mjs`
 (name the files; a directory is not accepted).
 
 ## Other families

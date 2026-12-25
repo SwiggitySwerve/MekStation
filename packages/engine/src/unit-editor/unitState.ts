@@ -373,7 +373,6 @@ export interface UnitActions {
     component: keyof IComponentTechBases,
     techBase: TechBase,
   ) => void;
-  setAllComponentTechBases: (techBases: IComponentTechBases) => void;
 
   // Components
   setEngineType: (type: EngineType) => void;

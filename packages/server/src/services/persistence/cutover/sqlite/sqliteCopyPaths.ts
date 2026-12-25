@@ -210,7 +210,6 @@ function checkCopyAncestors(resolved: string): void {
 }
 
 export interface ICheckedSidecarPath {
-  readonly suffix: string;
   readonly path: string;
   readonly stat: BigIntStats | undefined;
 }
@@ -283,7 +282,6 @@ export function checkCopyFileWithSidecars(
   );
   const checkedParentDir = path.dirname(path.resolve(mainFile));
   const sidecars = sidecarSuffixes.map((suffix) => ({
-    suffix,
     path: mainFile + suffix,
     stat: checkCopyPathWithContext(
       mainFile + suffix,

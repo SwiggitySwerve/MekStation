@@ -4,13 +4,16 @@ import {
   PSRTrigger,
 } from '@/types/gameplay';
 
-import type { CriticalHitEvent, IComponentDamageState } from './types';
+import type {
+  CriticalHitEvent,
+  IComponentDamageState,
+  ICriticalEffectOptions,
+} from './types';
 
+import { gyroHitPsrModifier, isGyroDestroyedForType } from '../gyroRules';
 import {
   ENGINE_DESTRUCTION_THRESHOLD,
   ENGINE_HEAT_PER_HIT,
-  GYRO_PSR_MODIFIER_PER_HIT,
-  GYRO_CANNOT_STAND_THRESHOLD,
   CANNOT_STAND_PENALTY,
   LETHAL_PILOT_WOUNDS,
 } from './constants';
@@ -59,31 +62,41 @@ export function applyEngineHit(
 
 export function applyGyroHit(
   unitId: string,
-  _location: string,
   componentDamage: IComponentDamageState,
   events: CriticalHitEvent[],
+  { gyroType, optionalRules }: ICriticalEffectOptions,
 ): { effect: ICriticalEffect; updatedDamage: IComponentDamageState } {
-  const newHits = componentDamage.gyroHits + 1;
-  const updatedDamage = { ...componentDamage, gyroHits: newHits };
+  const updatedDamage = {
+    ...componentDamage,
+    gyroHits: componentDamage.gyroHits + 1,
+  };
+  const additionalModifier = gyroHitPsrModifier(updatedDamage, gyroType, {
+    optionalRules,
+  });
 
   // Per `structure-psr-reason-as-discriminated-code` (PR E): canonical
   // damage-bucket reasonCode for crit-driven gyro PSRs.
-  events.push({
-    type: 'psr_triggered',
-    payload: {
-      unitId,
-      reason: 'Gyro hit',
-      additionalModifier: GYRO_PSR_MODIFIER_PER_HIT * newHits,
-      triggerSource: 'gyro_critical',
-      reasonCode: PSRTrigger.GyroHit,
-    },
-  });
+  if (additionalModifier !== undefined) {
+    events.push({
+      type: 'psr_triggered',
+      payload: {
+        unitId,
+        reason: 'Gyro hit',
+        additionalModifier,
+        triggerSource: 'gyro_critical',
+        reasonCode: PSRTrigger.GyroHit,
+      },
+    });
+  }
 
   return {
     effect: {
       type: CriticalEffectType.GyroHit,
-      movementPenalty:
-        newHits >= GYRO_CANNOT_STAND_THRESHOLD ? CANNOT_STAND_PENALTY : 0,
+      movementPenalty: isGyroDestroyedForType(updatedDamage, gyroType, {
+        optionalRules,
+      })
+        ? CANNOT_STAND_PENALTY
+        : 0,
     },
     updatedDamage,
   };

@@ -100,34 +100,6 @@ export class MockVersionHistoryRepository {
     return this.versions.delete(id);
   };
 
-  deleteAllVersions = async (
-    itemId: string,
-    contentType: ShareableContentType,
-  ): Promise<number> => {
-    let count = 0;
-    const entries = Array.from(this.versions.entries());
-    for (const [id, v] of entries) {
-      if (v.itemId === itemId && v.contentType === contentType) {
-        this.versions.delete(id);
-        count++;
-      }
-    }
-    return count;
-  };
-
-  pruneOldVersions = async (
-    itemId: string,
-    contentType: ShareableContentType,
-    keepCount: number,
-  ): Promise<number> => {
-    const versions = await this.getVersions(itemId, contentType, 1000);
-    const toDelete = versions.slice(keepCount);
-    for (const v of toDelete) {
-      this.versions.delete(v.id);
-    }
-    return toDelete.length;
-  };
-
   getCurrentVersionNumber = async (
     itemId: string,
     contentType: ShareableContentType,

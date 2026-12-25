@@ -39,8 +39,6 @@ import {
   type IStorageInventory,
 } from './pageSteps';
 
-export { SYNTHETIC_ORIGIN_URL } from './disposableChromium';
-
 export enum BrowserCopyPhase {
   Validated = 'validated',
   Launched = 'launched',

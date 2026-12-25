@@ -18,10 +18,6 @@ import { roundSupportComponentWeight } from './vehicle/supportRounding';
 export { calculateMaxRunMPWithModifiers };
 export type { MovementModifiers };
 
-// calculateWalkMP is exported from engineCalculations.ts
-// Re-export it here for convenience
-export { calculateWalkMP } from './engineCalculations';
-
 /**
  * Calculate run MP from walk MP
  *

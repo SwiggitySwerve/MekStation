@@ -248,11 +248,7 @@ export function mapTechBase(techBaseStr: string): TechBase {
   if (normalized === 'CLAN') {
     return TechBase.CLAN;
   }
-  if (normalized === 'MIXED') {
-    return TechBase.INNER_SPHERE; // Mixed defaults to IS base
-  }
-
-  return TechBase.INNER_SPHERE;
+  return TechBase.INNER_SPHERE; // Mixed defaults to IS base
 }
 
 /**

@@ -1,42 +1,8 @@
 /**
  * Accessibility utility functions for WCAG 2.1 AA compliance.
  *
- * Screen reader announcements, focus trapping and shared class strings.
+ * Focus trapping and shared class strings.
  */
-
-/* ========================================================================== */
-/*  Screen Reader Announcements                                                */
-/* ========================================================================== */
-
-/**
- * Announce a message to screen readers via a live region.
- *
- * Creates a temporary live region element, appends it to the document body,
- * and removes it after the announcement is read.
- *
- * @param message - Text to announce
- * @param priority - 'polite' waits for idle, 'assertive' interrupts
- */
-export function announce(
-  message: string,
-  priority: 'polite' | 'assertive' = 'polite',
-): void {
-  const announcement = document.createElement('div');
-  announcement.setAttribute('role', 'status');
-  announcement.setAttribute('aria-live', priority);
-  announcement.setAttribute('aria-atomic', 'true');
-  announcement.className = 'sr-only';
-  announcement.style.cssText =
-    'position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0';
-  announcement.textContent = message;
-  document.body.appendChild(announcement);
-
-  setTimeout(() => {
-    if (document.body.contains(announcement)) {
-      document.body.removeChild(announcement);
-    }
-  }, 1000);
-}
 
 /* ========================================================================== */
 /*  Focus Management                                                           */

@@ -2,7 +2,6 @@ import { renderHook } from '@testing-library/react';
 
 import { buildBattleMechPreviewProjection } from '@/components/customizer/preview/recordSheetPreview.logic';
 import { useUnitEditorRoutingStats } from '@/components/customizer/UnitEditorWithRoutingStats';
-import { calculateTotalArmorPoints } from '@/services/construction/CalculationService.calculations';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { getLocationsForConfig } from '@/types/construction/MechConfigurationSystem';
 import { TechBase } from '@/types/enums/TechBase';
@@ -52,9 +51,12 @@ it.each([
     const stats = result.current.unitStats;
     expect(preview.battleValue).toBeGreaterThan(0);
     expect(stats.battleValue).toBe(preview.battleValue);
-    expect(calculateTotalArmorPoints(preview.editableMech)).toBe(
-      stats.armorPoints,
-    );
+    expect(
+      Object.values(preview.editableMech.armorAllocation).reduce(
+        (sum, value) => sum + value,
+        0,
+      ),
+    ).toBe(stats.armorPoints);
     expect(
       calcTotalStructure(
         preview.editableMech.tonnage,

@@ -3,10 +3,19 @@
 // Every project runs even when another fails; any failure fails the check.
 //   npm run typecheck -- engine play          only these projects
 //   npm run typecheck -- -p <tsconfig.json>   a config of your own
+// `-- --reuse-pass`, which the commit hook gives, skips the check when exactly
+// this tree already passed (typecheck-pass.mjs). CI neither reads nor writes that.
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+
+import {
+  hasPassed,
+  openListings,
+  rememberPass,
+  typecheckInputs,
+} from './typecheck-pass.mjs';
 
 /**
  * The one list of projects, also read by tsrs-side-check.mjs. The root checks
@@ -29,7 +38,10 @@ function chosenProjects(args) {
   const { values, positionals } = parseArgs({
     args,
     allowPositionals: true,
-    options: { project: { type: 'string', short: 'p', multiple: true } },
+    options: {
+      project: { type: 'string', short: 'p', multiple: true },
+      'reuse-pass': { type: 'boolean' },
+    },
   });
   const named = positionals.map((wanted) => {
     const project = PROJECTS.find(
@@ -46,10 +58,13 @@ function chosenProjects(args) {
   return chosen.length ? chosen : PROJECTS;
 }
 
+/** A line of `--listFiles`: an absolute path and nothing else. */
+const LISTED_FILE = /^(?:\/|[A-Za-z]:\/).*\.(?:[cm]?[jt]s|[jt]sx|json)\r?$/;
+
 /** Runs one project and resolves to whether it passed, with all its output. */
-function check([name, args]) {
+function check([name, args], extra = []) {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, [COMPILER, ...args]);
+    const child = spawn(process.execPath, [COMPILER, ...args, ...extra]);
     const output = [];
     child.stdout.on('data', (chunk) => output.push(chunk));
     child.stderr.on('data', (chunk) => output.push(chunk));
@@ -74,11 +89,49 @@ if (
     );
     process.exit(2);
   }
-  const results = await Promise.all(projects.map(check));
+  const root = process.cwd();
+  const listings = openListings(root);
+  // Only a check of every project may be skipped or remembered.
+  const inputs =
+    process.env.CI || projects !== PROJECTS
+      ? null
+      : await typecheckInputs(root, listings);
+  if (
+    inputs &&
+    process.argv.includes('--reuse-pass') &&
+    hasPassed(root, inputs.key)
+  ) {
+    console.log('Typecheck: exactly this tree already passed, not repeated.');
+  } else {
+    await checkAll(root, projects, inputs, listings);
+  }
+}
+
+/** Checks the projects, reports the failures and remembers a full pass. */
+async function checkAll(root, projects, inputs, listings) {
+  const listFiles = inputs ? ['--listFiles'] : [];
+  const results = await Promise.all(
+    projects.map((project) => check(project, listFiles)),
+  );
+  const filesRead = new Set();
   for (const { name, passed, output } of results) {
+    const messages = [];
+    for (const line of output.toString().split('\n')) {
+      if (inputs && LISTED_FILE.test(line)) filesRead.add(line.trimEnd());
+      else messages.push(line);
+    }
     if (passed) continue;
     process.exitCode = 1;
     process.stdout.write(`\nTypecheck failed: ${name}\n`);
-    process.stdout.write(output);
+    process.stdout.write(messages.join('\n'));
   }
+  if (!inputs) return;
+  // A file edited during the run may have been read before or after the edit.
+  const known =
+    !process.exitCode &&
+    filesRead.size > 0 &&
+    [...filesRead].every(inputs.covers) &&
+    (await typecheckInputs(root, listings))?.key === inputs.key;
+  rememberPass(root, known ? inputs.key : null);
+  listings.save();
 }

@@ -1,6 +1,7 @@
 import React, {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -129,6 +130,14 @@ export function useTacticalCommandDispatch(
     if (inBattleMenu && surface.panel !== 'menu') disarm();
     else dismiss();
   }, [available, disarm, dismiss, inBattleMenu, surface?.panel]);
+
+  const setAsking = surface?.setAsking;
+  const asking = pending !== null && askOnBoard;
+  useLayoutEffect(() => {
+    if (!asking || !setAsking) return;
+    setAsking(true);
+    return () => setAsking(false);
+  }, [asking, setAsking]);
 
   const approve = () => {
     const request = pendingRef.current;

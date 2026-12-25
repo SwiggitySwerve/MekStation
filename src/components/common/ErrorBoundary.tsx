@@ -13,7 +13,6 @@ import { logger } from '@/utils/logger';
 interface ErrorBoundaryState {
   hasError: boolean;
   error?: Error;
-  errorInfo?: ErrorInfo;
   errorId?: string;
   canRecover: boolean;
   recoveryAttempts: number;
@@ -93,13 +92,6 @@ export class ErrorBoundary extends Component<
 
     // CRITICAL: Log error with unique ID for tracking
     this.logError(error, errorInfo);
-
-    // CRITICAL: Update state with error info
-    this.setState({
-      errorInfo,
-      canRecover: ErrorBoundary.isRecoverableError(error),
-      reportStatus: 'idle',
-    });
   }
 
   private static isRecoverableError(error: Error): boolean {
@@ -185,7 +177,6 @@ export class ErrorBoundary extends Component<
     this.setState((prevState) => ({
       hasError: false,
       error: undefined,
-      errorInfo: undefined,
       recoveryAttempts: prevState.recoveryAttempts + 1,
       reportStatus: 'idle',
     }));
@@ -199,7 +190,6 @@ export class ErrorBoundary extends Component<
     this.setState({
       hasError: false,
       error: undefined,
-      errorInfo: undefined,
       errorId: undefined,
       canRecover: true,
       recoveryAttempts: 0,
@@ -337,33 +327,4 @@ export class ErrorBoundary extends Component<
 
     return this.props.children;
   }
-}
-
-// CRITICAL: Hook for error boundary context
-export function useErrorBoundary(): {
-  error: Error | null;
-  handleError: (error: Error, errorInfo: ErrorInfo) => void;
-  clearError: () => void;
-  hasError: boolean;
-} {
-  const [error, setError] = React.useState<Error | null>(null);
-
-  const handleError = React.useCallback(
-    (error: Error, errorInfo: ErrorInfo) => {
-      logger.error('[useErrorBoundary] Error caught:', error, errorInfo);
-      setError(error);
-    },
-    [],
-  );
-
-  const clearError = React.useCallback(() => {
-    setError(null);
-  }, []);
-
-  return {
-    error,
-    handleError,
-    clearError,
-    hasError: error !== null,
-  };
 }

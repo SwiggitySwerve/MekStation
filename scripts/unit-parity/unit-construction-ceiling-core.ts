@@ -97,49 +97,6 @@ export const CEILING_RULE_PINS: Readonly<Record<string, ICeilingRulePin>> = {
   },
 };
 
-export interface IHandledCeilingCell {
-  readonly key:
-    | 'getWeightCeilingStructure'
-    | 'getWeightCeilingArmor'
-    | 'getWeightCeilingPowerAmp'
-    | 'getWeightCeilingGyro';
-  readonly family: string;
-  readonly verifierClass: string;
-}
-
-export const HANDLED_CEILING_CELLS: readonly IHandledCeilingCell[] = [
-  {
-    key: 'getWeightCeilingStructure',
-    family: 'vehicles',
-    verifierClass: 'TestTank',
-  },
-  {
-    key: 'getWeightCeilingArmor',
-    family: 'aerospace',
-    verifierClass: 'TestAero',
-  },
-  {
-    key: 'getWeightCeilingPowerAmp',
-    family: 'battlemechs',
-    verifierClass: 'TestMek',
-  },
-  {
-    key: 'getWeightCeilingArmor',
-    family: 'aerospace',
-    verifierClass: 'TestSupportVehicle',
-  },
-  {
-    key: 'getWeightCeilingArmor',
-    family: 'vehicles',
-    verifierClass: 'TestSupportVehicle',
-  },
-  {
-    key: 'getWeightCeilingGyro',
-    family: 'battlemechs',
-    verifierClass: 'TestMek',
-  },
-] as const;
-
 export type CeilingProbeStatus =
   | 'observed'
   | 'blocked'
@@ -181,19 +138,6 @@ export interface ICeilingCellProbeResult {
 export function applyJavaCeil(raw: number, step: JavaCeilIncrement): number {
   const multiplier = CEIL_MULTIPLIERS[step];
   return Math.ceil(raw * multiplier) / multiplier;
-}
-
-/** Candidate outputs for all 5 Java `Ceil` increments on a raw weight (t). */
-export function probeCeilingCandidateMatrix(
-  raw: number,
-): Readonly<Record<JavaCeilIncrement, number>> {
-  return {
-    TON: applyJavaCeil(raw, 'TON'),
-    HALF_TON: applyJavaCeil(raw, 'HALF_TON'),
-    QUARTER_TON: applyJavaCeil(raw, 'QUARTER_TON'),
-    TENTH_TON: applyJavaCeil(raw, 'TENTH_TON'),
-    KILO: applyJavaCeil(raw, 'KILO'),
-  };
 }
 
 /** True iff all 5 Java `Ceil` increments produce 5 pairwise distinct outputs on `raw`. */

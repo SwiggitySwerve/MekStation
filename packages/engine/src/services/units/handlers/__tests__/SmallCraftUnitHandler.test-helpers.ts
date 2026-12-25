@@ -6,15 +6,7 @@
 
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
 
-import { SmallCraftLocation } from '@/types/construction/UnitLocation';
-import { TechBase, RulesLevel } from '@/types/enums';
-import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-
-import {
-  SmallCraftUnitHandler,
-  createSmallCraftHandler,
-} from '../SmallCraftUnitHandler';
 
 // ============================================================================
 // Test Fixtures

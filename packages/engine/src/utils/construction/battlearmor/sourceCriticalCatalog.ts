@@ -32,7 +32,10 @@ import {
   type ParsedBAMountLine,
   type ResolvedBAMount,
 } from './sourceEquipment';
-import { resolveBattleArmorMount } from './sourceEquipmentMass';
+import {
+  resolveBattleArmorMount,
+  type BAMountContext,
+} from './sourceEquipmentMass';
 
 const INFANTRY_ATTACK_INTERNAL_NAMES = new Set<string>(
   Object.values(BA_INFANTRY_ATTACKS),
@@ -59,13 +62,6 @@ const TASER_WEAPON_CATALOG_IDS = new Set([
   'isbataser-registry',
   'battlemech-taser',
 ]);
-
-export interface BACriticalMountContext {
-  readonly weightClass: number;
-  readonly isClanChassis: boolean;
-  readonly isMixedTech: boolean;
-  readonly fallbackPrefix: 'Clan ' | 'IS ';
-}
 
 export interface ResolvedBACriticalMount {
   readonly parsed: ParsedBAMountLine;
@@ -111,6 +107,22 @@ export type BACriticalMountResolution =
       readonly reason: string;
       readonly parsed: ParsedBAMountLine;
     };
+
+/** A mount none of the squad rules single out. */
+const NO_FLAGS = {
+  isSpreadable: false,
+  manipulatorInternalName: null,
+  isApMount: false,
+  isArmoredGlove: false,
+  isDwp: false,
+  isModularEquipmentAdaptor: false,
+  isInfantryWeapon: false,
+  isInfantryAttack: false,
+  isValidBaOrInfantryWeapon: undefined,
+  isTaserWeapon: false,
+  isNarcWeapon: false,
+  isTubeArtilleryAmmo: false,
+} as const;
 
 /**
  * Identify a pinned `F_BA_MANIPULATOR` internal name via the single owner in
@@ -158,7 +170,7 @@ function isLegacySizedCargoLifter(equipName: string): boolean {
  */
 export function resolveBattleArmorCriticalMount(
   parsed: ParsedBAMountLine,
-  context: BACriticalMountContext,
+  context: BAMountContext,
 ): BACriticalMountResolution {
   if (parsed.parseError) {
     return { ok: false, reason: parsed.parseError, parsed };
@@ -176,18 +188,9 @@ export function resolveBattleArmorCriticalMount(
         kind: 'weapon',
         catalogId: lowerName,
         criticalSlots: 0,
-        isSpreadable: false,
-        manipulatorInternalName: null,
-        isApMount: false,
-        isArmoredGlove: false,
-        isDwp: false,
-        isModularEquipmentAdaptor: false,
-        isInfantryWeapon: false,
+        ...NO_FLAGS,
         isInfantryAttack: true,
         isValidBaOrInfantryWeapon: false,
-        isTaserWeapon: false,
-        isNarcWeapon: false,
-        isTubeArtilleryAmmo: false,
       },
     };
   }
@@ -202,18 +205,7 @@ export function resolveBattleArmorCriticalMount(
         kind: 'misc',
         catalogId: 'mission-equipment-storage',
         criticalSlots: 1,
-        isSpreadable: false,
-        manipulatorInternalName: null,
-        isApMount: false,
-        isArmoredGlove: false,
-        isDwp: false,
-        isModularEquipmentAdaptor: false,
-        isInfantryWeapon: false,
-        isInfantryAttack: false,
-        isValidBaOrInfantryWeapon: undefined,
-        isTaserWeapon: false,
-        isNarcWeapon: false,
-        isTubeArtilleryAmmo: false,
+        ...NO_FLAGS,
       },
     };
   }
@@ -228,18 +220,8 @@ export function resolveBattleArmorCriticalMount(
         kind: 'misc',
         catalogId: 'bacargolifter-registry',
         criticalSlots: 0,
-        isSpreadable: false,
+        ...NO_FLAGS,
         manipulatorInternalName: 'BACargoLifter',
-        isApMount: false,
-        isArmoredGlove: false,
-        isDwp: false,
-        isModularEquipmentAdaptor: false,
-        isInfantryWeapon: false,
-        isInfantryAttack: false,
-        isValidBaOrInfantryWeapon: undefined,
-        isTaserWeapon: false,
-        isNarcWeapon: false,
-        isTubeArtilleryAmmo: false,
       },
     };
   }

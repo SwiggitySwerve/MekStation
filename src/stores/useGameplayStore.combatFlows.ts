@@ -7,10 +7,8 @@ export {
   clearAttackPlanLogic,
   commitAttackLogic,
   setAttackTargetLogic,
-  setPlannedWeaponModeLogic,
   togglePlannedWeaponLogic,
 } from './useGameplayStore.attackPlan';
-export { getAttackPlanFor } from './useGameplayStore.combatFlowSelectors';
 export {
   applyRuntimeMovementStateForSelectedUnitLogic,
   clearPlannedMovementLogic,
