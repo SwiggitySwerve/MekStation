@@ -59,10 +59,10 @@ describe('BattleMechRules', () => {
   });
 
   describe('BATTLEMECH_RULES array', () => {
-    it('registers every BattleMech rule from VAL-BM-001 through VAL-BM-017 once', () => {
+    it('registers every BattleMech rule from VAL-BM-001 through VAL-BM-018 once', () => {
       expect(BATTLEMECH_RULES.map((rule) => rule.id).sort()).toEqual(
         Array.from(
-          { length: 17 },
+          { length: 18 },
           (_, index) => `VAL-BM-${String(index + 1).padStart(3, '0')}`,
         ),
       );
