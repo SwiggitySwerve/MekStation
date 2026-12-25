@@ -66,7 +66,7 @@ import {
   rollIgnition,
 } from './hexFire';
 import { coordToKey } from './hexMath';
-import { isHotGun, meltHex, rollMelting } from './hexMelting';
+import { isHotGun, meltByShot, rollMelting } from './hexMelting';
 import {
   computeHexTargetTerrainChange,
   hexTargetAllShotsHit,
@@ -391,7 +391,8 @@ function resolveHexShot<Log extends ICombatLog>(
       { hex, attackerId, damage, weaponId, weaponName, board },
       d6,
     );
-  if (melts) return meltHex(session, hex, attackerId, { d6Roller: d6, grid });
+  if (melts)
+    return meltByShot(session, hex, attackerId, { d6Roller: d6, grid });
   return ignition?.lit ? lightHex(session, hex, attackerId, grid) : session;
 }
 

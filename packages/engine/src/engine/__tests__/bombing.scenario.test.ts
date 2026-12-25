@@ -10,7 +10,7 @@ import type {
 import type { DiceRoller } from '@/utils/gameplay/diceTypes';
 
 import { loadReplayLibraryNdjson } from '@/lib/events/replay/ReplayLibraryLoadPipeline';
-import { GameEventType, GamePhase } from '@/types/gameplay';
+import { GameEventType, GamePhase, TerrainType } from '@/types/gameplay';
 import {
   declareBombing,
   planBombing,
@@ -35,7 +35,10 @@ import { keyToCoord } from '@/utils/gameplay/hexMath';
 import { enterMinedHex } from '@/utils/gameplay/minefields/mineEntry';
 import { appendMineEffects } from '@/utils/gameplay/minefields/sessionMines';
 import { effectiveSessionGrid } from '@/utils/gameplay/sessionTerrain';
-import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
+import {
+  terrainFeaturesFromString,
+  terrainStringFromFeatures,
+} from '@/utils/gameplay/terrainEncoding';
 
 import type { InteractiveSession } from '../InteractiveSession';
 
@@ -406,6 +409,54 @@ describe('an inferno bomb', () => {
     expect(
       events.filter(({ type }) => type === GameEventType.AttackResolved),
     ).toHaveLength(missiles);
+  });
+
+  // TWGameManager.java:32439-32442 asks for no roll, fuel or Starting Fires.
+  const { Ice, Mud, Snow, Water } = TerrainType;
+  it.each([
+    ['snow to mud', undefined, [Snow], [Mud], false],
+    ["ice, and a 'Mech falls in", undefined, [Ice, Water], [Water], true],
+    [
+      'ice under a tank',
+      'vehicles/Vedette Medium Tank',
+      [Ice, Water],
+      [Water],
+      false,
+    ],
+  ] as const)('melts %s', (_, foe, frozen, left, prone) => {
+    const battle = armed(4, foe);
+    const grid = battle.getGrid();
+    const terrain = terrainStringFromFeatures(
+      frozen.map((type) => ({ type, level: 1 })),
+    );
+    const hexes = new Map(grid.hexes);
+    hexes.set('0,0', { ...hexes.get('0,0')!, terrain });
+    const session = resolveHexAttacks(
+      declareBombing(battle.getSession(), inferno),
+      dice(),
+      { ...grid, hexes },
+    );
+    expect(
+      session.events
+        .filter(({ type }) => type === GameEventType.TerrainChanged)
+        .map(({ payload }) => payload),
+    ).toEqual([
+      expect.objectContaining({
+        reason: 'melted',
+        terrain: terrainStringFromFeatures(
+          left.map((type) => ({ type, level: 1 })),
+        ),
+      }),
+    ]);
+    const { units } = session.currentState;
+    expect(units.foe?.prone ?? false).toBe(prone);
+    // A tank is lost in the water before the missiles reach it.
+    expect(units.foe?.destroyed ?? false).toBe(foe !== undefined);
+    expect(
+      session.events.filter(
+        ({ type }) => type === GameEventType.AttackResolved,
+      ),
+    ).toHaveLength(foe ? 0 : 1);
   });
 
   it('burns on bare ground from turn to turn, with Starting Fires only', () => {
