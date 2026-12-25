@@ -80,6 +80,20 @@ it('shows who rides in a carrier in sight, as far as the carrier is known', () =
   expect(stateOf(fold).units[RIDER]).toBeUndefined();
 });
 
+it('does not tell where a unit boarded out of sight', () => {
+  const fold = newFold(GameSide.Player, events[0].gameId);
+  const [opening, ...rest] = events;
+  fold.next(opening);
+  fold.next(boards());
+  for (const event of rest) {
+    fold.next(event);
+    if (seen(fold, CARRIER)) break;
+  }
+  const { passengers, units } = stateOf(fold);
+  const { position, facing } = units[CARRIER];
+  expect(passengers?.[RIDER].unit).toMatchObject({ position, facing });
+});
+
 it('keeps the mark of a unit that boards out of sight', () => {
   const fold = blueWhen(() => true);
   fold.next(

@@ -157,16 +157,21 @@ function unitOnBoard(
   return contact.lastKnown ? lostUnitState(unit, contact.lastKnown) : null;
 }
 
-/** A passenger of an enemy; the space it takes would tell its strength. */
+/**
+ * A passenger of an enemy. The space it takes would tell its strength, and the
+ * hex and facing it boarded with would tell where: it has its carrier's.
+ */
 function seenPassenger(
   { carrierId, unit, ...place }: IPassenger,
   { detail }: IFogContact,
   entry: IGameUnit | undefined,
+  carrier: IUnitGameState | undefined,
 ): IPassenger {
+  const { position, facing } = carrier ?? unit;
   return {
     carrierId,
     ...(detail === 'exact' ? place : {}),
-    unit: seenUnitState(unit, detail, entry),
+    unit: seenUnitState({ ...unit, position, facing }, detail, entry),
   } as IPassenger;
 }
 
@@ -176,12 +181,23 @@ function knownPassengers(
   own: ReadonlySet<string>,
   entries: ReadonlyMap<string, IGameUnit>,
 ): IGameState['passengers'] {
-  const known = Object.entries(session.currentState.passengers ?? {}).flatMap(
+  const { passengers, units } = session.currentState;
+  const known = Object.entries(passengers ?? {}).flatMap(
     ([id, passenger]): readonly (readonly [string, IPassenger])[] => {
       if (own.has(id)) return [[id, passenger]];
       const contact = contacts[id];
       return contact?.seen
-        ? [[id, seenPassenger(passenger, contact, entries.get(id))]]
+        ? [
+            [
+              id,
+              seenPassenger(
+                passenger,
+                contact,
+                entries.get(id),
+                units[passenger.carrierId],
+              ),
+            ],
+          ]
         : [];
     },
   );
