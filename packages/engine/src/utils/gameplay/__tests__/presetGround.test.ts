@@ -5,6 +5,7 @@ import { TerrainPreset } from '@/types/encounter';
 import { MAX_BATTLE_RADIUS } from '@/types/gameplay/BattleLimits';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 
+import { standingBuildingOf } from '../buildingShelter';
 import { coordToKey, hexNeighbors } from '../hexMath';
 import { getMovementStepCostBreakdown } from '../movement/calculations';
 import { createGridFromTerrainPreset } from '../sessionTerrain';
@@ -171,5 +172,47 @@ it('puts woods in patches', () => {
         ).length >= 2,
     );
     expect(inPatch.length / woods.length).toBeGreaterThan(0.8);
+  }
+});
+
+it('gives each connected building of a town one id and a factor of 40', () => {
+  for (const { radius, grid } of [
+    ...boards(TerrainPreset.Urban),
+    ...numberedBoards(TerrainPreset.Urban),
+  ]) {
+    const buildings = new Map(
+      [...grid.hexes].flatMap(([key, { coord, terrain }]) => {
+        const building = standingBuildingOf(terrain);
+        return building ? [[key, { coord, ...building }]] : [];
+      }),
+    );
+    if (radius >= 5) expect(buildings.size).toBeGreaterThan(0);
+    const blocks = new Map<string | undefined, number>();
+    const seen = new Set<string>();
+    for (const [key, { coord, buildingId, constructionFactor }] of buildings) {
+      expect(buildingId).toBeDefined();
+      expect(constructionFactor).toBe(40);
+      if (seen.has(key)) continue;
+      blocks.set(buildingId, (blocks.get(buildingId) ?? 0) + 1);
+      const open = [coord];
+      seen.add(key);
+      for (let at = open.pop(); at; at = open.pop())
+        for (const next of hexNeighbors(at)) {
+          const nextKey = coordToKey(next);
+          const beside = buildings.get(nextKey);
+          if (!beside || seen.has(nextKey)) continue;
+          expect(beside.buildingId).toBe(buildingId);
+          seen.add(nextKey);
+          open.push(next);
+        }
+    }
+    // Two parts that do not touch are two buildings.
+    expect([...blocks.values()].every((parts) => parts === 1)).toBe(true);
+    // Nothing on the map is a building without a factor.
+    expect(
+      [...grid.hexes.values()].filter(({ terrain }) =>
+        terrain.includes(TerrainType.Building),
+      ),
+    ).toHaveLength(buildings.size);
   }
 });
