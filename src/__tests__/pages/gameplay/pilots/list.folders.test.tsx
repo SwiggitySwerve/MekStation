@@ -114,6 +114,25 @@ describe('pilot list folders', () => {
     expect(screen.queryByRole('region', { name: 'Pilot Folders' })).toBeNull();
   });
 
+  it('never calls the roster empty when it did not load', async () => {
+    const loadPilots = jest.fn(() => Promise.resolve());
+    usePilotStore.setState({
+      pilots: [],
+      isLoading: false,
+      error: 'Failed to load pilots',
+      showActiveOnly: false,
+      searchQuery: '',
+      loadPilots,
+    });
+    render(<PilotRosterPage />);
+
+    expect(await screen.findByText('Failed to load pilots')).toBeTruthy();
+    expect(screen.queryByText('No pilots yet')).toBeNull();
+    expect(screen.queryByText(/^Showing/)).toBeNull();
+    await clickAndSettle(screen.getByRole('button', { name: 'Try Again' }));
+    expect(loadPilots).toHaveBeenCalledTimes(2);
+  });
+
   it('files ticked pilots, removes one and deletes the folder', async () => {
     const server = fakeFolderServer([fakeFolder('f1', 'Alpha')]);
     await renderPage();
