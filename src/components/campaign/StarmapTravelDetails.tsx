@@ -6,6 +6,7 @@ import type { IStarmapTravelPreview } from '@/lib/starmap/starmapTravelTypes';
 
 import { CampaignFactList } from '@/components/campaign/CampaignFactList';
 import { Notice } from '@/components/ui';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { plural } from '@/utils/formatting/plural';
 
 /** The journey to the selected system: costs, route and what waits on it. */
@@ -85,6 +86,14 @@ export function StarmapPreviewDetails({
         <Notice tone="warning" data-testid="starmap-deadline-warning">
           {preview.deadlineWarnings[0].missionName} is projected{' '}
           {plural(preview.deadlineWarnings[0].daysLate, 'day')} late.
+        </Notice>
+      ) : null}
+
+      {preview.contractsLeft?.length ? (
+        <Notice tone="warning" data-testid="starmap-contracts-left">
+          If you leave now, this contract stops:{' '}
+          {preview.contractsLeft.join(', ')}. It starts over, for its full
+          length, on the day you are back.
         </Notice>
       ) : null}
 
@@ -170,7 +179,7 @@ export function StarmapLensDetails({
 }
 
 function formatDate(value: string | undefined): string {
-  return value ? value.slice(0, 10) : '--';
+  return value ? formatCampaignDate(new Date(value)) : '--';
 }
 
 export function formatArrivalDate(

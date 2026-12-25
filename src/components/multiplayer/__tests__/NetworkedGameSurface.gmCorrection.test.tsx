@@ -92,7 +92,11 @@ const onSendGameIntent = jest.fn(() => true);
 
 function surface(
   events: readonly IGameEvent[],
-  overrides: { playerId?: string; status?: 'ready' | 'paused' } = {},
+  overrides: {
+    playerId?: string;
+    status?: 'ready' | 'paused';
+    spectator?: boolean;
+  } = {},
 ) {
   return (
     <NetworkedGameSurface
@@ -474,4 +478,26 @@ it('offers no correction to another player, and sends none while paused', async 
   expect(screen.getByTestId('gm-correction-status')).toHaveTextContent(
     'The battle is paused.',
   );
+});
+
+it('lets a host who only watches correct an open battle', async () => {
+  const user = userEvent.setup();
+  const { events } = battle();
+  const { rerender } = render(surface(events, { spectator: true }));
+  await user.click(screen.getByText('Correct a Value'));
+  expect(
+    screen.queryByTestId('networked-gm-rewind-preview-btn'),
+  ).not.toBeInTheDocument();
+  await user.selectOptions(screen.getByLabelText('Correction'), 'Heat or Ammo');
+  await user.selectOptions(screen.getByLabelText('Unit'), 'opponent-1');
+  await user.clear(screen.getByLabelText('Heat'));
+  await user.type(screen.getByLabelText('Heat'), '9');
+  await user.click(screen.getByRole('button', { name: 'Correct' }));
+  expect(toServerIntent(onSendGameIntent.mock.calls.flat()[0])).toEqual({
+    kind: 'GmCorrection',
+    correction: { family: 'heat', unitId: 'opponent-1', heat: 9 },
+  });
+  // Anybody else who watches has no form.
+  rerender(surface(events, { spectator: true, playerId: 'pid_watcher' }));
+  expect(screen.queryByText('Correct a Value')).not.toBeInTheDocument();
 });

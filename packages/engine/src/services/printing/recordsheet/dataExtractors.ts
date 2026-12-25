@@ -13,6 +13,7 @@ import {
   type ILocationCriticals,
   type IRecordSheetCriticalSlot,
 } from '@/types/printing';
+import { isUnhittableSlotName } from '@/utils/equipment/unhittableSlots';
 import { getLocationsForMechType } from '@/utils/mech/mechLocationRegistry';
 import { composeUnitName } from '@/utils/unit/composeUnitName';
 
@@ -24,7 +25,6 @@ import {
   getGyroSlots,
   formatEngineName,
 } from './criticalSlotUtils';
-import { isUnhittableEquipmentName } from './equipmentUtils';
 import { getMechType } from './mechTypeUtils';
 
 export { extractArmor } from './dataExtractors.armor';
@@ -156,8 +156,8 @@ export function extractCriticals(
           isRollAgain: false,
         });
       } else if (userSlot?.content) {
-        // Determine if this equipment is unhittable (Endo Steel, Ferro-Fibrous, TSM, etc.)
-        const isUnhittable = isUnhittableEquipmentName(userSlot.content);
+        // Determine if this equipment is unhittable (Endo Steel, Ferro-Fibrous, CASE, TSM, etc.)
+        const isUnhittable = isUnhittableSlotName(userSlot.content);
         slots.push({
           slotNumber: i + 1,
           content: userSlot.content,

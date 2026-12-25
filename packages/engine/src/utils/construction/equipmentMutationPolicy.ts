@@ -1,5 +1,7 @@
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 
+import { hasFixedFrameSlots } from '@/utils/equipment/frameSlots';
+
 interface IEquipmentMutationPolicy {
   readonly instanceId: string;
   readonly isRemovable: boolean;
@@ -47,11 +49,20 @@ export function isFixedOmniEquipment(
   return isOmni && equipment.isOmniPodMounted === false;
 }
 
+/** Fixed equipment may still be mounted once. A Stealth pair knows its place
+ * before it is in its slots, so there the location alone mounts nothing. */
 export function canChangeEquipmentMount(
   isOmni: boolean,
-  equipment: Pick<IMountedEquipmentInstance, 'isOmniPodMounted' | 'location'>,
+  equipment: Pick<
+    IMountedEquipmentInstance,
+    'equipmentId' | 'isOmniPodMounted' | 'location' | 'slots'
+  >,
 ): boolean {
-  return !equipment.location || !isFixedOmniEquipment(isOmni, equipment);
+  return (
+    !isFixedOmniEquipment(isOmni, equipment) ||
+    !equipment.location ||
+    (!equipment.slots?.length && hasFixedFrameSlots(equipment.equipmentId))
+  );
 }
 
 export function hasFixedOmniMountConflict(

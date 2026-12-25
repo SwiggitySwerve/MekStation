@@ -28,7 +28,7 @@ import {
   createHostCoopSession,
   createGuestCoopSession,
 } from '@/types/campaign/CoopSession';
-import { Money } from '@/types/campaign/Money';
+import { formatCBills, Money } from '@/types/campaign/Money';
 
 import {
   acceptContractOffer,
@@ -61,6 +61,9 @@ function seedCampaign(): ICampaign {
 function currentCampaign(): ICampaignWithCommand {
   return useCampaignStore().getState().getCampaign() as ICampaignWithCommand;
 }
+
+const lastLogged = () =>
+  useCampaignStore().getState().activityLog.at(-1)?.message;
 
 describe('campaignCommandActions', () => {
   beforeEach(() => {
@@ -271,6 +274,9 @@ describe('campaignCommandActions', () => {
         before.transactions.length + (charged ? 1 : 0),
       );
       expect(useCampaignRosterStore.getState().pilots).toHaveLength(1);
+      expect(lastLogged()).toBe(
+        `Hired ${offer.name}${charged ? ` for ${formatCBills(offer.hireCost)}` : ''}`,
+      );
     });
 
     it('hires for free with a negative balance when hiring costs nothing', () => {
@@ -461,6 +467,12 @@ describe('campaignCommandActions', () => {
       expect(after).toBeCloseTo(before + 1_000_000);
     });
 
+    it('notes the loan in the log', () => {
+      seedCampaign();
+      takeLoan({ principal: 1_000_000, interestRate: 0.1, termDays: 365 });
+      expect(lastLogged()).toBe('Loan disbursement: 1,000,000 C-bills');
+    });
+
     it('records an active loan with dailyRepayment fixed at creation', () => {
       seedCampaign();
       takeLoan({ principal: 1_000_000, interestRate: 0.1, termDays: 100 });
@@ -540,6 +552,7 @@ describe('campaignCommandActions', () => {
           ?.getState()
           .getMission(offer.id)?.name,
       ).toBe(offer.name);
+      expect(lastLogged()).toMatch(`Accepted contract ${offer.name} for `);
       // The offer is gone from the market pool.
       expect(
         currentCampaign().contractMarket?.offers.some((o) => o.id === offer.id),

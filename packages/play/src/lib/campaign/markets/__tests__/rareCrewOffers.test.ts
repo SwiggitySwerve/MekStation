@@ -14,6 +14,8 @@ const DAYS = 4000;
 const VTOL = CampaignPersonnelRole.VEHICLE_CREW_VTOL;
 const JET = CampaignPersonnelRole.CONVENTIONAL_AIRCRAFT_PILOT;
 const VESSEL = CampaignPersonnelRole.VESSEL_PILOT;
+const VESSEL_GUNNER = CampaignPersonnelRole.VESSEL_GUNNER;
+const VESSEL_CREW = CampaignPersonnelRole.VESSEL_CREW;
 
 /** Every offer of `DAYS` days, the shared dice always rolling `roll`. */
 function offers(campaignType: CampaignType, roll: number) {
@@ -46,6 +48,10 @@ it.each([
   [CampaignType.CLAN, JET, 0, 0], // not in the Clan table
   [CampaignType.MERCENARY, VESSEL, 38, 85], // 117 of 1888: about 59
   [CampaignType.CLAN, VESSEL, 85, 155], // 117 of 943: about 119
+  [CampaignType.MERCENARY, VESSEL_GUNNER, 70, 130], // 195 of 1888: about 99
+  [CampaignType.CLAN, VESSEL_GUNNER, 155, 245], // 195 of 943: about 199
+  [CampaignType.MERCENARY, VESSEL_CREW, 20, 58], // 74 of 1888: about 38
+  [CampaignType.CLAN, VESSEL_CREW, 50, 105], // 74 of 943: about 75
 ])("%s: %s as often as in MekHQ's tables", (type, trade, least, most) => {
   const found = applicants(type, trade);
   expect(found.length).toBeGreaterThanOrEqual(least);
@@ -56,7 +62,7 @@ it.each([
 it('rolls them apart from the other offers, whatever those dice give', () => {
   const crews = (roll: number) =>
     offers(CampaignType.MERCENARY, roll).filter(({ role }) =>
-      [VTOL, JET, VESSEL].includes(role),
+      [VTOL, JET, VESSEL, VESSEL_GUNNER, VESSEL_CREW].includes(role),
     );
   expect(crews(0.99)).toEqual(crews(0));
 });

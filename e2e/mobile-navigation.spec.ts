@@ -436,6 +436,41 @@ test.describe('Touch Interactions @mobile-touch', () => {
     }
   });
 
+  test('opens a row of a two-line list from its bottom edge', async ({
+    page,
+  }) => {
+    for (const path of ['/compendium/units', '/compendium/equipment']) {
+      await page.goto(path);
+      await waitForHydration(page);
+      const rows = page.getByRole('table').locator('tbody tr');
+      await expect(rows.nth(9)).toBeVisible();
+      const headings = await page.getByRole('columnheader').count();
+      const faults = await rows.evaluateAll(
+        (all, count) =>
+          all.flatMap((row) => {
+            row.scrollIntoView({ block: 'center' });
+            const { left, top, width, height } = row.getBoundingClientRect();
+            const missed = [0.05, 0.3, 0.9].filter((across) =>
+              [2, height / 2, height - 2].some(
+                (down) =>
+                  document
+                    .elementFromPoint(left + width * across, top + down)
+                    ?.closest('a') !== row.querySelector('a'),
+              ),
+            );
+            const cells = [...row.children].filter(
+              (cell) => getComputedStyle(cell).display !== 'none',
+            ).length;
+            return missed.length || cells !== count
+              ? [`${row.textContent}: ${missed.join()} ${cells} cells`]
+              : [];
+          }),
+        headings,
+      );
+      expect.soft(faults, path).toEqual([]);
+    }
+  });
+
   test('should respond to tap on hamburger menu', async ({ page }) => {
     await page.goto('/settings');
     await waitForHydration(page);

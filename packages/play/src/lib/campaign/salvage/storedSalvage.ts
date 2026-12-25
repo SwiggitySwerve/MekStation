@@ -29,7 +29,7 @@ const awarded = ({
  * A combat record is large, and only the one of a wreck the company was
  * awarded is read (`salvageUnitEnrollment.ts`).
  */
-const withoutRecovery = ({
+export const withoutRecovery = ({
   recovery: _record,
   ...candidate
 }: ISalvageCandidate): ISalvageCandidate => candidate;

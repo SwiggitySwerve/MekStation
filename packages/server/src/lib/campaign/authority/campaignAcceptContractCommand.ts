@@ -34,6 +34,7 @@ import { computeCampaignStateDigest } from '@/lib/campaign/sync/campaignStateDig
 import { EXPECTED_HEAD_RESYNC_ACTION } from '@/lib/events/journal/EventHistoryExpectedHead';
 import { ROOT_EVENT_BRANCH_ID } from '@/lib/events/journal/EventJournalContract';
 import { validateCampaignIntent } from '@/lib/multiplayer/server/CampaignMatchHostIntent';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { applyCampaignSourceRow } from '@/services/campaignPersistence/campaignSourceMaterialization';
 import { isContractInert } from '@/types/campaign/ContractLifecycleRules';
 import { isContract, type IContract } from '@/types/campaign/Mission';
@@ -398,6 +399,9 @@ export async function appendDurableAcceptContract(
   if ((await journal.getCommandReceipt(request.commandId)) !== null) {
     return refuseAccept({ kind: 'duplicate', commandId: request.commandId });
   }
+
+  // The contract starts when the company can be there, which the map tells.
+  await loadStarMap();
 
   return prepared.appendPreparedWithExtension<
     IPreparedAcceptContext,

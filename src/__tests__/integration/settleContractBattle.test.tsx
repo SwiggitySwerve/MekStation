@@ -242,7 +242,10 @@ afterEach(async () => {
 });
 
 /** `forceSize` puts that many roster units into the battle's force. */
-function seedCampaign(forceSize = 1): {
+function seedCampaign(
+  forceSize = 1,
+  battle = BATTLE,
+): {
   campaignId: string;
   contract: IContract;
 } {
@@ -253,7 +256,7 @@ function seedCampaign(forceSize = 1): {
   const base = fixture.campaign.missions.get(fixture.contractId) as IContract;
   const contract: IContract = {
     ...base,
-    battles: [BATTLE],
+    battles: [battle],
     lifecycleRulesVersion: 2,
     lifecycle: {
       termDays: 90,
@@ -357,6 +360,44 @@ const markDestroyed = (unitId: string) =>
         : unit,
     ),
   }));
+
+it('lets the employer’s unit fight along without putting it on the roster', async () => {
+  const { campaignId, contract } = seedCampaign(1, {
+    ...BATTLE,
+    allies: [{ unitRef: 'griffin-grf-1n', name: 'Griffin GRF-1N' }],
+  });
+  await useCampaignPersistenceStore.getState().loadCampaign(campaignId);
+  const pilots = useCampaignRosterStore.getState().pilots.length;
+  renderCard(campaignId, contract);
+  expect(
+    screen.getByText('Griffin GRF-1N, played by the computer'),
+  ).toBeInTheDocument();
+  await openSettle();
+  fireEvent.click(confirmButton());
+  await waitFor(() => expect(mockPush).toHaveBeenCalled(), {
+    timeout: 60_000,
+  });
+
+  const { units, events } = useGameplayStore.getState().session!;
+  const ally = units.find(({ unitRef }) => unitRef === 'griffin-grf-1n')!;
+  expect(ally).toMatchObject({ side: 'player', playedBy: 'computer' });
+  expect(events.some(({ actorId }) => actorId === ally.id)).toBe(true);
+  // The enemy is as strong as the company's own units ask for.
+  expect(units.filter(({ playedBy }) => playedBy)).toHaveLength(1);
+  const [outcome] = useCampaignStore().getState().pendingBattleOutcomes;
+  expect(
+    outcome.unitDeltas.find(({ unitId }) => unitId === ally.id)?.playedBy,
+  ).toBe('computer');
+
+  await settleQueuedBattles();
+  const after = useCampaignStore().getState().campaign!;
+  const settled = after.missions.get(contract.id) as IContract;
+  expect(settled.battles?.[0].matchId).toBe(outcome.matchId);
+  expect(Object.keys(after.unitCombatStates ?? {})).toEqual([
+    'ff-roster-unit-1',
+  ]);
+  expect(useCampaignRosterStore.getState().pilots).toHaveLength(pilots);
+});
 
 it('takes a contract battle to a result the campaign records', async () => {
   const { campaignId, contract } = seedCampaign();
@@ -510,21 +551,24 @@ it('sends the units the player chose, and only those', async () => {
   expect(playerRefs()).toEqual(['marauder-mad-3r']);
 }, 120_000);
 
-it('ticks four by default and sends none or five to nobody', async () => {
-  const { campaignId, contract } = seedCampaign(5);
+it('ticks four by default and sends none or thirteen to nobody', async () => {
+  const { campaignId, contract } = seedCampaign(13);
   renderCard(campaignId, contract);
   await openSettle();
   for (const pilot of [1, 2, 3, 4]) expect(unitBox(pilot)).toBeChecked();
   expect(unitBox(5)).not.toBeChecked();
   expect(confirmButton()).toBeEnabled();
 
-  fireEvent.click(unitBox(5));
+  const all = Array.from({ length: 13 }, (_, index) => index + 1);
+  for (const pilot of all.slice(4, 12)) fireEvent.click(unitBox(pilot));
+  expect(confirmButton()).toBeEnabled();
+  fireEvent.click(unitBox(13));
   expect(confirmButton()).toBeDisabled();
   expect(
-    screen.getByText('Select no more than 4 units for this mission.'),
+    screen.getByText('A battle takes at most 12 of your units. Take 1 off.'),
   ).toBeInTheDocument();
 
-  for (const pilot of [1, 2, 3, 4, 5]) fireEvent.click(unitBox(pilot));
+  for (const pilot of all) fireEvent.click(unitBox(pilot));
   expect(confirmButton()).toBeDisabled();
   expect(
     screen.getByText('Select at least 1 deployable unit before launch.'),

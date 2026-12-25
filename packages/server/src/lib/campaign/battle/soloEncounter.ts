@@ -38,6 +38,7 @@ import {
 import { GameStatus, GameSide } from '@/types/gameplay';
 import { hashState } from '@/utils/events/hashUtils';
 import { DEVELOPMENT_MATCH_PREFIX } from '@/utils/gameplay/battleOpening';
+import { convoyDeployRow } from '@/utils/gameplay/convoy/convoy';
 import {
   reviewHouseRules,
   type IHouseRuleReview,
@@ -210,6 +211,7 @@ async function launch(
         radius: config.mapRadius,
         terrain: encounter.mapConfig.terrain,
         board: encounter.mapConfig.board,
+        mission: recordedMission(config.victoryConditions),
       });
       const battle = createCampaignBattle({
         sequencedTurns: true,
@@ -223,6 +225,10 @@ async function launch(
           grid,
           final.config.seed,
           encounter.mapConfig.minefields,
+          convoyDeployRow(
+            recordedMission(config.victoryConditions),
+            config.mapRadius,
+          ),
         ),
         ...battleMissionOpening(
           recordedMission(config.victoryConditions),

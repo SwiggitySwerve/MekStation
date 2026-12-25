@@ -9,6 +9,7 @@ import type { RetainedEquipmentWeightInput } from './retainedEquipmentWeight';
 
 import { getEquipmentEntry } from './equipmentBVResolver';
 import { RetainedMountCounts } from './retainedMountCounts';
+import { mechSealingWeight } from './unitTonnageMount';
 import {
   applyVehicleDumperWeights,
   type IVehicleDumperMount,
@@ -122,7 +123,7 @@ export function getRetainedIndustrialWeightBreakdown(
           miscEquipment +=
             name === 'ram plate'
               ? Math.ceil(tonnage / 10)
-              : ceilToHalfTon(tonnage / 10);
+              : mechSealingWeight(tonnage);
         }
         break;
       case 'isaes':

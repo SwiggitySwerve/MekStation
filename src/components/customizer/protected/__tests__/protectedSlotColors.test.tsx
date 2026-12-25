@@ -15,13 +15,13 @@ import { ColorLegend } from '@/components/customizer/shared/ColorLegend';
 import { LOCATION_SLOT_COUNTS, MechLocation } from '@/types/construction';
 import { EquipmentCategory } from '@/types/equipment';
 import {
-  classifyEquipmentByName,
   detectAmmoSubType,
   getAmmoColors,
   getCategoryAccentClass,
   getCategoryColors,
   getEquipmentAccentClasses,
   HEATSINK_COLORS,
+  isHeatSinkName,
 } from '@/utils/colors/equipmentColors';
 import {
   classifySystemComponent,
@@ -52,9 +52,19 @@ function fillDistance(first: string, second: string): number {
   return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) * 100;
 }
 
+const CATEGORIES: Readonly<Record<string, EquipmentCategory>> = {
+  'AC/20': EquipmentCategory.BALLISTIC_WEAPON,
+  'AC/20 Ammo': EquipmentCategory.AMMUNITION,
+  'LRM 20': EquipmentCategory.MISSILE_WEAPON,
+  'LRM 20 Ammo': EquipmentCategory.AMMUNITION,
+  'Medium Laser': EquipmentCategory.ENERGY_WEAPON,
+  'Heat Sink': EquipmentCategory.MISC_EQUIPMENT,
+};
+
 /** The hue a slot with this equipment name should carry. */
 function expectedHue(name: string): Hue {
-  const category = classifyEquipmentByName(name);
+  if (isHeatSinkName(name)) return equipment.heatsink;
+  const category = CATEGORIES[name];
   if (category !== EquipmentCategory.AMMUNITION) return equipment[category];
   const subType = detectAmmoSubType(name);
   return subType === 'generic' ? equipment[category] : ammo[subType];
@@ -153,6 +163,7 @@ describe('colour owners produce exactly the protected hues', () => {
 const ac20: SlotContent[] = Array.from({ length: 10 }, (_, index) => ({
   index,
   type: 'equipment',
+  category: CATEGORIES['AC/20'],
   name: 'AC/20',
   equipmentId: 'ac20',
   totalSlots: 10,
@@ -162,6 +173,7 @@ const ac20: SlotContent[] = Array.from({ length: 10 }, (_, index) => ({
 const lrm20: SlotContent[] = Array.from({ length: 5 }, (_, index) => ({
   index,
   type: 'equipment',
+  category: CATEGORIES['LRM 20'],
   name: 'LRM 20',
   equipmentId: 'lrm20',
   totalSlots: 5,
@@ -171,6 +183,7 @@ const lrm20: SlotContent[] = Array.from({ length: 5 }, (_, index) => ({
 const single = (index: number, name: string): SlotContent => ({
   index,
   type: 'equipment',
+  category: CATEGORIES[name],
   name,
   equipmentId: `${name}-${index}`,
   totalSlots: 1,
@@ -271,8 +284,7 @@ describe('critical slot rows apply the protected hues', () => {
   it('marks ammunition, and only ammunition, with stripes in its weapon hue', () => {
     renderLocations();
     for (const { name, cell } of occupiedRows()) {
-      const isAmmo =
-        classifyEquipmentByName(name) === EquipmentCategory.AMMUNITION;
+      const isAmmo = CATEGORIES[name] === EquipmentCategory.AMMUNITION;
       expect(cell.classList.contains(ammo.patternClass)).toBe(isAmmo);
       expect(cell.classList.contains(ammo.edgeClass)).toBe(isAmmo);
     }
@@ -320,13 +332,13 @@ describe('critical slot rows apply the protected hues', () => {
   it('colours legend chips with the same hue as the slots', () => {
     render(
       <ColorLegend
-        equipmentNames={[
+        equipment={[
           'Medium Laser',
           'AC/20',
           'LRM 20',
           'LRM 20 Ammo',
           'Heat Sink',
-        ]}
+        ].map((name) => ({ category: CATEGORIES[name], name }))}
       />,
     );
     const key = screen.getByRole('group', { name: 'Colour key' });

@@ -23,7 +23,7 @@ import type { IMaxStateRosterUnit } from '@/lib/campaign/maxState/unitMaxStateRe
 import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { fetchAssignedDesign } from '@/lib/campaign/fetchAssignedDesign';
-import { lacksMechCrew } from '@/lib/campaign/personnel/knownMechCrews';
+import { lacksSeats } from '@/lib/campaign/personnel/knownSeats';
 
 import {
   getCampaignStoreForRoster,
@@ -82,9 +82,9 @@ export async function prepareCampaignUnitMaxStates(
 /**
  * Read the seats of these units' 'Mechs where an older save does not name them,
  * for a page that shows the browser's copy of the campaign. They are only
- * remembered (`knownMechCrews`); the campaign stays as it is.
+ * remembered (`knownSeats`); the campaign stays as it is.
  */
-export async function readMechCrews(unitIds: readonly string[]): Promise<void> {
+export async function readSeats(unitIds: readonly string[]): Promise<void> {
   const campaign = getCampaignStoreForRoster()?.getState().campaign;
   if (!campaign) return;
   const { units } = useCampaignRosterStore.getState();
@@ -92,7 +92,7 @@ export async function readMechCrews(unitIds: readonly string[]): Promise<void> {
     units.filter(
       ({ unitId }) =>
         unitIds.includes(unitId) &&
-        lacksMechCrew(campaign.unitMaxStates?.[unitId]),
+        lacksSeats(campaign.unitMaxStates?.[unitId]),
     ),
     campaign.unitMaxStates,
     campaign.id,

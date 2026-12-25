@@ -12,6 +12,7 @@ import {
   type IUnitEjectedPayload,
 } from '@/types/gameplay';
 import { AUTO_EJECT_OFF } from '@/utils/gameplay/autoEjectOff';
+import { projectKillCredits } from '@/utils/gameplay/combatStatistics';
 import { stampFoldRevision } from '@/utils/gameplay/gameState/foldRevision';
 import { deriveState } from '@/utils/gameplay/gameState/gameStateReducer';
 
@@ -69,6 +70,13 @@ describe('an explosion in a session', () => {
     expect(deriveState(session.id, session.events).units).toEqual(
       session.currentState.units,
     );
+  });
+
+  it('is one kill for the shooter', () => {
+    const { session } = explode();
+    expect(projectKillCredits(session.events)).toMatchObject([
+      { killerId: 'attacker', victimId: 'target', cause: 'ammo_explosion' },
+    ]);
   });
 
   it.each([

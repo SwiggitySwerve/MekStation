@@ -42,6 +42,8 @@ export interface MobileEquipmentItem {
   };
   isAllocated: boolean;
   location?: string;
+  /** The other locations of an item that fills slots in several. */
+  otherLocations?: readonly string[];
   isRemovable: boolean;
   isOmniPodMounted?: boolean;
   /** Whether this weapon is compatible with a Targeting Computer */
@@ -191,12 +193,13 @@ function LocationCell({
 }: {
   readonly item: MobileEquipmentItem;
 }): React.ReactElement {
+  const others = item.otherLocations ?? [];
   return (
     <div
       className={`border-border-theme-subtle/20 w-[28px] flex-shrink-0 border-l text-center font-mono text-[10px] ${item.isAllocated ? 'text-green-400' : 'text-red-400'}`}
     >
       {item.isAllocated && item.location
-        ? getLocationShorthand(item.location)
+        ? `${getLocationShorthand(item.location)}${others.length > 0 ? `+${others.length}` : ''}`
         : DISPLAY_DASH}
     </div>
   );
@@ -397,7 +400,7 @@ export function MobileEquipmentRow({
         type="button"
         data-equipment-select={item.instanceId}
         disabled={!onSelect}
-        aria-label={`Select ${equipmentRowName(item.name, item.techTwin)}${item.location ? ` in ${item.location}` : ' unassigned'}`}
+        aria-label={`Select ${equipmentRowName(item.name, item.techTwin)}${item.location ? ` in ${[item.location, ...(item.otherLocations ?? [])].join(', ')}` : ' unassigned'}`}
         aria-pressed={isSelected}
         className="focus-visible:outline-accent min-h-11 min-w-0 flex-1 px-1 text-left focus-visible:outline-2 focus-visible:outline-offset-2"
         onClick={(event) => {

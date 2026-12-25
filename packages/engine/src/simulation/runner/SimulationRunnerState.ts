@@ -212,7 +212,7 @@ export function applyMovementEvent(
       units: withStoresLoaded(
         { ...state.units, [unitId]: updatedUnit },
         unitId,
-        payload.flight?.bombs,
+        payload.flight,
       ),
     },
     unitId,

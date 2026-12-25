@@ -1,11 +1,12 @@
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 
 import {
   ACTOR,
+  chargedBattle,
   implantBattle,
   jamTurret,
   stealthBattle,
@@ -101,6 +102,31 @@ describe('unit system orders in the online bar', () => {
       type: 'giveUnitOrder',
       payload: { unitId: ACTOR, order: 'detonate', troopers: 2 },
     });
+  });
+
+  it('sends which of several charges explodes', () => {
+    const battle = chargedBattle([1, 2]);
+    const { hex, damage } = battle.getState().demolitionCharges![1];
+    const sent = open(battle);
+    const button = `explode-charge-button-${hex.q},${hex.r}-${damage}`;
+    fireEvent.click(screen.getByTestId(button));
+    fireEvent.click(screen.getByTestId(`${button}-confirm`));
+    expect(sent.mock.calls[0][0]).toMatchObject({
+      type: 'giveUnitOrder',
+      payload: {
+        unitId: ACTOR,
+        order: 'detonate-charges',
+        charge: { hex, damage },
+      },
+    });
+  });
+
+  it('scrolls the charges from the fourth on', () => {
+    open(chargedBattle([1, 2, 3, 4]));
+    const list = screen.getByRole('group', { name: 'Demolition Charges' });
+    expect(
+      within(list).getAllByRole('button', { name: /^Explode Charge:/ }),
+    ).toHaveLength(4);
   });
 
   it('sends the order to activate a unit supercharger', () => {

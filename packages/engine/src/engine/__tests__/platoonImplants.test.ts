@@ -48,7 +48,7 @@ function detonate(
   order: 'detonate' | 'detonate-half' = 'detonate',
 ): readonly IGameEvent[] {
   const from = battle.session.getSession().events.length;
-  battle.session.giveUnitOrder('attacker', order, troopers);
+  battle.session.giveUnitOrder('attacker', order, { troopers });
   battle.session.advancePhase();
   return battle.session.getSession().events.slice(from);
 }
