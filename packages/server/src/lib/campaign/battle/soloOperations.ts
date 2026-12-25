@@ -14,6 +14,7 @@ import { SoloOperationConflict } from '@/lib/campaign/authority/soloOperationCon
 import { betweenSoloMissions } from '@/lib/campaign/authority/soloRoster';
 import { describeSoloOffer } from '@/lib/campaign/battle/soloOffers';
 import { selectSoloUnitReadiness } from '@/lib/campaign/battle/soloUnitReadiness';
+import { contractPlanet } from '@/lib/campaign/contracts/contractPlanet';
 import { soloPersonnelMarket } from '@/lib/campaign/markets/soloPersonnelMarket';
 import { deserializeCampaignBody } from '@/lib/campaign/persistence/serializeCampaign';
 import { projectReadinessAuthority } from '@/lib/campaign/readiness/selectUnitReadiness';
@@ -198,7 +199,11 @@ export function soloOperationDesk(
         offers:
           operation || !rules
             ? []
-            : vaultSoloContracts(body).map(describeSoloOffer),
+            : vaultSoloContracts(body).map((contract) => ({
+                ...describeSoloOffer(contract),
+                planet: contractPlanet(contract, new Date(body.currentDate))
+                  .conditions,
+              })),
       };
     })
     .deferred();

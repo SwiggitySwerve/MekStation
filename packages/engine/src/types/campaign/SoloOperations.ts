@@ -5,6 +5,7 @@
 import { z } from 'zod';
 
 import type { IEncounter } from '@/types/encounter';
+import type { IEnvironmentalConditions } from '@/types/gameplay';
 import type { IHouseRuleReview } from '@/utils/gameplay/houseRules';
 
 import { GRAVITY_RANGE } from '@/constants/scenario/battleConditions';
@@ -81,6 +82,11 @@ export interface ISoloOffer {
   readonly employer: string;
   readonly target: string;
   readonly system: string;
+  /** Gravity and air a new battle there takes; absent once it is prepared. */
+  readonly planet?: Pick<
+    IEnvironmentalConditions,
+    'gravity' | 'atmosphere' | 'taint'
+  >;
   readonly victory: number;
   readonly draw: number;
   readonly defeat: number;
