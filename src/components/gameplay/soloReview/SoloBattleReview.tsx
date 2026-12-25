@@ -136,13 +136,13 @@ export function SoloBattleReview({
         >
           {complete ? 'Battle Complete' : 'Battle Not Finished'}
         </h1>
-        <p
+        <h2
           className={`mt-1 text-3xl font-black ${OUTCOME_TONE[outcome]}`}
           data-testid="solo-review-outcome"
           data-outcome={outcome}
         >
           {BATTLE_RESULT_LABEL[outcome]}
-        </p>
+        </h2>
         <p className="text-text-theme-secondary mt-2 text-base">
           <KindSign
             kind={battleEndKind(endReason, report.reason, outcome)}
