@@ -407,6 +407,8 @@ it.each(['Remove Player', 'Revoke'])(
       'guest',
       next.roomCode ?? '',
     );
+    await until(() => back.sent.some(({ kind }) => kind === 'MatchResumed'));
+    expect(back.sent[0].kind).toBe('CampaignSnapshot');
     expect(back.reasons()).toEqual([]);
     // The old removal is still in the campaign's record, which every later
     // join reads.
@@ -551,6 +553,17 @@ describe('Revoke for a guest of the running session', () => {
     );
     expect((await grantsOf(guest.playerId))[0].revokedAt).not.toBeNull();
     expect(await removals(guest.playerId)).toBe(1);
+  });
+
+  it('keeps the grant while the session does not take the removal', async () => {
+    const { guest, grantId } = await invite();
+    fixture.entry.host.close();
+
+    expect(await grants('DELETE', fixture.host, { grantId })).toMatchObject({
+      status: 409,
+      body: { reason: 'player-not-removed' },
+    });
+    expect((await grantsOf(guest.playerId))[0].revokedAt).toBeNull();
   });
 
   it('withdraws one grant at a time, and sharing again does not readmit', async () => {
