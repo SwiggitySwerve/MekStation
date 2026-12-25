@@ -2718,6 +2718,7 @@
   "packages/server/src/lib/multiplayer/server/__tests__/customResultHosted.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/decideCommandBatch.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/deliveryAckPersistence.test.ts",
+  "packages/server/src/lib/multiplayer/server/__tests__/drawnComputerUnit.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/durableViewerDelivery.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/environmentalConditionsAndFogRedaction.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/failedReadDelivery.test.ts",
