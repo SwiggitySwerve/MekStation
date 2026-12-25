@@ -220,7 +220,7 @@ describe('campaign binder token scope', () => {
       matchId: 'match-campaign',
       verifiedPlayerId: result.playerId,
       logger: quietLogger,
-      replicaStore: null,
+      grantChannel: null,
     });
     socket.inbound({
       kind: 'CampaignJoin',
