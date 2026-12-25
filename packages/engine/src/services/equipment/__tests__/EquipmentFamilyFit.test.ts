@@ -160,6 +160,15 @@ it.each([
   expect(getEquipmentLookupService().getById(id)?.id).toBe(id);
 });
 
+// MegaMek has no such weapons, so a unit's file would lose them.
+it.each(['improved-small-laser', 'improved-medium-laser'])(
+  'offers %s to no unit and still knows its record',
+  (id) => {
+    expect(offeredTo(id)).toEqual([]);
+    expect(getEquipmentLookupService().getById(id)?.id).toBe(id);
+  },
+);
+
 it('keeps Taser Ammo for battle armor, which carries it in official units', () => {
   expect(offeredTo('taser-ammo-registry', true)).toContain(BATTLE_ARMOR);
 });
@@ -215,9 +224,6 @@ it.each([
   // Its size cannot be set, and this round has no weight per shot.
   ['mission-equipment-storage', BATTLE_ARMOR],
   ['clan-torpedo-lrm5', BATTLE_ARMOR],
-  // MegaMek has no such weapon, so its file would lose it.
-  ['improved-small-laser', BATTLE_ARMOR],
-  ['improved-medium-laser', BATTLE_ARMOR],
   // TestTank.legalForMotiveType: not on a VTOL.
   ['minesweeper', VTOL],
 ])('does not offer %s to a %s', (id, family) => {
