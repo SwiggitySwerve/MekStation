@@ -92,6 +92,8 @@ export type { GameplayLayoutProps } from './GameplayLayout.types';
 /** Shared lists: a new one on every render rebuilds the tokens and ranges. */
 const NO_TARGETS: readonly string[] = [];
 const NO_RANGE: NonNullable<GameplayLayoutProps['movementRange']> = [];
+/** What the map draws of a move under the game master's tools on a phone. */
+const NOTHING_PLOTTED: readonly never[] = [];
 
 /**
  * Main gameplay layout with split view.
@@ -100,7 +102,7 @@ export function GameplayLayout({
   session,
   serverBattle,
   planningPanel,
-  selectedUnitId,
+  selectedUnitId: orderedUnitId,
   onUnitSelect,
   onAction,
   onHexClick,
@@ -136,6 +138,25 @@ export function GameplayLayout({
   className = '',
 }: GameplayLayoutProps): React.ReactElement {
   const { currentState, config, units } = session;
+  const { compact, phoneLayout, battleLayout } = useBattlePresentation(
+    session.id,
+    Boolean(
+      currentState.sequencedTurns &&
+      (shellMode === 'combat' ||
+        shellMode === 'spectator' ||
+        shellMode === 'gm') &&
+      (serverBattle?.source ?? interactiveSession),
+    ),
+    shellMode === 'gm',
+  );
+  // The game master corrects units here and plots nothing.
+  const gmTools = compact && shellMode === 'gm';
+  // The unit they pick is kept apart from the player's selection, which would
+  // drop the orders drafted for the unit whose turn it is.
+  const [gmPick, setGmPick] = useState<string | null>(null);
+  if (gmPick && shellMode !== 'gm') setGmPick(null);
+  const selectedUnitId = (gmTools && gmPick) || orderedUnitId;
+  const selectUnit = gmTools ? setGmPick : onUnitSelect;
   const {
     hoveredHex,
     onHexHover,
@@ -145,12 +166,12 @@ export function GameplayLayout({
     hoverMpCost,
     hoverUnreachable,
   } = useGameplayLayoutHover({
-    resolveMovementHover,
+    resolveMovementHover: gmTools ? undefined : resolveMovementHover,
     hoveredHex: hoveredHexProp,
     onHexHover: onHexHoverProp,
-    movementRange: movementRangeProp,
+    movementRange: gmTools ? NOTHING_PLOTTED : movementRangeProp,
     hoverMovementInfo: hoverMovementInfoProp,
-    highlightPath: highlightPathProp,
+    highlightPath: gmTools ? NOTHING_PLOTTED : highlightPathProp,
     hoverMpCost: hoverMpCostProp,
     hoverUnreachable: hoverUnreachableProp,
   });
@@ -595,14 +616,6 @@ export function GameplayLayout({
     shellMode,
     units,
   ]);
-  const { compact, phoneLayout, battleLayout } = useBattlePresentation(
-    session.id,
-    Boolean(
-      currentState.sequencedTurns &&
-      (shellMode === 'combat' || shellMode === 'spectator') &&
-      source,
-    ),
-  );
   const advance = serverBattle ? serverBattle.advance : phaseAdvanceControl;
   const automaticSteps = useBattleAutomaticSteps({
     // Hosted and peer matches wait for people; old saves keep their buttons.
@@ -649,7 +662,7 @@ export function GameplayLayout({
     tokens,
     selectedUnitId,
     mapInteraction,
-    onUnitSelect,
+    onUnitSelect: selectUnit,
     onHexClick: hexAttack.onHexClick,
   });
 
@@ -801,7 +814,7 @@ export function GameplayLayout({
       localFogPlayerId={localFogPlayerId}
       playerSide={playerSide}
       selectedUnitId={selectedUnitId}
-      onUnitSelect={onUnitSelect}
+      onUnitSelect={selectUnit}
       isNarrow={isNarrow}
       drawerOpen={drawerOpen}
       onToggleDrawer={handleToggleDrawer}

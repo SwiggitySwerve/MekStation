@@ -55,6 +55,10 @@ function BattleRoster({
   const { canFocus, focusUnit, inspect } = panels.surface;
   const selectFromRoster = (id: string | null) => {
     if (!id) return;
+    if (view.shellMode === 'gm') {
+      view.onUnitSelect(id);
+      return;
+    }
     if (canFocus(id)) focusUnit(id);
     else if (
       session.currentState.status === GameStatus.Active &&
@@ -179,6 +183,7 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
         ...shots,
         hud,
         desktop: !compact,
+        gmTools: view.shellMode === 'gm',
         serverMode: view.serverBattle?.mode,
         commandGate: view.commandGate,
         fullscreen: game.fullscreen,

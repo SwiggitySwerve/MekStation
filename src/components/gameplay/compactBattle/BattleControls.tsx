@@ -37,6 +37,7 @@ function OrderStep({
 }): React.ReactElement {
   const { session } = view;
   const phase = session.currentState.phase;
+  if (view.shellMode === 'gm') return <>Game Master Tools</>;
   if (phase === GamePhase.PhysicalAttack) return <>Melee orders</>;
   if (!decision) return <>Orders</>;
   const { nextStep, selected, affordableBudgets } = decision;
@@ -154,6 +155,7 @@ export function BattleControls({
   const local = commandsActiveUnit(view);
   const trigger = battlePanelTrigger(panel, show);
   const firingPhase = state.phase === GamePhase.WeaponAttack;
+  const gmTools = view.shellMode === 'gm';
   const moving = !!decision && !passOnly;
   const checks = moving ? decision.rollCount : 0;
   const warningLabel = `Review ${checks} piloting roll${checks === 1 ? '' : 's'}`;
@@ -259,7 +261,7 @@ export function BattleControls({
           state.status !== GameStatus.Completed &&
           !choosing &&
           !shooting &&
-          (!firingPhase || (!!advance && !local)) &&
+          (gmTools || !firingPhase || (!!advance && !local)) &&
           (local || !advance ? (
             <button
               type="button"
@@ -309,11 +311,13 @@ export function BattleControls({
               ) : (
                 <AppIcon
                   name={
-                    state.phase === GamePhase.PhysicalAttack
-                      ? 'mech'
-                      : panel === 'orders'
-                        ? 'chevron-down'
-                        : 'chevron-up'
+                    gmTools
+                      ? 'edit'
+                      : state.phase === GamePhase.PhysicalAttack
+                        ? 'mech'
+                        : panel === 'orders'
+                          ? 'chevron-down'
+                          : 'chevron-up'
                   }
                   size="inline"
                 />

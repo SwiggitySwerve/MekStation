@@ -197,7 +197,10 @@ export function TacticalActionDock({
   // Single Attack Authority (D9): when the attack composer is active the
   // registry must know so weapon builders drop fire/clear and route the
   // declare command into composer state.
-  const onBoardShooter = useBattleSurface()?.shooting;
+  const surface = useBattleSurface();
+  const onBoardShooter = surface?.shooting;
+  // On a small screen the game master's tools stand alone.
+  const gmOnly = surface?.gmTools === true;
   const attackComposerIsActive = Boolean(attackComposer?.active);
   const canClearTurretJam = useGameplaySelector(
     ({ session }) =>
@@ -280,10 +283,11 @@ export function TacticalActionDock({
   ]);
   const commands = useCommandRegistry(effectiveCtx, shellMode);
   const visibleCommands = useMemo(() => {
+    if (gmOnly) return commands.filter(({ category }) => category === 'gm');
     if (!suppressCommandIds?.length) return commands;
     const suppressed = new Set(suppressCommandIds);
     return commands.filter((command) => !suppressed.has(command.id));
-  }, [commands, suppressCommandIds]);
+  }, [commands, gmOnly, suppressCommandIds]);
   const plan = planDockCommands(visibleCommands, effectiveCtx, commandGate, {
     hidePhaseAdvance,
   });
@@ -291,7 +295,7 @@ export function TacticalActionDock({
     plan.orders.length + plan.locked.length + plan.risky.length > 0;
   const instruction =
     plan.gateRefusal ??
-    (composerActive || flightOrders
+    (composerActive || flightOrders || gmOnly
       ? undefined
       : (infoText ??
         describeDockInstruction({
