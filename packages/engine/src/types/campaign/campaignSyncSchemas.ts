@@ -20,10 +20,6 @@ import {
   type CampaignEventType,
 } from './CampaignSync';
 
-// =============================================================================
-// Leaf schemas
-// =============================================================================
-
 const nonNegativeCbillSchema = z.number().finite().nonnegative();
 
 export const rosterUnitSchema = z.object({
@@ -42,10 +38,6 @@ const acceptedContractSchema = z.object({
   name: z.string().min(1),
   employerFactionId: z.string().min(1),
 });
-
-// =============================================================================
-// Per-kind intent schemas
-// =============================================================================
 
 const hirePilotIntentSchema = z.object({
   kind: z.literal('HirePilot'),
@@ -134,19 +126,12 @@ export const CampaignIntentSchema = z.discriminatedUnion('kind', [
   advanceDayIntentSchema,
 ]);
 
-// =============================================================================
-// Boundary helper
-// =============================================================================
-
 /**
  * Parse an untrusted candidate into a typed `ICampaignIntent`, or
  * `null` when it is malformed. The `CampaignMatchHost` calls this as
  * its malformed-check step (design D4 step 2) — a `null` result is a
  * `reason: 'malformed-intent'` rejection; a non-null result is a
  * structurally valid intent the host then validates against state.
- *
- * The `cbillSchema` export is unused outside this module but kept so a
- * future event-payload validator can share the same C-bill leaf.
  */
 export function parseCampaignIntent(
   candidate: unknown,
