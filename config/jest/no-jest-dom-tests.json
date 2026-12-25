@@ -947,6 +947,7 @@
   "packages/engine/src/simulation/__tests__/swarmRunnerHydration.integration.test.ts",
   "packages/engine/src/simulation/__tests__/weightedTable.test.ts",
   "packages/engine/src/simulation/__tests__/wireBotAiHelpersAndCapstone.smoke.test.ts",
+  "packages/engine/src/simulation/ai/__tests__/BotPlayer.ice.test.ts",
   "packages/engine/src/simulation/ai/__tests__/MoveAI.fire.test.ts",
   "packages/engine/src/simulation/ai/__tests__/MoveAI.sameHex.test.ts",
   "packages/engine/src/simulation/ai/__tests__/MoveAI.walls.test.ts",
