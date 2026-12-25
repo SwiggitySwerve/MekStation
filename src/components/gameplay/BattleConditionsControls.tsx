@@ -86,6 +86,7 @@ export function BattleConditionsControls({
     gravity = 1,
     atmosphere,
     taint: _planetAir,
+    taintKind: _planetAirKind,
     temperature,
     ...weather
   } = conditions;

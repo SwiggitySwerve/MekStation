@@ -13,13 +13,14 @@ import type {
   IGameUnit,
   IHexCoordinate,
   IHexGrid,
+  ITerrainFeature,
 } from '@/types/gameplay';
 import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 
 import { SeededRandom } from '@/simulation/core';
 import { Facing, GamePhase, GameSide, MovementType } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
-import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
 import { scaleMovementPoints } from '@/utils/gameplay/environmentalModifiers';
 import { stampFoldRevision } from '@/utils/gameplay/gameState/foldRevision';
 import { poorVisibilityMovementCost } from '@/utils/gameplay/movement/movementStepCost';
@@ -121,8 +122,8 @@ const waterTerrain = (level: number) =>
 export interface ICatalogBattleSetting {
   /** A second unit of the attacker's side, which stays where it deploys. */
   readonly friend?: string;
-  /** A second enemy, which stays where it deploys. */
-  readonly foe?: string;
+  /** More enemies, which stay where they deploy: `foe`, `foe-2` and so on. */
+  readonly foe?: string | readonly string[];
   /** Hexes with heavy woods. */
   readonly woods?: readonly IHexCoordinate[];
   readonly lightWoods?: readonly IHexCoordinate[];
@@ -132,6 +133,10 @@ export interface ICatalogBattleSetting {
   readonly water?: readonly (IHexCoordinate & { readonly depth?: number })[];
   /** Hexes with a one-story building of this construction factor. */
   readonly buildings?: readonly (IHexCoordinate & { readonly cf: number })[];
+  /** Hexes with any other terrain. */
+  readonly terrain?: readonly (IHexCoordinate & {
+    readonly features: readonly ITerrainFeature[];
+  })[];
   /** Pilot abilities by unit id. */
   readonly abilities?: Readonly<Record<string, readonly string[]>>;
   /** What the attacker's pilot brings, such as abilities. */
@@ -156,6 +161,7 @@ function gridWith(setting: ICatalogBattleSetting): IHexGrid {
     water = [],
     hills = [],
     buildings = [],
+    terrain: others = [],
   } = setting;
   const grid = createMinimalGrid(20);
   const hexes = new Map(grid.hexes);
@@ -164,6 +170,10 @@ function gridWith(setting: ICatalogBattleSetting): IHexGrid {
     ...lightWoods.map((at) => [at, TerrainType.LightWoods] as const),
     ...water.map(
       ({ q, r, depth = 1 }) => [{ q, r }, waterTerrain(depth)] as const,
+    ),
+    ...others.map(
+      ({ q, r, features }) =>
+        [{ q, r }, terrainStringFromFeatures(features)] as const,
     ),
     ...buildings.map(
       ({ q, r, cf }) =>
@@ -260,7 +270,11 @@ export function catalogBattle(
   const attacker = adapted(attackerSource, GameSide.Player, 'attacker');
   const target = adapted(targetSource, GameSide.Opponent, 'target');
   const friends = friend ? [adapted(friend, GameSide.Player, 'friend')] : [];
-  const foes = foe ? [adapted(foe, GameSide.Opponent, 'foe')] : [];
+  const foes = [foe ?? []]
+    .flat()
+    .map((file, index) =>
+      adapted(file, GameSide.Opponent, index ? `foe-${index + 1}` : 'foe'),
+    );
   const queue: number[] = [];
   let drawn = 0;
   const d6 = (): number => {

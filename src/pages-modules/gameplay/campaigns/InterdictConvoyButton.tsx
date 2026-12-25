@@ -60,9 +60,8 @@ export function InterdictConvoyButton({
             .finally(() => setBusy(false));
         }}
       >
-        <p>{INTERDICTION.summary}</p>
+        <p className="mb-3">{INTERDICTION.summary}</p>
         <Select
-          className="mt-3"
           label="Force"
           data-testid="contract-interdict-force"
           value={forceId}

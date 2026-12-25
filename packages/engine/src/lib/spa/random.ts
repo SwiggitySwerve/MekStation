@@ -69,14 +69,18 @@ function veteranPool(flaws: boolean): readonly ISPADefinition[] {
 /**
  * The ability a pilot gains on becoming a veteran, or null when they have
  * them all. One time in forty it is a flaw. MekHQ
- * `SingleSpecialAbilityGenerator.java` (e7adc2c).
+ * `SingleSpecialAbilityGenerator.java` (e7adc2c). Unlike there, the opposite of
+ * an ability they have is not rolled.
  */
 export function rollVeteranAbility(
   random: RandomFn,
   ownedIds: readonly string[],
 ): ISPADefinition | null {
   const flaw = Math.floor(random() * 40) === 0;
-  const pool = veteranPool(flaw).filter(({ id }) => !ownedIds.includes(id));
+  const pool = veteranPool(flaw).filter(
+    ({ id, replaces }) =>
+      !ownedIds.includes(id) && !(replaces && ownedIds.includes(replaces)),
+  );
   return pool[Math.floor(random() * pool.length)] ?? null;
 }
 

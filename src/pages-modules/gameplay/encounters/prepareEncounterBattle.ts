@@ -88,8 +88,15 @@ export async function prepareEncounterBattle({
   const prepared = await buildPreparedBattleData({
     playerForce,
     opponentForce,
-    // A crewed vehicle fights with its crew's skills.
-    pilots: own ? withCrewSkills(pilots, own.units, own.pilots) : pilots,
+    // A crewed unit fights with its crew's skills.
+    pilots: own
+      ? withCrewSkills(
+          pilots,
+          own.units,
+          getCampaignStore().getState().campaign?.unitMaxStates,
+          own.pilots,
+        )
+      : pilots,
     campaignRoster: roster,
     readCampaignDesign: campaignId
       ? (unit) => fetchAssignedDesign(campaignId, unit)

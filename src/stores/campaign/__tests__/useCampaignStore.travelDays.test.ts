@@ -102,7 +102,7 @@ function company() {
       startingFunds: 1_000_000,
       taxFrequency: 'monthly',
       useLoanSystem: true,
-      useFoodAndHousing: true,
+      payForFood: true,
     },
     finances: {
       ...campaign.finances,

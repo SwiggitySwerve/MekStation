@@ -3,7 +3,7 @@
  * second role, as in MekHQ (`Person.canDrive` and `canGun`,
  * campaign/personnel/Person.java:7103-7201 at e7adc2c). Skills are not
  * checked, because this campaign keeps one gunnery and one piloting value for
- * every trade. Every seat of a vehicle asks for the same trade
+ * every trade. Every seat of a unit asks for the same trade
  * (`vehicleCrew.ts`). A small craft or larger vessel has one seat, its
  * pilot's.
  */

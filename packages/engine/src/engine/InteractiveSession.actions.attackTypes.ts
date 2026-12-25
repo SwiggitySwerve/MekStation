@@ -25,6 +25,8 @@ export interface IApplyAttackInput {
   readonly weaponsByUnit: Map<string, readonly IWeapon[]>;
   readonly attackerId: string;
   readonly targetId: string;
+  /** All targets of the volley this attack is part of, the primary first. */
+  readonly volleyTargetIds?: readonly string[];
   readonly weaponIds: readonly string[];
   /** Optional requested per-weapon fire modes; invalid Indirect modes resolve to Direct. */
   readonly weaponModesByWeaponId?: Readonly<Record<string, WeaponFireMode>>;

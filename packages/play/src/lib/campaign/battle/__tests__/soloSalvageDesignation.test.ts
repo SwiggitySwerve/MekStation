@@ -1,7 +1,6 @@
 import type {
   ISalvageAllocation,
   ISalvageCandidate,
-  ISalvageReport,
 } from '@/types/campaign/Salvage';
 import type { IUnitCombatDelta } from '@/types/combat/CombatOutcome';
 import type { IGameUnit } from '@/types/gameplay/GameSessionUnitTypes';
@@ -140,19 +139,11 @@ it('relabels only named unit candidates and keeps order and amounts', () => {
     splitMethod: 'contract',
     processed: true,
   };
-  const report: ISalvageReport = {
-    matchId: 'm',
-    contractId: 'c',
-    candidates: [pool[0], pool[2], pool[1]],
-    totalValueEmployer: 200,
-    totalValueMercenary: 400,
-    hostileTerritoryPenalty: 1,
-  };
-  const frozen = JSON.stringify({ allocation, report });
+  const frozen = JSON.stringify(allocation);
   const names = new Map([['o1', 'Atlas AS7-D']]);
-  const out = labelSoloSalvage(allocation, report, names);
+  const out = labelSoloSalvage(allocation, names);
   const atlas = { ...pool[0], designation: 'Atlas AS7-D' };
-  expect(out.allocation).toEqual({
+  expect(out).toEqual({
     ...allocation,
     pool: { ...allocation.pool, candidates: [atlas, pool[1], pool[2]] },
     mercenaryAward: {
@@ -161,10 +152,6 @@ it('relabels only named unit candidates and keeps order and amounts', () => {
     },
     employerAward: { ...allocation.employerAward, candidates: [pool[1]] },
   });
-  expect(out.report).toEqual({
-    ...report,
-    candidates: [atlas, pool[2], pool[1]],
-  });
-  expect(JSON.stringify({ allocation, report })).toBe(frozen);
-  expect(labelSoloSalvage(out.allocation, out.report, names)).toEqual(out);
+  expect(JSON.stringify(allocation)).toBe(frozen);
+  expect(labelSoloSalvage(out, names)).toEqual(out);
 });

@@ -11,6 +11,7 @@ import { entryAt } from '@/utils/indexed';
 import type { IWorkingOption } from './workingOption';
 
 import { OPTION_META } from '../CampaignOptionGroup';
+import { paysForFood, paysForHousing } from './foodAndHousing';
 
 type Condition = Required<Pick<IWorkingOption, 'needs'>>;
 type Test = (options: ICampaignOptions) => boolean;
@@ -44,6 +45,12 @@ const inOrder = (...steps: readonly Condition[]): Condition => ({
   },
 });
 
+/** The books are closed at some time, and somebody is told. */
+export const booksClose = when(
+  (o) => !['forever', 'calendar'].includes(o.financialYear ?? 'calendar'),
+  `Set ${label('financialYear')} to a length first.`,
+  'financialYear',
+);
 export const salaries = turnedOn((o) => o.payForSalaries, 'payForSalaries');
 export const maintained = turnedOn(
   (o) => o.payForMaintenance,
@@ -84,6 +91,16 @@ export const restocks = turnedOn((o) => !!o.restockParts, 'restockParts');
 export const searches = turnedOn(
   (o) => o.useAcquisitionSystem === true,
   'useAcquisitionSystem',
+);
+/** Whether a part can be had depends on the year. */
+export const yearsCount = inOrder(
+  searches,
+  when(
+    (o) => o.limitByYear || o.noExtinctParts === true,
+    `Turn on ${label('limitByYear')} or ${label('noExtinctParts')} first.`,
+    'limitByYear',
+    'noExtinctParts',
+  ),
 );
 export const planetCounts = inOrder(
   searches,
@@ -176,7 +193,12 @@ export const standing = turnedOn(
 );
 export const housed = inOrder(
   paidByRole,
-  turnedOn((o) => o.useFoodAndHousing, 'useFoodAndHousing'),
+  when(
+    (o) => paysForFood(o) || paysForHousing(o),
+    `Turn on ${label('payForFood')} or ${label('payForHousing')} first.`,
+    'payForFood',
+    'payForHousing',
+  ),
   standing,
 );
 export const clanHarder = inOrder(

@@ -44,7 +44,8 @@ async function owedHousingBill(): Promise<number | undefined> {
       options: {
         ...campaign.options,
         useRoleBasedSalaries: true,
-        useFoodAndHousing: true,
+        payForFood: true,
+        payForHousing: true,
         trackFactionStanding: true,
         standingChangesHousing: true,
         // Nothing else may ask for the map.

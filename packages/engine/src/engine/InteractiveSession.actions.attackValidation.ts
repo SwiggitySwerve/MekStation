@@ -82,6 +82,7 @@ export function initialAttackInvalidSession({
 
   const liveLegalityFailure = evaluateInitialAttackLiveLegality({
     session: input.session,
+    volleyTargetIds: input.volleyTargetIds,
     attackerId: input.attackerId,
     targetId: input.targetId,
     weaponIds: input.weaponIds,

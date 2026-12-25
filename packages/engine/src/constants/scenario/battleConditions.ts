@@ -231,11 +231,12 @@ export function describePlanetConditions({
   gravity = 1,
   atmosphere = 'standard',
   taint,
+  taintKind,
   temperature = 'normal',
 }: Partial<
   Pick<
     IEnvironmentalConditions,
-    'gravity' | 'atmosphere' | 'taint' | 'temperature'
+    'gravity' | 'atmosphere' | 'taint' | 'taintKind' | 'temperature'
   >
 >): string {
   return [
@@ -243,7 +244,13 @@ export function describePlanetConditions({
     atmosphere === 'thin'
       ? 'Thin Air'
       : atmosphere !== 'standard' && labelOf(ATMOSPHERE_OPTIONS, atmosphere),
-    taint && (taint === 'toxic' ? 'Toxic Air' : 'Tainted Air'),
+    taint &&
+      [
+        taintKind && (taintKind === 'poison' ? 'Poisonous' : 'Caustic'),
+        taint === 'toxic' ? 'Toxic Air' : 'Tainted Air',
+      ]
+        .filter(Boolean)
+        .join(' '),
     temperature !== 'normal' && labelOf(TEMPERATURE_OPTIONS, temperature),
   ]
     .filter(Boolean)
@@ -254,13 +261,27 @@ export function describePlanetConditions({
 export function describeBattleConditions(
   conditions: Partial<IEnvironmentalConditions> | undefined,
 ): string {
-  const { light, wind, gravity, atmosphere, taint, temperature, ...weather } =
-    battleConditions(conditions ?? {});
+  const {
+    light,
+    wind,
+    gravity,
+    atmosphere,
+    taint,
+    taintKind,
+    temperature,
+    ...weather
+  } = battleConditions(conditions ?? {});
   const parts = [
     labelOf(LIGHT_OPTIONS, chosenLight(light)),
     labelOf(WEATHER_OPTIONS, chosenWeather(weather)),
     ...(wind === 'none' ? [] : [labelOf(WIND_OPTIONS, wind)]),
-    describePlanetConditions({ gravity, atmosphere, taint, temperature }),
+    describePlanetConditions({
+      gravity,
+      atmosphere,
+      taint,
+      taintKind,
+      temperature,
+    }),
   ];
   return parts.filter(Boolean).join(', ');
 }

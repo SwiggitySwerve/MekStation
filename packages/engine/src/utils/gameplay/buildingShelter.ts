@@ -108,6 +108,21 @@ export function builtClass(
 }
 
 /**
+ * The share of an attack on a building that reaches the infantry inside: light,
+ * medium, heavy, hardened (IBuilding.java:349-371).
+ */
+const SHARE_REACHING_INSIDE = [0.75, 0.5, 0.25, 0];
+
+/** That share for the building in `hex`, which has the factor `now`. */
+export function shareReachingInside(
+  events: readonly IGameEvent[],
+  hex: IHexCoordinate,
+  now: number,
+): number {
+  return SHARE_REACHING_INSIDE[builtClass(events, hex, now) - 1] ?? 0;
+}
+
+/**
  * Levels a unit is above the floor of its hex: only a flying vehicle or a
  * hovering AirMek leaves the ground floor, as battles record no other floors.
  */

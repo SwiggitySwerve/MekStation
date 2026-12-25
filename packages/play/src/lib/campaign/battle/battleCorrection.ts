@@ -26,6 +26,7 @@ import type {
 
 import { MAX_WOUNDS } from '@/constants/PilotConstants';
 import { readDeltaExitReason } from '@/lib/battle-session/outcome/deltaExitReason';
+import { seatState } from '@/lib/campaign/personnel/vehicleCrew';
 import { lostBattleIds } from '@/types/campaign/BattleCorrection';
 import {
   CombatEndReason,
@@ -88,7 +89,7 @@ export function battleResultSummary(
       (delta) =>
         delta.side === GameSide.Player &&
         !delta.playedBy &&
-        delta.pilotState.killed,
+        seatState(delta.pilotState, 0).killed,
     ).length,
   };
 }
@@ -155,9 +156,17 @@ function asItEntered(
     throw new BattleCorrectionError(
       'The campaign does not know the condition this unit had before the battle, so its damage cannot be taken back.',
     );
-  const { exitReason: _exit, criticalHits: _hits, ...rest } = delta;
+  const {
+    exitReason: _exit,
+    criticalHits: _hits,
+    crewState: asFought,
+    ...rest
+  } = delta;
   return {
     ...rest,
+    // The driver's roll was for the wreck this vehicle no longer is.
+    ...(asFought &&
+      (delta.isVehicle ? { pilotState: asFought } : { crewState: asFought })),
     destroyed: false,
     finalStatus: UnitFinalStatus.Intact,
     armorRemaining: before.armor,
