@@ -7,6 +7,7 @@
 import type {
   IGameEvent,
   IGameSession,
+  IGameUnit,
   ILocationBreachedPayload,
   IUnitDestroyedPayload,
 } from '@/types/gameplay';
@@ -113,6 +114,72 @@ describe('a breach check after a hit', () => {
     const after = withHullBreaches(hit, from, die.roll);
     expect(die.drawn()).toBe(drawn);
     expect(breached(after.events)).toHaveLength(count);
+  });
+
+  // applyBreachEdge, TWGameManager.java:23608-23640.
+  it.each<[string, number[], Partial<IGameUnit>, object]>([
+    [
+      'holds after a better second roll',
+      [5, 5, 2, 3],
+      {},
+      { drawn: 4, breached: [], edge: 0, note: { roll: 5, held: true } },
+    ],
+    [
+      'gives way after a second bad roll',
+      [5, 5, 6, 6, 1, 1],
+      { edgePointsRemaining: 2 },
+      { drawn: 4, breached: ['right_arm'], edge: 1, note: { roll: 12 } },
+    ],
+    [
+      'costs nothing when the first roll holds',
+      [5, 4],
+      {},
+      { drawn: 2, breached: [], edge: 1, note: undefined },
+    ],
+    [
+      'has no second roll without a point',
+      [5, 5],
+      { edgePointsRemaining: 0 },
+      { drawn: 2, breached: ['right_arm'], edge: 0, note: { roll: 10 } },
+    ],
+    [
+      'has no second roll without the ability',
+      [5, 5],
+      { abilities: [] },
+      { drawn: 2, breached: ['right_arm'], edge: 1, note: { roll: 10 } },
+    ],
+  ])('with Edge, the hull %s', (_name, faces, pilot, expected) => {
+    const { session } = catalogBattle(ATLAS, 3, ATLAS, [], {
+      conditions: createEnvironmentalConditions({ atmosphere: 'vacuum' }),
+      targetPilot: {
+        abilities: ['edge_when_breach'],
+        edgePointsRemaining: 1,
+        ...pilot,
+      },
+    });
+    const { hit, from } = struck(session.getSession(), 'right_arm', 20);
+    const die = dice(...faces);
+    const after = withHullBreaches(hit, from, die.roll);
+    const checks = after.events.slice(from + 1);
+    const unit = after.currentState.units.target;
+    expect({
+      drawn: die.drawn(),
+      breached: unit.componentDamage?.breachedLocations ?? [],
+      edge: unit.edgePointsRemaining,
+      note: checks[0]?.payload,
+    }).toMatchObject(expected);
+    expect(
+      deriveState(after.id, JSON.parse(JSON.stringify(after.events))).units
+        .target,
+    ).toEqual(unit);
+    // A location that held can still be breached by the next hit.
+    if (faces.length === 4) {
+      const again = struck(after, 'right_arm', 0);
+      expect(
+        withHullBreaches(again.hit, again.from, dice().roll).currentState.units
+          .target.componentDamage?.breachedLocations,
+      ).toEqual(['right_arm']);
+    }
   });
 
   it('is rolled in a live battle, and the log replays to the same state', () => {

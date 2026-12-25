@@ -6,7 +6,6 @@ import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
-import { createInjury } from '@/types/campaign/Person';
 
 import { roll2d6 } from '../../utils/campaignDice';
 import { standardMedicalCheck, naturalHealing } from '../standardMedical';
@@ -53,7 +52,7 @@ function createTestEntry(
  * Helper to create a test injury
  */
 function createTestInjury(overrides?: Partial<IInjury>): IInjury {
-  return createInjury({
+  return {
     id: 'inj-' + Math.random().toString(36).substring(7),
     type: 'Broken Arm',
     location: 'Left Arm',
@@ -62,7 +61,7 @@ function createTestInjury(overrides?: Partial<IInjury>): IInjury {
     permanent: false,
     acquired: new Date(),
     ...overrides,
-  });
+  };
 }
 
 describe('roll2d6', () => {

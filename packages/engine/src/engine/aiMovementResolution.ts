@@ -32,6 +32,7 @@ import { hexEquals } from '@/utils/gameplay/hexMath';
 import { hexesEnteredAlongPath } from '@/utils/gameplay/movement/eventPath';
 import { getHullDownExitCost } from '@/utils/gameplay/movement/hullDownExit';
 import { mayStandAfterFall } from '@/utils/gameplay/movement/movingOnAfterFall';
+import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import {
   inPlaceStandUpPlan,
@@ -235,14 +236,35 @@ function appendAITerrainEffects(
   });
 }
 
-/** End the unit's move, or give its next order when a fall lets it move on. */
+/** The next order of the same unit, from where and how the last one left it. */
+function orderAgain(
+  input: IExecuteAuthoritativeAIMovementInput,
+  session: IGameSession,
+): IGameSession {
+  const { capability, movementByUnit, unitId } = input;
+  const unit = entryAt(session.currentState.units, unitId);
+  const raw = movementByUnit?.get(unitId) ?? capability;
+  return executeAuthoritativeAIMovement({
+    ...input,
+    session,
+    unit,
+    grid: gridWithUnitOccupants(
+      input.grid,
+      session.currentState.units,
+      unit,
+      movementByUnit,
+      session.currentState,
+    ),
+    capability: resolveRuntimeMovementCapability(unit, raw) ?? raw,
+  });
+}
+
+/** End the unit's move, or give its next order when it may move on. */
 function endOrder(input: IExecuteAuthoritativeAIMovementInput): IGameSession {
   const { unitId, capability } = input;
   const session = lockMovementUnlessMovingOn(input.session, unitId, capability);
   const unit = entryAt(session.currentState.units, unitId);
-  return isActivationComplete(unit)
-    ? session
-    : executeAuthoritativeAIMovement({ ...input, session, unit });
+  return isActivationComplete(unit) ? session : orderAgain(input, session);
 }
 
 /**
@@ -267,18 +289,9 @@ function rollAIBoosterChecks(
   );
   if (mayMove) return { session };
   const next = entryAt(session.currentState.units, unitId);
-  const raw = input.movementByUnit?.get(unitId) ?? input.capability;
   return {
     session,
-    retry: () =>
-      next.destroyed
-        ? session
-        : executeAuthoritativeAIMovement({
-            ...input,
-            session,
-            unit: next,
-            capability: resolveRuntimeMovementCapability(next, raw) ?? raw,
-          }),
+    retry: () => (next.destroyed ? session : orderAgain(input, session)),
   };
 }
 
@@ -315,25 +328,18 @@ export function executeAuthoritativeAIMovement(
   if (shouldClearRotaryJams(unit, input.weaponsByUnit.get(unitId) ?? [])) {
     const cleared = giveUnitOrder(input.session, unitId, 'clear-jam');
     // The unit still moves, at a walk at most.
-    if (cleared !== input.session) {
-      const next = entryAt(cleared.currentState.units, unitId);
-      const raw = input.movementByUnit?.get(unitId) ?? capability;
-      return executeAuthoritativeAIMovement({
-        ...input,
-        session: cleared,
-        unit: next,
-        capability: resolveRuntimeMovementCapability(next, raw) ?? raw,
-      });
-    }
+    if (cleared !== input.session) return orderAgain(input, cleared);
   }
   // After a fall the computer only tries to stand, through the same choice.
-  // A vehicle that may move on after a sideslip ends its move there.
-  if (unit.movingOnAfterFall) {
-    return unit.prone
-      ? executeProneAIMovement({ ...input, moveEvent: null })
-      : lockMovement(input.session, unitId);
+  if (unit.movingOnAfterFall && unit.prone) {
+    return executeProneAIMovement({ ...input, moveEvent: null });
   }
+  // Still up after a mine or a sideslip it picks a move like any other, with
+  // the MP it has left (MegaMek BotClient.java:883-886, Princess.java:4005).
   const moveEvent = chooseAIMovement(input);
+  if (unit.movingOnAfterFall && !moveEvent) {
+    return lockMovement(input.session, unitId);
+  }
   let session = input.session;
 
   if (
@@ -362,7 +368,9 @@ export function executeAuthoritativeAIMovement(
     return executeProneAIMovement({ ...input, moveEvent });
   }
 
-  const shakeOff = chooseAIShakeOffOrder(input, moveEvent);
+  const shakeOff = unit.movingOnAfterFall
+    ? null
+    : chooseAIShakeOffOrder(input, moveEvent);
   if (shakeOff)
     return executeAIShakeOff(
       input,

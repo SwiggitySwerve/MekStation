@@ -49,7 +49,8 @@ export interface IAIMoveTurnOptions extends IGroundTurnOptions {
   /**
    * MP reserved for standing up from prone or exiting Mek-style hull-down
    * before ground locomotion (MegaMek `48fcb2f64` `GetUpStep.java:62`,
-   * `CarefulStandStep.java:61-67`). Added to each ground candidate's `mpCost`
+   * `CarefulStandStep.java:61-67`), and MP used before the move was cut
+   * short. Added to each ground candidate's `mpCost`
    * and subtracted from the remaining path/turn budget `maxMP - standingCost`.
    */
   readonly standingCost?: number;
