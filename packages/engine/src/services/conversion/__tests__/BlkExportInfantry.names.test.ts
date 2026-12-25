@@ -8,16 +8,26 @@ import {
   importBlkOrThrow,
   openFromContract,
 } from '@/services/units/__tests__/infantryBlkRoundTrip.test-helpers';
-import { settingCaveats } from '@/services/units/unitDesignExportReadBack';
+import {
+  rewriteCaveats,
+  settingCaveats,
+} from '@/services/units/unitDesignExportReadBack';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
-import { InfantryArmorKit } from '@/types/unit/PersonnelInterfaces';
+import { InfantryMotive } from '@/types/unit/InfantryInterfaces';
+import {
+  InfantryArmorKit,
+  InfantrySpecialization,
+} from '@/types/unit/PersonnelInterfaces';
 import {
   createDefaultInfantryState,
   type InfantryState,
 } from '@/unit-editor/infantryState';
-import { buildInfantryArmorKitPatch } from '@/unit-editor/infantryStatePatches';
+import {
+  buildInfantryArmorKitPatch,
+  buildInfantryMotivePatch,
+} from '@/unit-editor/infantryStatePatches';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import { getEquipmentEntry } from '@/utils/construction/equipmentBVResolver';
 import {
@@ -122,7 +132,7 @@ it.each([
 ])('writes the %s kit by name, not as a divisor', (kit, written) => {
   const state = platoon();
   const file = { ...state, ...buildInfantryArmorKitPatch(state, kit) };
-  expect(block(file, 'armorKit')).toEqual([written]);
+  expect(block(file, 'Troopers Equipment')).toEqual([written]);
   expect(block(file, 'armordivisor')).toEqual([]);
 });
 
@@ -140,7 +150,7 @@ it.each([
       damageDivisor,
       ...(beastMount && { motionType: SquadMotionType.BEAST, beastMount }),
     });
-    expect(block(state, 'armorKit')).toEqual(['Ablative, Standard']);
+    expect(block(state, 'Troopers Equipment')).toEqual(['Ablative, Standard']);
     expect(block(state, 'armordivisor')).toEqual([]);
   },
 );
@@ -256,5 +266,95 @@ describe('the rounds of an added field gun', () => {
     expect(
       block({ ...loaded, fieldGuns: [own, added] }, 'Field Guns Equipment'),
     ).toEqual(['Autocannon/5', 'IS Ammo AC/5', 'Autocannon/5', 'IS Ammo AC/5']);
+  });
+});
+
+// MegaMek 48fcb2f64 keeps the kit and the anti-'Mech gear with the troopers'
+// equipment (BLKInfantryFile.java:181-191, 242-260) and has no introductory
+// Clan level (BLKFile.java:691-703, 1396-1408).
+describe('warnings of a download', () => {
+  const warnings = async (saved: InfantryState, change = (f: string) => f) => {
+    const file = change(getBlkExportService().export(saved).content ?? '');
+    const read = openFromContract(await importBlkOrThrow(file));
+    return [
+      ...settingCaveats(saved, read),
+      ...rewriteCaveats(file, getBlkExportService().export(read)),
+    ];
+  };
+  const kitted = (kit: InfantryArmorKit) => {
+    const state = platoon({ rulesLevel: RulesLevel.STANDARD });
+    return {
+      ...state,
+      ...buildInfantryArmorKitPatch(state, kit),
+      isModified: false,
+    };
+  };
+  const antiMech = {
+    rulesLevel: RulesLevel.STANDARD,
+    specialization: InfantrySpecialization.ANTI_MECH,
+    hasAntiMechTraining: true,
+  };
+
+  it.each(Object.values(InfantryArmorKit))(
+    'has none for the %s kit',
+    async (kit) => {
+      expect(await warnings(kitted(kit))).toEqual([]);
+    },
+  );
+
+  it.each([
+    ['specialization', antiMech],
+    [
+      'training',
+      { rulesLevel: RulesLevel.STANDARD, hasAntiMechTraining: true },
+    ],
+  ])("has none for the anti-'Mech %s", async (_, edit) => {
+    expect(await warnings(platoon(edit))).toEqual([]);
+  });
+
+  it('has none for a new Clan platoon', async () => {
+    expect(
+      await warnings(platoon({ rulesLevel: RulesLevel.INTRODUCTORY })),
+    ).toEqual([]);
+  });
+
+  it('has none for movement points the design no longer uses', async () => {
+    const fresh = platoon({ rulesLevel: RulesLevel.STANDARD });
+    const jump = {
+      ...fresh,
+      ...buildInfantryMotivePatch(fresh, InfantryMotive.JUMP),
+      groundMP: 3,
+      isModified: false,
+    };
+    expect(await warnings(jump)).toEqual([]);
+  });
+
+  it('says so when the file loses the kit, the gear, the level or typed MP', async () => {
+    const without = (line: string) => (file: string) =>
+      file.replace(`${line}\n`, '');
+    const [lostKit] = await warnings(
+      kitted(InfantryArmorKit.SNEAK_IR),
+      without('Sneak Suit (IR)'),
+    );
+    expect(lostKit).toContain('"Sneak Suit (IR)" in the save, not set in');
+    const [lostGear] = await warnings(
+      platoon(antiMech),
+      without('AntiMekGear'),
+    );
+    expect(lostGear).toContain('has anti mech training is true in the save');
+    expect(
+      await warnings(platoon({ rulesLevel: RulesLevel.INTRODUCTORY }), (file) =>
+        file.replace('Clan Level 2', 'Clan Level 3'),
+      ),
+    ).toEqual([expect.stringContaining('rules level')]);
+    expect(
+      await warnings(
+        platoon({
+          rulesLevel: RulesLevel.STANDARD,
+          groundMP: 4,
+          manualMPOverride: true,
+        }),
+      ),
+    ).toEqual([expect.stringContaining('ground MP is 4 in the save')]);
   });
 });
