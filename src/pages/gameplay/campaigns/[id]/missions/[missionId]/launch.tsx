@@ -30,6 +30,7 @@ import {
   hasCoopSession,
 } from '@/lib/campaign/coop/coopMissionLaunchAttempt';
 import { whyCampaignUnitStaysHome } from '@/lib/campaign/coop/missionForces';
+import { battleLastTurn } from '@/lib/campaign/encounter/buildEncounterFromScenario';
 import { reinforcementTerms } from '@/lib/campaign/encounter/missionArrivals';
 import { useDayAdvanceInFlight } from '@/lib/campaign/hooks/useDayAdvanceInFlight';
 import { useHostsCoopSession } from '@/lib/campaign/hooks/useHostsCoopSession';
@@ -170,6 +171,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
     terms,
     rosterUnits,
     readinessProjection.selectedRosterUnitIds,
+    battle && battleLastTurn(battle),
   );
 
   const [launchError, setLaunchError] = useState<string | null>(null);

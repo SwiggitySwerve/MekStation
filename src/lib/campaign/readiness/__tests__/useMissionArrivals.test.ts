@@ -48,6 +48,24 @@ it('gives a unit’s turn beside the units chosen, chosen or not', async () => {
   expect(result.current?.('fast')).toBe('start');
 });
 
+it('says when a unit comes after the battle’s last turn', async () => {
+  const shown = (lastTurn: number) =>
+    renderHook(() =>
+      useMissionArrivals(TERMS, UNITS, ['own', 'slow'], lastTurn),
+    ).result;
+  const [ended, inTime] = [shown(7), shown(8)];
+  await waitFor(() =>
+    expect(ended.current?.('slow')).toEqual({
+      turn: 8,
+      delayed: false,
+      battleEnds: 7,
+    }),
+  );
+  await waitFor(() =>
+    expect(inTime.current?.('slow')).toEqual({ turn: 8, delayed: false }),
+  );
+});
+
 it('says nothing when everybody starts on the map', () => {
   const { result } = renderHook(() =>
     useMissionArrivals(undefined, UNITS, ['own']),

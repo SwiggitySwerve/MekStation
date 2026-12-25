@@ -338,3 +338,8 @@ export function battleSetup(
     victoryConditions: deriveVictoryConditions(scenarioType, isAttacker),
   };
 }
+
+/** The last turn of a contract battle. */
+export const battleLastTurn = (battle: IContractBattle): number | undefined =>
+  battleSetup(battle).victoryConditions.find(({ turnLimit }) => turnLimit)
+    ?.turnLimit;

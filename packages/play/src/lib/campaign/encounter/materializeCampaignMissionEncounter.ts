@@ -340,7 +340,7 @@ export async function materializeCampaignMissionEncounter({
     const { forceId: opponentForceId, arrivals: enemyArrivals } =
       await createAssignedForceWithUnits({
         name: `${mission?.name ?? 'Campaign Mission'} OpFor`,
-        units: await withLateEnemies(enemies, playerUnits),
+        units: withLateEnemies(enemies, playerUnits),
         fetchImpl,
       });
     const encounterId = await createConfiguredEncounter({
