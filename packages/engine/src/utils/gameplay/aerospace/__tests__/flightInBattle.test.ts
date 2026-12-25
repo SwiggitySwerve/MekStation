@@ -9,6 +9,7 @@ import type {
   IUnitGameState,
 } from '@/types/gameplay';
 
+import { REPLAY_BASELINE_DOMAIN_SCHEMA_PACK } from '@/lib/events/replay/ReplayBaselineDomainRegistry';
 import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
@@ -107,8 +108,17 @@ function stateOf(unit: IUnitGameState): IAerospaceCombatState {
   return unit.combatState.state;
 }
 
-function fly(session: IGameSession, orders: IAircraftOrders): IGameSession {
-  const flown = flyAircraft(session, 'fighter', orders, grid);
+/** No flight rolls dice unless a test hands it some. */
+const noDice = () => {
+  throw new Error('Nothing calls for a roll');
+};
+
+function fly(
+  session: IGameSession,
+  orders: IAircraftOrders,
+  d6Roller: () => number = noDice,
+): IGameSession {
+  const flown = flyAircraft(session, 'fighter', orders, grid, d6Roller);
   if (!flown.ok) throw new Error(flown.reason);
   return flown.log;
 }
@@ -120,6 +130,146 @@ const dice = (...rolls: number[]) => {
 
 const endRolls = (session: IGameSession) =>
   session.events.filter(({ type }) => type === GameEventType.PSRResolved);
+
+/** Climbs three altitudes, six thrust in its last hex. */
+const CLIMB: IAircraftOrders = { velocity: 1, altitude: 8, turns: [] };
+
+const typesAfter = (session: IGameSession, before: IGameSession) =>
+  session.events.slice(before.events.length).map(({ type }) => type);
+
+const checksOf = (session: IGameSession) =>
+  session.events
+    .filter(({ type }) => type === GameEventType.PSRResolved)
+    .map(({ payload }) => payload);
+
+describe('hard flying (MovePathHandler.java:2613-2686)', () => {
+  it('rolls nothing while structure and pilot bear the thrust of each hex', () => {
+    const flown = fly(battle({ currentSI: 6 }), CLIMB);
+    expect(checksOf(flown)).toEqual([]);
+  });
+
+  it.each([
+    ['costs a point of structure', [4, 4], false, 2],
+    ['costs nothing when it is passed', [5, 4], true, 3],
+  ])('thrust above the structure %s', (_, rolled, passed, currentSI) => {
+    const session = battle({ currentSI: 3 });
+    const flown = fly(session, CLIMB, dice(...rolled));
+    // Piloting 5, 1 for the air, 3 thrust too many.
+    expect(checksOf(flown)).toEqual([
+      expect.objectContaining({
+        reasonCode: 'structural_stress',
+        targetNumber: 9,
+        passed,
+      }),
+    ]);
+    const fighter = fighterOf(flown);
+    expect(stateOf(fighter).currentSI).toBe(currentSI);
+    expect(fighter.damageThisPhase ?? 0).toBe(0);
+    expect(fighter.destroyed).toBe(false);
+  });
+
+  it('counts the speed it had before the move', () => {
+    // Safe thrust 6: 13 is one above twice that, 12 is not.
+    const slowing = fly(
+      battle({ currentSI: 2, currentVelocity: 13 }),
+      { velocity: 12, altitude: 8, turns: [] },
+      dice(6, 6),
+    );
+    expect(checksOf(slowing)[0]).toMatchObject({
+      reasonCode: 'structural_stress',
+      targetNumber: 11,
+    });
+  });
+
+  it('names no place that was struck', () => {
+    const session = battle({ currentSI: 3 });
+    const flown = fly(session, CLIMB, dice(1, 1));
+    expect(
+      flown.events.find(({ type }) => type === GameEventType.DamageApplied)
+        ?.payload,
+    ).toMatchObject({ location: 'StructuralIntegrity', structureRemaining: 2 });
+    expect(stateOf(fighterOf(flown)).armorByArc).toEqual(
+      stateOf(fighterOf(session)).armorByArc,
+    );
+  });
+
+  it('rolls again for the next hex, with the structure that is left', () => {
+    const flown = fly(
+      battle({ currentSI: 3 }),
+      { velocity: 4, altitude: 7, turns: [] },
+      dice(1, 1, 1, 1),
+    );
+    expect(checksOf(flown)).toMatchObject([
+      { targetNumber: 7 },
+      { targetNumber: 8 },
+    ]);
+    expect(stateOf(fighterOf(flown)).currentSI).toBe(1);
+  });
+
+  it('fires the seat and loses the aircraft with the last point', () => {
+    const session = battle({ currentSI: 1 }, { autoEject: true });
+    const flown = fly(session, CLIMB, dice(1, 1));
+    expect(typesAfter(flown, session).slice(0, 3)).toEqual([
+      GameEventType.MovementDeclared,
+      GameEventType.PSRResolved,
+      GameEventType.UnitEjected,
+    ]);
+    expect(typesAfter(flown, session).slice(-2)).toEqual([
+      GameEventType.DamageApplied,
+      GameEventType.UnitDestroyed,
+    ]);
+    expect(fighterOf(flown)).toMatchObject({
+      destroyed: true,
+      hasEjected: true,
+    });
+  });
+
+  it.each([
+    ['wounds', [5, 6], 5],
+    ['spares', [6, 6], 4],
+  ])('G-forces above twice the health: the roll %s', (_, rolled, wounds) => {
+    const flown = fly(battle({}, { pilotWounds: 4 }), CLIMB, dice(...rolled));
+    // 2, 2 thrust too many, 2 for each of the 4 wounds.
+    expect(checksOf(flown)).toEqual([
+      expect.objectContaining({ reasonCode: 'g_forces', targetNumber: 12 }),
+    ]);
+    expect(fighterOf(flown).pilotWounds).toBe(wounds);
+  });
+
+  it('kills a pilot with one hit left', () => {
+    const flown = fly(battle({}, { pilotWounds: 5 }), CLIMB, dice(1, 1));
+    expect(fighterOf(flown).destroyed).toBe(true);
+    expect(flown.events.at(-1)?.payload).toMatchObject({
+      cause: 'pilot_death',
+    });
+  });
+
+  it('leaves the End phase only the roll for the thrust of the turn', () => {
+    const flown = fly(battle({ currentSI: 3 }), CLIMB, dice(1, 1));
+    const ended = rollSessionControlRolls(flown, dice(6, 6), grid);
+    expect(checksOf(ended).slice(1)).toMatchObject([
+      { reason: 'thrust above structural integrity', passed: true },
+    ]);
+  });
+
+  it('is recorded in a form that a saved battle may hold', () => {
+    const session = battle({ currentSI: 3 }, { pilotWounds: 4 });
+    const flown = fly(session, CLIMB, dice(1, 1, 1, 1));
+    const strain = flown.events.slice(session.events.length + 1);
+    expect(strain.map(({ type }) => type)).toEqual([
+      GameEventType.PSRResolved,
+      GameEventType.DamageApplied,
+      GameEventType.PSRResolved,
+      GameEventType.PilotHit,
+    ]);
+    for (const event of strain) {
+      const saved = REPLAY_BASELINE_DOMAIN_SCHEMA_PACK.find(
+        ({ eventType }) => eventType === event.type,
+      )?.schemas.at(-1);
+      expect(saved?.parse(event.payload)).toEqual(event.payload);
+    }
+  });
+});
 
 describe('a flight in a battle', () => {
   it('moves the aircraft and keeps its speed, height and path', () => {
@@ -143,6 +293,7 @@ describe('a flight in a battle', () => {
         'fighter',
         { velocity: 1, altitude: 5, turns: [] },
         grid,
+        noDice,
       ),
     ).toEqual({ ok: false, reason: 'It has flown this turn' });
   });
@@ -152,6 +303,7 @@ describe('a flight in a battle', () => {
       battle({ currentVelocity: 1 }),
       'fighter',
       grid,
+      noDice,
     );
     expect(fighterOf(flown).position).toEqual({ q: 0, r: -8 });
   });
@@ -163,7 +315,7 @@ describe('a flight in a battle', () => {
   ])('needs a pilot in control: %j %j', (aero, unit) => {
     const session = battle(aero, unit);
     const order = { velocity: 1, altitude: 5, turns: [] };
-    expect(flyAircraft(session, 'fighter', order, grid).ok).toBe(false);
+    expect(flyAircraft(session, 'fighter', order, grid, noDice).ok).toBe(false);
   });
 });
 
@@ -200,13 +352,14 @@ describe('off the map and back', () => {
       units: { ...session.currentState.units, fighter: due },
     });
     const order = { velocity: 1, altitude: 5, turns: [] };
-    expect(flyAircraft(waiting, 'fighter', order, grid).ok).toBe(false);
+    expect(flyAircraft(waiting, 'fighter', order, grid, noDice).ok).toBe(false);
     expect(
       flyAircraft(
         waiting,
         'fighter',
         { ...order, entry: { position: { q: 0, r: 8 }, facing: 0 } },
         grid,
+        noDice,
       ).ok,
     ).toBe(false);
     expect(entryHexes(due, grid)).toContainEqual({ q: 0, r: -8 });

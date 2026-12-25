@@ -10,6 +10,7 @@ import {
   type IStartupAttemptPayload,
 } from '@/types/gameplay';
 
+import { withoutSpentPods } from '../aerospace/podWeapons';
 import { addPendingPod } from '../designatorMarkers';
 import { updateUnitState } from './unitStatePatch';
 
@@ -77,7 +78,7 @@ export function applyAmmoConsumed(
       return undefined;
     }
 
-    return {
+    return withoutSpentPods({
       ...unit,
       ammoState: {
         ...ammoState,
@@ -86,7 +87,7 @@ export function applyAmmoConsumed(
           remainingRounds: payload.roundsRemaining,
         },
       },
-    };
+    });
   });
 }
 
@@ -109,11 +110,15 @@ export function applyDesignatorMarkerApplied(
 ): IGameState {
   return updateUnitState(state, payload.targetId, (target) => {
     if (payload.marker === 'tag') {
-      return target.tagDesignated
+      const side = state.units[payload.attackerId]?.side;
+      const taggedBy = target.taggedBy ?? [];
+      const adds = side !== undefined && !taggedBy.includes(side);
+      return target.tagDesignated && !adds
         ? undefined
         : {
             ...target,
             tagDesignated: true,
+            ...(adds ? { taggedBy: [...taggedBy, side] } : {}),
           };
     }
 

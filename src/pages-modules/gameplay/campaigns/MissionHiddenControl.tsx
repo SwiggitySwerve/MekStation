@@ -21,7 +21,7 @@ export function MissionHiddenControl({
     >
       <Select
         id="coop-hidden-information"
-        label="Hidden Information"
+        aria-label="Hidden Information"
         variant="compact"
         disabled={disabled}
         value={hidden}
@@ -30,9 +30,10 @@ export function MissionHiddenControl({
         description={
           <span className="text-sm">
             When on, the enemy stays hidden until one of your units sees it.
-            While such a battle runs, it cannot be corrected or rewound. If you
-            deploy nothing, you see everything and can reveal units. If the
-            battle is fought again, the enemy can be the same.
+            While such a battle runs, it cannot be rewound. If you deploy
+            nothing, you see everything and can reveal units and correct values;
+            otherwise nobody can correct the battle. If the battle is fought
+            again, the enemy can be the same.
           </span>
         }
       />

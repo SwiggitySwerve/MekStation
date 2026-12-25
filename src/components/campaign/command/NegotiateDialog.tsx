@@ -2,7 +2,7 @@
  * Bargains over one contract offer. Moves are tried here and only saved with
  * Agree to Terms; haggling is one saved attempt.
  */
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 import type { ICommandActionResult } from '@/stores/campaign/campaignCommandActions';
 import type { IContract } from '@/types/campaign/Mission';
@@ -104,6 +104,14 @@ export function NegotiateDialog({
       setSteps(next);
     }
   };
+  // The dialog's buttons would cover a new answer. An old one can wait below.
+  const about = useRef<HTMLParagraphElement>(null);
+  const answered = useRef(terms.haggle);
+  useEffect(() => {
+    if (terms.haggle && terms.haggle !== answered.current)
+      about.current?.scrollIntoView?.({ block: 'nearest' });
+    answered.current = terms.haggle;
+  }, [terms.haggle]);
   const save = (result: ICommandActionResult): boolean => {
     setRefusal(result.applied ? undefined : result.reason);
     return result.applied;
@@ -115,6 +123,7 @@ export function NegotiateDialog({
       onClose={onClose}
       title="Negotiate Terms"
       subtitle={offer.name}
+      className="max-w-2xl"
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
@@ -251,7 +260,12 @@ export function NegotiateDialog({
             </Button>
           )}
         </div>
-        <p id="haggle-about" className="text-text-theme-secondary mt-2 text-sm">
+        <p
+          ref={about}
+          id="haggle-about"
+          role="status"
+          className="text-text-theme-secondary mt-2 text-sm"
+        >
           {terms.haggle
             ? haggleResult(terms.haggle)
             : ((terms.locked?.length ? noException : noHaggle) ??

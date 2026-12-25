@@ -22,6 +22,12 @@ import {
 import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
 import { requestCoopSettlement } from '@/lib/campaign/coop/requestCoopSettlement';
 import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
+import {
+  missionArrivals,
+  readArrivalSpeeds,
+  reinforcementsAmong,
+  reinforcementTerms,
+} from '@/lib/campaign/encounter/missionArrivals';
 import { readCampaignLaunchHead } from '@/lib/campaign/encounter/readCampaignLaunchHead';
 import {
   classifyLaunchFailure,
@@ -31,6 +37,7 @@ import { readLaunchAssignedDesigns } from '@/lib/campaign/readiness/assignedDesi
 import { fetchCanonicalCatalogSnapshot } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
 import { selectedRosterUnitsForLaunch } from '@/lib/campaign/readiness/missionReadinessProjection';
 import { buildEncounterDetailHref } from '@/lib/encounters/encounterRouteIdentity';
+import { commandRoster } from '@/stores/campaign/campaignForceActions';
 import { syncCampaignPilotRecords } from '@/stores/campaign/campaignPilotRecords';
 import { withRoomAdvice } from '@/stores/campaign/campaignStorageFull';
 import {
@@ -386,15 +393,27 @@ export async function prepareSoloMissionEncounter({
   const battle = battleToFight(campaign.missions.get(missionKey), battleKey);
   if (battle && waitingResult(battle, store.getState().pendingBattleOutcomes))
     throw new Error(ALREADY_FOUGHT);
+  const { pilots, units } = useCampaignRosterStore.getState();
+  const terms = reinforcementTerms(
+    campaign,
+    missionKey,
+    battle,
+    commandRoster(),
+  );
   const result = await materializeCampaignMissionEncounter({
     campaign,
     missionId: missionKey,
     battle,
     rosterUnits,
+    arrivals: missionArrivals(
+      terms,
+      rosterUnits.map(({ unitId }) => unitId),
+      await readArrivalSpeeds(reinforcementsAmong(terms, rosterUnits)),
+    ),
     readinessContext: {
       campaign,
-      pilots: useCampaignRosterStore.getState().pilots,
-      rosterUnits: useCampaignRosterStore.getState().units,
+      pilots,
+      rosterUnits: units,
       authority: launchHead.readinessAuthority,
     },
     catalog,

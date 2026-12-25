@@ -1,3 +1,5 @@
+import { CONVOY_SIZE } from '@/utils/gameplay/convoy/convoy';
+
 /** Players who can put units into one co-op battle: the game master and two more. */
 export const MISSION_DEPLOY_LIMIT = 3;
 
@@ -15,8 +17,9 @@ export function largestEnemy(playerUnits: number): number {
 
 /**
  * Most units one co-op mission match holds, the enemy included: every place
- * taken by a full force, and the largest enemy they can meet.
+ * taken by a full force, and the largest enemy they can meet with a convoy.
  */
 export const COOP_MISSION_UNIT_LIMIT =
   MISSION_DEPLOY_LIMIT * COOP_FORCE_UNIT_LIMIT +
-  largestEnemy(MISSION_DEPLOY_LIMIT * COOP_FORCE_UNIT_LIMIT);
+  largestEnemy(MISSION_DEPLOY_LIMIT * COOP_FORCE_UNIT_LIMIT) +
+  CONVOY_SIZE;

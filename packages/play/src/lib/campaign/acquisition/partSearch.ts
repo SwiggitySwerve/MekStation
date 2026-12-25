@@ -69,7 +69,7 @@ export function createAcquisitionEvent(
 ): IDayEvent {
   const what = `${displayPartNames(request.partName)} (${request.quantity}x)`;
   const headline = {
-    acquisition_success: `Acquisition successful: ${what}`,
+    acquisition_success: `Acquisition successful: ${what}${deliveryDate ? `, arrives ${deliveryDate.slice(0, 10)}` : ''}`,
     acquisition_failure: `Acquisition failed: ${what}`,
     acquisition_search: `Searched for ${what}`,
     delivery: `Delivery arrived: ${what}`,

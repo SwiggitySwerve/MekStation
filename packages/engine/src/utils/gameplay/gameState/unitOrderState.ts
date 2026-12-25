@@ -14,10 +14,10 @@ import { updateUnitState } from './unitStatePatch';
 
 export function applyUnitOrderGiven(
   state: IGameState,
-  { unitId, order }: IUnitOrderGivenPayload,
+  { unitId, order, charge }: IUnitOrderGivenPayload,
 ): IGameState {
   return isDemolitionOrder(order)
-    ? stateAfterDemolitionOrder(state, unitId, order)
+    ? stateAfterDemolitionOrder(state, unitId, order, charge)
     : updateUnitState(state, unitId, (unit) => unitAfterOrder(unit, order));
 }
 

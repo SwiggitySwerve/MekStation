@@ -2,19 +2,17 @@
 import type { IQuickGameInstance, IQuickGameUnit } from '@/types/quickgame';
 
 import { createQuickGameUnitRecord } from '@/lib/battle-session/quickGameBV';
+import { CONVOY_SIZE, CONVOY_TRUCK } from '@/utils/gameplay/convoy/convoy';
 
 import { quickGameConvoySide } from './quickGameScenarios';
 
-const CONVOY_SIZE = 4;
-
 /**
- * The published unarmed Flatbed Truck (Introductory, wheeled 5/8). Recorded at
- * 0 Battle Value: a truck counts in no balance.
+ * The convoy's trucks, recorded at 0 Battle Value: a truck counts in no balance.
  */
 function convoyTrucks(): IQuickGameUnit[] {
   return Array.from({ length: CONVOY_SIZE }, (_, index) => ({
     ...createQuickGameUnitRecord({
-      sourceUnitId: 'vehicles:flatbed-truck',
+      sourceUnitId: CONVOY_TRUCK,
       name: `Convoy Truck ${index + 1}`,
       chassis: 'Flatbed Truck',
       variant: '',

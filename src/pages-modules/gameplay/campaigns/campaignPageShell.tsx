@@ -459,6 +459,7 @@ export function CampaignPageFrame({
       subtitle={subtitle}
       maxWidth="wide"
       breadcrumbs={breadcrumbs}
+      hideBreadcrumbsOnPhone
     >
       <CampaignNavigation
         campaignId={campaign.id}

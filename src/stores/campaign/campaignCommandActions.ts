@@ -42,6 +42,10 @@ import {
   createAcquisitionRequest,
   normalizeShoppingList,
 } from '@/lib/campaign/acquisition/shoppingList';
+import {
+  acceptedContractMessage,
+  hiredMessage,
+} from '@/lib/campaign/activity/activityMessages';
 import { acceptContract as acceptContractEngine } from '@/lib/campaign/contractMarket';
 import { signedContract } from '@/lib/campaign/contracts/contractArrival';
 import { companyPartPrice } from '@/lib/campaign/contracts/employerSupport';
@@ -69,6 +73,7 @@ import { createCampaignLoan } from '@/types/campaign/CampaignLoan';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
 
+import { logAction } from './campaignActionLog';
 import { getCampaignStoreForRoster } from './campaignStoreAccessor';
 import { hostChoiceRefusal } from './hostChoiceRefusal';
 import { addMissionsToStore } from './missionsStoreSync';
@@ -328,13 +333,14 @@ export function hireCandidate(offerId: string): ICommandActionResult {
           description: `Hired ${hired.name} (${hired.role})`,
         }),
       };
+  const recruit = recruitRosterEntry(hired, campaign.currentDate);
   try {
     // Commit both first: a reentrant hire sees the consumed offer and payment.
     store.getState().updateCampaign({
       finances,
       personnelMarket: market.filter((offer) => offer.id !== offerId),
     } as Partial<ICampaign>);
-    roster.addPilot(recruitRosterEntry(hired, campaign.currentDate));
+    roster.addPilot(recruit);
   } catch (error) {
     store.setState({ campaign });
     useCampaignRosterStore.setState({ pilots: roster.pilots });
@@ -346,6 +352,16 @@ export function hireCandidate(offerId: string): ICommandActionResult {
           : 'Could not enroll the candidate.',
     };
   }
+  logAction({
+    id: `act-hired-${offerId}`,
+    category: 'personnel',
+    message: hiredMessage(hired.name, cost.amount),
+    payload: {
+      pilotId: recruit.pilotId,
+      pilotName: hired.name,
+      event: 'hired',
+    },
+  });
   useCampaignPersistenceStore.getState().markDirty();
   return { applied: true };
 }
@@ -426,6 +442,16 @@ export function takeLoan(params: ITakeLoanParams): ICommandActionResult {
     ];
 
     result = { applied: true };
+    logAction({
+      id: `act-${loan.id}`,
+      category: 'finances',
+      message: transaction.description,
+      payload: {
+        event: 'income',
+        amount: principal.amount,
+        currency: 'C-bills',
+      },
+    });
     return {
       finances,
       loans: nextLoans,
@@ -492,6 +518,16 @@ export function acceptContractOffer(contractId: string): ICommandActionResult {
     );
 
     result = { applied: true };
+    logAction({
+      id: `act-contract-accepted-${contractId}`,
+      category: 'finances',
+      message: acceptedContractMessage(offer.name, offer.employerId),
+      payload: {
+        event: 'day-event',
+        dayEventType: 'contract_accepted',
+        severity: 'info',
+      },
+    });
     return {
       missions: accepted.missions,
       factionStandings: standingsAfterAccept(

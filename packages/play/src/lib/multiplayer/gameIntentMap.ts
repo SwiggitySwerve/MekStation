@@ -32,6 +32,7 @@ import {
   type IGmCorrectionAppliedPayload,
   type MovementEnhancementActivationKind,
   type MovementStateOrder,
+  type IUnitOrderChoice,
   type UnitOrder,
 } from '@/types/gameplay/GameSessionInterfaces';
 import {
@@ -112,10 +113,9 @@ export interface ISwitchEquipmentPayload {
   readonly weaponId?: string;
 }
 
-export interface IUnitOrderPayload {
+export interface IUnitOrderPayload extends IUnitOrderChoice {
   readonly unitId: string;
   readonly order: UnitOrder | MovementStateOrder;
-  readonly troopers?: number;
 }
 
 export interface IFlyPayload {

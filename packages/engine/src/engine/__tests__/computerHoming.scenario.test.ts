@@ -135,26 +135,28 @@ describe('the computer with homing Arrow IV', () => {
     expect(round.homing).toEqual(marked ? { targetId: 'target' } : {});
   });
 
-  it('sends a homing round far out while its side is marking', () => {
+  it.each([
+    ['its own side', GameSide.Player, true],
+    ['another side', GameSide.Opponent, undefined],
+  ])('sends a homing round far out for a mark of %s', (_, side, homing) => {
     const battle = catalogBattle(ATLAS_C3, 20);
     const session = battle.session.getSession();
     const { units } = session.currentState;
     const marked = {
       ...units,
-      target: { ...units.target, tagDesignated: true },
+      target: { ...units.target, tagDesignated: true, taggedBy: [side] },
     };
-    expect(
-      chooseArtilleryOrder({
-        log: {
-          ...session,
-          currentState: { ...session.currentState, units: marked },
-        },
-        grid,
-        unitId: 'attacker',
-        weapons: battle.attacker.weapons,
-        known: marked,
-      }),
-    ).toMatchObject({ homing: true, hex: units.target.position });
+    const given = chooseArtilleryOrder({
+      log: {
+        ...session,
+        currentState: { ...session.currentState, units: marked },
+      },
+      grid,
+      unitId: 'attacker',
+      weapons: battle.attacker.weapons,
+      known: marked,
+    });
+    expect(given?.homing).toBe(homing);
   });
 
   it('fires standard rounds where nobody can mark', () => {

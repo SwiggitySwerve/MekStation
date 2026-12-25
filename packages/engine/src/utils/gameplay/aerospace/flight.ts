@@ -62,6 +62,8 @@ export interface IFlight {
   readonly thrust: number;
   /** The most thrust spent without entering a new hex. */
   readonly thrustInOneHex: number;
+  /** The thrust spent before each new hex and after the last, without zeros. */
+  readonly thrustByHex: readonly number[];
   readonly overThrust: boolean;
   /** Fuel burnt, in a battle where fuel counts. */
   readonly fuel?: number;
@@ -154,7 +156,7 @@ export function flyPath(
 
   let thrust = Math.abs(velocity - aircraft.velocity);
   let sinceHex = thrust;
-  let thrustInOneHex = 0;
+  const thrustByHex: number[] = [];
   let { facing, straightHexes } = aircraft;
   let turnsSinceEight = 0;
   let leftMap = false;
@@ -190,7 +192,7 @@ export function flyPath(
       break;
     }
     path.push(next);
-    thrustInOneHex = Math.max(thrustInOneHex, sinceHex);
+    if (sinceHex > 0) thrustByHex.push(sinceHex);
     sinceHex = 0;
     straightHexes++;
     // Eight straight hexes allow the next turn (MoveStep.java:597-601).
@@ -200,7 +202,7 @@ export function flyPath(
 
   const climb = Math.max(0, altitude - aircraft.altitude) * THRUST_PER_ALTITUDE;
   thrust += climb;
-  thrustInOneHex = Math.max(thrustInOneHex, sinceHex + climb);
+  if (sinceHex + climb > 0) thrustByHex.push(sinceHex + climb);
   // A spheroid sinks without thrust or a descent, any other aircraft when it
   // stalls over the map (MovePathHandler.java:1396-1430).
   const sinks =
@@ -219,7 +221,8 @@ export function flyPath(
       altitude: sinks ? altitude - 1 : altitude,
       straightHexes,
       thrust,
-      thrustInOneHex,
+      thrustInOneHex: Math.max(0, ...thrustByHex),
+      thrustByHex,
       overThrust: thrust > safeThrust,
       leftMap,
     },

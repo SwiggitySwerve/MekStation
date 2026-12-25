@@ -13,13 +13,23 @@ const hue = (accent: string) =>
 
 it("gives every occupied slot its owner hue and that hue's fill, and empty slots none", () => {
   expect(
-    getSlotColorStyle({ index: 0, type: 'equipment', name: 'Heat Sink' }),
+    getSlotColorStyle({
+      index: 0,
+      type: 'equipment',
+      category: EquipmentCategory.MISC_EQUIPMENT,
+      name: 'Heat Sink',
+    }),
   ).toEqual({
     '--critical-slot-color': hue(HEATSINK_COLORS.accentBorder),
     '--critical-slot-fill': SLOT_FILLS['cyan-400'],
   });
   expect(
-    getSlotColorStyle({ index: 0, type: 'equipment', name: 'Medium Laser' }),
+    getSlotColorStyle({
+      index: 0,
+      type: 'equipment',
+      category: EquipmentCategory.ENERGY_WEAPON,
+      name: 'Medium Laser',
+    }),
   ).toEqual({
     '--critical-slot-color': 'var(--color-yellow-300)',
     '--critical-slot-fill': SLOT_FILLS['yellow-300'],
@@ -31,7 +41,12 @@ it("gives every occupied slot its owner hue and that hue's fill, and empty slots
     '--critical-slot-fill': SLOT_FILLS['orange-400'],
   });
   expect(
-    getSlotColorStyle({ index: 0, type: 'equipment', name: 'LRM 20 Ammo' }),
+    getSlotColorStyle({
+      index: 0,
+      type: 'equipment',
+      category: EquipmentCategory.AMMUNITION,
+      name: 'LRM 20 Ammo',
+    }),
   ).toEqual({
     '--critical-slot-color': 'var(--color-teal-500)',
     '--critical-slot-fill': SLOT_FILLS['teal-500'],
@@ -40,7 +55,12 @@ it("gives every occupied slot its owner hue and that hue's fill, and empty slots
 });
 
 it('keeps the same owner classes for single slots and every merged row', () => {
-  const single = { index: 0, type: 'equipment' as const, name: 'AC/20' };
+  const single = {
+    index: 0,
+    type: 'equipment' as const,
+    category: EquipmentCategory.BALLISTIC_WEAPON,
+    name: 'AC/20',
+  };
   const expected = getEquipmentSurfaceClasses(
     EquipmentCategory.BALLISTIC_WEAPON,
     'AC/20',
