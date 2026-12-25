@@ -31,9 +31,10 @@ import {
   createGameSession,
   startGame,
 } from '@/utils/gameplay/gameSession';
+import { loadTogether } from '@/utils/loadTogether';
 import { logger } from '@/utils/logger';
 
-import type { CustomUnitDefinitionReader, IAdaptedUnit } from './types';
+import type { CustomUnitDefinitionReader } from './types';
 
 import { gameUnitsWithAdaptedCombatSeeds } from './InteractiveSession.setup';
 
@@ -52,8 +53,7 @@ export async function deriveCombatSeededGameUnits(
   readCustom?: CustomUnitDefinitionReader,
 ): Promise<readonly IGameUnit[]> {
   const { adaptUnit } = await import('./adapters/CompendiumAdapter');
-  const adapted: IAdaptedUnit[] = [];
-  for (const gameUnit of units) {
+  const adapted = await loadTogether(units, async (gameUnit) => {
     const adaptedUnit = await adaptUnit(
       gameUnit.unitRef,
       {
@@ -67,11 +67,15 @@ export async function deriveCombatSeededGameUnits(
           `(unitRef '${gameUnit.unitRef}') not found in the canonical ` +
           `catalog - launching without combat seeds for this unit.`,
       );
-      continue;
+      return null;
     }
-    adapted.push({ ...adaptedUnit, id: gameUnit.id });
-  }
-  return gameUnitsWithAdaptedCombatSeeds(units, adapted, []);
+    return { ...adaptedUnit, id: gameUnit.id };
+  });
+  return gameUnitsWithAdaptedCombatSeeds(
+    units,
+    adapted.filter((unit) => unit !== null),
+    [],
+  );
 }
 
 /**

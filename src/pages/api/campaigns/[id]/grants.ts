@@ -3,7 +3,8 @@
  *
  * GET lists the grants on a campaign this server owns (including revoked
  * ones, which carry `revokedAt`). POST issues a new grant. DELETE
- * revokes one by `grantId`.
+ * revokes one by `grantId`, and removes its holder from the running co-op
+ * session as Remove Player does.
  *
  * TWO independent gates, because they answer different questions and
  * conflating them was finding #21:
@@ -65,6 +66,7 @@ function statusForRefusal(reason: CampaignShareRefusalReason): number {
   if (reason === 'not-source') return 403;
   if (reason === 'not-campaign-gm') return 403;
   if (reason === 'solo-workspace') return 403;
+  if (reason === 'player-not-removed') return 409;
   if (reason === 'campaign-unreadable') return 500;
   return 400;
 }
@@ -176,7 +178,13 @@ export default async function handler(
           res.status(400).json({ error: 'missing grantId' });
           return;
         }
-        const revoked = revokeShareGrant(db, id, grantId, nowIso, callerId);
+        const revoked = await revokeShareGrant(
+          db,
+          id,
+          grantId,
+          nowIso,
+          callerId,
+        );
         if (revoked.kind !== 'ok') {
           res
             .status(statusForRefusal(revoked.reason))

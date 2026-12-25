@@ -4,13 +4,14 @@ import type { CoopParticipant } from '@/lib/campaign/coop/coopParticipants';
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignRow } from '@/components/campaign/CampaignRow';
-import { Badge, Button, Dialog, Notice } from '@/components/ui';
+import { Badge, Button } from '@/components/ui';
 import { getActiveCampaignSyncTransport } from '@/lib/campaign/coop/campaignSyncTransport';
 import {
   getCoopMatchId,
   type ICoopSession,
 } from '@/types/campaign/CoopSession';
 
+import { RemovePlayerDialog } from './RemovePlayerDialog';
 import { coopMemberName, useCoopParticipants } from './useCoopParticipants';
 
 /** How long a removal may go unanswered before it is reported as failed. */
@@ -73,27 +74,17 @@ function HostPlayers({
 }): React.ReactElement | null {
   const { list, refresh } = useCoopParticipants(matchId);
   const [leaving, setLeaving] = useState<CoopParticipant | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
 
   if (!list) return null;
 
-  const close = (): void => {
-    setLeaving(null);
-    setFailed(false);
-  };
-  const remove = async (member: CoopParticipant): Promise<void> => {
-    setBusy(true);
-    setFailed(false);
+  const remove = async (member: CoopParticipant): Promise<boolean> => {
     const removed = await sendRemoval(
       matchId,
       list.campaignId,
       member.participantId,
     );
     await refresh();
-    setBusy(false);
-    if (removed) close();
-    else setFailed(true);
+    return removed;
   };
 
   return (
@@ -128,37 +119,11 @@ function HostPlayers({
         ))}
       </ul>
       {leaving && (
-        <Dialog
-          isOpen
-          onClose={close}
-          preventClose={busy}
-          title="Remove Player?"
-          footer={
-            <div className="flex flex-wrap justify-end gap-3">
-              <Button variant="ghost" onClick={close} disabled={busy}>
-                Keep Player
-              </Button>
-              <Button
-                variant="danger-confirm"
-                onClick={() => void remove(leaving)}
-                disabled={busy}
-              >
-                {busy ? 'Removing...' : 'Remove Player'}
-              </Button>
-            </div>
-          }
-        >
-          <p className="text-text-theme-secondary text-sm">
-            {coopMemberName(leaving)} stops receiving this campaign and is
-            disconnected from any battle being fought. They cannot rejoin this
-            session, even with the room code. To let them back in, end the
-            session, host it again and send them the new room code.
-          </p>
-          <Notice className="mt-3">
-            {failed &&
-              'The player could not be removed. Check the session connection and try again.'}
-          </Notice>
-        </Dialog>
+        <RemovePlayerDialog
+          playerName={coopMemberName(leaving)}
+          onRemove={() => remove(leaving)}
+          onClose={() => setLeaving(null)}
+        />
       )}
     </CampaignPanel>
   );

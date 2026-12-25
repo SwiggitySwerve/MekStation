@@ -95,7 +95,18 @@ describe('buildBoard3D', () => {
     expect(board.floorY).toBeLessThan(water?.topY ?? 0);
   });
 
-  it('scatters trees only in woods', () => {
+  it('scatters trees in jungle by its level, as in woods', () => {
+    const board = buildBoard3D(1, [
+      terrain(0, 0, 0, TerrainType.Jungle, 1),
+      terrain(1, 0, 0, TerrainType.Jungle, 2),
+      terrain(0, 1, 0, TerrainType.Jungle, 3),
+    ]);
+    expect(board.byKey.get('0,0')?.treeCount).toBe(3);
+    expect(board.byKey.get('1,0')?.treeCount).toBe(6);
+    expect(board.byKey.get('0,1')?.treeCount).toBe(9);
+  });
+
+  it('scatters trees in woods and none on open ground', () => {
     const board = buildBoard3D(1, [
       terrain(0, 0, 0, TerrainType.HeavyWoods, 1),
       terrain(1, 0, 0, TerrainType.LightWoods, 1),

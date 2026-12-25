@@ -3,7 +3,7 @@ import type { IQuickGameUnitRequest } from '@/types/quickgame';
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import { resolveQuickGameDefinitionBV } from '@/lib/battle-session/quickGameBV';
 import { quickGameTonnage } from '@/lib/battle-session/quickGameTonnage';
-import { fetchCanonicalCatalogSnapshot } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
+import { fetchCustomCombatRefs } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { parseUnitReference } from '@/types/unit/UnitIndex';
@@ -23,20 +23,17 @@ export class SavedQuickGameDesignError extends Error {}
 export async function listQuickGameSavedDesigns(): Promise<
   readonly ICampaignSavedDesign[]
 > {
-  const [designs, catalog] = await Promise.all([
+  const [designs, combatRefs] = await Promise.all([
     listCampaignSavedDesigns(),
-    fetchCanonicalCatalogSnapshot(),
+    fetchCustomCombatRefs(),
   ]);
-  if (catalog.status !== 'ready' || !catalog.customCombatRefs) {
+  if (!combatRefs) {
     throw new SavedQuickGameDesignError(
       'Saved combat designs are unavailable. Retry the catalog.',
     );
   }
   const refsById = new Map(
-    Array.from(catalog.customCombatRefs, (ref) => [
-      parseUnitReference(ref).id,
-      ref,
-    ]),
+    Array.from(combatRefs, (ref) => [parseUnitReference(ref).id, ref]),
   );
   return designs.flatMap((design) => {
     const ref = refsById.get(design.id);

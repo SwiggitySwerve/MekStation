@@ -105,3 +105,20 @@ it("leaves an enemy's demolition orders out of the log, and no others", () => {
     ),
   ).toEqual(kept);
 });
+
+it("leaves an enemy's find of hidden mines out of the log, not one's own", () => {
+  const find = (detectingSide: GameSide) =>
+    event(GameEventType.MinefieldChanged, 'probe', {
+      operation: 'detect',
+      reason: 'detection',
+      hex: { q: 1, r: 2 },
+      minefield: { damagePerLeg: 0, hidden: true },
+      detectingSide,
+    });
+  const events = [find(GameSide.Player), find(GameSide.Opponent)];
+  expect(withoutEnemySecrets(events, units, GameSide.Player)).toEqual([
+    events[0],
+  ]);
+  const own = events.slice(0, 1);
+  expect(withoutEnemySecrets(own, units, GameSide.Player)).toEqual(own);
+});

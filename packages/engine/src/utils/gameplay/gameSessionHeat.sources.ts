@@ -62,6 +62,7 @@ import {
   radicalHeatSinkCooling,
   radicalHeatSinkDamageHeat,
 } from './radicalHeatSinks';
+import { unitWaterDepth } from './unitInWater';
 
 function applyWeaponCoolingQuirks(
   baseHeat: number,
@@ -373,14 +374,9 @@ function calculateHeatDissipation(
       (context.unit.heatSinks ?? BASE_HEAT_SINKS) -
         (context.unitState.componentDamage?.heatSinksDestroyed ?? 0),
     );
-  const waterDepth =
-    context.options?.getWaterDepth !== undefined &&
-    !isRepresentedAerospaceAirborne(context.unitState)
-      ? context.options.getWaterDepth(
-          context.unitId,
-          context.unitState.position,
-        )
-      : 0;
+  const waterDepth = isRepresentedAerospaceAirborne(context.unitState)
+    ? 0
+    : unitWaterDepth(context.options?.board, context.unitState);
   const waterBonus = getWaterCoolingBonus(
     waterDepth,
     sinkCapacity,
