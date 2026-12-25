@@ -329,7 +329,7 @@ export function EncounterBattleSettingsCard({
                 <span className="text-accent">•</span>
                 {getVictoryConditionLabel(victoryCondition)}
                 {victoryCondition.turnLimit &&
-                  ` (${victoryCondition.turnLimit} turns)`}
+                  ` (${plural(victoryCondition.turnLimit, 'turn')})`}
                 {victoryCondition.threshold &&
                   ` (${victoryCondition.threshold}%)`}
                 {victoryDecidedByNote(victoryCondition.type) && (

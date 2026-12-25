@@ -28,6 +28,7 @@ import { FolderBar } from '@/components/units/folders/UnitFolderBar';
 import { derivePilotStats } from '@/lib/campaign/awards/derivePilotStats';
 import { usePilotSelector, useFilteredPilots } from '@/stores/usePilotStore';
 import { IPilot, PilotStatus, PilotType, getPilotRating } from '@/types/pilot';
+import { plural } from '@/utils/formatting/plural';
 
 // =============================================================================
 // Pilot Card Component
@@ -84,8 +85,8 @@ function PilotCard({ pilot }: { pilot: IPilot }): React.ReactElement {
         {/* Career stats preview, from the vault battle records */}
         {career.missionsCompleted > 0 && (
           <div className="text-text-theme-secondary flex gap-4 text-xs">
-            <span>{career.missionsCompleted} missions</span>
-            <span>{combat.totalKills} kills</span>
+            <span>{plural(career.missionsCompleted, 'mission')}</span>
+            <span>{plural(combat.totalKills, 'kill')}</span>
           </div>
         )}
 
