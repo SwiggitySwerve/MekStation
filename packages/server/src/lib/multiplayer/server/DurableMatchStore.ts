@@ -153,7 +153,6 @@ import {
 import { MatchReplayMarks } from './DurableMatchStore.replays';
 import {
   COMBAT_OUTCOME_COLUMNS,
-  EVENTS_SUPERSEDED_TABLE,
   deleteSupersededRowsForMatches,
   migrateMatchStoreSupersession,
   supersedeMatchStoreFrom,
@@ -194,6 +193,12 @@ import {
   resolveMatchCommitExpectedRevision,
   storeExpectedRevision,
 } from './matchCommitJournalHead';
+import {
+  defaultDbPath,
+  EVENTS_SUPERSEDED_TABLE,
+  STALE_LOBBY_AGE_MS,
+  STALE_LOBBY_SQL,
+} from './matchDatabaseFile';
 import { lobbyMatchMeta, metaRevision, patchMatchMeta } from './matchRoomCodes';
 import {
   mirrorMatchBatchToJournal,
@@ -204,13 +209,6 @@ import { digestCommandPostState } from './ServerMatchHostDecision';
 // =============================================================================
 // Constants
 // =============================================================================
-
-/**
- * How long a lobby that never started stays after its last change before
- * `removeStaleLobbies` removes it. Finished and running matches have no age
- * limit.
- */
-export const STALE_LOBBY_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
  * Removes matches with all their rows. The foreign keys cascade from
@@ -224,15 +222,6 @@ function removeMatchRows(
   deleteSupersededRowsForMatches(db, matchIds);
   const remove = db.prepare('DELETE FROM mp_matches WHERE match_id = ?');
   for (const matchId of matchIds) remove.run(matchId);
-}
-
-/**
- * Default on-disk location for the multiplayer match database.
- * Resolved lazily (not at module-eval time) so a test or deploy can
- * set `MULTIPLAYER_DB_PATH` before the first store is constructed.
- */
-export function defaultDbPath(): string {
-  return process.env.MULTIPLAYER_DB_PATH || './data/multiplayer-matches.db';
 }
 
 // =============================================================================
@@ -304,26 +293,6 @@ const SCHEMA_SQL = `
     ON mp_match_outbox(match_id, published_at, sequence);
   CREATE INDEX IF NOT EXISTS idx_mp_combat_outcome_outbox_pending
     ON mp_combat_outcome_outbox(match_id, published_at);
-`;
-
-/** The lobbies `removeStaleLobbies` may remove; `?` is the age cutoff. */
-const STALE_LOBBY_SQL = `
-  SELECT match_id FROM mp_matches AS m
-  WHERE status = 'lobby' AND updated_at < ?
-    AND json_extract(meta_json, '$.coopCampaign') IS NULL
-    AND json_extract(meta_json, '$.coopMission') IS NULL
-    AND NOT EXISTS (
-      SELECT 1 FROM mp_match_events AS e
-      WHERE e.match_id = m.match_id
-        AND COALESCE(json_extract(e.event_json, '$.type'), '')
-          NOT IN ('${GameEventType.GameCreated}', '${GameEventType.GameStarted}')
-    )
-    AND NOT EXISTS (
-      SELECT 1 FROM ${EVENTS_SUPERSEDED_TABLE} AS s WHERE s.match_id = m.match_id
-    )
-    AND NOT EXISTS (
-      SELECT 1 FROM mp_combat_outcome_outbox AS o WHERE o.match_id = m.match_id
-    )
 `;
 
 // =============================================================================

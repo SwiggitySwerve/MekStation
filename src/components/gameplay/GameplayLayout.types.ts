@@ -105,8 +105,6 @@ export interface GameplayLayoutProps {
   onAction: TacticalActionHandler;
   /** Callback when hex is clicked */
   onHexClick?: (hex: { q: number; r: number }) => void;
-  /** Can the player undo? */
-  canUndo?: boolean;
   /** Is it the player's turn? */
   isPlayerTurn?: boolean;
   /** Unit weapon data for record sheet */
@@ -136,22 +134,12 @@ export interface GameplayLayoutProps {
   hitChance?: number | null;
   /** Valid target unit IDs */
   validTargetIds?: readonly string[];
-  /** Movement range hexes for map display */
-  movementRange?: readonly IMovementRangeHex[];
-  hoveredHex?: IHexCoordinate | null;
-  hoverMovementInfo?: IMovementRangeHex;
-  highlightPath?: readonly IHexCoordinate[];
-  hoverMpCost?: number;
-  hoverUnreachable?: boolean;
   mpLegend?: MapMovementPointLegendState;
   onMovementModeSelect?: (mode: MapMovementKind) => void;
-  onHexHover?: (hex: IHexCoordinate | null) => void;
   /**
-   * Hover-derived movement outputs for a hovered hex (perf P2). When given,
-   * the layout owns the hovered hex and derives `movementRange`,
-   * `hoverMovementInfo`, `highlightPath`, `hoverMpCost` and
-   * `hoverUnreachable` from it, so a hover never re-renders the page; the
-   * matching props and `onHexHover` are then ignored.
+   * The hexes to move to and what the hovered hex adds (perf P2). The layout
+   * owns the hovered hex, so a hover never re-renders the page. Without it
+   * the map shows no movement.
    */
   resolveMovementHover?: (
     hoveredHex: IHexCoordinate | null,

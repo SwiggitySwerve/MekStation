@@ -11,7 +11,7 @@ import {
   rejectUnexpectedMethod,
   type ApiErrorResponse,
 } from '@/api-routes/routeHelpers';
-import { MATCH_STORE_USER_VERSION } from '@/lib/multiplayer/server/DurableMatchStore.supersede';
+import { MATCH_STORE_USER_VERSION } from '@/lib/multiplayer/server/matchDatabaseFile';
 import { newerDatabaseError } from '@/services/persistence/SQLiteService';
 
 export default function handler(

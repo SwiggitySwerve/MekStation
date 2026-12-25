@@ -428,9 +428,9 @@ export async function unlockIdentity(
 }
 
 /**
- * Extract public identity from full identity (safe to share)
+ * The public fields of an identity, stored or unlocked (safe to share)
  */
-export function getPublicIdentity(identity: IVaultIdentity): IPublicIdentity {
+export function getPublicIdentity(identity: IPublicIdentity): IPublicIdentity {
   return {
     displayName: identity.displayName,
     publicKey: identity.publicKey,

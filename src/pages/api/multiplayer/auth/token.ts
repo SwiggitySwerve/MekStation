@@ -35,19 +35,11 @@ import {
   rejectRateLimited,
 } from '@/lib/api/security';
 import { TokenIssueBodySchema } from '@/lib/api/securitySchemas';
-import { canonicalTokenPayload } from '@/lib/multiplayer/server/auth';
+import { issuePlayerToken } from '@/lib/multiplayer/client/issuePlayerToken';
 import { getDefaultPlayerStore } from '@/lib/multiplayer/server/InMemoryPlayerStore';
-import { derivePlayerId } from '@/lib/multiplayer/server/playerIdFromPublicKey';
 import { getIdentityRepository } from '@/services/vault/IdentityRepository';
-import {
-  fromBase64,
-  signData,
-  unlockIdentity,
-} from '@/services/vault/IdentityService';
-import {
-  encodeTokenForWire,
-  type IPlayerToken,
-} from '@/types/multiplayer/Player';
+import { unlockIdentity } from '@/services/vault/IdentityService';
+import { encodeTokenForWire } from '@/types/multiplayer/Player';
 
 // =============================================================================
 // Constants
@@ -70,26 +62,6 @@ interface IIssueResponse {
 
 interface IErrorResponse {
   error: string;
-}
-
-// =============================================================================
-// Helpers
-// =============================================================================
-
-/**
- * Convert a Uint8Array to base64 — mirrors the helper in
- * `client/issuePlayerToken.ts` so the server signs with the same byte
- * encoding the client validators expect.
- */
-function toBase64(bytes: Uint8Array): string {
-  if (typeof Buffer !== 'undefined') {
-    return Buffer.from(bytes).toString('base64');
-  }
-  let binary = '';
-  for (let i = 0; i < bytes.length; i += 1) {
-    binary += String.fromCharCode(bytes[i]);
-  }
-  return btoa(binary);
 }
 
 // =============================================================================
@@ -131,7 +103,7 @@ export default async function handler(
 
   // Load + unlock the active identity. We never persist the unlocked
   // identity beyond this request — the decrypted private key lives in
-  // function scope and is GC'd after `signData` returns.
+  // function scope and is GC'd after the token is signed.
   const repository = getIdentityRepository();
   const stored = await repository.getActive();
   if (!stored) {
@@ -147,27 +119,9 @@ export default async function handler(
     return;
   }
 
-  // Mint the token. Mirrors `client/issuePlayerToken.ts` byte-for-byte
-  // so the server-side verification path accepts what we sign here.
   try {
-    const publicKeyBytes = fromBase64(identity.publicKey);
-    const privateKeyBytes = fromBase64(identity.privateKey);
-    const playerId = derivePlayerId(publicKeyBytes);
-    const nowMs = Date.now();
-    const issuedAt = new Date(nowMs).toISOString();
-    const expiresAt = new Date(nowMs + ttl).toISOString();
-
-    const payload = canonicalTokenPayload({ playerId, issuedAt, expiresAt });
-    const payloadBytes = new TextEncoder().encode(payload);
-    const signatureBytes = await signData(payloadBytes, privateKeyBytes);
-
-    const token: IPlayerToken = {
-      playerId,
-      issuedAt,
-      expiresAt,
-      publicKey: toBase64(publicKeyBytes),
-      signature: toBase64(signatureBytes),
-    };
+    const token = await issuePlayerToken(identity, { ttlMs: ttl });
+    const { playerId, expiresAt } = token;
 
     const finalDisplayName = displayName ?? identity.displayName;
     // Other players see this name on the seat and in the co-op player list.

@@ -462,21 +462,12 @@ describe('gmTacticalInterventionSurface', () => {
   });
 
   it.each([
-    [
-      'gm.correct-attack',
-      'Attack-resolution corrections are not yet appliable to the live session without new resolution semantics.',
-    ],
-    [
-      'gm.reload-unit',
-      'Unit reload corrections require session-unit replacement semantics and are deferred from the tactical live-session commit seam.',
-    ],
-    [
-      'gm.grant-resource',
-      'Resource grants target the campaign economy domain and are deferred from the tactical live-session commit seam.',
-    ],
+    'gm.correct-attack',
+    'gm.reload-unit',
+    'gm.grant-resource',
   ] as const)(
-    'preserves the live-session refusal for %s',
-    (commandId, reason) => {
+    'refuses %s even when its preview claims to be ready',
+    (commandId) => {
       const session = createDemoSession();
       const advancePhase = jest.fn();
       const setSession = jest.fn();
@@ -500,7 +491,12 @@ describe('gmTacticalInterventionSurface', () => {
       act(() => {
         expect(
           result.current!.approve?.({ ...preview, status: 'ready' }),
-        ).toEqual({ status: 'unsupported', appended: false, reason });
+        ).toEqual({
+          status: 'blocked',
+          appended: false,
+          reason:
+            'This GM command has no event-backed live-session commit path.',
+        });
       });
       expect(outsideEventLog).toEqual([]);
       expect(advancePhase).not.toHaveBeenCalled();

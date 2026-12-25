@@ -58,6 +58,10 @@ function prepareFixture(root: string): void {
     'export {};',
   );
   writeFile(
+    path.join(root, 'packages/server/src/lib/server/soloStart.ts'),
+    'export {};',
+  );
+  writeFile(
     path.join(root, 'packages/server/src/lib/server/customServerRuntime.ts'),
     'export {};',
   );
