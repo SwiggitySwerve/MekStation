@@ -131,11 +131,12 @@ export function AttackEffectsLayer({
     const inSight = new Set(
       Array.from(effectEvents.values(), ({ event }) => event.id),
     );
-    setPlaying((ids) => {
-      const kept = Array.from(ids).filter((id) => inSight.has(id));
-      return kept.length === ids.size ? ids : new Set(kept);
-    });
-  }, [effectEvents]);
+    // Asked first: setting even the same state would draw the page once more.
+    if (Array.from(playing).every((id) => inSight.has(id))) return;
+    setPlaying(
+      (ids) => new Set(Array.from(ids).filter((id) => inSight.has(id))),
+    );
+  }, [effectEvents, playing]);
   useEventEffects(mapId, events, startAttack);
 
   return (
