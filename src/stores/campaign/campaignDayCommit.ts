@@ -239,13 +239,15 @@ export function installDays(
           pendingBattleOutcomes: ledgers.pendingBattleOutcomes,
           processedBattleIds: ledgers.processedBattleIds,
         };
+  // Noted first: a write that does not fit in the browser storage throws with
+  // the campaign already in the store, and the rollback has to know it.
+  recordStoredCampaign(snapshot, campaign);
   set({
     campaign,
     pendingBattleOutcomes: ledgers.pendingBattleOutcomes,
     processedBattleIds: ledgers.processedBattleIds,
     outcomeApplyErrors: day.outcomeApplyErrors,
   });
-  recordStoredCampaign(snapshot, campaign);
   // A save reads the forces from their own store: give it what the days left.
   const forcesStore = get().forcesStore;
   if (forcesStore && campaign.forces !== snapshot.campaign.forces) {

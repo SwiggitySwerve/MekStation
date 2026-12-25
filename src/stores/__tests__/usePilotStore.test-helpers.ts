@@ -90,6 +90,7 @@ beforeEach(() => {
   mockFetch.mockClear();
   usePilotStore.setState({
     pilots: [],
+    vaultLoaded: true,
     selectedPilotId: null,
     isLoading: false,
     error: null,
@@ -176,7 +177,6 @@ describe('usePilotStore', () => {
       });
 
       mockFetchResponse({ success: true, id: newPilot.id, pilot: newPilot });
-      mockFetchResponse({ pilots: [newPilot], count: 1 });
 
       const { result } = renderHook(() => usePilotStore());
 
@@ -210,11 +210,10 @@ describe('usePilotStore', () => {
   // ===========================================================================
 
   describe('createRandom', () => {
-    it('forwards reviewed skills in the random request and returns the refreshed pilot id', async () => {
+    it('forwards reviewed skills in the random request and returns the new pilot id', async () => {
       const skills = { gunnery: 2, piloting: 3 };
       const pilot = createMockPilot({ id: 'reviewed-random', skills });
-      mockFetchResponse({ success: true, id: pilot.id });
-      mockFetchResponse({ pilots: [pilot], count: 1 });
+      mockFetchResponse({ success: true, id: pilot.id, pilot });
       const id = await usePilotStore
         .getState()
         .createRandom({ name: 'Reviewed Pilot' }, skills);
@@ -265,14 +264,13 @@ describe('usePilotStore', () => {
   // ===========================================================================
 
   describe('updatePilot', () => {
-    it('should update pilot and reload list', async () => {
+    it('should update pilot', async () => {
       const updatedPilot = createMockPilot({
         id: 'pilot-1',
         name: 'Updated Name',
       });
 
       mockFetchResponse({ success: true, pilot: updatedPilot });
-      mockFetchResponse({ pilots: [updatedPilot], count: 1 });
 
       const { result } = renderHook(() => usePilotStore());
 
@@ -298,9 +296,8 @@ describe('usePilotStore', () => {
   // ===========================================================================
 
   describe('deletePilot', () => {
-    it('should delete pilot and reload list', async () => {
+    it('should delete pilot', async () => {
       mockFetchResponse({ success: true });
-      mockFetchResponse({ pilots: [], count: 0 });
 
       const { result } = renderHook(() => usePilotStore());
 
@@ -322,7 +319,6 @@ describe('usePilotStore', () => {
       usePilotStore.setState({ selectedPilotId: 'pilot-1' });
 
       mockFetchResponse({ success: true });
-      mockFetchResponse({ pilots: [], count: 0 });
 
       const { result } = renderHook(() => usePilotStore());
 
@@ -395,8 +391,7 @@ describe('usePilotStore', () => {
 
   describe('improveGunnery', () => {
     it('should call improve-gunnery endpoint', async () => {
-      mockFetchResponse({ success: true });
-      mockFetchResponse({ pilots: mockPilots, count: mockPilots.length });
+      mockFetchResponse({ success: true, pilot: mockPilots[0] });
 
       const { result } = renderHook(() => usePilotStore());
 
@@ -417,8 +412,7 @@ describe('usePilotStore', () => {
 
   describe('improvePiloting', () => {
     it('should call improve-piloting endpoint', async () => {
-      mockFetchResponse({ success: true });
-      mockFetchResponse({ pilots: mockPilots, count: mockPilots.length });
+      mockFetchResponse({ success: true, pilot: mockPilots[0] });
 
       const { result } = renderHook(() => usePilotStore());
 
@@ -468,8 +462,7 @@ describe('usePilotStore', () => {
         });
         usePilotStore.setState({ pilots: [pilot] });
         if (status !== PilotStatus.KIA) {
-          mockFetchResponse({ success: true });
-          mockFetchResponse({ pilots: [pilot], count: 1 });
+          mockFetchResponse({ success: true, pilot });
         }
 
         const success = await usePilotStore.getState().healWounds(pilot.id);
@@ -699,59 +692,58 @@ describe('pilot mutation refresh outcomes', () => {
   });
 
   describe.each(mutations)('$name', ({ name, run, success, failure }) => {
-    it.each(['populated', 'empty'] as const)(
-      'returns success after a %s reload',
-      async (list) => {
-        mockFetchResponse({ success: true, id: 'new-pilot' });
-        const reloaded =
-          list === 'empty' ? [] : [createMockPilot({ id: 'new-pilot' })];
-        mockFetchResponse({ pilots: reloaded, count: reloaded.length });
+    const changed = createMockPilot({
+      id: name.startsWith('create') ? 'new-pilot' : 'pilot-1',
+      name: 'As stored',
+    });
+    const expectShown = (): void => {
+      const { pilots, isLoading, selectedPilotId } = usePilotStore.getState();
+      const shown = pilots.find(({ id }) => id === changed.id);
+      expect(shown).toEqual(name === 'deletePilot' ? undefined : changed);
+      expect(pilots).toEqual(
+        expect.arrayContaining(
+          mockPilots.filter(({ id }) => id !== changed.id),
+        ),
+      );
+      expect(isLoading).toBe(false);
+      expect(selectedPilotId).toBe(name === 'deletePilot' ? null : changed.id);
+    };
+
+    it('shows the returned pilot with one request', async () => {
+      mockFetchResponse({ success: true, id: changed.id, pilot: changed });
+
+      expect(await run(usePilotStore.getState())).toBe(success);
+      expectShown();
+      expect(usePilotStore.getState().error).toBeNull();
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+    });
+
+    if (name !== 'deletePilot') {
+      it('reads the pilot when the answer holds none', async () => {
+        mockFetchResponse({ success: true, id: changed.id });
+        mockFetchResponse({ pilot: changed });
 
         expect(await run(usePilotStore.getState())).toBe(success);
-        expect(usePilotStore.getState().pilots).toEqual(reloaded);
-        expect(usePilotStore.getState().error).toBeNull();
-        expect(usePilotStore.getState().isLoading).toBe(false);
-        if (name.startsWith('create')) {
-          expect(usePilotStore.getState().selectedPilotId).toBe('new-pilot');
-        }
+        expectShown();
         expect(mockFetch).toHaveBeenCalledTimes(2);
-      },
-    );
-
-    it.each(['http', 'network', 'json'] as const)(
-      'returns failure after a saved mutation and %s reload failure',
-      async (fault) => {
-        mockFetchResponse({ success: true, id: 'new-pilot' });
-        const detail = 'Reload unavailable';
-        if (fault === 'http') {
-          mockFetchResponse({}, false, 503);
-        } else if (fault === 'network') {
-          mockFetchError(detail);
-        } else {
-          mockFetch.mockResolvedValueOnce({
-            ok: true,
-            json: () => Promise.reject(new Error(detail)),
-          });
-        }
-
-        const result = await run(usePilotStore.getState());
-        const state = usePilotStore.getState();
-        // All creation modes must explicitly discourage repeating the saved write.
-        expect(state.error).toBe(
-          'Pilot saved, but the list could not be refreshed. Reload to see it.',
+        expect(mockFetch).toHaveBeenNthCalledWith(
+          2,
+          `/api/pilots/${changed.id}`,
+          { signal: expect.any(AbortSignal) },
         );
-        expect(result).toBe(failure);
-        expect(state.isLoading).toBe(false);
-        expect(state.pilots).toEqual(mockPilots);
-        expect(state.selectedPilotId).toBe(
-          name === 'deletePilot' ? null : 'pilot-1',
+      });
+
+      it('is a success, with a notice, when that read fails', async () => {
+        mockFetchResponse({ success: true, id: changed.id });
+        mockFetchError('Connection refused');
+
+        expect(await run(usePilotStore.getState())).toBe(success);
+        expect(usePilotStore.getState().pilots).toEqual(mockPilots);
+        expect(usePilotStore.getState().error).toBe(
+          'Pilot saved, but the change could not be shown. Reload to see it.',
         );
-        expect(mockFetch).toHaveBeenCalledTimes(2);
-        expect(mockFetch).toHaveBeenNthCalledWith(2, '/api/pilots', {
-          signal: expect.any(AbortSignal),
-        });
-      },
-    );
+      });
+    }
 
     it('preserves mutation rejection without reloading or claiming a saved change', async () => {
       mockFetchResponse({ success: false, error: 'Mutation rejected' });
