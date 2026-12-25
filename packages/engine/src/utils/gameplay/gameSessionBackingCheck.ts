@@ -16,7 +16,7 @@ import type { walkedTo } from './gameSessionMoveStop';
 
 import { createMovementInterruptedEvent } from './gameEvents/movementInterrupted';
 import { appendEvent } from './gameSessionEvents';
-import { appendRoll } from './gameSessionVehicleSlide';
+import { appendRoll } from './gameSessionMoveRoll';
 import {
   appendDisplacedAftermath,
   appendLandingLosses,

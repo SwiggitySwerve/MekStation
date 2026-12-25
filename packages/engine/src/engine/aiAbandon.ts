@@ -15,7 +15,7 @@ import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { DEFAULT_COMPONENT_DAMAGE } from '@/utils/gameplay/componentDamage';
 import { ejectionEvents, hasEjectionSystem } from '@/utils/gameplay/ejection';
 import { appendEvent } from '@/utils/gameplay/gameSession';
-import { hasReachedEdge } from '@/utils/gameplay/mapEdge';
+import { engineHitHeat } from '@/utils/gameplay/heat';
 import { getHeatAdjustedMovementCapability } from '@/utils/gameplay/movement/movementCapability';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import {
@@ -39,14 +39,17 @@ export interface IAbandonBattle {
   readonly movementByUnit?: ReadonlyMap<string, IMovementCapability>;
 }
 
-/** Whether only heat holds the unit and its sinks win (Princess.java:3345-3377). */
+/**
+ * Whether only heat holds the unit and its sinks win (Princess.java:3345-3377).
+ * Heat it can switch off, as that of stealth armor, does not count (:3387-3420).
+ */
 function willCool(
   unit: IUnitGameState,
   cool: IMovementCapability,
   grid: IHexGrid | undefined,
 ): boolean {
   if (cool.runMP < 1) return false;
-  const spare = heatDissipationForAI(unit);
+  const spare = heatDissipationForAI(unit, engineHitHeat(unit));
   const inFire = terrainFeaturesAt(grid, unit.position).some(
     ({ type }) => type === TerrainType.Fire,
   );
@@ -70,6 +73,7 @@ function cannotMove(
       unitState: unit,
       unitPiloting: unit.piloting ?? 5,
       movementCapability: capability,
+      grid,
       optionalRules,
     });
     return impossibleReason !== undefined || targetNumber >= HOPELESS_ROLL;
@@ -83,12 +87,17 @@ function cannotMove(
       piloting: unit.piloting ?? 5,
       componentDamage: unit.componentDamage ?? DEFAULT_COMPONENT_DAMAGE,
       d6Roller: () => 1,
+      grid,
       optionalRules,
     }).targetNumber >= HOPELESS_ROLL
   );
 }
 
-/** Only a 'Mech has a seat to eject with; vehicle crews need an option. */
+/**
+ * Only a 'Mech has a seat to eject with; vehicle crews need an option. At its
+ * edge too, since a unit that cannot walk does not leave by it
+ * (Entity.java:11536-11543).
+ */
 export function abandonsUnit(
   { config, currentState }: Pick<ICombatLog, 'config' | 'currentState'>,
   unitId: string,
@@ -106,11 +115,6 @@ export function abandonsUnit(
     unit.combatState === undefined &&
     (unit.isRetreating || unit.isWithdrawing) === true &&
     hasEjectionSystem(unit) &&
-    // One that stands at its edge leaves by it.
-    !(
-      unit.retreatTargetEdge &&
-      hasReachedEdge(unit.position, unit.retreatTargetEdge, config.mapRadius)
-    ) &&
     cannotMove(unit, raw, grid, config.optionalRules)
   );
 }

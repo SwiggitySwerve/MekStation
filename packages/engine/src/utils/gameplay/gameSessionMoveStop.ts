@@ -1,9 +1,10 @@
 /** Where a move that ends on its way stops, and what its unit's fall does there. */
-import type {
-  Facing,
-  IGameSession,
-  IHexCoordinate,
-  IMovementInterruptedPayload,
+import {
+  type Facing,
+  type IGameSession,
+  type IHexCoordinate,
+  type IMovementInterruptedPayload,
+  MovementType,
 } from '@/types/gameplay';
 
 import type { IMidMove } from './gameSessionMidMoveChecks';
@@ -12,7 +13,7 @@ import type { TerrainBearingMovementStep } from './movement/terrainPsrTriggers';
 import { fallOnUnitEvents } from './fallOnUnit';
 import { createMovementInterruptedEvent } from './gameEvents/movementInterrupted';
 import { appendEvent } from './gameSessionEvents';
-import { coordToKey } from './hexMath';
+import { coordToKey, hexDistance } from './hexMath';
 import { countedWhenStopped } from './movement/kindReached';
 import { hexesMovedSinceGearChange } from './movement/mixedMove';
 import { mpSpentBy, roadBonusAlong } from './movement/walkedMp';
@@ -37,7 +38,19 @@ export function walkedTo(
   readonly facing: Facing;
   readonly counted: ReturnType<typeof countedWhenStopped>;
 } {
-  const path: IHexCoordinate[] = [move.declared.from];
+  const { declared } = move;
+  if (declared.movementType === MovementType.Jump) {
+    // A jump has no way: it is over before anything is rolled.
+    return {
+      path: declared.path ?? [declared.from, declared.to],
+      hexesMoved:
+        declared.hexesMoved ?? hexDistance(declared.from, declared.to),
+      mpSpent: declared.mpUsed,
+      facing: declared.facing,
+      counted: {},
+    };
+  }
+  const path: IHexCoordinate[] = [declared.from];
   let facing = move.fromFacing;
   for (const taken of move.steps) {
     if (taken.index > step.index) break;

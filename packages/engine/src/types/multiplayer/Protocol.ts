@@ -37,7 +37,7 @@ import {
   MOVEMENT_STATE_ORDERS,
   UNIT_ORDERS,
 } from '@/types/gameplay/GameSessionMovementEvents';
-import { gmCorrectionSchema } from '@/types/gameplay/GmCorrectionSchema';
+import { gmCorrectionOrderSchema } from '@/types/gameplay/GmCorrectionSchema';
 import { WEAPON_FIRE_MODES } from '@/types/gameplay/IndirectFireInterfaces';
 import { SUPPORTED_PHYSICAL_ATTACK_TYPES } from '@/utils/gameplay/physicalAttacks/types';
 
@@ -297,12 +297,12 @@ export const AttackIntentSchema = attackGroup.extend({
 });
 export type IAttackIntent = z.infer<typeof AttackIntentSchema>;
 
-/** Fire at the woods or the building in a hex or to light it, or artillery at the hex. */
+/** Fire at the woods, the ice or the building in a hex or to light it, or artillery at the hex. */
 export const HexAttackIntentSchema = z.object({
   kind: z.literal('HexAttack'),
   attackerId: z.string().min(1),
   hex: orderHex.strict(),
-  targetKind: z.enum(['woods', 'building', 'ignite', 'artillery']),
+  targetKind: z.enum(['woods', 'ice', 'building', 'ignite', 'artillery']),
   weaponIds: z.array(z.string().min(1)).min(1),
   /** Artillery fires rounds that follow a TAG mark. */
   homing: z.literal(true).optional(),
@@ -372,10 +372,10 @@ export const ConcedeIntentSchema = z.object({
   side: z.enum(GameSide) as z.ZodType<`${GameSide}`>,
 });
 
-/** GmCorrection: host only. Sets one value in the battle, on either side. */
+/** GmCorrection: host only. Sets a value in the battle, on either side. */
 export const GmCorrectionIntentSchema = z.object({
   kind: z.literal('GmCorrection'),
-  correction: gmCorrectionSchema,
+  correction: gmCorrectionOrderSchema,
 });
 
 /** A custom objective's result (`objectives/customVictory.ts`). */
@@ -1315,10 +1315,11 @@ export const HEARTBEAT_INTERVAL_MS = 20_000;
 export const HEARTBEAT_TIMEOUT_MS = 60_000;
 
 /**
- * Reconnect backoff: capped exponential. Used by `client.ts`.
+ * Reconnect waits: they double up to the steady pace of RECONNECT_MAX_MS.
+ * Used by `reconnector.ts`.
  */
 export const RECONNECT_INITIAL_MS = 500;
-export const RECONNECT_MAX_MS = 30_000;
+export const RECONNECT_MAX_MS = 10_000;
 export const RECONNECT_MULTIPLIER = 2;
 
 /**

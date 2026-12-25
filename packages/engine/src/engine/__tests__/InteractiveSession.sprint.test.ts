@@ -139,8 +139,6 @@ describe('TacOps sprinting', () => {
       },
       heatPenalty: 0,
       stepIndex: 1,
-      grid: createHexGrid({ radius: 2 }),
-      destination: { q: 0, r: 0 },
     });
 
     expect(rolls.map((psr) => psr.reason)).toEqual([
@@ -148,12 +146,18 @@ describe('TacOps sprinting', () => {
       'Sprinting with MASC and Supercharger',
       'Booster used in a sprint',
     ]);
+    // MovePathHandler.java:1325-1327 reads no ground for the third.
+    expect(rolls.map((psr) => psr.noGround)).toEqual([
+      undefined,
+      undefined,
+      true,
+    ]);
     expect(
       calculatePSRModifiers({
         psr: rolls[0],
         componentDamage: unit.componentDamage!,
         pilotWounds: 0,
-        ...buildPsrUnitModifierInputs(unit, units[0]),
+        ...buildPsrUnitModifierInputs(unit, null, units[0]),
         pilotingSkill: 5,
       }),
     ).toContainEqual({ name: 'Sprinting', value: 2, source: 'movement' });

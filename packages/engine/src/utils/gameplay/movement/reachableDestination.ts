@@ -237,6 +237,7 @@ function buildDestinationProjectionContext(input: {
     standUpProjection: deriveStandUpProjection(
       input.unit,
       input.capability,
+      input.grid,
       input.standUpMode,
       input.ruleOptions,
     ),

@@ -177,11 +177,46 @@ describe('FinancesPanel', () => {
         (icon) => icon.getAttribute('data-icon-name'),
       );
     // The message and the entry's type.
-    expect(icons('pay')).toEqual(['salary', 'salary']);
-    expect(icons('upkeep')).toEqual(['repair', 'repair']);
+    expect(icons('pay')).toEqual(['calendar', 'salary', 'pilot', 'salary']);
+    expect(icons('upkeep')).toEqual(['calendar', 'repair', 'mech', 'repair']);
     expect(screen.getByTestId('ledger-row-pay')).toHaveTextContent(
-      'Daily salaries for 5 personnel',
+      'Daily Day salaries for 5 personnel',
     );
+  });
+
+  it.each([
+    [TransactionType.ContractPayment, 'money-in', 'Contract Payment'],
+    [TransactionType.Expense, 'money-out', 'Expense'],
+    [TransactionType.LoanPayment, 'loan', 'Loan Payment'],
+    [TransactionType.TurnoverPayout, 'sign-out', 'Turnover Payout'],
+    [TransactionType.PartPurchase, 'purchase', 'Part Purchase'],
+    [TransactionType.FoodAndHousing, 'food', 'Food & Housing'],
+    [TransactionType.Rent, 'home', 'Rent'],
+  ])('shows the type %s as its icon', (type, icon, name) => {
+    render(
+      <FinancesPanel
+        currentDate={CURRENT_DATE}
+        balance={new Money(0)}
+        transactions={[
+          {
+            id: 'one',
+            type,
+            amount: new Money(1),
+            date: CURRENT_DATE,
+            description: 'Salvage Rent',
+          },
+        ]}
+        dailyCost={EMPTY_DAILY}
+        activeLoans={[]}
+        loanRate={null}
+        onTakeLoan={() => {}}
+      />,
+    );
+    const row = screen.getByTestId('ledger-row-one');
+    expect(within(row).getByTitle(name)).toHaveTextContent(name);
+    expect(row.querySelectorAll('[data-icon-name]')).toHaveLength(1);
+    expect(row.querySelector(`[data-icon-name="${icon}"]`)).not.toBeNull();
+    expect(row).toHaveTextContent('Salvage Rent');
   });
 
   it('shows a daily-cost projection including loan repayment', () => {

@@ -17,7 +17,10 @@ import type {
 import { signFor } from '@/lib/finances/transactionSign';
 import { Money } from '@/types/campaign/Money';
 
-import { orderOfBatch } from '../acquisition/shoppingList';
+import {
+  normalizeShoppingList,
+  orderOfBatch,
+} from '../acquisition/shoppingList';
 import { companyPartPrice } from '../contracts/employerSupport';
 import {
   boughtUnitId,
@@ -265,12 +268,61 @@ function partSaleRefusal(
   return undefined;
 }
 
+type SavedOrder = NonNullable<
+  SerializedCampaignBody['shoppingList']
+>['items'][number];
+
+const ordersOf = ({
+  shoppingList,
+}: Pick<
+  SerializedCampaignBody | ICampaignWithCommand,
+  'shoppingList'
+>): readonly SavedOrder[] => shoppingList?.items ?? [];
+
+/** A quantity that is no amount of units counts as none. */
+const unitCount = (orders: readonly SavedOrder[]): number =>
+  orders.reduce(
+    (sum, { quantity }) =>
+      Number.isFinite(quantity) && quantity > 0 ? sum + quantity : sum,
+    0,
+  );
+
 /**
- * A part ordered today was paid at its price. The options and repairs may have
- * changed in the same save, so the lower of the two prices is enough. Orders
- * of a day that has passed since depend on that day and are not judged. Nor is
- * a refit's order, which the refit's price paid for; one that no longer names
- * its refit counts as new.
+ * The orders of both records without those the stored one had delivered. Their
+ * units are in stores, so they neither cover a new order nor earn a refund.
+ * Both are read as the page reads them, with an old save's repeated ids told
+ * apart.
+ */
+function openOrders(
+  start: ICampaignWithCommand,
+  incoming: SerializedCampaignBody,
+): Record<'before' | 'now', readonly SavedOrder[]> {
+  const isDelivered = ({ status }: SavedOrder) => status === 'delivered';
+  const arrived = new Set(
+    ordersOf(start)
+      .filter(isDelivered)
+      .map(({ id }) => id),
+  );
+  return {
+    before: ordersOf(start).filter((one) => !isDelivered(one)),
+    now: ordersOf({
+      shoppingList: normalizeShoppingList(
+        incoming.shoppingList,
+        incoming.currentDate,
+        incoming.partsInventory,
+      ),
+    }).filter((one) => !isDelivered(one) || !arrived.has(one.id)),
+  };
+}
+
+/**
+ * Units ordered today were paid at their price. The options and repairs may
+ * have changed in the same save, so the lower of the two prices is enough.
+ * Orders of a day that has passed since depend on that day and are not judged.
+ * Nor is a refit's order, which the refit's price paid for; one that no longer
+ * names its refit counts as new. An order and its batches are judged together:
+ * what they wait for of each part may be split, taken over by a refit or
+ * delivered, and whatever it grows by has to be paid.
  */
 function orderRefusal(
   start: ICampaignWithCommand,
@@ -279,36 +331,44 @@ function orderRefusal(
   added: readonly SerializedTransaction[],
 ): string | undefined {
   if (stored.currentDate !== incoming.currentDate) return undefined;
-  const known = new Set(
-    stored.shoppingList?.items
-      .filter(({ refitOrderId }) => !refitOrderId)
-      .map(({ id }) => id),
-  );
-  const orders = (incoming.shoppingList?.items ?? []).filter(
-    ({ id, refitOrderId }) => !refitOrderId && !known.has(id),
-  );
-  if (orders.length === 0) return undefined;
+  const paidAlone = ({ refitOrderId, takenOver }: SavedOrder) =>
+    !refitOrderId || takenOver;
+  const open = openOrders(start, incoming);
+  const now = open.now.filter(paidAlone);
+  if (now.length === 0) return undefined;
   const after = {
     ...deserializeCampaignBody(incoming),
     shoppingList: start.shoppingList,
   };
-  const underpaid = orders.some(({ id, partId, quantity }) => {
-    const paid = added.find((one) => one.id === ORDER + id)?.amount ?? 0;
-    return (
-      paid <
-      Math.min(
-        companyPartPrice(start, partId, quantity),
-        companyPartPrice(after, partId, quantity),
-      )
-    );
-  });
+  const underpaid = [...new Set(now.map(({ id }) => orderOfBatch(id)))].some(
+    (order) => {
+      const ofOrder = ({ id }: SavedOrder) => orderOfBatch(id) === order;
+      const waiting = now.filter(ofOrder);
+      const waited = open.before.filter(paidAlone).filter(ofOrder);
+      let due = 0;
+      for (const partId of new Set(waiting.map((one) => one.partId))) {
+        const ofPart = (one: SavedOrder) => one.partId === partId;
+        const more =
+          unitCount(waiting.filter(ofPart)) - unitCount(waited.filter(ofPart));
+        if (more > 0)
+          due += Math.min(
+            companyPartPrice(start, partId, more),
+            companyPartPrice(after, partId, more),
+          );
+      }
+      const paid = added.find(({ id }) => id === ORDER + order)?.amount ?? 0;
+      return paid < due;
+    },
+  );
   return underpaid ? 'An order was not paid for in full.' : undefined;
 }
 
 /**
  * A refund returns a share of what is left of the order's payment, once the
  * order is closed. Units found early are a batch of their own (`batchId`) and
- * share the payment of their order. Each refund is rounded by itself.
+ * share the payment of their order, each unit an equal part of it, so units
+ * that stay on the list earn nothing. Each refund and each batch's price is
+ * rounded by itself, which may add a C-bill for each order on the list.
  */
 function refundRefusal(
   start: ICampaignWithCommand,
@@ -317,8 +377,17 @@ function refundRefusal(
 ): string | undefined {
   const ledger = incoming.finances.transactions;
   const refunds = added.filter(({ id }) => id.startsWith(REFUND));
+  const open = openOrders(start, incoming);
   for (const { id } of refunds) {
     const orderId = id.slice(REFUND.length);
+    if (
+      ledger.filter((one) => one.id === id).length > 1 ||
+      incoming.shoppingList?.items.some((one) => one.id === orderId) ||
+      incoming.refitOrders?.some(
+        (one) => one.id === orderId && one.status !== 'cancelled',
+      )
+    )
+      return 'An order was refunded and kept.';
     const order = orderOfBatch(orderId);
     const ofOrder = (one: SerializedTransaction): boolean =>
       one.id.startsWith(REFUND) &&
@@ -328,17 +397,22 @@ function refundRefusal(
     const now = refunds.filter(ofOrder);
     const paid = ledger.find((one) => one.id === ORDER + order)?.amount ?? 0;
     const left = paid - total(ledger.filter(ofOrder)) + total(now);
-    const due = Math.max(orderRefund(start, left), orderRefund(incoming, left));
-    if (total(now) > due + (now.length - 1))
+    const ofFamily = (one: SavedOrder) => orderOfBatch(one.id) === order;
+    const listed = ordersOf(start).filter(ofFamily);
+    const gone =
+      unitCount(open.before.filter(ofFamily)) -
+      unitCount(open.now.filter(ofFamily));
+    // An order placed since the stored save has no units there to compare.
+    const cancelled =
+      unitCount(listed) > 0
+        ? (left * Math.max(0, gone)) / unitCount(listed)
+        : left;
+    const due = Math.max(
+      orderRefund(start, cancelled),
+      orderRefund(incoming, cancelled),
+    );
+    if (total(now) > due + (now.length - 1) + listed.length)
       return 'A refund is more than the order cost.';
-    if (
-      ledger.filter((one) => one.id === id).length > 1 ||
-      incoming.shoppingList?.items.some((one) => one.id === orderId) ||
-      incoming.refitOrders?.some(
-        (one) => one.id === orderId && one.status !== 'cancelled',
-      )
-    )
-      return 'An order was refunded and kept.';
   }
   return undefined;
 }

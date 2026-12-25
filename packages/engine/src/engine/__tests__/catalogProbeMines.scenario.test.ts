@@ -10,11 +10,14 @@ import type {
 } from '@/types/gameplay';
 
 import { playerMinefieldEvents } from '@/lib/battle-session/hiddenMinefields';
+import { COMBAT_MOVEMENT_BASELINE_SCHEMA_PACK } from '@/lib/events/replay/CombatMovementBaselineSchemaPack';
+import { ReplaySchemaRegistry } from '@/lib/events/replay/ReplaySchemaRegistry';
 import { searchRunnerMines } from '@/simulation/runner/phases/runnerUnitFall';
 import {
   Facing,
   GameEventType,
   GamePhase,
+  LockState,
   MovementType,
 } from '@/types/gameplay';
 import { deriveState } from '@/utils/gameplay/gameState';
@@ -106,6 +109,8 @@ describe('an active probe and a hidden minefield', () => {
     const passBy = (rules: readonly string[]) => {
       // Three hexes behind: in reach of the first hex entered, not of the last.
       const { battle, at, search } = mined(RAVEN, -3, rules);
+      // Rolled on the way with the rule, at the end of the phase without it.
+      battle.load([5, 5]);
       battle.session.applyMovement(
         'attacker',
         { q: at.q, r: at.r - 4 },
@@ -116,6 +121,74 @@ describe('an active probe and a hidden minefield', () => {
     };
     expect(passBy([])).toBe(0);
     expect(passBy(['probes_see_through_woods'])).toBe(1);
+  });
+});
+
+// MovePathHandler.java:4025-4047 and :1888: the loop walks a copy of the path,
+// so a find stops nobody; the unit gets another turn.
+describe('a field found on the way', () => {
+  const walk = (
+    dice: readonly number[],
+    rules = ['probes_see_through_woods'],
+  ) => {
+    const { battle, at, key } = mined(RAVEN, -3, rules);
+    const to = { q: at.q, r: at.r - 4 };
+    battle.load(dice);
+    battle.session.applyMovement(
+      'attacker',
+      to,
+      Facing.North,
+      MovementType.Walk,
+    );
+    const { events, currentState } = battle.session.getSession();
+    return { battle, to, key, events, currentState };
+  };
+
+  it('lets the unit finish its route and act again', () => {
+    const { battle, to, key, events, currentState } = walk([5, 5]);
+
+    expect(found(events)).toHaveLength(1);
+    expect(currentState.minefields?.[key]?.revealed).toBe(true);
+    expect(currentState.units.attacker).toMatchObject({
+      position: to,
+      lockState: LockState.Planning,
+      movingOnAfterFall: { mpSpent: 4, hexesMoved: 4, probe: true },
+    });
+    expect(deriveState('battle', events).units).toEqual(currentState.units);
+    const stop = events.findLast(
+      ({ type }) => type === GameEventType.MovementInterrupted,
+    )!;
+    expect(
+      new ReplaySchemaRegistry({
+        events: COMBAT_MOVEMENT_BASELINE_SCHEMA_PACK,
+      }).upcast(stop.type, 1, stop.payload).payload,
+    ).toEqual(stop.payload);
+
+    battle.session.applyMovement(
+      'attacker',
+      { q: to.q, r: to.r - 1 },
+      Facing.North,
+      MovementType.Walk,
+    );
+    expect(
+      battle.session.getSession().currentState.units.attacker,
+    ).toMatchObject({ hexesMovedThisTurn: 5, lockState: LockState.Locked });
+  });
+
+  it('gives no further move when it finds nothing, and no second search', () => {
+    const { battle, events, currentState } = walk([5, 4]);
+    expect(found(events)).toHaveLength(0);
+    expect(currentState.units.attacker.lockState).toBe(LockState.Locked);
+
+    battle.load([6, 6]);
+    reach(battle, GamePhase.WeaponAttack);
+    expect(found(battle.session.getSession().events)).toHaveLength(0);
+  });
+
+  it('waits for the end of the phase without the advanced probe rule', () => {
+    const { events, currentState } = walk([5, 5], []);
+    expect(found(events)).toHaveLength(0);
+    expect(currentState.units.attacker.lockState).toBe(LockState.Locked);
   });
 });
 

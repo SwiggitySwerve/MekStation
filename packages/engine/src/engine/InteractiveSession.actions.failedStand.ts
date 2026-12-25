@@ -5,7 +5,6 @@ import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 import type { StandUpMode } from '@/types/gameplay/GameSessionMovementEvents';
 import type { DiceRoller } from '@/utils/gameplay/diceTypes';
 
-import { getHeatMovementPenalty } from '@/constants/heat';
 import {
   type Facing,
   MovementType,
@@ -21,7 +20,6 @@ import {
 } from '@/utils/gameplay/gameSession';
 import {
   calculateMovementHeat,
-  getMaxMP,
   getStandingCost,
 } from '@/utils/gameplay/movement';
 import {
@@ -71,16 +69,12 @@ export function commitFailedStandUpMovement(input: {
 }): IGameSession {
   const failedStandPath: readonly IHexCoordinate[] = [input.from];
   const unit = input.session.currentState.units[input.unitId]!;
+  const plan = inPlaceStandUpPlan(unit, input.movementCapability);
   const { movementType, mpUsed: spentMp } = standInPlaceAfterFall(
     unit,
-    getMaxMP(
-      input.movementCapability,
-      MovementType.Walk,
-      getHeatMovementPenalty(unit.heat),
-    ),
+    plan.walkMP,
     {
-      movementType: inPlaceStandUpPlan(unit, input.movementCapability)
-        .movementType,
+      movementType: plan.movementType,
       mpUsed:
         getStandingCost(input.movementCapability, input.standUpMode) +
         input.pendingConversion.mpCost +

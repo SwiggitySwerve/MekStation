@@ -322,7 +322,7 @@ describe('G9(a): shared Mek chassis tokens and fall/skid eligibility in terrainP
           steps: [{ kind: 'jump', index: 0, from: ORIGIN, to: NORTH_1 }],
         }),
       ).toMatchObject([
-        { kind: 'psr', psr: { reasonCode: PSRTrigger.BuildingCollapse } },
+        { kind: 'roof', reasonCode: PSRTrigger.BuildingCollapse },
       ]);
       expect(
         planMovementTerrainEffects({

@@ -9,6 +9,7 @@ import { QuickResolveLauncher } from '@/components/gameplay/quickResolve/QuickRe
 import { QuickSimResultSummary } from '@/components/gameplay/QuickSimResultSummary';
 import { useToast } from '@/components/shared/Toast';
 import { Badge, Button, ConfirmDialog, Notice } from '@/components/ui';
+import { isCoopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
 import {
   EncounterActionsFooter,
   EncounterScenarioGeneratorSection,
@@ -70,6 +71,10 @@ export function EncounterDetailHeaderActions({
 }): React.ReactElement {
   const reasonId = useId();
   const notReady = !isBattleLocked && !canLaunch;
+  // A hosted mission has its replay only once the server has ended it.
+  const beingFought =
+    isCoopMissionMatchId(gameSessionId) &&
+    encounterStatus !== EncounterStatus.Completed;
   return (
     <div className="flex flex-wrap items-center gap-3">
       <Badge
@@ -79,7 +84,9 @@ export function EncounterDetailHeaderActions({
         {getStatusLabel(encounterStatus, true)}
       </Badge>
 
-      <EncounterWatchReplayButton gameSessionId={gameSessionId} />
+      <EncounterWatchReplayButton
+        gameSessionId={beingFought ? undefined : gameSessionId}
+      />
 
       <Button
         variant="secondary"

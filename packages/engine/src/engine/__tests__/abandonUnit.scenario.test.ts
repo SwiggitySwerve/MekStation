@@ -51,6 +51,13 @@ function ejects(state: Partial<IUnitGameState>): boolean {
   return left;
 }
 
+it('leaves a wreck at its edge too, since only one that can walk leaves by it', () => {
+  const { mapRadius } = catalogBattle(ATLAS, 5, ATLAS).session.getSession()
+    .config;
+  const position = { q: 0, r: -mapRadius };
+  expect(ejects({ ...LEAVING, ...NO_GYRO, position })).toBe(true);
+});
+
 it.each<[string, Partial<IUnitGameState>, boolean]>([
   ['cannot stand up again', { ...LEAVING, ...NO_GYRO }, true],
   ['needs a 10 to stand up', { ...LEAVING, prone: true, piloting: 10 }, true],
@@ -67,6 +74,17 @@ it.each<[string, Partial<IUnitGameState>, boolean]>([
       heatSinks: 8,
     },
     true,
+  ],
+  [
+    'only its stealth armor, which it can switch off, keeps hot',
+    {
+      ...LEAVING,
+      heat: 25,
+      heatSinks: 8,
+      hasStealthArmor: true,
+      ecmSuites: [{ type: 'guardian', sourceEquipmentId: 'ecm' }],
+    },
+    false,
   ],
 ])('one that %s', (_name, state, expected) => {
   expect(ejects(state)).toBe(expected);

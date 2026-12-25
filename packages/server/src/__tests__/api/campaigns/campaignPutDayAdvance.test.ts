@@ -1,0 +1,244 @@
+/**
+ * The co-op host's day advance as one save: the PUT that carries a later date
+ * commits the date and the day's effects together, so a guest holds either the
+ * old day or the whole new one after every frame it is sent.
+ *
+ * Real SQLite on a temp file, the live item route through node-mocks-http and
+ * a host in the shared registry, as in campaignPutLiveHost.test.ts.
+ */
+
+import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
+import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
+
+import { authoritativeStateFromSerializedCampaign } from '@/lib/campaign/authority/campaignSourceGenesis';
+import { readSoloJournalState } from '@/lib/campaign/authority/soloJournal';
+import { addCampaignDays } from '@/lib/campaign/campaignCalendar';
+import { applyCampaignEvent } from '@/lib/campaign/sync/applyCampaignEvent';
+import {
+  _resetCampaignHostRegistry,
+  getCampaignHostRegistry,
+} from '@/lib/multiplayer/server/CampaignHostRegistry';
+import { getSQLiteService } from '@/services/persistence/SQLiteService';
+
+import {
+  bearerOf,
+  callId,
+  createJournalNative,
+  eventTypes,
+  mintIdentity,
+  replayed,
+  storedRow,
+  useTempCampaignDatabase,
+} from './campaignJournalEffectsFixture';
+
+const COST = 1500;
+const GUEST = 'guest-day';
+
+let hostBearer: Awaited<ReturnType<typeof bearerOf>>;
+
+const db = () => getSQLiteService().getDatabase();
+
+/** `record` after `days` days that cost COST each, as the host's page saves it. */
+function dayOf(record: SerializedCampaign, days = 1): SerializedCampaign {
+  const { body } = record;
+  return {
+    ...record,
+    version: record.version + 1,
+    body: {
+      ...body,
+      currentDate: addCampaignDays(
+        new Date(body.currentDate),
+        days,
+      ).toISOString(),
+      finances: {
+        ...body.finances,
+        balance: body.finances.balance - days * COST,
+        transactions: [
+          ...body.finances.transactions,
+          {
+            id: `upkeep-${body.currentDate}`,
+            type: 'expense',
+            amount: days * COST,
+            date: body.currentDate,
+            description: 'Upkeep',
+          },
+        ],
+      },
+    },
+  };
+}
+
+const put = (record: SerializedCampaign, envelope: SerializedCampaign) =>
+  callId(
+    'PUT',
+    record.campaignId,
+    { envelope, baseVersion: record.version },
+    hostBearer.wire,
+  );
+
+/** A hosted campaign with one guest, and what the guest holds after each frame. */
+async function hosted(id: string) {
+  const { record: created } = await createJournalNative(id);
+  const matchId = `match-${id}`;
+  const shared = await put(created, {
+    ...created,
+    version: created.version + 1,
+    body: {
+      ...created.body,
+      coopSession: { mode: 'host', roomCode: 'ABC234', matchId },
+    },
+  });
+  const record = shared.json as unknown as SerializedCampaign;
+  const entry = await getCampaignHostRegistry().register(matchId, {
+    campaignId: id,
+    hostPlayerId: hostBearer.playerId,
+    roomCode: 'ABC234',
+    state: authoritativeStateFromSerializedCampaign(record),
+  });
+  let held = entry.host.getState();
+  let last = -1;
+  const seen: { day: number; balance: number }[] = [];
+  const joined = await entry.syncSession.joinGuest(
+    'ABC234',
+    (event: ICampaignEvent) => {
+      held = applyCampaignEvent(held, event);
+      last = Math.max(last, event.sequence);
+      seen.push({ day: held.day, balance: held.balance });
+    },
+    GUEST,
+  );
+  expect(joined.ok).toBe(true);
+  const catchUp = async () => {
+    const head = (await entry.host.getEventLog().nextSequence()) - 1;
+    entry.syncSession.noteParticipantAcknowledged(GUEST, Math.max(0, head));
+  };
+  await catchUp();
+  seen.length = 0;
+  return { record, entry, seen, catchUp, start: entry.host.getState() };
+}
+
+describe('a co-op day advance is one save', () => {
+  useTempCampaignDatabase('put-day-advance-');
+
+  beforeAll(async () => {
+    hostBearer = await bearerOf(await mintIdentity('day-host'));
+  });
+
+  afterEach(() => {
+    _resetCampaignHostRegistry();
+  });
+
+  it.each([1, 7])(
+    'gives a guest the date and the effects of %i day(s) at once',
+    async (days) => {
+      const id = `day-whole-${days}`;
+      const { record, entry, seen, start } = await hosted(id);
+      const before = eventTypes(id);
+
+      const saved = await put(record, dayOf(record, days));
+
+      expect(saved.status).toBe(200);
+      const whole = {
+        day: start.day + days,
+        balance: start.balance - days * COST,
+      };
+      expect(seen).not.toHaveLength(0);
+      for (const held of seen) expect(held).toEqual(whole);
+      expect(entry.host.getState()).toMatchObject(whole);
+      expect(await replayed(id)).toMatchObject(whole);
+      // The date stays an event of its own: a guest who may not see the whole
+      // campaign reads the day from it.
+      expect(eventTypes(id)).toEqual([
+        ...before,
+        'CampaignSnapshotPublished',
+        'CampaignDayAdvanced',
+      ]);
+      // The log still passes the check a campaign goes through later.
+      expect(
+        readSoloJournalState(db(), id, eventTypes(id).length, undefined, {
+          scope: 'shared',
+        }).journalState,
+      ).toMatchObject(whole);
+    },
+  );
+
+  it('leaves the whole old day when the save stops half way', async () => {
+    const id = 'day-stopped';
+    const { record, entry, seen, start } = await hosted(id);
+    const before = eventTypes(id);
+    const row = storedRow(id);
+    db().exec(`CREATE TRIGGER stop_day BEFORE INSERT ON event_journal_events
+      WHEN NEW.event_type = 'CampaignDayAdvanced'
+      BEGIN SELECT RAISE(ABORT, 'stopped'); END`);
+
+    const failed = await put(record, dayOf(record));
+    db().exec('DROP TRIGGER stop_day');
+
+    expect(failed.status).toBe(500);
+    expect(storedRow(id)).toEqual(row);
+    expect(eventTypes(id)).toEqual(before);
+    expect(entry.host.getState()).toEqual(start);
+    expect(seen).toEqual([]);
+    expect((await put(record, dayOf(record))).status).toBe(200);
+  });
+
+  it('does not run the day twice when the save is sent again', async () => {
+    const id = 'day-again';
+    const { record, entry, start } = await hosted(id);
+    await put(record, dayOf(record));
+    const after = eventTypes(id);
+
+    // The guest has not confirmed the day yet; the answer is the saved record.
+    const again = await put(record, dayOf(record));
+
+    expect(again.status).toBe(409);
+    expect(again.json.current).toMatchObject({
+      body: { currentDate: dayOf(record).body.currentDate },
+    });
+    expect(eventTypes(id)).toEqual(after);
+    expect(entry.host.getState().day).toBe(start.day + 1);
+  });
+
+  it('waits for a guest who has not caught up, and saves nothing', async () => {
+    const id = 'day-behind';
+    const { record, entry, catchUp } = await hosted(id);
+    const first = await put(record, dayOf(record));
+    const next = first.json as unknown as SerializedCampaign;
+    const before = eventTypes(id);
+    const row = storedRow(id);
+
+    const refused = await put(next, dayOf(next));
+
+    expect(refused.status).toBe(403);
+    expect(refused.json).toMatchObject({
+      kind: 'refused',
+      code: 'CAMPAIGN_NOT_CONVERGED',
+    });
+    expect(eventTypes(id)).toEqual(before);
+    expect(storedRow(id)).toEqual(row);
+    // A save that moves no date is never held back.
+    const { currentDate } = next.body;
+    const edit = await put(next, {
+      ...dayOf(next),
+      body: { ...dayOf(next).body, currentDate },
+    });
+    expect(edit.status).toBe(200);
+    await catchUp();
+    const edited = edit.json as unknown as SerializedCampaign;
+    expect((await put(edited, dayOf(edited))).status).toBe(200);
+    expect(entry.host.getState().day).toBe((await replayed(id)).day);
+  });
+
+  it('still tells guests the date of a campaign without a shared log', async () => {
+    const id = 'day-no-log';
+    const { record, entry, start } = await hosted(id);
+    db()
+      .prepare('DELETE FROM campaign_authority_migration WHERE campaign_id = ?')
+      .run(id);
+
+    const saved = await put(record, dayOf(record));
+
+    expect(saved.status).toBe(200);
+    expect(entry.host.getState().day).toBe(start.day + 1);
+  });
+});

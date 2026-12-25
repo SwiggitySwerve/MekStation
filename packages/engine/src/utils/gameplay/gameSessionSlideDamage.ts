@@ -22,7 +22,7 @@ import {
 } from './nativeAttackHitEvents';
 import { motiveRollFor } from './vehicleDamage';
 
-/** Events a vehicle damage owner writes, stamped with the movement phase. */
+/** Events a vehicle damage owner writes, stamped with the phase of `battle`. */
 export function appendVehicleEvents(
   session: IGameSession,
   battle: ISlideBattle,
@@ -37,7 +37,7 @@ export function appendVehicleEvents(
   if (unit?.combatState?.kind !== 'vehicle' || unit.destroyed) return session;
   const vehicle = unit.combatState.state;
   const { turn } = session.currentState;
-  const phase = GamePhase.Movement;
+  const phase = battle.phase ?? GamePhase.Movement;
   const params: INativeAttackHit = {
     attackerId: unitId,
     targetId: unitId,

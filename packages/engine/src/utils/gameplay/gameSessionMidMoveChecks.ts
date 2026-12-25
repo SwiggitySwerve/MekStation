@@ -39,14 +39,16 @@ import { slidingAfter } from './gameSessionMekSkid';
 import {
   type IMovesMines,
   lastMinedStep,
-  minesMetOnTheWay,
   minesOnTheWay,
 } from './gameSessionMoveMines';
 import { stopWhereMet, walkedTo } from './gameSessionMoveStop';
 import { resolvePSRNow } from './gameSessionPSRResolution';
+import { landOnWeakRoof } from './gameSessionRoofLanding';
 import { resolveVehicleControl } from './gameSessionVehicleSlide';
 import { coordToKey } from './hexMath';
+import { minesMetOnTheWay } from './minefields/mineState';
 import { countedWhenSkidding } from './movement/kindReached';
+import { hexOfStep } from './movement/movementCheckForecast';
 
 /** The declared move being walked. */
 export interface IMidMove {
@@ -59,6 +61,8 @@ export interface IMidMove {
   readonly pricing: IMovePricing;
   /** Dice of the piloting check itself; `d6Roller` when left out. */
   readonly checkRoller?: D6Roller;
+  /** Rolls the extreme gravity check the whole move would owe. */
+  readonly gravity?: (session: IGameSession) => IGameSession;
 }
 
 /** One check as the unit reaches the step that raises it. */
@@ -128,8 +132,8 @@ export function movementCheckEvent(
 
 /**
  * Where a unit that fails here ends up: the lower of the two hexes, the
- * entered one when level (TWGameManager.java:9554-9570). A bog-down and a
- * collapsing building leave it in the entered hex.
+ * entered one when level (TWGameManager.java:9554-9570). A bog-down leaves it in
+ * the entered hex.
  */
 function fallHex(
   grid: IHexGrid,
@@ -137,11 +141,7 @@ function fallHex(
   psr: IPendingPSR,
 ): IHexCoordinate | undefined {
   if (step.kind === 'turn') return step.at;
-  if (
-    psr.reasonCode === PSRTrigger.SwampBogDown ||
-    psr.reasonCode === PSRTrigger.BuildingCollapse
-  )
-    return step.to;
+  if (psr.reasonCode === PSRTrigger.SwampBogDown) return step.to;
   const from = step.from && grid.hexes.get(coordToKey(step.from));
   const to = step.to && grid.hexes.get(coordToKey(step.to));
   return from && to && from.elevation < to.elevation ? step.from : step.to;
@@ -171,6 +171,7 @@ const rollWhereMet: MidMoveCheckHandler = (session, { psr, step, move }) => {
       unitId,
       d6Roller: move.checkRoller ?? d6Roller,
       grid,
+      hex: hexOfStep(step),
       beforeFailure: stop.beforeFailure,
       fallOverride: stop.fallOverride,
     },
@@ -192,7 +193,6 @@ export const MID_MOVE_CHECK_HANDLERS: Partial<
   [PSRTrigger.BackwardLevelChange]: stayingBack(rollWhereMet, walkedTo),
   [PSRTrigger.MovingOnIce]: rollWhereMet,
   [PSRTrigger.SwampBogDown]: rollWhereMet,
-  [PSRTrigger.BuildingCollapse]: rollWhereMet,
   [PSRTrigger.EnteringBuilding]: enterBuilding,
   [PSRTrigger.Skidding]: slidingAfter(rollWhereMet),
 };
@@ -201,20 +201,43 @@ interface IWalkedChecks extends IMidMoveCheckResult {
   readonly queued: readonly IPlannedMovementTerrainEffect[];
 }
 
+/** The move got as far as the mines of its last step before it ended, if it did. */
+interface IWalkedToEnd extends IWalkedChecks {
+  readonly reachedEnd: boolean;
+}
+
 /**
  * Walk the terrain checks and the mines in step order. Returns the checks still
  * to be queued and, when one ended the move, how it ended.
+ *
+ * The gravity check is owed once the unit is in its last hex, whatever befalls
+ * it there after that (MegaMek 48fcb2f64 MovePathHandler.java:4022). A blast in
+ * that hex rolls it at once, before what the blast itself owes
+ * (TWGameManager.java:18246-18258); otherwise it is rolled when the move is over.
  */
 export function walkMovementChecks(
   session: IGameSession,
   move: IMidMove,
   terrainChecks: readonly IPlannedMovementCheck[],
 ): IWalkedChecks {
-  if (!minesMetOnTheWay(session.currentState, move.declared))
-    return walkChecks(session, move, terrainChecks);
-  const mines = minesOnTheWay(move);
+  let owed = move.gravity;
+  const gravity = (current: IGameSession): IGameSession => {
+    const roll = owed;
+    owed = undefined;
+    return roll?.(current) ?? current;
+  };
+  const mines = minesMetOnTheWay(session.currentState, move.declared)
+    ? minesOnTheWay({ ...move, gravity })
+    : undefined;
   const walked = walkChecks(session, move, terrainChecks, mines);
-  return { ...mines.finish(walked), queued: walked.queued };
+  const { reachedEnd, queued } = walked;
+  const through = mines?.finish(walked) ?? walked;
+  const owes = reachedEnd && (walked.ended || !through.ended);
+  return {
+    session: owes ? gravity(through.session) : through.session,
+    ended: through.ended,
+    queued,
+  };
 }
 
 function walkChecks(
@@ -222,18 +245,25 @@ function walkChecks(
   move: IMidMove,
   terrainChecks: readonly IPlannedMovementCheck[],
   mines?: IMovesMines,
-): IWalkedChecks {
+): IWalkedToEnd {
   const jumped = move.declared.movementType === MovementType.Jump;
   const queued: IPlannedMovementTerrainEffect[] = [];
+  const lastIndex = move.steps.at(-1)?.index ?? 0;
   let current = session;
   for (const planned of terrainChecks) {
     const { effect, step, control } = planned;
+    const reachedEnd = lastMinedStep(planned) >= lastIndex;
     if (mines) {
       const blast = mines.enterUpTo(current, lastMinedStep(planned));
       current = blast.session;
       const mover = current.currentState.units[move.declared.unitId];
       if (blast.ended || mover?.destroyed)
-        return { session: current, ended: blast.ended, queued };
+        return {
+          session: current,
+          ended: blast.ended,
+          queued,
+          reachedEnd: false,
+        };
     }
     if (control && !jumped) {
       const slid = resolveVehicleControl(current, {
@@ -242,14 +272,22 @@ function walkChecks(
         walked: walkedUntilSlide(move, control),
       });
       current = slid.session;
-      if (slid.ended) return { session: current, ended: slid.ended, queued };
+      if (slid.ended)
+        return { session: current, ended: slid.ended, queued, reachedEnd };
+      continue;
+    }
+    if (effect.kind === 'roof') {
+      const landed = landOnWeakRoof(current, { step, move });
+      current = landed.session;
+      if (landed.ended)
+        return { session: current, ended: landed.ended, queued, reachedEnd };
       continue;
     }
     if (effect.kind === 'wall') {
       const entered = enterBuilding(current, { step, move });
       current = entered.session;
       if (entered.ended)
-        return { session: current, ended: entered.ended, queued };
+        return { session: current, ended: entered.ended, queued, reachedEnd };
       continue;
     }
     const handler =
@@ -262,7 +300,8 @@ function walkChecks(
     }
     const result = handler(current, { psr: effect.psr, step, move });
     current = result.session;
-    if (result.ended) return { session: current, ended: result.ended, queued };
+    if (result.ended)
+      return { session: current, ended: result.ended, queued, reachedEnd };
   }
-  return { session: current, queued };
+  return { session: current, queued, reachedEnd: true };
 }

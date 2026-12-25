@@ -92,16 +92,22 @@ it('compares two events, whichever is picked first', async () => {
 
   const card = within(screen.getByTestId('event-comparison'));
   expect(card.getByRole('heading')).toHaveFocus();
-  const value = (label: string) =>
-    card.getByText(label).nextElementSibling?.textContent;
-  expect(value('Days Between')).toBe('2');
+  const value = (title: string) => card.getByTitle(title).textContent;
+  const icon = (title: string) =>
+    card
+      .getByTitle(title)
+      .querySelector('[data-icon-name]')
+      ?.getAttribute('data-icon-name');
+  expect(value('Days Between')).toMatch(/Days Between\s+2$/);
   // Money of the first day is in the balance then; of a later day in neither.
-  expect(value('Balance Then')).toMatch(/^791\b/);
-  expect(value('Balance Later')).toMatch(/^991\b/);
-  expect(value('Money In')).toMatch(/^300\b/);
-  expect(value('Money Out')).toMatch(/^100\b/);
-  expect(value('Events Between')).toBe('1');
-  expect(value('Battle')).toBe('1');
+  expect(value('Balance Then')).toMatch(/Balance Then\s+791\b/);
+  expect(value('Balance Later')).toMatch(/Balance Later\s+991\b/);
+  expect(value('Money In')).toMatch(/Money In\s+300\b/);
+  expect(value('Money Out')).toMatch(/Money Out\s+100\b/);
+  expect(value('Events Between')).toMatch(/Events Between\s+1$/);
+  expect(value('Battle')).toMatch(/Battle\s+1$/);
+  expect(icon('Money In')).toBe('money-in');
+  expect(icon('Battle')).toBe('swords');
 
   await press('Close Comparison');
   expect(screen.queryByTestId('event-comparison')).not.toBeInTheDocument();

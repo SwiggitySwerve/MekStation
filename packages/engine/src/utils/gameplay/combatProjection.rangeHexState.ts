@@ -253,6 +253,7 @@ export function deriveWeaponEnvironmentInvalidState({
       attackerPosition,
       targetPosition,
       targetContacts,
+      target: projectedTargetUnit,
       weapons,
     }) ??
     firstBlocked(weapons, (weapon) =>
@@ -284,12 +285,14 @@ function waterAttackInvalidState({
   attackerPosition,
   targetPosition,
   targetContacts,
+  target,
   weapons,
 }: {
   readonly grid: IHexGrid;
   readonly attackerPosition: IHexCoordinate;
   readonly targetPosition: IHexCoordinate;
   readonly targetContacts: readonly TargetContact[];
+  readonly target?: IUnitGameState;
   readonly weapons: readonly IWeaponStatus[];
 }): IAttackInvalidState | undefined {
   return targetContacts.length > 0
@@ -297,6 +300,7 @@ function waterAttackInvalidState({
         grid,
         attackerPosition,
         targetPosition,
+        target,
         weapons,
       })
     : undefined;
@@ -342,6 +346,7 @@ export function deriveAvailableWeaponState({
         grid,
         attackerPosition,
         targetPosition,
+        target,
         weapon,
       }) && !weaponRuleBlockedReason(weapon),
   );

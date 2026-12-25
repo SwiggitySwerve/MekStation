@@ -23,7 +23,7 @@ import { getStandingCost } from './validation';
 /**
  * The move and MP a stand in place is recorded as, also when it fails on the
  * way to more: MegaMek takes the type of the step that failed
- * (MovePathHandler.java:3053).
+ * (MovePathHandler.java:3053). `walkMP` is what the heat leaves of it.
  */
 export function inPlaceStandUpPlan(
   unit: IUnitGameState,
@@ -31,6 +31,7 @@ export function inPlaceStandUpPlan(
 ): {
   readonly movementType: MovementType;
   readonly standingCost: number;
+  readonly walkMP: number;
 } {
   const runtimeCapability =
     resolveRuntimeMovementCapability(unit, capability) ?? capability;
@@ -45,7 +46,7 @@ export function inPlaceStandUpPlan(
     effectiveCapability.runMP === 1 || effectiveCapability.walkMP < standingCost
       ? MovementType.Run
       : MovementType.Walk;
-  return { movementType, standingCost };
+  return { movementType, standingCost, walkMP: effectiveCapability.walkMP };
 }
 
 /** The figures and flags of a stand in place's MovementDeclared. */
@@ -69,14 +70,13 @@ export interface IStandInPlaceOrder {
 export function standInPlaceOrder(
   unit: IUnitGameState,
   capability: IMovementCapability,
-  plan: { readonly movementType: MovementType; readonly mpUsed: number },
   standUpSucceeded: boolean,
 ): IStandInPlaceOrder {
-  const { movementType, mpUsed } = standInPlaceAfterFall(
-    unit,
-    capability.walkMP,
-    plan,
-  );
+  const plan = inPlaceStandUpPlan(unit, capability);
+  const { movementType, mpUsed } = standInPlaceAfterFall(unit, plan.walkMP, {
+    movementType: plan.movementType,
+    mpUsed: plan.standingCost,
+  });
   const heatType =
     standUpSucceeded || unit.movingOnAfterFall
       ? movementType

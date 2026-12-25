@@ -12,14 +12,14 @@ import type { D6Roller } from '@/utils/gameplay/diceTypes';
 import { GameEventType, GamePhase, PSRTrigger } from '@/types/gameplay';
 import { entryAt } from '@/utils/indexed';
 
-import { extremeGravityEvents } from './extremeGravityEvents';
+import { gravityRoll } from './extremeGravityEvents';
 import { createUnitStuckEvent } from './gameEvents';
 import { appendEvent } from './gameSessionEvents';
 import {
   movementCheckEvent,
   walkMovementChecks,
 } from './gameSessionMidMoveChecks';
-import { minesMetOnTheWay } from './gameSessionMoveMines';
+import { minesMetOnTheWay } from './minefields/mineState';
 import { appendMovementMines } from './minefields/sessionMines';
 import { declaredMovementHeatForUnit } from './movement/declaredHeat';
 import {
@@ -63,6 +63,7 @@ function isQueuedCheck({ effect, control }: IPlannedMovementCheck): boolean {
   return (
     !control &&
     effect.kind !== 'wall' &&
+    effect.kind !== 'roof' &&
     (effect.kind !== 'psr' ||
       effect.psr.reasonCode !== PSRTrigger.ExtremeGravity)
   );
@@ -97,7 +98,8 @@ function checkEvents(
 ): readonly IGameEvent[] {
   return planned.map(({ effect }, offset) => {
     const sequence = startSequence + offset;
-    if (effect.kind === 'wall') throw new Error('A wall is met on the way');
+    if (effect.kind === 'wall' || effect.kind === 'roof')
+      throw new Error('Walls and roofs give way as the unit moves');
     return effect.kind === 'stuck'
       ? createUnitStuckEvent(
           session.id,
@@ -137,17 +139,19 @@ export function forecastMovementChecks(
   return projectMovementCheckForecast(planned, {
     state: input.mover,
     unit,
+    grid: input.grid,
     optionalRules: session.config.optionalRules,
   });
 }
 
 /**
  * Play out the movement the session just declared: roll the checks it meets on
- * the way with the mines (`walkMovementChecks`), queue the ones rolled after it
- * and roll its extreme gravity check. A jump, and a move in a battle recorded
- * before, sets off its mines last, on the hexes really entered. A check that ends the move leaves the rest undone. The last event must be that
- * unit's `MovementDeclared`; call this once, right after `declareMovement` and
- * before the movement is locked.
+ * the way with the mines and its extreme gravity check (`walkMovementChecks`),
+ * and queue the ones rolled after it. A jump, and a move in a battle recorded
+ * before, sets off its mines last, on the hexes really entered. A check that
+ * ends the move leaves the rest undone. The last event must be that unit's
+ * `MovementDeclared`; call this once, right after `declareMovement` and before
+ * the movement is locked.
  */
 export function appendInteractiveMovementTerrainEffects(
   session: IGameSession,
@@ -197,6 +201,12 @@ export function appendInteractiveMovementTerrainEffects(
         optionalRules: session.config.optionalRules,
       },
       checkRoller: options.checkRoller,
+      gravity: gravityRoll(
+        unitId,
+        planDeclaredExtremeGravity(session, input),
+        d6Roller,
+        grid,
+      ),
     },
     plan.terrainChecks,
   );
@@ -211,15 +221,6 @@ export function appendInteractiveMovementTerrainEffects(
       [...plan.endChecks, ...walked.queued].filter(isQueuedCheck),
       moved.events.length,
     ).reduce((next, event) => appendEvent(next, event), moved);
-  }
-  const gravity =
-    ended || unit.destroyed ? null : planDeclaredExtremeGravity(session, input);
-  if (gravity) {
-    moved = extremeGravityEvents(moved, {
-      unitId,
-      check: gravity,
-      d6Roller,
-    }).reduce((next, event) => appendEvent(next, event), moved);
   }
   if (minesMetOnTheWay(session.currentState, declared)) return moved;
   return appendMovementMines(moved, {

@@ -47,6 +47,18 @@ function fieldsOf(value: JsonValue | undefined): Fields | undefined {
   return entries && new Map(entries);
 }
 
+const schemaFields = new WeakMap<object, Fields>();
+
+/** `fieldsOf` for a part of a schema, which never changes and is read for every value. */
+function fieldsOfSchema(schema: JsonValue | undefined): Fields | undefined {
+  if (typeof schema !== 'object' || schema === null) return undefined;
+  const known = schemaFields.get(schema);
+  if (known) return known;
+  const fields = fieldsOf(schema);
+  if (fields) schemaFields.set(schema, fields);
+  return fields;
+}
+
 function listOf(value: JsonValue): readonly JsonValue[] {
   return isJsonArray(value) ? value : [value];
 }
@@ -311,7 +323,7 @@ const KEYWORDS: ReadonlyMap<string, Keyword> = new Map<string, Keyword>([
   [
     'additionalProperties',
     (rule, value, at, scope, schema) => {
-      const known = fieldsOf(schema.get('properties'));
+      const known = fieldsOfSchema(schema.get('properties'));
       const extras = (jsonEntries(value) ?? []).filter(
         ([name]) => !known?.has(name),
       );
@@ -415,7 +427,7 @@ function check(
     return [
       { path: at, message: `False schema does not allow ${repr(value)}` },
     ];
-  const fields = fieldsOf(schema);
+  const fields = fieldsOfSchema(schema);
   if (!fields) throw new Error(`Not a schema: ${repr(schema)}`);
   // In Draft 7 a reference replaces everything beside it.
   const reference = fields.get('$ref');
