@@ -36,6 +36,7 @@ import {
 import { createMovementDeclaredEvent } from '../gameEvents';
 import { appendEvent } from '../gameSessionCore';
 
+const ROAD = JSON.stringify([{ type: TerrainType.Road, level: 1 }]);
 const CAPABILITY: IMovementCapability = { walkMP: 4, runMP: 6, jumpMP: 0 };
 
 function grid(): IHexGrid {
@@ -171,6 +172,38 @@ describe('extreme gravity', () => {
     ).toMatchObject([
       { location: VehicleLocation.FRONT, damage: 2, armorRemaining: 30 },
     ]);
+  });
+
+  // The road bonus spares it (TWGameManager.java:18303-18312).
+  it.each([
+    ['on the road all the way', 0, 0],
+    ['from open ground onto the road', 1, 1],
+  ])('damages a vehicle that drove %s or not', (_way, roadFrom, checks) => {
+    const session = ran(0.5, 7, vehicleOf(GroundMotionType.TRACKED));
+    const { position, facing } = session.currentState.units.m1;
+    const path = [0, 1, 2, 3].map((step) => ({
+      q: position.q,
+      r: position.r - step,
+    }));
+    const map = grid();
+    for (const hex of path.slice(roadFrom)) {
+      const key = `${hex.q},${hex.r}`;
+      map.hexes.set(key, { ...map.hexes.get(key)!, terrain: ROAD });
+    }
+    const declared = {
+      ...session.events[session.events.length - 1].payload,
+      path,
+    } as Parameters<typeof forecastMovementChecks>[1]['declared'];
+
+    expect(
+      forecastMovementChecks(session, {
+        grid: map,
+        declared,
+        fromFacing: facing,
+        mover: session.currentState.units.m1,
+        capability: { ...CAPABILITY, movementMode: 'tracked' },
+      })?.filter(({ reasonCode }) => reasonCode === 'extreme_gravity') ?? [],
+    ).toHaveLength(checks);
   });
 
   // Terrain.java:342-387 by motion type; Tank.java:1494-1499 for thin snow.

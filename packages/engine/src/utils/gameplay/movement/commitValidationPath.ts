@@ -19,7 +19,6 @@ import { hexDistance, hexEquals } from '../hexMath';
 import { backwardCapability } from './backwardMove';
 import {
   getMovementStepCostBreakdown,
-  getPavementRoadBonusMP,
   movementCostContextForCapability,
   movementCostContextForStep,
 } from './calculations';
@@ -31,7 +30,7 @@ import {
   canPassMovementHex,
   leavesMovementOrigin,
 } from './movementAccess';
-import { hexHasPavementRoadBonusSurface } from './pathfinding';
+import { hexHasPavementRoadBonusSurface, roadBonusOn } from './roadBonus';
 
 export type ISuppliedMovementPathValidation =
   | ISuppliedMovementPathAccepted
@@ -200,7 +199,12 @@ export function validateSuppliedMovementPath(input: {
     backwardCapability(input.capability, input.optionalRules),
     costFacts,
   );
-  const pavementRoadBonusMP = getPavementRoadBonusMP(movementMode, costContext);
+  const pavementRoadBonusMP = roadBonusOn(
+    input.grid,
+    [first],
+    movementMode,
+    costContext,
+  );
   let isPavementRoadBonusPath = pavementRoadBonusMP > 0;
   let totalCost = input.standingCost;
   if (totalCost > input.maxCost) {

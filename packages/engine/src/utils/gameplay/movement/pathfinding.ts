@@ -11,7 +11,6 @@ import type {
 } from '@/types/gameplay';
 
 import { FACINGS } from '@/types/gameplay';
-import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 
 import { isInBounds, isOccupied } from '../hexGrid';
 import { hexDistance, hexEquals, hexNeighbors, coordToKey } from '../hexMath';
@@ -27,7 +26,7 @@ import {
   canLeaveMovementHex,
   canPassMovementHex,
 } from './movementAccess';
-import { isPavementRoadBonusSurfaceFeature } from './terrainRules';
+import { hexHasPavementRoadBonusSurface } from './roadBonus';
 
 export interface IFindPathOptions {
   readonly requirePavementRoadBonusSurface?: boolean;
@@ -497,27 +496,4 @@ function normalizeFindPathRequest(args: FindPathArgs): IFindPathRequest {
   if (args.length === 1) return args[0];
   const [grid, start, end, maxCost, movementType, context, options] = args;
   return { grid, start, end, maxCost, movementType, context, options };
-}
-
-/** Every hex `path` enters, so not its first, has a surface for the road bonus. */
-export function entersOnlyPavementOrRoad(
-  grid: IHexGrid,
-  path: readonly IHexCoordinate[],
-  movementMode: MovementTravelMode,
-): boolean {
-  return path
-    .slice(1)
-    .every((hex) => hexHasPavementRoadBonusSurface(grid, hex, movementMode));
-}
-
-export function hexHasPavementRoadBonusSurface(
-  grid: IHexGrid,
-  coord: IHexCoordinate,
-  movementType: MovementTravelMode,
-): boolean {
-  const hex = grid.hexes.get(coordToKey(coord));
-  if (!hex) return false;
-  return terrainFeaturesFromString(hex.terrain).some((feature) =>
-    isPavementRoadBonusSurfaceFeature(feature, movementType),
-  );
 }
