@@ -216,7 +216,7 @@ export function EquipmentItemSummary({
     <div className="flex min-w-0 flex-1 flex-col justify-center py-1">
       <span className="flex w-full min-w-0 flex-wrap items-center gap-x-1.5">
         <span
-          className={`min-w-0 truncate leading-tight font-medium text-inherit ${trayStyles.text.primary}`}
+          className={`min-w-0 leading-tight font-medium break-words text-inherit ${trayStyles.text.primary}`}
         >
           {displayName}
         </span>

@@ -146,6 +146,11 @@ function PilotRosterRow({
               Commander
             </CampaignFact>
           )}
+          <span>
+            {[pilot.primaryRole, pilot.secondaryRole]
+              .filter(Boolean)
+              .join(' · ')}
+          </span>
           {age !== undefined && <span>Age {age}</span>}
           <CampaignFact icon="star" word="XP">
             {xp}

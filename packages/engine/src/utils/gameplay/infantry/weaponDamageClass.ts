@@ -125,9 +125,9 @@ const RULES: ReadonlyArray<readonly [RegExp, InfantryDamageClass]> = [
   [/^plasma cannon$/, InfantryDamageClass.PlasmaCannon],
 
   // MissileWeapon.java:70 and MekMortarWeapon.java:74, which covers rocket
-  // launchers, torpedoes, Narc and Thunderbolts too.
+  // launchers, torpedoes, Narc, Thunderbolts and air-to-air missiles too.
   [
-    /(lrm|srm|mrm|mml|atm|lrt|srt) ?\d*\b|\brl ?\d+\b|rocket ?launcher|thunderbolt|\bi?narc\b|mech mortar|fusillade|c3 remote sensor/,
+    /(lrm|srm|mrm|mml|atm|lrt|srt) ?\d*\b|\brl ?\d+\b|rocket ?launcher|thunderbolt|\bair to air\b|\bi?narc\b|mech mortar|fusillade|c3 remote sensor/,
     InfantryDamageClass.ClusterMissile,
   ],
 
