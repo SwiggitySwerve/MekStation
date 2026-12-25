@@ -146,6 +146,7 @@ const HEAT_SINK_TYPE = {
 const JUMP_JET_TYPE = {
   [JumpJetType.STANDARD]: 'STANDARD',
   [JumpJetType.IMPROVED]: 'IMPROVED',
+  [JumpJetType.PROTOTYPE_IMPROVED]: 'PROTOTYPE_IMPROVED',
   [JumpJetType.MECHANICAL]: 'MECHANICAL',
 } as const satisfies Readonly<Record<JumpJetType, string>>;
 
