@@ -75,3 +75,12 @@ Pinned MegaMek `48fcb2f64`: `TestMek.java:766` calls
 minimum rules level with the ammo rules level. The pinned Javelin JVN-10U has
 Introductory rules and two SRT 6 ammo bins, which Java rejects as non-box-set
 ammunition. Catalog metadata and its normalization are consumed unchanged.
+
+## C3 networks
+
+`c3NetworkErrors` (`packages/engine/src/utils/equipment/c3Equipment.ts`) owns
+the rule that a unit mounts one C3 network, for 'Mechs (VAL-BM-019), vehicles,
+aerospace craft and battle armor. Pinned MegaMek `48fcb2f64`
+`TestEntity.java:1703-1709,1773-1779,1828-1831`: all slaves count as one, each
+C3i and each Nova CEWS counts, and masters count only beside one of those
+without a slave. ProtoMechs and infantry are exempt there.

@@ -16,6 +16,7 @@ import {
   validateAerospaceUnit,
   type AerospaceValidationError,
 } from '@/utils/construction/aerospace/validationRules';
+import { c3NetworkErrors } from '@/utils/equipment/c3Equipment';
 
 export function useAerospaceValidationErrors(): AerospaceValidationError[] {
   const tonnage = useAerospaceStore((s) => s.tonnage);
@@ -38,6 +39,7 @@ export function useAerospaceValidationErrors(): AerospaceValidationError[] {
   );
   const motionType = useAerospaceStore((s) => s.motionType);
   const techBase = useAerospaceStore((s) => s.techBase);
+  const equipment = useAerospaceStore((s) => s.equipment);
 
   const isSmallCraft = aerospaceSubType === AerospaceSubType.SMALL_CRAFT;
   const crewCount = crew?.crew ?? 0;
@@ -58,8 +60,8 @@ export function useAerospaceValidationErrors(): AerospaceValidationError[] {
   );
 
   return useMemo(
-    () =>
-      validateAerospaceUnit({
+    () => [
+      ...validateAerospaceUnit({
         tonnage,
         isFixedWingSupport: supportState !== undefined,
         fixedWingSupport: supportState ? { state: supportState } : undefined,
@@ -92,6 +94,10 @@ export function useAerospaceValidationErrors(): AerospaceValidationError[] {
               }
             : undefined,
       }),
+      ...c3NetworkErrors(equipment.map((mount) => mount.equipmentId)).map(
+        (message) => ({ ruleId: 'VAL-AERO-NETWORK', message }),
+      ),
+    ],
     [
       tonnage,
       supportState,
@@ -111,6 +117,7 @@ export function useAerospaceValidationErrors(): AerospaceValidationError[] {
       smallCraftArmorTechBase,
       motionType,
       techBase,
+      equipment,
     ],
   );
 }

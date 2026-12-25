@@ -1,5 +1,6 @@
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
 
+import { c3NetworkErrors } from '@/utils/equipment/c3Equipment';
 import { formatTonnage } from '@/utils/physical/tonnage';
 import { constructionWeightErrors } from '@/utils/validation/nativeConstructionMass';
 import {
@@ -24,6 +25,7 @@ import { aerospaceSourceCriticalErrors } from './sourceCritical';
 import { isFixedWingSupportSource } from './sourceFamily';
 import {
   aerospaceSourceMixedTechnologyErrors,
+  collectSourceEquipmentLines,
   validateAerospaceSourceIntroYears,
 } from './sourceIntroduction';
 import {
@@ -82,6 +84,7 @@ export function assessAerospaceSource(
   const errors = [
     ...validateAerospaceSourceIntroYears(s, validationYear),
     ...aerospaceSourceMixedTechnologyErrors(s),
+    ...c3NetworkErrors(collectSourceEquipmentLines(s)),
   ];
   const capital = advanced(s);
   const small = large(s);
