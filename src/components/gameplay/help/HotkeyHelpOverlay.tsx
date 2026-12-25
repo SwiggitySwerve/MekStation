@@ -3,8 +3,8 @@
  * shortcut, grouped by category (Camera, Movement, Overlays, Combat, Help).
  *
  * Why a modal rather than a tooltip:
- *   - Spec § 6 requires the overlay to open on `?`, close on Esc, and
- *     list every hotkey in one place.
+ *   - The overlay opens on `?`, closes on Esc, and lists every
+ *     hotkey in one place.
  *   - A full-screen (or near-full) modal also gives us a predictable
  *     focus trap point — pressing Esc only dismisses the overlay,
  *     not some other unrelated piece of hover UI.
@@ -15,7 +15,7 @@
  * posture, waypoint or board command behind it can act while it is open.
  *
  * First-time prompt:
- *   - Per spec § 6.4 and the "First-time prompt" scenario, we track
+ *   - We track
  *     a boolean in localStorage under `mekstation.camera.hotkeyHintSeen`.
  *     Once the user opens the overlay (or dismisses the hint), the
  *     flag is set and the hint never re-renders in any future

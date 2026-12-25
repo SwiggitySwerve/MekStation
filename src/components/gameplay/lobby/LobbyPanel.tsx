@@ -33,10 +33,7 @@ export interface GameplayLobbyPanelProps {
   readonly onMapConfigChange: (config: IMapConfig) => void;
   readonly onReadyChange: (ready: boolean) => void;
   readonly onLaunch: () => void;
-  /**
-   * Per `add-p2p-game-session-sync` § 6.2: host-only callback that
-   * flips which game-side the host owns.
-   */
+  /** Host-only callback that flips which game-side the host owns. */
   readonly onHostSideChange: (hostSide: LobbyHostSide) => void;
 }
 
