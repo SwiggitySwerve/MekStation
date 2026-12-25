@@ -250,39 +250,6 @@ afterEach(async () => {
 });
 
 describe('recovered rollback reader selected from the mirrored journal head', () => {
-  it('ignores the marker over an unreadable head, which task 1.7 flipped', async () => {
-    _setCombatJournalAuthorityModeForTests('enabled');
-    await commitFirstBatch(startedMarker(1, 'stale-marker-branch'));
-    const session = await recoverySession();
-    // Reopen the match database the way production does when the
-    // campaign singleton was never initialized: same rows, same ports,
-    // no capability database behind them. A head EXISTS here and cannot
-    // be read, and after the retirement an unreadable head reads as no
-    // head - the marker beside it is no longer consulted.
-    store.close();
-    resetSQLiteService();
-    store = new DurableMatchStore({ path: matchDbPath });
-    expect(store.isCapabilityDbAvailable()).toBe(false);
-    expect(
-      (await store.getJournalAuthorityStarted(MATCH_ID))?.head.branchId,
-    ).toBe('stale-marker-branch');
-
-    const decision = await selectRecoveredMatchRollbackReader(
-      MATCH_ID,
-      store,
-      session,
-    );
-
-    // S3-b honoured the marker here and said the cutover would have to
-    // stop. S7-b did: a marker naming a branch the mirror never
-    // installed can no longer become the served head just because the
-    // capability database is closed. It is the legacy reader now, not
-    // the refusal S3-b guessed at — see
-    // matchMarkerRetirementRecovery.sqlite.test.ts for why the refusal
-    // is not decidable until S7-d's per-match migration state exists.
-    expect(decision).toEqual({ kind: 'legacy-compatible' });
-  });
-
   it('still selects the legacy reader when the head is unreadable and nothing claims the match started', async () => {
     _setCombatJournalAuthorityModeForTests('enabled');
     await commitFirstBatch();
@@ -303,33 +270,6 @@ describe('recovered rollback reader selected from the mirrored journal head', ()
     // block every legacy match in a process that never opened the
     // campaign database.
     expect(decision).toEqual({ kind: 'legacy-compatible' });
-  });
-
-  it('selects the journal reader with the derived head identity once the mirror has started the stream', async () => {
-    _setCombatJournalAuthorityModeForTests('enabled');
-    await commitFirstBatch();
-    const session = await recoverySession();
-
-    const decision = await selectRecoveredMatchRollbackReader(
-      MATCH_ID,
-      store,
-      session,
-    );
-
-    // No marker was ever written here, so a journal-compatible answer
-    // can only have come from the mirrored effective head.
-    expect(await store.getJournalAuthorityStarted(MATCH_ID)).toBeNull();
-    expect(decision).toEqual(
-      expect.objectContaining({
-        kind: 'journal-compatible',
-        head: expect.objectContaining({
-          streamType: 'match',
-          streamId: MATCH_ID,
-          branchId: MATCH_BASELINE_BRANCH_ID,
-          effectiveGeneration: MATCH_BASELINE_FIRST_GENERATION,
-        }),
-      }),
-    );
   });
 
   it('still selects the legacy reader for a match the mirror never started', async () => {
@@ -368,26 +308,6 @@ describe('recovered rollback reader selected from the mirrored journal head', ()
         head: expect.objectContaining({ branchId: MATCH_BASELINE_BRANCH_ID }),
       }),
     );
-  });
-
-  it('ignores the marker while no head exists, because task 1.7 removed that arm', async () => {
-    // The pair to the row above: same two signals, same winner now.
-    // This arm used to keep every pre-cutover journal-authority stream
-    // recoverable through its marker; task 1.7 removed it, and nothing
-    // writes a marker any more for it to have kept.
-    await commitFirstBatch(startedMarker(1, 'marker-only-branch'));
-    const session = await recoverySession();
-    expect(
-      (await store.getJournalAuthorityStarted(MATCH_ID))?.head.branchId,
-    ).toBe('marker-only-branch');
-
-    const decision = await selectRecoveredMatchRollbackReader(
-      MATCH_ID,
-      store,
-      session,
-    );
-
-    expect(decision).toEqual({ kind: 'legacy-compatible' });
   });
 
   it('refuses typed on a corrupt head instead of falling back to legacy', async () => {

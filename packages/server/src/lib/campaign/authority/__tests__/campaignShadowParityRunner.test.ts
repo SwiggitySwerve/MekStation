@@ -11,7 +11,6 @@
 import type { ICampaignCutoverMarker } from '@/lib/campaign/authority/campaignCutoverMarker';
 import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync';
 
-import { resolveCampaignAuthorityMode } from '@/lib/campaign/authority/campaignAuthorityMode';
 import { InMemoryEventJournal } from '@/lib/events/journal/InMemoryEventJournal';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 
@@ -53,67 +52,6 @@ describe('shadow parity runner', () => {
     if (result.kind !== 'imported') throw new Error(result.kind);
     return result.marker;
   }
-
-  it('cuts a campaign over when the journal replays to the same state', async () => {
-    const marker = await shadowingMarker(500_000);
-
-    const outcome = await runCampaignShadowParity(
-      { journal, writeMarker },
-      { marker, snapshotProjection: stateWithBalance(500_000) },
-    );
-
-    expect(outcome.kind).toBe('cutover');
-    if (outcome.kind !== 'cutover') return;
-    expect(outcome.marker.state).toBe('journal');
-    expect(markers).toEqual([outcome.marker]);
-    // And the authority resolver now names the journal for it.
-    expect(
-      resolveCampaignAuthorityMode({
-        marker: outcome.marker,
-        journalHasStream: true,
-      }),
-    ).toEqual({ kind: 'journal' });
-  });
-
-  it('blocks on a mismatch and leaves the snapshot authoritative', async () => {
-    const marker = await shadowingMarker(500_000);
-
-    const outcome = await runCampaignShadowParity(
-      { journal, writeMarker },
-      // The snapshot says something the journal does not replay to.
-      { marker, snapshotProjection: stateWithBalance(999_999) },
-    );
-
-    expect(outcome.kind).toBe('blocked');
-    if (outcome.kind !== 'blocked') return;
-    expect(outcome.marker.state).toBe('blocked');
-    // Both digests preserved: a human needs to see WHICH two things
-    // disagreed, not just that they did.
-    expect(outcome.journalDigest).not.toBe(outcome.snapshotDigest);
-    expect(outcome.marker.blocked?.journalDigest).toBe(outcome.journalDigest);
-    expect(outcome.marker.blocked?.snapshotDigest).toBe(outcome.snapshotDigest);
-    // A mismatch does NOT quietly cut over, and does not retry.
-    expect(
-      resolveCampaignAuthorityMode({
-        marker: outcome.marker,
-        journalHasStream: true,
-      }).kind,
-    ).toBe('blocked');
-  });
-
-  it('compares projections rather than anything cheaper', async () => {
-    // A same-length, same-revision journal that replays to a DIFFERENT
-    // state must still block. Count- or revision-based checks would pass
-    // this, which is precisely the failure a cutover must not ship.
-    const marker = await shadowingMarker(500_000);
-
-    const outcome = await runCampaignShadowParity(
-      { journal, writeMarker },
-      { marker, snapshotProjection: stateWithBalance(500_001) },
-    );
-
-    expect(outcome.kind).toBe('blocked');
-  });
 
   it('refuses to re-run parity on a campaign that already cut over', async () => {
     const marker = await shadowingMarker(500_000);

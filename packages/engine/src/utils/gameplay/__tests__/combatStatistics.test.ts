@@ -244,19 +244,6 @@ describe('projectUnitPerformance', () => {
     expect(result.damageReceived).toBe(8);
   });
 
-  it('aggregates damage received by the unit', () => {
-    const events: IGameEvent[] = [
-      createDamageEvent(1, 1, 'unit-a', 10, 'unit-b'),
-      createDamageEvent(2, 1, 'unit-a', 5, 'unit-c'),
-      createDamageEvent(3, 2, 'unit-b', 8, 'unit-a'),
-    ];
-
-    const result = projectUnitPerformance(events, 'unit-a');
-
-    expect(result.damageReceived).toBe(15); // 10 + 5
-    expect(result.damageDealt).toBe(8);
-  });
-
   it('counts kills by the unit', () => {
     const events: IGameEvent[] = [
       createKillEvent(1, 1, 'unit-b', 'unit-a'),

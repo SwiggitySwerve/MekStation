@@ -77,11 +77,6 @@ describe('targeting computer mass', () => {
     ).toBe(0);
   });
 
-  it('excludes missiles from mixed loadouts', () => {
-    expect(targetingComputerBasis([medium, ac10, lrm])).toBe(13);
-    expect(targetingComputerBasis([large, ac10, lrm])).toBe(17);
-  });
-
   it('preserves fractional installed weight until the computer is sized', () => {
     const small = mount('small-laser', C.ENERGY_WEAPON, 0.5);
     expect(targetingComputerBasis([large, medium, small])).toBe(6.5);

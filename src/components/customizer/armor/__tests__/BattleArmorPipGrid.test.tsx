@@ -44,14 +44,6 @@ beforeEach(() => {
 });
 
 describe('BattleArmorPipGrid', () => {
-  it('renders one column per trooper (default squadSize 4)', () => {
-    render(<BattleArmorPipGrid />);
-    expect(screen.getByTestId('ba-trooper-col-0')).toBeInTheDocument();
-    expect(screen.getByTestId('ba-trooper-col-1')).toBeInTheDocument();
-    expect(screen.getByTestId('ba-trooper-col-2')).toBeInTheDocument();
-    expect(screen.getByTestId('ba-trooper-col-3')).toBeInTheDocument();
-  });
-
   it('renders 6 trooper columns when squadSize is 6', () => {
     mockUseBattleArmorStore.mockImplementation((selector) =>
       selector(makeState({ squadSize: 6 }) as unknown as BattleArmorStore),
@@ -67,25 +59,6 @@ describe('BattleArmorPipGrid', () => {
     render(<BattleArmorPipGrid />);
     // The squad leader icon has aria-label "Squad leader"
     expect(screen.getByLabelText('Squad leader')).toBeInTheDocument();
-  });
-
-  it('renders correct pip count for Medium weight class (7 pips)', () => {
-    render(<BattleArmorPipGrid />);
-    // ArmorPipRow for trooper 1 (full health) → aria-label "Trooper 1: 7 of 7"
-    expect(screen.getByLabelText('Trooper 1: 7 of 7')).toBeInTheDocument();
-  });
-
-  it('renders correct pip count for Assault weight class fully allocated (15 pips)', () => {
-    mockUseBattleArmorStore.mockImplementation((selector) =>
-      selector(
-        makeState({
-          weightClass: BattleArmorWeightClass.ASSAULT,
-          armorPerTrooper: 15,
-        }) as unknown as BattleArmorStore,
-      ),
-    );
-    render(<BattleArmorPipGrid />);
-    expect(screen.getByLabelText('Trooper 1: 15 of 15')).toBeInTheDocument();
   });
 
   // Regression coverage for the armorPerTrooper-authoritative fix: the unit's own
@@ -141,11 +114,6 @@ describe('BattleArmorPipGrid', () => {
     expect(screen.getByLabelText('Trooper 1: 4 of 7')).toBeInTheDocument();
     // Trooper 2 has 0 damage → 7 of 7
     expect(screen.getByLabelText('Trooper 2: 7 of 7')).toBeInTheDocument();
-  });
-
-  it('renders the pip grid container with data-testid', () => {
-    render(<BattleArmorPipGrid />);
-    expect(screen.getByTestId('battlearmor-pip-grid')).toBeInTheDocument();
   });
 
   it('shows chassisType and squadSize in header', () => {

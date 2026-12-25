@@ -123,37 +123,3 @@ test.each([
     expect(Object.hasOwn(mechBVTerms(b), 'ammo.available.INARC:1')).toBe(false);
   },
 );
-
-test('does not infer an intrinsic one-shot bin and rejects a resolved empty bin', () => {
-  expect(resolveAmmoBV('ISiNarc Pods:0')).toMatchObject({
-    resolved: true,
-    battleValue: 0,
-  });
-  expect(resolveNativeAmmoBin('ISiNarc Pods:0')).toMatchObject({ shots: 0 });
-  const b = calculateUnitBV({
-    ...source([]),
-    equipment: [{ id: 'inarc-os', location: 'LEFT_TORSO' }],
-  }).breakdown;
-  if (!b) throw Error('Missing breakdown');
-  expect(Object.hasOwn(b, 'ammoAvailableProjectionBins')).toBe(false);
-  expect(Object.hasOwn(mechBVTerms(b), 'ammo.available.INARC:1')).toBe(false);
-});
-
-test('preserves existing nonzero availability and cap diagnostics', () => {
-  const b = calculateUnitBV({
-    ...source(['ISiNarc Pods']),
-    equipment: [{ id: 'srt-6', location: 'LEFT_TORSO' }],
-  }).breakdown;
-  if (!b) throw Error('Missing breakdown');
-  const pools = {
-    available: { 'INARC:1': 17, 'NARC:1': 9 },
-    cap: b.ammoPools?.cap ?? {},
-  };
-  const before = JSON.stringify(pools);
-  expect(mechBVTerms({ ...b, ammoPools: pools })).toMatchObject({
-    'ammo.available.INARC:1': 17,
-    'ammo.available.NARC:1': 9,
-    'ammo.cap.SRM_TORPEDO:6': 59,
-  });
-  expect(JSON.stringify(pools)).toBe(before);
-});

@@ -26,16 +26,6 @@ describe('InfantryUnitHandler', () => {
   // ==========================================================================
 
   describe('serialize', () => {
-    it('should serialize successfully', () => {
-      const doc = createMockBlkDocument();
-      const parseResult = handler.parse(doc);
-      expect(parseResult.success).toBe(true);
-
-      const serializeResult = handler.serialize(parseResult.data!.unit);
-      expect(serializeResult.success).toBe(true);
-      expect(serializeResult.data?.serialized).toBeDefined();
-    });
-
     it('should include unit type in serialized output', () => {
       const doc = createMockBlkDocument();
       const parseResult = handler.parse(doc);

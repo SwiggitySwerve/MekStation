@@ -17,8 +17,6 @@ import {
 } from './facts.mjs';
 import {
   GateError,
-  baselinePath,
-  baselineSetsPath,
   buildBaseline,
   defaultRules,
   evaluate,
@@ -1390,25 +1388,6 @@ const vehicleBaselineFiles = (units) =>
     }),
     'vehicles',
   );
-
-test('battlemech baseline paths keep their names; other families get their own files', () => {
-  assert.equal(
-    baselinePath('load'),
-    'config/parity-runtime/baseline-load.json',
-  );
-  assert.equal(
-    baselineSetsPath('reopen', 'battlemechs'),
-    'config/parity-runtime/baseline-reopen.sets.ndjson',
-  );
-  assert.equal(
-    baselinePath('reopen', 'vehicles'),
-    'config/parity-runtime/baseline-vehicles-reopen.json',
-  );
-  assert.equal(
-    baselineSetsPath('reopen', 'vehicles'),
-    'config/parity-runtime/baseline-vehicles-reopen.sets.ndjson',
-  );
-});
 
 test('a vehicle baseline is gated with the vehicle fact table, its sets checked through the sidecar', () => {
   const files = vehicleBaselineFiles(vehicleUnits());

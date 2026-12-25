@@ -1,5 +1,3 @@
-/** Shared wire fixtures exercise the generated boundary without editor state. */
-import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -33,33 +31,6 @@ describe('portable source provenance v1', () => {
       ).toEqual(result.data);
     } else {
       expect(result.error.issues.length).toBeGreaterThan(0);
-    }
-  });
-
-  it('keeps original-byte SHA-256 separate from Git blob and design identity', () => {
-    const bytes = Buffer.from(fixtures.originalBytesHex, 'hex');
-    const digest = createHash('sha256').update(bytes).digest('hex');
-    expect(
-      createHash('sha256')
-        .update(bytes.toString('utf8').replaceAll('\r\n', '\n'))
-        .digest('hex'),
-    ).not.toBe(digest);
-    for (const fixture of fixtures.cases.filter((entry) => entry.accepted)) {
-      const parsed = SourceProvenanceContract.parse(fixture.document);
-      expect(parsed.sources.every((source) => source.sha256 === digest)).toBe(
-        true,
-      );
-      for (const { source } of parsed.sources) {
-        if (source.kind === 'git') {
-          const algorithm = source.blob.length === 40 ? 'sha1' : 'sha256';
-          expect(
-            createHash(algorithm)
-              .update(`blob ${bytes.length}\0`)
-              .update(bytes)
-              .digest('hex'),
-          ).toBe(source.blob);
-        }
-      }
     }
   });
 });

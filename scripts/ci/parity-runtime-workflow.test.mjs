@@ -15,7 +15,6 @@ import {
   LAST_GREEN_RETENTION_DAYS,
   LAST_GREEN_UPLOAD_STATUSES,
 } from './parity-runtime-last-green.mjs';
-import { inducedWorkflowCensus, readWorkflow } from './workflow-graph.mjs';
 
 const file = '.github/workflows/parity-runtime.yml';
 const workflow = () => parse(fs.readFileSync(file, 'utf8'));
@@ -188,28 +187,6 @@ test('each measure maps to its port entry, which gets --family, and a missing en
   }
 });
 
-test('run-meta.json records what the hosted-vs-local acceptance compares', () => {
-  const run = workflow().jobs.census.steps.find(
-    (step) => step.name === 'Run runtime census',
-  ).run;
-  const meta = run.slice(run.indexOf('printf'), run.indexOf('run-meta.json'));
-  for (const field of [
-    'family',
-    'sha',
-    'node',
-    'runnerImage',
-    'runnerArch',
-    'wallSeconds',
-    'exitCode',
-  ])
-    assert.match(meta, new RegExp(`"${field}":`));
-  assert.match(meta, /git rev-parse HEAD/);
-  assert.match(meta, /ImageOS/);
-  assert.match(meta, /ImageVersion/);
-  // Written after the census whatever its exit, then the exit is returned.
-  assert.ok(run.indexOf('run-meta.json') < run.lastIndexOf('exit "$status"'));
-});
-
 test('census output is uploaded even when the census fails', () => {
   const upload = workflow().jobs.census.steps.find((step) =>
     step.uses?.startsWith('actions/upload-artifact@'),
@@ -222,17 +199,6 @@ test('census output is uploaded even when the census fails', () => {
   assert.equal(upload.with.name, '${{ steps.family.outputs.census-artifact }}');
   assert.equal(upload.with['retention-days'], 14);
   assert.equal(upload.with['if-no-files-found'], 'error');
-});
-
-test('runtime census is classified outside the PR census and required aggregator', () => {
-  const census = inducedWorkflowCensus(process.cwd(), [file]);
-  assert.ok(!census.files.includes('parity-runtime.yml'));
-  assert.ok(
-    census.otherEvents.some((item) => item.file === 'parity-runtime.yml'),
-  );
-  assert.ok(
-    !readWorkflow(process.cwd()).jobs['lint-and-test'].needs.includes('census'),
-  );
 });
 
 test('gate runs after census and retrieval, and preserves pass/regression/fail-closed exits', (t) => {

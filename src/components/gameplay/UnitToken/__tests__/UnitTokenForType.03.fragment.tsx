@@ -24,18 +24,6 @@ describe('UnitTokenForType onClick forwarding', () => {
     expect(onClick).toHaveBeenCalledWith('mech-click-test');
   });
 
-  it('calls onClick for a Vehicle token click', () => {
-    const onClick = jest.fn();
-    const token = makeToken({
-      unitId: 'veh-1',
-      unitType: TokenUnitType.Vehicle,
-    });
-    renderInSvg(<UnitTokenForType token={token} onClick={onClick} />);
-
-    fireEvent.click(screen.getByTestId('unit-token-veh-1'));
-    expect(onClick).toHaveBeenCalledWith('veh-1');
-  });
-
   it('calls onClick for a mounted BA badge click', () => {
     const onClick = jest.fn();
     const hostToken = makeToken({

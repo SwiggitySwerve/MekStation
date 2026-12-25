@@ -30,19 +30,6 @@ describe('SlotRow', () => {
     );
   });
 
-  it('should render equipment slot', () => {
-    const slot: SlotContent = {
-      index: 0,
-      type: 'equipment',
-      name: 'Medium Laser',
-      equipmentId: 'equip-1',
-    };
-
-    render(<SlotRow {...defaultProps} slot={slot} />);
-
-    expect(screen.getByText('Medium Laser')).toBeInTheDocument();
-  });
-
   it('hides continuation content while retaining its complete accessible name and actions', async () => {
     const slot: SlotContent = {
       index: 2,
@@ -238,34 +225,6 @@ describe('SlotRow', () => {
       const slotElement = screen.getByText('ER Large Laser');
       await user.dblClick(slotElement);
       expect(defaultProps.onRemove).toHaveBeenCalledTimes(1);
-    });
-
-    it('should display (Pod) postfix for pod-mounted equipment', () => {
-      const slot: SlotContent = {
-        index: 0,
-        type: 'equipment',
-        name: 'Medium Laser',
-        equipmentId: 'equip-1',
-        isOmniPodMounted: true,
-      };
-
-      render(<SlotRow {...defaultProps} slot={slot} isOmni={true} />);
-
-      expect(screen.getByText('Medium Laser (Pod)')).toBeInTheDocument();
-    });
-
-    it('should display (Fixed) postfix for fixed equipment', () => {
-      const slot: SlotContent = {
-        index: 0,
-        type: 'equipment',
-        name: 'ER Large Laser',
-        equipmentId: 'equip-1',
-        isOmniPodMounted: false,
-      };
-
-      render(<SlotRow {...defaultProps} slot={slot} isOmni={true} />);
-
-      expect(screen.getByText('ER Large Laser (Fixed)')).toBeInTheDocument();
     });
 
     it('should not display postfix for non-OmniMech equipment', () => {

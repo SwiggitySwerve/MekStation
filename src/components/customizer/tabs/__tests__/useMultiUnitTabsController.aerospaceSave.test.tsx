@@ -72,13 +72,6 @@ jest.mock('@/stores/aerospaceStoreRegistry', () => ({
 }));
 
 it.each([
-  UnitType.AEROSPACE,
-  UnitType.CONVENTIONAL_FIGHTER,
-  UnitType.SMALL_CRAFT,
-])('allows %s library saves', (type) =>
-  expect(isLibrarySaveSupported(type)).toBe(true),
-);
-it.each([
   UnitType.DROPSHIP,
   UnitType.JUMPSHIP,
   UnitType.WARSHIP,

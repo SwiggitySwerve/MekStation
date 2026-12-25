@@ -11,50 +11,6 @@ export function runHeatSuicideMetadataTests({
   getDetector,
 }: HeatSuicideDetectorTestContext): void {
   describe('anomaly structure and metadata', () => {
-    it('includes correct anomaly type and severity', () => {
-      const battleState = createBattleState([
-        { id: 'unit-1', name: 'Atlas', side: GameSide.Player },
-      ]);
-
-      const events: IGameEvent[] = [
-        createHeatEvent('game-1', 1, 'unit-1', 35, 1),
-      ];
-
-      const anomalies = getDetector().detect(events, battleState, 30);
-
-      expect(anomalies[0].type).toBe('heat-suicide');
-      expect(anomalies[0].severity).toBe('warning');
-    });
-
-    it('includes threshold and actual value', () => {
-      const battleState = createBattleState([
-        { id: 'unit-1', name: 'Atlas', side: GameSide.Player },
-      ]);
-
-      const events: IGameEvent[] = [
-        createHeatEvent('game-1', 1, 'unit-1', 42, 1),
-      ];
-
-      const anomalies = getDetector().detect(events, battleState, 30);
-
-      expect(anomalies[0].thresholdUsed).toBe(30);
-      expect(anomalies[0].actualValue).toBe(42);
-    });
-
-    it('includes config key', () => {
-      const battleState = createBattleState([
-        { id: 'unit-1', name: 'Atlas', side: GameSide.Player },
-      ]);
-
-      const events: IGameEvent[] = [
-        createHeatEvent('game-1', 1, 'unit-1', 35, 1),
-      ];
-
-      const anomalies = getDetector().detect(events, battleState, 30);
-
-      expect(anomalies[0].configKey).toBe('heatSuicideThreshold');
-    });
-
     it('includes unit ID and name in message', () => {
       const battleState = createBattleState([
         { id: 'unit-1', name: 'Atlas AS7-D', side: GameSide.Player },

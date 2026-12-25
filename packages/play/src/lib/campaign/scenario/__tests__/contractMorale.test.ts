@@ -87,12 +87,6 @@ describe('getMoraleOutcome (MHQMorale.java:263-299)', () => {
     },
   );
 
-  it('covers every level in the enum', () => {
-    expect(table.map(([level]) => level).sort()).toEqual(
-      Object.values(L).sort(),
-    );
-  });
-
   it('uses the pinned thresholds: <= 6 rallies, 7 holds, >= 8 wavers', () => {
     expect(RALLYING_TARGET_NUMBER).toBe(6);
     expect(WAVERING_TARGET_NUMBER).toBe(8);

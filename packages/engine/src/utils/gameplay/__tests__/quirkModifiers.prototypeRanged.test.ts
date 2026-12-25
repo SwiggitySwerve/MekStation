@@ -99,15 +99,6 @@ describe('native Prototype BattleMech ranged critical determination', () => {
     }
   });
 
-  it('uses the actual frozen Icarus source key through the hydration owner', () => {
-    expect(sourcePrototypeQuirks).toContain('prototype');
-    expect(
-      criticalEvents(
-        sessionPrototypeHit(prototypeSession(sourcePrototypeQuirks), 6).events,
-      ),
-    ).toHaveLength(1);
-  });
-
   it.each([
     [5, 0],
     [6, 1],

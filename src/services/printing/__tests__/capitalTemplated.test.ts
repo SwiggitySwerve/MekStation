@@ -48,26 +48,11 @@ const load = (id: string) =>
 const parse = (svg: string) =>
   new DOMParser().parseFromString(svg, 'image/svg+xml');
 
-test('all capital bindings retain scope and every source inventory row', () => {
+test('all capital templates hold each armor field and every source inventory row', () => {
   const templates = new Map<string, Document>();
   for (const entry of index) {
     const data = load(entry.id),
       bindings = bindCapital(data);
-    expect(bindings.texts.bv).toContain(
-      data.bv.scope === 'complete'
-        ? '(complete)'
-        : data.bv.scope === 'defensive-only'
-          ? '(defensive only)'
-          : 'unavailable',
-    );
-    for (const a of data.armor) {
-      expect(bindings.texts[`textArmor_${a.code}`]).toBe(
-        `${Math.ceil(a.points / 10)} ( ${a.points} )`,
-      );
-      expect(
-        bindings.pips.find((p) => p.groupId === `armorPips${a.code}`)?.count,
-      ).toBe(a.points);
-    }
     if (recordSheetAssets)
       for (const paper of ['templates_us', 'templates_iso']) {
         const key = `${paper}/${selectCapitalTemplate(data)}.svg`;

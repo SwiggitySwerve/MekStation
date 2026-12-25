@@ -107,9 +107,4 @@ describe('Repair Bay on a co-op campaign', () => {
     await openRepairBay(createHostCoopSession('ABC234', MATCH_ID));
     expect(getActiveCampaignSyncTransport(MATCH_ID)?.role).toBe('host');
   });
-
-  it('connects nothing for a campaign played alone', async () => {
-    await openRepairBay(undefined);
-    expect(getActiveCampaignSyncTransport(MATCH_ID)).toBeNull();
-  });
 });

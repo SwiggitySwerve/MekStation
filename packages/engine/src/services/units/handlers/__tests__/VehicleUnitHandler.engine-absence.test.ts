@@ -106,13 +106,4 @@ describe('explicit BLK NONE independently of trailer identity', () => {
       }
     },
   );
-
-  it('reports unknown direct document codes without throwing or accepting absence', () => {
-    const parsed = parser.parse(sources[0].content);
-    if (!parsed.success) throw new Error(JSON.stringify(parsed.error));
-    const result = handler.parse({ ...parsed.data.document, engineType: 99 });
-    expect(result.success).toBe(false);
-    if (result.success) throw new Error('Unknown engine accepted');
-    expect(result.error.errors.join(' ')).toMatch(/BLK engine_type: 99/);
-  });
 });

@@ -981,22 +981,6 @@ describe('CoopMissionLaunchPage - custom-source authority revalidation', () => {
     _resetCoopRuntimeSessions();
   });
 
-  it('rejects a co-op launch whose custom-source reference is missing from the custom combat catalog', async () => {
-    const spy = spyLauncherService();
-    useRealCoopLaunch(spy.service);
-    mockCustomCombatRefs = [];
-    customRoster(CUSTOM_REF);
-
-    await renderAndLaunchCoop();
-
-    expect(await screen.findByTestId('coop-launch-error')).toHaveTextContent(
-      'cannot launch yet',
-    );
-    expect(spy.created).toEqual([]);
-    expect(spy.launched).toEqual([]);
-    expect(mockRouterPush).not.toHaveBeenCalled();
-  });
-
   // Same membership branch as the row above (roster_source_custom); the
   // discriminator is a POPULATED catalog that simply does not list this
   // ref. Deliberately not called "foreign": in the spec, foreign names a

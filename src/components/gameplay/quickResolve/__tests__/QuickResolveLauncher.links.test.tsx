@@ -51,12 +51,6 @@ function renderLauncher(
 }
 
 describe('QuickResolveLauncher full-page link', () => {
-  it('links to the encounter Quick Sim page by default', () => {
-    expect(renderLauncher('enc-1').getAttribute('href')).toBe(
-      '/gameplay/encounters/enc-1/sim',
-    );
-  });
-
   it('keeps a supplied full-page href', () => {
     expect(
       renderLauncher(

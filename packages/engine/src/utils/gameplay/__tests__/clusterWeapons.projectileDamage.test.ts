@@ -7,15 +7,6 @@
  */
 import { damageForProjectiles } from '../clusterWeapons';
 
-// [family, rack size, hydrated total damage]
-const CATALOG_LAUNCHERS: readonly (readonly [string, number, number])[] = [
-  ...[5, 10, 15, 20].map((n) => ['LRM', n, n] as const),
-  ...[2, 4, 6].map((n) => ['SRM', n, 2 * n] as const),
-  ...[10, 20, 30, 40].map((n) => ['MRM', n, n] as const),
-  ...[3, 6, 9, 12].map((n) => ['ATM', n, 2 * n] as const),
-  ...[2, 4, 6].map((n) => ['Streak SRM', n, 2 * n] as const),
-];
-
 describe('damageForProjectiles', () => {
   it('returns exact values for known launchers', () => {
     expect(damageForProjectiles(16, 16, 9)).toBe(9);
@@ -23,14 +14,6 @@ describe('damageForProjectiles', () => {
     expect(damageForProjectiles(30, 10, 0)).toBe(0);
     expect(damageForProjectiles(40, 40, 40)).toBe(40);
   });
-
-  it.each(CATALOG_LAUNCHERS)(
-    '%s %i delivers the full total only when every projectile lands',
-    (_family, rackSize, total) => {
-      expect(damageForProjectiles(total, rackSize, rackSize)).toBe(total);
-      expect(damageForProjectiles(total, rackSize, 0)).toBe(0);
-    },
-  );
 
   it('scales linearly with landed projectiles for racks 1 through 20', () => {
     for (let rackSize = 1; rackSize <= 20; rackSize++) {

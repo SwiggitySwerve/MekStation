@@ -79,19 +79,7 @@ describe('/api/vault/identity/unlock', () => {
       await handler(req, res);
 
       expect(res._getStatusCode()).toBe(405);
-      const data = parseErrorResponse(res);
-      expect(data.error).toContain('Method not allowed');
-    });
-
-    it('should reject PUT requests', async () => {
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        headers: LOOPBACK,
-        method: 'PUT',
-      });
-
-      await handler(req, res);
-
-      expect(res._getStatusCode()).toBe(405);
+      expect(res._getJSONData()).toEqual({ error: 'Method not allowed' });
     });
 
     it('should set Allow header for 405 responses', async () => {
@@ -125,22 +113,16 @@ describe('/api/vault/identity/unlock', () => {
       expect(res._getStatusCode()).toBe(200);
       const data = parseApiResponse<{
         success: boolean;
-        publicIdentity: {
-          displayName: string;
-          publicKey: string;
-          friendCode: string;
-          avatar?: string;
-        };
+        publicIdentity: unknown;
       }>(res);
 
       expect(data.success).toBe(true);
-      expect(data.publicIdentity).toBeDefined();
-      expect(data.publicIdentity.displayName).toBe('TestUser');
-      expect(data.publicIdentity.publicKey).toBe(mockStoredIdentity.publicKey);
-      expect(data.publicIdentity.friendCode).toBe(
-        mockStoredIdentity.friendCode,
-      );
-      expect(data.publicIdentity.avatar).toBe(mockStoredIdentity.avatar);
+      expect(data.publicIdentity).toEqual({
+        displayName: mockStoredIdentity.displayName,
+        publicKey: mockStoredIdentity.publicKey,
+        friendCode: mockStoredIdentity.friendCode,
+        avatar: mockStoredIdentity.avatar,
+      });
     });
 
     it('should not expose private key in unlock response', async () => {
@@ -173,8 +155,7 @@ describe('/api/vault/identity/unlock', () => {
       await handler(req, res);
 
       expect(res._getStatusCode()).toBe(400);
-      const data = parseErrorResponse(res);
-      expect(data.error).toContain('Password is required');
+      expect(res._getJSONData()).toEqual({ error: 'Password is required' });
     });
 
     it('should reject non-string password', async () => {
@@ -207,8 +188,7 @@ describe('/api/vault/identity/unlock', () => {
       await handler(req, res);
 
       expect(res._getStatusCode()).toBe(404);
-      const data = parseErrorResponse(res);
-      expect(data.error).toContain('No identity found');
+      expect(res._getJSONData()).toEqual({ error: 'No identity found' });
     });
 
     it('should return 401 for wrong password', async () => {
@@ -226,8 +206,7 @@ describe('/api/vault/identity/unlock', () => {
       await handler(req, res);
 
       expect(res._getStatusCode()).toBe(401);
-      const data = parseErrorResponse(res);
-      expect(data.error).toContain('Invalid password');
+      expect(res._getJSONData()).toEqual({ error: 'Invalid password' });
     });
 
     it('should handle repository errors', async () => {

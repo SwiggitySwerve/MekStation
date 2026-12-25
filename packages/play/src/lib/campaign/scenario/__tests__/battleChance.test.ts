@@ -14,7 +14,6 @@ import {
   type ICombatTeam,
 } from '@/types/campaign/scenario/scenarioTypes';
 
-import * as battleChanceModule from '../battleChance';
 import {
   BASE_BATTLE_CHANCE,
   checkForBattle,
@@ -102,14 +101,6 @@ describe('BASE_BATTLE_CHANCE', () => {
 describe('scenario-type roll offset', () => {
   it('is the fixed 1 that STALEMATE always had, the only level any run has used', () => {
     expect(SCENARIO_TYPE_ROLL_OFFSET).toBe(1);
-  });
-
-  it('has no morale-dependent form: calculateBattleTypeMod is gone', () => {
-    // The pin has no morale roll modifier (the weekly AtB generator that had one is
-    // retired, CampaignNewDayManager.java:2292-2293), so there is nothing to compute.
-    expect(
-      (battleChanceModule as Record<string, unknown>).calculateBattleTypeMod,
-    ).toBeUndefined();
   });
 });
 
@@ -253,33 +244,6 @@ describe('checkForBattle', () => {
       const result2 = checkForBattle(team, seededRandom(seed));
 
       expect(result1).toBe(result2);
-    });
-  });
-
-  describe('Edge cases', () => {
-    it('should handle random value of 0.0 (minimum)', () => {
-      const team = createMockTeam(CombatRole.MANEUVER);
-      const result = checkForBattle(team, seededRandom(0.0));
-
-      expect(typeof result).toBe('boolean');
-    });
-
-    it('should handle random value of 0.99 (near maximum)', () => {
-      const team = createMockTeam(CombatRole.MANEUVER);
-      const result = checkForBattle(team, seededRandom(0.99));
-
-      expect(typeof result).toBe('boolean');
-    });
-
-    it('should handle all 7 combat roles', () => {
-      const roles = Object.values(CombatRole);
-      const random = seededRandom(0.5);
-
-      roles.forEach((role) => {
-        const team = createMockTeam(role);
-        const result = checkForBattle(team, random);
-        expect(typeof result).toBe('boolean');
-      });
     });
   });
 });

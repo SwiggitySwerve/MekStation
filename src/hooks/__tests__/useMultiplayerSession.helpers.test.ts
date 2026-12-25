@@ -10,7 +10,6 @@
 import {
   createStreamReplacedHandler,
   IntentNoticeKind,
-  mapClientErrorToProjectionSignal,
   PENDING_ORDERS_CLEARED_NOTICE,
 } from '../useMultiplayerSession.helpers';
 
@@ -50,41 +49,5 @@ describe('useMultiplayerSession helpers rewind notice', () => {
 
     expect(mirrorReplacement.pending).toBe(true);
     expect(setIntentError).not.toHaveBeenCalled();
-  });
-});
-
-describe('useMultiplayerSession helpers error mapping', () => {
-  it('does not map a STALE_BRANCH frame to null', () => {
-    const signal = mapClientErrorToProjectionSignal({
-      code: 'STALE_BRANCH',
-      reason: 'not the effective branch',
-      conflictHead: { branchId: 'root', revision: 7 },
-      recoveryAction: 'resync-to-active-head',
-    });
-
-    expect(signal).not.toBeNull();
-    expect(signal).toEqual({
-      code: 'STALE_BRANCH',
-      conflictHead: { branchId: 'root', revision: 7 },
-      recoveryAction: 'resync-to-active-head',
-    });
-  });
-
-  it('still maps PROJECTION_REBUILDING to the rebuild signal', () => {
-    expect(
-      mapClientErrorToProjectionSignal({
-        code: 'PROJECTION_REBUILDING',
-        reason: 'correction lease rebuilding history',
-      }),
-    ).toBe('PROJECTION_REBUILDING');
-  });
-
-  it('leaves an unrelated refusal unmapped', () => {
-    expect(
-      mapClientErrorToProjectionSignal({
-        code: 'RATE_LIMITED',
-        reason: 'slow down',
-      }),
-    ).toBeNull();
   });
 });

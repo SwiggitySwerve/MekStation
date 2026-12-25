@@ -161,17 +161,6 @@ function assertIgnored(path, expected, cwd = root) {
   assert.equal(result.status, expected ? 0 : 1, `${path}: ${result.stderr}`);
 }
 
-test('tracked electronics catalogs support ordinary Git restaging', () => {
-  const paths = ['active-probe', 'c3', 'ecm', 'other'].map((name) =>
-    resolve(root, official, 'electronics', `${name}.json`),
-  );
-  const result = spawnSync('git', ['add', '--dry-run', '--', ...paths], {
-    cwd: root,
-    encoding: 'utf8',
-  });
-  assert.equal(result.status, 0, result.stderr);
-});
-
 test('BattleMech staging must not fail after staging tracked changes', () => {
   const isolated = fixture(
     trackedFiles

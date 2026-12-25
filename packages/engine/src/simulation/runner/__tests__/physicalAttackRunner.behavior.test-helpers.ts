@@ -641,3 +641,68 @@ export function expectPendingPSR(
     expect.objectContaining({ reasonCode, ...expected }),
   );
 }
+
+/** The attack has moved nobody: both units stand where they started. */
+export function expectUnmoved(state: IGameState): void {
+  expect(state.units['opponent-1'].position).toEqual({ q: 1, r: 0 });
+  expect(state.units['player-1'].position).toEqual({ q: 0, r: 0 });
+}
+
+export function declaredByPlayer1(
+  events: readonly IGameEvent[],
+): IPhysicalAttackDeclaredPayload | undefined {
+  return events.find(
+    (event) =>
+      event.type === GameEventType.PhysicalAttackDeclared &&
+      (event.payload as IPhysicalAttackDeclaredPayload).attackerId ===
+        'player-1',
+  )?.payload as IPhysicalAttackDeclaredPayload | undefined;
+}
+
+export function meleeEventsOfPlayer1(
+  events: readonly IGameEvent[],
+): readonly IGameEvent[] {
+  return events.filter(
+    (event) =>
+      event.actorId === 'player-1' &&
+      (event.type === GameEventType.PhysicalAttackDeclared ||
+        event.type === GameEventType.PhysicalAttackResolved),
+  );
+}
+
+/** A charge at a unit with two more units in line behind it. */
+export function createDominoChargeState(
+  options: {
+    minefields?: IGameState['minefields'];
+    blocker?: Partial<IUnitGameState>;
+    tail?: Partial<IUnitGameState>;
+  } = {},
+): IGameState {
+  const state = createState();
+  return {
+    ...state,
+    ...(options.minefields ? { minefields: options.minefields } : {}),
+    units: {
+      ...state.units,
+      'player-1': {
+        ...state.units['player-1'],
+        facing: Facing.South,
+        movementThisTurn: MovementType.Run,
+        hexesMovedThisTurn: 5,
+        piloting: 0,
+      },
+      'domino-blocker': createUnit(
+        'domino-blocker',
+        GameSide.Opponent,
+        { q: 1, r: 1 },
+        { pilotConscious: false, ...options.blocker },
+      ),
+      'domino-tail': createUnit(
+        'domino-tail',
+        GameSide.Opponent,
+        { q: 1, r: 2 },
+        { pilotConscious: false, ...options.tail },
+      ),
+    },
+  };
+}

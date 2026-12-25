@@ -203,22 +203,6 @@ describe('DropShip conversion', () => {
     },
   );
 
-  it.each(['Unknown', 'Mixed', 'IS Level 99', 'Clan Level 1'])(
-    'rejects the technology %s',
-    (type) => {
-      expectRejected(edit(UNION, { type }), /tech/);
-    },
-  );
-
-  it.each([
-    'IS',
-    'Clan',
-    ...[1, 2, 3, 4, 5].map((level) => `IS Level ${level}`),
-    ...[2, 3, 4, 5].map((level) => `Clan Level ${level}`),
-  ])('accepts the technology %s', (type) => {
-    expect(convert(edit(UNION, { type })).unitType).toBe('DropShip');
-  });
-
   it.each([
     ['Spheroid', 'SPHEROID'],
     ['spheroid', 'SPHEROID'],

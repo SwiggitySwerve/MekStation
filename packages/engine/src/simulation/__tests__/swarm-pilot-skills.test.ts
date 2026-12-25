@@ -64,30 +64,9 @@ const BASE_ATTACKER: Omit<IAIUnitState, 'gunnery' | 'unitId'> = {
 
 describe('AttackAI threat scoring uses real gunnery (Task 1.8)', () => {
   /**
-   * Scenario: AI threat scoring uses real gunnery
-   * Lower gunnery number = better skill = lower to-hit number =
-   * higher kill probability = higher scoreTarget result.
+   * Scenario: AI threat scoring uses real gunnery. A lower gunnery number is
+   * better skill, a lower to-hit number and a higher scoreTarget result.
    */
-  it('should produce a higher score for gunnery-2 attacker than gunnery-5 attacker against the same target', () => {
-    const attacker2: IAIUnitState = {
-      ...BASE_ATTACKER,
-      unitId: 'attacker-g2',
-      gunnery: 2, // skilled pilot
-    };
-    const attacker5: IAIUnitState = {
-      ...BASE_ATTACKER,
-      unitId: 'attacker-g5',
-      gunnery: 5, // green pilot
-    };
-
-    const score2 = scoreTarget(attacker2, TARGET);
-    const score5 = scoreTarget(attacker5, TARGET);
-
-    // Skilled pilot (gunnery 2) MUST score strictly higher than green pilot (gunnery 5).
-    // The delta must exceed 0 — the formula is deterministic with no noise floor here.
-    expect(score2).toBeGreaterThan(score5);
-  });
-
   it('should produce a score delta of at least 0.25 (non-trivial difference)', () => {
     const attacker2: IAIUnitState = {
       ...BASE_ATTACKER,

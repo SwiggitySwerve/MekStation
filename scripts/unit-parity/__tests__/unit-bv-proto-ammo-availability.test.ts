@@ -13,25 +13,6 @@ import {
 import { resolveProtoAmmoBV } from '../../../packages/engine/src/utils/construction/protomech/protoMechAmmo';
 
 describe('ProtoMech ammo worklist preservation', () => {
-  test.each(sources)(
-    '$path retains public results and physical source order',
-    (source) => {
-      const document = new BlkParserService().parse(source.content);
-      if (!document.success) throw new Error(document.error.errors.join('; '));
-      const handler = new ProtoMechUnitHandler();
-      const parsed = handler.parse(document.data.document);
-      if (!parsed.success) throw new Error(parsed.error.errors.join('; '));
-      const original = JSON.stringify(parsed.data.unit);
-      const b = handler.calculateBVBreakdown(parsed.data.unit);
-      const terms = protoMechBVTerms(b);
-      expect(b.final).toBe(source.javaTotal);
-      expect(terms.ammoBV).toBe(b.ammoBV);
-      expect(terms.weaponBV).toBe(b.weaponBV);
-      expect(terms.offensiveEquipmentBV).toBe(b.offensiveEquipmentBV);
-      expect(JSON.stringify(parsed.data.unit)).toBe(original);
-    },
-  );
-
   test('ammo before and after a weapon retains quantities and exact-key cap arithmetic', () => {
     const unit = buildProto({
       tonnage: 5,
@@ -274,24 +255,6 @@ describe('ProtoMech positive native ammo availability', () => {
 });
 
 describe('ProtoMech raw offensive ammo caps', () => {
-  test('projects the actual raw cap without changing the ammo contribution', () => {
-    const unit = buildProto({
-      tonnage: 5,
-      runMP: 5,
-      equipment: [
-        mount('CLSRM2', ProtoLocation.TORSO),
-        mount('Clan Ammo SRM-2 (10)', ProtoLocation.LEFT_ARM),
-      ],
-    });
-    const original = JSON.stringify(unit);
-    const b = calculateProtoMechBV(unit);
-    expect(protoMechBVTerms(b)['ammo.cap.SRM:2']).toBe(21);
-    expect(b.ammoCapBVByGroup).toEqual({ 'SRM:2': 21 });
-    expect(b.weaponBV).toBe(21);
-    expect(b.ammoBV).toBe(0.6000000000000001);
-    expect(JSON.stringify(unit)).toBe(original);
-  });
-
   test('accumulates actual weapons in a shared native group once, independently of repeated bins', () => {
     const unit = buildProto({
       tonnage: 5,

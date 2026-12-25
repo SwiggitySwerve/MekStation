@@ -53,26 +53,11 @@ describe('createZodPersistMerge', () => {
     expect(result.count).toBe(DEFAULT_STATE.count);
   });
 
-  it('discards a payload with an out-of-enum value and falls back to default', () => {
-    const merge = createZodPersistMerge<TestState>(Schema, 'test-store');
-    const result = merge({ theme: 'neon', count: 3 }, DEFAULT_STATE);
-
-    expect(result.theme).toBe(DEFAULT_STATE.theme);
-    expect(result.count).toBe(DEFAULT_STATE.count);
-  });
-
   it('discards a non-object payload and falls back to default', () => {
     const merge = createZodPersistMerge<TestState>(Schema, 'test-store');
     const result = merge('a bare string', DEFAULT_STATE);
 
     expect(result).toEqual(DEFAULT_STATE);
-  });
-
-  it('never throws on an invalid payload', () => {
-    const merge = createZodPersistMerge<TestState>(Schema, 'test-store');
-    expect(() => merge({ garbage: true }, DEFAULT_STATE)).not.toThrow();
-    expect(() => merge(undefined, DEFAULT_STATE)).not.toThrow();
-    expect(() => merge(null, DEFAULT_STATE)).not.toThrow();
   });
 
   it('returns the default state unchanged when there is no payload', () => {

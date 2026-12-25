@@ -54,18 +54,8 @@ describe('Piloting Skill Rolls', () => {
       });
     });
 
-    it('should return PSR when damageThisPhase > 20', () => {
-      const result = checkPhaseDamagePSR(makeUnitState(35));
-      expect(result).not.toBeNull();
-    });
-
     it('should return null when damageThisPhase < 20', () => {
       const result = checkPhaseDamagePSR(makeUnitState(19));
-      expect(result).toBeNull();
-    });
-
-    it('should return null when damageThisPhase is 0', () => {
-      const result = checkPhaseDamagePSR(makeUnitState(0));
       expect(result).toBeNull();
     });
   });

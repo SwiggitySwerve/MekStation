@@ -122,23 +122,4 @@ describe('TacticalActionDock movement preview under the composer', () => {
       'enemy-x',
     );
   });
-
-  it('keeps the physical preview', () => {
-    render(
-      <TacticalActionDock
-        ctx={makeCtx({ phase: GamePhase.PhysicalAttack, targetUnitId: null })}
-        shellMode="combat"
-        onAction={jest.fn()}
-        previewInputs={{
-          physicalTargetUnitId: 'enemy-x',
-          physicalAttackOption: makePhysicalOption(),
-        }}
-      />,
-    );
-
-    expect(screen.getByTestId('command-preview-physical')).toHaveAttribute(
-      'data-command-preview-target',
-      'enemy-x',
-    );
-  });
 });

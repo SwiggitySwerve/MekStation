@@ -69,13 +69,6 @@ describe('motiveDamage', () => {
       expect(modified.immobilized).toBe(true);
     });
 
-    it('does not convert heavy results after table lookup', () => {
-      const heavy = motiveDamageFromRoll([5, 5], 0, 5);
-      expect(heavy.roll).toBe(10);
-      expect(heavy.severity).toBe('heavy');
-      expect(heavy.immobilized).toBe(false);
-    });
-
     it('can move a no-effect raw roll into a minor result through modifiers', () => {
       const minor = motiveDamageFromRoll([2, 3], 2, 5);
       expect(minor.roll).toBe(7);

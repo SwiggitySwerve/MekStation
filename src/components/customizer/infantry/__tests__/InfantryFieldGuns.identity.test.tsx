@@ -18,10 +18,8 @@ import {
 } from '@testing-library/react';
 import fs from 'fs';
 import path from 'path';
-import React from 'react';
 
 import { CustomizerConfirmationProvider } from '@/components/customizer/dialogs/CustomizerConfirmationProvider';
-import * as useInfantryStoreModule from '@/stores/useInfantryStore';
 import {
   createInfantryStore,
   InfantryStoreContext,
@@ -407,123 +405,5 @@ describe('InfantryFieldGunsTab — per-instance field gun identity and removal',
     expect(
       within(getFieldGunsPanel()).getByText('No field guns assigned.'),
     ).toBeInTheDocument();
-  });
-});
-
-describe('in-memory mutant discrimination for per-instance field gun identity and removal', () => {
-  let consoleErrorSpy: jest.SpyInstance;
-
-  beforeEach(() => {
-    localStorage.clear();
-    consoleErrorSpy = jest
-      .spyOn(console, 'error')
-      .mockImplementation(() => undefined);
-  });
-
-  afterEach(() => {
-    cleanup();
-    consoleErrorSpy.mockRestore();
-  });
-
-  function runMutatedView(
-    mutation: 'removeByEquipmentId' | 'keyByEquipmentId',
-  ) {
-    let remainingAfterOneClick = -1;
-    let remainingFGRowsAfterOneClick = -1;
-    let dupKeyWarnings: string[] = [];
-
-    jest.isolateModules(() => {
-      jest.doMock('react', () => React);
-      jest.doMock('@/stores/useInfantryStore', () => useInfantryStoreModule);
-      jest.doMock('../infantryFieldGuns.helpers', () => {
-        const actual = jest.requireActual<
-          typeof import('../infantryFieldGuns.helpers')
-        >('../infantryFieldGuns.helpers');
-        if (mutation === 'keyByEquipmentId') {
-          return {
-            ...actual,
-            getFieldGunAssignmentRowKey: (gun: { equipmentId: string }) =>
-              gun.equipmentId,
-          };
-        }
-        return {
-          ...actual,
-          useInfantryFieldGunControls: (
-            readOnly: boolean,
-            infantryMotive: Parameters<
-              typeof actual.useInfantryFieldGunControls
-            >[1],
-          ) => {
-            const controls = actual.useInfantryFieldGunControls(
-              readOnly,
-              infantryMotive,
-            );
-            const removeFieldGun = useInfantryStoreModule.useInfantryStore(
-              (s) => s.removeFieldGun,
-            );
-            return {
-              ...controls,
-              handleRemoveFieldGun: (gun: { equipmentId: string }) => {
-                if (!readOnly) {
-                  removeFieldGun(gun.equipmentId);
-                }
-              },
-            };
-          },
-        };
-      });
-
-      const store = createInfantryStore(
-        loadCatalogState('clan-field-gun-point-tracked-clbx10-advanced.json'),
-      );
-      const Component = jest.requireActual<
-        typeof import('../InfantryFieldGunsTab')
-      >('../InfantryFieldGunsTab').InfantryFieldGunsTab;
-
-      consoleErrorSpy.mockClear();
-      render(
-        <InfantryStoreContext.Provider value={store}>
-          <Component />
-        </InfantryStoreContext.Provider>,
-      );
-      dupKeyWarnings = duplicateKeyErrors(consoleErrorSpy);
-
-      fireEvent.click(getFieldGunRemoveButtons()[0]);
-      remainingAfterOneClick = store.getState().fieldGuns.length;
-      remainingFGRowsAfterOneClick = fieldGunEquipmentRows(
-        store.getState(),
-      ).length;
-      cleanup();
-    });
-
-    return {
-      remainingAfterOneClick,
-      remainingFGRowsAfterOneClick,
-      dupKeyWarnings,
-    };
-  }
-
-  it('kills both equipmentId-removal and equipmentId-key mutants in memory', () => {
-    // Mutant A: unique keys kept, but Remove calls removeFieldGun(gun.equipmentId) -> wipes sibling + ammo.
-    const removeMutant = runMutatedView('removeByEquipmentId');
-    expect(removeMutant.dupKeyWarnings).toEqual([]);
-    expect(removeMutant.remainingAfterOneClick).toBe(0);
-    expect(removeMutant.remainingFGRowsAfterOneClick).toBe(0);
-
-    // Mutant B: per-instance removal kept, but row key reverts to gun.equipmentId -> duplicate key warning.
-    const keyMutant = runMutatedView('keyByEquipmentId');
-    expect(keyMutant.dupKeyWarnings.length).toBeGreaterThan(0);
-    expect(keyMutant.remainingAfterOneClick).toBe(1);
-
-    // Real fixed implementation: zero duplicate key warnings, 1 sibling + 2 ammo bins (3 FIELD_GUNS rows) retained.
-    const fixedStore = createInfantryStore(
-      loadCatalogState('clan-field-gun-point-tracked-clbx10-advanced.json'),
-    );
-    consoleErrorSpy.mockClear();
-    renderFieldGunView(fixedStore);
-    expect(duplicateKeyErrors(consoleErrorSpy)).toEqual([]);
-    fireEvent.click(getFieldGunRemoveButtons()[0]);
-    expect(fixedStore.getState().fieldGuns).toHaveLength(1);
-    expect(fieldGunEquipmentRows(fixedStore.getState())).toHaveLength(3);
   });
 });

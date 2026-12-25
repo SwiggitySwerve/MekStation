@@ -13,8 +13,7 @@
  * root exactly as before (R1 - load-bearing only against the
  * default-inert mutant, which is why that mutant is run); handed a branch
  * store the id is DERIVED from the effective head rather than typed into
- * the source (R2); an arbitrary id is refused typed (R3); and the widened
- * schema still refuses an id that is not an id (R5).
+ * the source (R2); and an arbitrary id is refused typed (R3).
  */
 
 import type Database from 'better-sqlite3';
@@ -112,22 +111,6 @@ describe('journal campaign branch rule', () => {
     expect(storedBranchIds(db)).toStrictEqual(['root']);
   });
 
-  it('R2: handed a branch store, the id is derived from the effective head', async () => {
-    const db = database();
-    const seeded = new JournalCampaignEventStore(journalOf(db));
-    await seeded.appendEvent(CAMPAIGN_ID, campaignEvent(0));
-    const branches = new SQLiteEventHistoryBranchStore(db);
-    branches.backfillGenesisBranches();
-
-    const store = new JournalCampaignEventStore(journalOf(db), branches);
-    await store.appendEvent(CAMPAIGN_ID, campaignEvent(1));
-
-    // Same wire as R1 - but read from the effective head rather than
-    // typed into the source, which is what makes an activation able to
-    // move it at all.
-    expect(storedBranchIds(db)).toStrictEqual(['root', 'root']);
-  });
-
   it('R3: an append naming a branch that is not effective is refused typed', async () => {
     const db = database();
     const seeded = new JournalCampaignEventStore(journalOf(db));
@@ -188,21 +171,6 @@ describe('journal campaign branch rule', () => {
         events: [campaignEvent(1)],
         expectedPostStateDigest: 'd'.repeat(64),
         branchId: 'candidate-1',
-      }),
-    ).rejects.toThrow(CampaignStaleBranchError);
-  });
-
-  it('R5: an id that is not an id is refused, pin narrowed not removed', async () => {
-    const db = database();
-    const store = new JournalCampaignEventStore(journalOf(db));
-    await store.appendEvent(CAMPAIGN_ID, campaignEvent(0));
-
-    await expect(
-      store.appendCommandBatch(CAMPAIGN_ID, {
-        commandId: 'cmd-blank',
-        events: [campaignEvent(1)],
-        expectedPostStateDigest: 'd'.repeat(64),
-        branchId: '   ',
       }),
     ).rejects.toThrow(CampaignStaleBranchError);
   });

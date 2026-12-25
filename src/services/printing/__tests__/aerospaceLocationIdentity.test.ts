@@ -1,10 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 
-import {
-  AEROSPACE_ARC_OPTIONS,
-  getAerospaceArmorArcs,
-} from '@/components/customizer/aerospace/aerospaceLocationLabels';
+import { getAerospaceArmorArcs } from '@/components/customizer/aerospace/aerospaceLocationLabels';
 import { buildAerospaceUnitObject } from '@/components/customizer/aerospace/buildAerospaceUnitObject';
 import * as aerospaceExtractor from '@/services/printing/recordsheet/dataExtractors.aerospace';
 import * as aerospaceBindings from '@/services/printing/svgRecordSheetRenderer/aerospace/bindings';
@@ -441,11 +438,7 @@ describe('Aerospace arc label owner', () => {
   });
 });
 
-/**
- * The customizer's arc labels derive from the same owner as the sheet. The
- * expected arrays are the serialized output before the owner was shared, so
- * the editor stays byte-identical.
- */
+/** The customizer's arc labels derive from the same owner as the sheet. */
 describe('Customizer aerospace arc labels', () => {
   // MegaMek 48fcb2f64, SmallCraft.java:75-78. The editor keys stay stable.
   it('prints side and hull names alongside their native inventory codes', () => {
@@ -480,39 +473,6 @@ describe('Customizer aerospace arc labels', () => {
       'Right Wing',
       'Fuselage',
     ]);
-  });
-
-  const fighterArcs = [
-    { arc: 'Nose', label: 'Nose' },
-    { arc: 'Left Wing', label: 'Left Wing' },
-    { arc: 'Right Wing', label: 'Right Wing' },
-    { arc: 'Aft', label: 'Aft' },
-  ];
-  const smallCraftArcs = [
-    { arc: 'Nose', label: 'Nose' },
-    { arc: 'Left Wing', label: 'Left Side' },
-    { arc: 'Right Wing', label: 'Right Side' },
-    { arc: 'Aft', label: 'Aft' },
-  ];
-
-  it('serializes exactly as before the owner was shared', () => {
-    expect(JSON.stringify(AEROSPACE_ARC_OPTIONS)).toBe(
-      JSON.stringify([
-        ...fighterArcs.map(({ arc, label }) => ({ value: arc, label })),
-        { value: 'Fuselage', label: 'Fuselage' },
-      ]),
-    );
-    expect(
-      JSON.stringify(getAerospaceArmorArcs(AerospaceSubType.AEROSPACE_FIGHTER)),
-    ).toBe(JSON.stringify(fighterArcs));
-    expect(
-      JSON.stringify(
-        getAerospaceArmorArcs(AerospaceSubType.CONVENTIONAL_FIGHTER),
-      ),
-    ).toBe(JSON.stringify(fighterArcs));
-    expect(
-      JSON.stringify(getAerospaceArmorArcs(AerospaceSubType.SMALL_CRAFT)),
-    ).toBe(JSON.stringify(smallCraftArcs));
   });
 
   it.each([

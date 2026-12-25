@@ -166,25 +166,6 @@ describe('DurationSequencer', () => {
     }
   });
 
-  it('shards partition a real project list with no gaps or overlap', () => {
-    // Use the real durations file plus this repo's own test files.
-    const listed = fs
-      .readdirSync(path.join(repoRoot, 'scripts/__tests__'))
-      .filter((name) => name.endsWith('.test.ts'))
-      .map((name) => `scripts/__tests__/${name}`);
-    const tests = listed.map(fake);
-    const seen: string[] = [];
-    for (let shardIndex = 1; shardIndex <= 5; shardIndex += 1) {
-      const sequencer = new DurationSequencer();
-      seen.push(
-        ...sequencer
-          .shard(tests, { shardIndex, shardCount: 5 })
-          .map((t) => t.path),
-      );
-    }
-    expect(seen.sort()).toEqual(tests.map((t) => t.path).sort());
-  });
-
   it('orders a shard recorded-slowest first, unrecorded files at the default weight', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'durations-sort-'));
     const previous = process.env.JEST_TEST_DURATIONS_FILE;

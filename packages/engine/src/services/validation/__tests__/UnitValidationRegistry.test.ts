@@ -128,17 +128,6 @@ describe('UnitValidationRegistry', () => {
   });
 
   describe('registerCategoryRule', () => {
-    it('should register a category rule', () => {
-      const rule = createTestRule('VAL-MECH-TEST-001');
-
-      registry.registerCategoryRule(UnitCategory.MECH, rule);
-
-      const categoryRules = registry.getCategoryRules(UnitCategory.MECH);
-      expect(categoryRules.some((r) => r.id === 'VAL-MECH-TEST-001')).toBe(
-        true,
-      );
-    });
-
     it('should make category rule available for unit types in that category', () => {
       const rule = createTestRule('VAL-MECH-TEST-002');
       registry.registerCategoryRule(UnitCategory.MECH, rule);

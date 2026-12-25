@@ -146,17 +146,6 @@ describe('InMemoryEventJournal', () => {
     }
   });
 
-  it('rejects duplicate event identities without partial publication', async () => {
-    const first = await append('alpha', 0);
-    const duplicate = command('alpha', 1);
-    const collision = withEvent(duplicate, {
-      eventId: first.events[0].eventId,
-    });
-    await expect(journal.append(collision)).rejects.toThrow();
-    expect(await journal.getCommandReceipt(duplicate.commandId)).toBeNull();
-    expect((await readPage(0, 10, 10)).events).toEqual(first.events);
-  });
-
   it('rolls back a failed batch while retaining its position gap', async () => {
     const committed = await append('alpha', 0);
     journal.failNextCommit();

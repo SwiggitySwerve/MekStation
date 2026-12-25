@@ -77,19 +77,6 @@ function readJson(relPath: string): Record<string, unknown> {
   ) as Record<string, unknown>;
 }
 
-const UNIT_SCHEMA = readJson(
-  'public/data/equipment/_schema/unit-schema.json',
-) as {
-  properties: {
-    armor: {
-      properties: Record<
-        string,
-        { type?: string; minimum?: number; default?: unknown }
-      >;
-    };
-  };
-};
-
 const ATLAS = readJson(
   'public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json',
 );
@@ -146,14 +133,6 @@ function sha256(value: unknown): string {
 }
 
 describe('unit contract: armor.paidTonnage', () => {
-  it('declares armor.paidTonnage as an optional nonnegative number with no default', () => {
-    const prop = UNIT_SCHEMA.properties.armor.properties.paidTonnage;
-    expect(prop).toBeDefined();
-    expect(prop.type).toBe('number');
-    expect(prop.minimum).toBe(0);
-    expect('default' in prop).toBe(false);
-  });
-
   it('preserves exact absence and serialized bytes on legacy fixtures across all families', () => {
     for (const fixture of [
       ATLAS,

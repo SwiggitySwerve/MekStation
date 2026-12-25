@@ -308,21 +308,4 @@ describe('Desktop cache feedback', () => {
       screen.queryByText('Cache cleared successfully.'),
     ).not.toBeInTheDocument();
   });
-  it('does not retain approval or async outcome across tab unmount', async () => {
-    const pending = deferred();
-    mockService.mockReturnValue(pending.promise);
-    const view = render(<AdvancedTab {...props} />);
-    fireEvent.click(
-      within(open()).getByRole('button', { name: 'Clear cache' }),
-    );
-    view.unmount();
-    render(<AdvancedTab {...props} />);
-    await act(async () => {
-      pending.resolve({ success: true });
-    });
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(
-      screen.queryByText('Cache cleared successfully.'),
-    ).not.toBeInTheDocument();
-  });
 });

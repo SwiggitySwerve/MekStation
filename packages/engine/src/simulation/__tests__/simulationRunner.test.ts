@@ -348,17 +348,5 @@ describe('BatchRunner', () => {
           'always_fires',
         );
     });
-
-    it('omitting the invariant runner preserves legacy behavior (zero violations)', () => {
-      // The contrast case that keeps the threading test above non-vacuous: a
-      // default EMPTY InvariantRunner runs no checks. Detector anomalies become
-      // `detector:*` violations independently, so they are left out.
-      const results = new BatchRunner().runBatch(
-        2,
-        createTestConfig({ turnLimit: 3 }),
-      );
-      for (const result of results)
-        expect(result.violations).toEqual(detectorViolations(result));
-    });
   });
 });

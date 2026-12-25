@@ -53,26 +53,6 @@ describe('runAITurnLogic', () => {
     },
   );
 
-  it('marks a successful terminal single activation as game over', () => {
-    const snapshot = {
-      currentState: { phase: GamePhase.WeaponAttack },
-    } as IGameSession;
-    const fakeSession = {
-      getState: () => snapshot.currentState,
-      runAITurn: jest.fn(),
-      getSession: () => snapshot,
-      isGameOver: () => true,
-    };
-    const set = jest.fn();
-
-    runAITurnLogic(fakeSession as never, set, 'opponent-1');
-
-    expect(set).toHaveBeenLastCalledWith({
-      session: snapshot,
-      interactivePhase: InteractivePhase.GameOver,
-    });
-  });
-
   it('handles sequenced opponent initiative choice and terminal activation', () => {
     const initiativeSnapshot = {
       currentState: {

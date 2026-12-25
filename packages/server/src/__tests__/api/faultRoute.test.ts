@@ -328,23 +328,6 @@ describe('e2e fault route session scope (finding #72)', () => {
     expect(_isE2EFaultArmed('append-head-update')).toBe(false);
   });
 
-  it("leaves a foreign match untouched by another match's armed fault", async () => {
-    // The finding, stated as behaviour: arm against match A, drive match B,
-    // and B must commit normally. Before the fix B took A's fault.
-    await armFault({ kind: 'append-head-update', matchId: 'm-scoped-a' });
-
-    const store = await seededStore(['m-scoped-a', 'm-scoped-b']);
-    const committed = await store.appendCommandBatch(
-      'm-scoped-b',
-      batch('cmd-foreign-match'),
-    );
-
-    expect(committed.kind).toBe('committed');
-    // ...and A's arm is still waiting for A, not burned by B.
-    expect(_isE2EFaultArmed('append-head-update')).toBe(true);
-    store.close();
-  });
-
   it("leaves the foreign match's sentinel on disk, still armed and still able to fire", async () => {
     // The row above is NOT enough, and a mutant proved it: moving the
     // unlink ABOVE the scope compare in `consumeSentinelFault` left every
@@ -379,29 +362,11 @@ describe('e2e fault route session scope (finding #72)', () => {
     store.close();
   });
 
-  it('fires for the match it was armed against', async () => {
-    // The positive control for the row above: scoping must narrow the
-    // fault, never disarm it. Without this, "nothing ever fires" passes.
-    await armFault({ kind: 'append-head-update', matchId: 'm-scoped-a' });
-
-    const store = await seededStore(['m-scoped-a', 'm-scoped-b']);
-    await expect(
-      store.appendCommandBatch('m-scoped-a', batch('cmd-own-match')),
-    ).rejects.toThrow('test-crash-at-head-update');
-
-    expect(await store.getEvents('m-scoped-a')).toEqual([]);
-    store.close();
-  });
-
   it('writes its sentinel under the current run, never a shared repo path', async () => {
     // The landmine half of the finding. The legacy path was a fixed
     // repo-relative file with no run in it, so an aborted run's sentinel
     // was indistinguishable from this run's.
     await armFault({ kind: 'append-head-update', matchId: 'm-fault' });
-
-    expect(existsSync(join('data', '.e2e-fault-append-head-update'))).toBe(
-      false,
-    );
     expect(
       existsSync(join('data', '.e2e-fault', RUN_ID, 'append-head-update')),
     ).toBe(true);

@@ -562,7 +562,7 @@ describe('L3-L4: eventPathDecomposition authoritative lateral disambiguation, st
     );
   });
 
-  it('L4: normalizes step-1 context for lateral water runs while respecting explicit isFirstStep=false and preserving historical fallback', () => {
+  it('L4: normalizes step-1 context for lateral water runs while respecting explicit isFirstStep=false', () => {
     const waterGrid = makeGrid({ [coordToKey(LATERAL_RIGHT)]: WATER_1 });
 
     // Caller omits isFirstStep (matching movementCommit.ts): step-1 Run lateral into water-1 costs 2+1=3 MP.

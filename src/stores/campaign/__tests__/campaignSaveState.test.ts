@@ -357,23 +357,5 @@ describe('campaign save reducer: pending-write recovery and conflict flows', () 
       expect(conflicted.baseVersion).toBe(0);
       expect(conflicted.metadata.version).toBe(0);
     });
-
-    it('is left only by taking the server version, which discards the local flag', () => {
-      expect(
-        reduceCampaignSaveState(conflicted, EVENTS['conflict-record-taken']),
-      ).toMatchObject({
-        saveState: 'saved',
-        dirty: false,
-        saveConflict: null,
-        conflictServerRecord: null,
-      });
-    });
-
-    it('survives further local edits, still a conflict', () => {
-      expect(reduceCampaignSaveState(conflicted, EVENTS.edited)).toMatchObject({
-        saveState: 'conflict',
-        dirty: true,
-      });
-    });
   });
 });

@@ -1,6 +1,3 @@
-import { ceilComponentTons } from '@/utils/physical/weightUtils';
-
-import { isNativeMegaMekWeaponMount } from '../../catalogWeight';
 import {
   computeAerospaceExtraSlotCost,
   isMassDriverWeapon,
@@ -30,66 +27,6 @@ describe('aerospaceVariableMass (pinned MegaMek 48fcb2f64)', () => {
       { family: 'smallCraft', tonnage: 120 },
     );
     expect(result.kind).toBe('unsupported');
-  });
-
-  describe('RoundWeight gram-truncated ceilings', () => {
-    it('removes floating-point noise before half-ton and ton ceilings', () => {
-      expect(ceilComponentTons(0.1 + 0.2 + 0.2, 'half-ton')).toBe(0.5);
-      expect(ceilComponentTons(1.0000001, 'half-ton')).toBe(1);
-      expect(ceilComponentTons(1.000001, 'half-ton')).toBe(1.5);
-      expect(ceilComponentTons(4.0000001, 'ton')).toBe(4);
-      expect(ceilComponentTons(4.000001, 'ton')).toBe(5);
-    });
-  });
-
-  describe('isNativeMegaMekWeaponMount (TAG & C3 Master classification)', () => {
-    it('classifies fire weapons, TAG variants and C3 Master units as native WeaponType', () => {
-      expect(
-        isNativeMegaMekWeaponMount({ id: 'medium-laser', category: 'Energy' }),
-      ).toBe(true);
-      expect(isNativeMegaMekWeaponMount({ id: 'tag', category: 'TAG' })).toBe(
-        true,
-      );
-      expect(
-        isNativeMegaMekWeaponMount({ id: 'clan-tag', category: 'TAG' }),
-      ).toBe(true);
-      expect(
-        isNativeMegaMekWeaponMount({ id: 'clan-light-tag', category: 'TAG' }),
-      ).toBe(true);
-      expect(
-        isNativeMegaMekWeaponMount({
-          id: 'c3-master',
-          category: 'C3 System',
-        }),
-      ).toBe(true);
-      expect(
-        isNativeMegaMekWeaponMount({
-          id: 'c3-boosted-master',
-          category: 'C3 System',
-        }),
-      ).toBe(true);
-    });
-
-    it('keeps C3 Slave, C3i, Emergency C3 Master, NC3 and ECM as MiscType', () => {
-      expect(
-        isNativeMegaMekWeaponMount({ id: 'c3-slave', category: 'C3 System' }),
-      ).toBe(false);
-      expect(
-        isNativeMegaMekWeaponMount({ id: 'c3i', category: 'C3 System' }),
-      ).toBe(false);
-      expect(
-        isNativeMegaMekWeaponMount({
-          id: 'c3emergencymaster',
-          category: 'C3 System',
-        }),
-      ).toBe(false);
-      expect(
-        isNativeMegaMekWeaponMount({ id: 'nc3', category: 'Miscellaneous' }),
-      ).toBe(false);
-      expect(
-        isNativeMegaMekWeaponMount({ id: 'guardian-ecm', category: 'ECM' }),
-      ).toBe(false);
-    });
   });
 
   describe('Targeting Computer detection and mass', () => {

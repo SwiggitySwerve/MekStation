@@ -50,7 +50,7 @@ describe('InMemoryPlayerStore', () => {
     await new Promise((r) => setTimeout(r, 5));
     const second = await store.getOrCreatePlayer(baseInput);
     expect(second.createdAt).toBe(created.createdAt);
-    expect(second.lastSeenAt >= created.lastSeenAt).toBe(true);
+    expect(second.lastSeenAt > created.lastSeenAt).toBe(true);
   });
 
   it('updateProfile patches mutable fields', async () => {
