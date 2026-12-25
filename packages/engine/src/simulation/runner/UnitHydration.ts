@@ -35,7 +35,6 @@ export {
 export {
   hydrateArmorFromFullUnit,
   hydrateArmorTypeByLocationFromFullUnit,
-  hydrateStructureFromFullUnit,
 } from './UnitHydrationArmor';
 export { hydrateCASEProtectionFromFullUnit } from './UnitHydrationCase';
 export { hydrateCriticalSlotManifestFromFullUnit } from './UnitHydrationCriticalSlots';

@@ -12,7 +12,6 @@ import {
   createTestAttackerState,
   createTestTargetState,
   getRangeBracket,
-  simpleToHit,
 } from './toHit.test-helpers';
 
 // =============================================================================
@@ -21,7 +20,12 @@ import {
 
 describe('Edge cases', () => {
   it('should handle gunnery 0 (elite pilot)', () => {
-    const result = simpleToHit(0, RangeBracket.Short);
+    const result = calculateToHit(
+      createTestAttackerState({ gunnery: 0 }),
+      createTestTargetState(),
+      RangeBracket.Short,
+      1,
+    );
     expect(result.finalToHit).toBe(0);
     expect(result.probability).toBe(1.0);
   });

@@ -29,7 +29,6 @@ import {
 } from '@/types/gameplay';
 import {
   allUnitsLocked,
-  getActiveUnits,
   getUnitsAwaitingAction,
 } from '@/utils/gameplay/gameState';
 import { createInitialUnitState } from '@/utils/gameplay/gameState/initialization';
@@ -210,7 +209,7 @@ describe('operability call sites (characterization)', () => {
 
   it('reducer queues: only an active unit is active, awaiting, or blocks locking', () => {
     expect(
-      kindsWhere((k) => getActiveUnits(duel(k), GameSide.Player).length > 0),
+      kindsWhere((k) => getUnitOperability(duel(k).units.p).canAct),
     ).toEqual(['active']);
     expect(
       kindsWhere((k) =>

@@ -22,11 +22,11 @@ import {
 } from '@/types/gameplay';
 import { createUnitEjectedEvent } from '@/utils/gameplay/gameEvents';
 
+import { getUnitOperability } from '../../unitOperability';
 import {
   allUnitsLocked,
   applyEvent,
   checkVictoryConditions,
-  getActiveUnits,
   getUnitsAwaitingAction,
 } from '../gameStateReducer';
 
@@ -105,7 +105,9 @@ describe('turn rotation lifecycle removal predicates', () => {
     });
 
     expect(
-      getActiveUnits(state, GameSide.Player).map((unit) => unit.id),
+      Object.values(state.units)
+        .filter((unit) => getUnitOperability(unit).canAct)
+        .map((unit) => unit.id),
     ).toEqual(['active']);
     expect(getUnitsAwaitingAction(state).map((unit) => unit.id)).toEqual([
       'active',
@@ -209,7 +211,7 @@ describe('turn rotation lifecycle removal predicates', () => {
     expect(unit.armor).toEqual({ center_torso: 20 });
     expect(unit.structure).toEqual({ center_torso: 11 });
     expect(unit.lockState).toBe(LockState.Resolved);
-    expect(getActiveUnits(next, GameSide.Player)).toEqual([]);
+    expect(getUnitOperability(unit).canAct).toBe(false);
     expect(getUnitsAwaitingAction(next)).toEqual([next.units.opponent]);
   });
 

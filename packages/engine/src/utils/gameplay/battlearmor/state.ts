@@ -175,33 +175,3 @@ export function adjustTrooperArmor(
     destroyed: !anyAlive,
   };
 }
-
-/**
- * Set the swarm-target id on the squad (null/undefined to clear).
- */
-export function setSwarmTarget(
-  state: IBattleArmorCombatState,
-  targetUnitId: string | undefined,
-): IBattleArmorCombatState {
-  return { ...state, swarmingUnitId: targetUnitId };
-}
-
-/**
- * Set the mimetic-active flag (true when squad did NOT move this turn).
- */
-export function setMimeticActive(
-  state: IBattleArmorCombatState,
-  active: boolean,
-): IBattleArmorCombatState {
-  return { ...state, mimeticActiveThisTurn: active };
-}
-
-/**
- * Set the leg-attack committed flag (toggled each turn).
- */
-export function setLegAttackCommitted(
-  state: IBattleArmorCombatState,
-  committed: boolean,
-): IBattleArmorCombatState {
-  return { ...state, legAttackCommitted: committed };
-}

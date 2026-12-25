@@ -10,9 +10,7 @@ import {
   addC3Network,
   removeC3Network,
   getUnitNetwork,
-  updateC3UnitPosition,
   updateC3UnitECMStatus,
-  updateC3UnitOperationalStatus,
   getC3TargetingBenefit,
   createC3Unit,
   C3_MASTER_SLAVE_MAX_UNITS,
@@ -280,31 +278,6 @@ describe('C3 Network State Management', () => {
     expect(getUnitNetwork(state, 'C')).toBeNull();
   });
 
-  it('should update unit position', () => {
-    const network = createC3MasterSlaveNetwork('net1', [
-      createC3Unit({
-        entityId: 'A',
-        teamId: 'team1',
-        role: 'master',
-        position: { q: 0, r: 0 },
-      }),
-      createC3Unit({
-        entityId: 'B',
-        teamId: 'team1',
-        role: 'slave',
-        position: { q: 1, r: 0 },
-      }),
-    ])!;
-
-    let state = addC3Network(createEmptyC3State(), network);
-    state = updateC3UnitPosition(state, 'A', { q: 5, r: 5 });
-
-    const member = getUnitNetwork(state, 'A')!.members.find(
-      (m) => m.entityId === 'A',
-    )!;
-    expect(member.position).toEqual({ q: 5, r: 5 });
-  });
-
   it('should update unit ECM disruption status', () => {
     const network = createC3MasterSlaveNetwork('net1', [
       createC3Unit({ entityId: 'A', teamId: 'team1', role: 'master' }),
@@ -318,20 +291,5 @@ describe('C3 Network State Management', () => {
       (m) => m.entityId === 'A',
     )!;
     expect(member.ecmDisrupted).toBe(true);
-  });
-
-  it('should update unit operational status', () => {
-    const network = createC3MasterSlaveNetwork('net1', [
-      createC3Unit({ entityId: 'A', teamId: 'team1', role: 'master' }),
-      createC3Unit({ entityId: 'B', teamId: 'team1', role: 'slave' }),
-    ])!;
-
-    let state = addC3Network(createEmptyC3State(), network);
-    state = updateC3UnitOperationalStatus(state, 'A', false);
-
-    const member = getUnitNetwork(state, 'A')!.members.find(
-      (m) => m.entityId === 'A',
-    )!;
-    expect(member.operational).toBe(false);
   });
 });

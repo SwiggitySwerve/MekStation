@@ -7,8 +7,8 @@
  * appended by `pivotVehicleTurret` (`gameSessionVehiclePivot.ts`).
  * `recordedFiringFacts` derives the current turn's pivot from that log, so
  * it survives reconstruction and lapses at the next turn without a clear
- * step. These helpers only build hand-made states for fixtures and pure
- * to-hit tests.
+ * step. `markTurretPivoted` only builds hand-made states for the preview,
+ * fixtures and pure to-hit tests.
  */
 
 import {
@@ -49,37 +49,6 @@ export function markTurretPivoted(
 ): IVehicleCombatState {
   if (state.turretPivotedThisTurn === true) return state;
   return { ...state, turretPivotedThisTurn: true };
-}
-
-/**
- * Clear `turretPivotedThisTurn` on a single vehicle combat state. Idempotent:
- * returns the same reference when the flag is already absent or false.
- */
-export function clearTurretPivotedFlag(
-  state: IVehicleCombatState,
-): IVehicleCombatState {
-  if (!state.turretPivotedThisTurn) return state;
-  return { ...state, turretPivotedThisTurn: false };
-}
-
-/**
- * Clear `turretPivotedThisTurn` across a batch of vehicle combat states.
- * Returns the same input map reference when no state needs updating.
- *
- * @param states - Map keyed by `unitId` (matches the existing
- *   `IVehicleCombatState.unitId` convention).
- */
-export function clearAllTurretPivotedFlags(
-  states: Readonly<Record<string, IVehicleCombatState>>,
-): Readonly<Record<string, IVehicleCombatState>> {
-  let mutated = false;
-  const next: Record<string, IVehicleCombatState> = {};
-  for (const [unitId, state] of Object.entries(states)) {
-    const cleared = clearTurretPivotedFlag(state);
-    if (cleared !== state) mutated = true;
-    next[unitId] = cleared;
-  }
-  return mutated ? next : states;
 }
 
 /** A jammed turret and a crew that is not stunned (Tank.java:2395). */

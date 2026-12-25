@@ -450,16 +450,6 @@ export function getTotalAmmo(
 }
 
 /**
- * Get all ammo bins at a specific location.
- */
-export function getAmmoBinsAtLocation(
-  ammoState: Record<string, IAmmoSlotState>,
-  location: string,
-): readonly IAmmoSlotState[] {
-  return Object.values(ammoState).filter((bin) => bin.location === location);
-}
-
-/**
  * Select a random non-empty ammo bin for heat-induced explosion.
  */
 export function selectRandomAmmoBin(

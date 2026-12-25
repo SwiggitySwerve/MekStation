@@ -307,27 +307,6 @@ export function endGame(
 
 export { appendEvent } from './gameSessionEvents';
 
-export function getEventsForTurn(
-  session: IGameSession,
-  turn: number,
-): readonly IGameEvent[] {
-  return session.events.filter((event) => event.turn === turn);
-}
-
-export function getEventsForPhase(
-  session: IGameSession,
-  turn: number,
-  phase: GamePhase,
-): readonly IGameEvent[] {
-  return session.events.filter(
-    (event) => event.turn === turn && event.phase === phase,
-  );
-}
-
-export function getNextPhase(currentPhase: GamePhase): GamePhase {
-  return nextPhaseInOrder(currentPhase);
-}
-
 export function advancePhase(session: IGameSession): IGameSession {
   const { phase, turn } = session.currentState;
   if (session.currentState.sequencedTurns && !canAdvancePhase(session)) {

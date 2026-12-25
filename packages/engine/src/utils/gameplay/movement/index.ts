@@ -26,7 +26,6 @@ export {
   calculateGroundPathMpCost,
   prepareGroundPathMpCost,
   getEnvironmentalMaxMP,
-  getFacingChangeCost,
   getStandingCost,
   getValidDestinations,
 } from './validation';
@@ -78,11 +77,7 @@ export {
   routeLegMemoKey,
 } from './intentRouting';
 export type { IRouteAnchor, IRouteLegRequest } from './intentRouting';
-export {
-  calculateManeuveringAceBipedLateralShiftCost,
-  calculateManeuveringAceQuadLateralStepCost,
-  maneuveringAceLateralShiftDirection,
-} from './lateralShift';
+export { maneuveringAceLateralShiftDirection } from './lateralShift';
 export { deriveReachableHexes } from './reachable';
 export {
   automaticWigeLandingContext,

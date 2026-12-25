@@ -8,9 +8,6 @@ import {
   getSurvivingTrooperIndices,
   getSurvivingTroopers,
   killTrooper,
-  setLegAttackCommitted,
-  setMimeticActive,
-  setSwarmTarget,
 } from '../state';
 
 function makeState(squadSize = 5, armorPerTrooper = 10) {
@@ -116,27 +113,5 @@ describe('adjustTrooperArmor', () => {
     let s = makeState(1, 5);
     s = adjustTrooperArmor(s, 0, -5);
     expect(s.destroyed).toBe(true);
-  });
-});
-
-describe('setSwarmTarget / setMimeticActive / setLegAttackCommitted', () => {
-  it('setSwarmTarget sets and clears swarm target id', () => {
-    const s = makeState(3, 10);
-    const attached = setSwarmTarget(s, 'mech-42');
-    expect(attached.swarmingUnitId).toBe('mech-42');
-    const detached = setSwarmTarget(attached, undefined);
-    expect(detached.swarmingUnitId).toBeUndefined();
-  });
-
-  it('setMimeticActive toggles flag', () => {
-    const s = makeState(3, 10);
-    expect(setMimeticActive(s, true).mimeticActiveThisTurn).toBe(true);
-    expect(setMimeticActive(s, false).mimeticActiveThisTurn).toBe(false);
-  });
-
-  it('setLegAttackCommitted toggles flag', () => {
-    const s = makeState(3, 10);
-    expect(setLegAttackCommitted(s, true).legAttackCommitted).toBe(true);
-    expect(setLegAttackCommitted(s, false).legAttackCommitted).toBe(false);
   });
 });

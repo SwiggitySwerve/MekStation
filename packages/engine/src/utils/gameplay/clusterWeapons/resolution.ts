@@ -1,6 +1,6 @@
 /**
  * Cluster Hit Resolution
- * Cluster hit rolling, location determination, attack resolution, grouping, and formatting.
+ * Cluster hit rolling, location determination and attack resolution.
  */
 
 import type { FiringArc } from '@/types/gameplay';
@@ -90,46 +90,4 @@ export function resolveClusterAttack(
     totalDamage,
     hitDistribution,
   };
-}
-
-/**
- * Group cluster hits by location for display/damage application.
- */
-export function groupClusterHitsByLocation(
-  hits: readonly IClusterHitLocation[],
-): Map<CombatLocation, { count: number; totalDamage: number }> {
-  const grouped = new Map<
-    CombatLocation,
-    { count: number; totalDamage: number }
-  >();
-
-  for (const hit of hits) {
-    const existing = grouped.get(hit.location) ?? { count: 0, totalDamage: 0 };
-    grouped.set(hit.location, {
-      count: existing.count + 1,
-      totalDamage: existing.totalDamage + hit.damage,
-    });
-  }
-
-  return grouped;
-}
-
-/**
- * Format cluster result for display.
- */
-export function formatClusterResult(result: IClusterResult): string {
-  const lines: string[] = [
-    `${result.weapon.weaponName}: ${result.hitsScored} hits (roll: ${result.clusterRoll.total})`,
-    `Total damage: ${result.totalDamage}`,
-    'Hit distribution:',
-  ];
-
-  const grouped = groupClusterHitsByLocation(result.hitDistribution);
-  grouped.forEach((data, location) => {
-    lines.push(
-      `  ${location}: ${data.count} hit(s), ${data.totalDamage} damage`,
-    );
-  });
-
-  return lines.join('\n');
 }

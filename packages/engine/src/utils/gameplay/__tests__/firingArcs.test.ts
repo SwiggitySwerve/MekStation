@@ -11,17 +11,7 @@ import {
   type IHexCoordinate,
 } from '@/types/gameplay';
 
-import {
-  determineArc,
-  getArcHexes,
-  getFrontArcDirections,
-  getRearArcDirections,
-  getLeftArcDirection,
-  getRightArcDirection,
-  canFireFromArc,
-  getArcHitModifier,
-  targetsRearArmor,
-} from '../firingArcs';
+import { determineArc, canFireFromArc } from '../firingArcs';
 import { hexAngle } from '../hexMath';
 
 // =============================================================================
@@ -211,138 +201,6 @@ describe('determineArc', () => {
 });
 
 // =============================================================================
-// Arc Hex Tests
-// =============================================================================
-
-describe('getArcHexes', () => {
-  it('should return hexes for front arc', () => {
-    const center: IHexCoordinate = { q: 0, r: 0 };
-    const hexes = getArcHexes(center, Facing.North, FiringArc.Front, 3);
-
-    expect(hexes.length).toBeGreaterThan(0);
-
-    // All returned hexes should be in the front arc
-    const position: IUnitPosition = {
-      unitId: 'temp',
-      coord: center,
-      facing: Facing.North,
-      prone: false,
-    };
-
-    for (const hex of hexes) {
-      const arc = determineArc(position, hex);
-      expect(arc.arc).toBe(FiringArc.Front);
-    }
-  });
-
-  it('should return hexes for rear arc', () => {
-    const center: IHexCoordinate = { q: 0, r: 0 };
-    const hexes = getArcHexes(center, Facing.North, FiringArc.Rear, 3);
-
-    expect(hexes.length).toBeGreaterThan(0);
-
-    const position: IUnitPosition = {
-      unitId: 'temp',
-      coord: center,
-      facing: Facing.North,
-      prone: false,
-    };
-
-    for (const hex of hexes) {
-      const arc = determineArc(position, hex);
-      expect(arc.arc).toBe(FiringArc.Rear);
-    }
-  });
-
-  it('should not include center hex', () => {
-    const center: IHexCoordinate = { q: 5, r: 5 };
-    const hexes = getArcHexes(center, Facing.North, FiringArc.Front, 2);
-
-    const containsCenter = hexes.some((h) => h.q === 5 && h.r === 5);
-    expect(containsCenter).toBe(false);
-  });
-
-  it('should respect max range', () => {
-    const center: IHexCoordinate = { q: 0, r: 0 };
-    const range1 = getArcHexes(center, Facing.North, FiringArc.Front, 1);
-    const range3 = getArcHexes(center, Facing.North, FiringArc.Front, 3);
-
-    expect(range3.length).toBeGreaterThan(range1.length);
-  });
-});
-
-// =============================================================================
-// Arc Direction Tests
-// =============================================================================
-
-describe('getFrontArcDirections', () => {
-  it('should return 3 directions for North facing', () => {
-    const directions = getFrontArcDirections(Facing.North);
-    expect(directions).toHaveLength(3);
-    expect(directions).toContain(Facing.North);
-    expect(directions).toContain(Facing.Northeast);
-    expect(directions).toContain(Facing.Northwest);
-  });
-
-  it('should return 3 directions for South facing', () => {
-    const directions = getFrontArcDirections(Facing.South);
-    expect(directions).toHaveLength(3);
-    expect(directions).toContain(Facing.South);
-    expect(directions).toContain(Facing.Southeast);
-    expect(directions).toContain(Facing.Southwest);
-  });
-
-  it('should return 3 directions for all facings', () => {
-    for (let f = 0; f < 6; f++) {
-      const directions = getFrontArcDirections(f as Facing);
-      expect(directions).toHaveLength(3);
-    }
-  });
-});
-
-describe('getRearArcDirections', () => {
-  it('should return the strict rear direction for North facing', () => {
-    const directions = getRearArcDirections(Facing.North);
-    expect(directions).toHaveLength(1);
-    expect(directions).toContain(Facing.South);
-  });
-
-  it('should return opposite directions from front arc', () => {
-    const frontDirs = getFrontArcDirections(Facing.North);
-    const rearDirs = getRearArcDirections(Facing.North);
-
-    for (const dir of frontDirs) {
-      expect(rearDirs).not.toContain(dir);
-    }
-  });
-});
-
-describe('getLeftArcDirection', () => {
-  it('should return correct left direction for each facing', () => {
-    expect(getLeftArcDirection(Facing.North)).toBe(Facing.Southwest);
-    expect(getLeftArcDirection(Facing.South)).toBe(Facing.Northeast);
-  });
-});
-
-describe('getRightArcDirection', () => {
-  it('should return correct right direction for each facing', () => {
-    expect(getRightArcDirection(Facing.North)).toBe(Facing.Southeast);
-    expect(getRightArcDirection(Facing.South)).toBe(Facing.Northwest);
-  });
-
-  it('should be opposite of left arc direction rotated', () => {
-    for (let f = 0; f < 6; f++) {
-      const facing = f as Facing;
-      const left = getLeftArcDirection(facing);
-      const right = getRightArcDirection(facing);
-
-      // Left and right should be on opposite sides
-      expect(left).not.toBe(right);
-    }
-  });
-});
-
-// =============================================================================
 // Weapon Arc Validation Tests
 // =============================================================================
 
@@ -387,46 +245,6 @@ describe('canFireFromArc', () => {
 });
 
 // =============================================================================
-// Arc Hit Modifier Tests
-// =============================================================================
-
-describe('getArcHitModifier', () => {
-  it('should return 0 for front arc', () => {
-    expect(getArcHitModifier(FiringArc.Front)).toBe(0);
-  });
-
-  it('should return 0 for side arcs', () => {
-    // Side arcs use different hit tables, not modifiers
-    expect(getArcHitModifier(FiringArc.Left)).toBe(0);
-    expect(getArcHitModifier(FiringArc.Right)).toBe(0);
-  });
-
-  it('should return 0 for rear arc', () => {
-    // Rear uses rear armor values, not a to-hit modifier
-    expect(getArcHitModifier(FiringArc.Rear)).toBe(0);
-  });
-});
-
-// =============================================================================
-// Rear Armor Tests
-// =============================================================================
-
-describe('targetsRearArmor', () => {
-  it('should return true for rear arc', () => {
-    expect(targetsRearArmor(FiringArc.Rear)).toBe(true);
-  });
-
-  it('should return false for front arc', () => {
-    expect(targetsRearArmor(FiringArc.Front)).toBe(false);
-  });
-
-  it('should return false for side arcs', () => {
-    expect(targetsRearArmor(FiringArc.Left)).toBe(false);
-    expect(targetsRearArmor(FiringArc.Right)).toBe(false);
-  });
-});
-
-// =============================================================================
 // Integration Tests
 // =============================================================================
 
@@ -443,14 +261,12 @@ describe('firing arc integration', () => {
     const frontArc = determineArc(attacker, frontTarget);
     expect(frontArc.arc).toBe(FiringArc.Front);
     expect(canFireFromArc(FiringArc.Front, frontArc.arc)).toBe(true);
-    expect(targetsRearArmor(frontArc.arc)).toBe(false);
 
     // Target directly behind (rear arc)
     const rearTarget: IHexCoordinate = { q: 0, r: 2 };
     const rearArc = determineArc(attacker, rearTarget);
     expect(rearArc.arc).toBe(FiringArc.Rear);
     expect(canFireFromArc(FiringArc.Rear, rearArc.arc)).toBe(true);
-    expect(targetsRearArmor(rearArc.arc)).toBe(true);
   });
 
   it('should handle facing changes correctly', () => {

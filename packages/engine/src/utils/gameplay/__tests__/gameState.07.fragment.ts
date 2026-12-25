@@ -9,7 +9,6 @@ import {
   type IGameConfig,
   type IGameCreatedPayload,
   type IGameStartedPayload,
-  type IGameEndedPayload,
 } from '@/types/gameplay';
 /**
  * Game State Tests
@@ -19,9 +18,6 @@ import {
 
 import {
   deriveState,
-  deriveStateAtSequence,
-  deriveStateAtTurn,
-  getActiveUnits,
   getUnitsAwaitingAction,
   allUnitsLocked,
 } from '../gameState';
@@ -109,124 +105,8 @@ describe('deriveState', () => {
 });
 
 // =============================================================================
-// deriveStateAtSequence Tests
-// =============================================================================
-
-describe('deriveStateAtSequence', () => {
-  it('should only apply events up to sequence number', () => {
-    const events: IGameEvent[] = [
-      createTestEvent({
-        id: 'e1',
-        sequence: 1,
-        type: GameEventType.GameCreated,
-        payload: {
-          config: createTestConfig(),
-          units: [createTestUnit()],
-        } as IGameCreatedPayload,
-      }),
-      createTestEvent({
-        id: 'e2',
-        sequence: 2,
-        type: GameEventType.GameStarted,
-        payload: { firstSide: GameSide.Player } as IGameStartedPayload,
-      }),
-      createTestEvent({
-        id: 'e3',
-        sequence: 3,
-        type: GameEventType.GameEnded,
-        payload: {
-          winner: GameSide.Player,
-          reason: 'destruction',
-        } as IGameEndedPayload,
-      }),
-    ];
-
-    const state = deriveStateAtSequence('game-1', events, 2);
-
-    // Should not have the GameEnded event applied
-    expect(state.status).toBe(GameStatus.Active);
-    expect(state.result).toBeUndefined();
-  });
-});
-
-// =============================================================================
-// deriveStateAtTurn Tests
-// =============================================================================
-
-describe('deriveStateAtTurn', () => {
-  it('should only apply events up to specified turn', () => {
-    const events: IGameEvent[] = [
-      createTestEvent({
-        id: 'e1',
-        sequence: 1,
-        turn: 0,
-        type: GameEventType.GameCreated,
-        payload: {
-          config: createTestConfig(),
-          units: [createTestUnit()],
-        } as IGameCreatedPayload,
-      }),
-      createTestEvent({
-        id: 'e2',
-        sequence: 2,
-        turn: 1,
-        type: GameEventType.GameStarted,
-        payload: { firstSide: GameSide.Player } as IGameStartedPayload,
-      }),
-      createTestEvent({
-        id: 'e3',
-        sequence: 3,
-        turn: 2,
-        type: GameEventType.TurnStarted,
-        payload: {},
-      }),
-    ];
-
-    const state = deriveStateAtTurn('game-1', events, 1);
-
-    expect(state.turn).toBe(1);
-  });
-});
-
-// =============================================================================
 // State Query Functions
 // =============================================================================
-
-describe('getActiveUnits', () => {
-  it('should return non-destroyed conscious units for a side', () => {
-    const state = createStateWithUnits([
-      {
-        id: 'p1',
-        side: GameSide.Player,
-        destroyed: false,
-        pilotConscious: true,
-      },
-      {
-        id: 'p2',
-        side: GameSide.Player,
-        destroyed: true,
-        pilotConscious: true,
-      },
-      {
-        id: 'p3',
-        side: GameSide.Player,
-        destroyed: false,
-        pilotConscious: false,
-      },
-      {
-        id: 'o1',
-        side: GameSide.Opponent,
-        destroyed: false,
-        pilotConscious: true,
-      },
-    ]);
-
-    const playerUnits = getActiveUnits(state, GameSide.Player);
-
-    expect(playerUnits).toHaveLength(1);
-    expect(playerUnits[0].id).toBe('p1');
-  });
-});
 
 describe('getUnitsAwaitingAction', () => {
   it('should return units with pending lock state', () => {
