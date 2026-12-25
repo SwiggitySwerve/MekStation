@@ -1,18 +1,90 @@
 import Link from 'next/link';
 import { useState } from 'react';
 
-import type { IChassisIndex } from '@/types/unit/ChassisIndex';
+import type { IChassisEntry, IChassisIndex } from '@/types/unit/ChassisIndex';
 
+import { AppIcon } from '@/components/ui/AppIcon';
+import { TechBaseBadge, WeightClassBadge } from '@/components/ui/Badge';
 import { Button, PaginationButtons } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { type DataColumn, DataTable } from '@/components/ui/DataTable';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Select } from '@/components/ui/Input';
 import { SearchField } from '@/components/ui/SearchField';
 import { searchChassisIndex } from '@/services/units/chassis/chassisIndex';
+import { TechBase } from '@/types/enums/TechBase';
 import { MECH_WEIGHT_CLASSES } from '@/types/enums/WeightClass';
 
-import { CHASSIS_TECH_LABELS } from './ChassisDetail';
+import { ITEMS_PER_PAGE as PAGE_SIZE } from '../units/units.constants';
 
-const PAGE_SIZE = 24;
+/** Variants of one chassis can differ, so a cell may hold several values. */
+const COLUMNS: readonly DataColumn<IChassisEntry>[] = [
+  {
+    key: 'name',
+    header: 'Chassis',
+    rowHeader: true,
+    lead: true,
+    cell: ({ id, name, aliases }) => (
+      <span className="flex flex-wrap items-center gap-x-2">
+        <Link
+          prefetch={false}
+          href={{ pathname: '/compendium/chassis', query: { chassis: id } }}
+          shallow
+          className="text-text-theme-primary hover:text-accent flex items-center text-sm font-medium transition-colors pointer-coarse:min-h-11"
+        >
+          {name}
+        </Link>
+        {aliases.length > 0 && (
+          <span className="text-accent font-normal">{aliases.join(' · ')}</span>
+        )}
+      </span>
+    ),
+  },
+  {
+    key: 'weight',
+    header: 'Weight',
+    numeric: true,
+    className: 'whitespace-nowrap',
+    mark: <AppIcon name="weight" size="inline" />,
+    cell: ({ weights }) => `${weights.join(' / ')} t`,
+  },
+  {
+    key: 'weightClass',
+    header: 'Class',
+    cell: ({ weightClasses }) => (
+      <span className="flex flex-wrap gap-1">
+        {weightClasses.map((value) => (
+          <WeightClassBadge key={value} weightClass={value} />
+        ))}
+      </span>
+    ),
+  },
+  {
+    key: 'techBase',
+    header: 'Tech',
+    cell: ({ techBases }) => (
+      <span className="flex flex-wrap gap-1">
+        {techBases.map((base) => (
+          <TechBaseBadge
+            key={base}
+            techBase={base === 'CLAN' ? TechBase.CLAN : TechBase.INNER_SPHERE}
+            isMixedTech={base === 'MIXED' || undefined}
+          />
+        ))}
+      </span>
+    ),
+  },
+  {
+    key: 'variants',
+    header: 'Variants',
+    mark: 'Variants',
+    lead: true,
+    numeric: true,
+    // On a phone it stands right, as the Battle Value of the unit list does.
+    className: 'w-20 whitespace-nowrap @max-[34rem]:ml-auto',
+    cell: ({ variants }) => variants.length,
+  },
+];
 
 export function ChassisBrowser({
   index,
@@ -72,42 +144,15 @@ export function ChassisBrowser({
           message="Try another name or clear the filters."
         />
       ) : (
-        <ul className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {visible.map((chassis) => (
-            <li key={chassis.id}>
-              <Link
-                prefetch={false}
-                href={{
-                  pathname: '/compendium/chassis',
-                  query: { chassis: chassis.id },
-                }}
-                shallow
-                className="border-border-theme-subtle bg-surface-base/50 hover:border-accent focus-visible:ring-accent block h-full rounded-xl border p-5 focus-visible:ring-2"
-                aria-label={`View ${chassis.name} chassis`}
-              >
-                <h2 className="text-text-theme-primary text-lg font-semibold">
-                  {chassis.name}
-                </h2>
-                {chassis.aliases.length > 0 && (
-                  <p className="text-accent mt-1 text-sm">
-                    {chassis.aliases.join(' · ')}
-                  </p>
-                )}
-                <p className="text-text-theme-secondary mt-3 text-sm">
-                  {chassis.weights.join(' / ')} t ·{' '}
-                  {chassis.weightClasses.join(' / ')}
-                </p>
-                <p className="text-text-theme-secondary mt-1 text-sm">
-                  {chassis.variants.length}{' '}
-                  {chassis.variants.length === 1 ? 'variant' : 'variants'} ·{' '}
-                  {chassis.techBases
-                    .map((base) => CHASSIS_TECH_LABELS[base])
-                    .join(' / ')}
-                </p>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <Card variant="dark" className="mb-6 overflow-hidden">
+          <DataTable
+            label="Chassis"
+            columns={COLUMNS}
+            rows={visible}
+            rowKey={({ id }) => id}
+            lines
+          />
+        </Card>
       )}
       {totalPages > 1 && (
         <nav aria-label="Chassis pages">
