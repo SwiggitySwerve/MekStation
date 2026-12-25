@@ -601,6 +601,24 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     expect(description?.textContent).toContain('rebuilt from authoritative');
   });
 
+  it('asks for the password again when the server refuses the sign-in', async () => {
+    mockSession = baseSession('lobby');
+    const page = render(<LobbyPage />);
+    await unlockVault();
+    mockSession = {
+      ...baseSession('lobby'),
+      status: 'closed',
+      closedInfo: { code: 'SIGN_IN_REFUSED', reason: 'refused' },
+    };
+    page.rerender(<LobbyPage />);
+
+    expect(
+      await screen.findByText(/The server did not accept your sign-in/),
+    ).toBeVisible();
+    expect(screen.getByLabelText('Vault Password')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reconnect' })).toBeNull();
+  });
+
   it('returns an expired restored credential to the vault prompt while retaining the match route', async () => {
     const expiredWireToken = wireToken('2026-05-19T00:00:01.000Z');
     const expiredToken = decodeTokenFromWire(expiredWireToken);

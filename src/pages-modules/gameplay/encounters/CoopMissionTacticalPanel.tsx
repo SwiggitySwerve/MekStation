@@ -29,7 +29,7 @@ import { ReplayReloadRequired } from '@/components/multiplayer/ReplayReloadRequi
 import { Button, LoadingState, Notice } from '@/components/ui';
 import { useMultiplayerSession } from '@/hooks/useMultiplayerSession';
 import { useHostConnection } from '@/lib/campaign/hooks/useHostConnection';
-import { SIGN_IN_EXPIRED } from '@/lib/multiplayer/client';
+import { SIGN_IN_EXPIRED, SIGN_IN_REFUSED } from '@/lib/multiplayer/client';
 import { buildWsUrl } from '@/lib/multiplayer/client/playerToken';
 import { useCoopAssignedCatalogUnits } from '@/pages-modules/multiplayer/coopAssignedCatalogUnits';
 import { useHostedBattleRoster } from '@/pages-modules/multiplayer/useHostedMovementCapabilities';
@@ -218,13 +218,17 @@ function CoopMissionTacticalSession({
         )}
       </Notice>
     );
-  const signInExpired = session.closedInfo?.code === SIGN_IN_EXPIRED;
-  if (session.status === 'error' || signInExpired) {
+  const closedBy = session.closedInfo?.code;
+  const signInEnded =
+    closedBy === SIGN_IN_EXPIRED
+      ? 'credential-expired'
+      : closedBy === SIGN_IN_REFUSED
+        ? 'credential-refused'
+        : undefined;
+  if (session.status === 'error' || signInEnded) {
     return (
       <CoopMissionRefusal
-        message={
-          REFUSAL_MESSAGES[signInExpired ? 'credential-expired' : 'unavailable']
-        }
+        message={REFUSAL_MESSAGES[signInEnded ?? 'unavailable']}
         campaignId={campaignId}
         missionId={missionId}
         onRetry={onRetry}

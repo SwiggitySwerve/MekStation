@@ -27,7 +27,7 @@ import {
   type NoticeTone,
 } from '@/components/ui';
 import { IntentNoticeKind } from '@/hooks/useMultiplayerSession';
-import { SIGN_IN_EXPIRED } from '@/lib/multiplayer/client';
+import { SIGN_IN_EXPIRED, SIGN_IN_REFUSED } from '@/lib/multiplayer/client';
 import { MATCH_PAUSE_MESSAGES } from '@/lib/multiplayer/matchPauseCopy';
 import { playerLabel } from '@/lib/multiplayer/playerLabel';
 import { MATCH_LOAD_FAILED_TEXTS } from '@/lib/multiplayer/tacticalLifecycleState';
@@ -428,6 +428,11 @@ function closedText(info: IMatchClosedInfo): {
       return {
         title: 'Signed Out',
         text: 'Your sign-in has expired. Sign in again to return to the match.',
+      };
+    case SIGN_IN_REFUSED:
+      return {
+        title: 'Signed Out',
+        text: 'The server did not accept your sign-in. Sign in again to return to the match.',
       };
     case 'AUTH_REJECTED':
       return {

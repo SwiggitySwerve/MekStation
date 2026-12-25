@@ -429,15 +429,23 @@ describe('CoopMissionTacticalPanel', () => {
     ).toBeUndefined();
   });
 
-  it('shows an expired sign-in as a rejoin path instead of an empty map', async () => {
-    sessionStatus = 'closed';
-    sessionClosedInfo = { code: 'SIGN_IN_EXPIRED', reason: 'expired' };
-    renderPanel();
-    expect(await screen.findByTestId('coop-mission-refusal')).toBeVisible();
-    await waitFor(() =>
-      expect(screen.queryByTestId('networked-game-surface')).toBeNull(),
-    );
-  });
+  it.each([
+    ['an expired', 'SIGN_IN_EXPIRED', /sign-in has expired/],
+    ['a refused', 'SIGN_IN_REFUSED', /could not verify your co-op sign-in/],
+  ])(
+    'shows %s sign-in as a rejoin path instead of an empty map',
+    async (_, code, text) => {
+      sessionStatus = 'closed';
+      sessionClosedInfo = { code, reason: 'ended' };
+      renderPanel();
+      expect(
+        await screen.findByTestId('coop-mission-refusal'),
+      ).toHaveTextContent(text);
+      await waitFor(() =>
+        expect(screen.queryByTestId('networked-game-surface')).toBeNull(),
+      );
+    },
+  );
 
   it.each([
     ['shows the end of a battle', 'completed', 'coop-mission-completed'],
