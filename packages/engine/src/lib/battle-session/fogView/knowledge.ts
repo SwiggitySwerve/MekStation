@@ -16,18 +16,15 @@ import {
   type IFogContact,
 } from '@/types/gameplay/FogView';
 import { isOffMap } from '@/utils/gameplay/aerospace/flightState';
+import { battleSides } from '@/utils/gameplay/battleSides';
 import {
   canPlayerSeeUnit,
   type VisibilityState,
 } from '@/utils/gameplay/visibility';
 
 export type SideKnowledge = Readonly<Record<string, IFogContact>>;
-const SIDES = [GameSide.Player, GameSide.Opponent] as const;
-/** Only a battle of two sides hides information (`canHideInformation`). */
-type FogSide = (typeof SIDES)[number];
-export type FogKnowledge = Readonly<
-  Record<FogSide, SideKnowledge> & Partial<Record<GameSide, SideKnowledge>>
->;
+/** One entry for each side of the battle, in seat order. */
+export type FogKnowledge = Readonly<Partial<Record<GameSide, SideKnowledge>>>;
 
 export const NO_KNOWLEDGE: FogKnowledge = {
   [GameSide.Player]: {},
@@ -136,12 +133,12 @@ export function knowledgeAfter(
   most: FogDetail = 'exact',
   tells = true,
 ): FogKnowledge {
-  const known = (side: FogSide): SideKnowledge =>
+  const known = (side: GameSide): SideKnowledge =>
     Object.fromEntries(
       Object.values(state.units).flatMap((unit) => {
         if (unit.side === side) return [];
         const contact = contactAfter(
-          before[side][unit.id],
+          before[side]?.[unit.id],
           side,
           unit.id,
           event,
@@ -152,21 +149,53 @@ export function knowledgeAfter(
         return contact ? [[unit.id, contact]] : [];
       }),
     );
+  return Object.fromEntries(
+    battleSides(state.units).map((side) => [side, known(side)]),
+  );
+}
+
+/**
+ * What two sides both know of a unit: the lesser step, and the place the one
+ * who lost it first still holds. Where neither place is the older, none.
+ */
+function bothKnow(one: IFogContact, other: IFogContact): IFogContact {
+  const [less, more] =
+    one.turn < other.turn || (one.turn === other.turn && !one.seen)
+      ? [one, other]
+      : [other, one];
+  const { lastKnown, ...rest } = less;
+  const agreed =
+    more.lastKnown &&
+    (less.turn < more.turn ||
+      less.seen !== more.seen ||
+      JSON.stringify(lastKnown) === JSON.stringify(more.lastKnown));
   return {
-    [GameSide.Player]: known(GameSide.Player),
-    [GameSide.Opponent]: known(GameSide.Opponent),
+    ...rest,
+    detail:
+      further(one.detail, other.detail) === one.detail
+        ? other.detail
+        : one.detail,
+    ...(lastKnown && agreed ? { lastKnown } : {}),
   };
 }
 
 /**
- * The contacts of an audience. A side always knows its own units, so what
- * both sides know of a unit is what the other side knows of it.
+ * The contacts of an audience. Watchers know of a unit what every side but its
+ * own knows of it: a side has no contact of its own units.
  */
 export function contactsOf(
   knowledge: FogKnowledge,
   audience: FogAudience,
 ): SideKnowledge {
-  return audience === 'watcher'
-    ? Object.assign({}, ...SIDES.map((side) => knowledge[side]))
-    : (knowledge[audience] ?? {});
+  if (audience !== 'watcher') return knowledge[audience] ?? {};
+  const sides = Object.values(knowledge);
+  const ids = new Set(sides.flatMap((known) => Object.keys(known)));
+  return Object.fromEntries(
+    [...ids].flatMap((id) => {
+      const known = sides.flatMap((side) => side[id] ?? []);
+      return known.length === sides.length - 1
+        ? [[id, known.reduce(bothKnow)]]
+        : [];
+    }),
+  );
 }

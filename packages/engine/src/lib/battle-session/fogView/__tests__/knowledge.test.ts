@@ -10,6 +10,7 @@ import {
   knowledgeAfter,
   NO_KNOWLEDGE,
   type FogKnowledge,
+  type SideKnowledge,
 } from '../knowledge';
 import { fogBattle, GRID } from './fogBattle.test-helpers';
 
@@ -210,6 +211,63 @@ describe('what a side knows of an enemy unit', () => {
           tell(NO_KNOWLEDGE, 'exact', { position: NORTH, hasRetreated: true }),
         ),
       ).toBeUndefined();
+    });
+  });
+
+  describe('that every other side of three knows', () => {
+    const C = 'red-1';
+    const HERE = { position: NORTH, facing: 0 } as const;
+    const THERE = { position: NORTH_TOO, facing: 0 } as const;
+    const contact = (
+      detail: FogDetail,
+      seen: boolean,
+      turn: number,
+      lastKnown?: IFogContact['lastKnown'],
+    ): IFogContact => ({
+      detail,
+      seen,
+      turn,
+      ...(lastKnown && { lastKnown }),
+    });
+    const now = contact('exact', true, 5, HERE);
+    const old = contact('contact', false, 2, THERE);
+    const watched = (one?: IFogContact, other?: IFogContact) => {
+      const known = (each?: IFogContact): SideKnowledge =>
+        each ? { [C]: each } : {};
+      return contactsOf(
+        {
+          [GameSide.Player]: known(one),
+          [GameSide.Opponent]: {},
+          [GameSide.Third]: known(other),
+        },
+        'watcher',
+      )[C];
+    };
+
+    it('is nothing while one of them has never found the unit', () => {
+      expect(watched(now)).toBeUndefined();
+      expect(watched(undefined, now)).toBeUndefined();
+    });
+
+    it('is the least of what they know, at the place that is older', () => {
+      for (const both of [watched(now, old), watched(old, now)])
+        expect(both).toEqual(old);
+      expect(watched(now, contact('identified', true, 5, HERE))).toEqual(
+        contact('identified', true, 5, HERE),
+      );
+      // Lost this turn, elsewhere, by one who still knows its design.
+      expect(watched(now, contact('exact', false, 5, THERE))).toEqual(
+        contact('exact', false, 5, THERE),
+      );
+    });
+
+    it('has no place where one knows none or they disagree', () => {
+      expect(watched(old, contact('exact', false, 3))).toEqual(
+        contact('contact', false, 2),
+      );
+      expect(watched(old, contact('contact', false, 2, HERE))).toEqual(
+        contact('contact', false, 2),
+      );
     });
   });
 

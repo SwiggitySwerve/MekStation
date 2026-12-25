@@ -4,6 +4,7 @@ import type { IAuthorizedViewer } from '@/lib/multiplayer/server/authorization/A
  * recorded battle: live, after a reconnect, after a restart and at the end.
  */
 import type {
+  IMatchMeta,
   ISideAssignment,
   MatchStatus,
 } from '@/lib/multiplayer/server/IMatchStore';
@@ -31,6 +32,7 @@ import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
 
 import { fogAccess } from '../fogFrames';
+import { matchMetaFor } from '../fogMatchMeta';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { MAX_BUFFERED_BYTES } from '../ServerMatchBroadcaster';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
@@ -584,6 +586,7 @@ describe('who gets which stream', () => {
   it.each([
     ['a player: their side', [plays('player')], 'player', GameSide.Player],
     ['the other side', [plays('opponent')], 'player', GameSide.Opponent],
+    ['a third side', [plays('side-3')], 'player', GameSide.Third],
     [
       'a game master who plays: their side',
       [plays('player')],
@@ -622,4 +625,23 @@ describe('who gets which stream', () => {
       GameSide.Player,
     );
   });
+});
+
+it('lists for each of three players the units of their own side', () => {
+  const players = { player: BLUE, opponent: RED, 'side-3': EYES } as const;
+  const sides = ['player', 'opponent', 'side-3'] as const;
+  const meta = {
+    matchId: MATCH,
+    hostPlayerId: 'somebody',
+    status: 'active',
+    config: { mapRadius: 12, turnLimit: 12, fogOfWar: true },
+    seats: [],
+    sideAssignments: sides.map((side) => ({ playerId: players[side], side })),
+    unitBootstrap: sides.map((side) => ({ unitId: `unit of ${side}`, side })),
+  } as unknown as IMatchMeta;
+  const listed = (playerId: string) =>
+    matchMetaFor(meta, playerId).unitBootstrap?.map(({ unitId }) => unitId);
+  for (const side of sides)
+    expect(listed(players[side])).toEqual([`unit of ${side}`]);
+  expect(listed('a stranger')).toEqual([]);
 });

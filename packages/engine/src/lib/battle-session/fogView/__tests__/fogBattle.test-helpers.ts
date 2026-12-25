@@ -5,12 +5,17 @@ import type { FogAudience, IFogView } from '@/types/gameplay/FogView';
 
 import { GameEngine } from '@/engine/GameEngine';
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import { InteractiveSession } from '@/engine/InteractiveSession';
+import { LocalRandomRecorder } from '@/engine/InteractiveSession.localRandom';
+import { finishSpectatorBattle } from '@/engine/spectatorTurn';
+import { SeededRandom } from '@/simulation/core';
 import { GameSide, LockState } from '@/types/gameplay';
 import {
   Facing,
   MovementType,
   type IHexGrid,
 } from '@/types/gameplay/HexGridInterfaces';
+import { hiddenDeployRow } from '@/utils/gameplay/hiddenDeployRow';
 
 import { FogViewFold, type IFogViewFrame } from '../fold';
 import { applyViewChanges } from '../viewPatch';
@@ -120,6 +125,48 @@ export function fogBattle(): readonly IGameEvent[] {
     sequencedTurns: true,
   }).runToCompletion(mine, theirs, [...mine, ...theirs].map(rosterUnit)).events;
   return recorded;
+}
+
+let recordedOfThree: readonly IGameEvent[] | undefined;
+
+/** Everyone against everyone, from three corners of an open map. */
+export function threeSidedBattle(): readonly IGameEvent[] {
+  if (recordedOfThree) return recordedOfThree;
+  const at = { q: 0, r: 0 };
+  const mine = ['blue-1', 'blue-2'].map((id) =>
+    fighter(id, GameSide.Player, at),
+  );
+  const others = [
+    ...['red-1', 'red-2'].map((id) => fighter(id, GameSide.Opponent, at)),
+    ...['green-1', 'green-2'].map((id) => fighter(id, GameSide.Third, at)),
+  ];
+  const random = new SeededRandom(7);
+  const recorder = new LocalRandomRecorder(random, new SeededRandom(7));
+  recordedOfThree = finishSpectatorBattle(
+    new InteractiveSession(
+      12,
+      16,
+      random,
+      createMinimalGrid(12),
+      mine,
+      others,
+      [...mine, ...others].map(rosterUnit),
+      {},
+      recorder.d6Roller,
+      [],
+      ['elimination'],
+      7,
+      undefined,
+      undefined,
+      {
+        sequencedTurns: true,
+        suppressOutcomePublication: true,
+        hidden: { deployRow: hiddenDeployRow(12, 3) },
+      },
+      recorder,
+    ),
+  ).events;
+  return recordedOfThree;
 }
 
 export const AUDIENCES: readonly FogAudience[] = [

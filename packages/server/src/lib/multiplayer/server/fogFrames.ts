@@ -54,7 +54,7 @@ export function fogAccess(
   );
   if (side === undefined) return outside;
   if (others.length > 0) return 'all';
-  return side === 'player' ? GameSide.Player : GameSide.Opponent;
+  return side as GameSide;
 }
 
 /**
