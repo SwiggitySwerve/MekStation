@@ -50,6 +50,7 @@ export function appendNeuralFeedbackEvents<Log extends ICombatLog>(input: {
         feedback.conscious && pilot?.pilotConscious,
         {
           knockedOutRoles: feedback.knockedOutRoles,
+          pilotExtraHits: feedback.pilotExtraHits,
           edgeReroll: feedback.edgeReroll,
           edgeSuperseded: feedback.edgeSuperseded,
           edgeTrigger: feedback.edgeTrigger,
@@ -85,6 +86,7 @@ export function withBufferedFeedback(input: {
       pilotWounds: state.pilotWounds + now.pilotWounds - before.pilotWounds,
       pilotConscious: state.pilotConscious && now.pilotConscious !== false,
       crewSeats: now.crewSeats ?? state.crewSeats,
+      pilotExtraHits: now.pilotExtraHits,
       // Both sides may have spent Edge; the smaller count is what is left.
       edgePointsRemaining: edge.length ? Math.min(...edge) : undefined,
     },

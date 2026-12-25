@@ -68,7 +68,6 @@ describe('HostGmReviewSurface — pending list', () => {
         pending={[pendingSpend('p1')]}
         onDecide={() => {}}
         authorityProjection={buildCoopCampaignAuthorityProjection({
-          mode: 'host',
           routeId: 'dashboard',
           pendingProposalCount: 1,
         })}

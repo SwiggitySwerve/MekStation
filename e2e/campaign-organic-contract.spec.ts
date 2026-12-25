@@ -5,7 +5,8 @@
  * create a campaign through the wizard, build a minimal roster, browse the
  * real contract market, accept an offer, and prove the accepted contract
  * survives a route reload. A second journey settles a contract battle without
- * playing it, reviews the result and applies it.
+ * playing it, reviews the result and applies it. A third does so while another
+ * window has saved, takes the server's version and applies the result again.
  *
  * @tags @campaign @economy @strict
  */
@@ -14,12 +15,19 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { saveCampaignInContext } from './fixtures/campaign';
 import { withBrowserDiagnostics } from './helpers/browserDiagnostics';
+import {
+  advanceDayInUi,
+  campaignDateText,
+  openDashboard,
+} from './helpers/campaignFlow';
 import { goFirst } from './helpers/gmTwoPlayerTurns';
+import { sentText } from './helpers/sentBody';
 import {
   battleAdvance,
   battlePhase,
   declineActivation,
 } from './helpers/sharedBattle';
+import { readCampaignRecord } from './helpers/unloadFlushEvidence';
 
 interface CampaignContractSnapshot {
   readonly campaignId: string | null;
@@ -181,13 +189,19 @@ async function getCampaignContractSnapshot(
 const ALLY = 'Griffin GRF-1N, played by the computer';
 
 /**
- * Accepts the first contract and gives it a battle with one of the employer's
- * 'Mechs. Contracts roll their battles on Mondays; this one is put there, so
- * the test does not depend on the dice.
+ * A saved campaign with a signed contract and one battle to fight, beside one
+ * of the employer's 'Mechs.
  */
-async function offerBattle(page: Page, campaignId: string): Promise<void> {
+async function contractWithBattle(
+  page: Page,
+): Promise<{ campaignId: string; missions: string }> {
+  const campaignId = await createCampaignViaWizard(page);
+  const missions = `/gameplay/campaigns/${campaignId}/missions`;
   await page.goto(`/gameplay/campaigns/${campaignId}/contract-market`);
   await page.locator('[data-testid^="offer-accept-"]').first().click();
+
+  // Contracts roll their battles on Mondays. This one is put there, so the
+  // test does not depend on the dice.
   await page.evaluate(async () => {
     type Contract = { targetId: string };
     type Campaign = {
@@ -234,6 +248,14 @@ async function offerBattle(page: Page, campaignId: string): Promise<void> {
     await state.updateCampaign({ missions: all });
   });
   await saveCampaignInContext(page);
+  return { campaignId, missions };
+}
+
+async function settleBattle(page: Page): Promise<void> {
+  await page.getByTestId('contract-battle-settle-e2e-battle').click();
+  await expect(page.getByText('Units to Send')).toBeVisible();
+  await page.getByTestId('contract-battle-settle-confirm').click();
+  await page.waitForURL(/\/gameplay\/games\//, { timeout: 60_000 });
 }
 
 test.describe('organic campaign contract acceptance', () => {
@@ -453,16 +475,11 @@ test.describe('organic campaign contract acceptance', () => {
     'settles a battle without playing it and changes nothing until the result is applied',
     { tag: ['@campaign', '@strict'] },
     async ({ page }) => {
-      const campaignId = await createCampaignViaWizard(page);
-      const missions = `/gameplay/campaigns/${campaignId}/missions`;
-      await offerBattle(page, campaignId);
+      const { missions } = await contractWithBattle(page);
 
       await page.goto(missions);
       await expect(page.getByText(ALLY)).toBeVisible();
-      await page.getByTestId('contract-battle-settle-e2e-battle').click();
-      await expect(page.getByText('Units to Send')).toBeVisible();
-      await page.getByTestId('contract-battle-settle-confirm').click();
-      await page.waitForURL(/\/gameplay\/games\//, { timeout: 60_000 });
+      await settleBattle(page);
 
       // The result waits: the contract still counts no battle.
       const record = page
@@ -491,10 +508,9 @@ test.describe('organic campaign contract acceptance', () => {
     'fights beside a unit of the employer that the computer plays',
     { tag: ['@campaign', '@strict'] },
     async ({ page }) => {
-      const campaignId = await createCampaignViaWizard(page);
-      await offerBattle(page, campaignId);
+      const { missions } = await contractWithBattle(page);
 
-      await page.goto(`/gameplay/campaigns/${campaignId}/missions`);
+      await page.goto(missions);
       await page.locator('[data-testid^="mission-launch-"]').click();
       await expect(page.getByText(ALLY)).toBeVisible();
       await page.getByTestId('launch-mission-direct').click();
@@ -527,4 +543,126 @@ test.describe('organic campaign contract acceptance', () => {
       await expect(ally).not.toHaveAttribute('aria-label', start);
     },
   );
+
+  test.describe('beside another window', () => {
+    test.use({ serviceWorkers: 'block' });
+
+    test(
+      'a battle only this browser counted waits again after Use Server Version and counts once',
+      { tag: ['@campaign', '@strict'] },
+      async ({ page, browser, baseURL }) => {
+        const { campaignId, missions } = await contractWithBattle(page);
+        const dashboard = `/gameplay/campaigns/${campaignId}`;
+        const server = async () => {
+          const response = await page.request.get(
+            `/api/campaigns/${campaignId}`,
+            { headers: { 'X-MekStation-Lifecycle-Rules': '2' } },
+          );
+          expect(response.status()).toBe(200);
+          return readCampaignRecord(await response.json());
+        };
+        const battles = async () => {
+          const { body } = await server();
+          return {
+            waiting:
+              (body.pendingBattleOutcomes as unknown[] | undefined) ?? [],
+            counted: (body.processedBattleIds as string[] | undefined) ?? [],
+          };
+        };
+        await page.goto(missions);
+        await expect(
+          page.getByTestId('contract-battle-settle-e2e-battle'),
+        ).toBeVisible();
+
+        // The save that carries the battle's result is held on its way.
+        let arrived!: () => void;
+        let letGo!: () => void;
+        const held = new Promise<void>((resolve) => (arrived = resolve));
+        const gate = new Promise<void>((resolve) => (letGo = resolve));
+        await page.route(`**/api/campaigns/${campaignId}`, async (route) => {
+          const sent = route.request();
+          if (
+            sent.method() === 'PUT' &&
+            sentText(sent)?.includes('"pendingBattleOutcomes":[{')
+          ) {
+            arrived();
+            await gate;
+          }
+          await route.continue();
+        });
+        const settled = settleBattle(page);
+        await held;
+
+        // Another window saves a day first, so the server refuses the result.
+        const other = await browser.newContext({
+          baseURL,
+          serviceWorkers: 'block',
+        });
+        let serverDate: string;
+        try {
+          const writer = await other.newPage();
+          await openDashboard(writer, campaignId);
+          serverDate = await advanceDayInUi(writer);
+          await saveCampaignInContext(writer);
+        } finally {
+          await other.close();
+        }
+        const moved = await server();
+
+        // Count the battle here all the same.
+        letGo();
+        await settled;
+        const matchId = new URL(page.url()).pathname.split('/')[3];
+        const review = page.getByRole('link', { name: 'Review Result' });
+        await page.goto(missions);
+        await review.click();
+        await page.getByTestId('apply-outcome-cta').click();
+        await page.waitForURL(/\/gameplay\/campaigns\//);
+
+        await page.goto(missions);
+        await expect(page.getByText('Battles Won / Lost')).toBeVisible();
+        await expect(review).toHaveCount(0);
+
+        await page.goto(dashboard);
+        const kept = page.getByTestId('campaign-conflict-kept-battles');
+        await expect(kept).toContainText(
+          'Only this browser has the result of 1 battle. Use Server Version keeps it',
+        );
+        expect(await server()).toEqual(moved);
+
+        await page.getByRole('button', { name: 'Use Server Version' }).click();
+        await expect.poll(() => campaignDateText(page)).toBe(serverDate);
+        await expect(kept).toBeHidden();
+        await expect
+          .poll(async () => (await battles()).waiting, { timeout: 20_000 })
+          .toHaveLength(1);
+        expect(await battles()).toEqual({
+          waiting: [expect.objectContaining({ matchId })],
+          counted: [],
+        });
+
+        // It waits on the server's version, over a reload too.
+        const record = page
+          .locator('dt', { hasText: 'Battles Won / Lost' })
+          .locator('xpath=following-sibling::dd');
+        await page.goto(missions);
+        await page.reload();
+        await expect(record).toHaveText('0 / 0');
+        await expect(review).toHaveCount(1);
+        await review.click();
+        await page.getByTestId('apply-outcome-cta').click();
+        await page.waitForURL(/\/gameplay\/campaigns\//);
+        await expect.poll(battles, { timeout: 20_000 }).toEqual({
+          waiting: [],
+          counted: [matchId],
+        });
+
+        await page.goto(missions);
+        await page.reload();
+        await expect(record).toBeVisible();
+        await expect(review).toHaveCount(0);
+        expect((await battles()).counted).toEqual([matchId]);
+      },
+    );
+  });
 });

@@ -16,7 +16,7 @@ import type {
 import { IconButton } from '@/components/ui/IconButton';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { DEFAULT_MAP_LAYER_STATE } from '@/types/gameplay';
-import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
 import { holdStatusLines } from '@/utils/gameplay/battlearmor/swarm';
 import { isPhaseActivationEligible } from '@/utils/gameplay/unitOperability';
 

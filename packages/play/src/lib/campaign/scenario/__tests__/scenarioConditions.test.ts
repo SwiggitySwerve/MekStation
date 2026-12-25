@@ -89,8 +89,8 @@ describe('scenarioConditions', () => {
       ['Unknown System', { atmosphere: 'standard' }],
       ['Dark Nebula', { atmosphere: 'vacuum' }],
       ['Aalzorg', { atmosphere: 'thin' }],
-      ['Bremen (HL)', { taint: 'toxic' }],
-      ['Altair', { taint: 'tainted', temperature: 57 }],
+      ['Bremen (HL)', { taint: 'toxic', taintKind: 'poison' }],
+      ['Altair', { taint: 'tainted', taintKind: 'poison', temperature: 57 }],
       ['Hesperus II', { atmosphere: 'standard', temperature: 85 }],
     ])('has the air of %s', (systemId, air) => {
       const { gravity: _, ...found } = on(systemId);

@@ -104,9 +104,11 @@ export function LegacyCombatStateFlagsBanner({
           );
         })}
       </ul>
-      <p className="text-text-theme-secondary mt-2 text-xs">
-        Check these units&apos; damage by hand.
-      </p>
+      <HostOnly>
+        <p className="text-text-theme-secondary mt-2 text-xs">
+          Check these units&apos; damage by hand.
+        </p>
+      </HostOnly>
     </Notice>
   );
 }

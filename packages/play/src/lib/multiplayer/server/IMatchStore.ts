@@ -221,6 +221,20 @@ export interface IMatchMeta {
    */
   readonly coopSessionEndedAt?: string;
   /**
+   * Who hosted this match before the role first moved to somebody else.
+   * `claim` is there while they can still get it back: by returning to a
+   * seat they held when they lost it, `returnBy` (ISO) at the latest.
+   * Written by host migration; absent while the role never moved and on rows
+   * from before it existed.
+   */
+  readonly firstHost?: {
+    readonly playerId: string;
+    readonly claim?: {
+      readonly slotIds: readonly string[];
+      readonly returnBy: string;
+    };
+  };
+  /**
    * Compare-and-swap token for metadata writes. Every `updateMatchMeta`,
    * `updateMatchMetaIf` and `closeMatch` bumps it; an event append does not.
    * Absent on rows written before it existed, which read as 0 (see
@@ -256,6 +270,7 @@ export type IMatchMetaPatch = Partial<
     | 'unitBootstrap'
     | 'sealedPicks'
     | 'coopSessionEndedAt'
+    | 'firstHost'
   >
 > & {
   readonly roomCode?: string | null;

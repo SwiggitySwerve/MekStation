@@ -1014,8 +1014,9 @@ async function joinGuestByRoomCode(
     page.waitForURL(/\/gameplay\/campaigns\/[^/]+$/, { timeout: 60_000 }),
     page.getByTestId('join-coop-submit-btn').click(),
   ]);
-  await expect(page.getByTestId('guest-mirror-sync-status')).toContainText(
-    'synced',
+  await expect(page.getByTestId('campaign-sync-state')).toHaveAttribute(
+    'data-sync-state',
+    'live',
     { timeout: 120_000 },
   );
 }

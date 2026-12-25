@@ -9,7 +9,7 @@ import { contractPlanetConditions } from '../scenario/scenarioConditions';
 
 export type PlanetConditions = Pick<
   IEnvironmentalConditions,
-  'gravity' | 'atmosphere' | 'taint' | 'temperature'
+  'gravity' | 'atmosphere' | 'taint' | 'taintKind' | 'temperature'
 >;
 
 /** A planet's gravity and air in words, ordinary ones too. */
@@ -26,11 +26,16 @@ export function contractPlanet(
 ): { readonly name: string; readonly conditions: PlanetConditions } {
   const map = starMap();
   const id = map.resolveId(systemId);
-  const { gravity, atmosphere, taint, temperature } = battleConditionsOf(
-    contractPlanetConditions({ systemId }, date),
-  );
+  const { gravity, atmosphere, taint, taintKind, temperature } =
+    battleConditionsOf(contractPlanetConditions({ systemId }, date));
   return {
     name: (id && map.findSystem(id, date)?.name) ?? systemId,
-    conditions: { gravity, atmosphere, ...(taint && { taint }), temperature },
+    conditions: {
+      gravity,
+      atmosphere,
+      ...(taint && { taint }),
+      ...(taintKind && { taintKind }),
+      temperature,
+    },
   };
 }

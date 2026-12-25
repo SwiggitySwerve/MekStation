@@ -15,6 +15,7 @@
  */
 
 import type { IAmmoSlotState } from '@/types/gameplay/GameSessionInterfaces';
+import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 
 import {
   Facing,
@@ -702,6 +703,8 @@ export function runPhaseWithResult(options: {
   botBehavior?: IBotBehavior;
   botPlayer?: IAIPlayer;
   optionalRules?: readonly string[];
+  /** The slots of the units; without them everyone has a standard 'Mech's. */
+  manifestsByUnit?: Map<string, CriticalSlotManifest>;
 }): { events: IGameEvent[]; state: IGameState } {
   const random = options.random ?? new SeededRandom(options.seed ?? 12345);
   const botPlayer =
@@ -720,6 +723,7 @@ export function runPhaseWithResult(options: {
     random,
     weaponsByUnit: options.weaponsByUnit,
     optionalRules: options.optionalRules,
+    manifestsByUnit: options.manifestsByUnit,
   });
 
   return { events, state: result };

@@ -19,7 +19,7 @@ import {
   type MovementEnhancementActivationKind,
   type UnitOrder,
 } from '@/types/gameplay';
-import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
 import { chooseC3Network } from '@/utils/gameplay/c3Network/order';
 import { isComputerPlayed } from '@/utils/gameplay/computerPlayed';
 import { defaultD6Roller } from '@/utils/gameplay/diceTypes';
