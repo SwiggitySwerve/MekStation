@@ -54,3 +54,8 @@ export function canonicalJson(value: unknown): string {
     return inner;
   });
 }
+
+/** A table or column name as a quoted SQL identifier. */
+export function quoteIdent(name: string): string {
+  return `"${name.replace(/"/g, '""')}"`;
+}

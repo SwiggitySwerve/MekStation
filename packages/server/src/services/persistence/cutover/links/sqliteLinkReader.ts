@@ -13,6 +13,7 @@ import {
   hashSortedLines,
   sha256Hex,
 } from '../sqlite/sqliteCanonical';
+import { quoteIdent } from '../sqlite/sqliteCanonical';
 import {
   type ISqliteLinkTableDigest,
   type ISqliteRecordRef,
@@ -64,10 +65,6 @@ export function parseJsonObject<T>(value: string | null): T | null {
   } catch {
     return null;
   }
-}
-
-function quoteIdent(name: string): string {
-  return `"${name.replace(/"/g, '""')}"`;
 }
 
 /** Integers inside the safe range read as numbers; larger stay exact. */
