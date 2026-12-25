@@ -31,8 +31,10 @@ export const GAMEPLAY_VIEW_BOUNDARY_EXCEPTIONS: readonly IImportBoundaryExceptio
       request: 'VM-R4',
       why: 'Board read helpers hexTerrainFromGrid and computeMovementHeat live in engine/simulation runner modules; needs them in a projection home.',
       imports: {
-        [`${G}/GameplayLayout.tsx`]: [
+        [`${G}/GameplayLayout.boardTerrain.ts`]: [
           'packages/engine/src/engine/GameEngine.helpers',
+        ],
+        [`${G}/GameplayLayout.tsx`]: [
           'packages/engine/src/simulation/runner/phases/heatPhaseCalculations',
         ],
         [`${G}/SpectatorView.logic.ts`]: [

@@ -4,9 +4,7 @@
  * Round-trip tests for the ammunition contract (PR-A2 of the
  * cross-language schema bridge). The fixture set covers every
  * ammunition file in `public/data/equipment/official/ammunition/`
- * plus a negative control. The same `knownDriftIds` mechanism used
- * by the weapon test is preserved so any future drift can be
- * documented before being fixed.
+ * plus a negative control.
  *
  * If the schema and the corpus disagree on day one, the failure
  * surfaces here before any consumer touches the data.
@@ -43,19 +41,18 @@ function loadAmmoFile(fileName: string): IRawAmmoFile {
 
 // One fixture per category file in the corpus. PR-A2 fixed the schema
 // to match canonical reality (empty compatibleWeaponIds, 'Energy'
-// category, sentinel introductionYears) so `knownDriftIds` should be
-// empty across the board. Any future regression surfaces here.
+// category, sentinel introductionYears). Any regression surfaces here.
 const FIXTURES = [
-  { file: 'artillery.json', label: 'Artillery', knownDriftIds: [] },
-  { file: 'atm.json', label: 'ATM', knownDriftIds: [] },
-  { file: 'autocannon.json', label: 'Autocannon', knownDriftIds: [] },
-  { file: 'gauss.json', label: 'Gauss', knownDriftIds: [] },
-  { file: 'lrm.json', label: 'LRM', knownDriftIds: [] },
-  { file: 'machinegun.json', label: 'Machine Gun', knownDriftIds: [] },
-  { file: 'mrm.json', label: 'MRM', knownDriftIds: [] },
-  { file: 'narc.json', label: 'NARC', knownDriftIds: [] },
-  { file: 'other.json', label: 'Other (AMS/Energy)', knownDriftIds: [] },
-  { file: 'srm.json', label: 'SRM', knownDriftIds: [] },
+  { file: 'artillery.json', label: 'Artillery' },
+  { file: 'atm.json', label: 'ATM' },
+  { file: 'autocannon.json', label: 'Autocannon' },
+  { file: 'gauss.json', label: 'Gauss' },
+  { file: 'lrm.json', label: 'LRM' },
+  { file: 'machinegun.json', label: 'Machine Gun' },
+  { file: 'mrm.json', label: 'MRM' },
+  { file: 'narc.json', label: 'NARC' },
+  { file: 'other.json', label: 'Other (AMS/Energy)' },
+  { file: 'srm.json', label: 'SRM' },
 ] as const;
 
 describe('AmmunitionContract round-trip', () => {
@@ -68,20 +65,12 @@ describe('AmmunitionContract round-trip', () => {
         expect(file.items.length).toBeGreaterThan(0);
       });
 
-      it('parses every non-drifting ammo through AmmunitionContract', () => {
-        const knownDriftSet = new Set<string>(fixture.knownDriftIds);
+      it('parses every ammo through AmmunitionContract', () => {
         const failures: { index: number; id: unknown; issues: unknown }[] = [];
-        const unexpectedlyPassedDrift: unknown[] = [];
 
         file.items.forEach((item, index) => {
           const id = (item as { id?: unknown })?.id;
-          const isKnownDrift = typeof id === 'string' && knownDriftSet.has(id);
           const result = AmmunitionContract.safeParse(item);
-
-          if (isKnownDrift) {
-            if (result.success) unexpectedlyPassedDrift.push(id);
-            return;
-          }
           if (!result.success) {
             failures.push({
               index,
@@ -91,12 +80,6 @@ describe('AmmunitionContract round-trip', () => {
           }
         });
 
-        if (unexpectedlyPassedDrift.length > 0) {
-          throw new Error(
-            `Items in \`knownDriftIds\` for ${fixture.file} now parse cleanly. ` +
-              `Remove them from \`knownDriftIds\`: ${unexpectedlyPassedDrift.join(', ')}`,
-          );
-        }
         if (failures.length > 0) {
           throw new Error(
             `AmmunitionContract.safeParse failed for ${failures.length} item(s) in ${fixture.file}:\n` +

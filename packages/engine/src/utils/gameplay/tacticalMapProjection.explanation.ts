@@ -1,5 +1,3 @@
-import { TerrainType } from '@/types/gameplay';
-
 import type { ProjectionExplanationInput } from './tacticalMapProjection.types';
 
 import {
@@ -8,7 +6,7 @@ import {
 } from './tacticalMapProjection.combatExplanation';
 import { appendMovementProjectionExplanation } from './tacticalMapProjection.movementExplanation';
 import { formatTacticalProjectionSourceLabels } from './tacticalMapProjection.sourceReferenceFormatting';
-import { formatTerrainFeatureSourceDetail } from './tacticalMapProjection.sourceReferences';
+import { formatTerrainTypes } from './tacticalMapProjection.sourceReferences';
 
 export function formatProjectionExplanation(
   input: ProjectionExplanationInput,
@@ -27,10 +25,6 @@ export function formatProjectionExplanation(
     sourceReferences,
     legacyAttackRangeOnly,
   } = input;
-  const terrainTypes =
-    terrain.features.length === 0
-      ? TerrainType.Clear
-      : terrain.features.map(formatTerrainFeatureSourceDetail).join(',');
   const parts = [
     `Hex ${hex.q},${hex.r}`,
     `intent ${intent}`,
@@ -39,7 +33,7 @@ export function formatProjectionExplanation(
     `movement cost status ${movementCostStatus}`,
     `movement hazard status ${movementHazardStatus}`,
     `combat status ${combatStatus}`,
-    `terrain ${terrainTypes}`,
+    `terrain ${formatTerrainTypes(terrain)}`,
     `elevation ${terrain.elevation}`,
   ];
 

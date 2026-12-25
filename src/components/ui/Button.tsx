@@ -144,5 +144,3 @@ export function PaginationButtons({
     </div>
   );
 }
-
-export default Button;

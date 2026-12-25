@@ -1,5 +1,5 @@
 {
-  "note": "Pre-fold pins of the accepted armor names. python: map_armor_type (exact spellings); ts: MTFVocabulary.mapArmorType (normalised names); tsExport: formatArmorType; tsIdentities: getMTFArmorIdentities() in order. Passes before and after the armor-identity fold.",
+  "note": "Pre-fold pins of the accepted armor names. python: map_armor_type (exact spellings); ts: MTFVocabulary.mapArmorType (normalised names); tsExport: formatArmorType; Passes before and after the armor-identity fold.",
   "candidates": [
     "Standard",
     "Standard Armor",
@@ -899,29 +899,5 @@
     "toString": "THROWS",
     "Standard": "THROWS",
     "": "THROWS"
-  },
-  "tsIdentities": [
-    "STANDARD",
-    "FERRO_FIBROUS",
-    "LIGHT_FERRO_FIBROUS",
-    "HEAVY_FERRO_FIBROUS",
-    "STEALTH",
-    "REACTIVE",
-    "REFLECTIVE",
-    "HARDENED",
-    "PRIMITIVE",
-    "INDUSTRIAL",
-    "HEAVY_INDUSTRIAL",
-    "COMMERCIAL",
-    "IMPACT_RESISTANT",
-    "FERRO_LAMELLOR",
-    "FERRO_FIBROUS_PROTO",
-    "BALLISTIC_REINFORCED",
-    "HEAT_DISSIPATING",
-    "ANTI_PENETRATIVE_ABLATION",
-    "PATCHWORK",
-    "FERRO_FIBROUS_CLAN",
-    "REACTIVE_CLAN",
-    "REFLECTIVE_CLAN"
-  ]
+  }
 }

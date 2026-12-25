@@ -62,20 +62,6 @@ export class MockLocalStorage implements Storage {
   setItem = (key: string, value: string): void => {
     this.store[key] = value;
   };
-
-  /**
-   * Get all stored keys (for testing)
-   */
-  getAllKeys = (): string[] => {
-    return Object.keys(this.store);
-  };
-
-  /**
-   * Get raw store (for testing)
-   */
-  getRawStore = (): Record<string, string> => {
-    return { ...this.store };
-  };
 }
 
 /**

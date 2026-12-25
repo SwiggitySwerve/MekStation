@@ -93,19 +93,6 @@ describe('EquipmentNameResolver', () => {
     });
   });
 
-  describe('isHeatSink', () => {
-    it('should identify heat sinks', () => {
-      expect(resolver.isHeatSink('Heat Sink')).toBe(true);
-      expect(resolver.isHeatSink('Double Heat Sink')).toBe(true);
-      expect(resolver.isHeatSink('IS Double HeatSink')).toBe(true);
-    });
-
-    it('should not identify non-heat-sinks', () => {
-      expect(resolver.isHeatSink('Medium Laser')).toBe(false);
-      expect(resolver.isHeatSink('Engine')).toBe(false);
-    });
-  });
-
   describe('getMappings', () => {
     it('should return a copy of the mappings', () => {
       const mappings = resolver.getMappings();

@@ -76,6 +76,7 @@ import { saveOrdinaryCampaign } from '@/lib/campaign/authority/newCampaignRules'
 import { resolveCampaignAuthorityFromStores } from '@/lib/campaign/authority/resolveCampaignAuthorityFromStores';
 import { savedMoneyRefusal } from '@/lib/campaign/finances/savedMoneyRefusal';
 import { savedRefitRefusal } from '@/lib/campaign/refit/refitPipeline';
+import { SOLO_CAMPAIGN_CODE } from '@/lib/campaign/soloRoutes';
 import { isCampaignJournalAuthorityEnabled } from '@/lib/campaign/sync/campaignJournalAuthorityEnabled';
 import { EXPECTED_HEAD_RESYNC_ACTION } from '@/lib/events/journal/EventHistoryExpectedHead';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
@@ -87,6 +88,7 @@ import {
   getCampaignHostRegistry,
   type ICampaignHostRegistryEntry,
 } from '@/lib/multiplayer/server/CampaignHostRegistry';
+import { announceForceDetails } from '@/lib/multiplayer/server/campaignNotices';
 import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import {
   deleteCampaign,
@@ -122,6 +124,7 @@ const LIVE_COOP_SESSION_REASON = 'live-coop-session';
 
 type ErrorResponse =
   | { error: string }
+  | { error: string; code: typeof SOLO_CAMPAIGN_CODE }
   | {
       error: string;
       kind: 'blocked';
@@ -356,7 +359,10 @@ export default async function handler(
   const id = readCampaignId(req, res, 'id', 'missing or invalid campaign id');
   if (!id) return;
   if (findSoloWorkspace(getSQLiteService().getDatabase(), id)) {
-    res.status(403).json({ error: SOLO_WORKSPACE_REFUSAL });
+    res.status(403).json({
+      error: SOLO_WORKSPACE_REFUSAL,
+      code: SOLO_CAMPAIGN_CODE,
+    });
     return;
   }
 
@@ -658,6 +664,8 @@ export default async function handler(
           sendAuthorityRefusal(res, result);
           return;
         }
+        if (live !== null && stored.kind === 'ok')
+          announceForceDetails(live, stored.record.body, result.record.body);
         res.status(200).json(result.record);
       } catch (error) {
         if (error === sessionChanged && live !== null) {

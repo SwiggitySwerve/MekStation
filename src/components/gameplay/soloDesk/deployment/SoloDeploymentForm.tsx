@@ -226,10 +226,10 @@ export function SoloDeploymentForm({
                     onChange={() => setOfferId(item.id)}
                   />
                   <span className="text-sm">
-                    <span className="text-text-theme-primary block font-medium">
+                    <span className="text-text-theme-primary flex flex-wrap items-center gap-x-2 font-medium">
                       {item.name}
                       {item.followUp && (
-                        <Badge variant="cyan" size="sm" className="ml-2">
+                        <Badge variant="cyan" size="sm">
                           Follow-Up
                         </Badge>
                       )}

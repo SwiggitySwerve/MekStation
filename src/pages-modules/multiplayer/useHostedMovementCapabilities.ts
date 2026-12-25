@@ -10,7 +10,6 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-import type { NetworkedMovementCapabilities } from '@/lib/multiplayer/hostedMovementPlan';
 import type {
   GameSide,
   IGameSession,
@@ -93,10 +92,4 @@ export function useHostedBattleRoster({
   }, [key, ports]);
 
   return derived !== null && derived.key === key ? derived.roster : undefined;
-}
-
-export function useHostedMovementCapabilities(
-  input: IUseHostedMovementCapabilitiesInput,
-): NetworkedMovementCapabilities | undefined {
-  return useHostedBattleRoster(input)?.capabilities;
 }

@@ -420,10 +420,7 @@ describe('real client against a real fog-of-war server', () => {
   });
 
   it('applies, gaps, resyncs, and recovers when event.sequence is stripped', async () => {
-    // SLICE A PROOF. Slice B will stop putting `event.sequence` on
-    // player frames. This row is that future, today: the real fog
-    // server still stamps the field, then the duplex deletes it before
-    // the client sees the frame. Admission, exactly-once, gap
+    // Player frames carry no `event.sequence`. Admission, exactly-once, gap
     // detection, and recovery must all survive on `deliverySequence`
     // (and event identity) alone.
     //
@@ -442,7 +439,6 @@ describe('real client against a real fog-of-war server', () => {
     const gapReports: unknown[] = [];
     const liveIdsInOrder: string[] = [];
     let dropNextEvent = false;
-    let sawStrippedLiveEvent = false;
 
     const clientSide: IClientWebSocket = {
       send: (data: string) => {
@@ -494,19 +490,7 @@ describe('real client against a real fog-of-war server', () => {
             liveIdsInOrder.push(frame.event.id);
           }
         }
-        const stripped = stripAuthoritySequence(data);
-        if (frame.kind === 'Event') {
-          const parsed = JSON.parse(stripped) as {
-            event?: { sequence?: number };
-          };
-          if (
-            parsed.event !== undefined &&
-            parsed.event.sequence === undefined
-          ) {
-            sawStrippedLiveEvent = true;
-          }
-        }
-        clientSide.onmessage?.({ data: stripped });
+        clientSide.onmessage?.({ data });
       },
       close() {
         clientSide.onclose?.({});
@@ -542,7 +526,6 @@ describe('real client against a real fog-of-war server', () => {
     joinMessages.length = 0;
     applied.length = 0;
     liveIdsInOrder.length = 0;
-    sawStrippedLiveEvent = false;
 
     const drainJoins = async () => {
       while (joins.length > 0) {
@@ -565,7 +548,6 @@ describe('real client against a real fog-of-war server', () => {
     }
     await drainJoins();
 
-    expect(sawStrippedLiveEvent).toBe(true);
     // Emitted events carry the client's LOCAL stamp - the delivery
     // number, this mirror's log position - never the authority
     // sequence. Ascending and duplicate-free is the property; the raw
@@ -603,12 +585,6 @@ describe('real client against a real fog-of-war server', () => {
   });
 });
 
-/**
- * Delete `event.sequence` (and the same field on ReplayChunk items)
- * after the server serializes, before the client parses. Live
- * `deliverySequence` is left intact: that is the number slice A keys
- * on, and the number slice B will still send.
- */
 // =============================================================================
 // The live shape: a sequence-stripped stream must still hydrate a mirror.
 // =============================================================================
@@ -638,7 +614,7 @@ it('what the client emits from a sequence-stripped stream still hydrates a mirro
   };
   const serverSide: IMatchSocket = {
     send(data: string) {
-      clientSide.onmessage?.({ data: stripAuthoritySequence(data) });
+      clientSide.onmessage?.({ data });
     },
     close() {
       clientSide.onclose?.({});
@@ -692,26 +668,3 @@ it('what the client emits from a sequence-stripped stream still hydrates a mirro
   expect(mirror.session.units.map((unit) => unit.id)).toContain('u1');
   expect(mirror.session.currentState.units.u1).toBeDefined();
 });
-
-function stripAuthoritySequence(raw: string): string {
-  const parsed = JSON.parse(raw) as {
-    kind?: string;
-    event?: Record<string, unknown>;
-    events?: Record<string, unknown>[];
-  };
-  if (
-    parsed.kind === 'Event' &&
-    parsed.event &&
-    typeof parsed.event === 'object'
-  ) {
-    delete parsed.event.sequence;
-  }
-  if (parsed.kind === 'ReplayChunk' && Array.isArray(parsed.events)) {
-    parsed.events = parsed.events.map((event) => {
-      if (!event || typeof event !== 'object') return event;
-      delete event.sequence;
-      return event;
-    });
-  }
-  return JSON.stringify(parsed);
-}

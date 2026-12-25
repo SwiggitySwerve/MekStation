@@ -348,17 +348,21 @@ async function handler(
     }
     return;
   }
+  // With hidden information the players choose their own units in the lobby.
+  const choosesInLobby =
+    body.config.fogOfWar === true && body.layout && !body.coopCampaign;
   let units: IMatchMeta['unitBootstrap'];
   try {
-    units = body.unitBootstrap
-      ? await admitMatchUnits(
-          body.unitBootstrap,
-          body.config.environmentalConditions?.temperature,
-          body.config.environmentalConditions?.atmosphere,
-        )
-      : buildDefaultMatchUnitBootstrap(body.layout, body.config.mapRadius);
+    if (!choosesInLobby)
+      units = body.unitBootstrap
+        ? await admitMatchUnits(
+            body.unitBootstrap,
+            body.config.environmentalConditions?.temperature,
+            body.config.environmentalConditions?.atmosphere,
+          )
+        : buildDefaultMatchUnitBootstrap(body.layout, body.config.mapRadius);
     // Only after admission, so a refusal names the id the client sent.
-    if (body.config.fogOfWar) {
+    if (body.config.fogOfWar && units) {
       units = concealedRoster(units);
     }
   } catch (error) {

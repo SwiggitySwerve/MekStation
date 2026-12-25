@@ -4,7 +4,9 @@ import {
   MovementType,
   RangeBracket,
   getRangeBracket,
-  simpleToHit,
+  calculateToHit,
+  createTestAttackerState,
+  createTestTargetState,
 } from './toHit.test-helpers';
 
 // =============================================================================
@@ -105,83 +107,17 @@ describe('getRangeBracket', () => {
 });
 
 // =============================================================================
-// simpleToHit Tests
+// Attacker movement
 // =============================================================================
 
-describe('simpleToHit', () => {
-  it('should calculate basic to-hit with defaults', () => {
-    const result = simpleToHit(4, RangeBracket.Short);
-
-    // Gunnery 4, Short 0, Stationary 0, Stationary TMM 0, Heat 0 = 4
-    expect(result.finalToHit).toBe(4);
-  });
-
-  it('should include gunnery skill', () => {
-    const result = simpleToHit(6, RangeBracket.Short);
-    expect(result.finalToHit).toBe(6);
-  });
-
-  it('should include range bracket modifier', () => {
-    const result = simpleToHit(4, RangeBracket.Medium);
-    expect(result.finalToHit).toBe(6); // 4 + 2
-  });
-
-  it('should include attacker movement modifier', () => {
-    const result = simpleToHit(4, RangeBracket.Short, MovementType.Run);
-    expect(result.finalToHit).toBe(6); // 4 + 2
-  });
-
+describe('calculateToHit attacker movement', () => {
   it('should include TacOps Sprint attacker movement modifier', () => {
-    const result = simpleToHit(4, RangeBracket.Short, MovementType.Sprint);
+    const result = calculateToHit(
+      createTestAttackerState({ movementType: MovementType.Sprint }),
+      createTestTargetState(),
+      RangeBracket.Short,
+      1,
+    );
     expect(result.finalToHit).toBe(6); // 4 + 2
-  });
-
-  it('should include target movement modifier', () => {
-    const result = simpleToHit(
-      4,
-      RangeBracket.Short,
-      MovementType.Stationary,
-      MovementType.Walk,
-      5,
-    );
-    expect(result.finalToHit).toBe(6); // 4 + TMM 2 (5 hexes → bracket 5-6 = +2)
-  });
-
-  it('should include heat modifier', () => {
-    const result = simpleToHit(
-      4,
-      RangeBracket.Short,
-      MovementType.Stationary,
-      MovementType.Stationary,
-      0,
-      8,
-    );
-    expect(result.finalToHit).toBe(5); // 4 + Heat 1 (canonical: +1@8)
-  });
-
-  it('should combine all parameters', () => {
-    const result = simpleToHit(
-      4,
-      RangeBracket.Medium,
-      MovementType.Walk,
-      MovementType.Run,
-      8,
-      5,
-    );
-    // Gunnery 4 + Medium 2 + Walk 1 + TMM 3 (8 hexes → bracket 7-9 = +3) + Heat 0 (@5) = 10
-    expect(result.finalToHit).toBe(10);
-  });
-
-  it('should return impossible for very difficult shots', () => {
-    const result = simpleToHit(
-      6,
-      RangeBracket.Long,
-      MovementType.Jump,
-      MovementType.Jump,
-      15,
-      13,
-    );
-    // Should be impossible
-    expect(result.impossible).toBe(true);
   });
 });

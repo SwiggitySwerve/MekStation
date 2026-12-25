@@ -1,30 +1,15 @@
 import * as H from './UnitTokenForType.test-helpers';
 
 const {
-  Facing,
-  GameEventType,
-  GamePhase,
-  GameSide,
-  MovementType,
   React,
   TokenUnitType,
   UnitTokenForType,
-  VehicleMotionType,
-  act,
   fireEvent,
-  flushRafFrame,
-  installRafMock,
-  makeEvent,
   makeToken,
-  rafCallbacks,
-  render,
   renderInSvg,
   screen,
-  useAnimationQueue,
 } = H;
 
-type IGameEvent = H.IGameEvent;
-type IUnitToken = H.IUnitToken;
 describe('UnitTokenForType onClick forwarding', () => {
   it('calls onClick with the token unitId when the wrapper <g> is clicked', () => {
     const onClick = jest.fn();

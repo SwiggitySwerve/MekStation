@@ -340,42 +340,6 @@ describe('ShareLinkRepository', () => {
     });
   });
 
-  describe('getByItem', () => {
-    it('should return empty array when no links for item', async () => {
-      mockStatement.all.mockReturnValue([]);
-
-      const result = await repository.getByItem('item', 'unit-no-links');
-
-      expect(result).toEqual([]);
-      expect(mockDb.prepare).toHaveBeenCalledWith(
-        expect.stringContaining('WHERE scope_type = ? AND scope_id = ?'),
-      );
-      expect(mockStatement.all).toHaveBeenCalledWith('item', 'unit-no-links');
-    });
-
-    it('should return all links for an item', async () => {
-      const links = [
-        createMockStoredLink({ id: 'link-1', level: 'read' }),
-        createMockStoredLink({ id: 'link-2', level: 'write' }),
-      ];
-      mockStatement.all.mockReturnValue(links);
-
-      const result = await repository.getByItem('item', 'unit-123');
-
-      expect(result).toHaveLength(2);
-      expect(result[0].id).toBe('link-1');
-      expect(result[1].id).toBe('link-2');
-    });
-
-    it('should return links ordered by created_at DESC', async () => {
-      await repository.getByItem('item', 'unit-123');
-
-      expect(mockDb.prepare).toHaveBeenCalledWith(
-        expect.stringContaining('ORDER BY created_at DESC'),
-      );
-    });
-  });
-
   describe('getActive', () => {
     it('should return only active links', async () => {
       const activeLinks = [

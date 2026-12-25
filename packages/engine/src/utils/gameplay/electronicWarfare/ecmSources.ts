@@ -10,15 +10,20 @@ export function reaches(ecm: IECMSuite, position: IHexCoordinate): boolean {
   return hexDistance(position, ecm.position) <= (ecm.range ?? ECM_RADIUS);
 }
 
-export function isInECMBubble(
+/** The working suites in `mode` that reach `position`, of the teams asked for. */
+function sources(
   position: IHexCoordinate,
-  ecmSource: IECMSuite,
-): boolean {
-  if (!ecmSource.operational || ecmSource.mode !== 'ecm') {
-    return false;
-  }
-
-  return reaches(ecmSource, position);
+  mode: IECMSuite['mode'],
+  { ecmSuites }: IElectronicWarfareState,
+  ofTeam: (teamId: string) => boolean,
+): readonly IECMSuite[] {
+  return ecmSuites.filter(
+    (ecm) =>
+      ofTeam(ecm.teamId) &&
+      ecm.mode === mode &&
+      ecm.operational &&
+      reaches(ecm, position),
+  );
 }
 
 export function getFriendlyECMSources(
@@ -26,13 +31,7 @@ export function getFriendlyECMSources(
   teamId: string,
   ewState: IElectronicWarfareState,
 ): readonly IECMSuite[] {
-  return ewState.ecmSuites.filter(
-    (ecm) =>
-      ecm.teamId === teamId &&
-      ecm.mode === 'ecm' &&
-      ecm.operational &&
-      reaches(ecm, position),
-  );
+  return sources(position, 'ecm', ewState, (team) => team === teamId);
 }
 
 export function getEnemyECMSources(
@@ -40,13 +39,7 @@ export function getEnemyECMSources(
   teamId: string,
   ewState: IElectronicWarfareState,
 ): readonly IECMSuite[] {
-  return ewState.ecmSuites.filter(
-    (ecm) =>
-      ecm.teamId !== teamId &&
-      ecm.mode === 'ecm' &&
-      ecm.operational &&
-      reaches(ecm, position),
-  );
+  return sources(position, 'ecm', ewState, (team) => team !== teamId);
 }
 
 export function getFriendlyECCMSources(
@@ -54,11 +47,5 @@ export function getFriendlyECCMSources(
   teamId: string,
   ewState: IElectronicWarfareState,
 ): readonly IECMSuite[] {
-  return ewState.ecmSuites.filter(
-    (ecm) =>
-      ecm.teamId === teamId &&
-      ecm.mode === 'eccm' &&
-      ecm.operational &&
-      reaches(ecm, position),
-  );
+  return sources(position, 'eccm', ewState, (team) => team === teamId);
 }

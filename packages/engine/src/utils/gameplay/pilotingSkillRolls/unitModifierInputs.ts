@@ -27,6 +27,7 @@ type IPsrUnitModifierInputs = Required<
     | 'destroyedLocations'
     | 'unitType'
     | 'pilotConscious'
+    | 'gyroType'
     | 'cockpitType'
     | 'headSensorHits'
     | 'pilotSeatModifier'
@@ -39,7 +40,7 @@ type IPsrUnitModifierInputs = Required<
  * The single builder of PSR modifier inputs: every roll, forecast and fall
  * reads the unit through it, in a session and in the simulation runner. The
  * unit state wins; the session unit, when there is one, fills what the state
- * leaves unset. The gyro stays with the callers that already pass it.
+ * leaves unset.
  */
 export function buildPsrUnitModifierInputs(
   state: IUnitGameState,
@@ -63,6 +64,7 @@ export function buildPsrUnitModifierInputs(
     isTripodMek: state.isTripod ?? unit?.isTripod,
     destroyedLocations: state.destroyedLocations,
     pilotConscious: state.pilotConscious,
+    gyroType: state.gyroType ?? unit?.gyroType,
     unitType: state.unitType ?? unit?.unitType,
     cockpitType: state.cockpitType,
     ...(state.crewType ? { pilotSeatModifier: pilotSeatModifier(state) } : {}),

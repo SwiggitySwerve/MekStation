@@ -82,7 +82,8 @@ export default async function handler(
       case 'GET':
         return handleList(id, res, vaultService);
       case 'POST':
-        return handleShare(id, req, res, vaultService);
+        // Awaited so a refused grant reaches the catch below.
+        return await handleShare(id, req, res, vaultService);
       case 'DELETE':
         return handleUnshare(id, req, res, vaultService);
     }

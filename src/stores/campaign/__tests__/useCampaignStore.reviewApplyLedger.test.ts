@@ -21,26 +21,6 @@ import {
 } from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
-const localStorageMock = (() => {
-  let store: Record<string, string> = {};
-
-  return {
-    getItem: (key: string) => store[key] ?? null,
-    setItem: (key: string, value: string) => {
-      store[key] = value;
-    },
-    removeItem: (key: string) => {
-      delete store[key];
-    },
-    clear: () => {
-      store = {};
-    },
-  };
-})();
-
-Object.defineProperty(window, 'localStorage', { value: localStorageMock });
-Object.defineProperty(global, 'localStorage', { value: localStorageMock });
-
 /** Minimal campaign-linked outcome (no unit deltas — ledger-only test). */
 function makeOutcome(matchId: string): ICombatOutcome {
   return {
@@ -65,7 +45,7 @@ function makeOutcome(matchId: string): ICombatOutcome {
 }
 
 beforeEach(() => {
-  localStorageMock.clear();
+  localStorage.clear();
 });
 
 describe('review-page Apply syncs the store-level processedBattleIds ledger (D-6)', () => {
@@ -94,7 +74,7 @@ describe('review-page Apply syncs the store-level processedBattleIds ledger (D-6
     // Store-level ledger learned about the applied battle…
     expect(store.getState().processedBattleIds).toContain('match-review-1');
     // …and the persisted record carries it (so a reload keeps the dedup).
-    const stored = localStorageMock.getItem(`campaign-${campaignId}`);
+    const stored = localStorage.getItem(`campaign-${campaignId}`);
     expect(stored).toBeTruthy();
     const parsed = JSON.parse(stored!) as {
       state: { processedBattleIds: string[] };

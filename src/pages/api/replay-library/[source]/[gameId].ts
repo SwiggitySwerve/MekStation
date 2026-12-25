@@ -45,6 +45,7 @@ import {
   type IReplayLibraryBlockedLine,
 } from '@/lib/events/replay/ReplayLibraryLoadPipeline';
 import { deleteReplay, isReplayId } from '@/lib/replay-library/deleteReplay';
+import { replayLibraryRoot } from '@/lib/replay-library/libraryRoot';
 import { ReplaySource } from '@/types/gameplay';
 import {
   isReplayLogAboveReaderMax,
@@ -181,7 +182,7 @@ export default async function handler(
   // and `gameIdRaw` have been validated by this point — `isReplayId` prevents
   // path traversal and the enum membership check prevents partition escape.
   const filePath = path.resolve(
-    process.cwd(),
+    replayLibraryRoot(),
     'simulation-reports',
     sourceRaw,
     `${gameIdRaw}.jsonl`,

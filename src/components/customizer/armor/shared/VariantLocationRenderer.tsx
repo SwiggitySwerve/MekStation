@@ -1,9 +1,15 @@
 import React from 'react';
 
-import { ArmorDiagramVariant } from '@/stores/useCustomizerSettingsStore';
+import {
+  ArmorDiagramVariant,
+  resolveArmorDiagramVariant,
+} from '@/stores/useCustomizerSettingsStore';
 import { MechLocation } from '@/types/construction';
 
-import type { LocationArmorValues } from './LocationTypes';
+import type {
+  LocationArmorValues,
+  LocationContentProps,
+} from './LocationTypes';
 
 import { ArmorLocationInteractionGroup } from './ArmorLocationInteractionGroup';
 import {
@@ -13,11 +19,20 @@ import {
 import {
   TacticalLocationContent,
   PremiumLocationContent,
-  MegaMekLocationContent,
 } from './LocationValidation';
 import { LocationPosition } from './MechSilhouette';
 
 export type { LocationArmorValues } from './LocationTypes';
+
+const LOCATION_CONTENT: Record<
+  ReturnType<typeof resolveArmorDiagramVariant>,
+  React.ComponentType<LocationContentProps>
+> = {
+  'clean-tech': CleanTechLocationContent,
+  'neon-operator': NeonLocationContent,
+  'tactical-hud': TacticalLocationContent,
+  'premium-material': PremiumLocationContent,
+};
 
 export interface VariantLocationProps {
   location: MechLocation;
@@ -45,6 +60,7 @@ export function VariantLocation({
   onHover,
 }: VariantLocationProps): React.ReactElement {
   const { current, maximum, rear = 0, rearMaximum = 1 } = data;
+  const LocationContent = LOCATION_CONTENT[resolveArmorDiagramVariant(variant)];
   const interactionProps = {
     location,
     current,
@@ -59,56 +75,14 @@ export function VariantLocation({
 
   return (
     <ArmorLocationInteractionGroup {...interactionProps}>
-      {variant === 'clean-tech' && (
-        <CleanTechLocationContent
-          pos={pos}
-          data={data}
-          showRear={showRear}
-          label={label}
-          isSelected={isSelected}
-          isHovered={isHovered}
-        />
-      )}
-      {variant === 'neon-operator' && (
-        <NeonLocationContent
-          pos={pos}
-          data={data}
-          showRear={showRear}
-          label={label}
-          isSelected={isSelected}
-          isHovered={isHovered}
-        />
-      )}
-      {variant === 'tactical-hud' && (
-        <TacticalLocationContent
-          pos={pos}
-          data={data}
-          showRear={showRear}
-          label={label}
-          isSelected={isSelected}
-          isHovered={isHovered}
-        />
-      )}
-      {variant === 'premium-material' && (
-        <PremiumLocationContent
-          pos={pos}
-          data={data}
-          showRear={showRear}
-          label={label}
-          isSelected={isSelected}
-          isHovered={isHovered}
-        />
-      )}
-      {variant === 'megamek' && (
-        <MegaMekLocationContent
-          pos={pos}
-          data={data}
-          showRear={showRear}
-          label={label}
-          isSelected={isSelected}
-          isHovered={isHovered}
-        />
-      )}
+      <LocationContent
+        pos={pos}
+        data={data}
+        showRear={showRear}
+        label={label}
+        isSelected={isSelected}
+        isHovered={isHovered}
+      />
     </ArmorLocationInteractionGroup>
   );
 }

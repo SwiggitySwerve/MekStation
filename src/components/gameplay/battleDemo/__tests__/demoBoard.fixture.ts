@@ -130,7 +130,7 @@ export const JUMP_STEP: IDemoStep = {
   ],
 };
 
-/** The Ogre is destroyed: once at zero structure, once dropped entirely. */
+/** The Ogre is destroyed: at zero structure. */
 export const KILL_STEP: IDemoStep = {
   id: 'ogre-falls',
   turn: 1,
@@ -141,12 +141,6 @@ export const KILL_STEP: IDemoStep = {
   actorId: 'alpha',
   before: JUMP_STEP.after,
   after: [JUMP_STEP.after[0], JUMP_STEP.after[1], demoUnit(OGRE, 0, 0)],
-};
-
-export const VANISH_STEP: IDemoStep = {
-  ...KILL_STEP,
-  id: 'ogre-removed',
-  after: [JUMP_STEP.after[0], JUMP_STEP.after[1]],
 };
 
 export const SCENARIO: IDemoScenario = {

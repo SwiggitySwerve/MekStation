@@ -18,26 +18,15 @@
  * don't collide on file locks.
  */
 
-import type { NextApiRequest, NextApiResponse } from 'next';
-
 import fs from 'fs';
-import { createMocks } from 'node-mocks-http';
 import path from 'path';
 
-import opponentForceHandler from '@/pages/api/encounters/[id]/opponent-force';
-import playerForceHandler from '@/pages/api/encounters/[id]/player-force';
 import { EncounterRepository } from '@/services/encounter/EncounterRepository';
-import { getEncounterService } from '@/services/encounter/EncounterService';
-import {
-  getForceRepository,
-  resetForceRepository,
-} from '@/services/forces/ForceRepository';
 import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
-import { EncounterStatus, PilotSkillTemplate } from '@/types/encounter';
-import { ForceType } from '@/types/force';
+import { EncounterStatus } from '@/types/encounter';
 
 // =============================================================================
 // Test fixtures
@@ -126,7 +115,6 @@ describe('EncounterRepository.clearForceReference (cascade)', () => {
     if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
 
     resetSQLiteService();
-    resetForceRepository();
     const sqlite = getSQLiteService({ path: TEST_DB_PATH });
     sqlite.initialize();
 
@@ -351,52 +339,5 @@ describe('EncounterRepository.clearForceReference (cascade)', () => {
 
     expect(txnSpy).toHaveBeenCalledTimes(1);
     txnSpy.mockRestore();
-  });
-
-  it('takes a stored force away through the two force routes', async () => {
-    insertEncounterRow({
-      id: 'enc-routes',
-      name: 'Clear through the routes',
-      status: EncounterStatus.Draft,
-      playerForceJson: { forceId: 'force-P' },
-      opponentForceJson: { forceId: 'force-O' },
-    });
-
-    for (const handler of [playerForceHandler, opponentForceHandler]) {
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'DELETE',
-        query: { id: 'enc-routes' },
-      });
-      await handler(req, res);
-      expect(res._getStatusCode()).toBe(200);
-    }
-
-    expect(
-      repository.getEncounterWithRawIds('enc-routes')?.rawForceIds,
-    ).toEqual({ playerForceId: null, opponentForceId: null });
-  });
-
-  it('drops the generated opponent settings once a force is chosen', () => {
-    insertEncounterRow({
-      id: 'enc-opfor',
-      name: 'Explicit opponent',
-      status: EncounterStatus.Draft,
-    });
-    repository.updateEncounter('enc-opfor', {
-      opForConfig: {
-        targetBV: 5000,
-        pilotSkillTemplate: PilotSkillTemplate.Regular,
-      },
-    });
-    const force = getForceRepository().createForce({
-      name: 'Chosen',
-      forceType: ForceType.Lance,
-    });
-
-    getEncounterService().setOpponentForce('enc-opfor', force.id!);
-
-    const stored = repository.getEncounterById('enc-opfor');
-    expect(stored?.opponentForce?.forceId).toBe(force.id);
-    expect(stored?.opForConfig).toBeUndefined();
   });
 });

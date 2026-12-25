@@ -274,7 +274,20 @@ export async function handleRoomCodeGuestJoin(
     fanout,
     grantCursorFromReplicaCursor(lastCursor),
   );
-  await sendReplicaSnapshot(deps, grant.campaignId, grant.grantId, replica);
+  // Rejoin: the baseline comes from replica state. The grant channel started
+  // from the persisted cursor, so history is not re-sent.
+  const read = await replica.readReplicaState(
+    grant.campaignId,
+    grant.grantId,
+    foldRoomCodeGuestReplica,
+  );
+  sendGuestSnapshot(
+    deps,
+    grant.campaignId,
+    read.state,
+    Math.max(0, read.lastDeliverySequence - 1),
+    channel.nowIso(),
+  );
   // Preserve all buffered frames; only launch replay/live overlap is deduped.
   releaseSnapshot();
   return 'served';
@@ -346,7 +359,6 @@ async function hydrateFirstJoin(args: {
     deps.entry.campaignId,
     hostEvents,
     built.page.items,
-    built.page.deliveryEpochId,
     nowIso,
     deps.entry.hostPlayerId,
     (state) => campaignGrantPageView(built.page, state),
@@ -405,39 +417,6 @@ function flushPendingLive(
   for (const message of pending) {
     send(message);
   }
-}
-
-/**
- * Rejoin hydration from replica state. The grant channel is then
- * started from the persisted cursor so history is not re-sent.
- */
-async function sendReplicaSnapshot(
-  deps: IHandleRoomCodeGuestJoinDeps,
-  campaignId: string,
-  grantId: string,
-  replica: SQLiteCampaignReplicaStore,
-): Promise<void> {
-  const read = await replica.readReplicaState(
-    campaignId,
-    grantId,
-    foldRoomCodeGuestReplica,
-  );
-  const channel = deps.grantChannel;
-  if (channel == null) return;
-  const ts = channel.nowIso();
-  deps.send({
-    kind: 'CampaignSnapshot',
-    matchId: deps.matchId,
-    ts,
-    event: roomCodeGuestClientSnapshotEvent({
-      campaignId,
-      matchId: deps.matchId,
-      state: read.state,
-      ts,
-      authorPlayerId: deps.entry.hostPlayerId,
-      revision: Math.max(0, read.lastDeliverySequence - 1),
-    }),
-  });
 }
 
 /**

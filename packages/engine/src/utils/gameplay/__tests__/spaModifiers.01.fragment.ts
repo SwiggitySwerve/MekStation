@@ -8,7 +8,6 @@ import {
   calculateRangeMasterModifier,
   calculateSniperModifier,
   calculateMultiTaskerModifier,
-  getClusterHitterBonus,
   calculateJumpingJackModifier,
   calculateDodgeManeuverModifier,
   calculateTerrainMasterDefensiveToHitModifier,
@@ -188,16 +187,6 @@ describe('spaModifiers', () => {
     it('returns null for primary targets', () => {
       const result = calculateMultiTaskerModifier(['multi-tasker'], false);
       expect(result).toBeNull();
-    });
-  });
-
-  describe('Cluster Hitter', () => {
-    it('returns +1 column shift', () => {
-      expect(getClusterHitterBonus(['cluster-hitter'])).toBe(1);
-    });
-
-    it('returns 0 without the ability', () => {
-      expect(getClusterHitterBonus([])).toBe(0);
     });
   });
 

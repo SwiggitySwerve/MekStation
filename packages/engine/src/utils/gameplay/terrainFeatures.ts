@@ -163,9 +163,7 @@ function placeClusteredFeature(
  * footprint is one of 1x1, 1x2, 2x1, or 2x2 — every footprint is rectangular
  * and 1-4 hexes. Returns the set of linear hex indices occupied by buildings.
  *
- * `clusterSize` biases how many footprints sit close together: footprints are
- * seeded around a smaller number of seed points so larger `clusterSize`
- * yields denser building blocks.
+ * The directive's `clusterSize` is not used: anchors are spread evenly.
  */
 function placeBuildingFootprints(
   directive: IFeatureDirective,
@@ -302,7 +300,10 @@ function traceRoad(width: number, height: number, rng: SeededRandom): number[] {
       path.push(hexIndex(q, row, width));
       // Seeded vertical drift, clamped to the grid.
       const drift = rng.nextInt(3) - 1;
-      row = Math.max(0, Math.min(height - 1, row + drift));
+      const next = Math.max(0, Math.min(height - 1, row + drift));
+      // (+1, +1) is two hexes away on the axial grid: pave the one between.
+      if (next > row && q < width - 1) path.push(hexIndex(q, next, width));
+      row = next;
     }
   } else {
     // Top edge to bottom edge: walk every row, drifting the column.
@@ -310,7 +311,9 @@ function traceRoad(width: number, height: number, rng: SeededRandom): number[] {
     for (let r = 0; r < height; r++) {
       path.push(hexIndex(col, r, width));
       const drift = rng.nextInt(3) - 1;
-      col = Math.max(0, Math.min(width - 1, col + drift));
+      const next = Math.max(0, Math.min(width - 1, col + drift));
+      if (next > col && r < height - 1) path.push(hexIndex(next, r, width));
+      col = next;
     }
   }
 

@@ -29,7 +29,7 @@ export class SqliteLinkCollector {
   readonly links: ISqliteLink[] = [];
   readonly findings: ISqliteLinkFinding[] = [];
 
-  link(request: ILinkRequest): SqliteLinkStatus {
+  link(request: ILinkRequest): void {
     const { targets, required } = request;
     const status =
       request.checked === false
@@ -65,7 +65,6 @@ export class SqliteLinkCollector {
         `${request.kind}: ${request.field} names ${request.targetId}, which ${targets.length} records hold`,
       );
     }
-    return status;
   }
 
   finding(
@@ -90,4 +89,17 @@ export function indexBy<T>(
     index.set(key, [...(index.get(key) ?? []), item]);
   }
   return index;
+}
+
+/** How often each key occurs among the values; every key is listed. */
+export function tally<K extends string>(
+  keys: readonly K[],
+  values: readonly K[],
+): Record<K, number> {
+  const counts = Object.fromEntries(keys.map((key) => [key, 0])) as Record<
+    K,
+    number
+  >;
+  for (const value of values) counts[value] += 1;
+  return counts;
 }

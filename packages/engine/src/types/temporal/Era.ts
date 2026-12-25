@@ -67,15 +67,6 @@ export interface EraDefinition {
 }
 
 /**
- * Era date range definition (simplified)
- */
-export interface EraRange {
-  readonly era: Era;
-  readonly startYear: number;
-  readonly endYear: number;
-}
-
-/**
  * Canonical era definitions with year boundaries
  *
  * Year ranges are inclusive: a component introduced in 2439 is available
@@ -238,19 +229,10 @@ export function getUnitEra<T = never>(
 }
 
 /**
- * Get the date range for an era
- */
-function getEraRange(era: Era): EraRange | undefined {
-  const def = ERA_MAP.get(era);
-  if (!def) return undefined;
-  return { era: def.era, startYear: def.startYear, endYear: def.endYear };
-}
-
-/**
  * Check if a year falls within an era
  */
 export function isYearInEra(year: number, era: Era): boolean {
-  const range = getEraRange(era);
-  if (!range) return false;
-  return year >= range.startYear && year <= range.endYear;
+  const def = ERA_MAP.get(era);
+  if (!def) return false;
+  return year >= def.startYear && year <= def.endYear;
 }

@@ -284,15 +284,11 @@ describe('Choose Units', () => {
     },
   );
 
-  it('sends how much a side may learn of the enemy, and says so', async () => {
+  it('offers no units when information is hidden: the lobby does', async () => {
     await open({ hiddenInformation: 'identified' });
-    expect(screen.getByTestId('match-setup')).toHaveTextContent(
-      'Hidden Information, Rough Condition of Units You Find',
-    );
-    expect((await create()).config).toMatchObject({
-      fogOfWar: true,
-      fogDetail: 'identified',
-    });
+    expect(router.replace).toHaveBeenCalledWith('/multiplayer');
+    expect(screen.queryByRole('button', { name: 'Create Match' })).toBeNull();
+    act(() => updateMatchDraft({ hiddenInformation: undefined }));
   });
 
   it('gives a whole side one Mech of the catalog, and one seat another', async () => {

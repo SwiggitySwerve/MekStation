@@ -5,25 +5,12 @@
  */
 
 import type { ISimulationResult } from '../core/types';
-import type { IViolation } from '../invariants/types';
+import type { ISimulationRunResult } from '../runner/types';
 
 import { MetricsCollector } from '../metrics/MetricsCollector';
 
-/** A violation the runner could report. */
-function violation(
-  invariant: string,
-  severity: IViolation['severity'],
-): IViolation {
-  return { invariant, severity, message: invariant, context: {} };
-}
-
 describe('MetricsCollector', () => {
   let collector: MetricsCollector;
-  /** Records one game; most of these tests need no violations. */
-  const record = (
-    result: ISimulationResult,
-    violations: readonly IViolation[] = [],
-  ) => collector.recordGame({ ...result, violations });
 
   beforeEach(() => {
     collector = new MetricsCollector();
@@ -39,7 +26,7 @@ describe('MetricsCollector', () => {
         events: [],
       };
 
-      record(result);
+      collector.recordGame(result);
       const metrics = collector.getMetrics();
 
       expect(metrics).toHaveLength(1);
@@ -66,8 +53,8 @@ describe('MetricsCollector', () => {
         events: [],
       };
 
-      record(result1);
-      record(result2);
+      collector.recordGame(result1);
+      collector.recordGame(result2);
 
       const metrics = collector.getMetrics();
       expect(metrics).toHaveLength(2);
@@ -84,11 +71,40 @@ describe('MetricsCollector', () => {
         events: [],
       };
 
-      const violations = [violation('checkUnitPositionUniqueness', 'critical')];
-      record(result, violations);
+      collector.recordGame(result);
       const metrics = collector.getMetrics();
 
-      expect(metrics[0].violations).toEqual(violations);
+      expect(metrics[0].violations).toEqual([]);
+    });
+  });
+
+  describe('violations of a run result', () => {
+    it('are kept and counted', () => {
+      const result: ISimulationRunResult = {
+        seed: 7,
+        winner: 'draw',
+        turns: 1,
+        durationMs: 1,
+        events: [],
+        violations: [
+          {
+            invariant: 'armor_bounds',
+            severity: 'critical',
+            message: 'armor below zero',
+            context: {},
+          },
+        ],
+        keyMoments: [],
+        anomalies: [],
+        haltedByCriticalAnomaly: false,
+      };
+
+      collector.recordGame(result);
+
+      expect(collector.getAggregate().totalViolations).toBe(1);
+      expect(collector.getAggregate().violationsByType).toEqual({
+        armor_bounds: 1,
+      });
     });
   });
 
@@ -107,7 +123,7 @@ describe('MetricsCollector', () => {
         events: [],
       };
 
-      record(result);
+      collector.recordGame(result);
       const metrics1 = collector.getMetrics();
       const metrics2 = collector.getMetrics();
 
@@ -141,7 +157,7 @@ describe('MetricsCollector', () => {
         events: [],
       };
 
-      record(result);
+      collector.recordGame(result);
       const agg = collector.getAggregate();
 
       expect(agg.totalGames).toBe(1);
@@ -161,7 +177,7 @@ describe('MetricsCollector', () => {
         { seed: 4, winner: 'draw', turns: 8, durationMs: 3500, events: [] },
       ];
 
-      results.forEach((r) => record(r));
+      results.forEach((r) => collector.recordGame(r));
       const agg = collector.getAggregate();
 
       expect(agg.totalGames).toBe(4);
@@ -186,7 +202,7 @@ describe('MetricsCollector', () => {
         { seed: 3, winner: 'draw', turns: 30, durationMs: 15000, events: [] },
       ];
 
-      results.forEach((r) => record(r));
+      results.forEach((r) => collector.recordGame(r));
       const agg = collector.getAggregate();
 
       expect(agg.avgTurns).toBeCloseTo(20, 2); // (10+20+30)/3
@@ -200,7 +216,7 @@ describe('MetricsCollector', () => {
         { seed: 3, winner: 'opponent', turns: 6, durationMs: 2500, events: [] },
       ];
 
-      results.forEach((r) => record(r));
+      results.forEach((r) => collector.recordGame(r));
       const agg = collector.getAggregate();
 
       expect(agg.totalGames).toBe(3);
@@ -217,7 +233,7 @@ describe('MetricsCollector', () => {
         { seed: 2, winner: null, turns: 100, durationMs: 50000, events: [] },
       ];
 
-      results.forEach((r) => record(r));
+      results.forEach((r) => collector.recordGame(r));
       const agg = collector.getAggregate();
 
       expect(agg.totalGames).toBe(2);
@@ -233,7 +249,7 @@ describe('MetricsCollector', () => {
         { seed: 2, winner: 'draw', turns: 12, durationMs: 6000, events: [] },
       ];
 
-      results.forEach((r) => record(r));
+      results.forEach((r) => collector.recordGame(r));
       const agg = collector.getAggregate();
 
       expect(agg.totalGames).toBe(2);
@@ -243,18 +259,15 @@ describe('MetricsCollector', () => {
       expect(agg.drawRate).toBeCloseTo(100, 2);
     });
 
-    it('should count violations by type and severity', () => {
-      const game = { winner: null, turns: 1, durationMs: 1, events: [] };
-      record({ ...game, seed: 1 }, [
-        violation('a', 'critical'),
-        violation('b', 'warning'),
-      ]);
-      record({ ...game, seed: 2 }, [violation('b', 'warning')]);
-
+    it('should count violations by type', () => {
       const agg = collector.getAggregate();
-      expect(agg.totalViolations).toBe(3);
-      expect(agg.violationsByType).toEqual({ a: 1, b: 2 });
-      expect(agg.violationsBySeverity).toEqual({ critical: 1, warning: 2 });
+      expect(agg.violationsByType).toEqual({});
+    });
+
+    it('should count violations by severity', () => {
+      const agg = collector.getAggregate();
+      expect(agg.violationsBySeverity.critical).toBe(0);
+      expect(agg.violationsBySeverity.warning).toBe(0);
     });
   });
 
@@ -268,7 +281,7 @@ describe('MetricsCollector', () => {
         events: [],
       };
 
-      record(result);
+      collector.recordGame(result);
       expect(collector.getMetrics()).toHaveLength(1);
 
       collector.reset();
@@ -296,7 +309,7 @@ describe('MetricsCollector', () => {
         events: [],
       };
 
-      record(result);
+      collector.recordGame(result);
       const metrics = collector.getMetrics();
 
       expect(metrics[0].seed).toBe(Number.MAX_SAFE_INTEGER);
@@ -310,7 +323,7 @@ describe('MetricsCollector', () => {
         { seed: 3, winner: 'draw', turns: 7, durationMs: 3000, events: [] },
       ];
 
-      results.forEach((r) => record(r));
+      results.forEach((r) => collector.recordGame(r));
       const metrics = collector.getMetrics();
 
       expect(metrics[0].seed).toBe(1);

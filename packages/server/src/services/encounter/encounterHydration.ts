@@ -18,14 +18,16 @@ export interface IEncounterWithForces {
 
 /** Missing IDs stay absent. A dangling ID clears its slot and warns
  * once per encounter, force and side until the service is reset. */
-export function hydrateEncounter(encounter: IEncounter): IEncounterWithForces {
-  const forceRepo = getForceRepository();
+export function hydrateEncounter(
+  encounter: IEncounter,
+  getForce: (id: string) => IForce | null = getForceRepository().getForceById,
+): IEncounterWithForces {
   function resolve(
     reference: IEncounter['playerForce'],
     side: 'player' | 'opponent',
   ) {
     if (!reference?.forceId) return { reference, force: null };
-    const force = forceRepo.getForceById(reference.forceId);
+    const force = getForce(reference.forceId);
     if (!force) {
       warnOrphanedForceRef(encounter.id, reference.forceId, side);
       return { reference: null, force: null };
@@ -51,6 +53,23 @@ export function hydrateEncounter(encounter: IEncounter): IEncounterWithForces {
     playerForce: player.force,
     opponentForce: opponent.force,
   };
+}
+
+/** A list's encounters. Many share a force, so each force is read once. */
+export function hydrateEncounters(
+  encounters: readonly IEncounter[],
+): IEncounter[] {
+  const forces = getForceRepository().getForcesByIds(
+    encounters.flatMap(({ playerForce, opponentForce }) =>
+      [playerForce?.forceId, opponentForce?.forceId].filter(
+        (id): id is string => Boolean(id),
+      ),
+    ),
+  );
+  return encounters.map(
+    (encounter) =>
+      hydrateEncounter(encounter, (id) => forces.get(id) ?? null).encounter,
+  );
 }
 
 const orphanWarnSeen = new Set<string>();

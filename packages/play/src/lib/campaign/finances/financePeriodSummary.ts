@@ -8,7 +8,7 @@
 
 import type { IFinances } from '@/types/campaign/IFinances';
 
-import { signFor } from '@/lib/campaign/fastForward/invariants/ledger';
+import { signFor } from '@/lib/finances/transactionSign';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
 

@@ -30,7 +30,6 @@ import { entryAt } from '@/utils/indexed';
 
 import type { PhysicalAttackResolutionOptions } from './physicalAttackResolutionTypes';
 
-import { emitPhysicalCriticalEvents } from './physicalAttackCriticalEvents';
 import {
   applyDfaAttackerLegDamage,
   applyPhysicalCriticalHits,
@@ -45,6 +44,7 @@ import {
 import { applyLegAttackCheck } from './physicalAttackLegCheck';
 import { queuePendingPSR } from './physicalAttackPsr';
 import { applyGrappleState } from './physicalAttackState';
+import { emitCritEvents } from './weaponAttackCriticalEvents';
 import { shelterRunnerBlows } from './weaponAttackDamageableCover';
 
 export function applyPhysicalDamageEffects(
@@ -107,7 +107,6 @@ function applyWeakLegsChecks(
     unitId,
     sourceUnitId: options.unitId,
     locations,
-    rollNumber: true,
     d6Roller: options.d6Roller,
     optionalRules: options.optionalRules,
     manifestsByUnit: options.manifestsByUnit,
@@ -183,7 +182,6 @@ function applyBladeBreak(options: PhysicalAttackResolutionOptions): IGameState {
       options.result.hitLocation,
       options.state.units[options.target.id],
     ),
-    rollNumber: true,
     d6Roller: options.d6Roller,
     optionalRules: options.optionalRules,
     manifestsByUnit: options.manifestsByUnit,
@@ -200,12 +198,14 @@ function applyBladeBreak(options: PhysicalAttackResolutionOptions): IGameState {
   });
   if (!broken) return state;
   const from = events.length;
-  emitPhysicalCriticalEvents({
+  emitCritEvents({
     events,
     gameId: options.gameId,
     turn: state.turn,
+    attackerId: unitId,
     targetId: unitId,
     critEvents: [broken],
+    phase: GamePhase.PhysicalAttack,
   });
   return events.slice(from).reduce(applyEvent, state);
 }
@@ -306,7 +306,6 @@ function applyTwoHandedZweihanderCriticals(
       options.result,
       options.effectiveLimb,
     ),
-    rollNumber: true,
     d6Roller: options.d6Roller,
     optionalRules: options.optionalRules,
     sourceUnitId: options.unitId,

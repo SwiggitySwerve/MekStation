@@ -45,8 +45,6 @@ import {
 import { destroysVtolRotor } from './physicalAttacks/rotorStrike';
 import { getWeakLegsCriticalLocations } from './quirkModifiers';
 
-export { appendPhysicalLocationDamage, resolvePhysicalLocationDamage };
-
 type SessionUnitState = IGameSession['currentState']['units'][string];
 
 /** The unit as its damage rolls see it, after a location's Edge reroll. */

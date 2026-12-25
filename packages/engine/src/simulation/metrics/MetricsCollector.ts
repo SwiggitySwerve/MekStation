@@ -213,9 +213,10 @@ function deriveMetricsFromEvents(
 export class MetricsCollector {
   private games: ISimulationMetrics[] = [];
 
-  /** Adds one game: its result, its rule violations and the counts from its event log. */
+  /** Keeps the violations a run result carries; a bare result has none. */
   recordGame(
-    result: ISimulationResult & Pick<ISimulationRunResult, 'violations'>,
+    result: ISimulationResult &
+      Partial<Pick<ISimulationRunResult, 'violations'>>,
   ): void {
     const derived = deriveMetricsFromEvents(result.events);
 
@@ -243,7 +244,7 @@ export class MetricsCollector {
       winner: result.winner,
       turns: result.turns,
       durationMs: result.durationMs,
-      violations: result.violations,
+      violations: result.violations ?? [],
       playerUnitsStart,
       playerUnitsEnd,
       opponentUnitsStart,

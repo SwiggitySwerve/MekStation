@@ -91,6 +91,7 @@ export const MATCH_WIRE_V2_DECISIONS = {
   [GameEventType.EquipmentSwitched]: PUBLIC,
   [GameEventType.BlueShieldChecked]: PUBLIC,
   [GameEventType.SearchlightChecked]: PUBLIC,
+  [GameEventType.GhostTargetRolled]: PUBLIC,
   [GameEventType.RadicalHeatSinksChecked]: PUBLIC,
   [GameEventType.CoolingFlawChecked]: PUBLIC,
   [GameEventType.AircraftCrashed]: PUBLIC,

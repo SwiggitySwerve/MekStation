@@ -9,9 +9,13 @@ import { recordIsClosed } from './fogMatchAdmission';
 /**
  * While a match hides information, its list of units names every design and
  * pilot: a player gets the entries of their own side. The host runs the match
- * and gets all of them only when they do not play in it.
+ * and gets all of them only when they do not play in it. What the players chose
+ * in the lobby nobody reads here; each is told their own over their connection.
  */
-export function matchMetaFor(meta: IMatchMeta, playerId: string): IMatchMeta {
+export function matchMetaFor(
+  { sealedPicks: _sealed, ...meta }: IMatchMeta,
+  playerId: string,
+): IMatchMeta {
   if (!recordIsClosed(meta) || !meta.unitBootstrap) return meta;
   const role = playerId === meta.hostPlayerId ? 'gm' : 'player';
   const access = fogAccess(meta, { principalId: playerId, role });

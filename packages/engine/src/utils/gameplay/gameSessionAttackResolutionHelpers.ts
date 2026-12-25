@@ -309,6 +309,7 @@ export function buildDamageStateFromUnit(
       manifest: criticalSlotsNow(unit),
       componentDamage:
         unit.componentDamage ?? buildDefaultComponentDamageState(),
+      gyroType: unit.gyroType,
     },
   };
 }

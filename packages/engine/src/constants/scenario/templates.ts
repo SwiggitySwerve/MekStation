@@ -414,15 +414,6 @@ export const SCENARIO_TEMPLATES: readonly [
 ];
 
 /**
- * Get a scenario template by ID.
- */
-export function getScenarioTemplateById(
-  id: string,
-): IScenarioTemplate | undefined {
-  return SCENARIO_TEMPLATES.find((t) => t.id === id);
-}
-
-/**
  * Get scenario templates by objective type.
  */
 export function getScenarioTemplatesByObjective(

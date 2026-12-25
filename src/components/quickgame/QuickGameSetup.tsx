@@ -21,8 +21,6 @@ export function QuickGameSetup(): React.ReactElement {
   }
 
   switch (game.step) {
-    case QuickGameStep.SelectUnits:
-      return <UnitSelectionStep />;
     case QuickGameStep.ConfigureScenario:
       return <ScenarioConfigStep />;
     default:

@@ -14,7 +14,6 @@ import type {
 
 import type { InterventionLedger } from './InterventionLedger';
 
-import { buildGmInterventionRedactionEnvelope } from './GmInterventionAuthority';
 import { buildGmTimeCascadeProjectedEffect } from './GmTimeCascadePreview';
 import {
   applyGmTimeCascadeProjectedEffects,
@@ -70,9 +69,16 @@ export function createGmTimeCascadeInterventionImplementer(
         );
       }
 
-      const envelope = buildGmInterventionRedactionEnvelope(
-        command.payload.privateMetadata,
-        {
+      return {
+        domain: 'time',
+        kind: command.kind,
+        status: 'ready',
+        actorId: command.actorId,
+        targetRefs: command.targetRefs,
+        causedBy: command.causedBy,
+        supersedes: command.supersedes,
+        privateMetadata: command.payload.privateMetadata,
+        publicEffect: {
           summary: command.payload.publicSummary ?? projected.summary,
           family: command.payload.correction.family,
           days: command.payload.correction.days,
@@ -83,18 +89,6 @@ export function createGmTimeCascadeInterventionImplementer(
           changedStateRefs: projected.changedStateRefs,
           visibleToPlayerIds: command.payload.visibleToPlayerIds,
         },
-      );
-
-      return {
-        domain: 'time',
-        kind: command.kind,
-        status: 'ready',
-        actorId: command.actorId,
-        targetRefs: command.targetRefs,
-        causedBy: command.causedBy,
-        supersedes: command.supersedes,
-        privateMetadata: envelope.privateMetadata,
-        publicEffect: envelope.publicEffect,
         domainPayload: {
           correction: command.payload.correction,
           projectedEffects: [projected.effect],
@@ -108,12 +102,6 @@ export function createGmTimeCascadeInterventionImplementer(
         state,
         projectTimeCascadeEffectsForRecord(record as TimeCascadeRecord),
       );
-    },
-    projectPublic(record): IGmTimeCascadePublicEffect {
-      return record.publicEffect;
-    },
-    projectPrivate(record): IGmPrivateMetadata {
-      return record.privateMetadata;
     },
   };
 }

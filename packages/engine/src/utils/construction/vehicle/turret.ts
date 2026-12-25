@@ -21,7 +21,7 @@ import { formatTonnage, tonnageDifference } from '@/utils/physical/tonnage';
 import { ceilComponentTons, isValidWeight } from '@/utils/physical/weightUtils';
 import { isOverWeightCap } from '@/utils/validation/unitWeight';
 
-import { isVehicleArmorEquipment } from './itemSlots';
+import { isNativeMegaMekArmorTypeId } from '../catalogWeight';
 import { roundSupportComponentWeight } from './supportRounding';
 
 /**
@@ -178,7 +178,7 @@ export function isSponsonMechanismPayload(mount: {
     mount.isSponsonMounted &&
     !mount.isAmmunition &&
     !HEAT_SINK_EQUIPMENT_IDS.includes(mount.id) &&
-    !isVehicleArmorEquipment(mount.id)
+    !isNativeMegaMekArmorTypeId(mount.id)
   );
 }
 
@@ -377,7 +377,7 @@ export interface TurretEligibilityResult {
 }
 
 /**
- * Validate that a turret configuration is legal for the given motion type and tonnage.
+ * Validate that a turret configuration is legal for the given motion type.
  *
  * Emits VAL-VEHICLE-TURRET errors for:
  * - Non-chin turret (single or dual) on VTOLs
@@ -386,7 +386,6 @@ export interface TurretEligibilityResult {
 export function validateTurretEligibility(
   turretType: TurretType,
   motionType: GroundMotionType,
-  _tonnage: number,
 ): TurretEligibilityResult {
   const errors: Array<{ ruleId: string; message: string }> = [];
   const isVTOL = motionType === GroundMotionType.VTOL;

@@ -37,6 +37,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { openSignalStore } from '../signal-store.mjs';
+
 const MAP = 'scripts/qc/boundaries/packages.json';
 const EXCEPTIONS = 'scripts/qc/boundaries/exceptions.json';
 
@@ -99,16 +101,43 @@ export function resolveImport(from, specifier, isFile, aliasRoots = ['src']) {
   return null;
 }
 
-/** Every file under `dir`, repo-relative with `/`, skipping node_modules. */
-function walk(root, dir, out = []) {
+/**
+ * Every file under `dir`, repo-relative with `/`, skipping node_modules, in no
+ * set order. Folders are read in parallel: on a busy disk each read waits, and
+ * one after another that wait was most of the gate's time.
+ */
+async function walk(root, dir) {
   const absolute = path.join(root, dir);
-  if (!fs.existsSync(absolute)) return out;
-  for (const entry of fs.readdirSync(absolute, { withFileTypes: true })) {
-    if (entry.name === 'node_modules') continue;
-    if (entry.isDirectory()) walk(root, `${dir}/${entry.name}`, out);
-    else out.push(`${dir}/${entry.name}`);
-  }
-  return out;
+  if (!fs.existsSync(absolute)) return [];
+  const files = [];
+  const visit = async (folder) => {
+    const entries = await fs.promises.readdir(path.join(root, folder), {
+      withFileTypes: true,
+    });
+    const folders = [];
+    for (const entry of entries) {
+      if (entry.name === 'node_modules') continue;
+      const name = `${folder}/${entry.name}`;
+      if (entry.isDirectory()) folders.push(name);
+      else files.push(name);
+    }
+    await Promise.all(folders.map(visit));
+  };
+  await visit(dir);
+  return files;
+}
+
+/** Every file of `files` and every folder that holds one. */
+function filesAndFolders(files) {
+  const places = new Set(files);
+  for (const file of files)
+    for (
+      let end = file.lastIndexOf('/');
+      end > 0 && !places.has(file.slice(0, end));
+      end = file.lastIndexOf('/', end - 1)
+    )
+      places.add(file.slice(0, end));
+  return places;
 }
 
 const logical = (file) => file.replace(ROOT_PREFIX, '');
@@ -141,10 +170,9 @@ function duplicates(files) {
  * longest of those that holds it. A `src/` path that main maps and that moved
  * into packages/ is compared at its new place, so a pure move changes nothing.
  */
-function mapChanges(main, here, files) {
+function mapChanges(main, here, places) {
   const at = (key) => {
-    const holds = (place) =>
-      files.some((file) => file === place || file.startsWith(`${place}/`));
+    const holds = (place) => places.has(place);
     if (!key.startsWith('src/') || holds(key)) return key;
     const moved = Object.keys(here.paths).filter(
       (root) =>
@@ -225,17 +253,31 @@ function mayImportText(map, name) {
 
 /** Runs every check on `root`; with `write`, first rewrites the exception list. */
 export async function checkBoundaries(root, { write = false } = {}) {
-  // Loaded here so that the helpers above can be imported without
-  // this repository's TypeScript.
-  const { collectAstSignals } = await import('../agent-invariant-helpers.mjs');
+  const signalStore = openSignalStore();
   const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
   const map = JSON.parse(read(MAP));
   const aliasRoots = JSON.parse(read('tsconfig.json')).compilerOptions.paths[
     '@/*'
   ].map((entry) => path.posix.normalize(entry.replace(/\/\*$/, '')));
-  const files = [...walk(root, 'src'), ...walk(root, 'packages')].sort();
+  const files = (await Promise.all([walk(root, 'src'), walk(root, 'packages')]))
+    .flat()
+    .sort();
   const known = new Set(files);
   const isFile = (file) => known.has(file);
+  const places = filesAndFolders(files);
+  // Files share most of what they import, so each target is looked up once.
+  const targets = new Map();
+  const targetOf = (from, specifier) => {
+    const key = specifier.startsWith('.')
+      ? `${path.posix.dirname(from)} ${specifier}`
+      : specifier;
+    let target = targets.get(key);
+    if (target === undefined) {
+      target = resolveImport(from, specifier, isFile, aliasRoots);
+      targets.set(key, target);
+    }
+    return target;
+  };
   const errors = [];
   const warnings = [];
 
@@ -250,10 +292,7 @@ export async function checkBoundaries(root, { write = false } = {}) {
 
   // A stale entry would silently give a renamed file the package of its folder.
   for (const mapped of Object.keys(map.paths))
-    if (
-      mapped.startsWith('src/') &&
-      !files.some((file) => file === mapped || file.startsWith(`${mapped}/`))
-    )
+    if (mapped.startsWith('src/') && !places.has(mapped))
       errors.push(
         `${MAP}: "${mapped}" (${map.paths[mapped]}) no longer exists. If it was renamed, rename the entry; if it was deleted or moved to packages/, delete the entry.`,
       );
@@ -279,14 +318,14 @@ export async function checkBoundaries(root, { write = false } = {}) {
       errors.push(
         `${file}:1: no package. Move it into engine, play, server or web, or map its folder in ${MAP}.`,
       );
-    const signals = collectAstSignals(file, read(file));
+    const signals = signalStore.of(file, read(file));
     for (const { specifier, line } of [
       ...signals.imports,
       ...signals.dynamicImports,
       ...signals.typeImports,
       ...signals.jestPaths,
     ]) {
-      const target = resolveImport(file, specifier, isFile, aliasRoots);
+      const target = targetOf(file, specifier);
       if (!target) continue;
       const to = packageOf(map.paths, target);
       if (!to)
@@ -311,9 +350,11 @@ export async function checkBoundaries(root, { write = false } = {}) {
     }
   }
 
+  signalStore.save();
+
   const readMain = mainReader(root);
   const mainMap = readMain(MAP);
-  const changes = mainMap ? mapChanges(mainMap, map, files) : [];
+  const changes = mainMap ? mapChanges(mainMap, map, places) : [];
   const stated = [...(map.changes ?? [])].sort();
   if (changes.length > 0 && JSON.stringify(stated) !== JSON.stringify(changes))
     errors.push(

@@ -408,35 +408,4 @@ describe('SpaceStationUnitHandler', () => {
       );
     });
   });
-
-  describe('deserialization', () => {
-    it('should return not implemented error', () => {
-      const result = handler.deserialize({
-        id: 'station-test',
-        chassis: 'Olympus',
-        model: 'Recharge Station',
-        tonnage: 50000,
-        unitType: 'SPACE_STATION',
-        configuration: 'Space Station',
-        techBase: 'Inner Sphere',
-        rulesLevel: 'Standard',
-        era: 'Succession Wars',
-        year: 2785,
-        engine: { type: 'Standard', rating: 100 },
-        gyro: { type: 'Standard' },
-        cockpit: 'Standard',
-        structure: { type: 'Standard' },
-        armor: { type: 'Standard', allocation: {} },
-        heatSinks: { type: 'Single', count: 200 },
-        movement: { walk: 0, jump: 0 },
-        equipment: [],
-        criticalSlots: {},
-      });
-
-      expect(result.success).toBe(false);
-      expect(
-        result.error!.errors.some((e) => e.includes('not yet implemented')),
-      ).toBe(true);
-    });
-  });
 });

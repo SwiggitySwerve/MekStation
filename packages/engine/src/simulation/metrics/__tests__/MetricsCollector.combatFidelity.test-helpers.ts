@@ -20,6 +20,8 @@ import {
   type IGameEvent,
 } from '@/types/gameplay/GameSessionInterfaces';
 
+import type { ISimulationResult } from '../../core/types';
+
 import { MetricsCollector } from '../MetricsCollector';
 
 // =============================================================================
@@ -52,17 +54,14 @@ export function makeEvent(
   };
 }
 
-/** Wrap an event list into a minimal result without violations. */
-export function makeResult(
-  events: readonly IGameEvent[],
-): Parameters<MetricsCollector['recordGame']>[0] {
+/** Wrap an event list into a minimal `ISimulationResult`. */
+export function makeResult(events: readonly IGameEvent[]): ISimulationResult {
   return {
     seed: 42,
     winner: 'player',
     turns: 5,
     durationMs: 1000,
     events,
-    violations: [],
   };
 }
 

@@ -35,7 +35,10 @@ async function readTurn(page: Page) {
       initiativeWinner,
       sequencedTurns,
       players: session.units.filter((u) => u.side === 'player').length,
-      enemies: session.units.filter((u) => u.side === 'opponent').length,
+      // Reinforcements join the roster on the turn they arrive.
+      enemies: session.units.filter(
+        (u) => u.side === 'opponent' && !u.arrivesOnTurn,
+      ).length,
       moves: events
         .filter((e) => e.type === 'movement_locked')
         .map((e) => units[e.actorId!].side),

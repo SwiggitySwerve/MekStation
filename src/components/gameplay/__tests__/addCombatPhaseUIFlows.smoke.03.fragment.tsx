@@ -1,20 +1,7 @@
 import * as H from './addCombatPhaseUIFlows.smoke.test-helpers';
 
-const {
-  CommitMoveButton,
-  Facing,
-  FacingPicker,
-  MovementType,
-  React,
-  WeaponSelector,
-  fireEvent,
-  render,
-  screen,
-} = H;
+const { CommitMoveButton, MovementType, fireEvent, render, screen } = H;
 
-type IAttackerState = H.IAttackerState;
-type ITargetState = H.ITargetState;
-type IWeapon = H.IWeapon;
 describe('CommitMoveButton', () => {
   it('is disabled when ready=false', () => {
     render(
