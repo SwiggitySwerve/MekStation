@@ -6,6 +6,8 @@ import { isDeepStrictEqual } from 'node:util';
 import type { CampaignPollTrace, ContextCampaignWrite } from './unloadDelivery';
 import type { CampaignRecord } from './unloadFlushEvidence';
 
+import { sentText } from './sentBody';
+
 /** A same-origin GET the app worker handles itself; API GETs bypass it.
  * Kept here, not in campaignUnload.ts: unit tests load this module, and
  * campaignUnload.ts imports @playwright/test at runtime.
@@ -71,7 +73,7 @@ export function captureContextCampaignWrites(
     const write: ContextCampaignWrite = {
       url: request.url(),
       method: request.method(),
-      postData: request.postData(),
+      postData: sentText(request),
       elapsedMs,
       serviceWorker,
       resourceType: request.resourceType(),

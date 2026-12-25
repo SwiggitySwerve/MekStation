@@ -63,6 +63,7 @@ import {
   waitForCleanCampaign,
   type SweepWindow,
 } from './helpers/campaignUnload';
+import { sentText } from './helpers/sentBody';
 import {
   captureCampaignPuts,
   compareCampaignPutRecord,
@@ -656,7 +657,7 @@ test.describe('browser cases standing in for engines without static routing', ()
           new URL(response.url()).pathname === `/api/campaigns/${campaignId}`
         ) {
           putResponses.push({
-            postData: response.request().postData(),
+            postData: sentText(response.request()),
             status: response.status(),
           });
         }

@@ -63,6 +63,7 @@ import {
   matchesFlushedCopy,
 } from './campaignFlushedCopy';
 import { snapshotCampaignRoster } from './campaignRosterStore.helpers';
+import { putCampaignSave, sendWaitingSavesNow } from './campaignSaveRequest';
 import { registerCampaignSaveSource } from './campaignSaveSource';
 import {
   INITIAL_CAMPAIGN_SAVE_STATE as INITIAL_STATE,
@@ -745,26 +746,23 @@ async function putLiveCampaign(
       },
     });
   }
-  const response = await fetch(
+  const response = await putCampaignSave(
     `/api/campaigns/${encodeURIComponent(campaignId)}`,
     {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        ...lifecycleRulesRequestHeaders(),
-        ...coopRecordAuthHeaders(campaign),
-      },
-      // A co-op host names the log revision its campaign holds (2.3.61),
-      // which the live host records as what the saved row now includes.
-      body: JSON.stringify({
-        envelope,
-        baseVersion,
-        foldSequence:
-          campaign.coopSession?.mode === 'host'
-            ? heldCampaignHostFoldRevision(campaign.id)
-            : undefined,
-      }),
+      'Content-Type': 'application/json',
+      ...lifecycleRulesRequestHeaders(),
+      ...coopRecordAuthHeaders(campaign),
     },
+    // A co-op host names the log revision its campaign holds (2.3.61),
+    // which the live host records as what the saved row now includes.
+    JSON.stringify({
+      envelope,
+      baseVersion,
+      foldSequence:
+        campaign.coopSession?.mode === 'host'
+          ? heldCampaignHostFoldRevision(campaign.id)
+          : undefined,
+    }),
   ).catch((error: unknown) => {
     throw new RetryableSaveError(
       error instanceof Error ? error.message : 'save failed',
@@ -1500,6 +1498,8 @@ function flushPendingMutationsAction(
   get: PersistenceGet,
 ): CampaignPersistenceStore['flushPendingMutations'] {
   return () => {
+    // An ordinary save this page has begun goes out first, whatever follows.
+    sendWaitingSavesNow();
     const state = get();
     // Nothing pending, already flushed for this pending set, or a copy the
     // server has never seen and must not acquire by accident (the same
