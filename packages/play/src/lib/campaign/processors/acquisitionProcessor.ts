@@ -23,7 +23,7 @@ import {
   updateRequest,
   canAttemptAcquisition,
   normalizeShoppingList,
-  acquisitionInventoryId,
+  deliveredLot,
 } from '../acquisition/shoppingList';
 import {
   type IDayProcessor,
@@ -97,14 +97,7 @@ function processDeliveries(
       );
       // A refit's part is fitted by the refit; it is never a spare.
       if (request.refitOrderId) continue;
-      deliveredItems.push({
-        inventoryId: acquisitionInventoryId(request.id),
-        partId: request.partId,
-        partName: request.partName,
-        quantity: request.quantity,
-        source: 'acquisition',
-        acquiredAt: currentDate.toISOString(),
-      });
+      deliveredItems.push(deliveredLot(request, currentDate));
     }
   }
 

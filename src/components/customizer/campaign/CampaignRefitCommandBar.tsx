@@ -277,12 +277,36 @@ export function CampaignRefitCommandBar({
                 : `This refit costs ${formatCBills(quote.price)}, paid when you order it.`)}
           </p>
         ) : null}
-        {quote && !quote.refusal && quote.toBuy.length > 0 ? (
+        {quote?.onTheWay.length ? (
+          <p
+            className="text-text-theme-primary mt-0.5 text-xs"
+            data-testid="campaign-refit-on-the-way"
+          >
+            Already on the way to your stores: {partList(quote.onTheWay)}.
+          </p>
+        ) : null}
+        {quote &&
+        !quote.refusal &&
+        quote.toBuy.length + quote.onTheWay.length > 0 ? (
           <p
             className="text-text-theme-primary mt-0.5 text-xs"
             data-testid="campaign-refit-delivery"
           >
-            Work starts when the parts you buy have arrived.
+            {quote.toBuy.length === 0
+              ? 'Work starts when they have arrived.'
+              : quote.onTheWay.length === 0
+                ? 'Work starts when the parts you buy have arrived.'
+                : 'Work starts when these and the parts you buy have arrived.'}
+          </p>
+        ) : null}
+        {quote && !quote.refusal && quote.barred.length > 0 ? (
+          <p
+            className="mt-0.5 text-xs text-amber-200"
+            data-testid="campaign-refit-barred"
+          >
+            This campaign finds no extinct parts, and nobody makes{' '}
+            {quote.barred.join(', ')} now. Work would wait until you cancel the
+            refit.
           </p>
         ) : null}
         {quote?.target !== undefined ? (
@@ -300,13 +324,7 @@ export function CampaignRefitCommandBar({
             className="text-text-theme-primary mt-0.5 text-xs"
             data-testid="campaign-refit-stores"
           >
-            From your stores:{' '}
-            {quote.fromStores
-              .map(({ name, quantity }) =>
-                quantity > 1 ? `${quantity} × ${name}` : name,
-              )
-              .join(', ')}
-            .
+            From your stores: {partList(quote.fromStores)}.
           </p>
         ) : null}
         {published.notice ? (
@@ -417,6 +435,15 @@ export function CampaignRefitCommandBar({
     </section>
   );
 }
+
+const partList = (
+  parts: readonly { readonly name: string; readonly quantity: number }[],
+): string =>
+  parts
+    .map(({ name, quantity }) =>
+      quantity > 1 ? `${quantity} × ${name}` : name,
+    )
+    .join(', ');
 
 function unplacedMessage(names: readonly string[]): string {
   const items = Array.from(new Set(names)).map((name) => {
