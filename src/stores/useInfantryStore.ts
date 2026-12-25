@@ -37,6 +37,7 @@ import {
 import { createUnitIdentityActions } from '@/unit-editor/unitStoreIdentityActions';
 import { normalizeInfantryFieldGun } from '@/utils/construction/infantry';
 import { removeMountedInstallationRow } from '@/utils/construction/infantry/infantrySourceMounts';
+import { createSmallUnitQuirkActions } from '@/utils/serialization/smallUnitQuirks';
 
 // Re-export types for convenience
 export type { InfantryStore } from '@/unit-editor/infantryState';
@@ -97,6 +98,7 @@ export function createInfantryStore(
           // =================================================================
 
           ...createUnitIdentityActions<InfantryStore>(set),
+          ...createSmallUnitQuirkActions<InfantryStore>(set),
 
           // =================================================================
           // Classification Actions

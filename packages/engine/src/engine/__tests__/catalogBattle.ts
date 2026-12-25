@@ -105,6 +105,8 @@ export interface ICatalogBattleSetting {
   readonly hills?: readonly (IHexCoordinate & { readonly level?: number })[];
   /** Hexes with water of depth 1. */
   readonly water?: readonly IHexCoordinate[];
+  /** Hexes with a one-story building of this construction factor. */
+  readonly buildings?: readonly (IHexCoordinate & { readonly cf: number })[];
   /** Pilot abilities by unit id. */
   readonly abilities?: Readonly<Record<string, readonly string[]>>;
   /** What the attacker's pilot brings, such as abilities. */
@@ -121,12 +123,26 @@ export interface ICatalogBattleSetting {
 }
 
 function gridWith(setting: ICatalogBattleSetting): IHexGrid {
-  const { woods = [], water = [], hills = [] } = setting;
+  const { woods = [], water = [], hills = [], buildings = [] } = setting;
   const grid = createMinimalGrid(20);
   const hexes = new Map(grid.hexes);
   for (const [coord, terrain] of [
     ...woods.map((at) => [at, TerrainType.HeavyWoods] as const),
     ...water.map((at) => [at, WATER] as const),
+    ...buildings.map(
+      ({ q, r, cf }) =>
+        [
+          { q, r },
+          terrainStringFromFeatures([
+            {
+              type: TerrainType.Building,
+              level: 1,
+              buildingId: `building-${q},${r}`,
+              constructionFactor: cf,
+            },
+          ]),
+        ] as const,
+    ),
   ]) {
     const key = `${coord.q},${coord.r}`;
     const hex = hexes.get(key);

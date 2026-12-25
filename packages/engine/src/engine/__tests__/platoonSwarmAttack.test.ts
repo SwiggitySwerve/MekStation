@@ -15,7 +15,7 @@ import { calculatePhysicalToHit } from '@/utils/gameplay/physicalAttacks';
 import { type ISwarmFacts } from '@/utils/gameplay/physicalAttacks/swarmAttack';
 import { isAdjacentEnemy } from '@/utils/gameplay/physicalTiming';
 
-import { rankAntiMekAttacks } from '../aiLegAttack';
+import { chooseAntiMekOrder } from '../aiLegAttack';
 import { catalogBattle, type ICatalogBattle } from './catalogBattle';
 
 const PLATOON = 'infantry/clan-foot-point-anti-mech-flamer';
@@ -28,7 +28,6 @@ const men = (log: IGameSession): number =>
 /** A battle in which the platoon has just attached to the Atlas. */
 function attached(): ICatalogBattle {
   const battle = catalogBattle(PLATOON, 0);
-  battle.session.advancePhase();
   battle.session.applyPhysicalAttack('attacker', 'target', 'swarm');
   // An attack roll of 12; each die is the first of a pair.
   battle.load([6, 3, 6, 3]);
@@ -139,7 +138,6 @@ it('takes 3D6 when a jump shakes it off', () => {
 it('lets go when ordered, and its battle reads back from a saved log', () => {
   const battle = attached();
   battle.nextWeaponPhase();
-  battle.session.advancePhase();
   battle.session.applyPhysicalAttack('attacker', 'target', 'stop-swarm');
   battle.session.advancePhase();
   expect(units(battle).target.swarmedByUnitId).toBeUndefined();
@@ -171,24 +169,23 @@ it('can reach the Mech in its own hex when turns are sequenced', () => {
 });
 
 it('is what the computer picks over 4 points on a leg', () => {
-  const battle = catalogBattle(PLATOON, 0);
-  battle.session.advancePhase();
-  const { attacker, target } = units(battle);
+  const { attacker, target } = units(catalogBattle(PLATOON, 0));
   expect(
-    rankAntiMekAttacks({
+    chooseAntiMekOrder({
       unit: attacker,
       enemies: [target],
+      attack: null,
+      weapons: [],
+      gunnery: 4,
       piloting: 5,
-    })[0],
-  ).toBe('swarm');
+    }),
+  ).toEqual({ targetId: 'target', attackType: 'swarm' });
 });
 
 it('is brushed off by an arm', () => {
   const battle = attached();
   battle.nextWeaponPhase();
   battle.session.advancePhase();
-  // The platoon, first to act, gives no order.
-  battle.session.completePhysicalAttack('attacker');
   battle.session.applyPhysicalAttack(
     'target',
     'attacker',

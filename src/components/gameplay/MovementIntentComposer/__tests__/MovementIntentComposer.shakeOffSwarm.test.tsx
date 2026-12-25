@@ -15,8 +15,8 @@ it('gives the order from the movement bar', () => {
     'vehicles/Manticore Heavy Tank',
   );
   const { session } = battle;
-  session.advancePhase();
-  session.completePhysicalAttack('target');
+  // The tank, first to act, holds its fire.
+  session.applyVolley('target', []);
   session.applyPhysicalAttack('attacker', 'target', 'swarm');
   battle.load([6, 3, 6, 3]);
   for (let step = 0; step < 10; step += 1) {

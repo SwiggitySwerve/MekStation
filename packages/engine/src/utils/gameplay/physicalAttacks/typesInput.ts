@@ -1,5 +1,6 @@
 import type { FiringArc, IComponentDamageState } from '@/types/gameplay';
 import type { LightCondition } from '@/types/gameplay/EnvironmentalConditions';
+import type { ImprovisedClubType } from '@/types/gameplay/GameSessionAttackEvents';
 
 import type { CriticalSlotManifest } from '../criticalHitResolution';
 import type { IGasAttackFacts } from './gasAttack';
@@ -376,6 +377,13 @@ export interface IPhysicalAttackInput {
   readonly attackerIsGrappleAttacker?: boolean;
   readonly targetIsGrappleAttacker?: boolean;
   readonly attackerChainWhipGrappled?: boolean;
+  /** The improvised club the attacker carries. */
+  readonly attackerCarriedClub?: ImprovisedClubType;
+  /** Lost arms and legs lying in the attacker's hex. */
+  readonly limbsInAttackerHex?: number;
+  /** The attacker's arm in a chain whip grip, and whether the target has one. */
+  readonly attackerChainWhipArm?: 'left' | 'right';
+  readonly targetChainWhipGrappled?: boolean;
   readonly leftArmAesFunctional?: boolean;
   readonly rightArmAesFunctional?: boolean;
   readonly attackerWeightClass?: number;

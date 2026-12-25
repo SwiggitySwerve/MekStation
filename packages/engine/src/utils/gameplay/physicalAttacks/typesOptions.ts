@@ -35,6 +35,8 @@ export interface IChooseBestPhysicalAttackOptions {
   attackerStuck?: boolean;
   attackerUnitType?: string;
   targetUnitType?: string;
+  /** A charge's damage to its own maker grows with it. */
+  targetTonnage?: number;
   targetDistance?: number;
   targetIsSwarming?: boolean;
   targetIsSwarmingInfantryOnAttacker?: boolean;
@@ -86,6 +88,8 @@ export interface IChooseBestPhysicalAttackOptions {
   attackerIsGrappleAttacker?: boolean;
   targetIsGrappleAttacker?: boolean;
   attackerChainWhipGrappled?: boolean;
+  attackerChainWhipArm?: 'left' | 'right';
+  targetChainWhipGrappled?: boolean;
   leftArmAesFunctional?: boolean;
   rightArmAesFunctional?: boolean;
   attackerWeightClass?: number;

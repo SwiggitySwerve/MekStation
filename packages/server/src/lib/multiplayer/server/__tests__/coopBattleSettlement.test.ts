@@ -63,7 +63,10 @@ jest.mock('../coopMissionOutcome', () => {
   const actual = jest.requireActual<typeof import('../coopMissionOutcome')>(
     '../coopMissionOutcome',
   );
-  return { readCoopMissionOutcome: jest.fn(actual.readCoopMissionOutcome) };
+  return {
+    ...actual,
+    readCoopMissionOutcome: jest.fn(actual.readCoopMissionOutcome),
+  };
 });
 
 type Fixture = Awaited<ReturnType<typeof openRouteFixture>>;
