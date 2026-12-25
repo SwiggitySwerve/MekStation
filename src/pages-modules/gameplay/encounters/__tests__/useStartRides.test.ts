@@ -37,15 +37,24 @@ const force = {
   })),
 } as unknown as IForce;
 
-it('offers a platoon the vehicle of its force, by their slots', async () => {
-  const { result } = renderHook(() => useStartRides(force, null));
-  await waitFor(
-    () =>
-      expect(result.current).toEqual({
-        'slot-0': ['slot-1'],
-        'slot-1': [],
-        'slot-3': [],
-      }),
-    { timeout: 20_000 },
-  );
-}, 30_000);
+it.each([
+  ['the vehicle of its force, by their slots', undefined, ['slot-1']],
+  ['no vehicle that a campaign sends later', { 'slot-1': 3 }, []],
+  ['no way to come earlier than its campaign says', { 'slot-0': 3 }, []],
+  ['a vehicle that comes with it', { 'slot-0': 3, 'slot-1': 3 }, ['slot-1']],
+])(
+  'offers a platoon %s',
+  async (_what, arrivals, offered) => {
+    const { result } = renderHook(() => useStartRides(force, null, arrivals));
+    await waitFor(
+      () =>
+        expect(result.current).toEqual({
+          'slot-0': offered,
+          'slot-1': [],
+          'slot-3': [],
+        }),
+      { timeout: 20_000 },
+    );
+  },
+  30_000,
+);

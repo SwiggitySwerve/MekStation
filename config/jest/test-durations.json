@@ -1435,6 +1435,7 @@
   "packages/server/src/lib/campaign/authority/__tests__/soloRecoverySafety.test.ts": 4930,
   "packages/server/src/lib/campaign/authority/__tests__/soloWorkspace.test.ts": 1900,
   "packages/server/src/lib/campaign/battle/__tests__/campaignBattle.test.ts": 9030,
+  "packages/server/src/lib/campaign/battle/__tests__/campaignPassengers.test.ts": 3000,
   "packages/server/src/lib/campaign/battle/__tests__/campaignPhysical.test.ts": 2970,
   "packages/server/src/lib/campaign/battle/__tests__/composedOrders.test.ts": 830,
   "packages/server/src/lib/campaign/battle/__tests__/materializeSoloDeployment.test.ts": 7000,

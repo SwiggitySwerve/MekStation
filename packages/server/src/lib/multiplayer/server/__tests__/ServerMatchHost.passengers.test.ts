@@ -145,7 +145,7 @@ it.each([
   ['a campaign', 'campaign-1', null],
   ['a contract', null, 'contract-1'],
 ])(
-  'refuses the order in a battle of %s',
+  'carries the order out in a battle of %s',
   async (_name, campaignId, contractId) => {
     const { host, session, mirrors, drive, count } = await battleWithApc({
       linkage: {
@@ -159,10 +159,9 @@ it.each([
         : undefined,
     });
     await drive(session().currentState.units.platoon.position, LOAD);
-    expect(count(GameEventType.UnitBoarded)).toBe(0);
-    expect(count(GameEventType.MovementInvalid)).toBe(1);
+    expect(count(GameEventType.UnitBoarded)).toBe(1);
     for (const { currentState } of mirrors())
-      expect(currentState.units.platoon).toBeDefined();
+      expect(currentState.passengers?.platoon.carrierId).toBe('apc');
     await host.closeMatch();
   },
 );

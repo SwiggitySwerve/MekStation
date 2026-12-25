@@ -374,12 +374,13 @@ export default function PreBattlePage(): React.ReactElement {
   const offersSkirmish =
     !resolvedCampaign.campaignId && !resolvedCampaign.conflict;
   const edited = encounter && withEdits(encounter);
-  // A campaign battle takes nobody aboard (`transport/carrier.ts`).
-  const aboard = offersSkirmish ? edited?.mapConfig.aboard : undefined;
+  const aboard = edited?.mapConfig.aboard;
   const playerRides = useStartRides(
-    offersSkirmish ? playerForce : undefined,
+    playerForce,
     aboard,
+    offersSkirmish ? undefined : edited?.mapConfig.arrivals,
   );
+  // A campaign's enemy is not the player's to load.
   const opponentRides = useStartRides(
     offersSkirmish ? opponentForce : undefined,
     aboard,
@@ -422,14 +423,15 @@ export default function PreBattlePage(): React.ReactElement {
   const settingsLocked = isResolving || isSkirmishLaunching || !!retry;
   const startSettings = {
     arrivals: edited.mapConfig.arrivals,
-    // A campaign works its arrivals out itself.
-    ...(offersSkirmish &&
-      !settingsLocked && {
+    ...(!settingsLocked && {
+      // A campaign works its arrivals out itself.
+      ...(offersSkirmish && {
         onArrivals: (arrivals: Readonly<Record<string, number>>) =>
           change({ mapConfig: { ...edited.mapConfig, arrivals } }),
-        onAboard: (next: Readonly<Record<string, string>>) =>
-          change({ mapConfig: { ...edited.mapConfig, aboard: next } }),
       }),
+      onAboard: (next: Readonly<Record<string, string>>) =>
+        change({ mapConfig: { ...edited.mapConfig, aboard: next } }),
+    }),
     aboard,
   };
   const breadcrumbs = buildEncounterBreadcrumbs(encounter.name, {

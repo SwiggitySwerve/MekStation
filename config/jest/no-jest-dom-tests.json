@@ -2564,6 +2564,7 @@
   "packages/server/src/lib/campaign/battle/__tests__/campaignComputerFire.test.ts",
   "packages/server/src/lib/campaign/battle/__tests__/campaignComputerGear.test.ts",
   "packages/server/src/lib/campaign/battle/__tests__/campaignFrontTurret.test.ts",
+  "packages/server/src/lib/campaign/battle/__tests__/campaignPassengers.test.ts",
   "packages/server/src/lib/campaign/battle/__tests__/campaignPhysical.test.ts",
   "packages/server/src/lib/campaign/battle/__tests__/campaignRetreat.test.ts",
   "packages/server/src/lib/campaign/battle/__tests__/campaignShelterFire.test.ts",

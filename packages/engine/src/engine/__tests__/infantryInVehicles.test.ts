@@ -131,24 +131,13 @@ it('refuses a platoon elsewhere, and one that has moved', () => {
   ]);
 });
 
-it('refuses a vehicle without room, an enemy platoon and a campaign battle', () => {
+it('refuses a vehicle without room and an enemy platoon', () => {
   const tank = apcAndPlatoon({}, 'vehicles/Manticore Heavy Tank');
   expect(refusal(move(tank, LOAD))).toEqual(['This unit carries no infantry']);
 
   const foe = apcAndPlatoon({ friend: undefined, foe: PLATOON });
   expect(refusal(move(foe, { kind: 'load', unitIds: ['foe'] }))).toEqual([
     'That unit is not on the board',
-  ]);
-
-  const campaign = apcAndPlatoon();
-  const held = campaign.session as unknown as { session: IGameSession };
-  held.session = {
-    ...held.session,
-    config: { ...held.session.config, contractId: 'contract' },
-  };
-  const { position } = state(campaign).units.friend;
-  expect(refusal(move(campaign, LOAD, position))).toEqual([
-    'Infantry cannot ride in vehicles in campaign battles yet',
   ]);
 });
 

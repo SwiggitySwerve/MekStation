@@ -7,6 +7,7 @@ import { createCampaignBattle } from '../campaignBattle';
 
 export const playerId = 'player-1-awesome-aws-8q';
 export const opponentId = 'opponent-1-locust-lct-1v';
+export const riderId = 'opponent-2-rider';
 
 export function open({
   mapRadius = 9,
@@ -16,6 +17,9 @@ export function open({
   damaged = true,
   opponentDesign = locust as { id: string },
   hexTerrain = undefined as readonly IHexTerrain[] | undefined,
+  /** A unit that starts inside the opponent. */
+  riderDesign = undefined as { id: string } | undefined,
+  turnLimit = 24,
 } = {}) {
   const player = {
     ...adaptUnitFromData(JSON.parse(JSON.stringify(awesome))),
@@ -27,12 +31,21 @@ export function open({
     }),
     id: `opponent-1-${opponentDesign.id}`,
   };
-  const gameUnits = [player, opponent].map((unit, index) => ({
+  const rider = riderDesign && {
+    ...adaptUnitFromData(JSON.parse(JSON.stringify(riderDesign)), {
+      side: GameSide.Opponent,
+    }),
+    id: riderId,
+  };
+  const opponents = rider ? [opponent, rider] : [opponent];
+  const gameUnits = [player, ...opponents].map((unit, index) => ({
     id: unit.id,
     side: unit.side!,
-    unitRef: index ? opponentDesign.id : awesome.id,
+    unitRef: (unit === rider ? riderDesign! : index ? opponentDesign : awesome)
+      .id,
+    ...(unit === rider && { startAboard: opponent.id }),
     name: index ? 'Defender' : 'Leader',
-    pilotRef: index ? 'opfor-pilot' : 'vault-pilot-091',
+    pilotRef: ['vault-pilot-091', 'opfor-pilot', 'opfor-pilot-2'][index],
     gunnery: index ? 4 : 2,
     piloting: 4,
     ...(index || !damaged
@@ -54,7 +67,7 @@ export function open({
     startedAt: '2026-12-14T00:00:00.000Z',
     config: {
       mapRadius,
-      turnLimit: 24,
+      turnLimit,
       victoryConditions: ['destroy_all'],
       optionalRules: ['terrain:clear'],
       seed,
@@ -71,7 +84,7 @@ export function open({
     },
     deployment: {
       playerAdapted: [player],
-      opponentAdapted: [opponent],
+      opponentAdapted: opponents,
       gameUnits,
       unitManifest: { [playerId]: { rosterUnitId: 'chassis-17' } },
       forceId: 'command-lance',

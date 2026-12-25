@@ -105,19 +105,6 @@ it('loads the platoon in its hex, then lets it off', () => {
   );
 });
 
-it('says why nobody gets on in a campaign battle', () => {
-  const session = besideItsPlatoon();
-  const live = session.getSession();
-  showBar(session, {
-    ...live,
-    config: { ...live.config, campaignId: 'campaign' },
-  });
-  expect(screen.queryByRole('button', { name: /oad friend/ })).toBeNull();
-  expect(
-    screen.getByText(/cannot ride in vehicles in campaign battles yet/),
-  ).toBeInTheDocument();
-});
-
 it('keeps the order in view on the board while the order sheet is closed', () => {
   const session = besideItsPlatoon();
   const systems = document.body.appendChild(document.createElement('div'));

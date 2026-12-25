@@ -128,13 +128,21 @@ describe('a platoon set to start in a vehicle', () => {
     );
   });
 
-  const CAMPAIGN: Partial<IGameConfig> = {
-    seed: 7,
-    campaignId: 'campaign',
-    houseRules: reviewHouseRules({ ...DEFAULT_HOUSE_RULES_DRAFT, revision: 1 })
-      .recorded,
-  };
-  it.each<[string, Roster, Partial<IGameConfig>]>([
+  it('starts there in a campaign battle too', () => {
+    const session = open(ABOARD, {
+      seed: 7,
+      campaignId: 'campaign',
+      contractId: 'contract',
+      houseRules: reviewHouseRules({
+        ...DEFAULT_HOUSE_RULES_DRAFT,
+        revision: 1,
+      }).recorded,
+    });
+    expect(passengers(session)).toEqual(['men']);
+    expectReloads(session);
+  });
+
+  it.each<[string, Roster]>([
     [
       'with no room left',
       {
@@ -142,7 +150,6 @@ describe('a platoon set to start in a vehicle', () => {
         second: [PLATOON, { startAboard: 'apc' }],
         more: [PLATOON, { startAboard: 'apc' }],
       },
-      {},
     ],
     [
       'in a vehicle of the other side',
@@ -151,24 +158,19 @@ describe('a platoon set to start in a vehicle', () => {
         'foe-apc': [APC],
         men: [PLATOON, { startAboard: 'foe-apc' }],
       },
-      {},
     ],
-    ["in a 'Mech", { ...ABOARD, apc: [ATLAS] }, {}],
-    ['in a VTOL', { ...ABOARD, apc: [VTOL] }, {}],
+    ["in a 'Mech", { ...ABOARD, apc: [ATLAS] }],
+    ['in a VTOL', { ...ABOARD, apc: [VTOL] }],
     [
       'without the vehicle',
       { ...ABOARD, men: [PLATOON, { startAboard: 'gone' }] },
-      {},
     ],
     [
       'before a vehicle that comes later',
       { ...ABOARD, apc: [APC, { arrivesOnTurn: 3 }] },
-      {},
     ],
-    ['in a campaign battle', ABOARD, CAMPAIGN],
-    ['in a contract battle', ABOARD, { ...CAMPAIGN, contractId: 'contract' }],
-  ])('starts on the map %s', (_why, roster, config) => {
-    const session = open(roster, config);
+  ])('starts on the map %s', (_why, roster) => {
+    const session = open(roster);
     const last = Object.keys(roster).findLast((id) => /^(men|more)$/.test(id))!;
     expect(session.currentState.units[last]).toBeDefined();
     expect(passengers(session)).not.toContain(last);
