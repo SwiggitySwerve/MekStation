@@ -21,7 +21,7 @@ function getAwardsForCategory(
 }
 
 // NPC behavior for all checkers: SKIP — pilot===null means no vault identity;
-// awards are vault-only per Council #2 NPC domain matrix.
+// awards are vault-only.
 
 /** Check awards gated on total kill count. */
 export function checkKillAwards(

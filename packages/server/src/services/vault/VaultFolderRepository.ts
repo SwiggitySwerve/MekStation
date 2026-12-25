@@ -23,10 +23,6 @@ import {
   rowToFolderItem,
 } from '@/services/vault/VaultFolderRepository.helpers';
 
-// =============================================================================
-// Repository
-// =============================================================================
-
 /**
  * Repository for vault folder persistence
  */
@@ -47,13 +43,6 @@ export class VaultFolderRepository {
     this.initialized = true;
   };
 
-  // ===========================================================================
-  // Folder CRUD
-  // ===========================================================================
-
-  /**
-   * Create a new folder
-   */
   readonly createFolder = async (
     name: string,
     options?: {
@@ -97,9 +86,6 @@ export class VaultFolderRepository {
     };
   };
 
-  /**
-   * Get folder by ID
-   */
   readonly getFolderById = async (id: string): Promise<IVaultFolder | null> => {
     await this.initialize();
     const db = getSQLiteService().getDatabase();
@@ -162,9 +148,6 @@ export class VaultFolderRepository {
     return rows.map((row) => rowToFolder(row));
   };
 
-  /**
-   * Update folder name
-   */
   readonly updateFolderName = async (
     id: string,
     name: string,
@@ -180,9 +163,6 @@ export class VaultFolderRepository {
     return result.changes > 0;
   };
 
-  /**
-   * Update folder description
-   */
   readonly updateFolderDescription = async (
     id: string,
     description: string | null,
@@ -200,9 +180,6 @@ export class VaultFolderRepository {
     return result.changes > 0;
   };
 
-  /**
-   * Move folder to new parent
-   */
   readonly moveFolder = async (
     id: string,
     newParentId: string | null,
@@ -273,13 +250,6 @@ export class VaultFolderRepository {
     return result.changes > 0;
   };
 
-  // ===========================================================================
-  // Folder Items
-  // ===========================================================================
-
-  /**
-   * Add item to folder
-   */
   readonly addItemToFolder = async (
     folderId: string,
     itemId: string,
@@ -295,7 +265,6 @@ export class VaultFolderRepository {
         VALUES (?, ?, ?, ?)
       `).run(folderId, itemId, itemType, now);
 
-      // Update item count
       this.updateFolderItemCount(folderId);
 
       return true;
@@ -304,9 +273,6 @@ export class VaultFolderRepository {
     }
   };
 
-  /**
-   * Remove item from folder
-   */
   readonly removeItemFromFolder = async (
     folderId: string,
     itemId: string,
@@ -328,9 +294,6 @@ export class VaultFolderRepository {
     return result.changes > 0;
   };
 
-  /**
-   * Get all items in a folder
-   */
   readonly getFolderItems = async (
     folderId: string,
   ): Promise<IFolderItem[]> => {
@@ -387,7 +350,6 @@ export class VaultFolderRepository {
       )
       .run(itemId, itemType);
 
-    // Update item counts
     for (const folder of folders) {
       this.updateFolderItemCount(folder.id);
     }
@@ -395,13 +357,6 @@ export class VaultFolderRepository {
     return result.changes;
   };
 
-  // ===========================================================================
-  // Helper Methods
-  // ===========================================================================
-
-  /**
-   * Update the item count for a folder
-   */
   private updateFolderItemCount(folderId: string): void {
     const db = getSQLiteService().getDatabase();
     const now = new Date().toISOString();
@@ -415,10 +370,6 @@ export class VaultFolderRepository {
     `).run(folderId, now, folderId);
   }
 }
-
-// =============================================================================
-// Singleton
-// =============================================================================
 
 const vaultFolderRepositoryFactory: SingletonFactory<VaultFolderRepository> =
   createSingleton((): VaultFolderRepository => new VaultFolderRepository());

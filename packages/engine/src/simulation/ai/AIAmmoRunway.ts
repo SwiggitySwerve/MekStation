@@ -5,7 +5,7 @@ import {
 /**
  * AI Ammo Runway — turns-of-fire projection.
  *
- * Per `add-ai-resource-planning` design D2: the legacy bot's ammo model is
+ * The legacy bot's ammo model is
  * binary — a weapon with `ammo[weaponId] <= 0` is culled, but a weapon with
  * two shots left is treated exactly like one with forty. The bot empties an
  * autocannon early and is left with a dead-weight ton of nothing.

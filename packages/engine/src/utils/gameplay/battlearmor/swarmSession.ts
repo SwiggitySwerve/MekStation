@@ -289,6 +289,7 @@ export function resolveJumpShakeOff<Log extends ICombatLog>(
     const ground = grid
       ? terrainPilotingModifier(
           terrainFeaturesFromTag(terrainAt(grid, unit.position)),
+          unit.abilities,
         )
       : 0;
     const check: IPendingPSR = {

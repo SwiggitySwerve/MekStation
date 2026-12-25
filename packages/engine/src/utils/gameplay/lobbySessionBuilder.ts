@@ -53,7 +53,7 @@ export function buildLobbyGameData(
     throw new Error('Guest peer is not assigned');
   }
 
-  // Per `add-p2p-game-session-sync` § 6.2: host picks which game-side
+  // Host picks which game-side
   // they own. `'player'` (default) → host=Player, guest=Opponent;
   // `'opponent'` flips the mapping. The lobby-side → game-side
   // assignment must propagate into both `IGameUnit.side` AND the

@@ -59,7 +59,7 @@ export class InMemoryMatchStore
   private readonly records = new Map<string, IMatchRecord>();
   readonly homeGuests: IHomeGuestBook = new InMemoryHomeGuestBook();
   /**
-   * Wave 3b: secondary index `normalizedRoomCode -> matchId`. Updated
+   * Secondary index `normalizedRoomCode -> matchId`. Updated
    * on every meta mutation that touches `roomCode`. Cleared when the
    * match transitions to `active`/`completed` so an invite stops
    * resolving once the match starts.
@@ -140,8 +140,8 @@ export class InMemoryMatchStore
   };
 
   /**
-   * Append a whole command atomically (umbrella task 2.2 - the in-memory
-   * store as a CONTRACT-COMPATIBLE dev/test adapter).
+   * Append a whole command atomically (the in-memory
+   * store is a CONTRACT-COMPATIBLE dev/test adapter).
    *
    * Deliberately identical in behaviour to `DurableMatchStore`, and
    * proven so by a shared contract suite rather than by inspection. A
@@ -452,7 +452,7 @@ export class InMemoryMatchStore
     const nextMeta = patchMatchMeta(before, patch);
     this.assertRoomCodeAvailable(nextMeta);
     rec.meta = deepFreeze(eventStorageCopy(nextMeta));
-    // Wave 3b: keep the roomCode index in sync. Invite codes are valid
+    // Keep the roomCode index in sync. Invite codes are valid
     // ONLY while the match is in `lobby` status (per spec 4.4).
     if (before.roomCode && before.roomCode !== rec.meta.roomCode) {
       this.roomCodeIndex.delete(normalizeRoomCode(before.roomCode));
@@ -492,7 +492,7 @@ export class InMemoryMatchStore
 
   /**
    * Enumerate every tracked match, optionally filtered by `status`.
-   * `add-matchmaking-and-spectator` (M3, design D2): the joinable-lobby
+   * The joinable-lobby
    * and spectatable-match queries read through this method. A `closed`
    * record reports its `completed` meta — consistent with `getMatchMeta`.
    */
@@ -506,7 +506,7 @@ export class InMemoryMatchStore
   };
 
   /**
-   * `add-matchmaking-and-spectator` (M3): expose the same recovery hook
+   * Expose the same recovery hook
    * `DurableMatchStore` has so `isRecoverableMatchStore` is consistent
    * across stores. The in-memory store has nothing to recover after a
    * process restart, but a test-time store CAN hold `active` matches.

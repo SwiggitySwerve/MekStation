@@ -64,8 +64,7 @@ export const VIEWER_DELIVERY_ACK_SCHEMA_SQL = `
 `;
 
 /**
- * Persist a participant's highest contiguous applied delivery receipt
- * (umbrella 5.1, "Acknowledgements Are Durable After Application").
+ * Persist a participant's highest contiguous applied delivery receipt.
  *
  * MONOTONIC by construction: the UPDATE arm only raises the stored
  * value. A late or replayed ack for an older sequence is a no-op, so a

@@ -49,13 +49,14 @@ export function binsForShot(bins: Bins, homing: boolean | undefined): Bins {
 
 /**
  * The enemy unit the round follows: one that TAG marked this turn within 8
- * hexes of the aimed hex. MegaMek asks the player between several; here it is
+ * hexes of the aimed hex. Between several it is the one the order names, else
  * the one nearest to the aimed hex.
  */
 export function homingTarget(
   units: Readonly<Record<string, IUnitGameState>>,
   attackerId: string,
   hex: IHexCoordinate,
+  preferredId?: string,
 ): IUnitGameState | undefined {
   const side = units[attackerId]?.side;
   return Object.values(units)
@@ -67,6 +68,8 @@ export function homingTarget(
         hexDistance(unit.position, hex) <= HOMING_RADIUS,
     )
     .sort(
-      (a, b) => hexDistance(a.position, hex) - hexDistance(b.position, hex),
+      (a, b) =>
+        Number(b.id === preferredId) - Number(a.id === preferredId) ||
+        hexDistance(a.position, hex) - hexDistance(b.position, hex),
     )[0];
 }

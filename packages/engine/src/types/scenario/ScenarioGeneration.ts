@@ -10,9 +10,7 @@ import type { IMapPreset, IBattleModifier } from './ScenarioEnvironment';
 import type { IOpForGeneratorResult } from './ScenarioOpFor';
 import type { IScenarioTemplate } from './ScenarioTemplates';
 
-// =============================================================================
 // Complete Scenario Configuration
-// =============================================================================
 
 /**
  * Complete generated scenario configuration.

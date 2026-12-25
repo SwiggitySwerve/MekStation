@@ -5,7 +5,7 @@
  * Renders the bottom-most layer of a terrain hex so higher ground reads
  * as lighter and lower ground as darker.
  *
- * Formula (D3):
+ * Formula:
  * - Clamp elevation to [MIN_ELEVATION, MAX_ELEVATION] (BattleTech range).
  * - Base neutral lightness BASE_LIGHTNESS at elevation 0.
  * - +LIGHTNESS_STEP_PERCENT per level above 0, -LIGHTNESS_STEP_PERCENT

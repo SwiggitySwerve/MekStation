@@ -79,6 +79,7 @@ function dropOnSwarmer<Log extends ICombatLog>(
     additionalModifier: board
       ? terrainPilotingModifier(
           terrainFeaturesFromTag(terrainAt(board, unit.position)),
+          unit.abilities,
         )
       : 0,
     triggerSource: squadId,

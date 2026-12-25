@@ -5,10 +5,6 @@
  * Uses 6-character alphanumeric codes (excluding confusing chars like I/O/0/1).
  */
 
-// =============================================================================
-// Constants
-// =============================================================================
-
 /** Room code length */
 export const ROOM_CODE_LENGTH = 6;
 
@@ -19,9 +15,7 @@ export const ROOM_CODE_LENGTH = 6;
  */
 const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
-// =============================================================================
 // Generation
-// =============================================================================
 
 /**
  * Generate a random room code.
@@ -35,9 +29,7 @@ export function generateRoomCode(): string {
   ).join('');
 }
 
-// =============================================================================
 // Formatting
-// =============================================================================
 
 /**
  * Format a room code for display.
@@ -66,9 +58,7 @@ export function normalizeRoomCode(input: string): string {
     .slice(0, ROOM_CODE_LENGTH);
 }
 
-// =============================================================================
 // Validation
-// =============================================================================
 
 /**
  * Validate a room code.
@@ -103,9 +93,7 @@ export function parseRoomCode(input: string): string | null {
   return isValidRoomCode(normalized) ? normalized : null;
 }
 
-// =============================================================================
 // Display Helpers
-// =============================================================================
 
 /**
  * Get the placeholder pattern for room code input.

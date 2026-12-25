@@ -10,9 +10,7 @@
 
 import type { IForceSummary } from './forceSummary';
 
-// =============================================================================
 // Public Types
-// =============================================================================
 
 /** Severity tier driving the panel's visual accent and decision hint. */
 export type DeltaSeverity = 'low' | 'moderate' | 'high';
@@ -61,9 +59,7 @@ interface IForceComparison {
   readonly bvRatio: number;
 }
 
-// =============================================================================
 // Severity Thresholds (per spec § 3.4)
-// =============================================================================
 
 const BV_RATIO_HIGH = 1.25;
 const BV_RATIO_MODERATE = 1.1;
@@ -87,9 +83,7 @@ const SEVERITY_RANK: Record<DeltaSeverity, number> = {
   high: 2,
 };
 
-// =============================================================================
 // Severity Helpers
-// =============================================================================
 
 /**
  * BV severity — driven by the ratio (max / min) so a 25% advantage
@@ -146,10 +140,6 @@ function skillDelta(
   const value = player - opponent;
   return { value, severity: skillSeverity(value) };
 }
-
-// =============================================================================
-// Public API
-// =============================================================================
 
 /**
  * Diff two force summaries. Returns a fully-populated comparison —
@@ -214,9 +204,7 @@ export function compareForces(
   return { player, opponent, deltas, bvRatio };
 }
 
-// =============================================================================
 // Render Helpers
-// =============================================================================
 
 /**
  * For each metric, "player advantage" means a different sign:
@@ -352,14 +340,12 @@ export function getHighestSeverity(
   return top;
 }
 
-// =============================================================================
 // Metric Display Order
-// =============================================================================
 
 /**
  * Canonical metric order for table rendering. Matches the spec's
  * "Total BV, Total Tonnage, Heat Dissipation, Avg Gunnery, Avg
- * Piloting, Weapon DPT Potential" sequence (task 4.3).
+ * Piloting, Weapon DPT Potential" sequence.
  */
 export const FORCE_COMPARISON_METRIC_ORDER: readonly ForceComparisonMetric[] = [
   'totalBV',

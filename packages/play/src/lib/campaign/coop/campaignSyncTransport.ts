@@ -31,6 +31,7 @@ import {
 } from '@/types/multiplayer/Protocol';
 import { logger } from '@/utils/logger';
 
+import { trackCampaignGmAway } from './campaignGmAway';
 import { markCoopSessionEnded } from './coopSessionEnded';
 
 export type CampaignSyncFrameHandler = (message: IServerMessage) => void;
@@ -532,8 +533,10 @@ function setActiveTransport(
   next: ICampaignSyncTransport | null,
 ): void {
   if ((activeTransports.get(matchId) ?? null) === next) return;
-  if (next) activeTransports.set(matchId, next);
-  else activeTransports.delete(matchId);
+  if (next) {
+    activeTransports.set(matchId, next);
+    trackCampaignGmAway(next);
+  } else activeTransports.delete(matchId);
   [...(activeObservers.get(matchId) ?? [])].forEach((observer) => {
     try {
       observer();

@@ -5,9 +5,7 @@ import type {
   ModifierEffect,
 } from './ScenarioEnums';
 
-// =============================================================================
 // Battle Modifier Interface
-// =============================================================================
 
 /**
  * When a modifier can apply.
@@ -68,9 +66,7 @@ export interface IBattleModifier {
   readonly tags: readonly string[];
 }
 
-// =============================================================================
 // Terrain/Map Generation Interface
-// =============================================================================
 
 /**
  * Terrain feature configuration.

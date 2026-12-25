@@ -8,9 +8,7 @@ import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { ALL_ERAS, Era, isYearInEra } from '@/types/temporal/Era';
 
-// =============================================================================
 // Parsing Maps
-// =============================================================================
 
 /**
  * Tech base string to enum mapping
@@ -65,10 +63,6 @@ const ERA_MAP = new Map<string, Era>([
   ['IL-CLAN', Era.IL_CLAN],
 ]);
 
-// =============================================================================
-// Helper Functions
-// =============================================================================
-
 /**
  * Generic map-based parser with default value
  */
@@ -81,9 +75,7 @@ function parseFromMap<T>(
   return map.get(normalized) ?? defaultValue;
 }
 
-// =============================================================================
 // Parser Functions
-// =============================================================================
 
 export const parseTechBase = (value: string): TechBase =>
   parseFromMap(value, TECH_BASE_MAP, TechBase.INNER_SPHERE);
