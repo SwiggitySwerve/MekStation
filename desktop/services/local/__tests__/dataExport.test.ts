@@ -309,6 +309,7 @@ describe('exportUserData', () => {
   });
 
   it('refuses a copy that SQLite can read but reports as damaged', async () => {
+    const log = jest.spyOn(console, 'error').mockImplementation(() => {});
     const damaged = path.join(root, 'broken', 'damaged.db');
     await liveDatabase(
       damaged,
@@ -321,11 +322,15 @@ describe('exportUserData', () => {
         { ...sources, databases: { ...sources.databases, main: damaged } },
         destination,
       ),
-    ).rejects.toMatchObject({
-      message:
-        'Campaigns, units and pilots could not be read. The stored data may be damaged.',
-      cause: { message: expect.stringContaining('it is damaged') as string },
-    });
+    ).rejects.toThrow(
+      'Campaigns, units and pilots could not be read. The stored data may be damaged.',
+    );
+    expect(log).toHaveBeenCalledWith(
+      'Could not export mekstation.db:',
+      expect.objectContaining({
+        message: expect.stringContaining('it is damaged') as string,
+      }),
+    );
     await expect(fs.access(destination)).rejects.toThrow();
   });
 

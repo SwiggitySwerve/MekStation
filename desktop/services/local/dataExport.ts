@@ -133,9 +133,9 @@ async function writeExport(
       await copyDatabase(source, copy);
     } catch (error) {
       if (isDiskFull(error)) throw error;
+      console.error(`Could not export ${name}:`, error);
       throw new Error(
         `${holds} could not be read. The stored data may be damaged.`,
-        { cause: error },
       );
     }
     await zip.addFile(`databases/${name}`, copy);
