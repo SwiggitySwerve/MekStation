@@ -12,7 +12,7 @@ import {
 const DEMO_PLAYBACK = affordance({
   label: 'play or pause the lesson',
   role: 'button',
-  name: /^(?:Play|Pause|Play again)$/,
+  name: /^(?:Play|Pause|Play Again)$/,
 });
 
 /** Standalone gameplay and dashboard routes. */
@@ -143,10 +143,10 @@ export const standalonePrimaryEntries: readonly SweptScreenEntry[] = [
       affordance({
         label: 'previous step',
         role: 'button',
-        name: /^Previous step$/,
+        name: /^Previous Step$/,
       }),
       DEMO_PLAYBACK,
-      affordance({ label: 'next step', role: 'button', name: /^Next step$/ }),
+      affordance({ label: 'next step', role: 'button', name: /^Next Step$/ }),
     ],
     canvasLocator: COMBAT_HEX_MAP_CANVAS_TARGET,
     quarantine: [],

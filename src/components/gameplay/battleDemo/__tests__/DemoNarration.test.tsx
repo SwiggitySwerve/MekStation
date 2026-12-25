@@ -57,7 +57,7 @@ const CHARGE: IDemoStep = {
   },
 };
 
-const region = () => screen.getByRole('region', { name: 'Current action' });
+const region = () => screen.getByRole('region', { name: 'Current Action' });
 
 describe('the guided battle narration', () => {
   it('puts the attacker and target around a sword and labels the move once, without a third line of losses', () => {
@@ -90,7 +90,7 @@ describe('the guided battle narration', () => {
   it('marks a shot review as a historical frame of a settled volley on both sides of impact', () => {
     const clock = testClock(0.2);
     render(<DemoNarration step={REVIEW} clock={clock} />);
-    expect(region()).toHaveTextContent('Shot review 2 of 3 · before impact');
+    expect(region()).toHaveTextContent('Shot Review 2 of 3 · before impact');
     const heading = screen.getByRole('heading');
     expect(heading).toHaveAccessibleName(
       'Alpha Wolverine fires at Ogre Hunchback',
@@ -105,7 +105,7 @@ describe('the guided battle narration', () => {
     expect(region()).not.toHaveTextContent(REVIEW.title);
     expect(region()).toHaveTextContent('Volley already settled');
     clock.set(DEMO_IMPACT_PROGRESS);
-    expect(region()).toHaveTextContent('Shot review 2 of 3 · after impact');
+    expect(region()).toHaveTextContent('Shot Review 2 of 3 · after impact');
     expect(heading).toHaveAttribute('title', REVIEW.title);
     expect(heading).toHaveAccessibleName(
       'Alpha Wolverine fires at Ogre Hunchback',
@@ -132,14 +132,14 @@ describe('the guided battle narration', () => {
     expect(region()).not.toHaveTextContent(REVIEW.description);
     clock.set(DEMO_IMPACT_PROGRESS);
     expect(region()).toHaveTextContent('CT destroyed');
-    expect(screen.getByTitle('Center torso')).toHaveTextContent('CT');
+    expect(screen.getByTitle('Center Torso')).toHaveTextContent('CT');
     expect(screen.getByRole('heading')).toHaveAccessibleName(
       'Alpha Wolverine fires at Ogre Hunchback',
     );
     expect(region()).toHaveTextContent('PPC');
     expect(region()).toHaveTextContent('Rolled 9 vs 8+');
     expect(region()).not.toHaveTextContent(REVIEW.description);
-    screen.getByRole('button', { name: 'Action details' }).click();
+    screen.getByRole('button', { name: 'Action Details' }).click();
     expect(showDetails).toHaveBeenCalledTimes(1);
   });
 

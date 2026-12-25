@@ -22,7 +22,7 @@ Read the log left to right. The acting unit is on the left, the action icon stay
 
 Each weapon gets its own line. **SL**, **ML** and **LL** are small, medium and large lasers. **MG** is a machine gun. A crosshair marks a declaration. When two lines share a step number, either plays the same declaration. Select the step for the full weapon names.
 
-Open **Action details** to see where the damage landed. **LT 7** means seven points of left torso armor. **RA** is the right arm, **LL** is the left leg and **IS** is internal structure. For a jump attack, the swords mark impact and the down arrow marks landing damage. A volley groups hits by unit. Step through individual shots to see the weapon, roll and damage.
+Open **Action Details** to see where the damage landed. **LT 7** means seven points of left torso armor. **RA** is the right arm, **LL** is the left leg and **IS** is internal structure. For a jump attack, the swords mark impact and the down arrow marks landing damage. A volley groups hits by unit. Step through individual shots to see the weapon, roll and damage.
 
 From **Games**, choose **New Game (Demo)** to pilot an Atlas AS7-D against a Hunchback HBK-4G. Roll initiative to start. Reloading starts a fresh duel. The demo leaves your saved games and battle history alone.
 
@@ -96,7 +96,7 @@ The two shaded areas show where you can walk or run. The dark lines show where m
 
 A running turn on pavement can require a piloting roll, even if you only change your final facing there. Review the warning before you lock in the order.
 
-Before you plot anything, **Hold position** keeps the unit where it is with no movement heat. A route, facing change or posture gives you a draft to review before you commit.
+Before you plot anything, **Hold Position** keeps the unit where it is with no movement heat. A route, facing change or posture gives you a draft to review before you commit.
 
 Choose the route arrow at the bottom right to see which speeds fit your route. One chevron means Walk, two mean Run and two pointing up mean Jump. Choose a speed to see MP spent and available, heat, defense and the modifier to your own shots. A triangle opens the piloting checks. The ellipsis opens cost, posture, unit actions and the map key.
 

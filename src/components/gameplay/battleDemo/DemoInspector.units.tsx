@@ -94,7 +94,7 @@ export function DemoUnitsPanel({
     >
       {step.review && (
         <p className="sr-only">
-          Shot review · {step.review.number} of {step.review.count}
+          Shot Review · {step.review.number} of {step.review.count}
         </p>
       )}
       {renderTeam('Allied', teams.allied, 'bg-tactical-allied')}
@@ -132,12 +132,12 @@ function VolleyBreakdown({
   );
   return (
     <section
-      aria-label="Volley results"
+      aria-label="Volley Results"
       data-testid="demo-volley-breakdown"
       className="border-tactical-border mt-1 border-t"
     >
       <h3 className="text-tactical-text-muted px-3 py-1 text-[11px] font-semibold tracking-wide uppercase">
-        Review shots
+        Review Shots
       </h3>
       {volley.map((shot) => {
         const { attackerId, targetId, hit, roll, toHitNumber } = shot.payload;
@@ -271,7 +271,7 @@ function UnitCard({
             <span className="text-tactical-danger text-[11px] font-semibold tracking-wide uppercase">
               <span>Destroyed</span>
               {token.armorPipState?.locations.centerTorso === 'destroyed' &&
-                ' · Center torso'}
+                ' · Center Torso'}
             </span>
           ) : (
             <span className="text-tactical-text-secondary inline-flex items-center gap-1 text-[11px] tabular-nums">

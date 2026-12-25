@@ -134,14 +134,31 @@ export function isMinimalGroundMover(capability: IMovementCapability): boolean {
 }
 
 /**
- * The walking MP the battle's conditions and gravity leave, before heat.
+ * Whether heat takes walking MP. It takes none from an aircraft (MegaMek
+ * 48fcb2f64 Aero.java:471-520) or from a Land-Air 'Mech in fighter mode, the
+ * only one in which it is wheeled (LandAirMek.java:408-475). A QuadVee driving
+ * as a vehicle makes no heat by moving but is slowed (QuadVee.java:210-227).
  */
+function heatSlows({
+  movementHeatProfile,
+  movementMode,
+  unitHeightProfile,
+}: IMovementCapability): boolean {
+  if (unitHeightProfile?.kind === 'lam') return movementMode !== 'wheeled';
+  return (
+    movementHeatProfile !== 'none' || unitHeightProfile?.kind === 'quadvee'
+  );
+}
+
+/** The walking MP the battle's conditions, gravity and heat leave. */
 export function walkMPInConditions(
-  { walkMP, conditionsMPLost = 0, gravity = 1 }: IMovementCapability,
+  capability: IMovementCapability,
   heatPenalty = 0,
 ): number {
+  const { walkMP, conditionsMPLost = 0, gravity = 1 } = capability;
+  const heatLoss = heatSlows(capability) ? heatPenalty : 0;
   return scaleMovementPoints(
-    Math.max(0, walkMP - Math.max(0, heatPenalty) - conditionsMPLost),
+    Math.max(0, walkMP - Math.max(0, heatLoss) - conditionsMPLost),
     gravity,
   );
 }

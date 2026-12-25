@@ -266,20 +266,31 @@ export function collapsedSince(
   });
 }
 
+/**
+ * What a building that came down does to `unit` in its hex, before infantry's
+ * multiples: a tenth of its factor times the floors above the unit, rounded up.
+ */
+export function collapseDamage(
+  unit: IUnitGameState,
+  { constructionFactor, floors }: Omit<ICollapse, 'hex'>,
+): number {
+  const elevation = floorOf(unit);
+  if (unit.isAirborne || elevation > floors) return 0;
+  // A unit on the roof counts as on the top floor.
+  const floor = elevation === floors ? floors - 1 : elevation;
+  return Math.ceil((constructionFactor * (floors - floor)) / 10);
+}
+
 /** One unit under a building that came down. */
 function crush<Log extends ICombatLog>(
   log: Log,
   unit: IUnitGameState,
-  { constructionFactor, floors }: ICollapse,
+  collapse: ICollapse,
   d6Roller: D6Roller,
   grid: IHexGrid | undefined,
 ): Log {
   const combat = unit.combatState;
-  const elevation = floorOf(unit);
-  if (unit.isAirborne || elevation > floors) return log;
-  // A unit on the roof counts as on the top floor.
-  const floor = elevation === floors ? floors - 1 : elevation;
-  const base = Math.ceil((constructionFactor * (floors - floor)) / 10);
+  const base = collapseDamage(unit, collapse);
   if (base <= 0) return log;
 
   const blow = { targetId: unit.id, sourceId: unit.id };
@@ -305,7 +316,7 @@ function crush<Log extends ICombatLog>(
       groups,
       arc: FiringArc.Front,
       fromFront: true,
-      table: elevation === floors ? 'normal' : 'punch',
+      table: floorOf(unit) === collapse.floors ? 'normal' : 'punch',
     },
     { d6Roller, grid },
   ).reduce(appendEvent, log);
