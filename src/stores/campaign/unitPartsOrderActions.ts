@@ -1,7 +1,7 @@
 import { partAvailability } from '@/lib/campaign/acquisition/partTechnology';
+import { DEFAULT_PART_AVAILABILITY } from '@/lib/campaign/acquisition/shoppingList';
 import { unitPartsOrder } from '@/lib/campaign/acquisition/unitPartsOrder';
 import { orderPriceRefusal } from '@/lib/campaign/repair/orderPayment';
-import { UNRATED_PART_AVAILABILITY } from '@/types/campaign/acquisition/acquisitionTypes';
 
 import {
   addAcquisitionRequest,
@@ -32,7 +32,7 @@ export async function orderUnitParts(
         ...need,
         availability:
           partAvailability(campaign, need.partId, year) ??
-          UNRATED_PART_AVAILABILITY,
+          DEFAULT_PART_AVAILABILITY,
       });
       // `saveTrade` puts the campaign back.
       if (!applied) throw new Error(reason ?? 'The order was refused.');
