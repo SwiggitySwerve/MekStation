@@ -3,9 +3,6 @@
  * dotted vertical lines at every `TurnStarted` and `PhaseChanged`
  * event. Hovering a line reveals a tooltip with the turn number and
  * human-readable phase name (e.g. "Turn 7 — Weapon Attack").
- *
- * Per `add-replay-timeline-markers` (combat-analytics delta —
- * "Replay Timeline Key-Moment Markers Contract").
  */
 
 import React, { useMemo } from 'react';

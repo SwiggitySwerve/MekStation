@@ -72,7 +72,9 @@ CampaignNewDayManager.java:2230-2258).
 - **The employer's units** (`employerAllies.ts`) are drawn when a mercenary
   company is offered a battle and saved with it: one 'Mech under House command, two under
   Integrated, medium ones, or light ones for a force on patrol or in training.
-  The computer plays them. They do not count towards the enemy's strength, and
+  On an airless world none comes that would die there (`needsAir`).
+  The computer plays them, in a co-op mission the server; they have no owner
+  there. They do not count towards the enemy's strength, and
   nothing that happens to them reaches the roster, the pay or the salvage. Each one
   destroyed takes 1 from the contract's score (`destroyedAllies`). In a
   breakthrough they count among the units that must leave the map.

@@ -1,21 +1,19 @@
 /**
- * HeatEffectLedger (change `attack-phase-intent-composer`, phase 2,
- * task 2.3).
+ * HeatEffectLedger
  *
  * Live totals for the composed volley — weapon heat over banked movement
  * heat, net heat after dissipation, expected damage, volley hit
- * probability — plus the ALWAYS-VISIBLE threshold chips (`attack-phase-intent-composer` design D10):
+ * probability — plus the ALWAYS-VISIBLE threshold chips:
  * the Shutdown and Ammo chips are permanent fixtures whose STATE changes
  * (safe / risk / auto), never their presence, so the player always knows
  * where the thresholds sit. Legal-but-hot compositions are NEVER blocked
- * here — heat is a strategic resource (Live Feasibility Gating Never
- * Blocks Heat).
+ * here — heat is a strategic resource.
  *
  * Projected heat leads the panel and carries the worst threshold
  * consequence, so the cost of the volley reads before the detail.
  *
  * All numbers arrive via the pure ledger model (`buildLedgerModel`) —
- * heat SSOT (`packages/engine/src/constants/heat.ts`) + phase-1 totals.
+ * heat constants (`packages/engine/src/constants/heat.ts`) + volley totals.
  */
 
 import React from 'react';
