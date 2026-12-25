@@ -62,6 +62,7 @@ import {
   type UnitOrder,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { flyStraightOn } from '@/utils/gameplay/aerospace/flightAction';
+import { chooseArrivalHex } from '@/utils/gameplay/arrivalHex';
 import {
   dispatchVibroClawAttack,
   type VibroClawDispatchResult,
@@ -919,6 +920,14 @@ export class InteractiveSession
     this.assertActiveForAction();
     this.runtimeContext.setSession(
       chooseC3Network(this.session, unitId, peerId),
+    );
+  };
+
+  /** Where a unit still on its way is to arrive (`arrivalHex`). */
+  chooseArrivalHex = (unitId: string, hex: IHexCoordinate | null): void => {
+    this.assertActiveForAction();
+    this.runtimeContext.setSession(
+      chooseArrivalHex(this.session, this.grid, unitId, hex),
     );
   };
 

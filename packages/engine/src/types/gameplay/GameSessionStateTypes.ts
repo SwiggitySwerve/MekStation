@@ -1132,11 +1132,19 @@ export interface IGameState {
     readonly crippledAtStart: readonly string[];
   };
   /**
-   * Units still on their way, as they will arrive, and the turn they are due.
+   * Units still on their way, as they will arrive, the turn they are due and
+   * the hex their side chose for them.
    * Absent when none is. Owner: `utils/gameplay/reinforcements.ts`.
    */
   readonly reinforcements?: Readonly<
-    Record<string, { readonly turn: number; readonly unit: IUnitGameState }>
+    Record<
+      string,
+      {
+        readonly turn: number;
+        readonly unit: IUnitGameState;
+        readonly hex?: IHexCoordinate;
+      }
+    >
   >;
   /** Victory points so far, in a battle for control points. */
   readonly victoryPoints?: Readonly<Record<MissionSide, number>>;

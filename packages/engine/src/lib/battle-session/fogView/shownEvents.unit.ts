@@ -31,6 +31,7 @@ import type {
   ITransferDamagePayload,
   ITrooperKilledPayload,
   ITurretLockedPayload,
+  IArrivalHexChosenPayload,
   IUnitArrivedPayload,
   IUnitDestroyedPayload,
   IUnitEjectedPayload,
@@ -49,6 +50,7 @@ import { PSRTrigger } from '@/types/gameplay/PSRTriggerCodes';
 import { displacements } from './shownEvents.movement';
 import {
   COMMAND_DICE,
+  orderRule,
   subjectRule,
   partyRule,
   unitRule,
@@ -99,6 +101,11 @@ export const UNIT_RULES = {
       killerUnitId: { killer: 'contact' },
     } satisfies Record<keyof IUnitDestroyedPayload, Field>,
   ),
+  [GameEventType.ArrivalHexChosen]: orderRule({
+    unitId: 'owner',
+    hex: 'owner',
+    taken: 'owner',
+  } satisfies Record<keyof IArrivalHexChosenPayload, Field>),
   [GameEventType.UnitArrived]: unitRule({
     unitId: 'contact',
     position: 'contact',

@@ -17,6 +17,7 @@ import {
 } from '@/types/gameplay';
 import { battleSides } from '@/utils/gameplay/battleSides';
 import { applyEvent, deriveState } from '@/utils/gameplay/gameState';
+import { battleUnit } from '@/utils/gameplay/gameState/reinforcementState';
 import { isGhostTargetChoice } from '@/utils/gameplay/ghostTargetState';
 export {
   isMatchWireSealedDeclaration,
@@ -119,7 +120,8 @@ export function createMatchWireSealedChoiceAudienceContext(
         );
       }
       const actorId = declarationActorId(event);
-      const side = actorId === null ? undefined : state.units[actorId]?.side;
+      const side =
+        actorId === null ? undefined : battleUnit(state, actorId)?.side;
       return side !== undefined && sides.includes(side);
     },
   };

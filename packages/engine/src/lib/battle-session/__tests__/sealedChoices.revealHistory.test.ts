@@ -197,24 +197,28 @@ describe('sealed choice reveal history', () => {
       ...base(2, GameEventType.UnitOrderGiven),
       payload: { unitId: 'red', order: 'lay-charges' satisfies UnitOrder },
     };
-    const shown = weapon(3, 'red');
+    const arrival: IGameEvent = {
+      ...base(3, GameEventType.ArrivalHexChosen),
+      payload: { unitId: 'red', hex: { q: 3, r: 0 } },
+    };
+    const shown = weapon(4, 'red');
     const close = createPhaseChangedEvent(
       GAME,
-      4,
+      5,
       1,
       GamePhase.WeaponAttack,
       GamePhase.PhysicalAttack,
     );
-    const unshown = physical(5, 'red');
+    const unshown = physical(6, 'red');
     const end = createGameEndedEvent(
       GAME,
-      6,
+      7,
       1,
       GamePhase.PhysicalAttack,
       GameSide.Player,
       'concede',
     );
-    const running = [shelling, charges, shown, close, unshown];
+    const running = [shelling, charges, arrival, shown, close, unshown];
     const over = [...running, end];
     const nobody = new Set<string>();
 
@@ -227,15 +231,14 @@ describe('sealed choice reveal history', () => {
     expect(sealedDeclarationsRevealedBy(over, end)).toEqual([
       shelling,
       charges,
+      arrival,
       unshown,
     ]);
     // Read as of a moment before the end, they are still sealed.
     const before = createSealedChoiceReveal(over, close.sequence);
-    expect([shelling, charges, unshown].map((order) => before(order))).toEqual([
-      false,
-      false,
-      false,
-    ]);
+    expect(
+      [shelling, charges, arrival, unshown].map((order) => before(order)),
+    ).toEqual([false, false, false, false]);
   });
 
   it.each<UnitOrder>(['detonate', 'detonate-half'])(
