@@ -190,7 +190,7 @@ async function seatedHost({ p2Joins = true } = {}) {
   expect(await host.admitSocket(sockGm, GM)).not.toBeNull();
   expect(await host.admitSocket(sockP1, P1)).not.toBeNull();
   if (p2Joins) expect(await host.admitSocket(sockP2, P2)).not.toBeNull();
-  return { host, sockGm, sockP1, sockP2 };
+  return { host, store, sockGm, sockP1, sockP2 };
 }
 
 /**
@@ -461,6 +461,106 @@ describe('ServerMatchHost per-viewer unacked bound', () => {
       expect(host.viewerIsolated(P2)).toBe(false);
     },
   );
+
+  // The client confirms only what it had not confirmed before, so somebody
+  // who holds everything sends no receipt after a reconnect.
+  it.each(['a failed catch-up', 'a receipt cut short', 'lost receipts'])(
+    'sends live events again to a player who holds everything and reconnects after %s',
+    async (cause) => {
+      const { host, store, sockP2 } = await seatedHost();
+      const join = (socket: typeof sockP2, cursor?: number) =>
+        host.handleSessionJoin(
+          socket,
+          P2,
+          undefined,
+          undefined,
+          cursor,
+          REPLAY_FIDELITY_READER_MAX_VERSION,
+        );
+      await join(sockP2);
+      const { step } = await isolateP2(host);
+      const newest = () => host.viewerIssued(P2) - 1;
+      if (cause === 'a failed catch-up') {
+        // It sends everything, then cannot read the lobby.
+        const read = store.getMatchMeta.bind(store);
+        const sent = sockP2.sent.length;
+        store.getMatchMeta = async (matchId) => {
+          const replayed = (
+            sockP2.sent.slice(sent) as { kind?: string }[]
+          ).some((frame) => frame.kind === 'ReplayEnd');
+          if (replayed) throw new Error('SQLITE_BUSY');
+          return read(matchId);
+        };
+        await host.handleDeliveryAck(P2, newest());
+        store.getMatchMeta = read;
+        expect(host.socketCount()).toBe(2);
+        host.detachSocket(sockP2);
+        await host.handleDeliveryAck(P2, newest());
+      } else {
+        host.detachSocket(sockP2);
+        const second = makeSocket();
+        await join(second, newest());
+        if (cause === 'a receipt cut short') {
+          const received = host.handleDeliveryAck(P2, newest());
+          host.detachSocket(second);
+          await received;
+        } else host.detachSocket(second);
+      }
+
+      const last = makeSocket();
+      const held = newest();
+      await join(last, held);
+      await advance(host, step + 1);
+      const live = (
+        last.sent as { kind?: string; deliverySequence?: number }[]
+      ).filter((frame) => frame.kind === 'Event');
+      expect(live.length).toBeGreaterThan(0);
+      expect(live.map((frame) => frame.deliverySequence)).toEqual(
+        live.map((_frame, index) => held + 1 + index),
+      );
+    },
+  );
+
+  it('sends another tab what it lacks before anything newer when the hold ends', async () => {
+    const { host, sockP2: first } = await seatedHost();
+    const join = (socket: typeof first, cursor?: number) =>
+      host.handleSessionJoin(
+        socket,
+        P2,
+        undefined,
+        undefined,
+        cursor,
+        REPLAY_FIDELITY_READER_MAX_VERSION,
+      );
+    const numbers = () =>
+      (
+        first.sent as {
+          deliverySequence?: number;
+          deliverySequences?: number[];
+        }[]
+      ).flatMap(
+        (frame) => frame.deliverySequences ?? frame.deliverySequence ?? [],
+      );
+    await join(first);
+    const { step } = await isolateP2(host);
+    // A second tab loads the whole match and reconnects: that ends the hold,
+    // but the first tab still lacks what was held back.
+    const second = makeSocket();
+    await join(second);
+    host.detachSocket(second);
+    const newest = host.viewerIssued(P2) - 1;
+    const third = makeSocket();
+    await join(third, newest);
+    expect(host.viewerIsolated(P2)).toBe(false);
+    expect(Math.max(...numbers())).toBeLessThan(newest);
+
+    await advance(host, step + 1);
+    await host.handleDeliveryAck(P2, host.viewerIssued(P2) - 1);
+    await advance(host, step + 2);
+    expect(numbers()).toEqual(
+      Array.from({ length: host.viewerIssued(P2) }, (_, number) => number),
+    );
+  });
 
   it("the GM is never isolated by another viewer's backlog", async () => {
     const { host } = await seatedHost();

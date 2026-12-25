@@ -110,7 +110,7 @@ export class ServerMatchBroadcaster {
    * `resume`, so nothing live overtakes what it lacks.
    */
   claimCatchUp = (socket: IMatchSocket, owed = false): boolean => {
-    if (owed && !this.behind.has(socket)) this.fallBehind(socket);
+    if (owed) this.fallBehind(socket);
     const state = this.behind.get(socket);
     if (!state || state.catchingUp || isSaturated(socket)) return false;
     state.catchingUp = true;
@@ -127,13 +127,15 @@ export class ServerMatchBroadcaster {
     return claimed;
   };
 
-  private fallBehind(socket: IMatchSocket): void {
+  /** This connection lacks events: nothing live until its catch-up. */
+  fallBehind = (socket: IMatchSocket): void => {
+    if (this.behind.has(socket)) return;
     this.behind.set(socket, {
       since: Date.now(),
       queued: socket.bufferedAmount ?? 0,
       catchingUp: false,
     });
-  }
+  };
 
   /** Sockets currently in the behind state. */
   behindSockets = (): readonly IMatchSocket[] => {
@@ -175,6 +177,12 @@ export class ServerMatchBroadcaster {
    */
   deliveredCursor = (socket: IMatchSocket): number | undefined => {
     return this.deliveredSeq.get(socket);
+  };
+
+  /** A client joined with everything up to this delivery number. */
+  noteHeld = (socket: IMatchSocket, deliverySequence: number): void => {
+    if (this.sockets.has(socket))
+      this.deliveredSeq.set(socket, deliverySequence);
   };
 
   /**

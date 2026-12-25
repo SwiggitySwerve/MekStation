@@ -97,7 +97,10 @@ import {
   type MatchRollbackBlockedReason,
   type MatchRollbackReaderDecision,
 } from '@/lib/multiplayer/server/matchRollbackReaderSelection';
-import { ViewerDeliveryCursors } from '@/lib/multiplayer/server/projection/ViewerDeliveryCursors';
+import {
+  MAX_VIEWER_UNACKED,
+  ViewerDeliveryCursors,
+} from '@/lib/multiplayer/server/projection/ViewerDeliveryCursors';
 import { publishDurableCombatOutcome } from '@/lib/multiplayer/server/publishDurableCombatOutcome';
 import { AcceptedIntentTracker } from '@/lib/multiplayer/server/reconnection/AcceptedIntentTracker';
 import {
@@ -1507,6 +1510,17 @@ export class ServerMatchHost {
               .some((entry) => entry.socket === socket)
           )
             this.attachSocket(socket, playerId);
+          // The cursor a client joins with is a receipt too: it does not
+          // repeat one that was lost, and an empty replay asks for none.
+          // A catch-up's cursor is only what was sent.
+          if (
+            !catchesUp &&
+            cursor !== undefined &&
+            cursor < this.deliveryCursors.issued(playerId)
+          ) {
+            this.deliveryCursors.acknowledge(playerId, cursor);
+            this.broadcaster.noteHeld(socket, cursor);
+          }
         },
         rulesFingerprint,
       );
@@ -1514,7 +1528,8 @@ export class ServerMatchHost {
       if (joined) {
         this.rewindResyncViewers.delete(playerId);
         // What this player missed has its numbers now.
-        if (catchesUp) this.deliveryCursors.resume(playerId);
+        if (catchesUp || this.deliveryCursors.mayResume(playerId))
+          this.endIsolation(playerId);
         if (socket.readyState !== 1) return;
         // A player's first socket ends their absence; a second one changes
         // nothing for the others.
@@ -2137,12 +2152,12 @@ export class ServerMatchHost {
         );
       }
     }
-    // Resume the same way a reconnect does, once the isolation may end and
-    // the connection has room. Each connection starts from what IT was
-    // given (the receipt may be another tab's), not from the live head:
-    // that would skip the gap it was owed.
+    // Resume the same way a reconnect does, once little is unconfirmed and
+    // the connection has room. It starts from the receipt, so a hole in
+    // what was sent is filled too, but never after what this connection
+    // was given: the receipt may be another tab's.
+    if (this.deliveryCursors.unacked(playerId) >= MAX_VIEWER_UNACKED) return;
     const isolated = this.deliveryCursors.isIsolated(playerId);
-    if (isolated && !this.deliveryCursors.mayResume(playerId)) return;
     // Claimed together: a catch-up can publish the opponent's reply, which
     // must not overtake what this player's other tabs still lack.
     const lacking = this.lifecycle
@@ -2153,13 +2168,14 @@ export class ServerMatchHost {
           this.broadcaster.claimCatchUp(attached.socket, isolated),
       );
     for (const { socket } of lacking) {
+      const given = this.broadcaster.deliveredCursor(socket);
       try {
         await this.handleSessionJoin(
           socket,
           playerId,
           undefined,
           this.matchId,
-          this.broadcaster.deliveredCursor(socket),
+          given === undefined ? given : Math.min(given, deliverySequence),
           this.socketReaderMaxVersions.get(socket),
           streamGeneration,
         );
@@ -2174,6 +2190,22 @@ export class ServerMatchHost {
       }
     }
   };
+
+  /**
+   * Let live events be numbered again. Another tab of this player that was
+   * not sent everything yet is behind: its next live event would leave a
+   * gap, and its catch-up would start after that gap.
+   */
+  private endIsolation(playerId: string): void {
+    this.deliveryCursors.resume(playerId);
+    const newest = this.deliveryCursors.issued(playerId) - 1;
+    for (const { socket, playerId: owner } of this.lifecycle.attachedSockets())
+      if (
+        owner === playerId &&
+        (this.broadcaster.deliveredCursor(socket) ?? -1) < newest
+      )
+        this.broadcaster.fallBehind(socket);
+  }
 
   /**
    * Drain publications a previous run committed but never sent

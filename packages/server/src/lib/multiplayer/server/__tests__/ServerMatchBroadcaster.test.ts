@@ -136,6 +136,7 @@ describe('ServerMatchBroadcaster backpressure', () => {
     broadcaster.register(socket);
     broadcaster.unregister(socket);
     broadcaster.safeSend(socket, eventFrame(4));
+    broadcaster.noteHeld(socket, 4);
     expect(broadcaster.deliveredCursor(socket)).toBeUndefined();
   });
 

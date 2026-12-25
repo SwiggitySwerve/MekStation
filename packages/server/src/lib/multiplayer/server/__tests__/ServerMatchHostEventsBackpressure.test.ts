@@ -450,6 +450,16 @@ describe('per-viewer fact fan-out honours the bounded queue', () => {
     expect(host.viewerIssued('pB')).toBe(held + 1 + missed.length);
   });
 
+  it('starts from the receipt, so a hole in what was sent is filled too', async () => {
+    const { host, sockB, held } = await stalledViewer();
+    expect(held).toBeGreaterThan(0);
+    sockB.buffered = 0;
+    await ack(host, held - 1);
+    const missed = deliveredSequences(sockB);
+    expect(missed).toEqual(missed.map((_, index) => held + index));
+    expect(missed.length).toBeGreaterThan(1);
+  });
+
   it('closes only the slow tab when its catch-up cannot read the match', async () => {
     const { host, store, sockA, sockB } = await stalledViewer();
     const fastTab = makeSocket();
