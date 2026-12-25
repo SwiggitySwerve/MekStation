@@ -3,13 +3,9 @@
  * catalog itself is `lib/spa`.
  */
 
-import { hasSPA as hasCanonicalSPA } from './canonicalize';
+import { hasSPA } from './canonicalize';
 
-export function hasSPA(abilities: readonly string[], spaId: string): boolean {
-  // Delegate to the canonical resolver so callers can pass either the
-  // legacy kebab-case id or the canonical snake_case id and still match.
-  return hasCanonicalSPA(abilities, spaId);
-}
+export { hasSPA };
 
 export function getConsciousnessCheckModifier(
   abilities: readonly string[],
@@ -21,7 +17,7 @@ export function getConsciousnessCheckModifier(
 }
 
 export function getObliqueAttackerBonus(abilities: readonly string[]): number {
-  return hasCanonicalSPA(abilities, 'oblique_attacker') ? -1 : 0;
+  return hasSPA(abilities, 'oblique_attacker') ? -1 : 0;
 }
 
 export function getSharpshooterBonus(abilities: readonly string[]): number {
