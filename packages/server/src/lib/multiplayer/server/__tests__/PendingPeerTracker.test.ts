@@ -12,9 +12,7 @@ import {
 } from '@/lib/multiplayer/server/reconnection/PendingPeerTracker';
 import { RECONNECT_GRACE_MS } from '@/types/multiplayer/Protocol';
 
-// =============================================================================
 // Manual scheduler — gives tests deterministic control over timer firings.
-// =============================================================================
 
 interface IScheduledJob {
   id: number;
@@ -50,10 +48,6 @@ function makeManualScheduler(graceMs: number) {
   };
   return { schedule, cancel, advance, graceMs };
 }
-
-// =============================================================================
-// Tests
-// =============================================================================
 
 describe('PendingPeerTracker', () => {
   it('uses a 60-second grace window by default', () => {

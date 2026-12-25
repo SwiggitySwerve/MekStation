@@ -13,7 +13,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { saveCampaignInContext } from './fixtures/campaign';
-import { withBrowserDiagnostics } from './helpers';
+import { withBrowserDiagnostics } from './helpers/browserDiagnostics';
 
 interface CampaignContractSnapshot {
   readonly campaignId: string | null;

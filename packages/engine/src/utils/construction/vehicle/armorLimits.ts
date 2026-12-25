@@ -9,6 +9,7 @@ import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
 
+import { isLargeSupportVehicle } from './engine';
 import { hasSixSideVehicleHull } from './structure';
 
 export type VehicleArmorLocation =
@@ -252,8 +253,7 @@ const SUPPORT_ARMOR_PER_TON: Readonly<Record<GroundMotionType, number>> = {
   [GroundMotionType.HYDROFOIL]: 0.334,
 };
 
-/** A naval support vehicle over this weight is Large (`EntityWeightClass.java:94-95,371-377`: 300 t). */
-const NAVAL_MEDIUM_SUPPORT_MAX_TONS = 300;
+/** Of a Large naval support vehicle (`EntityWeightClass.java:94-95,371-377`). */
 const LARGE_NAVAL_SUPPORT_ARMOR_PER_TON = 0.05;
 
 /**
@@ -270,7 +270,7 @@ export function getSupportVehicleMaxTotalArmor(
     motionType === GroundMotionType.SUBMARINE ||
     motionType === GroundMotionType.HYDROFOIL;
   const factor =
-    isNaval && tonnage > NAVAL_MEDIUM_SUPPORT_MAX_TONS
+    isNaval && isLargeSupportVehicle(tonnage, motionType)
       ? LARGE_NAVAL_SUPPORT_ARMOR_PER_TON
       : SUPPORT_ARMOR_PER_TON[motionType];
   return 4 + Math.trunc(tonnage * factor);

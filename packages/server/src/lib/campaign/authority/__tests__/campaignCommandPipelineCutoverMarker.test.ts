@@ -2,16 +2,11 @@
  * The command pipeline reports its first commit to the cutover marker
  * (design-campaign-authority-and-sync task 5.7; design D10).
  *
- * D10's rollback law has two guards, and the first one — "no
- * journal-authority command has committed" — reads a field nothing was
- * writing. `recordFirstJournalAuthorityCommand` existed and was correct;
- * the command pipeline simply never called it, so
- * `firstJournalAuthorityCommandId` stayed null for the life of every
- * campaign and the guard could not fire. A rollback would then fall
- * through to the second guard (journal head vs imported baseline), which
- * is a real check but a DIFFERENT one: it cannot tell a campaign that
- * merely replayed its baseline apart from one whose owner has been
- * issuing commands against the journal.
+ * D10's rollback law has two guards. The first, "no journal-authority
+ * command has committed", reads the field the pipeline records here. The
+ * second compares the journal head with the imported baseline, and cannot
+ * tell a campaign that merely replayed its baseline apart from one whose
+ * owner has been issuing commands against the journal.
  *
  * These rows are written against real SQLite rather than a seam, because
  * the marker and the journal append have to land on the same database

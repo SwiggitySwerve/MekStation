@@ -28,7 +28,7 @@ function ledger(
   ];
 }
 
-describe('staged completion owner (no production callers)', () => {
+describe('staged completion owner', () => {
   it('rejects amounts beyond exact-cent Money conversion range', () => {
     expect(() => planInstallments(stagedContract(90, 2 ** 50))).toThrow();
     expect(() =>

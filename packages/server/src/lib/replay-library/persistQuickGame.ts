@@ -8,8 +8,8 @@
  *
  * Env-aware IO: only the replay-library API route and Node tests import
  * this module. Both go through the same `node:fs/promises` +
- * `appendManifestEntry` pipeline the swarm runner uses. Outside Node, and in
- * tests that pass no `cwd`, nothing is written.
+ * `appendManifestEntry` pipeline the swarm runner uses. In tests
+ * that pass no `cwd`, nothing is written.
  *
  * Post-stamping `replaySource: ReplaySource.Quick` happens at the
  * boundary here (mirrors the SimulationRunner.run() pattern from PR 4):
@@ -33,8 +33,7 @@ import {
 } from '@/lib/replay-library/eventMetadata';
 import { GameSide, ReplaySource, type IGameEvent } from '@/types/gameplay';
 
-import { replayLibraryRoot } from './libraryRoot';
-import { shouldPersistToDisk } from './shouldPersistToDisk';
+import { replayLibraryRoot, shouldPersistToDisk } from './libraryRoot';
 
 /**
  * Inputs required to persist a completed quick game.
@@ -53,17 +52,14 @@ export interface IPersistQuickGameInput {
   /**
    * Optional override for the working directory. Tests inject a
    * tmpdir; production callers omit and we fall back to
-   * `replayLibraryRoot()`. Browser callers SHOULD pass `undefined` so the
-   * `typeof window` branch fires before any `process` access.
+   * `replayLibraryRoot()`.
    */
   readonly cwd?: string;
 }
 
 /**
- * Result returned to the caller. `persisted` is `false` for browser
- * environments where the v1 persistence is a no-op — the React
- * component can surface a "saved to library" status from this signal
- * if the UX wants to differentiate.
+ * Result returned to the caller. `persisted` is `false` in a
+ * test that names no `cwd`.
  */
 export interface IPersistQuickGameResult {
   readonly persisted: boolean;
@@ -136,8 +132,6 @@ export function buildQuickManifestEntry(
 
 /**
  * Persist a completed quick game to disk + append a manifest entry.
- * Browser builds short-circuit to a no-op (v1 — IndexedDB follow-on
- * planned).
  *
  * Caller MUST guard against double-invocation — the React component
  * uses a ref+effect pattern so this is called exactly once per
@@ -147,10 +141,6 @@ export async function persistQuickGame(
   input: IPersistQuickGameInput,
 ): Promise<IPersistQuickGameResult> {
   if (!shouldPersistToDisk(input.cwd !== undefined)) {
-    // Browser build OR component test without explicit cwd — return a
-    // no-op result so the UI can render a "saved locally to session"
-    // message instead of "saved to library", and component tests don't
-    // dump real files under `simulation-reports/` in the repo root.
     return { persisted: false, path: null, manifestEntry: null };
   }
 

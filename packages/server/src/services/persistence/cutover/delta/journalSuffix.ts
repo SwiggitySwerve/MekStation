@@ -27,7 +27,7 @@ import { itemAt } from '@/utils/indexed';
 import type { ITableDiff } from './tableDiff';
 
 import { CampaignConversionIssueCode as Code } from './campaignConversionTypes';
-import { integerCell, textCell } from './tableDiff';
+import { addedWhere, integerCell, textCell } from './tableDiff';
 
 export type CampaignHead = SoloHead & { readonly digest?: string };
 
@@ -90,16 +90,6 @@ function journalState(
   ).journalState;
 }
 
-function rowsWhere(
-  table: ITableDiff | undefined,
-  column: string,
-  value: string,
-) {
-  return (table?.added ?? []).filter(
-    (key) => textCell(table?.after.get(key), column) === value,
-  );
-}
-
 /** Verify one appended event; returns its commit position when it holds. */
 function verifyPin(
   before: Database.Database,
@@ -144,7 +134,7 @@ function verifyPin(
   if (hashState(next) !== hashState({ ...prior, houseRules: pin.selection }))
     return fail('event_journal_events');
 
-  const added = rowsWhere(tables.events, 'stream_id', pin.campaignId).filter(
+  const added = addedWhere(tables.events, { stream_id: pin.campaignId }).filter(
     (key) =>
       textCell(tables.events?.after.get(key), 'stream_type') ===
       stream.streamType,
@@ -157,7 +147,7 @@ function verifyPin(
     return fail('event_journal_events');
   explain(tables.events, itemAt(added, 0));
 
-  const batches = rowsWhere(tables.batches, 'command_id', event.commandId);
+  const batches = addedWhere(tables.batches, { command_id: event.commandId });
   const [batchKey] = batches;
   if (batchKey === undefined || batches.length !== 1)
     return fail('event_journal_batches');
@@ -176,7 +166,7 @@ function verifyPin(
   explain(tables.batches, batchKey);
   // Relations are inside the verified event digest; they may only name it.
   for (const table of [tables.entityRefs, tables.causations])
-    for (const key of rowsWhere(table, 'event_id', event.eventId))
+    for (const key of addedWhere(table, { event_id: event.eventId }))
       explain(table, key);
 
   const heads = (tables.heads?.changed ?? []).filter(

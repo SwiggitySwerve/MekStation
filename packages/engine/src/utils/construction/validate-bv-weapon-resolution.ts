@@ -485,5 +485,3 @@ export function isWeaponEquip(
   if (resolveWeaponForUnit(id, 'IS').resolved) return true;
   return resolveWeaponForUnit(id, 'CLAN').resolved;
 }
-
-export { isMechDefensiveEquipment as isDefEquip } from './battleValueEquipment';

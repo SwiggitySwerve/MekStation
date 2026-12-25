@@ -1,5 +1,8 @@
 import {
+  GameEventType,
   type GameSide,
+  type IGameCreatedPayload,
+  type IGameEvent,
   type IHexCoordinate,
   type IHexGrid,
   type IHexTerrain,
@@ -16,7 +19,11 @@ import {
 import type { IAIUnitState, IWeapon } from '../ai/types';
 import type { ISimulationConfig } from '../core/types';
 
-import { projectAIUnit } from '../ai/AIUnitProjection';
+import {
+  openingOf,
+  projectAIUnit,
+  type RosterOpening,
+} from '../ai/AIUnitProjection';
 import { withFireModes } from '../ai/AIWeaponFireModes';
 import { facingForPositionedUnit } from '../deployment';
 import { createGridFromMapPreset } from '../presetTerrain';
@@ -131,6 +138,16 @@ export function createMinimalUnitState(
   };
 }
 
+/** What the units had when the battle opened, from its first event. */
+export function recordedOpening(events: readonly IGameEvent[]): RosterOpening {
+  const [first] = events;
+  return openingOf(
+    first?.type === GameEventType.GameCreated
+      ? (first.payload as IGameCreatedPayload).units
+      : [],
+  );
+}
+
 /**
  * Convert an `IUnitGameState` into the AI snapshot. When `hydratedWeapons`
  * is provided (Phase 1 of `add-combat-fidelity-suite` — catalog hydration),
@@ -146,6 +163,7 @@ export function createMinimalUnitState(
 export function toAIUnitState(
   unit: IUnitGameState,
   hydratedWeapons?: readonly IWeapon[],
+  opening?: RosterOpening,
 ): IAIUnitState {
   const weapons =
     hydratedWeapons && hydratedWeapons.length > 0
@@ -158,6 +176,7 @@ export function toAIUnitState(
       weapons.map((weapon) => withFireModes(weapon, unit)),
       unit.gunnery ?? DEFAULT_GUNNERY,
       {},
+      opening,
     ),
     piloting: unit.piloting ?? DEFAULT_PILOTING,
     ...(unit.isWithdrawing && {

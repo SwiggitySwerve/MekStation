@@ -113,6 +113,10 @@ export function calculateTraitMultiplier(
   return Math.max(0.1, multiplier);
 }
 
+/** What players read beside the prices below. */
+export const SKILL_PRICE_RULE =
+  'As in MekHQ, each step costs the XP price of the level it reaches.';
+
 /**
  * Gets the base skill improvement cost from the skill catalog.
  *

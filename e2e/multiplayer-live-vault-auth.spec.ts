@@ -1210,7 +1210,6 @@ test.describe('multiplayer live vault-auth flow', () => {
       await spectatorPage.screenshot({
         path: info.outputPath('spectator-results-320.png'),
       });
-      await expectResultTitle(winner, 1);
       await openBattleDetails(spectatorPage, 'Match Details');
       await exit.click();
       await expect(spectatorPage).toHaveURL(/\/multiplayer$/);

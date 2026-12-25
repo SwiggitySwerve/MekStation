@@ -15,7 +15,7 @@
  * token-local SVG children inside the parent `<g transform="translate(x,y)">`,
  * the outer `<g>` (provided by `UnitTokenForType`) remains the click target,
  * the selection ring lives under the sprite, the active-target pulse still
- * runs via `<animate>` and the destroyed cross renders over the top. The
+ * runs in CSS and the destroyed cross renders over the top. The
  * damage-feedback overlays are drawn over every unit type by
  * `UnitTokenForType.renderers`.
  */
@@ -33,6 +33,8 @@ import { hex6ToRotationDeg } from '@/lib/battle-session/facingRules';
 
 import type { ITokenSharedProps } from './tokenTypes';
 
+import motion from '../effects/boardMotion.module.css';
+import { MotionClip } from '../effects/MotionClip';
 import { FrontMarker, tokenFrontPoints } from './FrontMarker';
 import {
   ACTIVE_TARGET_RING_COLOR,
@@ -84,31 +86,30 @@ export const MechToken = React.memo(function MechToken({
   return (
     <>
       {/* Active-target pulsing ring — painted BEHIND the sprite so the
-          silhouette reads on top. Uses SVG <animate> so the effect renders
-          inside static snapshots / JSDOM. */}
+          silhouette reads on top. It grows by 3 while it fades. */}
       {token.isActiveTarget && !isDestroyed && (
-        <circle
-          data-testid="unit-active-target-pulse"
-          r={MECH_RING_RADIUS + 2}
-          fill="none"
-          stroke={ACTIVE_TARGET_RING_COLOR}
-          strokeWidth={3}
-          pointerEvents="none"
-          aria-hidden="true"
+        <MotionClip
+          x={-MECH_RING_RADIUS - 8}
+          y={-MECH_RING_RADIUS - 8}
+          width={2 * (MECH_RING_RADIUS + 8)}
+          height={2 * (MECH_RING_RADIUS + 8)}
+          motion={motion.targetPulse}
+          style={
+            {
+              '--pulse-scale': (MECH_RING_RADIUS + 5) / (MECH_RING_RADIUS + 2),
+            } as React.CSSProperties
+          }
         >
-          <animate
-            attributeName="stroke-opacity"
-            values="1;0.25;1"
-            dur="1.1s"
-            repeatCount="indefinite"
+          <circle
+            data-testid="unit-active-target-pulse"
+            r={MECH_RING_RADIUS + 2}
+            fill="none"
+            stroke={ACTIVE_TARGET_RING_COLOR}
+            strokeWidth={3}
+            pointerEvents="none"
+            aria-hidden="true"
           />
-          <animate
-            attributeName="r"
-            values={`${MECH_RING_RADIUS + 2};${MECH_RING_RADIUS + 5};${MECH_RING_RADIUS + 2}`}
-            dur="1.1s"
-            repeatCount="indefinite"
-          />
-        </circle>
+        </MotionClip>
       )}
 
       {/* Secondary-target encoding (attack-phase-intent-composer, D6):

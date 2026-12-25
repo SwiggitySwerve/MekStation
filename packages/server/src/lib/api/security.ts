@@ -151,7 +151,3 @@ export function rejectRateLimited(
   res.setHeader('Retry-After', String(result.retryAfterSeconds));
   res.status(429).json({ error: 'Too many requests' });
 }
-
-export function resetApiRateLimitersForTests(): void {
-  buckets.clear();
-}

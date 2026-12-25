@@ -1,12 +1,8 @@
 /**
  * Contract Processing - Contract-expiration phase of day advancement
  *
- * Extracted from `dayAdvancement.ts` (decompose refactor). Contains the
- * standalone `processContracts` phase used by the legacy `advanceDay`
- * path, by the registry `contractProcessor`, and by direct unit tests.
- *
- * Behavior is identical to the pre-refactor implementation — this module
- * is a pure cut/paste of the contract phase with no logic change.
+ * `processContracts` serves `advanceDay` and the registry's
+ * `contractProcessor`.
  *
  * @module lib/campaign/contractProcessing
  */

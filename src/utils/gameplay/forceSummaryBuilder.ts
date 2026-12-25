@@ -24,9 +24,9 @@ import { fetchAssignedDesign } from '@/lib/campaign/fetchAssignedDesign';
 import { getOwnedSPADefinition, spaNoEffect } from '@/lib/spa';
 import {
   type CampaignDesignReader,
-  resolveBrowserDesignFamily,
   resolveBrowserForceUnit,
 } from '@/services/units/assignedUnitLookup';
+import { resolveDesignFamily } from '@/services/units/designFamily';
 import { hydrateHeatSinksFromFullUnit } from '@/simulation/runner/UnitHydrationMovement';
 import { installCampaignPersistenceWiring } from '@/stores/campaign/campaignPersistenceWiring';
 import {
@@ -147,7 +147,7 @@ function toUnitInput(
   try {
     // Every catalog/custom family has a BV projection. Only playable families
     // have the combat adapter used to estimate a turn's damage.
-    const family = resolveBrowserDesignFamily(unit);
+    const family = resolveDesignFamily(unit);
     if (!family) {
       return invalidUnitInput(unitId);
     }

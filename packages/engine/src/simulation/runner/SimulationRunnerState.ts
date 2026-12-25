@@ -365,6 +365,13 @@ export function isUnitOperable(unit: IUnitGameState): boolean {
   return getUnitOperability(unit).crewActive;
 }
 
+/** Whether a side still has a unit whose crew can fight. */
+export function hasOperableUnit(state: IGameState, side: GameSide): boolean {
+  return Object.values(state.units).some(
+    (unit) => unit.side === side && isUnitOperable(unit),
+  );
+}
+
 export function isGameOver(state: IGameState, turnLimit = 0): boolean {
   // Per `add-scenario-objective-engine` (task 5): an objective win
   // ends the simulation even with units alive on both sides. A
@@ -375,12 +382,8 @@ export function isGameOver(state: IGameState, turnLimit = 0): boolean {
     return true;
   }
 
-  const playerAlive = Object.values(state.units).some(
-    (unit) => unit.side === GameSide.Player && isUnitOperable(unit),
-  );
-  const opponentAlive = Object.values(state.units).some(
-    (unit) => unit.side === GameSide.Opponent && isUnitOperable(unit),
-  );
+  const playerAlive = hasOperableUnit(state, GameSide.Player);
+  const opponentAlive = hasOperableUnit(state, GameSide.Opponent);
   return !playerAlive || !opponentAlive;
 }
 
@@ -396,12 +399,8 @@ export function determineWinner(
     return runnerWinner(objectiveOutcome.winningSide);
   }
 
-  const playerAlive = Object.values(state.units).some(
-    (unit) => unit.side === GameSide.Player && isUnitOperable(unit),
-  );
-  const opponentAlive = Object.values(state.units).some(
-    (unit) => unit.side === GameSide.Opponent && isUnitOperable(unit),
-  );
+  const playerAlive = hasOperableUnit(state, GameSide.Player);
+  const opponentAlive = hasOperableUnit(state, GameSide.Opponent);
 
   if (!playerAlive && !opponentAlive) return 'draw';
   if (!playerAlive) return 'opponent';

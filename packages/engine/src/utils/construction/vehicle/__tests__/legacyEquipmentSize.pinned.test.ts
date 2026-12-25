@@ -26,7 +26,10 @@ import { EquipmentCategory, type IEquipmentItem } from '@/types/equipment';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { getEquipmentEntry } from '@/utils/construction/equipmentBVResolver';
-import { parseEquipmentSizeNumber } from '@/utils/equipment/equipmentSize';
+import {
+  parseEquipmentSizeNumber,
+  parseMountSourceSize,
+} from '@/utils/equipment/equipmentSize';
 
 import { computeVehicleCrewFigures } from '../crew';
 import { computeVehicleMountedWeightFigures } from '../mountedWeight';
@@ -38,7 +41,6 @@ import {
 import { computeSupportVehicleWeight } from '../supportWeight';
 import {
   applyVehicleDumperWeights,
-  getMountSourceSize,
   resolveVehicleVariableMass,
   type IVehicleDumperMount,
 } from '../variableEquipmentMass';
@@ -151,7 +153,7 @@ describe('pinned MegaMek legacy variable-size lookup names', () => {
   it.each(PINNED_CARGO_CASES)(
     'resolves %s in support payload as %s t (MiscType.java:8608-8629)',
     (token, expectedMass) => {
-      expect(getMountSourceSize(token)).toBe(expectedMass);
+      expect(parseMountSourceSize(token)).toBe(expectedMass);
       expect(getEquipmentEntry(token)?.id).toBe('cargo-registry');
       const payload = computeSupportPayloadWeights(payloadUnit([token]), 2);
       expect(payload.unresolved).toEqual([]);
@@ -162,7 +164,7 @@ describe('pinned MegaMek legacy variable-size lookup names', () => {
   it.each(PINNED_COMMS_CASES)(
     'resolves %s in support payload as %s t (MiscType.java:8777-8791)',
     (token, expectedMass) => {
-      expect(getMountSourceSize(token)).toBe(expectedMass);
+      expect(parseMountSourceSize(token)).toBe(expectedMass);
       const payload = computeSupportPayloadWeights(payloadUnit([token]), 2);
       expect(payload.unresolved).toEqual([]);
       expect(payload.miscEquipment).toBeCloseTo(expectedMass, 9);
@@ -172,7 +174,7 @@ describe('pinned MegaMek legacy variable-size lookup names', () => {
   it.each(PINNED_LIQUID_CASES)(
     'resolves %s in support payload as %s t (MiscType.java:8654-8655)',
     (token, expectedMass) => {
-      expect(getMountSourceSize(token)).toBe(expectedMass);
+      expect(parseMountSourceSize(token)).toBe(expectedMass);
       const payload = computeSupportPayloadWeights(payloadUnit([token]), 2);
       expect(payload.unresolved).toEqual([]);
       expect(payload.miscEquipment).toBeCloseTo(expectedMass, 9);
@@ -182,7 +184,7 @@ describe('pinned MegaMek legacy variable-size lookup names', () => {
   it.each(PINNED_LADDER_CASES)(
     'resolves %s in support payload as size %s (%s t, MiscType.java:7638-7642)',
     (token, expectedSize, expectedMass) => {
-      expect(getMountSourceSize(token)).toBe(expectedSize);
+      expect(parseMountSourceSize(token)).toBe(expectedSize);
       const payload = computeSupportPayloadWeights(payloadUnit([token]), 2);
       expect(payload.unresolved).toEqual([]);
       expect(payload.miscEquipment).toBeCloseTo(expectedMass, 9);
@@ -190,12 +192,12 @@ describe('pinned MegaMek legacy variable-size lookup names', () => {
   );
 
   it('supports case-insensitive lookup, :OMNI decorator, and BLKFile :SIZE: precedence', () => {
-    expect(getMountSourceSize('cargo (5 tons)')).toBe(5);
-    expect(getMountSourceSize('Cargo (5 tons):OMNI')).toBe(5);
+    expect(parseMountSourceSize('cargo (5 tons)')).toBe(5);
+    expect(parseMountSourceSize('Cargo (5 tons):OMNI')).toBe(5);
     // BLKFile.java:371-376: explicit :SIZE:0 falls back to legacy size; non-zero wins.
-    expect(getMountSourceSize('Cargo (5 tons):SIZE:0')).toBe(5);
-    expect(getMountSourceSize('Cargo (5 tons):SIZE:7')).toBe(7);
-    expect(getMountSourceSize('Cargo:SIZE:0')).toBe(0);
+    expect(parseMountSourceSize('Cargo (5 tons):SIZE:0')).toBe(5);
+    expect(parseMountSourceSize('Cargo (5 tons):SIZE:7')).toBe(7);
+    expect(parseMountSourceSize('Cargo:SIZE:0')).toBe(0);
 
     const omni = computeSupportPayloadWeights(
       payloadUnit(['Cargo (5 tons):OMNI']),
@@ -390,9 +392,9 @@ describe('untrusted :SIZE: gating and legacy diagnostics preservation', () => {
   ] as const;
 
   it.each(MALFORMED_OR_NEGATIVE_TOKENS)(
-    'returns NaN (never default 1 or negative) from getMountSourceSize(%s)',
+    'returns NaN (never default 1 or negative) from parseMountSourceSize(%s)',
     (token) => {
-      expect(getMountSourceSize(token)).toBeNaN();
+      expect(parseMountSourceSize(token)).toBeNaN();
     },
   );
 
@@ -509,11 +511,11 @@ describe('untrusted :SIZE: gating and legacy diagnostics preservation', () => {
   });
 
   it('preserves existing valid :SIZE:, absent-size default 1, and parseEquipmentSizeNumber', () => {
-    expect(getMountSourceSize('LRT 10')).toBe(1);
-    expect(getMountSourceSize('mash-equipment')).toBe(1);
-    expect(getMountSourceSize('Cargo:SIZE:20.0')).toBe(20);
-    expect(getMountSourceSize('Support Laser:SIZE:2.0')).toBe(2);
-    expect(getMountSourceSize('Communications Equipment:OMNI:SIZE:7.0')).toBe(
+    expect(parseMountSourceSize('LRT 10')).toBe(1);
+    expect(parseMountSourceSize('mash-equipment')).toBe(1);
+    expect(parseMountSourceSize('Cargo:SIZE:20.0')).toBe(20);
+    expect(parseMountSourceSize('Support Laser:SIZE:2.0')).toBe(2);
+    expect(parseMountSourceSize('Communications Equipment:OMNI:SIZE:7.0')).toBe(
       7,
     );
     expect(parseEquipmentSizeNumber('0')).toBe(0);

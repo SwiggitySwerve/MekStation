@@ -5,16 +5,6 @@
  * Reads catalog units directly from disk using `fs.readFileSync`, bypassing
  * the fetch-based singleton (`getCanonicalUnitService()`), which routes through
  * Next.js / browser infrastructure that is unavailable in bare Node scripts.
- *
- * Design choice — Option A (separate factory, no singleton swap):
- *   This file exports `getNodeCanonicalUnitService()` as a standalone factory.
- *   The fetch-based singleton in `CanonicalUnitService.ts` is left completely
- *   untouched. CLI consumers (Phase 5 swarm runner) explicitly import this
- *   factory; browser/Next.js code never touches it.
- *   If `NODE_CATALOG_LOADER=fs` env flag is preferred in Phase 5, Phase 5 can
- *   wire this service at its entry point — no global swap needed.
- *
- * Loader pattern lifted from `scripts/validate-units/validate-bv.ts:4648-5193`.
  */
 
 import * as fs from 'fs';
@@ -397,7 +387,6 @@ export class NodeCanonicalUnitService implements ICanonicalUnitService {
     }
 
     // Resolve the file path against the catalog base directory.
-    // pattern: scripts/validate-units/validate-bv.ts:5173 `path.join(basePath, iu.path)`
     const unitFilePath = path.join(this.projectRoot, 'public', entry.filePath);
 
     // An indexed source failure must remain distinguishable from an absent ID
@@ -486,10 +475,6 @@ let _nodeServiceInstance: NodeCanonicalUnitService | null = null;
 
 /**
  * Return the process-singleton `NodeCanonicalUnitService`.
- *
- * Option A (per design D2): this is a *separate* factory that Node CLI scripts
- * call explicitly. The fetch-based `getCanonicalUnitService()` is NOT replaced.
- * Phase 5 (CLI runner) imports and calls this when running in Node.
  */
 export function getNodeCanonicalUnitService(): NodeCanonicalUnitService {
   if (!_nodeServiceInstance) {
