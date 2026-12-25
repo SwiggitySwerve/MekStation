@@ -1,6 +1,6 @@
 import { createMocks } from 'node-mocks-http';
 
-import { MATCH_STORE_USER_VERSION } from '@/lib/multiplayer/server/DurableMatchStore.supersede';
+import { MATCH_STORE_USER_VERSION } from '@/lib/multiplayer/server/matchDatabaseFile';
 import handler from '@/pages/api/database-version';
 import { MIGRATIONS } from '@/services/persistence/SQLiteService.migrations';
 

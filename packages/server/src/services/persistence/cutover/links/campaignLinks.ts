@@ -10,7 +10,7 @@ import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 import { CURRENT_CAMPAIGN_SCHEMA_VERSION } from '@/lib/campaign/persistence/campaignMigration';
 import { matchesAssignment } from '@/services/campaignPersistence/CampaignUnitConstructionStore';
 import { ENCOUNTER_OPENINGS_TABLE } from '@/services/encounter/EncounterOpeningReceipt';
-import { HOSTED_ENCOUNTER_LINKS_TABLE } from '@/services/encounter/HostedEncounterLink';
+import { HOSTED_ENCOUNTER_LINKS_TABLE } from '@/services/encounter/hostedEncounterLinkTable';
 import { parseRosterUnitSource } from '@/types/campaign/RosterUnitSource';
 import { itemAt } from '@/utils/indexed';
 

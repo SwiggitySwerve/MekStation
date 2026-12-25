@@ -19,12 +19,12 @@ import {
 } from '@/lib/events/journal/EventHistoryBranchResolver';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { gateReplaySurfaceHistory } from '@/lib/events/replay/ReplaySurfaceGate';
-import { EVENTS_SUPERSEDED_TABLE } from '@/lib/multiplayer/server/DurableMatchStore.supersede';
 import {
   matchEventChainDigest,
   matchStoreBranchSegmentReader,
 } from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
 import { isLivePathBranchId } from '@/lib/multiplayer/server/matchAuthorityBaseline';
+import { EVENTS_SUPERSEDED_TABLE } from '@/lib/multiplayer/server/matchDatabaseFile';
 import { GameEventType } from '@/types/gameplay';
 import {
   battleRuleEnabled,
