@@ -171,6 +171,12 @@ export function detonationAmountFor(
   };
 }
 
+/** The question before one charge explodes; its sentence says which. */
+export const CHARGE_QUESTION = {
+  title: 'Explode This Charge?',
+  confirm: 'Explode',
+} as const;
+
 const STRUCTURE_NAME = {
   building: 'Building',
   bridge: 'Bridge',
@@ -196,7 +202,7 @@ export function chargeOrdersFor(
   const orders = charges.map(({ structure, hex, damage }) => ({
     charge: { hex, damage },
     label: `Explode Charge: ${STRUCTURE_NAME[structure]} ${hex.q},${hex.r}, ${damage} Damage`,
-    detail: `This charge explodes at the end of this turn, for ${damage} damage to the ${STRUCTURE_NAME[structure].toLowerCase()}. The others stay. This unit can still attack.`,
+    detail: `The ${STRUCTURE_NAME[structure].toLowerCase()} at ${hex.q},${hex.r} takes ${damage} damage at the end of this turn. The other charges stay. This unit can still attack.`,
   }));
   return orders.filter(
     ({ label }, index) =>

@@ -3,7 +3,7 @@
  * offered only while allowed, asked about first, and given to the battle.
  */
 import '@testing-library/jest-dom';
-import { act, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 
@@ -240,11 +240,11 @@ describe.each(['dock', 'board'] as const)('on the %s', (surface) => {
       screen.getByRole('button', { name: label(large.damage) }),
     );
     expect(question()).toHaveTextContent(
-      `for ${large.damage} damage to the building. The others stay.`,
+      `The building at ${q},${r} takes ${large.damage} damage at the end of this turn. The other charges stay.`,
     );
     await userEvent.click(
       within(question()).getByRole('button', {
-        name: `Confirm ${label(large.damage)}`,
+        name: 'Explode',
       }),
     );
     expect(battle.getState().demolitionCharges).toEqual([
@@ -258,6 +258,20 @@ describe.each(['dock', 'board'] as const)('on the %s', (surface) => {
     expect(
       screen.getByRole('button', { name: 'Explode All Charges' }),
     ).toBeVisible();
+  });
+
+  it('scrolls the charges from the fourth on', () => {
+    const list = () =>
+      screen.queryByRole('group', { name: 'Demolition Charges' });
+    open(chargedBattle([1, 2, 3]));
+    expect(list()).toBeNull();
+    cleanup();
+    open(chargedBattle([1, 2, 3, 4]));
+    if (surface === 'board')
+      expect(
+        within(list()!).getAllByRole('button', { name: /^Explode Charge:/ }),
+      ).toHaveLength(4);
+    else expect(list()).toBeNull();
   });
 
   it('offers neither to a tank whose turret turns freely', () => {

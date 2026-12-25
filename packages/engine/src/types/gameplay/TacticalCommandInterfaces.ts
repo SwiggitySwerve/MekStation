@@ -483,6 +483,11 @@ export interface ITacticalCommand {
    * the command commits (for example, that it ends the unit's movement).
    */
   readonly confirmationDetail?: string;
+  /** The heading and the button of that step, where the label is too long. */
+  readonly confirmationWords?: {
+    readonly title: string;
+    readonly confirm: string;
+  };
   /** Asks for a number in the confirmation step, and says what each one does. */
   readonly confirmationAmount?: ICommandAmount;
   /** True if the command can be undone after commit. */

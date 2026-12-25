@@ -19,6 +19,7 @@ import {
 import { ammoDumpOrderId } from '@/types/gameplay/GameSessionStatusEvents';
 
 import {
+  CHARGE_QUESTION,
   CLEAR_TURRET_JAM_ORDER,
   clearWeaponJamOrder,
   stealthArmorOrder,
@@ -107,6 +108,12 @@ function unitOrderCommand(
   };
 }
 
+const CHARGE_COMMAND = `${UNIT_ORDER_COMMAND}.charge`;
+
+/** One order for each charge; they stand in a `ChargeList`. */
+export const isChargeCommand = ({ id }: ITacticalCommand): boolean =>
+  id.startsWith(CHARGE_COMMAND);
+
 function chargeCommand({
   charge,
   label,
@@ -115,9 +122,10 @@ function chargeCommand({
   const { hex, damage } = charge;
   return {
     ...ClearTurretJamCommand,
-    id: `${UNIT_ORDER_COMMAND}.charge.${hex.q},${hex.r}.${damage}`,
+    id: `${CHARGE_COMMAND}.${hex.q},${hex.r}.${damage}`,
     label,
     confirmationDetail: detail,
+    confirmationWords: CHARGE_QUESTION,
     commit: commitStaticAction('unit-order', {
       order: 'detonate-charges',
       charge,

@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 
 import type { InteractiveSession } from '@/engine/InteractiveSession';
@@ -119,6 +119,14 @@ describe('unit system orders in the online bar', () => {
         charge: { hex, damage },
       },
     });
+  });
+
+  it('scrolls the charges from the fourth on', () => {
+    open(chargedBattle([1, 2, 3, 4]));
+    const list = screen.getByRole('group', { name: 'Demolition Charges' });
+    expect(
+      within(list).getAllByRole('button', { name: /^Explode Charge:/ }),
+    ).toHaveLength(4);
   });
 
   it('sends the order to activate a unit supercharger', () => {

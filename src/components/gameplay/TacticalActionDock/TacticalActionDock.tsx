@@ -288,6 +288,7 @@ export function TacticalActionDock({
     stealthArmorOrder,
     gear,
     unitOrders,
+    charges,
     detonation,
     previewInputs?.movementInfo,
     previewInputs?.combatInfo,
