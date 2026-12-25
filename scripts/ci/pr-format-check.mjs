@@ -106,6 +106,16 @@ export function resolveFormatPlan(
   };
 }
 
+/** Named files skip the default ignore files unless they are passed as well. */
+export function explicitPathArgs(root) {
+  return [
+    '--no-error-on-unmatched-pattern',
+    ...['.gitignore', '.prettierignore']
+      .filter((file) => fs.existsSync(path.join(root, file)))
+      .flatMap((file) => ['--ignore-path', file]),
+  ];
+}
+
 export function runFormatCheck(
   root,
   env = process.env,
@@ -130,23 +140,12 @@ export function runFormatCheck(
     return result.error ? 1 : (result.status ?? 1);
   }
 
-  const ignoreArgs = ['.gitignore', '.prettierignore']
-    .filter((file) => fs.existsSync(path.join(root, file)))
-    .flatMap((file) => ['--ignore-path', file]);
-
   let exitCode = 0;
   for (let i = 0; i < plan.files.length; i += CHUNK_SIZE) {
     const chunk = plan.files.slice(i, i + CHUNK_SIZE);
     const result = spawn(
       process.execPath,
-      [
-        oxfmtBin,
-        '--check',
-        '--no-error-on-unmatched-pattern',
-        ...ignoreArgs,
-        '--',
-        ...chunk,
-      ],
+      [oxfmtBin, '--check', ...explicitPathArgs(root), '--', ...chunk],
       {
         cwd: root,
         stdio: 'inherit',

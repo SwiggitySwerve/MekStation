@@ -3,8 +3,9 @@ import { EventEmitter, once } from 'node:events';
 
 import type { ICampaignHostBatchDoors } from '@/lib/multiplayer/server/campaignHostDoors';
 
-import * as selector from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.forceUnits';
+import * as selector from '@/lib/campaign/encounter/battleOpponents';
 import { MatchStoreSequenceCollisionError } from '@/lib/multiplayer/server/IMatchStore';
+import { getDefaultPlayerStore } from '@/lib/multiplayer/server/InMemoryPlayerStore';
 import { foldMatchSession } from '@/lib/multiplayer/server/MatchSessionProjector';
 import {
   GameEventType,
@@ -34,17 +35,12 @@ import {
   post,
 } from './coopMissionCreate.harness';
 
-jest.mock(
-  '@/lib/campaign/encounter/materializeCampaignMissionEncounter.forceUnits',
-  () => ({
-    __esModule: true,
-    ...jest.requireActual<
-      typeof import('@/lib/campaign/encounter/materializeCampaignMissionEncounter.forceUnits')
-    >(
-      '@/lib/campaign/encounter/materializeCampaignMissionEncounter.forceUnits',
-    ),
-  }),
-);
+jest.mock('@/lib/campaign/encounter/battleOpponents', () => ({
+  __esModule: true,
+  ...jest.requireActual<
+    typeof import('@/lib/campaign/encounter/battleOpponents')
+  >('@/lib/campaign/encounter/battleOpponents'),
+}));
 
 describe('co-op mission create through real auth, SQLite and combat hosts', () => {
   let fixture: Awaited<ReturnType<typeof openRouteFixture>>;
@@ -119,7 +115,7 @@ describe('co-op mission create through real auth, SQLite and combat hosts', () =
         side: 'player',
         ownerPlayerId: fixture.guest.playerId,
       },
-      ...expectedOpponents(fixture.entry.campaignId, 'mission-1', 2),
+      ...expectedOpponents(fixture.entry.campaignId, 'mission-1'),
     ]);
     const stored = await fixture.store.getMatchMeta(created.matchId);
     expect(MissionMetaSchema.parse(stored)).toEqual(created.meta);
@@ -139,6 +135,41 @@ describe('co-op mission create through real auth, SQLite and combat hosts', () =
       ]),
     );
     expect(events).toEqual(host.getSessionForTests().events);
+  });
+
+  it('names the players in the record of the battle', async () => {
+    const players = getDefaultPlayerStore();
+    for (const [{ playerId }, displayName] of [
+      [fixture.host, 'Robin'],
+      // Signed in without a name, so the profile carries the id.
+      [fixture.guest, fixture.guest.playerId],
+    ] as const) {
+      await players.getOrCreatePlayer({
+        playerId,
+        publicKey: 'key',
+        displayName,
+      });
+      await players.updateProfile(playerId, { displayName });
+    }
+
+    const response = await post(fixture.request, fixture.host);
+
+    const { matchId } = MissionReplySchema.parse(response.body);
+    const check = fixture.store.checkMatchRecord(matchId);
+    assert.ok(check.kind === 'intact');
+    expect(check.header.players).toEqual([
+      {
+        playerId: fixture.host.playerId,
+        displayName: 'Robin',
+        side: 'player',
+        unitIds: ['unit-host'],
+      },
+      {
+        playerId: fixture.guest.playerId,
+        side: 'player',
+        unitIds: ['unit-guest'],
+      },
+    ]);
   });
 
   it('excludes a command-HQ contribution from the combat bootstrap', async () => {
@@ -184,9 +215,9 @@ describe('co-op mission create through real auth, SQLite and combat hosts', () =
       ),
     ).toEqual([
       { id: 'unit-host', owner: fixture.host.playerId },
-      ...expectedOpponents(fixture.entry.campaignId, 'mission-2', 1).map(
-        (unit) => ({ id: unit.unitId, owner: undefined }),
-      ),
+      ...expectedOpponents(fixture.entry.campaignId, 'mission-2', [
+        'atlas-as7-d',
+      ]).map((unit) => ({ id: unit.unitId, owner: undefined })),
     ]);
   });
 
@@ -399,7 +430,7 @@ describe('co-op mission create through real auth, SQLite and combat hosts', () =
       await combat.closeMatch();
       durableClose.mockRestore();
       const selected = jest
-        .spyOn(selector, 'selectOpponentUnits')
+        .spyOn(selector, 'selectBattleOpponents')
         .mockImplementation(() => {
           throw new Error('retry reselected opponents');
         });
@@ -440,7 +471,7 @@ describe('co-op mission create through real auth, SQLite and combat hosts', () =
       ...fixture.request,
       unitBootstrap: [
         ...fixture.request.unitBootstrap,
-        ...expectedOpponents(fixture.entry.campaignId, 'mission-1', 2),
+        ...expectedOpponents(fixture.entry.campaignId, 'mission-1'),
       ],
     };
     const created = await createCoopMissionMatch(
@@ -449,7 +480,7 @@ describe('co-op mission create through real auth, SQLite and combat hosts', () =
     );
     const before = fixture.census();
     const selected = jest
-      .spyOn(selector, 'selectOpponentUnits')
+      .spyOn(selector, 'selectBattleOpponents')
       .mockImplementation(() => {
         throw new Error('stored retry selected');
       });
@@ -565,7 +596,7 @@ describe('co-op mission create through real auth, SQLite and combat hosts', () =
             ...fixture.request,
             unitBootstrap: [
               ...fixture.request.unitBootstrap,
-              ...expectedOpponents(fixture.entry.campaignId, 'mission-1', 2),
+              ...expectedOpponents(fixture.entry.campaignId, 'mission-1'),
             ],
           },
           fixture.host,

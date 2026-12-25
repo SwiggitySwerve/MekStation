@@ -50,7 +50,13 @@
     "walk": 2,
     "jump": 0
   },
-  "equipment": [],
+  "equipment": [
+    {
+      "id": "backhoe",
+      "location": "RIGHT_ARM",
+      "slots": [3, 4, 5, 6, 7, 8]
+    }
+  ],
   "criticalSlots": {
     "LEFT_ARM": [
       "Shoulder",

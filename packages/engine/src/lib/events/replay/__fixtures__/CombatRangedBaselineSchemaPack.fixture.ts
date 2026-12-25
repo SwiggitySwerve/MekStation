@@ -201,6 +201,13 @@ export const VALID_COMBAT_RANGED_EVENT_PAYLOADS: Readonly<
     heat: 3,
     shotsFired: 1,
   },
+  artillery_fired: {
+    attackerId: 'player-1-atlas-as7-d',
+    weaponId: 'weapon-arrow-iv-1',
+    weaponName: 'Arrow IV',
+    heat: 10,
+    landsTurn: 5,
+  },
 });
 
 /**

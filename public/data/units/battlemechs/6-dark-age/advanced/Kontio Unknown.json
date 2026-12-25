@@ -86,6 +86,16 @@
     {
       "id": "micro-pulse-laser",
       "location": "CENTER_TORSO"
+    },
+    {
+      "id": "claw",
+      "location": "LEFT_ARM",
+      "slots": [3, 4, 5]
+    },
+    {
+      "id": "claw",
+      "location": "RIGHT_ARM",
+      "slots": [3, 4, 5]
     }
   ],
   "criticalSlots": {

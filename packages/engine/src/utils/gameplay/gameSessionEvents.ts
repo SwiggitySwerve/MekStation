@@ -12,6 +12,7 @@ import {
   describeFoldRevision,
   foldRevisionMatches,
   type IEventPrefix,
+  markNotFolded,
   NOT_FOLDED,
   readEventPrefix,
   trackEventPrefix,
@@ -164,6 +165,34 @@ export function appendEvent(
     currentState,
     updatedAt: new Date().toISOString(),
   };
+}
+
+/**
+ * The session showing `shown` for its own state, to read and choose from. An
+ * append to it is refused. `shown` must be a state made for this view.
+ */
+export function viewSession(
+  session: IGameSession,
+  shown: IGameState,
+): IGameSession {
+  markNotFolded(shown);
+  return { ...session, currentState: shown };
+}
+
+/**
+ * Let `act` work on the session with `shown` for its state. Only the events it
+ * appends are kept: they are folded over the session's own state, as a replay
+ * folds them. `shown` must be a state made for this view.
+ */
+export function appendThroughView(
+  session: IGameSession,
+  shown: IGameState,
+  act: (view: IGameSession) => IGameSession,
+): IGameSession {
+  stampFoldRevision(shown, session.events);
+  return act({ ...session, currentState: shown })
+    .events.slice(session.events.length)
+    .reduce(appendEvent, session);
 }
 
 /** Check a received tail before any live append or durable write can occur. */

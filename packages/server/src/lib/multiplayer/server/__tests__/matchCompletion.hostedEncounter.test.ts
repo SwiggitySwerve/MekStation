@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { setImmediate } from 'node:timers';
 
 import type {
   IMatchMeta,
@@ -42,7 +43,11 @@ import {
   GamePhase,
   type IGameEvent,
 } from '@/types/gameplay/GameSessionInterfaces';
-import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
+import {
+  type IIntent,
+  nowIso,
+  RECONNECT_GRACE_MS,
+} from '@/types/multiplayer/Protocol';
 import {
   endGame,
   hydrateGameSessionFromEvents,
@@ -61,6 +66,7 @@ import { matchStreamRef } from '../history/GmCombatRewindPreview';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import {
   markMatchCompleted,
+  readEffectiveCommittedEvents,
   repairHostedEncounterCompletions,
 } from '../matchCompletion';
 import {
@@ -266,6 +272,13 @@ describe('markMatchCompleted completes the hosted encounter', () => {
   });
 });
 
+/** Let real storage work finish while the clock is faked. */
+async function settled(done: () => boolean): Promise<void> {
+  for (let turn = 0; turn < 5_000 && !done(); turn += 1)
+    await new Promise((resolve) => setImmediate(resolve));
+  expect(done()).toBe(true);
+}
+
 describe('real host paths', () => {
   function unit(id: string, side: GameSide): IGameUnit {
     return {
@@ -341,94 +354,139 @@ describe('real host paths', () => {
     expect(encounterRow(encounterId).status).toBe(EncounterStatus.Launched);
   });
 
-  it('boot repair of an ended active match completes its encounter', async () => {
-    _setCombatJournalAuthorityModeForTests('off');
-    resetUnitRepository();
-    const custom = getUnitRepository().create({
-      chassis: 'Atlas',
-      variant: 'AS7-HOSTED-BOOT',
-      data: { ...atlas, id: 'ignored-inner-id', variant: 'Hosted Boot' },
-      notes: 'hosted encounter boot repair fixture',
-    });
-    if (!custom.success || !custom.data) throw new Error('custom unit');
-    const unitRef = custom.data.id;
-    const finished: IMatchMeta = {
-      ...meta('coop-boot-ended'),
-      playerIds: ['p1', 'p2'],
-      sideAssignments: [
-        { playerId: 'p1', side: 'player' },
-        { playerId: 'p2', side: 'opponent' },
-      ],
-      unitBootstrap: [
-        {
-          unitId: 'player-1',
-          unitRef,
-          side: 'player',
-          startHex: { q: -2, r: 0 },
-        },
-        {
-          unitId: 'opponent-1',
-          unitRef,
-          side: 'opponent',
-          startHex: { q: 2, r: 0 },
-        },
-      ],
-    };
-    const store = new DurableMatchStore({
-      path: path.join(dir, 'matches.db'),
-      capabilityDb: () => getSQLiteService().getDatabase(),
-    });
-    try {
-      await store.createMatch(finished);
-      const bootstrap = await buildMatchHostBootstrapFromMeta(finished);
-      const matchHost = await createPersistedHost(() =>
-        ServerMatchHost.create('coop-boot-ended', store, bootstrap),
-      );
-      const encounterId = linkedEncounter('coop-boot-ended');
-      // Crash after the GameEnded commit and before the lifecycle close.
-      const close = jest
-        .spyOn(store, 'closeMatch')
-        .mockRejectedValueOnce(new Error('process died'));
-      await loseRival(store, matchHost, 'coop-boot-ended', 'p1', 'p2');
-      await matchHost
-        .handleIntent({
-          kind: 'Intent',
-          matchId: 'coop-boot-ended',
-          ts: nowIso(),
-          playerId: 'p1',
-          intentId: 'forfeit-boot',
-          intent: { kind: 'ForfeitMatch' },
-        } as unknown as IIntent)
-        .catch(() => undefined);
-      close.mockRestore();
-      expect((await store.getEvents('coop-boot-ended')).at(-1)?.type).toBe(
-        GameEventType.GameEnded,
-      );
-      expect((await store.getMatchMeta('coop-boot-ended')).status).toBe(
-        'active',
-      );
-      expect(encounterRow(encounterId).status).toBe(EncounterStatus.Launched);
-      jest.spyOn(logger, 'info').mockImplementation(() => {});
-      const warnings = jest.spyOn(logger, 'warn').mockImplementation(() => {});
-
-      const recovered = await recoverActiveMatches(store);
-
-      expect(warnings.mock.calls).toEqual([]);
-      expect(recovered.failed).toEqual([]);
-      expect([...recovered.hosts.keys()]).toEqual([]);
-      expect((await store.getMatchMeta('coop-boot-ended')).status).toBe(
-        'completed',
-      );
-      expect(encounterRow(encounterId)).toMatchObject({
-        status: EncounterStatus.Completed,
-        gameSessionId: 'coop-boot-ended',
-      });
-    } finally {
-      _setCombatJournalAuthorityModeForTests(null);
+  it.each([
+    ['a forfeit', 'off'],
+    ['a forfeit', 'enabled'],
+    ['a rival who stays away', 'enabled'],
+    ['a rival who stays away while a write fails', 'enabled'],
+  ] as const)(
+    'boot repair completes the encounter of a match ended by %s (journal %s)',
+    async (ending, mode) => {
+      _setCombatJournalAuthorityModeForTests(mode);
       resetUnitRepository();
-      store.close();
-    }
-  });
+      const custom = getUnitRepository().create({
+        chassis: 'Atlas',
+        variant: 'AS7-HOSTED-BOOT',
+        data: { ...atlas, id: 'ignored-inner-id', variant: 'Hosted Boot' },
+        notes: 'hosted encounter boot repair fixture',
+      });
+      if (!custom.success || !custom.data) throw new Error('custom unit');
+      const unitRef = custom.data.id;
+      const finished: IMatchMeta = {
+        ...meta('coop-boot-ended'),
+        playerIds: ['p1', 'p2'],
+        sideAssignments: [
+          { playerId: 'p1', side: 'player' },
+          { playerId: 'p2', side: 'opponent' },
+        ],
+        unitBootstrap: [
+          {
+            unitId: 'player-1',
+            unitRef,
+            side: 'player',
+            startHex: { q: -2, r: 0 },
+          },
+          {
+            unitId: 'opponent-1',
+            unitRef,
+            side: 'opponent',
+            startHex: { q: 2, r: 0 },
+          },
+        ],
+      };
+      const store = new DurableMatchStore({
+        path: path.join(dir, 'matches.db'),
+        capabilityDb: () => getSQLiteService().getDatabase(),
+      });
+      try {
+        await store.createMatch(finished);
+        const bootstrap = await buildMatchHostBootstrapFromMeta(finished);
+        const matchHost = await createPersistedHost(() =>
+          ServerMatchHost.create('coop-boot-ended', store, bootstrap),
+        );
+        const encounterId = linkedEncounter('coop-boot-ended');
+        // Crash after the GameEnded commit and before the lifecycle close.
+        const close = jest
+          .spyOn(store, 'closeMatch')
+          .mockRejectedValueOnce(new Error('process died'));
+        // Only the reconnect time runs on the fake clock; storage stays real.
+        jest.useFakeTimers({
+          doNotFake: [
+            'nextTick',
+            'queueMicrotask',
+            'setImmediate',
+            'performance',
+          ],
+        });
+        await loseRival(store, matchHost, 'coop-boot-ended', 'p1', 'p2');
+        if (ending === 'a forfeit')
+          await matchHost
+            .handleIntent({
+              kind: 'Intent',
+              matchId: 'coop-boot-ended',
+              ts: nowIso(),
+              playerId: 'p1',
+              intentId: 'forfeit-boot',
+              intent: { kind: 'ForfeitMatch' },
+            } as unknown as IIntent)
+            .catch(() => undefined);
+        else {
+          await settled(() => matchHost.getPendingPeersForTests().length > 0);
+          const write = jest.spyOn(store, 'appendCommandBatch');
+          if (ending === 'a rival who stays away while a write fails')
+            write.mockRejectedValueOnce(new Error('disk full'));
+          jest.advanceTimersByTime(RECONNECT_GRACE_MS);
+          if (ending === 'a rival who stays away while a write fails') {
+            // Nothing was stored, so the rival gets another reconnect time.
+            await settled(
+              () =>
+                write.mock.calls.length > 0 &&
+                matchHost.getPendingPeersForTests().length > 0,
+            );
+            expect(close).not.toHaveBeenCalled();
+            jest.advanceTimersByTime(RECONNECT_GRACE_MS);
+          }
+          await settled(() => close.mock.calls.length > 0);
+        }
+        jest.useRealTimers();
+        // The end is on the effective history, where every reader looks for it.
+        expect(
+          (await readEffectiveCommittedEvents(store, 'coop-boot-ended'))?.at(-1)
+            ?.type,
+        ).toBe(GameEventType.GameEnded);
+        close.mockRestore();
+        expect((await store.getEvents('coop-boot-ended')).at(-1)?.type).toBe(
+          GameEventType.GameEnded,
+        );
+        expect((await store.getMatchMeta('coop-boot-ended')).status).toBe(
+          'active',
+        );
+        expect(encounterRow(encounterId).status).toBe(EncounterStatus.Launched);
+        jest.spyOn(logger, 'info').mockImplementation(() => {});
+        const warnings = jest
+          .spyOn(logger, 'warn')
+          .mockImplementation(() => {});
+
+        const recovered = await recoverActiveMatches(store);
+
+        expect(warnings.mock.calls).toEqual([]);
+        expect(recovered.failed).toEqual([]);
+        expect([...recovered.hosts.keys()]).toEqual([]);
+        expect((await store.getMatchMeta('coop-boot-ended')).status).toBe(
+          'completed',
+        );
+        expect(encounterRow(encounterId)).toMatchObject({
+          status: EncounterStatus.Completed,
+          gameSessionId: 'coop-boot-ended',
+        });
+      } finally {
+        jest.useRealTimers();
+        _setCombatJournalAuthorityModeForTests(null);
+        resetUnitRepository();
+        store.close();
+      }
+    },
+  );
 });
 
 /**
@@ -722,14 +780,19 @@ describe('boot repair of a hosted link whose completion failed', () => {
       ) as IGameEvent[];
       expect(stored.at(-1)?.type).toBe(GameEventType.GameEnded);
       await store.createMatch(rewound);
-      await expect(
-        store.appendCommandBatch!(matchId, {
-          commandId: 'opening-log',
-          actorId: 'p1',
-          expectedRevision: 0,
-          events: stored,
-        }),
-      ).resolves.toMatchObject({ kind: 'committed' });
+      // Two orders, so the rewind target is where one order ends.
+      for (const [commandId, expectedRevision, events] of [
+        ['opening-log', 0, stored.slice(0, targetRevision)],
+        ['ending', targetRevision, stored.slice(targetRevision)],
+      ] as const)
+        await expect(
+          store.appendCommandBatch!(matchId, {
+            commandId,
+            actorId: 'p1',
+            expectedRevision,
+            events,
+          }),
+        ).resolves.toMatchObject({ kind: 'committed' });
       const encounterId = linkedEncounter(matchId);
       const db = getSQLiteService().getDatabase();
       const branches = new SQLiteEventHistoryBranchStore(db);

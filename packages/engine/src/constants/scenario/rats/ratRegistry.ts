@@ -1,88 +1,104 @@
+/**
+ * Which factions a player may fight in which era, and drawing units from a
+ * faction's table (factionForces.ts).
+ */
 import { itemAt } from '@/utils/indexed';
 
-import type { IRandomAssignmentTable, IRATEntry } from './ratTypes';
+import type { IEnemyFaction, IRATEntry, UnitTypeCategory } from './ratTypes';
 
-import { ERA_DEFINITIONS } from '../../../types/temporal/Era';
-import { CW_CLAN_INVASION_RAT, FS_CLAN_INVASION_RAT } from './clanInvasionRats';
-import { PIRATES_GENERIC_RAT } from './piratesRat';
-import { Era, Faction, FACTION_NAMES, type UnitTypeCategory } from './ratTypes';
 import {
-  DC_SUCCESSION_WARS_RAT,
-  LC_SUCCESSION_WARS_RAT,
-} from './successionWarsRats';
+  Era,
+  ERA_DEFINITIONS,
+  type EraDefinition,
+  getEraDefinition,
+} from '../../../types/temporal/Era';
+import { loadFactionForces } from './factionForces';
+import enemyFactions from './seed/enemy-factions.json';
 
-const RAT_REGISTRY: Map<string, IRandomAssignmentTable> = new Map();
+const FACTIONS: readonly IEnemyFaction[] = enemyFactions.factions;
+const TABLE_YEARS = enemyFactions.tableYears;
 
-function registerRAT(rat: IRandomAssignmentTable): void {
-  const key = `${rat.faction}:${rat.era}`;
-  RAT_REGISTRY.set(key, rat);
-}
+/** Where the screen's word is not the data's ('Pirate'). */
+const SCREEN_NAMES: Readonly<Record<string, string>> = { PIR: 'Pirates' };
+/** Offered in every era, and shown first. */
+const LISTED_FIRST: readonly string[] = ['PIR', 'MERC'];
+/** Codes of older saves (data/universe/factions/LA.yml: sucsCodes). */
+const OLD_CODES: Readonly<Record<string, string>> = { LC: 'LA' };
 
-registerRAT(LC_SUCCESSION_WARS_RAT);
-registerRAT(DC_SUCCESSION_WARS_RAT);
-registerRAT(CW_CLAN_INVASION_RAT);
-registerRAT(FS_CLAN_INVASION_RAT);
-registerRAT(PIRATES_GENERIC_RAT);
-
-export function getRAT(faction: string, era: Era): IRandomAssignmentTable {
-  const key = `${faction}:${era}`;
-  const rat = RAT_REGISTRY.get(key);
-
-  if (rat) {
-    return rat;
-  }
-
-  for (const entry of Array.from(RAT_REGISTRY.entries())) {
-    if (entry[0].startsWith(`${faction}:`)) {
-      return entry[1];
-    }
-  }
-
-  return PIRATES_GENERIC_RAT;
-}
-
-function getAvailableFactions(): readonly string[] {
-  const factions = new Set<string>();
-  for (const rat of Array.from(RAT_REGISTRY.values())) {
-    factions.add(rat.faction);
-  }
-  return Array.from(factions);
+/** The name the faction with this code goes by in `year`. */
+function factionNameInYear(code: string, year: number): string {
+  const faction = FACTIONS.find((entry) => entry.code === code);
+  return (
+    SCREEN_NAMES[code] ??
+    faction?.nameChanges.findLast((change) => change.year <= year)?.name ??
+    faction?.name ??
+    code
+  );
 }
 
 /**
- * The factions a player may pick as an enemy, in `Faction` order: the ones
- * with a unit list of their own. For any other faction `getRAT` hands out the
- * Pirates list. The unit catalog records no faction for a unit, so a missing
- * list cannot be derived from it.
+ * The year of the era whose table the faction fields: its last year in the
+ * era, and no later than the data goes. None when it does not exist there.
  */
-export const FACTION_OPTIONS: readonly {
-  readonly value: Faction;
+function yearIn(
+  { yearsActive }: IEnemyFaction,
+  { startYear, endYear }: EraDefinition,
+): number | undefined {
+  const first = Math.max(startYear, TABLE_YEARS.first);
+  const last = Math.min(endYear, TABLE_YEARS.last);
+  const years = (yearsActive.length > 0 ? yearsActive : [{}]).flatMap(
+    ({ start = first, end = last }) => {
+      const year = Math.min(end, last);
+      return year >= Math.max(start, first) ? [year] : [];
+    },
+  );
+  return years.length > 0 ? Math.max(...years) : undefined;
+}
+
+/** `yearIn` by code and era; the data's last year for a pair not offered. */
+export function enemyTableYear(code: string, era: Era): number {
+  const faction = FACTIONS.find((entry) => entry.code === code);
+  const definition = getEraDefinition(era);
+  return (
+    (faction && definition && yearIn(faction, definition)) ?? TABLE_YEARS.last
+  );
+}
+
+/** What an enemy of this code is called in the era: its table year's name. */
+export function enemyFactionName(code: string, era: Era): string {
+  return factionNameInYear(code, enemyTableYear(code, era));
+}
+
+export interface IEnemyOption {
+  readonly value: string;
   readonly label: string;
-}[] = Object.values(Faction)
-  .filter((faction) => getAvailableFactions().includes(faction))
-  .map((faction) => ({ value: faction, label: FACTION_NAMES[faction] }));
-
-/**
- * The eras a unit list is offered in: the one it was written for. The generic
- * Pirates list is offered in every era that has seen all of its machines
- * introduced.
- */
-function erasOfRAT(rat: IRandomAssignmentTable): readonly Era[] {
-  if (rat !== PIRATES_GENERIC_RAT) return [rat.era];
-  return ERA_DEFINITIONS.filter(({ endYear }) =>
-    rat.entries.every((entry) => (entry.introductionYear ?? 0) <= endYear),
-  ).map(({ era }) => era);
 }
 
-/** Which factions have a unit list in which era. */
-export function enemyFactionsForEra(era: Era): typeof FACTION_OPTIONS {
-  const factions = Array.from(RAT_REGISTRY.values())
-    .filter((rat) => erasOfRAT(rat).includes(era))
-    .map((rat) => rat.faction);
-  return FACTION_OPTIONS.filter(({ value }) => factions.includes(value));
+/** The factions that exist in the era, under the names of their table year. */
+export function enemyFactionsForEra(era: Era): readonly IEnemyOption[] {
+  const definition = getEraDefinition(era);
+  if (!definition) return [];
+  const rank = (code: string): number => {
+    const first = LISTED_FIRST.indexOf(code);
+    return first < 0 ? LISTED_FIRST.length : first;
+  };
+  return FACTIONS.flatMap((faction) => {
+    const year = yearIn(faction, definition);
+    return year === undefined
+      ? []
+      : [
+          {
+            value: faction.code,
+            label: factionNameInYear(faction.code, year),
+          },
+        ];
+  }).sort(
+    (a, b) =>
+      rank(a.value) - rank(b.value) || a.label.localeCompare(b.label, 'en'),
+  );
 }
 
-/** The eras in which some faction has a unit list, oldest first. */
+/** The eras the faction forces reach, oldest first. */
 export const ENEMY_ERA_OPTIONS: readonly {
   readonly value: Era;
   readonly label: string;
@@ -97,35 +113,39 @@ export const ENEMY_ERA_OPTIONS: readonly {
 }));
 
 export interface IEnemyChoice {
-  readonly faction: Faction;
+  readonly faction: string;
   readonly era: Era;
 }
 
 /**
- * The faction and era an enemy force is drawn for. Without an offered era, the
- * faction keeps the era its list was written for. A faction with no list in the
- * era gives way to Pirates, or to the era's first faction.
+ * The faction and era an enemy force is drawn for. Without an offered era it is
+ * the Renaissance. A faction not offered in the era gives way to Pirates.
  */
 export function resolveEnemyChoice(choice: {
   readonly faction?: string;
   readonly era?: Era;
 }): IEnemyChoice {
-  const named =
-    FACTION_OPTIONS.find(({ value }) => value === choice.faction)?.value ??
-    Faction.PIRATES;
-  const era = ENEMY_ERA_OPTIONS.some(({ value }) => value === choice.era)
-    ? (choice.era as Era)
-    : getRAT(named, Era.LATE_SUCCESSION_WARS).era;
+  const era =
+    ENEMY_ERA_OPTIONS.find(({ value }) => value === choice.era)?.value ??
+    Era.RENAISSANCE;
+  const named = OLD_CODES[choice.faction ?? ''] ?? choice.faction;
   const offered = enemyFactionsForEra(era).map(({ value }) => value);
-  const faction =
-    [named, Faction.PIRATES].find((value) => offered.includes(value)) ??
-    itemAt(offered, 0);
+  const faction = named && offered.includes(named) ? named : 'PIR';
   return { faction, era };
+}
+
+/** `loadFactionForces`, with a failure the screens can show as it is. */
+export async function loadEnemyForces(): Promise<void> {
+  try {
+    await loadFactionForces();
+  } catch {
+    throw new Error('Could not load the enemy unit lists. Please try again.');
+  }
 }
 
 /** One unit of the table, drawn by the entries' weights with one roll. */
 export function selectUnitFromRAT(
-  rat: IRandomAssignmentTable,
+  rat: { readonly entries: readonly IRATEntry[] },
   unitTypeFilter?: UnitTypeCategory,
   randomFn: () => number = Math.random,
 ): IRATEntry {
@@ -152,7 +172,7 @@ export function selectUnitFromRAT(
 }
 
 export function selectUnitsFromRAT(
-  rat: IRandomAssignmentTable,
+  rat: { readonly entries: readonly IRATEntry[] },
   targetBV: number,
   options: {
     unitTypeFilter?: UnitTypeCategory;
@@ -187,11 +207,7 @@ export function selectUnitsFromRAT(
     if (availableEntries.length === 0) break;
 
     const unit = selectUnitFromRAT(
-      {
-        ...rat,
-        entries: availableEntries,
-        totalWeight: availableEntries.reduce((s, e) => s + e.weight, 0),
-      },
+      { entries: availableEntries },
       unitTypeFilter,
       randomFn,
     );

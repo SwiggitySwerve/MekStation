@@ -7,6 +7,7 @@ import {
   type IGameEvent,
   type IUnitGameState,
 } from '@/types/gameplay';
+import { techOfficerHeatModifier } from '@/utils/gameplay/crewSeats';
 import {
   hasPilotingAptitude,
   rollSkillDice,
@@ -46,7 +47,10 @@ export function applyRunnerStartupAttempt(
     return unit;
   }
 
-  const targetNumber = getShutdownTN(heat, hotDogTargetNumberModifier);
+  const targetNumber = getShutdownTN(
+    heat,
+    hotDogTargetNumberModifier + techOfficerHeatModifier(unit),
+  );
   const requiresRoll = canRollHeatStartup(unit, targetNumber);
   if (requiresRoll && !d6Roller) {
     return unit;

@@ -179,6 +179,8 @@ function mapAtlasSecondLaser(
 const launchFacts: Record<string, Partial<IGameUnit>> = {
   'player-0': {
     tonnage: 100,
+    // Neither has CASE, so an explosion fires the seat (Game.java:1548).
+    autoEject: true,
     unitType: UnitType.BATTLEMECH,
     unitQuirks: [
       'battle_fists_la',
@@ -208,6 +210,7 @@ const launchFacts: Record<string, Partial<IGameUnit>> = {
   },
   'opponent-1': {
     tonnage: 75,
+    autoEject: true,
     unitType: UnitType.BATTLEMECH,
     unitQuirks: [
       'low_profile',

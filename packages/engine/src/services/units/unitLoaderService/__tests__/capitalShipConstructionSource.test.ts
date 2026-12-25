@@ -30,7 +30,6 @@ import {
 
 import {
   ARMOR_CODES,
-  buildCapitalConstructionSource,
   projectCapitalConstructionDocument,
 } from '../capitalShipConstructionSource';
 import { mapCapitalDefinitionToView } from '../capitalShipView';
@@ -39,6 +38,12 @@ const readCapital = (filename: string): IUnitContract =>
   JSON.parse(
     fs.readFileSync(path.join('public/data/units/capital', filename), 'utf8'),
   ) as IUnitContract;
+
+/** The native document the live projection builds, when the facts are complete. */
+const buildSource = (definition: IUnitContract, tonnage: number) => {
+  const projected = projectCapitalConstructionDocument(definition, tonnage);
+  return projected.kind === 'document' ? projected.document : undefined;
+};
 
 beforeAll(async () => {
   await getEquipmentRegistry().initialize();
@@ -88,7 +93,7 @@ describe('capital native BLK routing and real-catalog parity', () => {
     '%s routes through measureBlkSourceMass with exact pinned Java mass (%s t)',
     (file, expectedExact, expectedArmor, expectedLf) => {
       const def = readCapital(file);
-      const source = buildCapitalConstructionSource(def, def.tonnage!);
+      const source = buildSource(def, def.tonnage!);
       expect(source).toBeDefined();
       expect(source!.mappedUnitType).toBe(def.unitType);
       expect(hasNativeBlkHeader(source!)).toBe(true);
@@ -209,10 +214,7 @@ describe('capital native BLK routing and real-catalog parity', () => {
       componentTechBases: { armor: 'INNER_SPHERE' },
     } as unknown as IUnitContract;
 
-    const source = buildCapitalConstructionSource(
-      withSourceTech,
-      withSourceTech.tonnage!,
-    );
+    const source = buildSource(withSourceTech, withSourceTech.tonnage!);
     expect(source).toBeDefined();
     expect(source!.type).toBe('Mixed (Clan Chassis) Advanced');
     expect(source!.rawTags.armor_tech_level).toBe('1');
@@ -231,15 +233,12 @@ describe('capital native BLK routing and real-catalog parity', () => {
 describe('subtype loader fidelity, tag hygiene, and fail-closed guards', () => {
   it('emits lithium-fusion only when hasLFBattery is true on WarShip/JumpShip, never as "0" and never on SpaceStation/DropShip', () => {
     const aegis = readCapital('Aegis Heavy Cruiser (2372).json'); // WarShip hasLFBattery: false
-    const aegisSource = buildCapitalConstructionSource(aegis, aegis.tonnage!);
+    const aegisSource = buildSource(aegis, aegis.tonnage!);
     expect('lithium-fusion' in aegisSource!.rawTags).toBe(false);
     expect('lfbattery' in aegisSource!.rawTags).toBe(false);
 
     const avatar = readCapital('Avatar Heavy Cruiser (2531).json'); // WarShip hasLFBattery: true
-    const avatarSource = buildCapitalConstructionSource(
-      avatar,
-      avatar.tonnage!,
-    );
+    const avatarSource = buildSource(avatar, avatar.tonnage!);
     expect(avatarSource!.rawTags['lithium-fusion']).toBe('');
     expect('lfbattery' in avatarSource!.rawTags).toBe(false);
 
@@ -252,19 +251,13 @@ describe('subtype loader fidelity, tag hygiene, and fail-closed guards', () => {
       ...crucible,
       hasLFBattery: true,
     } as unknown as IUnitContract;
-    const stationSource = buildCapitalConstructionSource(
-      stationWithLf,
-      stationWithLf.tonnage!,
-    );
+    const stationSource = buildSource(stationWithLf, stationWithLf.tonnage!);
     expect('lithium-fusion' in stationSource!.rawTags).toBe(false);
     expect(validateAerospaceSource(stationSource!)).toEqual([]);
 
     // DropShip loader ignores kf_core, sail, lithium-fusion, grav_decks, jump_range
     const achilles = readCapital('Achilles (3088).json');
-    const dropSource = buildCapitalConstructionSource(
-      achilles,
-      achilles.tonnage!,
-    );
+    const dropSource = buildSource(achilles, achilles.tonnage!);
     expect('kf_core' in dropSource!.rawTags).toBe(false);
     expect('sail' in dropSource!.rawTags).toBe(false);
     expect('lithium-fusion' in dropSource!.rawTags).toBe(false);
@@ -278,7 +271,7 @@ describe('subtype loader fidelity, tag hygiene, and fail-closed guards', () => {
       'Aegis Heavy Cruiser (2372).json',
     ) as unknown as Record<string, unknown>;
     const { driveCoreType: _core, ...aegisNoCore } = aegis;
-    const aegisSource = buildCapitalConstructionSource(
+    const aegisSource = buildSource(
       aegisNoCore as unknown as IUnitContract,
       aegis.tonnage as number,
     );
@@ -292,10 +285,7 @@ describe('subtype loader fidelity, tag hygiene, and fail-closed guards', () => {
       ...aegis,
       originalBuildYear: 2140,
     } as unknown as IUnitContract;
-    const warOrigSource = buildCapitalConstructionSource(
-      warWithOrig,
-      warWithOrig.tonnage!,
-    );
+    const warOrigSource = buildSource(warWithOrig, warWithOrig.tonnage!);
     expect(warOrigSource!.year).toBe(2372);
     expect(warOrigSource!.originalBuildYear).toBeUndefined();
 
@@ -305,7 +295,7 @@ describe('subtype loader fidelity, tag hygiene, and fail-closed guards', () => {
       unknown
     >;
     const { hasSail: _sail, ...crucibleNoSail } = crucible;
-    const stationSource = buildCapitalConstructionSource(
+    const stationSource = buildSource(
       crucibleNoSail as unknown as IUnitContract,
       crucible.tonnage as number,
     );
@@ -323,10 +313,7 @@ describe('subtype loader fidelity, tag hygiene, and fail-closed guards', () => {
       year: 3060,
       originalBuildYear: 2485,
     } as unknown as IUnitContract;
-    const gaajianSource = buildCapitalConstructionSource(
-      gaajianRefit,
-      gaajianRefit.tonnage!,
-    );
+    const gaajianSource = buildSource(gaajianRefit, gaajianRefit.tonnage!);
     expect(gaajianSource!.year).toBe(3060);
     expect(gaajianSource!.originalBuildYear).toBe(2485);
     expect(
@@ -339,7 +326,7 @@ describe('subtype loader fidelity, tag hygiene, and fail-closed guards', () => {
       unknown
     >;
     const { designType: _dt, ...achillesNoDesignType } = achilles;
-    const dropNoDtSource = buildCapitalConstructionSource(
+    const dropNoDtSource = buildSource(
       achillesNoDesignType as unknown as IUnitContract,
       achilles.tonnage as number,
     );
@@ -361,10 +348,7 @@ describe('subtype loader fidelity, tag hygiene, and fail-closed guards', () => {
         byArc: { AFT: 174, LEFT_SIDE: 260, NOSE: 290, RIGHT_SIDE: 260 },
       },
     } as unknown as IUnitContract;
-    const shuffledSource = buildCapitalConstructionSource(
-      shuffledDrop,
-      shuffledDrop.tonnage!,
-    );
+    const shuffledSource = buildSource(shuffledDrop, shuffledDrop.tonnage!);
     expect(shuffledSource!.armor).toEqual([290, 260, 260, 174]);
 
     // Unarmored ship (0 points on all arcs) is valid and NOT an error
@@ -375,10 +359,7 @@ describe('subtype loader fidelity, tag hygiene, and fail-closed guards', () => {
         byArc: { NOSE: 0, RIGHT_SIDE: 0, LEFT_SIDE: 0, AFT: 0 },
       },
     } as unknown as IUnitContract;
-    const unarmoredSource = buildCapitalConstructionSource(
-      unarmoredDrop,
-      unarmoredDrop.tonnage!,
-    );
+    const unarmoredSource = buildSource(unarmoredDrop, unarmoredDrop.tonnage!);
     const unarmoredMass = measureBlkSourceMass(unarmoredSource as never);
     expect(unarmoredMass?.terms.getWeightArmor).toBe(0);
     expect(

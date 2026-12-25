@@ -98,6 +98,11 @@ export function getPilotStatusStyles(status: CampaignPilotStatus): {
         badge: 'red',
         label: PILOT_STATUS_LABEL[CampaignPilotStatus.Critical],
       };
+    case CampaignPilotStatus.OnLeave:
+      return {
+        badge: 'info',
+        label: PILOT_STATUS_LABEL[CampaignPilotStatus.OnLeave],
+      };
     case CampaignPilotStatus.MIA:
       return {
         badge: 'info',

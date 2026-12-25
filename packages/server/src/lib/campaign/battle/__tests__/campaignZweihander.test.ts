@@ -3,6 +3,7 @@ import type { IPhysicalAttackResolvedPayload } from '@/types/gameplay';
 
 import { findBattle } from '@/__tests__/helpers/findBattle';
 import { GameEventType } from '@/types/gameplay';
+import { limbsOfOrder } from '@/utils/gameplay/physicalAttacks/bothArms';
 import { calculatePhysicalDamage } from '@/utils/gameplay/physicalAttacks/damage';
 
 import {
@@ -78,7 +79,7 @@ it("takes a Zweihander pilot's two-handed blow and refuses anyone else's", async
     calculatePhysicalDamage({
       attackerTonnage: VALIANT_TONNAGE,
       attackType: order.attackType,
-      limb: order.limb,
+      limb: limbsOfOrder(order.limb)[0],
       pilotingSkill: 4,
       componentDamage:
         battle.session.currentState.units[order.attackerId].componentDamage!,

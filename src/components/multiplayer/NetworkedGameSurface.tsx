@@ -6,9 +6,10 @@ import type {
   IMultiplayerError,
 } from '@/hooks/useMultiplayerSession';
 import type { IClientLifecycleState } from '@/lib/multiplayer/client';
-import type { GmCombatRewindCommitResult } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
+import type { IGmRewindPoint } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
 import type { TacticalLifecycleProjectionSignal } from '@/lib/multiplayer/tacticalLifecycleState';
 import type { UnitOwners } from '@/lib/multiplayer/unitCommand';
+import type { FogDetail } from '@/types/gameplay/FogView';
 /**
  * NetworkedGameSurface — the playable client surface for a launched
  * networked match.
@@ -36,6 +37,7 @@ import type { IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
 import { BattleEventAnnouncer } from '@/components/gameplay/BattleEventAnnouncer';
+import { BattleSidesProvider } from '@/components/gameplay/battleSidesContext';
 import { HexMapDisplay } from '@/components/gameplay/HexMapDisplay/HexMapDisplay';
 import { PhaseBanner } from '@/components/gameplay/PhaseBanner';
 import { ServerBattle } from '@/components/gameplay/serverBattle/ServerBattle';
@@ -53,9 +55,13 @@ import {
   buildNetworkedTacticalAuthorityProjection,
   extractPlayerSafeCommandResults,
 } from '@/lib/command-screen';
-import { concedeIntent } from '@/lib/multiplayer/gameIntentMap';
+import {
+  concedeIntent,
+  gmCorrectionIntent,
+} from '@/lib/multiplayer/gameIntentMap';
 import { hostedBattleIntent } from '@/lib/multiplayer/hostedBattleIntent';
 import { type NetworkedMovementCapabilities } from '@/lib/multiplayer/hostedMovementPlan';
+import { battleSidesOfSeats } from '@/lib/multiplayer/server/sideAssignments';
 import { tacticalCommandAvailability } from '@/lib/multiplayer/tacticalCommandGate';
 import {
   deriveTacticalLifecyclePosture,
@@ -71,14 +77,14 @@ import {
   GameSide,
   GameStatus,
 } from '@/types/gameplay/GameSessionInterfaces';
+import { isPlayingSeat } from '@/types/multiplayer/Lobby';
 import { isTokenVisibleToViewer } from '@/utils/gameplay/viewerTokenVisibility';
 
+import type { ConfirmGmRewind } from './GmRewindPreviewDialog';
 import type { GmRewindPreviewOutcome } from './gmRewindPreviewPhrasing';
-import type {
-  GmCorrectionApproveHandler,
-  GmCorrectionPreviewHandler,
-} from './NetworkedGameSurface.gmCorrection';
 
+import { GameMasterReveal } from './GameMasterReveal';
+import { knownBoard } from './knownBoard';
 import { NetworkedBattleHistory } from './NetworkedBattleHistory';
 import { NetworkedBattleHud } from './NetworkedBattleHud';
 import { NetworkedActionBar } from './NetworkedGameSurface.actionbar';
@@ -88,8 +94,12 @@ import {
 } from './NetworkedGameSurface.actionContext';
 import { markBoardSelection } from './NetworkedGameSurface.boardMarks';
 import { ConcedeControl } from './NetworkedGameSurface.concede';
-import { NetworkedHostGmControls } from './NetworkedGameSurface.gmCorrection';
-import { NetworkedGmRewindControls } from './NetworkedGameSurface.gmRewind';
+import { NetworkedGmCorrection } from './NetworkedGameSurface.gmCorrection';
+import {
+  NetworkedGmRewindControls,
+  useGmRewindFlow,
+  type IGmRewindFlow,
+} from './NetworkedGameSurface.gmRewind';
 import styles from './NetworkedGameSurface.module.css';
 import {
   NetworkedMoveOverlay,
@@ -119,6 +129,7 @@ import {
   useCrewCommand,
 } from './NetworkedGameSurface.unitControl';
 import { MenuOutlet } from './NetworkedMenuOutlet';
+import { networkedResultControls } from './NetworkedResultControls';
 import {
   quietBattleStatus,
   TacticalLifecycleStateBanner,
@@ -166,25 +177,8 @@ export interface INetworkedGameSurfaceProps {
   readonly onTakeOver?: (slotId: string) => void;
   /** Hand an awaited player's seat to the computer; only the host sees it. */
   readonly onMarkSeatAi?: (slotId: string) => void;
-  /**
-   * The GM correction controls (umbrella 19.3, roadmap U5b). They render
-   * ONLY when a caller supplies both - the no-op defaults are gone, which
-   * is defect #15 fixed at the cause. Until U5b the only caller that did
-   * was `/e2e/networked-command-proof`; the production lobby route now
-   * binds them to `useGmCorrectionProducers`, so the host GM finally has
-   * the correction surface E2E-25 starts from. The signatures accept a
-   * promise-returning producer while staying assignable from the proof
-   * page's `() => void` stubs.
-   */
-  readonly onPreviewHostGmCorrection?: GmCorrectionPreviewHandler;
-  readonly onApproveHostGmCorrection?: GmCorrectionApproveHandler;
-  readonly canApproveHostGmCorrection?: boolean;
-  /**
-   * Carries the GM's private correction reason to the producer that
-   * attaches it to the commit. Absent means this caller cannot carry one,
-   * and the field is not rendered rather than rendered inert.
-   */
-  readonly onPrivateReasonChange?: (reason: string) => void;
+  /** Tell the other side about a unit; only a host without a side sees it. */
+  readonly onRevealUnit?: (unitId: string, detail: FogDetail) => void;
   /**
    * Asks the authority what a rewind to a chosen revision would touch
    * (umbrella 19.3). The lobby page binds `previewGmCombatRewind`, which
@@ -193,12 +187,15 @@ export interface INetworkedGameSurfaceProps {
    * that has not wired it) means the control renders disabled with the
    * reason rather than looking live.
    */
-  readonly onPreviewRewind?: () => Promise<GmRewindPreviewOutcome>;
+  readonly onPreviewRewind?: (
+    targetRevision?: number,
+  ) => Promise<GmRewindPreviewOutcome>;
+  readonly rewindPoints?: readonly IGmRewindPoint[];
   /**
    * Applies the preview the GM was shown. The dialog awaits this and
    * stays open on a refusal so the reason is not dropped.
    */
-  readonly onConfirmRewind?: () => Promise<GmCombatRewindCommitResult>;
+  readonly onConfirmRewind?: ConfirmGmRewind;
   /** Public connection/delivery facts exposed by the multiplayer client. */
   readonly clientLifecycle?: IClientLifecycleState;
   /** Branch-gated history signal; null in the live multiplayer client today. */
@@ -244,9 +241,22 @@ export interface INetworkedGameSurfaceProps {
  *   - otherwise the tactical map + `PhaseBanner` + `NetworkedActionBar`,
  *     with the `MatchPauseOverlay` layered on top while paused.
  */
-export function NetworkedGameSurface({
+export function NetworkedGameSurface(
+  props: INetworkedGameSurfaceProps,
+): React.ReactElement {
+  const rewind = useGmRewindFlow({ ...props, events: props.mirrorEvents });
+  return (
+    <>
+      <NetworkedBattle {...props} rewind={rewind} />
+      {rewind.dialog}
+    </>
+  );
+}
+
+function NetworkedBattle({
+  rewind,
   playerAdapted,
-  mirrorSession,
+  mirrorSession: receivedSession,
   fitViewport = false,
   roomHeader,
   compactAvailability,
@@ -262,23 +272,37 @@ export function NetworkedGameSurface({
   hostPlayerId,
   onTakeOver,
   onMarkSeatAi,
-  onPreviewHostGmCorrection,
-  onApproveHostGmCorrection,
-  canApproveHostGmCorrection = false,
-  onPrivateReasonChange,
-  onPreviewRewind,
-  onConfirmRewind,
+  onRevealUnit,
   clientLifecycle = LIVE_CLIENT_LIFECYCLE,
   projectionSignal = null,
   spectator = false,
   verifiedLocalSide,
   unitOwners,
   movementCapabilities,
-}: INetworkedGameSurfaceProps): React.ReactElement {
+}: INetworkedGameSurfaceProps & {
+  readonly rewind: IGmRewindFlow;
+}): React.ReactElement {
   // Map-selection state owned here so the action bar stays a controlled
   // presentational component (D3 — the surface is the single source of
   // selection truth).
   const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
+  // Somebody who watches and holds the whole record is the game master of a
+  // match with hidden information. For them nothing on the board is hidden.
+  const seesAll =
+    spectator &&
+    receivedSession?.config.fogOfWar === true &&
+    !receivedSession.currentState.fogView;
+  const runsBattle = seesAll && hostPlayerId === playerId;
+  const mirrorSession = useMemo(
+    () =>
+      seesAll && receivedSession
+        ? {
+            ...receivedSession,
+            config: { ...receivedSession.config, fogOfWar: false },
+          }
+        : receivedSession,
+    [seesAll, receivedSession],
+  );
   const alternating = mirrorSession?.currentState.sequencedTurns;
   // A planned destination belongs to one sequenced activation, like the
   // target, and is forgotten when it ends; legacy play scopes it per turn.
@@ -375,7 +399,17 @@ export function NetworkedGameSurface({
 
   // Project every event in the viewer's server-filtered stream. A gap left
   // by fog of war does not imply a new position for the hidden unit.
-  const hexMapState = useHexMapStateFromEvents(mirrorEvents, Infinity);
+  // With hidden information the events are not the whole battle, so nothing is
+  // folded from them: the server sends what this viewer knows.
+  const known = useMemo(
+    () => knownBoard(mirrorSession, localSide),
+    [mirrorSession, localSide],
+  );
+  const recorded = useHexMapStateFromEvents(
+    known ? NO_EVENTS : mirrorEvents,
+    Infinity,
+  );
+  const hexMapState = known ?? recorded;
   const commandResults = useMemo(
     () => extractPlayerSafeCommandResults(mirrorEvents),
     [mirrorEvents],
@@ -405,10 +439,9 @@ export function NetworkedGameSurface({
   // Keep the seated board mounted through the last volley. A completed
   // game is still available for inspection until the server closes it.
   const completed = mirrorSession?.currentState.status === GameStatus.Completed;
-  // Somebody who watches gets a player's board without the orders. The shared
-  // board hides units by side, so a fogged match keeps the plain watcher's map.
-  const sharedWatcher =
-    spectator && fitViewport && !mirrorSession?.config.fogOfWar;
+  // Somebody who watches gets a player's board without the orders. With hidden
+  // information it holds only what both sides know, as the server composed it.
+  const sharedWatcher = spectator && fitViewport;
   const sharedPlayer =
     alternating &&
     (sharedWatcher || (!spectator && localSide !== null)) &&
@@ -595,6 +628,16 @@ export function NetworkedGameSurface({
       unitName={(unitId) => unitNames.get(unitId)?.full ?? 'a unit'}
     />
   );
+  const results = networkedResultControls({
+    session: mirrorSession,
+    playerId,
+    side: spectator ? null : localSide,
+    seats,
+    mission: !!unitOwners,
+    enabled: !paused && !crew.offline,
+    concedeRefusal: crew.concedeRefusal,
+    onSend: onSendGameIntent,
+  });
   const orders = (menuHost?: HTMLElement | null, detailsOnly = false) => (
     <>
       {spectator ? (
@@ -611,6 +654,7 @@ export function NetworkedGameSurface({
                   )
                 }
               />
+              {results.ruling}
             </MenuOutlet>
           )}
         </>
@@ -631,10 +675,12 @@ export function NetworkedGameSurface({
           paused={paused}
           commandGate={crew.gate}
           crew={crew}
+          resultClaim={results.claim}
           recoveryAction={tacticalLifecycle.recoveryAction ?? null}
           onSendIntent={onSendGameIntent}
         />
       )}
+      {!detailsOnly && results.notice}
       {!alternating && !spectator && (
         <SelectionSummary
           selectedUnitId={selectedUnitId}
@@ -649,30 +695,27 @@ export function NetworkedGameSurface({
       {!roomHeader && (
         <ModeAvailabilityNotice mode="hosted" compact={compactAvailability} />
       )}
-      <NetworkedAuthorityStrip projection={authorityProjection} />
+      {!runsBattle && (
+        <NetworkedAuthorityStrip projection={authorityProjection} />
+      )}
 
       {/* GM authority controls are gated by the PROJECTION's role, not by
             the raw player id - a spectator holding the host's id is still a
             spectator - and the lobby route is their only mount. */}
-      {authorityProjection.viewerRole === 'host-gm' &&
-        !spectator &&
-        !paused && (
-          <>
-            {onPreviewHostGmCorrection !== undefined &&
-              onApproveHostGmCorrection !== undefined && (
-                <NetworkedHostGmControls
-                  onPreview={onPreviewHostGmCorrection}
-                  onApprove={onApproveHostGmCorrection}
-                  canApprove={canApproveHostGmCorrection}
-                  onPrivateReasonChange={onPrivateReasonChange}
-                />
-              )}
-            <NetworkedGmRewindControls
-              onPreviewRewind={onPreviewRewind}
-              onConfirmRewind={onConfirmRewind}
-            />
-          </>
-        )}
+      {authorityProjection.viewerRole === 'host-gm' && !spectator && (
+        <>
+          <NetworkedGmRewindControls rewind={rewind} paused={paused} />
+          {!paused && results.ruling}
+          <NetworkedGmCorrection
+            session={mirrorSession}
+            unitNames={unitNames}
+            paused={paused || status !== 'ready'}
+            onCorrect={(correction) =>
+              onSendGameIntent(gmCorrectionIntent(playerId, correction))
+            }
+          />
+        </>
+      )}
 
       <NetworkedCommandResultFeed results={commandResults} />
     </>
@@ -682,6 +725,8 @@ export function NetworkedGameSurface({
     const gate = networkedOrderAvailability(crew.gate, paused);
     const peer = mirrorSession.sideOwners?.[boardSide] ?? boardSide;
     const quiet = quietBattleStatus(tacticalLifecycle);
+    const reveals =
+      seesAll && onRevealUnit && !completed ? receivedSession : null;
     return (
       <section
         data-testid="networked-game-surface"
@@ -697,7 +742,18 @@ export function NetworkedGameSurface({
             session={playerSession}
             activeUnitId={projectActiveUnitId(playerSession)}
             playerSide={boardSide}
-            watching={spectator && <SpectatorIndicator compact />}
+            watching={
+              spectator && (
+                <SpectatorIndicator compact gameMaster={runsBattle} />
+              )
+            }
+            detailsAction={
+              reveals && (
+                <>
+                  Reveal Units<small>Game Master</small>
+                </>
+              )
+            }
             gate={gate}
             commandedBy={crew.commandedBy}
             playerAdapted={playerAdapted}
@@ -722,6 +778,16 @@ export function NetworkedGameSurface({
                   </p>
                 )}
                 {!completed && !spectator && orders(undefined, true)}
+                {reveals && (
+                  <GameMasterReveal
+                    session={reveals}
+                    sideNames={sideNamesOf(seats)}
+                    disabled={!gate.available}
+                    onReveal={(unitId, detail) =>
+                      onRevealUnit?.(unitId, detail)
+                    }
+                  />
+                )}
                 {details}
               </aside>
             }
@@ -731,6 +797,7 @@ export function NetworkedGameSurface({
                   <TacticalLifecycleStateBanner posture={tacticalLifecycle} />
                 </div>
                 {crewNotice}
+                {results.notice}
                 {/* The board and Match Details share a single description.
                     The live banner already announces stream interruptions. */}
                 {!gate.available && !spectator && (
@@ -806,6 +873,8 @@ export function NetworkedGameSurface({
           radius={hexMapState.mapRadius > 0 ? hexMapState.mapRadius : 8}
           tokens={mapTokens}
           hexTerrain={hexMapState.hexTerrain}
+          objectives={state.objectives}
+          mission={state.mission}
           events={mirrorEvents}
           movementRange={planner.context ? planner.range : undefined}
           svgOverlayChildren={
@@ -842,48 +911,66 @@ export function NetworkedGameSurface({
   );
   if (fitViewport)
     return (
-      <section
-        data-testid="networked-game-surface"
-        data-fit-viewport="true"
-        className={styles.room}
-      >
-        {watchTitle}
-        {board}
-      </section>
+      <BattleSidesProvider units={mirrorSession.units}>
+        <section
+          data-testid="networked-game-surface"
+          data-fit-viewport="true"
+          className={styles.room}
+        >
+          {watchTitle}
+          {board}
+        </section>
+      </BattleSidesProvider>
     );
   return (
-    <section
-      data-testid="networked-game-surface"
-      className="relative grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start"
-    >
-      <div className="flex min-w-0 flex-col gap-2">
-        {phase}
-        {guidance && (
-          <p className="text-text-theme-secondary text-sm">{guidance}</p>
-        )}
-        {board}
-        <div
-          data-testid="networked-action-dock"
-          className="border-border-theme bg-surface-base/95 sticky bottom-0 z-20 flex max-h-[45svh] flex-col gap-2 overflow-y-auto rounded-lg border p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur sm:p-3"
-        >
-          <TacticalLifecycleStateBanner posture={tacticalLifecycle} />
-          {crewNotice}
-          {error}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            {orders()}
-          </div>
-        </div>
-        {forecast}
-      </div>
-      <aside
-        data-testid="networked-surface-side"
-        aria-label="Match Details"
-        className="flex min-w-0 flex-col gap-3 lg:max-h-[calc(100svh-6rem)] lg:overflow-y-auto"
+    <BattleSidesProvider units={mirrorSession.units}>
+      <section
+        data-testid="networked-game-surface"
+        className="relative grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start"
       >
-        {review}
-        {details}
-      </aside>
-    </section>
+        <div className="flex min-w-0 flex-col gap-2">
+          {phase}
+          {guidance && (
+            <p className="text-text-theme-secondary text-sm">{guidance}</p>
+          )}
+          {board}
+          <div
+            data-testid="networked-action-dock"
+            className="border-border-theme bg-surface-base/95 sticky bottom-0 z-20 flex max-h-[45svh] flex-col gap-2 overflow-y-auto rounded-lg border p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur sm:p-3"
+          >
+            <TacticalLifecycleStateBanner posture={tacticalLifecycle} />
+            {crewNotice}
+            {error}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              {orders()}
+            </div>
+          </div>
+          {forecast}
+        </div>
+        <aside
+          data-testid="networked-surface-side"
+          aria-label="Match Details"
+          className="flex min-w-0 flex-col gap-3 lg:max-h-[calc(100svh-6rem)] lg:overflow-y-auto"
+        >
+          {review}
+          {details}
+        </aside>
+      </section>
+    </BattleSidesProvider>
+  );
+}
+
+const NO_EVENTS: readonly IGameEvent[] = [];
+
+/** What the lobby calls the two sides, for example Alpha and Bravo. */
+function sideNamesOf(
+  seats: readonly IMatchSeat[],
+): Readonly<Partial<Record<GameSide, string>>> {
+  return Object.fromEntries(
+    Array.from(
+      battleSidesOfSeats(seats.filter(isPlayingSeat)),
+      ([name, side]) => [side, name],
+    ),
   );
 }
 

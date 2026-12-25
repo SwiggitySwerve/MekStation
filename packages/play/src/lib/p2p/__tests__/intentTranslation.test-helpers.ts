@@ -18,6 +18,7 @@ import {
 } from '@/types/gameplay/GameSessionInterfaces';
 import { Facing, MovementType } from '@/types/gameplay/HexGridInterfaces';
 import { PSRTrigger } from '@/types/gameplay/PSRTriggerCodes';
+import { diceRollerFromD6 } from '@/utils/gameplay/diceTypes';
 import { createUnitStuckEvent } from '@/utils/gameplay/gameEvents';
 import {
   advancePhase,
@@ -761,8 +762,12 @@ it('rejects declarePhysical for a unit the guest does not own', () => {
 it('translates a guest-owned eject intent into UnitEjected', () => {
   const session = withPhase(fixtureSession(), GamePhase.Movement);
   const intent = buildEjectIntent(GUEST_PEER, { unitId: 'guest-0' });
+  // Only the host's dice decide how the pilot lands.
+  expect(translateIntentToEvents(intent, session).ok).toBe(false);
 
-  const result = translateIntentToEvents(intent, session);
+  const result = translateIntentToEvents(intent, session, {
+    diceRoller: diceRollerFromD6(() => 6),
+  });
 
   expect(result.ok).toBe(true);
   if (!result.ok) return;

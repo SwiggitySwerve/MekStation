@@ -8,6 +8,7 @@ import {
 } from '@/types/gameplay';
 import { deriveState } from '@/utils/gameplay/gameState';
 import { hexDistance } from '@/utils/gameplay/hexMath';
+import { physicalAttacksSpent } from '@/utils/gameplay/physicalAttacks';
 
 import atlas from '../../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 import hatchetman from '../../../../../../public/data/units/battlemechs/4-clan-invasion/advanced/Hatchetman HCT-5D.json';
@@ -73,18 +74,20 @@ describe('Melee Master in the simulator', () => {
       const events = duel(seed, ['melee_master'], hatchetman);
       for (const turn of new Set(events.map((event) => event.turn))) {
         const turnEvents = events.filter((event) => event.turn === turn);
-        const blows = declaredBy(turnEvents, 'player-1').map(
-          (event) => event.payload as IPhysicalAttackDeclaredPayload,
-        );
-        expect(blows.length).toBeLessThanOrEqual(2);
-        expect(declaredBy(turnEvents, 'opponent-1').length).toBeLessThanOrEqual(
-          1,
-        );
-        if (blows.length < 2) continue;
+        const blowsOf = (unitId: string) =>
+          declaredBy(turnEvents, unitId).map(
+            (event) => event.payload as IPhysicalAttackDeclaredPayload,
+          );
+        const blows = blowsOf('player-1');
+        // A third attack, or a second of the other pilot.
+        expect(physicalAttacksSpent(blows, 3)).toBe(false);
+        expect(physicalAttacksSpent(blowsOf('opponent-1'), 2)).toBe(false);
+        if (!physicalAttacksSpent(blows, 2)) continue;
         twice++;
-        expect(['kick', 'punch']).toContain(blows[1].attackType);
-        expect(blows[1].attackType).not.toBe(blows[0].attackType);
-        expect(blows[1].limb).not.toBe(blows[0].limb);
+        const types = [...new Set(blows.map(({ attackType }) => attackType))];
+        expect(types).toHaveLength(2);
+        expect(['kick', 'punch']).toContain(types[1]);
+        expect(new Set(blows.map(({ limb }) => limb)).size).toBe(blows.length);
       }
     }
     expect(twice).toBeGreaterThan(0);

@@ -20,6 +20,13 @@ The alternating sequence is a MekStation house rule. This file is its contract.
 
 The pinned MegaMek reference in `config/reference-policy/derivation.json` is `48fcb2f64a1b3f2d575707ce5653dad64927b587`. `SpaCatalog.java:111` supplies the identifier `street_fighter`. `resources/megamek/common/options/messages.properties:1510-1511` describes a physical attack during shooting. MekStation explicitly resolves this attack before shooting and bars a second melee. The pilot's admitted ability list controls access. Client input cannot grant an ability.
 
+## More than two sides
+
+- Every side is on its own and rolls its own initiative (`freeForAllInitiative.ts`). Only tied sides roll again (`TurnOrdered.java:512-547`). The order is set at once, lowest roll first (`TurnOrdered.java:553-703`). Nobody chooses to lead or defer, so the roll itself starts movement.
+- Sides take turns in that order, one activation each (`alternatingOrder.ts`).
+- The last side with a unit on the field wins (`lastSideStanding` in `battleSides.ts`). A side that concedes or loses its last player leaves, and the battle goes on while two sides stand.
+- A battle of two sides records the same events and rolls the same dice as before.
+
 ## Rule sources
 
 None of this sequence is upstream parity. Each rule falls into one of three groups. Java citations are at MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`.

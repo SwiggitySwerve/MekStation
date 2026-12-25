@@ -190,15 +190,16 @@ export function rosterWithoutUnit(
   unitId: string,
 ): ICampaignRoster | undefined {
   if (!roster.units.some((one) => one.unitId === unitId)) return undefined;
-  const seated = roster.pilots.find((pilot) => pilot.assignedUnitId === unitId);
-  const free = seated ? unseatPilot(roster, seated.pilotId) : roster;
+  let free = roster;
+  for (const { pilotId, assignedUnitId } of roster.pilots)
+    if (assignedUnitId === unitId) free = unseatPilot(free, pilotId);
   return {
     units: free.units.filter((one) => one.unitId !== unitId),
     pilots: free.pilots,
   };
 }
 
-/** Sell a unit at the quoted price. Its pilot stays without a unit. */
+/** Sell a unit at the quoted price. Its crew stay without a unit. */
 export async function sellUnit(
   unitId: string,
   quotedPrice: number,

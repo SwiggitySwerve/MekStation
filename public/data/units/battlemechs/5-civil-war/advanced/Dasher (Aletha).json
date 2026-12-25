@@ -182,5 +182,8 @@
   },
   "mulId": 837,
   "role": "Striker",
-  "source": "JTP:Dieron"
+  "source": "JTP:Dieron",
+  "isOmni": true,
+  "baseChassisHeatSinks": 8,
+  "clanName": "Fire Moth"
 }

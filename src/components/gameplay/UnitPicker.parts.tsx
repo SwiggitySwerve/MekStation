@@ -37,6 +37,7 @@ export {
   type TonnageFilter,
 } from './UnitPicker.catalog';
 import { plural } from '@/utils/formatting/plural';
+import { fullChassis } from '@/utils/unit/composeUnitName';
 
 import { ModelThumbnail } from './miniatureAssets/ModelThumbnail';
 import { useMiniatureChoices } from './miniatureAssets/preferences';
@@ -219,8 +220,9 @@ export function CatalogControls({
         onChange={setSearchQuery}
         data-testid={`${side}-search-input`}
       />
-      {/* Platoons and squads have no weight band to filter by. */}
-      {!infantryKind({ unitType: family }) && (
+      {/* Platoons and squads have no weight band to filter by, and every
+          ProtoMech is light. */}
+      {!infantryKind({ unitType: family }) && family !== 'protomechs' && (
         <Select
           variant="compact"
           value={tonnageFilter}
@@ -394,7 +396,7 @@ function CatalogUnitRow({
         )}
         <span className="min-w-0 flex-1">
           <span className="text-text-theme-primary font-medium">
-            {entry.chassis} {entry.variant}
+            {fullChassis(entry)} {entry.variant}
           </span>
           <span className="text-text-theme-muted ml-2 text-xs">
             <SmallUnitLine

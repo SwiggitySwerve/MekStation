@@ -186,8 +186,9 @@ function allowedOnWeapon(
       !/heavy\s*gauss/i.test(weapon.name)
     );
   if (id.endsWith('_cooling')) return weapon.heat > 0;
-  // WeaponQuirks.java:144-151: only a weapon fed from ammunition can jam its feed.
-  if (id === WEAPON_QUIRK_IDS.AMMO_FEED_PROBLEMS) return usesAmmunition(weapon);
+  // WeaponQuirks.java:144-151: only a weapon with ammunition has a feed.
+  if (id === WEAPON_QUIRK_IDS.AMMO_FEED_PROBLEMS || id === 'static_feed')
+    return usesAmmunition(weapon);
   return true;
 }
 

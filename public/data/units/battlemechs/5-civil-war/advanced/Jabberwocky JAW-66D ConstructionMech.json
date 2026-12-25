@@ -58,6 +58,11 @@
     {
       "id": "nail-rivet-gun",
       "location": "RIGHT_ARM"
+    },
+    {
+      "id": "spot-welder",
+      "location": "LEFT_ARM",
+      "slots": [4]
     }
   ],
   "criticalSlots": {

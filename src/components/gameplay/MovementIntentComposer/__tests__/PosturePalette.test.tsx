@@ -47,6 +47,36 @@ describe('PosturePalette', () => {
     );
   });
 
+  it('names a turn while prone, prices it by hexside and takes it back when pressed again', () => {
+    const onAddPosture = jest.fn();
+    const onDropProneTurn = jest.fn();
+    const palette = (chosen: boolean) => (
+      <PosturePalette
+        entries={[
+          entry({ action: 'TURN_PRONE', label: 'Turn While Prone', mpCost: 0 }),
+          entry({ action: 'STAND_UP', label: 'Stand Up', mpCost: 2 }),
+        ]}
+        onAddPosture={onAddPosture}
+        onDropProneTurn={chosen ? onDropProneTurn : undefined}
+      />
+    );
+    const { rerender } = render(palette(false));
+    const chip = screen.getByRole('button', {
+      name: 'Turn While Prone, 1 MP per hexside',
+    });
+    expect(chip).toHaveTextContent('Turn While Prone1 MP per hexside');
+    expect(chip).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(chip);
+    expect(onAddPosture).toHaveBeenCalledWith('TURN_PRONE', 0);
+
+    rerender(palette(true));
+    expect(chip).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('button', { name: /Stand Up/ })).toBeNull();
+    fireEvent.click(chip);
+    expect(onDropProneTurn).toHaveBeenCalledTimes(1);
+    expect(onAddPosture).toHaveBeenCalledTimes(1);
+  });
+
   it('dispatches onAddPosture with the rules-derived cost on click', () => {
     const onAddPosture = jest.fn();
     render(

@@ -64,7 +64,6 @@ export default function NetworkedCommandProofPage(): React.JSX.Element {
   );
   const [intentLog, setIntentLog] = useState<readonly string[]>([]);
   const [previewText, setPreviewText] = useState('No host preview yet.');
-  const [canApproveCorrection, setCanApproveCorrection] = useState(false);
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
@@ -101,7 +100,6 @@ export default function NetworkedCommandProofPage(): React.JSX.Element {
     setEvents(baseSession.events);
     setIntentLog([]);
     setPreviewText('No host preview yet.');
-    setCanApproveCorrection(false);
   }, [baseSession.events]);
 
   const recordIntent = useCallback(
@@ -115,7 +113,6 @@ export default function NetworkedCommandProofPage(): React.JSX.Element {
   const previewGmCorrection =
     useCallback(async (): Promise<GmRewindPreviewOutcome> => {
       setPreviewText('Preview ready: Atlas correction will be published.');
-      setCanApproveCorrection(true);
       return {
         kind: 'preview',
         matchId: 'networked-command-proof',
@@ -126,8 +123,7 @@ export default function NetworkedCommandProofPage(): React.JSX.Element {
       };
     }, []);
 
-  const approveGmCorrection = useCallback(() => {
-    setCanApproveCorrection(false);
+  const approveGmCorrection = useCallback(async () => {
     setEvents((current) => {
       if (current.some(isProofCommandResultEvent)) return current;
       return current.concat([
@@ -135,6 +131,14 @@ export default function NetworkedCommandProofPage(): React.JSX.Element {
       ]);
     });
     setPreviewText('Approved: public command result published.');
+    return {
+      kind: 'committed' as const,
+      matchId: 'networked-command-proof',
+      activatedBranchId: 'candidate-1',
+      priorBranchId: 'root',
+      effectiveGeneration: 1,
+      invalidations: [],
+    };
   }, [baseSession]);
 
   if (!isTestEnv) {
@@ -204,9 +208,8 @@ export default function NetworkedCommandProofPage(): React.JSX.Element {
           intentError={null}
           onClearIntentError={() => {}}
           onSendGameIntent={recordIntent}
-          onPreviewHostGmCorrection={previewGmCorrection}
-          onApproveHostGmCorrection={approveGmCorrection}
-          canApproveHostGmCorrection={canApproveCorrection}
+          onPreviewRewind={previewGmCorrection}
+          onConfirmRewind={approveGmCorrection}
         />
 
         <aside className="border-border-theme-subtle bg-surface-deep space-y-3 rounded-lg border p-3 text-sm">

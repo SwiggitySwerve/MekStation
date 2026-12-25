@@ -21,16 +21,6 @@ import {
   getCapturedDiagnostics,
 } from '@/utils/logger';
 
-// B14 seam: this suite pins the existing per-viewer fog filter beneath the
-// B14 refusal. Production has no per-viewer reveal projection and refuses.
-jest.mock('@/lib/multiplayer/server/fogMatchAdmission', () => ({
-  ...jest.requireActual<
-    typeof import('@/lib/multiplayer/server/fogMatchAdmission')
-  >('@/lib/multiplayer/server/fogMatchAdmission'),
-  noPerViewerRevealProjection: () => false,
-  matchLacksRevealProjection: async () => false,
-}));
-
 interface IRecordedSend {
   readonly payload: string;
   readonly parsed: IServerMessage;
@@ -142,7 +132,7 @@ describe('ServerMatchHost command-result publication', () => {
   });
 
   it('persists, broadcasts, and replays host GM results as player-safe public events', async () => {
-    const { host, store, matchId } = await makeHost(true);
+    const { host, store, matchId } = await makeHost();
     const hostSocket = makeSocket();
     const guestSocket = makeSocket();
     host.attachSocket(hostSocket, 'host-player');
@@ -215,6 +205,41 @@ describe('ServerMatchHost command-result publication', () => {
     expect(JSON.stringify(getCapturedDiagnostics())).not.toContain(
       'privateMetadata',
     );
+  });
+
+  // A result can name any unit, so a side in a match with hidden
+  // information is not told it, neither live nor on a replay.
+  it('records a fog match result and tells neither side of it', async () => {
+    const { host, store, matchId } = await makeHost(true);
+    const hostSocket = makeSocket();
+    const guestSocket = makeSocket();
+    host.attachSocket(hostSocket, 'host-player');
+    host.attachSocket(guestSocket, 'guest-player');
+
+    const message = await host.publishHostCommandResult({
+      actorId: 'host-player',
+      source: 'host-gm-intervention',
+      result: makeGmCorrectionResult(),
+      timestamp: '2026-06-30T12:00:01.000Z',
+    });
+    const event = message.event as IGameEvent;
+    const hostReplay = makeSocket();
+    await host.sendReplay(hostReplay, 0, 'host-player');
+    const guestReplay = makeSocket();
+    await host.sendReplay(guestReplay, 0, 'guest-player');
+
+    const stored = await store.getEvents(matchId, event.sequence);
+    expect(JSON.stringify(stored)).toContain('Atlas heat corrected to 8.');
+    // Both sides are served, and nothing they got speaks of the result.
+    for (const socket of [hostReplay, guestReplay]) {
+      expect(JSON.stringify(socket.sent)).toContain('fog_view_updated');
+    }
+    for (const socket of [hostSocket, hostReplay, guestSocket, guestReplay]) {
+      const wire = JSON.stringify(socket.sent);
+      expect(wire).not.toContain('Atlas heat');
+      expect(wire).not.toContain(event.id);
+      expect(wire).not.toMatch(/Hidden GM|Secret ambush|privateMetadata/);
+    }
   });
 
   it('includes a newly persisted GM command result in a previously bounded replay', async () => {

@@ -62,6 +62,16 @@
     {
       "id": "lrm-5",
       "location": "CENTER_TORSO"
+    },
+    {
+      "id": "claw",
+      "location": "LEFT_ARM",
+      "slots": [3, 4, 5]
+    },
+    {
+      "id": "mining-drill",
+      "location": "RIGHT_ARM",
+      "slots": [3, 4, 5, 6]
     }
   ],
   "criticalSlots": {

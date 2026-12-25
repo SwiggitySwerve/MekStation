@@ -327,6 +327,33 @@ function physicalOptionKey(option: IPhysicalAttackOption): string {
     : option.attackType;
 }
 
+/** The roll of one blow and what a hit does. */
+function PhysicalFigures({
+  option,
+}: {
+  readonly option: IPhysicalAttackOption;
+}): React.ReactElement {
+  return (
+    <>
+      <RollText
+        text={
+          option.toHit.automaticHit
+            ? 'Automatic hit'
+            : `TN ${option.toHit.finalToHit}`
+        }
+      />{' '}
+      {!dealsNoDamage(option.attackType) && option.damage.targetDamage > 0 && (
+        <>
+          · <RollText text={`${option.damage.targetDamage} dmg`} />
+        </>
+      )}
+      <PhysicalAttackEffect attackType={option.attackType} separator="· " />
+      {option.damage.damageOnSpikes !== undefined &&
+        ` (${option.damage.damageOnSpikes} on spikes)`}
+    </>
+  );
+}
+
 export interface IPhysicalControlsProps {
   readonly unitId: string;
   readonly targets: readonly ITargetOption[];
@@ -375,28 +402,12 @@ export function PhysicalControls(
                 <span>{attackTypeLabel(option.attackType, option.limb)}</span>
                 {!needsNoRoll(option.attackType, option.toHit.finalToHit) && (
                   <span className="text-text-theme-secondary text-xs">
-                    <RollText
-                      text={
-                        option.toHit.automaticHit
-                          ? 'Automatic hit'
-                          : `TN ${option.toHit.finalToHit}`
-                      }
-                    />{' '}
-                    {!dealsNoDamage(option.attackType) &&
-                      option.damage.targetDamage > 0 && (
-                        <>
-                          ·{' '}
-                          <RollText
-                            text={`${option.damage.targetDamage} dmg`}
-                          />
-                        </>
-                      )}
-                    <PhysicalAttackEffect
-                      attackType={option.attackType}
-                      separator="· "
-                    />
-                    {option.damage.damageOnSpikes !== undefined &&
-                      ` (${option.damage.damageOnSpikes} on spikes)`}
+                    {(option.arms ?? [option]).map((blow, index) => (
+                      <React.Fragment key={physicalOptionKey(blow)}>
+                        {index > 0 && ' + '}
+                        <PhysicalFigures option={blow} />
+                      </React.Fragment>
+                    ))}
                   </span>
                 )}
               </span>

@@ -1,7 +1,7 @@
 /**
  * unitContractAdapter.test.ts
  *
- * Round-trip tests for `parseUnit` and `safeParseUnit`. The adapter is
+ * Round-trip tests for `parseUnit`. The adapter is
  * the parse-boundary choke-point that PR-A2 introduces between raw JSON
  * (canonical fetches, custom-unit API responses, file imports) and the
  * `IRawSerializedUnit` shape consumed by `UnitLoaderService.mapToUnitState`.
@@ -15,11 +15,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import {
-  parseUnit,
-  safeParseUnit,
-  UnitContractParseError,
-} from '../unitContractAdapter';
+import { parseUnit, UnitContractParseError } from '../unitContractAdapter';
 
 const REPO_ROOT = path.resolve(__dirname, '../../../../../../..');
 const FIXTURE_PATH = path.join(
@@ -108,39 +104,5 @@ describe('parseUnit', () => {
     } catch (err) {
       expect((err as Error).message).toContain('<json input>');
     }
-  });
-});
-
-describe('safeParseUnit', () => {
-  it('returns success result for valid input', () => {
-    const raw = JSON.parse(fs.readFileSync(FIXTURE_PATH, 'utf-8'));
-    const result = safeParseUnit(raw);
-    expect(result.success).toBe(true);
-    if (result.success) {
-      expect(result.unit.chassis).toBe('Annihilator');
-    }
-  });
-
-  it('returns failure result without throwing on invalid input', () => {
-    const result = safeParseUnit({ chassis: 'Phantom' });
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(result.error).toBeInstanceOf(UnitContractParseError);
-      expect(result.error.issues.length).toBeGreaterThan(0);
-    }
-  });
-
-  it('rethrows non-contract errors unchanged', () => {
-    // Pass something that makes JSON.parse-style mishandling pop. We
-    // can't easily force a non-contract throw from inside parseUnit
-    // today, so this test documents the rethrow contract via a manual
-    // trigger: pass a value that Zod's safeParse handles fine but
-    // would fail downstream. Currently Zod swallows everything into
-    // its issue list, so this test asserts the happy-path contract
-    // shape; if a future refactor adds a real throw site this becomes
-    // a regression catcher.
-    const result = safeParseUnit(null);
-    // null fails Zod schema validation rather than throwing.
-    expect(result.success).toBe(false);
   });
 });

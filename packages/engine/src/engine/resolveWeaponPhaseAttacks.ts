@@ -4,6 +4,7 @@ import type { WeaponRostersByUnit } from '@/utils/gameplay/gameSessionAttackReso
 import type { IPhysicalAttackContext } from '@/utils/gameplay/gameSessionPhysicalHelpers';
 
 import { resolveSwarmDamage } from '@/utils/gameplay/battlearmor/swarmSession';
+import { collapseBuildings } from '@/utils/gameplay/buildingCollapse';
 import { d6RollerFromDice, diceRollerFromD6 } from '@/utils/gameplay/diceTypes';
 import { resolveAllAttacks } from '@/utils/gameplay/gameSession';
 import { resolveAntiMekOrders } from '@/utils/gameplay/gameSessionPhysical';
@@ -44,8 +45,14 @@ export function resolveWeaponPhaseAttacks(
   const detonated = resolveDetonations(session, dice);
   const struck = antiMek(detonated, 'legs');
   const fired = resolveAllAttacks(struck, diceRoller, weaponRosters, grid);
+  // Buildings the fire brought down fall once it is all resolved.
   const resolved = diceRoller
-    ? lightStrayFires(fired, d6RollerFromDice(diceRoller), grid)
+    ? collapseBuildings(
+        lightStrayFires(fired, d6RollerFromDice(diceRoller), grid),
+        session.events.length,
+        d6RollerFromDice(diceRoller),
+        grid,
+      )
     : fired;
   applyChangedSessionTerrain(grid, session, resolved);
   const swarmed = antiMek(

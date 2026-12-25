@@ -187,6 +187,7 @@
   "mulId": 2475,
   "role": "Striker",
   "source": "TR:3055U",
+  "clanName": "Horned Owl",
   "weaponQuirks": {
     "CT:10:CLERMediumLaser": ["stable_weapon"]
   }

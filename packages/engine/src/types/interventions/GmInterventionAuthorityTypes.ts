@@ -85,10 +85,3 @@ export interface IPlayerVisibleInterventionRecord<
   readonly createdAt: string;
   readonly approvedAt?: string;
 }
-
-export interface IGmVisibleInterventionRecord<
-  TPrivate extends IGmPrivateMetadata = IGmPrivateMetadata,
-  TPublic extends IGmPublicEffect = IGmPublicEffect,
-> extends IPlayerVisibleInterventionRecord<TPublic> {
-  readonly privateMetadata: TPrivate;
-}

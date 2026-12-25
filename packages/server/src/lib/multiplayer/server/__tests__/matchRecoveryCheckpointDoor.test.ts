@@ -301,7 +301,12 @@ describe('match recovery checkpoint door', () => {
     getSQLiteService({
       path: path.join(dir, 'rewind-journal.db'),
     }).initialize();
-    await writeLog(store);
+    // Two orders, so the rewind target is where one order ends.
+    const opening = EVENTS.slice(0, BASE_REVISION);
+    await store.createMatch(META);
+    for (const event of opening) {
+      await store.appendEvent(MATCH_ID, event);
+    }
     const db = getSQLiteService().getDatabase();
     // The log reaches the journal through the S1 mirror's create-path
     // seed, the history the commit anchors its candidate to and verifies
@@ -309,7 +314,15 @@ describe('match recovery checkpoint door', () => {
     // runs with no mode set.
     _setCombatJournalAuthorityModeForTests('enabled');
     try {
-      await store.seedJournalFromInitialEvents(MATCH_ID, EVENTS);
+      await store.seedJournalFromInitialEvents(MATCH_ID, opening);
+      expect(
+        await store.appendCommandBatch(MATCH_ID, {
+          commandId: 'after-target',
+          actorId: META.hostPlayerId,
+          expectedRevision: BASE_REVISION,
+          events: EVENTS.slice(BASE_REVISION),
+        }),
+      ).toMatchObject({ kind: 'committed' });
     } finally {
       _setCombatJournalAuthorityModeForTests(null);
     }

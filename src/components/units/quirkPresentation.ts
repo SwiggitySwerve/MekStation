@@ -1,6 +1,6 @@
 /** Turns stored quirk ids and weapon quirk keys into words for a player. */
 import { mapLocation } from '@/services/conversion/LocationMappings';
-import { findQuirk } from '@/utils/gameplay/quirkModifiers';
+import { findQuirk } from '@/utils/gameplay/quirkModifiers/catalog';
 import { parseNativeWeaponQuirkKey } from '@/utils/serialization/weaponQuirkParsing';
 
 /** Codes of the other unit families, which mapLocation does not hold. */

@@ -13,7 +13,7 @@
       "criticalSlots": 1,
       "costPerTon": 20000,
       "battleValue": 40,
-      "isExplosive": true,
+      "isExplosive": false,
       "introductionYear": 2590,
       "reintroductionYear": 3038
     },
@@ -62,7 +62,7 @@
       "criticalSlots": 1,
       "costPerTon": 1000,
       "battleValue": 3,
-      "isExplosive": true,
+      "isExplosive": false,
       "introductionYear": 3069
     },
     {

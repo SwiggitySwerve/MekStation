@@ -6,9 +6,13 @@ import type {
 } from '@/types/campaign/SerializedCampaign';
 
 import { serializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
+import { settleCrews } from '@/lib/campaign/personnel/vehicleCrew';
 import { deriveRosterReadiness } from '@/types/campaign/RosterUnitProjection';
 
-/** `old` with the pilots replaced and the readiness of the units that fought. */
+/**
+ * `old` with the pilots replaced and the readiness of the units that fought.
+ * A vehicle's dead or gone crew leave their seats.
+ */
 export function settledRoster(
   old: SerializedCampaignRosterState,
   pilots: readonly ICampaignRosterEntry[],
@@ -16,10 +20,11 @@ export function settledRoster(
   after: Pick<SerializedCampaignBody, 'unitCombatStates' | 'unitMaxStates'>,
 ): SerializedCampaignRosterState {
   const fought = new Set(foughtUnitIds);
+  const crews = settleCrews({ units: old.units, pilots });
   return {
     ...old,
-    pilots: pilots.map(serializeRosterEntry),
-    units: old.units.map((unit) =>
+    pilots: crews.pilots.map(serializeRosterEntry),
+    units: crews.units.map((unit) =>
       fought.has(unit.unitId)
         ? {
             ...unit,

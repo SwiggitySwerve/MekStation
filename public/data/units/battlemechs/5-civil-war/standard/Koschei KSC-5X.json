@@ -66,6 +66,16 @@
     {
       "id": "medium-pulse-laser",
       "location": "CENTER_TORSO"
+    },
+    {
+      "id": "claw",
+      "location": "LEFT_ARM",
+      "slots": [3, 4, 5, 6, 7]
+    },
+    {
+      "id": "claw",
+      "location": "RIGHT_ARM",
+      "slots": [3, 4, 5, 6, 7]
     }
   ],
   "criticalSlots": {

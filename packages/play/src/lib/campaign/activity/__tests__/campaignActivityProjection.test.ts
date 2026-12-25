@@ -86,6 +86,41 @@ describe('projectCampaignActivityForViewer', () => {
     expect(entries[1].message).toContain('Rook');
   });
 
+  it('names a mission and an employer instead of showing their ids', () => {
+    const launched = (missionId: string, sequence: number) =>
+      event(sequence, 'CampaignMissionLaunched', {
+        missionId,
+        missionMatchId: 'match-1',
+        acceptedHead: {
+          branchId: 'main',
+          revision: 1,
+          effectiveGeneration: 0,
+        },
+        deployingPlayerIds: [],
+      });
+    const messages = projectCampaignActivityForViewer(
+      CAMPAIGN_ID,
+      [
+        event(0, 'ContractAccepted', {
+          contract: {
+            contractId: 'contract-7f3a',
+            name: 'Garrison Galatea',
+            employerFactionId: 'free-worlds-league',
+          },
+        }),
+        launched('contract-7f3a', 1),
+        launched('mission-unknown', 2),
+      ],
+      GM_VIEWER,
+    ).map(({ message }) => message);
+
+    expect(messages).toEqual([
+      'Accepted contract Garrison Galatea for Free Worlds League',
+      'Launched mission Garrison Galatea',
+      'Launched a mission',
+    ]);
+  });
+
   it('omits a gm-scoped fact from a player feed and leaves no ordinal gap', () => {
     const events = [
       event(0, 'FundsChanged', {

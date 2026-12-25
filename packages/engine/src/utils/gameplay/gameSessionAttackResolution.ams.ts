@@ -59,7 +59,7 @@ import { hasGunneryAptitude, rollSkillCheck } from './naturalAptitude';
 import { sessionCombatState } from './unitRosterTypes';
 import { weaponAttackGeometry } from './weaponAttackDistance';
 import { weaponMountCoversTargetArc } from './weaponMountArcs';
-import { incomingArcOnMount } from './weaponMountFiringArc';
+import { incomingArcOnMount, mountAsHeld } from './weaponMountFiringArc';
 import { weaponTypeFromMountId, weaponTypeText } from './weaponTypeText';
 
 function canSelectedAMSIntercept(input: {
@@ -134,7 +134,11 @@ function canSelectedAMSIntercept(input: {
 
   if (
     !weaponMountCoversTargetArc(
-      mount,
+      mountAsHeld(
+        targetState.armsFlipped,
+        targetState.weaponLocationById?.[mount.weaponId],
+        mount,
+      ),
       incomingArcOnMount(
         targetState,
         mount,

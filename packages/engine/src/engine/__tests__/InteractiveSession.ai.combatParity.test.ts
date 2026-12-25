@@ -665,7 +665,11 @@ describe('Interactive AI weapon attack parity with authoritative player builder 
         },
       },
     ];
-    const grid = makeGrid(6, [{ coord: { q: 1, r: 0 }, elevation: 1 }]);
+    // The hill reaches the vehicle's top; a 'Mech there would have cover.
+    const grid = makeGrid(6, [
+      { coord: { q: 1, r: 0 }, elevation: 1 },
+      { coord: { q: 2, r: 0 }, elevation: 1 },
+    ]);
     const session = buildPositionedSession({
       targetPhase: GamePhase.WeaponAttack,
       units: vehicleUnits,

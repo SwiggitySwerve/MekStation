@@ -12,6 +12,7 @@ export const SKIRMISH_UNIT_FAMILIES = [
   'aerospace',
   'infantry',
   'battlearmor',
+  'protomechs',
 ] as const;
 
 export function isSkirmishFamily(family: UnitFamily = 'battlemechs'): boolean {
@@ -31,7 +32,7 @@ export function assertSkirmishUnitReference(reference: string): void {
   if (isLookUpOnlyFamily(family)) assertCombatFamily(family);
   if (!isSkirmishFamily(family))
     throw new Error(
-      'This unit family is not supported in combat. Pick a BattleMech, vehicle, aerospace unit, infantry platoon or battle armor squad; capital ships are read-only.',
+      'This unit family is not supported in combat. Pick a BattleMech, vehicle, aerospace unit, infantry platoon, battle armor squad or ProtoMech; capital ships are read-only.',
     );
 }
 
@@ -43,9 +44,12 @@ export class UnsupportedBattleUnitError extends Error {
   }
 }
 
+/** A campaign cannot repair or replace a ProtoMech yet. */
+const NO_CAMPAIGN_REFUSAL = 'ProtoMechs cannot fight in a campaign.';
+
 /**
- * Why a campaign or hosted battle cannot use a unit of this family, or
- * undefined. No battle fields a family that is for look-up only.
+ * Why no battle can use a unit of this family, or undefined: it is for look-up
+ * only.
  */
 export function familyBattleRefusal(
   name: string,
@@ -56,9 +60,23 @@ export function familyBattleRefusal(
     : undefined;
 }
 
+/** Why a campaign cannot use a unit of this family, or undefined. */
+export function familyCampaignRefusal(
+  name: string,
+  family: UnitFamily | undefined,
+): string | undefined {
+  return family === 'protomechs'
+    ? `${name}: ${NO_CAMPAIGN_REFUSAL}`
+    : familyBattleRefusal(name, family);
+}
+
 /** Whether a campaign can field a unit of this family. */
 export function campaignFieldsFamily(family: UnitFamily | undefined): boolean {
-  return family !== undefined && isSkirmishFamily(family);
+  return (
+    family !== undefined &&
+    isSkirmishFamily(family) &&
+    !familyCampaignRefusal('', family)
+  );
 }
 
 /** Refuses a unit where `familyBattleRefusal` gives a reason. */
@@ -69,18 +87,44 @@ export function assertFamilyCanBattle(
   if (refusal) throw new UnsupportedBattleUnitError(refusal);
 }
 
+/** Refuses a unit where `familyCampaignRefusal` gives a reason. */
+export function assertFamilyInCampaign(
+  ...unit: Parameters<typeof familyCampaignRefusal>
+): void {
+  const refusal = familyCampaignRefusal(...unit);
+  if (refusal) throw new UnsupportedBattleUnitError(refusal);
+}
+
+/**
+ * Refuses a unit that would die where the air is too thin to breathe (MegaMek
+ * 48fcb2f64 PlanetaryConditions.java:623); `reason` says why it would.
+ */
+export function assertSurvivesVacuum(
+  name: string,
+  reason: string | undefined,
+  atmosphere?: string,
+): void {
+  if (!reason || (atmosphere !== 'trace' && atmosphere !== 'vacuum')) return;
+  throw new UnsupportedBattleUnitError(
+    `${name} cannot fight in vacuum or trace air: ${reason}. Choose another unit, or thicker air.`,
+  );
+}
+
 /**
  * Refuses an infantry platoon in a battle of extreme heat or cold: MegaMek
- * dooms conventional infantry there without protective kits, which platoons
- * here do not have (48fcb2f64 PlanetaryConditions.java:642,
- * ConvInfantry.java:1209-1215).
+ * dooms conventional infantry there unless its kit or sealed hull withstands
+ * that temperature (48fcb2f64 PlanetaryConditions.java:642,
+ * ConvInfantry.java:1209-1227).
  */
 export function assertPlatoonCanFight(
   name: string,
   temperature?: string,
+  protection?: 'heat' | 'cold' | 'both',
 ): void {
   if (temperature === undefined || temperature === 'normal') return;
+  const needed = temperature === 'extreme_heat' ? 'heat' : 'cold';
+  if (protection === 'both' || protection === needed) return;
   throw new UnsupportedBattleUnitError(
-    `${name} is an infantry platoon, which cannot fight in extreme heat or cold. Choose another unit, or a normal temperature.`,
+    `${name} is an infantry platoon without protective gear, so it cannot fight in extreme heat or cold. Choose another unit, or a normal temperature.`,
   );
 }

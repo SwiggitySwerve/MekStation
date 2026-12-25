@@ -24,9 +24,6 @@ import type {
   IAdaptUnitOptions,
 } from './types';
 
-import { adaptAssignedDesign } from './adapters/adaptAssignedDesign';
-import { adaptUnit } from './adapters/CompendiumAdapter';
-
 /**
  * Injected construction authority. Server callers pass
  * `readServerCustomCombatDefinition`; browser callers may omit it so
@@ -175,6 +172,9 @@ export async function adaptAssignedCatalogUnits(
   assignments: readonly IAssignedCatalogUnit[],
   readAssigned: ReadAssignedCatalogDesign = fetchAssignedDesign,
 ): Promise<ReadonlyMap<string, IAdaptedUnit>> {
+  // The adapter brings the equipment catalog, so pages fetch it to recover a battle.
+  const { adaptAssignedDesign } =
+    await import('./adapters/adaptAssignedDesign');
   const assigned = new Map<string, IAdaptedUnit>();
   const campaignId = session.config.campaignId;
   if (!campaignId || !Array.isArray(assignments) || assignments.length === 0)
@@ -235,6 +235,7 @@ async function adaptRecoveredGameUnit(
   gameUnit: IGameUnit,
   readCustom?: ReadCustomCombatDefinition,
 ): Promise<IAdaptedUnit | null> {
+  const { adaptUnit } = await import('./adapters/CompendiumAdapter');
   const options: IAdaptUnitOptions = { side: gameUnit.side };
   if (gameUnit.customUnitDefinition !== undefined) {
     const snapshot = requireRecordedCustomCombatSnapshot(

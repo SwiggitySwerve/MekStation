@@ -75,6 +75,7 @@ import {
   SEAT_OF,
   socket as sequencedSocket,
 } from './sequencedHost.test-helpers';
+import { heldGeneration } from './viewerHead.test-helpers';
 
 // The logger is silent under Jest unless a test asks for its output.
 beforeAll(enableTestMode);
@@ -1065,7 +1066,8 @@ describe('concession side selection compatibility', () => {
         broadcastEvent: async () => undefined,
         maybeResume: jest.fn(),
         takeOverSeat: async () => [],
-        noteSeatReplaced: async () => undefined,
+        noteSeatReplaced: async () => async () => undefined,
+        commitConcession: async () => null,
         unattendedSlots: ['bravo-1'],
         isConnected: () => false,
         installFreshCapture: jest.fn(),
@@ -1126,6 +1128,9 @@ describe('concession side selection compatibility', () => {
         },
         tryPublishOutcome: jest.fn(),
         pauseSnapshot: () => null,
+        commitConcession: async () => null,
+        isConnected: () => false,
+        queueTimeout: (run) => void run(),
         installFreshCapture: jest.fn(),
         drainNewEvents: () => [],
         stampRollsOnNewEvents: (e) => e,
@@ -1467,6 +1472,7 @@ describe('version-4 movement reveal at each unit lock', () => {
         MATCH_ID,
         0,
         REPLAY_FIDELITY_READER_MAX_VERSION,
+        await heldGeneration(host, playerId),
       );
       expect(
         replayedEvents(rejoin).filter((event) => event.id === moveOne.id),
@@ -1797,6 +1803,7 @@ describe('version-4 sealed shot resumed from a partial delivery cursor', () => {
       SHOT_MATCH,
       host.viewerIssued(viewerId) - 2,
       REPLAY_FIDELITY_READER_MAX_VERSION,
+      await heldGeneration(host, viewerId),
     );
     expect(received(rejoin)).toEqual([last]);
     expect(received(rejoin).map((frame) => frame.id)).not.toContain(shot.id);
@@ -1835,6 +1842,7 @@ describe('version-4 sealed shot resumed from a partial delivery cursor', () => {
       SHOT_MATCH,
       issued - 2,
       REPLAY_FIDELITY_READER_MAX_VERSION,
+      await heldGeneration(host, viewerId),
     );
     await flushDrop();
     const resumed = received(rejoin);
@@ -1898,6 +1906,7 @@ describe('version-4 sealed shot resumed from a partial delivery cursor', () => {
       SHOT_MATCH,
       cursor,
       REPLAY_FIDELITY_READER_MAX_VERSION,
+      await heldGeneration(host, viewerId),
     );
     await flushDrop();
 

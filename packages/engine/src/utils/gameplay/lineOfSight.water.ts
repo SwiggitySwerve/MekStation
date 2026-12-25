@@ -57,9 +57,11 @@ export function landToUnderwaterBlocked(
   fromWater: IEndpointWaterStatus,
   toWater: IEndpointWaterStatus,
 ): boolean {
+  const above = ({ hovers, state }: IEndpointWaterStatus) =>
+    state === 'land' || (state === 'in-water' && hovers === true);
   return (
-    (fromWater.state === 'land' && toWater.state === 'underwater') ||
-    (fromWater.state === 'underwater' && toWater.state === 'land')
+    (above(fromWater) && toWater.state === 'underwater') ||
+    (fromWater.state === 'underwater' && above(toWater))
   );
 }
 

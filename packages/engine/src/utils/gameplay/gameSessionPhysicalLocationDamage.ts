@@ -6,15 +6,19 @@ import {
   GamePhase,
   type IGameSession,
   type IHexCoordinate,
+  type IHexGrid,
+  type IPhysicalAttackDeclaredPayload,
 } from '@/types/gameplay';
 
 import type { D6Roller } from './diceTypes';
 
+import { shelterSessionBlows } from './buildingShelter';
 import {
   phaseDamageField,
   resolveDamage as resolveDamagePipeline,
 } from './damage';
 import { SPIKES_BROKEN } from './damage/spikeBreakage';
+import { mountJamRoll } from './directionalTorsoMounts';
 import { createDamageAppliedEvent } from './gameEvents';
 import { appendDumpingAmmoExplosions } from './gameSessionAttackResolution.ammoExplosions';
 import { emitPilotAndDestructionEvents } from './gameSessionAttackResolution.damageEvents';
@@ -24,6 +28,7 @@ import {
 } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
 import { appendPhysicalCriticalChecks } from './gameSessionPhysicalCriticals';
+import { splitPhysicalDamageIntoClusters } from './physicalAttacks';
 
 type SessionUnitState = IGameSession['currentState']['units'][string];
 
@@ -63,7 +68,7 @@ export function resolvePhysicalLocationDamage(
   location: CombatLocation,
   damage: number,
   d6Roller: D6Roller,
-  hitKind: 'physical' | null = 'physical',
+  hitKind: 'physical' | 'area-effect' | null = 'physical',
   attackerPosition?: IHexCoordinate,
 ): PhysicalDamageResult {
   return resolveDamagePipeline(
@@ -117,7 +122,16 @@ export function appendPhysicalLocationDamage<Log extends ICombatLog>(
         armorRemaining: locationDamage.armorRemaining,
         structureRemaining: locationDamage.structureRemaining,
         locationDestroyed: locationDamage.destroyed,
-        ...(index === 0 ? { edge: options.edge } : {}),
+        ...(index === 0
+          ? {
+              edge: options.edge,
+              ...mountJamRoll(
+                currentSession.currentState.units[options.unitId],
+                locationDamage,
+                options.d6Roller,
+              ),
+            }
+          : {}),
       }),
     );
   }
@@ -180,4 +194,38 @@ export function appendPhysicalLocationDamage<Log extends ICombatLog>(
     criticalHitModifier: options.criticalHitModifier,
     phase,
   });
+}
+
+/**
+ * The blows of a physical attack as they reach the target, 5-point groups for a
+ * charge or death from above, on a session that has recorded what a building
+ * around the target took.
+ */
+export function shelteredPhysicalBlows(
+  session: IGameSession,
+  grid: IHexGrid | undefined,
+  attack: {
+    readonly targetId: string;
+    readonly attackType: IPhysicalAttackDeclaredPayload['attackType'];
+  },
+  damage: number,
+): { session: IGameSession; clusters: readonly number[] } {
+  const clusters =
+    attack.attackType === 'charge' || attack.attackType === 'dfa'
+      ? splitPhysicalDamageIntoClusters(damage)
+      : [damage];
+  const sheltered = shelterSessionBlows(
+    session,
+    grid,
+    GamePhase.PhysicalAttack,
+    {
+      targetId: attack.targetId,
+      physicalAttack: attack.attackType,
+      damages: clusters,
+    },
+  );
+  return {
+    session: sheltered.session,
+    clusters: sheltered.damages.filter((left) => left > 0),
+  };
 }

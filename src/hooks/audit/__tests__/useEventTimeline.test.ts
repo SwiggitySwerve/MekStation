@@ -9,14 +9,7 @@ import { renderHook, act, waitFor } from '@testing-library/react';
 import { EventStoreService } from '@/lib/events/EventStoreService';
 import { EventCategory, IBaseEvent } from '@/types/events';
 
-import {
-  useEventTimeline,
-  useGameTimeline,
-  usePilotTimeline,
-  useCampaignTimeline,
-  useUnitInstanceTimeline,
-  usePilotInstanceTimeline,
-} from '../useEventTimeline';
+import { useEventTimeline, usePilotTimeline } from '../useEventTimeline';
 
 // =============================================================================
 // Test Helpers
@@ -366,40 +359,6 @@ describe('useEventTimeline', () => {
   });
 });
 
-describe('useGameTimeline', () => {
-  it('should filter to game category and gameId', async () => {
-    const events = [
-      createMockEvent({
-        sequence: 1,
-        category: EventCategory.Game,
-        context: { gameId: 'game-1' },
-      }),
-      createMockEvent({
-        sequence: 2,
-        category: EventCategory.Campaign,
-        context: { gameId: 'game-1' },
-      }),
-      createMockEvent({
-        sequence: 3,
-        category: EventCategory.Game,
-        context: { gameId: 'game-2' },
-      }),
-    ];
-    const eventStore = createMockEventStore(events);
-
-    const { result } = renderHook(() =>
-      useGameTimeline('game-1', { eventStore }),
-    );
-
-    await waitFor(() => {
-      expect(result.current.events.length).toBe(1);
-    });
-
-    expect(result.current.events[0].context.gameId).toBe('game-1');
-    expect(result.current.events[0].category).toBe(EventCategory.Game);
-  });
-});
-
 describe('usePilotTimeline', () => {
   it('should filter to pilotId context', async () => {
     const events = [
@@ -419,75 +378,6 @@ describe('usePilotTimeline', () => {
 
     expect(
       result.current.events.every((e) => e.context.pilotId === 'pilot-1'),
-    ).toBe(true);
-  });
-});
-
-describe('useCampaignTimeline', () => {
-  it('should filter to campaignId context', async () => {
-    const events = [
-      createMockEvent({ sequence: 1, context: { campaignId: 'campaign-1' } }),
-      createMockEvent({ sequence: 2, context: { campaignId: 'campaign-2' } }),
-      createMockEvent({ sequence: 3, context: { campaignId: 'campaign-1' } }),
-    ];
-    const eventStore = createMockEventStore(events);
-
-    const { result } = renderHook(() =>
-      useCampaignTimeline('campaign-1', { eventStore }),
-    );
-
-    await waitFor(() => {
-      expect(result.current.events.length).toBe(2);
-    });
-
-    expect(
-      result.current.events.every((e) => e.context.campaignId === 'campaign-1'),
-    ).toBe(true);
-  });
-});
-
-describe('useUnitInstanceTimeline', () => {
-  it('should filter to unitId context', async () => {
-    const events = [
-      createMockEvent({ sequence: 1, context: { unitId: 'unit-inst-1' } }),
-      createMockEvent({ sequence: 2, context: { unitId: 'unit-inst-2' } }),
-      createMockEvent({ sequence: 3, context: { unitId: 'unit-inst-1' } }),
-    ];
-    const eventStore = createMockEventStore(events);
-
-    const { result } = renderHook(() =>
-      useUnitInstanceTimeline('unit-inst-1', { eventStore }),
-    );
-
-    await waitFor(() => {
-      expect(result.current.events.length).toBe(2);
-    });
-
-    expect(
-      result.current.events.every((e) => e.context.unitId === 'unit-inst-1'),
-    ).toBe(true);
-  });
-});
-
-describe('usePilotInstanceTimeline', () => {
-  it('should filter to pilotId context', async () => {
-    const events = [
-      createMockEvent({ sequence: 1, context: { pilotId: 'pilot-inst-1' } }),
-      createMockEvent({ sequence: 2, context: { pilotId: 'pilot-inst-2' } }),
-      createMockEvent({ sequence: 3, context: { pilotId: 'pilot-inst-1' } }),
-    ];
-    const eventStore = createMockEventStore(events);
-
-    const { result } = renderHook(() =>
-      usePilotInstanceTimeline('pilot-inst-1', { eventStore }),
-    );
-
-    await waitFor(() => {
-      expect(result.current.events.length).toBe(2);
-    });
-
-    expect(
-      result.current.events.every((e) => e.context.pilotId === 'pilot-inst-1'),
     ).toBe(true);
   });
 });

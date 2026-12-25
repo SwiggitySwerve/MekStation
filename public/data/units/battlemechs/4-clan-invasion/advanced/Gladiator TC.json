@@ -191,5 +191,8 @@
   },
   "mulId": 7596,
   "role": "Skirmisher",
-  "source": "BoT"
+  "source": "BoT",
+  "isOmni": true,
+  "baseChassisHeatSinks": 15,
+  "clanName": "Executioner"
 }

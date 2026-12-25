@@ -40,24 +40,3 @@ export function parseUnit(
   // boundary because we've just proven the runtime shape conforms.
   return result.data as IRawSerializedUnit;
 }
-
-/**
- * Safe variant: returns either the parsed unit or a structured failure
- * record. Use when the caller wants to handle drift without try/catch
- * (e.g. batch-import flows that need to surface per-file errors).
- */
-export function safeParseUnit(
-  json: unknown,
-):
-  | { success: true; unit: IRawSerializedUnit }
-  | { success: false; error: UnitContractParseError } {
-  try {
-    const unit = parseUnit(json);
-    return { success: true, unit };
-  } catch (err) {
-    if (err instanceof UnitContractParseError) {
-      return { success: false, error: err };
-    }
-    throw err;
-  }
-}

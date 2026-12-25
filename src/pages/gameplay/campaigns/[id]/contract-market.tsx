@@ -17,6 +17,7 @@ import { useStarMap } from '@/components/campaign/useStarMap';
 import { Notice } from '@/components/ui';
 import { selectVisibleContractOffers } from '@/lib/campaign/campaignCommandSelectors';
 import { generateAtBContracts } from '@/lib/campaign/contractMarket';
+import { contractUnderOptions } from '@/lib/campaign/contracts/contractTerms';
 import {
   coopAcceptRefusalMessage,
   sendCoopAcceptContract,
@@ -103,7 +104,9 @@ export default function ContractMarketPage(): React.ReactElement {
   if (pendingPage) return pendingPage;
 
   const campaign = getLoadedCampaign(shell);
-  const offers = selectVisibleContractOffers(campaign);
+  const offers = selectVisibleContractOffers(campaign).map((offer) =>
+    contractUnderOptions(campaign.options, offer),
+  );
   const negotiating = offers.find(({ id }) => id === negotiatingId);
   const frame = {
     title: 'Contract Market',
@@ -201,6 +204,7 @@ export default function ContractMarketPage(): React.ReactElement {
       {feedback ?? (
         <ContractMarketPanel
           offers={offers}
+          campaign={campaign}
           onAccept={handleAccept}
           onDecline={(offerId) => void handleDecline(offerId)}
           onNegotiate={
