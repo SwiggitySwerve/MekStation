@@ -234,7 +234,7 @@ describe('GM damage correction', () => {
       /Structure must be .* 1 to .*only an arm or a leg/,
     ],
     [damage('a', 'left_torso', 0, 0), /only an arm or a leg/],
-    [damage('c', VehicleLocation.FRONT, 0, 0), /only an arm or a leg/],
+    [damage('c', VehicleLocation.FRONT, 0, 0), /does not destroy the unit/],
     [damage('a', 'left_arm', 10, 11), /Structure must be/],
     [damage('a', 'turret', 1, 1), /no .*location/],
     [damage('c', VehicleLocation.FRONT, 21, 5), /0 to 20/],

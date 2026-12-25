@@ -264,6 +264,19 @@ export function arcArmorKey(
     arc.slice(1)) as keyof IAerospaceArcArmor;
 }
 
+const ARC_ARMOR_KEYS: ReadonlySet<string> = new Set(
+  Object.values(AerospaceArc)
+    .filter((arc) => arc !== AerospaceArc.FUSELAGE)
+    .map(arcArmorKey),
+);
+
+/** Whether a location of a battle's armor record is an aircraft's arc. */
+export function isArcArmorKey(
+  location: string,
+): location is keyof IAerospaceArcArmor {
+  return ARC_ARMOR_KEYS.has(location);
+}
+
 /**
  * Read armor for a given arc from the combat state.
  * Returns 0 when the arc is not present on this aerospace sub-type

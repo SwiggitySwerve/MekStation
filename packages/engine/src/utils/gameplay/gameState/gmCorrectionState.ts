@@ -8,11 +8,13 @@ import type {
 
 import { torsoStructureMirror } from '@/types/gameplay/CombatLocationHelpers';
 
+import { isArcArmorKey } from '../aerospace/state';
 import { DEFAULT_COMPONENT_DAMAGE } from '../componentDamage';
 import { applyFacingChanged } from './actionLocking';
 import { applyDamageApplied, applyHeatChange } from './damageResolution';
 import { applyObjectiveProgress } from './objectiveReducer';
 import { applyInitiativeOrderSet } from './phaseManagement';
+import { applySmallUnitDamageToCombatState } from './smallUnitCombatStateUpdates';
 import { applyAmmoConsumed } from './statusReplay';
 import { markSwitchedGear } from './switchedEquipmentState';
 import { applyUnitRetreated } from './unitExitState';
@@ -21,7 +23,8 @@ import { updateUnitState } from './unitStatePatch';
 /**
  * The unit with one location's armor and structure set, and nothing else
  * changed. A lost limb is back, but what a critical hit destroyed in it stays
- * destroyed. A vehicle keeps the values on its combat state too.
+ * destroyed. The kinds that keep the values on their combat state too get them
+ * there as well.
  */
 function withLocation(
   unit: IUnitGameState,
@@ -33,7 +36,7 @@ function withLocation(
     const mirror = torsoStructureMirror(location);
     return {
       ...held,
-      [location]: structure,
+      [isArcArmorKey(location) ? 'si' : location]: structure,
       ...(mirror ? { [mirror]: structure } : {}),
     };
   };
@@ -45,8 +48,31 @@ function withLocation(
       (lost) => lost !== location,
     ),
   };
-  if (unit.combatState?.kind !== 'vehicle') return next;
-  const vehicle = unit.combatState.state;
+  const { combatState } = unit;
+  if (combatState?.kind === 'aero') {
+    const { state } = combatState;
+    const armorByArc = { ...state.armorByArc, [location]: armor };
+    return {
+      ...next,
+      combatState: {
+        kind: 'aero',
+        state: { ...state, armorByArc, currentSI: structure },
+      },
+    };
+  }
+  if (combatState?.kind !== 'vehicle')
+    return {
+      ...next,
+      combatState: applySmallUnitDamageToCombatState(combatState, {
+        unitId: unit.id,
+        location,
+        damage: 0,
+        armorRemaining: armor,
+        structureRemaining: structure,
+        locationDestroyed: false,
+      }),
+    };
+  const vehicle = combatState.state;
   return {
     ...next,
     combatState: {

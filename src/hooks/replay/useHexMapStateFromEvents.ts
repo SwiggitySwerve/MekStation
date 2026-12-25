@@ -68,7 +68,7 @@ import {
 } from './useHexMapStateFromEvents.pips';
 import {
   accumulatorToToken,
-  applyPlatoonCount,
+  applyTrooperHit,
   seedAccumulator,
 } from './useHexMapStateFromEvents.tokens';
 
@@ -330,7 +330,7 @@ function applyDamageAppliedEvent(
   const acc = context.accumulators.get(payload.unitId);
   if (!acc) return;
 
-  applyPlatoonCount(acc, payload);
+  applyTrooperHit(acc, payload);
 
   if (acc.unitType === TokenUnitType.Mech) {
     acc.armorPipState = applyDamageAppliedToPips(

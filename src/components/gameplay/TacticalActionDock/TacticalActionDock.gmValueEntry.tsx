@@ -8,7 +8,6 @@ import type {
 import type { GmCombatInterventionCorrection } from '@/types/interventions';
 import type { ObjectiveSide } from '@/types/scenario/ScenarioInterfaces';
 
-import { unitLocationDisplayLabel } from '@/components/campaign/campaignStatusLabels';
 import { ammoBinLabel } from '@/lib/campaign/repair/partDisplayName';
 import { Facing, GameSide } from '@/types/gameplay';
 import { battleSides } from '@/utils/gameplay/battleSides';
@@ -17,16 +16,13 @@ import {
   correctableAmmoBins,
   tracksHeat,
 } from '@/utils/gameplay/gmCorrectionRules';
-import {
-  heldDamageValues,
-  structureLocationOf,
-} from '@/utils/gameplay/gmDamageRules';
 
 import type { IGmTacticalCommandPreviewRequest } from './TacticalActionDock.gmIntervention';
 
 import { FACING_LABELS, FACING_ORDER } from '../FacingPicker.model';
 import { turnSideLabel } from '../turnSequence/turnPresentation';
 import { AttackEntry } from './TacticalActionDock.gmAttackEntry';
+import { DamageEntry } from './TacticalActionDock.gmDamageEntry';
 import { EquipmentEntry } from './TacticalActionDock.gmEquipmentEntry';
 import { ChoiceField, NumberField, whole } from './TacticalActionDock.gmFields';
 
@@ -197,62 +193,6 @@ function PositionEntry({ unit, onChange }: UnitEntryProps): React.ReactElement {
           label: FACING_LABELS[facing],
         }))}
         onEdit={(value) => edit({ facing: Number(value) as Facing })}
-      />
-    </>
-  );
-}
-
-/** Armor and structure at one location; nothing for a unit without them. */
-function DamageEntry({
-  unit,
-  onChange,
-}: UnitEntryProps): React.ReactElement | null {
-  const held = heldDamageValues(unit);
-  const locations = Object.keys(held?.armor ?? {});
-  const at = (location: string) => ({
-    location,
-    armor: String(held?.armor[location] ?? 0),
-    structure: String(held?.structure[structureLocationOf(location)] ?? 0),
-  });
-  const [fields, setFields] = useState(() => at(locations[0] ?? ''));
-  if (locations.length === 0) return null;
-  const edit = (next: typeof fields): void => {
-    setFields(next);
-    onChange({
-      family: 'damage-critical',
-      unitId: unit.id,
-      armor: { [next.location]: whole(next.armor) },
-      structure: {
-        [structureLocationOf(next.location)]: whole(next.structure),
-      },
-    });
-  };
-
-  return (
-    <>
-      <ChoiceField
-        name="location"
-        label="Location"
-        value={fields.location}
-        options={locations.map((location) => ({
-          value: location,
-          label: unitLocationDisplayLabel(location),
-        }))}
-        onEdit={(location) => edit(at(location))}
-      />
-      <NumberField
-        name="armor"
-        label="Armor"
-        min={0}
-        value={fields.armor}
-        onEdit={(armor) => edit({ ...fields, armor })}
-      />
-      <NumberField
-        name="structure"
-        label="Structure"
-        min={0}
-        value={fields.structure}
-        onEdit={(structure) => edit({ ...fields, structure })}
       />
     </>
   );

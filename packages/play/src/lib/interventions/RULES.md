@@ -38,8 +38,12 @@ successful approvals.
   destroyed location is not restored; an emptied bin can be refilled.
 - A damage correction to no structure destroys an arm or a leg of a 'Mech, and
   one with structure restores it. Neither rolls dice, and equipment a critical
-  hit destroyed there stays destroyed. Any other location keeps at least one
-  point of structure, because losing it can end the unit.
+  hit destroyed there stays destroyed. A ProtoMech's arm, legs and main gun and a
+  squad's trooper work the same way, but one trooper always lives. Any other
+  location keeps at least one point of structure, because losing it can end the
+  unit. A platoon's structure is its troopers, and all arcs of an aircraft share
+  one structural integrity. Wounds stay: a ProtoMech's pilot is not hurt by a
+  corrected loss. `gmDamageRules` owns all of this.
 - A critical hit on a weapon, equipment, heat sink or jump jet of a 'Mech, or on
   a vehicle's gun, can be taken back. The correction names the hit and holds the
   values the unit has without it. `gmEquipmentCorrection` works them out by
