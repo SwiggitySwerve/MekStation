@@ -16,6 +16,7 @@ import {
 } from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
+import hunchback from '../../../../public/data/units/battlemechs/2-star-league/standard/Hunchback HBK-4G.json';
 import { enrollSalvageUnit } from '../salvageUnitEnrollment';
 import { useCampaignPersistenceStore } from '../useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '../useCampaignRosterStore';
@@ -230,6 +231,82 @@ it.each(['atlas-as7-d', 'battlemechs:atlas-as7-d'])(
   },
 );
 
+it('orders repairs for a wreck, with everything its lost locations held', async () => {
+  const original = candidate();
+  const { combatState } = original.recovery!;
+  const item: ISalvageCandidate = {
+    ...original,
+    recovery: {
+      unitRef: hunchback.id,
+      unitSource: 'canonical',
+      combatState: {
+        ...combatState,
+        currentArmorPerLocation: { center_torso: 26, right_torso: 0 },
+        currentStructurePerLocation: {
+          center_torso: 16,
+          right_torso: 0,
+          right_arm: 0,
+        },
+        destroyedLocations: ['right_torso', 'right_arm'],
+        // An arm blown off is hit in every slot; its shoulder is no part.
+        destroyedComponents: [
+          {
+            location: 'right_arm',
+            slot: 0,
+            componentType: 'actuator',
+            name: 'Shoulder',
+            destroyedAt: original.destroyedFromBattle,
+            hits: [
+              {
+                location: 'right_arm',
+                slotIndex: 0,
+                componentType: 'actuator',
+                componentName: 'Shoulder',
+                effect: 'Actuator destroyed',
+                destroyed: true,
+              },
+            ],
+          },
+        ],
+      },
+    },
+  };
+  const campaign = seed(item);
+  const service = getCanonicalUnitService();
+  jest.spyOn(service, 'getById').mockResolvedValue(hunchback as never);
+  jest.spyOn(service, 'getIndex').mockResolvedValue([
+    mapRawIndexEntry({
+      id: hunchback.id,
+      chassis: hunchback.chassis,
+      model: hunchback.model,
+      tonnage: hunchback.tonnage,
+      techBase: 'INNER_SPHERE',
+      path: 'fixture.json',
+    }),
+  ]);
+  const commit = jest
+    .spyOn(getCampaignStore().getState(), 'commitRosterEnrollment')
+    .mockResolvedValue({ committed: true });
+  expect(await enrollSalvageUnit(campaign, item, {})).toEqual({
+    applied: true,
+  });
+  const { repairQueue, unitCombatStates } = commit.mock.calls[0][2]!;
+  const parts = repairQueue!
+    .filter(({ kind }) => kind === 'component')
+    .map(({ componentName }) => componentName);
+  expect(parts).toEqual([
+    'Autocannon/20',
+    'Upper Arm Actuator',
+    'Lower Arm Actuator',
+    'Hand Actuator',
+    'Medium Laser',
+  ]);
+  expect(repairQueue!.map(({ kind }) => kind)).toContain('structure');
+  expect(
+    unitCombatStates![item.unitId].destroyedComponents.map(({ name }) => name),
+  ).toEqual(parts);
+});
+
 it('refuses mismatched canonical lookup results without changing the roster', async () => {
   const item = {
     ...candidate(),
@@ -308,11 +385,11 @@ it('refuses an operation if the campaign changes while its design lookup is pend
   ) => void = () => {
     throw new Error('lookup did not start');
   };
-  jest.spyOn(customUnitApiService, 'getVersion').mockImplementation(
-    () =>
-      new Promise((resolve) => {
-        finish = resolve;
-      }),
+  // The design is read again for what its lost locations held.
+  jest.spyOn(customUnitApiService, 'getVersion').mockReturnValue(
+    new Promise((resolve) => {
+      finish = resolve;
+    }),
   );
   const pending = enrollSalvageUnit(campaign, item, {});
   getCampaignStore().getState().createCampaign('Another campaign', 'mercenary');
