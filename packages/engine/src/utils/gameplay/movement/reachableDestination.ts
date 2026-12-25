@@ -36,7 +36,7 @@ import { getsUpForOrder, standUpHeatCost } from './declaredHeat';
 import { groundTurnRulesForUnit } from './groundTurnRules';
 import { movementModeForPath, movementModeForRange } from './mode';
 import { calculateMovementHeat } from './modifiers';
-import { mpSpentBeforeFall } from './movingOnAfterFall';
+import { cutShortMoveLabel, mpSpentBeforeFall } from './movingOnAfterFall';
 import { deriveGroundRangeHex } from './reachableGround';
 import { deriveJumpRangeHex } from './reachableJump';
 import { derivePrePathBlockedRangeHex } from './reachablePrePath';
@@ -195,11 +195,13 @@ function buildDestinationProjectionContext(input: {
     });
   const pendingConversion = pendingConversionMovementCost(input.unit);
   const pendingAltitudeControl = pendingAltitudeControlMovementCost(input.unit);
+  const mpSpentBefore = mpSpentBeforeFall(input.unit);
+  const cutShortMove = cutShortMoveLabel(input.unit);
   const reservedCost =
     standingCost +
     pendingConversion.mpCost +
     pendingAltitudeControl.mpCost +
-    mpSpentBeforeFall(input.unit);
+    mpSpentBefore;
   const pathBudget = mp - reservedCost;
   const maxPathCost =
     input.mpType === MovementType.Jump
@@ -222,18 +224,22 @@ function buildDestinationProjectionContext(input: {
     stoodEarlierInPhase,
     reservedCost,
     reservedCostReason: formatReservedMovementCostReason(
+      cutShortMove,
+      mpSpentBefore,
       standingCost,
       pendingConversion,
       pendingAltitudeControl,
       postureLabels.action,
     ),
     reservedAfterLabel: formatReservedMovementAfterLabel(
+      cutShortMove,
       standingCost,
       pendingConversion,
       pendingAltitudeControl,
       postureLabels.afterLabel,
     ),
     reservedNoun: formatReservedMovementNoun(
+      cutShortMove,
       standingCost,
       pendingConversion,
       pendingAltitudeControl,

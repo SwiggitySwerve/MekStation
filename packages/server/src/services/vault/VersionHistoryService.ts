@@ -13,7 +13,6 @@ import type {
 } from '@/types/vault';
 
 import { createSingleton } from '@/services/core/createSingleton';
-import { itemAt } from '@/utils/indexed';
 
 import {
   type VersionHistoryRepository,
@@ -159,11 +158,12 @@ export class VersionHistoryService {
     itemId: string,
     contentType: ShareableContentType,
   ): Promise<IVersionHistorySummary> => {
-    const versions = await this.repository.getVersions(
+    const totalVersions = await this.repository.getVersionCount(
       itemId,
       contentType,
-      1000,
     );
+    const oldest = await this.repository.getOldestVersion(itemId, contentType);
+    const newest = await this.repository.getLatestVersion(itemId, contentType);
     const currentVersion = await this.repository.getCurrentVersionNumber(
       itemId,
       contentType,
@@ -177,12 +177,9 @@ export class VersionHistoryService {
       itemId,
       contentType,
       currentVersion,
-      totalVersions: versions.length,
-      oldestVersion:
-        versions.length > 0
-          ? itemAt(versions, versions.length - 1).createdAt
-          : null,
-      newestVersion: versions.length > 0 ? itemAt(versions, 0).createdAt : null,
+      totalVersions,
+      oldestVersion: oldest?.createdAt ?? null,
+      newestVersion: newest?.createdAt ?? null,
       totalSizeBytes,
     };
   };
@@ -305,7 +302,9 @@ export class VersionHistoryService {
   // ===========================================================================
 
   /**
-   * Rollback to a specific version
+   * Writes a saved version's content back through the apply function and
+   * records that as a new version. With no apply function set it refuses
+   * and records nothing.
    */
   readonly rollbackToVersion = async (
     itemId: string,
@@ -327,20 +326,25 @@ export class VersionHistoryService {
       };
     }
 
-    // Apply the content if we have a handler
-    if (this.applyContentFn) {
-      const applied = await this.applyContentFn(
-        itemId,
-        contentType,
-        targetVersion.content,
-      );
+    if (!this.applyContentFn) {
+      return {
+        success: false,
+        error:
+          'Restoring a saved version is not supported; nothing was changed',
+      };
+    }
 
-      if (!applied) {
-        return {
-          success: false,
-          error: 'Failed to apply restored content',
-        };
-      }
+    const applied = await this.applyContentFn(
+      itemId,
+      contentType,
+      targetVersion.content,
+    );
+
+    if (!applied) {
+      return {
+        success: false,
+        error: 'Failed to apply restored content',
+      };
     }
 
     // Save as a new version (rollback creates new version)

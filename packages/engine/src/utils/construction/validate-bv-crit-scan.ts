@@ -33,6 +33,7 @@ export function scanCrits(unit: UnitData, unitId?: string): CritScan {
     const ml = toMechLoc(loc);
     if (!Array.isArray(slots)) continue;
     let prevSlotClean: string | null = null;
+    let hvacSlot = 0;
     for (const rawSlot of slots) {
       if (!rawSlot || typeof rawSlot !== 'string') {
         prevSlotClean = null;
@@ -502,14 +503,16 @@ export function scanCrits(unit: UnitData, unitId?: string): CritScan {
 
         // HVAC (Hyper-Velocity Autocannon) — explosive per MegaMek HVACWeapon.java
         // 1 BV per mounted weapon regardless of slot count
-        // (MekBVCalculator.java:252-253), so one entry per instance.
+        // (MekBVCalculator.java:250-253), so one entry per weapon: at the
+        // first slot of each weapon-sized group of identical slots.
         if (
           (lo.includes('hvac') ||
             lo.includes('hyper velocity') ||
             lo.includes('hypervelocity')) &&
           !lo.includes('ammo')
         ) {
-          if (ml && clean !== prevSlotClean)
+          hvacSlot = clean === prevSlotClean ? hvacSlot + 1 : 0;
+          if (ml && hvacSlot % criticalWeaponIdentity(clean).slots === 0)
             r.explosive.push({
               location: ml,
               slots: 1,

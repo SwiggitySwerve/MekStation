@@ -24,7 +24,11 @@ import {
 } from './conversionAccounting';
 import { movementDeclarationLockInvalidState } from './declarationEligibility';
 import { resolveMovementCapabilityWithUnitLegProfile } from './lateralShift';
-import { mpSpentBeforeFall, movingOnRefusal } from './movingOnAfterFall';
+import {
+  cutShortMoveLabel,
+  mpSpentBeforeFall,
+  movingOnRefusal,
+} from './movingOnAfterFall';
 import { resolveStandingPostureAccounting } from './standaloneStandUp';
 import { isStuckMovementBlocked } from './stuckState';
 import { getEnvironmentalMaxMP } from './validation';
@@ -149,8 +153,7 @@ export function buildCommittedMovementContext(input: {
     pendingAltitudeControl,
     reservedCost,
     reservedCostLabel: movementReservedCostLabel(
-      mpSpentBeforeFall(input.unit),
-      input.unit.combatState?.kind === 'vehicle' ? 'sideslip' : 'fall',
+      cutShortMoveLabel(input.unit),
       standingCost,
       pendingConversion,
       pendingAltitudeControl,
@@ -228,14 +231,13 @@ export function committedMovementDeclaredReserveOptions(
 }
 
 function movementReservedCostLabel(
-  spentBeforeFall: number,
-  cutShortBy: 'fall' | 'sideslip',
+  cutShortMove: string | null,
   standingCost: number,
   pendingConversion: IPendingConversionMovementCost,
   pendingAltitudeControl: IPendingAltitudeControlMovementCost,
 ): string {
   const parts: string[] = [];
-  if (spentBeforeFall > 0) parts.push(`the move before the ${cutShortBy}`);
+  if (cutShortMove) parts.push(cutShortMove);
   if (standingCost > 0) parts.push('stand-up');
   if (pendingConversion.stepCount > 0 || pendingConversion.mpCost > 0) {
     parts.push('conversion');

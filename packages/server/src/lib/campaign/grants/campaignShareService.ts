@@ -26,6 +26,7 @@ import type Database from 'better-sqlite3';
 import type { ICampaignGrant } from '@/lib/campaign/grants/ICampaignGrantStore';
 
 import { evaluateSourceMutationGate } from '@/lib/campaign/authority/campaignAuthority';
+import { CampaignGrantError } from '@/lib/campaign/grants/ICampaignGrantStore';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 import {
   campaignHasAnyActiveSeat,
@@ -143,6 +144,27 @@ function requireCampaignGm(
 }
 
 /**
+ * Runs one grant store write. The store's refusal of what was asked (a scope
+ * or time it does not take, a second revoke) is answered `invalid-request`.
+ * A stored row it cannot read, and any other failure, still throws.
+ */
+function writeGrant(
+  write: () => ICampaignGrant,
+): CampaignShareResult<ICampaignGrant> {
+  try {
+    return { kind: 'ok', value: write() };
+  } catch (error) {
+    if (
+      error instanceof CampaignGrantError &&
+      error.code !== 'invalid-record'
+    ) {
+      return { kind: 'refused', reason: 'invalid-request' };
+    }
+    throw error;
+  }
+}
+
+/**
  * Issues a grant for a campaign this server owns. The caller supplies
  * the issuer's public key; the private half stays with the client
  * identity that will sign the token.
@@ -163,9 +185,8 @@ export function issueShareGrant(
     return { kind: 'refused', reason: 'invalid-request' };
   }
   const store = new SQLiteCampaignGrantStore(db);
-  return {
-    kind: 'ok',
-    value: store.issueGrant({
+  return writeGrant(() =>
+    store.issueGrant({
       campaignId: input.campaignId,
       participantId: input.participantId,
       issuerPublicKey: input.issuerPublicKey,
@@ -173,7 +194,7 @@ export function issueShareGrant(
       issuedAt: input.issuedAt,
       expiresAt: input.expiresAt,
     }),
-  };
+  );
 }
 
 /**
@@ -223,5 +244,5 @@ export function revokeShareGrant(
     // them apart would let a caller probe which grant ids exist.
     return { kind: 'refused', reason: 'invalid-request' };
   }
-  return { kind: 'ok', value: store.revokeGrant(grantId, revokedAt) };
+  return writeGrant(() => store.revokeGrant(grantId, revokedAt));
 }
