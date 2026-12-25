@@ -33,7 +33,7 @@ export const BATTLEMECH_TONNAGE = { min: 10, max: 200, step: 5 } as const;
  * Heaviest combat vehicle MegaMek accepts for a motion type, ordinary or
  * SuperHeavy (`TestTank.maxTonnage`, TestTank.java:132-141). With
  * `getSupportVehicleMaxTonnage` the one owner of vehicle maximum tonnage: the
- * handlers, VAL-VEH-005 and the status bar read these two.
+ * vehicle source rules and `getVehicleMaxTonnage` read these two.
  */
 export function getTankMaxTonnage(
   motionType: string | undefined,
