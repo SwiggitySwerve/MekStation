@@ -5,8 +5,9 @@
  * chunked asynchronous (`getIndexWithBV`) catalog enrichment in
  * `NodeCanonicalUnitService`.
  *
- * - Computes live BV across every family a battle or force can use via `calculateUnitBV`
- *   and family-qualified `getByIdSync`.
+ * - Computes live BV through family-qualified `getByIdSync`: `calculateUnitBV`
+ *   for every family a battle or force can use, `calculateLookUpUnitBV` for the
+ *   look-up only families, which stay out of `calculateUnitBV`.
  * - Preserves valid `0` BV and emits `undefined` (unavailable) for invalid or
  *   unresolved definitions, overwriting any stale index BV without mutating
  *   the raw index.
@@ -40,6 +41,10 @@ import {
 } from '@/types/unit/UnitIndex';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import { getEquipmentDependencyRevision } from '@/utils/construction/equipmentBV/catalogLoader';
+import {
+  calculateLookUpUnitBV,
+  type ILookUpUnitBVFacts,
+} from '@/utils/construction/lookUpUnitBV';
 
 const isJestRuntime =
   typeof process !== 'undefined' &&
@@ -117,6 +122,12 @@ function readBVReportLookup(bvReportPath: string): ReadonlyMap<string, number> {
     // index BV values untouched instead of failing the caller.
     return new Map<string, number>();
   }
+}
+
+/** Unavailable, never partial, while an item of the unit has no known value. */
+function lookUpBV(unit: ILookUpUnitBVFacts): number | undefined {
+  const value = calculateLookUpUnitBV(unit);
+  return 'bv' in value ? value.bv : undefined;
 }
 
 /** The build's values by `family:id`, or none outside a built server. */
@@ -214,8 +225,6 @@ export class NodeCatalogBVEnricher {
     generation: number,
     equipmentRevision: number,
   ): { readonly bv: number | undefined; readonly computed: boolean } {
-    // No Battle Value is worked out for these, so their files stay unread.
-    if (isLookUpOnlyFamily(family)) return { bv: undefined, computed: false };
     const identity = resolveCatalogEntryIdentity(entry, family);
     if (
       this.isCurrentLiveGeneration(generation, equipmentRevision) &&
@@ -232,7 +241,11 @@ export class NodeCatalogBVEnricher {
     try {
       const definition = getByIdSync(identity.id, { family: identity.family });
       if (definition !== null) {
-        bv = normalizeValidBV(this.calculateBV(definition));
+        bv = normalizeValidBV(
+          isLookUpOnlyFamily(family)
+            ? lookUpBV(definition as ILookUpUnitBVFacts)
+            : this.calculateBV(definition),
+        );
       }
     } catch {
       bv = undefined;

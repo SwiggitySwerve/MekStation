@@ -6,7 +6,7 @@ import type { IEquipmentItem } from '@/types/equipment';
 import type { ITransportBay } from '@/types/unit/CapitalShipInterfaces';
 import type {
   ICarriedQuirks,
-  IUnitQuirkActions,
+  ICarriedQuirkActions,
 } from '@/types/unit/CarriedQuirks';
 import type { IUnitPublicationSource } from '@/types/unit/UnitPublication';
 import type { StoreEquipmentCollectionActions } from '@/unit-editor/equipmentStoreActions';
@@ -360,7 +360,7 @@ export interface AerospaceState
 export interface AerospaceActions
   extends
     UnitIdentityActions<AerospaceState>,
-    IUnitQuirkActions,
+    ICarriedQuirkActions,
     StoreEquipmentCollectionActions<AerospaceLocation> {
   // Chassis & sub-type
   setTonnage: (tonnage: number) => void;

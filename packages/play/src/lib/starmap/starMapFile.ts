@@ -59,6 +59,34 @@ export type StarMapWorldRow = readonly [
   stations: StarMapTimeline,
 ];
 
+/** What the rules of who fights whom read of a faction (universe/factions). */
+export type StarMapFactionFacts = readonly [
+  code: string,
+  /** First and last year it exists, 0 where the source names none. */
+  from: number,
+  to: number,
+  tags: readonly string[],
+  /** Whether it hires mercenaries (1) or not (0) from a year on. */
+  hires: readonly (readonly [year: number, hires: 0 | 1])[],
+];
+
+/**
+ * One dated row of universe/factionDiplomacy. `from` and `to` are days, 0 for
+ * no bound. In a war, alliance or rivalry every code stands against or beside
+ * every other; a code listed twice does so against itself. An exception names
+ * the neutral faction first; a contained row names the host and the guest.
+ */
+export type StarMapDiplomacyRow = readonly [
+  kind: 'war' | 'alliance' | 'rivalry' | 'neutral' | 'exception' | 'contained',
+  from: number,
+  to: number,
+  codes: readonly string[],
+  /** Contained rows only: the guest's share of the host's space. */
+  fraction?: number,
+  /** Contained rows only: whom the guest may fight, when the source says. */
+  opponents?: readonly string[],
+];
+
 export interface IStarMapFile {
   readonly notice: readonly string[];
   readonly source: string;
@@ -68,6 +96,8 @@ export interface IStarMapFile {
   readonly owners: readonly (readonly number[])[];
   /** Technology, industry and output: R regressed, V advanced, else A to F. */
   readonly ratings: readonly string[];
+  readonly factionFacts: readonly StarMapFactionFacts[];
+  readonly diplomacy: readonly StarMapDiplomacyRow[];
   readonly worlds: readonly StarMapWorldRow[];
   readonly jumpPoints: readonly (readonly [
     id: string,

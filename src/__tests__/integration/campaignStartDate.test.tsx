@@ -17,7 +17,8 @@ import {
 import { generateUnitOffers } from '@/lib/campaign/markets/unitMarket';
 import { UNIT_MARKET_DESIGNS } from '@/lib/campaign/markets/unitMarketDesigns';
 import { createKeyedRandom } from '@/lib/campaign/utils/campaignRng';
-import { loadStarMap } from '@/lib/starmap/starMap';
+import { factionCodesOf } from '@/lib/starmap/factionNames';
+import { loadStarMap, starMap } from '@/lib/starmap/starMap';
 import CreateCampaignPage from '@/pages-modules/gameplay/campaigns/create/CreateCampaignPage';
 import { resetCampaignCreationSubmitState } from '@/pages-modules/gameplay/campaigns/create/CreateCampaignPage.submit';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
@@ -96,25 +97,30 @@ it('stops at a date no data covers and at a type that does not exist then', asyn
   expect(screen.getByText(/The Clans do not exist before 2807/)).toBeVisible();
 });
 
-it.each([
-  ['3000-01-01', ["Wolf's Dragoons", 'Kell Hounds', 'Wolf']],
-  ['3025-01-01', ['Wolf', 'Jade Falcon', 'Ghost Bear']],
-  ['3110-01-01', ['Ghost Bear']],
-  ['3150-01-01', ['Ghost Bear', 'Wolf']],
-])(
+it.each(['3000-01-01', '3025-01-01', '3110-01-01', '3150-01-01'])(
   'has no contracts in %s with factions of another time',
-  async (day, missing) => {
+  async (day) => {
     await loadStarMap();
     const campaign = startOn(day);
-    const known = employersOn(campaign.currentDate);
-    for (const faction of missing) expect(known).not.toContain(faction);
-    expect(known).toContain('Davion');
     const random = createKeyedRandom({ ...campaign, rngSeed: 7 }, 'contracts');
     const contracts = generateAtBContracts(campaign, 60, 0, 0, random);
     expect(contracts.length).toBeGreaterThan(0);
-    for (const one of contracts) {
-      expect(known).toContain(one.employerId);
-      expect(known).toContain(one.targetId);
+    const names = contracts.flatMap(({ employerId, targetId }) => [
+      employerId,
+      targetId,
+    ]);
+    // The mercenary commands hold no realm; their years are ours.
+    const known = employersOn(campaign.currentDate);
+    for (const name of new Set(names)) {
+      const codes = factionCodesOf(name);
+      expect([
+        name,
+        codes.length === 0
+          ? known.includes(name)
+          : codes.some((code) =>
+              starMap().isFactionActive(code, campaign.currentDate),
+            ),
+      ]).toEqual([name, true]);
     }
   },
 );

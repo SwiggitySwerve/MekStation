@@ -12,6 +12,7 @@ import type { IForce } from '@/types/campaign/Force';
 import type { IFinances } from '@/types/campaign/IFinances';
 
 import { isInvalidatedCampaignArtifactRefusal } from '@/lib/interventions/GmCampaignArtifactUseGuard';
+import { factionCodesOf } from '@/lib/starmap/factionNames';
 import { loadStarMap, starMap } from '@/lib/starmap/starMap';
 import {
   type ICampaign,
@@ -324,19 +325,15 @@ describe('Contract Market', () => {
       });
     });
 
-    it('should generate contracts with valid employer factions', () => {
+    it('should name employers and targets the market knows', () => {
       const campaign = createCampaignWithUnits(4);
       const contracts = generateContracts(campaign, 20, createSeededRandom(4));
-      contracts.forEach((contract) => {
-        expect(EMPLOYER_FACTIONS).toContain(contract.employerId);
-      });
-    });
-
-    it('should generate contracts with valid target factions', () => {
-      const campaign = createCampaignWithUnits(4);
-      const contracts = generateContracts(campaign, 20, createSeededRandom(5));
-      contracts.forEach((contract) => {
-        expect(EMPLOYER_FACTIONS).toContain(contract.targetId);
+      contracts.forEach(({ employerId, targetId }) => {
+        for (const name of [employerId, targetId]) {
+          expect(
+            EMPLOYER_FACTIONS.includes(name) || factionCodesOf(name).length > 0,
+          ).toBe(true);
+        }
       });
     });
 
