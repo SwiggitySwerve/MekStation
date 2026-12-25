@@ -211,14 +211,15 @@ describe('smoke rounds', () => {
   });
 });
 
+const PLATOON = 'infantry/foot-ballistic-rifle-hastati-v';
+/** What the target took. */
+const total = (events: readonly IGameEvent[]) =>
+  damage(events)
+    .filter(({ unitId }) => unitId === 'target')
+    .reduce((sum, hit) => sum + hit.damage, 0);
+
 // AreaEffectHelper.java:573-592, 885-897.
 describe('cluster rounds', () => {
-  const PLATOON = 'infantry/foot-ballistic-rifle-hastati-v';
-  const total = (events: readonly IGameEvent[]) =>
-    damage(events)
-      .filter(({ unitId }) => unitId === 'target')
-      .reduce((sum, hit) => sum + hit.damage, 0);
-
   it.each([
     ['Long Tom', 20, 10],
     ['Sniper', 15, 5],
@@ -266,4 +267,79 @@ describe('cluster rounds', () => {
       expect(total(battle.fire([], [6, 6]).events)).toBe(times);
     },
   );
+});
+
+// AreaEffectHelper.java:593-673, 899-920, TWGameManager.java:32141.
+describe('flechette rounds', () => {
+  /** Fire at the target's hex, or `off` hexes beside it; every later die is a 1. */
+  function flechettes(
+    gun: TubeGun,
+    source?: string,
+    {
+      off = 0,
+      setting = {},
+    }: { off?: number; setting?: ICatalogBattleSetting } = {},
+  ) {
+    const battle = catalogBattle(
+      tubeCarrier(gun, 'Flechette'),
+      10,
+      source,
+      [],
+      setting,
+    );
+    const { q, r } = targetHex(battle);
+    order(battle, { q: q + off, r }, 'flechette');
+    const { events } = battle.fire([], [6, 6, 1, 1, 1, 1, 1, 1]);
+    expect(bin(events)).toMatch(/flechette/);
+    return events;
+  }
+
+  it.each([
+    // Each die is a 1: doubled by the round, and twice again in the open.
+    ['Long Tom', 0, 4 * 8],
+    ['Long Tom', 1, 2 * 8],
+    ['Sniper', 0, 2 * 8],
+    ['Sniper', 1, 8],
+    ['Thumper', 0, 8],
+    ['Thumper', 1, 0],
+  ] as const)(
+    'of the %s, %d hexes off, roll dice on infantry',
+    (gun, off, points) => {
+      const troopers = 28;
+      expect(total(flechettes(gun, PLATOON, { off }))).toBe(
+        Math.min(points, troopers),
+      );
+    },
+  );
+
+  it('leave armored units alone', () => {
+    for (const source of [
+      undefined,
+      'battlearmor/Elemental Battle Armor [AP Gauss](Sqd5)',
+      'vehicles/Vedette Medium Tank',
+    ]) {
+      const events = flechettes('Long Tom', source);
+      expect(total(events)).toBe(0);
+      expect(of(events, GameEventType.MotiveDamaged)).toEqual([]);
+    }
+  });
+
+  it('roll for the motive system of a hovercraft and do nothing else', () => {
+    const events = flechettes('Long Tom', 'vehicles/Air Car', { off: 1 });
+    expect(of(events, GameEventType.MotiveDamaged)).toHaveLength(1);
+    expect(total(events)).toBe(0);
+  });
+
+  it('hurt a support vehicle with thin armor only in the hex itself', () => {
+    const harvester = 'vehicles/Saturn Harvester';
+    expect(total(flechettes('Long Tom', harvester))).toBe(4);
+    expect(total(flechettes('Long Tom', harvester, { off: 1 }))).toBe(0);
+  });
+
+  it('spare a building', () => {
+    const at = targetHex(battleWith('Long Tom', 'Flechette'));
+    const setting = { buildings: [{ ...at, cf: 40 }] };
+    const events = flechettes('Long Tom', undefined, { setting });
+    expect(of(events, GameEventType.TerrainChanged)).toEqual([]);
+  });
 });

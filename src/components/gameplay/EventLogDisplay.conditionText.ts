@@ -192,6 +192,7 @@ function hexShotEffect(p: IHexAttackResolvedPayload): string {
   if (p.homing && !p.hit) return '';
   if (p.hit && p.round === 'fascam') return ' and laid mines';
   if (p.hit && p.round === 'smoke') return ' and laid smoke';
+  if (p.hit && p.round === 'flechette') return ' with flechettes';
   if (p.hit) return ` for ${p.damage}`;
   if (p.flak && p.landed) return ` and burst at ${p.landed.q},${p.landed.r}`;
   if (p.landed) return ` and landed at ${p.landed.q},${p.landed.r}`;

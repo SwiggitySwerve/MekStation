@@ -150,6 +150,13 @@ those of side 3 and up yet.
 - A cluster round of a tube does 5 less than the standard shell, 20, 15 and 10,
   and 10, 5 and 1 in the next hex. Infantry outside a building takes it as in
   the open, whatever the ground (`AreaEffectHelper.java:573-592, 885-897`).
+- A flechette round counts dice: 4 of the Long Tom, 2 of the Sniper, 1 of the
+  Thumper, less 2, 1 and 1 in the next hex. A platoon takes them doubled, and
+  then as from any blast. A wheeled or hover vehicle rolls for its motive system
+  and takes nothing else. A support vehicle with a BAR under 5 takes their
+  number as points, only in the hex that is hit. All other units and buildings
+  take nothing; woods and ice take the number doubled
+  (`AreaEffectHelper.java:593-673, 899-920`, `TWGameManager.java:32141`).
 - The computer fires only standard and homing rounds.
 
 ## Mines
@@ -159,4 +166,4 @@ A shell that lands on a minefield clears it on 10 or more, after its damage
 the hex it lands in counts. Homing rounds clear nothing, and neither do our
 bombs: MegaMek's fuel-air bombs do, which do not exist here.
 
-Limits. The catalog's flechette rounds for the tubes have no rule yet and are not offered (`utils/equipment/roundsWithoutRule.ts`). Aircraft do not fire artillery. Nobody can aim at mines on purpose. Advanced scatter does not exist here.
+Limits. A flechette round spares support aircraft on the ground with a BAR under 5, and patchwork armor. Aircraft do not fire artillery. Nobody can aim at mines on purpose. Advanced scatter does not exist here.

@@ -142,6 +142,7 @@ const VEHICLE_FIELDS = {
   altitude: 'public',
   engineType: 'owner',
   armoredMotiveSystem: 'owner',
+  thinArmor: 'owner',
   criticalAvailability: 'owner',
   hasCase: 'owner',
 } as const satisfies Record<keyof VehicleInit, Audience>;

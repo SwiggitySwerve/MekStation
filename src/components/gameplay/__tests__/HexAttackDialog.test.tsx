@@ -259,36 +259,40 @@ it('fires homing rounds when the player picks them', () => {
 });
 
 it.each([
-  ['fascam', 'FASCAM Mines', /lays mines in the hex/],
-  ['smoke', 'Smoke', /six around it in heavy smoke/],
-] as const)('fires %s rounds without showing a blast', (round, name, hint) => {
-  const { live, grid } = battle(0, 'Sniper', `${round}-sniper-ammo`);
-  const weapons = useGameplayStore.getState().hexAttackWeapons('attacker');
-  const hex = [...grid.hexes.values()]
-    .map(({ coord }) => coord)
-    .find((coord) =>
-      previewHexAttack({
-        session: live.getSession(),
-        grid,
-        attackerId: 'attacker',
-        hex: coord,
-        targetKind: 'artillery',
-        round,
-        unitWeapons: weapons,
-      }).weapons.some(({ shot }) => shot),
-    )!;
-  render(<Screen live={live} grid={grid} hex={hex} />);
-  fireEvent.click(screen.getByText('click hex'));
-  expect(screen.getByText('Out of ammunition')).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'Homing' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name }));
-  expect(screen.getByText(hint)).toBeInTheDocument();
-  expect(screen.queryByTestId('artillery-blast')).toBeNull();
-  fireEvent.click(screen.getByTestId('hex-attack-fire'));
-  expect(declared(live)[0]?.payload).toMatchObject({
-    weaponAttacks: [{ round, damage: 0 }],
-  });
-});
+  ['fascam', 'FASCAM Mines', /lays mines in the hex/, 0],
+  ['smoke', 'Smoke', /six around it in heavy smoke/, 0],
+  ['flechette', 'Flechette', /hurts infantry/, 2],
+] as const)(
+  'fires %s rounds without showing a blast',
+  (round, name, hint, damage) => {
+    const { live, grid } = battle(0, 'Sniper', `${round}-sniper-ammo`);
+    const weapons = useGameplayStore.getState().hexAttackWeapons('attacker');
+    const hex = [...grid.hexes.values()]
+      .map(({ coord }) => coord)
+      .find((coord) =>
+        previewHexAttack({
+          session: live.getSession(),
+          grid,
+          attackerId: 'attacker',
+          hex: coord,
+          targetKind: 'artillery',
+          round,
+          unitWeapons: weapons,
+        }).weapons.some(({ shot }) => shot),
+      )!;
+    render(<Screen live={live} grid={grid} hex={hex} />);
+    fireEvent.click(screen.getByText('click hex'));
+    expect(screen.getByText('Out of ammunition')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Homing' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name }));
+    expect(screen.getByText(hint)).toBeInTheDocument();
+    expect(screen.queryByTestId('artillery-blast')).toBeNull();
+    fireEvent.click(screen.getByTestId('hex-attack-fire'));
+    expect(declared(live)[0]?.payload).toMatchObject({
+      weaponAttacks: [{ round, damage }],
+    });
+  },
+);
 
 it('names the damage of cluster rounds, 5 less than the standard shell', () => {
   const { live, grid } = battle(0, 'Sniper', 'cluster-sniper-ammo');

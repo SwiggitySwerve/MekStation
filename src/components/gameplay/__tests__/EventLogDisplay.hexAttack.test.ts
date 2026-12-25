@@ -50,13 +50,14 @@ it('says that a homing round found no mark', () => {
 });
 
 it.each([
-  ['fascam', 'mines'],
-  ['smoke', 'smoke'],
+  ['fascam', 'and laid mines'],
+  ['smoke', 'and laid smoke'],
+  ['flechette', 'with flechettes'],
 ] as const)(
-  'says that a %s round laid %s, not that it did damage',
+  'says of a %s round "%s", not that it did damage',
   (round, laid) => {
     expect(row(true, { targetKind: 'artillery', round }).text).toContain(
-      `0,3 and laid ${laid}`,
+      `0,3 ${laid}`,
     );
   },
 );

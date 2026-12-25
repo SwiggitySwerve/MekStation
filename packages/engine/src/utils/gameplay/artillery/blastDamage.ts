@@ -28,6 +28,7 @@ import { coordToKey, hexEquals } from '../hexMath';
 import { computeHexTargetTerrainChange } from '../hexTarget';
 import { dropThroughIce } from '../iceBreak';
 import { maximumBuildingHeight } from '../lineOfSight.terrain';
+import { vehicleMotiveEvents } from '../minefields/vehicleMineEvents';
 import { splitPhysicalDamageIntoClusters } from '../physicalAttacks';
 import {
   physicalAttackUnitHeight,
@@ -43,6 +44,7 @@ import { getUnitOperability } from '../unitOperability';
 import { standingWaterDepth } from '../waterDepth';
 import { shellBlast } from './blast';
 import { flakBlast, isInFlak, type IFlak } from './flak';
+import { flechetteDamage, losesMotiveToFlechettes } from './flechette';
 
 export interface IBlast {
   readonly shell: IShell;
@@ -99,6 +101,9 @@ function occupies(unit: IUnitGameState, hex: IHexCoordinate): boolean {
     : hexEquals(unit.position, hex);
 }
 
+const hasThinArmor = (log: ICombatLog, unitId: string): boolean =>
+  log.units?.find(({ id }) => id === unitId)?.vehicleInit?.thinArmor === true;
+
 const BLASTED = ['woods', 'ice', 'building'] as const;
 
 /** What one cell of the blast does to `kind` in the hex: woods and ice take double. */
@@ -147,6 +152,8 @@ export function artilleryBlastEvents(
     : shellBlast(shell, center, impact)) {
     // Flak at an aircraft leaves the ground alone (TWGameManager.java:32114).
     for (const kind of flak?.aircraft ? [] : BLASTED) {
+      // TWGameManager.java:32141.
+      if (kind === 'building' && round === 'flechette') continue;
       // Read again for each kind: one hex may hold woods and ice.
       const before = effectiveSessionGrid(current, grid);
       const target = before?.hexes.get(coordToKey(cell.hex));
@@ -188,6 +195,25 @@ export function artilleryBlastEvents(
       )
         continue;
       struck.add(id);
+      if (round === 'flechette' && losesMotiveToFlechettes(unit)) {
+        const { id: gameId, events: history, units: roster } = current;
+        const { turn, phase } = current.currentState;
+        current = vehicleMotiveEvents(
+          { gameId, turn, phase, history, roster, unit, d6Roller, grid: now },
+          0,
+        ).reduce(appendEvent, current);
+        continue;
+      }
+      const damage =
+        round === 'flechette'
+          ? flechetteDamage(
+              unit,
+              cell.damage,
+              cell.damage === shell.damage && hasThinArmor(current, id),
+              d6Roller,
+            )
+          : cell.damage;
+      if (!damage) continue;
       current = struckInGroupsEvents(
         current,
         {
@@ -196,8 +222,8 @@ export function artilleryBlastEvents(
           from: center,
           groups:
             unit.combatState?.kind === 'squad'
-              ? [cell.damage]
-              : splitPhysicalDamageIntoClusters(cell.damage),
+              ? [damage]
+              : splitPhysicalDamageIntoClusters(damage),
           arc: hexEquals(center, unit.position)
             ? FiringArc.Front
             : calculateFiringArc(center, unit.position, unit.facing),

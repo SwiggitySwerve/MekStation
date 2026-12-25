@@ -688,6 +688,7 @@ const vehicleInitSchema = z
     structure: z.partialRecord(vehicleArmorLocationKeySchema, finiteNumber),
     altitude: finiteNumber.optional(),
     armoredMotiveSystem: z.literal(true).optional(),
+    thinArmor: z.literal(true).optional(),
     hasCase: z.literal(true).optional(),
     criticalAvailability: vehicleCriticalAvailabilityProfileSchema.optional(),
   })

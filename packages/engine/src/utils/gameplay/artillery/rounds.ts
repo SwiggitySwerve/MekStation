@@ -82,10 +82,18 @@ export const isHarmless = (round: ArtilleryRound): boolean =>
 const CLUSTER_LOSS = 5;
 const THUMPER_CLUSTER: IShell = { damage: 10, falloff: 9, column: 10 };
 
-/** The damage of a special round where it lands. */
+/** Dice, not points, for the Long Tom, Sniper and Thumper (AreaEffectHelper.java:899-920). */
+function flechetteShell(standard: number): IShell {
+  if (standard >= 25) return { damage: 4, falloff: 2, column: 10 };
+  return { damage: standard >= 20 ? 2 : 1, falloff: 1, column: 10 };
+}
+
+/** The damage of a special round where it lands; dice for a flechette round. */
 export function roundDamage(round: ArtilleryRound, shell: number): number {
   if (isHarmless(round)) return 0;
-  return round === 'cluster' ? shell - CLUSTER_LOSS : shell;
+  return round === 'cluster'
+    ? shell - CLUSTER_LOSS
+    : flechetteShell(shell).damage;
 }
 
 /** The blast of a shot that was fired with this damage and round. */
@@ -94,6 +102,7 @@ export function blastOfShot(
   damage: number,
   round?: ArtilleryRound,
 ): IShell {
+  if (round === 'flechette') return flechetteShell(weapon.damage);
   if (round !== 'cluster') return shellOfShot(weapon, damage);
   return damage === THUMPER_CLUSTER.damage
     ? THUMPER_CLUSTER

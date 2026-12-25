@@ -147,6 +147,7 @@ function hexShotResult(p: IHexAttackResolvedPayload): string {
   if (p.weaponId === BOMBS.thunder.weaponId || p.round === 'fascam')
     return 'Mines Laid';
   if (p.round === 'smoke') return 'Smoke Laid';
+  if (p.round === 'flechette') return 'Flechettes';
   const { ignitionNumber, ignitionRoll } = p;
   const lit =
     ignitionNumber !== undefined &&

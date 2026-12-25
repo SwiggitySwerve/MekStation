@@ -66,6 +66,17 @@ function vehicleArmorTypes(
   );
 }
 
+/** Armor that flechettes pierce (AreaEffectHelper.java:617-622); no patchwork. */
+function hasThinArmor(
+  vehicle: ReturnType<typeof contractVehicleToBVUnit>,
+): boolean {
+  return (
+    vehicle.unitType === UnitType.SUPPORT_VEHICLE &&
+    (vehicle.barRating ?? 10) < 5 &&
+    !Object.keys(vehicle.armorTypeByLocation).length
+  );
+}
+
 /** Transport catalog construction through the existing vehicle owners. */
 export function adaptVehicleConstruction(
   fullUnit: IFullUnit | IUnitContract,
@@ -124,6 +135,7 @@ export function adaptVehicleConstruction(
     )
       ? { armoredMotiveSystem: true as const }
       : {}),
+    ...(hasThinArmor(vehicle) ? { thinArmor: true as const } : {}),
     ...(vehicle.equipment.some(({ equipmentId }) =>
       /^(is|cl)case\b/i.test(equipmentId),
     )

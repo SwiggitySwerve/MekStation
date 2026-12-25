@@ -615,6 +615,8 @@ export interface IGameUnit {
     readonly altitude?: number;
     /** Carries an armored motive system. */
     readonly armoredMotiveSystem?: true;
+    /** A support vehicle whose armor has a barrier rating (BAR) under 5. */
+    readonly thinArmor?: true;
     /** Mounts CASE, which a vehicle has once, in its body. */
     readonly hasCase?: true;
     readonly criticalAvailability?: IVehicleCriticalAvailabilityProfile;

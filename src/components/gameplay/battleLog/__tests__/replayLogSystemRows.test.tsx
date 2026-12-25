@@ -318,6 +318,7 @@ it('names the unit a homing round follows, or that none was marked', () => {
 it.each([
   ['fascam', /Mines Laid/],
   ['smoke', /Smoke Laid/],
+  ['flechette', /Flechettes/],
 ])('says what a %s round laid', (round, laid) => {
   const shot = { ...hexShot, targetKind: 'artillery', round };
   expect(
