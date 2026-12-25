@@ -84,18 +84,25 @@ async function concede(): Promise<void> {
   );
 }
 
-const battle = (state: string) => ({
+const battle = (state: string, more: object = {}) => ({
   status: 200,
   body: {
     battles: [
-      { matchId, missionId: 'mission-1', scenarioId: 'scenario-1', state },
+      {
+        matchId,
+        missionId: 'mission-1',
+        scenarioId: 'scenario-1',
+        state,
+        ...more,
+      },
     ],
   },
 });
 
 it('tells the host and the players of a running battle, and nobody else', async () => {
-  expect(await list(fixture.host)).toEqual(battle('fighting'));
-  expect(await list(fixture.guest)).toEqual(battle('fighting'));
+  const running = battle('fighting', { settlement: { state: 'open' } });
+  expect(await list(fixture.host)).toEqual(running);
+  expect(await list(fixture.guest)).toEqual(running);
   expect((await list()).status).toBe(401);
   expect((await list(fixture.host, 'no-such-session')).status).toBe(404);
 });

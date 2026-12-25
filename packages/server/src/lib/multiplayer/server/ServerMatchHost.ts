@@ -127,6 +127,7 @@ import { readServerCustomCombatDefinition } from '@/services/units/serverCustomC
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import {
+  type IErrorCode,
   type IIntent,
   type IEventMessage,
   type IMatchPaused,
@@ -168,6 +169,7 @@ import { matchViewerHead } from './matchViewerHead';
 import {
   bindBootstrapMatchId,
   buildHostSession,
+  type IHandedOverBattle,
   type IMatchHostBootstrap,
 } from './ServerMatchHostBootstrap';
 import { ServerMatchHostCapture } from './ServerMatchHostCapture';
@@ -1887,22 +1889,47 @@ export class ServerMatchHost {
       `[ServerMatchHost ${this.matchId}] opening events not stored; host closed`,
       error,
     );
-    this.closed = true;
-    clearTimeout(this.unsentRetry);
-    // Same teardown as closeMatch minus the store write: a socket that
-    // dropped mid-save must not leave a grace timer behind.
-    this.releaseCampaignPause?.();
-    this.pendingPeers.clearAll();
-    this.dropAllSockets();
+    this.stopServing();
   };
 
-  private dropAllSockets(): void {
+  /** The teardown of `closeMatch` without its write: the match stays open. */
+  private stopServing(refusal?: { code: IErrorCode; reason: string }): void {
+    this.closed = true;
+    clearTimeout(this.unsentRetry);
+    // A socket that dropped must not leave a grace timer behind.
+    this.releaseCampaignPause?.();
+    this.pendingPeers.clearAll();
+    this.dropAllSockets(refusal);
+  }
+
+  /**
+   * Gives the battle to the server, which fights it itself: takes no more
+   * orders, sends everybody away with the reason, and answers what the battle
+   * is fought on once the order under way has finished.
+   */
+  handOver = async (refusal: {
+    code: IErrorCode;
+    reason: string;
+  }): Promise<IHandedOverBattle> => {
+    this.stopServing(refusal);
+    await this.whenIdle();
+    return {
+      session: this.session.getSession(),
+      playerUnits: this.journalPlayerUnits,
+      opponentUnits: this.journalOpponentUnits,
+      servedBranchId: this.servedBranchId() ?? undefined,
+    };
+  };
+
+  private dropAllSockets(
+    refusal: { code?: IErrorCode; reason: string } = { reason: 'Match closed' },
+  ): void {
     for (const socket of this.lifecycle.snapshot()) {
       this.safeSend(socket, {
         kind: 'Close',
         matchId: this.matchId,
         ts: nowIso(),
-        reason: 'Match closed',
+        ...refusal,
       });
       this.detachSocket(socket);
     }

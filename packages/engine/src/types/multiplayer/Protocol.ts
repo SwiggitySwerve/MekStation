@@ -963,6 +963,8 @@ export const ErrorCodeSchema = z.enum([
   // quarantined the session. Distinct from UNKNOWN_MATCH so a known
   // corrupt match is not described as missing.
   'MATCH_QUARANTINED',
+  // The server is fighting this battle itself, because its host settled it.
+  'MATCH_SETTLING',
   // The host ended this co-op campaign session. Final for the session: a
   // client leaves it instead of reconnecting. Distinct from UNKNOWN_MATCH
   // so a player who was away learns what happened.
