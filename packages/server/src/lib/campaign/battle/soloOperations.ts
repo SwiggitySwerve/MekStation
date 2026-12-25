@@ -38,7 +38,10 @@ import { GameStatus } from '@/types/gameplay';
 
 import { soloDatabase } from '../authority/soloAuthority';
 import { soloCrewRoster, soloSeats } from '../authority/soloCrewTrade';
-import { soloOptionsOf } from '../authority/soloOptions';
+import {
+  canUseAlternateMedical,
+  soloOptionsOf,
+} from '../authority/soloOptions';
 import { soloRecoveryQuotes } from '../authority/soloRecovery';
 import { soloUnitSales } from '../authority/soloUnitSale';
 import { assertSoloWorkspace } from '../authority/soloWorkspace';
@@ -206,6 +209,7 @@ export function soloOperationDesk(
         ...(rules &&
           betweenSoloMissions(body, !!stage) && {
             options: soloOptionsOf(body.options),
+            alternateMedical: canUseAlternateMedical(body.options),
             ...soloRecoveryQuotes(source),
           }),
         ...(betweenSoloMissions(body, !!stage) && {

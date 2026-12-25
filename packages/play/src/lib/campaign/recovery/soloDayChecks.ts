@@ -22,6 +22,7 @@ import { fatigueAfterDays } from '@/lib/campaign/fatigue/fatigue';
 import { createMaintenanceProcessor } from '@/lib/campaign/maintenance/maintenanceProcessor';
 import { campaignWithArrivals } from '@/lib/campaign/markets/unitDelivery';
 import { workingDoctors } from '@/lib/campaign/medical/doctorCapacity';
+import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
 import {
   deserializeRosterEntry,
   serializeRosterEntry,
@@ -49,6 +50,7 @@ import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { formatCBills } from '@/types/campaign/Money';
 import { deriveRosterReadiness } from '@/types/campaign/RosterUnitProjection';
 import { isUnitCombatReady } from '@/types/campaign/UnitCombatState';
+import { plural } from '@/utils/formatting/plural';
 
 /** The saved roster once those who left a vehicle's crew are out of it. */
 function withSettledCrews(
@@ -144,6 +146,11 @@ function doctorsAtWork(
   return others.some(isRosterPilotRecovering) ? workingDoctors(others) : [];
 }
 
+/** Under Alternate Medical every injury heals by the day's rolls alone, with a
+ * doctor or, on Mondays, without one (`medical/alternateMedical.ts`). */
+const healsByRolls = ({ options }: ICampaign): boolean =>
+  options.medicalSystem === MedicalSystem.ALTERNATE;
+
 /** What a preview needs to know about the order's pilot. */
 interface IOrderedPilot {
   readonly kind?: string;
@@ -172,9 +179,18 @@ function previewDayCare(
     for (const doctor of doctorsAtWork(entries, clinicPatientOf(ordered)))
       doctors.add(doctor.pilotName);
   });
-  if (doctors.size)
+  if (doctors.size && healsByRolls(campaign))
+    lines.push(
+      `${[...doctors].join(', ')} ${doctors.size === 1 ? 'treats' : 'treat'} the wounded on these days.`,
+    );
+  else if (doctors.size)
     lines.push(
       `${[...doctors].join(', ')} ${doctors.size === 1 ? 'treats' : 'treat'} the wounded on these days. A doctor's checks are rolled when you accept and may shorten or lengthen the recovery quoted here.`,
+    );
+  const wounded = roster.pilots.filter(isRosterPilotRecovering);
+  if (healsByRolls(campaign) && wounded.length)
+    lines.push(
+      `${wounded.map((entry) => entry.pilotName).join(', ')}: injuries heal by checks under Alternate Medical, every day with a doctor and on Mondays without one. They are rolled when you accept. An injury can take longer, become permanent or bring a deadly complication.`,
     );
   // Who comes home depends on how the contract ended, not on a roll.
   const { freed } = processCaptiveDay(
@@ -245,7 +261,8 @@ export function previewSoloDayChecks(
       roster.pilots.some(
         (entry) =>
           restedEntry(entry, campaign, index + 1, orderedPilotId).status ===
-          CampaignPilotStatus.Active,
+            CampaignPilotStatus.Active ||
+          (healsByRolls(campaign) && isRosterPilotRecovering(entry)),
       ),
   );
   if (turnover.length)
@@ -396,7 +413,10 @@ export function runSoloDayChecks({
     const doctors = campaign.options.soloDayCare
       ? doctorsAtWork(getState().pilots, clinicPatient)
       : [];
-    if (doctors.length) {
+    const isCareDay =
+      doctors.length > 0 ||
+      (campaign.options.soloDayCare === true && healsByRolls(campaign));
+    if (isCareDay) {
       for (const doctor of doctors) treating.add(doctor.pilotName);
       const healing = createHealingProcessor(outsideClinic).process(
         today,
@@ -410,7 +430,7 @@ export function runSoloDayChecks({
         getState().pilots.map((entry) => {
           const saved = serializeRosterEntry(entry);
           const rested =
-            doctors.length || entry.pilotId === clinicPatient
+            isCareDay || entry.pilotId === clinicPatient
               ? saved
               : restPilot(saved, today, 1);
           const next = fatigueAfterDays(rested, today, 1, company);
@@ -484,7 +504,11 @@ export function runSoloDayChecks({
         `${entry.pilotName} earned ${earned} XP treating the wounded.`,
       );
     // Somebody a doctor left hurt: say how long they have now.
-    if (treating.size && isRosterPilotRecovering(entry))
+    if (isRosterPilotRecovering(entry) && healsByRolls(campaign))
+      notes.push(
+        `${entry.pilotName} is still hurt: at least ${plural(entry.recoveryTime, 'more check')}.`,
+      );
+    else if (treating.size && isRosterPilotRecovering(entry))
       notes.push(
         `${entry.pilotName} has ${restDaysNeeded(serializeRosterEntry(entry), { ...campaign, currentDate: addCampaignDays(campaign.currentDate, ordered.days) })} days of rest left.`,
       );

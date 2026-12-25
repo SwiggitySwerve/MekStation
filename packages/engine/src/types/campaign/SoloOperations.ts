@@ -149,6 +149,8 @@ export interface ISoloOperationDesk {
   readonly repairs: readonly IRepairTicket[];
   /** Only between deployments, when the owner can change them. */
   readonly options?: ISoloOptions;
+  /** With `options`: whether Alternate Medical can be chosen here. */
+  readonly alternateMedical?: boolean;
   /** Only available between deployments on a source that supports recovery. */
   readonly recovery?: readonly ISoloRecoveryQuote[];
   readonly recoveryUnavailable?: string;
