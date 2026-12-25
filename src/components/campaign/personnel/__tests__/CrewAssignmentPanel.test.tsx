@@ -186,6 +186,21 @@ describe('trades', () => {
     usePilotStore.setState({ vaultLoaded: false, pilots: [] });
   });
 
+  it('reads the skills of a recruit without a pilot record from the roster', () => {
+    useCampaignRosterStore.setState({
+      pilots: useCampaignRosterStore.getState().pilots.map((pilot) =>
+        pilot.pilotId === 'ann'
+          ? ({
+              ...pilot,
+              statblockData: { name: 'Ann', gunnery: 5, piloting: 6 },
+            } as typeof pilot)
+          : pilot,
+      ),
+    });
+    render(<UnitPilotPicker unitId="mech" />);
+    expect(screen.getByText('Gunnery 5 · Piloting 6')).toBeVisible();
+  });
+
   it('refuses the wrong trade in the store, and keeps one already seated', () => {
     expect(assignCampaignPilot('mech', 'bo')).toEqual({
       applied: false,

@@ -199,7 +199,9 @@ export function UnitPilotPicker({
                       <>
                         <span>
                           {combatSkillsLine(
-                            vault.get(pilot.pilotId)?.skills ?? {},
+                            vault.get(pilot.pilotId)?.skills ??
+                              pilot.statblockData ??
+                              {},
                           )}
                         </span>
                         {wreckOf(pilot.pilotId) && (
