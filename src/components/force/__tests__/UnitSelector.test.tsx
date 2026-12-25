@@ -196,3 +196,65 @@ it('lists BattleMechs before a WarShip that is worth more', () => {
   expect(rows[2]).toContain('Leviathan III');
   expect(rows[2]).toContain('2,400,000t');
 });
+
+describe('while the units are not there', () => {
+  const picker = (listState: 'loading' | 'ready' | 'failed') => (
+    <UnitSelector
+      isOpen
+      onClose={jest.fn()}
+      onSelect={jest.fn()}
+      units={listState === 'ready' ? sampleUnits : []}
+      listState={listState}
+    />
+  );
+  const search = () => screen.getByLabelText('Search units');
+
+  it('takes a search and filters early, and applies them to the list', () => {
+    const { rerender } = render(picker('loading'));
+    expect(search()).toHaveFocus();
+    fireEvent.change(search(), { target: { value: 'tomahawk' } });
+    fireEvent.change(screen.getByLabelText('Weight Class'), {
+      target: { value: 'light' },
+    });
+
+    rerender(picker('ready'));
+    expect(search()).toHaveValue('tomahawk');
+    expect(search()).toHaveFocus();
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    expect(screen.getByRole('listitem')).toHaveTextContent("Tomahawk 'C'");
+  });
+
+  it('offers only Retry after a failure, then returns to the search', () => {
+    const { rerender } = render(picker('loading'));
+    fireEvent.change(search(), { target: { value: 'atlas' } });
+
+    rerender(picker('failed'));
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'The units could not be loaded',
+    );
+    expect(screen.getByRole('button', { name: 'Retry' })).toHaveFocus();
+    for (const control of [
+      search(),
+      screen.getByRole('button', { name: 'Clear search' }),
+      screen.getByLabelText('Weight Class'),
+      screen.getByLabelText('Tech Base'),
+      screen.getByLabelText('Show Assigned'),
+    ])
+      expect(control).toBeDisabled();
+
+    rerender(picker('loading'));
+    expect(search()).toBeEnabled();
+    expect(search()).toHaveFocus();
+    rerender(picker('ready'));
+    expect(search()).toHaveFocus();
+    expect(screen.getByRole('listitem')).toHaveTextContent('Atlas AS7-D');
+  });
+
+  it('leaves the focus alone when the list arrives', () => {
+    const { rerender } = render(picker('failed'));
+    rerender(picker('loading'));
+    screen.getByLabelText('Tech Base').focus();
+    rerender(picker('ready'));
+    expect(screen.getByLabelText('Tech Base')).toHaveFocus();
+  });
+});

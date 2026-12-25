@@ -5,7 +5,7 @@
  * Displays available units with filtering and search.
  */
 
-import React, { useState, useMemo } from 'react';
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import type { UnitFamily } from '@/types/unit/UnitIndex';
 
@@ -21,6 +21,7 @@ import {
   Select,
   TechBaseBadge,
 } from '@/components/ui';
+import { CONTROL_HEIGHT } from '@/components/ui/controlSize';
 import { TechBase } from '@/types/enums/TechBase';
 import {
   buildNormalizedUnitReferenceSet,
@@ -194,6 +195,18 @@ export function UnitSelector({
     assignedSet,
   ]);
 
+  // A failure disables the control in use and Retry goes with its message, so
+  // both would leave the focus nowhere.
+  const searchRef = useRef<HTMLInputElement>(null);
+  const retryRef = useRef<HTMLButtonElement>(null);
+  const failed = isOpen && listState === 'failed';
+  const hadFailed = useRef(false);
+  useLayoutEffect(() => {
+    if (failed) retryRef.current?.focus();
+    else if (isOpen && hadFailed.current) searchRef.current?.focus();
+    hadFailed.current = failed;
+  }, [isOpen, failed]);
+
   const handleSelect = (unitId: string) => {
     onSelect(unitId);
     onClose();
@@ -217,54 +230,63 @@ export function UnitSelector({
         </Button>
       }
     >
-      {/* Bounded so that only the list scrolls and Cancel stays above the phone bar. */}
-      <div className="flex max-h-[calc(90vh-11rem)] flex-col gap-4 max-md:max-h-[calc(90vh-16rem)]">
-        {/* Search */}
-        <SearchField
-          label="Search units"
-          placeholder="Search by name, chassis, or model..."
-          value={searchQuery}
-          onChange={setSearchQuery}
-        />
+      {/* One height in every state, so nothing moves when the list arrives. Only
+          the list scrolls, and Cancel stays above the phone bar. */}
+      <div className="flex h-[calc(90vh-11rem)] flex-col gap-4 max-md:h-[calc(90vh-16rem)]">
+        <fieldset disabled={failed} className="min-w-0 space-y-4">
+          {/* Search */}
+          <SearchField
+            ref={searchRef}
+            label="Search units"
+            placeholder="Search by name, chassis, or model..."
+            value={searchQuery}
+            onChange={setSearchQuery}
+          />
 
-        {/* Filters */}
-        <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-[1fr_1fr_auto]">
-          <Select
-            label="Weight Class"
-            variant="compact"
-            value={weightClassFilter}
-            onChange={(e) => setWeightClassFilter(e.target.value)}
-            options={WEIGHT_CLASS_OPTIONS}
-          />
-          <Select
-            label="Tech Base"
-            variant="compact"
-            value={techBaseFilter}
-            onChange={(e) => setTechBaseFilter(e.target.value)}
-            options={TECH_BASE_OPTIONS}
-          />
-          <Checkbox
-            label="Show Assigned"
-            checked={showAssigned}
-            onChange={setShowAssigned}
-            className="col-span-2 sm:col-span-1"
-          />
-        </div>
+          {/* Filters */}
+          <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-[1fr_1fr_auto]">
+            <Select
+              label="Weight Class"
+              variant="compact"
+              value={weightClassFilter}
+              onChange={(e) => setWeightClassFilter(e.target.value)}
+              options={WEIGHT_CLASS_OPTIONS}
+            />
+            <Select
+              label="Tech Base"
+              variant="compact"
+              value={techBaseFilter}
+              onChange={(e) => setTechBaseFilter(e.target.value)}
+              options={TECH_BASE_OPTIONS}
+            />
+            <Checkbox
+              label="Show Assigned"
+              checked={showAssigned}
+              onChange={setShowAssigned}
+              className={`col-span-2 flex items-center sm:col-span-1 ${CONTROL_HEIGHT}`}
+            />
+          </div>
+        </fieldset>
 
         {/* Unit list */}
-        <div className="flex-1 overflow-y-auto pr-2">
+        <div className="flex-1 overflow-y-auto">
           {listState === 'loading' ? (
             <LoadingState message="Loading units..." />
           ) : listState === 'failed' ? (
             <Notice
               title="The units could not be loaded"
               action={
-                <Button variant="secondary" size="sm" onClick={onRetry}>
+                <Button
+                  ref={retryRef}
+                  variant="primary"
+                  onClick={onRetry}
+                  className="max-sm:w-full"
+                >
                   Retry
                 </Button>
               }
             >
-              Check that MekStation is running, then try again.
+              Check your connection and try again.
             </Notice>
           ) : filteredUnits.length === 0 ? (
             <EmptyState
@@ -272,7 +294,7 @@ export function UnitSelector({
               message="Change the search or the filters."
             />
           ) : (
-            <ul className="space-y-2">
+            <ul className="space-y-2 pr-2">
               {filteredUnits.slice(0, DRAWN_UNITS).map((unit) => {
                 const isAssigned = isUnitReferenceAssigned(
                   assignedSet,
