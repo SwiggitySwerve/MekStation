@@ -85,8 +85,8 @@ export function parsePersistedGame(
   }
 
   // Every event is checked BEFORE anything is written: a `game_created`
-  // without a payload used to reach the disk and then fail in the manifest
-  // builder, which left a recording without an entry. `isGameEvent` is the
+  // without a payload would reach the disk and then fail in the manifest
+  // builder, which leaves a recording without an entry. `isGameEvent` is the
   // guard the replay loader uses on read. The explicit null check closes the
   // `typeof null === 'object'` hole.
   const badIndex = events.findIndex(

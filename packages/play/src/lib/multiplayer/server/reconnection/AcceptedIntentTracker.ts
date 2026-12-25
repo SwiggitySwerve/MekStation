@@ -2,7 +2,7 @@
  * AcceptedIntentTracker — per-match bounded set of accepted intent ids
  * for replay-attack protection.
  *
- * Per `harden-multiplayer-transport` design D7: every `Intent` envelope
+ * Every `Intent` envelope
  * carries a unique `intentId`. The authoritative server records the id
  * of every intent it accepts. An inbound intent whose id is already in
  * the set is rejected with `Error {code: 'DUPLICATE_INTENT'}` and
@@ -69,7 +69,7 @@ export class AcceptedIntentTracker {
 
   /**
    * Reconstruct the tracker's accepted-id set from a persisted event
-   * log. Used by the server-startup recovery routine (design D3) so a
+   * log. Used by the server-startup recovery routine so a
    * restart does not reopen the replay window. Each event's payload may
    * carry a stamped `intentId` (the host stamps it onto the first event
    * of each accepted engine-mutating intent); we replay those in

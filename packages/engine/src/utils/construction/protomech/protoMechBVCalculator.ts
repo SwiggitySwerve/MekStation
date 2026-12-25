@@ -28,10 +28,6 @@ export interface IProtoMechBVOptions {
   readonly piloting?: number;
 }
 
-// =============================================================================
-// Constants
-// =============================================================================
-
 const DEFAULT_GUNNERY = 4;
 
 /** ProtoMech BV ignores crew Piloting, including an explicit caller value. */
@@ -53,10 +49,6 @@ export function toBVProtoMech(
     runMP: computeRunMP(unit.cruiseMP, unit.hasMyomerBooster),
   } as unknown as IProtoMechUnit;
 }
-
-// =============================================================================
-// Public API
-// =============================================================================
 
 /**
  * Calculate the BV 2.0 breakdown for a ProtoMech.

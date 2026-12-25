@@ -1,5 +1,5 @@
 /**
- * Live match history as IBranchHistoryReader (umbrella task 15.2 MATCH).
+ * Live match history as IBranchHistoryReader.
  *
  * Revisions are sequence + 1 via revisionForMatchSequence: match
  * sequences start at 0, and branch revision 0 means "nothing has

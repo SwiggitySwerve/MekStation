@@ -11,9 +11,7 @@ import type { IDiceRoll } from '@/types/gameplay';
 
 import { itemAt } from '@/utils/indexed';
 
-// =============================================================================
 // Dice Roller Types
-// =============================================================================
 
 /**
  * Simple d6 roller function type.
@@ -40,9 +38,7 @@ export function d6RollerFromDice(diceRoller: DiceRoller): D6Roller {
   return diceRoller.d6 ?? (() => itemAt(diceRoller().dice, 0));
 }
 
-// =============================================================================
 // Dice Rolling Functions
-// =============================================================================
 
 export const defaultD6Roller: D6Roller = () =>
   Math.floor(Math.random() * 6) + 1;

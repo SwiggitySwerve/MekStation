@@ -1,15 +1,14 @@
 /**
- * Shared Campaign State — campaign event log facade (CO1).
+ * Shared Campaign State — campaign event log facade.
  *
  * `CampaignEventLog` wraps an `ICampaignEventStore` with the higher-level
  * operations the `CampaignMatchHost` and the sync session need:
  *
  *   - `nextSequence` — the sequence the host should stamp on the next
  *     event it commits.
- *   - `getCampaignEvents` — ordered read from a sequence (task 2.2).
- *   - `reconstructState` — replay the whole log into campaign state
- *     (task 2.3), delegating to the shared `replayCampaignEvents`
- *     reducer.
+ *   - `getCampaignEvents` — ordered read from a sequence.
+ *   - `reconstructState` — replay the whole log into campaign state,
+ *     delegating to the shared `replayCampaignEvents` reducer.
  *
  * The facade is intentionally thin — the transactional guarantee and
  * the gap-free read both live in the underlying store. The facade adds
@@ -39,7 +38,7 @@ export class CampaignEventLog {
     private readonly campaignId: string,
     private readonly store: ICampaignEventStore,
     /**
-     * How this log rebuilds state (umbrella 15.3). The default is the
+     * How this log rebuilds state. The default is the
      * reference path - read everything, fold it - so a log constructed
      * the way every existing call site constructs it behaves exactly as
      * it did before the port existed. A caller that hands a

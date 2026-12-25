@@ -1,8 +1,7 @@
 /**
  * Intent translation — guest → host action validation pipeline.
  *
- * Wave 4 multiplayer foundation B (`add-p2p-game-session-sync` § 5):
- * the guest peer never appends events directly. Instead it broadcasts
+ * The guest peer never appends events directly. Instead it broadcasts
  * an `IGameIntent` that names the action it wants the host to perform.
  * The host receives the intent on `onPeerIntent`, validates it
  * (ownership, phase, basic shape), and either:
@@ -107,9 +106,7 @@ export type {
   IWithdrawIntentPayload,
 } from './intentTranslationPayloads';
 
-// =============================================================================
 // Translation result
-// =============================================================================
 
 export type IntentRejectionReason =
   | 'no-active-session'
@@ -200,9 +197,7 @@ export interface IIntentTranslationAuthorityContext {
   readonly diceRoller?: DiceRoller;
 }
 
-// =============================================================================
 // Translation entry point
-// =============================================================================
 
 /**
  * Validate a guest-authored intent against the host's current session
@@ -259,9 +254,7 @@ const INTENT_TRANSLATORS: Partial<
   confirmHeat: translateConfirmHeat,
 };
 
-// =============================================================================
 // Per-intent translators
-// =============================================================================
 
 function translateTorsoTwist(
   intent: IGameIntent,

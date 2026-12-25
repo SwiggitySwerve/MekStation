@@ -58,15 +58,14 @@ import {
   contractFieldsFromTerms,
   rollContractTerms,
 } from './contracts/contractTerms';
+import { contractEnemySkill } from './contracts/enemySkill';
 import {
   getContractNegotiationModifier,
   getContractPayMultiplier,
 } from './markets/marketStandingIntegration';
 import { missionTransitionRefusal } from './missionStatusMachine';
 
-// =============================================================================
 // Core Functions
-// =============================================================================
 
 export function calculateAtBBasePayment(
   contractType: AtBContractType,
@@ -165,6 +164,12 @@ export function generateAtBContracts(
       ...contract,
       ...terms,
       atbContractType: atbType,
+      enemySkill: contractEnemySkill(campaign.currentDate, {
+        employer,
+        target,
+        system,
+        type: atbType,
+      }),
     };
 
     contracts.push(atbContract);

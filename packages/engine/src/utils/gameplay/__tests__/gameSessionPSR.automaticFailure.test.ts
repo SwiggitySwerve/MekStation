@@ -6,11 +6,11 @@ import {
 } from '@/types/gameplay';
 import { turnUnit } from '@/utils/gameplay/__tests__/sequencedRoster';
 
+import { buildDefaultComponentDamageState } from '../componentDamage';
 import { createPSRResolvedEvent } from '../gameEvents';
 import { serializeEvent } from '../gameEvents/serialization';
 import { createGameSession, startGame } from '../gameSession';
 import { attemptStandUp, resolvePendingPSRs } from '../gameSessionPSR';
-import { createDefaultComponentDamage } from '../gameSessionPSRResolution';
 import { createDamagePSR } from '../pilotingSkillRolls';
 
 function damagedSession(prone = true): IGameSession {
@@ -36,7 +36,10 @@ function damagedSession(prone = true): IGameSession {
         mek: {
           ...session.currentState.units.mek,
           prone,
-          componentDamage: { ...createDefaultComponentDamage(), gyroHits: 2 },
+          componentDamage: {
+            ...buildDefaultComponentDamageState(),
+            gyroHits: 2,
+          },
           pendingPSRs: [createDamagePSR('mek')],
         },
       },

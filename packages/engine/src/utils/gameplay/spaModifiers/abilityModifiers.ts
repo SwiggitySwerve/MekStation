@@ -151,6 +151,7 @@ export function calculateTerrainMasterDefensiveToHitModifier(
     hasAnyTerrain(targetTerrainFeatures, [
       TerrainType.LightWoods,
       TerrainType.HeavyWoods,
+      TerrainType.Jungle,
     ])
   ) {
     return {

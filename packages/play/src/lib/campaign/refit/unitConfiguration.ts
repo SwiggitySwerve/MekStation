@@ -2,7 +2,7 @@
  * The build a campaign has recorded for a unit.
  *
  * `campaign.unitConfigurations[unitId]` is written when a refit completes
- * (`add-campaign-refit-and-prestige` design D5) or a GM correction sets it.
+ * or a GM correction sets it.
  * The refit editor reads it for a unit with no design reference.
  *
  * @module lib/campaign/refit/unitConfiguration

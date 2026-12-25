@@ -598,10 +598,10 @@ describe('stuck recovery helpers (shared movement-start recovery roll)', () => {
     ).toEqual(['a', 'b']);
   });
 
-  it('T-X11 recovery modifier: +1 swamp, +4 quicksand, nothing outside a swamp', () => {
+  it('T-X11 recovery modifier: +3 for quicksand; the roll adds the ground', () => {
     const cases = [
-      ['swamp', 1, 1],
-      [features({ type: TerrainType.Swamp, level: 2 }), 4, 2],
+      ['swamp', 0, 1],
+      [features({ type: TerrainType.Swamp, level: 2 }), 3, 2],
       ['clear', 0, undefined],
     ] as const;
     for (const [tag, modifier, level] of cases) {

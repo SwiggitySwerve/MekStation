@@ -243,7 +243,7 @@ export function planBattleOutcome({
   const terminalContract = contractDelta?.flippedToTerminal
     ? contractDelta.contract
     : null;
-  // Per `add-campaign-refit-and-prestige` design D7: the prestige-update
+  // The prestige-update
   // step runs when a battle outcome is applied, so per-unit prestige
   // tracks combat results deterministically. The matchId de-dup (above)
   // guarantees this never double-applies.

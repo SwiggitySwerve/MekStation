@@ -16,6 +16,7 @@ import {
   EMPTY_CAMPAIGN_AUTHORITATIVE_FOLD,
   foldCampaignFrame,
 } from '@/lib/campaign/coop/campaignAuthoritativeFold';
+import { subscribeCampaignGmAway } from '@/lib/campaign/coop/campaignGmAway';
 import { claimCampaignHostFold } from '@/lib/campaign/coop/campaignHostFoldStore';
 import {
   campaignEventFromMessage,
@@ -91,7 +92,6 @@ export function CampaignCoopRouteSurfaceConnected({
   const roomCode = campaign?.coopSession?.roomCode;
   const matchId = getCoopMatchId(campaign?.coopSession);
   const mirrorCampaign = useCampaignMirrorStore((state) => state.campaign);
-  const mirrorPaused = useCampaignMirrorStore((state) => state.paused);
   const mirrorLastSequence = useCampaignMirrorStore(
     (state) => state.lastSequence,
   );
@@ -111,6 +111,8 @@ export function CampaignCoopRouteSurfaceConnected({
   const [runtimeReady, setRuntimeReady] = useState(false);
   // True while the campaign transport is retrying a dropped connection.
   const [reconnecting, setReconnecting] = useState(false);
+  // Guest: true while the server says the game master is not connected.
+  const [gmAway, setGmAway] = useState(false);
   // True once the campaign transport has given up for good.
   const [closed, setClosed] = useState(false);
   const [savedFrames, setSavedFrames] = useState(0);
@@ -317,6 +319,7 @@ export function CampaignCoopRouteSurfaceConnected({
     });
     if (!transport) return () => undefined;
     const offReconnect = transport.onReconnecting?.(setReconnecting);
+    const offGmAway = subscribeCampaignGmAway(transport, setGmAway);
 
     const projectMirrorToCampaign = (): void =>
       projectStateOntoCampaignStore(
@@ -362,6 +365,8 @@ export function CampaignCoopRouteSurfaceConnected({
     return () => {
       offFrame();
       offReconnect?.();
+      offGmAway();
+      setGmAway(false);
       setReconnecting(false);
       watch.dispose();
     };
@@ -440,16 +445,18 @@ export function CampaignCoopRouteSurfaceConnected({
     if (campaign?.coopSession?.mode !== 'guest') return undefined;
     return guestMirrorSummaryOf({
       mirrorCampaign,
-      mirrorPaused,
+      reconnecting,
+      gmAway,
       mirrorLastSequence,
       hasToken: readCoopCampaignToken(matchId) !== null,
     });
   }, [
     campaign?.coopSession?.mode,
+    gmAway,
     matchId,
     mirrorCampaign,
     mirrorLastSequence,
-    mirrorPaused,
+    reconnecting,
   ]);
 
   const surface = (
@@ -475,11 +482,14 @@ export function CampaignCoopRouteSurfaceConnected({
     />
   );
   // CF-H7: one persistent live region, empty until quiet-window recovery is
-  // exhausted; reload retries. The surface never remounts around it.
+  // exhausted; reload retries. The surface never remounts around it. A
+  // guest's own banner says when the connection is being restored.
   return (
     <>
       <p role="status" aria-live="polite">
-        {reconnecting ? 'Reconnecting to the campaign...' : recoveryError}
+        {reconnecting && coopMode !== 'guest'
+          ? 'Reconnecting to the campaign...'
+          : recoveryError}
       </p>
       {surface}
       {dashboardMount && campaignId && matchId ? (

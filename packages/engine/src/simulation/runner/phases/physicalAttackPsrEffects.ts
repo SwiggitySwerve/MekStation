@@ -93,15 +93,18 @@ function queueAttackerPhysicalMissPSR(
   ) {
     return options.state;
   }
-  return queuePendingPSR(
-    options.state,
+  const missed = attackerMissPSRForAttack(
+    options.attackType,
     options.unitId,
-    attackerMissPSRForAttack(
-      options.attackType,
-      options.unitId,
-      options.result,
-    ),
+    options.result,
   );
+  const state = queuePendingPSR(options.state, options.unitId, missed);
+  return options.result.attackerGripPSR
+    ? queuePendingPSR(state, options.unitId, {
+        ...missed,
+        additionalModifier: 0,
+      })
+    : state;
 }
 
 function queuePushedAsidePSRs(

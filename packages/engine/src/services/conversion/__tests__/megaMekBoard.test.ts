@@ -88,7 +88,7 @@ describe('parseMegaMekBoard', () => {
         '5,5': [-1, 'water:0;magma:1;ice:1'],
         '5,4': [0, 'woods:3;foliage_elev:3'],
         '5,6': [0, 'woods:1;foliage_elev:1;geyser:1'],
-        '6,5': [0, 'jungle:1;foliage_elev:2;no_such_thing:1'],
+        '6,5': [0, 'jungle:1;foliage_elev:1;no_such_thing:1'],
         '6,6': [0, 'road:3:9;arms:1;fluff:2'],
       }),
     );
@@ -107,16 +107,15 @@ describe('parseMegaMekBoard', () => {
     expect(hexAt(board, 0, 1)?.features).toEqual([
       { type: TerrainType.LightWoods, level: 1 },
     ]);
+    expect(hexAt(board, 1, -1)?.features).toEqual([
+      { type: TerrainType.Jungle, level: 1 },
+    ]);
     expect(hexAt(board, 1, 0)?.features).toEqual([
       { type: TerrainType.Road, level: 3 },
     ]);
-    expect(board.leftOut).toEqual([
-      'geyser',
-      'jungle',
-      'magma',
-      'no such thing',
-    ]);
+    expect(board.leftOut).toEqual(['geyser', 'magma', 'no such thing']);
     expect(board.simplified).toEqual([
+      'low jungle as jungle of normal height',
       'low woods as woods of normal height',
       'ultra heavy woods as heavy woods',
     ]);

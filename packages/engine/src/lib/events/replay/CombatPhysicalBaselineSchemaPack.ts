@@ -1,6 +1,5 @@
 /**
- * Combat physical, PSR, and ground-object baseline schema pack
- * (replay-safety PR 8).
+ * Combat physical, PSR, and ground-object baseline schema pack.
  *
  * Strict concrete v1 payload schemas for the ten discriminants the
  * schema-pack-inventory row (as amended 2026-08-21) assigns to this
@@ -15,8 +14,6 @@
  * (damage, location) pairs, displacement chains, and domino step-out
  * decisions validate from stored payload — no catalog, clock, or RNG
  * lookup (the contract test pins the import surface).
- *
- * Not wired to production replay until the task-11 composition proof.
  */
 
 import { z } from 'zod';
@@ -163,7 +160,7 @@ const physicalAttackResolvedBase = z
     targetId: z.string(),
     attackType: physicalAttackTypeSchema,
     roll: finiteNumber,
-    // STORED FORM (replay-safety PR 18): an impossible physical
+    // STORED FORM: an impossible physical
     // resolves with toHitNumber: Infinity (JSON null), roll: 0, and
     // hit: false (physicalAttacks/resolution.ts). A null toHitNumber
     // with hit: true is corrupt and rejected below.
@@ -217,6 +214,7 @@ const psrTriggeredDetails = {
   basePilotingSkill: finiteNumber.optional(),
   reasonCode: psrTriggerSchema.optional(),
   terrainLevel: finiteNumber.optional(),
+  noGround: z.literal(true).optional(),
   fallDrop: z
     .object({
       height: finiteNumber.optional(),

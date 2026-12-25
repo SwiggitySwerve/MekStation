@@ -9,9 +9,7 @@
  * @module campaign/medical/medicalTypes
  */
 
-// =============================================================================
 // Medical System Enum
-// =============================================================================
 
 /**
  * Enumeration of available medical systems in the campaign.
@@ -29,9 +27,7 @@ export enum MedicalSystem {
   ALTERNATE = 'alternate',
 }
 
-// =============================================================================
 // Medical Check Result Interface
-// =============================================================================
 
 /**
  * Represents the result of a medical check on an injured person.
@@ -81,9 +77,7 @@ export interface IMedicalCheckResult {
   readonly modifiers: readonly { name: string; value: number }[];
 }
 
-// =============================================================================
 // Surgery Result Interface
-// =============================================================================
 
 /**
  * Represents the result of a surgical procedure on an injured person.

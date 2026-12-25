@@ -12,6 +12,7 @@ import type {
 } from '@/types/gameplay';
 
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { isFoliage } from '@/utils/gameplay/foliage';
 import { coordToKey, hexEquals, hexNeighbor } from '@/utils/gameplay/hexMath';
 
 import type { pilotMovementFacts } from './costContext';
@@ -155,11 +156,7 @@ export function groupsOfFive(damage: number): readonly number[] {
 
 const featuresOf = (hex: IHex) => terrainFeaturesFromTag(hex.terrain);
 const isWooded = (hex: IHex) =>
-  featuresOf(hex).some(
-    ({ type, level }) =>
-      level > 0 &&
-      (type === TerrainType.LightWoods || type === TerrainType.HeavyWoods),
-  );
+  featuresOf(hex).some((feature) => feature.level > 0 && isFoliage(feature));
 const isPaved = (hex: IHex) =>
   featuresOf(hex).some(
     (feature) => feature.level > 0 && isPavementSurfaceFeature(feature),

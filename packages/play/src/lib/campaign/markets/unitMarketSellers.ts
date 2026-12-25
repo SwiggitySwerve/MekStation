@@ -44,11 +44,23 @@ const CIVILIAN_MARKET = {
   priceModifier: 2,
 } as const;
 
+/**
+ * Small craft, which the open market alone sells
+ * (AtBMonthlyUnitMarket.java:139; the Clan factory of :308 is not built).
+ */
+const SMALL_CRAFT_MARKET = {
+  marketType: UnitMarketType.OPEN,
+  rarity: UnitMarketRarity.RARE,
+  priceModifier: 2,
+} as const;
+
 interface IUnitMarketSource {
   readonly marketType: UnitMarketType;
   readonly rarity: UnitMarketRarity;
   /** How common vehicles are where these 'Mechs are sold. */
   readonly vehicles: UnitMarketRarity;
+  /** How common conventional fighters are there. */
+  readonly conventional: UnitMarketRarity;
   readonly priceModifier: number;
   /** The faction whose units these are, for an employer or salvage roll. */
   readonly faction?: string;
@@ -65,6 +77,7 @@ const BLACK_MARKET: IUnitMarketSource = {
   marketType: UnitMarketType.BLACK_MARKET,
   rarity: UnitMarketRarity.VERY_RARE,
   vehicles: UnitMarketRarity.RARE,
+  conventional: UnitMarketRarity.RARE,
   priceModifier: -8,
 };
 
@@ -75,6 +88,7 @@ function unitMarketSources(campaign: ICampaign): readonly IUnitMarketSource[] {
       marketType: UnitMarketType.OPEN,
       rarity: UnitMarketRarity.UNCOMMON,
       vehicles: UnitMarketRarity.VERY_COMMON,
+      conventional: UnitMarketRarity.COMMON,
       priceModifier: 1,
     },
   ];
@@ -90,6 +104,7 @@ function unitMarketSources(campaign: ICampaign): readonly IUnitMarketSource[] {
         marketType: UnitMarketType.EMPLOYER,
         rarity: UnitMarketRarity.RARE,
         vehicles,
+        conventional: UnitMarketRarity.UNCOMMON,
         priceModifier,
         faction,
         standing,
@@ -100,6 +115,7 @@ function unitMarketSources(campaign: ICampaign): readonly IUnitMarketSource[] {
       marketType: UnitMarketType.MERCENARY,
       rarity: UnitMarketRarity.UNCOMMON,
       vehicles: UnitMarketRarity.VERY_COMMON,
+      conventional: UnitMarketRarity.UNCOMMON,
       priceModifier: campaign.campaignType === CampaignType.MERCENARY ? -1 : 1,
     });
   }
@@ -139,8 +155,17 @@ export function unitMarketRolls(
     campaign,
     `unit-market-infantry:${day}`,
   );
+  const conventionalDice = createKeyedRandom(
+    campaign,
+    `unit-market-conventional-fighters:${day}`,
+  );
+  const smallCraftDice = createKeyedRandom(
+    campaign,
+    `unit-market-small-craft:${day}`,
+  );
   // Vehicles roll after every 'Mech, and the black market after every other
-  // seller of the two; fighters, civilians, squads and platoons follow all. A
+  // seller of the two; fighters, civilians, squads, platoons, conventional
+  // fighters and small craft follow all. A
   // seller's fighters and squads are as common as its 'Mechs, and every seller's
   // platoons are ubiquitous (AtBMonthlyUnitMarket.java:119-343).
   return [
@@ -169,5 +194,16 @@ export function unitMarketRolls(
       kind: 'infantry' as const,
       dice: infantryDice,
     })),
+    ...[...sources, ...blackMarket].map((one) => ({
+      ...one,
+      rarity: one.conventional,
+      kind: 'conventionalFighter' as const,
+      dice: conventionalDice,
+    })),
+    {
+      ...SMALL_CRAFT_MARKET,
+      kind: 'smallCraft' as const,
+      dice: smallCraftDice,
+    },
   ];
 }

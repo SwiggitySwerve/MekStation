@@ -98,6 +98,8 @@ export function landOnWeakRoof(
         triggerSource: reasonCode,
       },
       crushed.config.optionalRules,
+      // The ground without the building, which is gone by now (`:461`).
+      { grid: effectiveSessionGrid(crushed, move.grid), hex },
     ),
     drop: { height: floors },
     ...stop.fallOverride(),

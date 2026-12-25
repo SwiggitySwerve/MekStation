@@ -1,7 +1,7 @@
 /**
  * Scenario-event → encounter builder
  *
- * Per `add-campaign-combat-loop` D2: maps a `scenario_generated` day
+ * Maps a `scenario_generated` day
  * event payload onto a launchable `IEncounter`. The OpFor force is
  * BV-matched to `opForBV` (D2 / open question — BV-matched force, richer
  * composition deferred), the victory conditions are derived from

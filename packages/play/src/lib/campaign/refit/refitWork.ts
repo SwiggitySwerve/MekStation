@@ -8,7 +8,7 @@
 import type { IDesignTechnology } from '@/lib/finances/equipmentPrice';
 import type { UnitState } from '@/unit-editor/unitState';
 
-import { RefitClass } from '@/types/campaign/Refit';
+import { RefitClass, type IRefitSpare } from '@/types/campaign/Refit';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 
 import type { ISystemPart } from '../acquisition/orderableParts';
@@ -21,6 +21,7 @@ import {
   type RefitItem,
 } from './refitDiff';
 import { newParts, newSystems, type IRefitPart } from './refitParts';
+import { takenOff } from './refitTakenOff';
 
 export interface IRefitWork {
   /** Undefined when nothing on the unit needs work. */
@@ -35,6 +36,8 @@ export interface IRefitWork {
   readonly parts: readonly IRefitPart[];
   /** Which of those are systems, with what the part limits ask about them. */
   readonly systems: readonly ISystemPart[];
+  /** What it puts into stores when it is done (`refitTakenOff.ts`). */
+  readonly toStores: readonly IRefitSpare[];
   readonly technology: IDesignTechnology;
 }
 
@@ -247,5 +250,6 @@ export function refitWork(before: UnitState, after: UnitState): IRefitWork {
     technology: { techBase: after.techBase, techBaseMode: after.techBaseMode },
     parts: refitClass ? newParts(after, diff) : [],
     systems: refitClass ? newSystems(after, diff) : [],
+    toStores: takenOff(before, after, diff),
   };
 }

@@ -57,6 +57,7 @@ import { buildCoopCampaignAuthorityProjection } from '@/lib/command-screen';
 import { INVALID_CAMPAIGN_INTENT } from '@/types/campaign/CampaignSync';
 import { wholeCBills } from '@/types/campaign/Money';
 
+import { CampaignSyncStateBanner } from './CampaignSyncStateBanner';
 import { GmScopeAuditList } from './GmScopeAuditList';
 import {
   GuestProposalSurface,
@@ -258,7 +259,12 @@ export interface CampaignCoopRouteSurfaceProps {
    */
   readonly onClearRefusal?: () => void;
   readonly guestMirrorSummary?: {
-    readonly status: 'connecting' | 'synced' | 'missing-token' | 'paused';
+    readonly status:
+      | 'connecting'
+      | 'synced'
+      | 'missing-token'
+      | 'reconnecting'
+      | 'paused';
     readonly balance?: number;
     readonly salvagePool?: number;
     readonly rosterUnitCount?: number;
@@ -448,6 +454,11 @@ export function CampaignCoopRouteSurface(
             submit proposals to the host for review instead of mutating campaign
             state directly.
           </p>
+          {guestLifecycle && (
+            <div className="mt-3">
+              <CampaignSyncStateBanner posture={guestLifecycle} />
+            </div>
+          )}
           {/*
             Scoped-perspective label (task 3.6). A guest view legitimately
             omits events outside its grant, and a view that omits silently

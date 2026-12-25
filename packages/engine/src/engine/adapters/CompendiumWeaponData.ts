@@ -1,8 +1,6 @@
 import type { IWeaponData } from '../types';
 
-// =============================================================================
 // Static Weapon Database
-// =============================================================================
 
 export const WEAPON_DATABASE: Readonly<Record<string, IWeaponData>> = {
   'small-laser': {
@@ -203,11 +201,10 @@ export const WEAPON_DATABASE: Readonly<Record<string, IWeaponData>> = {
  * IS/Clan weapon ID canonicalization.
  *
  * Weapon ids arrive from several upstream sources (unit JSON, MTF parser,
- * compendium catalog, ad-hoc test fixtures) in inconsistent shapes. Per
- * `wire-real-weapon-data` task 2.3, `getWeaponData` SHALL resolve both IS
- * and Clan variants against the static engine weapon database without the
- * caller having to know which casing / prefix / separator a given producer
- * uses.
+ * compendium catalog, ad-hoc test fixtures) in inconsistent shapes.
+ * `getWeaponData` SHALL resolve both IS and Clan variants against the static
+ * engine weapon database without the caller having to know which casing /
+ * prefix / separator a given producer uses.
  *
  * Normalization rules:
  * - Lowercase + trim

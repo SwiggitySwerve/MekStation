@@ -15,6 +15,7 @@ import {
 import type { ISlideBattle } from './gameSessionSlideBattle';
 
 import { shelterSessionBlows } from './buildingShelter';
+import { buildDefaultComponentDamageState } from './componentDamage';
 import { struckInGroupsEvents } from './fallOnUnit';
 import {
   createPhysicalAttackResolvedEvent,
@@ -22,7 +23,6 @@ import {
 } from './gameEvents';
 import { appendEvent } from './gameSessionEvents';
 import { breakWallsOfShoves } from './gameSessionForcedWall';
-import { createDefaultComponentDamage } from './gameSessionPSRResolution';
 import { arcToward, slideKindOf } from './gameSessionSlideUnits';
 import { hexNeighbor } from './hexMath';
 import { planShovedTerrainPSRs } from './movement/shovedTerrainPsrs';
@@ -147,7 +147,7 @@ export function slideChargeDamage(
     targetTonnage: unitMass(target, session.units),
     hexesMoved,
     pilotingSkill: slider.piloting ?? 5,
-    componentDamage: createDefaultComponentDamage(),
+    componentDamage: buildDefaultComponentDamageState(),
   };
   return {
     toTarget: calculateChargeDamageToTarget(input),

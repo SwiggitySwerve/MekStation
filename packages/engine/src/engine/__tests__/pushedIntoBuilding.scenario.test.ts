@@ -9,7 +9,10 @@ import {
   MovementType,
   PSRTrigger,
 } from '@/types/gameplay';
-import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import {
+  TerrainType,
+  type ITerrainFeature,
+} from '@/types/gameplay/TerrainTypes';
 import { deriveState } from '@/utils/gameplay/gameState';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import {
@@ -152,7 +155,13 @@ describe('a unit pushed into a building', () => {
 });
 
 /** A jump to a building's roof, `cf` strong. */
-function jumped(cf: number, level = 2, source?: string): IPushed {
+function jumped(
+  cf: number,
+  level = 2,
+  source?: string,
+  rolls = dice(6),
+  ground: readonly ITerrainFeature[] = [],
+): IPushed {
   const battle = catalogBattle(
     source ?? 'battlemechs/1-age-of-war/standard/Griffin GRF-1N',
     6,
@@ -167,10 +176,11 @@ function jumped(cf: number, level = 2, source?: string): IPushed {
     ...hexes.get(coordToKey(to))!,
     terrain: terrainStringFromFeatures([
       { type: TerrainType.Building, level, constructionFactor: cf },
+      ...ground,
     ]),
   });
   const from = session.getSession().events.length;
-  battle.load(dice(6));
+  battle.load(rolls);
   session.applyMovement('attacker', to, Facing.North, MovementType.Jump);
   return { battle, events: session.getSession().events.slice(from) };
 }
@@ -200,4 +210,19 @@ describe('a jump onto a roof', () => {
     ).toMatchObject([{ fallDamage: 18 }]);
     expectReplay(jump);
   });
+
+  it.each([
+    [6, 1],
+    [7, 0],
+  ])(
+    'counts the mud below in the roll that spares the pilot: %i',
+    (total, hurt) => {
+      // Piloting 5, one for the second level and one for the mud.
+      const pair = [Math.ceil(total / 2), Math.floor(total / 2)];
+      const mud = [{ type: TerrainType.Mud, level: 1 }];
+      const rolls = Array<number[]>(30).fill(pair).flat();
+      const { events } = jumped(54, 2, undefined, rolls, mud);
+      expect(of(events, GameEventType.PilotHit)).toHaveLength(hurt);
+    },
+  );
 });

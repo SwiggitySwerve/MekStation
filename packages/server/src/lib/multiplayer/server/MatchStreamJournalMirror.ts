@@ -1,6 +1,5 @@
 /**
- * S1 of `adopt-combat-journal-cutover-and-gm-rewind` (task 1.1):
- * mirror a committed combat batch into the authoritative journal.
+ * Mirror a committed combat batch into the authoritative journal.
  *
  * MIRROR, NOT AUTHORITY. This module copies batches the match store has
  * committed; it does not decide a command. It refuses to mirror onto a
@@ -11,7 +10,7 @@
  * cross-file pair is deliberately NOT atomic at S1 (see the wiring
  * sites in `DurableMatchStore` and `durableCapabilityPorts`).
  *
- * REVISION OFFSET, AND ITS GUARD (S5, task 1.5). A match event carries
+ * REVISION OFFSET, AND ITS GUARD. A match event carries
  * a 0-based `sequence` and the journal numbers revisions from 1, so the
  * match store's "next sequence" already equals the journal head's
  * revision — `journalHeadRevisionForNextMatchSequence` is that step,
@@ -25,7 +24,7 @@
  * cannot have a sequence mirrored onto an activated branch as though
  * it were a revision.
  *
- * WHERE THE EXPECTED REVISION COMES FROM (S5-b, task 1.6). The caller
+ * WHERE THE EXPECTED REVISION COMES FROM. The caller
  * now hands this module a resolved `MatchCommitExpectedRevision` rather
  * than a raw sequence, and the arm it carries decides whether the
  * paragraph above still applies: a `store` expectation is the
@@ -119,7 +118,7 @@ export interface IMirrorMatchBatchInput {
   readonly actorId: string;
   /**
    * The revision this batch is appended at, and the source it came
-   * from (task 1.6). Resolved by the caller through
+   * from. Resolved by the caller through
    * `resolveMatchCommitExpectedRevision` BEFORE this call, so the view
    * a writer holds is older than the head its append re-reads.
    */
@@ -238,7 +237,7 @@ export async function mirrorMatchBatchToJournal(
         // nothing lands and nothing is skipped in silence: the caller
         // counts this like every other mirror refusal.
         //
-        // Only a STORE expectation is refused here (task 1.6). The
+        // Only a STORE expectation is refused here. The
         // number it carries is the match log's next sequence, and a
         // rewind has just made that stop meaning a journal revision. A
         // JOURNAL expectation was read from the effective head itself,

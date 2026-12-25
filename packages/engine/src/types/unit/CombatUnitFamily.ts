@@ -95,6 +95,11 @@ export function assertFamilyInCampaign(
   if (refusal) throw new UnsupportedBattleUnitError(refusal);
 }
 
+/** Air too thin for any lung or engine: MegaMek's vacuum and trace. */
+export function isAirless(atmosphere: string | undefined): boolean {
+  return atmosphere === 'trace' || atmosphere === 'vacuum';
+}
+
 /**
  * Refuses a unit that would die where the air is too thin to breathe (MegaMek
  * 48fcb2f64 PlanetaryConditions.java:623); `reason` says why it would.
@@ -104,7 +109,7 @@ export function assertSurvivesVacuum(
   reason: string | undefined,
   atmosphere?: string,
 ): void {
-  if (!reason || (atmosphere !== 'trace' && atmosphere !== 'vacuum')) return;
+  if (!reason || !isAirless(atmosphere)) return;
   throw new UnsupportedBattleUnitError(
     `${name} cannot fight in vacuum or trace air: ${reason}. Choose another unit, or thicker air.`,
   );

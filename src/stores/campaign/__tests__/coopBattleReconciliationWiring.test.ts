@@ -266,6 +266,31 @@ describe('co-op battle completion reconciles over campaign sync (D-4)', () => {
     });
   });
 
+  it('shares a battle once although its result does not fit in the browser storage at first', async () => {
+    const { matchId } = await setupHostedCoopCampaign();
+    const sentHostIntents: HostIntent[] = [];
+    registerHostTransport(matchId, sentHostIntents);
+    const outcome = makeCoopOutcome('match-coop-full-1');
+    const publish = (): boolean =>
+      publishCombatOutcome({ matchId: outcome.matchId, outcome });
+    const full = jest
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(() => {
+        throw new DOMException('exceeded the quota', 'QuotaExceededError');
+      });
+
+    expect(publish()).toBe(false);
+    await flushAsync();
+    expect(sentHostIntents).toEqual([
+      expect.objectContaining({ intentId: 'coop-recon-match-coop-full-1' }),
+    ]);
+
+    full.mockRestore();
+    expect(publish()).toBe(true);
+    await flushAsync();
+    expect(sentHostIntents).toHaveLength(1);
+  });
+
   it('a single-player campaign never touches a registered host', async () => {
     const store = useCampaignStore();
     const campaignId = store.getState().createCampaign('Solo Co.', 'mercenary');

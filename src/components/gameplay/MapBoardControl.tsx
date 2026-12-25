@@ -16,7 +16,7 @@ interface MapBoardControlProps {
   readonly onChange: (board: IImportedBoard | null) => void;
 }
 
-/** Loads a MegaMek board file as the encounter's map, and removes it. */
+/** Loads a MegaMek board file as a battle's map, and removes it. */
 export function MapBoardControl({
   board,
   disabled,
@@ -48,7 +48,6 @@ export function MapBoardControl({
 
   return (
     <div className="space-y-2" data-testid="map-board-control">
-      <h4 className="text-text-theme-secondary text-sm font-medium">Map</h4>
       {board && (
         <div className="text-sm" data-testid="map-board-summary">
           <p className="text-text-theme-primary font-medium">{board.name}</p>

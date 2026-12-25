@@ -29,9 +29,7 @@ export type {
   WeaponModeKind,
 } from '@/types/gameplay/CombatWeaponTypes';
 
-// =============================================================================
 // Bot Behavior
-// =============================================================================
 
 /**
  * Retreat edge direction for bot behavior.
@@ -46,15 +44,9 @@ export type RetreatEdge =
 
 /**
  * Bot behavior settings (adapted from MekHQ's BehaviorSettings).
- * Controls when and how the bot retreats.
+ * Controls which way the bot retreats and how hot it runs.
  */
 export interface IBotBehavior {
-  /**
-   * Share of internal structure lost (0-1) above which the bot retreats.
-   * Default: 0.3 (retreat once more than 30% of the structure is gone)
-   */
-  readonly retreatThreshold: number;
-
   /**
    * Which map edge to retreat toward.
    * Default: 'nearest'
@@ -79,7 +71,7 @@ export interface IBotBehavior {
   readonly voluntaryGoProneWhenStationary?: boolean;
 
   /**
-   * Per `add-ai-terrain-aware-movement` design D3: the AI difficulty tier
+   * The AI difficulty tier
    * this bot plays at. The tier name keys into the AI Difficulty Tier
    * Registry (`AITierRegistry.ts`), which supplies the movement-scoring
    * parameters (pathfinder enable flag + cover / LOS-denial / terrain-cost
@@ -105,15 +97,12 @@ export interface IBotBehavior {
  * unchanged.
  */
 export const DEFAULT_BEHAVIOR: IBotBehavior = {
-  retreatThreshold: 0.3,
   retreatEdge: 'nearest',
   safeHeatThreshold: 13,
   tier: 'Regular',
 };
 
-// =============================================================================
 // Movement Types
-// =============================================================================
 
 /**
  * A potential movement action.
@@ -142,11 +131,12 @@ export interface IMove {
 
   /** What the walls on the way take off its score (`AIWalls.ts`) */
   readonly wallCost?: number;
+
+  /** The way found with every building closed, longer than the shortest */
+  readonly avoidsBuildings?: true;
 }
 
-// =============================================================================
 // Unit State for AI
-// =============================================================================
 
 /**
  * Extended unit state with weapon information for AI.
@@ -308,10 +298,9 @@ export interface IAIUnitState {
   readonly vehicleTerrain?: IVehicleTerrainFacts;
 
   /**
-   * Per `improve-bot-basic-combat-competence` task 2.2: fraction of
-   * max armor + structure remaining on this unit. Used in threat
-   * scoring — full-health units are bigger threats than crippled
-   * ones. Clamped to `[0, 1]`.
+   * Fraction of max armor + structure remaining on this unit. Used in threat
+   * scoring — full-health units are bigger threats than crippled ones. Clamped
+   * to `[0, 1]`.
    *
    * Set on a possible target. Absent, the unit counts as undamaged: its
    * battle did not record the armor it opened with.
@@ -349,20 +338,20 @@ export interface IAIUnitState {
   readonly torsoTwistRange?: 0 | 1 | 2 | 3;
 
   /**
-   * Per `add-bot-retreat-behavior` task 1.1: `true` once the unit has
+   * `true` once the unit has
    * crossed its retreat threshold or taken a through-armor crit on
    * cockpit/gyro/engine. Once `true`, stays `true` for the rest of
    * the match (no toggling back to combat).
    */
   readonly isRetreating?: boolean;
   /**
-   * Per task 1.1: the edge the unit is heading toward once retreating.
+   * The edge the unit is heading toward once retreating.
    * Set once on trigger and locked. `null` until retreat begins.
    */
   readonly retreatTargetEdge?: 'north' | 'south' | 'east' | 'west' | null;
 
   /**
-   * Per `add-ai-resource-planning` (A2) design D3: the unit's per-location
+   * The unit's per-location
    * armour and internal-structure state, used by `scoreTarget`'s
    * crit-seeking term to gauge how *exposed* the unit is — a location with
    * stripped armour and prior internal damage is one good roll from a
@@ -374,7 +363,7 @@ export interface IAIUnitState {
   readonly structureState?: IAIStructureState;
 
   /**
-   * Per `add-ai-resource-planning` (A2) design D4: `true` when the unit is
+   * `true` when the unit is
    * actively evading (e.g. ran / jumped this turn for a defensive movement
    * modifier). `AIWeaponModeSelector` treats an evading target like an
    * armour-stripped one — cluster fire's spread is more reliable against a
@@ -383,7 +372,7 @@ export interface IAIUnitState {
   readonly isEvading?: boolean;
 
   /**
-   * Per `add-ai-resource-planning` (A2) design D1: the unit's per-turn heat
+   * The unit's per-turn heat
    * dissipation capacity (sum of functioning heat sinks' dissipation).
    * `AIHeatPlanner.projectHeat` subtracts this each turn when projecting the
    * heat curve.
@@ -458,7 +447,7 @@ export interface IAIEstimatedShotContext {
  * A location whose armour is `0` is *stripped* — every hit there rolls on
  * the internal-structure / critical table directly. A location whose
  * internal structure is below its maximum has taken *prior internal
- * damage*. Both raise the crit-seeking score (design D3).
+ * damage*. Both raise the crit-seeking score.
  */
 export interface IAIStructureState {
   /** Remaining armour points per location. */

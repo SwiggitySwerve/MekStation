@@ -1,6 +1,5 @@
 /**
- * A campaign branch segment, read from the branch the segment names
- * (umbrella 16.2, Seam C1c-ii).
+ * A campaign branch segment, read from the branch the segment names.
  *
  * A candidate has its own events and its own head. Answering a candidate
  * segment with root rows would let `materializeBranchPath` accept a path whose

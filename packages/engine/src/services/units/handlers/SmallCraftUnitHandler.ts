@@ -54,10 +54,6 @@ type SmallCraftParsedEquipment = ISmallCraftMountedEquipment & {
   readonly isRearMounted?: boolean;
 };
 
-// ============================================================================
-// Constants
-// ============================================================================
-
 /**
  * Map location strings to SmallCraftLocation enum
  */
@@ -74,9 +70,7 @@ const LOCATION_MAP: Record<string, SmallCraftLocation> = {
   'hull equipment': SmallCraftLocation.HULL,
 };
 
-// ============================================================================
 // Small Craft Unit Handler
-// ============================================================================
 
 /**
  * Handler for small craft units
@@ -422,9 +416,7 @@ export class SmallCraftUnitHandler extends AbstractUnitTypeHandler<ISmallCraft> 
   }
 }
 
-// ============================================================================
 // Registration Helper
-// ============================================================================
 
 /**
  * Create Small Craft handler instance

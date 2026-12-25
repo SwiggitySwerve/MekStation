@@ -1,5 +1,5 @@
 /**
- * Write-once journal-authority baseline (task 4.2; design D4).
+ * Write-once journal-authority baseline.
  *
  * Lives beside `mp_journal_authority_started` on the match DB. There is
  * no UPDATE path; a second insert fails on the primary key.

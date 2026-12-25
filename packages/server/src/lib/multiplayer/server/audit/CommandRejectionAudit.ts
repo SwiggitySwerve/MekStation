@@ -1,6 +1,5 @@
 /**
- * The live command path's rejection-audit port (umbrella task 18.2;
- * `Audit Captures Action Provenance`).
+ * The live command path's rejection-audit port.
  *
  * Rejected rows go to `action_audit`, append-once on `command_id`. The
  * table's CHECK forbids a rejected row from carrying a committed revision

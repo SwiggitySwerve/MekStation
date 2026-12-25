@@ -1,6 +1,6 @@
 /**
  * Valid per-variant payload fixtures for the combat vehicle and
- * represented-system-state baseline schema pack (replay-safety PR 9A).
+ * represented-system-state baseline schema pack.
  *
  * Resolved inputs (shutdown/startup target numbers + consumed d6 pairs,
  * motive severities and MP deltas, immobilization causes, VTOL crash

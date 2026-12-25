@@ -10,6 +10,7 @@ export type PartsInventorySource =
   | 'salvage'
   | 'acquisition'
   | 'manual'
+  | 'refit'
   | 'repair-return';
 
 export interface IPartsInventoryItem {
