@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 /**
  * From the filled-in Create Match form to a created match, with the units
@@ -12,13 +12,23 @@ export async function createMatch(
   await page.getByRole('button', { name: 'Choose Units' }).click();
   // A cold server compiles this page on the first visit.
   await page.waitForURL(/\/multiplayer\/create$/, { timeout: 60_000 });
-  for (const [seat, unit] of Object.entries(units)) {
-    await page.getByRole('button', { name: `${seat} Unit: ` }).click();
-    const picker = page.getByRole('dialog');
-    await picker.getByLabel(/^Search units/).fill(unit);
-    await picker
-      .getByRole('button', { name: `Choose ${unit}`, exact: true })
-      .click();
-  }
+  for (const [seat, unit] of Object.entries(units))
+    await chooseUnit(page, seat, unit);
   await page.getByRole('button', { name: 'Create Match' }).click();
+}
+
+/** Gives a seat a unit, on the page before the lobby or in the lobby. */
+export async function chooseUnit(
+  page: Page,
+  seat: string,
+  unit: string,
+): Promise<void> {
+  const button = page.getByRole('button', { name: `${seat} Unit: ` });
+  await button.click();
+  const picker = page.getByRole('dialog');
+  await picker.getByLabel(/^Search units/).fill(unit);
+  await picker
+    .getByRole('button', { name: `Choose ${unit}`, exact: true })
+    .click();
+  await expect(button).toHaveAccessibleName(`${seat} Unit: ${unit}`);
 }

@@ -192,6 +192,7 @@ function activeSession(): IUseMultiplayerSessionResult {
     mirrorBlocked: null,
     sendGameIntent: jest.fn(() => true),
     intentError: null,
+    ownPicks: null,
     clearIntentError: jest.fn(),
     pausedInfo: null,
     closedInfo: null,

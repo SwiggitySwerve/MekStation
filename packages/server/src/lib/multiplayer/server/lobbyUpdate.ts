@@ -11,6 +11,7 @@ import { minefieldSummary } from '@/utils/gameplay/minefields/minefieldSetting';
 import { battleGoal } from '@/utils/gameplay/objectives/crippleVictory';
 
 import { disconnectedSlots } from './lobby/lobbyPresence';
+import { pickedSlots, picksUnitsInLobby } from './lobby/sealedPicks';
 
 /**
  * What the host set up, for the lobby. The goal and the units come from the
@@ -18,9 +19,10 @@ import { disconnectedSlots } from './lobby/lobbyPresence';
  * fog of war no unit is named.
  */
 function matchSetup(
-  { config, seats }: IMatchMeta,
+  meta: IMatchMeta,
   { currentState, units }: IGameSession,
 ): ILobbyUpdated['match'] {
+  const { config, seats } = meta;
   return {
     mapRadius: config.mapRadius,
     goal: battleGoal(currentState, config.turnLimit).label,
@@ -33,6 +35,7 @@ function matchSetup(
       hiddenInformationSummary(config),
     ].filter((label) => label !== undefined),
     ...(config.fogOfWar && { hiddenInformation: true as const }),
+    ...(picksUnitsInLobby(meta) && { pickedSlots: pickedSlots(meta) }),
     units: config.fogOfWar
       ? {}
       : Object.fromEntries(
