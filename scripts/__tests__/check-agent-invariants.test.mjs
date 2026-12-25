@@ -179,7 +179,7 @@ function assertJestStepsModeled(
   // The combat step runs exactly the file the guard and the combat gate name.
   assert.equal(
     steps['Run full-size combat proofs'].trim(),
-    `npx jest --selectProjects unit --ci --cacheDirectory=.jest-cache --runTestsByPath ${COMBAT_PROOF_TEST}`,
+    `node scripts/ci/background-step.mjs start combat-proofs -- npx jest --selectProjects unit --ci --cacheDirectory=.jest-cache --runTestsByPath ${COMBAT_PROOF_TEST}`,
   );
 }
 
