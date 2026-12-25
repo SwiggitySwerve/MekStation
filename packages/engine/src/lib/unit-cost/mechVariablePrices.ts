@@ -65,7 +65,7 @@ export const VARIABLE_PRICES: ReadonlyArray<readonly [RegExp, VariablePrice]> =
     ],
     [/^(is)?lance$/, ({ unit }) => formulaPrice('lance', unit)],
     [/^spikes$/, ({ unit }) => Math.ceil(unit.tonnage * 50)],
-    [/^(is)?claw$/, ({ unit }) => formulaPrice('claw', unit)],
+    [/^(is)?claws?$/, ({ unit }) => formulaPrice('claw', unit)],
     [/^talons$/, ({ unit }) => formulaPrice('talons', unit)],
     [
       /^(is)?aes$/,

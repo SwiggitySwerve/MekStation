@@ -60,7 +60,8 @@ describe('Fragile Fuel Tank', () => {
 
   /**
    * One medium laser at a tank's side: location 5, no motive damage, a
-   * critical roll of 6 (cargo hit), then `tank` as the fuel tank's two dice.
+   * critical roll of 6 (nobody aboard, so a weapon jam), then `tank` as the
+   * fuel tank's two dice.
    */
   function hit(
     tank: readonly number[],
@@ -91,13 +92,13 @@ describe('Fragile Fuel Tank', () => {
 
   it('blows a fuel engine’s tank on 10 after a critical', () => {
     expect(hit([6, 4])).toMatchObject({
-      hits: ['cargo_hit', 'fuel_tank'],
+      hits: ['weapon_jammed', 'fuel_tank'],
       lost: true,
     });
   });
 
   it('holds on 9', () => {
-    expect(hit([5, 4])).toMatchObject({ hits: ['cargo_hit'], lost: false });
+    expect(hit([5, 4])).toMatchObject({ hits: ['weapon_jammed'], lost: false });
   });
 
   it.each([
@@ -106,7 +107,7 @@ describe('Fragile Fuel Tank', () => {
     ['quirks off', { rules: [QUIRKS_OFF] }],
   ])('rolls nothing with %s', (_case, setting) => {
     const without = hit([6, 4], setting);
-    expect(without).toMatchObject({ hits: ['cargo_hit'], lost: false });
+    expect(without).toMatchObject({ hits: ['weapon_jammed'], lost: false });
     expect(without.diceDrawn).toBeLessThan(hit([6, 4]).diceDrawn);
   });
 });
