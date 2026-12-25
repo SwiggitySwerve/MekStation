@@ -1,5 +1,5 @@
 /**
- * E2E-only server clock and memory probe (23.1).
+ * E2E-only server clock and memory probe.
  *
  * Two numbers in the performance letter can only be read from INSIDE the
  * server process: its monotonic clock (needed to correlate a commit

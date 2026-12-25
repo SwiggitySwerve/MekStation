@@ -57,7 +57,7 @@ export interface IServerMatchHostInternals extends IServerMatchHostCaptureContex
   readonly broadcast: (message: IServerMessage) => void;
   readonly sendRefusal: (message: IServerMessage) => void;
   readonly broadcastEvent: (message: IEventMessage) => Promise<void>;
-  /** Undelivered-only broadcast for the outbox drains (umbrella 7.1). */
+  /** Undelivered-only broadcast for the outbox drains. */
   readonly broadcastUndeliveredEvent: (message: IEventMessage) => Promise<void>;
   readonly safeSend: (socket: IMatchSocket, message: IServerMessage) => void;
   readonly closeMatch: () => Promise<void>;
@@ -81,9 +81,9 @@ export interface IServerMatchHostInternals extends IServerMatchHostCaptureContex
     envelope: IIntent,
   ) => Promise<readonly IServerMessage[]>;
   /**
-   * harden-multiplayer-transport (M2) — per-connection intent rate
-   * limiter (design D6) and per-match accepted-intent-id tracker for
-   * replay-attack detection (design D7).
+   * Per-connection intent rate
+   * limiter and per-match accepted-intent-id tracker for
+   * replay-attack detection.
    */
   readonly rateLimiter: IntentRateLimiter;
   readonly acceptedIntents: AcceptedIntentTracker;
@@ -94,7 +94,7 @@ export interface IServerMatchHostInternals extends IServerMatchHostCaptureContex
   readonly rewindReplayCeiling: number | null;
   /** Null = host still serves the root/baseline live-path identity. */
   readonly servedBranchId: string | null;
-  /** Append-once sink for terminal command refusals (umbrella 18.2). */
+  /** Append-once sink for terminal command refusals. */
   readonly commandRejectionAudit?: ICommandRejectionAuditPort;
   readonly rollbackBlockReason?: MatchRollbackBlockedReason;
   readonly journalAuthority?: IJournalAuthorityHostHandle;

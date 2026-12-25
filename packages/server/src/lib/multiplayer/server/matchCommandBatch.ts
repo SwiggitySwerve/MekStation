@@ -1,6 +1,5 @@
 /**
- * Atomic match command batches (adopt-combat-event-journal-authority,
- * PR 1; umbrella section 3 `Atomic Command Event Batches`).
+ * Atomic match command batches.
  *
  * The match store appends events one at a time, so a command producing
  * several events has no all-or-nothing boundary. A failure partway

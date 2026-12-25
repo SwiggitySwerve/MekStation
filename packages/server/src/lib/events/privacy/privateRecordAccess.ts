@@ -1,5 +1,5 @@
 /**
- * Private-record gate and payload-free access-audit writes (PR 5).
+ * Private-record gate and payload-free access-audit writes.
  *
  * Every human lookup/export/erase/redact rechecks authorizeHumanAction
  * kind 'private-audit', then requires server-derived role gm. Access

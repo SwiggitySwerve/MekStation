@@ -1,5 +1,5 @@
 /**
- * Borrowed-handle replica durable store (design D6, task 2.3).
+ * Borrowed-handle replica durable store.
  *
  * STRUCTURAL LAW: this adapter reads delivered grant items and writes
  * only `streamType: 'campaign-replica'` / `streamId: campaignId#grantId`.
@@ -148,7 +148,7 @@ export class SQLiteCampaignReplicaStore {
 
   /**
    * Updates process-local connection posture. Not persisted: a restart
-   * is disconnected until the channel (task 3.3/3.5) marks connected.
+   * is disconnected until the channel marks connected.
    */
   public setConnectionStatus(status: CampaignReplicaConnectionStatus): void {
     this.connectionStatus = status;
