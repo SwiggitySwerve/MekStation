@@ -82,6 +82,26 @@ export function seatName(limits: SeatLimits, place: number): string {
 /** What the screens say of a 'Mech's seat nobody is named for. */
 export const EMPTY_SEAT = "Empty: uses the pilot's skills";
 
+/**
+ * The swap a screen offers the person at `place`, and the crew after it: a
+ * 'Mech's with the seat before theirs, a vehicle's with the driver, because
+ * its other seats are all alike. None for whoever drives.
+ */
+export function seatSwap(
+  unit: Parameters<typeof crewOf>[0],
+  limits: SeatLimits,
+  place: number,
+): { readonly seat: string; readonly crew: string[] } | undefined {
+  if (place === 0) return undefined;
+  const other = mechCrewOf(limits) ? place - 1 : 0;
+  const crew = crewOf(unit);
+  const [mover, moved] = [crew[place], crew[other]];
+  if (mover === undefined || moved === undefined) return undefined;
+  crew[other] = mover;
+  crew[place] = moved;
+  return { seat: seatName(limits, other), crew };
+}
+
 /** "2 of 4 Seats Taken", or undefined for a unit of one seat. */
 export function seatCount(
   unit: Parameters<typeof crewOf>[0],

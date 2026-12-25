@@ -17,6 +17,7 @@ import {
   seatCount,
   seatFor,
   seatName,
+  seatSwap,
 } from '@/lib/campaign/personnel/vehicleCrew';
 
 export interface IAssignmentOption {
@@ -33,7 +34,11 @@ export interface IAssignmentView {
    * The people of the chosen unit when it has more than one aboard, or is a
    * 'Mech with several seats, whose seats are named.
    */
-  readonly aboard: readonly (IAssignmentOption & { readonly seat?: string })[];
+  readonly aboard: readonly (IAssignmentOption & {
+    readonly seat?: string;
+    /** The swap offered to this person; none for whoever drives. */
+    readonly swap?: ReturnType<typeof seatSwap>;
+  })[];
   /** The seats of a 'Mech nobody is named for. */
   readonly emptySeats: readonly string[];
   /** What assigning someone to the chosen unit does. */
@@ -104,6 +109,7 @@ export function buildAssignmentView(
           value: id,
           label: nameOf(id),
           ...(named && { seat: seatName(chosen, place) }),
+          swap: chosen && seatSwap(chosen.unit, chosen, place),
         }))
       : [];
   const emptySeats =
