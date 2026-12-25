@@ -23,6 +23,7 @@ import {
 import {
   declaredMovementHeatForUnit,
   movementHeatWaits,
+  standUpTryHeat,
 } from '@/utils/gameplay/movement/declaredHeat';
 import { unitAltitudeLevels } from '@/utils/gameplay/physicalAttacks/elevation';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
@@ -63,13 +64,14 @@ function heatRoom({ log, unitId }: IArtilleryChoice): number {
     .flatMap(({ weaponAttacks }) => weaponAttacks ?? [])
     .reduce((sum, { heat }) => sum + heat, 0);
   const { currentState } = log;
+  const turnEvents = log.events.filter(
+    ({ turn }) => turn === currentState.turn,
+  );
   const moved = movementHeatWaits(currentState)
-    ? (declaredMovementHeatForUnit(
-        log.events.filter(({ turn }) => turn === currentState.turn),
-        unitId,
-      ) ?? 0)
+    ? (declaredMovementHeatForUnit(turnEvents, unitId) ?? 0)
     : 0;
-  return heatDissipationForAI(unit) + SPARE_HEAT - unit.heat - moved - declared;
+  const made = moved + standUpTryHeat(turnEvents, unit) + declared;
+  return heatDissipationForAI(unit) + SPARE_HEAT - unit.heat - made;
 }
 
 /** What the unit's shells are worth on this enemy's hex or, for `flak`, on the
