@@ -97,7 +97,8 @@ it('lets a pilot spend what a battle earned, and keeps both older totals', async
     ),
   ).toBe(true);
   expect(serverPilot(pilotId)?.skills.gunnery).toBe(3);
-  expect(xpOf(pilotId)).toBe(total - 12);
+  // Gunnery 4 to 3 costs the price of the level reached.
+  expect(xpOf(pilotId)).toBe(total - 16);
 });
 
 it('adds nothing when the same roster is sent again, after a reload or a spend', async () => {

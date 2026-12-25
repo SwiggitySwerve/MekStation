@@ -394,3 +394,38 @@ it('refuses a correction it cannot make and changes nothing', async () => {
     );
   expect(record()).toEqual(before);
 });
+
+it('opens a database from version 37 unchanged, and corrects only battles counted from then on', async () => {
+  await put(first().body);
+  await count(lostBattle('battle-1'));
+  const db = getSQLiteService().getDatabase();
+  // What a version 37 build left behind: the battle counted, no save kept.
+  db.exec(`DROP TABLE campaign_battle_saves;
+           DELETE FROM migrations WHERE version = 38;`);
+  const stored = () =>
+    getSQLiteService().getDatabase().prepare('SELECT * FROM campaigns').all();
+  const [rows, pilot] = [stored(), vaultPilot()];
+  resetSQLiteService();
+  getSQLiteService({ path: path.join(folder, 'campaigns.db') }).initialize();
+
+  expect(
+    getSQLiteService()
+      .getDatabase()
+      .prepare('SELECT max(version) FROM migrations')
+      .pluck()
+      .get(),
+  ).toBe(38);
+  expect(stored()).toEqual(rows);
+  expect(vaultPilot()).toEqual(pilot);
+  const old = await call(correctionHandler, 'POST', spare(record().version));
+  expect(old.status).toBe(422);
+
+  await count(lostBattle('battle-2'));
+  const corrected = await call(
+    correctionHandler,
+    'POST',
+    spare(record().version, 'battle-2'),
+  );
+  expect(corrected.status).toBe(200);
+  expect(record().body.processedBattleIds).toEqual(['battle-1']);
+});
