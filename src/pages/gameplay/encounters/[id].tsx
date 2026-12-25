@@ -33,6 +33,10 @@ import {
   EncounterDetailLoadingState,
   EncounterDetailNotFoundState,
 } from '@/pages-modules/gameplay/encounters/EncounterDetailPage.sections';
+import {
+  PilotsNotLoadedNotice,
+  usePilotsMissing,
+} from '@/pages-modules/gameplay/encounters/PilotsNotLoadedNotice';
 import { useEncounterSelector } from '@/stores/useEncounterStore';
 import { useForceSelector } from '@/stores/useForceStore';
 import { usePilotSelector } from '@/stores/usePilotStore';
@@ -173,6 +177,7 @@ export default function EncounterDetailPage(): React.ReactElement {
   const opponentForce = useMemo(() => {
     return findForceById(forces, encounter?.opponentForce?.forceId);
   }, [encounter, forces]);
+  const pilotsMissing = usePilotsMissing(playerForce, opponentForce);
   const clearQuickResolveResult = useCallback(
     () => setQuickResolveResult(null),
     [],
@@ -234,6 +239,9 @@ export default function EncounterDetailPage(): React.ReactElement {
         routeCampaignId={campaignId}
         routeMissionId={missionId}
       />
+      {!isBattleLocked && pilotsMissing && (
+        <PilotsNotLoadedNotice className="mb-6" />
+      )}
       {!isHostedMission && (
         <EncounterDetailBody
           encounter={encounter}

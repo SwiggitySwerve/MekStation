@@ -32,6 +32,10 @@ import {
   useEncounterBattleRules,
 } from '@/pages-modules/gameplay/encounters/EncounterBattleRules';
 import {
+  PilotsNotLoadedNotice,
+  usePilotsMissing,
+} from '@/pages-modules/gameplay/encounters/PilotsNotLoadedNotice';
+import {
   BattlefieldCard,
   BVComparison,
   ForceCard,
@@ -241,6 +245,8 @@ export default function PreBattlePage(): React.ReactElement {
   const opponentForce = encounter?.opponentForce
     ? forces.find((force) => force.id === encounter.opponentForce?.forceId)
     : undefined;
+  const vaultLoaded = usePilotSelector((state) => state.vaultLoaded);
+  const pilotsMissing = usePilotsMissing(playerForce, opponentForce);
   const launchLinkage = encounter
     ? buildPreBattleLaunchLinkage({ encounter, campaignId, missionId })
     : undefined;
@@ -354,6 +360,9 @@ export default function PreBattlePage(): React.ReactElement {
   const hasBothForces = Boolean(
     encounter.playerForce && encounter.opponentForce,
   );
+  // Its units always need pilots of the vault.
+  const offersSkirmish =
+    !resolvedCampaign.campaignId && !resolvedCampaign.conflict;
   const breadcrumbs = buildEncounterBreadcrumbs(encounter.name, {
     label: 'Pre-Battle',
     encounterHref,
@@ -436,7 +445,10 @@ export default function PreBattlePage(): React.ReactElement {
         </Card>
 
         <EncounterBattleRules {...rules} />
-        {!resolvedCampaign.campaignId && !resolvedCampaign.conflict && (
+        {(pilotsMissing || (offersSkirmish && !vaultLoaded)) && (
+          <PilotsNotLoadedNotice className="mb-6" />
+        )}
+        {offersSkirmish && (
           <div className="mb-6" data-testid="skirmish-launcher-section">
             <h2 className="text-text-theme-primary mb-3 text-lg font-medium">
               Skirmish Setup
@@ -486,7 +498,7 @@ export default function PreBattlePage(): React.ReactElement {
             </button>
           </div>
         )}
-        {!retry && hasBothForces && rules.ready && (
+        {!retry && hasBothForces && rules.ready && !pilotsMissing && (
           <div className="mb-6">
             <ModeSelection
               onAutoResolve={startAutoResolve}

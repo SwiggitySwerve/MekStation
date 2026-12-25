@@ -10,6 +10,8 @@ import '@testing-library/jest-dom';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 
+import type { IForce } from '@/types/force';
+
 import {
   EncounterStatus,
   ScenarioTemplateType,
@@ -170,6 +172,13 @@ async function renderPage(
     ReturnType<typeof useEncounterStore.getState>,
     'loadEncounters' | 'updateEncounter'
   >,
+  {
+    forces = [],
+    loadPilots = async () => undefined,
+  }: {
+    readonly forces?: IForce[];
+    readonly loadPilots?: () => Promise<void>;
+  } = {},
 ): Promise<void> {
   useEncounterStore.setState({
     encounters: [encounter],
@@ -185,12 +194,12 @@ async function renderPage(
     ...actions,
   });
   useForceStore.setState({
-    forces: [],
+    forces,
     loadForces: jest.fn(async () => undefined) as never,
   });
   usePilotStore.setState({
     pilots: [],
-    loadPilots: jest.fn(async () => undefined) as never,
+    loadPilots,
   });
   await act(async () => {
     render(
@@ -380,6 +389,75 @@ it('hides stale battle settings until a saved edit can be reloaded without anoth
   } finally {
     global.fetch = originalFetch;
   }
+});
+
+describe('pilots who could not be loaded', () => {
+  const force = (id: string, pilotId: string | null) =>
+    ({
+      id,
+      name: id,
+      assignments: [{ id: `${id}-1`, slot: 1, unitId: 'atlas-as7-d', pilotId }],
+    }) as unknown as IForce;
+  const reference = (forceId: string) => ({
+    forceId,
+    forceName: forceId,
+    totalBV: 100,
+    unitCount: 1,
+  });
+
+  /** Opens the page while the first answer to the pilot list is a failure. */
+  async function openWithoutPilots(
+    Page: () => React.ReactElement,
+    pilotId: string | null,
+  ): Promise<void> {
+    const { loadPilots } = usePilotStore.getInitialState();
+    global.fetch = jest
+      .fn()
+      .mockResolvedValueOnce({ ok: false, statusText: 'Server Error' })
+      .mockResolvedValue({
+        ok: true,
+        json: async () => ({ pilots: [{ id: 'ace', name: 'Ace' }] }),
+      });
+    await renderPage(
+      Page,
+      makeEncounter({
+        playerForce: reference('a'),
+        opponentForce: reference('b'),
+      }),
+      undefined,
+      { forces: [force('a', pilotId), force('b', null)], loadPilots },
+    );
+  }
+
+  const originalFetch = global.fetch;
+  afterEach(() => {
+    global.fetch = originalFetch;
+  });
+
+  it.each(PAGES)(
+    'the $name page says so and loads them again on Try Again',
+    async ({ subpath, Page }) => {
+      routeTo(subpath, '');
+      await openWithoutPilots(Page, 'ace');
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'The pilots could not be loaded, so the battle cannot start.',
+      );
+      expect(screen.queryByTestId('mode-selection')).not.toBeInTheDocument();
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+      });
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      if (subpath === 'pre-battle')
+        expect(screen.getByTestId('auto-resolve-btn')).toBeEnabled();
+    },
+  );
+
+  it('do not hold up forces without pilots', async () => {
+    routeTo('pre-battle', '');
+    await openWithoutPilots(PreBattlePage, null);
+    expect(screen.getByTestId('auto-resolve-btn')).toBeEnabled();
+  });
 });
 
 describe('encounter link owners', () => {
