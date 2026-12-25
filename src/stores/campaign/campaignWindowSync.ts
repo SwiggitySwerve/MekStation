@@ -26,7 +26,8 @@ function canReadAgain(): boolean {
   );
 }
 
-function handleSavedElsewhere(saved: ICampaignSaveAnnouncement): void {
+/** Bring this window to the saved version, or keep its change for the player. */
+function catchUpWithSavedCampaign(saved: ICampaignSaveAnnouncement): void {
   const state = useCampaignPersistenceStore.getState();
   const campaign = getCampaignStoreForRoster()?.getState().campaign;
   if (
@@ -44,7 +45,7 @@ function handleSavedElsewhere(saved: ICampaignSaveAnnouncement): void {
     const stop = getCampaignStoreForRoster()?.subscribe((next) => {
       if (next.dayAdvanceInFlight) return;
       stop?.();
-      handleSavedElsewhere(saved);
+      catchUpWithSavedCampaign(saved);
     });
     return;
   }
@@ -63,7 +64,7 @@ function handleSavedElsewhere(saved: ICampaignSaveAnnouncement): void {
     const stop = useCampaignPersistenceStore.subscribe((next) => {
       if (next.dirty && next.campaignId === saved.campaignId) return;
       stop();
-      handleSavedElsewhere(saved);
+      catchUpWithSavedCampaign(saved);
     });
     return;
   }
@@ -89,7 +90,7 @@ let uninstall: (() => void) | null = null;
 /** Starts announcing and listening. A second call does nothing. */
 export function installCampaignWindowSync(): void {
   if (uninstall !== null || typeof window === 'undefined') return;
-  const stopListening = onCampaignSavedElsewhere(handleSavedElsewhere);
+  const stopListening = onCampaignSavedElsewhere(catchUpWithSavedCampaign);
   const stopAnnouncing = useCampaignPersistenceStore.subscribe(
     (state, previous) => {
       if (

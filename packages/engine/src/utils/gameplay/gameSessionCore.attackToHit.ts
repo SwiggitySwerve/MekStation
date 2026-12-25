@@ -11,7 +11,6 @@ import type {
   IAttackParticipants,
   IDeclareAttackContext,
   IDeclaredAttackToHit,
-  IndirectFireResolutionInput,
 } from './gameSessionCore.attack.types';
 
 import { flightAttackModifier } from './aerospace/flightAttack';
@@ -46,14 +45,6 @@ import { calculateEnhancedImagingTerrainModifier } from './toHit/environmentModi
 import { probeWoodsRelief } from './toHit/probeRelief';
 import { applySemiGuidedTag } from './toHit/semiGuidedTagModifiers';
 import { sessionCombatState } from './unitRosterTypes';
-
-export function normalizeIndirectFireResolution(
-  input: IndirectFireResolutionInput,
-): IIndirectFireResolution | undefined {
-  if (!input) return undefined;
-  if (!('kind' in input)) return input;
-  return input.kind === 'indirect' ? input.resolution : undefined;
-}
 
 function buildSemiGuidedTagContext(
   context: IDeclareAttackContext,
@@ -294,9 +285,7 @@ function buildAttackToHit(
   context: IDeclareAttackContext,
   participants: IAttackParticipants,
 ): IDeclaredAttackToHit {
-  const indirectFireResolution = normalizeIndirectFireResolution(
-    context.indirectFireResolutionInput,
-  );
+  const { indirectFireResolution } = context;
   const toHitCalc = buildBaseToHit(
     context,
     participants,

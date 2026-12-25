@@ -2,7 +2,6 @@ import type { ICampaignDayStores } from '@/lib/campaign/campaignDayStores';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 import type {
-  IInterventionConflict,
   IGmTimeCascadeInterventionCommandPayload,
   IGmTimeCascadeInterventionState,
   IGmTimeCascadeProjectedEffect,
@@ -20,7 +19,6 @@ import {
   campaignFieldRef,
   campaignRef,
   failure,
-  isNonEmptyString,
 } from './gmInterventionHelpers';
 import { rosterChanges } from './GmTimeJumpEffects';
 
@@ -28,7 +26,6 @@ export interface IGmTimeCascadeProjectedEffectResult {
   readonly effect: IGmTimeCascadeProjectedEffect;
   readonly changedStateRefs: readonly string[];
   readonly summary: string;
-  readonly conflicts: readonly IInterventionConflict[];
 }
 
 export interface IGmTimeCascadeProjectedEffectFailure {
@@ -112,11 +109,9 @@ export function buildGmTimeCascadeProjectedEffect(
     );
   }
   const people = rosterChanges(state.id, jump.rosterBefore, jump.rosterAfter);
-  const conflicts = normalizeConflicts(payload.conflicts);
   const changedStateRefs = uniqueRefs([
     ...computeChangedStateRefs(state, jump.campaign),
     ...people.map((effect) => effect.ref),
-    ...conflicts.flatMap((conflict) => conflict.affectedRefs ?? []),
   ]);
   const summary =
     payload.publicSummary ??
@@ -131,7 +126,6 @@ export function buildGmTimeCascadeProjectedEffect(
   return {
     summary,
     changedStateRefs,
-    conflicts,
     effect: {
       type: 'gm.campaign.time_cascade_applied',
       domain: 'time',
@@ -184,15 +178,6 @@ function depart(
     );
   }
   return { campaign: departForSystem(state, trip) };
-}
-
-function normalizeConflicts(
-  conflicts: IGmTimeCascadeInterventionCommandPayload['conflicts'] | undefined,
-): readonly IInterventionConflict[] {
-  return (conflicts ?? []).filter(
-    (conflict) =>
-      isNonEmptyString(conflict.code) && isNonEmptyString(conflict.message),
-  );
 }
 
 function computeChangedStateRefs(

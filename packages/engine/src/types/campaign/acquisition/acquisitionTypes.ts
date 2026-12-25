@@ -99,6 +99,12 @@ export interface IAcquisitionRequest {
   readonly refitOrderId?: string;
 
   /**
+   * That refit did not order it: it was on its way to stores, paid for by an
+   * order of its own, and goes there after all when the refit is cancelled.
+   */
+  readonly takenOver?: true;
+
+  /**
    * Each unit is rolled for. Absent on an order of an older save, where one
    * roll decides the whole order.
    */

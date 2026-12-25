@@ -46,7 +46,7 @@ import {
   type IUnitGameState,
 } from '@/types/gameplay';
 import { toMovementCapability } from '@/utils/gameplay/adaptedUnitProjection';
-import { createDefaultComponentDamage } from '@/utils/gameplay/gameSessionPSRResolution';
+import { buildDefaultComponentDamageState } from '@/utils/gameplay/componentDamage';
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
 
 import { commitValidatedMovement } from '../phases/movementCommit';
@@ -74,7 +74,7 @@ function makeDamage(options: {
   readonly hipLocation?: CombatLocation;
 }): IComponentDamageState {
   return {
-    ...createDefaultComponentDamage(),
+    ...buildDefaultComponentDamageState(),
     gyroHits: options.gyroHits ?? 0,
     ...(options.hipLocation
       ? {

@@ -1,4 +1,5 @@
 import type {
+  IHexGrid,
   IMovementCapability,
   IMovementRangeHex,
   IUnitGameState,
@@ -15,6 +16,7 @@ import { getStandingCost } from './validation';
 export function deriveStandUpProjection(
   unit: IUnitGameState,
   capability: IMovementCapability,
+  grid: IHexGrid,
   standUpMode: StandUpMode = 'normal',
   ruleOptions: IStandUpRuleOptions = {},
 ): StandUpProjection {
@@ -25,6 +27,7 @@ export function deriveStandUpProjection(
     unitPiloting: unit.piloting,
     movementCapability: capability,
     standUpMode,
+    grid,
     optionalRules: ruleOptions.optionalRules,
   });
 

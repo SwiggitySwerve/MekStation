@@ -194,9 +194,13 @@ export interface IDestroyedArtemisFcsState {
 
 /** A finite system target (e.g. MASC), or an explicit impossible check.
  * Ordinary piloting checks omit both and derive their target at resolution. */
-export type IPSRTriggerTarget =
+export type IPSRTriggerTarget = (
   | { readonly fixedTargetNumber?: number; readonly automaticFailure?: never }
-  | { readonly automaticFailure: true; readonly fixedTargetNumber?: never };
+  | { readonly automaticFailure: true; readonly fixedTargetNumber?: never }
+) & {
+  /** This one check takes no ground, though others of its kind do. */
+  readonly noGround?: true;
+};
 
 /** How far a unit drops in a fall and what it lands in; both default to 0. */
 export interface IFallDrop {
