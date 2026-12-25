@@ -377,5 +377,5 @@ export const UNOWNED_APPEND_CATEGORY_CEILINGS: Readonly<
 > = {
   'production-path': 0,
   'fixture-fold-equal': 12,
-  'fixture-fold-diverges': 48,
+  'fixture-fold-diverges': 47,
 };

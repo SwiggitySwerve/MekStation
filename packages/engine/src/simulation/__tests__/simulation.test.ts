@@ -73,6 +73,17 @@ function createInvariantRunner(): InvariantRunner {
 
 describe('Simulation Integration Tests', () => {
   describe('Single Simulation', () => {
+    it('should run with invariant checking', () => {
+      const invariantRunner = createInvariantRunner();
+      const runner = new SimulationRunner(12345, invariantRunner);
+      const config = createTestConfig({ seed: 12345 });
+
+      const result = runner.run(config);
+
+      expect(result).toBeDefined();
+      expect(result.turns).toBeGreaterThan(0);
+    });
+
     perfIt('should complete within 1 second', () => {
       const runner = new SimulationRunner(12345);
       const config = createTestConfig({ seed: 12345 });
