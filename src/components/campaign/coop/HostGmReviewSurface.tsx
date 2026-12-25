@@ -29,10 +29,11 @@ import type { ICommandAuthorityProjection } from '@/types/command-screen';
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
 import { LifecycleStateBanner } from '@/components/common/LifecycleStateBanner';
-import { Badge, Button, Notice } from '@/components/ui';
+import { Badge, Button } from '@/components/ui';
 import { COMMAND_PATH_LABELS } from '@/lib/command-screen/commandAuthorityProjection';
 import { formatCBills } from '@/types/campaign/Money';
 
+import { LifecycleRecoveryNotice } from './LifecycleRecoveryNotice';
 import { guestName } from './useCoopParticipants';
 import { VetoConfirmationDialog } from './VetoConfirmationDialog';
 
@@ -276,64 +277,13 @@ export function HostGmReviewSurface({
           </p>
         )}
 
-        {/* The typed recovery the refusal names. It commits nothing - it
-          clears the local hint so the SERVER answers again - which is
-          what makes it safe to offer to an actor whose last command was
-          refused. */}
         {lifecycle?.recovery && (
-          <Notice
-            tone="info"
-            className="mb-3"
-            action={
-              lifecycle.recovery.actionable && (
-                <Button
-                  ref={recoveryRef}
-                  type="button"
-                  variant="primary"
-                  data-testid="gm-lifecycle-recovery"
-                  data-recovery-code={lifecycle.recovery.code}
-                  onClick={onClearLifecycleRefusal}
-                >
-                  {lifecycle.recovery.label}
-                </Button>
-              )
-            }
-          >
-            <p data-testid="gm-lifecycle-recovery-description">
-              {lifecycle.recovery.description}
-            </p>
-            {/*
-            What the SERVER said to do, verbatim - as information, never as
-            the button's label. The authority's actions are strings like
-            `resync-to-active-head`, and the control only clears a local
-            hint, so labelling the button with the instruction would promise
-            a movement pressing it cannot perform (finding #93). Shown anyway
-            because it is the only real recovery anyone has named.
-          */}
-            {lifecycle.recovery.serverAction && (
-              <p
-                data-testid="gm-lifecycle-recovery-server-action"
-                data-server-action={lifecycle.recovery.serverAction}
-                className="text-text-theme-secondary mt-1"
-              >
-                Server instruction: {lifecycle.recovery.serverAction}
-              </p>
-            )}
-            {/*
-            A rebuild has nothing to press. The stream reopens on lease
-            expiry, release, or activation, so the recovery is stated and the
-            button is deliberately absent.
-          */}
-            {!lifecycle.recovery.actionable && (
-              <p
-                data-testid="gm-lifecycle-recovery-wait"
-                data-recovery-code={lifecycle.recovery.code}
-                className="mt-2 font-medium"
-              >
-                {lifecycle.recovery.label}
-              </p>
-            )}
-          </Notice>
+          <LifecycleRecoveryNotice
+            recovery={lifecycle.recovery}
+            side="gm"
+            buttonRef={recoveryRef}
+            onClear={onClearLifecycleRefusal}
+          />
         )}
 
         {pending.length === 0 ? (

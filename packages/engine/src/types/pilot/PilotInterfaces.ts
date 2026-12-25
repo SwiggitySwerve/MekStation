@@ -122,7 +122,8 @@ export interface IPilotBattleRecord {
 }
 
 /**
- * Pilot career statistics and progression.
+ * Pilot career totals and progression. A list of pilots carries no more than
+ * this; the detailed records are in `IPilotCareerHistory`.
  */
 export interface IPilotCareer {
   /** Total missions completed */
@@ -135,16 +136,20 @@ export interface IPilotCareer {
   readonly draws: number;
   /** Total kills across all missions */
   readonly totalKills: number;
-  /** Detailed kill records */
-  readonly killRecords: readonly IKillRecord[];
-  /** Mission history */
-  readonly missionHistory: readonly IMissionRecord[];
   /** Current XP pool (available for spending) */
   readonly xp: number;
   /** Total XP ever earned */
   readonly totalXpEarned: number;
   /** Pilot rank/title */
   readonly rank: string;
+}
+
+/** A career with its detailed records, newest first. */
+export interface IPilotCareerHistory extends IPilotCareer {
+  /** Detailed kill records */
+  readonly killRecords: readonly IKillRecord[];
+  /** Mission history */
+  readonly missionHistory: readonly IMissionRecord[];
 }
 
 /**
@@ -211,7 +216,7 @@ export interface IPilot extends IEntity, IPilotIdentity {
   readonly rpgToughness?: number;
   /** Current wounds (0-6, 6 = death) */
   readonly wounds: number;
-  /** Career statistics (only for persistent pilots) */
+  /** Career totals (only for persistent pilots) */
   readonly career?: IPilotCareer;
   /** Special abilities owned */
   readonly abilities: readonly IPilotAbilityRef[];
@@ -226,6 +231,11 @@ export interface IPilot extends IEntity, IPilotIdentity {
   readonly createdAt: string;
   /** Last update timestamp */
   readonly updatedAt: string;
+}
+
+/** A pilot read on their own, with the detailed records a list leaves out. */
+export interface IPilotWithHistory extends IPilot {
+  readonly career?: IPilotCareerHistory;
 }
 
 // =============================================================================

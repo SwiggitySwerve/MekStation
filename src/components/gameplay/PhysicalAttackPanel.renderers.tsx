@@ -194,10 +194,6 @@ export function physicalAttackPreviewToggleId(
   return `physical-attack-preview-toggle-${physicalAttackOptionKey(option)}`;
 }
 
-function optionRowKey(option: IPhysicalAttackOption, index: number): string {
-  return `${option.attackType}-${option.limb ?? 'body'}-${index}`;
-}
-
 function optionReasonTooltip(option: IPhysicalAttackOption): string {
   return option.restrictionsFailed
     .map((reason) => REASON_COPY[reason])
@@ -262,7 +258,6 @@ function optionDamageSummary(option: IPhysicalAttackOption): string {
 
 interface OptionRowProps {
   option: IPhysicalAttackOption;
-  index: number;
   onRowHover: (option: IPhysicalAttackOption) => void;
   onRowLeave: () => void;
   onDeclare: (option: IPhysicalAttackOption) => void;
@@ -274,7 +269,6 @@ interface OptionRowProps {
 
 function PhysicalAttackOptionRow({
   option,
-  index,
   onRowHover,
   onRowLeave,
   onDeclare,
@@ -314,7 +308,6 @@ function PhysicalAttackOptionRow({
 
   return (
     <li
-      key={optionRowKey(option, index)}
       tabIndex={isEligible ? 0 : -1}
       role="group"
       aria-label={optionAriaLabel(option, isEligible, reasonTooltip)}
@@ -400,9 +393,8 @@ export function PhysicalAttackOptionList({
     >
       {options.map((option, index) => (
         <PhysicalAttackOptionRow
-          key={optionRowKey(option, index)}
+          key={`${physicalAttackOptionKey(option)}-${index}`}
           option={option}
-          index={index}
           onRowHover={onRowHover}
           onRowLeave={onRowLeave}
           onDeclare={onDeclare}

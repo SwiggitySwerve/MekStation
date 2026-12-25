@@ -6,10 +6,7 @@
  * state changes.
  */
 
-import type {
-  IAttackDeclaredPayload,
-  IAttackInvalidPayload,
-} from '@/types/gameplay/GameSessionAttackEvents';
+import type { IAttackDeclaredPayload } from '@/types/gameplay/GameSessionAttackEvents';
 import type { IAmmoSlotState } from '@/types/gameplay/GameSessionInterfaces';
 
 import {
@@ -31,7 +28,6 @@ import {
   TerrainType,
   type ITerrainFeature,
 } from '@/types/gameplay/TerrainTypes';
-import { calculateLOS } from '@/utils/gameplay/lineOfSight';
 
 import type {
   IAIPlayer,
@@ -44,12 +40,10 @@ import type {
 import type { IWeapon } from '../../ai/types';
 import type { IViolation } from '../../invariants/types';
 
-import { BotPlayer } from '../../ai/BotPlayer';
 import { SeededRandom } from '../../core/SeededRandom';
 import { InvariantRunner } from '../../invariants/InvariantRunner';
 import { runAttackPhase } from '../phases/weaponAttack';
 import { DEFAULT_COMPONENT_DAMAGE } from '../SimulationRunnerConstants';
-import { toAIUnitState } from '../SimulationRunnerSupport';
 
 export const AC20_WEAPON_ID = 'ac-20-test';
 export const LRM15_WEAPON_ID = 'lrm-15-1';

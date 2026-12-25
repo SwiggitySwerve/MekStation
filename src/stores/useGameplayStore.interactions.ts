@@ -24,7 +24,6 @@ import {
   isUnitHiddenFromViewer,
 } from '@/utils/gameplay/viewerVisibility';
 
-import { finishCommit } from './useGameplayStore.attackIntent';
 import { InteractivePhase } from './useGameplayStore.helpers';
 import { allowIntentInPhase } from './useGameplayStore.phaseGuard';
 
@@ -57,31 +56,6 @@ export function selectUnitLogic(unitId: string | null, set: SetFn): void {
   set((state) => ({
     ui: { ...state.ui, selectedUnitId: unitId },
   }));
-}
-
-export function setTargetLogic(unitId: string | null, set: SetFn): void {
-  set((state) => ({
-    ui: { ...state.ui, targetUnitId: unitId },
-  }));
-}
-
-/**
- * Toggle a weapon id in the legacy `ui.queuedWeaponIds` queue. Kept as
- * a separate action from `selectWeapon` because the new combat-phase
- * UI tracks its weapon picks via the structured `attackPlan` slice
- * instead — both paths still need to coexist while the migration is
- * in flight.
- */
-export function toggleWeaponLogic(weaponId: string, set: SetFn): void {
-  set((state) => {
-    const current = state.ui.queuedWeaponIds;
-    const newQueued = current.includes(weaponId)
-      ? current.filter((id) => id !== weaponId)
-      : [...current, weaponId];
-    return {
-      ui: { ...state.ui, queuedWeaponIds: newQueued },
-    };
-  });
 }
 
 /**
@@ -159,24 +133,6 @@ export function moveUnitLogic(
 }
 
 /**
- * Toggle a weapon id in the legacy `ui.queuedWeaponIds` queue. Same
- * implementation as `toggleWeaponLogic` — kept as a separate exported
- * action because the original inline store had two action names
- * mapped to the same body.
- */
-export function selectWeaponLogic(weaponId: string, set: SetFn): void {
-  set((state) => {
-    const current = state.ui.queuedWeaponIds;
-    const newQueued = current.includes(weaponId)
-      ? current.filter((id) => id !== weaponId)
-      : [...current, weaponId];
-    return {
-      ui: { ...state.ui, queuedWeaponIds: newQueued },
-    };
-  });
-}
-
-/**
  * Lock the attack target on both the legacy `ui.targetUnitId` field
  * and the structured `attackPlan.targetUnitId` for inspection. The live
  * combat projection supplies hit probability after a weapon is chosen.
@@ -199,35 +155,6 @@ export function selectAttackTargetLogic(
     interactivePhase: InteractivePhase.SelectWeapons,
     hitChance: null,
   }));
-}
-
-/**
- * Commit a fire-weapons volley to the engine. Falls back to a
- * `medium-laser` placeholder when no weapons are queued (matches the
- * legacy "fire whatever is loaded" behavior of the demo session).
- * Flips to GameOver when the engine reports the match resolved.
- */
-export function fireWeaponsLogic(get: GetFn, set: SetFn): void {
-  const { interactiveSession, session, ui } = get();
-  if (!interactiveSession || !ui.selectedUnitId || !ui.targetUnitId) return;
-  const currentPhase =
-    session?.currentState.phase ?? interactiveSession.getState().phase;
-  if (
-    !allowIntentInPhase({
-      currentPhase,
-      requiredPhase: GamePhase.WeaponAttack,
-      intent: 'attack',
-    })
-  ) {
-    return;
-  }
-
-  const weaponIds =
-    ui.queuedWeaponIds.length > 0 ? ui.queuedWeaponIds : ['medium-laser'];
-
-  interactiveSession.applyAttack(ui.selectedUnitId, ui.targetUnitId, weaponIds);
-
-  finishCommit(interactiveSession, set);
 }
 
 /**

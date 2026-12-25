@@ -47,13 +47,6 @@ import type { ICampaignIntent } from './CampaignSync';
  */
 export type CoopParticipationChoice = 'deploy' | 'command-hq';
 
-/** True iff `value` is one of the two `CoopParticipationChoice` strings. */
-export function isCoopParticipationChoice(
-  value: unknown,
-): value is CoopParticipationChoice {
-  return value === 'deploy' || value === 'command-hq';
-}
-
 // =============================================================================
 // GM arbitration mode
 // =============================================================================
@@ -72,13 +65,6 @@ export function isCoopParticipationChoice(
  * never approve a proposal that violates the ledger invariant.
  */
 export type GmArbitrationMode = 'auto-approve' | 'host-review';
-
-/** True iff `value` is one of the two `GmArbitrationMode` strings. */
-export function isGmArbitrationMode(
-  value: unknown,
-): value is GmArbitrationMode {
-  return value === 'auto-approve' || value === 'host-review';
-}
 
 // =============================================================================
 // Guest proposal
@@ -121,11 +107,6 @@ export interface IGuestProposal {
  *     the guest receives a typed `PROPOSAL_VETOED` rejection.
  */
 export type GmDecision = 'approve' | 'veto';
-
-/** True iff `value` is one of the two `GmDecision` strings. */
-export function isGmDecision(value: unknown): value is GmDecision {
-  return value === 'approve' || value === 'veto';
-}
 
 // =============================================================================
 // Veto rejection

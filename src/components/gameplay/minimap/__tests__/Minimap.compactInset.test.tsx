@@ -193,7 +193,10 @@ describe('Minimap compact variant', () => {
     renderCompact([], onCenterAt, 8);
     const svg = screen.getByTestId('minimap-svg');
     stubBox(svg, { left: 0, top: 0, width: 100, height: 100 });
-    fireEvent.mouseDown(svg, { button: 0, clientX: 2, clientY: 2 });
+    fireEvent(
+      svg,
+      new MouseEvent('pointerdown', { bubbles: true, clientX: 2, clientY: 2 }),
+    );
     expect(onCenterAt).toHaveBeenCalledTimes(1);
   });
 

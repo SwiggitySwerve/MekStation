@@ -45,13 +45,6 @@ export function deriveWeaponReadinessInvalidState(
       readonly details: string;
     }
   | undefined {
-  if (weapons.length === 0) {
-    return {
-      reason: 'InvalidTarget',
-      details: 'No operational weapons',
-    };
-  }
-
   const nonJammedWeapons = weapons.filter(
     (weapon) => !weapon.destroyed && !weapon.jammed,
   );

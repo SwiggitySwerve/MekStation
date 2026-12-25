@@ -13,8 +13,6 @@
  * - `TestSupportVehicle.java:773-774`
  */
 
-import type { AerospaceState } from '@/unit-editor/aerospaceState';
-
 import { assessUnitWeight } from '@/utils/validation/unitWeight';
 
 import type {
@@ -31,9 +29,6 @@ import type {
 
 import { projectAerospaceEditorMassDocument } from './editorMassDocument';
 import { computeAerospaceConstructionMass } from './sourceMass';
-
-export type AerospaceEditorMassInput = AerospaceEditorMassState &
-  Partial<Pick<AerospaceState, 'armorTonnage'>>;
 
 export type {
   AerospaceEditorMassAvailable,
@@ -106,7 +101,7 @@ function classifyUnavailableStatus(
  * via `computeAerospaceConstructionMass(document)`.
  */
 export function computeAerospaceEditorMass(
-  state: AerospaceEditorMassInput,
+  state: AerospaceEditorMassState,
   options?: AerospaceEditorMassOptions,
 ): AerospaceEditorMassResult {
   const projected = projectAerospaceEditorMassDocument(

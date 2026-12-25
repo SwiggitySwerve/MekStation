@@ -16,6 +16,7 @@ import {
   battleCondition,
   unitCrewFatigue,
 } from '@/lib/campaign/battle/battleCondition';
+import { storedBombs } from '@/lib/campaign/battle/bombStores';
 import {
   selectSoloUnitReadiness,
   soloDeploymentBlocker,
@@ -284,6 +285,7 @@ export function readSoloDeployment(
         );
         return crewFatigue ? { ...unit, crewFatigue } : unit;
       };
+      const bombs = storedBombs(source.record.body);
       const gameUnits = prepared.gameUnits.map((unit): IGameUnit => {
         if (unit.side !== GameSide.Player) return tired(unit);
         const entry = prepared.unitManifest[unit.id];
@@ -303,6 +305,7 @@ export function readSoloDeployment(
             state,
             pilotWounds: instance.pilot.wounds,
             heat: state?.heatEnd,
+            bombs,
           }),
         };
       });

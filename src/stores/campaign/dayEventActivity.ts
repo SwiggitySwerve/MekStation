@@ -10,6 +10,7 @@ import type {
   IActivityAbout,
 } from '@/types/campaign/ActivityLog';
 
+import { INSTALLMENT_PAYMENT } from '@/lib/campaign/contracts/contractPaymentIds';
 import { formatCBills } from '@/types/campaign/Money';
 
 import type { CampaignStore } from './useCampaignStore.types';
@@ -123,8 +124,8 @@ function* loggedEvents(
  * entry, read from the match and contract the events carry:
  * - a line naming a match follows from that battle's own line, which can be
  *   of an earlier day;
- * - a contract's final payment and standing change follow from its fulfilled
- *   line, and failing that the standing change from `ended`, the entry that
+ * - a contract's final payment, standing change and follow-up offer follow from
+ *   its fulfilled line, and failing that the last two from `ended`, the entry that
  *   closed or expired the contract;
  * - profit shares follow from the payment that is shared out.
  */
@@ -141,12 +142,12 @@ export function dayEventCauses(
   return ({ type, data }) => {
     if (type === 'contract_payment') return fulfilled.get(data?.contractId);
     if (typeof data?.paymentId === 'string') {
-      const installment = data.paymentId.split('tx-contract-installment-')[1];
+      const installment = data.paymentId.split(INSTALLMENT_PAYMENT)[1];
       return installment
         ? installmentEntryId(campaignId, installment)
         : ended.get(data.contractId);
     }
-    if (type === 'faction_standing_changed') {
+    if (type === 'faction_standing_changed' || type === 'contract_follow_up') {
       return fulfilled.get(data?.contractId) ?? ended.get(data?.contractId);
     }
     return type === BATTLE_APPLIED || data?.matchId === undefined

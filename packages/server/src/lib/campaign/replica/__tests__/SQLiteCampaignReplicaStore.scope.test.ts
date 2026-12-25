@@ -28,7 +28,7 @@ import { projectCampaignStreamForGrant } from '@/lib/campaign/delivery/projectCa
 import { SQLiteCampaignReplicaStore } from '@/lib/campaign/replica/SQLiteCampaignReplicaStore';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 
-import { countJournalStream } from './replicaTestHarness';
+import { countJournalStream, countReplicaRows } from './replicaTestHarness';
 
 const REPLICA_NOW = '2026-08-22T18:00:00.000Z';
 
@@ -70,7 +70,7 @@ describe('SQLiteCampaignReplicaStore scope integrity', () => {
       });
       expect(ingested.kind).toBe('applied');
       expect(countJournalStream('campaign', campaignId)).toBe(sourceRows);
-      expect(await replica.storedEventCount(campaignId, grant.grantId)).toBe(
+      expect(countReplicaRows(campaignId, grant.grantId)).toBe(
         page.items.length,
       );
 

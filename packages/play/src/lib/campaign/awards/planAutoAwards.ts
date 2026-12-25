@@ -48,13 +48,6 @@ export interface IAutoAwardInput {
   readonly matchId?: string;
 }
 
-// Dead statuses for posthumous check — mirrors CampaignPilotStatus dead variants
-const DEAD_STATUSES = new Set<CampaignPilotStatus>([CampaignPilotStatus.KIA]);
-
-function isDead(status: CampaignPilotStatus): boolean {
-  return DEAD_STATUSES.has(status);
-}
-
 /**
  * Check whether a pilot already has the given award.
  *
@@ -70,8 +63,7 @@ function pilotHasAward(pilot: IPilot | null, awardId: string): boolean {
   return pilot.awards?.some((a) => a.awardId === awardId) ?? false;
 }
 
-function getBestAward(awards: IAward[]): IAward | undefined {
-  if (awards.length === 0) return undefined;
+function getBestAward(awards: IAward[]): IAward {
   return awards.reduce((best, current) => {
     const bestThreshold = best.autoGrantCriteria?.threshold ?? 0;
     const currentThreshold = current.autoGrantCriteria?.threshold ?? 0;
@@ -101,7 +93,7 @@ export function getEligiblePersonnel(
 
   for (const entry of entries) {
     // Eligibility: active non-civilians + posthumous if enabled
-    if (isDead(entry.status)) {
+    if (entry.status === CampaignPilotStatus.KIA) {
       if (!config.enablePosthumous) continue;
     } else {
       if (
@@ -188,7 +180,7 @@ export function evaluateAutoAwards(input: IAutoAwardInput): IAwardGrantEvent[] {
 
       // Best award only: keep highest threshold per category
       const toGrant = config.bestAwardOnly
-        ? ([getBestAward(newAwards)].filter(Boolean) as IAward[])
+        ? [getBestAward(newAwards)]
         : newAwards;
 
       for (const award of toGrant) {

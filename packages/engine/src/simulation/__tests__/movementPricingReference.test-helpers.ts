@@ -13,13 +13,13 @@ import { coordToKey, hexDistance, hexNeighbor } from '@/utils/gameplay/hexMath';
 import {
   calculateMovementHeat,
   findPath,
-  getFacingChangeCost,
   getHexMovementCost,
   getMaxMP,
   movementModeForPath,
   type IMovementCostContext,
 } from '@/utils/gameplay/movement';
 import { referenceGroundPathMpCost } from '@/utils/gameplay/movement/__tests__/groundPathPricingReference.test-helpers';
+import { calculateGroundPathTurningMpCost } from '@/utils/gameplay/movement/eventPath';
 
 import type { IAIMoveTurnOptions } from '../ai/MoveAI';
 import type { IMove } from '../ai/types';
@@ -119,7 +119,11 @@ export function referenceMoveCandidates(
           ? standingCost +
             (stood.get(`${coordToKey(destination)}:${facing}`) ?? Infinity)
           : distance === 0
-            ? getFacingChangeCost(position.facing, typedFacing)
+            ? calculateGroundPathTurningMpCost({
+                path: [position.coord],
+                fromFacing: position.facing,
+                toFacing: typedFacing,
+              })
             : movementType === MovementType.Jump
               ? distance
               : path

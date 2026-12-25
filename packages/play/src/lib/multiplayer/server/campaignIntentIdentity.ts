@@ -16,7 +16,6 @@
 import { sha256 } from 'js-sha256';
 
 import type { ICampaignEventStore } from '@/lib/campaign/sync/ICampaignEventStore';
-import type { ICampaignEventStore as IStore } from '@/lib/campaign/sync/ICampaignEventStore';
 import type {
   CampaignHostCommand,
   CampaignIntentResult,
@@ -34,7 +33,7 @@ import {
  */
 export function campaignIntentIdentityDeps(
   campaignId: string,
-  eventStore: IStore,
+  eventStore: ICampaignEventStore,
 ): {
   readonly campaignId: string;
   readonly eventStore: ICampaignEventStore;

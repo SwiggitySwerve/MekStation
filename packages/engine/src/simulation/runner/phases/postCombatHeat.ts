@@ -151,15 +151,17 @@ export function runHeatPhase(options: {
       emission,
     });
 
-    const criticalResult = applyHeatCriticalDamage({
-      unit: heatPhaseUnit,
+    currentState = applyHeatCriticalDamage({
+      state: {
+        ...currentState,
+        units: { ...currentState.units, [unitId]: heatPhaseUnit },
+      },
       unitId,
       heat: accounting.newHeat,
-      turn: currentState.turn,
-      componentDamage,
       hotDogTargetNumberModifier: accounting.hotDogTargetNumberModifier,
       maxTechHeatScale,
       manifestsByUnit,
+      optionalRules: options.optionalRules,
       emission,
     });
     currentState = commitHeatPhaseUnit({
@@ -167,13 +169,12 @@ export function runHeatPhase(options: {
       unitId,
       // A pilot comes to after the heat of the turn is settled.
       unit: wakePilotIfConsciousnessReturns({
-        unit: criticalResult.unit,
+        unit: entryAt(currentState.units, unitId),
         turn: currentState.turn,
         emission,
       }),
       heat: accounting.newHeat,
       shutdown: shutdownResult.shutdown,
-      criticalEvents: criticalResult.criticalEvents,
     });
     currentState = applyHeatBlueShield(currentState, unitId, emission);
   }

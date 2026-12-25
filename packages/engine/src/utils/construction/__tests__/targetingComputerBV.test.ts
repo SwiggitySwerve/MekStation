@@ -1,22 +1,8 @@
 import { calculateOffensiveBVWithHeatTracking } from '../battleValueHeatTracking';
-import { calculateOffensiveBV } from '../battleValueWeapons';
 import { baseInput } from '../vehicle/__tests__/vehicleBV.test.helpers';
 import { calculateVehicleOffensiveBV } from '../vehicle/vehicleBV';
 
 describe('existing targeting-computer contracts', () => {
-  it('preserves the legacy public missile guards and rear ordering', () => {
-    expect(
-      calculateOffensiveBV(
-        [{ id: 'medium-laser', rear: true }, { id: 'lrm-10' }],
-        true,
-      ),
-    ).toBe(118.75);
-  });
-
-  it('preserves the legacy public machine-gun boost', () => {
-    expect(calculateOffensiveBV([{ id: 'machine-gun' }], true)).toBe(6.25);
-  });
-
   it('applies the typed direct-fire flag before the heat cutoff', () => {
     const result = calculateOffensiveBVWithHeatTracking({
       weapons: [

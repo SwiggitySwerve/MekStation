@@ -4,32 +4,16 @@
  * Tests for BattleTech hit location tables and damage location determination.
  */
 
-import { FiringArc, type CombatLocation } from '@/types/gameplay';
+import { FiringArc } from '@/types/gameplay';
 
 import {
-  FRONT_HIT_LOCATION_TABLE,
-  LEFT_HIT_LOCATION_TABLE,
-  RIGHT_HIT_LOCATION_TABLE,
-  REAR_HIT_LOCATION_TABLE,
-  getHitLocationTable,
-  rollD6,
-  roll2d6,
   createDiceRoll,
-  determineHitLocation,
   determineHitLocationFromRoll,
-  isLegLocation,
   isCriticalLocation,
   isHeadHit,
-  usesRearArmor,
   PUNCH_HIT_LOCATION_TABLE,
   KICK_HIT_LOCATION_TABLE,
-  determinePunchLocation,
-  determineKickLocation,
-  distributeClusterHits,
-  groupHitsByLocation,
   getLocationDisplayName,
-  getStandardLocations,
-  getAllLocations,
 } from '../hitLocation';
 
 // =============================================================================
@@ -184,22 +168,6 @@ describe('isHeadHit', () => {
   });
 });
 
-describe('usesRearArmor', () => {
-  it('should return true for rear torso locations', () => {
-    expect(usesRearArmor('center_torso_rear')).toBe(true);
-    expect(usesRearArmor('left_torso_rear')).toBe(true);
-    expect(usesRearArmor('right_torso_rear')).toBe(true);
-  });
-
-  it('should return false for front locations', () => {
-    expect(usesRearArmor('center_torso')).toBe(false);
-    expect(usesRearArmor('left_torso')).toBe(false);
-    expect(usesRearArmor('right_torso')).toBe(false);
-    expect(usesRearArmor('head')).toBe(false);
-    expect(usesRearArmor('left_arm')).toBe(false);
-  });
-});
-
 // =============================================================================
 // Physical Attack Tables Tests
 // =============================================================================
@@ -232,91 +200,6 @@ describe('KICK_HIT_LOCATION_TABLE', () => {
       const location = KICK_HIT_LOCATION_TABLE[roll];
       expect(['left_leg', 'right_leg']).toContain(location);
     }
-  });
-});
-
-describe('determinePunchLocation', () => {
-  it('should return a valid punch location', () => {
-    const result = determinePunchLocation();
-
-    expect(result.roll).toBeGreaterThanOrEqual(1);
-    expect(result.roll).toBeLessThanOrEqual(6);
-    expect(result.location).toBe(PUNCH_HIT_LOCATION_TABLE[result.roll]);
-  });
-});
-
-describe('determineKickLocation', () => {
-  it('should return a valid kick location', () => {
-    const result = determineKickLocation();
-
-    expect(result.roll).toBeGreaterThanOrEqual(1);
-    expect(result.roll).toBeLessThanOrEqual(6);
-    expect(['left_leg', 'right_leg']).toContain(result.location);
-  });
-});
-
-// =============================================================================
-// Cluster Damage Distribution Tests
-// =============================================================================
-
-describe('distributeClusterHits', () => {
-  it('should return correct number of hits', () => {
-    const results = distributeClusterHits(FiringArc.Front, 5, 1);
-    expect(results).toHaveLength(5);
-  });
-
-  it('should set correct damage per hit', () => {
-    const results = distributeClusterHits(FiringArc.Front, 3, 2);
-
-    for (const result of results) {
-      expect(result.damage).toBe(2);
-    }
-  });
-
-  it('should include roll for each hit', () => {
-    const results = distributeClusterHits(FiringArc.Front, 3, 1);
-
-    for (const result of results) {
-      expect(result.roll).toBeDefined();
-      expect(result.roll.total).toBeGreaterThanOrEqual(2);
-      expect(result.roll.total).toBeLessThanOrEqual(12);
-    }
-  });
-
-  it('should return empty array for 0 hits', () => {
-    const results = distributeClusterHits(FiringArc.Front, 0, 1);
-    expect(results).toHaveLength(0);
-  });
-});
-
-describe('groupHitsByLocation', () => {
-  it('should group hits by location', () => {
-    const hits = [
-      { location: 'center_torso' as CombatLocation, damage: 5 },
-      { location: 'center_torso' as CombatLocation, damage: 5 },
-      { location: 'left_arm' as CombatLocation, damage: 5 },
-    ];
-
-    const grouped = groupHitsByLocation(hits);
-
-    expect(grouped.get('center_torso')).toBe(10);
-    expect(grouped.get('left_arm')).toBe(5);
-  });
-
-  it('should handle empty array', () => {
-    const grouped = groupHitsByLocation([]);
-    expect(grouped.size).toBe(0);
-  });
-
-  it('should sum damage per location', () => {
-    const hits = [
-      { location: 'right_leg' as CombatLocation, damage: 3 },
-      { location: 'right_leg' as CombatLocation, damage: 4 },
-      { location: 'right_leg' as CombatLocation, damage: 5 },
-    ];
-
-    const grouped = groupHitsByLocation(hits);
-    expect(grouped.get('right_leg')).toBe(12);
   });
 });
 

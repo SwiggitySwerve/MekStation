@@ -91,9 +91,7 @@ export interface SerializedTransaction {
  * The live record carries `Money` instances and `Date`s; both are
  * flattened here (Money → C-bill scalar, Date → ISO string) so the
  * ledger survives `JSON.stringify`/`JSON.parse` without custom revivers —
- * the same convention `finances.transactions` already follows, mirroring
- * the store path's `SerializedAmortizedLoan`
- * (`useCampaignStore.persistence.ts`, audit D-1 / W3.1).
+ * the same convention `finances.transactions` already follows.
  */
 export interface SerializedAmortizedLoan {
   readonly id: string;
@@ -248,9 +246,8 @@ export interface SerializedCampaignBody {
    */
   readonly rngSeed?: number;
   // ---------------------------------------------------------------------------
-  // W3.1 follow-on (T3, 2026-06-09 audit): the fields below mirror the store
-  // path (`SerializedCampaignState` in useCampaignStore.persistence.ts) into
-  // the server body. All optional — absent on pre-fix snapshots, which makes
+  // The browser's copy (`SerializedCampaignState`) is derived from this type.
+  // The fields below are all optional — absent on pre-fix snapshots, which makes
   // a pre-fix payload indistinguishable from a post-fix payload that never
   // set the fields, so no schemaVersion bump / migration rung is needed.
   // Every shape is already JSON-safe (scalars, strings, plain records).

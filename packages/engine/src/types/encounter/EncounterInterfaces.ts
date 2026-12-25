@@ -302,12 +302,12 @@ export interface IUpdateEncounterInput {
   readonly name?: string;
   /** Updated description */
   readonly description?: string;
-  /** Updated player force */
-  readonly playerForceId?: string;
+  /** Updated player force; null clears it, as for the opponent below */
+  readonly playerForceId?: string | null;
   /** Updated opponent force (explicit) */
-  readonly opponentForceId?: string;
+  readonly opponentForceId?: string | null;
   /** Updated OpFor config */
-  readonly opForConfig?: IOpForConfig;
+  readonly opForConfig?: IOpForConfig | null;
   /** Updated map config */
   readonly mapConfig?: Partial<IMapConfiguration>;
   /** Updated victory conditions */
@@ -449,10 +449,7 @@ export function validateEncounter(
   }
 
   // Required: at least one victory condition
-  if (
-    !encounter.victoryConditions ||
-    encounter.victoryConditions.length === 0
-  ) {
+  if (encounter.victoryConditions.length === 0) {
     errors.push('At least one victory condition is required');
   }
 

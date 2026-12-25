@@ -27,6 +27,7 @@ import {
   unitCrewFatigue,
   type ICampaignUnitRecord,
 } from '@/lib/campaign/battle/battleCondition';
+import { storedBombs } from '@/lib/campaign/battle/bombStores';
 import { openBattles } from '@/lib/campaign/contracts/contractBattles';
 import { COOP_MISSION_UNIT_LIMIT } from '@/lib/campaign/coop/coopMissionMatchConfig';
 import { whyCampaignUnitStaysHome } from '@/lib/campaign/coop/missionForces';
@@ -108,6 +109,19 @@ export function requireCoopMissionMember(
   ) {
     throw new CoopMissionRefusal(403, 'COOP_MISSION_FORBIDDEN');
   }
+}
+
+/** The refusal for a deployed unit whose design or revision cannot be used. */
+function unitRefusal({
+  reason,
+  message,
+}: {
+  readonly reason: string;
+  readonly message: string;
+}): CoopMissionRefusal {
+  return reason === 'unit-ref'
+    ? new CoopMissionRefusal(400, 'COOP_MISSION_INVALID_UNIT_REF', message)
+    : new CoopMissionRefusal(409, 'COOP_MISSION_UNIT_NOT_READY', message);
 }
 
 /** The pilot's own record, or a recruit's offer when there is none yet. */
@@ -339,6 +353,7 @@ export function admitCoopMission(
       name: unit.unitName,
       state: campaign.record.body.unitCombatStates[unitId],
       pilotWounds: pilotBattleWounds(pilot && deserializeRosterEntry(pilot)),
+      bombs: storedBombs(campaign.record.body),
       pilotId: pilot?.pilotId,
       isCommander: pilot?.isCommander,
       skills: crewSkills ?? (pilot && pilotSkills(pilot)),
@@ -368,17 +383,7 @@ export function admitCoopMission(
     storedUnits,
   );
   if (assigned.kind === 'refused') {
-    throw assigned.reason === 'unit-ref'
-      ? new CoopMissionRefusal(
-          400,
-          'COOP_MISSION_INVALID_UNIT_REF',
-          assigned.message,
-        )
-      : new CoopMissionRefusal(
-          409,
-          'COOP_MISSION_UNIT_NOT_READY',
-          assigned.message,
-        );
+    throw unitRefusal(assigned);
   }
   // Only an explicitly unbound unit keeps the legacy library revision read.
   const pins = pinCoopCustomRevisions(
@@ -386,17 +391,7 @@ export function admitCoopMission(
     storedUnits,
   );
   if (pins.kind === 'refused') {
-    throw pins.reason === 'unit-ref'
-      ? new CoopMissionRefusal(
-          400,
-          'COOP_MISSION_INVALID_UNIT_REF',
-          pins.message,
-        )
-      : new CoopMissionRefusal(
-          409,
-          'COOP_MISSION_UNIT_NOT_READY',
-          pins.message,
-        );
+    throw unitRefusal(pins);
   }
   // A contract battle names itself; any other mission is drawn like one. The
   // enemy is sized to the deployed units.

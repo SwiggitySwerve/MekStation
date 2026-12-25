@@ -1,48 +1,16 @@
 /**
  * Import Service Tests
  *
- * Tests for bundle import, conflict detection, and ID remapping.
+ * Tests for bundle import and conflict detection.
  */
 
 import type { IShareableBundle } from '@/types/vault';
 
 import { serializeBundle } from '@/services/vault/BundleService';
 import {
-  generateImportId,
   validateBundleFile,
   previewBundle,
 } from '@/services/vault/ImportService';
-
-// =============================================================================
-// ID Generation
-// =============================================================================
-
-describe('ID Generation', () => {
-  describe('generateImportId', () => {
-    it('should generate unique IDs', () => {
-      const ids = new Set<string>();
-      for (let i = 0; i < 100; i++) {
-        ids.add(generateImportId());
-      }
-      expect(ids.size).toBe(100);
-    });
-
-    it('should start with "import-" prefix', () => {
-      const id = generateImportId();
-      expect(id).toMatch(/^import-/);
-    });
-
-    it('should contain timestamp', () => {
-      const before = Date.now();
-      const id = generateImportId();
-      const after = Date.now();
-
-      const timestamp = parseInt(id.split('-')[1], 10);
-      expect(timestamp).toBeGreaterThanOrEqual(before);
-      expect(timestamp).toBeLessThanOrEqual(after);
-    });
-  });
-});
 
 // =============================================================================
 // File Validation

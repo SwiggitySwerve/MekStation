@@ -188,6 +188,7 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     coreImmobileCharge: false,
     coreSeatbelt: false,
     coreWater: false,
+    coreArtillery: false,
     walkBackwardsLevels: false,
     tacopsSprint: false,
     narcImprovesToHit: false,
@@ -195,6 +196,7 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     proneFireWithOneArm: false,
     ecmLineEndsOnly: false,
     probesSeeThroughWoods: false,
+    ghostTargets: false,
 
     maxUnitsPerLance: 4,
     maxLancesPerCompany: 3,

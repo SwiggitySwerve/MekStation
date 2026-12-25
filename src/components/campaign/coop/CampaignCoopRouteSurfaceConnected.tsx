@@ -25,7 +25,6 @@ import {
 import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import {
   decideGuestProposal,
-  getCoopLocalPlayerId,
   getCoopMatchId,
   openCoopRuntimeSession,
   submitGuestProposalToHost,
@@ -413,9 +412,7 @@ export function CampaignCoopRouteSurfaceConnected({
     if (campaign?.coopSession?.mode === 'guest' && storedToken) {
       return storedToken.playerId;
     }
-    return campaign?.coopSession
-      ? getCoopLocalPlayerId(campaign.coopSession)
-      : 'co-op-guest';
+    return campaign?.coopSession ? campaign.coopSession.mode : 'co-op-guest';
   }, [campaign?.coopSession, matchId]);
 
   // Read on every render, like the controls that offer the sign-in. A

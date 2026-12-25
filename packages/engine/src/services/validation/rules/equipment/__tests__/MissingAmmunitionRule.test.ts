@@ -164,7 +164,6 @@ it('runs through the registered construction validation boundary', () => {
   initializeUnitValidationRules();
   const result = validateUnit(unit(['ac-20']), {
     categories: [ValidationCategory.EQUIPMENT],
-    includeWarnings: true,
   });
   expect(result.isValid).toBe(true);
   expect(result.warningCount).toBe(1);

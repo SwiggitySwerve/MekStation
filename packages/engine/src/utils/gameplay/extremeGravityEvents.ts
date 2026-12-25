@@ -19,8 +19,9 @@ import { appendEvent } from './gameSessionCore';
 import { appendPhysicalLocationDamage } from './gameSessionPhysicalLocationDamage';
 import { emitVehicleStructureDamage } from './gameSessionVehicleAttackResolution';
 import { DEFAULT_COMPONENT_DAMAGE } from './gameState/initialization';
+import { isGyroDestroyedForType } from './gyroRules';
 import { buildNativeDamageBatch } from './nativeAttackHitEvents';
-import { isGyroDestroyed, resolvePSR } from './pilotingSkillRolls';
+import { resolvePSR } from './pilotingSkillRolls';
 import { buildPsrUnitModifierInputs } from './pilotingSkillRolls/unitModifierInputs';
 import { drivingTarget } from './vehicleAirborneCrash';
 
@@ -174,7 +175,11 @@ function rollCheck(
     return { targetNumber, roll, modifiers, passed: roll >= targetNumber };
   }
   const componentDamage = unit.componentDamage;
-  if (componentDamage && isGyroDestroyed(componentDamage)) return failed;
+  if (
+    componentDamage &&
+    isGyroDestroyedForType(componentDamage, unit.gyroType ?? roster?.gyroType)
+  )
+    return failed;
   const result = resolvePSR({
     ...buildPsrUnitModifierInputs(unit, roster),
     pilotingSkill: piloting,

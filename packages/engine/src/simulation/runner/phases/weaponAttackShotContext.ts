@@ -382,12 +382,9 @@ function targetEcmProtectedForWeaponAttack(options: {
   readonly targetNow: IGameState['units'][string];
 }): boolean {
   return getECMProtectedFlag(
-    options.attackerNow.position,
-    options.attackerNow.side as string,
-    options.unitId,
     options.targetNow.position,
-    options.targetNow.side as string,
-    options.targetId,
+    options.targetNow.side,
+    options.attackerNow.side,
     electronicWarfareFromUnits(options.currentState.units),
   );
 }

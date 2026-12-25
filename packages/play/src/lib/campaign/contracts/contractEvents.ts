@@ -10,8 +10,7 @@
 
 import { itemAt } from '@/utils/indexed';
 
-/** Random number generator function type. Returns [0, 1). */
-export type RandomFn = () => number;
+import type { RandomFn } from './contractRandomHelpers';
 
 // =============================================================================
 // Contract Event Types

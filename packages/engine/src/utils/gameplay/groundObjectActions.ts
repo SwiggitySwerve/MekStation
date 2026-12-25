@@ -2,7 +2,6 @@ import {
   type GroundObjectCarryLocation,
   type IGameSession,
   type IGameState,
-  type IHexCoordinate,
   type IRepresentedGroundObjectState,
   type IUnitGameState,
 } from '@/types/gameplay';
@@ -14,6 +13,7 @@ import {
   createGroundObjectPickedUpEvent,
 } from './gameEvents';
 import { appendEvent } from './gameSessionEvents';
+import { hexEquals } from './hexMath';
 
 type GroundObjectActionFailureReason =
   | 'unit-missing'
@@ -52,18 +52,6 @@ interface IGroundObjectPickupValidation {
   readonly carryLocation?: GroundObjectCarryLocation;
   readonly capacityTonnage?: number;
   readonly capacityMarginTonnage?: number;
-}
-
-function sameHex(
-  left: IHexCoordinate | undefined,
-  right: IHexCoordinate | undefined,
-): boolean {
-  return (
-    left !== undefined &&
-    right !== undefined &&
-    left.q === right.q &&
-    left.r === right.r
-  );
 }
 
 function isLeftArmRequested(carryLocation: GroundObjectCarryLocation): boolean {
@@ -119,7 +107,7 @@ export function validateGroundObjectPickup(
   if (object.carriedByUnitId !== undefined) {
     return { ok: false, reason: 'object-already-carried', unit, object };
   }
-  if (!sameHex(object.position, unit.position)) {
+  if (!object.position || !hexEquals(object.position, unit.position)) {
     return { ok: false, reason: 'object-not-at-unit-position', unit, object };
   }
 

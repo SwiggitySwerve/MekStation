@@ -50,6 +50,7 @@ import { getForceRepository } from '../forces/ForceRepository';
 import { getPilotService } from '../pilots/PilotService';
 import {
   hydrateEncounter,
+  hydrateEncounters,
   resetOrphanWarnDedup,
   type IEncounterWithForces,
 } from './encounterHydration';
@@ -147,21 +148,19 @@ export class EncounterService {
   };
 
   getAllEncounters = (): readonly IEncounter[] => {
-    return this.repository
-      .getAllEncounters()
-      .map((e) => hydrateEncounter(e).encounter);
+    return hydrateEncounters(this.repository.getAllEncounters());
   };
 
   getReadyEncounters = (): readonly IEncounter[] => {
-    return this.repository
-      .getEncountersByStatus(EncounterStatus.Ready)
-      .map((e) => hydrateEncounter(e).encounter);
+    return hydrateEncounters(
+      this.repository.getEncountersByStatus(EncounterStatus.Ready),
+    );
   };
 
   getDraftEncounters = (): readonly IEncounter[] => {
-    return this.repository
-      .getEncountersByStatus(EncounterStatus.Draft)
-      .map((e) => hydrateEncounter(e).encounter);
+    return hydrateEncounters(
+      this.repository.getEncountersByStatus(EncounterStatus.Draft),
+    );
   };
 
   updateEncounter = (
@@ -219,13 +218,13 @@ export class EncounterService {
 
     return this.repository.updateEncounter(encounterId, {
       opponentForceId: forceId,
-      opForConfig: undefined, // Clear OpFor config when setting explicit force
+      opForConfig: null, // Clear OpFor config when setting explicit force
     });
   };
 
   clearOpponentForce = (encounterId: string): IEncounterOperationResult => {
     return this.repository.updateEncounter(encounterId, {
-      opponentForceId: undefined,
+      opponentForceId: null,
     });
   };
 

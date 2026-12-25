@@ -20,12 +20,24 @@ import type {
 } from '@/types/campaign/ActivityLog';
 
 import { formatScenarioType } from '@/lib/campaign/encounter/buildEncounterFromScenario';
+import { ACTIVITY_LOG_CATEGORIES } from '@/types/campaign/ActivityLog';
 
 export interface ICampaignActivityDisplayRow {
   readonly id: string;
   readonly campaignDay: number;
   readonly category: ActivityLogCategory;
   readonly message: string;
+}
+
+/** The categories to choose from: the game master's only when a row has it. */
+export function activityCategoriesFor(
+  rows: readonly ICampaignActivityDisplayRow[],
+): readonly ActivityLogCategory[] {
+  return ACTIVITY_LOG_CATEGORIES.filter(
+    (category) =>
+      category !== 'game-master' ||
+      rows.some((row) => row.category === category),
+  );
 }
 
 export interface ICampaignActivityFeedNotice {
@@ -127,10 +139,7 @@ export function campaignActivityFeedNotice(
   if (feed.source === 'needs-identity') {
     return {
       testid: 'activity-log-needs-identity',
-      message: nonBlank(
-        feed.message,
-        'Rejoin this co-op session to load the shared campaign log.',
-      ),
+      message: feed.message,
     };
   }
   if (feed.source !== 'authoritative') return null;

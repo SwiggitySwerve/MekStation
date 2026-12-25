@@ -62,11 +62,11 @@ import {
   hydrateTargetingComputerEquipmentFromFullUnit,
   hydrateClawStateFromFullUnit,
   hydrateCriticalSlotManifestFromFullUnit,
-  hydrateStructureFromFullUnit,
   hydrateTalonStateFromFullUnit,
   resolveCatalogDamage,
   type IHydratedUnitData,
 } from '../UnitHydration';
+import { mechStructureByLocation } from '../UnitHydrationArmor';
 
 // Build the weapon lookup once across this file. The catalog files are
 // imported synchronously (see equipmentBVCatalogData.ts) so this is a
@@ -120,7 +120,7 @@ export {
   toMovementCapability,
   hydratePartialWingJumpBonusFromFullUnit,
   hydratePilotAbilitiesFromFullUnit,
-  hydrateStructureFromFullUnit,
+  mechStructureByLocation,
   hydrateTalonStateFromFullUnit,
   hydrateTargetingComputerEquipmentFromFullUnit,
   resolveCatalogDamage,

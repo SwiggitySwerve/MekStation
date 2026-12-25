@@ -5,4 +5,4 @@ export type {
 } from './battleValueOffensiveTypes';
 export { calculateAmmoBVWithExcessiveCap } from './battleValueAmmo';
 export { calculateOffensiveBVWithHeatTracking } from './battleValueHeatTracking';
-export { getWeaponBV, calculateOffensiveBV } from './battleValueWeapons';
+export { getWeaponBV } from './battleValueWeapons';

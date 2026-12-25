@@ -186,6 +186,15 @@ export const VALID_COMBAT_MOVEMENT_EVENT_PAYLOADS: Readonly<
     roll: 8,
     destroyed: true,
   },
+  ghost_target_rolled: {
+    unitId: 'player-1-atlas-as7-d',
+    gear: 'ecm',
+    targetId: 'player-1-atlas-as7-d',
+    protects: true,
+    targetNumber: 8,
+    roll: 9,
+    result: 'success',
+  },
 });
 
 /**

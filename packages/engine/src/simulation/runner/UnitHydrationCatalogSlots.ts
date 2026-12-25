@@ -1,4 +1,5 @@
 import { WEAPON_CATALOG_FILES } from '@/utils/construction/equipmentBVCatalogData';
+import { normalizedWithoutTechPrefix } from '@/utils/equipment/equipmentNameKeys';
 /** Critical slot counts the weapon catalog gives, read by slot text or mount. */
 import { TRAILING_SLOT_TAG_REGEX } from '@/utils/gameplay/criticalSlotMarkers';
 
@@ -6,7 +7,6 @@ import type { IWeapon } from '../ai/types';
 
 import {
   normalizeCriticalSlotText,
-  normalizedWithoutTechPrefix,
   runtimeWeaponCatalogId,
   stripCriticalSlotRearMarker,
 } from './UnitHydrationText';

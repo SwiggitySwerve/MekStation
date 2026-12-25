@@ -2,11 +2,7 @@ import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 
 import type { IGameEvent, IGameState } from '@/types/gameplay';
 
-import {
-  applyEvent,
-  deriveState,
-  createInitialGameState,
-} from '@/utils/gameplay/gameState';
+import { applyEvent, createInitialGameState } from '@/utils/gameplay/gameState';
 
 import type { IEventMarker, PlaybackState } from './useSharedReplayPlayer';
 
@@ -49,30 +45,44 @@ export function getEventAtIndex(
 }
 
 /**
- * The state after events[currentIndex]. With `verifiedOpeningState` (the
- * state a verifier already folded from events[0]), that state stands for
- * events[0] and the later events are applied to it with the shared
- * applyEvent; events[0] itself is never folded again.
+ * Reads the state after events[index], for any index. Every state folded so
+ * far is held and none is changed, so each event is applied at most once and
+ * the answer depends only on the index, not on the reads before it. The states
+ * share all that an event leaves alone: 2,200 events hold about 3 MB.
+ *
+ * With `verifiedOpeningState` (the state a verifier already folded from
+ * events[0]), that state stands for events[0] and the later events are applied
+ * to it with the shared applyEvent; events[0] itself is never folded again.
  */
+export function createReplayStateReader(
+  gameId: string,
+  events: readonly IGameEvent[],
+  verifiedOpeningState?: IGameState,
+): (index: number) => IGameState {
+  const unopened = createInitialGameState(gameId);
+  const held = verifiedOpeningState ? [verifiedOpeningState] : [];
+
+  return (index) => {
+    const last = Math.min(index, events.length - 1);
+    for (let next = held.length; next <= last; next += 1) {
+      held.push(applyEvent(held[next - 1] ?? unopened, events[next]));
+    }
+    return held[last] ?? unopened;
+  };
+}
+
+/** One state of a log, for a caller that reads no other. */
 export function deriveReplayState(
   gameId: string,
   events: readonly IGameEvent[],
   currentIndex: number,
   verifiedOpeningState?: IGameState,
 ): IGameState {
-  if (events.length === 0) {
-    return createInitialGameState(gameId);
-  }
-
-  if (verifiedOpeningState) {
-    let state = verifiedOpeningState;
-    for (let index = 1; index <= currentIndex; index += 1) {
-      state = applyEvent(state, events[index]);
-    }
-    return state;
-  }
-
-  return deriveState(gameId, events.slice(0, currentIndex + 1));
+  return createReplayStateReader(
+    gameId,
+    events,
+    verifiedOpeningState,
+  )(currentIndex);
 }
 
 export function getReplayProgress(

@@ -1,7 +1,5 @@
 /** Class names that several customizer components share. */
 
-import { disabledButtonClasses } from '@/components/ui/Button';
-
 const panel = {
   /** Main content panel - bg-surface-base with border */
   main: 'bg-surface-base rounded-lg border border-border-theme p-4',
@@ -44,11 +42,6 @@ const input = {
     '[appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none',
 } as const;
 
-const button = {
-  /** Shared disabled-button style (solid subtle border, dimmed text, never dashed). */
-  disabledVisible: disabledButtonClasses,
-} as const;
-
 const layout = {
   /** Tab content container with responsive padding */
   tabContent: 'space-y-4 p-2 sm:p-4',
@@ -60,12 +53,6 @@ const layout = {
    */
   twoColumnSidebar: 'grid grid-cols-1 lg:grid-cols-2 gap-4',
 
-  /** Three-column grid - stacks on mobile, side-by-side on sm+ */
-  threeColumn: 'grid grid-cols-1 sm:grid-cols-3 gap-3',
-
-  /** Vertical form fields */
-  formStack: 'space-y-3',
-
   /** Field with label above */
   field: 'space-y-1',
 
@@ -74,9 +61,6 @@ const layout = {
 
   /** Summary stat row */
   statRow: 'flex items-center gap-2',
-
-  /** Divider/separator */
-  divider: 'pt-3 mt-1 border-t border-border-theme',
 } as const;
 
 const dialog = {
@@ -112,7 +96,6 @@ export const customizerStyles = {
   panel,
   text,
   input,
-  button,
   layout,
   dialog,
 } as const;

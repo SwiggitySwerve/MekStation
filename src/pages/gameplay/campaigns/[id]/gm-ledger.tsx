@@ -5,7 +5,7 @@ import {
   GmCampaignPlayerLedgerView,
 } from '@/components/campaign/gm';
 import { toast } from '@/components/shared/Toast';
-import { resolveCampaignAuthorityFromSession } from '@/lib/campaign/campaignAuthority';
+import { canUseCampaignGmControls } from '@/lib/campaign/campaignAuthority';
 import {
   gmFundsInterventionIntent,
   sendCoopGmIntervention,
@@ -43,13 +43,13 @@ export default function GmLedgerPage(): React.ReactElement {
   if (pendingPage) return pendingPage;
 
   const campaign = getLoadedCampaign(shell);
-  const authority = resolveCampaignAuthorityFromSession(
+  const canUseGmControls = canUseCampaignGmControls(
     campaign.coopSession,
     hostsSession,
   );
   const frame = {
     title: 'GM Ledger',
-    subtitle: authority.canUseGmControls
+    subtitle: canUseGmControls
       ? `${campaign.name} — correct funds, repairs, salvage, time or a battle`
       : `${campaign.name} — corrections the GM has made`,
     currentPage: 'gm-ledger',
@@ -57,7 +57,7 @@ export default function GmLedgerPage(): React.ReactElement {
 
   return (
     <CampaignPageFrameFromShell shell={shell} frame={frame}>
-      {authority.canUseGmControls ? (
+      {canUseGmControls ? (
         <GmCampaignInterventionControlPlane
           campaign={campaign}
           onApplyCampaignUpdate={async (updates) => {

@@ -24,7 +24,7 @@ interface IEmitCritEventsOptions {
   attackerId: string;
   targetId: string;
   critEvents: readonly CriticalHitEvent[];
-  targetAlreadyDestroyed: boolean;
+  targetAlreadyDestroyed?: boolean;
   /**
    * The target's base piloting skill, threaded onto each emitted
    * `psr_triggered` event so consumers do not have to join back to the
@@ -65,36 +65,6 @@ function emitCriticalHitEvent(
   );
 }
 
-function criticalHitResolvedPayload(event: ResolvedCriticalHitEvent) {
-  const p = event.payload;
-  return {
-    unitId: p.unitId,
-    location: p.location,
-    slotIndex: p.slotIndex,
-    componentType: p.componentType,
-    componentName: p.componentName,
-    ...(p.weaponId !== undefined ? { weaponId: p.weaponId } : {}),
-    ...(p.ammoBinId !== undefined ? { ammoBinId: p.ammoBinId } : {}),
-    ...(p.hotLoaded !== undefined ? { hotLoaded: p.hotLoaded } : {}),
-    ...(p.linkedCriticalWeaponId !== undefined
-      ? { linkedCriticalWeaponId: p.linkedCriticalWeaponId }
-      : {}),
-    ...(p.linkedCriticalWeaponName !== undefined
-      ? { linkedCriticalWeaponName: p.linkedCriticalWeaponName }
-      : {}),
-    ...(p.explosionDamage !== undefined
-      ? { explosionDamage: p.explosionDamage }
-      : {}),
-    effect: p.effect,
-    destroyed: p.destroyed,
-    ...(p.missing !== undefined ? { missing: p.missing } : {}),
-    ...(p.breached !== undefined ? { breached: p.breached } : {}),
-    ...(p.edgePointsRemaining !== undefined
-      ? { edgePointsRemaining: p.edgePointsRemaining }
-      : {}),
-  };
-}
-
 function emitCriticalHitResolvedEvent(
   options: IEmitCritEventsOptions,
   event: ResolvedCriticalHitEvent,
@@ -106,7 +76,7 @@ function emitCriticalHitResolvedEvent(
       GameEventType.CriticalHitResolved,
       options.turn,
       options.phase ?? GamePhase.WeaponAttack,
-      criticalHitResolvedPayload(event),
+      event.payload,
       options.attackerId,
     ),
   );

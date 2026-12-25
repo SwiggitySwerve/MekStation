@@ -21,7 +21,11 @@ export function ValidationPanel({
     >
       <ul className="space-y-1">
         {errors.map((err) => (
-          <li key={err.ruleId} className="flex items-start gap-2 text-xs">
+          // One rule can report several times, each with its own message.
+          <li
+            key={`${err.ruleId}: ${err.message}`}
+            className="flex items-start gap-2 text-xs"
+          >
             <span className="shrink-0 font-mono text-red-400">
               [{err.ruleId}]
             </span>

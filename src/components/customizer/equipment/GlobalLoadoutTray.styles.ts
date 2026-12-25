@@ -6,10 +6,8 @@ export const trayStyles = {
   text: {
     primary: 'text-[13px]',
     secondary: 'text-xs',
-    tertiary: 'text-xs',
   },
   gap: 'gap-1.5',
-  row: 'h-7 flex items-center',
   // Neutral raised card; category shows only as the left accent bar.
   equipmentSurface:
     'bg-surface-raised/60 border-border-theme-subtle text-text-theme-primary rounded-md border border-l-4 border-solid',
@@ -31,5 +29,4 @@ export const trayStyles = {
   rowActionCell:
     'border-border-theme-subtle/30 ml-1 flex min-h-11 w-[45px] flex-shrink-0 items-center justify-center border-l',
   categoryDot: 'w-2 h-2 rounded-sm',
-  actionButton: 'opacity-0 group-hover:opacity-100 transition-opacity px-0.5',
 } as const;

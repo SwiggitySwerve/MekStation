@@ -250,7 +250,6 @@ export function restoreCriticalSlotEquipmentWithDiagnostics(
     unitTechBase,
     unitTechBaseMode,
     tonnage,
-    isOmni,
     systems,
   };
   const sourceCells = recognizeResolvedCriticalSlotEntries(
@@ -417,7 +416,6 @@ export function restoreCriticalSlotEquipmentWithDiagnostics(
     unitTechBase,
     unitTechBaseMode,
     tonnage,
-    isOmni,
     systems,
   };
   const { missing } = recognizeResolvedCriticalSlotEntries(
@@ -434,11 +432,4 @@ export function restoreCriticalSlotEquipmentWithDiagnostics(
     unrecoveredCriticalSlots,
     sourceOnlyCriticalSlots: sourceOnlyCriticalSlotsOf(missing, finalInput),
   };
-}
-
-/** Compatibility facade: recovery and its residual always have one owner. */
-export function restoreCriticalSlotEquipment(
-  ...args: Parameters<typeof restoreCriticalSlotEquipmentWithDiagnostics>
-): IMountedEquipmentInstance[] {
-  return restoreCriticalSlotEquipmentWithDiagnostics(...args).equipment;
 }

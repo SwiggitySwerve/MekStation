@@ -2,16 +2,8 @@
  * Campaign.test.ts - Comprehensive tests for Campaign aggregate
  *
  * Tests cover:
- * - ICampaign interface structure
- * - ICampaignOptions interface structure
- * - IMission interface structure
- * - Helper functions (personnel, forces, units, balance, missions)
- * - Type guards (isCampaign, isCampaignOptions, isMission)
- * - Factory functions (createCampaign, createMission, createDefaultCampaignOptions)
- * - Integration tests (campaign with personnel + forces + finances)
+ * - Integration tests (campaign with forces + missions + finances)
  */
-
-import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
 
 import type { IForce } from '../Force';
 import type { IFinances } from '../IFinances';
@@ -19,23 +11,10 @@ import type { IFinances } from '../IFinances';
 import {
   type ICampaign,
   type IMission,
-  getTotalPersonnel,
-  getTotalForces,
   getAllUnits,
-  getBalance,
-  getTotalMissions,
   getMissionsByStatus,
-  getActiveMissions,
-  getForceById,
-  getMissionById,
-  getRootForce,
-  isMission,
-  isCampaignOptions,
-  isCampaign,
   createDefaultCampaignOptions,
-  createMission,
   createCampaign,
-  createCampaignWithData,
 } from '../Campaign';
 import { CampaignType } from '../CampaignType';
 import { MissionStatus, ForceRole, FormationLevel } from '../enums';
@@ -160,24 +139,22 @@ function createTestCampaign(): ICampaign {
 // =============================================================================
 
 describe('Integration Tests', () => {
-  describe('campaign with personnel + forces + finances', () => {
+  describe('campaign with forces + missions + finances', () => {
     it('should correctly aggregate all entities', () => {
       const campaign = createTestCampaign();
 
-      // Personnel — getTotalPersonnel(campaign, count) takes a roster pilot count
-      // explicitly per PR4 of `wire-iperson-hard-cutover` (campaign.personnel deleted).
-      expect(getTotalPersonnel(campaign, 4)).toBe(4);
-
       // Forces
-      expect(getTotalForces(campaign)).toBe(3);
+      expect(campaign.forces.size).toBe(3);
       expect(getAllUnits(campaign)).toHaveLength(4);
 
       // Missions
-      expect(getTotalMissions(campaign)).toBe(3);
-      expect(getActiveMissions(campaign)).toHaveLength(1);
+      expect(campaign.missions.size).toBe(3);
+      expect(getMissionsByStatus(campaign, MissionStatus.ACTIVE)).toHaveLength(
+        1,
+      );
 
       // Finances
-      expect(getBalance(campaign).amount).toBe(1000000);
+      expect(campaign.finances.balance.amount).toBe(1000000);
     });
 
     it('should support complex force hierarchies', () => {
@@ -237,47 +214,23 @@ describe('Integration Tests', () => {
         ),
       );
 
-      const campaign = createCampaignWithData({
-        id: 'campaign-1',
-        name: 'Test',
-        currentDate: new Date(),
-        factionId: 'mercenary',
+      const campaign = {
+        ...createCampaign('Test', 'mercenary'),
         forces,
         rootForceId: 'battalion',
-        missions: new Map(),
-        finances: { transactions: [], balance: Money.ZERO },
-        options: createDefaultCampaignOptions(),
-      });
+      };
 
-      expect(getTotalForces(campaign)).toBe(6);
+      expect(campaign.forces.size).toBe(6);
       expect(getAllUnits(campaign)).toHaveLength(12);
     });
 
     it('should handle empty campaign', () => {
       const campaign = createCampaign('Empty', 'mercenary');
 
-      expect(getTotalPersonnel(campaign, 0)).toBe(0);
-      expect(getTotalForces(campaign)).toBe(0);
+      expect(campaign.forces.size).toBe(0);
       expect(getAllUnits(campaign)).toHaveLength(0);
-      expect(getTotalMissions(campaign)).toBe(0);
-      expect(getBalance(campaign).amount).toBe(0);
-    });
-
-    it('should support large personnel counts', () => {
-      const campaign = createCampaignWithData({
-        id: 'campaign-1',
-        name: 'Large Campaign',
-        currentDate: new Date(),
-        factionId: 'mercenary',
-        forces: new Map(),
-        rootForceId: 'force-root',
-        missions: new Map(),
-        finances: { transactions: [], balance: Money.ZERO },
-        options: createDefaultCampaignOptions(),
-      });
-
-      // Per PR4: getTotalPersonnel takes the live pilot count explicitly.
-      expect(getTotalPersonnel(campaign, 100)).toBe(100);
+      expect(campaign.missions.size).toBe(0);
+      expect(campaign.finances.balance.amount).toBe(0);
     });
 
     it('should correctly calculate balance with starting funds', () => {
@@ -285,8 +238,8 @@ describe('Integration Tests', () => {
         startingFunds: 25000000,
       });
 
-      expect(getBalance(campaign).amount).toBe(25000000);
-      expect(getBalance(campaign).format()).toBe('25,000,000 C-bills');
+      expect(campaign.finances.balance.amount).toBe(25000000);
+      expect(campaign.finances.balance.format()).toBe('25,000,000 C-bills');
     });
   });
 });

@@ -75,20 +75,8 @@ export function isRepresentedVehicleAttacker({
   );
 }
 
-export function normalizeWeaponMountLocation(
-  location: string | null | undefined,
-): string | undefined {
-  if (!location) return undefined;
-
-  const normalized = location
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '_')
-    .replace(/^_+|_+$/g, '');
-
-  if (!normalized) return undefined;
-
-  const aliases: Readonly<Record<string, string>> = {
+const MOUNT_LOCATION_ALIASES: ReadonlyMap<string, string> = new Map(
+  Object.entries({
     hd: 'head',
     h: 'head',
     ct: 'center_torso',
@@ -129,9 +117,26 @@ export function normalizeWeaponMountLocation(
     rr_leg: 'rear_right_leg',
     rrl: 'rear_right_leg',
     rear_right_leg: 'rear_right_leg',
-  };
+  }),
+);
 
-  return aliases[normalized] ?? normalized;
+export function normalizeWeaponMountLocation(
+  location: string | null | undefined,
+): string | undefined {
+  if (!location) return undefined;
+  // Unit states and rosters hold these names already, in either case.
+  const known = MOUNT_LOCATION_ALIASES.get(location.toLowerCase());
+  if (known) return known;
+
+  const normalized = location
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+
+  if (!normalized) return undefined;
+
+  return MOUNT_LOCATION_ALIASES.get(normalized) ?? normalized;
 }
 
 export function isLegMountedWeaponLocation(

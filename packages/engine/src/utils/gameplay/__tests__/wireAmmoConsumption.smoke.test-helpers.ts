@@ -14,7 +14,6 @@
 import { describe, it, expect } from '@jest/globals';
 
 import {
-  FiringArc,
   GameEventType,
   GameSide,
   type IAttackInvalidPayload,

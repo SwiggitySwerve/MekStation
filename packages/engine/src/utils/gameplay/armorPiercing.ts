@@ -33,8 +33,11 @@ export function firesArmorPiercing(
   ammoState: Readonly<Record<string, IAmmoSlotState>> | undefined,
   weapon: { readonly id: string; readonly name?: string },
 ): boolean {
+  // The bin it draws from is one of these, so most units need no search.
+  if (!ammoState || !Object.values(ammoState).some(isArmorPiercingBin))
+    return false;
   return isArmorPiercingBin(
-    findAvailableAmmoBin(ammoState ?? {}, weapon.name ?? weapon.id, weapon.id),
+    findAvailableAmmoBin(ammoState, weapon.name ?? weapon.id, weapon.id),
   );
 }
 

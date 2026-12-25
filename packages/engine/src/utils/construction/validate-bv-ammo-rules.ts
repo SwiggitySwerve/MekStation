@@ -91,10 +91,6 @@ export const AMMO_RESOLUTION_RULES: AmmoResolutionRule[] = [
     ids: (m) => [`ammo-extended-lrm-${m[1]}`],
   },
   {
-    re: /^(?:is\s*)?enhancedlrm(\d+)\s*ammo$/,
-    ids: (m) => [`enhancedlrm${m[1]}`],
-  },
-  {
     re: /^(?:is\s*)?ammo\s+thunderbolt-(\d+)$/,
     ids: (m) => [`thunderbolt-${m[1]}-ammo`, `lrm-ammo`],
   },
@@ -110,14 +106,6 @@ export const AMMO_RESOLUTION_RULES: AmmoResolutionRule[] = [
   {
     re: /^(?:is\s*)?heavy\s*gauss\s*ammo$/,
     ids: (_) => [`heavy-gauss-ammo`],
-  },
-  {
-    re: /^(?:is\s*)?improvedheavygauss\s*ammo$/,
-    ids: (_) => [`improvedheavygauss`],
-  },
-  {
-    re: /^(?:is\s*)?sbgauss(?:rifle)?\s*ammo$/,
-    ids: (_) => [`silver-bullet-gauss`],
   },
   {
     re: /^silver\s*bullet\s*gauss\s*ammo$/,
@@ -208,14 +196,6 @@ export const AMMO_RESOLUTION_RULES: AmmoResolutionRule[] = [
   },
   { re: /^(?:mek\s*)?taser\s*ammo$/, ids: (_) => [`taser-ammo`] },
   {
-    re: /^(?:is\s*)?streaksrm(\d+)\s*ammo$/,
-    ids: (m) => [
-      `is-streak-srm-${m[1]}-ammo`,
-      `streak-srm-${m[1]}-ammo`,
-      `streak-srm-ammo`,
-    ],
-  },
-  {
     re: /^(?:is\s*)?streak\s*srm\s*(\d+)\s*ammo$/,
     ids: (m) => [
       `is-streak-srm-${m[1]}-ammo`,
@@ -244,9 +224,6 @@ export const AMMO_RESOLUTION_RULES: AmmoResolutionRule[] = [
     ids: (_) => [`light-mg-ammo`, `light-machine-gun-ammo-full`],
   },
   { re: /^(?:is\s*)?impgauss\s*ammo$/, ids: (_) => [`impgaussammo`] },
-  { re: /^(?:is\s*)?arrowiv\s+ammo$/, ids: (_) => [`arrowivammo`] },
-  { re: /^(?:is\s*)?arrowiv\s+homing\s*ammo$/, ids: (_) => [`arrowivammo`] },
-  { re: /^(?:is\s*)?arrowiv\s+cluster\s*ammo$/, ids: (_) => [`arrowivammo`] },
   {
     re: /^(?:is\s*)?sniper\s*cannon\s*ammo$/,
     ids: (_) => [`snipercannonammo`, `issnipercannonammo`],
@@ -329,14 +306,6 @@ export const AMMO_RESOLUTION_RULES: AmmoResolutionRule[] = [
     ids: (m) => [`clanrotaryac${m[1]}`, `rac-${m[1]}-ammo`],
   },
   {
-    re: /^cl(?:an)?\s*streaksrm(\d+)\s*ammo$/,
-    ids: (m) => [
-      `clan-streak-srm-${m[1]}-ammo`,
-      `clan-streak-srm-${m[1]}`,
-      `streak-srm-ammo`,
-    ],
-  },
-  {
     re: /^cl(?:an)?\s*streak\s*srm\s*(\d+)\s*ammo$/,
     ids: (m) => [
       `clan-streak-srm-${m[1]}-ammo`,
@@ -345,23 +314,11 @@ export const AMMO_RESOLUTION_RULES: AmmoResolutionRule[] = [
     ],
   },
   {
-    re: /^cl(?:an)?\s*streaklrm(\d+)\s*ammo$/,
-    ids: (m) => [`clan-streak-lrm-${m[1]}-ammo`, `clan-streak-lrm-${m[1]}`],
-  },
-  {
     re: /^cl(?:an)?\s*streak\s*lrm\s*(\d+)\s*ammo$/,
     ids: (m) => [`clan-streak-lrm-${m[1]}-ammo`, `clan-streak-lrm-${m[1]}`],
   },
   { re: /^cl(?:an)?\s*gauss\s*ammo$/, ids: (_) => [`gauss-ammo`] },
-  {
-    re: /^cl(?:an)?\s*apgaussrifle\s*ammo$/,
-    ids: (_) => [`ap-gauss-ammo`, `apgaussrifle`],
-  },
   { re: /^cl(?:an)?\s*impgauss\s*ammo$/, ids: (_) => [`impgaussammo`] },
-  {
-    re: /^cl(?:an)?\s*improvedlrm(\d+)\s*ammo$/,
-    ids: (m) => [`clanimprovedlrm${m[1]}ammo`],
-  },
   {
     re: /^cl(?:an)?\s*machine\s*gun\s*ammo$/,
     ids: (_) => [`mg-ammo`, `ammo-mg-full`],
@@ -382,10 +339,6 @@ export const AMMO_RESOLUTION_RULES: AmmoResolutionRule[] = [
   {
     re: /^cl(?:an)?\s*arrowiv\s*(?:cluster\s*|homing\s*)?ammo$/,
     ids: (_) => [`arrowivammo`],
-  },
-  {
-    re: /^cl(?:an)?\s*plasmacannon\s*ammo$/,
-    ids: (_) => [`clan-plasma-cannon-ammo`, `clplasmacannonammo`],
   },
   {
     re: /^cl(?:an)?\s*plasma\s*cannon\s*ammo$/,
@@ -446,11 +399,6 @@ export const AMMO_RESOLUTION_RULES: AmmoResolutionRule[] = [
     ids: (_) => [`thumpercannonammo`, `isthumpercannonammo`],
   },
 
-  // IS Arrow IV with space (ISArrowIV Ammo vs ISArrowIVAmmo)
-  { re: /^(?:is\s*)?arrowiv\s+ammo$/, ids: (_) => [`arrowivammo`] },
-  { re: /^(?:is\s*)?arrowiv\s+homing\s*ammo$/, ids: (_) => [`arrowivammo`] },
-  { re: /^(?:is\s*)?arrowiv\s+cluster\s*ammo$/, ids: (_) => [`arrowivammo`] },
-
   // Clan Improved LRM ammo (ClanImprovedLRM15Ammo, etc.)
   {
     re: /^cl(?:an)?\s*improved\s*lrm(\d+)\s*ammo$/,
@@ -460,30 +408,10 @@ export const AMMO_RESOLUTION_RULES: AmmoResolutionRule[] = [
     ],
   },
 
-  // IS Heavy/Medium/Light Rifle ammo
-  {
-    re: /^(?:is\s*)?heavy\s*rifle\s*ammo$/,
-    ids: (_) => [`heavy-rifle-ammo`],
-  },
-  {
-    re: /^(?:is\s*)?medium\s*rifle\s*ammo$/,
-    ids: (_) => [`medium-rifle-ammo`],
-  },
-  {
-    re: /^(?:is\s*)?light\s*rifle\s*ammo$/,
-    ids: (_) => [`light-rifle-ammo`],
-  },
-
   // IS HVAC ammo
   {
     re: /^(?:is\s*)?hvac[/-](\d+)\s*ammo$/,
     ids: (m) => [`hvac-${m[1]}-ammo`],
-  },
-
-  // IS LB-X 5 (missing from some patterns)
-  {
-    re: /^(?:is\s*)?lbxac(\d+)\s+cl\s*ammo$/,
-    ids: (m) => [`lb-${m[1]}-x-cluster-ammo`],
   },
 
   // IS Extended LRM ammo
@@ -509,9 +437,6 @@ export const AMMO_RESOLUTION_RULES: AmmoResolutionRule[] = [
     re: /^(?:is\s*)?improved\s*heavy\s*gauss\s*ammo$/,
     ids: (_) => [`improvedheavygauss`],
   },
-
-  // IS APDS ammo (Anti-Personnel Defense System)
-  { re: /^(?:is\s*)?apds\s*ammo$/, ids: (_) => [`ams-ammo`] },
 
   // Clan AP Gauss Rifle ammo
   {

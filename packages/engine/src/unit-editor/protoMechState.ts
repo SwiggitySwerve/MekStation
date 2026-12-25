@@ -300,7 +300,6 @@ export interface ProtoMechStoreActions
 
   // Movement Actions
   setEngineRating: (rating: number) => void;
-  setCruiseMP: (mp: number) => void;
   /**
    * Set base walk MP. Validates against the weight-class cap and re-derives
    * engine rating. The Myomer Booster changes derived Run, not base Walk.

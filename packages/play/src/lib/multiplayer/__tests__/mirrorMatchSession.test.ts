@@ -36,7 +36,6 @@ import { chooseFirstMover } from '@/utils/gameplay/turnSequence';
 import {
   asGameEvent,
   buildMirrorSession,
-  mirrorEvents,
   orderGameEvents,
 } from '../mirrorMatchSession';
 
@@ -339,25 +338,6 @@ describe('buildMirrorSession', () => {
         : event,
     );
     expect(() => buildMirrorSession(redacted)).not.toThrow();
-  });
-});
-
-// =============================================================================
-// mirrorEvents
-// =============================================================================
-
-describe('mirrorEvents', () => {
-  it('returns the ordered event list the mirror was built from', () => {
-    const authoritative = buildAuthoritativeSession();
-    const shuffled = [...authoritative.events].reverse();
-    const ordered = mirrorEvents(shuffled);
-    expect(ordered.map((e) => e.sequence)).toEqual(
-      authoritative.events.map((e) => e.sequence),
-    );
-  });
-
-  it('returns an empty list before any event arrives', () => {
-    expect(mirrorEvents([])).toEqual([]);
   });
 });
 

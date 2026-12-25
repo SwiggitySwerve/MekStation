@@ -38,8 +38,10 @@
 }
 
 /* The nonmodal damage panel takes the caption's place in the grid. The map
-   and playback remain usable. Closing the panel reveals its original opener. */
-.caption:has(> dialog[open]) > :not(dialog) {
+   and playback remain usable. Closing the panel reveals its original opener.
+   Name the parts here: this sheet is served on every page, and `:not(dialog)`
+   made the browser check each new hex of a battle against the rule. */
+.caption:has(> dialog[open]) > :is(div, section) {
   display: none;
 }
 

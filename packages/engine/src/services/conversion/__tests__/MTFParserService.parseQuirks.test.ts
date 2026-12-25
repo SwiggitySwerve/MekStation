@@ -4,10 +4,7 @@
  * Comprehensive tests for parsing MTF (MegaMek Text Format) files into ISerializedUnit format.
  */
 
-import {
-  type MTFParserService,
-  getMTFParserService,
-} from '@/services/conversion/MTFParserService';
+import { MTFParserService } from '@/services/conversion/MTFParserService';
 
 import { withRequiredMtfLines } from './MTFParser.test-helpers';
 
@@ -15,7 +12,7 @@ describe('MTFParserService', () => {
   let service: MTFParserService;
 
   beforeEach(() => {
-    service = getMTFParserService();
+    service = new MTFParserService();
   });
 
   // ============================================================================
