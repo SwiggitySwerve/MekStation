@@ -9,13 +9,12 @@ import { PilotWoundFlash } from '@/components/gameplay/PilotWoundFlash';
 import { HEX_SIZE } from '@/constants/hexMap';
 import { TokenUnitType } from '@/types/gameplay';
 
-import type { IUnitEventState } from './tokenTypes';
-
 import { AerospaceToken } from './AerospaceToken';
 import { BattleArmorToken } from './BattleArmorToken';
 import { InfantryToken } from './InfantryToken';
 import { MechToken } from './MechToken';
 import { ProtoMechToken } from './ProtoMechToken';
+import { EMPTY_EVENT_STATE, type IUnitEventState } from './tokenTypes';
 import { VehicleToken } from './VehicleToken';
 
 /** Half-width of a token body; sizes the pilot-wound ring. */
@@ -29,8 +28,10 @@ const FEEDBACK_RING_RADIUS = HEX_SIZE * 0.7;
  */
 function TokenDamageFeedback({
   eventState,
+  past,
 }: {
   readonly eventState: IUnitEventState;
+  readonly past: IUnitEventState;
 }): React.ReactElement {
   // On the tabletop the map's label layer puts a name tag above the unit.
   const tabletop = useTabletopProjection();
@@ -38,12 +39,14 @@ function TokenDamageFeedback({
     <>
       <PilotWoundFlash
         hitCount={eventState.pilotHitCount}
+        pastCount={past.pilotHitCount}
         unconscious={eventState.unconscious}
         killed={eventState.killed}
         tokenRadius={FEEDBACK_BODY_RADIUS}
       />
       <CritHitOverlay
         critCount={eventState.critCount}
+        pastCount={past.critCount}
         radius={FEEDBACK_RING_RADIUS}
       />
       <DamageFloater
@@ -54,15 +57,19 @@ function TokenDamageFeedback({
   );
 }
 
-/** The per-type token with the shared damage feedback over it. */
+/**
+ * The per-type token with the shared damage feedback over it. `past` is the
+ * state from the events already drawn when the token mounted.
+ */
 export function renderUnitTokenForType(
   renderToken: IUnitToken,
   eventState: IUnitEventState,
+  past: IUnitEventState = EMPTY_EVENT_STATE,
 ): React.ReactElement {
   return (
     <>
       {renderTokenBody(renderToken, eventState)}
-      <TokenDamageFeedback eventState={eventState} />
+      <TokenDamageFeedback eventState={eventState} past={past} />
     </>
   );
 }

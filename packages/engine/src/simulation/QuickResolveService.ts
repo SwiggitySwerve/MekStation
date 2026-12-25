@@ -101,10 +101,7 @@ function yieldToEventLoop(): Promise<void> {
  * (the seed is round-tripped onto the result).
  */
 function generateBaseSeed(): number {
-  if (
-    typeof globalThis !== 'undefined' &&
-    typeof globalThis.crypto?.getRandomValues === 'function'
-  ) {
+  if (typeof globalThis.crypto?.getRandomValues === 'function') {
     const buf = new Uint32Array(1);
     globalThis.crypto.getRandomValues(buf);
     // SeededRandom uses the seed as a uint32 — mask explicitly for clarity.

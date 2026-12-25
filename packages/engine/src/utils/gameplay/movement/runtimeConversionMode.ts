@@ -123,14 +123,11 @@ export function isExplicitQuadVeeVehicleMode(
  * during the Movement phase), backed by `conversionAccounting.ts`.
  */
 export function isRuntimeConversionInProgress(
-  unit:
-    | Pick<
-        IUnitGameState,
-        'pendingConversionStepCount' | 'pendingConversionMpCost'
-      >
-    | undefined,
+  unit: Pick<
+    IUnitGameState,
+    'pendingConversionStepCount' | 'pendingConversionMpCost'
+  >,
 ): boolean {
-  if (!unit) return false;
   return hasPendingConversionMovementCost(pendingConversionMovementCost(unit));
 }
 

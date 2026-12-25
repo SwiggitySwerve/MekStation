@@ -9,24 +9,15 @@
  */
 import type { StateCreator, StoreApi, StoreMutatorIdentifier } from 'zustand';
 
-import type { IEquipmentItem } from '@/types/equipment';
-
 import { resolveCatalogMountedEquipment } from '@/services/equipment/catalogMountedEquipment';
 import { deriveVehicleCrew } from '@/utils/construction/vehicle/crew';
 
 import type { VehicleState } from './vehicleState';
 
-export function resolveVehicleCrewEquipment(
-  equipmentId: string,
-  isAmmo?: boolean,
-): IEquipmentItem | undefined {
-  return resolveCatalogMountedEquipment(equipmentId, isAmmo);
-}
-
 export function withDerivedVehicleCrew<TState extends VehicleState>(
   state: TState,
 ): TState {
-  const crew = deriveVehicleCrew(state, resolveVehicleCrewEquipment);
+  const crew = deriveVehicleCrew(state, resolveCatalogMountedEquipment);
   return crew === state.crewSize ? state : { ...state, crewSize: crew };
 }
 

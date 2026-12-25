@@ -92,8 +92,8 @@ export type ViewerEventProjection =
   | IViewerEventProjectionFailure;
 
 /**
- * Server-internal field projection for a known viewer class. Shadow
- * comparison has durable audience identities but no socket admission
+ * Server-internal field projection for a known viewer class. The
+ * audience digest has durable audience identities but no socket admission
  * context to brand; it reuses this exact field policy rather than
  * maintaining a second authority-field allowlist.
  */

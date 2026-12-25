@@ -43,10 +43,7 @@ import {
   type IRouteAnchor,
   type IRouteLegRequest,
 } from '@/utils/gameplay/movement/intentRouting';
-import {
-  movementModeForPath,
-  movementModeForRange,
-} from '@/utils/gameplay/movement/mode';
+import { movementModeForPath } from '@/utils/gameplay/movement/mode';
 import { calculateMovementHeat } from '@/utils/gameplay/movement/modifiers';
 import {
   canEndMovementAt,
@@ -265,7 +262,7 @@ function jumpFollowOnCells(
         leg.mpCost,
         [request.from.hex, ...leg.path],
         {
-          movementMode: movementModeForRange(
+          movementMode: movementModeForPath(
             MovementType.Jump,
             request.capability,
           ),

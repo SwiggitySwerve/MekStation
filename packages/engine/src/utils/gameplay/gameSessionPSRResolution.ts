@@ -322,21 +322,17 @@ function appendBatchedPsrAftermath(
     return appendUnitStuckForPsrFailure(failedSession, context, batchResult);
   }
 
-  if (batchResult.unitFell) {
-    const failed = firstFailedPsr(batchResult);
-    return appendUnitFall(failedSession, {
-      unitId: context.unitId,
-      pilotingTarget:
-        context.unit.piloting + (failed ? psrModifierTotal(failed) : 0),
-      d6Roller: context.d6Roller,
-      grid: context.grid,
-      drop: failed?.psr.fallDrop,
-      ...fallReasonForFailedPsr(context, batchResult),
-      ...context.fallOverride?.(),
-    });
-  }
-
-  return session;
+  const failed = firstFailedPsr(batchResult);
+  return appendUnitFall(failedSession, {
+    unitId: context.unitId,
+    pilotingTarget:
+      context.unit.piloting + (failed ? psrModifierTotal(failed) : 0),
+    d6Roller: context.d6Roller,
+    grid: context.grid,
+    drop: failed?.psr.fallDrop,
+    ...fallReasonForFailedPsr(context, batchResult),
+    ...context.fallOverride?.(),
+  });
 }
 
 function appendPsrResolved(

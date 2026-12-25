@@ -18,7 +18,6 @@ describe('wizard representative units', () => {
     const prewarmed = await prewarmCatalogBV(
       catalog.filter((entry) => representativeRefs.has(entry.id)),
       service,
-      service.getCatalogVersion(),
     );
     const catalogById = new Map(
       prewarmed.catalog.map((entry) => [entry.id, entry]),

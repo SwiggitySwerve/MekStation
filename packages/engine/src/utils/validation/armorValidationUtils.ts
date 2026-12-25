@@ -13,7 +13,10 @@ import type {
 
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
-import { ARMOR_RATIOS } from '@/utils/armor/armorRatios';
+import {
+  ARMOR_RATIOS,
+  getExpectedArmorCapacity,
+} from '@/utils/armor/armorRatios';
 import {
   getMaxArmorForLocation,
   type IBattleMechArmorLimitOptions,
@@ -58,10 +61,12 @@ function addLocation(
 }
 
 /**
- * Add front torso location with expected max (75% of total torso max)
- * This matches ArmorFills.tsx getTorsoFrontStatusColor calculation
+ * Add one side of a torso with its expected max (75% of the total torso max in
+ * front, 25% behind)
+ * This matches the ArmorFills.tsx torso status colors
  */
-function addFrontTorsoLocation(
+function addTorsoLocation(
+  side: 'front' | 'rear',
   armorByLocation: IArmorByLocation,
   key: string,
   displayName: string,
@@ -75,30 +80,8 @@ function addFrontTorsoLocation(
     torsoLocationKey,
     limitOptions,
   );
-  const expectedFrontMax = Math.round(totalTorsoMax * ARMOR_RATIOS.FRONT);
-  armorByLocation[key] = { current, max: expectedFrontMax, displayName };
-}
-
-/**
- * Add rear torso location with expected max (25% of total torso max)
- * This matches ArmorFills.tsx getTorsoRearStatusColor calculation
- */
-function addRearTorsoLocation(
-  armorByLocation: IArmorByLocation,
-  key: string,
-  displayName: string,
-  torsoLocationKey: string,
-  current: number,
-  tonnage: number,
-  limitOptions?: IBattleMechArmorLimitOptions,
-): void {
-  const totalTorsoMax = getMaxArmorForLocation(
-    tonnage,
-    torsoLocationKey,
-    limitOptions,
-  );
-  const expectedRearMax = Math.round(totalTorsoMax * ARMOR_RATIOS.REAR);
-  armorByLocation[key] = { current, max: expectedRearMax, displayName };
+  const max = getExpectedArmorCapacity(totalTorsoMax)[side];
+  armorByLocation[key] = { current, max, displayName };
 }
 
 const UNIVERSAL_ARMOR_SPECS: readonly ArmorLocationSpec[] = [
@@ -242,21 +225,9 @@ function applyArmorSpec(
 ): void {
   const current = allocation[spec.allocationKey] || 0;
 
-  if (spec.kind === 'frontTorso') {
-    addFrontTorsoLocation(
-      armorByLocation,
-      spec.key,
-      spec.displayName,
-      spec.locationKey,
-      current,
-      tonnage,
-      limitOptions,
-    );
-    return;
-  }
-
-  if (spec.kind === 'rearTorso') {
-    addRearTorsoLocation(
+  if (spec.kind === 'frontTorso' || spec.kind === 'rearTorso') {
+    addTorsoLocation(
+      spec.kind === 'frontTorso' ? 'front' : 'rear',
       armorByLocation,
       spec.key,
       spec.displayName,

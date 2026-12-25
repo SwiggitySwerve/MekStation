@@ -117,6 +117,26 @@ const CONTRACT_DATES = {
   endDate: '3025-07-01T00:00:00.000Z',
 };
 
+/** Saves these changes of the host's campaign. */
+async function saveBody(
+  changes: Partial<SerializedCampaign['body']>,
+): Promise<void> {
+  const stored = record();
+  const saved = await fixture.entry.host.adoptSavedCheckpoint(() =>
+    saveCampaignRecordThroughJournal(
+      new SQLiteEventJournal(getSQLiteService().getDatabase(), nowIso),
+      {
+        purpose: 'checkpoint',
+        envelope: { ...stored, body: { ...stored.body, ...changes } },
+        baseVersion: stored.version,
+        hostInstanceId: getOrCreateHostInstanceId(),
+        occurredAt: nowIso(),
+      },
+    ),
+  );
+  assert.equal(saved.kind, 'ok');
+}
+
 /** The host's saved campaign, with the contract the mission is fought for. */
 async function saveContract(
   crewed: boolean,
@@ -146,29 +166,37 @@ async function saveContract(
         ...newContractRules(CONTRACT_DATES),
       }
     : terms;
-  const saved = await fixture.entry.host.adoptSavedCheckpoint(() =>
-    saveCampaignRecordThroughJournal(
-      new SQLiteEventJournal(getSQLiteService().getDatabase(), nowIso),
-      {
-        purpose: 'checkpoint',
-        envelope: {
-          ...stored,
-          body: {
-            ...stored.body,
-            coopSession: createHostCoopSession('ROOM', fixture.entry.matchId),
-            missions: [['mission-1', contract]],
-            ...(crewed && {
-              rosterProjection: withCrewMember(stored.body.rosterProjection),
-            }),
-          },
-        },
-        baseVersion: stored.version,
-        hostInstanceId: getOrCreateHostInstanceId(),
-        occurredAt: nowIso(),
-      },
-    ),
-  );
-  assert.equal(saved.kind, 'ok');
+  await saveBody({
+    coopSession: createHostCoopSession('ROOM', fixture.entry.matchId),
+    missions: [['mission-1', contract]],
+    ...(crewed && {
+      rosterProjection: withCrewMember(stored.body.rosterProjection),
+    }),
+  });
+}
+
+/** The battle destroys these units on its last volley. */
+function destroying(isHit: (unitId: string) => boolean): void {
+  const { readCoopMissionOutcome: read } = jest.requireActual<
+    typeof import('../coopMissionOutcome')
+  >('../coopMissionOutcome');
+  jest.mocked(readCoopMissionOutcome).mockImplementation(async (...args) => {
+    const outcome = await read(...args);
+    return (
+      outcome && {
+        ...outcome,
+        unitDeltas: outcome.unitDeltas.map((delta) =>
+          isHit(delta.unitId)
+            ? {
+                ...delta,
+                destroyed: true,
+                finalStatus: UnitFinalStatus.Destroyed,
+              }
+            : delta,
+        ),
+      }
+    );
+  });
 }
 
 /** The players give up, which ends the battle and the contract. */
@@ -348,6 +376,40 @@ it("gives a unit's further crew the experience of the battle as well", async () 
   });
 });
 
+it('counts a battle whose unit has left the roster, and does not bring the unit back', async () => {
+  const stored = record();
+  const roster = stored.body.rosterProjection;
+  assert.ok(roster);
+  destroying((unitId) => unitId === 'unit-guest');
+  await saveBody({
+    forces: stored.body.forces.map(([id, force]) => [
+      id,
+      {
+        ...force,
+        unitIds: force.unitIds.filter((unitId) => unitId !== 'unit-guest'),
+      },
+    ]),
+    rosterProjection: {
+      ...roster,
+      units: roster.units.filter(({ unitId }) => unitId !== 'unit-guest'),
+    },
+  });
+
+  await finish();
+
+  const { body } = record();
+  expect(body.processedBattleIds).toEqual([missionMatch]);
+  // Sold is sold: the battle does not bring the unit back.
+  expect(body.rosterProjection?.units.map(({ unitId }) => unitId)).toEqual(
+    roster.units
+      .map(({ unitId }) => unitId)
+      .filter((id) => id !== 'unit-guest'),
+  );
+  expect(Object.keys(fixture.entry.host.getState().rosterUnits)).toEqual([
+    'unit-host',
+  ]);
+});
+
 describe('the game master corrects a counted battle', () => {
   const salvagePool = () => fixture.entry.host.getState().salvagePool;
 
@@ -375,29 +437,6 @@ describe('the game master corrects a counted battle', () => {
     correction: IBattleCorrection,
   ) => ({ matchId, baseVersion, correction, reason: 'The volley missed.' });
 
-  /** The battle destroys these units on its last volley. */
-  function destroying(isHit: (unitId: string) => boolean): void {
-    const { readCoopMissionOutcome: read } = jest.requireActual<
-      typeof import('../coopMissionOutcome')
-    >('../coopMissionOutcome');
-    jest.mocked(readCoopMissionOutcome).mockImplementation(async (...args) => {
-      const outcome = await read(...args);
-      return (
-        outcome && {
-          ...outcome,
-          unitDeltas: outcome.unitDeltas.map((delta) =>
-            isHit(delta.unitId)
-              ? {
-                  ...delta,
-                  destroyed: true,
-                  finalStatus: UnitFinalStatus.Destroyed,
-                }
-              : delta,
-          ),
-        }
-      );
-    });
-  }
   afterEach(() => {
     jest
       .mocked(readCoopMissionOutcome)

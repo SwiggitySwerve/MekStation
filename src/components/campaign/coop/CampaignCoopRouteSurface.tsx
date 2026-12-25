@@ -74,8 +74,9 @@ import { useGuestProposals } from './useGuestProposals';
  * The campaign-detail sub-routes that surface guest proposal controls.
  * Mirrors the 5 mutation-surface sub-routes called out by task 2.2
  * (`personnel`, `mech-bay`, `hiring`, `contract-market`, `finances`),
- * plus the dashboard which is host-side-only, and the starmap and repair bay,
- * where the host's changes need its connection and guests have no proposal.
+ * plus the dashboard which is host-side-only, and the starmap, repair bay,
+ * unit market, forces and missions, where the host's changes need its
+ * connection, a guest follows them, and guests have no proposal.
  */
 export type CampaignCoopRouteId =
   | 'dashboard'
@@ -86,7 +87,9 @@ export type CampaignCoopRouteId =
   | 'finances'
   | 'starmap'
   | 'repair-bay'
-  | 'unit-market';
+  | 'unit-market'
+  | 'forces'
+  | 'missions';
 
 /**
  * Build the proposal actions for a given campaign sub-route. Each action
@@ -171,6 +174,10 @@ function buildActionsForRoute(
       return [];
     case 'unit-market':
       // Only the host trades; there is no purchase or sale proposal.
+      return [];
+    case 'forces':
+    case 'missions':
+      // A guest only follows the host here.
       return [];
     default: {
       const exhaustive: never = routeId;
@@ -478,8 +485,9 @@ export function CampaignCoopRouteSurface(
               <div>
                 <dt className="text-sky-300/80">Salvage</dt>
                 <dd data-testid="guest-mirror-salvage">
-                  {guestMirrorSummary.salvagePool?.toLocaleString() ??
-                    'pending'}
+                  {guestMirrorSummary.salvagePool === undefined
+                    ? 'pending'
+                    : wholeCBills(guestMirrorSummary.salvagePool)}
                 </dd>
               </div>
               <div>

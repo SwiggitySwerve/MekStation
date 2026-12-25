@@ -7,6 +7,7 @@ import type {
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import { Facing, GameSide, LockState, MovementType } from '@/types/gameplay';
 
+import { isLegLocation } from '../hitLocation';
 import {
   type IPSRResult,
   PSRTrigger,
@@ -38,7 +39,6 @@ import {
   createSuperchargerFailurePSR,
   createSwampBogDownPSR,
   getMASCOrSuperchargerFailureTargetNumber,
-  isLegLocation,
   resolveAllPSRs,
   resolvePSR,
 } from '../pilotingSkillRolls';

@@ -57,16 +57,7 @@ export const TRIPOD_LOCATIONS: MechLocation[] = [
 /**
  * LAM location set (same as biped in mech mode)
  */
-export const LAM_LOCATIONS: MechLocation[] = [
-  MechLocation.HEAD,
-  MechLocation.CENTER_TORSO,
-  MechLocation.LEFT_TORSO,
-  MechLocation.RIGHT_TORSO,
-  MechLocation.LEFT_ARM,
-  MechLocation.RIGHT_ARM,
-  MechLocation.LEFT_LEG,
-  MechLocation.RIGHT_LEG,
-];
+export const LAM_LOCATIONS: MechLocation[] = BIPED_LOCATIONS;
 
 /**
  * QuadVee location set (same as quad)

@@ -9,12 +9,9 @@ import {
 } from '@/types/gameplay';
 import { entryAt, itemAt } from '@/utils/indexed';
 
-import type { ILiveWeaponCandidate } from './attackLegality';
-
 import { consumeAmmo, isEnergyWeapon } from './ammoTracking';
 import {
   checkReactiveAMSDefenderEligibility,
-  checkReactiveAMSMountLegality,
   countPriorAMSUsesThisTurn,
   getEligibleReactiveAMSMounts,
   hasAlreadyInterceptedIncomingAttack,
@@ -31,6 +28,10 @@ import {
   isSingleMissileWeapon,
   type IIncomingMissileHit,
 } from './amsEligibilityAssignment';
+import {
+  getLiveWeaponLegality,
+  type ILiveWeaponCandidate,
+} from './attackLegality';
 import {
   getDeclaredAttackLifecycle,
   isExplicitIndirectWeapon,
@@ -94,7 +95,7 @@ function canSelectedAMSIntercept(input: {
   }
 
   if (
-    !checkReactiveAMSMountLegality(
+    !getLiveWeaponLegality(
       { weaponId: mount.weaponId, weaponName: mount.weaponName },
       targetState,
       { roster: input.targetRoster },
@@ -316,10 +317,6 @@ export function assignPhaseAMS(
   );
 }
 
-function diceRollToArray(roll: ReturnType<DiceRoller>): readonly number[] {
-  return [...roll.dice];
-}
-
 export function resolveSelectedAMSCluster(input: {
   readonly clusterModifier?: number;
   readonly streakLockBroken?: boolean;
@@ -406,9 +403,7 @@ export function resolveSelectedAMSCluster(input: {
       isStreakLauncher(input.weaponId, input.weaponName);
     const clusterDice: number[] = [];
     const parts = rollClusterParts(rackSize, () => {
-      const dice = streakClusterRoll
-        ? [11]
-        : diceRollToArray(input.diceRoller());
+      const dice = streakClusterRoll ? [11] : input.diceRoller().dice;
       clusterDice.push(...dice);
       return dice.reduce((sum, die) => sum + die, 0);
     });

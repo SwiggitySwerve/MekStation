@@ -50,8 +50,7 @@ import {
   getHexCoverInfo,
   getTargetCoverInfo,
   targetCoverOptionsForUnitState,
-  tokenUsesMekHorizontalCover,
-  tokenUsesMekWaterCover,
+  tokenUsesMekCover,
 } from '../terrainCover';
 import { calculateToHit } from '../toHit/calculate';
 import {
@@ -256,25 +255,19 @@ describe('Cover eligibility — prone BattleMech vs partial cover (3C)', () => {
 
   it('denies token-level Mek cover helpers when a Mech token is prone', () => {
     expect(
-      tokenUsesMekHorizontalCover({
+      tokenUsesMekCover({
         unitType: TokenUnitType.Mech,
         isProne: true,
       }),
     ).toBe(false);
     expect(
-      tokenUsesMekWaterCover({
-        unitType: TokenUnitType.Mech,
-        isProne: true,
-      }),
-    ).toBe(false);
-    expect(
-      tokenUsesMekHorizontalCover({
+      tokenUsesMekCover({
         unitType: TokenUnitType.Mech,
         isProne: false,
       }),
     ).toBe(true);
     expect(
-      tokenUsesMekWaterCover({
+      tokenUsesMekCover({
         unitType: TokenUnitType.Mech,
       }),
     ).toBe(true);

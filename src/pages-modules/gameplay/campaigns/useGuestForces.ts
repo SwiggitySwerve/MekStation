@@ -12,7 +12,7 @@ import {
 import { followCampaignSyncSeat } from '@/lib/campaign/coop/campaignSyncTransportSeat';
 import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
-import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
+import { readGuestCampaignAgain } from '@/stores/campaign/coopCampaignProjection';
 
 /** Whether the host's forces, or the units in them, differ from these. */
 function forcesDiffer(
@@ -87,8 +87,7 @@ export function useGuestForces(campaign: ICampaign | null): void {
     const stopFollowing = followCampaignSyncSeat(
       { matchId, campaignId, playerId, role: 'guest' },
       (transport) => {
-        const readAgain = (): void =>
-          void useCampaignPersistenceStore.getState().loadCampaign(campaignId);
+        const readAgain = (): void => void readGuestCampaignAgain(campaignId);
         const offReconnect = transport.onReconnecting?.((reconnecting) => {
           if (!reconnecting) readAgain();
         });

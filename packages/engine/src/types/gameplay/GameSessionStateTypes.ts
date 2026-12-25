@@ -44,7 +44,11 @@ import type {
   SideRecord,
 } from './GameSessionCoreTypes';
 import type { IRepresentedGroundObjectState } from './GameSessionGroundObjectEvents';
-import type { IGameEvent } from './GameSessionStatusEvents';
+import type {
+  IGameEvent,
+  ITerrainChangedPayload,
+  MapEdge,
+} from './GameSessionStatusEvents';
 import type { IGameConfig, IGameUnit } from './GameSessionUnitTypes';
 import type {
   Facing,
@@ -854,7 +858,7 @@ export interface IUnitGameState {
   readonly pendingPods?: readonly {
     readonly marker: 'narc' | 'inarc';
     readonly teamId: string;
-    readonly podType?: 'homing' | 'ecm' | 'haywire' | 'nemesis';
+    readonly podType?: INarcPodType;
     readonly location?: string;
   }[];
   /** Where each team's Narc pods sit, for pods that leave with a location. */
@@ -902,7 +906,7 @@ export interface IUnitGameState {
    * once on `RetreatTriggered`
    * and locked. `undefined` until retreat begins.
    */
-  readonly retreatTargetEdge?: 'north' | 'south' | 'east' | 'west';
+  readonly retreatTargetEdge?: MapEdge;
   /**
    * Set `true` by the `UnitRetreated` reducer once a retreating unit
    * reaches its target
@@ -1000,12 +1004,7 @@ export interface IGameTerrainOverride {
   readonly hex: IHexCoordinate;
   readonly terrain: string;
   readonly elevation?: number;
-  readonly reason?:
-    | 'battlefield_wreckage'
-    | 'damageable_cover_hit'
-    | 'weapons_fire'
-    | 'fire'
-    | 'smoke';
+  readonly reason?: ITerrainChangedPayload['reason'];
   readonly sourceEventId?: string;
   readonly sourceUnitId?: string;
   readonly optionalRule?: string;

@@ -145,6 +145,7 @@ export default function ForcesPage(): React.ReactElement {
       subtitle={campaign.name}
       currentPage="forces"
       breadcrumbs={breadcrumbs}
+      coopRouteId="forces"
     >
       {!rootForce ? (
         <EmptyState

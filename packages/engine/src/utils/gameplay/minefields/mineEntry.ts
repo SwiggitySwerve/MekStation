@@ -98,7 +98,6 @@ type MineStep = {
   readonly terrainEntered?: string;
 };
 
-const DEFAULT_MINE_DETONATION_TARGET = 9;
 const EAGLE_EYES_MINE_DETONATION_TARGET_MODIFIER = 2;
 const FALL_MINE_DETONATION_TARGET = 12;
 /** Damage comes in blows of five (TWGameManager.java:8152-8161). */
@@ -422,7 +421,7 @@ function burnTogether(
 function detonates(
   unit: IUnitGameState,
   d6Roller: D6Roller,
-  baseTarget = DEFAULT_MINE_DETONATION_TARGET,
+  baseTarget: number,
 ): boolean {
   const target =
     baseTarget +

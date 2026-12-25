@@ -79,8 +79,6 @@ it('keeps unsupported carrying-space mass unavailable', () => {
   });
 });
 
-// Test-first controls/lift acceptance: these fields are absent on the refactor head.
-
 const base = createDefaultVehicleState({
   name: 'Controls/lift',
   tonnage: 20,

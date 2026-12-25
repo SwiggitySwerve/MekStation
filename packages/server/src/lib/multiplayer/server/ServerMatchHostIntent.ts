@@ -4,10 +4,7 @@ import type {
   IMatchMeta,
   IMatchStore,
 } from '@/lib/multiplayer/server/IMatchStore';
-import type {
-  JournalAuthorityRecovery,
-  ShadowComparisonRecord,
-} from '@/lib/multiplayer/server/matchJournalAuthority';
+import type { JournalAuthorityRecovery } from '@/lib/multiplayer/server/matchJournalAuthority';
 import type { IDecideCommandBatchDeps } from '@/lib/multiplayer/server/matchJournalAuthority';
 import type { MatchRollbackBlockedReason } from '@/lib/multiplayer/server/matchRollbackReaderSelection';
 import type { AcceptedIntentTracker } from '@/lib/multiplayer/server/reconnection/AcceptedIntentTracker';
@@ -72,10 +69,6 @@ import type { ICommandRejectionAuditPort } from './audit/CommandRejectionAudit';
 import type { MatchViewerHead } from './matchViewerHead';
 
 import { leadsFoggedMatch } from './fogFrames';
-import {
-  runLegacyShadowComparison,
-  shadowAudienceInput,
-} from './journalAuthorityShadow';
 import { awaitsLaunch } from './lobby/lobbyPresence';
 import { markMatchCompleted } from './matchCompletion';
 import { admitMatchIntent } from './matchIntentIdentity';
@@ -91,12 +84,10 @@ import {
 } from './ServerMatchHostPublication';
 import { UNIT_CONTROL_INTENT_PREFIX } from './ServerMatchHostUnitControl';
 
-/** Per-host journal-authority handle. Absent / disabled = live dispatch. */
+/** Per-host journal-authority handle. Absent = live dispatch. */
 export interface IJournalAuthorityHostHandle {
-  readonly enabled: boolean;
   /** A committed batch still awaiting verified adoption and publication. */
   readonly pendingCommandId?: string;
-  readonly shadow: boolean;
   readonly decideDeps: IDecideCommandBatchDeps;
   readonly d6: () => number;
   replaceSession(session: InteractiveSession): void;
@@ -104,7 +95,6 @@ export interface IJournalAuthorityHostHandle {
   setLastBroadcastSeq(sequence: number): void;
   publishDurableCombatOutcome(): Promise<void>;
   recordRecovery(recovery: JournalAuthorityRecovery | null): void;
-  recordShadowComparison(record: ShadowComparisonRecord): void;
 }
 
 /**
@@ -358,7 +348,7 @@ export async function handleIntent(
       admission.diagnostic,
     );
   }
-  if (admission.kind === 'committed' && ctx.journalAuthority?.enabled) {
+  if (admission.kind === 'committed' && ctx.journalAuthority) {
     const result = await resumeCommittedCommand(
       ctx,
       ctx.journalAuthority,
@@ -386,7 +376,7 @@ export async function handleIntent(
   if (
     envelope.intentId != null &&
     ctx.acceptedIntents.isDuplicate(envelope.intentId) &&
-    ctx.journalAuthority?.enabled !== true
+    !ctx.journalAuthority
   ) {
     return rejectCommand(
       ctx,
@@ -448,7 +438,7 @@ export async function handleIntent(
 
   const intentFingerprint =
     admission.kind === 'fresh' ? admission.intentFingerprint : undefined;
-  if (ctx.journalAuthority?.enabled) {
+  if (ctx.journalAuthority) {
     const result = await commitJournalAuthorityCommand(
       ctx,
       envelope,
@@ -463,9 +453,7 @@ export async function handleIntent(
   }
 
   const rollbackDice = ctx.installFreshCapture();
-  const headIndex = ctx.session.getSession().events.length;
   let newEvents: readonly IGameEvent[] = [];
-  let shadowEvents: readonly IGameEvent[] = [];
   try {
     await ctx.session.withValidatedCommand(
       () => dispatchToEngine(ctx.session, envelope.intent),
@@ -473,10 +461,9 @@ export async function handleIntent(
         requireIntentProgress(produced);
         // Include facts appended before this dispatch, such as domain lock
         // events. Validation must cover the same batch the cursor drains.
-        shadowEvents = ctx.stampRollsOnNewEvents(ctx.peekNewEvents());
         newEvents = stampIntentIdOnNewEvents(
           envelope.intentId,
-          shadowEvents,
+          ctx.stampRollsOnNewEvents(ctx.peekNewEvents()),
         ).map((event) =>
           prepareEventForSerialization(event, 'match-broadcast'),
         );
@@ -504,17 +491,6 @@ export async function handleIntent(
   // Only a readable batch can advance the publication cursor. Its stamps
   // were included in validation, before retaining the live command state.
   ctx.drainNewEvents();
-  if (ctx.journalAuthority?.shadow === true) {
-    const audience = await shadowAudienceInput(ctx.store, ctx.matchId);
-    runLegacyShadowComparison(ctx.journalAuthority, {
-      liveSession: ctx.session,
-      headIndex,
-      liveEvents: shadowEvents,
-      intent: envelope.intent,
-      intentId: envelope.intentId,
-      ...(audience !== null ? { audience } : {}),
-    });
-  }
   const published = await commitThenPublish({
     matchId: ctx.matchId,
     events: newEvents,
@@ -613,7 +589,7 @@ async function refuseUnauthorizedCommand(
           error.message,
           envelope.intentId,
         ),
-        ...(ctx.journalAuthority?.enabled
+        ...(ctx.journalAuthority
           ? { recoveryAction: RETRY_PENDING_ADMISSION }
           : {}),
       };

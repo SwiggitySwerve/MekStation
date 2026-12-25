@@ -515,7 +515,7 @@ export function indirectWithDirectLosBlockedReason(
  *
  * When both NARC and iNarc are true, NARC takes precedence (basis='narc').
  */
-function rejectedIndirectResult(reason: string): IIndirectFireResult {
+export function rejectedIndirectResult(reason: string): IIndirectFireResult {
   return {
     permitted: false,
     reason,
