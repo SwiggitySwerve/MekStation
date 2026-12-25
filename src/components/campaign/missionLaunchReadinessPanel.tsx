@@ -6,6 +6,7 @@ import type {
   IMissionReadinessProjection,
   IMissionReadinessUnitProjection,
 } from '@/lib/campaign/readiness/missionReadinessProjection';
+import type { ArrivalOf } from '@/lib/campaign/readiness/useMissionArrivals';
 import type { RecordedHouseRules } from '@/types/gameplay/HouseRules';
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
@@ -55,6 +56,13 @@ function launchReadinessLabel(projection: IMissionReadinessProjection): string {
   return `Ready with warnings (${projection.warnings.length})`;
 }
 
+/** When a unit is at the battle, in words. */
+export function arrivalWords(arrival: ReturnType<ArrivalOf>): string {
+  if (arrival === 'start') return 'on the Map';
+  if (arrival === 'later') return 'Later';
+  return `on Turn ${arrival.turn}${arrival.delayed ? ' (Delayed)' : ''}`;
+}
+
 /** Shared reason and remediation display for campaign readiness surfaces. */
 export function UnitReadinessReasons({
   unitId,
@@ -97,11 +105,14 @@ export function UnitReadinessReasons({
 }
 
 export function MissionReadinessPanel({
+  arrivalOf,
   battleRules,
   buildCustomizeHref,
   projection,
   onToggleUnit,
 }: {
+  /** Absent when everybody starts on the map. */
+  readonly arrivalOf?: ArrivalOf;
   /** Resolved from the campaign's committed selection, never a draft. Public
    * campaigns have none today, so their launch records no rules. */
   readonly battleRules?: RecordedHouseRules;
@@ -175,6 +186,18 @@ export function MissionReadinessPanel({
                       <CampaignFact icon="equipment" word="Repairs">
                         {unitProjection.repairTicketCount}
                       </CampaignFact>
+                      {arrivalOf && (
+                        <CampaignFact
+                          icon="clock"
+                          word="Arrival"
+                          data-testid={`mission-arrival-${unit.unitId}`}
+                        >
+                          {arrivalOf(unit.unitId) === 'start'
+                            ? 'Starts'
+                            : 'Arrives'}{' '}
+                          {arrivalWords(arrivalOf(unit.unitId))}
+                        </CampaignFact>
+                      )}
                     </span>
                   </span>
                 }

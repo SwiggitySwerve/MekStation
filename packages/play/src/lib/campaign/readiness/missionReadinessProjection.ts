@@ -69,6 +69,8 @@ export interface BuildMissionReadinessProjectionInput {
   readonly pilots?: readonly ICampaignRosterEntry[];
   readonly repairBay?: readonly IRepairBayItem[];
   readonly selectedRosterUnitIds?: readonly string[];
+  /** Units at the battle from the start; only they are ticked beforehand. */
+  readonly present?: ReadonlySet<string>;
   readonly catalog?: CanonicalCombatCatalogSnapshot;
   /** Stored-copy verdicts for catalog misses (`useAssignedDesignAdmissions`). */
   readonly assignedDesigns?: IAssignedDesignAdmissions;
@@ -164,6 +166,7 @@ export function buildMissionReadinessProjection({
   campaign,
   authority,
   selectedRosterUnitIds,
+  present,
   catalog,
   assignedDesigns,
   airRefusals,
@@ -195,10 +198,11 @@ export function buildMissionReadinessProjection({
       airRefusal: airRefusals?.get(unit.unitId),
     }),
   );
+  const ready = projected.filter((unit) => unit.status !== 'blocked');
+  const atBattle = ready.filter(({ unit }) => present?.has(unit.unitId));
   const selectedIds =
     selectedRosterUnitIds === undefined
-      ? projected
-          .filter((unit) => unit.status !== 'blocked')
+      ? (atBattle.length > 0 ? atBattle : ready)
           .slice(0, PRESELECTED_UNITS)
           .map((unit) => unit.unit.unitId)
       : uniqueIds(selectedRosterUnitIds);

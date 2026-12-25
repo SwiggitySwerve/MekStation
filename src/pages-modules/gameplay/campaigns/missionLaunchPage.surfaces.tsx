@@ -3,6 +3,7 @@ import React from 'react';
 
 import type { BreadcrumbItem } from '@/components/ui';
 import type { IMissionReadinessProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
+import type { ArrivalOf } from '@/lib/campaign/readiness/useMissionArrivals';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContractBattle } from '@/types/campaign/ContractBattle';
 
@@ -24,7 +25,10 @@ import { RulesLevel } from '@/types/enums/RulesLevel';
 import { titleWords } from '@/utils/formatting/titleWords';
 import { generateUUID } from '@/utils/uuid';
 
-import { MissionReadinessPanel } from '../../../components/campaign/missionLaunchReadinessPanel';
+import {
+  arrivalWords,
+  MissionReadinessPanel,
+} from '../../../components/campaign/missionLaunchReadinessPanel';
 import { battleFacts } from './missionContractDisplay';
 import { groundWords, MissionGroundControl } from './MissionGroundControl';
 import { type MissionGround, missionMap } from './missionLaunchPage.helpers';
@@ -45,6 +49,8 @@ interface ISinglePlayerMissionLaunchSurfaceProps {
   readonly readinessProjection: IMissionReadinessProjection;
   /** The battle's air leaves the player nobody to send. */
   readonly nobodyCanFight: boolean;
+  /** Absent when everybody starts on the map. */
+  readonly arrivalOf?: ArrivalOf;
 }
 
 interface ICoopMissionLaunchSurfaceProps {
@@ -109,6 +115,23 @@ function NobodyCanFight({
   );
 }
 
+/** How many of the chosen units arrive when, the late ones last. */
+function arrivalSummary(
+  { selectedRosterUnitIds }: IMissionReadinessProjection,
+  arrivalOf: ArrivalOf,
+): string {
+  const turnOf = (arrival: ReturnType<ArrivalOf>) =>
+    typeof arrival === 'object' ? arrival.turn : arrival === 'start' ? 0 : 99;
+  const counts = new Map<string, number>();
+  for (const arrival of selectedRosterUnitIds
+    .map(arrivalOf)
+    .toSorted((a, b) => turnOf(a) - turnOf(b))) {
+    const words = arrivalWords(arrival);
+    counts.set(words, (counts.get(words) ?? 0) + 1);
+  }
+  return Array.from(counts, ([words, count]) => `${count} ${words}`).join(', ');
+}
+
 function directLaunchButtonLabel({
   isLaunching,
   warningCount,
@@ -133,6 +156,7 @@ export function SinglePlayerMissionLaunchSurface({
   onToggleRosterUnit,
   readinessProjection,
   nobodyCanFight,
+  arrivalOf,
 }: ISinglePlayerMissionLaunchSurfaceProps): React.ReactElement {
   return (
     <PageLayout
@@ -152,6 +176,7 @@ export function SinglePlayerMissionLaunchSurface({
           {nobodyCanFight && <NobodyCanFight campaign={loadedCampaign} />}
 
           <MissionReadinessPanel
+            arrivalOf={arrivalOf}
             projection={readinessProjection}
             onToggleUnit={onToggleRosterUnit}
             buildCustomizeHref={(unitId) =>
@@ -183,9 +208,23 @@ export function SinglePlayerMissionLaunchSurface({
                   label: 'Units Selected',
                   value: `${readinessProjection.selectedUnits.length} / ${readinessProjection.units.length}`,
                 },
+                ...(arrivalOf
+                  ? [
+                      {
+                        label: 'Arrival',
+                        value: arrivalSummary(readinessProjection, arrivalOf),
+                      },
+                    ]
+                  : []),
                 ...(battle ? battleFacts(battle, loadedCampaign.forces) : []),
               ]}
             />
+            {arrivalOf && (
+              <p className="text-text-theme-secondary mt-3 text-sm">
+                Units from outside the battle&apos;s force arrive later. The
+                part of the enemy that answers them comes later too.
+              </p>
+            )}
             <Notice className="mt-3" data-testid="mission-launch-error">
               {launchError}
             </Notice>

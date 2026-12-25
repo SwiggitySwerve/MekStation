@@ -215,7 +215,12 @@ describe('an impossible start hex', () => {
 });
 
 describe('a force too wide for its row', () => {
-  const session = (radius: number, players: number, opponents: number) =>
+  const session = (
+    radius: number,
+    players: number,
+    opponents: number,
+    late: Partial<IGameUnit> = {},
+  ) =>
     createGameSession(
       {
         mapRadius: radius,
@@ -234,6 +239,8 @@ describe('a force too wide for its row', () => {
           gunnery: 4,
           piloting: 5,
           ...mek,
+          // Everybody after the first lance of the player's.
+          ...(index >= 4 && index < players ? late : {}),
         }),
       ),
     );
@@ -263,6 +270,13 @@ describe('a force too wide for its row', () => {
         expect(hexDistance(hex, { q: 0, r: 0 })).toBeLessThanOrEqual(radius);
     },
   );
+
+  it('counts nobody who arrives later', () => {
+    const lance = (late?: Partial<IGameUnit>, players = 12) =>
+      hexesOf(session(8, players, 4, late), GameSide.Player).slice(0, 4);
+    expect(lance({ arrivesOnTurn: 5 })).toEqual(lance(undefined, 4));
+    expect(lance()).not.toEqual(lance(undefined, 4));
+  });
 
   it('leaves a force that fits its row where it always stood', () => {
     const battled = session(8, 6, 11);

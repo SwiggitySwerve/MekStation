@@ -30,6 +30,7 @@ import {
   hasCoopSession,
 } from '@/lib/campaign/coop/coopMissionLaunchAttempt';
 import { whyCampaignUnitStaysHome } from '@/lib/campaign/coop/missionForces';
+import { reinforcementTerms } from '@/lib/campaign/encounter/missionArrivals';
 import { useDayAdvanceInFlight } from '@/lib/campaign/hooks/useDayAdvanceInFlight';
 import { useHostsCoopSession } from '@/lib/campaign/hooks/useHostsCoopSession';
 import { harmfulBattleAir } from '@/lib/campaign/readiness/airReadiness';
@@ -37,12 +38,14 @@ import { buildMissionReadinessProjection } from '@/lib/campaign/readiness/missio
 import { useAirRefusals } from '@/lib/campaign/readiness/useAirRefusals';
 import { useAssignedDesignAdmissions } from '@/lib/campaign/readiness/useAssignedDesignAdmissions';
 import { useCombatCatalog } from '@/lib/campaign/readiness/useCombatCatalog';
+import { useMissionArrivals } from '@/lib/campaign/readiness/useMissionArrivals';
 import { useReadinessAuthority } from '@/lib/campaign/readiness/useReadinessAuthority';
 import {
   getLoadedCampaign,
   renderPendingCampaignPage,
   useCampaignPageShell,
 } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
+import { useCommandRoster } from '@/pages-modules/gameplay/campaigns/ForceCommand';
 import {
   type IMissionPlayer,
   MissionForcesPanel,
@@ -117,6 +120,14 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
   const mission = missionForCampaign(campaign, missionKey);
   const battle = battleToFight(mission, battleKey);
   const airRefusals = useAirRefusals(rosterUnits, harmfulBattleAir(battle));
+  const commandRoster = useCommandRoster();
+  const terms = useMemo(
+    () =>
+      campaign
+        ? reinforcementTerms(campaign, missionKey, battle, commandRoster)
+        : undefined,
+    [campaign, missionKey, battle, commandRoster],
+  );
   const [selectedRosterUnitIds, setSelectedRosterUnitIds] = useState<
     readonly string[] | null
   >(null);
@@ -134,6 +145,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
         pilots: rosterPilots,
         repairBay: selectRepairBay(campaign ?? null),
         selectedRosterUnitIds: selectedRosterUnitIds ?? undefined,
+        present: terms?.present,
         baseCampaignHref: campaign
           ? `/gameplay/campaigns/${encodeURIComponent(campaign.id)}`
           : undefined,
@@ -149,7 +161,13 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
       rosterPilots,
       rosterUnits,
       selectedRosterUnitIds,
+      terms,
     ],
+  );
+  const arrivalOf = useMissionArrivals(
+    terms,
+    rosterUnits,
+    readinessProjection.selectedRosterUnitIds,
   );
 
   const [launchError, setLaunchError] = useState<string | null>(null);
@@ -275,6 +293,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
   if (!hasCoopSession(loadedCampaign)) {
     return (
       <SinglePlayerMissionLaunchSurface
+        arrivalOf={arrivalOf}
         breadcrumbs={shell.breadcrumbs}
         battle={battle}
         customizerResult={customizerResult}

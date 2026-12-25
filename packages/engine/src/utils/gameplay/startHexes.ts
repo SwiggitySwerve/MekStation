@@ -165,8 +165,11 @@ function ranks(
   if (!campaignDeployment) return units;
   const starts = new Map<number, IHexCoordinate>();
   for (const side of [1, -1]) {
+    // A unit that arrives later needs no place yet.
     const force = [...units.keys()].filter(
-      (index) => itemAt(placements, index).position.r * side > 0,
+      (index) =>
+        !itemAt(units, index).arrivesOnTurn &&
+        itemAt(placements, index).position.r * side > 0,
     );
     const rows = force.map((index) => itemAt(placements, index).position.r);
     if (new Set(rows).size <= 1) continue;
