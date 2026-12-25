@@ -439,12 +439,14 @@ export interface IUnitGameState {
   /** Hexes moved this turn */
   readonly hexesMovedThisTurn: number;
   /**
-   * Set while a unit whose move a fall or sideslip ended may still move: the
-   * MP and hexes used. Cleared when its movement locks or the turn ends.
+   * Set while a unit whose move a fall or sideslip ended, or which set off a
+   * mine on the way, may still move: the MP and hexes used. Cleared when its movement locks or the turn ends.
    */
   readonly movingOnAfterFall?: {
     readonly mpSpent: number;
     readonly hexesMoved: number;
+    /** It set off a mine and is still up. */
+    readonly mine?: true;
   };
   /**
    * MP the unit's movement spent this turn and the turn before. Kept only for
@@ -1061,6 +1063,8 @@ export interface IGameState {
   readonly wholeTorsoLoss?: true;
   /** From the opening; see `IGameCreatedPayload.meleeDamageOnce`. */
   readonly meleeDamageOnce?: true;
+  /** From the opening; see `IGameCreatedPayload.minesMetOnTheWay`. */
+  readonly minesMetOnTheWay?: true;
   /** Derived only from the recorded live turn release. Absent for older battles. */
   readonly sequencedTurns?: true;
   /** Immutable projection of the opening choices, never an editable encounter option. */

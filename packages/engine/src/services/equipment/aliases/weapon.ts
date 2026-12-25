@@ -64,6 +64,28 @@ export function addCommonWeaponAliases(
   );
 }
 
+/** Short autocannon slugs and the long form older unit JSON writes. */
+const LONG_AUTOCANNON_SLUGS = [
+  ['uac', 'ultra-ac'],
+  ['rac', 'rotary-ac'],
+  ['lac', 'light-ac'],
+] as const;
+
+/**
+ * For a short autocannon id that ends in `tail` ('uac-5', or 'uac-5-ammo' with
+ * tail '-ammo'), passes the long form of it to `addSlug`.
+ */
+export function addLongAutocannonSlugs(
+  id: string,
+  tail: '' | '-ammo',
+  addSlug: (slug: string) => void,
+): void {
+  for (const [short, long] of LONG_AUTOCANNON_SLUGS) {
+    const match = id.match(new RegExp(`^(clan-)?${short}-(\\d+)${tail}$`));
+    if (match) addSlug(`${long}-${match[2]}${tail}`);
+  }
+}
+
 /**
  * Add slug-style ID aliases (e.g., 'ultra-ac-5' → 'uac-5')
  * Handles legacy ID formats commonly found in unit JSON files
@@ -81,26 +103,7 @@ function addWeaponSlugAliases(
     if (!isClan || !nameToIdMap.has(slug)) nameToIdMap.set(slug, id);
   };
 
-  // Ultra AC patterns: 'uac-5' should also match 'ultra-ac-5'
-  const ultraMatch = id.match(/^(clan-)?uac-(\d+)$/);
-  if (ultraMatch) {
-    const num = ultraMatch[2];
-    addSlug(`ultra-ac-${num}`);
-  }
-
-  // Rotary AC patterns: 'rac-5' should also match 'rotary-ac-5'
-  const rotaryMatch = id.match(/^(clan-)?rac-(\d+)$/);
-  if (rotaryMatch) {
-    const num = rotaryMatch[2];
-    addSlug(`rotary-ac-${num}`);
-  }
-
-  // Light AC patterns: 'lac-5' should also match 'light-ac-5'
-  const lightMatch = id.match(/^(clan-)?lac-(\d+)$/);
-  if (lightMatch) {
-    const num = lightMatch[2];
-    addSlug(`light-ac-${num}`);
-  }
+  addLongAutocannonSlugs(id, '', addSlug);
 
   // LB-X AC patterns: 'lb-10x-ac' should also match 'lb-10-x-ac'
   const lbxMatch = id.match(/^(clan-)?lb-(\d+)x-ac$/);

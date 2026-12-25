@@ -186,4 +186,35 @@ describe('StockCompareView', () => {
       1,
     );
   });
+
+  it.each([
+    {
+      failure: 'a refused answer',
+      answer: () =>
+        Promise.resolve({
+          ok: false,
+          status: 404,
+          json: async () => ({ success: false }),
+        } as Response),
+    },
+    {
+      failure: 'a lost connection',
+      answer: () => Promise.reject(new Error('offline')),
+    },
+  ])('says so and keeps the search after $failure', async ({ answer }) => {
+    render(<StockCompareView />);
+    const search = screen.getByRole('textbox');
+    fireEvent.change(search, { target: { value: 'atl' } });
+    const add = await screen.findByRole('button', { name: /Add Atlas/ });
+    jest.mocked(global.fetch).mockImplementationOnce(answer);
+    fireEvent.click(add);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not load Atlas AS7-D',
+    );
+    expect(search).toHaveValue('atl');
+
+    fireEvent.click(await screen.findByRole('button', { name: /Add Atlas/ }));
+    await waitFor(() => expect(search).toHaveValue(''));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
 });

@@ -39,7 +39,6 @@ import {
   lockPhysicalAttack,
   passPhaseActivation,
 } from '@/utils/gameplay/gameSessionCore';
-import { declareHexAttack } from '@/utils/gameplay/hexAttack';
 import { isSmallUnit } from '@/utils/gameplay/infantry/identity';
 import { hasReachedEdge } from '@/utils/gameplay/mapEdge';
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
@@ -66,7 +65,11 @@ import {
   declareAIAntiMekOrder,
   declareAIPhysicalAttack,
 } from './aiPhysicalAttack';
-import { chooseShelterFire } from './aiShelterFire';
+import {
+  chooseShelterFire,
+  declareShelterFire,
+  type IShelterFire,
+} from './aiShelterFire';
 import { toAIUnitState } from './GameEngine.helpers';
 import { canUnitAct } from './GameEngine.phaseGuards';
 
@@ -217,6 +220,25 @@ type AttackChoiceContext = Pick<
   | 'grid'
 >;
 
+/** The shot at a building the computer takes instead of `volley`, if any. */
+export function chooseInteractiveShelterFire(
+  context: AttackChoiceContext,
+  unit: IUnitGameState,
+  volley: IAttackEvent | null,
+  options: { readonly canTwist?: boolean } = {},
+): IShelterFire | undefined {
+  if (unit.madeMovementAttackThisTurn) return undefined;
+  return chooseShelterFire({
+    ...shooterAndEnemies(context, unit, options),
+    session: context.getSession(),
+    grid: context.grid,
+    unit,
+    weapons: context.weaponsByUnit.get(unit.id) ?? [],
+    botPlayer: context.botPlayer,
+    attack: volley,
+  });
+}
+
 /**
  * An AI proposal only. The caller still owns validation and commitment. A
  * battle that cannot take a torso twist with the attack passes `canTwist`.
@@ -256,7 +278,9 @@ function shooterAndEnemies(
       context.weaponsByUnit.get(unit.id) ?? [],
       context.gunneryByUnit.get(unit.id) ?? 4,
     ),
-    ...(canTwist ? {} : { torsoTwistRange: undefined }),
+    ...(canTwist
+      ? {}
+      : { torsoTwistRange: undefined, frontTurretMayTurn: undefined }),
   };
   const enemies = buildEnemyAIUnits(
     { ...context, getSession: () => session },
@@ -379,19 +403,13 @@ function runInteractiveSessionWeaponAI(
       setSession(lockAttack(antiMek, unitId));
       continue;
     }
-    const shelling = refreshedUnit.madeMovementAttackThisTurn
-      ? undefined
-      : chooseShelterFire({
-          ...shooterAndEnemies(context, refreshedUnit),
-          session,
-          grid: context.grid,
-          unit: refreshedUnit,
-          weapons,
-          botPlayer: context.botPlayer,
-          attack: volley,
-        });
+    const shelling = chooseInteractiveShelterFire(
+      context,
+      refreshedUnit,
+      volley,
+    );
     if (shelling) {
-      setSession(declareHexAttack(session, shelling, weapons, context.grid));
+      setSession(declareShelterFire(session, shelling, weapons, context.grid));
       continue;
     }
     const atkEvt = volley;

@@ -44,7 +44,12 @@ import {
 import { priceWalls } from './AIWalls';
 import { collectWeaponModes } from './AIWeaponModeSelector';
 import { applyHeatBudget, AttackAI } from './AttackAI';
-import { turnToBestVolley } from './AttackAI.twist';
+import {
+  holdsTorso,
+  turnedAsPlanned,
+  turnPlanOf,
+  turnToBestVolley,
+} from './AttackAI.twist';
 import { selectCoordinatedTarget } from './BotPlayerAttackDecision';
 import {
   buildMoveScoreContext,
@@ -456,15 +461,14 @@ export class BotPlayer implements IAIPlayer {
     // shots are excluded automatically, while rear-mounted weapons still fire
     // to cover the escape vector. Non-retreating units pass through unchanged,
     // and so does a retreating vehicle: its turret still covers the rear.
-    const holdsTorso =
-      attacker.isRetreating === true && attacker.combatStateKind !== 'vehicle';
-    const arcAttacker: IAIUnitState = holdsTorso
+    const held = holdsTorso(attacker);
+    const arcAttacker: IAIUnitState = held
       ? { ...attacker, torsoTwist: undefined, secondaryFacing: undefined }
       : attacker;
 
     // Turn the torso to where the volley is worth the most. Looking at the
     // other facings must not use up a draw, so each look gets its own dice.
-    const aimed = holdsTorso
+    const aimed = held
       ? arcAttacker
       : turnToBestVolley(arcAttacker, (turned) => {
           const target = this.chooseTarget(
@@ -519,6 +523,7 @@ export class BotPlayer implements IAIPlayer {
       : undefined;
     const ammoFeeds = ammoFeedsAt(
       aimed,
+      target,
       volley,
       weaponAttackDistance(aimed, target),
     );
@@ -539,24 +544,8 @@ export class BotPlayer implements IAIPlayer {
           ? { aimedLocations: { [target.unitId]: aim.location } }
           : {}),
         ...(calledShots ? { calledShots } : {}),
-        ...(aimed.secondaryFacing !== arcAttacker.secondaryFacing
-          ? { secondaryFacing: aimed.secondaryFacing }
-          : {}),
-        ...(aimed.frontTurretFacing !== arcAttacker.frontTurretFacing
-          ? { frontTurretFacing: aimed.frontTurretFacing }
-          : {}),
-        ...(aimed.armsFlipped && !arcAttacker.armsFlipped
-          ? { flipArms: true }
-          : {}),
         ...(ammoFeeds.length ? { ammoFeeds } : {}),
-        ...(aimed.turnedMounts
-          ? {
-              turnMounts: aimed.turnedMounts.map(({ weaponId, on }) => ({
-                weaponId,
-                on,
-              })),
-            }
-          : {}),
+        ...turnPlanOf(arcAttacker, aimed),
       },
     };
   }
@@ -568,15 +557,10 @@ export class BotPlayer implements IAIPlayer {
     attack: IAttackEvent,
     grid?: IHexGrid,
   ): number {
-    const { frontTurretFacing, secondaryFacing, targetId, weapons } =
-      attack.payload;
+    const { targetId, weapons } = attack.payload;
     const target = targets.find(({ unitId }) => unitId === targetId);
     if (!target) return 0;
-    const aimed = {
-      ...attacker,
-      ...(secondaryFacing === undefined ? {} : { secondaryFacing }),
-      ...(frontTurretFacing === undefined ? {} : { frontTurretFacing }),
-    };
+    const aimed = turnedAsPlanned(attacker, attack.payload);
     return expectedVolleyDamage(
       aimed,
       target,

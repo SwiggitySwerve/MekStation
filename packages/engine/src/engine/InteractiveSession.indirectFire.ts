@@ -7,58 +7,10 @@
  * `packages/engine/src/utils/gameplay/indirectFireSpotters.ts`.
  */
 
-import type { IGameState } from '@/types/gameplay/GameSessionInterfaces';
-import type {
-  IHexCoordinate,
-  IHexGrid,
-} from '@/types/gameplay/HexGridInterfaces';
 import type { IIndirectFireResolution } from '@/types/gameplay/IndirectFireInterfaces';
 import type { IResolveRepresentedIndirectFireInput } from '@/utils/gameplay/indirectFireResolution';
 
 import { resolveRepresentedIndirectFire } from '@/utils/gameplay/indirectFireResolution';
-
-type IComputeIndirectFireContextInput = IResolveRepresentedIndirectFireInput;
-
-type ComputeIndirectFireContextArgs =
-  | [input: IComputeIndirectFireContextInput]
-  | [
-      attackerId: string,
-      weaponId: string,
-      targetHex: IHexCoordinate,
-      gameState: IGameState,
-      grid: IHexGrid,
-      pilotSpasByUnitId?: Readonly<Record<string, readonly string[]>>,
-      targetEntityId?: string,
-      optionalRules?: readonly string[],
-    ];
-
-function normalizeComputeIndirectFireContextInput(
-  args: ComputeIndirectFireContextArgs,
-): IComputeIndirectFireContextInput {
-  if (args.length === 1) {
-    return args[0];
-  }
-  const [
-    attackerId,
-    weaponId,
-    targetHex,
-    gameState,
-    grid,
-    pilotSpasByUnitId,
-    targetEntityId,
-    optionalRules,
-  ] = args;
-  return {
-    attackerId,
-    weaponId,
-    targetHex,
-    gameState,
-    grid,
-    pilotSpasByUnitId,
-    targetEntityId,
-    optionalRules,
-  };
-}
 
 /**
  * Derive `IIndirectFireResolution` for an attack declared from
@@ -69,8 +21,7 @@ function normalizeComputeIndirectFireContextInput(
  * to `resolveRepresentedIndirectFire`.
  */
 export function computeIndirectFireContext(
-  ...args: ComputeIndirectFireContextArgs
+  input: IResolveRepresentedIndirectFireInput,
 ): IIndirectFireResolution {
-  const input = normalizeComputeIndirectFireContextInput(args);
   return resolveRepresentedIndirectFire(input).resolution;
 }

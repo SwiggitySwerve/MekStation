@@ -25,8 +25,6 @@ import { evaluateUnitWeightInputs } from '@/utils/validation/unitWeight';
 
 import { addRuleDiagnostic, createRuleResult } from '../ruleResults';
 
-const MECH_CATEGORY_RULES_HEAT_CATEGORY = ValidationCategory.HEAT;
-
 const MECH_UNIT_TYPES = [
   UnitType.BATTLEMECH,
   UnitType.OMNIMECH,
@@ -137,7 +135,7 @@ export const MechMinimumHeatSinks: IUnitValidationRuleDefinition = {
   id: 'VAL-MECH-005',
   name: 'Minimum Heat Sinks',
   description: "A 'Mech must have at least the engine's weight-free heat sinks",
-  category: MECH_CATEGORY_RULES_HEAT_CATEGORY,
+  category: ValidationCategory.HEAT,
   priority: 24,
   applicableUnitTypes: [
     UnitType.BATTLEMECH,

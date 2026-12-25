@@ -8,6 +8,7 @@ import { calculateCombatStats } from '@/lib/battle-session/GameOutcomeCalculator
 import { Facing, GameEventType, GameSide } from '@/types/gameplay';
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { CALLED_SHOTS } from '@/utils/gameplay/calledShotsId';
+import { projectCommittedAttack } from '@/utils/gameplay/combatProjection.committedAttack';
 import { roll2d6 } from '@/utils/gameplay/diceTypes';
 import { resolveAttack } from '@/utils/gameplay/gameSession';
 import {
@@ -21,7 +22,6 @@ import { buildWeaponAttacks } from '@/utils/gameplay/weaponAttackBuilder';
 
 import { declareAuthoritativeAIAttack } from '../aiAttackDeclaration';
 import { applyInteractiveSessionAttack } from '../InteractiveSession.actions.attack';
-import { deriveCommittedAttackProjection } from '../InteractiveSession.actions.attackProjection';
 import {
   buildWeaponAttackSession,
   makeGrid,
@@ -242,7 +242,7 @@ describe('grounded DropShip intercepting direct fire at a standing Mech', () => 
   it('charges horizontal cover on the secondary hex in all declarations and estimates', () => {
     const session = battle();
     const input = inputFor(session, [laser], hill);
-    const projected = deriveCommittedAttackProjection({
+    const projected = projectCommittedAttack({
       input,
       weaponAttacks: buildWeaponAttacks(input.weaponIds, [laser]),
       targetHex: target,
