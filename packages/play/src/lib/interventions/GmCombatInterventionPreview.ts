@@ -1,6 +1,7 @@
 import type {
   IGmCombatAttackResolutionCorrection,
   IGmCombatDamageCriticalCorrection,
+  IGmCombatEquipmentRestoreCorrection,
   IGmCombatHeatAmmoCorrection,
   IGmCombatInterventionCommandPayload,
   IGmCombatInterventionState,
@@ -13,6 +14,7 @@ import type {
 } from '@/types/interventions';
 
 import { torsoStructureMirror } from '@/types/gameplay/CombatLocationHelpers';
+import { withEquipment } from '@/utils/gameplay/gameState/gmCorrectionState';
 
 import {
   buildObjectiveMarkerAfter,
@@ -72,6 +74,8 @@ export function buildGmCombatProjectedEffect(
   switch (correction.family) {
     case 'attack-resolution':
       return buildAttackResolutionEffect(correction, unit, summary);
+    case 'equipment-restore':
+      return buildEquipmentRestoreEffect(correction, unit, summary);
     case 'reposition-facing':
       return buildRepositionFacingEffect(correction, unit, summary);
     case 'damage-critical':
@@ -406,6 +410,31 @@ function buildAttackResolutionEffect(
       attackSequence: correction.attackSequence,
       before: { armor, structure },
       after,
+      changedStateRefs,
+      publicSummary: summary,
+    },
+  };
+}
+
+function buildEquipmentRestoreEffect(
+  correction: IGmCombatEquipmentRestoreCorrection,
+  unit: IGmCombatInterventionUnitState,
+  summary: string,
+): IGmCombatProjectedEffectResult {
+  const changedStateRefs = [
+    unitRef(unit.id),
+    unitFieldRef(unit.id, 'componentDamage'),
+  ];
+
+  return {
+    summary,
+    changedStateRefs,
+    effect: {
+      type: 'gm.combat.equipment_restored',
+      family: 'equipment-restore',
+      unitId: unit.id,
+      hitSequence: correction.hitSequence,
+      after: withEquipment(unit, correction),
       changedStateRefs,
       publicSummary: summary,
     },

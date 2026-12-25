@@ -10,25 +10,44 @@ import { useCallback, useEffect, useState } from 'react';
 import type { AwayGameState, IAwayGame } from '@/lib/multiplayer/awayGame';
 
 import { Button, buttonClasses, Input, Notice } from '@/components/ui';
+import { type AppIconName } from '@/components/ui/AppIcon';
+import { LogSign } from '@/components/ui/Log';
+import { KindSign } from '@/components/ui/LogKind';
 
 const URL_PATH = '/api/multiplayer/away-games';
 const REFRESH_MS = 5000;
 const SHOWN = 5;
 
+/** The states one word says are drawn as an icon before the sentence. */
+const STATE_SIGNS: Partial<
+  Record<AwayGameState, { icon: AppIconName; word: string }>
+> = {
+  following: { icon: 'network', word: 'Connected.' },
+  finished: { icon: 'check-circle', word: 'Finished.' },
+};
+
 const STATE_TEXT: Readonly<Record<AwayGameState, string>> = {
-  following: 'Connected. A copy is kept here.',
+  following: 'A copy is kept here.',
   away: 'Your friend’s computer does not answer. It is asked again by itself.',
   'needs-code': 'Your friend opened the game again. Join with the new code.',
-  finished: 'Finished. The battle is in your Replay Library.',
+  finished: 'The battle is in your Replay Library.',
 };
 
 /** What this game says about itself; a campaign counts its saved battles. */
-function describe({ state, savedBattles }: IAwayGame): string {
+function GameState({ game }: { readonly game: IAwayGame }): React.ReactElement {
+  const { state, savedBattles } = game;
+  const sign = STATE_SIGNS[state];
   const saved =
     state !== 'finished' && savedBattles > 0
       ? ` ${savedBattles} ${savedBattles === 1 ? 'battle is' : 'battles are'} in your Replay Library.`
       : '';
-  return STATE_TEXT[state] + saved;
+  return (
+    <p className="text-text-theme-secondary">
+      {sign && <LogSign {...sign} title={sign.word} />}
+      {sign && ' '}
+      {STATE_TEXT[state] + saved}
+    </p>
+  );
 }
 
 async function ask<T>(body?: object): Promise<T> {
@@ -135,10 +154,12 @@ export function AwayGames(): React.ReactElement {
             >
               <div className="min-w-0 flex-1 basis-48">
                 <p className="text-text-theme-primary">
-                  {game.kind === 'campaign' ? 'Campaign' : 'Battle'} at{' '}
-                  {game.address} as {game.displayName}
+                  <KindSign
+                    kind={game.kind === 'campaign' ? 'campaign' : 'battle'}
+                  />{' '}
+                  at {game.address} as {game.displayName}
                 </p>
-                <p className="text-text-theme-secondary">{describe(game)}</p>
+                <GameState game={game} />
                 {game.notice && (
                   <p className="text-text-theme-secondary">{game.notice}</p>
                 )}

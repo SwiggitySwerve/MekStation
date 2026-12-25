@@ -96,16 +96,56 @@ it.each<[Partial<IReplayLogRow>, string]>([
   ],
   [
     { text: 'Game ended · Player wins', result: 'turn limit' },
-    '<info> Game ended · <trophy> <time-up>',
+    '<game-over> <trophy> <time-up>',
   ],
   [
     { actor: { name: 'Atlas' }, text: 'Withdrawing: north' },
     '<sign-out> Atlas north',
   ],
   [{ actor: { name: 'Atlas' }, text: 'Pilot ejected' }, '<ejected> Atlas'],
+  [{ text: 'Game ended · Draw (aborted)' }, '<game-over> <draw> (<aborted>)'],
   [
-    { text: 'Game ended · Draw (aborted)' },
-    '<info> Game ended · <draw> (<aborted>)',
+    { actor: { name: 'Atlas' }, text: 'Punch', result: 'Hit' },
+    '<punch> Atlas <impact>',
+  ],
+  [
+    { icon: 'destroyed', text: 'destroyed (cumulative damage)' },
+    '<destroyed> (<impact>)',
+  ],
+  [
+    { icon: 'critical', text: 'Ammo explosion, 10 capped: LRM 20' },
+    '<ammo-explosion> 10 capped: LRM 20',
+  ],
+  [{ text: 'Engine hit' }, '<info> Engine <criticals>'],
+  [
+    { text: 'Walked backwards · chain whip lets go' },
+    '<chevron-right> <backwards> · chain whip lets go',
+  ],
+  [{ text: 'Slowed by heat (heat 9)' }, '<info> <motive> (<flame> 9)'],
+  [
+    { text: 'Platoon loses 3 troopers', result: '21 left' },
+    '<info> Platoon <destroyed> 3 <pilot> 21 left',
+  ],
+  [
+    { text: 'Trooper 2 damaged', result: '4 damage, 3 armor left' },
+    '<info> Trooper 2 <impact> 4 <impact>, 3 <shield>',
+  ],
+  [
+    { text: 'Searchlight off', result: 'next turn' },
+    '<info> Searchlight <unavailable> <skip-forward>',
+  ],
+  [
+    { text: 'Pilot ejected (rolled 8, needed 6+)' },
+    '<ejected> <roll>8<to-hit>6+',
+  ],
+  // Names keep their words, whatever they contain.
+  [
+    {
+      actor: { name: 'Draw objective' },
+      text: 'Hyper Velocity Auto Cannon',
+      target: { name: 'Miss Failed' },
+    },
+    '<info> Draw objective Hyper Velocity Auto Cannon → Miss Failed',
   ],
 ])('says it with icons: %#', (fields, expected) => {
   const { container } = render(<BattleLogRow row={row(fields)} />);
@@ -113,7 +153,7 @@ it.each<[Partial<IReplayLogRow>, string]>([
   // Every word is still there for a screen reader.
   for (const words of [fields.text ?? '', fields.result ?? ''])
     expect(container.textContent!.replace(/\s+/g, ' ')).toContain(
-      words.replace(':', ''),
+      words.replace(/ ·(?= Player| Draw)|:(?= )|,(?= 10)/, ''),
     );
   expect(container.firstElementChild).toHaveAttribute(
     'title',

@@ -3,7 +3,9 @@ import type {
   ICriticalHitResolvedPayload,
   IEnvironmentalConditions,
   IGameEvent,
+  IGameSession,
   IGameState,
+  IGameUnit,
   IHexGrid,
 } from '@/types/gameplay';
 import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
@@ -23,6 +25,11 @@ import {
 import { checkSearchlights } from '@/utils/gameplay/searchlights';
 import { type IUnitFall, unitFallEvents } from '@/utils/gameplay/unitFall';
 import { entryAt } from '@/utils/indexed';
+
+import {
+  DEFAULT_GUNNERY,
+  DEFAULT_PILOTING,
+} from '../SimulationRunnerConstants';
 
 /** What the runner keeps beside its state and a fall needs to read. */
 export interface IRunnerFallContext {
@@ -126,6 +133,31 @@ export function runnerCombatLog(
     },
     events,
     currentState,
+  };
+}
+
+/**
+ * The runner's log as a session, for a rule that appends to one. The runner has
+ * no roster; its units carry their own skills.
+ */
+export function runnerSession(log: ICombatLog): IGameSession {
+  return {
+    ...log,
+    createdAt: '',
+    updatedAt: '',
+    units: Object.values(log.currentState.units).map(
+      (unit): IGameUnit => ({
+        id: unit.id,
+        name: unit.id,
+        side: unit.side,
+        unitRef: unit.id,
+        pilotRef: unit.id,
+        gunnery: unit.gunnery ?? DEFAULT_GUNNERY,
+        piloting: unit.piloting ?? DEFAULT_PILOTING,
+        unitType: unit.unitType as IGameUnit['unitType'],
+        tonnage: unit.tonnage,
+      }),
+    ),
   };
 }
 

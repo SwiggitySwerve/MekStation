@@ -93,9 +93,9 @@ describe('the board of the game master', () => {
     expect(told.type).toBe(GameEventType.UnitRevealed);
     render(board([...OPENING, told]).element);
     openPanel();
-    expect(
-      row('red-1').getByText(`Seen on Turn ${turn}: Rough Condition`),
-    ).toBeInTheDocument();
+    const known = row('red-1').getByText('Seen on Turn').closest('summary');
+    expect(known).toHaveTextContent(`Seen on Turn ${turn}: Rough Condition`);
+    expect(known!.querySelector('[data-icon-name="clock"]')).not.toBeNull();
     expect(
       row('red-1')
         .getAllByRole('button')

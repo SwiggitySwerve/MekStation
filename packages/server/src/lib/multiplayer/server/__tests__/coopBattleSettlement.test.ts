@@ -282,6 +282,7 @@ it('counts the battle as soon as it ends, and tells everyone what it earned', as
   expect(more).toEqual([]);
   expect(result.payload).toEqual({
     battleId: missionMatch,
+    result: 'defeat',
     contractPay: pay,
     pilots: expect.arrayContaining([
       {
@@ -637,7 +638,7 @@ describe('the game master corrects a counted battle', () => {
           fixture.entry.host,
           deriveCoopBattleConsequences({
             outcome: { ...outcome, matchId: SECOND },
-            campaignId: fixture.entry.campaignId,
+            campaign: { id: fixture.entry.campaignId },
             playerSide: GameSide.Player,
             missionPayout: 0,
             designations: {},

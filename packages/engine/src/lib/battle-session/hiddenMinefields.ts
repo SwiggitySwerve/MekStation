@@ -9,6 +9,7 @@
 import type {
   IGameCreatedPayload,
   IGameEvent,
+  IMinefieldChangedPayload,
   IRepresentedMinefieldState,
 } from '@/types/gameplay';
 
@@ -17,6 +18,19 @@ import { GameEventType } from '@/types/gameplay';
 /** Whether nobody has been shown where this field is. */
 export function isUnknownMinefield(field: IRepresentedMinefieldState): boolean {
   return field.hidden === true && !field.revealed;
+}
+
+/**
+ * Whether a clearing took away a whole field that someone had been shown. A
+ * thinned field stays, and any other field must not be named in a log.
+ */
+export function clearedInTheOpen(change: IMinefieldChangedPayload): boolean {
+  return (
+    change.operation === 'remove' &&
+    change.reason === 'clearing' &&
+    change.minefield !== undefined &&
+    !isUnknownMinefield(change.minefield)
+  );
 }
 
 /** Whether the battle whose log includes `events` opened with unknown mines. */
