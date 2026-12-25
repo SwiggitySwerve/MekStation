@@ -21,7 +21,7 @@ const FAMILIES: Readonly<
   'repair-ticket': { kind: 'repair', word: 'Repairs' },
   'salvage-allocation': { kind: 'salvage', word: 'Salvage' },
   'unit-reload': { kind: 'system', word: 'Unit readiness' },
-  'base-unit-state': { kind: 'system', word: 'Unit readiness' },
+  'base-unit-state': { kind: 'system', word: 'Unit condition' },
   'inventory-lot': { kind: 'bought', word: 'Inventory' },
 };
 

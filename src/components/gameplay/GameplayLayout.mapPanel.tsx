@@ -61,6 +61,7 @@ import { movementBudgets } from './MovementIntentComposer/movementDecision';
 import { FacingPickerOverlay } from './overlays/FacingPickerOverlay';
 import { PhysicalAttackIntentArrow } from './overlays/PhysicalAttackIntentArrow';
 import { PhaseChangeAnnouncer } from './PhaseChangeAnnouncer';
+import { RevealNotice } from './RevealNotice';
 import { MovementBands } from './turnSequence/MovementBandsLayer';
 import { MovementCheckMarkers } from './turnSequence/MovementCheckMarkers';
 import {
@@ -516,6 +517,15 @@ export function GameplayMapPanel({
         >
           {view3d.notice}
         </div>
+      )}
+      {session.currentState.fogView && (
+        <RevealNotice
+          key={session.id}
+          contacts={session.currentState.fogView.contacts}
+          tokens={mapTokens}
+          locatedUnitIds={controls.locatedUnitIds}
+          onShow={controls.centerOnUnit}
+        />
       )}
       <PhaseChangeAnnouncer
         phase={session.currentState.phase}

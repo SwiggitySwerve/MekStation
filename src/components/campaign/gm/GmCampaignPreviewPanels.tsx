@@ -1,5 +1,6 @@
 import React from 'react';
 
+import type { ICampaign } from '@/types/campaign/Campaign';
 import type { Transaction } from '@/types/campaign/Transaction';
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
@@ -9,7 +10,7 @@ import { KindSign, type LogKind, LogMoney } from '@/components/ui/LogKind';
 import type { GmLedgerPreview } from './GmCampaignInterventionControlPlane.helpers';
 
 import { campaignLogLine } from '../campaignLogLine';
-import { CampaignLogWords } from '../CampaignLogRow';
+import { CampaignLogWords, useReadableMessage } from '../CampaignLogRow';
 import {
   findFundsEffect,
   findTimeEffect,
@@ -19,12 +20,17 @@ import {
   jumpEventLines,
   newEntryTotals,
 } from './GmCampaignInterventionControlPlane.helpers';
+import {
+  GmUnitConditionPreview,
+  unitConditionHeadline,
+} from './GmUnitConditionPreview';
 
 /** The campaign facts the preview was computed from. */
 export interface IGmPreviewBase {
   readonly balanceCents: number;
   readonly date: string;
   readonly transactions: readonly Transaction[];
+  readonly unitMaxStates?: ICampaign['unitMaxStates'];
 }
 
 /** Players read words for the engine's domain, kind and status names. */
@@ -67,6 +73,7 @@ export function GmPreviewPanel({
    */
   readonly approvedApplied?: boolean;
 }): React.ReactElement {
+  const readable = useReadableMessage();
   const fundsEffect = findFundsEffect(preview.projectedEvents);
   const timeEffect = findTimeEffect(preview.projectedEvents);
   // A time jump's balance is the one in the campaign the preview computed.
@@ -84,6 +91,14 @@ export function GmPreviewPanel({
     fundsEffect?.before.balanceCents ?? base.balanceCents;
 
   const domain = DOMAIN_SIGNS[preview.domain];
+  const summary = preview.publicEffect?.summary ?? preview.reason ?? '';
+  const headline =
+    (preview.kind !== 'undo' &&
+      unitConditionHeadline(preview.projectedEvents)) ||
+    summary;
+  const conflicts = preview.conflicts.filter(
+    ({ message }) => message !== summary,
+  );
 
   return (
     <CampaignPanel
@@ -128,11 +143,11 @@ export function GmPreviewPanel({
         className="text-text-theme-primary mt-3 text-sm"
         data-testid="gm-ledger-preview-summary"
       >
-        {words(preview.publicEffect?.summary ?? preview.reason ?? '')}
+        {words(readable(headline))}
       </p>
       {preview.beforeSummary || preview.afterSummary ? (
         <div
-          className="text-text-theme-secondary mt-3 grid gap-2 text-sm md:grid-cols-3"
+          className="text-text-theme-secondary mt-3 grid gap-2 text-sm md:grid-cols-2"
           data-testid="gm-ledger-preview-state-summary"
         >
           <p>
@@ -143,10 +158,6 @@ export function GmPreviewPanel({
             <span className="text-text-theme-primary font-medium">After:</span>{' '}
             {words(preview.afterSummary ?? 'No projected state summary')}
           </p>
-          <p>
-            <span className="text-text-theme-primary font-medium">Result:</span>{' '}
-            {words(preview.resultingStateSummary ?? 'No public result summary')}
-          </p>
         </div>
       ) : null}
       {afterBalanceCents !== undefined ? (
@@ -155,16 +166,20 @@ export function GmPreviewPanel({
           data-testid="gm-ledger-preview-net-effect"
         >
           <LogMoney
-            text={`${formatCents(beforeBalanceCents)} -> ${formatCents(afterBalanceCents)} (${formatSignedCents(afterBalanceCents - beforeBalanceCents)})`}
+            text={`${formatCents(beforeBalanceCents)} → ${formatCents(afterBalanceCents)} (${formatSignedCents(afterBalanceCents - beforeBalanceCents)})`}
           />
         </p>
       ) : null}
+      <GmUnitConditionPreview
+        events={preview.projectedEvents}
+        maxStates={base.unitMaxStates}
+      />
       {fundsEffect ? (
         <p
           className="text-text-theme-secondary mt-2 font-mono text-sm"
           data-testid="gm-ledger-preview-date"
         >
-          {formatDate(base.date)} -&gt; {formatDate(base.date)} (date unchanged)
+          {formatDate(base.date)} → {formatDate(base.date)} (date unchanged)
         </p>
       ) : null}
       {timeEffect ? (
@@ -173,7 +188,7 @@ export function GmPreviewPanel({
             className="text-text-theme-secondary mt-2 font-mono text-sm"
             data-testid="gm-ledger-preview-time-effect"
           >
-            {formatDate(timeEffect.before.currentDate)} -&gt;{' '}
+            {formatDate(timeEffect.before.currentDate)} →{' '}
             {formatDate(timeEffect.after.currentDate)} ({timeEffect.days}{' '}
             {timeEffect.days === 1 ? 'day' : 'days'})
           </p>
@@ -198,7 +213,9 @@ export function GmPreviewPanel({
               testId="gm-ledger-preview-external-effects"
             >
               {timeEffect.externalEffects.map((effect) => (
-                <li key={effect.ref}>{words(effect.summary)}</li>
+                <li key={effect.ref}>
+                  {words(effect.summary.replaceAll(' -> ', ' → '))}
+                </li>
               ))}
             </JumpList>
           ) : null}
@@ -229,12 +246,12 @@ export function GmPreviewPanel({
           ) : null}
         </div>
       ) : null}
-      {preview.conflicts.length > 0 ? (
+      {conflicts.length > 0 ? (
         <ul
           className="mt-3 list-disc space-y-1 pl-5 text-sm text-amber-300"
           data-testid="gm-ledger-preview-conflicts"
         >
-          {preview.conflicts.map((conflict) => (
+          {conflicts.map((conflict) => (
             <li key={conflict.code}>{conflict.message}</li>
           ))}
         </ul>

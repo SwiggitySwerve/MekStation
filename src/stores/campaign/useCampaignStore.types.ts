@@ -163,7 +163,10 @@ export interface CampaignActions {
     effect: IGmTimeCascadeProjectedEffect,
   ) => MaybePromise<string | null>;
   getCampaign: () => ICampaign | null;
-  updateCampaign: (updates: Partial<ICampaign>) => MaybePromise<void>;
+  /** A co-op campaign saves at once; a refused save is rolled back. */
+  updateCampaign: (
+    updates: Partial<ICampaign>,
+  ) => MaybePromise<CampaignCommitResult | void>;
   /**
    * Commit a roster change with the campaign changes that belong to it,
    * rolling back a refused save. `change` gives no roster to refuse.

@@ -33,6 +33,7 @@ import { shotMode } from './damage/targetHeat';
 import { iNarcAmmunition } from './designatorMarkers';
 import { d6RollerFromDice, type D6Roller, type DiceRoller } from './diceTypes';
 import { loseChargedPpcOnTwo } from './equipmentSwitch';
+import { firingArcToString } from './firingArc';
 import {
   createAmmoConsumedEvent,
   createAttackInvalidEvent,
@@ -51,10 +52,7 @@ import {
   resolveWeaponHit,
   type IResolveWeaponHitInput,
 } from './gameSessionAttackResolution.hit';
-import {
-  buildWeaponAttackDataMap,
-  firingArcToString,
-} from './gameSessionAttackResolutionHelpers';
+import { buildWeaponAttackDataMap } from './gameSessionAttackResolutionHelpers';
 import {
   appendAttackInvalid,
   invalidateSameHexAttack,

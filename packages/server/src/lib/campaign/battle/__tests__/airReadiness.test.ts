@@ -57,7 +57,8 @@ it.each<[IScenarioConditions, readonly string[]]>([
   [{ atmosphere: 'high' }, []],
   [{ atmosphere: 'standard', taint: 'tainted' }, ['platoon']],
   [{ atmosphere: 'thin', taint: 'toxic' }, ['tank', 'platoon']],
-  [{ atmosphere: 'vacuum' }, ['tank', 'platoon', 'trained platoon']],
+  // The trained platoon has space suits.
+  [{ atmosphere: 'vacuum' }, ['tank', 'platoon']],
   [{ temperature: 51 }, ['platoon']],
   [{ temperature: -31 }, ['platoon']],
   // The temperatures battles offered earlier drew.

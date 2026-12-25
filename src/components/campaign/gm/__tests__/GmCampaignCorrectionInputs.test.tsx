@@ -97,10 +97,10 @@ describe('GM ledger corrections chosen by the GM', () => {
     expect(
       screen.getByTestId('gm-ledger-preview-net-effect'),
     ).toHaveTextContent(
-      '1,000,000 C-bills -> 1,001,200 C-bills (+1,200 C-bills)',
+      '1,000,000 C-bills → 1,001,200 C-bills (+1,200 C-bills)',
     );
     expect(screen.getByTestId('gm-ledger-preview-date')).toHaveTextContent(
-      '3025-02-02 -> 3025-02-02',
+      '3025-02-02 → 3025-02-02',
     );
     expect(applied).toHaveLength(0);
     await approve();
