@@ -1,0 +1,57 @@
+# What a side is told in a battle with hidden information
+
+Decided by Wes on 24 December 2026 (`docs/OWNER-DECISIONS.md`). The code in
+this folder is the only place that decides what leaves the server.
+
+## How it works
+
+The server folds the record of the battle once per audience: each side, and
+the watchers. For each recorded event the fold gives at most one frame: the
+changes of that audience's view, and the events it is shown. If neither
+changed there is no frame, so an audience cannot count what it is not told.
+A device applies the changes. It never folds the events of a fogged battle.
+Live play, a reconnect and a restart run the same fold over the same record,
+and judge sight by the board as it was at each event.
+
+Everything is an allow-list. A new field of a unit, of the state or of an
+event does not compile until somebody decides who may know it, and unknown
+data is left out at run time. The last step drops every value and key that is
+the id of a unit the audience has never had a contact for.
+
+## Rules
+
+- The members of a side share what any of them sees. Sight is the sight of
+  the battle rules (`utils/gameplay/visibility.ts`). Wrecks and units that
+  left the map see nothing.
+- An enemy unit is first a **contact**: a place, a facing, how it moved and
+  stands. It is **identified** (design, size, rough condition in quarters) and
+  then known **exactly** (the record sheet), one step at each change of phase
+  that begins and ends with the unit in sight. A step once reached is kept. The
+  host may set `fogDetail`, the last step a match allows.
+- A unit out of sight keeps the mark where it was last seen, as it was then.
+  When that hex comes into sight and the unit is not there, the mark goes.
+- Nothing that happens to a unit out of sight is told: not its moves, its
+  damage, nor its destruction. A wreck is learned of by seeing it.
+- An aircraft in sight shows its speed, its altitude and its turns. Its thrust,
+  fuel and bombs are on the record sheet. While it is off the map it sees
+  nothing and is out of sight.
+- An own unit that is hit by an unseen one is told of its own damage, not of
+  the attacker.
+- Orders and plans are the owner's alone until the battle rules reveal them.
+  A sealed order of the other side gives no frame until then.
+- Watchers are told what both sides found out.
+- Dice (`rolls`) are told to nobody: the first event of a command carries the
+  dice of all its events. The results are told with each event.
+- The game master has the full record. They may tell the other side where a
+  unit is and how much they know of it, also past `fogDetail`. That is an
+  event of the battle (`UnitRevealed`): the side that is told sees it at
+  once, the owner and the watchers after the battle. What is told is kept like
+  what was found, and a unit out of sight is marked as one last seen there.
+- After the battle everything is shown to everyone.
+
+## What stays visible
+
+The turn order is common knowledge, so both sides see that the other side
+took a turn, also when the unit that acted is not in sight. From this a
+player can count the units that still act. Who holds an objective is common
+knowledge too, also when the unit that holds it is not in sight.

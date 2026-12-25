@@ -1,5 +1,6 @@
 import type { AppProps } from 'next/app';
 
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
 import { useState, useEffect } from 'react';
 
@@ -10,7 +11,6 @@ import { customFormulaStorage } from '@/services/persistence/customFormulaStorag
 import { getIndexedDBService } from '@/services/persistence/IndexedDBService';
 import { logger } from '@/utils/logger';
 
-import { AwardNotices } from '../components/award/AwardNotices';
 import { ErrorBoundary } from '../components/common/ErrorBoundary';
 import Layout from '../components/common/Layout';
 import TopBar from '../components/common/TopBar';
@@ -25,6 +25,15 @@ import { initializeE2EStores } from '../lib/initializeE2EStores';
 import { HomeDoorGate } from '../pages-modules/multiplayer/HomeDoorGate';
 
 formulaRegistry.useStorage(customFormulaStorage);
+
+// Fetched after the page draws; the notices wait in their store until then.
+const AwardNotices = dynamic(
+  () =>
+    import('../components/award/AwardNotices').then(
+      (module) => module.AwardNotices,
+    ),
+  { ssr: false },
+);
 
 /**
  * Initialize browser-safe services

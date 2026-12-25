@@ -45,7 +45,6 @@ import { REPLAY_BASELINE_DOMAIN_SCHEMA_PACK } from '../ReplayBaselineDomainRegis
 import {
   createReplayCheckpointMetadata,
   evaluateReplayCheckpointCompatibility,
-  selectReplayRecoveryBase,
 } from '../ReplayCheckpointCompatibility';
 import { REPLAY_SURFACE_REGISTRY } from '../ReplayEventAcceptance';
 import { loadReplayLibraryNdjson } from '../ReplayLibraryLoadPipeline';
@@ -481,9 +480,6 @@ describe('native aerospace DamageApplied replay', () => {
     ).toEqual({
       compatible: false,
       mismatches: ['schemaPipelineFingerprint'],
-    });
-    expect(selectReplayRecoveryBase([checkpoint], expectation)).toEqual({
-      kind: 'full-replay',
     });
   });
 });

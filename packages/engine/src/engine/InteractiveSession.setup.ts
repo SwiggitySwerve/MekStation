@@ -410,6 +410,7 @@ export function buildInteractiveSessionGameConfig(
   seed?: number,
   environmentalConditions?: IGameConfig['environmentalConditions'],
   houseRules?: IGameConfig['houseRules'],
+  hidden?: Pick<IGameConfig, 'fogOfWar' | 'fogDetail' | 'deployRow'>,
 ): IGameConfig {
   return {
     mapRadius,
@@ -417,6 +418,7 @@ export function buildInteractiveSessionGameConfig(
     victoryConditions: [...victoryConditions],
     optionalRules: [...optionalRules],
     ...(houseRules === undefined ? {} : { houseRules }),
+    ...hidden,
     ...(environmentalConditions !== undefined
       ? { environmentalConditions: { ...environmentalConditions } }
       : {}),

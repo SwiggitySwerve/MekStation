@@ -2,12 +2,12 @@
  * The operation URL names the campaign and, while playing or reviewing,
  * the selected private match. No client campaign store can publish results.
  */
-import type { ReactElement } from 'react';
+import dynamic from 'next/dynamic';
+import { useEffect, type ReactElement } from 'react';
 
 import type { ISoloBattleView } from '@/lib/campaign/battle/soloBattleContract';
 
 import { BattleRulesSummary } from '@/components/gameplay/campaignRules/BattleRulesSummary';
-import { SoloBattleBoard } from '@/components/gameplay/soloBattle/SoloBattleBoard';
 import { SoloAssignmentPanel } from '@/components/gameplay/soloDesk/assignment/SoloAssignmentPanel';
 import { SoloDeploymentPanel } from '@/components/gameplay/soloDesk/deployment/SoloDeploymentPanel';
 import { SoloHiringPanel } from '@/components/gameplay/soloDesk/hiring/SoloHiringPanel';
@@ -22,6 +22,14 @@ import { GameStatus } from '@/types/gameplay';
 
 import { usePrepareCommandId } from './usePrepareCommandId';
 import { useSoloOperations, type ISoloScreenProps } from './useSoloOperations';
+
+/** The battle screen holds the map and the rules, more than half of this page. */
+const loadBoard = () =>
+  import('@/components/gameplay/soloBattle/SoloBattleBoard');
+const SoloBattleBoard = dynamic(
+  () => loadBoard().then((module) => module.SoloBattleBoard),
+  { loading: () => <LoadingState message="Loading battle…" /> },
+);
 
 type Controller = ReturnType<typeof useSoloOperations>;
 function ErrorNotice({ controller }: { controller: Controller }): ReactElement {
@@ -145,6 +153,11 @@ export function SoloOperationsScreen(props: ISoloScreenProps): ReactElement {
   const prepareIds = usePrepareCommandId();
   const { screen, busy, submit, reload } = controller;
   const { onOpen } = props;
+  useEffect(() => {
+    // Fetched now, so a launched battle does not wait. A failed fetch is tried
+    // again when the battle opens.
+    loadBoard().catch(() => undefined);
+  }, []);
   if (!screen)
     return (
       <PageLayout

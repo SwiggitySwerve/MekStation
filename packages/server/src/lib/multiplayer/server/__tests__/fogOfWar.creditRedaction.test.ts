@@ -385,21 +385,19 @@ describe('UnitDestroyed: hidden killer never reaches a viewer', () => {
     });
     expect(owner?.actorId).toBeUndefined();
 
-    const hidden = filter(runnerShape, OBSERVER, sees());
-    expect(hidden?.payload).toEqual({ unitId: 'target' });
-    expect(JSON.stringify(hidden)).not.toContain('shooter');
+    expect(filter(runnerShape, OBSERVER, sees())).toBeNull();
+    // Seeing the killer does not tell of a wreck that was never seen.
+    expect(filter(runnerShape, OBSERVER, sees('shooter'))).toBeNull();
   });
 
-  it('legacy destruction without a killer is unchanged; hidden wreck stays id-only', () => {
+  it('keeps a seen legacy wreck whole and withholds a hidden one', () => {
     const legacy = destroyedEvent(
       { unitId: 'target', cause: 'damage' },
       'target',
     );
     expect(filter(legacy, PLAYER_B, sees('target'))).toBe(legacy);
     expect(filter(legacy, OBSERVER, sees('target'))).toBe(legacy);
-    expect(filter(legacy, OBSERVER, sees())?.payload).toEqual({
-      unitId: 'target',
-    });
+    expect(filter(legacy, OBSERVER, sees())).toBeNull();
   });
 });
 
@@ -443,14 +441,6 @@ describe('redaction contracts', () => {
         ),
         PLAYER_B,
         sees('target'),
-      ],
-      [
-        destroyedEvent(
-          { unitId: 'target', cause: 'damage', killerUnitId: 'shooter' },
-          'shooter',
-        ),
-        OBSERVER,
-        sees(),
       ],
     ];
     for (const [event, playerId, see] of cases) {

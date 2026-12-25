@@ -10,10 +10,8 @@ import { isCustomCombatReference } from '@/services/units/customCombatDefinition
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { logger } from '@/utils/logger';
 
+import type { unitNewPrice } from '../maxState/unitNewPrice';
 import type { IUnitValueMetadata, SalvageNewPrices } from './salvageEngine';
-
-import { readUnitDesign } from '../maxState/unitMaxStateResolver';
-import { unitNewPrice } from '../maxState/unitNewPrice';
 
 type EnemyUnit = Pick<
   ICombatOutcome['unitDeltas'][number],
@@ -39,6 +37,11 @@ const enemies = (outcome: ICombatOutcome): readonly EnemyUnit[] =>
 
 async function load(unit: EnemyUnit): Promise<void> {
   try {
+    // Only a battle with enemies needs these, and pricing reads the catalog.
+    const [{ readUnitDesign }, { unitNewPrice }] = await Promise.all([
+      import('../maxState/readUnitDesign'),
+      import('../maxState/unitNewPrice'),
+    ]);
     const design = (await readUnitDesign(unit)) as {
       readonly chassis?: string;
       readonly variant?: string;

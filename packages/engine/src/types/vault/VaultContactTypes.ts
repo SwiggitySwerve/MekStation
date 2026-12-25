@@ -12,8 +12,6 @@ import type { ShareableContentType } from './VaultCoreTypes';
 // Contact Types
 // =============================================================================
 
-export type ContactStatus = 'online' | 'offline' | 'connecting' | 'syncing';
-
 export interface IContact {
   id: string;
   friendCode: string;

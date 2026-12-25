@@ -378,6 +378,11 @@ export enum GameEventType {
    * commander lost connection, and one when its owner gets it back.
    */
   UnitControlChanged = 'unit_control_changed',
+  /**
+   * The game master of a battle with hidden information told the other side
+   * something about a unit. The battle itself does not change.
+   */
+  UnitRevealed = 'unit_revealed',
 
   /**
    * A game master set values in the battle. The payload holds the exact new
@@ -585,13 +590,3 @@ export const MORALE_LEVELS: readonly MoraleLevel[] = [
   'INSPIRED',
   'OVERWHELMING',
 ] as const;
-
-/**
- * Per `add-combat-morale-and-withdrawal` (D1): in-battle per-side
- * morale. Carried on the derived game state — `battleMorale` records a
- * `MoraleLevel` for every `GameSide`, every side starting at `STEADY`.
- * Reconstructed deterministically by replaying `MoraleShifted` events.
- */
-export interface ISessionMoraleState {
-  readonly battleMorale: Record<GameSide, MoraleLevel>;
-}

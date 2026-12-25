@@ -45,28 +45,6 @@ export interface IAerospaceAmmoBVPools {
   readonly cap: Readonly<Record<string, number>>;
 }
 
-/**
-
- * Cap ammo BV against matching weapon BV, per TechManual.
-
- * The aerospace calculator reuses the same bucket-by-weapon-type approach
-
- * as the mech offensive calculator — weapons in ALL arcs count toward the
-
- * cap, since ammo serves any launcher regardless of firing arc.
-
- */
-
-export function calculateAerospaceAmmoBV(
-  equipment: readonly IAerospaceBVEquipment[],
-
-  ammo: readonly IAerospaceBVAmmo[],
-  nativeGroups = false,
-): number {
-  if (ammo.length === 0) return 0;
-  return calculateAerospaceAmmoBVPools(equipment, ammo, nativeGroups).total;
-}
-
 function recordZeroBVBin(
   available: Record<string, number>,
   id: string,
@@ -87,6 +65,11 @@ function recordZeroBVBin(
 
 /** Existing capped total and source-backed native diagnostics before FCS/speed.
  * Supplemental native identities affect diagnostics only, never ammo arithmetic.
+ *
+ * Cap ammo BV against matching weapon BV, per TechManual.
+ * The aerospace calculator reuses the same bucket-by-weapon-type approach
+ * as the mech offensive calculator — weapons in ALL arcs count toward the
+ * cap, since ammo serves any launcher regardless of firing arc.
  */
 export function calculateAerospaceAmmoBVPools(
   equipment: readonly IAerospaceBVEquipment[],
