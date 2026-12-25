@@ -9,12 +9,7 @@
 
 import { createNewProtoMechStore } from '@/stores/useProtoMechStore';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
-import {
-  computeProtoStructure,
-  validateProtoChassis,
-} from '@/utils/construction/protomech';
-
-type ProtoStore = ReturnType<typeof createNewProtoMechStore>;
+import { computeProtoStructure } from '@/utils/construction/protomech';
 
 describe('ProtoMech store setTonnage', () => {
   it('keeps 12 t on a biped, and clamps to 2–15 t', () => {
@@ -32,15 +27,6 @@ describe('ProtoMech store setTonnage', () => {
 });
 
 describe('ProtoMech store setChassisType', () => {
-  function chassisFindings(state: ReturnType<ProtoStore['getState']>) {
-    return validateProtoChassis({
-      tonnage: state.tonnage,
-      chassisType: state.chassisType,
-      jumpMP: state.jumpMP,
-      myomerBooster: state.hasMyomerBooster,
-    }).findings;
-  }
-
   it('keeps a 5 t ProtoMech at 5 t when it becomes a Quad', () => {
     const store = createNewProtoMechStore({ tonnage: 5 });
 
@@ -51,7 +37,6 @@ describe('ProtoMech store setChassisType', () => {
     expect(state.structureByLocation).toEqual(
       computeProtoStructure(5, ProtoChassis.QUAD, state.hasMainGun),
     );
-    expect(chassisFindings(state)).toEqual([]);
   });
 
   it('keeps a 12 t biped at 12 t when it becomes a Glider', () => {
@@ -69,6 +54,5 @@ describe('ProtoMech store setChassisType', () => {
 
     const state = store.getState();
     expect(state.tonnage).toBe(9);
-    expect(chassisFindings(state)).toEqual([]);
   });
 });

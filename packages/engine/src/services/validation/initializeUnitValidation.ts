@@ -6,14 +6,11 @@
 
 import { UnitType } from '../../types/unit/BattleMechInterfaces';
 import { UnitCategory } from '../../types/validation/UnitValidationInterfaces';
-import { AEROSPACE_CATEGORY_RULES } from './rules/aerospace/AerospaceCategoryRules';
 import { BATTLEMECH_RULES } from './rules/battlemech/BattleMechRules';
 import { EQUIPMENT_UNIT_TYPE_RULES } from './rules/equipment/EquipmentUnitTypeRules';
 import { MECH_CATEGORY_RULES } from './rules/mech/MechCategoryRules';
-import { PERSONNEL_CATEGORY_RULES } from './rules/personnel/PersonnelCategoryRules';
 // Import all rule sets
 import { UNIVERSAL_VALIDATION_RULES } from './rules/universal/UniversalValidationRules';
-import { VEHICLE_CATEGORY_RULES } from './rules/vehicle/VehicleCategoryRules';
 import { getUnitValidationRegistry } from './UnitValidationRegistry';
 
 /**
@@ -44,21 +41,6 @@ export function initializeUnitValidationRules(): void {
     registry.registerCategoryRule(UnitCategory.MECH, rule);
   }
 
-  // Register vehicle category rules
-  for (const rule of VEHICLE_CATEGORY_RULES) {
-    registry.registerCategoryRule(UnitCategory.VEHICLE, rule);
-  }
-
-  // Register aerospace category rules
-  for (const rule of AEROSPACE_CATEGORY_RULES) {
-    registry.registerCategoryRule(UnitCategory.AEROSPACE, rule);
-  }
-
-  // Register personnel category rules
-  for (const rule of PERSONNEL_CATEGORY_RULES) {
-    registry.registerCategoryRule(UnitCategory.PERSONNEL, rule);
-  }
-
   // Register BattleMech-specific rules (unit-type level)
   for (const rule of BATTLEMECH_RULES) {
     registry.registerUnitTypeRule(UnitType.BATTLEMECH, rule);
@@ -72,38 +54,6 @@ export function initializeUnitValidationRules(): void {
   }
 
   rulesInitialized = true;
-}
-
-/**
- * Get rule statistics
- */
-export function getValidationRuleStats(): {
-  universal: number;
-  mech: number;
-  battlemech: number;
-  vehicle: number;
-  aerospace: number;
-  personnel: number;
-  equipment: number;
-  total: number;
-} {
-  return {
-    universal: UNIVERSAL_VALIDATION_RULES.length,
-    mech: MECH_CATEGORY_RULES.length,
-    battlemech: BATTLEMECH_RULES.length,
-    vehicle: VEHICLE_CATEGORY_RULES.length,
-    aerospace: AEROSPACE_CATEGORY_RULES.length,
-    personnel: PERSONNEL_CATEGORY_RULES.length,
-    equipment: EQUIPMENT_UNIT_TYPE_RULES.length,
-    total:
-      UNIVERSAL_VALIDATION_RULES.length +
-      MECH_CATEGORY_RULES.length +
-      BATTLEMECH_RULES.length +
-      VEHICLE_CATEGORY_RULES.length +
-      AEROSPACE_CATEGORY_RULES.length +
-      PERSONNEL_CATEGORY_RULES.length +
-      EQUIPMENT_UNIT_TYPE_RULES.length,
-  };
 }
 
 /**

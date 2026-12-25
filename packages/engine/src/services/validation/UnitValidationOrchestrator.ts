@@ -5,8 +5,6 @@
  * filtering by category, unit type, and options.
  */
 
-import type { ValidationCategory } from '../../types/validation/rules/ValidationRuleInterfaces';
-
 import {
   UnitCategory,
   type IValidatableUnit,
@@ -84,58 +82,6 @@ export class UnitValidationOrchestrator implements IUnitValidationOrchestrator {
 
     // Build aggregated result
     return this.buildResult(results, context, startTime);
-  };
-
-  /**
-   * Validate using only rules from a specific validation category
-   */
-  validateCategory = (
-    unit: IValidatableUnit,
-    category: ValidationCategory,
-  ): IUnitValidationResult => {
-    return this.validate(unit, { categories: [category] });
-  };
-
-  /**
-   * Validate using only rules from a specific unit category
-   */
-  validateUnitCategory = (
-    unit: IValidatableUnit,
-    unitCategory: UnitCategory,
-  ): IUnitValidationResult => {
-    return this.validate(unit, { unitCategories: [unitCategory] });
-  };
-
-  /**
-   * Run a specific rule
-   */
-  validateRule = (
-    unit: IValidatableUnit,
-    ruleId: string,
-    options?: IUnitValidationOptions,
-  ): IUnitValidationRuleResult | null => {
-    const rule = this.registry.getRule(ruleId);
-    if (!rule) {
-      return null;
-    }
-
-    const context = this.buildContext(
-      unit,
-      options ? { ...DEFAULT_OPTIONS, ...options } : DEFAULT_OPTIONS,
-    );
-
-    if (!rule.canValidate(context)) {
-      return null;
-    }
-
-    return this.executeRule(rule, context);
-  };
-
-  /**
-   * Get the registry
-   */
-  getRegistry = (): IUnitValidationRegistry => {
-    return this.registry;
   };
 
   /**

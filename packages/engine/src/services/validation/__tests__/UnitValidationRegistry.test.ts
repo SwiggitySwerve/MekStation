@@ -340,40 +340,6 @@ describe('UnitValidationRegistry', () => {
   // Rule Enable/Disable
   // ===========================================================================
 
-  describe('enableRule / disableRule', () => {
-    it('should disable rule from execution', () => {
-      const rule = createTestRule('TOGGLE-001', {
-        validate: () =>
-          createTestRuleResult(
-            'TOGGLE-001',
-            false,
-            'Should not run when disabled',
-          ),
-      });
-      registry.registerUniversalRule(rule);
-
-      registry.disableRule('TOGGLE-001');
-
-      const registeredRule = registry.getRule('TOGGLE-001');
-      const context = createTestContext();
-
-      // canValidate should return false for disabled rule
-      expect(registeredRule?.canValidate(context)).toBe(false);
-    });
-
-    it('should re-enable disabled rule', () => {
-      registry.registerUniversalRule(createTestRule('TOGGLE-002'));
-
-      registry.disableRule('TOGGLE-002');
-      registry.enableRule('TOGGLE-002');
-
-      const registeredRule = registry.getRule('TOGGLE-002');
-      const context = createTestContext();
-
-      expect(registeredRule?.canValidate(context)).toBe(true);
-    });
-  });
-
   // ===========================================================================
   // Rule Inheritance
   // ===========================================================================

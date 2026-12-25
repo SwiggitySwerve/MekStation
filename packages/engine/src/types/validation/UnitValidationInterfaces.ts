@@ -244,8 +244,6 @@ export interface IUnitValidationRule {
   readonly overrides?: string;
   /** ID of rule this extends (if any) */
   readonly extends?: string;
-  /** Whether the rule is currently enabled */
-  readonly isEnabled: boolean;
 
   /** Execute the validation */
   validate(context: IUnitValidationContext): IUnitValidationRuleResult;
@@ -383,12 +381,6 @@ export interface IUnitValidationRegistry {
   /** Get unit-type-specific rules */
   getUnitTypeRules(unitType: UnitType): readonly IUnitValidationRule[];
 
-  /** Enable a rule */
-  enableRule(ruleId: string): void;
-
-  /** Disable a rule */
-  disableRule(ruleId: string): void;
-
   /** Clear all rules */
   clear(): void;
 
@@ -405,28 +397,6 @@ export interface IUnitValidationOrchestrator {
     unit: IValidatableUnit,
     options?: IUnitValidationOptions,
   ): IUnitValidationResult;
-
-  /** Validate using only rules from a specific category */
-  validateCategory(
-    unit: IValidatableUnit,
-    category: ValidationCategory,
-  ): IUnitValidationResult;
-
-  /** Validate using only rules from a specific unit category */
-  validateUnitCategory(
-    unit: IValidatableUnit,
-    unitCategory: UnitCategory,
-  ): IUnitValidationResult;
-
-  /** Run a specific rule */
-  validateRule(
-    unit: IValidatableUnit,
-    ruleId: string,
-    options?: IUnitValidationOptions,
-  ): IUnitValidationRuleResult | null;
-
-  /** Get the registry */
-  getRegistry(): IUnitValidationRegistry;
 }
 
 /**
