@@ -171,7 +171,7 @@ describe('event journal SQLite migration', () => {
     ).run();
     resetSQLiteService();
     const raw = new Database(dbPath);
-    raw.prepare('DELETE FROM migrations WHERE version = 8').run();
+    raw.prepare('DELETE FROM migrations WHERE version >= 8').run();
     raw.close();
 
     const reopened = database();
@@ -180,7 +180,7 @@ describe('event journal SQLite migration', () => {
     ).toEqual([{ singleton_id: 1, last_commit_position: 7 }]);
     expect(
       reopened.prepare('SELECT COUNT(*) AS count FROM migrations').get(),
-    ).toEqual({ count: MIGRATIONS.length - 1 }); // one record deleted above
+    ).toEqual({ count: MIGRATIONS.length }); // 8 and later ran again
   });
 
   it('enforces root, safe-range, batch-range, chain, uniqueness, and foreign-key constraints', () => {

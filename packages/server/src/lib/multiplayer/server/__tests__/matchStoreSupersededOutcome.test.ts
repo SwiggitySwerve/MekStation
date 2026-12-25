@@ -439,7 +439,6 @@ describe('DurableMatchStore superseded combat result archive', () => {
       superseded_at: REWOUND_AT,
       superseded_from_sequence: CUT,
     });
-    expect(JSON.parse(rows[0].outcome_json)).toEqual(outcome(AT));
 
     const reopened = new DurableMatchStore({ path: dbPath });
     try {

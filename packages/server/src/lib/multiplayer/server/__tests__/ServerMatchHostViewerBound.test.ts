@@ -388,6 +388,7 @@ describe('ServerMatchHost per-viewer unacked bound', () => {
       expect(missedTail.length).toBeGreaterThan(liveOnly.length);
       expect(missedTail[0]?.sequence).toBe(firstMissed);
       expect(missedTail[0]?.sequence).not.toBe(liveHead);
+      expect(replayStart?.totalEvents).toBe(missedTail.length);
     }
   });
 
