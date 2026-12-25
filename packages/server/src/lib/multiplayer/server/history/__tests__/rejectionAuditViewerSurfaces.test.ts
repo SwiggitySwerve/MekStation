@@ -643,6 +643,16 @@ describe('live-path rejection across viewer surfaces', () => {
       expect(
         await host.admitSocket(spectator, 'watch', 'watch-key'),
       ).not.toBeNull();
+      // Like every connection the live server attaches, this one has joined.
+      await host.handleSessionJoin(
+        socket,
+        OWNER,
+        undefined,
+        undefined,
+        undefined,
+        REPLAY_FIDELITY_READER_MAX_VERSION,
+      );
+      socket.sent.length = 0;
       const first = bridges[0];
       if (!first) throw new Error('missing original client socket');
       expect(

@@ -5,7 +5,6 @@ import type { ISharedItem } from '@/services/vault/sharedItems';
 
 import { Badge, Card, IconButton } from '@/components/ui';
 import {
-  getLevelVariant,
   getSyncStatusDisplay,
   getTypeDisplay,
 } from '@/pages-modules/shared/helpers';
@@ -72,15 +71,6 @@ export function SharedItemCard({
             <span className="text-text-theme-secondary font-medium">
               {viewMode === 'received' ? item.ownerName : recipients(item)}
             </span>
-          </div>
-
-          <div>
-            <span className="text-text-theme-muted mb-1 block text-xs">
-              Permission
-            </span>
-            <Badge variant={getLevelVariant(item.level)} size="sm">
-              {item.level.charAt(0).toUpperCase() + item.level.slice(1)}
-            </Badge>
           </div>
 
           <div>

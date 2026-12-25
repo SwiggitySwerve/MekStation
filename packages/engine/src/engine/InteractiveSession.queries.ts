@@ -12,7 +12,7 @@ export function getAvailableActionsForState(
 ): IAvailableActions {
   const unit = state.units[unitId];
   if (!unit || !getUnitOperability(unit).canAct) {
-    return { validMoves: [], validTargets: [] };
+    return { validTargets: [] };
   }
 
   const weapons = weaponsByUnit.get(unitId) ?? [];
@@ -27,5 +27,5 @@ export function getAvailableActionsForState(
     }
   }
 
-  return { validMoves: [], validTargets };
+  return { validTargets };
 }

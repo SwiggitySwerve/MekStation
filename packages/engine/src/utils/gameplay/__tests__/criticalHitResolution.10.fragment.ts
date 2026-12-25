@@ -72,7 +72,6 @@ describe('equipment slots in manifest', () => {
       DEFAULT_COMPONENT_DAMAGE,
       makeDiceRoller([1]),
       1,
-      undefined,
       { secondaryEffects: false },
     );
     const withSecondaryEffects = resolveCriticalHits(
@@ -82,7 +81,6 @@ describe('equipment slots in manifest', () => {
       DEFAULT_COMPONENT_DAMAGE,
       makeDiceRoller([1]),
       1,
-      undefined,
       { secondaryEffects: true },
     );
 
@@ -140,7 +138,6 @@ describe('equipment slots in manifest', () => {
       DEFAULT_COMPONENT_DAMAGE,
       roller,
       1,
-      undefined,
       {
         pilotAbilities: ['edge_when_explosion'],
         edgePointsRemaining: 1,

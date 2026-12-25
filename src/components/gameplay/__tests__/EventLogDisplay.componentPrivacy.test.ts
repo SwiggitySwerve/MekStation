@@ -94,16 +94,16 @@ function deliver(
   });
 }
 
-const laserLost = createComponentDestroyedEvent({
-  gameId: 'g',
-  sequence: 1,
-  turn: 3,
-  unitId: 'locust',
-  location: 'right_arm',
-  componentType: 'weapon',
-  slotIndex: 4,
-  componentName: 'Medium Laser',
-});
+const laserLost = createComponentDestroyedEvent(
+  'g',
+  1,
+  3,
+  'locust',
+  'right_arm',
+  'weapon',
+  4,
+  'Medium Laser',
+);
 const heatSinkCrit = createCriticalHitResolvedEvent({
   gameId: 'g',
   sequence: 2,
@@ -117,7 +117,7 @@ const heatSinkCrit = createCriticalHitResolvedEvent({
   effect: 'heat_sink_destroyed',
   destroyed: true,
 });
-/** Legacy positional form: no `componentName`, but an ammo bin id. */
+/** No `componentName`, but an ammo bin id. */
 const unnamedAmmoLost = createComponentDestroyedEvent(
   'g',
   3,

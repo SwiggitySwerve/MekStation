@@ -2,6 +2,8 @@
  * Movement Validation
  */
 
+import type { MovementTravelMode } from '@/types/gameplay';
+
 import { getHeatMovementPenalty } from '@/constants/heat';
 import {
   type Facing,
@@ -14,8 +16,6 @@ import {
   MovementType,
   type StandUpMode,
 } from '@/types/gameplay';
-
-import type { UnitMovementType } from './types';
 
 import { isInBounds } from '../hexGrid';
 import { hexDistance, hexEquals } from '../hexMath';
@@ -329,7 +329,7 @@ function resolveMovementMpCost(
  */
 function cheapestValidatedGroundPath(
   input: IMovementMpCostInput,
-  unitMovementType: UnitMovementType,
+  unitMovementType: MovementTravelMode,
   path: readonly IHexCoordinate[],
   turnOptions?: IGroundTurnOptions,
 ): readonly IHexCoordinate[] {
@@ -389,7 +389,7 @@ function cheapestValidatedGroundPath(
 
 function groundPathFailure(
   input: IMovementMpCostInput,
-  unitMovementType: UnitMovementType,
+  unitMovementType: MovementTravelMode,
 ): MovementMpCostResolution {
   const directStep = getMovementStepCostBreakdown(
     input.grid,
@@ -416,7 +416,7 @@ function groundPathFailure(
 
 function maneuveringAceLateralStepCost(
   input: IMovementMpCostInput,
-  unitMovementType: UnitMovementType,
+  unitMovementType: MovementTravelMode,
 ): number | undefined {
   const surcharge = resolveSingleForwardLateralShiftSurcharge({
     from: input.position.coord,
@@ -501,7 +501,7 @@ export function getEnvironmentalMaxMP(
 function calculatePathMovementCost(
   grid: IHexGrid,
   path: readonly IHexCoordinate[],
-  movementType: UnitMovementType,
+  movementType: MovementTravelMode,
   movementContext?: IMovementCostContext,
 ): number {
   let total = 0;
@@ -531,7 +531,7 @@ function calculatePathMovementCost(
 export function calculateGroundPathMpCost(
   grid: IHexGrid,
   path: readonly IHexCoordinate[],
-  movementType: UnitMovementType,
+  movementType: MovementTravelMode,
   fromFacing: Facing,
   toFacing: Facing,
   movementContext?: IMovementCostContext,
@@ -556,7 +556,7 @@ export function calculateGroundPathMpCost(
 export function prepareGroundPathMpCost(
   grid: IHexGrid,
   path: readonly IHexCoordinate[],
-  movementType: UnitMovementType,
+  movementType: MovementTravelMode,
   fromFacing: Facing,
   movementContext?: IMovementCostContext,
   turnOptions?: IGroundTurnOptions,

@@ -121,13 +121,13 @@ describe('turn rotation lifecycle removal predicates', () => {
     ]);
     expect(
       getAvailableActionsForState(state, 'retreatedActor', weaponsByUnit),
-    ).toEqual({ validMoves: [], validTargets: [] });
+    ).toEqual({ validTargets: [] });
     expect(
       getAvailableActionsForState(state, 'ejectedActor', weaponsByUnit),
-    ).toEqual({ validMoves: [], validTargets: [] });
+    ).toEqual({ validTargets: [] });
     expect(
       getAvailableActionsForState(state, 'shutdownActor', weaponsByUnit),
-    ).toEqual({ validMoves: [], validTargets: [] });
+    ).toEqual({ validTargets: [] });
   });
 
   it('applies ejection as lifecycle removal without mutating mech damage state', () => {

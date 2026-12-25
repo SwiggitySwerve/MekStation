@@ -56,8 +56,8 @@ export interface ICommitPhysicalAttackArgs {
   readonly interactiveSession: InteractiveSession;
   readonly attackerId: string;
   readonly attackerPiloting: number;
-  readonly attackerTonnage?: number;
-  readonly targetTonnage?: number;
+  readonly attackerTonnage: number;
+  readonly targetTonnage: number;
   readonly attackerUnitType?: IPhysicalAttackInput['attackerUnitType'];
   readonly attackerMovementMode?: IPhysicalAttackInput['attackerMovementMode'];
   readonly optionalRules?: IPhysicalAttackInput['optionalRules'];
@@ -169,8 +169,6 @@ export const usePhysicalAttackPlanStore = create<IPhysicalAttackPlanState>(
       const baseSession = args.interactiveSession.getSession();
       const attackerState =
         baseSession.currentState.units[args.attackerId] ?? null;
-      const attackerTonnage = args.attackerTonnage ?? 65;
-      const targetTonnage = args.targetTonnage ?? 65;
       const hexesMoved =
         args.hexesMoved ?? attackerState?.hexesMovedThisTurn ?? 0;
       const { arm, weaponsFiredFromArm } = selectPhysicalWeaponUsage(
@@ -195,8 +193,8 @@ export const usePhysicalAttackPlanStore = create<IPhysicalAttackPlanState>(
         plan.attackType,
         plan.limb ?? undefined,
         {
-          attackerTonnage,
-          targetTonnage,
+          attackerTonnage: args.attackerTonnage,
+          targetTonnage: args.targetTonnage,
           pilotingSkill: args.attackerPiloting,
           hexesMoved,
           attackerUnitType: args.attackerUnitType,

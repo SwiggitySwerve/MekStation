@@ -17,6 +17,7 @@ import {
   RangeBracket,
 } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { projectCommittedAttack } from '@/utils/gameplay/combatProjection.committedAttack';
 import { deriveSharedCombatRangeHexes } from '@/utils/gameplay/combatProjection.shared';
 import { combatProjectionStateInputs } from '@/utils/gameplay/combatProjection.state';
 import { roll2d6 } from '@/utils/gameplay/diceTypes';
@@ -33,7 +34,6 @@ import { buildWeaponAttacks } from '@/utils/gameplay/weaponAttackBuilder';
 
 import blackWolf from '../../../../../public/data/units/battlearmor/Black Wolf Battle Armor [Heavy Mortar](Sqd4).json';
 import { applyInteractiveSessionAttack } from '../InteractiveSession.actions.attack';
-import { deriveCommittedAttackProjection } from '../InteractiveSession.actions.attackProjection';
 import {
   buildWeaponAttackSession,
   makeGrid,
@@ -103,7 +103,7 @@ function inputFor(session: IGameSession, weapons: readonly IWeapon[]) {
 
 function project(session: IGameSession, weapons: readonly IWeapon[]) {
   const input = inputFor(session, weapons);
-  return deriveCommittedAttackProjection({
+  return projectCommittedAttack({
     input,
     weaponAttacks: buildWeaponAttacks(input.weaponIds, weapons),
     targetHex: hex,

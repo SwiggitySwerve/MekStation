@@ -32,11 +32,7 @@ import {
   type FailedEquipmentProfile,
 } from '@/utils/validation/failedEquipment';
 
-import {
-  addRuleDiagnostic,
-  createEmptyRuleResult,
-  createRuleResult,
-} from '../ruleResults';
+import { addRuleDiagnostic, createRuleResult } from '../ruleResults';
 
 /**
  * Map runtime `UnitType` to the pinned MegaMek verifier profile (`TestEntity.java:137-163`).
@@ -89,7 +85,7 @@ export const FailedEquipmentValidation: IUnitValidationRuleDefinition = {
     const { unit } = context;
     const profile = resolveFailedEquipmentProfile(unit.unitType);
     if (!profile || !unit.failedEquipment) {
-      return createEmptyRuleResult(this);
+      return createRuleResult(this);
     }
 
     const unignored = filterUnignoredFailedEquipment(unit.failedEquipment, {

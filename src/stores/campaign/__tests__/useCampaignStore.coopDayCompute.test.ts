@@ -20,6 +20,7 @@ import type { IServerMessage } from '@/types/multiplayer/Protocol';
 import type { IPilot } from '@/types/pilot';
 
 import { refreshSavedRecordAfterCommit } from '@/components/campaign/coop/campaignCoopSurfaceHelpers';
+import { withIdentityManifest } from '@/lib/campaign/__tests__/identityBattleUnitManifest';
 import {
   _resetCampaignSyncTransportsForTest,
   campaignEventFromMessage,
@@ -1995,6 +1996,33 @@ describe('co-op host: a week is one command', () => {
       expectWorked(world, 7);
     },
   );
+
+  it('does all owed days with one Advance Day though a unit joins on the way', async () => {
+    const world = await buildWorld();
+    const { units, unitDeliveries } = watchDeliveries(world);
+    world.host.onIntent = () => {
+      world.host.commitGuestRename('Renamed');
+      const record = world.server.record!;
+      world.server.record = {
+        ...record,
+        body: { ...record.body, unitDeliveries },
+      } as SerializedCampaign;
+      world.host.commit();
+      world.server.putMode = 'fail';
+    };
+    expect(await world.store.getState().advanceDays(7)).toBeNull();
+    await settle();
+    expect(owed(world)).toBe(7);
+    world.server.putMode = 'ok';
+    units.clear();
+
+    expect(await world.store.getState().advanceDay()).not.toBeNull();
+    await settle();
+
+    expect([...units.values()]).toEqual([0, 0, 0, 1, 1, 2, 2]);
+    expect(daysSent(world)).toEqual([7]);
+    expectWorked(world, 7);
+  });
 });
 
 describe('a month in one go is the same campaign as day by day', () => {
@@ -2013,7 +2041,9 @@ describe('a month in one go is the same campaign as day by day', () => {
       seed = (seed * 16807) % 2147483647;
       return seed / 2147483647;
     });
-    const { store, server, host, startDate } = await buildWorld();
+    const { store, server, host, startDate } = await buildWorld([
+      withIdentityManifest(outcome('battle-1')),
+    ]);
     const pipeline = getDayPipeline();
     pipeline.getProcessors().forEach((p) => pipeline.unregister(p.id));
     _resetBuiltinRegistration();
@@ -2096,20 +2126,20 @@ describe('a month in one go is the same campaign as day by day', () => {
       reports.push(...(done ?? []));
     }
     if (!coop) await useCampaignPersistenceStore.getState().saveCampaign();
-    const outcome = {
+    const result = {
       saved: server.record!.body,
       log: store.getState().activityLog,
       roster: useCampaignRosterStore.getState().units,
       pilots: useCampaignRosterStore.getState().pilots,
-      reports: reports.map(({ campaign: _campaign, ...report }) => report),
+      reports,
       toasts: toastMessages(),
     };
     return {
       steps: host.sent.length,
       // An offer's id ends in dice that the requests in between also throw.
       outcome: JSON.parse(
-        JSON.stringify(outcome).replace(/(contract-\d+)-\w+/g, '$1'),
-      ) as typeof outcome,
+        JSON.stringify(result).replace(/(contract-\d+)-\w+/g, '$1'),
+      ) as typeof result,
     };
   }
 
@@ -2123,6 +2153,9 @@ describe('a month in one go is the same campaign as day by day', () => {
     );
     const month = await play(coop, [35]);
 
+    expect(daily.outcome.reports[0].campaign).toHaveProperty(
+      'dailyBattleAudit',
+    );
     // The month did pass a payday, a delivery and a finished refit.
     expect(daily.outcome.reports).toHaveLength(35);
     expect(daily.outcome.saved.finances.transactions.length).toBeGreaterThan(1);

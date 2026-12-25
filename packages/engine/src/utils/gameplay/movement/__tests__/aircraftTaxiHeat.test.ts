@@ -1,7 +1,8 @@
 /**
  * Heat takes no thrust from an aircraft, so none from its taxiing on the ground
  * either (MegaMek 48fcb2f64 Aero.java:471-520), nor from a Land-Air 'Mech in
- * fighter mode (LandAirMek.java:408-475). It slows a 'Mech, and a QuadVee that
+ * fighter mode (LandAirMek.java:408-475) or cruising as an AirMek
+ * (LandAirMek.java:368-382). It slows a 'Mech, and a QuadVee that
  * drives as a vehicle (QuadVee.java:210-227).
  */
 import type { IUnitGameState } from '@/types/gameplay';
@@ -56,15 +57,17 @@ it("slows a hot 'Mech", () => {
 });
 
 /** Walking MP when cool and when hot, in another mode. */
-function walkIn(conversionMode: 'vehicle' | 'fighter', file: string) {
+function walkIn(
+  conversionMode: 'vehicle' | 'fighter' | 'airmek',
+  file: string,
+  movementType = MovementType.Walk,
+) {
   const unit = adapted(`battlemechs/${file}`, GameSide.Player, 'a');
   const capability = resolveRuntimeMovementCapability(
     { ...unit, conversionMode } as unknown as IUnitGameState,
     toMovementCapability(unit),
   )!;
-  return [0, HEAT_LOSS].map((loss) =>
-    getMaxMP(capability, MovementType.Walk, loss),
-  );
+  return [0, HEAT_LOSS].map((loss) => getMaxMP(capability, movementType, loss));
 }
 
 it.each(['Harpagos Unknown', 'Notos Prime'])(
@@ -75,11 +78,19 @@ it.each(['Harpagos Unknown', 'Notos Prime'])(
   },
 );
 
+const LAM = '2-star-league/experimental/Phoenix Hawk LAM Mk I PHX-HK1';
+
+it("does not slow a hot Land-Air 'Mech cruising or flanking as an AirMek", () => {
+  const { jumpMP } = adapted(`battlemechs/${LAM}`, GameSide.Player, 'a');
+  const cruise = jumpMP * 3;
+  expect(cruise).toBeGreaterThan(0);
+  expect(walkIn('airmek', LAM)).toEqual([cruise, cruise]);
+  const flank = Math.ceil(cruise * 1.5);
+  expect(walkIn('airmek', LAM, MovementType.Run)).toEqual([flank, flank]);
+});
+
 it("does not slow a hot Land-Air 'Mech taxiing as a fighter", () => {
-  const [cool, hot] = walkIn(
-    'fighter',
-    '2-star-league/experimental/Phoenix Hawk LAM Mk I PHX-HK1',
-  );
+  const [cool, hot] = walkIn('fighter', LAM);
   expect(cool).toBeGreaterThan(0);
   expect(hot).toBe(cool);
 });

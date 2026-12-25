@@ -10,7 +10,7 @@ import type { VehicleState } from '@/unit-editor/vehicleState';
 import {
   type BlkExportService,
   getBlkExportService,
-} from '@/services/conversion/BlkExportService';
+} from '@/services/conversion/BlkExportServiceCore';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { createMockVehicleState } from './BlkExportService.test-helpers';

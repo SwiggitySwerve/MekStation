@@ -12,11 +12,7 @@ import {
   type IUnitValidationRuleResult,
 } from '@/types/validation/UnitValidationInterfaces';
 
-import {
-  createRuleResult,
-  createEmptyRuleResult,
-  addRuleDiagnostic,
-} from '../ruleResults';
+import { createRuleResult, addRuleDiagnostic } from '../ruleResults';
 
 export const CriticalSlotOverflowValidation: IUnitValidationRuleDefinition = {
   id: 'VAL-UNIV-015',
@@ -36,7 +32,7 @@ export const CriticalSlotOverflowValidation: IUnitValidationRuleDefinition = {
     const warnings: IUnitValidationError[] = [];
 
     if (!unit.slotsByLocation) {
-      return createEmptyRuleResult(this);
+      return createRuleResult(this);
     }
 
     for (const [locationKey, slotInfo] of Object.entries(

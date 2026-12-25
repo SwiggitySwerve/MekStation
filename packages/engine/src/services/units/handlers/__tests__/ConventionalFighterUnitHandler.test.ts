@@ -8,10 +8,7 @@
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
-import {
-  type ConventionalFighterUnitHandler,
-  createConventionalFighterHandler,
-} from '../ConventionalFighterUnitHandler';
+import { ConventionalFighterUnitHandler } from '../ConventionalFighterUnitHandler';
 // ============================================================================
 import { createMockBlkDocument } from './ConventionalFighterUnitHandler.test-helpers';
 
@@ -19,7 +16,7 @@ describe('ConventionalFighterUnitHandler', () => {
   let handler: ConventionalFighterUnitHandler;
 
   beforeEach(() => {
-    handler = createConventionalFighterHandler();
+    handler = new ConventionalFighterUnitHandler();
   });
 
   describe('constructor and properties', () => {

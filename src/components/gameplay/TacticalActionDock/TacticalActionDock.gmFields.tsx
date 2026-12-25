@@ -46,16 +46,19 @@ export function ChoiceField({
   label,
   value,
   options,
+  wide = false,
   onEdit,
 }: {
   readonly name: string;
   readonly label: string;
   readonly value: string;
   readonly options: ReadonlyArray<{ value: string; label: string }>;
+  /** As wide as the form, for long choices. */
+  readonly wide?: boolean;
   readonly onEdit: (value: string) => void;
 }): React.ReactElement {
   return (
-    <div className="w-44 max-w-full">
+    <div className={wide ? 'w-full' : 'w-44 max-w-full'}>
       <Select
         variant="compact"
         label={label}

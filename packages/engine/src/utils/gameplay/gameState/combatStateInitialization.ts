@@ -3,7 +3,6 @@ import type { IGameUnit, IUnitGameState } from '@/types/gameplay';
 
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 import {
   INFANTRY_BEAST_SIZE_SPECS,
   parseInfantryMount,
@@ -219,10 +218,7 @@ function buildProtoMechCombatState(
       hasMainGun: init.hasMainGun,
       armorByLocation: init.armorByLocation,
       structureByLocation: init.structureByLocation,
-      altitude:
-        init.chassisType === ProtoChassis.GLIDER
-          ? (init.altitude ?? 0)
-          : init.altitude,
+      altitude: init.altitude,
       torsoMounts: init.torsoMounts,
       hasMyomerBooster: init.hasMyomerBooster,
       hasPartialWing: init.hasPartialWing,

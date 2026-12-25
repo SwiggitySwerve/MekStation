@@ -2127,6 +2127,133 @@ test('assigns a real volley with touch, rotates and submits it once @game', asyn
   await expect(review).toBeFocused();
 });
 
+test('the game master corrects a shot on a phone and a wide screen @game', async ({
+  page,
+}, info) => {
+  await page.setViewportSize(viewport(390, 844));
+  await readyToFire(page);
+  const covered = page
+    .getByTestId('compact-targets')
+    .getByRole('button', { name: /Awesome/i });
+  const target = (await covered.getAttribute('data-target-unit'))!;
+  await page
+    .getByTestId('unit-token-' + target)
+    .getByTestId('tabletop-mech-model')
+    .tap();
+  const toggle = page
+    .getByTestId('attack-intent-composer')
+    .locator('[data-testid^="weapon-toggle-"][data-current]');
+  const weapon = (await toggle.getAttribute('data-testid'))!.slice(
+    'weapon-toggle-'.length,
+  );
+  await toggle.tap();
+  const { actor } = await draft(page);
+  await page.getByTestId('volley-fire-button').tap();
+  await page.getByTestId('volley-hold-fire-button').tap();
+  await finishTurns(page, 'hold');
+  await expect(advance(page)).toContainText('Lock Shooting');
+  await advance(page).tap();
+  await expect(
+    page.getByRole('button', { name: /Review \d+ shots?/i }),
+  ).toBeVisible();
+  // The game master rules the shot the other way on a phone and, on a wide
+  // screen, back to what the dice gave.
+  const shot = () =>
+    page.evaluate(
+      ({ actor, weapon, target }) => {
+        const { events, currentState } =
+          window.__ZUSTAND_STORES__!.gameplay.getState().session!;
+        const { armor, structure } = currentState.units[target];
+        return {
+          rolled: events.find(
+            (e) =>
+              e.type === 'attack_resolved' &&
+              (e.payload as { weaponId?: string }).weaponId === weapon &&
+              e.actorId === actor,
+          ) as unknown as {
+            sequence: number;
+            payload: { hit: boolean; location?: string; damage?: number };
+          },
+          rulings: events
+            .filter((e) => e.type === 'gm_correction_applied')
+            .map((e) => (e.payload as { hit?: boolean }).hit),
+          // A rear torso shares the structure of its front.
+          left: [
+            ...Object.values(armor),
+            ...Object.entries(structure)
+              .filter(([at]) => !at.endsWith('_rear'))
+              .map(([, value]) => value),
+          ].reduce((sum, value) => sum + value, 0),
+        };
+      },
+      { actor, weapon, target },
+    );
+  const { rolled: volley, left } = await shot();
+  const { hit, damage = 10 } = volley.payload;
+  const location = volley.payload.location ?? 'center_torso';
+  const confirm = page.getByTestId('gm-intervention-confirmation');
+  const ruleShot = async (landed: boolean, picture: string) => {
+    await page.getByTestId('command-btn-gm.correct-attack').click();
+    await confirm.scrollIntoViewIfNeeded();
+    await confirm
+      .getByLabel('Attack', { exact: true })
+      .selectOption(String(volley.sequence));
+    await confirm.getByLabel('Result').selectOption(landed ? 'hit' : 'miss');
+    if (landed) {
+      await confirm.getByLabel('Location').selectOption(location);
+      await confirm.getByLabel('Damage').fill(String(damage));
+    }
+    await expect(page.getByTestId('gm-attack-changes')).toContainText('→');
+    const approve = page.getByTestId('gm-intervention-approve');
+    await approve.scrollIntoViewIfNeeded();
+    await expect(approve).toBeInViewport({ ratio: 1 });
+    expect
+      .soft(
+        await confirm.evaluate((form) => form.scrollWidth - form.clientWidth),
+        'the form fits its width',
+      )
+      .toBeLessThanOrEqual(1);
+    await page.screenshot({ path: info.outputPath(picture + '.png') });
+    await approve.click();
+  };
+  await page.setViewportSize(viewport(390, 844));
+  await page.getByTestId('compact-menu').tap();
+  await page.getByRole('link', { name: 'Game Master Tools' }).tap();
+  await ruleShot(!hit, 'correct-attack-390');
+  await expect.poll(shot).toMatchObject({
+    rulings: [!hit],
+    left: hit ? left + damage : left - damage,
+  });
+  await page.setViewportSize(viewport(1440, 900));
+  await ruleShot(hit, 'correct-attack-1440');
+  // The roll itself stays in the log, and the unit is as the dice left it.
+  await expect
+    .poll(shot)
+    .toEqual({ rolled: volley, rulings: [!hit, hit], left });
+  await page.getByRole('link', { name: 'Close Game Master Tools' }).click();
+  // The log tells both rulings on either screen, each with its icon.
+  for (const [width, height] of [
+    [1440, 900],
+    [390, 844],
+  ]) {
+    await page.setViewportSize(viewport(width, height));
+    await page.getByTestId('compact-menu').click();
+    await page.getByTestId('event-log-toggle').click();
+    const rows = page
+      .getByTestId('event-log-drawer')
+      .getByRole('listitem')
+      .filter({ hasText: '(GM)' });
+    await expect(rows).toHaveCount(2);
+    for (const row of await rows.all())
+      await expect(row.locator('svg').first()).toBeVisible();
+    await rows.first().scrollIntoViewIfNeeded();
+    await page.screenshot({
+      path: info.outputPath(`correct-attack-log-${width}.png`),
+    });
+    await page.keyboard.press('Escape');
+  }
+});
+
 test('aims a staged weapon from the ranked list, locks its torso and edits split fire on the board @game', async ({
   page,
 }, info) => {

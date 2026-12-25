@@ -12,7 +12,7 @@ import {
 } from '@/types/gameplay/TerrainTypes';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { roll2d6, type D6Roller } from '@/utils/gameplay/hitLocation';
-import { parseTerrainFeatures } from '@/utils/gameplay/lineOfSight';
+import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 
 export type RepresentedMinefieldEntry = {
   readonly effect:
@@ -338,7 +338,7 @@ function terrainFeaturesFromTag(
   tag: string | undefined,
 ): readonly ITerrainFeature[] {
   if (!tag) return [];
-  return parseTerrainFeatures(tag);
+  return terrainFeaturesFromString(tag);
 }
 
 function mineDamagePerLeg(feature: ITerrainFeature): number {

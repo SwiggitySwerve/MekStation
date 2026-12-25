@@ -8,8 +8,11 @@
  * Pathfinding Algorithms
  */
 
-import type { IHexCoordinate, IHexGrid } from '@/types/gameplay';
-import type { UnitMovementType } from '@/utils/gameplay/movement/types';
+import type {
+  IHexCoordinate,
+  IHexGrid,
+  MovementTravelMode,
+} from '@/types/gameplay';
 
 import { isInBounds, isOccupied } from '@/utils/gameplay/hexGrid';
 import {
@@ -35,7 +38,7 @@ export interface IFindPathRequest {
   readonly start: IHexCoordinate;
   readonly end: IHexCoordinate;
   readonly maxCost?: number;
-  readonly movementType?: UnitMovementType;
+  readonly movementType?: MovementTravelMode;
   readonly context?: IMovementCostContext;
   readonly options?: IFindPathOptions;
 }
@@ -47,7 +50,7 @@ type FindPathArgs =
       start: IHexCoordinate,
       end: IHexCoordinate,
       maxCost?: number,
-      movementType?: UnitMovementType,
+      movementType?: MovementTravelMode,
       context?: IMovementCostContext,
       options?: IFindPathOptions,
     ];
@@ -178,7 +181,7 @@ function normalizeFindPathRequest(args: FindPathArgs): IFindPathRequest {
 export function hexHasPavementRoadBonusSurface(
   grid: IHexGrid,
   coord: IHexCoordinate,
-  movementType: UnitMovementType,
+  movementType: MovementTravelMode,
 ): boolean {
   const hex = grid.hexes.get(coordToKey(coord));
   if (!hex) return false;

@@ -17,6 +17,7 @@ import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolutio
 import type { IResolveDamageResult } from '@/utils/gameplay/damage';
 
 import {
+  FiringArc,
   GameEventType,
   type IAmmoExplosionPayload,
   type ICriticalHitResolvedPayload,
@@ -79,7 +80,7 @@ it('cascades represented hot-loaded weapon critical explosions through runner da
     weapon: createCritProbeWeapon('hot-loaded-crit-probe'),
     attackRoll: 12,
     toHitNumber: 2,
-    firingArc: 'front',
+    firingArc: FiringArc.Front,
     partialCover: false,
     // Hit location 3+3 = right_torso, crit trigger 4+4 = one crit.
     d6Roller: scriptedRoller([3, 3, 4, 4, 1]),
@@ -220,7 +221,7 @@ it('cascades represented Prototype Improved Jump Jet critical explosions through
     weapon: createCritProbeWeapon('prototype-jump-jet-crit-probe'),
     attackRoll: 12,
     toHitNumber: 2,
-    firingArc: 'front',
+    firingArc: FiringArc.Front,
     partialCover: false,
     // Hit location 3+3 = right_torso, crit trigger 4+4 = one crit.
     d6Roller: scriptedRoller([3, 3, 4, 4, 1]),
