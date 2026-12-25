@@ -346,9 +346,7 @@ export function TacticalActionDock({
     if (approval && approval.status !== 'approved') {
       setGmPreviewState({
         ...gmPreviewState,
-        approvalIssue:
-          approval.reason ??
-          `GM intervention approval returned ${approval.status}.`,
+        approvalIssue: approval.reason ?? 'This correction cannot be approved.',
       });
       return;
     }
@@ -360,13 +358,6 @@ export function TacticalActionDock({
     cancelPendingGmPreview();
     setGmPreviewState(null);
   }, [cancelPendingGmPreview]);
-
-  const takeManualControl = useCallback(() => {
-    if (!gmPreviewState) return;
-    gmIntervention?.manualTakeover?.(gmPreviewState.preview);
-    pendingGmPreviewCancel.current = null;
-    setGmPreviewState(null);
-  }, [gmIntervention, gmPreviewState]);
 
   const anyComposer =
     composerActive || attackComposerIsActive || Boolean(flightOrders);
@@ -440,9 +431,6 @@ export function TacticalActionDock({
             previewState={gmPreviewState}
             onApprove={gmIntervention?.approve ? approveGmPreview : undefined}
             onCancel={cancelGmPreview}
-            onManualTakeover={
-              gmIntervention?.manualTakeover ? takeManualControl : undefined
-            }
           >
             {gmPreviewState.request && session && (
               <GmValueEntry

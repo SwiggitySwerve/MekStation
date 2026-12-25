@@ -248,7 +248,7 @@ const COMMAND_CHANGED_BY: Record<IUnitControlChangedPayload['reason'], string> =
   };
 
 /** What a game master set, without saying who or why. */
-function gmCorrectionText(
+export function gmCorrectionText(
   p: IGmCorrectionAppliedPayload,
   unitName: UnitName,
   sides: readonly GameSide[],

@@ -4,10 +4,12 @@
  * log as it was rolled, and a replay keeps the ruling.
  */
 import type {
+  IGameEvent,
   IGmCorrectionAppliedPayload,
   IUnitGameState,
 } from '@/types/gameplay';
 
+import { GameEventType } from '@/types/gameplay';
 import { gmCorrectionSchema } from '@/types/gameplay/GmCorrectionSchema';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
 import { deriveState } from '@/utils/gameplay/gameState';
@@ -27,6 +29,7 @@ import type { InteractiveSession } from '../InteractiveSession';
 import { createMinimalGrid } from '../GameEngine.helpers';
 import { catalogBattle } from './catalogBattle';
 import { duel, strike } from './meleeBattle';
+import { recordEvent } from './recordEvent';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 const TANK = "vehicles/Manticore Heavy Tank 'The Ballista'";
@@ -120,6 +123,71 @@ describe('GM correction of an attack', () => {
     rule(session, { attackSequence: shot.attackSequence, hit: false });
     expect(at(session, 'right_leg')).toEqual([leg[0] + 7, leg[1]]);
     expectKept(session);
+  });
+
+  it('takes back an attack on armor that is no longer a whole number', () => {
+    const { session } = catalogBattle(ATLAS, 3);
+    const [armor] = at(session, 'left_arm');
+    // Two bursts of a support laser, which does a fraction of a point.
+    const left = [armor - 0.61, armor - 0.61 - 0.84];
+    for (const [index, armorRemaining] of left.entries())
+      for (const [type, payload] of [
+        [
+          GameEventType.AttackResolved,
+          {
+            attackerId: 'attacker',
+            targetId: 'target',
+            weaponId: `support-laser-${index}`,
+            roll: 8,
+            toHitNumber: 7,
+            hit: true,
+            location: 'left_arm',
+            damage: index ? 0.84 : 0.61,
+          },
+        ],
+        [
+          GameEventType.DamageApplied,
+          {
+            unitId: 'target',
+            location: 'left_arm',
+            damage: index ? 0.84 : 0.61,
+            armorRemaining,
+            structureRemaining: at(session, 'left_arm')[1],
+            locationDestroyed: false,
+          },
+        ],
+      ] as const)
+        recordEvent(
+          session,
+          ({ id, currentState: { turn, phase } }, sequence) =>
+            ({
+              id: `event-${sequence}`,
+              gameId: id,
+              timestamp: '2026-12-25T00:00:00.000Z',
+              sequence,
+              turn,
+              phase,
+              type,
+              payload,
+            }) as IGameEvent,
+        );
+    const [first] = attacks(session);
+    const ruling = { attackSequence: first.attackSequence, hit: false };
+    const correction = worked(session, ruling);
+    expect(gmCorrectionSchema.parse(correction)).toEqual(correction);
+    rule(session, ruling);
+    expect(at(session, 'left_arm')[0]).toBeCloseTo(armor - 0.84);
+    expectKept(session);
+    // A value typed by hand is still a whole number.
+    expect(
+      session.getGmCorrectionRefusal({
+        family: 'damage',
+        unitId: 'target',
+        location: 'left_arm',
+        armor: 3.5,
+        structure: at(session, 'left_arm')[1],
+      }),
+    ).toMatch(/^Armor must be a whole number/);
   });
 
   it('makes a miss hit, through the armor and into the structure', () => {

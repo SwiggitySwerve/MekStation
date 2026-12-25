@@ -17,7 +17,7 @@ successful approvals.
   intervention id already in the ledger is refused, so one preview applies once.
 - A preview keeps what players may see (the net effect) apart from the GM's reason,
   hidden notes and default outcome. A preview that needs manual takeover cannot be
-  approved the normal way, and a domain without an implementer changes nothing.
+  approved the normal way (only a campaign has such previews), and a domain without an implementer changes nothing.
 - Freshness belongs only to previews. Approved records, persisted campaign
   effects, serialized saves and co-op host intents never carry it.
 - Canonical intervention statuses are `approved` and `manual`. Preview and
@@ -40,17 +40,17 @@ successful approvals.
   one with structure restores it. Neither rolls dice, and equipment a critical
   hit destroyed there stays destroyed. Any other location keeps at least one
   point of structure, because losing it can end the unit.
-- The heat and ammunition command records one of the two per approval.
+- One approval in a solo battle may set the heat and the rounds of one bin: two
+  events, written only when neither is refused. A hosted order carries one value.
 - Stale ready previews are rechecked, and unknown preview IDs refuse before
   preparation, engine calls, session updates or ledger writes.
-- Public summaries name the unit, never its id, and the dock shows no state
-  references.
+- The public summary of a correction is the text of its row in the battle log
+  (`gmCorrectionText`), after the unit's name and never its id. The dock draws it
+  with the log's icons and shows no state references.
 - The event carries no reason or note; those stay in the GM ledger.
 - A hosted battle takes the same corrections as a `GmCorrection` order. The server
   accepts it from the match host alone, for a unit on either side, and applies it
   through `applyGmCorrection`. A battle shared with a peer refuses corrections.
-- Attack correction, unit reload and resource grants retain their existing
-  unsupported/deferred boundaries. Pure domain projection previews remain
-  available to their owning modules; they do not authorize live state edits.
+- A battle has no tool to reload a unit or to grant resources.
 - Enable another correction only when its event keeps the approved effect through
   later actions, replay and restart, and the battle log has a row for it.
