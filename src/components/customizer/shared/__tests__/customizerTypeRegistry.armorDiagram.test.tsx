@@ -145,11 +145,7 @@ describe('customizer descriptor armor diagrams', () => {
   });
 
   it('routes PROTOMECH to ProtoMechArmorDiagram', () => {
-    const { container } = render(
-      <DescriptorArmorDiagram unitType={UnitType.PROTOMECH} />,
-    );
-    // ProtoMech diagram renders 5 ArmorLocationBlocks (Head, Torso, LA, RA, Legs).
-    // Check for its signature compact-grid container.
-    expect(container.firstChild).not.toBeNull();
+    render(<DescriptorArmorDiagram unitType={UnitType.PROTOMECH} />);
+    expect(screen.getByTestId('protomech-armor-diagram')).toBeInTheDocument();
   });
 });

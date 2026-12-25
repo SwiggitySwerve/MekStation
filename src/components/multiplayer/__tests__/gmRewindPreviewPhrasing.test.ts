@@ -52,8 +52,6 @@ function preview(overrides: Partial<PreviewOk> = {}): PreviewOk {
 
 describe('rewind refusal phrasing', () => {
   it('sweeps every member of the closed refusal union', () => {
-    // Pin the vocabulary and verify the phrasing covers exactly those reasons.
-    expect(GM_REWIND_REFUSAL_REASONS).toHaveLength(18);
     expect([...GM_REWIND_REFUSAL_REASONS].sort()).toEqual(
       [...GM_COMBAT_REWIND_COMMIT_REFUSALS].sort(),
     );

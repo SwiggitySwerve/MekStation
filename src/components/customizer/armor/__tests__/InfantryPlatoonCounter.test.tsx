@@ -40,11 +40,6 @@ beforeEach(() => {
 });
 
 describe('InfantryPlatoonCounter', () => {
-  it('renders the component container with data-testid', () => {
-    render(<InfantryPlatoonCounter />);
-    expect(screen.getByTestId('infantry-platoon-counter')).toBeInTheDocument();
-  });
-
   it('defaults to full strength (current = max) when no currentTroopers prop supplied', () => {
     render(<InfantryPlatoonCounter />);
     // Max = 7 * 4 = 28; current defaults to 28

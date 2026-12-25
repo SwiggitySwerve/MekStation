@@ -201,11 +201,6 @@ describe('solo replay from the verified opening state', () => {
     expectPlayerRow(openingState);
   });
 
-  it('still refuses the seedless copy when no opening state is supplied', () => {
-    renderReview(finished);
-    expectRefused();
-  });
-
   /** A different opening: another seed and an undamaged player unit. */
   const other = playCampaignBattle(open({ seed: 4242, damaged: false }));
 

@@ -249,7 +249,7 @@ describe('FinancesPanel', () => {
       />,
     );
     // Two empty states render: ledger + outstanding loans.
-    expect(screen.getAllByTestId('command-empty').length).toBeGreaterThan(0);
+    expect(screen.getByText('No Transactions Yet')).toBeInTheDocument();
   });
 
   it('submitting the take-loan form invokes onTakeLoan with parsed inputs', () => {

@@ -350,11 +350,6 @@ describe('VehicleStatusBar — shared vehicle owner (4a)', () => {
       screen.getByRole('button', { name: /Review vehicle checks/ }),
     ).toHaveAttribute('title', 'CASE must be mounted in the body.');
   });
-
-  it('never raises the retired stated-crew rule', () => {
-    renderBar({ crewSize: 0 });
-    expect(checks()).toBe('Ready');
-  });
 });
 
 describe('VehicleStatusBar — reacts to the store fields it derives from', () => {

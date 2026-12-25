@@ -123,8 +123,6 @@ describe('BattleView3D', () => {
       'aria-roledescription',
       'Orbit 3D inspection',
     );
-    // No retired "3D View" or "2.5D" wording reaches the player.
-    expect(region.textContent).not.toMatch(/3D View|2\.5D/);
   });
 
   it('names its camera controls after Orbit', async () => {

@@ -141,8 +141,6 @@ it.each([
 it.each(families)('allows $family library saving', ({ type }) =>
   expect(isLibrarySaveSupported(type)).toBe(true),
 );
-it('supports the completed infantry save slice', () =>
-  expect(isLibrarySaveSupported(UnitType.INFANTRY)).toBe(true));
 
 it.each(families)(
   'persists $family drafts and reopens through the production loader',

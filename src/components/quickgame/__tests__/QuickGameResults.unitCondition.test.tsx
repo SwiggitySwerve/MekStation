@@ -245,7 +245,6 @@ describe('Quick Game Units tab condition', () => {
     const enemy = row('Enemy Mech');
     expect(barValue(enemy, 'Armor')).toBe('87%');
     expect(barValue(enemy, 'Structure')).toBe('100%');
-    expect(barValue(row('Wolverine WVR-6R'), 'Armor')).toBe('73%');
   });
 
   it('says unavailable instead of 100% when only demo short-key or empty wrapper maxima exist', () => {

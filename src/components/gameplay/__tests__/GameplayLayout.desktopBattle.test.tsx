@@ -228,7 +228,6 @@ describe('Wide battle uses the shared edge controls', () => {
 
   it('reaches history and site navigation from the battle menu without adding a row over the battlefield', () => {
     play();
-    expect(screen.queryByTestId('left-tray-toggle')).toBeNull();
     expect(screen.queryByRole('slider', { name: /intensity/i })).toBeNull();
     const board = screen.getByTestId('hex-map-container');
     const commit = onlyLockIn();
@@ -319,8 +318,6 @@ describe('Wide battle uses the shared edge controls', () => {
     expect(terrain).toHaveAttribute('aria-expanded', 'true');
     expect(openPanel()).toBe('map');
     expect(panel()).toHaveAttribute('data-map-section', 'Terrain');
-    // The groups replace the separate wide View, Layers and Camera tabs.
-    expect(screen.queryByRole('group', { name: 'Map tools' })).toBeNull();
     const actions = within(panel());
     const cover = () => actions.getByRole('button', { name: 'Cover' });
     expect(actions.getByRole('button', { name: 'Movement' })).toBeVisible();

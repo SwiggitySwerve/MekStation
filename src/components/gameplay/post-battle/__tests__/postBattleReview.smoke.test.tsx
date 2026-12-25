@@ -460,7 +460,6 @@ describe('Post-battle review panels', () => {
     const dots = Array.from({ length: 6 }, (_, i) =>
       screen.getByTestId(`pilot-wound-dot-unit-player-1-${i}`),
     );
-    expect(dots).toHaveLength(6);
     expect(dots[0]).toHaveAttribute('data-filled', 'true');
     expect(dots[1]).toHaveAttribute('data-filled', 'false');
     expect(dots[5]).toHaveAttribute('data-filled', 'false');

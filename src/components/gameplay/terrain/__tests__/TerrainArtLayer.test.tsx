@@ -155,9 +155,6 @@ describe('TerrainArtLayer — layer stacking order', () => {
     expect(
       getByTestId('terrain-secondary-4-4').getAttribute('data-visual-key'),
     ).toBe('rubble');
-    // Confirm we didn't also render the building (there should be only
-    // one terrain-secondary node per hex).
-    expect(queryByTestId('terrain-secondary-4-4')).not.toBeNull();
   });
 });
 

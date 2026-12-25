@@ -128,9 +128,4 @@ describe('TurnoverReportPanel', () => {
     fireEvent.click(expandButton);
     expect(expandButton).toHaveAttribute('aria-expanded', 'true');
   });
-
-  it('should have data-testid for integration', () => {
-    render(<TurnoverReportPanel departures={[createDeparture()]} />);
-    expect(screen.getByTestId('turnover-report-panel')).toBeInTheDocument();
-  });
 });

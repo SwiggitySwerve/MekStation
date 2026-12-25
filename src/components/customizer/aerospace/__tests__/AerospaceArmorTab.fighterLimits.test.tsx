@@ -164,7 +164,6 @@ describe('AerospaceArmorTab and construction owner — pinned ASF & CF armor lim
       alloc[AerospaceLocation.LEFT_WING] +
       alloc[AerospaceLocation.RIGHT_WING] +
       alloc[AerospaceLocation.AFT];
-    expect(total).toBeLessThanOrEqual(400);
     expect(total).toBe(400);
   });
 

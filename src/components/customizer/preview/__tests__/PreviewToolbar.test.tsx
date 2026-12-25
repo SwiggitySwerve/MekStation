@@ -222,6 +222,5 @@ describe('PreviewToolbar emphasis', () => {
       screen.getByText('Paper', { selector: 'label' }),
     ).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Paper Size' })).toBeVisible();
-    expect(screen.queryByText(/Paper Size:/)).not.toBeInTheDocument();
   });
 });

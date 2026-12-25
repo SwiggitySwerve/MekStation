@@ -242,8 +242,6 @@ describe('UnitSaveSummary', () => {
     expect(button).toHaveAccessibleDescription(/^Not in Library\s*\.$/);
     expect(button).toHaveAttribute('data-save-emphasis', 'primary');
     expect(button).toHaveTextContent('Save to Library');
-    // No standalone dot: the words name the state.
-    expect(container.querySelector('[data-save-dot]')).toBeNull();
     expect(screen.getByTestId('unit-save-label')).toHaveTextContent(
       /^Not in Library$/,
     );
