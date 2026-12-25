@@ -53,15 +53,21 @@ construction factor (CF) does any of this.
 - A roof that cannot carry the 'Mech that jumps onto it gives way without a
   roll: the building falls on those inside, and the 'Mech falls through all its
   floors (`gameSessionRoofLanding.ts`, `BuildingCollapseHandler.java:200-478`).
+  A unit that skids onto such a roof goes down with it and slides no further
+  (`TWGameManager.java:5345-5350`), a vehicle with the damage of a fall from
+  that height. A roof does not count a fully amphibious vehicle, nor one that
+  drops onto it from open ground two or more levels up: MegaMek compares heights
+  above each hex's own ground and leaves such a unit, shoved or skidding, on the
+  ground floor (`TWGameManager.java:24848-24865`).
 
 Limits. The board records no building armor and no hangar, fortress or gun
 emplacement, so no armor and no damage scaling (`IBuilding.java:304-321`,
 `TWGameManager.java:29040`). It records no basements,
 and battles record no floor a unit stands on, so everyone but a flying vehicle
 or a hovering AirMek is on the ground floor and nobody falls with the building. The rest of a building never follows its fallen hexes. A roof
-is checked only when a 'Mech jumps onto it, against that 'Mech's weight alone:
-others on the roof do not count, and a roof weakened later holds, as does one a
-unit skids over. Shoved
+is checked only when a unit jumps or skids onto it, against its own weight:
+others on the roof do not count, a roof weakened later holds, and so does one a
+vehicle is forced to land on. Shoved
 infantry uses the door too. Fuel tanks do none of this.
 Inferno rounds do not reach infantry inside. The damage a forecast shows and the
 computer counts is what the building lets through (`shelterAbsorption`), with

@@ -1,12 +1,13 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IStarSystem } from '@/types/starmap/StarSystem';
 
-import { describePlanetConditions } from '@/constants/scenario/battleConditions';
 import { isTerminalMissionStatus } from '@/types/campaign/enums/MissionStatus';
 
-import { battleConditionsOf } from '../campaign/encounter/buildEncounterFromScenario';
+import {
+  contractPlanet,
+  planetWords,
+} from '../campaign/contracts/contractPlanet';
 import { homeFactionCodes } from '../campaign/homeFaction';
-import { contractPlanetConditions } from '../campaign/scenario/scenarioConditions';
 import { starMap } from './starMap';
 import { DEFAULT_STARMAP_TRAVEL_RULES } from './starmapTravelRules';
 
@@ -26,7 +27,7 @@ export interface IStarmapSystemLens {
   readonly nearestDeadlineDate?: string;
   readonly marketQuality: StarmapMarketQuality;
   readonly riskLevel: StarmapRiskLevel;
-  /** Unusual gravity and air of its main planet, as battles there have them. */
+  /** Gravity and air of its main planet, as battles there have them. */
   readonly planet: string;
 }
 
@@ -64,10 +65,8 @@ export function buildStarmapSystemLens(
       .sort()[0],
     marketQuality: marketQualityFor(system),
     riskLevel: riskLevelFor(campaign, system, contracts.length),
-    planet: describePlanetConditions(
-      battleConditionsOf(
-        contractPlanetConditions({ systemId }, campaign.currentDate),
-      ),
+    planet: planetWords(
+      contractPlanet({ systemId }, campaign.currentDate).conditions,
     ),
   };
 }
