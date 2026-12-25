@@ -13,7 +13,7 @@ damage does. MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`.
 - Woods: damage adds up in the terrain factor, light 50 and heavy 90
   (`Terrains.java:591-598`). Heavy becomes light at 50 or less; at 0 the hex is
   rough (`TWGameManager.java:12079-12115`).
-- Building: the construction factor drops and the building is gone at 0, by the
+- Building: the construction factor drops and the building is rubble at 0, by the
   rule of [damageable cover](damageableCover.RULES.md).
 - Infantry and battle armor cannot clear woods
   (`ComputeToHitIsImpossible.java:439-445`). At a building next door every
@@ -27,11 +27,18 @@ damage does. MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`.
   melee phase. It is the unit's one melee attack of the turn. MegaMek orders it
   in the melee phase; here that phase opens only for units next to an enemy.
 
+- The weapons left may shoot at other targets; the first one shot at is the
+  primary target, hex or unit (`Compute.java:2648-2785`). After that shot
+  neither the torso nor a turret turns.
+
 With Starting Fires a hex can also be lit: [hexFire.RULES.md](hexFire.RULES.md).
 
+What the building does for the units inside it, and to them:
+[buildingOccupants.RULES.md](buildingOccupants.RULES.md).
+
 Limits. No charge, death from above or two-armed punch at a building; the
-computer strikes none. No jungle, ice or magma clearing, building armour or damage
-scaling, damage to units inside a building, or fuel tanks. Ultra heavy woods do not exist here. A unit that
-shoots at a hex fires at nothing else that turn, without indirect fire or a
-chosen fire mode. Aircraft cannot shoot at a hex. Artillery at a hex has its own
-rules: [artillery](artillery/RULES.md).
+computer strikes none. No jungle, ice or magma clearing, building armour or
+damage scaling, or fuel tanks. Ultra heavy woods do not exist here. A shot at a
+hex is never indirect and has no chosen fire mode. Aircraft cannot shoot at a
+hex. A strike ends the unit's fire. Artillery at a hex has its own rules:
+[artillery](artillery/RULES.md).

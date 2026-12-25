@@ -29,6 +29,10 @@ import {
   GameSide,
   type MovementType,
 } from '@/types/gameplay';
+import {
+  declaredAttacksForTurn,
+  declaredWeaponIdsForTurn,
+} from '@/utils/gameplay/attackLegality';
 import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement';
 import { standUpTryHeat } from '@/utils/gameplay/movement/declaredHeat';
 import { filterEventsForMovementAnimations } from '@/utils/gameplay/movement/eventLogSync';
@@ -274,10 +278,20 @@ export function GameplayLayout({
     () => deriveValidPhysicalTargetIds(physicalAttackOptionsByTargetId),
     [physicalAttackOptionsByTargetId],
   );
-  const firingWeapons = useMemo(
-    () => liveFiringWeapons(unitWeapons, currentState.units),
-    [unitWeapons, currentState.units],
-  );
+  const firingWeapons = useMemo(() => {
+    const live = liveFiringWeapons(unitWeapons, currentState.units);
+    if (currentState.phase !== GamePhase.WeaponAttack || !actingUnitId)
+      return live;
+    // Weapons already spent on a hex are no choice for the next target.
+    const spent = declaredWeaponIdsForTurn(session, actingUnitId);
+    if (!spent.length) return live;
+    return {
+      ...live,
+      [actingUnitId]: (live[actingUnitId] ?? []).filter(
+        ({ id }) => !spent.includes(id),
+      ),
+    };
+  }, [unitWeapons, currentState, session, actingUnitId]);
   // Attack Intent Composer map bindings (attack-phase-intent-composer,
   // phase 3): while the composer owns the weapon-attack phase, the primary
   // ring binds to the composed volley's FIRST-assigned target and every
@@ -720,7 +734,10 @@ export function GameplayLayout({
           standUpTryHeat(
             session.events.filter(({ turn }) => turn === currentState.turn),
             unit.id,
-          )
+          ) +
+          [...declaredAttacksForTurn(session, unit.id)]
+            .flatMap(({ weaponAttacks }) => weaponAttacks ?? [])
+            .reduce((sum, shot) => sum + shot.heat, 0)
         : 0,
       viewerTokens: tokens,
       antiMekOptionsByTargetId: physicalAttackOptionsByTargetId,

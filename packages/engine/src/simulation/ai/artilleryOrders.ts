@@ -12,7 +12,7 @@ import {
 } from '@/utils/gameplay/artillery/artilleryWeapons';
 import { unitsInBlast } from '@/utils/gameplay/artillery/blastDamage';
 import { hasHomingRounds } from '@/utils/gameplay/artillery/homing';
-import { declaredFireForTurn } from '@/utils/gameplay/attackLegality';
+import { declaredAttacksForTurn } from '@/utils/gameplay/attackLegality';
 import { tracksHeat } from '@/utils/gameplay/damage/plasmaCannon';
 import {
   previewHexAttack,
@@ -53,7 +53,7 @@ const LATER_MARK_WEIGHT = 1 / 2;
 function heatRoom({ log, unitId }: IArtilleryChoice): number {
   const unit = log.currentState.units[unitId];
   if (!unit || !tracksHeat(unit)) return Infinity;
-  const declared = [...declaredFireForTurn(log, unitId)]
+  const declared = [...declaredAttacksForTurn(log, unitId)]
     .flatMap(({ weaponAttacks }) => weaponAttacks ?? [])
     .reduce((sum, { heat }) => sum + heat, 0);
   return heatDissipationForAI(unit) + SPARE_HEAT - unit.heat - declared;

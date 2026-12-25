@@ -25,6 +25,7 @@ import {
   resolveAllPhysicalAttacks,
 } from '@/utils/gameplay/gameSession';
 import { isActivationComplete } from '@/utils/gameplay/gameSessionActivation';
+import { declareHexAttack } from '@/utils/gameplay/hexAttack';
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import { entryAt } from '@/utils/indexed';
@@ -36,6 +37,7 @@ import {
   declareAIAntiMekOrder,
   declareAIPhysicalAttack,
 } from './aiPhysicalAttack';
+import { chooseShelterFire } from './aiShelterFire';
 import { toAIUnitState } from './GameEngine.helpers';
 import { canUnitAct, canUnitBeTargeted } from './GameEngine.phaseGuards';
 import { emitRetreatTriggers } from './GameEngine.retreat';
@@ -224,6 +226,25 @@ export function runAttackPhase(
     );
     if (antiMek) {
       updatedSession = lockAttack(antiMek, unitId);
+      continue;
+    }
+    const shelling = chooseShelterFire({
+      session: updatedSession,
+      grid,
+      unit,
+      weapons,
+      shooter,
+      enemies,
+      botPlayer,
+      attack: atkEvt,
+    });
+    if (shelling && grid) {
+      updatedSession = declareHexAttack(
+        updatedSession,
+        shelling,
+        weapons,
+        grid,
+      );
       continue;
     }
     if (atkEvt) {

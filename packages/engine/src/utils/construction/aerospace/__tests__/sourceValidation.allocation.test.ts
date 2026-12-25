@@ -124,6 +124,7 @@ describe('F3: aerospace source validation separates native verifier half-ton fro
       armor: [0, 0, 0, 0],
       rawTags: {},
       crew: 6,
+      officers: 2,
       transporters: ['crewquarters:42:0:1'],
     };
     const base = measureAerospaceSourceWeight(baseSmallCraft);

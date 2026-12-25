@@ -68,7 +68,11 @@ import {
   withCrewDerivedOnSet,
   withDerivedVehicleCrew,
 } from '@/unit-editor/vehicleCrewDerivation';
-import { createUnitQuirkActions } from '@/utils/serialization/designQuirks';
+import {
+  attachWeaponQuirks,
+  createCarriedQuirkActions,
+  mergeCarriedDraft,
+} from '@/utils/serialization/carriedWeaponQuirks';
 
 // =============================================================================
 // Store Factory
@@ -87,6 +91,7 @@ export function createVehicleStore(
       withCrewDerivedOnSet((set, _get) => ({
         // Spread initial state, with its crew derived from the same owner
         ...withDerivedVehicleCrew(initialState),
+        ...attachWeaponQuirks(initialState),
         // Older drafts can carry stale results after a tonnage or motion edit.
         isSuperheavy: getVehicleArmorProfile(initialState).isSuperheavy,
         flankMP: computeFlankMP(initialState.cruiseMP),
@@ -96,7 +101,7 @@ export function createVehicleStore(
         // =================================================================
 
         ...createUnitIdentityActions<VehicleStore>(set),
-        ...createUnitQuirkActions<VehicleStore>(set),
+        ...createCarriedQuirkActions<VehicleStore>(set),
 
         // =================================================================
         // Chassis Actions
@@ -355,12 +360,15 @@ export function createVehicleStore(
 
         markModified: (modified = true) => set(modificationPatch(modified)),
       })),
-      createUnitStorePersistOptions(
-        `megamek-vehicle-${initialState.id}`,
-        withUnitLibraryReceipt((state: VehicleStore) =>
-          pickPersistedVehicleState(state),
+      {
+        ...createUnitStorePersistOptions(
+          `megamek-vehicle-${initialState.id}`,
+          withUnitLibraryReceipt((state: VehicleStore) =>
+            pickPersistedVehicleState(state),
+          ),
         ),
-      ),
+        merge: mergeCarriedDraft<VehicleStore>,
+      },
     ),
   );
 }

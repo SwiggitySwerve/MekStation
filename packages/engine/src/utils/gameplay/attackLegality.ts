@@ -544,48 +544,34 @@ export function findDuplicateWeaponIds(weaponIds: readonly string[]): string[] {
   return [...duplicates];
 }
 
+/**
+ * What the unit has declared to shoot at this turn, in order. A hex counts as
+ * a target like a unit; its coordinates stand for the target's id.
+ */
 export function* declaredAttacksForTurn(
   session: Pick<IGameSession, 'events' | 'currentState'>,
   attackerId: string,
-): Generator<IAttackDeclaredPayload> {
+): Generator<
+  Pick<IAttackDeclaredPayload, 'targetId' | 'weapons' | 'weaponAttacks'>
+> {
   const currentTurn = session.currentState.turn;
   for (const event of session.events) {
-    if (
-      event.turn !== currentTurn ||
-      event.type !== GameEventType.AttackDeclared
-    ) {
+    if (event.turn !== currentTurn) continue;
+    if (event.type === GameEventType.HexAttackDeclared) {
+      const shots = event.payload as IHexAttackDeclaredPayload;
+      if (shots.attackerId !== attackerId) continue;
+      const { weaponAttacks } = shots;
+      yield {
+        targetId: coordToKey(shots.hex),
+        weapons: weaponAttacks.map(({ weaponId }) => weaponId),
+        weaponAttacks,
+      };
       continue;
     }
+    if (event.type !== GameEventType.AttackDeclared) continue;
     const payload = event.payload as IAttackDeclaredPayload;
     if (payload.attackerId !== attackerId) continue;
     yield payload;
-  }
-}
-
-/** The turn's fire at units and hexes in order; a hex goes by its key. */
-export function* declaredFireForTurn(
-  session: Pick<IGameSession, 'events' | 'currentState'>,
-  attackerId: string,
-): Generator<{
-  readonly targetId: string;
-  readonly weapons: readonly string[];
-  readonly weaponAttacks?: readonly IWeaponAttackData[];
-}> {
-  for (const event of session.events) {
-    if (event.turn !== session.currentState.turn) continue;
-    if (event.type === GameEventType.AttackDeclared) {
-      const payload = event.payload as IAttackDeclaredPayload;
-      if (payload.attackerId === attackerId) yield payload;
-    } else if (event.type === GameEventType.HexAttackDeclared) {
-      const { hex, weaponAttacks, ...shot } =
-        event.payload as IHexAttackDeclaredPayload;
-      if (shot.attackerId === attackerId)
-        yield {
-          targetId: coordToKey(hex),
-          weapons: weaponAttacks.map(({ weaponId }) => weaponId),
-          weaponAttacks,
-        };
-    }
   }
 }
 
@@ -603,7 +589,7 @@ export function declaredWeaponIdsForTurn(
   session: Pick<IGameSession, 'events' | 'currentState'>,
   attackerId: string,
 ): readonly string[] {
-  return [...declaredFireForTurn(session, attackerId)].flatMap(
+  return [...declaredAttacksForTurn(session, attackerId)].flatMap(
     ({ weapons }) => weapons,
   );
 }
@@ -657,9 +643,9 @@ export function evaluateAttackDeclaration(input: {
   if (!targetOnField.onField) {
     return invalidTargetFailure(targetOnField.details!, input.weaponIds[0]);
   }
-  const first = [...declaredFireForTurn(input.session, input.attackerId)].find(
-    (fire) => !landsLater(fire),
-  );
+  const first = [
+    ...declaredAttacksForTurn(input.session, input.attackerId),
+  ].find((fire) => !landsLater(fire));
   const unavailable =
     chainWhipTargetBlockedReason(input.attackerUnit, input.targetId) ??
     nativeDamageTargetBlockedReason(input.targetUnit) ??

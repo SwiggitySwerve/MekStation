@@ -29,7 +29,7 @@ import { aerospaceBVUnitFromState } from '@/utils/construction/aerospace/aerospa
 import { resolveAerospaceActiveEngineType } from '@/utils/construction/aerospace/engineRating';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
 import { getAerospaceEquipmentLocationAbbr } from '@/utils/equipment/equipmentLocations';
-import { mountedSourceQuirks } from '@/utils/serialization/designQuirks';
+import { carriedDesignQuirks } from '@/utils/serialization/carriedWeaponQuirks';
 
 import {
   buildRecordSheetUnitIdentity,
@@ -45,6 +45,7 @@ export interface AerospaceUnitObjectInput extends RecordSheetUnitIdentityWithTon
   isFixedWingSupport?: boolean;
   barRating?: number;
   motionType?: AerospaceMotionType;
+  sourcePublication?: AerospaceState['sourcePublication'];
   structuralIntegrity: number;
   quirks?: readonly string[];
   weaponQuirks?: Readonly<Record<string, readonly string[]>>;
@@ -106,7 +107,7 @@ export function buildAerospaceUnitObject(
       : engineType;
   return {
     ...buildRecordSheetUnitIdentity(input),
-    ...mountedSourceQuirks(input, input.equipment),
+    ...carriedDesignQuirks(input),
     engineDescription:
       input.unitType === UnitType.SMALL_CRAFT
         ? undefined

@@ -93,6 +93,7 @@ import {
 import { getVehicleWeightClass } from '@/utils/construction/vehicle/weightClass';
 import { getEraForYear } from '@/utils/temporal/eraUtils';
 
+import { carriedDesignQuirks } from './carriedWeaponQuirks';
 import {
   aerospaceContractExtraFields,
   aerospaceSupportSaveFields,
@@ -107,7 +108,7 @@ import {
 } from './CustomUnitSerializer.sourceCells';
 import { sourceOnlyFacts } from './CustomUnitSerializer.sourceFacts';
 import { ARMOR_TYPE, ENGINE_TYPE } from './CustomUnitSerializer.tags';
-import { carriedQuirkFacts, designQuirkFacts } from './designQuirks';
+import { designQuirkFacts } from './designQuirks';
 import { cloneSerializedStructure } from './structureMetadata';
 
 const GYRO_TYPE = {
@@ -119,7 +120,7 @@ const GYRO_TYPE = {
   [GyroType.NONE]: NO_GYRO_SOURCE_TAG,
 } as const satisfies Readonly<Record<GyroType, string>>;
 
-const STRUCTURE_TYPE = {
+export const STRUCTURE_TYPE = {
   [InternalStructureType.STANDARD]: 'STANDARD',
   [InternalStructureType.ENDO_STEEL_IS]: 'ENDO_STEEL',
   [InternalStructureType.ENDO_STEEL_CLAN]: 'ENDO_STEEL_CLAN',
@@ -600,7 +601,7 @@ export function serializeCustomVehicleState(
       };
     }),
     ...editorArmorComponentFields(state),
-    ...carriedQuirkFacts(state),
+    ...carriedDesignQuirks(state),
     vehicleEditor,
   });
   return {
@@ -697,7 +698,7 @@ export function serializeCustomAerospaceState(
       location: arc(mount.location),
       isRearMounted: mount.isRearMounted,
     })),
-    ...carriedQuirkFacts(state),
+    ...carriedDesignQuirks(state),
     aerospaceEditor,
   });
   return {

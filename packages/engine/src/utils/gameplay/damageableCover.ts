@@ -322,7 +322,16 @@ export function computeBuildingDamageTerrainChange(options: {
   });
 }
 
-/** Lower the first matching feature with a known CF; remove it at 0. */
+/**
+ * What a building or fuel tank leaves (Board.java:1660-1678). MegaMek's rubble
+ * also tells the class of the building, which only finding a club reads.
+ */
+export const BUILDING_RUBBLE: ITerrainFeature = {
+  type: TerrainType.Rubble,
+  level: 1,
+};
+
+/** Lower the first matching feature with a known CF; it is rubble at 0. */
 function reducedConstructionFactor(options: {
   readonly grid: IHexGrid;
   readonly coord: IHexCoordinate;
@@ -356,7 +365,7 @@ function reducedConstructionFactor(options: {
         0,
         currentConstructionFactor - damage,
       );
-      if (nextConstructionFactor === 0) return [];
+      if (nextConstructionFactor === 0) return [BUILDING_RUBBLE];
       return [{ ...feature, constructionFactor: nextConstructionFactor }];
     },
   );

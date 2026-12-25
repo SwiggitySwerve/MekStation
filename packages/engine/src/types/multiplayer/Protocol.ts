@@ -272,6 +272,8 @@ export const HexAttackIntentSchema = z.object({
   weaponIds: z.array(z.string().min(1)).min(1),
   /** Artillery fires rounds that follow a TAG mark. */
   homing: z.literal(true).optional(),
+  /** The unit's other weapons still get a target of their own. */
+  keepsFiring: z.literal(true).optional(),
 });
 
 export const PhysicalIntentSchema = z.object({

@@ -22,6 +22,7 @@ import {
 
 import type { IPhysicalAttackContext } from './gameSessionPhysicalHelpers';
 
+import { harmInfantryInBuilding } from './buildingCollapse';
 import { isStrikeId, STRIKE_PREFIX } from './buildingStrikeOrder';
 import { computeBuildingDamageTerrainChange } from './damageableCover';
 import { d6RollerFromDice, type DiceRoller } from './diceTypes';
@@ -259,7 +260,7 @@ function resolveStrike(
     damage,
     attackerId,
   });
-  return change
+  const damaged = change
     ? appendEvent(
         struck,
         createTerrainChangedEvent(
@@ -271,6 +272,19 @@ function resolveStrike(
         ),
       )
     : struck;
+  // It reaches the infantry inside (TWGameManager.java:12490, :12789, :13239).
+  return harmInfantryInBuilding(
+    damaged,
+    {
+      hex,
+      attackerId,
+      damage,
+      weaponId,
+      weaponName: strike.name,
+      board,
+    },
+    d6,
+  );
 }
 
 /**

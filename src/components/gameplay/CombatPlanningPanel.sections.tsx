@@ -5,11 +5,7 @@ import type {
   IPlannedMovement,
 } from '@/lib/battle-session/planning/plannedOrders';
 import type { ISelectedUnitProjection } from '@/lib/battle-session/planning/selectedUnit';
-import type {
-  Facing,
-  MovementHeatProfile,
-  WeaponFireMode,
-} from '@/types/gameplay';
+import type { Facing, MovementHeatProfile } from '@/types/gameplay';
 import type { IWeapon } from '@/types/gameplay/CombatWeaponTypes';
 
 import { Disclosure } from '@/components/ui/Disclosure';
@@ -140,7 +136,6 @@ interface PhysicalAttackPlanningSectionProps {
   readonly className: string;
   readonly onIntentChange?: (intent: PhysicalAttackIntent | null) => void;
   readonly selected: ISelectedUnitProjection;
-  readonly selectedWeaponModes: Readonly<Record<string, WeaponFireMode>>;
   readonly weapons: readonly IWeapon[];
 }
 
@@ -150,7 +145,6 @@ export function PhysicalAttackPlanningSection({
   className,
   onIntentChange,
   selected,
-  selectedWeaponModes,
   weapons,
 }: PhysicalAttackPlanningSectionProps): React.ReactElement {
   const ammoMap = useAmmoMap(weapons, selected);
@@ -177,7 +171,6 @@ export function PhysicalAttackPlanningSection({
               weapons={weapons}
               rangeToTarget={0}
               selectedWeaponIds={attackPlan.selectedWeapons}
-              weaponModesByWeaponId={selectedWeaponModes}
               ammo={ammoMap}
               onToggle={() => undefined}
             />

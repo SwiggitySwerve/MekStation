@@ -27,6 +27,7 @@ import {
   hasHomingRounds,
   HOMING_RADIUS,
 } from '@/utils/gameplay/artillery/homing';
+import { declaredWeaponIdsForTurn } from '@/utils/gameplay/attackLegality';
 import {
   ARTILLERY_ONLY_AT_HEX,
   NOT_ARTILLERY,
@@ -145,6 +146,28 @@ export function HexAttackDialog({
     ({ shot }) => shot?.landsTurn !== undefined,
   );
   const side = session.currentState.units[attackerId]?.side;
+  // Weapons this order leaves over may still fire at another target, unless a
+  // strike needs its limb.
+  const mayKeepFiring =
+    kind !== 'artillery' &&
+    weaponIds.length > 0 &&
+    !strike &&
+    unitWeapons.some(
+      ({ id }) =>
+        !weaponIds.includes(id) &&
+        !declaredWeaponIdsForTurn(session, attackerId).includes(id),
+    );
+  const fire = (keepsFiring?: true) => {
+    commit({
+      attackerId,
+      hex,
+      targetKind: kind,
+      weaponIds: strike ? [...weaponIds, strike.id] : weaponIds,
+      ...(homing && { homing }),
+      ...(keepsFiring && { keepsFiring }),
+    });
+    onClose();
+  };
   const heat = preview.weapons
     .filter((weapon) => weaponIds.includes(weapon.weaponId))
     .reduce((sum, weapon) => sum + (weapon.shot?.heat ?? 0), 0);
@@ -161,20 +184,16 @@ export function HexAttackDialog({
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
+          {mayKeepFiring && (
+            <Button variant="secondary" onClick={() => fire(true)}>
+              Fire and Keep Shooting
+            </Button>
+          )}
           <Button
             variant="primary"
             data-testid="hex-attack-fire"
             disabled={!weaponIds.length && !strike}
-            onClick={() => {
-              commit({
-                attackerId,
-                hex,
-                targetKind: kind,
-                weaponIds: strike ? [...weaponIds, strike.id] : weaponIds,
-                ...(homing && { homing }),
-              });
-              onClose();
-            }}
+            onClick={() => fire()}
           >
             {strike && !weaponIds.length
               ? 'Strike Building'
@@ -308,7 +327,9 @@ export function HexAttackDialog({
           {weaponIds.length || strike
             ? kind === 'artillery'
               ? `Heat ${heat}. ${homing ? homingHint(indirect) : indirect ? 'The shell lands after everyone has moved and hits whoever is there then.' : 'A miss lands nearby.'} The other weapons may still fire.`
-              : `Heat ${heat}. This unit fires at nothing else this turn.`
+              : mayKeepFiring
+                ? `Heat ${heat}. ${ORDER_LABEL[kind].fire} ends this unit's fire. Keep Shooting lets its other weapons fire at a second target, at +1 or more.`
+                : `Heat ${heat}. This unit fires at nothing else this turn.`
             : 'No weapon chosen.'}
           {strike && ' The strike is its only melee attack.'}
         </p>

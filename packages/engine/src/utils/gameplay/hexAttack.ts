@@ -123,6 +123,8 @@ export interface IHexAttackOrder {
   readonly weaponIds: readonly string[];
   /** Fire rounds that follow a TAG mark, from the bins that hold them. */
   readonly homing?: true;
+  /** The unit's other weapons still get a target of their own. */
+  readonly keepsFiring?: true;
 }
 
 /** One weapon against the hex: a shot with its to-hit, or why it has none. */
@@ -286,7 +288,7 @@ function weaponBlockedReason(
     if (!artillery) return NOT_ARTILLERY;
   } else if (artillery) return ARTILLERY_ONLY_AT_HEX;
   if (declaredWeaponIdsForTurn(session, attackerId).includes(weapon.weaponId))
-    return 'Already fired this turn';
+    return 'Already declared this turn';
   const ams = amsAsWeaponBlockedReason(weapon.weaponId, weapon.weaponName);
   if (ams) return ams;
   const live = getLiveWeaponLegality(weapon, unit, { roster: unitWeapons });
@@ -443,9 +445,10 @@ export function previewHexAttack(
           attackerId,
           hex,
           tonnage: context.tonnage,
-          firedWeaponIds: (context.chosenWeaponIds ?? []).filter(
-            (id) => !isStrikeId(id),
-          ),
+          firedWeaponIds: [
+            ...declaredWeaponIdsForTurn(session, attackerId),
+            ...(context.chosenWeaponIds ?? []),
+          ].filter((id) => !isStrikeId(id)),
           unitWeapons,
         })
       : [];
@@ -456,12 +459,6 @@ export function previewHexAttack(
   const terrain = sight.hasLOS
     ? interveningTerrainModifiers(sight.interveningTerrainEffects)
     : [];
-  const secondaryTarget = secondaryTargetForPosition(
-    attackerArcContextFromUnitState(attackerId, unit),
-    hex,
-    coordToKey(hex),
-    primaryFireTargetThisTurn(session, attackerId),
-  );
   const attacks = buildWeaponAttacks(
     unitWeapons.map((weapon) => weapon.id),
     unitWeapons,
@@ -477,11 +474,19 @@ export function previewHexAttack(
   );
   const proneFire = {
     optionalRules: session.config.optionalRules,
-    declaredWeaponIds: context.chosenWeaponIds?.filter(
-      (id) => !reasons.get(id),
-    ),
+    declaredWeaponIds: [
+      ...declaredWeaponIdsForTurn(session, attackerId),
+      ...(context.chosenWeaponIds ?? []).filter((id) => !reasons.get(id)),
+    ],
     roster: unitWeapons,
   };
+  // A second target costs as much when it is a hex (Compute.java:2648-2785).
+  const secondary = secondaryTargetForPosition(
+    attackerArcContextFromUnitState(attackerId, unit),
+    hex,
+    coordToKey(hex),
+    primaryFireTargetThisTurn(session, attackerId),
+  );
   const tile = grid.hexes.get(coordToKey(hex));
   const features = terrainFeaturesFromString(tile?.terrain ?? '');
   const lightingModifier = ignitionModifier(
@@ -523,7 +528,7 @@ export function previewHexAttack(
         location: weapon.location,
       },
       coordToKey(hex),
-      secondaryTarget,
+      secondary,
       {
         volley: [weapon],
         terrainFeatures: airborneTerrainFeaturesFromSession(
@@ -597,9 +602,11 @@ export function previewHexAttack(
 }
 
 /**
- * Declare the unit's fire at a hex and lock it: it fires at nothing else this
- * turn. After artillery the unit may still fire its other weapons. A strike
- * among it waits for the melee phase.
+ * Declare the unit's fire at a hex. It ends the unit's fire unless the order
+ * `keepsFiring`; then the hex is its first target and the weapons left may
+ * shoot at others, as they may after artillery. A melee strike waits for the
+ * melee phase, ends the unit's fire, and refuses to be ordered together with
+ * `keepsFiring`: its limb must not fire afterwards.
  */
 export function declareHexAttack(
   session: IGameSession,
@@ -610,7 +617,7 @@ export function declareHexAttack(
 ): IGameSession {
   assertActiveUnit(session, order.attackerId);
   const declared = appendHexAttack(session, order, unitWeapons, grid, tonnage);
-  return order.targetKind === 'artillery'
+  return order.targetKind === 'artillery' || order.keepsFiring
     ? declared
     : lockAttack(declared, order.attackerId);
 }
@@ -648,7 +655,7 @@ export function appendHexAttack<Log extends IHexFireLog>(
     preview.blocked ||
     !weaponIds.length ||
     new Set(weaponIds).size !== weaponIds.length ||
-    weaponIds.filter(isStrikeId).length > 1 ||
+    weaponIds.filter(isStrikeId).length > (order.keepsFiring ? 0 : 1) ||
     accepted.length !== weaponIds.length
   )
     throw new GameplayActionRefused(

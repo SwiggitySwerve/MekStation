@@ -10,11 +10,7 @@ import type {
   ISecondaryTarget,
 } from '@/types/gameplay';
 
-import {
-  declaredAttacksForTurn,
-  declaredFireForTurn,
-  landsLater,
-} from './attackLegality';
+import { declaredAttacksForTurn, landsLater } from './attackLegality';
 import { isTagDesignatorWeapon } from './designatorMarkers';
 import {
   attackerArcContextFromUnitState,
@@ -40,7 +36,7 @@ export function primaryFireTargetThisTurn(
   session: Pick<IGameSession, 'events' | 'currentState'>,
   attackerId: string,
 ): string | undefined {
-  for (const fire of declaredFireForTurn(session, attackerId)) {
+  for (const fire of declaredAttacksForTurn(session, attackerId)) {
     const { targetId, weaponAttacks } = fire;
     const tagOnly =
       !!weaponAttacks?.length &&

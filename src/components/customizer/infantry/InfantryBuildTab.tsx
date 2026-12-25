@@ -1,5 +1,6 @@
 import React from 'react';
 
+import { InfantryQuirksCard } from '../quirks/SmallUnitQuirksCards';
 import {
   useInfantryPlatoonControls,
   useInfantryProtectionControls,
@@ -42,6 +43,7 @@ export function InfantryBuildTab({
           <InfantryFieldGunsSection readOnly={readOnly} />
         </>
       )}
+      <InfantryQuirksCard readOnly={readOnly} />
     </div>
   );
 }
