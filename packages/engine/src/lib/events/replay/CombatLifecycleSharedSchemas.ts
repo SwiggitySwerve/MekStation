@@ -829,7 +829,9 @@ export const gameUnitSchema = z
     hasBlueShield: z.boolean().optional(),
     hasRadicalHeatSinks: z.boolean().optional(),
     hasSearchlight: z.boolean().optional(),
-    terrainGear: z.array(z.enum(['bulldozer', 'cycle'])).optional(),
+    terrainGear: z
+      .array(z.enum(['bulldozer', 'cycle', 'amphibious']))
+      .optional(),
     capacitorWeaponIds: z.array(z.string()).optional(),
     ecmSuites: z.array(ecmSuiteMountSchema).optional(),
     activeProbes: z.array(activeProbeMountSchema).optional(),

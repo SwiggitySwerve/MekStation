@@ -182,10 +182,9 @@ export class SQLiteCampaignReplicaStore {
    * Folds the stored replica stream through applyCampaignEvent (via the
    * shared delivery fold) and returns the resume cursor. Empty streams
    * yield empty authoritative state and a null cursor (join from zero).
-   * `fold` is the stream layout's reader; a room-code guest stream passes
-   * `foldRoomCodeGuestReplica` so its hydration snapshot keeps its rules.
-   * It also receives the latest rules fact that stands for the stored items
-   * (`recordCommittedRules`); the default plain fold ignores it.
+   * `fold` is the stream layout's reader. It also receives the latest rules
+   * fact that stands for the stored items (`recordCommittedRules`); the
+   * default plain fold ignores it.
    */
   public async readReplicaState(
     campaignId: string,

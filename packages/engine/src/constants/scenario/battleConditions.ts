@@ -121,7 +121,8 @@ export const WIND_OPTIONS: readonly IConditionOption<WindCondition>[] = [
   {
     value: 'moderate',
     label: 'Moderate Gale',
-    effect: '+1 to hit with missiles. Infantry platoons lose 1 MP.',
+    effect:
+      '+1 to hit with missiles and on driving rolls of VTOLs and WiGEs. Infantry platoons lose 1 MP.',
   },
   {
     value: 'strong',

@@ -14,8 +14,9 @@ import { fallOnUnitEvents } from './fallOnUnit';
 import { createMovementInterruptedEvent } from './gameEvents/movementInterrupted';
 import { appendEvent } from './gameSessionEvents';
 import { coordToKey, hexDistance } from './hexMath';
+import { countedWhenStopped } from './movement/kindReached';
 import { hexesMovedSinceGearChange } from './movement/mixedMove';
-import { mpSpentBy } from './movement/walkedMp';
+import { mpSpentBy, roadBonusAlong } from './movement/walkedMp';
 import {
   appendDisplacedAftermath,
   appendLandingLosses,
@@ -24,8 +25,8 @@ import {
 } from './movementLanding';
 
 /**
- * The hexes entered, those that count as moved, the MP spent and the facing
- * held when the unit reaches `step`.
+ * The hexes entered, those that count as moved, the MP spent, the facing held
+ * and the kind of move it counts as when the unit stops at `step`.
  */
 export function walkedTo(
   move: IMidMove,
@@ -35,6 +36,7 @@ export function walkedTo(
   readonly hexesMoved: number;
   readonly mpSpent: number;
   readonly facing: Facing;
+  readonly counted: ReturnType<typeof countedWhenStopped>;
 } {
   const { declared } = move;
   if (declared.movementType === MovementType.Jump) {
@@ -45,6 +47,7 @@ export function walkedTo(
         declared.hexesMoved ?? hexDistance(declared.from, declared.to),
       mpSpent: declared.mpUsed,
       facing: declared.facing,
+      counted: {},
     };
   }
   const path: IHexCoordinate[] = [declared.from];
@@ -72,7 +75,18 @@ export function walkedTo(
     move.grid,
     move.pricing,
   );
-  return { path, hexesMoved, mpSpent, facing };
+  const roadBonus = roadBonusAlong(
+    path,
+    move.declared.movementType,
+    move.grid,
+    move.pricing,
+  );
+  const counted = countedWhenStopped(
+    move.declared,
+    { mpSpent, hexesMoved, roadBonus },
+    move.pricing,
+  );
+  return { path, hexesMoved, mpSpent, facing, counted };
 }
 
 /** The failure half of a roll made on the way, for `resolvePSRNow`. */
@@ -103,7 +117,10 @@ export function stopWhereMet(
   let landing: ILandingPlan | undefined;
   return {
     beforeFailure: (failed) => {
-      const { path, hexesMoved, mpSpent, facing } = walkedTo(move, step);
+      const { path, hexesMoved, mpSpent, facing, counted } = walkedTo(
+        move,
+        step,
+      );
       landing = planLanding(failed, {
         unitId,
         from: stop.from,
@@ -120,6 +137,7 @@ export function stopWhereMet(
         facing,
         hexesMoved,
         mpSpent,
+        ...counted,
         path,
         ...(displaced.length > 0 ? { displaced } : {}),
         ...(fallOnUnit ? { fallOnUnit } : {}),

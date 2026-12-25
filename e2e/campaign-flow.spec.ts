@@ -21,6 +21,7 @@ import {
 import { saveCampaignInContext } from './fixtures/campaign';
 import { withBrowserDiagnostics } from './helpers/browserDiagnostics';
 import { clearLiveCampaignClientState } from './helpers/campaignClientState';
+import { sentJson } from './helpers/sentBody';
 
 const persistedCampaignIds = new Set<string>();
 
@@ -664,7 +665,7 @@ test.describe('Campaign Flow - Roster', () => {
             const request = response.request();
             if (request.method() !== 'PUT' || !response.url().endsWith(path))
               return false;
-            const { envelope } = request.postDataJSON() as {
+            const { envelope } = sentJson(request) as {
               envelope: { body: { rosterProjection: Roster } };
             };
             const sent = envelope.body.rosterProjection.units[0].pilotId;

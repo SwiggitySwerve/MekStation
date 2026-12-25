@@ -9,14 +9,26 @@ import { Facing } from './HexGridInterfaces';
 
 const count = z.number().int().nonnegative();
 
+const heat = z
+  .object({
+    family: z.literal('heat'),
+    unitId: z.string().min(1),
+    heat: z.number().int().nonnegative(),
+  })
+  .strict();
+
+const ammo = z
+  .object({
+    family: z.literal('ammo'),
+    unitId: z.string().min(1),
+    binId: z.string().min(1),
+    remainingRounds: z.number().int().nonnegative(),
+  })
+  .strict();
+
+/** One battle event, as stored. */
 export const gmCorrectionSchema = z.discriminatedUnion('family', [
-  z
-    .object({
-      family: z.literal('heat'),
-      unitId: z.string().min(1),
-      heat: z.number().int().nonnegative(),
-    })
-    .strict(),
+  heat,
   z
     .object({
       family: z.literal('position-facing'),
@@ -35,14 +47,7 @@ export const gmCorrectionSchema = z.discriminatedUnion('family', [
       structure: z.number().int().nonnegative(),
     })
     .strict(),
-  z
-    .object({
-      family: z.literal('ammo'),
-      unitId: z.string().min(1),
-      binId: z.string().min(1),
-      remainingRounds: z.number().int().nonnegative(),
-    })
-    .strict(),
+  ammo,
   z
     .object({
       family: z.literal('initiative'),
@@ -152,4 +157,14 @@ export const gmCorrectionSchema = z.discriminatedUnion('family', [
       ),
     })
     .strict(),
+]);
+
+/**
+ * What a host orders: one value, or the heat and one bin's rounds together,
+ * which become two events. A server from before the pair cannot read it and
+ * refuses the whole order.
+ */
+export const gmCorrectionOrderSchema = z.union([
+  gmCorrectionSchema,
+  z.tuple([heat, ammo]),
 ]);

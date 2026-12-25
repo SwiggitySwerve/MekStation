@@ -17,6 +17,7 @@ import {
   platoonSurvivesAir,
 } from './CompendiumAdapter.smallUnits';
 import { isVehicleDefinition } from './CompendiumAdapter.vehicle';
+import { engineNeedsAir, isSealed } from './CompendiumAdapter.waterGear';
 
 const NOT_SEALED = 'it has no environmental sealing';
 
@@ -26,7 +27,7 @@ export function airDoom(fullUnit: IFullUnit): IAirDoom {
   return {
     ...(vacuum && { vacuumDoom: vacuum }),
     ...(isVehicleDefinition(fullUnit) &&
-      !isSealed(fullUnit) && {
+      !keepsAirOut(fullUnit) && {
         taintDoom: { from: 'toxic', why: NOT_SEALED } as const,
       }),
   };
@@ -45,14 +46,12 @@ function platoonDoom(fullUnit: IFullUnit): IAirDoom {
   };
 }
 
-/** Sealing is listed as equipment on a vehicle and in a 'Mech's slots. */
-function isSealed(fullUnit: IFullUnit): boolean {
+/** A submarine is sealed without the equipment. */
+function keepsAirOut(fullUnit: IFullUnit): boolean {
   const unit = fullUnit as Record<string, unknown>;
   return (
     /submarine/i.test(stringField(unit, 'motionType', 'movementType') ?? '') ||
-    /environmental[- ]?seal/i.test(
-      JSON.stringify([unit.equipment, unit.criticalSlots]),
-    )
+    isSealed(unit)
   );
 }
 
@@ -69,9 +68,6 @@ function vacuumDoom(fullUnit: IFullUnit): string | undefined {
   const industrial = /industrial/i.test(
     stringField(recordField(unit.structure), 'type') ?? '',
   );
-  if ((vehicle || industrial) && !isSealed(fullUnit)) return NOT_SEALED;
-  const engine = stringField(recordField(unit.engine), 'type') ?? '';
-  return /^(ice|steam|none)$|combustion/i.test(engine)
-    ? 'its engine needs air'
-    : undefined;
+  if ((vehicle || industrial) && !keepsAirOut(fullUnit)) return NOT_SEALED;
+  return engineNeedsAir(unit) ? 'its engine needs air' : undefined;
 }
