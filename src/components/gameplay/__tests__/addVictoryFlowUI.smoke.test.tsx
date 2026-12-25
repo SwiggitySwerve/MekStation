@@ -302,7 +302,7 @@ describe('add-victory-flow-ui — smoke test', () => {
       });
       const { rerender } = render(<VictoryScreen session={game} />);
       expect(
-        screen.queryByRole('region', { name: 'Shooting results' }),
+        screen.queryByRole('region', { name: 'Shooting Results' }),
       ).toBeNull();
       rerender(
         <VictoryScreen
@@ -316,7 +316,7 @@ describe('add-victory-flow-ui — smoke test', () => {
           }}
         />,
       );
-      const result = screen.getByRole('region', { name: 'Shooting results' });
+      const result = screen.getByRole('region', { name: 'Shooting Results' });
       expect(result).toHaveTextContent(
         /1 of 1.*Hunchback.*hit Marauder.*rolled 10, needed 4\+.*12 damage/i,
       );

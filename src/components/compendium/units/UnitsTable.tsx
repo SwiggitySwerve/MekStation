@@ -161,27 +161,7 @@ function UnitDetailLink({
   const href = `/compendium/units/${encodeURIComponent(unit.id)}${unit.family && unit.family !== 'battlemechs' ? `?family=${unit.family}` : ''}`;
 
   return (
-    <Link
-      prefetch={false}
-      href={href}
-      onClick={(event) => {
-        if (
-          process.env.NODE_ENV !== 'production' ||
-          event.defaultPrevented ||
-          event.button !== 0 ||
-          event.metaKey ||
-          event.altKey ||
-          event.ctrlKey ||
-          event.shiftKey
-        ) {
-          return;
-        }
-
-        event.preventDefault();
-        window.location.assign(href);
-      }}
-      className="group"
-    >
+    <Link prefetch={false} href={href} className="group">
       <span className="text-text-theme-primary group-hover:text-accent text-sm font-medium whitespace-nowrap transition-colors">
         {fullChassis(unit)}
       </span>

@@ -78,7 +78,7 @@ const BASE_ENCOUNTER: IEncounter = {
   },
   mapConfig: {
     radius: 8,
-    terrain: TerrainPreset.Clear,
+    terrain: TerrainPreset.LightWoods,
     playerDeploymentZone: 'south',
     opponentDeploymentZone: 'north',
   },
@@ -280,6 +280,7 @@ describe('launchCoopMission - authenticated shared mission creation', () => {
         { forceId: 'force-guest', choice: 'command-hq', unitIds: ['u-g1'] },
       ],
     });
+    expect(body.config.terrain).toBe(TerrainPreset.LightWoods);
     expect(body.coopCampaign).not.toHaveProperty('playerId');
     expect(body.coopCampaign).not.toHaveProperty('role');
     expect(body.unitBootstrap).toEqual([

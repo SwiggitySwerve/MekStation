@@ -16,12 +16,16 @@ import { getBattleArmorBuildGuidance } from '../battleArmorBuildGuidance';
 
 type Suit = Parameters<typeof getBattleArmorBuildGuidance>[0];
 
-const movementIssues = (suit: Suit): string[] =>
+const movementIssues = (suit: Suit, ruleId?: string): string[] =>
   getBattleArmorBuildGuidance(suit)
-    .filter((issue) => issue.category === ValidationCategory.MOVEMENT)
+    .filter(
+      (issue) =>
+        issue.category === ValidationCategory.MOVEMENT ||
+        issue.ruleId === ruleId,
+    )
     .map((issue) => issue.message);
 
-it('finds no movement fault in any stock suit', () => {
+it('finds no movement or C3 network fault in any stock suit', () => {
   const folder = join(process.cwd(), 'public/data/units/battlearmor');
   const files = readdirSync(folder).filter((file) => file.endsWith('.json'));
   expect(files.length).toBeGreaterThan(1_000);
@@ -30,9 +34,10 @@ it('finds no movement fault in any stock suit', () => {
     const suit = JSON.parse(readFileSync(join(folder, file), 'utf8'));
     if (!suit.movement) return [];
     const state = mapBattleArmorDefinitionToState(suit as IUnitContract);
-    return movementIssues({ ...state, catalogReady: false } as Suit).map(
-      (message) => `${suit.id}: ${message}`,
-    );
+    return movementIssues(
+      { ...state, catalogReady: false } as Suit,
+      'VAL-BA-NETWORK',
+    ).map((message) => `${suit.id}: ${message}`);
   });
   expect(refused).toEqual([]);
 });

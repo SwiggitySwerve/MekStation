@@ -102,7 +102,7 @@ describe('DamageMatrix', () => {
     it('renders empty state when no damage events', () => {
       render(<DamageMatrix events={[]} units={[]} />);
 
-      expect(screen.getByText('No damage dealt')).toBeInTheDocument();
+      expect(screen.getByText('No Damage Dealt')).toBeInTheDocument();
       expect(
         screen.getByText('No combat damage was recorded in this battle.'),
       ).toBeInTheDocument();
@@ -111,7 +111,7 @@ describe('DamageMatrix', () => {
     it('renders empty state when events exist but no damage events', () => {
       render(<DamageMatrix events={[createNonDamageEvent()]} units={[]} />);
 
-      expect(screen.getByText('No damage dealt')).toBeInTheDocument();
+      expect(screen.getByText('No Damage Dealt')).toBeInTheDocument();
     });
   });
 

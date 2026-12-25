@@ -89,7 +89,7 @@ it('distinguishes repeated rolls by event and mount without revealing a hidden a
   const position = () => screen.getByTestId('shooting-review-position');
   expect(position()).toHaveAttribute('data-shot-sequence', '7');
   expect(position()).toHaveAttribute('data-weapon-id', 'a');
-  fireEvent.click(screen.getByRole('button', { name: 'Next shot' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Next Shot' }));
   expect(position()).toHaveAttribute('data-shot-sequence', '8');
   expect(position()).toHaveAttribute('data-weapon-id', 'b');
   rerender(
@@ -112,18 +112,18 @@ it('shows a near miss, then the building that absorbed the next shot', () => {
       names={{ atlas: 'Atlas', mad: 'Marauder' }}
     />,
   );
-  const panel = screen.getByRole('region', { name: 'Shooting results' });
+  const panel = screen.getByRole('region', { name: 'Shooting Results' });
   const outcome = () => within(panel).getByTestId('shot-outcome');
   expect(outcome()).toHaveTextContent(
     'Near miss · Partial cover +1 raised 7+ to 8+',
   );
   expect(outcome()).toHaveAttribute('data-shot-outcome', 'near-miss');
-  const next = screen.getByRole('button', { name: 'Next shot' });
+  const next = screen.getByRole('button', { name: 'Next Shot' });
   next.focus();
   fireEvent.click(next);
   expect(panel).toHaveTextContent('struck cover shielding Marauder');
   expect(outcome()).toHaveTextContent('Stopped by cover · Building 40 → 35');
-  expect(screen.getByRole('button', { name: 'Previous shot' })).toHaveFocus();
+  expect(screen.getByRole('button', { name: 'Previous Shot' })).toHaveFocus();
 });
 
 it('anchors the selected result at the visible target or the recorded cover, with no origin for a hidden attacker', () => {
@@ -209,7 +209,7 @@ it('uses the compact board’s shared shot and adjacent pager without a results 
       />
     </BattleSurface.Provider>,
   );
-  const review = screen.getByRole('region', { name: 'Shooting results' });
+  const review = screen.getByRole('region', { name: 'Shooting Results' });
   expect(review).toHaveAttribute('data-layout', 'edge');
   expect(within(review).getByTestId('shot-outcome')).toHaveTextContent(
     'Near miss',
@@ -218,9 +218,9 @@ it('uses the compact board’s shared shot and adjacent pager without a results 
     within(review).getByTestId('shooting-review-position'),
   ).toHaveTextContent('1 of 2');
   expect(screen.queryByRole('dialog')).toBeNull();
-  const next = within(review).getByRole('button', { name: 'Next shot' });
+  const next = within(review).getByRole('button', { name: 'Next Shot' });
   expect(next.parentElement).toBe(
-    within(review).getByRole('button', { name: 'Previous shot' }).parentElement,
+    within(review).getByRole('button', { name: 'Previous Shot' }).parentElement,
   );
   fireEvent.click(next);
   expect(select).toHaveBeenCalledWith(shots[1].sequence);

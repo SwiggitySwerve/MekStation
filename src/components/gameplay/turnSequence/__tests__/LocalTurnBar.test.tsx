@@ -150,9 +150,9 @@ describe('LocalTurnBar melee guidance', () => {
     });
 
     expect(screen.getByText(EVADING_PASS)).toBeVisible();
-    const volley = screen.getByRole('region', { name: 'Shooting results' });
+    const volley = screen.getByRole('region', { name: 'Shooting Results' });
     expect(volley).toBeVisible();
-    expect(volley).toHaveTextContent('Shooting results · 1 of 1');
+    expect(volley).toHaveTextContent('Shooting Results · 1 of 1');
     expect(volley).toHaveTextContent(
       /Marauder.*hit Atlas \(rolled 9, needed 7\+\)/,
     );

@@ -155,7 +155,7 @@ function renderHarness(recording: readonly IGameEvent[] = events): {
 } {
   const spies = makeSpies();
   render(<TimelineHarness spies={spies} recording={recording} />);
-  const slider = screen.getByRole('slider', { name: 'Timeline scrubber' });
+  const slider = screen.getByRole('slider', { name: 'Timeline Scrubber' });
   slider.getBoundingClientRect = () =>
     ({
       left: TRACK_LEFT,

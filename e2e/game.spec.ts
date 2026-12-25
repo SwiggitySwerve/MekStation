@@ -320,7 +320,7 @@ test.describe('Live Demo Play @game', () => {
     await reviewButton.click();
     await expect(reviewButton).toHaveAttribute('aria-expanded', 'true');
     await expect(
-      page.getByRole('region', { name: 'Shooting results', exact: true }),
+      page.getByRole('region', { name: 'Shooting Results', exact: true }),
     ).toContainText('1 of ' + shot.resolved.length);
     await page.keyboard.press('Escape');
 
@@ -370,7 +370,7 @@ async function expectDemoSource(view: Page, total: number, target: 32 | 44) {
     await caption.evaluate((el) => el.scrollWidth <= el.clientWidth),
     'the recording name and event count fit the details panel',
   ).toBe(true);
-  const clear = source.getByRole('button', { name: 'Clear demo replay' });
+  const clear = source.getByRole('button', { name: 'Clear Demo Replay' });
   const bounds = await clear.boundingBox();
   expect(Math.min(bounds!.width, bounds!.height)).toBeGreaterThanOrEqual(
     target,
@@ -435,7 +435,7 @@ test.describe('Demo Replay @game', () => {
     expect(firstMove).toBeGreaterThan(0);
     expect(firstShot).toBeGreaterThan(firstMove);
     const shotDetails = (view: Page) =>
-      view.getByRole('region', { name: 'Current event' });
+      view.getByRole('region', { name: 'Current Event' });
     const summary = shotDetails(page);
     await expect(summary).toContainText(
       /Hunchback HBK-4G.*Small Laser hit Atlas AS7-D/,
@@ -470,7 +470,7 @@ test.describe('Demo Replay @game', () => {
       view = await stepTo(replay, view, 'click', 'step-back');
       expect(view).toEqual(views[i]);
     }
-    await page.getByRole('slider', { name: 'Timeline scrubber' }).focus();
+    await page.getByRole('slider', { name: 'Timeline Scrubber' }).focus();
     await page.keyboard.press('ArrowRight');
     await expect.poll(() => read.cursorView()).toEqual(views[firstMove]);
     await expect(read.currentEvent()).toContainText('Walked');
@@ -549,7 +549,7 @@ test.describe('Demo Replay @game', () => {
         animations: 'disabled',
       });
       await phone
-        .getByRole('button', { name: 'Close replay details', exact: true })
+        .getByRole('button', { name: 'Close Replay Details', exact: true })
         .tap();
       await expect(details).toHaveAttribute('aria-expanded', 'false');
 

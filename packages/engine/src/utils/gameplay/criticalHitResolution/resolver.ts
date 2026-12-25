@@ -11,7 +11,7 @@ import type {
   ICriticalSlotEntry,
 } from './types';
 
-import { LETHAL_PILOT_WOUNDS } from './constants';
+import { PILOT_DEATH_WOUND_THRESHOLD } from '../damage/constants';
 import { applyCriticalHitEffect } from './effects';
 import {
   applyCriticalResultToState,
@@ -232,8 +232,8 @@ function resolveDestroyedHead(
       type: 'pilot_hit',
       payload: {
         unitId: input.unitId,
-        wounds: LETHAL_PILOT_WOUNDS,
-        totalWounds: LETHAL_PILOT_WOUNDS,
+        wounds: PILOT_DEATH_WOUND_THRESHOLD,
+        totalWounds: PILOT_DEATH_WOUND_THRESHOLD,
         source: 'head_hit',
         consciousnessCheckRequired: false,
       },

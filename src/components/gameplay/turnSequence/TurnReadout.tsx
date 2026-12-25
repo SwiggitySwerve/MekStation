@@ -204,8 +204,8 @@ export function VolleyReview({
   if (!shots.length) return null;
   const collapsed = collapsible && hiddenTurn === state.turn;
   const toggleLabel = collapsed
-    ? 'Show shooting results'
-    : 'Hide shooting results';
+    ? 'Show Shooting Results'
+    : 'Hide Shooting Results';
   const index = Math.max(
     0,
     shots.findIndex((s) => s.sequence === selected),
@@ -224,7 +224,7 @@ export function VolleyReview({
   const target = names[shot.targetId] || 'Target';
   return (
     <section
-      aria-label="Shooting results"
+      aria-label="Shooting Results"
       data-layout={edge ? 'edge' : undefined}
       className={edge ? styles.edge : collapsed ? 'w-fit' : strip}
       data-collapsed={collapsed || undefined}
@@ -241,7 +241,7 @@ export function VolleyReview({
             data-shot-sequence={shots[index].sequence}
             data-weapon-id={shot.attackerId ? shot.weaponId : undefined}
           >
-            {!edge && 'Shooting results · '}
+            {!edge && 'Shooting Results · '}
             <span className="whitespace-nowrap">
               {index + 1} of {shots.length}
             </span>
@@ -278,7 +278,7 @@ export function VolleyReview({
                 type="button"
                 size="sm"
                 ref={previous}
-                aria-label="Previous shot"
+                aria-label="Previous Shot"
                 disabled={index === 0}
                 onClick={(event) => step(event.currentTarget, index - 1)}
               >
@@ -292,7 +292,7 @@ export function VolleyReview({
                 type="button"
                 size="sm"
                 ref={next}
-                aria-label="Next shot"
+                aria-label="Next Shot"
                 disabled={index === shots.length - 1}
                 onClick={(event) => step(event.currentTarget, index + 1)}
               >
