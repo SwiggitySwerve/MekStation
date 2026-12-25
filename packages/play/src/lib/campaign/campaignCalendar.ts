@@ -42,10 +42,17 @@ export function campaignDaysBetween(from: Date, to: Date): number {
   return Math.max(0, campaignDayNumber(to) - campaignDayNumber(from));
 }
 
-/** The campaign date in the reader's own date format. */
-export function formatCampaignDate(date: Date): string {
-  return date.toLocaleDateString(undefined, { timeZone: 'UTC' });
+/**
+ * The campaign date in the reader's own date format: the one way a campaign
+ * page writes a date. A saved date is text, with or without its time.
+ */
+export function formatCampaignDate(date: Date | string): string {
+  return new Date(date).toLocaleDateString(undefined, { timeZone: 'UTC' });
 }
+
+/** A sentence the server wrote, its YYYY-MM-DD dates as the reader writes them. */
+export const withCampaignDates = (text: string): string =>
+  text.replace(/\b\d{4}-\d{2}-\d{2}\b/g, formatCampaignDate);
 
 function campaignDayNumber(date: Date): number {
   return Math.floor(date.getTime() / MS_PER_DAY);

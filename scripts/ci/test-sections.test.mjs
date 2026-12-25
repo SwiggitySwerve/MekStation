@@ -72,7 +72,7 @@ test('section names come first; everything after them goes to Jest', () => {
 test('an unknown section is refused with the names that exist', () => {
   assert.throws(
     () => otherSectionsPatterns('play', 'melee'),
-    /"melee" is not a section of play; expected campaign-days, /,
+    /"melee" is not a section of play; expected simulator, campaign-days, /,
   );
 });
 
@@ -84,7 +84,11 @@ test('changed files become one command per package', () => {
       'packages/engine/src/simulation/SimulationRunner.ts',
       'src/pages/api/units/index.ts',
     ]),
-    ['npm run test:engine -- melee simulator', 'npm run test:server -- api'],
+    [
+      'npm run test:engine -- melee',
+      'npm run test:play -- simulator',
+      'npm run test:server -- api',
+    ],
   );
 });
 
@@ -206,6 +210,9 @@ test('a joined branch gets the tests of what uses a changed engine file', () => 
       "import '../UnitApi';",
     // One of the many tests that only happen to use it.
     [`${engine}/units/__tests__/screen.test.ts`]: "import '../UnitApi';",
+    [`${engine}/utils/index.ts`]: "export * from './load';",
+    [`${engine}/units/Mount.ts`]: "import '@/utils';",
+    [`${engine}/units/__tests__/Mount.test.ts`]: "import './mounts';",
   };
   const choose = (bundle) => [
     ...chooseTests(
@@ -221,6 +228,10 @@ test('a joined branch gets the tests of what uses a changed engine file', () => 
       `${engine}/units/__tests__/UnitApi.test.ts`,
       'named after UnitApi.ts, which uses load.ts',
     ],
+    [
+      `${engine}/units/__tests__/Mount.test.ts`,
+      'named after Mount.ts, which uses load.ts',
+    ],
   ]);
 });
 
@@ -234,6 +245,10 @@ test('a joined branch gets the tests that name the folder of changed data', () =
     'src/__tests__/files.test-helpers.ts': "read('public/data/equipment');",
     'src/__tests__/helped.test.ts': "import './files.test-helpers';",
     'src/__tests__/units.test.ts': "read('public/data/units');",
+    'src/__tests__/beside.test.ts':
+      "read('public/data/equipment/official/weapons/missile.json');",
+    'src/__tests__/schema.test.ts':
+      "read('public/data/equipment/_schema/unit-schema.json');",
   };
   const choose = (bundle) => [
     ...chooseTests(
@@ -246,9 +261,10 @@ test('a joined branch gets the tests that name the folder of changed data', () =
   const why = 'reads public/data/equipment';
   assert.deepEqual(choose(false), []);
   assert.deepEqual(choose(true), [
-    ['src/__tests__/count.test.ts', why],
+    ['src/__tests__/count.test.ts', `${why}/official`],
     ['src/__tests__/apart.test.ts', why],
     ['src/__tests__/helped.test.ts', why],
+    ['src/__tests__/beside.test.ts', `${why}/official/weapons/missile.json`],
   ]);
 });
 

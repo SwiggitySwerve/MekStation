@@ -40,10 +40,6 @@ function StatusSign({
   return kind ? <KindSign kind={kind} word={word} /> : <>{word}</>;
 }
 
-function formatDate(value: string): string {
-  return formatCampaignDate(new Date(value));
-}
-
 function oddsText({ needed, who, where }: ISearchOdds): string {
   if (needed > 12)
     return where
@@ -96,12 +92,12 @@ export function AcquisitionRequestRow({
             </CampaignFact>
           ) : null}
           {request.orderedDate ? (
-            <span>Ordered: {formatDate(request.orderedDate)}</span>
+            <span>Ordered: {formatCampaignDate(request.orderedDate)}</span>
           ) : null}
           {request.deliveryDate ? (
             <span className="text-text-theme-primary font-semibold">
               {request.status === 'delivered' ? 'Arrived' : 'Arrives'}:{' '}
-              {formatDate(request.deliveryDate)}
+              {formatCampaignDate(request.deliveryDate)}
             </span>
           ) : null}
         </>
@@ -174,7 +170,7 @@ export function InventoryRow({
       facts={
         <>
           <CampaignFact icon="calendar" word="Acquired">
-            {formatDate(item.acquiredAt)}
+            {formatCampaignDate(item.acquiredAt)}
           </CampaignFact>
         </>
       }

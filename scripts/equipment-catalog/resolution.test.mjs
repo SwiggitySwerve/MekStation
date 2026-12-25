@@ -68,6 +68,41 @@ const PROTOTYPE_20 = 'rocketlauncher20prototype-registry';
 const INTENDED_SHIFTS = [
   {
     reason:
+      'The catalog has the Clan light machine gun bins of its own now; a name that says Clan finds them, not the Inner Sphere bin (AmmoType.java:6754-6762, 6818-6826).',
+    rows: ['full', 'half'].flatMap((size) => {
+      const old = `light-machine-gun-ammo-${size}`;
+      const loader = [
+        ...UNIT_LOADER,
+        'unitLoaderAmmoIS',
+        'unitLoaderAmmoClan',
+        'physicalAmmo',
+      ];
+      const byId = [
+        ...loader,
+        'normalizer',
+        'equipment',
+        'ammunition',
+        'hydrationAmmo',
+      ];
+      const native = `Clan Light Machine Gun Ammo - ${size === 'full' ? 'Full' : 'Half'}`;
+      const named = [
+        ...[native, `clan-${old}`].map((name) => [name, [...byId, 'registry']]),
+        ...[
+          `clammolightmachinegun${size}`,
+          `clanammolightmachinegun${size}`,
+          `clanlightmachinegunammo${size}`,
+          `cllightmachinegunammo${size}`,
+          ...(size === 'half' ? [`${native} (OMNIPOD)`] : []),
+        ].map((name) => [name, [...loader, 'registry']]),
+        ...(size === 'half'
+          ? [`${native}:OMNI`, `clan-${old}:omni`].map((name) => [name, byId])
+          : []),
+      ];
+      return named.map(([name, apis]) => [name, old, `clan-${old}`, apis]);
+    }),
+  },
+  {
+    reason:
       'A file without slots names the item for MegaMek alone, which reads an IS name as the Inner Sphere item on a Clan unit too (EquipmentType.java:875-890). Our own export writes these names.',
     rows: [
       ...['ISArrowIV', 'isarrowiv', 'ISArrowIV:OMNI', 'isarrowiv:omni'].map(

@@ -54,6 +54,9 @@ const SOURCE = {
   },
   terrainGear: { unit: 'vehicles/Bombduster' },
   airSeal: 'scenario',
+  troopRooms: { unit: 'vehicles/Maxim Heavy Hover Transport' },
+  transportMass: { unit: 'battlearmor/Elemental Battle Armor [Laser](Sqd5)' },
+  passengersAboard: 'battle',
   initiativeHQBonus: 'nothing yet',
   initiativeCommandBonus: 'nothing yet',
   neuralInterfaceMode: 'scenario',
@@ -83,6 +86,7 @@ const SOURCE = {
   activeProbes: {
     unit: 'battlemechs/2-star-league/advanced/Black Knight BL-6-KNT',
   },
+  mineDispensers: { unit: 'vehicles/Bardiche Heavy Strike Tank C' },
   unitType: { unit: ATLAS },
   tonnage: { unit: ATLAS },
   motionType: { unit: VEHICLE },
@@ -183,7 +187,6 @@ const SOURCE = {
   ppcCapacitors: 'battle',
 
   armsFlipped: 'nothing yet',
-  isPassenger: 'nothing yet',
   isAirborne: 'nothing yet',
   occupiedBuildingId: 'nothing yet',
   isBracing: 'nothing yet',
@@ -273,6 +276,7 @@ const SOURCE = {
   clearingJams: 'battle',
   cameOffHost: 'battle',
   layingCharges: 'battle',
+  minelaying: 'battle',
   sitsOutPhase: 'battle',
   narcedBy: 'battle',
   iNarcPods: 'battle',

@@ -3,6 +3,7 @@ import {
   act,
   fireEvent,
   render,
+  renderHook,
   screen,
   waitFor,
 } from '@testing-library/react';
@@ -14,6 +15,8 @@ import type { IUnitValidationResult } from '@/types/validation/UnitValidationInt
 import type { UnitState } from '@/unit-editor/unitState';
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
 
+import { useUnitValidation } from '@/hooks/useUnitValidation';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { navigateToCampaignCustomizerReturn } from '@/lib/campaign/customizer/campaignCustomizerNavigation';
 import {
   buildCampaignEditorUnitState,
@@ -220,7 +223,7 @@ describe('CampaignRefitCommandBar', () => {
       '1 change to this unit',
     );
     expect(screen.getByTestId('campaign-refit-context')).toHaveTextContent(
-      '3025-01-03',
+      formatCampaignDate('3025-01-03'),
     );
     expect(screen.getByTestId('campaign-refit-context')).toHaveTextContent(
       'Campaign refit limits',
@@ -413,6 +416,41 @@ describe('CampaignRefitCommandBar', () => {
     expect(screen.getByTestId('campaign-refit-save')).toBeDisabled();
     fireEvent.click(screen.getByText(`Critical Slots: ${message}`));
     expect(onTabChange).toHaveBeenCalledWith('criticals');
+  });
+
+  it('orders a target whose parts are newer than its year', async () => {
+    await getEquipmentRegistry().initialize();
+    const patch = {
+      year: 2500,
+      internalStructureType: InternalStructureType.ENDO_COMPOSITE,
+    };
+    const { store } = renderCommandBar({ changed: true, patch });
+    const { result: editor } = renderHook(
+      () => useUnitValidation({ debounceMs: 0 }).result,
+      {
+        wrapper: ({ children }) => (
+          <UnitStoreContext.Provider value={store}>
+            {children}
+          </UnitStoreContext.Provider>
+        ),
+      },
+    );
+    const years = editor.current?.results.find(
+      ({ ruleId }) => ruleId === 'VAL-BM-011',
+    );
+    expect(years?.warnings.map(({ message }) => message)).toContain(
+      'Endo-Composite exists from 3067, this design is from 2500',
+    );
+    cleanup();
+
+    renderCommandBar({
+      changed: true,
+      patch,
+      issues: { ...editor.current!, results: [years!] },
+    });
+    expect(screen.queryByText('Blocked Target')).toBeNull();
+    fireEvent.click(screen.getByTestId('campaign-refit-save'));
+    await waitFor(() => expect(mockCommitRefitOrder).toHaveBeenCalledTimes(1));
   });
 
   it('names the parts that come from stores', () => {

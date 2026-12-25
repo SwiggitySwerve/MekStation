@@ -170,3 +170,35 @@ it('weights one mechanical booster by the declared size and rounds only once', (
   expect(calculateJumpJetWeight(35, 2, JumpJetType.MECHANICAL)).toBe(3.5);
   expect(calculateJumpJetWeight(35, 1, JumpJetType.MECHANICAL)).toBe(2);
 });
+
+it('keeps refitted prototype improved jump jets after saving', async () => {
+  const first = await load('super-griffin-grf-2n-x');
+  first.setEngineRating(180); // Walk 3, run 5.
+  const jetsOf = ({ jumpMP, jumpJetType, equipment }: UnitState) => ({
+    jumpMP,
+    jumpJetType,
+    jets: equipment
+      .filter(({ name }) => /jump jet/i.test(name))
+      .map(({ equipmentId, weight }) => [equipmentId, weight]),
+  });
+  const before = getUnitStore(first.id)!.getState();
+  expect(jetsOf(before)).toEqual({
+    jumpMP: 5,
+    jumpJetType: JumpJetType.PROTOTYPE_IMPROVED,
+    jets: Array(5).fill(['prototype-improved-jump-jet', 1]),
+  });
+  const weights = observe(before);
+  expect(await save(first.id, 'refit')).toMatchObject({ kind: 'saved' });
+  clearSaveFamilies();
+  useTabManagerStore.setState({ tabs: [], activeTabId: null });
+  localStorage.clear();
+  resetUnitRepository();
+  resetVersionRepository();
+
+  const [entry] = await customUnitApiService.list();
+  const tab = await open(mapCustomUnitIndexEntry(entry), 'custom');
+
+  const after = getUnitStore(tab.id)!.getState();
+  expect(jetsOf(after)).toEqual(jetsOf(before));
+  expect(observe(after)).toEqual(weights);
+});

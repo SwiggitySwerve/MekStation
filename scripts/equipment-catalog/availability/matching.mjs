@@ -84,7 +84,15 @@ const aliases = {
   'isarrowivclusterammo-registry': 'CLUSTER_MUNITION_MUTATOR',
   'isarrowivhomingammo-registry': 'HOMING_MUNITION_MUTATOR',
   'clarrowivhomingammo-registry': 'CLAN_HOMING_MUNITION_MUTATOR',
+  'arrow-iv-smoke-ammo': 'SMOKE_MUNITION_MUTATOR_FOR_ARROW',
+  'clan-arrow-iv-smoke-ammo': 'CLAN_SMOKE_MUNITION_MUTATOR_FOR_ARROW_IV',
 };
+for (const kind of ['smoke', 'cluster', 'flechette', 'copperhead', 'fascam'])
+  for (const gun of ['long-tom', 'sniper', 'thumper'])
+    aliases[`${kind}-${gun}-ammo`] =
+      `${kind.toUpperCase()}_ARTY_MUNITION_MUTATOR`;
+for (const size of [1, 2, 4, 8])
+  aliases[`is-ammo-sg-mortar-${size}`] = 'SEMI_GUIDED_MORTAR_MUNITION_MUTATOR';
 
 /**
  * Special rounds have no factory of their own: a mutator makes each from the
@@ -93,6 +101,23 @@ const aliases = {
 const roundMutators = [
   [/-semi-guided$/, 'SEMI_GUIDED_MUNITION_MUTATOR'],
   [/-ax$/, 'ACID_MUNITION_MUTATOR'],
+  [/^ammo-lrm-\d+-fragmentation$/, 'FRAGMENTATION_MUNITION_MUTATOR_FOR_LRM'],
+  [/^ammo-lrm-\d+-swarm$/, 'SWARM_MUNITION_MUTATOR'],
+  [/^ammo-lrm-\d+-thunder$/, 'THUNDER_MUNITION_MUTATOR'],
+  [/^ammo-srm-\d+-fragmentation$/, 'FRAGMENTATION_MUNITION_MUTATOR'],
+  [/^ammo-srm-\d+-inferno$/, 'INFERNO_MUNITION_MUTATOR'],
+  [/^ammo-srm-\d+-tandem-charge$/, 'TANDEM_CHARGE_MUNITION_MUTATOR'],
+  [
+    /^clan-ammo-[ls]rm-\d+-fragmentation$/,
+    'CLAN_FRAGMENTATION_MUNITION_MUTATOR',
+  ],
+  [/^clan-ammo-lrm-\d+-swarm$/, 'CLAN_SWARM_MUNITION_MUTATOR'],
+  [/^clan-ammo-lrm-\d+-thunder$/, 'CLAN_THUNDER_ADV_MUNITION_MUTATOR'],
+  [/^clan-ammo-srm-\d+-inferno$/, 'CLAN_INFERNO_MUNITION_MUTATOR'],
+  [
+    /^clan-ammo-srm-\d+-tandem-charge$/,
+    'CLAN_TANDEM_CHARGE_MUNITION_MUTATOR_UNOFFICIAL',
+  ],
   [
     /^clan-.*-clan-artemis-v-capable-registry$/,
     'CLAN_ARTEMIS_V_CAPABLE_MUNITION_MUTATOR_FOR_MISSILE_AND_TORPEDO',

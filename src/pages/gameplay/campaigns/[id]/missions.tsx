@@ -15,6 +15,7 @@ import { CampaignFact } from '@/components/campaign/CampaignRow';
 import { WaitingContractStart } from '@/components/campaign/ContractStart';
 import { CampaignCoopRouteSurfaceConnected } from '@/components/campaign/coop/CampaignCoopRouteSurfaceConnected';
 import { CoopBattleNotice } from '@/components/campaign/coop/CoopBattleNotice';
+import { LastBattleResult } from '@/components/campaign/coop/LastBattleResult';
 import { useCoopBattles } from '@/components/campaign/coop/useCoopBattles';
 import {
   Badge,
@@ -385,7 +386,7 @@ export default function MissionsPage(): React.ReactElement {
                       next={mission === nextMission && !battleOpen}
                       battleOpen={battleOpen}
                       notice={
-                        battle && (
+                        battle ? (
                           <CoopBattleNotice
                             campaignId={campaign.id}
                             sessionId={getCoopMatchId(session)}
@@ -393,7 +394,12 @@ export default function MissionsPage(): React.ReactElement {
                             isHost={session?.mode === 'host'}
                             onRecorded={refresh}
                           />
-                        )
+                        ) : session ? (
+                          <LastBattleResult
+                            campaign={campaign}
+                            missionId={mission.id}
+                          />
+                        ) : undefined
                       }
                     />
                   );

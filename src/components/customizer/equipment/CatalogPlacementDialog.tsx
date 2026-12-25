@@ -6,9 +6,11 @@ import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { Select } from '@/components/ui/Input';
 import { Notice } from '@/components/ui/Notice';
+import { getEquipmentLoader } from '@/services/equipment/EquipmentLoaderService';
 import { previewCatalogEquipmentPlacement } from '@/stores/unit/catalogEquipmentPlacement';
 import { useUnitStore } from '@/stores/useUnitStore';
 import { MechLocation } from '@/types/construction';
+import { plainRoundNote } from '@/utils/equipment/roundBattleNote';
 import { formatTons } from '@/utils/formatting';
 
 interface CatalogPlacementDialogProps {
@@ -30,6 +32,9 @@ export function CatalogPlacementDialog({
   const preview = useMemo(
     () => previewCatalogEquipmentPlacement(equipment, unit, readOnly),
     [equipment, unit, readOnly],
+  );
+  const plainNote = plainRoundNote(
+    getEquipmentLoader().getAmmunitionById(equipment.id)?.variant,
   );
   const option = preview.locations.find(
     (candidate) => candidate.location === location,
@@ -71,6 +76,9 @@ export function CatalogPlacementDialog({
             Weight change: +{formatTons(preview.weightChange)} ·{' '}
             {preview.equipment.criticalSlots} critical slots
           </p>
+        )}
+        {plainNote && (
+          <p className="text-text-theme-secondary text-sm">{plainNote}</p>
         )}
         {preview.error ? (
           <Notice>{preview.error}</Notice>
