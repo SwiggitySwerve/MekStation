@@ -2,11 +2,11 @@
  * Tests for the skirmish pre-battle session builder.
  */
 
+import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
 import {
   buildFromSkirmishConfig,
   computeBvTotals,
   getSkirmishConfigError,
-  SUPPORTED_MAP_RADII,
   type ISkirmishLaunchConfig,
   type ISkirmishUnitSelection,
 } from '@/utils/gameplay/preBattleSessionBuilder';

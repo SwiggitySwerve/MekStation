@@ -9,7 +9,7 @@ import type { IImportedBoard } from '@/types/encounter';
 
 import { hexTerrainSchema } from '@/lib/events/replay/CombatLifecycleSharedSchemas';
 import { hexDistance } from '@/utils/gameplay/hexMath';
-import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/preBattleSessionBuilder';
+import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
 
 export const BOARD_NAME_LIMIT = 100;
 export const BOARD_SIDE_LIMIT = 1000;
