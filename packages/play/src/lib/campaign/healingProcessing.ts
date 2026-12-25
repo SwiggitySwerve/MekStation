@@ -284,6 +284,7 @@ export function processHealing(day: ICareDay): {
     const doctor = doctors.get(personId) ?? null;
     const healer = doctor ?? patient;
     const spendEdgeToday = () => {
+      if (!day.campaign.options.useSupportEdge) return false;
       const { pilotId, pilotName } = healer;
       const spent = spendEdge({ ...healer, ...edge.get(pilotId) }, day.date);
       if (!spent) return false;

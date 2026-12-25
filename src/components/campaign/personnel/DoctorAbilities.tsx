@@ -65,26 +65,30 @@ export function DoctorAbilities({
           </CampaignFact>
         </p>
         <ul className="space-y-2">
-          <CampaignRow
-            level={4}
-            title="Edge"
-            facts={
-              edge > 0 && (
-                <span>
-                  {edgeLeft(entry, currentDate)} of {edge} left
-                </span>
-              )
-            }
-            actions={
-              edge < MAXIMUM_EDGE &&
-              buyButton(edgeCost(options), () => buyEdge(pilotId))
-            }
-          >
-            <p className="text-text-theme-secondary text-sm">
-              A treatment that goes wrong is rolled again, once for each point.
-              Used points come back after every Monday.
-            </p>
-          </CampaignRow>
+          {(options.useSupportEdge || edge > 0) && (
+            <CampaignRow
+              level={4}
+              title="Edge"
+              facts={
+                edge > 0 && (
+                  <span>
+                    {edgeLeft(entry, currentDate)} of {edge} left
+                  </span>
+                )
+              }
+              actions={
+                options.useSupportEdge &&
+                edge < MAXIMUM_EDGE &&
+                buyButton(edgeCost(options), () => buyEdge(pilotId))
+              }
+            >
+              <p className="text-text-theme-secondary text-sm">
+                {options.useSupportEdge
+                  ? 'A treatment that goes wrong is rolled again, once for each point. Used points come back after every Monday.'
+                  : 'Edge For Doctors is off in the options. These points are kept, and count again when it is on.'}
+              </p>
+            </CampaignRow>
+          )}
           {DOCTOR_ABILITIES.map((ability) => {
             const { id, name, description } = ability;
             const owned = hasDoctorAbility(entry, id);
@@ -118,8 +122,8 @@ export function DoctorAbilities({
         </ul>
         {options.medicalSystem !== MedicalSystem.ALTERNATE && (
           <p className="text-text-theme-secondary text-sm">
-            Only Edge counts in this campaign. The abilities need the Alternate
-            medical system.
+            The abilities need the Alternate medical system
+            {options.useSupportEdge ? '; Edge does not' : ''}.
           </p>
         )}
       </div>
