@@ -79,7 +79,7 @@ test.describe('Tactical Action Menu @smoke @game @wave-7-2', () => {
     await expect(
       toolbar.getByRole('group', { name: 'Movement intent composer' }),
     ).toHaveCount(1);
-    const hold = panel.getByRole('button', { name: /^Hold position/ });
+    const hold = panel.getByRole('button', { name: /^Hold Position/ });
     await expect(hold).toBeInViewport({ ratio: 1 });
     await expect(hold).toBeEnabled();
     await expect(

@@ -1,6 +1,7 @@
 /**
  * Joins a co-op campaign as a guest: finds the campaign behind the room code,
- * connects to it, waits for the host's state and makes the guest's copy.
+ * connects to it, waits for the host's state, makes the guest's copy and fills
+ * it from the host's saved record.
  */
 import type { MultiplayerTokenState } from '@/lib/multiplayer/client/playerToken';
 import type { useCampaignStore } from '@/stores/campaign/useCampaignStore';
@@ -17,6 +18,7 @@ import {
 } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { LocalSeatRequestError } from '@/lib/campaign/coop/localSeatCredentialStore';
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
+import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { readJson, sendRequest } from '@/utils/loadJson';
 
@@ -108,13 +110,17 @@ export async function joinCoopCampaign({
       playerId,
     );
     mirrorStore.applySnapshot(snapshot, 0);
-    return store.getState().createGuestMirrorCampaign(matchId, {
+    const id = store.getState().createGuestMirrorCampaign(matchId, {
       campaignId,
       campaignName: defaultCoopCampaignName(roomCode),
       factionId: DEFAULT_COOP_FACTION_ID,
       roomCode,
       authoritativeState: snapshot.payload.state,
     });
+    // The stream carries neither the name nor the House: read the host's record
+    // before a page shows the copy. A failed read is tried again by the page.
+    await useCampaignPersistenceStore.getState().loadCampaign(id);
+    return id;
   } catch (error) {
     // Closing this transport can never close a replacement.
     transport.close();

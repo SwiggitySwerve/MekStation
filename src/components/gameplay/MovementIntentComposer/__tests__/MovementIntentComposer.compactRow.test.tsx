@@ -118,7 +118,7 @@ describe('MovementIntentComposer compact dock row', () => {
     const lockIn = screen.getByTestId('movement-lock-in-btn');
     // Stationary lock-in is actionable with nothing composed.
     expect(lockIn).toBeEnabled();
-    expect(lockIn).toHaveTextContent('Hold position');
+    expect(lockIn).toHaveTextContent('Hold Position');
     expect(lockIn).toHaveAttribute('data-lock-tone', 'primary');
 
     fireEvent.click(screen.getByTestId('posture-action-STAND_UP'));

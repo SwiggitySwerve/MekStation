@@ -84,7 +84,10 @@ export class MoveAI {
           destinationScore = scoreDestination(move, scoringCtx);
           previous = move;
         }
-        const score = destinationScore + scoreFacing(move, scoringCtx);
+        const score =
+          destinationScore +
+          scoreFacing(move, scoringCtx) -
+          (move.wallCost ?? 0);
         if (score > bestScore) {
           bestScore = score;
           bestMoves = [move];
