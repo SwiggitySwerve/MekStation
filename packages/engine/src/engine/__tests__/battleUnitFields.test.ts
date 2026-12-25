@@ -241,6 +241,7 @@ const SOURCE = {
   destroyedEquipment: 'battle',
   ammo: 'battle',
   pilotWounds: 'battle',
+  pilotExtraHits: 'battle',
   pilotConscious: 'battle',
   crewType: { unit: `${MEKS}/2-star-league/experimental/Atlas AS7-D-DC` },
   crewSeats: 'battle',

@@ -5,10 +5,16 @@
  * 1799-1828).
  *
  * Wounds hit the whole crew at once (TWGameManager.java:18987), so
- * `pilotWounds` counts for every living seat. Each seat rolls for itself to
+ * `pilotWounds` counts for every living seat; `pilotExtraHits` is what the
+ * pilot of a named crew came in with. Each seat rolls for itself to
  * stay awake, and a cockpit critical can kill one seat alone.
  */
-import type { IGameState, IGameUnit, IUnitGameState } from '@/types/gameplay';
+import type {
+  IGameState,
+  IGameUnit,
+  IPilotHitPayload,
+  IUnitGameState,
+} from '@/types/gameplay';
 
 import {
   type CrewSeatStatus,
@@ -19,7 +25,12 @@ import {
   type PerCrewSeat,
 } from '@/types/pilot/MechCrewType';
 
-type CrewFacts = Pick<IUnitGameState, 'crewType' | 'crewSeats'>;
+import { PILOT_DEATH_WOUND_THRESHOLD } from './damage/constants';
+
+type CrewFacts = Pick<
+  IUnitGameState,
+  'crewType' | 'crewSeats' | 'pilotExtraHits'
+>;
 type CrewState = CrewFacts & Pick<IUnitGameState, 'pilotConscious'>;
 type SeatSkills = Pick<
   IUnitGameState,
@@ -52,6 +63,8 @@ const SLOT_PER_SEAT: ReadonlySet<MechCrewType> = new Set<MechCrewType>([
 export type CrewRoster = readonly {
   readonly role: MechCrewRole;
   readonly status: CrewSeatStatus;
+  /** Hits this one has on top of the crew's; only a living pilot has any. */
+  readonly extraHits?: number;
 }[];
 
 /** The seats with their roles; empty for a unit with one pilot. */
@@ -59,10 +72,12 @@ export function crewRoster(unit: CrewFacts): CrewRoster {
   const { crewType } = unit;
   if (!crewType) return [];
   const roles = getMechCrewRoles(crewType);
-  return roles.map((role, seat) => ({
-    role,
-    status: unit.crewSeats?.[seat] ?? 'active',
-  }));
+  return roles.map((role, seat) => {
+    const status = unit.crewSeats?.[seat] ?? 'active';
+    const extraHits =
+      seat === 0 && status !== 'dead' ? unit.pilotExtraHits : undefined;
+    return { role, status, ...(extraHits && { extraHits }) };
+  });
 }
 
 const SEAT_LOSS = { unconscious: 'Unconscious', dead: 'Dead' } as const;
@@ -207,6 +222,70 @@ export function skillsInBattle(
   };
 }
 
+/**
+ * The hits a unit starts with. In a named crew only the pilot can come wounded,
+ * so `pilotWounds` starts at none: it counts what everybody took, the lowest
+ * count, which alone decides whether the crew is dead (Crew.java:1020-1028).
+ */
+export function openingHits(
+  unit: Pick<IGameUnit, 'crewType' | 'crewSkills' | 'campaignCondition'>,
+): Pick<IUnitGameState, 'pilotWounds' | 'pilotExtraHits'> {
+  const hits = unit.campaignCondition?.pilotWounds ?? 0;
+  return hits > 0 && unit.crewType && unit.crewSkills
+    ? { pilotWounds: 0, pilotExtraHits: hits }
+    : { pilotWounds: hits };
+}
+
+/** All the hits of the pilot, also of one who died before the others. */
+export const pilotHits = (
+  unit: Pick<IUnitGameState, 'pilotWounds' | 'pilotExtraHits'>,
+): number => unit.pilotWounds + (unit.pilotExtraHits ?? 0);
+
+/** The hits a unit's details show: those of its worst-off living crew. */
+export const shownHits = (
+  unit: CrewFacts & Pick<IUnitGameState, 'pilotWounds'>,
+): number => unit.pilotWounds + extraHitsOf(unit, MECH_CREW_ROLES.Pilot);
+
+/** What a hit brought the pilot to, and whether it killed them. */
+export function pilotAfterHit({
+  totalWounds,
+  pilotExtraHits = 0,
+}: Pick<IPilotHitPayload, 'totalWounds' | 'pilotExtraHits'>): {
+  readonly hits: number;
+  readonly killed: boolean;
+} {
+  const hits = totalWounds + pilotExtraHits;
+  return { hits, killed: hits >= PILOT_DEATH_WOUND_THRESHOLD };
+}
+
+export const extraHitsOf = (
+  unit: CrewFacts,
+  role: MechCrewRole | undefined,
+): number =>
+  crewRoster(unit).find((seat) => seat.role === role)?.extraHits ?? 0;
+
+/**
+ * The crew after a hit that brings everybody to `totalWounds`: those it knocked
+ * out, and a pilot whose own hits reach six while the others live on
+ * (TWGameManager.java:19055-19066).
+ */
+export function withCrewHit<T extends CrewState & SeatSkills>(
+  unit: T,
+  totalWounds: number,
+  knockedOutRoles: readonly MechCrewRole[] | undefined,
+): T {
+  const dead = crewRoster(unit).flatMap(({ role, extraHits }) =>
+    extraHits && totalWounds + extraHits >= PILOT_DEATH_WOUND_THRESHOLD
+      ? [role]
+      : [],
+  );
+  return withCrewSeats(
+    withCrewSeats(unit, dead, 'dead'),
+    knockedOutRoles,
+    'unconscious',
+  );
+}
+
 /** The crew after these seats change; the unit can act while one is awake. */
 export function withCrewSeats<T extends CrewState & SeatSkills>(
   unit: T,
@@ -257,5 +336,13 @@ export function withCockpitSeatKilled(
     .filter((slot) => slot.componentType === 'cockpit')
     .findIndex((slot) => slot.slotIndex === hit.slotIndex);
   const role = getMechCrewRoles(unit.crewType)[seat];
-  return role ? withCrewSeats(unit, [role], 'dead') : unit;
+  if (!role) return unit;
+  const next = withCrewSeats(unit, [role], 'dead');
+  const isPilotAlone = crewRoster(next).every(
+    ({ status, extraHits }) => status === 'dead' || extraHits,
+  );
+  // The last one alive is the crew, so the crew's hits are now theirs.
+  return isPilotAlone && next.pilotExtraHits && next.crewSeats?.[0] !== 'dead'
+    ? { ...next, pilotWounds: pilotHits(next), pilotExtraHits: undefined }
+    : next;
 }

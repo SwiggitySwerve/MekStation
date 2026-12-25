@@ -166,6 +166,7 @@ const STATE_FIELDS = {
   ammo: 'exact',
   ammoState: 'exact',
   pilotWounds: 'exact',
+  pilotExtraHits: 'exact',
   pilotToughness: 'exact',
   pilotConscious: 'exact',
   crewSeats: 'exact',

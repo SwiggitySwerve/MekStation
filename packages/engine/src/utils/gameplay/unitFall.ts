@@ -409,6 +409,7 @@ function appendFallCritical(
     turn,
     unitId,
     criticalHitModifier,
+    crewSeats: unit.crewSeats,
   };
   const result = throughArmor
     ? processTAC(unitId, location, manifest, components, d6Roller, edge)
@@ -484,6 +485,7 @@ export function appendPilotDamage(
       !killed && unit.pilotConscious && (check.conscious ?? true),
       {
         knockedOutRoles: check.knockedOutRoles,
+        pilotExtraHits: check.pilotExtraHits,
         edgeReroll: check.edgeReroll,
         edgeSuperseded: check.edgeSuperseded,
         edgeTrigger: check.edgeTrigger,

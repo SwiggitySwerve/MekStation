@@ -262,6 +262,7 @@ export function buildDamageStateWithoutCriticals(
     pilotConscious: unit.pilotConscious,
     crewType: unit.crewType,
     crewSeats: unit.crewSeats,
+    pilotExtraHits: unit.pilotExtraHits,
     pilotAbilities: unit.abilities,
     neuralInterfaceActive: unit.neuralInterfaceActive,
     edgePointsRemaining: unit.edgePointsRemaining,

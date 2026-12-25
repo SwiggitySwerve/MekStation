@@ -19,7 +19,7 @@ import { PILOT_DEATH_WOUND_THRESHOLD } from '@/utils/gameplay/damage/constants';
 import { applyDestroyedLocationPhysicalEquipmentState } from '@/utils/gameplay/physicalAttacks/equipmentLifecycle';
 
 import { clearAttackLinks } from '../attackLinks';
-import { withCrewSeats, wokenPilot } from '../crewSeats';
+import { withCrewHit, wokenPilot } from '../crewSeats';
 import { markCriticalSlotManifestEntryDestroyed } from '../criticalHitResolution/manifest';
 import { addCowlDamage } from '../damage/cowl';
 import { withMountJam } from '../directionalTorsoMounts';
@@ -186,7 +186,7 @@ export function applyPilotHit(
     return state;
   }
 
-  const crew = withCrewSeats(unit, payload.knockedOutRoles, 'unconscious');
+  const crew = withCrewHit(unit, payload.totalWounds, payload.knockedOutRoles);
   // A crew goes by its seats: a critical may have killed one since the roll.
   const conscious =
     payload.consciousnessCheckRequired && !unit.crewType
