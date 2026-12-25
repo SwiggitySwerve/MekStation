@@ -12,7 +12,10 @@ export {
   findAvailableAmmoBin,
   normalizeAmmoWeaponType,
 } from './ammoTracking/state';
-export { resolveAmmoExplosion } from './ammoTracking/explosions';
+export {
+  resolveAmmoExplosion,
+  selectHeatExplosionBin,
+} from './ammoTracking/explosions';
 export {
   caseProtectionForLocation,
   resolveExplosionDamage,
