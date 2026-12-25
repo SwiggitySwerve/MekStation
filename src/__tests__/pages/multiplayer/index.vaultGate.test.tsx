@@ -1,4 +1,11 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import mitt from 'next/dist/shared/lib/mitt';
 import React from 'react';
 
 import type { IPlayerToken } from '@/types/multiplayer/Player';
@@ -9,7 +16,8 @@ import {
   updateMatchDraft,
 } from '@/lib/multiplayer/client/matchDraft';
 
-const router = { push: jest.fn(async () => true) };
+const events = mitt();
+const router = { push: jest.fn(async (_path: string) => true), events };
 jest.mock('next/router', () => ({ useRouter: () => router }));
 jest.mock('@/components/multiplayer/AwayGames', () => ({
   AwayGames: () => <div data-testid="away-games" />,
@@ -20,7 +28,9 @@ jest.mock('@/components/multiplayer/CreateMatchForm', () => ({
   ),
 }));
 jest.mock('@/components/multiplayer/JoinMatchForm', () => ({
-  JoinMatchForm: () => <div data-testid="join-match-form" />,
+  JoinMatchForm: ({ onSubmit }: { onSubmit: (code: string) => void }) => (
+    <button onClick={() => onSubmit(mockCode)}>Submit Code</button>
+  ),
 }));
 jest.mock('@/components/multiplayer/MatchBrowser', () => ({
   MatchBrowser: () => <div data-testid="match-browser" />,
@@ -33,8 +43,13 @@ jest.mock('@/types/multiplayer/Player', () => ({
   decodeTokenFromWire: jest.fn(),
 }));
 
+import { readMultiplayerToken } from '@/pages-modules/multiplayer/multiplayerAuthTokenStore';
 import MultiplayerHubPage from '@/pages/multiplayer/index';
 import { decodeTokenFromWire } from '@/types/multiplayer/Player';
+
+let mockCode = 'ROOM02';
+const LOBBY = '/multiplayer/lobby/ROOM02';
+const GIVEN_UP = { cancelled: true };
 
 describe('MultiplayerHubPage vault gate', () => {
   const realFetch = globalThis.fetch;
@@ -130,6 +145,92 @@ describe('MultiplayerHubPage vault gate', () => {
     expect(body.unitBootstrap).toBeUndefined();
     updateMatchDraft({ hiddenInformation: undefined });
   });
+
+  it.each([
+    ['keeps the sign-in for a lobby that opens', undefined, true, LOBBY],
+    ['keeps it when Next.js loads the app again there', {}, true, LOBBY],
+    ['drops it when the player turns elsewhere', GIVEN_UP, false, LOBBY],
+    ['keeps it when another page is given up for it', GIVEN_UP, true, '/units'],
+  ])('%s', async (_, error, kept, path) => {
+    jest
+      .mocked(decodeTokenFromWire)
+      .mockReturnValue({ playerId: 'p1' } as IPlayerToken);
+    signIn(200, {
+      token: 'wire',
+      playerId: 'p1',
+      displayName: 'Hana',
+      matchId: 'match-2',
+    });
+    await waitFor(() =>
+      expect(screen.queryByLabelText('Vault Password')).toBeNull(),
+    );
+    let keptAtOpening: ReturnType<typeof readMultiplayerToken> = null;
+    router.push.mockImplementationOnce(async () => {
+      keptAtOpening = readMultiplayerToken('ROOM02');
+      if (error) events.emit('routeChangeError', error, path);
+      return !error;
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit Code' }));
+    await waitFor(() =>
+      expect(router.push).toHaveBeenCalledWith('/multiplayer/lobby/ROOM02'),
+    );
+    expect(keptAtOpening).toMatchObject({
+      state: { wireToken: 'wire', displayName: 'Hana' },
+      matchId: null,
+    });
+    await waitFor(() =>
+      expect(readMultiplayerToken('ROOM02') !== null).toBe(kept),
+    );
+    sessionStorage.clear();
+  });
+
+  it.each([
+    ['ROOM02', 1],
+    ['ROOM03', 2],
+  ])(
+    'keeps the sign-in for %s, pressed while ROOM02 opens',
+    async (second, openings) => {
+      jest
+        .mocked(decodeTokenFromWire)
+        .mockReturnValue({ playerId: 'p1' } as IPlayerToken);
+      signIn(200, {
+        token: 'wire',
+        playerId: 'p1',
+        displayName: 'Hana',
+        matchId: 'match-2',
+      });
+      await waitFor(() =>
+        expect(screen.queryByLabelText('Vault Password')).toBeNull(),
+      );
+      // As Next.js does it: a new page change cancels the one under way.
+      let cancel: (() => void) | undefined;
+      router.push.mockClear();
+      router.push.mockImplementation((path: string) => {
+        cancel?.();
+        return new Promise((resolve) => {
+          cancel = () => {
+            events.emit('routeChangeError', GIVEN_UP, path);
+            resolve(false);
+          };
+        });
+      });
+      const join = async (code: string): Promise<void> => {
+        mockCode = code;
+        const button = screen.getByRole('button', { name: 'Submit Code' });
+        await act(async () => {
+          fireEvent.click(button);
+        });
+      };
+      await join('ROOM02');
+      await join(second);
+      await waitFor(() => expect(router.push).toHaveBeenCalledTimes(openings));
+      expect(readMultiplayerToken(second)).not.toBeNull();
+      if (second !== 'ROOM02')
+        expect(readMultiplayerToken('ROOM02')).toBeNull();
+      router.push.mockReset();
+      sessionStorage.clear();
+    },
+  );
 
   it('names a wrong password at its field and returns there', async () => {
     signIn(401, { error: 'Wrong password' });

@@ -18,6 +18,8 @@ interface PageLayoutProps {
   maxWidth?: 'default' | 'narrow' | 'wide' | 'full';
   /** Breadcrumb navigation - when provided, replaces backLink */
   breadcrumbs?: BreadcrumbItem[];
+  /** The page has its own way back on a phone, so the breadcrumbs stay away. */
+  hideBreadcrumbsOnPhone?: boolean;
   /** Back link - can be object for Link or string href. Ignored when breadcrumbs are provided. */
   backLink?: string | { href: string; label: string };
   /** Label for back link when backLink is a string */
@@ -42,6 +44,7 @@ export function PageLayout({
   subtitle,
   maxWidth = 'default',
   breadcrumbs,
+  hideBreadcrumbsOnPhone = false,
   backLink,
   backLabel = 'Back',
   onBack,
@@ -69,7 +72,10 @@ export function PageLayout({
       <div className={`${maxWidthClasses[maxWidth]} mx-auto`}>
         {/* Breadcrumb navigation - replaces backLink when provided */}
         {breadcrumbs && breadcrumbs.length > 0 && (
-          <Breadcrumb items={breadcrumbs} className="mb-4" />
+          <Breadcrumb
+            items={breadcrumbs}
+            className={`mb-4 ${hideBreadcrumbsOnPhone ? 'max-sm:hidden' : ''}`}
+          />
         )}
 
         {/* Back navigation - only shown when no breadcrumbs, button if onBack provided, Link otherwise */}

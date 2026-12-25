@@ -16,13 +16,16 @@ import {
   plannedCorrection,
   useFormInView,
 } from '@/components/gameplay/TacticalActionDock';
-import { Button, Disclosure } from '@/components/ui';
+import { Button, Disclosure, Notice } from '@/components/ui';
 import { matchesCanonicalImage } from '@/lib/events/replay/eventValues';
 import { type GmTacticalCommandId } from '@/lib/interventions';
 import {
   GameEventType,
   type IGmCorrectionAppliedPayload,
 } from '@/types/gameplay';
+import { lastSideStanding } from '@/utils/gameplay/battleSides';
+import { createGmCorrectionAppliedEvent } from '@/utils/gameplay/gameEvents/gmCorrection';
+import { applyEvent } from '@/utils/gameplay/gameState/eventDispatch';
 import {
   closedToGmCorrections,
   getGmCorrectionRefusal,
@@ -57,6 +60,8 @@ interface INetworkedGmCorrectionProps {
   readonly unitNames: ReadonlyMap<string, { readonly full: string }>;
   /** The battle waits, or this page catches up. Nothing is sent then. */
   readonly paused: boolean;
+  /** The players do not see everything; this host does. */
+  readonly hidden?: boolean;
   readonly onCorrect: (
     corrections: readonly IGmCorrectionAppliedPayload[],
   ) => void;
@@ -87,6 +92,19 @@ function isRecorded(
   });
 }
 
+/** Whether the battle is over once these values are set. */
+function endsBattle(
+  session: IGameSession,
+  payloads: readonly IGmCorrectionAppliedPayload[],
+): boolean {
+  const after = payloads.reduce(
+    (state, payload) =>
+      applyEvent(state, createGmCorrectionAppliedEvent(session, payload)),
+    session.currentState,
+  );
+  return lastSideStanding(after) !== null;
+}
+
 export function NetworkedGmCorrection(
   props: INetworkedGmCorrectionProps,
 ): React.ReactElement {
@@ -108,6 +126,7 @@ function CorrectionForm({
   session,
   unitNames,
   paused,
+  hidden = false,
   onCorrect,
 }: INetworkedGmCorrectionProps): React.ReactElement {
   const closed = closedToGmCorrections(session);
@@ -137,6 +156,8 @@ function CorrectionForm({
     { commandId, correction },
     (value) => getGmCorrectionRefusal(session, grid, value),
   );
+  const toldToAll =
+    commandId === 'gm.set-initiative' || commandId === 'gm.set-objective';
   const choose = (change: () => void): void => {
     setEntered(undefined);
     setSent(undefined);
@@ -184,6 +205,17 @@ function CorrectionForm({
               setEntered(value);
             }}
           />
+          {hidden && toldToAll && (
+            <p className="text-text-theme-secondary text-xs">
+              Every side is told this at once.
+            </p>
+          )}
+          {hidden && endsBattle(session, payloads) && (
+            <Notice tone="warning">
+              This ends the battle: no other side has a unit left. Everybody
+              then sees everything that was hidden.
+            </Notice>
+          )}
           <p
             role="status"
             className="text-text-theme-secondary min-h-4 text-xs"
@@ -192,7 +224,9 @@ function CorrectionForm({
             {paused
               ? 'The battle is paused.'
               : refusal && sent && isRecorded(session, sent)
-                ? 'Corrected. Every player sees the new value.'
+                ? hidden && !toldToAll
+                  ? 'Corrected. Each side is told only what it may know.'
+                  : 'Corrected. Every player sees the new value.'
                 : refusal === UNCHANGED && !entered
                   ? 'Change a value to correct it.'
                   : refusal && sent && refusal !== UNCHANGED

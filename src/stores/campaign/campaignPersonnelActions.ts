@@ -23,9 +23,10 @@ import {
 import { heldTrade } from '@/lib/campaign/personnel/vehicleCrew';
 import { staffTraining } from '@/lib/campaign/progression/serviceExperience';
 import {
-  leadershipRefusal,
-  leadershipTraining,
-} from '@/lib/campaign/turnover/leadership';
+  type CommandSkill,
+  commandSkillRefusal,
+  commandSkillTraining,
+} from '@/lib/campaign/turnover/commandSkills';
 import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
 import { usePilotStore } from '@/stores/usePilotStore';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
@@ -199,35 +200,37 @@ export function trainStaff(pilotId: string): ICommandActionResult {
 const payingForTraining = new Set<string>();
 
 /**
- * Spend experience on the next Leadership level. Someone with a pilot record
- * pays from it, by its server route; anyone else pays from their roster entry.
- * The level itself is kept on the roster entry.
+ * Spend experience on the next Leadership or Strategy level. Someone with a
+ * pilot record pays from it, by its server route; anyone else pays from their
+ * roster entry. The level itself is kept on the roster entry.
  */
-export async function trainLeadership(
+export async function trainCommandSkill(
   pilotId: string,
+  skill: CommandSkill,
 ): Promise<ICommandActionResult> {
   let record: ITrainingPrice | undefined;
   const result = changePerson(pilotId, (entry, { campaign, pilots }) => {
-    const refusal = leadershipRefusal(entry);
+    const refusal = commandSkillRefusal(entry);
     if (refusal) return refusal;
-    const next = leadershipTraining(entry, campaign.options);
-    if (!next) return 'Their Leadership is as high as it goes.';
+    const next = commandSkillTraining(skill, entry, campaign.options);
+    if (!next) return 'This skill is as high as it goes.';
     if (pilots.has(pilotId)) {
       record = {
         cost: next.cost,
-        route: 'train-leadership',
+        route: 'train-command-skill',
         request: {
-          level: entry.leadership ?? 0,
+          skill,
+          level: entry[skill] ?? 0,
           campaign: priceTerms(campaign, entry),
         },
-        gain: () => ({ leadership: next.level }),
-        refused: 'Leadership was not raised.',
+        gain: () => ({ [skill]: next.level }),
+        refused: 'The skill was not raised.',
       };
       return 'Paying from the pilot record.';
     }
     if (entry.xp < next.cost)
       return `They need ${next.cost} experience and have ${entry.xp}.`;
-    return { leadership: next.level, xp: entry.xp - next.cost };
+    return { [skill]: next.level, xp: entry.xp - next.cost };
   });
   return record ? payFromRecord(pilotId, record) : result;
 }

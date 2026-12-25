@@ -68,10 +68,12 @@ export default function CampaignActivityLogPage(): React.ReactElement {
       subtitle={`${campaign.name} — ${plural(rows.length, 'entry', 'entries')}`}
       maxWidth="wide"
       breadcrumbs={shell.breadcrumbs}
+      hideBreadcrumbsOnPhone
     >
       <CampaignNavigation
         campaignId={campaign.id}
         currentPage="dashboard"
+        belowCurrentPage
         coopSession={campaign.coopSession}
       />
       <CoopAccessEndedNotice coopSession={campaign.coopSession} />

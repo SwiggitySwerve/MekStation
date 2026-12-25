@@ -3,6 +3,7 @@ import React from 'react';
 
 import type { BreadcrumbItem } from '@/components/ui';
 import type { IMissionReadinessProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
+import type { ArrivalOf } from '@/lib/campaign/readiness/useMissionArrivals';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContractBattle } from '@/types/campaign/ContractBattle';
 
@@ -26,6 +27,7 @@ import { titleWords } from '@/utils/formatting/titleWords';
 import { generateUUID } from '@/utils/uuid';
 
 import { MissionReadinessPanel } from '../../../components/campaign/missionLaunchReadinessPanel';
+import { ArrivalNotes, arrivalSummary } from './ArrivalNotes';
 import { battleFacts } from './missionContractDisplay';
 import { groundWords, MissionGroundControl } from './MissionGroundControl';
 import { MissionHiddenControl } from './MissionHiddenControl';
@@ -47,6 +49,8 @@ interface ISinglePlayerMissionLaunchSurfaceProps {
   readonly readinessProjection: IMissionReadinessProjection;
   /** The battle's air leaves the player nobody to send. */
   readonly nobodyCanFight: boolean;
+  /** Absent when everybody starts on the map. */
+  readonly arrivalOf?: ArrivalOf;
 }
 
 interface ICoopMissionLaunchSurfaceProps {
@@ -138,6 +142,7 @@ export function SinglePlayerMissionLaunchSurface({
   onToggleRosterUnit,
   readinessProjection,
   nobodyCanFight,
+  arrivalOf,
 }: ISinglePlayerMissionLaunchSurfaceProps): React.ReactElement {
   return (
     <PageLayout
@@ -145,6 +150,7 @@ export function SinglePlayerMissionLaunchSurface({
       subtitle={`${loadedCampaign.name} - ${missionDisplayName}`}
       maxWidth="wide"
       breadcrumbs={breadcrumbs}
+      hideBreadcrumbsOnPhone
     >
       <CampaignNavigation
         campaignId={loadedCampaign.id}
@@ -157,6 +163,7 @@ export function SinglePlayerMissionLaunchSurface({
           {nobodyCanFight && <NobodyCanFight campaign={loadedCampaign} />}
 
           <MissionReadinessPanel
+            arrivalOf={arrivalOf}
             projection={readinessProjection}
             onToggleUnit={onToggleRosterUnit}
             buildCustomizeHref={(unitId) =>
@@ -188,8 +195,21 @@ export function SinglePlayerMissionLaunchSurface({
                   label: 'Units Selected',
                   value: `${readinessProjection.selectedUnits.length} / ${readinessProjection.units.length}`,
                 },
+                ...(arrivalOf
+                  ? [
+                      {
+                        label: 'Arrival',
+                        value: arrivalSummary(readinessProjection, arrivalOf),
+                      },
+                    ]
+                  : []),
                 ...(battle ? battleFacts(battle, loadedCampaign.forces) : []),
               ]}
+            />
+            <ArrivalNotes
+              arrivals={readinessProjection.selectedRosterUnitIds.map(
+                (unitId) => arrivalOf?.(unitId) ?? 'start',
+              )}
             />
             <Notice className="mt-3" data-testid="mission-launch-error">
               {launchError}
@@ -272,6 +292,7 @@ export function CoopMissionLaunchSurface({
       subtitle={`${loadedCampaign.name} - ${missionDisplayName}`}
       maxWidth="wide"
       breadcrumbs={breadcrumbs}
+      hideBreadcrumbsOnPhone
     >
       <CampaignNavigation
         campaignId={loadedCampaign.id}
