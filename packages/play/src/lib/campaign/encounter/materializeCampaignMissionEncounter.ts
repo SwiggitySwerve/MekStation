@@ -11,7 +11,7 @@ import {
   logMissionLaunchCommitSucceeded,
 } from '@/lib/campaign/encounter/missionLaunchCommandDiagnostics';
 import {
-  harmfulAir,
+  harmfulBattleAir,
   readAirRefusals,
 } from '@/lib/campaign/readiness/airReadiness';
 import {
@@ -218,7 +218,7 @@ export async function materializeCampaignMissionEncounter({
     );
     logLaunchRosterPreflightDiagnostics(campaign, missionId, rosterUnits);
     assertLaunchRoster(rosterUnits);
-    const air = harmfulAir(battle);
+    const air = harmfulBattleAir(battle);
     const [barred] = await readAirRefusals(rosterUnits, air);
     if (barred) {
       const [unitId, why] = barred;
