@@ -71,10 +71,7 @@ import {
   AuthorizedViewerResolver,
   mintVerifiedPrincipal,
 } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
-import {
-  HumanActionAuthorizationError,
-  isHumanActionAuthorizationError,
-} from '@/lib/multiplayer/server/authorization/HumanActionAuthorizationGate';
+import { HumanActionAuthorizationError } from '@/lib/multiplayer/server/authorization/HumanActionAuthorizationGate';
 import { MembershipSourceUnavailableError } from '@/lib/multiplayer/server/authorization/MatchSeatMembershipSource';
 import { projectWithCursor } from '@/lib/multiplayer/server/delivery/projectWithDelivery';
 import { SQLiteDeliveryEpochStore } from '@/lib/multiplayer/server/delivery/SQLiteDeliveryEpochStore';
@@ -90,8 +87,7 @@ import { ViewerAudienceProjectorRegistry } from '@/lib/multiplayer/server/projec
 import { ViewerProjectionService } from '@/lib/multiplayer/server/projection/ViewerProjectionService';
 import {
   VIEWER_PROJECTION_MESSAGES,
-  type ViewerProjectionError,
-  isViewerProjectionError,
+  ViewerProjectionError,
 } from '@/lib/multiplayer/server/projection/ViewerProjectionTypes';
 import {
   getSQLiteService,
@@ -491,7 +487,7 @@ async function catchAuth(
   try {
     await run();
   } catch (error) {
-    if (isHumanActionAuthorizationError(error)) return error;
+    if (error instanceof HumanActionAuthorizationError) return error;
     throw error;
   }
   throw new Error('expected HumanActionAuthorizationError');
@@ -502,7 +498,7 @@ async function catchProjection(run: IAsyncRun): Promise<ViewerProjectionError> {
   try {
     await run();
   } catch (error) {
-    if (isViewerProjectionError(error)) return error;
+    if (error instanceof ViewerProjectionError) return error;
     throw error;
   }
   throw new Error('expected ViewerProjectionError');

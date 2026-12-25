@@ -119,11 +119,6 @@ export function buildDailyBattleAuditEntry(params: {
   // personnel-Map diff.
   // ---------------------------------------------------------------------
   const totalXpAwarded = computeXpDelta(beforeRoster, afterRoster);
-  // The campaign before/after parameters remain in the signature because
-  // future audit fields may diff campaign-level state; suppress the
-  // unused-binding lint until those fields land.
-  void before;
-  void after;
 
   // ---------------------------------------------------------------------
   // Salvage value — sum across `salvage_allocated` events emitted today.

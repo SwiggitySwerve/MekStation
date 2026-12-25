@@ -1,7 +1,6 @@
 export {
   BATTLE_EDGE_TRIGGERS,
   EDGE_TRIGGERS,
-  OUT_OF_SCOPE_AEROSPACE_EDGE_TRIGGERS,
   REPRESENTED_BATTLEMECH_EDGE_TRIGGERS,
   canUseEdge,
   createEdgeState,
@@ -24,22 +23,17 @@ export {
   calculateVdniRangedToHitModifier,
   checkGroundObjectLiftCapacity,
   getAnimalMimicryPSRModifier,
-  getClusterHitterBonus,
   getEffectiveWounds,
   getFrogmanWaterPSRModifier,
   getHeavyLifterGroundObjectLiftMultiplier,
   getHotDogHeatTargetNumberModifier,
-  getIronManModifier,
   getManeuveringAceFlankingTurningModifier,
   getManeuveringAceOutOfControlModifier,
   getManeuveringAceSkidModifier,
-  getMeleeMasterDamageBonus,
   getMeleeSpecialistDamageBonus,
   getMountaineerRubblePSRModifier,
   getSomeLikeItHotHeatPenaltyReduction,
   getSwampBeastBogDownPSRModifier,
-  getTacticalGeniusBonus,
-  getVdniPilotingModifier,
 } from './abilityModifiers';
 export {
   calculateGunnerySpecialistModifier,
@@ -48,23 +42,10 @@ export {
   calculateWeaponSpecialistModifier,
 } from './weaponSpecialists';
 export {
-  SPA_CATALOG,
   getConsciousnessCheckModifier,
   getObliqueAttackerBonus,
   getSharpshooterBonus,
-  getSPAsByCategory,
-  getSPACatalogSize,
-  getSPAsForPipeline,
   hasSPA,
 } from './catalog';
-export {
-  calculateAttackerSPAModifiers,
-  populateAttackerDesignations,
-} from './integration';
-export type {
-  EdgeTriggerType,
-  IEdgeState,
-  ISPACatalogEntry,
-  SPACategory,
-  SPAPipeline,
-} from './types';
+export { calculateAttackerSPAModifiers } from './integration';
+export type { EdgeTriggerType, IEdgeState } from './types';

@@ -11,55 +11,22 @@
  *     stay stable across seed sweeps.
  */
 
-import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
-import type { IResolveDamageResult } from '@/utils/gameplay/damage';
-
 import {
-  Facing,
   GameEventType,
-  GamePhase,
   GameSide,
-  GameStatus,
-  IAmmoConsumedPayload,
   type IAmmoExplosionPayload,
-  IDamageAppliedPayload,
   type IAmmoSlotState,
   type IGameEvent,
-  IGameState,
-  IHeatEffectAppliedPayload,
-  ILocationDestroyedPayload,
   type IHeatPayload,
-  IPilotHitPayload,
-  IPSRTriggeredPayload,
-  IShutdownCheckPayload,
-  IStartupAttemptPayload,
-  ITransferDamagePayload,
-  IUnitGameState,
-  LockState,
   MovementType,
-  PSRTrigger,
 } from '@/types/gameplay';
 
-import type { IWeapon } from '../../ai/types';
-
-import { BotPlayer } from '../../ai/BotPlayer';
 import { SeededRandom } from '../../core/SeededRandom';
-import { InvariantRunner } from '../../invariants/InvariantRunner';
-import { IViolation } from '../../invariants/types';
 import { applyHeatInducedAmmoExplosions } from '../phases/heatAmmoExplosions';
 import { runHeatPhase } from '../phases/postCombat';
-import { runAttackPhase } from '../phases/weaponAttack';
-import { applyCritAmmoExplosions } from '../phases/weaponAttackAmmoExplosions';
-import {
-  DEFAULT_COMPONENT_DAMAGE,
-  EVADE_HEAT_BONUS,
-  RUN_HEAT,
-  SPRINT_HEAT,
-} from '../SimulationRunnerConstants';
-import { buildDamageState } from '../SimulationRunnerState';
+import { DEFAULT_COMPONENT_DAMAGE } from '../SimulationRunnerConstants';
 import {
   createAtlasWeapons,
-  createScriptedHeatRandom,
   createUnit,
   makeMinimalState,
 } from './heatEvents.test-helpers';
@@ -261,7 +228,7 @@ describe('runHeatPhase (Phase 4 — Heat Lifecycle Events)', () => {
     const heatGen = events.find((e) => e.type === GameEventType.HeatGenerated)!
       .payload as IHeatPayload;
     expect(heatGen.source).toBe('engine_hit');
-    // Engine heat per critical = 5 (per ENGINE_HEAT_PER_CRITICAL).
+    // Engine heat per critical = 5 (ENGINE_HIT_HEAT).
     expect(heatGen.amount).toBe(5);
   });
 

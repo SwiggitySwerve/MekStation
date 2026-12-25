@@ -1,13 +1,10 @@
-import type { IGameState, IHexGrid } from '@/types/gameplay';
+import type { IGameState } from '@/types/gameplay';
 
-import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
 import { releaseSwarm } from '@/utils/gameplay/battlearmor/swarmState';
 import {
   type IPhysicalAttackInput,
   type PhysicalAttackINarcPodSelection,
   type PhysicalAttackLimb,
-  isTargetDirectlyAhead,
-  isZweihanderPhysicalAttackType,
   type PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks';
 import {
@@ -16,84 +13,11 @@ import {
 } from '@/utils/gameplay/physicalAttacks/carriedWeapons';
 import { removeEquivalentINarcPod } from '@/utils/gameplay/specialWeaponMechanics';
 
-export function dfaMissDropsAttacker(
-  displacements: readonly {
-    readonly unitId: string;
-    readonly reason: string;
-  }[],
-  attackerId: string,
-): boolean {
-  return displacements.some(
-    (displacement) =>
-      displacement.unitId === attackerId && displacement.reason === 'dfa_miss',
-  );
-}
-
 export function armForPhysicalLimb(
   limb: PhysicalAttackLimb | undefined,
 ): IPhysicalAttackInput['arm'] {
   if (isTorsoLimb(limb)) return undefined;
   return limb === 'leftArm' ? 'left' : 'right';
-}
-
-export function armWeaponsForPhysicalLimb(options: {
-  readonly limb: PhysicalAttackLimb | undefined;
-  readonly weaponsFiredFromLeftArm: readonly string[];
-  readonly weaponsFiredFromRightArm: readonly string[];
-}): readonly string[] {
-  if (isTorsoLimb(options.limb)) return [];
-  return options.limb === 'leftArm'
-    ? options.weaponsFiredFromLeftArm
-    : options.weaponsFiredFromRightArm;
-}
-
-export function weaponsFiredFromPhysicalAttackArm(options: {
-  readonly attackType: PhysicalAttackType;
-  readonly declaredTwoHandedZweihander?: boolean;
-  readonly limb: PhysicalAttackLimb | undefined;
-  readonly weaponsFiredFromEitherArm: readonly string[];
-  readonly weaponsFiredFromLeftArm: readonly string[];
-  readonly weaponsFiredFromRightArm: readonly string[];
-  readonly weaponsFiredThisTurn: readonly string[];
-}): IPhysicalAttackInput['weaponsFiredFromArm'] {
-  const {
-    attackType,
-    declaredTwoHandedZweihander,
-    limb,
-    weaponsFiredFromEitherArm,
-    weaponsFiredFromLeftArm,
-    weaponsFiredFromRightArm,
-    weaponsFiredThisTurn,
-  } = options;
-
-  if (
-    declaredTwoHandedZweihander &&
-    isZweihanderPhysicalAttackType(attackType)
-  ) {
-    return weaponsFiredFromEitherArm;
-  }
-  if (
-    attackType === 'thrash' ||
-    attackType === 'grapple' ||
-    attackType === 'leg-attack'
-  ) {
-    return weaponsFiredThisTurn;
-  }
-  if (attackType === 'push') {
-    return weaponsFiredFromEitherArm;
-  }
-  if (
-    attackType === 'punch' ||
-    attackType === 'brush-off' ||
-    isPhysicalWeaponAttack(attackType)
-  ) {
-    return armWeaponsForPhysicalLimb({
-      limb,
-      weaponsFiredFromLeftArm,
-      weaponsFiredFromRightArm,
-    });
-  }
-  return undefined;
 }
 
 export function defaultPhysicalAttackLimb(
@@ -107,46 +31,6 @@ export function defaultPhysicalAttackLimb(
     return 'rightArm';
   }
   return undefined;
-}
-
-export function terrainAtPosition(
-  grid: IHexGrid | undefined,
-  position: IGameState['units'][string]['position'],
-): string | undefined {
-  if (!grid) return undefined;
-  return grid.hexes.get(`${position.q},${position.r}`)?.terrain;
-}
-
-export function targetDirectlyBehindFeet(
-  attacker: IGameState['units'][string],
-  target: IGameState['units'][string],
-): boolean {
-  const oppositeFacing = ((attacker.facing + 3) % 6) as typeof attacker.facing;
-  return isTargetDirectlyAhead(
-    attacker.position,
-    oppositeFacing,
-    target.position,
-  );
-}
-
-export function canonicalBrushOffTargetUnitType(
-  unit: IGameState['units'][string],
-): string | undefined {
-  if (unit.combatState?.kind === 'squad') return 'battlearmor';
-  return unit.unitType?.toLowerCase().replace(/[^a-z0-9]/g, '');
-}
-
-export function targetIsSwarmingInfantryOnAttacker(
-  attackerId: string,
-  target: IGameState['units'][string],
-): boolean {
-  if (target.isSwarming !== true) return false;
-
-  const canonical = canonicalBrushOffTargetUnitType(target);
-  if (canonical !== 'infantry' && canonical !== 'battlearmor') return false;
-
-  const hostId = swarmHostId(target);
-  return hostId === undefined || hostId === attackerId;
 }
 
 export function targetHasBrushOffINarcPods(

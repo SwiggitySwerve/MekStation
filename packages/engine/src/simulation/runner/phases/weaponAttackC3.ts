@@ -4,8 +4,6 @@ import { iNarcHomingModifier } from '@/utils/gameplay/designatorMarkers';
 
 import type { IWeapon } from '../../ai/types';
 
-export { hasPlaytest3C3SpotterLineOfSightRule } from '@/utils/gameplay/c3Network/spotterRule';
-
 export { isFlightPathAffectedByINarcECM } from '@/utils/gameplay/missileGuidance';
 
 export function iNarcHomingToHitModifier(options: {

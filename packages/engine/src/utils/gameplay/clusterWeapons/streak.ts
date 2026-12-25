@@ -1,17 +1,9 @@
 /**
  * Streak Weapons
- * Streak missile detection and attack resolution.
+ * Streak missile detection and what a missed lock spends.
  */
 
-import type { FiringArc } from '@/types/gameplay';
-import type {
-  IClusterResult,
-  IWeaponAttack,
-  IDiceRoll,
-} from '@/types/gameplay';
-
 import { weaponTypeText } from '../weaponTypeText';
-import { determineClusterHitLocations } from './resolution';
 
 /**
  * Check if a weapon locks on as a Streak does: a Streak launcher, or the
@@ -50,46 +42,4 @@ export function missSpendsAmmoAndHeat(
     (mode === 'Indirect' && isImprovedATM(weaponId, weaponName)) ||
     !isStreakLauncher(weaponId, weaponName)
   );
-}
-
-/**
- * Resolve a Streak missile attack.
- * All missiles hit the same location for Streak-2/4/6.
- */
-export function resolveStreakAttack(
-  weapon: IWeaponAttack,
-  arc: FiringArc,
-): IClusterResult {
-  if (!weapon.clusterSize) {
-    throw new Error(`Weapon ${weapon.weaponName} has no cluster size`);
-  }
-
-  // All missiles hit
-  const hitsScored = weapon.clusterSize;
-  const damagePerHit = weapon.damage;
-  const totalDamage = hitsScored * damagePerHit;
-
-  // For Streak, determine locations (each missile still rolls separately)
-  const hitDistribution = determineClusterHitLocations(
-    arc,
-    hitsScored,
-    damagePerHit,
-  );
-
-  // Create a "perfect" cluster roll (showing all hit)
-  const clusterRoll: IDiceRoll = {
-    dice: [6, 6],
-    total: 12, // Max roll
-    isSnakeEyes: false,
-    isBoxcars: true,
-  };
-
-  return {
-    weapon,
-    clusterRoll,
-    hitsScored,
-    damagePerHit,
-    totalDamage,
-    hitDistribution,
-  };
 }

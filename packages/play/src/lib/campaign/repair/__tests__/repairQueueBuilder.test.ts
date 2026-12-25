@@ -11,8 +11,6 @@ import type {
 import {
   buildTicketsFromUnitState,
   estimateRepairHours,
-  matchPartsAgainstSalvage,
-  type ISalvagePool,
 } from '../repairQueueBuilder';
 
 const FIXED_TIMESTAMP = '2026-04-17T00:00:00.000Z';
@@ -349,83 +347,5 @@ describe('buildTicketsFromUnitState', () => {
     expect(counts.structure).toBe(1);
     expect(counts.component).toBe(1);
     expect(counts.ammo).toBe(2);
-  });
-});
-
-describe('matchPartsAgainstSalvage', () => {
-  function ticketNeedingMediumLaser(): IRepairTicket {
-    return {
-      ticketId: 'ticket-1',
-      unitId: 'u1',
-      kind: 'component',
-      location: 'LA',
-      componentName: 'Medium Laser',
-      expectedHours: 4,
-      partsRequired: [
-        {
-          partId: 'Medium Laser',
-          quantity: 1,
-          matched: false,
-        },
-      ],
-      source: 'combat',
-      matchId: TEST_MATCH_ID,
-      createdAt: FIXED_TIMESTAMP,
-      status: 'parts-needed',
-    };
-  }
-
-  it('returns the ticket unchanged when no salvage pool is provided', () => {
-    const t = ticketNeedingMediumLaser();
-    const out = matchPartsAgainstSalvage(t, undefined);
-    expect(out).toEqual(t);
-  });
-
-  it('returns the ticket unchanged when the salvage pool is empty', () => {
-    const t = ticketNeedingMediumLaser();
-    const pool: ISalvagePool = { availableParts: [] };
-    const out = matchPartsAgainstSalvage(t, pool);
-    expect(out).toEqual(t);
-  });
-
-  it('marks parts as matched when salvage has enough quantity', () => {
-    const t = ticketNeedingMediumLaser();
-    const pool: ISalvagePool = {
-      availableParts: [
-        { partId: 'Medium Laser', quantity: 2, inventoryId: 'salv-1' },
-      ],
-    };
-    const out = matchPartsAgainstSalvage(t, pool);
-    expect(out.partsRequired[0].matched).toBe(true);
-    expect(out.partsRequired[0].matchedFromInventoryId).toBe('salv-1');
-    // Status flips parts-needed → queued when all parts matched.
-    expect(out.status).toBe('queued');
-  });
-
-  it('leaves parts unmatched when salvage quantity is insufficient', () => {
-    const t: IRepairTicket = {
-      ...ticketNeedingMediumLaser(),
-      partsRequired: [{ partId: 'Medium Laser', quantity: 3, matched: false }],
-    };
-    const pool: ISalvagePool = {
-      availableParts: [
-        { partId: 'Medium Laser', quantity: 1, inventoryId: 'salv-1' },
-      ],
-    };
-    const out = matchPartsAgainstSalvage(t, pool);
-    expect(out.partsRequired[0].matched).toBe(false);
-    expect(out.status).toBe('parts-needed');
-  });
-
-  it('does not mutate the input ticket', () => {
-    const t = ticketNeedingMediumLaser();
-    const snapshot = JSON.stringify(t);
-    const pool: ISalvagePool = {
-      availableParts: [
-        { partId: 'Medium Laser', quantity: 1, inventoryId: 'salv-1' },
-      ],
-    };
-    matchPartsAgainstSalvage(t, pool);
-    expect(JSON.stringify(t)).toBe(snapshot);
   });
 });

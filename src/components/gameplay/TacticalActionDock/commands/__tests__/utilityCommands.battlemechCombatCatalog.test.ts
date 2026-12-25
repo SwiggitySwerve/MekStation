@@ -2,7 +2,6 @@
  * The combat catalog's ejection anchor: the utility command a player presses,
  * the lifecycle event and the network intent.
  */
-import { isKnownLimitation } from '@/simulation/core/knownLimitations';
 import { GameEventType, GamePhase, GAME_INTENT_TYPES } from '@/types/gameplay';
 import { createUnitEjectedEvent } from '@/utils/gameplay/gameEvents';
 
@@ -28,12 +27,4 @@ it('tracks ejection as UI-visible with lifecycle event and network intent suppor
     reason: 'player_declared',
   });
   expect(GAME_INTENT_TYPES).toContain('eject');
-  expect(
-    isKnownLimitation({
-      invariant: 'combat-ejection',
-      severity: 'warning',
-      message: 'ejection network intent not implemented',
-      context: {},
-    }),
-  ).toBe(false);
 });

@@ -38,6 +38,7 @@ import {
   getQualityLetter,
 } from '@/types/campaign/quality/PartQuality';
 import { isBattleMechReference } from '@/types/unit/UnitIndex';
+import { plural } from '@/utils/formatting/plural';
 
 // =============================================================================
 // Row
@@ -70,7 +71,7 @@ interface MechBayRowProps {
 
 function maintenanceText(kept: IUnitMaintenance, reversed?: boolean): string {
   const rugged = kept.cycleLength
-    ? ` Rugged: checked every ${kept.cycleLength} days.`
+    ? ` Rugged: checked every ${plural(kept.cycleLength, 'day')}.`
     : '';
   const quality = `Quality: ${getQualityDisplayName(kept.quality, reversed)}.${rugged}`;
   const check = kept.lastCheck;

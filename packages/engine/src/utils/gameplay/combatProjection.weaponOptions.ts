@@ -54,19 +54,15 @@ export function weaponImpactForStatus(
     weaponDamageValue(weapon),
     distance,
   );
+  const rated = {
+    id: weapon.id,
+    name: weapon.name,
+    damage: listed,
+    shortRange: weapon.ranges.short,
+    mediumRange: weapon.ranges.medium,
+  };
   const damage = ppcHitDamage(
-    averageAutocannonDamage(
-      {
-        id: weapon.id,
-        name: weapon.name,
-        damage: listed,
-        shortRange: weapon.ranges.short,
-        mediumRange: weapon.ranges.medium,
-      },
-      weapon.mode,
-      distance,
-      shooter,
-    ),
+    averageAutocannonDamage(rated, weapon.mode, distance, shooter),
     weapon.name,
     weapon.capacitor === 'charged',
     target,
@@ -79,13 +75,7 @@ export function weaponImpactForStatus(
         attacker: shooter ?? {},
         target,
         facts: shooter?.smallUnitWeaponsById?.[weapon.id],
-        weapon: {
-          id: weapon.id,
-          name: weapon.name,
-          damage: listed,
-          shortRange: weapon.ranges.short,
-          mediumRange: weapon.ranges.medium,
-        },
+        weapon: rated,
         shotsFired: shotsOfMode(weapon.mode),
         clusterRound: weapon.mode === 'Cluster',
         distance: distance ?? 0,

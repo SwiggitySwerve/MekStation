@@ -1,57 +1,15 @@
-import { MovementType, RangeBracket } from '@/types/gameplay';
-import { IAttackerState, ITargetState } from '@/types/gameplay';
-import { TerrainType } from '@/types/gameplay/TerrainTypes';
-
 import {
-  calculateWeaponSpecialistModifier,
-  calculateGunnerySpecialistModifier,
-  calculateBloodStalkerModifier,
-  calculateRangeMasterModifier,
-  calculateSniperModifier,
-  calculateMultiTaskerModifier,
-  getClusterHitterBonus,
-  calculateJumpingJackModifier,
-  calculateDodgeManeuverModifier,
   calculateMeleeSpecialistModifier,
   calculateFrogmanPhysicalToHitModifier,
   calculateNeuralInterfacePilotingModifier,
-  calculateGroundObjectLiftCapacity,
   calculateVdniRangedToHitModifier,
-  calculateTerrainMasterDefensiveToHitModifier,
-  calculateShakyStickModifier,
-  checkGroundObjectLiftCapacity,
   getFrogmanWaterPSRModifier,
-  getHeavyLifterGroundObjectLiftMultiplier,
-  getMeleeMasterDamageBonus,
   getMeleeSpecialistDamageBonus,
   getMountaineerRubblePSRModifier,
-  getTacticalGeniusBonus,
-  getVdniPilotingModifier,
   getEffectiveWounds,
-  getIronManModifier,
   getHotDogHeatTargetNumberModifier,
   getSomeLikeItHotHeatPenaltyReduction,
-  createEdgeState,
-  canUseEdge,
-  deriveEdgePointCountFromPilotAbilities,
-  useEdge,
-  resolveEdgeBattleMechTrigger,
-  IEdgeState,
-  EdgeTriggerType,
-  EDGE_TRIGGERS,
-  OUT_OF_SCOPE_AEROSPACE_EDGE_TRIGGERS,
-  REPRESENTED_BATTLEMECH_EDGE_TRIGGERS,
-  SPA_CATALOG,
-  getSPACatalogSize,
-  getSPAsForPipeline,
-  getSPAsByCategory,
-  hasSPA,
-  getConsciousnessCheckModifier,
-  getObliqueAttackerBonus,
-  getSharpshooterBonus,
-  calculateAttackerSPAModifiers,
 } from '../spaModifiers';
-import { calculateToHit } from '../toHit';
 
 describe('spaModifiers', () => {
   describe('Neural interface modifiers', () => {
@@ -79,14 +37,15 @@ describe('spaModifiers', () => {
         name: 'Prototype DNI',
         value: -3,
       });
-      expect(getVdniPilotingModifier(['proto_dni'], 'battlemech')).toBe(-3);
+      expect(
+        calculateNeuralInterfacePilotingModifier(['proto_dni'], 'battlemech'),
+      ).toMatchObject({ value: -3 });
     });
 
     it('keeps Buffered VDNI out of piloting relief', () => {
       expect(
         calculateNeuralInterfacePilotingModifier(['bvdni'], 'battlemech'),
       ).toBeNull();
-      expect(getVdniPilotingModifier(['bvdni'], 'battlemech')).toBe(0);
     });
   });
 
@@ -160,22 +119,6 @@ describe('spaModifiers', () => {
     });
   });
 
-  describe('Melee Master', () => {
-    it('does not expose a flat damage bonus', () => {
-      expect(getMeleeMasterDamageBonus(['melee-master'])).toBe(0);
-    });
-  });
-
-  describe('Tactical Genius', () => {
-    it('does not expose a flat initiative bonus', () => {
-      expect(getTacticalGeniusBonus(['tactical-genius'])).toBe(0);
-    });
-
-    it('returns 0 without the ability', () => {
-      expect(getTacticalGeniusBonus([])).toBe(0);
-    });
-  });
-
   describe('Pain Resistance', () => {
     it('does not alter ranged to-hit wound penalties', () => {
       expect(getEffectiveWounds(['pain-resistance'], 1)).toBe(1);
@@ -191,16 +134,6 @@ describe('spaModifiers', () => {
 
     it('returns raw wounds without the ability', () => {
       expect(getEffectiveWounds([], 3)).toBe(3);
-    });
-  });
-
-  describe('Iron Man', () => {
-    it('does not return a consciousness modifier', () => {
-      expect(getIronManModifier(['iron-man'])).toBe(0);
-    });
-
-    it('returns 0 without the ability', () => {
-      expect(getIronManModifier([])).toBe(0);
     });
   });
 

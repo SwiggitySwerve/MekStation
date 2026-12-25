@@ -4,7 +4,7 @@ export {
   createDefaultTerrainWeights,
   defaultTurnLimit,
 } from './ScenarioGenerator';
-export { LIGHT_SKIRMISH, STANDARD_LANCE, STRESS_TEST } from './presets';
+export { LIGHT_SKIRMISH, STANDARD_LANCE } from './presets';
 export {
   UNIT_TEMPLATES,
   LIGHT_MECH,

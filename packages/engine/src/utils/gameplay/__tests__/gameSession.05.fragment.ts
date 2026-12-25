@@ -8,39 +8,19 @@
 import { ZodError } from 'zod';
 
 import {
-  GamePhase,
-  GameStatus,
   GameSide,
   GameEventType,
-  LockState,
-  Facing,
-  MovementType,
   type IGameConfig,
   type IGameUnit,
   type IGameSession,
-  IGameEvent,
-  IHexCoordinate,
 } from '@/types/gameplay';
 
 import {
   createGameSession,
   hydrateGameSessionFromEvents,
   startGame,
-  endGame,
-  appendEvent,
-  getEventsForTurn,
-  getEventsForPhase,
-  getNextPhase,
   advancePhase,
-  canAdvancePhase,
-  roll2d6,
   rollInitiative,
-  declareMovement,
-  lockMovement,
-  lockAttack,
-  replayToSequence,
-  replayToTurn,
-  generateGameLog,
 } from '../gameSession';
 import { historicalBattleOpening } from './historicalBattle';
 
@@ -98,19 +78,6 @@ function createActiveSession(): IGameSession {
   let session = createGameSession(config, units);
   session = startGame(session, GameSide.Player);
   return session;
-}
-
-function createMovementPhaseSession(): IGameSession {
-  let session = createActiveSession();
-  // Roll initiative first
-  session = rollInitiative(session);
-  // Advance to movement phase
-  session = advancePhase(session);
-  return session;
-}
-
-function createWeaponAttackPhaseSession(): IGameSession {
-  return advancePhase(createMovementPhaseSession());
 }
 
 // =============================================================================

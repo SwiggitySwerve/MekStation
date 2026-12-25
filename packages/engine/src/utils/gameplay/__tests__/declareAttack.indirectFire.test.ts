@@ -21,10 +21,8 @@ import type {
 } from '@/types/gameplay/IndirectFireInterfaces';
 
 import {
-  Facing,
   GameEventType,
   GameSide,
-  GamePhase,
   type IGameConfig,
   type IGameUnit,
   type IAttackDeclaredPayload,

@@ -33,8 +33,8 @@ import {
 const ATLAS_C3 = 'battlemechs/3-succession-wars/experimental/Atlas C 3';
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 
-const far = (setting: ICatalogBattleSetting = {}) =>
-  catalogBattle(ATLAS_C3, 20, undefined, [], setting);
+const far = (setting: ICatalogBattleSetting = {}, ...rules: string[]) =>
+  catalogBattle(ATLAS_C3, 20, undefined, rules, setting);
 
 const targetHex = ({ session }: ICatalogBattle): IHexCoordinate =>
   session.getSession().currentState.units.target.position;
@@ -125,6 +125,46 @@ describe('indirect artillery from the catalog', () => {
       GameEventType.DamageApplied,
     );
     expect(damage.reduce((sum, hit) => sum + hit.damage, 0)).toBe(20);
+  });
+
+  // CoreRulesArtillery.java against TWRulesArtillery.java.
+  it('needs +4 instead of +7 under the Core rule, then lands by it', () => {
+    const standard = far();
+    const core = far({}, 'core_artillery');
+    const named = (battle: ICatalogBattle) =>
+      shot(battle)?.modifiers?.find(
+        ({ name }) => name === 'Artillery indirect fire',
+      )?.value;
+    expect([named(standard), shot(standard)?.toHitNumber]).toEqual([7, 11]);
+    expect([named(core), shot(core)?.toHitNumber]).toEqual([4, 8]);
+    for (const battle of [standard, core]) shell(battle);
+    expect(landWith(standard, [4, 4]).resolved).toMatchObject({
+      toHitNumber: 11,
+      hit: false,
+    });
+    expect(landWith(core, [4, 4]).resolved).toMatchObject({
+      toHitNumber: 8,
+      hit: true,
+    });
+  });
+
+  it('keeps the numbers of direct and homing shots under the Core rule', () => {
+    const numbers = (...rules: string[]) => {
+      const battle = catalogBattle(ATLAS_C3, 12, undefined, rules);
+      const homing = previewHexAttack({
+        session: battle.session.getSession(),
+        grid: createMinimalGrid(20),
+        attackerId: 'attacker',
+        hex: targetHex(battle),
+        targetKind: 'artillery',
+        homing: true,
+        unitWeapons: battle.attacker.weapons,
+      }).weapons.find((weapon) => weapon.shot)?.shot;
+      return [shot(battle)?.toHitNumber, homing?.toHitNumber];
+    };
+    // Gunnery 4, +4 and +1 for the walk of the shooter.
+    expect(numbers()).toEqual([9, 4]);
+    expect(numbers('core_artillery')).toEqual([9, 4]);
   });
 
   it('costs the heat of the turn it is fired in, once', () => {

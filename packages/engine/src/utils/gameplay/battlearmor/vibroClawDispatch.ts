@@ -108,7 +108,6 @@ export function dispatchVibroClawAttack(
 
   const resolution = resolveVibroClawAttack({
     state: squadState,
-    targetType: 'mech',
     diceRoller: input.d6Roller,
   });
 

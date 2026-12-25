@@ -341,6 +341,7 @@ describe('G3: QuadVee runtime movement heat and fall eligibility', () => {
       { kind: 'forward', index: 0, from: ORIGIN, to: NORTH_1 },
       { kind: 'forward', index: 1, from: NORTH_1, to: NORTH_2 },
       { kind: 'turn', index: 2, at: NORTH_2 },
+      { kind: 'forward', index: 3, from: NORTH_2, to: NORTH_1 },
     ];
     const rubbleGrid = makeGrid({ [coordToKey(NORTH_1)]: 'rubble' });
     const waterGrid = makeGrid({ [coordToKey(NORTH_1)]: WATER_1 });

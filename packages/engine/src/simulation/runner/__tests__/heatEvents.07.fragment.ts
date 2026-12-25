@@ -11,58 +11,17 @@
  *     stay stable across seed sweeps.
  */
 
-import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
-import type { IResolveDamageResult } from '@/utils/gameplay/damage';
-
 import {
-  Facing,
   GameEventType,
-  GamePhase,
   GameSide,
-  GameStatus,
-  IAmmoConsumedPayload,
-  IAmmoExplosionPayload,
-  IDamageAppliedPayload,
-  IAmmoSlotState,
   type IGameEvent,
-  IGameState,
-  IHeatEffectAppliedPayload,
-  ILocationDestroyedPayload,
   type IHeatPayload,
-  IPilotHitPayload,
-  IPSRTriggeredPayload,
-  IShutdownCheckPayload,
-  IStartupAttemptPayload,
-  ITransferDamagePayload,
-  IUnitGameState,
-  LockState,
-  MovementType,
-  PSRTrigger,
 } from '@/types/gameplay';
 
-import type { IWeapon } from '../../ai/types';
-
-import { BotPlayer } from '../../ai/BotPlayer';
 import { SeededRandom } from '../../core/SeededRandom';
-import { InvariantRunner } from '../../invariants/InvariantRunner';
-import { IViolation } from '../../invariants/types';
-import { applyHeatInducedAmmoExplosions } from '../phases/heatAmmoExplosions';
 import { runHeatPhase } from '../phases/postCombat';
-import { runAttackPhase } from '../phases/weaponAttack';
-import { applyCritAmmoExplosions } from '../phases/weaponAttackAmmoExplosions';
-import {
-  DEFAULT_COMPONENT_DAMAGE,
-  EVADE_HEAT_BONUS,
-  RUN_HEAT,
-  SPRINT_HEAT,
-} from '../SimulationRunnerConstants';
-import { buildDamageState } from '../SimulationRunnerState';
-import {
-  createAtlasWeapons,
-  createScriptedHeatRandom,
-  createUnit,
-  makeMinimalState,
-} from './heatEvents.test-helpers';
+import { DEFAULT_COMPONENT_DAMAGE } from '../SimulationRunnerConstants';
+import { createUnit, makeMinimalState } from './heatEvents.test-helpers';
 
 describe('runHeatPhase (Phase 4 — Heat Lifecycle Events)', () => {
   it('destroys the unit when heat pilot damage reaches lethal wounds', () => {

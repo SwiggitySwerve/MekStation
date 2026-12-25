@@ -7,9 +7,14 @@ name: Desktop Update (Windows)
 #
 # The runner is an administrator without UAC, so the elevated all-users path
 # is not covered here.
+#
+# On a pull request it runs once the request is ready, and again only when one
+# of the files under `paths` changed since the cases last passed there. A run
+# started by hand always runs every case.
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - '.github/workflows/desktop-update-windows.yml'
       - 'desktop/electron/main.matchStorage.ts'
@@ -35,8 +40,35 @@ env:
   NEW_VERSION: 99.0.0
 
 jobs:
+  # GitHub compares `paths` with the whole pull request, so every later push
+  # would run all cases again. The last job saves a marker under the hash of
+  # those files; no marker, or a lost one, means the cases run.
+  inputs:
+    name: Look for Passed Cases
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      key: ${{ steps.passed.outputs.cache-primary-key }}
+      passed: ${{ github.event_name == 'pull_request' && steps.passed.outputs.cache-hit || 'false' }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Look for a run that passed with the same files
+        id: passed
+        uses: actions/cache/restore@v5
+        with:
+          path: desktop-update-passed
+          key: desktop-update-windows-${{ hashFiles('.github/workflows/desktop-update-windows.yml', 'desktop/electron/main.matchStorage.ts', 'desktop/electron/main.window.ts', 'desktop/installer/**', 'desktop/package-lock.json', 'electron-builder.yml', 'scripts/desktop-update/**') }}
+          lookup-only: true
+
   build:
     name: Build Test Installer
+    needs: inputs
+    if: needs.inputs.outputs.passed != 'true'
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -165,3 +197,20 @@ jobs:
           name: update-test-logs-${{ matrix.case }}
           path: update-test-logs
           retention-days: 7
+
+  # Runs only when every case passed.
+  record:
+    name: Record Passed Cases
+    needs: [inputs, update]
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Write the marker
+        run: echo passed > desktop-update-passed
+
+      - name: Save the marker
+        uses: actions/cache/save@v5
+        with:
+          path: desktop-update-passed
+          key: ${{ needs.inputs.outputs.key }}

@@ -126,7 +126,6 @@ describe('heat environment runner/interactive parity boundaries', () => {
   });
 
   it('routes optional MaxTech heat critical damage in both heat resolvers', () => {
-    const interactiveManifests = new Map<string, CriticalSlotManifest>();
     const interactive = resolveHeatPhase(
       withInteractiveUnit(createInteractiveHeatSession(), 'player-1', {
         heat: 46,
@@ -139,7 +138,6 @@ describe('heat environment runner/interactive parity boundaries', () => {
       {
         maxTechHeatScale: true,
         maxTechCriticalLocationRoller: () => 2,
-        criticalManifestsByUnit: interactiveManifests,
       },
     );
 

@@ -68,18 +68,20 @@ export function openEntries(
 /**
  * Why a player's device may not have these entries: they, or the digest of a
  * state, would tell it something its player has not been shown. `state` is the
- * one after the last entry. Which device gets what, and when, is for the
- * locked parts of docs/SHARED-GAMES-DESIGN.md to settle.
+ * one after the last entry. In a `finished` battle no order is sealed, even if
+ * the entry that ends it is still to come. Which device gets what, and when, is
+ * for the locked parts of docs/SHARED-GAMES-DESIGN.md to settle.
  */
 export function hiddenInformation(
   entries: readonly IOpennessEntry[],
   state: IGameState | null | undefined,
+  finished = false,
 ): IMatchRecordRefusal | null {
   const opening = entries.find(
     ({ event }) => event.type === GameEventType.GameCreated,
   )?.event.payload as IGameCreatedPayload | undefined;
   if (opening?.config.fogOfWar === true) return fogRefused();
-  const sealed = firstSealedChoice(entries);
+  const sealed = finished ? null : firstSealedChoice(entries);
   if (sealed !== null)
     return refused(
       'hidden-information',

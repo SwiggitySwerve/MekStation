@@ -8,7 +8,10 @@
 import fs from 'fs';
 import path from 'path';
 
-import { resetEncounterRepository } from '@/services/encounter/EncounterRepository';
+import {
+  getEncounterRepository,
+  resetEncounterRepository,
+} from '@/services/encounter/EncounterRepository';
 import {
   ForceRepository,
   getForceRepository,
@@ -49,10 +52,9 @@ describe('ForceRepository', () => {
       fs.mkdirSync(dataDir, { recursive: true });
     }
 
-    // Reset the SQLite singleton, and the encounter repository a force delete
-    // creates, which remembers having made its table in the last database.
-    resetEncounterRepository();
+    // Reset SQLite singleton and the repository that remembers its tables
     resetSQLiteService();
+    resetEncounterRepository();
 
     // Initialize with test database
     const sqliteService = getSQLiteService({ path: TEST_DB_PATH });
@@ -865,7 +867,7 @@ describe('ForceRepository', () => {
   // deleteForce — Cascade to Encounter References (PR 2 of repair-broken-encounter-drafts)
   // ===========================================================================
 
-  describe('deleteForce — encounter cascade hook', () => {
+  describe('deleteForce — encounters that name the force', () => {
     /**
      * Insert a raw encounter row referencing the given forceId on the chosen
      * slot. Skips the EncounterRepository's createEncounter API because that
@@ -873,28 +875,6 @@ describe('ForceRepository', () => {
      * tests we want a row that looks like the "force was just deleted out
      * from under it" scenario.
      */
-    function ensureEncountersTable(): void {
-      const db = getSQLiteService().getDatabase();
-      db.exec(`
-        CREATE TABLE IF NOT EXISTS encounters (
-          id TEXT PRIMARY KEY,
-          name TEXT NOT NULL,
-          description TEXT,
-          status TEXT NOT NULL DEFAULT 'draft',
-          template TEXT,
-          player_force_json TEXT,
-          opponent_force_json TEXT,
-          opfor_config_json TEXT,
-          map_config_json TEXT NOT NULL,
-          victory_conditions_json TEXT NOT NULL,
-          optional_rules_json TEXT NOT NULL DEFAULT '[]',
-          game_session_id TEXT,
-          created_at TEXT NOT NULL,
-          updated_at TEXT NOT NULL
-        )
-      `);
-    }
-
     function insertEncounterWithForce(input: {
       id: string;
       forceId: string;
@@ -962,13 +942,7 @@ describe('ForceRepository', () => {
     }
 
     beforeEach(() => {
-      ensureEncountersTable();
-      // Reset cascade hook between tests so a thrown-hook test from earlier
-      // can't leak into a later "no encounter ref" test.
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const cascade =
-        require('@/services/forces/ForceRepository.cascade') as typeof import('@/services/forces/ForceRepository.cascade');
-      cascade.clearEncounterCascadeHook();
+      getEncounterRepository().initialize();
     });
 
     it('deletes a force not referenced by any encounter — encounters unchanged', () => {
@@ -999,7 +973,7 @@ describe('ForceRepository', () => {
 
     it('cascade-NULLs every encounter slot (player + opponent) when the force is deleted', () => {
       // Create a force, then plant 3 encounter references at it (mix of
-      // player/opponent slots), then register the cascade hook + delete.
+      // player/opponent slots), then delete.
       const target = repository.createForce({
         name: 'Target',
         forceType: ForceType.Lance,
@@ -1021,26 +995,6 @@ describe('ForceRepository', () => {
         slot: 'opponent',
       });
 
-      // Wire a real-shaped cascade hook: NULL the json columns by forceId.
-      // Mirrors the production EncounterRepository.clearForceReference.
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const cascade =
-        require('@/services/forces/ForceRepository.cascade') as typeof import('@/services/forces/ForceRepository.cascade');
-      cascade.setEncounterCascadeHook((forceId: string) => {
-        const db = getSQLiteService().getDatabase();
-        const now = new Date().toISOString();
-        db.prepare(
-          `UPDATE encounters
-           SET player_force_json = NULL, updated_at = ?
-           WHERE json_extract(player_force_json, '$.forceId') = ?`,
-        ).run(now, forceId);
-        db.prepare(
-          `UPDATE encounters
-           SET opponent_force_json = NULL, updated_at = ?
-           WHERE json_extract(opponent_force_json, '$.forceId') = ?`,
-        ).run(now, forceId);
-      });
-
       const deleteResult = repository.deleteForce(target.id!);
 
       expect(deleteResult.success).toBe(true);
@@ -1051,8 +1005,7 @@ describe('ForceRepository', () => {
       expect(readEncounterOpponentForceJson('enc-o1')).toBeNull();
     });
 
-    it('rolls back the force-row delete when the cascade hook throws', () => {
-      // Thrown hook → outer transaction rolls back, force row stays.
+    it('keeps the force when clearing its encounters fails', () => {
       const target = repository.createForce({
         name: 'Rollback Target',
         forceType: ForceType.Lance,
@@ -1064,12 +1017,9 @@ describe('ForceRepository', () => {
         slot: 'player',
       });
 
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const cascade =
-        require('@/services/forces/ForceRepository.cascade') as typeof import('@/services/forces/ForceRepository.cascade');
-      cascade.setEncounterCascadeHook(() => {
+      getEncounterRepository().clearForceReference = () => {
         throw new Error('Simulated cascade failure');
-      });
+      };
 
       const deleteResult = repository.deleteForce(target.id!);
 
@@ -1080,7 +1030,7 @@ describe('ForceRepository', () => {
       // Force row STILL present — atomic rollback held.
       expect(forceRowExists(target.id!)).toBe(true);
 
-      // Encounter row also untouched — the hook threw before any UPDATE landed.
+      // Encounter row also untouched — the failure came before any UPDATE landed.
       const ref = readEncounterPlayerForceJson('enc-rollback');
       expect(ref).not.toBeNull();
       expect(JSON.parse(ref!)).toMatchObject({ forceId: target.id });

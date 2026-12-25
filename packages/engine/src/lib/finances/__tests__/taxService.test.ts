@@ -64,8 +64,6 @@ function makeVaultPilot(id: string, totalXpEarned = 500): IPilot {
       defeats: 0,
       draws: 0,
       totalKills: 0,
-      killRecords: [],
-      missionHistory: [],
       xp: totalXpEarned,
       totalXpEarned,
       rank: 'MechWarrior',

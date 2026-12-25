@@ -424,32 +424,6 @@ export function findBestSpotter(
 // =============================================================================
 
 /**
- * Weapon families that may fire indirectly. Mirrors MegaMek
- * `ComputeToHit.java:384-388`. Used as the single source of truth for
- * indirect-fire eligibility checks across the engine + UI surfaces.
- *
- * Per the add-indirect-fire-and-spotter-network spec (§4.1):
- *  - LRM        — standard LRM-5/10/15/20 (IS + Clan)
- *  - LRM_IMP    — Improved LRM (3070+ tech)
- *  - MML_LRM    — Multi-Missile Launcher loaded with LRM ammo (SRM ammo NOT eligible)
- *  - MEK_MORTAR — light/heavy Mek Mortar
- *  - NLRM       — Narced LRM variants
- *
- * Notable exclusions: Streak SRM/LRM (lock-on requires LOS) and direct-
- * fire ballistics. Arrow IV uses separate artillery mechanics tracked in
- * the deferred `add-arrow-iv-artillery` change.
- */
-export type IndirectEligibleWeaponFamily =
-  | 'LRM'
-  | 'LRM_IMP'
-  | 'MML_LRM'
-  | 'MEK_MORTAR'
-  | 'NLRM';
-
-export const INDIRECT_ELIGIBLE_WEAPON_FAMILIES: readonly IndirectEligibleWeaponFamily[] =
-  ['LRM', 'LRM_IMP', 'MML_LRM', 'MEK_MORTAR', 'NLRM'];
-
-/**
  * Launchers with an indirect shot only when switched to it: an MML, which
  * unasked has short-range missiles loaded (mmlRounds.ts), and an improved
  * ATM, which unasked locks on (Compute.java:1319).
@@ -465,13 +439,11 @@ export function needsIndirectAskedFor(
 }
 
 /**
- * Check if a weapon is capable of indirect fire.
+ * What kind of weapon can fire indirectly, if this one can.
  *
  * Uses substring matching against the weapon's own type as a pragmatic bridge
- * until the per-weapon `family` field lands in the catalog. The matched
- * substrings map 1:1 with the families enumerated in
- * `INDIRECT_ELIGIBLE_WEAPON_FAMILIES`. Streak variants are explicitly
- * excluded (lock-on requires LOS).
+ * until the per-weapon `family` field lands in the catalog. Streak variants are
+ * explicitly excluded (lock-on requires LOS).
  */
 function indirectWeaponKind(
   weaponId: string,

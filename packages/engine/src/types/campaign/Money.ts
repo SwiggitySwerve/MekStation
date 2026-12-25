@@ -83,13 +83,6 @@ export class Money {
     return new Money((this.centsValue * multiplier) / 100);
   }
 
-  divide(divisor: number): Money {
-    if (divisor === 0) {
-      throw new Error('Cannot divide Money by zero');
-    }
-    return new Money(this.centsValue / divisor / 100);
-  }
-
   format(): string {
     return formatCBills(this.amount);
   }
@@ -110,14 +103,6 @@ export class Money {
 
   isNegative(): boolean {
     return this.centsValue < 0;
-  }
-
-  isPositiveOrZero(): boolean {
-    return this.centsValue >= 0;
-  }
-
-  absolute(): Money {
-    return new Money(Math.abs(this.centsValue) / 100);
   }
 
   compareTo(other: Money): number {

@@ -1,61 +1,22 @@
-// A workflow that runs on a push to main only when its `paths` say the push can
-// change its result must list the files its job reads, and must also run daily,
-// because a path list can miss an input.
+// A push to main never starts a second workflow beside PR Checks, and every
+// test file a workflow names exists.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { test } from 'node:test';
 import { parse } from 'yaml';
 
-import { DESKTOP } from './ci-changes.mjs';
-
 const triggers = (file) =>
   parse(fs.readFileSync(`.github/workflows/${file}`, 'utf8')).on;
 
-/** GitHub's filter patterns, as far as these workflows use them. */
-function pattern(glob) {
-  const source = glob
-    .replace(/[.+^${}()|\\]/g, '\\$&')
-    .replace(/\*\*\/|\*\*|\*/g, (star) =>
-      star === '**/' ? '(?:.*/)?' : star === '**' ? '.*' : '[^/]*',
-    );
-  return new RegExp(`^${source}$`);
-}
-
-/** The last matching pattern decides; `!` excludes. */
-function matches(paths, file) {
-  let included = false;
-  for (const path of paths) {
-    const excluded = path.startsWith('!');
-    if (pattern(excluded ? path.slice(1) : path).test(file))
-      included = !excluded;
-  }
-  return included;
-}
-
-function assertCovers(paths, files) {
-  assert.ok(files.length > 0);
-  const missed = files.filter((file) => !matches(paths, file));
-  assert.deepEqual(missed.slice(0, 10), [], `${missed.length} files missed`);
-}
-
-const tracked = execFileSync('git', ['ls-files'], {
-  encoding: 'utf8',
-  maxBuffer: 64 * 1024 * 1024,
-})
-  .split('\n')
-  .filter(Boolean);
-
-test('every workflow with push paths also runs daily and by hand', () => {
-  const filtered = fs
+test('only PR Checks runs on a push to main, and what it leaves out runs daily', () => {
+  const pushed = fs
     .readdirSync('.github/workflows')
-    .filter((file) => triggers(file)?.push?.paths);
-  assert.deepEqual(filtered, ['desktop-packs.yml']);
-  for (const file of filtered) {
+    .filter((file) => triggers(file)?.push?.branches);
+  assert.deepEqual(pushed, ['pr-checks.yml']);
+  for (const file of ['pr-checks.yml', 'desktop-packs.yml']) {
     const on = triggers(file);
     assert.match(on.schedule?.[0]?.cron ?? '', /^\d+ \d+ \* \* \*$/, file);
     assert.ok('workflow_dispatch' in on, file);
-    assert.ok(on.push.paths.includes(`.github/workflows/${file}`), file);
   }
 });
 
@@ -72,23 +33,4 @@ test('every test file a workflow names exists', () => {
       .map((file) => `${workflow}: ${file}`);
   });
   assert.deepEqual(missing, []);
-});
-
-test('Desktop Packs runs for every packaging input a pull request packs win/mac for', () => {
-  const { paths } = triggers('desktop-packs.yml').push;
-  const inputs = tracked.filter(
-    (file) =>
-      // PR Checks' own legs, not this workflow's.
-      file !== '.github/workflows/pr-checks.yml' &&
-      DESKTOP.some((rule) => rule.test(file)),
-  );
-  assertCovers(paths, inputs);
-  assert.throws(
-    () =>
-      assertCovers(
-        paths.filter((path) => path !== 'desktop/**'),
-        inputs,
-      ),
-    /files missed/,
-  );
 });

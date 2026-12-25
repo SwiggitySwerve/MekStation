@@ -184,14 +184,6 @@ export function createPostBattleProcessor(
           const result = applyOutcome(working, outcome, stores);
           working = result.campaign;
           events.push(...result.events);
-          if (result.summary.errors.length > 0) {
-            events.push(
-              battleApplicationErrorEvent(
-                outcome,
-                result.summary.errors.join('; '),
-              ),
-            );
-          }
         } catch (err) {
           const message = err instanceof Error ? err.message : String(err);
           logger.error(

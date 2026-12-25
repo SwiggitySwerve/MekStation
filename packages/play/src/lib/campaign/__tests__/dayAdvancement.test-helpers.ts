@@ -36,8 +36,6 @@ import {
 import { Money } from '@/types/campaign/Money';
 
 import {
-  advanceDay,
-  processHealing,
   processContracts,
   processDailyCosts,
   DEFAULT_DAILY_SALARY,

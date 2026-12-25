@@ -8,13 +8,7 @@ import {
   calculateSpotterMovementPenalty,
   spotterHasLOS,
   findBestSpotter,
-  isIndirectFireCapable,
-  resolveIndirectFire,
-  resolveSemiGuidedLRM,
-  resolveIndirectFireWithSemiGuided,
   type ISpotterCandidate,
-  type IIndirectFireRequest,
-  ISemiGuidedContext,
 } from '../indirectFire';
 
 // =============================================================================
@@ -64,22 +58,6 @@ function makeBlockedGrid(): IHexGrid {
   hexes.set('2,0', makeHex(2, 0, TerrainType.LightWoods));
   hexes.set('3,0', makeHex(3, 0, TerrainType.HeavyWoods));
   return { config: { radius: 10 }, hexes };
-}
-
-function makeRequest(
-  overrides: Partial<IIndirectFireRequest> = {},
-): IIndirectFireRequest {
-  return {
-    attackerEntityId: 'attacker-1',
-    attackerTeamId: 'team-A',
-    attackerPosition: { q: 0, r: 0 },
-    targetPosition: { q: 5, r: 0 },
-    weaponId: 'lrm-15',
-    attackerHasLOS: false,
-    spotterCandidates: [makeSpotter()],
-    grid: makeClearGrid(),
-    ...overrides,
-  };
 }
 
 // =============================================================================
@@ -334,7 +312,3 @@ describe('Spotter Mechanics', () => {
     });
   });
 });
-
-// =============================================================================
-// 15.3: Indirect Fire To-Hit Penalty
-// =============================================================================

@@ -21,7 +21,6 @@ import {
   createTurnoverProcessor,
   shouldRunTurnover,
   applyTurnoverResults,
-  registerTurnoverProcessor,
 } from '../turnoverProcessor';
 
 const turnoverProcessor = createTurnoverProcessor(campaignDayStores);
@@ -488,20 +487,5 @@ describe('departure settlement lifecycle', () => {
     expect(
       applyTurnoverResults(campaign, report, date, campaignDayStores),
     ).toBe(campaign);
-  });
-});
-
-describe('registerTurnoverProcessor', () => {
-  beforeEach(() => {
-    _resetDayPipeline();
-  });
-
-  it('should register the turnover processor in the pipeline', () => {
-    registerTurnoverProcessor(campaignDayStores);
-    const pipeline = getDayPipeline();
-    const processors = pipeline.getProcessors();
-    const turnover = processors.find((p) => p.id === 'turnover');
-    expect(turnover).toBeDefined();
-    expect(turnover!.phase).toBe(DayPhase.PERSONNEL);
   });
 });

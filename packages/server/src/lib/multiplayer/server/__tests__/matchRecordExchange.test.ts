@@ -21,6 +21,7 @@ import type {
 } from '@/lib/multiplayer/server/matchRecordTypes';
 import type {
   IGameCreatedPayload,
+  IGameEvent,
   IMinefieldChangedPayload,
 } from '@/types/gameplay/GameSessionInterfaces';
 
@@ -29,7 +30,15 @@ import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
-import { Facing, GamePhase, MovementType } from '@/types/gameplay';
+import {
+  Facing,
+  GameEventType,
+  GamePhase,
+  GameSide,
+  MovementType,
+} from '@/types/gameplay';
+import { createEventBase } from '@/utils/gameplay/gameEvents/base';
+import { createGameEndedEvent } from '@/utils/gameplay/gameEvents/lifecycle';
 import { createMovementDeclaredEvent } from '@/utils/gameplay/gameEvents/movementDeclared';
 import { createMinefieldChangedEvent } from '@/utils/gameplay/gameEvents/status';
 import { createPhaseChangedEvent } from '@/utils/gameplay/gameEvents/turnPhase';
@@ -466,6 +475,72 @@ describe('passing a match record between two devices', () => {
       });
       expect(rowsOf(away)).toEqual(rowsOf(leader));
     });
+
+    it.each<[string, GameEventType, object]>([
+      [
+        'artillery that is still in the air',
+        GameEventType.HexAttackDeclared,
+        {
+          attackerId: atlas,
+          hex: { q: 3, r: 0 },
+          targetKind: 'artillery',
+          range: 20,
+          weaponAttacks: [
+            {
+              weaponId: 'arrow-iv',
+              weaponName: 'Arrow IV',
+              damage: 20,
+              heat: 10,
+              landsTurn: 4,
+            },
+          ],
+        },
+      ],
+      [
+        'demolition charges',
+        GameEventType.UnitOrderGiven,
+        { unitId: atlas, order: 'lay-charges' },
+      ],
+    ])(
+      'passes on an order for %s once the battle is over, and not before',
+      async (_, type, payload) => {
+        const at = next();
+        await leader.appendEvent(MATCH, {
+          ...createEventBase(MATCH, at, type, 2, GamePhase.WeaponAttack, atlas),
+          payload,
+        } as IGameEvent);
+        await leader.appendEvent(
+          MATCH,
+          createPhaseChangedEvent(
+            MATCH,
+            at + 1,
+            2,
+            GamePhase.WeaponAttack,
+            GamePhase.PhysicalAttack,
+          ),
+        );
+        // Its phase is closed, and it is still nobody's but its side's.
+        expect(copyOf(leader).entries).toHaveLength(at);
+        refuses(everyEntry(), { ...hidden, sequence: at });
+
+        await leader.appendEvent(
+          MATCH,
+          createGameEndedEvent(
+            MATCH,
+            at + 2,
+            2,
+            GamePhase.PhysicalAttack,
+            GameSide.Player,
+            'concede',
+          ),
+        );
+        expect(copyOf(leader).entries).toHaveLength(at + 3);
+        expect(away.receiveMatchRecord(MATCH, copyOf(leader))).toMatchObject({
+          kind: 'accepted',
+        });
+        expect(rowsOf(away)).toEqual(rowsOf(leader));
+      },
+    );
 
     it('keeps hidden minefields back until they are shown', async () => {
       await mines({ minefield: { damagePerLeg: 6, hidden: true } });

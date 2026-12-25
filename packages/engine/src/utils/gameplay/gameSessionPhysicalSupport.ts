@@ -7,7 +7,6 @@ import {
 
 import type { IPhysicalAttackContext } from './gameSessionPhysicalHelpers';
 
-import { swarmHostId } from './battlearmor/swarm';
 import { createPhysicalAttackResolvedEvent } from './gameEvents';
 import { appendEvent } from './gameSessionCore';
 import {
@@ -99,28 +98,6 @@ export function terrainAtPosition(
 ): string | undefined {
   if (!grid) return undefined;
   return grid.hexes.get(`${position.q},${position.r}`)?.terrain;
-}
-
-function canonicalBrushOffTargetUnitType(unitType: string | undefined): string {
-  return unitType?.toLowerCase().replace(/[^a-z0-9]/g, '') ?? '';
-}
-
-export function targetIsSwarmingInfantryOnAttacker(
-  attackerId: string,
-  target: IGameSession['currentState']['units'][string] | undefined,
-): boolean | undefined {
-  if (!target?.isSwarming) return undefined;
-  const targetType = canonicalBrushOffTargetUnitType(target.unitType);
-  if (
-    targetType !== 'infantry' &&
-    targetType !== 'battlearmor' &&
-    target.combatState?.kind !== 'squad'
-  ) {
-    return false;
-  }
-
-  const hostId = swarmHostId(target);
-  return hostId === undefined || hostId === attackerId;
 }
 
 /** Why a declared attack finds its target gone, if it does. */

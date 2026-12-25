@@ -193,7 +193,8 @@
       "specs": [
         "e2e/campaign-solo-operations.spec.ts",
         "e2e/campaign-solo-custom-journey.spec.ts",
-        "e2e/campaign-solo-recovery.spec.ts"
+        "e2e/campaign-solo-recovery.spec.ts",
+        "e2e/campaign-recovery-file.spec.ts"
       ],
       "tier": "pr",
       "notes": "C4 covers Solo creation, saved custom designs across two missions, recovery orders and lost replies, settlement, stale review and a converted copy. Initial file weights come from passing Chromium runs."
