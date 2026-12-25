@@ -1,10 +1,7 @@
 /**
- * LSC-1S: local seat repository against the real migrated schema (LSC-1DB
- * migration 33): operation-id replay and refusal, generation CAS,
- * revocation, durable failure count and lock (CF-LSC0-8, CF-LSC0-16),
- * and secret-free operation records (CF-LSC0-6). Never touches
- * vault_identities. The module is looked up at run time so RED fails on
- * assertions, not module resolution (F6).
+ * Local seat repository against the real migrated schema: operation-id
+ * replay and refusal, generation CAS, revocation, durable failure count and
+ * lock, and secret-free operation records. Never touches vault_identities.
  */
 
 import Database from 'better-sqlite3';
