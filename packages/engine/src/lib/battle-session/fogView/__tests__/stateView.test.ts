@@ -203,14 +203,14 @@ describe('what lies on the map', () => {
   const demolitionCharges = [GameSide.Player, GameSide.Opponent].map(
     (side) => ({ hex: { q: 1, r: 1 }, side, damage: 10 }),
   );
-  const state = (audience: GameSide | 'watcher') =>
+  const state = (audience: GameSide | 'watcher', limbs: object = limbsInHex) =>
     buildFogView({
       opening,
       session: {
         ...session,
         currentState: {
           ...session.currentState,
-          limbsInHex,
+          limbsInHex: limbs,
           demolitionCharges,
         },
       },
@@ -227,6 +227,11 @@ describe('what lies on the map', () => {
     expect(state(GameSide.Player).limbsInHex).not.toHaveProperty(
       place(red.position),
     );
+  });
+
+  it('does not tell that a limb lay here until somebody took it', () => {
+    const taken = { [place(mine.position)]: 0 };
+    expect(state(GameSide.Player, taken)).not.toHaveProperty('limbsInHex');
   });
 });
 

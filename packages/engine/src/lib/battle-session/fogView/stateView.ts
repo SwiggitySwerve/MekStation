@@ -222,7 +222,9 @@ function limbsAtHand(
   );
   return orLeftOut(
     Object.fromEntries(
-      Object.entries(limbsInHex ?? {}).filter(([hex]) => at.has(hex)),
+      Object.entries(limbsInHex ?? {}).filter(
+        ([hex, count]) => count > 0 && at.has(hex),
+      ),
     ),
   );
 }
