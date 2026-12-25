@@ -120,6 +120,11 @@ describe('scoped-perspective UI', () => {
     expect(screen.getByTestId('gm-scope-audit-row-1')).toHaveTextContent(
       'Funds Changed',
     );
+    expect(
+      screen
+        .getByTestId('gm-scope-audit-row-1')
+        .querySelector('[data-icon-name]'),
+    ).toHaveAttribute('data-icon-name', 'money');
     expect(screen.getByTestId('gm-scope-audit-scope-1')).toHaveTextContent(
       'Whole Campaign',
     );

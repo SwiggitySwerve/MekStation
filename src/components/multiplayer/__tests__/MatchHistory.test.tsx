@@ -87,7 +87,9 @@ describe('MatchHistory', () => {
     expect(
       within(mine!).getByRole('link', { name: /^Watch Hana vs Gus/ }),
     ).toHaveAttribute('href', '/replay-library?replay=m1');
-    expect(within(theirs!).getByText('Winner: Gus')).toBeInTheDocument();
+    const winner = within(theirs!).getByText('Winner:').closest('p');
+    expect(winner).toHaveTextContent('Winner: Gus');
+    expect(winner!.querySelector('[data-icon-name="trophy"]')).not.toBeNull();
     expect(within(theirs!).getByText(/Campaign Mission/)).toBeInTheDocument();
     expect(within(theirs!).queryByRole('link')).toBeNull();
     expect(within(theirs!).queryByRole('button')).toBeNull();
