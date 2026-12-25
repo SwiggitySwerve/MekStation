@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 import type { ICriticalSlotIssue } from '@/types/validation/UnitValidationInterfaces';
 
+import { useKeptSourceCells } from '@/hooks/useKeptSourceCells';
 import { useCustomizerStore } from '@/stores/useCustomizerStore';
 import { useUnitStore } from '@/stores/useUnitStore';
 import { MechLocation } from '@/types/construction';
@@ -14,7 +15,6 @@ import type { LocationData } from '../critical-slots';
 import { slotsToCritEntries } from '../critical-slots';
 import { buildPlacementFingerprint } from './CriticalSlotsTab.auto';
 import {
-  resetEquipmentLocations,
   runCompactAction,
   runFillAction,
   runSortAction,
@@ -87,6 +87,7 @@ export function useCriticalSlotsTabLogic({
   const cockpitType = useUnitStore((s) => s.cockpitType);
   const armActuators = useUnitStore((s) => s.armActuators);
   const isOmni = useUnitStore((s) => s.isOmni);
+  const keptCells = useKeptSourceCells();
   const tonnage = useUnitStore((s) => s.tonnage);
   const unitIsSuperheavy = tonnage > 100;
   const updateEquipmentLocation = useUnitStore(
@@ -96,6 +97,9 @@ export function useCriticalSlotsTabLogic({
     (s) => s.bulkUpdateEquipmentLocations,
   );
   const clearEquipmentLocation = useUnitStore((s) => s.clearEquipmentLocation);
+  const resetEquipmentLocations = useUnitStore(
+    (s) => s.resetEquipmentLocations,
+  );
 
   const autoModeSettings = useCustomizerStore((s) => s.autoModeSettings);
   const toggleAutoFillUnhittables = useCustomizerStore(
@@ -210,8 +214,8 @@ export function useCriticalSlotsTabLogic({
   );
 
   const handleReset = useCallback(() => {
-    resetEquipmentLocations(readOnly, equipment, clearEquipmentLocation);
-  }, [readOnly, equipment, clearEquipmentLocation]);
+    if (!readOnly) resetEquipmentLocations();
+  }, [readOnly, resetEquipmentLocations]);
 
   /** What every fill, compact and sort action needs. */
   const assignment = useMemo(
@@ -225,6 +229,7 @@ export function useCriticalSlotsTabLogic({
       cockpitType,
       configuration,
       isOmni,
+      keptCells,
       bulkUpdateEquipmentLocations,
     }),
     [
@@ -237,6 +242,7 @@ export function useCriticalSlotsTabLogic({
       cockpitType,
       configuration,
       isOmni,
+      keptCells,
       bulkUpdateEquipmentLocations,
     ],
   );

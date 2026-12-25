@@ -1,7 +1,7 @@
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 
 import { MechLocation } from '@/types/construction';
-import { isValidLocationForEquipment } from '@/types/equipment/EquipmentPlacement';
+import { isOpenTo } from '@/utils/construction/slotOperations/splitAllocation';
 import { findContiguousSlotStarts } from '@/utils/construction/slotOperations/topology';
 
 import type { LocationData } from '../critical-slots';
@@ -71,9 +71,7 @@ export function buildAssignableSlots({
   getLocationData,
 }: AssignableSlotArgs): number[] {
   if (!selectedEquipment || readOnly) return [];
-  if (!isValidLocationForEquipment(selectedEquipment.equipmentId, location)) {
-    return [];
-  }
+  if (!isOpenTo(selectedEquipment, location)) return [];
 
   const locData = getLocationData(location);
   const emptySlots = locData.slots
@@ -160,7 +158,7 @@ export function handleEquipmentDropAction({
 
   const eq = findEquipmentByInstanceId(equipment, equipmentId);
   if (!eq) return;
-  if (!isValidLocationForEquipment(eq.equipmentId, location)) return;
+  if (!isOpenTo(eq, location)) return;
 
   const locData = getLocationData(location);
   if (!hasEmptySlotRun(locData, slotIndex, eq.criticalSlots)) return;

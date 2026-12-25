@@ -8,6 +8,7 @@
 import type {
   ICriticalSlotPart,
   IEquipmentSlotAllocation,
+  IMountedEquipmentInstance,
 } from '@/types/equipment/MountedEquipment';
 import type { UnitEquipmentActions } from '@/unit-editor/unitEquipmentTypes';
 import type { UnitState } from '@/unit-editor/unitState';
@@ -33,6 +34,7 @@ import {
   isFixedOmniEquipment,
 } from '@/utils/construction/equipmentMutationPolicy';
 import { getSlotParts } from '@/utils/construction/slotOperations/parts';
+import { hasFixedFrameSlots } from '@/utils/equipment/frameSlots';
 import { logger } from '@/utils/logger';
 import { generateUUID } from '@/utils/uuid';
 
@@ -56,6 +58,19 @@ function conflictsWithFixedMount(
       part.slots,
     ),
   );
+}
+
+/** A Stealth pair keeps its place, so it can only return there. */
+function withoutLocation(
+  item: IMountedEquipmentInstance,
+): IMountedEquipmentInstance {
+  return {
+    ...item,
+    location: hasFixedFrameSlots(item.equipmentId) ? item.location : undefined,
+    slots: undefined,
+    splitSlots: undefined,
+    spreadSlots: undefined,
+  };
 }
 
 export function createEquipmentSlice(
@@ -202,14 +217,24 @@ export function createEquipmentSlice(
           state,
           instanceId,
           (e) => e.instanceId,
-          (e) => ({
-            ...e,
-            location: undefined,
-            slots: undefined,
-            splitSlots: undefined,
-            spreadSlots: undefined,
-          }),
+          withoutLocation,
         );
+      }),
+
+    resetEquipmentLocations: () =>
+      set((state) => {
+        const moves = (item: IMountedEquipmentInstance) =>
+          item.location !== undefined &&
+          (item.slots !== undefined || !hasFixedFrameSlots(item.equipmentId)) &&
+          canChangeEquipmentMount(state.isOmni, item);
+        if (!state.equipment.some(moves)) return state;
+        return {
+          equipment: state.equipment.map((item) =>
+            moves(item) ? withoutLocation(item) : item,
+          ),
+          isModified: true,
+          lastModifiedAt: Date.now(),
+        };
       }),
 
     setEquipmentRearMounted: (instanceId: string, isRearMounted: boolean) =>

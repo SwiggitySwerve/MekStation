@@ -11,6 +11,7 @@ import type { ISerializedEquipmentInput } from '@/types/unit/UnitSerialization';
 
 import { EquipmentCategory } from '@/types/equipment';
 import { sizeByUnitTonnage } from '@/utils/construction/unitTonnageMount';
+import { frameSlotTemplate } from '@/utils/equipment/frameSlots';
 import { logger } from '@/utils/logger';
 
 import { mapMechLocation } from './componentMappers';
@@ -139,9 +140,10 @@ export function mapEquipmentWithDiagnostics(
       );
     } else {
       const instanceId = nextMountId(location, item.id);
-      // The slot restorer supplies configuration heat sinks below, including
-      // their real mass and critical count. Keep the placement for that pass.
-      if (!serializedHeatSinkType(item.id)) {
+      // The slot restorer supplies configuration heat sinks and the slots of
+      // the armor and structure type below, including their real mass and
+      // critical count. Keep the placement for that pass.
+      if (!serializedHeatSinkType(item.id) && !frameSlotTemplate(item.id)) {
         logger.warn(
           `Equipment not found in database: ${item.id} (tried: ${resolvedId})`,
         );
