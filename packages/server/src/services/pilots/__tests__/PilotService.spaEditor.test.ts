@@ -251,6 +251,54 @@ describe('PilotService.createRandom', () => {
 // =============================================================================
 
 describe('PilotService.purchaseSPA', () => {
+  it('sells Fit to an Unfit pilot, who then is Unfit no more', () => {
+    const { id } = makePilot(50);
+    mockRepo.addAbility(id, 'flaw_unfit');
+    expect(new PilotService().purchaseSPA(id, 'atow_fit').success).toBe(true);
+    const pilot = mockPilots.get(id)!;
+    expect(pilot.abilities.map((one) => one.abilityId)).toEqual(['atow_fit']);
+    expect(pilot.career?.xp).toBe(10);
+  });
+
+  it('ends a creation with the experience it began with', () => {
+    mockRepo.isInCreation.mockReturnValue(true);
+    const { id } = makePilot(40);
+    const service = new PilotService();
+    const xp = () => mockPilots.get(id)!.career?.xp;
+    service.purchaseSPA(id, 'flaw_unfit');
+    expect(xp()).toBe(80);
+    service.purchaseSPA(id, 'atow_fit');
+    expect(xp()).toBe(0);
+    service.purchaseSPA(id, 'flaw_unfit');
+    expect(xp()).toBe(80);
+    service.removeSPA(id, 'flaw_unfit');
+    expect(xp()).toBe(40);
+    expect(mockPilots.get(id)!.abilities).toEqual([]);
+  });
+
+  it('keeps an Unfit pilot who cannot give the 40 back and pay for Fit', () => {
+    mockRepo.isInCreation.mockReturnValue(true);
+    const { id } = makePilot(39);
+    const service = new PilotService();
+    service.purchaseSPA(id, 'flaw_unfit');
+    const before = mockPilots.get(id);
+    expect(service.purchaseSPA(id, 'atow_fit').errorCode).toBe(
+      PilotErrorCode.InsufficientXp,
+    );
+    expect(mockPilots.get(id)).toBe(before);
+  });
+
+  it.each(['flaw_unfit', 'unofficial_hypochondriac'])(
+    'gives %s only to a pilot still being created',
+    (flaw) => {
+      const { id } = makePilot(0);
+      expect(new PilotService().purchaseSPA(id, flaw).success).toBe(false);
+      mockRepo.isInCreation.mockReturnValue(true);
+      expect(new PilotService().purchaseSPA(id, flaw).success).toBe(true);
+      expect(mockPilots.get(id)!.career?.xp).toBeGreaterThan(0);
+    },
+  );
+
   it.each([
     ['iron-man', 'iron_man'],
     ['iron-will', 'iron_man'],

@@ -10,6 +10,7 @@ import type { IMatchDraft } from '@/lib/multiplayer/client/matchDraft';
 import type { TeamLayout } from '@/types/multiplayer/Lobby';
 
 import { BattleConditionsControls } from '@/components/gameplay/BattleConditionsControls';
+import { DeploymentZonePreview } from '@/components/gameplay/DeploymentZonePreview';
 import { MapBoardControl } from '@/components/gameplay/MapBoardControl';
 import { Button, Checkbox, Input, Notice, Select } from '@/components/ui';
 import { Disclosure } from '@/components/ui/Disclosure';
@@ -32,10 +33,8 @@ import {
 } from '@/types/multiplayer/Lobby';
 import { titleWords } from '@/utils/formatting/titleWords';
 import {
-  canHideInformation,
   hidesInformation,
   HIDDEN_INFORMATION_HELP,
-  HIDDEN_INFORMATION_NEEDS_TWO_SIDES,
   HIDDEN_INFORMATION_OPTIONS,
 } from '@/utils/gameplay/hiddenInformation';
 import {
@@ -108,8 +107,8 @@ export function CreateMatchForm({
   secondary,
 }: ICreateMatchFormProps): React.ReactElement {
   const { layout, mapRadius, board, turnLimit, optionalRules } = draft;
-  const canHide = canHideInformation(layout);
   const objective = playedObjective(draft);
+  const radius = board?.radius ?? mapRadius;
   const ruleBox = (rule: IBattleSetupRule) => (
     <Checkbox
       key={rule.id}
@@ -158,7 +157,7 @@ export function CreateMatchForm({
           type="number"
           {...MAP_RADIUS}
           disabled={!!board}
-          value={board?.radius ?? mapRadius}
+          value={radius}
           onChange={(e) => onChange({ mapRadius: Number(e.target.value) })}
         />
         <Input
@@ -193,6 +192,14 @@ export function CreateMatchForm({
             disabled={!!busy}
             onChange={(next) => onChange({ board: next ?? undefined })}
           />
+          {/* A radius still being typed can be any number. */}
+          {radius >= MAP_RADIUS.min && radius <= MAP_RADIUS.max && (
+            <DeploymentZonePreview
+              radius={radius}
+              preset={draft.terrain ?? TerrainPreset.Clear}
+              board={board}
+            />
+          )}
         </div>
       </Disclosure>
       <Select
@@ -244,15 +251,12 @@ export function CreateMatchForm({
         id="cm-hiddenInformation"
         label="Hidden Information"
         description={
-          <span className="text-sm">
-            {canHide
-              ? HIDDEN_INFORMATION_HELP
-              : HIDDEN_INFORMATION_NEEDS_TWO_SIDES}
-          </span>
+          hidesInformation(draft) && (
+            <span className="text-sm">{HIDDEN_INFORMATION_HELP}</span>
+          )
         }
         variant="compact"
-        disabled={!canHide}
-        value={canHide ? (draft.hiddenInformation ?? '') : ''}
+        value={draft.hiddenInformation ?? ''}
         onChange={(e) => onChange({ hiddenInformation: e.target.value })}
         options={[...HIDDEN_INFORMATION_OPTIONS]}
       />

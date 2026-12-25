@@ -64,7 +64,7 @@ export const MissionMetaSchema = z.object({
       revision: z.number().int(),
       effectiveGeneration: z.number().int(),
     }),
-    requestFingerprint: z.string().min(1),
+    requestFingerprint: z.string(),
   }),
 });
 

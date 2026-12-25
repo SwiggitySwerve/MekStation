@@ -29,6 +29,7 @@ import {
 } from '@/types/gameplay';
 import { flightAttackBlockedReason } from '@/utils/gameplay/aerospace/flightAttack';
 import { groundToAirIndirectWeaponBlockedReason } from '@/utils/gameplay/aerospace/groundToAir';
+import { spheroidGunBlockedReason } from '@/utils/gameplay/aerospace/spheroidGuns';
 import { amsAsWeaponBlockedReason } from '@/utils/gameplay/amsEligibility';
 import { artilleryAsGunBlockedReason } from '@/utils/gameplay/artillery/artilleryWeapons';
 import {
@@ -189,6 +190,13 @@ export function evaluateRunnerMountPreShotLegality(options: {
       details: liveWeaponLegality.details,
     };
   }
+
+  const heightBlock = spheroidGunBlockedReason(attackerNow, targetNow, {
+    location: baseWeapon.location,
+    mode: fireMode,
+  });
+  if (heightBlock)
+    return { legal: false, reason: 'InvalidTarget', details: heightBlock };
 
   const proneBlock = volleyFireBlockedReason(attackerNow, baseWeapon, {
     optionalRules,
@@ -351,6 +359,7 @@ export function evaluateRunnerMountPreShotLegality(options: {
       grid,
       attackerPosition: attackerNow.position,
       targetPosition: targetNow.position,
+      attacker: attackerNow,
       target: targetNow,
       weapon: baseWeapon,
     });

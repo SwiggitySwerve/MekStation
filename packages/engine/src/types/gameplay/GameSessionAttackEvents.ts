@@ -148,6 +148,7 @@ export interface IWeaponAttackData {
 export type {
   BombingKind,
   HexTargetKind,
+  StructureKind,
   IArtilleryFiredPayload,
   IBombLoad,
   IHexAttackDeclaredPayload,
@@ -317,7 +318,8 @@ export interface IDamageAppliedPayload extends IHitLocationEdgeSpend {
   readonly damage: number;
   /**
    * Damage counted toward the 20 point piloting roll, recorded only when
-   * hardened or Ferro-Lamellor armor makes it differ from `damage`.
+   * hardened or Ferro-Lamellor armor makes it differ from `damage`, or when an
+   * aircraft's own thrust took the structure (0).
    */
   readonly phaseDamage?: number;
   /** Damage a Cowl quirk stopped in front of the armor. */
@@ -425,6 +427,7 @@ export interface IPilotHitPayload {
     | 'heat'
     | 'neural_feedback'
     | 'myomer_booster'
+    | 'g_forces'
     | 'suffocation'
     | 'caustic_air'
     | 'suicide_implants'
@@ -435,6 +438,8 @@ export interface IPilotHitPayload {
   readonly consciousnessCheckPassed?: boolean;
   /** Of a crew of several: those this hit knocked out. */
   readonly knockedOutRoles?: readonly MechCrewRole[];
+  /** Of a crew with hits of their own: what the pilot has on top of the total. */
+  readonly pilotExtraHits?: number;
   /**
    * Optional trigger-specific Edge metadata. `edgeSuperseded` marks an
    * original failed roll that was replaced by a legal Edge reroll, while

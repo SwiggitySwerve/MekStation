@@ -167,6 +167,31 @@ describe('getJoinableLobbies', () => {
 });
 
 describe('getSpectatableMatches', () => {
+  const watcher = { playerId: 'pid_w', isAttended: () => true };
+
+  it('shows a battle nobody is connected to only to its own players', async () => {
+    const store = new InMemoryMatchStore({ quiet: true });
+    const seats = occupySeat(defaultSeats('1v1'), 'alpha-1', HOST);
+    for (const matchId of ['m-waiting', 'm-played'])
+      await store.createMatch(
+        makeMeta({ matchId, status: 'active', layout: '1v1', seats }),
+      );
+    const seenBy = async (playerId: string) =>
+      (
+        await getSpectatableMatches(store, {
+          playerId,
+          isAttended: (matchId) => matchId === 'm-played',
+        })
+      )
+        .map(({ matchId, own }) => [matchId, own])
+        .sort();
+    expect(await seenBy('pid_w')).toEqual([['m-played', false]]);
+    expect(await seenBy(HOST.playerId)).toEqual([
+      ['m-played', true],
+      ['m-waiting', true],
+    ]);
+  });
+
   it('returns only active matches', async () => {
     const store = new InMemoryMatchStore({ quiet: true });
     const seats = occupySeat(defaultSeats('1v1'), 'alpha-1', HOST);
@@ -188,7 +213,7 @@ describe('getSpectatableMatches', () => {
         fogOfWar: true,
       }),
     );
-    const spectatable = await getSpectatableMatches(store);
+    const spectatable = await getSpectatableMatches(store, watcher);
     expect(spectatable).toHaveLength(1);
     expect(spectatable[0]).toMatchObject({
       matchId: 'm-live',
@@ -206,7 +231,7 @@ describe('getSpectatableMatches', () => {
     await store.createMatch(
       makeMeta({ matchId: 'm-live', status: 'active', layout: '2v2', seats }),
     );
-    const [match] = await getSpectatableMatches(store);
+    const [match] = await getSpectatableMatches(store, watcher);
     expect(match.sides).toEqual([
       { players: [HOST.displayName], hasAi: true },
       { players: [GUEST.displayName], hasAi: true },

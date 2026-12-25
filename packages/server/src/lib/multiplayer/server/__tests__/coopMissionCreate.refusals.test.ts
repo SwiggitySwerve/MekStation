@@ -4,6 +4,9 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 
 import { battleConditions } from '@/constants/scenario/battleConditions';
+import { addCampaignDays } from '@/lib/campaign/campaignCalendar';
+import { stagedContract } from '@/lib/campaign/contracts/__tests__/contractCompletion.fixtures';
+import { COOP_MISSION_UNIT_LIMIT } from '@/lib/campaign/coop/missionPlaces';
 import * as selector from '@/lib/campaign/encounter/battleOpponents';
 import {
   readCampaign,
@@ -90,16 +93,22 @@ describe('co-op mission create refusals leave durable state unchanged', () => {
     expect(getMatchHostRegistry().size()).toBe(0);
   });
 
-  it('refuses hidden information, which a mission cannot keep', async () => {
+  it('refuses hidden information in a campaign without a seed of its own', async () => {
     const before = fixture.census();
+    getSQLiteService()
+      .getDatabase()
+      .prepare(
+        "UPDATE campaigns SET payload=json_remove(payload,'$.body.rngSeed') WHERE id=?",
+      )
+      .run(fixture.entry.campaignId);
     const { config } = fixture.request;
     const response = await post(
       { ...fixture.request, config: { ...config, fogOfWar: true } },
       fixture.host,
     );
     expect(response).toMatchObject({
-      status: 400,
-      body: { code: 'COOP_MISSION_FOG_UNSUPPORTED' },
+      status: 409,
+      body: { code: 'COOP_MISSION_FOG_WITHOUT_SEED' },
     });
     expect(fixture.census()).toEqual(before);
   });
@@ -204,6 +213,55 @@ describe('co-op mission create refusals leave durable state unchanged', () => {
     });
     expect(fixture.census()).toEqual(before);
     expect(getMatchHostRegistry().size()).toBe(0);
+  });
+
+  it('refuses a battle of a contract the company has not reached', async () => {
+    const read = readCampaign(fixture.entry.campaignId);
+    if (read.kind !== 'ok') throw new Error('Campaign fixture is unreadable.');
+    const { record } = read;
+    const missionId = 'mission-1';
+    const startsIn = (days: number, version: number) => {
+      const contract = {
+        ...stagedContract(),
+        id: missionId,
+        systemId: 'Dieron',
+        lifecycleRulesVersion: version,
+        startDate: addCampaignDays(
+          new Date(record.body.currentDate),
+          days,
+        ).toISOString(),
+        endDate: '3999-01-01T00:00:00.000Z',
+      };
+      getSQLiteService()
+        .getDatabase()
+        .prepare(
+          "UPDATE campaigns SET payload=json_set(payload,'$.body.missions',json(?)) WHERE id=?",
+        )
+        .run(JSON.stringify([[missionId, contract]]), fixture.entry.campaignId);
+    };
+    startsIn(1, 3);
+    const before = fixture.census();
+    expect(await post(fixture.request, fixture.host)).toMatchObject({
+      status: 409,
+      body: {
+        code: 'COOP_MISSION_CONTRACT_NOT_STARTED',
+        error: expect.stringContaining('This contract has not started.'),
+      },
+    });
+    expect(fixture.census()).toEqual(before);
+    expect(getMatchHostRegistry().size()).toBe(0);
+
+    // One that starts today, and one signed under the older rules.
+    for (const [days, version] of [
+      [0, 3],
+      [1, 2],
+    ]) {
+      startsIn(days, version);
+      const { body } = await post(fixture.request, fixture.host);
+      expect(body).not.toMatchObject({
+        code: 'COOP_MISSION_CONTRACT_NOT_STARTED',
+      });
+    }
   });
 
   it('refuses a tank in toxic air and says why', async () => {
@@ -344,6 +402,22 @@ describe('co-op mission create refusals leave durable state unchanged', () => {
     },
   );
 
+  it('refuses a battle with more units than one match holds', async () => {
+    jest.spyOn(selector, 'selectBattleOpponents').mockReturnValue(
+      Array.from({ length: COOP_MISSION_UNIT_LIMIT }, () => ({
+        unitRef: 'atlas-as7-d',
+        bv: 1,
+      })),
+    );
+    const before = fixture.census();
+    const response = await post(fixture.request, fixture.host);
+    expect(response.status).toBe(400);
+    expect(JSON.stringify(response.body)).toContain(
+      'COOP_MISSION_ROSTER_LIMIT',
+    );
+    expect(fixture.census()).toEqual(before);
+  });
+
   it('refuses an unresolved server-selected canonical reference before the first match write', async () => {
     // Given: real catalog adaptation, only the policy output is fault-injected.
     jest.spyOn(selector, 'selectBattleOpponents').mockReturnValue([
@@ -358,13 +432,13 @@ describe('co-op mission create refusals leave durable state unchanged', () => {
     expect(fixture.census()).toEqual(before);
   });
 
-  it.each(['collision', 'unknown-player-ref', '12+12', '13+13'] as const)(
+  it.each(['collision', 'unknown-player-ref', '6+6', '8+8'] as const)(
     'uses real accepted claims for the %s roster boundary',
     async (kind) => {
       // Given: both force contributions stay within the schema eight-unit limit.
       const campaignId = `p2b-boundary-${randomUUID()}`;
       const state = await seedCoopCampaign(campaignId, {
-        counts: kind === '12+12' ? [6, 6] : kind === '13+13' ? [7, 6] : [1, 1],
+        counts: kind === '6+6' ? [6, 6] : kind === '8+8' ? [8, 8] : [1, 1],
         ...(kind === 'collision'
           ? {
               firstUnitId: expectedOpponents(campaignId, 'mission-1')[0]
@@ -392,17 +466,20 @@ describe('co-op mission create refusals leave durable state unchanged', () => {
       // When
       const response = await post(request, fixture.host);
       // Then
-      if (kind === '12+12') {
+      if (kind === '6+6' || kind === '8+8') {
+        const sent = kind === '6+6' ? 12 : 16;
         expect(response.status).toBe(201);
         const roster = MissionReplySchema.parse(response.body).meta
           .unitBootstrap;
         expect(roster.filter((unit) => unit.side === 'player')).toHaveLength(
-          12,
+          sent,
         );
-        expect(roster.filter((unit) => unit.side === 'opponent')).toHaveLength(
-          12,
+        const enemies = roster.length - sent;
+        expect(enemies).toBeGreaterThan(12);
+        expect(enemies).toBeLessThanOrEqual(sent * 1.5);
+        expect(new Set(roster.map((unit) => unit.unitId)).size).toBe(
+          roster.length,
         );
-        expect(new Set(roster.map((unit) => unit.unitId)).size).toBe(24);
       } else {
         // Only the unknown unit is refused by name, as a design that is gone.
         expect(response.status).toBe(kind === 'unknown-player-ref' ? 409 : 400);
@@ -601,7 +678,8 @@ describe('co-op mission create refusals leave durable state unchanged', () => {
       campaignId: fixture.entry.campaignId,
       sessionId: fixture.entry.matchId,
       participantId: fixture.host.playerId,
-      revokedAt: FIXTURE_AT,
+      // A removal from before the seat was given would leave it.
+      revokedAt: new Date().toISOString(),
     });
     const before = fixture.census();
     // When

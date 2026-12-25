@@ -350,6 +350,7 @@ export function emitHeadHitPilotEvent(options: {
               pilotDamageResult.consciousnessCheckRequired,
             consciousnessCheckPassed: pilotDamageResult.conscious,
             knockedOutRoles: pilotDamageResult.knockedOutRoles,
+            pilotExtraHits: pilotDamageResult.pilotExtraHits,
             edgeReroll: pilotDamageResult.edgeReroll,
             edgeSuperseded: pilotDamageResult.edgeSuperseded,
             edgeTrigger: pilotDamageResult.edgeTrigger,

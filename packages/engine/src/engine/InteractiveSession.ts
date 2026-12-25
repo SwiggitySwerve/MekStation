@@ -59,14 +59,17 @@ import {
   type MovementEnhancementActivationKind,
   type MovementStateOrder,
   type StandUpMode,
+  type IUnitOrderChoice,
   type UnitOrder,
 } from '@/types/gameplay/GameSessionInterfaces';
-import { flyStraightOn } from '@/utils/gameplay/aerospace/flightAction';
+import { weaponsAboard } from '@/utils/gameplay/aerospace/podWeapons';
+import { chooseArrivalHex } from '@/utils/gameplay/arrivalHex';
 import {
   dispatchVibroClawAttack,
   type VibroClawDispatchResult,
 } from '@/utils/gameplay/battlearmor/vibroClawDispatch';
 import { assertBattleOpeningMatches } from '@/utils/gameplay/battleOpening';
+import { battleSides, isFreeForAll } from '@/utils/gameplay/battleSides';
 import { chooseC3Network } from '@/utils/gameplay/c3Network/order';
 import { orderEquipmentSwitch } from '@/utils/gameplay/equipmentSwitch';
 import { createGmCorrectionAppliedEvent } from '@/utils/gameplay/gameEvents/gmCorrection';
@@ -115,7 +118,10 @@ import {
   getInteractiveSessionMovementCapability,
   getInteractiveSessionUnitWeapons,
 } from './InteractiveSession.accessors';
-import { applyInteractiveSessionFlight } from './InteractiveSession.actions.flight';
+import {
+  applyInteractiveSessionFlight,
+  lockMovementOrFlyOn,
+} from './InteractiveSession.actions.flight';
 import {
   activateInteractiveSessionMovementEnhancement,
   applyInteractiveSessionAttackCommand,
@@ -368,6 +374,8 @@ export class InteractiveSession
   }
 
   private createRuntimeContext(): IInteractiveSessionRuntimeContext {
+    const armedNow = () =>
+      weaponsAboard(this.weaponsByUnit, this.session.currentState.units);
     const adoptSession = (session: IGameSession): void => {
       const previousSession = this.session;
       this.session = this.localRandom
@@ -385,7 +393,10 @@ export class InteractiveSession
     };
     return {
       gameConfig: this.gameConfig,
-      weaponsByUnit: this.weaponsByUnit,
+      // An aircraft takes weapons aboard as it takes off.
+      get weaponsByUnit() {
+        return armedNow();
+      },
       movementByUnit: this.movementByUnit,
       gunneryByUnit: this.gunneryByUnit,
       pilotingByUnit: this.pilotingByUnit,
@@ -811,6 +822,7 @@ export class InteractiveSession
         unitId,
         orders,
         this.getGrid(),
+        this.d6Roller ?? (() => this.random.nextInt(6) + 1),
       ),
     );
     tryFinalizeAndPublishInteractiveSession(this.runtimeContext);
@@ -872,7 +884,7 @@ export class InteractiveSession
   giveUnitOrder = (
     unitId: string,
     order: UnitOrder | MovementStateOrder,
-    troopers?: number,
+    choice?: IUnitOrderChoice,
   ): void => {
     assertActiveUnit(this.session, unitId);
     this.assertActiveForAction();
@@ -889,7 +901,7 @@ export class InteractiveSession
           d6Roller: this.d6Roller ?? (() => this.random.nextInt(6) + 1),
           grid: this.grid,
         },
-        troopers,
+        choice,
       ),
     );
   };
@@ -918,6 +930,14 @@ export class InteractiveSession
     this.assertActiveForAction();
     this.runtimeContext.setSession(
       chooseC3Network(this.session, unitId, peerId),
+    );
+  };
+
+  /** Where a unit still on its way is to arrive (`arrivalHex`). */
+  chooseArrivalHex = (unitId: string, hex: IHexCoordinate | null): void => {
+    this.assertActiveForAction();
+    this.runtimeContext.setSession(
+      chooseArrivalHex(this.session, this.grid, unitId, hex),
     );
   };
 
@@ -1084,20 +1104,30 @@ export class InteractiveSession
     declareInteractiveSessionWithdrawal(this.runtimeContext, unitId, edge);
   };
 
-  /** The game master tells the other side about a unit on the map. */
-  revealUnit = (unitId: string, detail: FogDetail): void => {
+  /**
+   * The game master tells the other side about a unit on the map: `toSide`
+   * where there are several, or all of them without it.
+   */
+  revealUnit = (unitId: string, detail: FogDetail, toSide?: GameSide): void => {
     this.assertActiveForAction();
     const { id, events, currentState, config } = this.getSession();
     const unit = currentState.units[unitId];
     if (config.fogOfWar !== true || !unit || unit.hasRetreated)
       throw new GameplayActionRefused('There is nothing to reveal');
+    const sides = battleSides(currentState.units);
+    if (toSide && (toSide === unit.side || !sides.includes(toSide)))
+      throw new GameplayActionRefused('That side cannot be told of this unit');
     this.appendEvent(
       createUnitRevealedEvent(
         id,
         events.length,
         currentState.turn,
         currentState.phase,
-        { unitId, detail },
+        {
+          unitId,
+          detail,
+          ...(toSide && isFreeForAll(sides) ? { toSide } : {}),
+        },
       ),
     );
   };
@@ -1132,12 +1162,20 @@ export class InteractiveSession
 
   passActivation = (unitId: string): void => {
     this.assertActiveForAction();
-    const { phase } = this.session.currentState;
-    const flown =
-      phase === GamePhase.Movement
-        ? flyStraightOn(this.session, unitId, this.getGrid())
-        : this.session;
-    this.runtimeContext.setSession(passPhaseActivation(flown, unitId));
+    if (this.session.currentState.phase !== GamePhase.Movement) {
+      this.runtimeContext.setSession(passPhaseActivation(this.session, unitId));
+      return;
+    }
+    assertActiveUnit(this.session, unitId);
+    this.runtimeContext.setSession(
+      lockMovementOrFlyOn(
+        this.session,
+        unitId,
+        this.getGrid(),
+        this.d6Roller ?? (() => this.random.nextInt(6) + 1),
+      ),
+    );
+    tryFinalizeAndPublishInteractiveSession(this.runtimeContext);
   };
 
   /**

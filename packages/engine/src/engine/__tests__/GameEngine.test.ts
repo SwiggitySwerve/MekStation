@@ -24,7 +24,9 @@ import {
   GameStatus,
   GamePhase,
   GameEventType,
+  type IAttackDeclaredPayload,
   type IAttackResolvedPayload,
+  type IGameEvent,
   type IPSRTriggeredPayload,
   type IGameEndedPayload,
   type IMovementDeclaredPayload,
@@ -549,8 +551,23 @@ describe('GameEngine', () => {
           replayFidelityVersion: 3,
           wholeTorsoLoss: true,
           minesMetOnTheWay: true,
+          movementHeatWaits: true,
           config: { ...historical.config, houseRules: STANDALONE_HOUSE_RULES },
         });
+        // A new battle adds the heat of a move in the Heat phase, so a shot
+        // names less heat. Neither battle gets hot enough for a penalty.
+        const withoutHeatNamed = (payload: IGameEvent['payload']) =>
+          'modifiers' in payload && Array.isArray(payload.modifiers)
+            ? {
+                ...payload,
+                modifiers: (payload as IAttackDeclaredPayload).modifiers.map(
+                  (modifier) =>
+                    modifier.source === 'heat'
+                      ? { ...modifier, description: '' }
+                      : modifier,
+                ),
+              }
+            : payload;
         const facts = (log: typeof session.events) =>
           log
             .slice(1)
@@ -560,7 +577,7 @@ describe('GameEngine', () => {
               turn,
               phase,
               actorId,
-              payload,
+              payload: withoutHeatNamed(payload),
             }));
         expect(facts(current.events)).toEqual(facts(session.events));
         expect(current.currentState.units).toEqual(session.currentState.units);

@@ -81,6 +81,8 @@ export interface IUnitSightLevel {
   /** `Entity.height()`: 0 for a vehicle, a trooper or a prone 'Mech. */
   readonly height: number;
   readonly hovers: boolean;
+  /** A ship, hydrofoil or submarine. */
+  readonly naval?: boolean;
 }
 
 export interface ILOSCalculationOptions {

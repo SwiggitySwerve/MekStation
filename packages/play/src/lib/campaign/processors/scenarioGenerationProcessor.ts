@@ -35,13 +35,17 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContract } from '@/types/campaign/Mission';
 
-import { selectActiveContracts } from '@/lib/campaign/campaignCommandSelectors';
+import {
+  selectActiveContracts,
+  selectSignedContracts,
+} from '@/lib/campaign/campaignCommandSelectors';
 import {
   campaignDay,
   lastBattleDay,
   offerBattle,
 } from '@/lib/campaign/contracts/contractBattles';
 import { recommendedVerdict } from '@/lib/campaign/contracts/contractCompletion';
+import { drawEmployerAllies } from '@/lib/campaign/contracts/employerAllies';
 import {
   type IDayEvent,
   type IDayProcessor,
@@ -123,7 +127,7 @@ export function getCombatTeamsForContract(
   campaign: ICampaign,
   contract: IContract,
 ): readonly ICombatTeam[] {
-  const running = new Set(selectActiveContracts(campaign).map(({ id }) => id));
+  const signed = new Set(selectSignedContracts(campaign).map(({ id }) => id));
   const stoodDown = new Set(
     getDayEventsSoFar(campaign).map(({ data }) => data?.standDownForceId),
   );
@@ -143,7 +147,7 @@ export function getCombatTeamsForContract(
       !stoodDown.has(forceId) &&
       (contractId === undefined ||
         contractId === contract.id ||
-        !running.has(contractId)),
+        !signed.has(contractId)),
   );
 }
 
@@ -272,6 +276,7 @@ function runScenarioGeneration(
   random: RandomFn,
 ): IDayProcessorResult {
   const commandRoll = createDailyRandom(campaign, date, 'turning-points');
+  const allyRoll = createDailyRandom(campaign, date, 'employer-allies');
   const events: IDayEvent[] = [];
   let missions = campaign.missions;
 
@@ -348,6 +353,14 @@ function runScenarioGeneration(
         scenarioId,
       });
 
+      const allies = drawEmployerAllies(
+        campaign,
+        contract,
+        { role: team.role, conditions },
+        date,
+        allyRoll,
+      );
+
       offering = offerBattle(offering, {
         id: scenarioId,
         forceId: team.forceId,
@@ -362,6 +375,7 @@ function runScenarioGeneration(
         ...(contract.terms && {
           turningPoint: isTurningPoint(contract, commandRoll),
         }),
+        ...(allies.length > 0 && { allies }),
         offeredOn: campaignDay(date),
         dueOn: lastBattleDay(date),
       });

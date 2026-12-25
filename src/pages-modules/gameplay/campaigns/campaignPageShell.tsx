@@ -9,6 +9,7 @@ import { CampaignNavigation } from '@/components/campaign/CampaignNavigation';
 import {
   CampaignCoopRouteSurfaceConnected,
   type CampaignCoopRouteId,
+  CoopAccessEndedNotice,
 } from '@/components/campaign/coop';
 import { isElectron } from '@/components/settings/useElectron';
 import {
@@ -457,6 +458,7 @@ export function CampaignPageFrame({
       subtitle={subtitle}
       maxWidth="wide"
       breadcrumbs={breadcrumbs}
+      hideBreadcrumbsOnPhone
     >
       <CampaignNavigation
         campaignId={campaign.id}
@@ -468,7 +470,9 @@ export function CampaignPageFrame({
           campaign={campaign}
           routeId={coopRouteId}
         />
-      ) : null}
+      ) : (
+        <CoopAccessEndedNotice coopSession={campaign.coopSession} />
+      )}
       {children}
       <CampaignAvailabilityFooter
         campaignId={campaign.id}

@@ -14,7 +14,7 @@ import {
   type IHexGrid,
   type IMovementCapability,
 } from '@/types/gameplay/HexGridInterfaces';
-import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
 import { applyAirMekLandingControlPSR } from '@/utils/gameplay/airMekLandingPsr';
 import {
   appendShakeOffSwarm,
@@ -116,7 +116,12 @@ export function applyInteractiveSessionMovement(
   const from = unit.position;
   if (isInFlight(unit)) {
     if (input.movementType === MovementType.Stationary)
-      return lockMovementOrFlyOn(input.session, input.unitId, input.grid);
+      return lockMovementOrFlyOn(
+        input.session,
+        input.unitId,
+        input.grid,
+        d6RollerFromDice(input.diceRoller ?? roll2d6),
+      );
     return appendInteractiveMovementInvalid({
       session: input.session,
       unitId: input.unitId,

@@ -77,6 +77,7 @@ export function applyGameCreated(
     ...seedTorsoLoss(payload),
     ...(payload.meleeDamageOnce ? { meleeDamageOnce: true as const } : {}),
     ...(payload.minesMetOnTheWay ? { minesMetOnTheWay: true as const } : {}),
+    ...(payload.movementHeatWaits ? { movementHeatWaits: true as const } : {}),
     ...(battleRuleEnabled(payload, 'sequencedTurns')
       ? { sequencedTurns: true as const }
       : {}),

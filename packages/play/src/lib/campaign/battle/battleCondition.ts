@@ -16,7 +16,11 @@ import type { ICrewFatigue } from '@/types/gameplay/CrewFatigue';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import { hasLeftoverWounds } from '@/lib/campaign/personnel/statusRules';
-import { fightingCrew, mostTired } from '@/lib/campaign/personnel/vehicleCrew';
+import {
+  fightingCrew,
+  launchCrewSkills,
+  mostTired,
+} from '@/lib/campaign/personnel/vehicleCrew';
 import { deriveRosterReadiness } from '@/types/campaign/RosterUnitProjection';
 import { whyUnitStaysHome } from '@/types/campaign/unitStaysHome';
 import { GameSide } from '@/types/gameplay';
@@ -117,7 +121,9 @@ export function recordedCondition(
     ammo: pointsLeft(limits.maxAmmoPerBin, state?.ammoRemaining),
     ...(lost && { destroyedLocations: [lost, ...alsoLost] }),
     ...(hit && { criticalHits: [hit, ...otherHits] }),
-    ...(bombs && design.aerospaceInit?.bombCapacity && { bombs }),
+    ...(bombs &&
+      (design.aerospaceInit?.bombCapacity ||
+        design.aerospaceInit?.bayCapacity) && { bombs }),
   };
 }
 
@@ -133,10 +139,13 @@ export function pilotBattleWounds(
   return !pilot || hasLeftoverWounds(pilot) ? 0 : pilot.wounds;
 }
 
-/** What a campaign's launch needs to tell how tired each crew is. */
+/** What a campaign's launch needs to tell how tired and how good each crew is. */
 export interface IBattleFatigueSource {
-  readonly campaign: Pick<ICampaign, 'options' | 'factionId' | 'campaignType'>;
-  /** The pilots' own records, which say how experienced they are. */
+  readonly campaign: Pick<
+    ICampaign,
+    'options' | 'factionId' | 'campaignType' | 'unitMaxStates'
+  >;
+  /** The pilots' own records, before `withCrewSkills`. */
   readonly crew: readonly IPilot[];
 }
 
@@ -164,11 +173,30 @@ export function unitCrewFatigue(
 }
 
 /**
+ * Each seat's own skills, for a 'Mech with somebody named besides its pilot.
+ * Empty for every other unit, whose battle then carries nothing new.
+ */
+export function namedSeatSkills(
+  { campaign, crew }: IBattleFatigueSource,
+  unit: IRosterUnitProjection | undefined,
+  entries: readonly ICampaignRosterEntry[],
+): Pick<IGameUnit, 'crewSkills'> {
+  const crewSkills = launchCrewSkills(
+    unit,
+    unit && campaign.unitMaxStates?.[unit.unitId],
+    entries,
+    ({ pilotId, statblockData }) =>
+      crew.find(({ id }) => id === pilotId)?.skills ?? statblockData,
+  )?.crewSkills;
+  return crewSkills ? { crewSkills } : {};
+}
+
+/**
  * The prepared battle units, each roster-linked player unit in its recorded
  * condition. Opponents are made for one mission and the campaign keeps no
  * record of them. Heat is not carried: machines cool between missions. The
  * campaign in `source` tells what bombs the stores hold, how tough each pilot
- * is and, with campaign fatigue on, how tired every crew is.
+ * is, who sits where and, with campaign fatigue on, how tired every crew is.
  */
 export function withCampaignConditions(
   prepared: Pick<
@@ -194,21 +222,21 @@ export function withCampaignConditions(
       ? pilots.find(({ pilotId }) => pilotId === unit.pilotRef)
       : undefined;
     const design = designs.find(({ id }) => id === unit.id);
+    const rosterUnit = units.find(
+      ({ unitId }) => unitId === linked?.rosterUnitId,
+    );
     const crewFatigue =
       source &&
-      unitCrewFatigue(
-        source,
-        units.find(({ unitId }) => unitId === linked?.rosterUnitId),
-        pilot,
-        pilots,
-        design?.crewSlots,
-      );
+      unitCrewFatigue(source, rosterUnit, pilot, pilots, design?.crewSlots);
     const tired = crewFatigue ? { ...unit, crewFatigue } : unit;
     if (!linked) return tired;
     if (!design) throw new Error(`No construction for unit '${unit.id}'`);
     return {
       ...tired,
-      ...(source && battleToughness(source.campaign, unit.pilotRef)),
+      ...(source && {
+        ...namedSeatSkills(source, rosterUnit, pilots),
+        ...battleToughness(source.campaign, unit.pilotRef),
+      }),
       campaignCondition: battleCondition(design, {
         name: unit.name,
         state: unitCombatStates?.[linked.rosterUnitId],

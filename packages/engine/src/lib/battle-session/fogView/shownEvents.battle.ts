@@ -25,7 +25,7 @@ import type {
 
 import { GameEventType, GameSide } from '@/types/gameplay';
 
-import { isUnknownMinefield } from '../hiddenMinefields';
+import { minefieldChangeFor, minefieldFor } from '../hiddenMinefields';
 import {
   COMMAND_DICE,
   isRecord,
@@ -44,38 +44,58 @@ function ofSide(side: GameSide): Field {
   return (value, cut) => (cut.audience.audience === side ? value : undefined);
 }
 
+/**
+ * Each side of several with its last roll. The rolls before it were ties and
+ * give a modifier away, so they and the modifier are for the side itself.
+ */
+const sideRolls: Field = (value, cut) =>
+  Array.isArray(value)
+    ? value.filter(isRecord).map((roll) => {
+        const { side, rolls } = roll;
+        if (side === cut.audience.audience) return roll;
+        return { side, rolls: Array.isArray(rolls) ? rolls.slice(-1) : [] };
+      })
+    : undefined;
+
 /** A value that names a side, read only by that side. */
 const ownSideName: Field = (value, cut) =>
   value === cut.audience.audience ? value : undefined;
 
-const knownField = (field: unknown): boolean =>
-  isRecord(field) &&
-  !isUnknownMinefield(field as unknown as IRepresentedMinefieldState);
+const knownField = (field: unknown, { audience }: ICut) =>
+  isRecord(field)
+    ? minefieldFor(field as unknown as IRepresentedMinefieldState, audience)
+    : undefined;
 
-const knownFields: Field = (value) => {
+const knownFields = (value: unknown, cut: ICut) => {
   if (!isRecord(value)) return undefined;
-  const known = Object.entries(value).filter(([, field]) => knownField(field));
+  const known = Object.entries(value).flatMap(([key, field]) => {
+    const shown = knownField(field, cut);
+    return shown ? [[key, shown]] : [];
+  });
   return known.length > 0 ? Object.fromEntries(known) : undefined;
 };
 
+const changeFor = ({ payload, audience }: ICut) =>
+  minefieldChangeFor(payload as unknown as IMinefieldChangedPayload, audience);
+
 /**
- * Told when the event carries a field everybody may know. Without any field
- * there is no telling whether it was hidden, so only the unit that acted on
- * it hears of that.
+ * A change of one field is told as `minefieldChangeFor` says. Without any field
+ * there is no telling whether it was hidden, so only the unit that acted on it
+ * hears of that.
  */
 const minefieldRule: IRule = {
   roles: { source: 'sourceUnitId' },
   when: (cut) => {
-    const { minefield, minefields } = cut.payload;
-    if (minefield !== undefined) return knownField(minefield);
-    if (isRecord(minefields) && Object.values(minefields).some(knownField))
-      return true;
+    const { operation, minefield, minefields } = cut.payload;
+    if (operation === 'detect' || minefield !== undefined)
+      return changeFor(cut) !== undefined;
+    if (knownFields(minefields, cut) !== undefined) return true;
     return cut.reads('source', 'owner');
   },
   fields: {
-    operation: 'open',
+    operation: (_value, cut) => changeFor(cut)?.operation,
     hex: 'open',
-    minefield: 'open',
+    minefield: (_value, cut) => changeFor(cut)?.minefield,
     minefields: knownFields,
     detectingSide: ownSideName,
     reason: 'open',
@@ -109,9 +129,9 @@ const terrainRule: IRule = {
 type KeysOf<T> = T extends unknown ? keyof T : never;
 
 /**
- * A correction of a unit needs the unit in sight; the rest is public. An
- * attack in a battle with hidden information cannot be corrected, so its rows
- * only make sure that nothing gets out if one ever is.
+ * A correction of a unit needs the unit in sight where the correction leaves
+ * it; the rest is public. A side that does not know the unit well enough for
+ * the new value reads only that something was corrected.
  */
 const gmCorrectionRule: IRule = {
   roles: { ...UNIT, attacker: 'attackerId' },
@@ -123,6 +143,7 @@ const gmCorrectionRule: IRule = {
       cut.reads('unit', 'contact')
     );
   },
+  leaves: ({ family }) => family === 'rescue',
   fields: {
     family: 'open',
     unitId: 'contact',
@@ -223,8 +244,7 @@ export const BATTLE_RULES = {
     winner: 'open',
     movesFirst: 'open',
     rolls: COMMAND_DICE,
-    // Only with more than two sides, where nothing is hidden.
-    sideRolls: () => undefined,
+    sideRolls,
   } satisfies Record<keyof IInitiativeRolledPayload, Field>),
   [GameEventType.InitiativeOrderSet]: publicRule({
     winner: 'open',
@@ -279,11 +299,13 @@ export const BATTLE_RULES = {
     when: ({ audience, payload }: ICut): boolean =>
       audience.audience !== 'watcher' &&
       typeof payload.unitId === 'string' &&
-      !audience.owns(payload.unitId),
-    fields: { unitId: 'open', detail: 'open' } satisfies Record<
-      keyof IUnitRevealedPayload,
-      Field
-    >,
+      !audience.owns(payload.unitId) &&
+      (payload.toSide ?? audience.audience) === audience.audience,
+    fields: {
+      unitId: 'open',
+      detail: 'open',
+      toSide: 'open',
+    } satisfies Record<keyof IUnitRevealedPayload, Field>,
   },
   [GameEventType.GmCorrectionApplied]: gmCorrectionRule,
 };

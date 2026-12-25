@@ -3,17 +3,22 @@ import userEvent from '@testing-library/user-event';
 import React from 'react';
 
 import { ColorLegend } from '@/components/customizer/shared/ColorLegend';
+import { EquipmentCategory } from '@/types/equipment';
 
 describe('ColorLegend', () => {
   it('shows only the unit equipment categories plus fixed-system families and empty inline', () => {
     const view = render(
       <ColorLegend
-        equipmentNames={[
-          'Medium Laser',
-          'Medium Laser',
-          'Single Heat Sink',
-          'AC/20',
-          'AC/20 Ammo',
+        equipment={[
+          // A name alone does not tell what it is.
+          { category: EquipmentCategory.ENERGY_WEAPON, name: 'Plasma Rifle' },
+          { category: EquipmentCategory.ENERGY_WEAPON, name: 'Medium Laser' },
+          {
+            category: EquipmentCategory.MISC_EQUIPMENT,
+            name: 'Single Heat Sink',
+          },
+          { category: EquipmentCategory.BALLISTIC_WEAPON, name: 'AC/20' },
+          { category: EquipmentCategory.AMMUNITION, name: 'AC/20 Ammo' },
         ]}
       />,
     );
@@ -88,7 +93,13 @@ describe('ColorLegend', () => {
       'Cockpit / Life Support / Sensors',
       'Empty',
     ]);
-    view.rerender(<ColorLegend equipmentNames={['LRM 20']} />);
+    view.rerender(
+      <ColorLegend
+        equipment={[
+          { category: EquipmentCategory.MISSILE_WEAPON, name: 'LRM 20' },
+        ]}
+      />,
+    );
     expect(within(key).getByText('Missile')).toBeInTheDocument();
     expect(within(key).queryByText('Energy')).not.toBeInTheDocument();
   });

@@ -28,33 +28,29 @@ const absent = (ids, gateTag, holder, source) =>
 // Catalogue ids with no authored row, each with the open item that would add it.
 const GATED_ABSENT = Object.freeze([
   ...absent(
-    ['E2E-33', 'E2E-36', 'E2E-37', 'E2E-39', 'E2E-45'],
+    ['E2E-33', 'E2E-36', 'E2E-39'],
     '@until-combat-authority-and-outcomes',
     'Play ten co-op scenarios in a row',
     'docs/OPEN-WORK.md',
   ),
   ...absent(
     [
-      'E2E-46',
       'E2E-47',
       'E2E-48',
       'E2E-49',
       'E2E-50',
       'E2E-51',
-      'E2E-53',
       'E2E-55',
-      'E2E-56',
       'E2E-57',
       'E2E-58',
       'E2E-59',
-      'E2E-60',
     ],
     '@until-branch-and-time-cascade',
     'Play ten co-op scenarios in a row',
     'docs/OPEN-WORK.md',
   ),
   ...absent(
-    ['E2E-64', 'E2E-67', 'E2E-68', 'E2E-69'],
+    ['E2E-64', 'E2E-67', 'E2E-69'],
     '@until-failure-and-recovery',
     'Play ten co-op scenarios in a row',
     'docs/OPEN-WORK.md',

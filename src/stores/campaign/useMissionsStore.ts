@@ -9,10 +9,13 @@
  */
 
 import { create, StoreApi } from 'zustand';
-import { persist, createJSONStorage } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 
 import { rehydrateMissionMap } from '@/lib/campaign/persistence/missionSerialization';
-import { lifecycleAwareStorage } from '@/stores/utils/lifecycleAwareStorage';
+import {
+  changedStateStorage,
+  partializeFields,
+} from '@/stores/utils/changedStateStorage';
 import { IMission } from '@/types/campaign/Mission';
 import { IScenario } from '@/types/campaign/Scenario';
 
@@ -30,7 +33,7 @@ interface MissionsState {
 interface MissionsActions {
   // ===== Mission CRUD Operations =====
 
-  /** Add a new mission to the campaign */
+  /** Add a mission, or replace the one with its id. */
   addMission: (mission: IMission) => void;
   /** Get a mission by ID */
   getMission: (id: string) => IMission | undefined;
@@ -77,6 +80,7 @@ export function createMissionsStore(
 
         addMission: (mission) =>
           set((state) => {
+            if (state.missions.get(mission.id) === mission) return state;
             const newMap = new Map(state.missions);
             newMap.set(mission.id, mission);
             return { missions: newMap };
@@ -90,12 +94,15 @@ export function createMissionsStore(
       }),
       {
         name: `missions-${campaignId}`,
-        storage: createJSONStorage(() => lifecycleAwareStorage),
+        storage: changedStateStorage(),
         // Handle Map serialization: Map -> Array of entries for storage
-        partialize: (state) => ({
-          missions: Array.from(state.missions.entries()),
-          scenarios: Array.from(state.scenarios.entries()),
-        }),
+        partialize: partializeFields(
+          ['missions', 'scenarios'],
+          ({ missions, scenarios }) => ({
+            missions: Array.from(missions.entries()),
+            scenarios: Array.from(scenarios.entries()),
+          }),
+        ),
         // Handle Map deserialization: Array of entries -> Map
         merge: (persisted: unknown, current) => {
           const persistedData = persisted as {

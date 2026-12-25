@@ -16,7 +16,8 @@ function normalizeEquipmentName(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 
-function isClawEquipment(name: string): boolean {
+/** "Claws" is the name of the older catalog record in saved designs. */
+export function isClawEquipment(name: string): boolean {
   const normalized = normalizeEquipmentName(name);
   return (
     normalized === 'claw' ||

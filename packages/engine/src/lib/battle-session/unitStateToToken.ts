@@ -351,6 +351,7 @@ export function unitStateToToken(
   const base: IUnitTokenBase = {
     unitId,
     name: unitInfo.name,
+    ...(unitInfo.designName ? { designName: unitInfo.designName } : {}),
     side: unitInfo.side,
     position: state.position,
     facing: state.facing,
@@ -367,7 +368,8 @@ export function unitStateToToken(
     isActiveTarget: flags.isActiveTarget ?? false,
     isSecondaryTarget: flags.isSecondaryTarget ?? false,
     attackInfeasibleReason: flags.attackInfeasibleReason,
-    isDestroyed: state.destroyed,
+    // An abandoned unit is a wreck; one out of sight does not give that away.
+    isDestroyed: state.destroyed || (state.hasEjected === true && !isHidden),
     ...(flags.isActiveUnit ? { isActiveUnit: true } : {}),
     // Posture is visible information; a hidden contact keeps none.
     ...(state.prone && !isHidden ? { isProne: true } : {}),

@@ -23,6 +23,7 @@ import type {
 } from '@/types/campaign/IDailyBattleAuditEntry';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
+import { seatState } from '@/lib/campaign/personnel/vehicleCrew';
 import {
   buildMatchRef,
   findClosedContractIds,
@@ -195,8 +196,11 @@ function collapsePilotStatuses(
   const out = new Map<string, PilotFinalStatus>();
   for (const outcome of outcomes) {
     for (const delta of outcome.unitDeltas) {
-      if (delta.side !== GameSide.Player) continue;
-      out.set(delta.pilotRef ?? delta.unitId, delta.pilotState.finalStatus);
+      if (delta.side !== GameSide.Player || delta.playedBy) continue;
+      out.set(
+        delta.pilotRef ?? delta.unitId,
+        seatState(delta.pilotState, 0).finalStatus,
+      );
     }
   }
   return out;

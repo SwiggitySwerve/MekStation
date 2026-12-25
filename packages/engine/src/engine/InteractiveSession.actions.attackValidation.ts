@@ -3,6 +3,7 @@ import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 import type { IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
 import type { IIndirectFireResolution } from '@/types/gameplay/IndirectFireInterfaces';
 
+import { spheroidGunBlockedReason } from '@/utils/gameplay/aerospace/spheroidGuns';
 import { isStrafing } from '@/utils/gameplay/aerospace/strafing';
 import {
   canWeaponFireIndirectly,
@@ -82,6 +83,7 @@ export function initialAttackInvalidSession({
 
   const liveLegalityFailure = evaluateInitialAttackLiveLegality({
     session: input.session,
+    volleyTargetIds: input.volleyTargetIds,
     attackerId: input.attackerId,
     targetId: input.targetId,
     weaponIds: input.weaponIds,
@@ -305,6 +307,7 @@ export function classifyInteractiveAttackWeapons({
         grid: input.grid,
         attackerPosition: attackerUnit.position,
         targetPosition: resolvedTargetHex,
+        attacker: attackerUnit,
         target: targetUnit,
         weapons: rangeAndArcWeaponAttacks,
       })
@@ -332,6 +335,7 @@ export function classifyInteractiveAttackWeapons({
   const eligible = rangeAndArcWeaponAttacks.filter((weapon) => {
     const details =
       volleyFireBlockedReason(attackerUnit, weapon, proneFire) ??
+      spheroidGunBlockedReason(attackerUnit, targetUnit, weapon) ??
       indirectTrajectoryBlockedReason(
         attackerUnit,
         targetUnit,
@@ -348,6 +352,7 @@ export function classifyInteractiveAttackWeapons({
             grid: input.grid,
             attackerPosition: attackerUnit.position,
             targetPosition: resolvedTargetHex,
+            attacker: attackerUnit,
             target: targetUnit,
             weapon,
           })

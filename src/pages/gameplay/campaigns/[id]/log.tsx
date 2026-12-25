@@ -14,6 +14,7 @@ import { CampaignAvailabilityFooter } from '@/components/campaign/CampaignAvaila
 import { CATEGORY_LABELS } from '@/components/campaign/campaignLogLine';
 import { CampaignLogRow } from '@/components/campaign/CampaignLogRow';
 import { CampaignNavigation } from '@/components/campaign/CampaignNavigation';
+import { CoopAccessEndedNotice } from '@/components/campaign/coop/CoopAccessEndedNotice';
 import { PageLayout, SearchField, Select } from '@/components/ui';
 import { LogHeading } from '@/components/ui/Log';
 import { KindSign } from '@/components/ui/LogKind';
@@ -31,13 +32,21 @@ import {
 } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
 import { plural } from '@/utils/formatting/plural';
 
+/** The day a row stands under: its date, or its number where that is all. */
+const dayOf = (
+  row?: ICampaignActivityDisplayRow,
+): string | number | undefined => row?.date ?? row?.campaignDay;
+
 export default function CampaignActivityLogPage(): React.ReactElement {
   const shell = useCampaignPageShell('Activity Log');
   useCampaignHostConnection(shell.campaign);
   const campaignId =
     shell.routeCampaignId ?? (typeof shell.id === 'string' ? shell.id : '');
   const feed = useCampaignActivityFeed(campaignId);
-  const rows = displayRowsFromCampaignActivityFeed(feed);
+  const rows = displayRowsFromCampaignActivityFeed(
+    feed,
+    shell.campaign?.campaignStartDate,
+  );
   const notice = campaignActivityFeedNotice(feed);
   const sourceLabel = feed.source === 'local' ? feed.sourceLabel : undefined;
   const [category, setCategory] = useState<ActivityLogCategory | 'all'>('all');
@@ -67,12 +76,15 @@ export default function CampaignActivityLogPage(): React.ReactElement {
       subtitle={`${campaign.name} — ${plural(rows.length, 'entry', 'entries')}`}
       maxWidth="wide"
       breadcrumbs={shell.breadcrumbs}
+      hideBreadcrumbsOnPhone
     >
       <CampaignNavigation
         campaignId={campaign.id}
         currentPage="dashboard"
+        belowCurrentPage
         coopSession={campaign.coopSession}
       />
+      <CoopAccessEndedNotice coopSession={campaign.coopSession} />
 
       {sourceLabel ? (
         <p
@@ -132,9 +144,9 @@ export default function CampaignActivityLogPage(): React.ReactElement {
             ) : (
               filtered.map((entry, index) => (
                 <React.Fragment key={entry.id}>
-                  {entry.campaignDay !== filtered[index - 1]?.campaignDay && (
+                  {dayOf(entry) !== dayOf(filtered[index - 1]) && (
                     <LogHeading>
-                      <KindSign kind="date" /> {entry.campaignDay}
+                      <KindSign kind="date" /> {dayOf(entry)}
                     </LogHeading>
                   )}
                   <CampaignLogRow

@@ -9,12 +9,11 @@ import type { ITurnAttackLifecycle } from './attackResolutionLifecycle';
 import type { D6Roller, DiceRoller } from './diceTypes';
 
 export interface IResolveHeatPhaseOptions {
-  readonly getWaterDepth?: (unitId: string, position: IHexCoordinate) => number;
   readonly getEnvironmentHeatEffect?: (
     unitId: string,
     position: IHexCoordinate,
   ) => number;
-  /** The board as it stands, for the fires the turn's moves went through. */
+  /** The board as it stands: water that cools, and fires the moves crossed. */
   readonly board?: IHexGrid;
   readonly environmentalConditions?: IEnvironmentalConditions;
   readonly maxTechHeatScale?: boolean;

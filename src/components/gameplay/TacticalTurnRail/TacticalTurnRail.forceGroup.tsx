@@ -207,7 +207,7 @@ export function ForceGroup(props: ForceGroupProps): React.ReactElement {
       container.removeEventListener('scroll', remeasure);
       observer.disconnect();
     };
-  }, [remeasure, units]);
+  }, [remeasure, units.length]);
   const hiddenCount = overflow.before + overflow.after;
   const overflowId = `rail-force-${id}-overflow`;
   const activeId = units.find((unit) => unit.status === 'active')?.id;

@@ -82,6 +82,17 @@ describe('CreateMatchForm', () => {
     expect(screen.getByLabelText('Map Radius')).toBeDisabled();
   });
 
+  it('draws the map it would play on, and none for a radius out of range', () => {
+    const { unmount } = renderForm({ mapRadius: 6 });
+    expect(screen.getByText(/^Radius 6 /)).toBeInTheDocument();
+    unmount();
+    const withBoard = renderForm({ mapRadius: 6, board: BOARD });
+    expect(screen.getByText(/^Radius 5 /)).toBeInTheDocument();
+    withBoard.unmount();
+    renderForm({ mapRadius: 600 });
+    expect(screen.queryByText('Map Preview')).toBeNull();
+  });
+
   it('offers no, few or many minefields', () => {
     const { onChange } = renderForm();
     const select = screen.getByLabelText('Minefields');
@@ -118,13 +129,14 @@ describe('CreateMatchForm', () => {
     const select = screen.getByLabelText('Hidden Information');
     expect(Array.from(select.children, (option) => option.textContent)).toEqual(
       [
-        'Off: Both Sides See Everything',
+        'Off: Everyone Sees Everything',
         'On: Everything About Units You Find',
         'On: Rough Condition of Units You Find',
         'On: Only the Position of Units You Find',
       ],
     );
     expect(select).toHaveValue('');
+    expect(select).not.toHaveAccessibleDescription();
     fireEvent.change(select, { target: { value: 'identified' } });
     expect(onChange).toHaveBeenLastCalledWith({
       hiddenInformation: 'identified',
@@ -139,13 +151,10 @@ describe('CreateMatchForm', () => {
     ).toBeVisible();
   });
 
-  it('hides nothing in a free-for-all, and says so', () => {
+  it('hides information in a free-for-all as well', () => {
     renderForm({ layout: 'ffa-3', hiddenInformation: 'exact' });
-    const select = screen.getByLabelText('Hidden Information');
-    expect(select).toBeDisabled();
-    expect(select).toHaveValue('');
-    expect(screen.getByText(/Not available in a free-for-all/)).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Choose Units' })).toBeEnabled();
+    expect(screen.getByLabelText('Hidden Information')).toHaveValue('exact');
+    expect(screen.getByRole('button', { name: 'Create Match' })).toBeEnabled();
   });
 
   it('has no objective in a free-for-all, and says so', () => {

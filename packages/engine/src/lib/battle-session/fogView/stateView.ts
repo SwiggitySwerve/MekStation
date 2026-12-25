@@ -1,4 +1,5 @@
 import type {
+  GameSide,
   IGameConfig,
   IGameCreatedPayload,
   IGameSession,
@@ -14,13 +15,16 @@ import type {
   IFogView,
 } from '@/types/gameplay/FogView';
 
+import { battleSides } from '@/utils/gameplay/battleSides';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
+import { unitsAndReinforcements } from '@/utils/gameplay/gameState/reinforcementState';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import type { SideKnowledge } from './knowledge';
 
-import { isUnknownMinefield } from '../hiddenMinefields';
+import { minefieldFor } from '../hiddenMinefields';
 import { knownRosterUnit, lostUnitState, seenUnitState } from './unitView';
+import { ViewCopy } from './viewCopy';
 
 type StateKey = keyof IGameState;
 
@@ -33,6 +37,7 @@ const STATE_KEYS = {
   wholeTorsoLoss: 'open',
   meleeDamageOnce: 'open',
   minesMetOnTheWay: 'open',
+  movementHeatWaits: 'open',
   sequencedTurns: 'open',
   sideOrder: 'open',
   rangedRules: 'open',
@@ -102,6 +107,7 @@ const OPENING_KEYS = {
   meleeDamageOnce: 'open',
   minesMetOnTheWay: 'open',
   badAirGetsIn: 'open',
+  movementHeatWaits: 'open',
   directResolution: 'open',
   hexTerrain: 'open',
   objectives: 'open',
@@ -240,23 +246,26 @@ function knownMission(
   );
 }
 
-/** Drops keys without a value, as JSON does, so views compare alike. */
-function asJson<T>(value: T): T {
-  return JSON.parse(JSON.stringify(value)) as T;
-}
-
 /**
  * The view of `audience`. `contacts` is what it knows of units it does not
- * own. The result is plain JSON and shares nothing with the full state.
+ * own. The result is plain JSON and shares nothing with the full state. With the
+ * `copy` of the view before, what did not change is not built again.
  */
-export function buildFogView(source: IFogViewSource): IFogView {
+export function buildFogView(
+  source: IFogViewSource,
+  copy: ViewCopy = new ViewCopy(),
+): IFogView {
   const { session, audience, contacts } = source;
   const { currentState: state } = session;
-  const own = new Set<string>();
+  // Those still on their way are the side's own too.
+  const own = new Set(
+    Object.values(unitsAndReinforcements(state)).flatMap((unit) =>
+      ownsUnit(audience, unit) ? [unit.id] : [],
+    ),
+  );
   const entries = new Map(session.units.map((unit) => [unit.id, unit]));
   const units: Record<string, IUnitGameState> = {};
   for (const [id, unit] of Object.entries(state.units)) {
-    if (ownsUnit(audience, unit)) own.add(id);
     const shown = own.has(id)
       ? unit
       : unitOnBoard(unit, entries.get(id), contacts[id]);
@@ -287,9 +296,13 @@ export function buildFogView(source: IFogViewSource): IFogView {
       ...(c3State ? { c3State } : {}),
       ...(c3Network ? { c3Network } : {}),
       minefields: Object.fromEntries(
-        Object.entries(state.minefields ?? {}).filter(
-          ([, field]) => !isUnknownMinefield(field),
-        ),
+        Object.entries(state.minefields ?? {}).flatMap(([key, field]) => {
+          const known = minefieldFor(field, {
+            audience,
+            sides: battleSides(state.units),
+          });
+          return known ? [[key, known]] : [];
+        }),
       ),
       groundObjects: Object.fromEntries(
         Object.entries(state.groundObjects ?? {}).filter(
@@ -317,7 +330,7 @@ export function buildFogView(source: IFogViewSource): IFogView {
       },
     },
   };
-  return withoutUnknownUnits(asJson(view), unknownUnits(source));
+  return copy.of(view, unknownUnits(source));
 }
 
 /** Units of the battle the audience has never had a contact for. */
@@ -327,38 +340,17 @@ export function unknownUnits({
   contacts,
 }: IFogViewSource): ReadonlySet<string> {
   return new Set(
-    Object.values(session.currentState.units)
+    Object.values(unitsAndReinforcements(session.currentState))
       .filter((unit) => !ownsUnit(audience, unit) && !contacts[unit.id])
       .map((unit) => unit.id),
   );
 }
 
-/**
- * The last gate: a copy without any value or key that is an unknown unit's
- * id, whatever rule let it through. A list loses the entry, a record the key.
- */
-export function withoutUnknownUnits<T>(
-  value: T,
-  unknown: ReadonlySet<string>,
-): T {
-  const names = (entry: unknown): boolean =>
-    typeof entry === 'string' && unknown.has(entry);
-  const clean = (entry: unknown): unknown => {
-    if (Array.isArray(entry))
-      return entry.filter((item) => !names(item)).map(clean);
-    if (typeof entry !== 'object' || entry === null) return entry;
-    return Object.fromEntries(
-      Object.entries(entry)
-        .filter(([key, held]) => !unknown.has(key) && !names(held))
-        .map(([key, held]) => [key, clean(held)]),
-    );
-  };
-  return unknown.size === 0 ? value : (clean(value) as T);
-}
-
 /** What the event rules may ask about the audience. */
 export interface IFogEventAudience {
   readonly audience: FogAudience;
+  /** The sides of the battle. */
+  readonly sides: readonly GameSide[];
   owns(unitId: string): boolean;
   /** In sight right after the event. Own units always are. */
   sees(unitId: string): boolean;

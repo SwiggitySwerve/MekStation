@@ -2,7 +2,12 @@ import { useRouter } from 'next/router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { useToast } from '@/components/shared/Toast';
-import { Notice, PageLayout, StepIndicator } from '@/components/ui';
+import {
+  ConfirmDialog,
+  Notice,
+  PageLayout,
+  StepIndicator,
+} from '@/components/ui';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { CampaignPreset, ALL_PRESETS } from '@/types/campaign/CampaignPreset';
 import { CampaignType } from '@/types/campaign/CampaignType';
@@ -299,9 +304,14 @@ export default function CreateCampaignPage(): React.ReactElement {
     );
   }
 
-  const handleCancel = useCallback(() => {
-    router.push('/gameplay/campaigns');
-  }, [router]);
+  const [isLeaving, setIsLeaving] = useState(false);
+  const leave = () => void router.push('/gameplay/campaigns');
+  const filledIn =
+    name.trim() !== '' ||
+    description.trim() !== '' ||
+    selectedUnits.length > 0 ||
+    selectedPilots.length > 0;
+  const handleCancel = () => (filledIn ? setIsLeaving(true) : leave());
 
   const stepContent = renderStepContent({
     ...kind,
@@ -330,7 +340,7 @@ export default function CreateCampaignPage(): React.ReactElement {
       title="New Campaign"
       subtitle="Set up a multi-mission operation"
       maxWidth="wide"
-      backLink="/gameplay/campaigns"
+      onBack={handleCancel}
       backLabel="Back to Campaigns"
     >
       <div className="mb-6">
@@ -359,6 +369,15 @@ export default function CreateCampaignPage(): React.ReactElement {
         onNext={handleNext}
         onSubmit={handleSubmit}
       />
+      <ConfirmDialog
+        isOpen={isLeaving}
+        title="Discard This Campaign?"
+        confirmLabel="Discard"
+        onCancel={() => setIsLeaving(false)}
+        onConfirm={leave}
+      >
+        What you have entered so far is not saved.
+      </ConfirmDialog>
     </PageLayout>
   );
 }

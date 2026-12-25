@@ -15,6 +15,7 @@ import {
   resolveRegistryId,
   preferRegistryEquipment,
 } from '@/utils/construction/equipmentBVCatalogData';
+import { isFrameSlotSheetName } from '@/utils/equipment/frameSlots';
 
 /**
  * Get damage type code based on weapon category
@@ -147,6 +148,7 @@ export function lookupAmmoShots(
  * Unhittables include: Endo Steel, Ferro-Fibrous, TSM, and other non-damageable slots
  */
 export function isUnhittableEquipmentName(name: string): boolean {
+  if (isFrameSlotSheetName(name)) return true;
   const lowerName = name.toLowerCase();
 
   // Endo Steel variants (internal structure)

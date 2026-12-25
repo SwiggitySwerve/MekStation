@@ -11,6 +11,10 @@ import { RangeBracket } from '@/types/gameplay/HexGridInterfaces';
 
 import type { D6Roller } from './diceTypes';
 
+import {
+  isPopUpMineLauncher,
+  POP_UP_MINE_DAMAGE,
+} from './battlearmor/popUpMines';
 import { resolveSquadWeaponHits } from './battlearmor/squadFire';
 import { getSurvivingTroopers } from './battlearmor/state';
 import { machineGunArraySize } from './clusterWeapons/missileRack';
@@ -21,7 +25,7 @@ import {
   platoonCasualties,
   platoonDamagePoints,
 } from './infantry/platoonDamage';
-import { resolvePlatoonFire } from './infantry/platoonFire';
+import { resolvePlatoonFire, rollClusterHits } from './infantry/platoonFire';
 import {
   InfantryDamageClass,
   infantryDamageClassFor,
@@ -102,6 +106,17 @@ export function smallUnitDamageGroups(
       d6Roller,
     });
     return groups.length > 0 ? groups : [0];
+  }
+
+  // Each mine that goes off strikes for itself; one alone always does
+  // (PopUpMineLauncherHandler.java:75-104).
+  if (isPopUpMineLauncher(shot.weapon.id, shot.weapon.name)) {
+    const { shotsFired } = shot;
+    const hits =
+      shotsFired === 1 || shot.everyShotHits
+        ? shotsFired
+        : rollClusterHits(shotsFired, d6Roller).hits;
+    return Array.from({ length: hits }, () => POP_UP_MINE_DAMAGE);
   }
 
   if (

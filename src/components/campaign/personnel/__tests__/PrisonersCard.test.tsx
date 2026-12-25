@@ -146,6 +146,24 @@ it('shows held against capacity and asks before executing', () => {
 });
 
 it.each([
+  [true, 'falls and the company loses 1 reputation.'],
+  [false, 'nothing more follows.'],
+])(
+  'names the price of an execution, standing tracked: %s',
+  (trackFactionStanding, price) => {
+    const { options } = useCampaignStore().getState().campaign!;
+    useCampaignStore()
+      .getState()
+      .updateCampaign({ options: { ...options, trackFactionStanding } });
+    askOverflow();
+    render(<Connected />);
+    const matter = screen.getByTestId('prisoner-matter');
+    expect(matter).toHaveTextContent(price);
+    expect(/reputation/.test(matter.textContent!)).toBe(trackFactionStanding);
+  },
+);
+
+it.each([
   {
     eventType: PrisonerEventType.LETTER,
     text: 'A prisoner requests to write a letter to family.',

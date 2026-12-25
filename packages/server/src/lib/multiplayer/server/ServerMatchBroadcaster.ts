@@ -33,6 +33,10 @@ interface IBehind {
   queued: number;
   /** A catch-up is already on its way. */
   catchingUp: boolean;
+  /** `ts` of the first unanswered `Heartbeat` sent since it fell behind. */
+  asked?: string;
+  /** What it was handed and had confirmed at its last answer: see `isMute`. */
+  answered?: { readonly delivered: number; readonly confirmed: number };
 }
 
 export class ServerMatchBroadcaster {
@@ -110,14 +114,50 @@ export class ServerMatchBroadcaster {
    * lowers `bufferedAmount` only once everything waiting is written, so on a
    * slow link this is the only sign of progress. Only a ping that was sent
    * and not answered yet counts, so made-up answers hold no connection open.
+   * Whole numbers only: there are endless fractions between two of them.
    */
   notePong = (socket: IMatchSocket, data: unknown): void => {
     const pings = this.pings.get(socket);
     const answer = Number(String(data));
-    if (!pings || !(answer > pings.answered && answer <= pings.sent)) return;
+    if (!pings || !Number.isInteger(answer)) return;
+    if (answer <= pings.answered || answer > pings.sent) return;
     pings.answered = answer;
     const state = this.behind.get(socket);
     if (state) state.since = Date.now();
+  };
+
+  /** A `Heartbeat` with this `ts` was sent. The answer to it is awaited. */
+  noteHeartbeatSent = (socket: IMatchSocket, ts: string): void => {
+    const state = this.behind.get(socket);
+    if (state) state.asked ??= ts;
+  };
+
+  /**
+   * Whether this `Heartbeat` of a behind connection answers the one that is
+   * awaited. The page's own code answers, message after message, so it has
+   * then handled all it was handed before. A pong shows only that this
+   * arrived: the browser sends it while the page is busy.
+   */
+  claimAnswer = (socket: IMatchSocket, ts: string): boolean => {
+    const state = this.behind.get(socket);
+    if (state?.asked !== ts) return false;
+    delete state.asked;
+    return true;
+  };
+
+  /**
+   * Whether a behind connection confirms nothing although its page handles
+   * what it is handed. Ask at each answer, with the last number its viewer
+   * confirmed. Receipts the page had sent come before the answer, so true
+   * from the second answer on if nothing was handed or confirmed in between.
+   */
+  isMute = (socket: IMatchSocket, confirmed: number): boolean => {
+    const state = this.behind.get(socket);
+    if (!state) return false;
+    const last = state.answered;
+    const delivered = this.deliveredCursor(socket) ?? -1;
+    state.answered = { delivered, confirmed };
+    return last?.delivered === delivered && last.confirmed === confirmed;
   };
 
   /**
