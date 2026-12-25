@@ -4,8 +4,8 @@
  * The review page's Apply runs `applyPostBattle` → `updateCampaign` →
  * `markBattleReviewed`. Pre-fix, only the campaign-embedded
  * `processedBattleIds` ledger learned about the applied match — the
- * STORE-level ledger (the one `advanceDay`, `persistCampaignRecord`, and
- * the enqueue dedup guard read) was never updated, so the next
+ * STORE-level ledger (the one `advanceDay` and the enqueue dedup guard
+ * read) was never updated, so the next
  * `advanceDay` rebuilt the campaign from the stale store ledger and a
  * re-published outcome could re-enqueue + double-apply.
  */
@@ -63,9 +63,7 @@ describe('review-page Apply syncs the store-level processedBattleIds ledger (D-6
 
   it('marks the applied match processed at store level and persists it', () => {
     const store = createCampaignStore();
-    const campaignId = store
-      .getState()
-      .createCampaign('Review Ledger Co.', 'mercenary');
+    store.getState().createCampaign('Review Ledger Co.', 'mercenary');
     const outcome = makeOutcome('match-review-1');
     store.getState().enqueueOutcome(outcome);
 
@@ -74,12 +72,14 @@ describe('review-page Apply syncs the store-level processedBattleIds ledger (D-6
     // Store-level ledger learned about the applied battle…
     expect(store.getState().processedBattleIds).toContain('match-review-1');
     // …and the persisted record carries it (so a reload keeps the dedup).
-    const stored = localStorage.getItem(`campaign-${campaignId}`);
+    const stored = localStorage.getItem('campaign-store');
     expect(stored).toBeTruthy();
     const parsed = JSON.parse(stored!) as {
-      state: { processedBattleIds: string[] };
+      state: { campaign: { processedBattleIds: string[] } };
     };
-    expect(parsed.state.processedBattleIds).toContain('match-review-1');
+    expect(parsed.state.campaign.processedBattleIds).toContain(
+      'match-review-1',
+    );
   });
 
   it('rejects a re-published outcome for an already-applied match', () => {
