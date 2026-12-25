@@ -27,6 +27,7 @@ import {
   type IGameConfig,
   type IGameUnit,
 } from '@/types/gameplay';
+import { arrivalsOfSide } from '@/utils/gameplay/arrivalTurn';
 import { crippleVictoryToken } from '@/utils/gameplay/objectives/crippleCondition';
 import { customVictoryToken } from '@/utils/gameplay/objectives/customCondition';
 import { missionVictoryToken } from '@/utils/gameplay/objectives/missionCondition';
@@ -166,7 +167,7 @@ export function buildGameUnitsFromEncounter(
     playerForce,
     GameSide.Player,
     resolvers.getPilotById,
-    encounter.optionalRules,
+    encounter,
   );
   if (playerUnits.length === 0) {
     errors.push('Player force has no assigned units');
@@ -188,7 +189,7 @@ export function buildGameUnitsFromEncounter(
         opponentForce,
         GameSide.Opponent,
         resolvers.getPilotById,
-        encounter.optionalRules,
+        encounter,
       );
       if (opponentUnits.length === 0) {
         errors.push('Opponent force has no assigned units');
@@ -208,9 +209,13 @@ function assignmentsToGameUnits(
   force: IForce,
   side: GameSide,
   getPilotById: (id: string) => IPilot | null,
-  optionalRules: readonly string[],
+  { optionalRules, mapConfig }: IEncounter,
 ): readonly IGameUnit[] {
   const units: IGameUnit[] = [];
+  const arrivalOf = arrivalsOfSide(
+    force.assignments.flatMap(({ id, unitId }) => (unitId ? [id] : [])),
+    mapConfig.arrivals,
+  );
 
   for (const assignment of force.assignments) {
     if (!assignment.unitId) continue;
@@ -229,6 +234,7 @@ function assignmentsToGameUnits(
         optionalRules,
         assignment.position,
       ),
+      ...arrivalOf(assignment.id),
     });
   }
 

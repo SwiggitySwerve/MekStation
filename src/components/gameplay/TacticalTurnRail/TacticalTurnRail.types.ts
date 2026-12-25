@@ -45,6 +45,8 @@ export interface IRailUnit {
   readonly shortName?: string;
   readonly side: GameSide | null;
   readonly status: UnitRailStatus;
+  /** The computer plays it for its side. */
+  readonly playedBy?: 'computer';
   /** Prone units still act (stand attempt); the token flags the posture. */
   readonly prone?: boolean;
 }

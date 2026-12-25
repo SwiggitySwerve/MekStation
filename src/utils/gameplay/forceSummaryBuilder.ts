@@ -16,10 +16,13 @@
 
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { AssignedDesignUnit } from '@/types/campaign/AssignedDesign';
+import type { IBattleAlly } from '@/types/campaign/ContractBattle';
 import type { IAssignment, IForce } from '@/types/force';
 import type { IPilot } from '@/types/pilot';
 
+import { DEFAULT_GUNNERY, DEFAULT_PILOTING } from '@/constants/PilotConstants';
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
+import { allyAssignments } from '@/lib/battle-session/allyAssignments';
 import { fetchAssignedDesign } from '@/lib/campaign/fetchAssignedDesign';
 import { getOwnedSPADefinition, spaNoEffect } from '@/lib/spa';
 import {
@@ -334,33 +337,61 @@ async function resolvePreBattleCampaignContext(
   };
 }
 
+/** An employer's unit as the briefing lists it. */
+export interface IBriefedAlly {
+  readonly name: string;
+  readonly battleValue: number;
+}
+
+/** The employer's units, with the skills they fight at. */
+async function allyInputs(
+  allies: readonly IBattleAlly[],
+): Promise<readonly IForceSummaryUnitInput[]> {
+  return Promise.all(
+    allyAssignments(allies, 0).map(async (slot) => ({
+      ...toUnitInput(
+        slot,
+        [],
+        await resolveBrowserForceUnit(slot, {}).catch(() => null),
+      ),
+      gunnery: DEFAULT_GUNNERY,
+      piloting: DEFAULT_PILOTING,
+    })),
+  );
+}
+
 export async function buildPreBattleForceSummaries({
   playerForce,
   opponentForce,
   pilots,
   campaignId,
+  allies = [],
 }: {
   readonly playerForce: IForce | undefined;
   readonly opponentForce: IForce | undefined;
   readonly pilots: readonly IPilot[];
   readonly campaignId?: string | null;
+  /** Units beside the player's force; its summary counts them. */
+  readonly allies?: readonly IBattleAlly[];
 }): Promise<{
   readonly playerSummary: IForceSummary | null;
   readonly opponentSummary: IForceSummary | null;
+  readonly briefedAllies: readonly IBriefedAlly[];
 }> {
   const playerCampaignContext = await resolvePreBattleCampaignContext(
     campaignId,
     playerForce,
   );
-  const [playerSummary, opponentSummary] = await Promise.all([
+  const [playerInput, allyUnits, opponentSummary] = await Promise.all([
     playerForce
-      ? buildForceSummary({
+      ? buildForceSummaryInput({
           side: GameSide.Player,
           force: playerForce,
           pilots,
           ...playerCampaignContext,
         })
       : Promise.resolve(null),
+    allyInputs(allies),
     opponentForce
       ? buildForceSummary({
           side: GameSide.Opponent,
@@ -369,7 +400,19 @@ export async function buildPreBattleForceSummaries({
         })
       : Promise.resolve(null),
   ]);
-  return { playerSummary, opponentSummary };
+  return {
+    playerSummary:
+      playerInput &&
+      deriveForceSummary({
+        ...playerInput,
+        units: [...playerInput.units, ...allyUnits],
+      }),
+    opponentSummary,
+    briefedAllies: allyUnits.map(({ battleValue }, index) => ({
+      name: allies[index].name,
+      battleValue,
+    })),
+  };
 }
 
 /**

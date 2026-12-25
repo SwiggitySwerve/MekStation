@@ -6,7 +6,10 @@ import type {
 } from '@/types/campaign/Prisoner';
 
 import { PILOT_TEMPLATES } from '@/constants/PilotConstants';
-import { isContractInert } from '@/types/campaign/ContractLifecycleRules';
+import {
+  hasContractStarted,
+  isContractInert,
+} from '@/types/campaign/ContractLifecycleRules';
 import { MissionStatus } from '@/types/campaign/enums';
 import { isContract } from '@/types/campaign/Mission';
 import { PilotExperienceLevel } from '@/types/pilot';
@@ -29,7 +32,8 @@ export const hasActiveContract = (campaign: ICampaign): boolean =>
     (mission) =>
       isContract(mission) &&
       mission.status === MissionStatus.ACTIVE &&
-      !isContractInert(mission),
+      !isContractInert(mission) &&
+      hasContractStarted(mission, campaign.currentDate),
   );
 
 /** A monthly offer is for a tenth of the prisoners, at least one (PrisonerRansomEvent.java:61). */

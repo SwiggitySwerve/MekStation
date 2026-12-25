@@ -146,6 +146,11 @@ function PilotRosterRow({
               Commander
             </CampaignFact>
           )}
+          <span>
+            {[pilot.primaryRole, pilot.secondaryRole]
+              .filter(Boolean)
+              .join(' · ')}
+          </span>
           {age !== undefined && <span>Age {age}</span>}
           <CampaignFact icon="star" word="XP">
             {xp}
@@ -273,6 +278,7 @@ export default function PersonnelPage(): React.ReactElement {
       subtitle={campaign.name}
       maxWidth="wide"
       breadcrumbs={shell.breadcrumbs}
+      hideBreadcrumbsOnPhone
     >
       <CampaignNavigation
         campaignId={campaign.id}

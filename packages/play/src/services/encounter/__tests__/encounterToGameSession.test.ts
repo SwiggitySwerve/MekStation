@@ -89,6 +89,33 @@ function makePilot(id: string, gunnery = 3, piloting = 4): IPilot {
   };
 }
 
+it('starts a battle with the late units still on their way', () => {
+  const encounter = makeEncounter();
+  const forces = [makeForce('player', 2), makeForce('opponent', 3)];
+  const { units } = buildGameUnitsFromEncounter(
+    {
+      ...encounter,
+      playerForce: { forceId: 'player' } as IEncounter['playerForce'],
+      opponentForce: { forceId: 'opponent' } as IEncounter['opponentForce'],
+      mapConfig: {
+        ...encounter.mapConfig,
+        arrivals: { 'player-assign-2': 4, 'opponent-assign-3': 6 },
+      },
+    },
+    {
+      getForceById: (id) => forces.find((force) => force.id === id) ?? null,
+      getPilotById: (id) => makePilot(id),
+    },
+  );
+  expect(units.map(({ arrivesOnTurn }) => arrivesOnTurn)).toEqual([
+    undefined,
+    4,
+    undefined,
+    undefined,
+    6,
+  ]);
+});
+
 describe('buildGameConfigFromEncounter', () => {
   it('maps mapConfig.radius into mapRadius', () => {
     const encounter = makeEncounter({

@@ -306,6 +306,11 @@ export interface ICampaignOptions
   /** Set to let ECM suites, communications and consoles make ghost targets. */
   readonly ghostTargets?: boolean;
   readonly useAtBScenarios?: boolean;
+  /**
+   * Units from outside the battle's company arrive on a later turn
+   * (`missionArrivals.ts`). Absent in older saves, where all start on the map.
+   */
+  readonly reinforcementsArriveLater?: boolean;
   readonly difficultyMultiplier?: number;
 
   readonly maxUnitsPerLance: number;

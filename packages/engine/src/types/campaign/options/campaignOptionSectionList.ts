@@ -210,6 +210,11 @@ export const CAMPAIGN_OPTION_SECTIONS: readonly IOptionSection[] = [
       { key: 'repaySalvageOverage' },
       { key: 'useClanSalvageClause', about: ['units'] },
       { key: 'useAtBScenarios' },
+      {
+        key: 'reinforcementsArriveLater',
+        whenAbsent: false,
+        ...on.weeklyBattles,
+      },
       { key: 'difficultyMultiplier', ...on.weeklyBattles },
       { key: 'useContractEvents', ...on.weeklyBattles },
       { key: 'usePrisonerEvents' },

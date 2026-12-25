@@ -17,6 +17,8 @@ Everything is an allow-list. A new field of a unit, of the state or of an
 event does not compile until somebody decides who may know it, and unknown
 data is left out at run time. The last step drops every value and key that is
 the id of a unit the audience has never had a contact for.
+A list of which the audience may see nothing is left out: an empty one would
+tell that the other side has entries.
 
 ## Rules
 
@@ -59,6 +61,12 @@ the id of a unit the audience has never had a contact for.
   event of the battle (`UnitRevealed`): the side that is told sees it at
   once, the owner and the watchers after the battle. What is told is kept like
   what was found, and a unit out of sight is marked as one last seen there.
+- A game master without a side may correct the battle, one who plays may not.
+  A correction of a unit is told to its owner and to whoever sees the unit
+  where the correction leaves it, with the new value only if they know that
+  much of the unit. A unit put out of sight is not said to have gone anywhere;
+  a rescue is seen by whoever saw the unit. Initiative and objectives are told
+  to everyone, as ever.
 - After the battle everything is shown to everyone.
 
 ## What stays visible

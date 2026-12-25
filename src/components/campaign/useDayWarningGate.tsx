@@ -1,10 +1,12 @@
 /**
  * The one way a screen moves the campaign clock: with nothing to warn about the
- * advance runs at once, otherwise the player is asked first.
+ * advance runs at once, otherwise the player is asked first. Days that did not
+ * pass because the pilots could not be loaded are offered again.
  */
 import Link from 'next/link';
 import React, { useCallback, useRef, useState } from 'react';
 
+import type { MaybePromise } from '@/stores/campaign/useCampaignStore.types';
 import type { Money } from '@/types/campaign/Money';
 
 import { Button } from '@/components/ui/Button';
@@ -13,14 +15,19 @@ import {
   dayAdvanceWarnings,
   type IDayWarning,
 } from '@/lib/campaign/dayWarnings';
+import { daysAwaitPilotVault } from '@/lib/campaign/processors/pilotVaultReadiness';
 import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
+import { usePilotStore } from '@/stores/usePilotStore';
+
+/** Plays the days; the answer is empty when they did not pass. */
+type Advance = (withoutPilotRecords: boolean) => MaybePromise<unknown>;
 
 export interface IDayWarningGate {
   /** Runs `advance` for `days`, at once or after the player confirms. */
   readonly guard: (
     days: number,
-    advance: () => void,
+    advance: Advance,
     departureFee?: Money,
   ) => void;
   /** Render this on the screen that calls `guard`. */
@@ -30,8 +37,26 @@ export interface IDayWarningGate {
 export function useDayWarningGate(): IDayWarningGate {
   const store = useCampaignStore();
   // Held in a ref and taken once, so a second press cannot advance twice.
-  const held = useRef<(() => void) | null>(null);
+  const held = useRef<Advance | null>(null);
   const [warnings, setWarnings] = useState<readonly IDayWarning[]>([]);
+  const [lacksPilots, setLacksPilots] = useState(false);
+
+  const run = useCallback(
+    async (advance: Advance, withoutPilotRecords = false): Promise<void> => {
+      const passed = await advance(withoutPilotRecords);
+      const { campaign } = store.getState();
+      if (
+        passed ||
+        !campaign ||
+        usePilotStore.getState().error === null ||
+        !daysAwaitPilotVault(campaign, campaignDayStores)
+      )
+        return;
+      held.current = advance;
+      setLacksPilots(true);
+    },
+    [store],
+  );
 
   const guard = useCallback<IDayWarningGate['guard']>(
     (days, advance, departureFee) => {
@@ -46,26 +71,58 @@ export function useDayWarningGate(): IDayWarningGate {
               departureFee,
             });
       if (found.length === 0) {
-        advance();
+        void run(advance);
         return;
       }
       held.current = advance;
       setWarnings(found);
     },
-    [store],
+    [store, run],
   );
 
   const cancel = (): void => {
     held.current = null;
     setWarnings([]);
+    setLacksPilots(false);
   };
-  const confirm = (): void => {
+  const confirm = (withoutPilotRecords = false): void => {
     const advance = held.current;
     cancel();
-    advance?.();
+    if (advance) void run(advance, withoutPilotRecords);
   };
 
-  const dialog = (
+  const dialog = lacksPilots ? (
+    <Dialog
+      isOpen
+      onClose={cancel}
+      title="The Pilots Could Not Be Loaded"
+      footer={
+        <>
+          <Button variant="secondary" onClick={cancel}>
+            Cancel
+          </Button>
+          <Button variant="secondary" onClick={() => confirm(true)}>
+            Advance Without Pilot Records
+          </Button>
+          <Button variant="primary" onClick={() => confirm()}>
+            Try Again
+          </Button>
+        </>
+      }
+    >
+      <div
+        className="text-text-theme-primary space-y-3 text-sm"
+        data-testid="day-lacks-pilots"
+      >
+        <p>No day has passed. Check the connection and try again.</p>
+        <p>
+          Without their records the pilots miss training, ageing and awards for
+          these days, and they do not get them later. A finished battle waits
+          until the pilots load.
+        </p>
+      </div>
+    </Dialog>
+  ) : (
     <Dialog
       isOpen={warnings.length > 0}
       onClose={cancel}
@@ -75,7 +132,7 @@ export function useDayWarningGate(): IDayWarningGate {
           <Button variant="secondary" onClick={cancel}>
             Cancel
           </Button>
-          <Button variant="primary" onClick={confirm}>
+          <Button variant="primary" onClick={() => confirm()}>
             Advance Anyway
           </Button>
         </>

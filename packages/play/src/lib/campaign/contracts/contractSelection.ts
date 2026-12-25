@@ -46,20 +46,23 @@ const BARE_NAMES: readonly string[] = [
   'Interstellar Expeditions',
 ];
 
+/** "House Davion" for the five Great Houses, "Clan Wolf" for Clans. */
+export function factionTitle(faction: string): string {
+  if (HOUSE_EMPLOYERS.includes(faction)) return `House ${faction}`;
+  return CLAN_EMPLOYERS.includes(faction) ? `Clan ${faction}` : faction;
+}
+
 /**
- * A contract's name: "for House Davion" for the five Great Houses, "for Clan
- * Wolf" for Clans, and "for the Taurian Concordat" for the rest where English
- * wants the article.
+ * A contract's name: "for House Davion", "for Clan Wolf", and "for the Taurian
+ * Concordat" for the rest where English wants the article.
  */
 export function generateContractName(type: string, employer: string): string {
-  if (HOUSE_EMPLOYERS.includes(employer)) {
-    return `${type} for House ${employer}`;
-  }
-  if (CLAN_EMPLOYERS.includes(employer)) return `${type} for Clan ${employer}`;
-  if (BARE_NAMES.includes(employer) || employer.startsWith('Clan ')) {
-    return `${type} for ${employer}`;
-  }
-  return `${type} for the ${employer}`;
+  const title = factionTitle(employer);
+  const bare =
+    title !== employer ||
+    BARE_NAMES.includes(employer) ||
+    employer.startsWith('Clan ');
+  return `${type} for ${bare ? '' : 'the '}${title}`;
 }
 
 /**

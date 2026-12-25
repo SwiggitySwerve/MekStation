@@ -39,8 +39,10 @@ a hosted battle, the computer and the simulator use these same functions.
   (`AreaEffectHelper.java:479-740`). Every trooper of a battle armor squad takes
   all of it. A platoon takes it doubled, and doubled again in the open.
   Reflective armor takes double, as from a physical blow.
-- Woods take double. A building takes triple in the hex that is hit and double
-  next to it (`TWGameManager.java:32170-32195`); it shields nobody.
+- Woods and ice take double; what stood on broken ice falls in before the blast
+  reaches it (`TWGameManager.java:12153-12163`). A building takes triple in the
+  hex that is hit and double next to it (`TWGameManager.java:32170-32195`); it
+  shields nobody.
 - All other fire of the phase goes first, so a unit shoots before it is hit.
 - Firing artillery keeps the unit free to fire its other weapons. The hex is its
   target for the penalty of a second target.

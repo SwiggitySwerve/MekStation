@@ -38,6 +38,7 @@ import {
   useCampaignStore,
 } from '@/stores/campaign/useCampaignStore';
 import { createCampaign } from '@/types/campaign/Campaign';
+import { LIFECYCLE_RULES_READER_MAX } from '@/types/campaign/ContractLifecycleRules';
 
 type Shape = 'sweep' | 'populated';
 type Version = 'unversioned' | 'v1' | 'newer-slot';
@@ -106,7 +107,10 @@ function campaignFixture(shape: Shape, version: Version) {
     };
   }
   if (version === 'newer-slot') {
-    const contract = { ...stagedContract(), lifecycleRulesVersion: 3 };
+    const contract = {
+      ...stagedContract(),
+      lifecycleRulesVersion: LIFECYCLE_RULES_READER_MAX + 1,
+    };
     campaign = { ...campaign, missions: new Map([[contract.id, contract]]) };
   }
 
@@ -120,7 +124,7 @@ function savedResponse(record: SerializedCampaign): Response {
   return { ok: true, status: 200, json: async () => record } as Response;
 }
 
-/** The server's reader gate: this build reads rules 2, the record needs 3. */
+/** The server's reader gate: the record needs rules this build cannot read. */
 function refusedResponse(): Response {
   return {
     ok: false,
@@ -131,8 +135,8 @@ function refusedResponse(): Response {
         status: 426,
         code: LIFECYCLE_UNSUPPORTED_CODE,
         reason: 'lifecycle-rules-unsupported',
-        requiredLifecycleRules: 3,
-        readerLifecycleRules: 2,
+        requiredLifecycleRules: LIFECYCLE_RULES_READER_MAX + 1,
+        readerLifecycleRules: LIFECYCLE_RULES_READER_MAX,
         source: 'stored',
       }),
   } as Response;

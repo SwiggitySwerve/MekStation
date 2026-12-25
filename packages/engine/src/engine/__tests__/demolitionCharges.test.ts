@@ -125,6 +125,46 @@ describe('demolition charges', () => {
     expect(state(battle).demolitionCharges).toEqual([]);
   });
 
+  // DetonateChargesDialog.java: the player ticks the ones that go.
+  it('explode one at a time when the order names one', () => {
+    const battle = battleAt(500);
+    const each = Math.round(
+      state(battle).units.attacker.structure.platoon! * 1.14,
+    );
+    for (const turns of [1, 2, 2]) {
+      layFor(battle, turns);
+      battle.session.giveUnitOrder('attacker', 'set-charges');
+      battle.nextWeaponPhase();
+    }
+    const sizes = () =>
+      state(battle).demolitionCharges?.map(({ damage }) => damage);
+    expect(sizes()).toEqual([each, 2 * each, 2 * each]);
+
+    const charge = { hex: { q, r }, damage: 2 * each };
+    for (const wrong of [
+      { ...charge, damage: 3 * each },
+      { ...charge, hex: { q, r: r + 1 } },
+    ]) {
+      const { events } = battle.session.getSession();
+      battle.session.giveUnitOrder('attacker', 'detonate-charges', {
+        charge: wrong,
+      });
+      expect(battle.session.getSession().events).toHaveLength(events.length);
+    }
+    battle.session.giveUnitOrder('attacker', 'detonate-charges', { charge });
+    battle.nextWeaponPhase();
+    expect(blasts(battle).map(({ damage }) => damage)).toEqual([2 * each]);
+    expect(sizes()).toEqual([each, 2 * each]);
+
+    // Several may be named in one turn, and all go without a name.
+    battle.session.giveUnitOrder('attacker', 'detonate-charges', { charge });
+    battle.session.giveUnitOrder('attacker', 'detonate-charges');
+    battle.nextWeaponPhase();
+    expect(blasts(battle)).toHaveLength(3);
+    expect(sizes()).toEqual([]);
+    expectReloads(battle.session.getSession());
+  });
+
   it('are set by themselves after six turns and bring the building down', () => {
     const battle = layFor(battleAt(40), 7);
     expect(state(battle).units.attacker.layingCharges).toBeUndefined();

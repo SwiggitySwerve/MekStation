@@ -349,7 +349,7 @@ async function buildWorld(
   const id = store.getState().campaign!.id;
   useCampaignRosterStore.getState().initRoster(id);
   useCampaignRosterStore.getState().addPilot(pilotEntry());
-  usePilotStore.setState({ pilots: [vaultPilot()] });
+  usePilotStore.setState({ pilots: [vaultPilot()], vaultLoaded: true });
   store.setState({
     pendingBattleOutcomes: [outcome('m-1'), outcome('m-bad')],
   });

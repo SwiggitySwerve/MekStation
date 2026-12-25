@@ -63,6 +63,26 @@ export function aerospaceControlModifier(input: {
   );
 }
 
+/** The target of a piloting roll of `unit` in `state`, with what `causes` add. */
+export function controlRollTarget(
+  unit: IUnitGameState,
+  state: IAerospaceCombatState,
+  causes: number,
+): number {
+  return (
+    (unit.piloting ?? 5) +
+    // A tired crew's +1 is part of every piloting roll (Entity.java:8957).
+    pilotingFatigueModifier(unit) +
+    aerospaceControlModifier({
+      state,
+      causes,
+      pilotWounds: unit.pilotWounds,
+      unitQuirks: unit.unitQuirks,
+      abilities: unit.abilities,
+    })
+  );
+}
+
 export interface IAerospaceControlCheck {
   readonly reason: string;
   readonly targetNumber: number;
@@ -113,6 +133,8 @@ function damageControlTriggers(
     if (event.type !== GameEventType.DamageApplied) continue;
     const payload = event.payload as IDamageAppliedPayload;
     if (payload.unitId !== unitId || payload.damage <= 0) continue;
+    // What its own thrust took from the structure is no damage of the phase.
+    if (payload.phaseDamage === 0) continue;
     damageByPhase.set(
       event.phase,
       (damageByPhase.get(event.phase) ?? 0) + damageTaken(payload),
@@ -188,7 +210,6 @@ export function aerospaceControlChecks(
   // It flew off the map and is in control again (handleFlyOffs, :6449-6497).
   if (state.flight?.exit) return [];
   const piloting = unit.piloting ?? 5;
-  const pilotWounds = unit.pilotWounds;
   const conscious = unit.pilotConscious;
   const startedOut = state.outOfControl === true;
   let outOfControl = startedOut;
@@ -226,17 +247,7 @@ export function aerospaceControlChecks(
       ...edge,
     });
   };
-  // A tired crew's +1 is part of every piloting roll (Entity.java:8957).
-  const target = (added: number) =>
-    piloting +
-    pilotingFatigueModifier(unit) +
-    aerospaceControlModifier({
-      state,
-      causes: added,
-      pilotWounds,
-      unitQuirks: unit.unitQuirks,
-      abilities: unit.abilities,
-    });
+  const target = (added: number) => controlRollTarget(unit, state, added);
 
   const causes = [
     ...flightControlTriggers(state),

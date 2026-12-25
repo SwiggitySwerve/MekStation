@@ -123,14 +123,6 @@ export function frameSlotSheetName(
     : name;
 }
 
-/** Whether a printed slot name is that of an armor or structure type. */
-export function isFrameSlotSheetName(name: string): boolean {
-  const bare = name.replace(/ \[(IS|Clan)\]$/, '');
-  return [...frameSlotKinds().byId.values()].some(
-    ({ token }) => withoutTechBase(token) === bare,
-  );
-}
-
 /** The marker of a cell that older saves wrote with the item's own name, or
  * with its id once they had opened such a save as unknown equipment. */
 export function frameSlotTokenByName(name: string): string | undefined {

@@ -9,6 +9,7 @@ import {
 } from '@/types/gameplay';
 
 import { flownCombatState } from '../aerospace/flightState';
+import { withPodRounds } from '../aerospace/podWeapons';
 import { turretFacingAfterChassisTurn } from '../vehicleFiringArc';
 import { hasPoorPerformance } from './poorPerformance';
 import {
@@ -47,13 +48,14 @@ type DeclaredMovementState = Pick<
   | 'convertedThisTurn'
   | 'movementMpThisTurn'
 > &
-  Partial<Pick<IUnitGameState, 'combatState'>>;
+  Partial<Pick<IUnitGameState, 'ammoState' | 'combatState'>>;
 
 export function declaredMovementState(
   payload: Move,
   unit: IUnitGameState,
 ): DeclaredMovementState {
   const isEvading = payload.movementType === MovementType.Evade;
+  const flown = flownCombatState(payload, unit);
   return {
     position: payload.to,
     facing: payload.facing,
@@ -72,7 +74,10 @@ export function declaredMovementState(
     evasionBonus: isEvading ? 1 : undefined,
     sprintedThisTurn: payload.movementType === MovementType.Sprint,
     ...(payload.conversionStepCount ? { convertedThisTurn: true } : {}),
-    ...flownCombatState(payload, unit),
+    ...flown,
+    ...(payload.flight?.bombs
+      ? { ammoState: withPodRounds({ ...unit, ...flown }).ammoState }
+      : {}),
     ...(hasPoorPerformance(unit) ? { movementMpThisTurn: payload.mpUsed } : {}),
   };
 }

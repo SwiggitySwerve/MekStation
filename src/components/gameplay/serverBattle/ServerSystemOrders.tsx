@@ -24,9 +24,11 @@ import { mayOrderTurretJamCleared } from '@/utils/gameplay/vehicleTurretLifecycl
 import { BattleOutlet, useBattleSurface } from '../compactBattle/BattleSurface';
 import { commandMenuItems, MapMenuOrders } from '../compactBattle/MapMenu';
 import { AmmoDumpShelf } from '../TacticalActionDock/AmmoDumpShelf';
+import { ChargeList } from '../TacticalActionDock/ChargeList';
 import {
   buildUnitSystemCommands,
   isAmmoDumpCommand,
+  isChargeCommand,
 } from '../TacticalActionDock/commands/facingCommands';
 import { buildBoosterCommands } from '../TacticalActionDock/commands/movementCommands';
 import { buildMovementStateOrderCommands } from '../TacticalActionDock/commands/movementStateOrderCommands';
@@ -42,6 +44,7 @@ import {
 import { useTacticalCommandDispatch } from '../TacticalActionDock/useTacticalCommandDispatch';
 import {
   boosterOrdersFor,
+  chargeOrdersFor,
   detonationAmountFor,
   stealthArmorOrderFor,
   weaponJamOrdersFor,
@@ -77,6 +80,7 @@ export function ServerSystemOrders({
       activeUnitStealthArmorOrder: stealthArmorOrderFor(session, unitId),
       activeUnitEquipmentOrders: equipmentOrders(session, unitId),
       activeUnitOrders: availableUnitOrders(session, unitId),
+      activeUnitCharges: chargeOrdersFor(session, unitId),
       activeUnitDetonation: detonationAmountFor(session, unitId),
     }),
     ...buildBoosterCommands(boosterOrdersFor(session, unitId)),
@@ -102,10 +106,16 @@ export function ServerSystemOrders({
     />
   );
   const dumps = commands.filter(isAmmoDumpCommand);
+  const charges = commands.filter(isChargeCommand);
   return (
     <>
       <BattleOutlet into="systems">
-        {commands.filter((command) => !dumps.includes(command)).map(button)}
+        <ChargeList>{charges.map(button)}</ChargeList>
+        {commands
+          .filter(
+            (command) => !dumps.includes(command) && !charges.includes(command),
+          )
+          .map(button)}
         {shooting && dumps.length > 0 && (
           <AmmoDumpShelf>{dumps.map(button)}</AmmoDumpShelf>
         )}

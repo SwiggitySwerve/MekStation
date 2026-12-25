@@ -46,6 +46,7 @@ _Source:_ `openspec/planning/2026-09-12-roadmap-completion/roadmap.json`, `OD-mv
 - **Old matches** (24 December 2026). Finished battles and their replays stay until the player deletes them. Lobbies that never started are removed after a week.
 - **The warning about uneven sides stays at 20% Battle Value** (24 December 2026).
 - **A friend at home may join a battle** (24 December 2026), with the known limits: the host turns it on, a code is needed, the connection is not encrypted.
+- **The home door during a battle** (25 December 2026). On the host's own computer the present or the first host may open it with a new code. The first host may take the role back after 60 seconds, only while the present host is away. While a battle runs only its players get in; a friend whose browser lost its sign-in stays out. Built.
 - **An imported export file takes control of its solo campaigns** (24 December 2026), in the desktop app only. The old computer keeps its own copy.
 - **Lost troopers are replaced by unnamed replacements** (24 December 2026), bought between battles. A trooper has no name or record.
 - **Units per hex follow MegaMek** (24 December 2026): two per side and four in all, with its exceptions. Two 'Mechs never share a hex unless grappled. When a hex gets too full, the unit that came last leaves, where MegaMek rolls a die (chosen by an agent).
@@ -155,6 +156,7 @@ Answers of 25 December 2026.
 - **Faster campaign saves keep the check for damaged data** (#3972), even if they gain less speed.
 - **The match server is loaded only when somebody plays online.** Built.
 - **A sign-in token issued later than it expires is refused.** Built.
+- **Joining a lobby keeps the sign-in while the page changes:** the token, never the password, in this tab's storage only, from just before the change, and no longer than the token is valid. Known limit: if the server is gone at that moment, the token stays in the tab until the lobby is opened again or the tab is closed. Built.
 - **Copied sign-in and permission code is joined** without a change in behavior, in a pull request of its own with a separate review. Built.
 - **Unused sign-in, permission and migration helpers are removed, and so are the unused vault versions and public routes.** Their table and data stay. Built.
 - **Finished migrations may be tidied** if every old database still ends the same. Built once, for the database clean-up (#4035); the yes covered that change only.
