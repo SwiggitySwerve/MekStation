@@ -38,6 +38,7 @@ import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runt
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 import { mayGiveUnitOrder } from '@/utils/gameplay/unitOrders';
+import { viewerKnownSessionUnits } from '@/utils/gameplay/viewerVisibility';
 import { entryAt } from '@/utils/indexed';
 
 import {
@@ -127,7 +128,11 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
     };
   }
   if (phase === GamePhase.WeaponAttack) {
-    const bombing = chooseAIBombing(session, unitId, grid);
+    const bombing = chooseAIBombing(
+      session,
+      unitId,
+      viewerKnownSessionUnits(session, grid, unit.side),
+    );
     if (bombing)
       return {
         kind: 'Bomb',
