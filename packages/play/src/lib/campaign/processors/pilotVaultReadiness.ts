@@ -3,7 +3,7 @@
  * roster patch (RULES.md), so it must not apply against a vault that never
  * loaded. The pilot store is not persisted: a campaign page opened after a
  * reload holds an empty vault, and applying then would move the roster and
- * lose the record for good (review F1, row 2.3.13 PR3a round 2).
+ * lose the record for good.
  */
 
 import type { ICampaign } from '@/types/campaign/Campaign';

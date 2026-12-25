@@ -52,9 +52,7 @@ export interface ICampaignLoan {
   readonly status: CampaignLoanStatus;
 }
 
-// =============================================================================
 // Loan Math (fixed at creation time)
-// =============================================================================
 
 /**
  * Compute the total amount repayable over the loan term:

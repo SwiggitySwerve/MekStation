@@ -6,9 +6,7 @@ import { itemAt } from '@/utils/indexed';
 
 import type { IQuirkCatalogEntry } from './types';
 
-// =============================================================================
 // Quirk ID Constants
-// =============================================================================
 
 /** Unit quirk identifiers — match the string values used in MTF/BLK quirk lines */
 export const UNIT_QUIRK_IDS = {
@@ -95,9 +93,7 @@ export const WEAPON_QUIRK_IDS = {
   AMMO_FEED_PROBLEMS: 'ammo_feed_problems',
 } as const;
 
-// =============================================================================
 // Quirk Catalog
-// =============================================================================
 
 const NO_BATTLE_EFFECT = 'No effect in battle';
 

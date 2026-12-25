@@ -1,5 +1,5 @@
 /**
- * Versioned viewer-audience projector (authority-audit PR 6).
+ * Versioned viewer-audience projector.
  *
  * Replay projectors (ReplayProjectorRegistry) decide how an event
  * changes replay STATE. This registry is a different axis: it decides

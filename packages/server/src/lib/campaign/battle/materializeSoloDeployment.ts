@@ -5,9 +5,11 @@
  * transaction, so a refusal here or in its final preview leaves no rows.
  */
 import type { ISoloCampaignAccess } from '@/types/campaign/SoloCampaign';
+import type { IEnvironmentalConditions } from '@/types/gameplay';
 import type { EncounterMission } from '@/types/scenario/BattleMission';
 
 import { DEFAULT_PILOT_SKILLS } from '@/constants/PilotConstants';
+import { battleConditions } from '@/constants/scenario/battleConditions';
 import { authoritativeStateFromSerializedCampaign } from '@/lib/campaign/authority/campaignSourceGenesis';
 import {
   readSoloAuthority,
@@ -55,6 +57,8 @@ export interface ISoloDeploymentRequest {
   readonly opponentRef?: string;
   readonly minefields?: IMinefieldSetting;
   readonly mission?: EncounterMission;
+  readonly customObjective?: string;
+  readonly conditions?: IEnvironmentalConditions;
 }
 
 function created(result: { success: boolean; id?: string; error?: string }) {
@@ -201,11 +205,17 @@ export function materializeSoloDeployment(
       playerDeploymentZone: 'south',
       opponentDeploymentZone: 'north',
       minefields: input.minefields,
+      conditions: input.conditions && battleConditions(input.conditions),
     },
     victoryConditions: [
       input.mission
         ? { type: VictoryConditionType.Mission, mission: input.mission }
-        : { type: VictoryConditionType.DestroyAll },
+        : input.customObjective
+          ? {
+              type: VictoryConditionType.Custom,
+              description: input.customObjective,
+            }
+          : { type: VictoryConditionType.DestroyAll },
       { type: VictoryConditionType.TurnLimit, turnLimit: input.turnLimit },
     ],
   });

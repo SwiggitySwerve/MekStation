@@ -30,9 +30,7 @@ import {
 } from './weight';
 import { PROTO_MAX_TONNAGE, PROTO_MIN_TONNAGE } from './weightClass';
 
-// =============================================================================
 // Result type
-// =============================================================================
 
 /** Severity of a validation finding */
 export type ValidationSeverity = 'error' | 'warning';
@@ -51,9 +49,7 @@ export interface ValidationRuleResult {
   findings: ValidationFinding[];
 }
 
-// =============================================================================
 // Input types
-// =============================================================================
 
 /** Minimal build snapshot fed to each validator */
 export interface ProtoMechBuildSnapshot {
@@ -66,9 +62,7 @@ export interface ProtoMechBuildSnapshot {
   equipmentPlacements: readonly ProtoEquipmentPlacement[];
 }
 
-// =============================================================================
 // VAL-PROTO-TONNAGE
-// =============================================================================
 
 /** Rule ID constant — exported so test fixtures can reference it */
 export const RULE_PROTO_TONNAGE = 'VAL-PROTO-TONNAGE';
@@ -189,9 +183,7 @@ export function getProtoSourceConstructionErrors(
   return errors;
 }
 
-// =============================================================================
 // VAL-PROTO-MP
-// =============================================================================
 
 /** Rule ID constant */
 export const RULE_PROTO_MP = 'VAL-PROTO-MP';

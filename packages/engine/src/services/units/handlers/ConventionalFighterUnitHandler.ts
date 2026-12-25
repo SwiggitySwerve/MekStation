@@ -41,9 +41,7 @@ import {
   serializeConfigurationWithRulesLevel,
 } from './unitHandlerShared';
 
-// ============================================================================
 // Conventional Fighter Unit Handler
-// ============================================================================
 
 /**
  * Handler for conventional fighter units

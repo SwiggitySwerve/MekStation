@@ -2,8 +2,7 @@
  * Campaign Bay Selectors
  *
  * Typed read selectors over the frozen `ICampaignInventory` projection
- * (CP1 — `add-campaign-combat-loop`) consumed by the post-battle bay UI
- * (CP2a — `add-campaign-bay-ui`).
+ * consumed by the post-battle bay UI.
  *
  * The inventory is attached to the campaign as `campaign.campaignInventory`
  * by the `inventoryProjectionProcessor` (a `CLEANUP`-phase day processor).
@@ -137,7 +136,7 @@ export function groupRepairBayByUnit(
 /**
  * Sum the recovered value of every salvage item the player has accepted.
  *
- * This is the running mercenary-share value total (design D5): a PURE
+ * This is the running mercenary-share value total: a PURE
  * projection over item `status` — only `accepted` items contribute, so
  * toggling one item's status recomputes the total without any
  * incremental accumulator that could double-count (design Risk note).

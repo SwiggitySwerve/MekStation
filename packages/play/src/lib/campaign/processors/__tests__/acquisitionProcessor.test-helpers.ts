@@ -14,7 +14,9 @@ import { Money } from '@/types/campaign/Money';
 
 import { addCampaignDays } from '../../campaignCalendar';
 import { _resetDayPipeline } from '../../dayPipeline';
-import { acquisitionProcessor } from '../acquisitionProcessor';
+import { createAcquisitionProcessor } from '../acquisitionProcessor';
+
+const acquisitionProcessor = createAcquisitionProcessor();
 
 // =============================================================================
 // Test Helpers

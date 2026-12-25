@@ -1,6 +1,5 @@
 /**
- * Viewer timeline and export application service
- * (authority-audit PR 9, design D2/D4/D5).
+ * Viewer timeline and export application service.
  *
  * Server application functions later HTTP routes will call. This module
  * does not register routes. Every public entrypoint:
@@ -101,7 +100,7 @@ export class ViewerHistoryService {
   /**
    * Gated export snapshot: (1) full projected stream via project(),
    * no cursor; (2) the same redacted timeline as readTimeline; (3)
-   * each privateRef through PR 5 exportView. Projection failure
+   * each privateRef through exportView. Projection failure
    * throws before timeline or private composition so the caller
    * never observes a partial export.
    */
@@ -166,7 +165,7 @@ export class ViewerHistoryService {
 
 /**
  * Applies player vs GM timeline redaction across a session page.
- * Why: the audit repository is infrastructure-internal (design D2)
+ * Why: the audit repository is infrastructure-internal
  * and returns actor principal ids plus committed revision ranges;
  * only the GM variant may carry those raw authority positions. Rejected
  * attempts are sender-only before either role-specific mapping runs.
@@ -237,7 +236,7 @@ function mapGmTimelineEntry(row: IActionAuditRecord): IGmTimelineEntry {
 }
 
 /**
- * Loads each requested private ref through PR 5 exportView only.
+ * Loads each requested private ref through exportView only.
  * Missing refs (null) are omitted; this module never opens the
  * private table itself.
  */
@@ -268,9 +267,9 @@ async function collectPrivateExportViews(
 
 /**
  * One private ref. Default path is payload-free. includePrivate true
- * uses the PR 5 gm-gated path (which audits export-attempt).
+ * uses the gm-gated path (which audits export-attempt).
  *
- * Deny-by-default law: the PR 5 includePrivate gate throws
+ * Deny-by-default law: the includePrivate gate throws
  * access-denied for a non-gm (and records the denied attempt). This
  * composition CATCHES that typed denial and falls back to the payload-
  * free default shape. Silent default, not a typed refusal, so a player

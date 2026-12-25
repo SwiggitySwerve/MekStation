@@ -1,5 +1,5 @@
 /**
- * Replay surface gate (replay-safety PR 19A).
+ * Replay surface gate.
  *
  * The shared validation + identity-reporting layer every replay surface
  * rides: cold recovery and snapshot hydration route their OBJECT-BACKED
@@ -200,7 +200,7 @@ export function gateReplaySurfaceHistory(
       // Bind the record's JSON IMAGE: live/stored event objects may
       // carry keys whose value is `undefined` (structured clone keeps
       // them; JSON has no such value) and non-finite numbers
-      // (Infinity/NaN image to null - exactly the PR-18 stored forms),
+      // (Infinity/NaN image to null - exactly the stored forms),
       // and the canonical encoding rightly refuses both. Every
       // byte-backed surface reads the JSON serialization, so the JSON
       // image IS the stored form this object-backed surface binds and

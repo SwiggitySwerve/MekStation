@@ -1,5 +1,5 @@
 /**
- * Combat battle-armor baseline schema pack (replay-safety PR 10).
+ * Combat battle-armor baseline schema pack.
  *
  * Strict concrete v1 payload schemas for the ten battle-armor
  * discriminants the frozen schema-pack-inventory row assigns to this

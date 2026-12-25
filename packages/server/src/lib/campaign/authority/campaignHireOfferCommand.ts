@@ -5,8 +5,8 @@
  * shared pipeline for the same reason: its validation input - the recruit
  * and the price - is not known until a SOURCE read has happened. Both come
  * from the personnel offer the persisted `SerializedCampaign` body holds,
- * never from the caller. A co-op guest used to send a `HirePilot` naming an
- * invented recruit and an invented cost, and the server trusted both.
+ * never from the caller. Otherwise a co-op guest could name an invented
+ * recruit and an invented cost.
  *
  * The market read, the append and the source-row write share one immediate
  * transaction, so a whole-envelope PUT cannot change the offer between the

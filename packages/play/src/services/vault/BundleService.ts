@@ -14,19 +14,13 @@ import type {
 
 import { verifyMessage } from '@/services/vault/IdentityService';
 
-// =============================================================================
-// Constants
-// =============================================================================
-
 /** Current bundle format version */
 export const BUNDLE_VERSION = '1.0.0';
 
 /** File extension for bundle files */
 export const BUNDLE_FILE_EXTENSION = '.mekbundle';
 
-// =============================================================================
 // Bundle Serialization
-// =============================================================================
 
 /**
  * Serialize a bundle to a string (for file export)
@@ -35,9 +29,7 @@ export function serializeBundle(bundle: IShareableBundle): string {
   return JSON.stringify(bundle, null, 2);
 }
 
-// =============================================================================
 // Bundle Parsing
-// =============================================================================
 
 /**
  * Parse a bundle from a string
@@ -129,9 +121,7 @@ export async function parseAndVerifyBundle<T>(
   };
 }
 
-// =============================================================================
 // Bundle Validation
-// =============================================================================
 
 /**
  * Check if a bundle version is compatible

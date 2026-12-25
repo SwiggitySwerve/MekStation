@@ -1,5 +1,5 @@
 /**
- * CampaignMatchHost — the campaign-tier server-authoritative host (CO1).
+ * CampaignMatchHost — the campaign-tier server-authoritative host.
  *
  * The campaign analogue of `ServerMatchHost`. Where `ServerMatchHost`
  * owns one match's authoritative `GameSession` and arbitrates combat
@@ -7,8 +7,7 @@
  * state and arbitrates campaign intents — hiring, contracts, spends,
  * salvage, day advancement.
  *
- * It runs the exact `intent → validate → commit → broadcast` loop the
- * Council's DP2 decision mandated (design D1, D4):
+ * It runs the exact `intent → validate → commit → broadcast` loop:
  *
  *   1. reject if the session is closed,
  *   2. reject if the intent is malformed (zod parse),
@@ -21,7 +20,7 @@
  *   6. broadcast each event to all connected clients.
  *
  * A rejected intent mutates nothing and returns a typed
- * `ICampaignIntentError` (`code: 'INVALID_CAMPAIGN_INTENT'`); the
+ * rejection (`code: 'INVALID_CAMPAIGN_INTENT'`); the
  * connection stays open so the guest can correct and retry — the same
  * contract `ServerMatchHostIntent` uses for combat.
  *
@@ -29,7 +28,7 @@
  * "advance day") and guest-intent-derived events both go through the
  * one `commitEvents` path, so the log is always totally ordered with no
  * gaps — the `IMatchStore` transactional-append guarantee, reused for
- * the campaign tier (design D2 / risk mitigation).
+ * the campaign tier (risk mitigation).
  */
 
 import type {
@@ -114,7 +113,7 @@ export interface ICampaignMatchHostOptions {
   readonly intentContext?: ICampaignIntentContext;
   /**
    * Whether the campaign is journal-native, so every committed command
-   * rewrites its saved row (U35e). Read per question, because a cutover can
+   * rewrites its saved row. Read per question, because a cutover can
    * change it. Absent means snapshot authority.
    */
   readonly isJournalNative?: () => boolean;
@@ -135,7 +134,7 @@ export class CampaignMatchHost {
   private opened = false;
   /**
    * True after a committed batch's applied digest diverged from its
-   * expected digest (D10). The projection was rebuilt from the journal;
+   * expected digest. The projection was rebuilt from the journal;
    * the flag is diagnostic — it records that a divergence occurred.
    */
   private divergenceDetected = false;
@@ -191,7 +190,7 @@ export class CampaignMatchHost {
    * later door behind a permanently rejected promise.
    */
   /**
-   * Run a MULTI-DOOR body as one critical section (finding #78).
+   * Run a MULTI-DOOR body as one critical section.
    *
    * A post-battle reconcile is three doors describing one battle. Walked
    * through the public doors it is three critical sections with two gaps,
@@ -246,9 +245,7 @@ export class CampaignMatchHost {
     return queued;
   }
 
-  // ---------------------------------------------------------------------------
   // Lifecycle
-  // ---------------------------------------------------------------------------
 
   /**
    * Open the shared campaign: commit a `CampaignSnapshotPublished`
@@ -267,8 +264,7 @@ export class CampaignMatchHost {
   /**
    * Close the campaign session. Idempotent. After close, every intent
    * is rejected with `reason: 'session-closed'` and no event commits —
-   * the host-disconnect "session pauses, mirror frozen" contract
-   * (design D6).
+   * the host-disconnect "session pauses, mirror frozen" contract.
    */
   close = (): void => {
     this.closed = true;
@@ -280,9 +276,7 @@ export class CampaignMatchHost {
     return this.closed;
   };
 
-  // ---------------------------------------------------------------------------
   // Subscriptions
-  // ---------------------------------------------------------------------------
 
   /**
    * Register a subscriber for committed campaign events. Returns an
@@ -296,9 +290,7 @@ export class CampaignMatchHost {
     };
   };
 
-  // ---------------------------------------------------------------------------
   // Authoritative state access
-  // ---------------------------------------------------------------------------
 
   /**
    * The host's current authoritative campaign state. A defensive copy
@@ -373,13 +365,11 @@ export class CampaignMatchHost {
    */
   savedThroughAt = (revision: number): number => this.savedThrough.at(revision);
 
-  // ---------------------------------------------------------------------------
   // Intent handling — validate / commit / broadcast
-  // ---------------------------------------------------------------------------
 
   /**
    * Process one campaign intent through the closed-check, malformed-
-   * check, validate, commit, broadcast sequence (design D4).
+   * check, validate, commit, broadcast sequence.
    *
    * `rawIntent` is typed `unknown` because it arrives off the wire — the
    * malformed-check is a real zod parse, not a type assertion. A
@@ -460,10 +450,10 @@ export class CampaignMatchHost {
 
   /**
    * Credit the campaign salvage pool — a host-authoritative
-   * reconciliation event (CO2 design D8).
+   * reconciliation event.
    *
    * Post-battle reconciliation needs to GROW the salvage pool (a battle
-   * yields salvage / a mission payout). CO1's guest intent set only
+   * yields salvage / a mission payout). The guest intent set only
    * DRAWS from the pool (`AllocateSalvage`); a credit is not a guest
    * action — it is a host-authoritative consequence of a resolved
    * encounter. This method commits a `SalvageAllocated` event whose
@@ -478,7 +468,7 @@ export class CampaignMatchHost {
 
   /**
    * Commit a `RosterUnitChanged` event under host authority — a
-   * post-battle reconciliation consequence (CO2 design D8).
+   * post-battle reconciliation consequence.
    *
    * A co-op battle damages or destroys roster units; the change is a
    * host-authoritative fact, not a guest intent. This commits the event
@@ -493,10 +483,6 @@ export class CampaignMatchHost {
     this.runExclusive(() =>
       applyRosterUnitChangeLocked(this.doorContext(), campaignId, change, unit),
     );
-
-  // ---------------------------------------------------------------------------
-  // Internals
-  // ---------------------------------------------------------------------------
 
   /**
    * Test-only: commit through the single real path. The scope table's
@@ -523,10 +509,9 @@ export class CampaignMatchHost {
   /**
    * The single commit path. Every event — host-initiated and
    * guest-intent-derived — flows through here, so the campaign event
-   * log is always totally ordered with no gaps (design D2 risk
-   * mitigation).
+   * log is always totally ordered with no gaps.
    *
-   * The D10 command→append pipeline (task 1.2): stamp one contiguous
+   * The command→append pipeline: stamp one contiguous
    * sequence run, derive the whole batch's expected post-state digest
    * BEFORE commit, append batch + digest atomically, re-apply the
    * committed batch to the live projection, verify the applied digest —

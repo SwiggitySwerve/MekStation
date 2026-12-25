@@ -8,9 +8,7 @@ import type { ResultType } from '@/types/common/result';
 
 import type { IPublicIdentity, ShareableContentType } from './VaultCoreTypes';
 
-// =============================================================================
 // Bundle Types
-// =============================================================================
 
 export interface IBundleMetadata {
   version: string;
@@ -36,9 +34,7 @@ export interface IParsedBundle<T = unknown> {
   signer: IPublicIdentity;
 }
 
-// =============================================================================
 // Import/Export Types
-// =============================================================================
 
 export interface IExportOptions {
   description?: string;
@@ -95,9 +91,7 @@ export interface IImportSource {
   bundleDescription?: string;
 }
 
-// =============================================================================
 // Exportable Content Types
-// =============================================================================
 
 export interface IExportableUnit {
   id: string;
@@ -124,9 +118,7 @@ export interface IExportableForce {
   units?: IExportableUnit[];
 }
 
-// =============================================================================
 // Import Handler Types
-// =============================================================================
 
 export type ExistsChecker = (id: string) => Promise<boolean>;
 

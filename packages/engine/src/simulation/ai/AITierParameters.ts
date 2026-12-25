@@ -1,17 +1,16 @@
 /**
  * AI Difficulty Tier Registry.
  *
- * Per `add-ai-terrain-aware-movement` design D3: a frozen registry mapping
+ * A frozen registry mapping
  * each difficulty tier — `Green`, `Regular`, `Veteran`, `Elite` — to an
  * `IAITierParameters` record. The tier is player-selectable per scenario and
  * controls how much depth the bot's decision-making runs at.
  *
- * This registry is the single, all-ADDED extension point for Wave 2 AI work.
- * A1 (this change) defines the `movement` parameter block. Later changes
- * (A2 resource planning, A3a coordination, A3b objectives, A4 advanced
- * systems) each ADD their own optional block to `IAITierParameters` —
- * registration is additive only, and no later change MODIFIES the movement
- * block or A1's requirement. The registry merges blocks by key.
+ * This registry is the single extension point for AI tier work. Beside
+ * the `movement` parameter block, each capability (resource planning,
+ * coordination, objectives, advanced systems) ADDS its own block to
+ * `IAITierParameters` — registration is additive only and does not
+ * MODIFY the movement block. The registry merges blocks by key.
  *
  * `getTierParameters(name)` mirrors `getBehaviorVariant` from
  * `behaviorVariants.ts`: it throws an explicit, diagnostic error on an
@@ -46,7 +45,7 @@ export interface IAITierMovementParameters {
 
 /**
  * Resource-planning parameter block — the A2 contribution to a tier's
- * parameter set (`add-ai-resource-planning` design D5).
+ * parameter set.
  *
  *   - `heatLookaheadTurns`: how many turns ahead `AIHeatPlanner.projectHeat`
  *     projects the heat curve. `0` disables multi-turn projection entirely —
@@ -71,7 +70,7 @@ export interface IAITierResourceParameters {
 
 /**
  * Coordination parameter block — the A3a contribution to a tier's
- * parameter set (`add-ai-coordination-tactics` design D5).
+ * parameter set.
  *
  *   - `lanceCoordination`: when `false`, the lance planner is never
  *     consulted — `BotPlayer` runs the per-unit decisions exactly as the
@@ -98,7 +97,7 @@ export interface IAITierCoordinationParameters {
 
 /**
  * Objective-awareness parameter block — the A3b contribution to a tier's
- * parameter set (`add-ai-objective-awareness` design D5).
+ * parameter set.
  *
  *   - `objectiveAwareness`: when `false`, the bot is blind to the scenario
  *     objective map — `AIObjectivePlanner` is never consulted, the lance
@@ -120,7 +119,7 @@ export interface IAITierObjectiveParameters {
 
 /**
  * Advanced-systems parameter block — the A4 contribution to a tier's
- * parameter set (`add-ai-advanced-systems` design D5).
+ * parameter set.
  *
  *   - `advancedSystems`: when `false`, the jump-tactics, ECM-awareness, and
  *     vision advisors are never consulted — `BotPlayer.selectMovementType`

@@ -20,9 +20,7 @@ import type { ICriticalSlotEntry } from '@/utils/gameplay/criticalHitResolution/
 import type { IPartsInventoryItem } from './PartsInventory';
 import type { IUnitMaxState } from './UnitCombatState';
 
-// =============================================================================
 // Refit Class
-// =============================================================================
 
 /**
  * How big a refit is, as MekHQ grades it: `Omni` for pods only, then A to F.
@@ -56,9 +54,7 @@ export type RefitStatus =
   | 'completed'
   | 'cancelled';
 
-// =============================================================================
 // Target Design
-// =============================================================================
 
 /** The library design a refit order was saved with, at an exact version. */
 export interface ISavedRefitDesign {
@@ -89,9 +85,7 @@ export interface IRefitTargetDesign extends ISavedRefitDesign {
   readonly parts?: readonly RefitDesignPart[];
 }
 
-// =============================================================================
 // Refit Order
-// =============================================================================
 
 /**
  * A refit order for an owned campaign unit.

@@ -8,9 +8,7 @@
 
 import type { ITargetStatusFlags } from './types';
 
-// =============================================================================
 // Weapon Type Detection
-// =============================================================================
 
 export function isAMS(weaponId: string): boolean {
   const id = weaponId.toLowerCase();
@@ -34,9 +32,7 @@ export function isTAG(weaponId: string): boolean {
   );
 }
 
-// =============================================================================
 // 13.7: TAG Designation
-// =============================================================================
 
 /**
  * Check if a target is TAG-designated.

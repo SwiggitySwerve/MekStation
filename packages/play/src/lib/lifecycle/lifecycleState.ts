@@ -17,7 +17,7 @@
  */
 
 /**
- * The nine degraded/decided postures the umbrella names, plus the
+ * The ten degraded/decided postures the umbrella names, plus the
  * converged one. `live` is not in the letter's list because the letter
  * enumerates the states worth announcing; a surface still needs a name
  * for "nothing is wrong", and leaving it unnamed is how banners end up
@@ -29,6 +29,7 @@ export type LifecycleState =
   | 'finalized'
   | 'syncing'
   | 'reconnecting'
+  | 'paused'
   | 'behind'
   | 'blocked'
   | 'rewound'
@@ -57,6 +58,7 @@ export const LIFECYCLE_TONE: Readonly<Record<LifecycleState, string>> = {
   finalized: 'border-emerald-700 bg-emerald-950/30 text-emerald-200',
   syncing: 'border-amber-700 bg-amber-900/30 text-amber-200',
   reconnecting: 'border-amber-700 bg-amber-900/30 text-amber-200',
+  paused: 'border-amber-700 bg-amber-900/30 text-amber-200',
   behind: 'border-sky-700 bg-sky-900/30 text-sky-200',
   blocked: 'border-red-700 bg-red-950/40 text-red-200',
   rewound: 'border-sky-700 bg-sky-900/30 text-sky-200',
