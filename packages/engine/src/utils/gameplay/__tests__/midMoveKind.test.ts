@@ -33,6 +33,7 @@ import {
   createGameSession,
   startGame,
 } from '@/utils/gameplay/gameSession';
+import { walkedTo } from '@/utils/gameplay/gameSessionMoveStop';
 import { deriveState } from '@/utils/gameplay/gameState';
 import { declaredMovementHeatForUnit } from '@/utils/gameplay/movement/declaredHeat';
 import { countedWhenStopped } from '@/utils/gameplay/movement/kindReached';
@@ -279,6 +280,76 @@ describe('a move cut short by a fall', () => {
       ),
     ).toEqual({ movementType: MovementType.Walk });
   });
+
+  // MegaMek 48fcb2f64 MoveStep.java:2307-2328.
+  it.each([
+    ['only roads', 6, 5, MovementType.Walk],
+    ['only roads, but more than the bonus gives', 7, 6, undefined],
+    ['a road that ended on the way', 4, 5, undefined],
+    ['no road', 0, 5, undefined],
+  ])(
+    'gives a vehicle that entered %s its road bonus or not',
+    (_ground, roadHexes, stopsAfter, movementType) => {
+      const { session } = run({ rubbleAt: 1 });
+      const path = Array.from({ length: 8 }, (_, q) => ({ q, r: 0 }));
+      const ROAD = JSON.stringify([{ type: TerrainType.Road, level: 1 }]);
+      const hexes = new Map<string, IHex>(
+        path.map((coord) => [
+          `${coord.q},0`,
+          {
+            coord,
+            occupantId: null,
+            terrain: coord.q <= roadHexes ? ROAD : TerrainType.Clear,
+            elevation: 0,
+          },
+        ]),
+      );
+      const steps = path.slice(1).map((to, index) => ({
+        kind: 'forward' as const,
+        index,
+        direction: 'forward' as const,
+        from: path[index]!,
+        to,
+        mpCost: 1,
+        terrainEntered: hexes.get(`${to.q},0`)!.terrain,
+        elevationDelta: 0,
+        hexesMoved: 1 as const,
+      }));
+
+      const { mpSpent, counted } = walkedTo(
+        {
+          declared: {
+            unitId: 'm1',
+            from: path[0]!,
+            to: path[7]!,
+            facing: 0 as Facing,
+            movementType: MovementType.Run,
+            path,
+            mpUsed: 7,
+            heatGenerated: 0,
+          },
+          fromFacing: 0 as Facing,
+          steps,
+          grid: { config: { radius: 8 }, hexes },
+          d6Roller: () => 6,
+          pricing: {
+            unit: m1(session),
+            capability: {
+              walkMP: 4,
+              runMP: 6,
+              jumpMP: 0,
+              movementMode: 'tracked',
+              movementHeatProfile: 'none',
+            },
+          },
+        },
+        steps[stopsAfter - 1]!,
+      );
+
+      expect(mpSpent).toBe(stopsAfter);
+      expect(counted.movementType).toBe(movementType);
+    },
+  );
 
   it('measures the walk MP with the heat from before the order', () => {
     // At 4 heat it walks 4. The run's own 2 heat would make that 3.

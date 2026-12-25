@@ -17,23 +17,36 @@ import { calculateMovementHeat } from './modifiers';
 import { maxMPNow } from './movingOnAfterFall';
 
 type Declared = Pick<IMovementDeclaredPayload, 'movementType' | 'mpUsed'>;
+/** How far a move had come when it stopped. */
+interface IStopped {
+  readonly mpSpent: number;
+  readonly hexesMoved: number;
+  /** MP that walk and run gain on the road driven, see `roadBonusAlong`. */
+  readonly roadBonus?: number;
+}
 type Counted = Pick<IMovementInterruptedPayload, 'movementType' | 'heatChange'>;
 
 /**
- * The kind reached with `mpSpent`. A move that was not cut short keeps its
- * order's, and so do a jump and an evading run.
+ * The kind reached with `mpSpent`. A jump and an evading run keep their kind.
+ *
+ * Own rule: so does a move that spent all its order cost. A player announces a
+ * run (Total Warfare), so a run ordered over no more than the walk MP is a run,
+ * also when it ends in its last hex; stopped a hex earlier it is a walk.
+ * MegaMek has no announced kind and counts both as a walk.
  */
 function kindReached(
   { movementType, mpUsed }: Declared,
-  mpSpent: number,
+  { mpSpent, roadBonus = 0 }: IStopped,
   { unit, capability }: IMovePricing,
 ): MovementType {
   const sprints = movementType === MovementType.Sprint;
   if (!capability || mpSpent >= mpUsed) return movementType;
   if (!sprints && movementType !== MovementType.Run) return movementType;
   const { walkMP, runMP } = maxMPNow(unit, capability);
-  if (mpSpent <= walkMP) return MovementType.Walk;
-  return sprints && mpSpent <= runMP ? MovementType.Run : movementType;
+  if (mpSpent <= walkMP + roadBonus) return MovementType.Walk;
+  return sprints && mpSpent <= runMP + roadBonus
+    ? MovementType.Run
+    : movementType;
 }
 
 /** What the log records when a unit counts as moving `to`, not `from`. */
@@ -55,12 +68,12 @@ function countedAs(
 /** What a move counts as when it stops with `mpSpent` used. */
 export function countedWhenStopped(
   declared: Declared,
-  stopped: { readonly mpSpent: number; readonly hexesMoved: number },
+  stopped: IStopped,
   pricing: IMovePricing,
 ): Counted {
   return countedAs(
     declared.movementType,
-    kindReached(declared, stopped.mpSpent, pricing),
+    kindReached(declared, stopped, pricing),
     stopped.hexesMoved,
     pricing,
   );

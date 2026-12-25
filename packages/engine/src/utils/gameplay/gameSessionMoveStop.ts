@@ -15,7 +15,7 @@ import { appendEvent } from './gameSessionEvents';
 import { coordToKey } from './hexMath';
 import { countedWhenStopped } from './movement/kindReached';
 import { hexesMovedSinceGearChange } from './movement/mixedMove';
-import { mpSpentBy } from './movement/walkedMp';
+import { mpSpentBy, roadBonusAlong } from './movement/walkedMp';
 import {
   appendDisplacedAftermath,
   appendLandingLosses,
@@ -62,9 +62,15 @@ export function walkedTo(
     move.grid,
     move.pricing,
   );
+  const roadBonus = roadBonusAlong(
+    path,
+    move.declared.movementType,
+    move.grid,
+    move.pricing,
+  );
   const counted = countedWhenStopped(
     move.declared,
-    { mpSpent, hexesMoved },
+    { mpSpent, hexesMoved, roadBonus },
     move.pricing,
   );
   return { path, hexesMoved, mpSpent, facing, counted };
