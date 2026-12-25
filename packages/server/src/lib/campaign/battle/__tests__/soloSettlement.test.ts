@@ -6,6 +6,7 @@ import {
 } from '@/lib/campaign/authority/soloAuthority';
 import { deserializeCampaignBody } from '@/lib/campaign/persistence/serializeCampaign';
 import { applySalvage } from '@/lib/campaign/processors/salvageProcessor';
+import { salvageReport } from '@/lib/campaign/salvage/storedSalvage';
 import { getEncounterService } from '@/services/encounter/EncounterService';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
 import { createDefaultAutoAwardConfig } from '@/types/campaign/awards/autoAwardTypes';
@@ -104,7 +105,7 @@ it.each(['snapshot', 'journal'] as const)(
       before.record.body.finances.transactions.length + 1,
     );
     expect(body.salvageAllocations![id].processed).toBe(true);
-    expect(body.salvageReports![id].matchId).toBe(id);
+    expect(salvageReport(body, id)!.matchId).toBe(id);
     // The session names the Locust after its pilot. Only the unit label
     // changes: order, shares and every amount match unlabelled salvage.
     // The Locust is valued from its design's new price, not the estimate.
@@ -115,14 +116,14 @@ it.each(['snapshot', 'journal'] as const)(
       { 'locust-lct-1v': { cBills: 1_512_400, priceGroup: 'mech' } },
     ).campaign;
     expect(
-      body.salvageReports![id].candidates.find((c) => c.source === 'unit')
+      salvageReport(body, id)!.candidates.find((c) => c.source === 'unit')
         ?.originalValue,
     ).toBe(1_512_400);
     const named = (candidates: readonly ISalvageCandidate[]) =>
       candidates.map((c) =>
         c.source === 'unit' ? { ...c, designation: 'Locust LCT-1V' } : c,
       );
-    const rawReport = raw.salvageReports![id];
+    const rawReport = salvageReport(raw, id)!;
     const rawAllocation = raw.salvageAllocations![id];
     expect(
       rawReport.candidates.filter((c) => c.source === 'unit'),
@@ -130,7 +131,7 @@ it.each(['snapshot', 'journal'] as const)(
     expect(
       final.session.units.find((u) => u.side !== GameSide.Player),
     ).toMatchObject({ name: 'Derek', unitRef: 'locust-lct-1v' });
-    expect(body.salvageReports![id]).toEqual({
+    expect(salvageReport(body, id)!).toEqual({
       ...rawReport,
       candidates: named(rawReport.candidates),
     });

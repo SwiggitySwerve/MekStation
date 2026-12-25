@@ -27,6 +27,7 @@ import type { ShellMode } from '@/types/gameplay/TacticalShellInterfaces';
 import type { ITacticalMapProjectionFrame } from '@/utils/gameplay/tacticalMapProjection';
 
 import { Notice } from '@/components/ui';
+import { heatToCome } from '@/utils/gameplay/heatToCome';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import type { IAttackComposerContext } from './AttackIntentComposer';
@@ -291,6 +292,7 @@ export function GameplayLayoutView(
         {...supplemental}
         unitSpas={unitSpas}
         visibleEvents={visibleEvents}
+        heatToCome={id && !contact ? heatToCome(session, id) : 0}
         roster={session.units}
       />
     );

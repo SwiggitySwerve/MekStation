@@ -33,6 +33,7 @@ export interface IDeclareAttackContext {
   readonly targetTerrainModifier: IToHitModifierDetail | null;
   readonly selectedAMSWeaponIds?: IAttackDeclaredPayload['selectedAMSWeaponIds'];
   readonly selectedAMSWeaponMounts?: IAttackDeclaredPayload['selectedAMSWeaponMounts'];
+  readonly volleyTargetIds?: readonly string[];
 }
 
 export interface IAttackParticipants {
@@ -67,4 +68,5 @@ export type DeclareAttack = (
   selectedAMSWeaponMounts?: IAttackDeclaredPayload['selectedAMSWeaponMounts'],
   attackerRoster?: readonly ILiveWeaponCandidate[],
   grid?: IHexGrid,
+  volleyTargetIds?: readonly string[],
 ) => IGameSession;

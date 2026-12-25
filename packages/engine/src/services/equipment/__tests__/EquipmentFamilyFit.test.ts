@@ -81,6 +81,10 @@ it.each([
   ['targeting-computer', [...GROUND, AEROSPACE, CONVENTIONAL_FIGHTER]],
   ['tsm', [BATTLEMECH]],
   ['supercharger', [BATTLEMECH, VEHICLE, SUPPORT_VEHICLE]],
+  // One Claw for both technologies (MiscType.java:3982-4010); `claws` is an
+  // older second record that only saved designs still have.
+  ['claw', [BATTLEMECH]],
+  ['claws', []],
   // Weapons: capital weapons and racks that only smaller or larger units carry.
   ['naval-ppc-light-registry', []],
   ['naval-autocannon-nac-10-registry', []],

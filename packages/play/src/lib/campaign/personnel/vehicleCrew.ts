@@ -76,7 +76,10 @@ export function seatName(limits: SeatLimits, place: number): string {
   const mechCrew = mechCrewOf(limits);
   if (mechCrew) return getMechCrewRoles(mechCrew)[place] ?? 'Crew';
   if (place > 0) return 'Crew';
-  return limits?.crewRole === Role.VEHICLE_CREW_VTOL ? 'Pilot' : 'Driver';
+  return limits?.crewRole === Role.VEHICLE_CREW_VTOL ||
+    limits?.crewRole === Role.PILOT
+    ? 'Pilot'
+    : 'Driver';
 }
 
 /** What the screens say of a 'Mech's seat nobody is named for. */

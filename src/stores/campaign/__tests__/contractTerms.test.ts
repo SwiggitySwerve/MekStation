@@ -16,8 +16,10 @@ import {
 } from '@/lib/campaign/contracts/contractBattles';
 import {
   askForException,
+  bargainRefusal,
   contractFieldsFromTerms,
   describeTerm,
+  freeRaises,
   haggle,
   moveTerm,
   rollContractTerms,
@@ -32,6 +34,7 @@ import {
 import { applyPreset } from '@/lib/campaign/presetService';
 import { registerBuiltinProcessors } from '@/lib/campaign/processors';
 import { scenarioGenerationProcessor } from '@/lib/campaign/processors/scenarioGenerationProcessor';
+import { salvagePool } from '@/lib/campaign/salvage/storedSalvage';
 import { loadStarMap, starMap } from '@/lib/starmap/starMap';
 import { buildStarmapTravelPreview } from '@/lib/starmap/starmapTravelPreview';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
@@ -190,20 +193,10 @@ function winAndSalvage(): void {
 
 /** What the player and the employer took from the battle. */
 function split(): { player: number; total: number } {
-  const allocation = (
-    state().campaign as unknown as {
-      salvageAllocations: Record<
-        string,
-        {
-          mercenaryAward: { candidates: unknown[] };
-          pool: { candidates: unknown[] };
-        }
-      >;
-    }
-  ).salvageAllocations[MATCH];
+  const allocation = state().campaign!.salvageAllocations![MATCH];
   return {
     player: allocation.mercenaryAward.candidates.length,
-    total: allocation.pool.candidates.length,
+    total: salvagePool(allocation).candidates.length,
   };
 }
 
@@ -284,12 +277,73 @@ it.each([
   ['ground given on three terms', { transport: 6, support: 4, salvage: 4 }],
   ['more than four steps given up', { transport: 4, support: 3 }],
   ['a third raise', { transport: 3, pay: 10 }],
-])('refuses %s', (_what, change) => {
+])('refuses %s without reputation', (_what, change) => {
   const made = market();
+  const { options } = state().campaign!;
+  state().updateCampaign({
+    options: { ...options, reputationInBargaining: false },
+  });
   expect(agreeContractTerms(CONTRACT, { ...OFFERED, ...change }).applied).toBe(
     false,
   );
   expect(offer().terms).toEqual(made.terms);
+});
+
+it('lets reputation pay for raises once the option is on', () => {
+  const spend = (
+    reputationInBargaining: boolean | undefined,
+    change: object,
+  ) => {
+    market();
+    const campaign = state().campaign!;
+    const { reputationInBargaining: _new, ...options } = campaign.options;
+    state().updateCampaign({
+      options:
+        reputationInBargaining === undefined
+          ? options
+          : { ...options, reputationInBargaining },
+    });
+    return agreeContractTerms(CONTRACT, { ...OFFERED, ...change }).applied;
+  };
+  // A new company has 1: one raise, on whatever term.
+  expect(spend(true, { pay: 8 })).toBe(true);
+  expect(offer().paymentTerms.basePayment.amount).toBe(1_100_000);
+  expect(spend(true, { pay: 8, salvage: 6 })).toBe(false);
+  expect(spend(true, { pay: 9 })).toBe(false);
+  expect(spend(false, { pay: 8 })).toBe(false);
+  // A save from before the option.
+  expect(spend(undefined, { pay: 8 })).toBe(false);
+});
+
+it.each([
+  [-3, 0],
+  [0, 0],
+  [1, 1],
+  [2, 2],
+  [7, 2],
+])('pays with a reputation of %i for %i raises', (reputation, raises) => {
+  expect(freeRaises({ reputationInBargaining: true }, reputation)).toBe(raises);
+  expect(freeRaises({}, reputation)).toBe(0);
+});
+
+it('adds free raises to those paid with steps, one for each term', () => {
+  const terms = { offered: OFFERED, agreed: OFFERED, fullPay: 1_000_000 };
+  const refusal = (change: Partial<IContractTermSteps>, free: number) =>
+    bargainRefusal(terms, { ...OFFERED, ...change }, free);
+  const given = { transport: 5, command: 5 };
+  expect(refusal({ ...given, pay: 9, salvage: 7 }, 2)).toBeUndefined();
+  expect(refusal({ ...given, pay: 10, salvage: 7 }, 2)).toBe(
+    'The employer agrees to 2 raises at most beyond those your reputation pays for.',
+  );
+  // Both points on one term: the second raise has to be paid.
+  expect(refusal({ pay: 9 }, 2)).toBe(
+    'Every raise your reputation does not pay for costs 2 steps given up on another term.',
+  );
+  // Agreed with a better reputation, a raise can still be taken back.
+  expect(moveTerm(terms, { ...OFFERED, pay: 9 }, 'pay', -1)).toEqual({
+    ...OFFERED,
+    pay: 8,
+  });
 });
 
 it('haggles once, and an older save gives the same answer', () => {

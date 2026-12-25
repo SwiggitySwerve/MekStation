@@ -1,6 +1,8 @@
 /**
  * What a doctor can buy beside their level: Edge, which rolls a failed
- * treatment again, and three abilities that only Alternate Medical reads.
+ * treatment again, and three abilities that only Alternate Medical reads. Edge
+ * is for everyone who treats patients. The abilities need a Regular doctor or
+ * better, which nobody is in a second job.
  * Prices, needs and limits are MekHQ's: `CampaignOption.java` at e7adc2c6f and
  * `defaultspa.xml` in its data. Pathologic Insight is about diseases, which
  * nobody here catches.
@@ -18,6 +20,8 @@ import { MarketExperienceLevel } from '@/types/campaign/markets/marketTypes';
 /** `EDGE_COST` and `MAXIMUM_EDGE`. */
 const EDGE_COST = 10;
 export const MAXIMUM_EDGE = 10;
+/** Said to whoever has that many. */
+export const ALL_EDGE = 'They have all the Edge anyone can have.';
 
 export type DoctorAbilityId =
   | 'trauma_surgeon'
@@ -64,7 +68,7 @@ export const hasDoctorAbility = (
   id: DoctorAbilityId,
 ): boolean => entry.doctorAbilities?.includes(id) ?? false;
 
-type PriceTerms = Pick<ICampaignOptions, 'xpCostMultiplier'>;
+type PriceTerms = Partial<Pick<ICampaignOptions, 'xpCostMultiplier'>>;
 
 const price = (base: number, { xpCostMultiplier }: PriceTerms) =>
   Math.max(1, Math.round(base * (xpCostMultiplier ?? 1)));

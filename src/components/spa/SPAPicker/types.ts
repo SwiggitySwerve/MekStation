@@ -27,13 +27,13 @@ export interface SPAPickerProps {
   onCancel?: () => void;
   /** SPAs the pilot already owns — rendered disabled with "Already owned". */
   excludedIds?: readonly string[];
-  /** Pilot's current XP. When set, SPAs that cost more than this are hidden
-   *  in `purchase` mode and dimmed in `browse` mode. */
+  /** Pilot's current XP. When set, SPAs that cost more than this cannot be
+   *  selected in `purchase` mode. */
   availableXP?: number;
   /** Restricts the source filter chips to this whitelist. Default: all. */
   allowedSources?: readonly SPASource[];
-  /** `purchase` is for a pilot past creation: it hides unaffordable rows,
-   *  flaws and origin-only abilities. `browse` shows everything. */
+  /** `purchase` is for a pilot past creation: it hides flaws
+   *  and origin-only abilities. `browse` shows everything. */
   mode?: SPAPickerMode;
 }
 

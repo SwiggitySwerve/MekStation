@@ -151,6 +151,11 @@ function playedSoon(): readonly string[] {
 }
 
 const VOLLEY_EFFECTS = ['attack', 'crit', 'flash', 'number', 'pilot', 'shake'];
+// Nobody alive sits in a wreck, so it shows no wound.
+const DESTROYED_EFFECTS = [
+  ...VOLLEY_EFFECTS.filter((e) => e !== 'pilot'),
+  'debris',
+].sort();
 
 function setReducedMotion(matches: boolean): void {
   jest.mocked(window.matchMedia).mockImplementation(
@@ -218,7 +223,7 @@ describe('effects when a battle opens', () => {
   it('plays the first moves of a battle that has just begun', () => {
     const { rerender } = render(frame([created]));
     rerender(frame([created, ...volley(1), destroyed]));
-    expect(playedSoon()).toEqual([...VOLLEY_EFFECTS, 'debris'].sort());
+    expect(playedSoon()).toEqual(DESTROYED_EFFECTS);
   });
 
   it('treats a log that loads after an empty first render as already played', () => {
@@ -254,7 +259,7 @@ describe('effects when a battle opens', () => {
     rerender(
       <StrictMode>{frame([...saved, ...volley(11), destroyed])}</StrictMode>,
     );
-    expect(playedSoon()).toEqual([...VOLLEY_EFFECTS, 'debris'].sort());
+    expect(playedSoon()).toEqual(DESTROYED_EFFECTS);
   });
 
   it('opens another battle, or the same one again, without its past', () => {
