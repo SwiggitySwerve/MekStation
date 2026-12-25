@@ -4,7 +4,7 @@ import { AMMO_FEED_ORDER_PREFIX } from '@/utils/gameplay/ammoFeedOrder';
 import {
   atmRound,
   binsFor,
-  findAvailableAmmoBin,
+  isInfernoBin,
   roundsInBin,
 } from '@/utils/gameplay/ammoTracking/state';
 import {
@@ -17,6 +17,7 @@ import { weaponTypeText } from '@/utils/gameplay/weaponTypeText';
 
 import type { IAIUnitState, IWeapon } from './types';
 
+import { callsForInfernos, isRunningHot } from './AIRoundsByTarget';
 import { MML_LRM_MODE_ID, selectAmmoMode } from './AIWeaponModeSelector';
 
 type Loader = Pick<IAIUnitState, 'ammoState' | 'estimatedShotContext'>;
@@ -33,6 +34,24 @@ function atmRoundsAt(distance: number): readonly ('he' | 'er' | 'standard')[] {
   return ['he', 'standard', 'er'];
 }
 
+/** The bins with rounds for the weapon, the next one first. */
+function loadedBins(
+  { ammoState = {} }: Loader,
+  weapon: IWeapon,
+): readonly IAmmoSlotState[] {
+  return binsFor(ammoState, weapon.name, weapon.id).filter(
+    (bin) => roundsInBin(bin, weapon.name) > 0,
+  );
+}
+
+/** Whether Static Ammo Feed keeps the weapon's kind of round. */
+const keepsItsRound = (
+  { estimatedShotContext }: Loader,
+  { id }: IWeapon,
+): boolean =>
+  estimatedShotContext?.unit?.weaponQuirks?.[id]?.includes('static_feed') ===
+  true;
+
 /**
  * The bin the computer fires an ATM from at `distance`, which is the next one
  * for a launcher whose Static Ammo Feed keeps its round; null for any other
@@ -40,21 +59,14 @@ function atmRoundsAt(distance: number): readonly ('he' | 'er' | 'standard')[] {
  * other weapons are turned away before their bins are searched.
  */
 function chosenBin(
-  { ammoState = {}, estimatedShotContext }: Loader,
+  attacker: Loader,
   weapon: IWeapon,
   distance: number,
 ): IAmmoSlotState | null {
   if (!/atm/i.test(weaponTypeText(weapon.id, weapon.name))) return null;
-  const bins = binsFor(ammoState, weapon.name, weapon.id).filter(
-    (bin) => roundsInBin(bin, weapon.name) > 0,
-  );
+  const bins = loadedBins(attacker, weapon);
   const next = bins[0] ?? null;
-  if (
-    estimatedShotContext?.unit?.weaponQuirks?.[weapon.id]?.includes(
-      'static_feed',
-    )
-  )
-    return next;
+  if (keepsItsRound(attacker, weapon)) return next;
   for (const round of atmRoundsAt(distance)) {
     const bin = bins.find((held) => (atmRound(held) ?? 'standard') === round);
     if (bin) return bin;
@@ -62,21 +74,41 @@ function chosenBin(
   return next;
 }
 
-/** The orders that load `weapons` as `weaponAsFiredAt` counted on. */
+/**
+ * The bin `weapon` fires at `target` from: an ATM's by distance, Improved
+ * Infernos in place of its standard rounds at a hot target
+ * (FireControl.java:3927-3931), and an SRM launcher's infernos or ordinary
+ * missiles by the target.
+ */
+function binAgainst(
+  attacker: Loader,
+  target: IAIUnitState,
+  weapon: IWeapon,
+  bins: readonly IAmmoSlotState[],
+  distance: number,
+): IAmmoSlotState | undefined {
+  const atm = chosenBin(attacker, weapon, distance);
+  if (!atm) {
+    const infernos = callsForInfernos(target);
+    return bins.find((bin) => isInfernoBin(bin) === infernos);
+  }
+  return !atmRound(atm) && isRunningHot(target)
+    ? (bins.find((bin) => atmRound(bin) === 'iiw') ?? atm)
+    : atm;
+}
+
+/** The orders that load `weapons` with the rounds the computer fires. */
 export function ammoFeedsAt(
   attacker: Loader,
+  target: IAIUnitState,
   weapons: readonly IWeapon[],
   distance: number,
 ): readonly string[] {
   return weapons.flatMap((weapon) => {
-    const bin = chosenBin(attacker, weapon, distance);
-    if (!bin) return [];
-    const next = findAvailableAmmoBin(
-      attacker.ammoState ?? {},
-      weapon.name,
-      weapon.id,
-    );
-    return bin === next
+    const bins = loadedBins(attacker, weapon);
+    if (bins.length < 2 || keepsItsRound(attacker, weapon)) return [];
+    const bin = binAgainst(attacker, target, weapon, bins, distance);
+    return !bin || bin === bins[0]
       ? []
       : [`${AMMO_FEED_ORDER_PREFIX}${weapon.id}:${bin.binId}`];
   });
