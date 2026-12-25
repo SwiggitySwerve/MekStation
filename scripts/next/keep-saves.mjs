@@ -147,7 +147,8 @@ const isFree = (dir) =>
   !exists(dir) ||
   (!fs.lstatSync(dir).isSymbolicLink() && fs.readdirSync(dir).length === 0);
 
-function datedFolders(data) {
+/** The folders in `data` that hold saves an earlier build moved there. */
+export function datedFolders(data) {
   return exists(data)
     ? fs
         .readdirSync(data)

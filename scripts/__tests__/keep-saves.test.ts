@@ -327,12 +327,14 @@ describe('npm start', () => {
       path.join(built, 'server.js'),
       `process.chdir(__dirname);
        const { DATABASE_PATH, MULTIPLAYER_DB_PATH, REPLAY_LIBRARY_ROOT } = process.env;
+       console.log('PORT ' + process.env.PORT);
        console.log('PATHS ' + JSON.stringify([DATABASE_PATH, MULTIPLAYER_DB_PATH, REPLAY_LIBRARY_ROOT]));`,
     );
     const inherited = { ...process.env };
     delete inherited.DATABASE_PATH;
     delete inherited.MULTIPLAYER_DB_PATH;
     delete inherited.REPLAY_LIBRARY_ROOT;
+    delete inherited.PORT;
     const result = spawnSync(process.execPath, [START], {
       cwd: root,
       encoding: 'utf8',
@@ -385,6 +387,65 @@ describe('npm start', () => {
     expect(pilots(path.join(built, 'data/mine.db'))).toEqual(['Natasha']);
     expect(fs.existsSync(path.join(root, 'data'))).toBe(false);
   });
+
+  it.each(['.env', '.env.production'])(
+    'follows paths set in the %s of the build, and leaves the rest of it to Next',
+    (file) => {
+      writeCrashedSave(path.join(built, 'data/mekstation.db'), 'Natasha');
+      const mine = path.join(root, 'elsewhere/mine.db');
+      write(path.join(built, file), `DATABASE_PATH="${mine}"\nPORT=4999\n`);
+
+      const { paths, stdout, stderr } = start();
+
+      expect(stderr).toBe('');
+      expect(paths).toEqual([
+        mine,
+        path.join(root, 'data/multiplayer-matches.db'),
+        root,
+      ]);
+      expect(stdout).toContain('PORT undefined');
+    },
+  );
+
+  it('prefers the environment to the .env file', () => {
+    write(path.join(built, '.env'), 'DATABASE_PATH=/from/the/file.db\n');
+    const mine = path.join(root, 'elsewhere/mine.db');
+    expect(start({ DATABASE_PATH: mine }).paths[0]).toBe(mine);
+  });
+
+  it('stops when it cannot read the .env file', () => {
+    // Follows itself, so that no user can read it, an administrator included.
+    fs.symlinkSync('.env', path.join(built, '.env'));
+    const { paths, status, stderr } = start();
+    expect(status).toBe(1);
+    expect(stderr).toContain('.env');
+    expect(paths).toBeNull();
+  });
+
+  it.each([
+    ['the project folder', false],
+    ['a dated folder', true],
+  ])(
+    'stops instead of opening an empty game when a build moved the chosen save to %s',
+    (_label, occupied) => {
+      writeCrashedSave(path.join(built, 'data/mekstation.db'), 'Natasha');
+      if (occupied) write(path.join(root, 'data/notes.txt'), 'mine');
+      expect(build().status).toBe(0);
+      write(path.join(built, '.env'), 'DATABASE_PATH=./data/mekstation.db\n');
+
+      const { paths, status, stderr } = start();
+
+      const moved = path.join(
+        occupied ? datedFolders()[0] : path.join(root, 'data'),
+        'mekstation.db',
+      );
+      expect(status).toBe(1);
+      expect(paths).toBeNull();
+      expect(stderr).toContain(path.join(built, 'data/mekstation.db'));
+      expect(stderr).toContain(moved);
+      expect(pilots(moved)).toEqual(['Natasha']);
+    },
+  );
 
   it('does not start beside a server that still has the old saves open', async () => {
     const save = path.join(built, 'data/mekstation.db');
