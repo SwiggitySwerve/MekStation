@@ -2,18 +2,9 @@
  * ServerMatchHostContexts — pure context-object factories for one
  * `ServerMatchHost`.
  *
- * Why a separate collaborator: each sibling concern (reconnect
- * lifecycle, replay, intent dispatch, lobby intents) consumes its own
- * plain context object. Assembling those four objects is mechanical
- * wiring with zero state of its own — keeping it inline bloated the
- * host with ~110 lines of boilerplate. These builders take a single
- * `IServerMatchHostInternals` port (the bits of the host the contexts
- * need) and produce the exact same context shapes the host built
- * inline.
- *
- * Behavior is identical to the inline `*Context()` methods + the
- * inline literal objects passed to `handleIntent` / `handleLobbyIntent`
- * — pure structural extraction.
+ * Each builder takes the `IServerMatchHostInternals` port and returns the
+ * context object one sibling concern (reconnect lifecycle, replay, intent
+ * dispatch, lobby intents) consumes.
  */
 
 import type { InteractiveSession } from '@/engine/InteractiveSession';

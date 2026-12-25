@@ -64,53 +64,41 @@ export function CritHitOverlay({
   // new crit.
   const [activeBursts, setActiveBursts] = useState<readonly number[]>([]);
   const lastSeenRef = useRef<number>(0);
-  const queueRef = useRef<number[]>([]);
+  // Earliest time the next burst may start.
+  const nextStartRef = useRef<number>(0);
+  // Timers outlive later crits; only unmounting clears them.
+  const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   useEffect(() => {
-    // Detect new crits since the last render and enqueue them.
-    if (critCount <= lastSeenRef.current) {
-      return;
-    }
-    const newCrits: number[] = [];
-    for (let i = lastSeenRef.current + 1; i <= critCount; i += 1) {
-      newCrits.push(i);
-    }
-    lastSeenRef.current = critCount;
-    queueRef.current.push(...newCrits);
-  }, [critCount]);
-
-  useEffect(() => {
-    // Pull from the queue at staggered intervals; each pulled crit
-    // becomes an active burst that auto-clears after BURST_MS.
-    let cancelled = false;
-    const timers: ReturnType<typeof setTimeout>[] = [];
-
-    const flushNext = (offset: number): void => {
-      if (cancelled) return;
-      if (queueRef.current.length === 0) return;
-      const id = queueRef.current.shift();
-      if (id === undefined) return;
-      const startTimer = setTimeout(() => {
-        if (cancelled) return;
-        setActiveBursts((prev) => [...prev, id]);
-        const clearTimer = setTimeout(() => {
-          if (cancelled) return;
-          setActiveBursts((prev) => prev.filter((b) => b !== id));
-        }, BURST_MS);
-        timers.push(clearTimer);
-        // Schedule the next burst after the stagger window.
-        flushNext(QUEUE_STAGGER_MS);
-      }, offset);
-      timers.push(startTimer);
-    };
-
-    flushNext(0);
-
+    const timers = timersRef.current;
     return () => {
-      cancelled = true;
       timers.forEach((t) => clearTimeout(t));
+      timers.length = 0;
+      lastSeenRef.current = 0;
+      nextStartRef.current = 0;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    // Each new crit starts a stagger after the one before it and clears
+    // itself after BURST_MS.
+    while (lastSeenRef.current < critCount) {
+      lastSeenRef.current += 1;
+      const id = lastSeenRef.current;
+      const now = Date.now();
+      const delay = Math.max(0, nextStartRef.current - now);
+      nextStartRef.current = now + delay + QUEUE_STAGGER_MS;
+      timersRef.current.push(
+        setTimeout(() => {
+          setActiveBursts((prev) => [...prev, id]);
+          timersRef.current.push(
+            setTimeout(() => {
+              setActiveBursts((prev) => prev.filter((burst) => burst !== id));
+            }, BURST_MS),
+          );
+        }, delay),
+      );
+    }
   }, [critCount]);
 
   if (activeBursts.length === 0) {

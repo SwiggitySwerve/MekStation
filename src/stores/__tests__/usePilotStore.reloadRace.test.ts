@@ -427,7 +427,8 @@ describe('row 2.3.32: pilot list loads under out-of-order responses', () => {
       loadingWhileLatestOut: true,
       olderSettled: true,
       latestSettled: true,
-      error: 'signal timed out',
+      error:
+        'The pilots could not be loaded. Check that MekStation is running, then try again.',
       isLoading: false,
       ids: [kept],
       bounds: [15_000, 15_000],

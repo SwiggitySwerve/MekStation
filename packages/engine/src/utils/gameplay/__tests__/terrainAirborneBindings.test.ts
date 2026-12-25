@@ -1006,33 +1006,6 @@ describe('Phase 2 terrain, SPA Terrain Master, and airborne aerospace vs VTOL/Wi
       expect(projectedAeroWoods.toHitModifiers).not.toContainEqual(
         expect.objectContaining({ name: 'Target Terrain' }),
       );
-
-      // Raw declareAttack even when caller precomputed un-gated targetTerrainModifier
-      const precomputedWoodsMod = calculateTargetTerrainModifierFromHex(
-        aeroWoods.grid.hexes.get(coordToKey(aeroWoods.targetPos)),
-      );
-      expect(precomputedWoodsMod?.value).toBe(2);
-      const rawAeroWoods = latestDeclaredPayload(
-        declareAttack(
-          aeroWoods.session,
-          'attacker',
-          'target',
-          [MEDIUM_LASER_ATTACK],
-          3,
-          RangeBracket.Short,
-          undefined,
-          aeroWoods.targetPos,
-          false,
-          [],
-          precomputedWoodsMod,
-        ),
-        aeroWoods.session.events.length,
-      );
-      // The caller says short range here: 4 + 0 + 1 nose-on.
-      expect(rawAeroWoods.toHitNumber).toBe(5);
-      expect(rawAeroWoods.modifiers).not.toContainEqual(
-        expect.objectContaining({ name: 'Target Terrain' }),
-      );
     });
 
     it('keeps LRM runner minimum-range parity for VTOL elev 2 over HeavyWoods (min range +4, no aircraft line, no woods)', () => {

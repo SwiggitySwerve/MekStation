@@ -1,7 +1,7 @@
 /**
  * Multiplayer Lobby Primitives
  *
- * Wave 3b of Phase 4. Defines the seat-slot data model the server uses to
+ * Defines the seat-slot data model the server uses to
  * track which players (or AI bots) occupy which side/seat in a 2-8 player
  * match. The lobby state machine in
  * `packages/play/src/lib/multiplayer/server/lobby/lobbyStateMachine.ts` operates on
@@ -23,9 +23,8 @@ import { z } from 'zod';
 import { PlayerRefSchema, type IPlayerRef } from './Player';
 
 /**
- * The complete enumeration of supported team layouts. Wave 3b ships every
- * planned variant; future expansion (e.g., `5v5`) would add a
- * literal here AND a matching entry in `LAYOUT_SPECS` below.
+ * The complete enumeration of supported team layouts. A new one (e.g.,
+ * `5v5`) needs a literal here AND a matching entry in `LAYOUT_SPECS` below.
  */
 export type TeamLayout =
   | '1v1'
@@ -134,8 +133,7 @@ export function seatLayoutSpec(layout: TeamLayout): {
  *
  *   - `human`     — a player-controlled seat that owns game units.
  *   - `ai`        — a bot-controlled seat that owns game units.
- *   - `spectator` — a non-playing observer seat (added by
- *     `add-matchmaking-and-spectator`, M3). A spectator owns no game
+ *   - `spectator` — a non-playing observer seat. A spectator owns no game
  *     units, is excluded from side assignment, never blocks the
  *     readiness gate, and does not count toward a layout's
  *     player-seat budget. It is occupied by an authenticated player id

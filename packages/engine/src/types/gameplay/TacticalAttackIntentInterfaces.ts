@@ -1,13 +1,11 @@
 /**
- * Attack Intent Composer state shapes (change `attack-phase-intent-composer`,
- * design D2/D6/D7).
+ * Attack Intent Composer state shapes.
  *
  * Only the composed intent is STORED — everything the composer displays
  * (per-weapon legality under the composed twist, forecast rows, ledger
  * totals, primary/secondary designation) is DERIVED via selectors from
  * `assignments` + `composedTwist` + live unit state, mirroring the
- * movement-intent slice's single-source-of-truth rule
- * (`tactical-movement-intent-composer` design D5 precedent).
+ * movement-intent slice's single-source-of-truth rule.
  */
 
 import type { AimedLocation, CalledShot } from './CombatLocationTypes';
@@ -16,9 +14,9 @@ import type { WeaponFireMode } from './IndirectFireInterfaces';
 
 /**
  * One weapon→target assignment in the composed volley. Assignment ORDER is
- * meaningful: the first assignment's target is the volley's primary target
- * (per `secondary-target-tracking`, consumed as-is); assignments against
- * any other target are secondary and surface their penalty inline (D5/D6).
+ * meaningful: the first assignment's target is the volley's primary target;
+ * assignments against any other target are secondary and surface their
+ * penalty inline.
  */
 export interface IWeaponAssignment {
   readonly weaponId: string;
@@ -32,14 +30,14 @@ export interface IWeaponAssignment {
 }
 
 /**
- * The stored attack-intent slice (design D2: this compiles down to the
- * preserved `attackPlan` contract at Fire; it never replaces it).
+ * The stored attack-intent slice. It compiles down to the `attackPlan`
+ * contract at Fire; it never replaces it.
  *
- * - `focusedTargetId` — the working target (D6 target-first): enemy click
+ * - `focusedTargetId` — the working target (target-first): enemy click
  *   focuses; weapon toggles assign against it. Purely a composition aid —
  *   it is NOT part of the committed volley.
  * - `assignments` — the composed volley in assignment order.
- * - `composedTwist` — the torso-twist intent (D7); `null` = no twist
+ * - `composedTwist` — the torso-twist intent; `null` = no twist
  *   composed. Arc feasibility derives against this value, and clearing it
  *   restores prior gating exactly.
  */

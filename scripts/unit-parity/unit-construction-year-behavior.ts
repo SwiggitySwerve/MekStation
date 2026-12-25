@@ -991,16 +991,7 @@ export function probeCellYearSetting(
     javaPin,
     options.checkCatalog ?? defaultCheckCatalog,
   );
-  if (catalogFailure) {
-    return emptyYearCellResult(
-      key,
-      family,
-      verifierClass,
-      'unsupported-fallback',
-      javaPin,
-      catalogFailure.reason ?? 'equipment catalog unavailable',
-    );
-  }
+  if (catalogFailure) return catalogFailure;
 
   const evaluate =
     options.evaluate ??

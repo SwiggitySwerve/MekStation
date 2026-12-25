@@ -106,7 +106,7 @@ function CoopMissionRefusal({
       action={
         onRetry && (
           <Button variant="secondary" onClick={onRetry}>
-            Try again
+            Try Again
           </Button>
         )
       }

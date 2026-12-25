@@ -10,28 +10,15 @@ interface StatRowProps {
   value: React.ReactNode;
   highlight?: boolean;
   mono?: boolean;
-  valueColor?: 'white' | 'amber' | 'cyan' | 'emerald' | 'red' | 'orange';
 }
-
-const valueColorClasses: Record<string, string> = {
-  white: 'text-text-theme-primary',
-  amber: 'text-accent',
-  cyan: 'text-cyan-400',
-  emerald: 'text-emerald-400',
-  red: 'text-red-400',
-  orange: 'text-orange-400',
-};
 
 export function StatRow({
   label,
   value,
   highlight = false,
   mono = true,
-  valueColor = 'white',
 }: StatRowProps): React.ReactElement {
-  const valueClasses = highlight
-    ? `${valueColorClasses[valueColor === 'white' ? 'emerald' : valueColor]} ${mono ? 'font-mono' : ''}`
-    : `${valueColorClasses[valueColor]} ${mono ? 'font-mono' : ''}`;
+  const valueClasses = `${highlight ? 'text-emerald-400' : 'text-text-theme-primary'} ${mono ? 'font-mono' : ''}`;
 
   return (
     <div className="flex items-center justify-between gap-4">

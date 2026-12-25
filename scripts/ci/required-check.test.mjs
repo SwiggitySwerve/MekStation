@@ -332,7 +332,12 @@ test('CLI prints the macOS infra message while staying red on an unacquired mac 
   const baseNeeds = {
     'detect-changes': {
       result: 'success',
-      outputs: { code: 'true', 'pr-desktop': 'true', ready: 'true' },
+      outputs: {
+        code: 'true',
+        'pr-desktop': 'true',
+        'pr-mac': 'true',
+        ready: 'true',
+      },
     },
     'static-checks': { result: 'success' },
     'engine-tests': { result: 'success' },
@@ -341,8 +346,9 @@ test('CLI prints the macOS infra message while staying red on an unacquired mac 
     'catalog-and-model-tests': { result: 'success' },
     'simulation-checks': { result: 'success' },
     'web-build': { result: 'success' },
+    'build-test': { result: 'success' },
     // As logged by run 48351185634 attempt 1 for the unacquired mac leg.
-    'build-test': { result: 'abandoned' },
+    'build-test-mac': { result: 'abandoned' },
     'build-test-mac-retry': { result: 'skipped' },
     e2e: { result: 'success' },
   };
@@ -352,7 +358,7 @@ test('CLI prints the macOS infra message while staying red on an unacquired mac 
       ...baseEnv,
       NEEDS_JSON: JSON.stringify({
         ...baseNeeds,
-        'build-test': { result: 'success' },
+        'build-test-mac': { result: 'success' },
       }),
     });
     assert.equal(pass.status, 0, pass.stderr);
@@ -364,14 +370,14 @@ test('CLI prints the macOS infra message while staying red on an unacquired mac 
       NEEDS_JSON: JSON.stringify(baseNeeds),
     });
     assert.equal(unacquired.status, 1);
-    assert.match(unacquired.stderr, /build-test=abandoned/);
+    assert.match(unacquired.stderr, /build-test-mac=abandoned/);
     assert.match(
       unacquired.stderr,
       /macOS runner never acquired \(GitHub arm64 capacity\); re-run failed jobs/,
     );
     // The real failure prints before the diagnosis.
     assert.ok(
-      unacquired.stderr.indexOf('build-test=abandoned') <
+      unacquired.stderr.indexOf('build-test-mac=abandoned') <
         unacquired.stderr.indexOf('macOS runner never acquired'),
     );
     assert.match(
@@ -387,7 +393,7 @@ test('CLI prints the macOS infra message while staying red on an unacquired mac 
       NEEDS_JSON: JSON.stringify(baseNeeds),
     });
     assert.equal(acquired.status, 1);
-    assert.match(acquired.stderr, /build-test=abandoned/);
+    assert.match(acquired.stderr, /build-test-mac=abandoned/);
     assert.doesNotMatch(acquired.stderr, /macOS runner never acquired/);
 
     // API failure never masks the underlying check failure.
@@ -397,7 +403,7 @@ test('CLI prints the macOS infra message while staying red on an unacquired mac 
       NEEDS_JSON: JSON.stringify(baseNeeds),
     });
     assert.equal(outage.status, 1);
-    assert.match(outage.stderr, /build-test=abandoned/);
+    assert.match(outage.stderr, /build-test-mac=abandoned/);
     assert.doesNotMatch(outage.stderr, /macOS runner never acquired/);
   } finally {
     await new Promise((resolve) => server.close(resolve));

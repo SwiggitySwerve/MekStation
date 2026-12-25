@@ -68,7 +68,7 @@ function CapitalPages({
         <div className="p-3">
           <RecordSheetActionError
             issue={failure}
-            retryLabel="Retry paper preview"
+            retryLabel="Try Again: Paper Preview"
             onRetry={() => {
               setFailure(undefined);
               setAttempt((value) => value + 1);
@@ -183,7 +183,7 @@ export function CapitalPreviewTab({
         {current?.issue ? (
           <RecordSheetActionError
             issue={current.issue}
-            retryLabel="Retry loading unit"
+            retryLabel="Try Again: Load Unit"
             onRetry={() => {
               setResult({ key: '' });
               setAttempt((value) => value + 1);

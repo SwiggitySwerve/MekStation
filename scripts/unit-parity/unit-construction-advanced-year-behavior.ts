@@ -510,12 +510,6 @@ export function renderAdvancedYearBlk(
   return formatBlk(entries);
 }
 
-export function buildAdvancedYearCellDesigns(
-  cellId: AdvancedYearCellId,
-): readonly IAdvancedYearDesignSpec[] {
-  return ADVANCED_YEAR_DESIGN_SPECS[cellId];
-}
-
 // --- Exact diagnostic attribution --------------------------------------------
 
 const CONFOUNDING_ERROR_RE =
@@ -1254,7 +1248,7 @@ export function probeCellAdvancedGameYear(
       verifierClass as 'TestSmallCraft' | 'TestAdvancedAerospace'
     ];
   const assess = options.assess ?? assessAerospaceSource;
-  const designs = buildAdvancedYearCellDesigns(cellId);
+  const designs = ADVANCED_YEAR_DESIGN_SPECS[cellId];
 
   const observations = designs.map((design) => {
     const evaluator =

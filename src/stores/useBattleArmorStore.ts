@@ -36,6 +36,7 @@ import {
 import {
   createBattleArmorCoreActions,
   createBattleArmorEquipmentActions,
+  type BattleArmorStoreSet,
 } from './useBattleArmorStore.actions';
 
 // Re-export types for convenience
@@ -65,7 +66,7 @@ export function createBattleArmorStore(
         // Every mutation re-derives `bvBreakdown` (and live per-suit mass when
         // construction inputs change) so consumers never see stale BV or stale
         // suit mass after editing armor, weapons, manipulators, class, etc.
-        const set: typeof rawSet = (partial, replace) => {
+        const set: BattleArmorStoreSet = (partial) => {
           const applyAndDerive = (
             state: BattleArmorStore,
           ): BattleArmorStore => {
@@ -93,12 +94,6 @@ export function createBattleArmorStore(
               bvBreakdown: calculateBattleArmorBVFromState(merged),
             };
           };
-          // `replace: true` is unused by our actions (they all pass partials)
-          // but we preserve the signature for safety.
-          if (replace === true) {
-            rawSet(partial as BattleArmorStore, true);
-            return;
-          }
           rawSet((state) => applyAndDerive(state));
         };
 

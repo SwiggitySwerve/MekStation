@@ -325,7 +325,7 @@ export function ToastProvider({
   );
 
   useEffect(() => {
-    setToastRef(contextValue);
+    toastRef = contextValue;
     return () => {
       if (toastRef === contextValue) {
         toastRef = null;
@@ -352,16 +352,8 @@ export function ToastProvider({
 let toastRef: ToastContextValue | null = null;
 
 /**
- * Set the toast reference for standalone usage
- * Call this from within a component that has access to the toast context
- */
-export function setToastRef(ref: ToastContextValue): void {
-  toastRef = ref;
-}
-
-/**
  * Show a toast from outside React components
- * Requires setToastRef to have been called
+ * Requires a mounted ToastProvider
  */
 export function toast(config: Omit<ToastConfig, 'id'>): void {
   if (toastRef) {
@@ -372,17 +364,3 @@ export function toast(config: Omit<ToastConfig, 'id'>): void {
     );
   }
 }
-
-/**
- * Convenience helpers for common toast types
- */
-export const toastHelpers = {
-  success: (message: string, duration?: number): void =>
-    toast({ message, variant: 'success', duration }),
-  error: (message: string, duration?: number): void =>
-    toast({ message, variant: 'error', duration }),
-  warning: (message: string, duration?: number): void =>
-    toast({ message, variant: 'warning', duration }),
-  info: (message: string, duration?: number): void =>
-    toast({ message, variant: 'info', duration }),
-};

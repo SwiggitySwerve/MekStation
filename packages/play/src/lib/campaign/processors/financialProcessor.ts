@@ -254,9 +254,6 @@ export function createFinancialProcessor(
       const events: IDayEvent[] = [];
       let updatedCampaign = campaign;
 
-      // Per PR4 of `wire-iperson-hard-cutover`: read entries directly from
-      // the roster store and pilots from the vault store. The legacy
-      // `campaign.personnel` Map is gone.
       const entries: readonly ICampaignRosterEntry[] =
         stores.roster.getState().pilots;
       const vault = stores.vault.getState().pilots;

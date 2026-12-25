@@ -307,7 +307,7 @@ export function QuickSheet({
       <div className="min-h-0 overflow-y-auto p-3">
         <RecordSheetActionError
           issue={result.issue}
-          retryLabel="Retry Quick Sheet"
+          retryLabel="Try Again: Quick Sheet"
           onRetry={retry}
         />
       </div>

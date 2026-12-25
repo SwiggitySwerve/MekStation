@@ -35,10 +35,6 @@ import type { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { isSalvageFor } from '@/lib/battle-session/outcome/deltaExitReason';
 import { UnitFinalStatus } from '@/types/combat/CombatOutcome';
 
-// =============================================================================
-// Reconciliation
-// =============================================================================
-
 /**
  * The outcome of reconciling a co-op battle into the shared campaign.
  */
@@ -98,12 +94,6 @@ export async function reconcileCoopBattle(
     return { ok: false, events: [], error: result.reason };
   }
 
-  // The three doors describe ONE battle, so they are committed as one
-  // critical section (finding #78). Through the public doors the walk
-  // was three sections with two gaps, and a writer racing it landed in a
-  // gap - a mirror observed the payout applied with the salvage still
-  // missing. The batch door takes the host's write lock once and hands
-  // this walk the unlocked bodies, so the events are contiguous.
   return host.runBatchExclusive((doors) =>
     walkReconciliationDoors(doors, consequences),
   );
@@ -121,14 +111,8 @@ async function walkReconciliationDoors(
 ): Promise<ICoopReconciliationResult> {
   const committed: ICampaignEvent[] = [];
 
-  // 1. Funds — a mission payout (or net repair cost). A positive delta
-  //    cannot be expressed as a `SpendFunds` intent, so a credit is
-  //    committed directly as a host intent below; CO1's `SpendFunds`
-  //    only debits. We model both directions via the host's hooks:
-  //    a debit is a `SpendFunds`, a credit is a salvage-style allocation
-  //    handled by the caller. To keep reconciliation purely additive on
-  //    CO1's intent set, a credit is folded into the salvage pool path
-  //    and a debit uses `SpendFunds`.
+  // 1. Funds: a debit uses `SpendFunds`, which only debits. A credit is
+  //    added to the salvage pool below.
   if (consequences.fundsDelta < 0) {
     const result = await host.applyHostIntent({
       kind: 'SpendFunds',
@@ -195,10 +179,6 @@ async function walkReconciliationDoors(
 
   return { ok: true, events: committed };
 }
-
-// =============================================================================
-// Default derivation from a combat outcome
-// =============================================================================
 
 /**
  * Derive a default `ICoopBattleConsequences` from a resolved

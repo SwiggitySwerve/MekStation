@@ -36,7 +36,6 @@ const standaloneConfigPath = path.join(
   standaloneDir,
   'server.next-config.json',
 );
-const runtimeModuleDirs = runtimeLoaders;
 
 function rel(filePath) {
   return path.relative(root, filePath);
@@ -231,7 +230,7 @@ function validateHydrationDestinations(runtimePackages = []) {
       path.join(standaloneDir, SERVER_RUNTIME_BUNDLE_DIR),
       'prebuilt server runtime',
     ],
-    ...runtimeModuleDirs.map((dirName) => [
+    ...runtimeLoaders.map((dirName) => [
       path.join(standaloneDir, 'node_modules', dirName),
       `runtime loader ${dirName}`,
     ]),
@@ -253,7 +252,7 @@ function validateHydrationDestinations(runtimePackages = []) {
       path.join(standaloneDir, source),
       `server source ${source}`,
     ]),
-    ...runtimeModuleDirs.map((dirName) => [
+    ...runtimeLoaders.map((dirName) => [
       path.join(root, 'node_modules', dirName),
       path.join(standaloneDir, 'node_modules', dirName),
       `runtime loader ${dirName}`,
@@ -280,9 +279,6 @@ function validateHydrationDestinations(runtimePackages = []) {
 }
 
 async function main() {
-  if (nextDir === root || !nextDir.startsWith(`${root}${path.sep}`)) {
-    throw new Error('Next output directory escaped the repository root.');
-  }
   assertExists(standaloneDir, 'Next standalone output');
   assertExists(generatedServerPath, 'generated Next standalone server');
   assertExists(path.join(nextDir, 'static'), 'Next static assets');
@@ -295,7 +291,7 @@ async function main() {
   const preflightSource = createPackageSourcePreflight(root);
   const runtimePackages = await collectRuntimePackages(
     root,
-    runtimeModuleDirs,
+    runtimeLoaders,
     preflightSource,
   );
   for (const file of runtimePackages.files) {
@@ -489,7 +485,7 @@ async function main() {
         ok: true,
         hydratedStandaloneServer: rel(generatedServerPath),
         nextConfig: rel(standaloneConfigPath),
-        runtimeLoaders: runtimeModuleDirs,
+        runtimeLoaders,
         runtimePackages: runtimePackages.directories.map(rel),
         publicAssets: rel(path.join(standaloneDir, 'public')),
         nextStaticAssets: rel(path.join(standaloneDir, '.next', 'static')),

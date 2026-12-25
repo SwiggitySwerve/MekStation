@@ -150,6 +150,10 @@ export function hydrateOrCreateAerospace(
   return aerospaceRegistry.hydrateOrCreate(aerospaceId, fallbackOptions);
 }
 
+export function unregisterAerospaceStore(aerospaceId: string): boolean {
+  return aerospaceRegistry.unregister(aerospaceId);
+}
+
 export function clearAllAerospaceStores(clearStorage = false): void {
   aerospaceRegistry.clearAll(clearStorage);
 }

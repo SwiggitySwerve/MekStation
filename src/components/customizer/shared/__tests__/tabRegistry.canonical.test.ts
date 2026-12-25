@@ -16,6 +16,7 @@
  *     – Scenario: ProtoMech unit shows ProtoMech tab set
  */
 
+import { DEFAULT_CUSTOMIZER_TABS } from '../../tabs/CustomizerTabs';
 import {
   AEROSPACE_TABS,
   BATTLE_ARMOR_TABS,
@@ -35,8 +36,8 @@ const EXPECTED_MECH_LABELS = [
   'Armor',
   'Equipment',
   'Critical Slots',
-  'Preview',
   'Fluff',
+  'Preview',
 ];
 
 const EXPECTED_VEHICLE_LABELS = [
@@ -134,4 +135,11 @@ describe('tabRegistry — canonical per-type tab sets', () => {
     expect(PROTOMECH_TABS.map((t) => t.id)).not.toContain('glider');
     expect(PROTOMECH_TABS.filter((t) => t.visibleWhen)).toEqual([]);
   });
+});
+
+// The loading skeleton lists MECH_TABS; the loaded editor renders the other.
+it('lists the BattleMech tabs in the order the editor shows them', () => {
+  expect(MECH_TABS.map((tab) => tab.label)).toEqual(
+    DEFAULT_CUSTOMIZER_TABS.map((tab) => tab.label),
+  );
 });

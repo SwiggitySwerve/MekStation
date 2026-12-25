@@ -81,9 +81,7 @@ export interface IGameSessionChannel extends IReconnectChannel {
 export interface IGameSessionChannelOptions {
   readonly localPeerId?: string;
   readonly eventArray?: Y.Array<string>;
-  readonly getEventArray?: () => Y.Array<string> | null;
   readonly matchId?: string;
-  readonly getMatchId?: () => string | null | undefined;
   readonly matchLog?: MatchLogPersistence & Partial<MatchLogCompletion>;
   readonly logger?: GameSessionChannelLogger;
 }
@@ -269,9 +267,7 @@ function requireGameEventsArray(
   options: IGameSessionChannelOptions,
 ): Y.Array<string> {
   const eventArray =
-    options.eventArray ??
-    options.getEventArray?.() ??
-    getYArray<string>(GAME_SESSION_EVENTS_ARRAY);
+    options.eventArray ?? getYArray<string>(GAME_SESSION_EVENTS_ARRAY);
 
   if (!eventArray) {
     throw new Error('No active gameEvents Y.Array');
@@ -291,7 +287,7 @@ function requireLocalPeerId(options: IGameSessionChannelOptions): string {
 function getPersistenceMatchId(
   options: IGameSessionChannelOptions,
 ): string | null {
-  return options.matchId ?? options.getMatchId?.() ?? null;
+  return options.matchId ?? null;
 }
 
 function insertedValues(event: Y.YArrayEvent<string>): readonly string[] {

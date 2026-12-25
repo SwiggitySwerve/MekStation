@@ -10,15 +10,11 @@
  *
  * Deprecation notes:
  *   - `STUB_DESIGNATION_OPTIONS` was removed; the live registry lives in
- *     `@/lib/spa/designation/getDesignationOptions.ts`.
- *   - `getDesignationOptions` is re-exported from this module pointing to
- *     the real registry so existing imports keep resolving.
+ *     `@/lib/spa/designation`.
  */
 
 import type { ISPADesignation } from '@/types/pilot/SPADesignation';
 import type { ISPADefinition, SPASource } from '@/types/spa/SPADefinition';
-
-import { getDesignationOptions as getRealDesignationOptions } from '@/lib/spa/designation';
 
 /**
  * Typed designation payload — the picker now emits the real
@@ -54,17 +50,6 @@ export interface SPAPickerProps {
 }
 
 // =============================================================================
-// Designation option registry — re-export of the live Wave 2b registry
-// =============================================================================
-
-/**
- * Returns the typed option set for the SPA's `designationType`. Thin
- * re-export of `@/lib/spa/designation/getDesignationOptions` so existing
- * picker code keeps the same import path.
- */
-export const getDesignationOptions = getRealDesignationOptions;
-
-// =============================================================================
 // Category UI metadata
 // =============================================================================
 
@@ -86,17 +71,20 @@ export const SPA_CATEGORY_LABELS: Record<string, string> = {
   miscellaneous: 'Miscellaneous',
 };
 
-/** Tailwind accent color slug per category. */
-export const SPA_CATEGORY_COLORS: Record<string, string> = {
-  gunnery: 'rose',
-  piloting: 'cyan',
-  defensive: 'emerald',
-  toughness: 'amber',
-  tactical: 'violet',
-  infantry: 'orange',
-  bioware: 'fuchsia',
-  edge: 'yellow',
-  miscellaneous: 'slate',
+/**
+ * The dot colour of each category. Each class is written out in full: Tailwind
+ * makes only the classes it finds whole in a source file.
+ */
+export const SPA_CATEGORY_DOT_CLASSES: Record<string, string> = {
+  gunnery: 'bg-rose-400',
+  piloting: 'bg-cyan-400',
+  defensive: 'bg-emerald-400',
+  toughness: 'bg-amber-400',
+  tactical: 'bg-violet-400',
+  infantry: 'bg-orange-400',
+  bioware: 'bg-fuchsia-400',
+  edge: 'bg-yellow-400',
+  miscellaneous: 'bg-slate-400',
 };
 
 /** All sources we render chips for, in display order. */

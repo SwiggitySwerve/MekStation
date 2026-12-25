@@ -242,7 +242,10 @@ function BaseChassisHeatSinkControl({
               baseChassisHeatSinks >= heatSinkCount
             }
             onChange={onChange}
-            onInput={(raw) => onChange(parseInt(raw, 10) || 10)}
+            onInput={(raw) => {
+              const parsed = parseInt(raw, 10);
+              if (parsed >= 1) onChange(parsed);
+            }}
           />
         </div>
         <span className={STRUCTURE_META_END}>

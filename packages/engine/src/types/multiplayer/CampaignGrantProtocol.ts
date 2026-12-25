@@ -1,5 +1,5 @@
 /**
- * Grant-authenticated campaign sync frames (design D5, task 3.3).
+ * Grant-authenticated campaign sync frames.
  *
  * These sit beside the room-code CampaignJoin frames. The replica
  * presents a grant token and a delivery cursor; the source streams

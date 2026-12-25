@@ -4,8 +4,8 @@
  * if the match is quarantined or the meta is unknown, it returns null
  * and the handler closes with `MATCH_QUARANTINED` or `UNKNOWN_MATCH`.
  *
- * Wave 1 keeps the registry process-local. Production (multi-replica
- * server) needs sticky routing or a shared registry — out of scope here.
+ * The registry is process-local: a multi-replica server would need sticky
+ * routing or a shared registry.
  */
 
 import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
@@ -46,21 +46,8 @@ function matchAuthorityScope(matchId: string): {
   return { authorityType: 'match', authorityId: matchId };
 }
 
-// =============================================================================
-// Unit-bootstrap creation lives in `matchUnitBootstrap`; the registry
-// only owns host lookup and lifecycle.
-// =============================================================================
-
-// =============================================================================
-// Registry
-// =============================================================================
-
 export interface IRegistryDeps {
-  /**
-   * Match store the registry hands to every host. Defaults to the
-   * module-level singleton `InMemoryMatchStore` so Wave 1 wiring is one
-   * line.
-   */
+  /** Match store the registry hands to every host. Defaults to `getDefaultMatchStore()`. */
   store?: IMatchStore;
 }
 
@@ -106,7 +93,7 @@ export class MatchHostRegistry {
    * The registry boots the host from durable unit metadata rather than
    * inventing placeholder units at socket-connection time.
    *
-   * Per `add-authoritative-roll-arbitration` (Wave 3a): an optional
+   * An optional
    * `diceSeed` lets the WebSocket upgrade handler propagate the
    * `?seed=N` debug query param. When set, the host's dice roller is
    * `SeededDiceRoller` (deterministic) instead of `CryptoDiceRoller`
