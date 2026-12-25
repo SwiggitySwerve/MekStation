@@ -15,10 +15,8 @@ import {
 
 import type { RandomFn } from '../utils/campaignRng';
 
-import {
-  CLAN_EMPLOYERS,
-  MERCENARY_EMPLOYERS,
-} from '../contracts/contractMarketConstants';
+import { isClanFaction } from '../../starmap/factionNames';
+import { MERCENARY_EMPLOYERS } from '../contracts/contractMarketConstants';
 
 /** 1 in 100 to change sides (CapturePrisoners.java:99). */
 const DEFECTION_CHANCE = 100;
@@ -44,9 +42,6 @@ const INVASION_YEAR = 3053;
 const COMBINE = 'Kurita';
 
 const die = (random: RandomFn): number => Math.floor(random() * 6) + 1;
-
-export const isClanFaction = (faction: string): boolean =>
-  CLAN_EMPLOYERS.includes(faction);
 
 export const isMercenaryFaction = (faction: string): boolean =>
   MERCENARY_EMPLOYERS.includes(faction) || /^merc/i.test(faction);

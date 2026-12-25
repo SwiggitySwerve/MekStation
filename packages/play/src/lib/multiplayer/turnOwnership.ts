@@ -98,6 +98,8 @@ export function activeSideFromSession(
   const state = session.currentState;
   if (state.status !== GameStatus.Active) return null;
   if (!INTENT_PHASES.has(state.phase)) return pendingInitiativeWinner(session);
+  // A view names the side also when the acting unit may not be known.
+  if (state.fogView) return state.fogView.activeSide;
   const activeUnitId = getActivePhaseUnitId(session);
   if (!activeUnitId) return null;
   return (

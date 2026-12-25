@@ -1,20 +1,12 @@
 import type { IWeapon } from '@/simulation/ai/types';
 import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 
-import { hasAmmoForDamagePreview } from '@/utils/gameplay/ammoTracking/weapons';
 /**
- * Expected Damage + Damage Variance helpers.
+ * Mean cluster hits of a missile rack, an autocannon burst or a cluster round,
+ * from the 2d6 cluster-hit table. The computer player, the combat projection
+ * and the anti-missile assignment read these.
  *
- * Per `add-what-if-to-hit-preview` § 3, § 4, § 6: pure functions that
- * combine a weapon's damage profile with a `hitProbability` to produce
- * the statistical mean damage and stddev the "Preview Damage" toggle
- * surfaces in the WeaponSelector. Cluster weapons integrate the 2d6
- * cluster-hit-table expectation; Streak weapons treat the rack as
- * all-or-nothing; one-shot launchers respect remaining shots.
- *
- * Zero side effects, no dice rolls, no state mutation. Same input →
- * same output. The helpers are designed to be called O(N_weapons) per
- * UI render and never block on async work.
+ * Zero side effects, no dice rolls, no state mutation.
  */
 import { entryAt } from '@/utils/indexed';
 
@@ -30,7 +22,6 @@ import {
   clusterRackSize,
   weaponClusterModifier,
 } from '../clusterWeapons/missileRack';
-import { damageForProjectiles } from '../clusterWeapons/projectileDamage';
 import { isStreakLauncher } from '../clusterWeapons/streak';
 import { getClusterSizeForWeapon } from '../clusterWeapons/weaponSizes';
 import {
@@ -39,13 +30,9 @@ import {
   getPilotClusterModifier,
 } from '../specialWeaponMechanics/missileMechanics';
 import { weaponTypeText } from '../weaponTypeText';
-import { damageAtRange } from './rangeDamage';
 
 /** The mount facts a cluster profile reads. */
-type ClusterWeaponFields = Pick<
-  IWeapon,
-  'id' | 'name' | 'damage' | 'hasApollo'
-> &
+type ClusterWeaponFields = Pick<IWeapon, 'id' | 'name' | 'hasApollo'> &
   Partial<Pick<IWeapon, 'shortRange' | 'mediumRange'>>;
 
 /**
@@ -94,8 +81,7 @@ function computeExpectedClusterHits(
 
 /**
  * Compute the variance (not stddev) of cluster hits for a given rack
- * size. We keep variance internal because combining it with the
- * Bernoulli hit factor needs E[hits²] not stddev.
+ * size.
  *
  * Variance formula: Var(X) = E[X²] − (E[X])²
  */
@@ -174,9 +160,6 @@ export function averageAutocannonDamage(
 
 /**
  * Public read-only view of the cached cluster-hit variance table.
- * Stddev = sqrt(variance); we expose variance so callers can combine
- * it with the Bernoulli hit variance via the law of total variance
- * before taking the square root.
  */
 export const clusterHitsVariance: Readonly<Record<number, number>> =
   CLUSTER_HITS_VARIANCE_INTERNAL;
@@ -207,25 +190,21 @@ function resolveClusterSize(weapon: ClusterWeaponFields): number | null {
 }
 
 /**
- * Rack, damage per projectile and all-hit (Streak) total for a cluster weapon.
- * Missile launchers and Hyper-Assault Gauss rifles use the firing side's rack
- * (`clusterRackSize`), its cluster modifier and the total ÷ rack share; LB-X
- * keeps the legacy name/id lookup and its damage unchanged. The modes of an
- * autocannon are counted by `averageAutocannonDamage`.
+ * Rack size and cluster-roll modifier of a cluster weapon. Missile launchers
+ * and Hyper-Assault Gauss rifles use the firing side's rack (`clusterRackSize`)
+ * and modifiers; LB-X keeps the legacy name/id lookup with no modifier. The
+ * modes of an autocannon are counted by `averageAutocannonDamage`.
  */
 function clusterProfile(
   weapon: ClusterWeaponFields,
   range?: number,
-  pilot?: IExpectedDamageOptions['pilot'],
+  pilot?: IClusterPilot,
 ): {
   rackSize: number;
   modifier: number;
-  perProjectile: number;
-  allHitDamage: number;
 } | null {
   const missileRack = clusterRackSize(weapon.id, weapon.name, range);
   if (missileRack !== undefined) {
-    const total = damageAtRange(weapon.name, weapon.damage, range);
     return {
       rackSize: missileRack,
       modifier:
@@ -243,46 +222,25 @@ function clusterProfile(
           shortRange: weapon.shortRange,
           mediumRange: weapon.mediumRange,
         }),
-      perProjectile: damageForProjectiles(total, missileRack, 1),
-      allHitDamage: total,
     };
   }
   const rackSize = resolveClusterSize(weapon);
-  return rackSize === null
-    ? null
-    : {
-        rackSize,
-        modifier: 0,
-        perProjectile: weapon.damage,
-        allHitDamage: rackSize * weapon.damage,
-      };
+  return rackSize === null ? null : { rackSize, modifier: 0 };
 }
 
 /**
- * Detect a Streak missile launcher. Streak SRM/LRM either all-hit on
- * a successful lock-on or no missiles fire — modeled here as
- * `expectedDamage = P(hit) × totalDamage` (the hydrated total already
- * is rackSize × damagePerMissile).
+ * Detect a Streak missile launcher. Streak SRM/LRM either all-hit on a
+ * successful lock-on or no missiles fire.
  */
 function isStreak(weapon: ClusterWeaponFields): boolean {
   return isStreakLauncher(weapon.id, weapon.name);
 }
 
 /**
- * Detect a one-shot launcher. The `os-` id prefix and `(OS)` name
- * suffix are the existing repo-wide conventions.
- */
-function isOneShot(weapon: IWeapon): boolean {
-  return /^os-|-os$|\(os\)|one[\s-]?shot/i.test(
-    weaponTypeText(weapon.id, weapon.name),
-  );
-}
-
-/**
  * Look up the expected cluster hits for an arbitrary rack size.
  * Independent rolls contribute additive means and variances.
  */
-function expectedClusterHitsForSize(
+export function expectedClusterHitsForSize(
   rackSize: number,
   modifier: number,
 ): number {
@@ -314,131 +272,7 @@ function clusterHitsVarianceForSize(
 }
 
 /**
- * Optional ammo lookup — when the caller can prove the weapon has
- * zero remaining shots (one-shot already fired, ammo bin depleted)
- * we want preview to read 0 not the rack-size estimate.
- */
-export interface IExpectedDamageOptions {
-  /**
-   * Shots the weapon can still fire. `undefined` means "treat as
-   * unlimited" for ordinary weapons; unknown-capacity missiles require
-   * explicit rounds. `0` forces
-   * the preview to zero so the UI can render "—".
-   */
-  readonly remainingShots?: number;
-  /** Hexes to the target; some weapons lose damage or hits with it. */
-  readonly range?: number;
-  /** Abilities of the firing pilot that move the cluster roll. */
-  readonly pilot?: IClusterPilot;
-}
-
-/**
- * Mean damage for a single firing of `weapon` weighted by
- * `hitProbability`.
- */
-export function expectedDamage(
-  weapon: IWeapon,
-  hitProbability: number,
-  options: IExpectedDamageOptions = {},
-): number {
-  // Reasoning: Probabilities outside [0, 1] would propagate garbage
-  // into stddev calculations; clamp before any math runs.
-  const p = Math.max(0, Math.min(1, hitProbability));
-  if (p === 0) return 0;
-
-  // One-shot launchers: if remainingShots is explicitly 0 the preview
-  // should read zero (already fired). Other shot counts behave like
-  // single-shot — capping at one shot per UI preview.
-  if (isOneShot(weapon) && options.remainingShots === 0) return 0;
-
-  // Catalog ammo bin empty → zero expected damage even if the
-  // weapon isn't tagged one-shot. Energy weapons report `ammoPerTon =
-  // -1`; known missiles with missing capacity still require explicit rounds.
-  if (!hasAmmoForDamagePreview(weapon, options.remainingShots)) {
-    return 0;
-  }
-
-  const damage = damageAtRange(weapon.name, weapon.damage, options.range);
-  const cluster = clusterProfile(weapon, options.range, options.pilot);
-
-  if (cluster !== null) {
-    if (isStreak(weapon)) {
-      // Streak: all missiles hit on a successful lock-on.
-      return p * cluster.allHitDamage;
-    }
-    // Cluster: integrate the 2d6 cluster-table expectation over the damage
-    // of one projectile (a hydrated missile total is the whole rack).
-    const meanHits = expectedClusterHitsForSize(
-      cluster.rackSize,
-      cluster.modifier,
-    );
-    return p * meanHits * cluster.perProjectile;
-  }
-
-  // Default single-shot.
-  return p * damage;
-}
-
-/**
- * Standard deviation of damage for a single firing.
- *
- * Reasoning for the cluster formula: total damage D = Hit × ClusterHits
- * × damage, where Hit is Bernoulli(p), ClusterHits is the cluster
- * distribution and `damage` is the damage of one projectile (the launcher
- * total ÷ rack for hydrated missiles). Using the law of total variance:
- *
- *   Var(D) = damage² × ( p × Var(C) + p × (1-p) × E[C]² )
- *
- * The first term is the cluster variance conditional on a hit; the
- * second is the Bernoulli factor on the conditional mean. Streak +
- * single-shot reduce to the simple `sqrt(p(1-p)) × totalDamage` case.
- */
-export function damageVariance(
-  weapon: IWeapon,
-  hitProbability: number,
-  options: IExpectedDamageOptions = {},
-): number {
-  const p = Math.max(0, Math.min(1, hitProbability));
-  // Certain hit / certain miss → no variance.
-  if (p === 0 || p === 1) return 0;
-
-  if (isOneShot(weapon) && options.remainingShots === 0) return 0;
-  if (!hasAmmoForDamagePreview(weapon, options.remainingShots)) {
-    return 0;
-  }
-
-  const damage = damageAtRange(weapon.name, weapon.damage, options.range);
-  const cluster = clusterProfile(weapon, options.range, options.pilot);
-
-  if (cluster !== null && !isStreak(weapon)) {
-    const meanHits = expectedClusterHitsForSize(
-      cluster.rackSize,
-      cluster.modifier,
-    );
-    const varianceHits = clusterHitsVarianceForSize(
-      cluster.rackSize,
-      cluster.modifier,
-    );
-    const d = cluster.perProjectile;
-    // Var(D) = d² × (p × Var(C) + p × (1−p) × E[C]²), d = damage per projectile
-    const variance =
-      d * d * (p * varianceHits + p * (1 - p) * meanHits * meanHits);
-    return Math.sqrt(Math.max(0, variance));
-  }
-
-  if (cluster !== null && isStreak(weapon)) {
-    // Streak: all-or-nothing → Bernoulli(p) × all-hit damage.
-    return Math.sqrt(p * (1 - p)) * cluster.allHitDamage;
-  }
-
-  // Single-shot Bernoulli: stddev = sqrt(p(1-p)) × damage.
-  return Math.sqrt(p * (1 - p)) * damage;
-}
-
-/**
- * Mean and stddev of the cluster-hit count alone (excluding the
- * Bernoulli hit factor). Useful when the UI wants to show "expected
- * missiles to land" alongside expected damage.
+ * Mean and stddev of the cluster-hit count of a hit.
  *
  * For non-cluster weapons this returns `{mean: 1, stddev: 0}` — every
  * shot lands one "hit" by definition.
@@ -451,7 +285,7 @@ interface IClusterHitStats {
 export function clusterHitStats(
   weapon: ClusterWeaponFields,
   range?: number,
-  pilot?: IExpectedDamageOptions['pilot'],
+  pilot?: IClusterPilot,
 ): IClusterHitStats {
   const { rackSize = null, modifier = 0 } =
     clusterProfile(weapon, range, pilot) ?? {};

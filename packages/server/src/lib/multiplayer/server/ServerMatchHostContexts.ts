@@ -42,6 +42,7 @@ import type {
   IServerMessage,
 } from '@/types/multiplayer/Protocol';
 
+import type { FogFrames } from './fogFrames';
 import type { IServerMatchHostReconnectContext } from './ServerMatchHostReconnectLifecycle';
 import type { IServerMatchHostReplayContext } from './ServerMatchHostReplay';
 
@@ -94,6 +95,7 @@ export interface IServerMatchHostInternals extends IServerMatchHostCaptureContex
   readonly acceptedIntents: AcceptedIntentTracker;
   readonly viewerResolver: AuthorizedViewerResolver;
   readonly deliveryCursors: ViewerDeliveryCursors;
+  readonly fogFrames: FogFrames;
   /** Null until a rewind rebuild bounds ReplayChunk to the new head. */
   readonly rewindReplayCeiling: number | null;
   /** Null = host still serves the root/baseline live-path identity. */
@@ -149,6 +151,7 @@ export function buildReplayContext(
     isConnected: host.isConnected,
     viewerResolver: host.viewerResolver,
     deliveryCursors: host.deliveryCursors,
+    fogFrames: host.fogFrames,
     // The match store can lead the journal while a mirror write is down.
     // Only applied events may receive viewer delivery numbers.
     rewindReplayCeiling:
