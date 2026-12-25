@@ -549,4 +549,37 @@ describe('ServerMatchHost fog-of-war: hidden construction between catalog units'
       heatSinks: 10,
     });
   });
+
+  it('takes no correction of an attack, whoever asks', async () => {
+    const { host } = await catalogHostedBattle();
+    const before = host.getSessionForTests().events.length;
+    for (const playerId of ['pid_host', 'pid_opp']) {
+      const frames = await host.handleIntent(
+        {
+          kind: 'Intent',
+          matchId: 'fog-hidden-construction',
+          ts: '2026-12-25T00:00:00.000Z',
+          playerId,
+          intentId: `gm-${playerId}`,
+          intent: {
+            kind: 'GmCorrection',
+            correction: {
+              family: 'attack',
+              unitId: 'o-exter',
+              attackerId: 'p-prowler',
+              attackSequence: 0,
+              hit: false,
+              changes: [],
+            },
+          },
+        },
+        `conn-${playerId}`,
+        playerId,
+      );
+      expect(frames.some(({ kind }) => kind === 'Error')).toBe(true);
+      expect(JSON.stringify(frames)).not.toMatch(/o-exter|armor|structure/);
+    }
+    expect(host.getSessionForTests().config.fogOfWar).toBe(true);
+    expect(host.getSessionForTests().events).toHaveLength(before);
+  });
 });
