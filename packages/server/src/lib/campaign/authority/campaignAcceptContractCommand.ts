@@ -54,19 +54,6 @@ import {
 import { bodyWithSignedContract } from './signedContractBody';
 
 /**
- * The branch a campaign command commits to.
- *
- * A constant because `JournalCampaignEventStore` pins campaign streams to
- * the genesis branch, so this is a FACT about the pipeline rather than an
- * assumption about the journal. When the root-branch pin is lifted this
- * becomes a read of the resolved effective branch, and this function is
- * the only place that has to change.
- */
-export function campaignCommandBranchId(): string {
-  return ROOT_EVENT_BRANCH_ID;
-}
-
-/**
  * Why an accept-contract command could not find its offer in the source.
  *
  * All three are the same fact to a client - the offer is not durable yet -
@@ -111,7 +98,8 @@ export function lostRaceConflict(
   return {
     kind: 'conflict',
     reason: 'lost-race',
-    head: { branchId: campaignCommandBranchId(), revision: actualSequence },
+    // Campaign commands always commit to the root branch.
+    head: { branchId: ROOT_EVENT_BRANCH_ID, revision: actualSequence },
     // A lost race is not a field collision: this command never got to be
     // compared against anything. Resync is the honest advice.
     recoveryAction: EXPECTED_HEAD_RESYNC_ACTION,

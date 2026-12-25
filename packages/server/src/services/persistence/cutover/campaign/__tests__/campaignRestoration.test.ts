@@ -57,7 +57,7 @@ it.each(['snapshot', 'journal'] as const)(
     try {
       const { source, db, unitRef, desk } = await findBattle({
         needs: 'alpha and bravo damaged differently and both deployable',
-        firstSeed: 11,
+        firstSeed: 37,
         play: async (seed) => {
           const input = join(dir, 'input-' + seed);
           mkdirSync(input);

@@ -146,8 +146,6 @@ export interface IBattleArmorBVInput {
   /** Ammo bins per trooper. */
   ammo?: readonly BAAmmoBVMount[];
 
-  /** Retained equipment fact; clamps do not add defensive BV. */
-  hasMagneticClamp?: boolean;
   /** Camouflage adds 0.2 to the defensive factor, independently of armor. */
   hasCamoSystem?: boolean;
   /** Per-trooper sensor/ECM/AMS bonus, added before the defensive factor. */

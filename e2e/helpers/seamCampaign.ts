@@ -22,12 +22,6 @@ import {
 } from './campaignFlow';
 import { assertNoMekStationLoading } from './wait';
 
-export {
-  acceptContractAndOpenLaunch,
-  type CampaignResult,
-  type CampaignFlowRecorder,
-} from './campaignFlow';
-
 /**
  * Minimal `CampaignFlowRecorder` for hard-assertion trust anchors: no
  * screenshot/console-buffer capture (that machinery belongs to the

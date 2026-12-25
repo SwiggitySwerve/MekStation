@@ -85,6 +85,7 @@ describe('Import Data', () => {
     forces: 0,
     encounters: 0,
     matches: 0,
+    replays: 3,
   };
 
   function open(inspection: IImportInspection) {
@@ -109,6 +110,18 @@ describe('Import Data', () => {
     current: { ...counts, campaigns: 5 },
     soloCampaigns: 0,
   };
+
+  it('says that replays stay when the file holds none', async () => {
+    open({
+      ...ready,
+      incoming: { ...counts, replays: 0 },
+      current: { ...counts, replays: 4 },
+    });
+    expect(
+      await screen.findByRole('row', { name: 'Replays 0 4' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/ones on this computer stay/)).toBeInTheDocument();
+  });
 
   it('shows both sides and replaces only when told to', async () => {
     const api = open(ready);

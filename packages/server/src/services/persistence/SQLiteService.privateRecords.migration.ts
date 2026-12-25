@@ -65,9 +65,6 @@ const payloadLaw = `(
  *
  * Erasure is a state transition, not DELETE. Access-audit rows have no
  * payload column, so they cannot copy private content.
- *
- * This seam is the tables plus repository plus proofs. Live lookup,
- * export, and retention wiring is owned by later PRs.
  */
 export const PRIVATE_RECORDS_MIGRATION = {
   version: 12,

@@ -39,6 +39,7 @@ import {
   terrainWaterDepth,
 } from './lineOfSight.water';
 import { depthUnderSurface } from './movement/fallDrop';
+import { hasOptionalRule } from './optionalRuleKeys';
 
 export type {
   ILOSCalculationOptions,
@@ -51,15 +52,6 @@ export type {
 } from './lineOfSight.types';
 export { parseTerrainFeatures };
 
-const TAC_OPS_LOS_DIAGRAM_OPTIONAL_RULES = new Set([
-  'advanced_combat_tac_ops_los1',
-  'advanced-combat-tac-ops-los1',
-  'tac_ops_los1',
-  'tac-ops-los1',
-  'tacops_los1',
-  'tacops-los1',
-]);
-
 export function lineOfSightOptionsFromOptionalRules(
   optionalRules: readonly string[] | undefined,
 ): ILOSCalculationOptions {
@@ -68,8 +60,10 @@ export function lineOfSightOptionsFromOptionalRules(
   }
 
   return {
-    tacOpsLosDiagram: optionalRules.some((rule) =>
-      TAC_OPS_LOS_DIAGRAM_OPTIONAL_RULES.has(rule.toLowerCase()),
+    tacOpsLosDiagram: hasOptionalRule(
+      optionalRules,
+      'tacopslos1',
+      'advancedcombattacopslos1',
     ),
   };
 }

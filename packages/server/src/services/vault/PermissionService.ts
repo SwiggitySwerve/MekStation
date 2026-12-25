@@ -19,6 +19,7 @@ import {
   getPermissionRepository,
   type PermissionRepository,
 } from './PermissionRepository';
+import { scopeValidationError } from './scopeValidationError';
 
 // =============================================================================
 // Types
@@ -93,24 +94,8 @@ export class PermissionService {
         return { success: false, error: 'Permission level is required' };
       }
 
-      // For item/folder scope, require scope ID
-      if (
-        (options.scopeType === 'item' || options.scopeType === 'folder') &&
-        !options.scopeId
-      ) {
-        return {
-          success: false,
-          error: `Scope ID is required for ${options.scopeType} scope`,
-        };
-      }
-
-      // For category scope, require category
-      if (options.scopeType === 'category' && !options.scopeCategory) {
-        return {
-          success: false,
-          error: 'Category is required for category scope',
-        };
-      }
+      const scopeError = scopeValidationError(options);
+      if (scopeError) return { success: false, error: scopeError };
 
       const grant = await this.repository.create({
         granteeId: options.granteeId,

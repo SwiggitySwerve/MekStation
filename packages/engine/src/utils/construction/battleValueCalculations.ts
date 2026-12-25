@@ -46,9 +46,7 @@ import { isCapitalShipBVType } from './aerospace/aerospaceBVTypes';
 import { type ICapitalShipBVUnit } from './aerospace/capitalShipBV';
 import { type IDropShipBVUnit } from './aerospace/dropShipBV';
 import {
-  calculateDropShipBV,
   calculateLargeAerospaceBV,
-  type IDropShipBVBreakdown,
   type ILargeAerospaceBVBreakdown,
 } from './aerospace/dropShipComplete';
 import {
@@ -126,7 +124,6 @@ export type {
 export {
   buildBattleArmorBVInput,
   calculateBattleArmorBVFromState,
-  partitionBAEquipment,
 } from './battlearmor/battleArmorBVAdapter';
 
 // Infantry BV — separate calculator for conventional infantry platoons.
@@ -250,7 +247,7 @@ export type UnitBVResult =
     }
   | {
       readonly kind: 'dropship';
-      readonly breakdown: IDropShipBVBreakdown;
+      readonly breakdown: ILargeAerospaceBVBreakdown;
     }
   | {
       readonly kind: 'protomech';
@@ -370,7 +367,7 @@ export function calculateBattleValueForUnit(
   if (unit?.unitType === UnitType.DROPSHIP) {
     return {
       kind: 'dropship',
-      breakdown: calculateDropShipBV(unit as IDropShipBVUnit, options),
+      breakdown: calculateLargeAerospaceBV(unit as IDropShipBVUnit, options),
     };
   }
   if (unit && (unit as IProtoMechUnit).unitType === UnitType.PROTOMECH) {

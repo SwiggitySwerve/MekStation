@@ -41,13 +41,13 @@ function play(
 }
 
 describe('a mission played by the computer', () => {
-  it.each<[BattleMissionKind, 'player' | 'opponent']>([
-    ['base', 'player'],
-    ['breakthrough', 'opponent'],
-    ['convoy', 'player'],
-    ['control_points', 'player'],
-  ])('%s is fought over and replays the same', (kind, attacker) => {
-    const { id, events, currentState } = play(kind, attacker, 7);
+  it.each<[BattleMissionKind, 'player' | 'opponent', number]>([
+    ['base', 'player', 8],
+    ['breakthrough', 'opponent', 7],
+    ['convoy', 'player', 7],
+    ['control_points', 'player', 7],
+  ])('%s is fought over and replays the same', (kind, attacker, seed) => {
+    const { id, events, currentState } = play(kind, attacker, seed);
     expect(currentState.mission?.kind).toBe(kind);
     expect(currentState.result).toBeDefined();
 

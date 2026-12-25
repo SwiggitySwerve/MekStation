@@ -1,4 +1,5 @@
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
+import { hasPlaytest3Rule } from '@/utils/gameplay/optionalRuleKeys';
 import { hasBarrelFist } from '@/utils/gameplay/quirkModifiers';
 
 import type {
@@ -46,7 +47,6 @@ import {
   appendPilotAdvantageModifiers,
   appendZweihanderOffArmActuatorModifiers,
   gunEmplacementAutomaticSuccess,
-  hasPlaytest3Rule,
   selectedPunchArmHasClaw,
 } from './toHitValidationCommon';
 import { getTripAttackBaseToHitAdjustment } from './tripEligibility';

@@ -55,6 +55,7 @@ import {
 import {
   computeTurretWeight,
   computeVehicleTurretMechanismWeight,
+  unusableTurretMassErrors,
   validateTurretEligibility,
   validateTurretWeight,
   type VehicleTurretMechanismContext,
@@ -206,19 +207,12 @@ function validateTurretMechanismWeight(
       currentTurretWeight,
       context,
     );
-  if (
-    result.issues.length ||
-    (type !== TurretType.NONE &&
-      currentTurretWeight !== null &&
-      !isValidWeight(currentTurretWeight))
-  ) {
-    return [
-      {
-        ruleId: 'VAL-VEHICLE-TURRET',
-        message: `Turret mass is incomplete or invalid${result.issues.length ? `: ${result.issues.join('; ')}` : ''}`,
-      },
-    ];
-  }
+  const unusable = unusableTurretMassErrors(
+    type,
+    currentTurretWeight,
+    result.issues,
+  );
+  if (unusable.length) return unusable;
   // TestTank.java:198-203,858-865, TestSupportVehicle.java:841-855, Ceil.java:42,
   // RoundWeight.java:58,62-68,92-96,118-121 (MegaMek 48fcb2f64a1b): small support
   // (< 5 t) turret components use the native kg rule with gram truncation before

@@ -17,10 +17,6 @@ import {
   calculateToHit,
 } from '@/utils/gameplay/toHit';
 import { calculateToHitWithC3Result } from '@/utils/gameplay/toHit/c3';
-import {
-  buildToHitForecast,
-  weaponToForecastInput,
-} from '@/utils/gameplay/toHit/forecast';
 import { weaponToHitModifier } from '@/utils/gameplay/toHit/weaponAccuracy';
 
 import { toAIUnitState } from '../GameEngine.helpers';
@@ -29,6 +25,7 @@ import {
   catalogUnitFiles,
   readCatalogUnit,
 } from './catalogBattle';
+import { composerPreview } from './composerPreview';
 
 const files = catalogUnitFiles('battlemechs');
 
@@ -54,12 +51,7 @@ function shotAt(name: string, weaponName: string, distance: number) {
   const { units } = battle.session.getSession().currentState;
   const attacker = units[battle.attacker.id];
   const target = units[battle.target.id];
-  const [preview] = buildToHitForecast(
-    buildWeaponAttackAttackerToHitState(attacker, 4, weapon),
-    buildWeaponAttackTargetToHitState(target, false),
-    [weaponToForecastInput(weapon)],
-    distance,
-  );
+  const preview = composerPreview(battle, weapon);
   const computer = estimateAIAttackToHit(
     toAIUnitState(attacker, battle.attacker.weapons, 4),
     toAIUnitState(target, battle.target.weapons, 4),
@@ -75,7 +67,7 @@ function shotAt(name: string, weaponName: string, distance: number) {
   return {
     accuracy: accuracy(declared.modifiers),
     declared: declared.toHitNumber,
-    preview: preview.finalToHit,
+    preview: preview.toHit,
     computer: computer.finalToHit,
   };
 }

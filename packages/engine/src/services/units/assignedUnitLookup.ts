@@ -29,13 +29,11 @@ import {
 } from '@/services/units/CanonicalUnitService';
 import { isCustomCombatReference } from '@/services/units/customCombatDefinition';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
-import { getFamilyForUnitType } from '@/services/units/unitLoaderService/definitionTypes';
+import { resolveDesignFamily } from '@/services/units/designFamily';
 import { parseRosterUnitSource } from '@/types/campaign/RosterUnitSource';
-import { isMechUnit } from '@/types/unit/BaseUnitInterfaces';
 import { isSavedDesignVersion } from '@/types/unit/UnitDefinition';
 import {
   formatUnitReference,
-  isUnitFamily,
   parseUnitReference,
   unitFamilyKey,
   type UnitFamily,
@@ -72,63 +70,6 @@ function nonEmptyString(value: string | null | undefined): string | null {
     : null;
 }
 
-function familyForUnitType(unitType: unknown): UnitFamily | undefined {
-  if (typeof unitType !== 'string' || unitType.trim().length === 0) {
-    return undefined;
-  }
-  const canonicalFamily = getFamilyForUnitType(unitType);
-  if (canonicalFamily) {
-    return canonicalFamily;
-  }
-  if (isMechUnit({ unitType }) || unitType === 'Biped' || unitType === 'Quad') {
-    return 'battlemechs';
-  }
-  return undefined;
-}
-
-/**
- * Resolve a design payload's unit family using explicit `family` and/or
- * `unitType`. Throws on invalid `family` values or conflicting `(family,
- * unitType)` metadata so callers fail closed.
- */
-export function resolveBrowserDesignFamily(
-  design: Record<string, unknown>,
-): UnitFamily | undefined {
-  let explicitFamily: UnitFamily | undefined;
-  if (Object.hasOwn(design, 'family') && design.family !== undefined) {
-    if (!isUnitFamily(design.family)) {
-      throw new Error(`Invalid unit family: ${String(design.family)}`);
-    }
-    explicitFamily = design.family;
-  }
-
-  const rawUnitType = design.unitType;
-  const hasPayloadUnitType =
-    typeof rawUnitType === 'string' && rawUnitType.trim().length > 0;
-  const unitTypeFamily = familyForUnitType(rawUnitType);
-
-  if (
-    explicitFamily !== undefined &&
-    unitTypeFamily !== undefined &&
-    explicitFamily !== unitTypeFamily
-  ) {
-    throw new Error(
-      `Unit family "${explicitFamily}" conflicts with unitType "${String(rawUnitType)}" (${unitTypeFamily})`,
-    );
-  }
-
-  if (explicitFamily !== undefined) {
-    return explicitFamily;
-  }
-  if (unitTypeFamily !== undefined) {
-    return unitTypeFamily;
-  }
-  if (hasPayloadUnitType) {
-    return undefined;
-  }
-  return 'battlemechs';
-}
-
 /**
  * Confirm that a loaded design object belongs to `(requestedId, requestedFamily)`
  * with no conflicting family metadata.
@@ -148,7 +89,7 @@ export function matchesRequestedDesignFamily(
     return false;
   }
   try {
-    return resolveBrowserDesignFamily(design) === requestedFamily;
+    return resolveDesignFamily(design) === requestedFamily;
   } catch {
     return false;
   }

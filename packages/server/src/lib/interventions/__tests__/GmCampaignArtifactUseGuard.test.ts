@@ -1,8 +1,3 @@
-/**
- * 16.4-b guard. Predicted red today: module missing
- * (`Cannot find module '@/lib/interventions/GmCampaignArtifactUseGuard'`).
- */
-
 import type Database from 'better-sqlite3';
 
 import { mkdtemp, rm } from 'node:fs/promises';

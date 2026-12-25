@@ -126,11 +126,6 @@ export function reconcileBrowserLinks(
 ): IBrowserLinkReconciliation {
   const blockers: IReconcileBlocker[] = [];
   const sink = { blockers };
-  if (!input || typeof input !== 'object') {
-    throw new Error(
-      'Supply a snapshot, SQLite link inventory and campaign handle',
-    );
-  }
   assertUsableHandle(input.campaign);
   const sqliteValid = verifySqliteInventory(sink, input.sqlite);
   const reader = sqliteValid

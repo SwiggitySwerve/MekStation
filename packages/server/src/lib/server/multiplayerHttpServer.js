@@ -133,8 +133,7 @@ function resolveListener({ packaged }) {
  * there so a misconfigured deployment is still visible.
  */
 function readDebugDiceSeed(parsedUrl, matchId) {
-  const rawSeed = parsedUrl.query.seed;
-  const seedString = Array.isArray(rawSeed) ? rawSeed[0] : rawSeed;
+  const seedString = firstQueryValue(parsedUrl.query.seed);
   if (typeof seedString !== 'string' || seedString.length === 0) {
     return undefined;
   }
@@ -188,9 +187,7 @@ function parseRequestUrl(target = '/') {
 
 function isE2EReadyRequest(parsedUrl) {
   if (parsedUrl.pathname !== E2E_READY_PATH) return false;
-  const requestRunId = Array.isArray(parsedUrl.query.runId)
-    ? parsedUrl.query.runId[0]
-    : parsedUrl.query.runId;
+  const requestRunId = firstQueryValue(parsedUrl.query.runId);
   return (
     process.env.NEXT_PUBLIC_E2E_MODE === 'true' &&
     typeof process.env.PLAYWRIGHT_E2E_RUN_ID === 'string' &&
