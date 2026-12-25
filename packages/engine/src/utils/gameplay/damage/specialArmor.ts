@@ -66,6 +66,12 @@ export function specialArmorFor(
   return name === 'hardened' || name === 'ferrolamellor' ? name : undefined;
 }
 
+/** Armor that makes critical hits rarer; it changes no damage. */
+export function isAblationArmor(armorType: string | undefined): boolean {
+  const name = armorType?.toLowerCase().replace(/[^a-z]/g, '');
+  return name === 'antipenetrativeablation';
+}
+
 /** The armor whose effect depends on the kind of hit, if the type is one. */
 export function hitKindArmorFor(
   armorType: string | undefined,
