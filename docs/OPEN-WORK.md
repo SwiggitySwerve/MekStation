@@ -138,11 +138,14 @@ Take an item off when it is built. Add one when you leave something undone. "Dec
 - **Backward leg on a phone.** On a move of one hex the facing arrow covers most of the dashed leg, so only the mark beside it says backwards. _Where:_ `src/components/gameplay/turnSequence/MovementTraces.tsx`.
 - **Orders on the shared battle board are bare icons.** The largest yellow button (Hold Position or Lock in Movement) shows its name only as a tooltip, which a phone does not have, and the posture and unit orders are icons with a number. _Where:_ `src/components/gameplay/MovementIntentComposer/BudgetResolver.tsx`, `PosturePalette.tsx` beside it.
 - **Short names of some infantry in the lists.** A design whose name holds brackets of its own is cut in the wrong place: "Foot Platoon (Taurian 3047+) (Rifle)" can be listed as "3047+)". _Where:_ `shortUnitLabels` in `src/components/gameplay/TacticalTurnRail/TacticalTurnRail.labels.ts`.
+- **The help text of "Confirm Before Closing" is wrong.** It says that closing with the setting off discards the changes, but the draft stays in the browser. _Where:_ `src/components/settings/UIBehaviorSettings.tsx`.
 
 ## Desktop app and data
 
 - **Switch live data to the new format.** The conversion is rehearsed on copies only; no player's data has been switched. _Where:_ [the cutover rules](../packages/server/src/services/persistence/cutover/RULES.md).
 - **Bringing old records into the new logs.** The code that imports an old battle's events, and the one that starts a campaign's log from its saved state, are called only by tests. They move stored data, so they wait for the owner. _Where:_ `importLegacyMatchEvents.ts` in `packages/server/src/lib/multiplayer/server/`, `importCampaignBaseline` in `packages/server/src/lib/campaign/authority/campaignAuthorityMigration.ts`.
+- **A save in the build folder but outside its `data` folder is lost at the next build.** Only somebody who set such a path themselves has one, for example `DATABASE_PATH=./mine.db` with `npm start`. The build should stop and say so. _Where:_ `scripts/next/keep-saves.mjs`.
+- **The last check before a build removes the old saves has no test.** The files are compared once more after the copy is in place; with that comparison switched off, all tests still pass. _Where:_ `carry` in `scripts/next/keep-saves.mjs`.
 
 ## Miniatures
 
