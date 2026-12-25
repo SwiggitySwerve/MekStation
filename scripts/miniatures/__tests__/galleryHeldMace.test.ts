@@ -69,7 +69,7 @@ for (const pose of [
           owner: S.RIGHT_HAND,
           equipmentId: 'mace',
           shell,
-          instanceId: 'mount:recovered:mace:Right Arm@4,5,6,7',
+          instanceId: 'mount:Right Arm:mace:0',
           modelId: pose.id,
           sourceHash: input.asset.sourceHash,
           inputHash: input.asset[level].sha256,
@@ -189,7 +189,7 @@ itWithModels(
       requested: 2,
     });
     expect(record.variants).toHaveLength(4);
-    const id = 'mount:recovered:mace:Right Arm@4,5,6,7';
+    const id = 'mount:Right Arm:mace:0';
     for (const variant of record.variants)
       expect(variant).toMatchObject({ clear: true, heldTool: id });
     for (const level of LEVELS) {
