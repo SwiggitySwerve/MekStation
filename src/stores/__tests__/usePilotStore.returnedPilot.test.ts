@@ -161,7 +161,8 @@ const CHANGES: readonly [string, (ids: Ids) => Promise<unknown>][] = [
   ['purchaseSPA', (ids) => store().purchaseSPA(ids.Zulu, FLAW)],
   [
     'payFromPilot, Leadership',
-    (ids) => pay(ids.Zulu, 'train-leadership', { level: 0 }),
+    (ids) =>
+      pay(ids.Zulu, 'train-command-skill', { skill: 'leadership', level: 0 }),
   ],
   [
     'payFromPilot, a trade',
@@ -270,7 +271,10 @@ it('passes a refused price on without the store’s error', async () => {
 
 it('throws when the answer to a payment is lost', async () => {
   const { held, ids } = await buildLoadedVault();
-  const paid = store().payFromPilot(ids.Zulu, 'train-leadership', { level: 0 });
+  const paid = store().payFromPilot(ids.Zulu, 'train-command-skill', {
+    skill: 'leadership',
+    level: 0,
+  });
   await flush();
   const lost = expect(paid).rejects.toThrow('Failed to fetch');
   await cut(held[0]);
