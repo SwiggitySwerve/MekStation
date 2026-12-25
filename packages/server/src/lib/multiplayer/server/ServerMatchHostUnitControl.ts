@@ -26,6 +26,7 @@ import type {
 } from '@/types/gameplay/GameSessionInterfaces';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
+import { battleSidesOfSeats } from '@/lib/multiplayer/server/sideAssignments';
 import {
   fieldCommands,
   matchUnitOwners,
@@ -37,6 +38,7 @@ import {
   COMPUTER_CONTROLLER,
   GameStatus,
 } from '@/types/gameplay/GameSessionInterfaces';
+import { isPlayingSeat, type IMatchSeat } from '@/types/multiplayer/Lobby';
 import { sidesStanding } from '@/utils/gameplay/battleSides';
 import { createUnitControlChangedEvent } from '@/utils/gameplay/gameEvents/unitControl';
 import { logger } from '@/utils/logger';
@@ -50,11 +52,31 @@ import { commitJournalAuthorityCommand } from './ServerMatchHostJournalAuthority
 /** Intent ids with this prefix belong to the server; clients may not use it. */
 export const UNIT_CONTROL_INTENT_PREFIX = 'coop-control:';
 
+interface ISeatOnSide {
+  readonly slotId: string;
+  readonly side: string | undefined;
+}
+
+/** The seats of every player, each with the side it fights on. */
+function seatsOfPlayers(
+  seats: readonly IMatchSeat[],
+  units: readonly { readonly side: string }[],
+): ReadonlyMap<string, readonly ISeatOnSide[]> {
+  const battleSides = battleSidesOfSeats(seats.filter(isPlayingSeat), units);
+  const held = new Map<string, ISeatOnSide[]>();
+  for (const { kind, occupant, slotId, side } of seats) {
+    if (kind !== 'human' || !occupant) continue;
+    const seat = { slotId, side: battleSides.get(side) };
+    held.set(occupant.playerId, [...(held.get(occupant.playerId) ?? []), seat]);
+  }
+  return held;
+}
+
 interface ICrew {
   readonly hostPlayerId: string;
   readonly owners: UnitOwners;
-  /** Seat of each player; null in a co-op mission, which has no seats. */
-  readonly slots: ReadonlyMap<string, string> | null;
+  /** Each player's seats; null in a co-op mission, which has none. */
+  readonly slots: ReadonlyMap<string, readonly ISeatOnSide[]> | null;
 }
 
 interface IUnitControlSituation {
@@ -150,13 +172,7 @@ export class ServerMatchHostUnitControl {
               owners,
               slots: meta.coopMission
                 ? null
-                : new Map(
-                    (meta.seats ?? []).flatMap(({ kind, occupant, slotId }) =>
-                      kind === 'human' && occupant
-                        ? [[occupant.playerId, slotId]]
-                        : [],
-                    ),
-                  ),
+                : seatsOfPlayers(meta.seats ?? [], this.host.session().units),
             }
           : null;
       this.loaded = meta.coopMission !== undefined;
@@ -231,15 +247,18 @@ export class ServerMatchHostUnitControl {
   }
 
   /**
-   * The computer has the player's seat for the rest of the battle. Returns
-   * the step that writes it into the battle for each of their units. The
+   * The computer has a seat of the player for the rest of the battle. Returns
+   * the step that writes it into the battle for each unit of that seat. The
    * seats already decide who plays the unit, so a failed write loses only the
    * line in the log.
    */
   noteSeatReplaced = async (playerId: string): Promise<() => Promise<void>> => {
-    const units = this.commands().filter(({ owner }) => owner === playerId);
+    const owned = this.commands().filter(({ owner }) => owner === playerId);
     this.noteLost(playerId, () => true);
     await this.load();
+    const units = owned.filter(
+      ({ unitId }) => this.crew?.owners.get(unitId) !== playerId,
+    );
     return async () => {
       const ctx = this.host.context();
       if (units.length === 0 || !this.mayChange(ctx)) return;
@@ -291,9 +310,17 @@ export class ServerMatchHostUnitControl {
     );
   }
 
+  /** The player's seats on one side of the battle. */
+  private slotsOn(side: string, playerId: string): readonly string[] {
+    return (this.crew?.slots?.get(playerId) ?? []).flatMap((seat) =>
+      seat.side === side ? [seat.slotId] : [],
+    );
+  }
+
   /**
-   * The seats of `unattended`, as a pause names them. A stand-in who lost
-   * their own seat to the computer is named by the seat of the unit's owner.
+   * The seats of `unattended` on the side of each unit that waits, as a pause
+   * names them. A stand-in who has no seat there any more is named by the seat
+   * of the unit's owner.
    */
   unattendedSlots(): readonly string[] {
     const unattended = this.unattended();
@@ -301,12 +328,12 @@ export class ServerMatchHostUnitControl {
       new Set(
         this.commands()
           .filter(({ commander }) => unattended.includes(commander))
-          .map(
-            ({ commander, owner }) =>
-              this.crew?.slots?.get(commander) ??
-              this.crew?.slots?.get(owner) ??
-              missionSlotId(commander),
-          ),
+          .flatMap(({ commander, owner, side }) => {
+            const own = this.slotsOn(side, commander);
+            if (own.length > 0) return own;
+            const owners = this.slotsOn(side, owner);
+            return owners.length > 0 ? owners : [missionSlotId(commander)];
+          }),
       ),
     );
   }

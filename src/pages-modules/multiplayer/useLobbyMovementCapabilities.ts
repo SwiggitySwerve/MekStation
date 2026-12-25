@@ -1,7 +1,7 @@
 /**
  * Planner capabilities for a hosted lobby match: the seat this identity
- * occupies names the side (several for a shared computer), and a lobby match records no campaign
- * assignments, so built-ins adapt as the host adapts them.
+ * occupies names the side (several for a shared computer), and a lobby match
+ * records no campaign assignments, so built-ins adapt as the host adapts them.
  */
 import { useMemo } from 'react';
 

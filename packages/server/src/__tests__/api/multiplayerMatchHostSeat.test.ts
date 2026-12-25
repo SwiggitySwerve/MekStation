@@ -135,6 +135,18 @@ describe('seats at the computer of the host', () => {
         config: { mapRadius: 6, turnLimit: 10, fogOfWar: true },
       },
     ],
+    [
+      'two sides with hidden information and no seats',
+      {
+        layout: undefined,
+        playerIds: ['pid_host', 'pid_guest'],
+        sideAssignments: [
+          { playerId: 'pid_host', side: 'player' },
+          { playerId: 'pid_host', side: 'opponent' },
+        ],
+        config: { mapRadius: 6, turnLimit: 10, fogOfWar: true },
+      },
+    ],
   ])('refuses %s', async (_case, extra) => {
     await expect(createMatch(extra)).rejects.toThrow('answered 400');
   });

@@ -1970,10 +1970,11 @@ export class ServerMatchHost {
 
   /** Test/observability: snapshot pending peers (slot+player). */
   getPendingPeersForTests = (): ReadonlyArray<PendingPeerSnapshot> =>
-    this.pendingPeers.getAllPending().map((p) => ({
-      playerId: p.playerId,
-      slotId: p.slotId,
-    }));
+    this.pendingPeers
+      .getAllPending()
+      .flatMap(({ playerId, slotIds }) =>
+        slotIds.map((slotId) => ({ playerId, slotId })),
+      );
 
   /**
    * Assemble the `IServerMatchHostInternals` port the context builders

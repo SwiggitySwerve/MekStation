@@ -1120,7 +1120,7 @@ describe('concession side selection compatibility', () => {
       };
       handleGraceTimeout(ctx, {
         playerId: 'player-one',
-        slotId: 'alpha-1',
+        slotIds: ['alpha-1'],
         expiresAt: 1,
       });
       await completion;
