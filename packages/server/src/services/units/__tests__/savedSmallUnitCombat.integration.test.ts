@@ -10,10 +10,8 @@ import { join } from 'node:path';
 import type { IAdaptedUnit } from '@/engine/types';
 
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
-import {
-  quickGameTonnage,
-  resolveQuickGameDefinitionBV,
-} from '@/lib/battle-session/quickGameBV';
+import { resolveQuickGameDefinitionBV } from '@/lib/battle-session/quickGameBV';
+import { quickGameTonnage } from '@/lib/battle-session/quickGameTonnage';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { readSavedDesignEligibility } from '@/services/units/savedDesignEligibility';

@@ -47,7 +47,6 @@ import { gameUnitsWithAdaptedCombatSeeds } from '../../InteractiveSession.setup'
 import { adaptUnitFromData } from '../CompendiumAdapter';
 import { calculateMovement } from '../CompendiumAdapter.movement';
 import {
-  isQuadMekUnitData,
   isQuadVeeUnitData,
   isTripodUnitData,
   mekChassisIdentityFromUnitData,
@@ -212,25 +211,20 @@ describe('CompendiumAdapter & InteractiveSession.setup Quad/QuadVee hydration', 
     ) as unknown as Record<string, unknown>;
 
     expect(mekChassisIdentityFromUnitData(goliath)).toBe('quad');
-    expect(isQuadMekUnitData(goliath)).toBe(true);
     expect(isQuadVeeUnitData(goliath)).toBe(false);
     expect(isTripodUnitData(goliath)).toBe(false);
 
     expect(mekChassisIdentityFromUnitData(arion)).toBe('quadvee');
-    expect(isQuadMekUnitData(arion)).toBe(false);
     expect(isQuadVeeUnitData(arion)).toBe(true);
     expect(isTripodUnitData(arion)).toBe(false);
 
     expect(mekChassisIdentityFromUnitData(atlas)).toBe('biped');
-    expect(isQuadMekUnitData(atlas)).toBe(false);
 
     expect(mekChassisIdentityFromUnitData(ares)).toBe('tripod');
     expect(isTripodUnitData(ares)).toBe(true);
-    expect(isQuadMekUnitData(ares)).toBe(false);
 
     for (const nonMek of [carrier, buraq, basiliskQuad]) {
       expect(mekChassisIdentityFromUnitData(nonMek)).toBeUndefined();
-      expect(isQuadMekUnitData(nonMek)).toBe(false);
       expect(isQuadVeeUnitData(nonMek)).toBe(false);
       expect(isTripodUnitData(nonMek)).toBe(false);
     }

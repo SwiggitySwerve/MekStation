@@ -9,6 +9,5 @@ export { PilotAbilitiesPanel } from './PilotAbilitiesPanel';
 export type { IPilotAbilitiesPanelProps } from './PilotAbilitiesPanel';
 export { EditIdentityModal } from './PilotDetailModals';
 export { PilotStatusBadge } from './PilotStatusBadge';
-export { PilotCareerTab } from './PilotCareerTab';
 export { PilotOverviewTab } from './PilotOverviewTab';
 export { PilotDetailSkeleton } from './PilotDetailSkeleton';

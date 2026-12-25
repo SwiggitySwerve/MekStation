@@ -37,11 +37,7 @@ import type {
   IIndirectFireResult,
   ISpotterCandidate,
 } from './indirectFire';
-import type {
-  ILOSCalculationOptions,
-  ILOSResult,
-  ILOSUnitOccupantState,
-} from './lineOfSight';
+import type { ILOSCalculationOptions, ILOSResult } from './lineOfSight';
 
 import { isGroundToAirAerospaceAttack } from './aerospace/groundToAir';
 import { attackingUnitIdsForState } from './attackResolutionLifecycle';
@@ -50,7 +46,6 @@ import { hasAerospaceUnitType, isAirborneGameUnit } from './groundToGround';
 import { infantryKind } from './infantry/identity';
 import {
   resolveOccupiedLineOfSightContext,
-  unitToLosOccupantState,
   type IOccupiedLineOfSightContext,
 } from './lineOfSight.occupied';
 import { iNarcHomingTeams, narcMarkedTeams } from './missileGuidance';
@@ -205,30 +200,6 @@ export function buildSpotterCandidatesFromGameState(
       pilotSpasByUnitId?.[unitId],
     ),
   );
-}
-
-/**
- * Derive an occupant LOS state via the existing occupied-LOS owner
- * (`unitToLosOccupantState`), guaranteeing off-map, exited, or airborne
- * aerospace units are never treated as grounded DropShip blockers.
- */
-export function unitToGameStateLosOccupant(
-  unit: IUnitGameState,
-  rosterUnitType?: string,
-): ILOSUnitOccupantState {
-  const base = unitToLosOccupantState(unit, rosterUnitType);
-  const offMap = isOffMapGameUnit(unit);
-  const exited = unit.hasRetreated === true || unit.hasEjected === true;
-  const airborneAero = isAirborneAerospaceGameUnit(unit);
-
-  if (offMap || exited || airborneAero) {
-    return {
-      ...base,
-      ...(offMap || airborneAero ? { airborne: true } : {}),
-      grounded: false,
-    };
-  }
-  return base;
 }
 
 export function resolveIndirectFireLosContext({
