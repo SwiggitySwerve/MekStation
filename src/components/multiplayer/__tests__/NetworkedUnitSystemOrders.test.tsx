@@ -6,6 +6,7 @@ import type { InteractiveSession } from '@/engine/InteractiveSession';
 
 import {
   ACTOR,
+  chargedBattle,
   implantBattle,
   jamTurret,
   stealthBattle,
@@ -100,6 +101,23 @@ describe('unit system orders in the online bar', () => {
     expect(sent.mock.calls[0][0]).toMatchObject({
       type: 'giveUnitOrder',
       payload: { unitId: ACTOR, order: 'detonate', troopers: 2 },
+    });
+  });
+
+  it('sends which of several charges explodes', () => {
+    const battle = chargedBattle([1, 2]);
+    const { hex, damage } = battle.getState().demolitionCharges![1];
+    const sent = open(battle);
+    const button = `explode-charge-button-${hex.q},${hex.r}-${damage}`;
+    fireEvent.click(screen.getByTestId(button));
+    fireEvent.click(screen.getByTestId(`${button}-confirm`));
+    expect(sent.mock.calls[0][0]).toMatchObject({
+      type: 'giveUnitOrder',
+      payload: {
+        unitId: ACTOR,
+        order: 'detonate-charges',
+        charge: { hex, damage },
+      },
     });
   });
 

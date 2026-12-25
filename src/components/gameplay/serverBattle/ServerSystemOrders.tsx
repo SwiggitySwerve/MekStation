@@ -42,6 +42,7 @@ import {
 import { useTacticalCommandDispatch } from '../TacticalActionDock/useTacticalCommandDispatch';
 import {
   boosterOrdersFor,
+  chargeOrdersFor,
   detonationAmountFor,
   stealthArmorOrderFor,
   weaponJamOrdersFor,
@@ -77,6 +78,7 @@ export function ServerSystemOrders({
       activeUnitStealthArmorOrder: stealthArmorOrderFor(session, unitId),
       activeUnitEquipmentOrders: equipmentOrders(session, unitId),
       activeUnitOrders: availableUnitOrders(session, unitId),
+      activeUnitCharges: chargeOrdersFor(session, unitId),
       activeUnitDetonation: detonationAmountFor(session, unitId),
     }),
     ...buildBoosterCommands(boosterOrdersFor(session, unitId)),

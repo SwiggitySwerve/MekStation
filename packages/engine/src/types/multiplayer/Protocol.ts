@@ -225,6 +225,10 @@ export const UnitOrderIntentSchema = z.object({
   order: z.enum([...UNIT_ORDERS, ...MOVEMENT_STATE_ORDERS]),
   /** With `detonate`: how many troopers go; all if absent. */
   troopers: z.number().int().positive().optional(),
+  /** With `detonate-charges`: the one that explodes; all if absent. */
+  charge: z
+    .object({ hex: orderHex, damage: z.number().int().positive() })
+    .optional(),
 });
 
 /** The flight orders of an aircraft in the air (`IAircraftOrders`). */

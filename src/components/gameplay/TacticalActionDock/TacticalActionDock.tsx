@@ -50,6 +50,7 @@ import {
   type IMovementComposerContext,
 } from '../MovementIntentComposer';
 import {
+  chargeOrdersFor,
   detonationAmountFor,
   stealthArmorOrderFor,
   weaponJamOrdersFor,
@@ -227,6 +228,10 @@ export function TacticalActionDock({
     () => (session ? availableUnitOrders(session, ctx.activeUnitId) : []),
     [session, ctx.activeUnitId],
   );
+  const charges = useMemo(
+    () => chargeOrdersFor(session, ctx.activeUnitId),
+    [session, ctx.activeUnitId],
+  );
   const detonation = useMemo(
     () => detonationAmountFor(session, ctx.activeUnitId),
     [session, ctx.activeUnitId],
@@ -243,6 +248,7 @@ export function TacticalActionDock({
         : {}),
       ...(gear.length > 0 ? { activeUnitEquipmentOrders: gear } : {}),
       ...(unitOrders.length > 0 ? { activeUnitOrders: unitOrders } : {}),
+      ...(charges.length > 0 ? { activeUnitCharges: charges } : {}),
       ...(detonation ? { activeUnitDetonation: detonation } : {}),
       ...(cannotEject ? { activeUnitCannotEject: true } : {}),
     };

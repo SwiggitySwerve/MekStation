@@ -3,6 +3,7 @@ import React from 'react';
 import { C3NetworkOrder } from '@/components/gameplay/C3NetworkOrder';
 import {
   boosterOrdersFor,
+  chargeOrdersFor,
   CLEAR_TURRET_JAM_ORDER,
   clearWeaponJamOrder,
   detonationAmountFor,
@@ -134,6 +135,26 @@ export function UnitSystemOrders({
                 unitId: id,
                 on,
                 weaponId,
+              }),
+            )
+          }
+        />
+      ))}
+      {chargeOrdersFor(session, id).map(({ charge, label, detail }) => (
+        <ConfirmedOrder
+          key={label}
+          {...shared}
+          testId={`explode-charge-button-${charge.hex.q},${charge.hex.r}-${charge.damage}`}
+          label={label}
+          title={`${label}?`}
+          body={detail}
+          confirmLabel={label}
+          onConfirm={() =>
+            onSendIntent(
+              unitOrderIntent(authorPeerId, {
+                unitId: id,
+                order: 'detonate-charges',
+                charge,
               }),
             )
           }

@@ -9,6 +9,7 @@
 import {
   GamePhase,
   type ITacticalCommand,
+  type IChargeOrder,
   type ICommandAmount,
   type ITacticalCommandContext,
   type OfferedUnitOrder,
@@ -59,6 +60,7 @@ export function buildUnitSystemCommands(
     | 'activeUnitStealthArmorOrder'
     | 'activeUnitEquipmentOrders'
     | 'activeUnitOrders'
+    | 'activeUnitCharges'
     | 'activeUnitDetonation'
   >,
 ): readonly ITacticalCommand[] {
@@ -69,6 +71,7 @@ export function buildUnitSystemCommands(
       ? [stealthArmorCommand(ctx.activeUnitStealthArmorOrder)]
       : []),
     ...(ctx?.activeUnitEquipmentOrders ?? []).map(equipmentCommand),
+    ...(ctx?.activeUnitCharges ?? []).map(chargeCommand),
     ...(ctx?.activeUnitOrders ?? []).map((order) =>
       unitOrderCommand(
         order,
@@ -100,6 +103,24 @@ function unitOrderCommand(
     commit: (_ctx, troopers) => ({
       actionId: 'unit-order',
       payload: { order, ...(troopers !== undefined && { troopers }) },
+    }),
+  };
+}
+
+function chargeCommand({
+  charge,
+  label,
+  detail,
+}: IChargeOrder): ITacticalCommand {
+  const { hex, damage } = charge;
+  return {
+    ...ClearTurretJamCommand,
+    id: `${UNIT_ORDER_COMMAND}.charge.${hex.q},${hex.r}.${damage}`,
+    label,
+    confirmationDetail: detail,
+    commit: commitStaticAction('unit-order', {
+      order: 'detonate-charges',
+      charge,
     }),
   };
 }

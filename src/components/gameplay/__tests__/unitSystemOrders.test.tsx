@@ -19,6 +19,7 @@ import { GameplayLayout } from './addInteractiveCombatCoreUI.smoke.test-helpers'
 import {
   ACTOR,
   actor,
+  chargedBattle,
   implantBattle,
   jamTurret,
   stealthBattle,
@@ -220,6 +221,43 @@ describe.each(['dock', 'board'] as const)('on the %s', (surface) => {
       "The pilot dies and the 'Mech is out of the battle.",
     );
     expect(within(question()).queryByRole('spinbutton')).toBeNull();
+  });
+
+  it('sets off one charge of several, and names each', async () => {
+    const battle = chargedBattle([1, 2]);
+    const [small, large] = battle.getState().demolitionCharges!;
+    const { q, r } = small.hex;
+    const label = (damage: number) =>
+      `Explode Charge: Building ${q},${r}, ${damage} Damage`;
+    open(battle);
+    expect(
+      screen.getByRole('button', { name: 'Explode All Charges' }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: label(small.damage) }),
+    ).toBeVisible();
+    await userEvent.click(
+      screen.getByRole('button', { name: label(large.damage) }),
+    );
+    expect(question()).toHaveTextContent(
+      `for ${large.damage} damage to the building. The others stay.`,
+    );
+    await userEvent.click(
+      within(question()).getByRole('button', {
+        name: `Confirm ${label(large.damage)}`,
+      }),
+    );
+    expect(battle.getState().demolitionCharges).toEqual([
+      small,
+      { ...large, setOffBy: ACTOR },
+    ]);
+    // The order for all does for the one that is left.
+    expect(
+      screen.queryByRole('button', { name: /^Explode Charge/ }),
+    ).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Explode All Charges' }),
+    ).toBeVisible();
   });
 
   it('offers neither to a tank whose turret turns freely', () => {
