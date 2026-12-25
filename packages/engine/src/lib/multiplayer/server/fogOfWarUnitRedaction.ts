@@ -100,6 +100,7 @@ const UNIT_FIELDS = {
   nonFusionEngine: 'owner',
   hasIndustrialTSM: 'owner',
   standsWithoutHeat: 'owner',
+  unlikeLegsModifier: 'owner',
   hasMASC: 'owner',
   hasStealthArmor: 'owner',
   hasBlueShield: 'owner',

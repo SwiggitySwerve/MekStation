@@ -259,6 +259,7 @@ export interface IGameUnit {
   readonly hasIndustrialTSM?: IUnitGameState['hasIndustrialTSM'];
   readonly hasIndustrialStructure?: IUnitGameState['hasIndustrialStructure'];
   readonly standsWithoutHeat?: IUnitGameState['standsWithoutHeat'];
+  readonly unlikeLegsModifier?: IUnitGameState['unlikeLegsModifier'];
   /** MASC construction flag; active use is represented separately. */
   readonly hasMASC?: boolean;
   /** Supercharger construction flag; active use is represented separately. */

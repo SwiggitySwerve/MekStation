@@ -48,6 +48,7 @@ export const CONSTRUCTION_FIELDS = [
   'terrainGear',
   'standsWithoutHeat',
   'targetingComputerEquipment',
+  'unlikeLegsModifier',
   'tonnage',
   'unitQuirks',
   'clanSensors',

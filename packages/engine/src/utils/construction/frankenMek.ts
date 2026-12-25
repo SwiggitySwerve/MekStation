@@ -9,6 +9,7 @@ import type { ISerializedStructure } from '@/types/unit/UnitSerialization';
 
 import {
   getLocationsForConfig,
+  isLegLocation,
   MechConfiguration,
   MechLocation,
 } from '@/types/construction/MechConfigurationSystem';
@@ -18,6 +19,7 @@ import { getMaxArmorForLocation } from './armorCalculations/limits';
 import {
   defaultFrankenTonnage,
   frankenDonorTonnage,
+  frankenDonorType,
   frankenLocationKey,
   isFrankenLegKey,
 } from './structureCalculations';
@@ -113,6 +115,38 @@ export function hasHybridStructure(structure: ISerializedStructure): boolean {
     (type) => type !== structure.type,
   );
 }
+
+/**
+ * What unlike legs add to every piloting roll: 2 when the left and right leg
+ * (a quad's rear ones) come from 'Mechs of different tonnage, else 1 when any
+ * two legs differ in tonnage or structure. MegaMek 48fcb2f64
+ * Mek.java:1011-1049, 4119-4128. It also compares the donors' names, which we
+ * do not keep; no published design states one.
+ */
+export function unlikeLegsModifier(
+  structure: ISerializedStructure,
+  tonnage: number,
+  configuration: MechConfiguration,
+): 0 | 1 | 2 {
+  const donors = structure.locationTonnage;
+  if (!donors) return 0;
+  const legs = getLocationsForConfig(configuration).filter(isLegLocation);
+  const donorTonnage = (leg: MechLocation) =>
+    frankenDonorTonnage(tonnage, donors, leg);
+  const pair = legs.filter((leg) => MAIN_LEGS.has(leg)).map(donorTonnage);
+  if (new Set(pair).size > 1) return 2;
+  const kinds = legs.map(
+    (leg) => `${donorTonnage(leg)} ${frankenDonorType(structure, leg)}`,
+  );
+  return new Set(kinds).size > 1 ? 1 : 0;
+}
+
+const MAIN_LEGS: ReadonlySet<MechLocation> = new Set([
+  MechLocation.LEFT_LEG,
+  MechLocation.RIGHT_LEG,
+  MechLocation.REAR_LEFT_LEG,
+  MechLocation.REAR_RIGHT_LEG,
+]);
 
 const REAR_ARMOR_KEYS: Partial<Record<MechLocation, string>> = {
   [MechLocation.CENTER_TORSO]: 'centerTorsoRear',

@@ -36,6 +36,7 @@ type IPsrUnitModifierInputs = Required<
     | 'pilotConscious'
     | 'gyroType'
     | 'cockpitType'
+    | 'unlikeLegsModifier'
     | 'headSensorHits'
     | 'pilotSeatModifier'
     | 'weatherModifiers'
@@ -102,6 +103,7 @@ export function buildPsrUnitModifierInputs(
     gyroType: state.gyroType ?? unit?.gyroType,
     unitType: state.unitType ?? unit?.unitType,
     cockpitType: state.cockpitType,
+    unlikeLegsModifier: state.unlikeLegsModifier,
     ...(state.crewType ? { pilotSeatModifier: pilotSeatModifier(state) } : {}),
     ...(state.sprintedThisTurn ? { sprintedThisTurn: true } : {}),
     ...(state.crewFatigue
