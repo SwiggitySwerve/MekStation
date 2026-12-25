@@ -258,6 +258,7 @@ function applyGameCreatedEvent(
     const acc = seedAccumulator(unit);
     acc.position = placements[index].position;
     acc.facing = placements[index].facing;
+    acc.carrierId = unit.aboard?.carrierId;
     (unit.arrivesOnTurn === undefined
       ? context.accumulators
       : context.coming
@@ -432,18 +433,19 @@ function applyUnitGotOffEvent(
   acc.facing = facing;
 }
 
-/** A reinforcement comes onto the map. */
+/** A reinforcement comes onto the map, with who rides in it. */
 function applyUnitArrivedEvent(
   event: IGameEvent,
   context: ReplayProjectionContext,
 ): void {
   const { unitId, position, facing } = event.payload as IUnitArrivedPayload;
-  const acc = context.coming.get(unitId);
-  if (!acc) return;
-  acc.position = position;
-  acc.facing = facing;
-  context.coming.delete(unitId);
-  context.accumulators.set(unitId, acc);
+  for (const [id, acc] of context.coming) {
+    if (id !== unitId && acc.carrierId !== unitId) continue;
+    acc.position = position;
+    acc.facing = facing;
+    context.coming.delete(id);
+    context.accumulators.set(id, acc);
+  }
 }
 
 /** A unit that withdrew is off the map. */

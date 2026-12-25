@@ -97,16 +97,31 @@ export function deployOccupancyFor(
  * (recorded when a match hides information, see `hiddenDeployRow`) the sides
  * stand on rows +/-deployRow instead, in the middle of the row.
  * A unit whose opening records a `startHex` stands there instead
- * (`startHexes.ts`). The engine's GameCreated
+ * (`startHexes.ts`). A unit that starts inside another takes no place of its own
+ * and has that of its carrier. The engine's GameCreated
  * reducer, the replay hex-map projection and the fog view model (for a
  * contact never observed) all place units with it.
  */
 export function deployPlacementsFor(
-  units: readonly Pick<IGameUnit, 'side' | 'startHex'>[],
+  units: readonly (Pick<IGameUnit, 'side' | 'startHex'> &
+    Partial<Pick<IGameUnit, 'id' | 'aboard'>>)[],
   fitRadius?: number,
   occupancy?: readonly DeployOccupancy[],
   deployRow?: number,
 ): readonly IDeployPlacement[] {
+  const standing = units.filter(({ aboard }) => !aboard);
+  if (standing.length < units.length) {
+    const placed = deployPlacementsFor(
+      standing,
+      fitRadius,
+      occupancy?.filter((_, index) => !itemAt(units, index).aboard),
+      deployRow,
+    );
+    const at = new Map(standing.map(({ id }, index) => [id, index]));
+    return units.map(({ id, aboard }) =>
+      itemAt(placed, at.get(aboard?.carrierId ?? id)!),
+    );
+  }
   const usual = usualPlacements(units, fitRadius, occupancy, deployRow);
   if (units.every(({ startHex }) => startHex === undefined)) return usual;
   const ring = isFreeForAll(battleSides(units));

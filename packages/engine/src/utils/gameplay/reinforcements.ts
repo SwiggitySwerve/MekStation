@@ -29,7 +29,8 @@ export function bringReinforcements(
   let next = session;
   // Those with a chosen hex first, so that the rule gives it to nobody else.
   const due = Object.entries(reinforcements)
-    .filter(([, held]) => held.turn <= turn)
+    // Who rides in a vehicle comes with it.
+    .filter(([, held]) => held.turn <= turn && !held.aboard)
     .sort(([, a], [, b]) => Number(!a.hex) - Number(!b.hex));
   for (const [unitId, { unit, hex }] of due) {
     const own = arrivesFromSouth(unit.side);

@@ -334,6 +334,7 @@
   "packages/engine/src/engine/__tests__/smallUnitHexAttack.scenario.test.ts",
   "packages/engine/src/engine/__tests__/spheroidGuns.scenario.test.ts",
   "packages/engine/src/engine/__tests__/standUpHeat.scenario.test.ts",
+  "packages/engine/src/engine/__tests__/startAboard.scenario.test.ts",
   "packages/engine/src/engine/__tests__/strafing.scenario.test.ts",
   "packages/engine/src/engine/__tests__/swarmAfterMove.test.ts",
   "packages/engine/src/engine/__tests__/swarmAttack.test.ts",

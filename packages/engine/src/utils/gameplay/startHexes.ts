@@ -215,6 +215,17 @@ function ranks(
 export function withStartHexes(
   payload: IGameCreatedPayload,
 ): readonly IGameUnit[] {
+  // A unit inside another stands nowhere: it takes no hex from anybody.
+  const standing = payload.units.filter(({ aboard }) => !aboard);
+  if (standing.length < payload.units.length) {
+    const placed = new Map(
+      withStartHexes({ ...payload, units: standing }).map((unit) => [
+        unit.id,
+        unit,
+      ]),
+    );
+    return payload.units.map((unit) => placed.get(unit.id) ?? unit);
+  }
   const units = ranks(
     payload,
     payload.units.map(({ startHex: _, ...unit }) => unit),

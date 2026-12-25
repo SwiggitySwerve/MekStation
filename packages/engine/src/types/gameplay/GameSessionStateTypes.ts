@@ -271,13 +271,17 @@ export interface ITransportMass {
   readonly cubicle: number;
 }
 
-/** A unit aboard another. */
-export interface IPassenger {
+/** A place inside a carrier. */
+export interface IPlaceAboard {
   readonly carrierId: string;
   /** Index into the carrier's `troopRooms`. */
   readonly room: number;
   /** What it takes of that room, by its strength when it went in. */
   readonly space: number;
+}
+
+/** A unit aboard another. */
+export interface IPassenger extends IPlaceAboard {
   readonly unit: IUnitGameState;
 }
 
@@ -1198,7 +1202,8 @@ export interface IGameState {
   };
   /**
    * Units still on their way, as they will arrive, the turn they are due and
-   * the hex their side chose for them.
+   * the hex their side chose for them. One that comes inside a vehicle has its
+   * place there instead of a hex.
    * Absent when none is. Owner: `utils/gameplay/reinforcements.ts`.
    */
   readonly reinforcements?: Readonly<
@@ -1208,6 +1213,7 @@ export interface IGameState {
         readonly turn: number;
         readonly unit: IUnitGameState;
         readonly hex?: IHexCoordinate;
+        readonly aboard?: IPlaceAboard;
       }
     >
   >;
