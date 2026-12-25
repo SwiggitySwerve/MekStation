@@ -27,6 +27,13 @@ import {
 import { lifecycleAwareStorage } from '@/stores/utils/lifecycleAwareStorage';
 import { logger } from '@/utils/logger';
 
+import {
+  noteReadRosterLag,
+  noteRosterWrite,
+  rosterCopyLag,
+  type RosterCopyLag,
+} from './storedRosterCopy';
+
 const WRITER_KEY = 'open-campaign-writer';
 const UNSAVED_COPY_PREFIX = 'unsaved-campaign-';
 
@@ -52,6 +59,8 @@ interface IUnsavedCopy {
 interface IPersistedCampaign {
   readonly campaign?: { readonly id: string } | null;
   readonly pendingWrite?: { readonly campaignId: string } | null;
+  /** See storedRosterCopy; absent when the stored roster is up to date. */
+  readonly rosterLag?: RosterCopyLag;
 }
 
 const newId = (): string => Math.random().toString(36).slice(2);
@@ -138,7 +147,10 @@ function dropOwnUnsavedCopy(campaignId: string): void {
   }
 }
 
-/** The campaign store's storage: `lifecycleAwareStorage`, with writers noted. */
+/**
+ * The campaign store's storage: `lifecycleAwareStorage`, with writers noted and
+ * with what the campaign says of the roster stored beside it.
+ */
 export function campaignWindowStorage<S extends IPersistedCampaign>():
   | PersistStorage<S>
   | undefined {
@@ -146,10 +158,22 @@ export function campaignWindowStorage<S extends IPersistedCampaign>():
   return (
     storage && {
       ...storage,
+      getItem: (name) => {
+        const stored = storage.getItem(name);
+        if (!(stored instanceof Promise))
+          noteReadRosterLag(stored?.state.rosterLag);
+        return stored;
+      },
       setItem: (name, value) => {
         if (typeof window === 'undefined') return;
         keepUnsavedCopy(value.state.campaign?.id ?? null);
-        void storage.setItem(name, value);
+        const rosterLag = rosterCopyLag();
+        void storage.setItem(
+          name,
+          rosterLag
+            ? { ...value, state: { ...value.state, rosterLag } }
+            : value,
+        );
         noteCampaignWrite(value.state);
       },
     }
@@ -165,7 +189,13 @@ export const rosterWindowStorage: StateStorage = {
       JSON.parse(value) as { state?: { campaignId?: string | null } }
     ).state?.campaignId;
     keepUnsavedCopy(campaignId ?? null);
-    clientSafeStorage.setItem(name, value);
+    try {
+      clientSafeStorage.setItem(name, value);
+    } catch (error) {
+      noteRosterWrite(false);
+      throw error;
+    }
+    noteRosterWrite(true);
     const writer = read<IWriter>(WRITER_KEY);
     if (writer && writer.rosterWindow !== thisWindow) {
       write(WRITER_KEY, { ...writer, rosterWindow: thisWindow });

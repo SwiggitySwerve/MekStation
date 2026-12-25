@@ -86,6 +86,11 @@ import {
   restoreUnsavedCopy,
   startedWithForeignRoster,
 } from './campaignWindowCopies';
+import {
+  noteCampaignOnServer,
+  noteServerRoster,
+  rosterCopyLag,
+} from './storedRosterCopy';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 
 export const AUTO_SAVE_DEBOUNCE_MS = 2000;
@@ -437,6 +442,7 @@ function readCachedCampaignKey(): ReturnType<typeof campaignCacheKeyOf> | null {
  * is only ever set from a record the server actually returned.
  */
 function writeCachedCampaignKey(record: SerializedCampaign): void {
+  noteCampaignOnServer();
   const store = getCampaignStoreForRoster();
   store?.getState().setCachedCampaignKey?.(campaignCacheKeyOf(record));
 }
@@ -580,6 +586,7 @@ function restoreRosterProjection(
     activeMissionId: rosterProjection.activeMissionId,
     missionCount: rosterProjection.missionCount,
   };
+  noteServerRoster();
   writeIfRoom(() => useCampaignRosterStore.setState(roster));
 }
 
@@ -1212,6 +1219,9 @@ async function runLoad(
           rehydrateStoredCampaign();
         });
       }
+      // The roster stored beside the campaign can be older than the server's.
+      if (!guard && rosterCopyLag() === 'server')
+        restoreRosterProjection(id, migrated.body.rosterProjection);
       // A copy that still owes the server edits is decided BEFORE the cache
       // verdict, which answers "is this the server's record?" and knows
       // nothing about "is this newer than it?". Either of its answers loses
@@ -1251,6 +1261,8 @@ async function runLoad(
         // The browser stores the roster separately. The verified base or
         // our landed flush can be its only surviving copy. A local roster
         // for this campaign takes precedence, even if deliberately empty.
+        if (pending.viaFlush && rosterCopyLag())
+          restoreRosterProjection(id, migrated.body.rosterProjection);
         ensureRosterOwner(id, migrated.body.rosterProjection);
         if (!current()) return false;
         writeCachedCampaignKey(migrated);

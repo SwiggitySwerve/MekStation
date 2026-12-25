@@ -6,6 +6,8 @@ import 'fake-indexeddb/auto';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
 import { publishCombatOutcome } from '@/engine/combatOutcomeBus';
+import { CAMPAIGN_ROSTER_STORE_NAME } from '@/services/persistence/browserStoreNames';
+import { applyOrTakeBack } from '@/stores/campaign/campaignApplyKeeping';
 import {
   installCampaignPersistenceWiring,
   uninstallCampaignPersistenceWiring,
@@ -426,5 +428,135 @@ describe('another campaign is opened while a result is on its way', () => {
         /does not have the result.*another campaign was opened/,
       ),
     );
+  });
+});
+
+describe('a roster copy the browser had no room to renew', () => {
+  const missions = () => useCampaignRosterStore.getState().missionCount;
+  const missionsOnServer = () =>
+    server.record?.body.rosterProjection?.missionCount;
+
+  /** The server has a newer, longer roster; the browser stores the rest. */
+  async function openWithOldRosterCopy(): Promise<{
+    readonly id: string;
+    readonly limit: jest.SpyInstance;
+  }> {
+    const id = await openSavedCampaign();
+    const { body } = server.record!;
+    server.record = {
+      ...server.record!,
+      version: 3,
+      body: {
+        ...body,
+        name: 'Short',
+        rosterProjection: {
+          ...body.rosterProjection!,
+          missionCount: 7,
+          missions: [
+            {
+              id: 'mission-7',
+              name: 'M'.repeat(600),
+              deployedUnitIds: [],
+              status: 'completed',
+            },
+          ] as never,
+        },
+      },
+    };
+    reload();
+    const limit = limitStorage(300);
+    expect(await persistence().loadCampaign(id)).toBe(true);
+    expect(missions()).toBe(7);
+    return { id, limit };
+  }
+
+  async function reopen(id: string): Promise<void> {
+    reload();
+    await useCampaignRosterStore.persist.rehydrate();
+    expect(missions()).toBe(0);
+    expect(await persistence().loadCampaign(id)).toBe(true);
+  }
+
+  it('gives way to the roster of the server on the next page', async () => {
+    const { id, limit } = await openWithOldRosterCopy();
+    await reopen(id);
+    limit.mockRestore();
+
+    expect(missions()).toBe(7);
+    campaignStore().updateCampaign({ name: 'Edit' });
+    await persistence().saveCampaign();
+    expect(missionsOnServer()).toBe(7);
+  });
+
+  it('gives way too when the page closed with an unsaved edit', async () => {
+    const { id, limit } = await openWithOldRosterCopy();
+    server.down = true;
+    campaignStore().updateCampaign({ name: 'Edit' });
+    server.down = false;
+    await reopen(id);
+    limit.mockRestore();
+
+    await persistence().saveCampaign();
+    expect(server.record?.body.name).toBe('Edit');
+    expect(missionsOnServer()).toBe(7);
+  });
+
+  it('stands when it holds edits the server never got', async () => {
+    const id = await openSavedCampaign();
+    server.down = true;
+    const roster = useCampaignRosterStore;
+    roster.setState({ missionCount: 3 });
+    campaignStore().updateCampaign({ name: 'Edit' });
+    const limit = limitStorage(50);
+    expect(() => roster.setState({ activeMissionId: 'm'.repeat(100) })).toThrow(
+      /storage is full/,
+    );
+    campaignStore().updateCampaign({ name: 'Edits' });
+    server.down = false;
+    reload();
+    await roster.persist.rehydrate();
+    limit.mockRestore();
+
+    expect(await persistence().loadCampaign(id)).toBe(true);
+    await persistence().saveCampaign();
+    expect(missionsOnServer()).toBe(3);
+  });
+
+  it('gives way after an applied battle whose pilots did not fit', async () => {
+    const id = await openSavedCampaign();
+    const write = Storage.prototype.setItem;
+    const limit = jest
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(function (this: Storage, key, value) {
+        if (key === CAMPAIGN_ROSTER_STORE_NAME)
+          throw new DOMException('exceeded the quota', 'QuotaExceededError');
+        write.call(this, key, value);
+      });
+    const store = getCampaignStore();
+    const applied = applyOrTakeBack(
+      store.setState,
+      store.getState,
+      campaignStore().campaign!,
+      MATCH,
+      (keep) => {
+        // Stands for what the battle did to the crews.
+        keep(() => useCampaignRosterStore.setState({ missionCount: 9 }));
+        keep(() =>
+          store.setState(({ campaign }) => ({
+            campaign: { ...campaign!, processedBattleIds: [MATCH] },
+            processedBattleIds: [MATCH],
+          })),
+        );
+      },
+    );
+    expect(await applied).toBeNull();
+    expect(missionsOnServer()).toBe(9);
+    limit.mockRestore();
+
+    reload();
+    await useCampaignRosterStore.persist.rehydrate();
+    expect(missions()).toBe(0);
+    expect(await persistence().loadCampaign(id)).toBe(true);
+    expect(missions()).toBe(9);
   });
 });
