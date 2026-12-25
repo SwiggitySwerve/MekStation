@@ -1,4 +1,5 @@
 /** The ledger of a financial year is downloaded once the day after it is saved. */
+import { toast } from '@/components/shared/Toast';
 import {
   _resetDayPipeline,
   DayPhase,
@@ -90,4 +91,39 @@ it('downloads nothing for a day that was not kept', async () => {
   });
   await store.getState().advanceDays(2);
   expect(download).not.toHaveBeenCalled();
+});
+
+it('puts years that end in one advance into one file', async () => {
+  const store = company(true);
+  const campaign = store.getState().campaign!;
+  store.setState({
+    campaign: {
+      ...campaign,
+      options: { ...campaign.options, financialYear: 'semiannual' },
+    },
+  });
+  await store.getState().advanceDays(200);
+  expect(download).toHaveBeenCalledTimes(1);
+  expect(download.mock.calls[0][0].filename).toBe(
+    'Year Co. Finances for 3025 Jul - Dec to 3026 Jan - Jun.csv',
+  );
+});
+
+it('keeps the day and its report when the file cannot be made', async () => {
+  const store = company(true);
+  download.mockImplementationOnce(() => {
+    throw new Error('blocked');
+  });
+  expect(await store.getState().advanceDays(3)).not.toBeNull();
+  expect(
+    store.getState().campaign!.currentDate.toISOString().slice(0, 10),
+  ).toBe('3026-01-03');
+  expect(
+    store.getState().activityLog.map(({ message }) => message),
+  ).toContainEqual(expect.stringMatching(/^The financial year 3025 ended/));
+  expect(toast).toHaveBeenCalledWith(
+    expect.objectContaining({
+      message: expect.stringContaining('could not be downloaded'),
+    }),
+  );
 });
