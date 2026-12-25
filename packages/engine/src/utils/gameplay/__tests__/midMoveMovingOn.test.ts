@@ -9,7 +9,10 @@ import type { IHex, IHexGrid } from '@/types/gameplay/HexGridInterfaces';
 
 import { executeAuthoritativeAIMovement } from '@/engine/aiMovementResolution';
 import { applyInteractiveSessionMovement } from '@/engine/InteractiveSession.actions.movement';
-import { filterSealedChoices } from '@/lib/battle-session/sealedChoices';
+import {
+  createSealedChoiceReveal,
+  filterSealedChoices,
+} from '@/lib/battle-session/sealedChoices';
 import { COMBAT_MOVEMENT_BASELINE_SCHEMA_PACK } from '@/lib/events/replay/CombatMovementBaselineSchemaPack';
 import { ReplaySchemaRegistry } from '@/lib/events/replay/ReplaySchemaRegistry';
 import { runMovementUnitTurn } from '@/simulation/runner/phases/movementUnitTurn';
@@ -441,6 +444,29 @@ describe('moving on after a fall', () => {
     const stood = order(fell, 2, MovementType.Walk);
     expect(seenByOpponent(stood)).toEqual([3, 5]);
     expect(m1(stood).lockState).toBe(LockState.Locked);
+  });
+
+  it('tells the other side of a move before what came of it on the way', () => {
+    // The unit passes its check in the water, so nothing cuts the move short.
+    const { session, order } = scene({ sequencedTurns: true });
+    const { events } = order(session, 2, MovementType.Walk);
+    const told = events.slice(session.events.length).map(({ type }) => type);
+    expect(told).toEqual([
+      GameEventType.MovementDeclared,
+      GameEventType.PSRTriggered,
+      GameEventType.PSRResolved,
+      GameEventType.MovementLocked,
+    ]);
+
+    // Sent in order, the move has to be open when its own place comes.
+    const move = events[session.events.length];
+    const openAt = createSealedChoiceReveal(events, move.sequence);
+    expect(openAt(move, () => true)).toBe(true);
+    // Without its lock it stays sealed.
+    const waiting = events.slice(0, -1);
+    expect(
+      createSealedChoiceReveal(waiting, move.sequence + 2)(move, () => true),
+    ).toBe(false);
   });
 });
 

@@ -4,7 +4,7 @@
 import { useLayoutEffect, useState } from 'react';
 
 import type { CampaignAction } from '@/lib/campaign/battle/campaignAction';
-import type { IGameSession } from '@/types/gameplay';
+import type { GameSide, IGameSession } from '@/types/gameplay';
 
 import {
   INITIAL_ATTACK_INTENT_STATE,
@@ -14,8 +14,31 @@ import { intentToMovementDeclaration } from '@/lib/battle-session/planning/movem
 import { createBattleDraft } from '@/stores/useGameplayStore';
 import { GamePhase } from '@/types/gameplay';
 import { shakeOffSwarmMove } from '@/utils/gameplay/battlearmor/swarmShakeOff';
+import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 type BattleDraft = ReturnType<typeof createBattleDraft>;
+
+/**
+ * Names the one order a draft is for. A unit whose move was cut short is up
+ * again in the same activation, having used more MP each time.
+ */
+export function serverOrderKey(
+  session: IGameSession,
+  playerSide: GameSide,
+  activeUnitId: string | null,
+): string {
+  const { turn, phase, activationIndex, units } = session.currentState;
+  return JSON.stringify([
+    session.id,
+    playerSide,
+    turn,
+    phase,
+    activationIndex,
+    activeUnitId,
+    pendingInitiativeWinner(session),
+    activeUnitId && units[activeUnitId]?.movingOnAfterFall?.mpSpent,
+  ]);
+}
 
 export function useServerOrders(
   session: IGameSession,

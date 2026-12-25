@@ -171,8 +171,8 @@ export function runAttackPhase(options: {
       optionalRules,
     });
     currentState = withPlacesOf(currentState, declared.state);
-    // An anti-'Mech order is the unit's only one of the turn.
-    if (!declared.antiMek)
+    // An anti-'Mech order or a shot at a building is the unit's only one.
+    if (!declared.antiMek && !declared.shelled)
       currentState = declareRunnerArtillery(currentState, options, unitId);
     shots.push(...declared.shots);
     if (declared.antiMek) {

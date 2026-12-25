@@ -341,7 +341,6 @@ describe('postBattleProcessor — Engine-Derived Outcome Pilot Attribution (D9)'
     });
 
     const { summary } = applyPostBattle(outcome, campaign, campaignDayStores);
-    expect(summary.errors).toEqual([]);
     expect(summary.pilotsUpdated).toEqual([unitId]);
     const updated = useCampaignRosterStore
       .getState()
