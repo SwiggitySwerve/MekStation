@@ -131,6 +131,7 @@ import {
 } from './useGameplayStore.interactions';
 import { withMirrorDiceNotice } from './useGameplayStore.mirrorDice';
 import {
+  deriveSupplementalDisplayData,
   loadSessionLogic,
   setInteractiveSessionLogic,
   setSpectatorModeLogic,
@@ -870,6 +871,17 @@ export function useGameplaySelector<T>(
  * preserve those replacements while dropping overlays carried from the old unit.
  */
 useGameplayStore.subscribe((state, previous) => {
+  // An enemy just found has armor and weapons to show from now on, and once
+  // the battle is over all of them have.
+  if (
+    previous.session?.currentState.fogView &&
+    state.session !== previous.session &&
+    state.interactiveSession &&
+    state.interactiveSession === previous.interactiveSession
+  )
+    useGameplayStore.setState(
+      deriveSupplementalDisplayData(state.interactiveSession),
+    );
   const sessionChanged = state.session?.id !== previous.session?.id;
   const phaseChanged =
     state.session?.currentState.phase !== previous.session?.currentState.phase;

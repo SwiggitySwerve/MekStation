@@ -207,9 +207,11 @@ export function usePhaseQueueProjection(
 
     // Match the engine's actor identity, independent of roster shrinkage.
     const activeUnitId = projectActiveUnitId(session);
-    const activeSide = activeUnitId
-      ? (resolvedSideByUnitId.get(activeUnitId) ?? firstMoverSide)
-      : firstMoverSide;
+    // A view tells whose turn it is even when it cannot name the unit.
+    const activeSide =
+      (activeUnitId && resolvedSideByUnitId.get(activeUnitId)) ||
+      currentState.fogView?.activeSide ||
+      firstMoverSide;
 
     return {
       round: turn,
