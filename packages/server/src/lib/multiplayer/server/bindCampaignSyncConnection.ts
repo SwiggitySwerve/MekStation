@@ -982,6 +982,15 @@ function applyCommittedParticipantRemovals(
       participantId: event.payload.participantId,
       revokedAt: event.ts,
     });
+    // Still seated: they were invited again after this removal.
+    if (
+      membership?.isActive(
+        entry.campaignId,
+        entry.matchId,
+        event.payload.participantId,
+      )
+    )
+      continue;
     entry.syncSession.applyCommittedParticipantRemoval(event);
     // Once per removal: a later healing pass revokes nothing.
     if (revokedNow) {

@@ -266,7 +266,9 @@ export function listActiveCampaignSessionParticipants(
 }
 
 /**
- * Revokes a membership. Idempotent, and never deletes.
+ * Revokes a membership. Idempotent, and never deletes. A seat given after
+ * `revokedAt` stays: a campaign's record also holds the removals of its
+ * earlier sessions, and a player invited to a new one keeps that seat.
  *
  * Returns whether this call performed the revocation, so a caller can
  * tell "I revoked them" from "they were already out" without reading the
@@ -284,13 +286,14 @@ export function revokeCampaignSessionParticipant(input: {
       `UPDATE campaign_session_participant
          SET revoked_at = ?
        WHERE campaign_id = ? AND session_id = ? AND participant_id = ?
-         AND revoked_at IS NULL`,
+         AND revoked_at IS NULL AND bound_at <= ?`,
     )
     .run(
       input.revokedAt,
       input.campaignId,
       input.sessionId,
       input.participantId,
+      input.revokedAt,
     );
   return result.changes > 0;
 }

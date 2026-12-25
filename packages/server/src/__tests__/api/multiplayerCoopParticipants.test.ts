@@ -292,6 +292,9 @@ it('removes a player from the session and its battle, until the session is hoste
     next.roomCode ?? '',
   );
   expect(back.reasons()).toEqual([]);
+  // The old removal is still in the campaign's record, which every later
+  // join reads.
+  await joinCampaign(next.matchId, host.playerId, 'host', next.roomCode ?? '');
   expect((await list(next.matchId, host)).body).toMatchObject({
     participants: expect.arrayContaining([
       expect.objectContaining({ participantId: guest.playerId }),
