@@ -265,6 +265,15 @@ export interface IAIUnitState {
   /** False for a unit without a heat scale (`tracksHeat`); omitted = it has one. */
   readonly tracksHeat?: boolean;
 
+  /** Heat one try to get up costs it (`standUpHeatCost`); omitted = the usual. */
+  readonly heatPerStand?: number;
+
+  /** Heat its tries to get up have built this turn, not yet in `heat`. */
+  readonly standUpHeatThisTurn?: number;
+
+  /** Running would owe a piloting roll for a damaged gyro or hip. */
+  readonly rollsWhenRunning?: boolean;
+
   /** True when an aerospace/DropShip unit is airborne (excludes grounded LOS blocking). */
   readonly isAirborne?: boolean;
 

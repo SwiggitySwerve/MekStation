@@ -3,6 +3,7 @@ import type { IGameIntent } from '@/types/gameplay';
 
 import {
   activateMovementEnhancementIntent,
+  changeAltitudeIntent,
   clearTurretJamIntent,
   clearWeaponJamIntent,
   chooseC3NetworkIntent,
@@ -30,9 +31,7 @@ export function hostedBattleIntent(
     case 'Pass':
       return passActivationIntent(peer, order.unitId);
     case 'Concede':
-      return concedeIntent(peer, {
-        side: order.side === 'player' ? GameSide.Player : GameSide.Opponent,
-      });
+      return concedeIntent(peer, { side: order.side as GameSide });
     case 'RequestSpot': {
       const { unitId, targetId } = order;
       return requestSpotIntent(peer, { unitId, targetId });
@@ -59,6 +58,10 @@ export function hostedBattleIntent(
     case 'UnitOrder': {
       const { unitId, order: given } = order;
       return unitOrderIntent(peer, { unitId, order: given });
+    }
+    case 'ChangeAltitude': {
+      const { unitId, direction } = order;
+      return changeAltitudeIntent(peer, { unitId, direction });
     }
     case 'ActivateMovementEnhancement': {
       const { unitId, enhancement } = order;

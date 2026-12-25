@@ -9,6 +9,7 @@ import { useRouter } from 'next/router';
 import { useRef, useState } from 'react';
 import { useStore } from 'zustand';
 
+import type { IPendingLaunch } from '@/pages-modules/gameplay/encounters/usePreBattleLaunch';
 import type { IContractBattle } from '@/types/campaign/ContractBattle';
 import type { IContract } from '@/types/campaign/Mission';
 
@@ -20,20 +21,17 @@ import {
   LoadingState,
 } from '@/components/ui';
 import { waitingResult } from '@/lib/campaign/contracts/contractBattles';
-import { nextRosterUnitSelection } from '@/pages-modules/gameplay/campaigns/missionLaunchPage.launch';
-import {
-  launchPreBattle,
-  type IPendingLaunch,
-} from '@/pages-modules/gameplay/encounters/usePreBattleLaunch';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 
-import {
-  prepareContractBattleSettlement,
-  readSettlementRoster,
-  settlementRefusal,
-  type SettlementLaunch,
-  type SettlementRoster,
+import type {
+  SettlementLaunch,
+  SettlementRoster,
 } from './settleContractBattle';
+
+import {
+  nextRosterUnitSelection,
+  settlementRefusal,
+} from './rosterUnitSelection';
 import { SettleUnitList } from './SettleUnitList';
 
 export function SettleBattleButton({
@@ -81,6 +79,7 @@ export function SettleBattleButton({
 
   const readUnits = async (): Promise<void> => {
     try {
+      const { readSettlementRoster } = await import('./settleContractBattle');
       const read = await readSettlementRoster(campaign, contract.id, battle);
       setRoster(() => read);
     } catch (caught) {
@@ -98,6 +97,12 @@ export function SettleBattleButton({
     setBusy(true);
     setError(null);
     try {
+      // Loaded on demand: both bring the battle engine.
+      const [{ prepareContractBattleSettlement }, { launchPreBattle }] =
+        await Promise.all([
+          import('./settleContractBattle'),
+          import('@/pages-modules/gameplay/encounters/usePreBattleLaunch'),
+        ]);
       // A battle that already started is finished, never prepared again.
       if (!pending.current || !launch.current)
         launch.current = await prepareContractBattleSettlement({

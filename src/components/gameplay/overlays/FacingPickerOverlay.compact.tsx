@@ -23,6 +23,10 @@ import { CompactFacingGlyphIcon } from './CompactFacingGlyphIcon';
 export interface CompactFacingBubbleProps {
   readonly anchorKey: string;
   readonly label: string;
+  /** Shown with the label beside the bubble; without it only the bubble shows. */
+  readonly note?: string;
+  /** Takes back the order the note is about. */
+  readonly onCancel?: () => void;
   readonly selected: Facing;
   readonly onSelect: (facing: Facing) => void;
   /** Host-owned open state; a bare fixture may omit both. */
@@ -31,7 +35,7 @@ export interface CompactFacingBubbleProps {
 }
 
 const ROOT_CLASS =
-  'pointer-events-auto flex w-max items-center gap-px text-xs font-semibold';
+  'pointer-events-auto relative flex w-max items-center gap-px text-xs font-semibold';
 
 const BUBBLE_CLASS =
   'grid size-11 shrink-0 place-items-center rounded-full bg-transparent p-0! text-tactical-text-strong ring-1 ring-inset ring-tactical-border-strong/50 transition-colors hover:ring-tactical-text-strong/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tactical-primary/80';
@@ -41,6 +45,8 @@ const OPEN_CLASS = 'ring-tactical-primary/80';
 export function CompactFacingBubble({
   anchorKey,
   label,
+  note,
+  onCancel,
   selected,
   onSelect,
   turning: hostTurning,
@@ -109,6 +115,28 @@ export function CompactFacingBubble({
         lastFocused.current = e.target;
       }}
     >
+      {note && (
+        <span
+          className="text-tactical-text-strong bg-tactical-surface/90 absolute right-0 bottom-full mb-1 flex items-center rounded-lg pl-2.5 leading-4 whitespace-nowrap [@container_battle_(orientation:portrait)]:right-full [@container_battle_(orientation:portrait)]:bottom-0 [@container_battle_(orientation:portrait)]:mr-1 [@container_battle_(orientation:portrait)]:mb-0"
+          data-testid="prone-turn-note"
+        >
+          <span role="status">
+            <span className="block">{label}</span>
+            <span className="text-tactical-primary block tabular-nums">
+              {note}
+            </span>
+          </span>
+          <button
+            type="button"
+            className="focus-visible:ring-tactical-primary/80 grid size-11 shrink-0 place-items-center focus-visible:ring-2 focus-visible:outline-none"
+            aria-label={`Cancel ${label}`}
+            title={`Cancel ${label}`}
+            onClick={onCancel}
+          >
+            <AppIcon name="close" size="inline" />
+          </button>
+        </span>
+      )}
       <span className="sr-only" data-testid="facing-picker-selection">
         {FACING_LABELS[selected]}
       </span>

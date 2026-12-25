@@ -1,15 +1,14 @@
 /**
  * The "Force enemy retreat" victory condition: a side loses once every one of
- * its units is off the field or withdrawing. Both sides are judged alike, at
+ * its units is off the field or withdrawing. Every side is judged alike, at
  * the moments elimination is judged. The condition turns forced withdrawal on
  * (`morale/forcedWithdrawal.ts`), so a crippled unit or a broken side counts.
  */
 import type { IGameConfig, IGameState } from '@/types/gameplay';
 import type { IObjectiveOutcome } from '@/types/scenario/ScenarioInterfaces';
 
-import { GameSide } from '@/types/gameplay';
-
 import { getUnitOperability } from '../unitOperability';
+import { lastSideHolding } from './crippleVictory';
 
 /**
  * How a battle opening records the condition, in `config.victoryConditions`.
@@ -31,32 +30,24 @@ export function seedRetreatVictory(
   return isRetreatVictory(conditions) ? { retreatVictory: true } : {};
 }
 
-/** Null while undecided, and once a side has no unit left: that is elimination. */
+/** Null while undecided, and once elimination decides instead. */
 export function evaluateRetreatVictory(
   state: IGameState,
 ): IObjectiveOutcome | null {
   if (!state.retreatVictory) return null;
-  const standing = (side: GameSide) =>
-    Object.values(state.units).filter(
-      (unit) => unit.side === side && getUnitOperability(unit).onField,
-    );
-  const player = standing(GameSide.Player);
-  const opponent = standing(GameSide.Opponent);
-  if (player.length === 0 || opponent.length === 0) return null;
-
-  const driven = (units: typeof player) =>
-    units.every((unit) => unit.isWithdrawing || unit.isRetreating);
-  const playerDriven = driven(player);
-  const opponentDriven = driven(opponent);
-  if (!playerDriven && !opponentDriven) return null;
+  const winningSide = lastSideHolding(state, (side) =>
+    Object.values(state.units).every(
+      (unit) =>
+        unit.side !== side ||
+        !getUnitOperability(unit).onField ||
+        unit.isWithdrawing ||
+        unit.isRetreating,
+    ),
+  );
+  if (winningSide === null) return null;
   return {
     decided: true,
-    winningSide:
-      playerDriven && opponentDriven
-        ? 'draw'
-        : opponentDriven
-          ? GameSide.Player
-          : GameSide.Opponent,
+    winningSide,
     reason: 'objective',
     objectiveType: 'retreat',
   };

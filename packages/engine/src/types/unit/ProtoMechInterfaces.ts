@@ -97,25 +97,6 @@ export interface IProtoArmorByLocation {
 // Per-tonnage armor maximums (constant table)
 // =============================================================================
 
-/**
- * Maximum armor points per location, indexed by tonnage (2–15).
- * Source: BattleTech Total Warfare ProtoMech construction rules.
- *
- * Format: { head, torso, arm, legs, mainGun }
- */
-export interface IProtoArmorMaxByTonnage {
-  /** Max armor on the Head location */
-  head: number;
-  /** Max armor on the Torso location */
-  torso: number;
-  /** Max armor on each arm (Biped) or Front Legs pair (Quad) */
-  arm: number;
-  /** Max armor on the Legs location (Biped) or Rear Legs (Quad) */
-  legs: number;
-  /** Max armor on the Main Gun location (when present) */
-  mainGun: number;
-}
-
 // =============================================================================
 // Core ProtoMech unit interface
 // =============================================================================

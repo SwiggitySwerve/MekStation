@@ -8,12 +8,12 @@ import type {
 } from '@/types/gameplay';
 import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
-import { GameEventType, GameSide } from '@/types/gameplay';
+import { GameEventType, GameSide, type SideRecord } from '@/types/gameplay';
 
 import { artilleryWeapon } from './artilleryWeapons';
 
-/** The battle rules that give each side its battery. */
-export const SUPPORT_RULES: Readonly<Record<GameSide, string>> = {
+/** The battle rules that give a side its battery; a third side has none. */
+export const SUPPORT_RULES: Readonly<SideRecord<string>> = {
   [GameSide.Player]: 'player_artillery_support',
   [GameSide.Opponent]: 'opponent_artillery_support',
 };
@@ -47,8 +47,8 @@ export function supportReady(
 ): boolean {
   const { units, turn } = currentState;
   const side = units[unitId]?.side;
-  if (!side || !config.optionalRules?.includes(SUPPORT_RULES[side]))
-    return false;
+  const rule = side && SUPPORT_RULES[side];
+  if (!rule || !config.optionalRules?.includes(rule)) return false;
   const fired = events.filter(
     ({ type, payload }) =>
       type === GameEventType.HexAttackDeclared &&

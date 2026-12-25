@@ -1,7 +1,7 @@
 /**
  * Critical Slot Allocation Types
  *
- * Defines critical slot counts and allocation rules.
+ * Defines mech locations and their critical slot counts.
  */
 
 /**
@@ -94,74 +94,3 @@ export const LOCATION_SLOT_COUNTS: Readonly<Record<MechLocation, number>> = {
  *
  * @see getLocationSlotCount in MechConfigurationSystem.ts for config-based lookup
  */
-
-/**
- * Distributed component allocation rules
- * Components like Endo Steel and Ferro-Fibrous can be placed anywhere
- */
-export interface DistributedAllocationRule {
-  readonly componentType: string;
-  readonly totalSlots: number;
-  readonly slotsPerUnit: number;
-  readonly canAllocateToHead: boolean;
-  readonly preferredLocations: MechLocation[];
-}
-
-function createFullDistributedPreferredLocations(): MechLocation[] {
-  return [
-    MechLocation.LEFT_TORSO,
-    MechLocation.RIGHT_TORSO,
-    MechLocation.LEFT_ARM,
-    MechLocation.RIGHT_ARM,
-    MechLocation.LEFT_LEG,
-    MechLocation.RIGHT_LEG,
-  ];
-}
-
-function createUpperDistributedPreferredLocations(): MechLocation[] {
-  return [
-    MechLocation.LEFT_TORSO,
-    MechLocation.RIGHT_TORSO,
-    MechLocation.LEFT_ARM,
-    MechLocation.RIGHT_ARM,
-  ];
-}
-
-function createTorsoDistributedPreferredLocations(): MechLocation[] {
-  return [MechLocation.LEFT_TORSO, MechLocation.RIGHT_TORSO];
-}
-
-/**
- * Standard distributed allocation rules
- */
-export const DISTRIBUTED_ALLOCATION_RULES: readonly DistributedAllocationRule[] =
-  [
-    {
-      componentType: 'Endo Steel (IS)',
-      totalSlots: 14,
-      slotsPerUnit: 1,
-      canAllocateToHead: true, // Technically allowed but not recommended
-      preferredLocations: createFullDistributedPreferredLocations(),
-    },
-    {
-      componentType: 'Endo Steel (Clan)',
-      totalSlots: 7,
-      slotsPerUnit: 1,
-      canAllocateToHead: true,
-      preferredLocations: createUpperDistributedPreferredLocations(),
-    },
-    {
-      componentType: 'Ferro-Fibrous (IS)',
-      totalSlots: 14,
-      slotsPerUnit: 1,
-      canAllocateToHead: true,
-      preferredLocations: createFullDistributedPreferredLocations(),
-    },
-    {
-      componentType: 'Ferro-Fibrous (Clan)',
-      totalSlots: 7,
-      slotsPerUnit: 1,
-      canAllocateToHead: true,
-      preferredLocations: createTorsoDistributedPreferredLocations(),
-    },
-  ];

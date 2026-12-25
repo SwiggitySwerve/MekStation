@@ -6,7 +6,7 @@
  */
 
 import '@testing-library/jest-dom';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import React from 'react';
 
 import { matchReplayHref } from '@/components/gameplay/post-battle/PostBattleResultLinks';
@@ -108,6 +108,12 @@ function sessionWithMvp(id: string): IGameSession {
   };
 }
 
+/** The links read the quick game store once it has been fetched. */
+const quickGameStoreRead = (): Promise<unknown> =>
+  act(async () => {
+    await import('@/stores/useQuickGameStore');
+  });
+
 function setActiveQuickGameMatch(id: string | null): void {
   const game = createQuickGameInstance();
   useQuickGameStore.setState({
@@ -172,10 +178,9 @@ describe('victory page result links', () => {
       'href',
       '/gameplay/games/match-q1/replay',
     );
-    expect(screen.getByTestId('victory-quick-game-results')).toHaveAttribute(
-      'href',
-      '/gameplay/quick',
-    );
+    expect(
+      await screen.findByTestId('victory-quick-game-results'),
+    ).toHaveAttribute('href', '/gameplay/quick');
     expect(screen.getByTestId('victory-back')).toHaveTextContent(
       'Back to Encounter Hub',
     );
@@ -188,6 +193,7 @@ describe('victory page result links', () => {
     render(<VictoryPage />);
 
     await screen.findByTestId('victory-watch-replay');
+    await quickGameStoreRead();
     expect(
       screen.queryByTestId('victory-quick-game-results'),
     ).not.toBeInTheDocument();
@@ -200,6 +206,7 @@ describe('victory page result links', () => {
     render(<VictoryPage />);
 
     await screen.findByTestId('victory-watch-replay');
+    await quickGameStoreRead();
     expect(
       screen.queryByTestId('victory-quick-game-results'),
     ).not.toBeInTheDocument();
@@ -274,7 +281,7 @@ describe('match report result links', () => {
       await screen.findByTestId('match-report-watch-replay'),
     ).toHaveAttribute('href', '/gameplay/games/match-q1/replay');
     expect(
-      screen.getByTestId('match-report-quick-game-results'),
+      await screen.findByTestId('match-report-quick-game-results'),
     ).toHaveAttribute('href', '/gameplay/quick');
     expect(screen.getByTestId('match-report-back')).toHaveAttribute(
       'href',
@@ -289,6 +296,7 @@ describe('match report result links', () => {
     render(<MatchReportPage />);
 
     await screen.findByTestId('match-report-watch-replay');
+    await quickGameStoreRead();
     expect(
       screen.queryByTestId('match-report-quick-game-results'),
     ).not.toBeInTheDocument();

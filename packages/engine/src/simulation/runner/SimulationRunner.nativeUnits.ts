@@ -124,7 +124,7 @@ export async function runnerHydrationFromSession(
       );
   const adapted = await deriveAdaptedUnitsFromSession(session);
   const hydration = new Map<string, IRunnerHydratedUnitData>();
-  const counts = { [GameSide.Player]: 0, [GameSide.Opponent]: 0 };
+  const counts = new Map<GameSide, number>();
   for (const sourceUnit of session.units) {
     const unit = adapted.find((candidate) => candidate.id === sourceUnit.id);
     const fullUnit = sourceUnit.customUnitDefinition
@@ -132,7 +132,9 @@ export async function runnerHydrationFromSession(
       : await getCanonicalUnitService().getById(sourceUnit.unitRef);
     if (!unit || !fullUnit)
       throw new Error(`Runner construction missing: ${sourceUnit.unitRef}`);
-    const id = runnerUnitId(sourceUnit.side, counts[sourceUnit.side]++);
+    const count = counts.get(sourceUnit.side) ?? 0;
+    counts.set(sourceUnit.side, count + 1);
+    const id = runnerUnitId(sourceUnit.side, count);
     hydration.set(id, {
       runnerUnitId: id,
       side: sourceUnit.side,
@@ -276,7 +278,7 @@ export function appendNativeRunnerDeploymentEvents(
 }
 
 export function runnerUnitId(side: GameSide, index: number): string {
-  return `${side === GameSide.Player ? 'player' : 'opponent'}-${index + 1}`;
+  return `${side}-${index + 1}`;
 }
 
 function runnerPilotRef(id: string): string {

@@ -485,9 +485,24 @@ export function calculateNeuralInterfacePilotingModifier(
   if (hasSPA(abilities, 'proto_dni')) {
     return { name: 'Prototype DNI', value: -3 };
   }
-  if (hasSPA(abilities, 'bvdni')) return null;
+  return drivesWithVdni(abilities, neuralInterfaceActive)
+    ? { name: 'VDNI', value: -1 }
+    : null;
+}
 
-  return hasSPA(abilities, 'vdni') ? { name: 'VDNI', value: -1 } : null;
+/**
+ * A working VDNI helps to pilot or drive; a buffered one does not
+ * (Tank.java:1517-1525).
+ */
+export function drivesWithVdni(
+  abilities: readonly string[],
+  neuralInterfaceActive = true,
+): boolean {
+  return (
+    hasRepresentedActiveDNI(abilities, neuralInterfaceActive) &&
+    hasSPA(abilities, 'vdni') &&
+    !hasSPA(abilities, 'bvdni')
+  );
 }
 
 /**

@@ -1,18 +1,29 @@
+import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { isPlayingSeat, type IMatchSeat } from '@/types/multiplayer/Lobby';
+import { ALL_GAME_SIDES, isFreeForAll } from '@/utils/gameplay/battleSides';
 import { itemAt } from '@/utils/indexed';
 
 /**
- * Battle side of every seat side named in a lobby. The first name in
- * alphabetical order plays `player`, every other name plays `opponent`.
+ * Battle side of every seat side named in a lobby, in alphabetical order:
+ * Alpha is the first side of the battle, Bravo the second, and so on. Give
+ * the `units` of a stored match: a free-for-all from before battles had more
+ * than two sides has only two in its units, and there every name after the
+ * first plays `opponent`.
  */
 export function battleSidesOfSeats(
   seats: readonly Pick<IMatchSeat, 'side'>[],
-): ReadonlyMap<string, 'player' | 'opponent'> {
+  units?: readonly { readonly side: string }[],
+): ReadonlyMap<string, GameSide> {
   const names = Array.from(new Set(seats.map((seat) => seat.side))).sort(
     (left, right) => left.localeCompare(right),
   );
+  const twoSided =
+    units && !isFreeForAll(units.map(({ side }) => side as GameSide));
   return new Map(
-    names.map((name, index) => [name, index === 0 ? 'player' : 'opponent']),
+    names.flatMap((name, index) => {
+      const side = ALL_GAME_SIDES[twoSided ? Math.min(index, 1) : index];
+      return side ? [[name, side] as const] : [];
+    }),
   );
 }
 
@@ -25,9 +36,9 @@ export function unitsOfSeats<Unit extends { readonly side: string }>(
   units: readonly Unit[],
 ): ReadonlyMap<string, readonly Unit[]> {
   const playing = seats.filter(isPlayingSeat);
-  const battleSides = battleSidesOfSeats(playing);
+  const battleSides = battleSidesOfSeats(playing, units);
   const owned = new Map(playing.map((seat) => [seat.slotId, [] as Unit[]]));
-  for (const side of ['player', 'opponent']) {
+  for (const side of new Set(battleSides.values())) {
     const sideSeats = playing.filter(
       (seat) => battleSides.get(seat.side) === side,
     );

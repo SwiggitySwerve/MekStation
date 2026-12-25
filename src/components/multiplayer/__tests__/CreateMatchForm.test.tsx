@@ -25,7 +25,7 @@ function renderForm(draft: Partial<IMatchDraft> = {}) {
 }
 
 describe('CreateMatchForm', () => {
-  it('offers team sizes only and says what the limits are', () => {
+  it('offers team sizes and free-for-alls, and says what the limits are', () => {
     renderForm();
 
     const size = screen.getByLabelText('Team Size');
@@ -34,6 +34,8 @@ describe('CreateMatchForm', () => {
       '2 vs 2 (4 Seats)',
       '3 vs 3 (6 Seats)',
       '4 vs 4 (8 Seats)',
+      'Free-for-All (3 Seats)',
+      'Free-for-All (4 Seats)',
     ]);
     expect(size).toHaveAccessibleDescription(
       '2 to 8 seats, up to 4 per side, one unit each. At least one person must play; the computer can fill other seats. Up to 16 people can watch once the battle starts.',
@@ -73,6 +75,14 @@ describe('CreateMatchForm', () => {
     expect(onChange).toHaveBeenLastCalledWith({
       hiddenInformation: 'identified',
     });
+  });
+
+  it('hides nothing in a free-for-all, and says so', () => {
+    renderForm({ layout: 'ffa-3', hiddenInformation: 'exact' });
+    const select = screen.getByLabelText('Hidden Information');
+    expect(select).toBeDisabled();
+    expect(select).toHaveValue('');
+    expect(screen.getByText(/Not available in a free-for-all/)).toBeVisible();
   });
 
   it('has the same fields for every team size', () => {

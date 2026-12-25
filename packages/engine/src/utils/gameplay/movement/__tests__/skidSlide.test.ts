@@ -143,10 +143,26 @@ describe('skid slide', () => {
     expect(dodged.end).toEqual(THREE);
   });
 
-  it('stops at the board edge', () => {
-    const plan = slide({ distance: 6 });
+  // TWGameManager.java:4752-4783: the unit is gone, so nothing else happens.
+  it('ends at the board edge, without the damage of the hexes slid', () => {
+    const plan = slide({ distance: 6, isMek: true, mode: 'walk' });
     expect(plan.end).toEqual(THREE);
     expect(plan.consequences).toMatchObject([{ type: 'board_edge' }]);
+  });
+
+  it('crosses water on a bridge', () => {
+    const bridged = grid();
+    bridged.hexes.set(coordToKey(ONE), {
+      ...bridged.hexes.get(coordToKey(ONE))!,
+      terrain: JSON.stringify([
+        { type: TerrainType.Water, level: 2 },
+        { type: TerrainType.Bridge, level: 1 },
+      ]),
+    });
+    expect(slide({ grid: bridged })).toMatchObject({
+      end: THREE,
+      consequences: [],
+    });
   });
 
   it("hurts a 'Mech for every hex it slides", () => {

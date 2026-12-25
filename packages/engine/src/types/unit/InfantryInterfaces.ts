@@ -211,31 +211,6 @@ export interface IFieldGunCatalogEntry {
 // Spec-name infantry construction shape
 // ============================================================================
 
-/**
- * Spec-name construction shape for conventional infantry.
- *
- * Existing runtime state keeps backwards-compatible names such as
- * `infantryMotive`, `fieldGuns`, and `hasAntiMechTraining`. This interface
- * gives spec consumers the requested names without replacing those established
- * store fields.
- */
-export interface IInfantryUnit {
-  /** Construction motive type; maps to store `infantryMotive` */
-  readonly motiveType: InfantryMotive;
-  /** Platoon composition: squads x troopers per squad */
-  readonly platoonComposition: IPlatoonComposition;
-  /** Construction armor kit */
-  readonly armorKit: InfantryArmorKitType;
-  /** Primary weapon table ID or display name */
-  readonly primaryWeapon: string;
-  /** Optional secondary weapon table ID or display name */
-  readonly secondaryWeapon?: string;
-  /** Optional single field gun; store state keeps this as `fieldGuns[0]` */
-  readonly fieldGun?: IFieldGun;
-  /** Anti-mech training flag; maps to store `hasAntiMechTraining` */
-  readonly antiMechTraining: boolean;
-}
-
 // ============================================================================
 // Anti-Mech Training
 // ============================================================================

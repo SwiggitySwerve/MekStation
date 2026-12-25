@@ -36,6 +36,7 @@ import {
   SwitchEquipmentIntentSchema,
   UnitOrderIntentSchema,
   C3NetworkIntentSchema,
+  ChangeAltitudeIntentSchema,
   MoveIntentSchema,
   type IIntentPayload,
 } from '@/types/multiplayer/Protocol';
@@ -63,6 +64,8 @@ export interface IDeclareMovementPayload {
   readonly backward?: boolean;
   readonly backwardHexes?: readonly number[];
   readonly shakeOffSwarm?: true;
+  /** A prone unit turns in its hex and does not get up. */
+  readonly stayProne?: true;
   readonly hullDownEntryAttempt?: boolean;
 }
 
@@ -76,6 +79,11 @@ export interface IStandPayload {
 
 export interface IGoPronePayload {
   readonly unitId: string;
+}
+
+export interface IChangeAltitudePayload {
+  readonly unitId: string;
+  readonly direction: 'up' | 'down';
 }
 
 export interface IActivateMovementEnhancementPayload {
@@ -202,6 +210,13 @@ export function goProneIntent(
   payload: IGoPronePayload,
 ): IGameIntent {
   return { type: 'goProne', payload, authorPeerId };
+}
+
+export function changeAltitudeIntent(
+  authorPeerId: string,
+  payload: IChangeAltitudePayload,
+): IGameIntent {
+  return { type: 'changeAltitude', payload, authorPeerId };
 }
 
 export function activateMovementEnhancementIntent(
@@ -336,15 +351,6 @@ export function concedeIntent(
 // =============================================================================
 
 /**
- * The engine-side concede uses `'player' | 'opponent'` literals; the
- * `IGameIntent` payload carries a `GameSide`. They are value-equal — the
- * enum members ARE those literals — so this is a safe narrowing.
- */
-function sideToWire(side: GameSide): 'player' | 'opponent' {
-  return side === GameSide.Opponent ? 'opponent' : 'player';
-}
-
-/**
  * Translate an `IGameIntent` into the server's `IIntentPayload` wire
  * shape. Returns `null` when the intent type is not one the Wave-3
  * server protocol accepts, or when the payload is structurally invalid
@@ -369,6 +375,8 @@ const SERVER_INTENT_MAPPERS: Partial<
   declareMovement: toMoveIntent,
   stand: (payload) => toUnitIntent(payload, 'Stand'),
   goProne: (payload) => toUnitIntent(payload, 'GoProne'),
+  changeAltitude: (payload) =>
+    parsedAs('ChangeAltitude', ChangeAltitudeIntentSchema)(payload),
   activateMovementEnhancement: toActivateMovementEnhancementIntent,
   torsoTwist: toTorsoTwistIntent,
   clearTurretJam: (payload) => toUnitIntent(payload, 'ClearTurretJam'),
@@ -435,6 +443,9 @@ function toMoveIntent(payload: unknown): IIntentPayload | null {
       : {}),
     ...(payload.shakeOffSwarm !== undefined
       ? { shakeOffSwarm: payload.shakeOffSwarm }
+      : {}),
+    ...(payload.stayProne !== undefined
+      ? { stayProne: payload.stayProne }
       : {}),
     ...(hullDownEntryAttempt !== undefined ? { hullDownEntryAttempt } : {}),
   });
@@ -558,5 +569,5 @@ function toConcedeIntent(payload: unknown): IIntentPayload | null {
   if (!isRecord(payload)) return null;
   const { side } = payload;
   if (side !== GameSide.Player && side !== GameSide.Opponent) return null;
-  return { kind: 'Concede', side: sideToWire(side) };
+  return { kind: 'Concede', side };
 }

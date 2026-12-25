@@ -82,6 +82,7 @@ export function commitPlannedMovementLogic(
     {
       backward: plannedMovement.backward,
       backwardHexes: plannedMovement.backwardHexes,
+      stayProne: plannedMovement.stayProne,
       ...order,
     },
   );

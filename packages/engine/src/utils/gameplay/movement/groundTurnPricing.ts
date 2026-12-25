@@ -65,3 +65,13 @@ export function groundTurnMpCost(
 ): number {
   return turnRunMpCost(shortestRotation(fromFacing, toFacing), turnRules);
 }
+
+/** Whether this turn on the way into a move of one hex costs no MP. */
+export function turnsFreeIntoOnlyHex(
+  fromFacing: Facing,
+  toFacing: Facing,
+  turnRules: IGroundTurnRules | undefined,
+): boolean {
+  const hexsides = Math.abs(shortestRotation(fromFacing, toFacing));
+  return hexsides <= (turnRules?.freeHexsidesBeforeOnlyHex ?? 0);
+}

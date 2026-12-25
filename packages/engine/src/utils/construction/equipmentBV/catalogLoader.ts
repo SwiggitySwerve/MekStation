@@ -409,15 +409,6 @@ export function getOrBuildLowerMappings(
   return index;
 }
 
-export function setLowerMappingsCache(cache: Map<string, string> | null): void {
-  if (cache === lowerMappingsCache) return;
-  lowerMappingsCache?.deactivate();
-  lowerMappingsCache =
-    cache && new TrackedLowerMappings(cache, bumpEquipmentDependencyRevision);
-  lowerMappingsCache?.activate();
-  bumpEquipmentDependencyRevision();
-}
-
 export interface ICapitalEquipmentBVFacts {
   readonly isCapital?: boolean;
   readonly isSubCapital?: boolean;

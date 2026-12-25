@@ -8,12 +8,15 @@ import {
   type IPhaseChangedPayload,
   type MoraleLevel,
 } from '@/types/gameplay';
+import { battleSides, isFreeForAll } from '@/utils/gameplay/battleSides';
 import {
   entersEarlyPhysical,
   isEarlyPhysical,
 } from '@/utils/gameplay/physicalTiming';
 import { TURN_STAGE_NAMES } from '@/utils/gameplay/turnStageNames';
 import { isPhaseActivationEligible } from '@/utils/gameplay/unitOperability';
+
+import { sideName } from '../sideLook';
 
 /** Shared by local and hosted turns so passing reads the same in both. */
 export const EARLY_MELEE_GUIDANCE =
@@ -48,7 +51,9 @@ function stageName(phase: GamePhase, early: boolean): string {
 
 export function turnStage(state: IGameState): string {
   if (state.status === GameStatus.Completed)
-    return state.result ? battleOutcomeLabel(state.result.winner) : 'Complete';
+    return state.result
+      ? battleOutcomeLabel(state.result.winner, battleSides(state.units))
+      : 'Complete';
   return stageName(state.phase, isEarlyPhysical(state));
 }
 
@@ -57,12 +62,18 @@ export function phaseEntryStage(entry: IPhaseChangedPayload): string {
 }
 
 /** Neutral side names shared by turn texts for seatless viewers. */
-export function turnSideLabel(side: GameSide): string {
-  return side === GameSide.Player ? 'Player' : 'Opponent';
+export function turnSideLabel(
+  side: GameSide,
+  sides?: readonly GameSide[],
+): string {
+  return sideName(side, sides);
 }
 
-export function battleOutcomeLabel(winner: GameSide | 'draw'): string {
-  return winner === 'draw' ? 'Draw' : `${turnSideLabel(winner)} wins`;
+export function battleOutcomeLabel(
+  winner: GameSide | 'draw',
+  sides?: readonly GameSide[],
+): string {
+  return winner === 'draw' ? 'Draw' : `${turnSideLabel(winner, sides)} wins`;
 }
 
 /** Title-case a morale level for display (`ROUTED` → `Routed`). */
@@ -114,9 +125,15 @@ export function initiativeRerolls(
 }
 
 /** The side as the viewer reads it: theirs, the enemy, or its neutral name. */
-function viewedSide(side: GameSide, viewer: GameSide | null): string {
-  if (!viewer) return turnSideLabel(side);
-  return side === viewer ? 'Your side' : 'The enemy';
+function viewedSide(
+  side: GameSide,
+  viewer: GameSide | null,
+  sides: readonly GameSide[],
+): string {
+  if (!viewer) return turnSideLabel(side, sides);
+  if (side === viewer) return 'Your side';
+  // With several enemies "the enemy" would not say which one.
+  return isFreeForAll(sides) ? turnSideLabel(side, sides) : 'The enemy';
 }
 
 /** Sides with an eligible unit still pending or planning this phase. */
@@ -130,7 +147,7 @@ function sidesLeftToAct(state: IGameState): GameSide[] {
     )
       sides.add(unit.side);
   }
-  return [GameSide.Player, GameSide.Opponent].filter((side) => sides.has(side));
+  return battleSides(state.units).filter((side) => sides.has(side));
 }
 
 function alternationCue(
@@ -142,7 +159,8 @@ function alternationCue(
 ): string {
   const sides = sidesLeftToAct(state);
   if (sides.length === 0) return done;
-  if (sides.length === 1) return `${viewedSide(sides[0], viewer)} ${remaining}`;
+  if (sides.length === 1)
+    return `${viewedSide(sides[0], viewer, battleSides(state.units))} ${remaining}`;
   return both;
 }
 
@@ -151,22 +169,24 @@ export function turnInstruction(
   viewer: GameSide | null,
 ): string {
   if (state.status === GameStatus.Completed) return 'Battle complete.';
+  const sides = battleSides(state.units);
+  const freeForAll = isFreeForAll(sides);
   const order = state.firstMover
-    ? !viewer
-      ? `${turnSideLabel(state.firstMover)} goes first. `
-      : state.firstMover === viewer
-        ? 'Your side goes first. '
-        : 'The enemy goes first. '
+    ? `${viewedSide(state.firstMover, viewer, sides)} goes first. `
     : '';
   switch (state.phase) {
     case GamePhase.Initiative:
+      if (freeForAll)
+        return state.firstMover
+          ? `${order}The lowest total acts first.`
+          : `${viewer ? 'Roll' : 'Waiting for'} initiative. The lowest total acts first.`;
       if (!state.initiativeWinner)
         return viewer === null
           ? 'Waiting for initiative. The winner may go first or defer.'
           : 'Roll initiative. The winner may go first or defer.';
       return state.initiativeWinner === viewer
         ? 'You won initiative. Choose which side acts first.'
-        : `${viewedSide(state.initiativeWinner, viewer)} won initiative and chooses which side acts first.`;
+        : `${viewedSide(state.initiativeWinner, viewer, sides)} won initiative and chooses which side acts first.`;
     case GamePhase.Movement:
       return (
         order +
@@ -203,7 +223,7 @@ export function turnInstruction(
         : 'Apply heat and cooling to surviving units.';
     case GamePhase.End:
       return viewer === null
-        ? 'The turn ends. Both sides roll initiative again.'
+        ? `The turn ends. ${freeForAll ? 'Every side rolls' : 'Both sides roll'} initiative again.`
         : 'Finish this turn, then roll initiative again.';
   }
 }

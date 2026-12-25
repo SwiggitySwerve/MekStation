@@ -10,7 +10,6 @@
 export {
   getDesignationOptions,
   getOptionsForKind,
-  isDeferredDesignationType,
   type IDesignationOption,
   type IDesignationOptionSet,
 } from './getDesignationOptions';

@@ -48,18 +48,6 @@ export function getVehicleStore(
   return vehicleRegistry.get(vehicleId);
 }
 
-export function hasVehicleStore(vehicleId: string): boolean {
-  return vehicleRegistry.has(vehicleId);
-}
-
-export function getAllVehicleIds(): string[] {
-  return vehicleRegistry.getAllIds();
-}
-
-export function getVehicleStoreCount(): number {
-  return vehicleRegistry.getCount();
-}
-
 export function createAndRegisterVehicle(
   options: CreateVehicleOptions,
 ): StoreApi<VehicleStore> {
@@ -79,10 +67,6 @@ export function hydrateOrCreateVehicle(
 
 export function unregisterVehicleStore(vehicleId: string): boolean {
   return vehicleRegistry.unregister(vehicleId);
-}
-
-export function deleteVehicle(vehicleId: string): boolean {
-  return vehicleRegistry.delete(vehicleId);
 }
 
 export function clearAllVehicleStores(clearStorage = false): void {
