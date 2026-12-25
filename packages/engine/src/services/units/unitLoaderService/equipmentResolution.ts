@@ -426,14 +426,14 @@ function resolveSlotlessAmmo(id: string): IResolvedEquipment | null {
  * A file without critical slots names each item for MegaMek alone. ISMGA is the
  * Inner Sphere array there on every unit, so the unit's side is not asked.
  */
-function resolveMegaMekName(id: string): IResolvedEquipment | null {
+function resolveMegaMekName(id: string): IEquipmentItem | undefined {
   const known = equipmentIdOfMegaMekName(
     parseCriticalSlotToken(id).lookupToken,
   );
   const item = known && getEquipmentLookupService().getById(known);
   return item && item.category !== EquipmentCategory.AMMUNITION
-    ? { equipmentDef: item, resolvedId: item.id }
-    : null;
+    ? item
+    : undefined;
 }
 
 export function resolveEquipmentId(
@@ -444,6 +444,8 @@ export function resolveEquipmentId(
   sourceName?: string,
   placedSlots?: readonly number[],
 ): IResolvedEquipment {
+  // BLKFile.java:293-300: a sponson or pintle mark is not part of the name.
+  if (slots === undefined) id = id.replace(/\((?:ST|PT)\)(?=$|:OMNI$)/i, '');
   // A placed alias may inspect its own cells, never another mount's hints.
   slots =
     placedSlots === undefined
@@ -460,8 +462,6 @@ export function resolveEquipmentId(
   if (saved) return { equipmentDef: saved, resolvedId: saved.id };
   const ammo = slots === undefined ? resolveSlotlessAmmo(id) : null;
   if (ammo) return ammo;
-  const native = slots === undefined ? resolveMegaMekName(id) : null;
-  if (native) return native;
   const previous = resolveLegacyEquipmentId(id, mode, slots, placedSlots);
   const target = normalizeCatalogEquipmentId(id);
   const lookup = getEquipmentLookupService();
@@ -495,6 +495,11 @@ export function resolveEquipmentId(
   const equipmentDef =
     (nativeAmmoIdCollision ? added : undefined) ??
     preferRegistryEquipment(legacy, added, id);
+  // A registry record is matched by MegaMek's name already.
+  const isExact = equipmentDef !== undefined && equipmentDef === added;
+  const native =
+    slots === undefined && !isExact ? resolveMegaMekName(id) : undefined;
+  if (native) return { equipmentDef: native, resolvedId: native.id };
   return { equipmentDef, resolvedId: equipmentDef?.id ?? previous.resolvedId };
 }
 function resolveLegacyEquipmentId(

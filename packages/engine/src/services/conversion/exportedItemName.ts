@@ -39,15 +39,53 @@ export function exportedItemName(equipmentId: string, name: string): string {
 
 /** The unit with each added item under the name the file needs. */
 export function withExportedItemNames<T extends object>(unit: T): T {
-  if (!('equipment' in unit) || !Array.isArray(unit.equipment)) return unit;
-  const mounts: readonly { equipmentId?: string; name?: string }[] =
-    unit.equipment;
+  const mounts: unknown = (unit as { equipment?: unknown } | null)?.equipment;
+  if (!Array.isArray(mounts)) return unit;
   return {
     ...unit,
-    equipment: mounts.map((mount) =>
+    equipment: mounts.map((mount: { equipmentId?: string; name?: string }) =>
       mount.equipmentId && mount.name
         ? { ...mount, name: exportedItemName(mount.equipmentId, mount.name) }
         : mount,
     ),
   };
+}
+
+/** Marks MtfFile.java:952-1041 takes off the end of a slot before the lookup. */
+const SLOT_MARKS =
+  /(?:\s*\((?:R|T|FL|FR|RL|RR|SPLIT|OMNIPOD|ARMORED)\)|:SIZE:[\d.]+)*$/i;
+
+interface IPlacedItem {
+  readonly id: string;
+  readonly location: string;
+  readonly slots?: readonly number[];
+}
+
+/**
+ * The text of one critical slot under MegaMek's name. The slot says only the
+ * display name, so the unit's own items say which catalog record it is: first
+ * one that sits in this slot, then any other.
+ */
+export function exportedSlotText(
+  text: string,
+  slot: { readonly location: string; readonly index: number },
+  equipment: readonly IPlacedItem[],
+): string {
+  const here = (item: IPlacedItem) =>
+    item.location === slot.location && !!item.slots?.includes(slot.index);
+  const items = [
+    ...equipment.filter(here),
+    ...equipment.filter((item) => !here(item)),
+  ];
+  // A superheavy slot holds two bins as "first|second".
+  return text
+    .split('|')
+    .map((part) => {
+      const name = part.replace(SLOT_MARKS, '');
+      const native = items
+        .map((item) => exportedItemName(item.id, name))
+        .find((found) => found !== name);
+      return native ? native + part.slice(name.length) : part;
+    })
+    .join('|');
 }
