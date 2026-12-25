@@ -5,10 +5,7 @@
  * Conventional fighters are atmospheric-only aircraft that cannot operate in space.
  */
 
-import {
-  type ConventionalFighterUnitHandler,
-  createConventionalFighterHandler,
-} from '../ConventionalFighterUnitHandler';
+import { ConventionalFighterUnitHandler } from '../ConventionalFighterUnitHandler';
 // ============================================================================
 import { createMockBlkDocument } from './ConventionalFighterUnitHandler.test-helpers';
 
@@ -16,7 +13,7 @@ describe('ConventionalFighterUnitHandler', () => {
   let handler: ConventionalFighterUnitHandler;
 
   beforeEach(() => {
-    handler = createConventionalFighterHandler();
+    handler = new ConventionalFighterUnitHandler();
   });
 
   describe('calculations', () => {

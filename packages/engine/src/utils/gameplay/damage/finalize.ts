@@ -237,7 +237,6 @@ function resolveCriticalHitOutcomeForLocation(options: {
     runningComponentDamage,
     roller,
     undefined,
-    undefined,
     {
       pilotAbilities: initialState.pilotAbilities ?? [],
       edgePointsRemaining: currentState.edgePointsRemaining,

@@ -179,6 +179,25 @@ describe('handing a design over', () => {
     expect(screen.getByTitle('Delete link')).toBeInTheDocument();
   });
 
+  it.each(['read', 'write', 'admin'])(
+    'names no right for a link stored as %s, which nothing checks',
+    async (level) => {
+      jest
+        .mocked(fetchShareLinksList)
+        .mockResolvedValueOnce([
+          { ...redeemedLink, level } as unknown as IShareLink,
+        ]);
+      render(<ManageShareLinksPage />);
+
+      const row = (await screen.findByText('Lance roster')).closest('tr');
+      expect(row).toHaveTextContent('All Content');
+      expect(row).not.toHaveTextContent(/read|write|admin/i);
+      expect(
+        screen.queryByRole('columnheader', { name: 'Level' }),
+      ).not.toBeInTheDocument();
+    },
+  );
+
   it('asks before deleting a link', async () => {
     jest
       .mocked(fetchShareLinksList)

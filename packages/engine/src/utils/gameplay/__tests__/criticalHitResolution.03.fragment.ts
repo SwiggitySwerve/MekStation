@@ -147,7 +147,6 @@ describe('weapon critical effects', () => {
       DEFAULT_COMPONENT_DAMAGE,
       makeDiceRoller([1]),
       1,
-      undefined,
       { optionalRules: ['PLAYTEST_3'] },
     );
 

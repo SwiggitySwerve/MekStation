@@ -73,8 +73,8 @@ const STANDARD_COMPONENT_HANDLERS: Partial<
     ),
   sensor: (_slot, _unitId, _location, componentDamage) =>
     applySensorHit(componentDamage),
-  life_support: (_slot, unitId, location, componentDamage, events) =>
-    applyLifeSupportHit(unitId, location, componentDamage, events),
+  life_support: (_slot, _unitId, _location, componentDamage) =>
+    applyLifeSupportHit(componentDamage),
   actuator: (slot, unitId, location, componentDamage, events) =>
     applyActuatorHit(slot, unitId, location, componentDamage, events),
   heat_sink: (_slot, _unitId, _location, componentDamage) =>

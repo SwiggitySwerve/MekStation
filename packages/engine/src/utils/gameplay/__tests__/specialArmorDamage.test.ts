@@ -210,7 +210,7 @@ const runnerWeapon: Site = (scenario, dice) => {
     },
     attackRoll: 9,
     toHitNumber: 4,
-    firingArc: 'front',
+    firingArc: FiringArc.Front,
     partialCover: false,
     d6Roller: d6Stream(dice ?? HIT_LOCATION_DICE[locationOf(scenario)]),
     getOrSeedManifest: () => manifest,

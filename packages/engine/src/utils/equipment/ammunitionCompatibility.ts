@@ -1,5 +1,6 @@
 import { EquipmentBehaviorFlag } from '@/types/enums/EquipmentFlag';
 import { EquipmentCategory, type IEquipmentItem } from '@/types/equipment';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 /** Catalog naming convention, shared with the browser's one-shot filter. */
 export function isOneShotEquipment(
@@ -107,6 +108,16 @@ function ammunitionIdentity(identity: string): string {
   );
 }
 
+/** A round that only battle armor loads. */
+export function isBattleArmorRound(
+  item: Pick<IEquipmentItem, 'allowedUnitTypes'>,
+): boolean {
+  return (
+    item.allowedUnitTypes?.length === 1 &&
+    item.allowedUnitTypes[0] === UnitType.BATTLE_ARMOR
+  );
+}
+
 export function createAmmoWeaponMatcher(
   weaponIds: readonly string[],
   equipment: readonly IEquipmentItem[],
@@ -114,9 +125,15 @@ export function createAmmoWeaponMatcher(
   const mountedIds = new Set(weaponIds);
   const identities = new Set(weaponIds.map(normalizeIdentity));
   const presentationAliases = new Set<string>();
+  // Battle armor launchers by id without tech base: `basrm2`, `bacompactnarc`.
+  const suitIdentities = new Set<string>();
   for (const item of equipment) {
     if (mountedIds.has(item.id) && isWeaponCategory(item.category)) {
       identities.add(normalizeIdentity(item.name));
+      const suitWeapon = /^(?:is|cl)?(ba.+?)(?:registry)?$/.exec(
+        normalizeIdentity(item.id),
+      )?.[1];
+      if (suitWeapon) suitIdentities.add(suitWeapon);
       // These catalog display suffixes are not part of the native bin's name.
       // Limit added fallback aliases to the same tech base; declared IDs below
       // remain authoritative, including when their list excludes this weapon.
@@ -132,6 +149,13 @@ export function createAmmoWeaponMatcher(
     if (ammunition.compatibleWeaponIds?.length) {
       return ammunition.compatibleWeaponIds.some((id) => mountedIds.has(id));
     }
+    if (
+      isBattleArmorRound(ammunition) &&
+      suitIdentities.has(
+        `ba${ammunitionIdentity(ammunition.name).replace(/^ba/, '')}`,
+      )
+    )
+      return true;
     return [ammunition.id, ammunition.name].some(
       (name) =>
         identities.has(ammunitionIdentity(name)) ||

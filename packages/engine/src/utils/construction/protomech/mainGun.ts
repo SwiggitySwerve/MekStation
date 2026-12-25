@@ -18,6 +18,7 @@ import type { ProtoMechLocation } from '@/types/construction/UnitLocation';
 import { ProtoLocation } from '@/types/unit/ProtoMechInterfaces';
 import { isOverWeightCap } from '@/utils/validation/unitWeight';
 
+import { isNativeMegaMekWeaponMount } from '../catalogWeight';
 import { getEquipmentEntry } from '../equipmentBV';
 import { getProtoArmorDefinition, isProtoEDPArmorMount } from './armorType';
 import { compactId } from './compactId';
@@ -134,14 +135,25 @@ export function protoMountTakesSlot(equipmentId: string): boolean {
   return !NON_SLOT.test(compactId(equipmentId));
 }
 
+/** The items besides weapons that this check refuses. */
+const OTHER_UNITS_WINGS = ['partial-wing', 'clan-partial-wing'];
+
 /**
  * True only when the catalog describes the weapon and excludes ProtoMechs
- * (TestProtoMek.java:309-313, the F_PROTO_WEAPON test). Most plain catalog
- * entries carry no unit-type list; an absent list is unknown, not illegal.
+ * (TestProtoMek.java:309-313, the F_PROTO_WEAPON test). An absent list is
+ * unknown, not illegal. MegaMek also refuses miscellaneous items without
+ * F_PROTOMEK_EQUIPMENT (TestProtoMek.java:314-320); this check does not, bombs
+ * and infantry armor kits included, so a saved design that carries one stays
+ * legal. The picker does not offer them.
  */
 function isProtoMechExcludedWeapon(equipmentId: string): boolean {
-  const allowed = getEquipmentEntry(equipmentId)?.allowedUnitTypes;
-  return allowed !== undefined && !allowed.includes('ProtoMech');
+  const item = getEquipmentEntry(equipmentId);
+  return (
+    item?.allowedUnitTypes !== undefined &&
+    !item.allowedUnitTypes.includes('ProtoMech') &&
+    (OTHER_UNITS_WINGS.includes(item.id) ||
+      (isNativeMegaMekWeaponMount(item) && item.category !== 'Miscellaneous'))
+  );
 }
 
 // =============================================================================

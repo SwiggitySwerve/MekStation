@@ -121,7 +121,7 @@ export function ActiveContractCard({
         <Link
           prefetch={false}
           href={`/gameplay/campaigns/${campaignId}/missions`}
-          className="text-sky-400 hover:text-sky-200"
+          className="inline-flex items-center gap-1 text-sky-400 hover:text-sky-200 pointer-coarse:min-h-11"
         >
           View Missions <AppIcon name="arrow-right" size="inline" />
         </Link>
@@ -193,7 +193,7 @@ export function FinancesCard({
         <Link
           prefetch={false}
           href={`/gameplay/campaigns/${campaignId}/finances`}
-          className="text-sky-400 hover:text-sky-200"
+          className="inline-flex items-center gap-1 text-sky-400 hover:text-sky-200 pointer-coarse:min-h-11"
         >
           View Ledger <AppIcon name="arrow-right" size="inline" />
         </Link>

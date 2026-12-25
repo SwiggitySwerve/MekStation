@@ -372,7 +372,6 @@ export function canAdvancePhase(session: IGameSession): boolean {
   return true;
 }
 
-export { roll2d6 } from './freeForAllInitiative';
 export { rollInitiative } from './turnSequence';
 import { torsoResetEvents } from './gameSessionTorsoTwist';
 

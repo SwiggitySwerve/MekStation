@@ -36,7 +36,6 @@ describe('equipment slots in manifest', () => {
       DEFAULT_COMPONENT_DAMAGE,
       roller,
       1,
-      undefined,
       {
         pilotAbilities: ['edge_when_explosion'],
         edgePointsRemaining: 1,
@@ -82,7 +81,6 @@ describe('equipment slots in manifest', () => {
       DEFAULT_COMPONENT_DAMAGE,
       roller,
       1,
-      undefined,
       {
         pilotAbilities: [],
         edgePointsRemaining: 1,
@@ -115,7 +113,6 @@ describe('equipment slots in manifest', () => {
       DEFAULT_COMPONENT_DAMAGE,
       roller,
       1,
-      undefined,
       {
         pilotAbilities: ['edge_when_explosion'],
         edgePointsRemaining: 1,
