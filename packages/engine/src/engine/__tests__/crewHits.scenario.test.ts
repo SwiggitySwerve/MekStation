@@ -3,6 +3,13 @@
  * their own hits (MegaMek 48fcb2f64 TWGameManager.java:18987-19099).
  */
 import { deriveUnitCombatDeltas } from '@/lib/battle-session/outcome/combatOutcome';
+import {
+  buildScenario,
+  createMediumLaser,
+  runPhaseWithResult,
+  ScriptedAttackAI,
+  SequenceRandom,
+} from '@/simulation/runner/__tests__/weaponAttackEvents.test-helpers';
 import { applyRunnerHeatPilotDamage } from '@/simulation/runner/phases/heatPilotDamage';
 import {
   GameEventType,
@@ -13,14 +20,22 @@ import {
   type IUnitGameState,
 } from '@/types/gameplay';
 import { MECH_CREW_ROLES } from '@/types/pilot/MechCrewType';
-import { shownHits, withCockpitSeatKilled } from '@/utils/gameplay/crewSeats';
+import {
+  shownHits,
+  withCockpitSeatKilled,
+  withCrewSeats,
+} from '@/utils/gameplay/crewSeats';
 import { resolveCriticalHits } from '@/utils/gameplay/criticalHitResolution';
 import { createEnvironmentalConditions } from '@/utils/gameplay/environmentalModifiers';
 import { createCriticalHitResolvedEvent } from '@/utils/gameplay/gameEvents';
 import { appendEvent } from '@/utils/gameplay/gameSessionCore';
-import { deriveState } from '@/utils/gameplay/gameState/gameStateReducer';
+import {
+  applyEvent,
+  deriveState,
+} from '@/utils/gameplay/gameState/gameStateReducer';
 import { resolveSuffocation } from '@/utils/gameplay/hullBreach';
 import { rollPilotWakeUps } from '@/utils/gameplay/pilotWakeUp';
+import { buildWeaponAttackAttackerToHitState } from '@/utils/gameplay/toHit/stateHydration';
 import { appendPilotDamage } from '@/utils/gameplay/unitFall';
 
 import { catalogBattle, type ICatalogBattle } from './catalogBattle';
@@ -47,7 +62,13 @@ function against(
     file = TRIPOD,
     named = true,
     piloting,
-  }: { file?: string; named?: boolean; piloting?: number } = {},
+    headArmor,
+  }: {
+    file?: string;
+    named?: boolean;
+    piloting?: number;
+    headArmor?: number;
+  } = {},
 ) {
   const { armor, structure, ammoState } = stateOf(
     catalogBattle(ATLAS, 3, file),
@@ -62,7 +83,7 @@ function against(
     campaignCondition: {
       pilotWounds,
       heat: 0,
-      armor,
+      armor: { ...armor, head: headArmor ?? armor.head! },
       structure,
       ammo: Object.fromEntries(
         Object.entries(ammoState ?? {}).map(([bin, { remainingRounds }]) => [
@@ -74,7 +95,9 @@ function against(
   };
   return catalogBattle(ATLAS, 3, file, [], {
     targetPilot,
-    conditions: createEnvironmentalConditions({ atmosphere: 'vacuum' }),
+    ...(headArmor === undefined && {
+      conditions: createEnvironmentalConditions({ atmosphere: 'vacuum' }),
+    }),
   });
 }
 
@@ -198,6 +221,94 @@ it('leaves a pilot whose partner dies in the cockpit with all their hits', () =>
   });
   expect(alone).toMatchObject({ pilotWounds: 4, pilotExtraHits: undefined });
   expect(shownHits(alone)).toBe(4);
+});
+
+/**
+ * A head hit that hurts everybody and, through the open head, kills the
+ * pilot's partner at the console. The log lists the critical first.
+ */
+function partnerDiesInTheHit(pilotWounds: number) {
+  const battle = against(pilotWounds, { file: CONSOLE, headArmor: 3 });
+  const laser = battle.attacker.weapons.find(({ name }) =>
+    /medium laser/i.test(name),
+  )!;
+  // Sixes hit the head and keep awake those who roll; a pilot on the sixth hit
+  // does not. Then one critical, in the head's fourth slot.
+  const sixes = Array<number>(pilotWounds < 5 ? 12 : 8).fill(6);
+  battle.fire([laser.id], [...sixes, ...Array<number>(12).fill(4)]);
+  return battle;
+}
+
+it('keeps the hits of a pilot whose partner dies in the same shot', () => {
+  const battle = partnerDiesInTheHit(3);
+  expect(stateOf(battle)).toMatchObject({
+    crewSeats: ['active', 'dead'],
+    pilotWounds: 4,
+    destroyed: false,
+  });
+  expect(resultOf(battle.session.getSession()).wounds).toBe(4);
+});
+
+it('ends the unit when the shot is also the sixth hit of the pilot', () => {
+  const battle = partnerDiesInTheHit(5);
+  expect(stateOf(battle)).toMatchObject({
+    destroyed: true,
+    destructionCause: 'pilot_death',
+    pilotConscious: false,
+  });
+  expect(
+    battle.session
+      .getSession()
+      .events.filter(({ type }) => type === GameEventType.UnitDestroyed),
+  ).toHaveLength(1);
+});
+
+it.each([
+  [3, { crewSeats: ['active', 'dead'], pilotWounds: 4, destroyed: false }],
+  [5, { destroyed: true, pilotConscious: false }],
+])(
+  'does the same in the simulator to a pilot with %i hits, and so does its log',
+  (pilotWounds, left) => {
+    const crew = stateOf(against(pilotWounds, { file: CONSOLE, headArmor: 3 }));
+    const laser = createMediumLaser();
+    const { state, weaponsByUnit } = buildScenario({
+      attackerWeapons: [laser],
+      targetStateOverride: {
+        ...crew,
+        id: 'opponent-1',
+        position: { q: 1, r: 0 },
+      },
+    });
+    const after = runPhaseWithResult({
+      state,
+      weaponsByUnit,
+      manifestsByUnit: new Map([['opponent-1', crew.criticalSlotManifest!]]),
+      botPlayer: new ScriptedAttackAI(laser.id),
+      // The head, then one critical in its fourth slot.
+      random: new SequenceRandom([
+        ...Array<number>(6).fill(6),
+        ...Array<number>(10).fill(4),
+      ]),
+    });
+    expect(after.state.units['opponent-1']).toMatchObject(left);
+    const replayed = after.events.reduce(applyEvent, state);
+    expect(replayed.units['opponent-1']).toMatchObject(left);
+    expect(
+      after.events.filter(({ type }) => type === GameEventType.UnitDestroyed),
+    ).toHaveLength(left.destroyed ? 1 : 0);
+  },
+);
+
+it('counts the hits of whoever fires the guns', () => {
+  const hitsAtTheGuns = (unit: IUnitGameState) =>
+    buildWeaponAttackAttackerToHitState(unit, 4).pilotWounds;
+  // A console's pilot also fires; a tripod has a gunner for that.
+  const console = stateOf(against(3, { file: CONSOLE }));
+  expect(hitsAtTheGuns(console)).toBe(3);
+  expect(hitsAtTheGuns(withCrewSeats(console, [Pilot], 'dead'))).toBe(0);
+  const tripod = stateOf(against(3));
+  expect(hitsAtTheGuns(tripod)).toBe(0);
+  expect(hitsAtTheGuns(withCrewSeats(tripod, [Gunner], 'dead'))).toBe(3);
 });
 
 it.each([
