@@ -8,7 +8,6 @@ import { MatchHistoryLineage } from '../MatchHistoryLineage';
 const FIRST_TRANSITION = {
   fromBranchId: 'root',
   toBranchId: 'candidate-1',
-  baseRevision: 2,
   actorRole: 'gm' as const,
   supersededAt: '2026-09-02T00:00:00.000Z',
   invalidatedArtifacts: [
@@ -17,13 +16,12 @@ const FIRST_TRANSITION = {
 };
 
 const BASE_LINEAGE: IViewerHistoryLineage = {
-  effectiveHead: { branchId: 'candidate-1', revision: 2, generation: 2 },
+  effectiveHead: { branchId: 'candidate-1', generation: 2 },
   transitions: [
     FIRST_TRANSITION,
     {
       fromBranchId: 'candidate-1',
       toBranchId: 'candidate-2',
-      baseRevision: 3,
       actorRole: 'gm',
       supersededAt: '2026-09-02T01:00:00.000Z',
       invalidatedArtifacts: [],
@@ -37,12 +35,12 @@ describe('MatchHistoryLineage', () => {
     const lines = screen.getAllByTestId('match-history-lineage-transition');
     expect(lines).toHaveLength(2);
     expect(lines[0]).toHaveTextContent('root → candidate-1');
-    expect(lines[0]).toHaveTextContent('cutoff 2');
     expect(lines[0]).toHaveTextContent('1 artifacts');
+    expect(lines[0]).not.toHaveTextContent('cutoff');
     expect(lines[1]).toHaveTextContent('candidate-1 → candidate-2');
   });
 
-  it('renders the reason only when present', () => {
+  it('renders the reason and the cutoff only when present', () => {
     const { rerender } = render(<MatchHistoryLineage lineage={BASE_LINEAGE} />);
     expect(screen.queryByTestId('match-history-lineage-reason')).toBeNull();
 
@@ -53,6 +51,7 @@ describe('MatchHistoryLineage', () => {
           transitions: [
             {
               ...FIRST_TRANSITION,
+              baseRevision: 2,
               reason: 'authorized rewind to turn 2',
               createdBy: 'host-1',
             },
@@ -63,5 +62,8 @@ describe('MatchHistoryLineage', () => {
     expect(
       screen.getByTestId('match-history-lineage-reason'),
     ).toHaveTextContent('authorized rewind to turn 2');
+    expect(
+      screen.getByTestId('match-history-lineage-transition'),
+    ).toHaveTextContent('cutoff 2');
   });
 });
