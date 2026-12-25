@@ -1,21 +1,19 @@
 import { mapArmorAllocation } from '@/services/units/unitLoaderService/componentMappers';
-import {
-  EntityIdRequired,
-  EntityNameRequired,
-  ValidUnitType,
-  TechBaseRequired,
-  RulesLevelRequired,
-  IntroductionYearValid,
-  TemporalConsistency,
-  WeightNonNegative,
-  CostNonNegative,
-  BattleValueNonNegative,
-  EraAvailability,
-  RulesLevelCompliance,
-  ArmorAllocationWarning,
-  WeightOverflowValidation,
-  CriticalSlotOverflowValidation,
-} from '@/services/validation/rules/universal/UniversalValidationRules';
+import { ArmorAllocationValidation as ArmorAllocationWarning } from '@/services/validation/rules/universal/ArmorAllocationValidation';
+import { BattleValueNonNegative } from '@/services/validation/rules/universal/BattleValueNonNegative';
+import { CostNonNegative } from '@/services/validation/rules/universal/CostNonNegative';
+import { CriticalSlotOverflowValidation } from '@/services/validation/rules/universal/CriticalSlotOverflowValidation';
+import { EntityIdRequired } from '@/services/validation/rules/universal/EntityIdRequired';
+import { EntityNameRequired } from '@/services/validation/rules/universal/EntityNameRequired';
+import { EraAvailability } from '@/services/validation/rules/universal/EraAvailability';
+import { IntroductionYearValid } from '@/services/validation/rules/universal/IntroductionYearValid';
+import { RulesLevelCompliance } from '@/services/validation/rules/universal/RulesLevelCompliance';
+import { RulesLevelRequired } from '@/services/validation/rules/universal/RulesLevelRequired';
+import { TechBaseRequired } from '@/services/validation/rules/universal/TechBaseRequired';
+import { TemporalConsistency } from '@/services/validation/rules/universal/TemporalConsistency';
+import { ValidUnitType } from '@/services/validation/rules/universal/ValidUnitType';
+import { WeightNonNegative } from '@/services/validation/rules/universal/WeightNonNegative';
+import { WeightOverflowValidation } from '@/services/validation/rules/universal/WeightOverflowValidation';
 import { RulesLevel, Era } from '@/types/enums';
 import { TechBase } from '@/types/enums/TechBase';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
