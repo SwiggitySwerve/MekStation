@@ -44,8 +44,9 @@ import {
   getWeaponData,
 } from './CompendiumAdapter.weaponData';
 
-/** `issrm4os`: how a vehicle lists a launcher with a single salvo. */
-const COMPACT_ONE_SHOT = /\di?os$/i;
+/** `issrm4os` or `lrm-5-i-os-registry`: how a vehicle lists a launcher with
+ * a single salvo. */
+const COMPACT_ONE_SHOT = /\d-?i?-?os(?:-registry)?$/i;
 
 export type AdaptableEquipmentItem = Readonly<Record<string, unknown>> & {
   readonly id?: string;

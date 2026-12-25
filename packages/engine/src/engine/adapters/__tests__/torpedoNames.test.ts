@@ -48,6 +48,8 @@ describe('torpedo launcher names', () => {
   it.each([
     ['lrt-20-registry', { name: 'LRT 20', shortRange: 7, longRange: 21 }],
     ['issrt2os', { shortRange: 3, longRange: 9, isOneShot: true }],
+    ['issrt4ios-registry', { name: 'SRT 4', longRange: 9, isOneShot: true }],
+    ['lrt-5-i-os-registry', { name: 'LRT 5', longRange: 21, isOneShot: true }],
   ])('the %s of a vehicle is a torpedo launcher', (id, facts) => {
     const [weapon] = extractWeapons([{ id, location: 'FRONT' }], 'unit', {});
     expect(weapon).toMatchObject({ isTorpedo: true, ...facts });
