@@ -19,6 +19,10 @@ import type { ILOSDamageableCoverProvider } from '@/utils/gameplay/lineOfSight';
 import { GamePhase } from '@/types/gameplay';
 import { atmRound } from '@/utils/gameplay/ammoTracking/state';
 import { armorPiercingCriticalModifier } from '@/utils/gameplay/armorPiercing';
+import {
+  isPopUpMineLauncher,
+  popUpMineMekHit,
+} from '@/utils/gameplay/battlearmor/popUpMines';
 import { buildDefaultComponentDamageState } from '@/utils/gameplay/componentDamage';
 import {
   checkTACTrigger,
@@ -34,7 +38,10 @@ import {
 } from '@/utils/gameplay/damage';
 import { withImpHits } from '@/utils/gameplay/damage/improvedMagneticPulse';
 import { resolveNeuralFeedback } from '@/utils/gameplay/damage/neuralFeedback';
-import { weaponHitKind } from '@/utils/gameplay/damage/specialArmor';
+import {
+  popUpMineCriticalModifier,
+  weaponHitKind,
+} from '@/utils/gameplay/damage/specialArmor';
 import { hitEffect, withTargetHeat } from '@/utils/gameplay/damage/targetHeat';
 import {
   determineCalledHitLocation,
@@ -177,10 +184,12 @@ export function resolveWeaponHit(options: {
     });
   }
 
+  const mine = isPopUpMineLauncher(weaponId, weapon.name);
   // A building takes its part of a hit on a unit inside it, before that unit's
   // own damage. The 'Mech path does it once cover has had its say.
   const shelter = (damage: number) => {
-    if (!(damage > 0) || options.mode === 'Heat') return damage;
+    // A mine goes off inside the building.
+    if (!(damage > 0) || options.mode === 'Heat' || mine) return damage;
     const sheltered = shelterRunnerBlows({
       state: currentState,
       events,
@@ -199,7 +208,8 @@ export function resolveWeaponHit(options: {
     targetId,
   );
   const glancing = resolveLowProfileGlancingHit({
-    targetQuirks: unitQuirks,
+    // A mine has no shot that could glance off.
+    targetQuirks: mine ? undefined : unitQuirks,
     attackRoll,
     toHitNumber,
     damage: weapon.damage,
@@ -256,8 +266,9 @@ export function resolveWeaponHit(options: {
       unitId: targetId,
     },
   };
-  const hitLocationResult =
-    called === 'high' || called === 'low'
+  const hitLocationResult = mine
+    ? popUpMineMekHit(firingArc)
+    : called === 'high' || called === 'low'
       ? determineCalledHitLocation(called, firingArc, d6Roller, hitOptions)
       : determineHitLocation(firingArc, d6Roller, hitOptions);
   const location = hitLocationResult.location;
@@ -296,7 +307,7 @@ export function resolveWeaponHit(options: {
       baseDamage: weapon.damage,
       isINarcExplosiveAmmo: earlyResolution.isINarcExplosiveAmmo,
       location,
-      target: currentState.units[targetId],
+      target: mine ? undefined : currentState.units[targetId],
       attackRoll,
       toHitNumber,
       projectileCount,
@@ -428,13 +439,20 @@ export function resolveWeaponHit(options: {
       tacLocation,
       hardenedCriticalModifier(firstHit, targetBefore.armorTypeByLocation),
     ]);
-  const armorPiercing = armorPiercingCriticalModifier(
-    options.roundBin,
-    firstHit,
-    targetBefore.armorTypeByLocation,
-  );
-  if (firstHit && armorPiercing !== undefined)
-    extraRolls.push([firstHit.location as CombatLocation, armorPiercing]);
+  const extraRoll =
+    popUpMineCriticalModifier(
+      weaponId,
+      weapon.name,
+      location,
+      targetBefore.armorTypeByLocation,
+    ) ??
+    armorPiercingCriticalModifier(
+      options.roundBin,
+      firstHit,
+      targetBefore.armorTypeByLocation,
+    );
+  if (firstHit && !firstHit.destroyed && extraRoll !== undefined)
+    extraRolls.push([firstHit.location as CombatLocation, extraRoll]);
   for (const [rollLocation, modifier] of extraRolls) {
     const tacResult = processTAC(
       targetId,

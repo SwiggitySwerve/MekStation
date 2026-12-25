@@ -75,6 +75,12 @@ it.each<[GameEventType, unknown, string]>([
     { weaponId: 'light:p1', on: true, litUnitIds: ['p1', 'o1'] },
     '<searchlight> Unseen unit Searchlight → Atlas + Locust',
   ],
+  // The lighter is in sight, and the order it gave is not told.
+  [
+    T.EquipmentSwitched,
+    { ...unit, on: true, litUnitIds: ['o1'] },
+    '<searchlight> Atlas Searchlight → Locust',
+  ],
   [
     T.EquipmentSwitched,
     { ...unit, on: true, weaponId: 'ghost:ecm:o1' },
@@ -196,6 +202,18 @@ it.each<[GameEventType, unknown, string]>([
       damage: 32,
     },
     '<swords> Atlas Demolition Charge → Building 4,-1 <impact> 32',
+  ],
+  [
+    T.HexAttackResolved,
+    {
+      ...hexShot,
+      hit: false,
+      damage: 10,
+      targetKind: 'micro-bomb',
+      weaponName: 'Bomb Rack (Micro)',
+      landed: { q: 4, r: 0 },
+    },
+    '<swords> Atlas Bomb Rack (Micro) → Hex 4,-1 <roll>9<to-hit>7+ Fell at 4,0',
   ],
   [
     T.UnitOrderGiven,

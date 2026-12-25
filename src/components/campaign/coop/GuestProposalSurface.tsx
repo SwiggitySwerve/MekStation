@@ -200,7 +200,7 @@ export function GuestProposalSurface({
         />
       )}
 
-      {authorityProjection && (
+      {authorityProjection && syncPosture?.state !== 'access-ended' && (
         <div
           data-testid="guest-command-authority-projection"
           className="mb-3 flex flex-wrap gap-2 text-xs"

@@ -275,13 +275,16 @@ export function MatchBrowser({
                 className: '!py-1 text-right',
                 cell: (match) => {
                   const { players, created } = runningMatchName(match);
+                  const [page, word, label] = match.own
+                    ? ['lobby', 'Return', 'Return to']
+                    : ['spectate', 'Watch', 'Watch'];
                   return (
                     <Link
-                      href={`/multiplayer/spectate/${encodeURIComponent(match.matchId)}`}
-                      aria-label={`Watch ${players}, ${created}`}
+                      href={`/multiplayer/${page}/${encodeURIComponent(match.matchId)}`}
+                      aria-label={`${label} ${players}, ${created}`}
                       className={buttonClasses('secondary')}
                     >
-                      Watch
+                      {word}
                     </Link>
                   );
                 },

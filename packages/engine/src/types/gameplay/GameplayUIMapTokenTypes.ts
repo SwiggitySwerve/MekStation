@@ -230,6 +230,9 @@ export interface IUnitTokenBase {
    * resolution distinguishes torso/arm mounts from untwisted legs.
    */
   readonly secondaryFacing?: Facing;
+  /** Where the viewer is about to turn the torso of the unit they command;
+   * a choice on this screen that no other player hears of. */
+  readonly plannedTorso?: Facing;
   /** Hexsides each directional torso mount weapon is turned, by weapon id. */
   readonly mountFacings?: Readonly<Record<string, number>>;
   /** A 'Mech's arms are flipped to the rear. */

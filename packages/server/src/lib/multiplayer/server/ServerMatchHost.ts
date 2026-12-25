@@ -1892,15 +1892,29 @@ export class ServerMatchHost {
     this.stopServing();
   };
 
-  /** The teardown of `closeMatch` without its write: the match stays open. */
-  private stopServing(refusal?: { code: IErrorCode; reason: string }): void {
+  /** For how long nobody has been connected; 0 while there is work to send. */
+  emptyFor = (): number =>
+    this.unsentRetry === undefined ? this.lifecycle.emptyFor() : 0;
+
+  /** Whether anybody is connected. */
+  hasConnections = (): boolean => this.lifecycle.count() > 0;
+
+  /** Somebody asked for this host, so it is not let go just now. */
+  noteWanted = (): void => this.lifecycle.noteWanted();
+
+  /**
+   * The teardown of `closeMatch` without its write: the stored row and events
+   * stay, and the next host is rebuilt from them.
+   */
+  stopServing = (refusal?: { code: IErrorCode; reason: string }): void => {
+    if (this.closed) return;
     this.closed = true;
     clearTimeout(this.unsentRetry);
     // A socket that dropped must not leave a grace timer behind.
     this.releaseCampaignPause?.();
     this.pendingPeers.clearAll();
     this.dropAllSockets(refusal);
-  }
+  };
 
   /**
    * Gives the battle to the server, which fights it itself: takes no more

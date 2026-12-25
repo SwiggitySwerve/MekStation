@@ -42,13 +42,11 @@ import {
   type IForce,
 } from '@/types/force';
 
-const mockInitializeUnitSearch = jest.fn();
-const mockGetUnitById = jest.fn();
+const mockGetLabels = jest.fn();
 
 jest.mock('@/services/units/UnitSearchService', () => ({
   unitSearchService: {
-    initialize: mockInitializeUnitSearch,
-    getUnitById: mockGetUnitById,
+    getLabels: mockGetLabels,
   },
 }));
 
@@ -95,11 +93,9 @@ const force: IForce = {
 
 describe('pre-battle ForceCard', () => {
   it('shows canonical assignment names and non-zero battle value', async () => {
-    mockInitializeUnitSearch.mockResolvedValue(undefined);
-    mockGetUnitById.mockReturnValue({
-      id: 'atlas-as7-d',
-      name: 'Atlas AS7-D',
-    });
+    mockGetLabels.mockResolvedValue(
+      new Map([['atlas-as7-d', { name: 'Atlas AS7-D', tonnage: 100 }]]),
+    );
 
     render(
       <ForceCard

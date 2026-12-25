@@ -48,6 +48,7 @@ import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { isSavedDesignVersion } from '@/types/unit/UnitDefinition';
 import { maintenanceQuirksOf } from '@/utils/gameplay/quirkModifiers';
+import { loadTogether } from '@/utils/loadTogether';
 import { logger } from '@/utils/logger';
 
 import { mountedPartsOf } from '../maintenance/maintenanceParts';
@@ -376,21 +377,22 @@ export async function resolveMissingUnitMaxStates(
   existing: Readonly<Record<string, IUnitMaxState>> | undefined,
   readCustom?: CustomUnitDefinitionReader,
 ): Promise<Record<string, IUnitMaxState>> {
-  const resolved: Record<string, IUnitMaxState> = {};
-
-  for (const unit of units) {
-    const limits = existing?.[unit.unitId];
-    if (resolved[unit.unitId]) continue;
-    if (limits && matchesAssignedMaxima(unit, limits)) {
-      const filled = await withMissingFacts(unit, limits, readCustom);
-      if (filled) resolved[unit.unitId] = filled;
-      continue;
+  // A repeated roster id is only read when the entry before it gave nothing.
+  const byId = new Map<string, IMaxStateRosterUnit[]>();
+  for (const unit of units)
+    byId.set(unit.unitId, [...(byId.get(unit.unitId) ?? []), unit]);
+  const entries = await loadTogether([...byId], async ([unitId, same]) => {
+    const limits = existing?.[unitId];
+    for (const unit of same) {
+      const found =
+        limits && matchesAssignedMaxima(unit, limits)
+          ? await withMissingFacts(unit, limits, readCustom)
+          : await resolveUnitMaxState(unit, readCustom);
+      if (found) return [[unitId, found] as const];
     }
-    const maxState = await resolveUnitMaxState(unit, readCustom);
-    if (maxState) resolved[unit.unitId] = maxState;
-  }
-
-  return resolved;
+    return [];
+  });
+  return Object.fromEntries(entries.flat());
 }
 
 /** Reads one persisted roster unit's assigned copy (`fetchAssignedDesign`). */
