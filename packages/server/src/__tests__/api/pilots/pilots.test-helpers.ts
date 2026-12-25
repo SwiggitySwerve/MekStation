@@ -247,7 +247,10 @@ describe('POST /api/pilots - Create pilot', () => {
 
     await indexHandler(req, res);
 
-    expect(mockPilotService.createPilot).toHaveBeenCalledWith(options);
+    expect(mockPilotService.createPilot).toHaveBeenCalledWith(
+      options,
+      undefined,
+    );
     expect(res.status).toHaveBeenCalledWith(201);
     expect(res.json).toHaveBeenCalledWith({
       success: true,
@@ -282,6 +285,7 @@ describe('POST /api/pilots - Create pilot', () => {
     expect(mockPilotService.createFromTemplate).toHaveBeenCalledWith(
       PilotExperienceLevel.Veteran,
       identity,
+      undefined,
     );
     expect(res.status).toHaveBeenCalledWith(201);
     expect(res.json).toHaveBeenCalledWith({
@@ -312,7 +316,12 @@ describe('POST /api/pilots - Create pilot', () => {
 
     await indexHandler(req, res);
 
-    expect(mockPilotService.createRandom).toHaveBeenCalledWith(identity);
+    expect(mockPilotService.createRandom).toHaveBeenCalledWith(
+      identity,
+      undefined,
+      undefined,
+      undefined,
+    );
     expect(res.status).toHaveBeenCalledWith(201);
   });
 
@@ -335,6 +344,7 @@ describe('POST /api/pilots - Create pilot', () => {
       identity,
       undefined,
       skills,
+      undefined,
     );
     expect(res.status).toHaveBeenCalledWith(201);
   });

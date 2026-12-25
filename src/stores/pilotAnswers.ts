@@ -45,12 +45,17 @@ export const inListOrder = (pilots: readonly IPilot[]): IPilot[] =>
   );
 
 export interface IPilotChange {
-  /** Unknown until the server answers for a new pilot. */
-  readonly id?: string;
+  readonly id: string;
   readonly path: string;
   readonly init: RequestInit;
   /** The change deletes the pilot. */
   readonly removes?: boolean;
+  /**
+   * Whether the change was stored, asked when its answer was lost: from the
+   * pilot as the server has them now (null when it has none) and as they were
+   * shown when the change was sent.
+   */
+  readonly stored: (now: IPilot | null, before: IPilot | undefined) => boolean;
 }
 
 export const jsonRequest = (method: string, body: unknown): RequestInit => ({

@@ -29,12 +29,13 @@ import {
 } from '@/lib/interventions/GmCampaignArtifactUseGuard';
 import { lostBattleIds } from '@/types/campaign/BattleCorrection';
 import { contractBattleIds } from '@/types/campaign/Mission';
+import { convoyTrucksIn } from '@/utils/gameplay/convoy/convoy';
 import { logger } from '@/utils/logger';
 
 import type { OwnedForceMaterializationResult } from './campaignOwnedForceMaterialization';
 import type { MissionArrivals } from './missionArrivals';
 
-import { missionBattleTerms } from './battleOpponents';
+import { enemyForceName, missionBattleTerms } from './battleOpponents';
 import { ownedPlayerForceUnits } from './campaignOwnedForceMaterialization';
 import {
   encounterExists,
@@ -316,13 +317,14 @@ export async function materializeCampaignMissionEncounter({
         units: playerUnits,
         fetchImpl,
       });
+    const terms =
+      battle ?? missionBattleTerms(missionId, mission, campaign.currentDate);
     const { units: enemies } = await opponentsFor({
       // An encounter-id seed would be natural, but this materializer's
       // REST flow must create forces before the encounter id exists. Campaign
       // plus mission is stable before force creation, and true repeat launches
       // short-circuit through the existing-scenario reuse branch above.
-      battle:
-        battle ?? missionBattleTerms(missionId, mission, campaign.currentDate),
+      battle: terms,
       playerForceId,
       playerUnits: playerUnits.length,
       // A contract's later engagements meet other units.
@@ -338,8 +340,11 @@ export async function materializeCampaignMissionEncounter({
     });
     const { forceId: opponentForceId, arrivals: enemyArrivals } =
       await createAssignedForceWithUnits({
-        name: `${mission?.name ?? 'Campaign Mission'} OpFor`,
-        units: withLateEnemies(enemies, playerUnits),
+        name: enemyForceName(terms.enemy),
+        units: [
+          ...withLateEnemies(enemies, playerUnits),
+          ...convoyTrucksIn(battle),
+        ],
         fetchImpl,
       });
     const encounterId = await createConfiguredEncounter({

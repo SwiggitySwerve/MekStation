@@ -15,6 +15,7 @@ import { GameEventType } from '@/types/gameplay';
 import { hasHomingRounds } from '@/utils/gameplay/artillery/homing';
 import { incomingShells } from '@/utils/gameplay/artilleryFlight';
 import {
+  isMarkedFor,
   isTagDesignatorWeapon,
   tagTargetBlockedReason,
 } from '@/utils/gameplay/designatorMarkers';
@@ -97,8 +98,8 @@ export function markChances(
 ): ReadonlyMap<string, number> {
   const { units, turn } = currentState;
   const chances = new Map<string, number>();
-  for (const { id, tagDesignated } of Object.values(units))
-    if (tagDesignated) chances.set(id, 1);
+  for (const unit of Object.values(units))
+    if (isMarkedFor(unit, side)) chances.set(unit.id, 1);
   for (const event of events) {
     if (event.turn !== turn || event.type !== GameEventType.AttackDeclared)
       continue;

@@ -174,6 +174,7 @@ const COMBAT_DAMAGE_PAYLOAD_SCHEMAS = {
         'heat',
         'neural_feedback',
         'myomer_booster',
+        'g_forces',
         'suffocation',
         'suicide_implants',
         'ejection',

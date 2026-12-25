@@ -24,6 +24,7 @@ import {
 } from '@/simulation/ai/AttackAI.twist';
 import { withArmsFlipped } from '@/utils/gameplay/armFlip';
 import { averageHarmInside } from '@/utils/gameplay/buildingCollapse';
+import { averageBurnInside } from '@/utils/gameplay/buildingInfernos';
 import { standingBuildingOf } from '@/utils/gameplay/buildingShelter';
 import { clusterRackSize } from '@/utils/gameplay/clusterWeapons';
 import { expectedClusterHitsForSize } from '@/utils/gameplay/damage/expectedDamage';
@@ -187,14 +188,10 @@ function fireAt(
     ({ weaponId, weaponName, shot }) => {
       const weapon = weapons.find(({ id }) => id === weaponId);
       if (!shot || !weapon) return [];
-      // Infernos do not reach the infantry inside.
-      if (
-        drawsInfernos(
-          shooter,
-          drawHexShotAmmo(unit.id, shooter, weaponId, weaponName, shot),
-        )
-      )
-        return [];
+      const inferno = drawsInfernos(
+        shooter,
+        drawHexShotAmmo(unit.id, shooter, weaponId, weaponName, shot),
+      );
       const blow = {
         hex,
         attackerId: unit.id,
@@ -209,7 +206,9 @@ function fireAt(
         board,
       };
       const harm = inside.reduce(
-        (sum, target) => sum + averageHarmInside(log, blow, target),
+        (sum, target) =>
+          sum +
+          (inferno ? averageBurnInside : averageHarmInside)(log, blow, target),
         0,
       );
       const odds = getProbability(

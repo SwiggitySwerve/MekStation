@@ -2,10 +2,9 @@ import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
 import { isFireWeaponCategory } from '@/utils/equipment/ammunitionCompatibility';
 import {
   AMS_WEAPON_IDS,
-  ARMOR_SLOTS_EQUIPMENT_ID,
   HEAT_SINK_EQUIPMENT_IDS,
-  INTERNAL_STRUCTURE_EQUIPMENT_ID,
 } from '@/utils/equipment/equipmentConstants';
+import { isFrameSlotId } from '@/utils/equipment/frameSlots';
 
 import type { EquipmentCatalogEntry } from './equipmentBV/types';
 
@@ -164,8 +163,7 @@ export function isExcludedTestEntityMiscEquip(item: {
     EXCLUDED_TEST_ENTITY_HEAT_SINK_IDS.has(item.id) ||
     item.category === EquipmentCategory.STRUCTURAL ||
     item.category === 'Heat Sink' ||
-    item.id.startsWith(INTERNAL_STRUCTURE_EQUIPMENT_ID) ||
-    item.id.startsWith(ARMOR_SLOTS_EQUIPMENT_ID) ||
+    isFrameSlotId(item.id) ||
     EXCLUDED_TEST_ENTITY_STRUCTURE_ARMOR_PATTERN.test(item.id)
   );
 }

@@ -17,7 +17,7 @@ import { createEquipmentPriceLookup } from '@/lib/unit-cost/priceLookup';
 import { getEquipmentLoader } from '@/services/equipment/EquipmentLoaderService';
 import { Money } from '@/types/campaign/Money';
 
-import { campaignDayFor } from './campaignDayActivity';
+import { logAction } from './campaignActionLog';
 import { ensureCampaignUnitMaxStates } from './campaignUnitMaxStates';
 import { saveBeforeTrade } from './saveBeforeTrade';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
@@ -40,15 +40,9 @@ export function logUnitEvent(
   message: string,
   severity: 'info' | 'warning' = 'info',
 ): void {
-  const store = getCampaignStore().getState();
-  const campaign = store.campaign;
-  if (!campaign) return;
-  store.appendActivityLogEntry({
+  logAction({
     id: `act-unit-${event}-${id}`,
-    campaignId: campaign.id,
     category: 'acquisitions',
-    timestamp: new Date().toISOString(),
-    campaignDay: campaignDayFor(campaign),
     message,
     payload: { event: 'day-event', dayEventType: event, severity },
   });

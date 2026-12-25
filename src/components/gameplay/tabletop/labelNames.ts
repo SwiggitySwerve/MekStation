@@ -12,6 +12,8 @@ import type { GameSide } from '@/types/gameplay';
 export interface ILabelNameInput {
   readonly unitId: string;
   readonly name: string;
+  /** The design alone, where `name` also tells the pilot. */
+  readonly designName?: string;
   readonly designation: string;
   readonly side: GameSide;
   /** Marked "AI": the computer plays it for its side. */
@@ -21,7 +23,7 @@ export interface ILabelNameInput {
 export interface ILabelName {
   /** "Wasp", "Wasp 2" or "Wasp (AI)" — the tag text at full size. */
   readonly full: string;
-  /** At most four letters plus the ordinal ("Wolv 2"), for crowded slots. */
+  /** At most four letters, then ordinal and mark ("Wolv 2 (AI)"), if crowded. */
   readonly short: string;
   /** The unit's own full name for accessible text ("Wasp WSP-1A"). */
   readonly accessible: string;
@@ -71,7 +73,10 @@ export function deriveLabelNames(
   const groups = new Map<string, ILabelNameInput[]>();
   const bases = new Map<string, string>();
   for (const input of inputs) {
-    const base = shortDisplayName(input.name, input.designation);
+    const base = shortDisplayName(
+      input.designName ?? input.name,
+      input.designation,
+    );
     bases.set(input.unitId, base);
     const key = `${input.side}\u0000${base.toLowerCase()}`;
     const group = groups.get(key);

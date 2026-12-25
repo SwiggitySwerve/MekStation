@@ -20,7 +20,8 @@ import {
 import { MissionStatus } from '@/types/campaign/enums';
 import { type IContract, createContract } from '@/types/campaign/Mission';
 import { CombatRole } from '@/types/campaign/scenario/scenarioTypes';
-import { GameEventType, GameSide } from '@/types/gameplay';
+import { GameEventType, GameSide, GameStatus } from '@/types/gameplay';
+import { createUnitDestroyedEvent } from '@/utils/gameplay/gameEvents';
 
 import { missionRequest } from './coopMissionCreate.fixture';
 import {
@@ -31,7 +32,9 @@ import {
 import {
   CREW_MATCH,
   CrewBattle,
+  OWNERS,
   refusals,
+  type ICrewOptions,
 } from './coopUnitControl.test-helpers';
 import { campaignBody, type Fixture, settle } from './settleCoopBattle.harness';
 
@@ -185,25 +188,69 @@ describe('a contract battle with two of the employer’s units', () => {
   });
 });
 
+/** A battle of three players beside one unit of the employer, `lent`. */
+const openWithLent = (options: Omit<ICrewOptions, 'meta'>) =>
+  CrewBattle.open({
+    ...options,
+    meta: (meta) => ({
+      ...meta,
+      unitBootstrap: [
+        ...meta.unitBootstrap!,
+        {
+          ...meta.unitBootstrap![0],
+          unitId: 'lent',
+          ownerPlayerId: undefined,
+          playedBy: 'computer',
+          startHex: { q: -5, r: 2 },
+        },
+      ],
+    }),
+  });
+
+it.each([
+  ['with every page open', []],
+  ['with the guests’ pages closed', ['guest', 'ally']],
+])(
+  'ends by itself once only the employer’s unit is left, %s',
+  async (_name, closed) => {
+    const battle = await openWithLent({ mapRadius: 6, turnLimit: 3 });
+    try {
+      await battle.nextPhase('host');
+      // They fall when everybody has had a turn, so the host can end the phase.
+      await battle.passUntil(() => battle.activeUnitId === null);
+      for (const unitId of Object.keys(OWNERS))
+        await battle.record((game, sequence) =>
+          createUnitDestroyedEvent(
+            game.id,
+            sequence,
+            game.currentState.turn,
+            game.currentState.phase,
+            unitId,
+            'damage',
+          ),
+        );
+      expect(battle.state.units['lent'].destroyed).toBe(false);
+      expect(battle.state.status).toBe(GameStatus.Active);
+
+      for (const player of closed) await battle.drop(player);
+      if (closed.length === 0) {
+        const answer = await battle.order('host', { kind: 'AdvancePhase' });
+        expect(refusals(answer)).toEqual([]);
+      }
+      await battle.host.whenIdle();
+
+      expect(battle.state.status).toBe(GameStatus.Completed);
+      expect(await battle.ended()).toBe(true);
+    } finally {
+      await battle.dispose();
+    }
+  },
+);
+
 describe.each([true, false])('in the battle, journal=%s', (authority) => {
   let battle: CrewBattle;
   beforeEach(async () => {
-    battle = await CrewBattle.open({
-      authority,
-      meta: (meta) => ({
-        ...meta,
-        unitBootstrap: [
-          ...meta.unitBootstrap!,
-          {
-            ...meta.unitBootstrap![0],
-            unitId: 'lent',
-            ownerPlayerId: undefined,
-            playedBy: 'computer',
-            startHex: { q: -5, r: 2 },
-          },
-        ],
-      }),
-    });
+    battle = await openWithLent({ authority });
   });
   afterEach(() => battle.dispose());
 

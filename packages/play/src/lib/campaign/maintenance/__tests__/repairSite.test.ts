@@ -47,7 +47,7 @@ it.each([
     0,
   ],
 ])('with %s', (_name, contracts, modifier) => {
-  expect(repairSite(campaign(...contracts)).modifier).toBe(modifier);
+  expect(repairSite(campaign(...contracts), 'atlas').modifier).toBe(modifier);
 });
 
 it('makes a refit and a maintenance check harder', () => {
@@ -60,7 +60,7 @@ it('makes a refit and a maintenance check harder', () => {
       quality: PartQuality.D,
       techSkill: 7,
       unpaid: false,
-      site: repairSite(at),
+      site: repairSite(at, 'atlas'),
     });
   expect(check(raid)).toBe(check(home) + 1);
 });

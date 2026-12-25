@@ -50,7 +50,7 @@ const MESSAGE_KINDS: readonly (readonly [
   // Money. The narrower "Monthly ..." messages stand before the general one.
   [/^Monthly payment \d+ for contract /, 'moneyIn'],
   [/^Monthly overhead \(/, 'overhead'],
-  [/^Monthly food and housing costs/, 'food'],
+  [/^Monthly (?:food and housing|food|housing) costs/, 'food'],
   [/^Taxes \(/, 'tax'],
   [/^Loan payment missed: /, 'loan', 'failed'],
   [
@@ -65,7 +65,10 @@ const MESSAGE_KINDS: readonly (readonly [
   [/^Ransom for /, 'moneyIn'],
   [/^Pay held back on contract /, 'moneyOut'],
   [/^(?:Bonus on contract |Battle loss compensation for )/, 'moneyIn'],
-  [/^(?:Rent for|First month's rent:) /, 'rent'],
+  [
+    /^(?:Rent for |First (?:month|week)'s rent: |The rental of \d+ repair bays? has ended)/,
+    'rent',
+  ],
   [/^Profit shares \(/, 'company'],
   // Game master corrections.
   [/^(?:Campaign funds|Funds) (?:corrected|adjusted) by /, 'finances'],
@@ -180,7 +183,7 @@ const WORD_KINDS: readonly (readonly [RegExp, LogKind | undefined, string?])[] =
     [/(?<=\()balance (?=-?[\d,.]+ C-)/, 'balance'],
     [/^Daily (?:costs: |(?=(?:salaries|maintenance) for \d))/, 'date', 'Day'],
     [
-      /^Monthly (?=(?:salaries for \d|food and housing costs))/,
+      /^Monthly (?=(?:salaries for \d|(?:food and housing|food|housing) costs))/,
       'date',
       'Month',
     ],
@@ -195,11 +198,20 @@ const WORD_KINDS: readonly (readonly [RegExp, LogKind | undefined, string?])[] =
       'unit',
     ],
     [/(?<=^Daily costs: .* personnel), /, undefined, ''],
+    [/(?<=^Daily costs: .*[(,] ?)salaries (?=\d)/, 'salary'],
+    [/(?<=^Daily costs: .*[(,] ?)maintenance (?=\d)/, 'maintenance'],
+    [/(?<=^Daily costs: .*[(,] ?)loans (?=\d)/, 'loan'],
+    [/(?<=^Daily costs: .*[(,] ?)other bills (?=\d)/, 'finances', 'other'],
+    [
+      /(?<=^Daily costs: .* C-bills), (?=(?:maintenance|loans|other bills) \d)/,
+      undefined,
+      ' ',
+    ],
     [/^Monthly payment (?=\d+ for contract )/, 'date', 'Month'],
     [/(?<=^Monthly payment \d+) for contract /, 'contract'],
     [/^Monthly (?=overhead \()/, 'date', 'Month ·'],
     [/(?<=^Monthly )overhead (?=\()/, 'overhead'],
-    [/(?<=^Monthly )food and housing costs/, 'food'],
+    [/(?<=^Monthly )(?:food and housing|food|housing) costs(?:: )?/, 'food'],
     [/^Taxes (?=\()/, 'tax'],
     [/^Travel fees: /, 'travel'],
     [/^Loan payment missed: /, 'loan'],
@@ -227,6 +239,7 @@ const WORD_KINDS: readonly (readonly [RegExp, LogKind | undefined, string?])[] =
     ],
     [/^Battle loss compensation for /, 'battle', 'loss of'],
     [/^First month's rent: /, 'rent', 'first month ·'],
+    [/^First week's rent: /, 'rent', 'first week ·'],
     [/^Rent for /, 'rent'],
     [/^Profit shares (?=\()/, 'company', 'profit shares'],
     // Game master corrections.
@@ -270,7 +283,10 @@ const WORD_KINDS: readonly (readonly [RegExp, LogKind | undefined, string?])[] =
     // Units, stores and parts.
     [/^Sold /, 'sold'],
     [/^(?:Bought|Purchased) /, 'bought'],
-    [/(?<=^Bought .*), arrives (?=\d)/, 'travel'],
+    [
+      /(?<=^(?:Bought .*|Acquisition successful: .+ \(\d+x\))), arrives (?=\d)/,
+      'travel',
+    ],
     [/^Acquisition (?:successful|failed): (?=.+ \(\d+x\))/, 'bought'],
     [/^Searched for (?=.+ \(\d+x\))/, 'search'],
     [/^(?:Delivery arrived|Delivered): /, 'delivered'],

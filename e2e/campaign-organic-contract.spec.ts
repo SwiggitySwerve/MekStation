@@ -6,7 +6,8 @@
  * real contract market, accept an offer, and prove the accepted contract
  * survives a route reload. A second journey settles a contract battle without
  * playing it, reviews the result and applies it. A third does so while another
- * window has saved, takes the server's version and applies the result again.
+ * window has saved, takes the server's version and applies the result again. A
+ * fourth signs a contract far away, travels there and fights only then.
  *
  * @tags @campaign @economy @strict
  */
@@ -20,7 +21,9 @@ import {
   campaignDateText,
   openDashboard,
 } from './helpers/campaignFlow';
+import { ALLY, offerBattleBesideAlly } from './helpers/employerBattle';
 import { goFirst } from './helpers/gmTwoPlayerTurns';
+import { placeOffers } from './helpers/offerPlace';
 import { sentText } from './helpers/sentBody';
 import {
   battleAdvance,
@@ -186,8 +189,6 @@ async function getCampaignContractSnapshot(
   });
 }
 
-const ALLY = 'Griffin GRF-1N, played by the computer';
-
 /**
  * A saved campaign with a signed contract and one battle to fight, beside one
  * of the employer's 'Mechs.
@@ -198,55 +199,12 @@ async function contractWithBattle(
   const campaignId = await createCampaignViaWizard(page);
   const missions = `/gameplay/campaigns/${campaignId}/missions`;
   await page.goto(`/gameplay/campaigns/${campaignId}/contract-market`);
-  await page.locator('[data-testid^="offer-accept-"]').first().click();
+  const accept = page.locator('[data-testid^="offer-accept-"]').first();
+  await expect(accept).toBeVisible();
+  await placeOffers(page);
+  await accept.click();
 
-  // Contracts roll their battles on Mondays. This one is put there, so the
-  // test does not depend on the dice.
-  await page.evaluate(async () => {
-    type Contract = { targetId: string };
-    type Campaign = {
-      campaign: {
-        missions: Map<string, Contract>;
-        rootForceId: string;
-        currentDate: Date;
-      };
-      updateCampaign: (changes: object) => Promise<unknown>;
-    };
-    const state = (
-      window as unknown as {
-        __ZUSTAND_STORES__: { campaign: { getState: () => Campaign } };
-      }
-    ).__ZUSTAND_STORES__.campaign.getState();
-    const { campaign } = state;
-    const all = new Map(campaign.missions);
-    const [id, contract] = Array.from(all).at(-1)!;
-    const signed = {
-      ...contract,
-      battles: [
-        {
-          id: 'e2e-battle',
-          forceId: campaign.rootForceId,
-          role: 'frontline',
-          enemy: contract.targetId,
-          scenarioType: 'probe',
-          conditions: {
-            light: 'daylight',
-            weather: 'clear',
-            wind: 'none',
-            gravity: 1,
-            temperature: 20,
-            atmosphere: 'standard',
-          },
-          strengthPercent: 100,
-          allies: [{ unitRef: 'griffin-grf-1n', name: 'Griffin GRF-1N' }],
-          offeredOn: campaign.currentDate.toISOString().slice(0, 10),
-          dueOn: '3999-01-01',
-        },
-      ],
-    };
-    all.set(id, signed);
-    await state.updateCampaign({ missions: all });
-  });
+  await offerBattleBesideAlly(page);
   await saveCampaignInContext(page);
   return { campaignId, missions };
 }
@@ -289,6 +247,9 @@ test.describe('organic campaign contract acceptance', () => {
         const offerId = offerTestId?.replace(/^offer-card-/, '');
         expect(offerId).toBeTruthy();
         expect(offerName).toBeTruthy();
+
+        await placeOffers(page);
+        await saveCampaignInContext(page);
 
         // The accept is a client-side store mutation riding the 2s debounced
         // auto-save; the later hard navigations reload from the server, and
@@ -500,7 +461,7 @@ test.describe('organic campaign contract acceptance', () => {
       await expect(
         page.getByTestId('contract-battle-settle-e2e-battle'),
       ).toHaveCount(0);
-      await expect(page.getByText('Probe', { exact: true })).toHaveCount(0);
+      await expect(page.getByText('Standup', { exact: true })).toHaveCount(0);
     },
   );
 
@@ -522,11 +483,13 @@ test.describe('organic campaign contract acceptance', () => {
       await page.getByTestId('play-manually-btn').click();
       await page.waitForURL(/\/gameplay\/games\//, { timeout: 30_000 });
 
+      await page.getByTestId('compact-focus').click();
       await expect(
         page.getByRole('button', {
-          name: /^Focus on Griffin GRF-1N, allied, played by the computer/,
+          name: /^Focus on Griffin GRF-1N, played by the computer, /,
         }),
-      ).toBeVisible();
+      ).toContainText('Griffin (AI)');
+      await page.keyboard.press('Escape');
       const ally = page.getByRole('group', { name: /^Unit Griffin GRF-1N;/ });
       const start = (await ally.getAttribute('aria-label'))!;
       expect(start).toContain('position');
@@ -544,6 +507,68 @@ test.describe('organic campaign contract acceptance', () => {
     },
   );
 
+  test(
+    'a contract signed far away has no battle until the company is there',
+    { tag: ['@campaign', '@starmap', '@strict'] },
+    async ({ page }) => {
+      const campaignId = await createCampaignViaWizard(page);
+      const missions = `/gameplay/campaigns/${campaignId}/missions`;
+      await page.goto(`/gameplay/campaigns/${campaignId}/contract-market`);
+      const accept = page.locator('[data-testid^="offer-accept-"]').first();
+      await expect(accept).toBeVisible();
+      await placeOffers(page, 'Dieron');
+      // The offer tells before the player signs.
+      await expect(
+        page.locator('[data-testid^="offer-start-"]').first(),
+      ).toHaveText(/^18 days of travel, starts \d/);
+      const id = (await accept.getAttribute('data-testid'))!.replace(
+        'offer-accept-',
+        '',
+      );
+      await accept.click();
+      await expect(page.getByTestId(`offer-card-${id}`)).toHaveCount(0);
+      await saveCampaignInContext(page);
+
+      const status = page.getByTestId(`mission-status-${id}`);
+      const launch = page.getByTestId(`mission-launch-${id}`);
+      await page.goto(missions);
+      await expect(status).toHaveText('Not Started');
+      await expect(page.getByTestId(`contract-start-${id}`)).toContainText(
+        'Dieron is 18 days of travel away.',
+      );
+      await expect(launch).toHaveCount(0);
+      // The launch page refuses it too.
+      await page.goto(`${missions}/${id}/launch`);
+      await expect(
+        page.getByText('This contract has not started.').first(),
+      ).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByTestId('launch-mission-direct')).toBeDisabled();
+
+      await page.goto(missions);
+      await page.getByRole('link', { name: 'Open the Star Map' }).click();
+      const search = page.getByRole('combobox', { name: 'Destination' });
+      await search.fill('Dieron');
+      await page.getByRole('option', { name: 'Dieron' }).first().click();
+      await expect(page.getByTestId('starmap-elapsed-days')).toContainText(
+        '18 days',
+      );
+      await page.getByTestId('starmap-travel-btn').click();
+      await expect(page.getByTestId('starmap-current-system')).toContainText(
+        'Dieron',
+      );
+      await saveCampaignInContext(page);
+
+      await page.goto(missions);
+      await expect(status).toHaveText('Active');
+      await launch.click();
+      await page.getByTestId('launch-mission-direct').click();
+      await page.waitForURL(/\/gameplay\/encounters\//, { timeout: 30_000 });
+      await expect(page.getByTestId('launch-encounter-btn')).toBeEnabled({
+        timeout: 20_000,
+      });
+    },
+  );
+
   test.describe('beside another window', () => {
     test.use({ serviceWorkers: 'block' });
 
@@ -556,7 +581,7 @@ test.describe('organic campaign contract acceptance', () => {
         const server = async () => {
           const response = await page.request.get(
             `/api/campaigns/${campaignId}`,
-            { headers: { 'X-MekStation-Lifecycle-Rules': '2' } },
+            { headers: { 'X-MekStation-Lifecycle-Rules': '3' } },
           );
           expect(response.status()).toBe(200);
           return readCampaignRecord(await response.json());

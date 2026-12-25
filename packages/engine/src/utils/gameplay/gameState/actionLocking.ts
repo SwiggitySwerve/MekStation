@@ -111,7 +111,7 @@ export function applyMovementDeclared(
       units: withStoresLoaded(
         { ...state.units, [payload.unitId]: updatedUnit },
         payload.unitId,
-        payload.flight?.bombs,
+        payload.flight,
       ),
     },
     payload.unitId,
@@ -229,6 +229,10 @@ function applyRuntimeMovementPatch(
     ...next,
     ...accumulatedAltitudeControlMovementPatch(next, payload),
     ...accumulatedConversionMovementPatch(next, payload),
+    // A fall that cancels the change (`cancelConversion`): it did not convert.
+    ...(payload.source === 'rules_correction' && next.convertedThisTurn
+      ? { convertedThisTurn: undefined }
+      : {}),
   };
 }
 

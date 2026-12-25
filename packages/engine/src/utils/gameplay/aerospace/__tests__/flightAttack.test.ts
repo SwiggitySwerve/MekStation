@@ -205,6 +205,25 @@ describe('fire at an aircraft in flight', () => {
     ).toBe(-2);
   });
 
+  it.each([
+    // [altitudes apart, hexes apart, refused]; 16 hexes are one of range.
+    [0, 0, true],
+    [0, 1, false],
+    [1, 16, true],
+    [1, 17, false],
+    [2, 32, true],
+    [2, 33, false],
+  ])('between aircraft %i high and %i hexes apart: refused %s', (up, r, no) => {
+    const shooter = fighter({ altitude: 5 }, { position: { q: 0, r: 0 } });
+    const other = fighter({ altitude: 5 + up }, { position: { q: 0, r } });
+    const said = [
+      flightAttackBlockedReason(shooter, other),
+      flightAttackBlockedReason(other, shooter),
+    ];
+    const reason = 'The target is too steeply above or below';
+    expect(said).toEqual(no ? [reason, reason] : [undefined, undefined]);
+  });
+
   it('shows no aircraft that is off the map', () => {
     expect(
       flightAttackBlockedReason(mech('m', 0, 0), fighter({ offMap: true })),

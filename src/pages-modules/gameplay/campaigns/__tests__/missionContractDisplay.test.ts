@@ -82,6 +82,32 @@ it('tells the player what a battle will be fought in', () => {
   });
 });
 
+it('says what stopping a convoy takes, and that the trucks come on top', () => {
+  const facts = battleFacts(
+    {
+      id: 'b',
+      forceId: 'f',
+      role: CombatRole.PATROL,
+      enemy: 'Liao',
+      scenarioType: 'convoy_interdiction',
+      isAttacker: true,
+      conditions: {},
+      strengthPercent: 100,
+      offeredOn: '3025-01-03',
+      dueOn: '3025-01-10',
+    },
+    { forces: new Map() },
+  );
+  expect(facts).toContainEqual({
+    label: 'Enemy Strength',
+    value: '100% of the units you send, and the trucks',
+  });
+  expect(facts).toContainEqual({
+    label: 'Goal',
+    value: 'Destroy 3 of 4 trucks before they escape.',
+  });
+});
+
 it('adds nothing to a contract on the old rules', () => {
   expect(shown(old)).toEqual([]);
 });

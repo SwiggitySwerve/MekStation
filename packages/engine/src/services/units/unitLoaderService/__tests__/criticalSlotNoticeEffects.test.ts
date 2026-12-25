@@ -11,6 +11,7 @@ import {
 import { groupCriticalSlotNoticeEntries } from '../criticalSlotNoticeGroups';
 import { parseUnit } from '../unitContractAdapter';
 import { UnitLoaderService } from '../unitLoader';
+import { draftBeforeFrameSlots } from './criticalSlotSave.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
   readJsonFile: async (file: string) =>
@@ -54,7 +55,9 @@ it.each([
         ),
       ),
     );
-    const state = new UnitLoaderService().mapToUnitState(source, true);
+    const state = draftBeforeFrameSlots(
+      new UnitLoaderService().mapToUnitState(source, true),
+    );
     // 1.2.3a splits the final missing cells into kept source-only placements
     // and reported losses; together they are the residual this table names.
     const entries = [

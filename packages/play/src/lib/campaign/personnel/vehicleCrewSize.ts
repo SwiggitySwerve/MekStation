@@ -2,6 +2,10 @@
  * Whom a design seats. Apart from `vehicleCrew.ts`, which every campaign page
  * reads: counting a vehicle's crew needs the equipment catalog.
  */
+import type {
+  IUnitMaxState,
+  IVesselCrew,
+} from '@/types/campaign/UnitCombatState';
 import type { MechCrewType } from '@/types/pilot/MechCrewType';
 
 import { mekChassisIdentityFromUnitData } from '@/engine/adapters/CompendiumAdapter.unitIdentity';
@@ -9,6 +13,10 @@ import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupS
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
+import {
+  SMALL_CRAFT_PILOTS,
+  smallCraftMountCrew,
+} from '@/utils/construction/aerospace/sourceCrew';
 import { mekCrewType } from '@/utils/gameplay/crewFatigue';
 import { logger } from '@/utils/logger';
 
@@ -53,3 +61,33 @@ export function designMechCrew(
   const tonnage = (data.tonnage as number) ?? 50;
   return mekCrewType(chassis, tonnage, data.cockpit) ?? null;
 }
+
+/**
+ * Whom a small craft design seats (MegaMek `Compute.getFullCrewSize`,
+ * :7751-7793); null for a drone and for larger vessels, which keep one seat
+ * here; undefined for a design that is no vessel.
+ */
+export function designVesselCrew(
+  design: unknown,
+): IVesselCrew | null | undefined {
+  if (crewTradeOf(design) !== CampaignPersonnelRole.VESSEL_PILOT)
+    return undefined;
+  const { unitType, equipment } = design as {
+    readonly unitType?: unknown;
+    readonly equipment?: unknown;
+  };
+  if (!/^small\s?craft$/i.test(String(unitType))) return null;
+  const mounts: readonly { readonly id?: unknown }[] = Array.isArray(equipment)
+    ? equipment
+    : [];
+  const needs = smallCraftMountCrew(mounts.map(({ id }) => String(id)));
+  return needs && { pilots: SMALL_CRAFT_PILOTS, ...needs };
+}
+
+/** The seats of a design with named seats, for `rememberSeats`. */
+export const designSeats = (
+  design: unknown,
+): Pick<IUnitMaxState, 'mechCrew' | 'vesselCrew'> => ({
+  mechCrew: designMechCrew(design),
+  vesselCrew: designVesselCrew(design),
+});
