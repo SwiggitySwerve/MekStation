@@ -1532,11 +1532,12 @@ it.each(cases.map((c, index) => [c[0], index, c[4]] as const))(
     expect(adapted.heat).toBe(0);
     expect(adapted.heatSinks).toBe(10);
     expect(adapted.heatSinkType).toBe('double');
+    // Wing and side guns fire ahead (Aero.java:1244-1257).
     expect(adapted.weapons.map((w) => w.mountingArc)).toEqual([
       'front',
       'rear',
-      'left',
-      'right',
+      'front',
+      'front',
     ]);
     expect(adapted.bv).toBeGreaterThan(0);
     const source = UnitContract.parse(aerospaceFixture(index));
@@ -1572,7 +1573,17 @@ it.each(cases.map((c, index) => [c[0], index, c[4]] as const))(
 it.each([0, 1, 2, 3])(
   'seeded engagement %s resolves aerospace damage and replays to completion',
   (index) => {
-    const source = aerospaceFixture(index);
+    // Aircraft fly past each other and off the map, so few turns bring a shot.
+    // Armor of 8 lets each PPC hit reach the structural integrity.
+    const { armor } = UnitContract.parse(aerospaceFixture(index));
+    if (!armor || !('byArc' in armor) || !armor.byArc)
+      throw new Error('Missing arc armor');
+    const byArc = Object.fromEntries(
+      Object.keys(armor.byArc).map((arc) => [arc, 8]),
+    );
+    const source = Object.assign(aerospaceFixture(index), {
+      armor: { ...armor, byArc },
+    });
     const player = adaptUnitFromData(source);
     const opponent = adaptUnitFromData(
       { ...source, id: 'target' },
