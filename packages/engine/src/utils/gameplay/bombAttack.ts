@@ -37,6 +37,7 @@ import {
 } from './aerospace/bombs';
 import { dropInferno } from './aerospace/infernoBomb';
 import { airborneTerrainFeaturesFromSession } from './combatAirborneTerrain';
+import { isMarkedFor } from './designatorMarkers';
 import { d6RollerFromDice, type DiceRoller } from './diceTypes';
 import { struckInGroupsEvents } from './fallOnUnit';
 import { createTerrainChangedEvent } from './gameEvents';
@@ -82,8 +83,8 @@ export const bombNeeds = (
     : toHitNumber;
 
 /**
- * Whether the other side has a unit in the hex that TAG marked this turn; TAG
- * has fired by the time bombs fall (BombAttackHandler.java:158-181).
+ * Whether TAG marked an enemy in the hex; it has fired by the time bombs fall
+ * (BombAttackHandler.java:158-181).
  */
 const isMarked = (
   { currentState: { units } }: ICombatLog,
@@ -91,11 +92,7 @@ const isMarked = (
   side: IUnitGameState['side'],
 ): boolean =>
   Object.values(units).some(
-    (unit) =>
-      unit.tagDesignated === true &&
-      unit.side !== side &&
-      !unit.destroyed &&
-      hexEquals(unit.position, hex),
+    (unit) => isMarkedFor(unit, side) && hexEquals(unit.position, hex),
   );
 
 export interface IBombOrder {

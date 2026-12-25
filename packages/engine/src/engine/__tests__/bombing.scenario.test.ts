@@ -20,6 +20,10 @@ import { designatorMarkerPayload } from '@/utils/gameplay/designatorMarkers';
 import { createEventBase } from '@/utils/gameplay/gameEvents/base';
 import { createMinefieldChangedEvent } from '@/utils/gameplay/gameEvents/status';
 import {
+  createUnitEjectedEvent,
+  createUnitRetreatedEvent,
+} from '@/utils/gameplay/gameEvents/statusPhysical';
+import {
   appendEvent,
   hydrateGameSessionFromEvents,
 } from '@/utils/gameplay/gameSessionCore';
@@ -253,8 +257,15 @@ it('harms every trooper of a squad and twice as many of a platoon', () => {
 });
 
 describe('a laser-guided bomb', () => {
-  /** The number each bomb needed, with TAG on `marked` before they fall. */
-  const needed = (marked: string | undefined, given: IBombOrder) => {
+  /**
+   * The number each bomb needed, with TAG on `marked` before they fall and
+   * `left` the event with which that unit left the battle after it.
+   */
+  const needed = (
+    marked: string | undefined,
+    given: IBombOrder,
+    left?: (session: IGameSession) => IGameEvent,
+  ) => {
     const battle = armed(4, undefined, { ...PLACES, friend: { q: 0, r: 2 } });
     let session = declareBombing(battle.getSession(), given);
     const mark =
@@ -278,6 +289,7 @@ describe('a laser-guided bomb', () => {
         ),
         payload: mark,
       });
+    if (left) session = appendEvent(session, left(session));
     return drops(resolveHexAttacks(session, dice(), battle.getGrid())).map(
       ({ toHitNumber }) => toHitNumber,
     );
@@ -299,6 +311,23 @@ describe('a laser-guided bomb', () => {
     expect(needed(marked, order('dive-bomb', { hex, laserGuided: 1 }))).toEqual(
       [6],
     );
+  });
+
+  const now = ({ id, events, currentState }: IGameSession) =>
+    [id, events.length, currentState.turn, GamePhase.WeaponAttack] as const;
+  it.each([
+    [
+      'has retreated',
+      (session: IGameSession) =>
+        createUnitRetreatedEvent(...now(session), 'foe', 'north'),
+    ],
+    [
+      'has lost its pilot to an ejection',
+      (session: IGameSession) =>
+        createUnitEjectedEvent(...now(session), 'foe', 'player_declared'),
+    ],
+  ])('gains nothing from a marked unit that %s', (_, left) => {
+    expect(needed('foe', guided, left)).toEqual([6]);
   });
 
   it('deals its 10 points to its hex', () => {
