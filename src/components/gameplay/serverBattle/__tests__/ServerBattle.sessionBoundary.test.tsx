@@ -64,16 +64,16 @@ it('keeps the campaign fold paired with its visible log and rejects a leaked ord
   const { rerender } = render(<SoloBattleBoard {...props} />);
   const board = jest.mocked(ServerBattle).mock.calls.at(-1)?.[0];
   expect(board?.session.currentState).toBe(session.currentState);
-  const sealed = createAttackDeclaredEvent({
-    gameId: session.id,
-    sequence: session.events.at(-1)!.sequence + 1,
-    turn: session.currentState.turn,
-    attackerId: opponentId,
-    targetId: playerId,
-    weapons: ['withheld'],
-    toHitNumber: 6,
-    modifiers: [],
-  });
+  const sealed = createAttackDeclaredEvent(
+    session.id,
+    session.events.at(-1)!.sequence + 1,
+    session.currentState.turn,
+    opponentId,
+    playerId,
+    ['withheld'],
+    6,
+    [],
+  );
   jest.mocked(ServerBattle).mockClear();
   rerender(
     <SoloBattleBoard

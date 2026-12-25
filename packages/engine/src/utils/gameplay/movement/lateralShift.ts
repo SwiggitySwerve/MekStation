@@ -5,12 +5,11 @@ import type {
   IMovementCapability,
   IUnitGameState,
   MovementMotiveMode,
+  MovementTravelMode,
 } from '@/types/gameplay';
 
 import { AXIAL_DIRECTION_DELTAS, MovementType } from '@/types/gameplay';
 import { hasSPA } from '@/utils/gameplay/spaModifiers/canonicalize';
-
-import type { UnitMovementType } from './types';
 
 import { isLegLocation } from '../hitLocation';
 import { getHexMovementCost } from './calculations';
@@ -445,7 +444,7 @@ interface ILateralShiftCostParams {
   readonly grid: IHexGrid;
   readonly from: IHexCoordinate;
   readonly to: IHexCoordinate;
-  readonly movementType: UnitMovementType;
+  readonly movementType: MovementTravelMode;
   readonly movementContext?: IMovementCostContext;
 }
 

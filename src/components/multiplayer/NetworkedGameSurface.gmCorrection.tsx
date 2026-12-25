@@ -1,6 +1,6 @@
 /**
  * The host GM's value corrections in a hosted battle: heat, ammunition,
- * damage, position, initiative, an objective, a rescue. The server applies
+ * damage, an attack, position, initiative, an objective, a rescue. The server applies
  * the order; `getGmCorrectionRefusal` says here beforehand why it would not.
  */
 import React, { useMemo, useState } from 'react';
@@ -25,6 +25,7 @@ import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain'
 const BATTLE_VALUES: readonly GmTacticalCommandId[] = [
   'gm.set-initiative',
   'gm.set-objective',
+  'gm.correct-attack',
 ];
 
 const CORRECTIONS: ReadonlyArray<{
@@ -32,6 +33,7 @@ const CORRECTIONS: ReadonlyArray<{
   readonly label: string;
 }> = [
   { value: 'gm.set-damage', label: 'Damage' },
+  { value: 'gm.correct-attack', label: 'Attack' },
   { value: 'gm.set-heat-ammo', label: 'Heat or Ammo' },
   { value: 'gm.set-position-facing', label: 'Position and Facing' },
   { value: 'gm.set-lifecycle', label: 'Rescue a Unit' },

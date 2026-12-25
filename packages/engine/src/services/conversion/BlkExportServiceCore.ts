@@ -54,8 +54,8 @@ import {
 } from './BlkExportServiceCore.exporters';
 import { withExportedItemNames } from './exportedItemName';
 
-// Re-export leaf types so existing consumers (BlkExportService.ts shim,
-// exporters.ts file, and downstream importers) keep working unchanged.
+// Re-export leaf types so existing consumers (exporters.ts file and downstream
+// importers) keep working unchanged.
 export type { ExportableBlkUnit } from './BlkExportServiceCore.types';
 
 /**

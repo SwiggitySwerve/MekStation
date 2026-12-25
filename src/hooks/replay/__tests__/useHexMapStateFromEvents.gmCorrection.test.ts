@@ -73,6 +73,15 @@ it('shows a GM damage correction on the replay pips', () => {
   expect(leftArm(damage(2, 0, 17))).toMatchObject({ leftArm: 'structure' });
   expect(leftArm(damage(2, 5, 9))).toMatchObject({ leftArm: 'structure' });
   expect(leftArm(damage(2, 0, 0))).toMatchObject({ leftArm: 'destroyed' });
+  const attack = event(2, {
+    family: 'attack',
+    unitId: 'player-1',
+    attackerId: 'opponent-1',
+    attackSequence: 1,
+    hit: false,
+    changes: [{ location: 'left_arm', armor: 0, structure: 17 }],
+  });
+  expect(leftArm(attack)).toMatchObject({ leftArm: 'structure' });
 });
 
 it('leaves tokens alone for a correction of no single unit', () => {

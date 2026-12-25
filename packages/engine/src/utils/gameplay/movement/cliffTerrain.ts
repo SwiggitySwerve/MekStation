@@ -1,7 +1,9 @@
-import type { IHexCoordinate, IHexGrid } from '@/types/gameplay';
+import type {
+  IHexCoordinate,
+  IHexGrid,
+  MovementTravelMode,
+} from '@/types/gameplay';
 import type { ITerrainFeature } from '@/types/gameplay/TerrainTypes';
-
-import type { UnitMovementType } from './types';
 
 import { getHex } from '../hexGrid';
 import { facingForHexTransition } from './groundTurnPricing';
@@ -29,7 +31,7 @@ export function hasDirectionalCliffTopTowards(
 }
 
 function isVehicleCliffBlockedMovement(
-  movementType: UnitMovementType,
+  movementType: MovementTravelMode,
 ): boolean {
   return (
     movementType === 'tracked' ||
@@ -39,7 +41,7 @@ function isVehicleCliffBlockedMovement(
 }
 
 export function directionalCliffBlockedReason(input: {
-  readonly movementType: UnitMovementType;
+  readonly movementType: MovementTravelMode;
   readonly toTerrainFeatures: readonly ITerrainFeature[];
   readonly fromCoord: IHexCoordinate;
   readonly toCoord: IHexCoordinate;
@@ -68,7 +70,7 @@ export function wigeSheerCliffAscentCost(input: {
   readonly fromCoord: IHexCoordinate;
   readonly toCoord: IHexCoordinate;
   readonly toTerrainFeatures: readonly ITerrainFeature[];
-  readonly movementType: UnitMovementType;
+  readonly movementType: MovementTravelMode;
   readonly elevationDelta: number;
 }): number {
   if (input.movementType !== 'wige') return 0;

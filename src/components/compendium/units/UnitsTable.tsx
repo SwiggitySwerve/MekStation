@@ -161,7 +161,11 @@ function UnitDetailLink({
   const href = `/compendium/units/${encodeURIComponent(unit.id)}${unit.family && unit.family !== 'battlemechs' ? `?family=${unit.family}` : ''}`;
 
   return (
-    <Link prefetch={false} href={href} className="group">
+    <Link
+      prefetch={false}
+      href={href}
+      className="group flex items-center pointer-coarse:min-h-11"
+    >
       <span className="text-text-theme-primary group-hover:text-accent text-sm font-medium whitespace-nowrap transition-colors">
         {fullChassis(unit)}
       </span>

@@ -1,8 +1,6 @@
-import type { IMovementCapability } from '@/types/gameplay';
+import type { IMovementCapability, MovementTravelMode } from '@/types/gameplay';
 
 import { MovementType } from '@/types/gameplay';
-
-import type { UnitMovementType } from './types';
 
 /**
  * True when a declared movement action uses the running gait family
@@ -27,7 +25,7 @@ function isRunningMovementType(
  * callers.
  */
 export function isRunningMovementStep(
-  movementType: UnitMovementType,
+  movementType: MovementTravelMode,
   declaredMovementType?: MovementType,
 ): boolean {
   if (movementType === 'jump') return false;
@@ -37,7 +35,7 @@ export function isRunningMovementStep(
 export function movementModeForPath(
   movementType: MovementType,
   capability?: IMovementCapability | null,
-): UnitMovementType {
+): MovementTravelMode {
   if (movementType === MovementType.Jump) return 'jump';
   if (capability?.movementMode && capability.movementMode !== 'walk') {
     return capability.movementMode;

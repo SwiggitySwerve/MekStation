@@ -409,22 +409,13 @@ function appendFallCritical(
     criticalHitModifier,
   };
   const result = throughArmor
-    ? processTAC(
-        unitId,
-        location,
-        manifest,
-        components,
-        d6Roller,
-        undefined,
-        edge,
-      )
+    ? processTAC(unitId, location, manifest, components, d6Roller, edge)
     : resolveCriticalHits(
         unitId,
         location,
         manifest,
         components,
         d6Roller,
-        undefined,
         undefined,
         edge,
       );

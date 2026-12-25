@@ -16,11 +16,7 @@ import {
   UnitValidationSeverity,
 } from '@/types/validation/UnitValidationInterfaces';
 
-import {
-  addRuleDiagnostic,
-  createRuleResult,
-  createEmptyRuleResult,
-} from '../ruleResults';
+import { addRuleDiagnostic, createRuleResult } from '../ruleResults';
 
 // TestMek.java:682-713 checks maxima, with no minimum armor requirement.
 export const ArmorAllocationValidation: IUnitValidationRuleDefinition = {
@@ -40,7 +36,7 @@ export const ArmorAllocationValidation: IUnitValidationRuleDefinition = {
     const warnings: IUnitValidationError[] = [];
 
     if (!unit.armorByLocation) {
-      return createEmptyRuleResult(this);
+      return createRuleResult(this);
     }
 
     const armor = unit.armorByLocation;

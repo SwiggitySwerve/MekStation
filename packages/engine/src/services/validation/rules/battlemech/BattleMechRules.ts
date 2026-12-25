@@ -28,11 +28,7 @@ import {
   UnitValidationSeverity,
 } from '@/types/validation/UnitValidationInterfaces';
 
-import {
-  createRuleResult,
-  createEmptyRuleResult,
-  addRuleDiagnostic,
-} from '../ruleResults';
+import { createRuleResult, addRuleDiagnostic } from '../ruleResults';
 import { BattleMechAmmoTechLevel } from './BattleMechAmmoTechLevel';
 import { BattleMechArmorLimits } from './BattleMechArmorLimits';
 import { BattleMechC3Network } from './BattleMechC3Network';
@@ -114,7 +110,7 @@ export const BattleMechEngineRatingRange: IUnitValidationRuleDefinition = {
 
     const rating = unit.engineRating;
     if (rating === undefined) {
-      return createEmptyRuleResult(this);
+      return createRuleResult(this);
     }
 
     if (rating < ENGINE_RATING_MIN || rating > ENGINE_RATING_MAX_BATTLEMECH) {
