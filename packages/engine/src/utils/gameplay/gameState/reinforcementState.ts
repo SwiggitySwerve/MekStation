@@ -7,6 +7,7 @@ import type {
   GameSide,
   IGameState,
   IGameUnit,
+  IPassenger,
   IUnitGameState,
 } from '@/types/gameplay';
 import type {
@@ -14,14 +15,18 @@ import type {
   IUnitArrivedPayload,
 } from '@/types/gameplay/GameSessionStatusEvents';
 
+import { withPassengers } from './passengerState';
+
 /** Splits the opening's units into those on the board and those still coming. */
 export function holdReinforcements(
-  roster: readonly Pick<IGameUnit, 'id' | 'arrivesOnTurn'>[],
+  roster: readonly Pick<IGameUnit, 'id' | 'arrivesOnTurn' | 'aboard'>[],
   units: Readonly<Record<string, IUnitGameState>>,
 ): Pick<IGameState, 'units' | 'reinforcements'> {
   const turns = new Map(
-    roster.flatMap(({ id, arrivesOnTurn }) =>
-      arrivesOnTurn === undefined ? [] : [[id, arrivesOnTurn] as const],
+    roster.flatMap(({ id, arrivesOnTurn: turn, aboard }) =>
+      turn === undefined
+        ? []
+        : [[id, { turn, ...(aboard && { aboard }) }] as const],
     ),
   );
   if (turns.size === 0) return { units };
@@ -30,8 +35,8 @@ export function holdReinforcements(
     units: Object.fromEntries(entries.filter(([id]) => !turns.has(id))),
     reinforcements: Object.fromEntries(
       entries.flatMap(([id, unit]) => {
-        const turn = turns.get(id);
-        return turn === undefined ? [] : [[id, { turn, unit }]];
+        const due = turns.get(id);
+        return due === undefined ? [] : [[id, { ...due, unit }]];
       }),
     ),
   };
@@ -93,18 +98,28 @@ export function applyArrivalHexChosen(
   };
 }
 
-/** Puts an arriving unit on the board as it was held. */
+/** Puts an arriving unit on the board as it was held, with who rides in it. */
 export function applyUnitArrived(
   state: IGameState,
   { unitId, position, facing }: IUnitArrivedPayload,
 ): IGameState {
   const held = state.reinforcements?.[unitId];
   if (!held) return state;
-  const { [unitId]: _arrived, ...waiting } = state.reinforcements ?? {};
+  const waiting = { ...state.reinforcements };
+  delete waiting[unitId];
+  const aboard: Record<string, IPassenger> = {};
+  for (const [id, { unit, aboard: place }] of Object.entries(waiting)) {
+    if (place?.carrierId !== unitId) continue;
+    aboard[id] = { ...place, unit };
+    delete waiting[id];
+  }
   const { reinforcements: _held, ...rest } = state;
-  return {
-    ...rest,
-    units: { ...state.units, [unitId]: { ...held.unit, position, facing } },
-    ...(Object.keys(waiting).length > 0 ? { reinforcements: waiting } : {}),
-  };
+  return withPassengers(
+    {
+      ...rest,
+      units: { ...state.units, [unitId]: { ...held.unit, position, facing } },
+      ...(Object.keys(waiting).length > 0 ? { reinforcements: waiting } : {}),
+    },
+    { ...state.passengers, ...aboard },
+  );
 }

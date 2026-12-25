@@ -13,6 +13,7 @@ import type {
   IUnitBoardedPayload,
   IUnitGotOffPayload,
 } from '@/types/gameplay/GameSessionStatusEvents';
+import type { IGameUnit } from '@/types/gameplay/GameSessionUnitTypes';
 
 import { MovementType } from '@/types/gameplay/HexGridInterfaces';
 
@@ -75,12 +76,31 @@ function withCounts(
 }
 
 /** The state with these passengers, and without the field when none is left. */
-function withPassengers(
-  { passengers: _former, ...state }: IGameState,
+export function withPassengers<T extends Pick<IGameState, 'units'> & Aboard>(
+  { passengers: _former, ...state }: T,
   passengers: Readonly<Record<string, IPassenger>>,
-): IGameState {
+): Omit<T, 'passengers'> & Aboard {
   const next = { ...state, units: withCounts(state.units, passengers) };
   return Object.keys(passengers).length > 0 ? { ...next, passengers } : next;
+}
+
+/** Moves the units that the opening put inside another in there. */
+export function seatPassengers<T extends Pick<IGameState, 'units'>>(
+  roster: readonly Pick<IGameUnit, 'id' | 'aboard'>[],
+  state: T,
+): T & Aboard {
+  const units = { ...state.units };
+  const passengers: Record<string, IPassenger> = {};
+  for (const { id, aboard } of roster) {
+    const unit = units[id];
+    // One whose vehicle is still on its way waits with it.
+    if (!aboard || !unit) continue;
+    passengers[id] = { ...aboard, unit };
+    delete units[id];
+  }
+  return Object.keys(passengers).length > 0
+    ? { ...state, ...withPassengers({ units }, passengers) }
+    : state;
 }
 
 /** Takes a unit off the board and into its carrier. */

@@ -29,6 +29,9 @@ const UNIT_FIELDS = {
   playedBy: 'public',
   // The usual start hexes are known to all, and so is the ground.
   startHex: 'public',
+  // Whoever knows where a vehicle starts knows who is in it; without this the
+  // passengers would stand on the map and move the others along the row.
+  aboard: 'public',
   pilotSpas: 'public',
   abilities: 'owner',
   unitType: 'public',
@@ -72,6 +75,7 @@ const UNIT_FIELDS = {
   vehicleInit: 'public',
   campaignCondition: 'public',
 
+  startAboard: 'owner',
   activeMASC: 'owner',
   activeProbes: 'owner',
   activeSupercharger: 'owner',

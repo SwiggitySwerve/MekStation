@@ -25,6 +25,7 @@ import {
 
 import { settingLabel } from './settingLabel';
 import { ArrivalNote, SlotArrival, type SlotArrivals } from './SlotArrival';
+import { rideOf, SlotRide, type SlotRides } from './SlotRide';
 
 function resolveAssignedUnitName(
   unitNameByRef: ReadonlyMap<string, string>,
@@ -94,7 +95,7 @@ function useCanonicalUnitNameById(
   return unitNameById;
 }
 
-interface ForceCardProps extends SlotArrivals {
+interface ForceCardProps extends SlotArrivals, SlotRides {
   title: string;
   forceRef: IForceReference;
   force: IForce | undefined;
@@ -110,11 +111,30 @@ export function ForceCard({
   side,
   arrivals,
   onArrivals,
+  aboard,
+  rides,
+  onAboard,
   allies = [],
 }: ForceCardProps): React.ReactElement {
   const isOpponent = side === 'opponent';
   const accentColor = isOpponent ? 'red' : 'cyan';
   const unitNameById = useCanonicalUnitNameById(force);
+  const assigned = (force?.assignments ?? [])
+    .filter((assignment) => assignment.unitId)
+    .map((assignment) => ({
+      ...assignment,
+      name:
+        resolveAssignedUnitName(unitNameById, assignment.unitId) ??
+        `Slot ${assignment.slot}`,
+    }));
+  // Two vehicles of one design are told apart by their slots.
+  const nameOf = (slotId: string): string => {
+    const slot = assigned.find(({ id }) => id === slotId);
+    if (!slot) return '';
+    return assigned.filter(({ name }) => name === slot.name).length > 1
+      ? `${slot.name} (Slot ${slot.slot})`
+      : slot.name;
+  };
 
   return (
     <Card
@@ -152,41 +172,43 @@ export function ForceCard({
 
         {force && force.assignments.length > 0 ? (
           <div className="space-y-2" data-testid={`${side}-unit-list`}>
-            {force.assignments
-              .filter((assignment) => assignment.unitId)
-              .map((assignment) => ({
-                ...assignment,
-                name:
-                  resolveAssignedUnitName(unitNameById, assignment.unitId) ??
-                  `Slot ${assignment.slot}`,
-              }))
-              .map((assignment) => (
-                <div
-                  key={assignment.id}
-                  className="bg-surface-raised border-border-theme-subtle flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2"
-                >
-                  <div className="text-text-theme-primary min-w-0 flex-1 text-sm">
-                    {assignment.name}
-                    {assignment.pilotId && (
-                      <span
-                        className="text-text-theme-muted ml-2 text-xs"
-                        data-testid="pilot-assignment-indicator"
-                      >
-                        (pilot assigned)
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-text-theme-muted text-xs">
-                    {titleWords(assignment.position)}
-                  </div>
+            {assigned.map((assignment) => (
+              <div
+                key={assignment.id}
+                className="bg-surface-raised border-border-theme-subtle flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2"
+              >
+                <div className="text-text-theme-primary min-w-0 flex-1 text-sm">
+                  {assignment.name}
+                  {assignment.pilotId && (
+                    <span
+                      className="text-text-theme-muted ml-2 text-xs"
+                      data-testid="pilot-assignment-indicator"
+                    >
+                      (pilot assigned)
+                    </span>
+                  )}
+                </div>
+                <div className="text-text-theme-muted text-xs">
+                  {titleWords(assignment.position)}
+                </div>
+                <SlotRide
+                  slotId={assignment.id}
+                  unitName={assignment.name}
+                  nameOf={nameOf}
+                  aboard={aboard}
+                  rides={rides}
+                  onAboard={onAboard}
+                />
+                {rideOf(assignment.id, { aboard, rides }) === undefined && (
                   <SlotArrival
                     slotId={assignment.id}
                     unitName={assignment.name}
                     arrivals={arrivals}
                     onArrivals={onArrivals}
                   />
-                </div>
-              ))}
+                )}
+              </div>
+            ))}
             {allies.map(({ name, battleValue }, index) => (
               <div
                 key={`${name}-${index}`}

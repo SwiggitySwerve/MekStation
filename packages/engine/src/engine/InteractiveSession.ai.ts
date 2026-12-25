@@ -69,6 +69,7 @@ import {
   declareShelterFire,
   type IShelterFire,
 } from './aiShelterFire';
+import { withAIUnload } from './aiUnload';
 import { toAIUnitState } from './GameEngine.helpers';
 import { canUnitAct } from './GameEngine.phaseGuards';
 import { withRetreats } from './GameEngine.retreat';
@@ -195,7 +196,7 @@ function runInteractiveSessionMovementAI(
       context.movementByUnit,
       session.currentState,
     );
-    const moved = executeAuthoritativeAIMovement({
+    const drove = executeAuthoritativeAIMovement({
       session,
       grid: occupiedGrid,
       movementByUnit: context.movementByUnit,
@@ -207,6 +208,7 @@ function runInteractiveSessionMovementAI(
       gunneryByUnit: context.gunneryByUnit,
       d6Roller: context.d6Roller,
     });
+    const moved = withAIUnload(drove, { ...context, unitId });
     applyChangedSessionTerrain(context.grid, session, moved);
     setSession(moved);
     emitUnitRetreatedIfNeeded(context, unitId);

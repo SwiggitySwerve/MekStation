@@ -180,6 +180,14 @@ const recordedGameUnitSchema = gameUnitSchema
     arrivesOnTurn: z.number().int().min(2).optional(),
     playedBy: z.literal('computer').optional(),
     startHex: hexCoordinateSchema.optional(),
+    aboard: z
+      .object({
+        carrierId: z.string(),
+        room: z.number().int().min(0),
+        space: finiteNumber,
+      })
+      .strict()
+      .optional(),
   })
   .superRefine((unit, ctx) => {
     const ammo = ammoCapacityByBin(unit.ammoConstruction);

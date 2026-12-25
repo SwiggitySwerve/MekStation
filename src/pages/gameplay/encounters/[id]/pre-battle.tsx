@@ -59,6 +59,7 @@ import {
   type ILaunchRetry,
 } from '@/pages-modules/gameplay/encounters/usePreBattleLaunch';
 import { usePreBattleSkirmish } from '@/pages-modules/gameplay/encounters/usePreBattleSkirmish';
+import { useStartRides } from '@/pages-modules/gameplay/encounters/useStartRides';
 import { buildGameConfigFromEncounter } from '@/services/encounter/encounterToGameSession';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
@@ -369,6 +370,21 @@ export default function PreBattlePage(): React.ReactElement {
     router,
   });
 
+  // Its units always need pilots of the vault.
+  const offersSkirmish =
+    !resolvedCampaign.campaignId && !resolvedCampaign.conflict;
+  const edited = encounter && withEdits(encounter);
+  // A campaign battle takes nobody aboard (`transport/carrier.ts`).
+  const aboard = offersSkirmish ? edited?.mapConfig.aboard : undefined;
+  const playerRides = useStartRides(
+    offersSkirmish ? playerForce : undefined,
+    aboard,
+  );
+  const opponentRides = useStartRides(
+    offersSkirmish ? opponentForce : undefined,
+    aboard,
+  );
+
   // Saving a setting reloads the encounter; the open page stays as it is.
   if (!isInitialized || (encountersLoading && !encounter)) {
     // Hydration constraint: this branch is server-rendered, where
@@ -396,26 +412,25 @@ export default function PreBattlePage(): React.ReactElement {
     );
   }
 
-  if (!encounter) {
+  if (!encounter || !edited) {
     return <PreBattleNotFound />;
   }
 
-  const edited = withEdits(encounter);
   const hasBothForces = Boolean(
     encounter.playerForce && encounter.opponentForce,
   );
-  // Its units always need pilots of the vault.
-  const offersSkirmish =
-    !resolvedCampaign.campaignId && !resolvedCampaign.conflict;
   const settingsLocked = isResolving || isSkirmishLaunching || !!retry;
-  const arrivalTurns = {
+  const startSettings = {
     arrivals: edited.mapConfig.arrivals,
     // A campaign works its arrivals out itself.
     ...(offersSkirmish &&
       !settingsLocked && {
         onArrivals: (arrivals: Readonly<Record<string, number>>) =>
           change({ mapConfig: { ...edited.mapConfig, arrivals } }),
+        onAboard: (next: Readonly<Record<string, string>>) =>
+          change({ mapConfig: { ...edited.mapConfig, aboard: next } }),
       }),
+    aboard,
   };
   const breadcrumbs = buildEncounterBreadcrumbs(encounter.name, {
     label: 'Pre-Battle',
@@ -450,14 +465,16 @@ export default function PreBattlePage(): React.ReactElement {
                 force={playerForce}
                 side="player"
                 allies={briefedAllies}
-                {...arrivalTurns}
+                rides={playerRides}
+                {...startSettings}
               />
               <ForceCard
                 title="Opponent Force"
                 forceRef={encounter.opponentForce}
                 force={opponentForce}
                 side="opponent"
-                {...arrivalTurns}
+                rides={opponentRides}
+                {...startSettings}
               />
             </div>
 
