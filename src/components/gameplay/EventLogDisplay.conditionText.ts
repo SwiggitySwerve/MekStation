@@ -190,6 +190,7 @@ const HEX_TARGET: Record<HexTargetKind, string> = {
 function hexShotEffect(p: IHexAttackResolvedPayload): string {
   if (p.homing && !p.homing.targetId) return ': no unit marked by TAG nearby';
   if (p.homing && !p.hit) return '';
+  if (p.hit && p.round === 'fascam') return ' and laid mines';
   if (p.hit) return ` for ${p.damage}`;
   if (p.flak && p.landed) return ` and burst at ${p.landed.q},${p.landed.r}`;
   if (p.landed) return ` and landed at ${p.landed.q},${p.landed.r}`;

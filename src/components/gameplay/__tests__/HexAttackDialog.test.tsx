@@ -258,6 +258,35 @@ it('fires homing rounds when the player picks them', () => {
   });
 });
 
+it('lays mines with FASCAM rounds instead of showing a blast', () => {
+  const { live, grid } = battle(0, 'Sniper', 'fascam-sniper-ammo');
+  const weapons = useGameplayStore.getState().hexAttackWeapons('attacker');
+  const hex = [...grid.hexes.values()]
+    .map(({ coord }) => coord)
+    .find((coord) =>
+      previewHexAttack({
+        session: live.getSession(),
+        grid,
+        attackerId: 'attacker',
+        hex: coord,
+        targetKind: 'artillery',
+        round: 'fascam',
+        unitWeapons: weapons,
+      }).weapons.some(({ shot }) => shot),
+    )!;
+  render(<Screen live={live} grid={grid} hex={hex} />);
+  fireEvent.click(screen.getByText('click hex'));
+  expect(screen.getByText('Out of ammunition')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Homing' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'FASCAM Mines' }));
+  expect(screen.getByText(/lays mines in the hex/)).toBeInTheDocument();
+  expect(screen.queryByTestId('artillery-blast')).toBeNull();
+  fireEvent.click(screen.getByTestId('hex-attack-fire'));
+  expect(declared(live)[0]?.payload).toMatchObject({
+    weaponAttacks: [{ round: 'fascam', damage: 0 }],
+  });
+});
+
 it('lets the player choose which of several marks a homing round follows', () => {
   const { live, grid } = battle(
     0,

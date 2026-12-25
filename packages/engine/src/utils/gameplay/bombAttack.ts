@@ -50,11 +50,11 @@ import {
 import { appendEvent, lockAttack } from './gameSessionCore';
 import { isAirborneGameUnit } from './groundToGround';
 import { cannotFireReason, type IHexFireLog } from './hexAttack';
-import { coordToKey, hexEquals } from './hexMath';
+import { coordToKey, hexEquals, hexNeighbors } from './hexMath';
 import { computeHexTargetTerrainChange } from './hexTarget';
 import { dropThroughIce } from './iceBreak';
 import { isFuelTankFeature } from './lineOfSight.terrain';
-import { layThunderMines } from './minefields/thunderMines';
+import { layMines, THUNDER_DENSITY } from './minefields/scatteredMines';
 import { hasGunneryAptitude, rollSkillCheck } from './naturalAptitude';
 import { splitPhysicalDamageIntoClusters } from './physicalAttacks';
 import { effectiveSessionGrid } from './sessionTerrain';
@@ -476,6 +476,10 @@ export function resolveBomb<Log extends ICombatLog>(
       diceRoller,
     );
   if (type === 'thunder')
-    return layThunderMines(session, landed, attackerId, grid);
+    return layMines(session, [landed, ...hexNeighbors(landed)], {
+      density: THUNDER_DENSITY,
+      sourceUnitId: attackerId,
+      grid,
+    });
   return explode(session, attackerId, type, landed, grid, diceRoller);
 }

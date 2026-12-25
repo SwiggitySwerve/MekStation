@@ -3,7 +3,6 @@
  * MegaMek 48fcb2f64a1b.
  */
 import type {
-  IAmmoSlotState,
   IHexCoordinate,
   IToHitModifier,
   IUnitGameState,
@@ -39,30 +38,6 @@ export function homingDamage(
   return /arrow iv/i.test(weaponTypeText(weaponId, weaponName))
     ? shellDamage
     : shellDamage - COPPERHEAD_LOSS;
-}
-
-type Bins = Record<string, IAmmoSlotState>;
-
-/**
- * By the bin's name: `isarrowivhomingammo-registry`,
- * `clarrowivhomingammo-registry`, `copperhead-sniper-ammo`.
- */
-function isHomingBin({ binId }: Pick<IAmmoSlotState, 'binId'>): boolean {
-  return /arrow-?iv-?homing|copperhead/i.test(binId);
-}
-
-/** Whether the unit has homing rounds left to choose. */
-export function hasHomingRounds(bins: Readonly<Bins> | undefined): boolean {
-  return Object.values(bins ?? {}).some(
-    (bin) => isHomingBin(bin) && bin.remainingRounds > 0,
-  );
-}
-
-/** The bins an artillery shot may draw from: homing rounds, or all others. */
-export function binsForShot(bins: Bins, homing: boolean | undefined): Bins {
-  return Object.fromEntries(
-    Object.entries(bins).filter(([, bin]) => isHomingBin(bin) === !!homing),
-  );
 }
 
 /**

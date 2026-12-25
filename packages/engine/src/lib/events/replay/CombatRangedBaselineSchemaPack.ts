@@ -27,6 +27,7 @@ import {
   CALLED_SHOTS_DIRECTIONS,
 } from '@/types/gameplay/CombatLocationTypes';
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
+import { ARTILLERY_ROUNDS } from '@/types/gameplay/GameSessionHexAttackEvents';
 import { FiringArc } from '@/types/gameplay/HexGridInterfaces';
 import { WEAPON_FIRE_MODES } from '@/types/gameplay/IndirectFireInterfaces';
 
@@ -93,6 +94,7 @@ const weaponAttackDataSchema = z
     toHitNumber: finiteNumber.nullable().optional(),
     landsTurn: finiteNumber.optional(),
     homing: z.literal(true).optional(),
+    round: z.enum(ARTILLERY_ROUNDS).optional(),
     homingTargetId: z.string().optional(),
     flakTargetId: z.string().optional(),
     modifiers: z.array(toHitModifierSchema).optional(),
@@ -336,6 +338,7 @@ const COMBAT_RANGED_PAYLOAD_SCHEMAS = {
       landed: hexCoordinateSchema.optional(),
       firedTurn: finiteNumber.optional(),
       homing: z.object({ targetId: z.string().optional() }).strict().optional(),
+      round: z.enum(ARTILLERY_ROUNDS).optional(),
       flak: z
         .object({
           targetId: z.string(),

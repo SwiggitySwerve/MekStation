@@ -17,11 +17,10 @@ import { createMinimalGrid } from '../GameEngine.helpers';
 import {
   adapted,
   catalogBattle,
-  type CatalogUnitFile,
   type ICatalogBattle,
   type ICatalogBattleSetting,
-  readCatalogUnit,
 } from './catalogBattle';
+import { tubeCarrier } from './tubeCarrier';
 
 /** One Arrow IV launcher with standard and homing rounds. */
 const ATLAS_C3 = 'battlemechs/3-succession-wars/experimental/Atlas C 3';
@@ -313,29 +312,13 @@ describe('homing Arrow IV', () => {
   });
 });
 
-/** One tube gun with a ton of standard and a ton of Copperhead rounds. */
-function tubeCarrier(gun: 'Long Tom' | 'Sniper' | 'Thumper'): CatalogUnitFile {
-  const file = JSON.stringify(
-    readCatalogUnit(
-      'battlemechs/3-succession-wars/experimental/Orion ON1-K (Muller)',
-    ),
-  )
-    .replace('"ISSniperAmmo"', `"Copperhead ${gun} Ammo"`)
-    .replaceAll('"ISSniper', `"IS${gun.replace(' ', '')}`)
-    .replaceAll(
-      '"sniper"',
-      `"is${gun.toLowerCase().replace(' ', '')}-registry"`,
-    );
-  return JSON.parse(file) as CatalogUnitFile;
-}
-
 // ArtilleryWeaponDistantHomingHandler.java: 10 less than the standard shell.
 describe.each([
   ['Long Tom', 15],
   ['Sniper', 10],
   ['Thumper', 5],
 ] as const)('a Copperhead round of the %s', (gun, damage) => {
-  const carrier = tubeCarrier(gun);
+  const carrier = tubeCarrier(gun, 'Copperhead');
   const battle = (setting: ICatalogBattleSetting = {}) =>
     catalogBattle(carrier, 10, undefined, [], { friend: TAGGER, ...setting });
 

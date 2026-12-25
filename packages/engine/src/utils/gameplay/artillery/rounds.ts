@@ -1,0 +1,73 @@
+/**
+ * Which round an artillery bin holds. The order names the round it fires, and
+ * the gun draws from no other bin. Rules: RULES.md. MegaMek 48fcb2f64a1b.
+ */
+import type { ArtilleryRound, IAmmoSlotState } from '@/types/gameplay';
+
+import { ARTILLERY_ROUNDS } from '@/types/gameplay/GameSessionHexAttackEvents';
+
+type Bins = Record<string, IAmmoSlotState>;
+type Bin = Pick<IAmmoSlotState, 'binId'>;
+
+/** What an order says about its rounds: neither is the standard shell. */
+interface IRoundChoice {
+  readonly homing?: boolean;
+  readonly round?: ArtilleryRound;
+}
+
+const SPECIAL = new RegExp(
+  `(?:^|-)(${ARTILLERY_ROUNDS.join('|')})-(?:long-tom|sniper|thumper)-ammo`,
+);
+
+/** The special round of a bin by its name, `fascam-sniper-ammo`; none for any other. */
+function specialRound({ binId }: Bin): ArtilleryRound | undefined {
+  return SPECIAL.exec(binId)?.[1] as ArtilleryRound | undefined;
+}
+
+/**
+ * By the bin's name: `isarrowivhomingammo-registry`,
+ * `clarrowivhomingammo-registry`, `copperhead-sniper-ammo`.
+ */
+function isHomingBin({ binId }: Bin): boolean {
+  return /arrow-?iv-?homing|copperhead/i.test(binId);
+}
+
+/** Whether only an order that names its round draws from the bin. */
+export const isNamedRound = (bin: Bin): boolean =>
+  isHomingBin(bin) || specialRound(bin) !== undefined;
+
+/** Whether the unit has homing rounds left to choose. */
+export function hasHomingRounds(bins: Readonly<Bins> | undefined): boolean {
+  return Object.values(bins ?? {}).some(
+    (bin) => isHomingBin(bin) && bin.remainingRounds > 0,
+  );
+}
+
+/** The special rounds the unit has left to choose, each once. */
+export function specialRoundsAboard(
+  bins: Readonly<Bins> | undefined,
+): readonly ArtilleryRound[] {
+  const aboard = new Set(
+    Object.values(bins ?? {})
+      .filter(({ remainingRounds }) => remainingRounds > 0)
+      .map(specialRound),
+  );
+  return ARTILLERY_ROUNDS.filter((round) => aboard.has(round));
+}
+
+/** The bins a shot may draw from: those of the round it names, or all others. */
+export function binsForShot(
+  bins: Bins,
+  { homing, round }: IRoundChoice = {},
+): Bins {
+  return Object.fromEntries(
+    Object.entries(bins).filter(
+      ([, bin]) => isHomingBin(bin) === !!homing && specialRound(bin) === round,
+    ),
+  );
+}
+
+/** What a special round does where it lands. */
+export function roundDamage(round: ArtilleryRound, shell: number): number {
+  return { fascam: 0 }[round] ?? shell;
+}

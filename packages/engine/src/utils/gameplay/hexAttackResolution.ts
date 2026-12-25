@@ -74,6 +74,7 @@ import {
 } from './hexTarget';
 import { dropThroughIce } from './iceBreak';
 import { clearMinesByBlast } from './minefields/blastClearing';
+import { layMines } from './minefields/scatteredMines';
 import { missileHitModifier } from './missileGuidance';
 import { rollSkillCheck, hasGunneryAptitude } from './naturalAptitude';
 import { effectiveSessionGrid } from './sessionTerrain';
@@ -352,6 +353,7 @@ function resolveHexShot<Log extends ICombatLog>(
       damage,
       heat: spends ? shot.heat : 0,
       shotsFired: 1,
+      ...(shot.round && { round: shot.round }),
       ...(landed && { landed }),
       ...(flyer && { flak: flakAt(flyer) }),
       ...(ignition?.roll === undefined ? {} : { ignitionRoll: ignition.roll }),
@@ -414,6 +416,12 @@ export function resolveLandedShells<Log extends ICombatLog>(
     const { landed, weaponId, weaponName, attackerId } = payload;
     const shell = landed && artilleryWeapon(weaponId, weaponName);
     if (!shell) return board;
+    if (payload.round === 'fascam')
+      return layMines(board, [landed], {
+        density: shell.damage,
+        sourceUnitId: attackerId,
+        grid,
+      });
     const struck = payload.homing && payload.hit && payload.homing.targetId;
     const direct = struck
       ? homingHitEvents(board, attackerId, struck, payload.damage, {

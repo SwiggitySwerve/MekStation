@@ -172,7 +172,7 @@ it.each(['long-tom', 'sniper', 'thumper'])(
 );
 
 it('offers no unit a round whose rule is not built', () => {
-  expect(ROUNDS_WITHOUT_RULE.size).toBe(15);
+  expect(ROUNDS_WITHOUT_RULE.size).toBe(12);
   for (const id of ROUNDS_WITHOUT_RULE) {
     expect(getEquipmentLookupService().getById(id)?.category).toBe(
       EquipmentCategory.AMMUNITION,

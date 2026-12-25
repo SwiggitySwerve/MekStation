@@ -132,6 +132,19 @@ those of side 3 and up yet.
   by the odds of the mark, half of that when it lands later (`AITagMarks.ts`).
   These weights are ours.
 
+## Special rounds of the tubes
+
+- The order names the round, and the gun draws it only from the bins that hold
+  it (`rounds.ts`). Number, flight, drift and adjusted fire are those of a
+  standard shell. At a unit in the air and from Artillery Support there are only
+  standard shells.
+- A FASCAM round lays conventional mines in the one hex where it lands, as
+  strong as the gun's shell: 25, 20 and 15. They add to the mines there, up to 30. It hurts nobody and clears no mines
+  (`ArtilleryWeaponDistantFireHandler.java:459-468`,
+  `MinefieldManager.java:190-222`). MegaMek also has Arrow IV FASCAM rounds;
+  the catalog does not.
+- The computer fires only standard and homing rounds.
+
 ## Mines
 
 A shell that lands on a minefield clears it on 10 or more, after its damage
@@ -139,5 +152,4 @@ A shell that lands on a minefield clears it on 10 or more, after its damage
 the hex it lands in counts. Homing rounds clear nothing, and neither do our
 bombs: MegaMek's fuel-air bombs do, which do not exist here.
 
-Limits. The catalog's smoke, cluster, flechette and FASCAM rounds for the tubes, and the Arrow IV smoke round, have no rule yet and are not offered (`utils/equipment/roundsWithoutRule.ts`). Aircraft do not fire artillery. Nobody can aim at mines on purpose. Advanced scatter and
-special rounds other than the standard one do not exist here.
+Limits. The catalog's smoke, cluster and flechette rounds for the tubes, and the Arrow IV smoke round, have no rule yet and are not offered (`utils/equipment/roundsWithoutRule.ts`). Aircraft do not fire artillery. Nobody can aim at mines on purpose. Advanced scatter does not exist here.

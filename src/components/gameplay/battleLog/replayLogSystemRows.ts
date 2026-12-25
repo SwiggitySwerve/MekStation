@@ -144,7 +144,8 @@ function hexShotResult(p: IHexAttackResolvedPayload): string {
     return p.landed ? `Fell at ${p.landed.q},${p.landed.r}` : 'Off the Map';
   if (!p.hit) return missText(p);
   if (p.weaponId === BOMBS.inferno.weaponId) return '5 Infernos';
-  if (p.weaponId === BOMBS.thunder.weaponId) return 'Mines Laid';
+  if (p.weaponId === BOMBS.thunder.weaponId || p.round === 'fascam')
+    return 'Mines Laid';
   const { ignitionNumber, ignitionRoll } = p;
   const lit =
     ignitionNumber !== undefined &&

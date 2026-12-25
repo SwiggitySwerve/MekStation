@@ -12,7 +12,7 @@ import {
 } from '@/utils/gameplay/artillery/artilleryWeapons';
 import { unitsInBlast } from '@/utils/gameplay/artillery/blastDamage';
 import { flakAt } from '@/utils/gameplay/artillery/flak';
-import { hasHomingRounds } from '@/utils/gameplay/artillery/homing';
+import { hasHomingRounds } from '@/utils/gameplay/artillery/rounds';
 import { declaredAttacksForTurn } from '@/utils/gameplay/attackLegality';
 import { tracksHeat } from '@/utils/gameplay/damage/plasmaCannon';
 import {

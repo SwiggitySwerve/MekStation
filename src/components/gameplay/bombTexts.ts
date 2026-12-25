@@ -2,7 +2,7 @@
 import type { BombType } from '@/utils/gameplay/aerospace/bombs';
 
 import { BOMBS } from '@/utils/gameplay/aerospace/bombs';
-import { THUNDER_DENSITY } from '@/utils/gameplay/minefields/thunderMines';
+import { THUNDER_DENSITY } from '@/utils/gameplay/minefields/scatteredMines';
 
 export const BOMB_LABELS = {
   he: 'HE Bombs',

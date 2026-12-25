@@ -315,6 +315,13 @@ it('names the unit a homing round follows, or that none was marked', () => {
   ).toMatch(/No TAG/);
 });
 
+it('says that a FASCAM round laid mines', () => {
+  const mines = { ...hexShot, targetKind: 'artillery', round: 'fascam' };
+  expect(
+    seen([T.HexAttackResolved, { ...mines, hit: true, damage: 0 }]),
+  ).toMatch(/Mines Laid/);
+});
+
 it('tells when an artillery shell in the air lands', () => {
   expect(
     seen([
