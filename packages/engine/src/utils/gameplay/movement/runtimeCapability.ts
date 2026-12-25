@@ -314,6 +314,8 @@ function conversionModeMovementPoints(
     Math.floor(capability.conversionThrustMP ?? capability.jumpMP),
   );
   if (mode === 'airmek') {
+    // Cruising and flanking above the ground. Walking and running on it, at a
+    // third of the 'Mech's MP (LandAirMek.java:388-406), is not in the app.
     const walkMP = thrust * 3;
     return { walkMP, runMP: Math.ceil(walkMP * 1.5) };
   }
