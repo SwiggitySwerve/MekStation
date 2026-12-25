@@ -329,6 +329,21 @@ describe('financial year', () => {
     expect(losing(withYear('forever'))).toEqual([]);
   });
 
+  it('reports no year that was over when the campaign began', () => {
+    const begun = (start: string | undefined) => ({
+      ...withYear('annual'),
+      campaignStartDate: start ? new Date(start) : undefined,
+    });
+    const reported = (start: string | undefined, day: string) =>
+      closed(playDay(begun(start), day).events).length;
+    const NEW_YEAR = '3025-01-01T00:00:00Z';
+    expect(reported(NEW_YEAR, NEW_YEAR)).toBe(0);
+    expect(reported('3024-12-31T00:00:00Z', NEW_YEAR)).toBe(1);
+    expect(reported(NEW_YEAR, '3026-01-01T00:00:00Z')).toBe(1);
+    // An older save does not say when it began.
+    expect(reported(undefined, NEW_YEAR)).toBe(1);
+  });
+
   it('collects tax once a financial year, and in January in an older save', () => {
     const taxed = (campaign: ICampaign, days: readonly string[]) =>
       days.filter(
