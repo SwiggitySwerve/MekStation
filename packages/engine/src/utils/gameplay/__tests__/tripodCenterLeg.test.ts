@@ -74,8 +74,8 @@ import {
   determineHitLocationFromRoll,
   resolveKickHitFromRoll,
   getLocationDisplayName,
-  isLegLocation,
 } from '@/utils/gameplay/hitLocation';
+import { isLegLocation } from '@/utils/gameplay/legLocations';
 import {
   getProneHullDownEntryCost,
   HULL_DOWN_DESTROYED_SUPPORT_LOCATION_MP_PENALTY,
@@ -103,7 +103,7 @@ function scriptedD6(values: readonly number[]): () => number {
 
 describe('Tripod center-leg location metadata and transfer', () => {
   it('recognizes center_leg as a leg, limb, and MechLocation.CENTER_LEG', () => {
-    expect(isLegLocation('center_leg')).toBe(true);
+    expect(isLegLocation('center_leg', {})).toBe(true);
     expect(isLimbLocation(MechLocation.CENTER_LEG)).toBe(true);
     expect(combatLocationToMechLocation('center_leg')).toBe(
       MechLocation.CENTER_LEG,

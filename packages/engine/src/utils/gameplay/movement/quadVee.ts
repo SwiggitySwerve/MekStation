@@ -6,13 +6,14 @@
 import type { IMovementCapability, IUnitGameState } from '@/types/gameplay';
 
 import { isHeavyDutyGyro } from '../gyroRules';
+import { legLocations } from '../legLocations';
 import { withWalkMP } from './movementCapability';
 import {
   isExplicitQuadVeeVehicleMode,
   isRuntimeConversionInProgress,
 } from './runtimeConversionMode';
 
-const LEGS = ['left_leg', 'right_leg', 'left_arm', 'right_arm'] as const;
+const LEGS = legLocations({ isQuad: true });
 
 /** The slot of each leg that holds its track or wheel. */
 const DRIVE_SLOT = 5;

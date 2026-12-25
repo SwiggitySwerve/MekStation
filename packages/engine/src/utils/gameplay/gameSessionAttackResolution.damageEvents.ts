@@ -50,8 +50,8 @@ import {
 } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
 import { physicalCriticalLocationEvents } from './gameSessionPhysicalCriticals';
-import { isLegLocation } from './hitLocation';
 import { isSmallUnit } from './infantry/identity';
+import { isLegLocation } from './legLocations';
 import { checkPhaseDamagePSR } from './pilotingSkillRolls';
 import { criticalSlotsNow } from './weaponExplosion';
 
@@ -407,7 +407,7 @@ export function emitDamagePsrEvents(input: {
 
   for (const locationDamage of input.damageResult.result.locationDamages) {
     if (
-      isLegLocation(locationDamage.location) &&
+      isLegLocation(locationDamage.location, {}) &&
       locationDamage.structureDamage > 0
     ) {
       currentSession = appendEvent(

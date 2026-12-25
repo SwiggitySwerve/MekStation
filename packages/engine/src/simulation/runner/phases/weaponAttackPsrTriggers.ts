@@ -3,7 +3,7 @@ import type { IResolveDamageResult } from '@/utils/gameplay/damage';
 
 import { GamePhase, type IGameEvent, type IGameState } from '@/types/gameplay';
 import { heavyGaussRecoilPsr } from '@/utils/gameplay/heavyGaussRecoil';
-import { isLegLocation } from '@/utils/gameplay/hitLocation';
+import { isLegLocation } from '@/utils/gameplay/legLocations';
 import { createLegDamagePSR } from '@/utils/gameplay/pilotingSkillRolls';
 
 import { appendPsrTriggeredEvent } from './utils';
@@ -29,7 +29,7 @@ export function applyLegDamagePSR(options: {
 
   const legStructureDamage = damageResult.result.locationDamages.find(
     (locationDamage) =>
-      isLegLocation(locationDamage.location) &&
+      isLegLocation(locationDamage.location, {}) &&
       locationDamage.structureDamage > 0,
   );
   if (!legStructureDamage) {

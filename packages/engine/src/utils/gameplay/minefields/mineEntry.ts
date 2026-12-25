@@ -25,11 +25,7 @@ import {
   hexEquals,
   keyToCoord,
 } from '@/utils/gameplay/hexMath';
-import {
-  isLegLocation,
-  roll2d6,
-  type D6Roller,
-} from '@/utils/gameplay/hitLocation';
+import { roll2d6, type D6Roller } from '@/utils/gameplay/hitLocation';
 import { determinePhysicalHitLocation } from '@/utils/gameplay/physicalAttacks';
 import { createLegDamagePSR } from '@/utils/gameplay/pilotingSkillRolls';
 import { hasSPA } from '@/utils/gameplay/spaModifiers';
@@ -37,6 +33,7 @@ import { entryAt } from '@/utils/indexed';
 import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
 
 import { isSmallUnit } from '../infantry/identity';
+import { isLegLocation } from '../legLocations';
 import { setOffEmp } from './empPulse';
 import {
   blastInfantry,
@@ -479,7 +476,7 @@ function strike(
   const struck = host.strikeMech(unitId, location, damage);
   if (entryAt(host.state().units, unitId).destroyed) return;
   const legStructureHit = struck.some(
-    (hit) => isLegLocation(hit.location) && hit.structureDamage > 0,
+    (hit) => isLegLocation(hit.location, {}) && hit.structureDamage > 0,
   );
   if (legStructureHit) host.queuePsr(unitId, createLegDamagePSR(unitId));
 }

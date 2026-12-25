@@ -9,6 +9,7 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import type { PhysicalAttackType } from '../physicalAttacks';
 
+import { legLocations } from '../legLocations';
 import { UNIT_QUIRK_IDS, hasQuirk } from './catalog';
 
 interface IWeakLegsCriticalContext {
@@ -35,9 +36,7 @@ export function getWeakLegsCriticalLocations(
     return context.hitLocation === undefined ? [] : [context.hitLocation];
   }
   if (context.role === 'attacker' && context.attackType === 'dfa') {
-    return context.isQuad
-      ? ['left_leg', 'right_leg', 'left_arm', 'right_arm']
-      : ['left_leg', 'right_leg'];
+    return legLocations({ isQuad: context.isQuad });
   }
   return [];
 }

@@ -14,7 +14,6 @@ import {
   PSRTrigger,
   checkPhaseDamagePSR,
   createDamagePSR,
-  isLegLocation,
   makeDiceSequence,
   resolvePSR,
 } from './pilotingSkillRolls.test-helpers';
@@ -57,20 +56,6 @@ describe('Piloting Skill Rolls', () => {
     it('should return null when damageThisPhase < 20', () => {
       const result = checkPhaseDamagePSR(makeUnitState(19));
       expect(result).toBeNull();
-    });
-  });
-
-  describe('isLegLocation', () => {
-    it('should return true for left_leg', () => {
-      expect(isLegLocation('left_leg')).toBe(true);
-    });
-    it('should return true for right_leg', () => {
-      expect(isLegLocation('right_leg')).toBe(true);
-    });
-    it('should return false for non-leg locations', () => {
-      expect(isLegLocation('left_arm')).toBe(false);
-      expect(isLegLocation('center_torso')).toBe(false);
-      expect(isLegLocation('head')).toBe(false);
     });
   });
 

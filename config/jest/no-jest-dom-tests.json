@@ -1670,6 +1670,7 @@
   "packages/engine/src/utils/gameplay/__tests__/integrateDamagePipeline.smoke.test.ts",
   "packages/engine/src/utils/gameplay/__tests__/jungle.test.ts",
   "packages/engine/src/utils/gameplay/__tests__/landedDropShipDisplacement.test.ts",
+  "packages/engine/src/utils/gameplay/__tests__/legLocations.test.ts",
   "packages/engine/src/utils/gameplay/__tests__/lineOfSight.groundedDropShip.test.ts",
   "packages/engine/src/utils/gameplay/__tests__/lineOfSight.occupied.test.ts",
   "packages/engine/src/utils/gameplay/__tests__/lineOfSight.test.ts",

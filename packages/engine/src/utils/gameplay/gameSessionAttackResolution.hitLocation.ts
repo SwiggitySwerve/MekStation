@@ -18,9 +18,9 @@ import { type calculateFiringArc } from './firingArc';
 import {
   determineCalledHitLocation,
   determineHitLocationFromRoll,
-  isLegLocation,
   type IHitLocationOptions,
 } from './hitLocation';
+import { isLegLocation } from './legLocations';
 import { resolveTargetCoverOptions } from './terrainCover';
 
 interface IResolveBattleMechHitLocationInput {
@@ -201,7 +201,7 @@ export function resolveRecordedMekHit(input: {
   return {
     hitLocationResult,
     absorbedByPartialCover:
-      effectivePartialCover && isLegLocation(hitLocationResult.location),
+      effectivePartialCover && isLegLocation(hitLocationResult.location, {}),
   };
 }
 
