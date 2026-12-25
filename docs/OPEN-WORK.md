@@ -30,7 +30,6 @@ Take an item off when it is built. Add one when you leave something undone. "Dec
   - If two co-op missions end at the same moment, the second one's salvage can stay in the shared pool after going back to the first. Very unlikely.
 - **Play ten co-op scenarios in a row with drops, restarts and corrections.** The Nightly has two browsers play ten missions of one contract, with reloads, a closed tab, three server kills, one campaign day and a funds correction in mid-battle (`e2e/gm-two-player-campaign.pack.spec.ts`). Missing: more than one guest, and corrections other than funds. Of the 80 acceptance scenarios, 23 have no browser test. A day advance is saved in two versions, so a guest briefly sees the new date without its effects. _Where:_ `scripts/qc/gm-two-player-acceptance-gates.cjs`, `src/stores/campaign/coopDayAdvance.ts`.
 - **Two windows with unsaved changes end in a choice.** The first save wins. A window whose change is a different one keeps it and must take the server's version to go on; nothing merges them. _Where:_ `campaignSaveState.RULES.md`.
-- **A co-op guest does not see the campaign's House or Clan.** The guest's copy of a campaign always says Mercenary. _Where:_ `createGuestMirrorCampaignAction` in `src/stores/campaign/useCampaignStore.actions.ts`.
 
 ## Campaign
 

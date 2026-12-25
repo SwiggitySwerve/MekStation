@@ -120,4 +120,14 @@ it.each([
   expect(today()).toBe('3025-07-01');
   await send(hostDay(1, 1));
   expect(today()).toBe('3025-07-02');
+
+  // What only the saved campaign holds, such as its House, is read again.
+  const { loadCampaign } = useCampaignPersistenceStore.getState();
+  jest.mocked(loadCampaign).mockClear();
+  await send({
+    kind: 'CampaignForcesChanged',
+    matchId: MATCH,
+    ts: '3025-07-01T00:00:00.000Z',
+  });
+  expect(loadCampaign).toHaveBeenCalledWith(ID);
 });
