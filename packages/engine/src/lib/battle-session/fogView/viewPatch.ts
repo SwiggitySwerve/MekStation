@@ -11,24 +11,38 @@ function isRecord(value: unknown): value is JsonRecord {
 export function viewChanges(
   before: unknown,
   after: unknown,
-  at: readonly string[] = [],
 ): readonly FogViewChange[] {
-  if (before === after) return [];
-  if (!isRecord(before) || !isRecord(after))
-    return JSON.stringify(before) === JSON.stringify(after)
-      ? []
-      : [{ at, to: after }];
   const changes: FogViewChange[] = [];
+  addChanges(before, after, [], changes);
+  return changes;
+}
+
+/**
+ * Adds the changes below `at`. Each event compares two whole views that are
+ * nearly the same, so `at` is one shared path, copied only into a change.
+ */
+function addChanges(
+  before: unknown,
+  after: unknown,
+  at: string[],
+  changes: FogViewChange[],
+): void {
+  if (before === after) return;
+  if (!isRecord(before) || !isRecord(after)) {
+    if (JSON.stringify(before) !== JSON.stringify(after))
+      changes.push({ at: [...at], to: after });
+    return;
+  }
   for (const key of Object.keys(before))
     if (!Object.hasOwn(after, key))
       changes.push({ at: [...at, key], gone: true });
-  for (const [key, value] of Object.entries(after))
-    changes.push(
-      ...(Object.hasOwn(before, key)
-        ? viewChanges(before[key], value, [...at, key])
-        : [{ at: [...at, key], to: value }]),
-    );
-  return changes;
+  for (const key of Object.keys(after)) {
+    at.push(key);
+    if (Object.hasOwn(before, key))
+      addChanges(before[key], after[key], at, changes);
+    else changes.push({ at: [...at], to: after[key] });
+    at.pop();
+  }
 }
 
 /** `value` with the change made. Untouched parts keep their identity. */
