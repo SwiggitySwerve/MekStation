@@ -4,6 +4,7 @@ import {
   MechCockpitRequired,
   MechStructureRequired,
   MechMinimumHeatSinks,
+  MechUnusedTonnage,
 } from '@/services/validation/rules/mech/MechCategoryRules';
 import { TechBase, RulesLevel, Era } from '@/types/enums';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
@@ -161,6 +162,31 @@ describe('MechCategoryRules', () => {
       });
       const context = createContext(unit);
       expect(MechMinimumHeatSinks.canValidate?.(context)).toBe(false);
+    });
+  });
+
+  // MegaMek 48fcb2f64 TestEntity.java:1078-1094 has the check, switched off.
+  describe('VAL-MECH-006: Unused Tonnage', () => {
+    const validate = (overrides: Partial<IValidatableUnit>) =>
+      MechUnusedTonnage.validate(createContext(createBaseUnit(overrides)));
+
+    it('warns about half a ton without failing the unit', () => {
+      const result = validate({ allocatedWeight: 49.5, maxWeight: 50 });
+      expect(result.passed).toBe(true);
+      expect(result.errors).toEqual([]);
+      expect(result.warnings.map(({ message }) => message)).toEqual([
+        'Unit is under its tonnage by 0.5 tons (49.5/50 tons)',
+      ]);
+    });
+
+    it.each([
+      ['uses all of its tonnage', 50],
+      ['only misses it by binary rounding', 50 - 1e-9],
+      ['is overweight', 50.5],
+      ['has no known weight', undefined],
+      ['has a broken weight', Number.NaN],
+    ])('stays quiet when the unit %s', (_case, allocatedWeight) => {
+      expect(validate({ allocatedWeight, maxWeight: 50 }).warnings).toEqual([]);
     });
   });
 });

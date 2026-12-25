@@ -18,6 +18,7 @@ import {
 import { LocalSeatRequestError } from '@/lib/campaign/coop/localSeatCredentialStore';
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
 import { CampaignType } from '@/types/campaign/CampaignType';
+import { readJson, sendRequest } from '@/utils/loadJson';
 
 export const DEFAULT_COOP_FACTION_ID = CampaignType.MERCENARY;
 
@@ -30,18 +31,16 @@ async function resolveInviteIdentity(
   roomCode: string,
   wireToken: string,
 ): Promise<{ matchId: string; campaignId: string }> {
-  const res = await fetch(
+  const failed = 'The campaign could not be joined';
+  const res = await sendRequest(
+    failed,
     `/api/multiplayer/invites/${encodeURIComponent(roomCode)}?campaignIdentity=1`,
     { headers: { Authorization: `Bearer ${wireToken}` }, cache: 'no-store' },
   );
   if (res.status === 404) {
     throw new Error(`No active co-op campaign with room code ${roomCode}`);
   }
-  if (!res.ok) {
-    const data = (await res.json().catch(() => ({}))) as { error?: string };
-    throw new Error(data.error ?? `HTTP ${res.status}`);
-  }
-  const data = (await res.json()) as Record<string, unknown>;
+  const data = await readJson<Record<string, unknown>>(failed, res);
   const { matchId, campaignId, status } = data;
   if (
     typeof matchId !== 'string' ||

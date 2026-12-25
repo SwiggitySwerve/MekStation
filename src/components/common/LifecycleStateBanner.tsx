@@ -34,8 +34,6 @@ export interface LifecycleStateBannerProps {
    * shared `data-state` WITHOUT breaking the readers of the old one.
    */
   readonly extraDataAttributes?: Readonly<Record<string, string>>;
-  /** Optional class override for the strip. */
-  readonly className?: string;
 }
 
 /** The always-on posture strip. */
@@ -44,7 +42,6 @@ export function LifecycleStateBanner({
   message,
   testId,
   extraDataAttributes,
-  className = '',
 }: LifecycleStateBannerProps): React.ReactElement {
   return (
     <p
@@ -68,7 +65,7 @@ export function LifecycleStateBanner({
       // may announce only the changed words, which turns "you are up to
       // date" into a fragment that means nothing on its own.
       aria-atomic="true"
-      className={`mb-3 rounded-lg border px-3 py-2 text-xs ${LIFECYCLE_TONE[state]} ${className}`}
+      className={`mb-3 rounded-lg border px-3 py-2 text-xs ${LIFECYCLE_TONE[state]}`}
     >
       {message}
     </p>

@@ -232,9 +232,7 @@ export function useUnitLoadDiagnostics(): {
       }
       if (
         loaded?.entries !== undefined &&
-        live.unrecoveredCriticalSlots === undefined &&
-        live.sourceDefinition === sourceDefinition &&
-        live.bvContext === bvContext
+        live.unrecoveredCriticalSlots === undefined
       ) {
         store.setState({ unrecoveredCriticalSlots: loaded.entries });
       }

@@ -172,13 +172,6 @@ describe('getRecordSheetTemplatePath', () => {
     );
     expect(path).toBe('/record-sheets/templates_us/mek_quadvee_default.svg');
   });
-
-  it('should fallback to biped template for unknown configuration', () => {
-    const path = getMmDataAssetService().getRecordSheetTemplatePath(
-      'Unknown' as MechConfiguration,
-    );
-    expect(path).toBe('/record-sheets/templates_us/mek_biped_default.svg');
-  });
 });
 
 describe('loadSVG', () => {

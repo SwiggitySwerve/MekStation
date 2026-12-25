@@ -300,7 +300,7 @@ function interpolateFacing(
 }
 
 function shortestFacingDelta(start: number, end: number): number {
-  const raw = ((end - start + 3) % 6) - 3;
+  const raw = normalizeFacing(end - start + 3) - 3;
   return raw === -3 ? 3 : raw;
 }
 

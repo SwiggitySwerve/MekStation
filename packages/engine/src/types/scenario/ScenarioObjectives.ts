@@ -91,7 +91,7 @@ export interface IObjectiveOutcome {
 
 /**
  * Generation-time objective configuration derived from the scenario's
- * `IVictoryCondition` (task 1.3). Drives `ScenarioGenerator` placement.
+ * `IVictoryCondition`. Drives `ScenarioGenerator` placement.
  */
 export interface IObjectivePlacementConfig {
   /** Objective family to place. */

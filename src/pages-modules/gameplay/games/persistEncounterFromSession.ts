@@ -44,8 +44,6 @@ export interface IPersistEncounterFromSessionResult {
 export interface IPersistEncounterFromSessionOptions {
   /** Override `globalThis.fetch` for tests. Defaults to `globalThis.fetch`. */
   readonly fetchImpl?: typeof fetch;
-  /** Override the route URL — primarily for tests pinning the contract. */
-  readonly url?: string;
 }
 
 /**
@@ -121,11 +119,10 @@ export async function persistEncounterFromSession(
   options: IPersistEncounterFromSessionOptions = {},
 ): Promise<IPersistEncounterFromSessionResult> {
   const fetchImpl = options.fetchImpl ?? globalThis.fetch;
-  const url = options.url ?? '/api/replay-library/encounter';
   const body = JSON.stringify(buildEncounterPersistBody(session));
 
   try {
-    const res = await fetchImpl(url, {
+    const res = await fetchImpl('/api/replay-library/encounter', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body,

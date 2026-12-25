@@ -197,7 +197,7 @@ export interface IRecordSheetMechCrew {
 }
 
 /**
- * Printable Special Abilities entry — Phase 5 Wave 3.
+ * Printable Special Abilities entry.
  * Mirrors `ISPASectionEntry` from the recordsheet helper but is duplicated
  * here so the print-types layer doesn't depend on `@/lib/spa`.
  */
@@ -235,7 +235,7 @@ export interface IMechRecordSheetData {
   readonly criticals: readonly ILocationCriticals[];
   readonly pilot?: IRecordSheetPilot;
   readonly crew?: IRecordSheetMechCrew;
-  /** Phase 5 Wave 3 — printable Special Abilities block. */
+  /** Printable Special Abilities block. */
   readonly specialAbilities?: readonly IRecordSheetSPAEntry[];
   readonly mechType: MechSubType;
 }

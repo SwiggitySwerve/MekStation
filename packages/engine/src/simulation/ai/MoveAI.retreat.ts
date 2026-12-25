@@ -1,6 +1,10 @@
 import type { IHexCoordinate } from '@/types/gameplay';
 
-import { Facing, MovementType } from '@/types/gameplay';
+import {
+  AXIAL_DIRECTION_DELTAS,
+  type Facing,
+  MovementType,
+} from '@/types/gameplay';
 import { itemAt } from '@/utils/indexed';
 
 import type { SeededRandom } from '../core/SeededRandom';
@@ -9,15 +13,6 @@ import type { IAIUnitState, IMove } from './types';
 import { scoreRetreatMove } from './RetreatAI';
 
 type LockedRetreatEdge = NonNullable<IAIUnitState['retreatTargetEdge']>;
-
-export const FACING_VECTORS: Record<Facing, IHexCoordinate> = {
-  [Facing.North]: { q: 0, r: -1 },
-  [Facing.Northeast]: { q: 1, r: -1 },
-  [Facing.Southeast]: { q: 1, r: 0 },
-  [Facing.South]: { q: 0, r: 1 },
-  [Facing.Southwest]: { q: -1, r: 1 },
-  [Facing.Northwest]: { q: -1, r: 0 },
-};
 
 export function edgeVector(edge: LockedRetreatEdge): IHexCoordinate {
   switch (edge) {
@@ -53,7 +48,7 @@ export function endingFacingTowardEdge(
   endingFacing: Facing,
   edge: LockedRetreatEdge,
 ): boolean {
-  const facingVec = FACING_VECTORS[endingFacing];
+  const facingVec = AXIAL_DIRECTION_DELTAS[endingFacing];
   const edgeVec = edgeVector(edge);
   return facingVec.q * edgeVec.q + facingVec.r * edgeVec.r >= 1;
 }

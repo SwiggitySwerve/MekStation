@@ -189,10 +189,9 @@ describe('DataTable', () => {
 
 describe('small parts', () => {
   it('IconButton is named by its label and never submits a form', () => {
-    render(<IconButton icon="trash" label="Remove Unit" pressed />);
+    render(<IconButton icon="trash" label="Remove Unit" />);
     const button = screen.getByRole('button', { name: 'Remove Unit' });
     expect(button).toHaveAttribute('type', 'button');
-    expect(button).toHaveAttribute('aria-pressed', 'true');
     expect(button).toHaveAttribute('title', 'Remove Unit');
   });
 

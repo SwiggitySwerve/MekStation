@@ -66,18 +66,10 @@ export function ArmorStatusLegend({
 /**
  * Instruction text shown below armor diagrams
  */
-export function ArmorDiagramInstructions({
-  className = '',
-  text = 'Click a location to edit armor values',
-}: {
-  className?: string;
-  text?: string;
-}): React.ReactElement {
+export function ArmorDiagramInstructions(): React.ReactElement {
   return (
-    <p
-      className={`text-text-theme-secondary mt-2 text-center text-xs ${className}`}
-    >
-      {text}
+    <p className="text-text-theme-secondary mt-2 text-center text-xs">
+      Click a location to edit armor values
     </p>
   );
 }

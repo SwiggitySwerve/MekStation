@@ -61,7 +61,10 @@ export default function ChassisPage(): React.ReactElement {
       {error ? (
         <Notice
           action={
-            <Button onClick={() => setAttempt((value) => value + 1)}>
+            <Button
+              variant="primary"
+              onClick={() => setAttempt((value) => value + 1)}
+            >
               Try Again
             </Button>
           }

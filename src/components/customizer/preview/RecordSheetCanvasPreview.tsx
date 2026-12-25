@@ -241,7 +241,7 @@ function RecordSheetViewer({
         <div className="min-h-0 overflow-y-auto p-3">
           <RecordSheetActionError
             issue={failure.issue}
-            retryLabel="Retry paper preview"
+            retryLabel="Try Again: Paper Preview"
             onRetry={failure.retry}
           />
         </div>

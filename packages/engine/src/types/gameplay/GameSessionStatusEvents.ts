@@ -86,8 +86,7 @@ import type {
 import type { IRepresentedMinefieldState } from './GameSessionStateTypes';
 import type { Facing } from './HexGridInterfaces';
 import type { IHexCoordinate } from './HexGridInterfaces';
-// Wave 8 PR-K4: indirect-fire dispatch events. Payloads extracted to
-// IndirectFireInterfaces.ts (PR-types-split G9).
+// Indirect-fire dispatch events.
 import type {
   IIndirectFireForwardObserverPayload,
   IIndirectFireNarcOverridePayload,
@@ -455,7 +454,7 @@ export interface IMotivePenaltyAppliedPayload {
 }
 
 /**
- * Per `add-vehicle-combat-behavior` §4/§5: vehicle has become immobilized
+ * Vehicle has become immobilized
  * (natural 12, Wheeled/Hover "heavy" aggravation, rotor kill, or two
  * engine hits).
  */
@@ -956,7 +955,7 @@ export type GameEventPayload =
   | IUnitControlChangedPayload
   | IUnitRevealedPayload
   | IGmCorrectionAppliedPayload
-  // Wave 8 PR-K4: indirect-fire dispatch events.
+  // Indirect-fire dispatch events.
   | IIndirectFireSpotterSelectedPayload
   | IIndirectFireSpotterLostPayload
   | IIndirectFireForwardObserverPayload

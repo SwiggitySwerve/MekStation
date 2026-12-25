@@ -109,7 +109,7 @@ export function StatsSummary({ stats }: StatsSummaryProps): React.ReactElement {
           Heat
         </div>
         <div
-          className={`text-sm font-bold ${heat.unavailableReason ? 'text-amber-400' : heatNegative ? 'text-red-400' : 'text-green-400'}`}
+          className={`text-sm font-bold ${heat.unavailableReason ? 'text-amber-400' : heatNegative ? 'text-warning' : 'text-green-400'}`}
         >
           {heat.text}
           <span className="text-text-theme-muted font-normal">

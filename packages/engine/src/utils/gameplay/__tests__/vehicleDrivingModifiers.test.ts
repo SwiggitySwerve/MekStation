@@ -46,6 +46,7 @@ const skidTarget = (
   forecastPsrTargetNumber(createSkiddingPSR('v1', 0, 0), {
     state: driver(motionType, overrides).unit,
     unit: { id: 'v1', piloting: 5 } as IGameUnit,
+    optionalRules: undefined,
   });
 
 describe('vehicle driving modifiers', () => {

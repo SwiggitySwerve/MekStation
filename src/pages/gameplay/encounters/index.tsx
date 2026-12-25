@@ -105,7 +105,7 @@ export default function EncountersListPage(): React.ReactElement {
       maxWidth="wide"
       headerContent={
         <Button
-          variant="primary"
+          variant={loadFailed ? 'secondary' : 'primary'}
           onClick={handleCreateEncounter}
           data-testid="create-encounter-btn"
           leftIcon={<AppIcon name="add" size="inline" />}
@@ -153,7 +153,9 @@ export default function EncountersListPage(): React.ReactElement {
         className="mb-4"
         action={
           loadFailed && (
-            <Button onClick={() => void loadEncounters()}>Try Again</Button>
+            <Button variant="primary" onClick={() => void loadEncounters()}>
+              Try Again
+            </Button>
           )
         }
       >

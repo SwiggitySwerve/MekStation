@@ -145,12 +145,8 @@ export interface IPilotCareerHistory extends IPilotCareer {
 }
 
 /**
- * Designation payload stored alongside an SPA. Wave 2b replaced the
- * original `{ kind: string; value: string }` stub with the typed
- * discriminated union exported from `./SPADesignation`. We keep
- * `IPilotAbilityDesignation` as a re-export alias so code paths that
- * still spell the old name (Wave 2a wiring, the SQLite repository, the
- * picker prop type) continue to compile after the swap.
+ * Designation payload stored alongside an SPA: another name for the typed
+ * discriminated union exported from `./SPADesignation`.
  */
 export type IPilotAbilityDesignation = ISPADesignation;
 
@@ -169,7 +165,7 @@ export interface IPilotAbilityRef {
   readonly designation?: IPilotAbilityDesignation;
   /** XP cost paid at acquisition. Used to refund the exact amount when an
    *  ability is removed during the creation flow. Nullable for legacy rows
-   *  inserted before Phase 5 Wave 2a. */
+   *  inserted before the cost was recorded. */
   readonly xpSpent?: number;
 }
 

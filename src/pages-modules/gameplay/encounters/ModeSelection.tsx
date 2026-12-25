@@ -12,15 +12,11 @@ interface ModeSelectionProps {
   onAutoResolve: () => void;
   onInteractive: () => void;
   onSpectate: () => void;
-  /**
-   * Per `add-p2p-game-session-sync` § 8.1: opens the Networked 1v1
-   * lobby flow. Optional — when omitted, the option button is hidden
-   * (e.g. on encounters that don't support multiplayer yet).
-   */
-  onNetworked1v1?: () => void;
+  /** Per `add-p2p-game-session-sync` § 8.1: opens the Networked 1v1 lobby. */
+  onNetworked1v1: () => void;
   /**
    * Tooltip explaining why `onNetworked1v1` is disabled (e.g. no active
-   * sync room). Per § 8.2. Ignored when `onNetworked1v1` is omitted.
+   * sync room). Per § 8.2.
    */
   networked1v1DisabledReason?: string | null;
   isResolving: boolean;
@@ -43,15 +39,9 @@ export function ModeSelection({
     modeDisabled ||
     isResolving ||
     isSaving ||
-    !onNetworked1v1 ||
     (networked1v1DisabledReason !== undefined &&
       networked1v1DisabledReason !== null &&
       networked1v1DisabledReason !== '');
-  // 4-up grid when the networked option is wired; 3-up otherwise so
-  // legacy callers keep their layout.
-  const gridCols = onNetworked1v1
-    ? 'grid-cols-1 gap-4 md:grid-cols-4'
-    : 'grid-cols-1 gap-4 md:grid-cols-3';
   return (
     <Card data-testid="mode-selection">
       <div className="p-6">
@@ -62,7 +52,7 @@ export function ModeSelection({
           Select how you want to resolve this encounter.
         </p>
 
-        <div className={`grid ${gridCols}`}>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
           <button
             onClick={onAutoResolve}
             disabled={isResolving || isSaving}
@@ -121,37 +111,33 @@ export function ModeSelection({
             </p>
           </button>
 
-          {onNetworked1v1 && (
-            <button
-              onClick={() => {
-                if (!isModeDisabled('p2p')) onNetworked1v1();
-              }}
-              aria-describedby={modeDisabled ? reasonId : undefined}
-              disabled={networkedDisabled}
-              title={
-                modeDisabled
-                  ? getModeNotice('p2p')?.sentence
-                  : networked1v1DisabledReason
-                    ? networked1v1DisabledReason
-                    : 'Open a peer-to-peer 1v1 lobby'
-              }
-              className="group border-border-theme-subtle rounded-lg border-2 p-6 text-left transition-all hover:border-fuchsia-500/50 hover:bg-fuchsia-500/5 disabled:cursor-not-allowed disabled:opacity-60"
-              data-testid="networked-1v1-btn"
-              aria-disabled={networkedDisabled}
-            >
-              <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-fuchsia-500/20">
-                <AppIcon name="players" className="text-fuchsia-400" />
-              </div>
-              <h3 className="text-text-theme-primary mb-1 font-medium">
-                Networked 1v1 <ModeAvailabilityNotice mode="p2p" compact />
-              </h3>
-              <ModeAvailabilityNotice mode="p2p" sentenceId={reasonId} />
-              <p className="text-text-theme-muted text-sm">
-                {networked1v1DisabledReason ??
-                  'Open a peer-to-peer lobby to choose units.'}
-              </p>
-            </button>
-          )}
+          <button
+            onClick={onNetworked1v1}
+            aria-describedby={modeDisabled ? reasonId : undefined}
+            disabled={networkedDisabled}
+            title={
+              modeDisabled
+                ? getModeNotice('p2p')?.sentence
+                : networked1v1DisabledReason
+                  ? networked1v1DisabledReason
+                  : 'Open a peer-to-peer 1v1 lobby'
+            }
+            className="group border-border-theme-subtle rounded-lg border-2 p-6 text-left transition-all hover:border-fuchsia-500/50 hover:bg-fuchsia-500/5 disabled:cursor-not-allowed disabled:opacity-60"
+            data-testid="networked-1v1-btn"
+            aria-disabled={networkedDisabled}
+          >
+            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-fuchsia-500/20">
+              <AppIcon name="players" className="text-fuchsia-400" />
+            </div>
+            <h3 className="text-text-theme-primary mb-1 font-medium">
+              Networked 1v1 <ModeAvailabilityNotice mode="p2p" compact />
+            </h3>
+            <ModeAvailabilityNotice mode="p2p" sentenceId={reasonId} />
+            <p className="text-text-theme-muted text-sm">
+              {networked1v1DisabledReason ??
+                'Open a peer-to-peer lobby to choose units.'}
+            </p>
+          </button>
         </div>
       </div>
     </Card>

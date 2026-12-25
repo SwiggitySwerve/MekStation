@@ -6,7 +6,6 @@ import type { IEncounter } from '@/types/encounter';
 
 import { battleToFight } from '@/lib/campaign/contracts/contractBattles';
 import { battleSetup } from '@/lib/campaign/encounter/buildEncounterFromScenario';
-import { buildEncounterDetailHref } from '@/lib/encounters/encounterRouteIdentity';
 import { EncounterStatus, TerrainPreset } from '@/types/encounter';
 import { campaignOptionalRules } from '@/utils/gameplay/quirkModifiers';
 
@@ -77,18 +76,6 @@ function browserMissionRouteId(): string | null {
 function browserSearchParam(name: string): string | null {
   if (typeof window === 'undefined') return null;
   return searchParam(window.location.search, name);
-}
-
-export function campaignEncounterHref({
-  encounterId,
-  campaignId,
-  missionId,
-}: {
-  readonly encounterId: string;
-  readonly campaignId: string;
-  readonly missionId: string;
-}): string {
-  return buildEncounterDetailHref(encounterId, { campaignId, missionId });
 }
 
 export function buildLaunchEncounter(

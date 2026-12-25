@@ -8,4 +8,4 @@
 
 export { SPAPicker } from './SPAPicker';
 
-export { SPA_CATEGORY_COLORS, SPA_CATEGORY_LABELS } from './types';
+export { SPA_CATEGORY_DOT_CLASSES, SPA_CATEGORY_LABELS } from './types';

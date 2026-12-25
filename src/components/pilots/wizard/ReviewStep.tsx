@@ -27,7 +27,7 @@ export function ReviewStep({
         Review &amp; Confirm
       </h3>
 
-      <Card variant="accent-left" accentColor="amber" className="p-5">
+      <Card variant="accent-left" className="p-5">
         <div className="flex items-start gap-4">
           <div className="bg-surface-raised flex h-16 w-16 flex-shrink-0 items-center justify-center rounded-lg">
             <AppIcon

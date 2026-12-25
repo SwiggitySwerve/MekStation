@@ -43,8 +43,6 @@ export interface AssignmentSlotProps {
   onClear?: () => void;
   /** Called when this slot should become the lead */
   onMakeLead?: () => void;
-  /** Additional CSS classes */
-  className?: string;
 }
 
 // =============================================================================
@@ -108,7 +106,6 @@ export function AssignmentSlot({
   onSelectUnit,
   onClear,
   onMakeLead,
-  className = '',
 }: AssignmentSlotProps): React.ReactElement {
   const hasPilot = !!pilot;
   const hasUnit = !!unitName;
@@ -145,7 +142,7 @@ export function AssignmentSlot({
     <Card
       variant={isSelected ? 'interactive' : 'default'}
       onClick={onClick}
-      className={`group ${isSelected ? 'ring-accent ring-2' : ''} ${className}`}
+      className={`group ${isSelected ? 'ring-accent ring-2' : ''}`}
     >
       <div>
         {/* Header: Slot number and position */}

@@ -16,6 +16,7 @@ import {
 import { customUnitConflictBody } from '@/services/units/customUnitCas';
 import { getVersionRepository } from '@/services/units/VersionRepository';
 import { IUnitOperationResult } from '@/types/persistence/UnitPersistence';
+import { isSavedDesignVersion } from '@/types/unit/UnitDefinition';
 
 /**
  * Request body type
@@ -48,8 +49,8 @@ export default async function handler(
     return res.status(400).json({ error: 'Missing version number' });
   }
 
-  const versionNum = parseInt(version, 10);
-  if (isNaN(versionNum) || versionNum < 1) {
+  const versionNum = Number(version);
+  if (!/^\d+$/.test(version) || !isSavedDesignVersion(versionNum)) {
     return res.status(400).json({ error: 'Invalid version number' });
   }
 

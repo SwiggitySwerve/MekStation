@@ -366,10 +366,6 @@ export function ScenarioConfigStep(): React.ReactElement {
 
   const config = game?.scenarioConfig;
 
-  const handleGenerate = () => {
-    generateScenario();
-  };
-
   // Per `polish-wave-6.2-gaps` (gaps #4 + #6): scenario archetype + AI tier
   // selectors. Both default to the pre-6.2 implicit value so users that
   // skip the controls get unchanged behavior.
@@ -398,7 +394,7 @@ export function ScenarioConfigStep(): React.ReactElement {
         </Button>
         <Button
           variant="primary"
-          onClick={handleGenerate}
+          onClick={generateScenario}
           disabled={isLoading}
           data-testid="generate-scenario-btn"
         >
