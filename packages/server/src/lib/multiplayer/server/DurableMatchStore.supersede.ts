@@ -24,7 +24,6 @@ import type Database from 'better-sqlite3';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
 import { hasCommittedGameEnded } from '@/lib/multiplayer/server/matchTerminalEvent';
-import { tableExists } from '@/services/persistence/sqliteSchema';
 
 import {
   COMMAND_RECEIPT_COLUMNS,
@@ -246,38 +245,4 @@ export function deleteSupersededRowsForMatches(
     deleteReceipts.run(matchId);
     deleteOutcomes.run(matchId);
   }
-}
-
-export interface ISupersededMatchEventRow {
-  readonly matchId: string;
-  readonly sequence: number;
-  readonly eventJson: string;
-  readonly supersededAt: string;
-}
-
-/** Sibling read for 15.2 / replay of superseded bytes. */
-export function readSupersededMatchEvents(
-  db: Database.Database,
-  matchId: string,
-): readonly ISupersededMatchEventRow[] {
-  if (!tableExists(db, EVENTS_SUPERSEDED_TABLE)) return [];
-  const rows = db
-    .prepare(
-      `SELECT match_id, sequence, event_json, superseded_at
-         FROM ${EVENTS_SUPERSEDED_TABLE}
-        WHERE match_id = ?
-        ORDER BY sequence ASC, rowid ASC`,
-    )
-    .all(matchId) as Array<{
-    match_id: string;
-    sequence: number;
-    event_json: string;
-    superseded_at: string;
-  }>;
-  return rows.map((row) => ({
-    matchId: row.match_id,
-    sequence: row.sequence,
-    eventJson: row.event_json,
-    supersededAt: row.superseded_at,
-  }));
 }

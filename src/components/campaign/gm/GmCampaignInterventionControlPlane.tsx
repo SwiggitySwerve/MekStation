@@ -385,10 +385,9 @@ export function GmCampaignInterventionControlPlane({
    * is refused before anything is appended.
    */
   const handleManualTakeover = (): void => {
-    if (control.kind !== 'previewed' || !control.preview.privateMetadata) {
-      return;
-    }
+    if (control.kind !== 'previewed') return;
     const { token, preview } = control;
+    if (!preview.privateMetadata || !preview.publicEffect) return;
     const accepted = dispatch({
       type: 'manual-recorded',
       token,
@@ -413,7 +412,7 @@ export function GmCampaignInterventionControlPlane({
         manualTakeoverNotes:
           'Manual takeover selected because projected effects conflict with the current cascade state.',
       },
-      publicEffect: buildManualPublicEffect(preview, campaign),
+      publicEffect: buildManualPublicEffect(preview.publicEffect, campaign),
       domainPayload: preview.domainPayload,
       createdAt,
       approvedAt: createdAt,
@@ -490,15 +489,16 @@ function withBattleQueue(campaign: ICampaign): IGmTimeCascadeInterventionState {
     : campaign;
 }
 
+/** The logged effect of a manual takeover: the correction's family, no change. */
 function buildManualPublicEffect(
-  preview: GmLedgerPreview,
+  { family }: GmLedgerPublicEffect,
   campaign: ICampaign,
 ): GmLedgerPublicEffect {
-  if (preview.domain === 'time') {
+  if (family === 'time-advance') {
     const currentDate = campaign.currentDate.toISOString();
     return {
       summary: 'GM manual review opened. No campaign state changed.',
-      family: 'time-advance',
+      family,
       days: 0,
       fromDate: currentDate,
       toDate: currentDate,
@@ -510,7 +510,7 @@ function buildManualPublicEffect(
 
   return {
     summary: 'GM manual review opened. No campaign state changed.',
-    family: 'funds-transaction',
+    family,
     changedStateRefs: [],
   };
 }

@@ -855,9 +855,9 @@ function openSocket(runtime: IClientRuntime): void {
     // `SessionJoin` below has already asked about.
     //
     // `deliveryResumeCursor` survives, and that is the whole point of
-    // it. The server does NOT renumber a reconnecting viewer's stream
-    // (`ViewerDeliveryCursors.forget` is teardown-only), so the record
-    // this cursor indexes into is still there to resume against.
+    // it. The server does not renumber a viewer's stream because they
+    // reconnect, so the record this cursor indexes into is still there
+    // to resume against; given another stream, they get it whole.
     // Clearing it would make every reconnect quote no delivery cursor
     // at all and the server would fall back to `lastSeq` - the
     // authority high-water this change exists to stop resuming from -

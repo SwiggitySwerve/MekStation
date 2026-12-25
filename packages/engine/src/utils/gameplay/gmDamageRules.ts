@@ -4,11 +4,9 @@ import type {
   IGmCorrectionAppliedPayload,
   IUnitGameState,
 } from '@/types/gameplay';
+import type { CombatLocation } from '@/types/gameplay/CombatLocationTypes';
 
-import {
-  getFrontCombatLocation,
-  isRearCombatLocation,
-} from '@/types/gameplay/CombatLocationHelpers';
+import { getFrontCombatLocation } from '@/types/gameplay/CombatLocationHelpers';
 
 import { getArmForSideTorso } from './torsoLoss';
 
@@ -19,9 +17,8 @@ export type Correction<F extends IGmCorrectionAppliedPayload['family']> =
 
 /** A rear location shares the structure of its front. */
 export function structureLocationOf(location: string): string {
-  return isRearCombatLocation(location)
-    ? getFrontCombatLocation(location)
-    : location;
+  // Also a vehicle's location, which comes back as it is.
+  return getFrontCombatLocation(location as CombatLocation);
 }
 
 /**
@@ -81,11 +78,16 @@ function locationValues(
  */
 const LIMB = /_(arm|leg)$/;
 
-/** Why one location cannot be set to these values, or undefined. */
+/**
+ * Why one location cannot be set to these values, or undefined. Values typed
+ * by hand are whole; those the battle works out may not be, because a support
+ * laser does a fraction of a point.
+ */
 export function damageRefusal(
   session: IGameSession,
   unit: IUnitGameState,
   { location, armor, structure }: Correction<'damage'>,
+  workedOut = false,
 ): string | undefined {
   const values = locationValues(
     unit,
@@ -108,10 +110,11 @@ export function damageRefusal(
     )
       return 'This arm went with its side torso, so it cannot be restored.';
   }
-  if (!Number.isSafeInteger(armor) || armor < 0 || armor > maxArmor)
+  const counts = workedOut ? Number.isFinite : Number.isSafeInteger;
+  if (!counts(armor) || armor < 0 || armor > maxArmor)
     return `Armor must be a whole number, 0 to ${maxArmor}.`;
   if (
-    !Number.isSafeInteger(structure) ||
+    !counts(structure) ||
     structure < (limb ? 0 : 1) ||
     structure > maxStructure
   )

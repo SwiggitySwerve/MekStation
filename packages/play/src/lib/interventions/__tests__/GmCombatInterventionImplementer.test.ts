@@ -370,7 +370,7 @@ describe('GM combat intervention implementer', () => {
     expect(unit.ammo.ac20).toBe(2);
     expect(unit.ammoState?.ac20Bin.remainingRounds).toBe(2);
     expect(playerRecord.publicEffect.summary).toBe(
-      'Unit atlas-1 heat/ammo corrected by the GM.',
+      'The game master corrected the battle.',
     );
     expect(JSON.stringify(playerRecord)).not.toContain('defaultOutcome');
     expect(JSON.stringify(playerRecord)).not.toContain('hiddenNotes');
@@ -453,7 +453,7 @@ describe('GM combat intervention implementer', () => {
 
       expect(result.state.units['atlas-1']).toMatchObject(expectedPatch);
       expect(result.record.publicEffect.summary).toBe(
-        `Unit atlas-1 lifecycle state corrected to ${lifecycle}.`,
+        'The game master corrected the battle.',
       );
     },
   );

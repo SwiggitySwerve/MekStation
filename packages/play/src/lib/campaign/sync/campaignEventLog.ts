@@ -4,8 +4,6 @@
  * `CampaignEventLog` wraps an `ICampaignEventStore` with the higher-level
  * operations the `CampaignMatchHost` and the sync session need:
  *
- *   - `append` — append one event, enforcing ascending gap-free
- *     sequence assignment.
  *   - `nextSequence` — the sequence the host should stamp on the next
  *     event it commits.
  *   - `getCampaignEvents` — ordered read from a sequence (task 2.2).
@@ -63,17 +61,6 @@ export class CampaignEventLog {
   async nextSequence(): Promise<number> {
     const highest = await this.store.highestSequence(this.campaignId);
     return highest + 1;
-  }
-
-  /**
-   * Append one committed event. The caller (the `CampaignMatchHost`) is
-   * responsible for stamping the event's `sequence` from `nextSequence`
-   * — `append` does not renumber, so a sequence collision (two writers
-   * racing) surfaces as `CampaignEventSequenceCollisionError` exactly
-   * as the spec scenario "Concurrent append is transactional" requires.
-   */
-  async append(event: ICampaignEvent): Promise<void> {
-    await this.store.appendEvent(this.campaignId, event);
   }
 
   /**

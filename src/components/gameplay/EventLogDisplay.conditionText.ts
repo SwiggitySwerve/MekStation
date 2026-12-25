@@ -248,7 +248,7 @@ const COMMAND_CHANGED_BY: Record<IUnitControlChangedPayload['reason'], string> =
   };
 
 /** What a game master set, without saying who or why. */
-function gmCorrectionText(
+export function gmCorrectionText(
   p: IGmCorrectionAppliedPayload,
   unitName: UnitName,
   sides: readonly GameSide[],
@@ -567,7 +567,7 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.LocationBreached]: condition<ILocationBreachedPayload>(
     'Hull breach',
     (p) =>
-      `${humanLocation(p.location)} breached${p.roll === undefined ? '' : rollComparison(p.roll, p.target)}`,
+      `${humanLocation(p.location)} ${p.held ? 'held' : 'breached'}${p.roll === undefined ? '' : rollComparison(p.roll, p.target)}`,
   ),
   [GameEventType.TransferDamage]: condition<ITransferDamagePayload>(
     'Damage carried inward',

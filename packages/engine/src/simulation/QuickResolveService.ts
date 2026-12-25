@@ -10,14 +10,14 @@
  * Determinism contract (CRITICAL):
  *   For a fixed `(config, runs, baseSeed)`, calling `runBatch` twice
  *   MUST produce a deeply equal `IBatchResult`. Each run gets its own
- *   `createLiveBattleEngine({ seed: baseSeed + i })` — never share an engine
+ *   engine seeded with `baseSeed + i` (`playBattle`) — never share an engine
  *   across runs, and never short-circuit per-run PRNG consumption.
  */
 
 import type { IGameEngineConfig, IAdaptedUnit } from '@/engine/types';
 import type { IGameUnit } from '@/types/gameplay/GameSessionInterfaces';
 
-import { createLiveBattleEngine } from '@/engine/createLiveBattleEngine';
+import { playBattle } from '@/engine/createLiveBattleEngine';
 import { derivePostBattleReport } from '@/utils/gameplay/postBattleReport';
 
 import type { IBatchOutcome, IBatchResult } from './batchOutcome';
@@ -178,12 +178,12 @@ export function playRun(
     // CRITICAL determinism contract: fresh engine per run, fresh
     // SeededRandom per engine. Never reuse PRNG state across runs.
     // The forecast plays by the rules of the battle it predicts.
-    const engine = createLiveBattleEngine({ ...battle.engineConfig, seed });
-    const session = engine.runToCompletion(
-      cloneForEngine(battle.playerUnits),
-      cloneForEngine(battle.opponentUnits),
-      cloneForEngine(battle.gameUnits),
-    );
+    const session = playBattle({
+      engineConfig: { ...battle.engineConfig, seed },
+      playerUnits: cloneForEngine(battle.playerUnits),
+      opponentUnits: cloneForEngine(battle.opponentUnits),
+      gameUnits: cloneForEngine(battle.gameUnits),
+    });
     const report = withCountedEventsOnly(derivePostBattleReport(session));
     return {
       runIndex,

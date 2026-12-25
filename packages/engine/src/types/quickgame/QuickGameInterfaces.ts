@@ -281,8 +281,10 @@ export interface IQuickGameActions {
    * three start actions below via `createEngineForQuickGame`.
    */
   setSeedOverride: (seed: number | null) => void;
-  /** Run auto-resolved battle via GameEngine */
+  /** Play the whole battle without the player and record its result */
   startBattle: () => Promise<void>;
+  /** Give up the battle `startBattle` is still playing; nothing is recorded */
+  stopBattle: () => void;
   /** Launch spectator mode (AI vs AI) via InteractiveSession */
   startSpectatorMode: () => Promise<void>;
   /** Launch a human-controlled skirmish via InteractiveSession */
