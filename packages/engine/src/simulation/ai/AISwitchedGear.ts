@@ -46,6 +46,7 @@ import { weaponTypeText } from '@/utils/gameplay/weaponTypeText';
 import { entryAt } from '@/utils/indexed';
 
 import type { IAttackEvent } from './AIPlayerEvents';
+import type { ITurnPlan } from './AttackAI.twist';
 import type { IAIUnitState, IWeapon } from './types';
 
 export type GearOrder =
@@ -315,9 +316,9 @@ function ecmOrders({
 
 /** The flip and the mounts' turns the chosen shots were planned with. */
 export function plannedTurnOrders(
-  attack: IAttackEvent | null,
+  plan: ITurnPlan | undefined,
 ): readonly (GearOrder & { readonly kind: 'SwitchEquipment' })[] {
-  const { flipArms, turnMounts = [] } = attack?.payload ?? {};
+  const { flipArms, turnMounts = [] } = plan ?? {};
   return [
     ...(flipArms ? [{ weaponId: ARM_FLIP_ORDER_ID, on: true }] : []),
     ...turnMounts,
@@ -351,6 +352,6 @@ export function chooseGearOrders(
     ...ecmOrders(situation),
     ...vibrobladeOrders(situation),
     ...shieldOrders(situation),
-    ...plannedTurnOrders(situation.attack),
+    ...plannedTurnOrders(situation.attack?.payload),
   ];
 }

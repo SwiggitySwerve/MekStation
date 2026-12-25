@@ -308,6 +308,9 @@ export const HexAttackIntentSchema = z.object({
   homing: z.literal(true).optional(),
   /** The unit's other weapons still get a target of their own. */
   keepsFiring: z.literal(true).optional(),
+  /** Turn the torso or main turret, and a front turret, before firing. */
+  secondaryFacing: TorsoTwistIntentSchema.shape.secondaryFacing.optional(),
+  frontTurretFacing: TorsoTwistIntentSchema.shape.secondaryFacing.optional(),
 });
 
 /** Fire energy weapons at everyone in hexes the aircraft flew over in a line. */

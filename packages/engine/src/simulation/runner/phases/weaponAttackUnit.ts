@@ -5,6 +5,7 @@ import {
   type IAntiMekOrder,
   letGoOrder,
 } from '@/engine/aiLegAttack';
+import { chooseShelterFire, infantryInBuildings } from '@/engine/aiShelterFire';
 import {
   GameEventType,
   GamePhase,
@@ -18,6 +19,7 @@ import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
 import { torsoTwistPayload } from '@/utils/gameplay/gameSessionTorsoTwist';
 import { turretTurnPayload } from '@/utils/gameplay/gameSessionVehiclePivot';
 import { applyFacingChanged } from '@/utils/gameplay/gameState/actionLocking';
+import { appendHexAttack } from '@/utils/gameplay/hexAttack';
 import { isSmallUnit } from '@/utils/gameplay/infantry/identity';
 import { sensorsDestroyedReason } from '@/utils/gameplay/sensorDamage';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
@@ -35,14 +37,17 @@ import {
 import { entryAt } from '@/utils/indexed';
 
 import type { IAttackEvent } from '../../ai/AIPlayerEvents';
+import type { ITurnPlan } from '../../ai/AttackAI.twist';
 import type { IAIPlayer } from '../../ai/IAIPlayer';
 import type { IAIUnitState, IWeapon } from '../../ai/types';
 import type { WeaponAttackManifestResolver } from './weaponAttackManifest';
 import type { IDeclaredWeaponShot } from './weaponAttackShots';
 
 import { withAttackSight } from '../../ai/AIAttackSight';
+import { plannedTurnOrders } from '../../ai/AISwitchedGear';
 import { DEFAULT_GUNNERY } from '../SimulationRunnerConstants';
 import { toAIUnitState } from '../SimulationRunnerSupport';
+import { applyRunnerCombatLog, runnerCombatLog } from './runnerUnitFall';
 import { createGameEvent } from './utils';
 import {
   buildWeaponLookup,
@@ -50,7 +55,10 @@ import {
   isInactiveWeaponPhaseUnit,
   weaponPhaseEnemyUnits,
 } from './weaponAttackContext';
-import { giveRunnerGearOrders } from './weaponAttackGear';
+import {
+  giveRunnerGearOrders,
+  recordRunnerGearOrders,
+} from './weaponAttackGear';
 import { declareWeaponAttackMount } from './weaponAttackMount';
 import { legalDeclaredTargetIdsForPrimarySelection } from './weaponAttackMountLegality';
 
@@ -62,7 +70,7 @@ function applyPlannedTorsoTwist(
     readonly events: IGameEvent[];
     readonly gameId: string;
   },
-  { payload: { secondaryFacing, frontTurretFacing } }: IAttackEvent,
+  { secondaryFacing, frontTurretFacing }: ITurnPlan,
 ): IGameState {
   const { currentState, events, gameId, unitId } = options;
   const unit = entryAt(currentState.units, unitId);
@@ -151,6 +159,8 @@ export function declareWeaponAttacksForUnit(options: {
   readonly shots: readonly IDeclaredWeaponShot[];
   /** What infantry does instead of firing. */
   readonly antiMek?: IAntiMekOrder;
+  /** The unit shoots at a building, which ends its fire. */
+  readonly shelled?: true;
 } {
   const unit = options.currentState.units[options.unitId];
   // A charging unit has no weapon turn (`physicalAttacks/chargeAndFire.ts`).
@@ -195,6 +205,8 @@ export function declareWeaponAttacksForUnit(options: {
   const fires = hasDeclaredWeaponAttackEvent(attackEvent);
   const antiMek = antiMekOrder(options, unit, fires ? attackEvent : null);
   if (antiMek) return { state: options.currentState, shots: [], antiMek };
+  const shelled = shellShelter(options, shooter, enemyUnits, attackEvent);
+  if (shelled) return { state: shelled, shots: [], shelled: true };
   const ordered = giveRunnerGearOrders({
     ...options,
     shooter,
@@ -213,7 +225,7 @@ export function declareWeaponAttacksForUnit(options: {
 
   const plannedState = applyPlannedTorsoTwist(
     { ...options, currentState: ordered },
-    attackEvent,
+    attackEvent.payload,
   );
   const declaredWeaponIds = attackEvent.payload.weapons;
   const hydratedWeapons = options.weaponsByUnit?.get(options.unitId);
@@ -271,6 +283,49 @@ export function declareWeaponAttacksForUnit(options: {
     if (shot) shots.push(shot);
   }
   return { state: plannedState, shots };
+}
+
+/**
+ * The state after the unit's shot at a building with infantry inside, turned as
+ * the shot needs; undefined when its volley does more.
+ */
+function shellShelter(
+  options: Parameters<typeof declareWeaponAttacksForUnit>[0],
+  shooter: IAIUnitState,
+  enemies: readonly IAIUnitState[],
+  attack: IAttackEvent | null,
+): IGameState | undefined {
+  const { botPlayer, currentState, grid, unitId } = options;
+  // Most battles have no such building: ask before copying the log.
+  if (!grid || infantryInBuildings(currentState, enemies, grid).size === 0)
+    return undefined;
+  const weapons = options.weaponsByUnit?.get(unitId) ?? [];
+  const choice = chooseShelterFire({
+    session: runnerCombatLog(currentState, options),
+    grid,
+    unit: entryAt(currentState.units, unitId),
+    weapons,
+    shooter,
+    enemies,
+    botPlayer,
+    attack,
+  });
+  if (!choice) return undefined;
+  const { order, turns } = choice;
+  const turned = applyPlannedTorsoTwist(
+    {
+      ...options,
+      currentState: recordRunnerGearOrders(
+        options,
+        unitId,
+        plannedTurnOrders(turns),
+      ),
+    },
+    order,
+  );
+  return applyRunnerCombatLog(turned, options, unitId, (log) =>
+    appendHexAttack(log, order, weapons, grid).events.slice(log.events.length),
+  );
 }
 
 /**
