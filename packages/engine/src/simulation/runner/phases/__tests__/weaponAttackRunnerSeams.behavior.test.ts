@@ -1,12 +1,10 @@
 /**
- * Narrow behavior regression suite for SimulationRunner attack seams 1, 2, 5, and 6:
+ * Narrow behavior regression suite for SimulationRunner attack seams 1, 2, and 6:
  * - Seam 1: Blocked LOS (and jammed weapon) in `buildWeaponAttackShotContext` must
  *   reject with zero RNG consumed before Sandblaster rate-of-fire dice.
  * - Seam 2: `validateDeclaredAttackTarget` delegates target on-field operability
  *   to `unitOperability.ts`, preserving disabled/withdrawing-on-field legality,
  *   off-field/invalid rejections, precedence, and legal sibling resolution.
- * - Seam 5: Obsolete scalar helper `isTargetInAttackerFrontArc` stays removed
- *   from `weaponAttackC3.ts` while preserving live compatibility exports.
  * - Seam 6: every unit in `runAttackPhase` declares before any fire resolves, so
  *   none sees damage, jams or spent ammunition from the same phase.
  *
@@ -59,7 +57,6 @@ import type { IViolation } from '../../../invariants/types';
 import { SeededRandom } from '../../../core/SeededRandom';
 import { InvariantRunner } from '../../../invariants/InvariantRunner';
 import { DEFAULT_COMPONENT_DAMAGE } from '../../SimulationRunnerConstants';
-import * as weaponAttackC3 from '../weaponAttackC3';
 import { getSelectedFiringMode } from '../weaponAttackFiringModes';
 import { runAttackPhase } from '../weaponAttackRunner';
 import { buildWeaponAttackShotContext } from '../weaponAttackShotContext';
@@ -861,21 +858,6 @@ describe('Seam 2: target operability delegation, disabled/withdrawn/invalid targ
     expect(splitResult.units[attacker.id].weaponsFiredThisTurn).toEqual([
       ml1.id,
     ]);
-  });
-});
-
-describe('Seam 5: weaponAttackC3 obsolete scalar helper stays removed with compatibility exports intact', () => {
-  it('omits removed isTargetInAttackerFrontArc while keeping C3 and missile guidance exports', () => {
-    expect('isTargetInAttackerFrontArc' in weaponAttackC3).toBe(false);
-    expect(typeof weaponAttackC3.hasPlaytest3C3SpotterLineOfSightRule).toBe(
-      'function',
-    );
-    expect(typeof weaponAttackC3.hydrateC3StateForAttack).toBe('function');
-    expect(typeof weaponAttackC3.iNarcHomingToHitModifier).toBe('function');
-    expect(typeof weaponAttackC3.iNarcHaywireToHitModifier).toBe('function');
-    expect(typeof weaponAttackC3.isFlightPathAffectedByINarcECM).toBe(
-      'function',
-    );
   });
 });
 

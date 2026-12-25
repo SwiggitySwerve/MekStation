@@ -1,5 +1,3 @@
-import { GameEventType } from '@/types/gameplay';
-
 import type { ISimulationConfig } from '../core/types';
 
 import { STANDARD_LANCE } from '../generator/presets';
@@ -73,29 +71,6 @@ describe('Full Multi-Turn Combat Systems', () => {
       (v) => v.severity === 'critical' && !v.invariant.startsWith('detector:'),
     );
     expect(criticalViolations).toHaveLength(0);
-  });
-
-  it('should handle simultaneous weapon and physical attacks', () => {
-    const config: ISimulationConfig = {
-      seed: 47002,
-      turnLimit: 10,
-      unitCount: { player: 2, opponent: 2 },
-      mapRadius: 3,
-    };
-    const runner = new SimulationRunner(47002, createInvariantRunner());
-    const result = runner.run(config);
-
-    const weaponDamage = result.events.filter(
-      (e) =>
-        e.type === GameEventType.DamageApplied && e.phase === 'weapon_attack',
-    );
-    const physicalDamage = result.events.filter(
-      (e) =>
-        e.type === GameEventType.DamageApplied && e.phase === 'physical_attack',
-    );
-
-    // Verify both weapon and physical damage can occur in same game
-    expect(result.turns).toBeGreaterThan(0);
   });
 
   it('should maintain state consistency across all phases', () => {

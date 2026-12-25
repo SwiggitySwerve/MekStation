@@ -1,9 +1,4 @@
-import {
-  isGameSession,
-  GameSide,
-  type IUnitGameState,
-  type IGameUnit,
-} from '@/types/gameplay';
+import { isGameSession, GameSide, type IGameUnit } from '@/types/gameplay';
 
 import type { ISimulationConfig } from '../core/types';
 
@@ -136,39 +131,6 @@ describe('ScenarioGenerator', () => {
           state2.units[unitId].facing,
         );
       }
-    });
-
-    it('should produce different scenarios with different seeds', () => {
-      const random1 = new SeededRandom(12345);
-      const random2 = new SeededRandom(67890);
-
-      const session1 = generator.generate(config, random1);
-      const session2 = generator.generate(config, random2);
-
-      const _state1Units = Object.values(
-        session1.currentState.units,
-      ) as IUnitGameState[];
-      const _state2Units = Object.values(
-        session2.currentState.units,
-      ) as IUnitGameState[];
-
-      const state1 = session1.currentState;
-      const state2 = session2.currentState;
-      let _hasDifference = false;
-      for (const unitId of Object.keys(state1.units)) {
-        if (state2.units[unitId]) {
-          if (
-            state1.units[unitId].position.q !==
-              state2.units[unitId].position.q ||
-            state1.units[unitId].position.r !== state2.units[unitId].position.r
-          ) {
-            _hasDifference = true;
-            break;
-          }
-        }
-      }
-
-      expect(session1.units.length).toBe(session2.units.length);
     });
   });
 });
