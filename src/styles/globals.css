@@ -125,11 +125,16 @@
   /* Danger words: as readable as secondary text in every palette, 9:1 on the default one. */
   --danger: #fca5a5;
 
-  /* Font Size (updated by GlobalStyleProvider) */
-  --font-size-base: 16px;
+  /* Font Size (updated by GlobalStyleProvider): a share of the browser's own
+     text size, which all rem sizes follow. */
+  --font-size-base: 100%;
 
   /* Touch Targets (WCAG 2.5.5 minimum) */
   --touch-target-min: 44px;
+}
+
+html {
+  font-size: var(--font-size-base);
 }
 
 body {
