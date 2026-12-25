@@ -30,7 +30,6 @@ import {
   isActivationComplete,
   phaseAlternation,
 } from '@/utils/gameplay/gameSessionActivation';
-import { declareHexAttack } from '@/utils/gameplay/hexAttack';
 import { hasReachedEdge } from '@/utils/gameplay/mapEdge';
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
@@ -44,7 +43,7 @@ import {
   declareAIAntiMekOrder,
   declareAIPhysicalAttack,
 } from './aiPhysicalAttack';
-import { chooseShelterFire } from './aiShelterFire';
+import { chooseShelterFire, declareShelterFire } from './aiShelterFire';
 import { toAIUnitState } from './GameEngine.helpers';
 import { canUnitAct, canUnitBeTargeted } from './GameEngine.phaseGuards';
 import { emitRetreatTriggers } from './GameEngine.retreat';
@@ -270,7 +269,7 @@ export function runAttackPhase(
       attack: atkEvt,
     });
     if (shelling && grid) {
-      updatedSession = declareHexAttack(
+      updatedSession = declareShelterFire(
         updatedSession,
         shelling,
         weapons,
