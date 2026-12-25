@@ -10,6 +10,7 @@ import {
 import { afterStrike } from '@/utils/gameplay/aerospace/flightAttack';
 import { aircraftNewRound } from '@/utils/gameplay/aerospace/flightState';
 import { withoutLostQuarry } from '@/utils/gameplay/bloodStalker';
+import { crippledLastTurn } from '@/utils/gameplay/crippledUnit';
 import { sweepINarcPods } from '@/utils/gameplay/iNarcPodSweep';
 import {
   clearPendingMovementCosts,
@@ -143,11 +144,13 @@ export function applyTurnStarted(
       ),
     );
     // A new round counts toward a tired crew's fatigue (Entity.java:8224).
-    if (held.crewFatigue)
-      units[unitId] = {
-        ...units[unitId],
+    units[unitId] = {
+      ...units[unitId],
+      ...(held.crewFatigue && {
         crewFatigue: { ...held.crewFatigue, round: event.turn },
-      };
+      }),
+      ...crippledLastTurn(held, state.turn),
+    };
   }
 
   return {

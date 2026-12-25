@@ -41,6 +41,7 @@ import { withAbandonedUnits } from './aiAbandon';
 import { withArtilleryOrder } from './aiArtillery';
 import { declareAuthoritativeAIAttack } from './aiAttackDeclaration';
 import { holdsFireToLeave } from './aiHoldFire';
+import { sparedBy } from './aiHonor';
 import { executeAuthoritativeAIMovement } from './aiMovementResolution';
 import {
   declareAIAntiMekOrder,
@@ -224,6 +225,7 @@ export function runAttackPhase(
       continue;
     }
 
+    const spared = sparedBy(updatedSession, unit.side);
     const weapons = weaponsByUnit.get(unitId) ?? [];
     const gunnery = gunneryByUnit.get(unitId) ?? 4;
     // An aircraft fires, and is fired at, where it passes.
@@ -239,6 +241,7 @@ export function runAttackPhase(
         return (
           canUnitBeTargeted(target) &&
           target.side !== unit.side &&
+          !spared.has(a.unitId) &&
           mayTarget(a.unitId)
         );
       })
@@ -258,7 +261,10 @@ export function runAttackPhase(
     const antiMek = declareAIAntiMekOrder(
       antiMekTurn,
       Object.values(updatedSession.currentState.units).filter(
-        (target) => canUnitBeTargeted(target) && target.side !== unit.side,
+        (target) =>
+          canUnitBeTargeted(target) &&
+          target.side !== unit.side &&
+          !spared.has(target.id),
       ),
       atkEvt,
     );

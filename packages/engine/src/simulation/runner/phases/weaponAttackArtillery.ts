@@ -1,9 +1,10 @@
+import type { IGameState } from '@/types/gameplay';
+
 /**
  * Artillery in the simulator, by the rules of a player's battle: the order and
  * the shots of `hexAttack.ts`, the blasts after all fire of the phase.
  */
-import type { IGameState } from '@/types/gameplay';
-
+import { sparedBy } from '@/engine/aiHonor';
 import {
   bringsSupport,
   mayOrderArtillery,
@@ -52,10 +53,12 @@ export function declareRunnerArtillery(
   const log = runnerCombatLog(state, context);
   if (!mayOrderArtillery(log, unitId, weapons)) return state;
   const side = entryAt(state.units, unitId).side;
+  const spared = sparedBy(log, side);
   const known = Object.fromEntries(
     Object.entries(state.units).filter(
-      ([, unit]) =>
-        unit.side === side || (!unit.destroyed && !unit.hasRetreated),
+      ([id, unit]) =>
+        unit.side === side ||
+        (!unit.destroyed && !unit.hasRetreated && !spared.has(id)),
     ),
   );
   const order = chooseArtilleryOrder({

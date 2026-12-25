@@ -1,6 +1,7 @@
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 
 import { getHeatMovementPenalty } from '@/constants/heat';
+import { sparedBy } from '@/engine/aiHonor';
 import {
   type Facing,
   GameEventType,
@@ -134,13 +135,14 @@ export function runMovementUnitTurn(
   if (shaken) return shaken;
   const aiUnit = toAIUnitState(unit, weaponsByUnit?.get(unitId));
   const opening = recordedOpening(events);
+  const spared = sparedBy({ currentState, events }, unit.side);
   const moveEvent = requestAIMovement(
     botPlayer,
     aiUnit,
     grid,
     capabilityContext.capability,
     Object.values(currentState.units)
-      .filter((other) => other.side !== unit.side)
+      .filter((other) => other.side !== unit.side && !spared.has(other.id))
       .map((other) =>
         toAIUnitState(other, weaponsByUnit?.get(other.id), opening),
       )
