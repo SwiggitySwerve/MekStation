@@ -8,7 +8,7 @@
 import {
   type BlkExportService,
   getBlkExportService,
-} from '@/services/conversion/BlkExportService';
+} from '@/services/conversion/BlkExportServiceCore';
 import { ProtoMechLocation } from '@/types/construction/UnitLocation';
 
 import { createMockProtoMechState } from './BlkExportService.test-helpers';

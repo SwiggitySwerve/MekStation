@@ -1,5 +1,5 @@
 import { catalogUnitById } from '@/__tests__/helpers/catalogUnits.test-helpers';
-import { calculateAmmoBVWithExcessiveCap } from '@/utils/construction/battleValueAmmo';
+import { calculateAmmoBVPools } from '@/utils/construction/battleValueAmmo';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 
 // MegaMek 48fcb2f64 BVCalculator.java:1199,1233 groups AmmoType:rackSize.
@@ -27,10 +27,10 @@ describe('Mek native ammo cap groups and vehicle flamers', () => {
 
   it('retains legacy launcher matching when no native torpedo pool exists', () => {
     expect(
-      calculateAmmoBVWithExcessiveCap(
+      calculateAmmoBVPools(
         [{ id: 'lrm-15', bv: 136 }],
         [{ id: 'lrtorpedo-15-ammo', bv: 17, weaponType: 'lrtorpedo-15' }],
-      ),
+      ).total,
     ).toBe(17);
   });
 });

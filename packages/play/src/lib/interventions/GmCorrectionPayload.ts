@@ -1,43 +1,13 @@
-import type {
-  IGmCorrectionAppliedPayload,
-  IUnitGameState,
-} from '@/types/gameplay';
+import type { IGmCorrectionAppliedPayload } from '@/types/gameplay';
 import type { GmCombatInterventionCorrection } from '@/types/interventions';
 
-import {
-  getFrontCombatLocation,
-  isRearCombatLocation,
-} from '@/types/gameplay/CombatLocationHelpers';
-
-/** A rear location shares the structure of its front. */
-export function structureLocationOf(location: string): string {
-  return isRearCombatLocation(location)
-    ? getFrontCombatLocation(location)
-    : location;
-}
-
-/**
- * The armor and structure a unit has by location, read where the engine reads
- * them. Only BattleMechs and vehicles keep both.
- */
-export function heldDamageValues(unit: IUnitGameState):
-  | {
-      readonly armor: Readonly<Record<string, number>>;
-      readonly structure: Readonly<Record<string, number>>;
-    }
-  | undefined {
-  const combat = unit.combatState;
-  if (!combat) return unit;
-  return combat.kind === 'vehicle'
-    ? (combat.state as Pick<IUnitGameState, 'armor' | 'structure'>)
-    : undefined;
-}
+import { structureLocationOf } from '@/utils/gameplay/gmDamageRules';
 
 /**
  * The battle event payload for a correction, or undefined when the correction
  * has none: heat alone, the rounds of one ammunition bin, a hex with a facing,
- * armor and structure at one location, winner with first mover, a rescue, and
- * an objective's controller with its turns held do.
+ * armor and structure at one location, winner with first mover, a rescue, an
+ * attack, and an objective's controller with its turns held do.
  */
 export function toGmCorrectionPayload(
   correction: GmCombatInterventionCorrection,
@@ -96,6 +66,9 @@ export function toGmCorrectionPayload(
           structure: front,
         };
   }
+  // One that changes nothing goes too, so that the engine says why.
+  if (correction.family === 'attack-resolution')
+    return { ...correction, family: 'attack' };
   if (correction.family === 'turn-order') {
     const { initiativeWinner, firstMover, ...rest } = correction;
     // An order that also sets a phase or an activation has no event.

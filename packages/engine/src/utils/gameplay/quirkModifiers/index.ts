@@ -10,7 +10,6 @@ export {
   CAMPAIGN_BATTLE_RULES,
   campaignOptionalRules,
   campaignUnitQuirks,
-  maintenanceCycleMultiplier,
   maintenanceQuirkModifiers,
   maintenanceQuirksOf,
   saleQuirkModifiers,

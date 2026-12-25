@@ -6,7 +6,6 @@ import {
   mapEngineType,
   mapGyroType,
   mapHeatSinkType,
-  mapStructureType,
   mapTechBase,
   resolveArmorType,
 } from '@/services/units/unitLoaderService/componentMappers';
@@ -23,7 +22,10 @@ import {
 import { EngineType } from '@/types/construction/EngineType';
 import { GyroType } from '@/types/construction/GyroType';
 import { HeatSinkType } from '@/types/construction/HeatSinkType';
-import { InternalStructureType } from '@/types/construction/InternalStructureType';
+import {
+  InternalStructureType,
+  mapSerializedStructureType,
+} from '@/types/construction/InternalStructureType';
 import { isSuperHeavy } from '@/utils/construction/constructionRules/tonnage';
 import { roundStandardConstructionMass } from '@/utils/construction/roundedMass';
 
@@ -158,7 +160,7 @@ export function mechStructureCost(
     unpriced.add('internal structure');
     return 0;
   }
-  const type = mapStructureType(source, mapTechBase(unit.techBase));
+  const type = mapSerializedStructureType(source, mapTechBase(unit.techBase));
   if (fellBack(type === InternalStructureType.STANDARD, source)) {
     unpriced.add(`internal structure ${source}`);
     return 0;

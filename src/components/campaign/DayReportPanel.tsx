@@ -294,7 +294,7 @@ export function DayReportPanel({
           </h3>
           <button
             onClick={onDismiss}
-            className="text-text-theme-secondary hover:text-text-theme-primary p-1 transition-colors"
+            className="text-text-theme-secondary hover:text-text-theme-primary flex items-center justify-center p-1 transition-colors pointer-coarse:min-h-11 pointer-coarse:min-w-11"
             aria-label="Dismiss report"
           >
             <AppIcon name="close" />

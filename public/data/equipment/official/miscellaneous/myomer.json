@@ -17,7 +17,8 @@
       "battleValue": 0,
       "introductionYear": 3050,
       "special": ["+2 walking MP at 9+ heat", "Double physical attack damage"],
-      "variableEquipmentId": "tsm"
+      "variableEquipmentId": "tsm",
+      "allowedUnitTypes": ["BattleMech", "OmniMech", "IndustrialMech"]
     },
     {
       "id": "industrial-tsm",
@@ -31,7 +32,8 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 3045,
-      "special": ["Improved lifting capacity"]
+      "special": ["Improved lifting capacity"],
+      "allowedUnitTypes": ["BattleMech", "OmniMech", "IndustrialMech"]
     }
   ]
 }

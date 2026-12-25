@@ -93,9 +93,12 @@ export function applyNeuralInterfaceStateChanged(
   );
 }
 
+/** Every side starts a battle at `STEADY`. */
+export const STARTING_MORALE: MoraleLevel = 'STEADY';
+
 export const DEFAULT_BATTLE_MORALE: Readonly<SideRecord<MoraleLevel>> = {
-  [GameSide.Player]: 'STEADY',
-  [GameSide.Opponent]: 'STEADY',
+  [GameSide.Player]: STARTING_MORALE,
+  [GameSide.Opponent]: STARTING_MORALE,
 };
 
 export function applyMoraleShifted(

@@ -20,19 +20,6 @@ export function getScopeDisplay(link: IShareLink): string {
   }
 }
 
-export function getLevelVariant(level: string): 'emerald' | 'amber' | 'violet' {
-  switch (level) {
-    case 'read':
-      return 'emerald';
-    case 'write':
-      return 'amber';
-    case 'admin':
-      return 'violet';
-    default:
-      return 'emerald';
-  }
-}
-
 export function getLinkStatus(link: IShareLink): {
   label: string;
   variant: 'emerald' | 'red' | 'amber' | 'slate';

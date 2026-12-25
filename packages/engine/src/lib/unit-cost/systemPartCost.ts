@@ -7,10 +7,7 @@
  */
 import type { IDesignTechnology } from '@/lib/finances/equipmentPrice';
 
-import {
-  mapStructureType,
-  mapTechBase,
-} from '@/services/units/unitLoaderService/componentMappers';
+import { mapTechBase } from '@/services/units/unitLoaderService/componentMappers';
 import {
   unitPriceGroup,
   type IGroupedDesign,
@@ -18,6 +15,7 @@ import {
 import {
   getStructurePoints,
   InternalStructureType,
+  mapSerializedStructureType,
 } from '@/types/construction/InternalStructureType';
 
 import { battleArmorPartCost } from './battleArmorCost';
@@ -98,7 +96,7 @@ function structurePoint(
 ): number | undefined {
   const source = unit.structure?.type;
   if (source === undefined) return undefined;
-  const type = mapStructureType(source, mapTechBase(unit.techBase));
+  const type = mapSerializedStructureType(source, mapTechBase(unit.techBase));
   if (fellBack(type === InternalStructureType.STANDARD, source))
     return undefined;
   const name = location.replace(/[^a-z]/g, '');

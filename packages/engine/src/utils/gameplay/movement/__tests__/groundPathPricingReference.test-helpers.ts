@@ -1,6 +1,9 @@
-import type { Facing, IHexCoordinate, IHexGrid } from '@/types/gameplay';
-
-import type { UnitMovementType } from '../types';
+import type {
+  Facing,
+  IHexCoordinate,
+  IHexGrid,
+  MovementTravelMode,
+} from '@/types/gameplay';
 
 import { getHexMovementCost, type IMovementCostContext } from '../calculations';
 import { calculateGroundPathTurningMpCost } from '../eventPath';
@@ -14,7 +17,7 @@ import { calculateGroundPathTurningMpCost } from '../eventPath';
 export function referenceGroundPathMpCost(
   grid: IHexGrid,
   path: readonly IHexCoordinate[],
-  movementType: UnitMovementType,
+  movementType: MovementTravelMode,
   fromFacing: Facing,
   toFacing: Facing,
   context?: IMovementCostContext,

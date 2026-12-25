@@ -367,13 +367,6 @@ function artilleryCapGroup(id: string): string | undefined {
     : undefined;
 }
 
-export function calculateAmmoBVWithExcessiveCap(
-  weapons: Array<{ id: string; bv: number }>,
-  ammo: Array<{ id: string; bv: number; weaponType: string }>,
-): number {
-  return calculateAmmoBVPools(weapons, ammo).total;
-}
-
 /** Existing Mech diagnostic pool policy, separate from arithmetic inputs. */
 export function projectMechAmmoBVPools(
   pools:

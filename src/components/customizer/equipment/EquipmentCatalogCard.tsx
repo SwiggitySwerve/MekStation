@@ -6,6 +6,7 @@ import { getEquipmentLoader } from '@/services/equipment/EquipmentLoaderService'
 import { wholeCBills } from '@/types/campaign/Money';
 import { IEquipmentItem } from '@/types/equipment';
 import { getEquipmentAccentClasses } from '@/utils/colors/equipmentColors';
+import { isBattleArmorRound } from '@/utils/equipment/ammunitionCompatibility';
 import {
   equipmentRowName,
   equipmentTechLabel,
@@ -61,6 +62,10 @@ export function EquipmentCatalogCard({
   const shotsPerTon = getEquipmentLoader().getAmmunitionById(
     equipment.id,
   )?.shotsPerTon;
+  // A battle armor bin holds single shots, not a ton of them.
+  const capacity = isBattleArmorRound(equipment)
+    ? `${shotsPerTon} ${shotsPerTon === 1 ? 'shot' : 'shots'}`
+    : `${shotsPerTon} shots/t`;
   const range = weapon?.ranges
     ? `${weapon.ranges.short} / ${weapon.ranges.medium} / ${weapon.ranges.long}`
     : '—';
@@ -101,7 +106,7 @@ export function EquipmentCatalogCard({
   ];
   const statLines: StatField[][] =
     shotsPerTon !== undefined
-      ? [[plainField(`${shotsPerTon} shots/t`), ...sizeFields]]
+      ? [[plainField(capacity), ...sizeFields]]
       : weapon
         ? [
             [
@@ -189,7 +194,7 @@ export function EquipmentCatalogCard({
               className={`hidden lg:block ${workbenchStyles.catalogMeta}`}
             >
               {equipment.category}
-              {shotsPerTon !== undefined && ` · ${shotsPerTon} shots/t`}
+              {shotsPerTon !== undefined && ` · ${capacity}`}
               {mountedCount > 0 && (
                 <>
                   {' · '}

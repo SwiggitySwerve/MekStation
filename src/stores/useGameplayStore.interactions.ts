@@ -59,9 +59,8 @@ export function selectUnitLogic(unitId: string | null, set: SetFn): void {
 }
 
 /**
- * Movement-phase entry point: stash the selected unit, query the
- * engine for valid destination hexes, and flip the interactive phase
- * to SelectMovement so the hex map renders the move overlay.
+ * Movement-phase entry point: stash the selected unit, clear the stored
+ * movement hexes and flip the interactive phase to SelectMovement.
  */
 export function selectUnitForMovementLogic(
   unitId: string,
@@ -82,12 +81,10 @@ export function selectUnitForMovementLogic(
     return;
   }
 
-  const actions = interactiveSession.getAvailableActions(unitId);
-
   set((state) => ({
     ui: { ...state.ui, selectedUnitId: unitId },
     interactivePhase: InteractivePhase.SelectMovement,
-    validMovementHexes: actions.validMoves,
+    validMovementHexes: [],
   }));
 }
 

@@ -31,7 +31,6 @@ describe('equipment slots in manifest', () => {
       DEFAULT_COMPONENT_DAMAGE,
       makeDiceRoller([1]),
       1,
-      undefined,
       { secondaryEffects: false },
     );
 
@@ -64,7 +63,6 @@ describe('equipment slots in manifest', () => {
       DEFAULT_COMPONENT_DAMAGE,
       makeDiceRoller([1]),
       1,
-      undefined,
       { secondaryEffects: false },
     );
 

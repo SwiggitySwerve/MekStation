@@ -1,13 +1,13 @@
 import type {
   GamePhase,
   GameSide,
-  IAttackResolvedPayload,
   IAmmoSlotState,
   IComponentDamageState,
   IGameState,
   IUnitGameState,
   IUnitDestroyedPayload,
 } from '@/types/gameplay/GameSessionInterfaces';
+import type { IGmCorrectionAppliedPayload } from '@/types/gameplay/GameSessionStatusEvents';
 import type {
   Facing,
   IHexCoordinate,
@@ -41,33 +41,10 @@ export interface IGmCombatInterventionUnitState extends IUnitGameState {
   readonly rescued?: boolean;
 }
 
-export interface IGmCombatAttackResolutionCorrectionState extends Pick<
-  IAttackResolvedPayload,
-  | 'attackerId'
-  | 'targetId'
-  | 'weaponId'
-  | 'roll'
-  | 'toHitNumber'
-  | 'hit'
-  | 'location'
-  | 'damage'
-  | 'heat'
-  | 'attackerArc'
-  | 'ammoBinId'
-  | 'rolls'
-> {
-  readonly attackId: string;
-  readonly relatedEventIds?: readonly string[];
-  readonly supersededEventIds?: readonly string[];
-}
-
 export interface IGmCombatInterventionState extends Omit<IGameState, 'units'> {
   readonly units: Record<string, IGmCombatInterventionUnitState>;
   readonly initiativeOrder?: readonly string[];
   readonly activeUnitId?: string | null;
-  readonly attackResolutionCorrections?: Readonly<
-    Record<string, IGmCombatAttackResolutionCorrectionState>
-  >;
   readonly gmInterventionEvents?: readonly IGmCombatProjectedEffect[];
 }
 
@@ -115,9 +92,11 @@ export interface IGmCombatLifecycleCorrection {
   readonly destructionCause?: IUnitDestroyedPayload['cause'];
 }
 
-export interface IGmCombatAttackResolutionCorrection extends IGmCombatAttackResolutionCorrectionState {
-  readonly family: 'attack-resolution';
-}
+/** One attack of this turn ruled to have done something else. */
+export type IGmCombatAttackResolutionCorrection = Omit<
+  Extract<IGmCorrectionAppliedPayload, { readonly family: 'attack' }>,
+  'family'
+> & { readonly family: 'attack-resolution' };
 
 export interface IGmCombatObjectiveStateCorrection {
   readonly family: 'objective-state';
@@ -266,9 +245,11 @@ export interface IGmCombatLifecycleEffect extends IGmCombatProjectedEffectBase<'
 
 export interface IGmCombatAttackResolutionEffect extends IGmCombatProjectedEffectBase<'gm.combat.attack_resolution_corrected'> {
   readonly family: 'attack-resolution';
-  readonly attackId: string;
-  readonly before?: IGmCombatAttackResolutionCorrectionState;
-  readonly after: IGmCombatAttackResolutionCorrectionState;
+  /** The target of the attack. */
+  readonly unitId: string;
+  readonly attackSequence: number;
+  readonly before: Pick<IGmCombatInterventionUnitState, 'armor' | 'structure'>;
+  readonly after: Pick<IGmCombatInterventionUnitState, 'armor' | 'structure'>;
 }
 
 export interface IGmCombatObjectiveStateEffect extends IGmCombatProjectedEffectBase<'gm.combat.objective_state_corrected'> {

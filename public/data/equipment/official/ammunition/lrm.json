@@ -97,7 +97,23 @@
       "battleValue": 6,
       "isExplosive": true,
       "introductionYear": 2295,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "ammo-lrm-10",
@@ -114,7 +130,23 @@
       "battleValue": 11,
       "isExplosive": true,
       "introductionYear": 2295,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "ammo-lrm-15",
@@ -131,7 +163,23 @@
       "battleValue": 17,
       "isExplosive": true,
       "introductionYear": 2295,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "ammo-lrm-20",
@@ -148,7 +196,23 @@
       "battleValue": 23,
       "isExplosive": true,
       "introductionYear": 2295,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "enhancedlrm5",
@@ -165,7 +229,23 @@
       "battleValue": 7,
       "isExplosive": true,
       "introductionYear": 3082,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "enhancedlrm10",
@@ -182,7 +262,23 @@
       "battleValue": 13,
       "isExplosive": true,
       "introductionYear": 3082,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "enhancedlrm15",
@@ -199,7 +295,23 @@
       "battleValue": 20,
       "isExplosive": true,
       "introductionYear": 3082,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "enhancedlrm20",
@@ -216,7 +328,23 @@
       "battleValue": 26,
       "isExplosive": true,
       "introductionYear": 3082,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "ammo-extended-lrm-5",
@@ -233,7 +361,23 @@
       "battleValue": 8,
       "isExplosive": true,
       "introductionYear": 3054,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "ammo-extended-lrm-10",
@@ -250,7 +394,23 @@
       "battleValue": 17,
       "isExplosive": true,
       "introductionYear": 3054,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "ammo-extended-lrm-15",
@@ -267,7 +427,23 @@
       "battleValue": 25,
       "isExplosive": true,
       "introductionYear": 3054,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "ammo-extended-lrm-20",
@@ -284,7 +460,23 @@
       "battleValue": 34,
       "isExplosive": true,
       "introductionYear": 3054,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "clan-streak-lrm-5",
@@ -306,6 +498,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Streak LRM 5 Ammo",
         "Java ammoType:rackSize LRM_STREAK:5",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -323,7 +531,23 @@
       "battleValue": 22,
       "isExplosive": true,
       "introductionYear": 3057,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "clan-streak-lrm-15",
@@ -340,7 +564,23 @@
       "battleValue": 32,
       "isExplosive": true,
       "introductionYear": 3057,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "clan-streak-lrm-20",
@@ -357,7 +597,23 @@
       "battleValue": 43,
       "isExplosive": true,
       "introductionYear": 3057,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "clan-streak-lrm-1",
@@ -374,7 +630,8 @@
       "battleValue": 0.016,
       "isExplosive": true,
       "introductionYear": 3057,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["ProtoMech"]
     },
     {
       "id": "clan-streak-lrm-2",
@@ -391,7 +648,8 @@
       "battleValue": 0.033,
       "isExplosive": true,
       "introductionYear": 3057,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["ProtoMech"]
     },
     {
       "id": "clan-streak-lrm-3",
@@ -408,7 +666,8 @@
       "battleValue": 0.05,
       "isExplosive": true,
       "introductionYear": 3057,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["ProtoMech"]
     },
     {
       "id": "clan-streak-lrm-4",
@@ -425,7 +684,8 @@
       "battleValue": 0.067,
       "isExplosive": true,
       "introductionYear": 3057,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["ProtoMech"]
     },
     {
       "id": "clan-streak-lrm-6",
@@ -442,7 +702,8 @@
       "battleValue": 0.1,
       "isExplosive": true,
       "introductionYear": 3057,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["ProtoMech"]
     },
     {
       "id": "clan-streak-lrm-7",
@@ -459,7 +720,8 @@
       "battleValue": 0.117,
       "isExplosive": true,
       "introductionYear": 3057,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["ProtoMech"]
     },
     {
       "id": "clan-streak-lrm-8",
@@ -476,7 +738,8 @@
       "battleValue": 0.133,
       "isExplosive": true,
       "introductionYear": 3057,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["ProtoMech"]
     },
     {
       "id": "clan-streak-lrm-9",
@@ -493,7 +756,8 @@
       "battleValue": 0.15,
       "isExplosive": true,
       "introductionYear": 3057,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["ProtoMech"]
     },
     {
       "id": "clan-streak-lrm-11",
@@ -510,7 +774,8 @@
       "battleValue": 0.183,
       "isExplosive": true,
       "introductionYear": 3057,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["ProtoMech"]
     },
     {
       "id": "clan-streak-lrm-12",
@@ -527,7 +792,8 @@
       "battleValue": 0.2,
       "isExplosive": true,
       "introductionYear": 3057,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["ProtoMech"]
     },
     {
       "id": "clan-streak-lrm-13",
@@ -544,7 +810,8 @@
       "battleValue": 0.216,
       "isExplosive": true,
       "introductionYear": 3057,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["ProtoMech"]
     },
     {
       "id": "clan-streak-lrm-14",
@@ -561,7 +828,8 @@
       "battleValue": 0.233,
       "isExplosive": true,
       "introductionYear": 3057,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["ProtoMech"]
     },
     {
       "id": "clan-streak-lrm-16",
@@ -578,7 +846,8 @@
       "battleValue": 0.266,
       "isExplosive": true,
       "introductionYear": 3057,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["ProtoMech"]
     },
     {
       "id": "clan-streak-lrm-17",
@@ -595,7 +864,8 @@
       "battleValue": 0.283,
       "isExplosive": true,
       "introductionYear": 3057,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["ProtoMech"]
     },
     {
       "id": "clan-streak-lrm-18",
@@ -612,7 +882,8 @@
       "battleValue": 0.3,
       "isExplosive": true,
       "introductionYear": 3057,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["ProtoMech"]
     },
     {
       "id": "clan-streak-lrm-19",
@@ -629,7 +900,8 @@
       "battleValue": 0.316,
       "isExplosive": true,
       "introductionYear": 3057,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["ProtoMech"]
     },
     {
       "id": "clan-ammo-protomech-lrm-1",
@@ -646,7 +918,23 @@
       "battleValue": 2,
       "isExplosive": true,
       "introductionYear": 3060,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "clan-ammo-protomech-lrm-2",
@@ -675,6 +963,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo ProtoMech LRM-2",
         "Java ammoType:rackSize LRM:2",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -704,6 +1008,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo ProtoMech LRM-3",
         "Java ammoType:rackSize LRM:3",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -733,6 +1053,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo ProtoMech LRM-4",
         "Java ammoType:rackSize LRM:4",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -755,6 +1091,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo ProtoMech LRM-6",
         "Java ammoType:rackSize LRM:6",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -772,7 +1124,23 @@
       "battleValue": 10,
       "isExplosive": true,
       "introductionYear": 3060,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "clan-ammo-protomech-lrm-8",
@@ -789,7 +1157,23 @@
       "battleValue": 11,
       "isExplosive": true,
       "introductionYear": 3060,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "clan-ammo-protomech-lrm-9",
@@ -806,7 +1190,23 @@
       "battleValue": 12,
       "isExplosive": true,
       "introductionYear": 3060,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "clan-ammo-protomech-lrm-11",
@@ -823,7 +1223,23 @@
       "battleValue": 18,
       "isExplosive": true,
       "introductionYear": 3060,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "clan-ammo-protomech-lrm-12",
@@ -845,6 +1261,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo ProtoMech LRM-12",
         "Java ammoType:rackSize LRM:12",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -862,7 +1294,23 @@
       "battleValue": 20,
       "isExplosive": true,
       "introductionYear": 3060,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "clan-ammo-protomech-lrm-14",
@@ -879,7 +1327,23 @@
       "battleValue": 21,
       "isExplosive": true,
       "introductionYear": 3060,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "clan-ammo-protomech-lrm-16",
@@ -896,7 +1360,23 @@
       "battleValue": 27,
       "isExplosive": true,
       "introductionYear": 3060,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "clan-ammo-protomech-lrm-17",
@@ -913,7 +1393,23 @@
       "battleValue": 27,
       "isExplosive": true,
       "introductionYear": 3060,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "clan-ammo-protomech-lrm-18",
@@ -930,7 +1426,23 @@
       "battleValue": 27,
       "isExplosive": true,
       "introductionYear": 3060,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "clan-ammo-protomech-lrm-19",
@@ -947,7 +1459,23 @@
       "battleValue": 27,
       "isExplosive": true,
       "introductionYear": 3060,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "ammo-lrm-5-primitive",
@@ -964,7 +1492,23 @@
       "battleValue": 6,
       "isExplosive": true,
       "introductionYear": 2295,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "ammo-lrm-10-primitive",
@@ -981,7 +1525,23 @@
       "battleValue": 11,
       "isExplosive": true,
       "introductionYear": 2295,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "ammo-lrm-15-primitive",
@@ -998,7 +1558,23 @@
       "battleValue": 17,
       "isExplosive": true,
       "introductionYear": 2295,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "ammo-lrm-20-primitive",
@@ -1015,7 +1591,23 @@
       "battleValue": 23,
       "isExplosive": true,
       "introductionYear": 2295,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "clanimprovedlrm5ammo",
@@ -1034,7 +1626,23 @@
       "introductionYear": 2818,
       "special": [],
       "extinctionYear": 2831,
-      "reintroductionYear": 3080
+      "reintroductionYear": 3080,
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "clanimprovedlrm10ammo",
@@ -1053,7 +1661,23 @@
       "introductionYear": 2818,
       "special": [],
       "extinctionYear": 2831,
-      "reintroductionYear": 3080
+      "reintroductionYear": 3080,
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "clanimprovedlrm15ammo",
@@ -1072,7 +1696,23 @@
       "introductionYear": 2818,
       "special": [],
       "extinctionYear": 2831,
-      "reintroductionYear": 3080
+      "reintroductionYear": 3080,
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "clanimprovedlrm20ammo",
@@ -1091,7 +1731,23 @@
       "introductionYear": 2818,
       "special": [],
       "extinctionYear": 2831,
-      "reintroductionYear": 3080
+      "reintroductionYear": 3080,
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "clan-torpedo-lrm5",
@@ -1108,7 +1764,8 @@
       "battleValue": 7,
       "isExplosive": true,
       "introductionYear": 2820,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "ba-ammo-lrm-1",
@@ -1126,7 +1783,8 @@
       "battleValue": 2,
       "isExplosive": true,
       "introductionYear": 3057,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "ba-ammo-lrm-2",
@@ -1144,7 +1802,8 @@
       "battleValue": 3,
       "isExplosive": true,
       "introductionYear": 3057,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "ba-ammo-lrm-3",
@@ -1162,7 +1821,8 @@
       "battleValue": 4,
       "isExplosive": true,
       "introductionYear": 3057,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "ba-ammo-lrm-4",
@@ -1180,7 +1840,8 @@
       "battleValue": 5,
       "isExplosive": true,
       "introductionYear": 3057,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "ba-ammo-lrm-5",
@@ -1198,7 +1859,8 @@
       "battleValue": 6,
       "isExplosive": true,
       "introductionYear": 3057,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "ammo-lrm-5-semi-guided",
