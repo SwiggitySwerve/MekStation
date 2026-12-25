@@ -757,8 +757,11 @@ async function refuseForeignUnitCommand(
           (side !== undefined && callerSides.includes(side))))
     );
   };
-  // Getting on is an order to the infantry too. Getting off is the vehicle's
-  // alone: a teammate's platoon that a stand-in took aboard must get out.
+  // Getting on is an order to the infantry too: each player commands only
+  // their own units, or those they stand in for. MegaMek differs, any unit of
+  // the side gets on (MoveStep.java:3876, Entity.java:10103). Getting off is
+  // the vehicle's alone: a teammate's platoon that a stand-in took aboard must
+  // get out.
   const boarding =
     intent.kind === 'Move' && intent.cargo?.kind === 'load'
       ? intent.cargo.unitIds

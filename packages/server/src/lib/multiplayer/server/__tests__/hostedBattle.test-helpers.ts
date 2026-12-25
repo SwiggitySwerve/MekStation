@@ -8,7 +8,7 @@ import { EventEmitter } from 'node:events';
 import type { IAdaptedUnit } from '@/engine/types';
 import type { IGameUnit } from '@/types/gameplay';
 import type { IGameIntent } from '@/types/gameplay/GameSessionInterfaces';
-import type { IServerMessage } from '@/types/multiplayer/Protocol';
+import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { rulesFingerprint } from '@/constants/appVersion';
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
@@ -197,9 +197,10 @@ export async function openHostedBattle({
   let clock = Date.now();
   jest.spyOn(Date, 'now').mockImplementation(() => clock);
   let sent = 0;
-  const send = async (playerId: string, intent: IGameIntent): Promise<void> => {
-    const wire = toServerIntent(intent);
-    if (!wire) throw new Error(`No wire form of ${intent.type}`);
+  const sendWire = async (
+    playerId: string,
+    wire: IIntent['intent'],
+  ): Promise<void> => {
     sent += 1;
     clock += 1000;
     const socket = sockets.get(playerId)!;
@@ -222,6 +223,17 @@ export async function openHostedBattle({
     await flush();
     sockets.forEach((each) => each.ack());
     await flush();
+  };
+  const send = async (playerId: string, intent: IGameIntent): Promise<void> => {
+    const wire = toServerIntent(intent);
+    if (!wire) throw new Error(`No wire form of ${intent.type}`);
+    await sendWire(playerId, wire);
+  };
+  /** The ally's connection drops and the host takes over what they command. */
+  const hostStandsInForAlly = async (): Promise<void> => {
+    sockets.get(ALLY)!.close();
+    await flush();
+    await sendWire(HOST, { kind: 'TakeOver', slotId: 'alpha-2' });
   };
   /** The unit whose turn it is stands still, or passes its fire or melee. */
   const passActive = async (unitId: string): Promise<void> => {
@@ -272,6 +284,7 @@ export async function openHostedBattle({
     send,
     advanceTo,
     turnOf,
+    hostStandsInForAlly,
     mirrors: () => [...sockets.values()].map((socket) => socket.mirror()),
   };
 }

@@ -128,6 +128,19 @@ it("takes the player's own platoon aboard, never a teammate's", async () => {
   await host.closeMatch();
 });
 
+it("takes a teammate's platoon aboard for the host who stands in for them", async () => {
+  const { host, session, turnOf, advanceTo, drive, hostStandsInForAlly } =
+    await battleWithApc({ withAlly: true });
+  const { position } = session().currentState.units.platoon;
+  await advanceTo(GamePhase.Movement);
+  await turnOf('apc');
+  await hostStandsInForAlly();
+
+  await drive(position, LOAD);
+  expect(session().currentState.passengers?.platoon.carrierId).toBe('apc');
+  await host.closeMatch();
+});
+
 it.each([
   ['a campaign', 'campaign-1', null],
   ['a contract', null, 'contract-1'],
