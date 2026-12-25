@@ -27,6 +27,7 @@ import { ALL_GAME_SIDES, lastSideStanding } from '@/utils/gameplay/battleSides';
 import { collapseBuildings } from '@/utils/gameplay/buildingCollapse';
 import { type D6Roller, diceRollerFromD6 } from '@/utils/gameplay/diceTypes';
 import {
+  checkAndQueueDamagePSRs,
   createGameSession,
   startGame,
   advancePhase,
@@ -39,6 +40,7 @@ import { rollSessionControlRolls } from '@/utils/gameplay/gameSessionControlRoll
 import { createLocationIndexRollerFromD6 } from '@/utils/gameplay/gameSessionHeat.helpers';
 import { rollSessionStuckRecovery } from '@/utils/gameplay/gameSessionStuckRecovery';
 import { getGridTerrainHeatEffect } from '@/utils/gameplay/heat';
+import { resolveIncomingArtillery } from '@/utils/gameplay/hexAttackResolution';
 import { endTurnFires } from '@/utils/gameplay/hexFire';
 import {
   resolveSuffocation,
@@ -261,6 +263,10 @@ export class GameEngine {
       );
       session = searchForMines(session, d6Roller);
       session = burnUnitsInFire(session, d6Roller, grid);
+      // Artillery of earlier turns comes down before anyone fires.
+      const shelled = resolveIncomingArtillery(session, () => diceRoller, grid);
+      if (shelled !== session)
+        session = breached(checkAndQueueDamagePSRs(shelled));
       session = checkSearchlights(session, diceRoller);
       if (withdraws) session = runMoraleAndWithdrawalPass(session);
       session = advancePhase(session);
