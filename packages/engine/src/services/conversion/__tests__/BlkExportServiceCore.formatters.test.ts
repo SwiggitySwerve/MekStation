@@ -34,8 +34,10 @@ import {
 } from '@/types/unit/PersonnelInterfaces';
 import { computeVehicleEngineWeight } from '@/utils/construction/vehicle/engine';
 
+import { encodeBlkArmorType } from '../BlkArmorCodes';
 import {
   decodeBlkConstructionEngine,
+  encodeBlkEngine,
   isClanBlkEngine,
 } from '../blkEngineIdentity';
 import {
@@ -45,10 +47,8 @@ import {
 import {
   formatAerospaceArmor,
   formatArmorTechCode,
-  formatArmorTypeCode,
   formatBAChassisType,
   formatBAWeightClass,
-  formatEngineTypeCode,
   formatMotionType,
   formatProtoMechArmor,
   formatTechType,
@@ -158,9 +158,9 @@ describe('BlkExportServiceCore.formatters', () => {
   });
 
   // ============================================================================
-  // formatEngineTypeCode() — must emit numeric code "0".."8" per MegaMek
+  // encodeBlkEngine() — must emit numeric code "0".."8" per MegaMek
   // ============================================================================
-  describe('formatEngineTypeCode()', () => {
+  describe('encodeBlkEngine()', () => {
     it.each([
       [EngineType.STANDARD, '0'],
       [EngineType.XL_IS, '2'],
@@ -172,41 +172,41 @@ describe('BlkExportServiceCore.formatters', () => {
       [EngineType.FUEL_CELL, '6'],
       [EngineType.FISSION, '7'],
     ])('formats %s to "%s"', (input, expected) => {
-      expect(formatEngineTypeCode(input)).toBe(expected);
+      expect(encodeBlkEngine(input)).toBe(expected);
     });
 
     it('rejects an unsupported engine identity', () => {
-      expect(() => formatEngineTypeCode('UNKNOWN' as EngineType)).toThrow(
+      expect(() => encodeBlkEngine('UNKNOWN' as EngineType)).toThrow(
         /BLK engine/,
       );
     });
   });
 
   // ============================================================================
-  // formatArmorTypeCode() — MegaMek 48fcb2f6 EquipmentType.T_ARMOR_* codes
+  // encodeBlkArmorType() — MegaMek 48fcb2f6 EquipmentType.T_ARMOR_* codes
   // (EquipmentType.java:85-112). BLK stealth is the vehicle code 22
   // (T_ARMOR_STEALTH_VEHICLE); the Ferro-Fibrous side comes from the unit's
   // tech base (BLKTankFile.java:284-300, ArmorType.of(id, isClan)).
   // ============================================================================
-  describe('formatArmorTypeCode()', () => {
+  describe('encodeBlkArmorType()', () => {
     it.each([
-      [ArmorTypeEnum.STANDARD, '0'],
-      [ArmorTypeEnum.FERRO_FIBROUS_IS, '1'],
-      [ArmorTypeEnum.FERRO_FIBROUS_CLAN, '1'],
-      [ArmorTypeEnum.REACTIVE, '2'],
-      [ArmorTypeEnum.REFLECTIVE, '3'],
-      [ArmorTypeEnum.HARDENED, '4'],
-      [ArmorTypeEnum.LIGHT_FERRO, '5'],
-      [ArmorTypeEnum.HEAVY_FERRO, '6'],
-      [ArmorTypeEnum.FERRO_LAMELLOR, '16'],
-      [ArmorTypeEnum.STEALTH, '22'],
-      [ArmorTypeEnum.BALLISTIC_REINFORCED, '26'],
-    ])('formats %s to "%s"', (input, expected) => {
-      expect(formatArmorTypeCode(input)).toBe(expected);
+      [ArmorTypeEnum.STANDARD, 0],
+      [ArmorTypeEnum.FERRO_FIBROUS_IS, 1],
+      [ArmorTypeEnum.FERRO_FIBROUS_CLAN, 1],
+      [ArmorTypeEnum.REACTIVE, 2],
+      [ArmorTypeEnum.REFLECTIVE, 3],
+      [ArmorTypeEnum.HARDENED, 4],
+      [ArmorTypeEnum.LIGHT_FERRO, 5],
+      [ArmorTypeEnum.HEAVY_FERRO, 6],
+      [ArmorTypeEnum.FERRO_LAMELLOR, 16],
+      [ArmorTypeEnum.STEALTH, 22],
+      [ArmorTypeEnum.BALLISTIC_REINFORCED, 26],
+    ])('encodes %s to %i', (input, expected) => {
+      expect(encodeBlkArmorType(input)).toBe(expected);
     });
 
-    it('falls back to "0" (Standard) for unknown', () => {
-      expect(formatArmorTypeCode('UNKNOWN' as ArmorTypeEnum)).toBe('0');
+    it('falls back to 0 (Standard) for unknown', () => {
+      expect(encodeBlkArmorType('UNKNOWN' as ArmorTypeEnum)).toBe(0);
     });
   });
 

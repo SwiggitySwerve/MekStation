@@ -149,7 +149,7 @@ export function createSealedChoiceReveal(
   );
   const closesAt = finalizationEvents(events, visibleThroughSequence);
   const lockFor = movementLockLookup(events, visibleThroughSequence);
-  const lockOfStopped = stoppedMoveLockLookup(events);
+  const lockOfEventful = eventfulMoveLockLookup(events);
   /**
    * `canSeeLock` is absent when the audience is unknown: no early reveal.
    * `canSeeFinalized` is absent when the phase close is public to everyone;
@@ -185,7 +185,7 @@ export function createSealedChoiceReveal(
       return true;
     }
     if (canSeeLock === undefined) return false;
-    const lock = lockOfStopped(declaration) ?? lockFor(declaration);
+    const lock = lockOfEventful(declaration) ?? lockFor(declaration);
     return lock !== undefined && canSeeLock(lock);
   };
 }
@@ -331,13 +331,14 @@ export function movementLockLookup<T extends IMovementWireEvent>(
 }
 
 /**
- * The lock of a move that stopped on the way. Its fall is told as it happens,
- * so the order goes out in its own place, ahead of the fall, without waiting
- * for the lock to be published: a screen applying the order after the fall
- * would stand the unit up again. A unit that may move on after the fall has no
- * lock yet, so the stop itself then releases the order it cut short.
+ * The lock of a move that something came of on the way. That is told as it
+ * happens, so the order goes out in its own place, ahead of it, without waiting
+ * for the lock to be published: a log would tell of a blast before the walk
+ * into it, and a screen applying the order after a fall would stand the unit up
+ * again. A unit that may move on after the fall has no lock yet, so the stop
+ * itself then releases the order it cut short.
  */
-function stoppedMoveLockLookup<T extends IMovementWireEvent>(
+function eventfulMoveLockLookup<T extends IMovementWireEvent>(
   events: readonly T[],
 ): (declaration: IWireEvent) => T | undefined {
   const lockFor = movementLockLookup(events, Number.MAX_SAFE_INTEGER);
@@ -361,7 +362,16 @@ function stoppedMoveLockLookup<T extends IMovementWireEvent>(
         event.sequence >= declaration.sequence &&
         (!lock || event.sequence < lock.sequence),
     );
-    if (!stop) return undefined;
+    if (!stop) {
+      const told = events.some(
+        (event) =>
+          event.sequence > declaration.sequence &&
+          lock !== undefined &&
+          event.sequence < lock.sequence &&
+          !isMatchWireSealedDeclaration(event),
+      );
+      return told ? lock : undefined;
+    }
     const movedOn =
       !lock ||
       events.some(

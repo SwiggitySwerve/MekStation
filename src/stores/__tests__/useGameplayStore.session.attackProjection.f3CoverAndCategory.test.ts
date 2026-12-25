@@ -18,13 +18,13 @@ import {
   latestAttackDeclared,
 } from '@/engine/__tests__/InteractiveSession.attackProjection.f3CoverAndCategory.test-helpers';
 import { declareInteractiveSessionAttackGroup } from '@/engine/InteractiveSession.actions.attack';
-import { deriveCommittedAttackProjection } from '@/engine/InteractiveSession.actions.attackProjection';
 import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
 import { setInteractiveSessionLogic } from '@/stores/useGameplayStore.session';
 import { WeaponCategory } from '@/types/equipment/weapons/interfaces';
 import { GameSide, TokenUnitType } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
+import { projectCommittedAttack } from '@/utils/gameplay/combatProjection.committedAttack';
 import { buildWeaponAttacks } from '@/utils/gameplay/weaponAttackBuilder';
 
 const LRM_10: IWeapon = {
@@ -384,7 +384,7 @@ describe('F3 cover eligibility and weaponCategory projection parity', () => {
         grid,
         targetHex: { q: 2, r: 0 },
       };
-      const mixedProjection = deriveCommittedAttackProjection({
+      const mixedProjection = projectCommittedAttack({
         input: mixedInput,
         weaponAttacks: buildWeaponAttacks(
           ['ml-1', 'lrm-1'],

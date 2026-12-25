@@ -48,6 +48,12 @@ import { entryAt } from '@/utils/indexed';
 import type { IAttackEvent } from './AIPlayerEvents';
 import type { IAIUnitState, IWeapon } from './types';
 
+/** The gear a plan sets before the unit fires. */
+export type IShotPlan = Pick<
+  IAttackEvent['payload'],
+  'ammoFeeds' | 'flipArms' | 'turnMounts'
+>;
+
 export type GearOrder =
   | {
       readonly kind: 'SwitchEquipment';
@@ -315,9 +321,9 @@ function ecmOrders({
 
 /** The flip, the mounts' turns and the rounds the shots were planned with. */
 export function plannedShotOrders(
-  attack: IAttackEvent | null,
+  plan: IShotPlan | undefined,
 ): readonly (GearOrder & { readonly kind: 'SwitchEquipment' })[] {
-  const { ammoFeeds = [], flipArms, turnMounts = [] } = attack?.payload ?? {};
+  const { ammoFeeds = [], flipArms, turnMounts = [] } = plan ?? {};
   return [
     ...(flipArms ? [{ weaponId: ARM_FLIP_ORDER_ID, on: true }] : []),
     ...turnMounts,
@@ -352,6 +358,6 @@ export function chooseGearOrders(
     ...ecmOrders(situation),
     ...vibrobladeOrders(situation),
     ...shieldOrders(situation),
-    ...plannedShotOrders(situation.attack),
+    ...plannedShotOrders(situation.attack?.payload),
   ];
 }

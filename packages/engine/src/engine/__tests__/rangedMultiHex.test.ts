@@ -14,6 +14,7 @@ import {
   type IHexGrid,
 } from '@/types/gameplay';
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
+import { projectCommittedAttack } from '@/utils/gameplay/combatProjection.committedAttack';
 import { resolveTargetDamageableCoverProvider } from '@/utils/gameplay/damageableCover';
 import { declareAttack } from '@/utils/gameplay/gameSession';
 import { SAMPLE_GROUNDED_DROPSHIP } from '@/utils/gameplay/gameState/__tests__/initialization.combatState.fixtures';
@@ -31,7 +32,6 @@ import { weaponAttackDistance } from '@/utils/gameplay/weaponAttackDistance';
 
 import { declareAuthoritativeAIAttack } from '../aiAttackDeclaration';
 import { applyInteractiveSessionAttack } from '../InteractiveSession.actions.attack';
-import { deriveCommittedAttackProjection } from '../InteractiveSession.actions.attackProjection';
 import {
   buildWeaponAttackSession,
   makeGrid,
@@ -97,7 +97,7 @@ describe('a grounded DropShip firing or targeted from its seven hexes', () => {
       expect(session.currentState.units[id].unitType).toBeUndefined();
       const input = inputFor(session, [laser], flat);
       const mounts = buildWeaponAttacks(input.weaponIds, [laser]);
-      const projected = deriveCommittedAttackProjection({
+      const projected = projectCommittedAttack({
         input,
         weaponAttacks: mounts,
         targetHex: session.currentState.units.e1.position,
@@ -163,7 +163,7 @@ describe('a grounded DropShip firing or targeted from its seven hexes', () => {
         mountingArc: FiringArc.Front,
       });
       const input = inputFor(session, [front], flat);
-      const projection = deriveCommittedAttackProjection({
+      const projection = projectCommittedAttack({
         input,
         weaponAttacks: buildWeaponAttacks(input.weaponIds, [front]),
         targetHex: coord,
@@ -231,7 +231,7 @@ describe('a grounded DropShip firing or targeted from its seven hexes', () => {
       expect(result.hasLOS).toBe(true);
       expect(result.interveningHexes).not.toContainEqual({ q: 2, r: 0 });
       const input = inputFor(session, [laser], hill);
-      const projected = deriveCommittedAttackProjection({
+      const projected = projectCommittedAttack({
         input,
         weaponAttacks: buildWeaponAttacks(input.weaponIds, [laser]),
         targetHex: units.e1.position,
@@ -266,7 +266,7 @@ describe('a grounded DropShip firing or targeted from its seven hexes', () => {
     (role, separation, distance, toHitNumber) => {
       const session = battle(role, flat, separation);
       const input = inputFor(session, [laser], flat);
-      const projected = deriveCommittedAttackProjection({
+      const projected = projectCommittedAttack({
         input,
         weaponAttacks: buildWeaponAttacks(input.weaponIds, [laser]),
         targetHex: session.currentState.units.e1.position,
@@ -308,7 +308,7 @@ describe('a grounded DropShip firing or targeted from its seven hexes', () => {
     const session = battle('target', flat, 1);
     const input = inputFor(session, [laser], flat);
     const mounts = buildWeaponAttacks(input.weaponIds, [laser]);
-    const projected = deriveCommittedAttackProjection({
+    const projected = projectCommittedAttack({
       input,
       weaponAttacks: mounts,
       targetHex: session.currentState.units.e1.position,
@@ -382,7 +382,7 @@ describe('a grounded DropShip firing or targeted from its seven hexes', () => {
             ],
           });
           const input = inputFor(session, [laser], grid);
-          const projection = deriveCommittedAttackProjection({
+          const projection = projectCommittedAttack({
             input,
             weaponAttacks: buildWeaponAttacks(input.weaponIds, [laser]),
             targetHex: session.currentState.units.e1.position,
@@ -548,7 +548,7 @@ describe('a grounded DropShip firing or targeted from its seven hexes', () => {
         ],
       });
       const input = inputFor(session, [laser], flat);
-      const projected = deriveCommittedAttackProjection({
+      const projected = projectCommittedAttack({
         input,
         weaponAttacks: buildWeaponAttacks(input.weaponIds, [laser]),
         targetHex: session.currentState.units.e1.position,

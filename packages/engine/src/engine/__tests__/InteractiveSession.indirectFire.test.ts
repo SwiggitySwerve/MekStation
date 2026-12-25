@@ -100,26 +100,26 @@ describe('computeIndirectFireContext', () => {
   // Unknown attacker / non-indirect weapon → rejected
   // -------------------------------------------------------------------------
   it('rejects unknown attacker id', () => {
-    const result = computeIndirectFireContext(
-      'ghost',
-      'lrm-15',
-      { q: 5, r: 0 },
-      makeState([]),
-      makeClearGrid(),
-    );
+    const result = computeIndirectFireContext({
+      attackerId: 'ghost',
+      weaponId: 'lrm-15',
+      targetHex: { q: 5, r: 0 },
+      gameState: makeState([]),
+      grid: makeClearGrid(),
+    });
     expect(result.permitted).toBe(false);
     expect(result.reason).toMatch(/not found/i);
   });
 
   it('rejects non-indirect-capable weapon (AC/20)', () => {
     const attacker = makeUnit('a1', GameSide.Player, { q: 0, r: 0 });
-    const result = computeIndirectFireContext(
-      'a1',
-      'auto-cannon-ac-20',
-      { q: 5, r: 0 },
-      makeState([attacker]),
-      makeClearGrid(),
-    );
+    const result = computeIndirectFireContext({
+      attackerId: 'a1',
+      weaponId: 'auto-cannon-ac-20',
+      targetHex: { q: 5, r: 0 },
+      gameState: makeState([attacker]),
+      grid: makeClearGrid(),
+    });
     expect(result.permitted).toBe(false);
     expect(result.reason).toMatch(/not capable of indirect/i);
   });
@@ -129,13 +129,13 @@ describe('computeIndirectFireContext', () => {
   // -------------------------------------------------------------------------
   it('returns direct-fire pass-through when attacker has LOS', () => {
     const attacker = makeUnit('a1', GameSide.Player, { q: 0, r: 0 });
-    const result = computeIndirectFireContext(
-      'a1',
-      'lrm-15',
-      { q: 5, r: 0 },
-      makeState([attacker]),
-      makeClearGrid(),
-    );
+    const result = computeIndirectFireContext({
+      attackerId: 'a1',
+      weaponId: 'lrm-15',
+      targetHex: { q: 5, r: 0 },
+      gameState: makeState([attacker]),
+      grid: makeClearGrid(),
+    });
     expect(result.permitted).toBe(true);
     expect(result.isIndirect).toBe(false);
     expect(result.spotterId).toBeNull();
@@ -147,13 +147,13 @@ describe('computeIndirectFireContext', () => {
   // -------------------------------------------------------------------------
   it('rejects when attacker has no LOS and no eligible spotter exists', () => {
     const attacker = makeUnit('a1', GameSide.Player, { q: 0, r: 0 });
-    const result = computeIndirectFireContext(
-      'a1',
-      'lrm-15',
-      { q: 5, r: 0 },
-      makeState([attacker]),
-      makeBlockedGrid(),
-    );
+    const result = computeIndirectFireContext({
+      attackerId: 'a1',
+      weaponId: 'lrm-15',
+      targetHex: { q: 5, r: 0 },
+      gameState: makeState([attacker]),
+      grid: makeBlockedGrid(),
+    });
     expect(result.permitted).toBe(false);
     // Helper drops the spotter-not-found case to `isIndirect: false` —
     // there's no spotter so the resolution can't be classified as indirect.
@@ -167,13 +167,13 @@ describe('computeIndirectFireContext', () => {
     const attacker = makeUnit('a1', GameSide.Player, { q: 0, r: 0 });
     // Spotter on the far side of the blocking woods with LOS to target.
     const spotter = makeUnit('s1', GameSide.Player, { q: 5, r: 1 });
-    const result = computeIndirectFireContext(
-      'a1',
-      'lrm-15',
-      { q: 5, r: 0 },
-      makeState([attacker, spotter]),
-      makeBlockedGrid(),
-    );
+    const result = computeIndirectFireContext({
+      attackerId: 'a1',
+      weaponId: 'lrm-15',
+      targetHex: { q: 5, r: 0 },
+      gameState: makeState([attacker, spotter]),
+      grid: makeBlockedGrid(),
+    });
     expect(result.permitted).toBe(true);
     expect(result.isIndirect).toBe(true);
     expect(result.spotterId).toBe('s1');
@@ -193,13 +193,13 @@ describe('computeIndirectFireContext', () => {
       { q: 5, r: 1 },
       MovementType.Walk,
     );
-    const result = computeIndirectFireContext(
-      'a1',
-      'lrm-15',
-      { q: 5, r: 0 },
-      makeState([attacker, spotter]),
-      makeBlockedGrid(),
-    );
+    const result = computeIndirectFireContext({
+      attackerId: 'a1',
+      weaponId: 'lrm-15',
+      targetHex: { q: 5, r: 0 },
+      gameState: makeState([attacker, spotter]),
+      grid: makeBlockedGrid(),
+    });
     expect(result.permitted).toBe(true);
     expect(result.toHitPenalty).toBe(2);
     expect(result.forwardObserverApplied).toBe(false);
@@ -217,13 +217,13 @@ describe('computeIndirectFireContext', () => {
       'forward_observer',
     ];
 
-    const result = computeIndirectFireContext(
-      'a1',
-      'lrm-15',
-      { q: 5, r: 0 },
-      makeState([attacker, spotter]),
-      makeBlockedGrid(),
-    );
+    const result = computeIndirectFireContext({
+      attackerId: 'a1',
+      weaponId: 'lrm-15',
+      targetHex: { q: 5, r: 0 },
+      gameState: makeState([attacker, spotter]),
+      grid: makeBlockedGrid(),
+    });
 
     expect(result.permitted).toBe(true);
     expect(result.toHitPenalty).toBe(1);
@@ -237,13 +237,13 @@ describe('computeIndirectFireContext', () => {
     ];
     const spotter = makeUnit('s1', GameSide.Player, { q: 5, r: 1 });
 
-    const result = computeIndirectFireContext(
-      'a1',
-      'lrm-15',
-      { q: 5, r: 0 },
-      makeState([attacker, spotter]),
-      makeBlockedGrid(),
-    );
+    const result = computeIndirectFireContext({
+      attackerId: 'a1',
+      weaponId: 'lrm-15',
+      targetHex: { q: 5, r: 0 },
+      gameState: makeState([attacker, spotter]),
+      grid: makeBlockedGrid(),
+    });
 
     expect(result.permitted).toBe(true);
     expect(result.isIndirect).toBe(true);
@@ -259,13 +259,13 @@ describe('computeIndirectFireContext', () => {
     const aliveSpotter = makeUnit('s1', GameSide.Player, { q: 5, r: 1 });
     const deadSpotter = makeUnit('s2', GameSide.Player, { q: 4, r: 1 });
     (deadSpotter as unknown as { destroyed: boolean }).destroyed = true;
-    const result = computeIndirectFireContext(
-      'a1',
-      'lrm-15',
-      { q: 5, r: 0 },
-      makeState([attacker, aliveSpotter, deadSpotter]),
-      makeBlockedGrid(),
-    );
+    const result = computeIndirectFireContext({
+      attackerId: 'a1',
+      weaponId: 'lrm-15',
+      targetHex: { q: 5, r: 0 },
+      gameState: makeState([attacker, aliveSpotter, deadSpotter]),
+      grid: makeBlockedGrid(),
+    });
     expect(result.permitted).toBe(true);
     // Should pick s1 (alive); s2 is excluded as a candidate.
     expect(result.spotterId).toBe('s1');
@@ -280,13 +280,13 @@ describe('computeIndirectFireContext', () => {
     ).sprintedThisTurn = true;
     (evadingSpotter as unknown as { isEvading: boolean }).isEvading = true;
 
-    const result = computeIndirectFireContext(
-      'a1',
-      'lrm-15',
-      { q: 5, r: 0 },
-      makeState([attacker, sprintedSpotter, evadingSpotter]),
-      makeBlockedGrid(),
-    );
+    const result = computeIndirectFireContext({
+      attackerId: 'a1',
+      weaponId: 'lrm-15',
+      targetHex: { q: 5, r: 0 },
+      gameState: makeState([attacker, sprintedSpotter, evadingSpotter]),
+      grid: makeBlockedGrid(),
+    });
 
     expect(result.permitted).toBe(false);
     expect(result.spotterId).toBeNull();
@@ -302,15 +302,14 @@ describe('computeIndirectFireContext', () => {
       GameSide.Player as string,
     ];
 
-    const result = computeIndirectFireContext(
-      'a1',
-      'lrm-15',
-      { q: 5, r: 0 },
-      makeState([attacker, targetUnit]),
-      makeBlockedGrid(),
-      undefined,
-      't1',
-    );
+    const result = computeIndirectFireContext({
+      attackerId: 'a1',
+      weaponId: 'lrm-15',
+      targetHex: { q: 5, r: 0 },
+      gameState: makeState([attacker, targetUnit]),
+      grid: makeBlockedGrid(),
+      targetEntityId: 't1',
+    });
 
     expect(result.permitted).toBe(true);
     expect(result.isIndirect).toBe(true);
@@ -327,15 +326,15 @@ describe('computeIndirectFireContext', () => {
       targetUnit as unknown as { narcMarkedByTeams: string[] }
     ).narcMarkedByTeams = [GameSide.Player as string];
 
-    const result = computeIndirectFireContext(
-      'a1',
-      'lrm-15',
-      { q: 5, r: 0 },
-      makeState([attacker, targetUnit]),
-      makeBlockedGrid(),
-      undefined,
-      't1', // targetEntityId supplied so collaborator reads the narc flags
-    );
+    const result = computeIndirectFireContext({
+      attackerId: 'a1',
+      weaponId: 'lrm-15',
+      targetHex: { q: 5, r: 0 },
+      gameState: makeState([attacker, targetUnit]),
+      grid: makeBlockedGrid(),
+      // targetEntityId supplied so collaborator reads the narc flags
+      targetEntityId: 't1',
+    });
 
     expect(result.permitted).toBe(true);
     expect(result.isIndirect).toBe(true);
@@ -356,15 +355,14 @@ describe('computeIndirectFireContext', () => {
       },
     ];
 
-    const result = computeIndirectFireContext(
-      'a1',
-      'lrm-15',
-      { q: 5, r: 0 },
-      makeState([attacker, targetUnit]),
-      makeBlockedGrid(),
-      undefined,
-      't1',
-    );
+    const result = computeIndirectFireContext({
+      attackerId: 'a1',
+      weaponId: 'lrm-15',
+      targetHex: { q: 5, r: 0 },
+      gameState: makeState([attacker, targetUnit]),
+      grid: makeBlockedGrid(),
+      targetEntityId: 't1',
+    });
 
     expect(result.permitted).toBe(true);
     expect(result.basis).toBe('inarc');
@@ -380,15 +378,14 @@ describe('computeIndirectFireContext', () => {
       targetUnit as unknown as { narcMarkedByTeams: string[] }
     ).narcMarkedByTeams = [GameSide.Opponent as string];
 
-    const result = computeIndirectFireContext(
-      'a1',
-      'lrm-15',
-      { q: 5, r: 0 },
-      makeState([attacker, targetUnit]),
-      makeBlockedGrid(),
-      undefined,
-      't1',
-    );
+    const result = computeIndirectFireContext({
+      attackerId: 'a1',
+      weaponId: 'lrm-15',
+      targetHex: { q: 5, r: 0 },
+      gameState: makeState([attacker, targetUnit]),
+      grid: makeBlockedGrid(),
+      targetEntityId: 't1',
+    });
 
     expect(result.permitted).toBe(false);
   });
