@@ -779,6 +779,7 @@
   "packages/engine/src/services/units/unitLoaderService/__tests__/mixedTechSameLocation.test.ts",
   "packages/engine/src/services/units/unitLoaderService/__tests__/mountInstanceIdDeterministic.test.ts",
   "packages/engine/src/services/units/unitLoaderService/__tests__/mountInstanceIdScope.test.ts",
+  "packages/engine/src/services/units/unitLoaderService/__tests__/mtfSourceTechBase.test.ts",
   "packages/engine/src/services/units/unitLoaderService/__tests__/omniPodMounted.test.ts",
   "packages/engine/src/services/units/unitLoaderService/__tests__/omniPods.test.ts",
   "packages/engine/src/services/units/unitLoaderService/__tests__/primitiveIndustrialCockpit.test.ts",
