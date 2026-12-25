@@ -39,6 +39,6 @@ Use `add` for adding, `save` for saving to the library, `more` for action menus,
 
 Use `mech`, `pilot`, `force`, and `encounter` consistently for those entities across navigation and content. `roll` is a die that was rolled and `to-hit` the number it needed; `RollText` puts both into a text from the game. `swords` is an attack, always silver: the one icon that does not take `currentColor`, drawn only in `crossedSwords.tsx`. Preserve different domain meanings such as heat, damage, attack, and timing when choosing a status symbol.
 
-Map artwork, unit/armor diagrams, graphs, print/record sheets, and brand images are not UI icons and keep their own drawing rules. Do not apply the `.ui-icon` class to them.
+Map artwork, unit/armor diagrams, graphs, picture codes (QR), print/record sheets, and brand images are not UI icons and keep their own drawing rules. Do not apply the `.ui-icon` class to them.
 
 `iconGlyphs.tsx` joins the three files into the named set; `ICON_SIZES` in `SvgIcon.tsx` holds the sizes. The browser test `e2e/application-icons.spec.ts` measures the size and stroke of the icons on the main screens at a wide and a narrow width.

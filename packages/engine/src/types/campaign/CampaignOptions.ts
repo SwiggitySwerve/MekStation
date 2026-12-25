@@ -263,6 +263,7 @@ export interface ICampaignOptions
   readonly coreImmobileCharge?: boolean;
   readonly coreSeatbelt?: boolean;
   readonly coreWater?: boolean;
+  readonly coreArtillery?: boolean;
   readonly walkBackwardsLevels?: boolean;
   /** Set to let 'Mechs sprint (TacOps, see `movement/sprint.ts`). */
   readonly tacopsSprint?: boolean;

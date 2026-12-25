@@ -9,28 +9,18 @@ import {
   GamePhase,
   GameStatus,
   GameSide,
-  GameEventType,
-  LockState,
   Facing,
   MovementType,
   type IGameConfig,
   type IGameUnit,
   type IGameSession,
-  IGameEvent,
-  IHexCoordinate,
 } from '@/types/gameplay';
 
 import {
   createGameSession,
   startGame,
   endGame,
-  appendEvent,
-  getEventsForTurn,
-  getEventsForPhase,
-  getNextPhase,
   advancePhase,
-  canAdvancePhase,
-  roll2d6,
   rollInitiative,
   declareMovement,
   lockMovement,
@@ -332,7 +322,3 @@ describe('generateGameLog', () => {
     expect(lines.length).toBeGreaterThan(1);
   });
 });
-
-// =============================================================================
-// Integration Tests
-// =============================================================================

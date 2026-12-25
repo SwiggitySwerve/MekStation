@@ -30,6 +30,7 @@ import {
   battleRuleEnabled,
   type IBattleContinuation,
 } from './battleOpening';
+import { demolitionSitsOutPhase } from './demolitionState';
 import { choosesGhostTarget } from './electronicWarfare/ghostTargets';
 import {
   createAttackLockedEvent,
@@ -352,6 +353,9 @@ export function advancePhase(session: IGameSession): IGameSession {
     startsTurn
       ? vehiclesSweepingINarcPods(session.currentState, session.events, turn)
       : [],
+    Object.values(session.currentState.units)
+      .filter((unit) => demolitionSitsOutPhase(unit, nextPhase))
+      .map(({ id }) => id),
   );
 
   const advanced = appendEvent(session, event);

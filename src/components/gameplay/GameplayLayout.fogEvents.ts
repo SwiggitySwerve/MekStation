@@ -2,7 +2,7 @@ import { useMemo, useRef } from 'react';
 
 import type { IMovementInvalidPayload } from '@/types/gameplay/GameSessionMovementEvents';
 
-import { isSecretFireMission } from '@/lib/battle-session/sealedChoices';
+import { isSecretOrder } from '@/lib/battle-session/sealedChoices';
 import {
   GameEventType,
   type GameSide,
@@ -64,17 +64,17 @@ export function displayMovementRejections(
 }
 
 /**
- * The events without the other side's orders for artillery in the air. In a
- * battle without fog the player reads the whole log, which would name the hex
- * before the shell lands.
+ * The events without the other side's secret orders. In a battle without fog
+ * the player reads the whole log, which would name the hex before a shell
+ * lands or demolition charges go off.
  */
-export function withoutEnemyFireMissions(
+export function withoutEnemySecrets(
   events: readonly IGameEvent[],
   units: IGameSession['units'],
   viewerSide: GameSide,
 ): readonly IGameEvent[] {
   const enemy = (event: IGameEvent) =>
-    isSecretFireMission(event) &&
+    isSecretOrder(event) &&
     units.find(({ id }) => id === event.actorId)?.side !== viewerSide;
   return events.some(enemy) ? events.filter((event) => !enemy(event)) : events;
 }

@@ -36,8 +36,8 @@ describe('deriveForceSummary', () => {
     expect(summary.totalBV).toBe(0);
     expect(summary.totalTonnage).toBe(0);
     expect(summary.heatDissipation).toBe(0);
-    expect(summary.avgGunnery).toBe(0);
-    expect(summary.avgPiloting).toBe(0);
+    expect(summary.avgGunnery).toBeNull();
+    expect(summary.avgPiloting).toBeNull();
     expect(summary.weaponDamagePerTurnPotential).toBe(0);
     expect(summary.spaSummary).toEqual([]);
     expect(summary.unitCount).toBe(0);
@@ -103,6 +103,27 @@ describe('deriveForceSummary', () => {
     expect(
       summary.warnings.filter((w) => w === 'Unit has no assigned pilot').length,
     ).toBe(1);
+  });
+
+  it('leaves a pilot who is not loaded out of the averages and says so', () => {
+    const absent = { gunnery: null, piloting: null, pilotNotLoaded: true };
+    const summary = deriveForceSummary({
+      side: GameSide.Player,
+      units: [
+        baseUnit({ unitId: 'u-1', gunnery: 2, piloting: 3 }),
+        baseUnit({ unitId: 'u-2', ...absent }),
+      ],
+    });
+    expect([summary.avgGunnery, summary.avgPiloting]).toEqual([2, 3]);
+    expect(summary.unitCount).toBe(2);
+    expect(summary.warnings).toEqual([
+      'Average skills leave out pilots who are not loaded',
+    ]);
+    const nobody = deriveForceSummary({
+      side: GameSide.Player,
+      units: [baseUnit({ unitId: 'u-1', ...absent })],
+    });
+    expect([nobody.avgGunnery, nobody.avgPiloting]).toEqual([null, null]);
   });
 
   it('sums weapon damage as DPT potential without probability factor', () => {

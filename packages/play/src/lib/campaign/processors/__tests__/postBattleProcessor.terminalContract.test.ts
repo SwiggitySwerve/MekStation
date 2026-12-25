@@ -1,4 +1,5 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
+import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 import type { IContract } from '@/types/campaign/Mission';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
@@ -148,6 +149,52 @@ it('settles FAILED once and ignores a later SUCCESS result with no second paymen
   } finally {
     unsubscribe();
   }
+});
+
+/** Ends the contract from seed after seed; how often each led to an offer. */
+function followUps(end: (campaign: ICampaign) => ICampaign): number {
+  return Array.from({ length: 40 }, (_, rngSeed) => {
+    const campaign: ICampaignWithCommand = end({
+      ...campaignFor(testContract()),
+      rngSeed,
+    });
+    return (campaign.contractMarket?.offers ?? []).filter(
+      ({ followUpOf }) => followUpOf === 'contract-1',
+    ).length;
+  }).reduce((sum, count) => sum + count, 0);
+}
+
+it.each([
+  [
+    'the battle that wins it',
+    (campaign: ICampaign) =>
+      applyPostBattle(outcome('match-win'), campaign, campaignDayStores)
+        .campaign,
+  ],
+  [
+    'its end date',
+    (campaign: ICampaign) =>
+      contractProcessor.process(campaign, campaign.currentDate).campaign,
+  ],
+])('leads to a follow-up about half the time when ended by %s', (_, end) => {
+  expect(followUps(end)).toBeGreaterThan(10);
+  expect(followUps(end)).toBeLessThan(30);
+});
+
+it.each([
+  [GameSide.Opponent, CombatEndReason.Destruction],
+  [GameSide.Player, CombatEndReason.TurnLimit],
+])('leads to no follow-up when a %s battle ends in %s', (winner, reason) => {
+  expect(
+    followUps(
+      (campaign) =>
+        applyPostBattle(
+          outcome('match-end', winner, reason),
+          campaign,
+          campaignDayStores,
+        ).campaign,
+    ),
+  ).toBe(0);
 });
 
 it.each([

@@ -17,6 +17,10 @@ import {
 } from '@/lib/encounters/encounterRouteIdentity';
 import { findForceById } from '@/pages-modules/gameplay/encounters/encounterDetailPage.helpers';
 import {
+  PilotsNotLoadedNotice,
+  usePilotsMissing,
+} from '@/pages-modules/gameplay/encounters/PilotsNotLoadedNotice';
+import {
   buildQuickSimBreadcrumbs,
   DEFAULT_RUN_COUNT,
   getQuickSimInitialState,
@@ -59,9 +63,10 @@ export default function QuickSimResultPage(): React.ReactElement {
     return findForceById(forces, encounter?.opponentForce?.forceId);
   }, [encounter, forces]);
 
+  const pilotsMissing = usePilotsMissing(playerForce, opponentForce);
   const { battle, isPreparing } = usePreparedQuickSimBattle({
     encounter,
-    isInitialized,
+    isInitialized: isInitialized && !pilotsMissing,
     opponentForce,
     pilots,
     playerForce,
@@ -157,6 +162,7 @@ export default function QuickSimResultPage(): React.ReactElement {
         backLabel="Back to Encounter"
         data-testid="quick-sim-page"
       >
+        {pilotsMissing && <PilotsNotLoadedNotice className="mb-6" />}
         <QuickSimControls
           battle={battle}
           hasDispatched={hasDispatched}

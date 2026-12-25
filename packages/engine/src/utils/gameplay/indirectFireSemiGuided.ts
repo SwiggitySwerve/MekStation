@@ -12,6 +12,12 @@ import {
 } from './specialWeaponMechanics';
 import { weaponTypeText } from './weaponTypeText';
 
+function isSemiGuidedBin(
+  bin: Pick<IAmmoSlotState, 'munition' | 'weaponType'>,
+): boolean {
+  return bin.munition === 'semi-guided' || isSemiGuidedLRM(bin.weaponType);
+}
+
 /**
  * Whether this launcher fires semi-guided rounds: the bin it draws from says so,
  * or its own name does.
@@ -22,14 +28,16 @@ export function loadedSemiGuided(
   ammoWeaponType?: string,
 ): boolean {
   const name = weaponTypeText(weapon.id, weapon.name);
-  const bin =
-    ammoState &&
-    findAvailableAmmoBin(ammoState, ammoWeaponType ?? name, weapon.id);
-  return (
-    bin?.munition === 'semi-guided' ||
-    isSemiGuidedLRM(bin?.weaponType ?? '') ||
-    isSemiGuidedLRM(name)
+  if (isSemiGuidedLRM(name)) return true;
+  // The bin it draws from is one of these, so most units need no search.
+  if (!ammoState || !Object.values(ammoState).some(isSemiGuidedBin))
+    return false;
+  const bin = findAvailableAmmoBin(
+    ammoState,
+    ammoWeaponType ?? name,
+    weapon.id,
   );
+  return bin !== null && isSemiGuidedBin(bin);
 }
 
 /** Semi-guided LRM resolution context */

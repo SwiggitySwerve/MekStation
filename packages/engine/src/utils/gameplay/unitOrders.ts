@@ -50,7 +50,11 @@ import {
 } from './gameSessionActivation';
 import { appendEvent, passPhaseActivation } from './gameSessionCore';
 import { GHOST_TARGET_GEAR_NAME } from './ghostTargetState';
-import { carriesSuicideImplants, infantryKind } from './infantry/identity';
+import {
+  carriesSuicideImplants,
+  infantryKind,
+  isDetonationOrder,
+} from './infantry/identity';
 import { livingTroopers } from './infantry/smallUnitLocations';
 import { hasPoorPerformance } from './movement/poorPerformance';
 import { physicalAttackDeclarationsForTurn } from './physicalAttacks';
@@ -307,6 +311,16 @@ export function giveUnitOrder(
     !isInFlight(unit) &&
     deriveTargetIsAirborne(unit) === true;
   if (flying && !dice) return session;
+  // Ordered before the activation passes, as a shot is: the last unit to act
+  // reveals the attacks of the phase, and this is one of them.
+  if (isDetonationOrder(order))
+    return passPhaseActivation(
+      appendEvent(
+        session,
+        orderEvent(session, session.events.length, unitId, order),
+      ),
+      unitId,
+    );
   const acted =
     isECMOrder(order) ||
     isRangeOrder(order) ||

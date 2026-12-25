@@ -281,7 +281,7 @@ describe('GET /api/matches/:id/head', () => {
       );
       expect(lineage.effectiveHead).toStrictEqual({
         branchId: body.branchId,
-        revision: body.revision,
+        ...(caller === host ? { revision: body.revision } : {}),
         generation: body.effectiveGeneration,
       });
     }

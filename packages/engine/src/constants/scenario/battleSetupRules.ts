@@ -7,6 +7,7 @@ import { CAPPED_AMMO_EXPLOSIONS } from '@/utils/gameplay/ammoTracking/cappedExpl
 import { CALLED_SHOTS } from '@/utils/gameplay/calledShotsId';
 import { ATM_GROUPS_OF_SIX } from '@/utils/gameplay/clusterWeapons/atmGroups';
 import {
+  CORE_ARTILLERY,
   CORE_IMMOBILE_CHARGE,
   CORE_LEG_DAMAGE,
   CORE_SEATBELT,
@@ -90,6 +91,13 @@ export const EASIER_WATER: IBattleSetupRule = {
     "A 'Mech walks into water without a piloting roll and may run through water, still rolling when it runs in.",
 };
 
+export const EASIER_ARTILLERY: IBattleSetupRule = {
+  id: CORE_ARTILLERY,
+  label: 'Easier Long-Range Artillery',
+  description:
+    'Artillery fired at more than 17 hexes gets +4 to hit instead of +7, the same as at shorter range.',
+};
+
 export const BACKWARDS_BETWEEN_LEVELS: IBattleSetupRule = {
   id: WALK_BACKWARDS_LEVELS,
   label: 'Walk Backwards Between Levels',
@@ -124,6 +132,7 @@ export const CORE_RULES: readonly IBattleSetupRule[] = [
   IMMOBILE_CHARGES,
   SIMPLER_SEATBELT,
   EASIER_WATER,
+  EASIER_ARTILLERY,
   BACKWARDS_BETWEEN_LEVELS,
   PRONE_ONE_ARM,
   ECM_ENDS_ONLY,

@@ -188,6 +188,7 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     coreImmobileCharge: false,
     coreSeatbelt: false,
     coreWater: false,
+    coreArtillery: false,
     walkBackwardsLevels: false,
     tacopsSprint: false,
     narcImprovesToHit: false,

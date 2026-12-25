@@ -65,7 +65,9 @@ const SEALED_TO_ACTOR_UNTIL_REVEALED = Object.freeze({
 });
 
 /**
- * Exhaustive v2 map: only tactical declaration events are sealed.
+ * Exhaustive v2 map: only tactical declaration events are sealed, and unit
+ * orders: `isMatchWireSealedDeclaration` names those revealed with the shots,
+ * `isSecretOrder` those that stay sealed.
  */
 export const MATCH_WIRE_V2_DECISIONS = {
   [GameEventType.GameCreated]: PUBLIC,
@@ -84,7 +86,7 @@ export const MATCH_WIRE_V2_DECISIONS = {
   [GameEventType.MovementEnhancementActivated]: PUBLIC,
   [GameEventType.FacingChanged]: PUBLIC,
   [GameEventType.StealthArmorSwitched]: PUBLIC,
-  [GameEventType.UnitOrderGiven]: PUBLIC,
+  [GameEventType.UnitOrderGiven]: SEALED_TO_ACTOR_UNTIL_REVEALED,
   [GameEventType.C3NetworkChosen]: PUBLIC,
   [GameEventType.EquipmentSwitched]: PUBLIC,
   [GameEventType.BlueShieldChecked]: PUBLIC,

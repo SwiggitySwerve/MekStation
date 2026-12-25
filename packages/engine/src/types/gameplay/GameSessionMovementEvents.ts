@@ -450,6 +450,7 @@ export interface IRuntimeMovementStateChangedPayload {
   readonly lamAirMekLandingControlModifier?: number;
   readonly lamAirMekLandingControlModifierDetails?: readonly string[];
   readonly lamAirMekLandingControlFallHeight?: number;
+  /** `infantryMounted` and its height: only in battles recorded while riders could dismount. */
   readonly infantryMounted?: boolean | null;
   readonly infantryMountHeight?: number | null;
 }

@@ -9,9 +9,11 @@
 
 import React from 'react';
 
-import type { IViewerHistoryLineage } from '@/lib/multiplayer/server/history/ViewerHistoryLineage';
-
 import { LogRow } from '@/components/ui/Log';
+import {
+  isGmLineageTransition,
+  type IViewerHistoryLineage,
+} from '@/lib/multiplayer/server/history/ViewerHistoryLineage';
 
 export interface MatchHistoryLineageProps {
   readonly lineage: IViewerHistoryLineage;
@@ -32,7 +34,7 @@ export function MatchHistoryLineage({
             iconClassName="text-amber-400"
             text={`${transition.fromBranchId} → ${transition.toBranchId}`}
             detail={
-              'reason' in transition && (
+              isGmLineageTransition(transition) && (
                 <span
                   className="text-text-theme-secondary"
                   data-testid="match-history-lineage-reason"
@@ -41,7 +43,7 @@ export function MatchHistoryLineage({
                 </span>
               )
             }
-            result={`cutoff ${transition.baseRevision} · ${transition.invalidatedArtifacts.length} artifacts`}
+            result={`${isGmLineageTransition(transition) ? `cutoff ${transition.baseRevision} · ` : ''}${transition.invalidatedArtifacts.length} artifacts`}
           />
         </li>
       ))}
