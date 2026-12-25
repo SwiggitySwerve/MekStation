@@ -35,6 +35,7 @@ import {
   contractSalvageShare,
   contractTermFacts,
 } from '@/pages-modules/gameplay/campaigns/missionContractDisplay';
+import { RentFacilitiesButton } from '@/pages-modules/gameplay/campaigns/RentFacilitiesButton';
 import { contractInertReason } from '@/types/campaign/ContractLifecycleRules';
 import { MissionStatus } from '@/types/campaign/enums';
 import { IMission, IContract } from '@/types/campaign/Mission';
@@ -201,6 +202,7 @@ export function MissionCard({
         (contract || (openBattles(mission).length === 0 && !battleOpen)) && (
           <div className="border-border-theme mt-4 flex flex-wrap justify-end gap-2 border-t pt-3">
             {contract && <EndContractButton contract={contract} />}
+            {contract && <RentFacilitiesButton contract={contract} />}
             {openBattles(mission).length === 0 && !battleOpen && (
               <Link
                 prefetch={false}

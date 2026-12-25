@@ -6,10 +6,18 @@ import {
   serializeRosterEntry,
 } from '@/lib/campaign/persistence/rosterEntry';
 import { createCampaign, type ICampaign } from '@/types/campaign/Campaign';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
+import { ForceRole, MissionStatus } from '@/types/campaign/enums';
+import { createContract } from '@/types/campaign/Mission';
 
 import type { ICampaignWithBattleState } from '../../processors/planBattleOutcome';
 
-import { usePilotStore } from '../../__tests__/campaignDayStores.test-helpers';
+import {
+  campaignDayStores,
+  useCampaignRosterStore,
+  usePilotStore,
+} from '../../__tests__/campaignDayStores.test-helpers';
+import { designFacts } from '../../maxState/unitMaxStateResolver';
 import {
   makeRosterPilot,
   playDay,
@@ -21,6 +29,9 @@ import {
   unitDelta,
   vaultPilot,
 } from '../../processors/__tests__/planBattleOutcome.scenarios';
+import { getCombatTeamsForContract } from '../../processors/scenarioGenerationProcessor';
+import { weeklyFatigueRecovery } from '../fatigue';
+import { createFatigueProcessor } from '../fatigueProcessor';
 
 const MONDAY = '3030-02-01T00:00:00.000Z';
 const TUESDAY = '3030-02-02T00:00:00.000Z';
@@ -105,6 +116,8 @@ it.each([
   const { events } = playDay(
     campaignOn(MONDAY, {
       ...options,
+      // Someone on leave is not checked for turnover.
+      fatigueLeaveThreshold: 0,
       useTurnover: true,
       turnoverFixedTargetNumber: 40,
     }),
@@ -125,4 +138,146 @@ it('keeps fatigue through saving and loading', () => {
     JSON.stringify(serializeRosterEntry(person({ fatigue: 6 }))),
   );
   expect(deserializeRosterEntry(saved).fatigue).toBe(6);
+});
+
+it.each([
+  [{}, CampaignPilotStatus.OnLeave, ['Pilot p1 has gone on leave.']],
+  [{ fatigueLeaveThreshold: 0 }, CampaignPilotStatus.Active, []],
+])(
+  'sends the exhausted on leave after a battle with options %p',
+  (options, status, leaveNews) => {
+    resetCampaignDays([person({ fatigue: 12 })]);
+    const { events } = playDay(
+      battle(campaignOn(TUESDAY, { useFatigue: true, ...options })),
+    );
+    expect(rosterPilot('p1').status).toBe(status);
+    expect(
+      events.map((e) => e.description).filter((text) => /leave/.test(text)),
+    ).toEqual(leaveNews);
+  },
+);
+
+it.each([
+  [{}, CampaignPilotStatus.Active, ['Pilot p1 has returned from leave.']],
+  [{ fatigueLeaveThreshold: 0 }, CampaignPilotStatus.OnLeave, []],
+])(
+  'reports the recovered, back from leave with options %p',
+  (options, status, returned) => {
+    resetCampaignDays([
+      person({
+        fatigue: 3,
+        status: CampaignPilotStatus.OnLeave,
+        recoveringFromFatigue: true,
+      }),
+    ]);
+    const { events } = playDay(
+      campaignOn(MONDAY, { useFatigue: true, ...options }),
+    );
+    expect(rosterPilot('p1')).toMatchObject({
+      fatigue: 0,
+      status,
+      recoveringFromFatigue: false,
+    });
+    expect(
+      events.map((e) => e.description).filter((text) => /Pilot p1/.test(text)),
+    ).toEqual(['Pilot p1 is no longer fatigued.', ...returned]);
+  },
+);
+
+/** On contract, `p1` driving `unit-A` in a lance, `p2` on foot. */
+function onContract(options: object = {}, kitchens = 0): ICampaign {
+  const base = campaignOn(MONDAY, { useFatigue: true, ...options });
+  const contract = createContract({
+    id: 'raid',
+    name: 'Raid',
+    employerId: 'davion',
+    targetId: 'liao',
+    status: MissionStatus.ACTIVE,
+  });
+  const lance = {
+    ...base.forces.get(base.rootForceId)!,
+    id: 'lance',
+    name: 'Alpha',
+    forceType: ForceRole.STANDARD,
+    unitIds: ['unit-A'],
+    subForceIds: [],
+  };
+  return {
+    ...base,
+    missions: new Map([[contract.id, contract]]),
+    forces: new Map([[lance.id, lance]]),
+    unitMaxStates: kitchens
+      ? { 'unit-A': { fieldKitchens: kitchens } as never }
+      : {},
+  };
+}
+
+const UNIT = {
+  unitId: 'unit-A',
+  unitName: 'unit-A',
+  chassisVariant: 'unit-A',
+  readiness: 'Ready' as const,
+  pilotId: 'p1',
+};
+const COMPANY = {
+  units: [UNIT],
+  pilots: [person({ assignedUnitId: 'unit-A' }), makeRosterPilot('p2')],
+};
+
+it.each([
+  ['no kitchen', {}, 0, false, 1],
+  ['a kitchen for everyone', {}, 1, false, 2],
+  ['a kitchen too small', { fieldKitchenCapacity: 1 }, 1, false, 1],
+  ['two that are enough', { fieldKitchenCapacity: 1 }, 2, false, 2],
+  ['leave and a kitchen', {}, 1, true, 3],
+])(
+  'on contract, with %s, takes the points off',
+  (_name, options, kitchens, onLeave, points) => {
+    expect(
+      weeklyFatigueRecovery(onContract(options, kitchens), {
+        onLeave,
+        company: COMPANY,
+      }),
+    ).toBe(points);
+  },
+);
+
+it.each([
+  [8, []],
+  [9, ['lance']],
+])(
+  'with %i fatigue aboard, a lance is passed over for the week',
+  (fatigue, stoodDown) => {
+    resetCampaignDays([person({ fatigue })]);
+    useCampaignRosterStore.setState({ units: [UNIT] });
+    const campaign = onContract({ useAtBScenarios: true });
+    const contract = campaign.missions.get('raid') as never;
+    const { events } = createFatigueProcessor(campaignDayStores).process(
+      campaign,
+      new Date(MONDAY),
+    );
+    expect(events.flatMap((e) => e.data?.standDownForceId ?? [])).toEqual(
+      stoodDown,
+    );
+    const teams = getCombatTeamsForContract(
+      { ...campaign, _dayEventsSoFar: events } as ICampaign,
+      contract,
+    );
+    expect(teams.map((team) => team.forceId)).toEqual(
+      stoodDown.length ? [] : ['lance'],
+    );
+  },
+);
+
+it('counts the field kitchens a design mounts', () => {
+  const equipment = [
+    { id: 'fieldkitchen' },
+    { id: 'fieldkitchen:omni' },
+    { id: 'medium-laser' },
+  ];
+  const truck = { unitType: 'Vehicle', motionType: 'Wheeled' };
+  expect(designFacts({ ...truck, equipment }).fieldKitchens).toBe(2);
+  // A vehicle with none says so; anything else says nothing.
+  expect(designFacts({ ...truck, equipment: [] }).fieldKitchens).toBe(0);
+  expect(designFacts({ equipment: [] })).not.toHaveProperty('fieldKitchens');
 });

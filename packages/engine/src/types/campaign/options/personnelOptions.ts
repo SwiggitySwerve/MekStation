@@ -45,7 +45,7 @@ export const PERSONNEL_OPTIONS: Record<string, ICampaignOptionMeta> = {
     group: OptionGroupId.Medical,
     label: 'Medical System',
     description:
-      'Standard heals a wound in about a week, sooner with a doctor. Advanced injuries take weeks, a doctor treats each one once for better or worse, and neglect can stall them.',
+      'Standard heals a wound in about a week, sooner with a doctor. Advanced injuries take weeks, a doctor treats each one once for better or worse, and neglect can stall them. Alternate rolls for every injury every day with a doctor, on Mondays without, and a bad last roll leaves it permanent.',
     type: 'enum',
     enumValues: Object.values(MedicalSystem),
     defaultValue: defaults.medicalSystem,
@@ -78,6 +78,26 @@ export const PERSONNEL_OPTIONS: Record<string, ICampaignOptionMeta> = {
       'An experienced doctor can treat more patients, a green one fewer.',
     type: 'boolean',
     defaultValue: defaults.doctorsUseAdministration,
+  },
+  useMASHTheatres: {
+    key: 'useMASHTheatres',
+    group: OptionGroupId.Medical,
+    label: 'Doctors Need MASH Theaters',
+    description:
+      'On contract and planetside, doctors treat only as many patients as the MASH theaters in your forces have beds for.',
+    type: 'boolean',
+    defaultValue: defaults.useMASHTheatres ?? false,
+  },
+  mashTheatreCapacity: {
+    key: 'mashTheatreCapacity',
+    group: OptionGroupId.Medical,
+    label: 'Beds Per MASH Theater',
+    description: 'Patients one MASH theater has beds for.',
+    type: 'number',
+    min: 1,
+    max: 1000,
+    step: 1,
+    defaultValue: defaults.mashTheatreCapacity ?? 25,
   },
   xpPerMission: {
     key: 'xpPerMission',
