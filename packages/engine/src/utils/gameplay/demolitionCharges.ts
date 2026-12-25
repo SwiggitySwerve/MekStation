@@ -32,7 +32,8 @@ import { hexEquals } from './hexMath';
 import { isTargetableBuilding } from './hexTarget';
 import { effectiveSessionGrid } from './sessionTerrain';
 
-function buildingStands(
+/** Whether a building that can be damaged stands in the hex. */
+export function buildingStands(
   log: Pick<IGameSession, 'events' | 'currentState'>,
   hex: IDemolitionCharge['hex'],
 ): boolean {

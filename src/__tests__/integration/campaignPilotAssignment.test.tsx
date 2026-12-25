@@ -1,5 +1,5 @@
 /**
- * "Assign pilot" on a blocked unit: the link opens the personnel page, the
+ * "Assign Pilot" on a blocked unit: the link opens the personnel page, the
  * page seats a pilot in that unit, and the unit is no longer blocked.
  */
 import '@testing-library/jest-dom';

@@ -31,7 +31,7 @@ export function SoloOptionsPanel({
   busy,
   onSave,
 }: ISoloOptionsPanelProps): ReactElement | null {
-  const { options, head } = desk;
+  const { alternateMedical, options, head } = desk;
   if (!options) return null;
   const fields = Object.fromEntries(
     campaignOptionSections({ ...createDefaultCampaignOptions(), ...options })
@@ -40,6 +40,14 @@ export function SoloOptionsPanel({
   );
   const medical = entryAt(fields, 'medicalSystem');
   const fatigue = entryAt(fields, 'useFatigue');
+  const systems = Object.values(MedicalSystem).filter(
+    (value) =>
+      value !== MedicalSystem.ALTERNATE ||
+      alternateMedical ||
+      options.medicalSystem === value,
+  );
+  const labelOf = (system: MedicalSystem): string =>
+    medical.choices?.find(({ value }) => value === system)?.label ?? system;
   const save = (change: Partial<ISoloOptions>) =>
     void onSave({
       kind: 'SetOptions',
@@ -51,7 +59,11 @@ export function SoloOptionsPanel({
   return (
     <CampaignPanel
       title="Campaign Options"
-      note="Wounds heal with rest or clinic care. A hired doctor also treats them on the days your orders take, except in older campaigns."
+      note={
+        options.medicalSystem === MedicalSystem.ALTERNATE
+          ? 'Wounds heal by checks on the days your orders take, every day with a hired doctor and on Mondays without one.'
+          : 'Wounds heal with rest or clinic care. A hired doctor also treats them on the days your orders take, except in older campaigns.'
+      }
       data-testid="solo-options"
     >
       <div className="space-y-4">
@@ -60,16 +72,12 @@ export function SoloOptionsPanel({
           description={medical.meta.description}
           value={options.medicalSystem}
           disabled={busy}
-          options={medical.choices?.map(({ value, label }) => ({
-            value: String(value),
-            label,
-          }))}
+          options={systems.map((value) => ({ value, label: labelOf(value) }))}
           onChange={(event) =>
             save({
               medicalSystem:
-                event.target.value === MedicalSystem.ADVANCED
-                  ? MedicalSystem.ADVANCED
-                  : MedicalSystem.STANDARD,
+                systems.find((value) => value === event.target.value) ??
+                options.medicalSystem,
             })
           }
         />

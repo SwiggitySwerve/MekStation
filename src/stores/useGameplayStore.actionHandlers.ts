@@ -72,6 +72,7 @@ export interface IGameplayActionPayload {
   readonly weaponId?: string;
   readonly on?: boolean;
   readonly order?: UnitOrder;
+  readonly troopers?: number;
   readonly peerId?: string | null;
 }
 
@@ -348,18 +349,21 @@ function handleChooseC3Network(context: GameplayActionContext): void {
 function handleUnitOrderAction(context: GameplayActionContext): void {
   const { session, interactiveSession: host, payload } = context;
   const unitId = getActivePhaseUnitId(session);
-  const order = payload?.order;
-  if (!unitId || !order || !mayGiveUnitOrder(session, unitId, order)) return;
+  const { order, troopers } = payload ?? {};
+  if (!unitId || !order || !mayGiveUnitOrder(session, unitId, order, troopers))
+    return;
   if (!host) {
     // A flying shutdown rolls for its forced landing, so it needs dice.
     const dice = {
       d6Roller: defaultD6Roller,
       grid: createRecoveredGridFromSession(session),
     };
-    context.set({ session: giveUnitOrder(session, unitId, order, dice) });
+    context.set({
+      session: giveUnitOrder(session, unitId, order, dice, troopers),
+    });
     return;
   }
-  host.giveUnitOrder(unitId, order);
+  host.giveUnitOrder(unitId, order, troopers);
   setSessionFromInteractive(context);
   if (getActivePhaseUnitId(host.getSession()) === unitId) return;
   // The order ended the unit's activation.

@@ -17,6 +17,7 @@ import { SoloOperationConflict } from '@/lib/campaign/authority/soloOperationCon
 import { betweenSoloMissions } from '@/lib/campaign/authority/soloRoster';
 import { describeSoloOffer } from '@/lib/campaign/battle/soloOffers';
 import { selectSoloUnitReadiness } from '@/lib/campaign/battle/soloUnitReadiness';
+import { contractPlanet } from '@/lib/campaign/contracts/contractPlanet';
 import { soloPersonnelMarket } from '@/lib/campaign/markets/soloPersonnelMarket';
 import { deserializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import { deserializeCampaignBody } from '@/lib/campaign/persistence/serializeCampaign';
@@ -39,7 +40,10 @@ import { GameStatus } from '@/types/gameplay';
 
 import { soloDatabase } from '../authority/soloAuthority';
 import { soloCrewRoster, soloSeats } from '../authority/soloCrewTrade';
-import { soloOptionsOf } from '../authority/soloOptions';
+import {
+  canUseAlternateMedical,
+  soloOptionsOf,
+} from '../authority/soloOptions';
 import { soloRecoveryQuotes } from '../authority/soloRecovery';
 import { soloUnitSales } from '../authority/soloUnitSale';
 import { assertSoloWorkspace } from '../authority/soloWorkspace';
@@ -207,6 +211,7 @@ export function soloOperationDesk(
         ...(rules &&
           betweenSoloMissions(body, !!stage) && {
             options: soloOptionsOf(body.options),
+            alternateMedical: canUseAlternateMedical(body.options),
             ...soloRecoveryQuotes(source),
           }),
         ...(betweenSoloMissions(body, !!stage) && {
@@ -222,7 +227,11 @@ export function soloOperationDesk(
         offers:
           operation || !rules
             ? []
-            : vaultSoloContracts(body).map(describeSoloOffer),
+            : vaultSoloContracts(body).map((contract) => ({
+                ...describeSoloOffer(contract),
+                planet: contractPlanet(contract, new Date(body.currentDate))
+                  .conditions,
+              })),
       };
     })
     .deferred();
