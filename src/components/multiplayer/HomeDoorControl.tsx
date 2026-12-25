@@ -24,7 +24,7 @@ export interface IHomeDoorControlProps {
     readonly wireToken: string;
     readonly token: { readonly playerId: string };
   };
-  /** Once the battle runs, all of this is one row. */
+  /** Once the battle runs, all of this is low: a row above the board. */
   readonly session: {
     readonly lobbyState: {
       readonly hostPlayerId: string;
@@ -44,7 +44,7 @@ export function HomeDoorPanel({
 }: {
   readonly matchId: string;
   readonly auth: Pick<IHomeDoorControlProps['auth'], 'wireToken'>;
-  /** One row, and nothing while the door is shut and nobody is away. */
+  /** Low, and nothing while the door is shut and nobody is away. */
   readonly inBattle?: boolean;
   readonly friendAway?: boolean;
 }): React.ReactElement | null {
@@ -74,15 +74,15 @@ export function HomeDoorPanel({
       aria-label="Home Network"
       className={`border-border-theme bg-surface-deep text-text-theme-secondary shrink-0 border text-sm ${inBattle ? 'px-2 py-1' : 'mb-4 rounded-lg p-3'}`}
     >
+      {/* While a friend is away the row stands above the board, else in the
+          battle's menu. */}
+      {!(inBattle && friendAway) && (
+        <h2 className="text-text-theme-primary font-semibold">Home Network</h2>
+      )}
       {!inBattle && (
-        <>
-          <h2 className="text-text-theme-primary font-semibold">
-            Home Network
-          </h2>
-          <p className="mb-2">
-            Only people on your home network who have the code can join.
-          </p>
-        </>
+        <p className="mb-2">
+          Only people on your home network who have the code can join.
+        </p>
       )}
       {isOpen ? (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">

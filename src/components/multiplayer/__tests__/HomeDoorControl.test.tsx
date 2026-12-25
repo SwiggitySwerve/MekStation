@@ -142,13 +142,16 @@ it.each(['active', 'completed'] as const)(
   },
 );
 
-it('during the battle keeps to one row with the code and Turn Off', async () => {
+it('during the battle keeps to the code and Turn Off', async () => {
   current = openState;
-  render(control({ status: 'active' }));
+  const { rerender } = render(control({ status: 'active' }));
   expect(await screen.findByText('ABCD EFGH')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Turn Off' })).toBeEnabled();
-  expect(screen.queryByRole('heading')).not.toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Home Network' })).toBeVisible();
   expect(screen.queryByRole('img')).not.toBeInTheDocument();
+  // Above the board, while a player is away, it is one row.
+  rerender(control({ status: 'active', friendAway: true }));
+  expect(screen.queryByRole('heading')).not.toBeInTheDocument();
 });
 
 it('offers this game while the connection is open for another one', async () => {

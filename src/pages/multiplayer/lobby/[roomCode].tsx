@@ -572,19 +572,28 @@ export default function LobbyPage(): React.ReactElement {
   // Room navigation lives in the menu while the map fills the viewport. Pregame
   // keeps the narrow lobby column and the application navigation.
   if (hasLaunched(session.lobbyState)) {
+    const friendAway = isPlayerAway(session);
+    const homeDoor = (
+      <HomeDoorControl
+        matchId={resolution.matchId}
+        auth={tokenState}
+        session={session}
+        friendAway={friendAway}
+      />
+    );
+    // Its address and code are of use only to somebody who is away. Until then
+    // it is in the menu, and the board has the whole height.
     return (
       <LobbyMatchFrame notice={sessionNotice}>
-        <HomeDoorControl
-          matchId={resolution.matchId}
-          auth={tokenState}
-          session={session}
-          friendAway={isPlayerAway(session)}
-        />
+        {friendAway && homeDoor}
         <NetworkedGameSurface
           roomHeader={
-            <LobbyMatchHeader
-              roomCode={isMatchId(roomCode) ? undefined : roomCode}
-            />
+            <>
+              <LobbyMatchHeader
+                roomCode={isMatchId(roomCode) ? undefined : roomCode}
+              />
+              {!friendAway && homeDoor}
+            </>
           }
           compactAvailability
           fitViewport
