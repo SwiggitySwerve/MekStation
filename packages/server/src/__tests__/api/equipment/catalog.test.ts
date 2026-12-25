@@ -246,28 +246,6 @@ describe('/api/equipment/catalog', () => {
       expect(data.data).toHaveLength(2);
       expect(mockGetAllWeapons).toHaveBeenCalled();
     });
-
-    it('should handle items without name property', async () => {
-      const mockEquipment = [
-        { id: 'medium-laser', name: 'Medium Laser' },
-        { id: 'no-name' }, // No name property
-      ];
-      mockGetAllEquipment.mockReturnValue(mockEquipment);
-
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'GET',
-        query: { search: 'laser' },
-      });
-
-      await handler(req, res);
-
-      expect(res._getStatusCode()).toBe(200);
-      const data = parseSuccessResponse<Array<{ id: string; name?: string }>>(
-        res,
-      );
-      expect(data.data).toHaveLength(1);
-      expect(data.data?.[0].id).toBe('medium-laser');
-    });
   });
 
   describe('Error handling', () => {

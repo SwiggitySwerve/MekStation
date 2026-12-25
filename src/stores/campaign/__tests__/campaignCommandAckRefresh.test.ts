@@ -83,8 +83,6 @@ const STAMPED_FENCE = { rootPublicRevision: 6 } as const;
  * file. If either one ever became the cache key's revision or the
  * compare-and-swap token, the rows below would catch it by value.
  */
-const RECEIPT_REVISION = 4;
-const PUBLIC_HEAD = 9;
 
 // --- Live-campaign seam ---
 
@@ -265,16 +263,12 @@ function recordAfterAcceptance(campaign: ICampaign): SerializedCampaign {
 }
 
 /**
- * The committed body `/api/campaigns/[id]/commands` answers with. The two
- * revisions ride along exactly as the route emits them and are never read
- * as a row version.
+ * The committed body `/api/campaigns/[id]/commands` answers with.
  */
 function committedAck(campaignId: string) {
   return {
     kind: 'committed' as const,
     state: { campaignId },
-    receiptRevision: RECEIPT_REVISION,
-    publicHead: PUBLIC_HEAD,
   };
 }
 
@@ -490,6 +484,21 @@ describe('the client record is refreshed after a committed command is acknowledg
       BASE_VERSION,
     );
     expect(liveCampaign()).toBe(held);
+  });
+
+  it('keys the refreshed cache by the row version', async () => {
+    await refresh(campaign.id);
+    await drainMicrotasks();
+
+    const key = campaignStore.getState().cachedCampaignKey;
+    expect(key).toEqual({
+      instanceId: HOST_INSTANCE_ID,
+      revision: BASE_VERSION + 1,
+    });
+    // The same number the compare-and-swap uses.
+    expect(key?.revision).toBe(
+      useCampaignPersistenceStore.getState().baseVersion,
+    );
   });
 });
 

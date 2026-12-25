@@ -181,9 +181,7 @@ function buildRunPlan({ group, runId, repoRoot }) {
   // authority-recovery, campaign, and the authority union), because a row that
   // kills the server cannot recover behind the plain `node server.js`
   // child Playwright owns.
-  const ALL_GROUP_MEMBERS = Object.freeze(
-    Object.keys(SPEC_BY_GROUP).filter((name) => name !== 'all'),
-  );
+  const ALL_GROUP_MEMBERS = Object.freeze(Object.keys(SPEC_BY_GROUP));
   SPEC_BY_GROUP.all = [
     ...new Set(ALL_GROUP_MEMBERS.flatMap((name) => SPEC_BY_GROUP[name])),
   ];

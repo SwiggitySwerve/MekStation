@@ -158,13 +158,7 @@ describe('useCampaignStore outcome queue persistence/events', () => {
     // campaign, then switch to it.
     store
       .getState()
-      .switchCampaign(
-        deserializeCampaign(
-          serializeCampaignState(alpha),
-          new Map(),
-          new Map(),
-        ),
-      );
+      .switchCampaign(deserializeCampaign(serializeCampaignState(alpha)));
     expect(
       store.getState().pendingBattleOutcomes.map((o) => o.matchId),
     ).toEqual(['alpha-pending']);

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 
 import { Button, ConfirmDialog } from '@/components/ui';
 import { useAccessibilityStore } from '@/stores/useAccessibilityStore';
@@ -22,13 +22,6 @@ export function ResetSettings(): React.ReactElement {
     pending.current = false;
     setIsConfirming(false);
   };
-
-  useEffect(
-    () => () => {
-      pending.current = false;
-    },
-    [],
-  );
 
   const handleReset = () => {
     if (!pending.current) return;

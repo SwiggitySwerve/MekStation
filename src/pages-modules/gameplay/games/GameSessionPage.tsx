@@ -321,7 +321,6 @@ export default function GameSessionPage(): React.ReactElement {
             onUnitSelect={handleGameplayUnitSelect}
             onAction={handleInteractiveAction}
             onHexClick={movement.handleHexClick}
-            canUndo={false}
             isPlayerTurn={
               phaseQueueProjection.unresolvedUnits.length === 0 ||
               phaseQueueProjection.activeSide === GameSide.Player

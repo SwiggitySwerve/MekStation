@@ -123,7 +123,7 @@ describe('K14a compatible market recovery', () => {
       },
     };
     const loadLocal = (value: ICampaign): ICampaignWithCommand =>
-      deserializeLocal(serializeLocal(value), new Map(), new Map());
+      deserializeLocal(serializeLocal(value));
     const loadServer = (value: ICampaign): ICampaignWithCommand =>
       deserializeCampaignBody(serializeCampaignBody(value));
     const local = loadLocal(campaign);
@@ -730,11 +730,7 @@ describe('D-1 — campaign persistence round-trip (save → reload seam)', () =>
     } as unknown as SerializedCampaignState;
 
     // The deserializer is what a load runs; read the old shape directly.
-    const loaded = deserializeLocal(
-      legacy,
-      new Map(),
-      new Map(),
-    ) as ICampaignWithCommand;
+    const loaded = deserializeLocal(legacy) as ICampaignWithCommand;
 
     expect(loaded.id).toBe('campaign-legacy-1');
     expect(loaded.finances.balance.amount).toBe(1_500_000);

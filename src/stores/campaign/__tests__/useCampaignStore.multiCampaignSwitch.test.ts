@@ -37,9 +37,7 @@ describe('useCampaignStore multi-campaign switcher', () => {
     // campaign, then switch to it.
     store
       .getState()
-      .switchCampaign(
-        deserializeCampaign(serializeCampaign(alpha), new Map(), new Map()),
-      );
+      .switchCampaign(deserializeCampaign(serializeCampaign(alpha)));
     expect(store.getState().outcomeApplyErrors).toEqual({});
     expect(store.getState().campaign?.processedBattleIds).toEqual([
       'alpha-battle',

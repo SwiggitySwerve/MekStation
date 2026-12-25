@@ -46,16 +46,8 @@ interface IActionDescriptor {
 
 const ACTIONS: readonly IActionDescriptor[] = [
   {
-    label: 'operation-started(save)',
-    event: { type: 'operation-started', operation: 'save' },
-  },
-  {
-    label: 'operation-started(load)',
-    event: { type: 'operation-started', operation: 'load' },
-  },
-  {
-    label: 'operation-started(adopt)',
-    event: { type: 'operation-started', operation: 'adopt' },
+    label: 'operation-started',
+    event: { type: 'operation-started' },
   },
   {
     label: 'save-acknowledged(clean)',
@@ -100,16 +92,8 @@ const ACTIONS: readonly IActionDescriptor[] = [
     event: { type: 'load-refused', refusal: REFUSAL },
   },
   {
-    label: 'operation-failed(save)',
-    event: { type: 'operation-failed', operation: 'save', message: 'net-err' },
-  },
-  {
-    label: 'operation-failed(load)',
-    event: { type: 'operation-failed', operation: 'load', message: 'net-err' },
-  },
-  {
-    label: 'operation-failed(adopt)',
-    event: { type: 'operation-failed', operation: 'adopt', message: 'net-err' },
+    label: 'operation-failed',
+    event: { type: 'operation-failed', message: 'net-err' },
   },
   {
     label: 'record-missing(adoptable=true)',

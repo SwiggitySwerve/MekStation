@@ -16,7 +16,6 @@ import type { IUnitIndexEntry } from '@/types/unit/UnitIndex';
 
 import { resolveMechBayLoadout } from '@/lib/campaign/bays/resolveMechBayUnit';
 import { buildMissionReadinessProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
-import { buildMechBayUnitLoadoutMaps } from '@/pages/gameplay/campaigns/[id]/mech-bay';
 import { NodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { PartQuality } from '@/types/campaign/quality/PartQuality';
 
@@ -386,14 +385,13 @@ describe('MechBay', () => {
       ).toBe(undefined);
       const canonicalIndex: readonly IUnitIndexEntry[] =
         fixture.service.getIndexSyncWithBV();
-      const { unitTonnageById, unitBattleValueById } =
-        buildMechBayUnitLoadoutMaps({
-          units,
-          unitConfigurations: {
-            'unit-refit-warhammer': { tonnage: 75 },
-          },
-          canonicalIndex,
-        });
+      const { unitTonnageById, unitBattleValueById } = resolveMechBayLoadout({
+        units,
+        unitConfigurations: {
+          'unit-refit-warhammer': { tonnage: 75 },
+        },
+        canonicalIndex,
+      });
 
       render(
         <MechBay

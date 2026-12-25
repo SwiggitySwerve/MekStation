@@ -16,7 +16,6 @@ const COOP_MATCH_CONFIG: IMatchConfig = {
 interface ICreateMatchResponse {
   readonly matchId: string;
   readonly roomCode?: string;
-  readonly meta?: { readonly roomCode?: string };
 }
 
 /**
@@ -59,6 +58,6 @@ export async function createCoopCampaignMatch(
   rememberHostedCoopMatch(data.matchId, auth.token.playerId);
   return {
     matchId: data.matchId,
-    roomCode: data.roomCode ?? data.meta?.roomCode,
+    roomCode: data.roomCode,
   };
 }

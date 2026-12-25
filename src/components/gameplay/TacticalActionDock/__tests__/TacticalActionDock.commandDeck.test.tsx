@@ -467,7 +467,6 @@ describe('GameplayActionDockSlot', () => {
         attackComposerContext={undefined}
         interactivePhase={InteractivePhase.SelectUnit}
         isPlayerTurn
-        canUndo={false}
         interactiveSession={props.interactive ? makeSession() : undefined}
         sessionId="s-1"
         playerSide={GameSide.Player}
