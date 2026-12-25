@@ -16,12 +16,12 @@ import { DEFAULT_PILOT_SKILLS } from '@/constants/PilotConstants';
 import { adaptAssignedConstruction } from '@/engine/adapters/adaptAssignedDesign';
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import { detachCustomCombatSnapshot } from '@/engine/InteractiveSession.recovery';
+import { allyAssignments } from '@/lib/battle-session/allyAssignments';
 import { UNKNOWN_PILOT_REF } from '@/lib/campaign/pilotRefPlaceholder';
 import { refMatchesRecordedSource } from '@/lib/campaign/readiness/rosterDesignReference';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { isCustomCombatReference } from '@/services/units/customCombatDefinition';
 import { customCombatVersionReader } from '@/services/units/customCombatVersionReader';
-import { ForcePosition } from '@/types/force';
 import { GameSide, type IGameUnit } from '@/types/gameplay';
 import { assertFamilyInCampaign } from '@/types/unit/CombatUnitFamily';
 import { parseUnitReference } from '@/types/unit/UnitIndex';
@@ -439,13 +439,7 @@ export async function buildPreparedBattleData({
   // The allies come last, so the units of the force keep their ids.
   const playerAssignments = [
     ...forceAssignments,
-    ...allies.map(({ unitRef }, index) => ({
-      id: `ally-${index + 1}`,
-      pilotId: null,
-      unitId: unitRef,
-      position: ForcePosition.Member,
-      slot: forceAssignments.length + index + 1,
-    })),
+    ...allyAssignments(allies, forceAssignments.length),
   ];
   const opponentAssignments =
     opponentForce?.assignments.filter(hasAssignedUnit) ?? [];

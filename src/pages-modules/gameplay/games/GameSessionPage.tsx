@@ -294,7 +294,9 @@ export default function GameSessionPage(): React.ReactElement {
     isPlayerControlled:
       movement.isPlayerControlled &&
       (!session.currentState.sequencedTurns ||
-        (ui.selectedUnitId !== null && ui.selectedUnitId === activeUnitId)),
+        (isPlayersActivation &&
+          ui.selectedUnitId !== null &&
+          ui.selectedUnitId === activeUnitId)),
     phase,
   });
 

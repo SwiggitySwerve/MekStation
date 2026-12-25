@@ -21,8 +21,12 @@ export function CampaignFactList({
     >
       {facts.map(({ label, value }) => (
         <div key={label} className="flex justify-between gap-3">
-          <dt className="text-text-theme-secondary">{label}</dt>
-          <dd className="text-text-theme-primary text-right">{value}</dd>
+          <dt className="text-text-theme-secondary whitespace-nowrap">
+            {label}
+          </dt>
+          <dd className="text-text-theme-primary min-w-0 text-right">
+            {value}
+          </dd>
         </div>
       ))}
     </dl>

@@ -500,9 +500,9 @@ test.describe('organic campaign contract acceptance', () => {
       await page.getByTestId('launch-mission-direct').click();
       await page.waitForURL(/\/gameplay\/encounters\//, { timeout: 30_000 });
       await page.getByTestId('launch-encounter-btn').click();
-      await expect(page.getByTestId('encounter-allies')).toContainText(
-        'Griffin GRF-1N',
-      );
+      const listed = page.getByTestId('ally-row');
+      await expect(listed).toContainText('Griffin GRF-1N');
+      await expect(listed).toContainText('Employer, played by the computer');
       await page.getByTestId('play-manually-btn').click();
       await page.waitForURL(/\/gameplay\/games\//, { timeout: 30_000 });
 

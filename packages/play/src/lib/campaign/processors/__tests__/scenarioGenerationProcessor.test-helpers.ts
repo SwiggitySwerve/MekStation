@@ -190,6 +190,13 @@ describe('scenarioGenerationProcessor', () => {
       expect(offered('Integrated')).toEqual({ ...alone, allies: [ally, ally] });
     });
 
+    it('joins mercenaries only', () => {
+      const campaignType = CampaignType.HOUSE_COMMAND;
+      expect(offered('Integrated', { campaignType })).not.toHaveProperty(
+        'allies',
+      );
+    });
+
     it('stays away from a shared campaign', () => {
       const coopSession = createHostCoopSession('ABC234', 'session');
       expect(offered('Integrated', { coopSession })).not.toHaveProperty(
