@@ -65,6 +65,14 @@ describe('the slots a critical hit cannot find', () => {
     'Industrial Triple Strength Myomer',
     'Prototype TSM',
     'EIInterface',
+    // As the record sheet names them.
+    'Endo-Composite',
+    'Endo-Composite [Clan]',
+    'Heat-Dissipating',
+    'Impact-Resistant',
+    'Anti-Penetrative Ablation',
+    'Ballistic-Reinforced',
+    'Ferro-Lamellor',
   ])('include %s', (name) => {
     expect(isUnhittableSlotName(name)).toBe(true);
   });
