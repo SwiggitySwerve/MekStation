@@ -14,6 +14,7 @@ import {
   GlobalLoadoutTray,
   LoadoutEquipmentItem,
 } from '@/components/customizer/equipment/GlobalLoadoutTray';
+import { GlobalLoadoutTrayContextMenu } from '@/components/customizer/equipment/GlobalLoadoutTrayContextMenu';
 import { MechLocation } from '@/types/construction';
 import { EquipmentCategory } from '@/types/equipment';
 
@@ -664,5 +665,34 @@ describe('GlobalLoadoutTray', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(defaultProps.onRemoveAllEquipment).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('GlobalLoadoutTray context menu header', () => {
+  it.each([
+    [1, '(1 slot)'],
+    [3, '(3 slots)'],
+  ])('writes the slot count of %i as one word', (criticalSlots, text) => {
+    const { container } = render(
+      <GlobalLoadoutTrayContextMenu
+        x={0}
+        y={0}
+        item={{
+          instanceId: 'a',
+          equipmentId: 'ac-10',
+          name: 'Autocannon',
+          category: EquipmentCategory.BALLISTIC_WEAPON,
+          weight: 8,
+          criticalSlots,
+          isAllocated: false,
+          isRemovable: true,
+        }}
+        availableLocations={[]}
+        onQuickAssign={jest.fn()}
+        onUnassign={jest.fn()}
+        onClose={jest.fn()}
+      />,
+    );
+    expect(container).toHaveTextContent(`Autocannon ${text}`);
   });
 });

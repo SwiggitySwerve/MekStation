@@ -3,13 +3,12 @@
  *
  * The campaign dashboard mounts `HostGmReviewSurface` through
  * `CampaignCoopRouteSurface`, which has no Preview, Manual or GM Fix
- * handler to pass. On the baseline the surface defaulted each missing
- * handler to `() => {}` and rendered the button anyway, so the host saw
- * three controls that did nothing when pressed. The rule these rows hold
+ * handler to pass. The surface once rendered those buttons anyway, so the
+ * host saw three controls that did nothing when pressed. The rule these rows hold
  * is the unit's: a control either does something when pressed or is not
  * rendered.
  *
- * The first two rows mount the REAL route surface in host dashboard mode,
+ * The rows mount the REAL route surface in host dashboard mode,
  * not the review surface with hand-picked props, so they fail if the
  * route ever passes a handler that does nothing, as well as if the
  * surface invents one.
@@ -24,7 +23,6 @@ import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/cam
 import { createHostCoopSession } from '@/types/campaign/CoopSession';
 
 import { CampaignCoopRouteSurface } from '../CampaignCoopRouteSurface';
-import { HostGmReviewSurface } from '../HostGmReviewSurface';
 import { pendingProposal } from './pendingProposal.test-helpers';
 
 // =============================================================================
@@ -67,40 +65,4 @@ describe('the host dashboard review mount', () => {
 
     expect(rowButtonIds()).toEqual(['approve-p1', 'veto-p1']);
   });
-});
-
-// =============================================================================
-// The secondary controls, one handler at a time
-// =============================================================================
-
-const SECONDARY = [
-  { prop: 'onPreview', testId: 'preview-p1' },
-  { prop: 'onManualTakeover', testId: 'manual-takeover-p1' },
-  { prop: 'onGmCorrection', testId: 'gm-correction-p1' },
-] as const;
-
-describe('the review surface secondary controls', () => {
-  it.each(SECONDARY)(
-    'renders $testId only when $prop is supplied, and presses reach it',
-    ({ prop, testId }) => {
-      const handler = jest.fn();
-      render(
-        <HostGmReviewSurface
-          pending={[pendingProposal('p1')]}
-          onDecide={jest.fn()}
-          {...{ [prop]: handler }}
-        />,
-      );
-
-      const others = SECONDARY.filter((entry) => entry.testId !== testId).map(
-        (entry) => entry.testId,
-      );
-      for (const other of others) {
-        expect(screen.queryByTestId(other)).not.toBeInTheDocument();
-      }
-
-      fireEvent.click(screen.getByTestId(testId));
-      expect(handler).toHaveBeenCalledWith('p1');
-    },
-  );
 });

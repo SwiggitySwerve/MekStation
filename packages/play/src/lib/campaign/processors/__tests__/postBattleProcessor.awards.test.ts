@@ -286,7 +286,7 @@ describe('PR3b: applyOutcome grants the awards an applied battle earns', () => {
       expect(award).toEqual({
         awardId: award.awardId,
         earnedAt: CAMPAIGN_DATE.toISOString(),
-        context: { campaignId: 'camp-1' },
+        context: { campaignId: 'camp-1', matchIds: ['match-1'] },
         timesEarned: 1,
       });
     }

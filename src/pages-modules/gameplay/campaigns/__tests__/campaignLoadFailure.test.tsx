@@ -73,7 +73,9 @@ describe.each([
     const failed = () =>
       screen.getByRole('heading', { name: 'Could Not Load the Campaign' });
     expect(failed()).toBeInTheDocument();
-    expect(screen.getByText(/server responded 500/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/MekStation answered with error 500/),
+    ).toBeInTheDocument();
     expect(screen.queryByText('Campaign Not Found')).toBeNull();
     expect(reads).toBe(1);
 
@@ -131,7 +133,9 @@ describe.each([
     render(<Page />);
     await settle();
 
-    expect(screen.getByText(/server responded 403/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/MekStation answered with error 403/),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/keeps trying/)).toBeNull();
     expect(
       screen.getByRole('link', { name: 'Back to Campaigns' }),
@@ -144,7 +148,9 @@ describe.each([
     render(<Page />);
     await settle();
 
-    expect(screen.getByText(/server responded 422/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/MekStation answered with error 422/),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/keeps trying/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Try Again' })).toBeNull();
     await settle(20_000);

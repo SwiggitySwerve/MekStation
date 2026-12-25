@@ -30,7 +30,8 @@ interface IStockArmorProfile {
   readonly maxStructure: Record<string, number>;
 }
 
-function buildQuickGameStockUnit(
+/** Existing quick-pick presets and browsed units share the same BV and pilot defaults. */
+export function buildQuickGameDemoUnit(
   definition: IStockDefinition,
   profile: IStockArmorProfile,
 ): IQuickGameUnitRequest {
@@ -51,9 +52,6 @@ function buildQuickGameStockUnit(
     maxStructure: { ...profile.maxStructure },
   };
 }
-
-/** Existing quick-pick presets and browsed units share the same BV and pilot defaults. */
-export const buildQuickGameDemoUnit = buildQuickGameStockUnit;
 
 /**
  * Loads a catalog design of any skirmish family by its unit reference and keeps
@@ -81,7 +79,7 @@ export async function loadQuickGameStockDesign(
     typeof definition.model === 'string'
       ? definition.model
       : definition.variant;
-  return buildQuickGameStockUnit(
+  return buildQuickGameDemoUnit(
     {
       ...definition,
       id: formatUnitReference(id, family),

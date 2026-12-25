@@ -79,7 +79,7 @@ describe('PreviewToolbar', () => {
     expect(warning).toHaveBeenCalledWith('Error printing:', expect.any(Error));
     expect(errorLog).not.toHaveBeenCalled();
 
-    await user.click(screen.getByRole('button', { name: 'Retry print' }));
+    await user.click(screen.getByRole('button', { name: 'Try Again: Print' }));
 
     await waitFor(() => {
       expect(onPrint).toHaveBeenCalledTimes(2);
@@ -123,7 +123,9 @@ describe('PreviewToolbar', () => {
     expect(screen.getByRole('button', { name: 'Download PDF' })).toBeEnabled();
 
     onExportPDF.mockResolvedValueOnce(undefined);
-    await user.click(screen.getByRole('button', { name: 'Retry PDF export' }));
+    await user.click(
+      screen.getByRole('button', { name: 'Try Again: PDF Export' }),
+    );
     await waitFor(() => expect(onExportPDF).toHaveBeenCalledTimes(2));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
@@ -140,7 +142,7 @@ describe('PreviewToolbar', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Check the armor points for Left Torso.');
     expect(alert).not.toHaveTextContent('NaN');
-    expect(screen.queryByRole('button', { name: /retry/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /try again/i })).toBeNull();
   });
 
   it('forgets past failures when the paper changes and ignores a late failure for an old draft', async () => {

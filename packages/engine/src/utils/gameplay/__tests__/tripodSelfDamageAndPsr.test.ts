@@ -305,6 +305,7 @@ describe('S3: tripod PSR bonus (-1 while no leg is bad)', () => {
       psr,
       piloting: 5,
       componentDamage: DEFAULT_COMPONENT_DAMAGE,
+      optionalRules: undefined,
       d6Roller: scriptedD6([3, 3]),
     });
     expect(stuck.targetNumber).toBe(4);

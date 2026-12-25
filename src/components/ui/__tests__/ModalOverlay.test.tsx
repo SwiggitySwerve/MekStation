@@ -471,3 +471,25 @@ describe('ModalOverlay', () => {
     expect(modal).toHaveClass('custom-class');
   });
 });
+
+describe('ModalOverlay centered Escape', () => {
+  afterEach(cleanup);
+
+  it('leaves an Escape that its content has already used', () => {
+    const onClose = jest.fn();
+    render(
+      <ModalOverlay isOpen onClose={onClose}>
+        <input
+          aria-label="Search"
+          onKeyDown={(event) => event.preventDefault()}
+        />
+        <button>Plain</button>
+      </ModalOverlay>,
+    );
+
+    fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Escape' });
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.keyDown(screen.getByRole('button'), { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});

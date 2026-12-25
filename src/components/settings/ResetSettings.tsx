@@ -4,15 +4,17 @@ import { Button, ConfirmDialog } from '@/components/ui';
 import { useAccessibilityStore } from '@/stores/useAccessibilityStore';
 import { useAppearanceStore } from '@/stores/useAppearanceStore';
 import { useCustomizerSettingsStore } from '@/stores/useCustomizerSettingsStore';
+import { useTacticalSettingsStore } from '@/stores/useTacticalSettingsStore';
 import { useUIBehaviorStore } from '@/stores/useUIBehaviorStore';
 
 export function ResetSettings(): React.ReactElement {
-  // Each focused store owns its own reset; trigger all four together to
-  // preserve the previous "reset all settings" semantics.
+  // Each focused store owns its own reset; trigger all of them so
+  // "reset all settings" covers every setting.
   const resetAppearance = useAppearanceStore((s) => s.resetToDefaults);
   const resetCustomizer = useCustomizerSettingsStore((s) => s.resetToDefaults);
   const resetAccessibility = useAccessibilityStore((s) => s.resetToDefaults);
   const resetUIBehavior = useUIBehaviorStore((s) => s.resetToDefaults);
+  const resetTactical = useTacticalSettingsStore((s) => s.resetToDefaults);
   const [isConfirming, setIsConfirming] = useState(false);
   const pending = useRef(false);
 
@@ -35,6 +37,7 @@ export function ResetSettings(): React.ReactElement {
     resetCustomizer();
     resetAccessibility();
     resetUIBehavior();
+    resetTactical();
   };
 
   return (

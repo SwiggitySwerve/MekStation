@@ -162,7 +162,7 @@ describe('campaign persistence store: reader gate (S1b)', () => {
       expect(useCampaignPersistenceStore.getState().dirty).toBe(true);
     });
 
-    it('on the load GET shows the server sentence, not "server responded 426", and leaves the live copy', async () => {
+    it('on the load GET shows the server sentence, not "MekStation answered with error 426", and leaves the live copy', async () => {
       jest.spyOn(global, 'fetch').mockResolvedValue(refusal426());
       const loaded = await useCampaignPersistenceStore
         .getState()
@@ -202,7 +202,7 @@ describe('campaign persistence store: reader gate (S1b)', () => {
         .mockResolvedValue(jsonResponse(426, { something: 'else' }));
       await useCampaignPersistenceStore.getState().loadCampaign(campaign.id);
       const state = useCampaignPersistenceStore.getState();
-      expect(state.errorMessage).toBe('server responded 426');
+      expect(state.errorMessage).toBe('MekStation answered with error 426');
       expect(state.saveRefusal).toBeNull();
     });
   });

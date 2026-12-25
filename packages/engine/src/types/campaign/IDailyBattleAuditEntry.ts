@@ -1,8 +1,7 @@
 /**
  * Daily Battle Audit Entry
  *
- * Per `wire-encounter-to-campaign-round-trip` Wave 5 spec task §7: a
- * compact summary of the effects applied by the three battle-effects
+ * A compact summary of the effects applied by the three battle-effects
  * processors (`postBattleProcessor`, `salvageProcessor`,
  * `repairQueueBuilderProcessor`) during a single day advancement. The
  * entry is surfaced on the campaign dashboard's audit feed so the

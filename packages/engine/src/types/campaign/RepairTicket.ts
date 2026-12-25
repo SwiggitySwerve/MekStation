@@ -131,7 +131,7 @@ export interface IRepairTicket {
 
   /**
    * Player-set repair-order ordinal, written by the Repair Bay UI's
-   * priority-reorder action (`add-campaign-bay-ui` CP2a, design D3).
+   * priority-reorder action.
    *
    * Lower numbers are worked first. Absent until the player reorders
    * the queue; the day-advancement repair processor reads this ordinal

@@ -8,7 +8,6 @@
  *   - Per-location color coding (full=green, partial=yellow, structure=orange
  *     as stripe pattern, destroyed=red outline no fill)
  *   - Missing locations are omitted
- *   - Low-zoom simplification (no stripes) and cutoff below 0.35 (no ring)
  */
 
 import { render } from '@testing-library/react';
@@ -149,6 +148,7 @@ describe('ArmorPipRing — per-location state', () => {
     expect(structureDots[0].getAttribute('fill')).toBe(
       'url(#armor-pip-stripe-s)',
     );
+    expect(svg.querySelector('pattern#armor-pip-stripe-s')).not.toBeNull();
   });
 
   it('destroyed state renders a red outline with no fill', () => {
@@ -162,48 +162,5 @@ describe('ArmorPipRing — per-location state', () => {
     expect(destroyedDots.length).toBe(1);
     expect(destroyedDots[0].getAttribute('fill')).toBe('none');
     expect(destroyedDots[0].getAttribute('stroke')).toBe('#dc2626');
-  });
-});
-
-// =============================================================================
-// Zoom behaviour
-// =============================================================================
-
-describe('ArmorPipRing — zoom behaviour', () => {
-  it('hides the ring entirely below zoom 0.35', () => {
-    const { container } = render(
-      <svg>
-        <ArmorPipRing patternKey="low" zoom={0.3} />
-      </svg>,
-    );
-    expect(
-      container.querySelector("[data-testid='armor-pip-ring']"),
-    ).toBeNull();
-  });
-
-  it('suppresses the stripe pattern below zoom 0.6', () => {
-    const { svg } = renderInSvg(
-      <ArmorPipRing
-        patternKey="simplify"
-        state={bipedWithOverride('centerTorso', 'structure')}
-        zoom={0.5}
-      />,
-    );
-    expect(svg.querySelector('pattern')).toBeNull();
-    const structureDots = svg.querySelectorAll("[data-pip-state='structure']");
-    expect(structureDots[0].getAttribute('fill')).toBe('#f97316');
-  });
-
-  it('emits the stripe pattern at zoom >= 0.6', () => {
-    const { svg } = renderInSvg(
-      <ArmorPipRing
-        patternKey="full-zoom"
-        state={bipedWithOverride('centerTorso', 'structure')}
-        zoom={1}
-      />,
-    );
-    expect(
-      svg.querySelector('pattern#armor-pip-stripe-full-zoom'),
-    ).not.toBeNull();
   });
 });

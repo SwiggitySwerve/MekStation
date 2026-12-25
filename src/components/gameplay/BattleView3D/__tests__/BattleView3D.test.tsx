@@ -184,6 +184,17 @@ describe('BattleView3D', () => {
     expect(host).toHaveAttribute('data-heading-step', '0');
   });
 
+  it('leaves a modified Q or E to the browser', async () => {
+    renderView();
+    const host = screen.getByTestId('battle-view-3d');
+    for (const modifier of ['ctrlKey', 'metaKey', 'altKey']) {
+      expect(fireEvent.keyDown(host, { key: 'e', [modifier]: true })).toBe(
+        true,
+      );
+    }
+    expect(host).toHaveAttribute('data-heading-step', '0');
+  });
+
   it('keeps the camera buttons top right, clear of the map tools tray and inset by the unit tray', async () => {
     renderView();
     await screen.findByTestId('scene-stub');

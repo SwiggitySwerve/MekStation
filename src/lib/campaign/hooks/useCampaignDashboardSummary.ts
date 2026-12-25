@@ -207,32 +207,11 @@ function extractActiveContractSummary(
  * up roughly with the day-report breakdown.
  */
 function extractFinancesSummary(
-  campaign: ICampaign | null,
+  campaign: ICampaign,
   pilotCount: number,
 ): IFinancesSummary {
-  if (!campaign) {
-    return {
-      balanceFormatted: 'No campaign',
-      dailySalariesAmount: 0,
-      dailyMaintenanceAmount: 0,
-      dailyLoanRepaymentAmount: 0,
-      dailyTotalAmount: 0,
-      runwayDays: 0,
-    };
-  }
-  const extended = campaign as ICampaign & {
-    finances?: {
-      balance?: {
-        amount?: number;
-        format?: () => string;
-      };
-    };
-  };
-  // Money.format() is the canonical formatter — fall back gracefully if absent.
-  const balanceFormatted =
-    extended.finances?.balance?.format?.() ??
-    String(extended.finances?.balance?.amount ?? 0);
-  const balanceAmount = extended.finances?.balance?.amount ?? 0;
+  const balanceFormatted = campaign.finances.balance.format();
+  const balanceAmount = campaign.finances.balance.amount;
 
   // Quick daily-cost estimate — the day-pipeline's dailyCostsProcessor
   // (see packages/play/src/lib/campaign/dayReportTypes.ts) uses

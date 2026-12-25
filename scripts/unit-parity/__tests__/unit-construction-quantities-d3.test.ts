@@ -6,7 +6,10 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 
 import { isCompoundTechLevel } from '../../../packages/engine/src/utils/construction/unitTechnology';
-import { readTrustedReferences } from '../unit-bv-provenance';
+import {
+  readCheckedReferenceInput,
+  readTrustedReferences,
+} from '../unit-bv-provenance';
 import { ADVANCED_YEAR_OWNER } from '../unit-construction-advanced-year-behavior';
 import { buildQuantityReport } from '../unit-construction-quantities';
 import {
@@ -84,14 +87,9 @@ describe('reference identity is bound to the bytes read by the trusted reader', 
       readTrustedReferences(fixture.file, fixture.policy, root, 'blocking'),
     ).toEqual([fixture.row]);
     expect(
-      readTrustedReferences(
-        fixture.file,
-        fixture.policy,
-        root,
-        'blocking',
-        true,
-      ),
+      readCheckedReferenceInput(fixture.file, fixture.policy, root, 'blocking'),
     ).toEqual({
+      referenceSha256: expect.any(String),
       rows: [fixture.row],
       identity: {
         megamekCommit: identity.megamekCommit,
@@ -123,14 +121,17 @@ describe('reference identity is bound to the bytes read by the trusted reader', 
       }
       jest.spyOn(process.stderr, 'write').mockReturnValue(true);
       expect(
-        readTrustedReferences(
+        readCheckedReferenceInput(
           fixture.file,
           fixture.policy,
           root,
           'report-only',
-          true,
         ),
-      ).toEqual({ rows: [fixture.row], identity: undefined });
+      ).toEqual({
+        referenceSha256: expect.any(String),
+        rows: [fixture.row],
+        identity: undefined,
+      });
     },
   );
 });

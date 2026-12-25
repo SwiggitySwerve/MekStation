@@ -20,27 +20,28 @@ function latest(jobs, name) {
 }
 
 /**
- * build-test-mac-retry packs only when Build Test / win passed and
- * Build Test / mac was cancelled without ever getting a runner (D-macretry).
- * Anything else (a real failure, a timeout, an acquired cancel) refuses.
+ * The Mac retry of PR Checks and Desktop Packs packs only when `<name> / win`
+ * passed and `<name> / mac` was cancelled without ever getting a runner
+ * (D-macretry). Anything else (a real failure, a timeout, an acquired cancel)
+ * refuses.
  */
-export function macRetryVerdict(jobs) {
+export function macRetryVerdict(jobs, name = 'Build Test') {
   const list = Array.isArray(jobs) ? jobs : [];
-  const win = latest(list, 'Build Test / win');
-  const mac = latest(list, 'Build Test / mac');
+  const win = latest(list, `${name} / win`);
+  const mac = latest(list, `${name} / mac`);
   if (win?.conclusion !== 'success')
     return {
       retry: false,
-      reason: `Build Test / win is ${win?.conclusion ?? 'missing'}, not success; no retry`,
+      reason: `${name} / win is ${win?.conclusion ?? 'missing'}, not success; no retry`,
     };
   if (!isUnacquiredMacJob(mac))
     return {
       retry: false,
-      reason: `Build Test / mac was not an unacquired leg (conclusion ${mac?.conclusion ?? 'missing'}, runner '${mac?.runner_name ?? ''}', ${mac?.steps?.length ?? 0} steps); no retry`,
+      reason: `${name} / mac was not an unacquired leg (conclusion ${mac?.conclusion ?? 'missing'}, runner '${mac?.runner_name ?? ''}', ${mac?.steps?.length ?? 0} steps); no retry`,
     };
   return {
     retry: true,
-    reason: `Build Test / mac (job ${mac.id}) was never acquired by a runner; retrying on macos-15`,
+    reason: `${name} / mac (job ${mac.id}) was never acquired by a runner; retrying on macos-15`,
   };
 }
 
@@ -53,7 +54,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       apiBase: process.env.GITHUB_API_URL,
     });
     if (!jobs) throw new Error('jobs API inputs missing');
-    const verdict = macRetryVerdict(jobs);
+    const verdict = macRetryVerdict(jobs, process.argv[2]);
     if (verdict.retry) console.log(verdict.reason);
     else {
       console.error(verdict.reason);

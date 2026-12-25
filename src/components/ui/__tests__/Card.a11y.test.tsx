@@ -2,19 +2,20 @@ import { render } from '@testing-library/react';
 /**
  * Card a11y tests.
  *
- * Card is used everywhere in the UI; this validates that it and the
- * `CardSection` heading wrapper render axe-clean. The variants change
- * classes only.
+ * Card is used everywhere in the UI; this validates each visual variant
+ * and the `CardSection` heading wrapper render axe-clean.
  */
 import React from 'react';
 
 import { axe } from '@/__tests__/helpers/axe';
 import { Card, CardSection } from '@/components/ui/Card';
 
+const VARIANTS = ['default', 'dark', 'interactive', 'accent-left'] as const;
+
 describe('Card a11y', () => {
-  it('has no axe violations', async () => {
+  it.each(VARIANTS)('has no axe violations for variant=%s', async (variant) => {
     const { container } = render(
-      <Card accentColor="amber">
+      <Card variant={variant}>
         <h2>Reactor Status</h2>
         <p>Heat sinks online.</p>
       </Card>,

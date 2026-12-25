@@ -6,7 +6,6 @@
  *     Scenario "Facing rotates sprite and indicator together")
  *   - Selection ring renders only when `isSelected === true`
  *   - Side tint applied to both the sprite body and the shape overlay
- *   - Low-zoom glyph collapse (< 0.6) swaps in the archetype glyph
  *   - Destroyed units render with the destroyed tint, not the side tint
  *   - Sprite id resolves to the right archetype × weight
  */
@@ -191,39 +190,5 @@ describe('MechSprite — sprite id resolution', () => {
     );
     const sprite = svg.querySelector("[data-testid='mech-sprite']");
     expect(sprite!.getAttribute('data-sprite-id')).toBe('lam-assault');
-  });
-});
-
-// =============================================================================
-// Zoom behaviour
-// =============================================================================
-
-describe('MechSprite — zoom behaviour', () => {
-  it('renders the full silhouette at zoom >= 0.6', () => {
-    const { svg } = renderInSvg(<MechSprite token={makeToken()} zoom={0.8} />);
-    expect(
-      svg.querySelector("[data-testid='mech-sprite-body']"),
-    ).not.toBeNull();
-    expect(svg.querySelector("[data-testid='mech-sprite-glyph']")).toBeNull();
-  });
-
-  it('reports zoom mode via data-zoom-mode attribute', () => {
-    const { svg: fullSvg } = renderInSvg(
-      <MechSprite token={makeToken()} zoom={1} />,
-    );
-    expect(
-      fullSvg
-        .querySelector("[data-testid='mech-sprite']")!
-        .getAttribute('data-zoom-mode'),
-    ).toBe('full');
-
-    const { svg: glyphSvg } = renderInSvg(
-      <MechSprite token={makeToken()} zoom={0.3} />,
-    );
-    expect(
-      glyphSvg
-        .querySelector("[data-testid='mech-sprite']")!
-        .getAttribute('data-zoom-mode'),
-    ).toBe('glyph');
   });
 });

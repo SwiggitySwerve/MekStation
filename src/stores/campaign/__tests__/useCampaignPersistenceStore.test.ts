@@ -1020,7 +1020,7 @@ describe('useCampaignPersistenceStore', () => {
       const state = useCampaignPersistenceStore.getState();
       expect(result).toEqual({
         status: 'error',
-        errorMessage: 'server responded 403',
+        errorMessage: 'MekStation answered with error 403',
       });
       expect(state.saveRefusal ?? null).toBeNull();
     });

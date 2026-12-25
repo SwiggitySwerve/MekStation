@@ -218,10 +218,7 @@ class MmDataAssetService {
     config: MechConfiguration,
     paperSize: PaperSize = PaperSize.LETTER,
   ): string => {
-    return (
-      TEMPLATE_PATHS[config]?.[paperSize] ??
-      TEMPLATE_PATHS[MechConfiguration.BIPED][paperSize]
-    );
+    return TEMPLATE_PATHS[config][paperSize];
   };
 
   /**

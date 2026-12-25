@@ -67,9 +67,6 @@ describe('HostGmReviewSurface — pending list', () => {
       <HostGmReviewSurface
         pending={[pendingSpend('p1')]}
         onDecide={() => {}}
-        onPreview={jest.fn()}
-        onManualTakeover={jest.fn()}
-        onGmCorrection={jest.fn()}
         authorityProjection={buildCoopCampaignAuthorityProjection({
           mode: 'host',
           routeId: 'dashboard',

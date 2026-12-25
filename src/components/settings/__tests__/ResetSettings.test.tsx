@@ -8,6 +8,8 @@ import {
 } from '@testing-library/react';
 import React from 'react';
 
+import { useTacticalSettingsStore } from '@/stores/useTacticalSettingsStore';
+
 import { ResetSettings } from '../ResetSettings';
 
 const mockOrder: string[] = [];
@@ -139,5 +141,19 @@ describe('ResetSettings in-app confirmation', () => {
       within(open()).getByRole('button', { name: 'Reset Settings' }),
     );
     expect(mockAppearance).toHaveBeenCalledTimes(2);
+  });
+
+  it('restores the tactical settings the settings page writes', () => {
+    const tactical = useTacticalSettingsStore.getState();
+    tactical.setAutomaticSteps(false);
+    tactical.setCenterOnActiveUnit(true);
+    render(<ResetSettings />);
+    fireEvent.click(
+      within(open()).getByRole('button', { name: 'Reset Settings' }),
+    );
+    expect(useTacticalSettingsStore.getState()).toMatchObject({
+      automaticSteps: true,
+      centerOnActiveUnit: false,
+    });
   });
 });

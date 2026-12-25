@@ -4,6 +4,7 @@ import { persist } from 'zustand/middleware';
 
 import { createUnitStorePersistOptions } from '@/stores/unitStorePersistOptions';
 import { IEquipmentItem } from '@/types/equipment';
+import { IProtoMechMountedEquipment } from '@/types/unit/PersonnelInterfaces';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 import {
   addGeneratedMountedEquipment,
@@ -13,6 +14,7 @@ import {
   updateMountedEquipment,
 } from '@/unit-editor/equipmentStoreActions';
 import { BV_AFFECTING_KEYS } from '@/unit-editor/protoMechBvKeys';
+import { withMainGunLabel } from '@/unit-editor/protoMechMainGunLabel';
 import {
   ProtoMechState,
   ProtoMechStore,
@@ -343,17 +345,8 @@ export function createProtoMechStore(
                 state.chassisType,
                 hasMainGun,
               ),
-              // Clear the weapon ID on every main gun toggle
-              mainGunWeaponId: undefined,
               ...modificationPatch(),
             })),
-
-          setMainGunWeaponId: (weaponId) =>
-            set({
-              // null means "clear"; store as undefined for JSON cleanliness
-              mainGunWeaponId: weaponId ?? undefined,
-              ...modificationPatch(),
-            }),
 
           // =================================================================
           // Special System Actions
@@ -393,25 +386,31 @@ export function createProtoMechStore(
           // =================================================================
 
           addEquipment: (item: IEquipmentItem, location?) =>
-            addGeneratedMountedEquipment(set, (instanceId) =>
-              createProtoMechMountedEquipment(item, instanceId, location),
+            addGeneratedMountedEquipment<IProtoMechMountedEquipment>(
+              (add) => set((state) => withMainGunLabel(add(state))),
+              (instanceId) =>
+                createProtoMechMountedEquipment(item, instanceId, location),
             ),
 
           removeEquipment: (instanceId: string) =>
             set((state) =>
-              removeMountedEquipment(state, instanceId, (e) => e.id),
+              withMainGunLabel(
+                removeMountedEquipment(state, instanceId, (e) => e.id),
+              ),
             ),
 
           updateEquipmentLocation: (instanceId: string, location) =>
             set((state) =>
-              updateMountedEquipment(
-                state,
-                instanceId,
-                (e) => e.id,
-                (e) => ({
-                  ...e,
-                  location,
-                }),
+              withMainGunLabel(
+                updateMountedEquipment(
+                  state,
+                  instanceId,
+                  (e) => e.id,
+                  (e) => ({
+                    ...e,
+                    location,
+                  }),
+                ),
               ),
             ),
 
@@ -428,7 +427,8 @@ export function createProtoMechStore(
               ),
             ),
 
-          clearAllEquipment: () => set(clearMountedEquipment()),
+          clearAllEquipment: () =>
+            set(withMainGunLabel(clearMountedEquipment())),
 
           // =================================================================
           // Metadata Actions

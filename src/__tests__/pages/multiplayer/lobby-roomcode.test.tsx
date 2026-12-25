@@ -657,6 +657,46 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     expect(mockSession.sendIntent).not.toHaveBeenCalled();
   });
 
+  it.each([
+    [404, 'Lobby Not Found', 0],
+    [500, 'Could Not Open the Lobby', 1],
+  ])('after a %s for the invite says "%s"', async (status, title, tryAgain) => {
+    global.fetch = jest.fn(async () => ({
+      ok: false,
+      status,
+      json: async () => ({}),
+    })) as unknown as typeof fetch;
+    render(<LobbyPage />);
+    expect(
+      await screen.findByRole('heading', { name: title }),
+    ).toBeInTheDocument();
+    expect(screen.queryAllByRole('button', { name: 'Try Again' })).toHaveLength(
+      tryAgain,
+    );
+  });
+
+  it('asks for the invite again on Try Again, without a page reload', async () => {
+    global.fetch = jest
+      .fn()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({ matchId: 'match-1', status: 'lobby' }),
+      });
+    render(<LobbyPage />);
+    expect(
+      await screen.findByText(
+        'The invite could not be opened. Check that MekStation is running, then try again.',
+      ),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+
+    expect(await screen.findByLabelText('Vault Password')).toBeInTheDocument();
+    expect(global.fetch).toHaveBeenCalledTimes(2);
+  });
+
   it('keeps the active-invite 404 fallback on the preserved match route after credential clearing', async () => {
     window.sessionStorage.setItem(
       'mekstation.multiplayer.token.ROOM01',
@@ -787,7 +827,7 @@ describe('Multiplayer lobby page — going away', () => {
       { method: 'DELETE', headers: { Authorization: `Bearer ${wireToken()}` } },
     );
     // The fake server answers 404: the reason shows and nobody is moved.
-    expect(dialog).toHaveTextContent('HTTP 404');
+    expect(dialog).toHaveTextContent('The lobby could not be ended.');
     expect(mockPush).not.toHaveBeenCalled();
   });
 

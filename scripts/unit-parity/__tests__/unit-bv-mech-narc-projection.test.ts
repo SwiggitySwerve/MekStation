@@ -3,8 +3,8 @@ import type { UnitData } from '../../../packages/engine/src/utils/construction/v
 import { resolveNativeAmmoBin } from '../../../packages/engine/src/utils/construction/battleValueAmmo';
 import { resolveAmmoBV } from '../../../packages/engine/src/utils/construction/equipmentBVResolver';
 import { mechBVTerms } from '../../../packages/engine/src/utils/construction/mechBV/bvTrace';
+import { calculateUnitBV } from '../../../packages/engine/src/utils/construction/mechBV/calculator';
 import { scanCrits } from '../../../packages/engine/src/utils/construction/validate-bv-crit-scan';
-import { calculateUnitBV } from '../../validate-units/validate-bv-calculator';
 
 const unit: UnitData = {
   id: 'narc-projection',

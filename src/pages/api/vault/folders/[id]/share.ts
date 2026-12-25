@@ -78,14 +78,14 @@ export default async function handler(
       return res.status(404).json({ error: 'Folder not found' });
     }
 
+    // Awaited so a failure reaches the catch below.
     switch (req.method) {
       case 'GET':
-        return handleList(id, res, vaultService);
+        return await handleList(id, res, vaultService);
       case 'POST':
-        // Awaited so a refused grant reaches the catch below.
         return await handleShare(id, req, res, vaultService);
       case 'DELETE':
-        return handleUnshare(id, req, res, vaultService);
+        return await handleUnshare(id, req, res, vaultService);
     }
   } catch (error) {
     sendLoggedApiError(res, 'Folder share API error:', error);
@@ -130,12 +130,11 @@ async function handleShare(
           return false;
         }
         try {
-          await vaultService.shareFolderWithContact(
+          return await vaultService.shareFolderWithContact(
             folderId,
             contact.friendCode,
             contact.level,
           );
-          return true;
         } catch {
           return false;
         }

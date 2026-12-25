@@ -287,3 +287,28 @@ describe('ProtoMech Equipment edits survive save and reopen', () => {
     expect(reopened.equipment).toHaveLength(store.getState().equipment.length);
   });
 });
+
+it('keeps the main gun weapon id on what is mounted in the main gun', () => {
+  const store = unit('Centaur.json');
+  store.getState().clearAllEquipment();
+  store.getState().setMainGun(true);
+  store.getState().addEquipment(protoLaser, L.TORSO);
+  const [mount] = store.getState().equipment;
+
+  store.getState().updateEquipmentLocation(mount.id, L.MAIN_GUN);
+  expect(store.getState().mainGunWeaponId).toBe(protoLaser.id);
+
+  store.getState().updateEquipmentLocation(mount.id, L.TORSO);
+  expect(store.getState().mainGunWeaponId).toBeUndefined();
+
+  store.getState().updateEquipmentLocation(mount.id, L.MAIN_GUN);
+  store.getState().setMainGun(false);
+  store.getState().setMainGun(true);
+  expect(store.getState().mainGunWeaponId).toBe(protoLaser.id);
+
+  store.getState().removeEquipment(mount.id);
+  expect(store.getState().mainGunWeaponId).toBeUndefined();
+
+  store.getState().addEquipment(protoLaser, L.MAIN_GUN);
+  expect(store.getState().mainGunWeaponId).toBe(protoLaser.id);
+});

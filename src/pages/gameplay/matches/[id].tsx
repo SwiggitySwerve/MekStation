@@ -8,7 +8,7 @@ import dynamic from 'next/dynamic';
 import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import type { DataColumn } from '@/components/ui/DataTable';
 
@@ -106,14 +106,11 @@ function MatchReportHeader({
 
 function MvpSection({
   report,
-  isQuickGame,
 }: {
   readonly report: IPostBattleReport;
-  readonly isQuickGame: boolean;
 }): React.ReactElement | null {
   if (!report.mvpUnitId) return null;
 
-  // A Quick Game has no pilot roster: name the MVP by its unit.
   return (
     <div className="mb-8">
       <MvpDisplay report={report} />
@@ -123,10 +120,8 @@ function MvpSection({
 
 function UnitSummaryTable({
   report,
-  mvpIds,
 }: {
   readonly report: IPostBattleReport;
-  readonly mvpIds: ReadonlySet<string>;
 }): React.ReactElement {
   const columns: DataColumn<IPostBattleReport['units'][number]>[] = [
     ...UNIT_RESULT_COLUMNS,
@@ -156,7 +151,7 @@ function UnitSummaryTable({
         rows={report.units}
         rowKey={(unit) => unit.unitId}
         rowProps={(unit) => {
-          const isMvp = mvpIds.has(unit.unitId);
+          const isMvp = unit.unitId === report.mvpUnitId;
           return {
             'data-testid': `match-report-row-${unit.unitId}`,
             'data-mvp': isMvp || undefined,
@@ -284,11 +279,6 @@ export default function MatchReportPage(): React.ReactElement {
     };
   }, [matchId]);
 
-  const mvpIds = useMemo(() => {
-    if (!state.report?.mvpUnitId) return new Set<string>();
-    return new Set([state.report.mvpUnitId]);
-  }, [state.report?.mvpUnitId]);
-
   const report = useNamedReport(state.report);
 
   if (state.status === 'loading') {
@@ -317,8 +307,8 @@ export default function MatchReportPage(): React.ReactElement {
         >
           <div className="mx-auto max-w-5xl">
             <MatchReportHeader report={report} />
-            <MvpSection report={report} isQuickGame={isActiveQuickGameMatch} />
-            <UnitSummaryTable report={report} mvpIds={mvpIds} />
+            <MvpSection report={report} />
+            <UnitSummaryTable report={report} />
             <BattleLosses report={report} className="mt-6" />
             <EventLogSection
               report={report}

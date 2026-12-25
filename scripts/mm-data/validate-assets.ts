@@ -134,8 +134,7 @@ function main(): void {
   // Summary for CI
   console.log('');
   console.log('='.repeat(60));
-  const status =
-    result.missing.length === 0 ? 'PASSED' : STRICT ? 'FAILED' : 'WARNING';
+  const status = result.missing.length === 0 ? 'PASSED' : 'WARNING';
   console.log(`Validation: ${status}`);
   console.log('='.repeat(60));
 }

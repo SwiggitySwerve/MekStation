@@ -164,8 +164,8 @@ export interface ICloneNameSuggestion {
  * Serialized unit envelope for export/import.
  *
  * Specialised alias of the generic `ISerializedUnitEnvelope` from
- * `@/types/unit/UnitSerialization` (the single source-of-truth definition,
- * PR6 collapse). The persistence layer pins the inner `unit` payload to a
+ * `@/types/unit/UnitSerialization` (the single source-of-truth
+ * definition). The persistence layer pins the inner `unit` payload to a
  * loose `Record<string, unknown>` because:
  * - Import files come from external sources (user uploads, other apps, etc.)
  * - Format must remain flexible for backward/forward compatibility

@@ -121,31 +121,12 @@ describe('ErrorBoundary', () => {
         screen.queryByText('Something went wrong'),
       ).not.toBeInTheDocument();
     });
-
-    it('should call onError callback when error occurs', () => {
-      const onError = jest.fn();
-
-      render(
-        <ErrorBoundary onError={onError}>
-          <ThrowingComponent />
-        </ErrorBoundary>,
-      );
-
-      expect(onError).toHaveBeenCalled();
-      const mockCall = onError.mock as MockCall;
-      const errorArg = mockCall.calls[0][0];
-      if (!(errorArg instanceof Error)) {
-        throw new Error('Expected Error instance');
-      }
-      expect(errorArg).toBeInstanceOf(Error);
-      expect(errorArg.message).toBe('Test error');
-    });
   });
 
   describe('Recovery', () => {
     it('should track recovery attempts', () => {
       render(
-        <ErrorBoundary maxRecoveryAttempts={3}>
+        <ErrorBoundary>
           <ThrowingComponent />
         </ErrorBoundary>,
       );
@@ -404,20 +385,21 @@ it('stops offering Try Again after the last attempt of a child that keeps failin
     throw new Error('Still broken');
   };
   render(
-    <ErrorBoundary maxRecoveryAttempts={2}>
+    <ErrorBoundary>
       <Failing />
     </ErrorBoundary>,
   );
   const tryAgain = (label: string) =>
     fireEvent.click(screen.getByRole('button', { name: label }));
 
-  tryAgain('Try Again (1/2)');
-  tryAgain('Try Again (2/2)');
+  tryAgain('Try Again (1/3)');
+  tryAgain('Try Again (2/3)');
+  tryAgain('Try Again (3/3)');
   expect(screen.queryByRole('button', { name: /Try Again/ })).toBeNull();
 
   fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
   expect(
-    screen.getByRole('button', { name: 'Try Again (1/2)' }),
+    screen.getByRole('button', { name: 'Try Again (1/3)' }),
   ).toBeInTheDocument();
   jest.restoreAllMocks();
 });

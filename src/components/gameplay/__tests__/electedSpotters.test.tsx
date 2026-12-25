@@ -1,8 +1,8 @@
 /**
- * Tests for TacticalCommandShell elected-spotter state (PR-K8 §1+§1.5).
+ * Tests for the elected spotters.
  *
  * Verifies the event-driven projection of IndirectFireSpotterSelected /
- * IndirectFireSpotterLost into `state.electedSpotters`:
+ * IndirectFireSpotterLost into the list:
  *   - Selected event → spotter pair appended
  *   - Lost event → matching pair removed
  *   - Turn rollover → list cleared
@@ -19,7 +19,10 @@ import {
   type IGameSession,
 } from '@/types/gameplay';
 
-import { TacticalCommandShell, useTacticalShell } from '../index';
+import {
+  ElectedSpottersProvider,
+  useElectedSpotters,
+} from '../ElectedSpotters';
 
 // =============================================================================
 // Fixtures
@@ -60,28 +63,24 @@ function buildSession(events: readonly IGameEvent[], turn = 1): IGameSession {
 // Tests
 // =============================================================================
 
-describe('TacticalCommandShell — electedSpotters (PR-K8)', () => {
+describe('elected spotters', () => {
   afterEach(() => {
     act(() => useGameplayStore.setState({ session: null }));
   });
 
   it('seeds an empty electedSpotters list by default', () => {
     const wrapper = ({ children }: { children: React.ReactNode }) => (
-      <TacticalCommandShell viewerPlayerId="p1" shellMode="combat">
-        {children}
-      </TacticalCommandShell>
+      <ElectedSpottersProvider>{children}</ElectedSpottersProvider>
     );
-    const { result } = renderHook(() => useTacticalShell(), { wrapper });
-    expect(result.current.state.electedSpotters).toEqual([]);
+    const { result } = renderHook(() => useElectedSpotters(), { wrapper });
+    expect(result.current).toEqual([]);
   });
 
   it('projects IndirectFireSpotterSelected into electedSpotters', () => {
     const wrapper = ({ children }: { children: React.ReactNode }) => (
-      <TacticalCommandShell viewerPlayerId="p1" shellMode="combat">
-        {children}
-      </TacticalCommandShell>
+      <ElectedSpottersProvider>{children}</ElectedSpottersProvider>
     );
-    const { result, rerender } = renderHook(() => useTacticalShell(), {
+    const { result, rerender } = renderHook(() => useElectedSpotters(), {
       wrapper,
     });
 
@@ -101,13 +100,156 @@ describe('TacticalCommandShell — electedSpotters (PR-K8)', () => {
     });
     rerender();
 
-    expect(result.current.state.electedSpotters).toEqual([
-      { spotterId: 's1', attackerId: 'a1' },
-    ]);
+    expect(result.current).toEqual([{ spotterId: 's1', attackerId: 'a1' }]);
+  });
+
+  it('removes pair on IndirectFireSpotterLost', () => {
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <ElectedSpottersProvider>{children}</ElectedSpottersProvider>
+    );
+    const { result, rerender } = renderHook(() => useElectedSpotters(), {
+      wrapper,
+    });
+
+    act(() => {
+      useGameplayStore.setState({
+        session: buildSession([
+          buildEvent(GameEventType.IndirectFireSpotterSelected, 0, {
+            attackerId: 'a1',
+            spotterId: 's1',
+            weaponId: 'lrm-15-1',
+            basis: 'los',
+            toHitPenalty: 1,
+            targetHex: { q: 5, r: 0 },
+          }),
+        ]),
+      });
+    });
+    rerender();
+    expect(result.current.length).toBe(1);
+
+    act(() => {
+      useGameplayStore.setState({
+        session: buildSession([
+          buildEvent(GameEventType.IndirectFireSpotterSelected, 0, {
+            attackerId: 'a1',
+            spotterId: 's1',
+            weaponId: 'lrm-15-1',
+            basis: 'los',
+            toHitPenalty: 1,
+            targetHex: { q: 5, r: 0 },
+          }),
+          buildEvent(GameEventType.IndirectFireSpotterLost, 1, {
+            attackerId: 'a1',
+            spotterId: 's1',
+            weaponId: 'lrm-15-1',
+            basis: 'los',
+            toHitPenalty: 0,
+            targetHex: { q: 5, r: 0 },
+            reason: 'Spotter destroyed before resolution',
+          }),
+        ]),
+      });
+    });
+    rerender();
+
+    expect(result.current).toEqual([]);
+  });
+
+  it('clears electedSpotters on turn rollover', () => {
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <ElectedSpottersProvider>{children}</ElectedSpottersProvider>
+    );
+    const { result, rerender } = renderHook(() => useElectedSpotters(), {
+      wrapper,
+    });
+
+    act(() => {
+      useGameplayStore.setState({
+        session: buildSession(
+          [
+            buildEvent(
+              GameEventType.IndirectFireSpotterSelected,
+              0,
+              {
+                attackerId: 'a1',
+                spotterId: 's1',
+                weaponId: 'lrm-15-1',
+                basis: 'los',
+                toHitPenalty: 1,
+                targetHex: { q: 5, r: 0 },
+              },
+              1,
+            ),
+          ],
+          1,
+        ),
+      });
+    });
+    rerender();
+    expect(result.current.length).toBe(1);
+
+    // Advance turn — list clears
+    act(() => {
+      useGameplayStore.setState({
+        session: buildSession(
+          [
+            buildEvent(
+              GameEventType.IndirectFireSpotterSelected,
+              0,
+              {
+                attackerId: 'a1',
+                spotterId: 's1',
+                weaponId: 'lrm-15-1',
+                basis: 'los',
+                toHitPenalty: 1,
+                targetHex: { q: 5, r: 0 },
+              },
+              1,
+            ),
+          ],
+          2, // turn advanced
+        ),
+      });
+    });
+    rerender();
+
+    expect(result.current).toEqual([]);
+  });
+
+  it('is idempotent — same Selected event twice does not double-add', () => {
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <ElectedSpottersProvider>{children}</ElectedSpottersProvider>
+    );
+    const { result, rerender } = renderHook(() => useElectedSpotters(), {
+      wrapper,
+    });
+
+    const event = buildEvent(GameEventType.IndirectFireSpotterSelected, 0, {
+      attackerId: 'a1',
+      spotterId: 's1',
+      weaponId: 'lrm-15-1',
+      basis: 'los',
+      toHitPenalty: 1,
+      targetHex: { q: 5, r: 0 },
+    });
+
+    act(() => {
+      useGameplayStore.setState({ session: buildSession([event]) });
+    });
+    rerender();
+    expect(result.current.length).toBe(1);
+
+    // Re-trigger with the same event (e.g., shell re-mounts) — list stays length 1
+    act(() => {
+      useGameplayStore.setState({ session: buildSession([event]) });
+    });
+    rerender();
+    expect(result.current.length).toBe(1);
   });
 });
 
-describe('TacticalCommandShell current event history (U15)', () => {
+describe('elected spotters after undo and session changes', () => {
   const pair = { attackerId: 'a1', spotterId: 's1' };
   const selected = buildEvent(
     GameEventType.IndirectFireSpotterSelected,
@@ -118,11 +260,9 @@ describe('TacticalCommandShell current event history (U15)', () => {
 
   function mountShell(events: readonly IGameEvent[]) {
     useGameplayStore.setState({ session: buildSession(events) });
-    return renderHook(() => useTacticalShell(), {
+    return renderHook(() => useElectedSpotters(), {
       wrapper: ({ children }: { children: React.ReactNode }) => (
-        <TacticalCommandShell viewerPlayerId="p1">
-          {children}
-        </TacticalCommandShell>
+        <ElectedSpottersProvider>{children}</ElectedSpottersProvider>
       ),
     });
   }
@@ -133,10 +273,10 @@ describe('TacticalCommandShell current event history (U15)', () => {
 
   it('removes an undone selection and processes the replacement event', () => {
     const { result } = mountShell([selected]);
-    expect(result.current.state.electedSpotters).toEqual([pair]);
+    expect(result.current).toEqual([pair]);
 
     act(() => useGameplayStore.setState({ session: buildSession([]) }));
-    expect(result.current.state.electedSpotters).toEqual([]);
+    expect(result.current).toEqual([]);
 
     const replacement = { attackerId: 'a2', spotterId: 's2' };
     act(() =>
@@ -146,14 +286,14 @@ describe('TacticalCommandShell current event history (U15)', () => {
         ]),
       }),
     );
-    expect(result.current.state.electedSpotters).toEqual([replacement]);
+    expect(result.current).toEqual([replacement]);
   });
 
   it('restores a selected pair when its Lost event is undone', () => {
     const { result } = mountShell([selected, lost]);
-    expect(result.current.state.electedSpotters).toEqual([]);
+    expect(result.current).toEqual([]);
     act(() => useGameplayStore.setState({ session: buildSession([selected]) }));
-    expect(result.current.state.electedSpotters).toEqual([pair]);
+    expect(result.current).toEqual([pair]);
   });
 
   it('replaces spotters when a different session has the same event count', () => {
@@ -173,7 +313,7 @@ describe('TacticalCommandShell current event history (U15)', () => {
         },
       }),
     );
-    expect(result.current.state.electedSpotters).toEqual([replacement]);
+    expect(result.current).toEqual([replacement]);
   });
 
   it('drops the old turn when rollover and a selection arrive together', () => {
@@ -195,39 +335,31 @@ describe('TacticalCommandShell current event history (U15)', () => {
         ),
       }),
     );
-    expect(result.current.state.electedSpotters).toEqual([newPair]);
+    expect(result.current).toEqual([newPair]);
   });
 
   it('clears spotters when the session is removed', () => {
     const { result } = mountShell([selected]);
     act(() => useGameplayStore.setState({ session: null }));
-    expect(result.current.state.electedSpotters).toEqual([]);
+    expect(result.current).toEqual([]);
   });
 
   it('preserves pair ordering, deduplication, and independent attackers', () => {
     const otherPair = { attackerId: 'a2', spotterId: 's1' };
-    const events = [
+    const { result } = mountShell([
       selected,
       selected,
       buildEvent(GameEventType.IndirectFireSpotterSelected, 1, otherPair),
-    ];
-    const { result } = mountShell(events);
-    expect(result.current.state.electedSpotters).toEqual([pair, otherPair]);
-    act(() =>
-      useGameplayStore.setState({
-        session: buildSession([...events, lost]),
-      }),
-    );
-    expect(result.current.state.electedSpotters).toEqual([otherPair]);
+      lost,
+    ]);
+    expect(result.current).toEqual([otherPair]);
   });
 
   it('badges no unit for an unseen spotter, and drops a pair it loses', () => {
     const wrapper = ({ children }: { children: React.ReactNode }) => (
-      <TacticalCommandShell viewerPlayerId="p1" shellMode="combat">
-        {children}
-      </TacticalCommandShell>
+      <ElectedSpottersProvider>{children}</ElectedSpottersProvider>
     );
-    const { result, rerender } = renderHook(() => useTacticalShell(), {
+    const { result, rerender } = renderHook(() => useElectedSpotters(), {
       wrapper,
     });
     const seen = buildEvent(GameEventType.IndirectFireSpotterSelected, 1, {
@@ -241,7 +373,7 @@ describe('TacticalCommandShell current event history (U15)', () => {
       useGameplayStore.setState({ session: buildSession([seen, unseen]) });
     });
     rerender();
-    expect(result.current.state.electedSpotters).toEqual([
+    expect(result.current).toEqual([
       { attackerId: 'attacker-1', spotterId: 'spotter-1' },
     ]);
 
@@ -255,6 +387,6 @@ describe('TacticalCommandShell current event history (U15)', () => {
       });
     });
     rerender();
-    expect(result.current.state.electedSpotters).toEqual([]);
+    expect(result.current).toEqual([]);
   });
 });

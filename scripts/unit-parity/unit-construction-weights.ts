@@ -269,14 +269,6 @@ type NumericComparison = Omit<IWeightEntry, 'key' | 'status'> & {
   status: CompareStatus;
 };
 
-export function compareWeight(
-  java: number | undefined,
-  ours: number | undefined,
-  localGap: CompareStatus = 'missing-local',
-): NumericComparison {
-  return compareVerifierNumber(java, ours, 'raw', localGap);
-}
-
 /**
  * Compare raw pinned-Java verifier numbers prior to any local capacity decision.
  * MegaMek 48fcb2f64a1b: RoundWeight.java:84-88, TestEntity.java:993-1003,2069-2078.
@@ -285,7 +277,6 @@ export function compareWeight(
 export function compareVerifierNumber(
   java: number | undefined,
   ours: number | undefined,
-  _unit: 'raw' = 'raw',
   localGap: CompareStatus = 'missing-local',
 ): NumericComparison {
   const none = (status: CompareStatus) => ({
@@ -608,12 +599,12 @@ export function buildWeightReport(
           };
         const alias = key === ALLOCATED_ARMOR && !!terms && !has(terms, key);
         const value = terms?.[alias ? ARMOR : key];
-        return { key, ...compareVerifierNumber(java, value, 'raw', gap) };
+        return { key, ...compareVerifierNumber(java, value, gap) };
       },
     );
     const total: IWeightEntry = {
       key: 'weightTotal',
-      ...compareWeight(
+      ...compareVerifierNumber(
         javaTotal,
         fact && !failed ? fact.total : undefined,
         gap,
@@ -662,9 +653,16 @@ export function buildWeightReport(
       const count = (status: string) =>
         group.filter((row) => row.status === status).length;
       const termCounts = noCounts();
-      const components = (byComponent[family] = {});
-      const tally = (name: string, status: string, entry?: IWeightEntry) => {
-        const bucket = ((components as Record<string, IComponent>)[name] ??= {
+      const components = (byComponent[family] = {} as Record<
+        string,
+        IComponent
+      >);
+      const tally = (
+        name: string,
+        status: string,
+        entry?: Pick<IWeightEntry, 'delta' | 'relPct'>,
+      ) => {
+        const bucket = (components[name] ??= {
           ...noCounts(),
           maxAbsDelta: 0,
           maxRelPct: 0,
@@ -688,8 +686,7 @@ export function buildWeightReport(
       for (const row of group) {
         for (const entry of row.terms)
           tally(component(entry.key), entry.status, entry);
-        for (const entry of row.groups)
-          tally(entry.name, entry.status, entry as never);
+        for (const entry of row.groups) tally(entry.name, entry.status, entry);
         if (row.total) tally('weightTotal', row.total.status, row.total);
       }
       return [

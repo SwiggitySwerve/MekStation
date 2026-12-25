@@ -130,10 +130,7 @@ export function normalizeShoppingList(
     : { ...list, items };
 }
 
-/**
- * Add a request to the shopping list
- * Returns a new list with the request appended
- */
+/** Throws when the list already holds an order with this id. */
 export function addRequest(
   list: IShoppingList,
   request: IAcquisitionRequest,
@@ -146,10 +143,6 @@ export function addRequest(
   };
 }
 
-/**
- * Remove a request from the shopping list by ID
- * Returns a new list without the matching request
- */
 export function removeRequest(
   list: IShoppingList,
   requestId: string,
@@ -159,10 +152,6 @@ export function removeRequest(
   };
 }
 
-/**
- * Update a request in the shopping list
- * Returns a new list with the updated request
- */
 export function updateRequest(
   list: IShoppingList,
   requestId: string,

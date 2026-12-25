@@ -419,7 +419,7 @@ describe('CampaignsListPage — co-op entry points', () => {
         if (url === '/api/multiplayer/matches') {
           return {
             ok: false,
-            status: 500,
+            status: 503,
             json: async () => ({ error: 'Room unavailable' }),
           };
         }

@@ -330,7 +330,7 @@ describe('CreateCampaignPage RosterStep', () => {
     fireEvent.click(screen.getByTestId('add-unit-light-mech'));
     fail = false;
     fireEvent.click(
-      screen.getByRole('button', { name: 'Retry saved designs' }),
+      screen.getByRole('button', { name: 'Try Again: Saved Designs' }),
     );
     fireEvent.click(
       await screen.findByRole('button', {

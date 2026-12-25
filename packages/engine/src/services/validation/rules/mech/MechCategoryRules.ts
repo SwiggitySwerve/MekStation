@@ -2,7 +2,7 @@
  * Mech Category Validation Rules
  *
  * Rules that apply to Mech category units (BattleMech, OmniMech, IndustrialMech, ProtoMech).
- * VAL-MECH-001 through VAL-MECH-005.
+ * VAL-MECH-001 through VAL-MECH-006.
  */
 
 import { mapEngineType } from '@/services/units/unitLoaderService/componentMappers';
@@ -16,10 +16,12 @@ import {
   type IUnitValidationError,
 } from '@/types/validation/UnitValidationInterfaces';
 import { getWeightFreeEngineHeatSinks } from '@/utils/construction/engineCalculations';
+import { formatTonnage } from '@/utils/physical/tonnage';
 import {
   isMechType,
   requiresMinimumHeatSinks,
 } from '@/utils/validation/UnitCategoryMapper';
+import { evaluateUnitWeightInputs } from '@/utils/validation/unitWeight';
 
 import { addRuleDiagnostic, createRuleResult } from '../ruleResults';
 
@@ -176,6 +178,53 @@ export const MechMinimumHeatSinks: IUnitValidationRuleDefinition = {
 };
 
 /**
+ * VAL-MECH-006: a 'Mech lighter than its tonnage is legal, but wastes weight.
+ *
+ * MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 has this check and leaves it
+ * off: `TestEntity.correctWeight` (TestEntity.java:1078-1094, called with the
+ * options at :1063-1065 and by TestMek.java:742) skips it while
+ * `showUnderweighted` is false (TestXMLOption.java:64), and its
+ * `minUnderweight` lets 1 t pass (:61). UnitVerifierOptions.xml sets both
+ * values the same for 'Mechs. We warn from the first unused hundredth of a ton.
+ */
+export const MechUnusedTonnage: IUnitValidationRuleDefinition = {
+  id: 'VAL-MECH-006',
+  name: 'Unused Tonnage',
+  description: "Warn when a 'Mech weighs less than its tonnage",
+  category: ValidationCategory.WEIGHT,
+  priority: 25,
+  applicableUnitTypes: [
+    UnitType.BATTLEMECH,
+    UnitType.OMNIMECH,
+    UnitType.INDUSTRIALMECH,
+  ],
+
+  validate(context: IUnitValidationContext): IUnitValidationRuleResult {
+    const { allocatedWeight, maxWeight } = context.unit;
+    const warnings: IUnitValidationError[] = [];
+    const evaluation = evaluateUnitWeightInputs(allocatedWeight, maxWeight);
+
+    if (evaluation.kind === 'valid' && evaluation.assessment.remaining > 0) {
+      const { allocated, design, remaining } = evaluation.assessment;
+      addRuleDiagnostic(
+        warnings,
+        this,
+        UnitValidationSeverity.WARNING,
+        `Unit is under its tonnage by ${formatTonnage(remaining, 1)} tons (${formatTonnage(allocated, 1)}/${formatTonnage(design)} tons)`,
+        {
+          field: 'weight',
+          expected: `${formatTonnage(design)} tons`,
+          actual: `${formatTonnage(allocated, 1)} tons`,
+          suggestion: 'Add equipment or armor to use the remaining weight',
+        },
+      );
+    }
+
+    return createRuleResult(this, { warnings });
+  },
+};
+
+/**
  * All mech category validation rules
  */
 export const MECH_CATEGORY_RULES: readonly IUnitValidationRuleDefinition[] = [
@@ -184,4 +233,5 @@ export const MECH_CATEGORY_RULES: readonly IUnitValidationRuleDefinition[] = [
   MechCockpitRequired,
   MechStructureRequired,
   MechMinimumHeatSinks,
+  MechUnusedTonnage,
 ];

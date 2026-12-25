@@ -16,7 +16,8 @@
  *     – Scenario: ProtoMech unit shows ProtoMech tab set
  */
 
-import { PROTOMECH_TABS } from '../tabRegistry';
+import { DEFAULT_CUSTOMIZER_TABS } from '../../tabs/CustomizerTabs';
+import { MECH_TABS, PROTOMECH_TABS } from '../tabRegistry';
 
 // ---------------------------------------------------------------------------
 // Expected labels pulled verbatim from the spec — do not reorder.
@@ -33,4 +34,11 @@ describe('tabRegistry — canonical per-type tab sets', () => {
     expect(PROTOMECH_TABS.map((t) => t.id)).not.toContain('glider');
     expect(PROTOMECH_TABS.filter((t) => t.visibleWhen)).toEqual([]);
   });
+});
+
+// The loading skeleton lists MECH_TABS; the loaded editor renders the other.
+it('lists the BattleMech tabs in the order the editor shows them', () => {
+  expect(MECH_TABS.map((tab) => tab.label)).toEqual(
+    DEFAULT_CUSTOMIZER_TABS.map((tab) => tab.label),
+  );
 });

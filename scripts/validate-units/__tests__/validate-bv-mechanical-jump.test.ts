@@ -1,9 +1,9 @@
 import type { UnitData } from '../../../packages/engine/src/utils/construction/validate-bv-types';
 
+import { calculateUnitBV } from '../../../packages/engine/src/utils/construction/mechBV/calculator';
 import { scanCrits } from '../../../packages/engine/src/utils/construction/validate-bv-crit-scan';
 import { createEmptyCritScan } from '../../../packages/engine/src/utils/construction/validate-bv-crit-scan-types';
 import { deriveBvHeatAndMovement } from '../../../packages/engine/src/utils/construction/validate-bv-movement-derived';
-import { calculateUnitBV } from '../validate-bv-calculator';
 
 const unit: UnitData = {
   id: 'mechanical-jump-test',

@@ -16,10 +16,10 @@ import type {
 import type { ISPADefinition } from '@/types/spa/SPADefinition';
 
 import { Button, Select } from '@/components/ui';
+import { getDesignationOptions } from '@/lib/spa/designation';
 
 import {
-  getDesignationOptions,
-  SPA_CATEGORY_COLORS,
+  SPA_CATEGORY_DOT_CLASSES,
   SPA_CATEGORY_LABELS,
   type SPADesignation,
   type SPAPickerMode,
@@ -39,7 +39,7 @@ interface SPAItemProps {
 type DesignationOptionSet = ReturnType<typeof getDesignationOptions>;
 
 interface ISPAItemPresentation {
-  readonly colorSlug: string;
+  readonly dotClass: string;
   readonly categoryLabel: string;
   readonly disabled: boolean;
   readonly needsPrompt: boolean;
@@ -53,7 +53,7 @@ function getSPAItemPresentation(
   optionSet: DesignationOptionSet,
 ): ISPAItemPresentation {
   return {
-    colorSlug: SPA_CATEGORY_COLORS[spa.category] ?? 'slate',
+    dotClass: SPA_CATEGORY_DOT_CLASSES[spa.category] ?? 'bg-slate-400',
     categoryLabel: SPA_CATEGORY_LABELS[spa.category] ?? spa.category,
     disabled: excluded || (mode === 'purchase' && unaffordable),
     needsPrompt:
@@ -177,7 +177,7 @@ function SPAHeader({
       <div className="flex flex-wrap items-center gap-2">
         <span
           aria-label={`Category: ${presentation.categoryLabel}`}
-          className={`inline-block h-2 w-2 rounded-full bg-${presentation.colorSlug}-400`}
+          className={`inline-block h-2 w-2 rounded-full ${presentation.dotClass}`}
         />
         <h4 className="text-text-theme-primary font-semibold">
           {spa.displayName}

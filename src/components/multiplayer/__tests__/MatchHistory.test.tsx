@@ -54,7 +54,9 @@ describe('MatchHistory', () => {
       .mockResolvedValueOnce(reply(500, { error: 'disk full' }))
       .mockResolvedValue(reply(200, { matches: [row()], more: false }));
     show();
-    expect(await screen.findByRole('alert')).toHaveTextContent('disk full');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The match history could not be loaded. Check that MekStation is running, then try again.',
+    );
     expect(screen.queryByText('No Finished Battles')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
     expect(await screen.findByText('Hana vs Gus')).toBeInTheDocument();

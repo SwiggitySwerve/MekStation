@@ -239,6 +239,16 @@ describe('Contacts Page', () => {
       expect(screen.getByText('Error Loading Contacts')).toBeInTheDocument();
     });
 
+    it('asks again on Try Again', async () => {
+      await renderContactsWithError();
+      setupFetchMock();
+      fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+      expect(
+        await screen.findByRole('heading', { name: 'Contacts' }),
+      ).toBeInTheDocument();
+      expect(screen.queryByText('Error Loading Contacts')).toBeNull();
+    });
+
     it('shows Return Home link on error', async () => {
       await renderContactsWithError();
       expect(screen.getByText('Return Home')).toBeInTheDocument();

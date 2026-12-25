@@ -203,11 +203,11 @@ test('dependency, compiler, test-config and CI changes turn every gate on', () =
     '.github/actions/setup-node-and-install/action.yml',
     'scripts/ci/ci-changes.mjs',
   ]) {
-    // `compilers` alone follows its own paths, even on a global change.
+    // `compilers` and `mac` follow their own paths, even on a global change.
     const compilers = /^(package(-lock)?|tsconfig[^/]*)\.json$/.test(file);
     assert.deepEqual(
       decide(root, [file]).gates,
-      { ...allTrue, compilers },
+      { ...allTrue, compilers, mac: file.startsWith('desktop/') },
       file,
     );
   }
@@ -574,6 +574,34 @@ test('the compilers gate follows manifests, the lockfile, any tsconfig and the c
     'docs/tsconfig.md',
   ])
     assert.equal(gate(file), false, file);
+});
+
+test('a pull request builds the Mac app only for desktop/ and electron-builder.yml, and always the Windows one with it', () => {
+  for (const file of [
+    'desktop/electron/main.ts',
+    'desktop/package-lock.json',
+    'electron-builder.yml',
+  ]) {
+    const { gates } = decide(root, [file]);
+    assert.equal(gates.mac, true, file);
+    assert.equal(gates.desktop, true, file);
+  }
+  for (const file of [
+    'package-lock.json',
+    'server.js',
+    'next.config.ts',
+    'scripts/next/hydrate-next-standalone-multiplayer-server.mjs',
+    '.github/workflows/pr-checks.yml',
+  ]) {
+    const { gates } = decide(root, [file]);
+    assert.equal(gates.mac, false, file);
+    assert.equal(gates.desktop, true, file);
+  }
+  assert.equal(decide(root, ['src/pages/settings.tsx']).gates.mac, false);
+  assert.equal(
+    decide(root, ['package.json', 'desktop/electron/main.ts']).gates.mac,
+    true,
+  );
 });
 
 test('the simulation job runs on a pull request only for what it packs, compiles or times', () => {

@@ -58,7 +58,8 @@ function Summary({
   );
 }
 
-function Ledger({
+/** A titled box of log rows. */
+export function Ledger({
   title,
   testId,
   empty,

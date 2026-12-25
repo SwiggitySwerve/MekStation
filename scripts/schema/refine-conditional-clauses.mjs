@@ -46,9 +46,8 @@ export function hasClauseChain(node) {
 
 /**
  * @param {(schema: object) => string} render the generator's own renderer, parserOverride included
- * @param {string} prefix name prefix for the generated declarations
  */
-export function createClauseRefiner(render, prefix = 'schemaClauses') {
+export function createClauseRefiner(render) {
   const names = new Map(); // clause list text -> declaration name
   return {
     /** parserOverride hook: the object's zod expression, or undefined to leave it to the library. */
@@ -65,7 +64,7 @@ export function createClauseRefiner(render, prefix = 'schemaClauses') {
           return `[${render(clause)}, ${JSON.stringify(message)}]`;
         })
         .join(', ')}]`;
-      if (!names.has(list)) names.set(list, `${prefix}${names.size + 1}`);
+      if (!names.has(list)) names.set(list, `schemaClauses${names.size + 1}`);
       return `${base}.superRefine((value, ctx) => {
   for (const [clause, message] of ${names.get(list)}())
     if (!clause.safeParse(value).success) ctx.addIssue({ code: 'custom', message });

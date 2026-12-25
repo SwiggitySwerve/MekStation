@@ -87,7 +87,6 @@ export function PilotProgressionPanel({
     <div className="space-y-6" data-testid="pilot-progression-panel">
       <Card
         variant="accent-left"
-        accentColor="amber"
         className="flex flex-wrap items-baseline justify-between gap-2"
       >
         <p className="text-text-theme-primary">

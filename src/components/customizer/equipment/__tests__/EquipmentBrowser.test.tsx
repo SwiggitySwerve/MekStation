@@ -560,7 +560,7 @@ describe('EquipmentBrowser', () => {
 
     render(<EquipmentBrowser onAddEquipment={jest.fn()} />);
 
-    const retryButton = screen.getByText('Retry');
+    const retryButton = screen.getByText('Try Again');
     await user.click(retryButton);
 
     expect(refresh).toHaveBeenCalledTimes(1);

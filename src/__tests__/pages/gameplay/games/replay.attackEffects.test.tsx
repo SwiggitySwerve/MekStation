@@ -478,7 +478,7 @@ describe('Standalone replay load recovery', () => {
     render(<GameReplayPage />);
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/not found/i);
-    expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Try Again' })).toBeEnabled();
     expect(screen.getByTestId('jsonl-loader-mock')).toBeInTheDocument();
     expect(
       screen.queryByText('Loading game replay...'),
@@ -505,7 +505,7 @@ describe('Standalone replay load recovery', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent(
         /could not load/i,
       );
-      expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Try Again' })).toBeEnabled();
     },
   );
 
@@ -516,11 +516,13 @@ describe('Standalone replay load recovery', () => {
       .mockResolvedValueOnce(matchResponse(404))
       .mockReturnValueOnce(pending.promise);
     render(<GameReplayPage />);
-    const retry = await screen.findByRole('button', { name: 'Retry' });
+    const retry = await screen.findByRole('button', { name: 'Try Again' });
 
     fireEvent.click(retry);
     fireEvent.click(retry);
-    expect(screen.getByRole('button', { name: 'Retrying...' })).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: 'Trying Again...' }),
+    ).toBeDisabled();
     expect(request).toHaveBeenCalledTimes(2);
     expect(request).toHaveBeenLastCalledWith(
       `/api/matches/g-replay-test?${REPLAY_FIDELITY_READER_MAX_QUERY}`,
@@ -543,12 +545,12 @@ describe('Standalone replay load recovery', () => {
       .mockResolvedValueOnce(matchResponse(404))
       .mockResolvedValueOnce(matchResponse(500));
     render(<GameReplayPage />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Try Again' }));
 
     await waitFor(() =>
       expect(screen.getByRole('alert')).toHaveTextContent(/could not load/i),
     );
-    expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Try Again' })).toBeEnabled();
     expect(request).toHaveBeenCalledTimes(2);
   });
 
@@ -612,7 +614,7 @@ describe('Standalone replay load recovery', () => {
       .mockResolvedValueOnce(matchResponse(404))
       .mockReturnValueOnce(pending.promise);
     render(<GameReplayPage />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Try Again' }));
     const events = makeStandardEvents();
     act(() =>
       capturedLoader.onEventsLoaded?.(makeUploadedEvents(), 'upload.jsonl'),
@@ -707,7 +709,7 @@ describe('Standalone replay replay-fidelity reader gate', () => {
     render(<GameReplayPage />);
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Could not load the replay. Retry or load a .jsonl file.',
+      'Could not load the replay. Try again or load a .jsonl file.',
     );
     expectNoReplayState();
   });
@@ -721,7 +723,7 @@ describe('Standalone replay replay-fidelity reader gate', () => {
       render(<GameReplayPage />);
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
-        'Could not load the replay. Retry or load a .jsonl file.',
+        'Could not load the replay. Try again or load a .jsonl file.',
       );
       expectNoReplayState();
     },

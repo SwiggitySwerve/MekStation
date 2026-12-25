@@ -1,3 +1,5 @@
+@reference '../../../styles/globals.css';
+
 .menu {
   position: fixed;
   z-index: 60;
@@ -58,7 +60,7 @@
 .menu button:focus-visible {
   outline: 2px solid var(--tactical-primary);
   outline-offset: -2px;
-  background: var(--tactical-surface-hover);
+  @apply bg-tactical-surface-hover;
 }
 .naming {
   display: grid;
@@ -80,7 +82,7 @@
   padding: 6px 8px;
   border: 1px solid var(--tactical-border-strong);
   border-radius: 6px;
-  background: var(--tactical-surface-hover);
+  @apply bg-tactical-surface-hover;
   color: var(--tactical-text-strong);
   font-size: 1rem;
 }

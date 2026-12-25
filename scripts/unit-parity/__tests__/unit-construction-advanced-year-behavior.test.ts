@@ -9,7 +9,6 @@ import {
   ADVANCED_YEAR_OWNER,
   ADVANCED_YEAR_RULE_PINS,
   advancedYearBehaviorLocalSetting,
-  buildAdvancedYearCellDesigns,
   isAdvancedTechArmorError,
   parseAdvancedTechArmorError,
   probeCellAdvancedGameYear,
@@ -105,7 +104,7 @@ describe('pinned Java citations, cell scope, and module hygiene', () => {
     ]);
 
     const allSubtypes = ADVANCED_YEAR_CELL_IDS.flatMap((id) =>
-      buildAdvancedYearCellDesigns(id).map((d) => d.subtype),
+      ADVANCED_YEAR_DESIGN_SPECS[id].map((d) => d.subtype),
     );
     expect(allSubtypes).toEqual([
       'SmallCraft',

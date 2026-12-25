@@ -1,5 +1,5 @@
 /**
- * Shared Campaign State — runtime intent validation (CO1).
+ * Shared Campaign State — runtime intent validation.
  *
  * Zod schemas that reject a malformed `ICampaignIntent` at the
  * server boundary BEFORE it reaches the `CampaignMatchHost` validation
@@ -129,7 +129,7 @@ export const CampaignIntentSchema = z.discriminatedUnion('kind', [
 /**
  * Parse an untrusted candidate into a typed `ICampaignIntent`, or
  * `null` when it is malformed. The `CampaignMatchHost` calls this as
- * its malformed-check step (design D4 step 2) — a `null` result is a
+ * its malformed-check step — a `null` result is a
  * `reason: 'malformed-intent'` rejection; a non-null result is a
  * structurally valid intent the host then validates against state.
  */
