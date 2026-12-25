@@ -3,7 +3,8 @@ import * as fsPromises from 'fs/promises';
 import * as os from 'os';
 import * as path from 'path';
 
-import { adoptOlderReplays, REPLAYS_DIR } from '../main.replayStorage';
+import { REPLAYS_DIR } from '../../services/local/dataExport';
+import { adoptOlderReplays } from '../main.replayStorage';
 
 jest.mock('fs/promises', () => ({
   __esModule: true,
