@@ -15,6 +15,8 @@ import React, {
   type MutableRefObject,
 } from 'react';
 
+import type { UnitType } from '@/types/unit/BattleMechInterfaces';
+
 import { CampaignSaveIndicator } from '@/components/campaign/CampaignSaveIndicator';
 import { ErrorBoundary } from '@/components/common';
 import { CampaignCustomizerSessionProvider } from '@/components/customizer/campaign/CampaignCustomizerSessionContext';
@@ -28,8 +30,9 @@ import { useAutoSaveIndicator } from '@/hooks/useAutoSaveIndicator';
 // Router
 import {
   useCustomizerRouter,
-  CustomizerTabId,
+  type CustomizerRouteTabId,
   isValidTabId,
+  openingTab,
 } from '@/hooks/useCustomizerRouter';
 // Stores
 import { useTabManagerStore, TabInfo } from '@/stores/useTabManagerStore';
@@ -49,9 +52,9 @@ type SyncStateRef = MutableRefObject<{
 type SyncingRef = MutableRefObject<boolean>;
 type StoredSubTab = string | null | undefined;
 type GetLastSubTab = (unitId: string) => StoredSubTab;
-type SetLastSubTab = (unitId: string, tabId: CustomizerTabId) => void;
-type NavigateToTab = (tabId: CustomizerTabId) => void;
-type NavigateToUnit = (unitId: string, tabId: CustomizerTabId) => void;
+type SetLastSubTab = (unitId: string, tabId: CustomizerRouteTabId) => void;
+type NavigateToTab = (tabId: CustomizerRouteTabId) => void;
+type NavigateToUnit = (unitId: string, tabId: CustomizerRouteTabId) => void;
 /** The address's unit the editor last acted on; undefined before the first. */
 type HandledUrlUnitRef = MutableRefObject<string | null | undefined>;
 
@@ -78,8 +81,9 @@ interface StateToUrlSyncArgs {
   readonly lastSyncedRef: SyncStateRef;
   readonly activeTabId: string | null;
   readonly routerUnitId: string | null;
-  readonly routerSyncUrl: (unitId: string, tabId: CustomizerTabId) => void;
+  readonly routerSyncUrl: (unitId: string, tabId: CustomizerRouteTabId) => void;
   readonly getLastSubTab: GetLastSubTab;
+  readonly activeUnitType: UnitType | undefined;
 }
 
 function resetSyncFlag(isSyncingRef: SyncingRef): void {
@@ -88,18 +92,24 @@ function resetSyncFlag(isSyncingRef: SyncingRef): void {
   }, 0);
 }
 
-function resolveDefaultTab(storedSubTab: StoredSubTab): CustomizerTabId {
+function resolveDefaultTab(
+  storedSubTab: StoredSubTab,
+  unitType: UnitType | undefined,
+): CustomizerRouteTabId {
   return storedSubTab && isValidTabId(storedSubTab)
     ? storedSubTab
-    : 'structure';
+    : openingTab(unitType);
 }
 
 function resolveEffectiveTabId(
-  routerTabId: CustomizerTabId,
+  routerTabId: CustomizerRouteTabId,
   storedSubTab: StoredSubTab,
   hasExplicitTab: boolean,
-): CustomizerTabId {
-  return hasExplicitTab ? routerTabId : resolveDefaultTab(storedSubTab);
+  unitType: UnitType | undefined,
+): CustomizerRouteTabId {
+  return hasExplicitTab
+    ? routerTabId
+    : resolveDefaultTab(storedSubTab, unitType);
 }
 
 function findActiveTab(
@@ -170,6 +180,7 @@ function syncStateToUrl(args: StateToUrlSyncArgs): void {
 
   const {
     activeTabId,
+    activeUnitType,
     getLastSubTab,
     isSyncingRef,
     lastSyncedRef,
@@ -179,7 +190,10 @@ function syncStateToUrl(args: StateToUrlSyncArgs): void {
   if (!activeTabId) return;
 
   isSyncingRef.current = true;
-  routerSyncUrl(activeTabId, resolveDefaultTab(getLastSubTab(activeTabId)));
+  routerSyncUrl(
+    activeTabId,
+    resolveDefaultTab(getLastSubTab(activeTabId), activeUnitType),
+  );
   lastSyncedRef.current = { unitId: activeTabId, activeTabId };
   resetSyncFlag(isSyncingRef);
 }
@@ -308,12 +322,14 @@ export default function CustomizerWithRouter(): React.ReactElement {
     : undefined;
   // Restore stored sub-tabs when the URL omitted its tab segment or still
   // names another unit.
+  const activeTab = useActiveTab(tabs, activeTabId);
+  const activeUnitType = activeTab?.unitType;
   const effectiveTabId = resolveEffectiveTabId(
     routerTabId,
     storedSubTab,
     routerHasExplicitTab && routerUnitId === effectiveUnitId,
+    activeUnitType,
   );
-  const activeTab = useActiveTab(tabs, activeTabId);
 
   useAutoSaveIndicator(
     activeTab ? { unitId: activeTab.id, unitType: activeTab.unitType } : null,
@@ -392,6 +408,7 @@ export default function CustomizerWithRouter(): React.ReactElement {
       routerUnitId,
       routerSyncUrl,
       getLastSubTab,
+      activeUnitType,
     });
   }, [
     routerIsReady,
@@ -403,6 +420,7 @@ export default function CustomizerWithRouter(): React.ReactElement {
     routerUnitId,
     routerSyncUrl,
     getLastSubTab,
+    activeUnitType,
   ]);
 
   const handleTabChange = useUnitTabNavigation(
