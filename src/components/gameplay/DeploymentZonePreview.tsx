@@ -27,6 +27,7 @@ import { convoyDeployRow } from '@/utils/gameplay/convoy/convoy';
 import { deployPlacementsFor } from '@/utils/gameplay/deployPlacement';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { createEncounterGrid } from '@/utils/gameplay/sessionTerrain';
+import { rankHexes } from '@/utils/gameplay/startHexes';
 import { getPrimaryTerrainFeatureFromTerrainTag } from '@/utils/gameplay/terrainMovementCost';
 
 // =============================================================================
@@ -89,12 +90,12 @@ function startHexes(
   const units = [GameSide.Player, GameSide.Opponent].flatMap((side) =>
     Array.from({ length: unitsPerSide }, () => ({ side })),
   );
-  const keys = deployPlacementsFor(
-    units,
-    radius,
-    undefined,
-    convoyDeployRow(mission, radius),
-  ).map(({ position }) => coordToKey(position));
+  const deployRow = convoyDeployRow(mission, radius);
+  const placements = deployPlacementsFor(units, radius, undefined, deployRow);
+  const ranks = rankHexes(placements, radius, deployRow);
+  const keys = placements.map(({ position }, index) =>
+    coordToKey(ranks.get(index) ?? position),
+  );
   return {
     player: new Set(keys.slice(0, unitsPerSide)),
     opponent: new Set(keys.slice(unitsPerSide)),
