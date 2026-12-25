@@ -11,5 +11,7 @@ export const ROUNDS_WITHOUT_RULE: ReadonlySet<string> = new Set([
   ...['smoke', 'cluster', 'flechette', 'fascam'].flatMap(of),
   'arrow-iv-smoke-ammo',
   'clan-arrow-iv-smoke-ammo',
-  ...[1, 2, 4, 8].map((size) => `is-ammo-sg-mortar-${size}`),
+  // Its rule is built, but the catalog has no standard round of this size to
+  // carry beside it (docs/OPEN-WORK.md, TAG and Narc leftovers).
+  'is-ammo-sg-mortar-4',
 ]);
