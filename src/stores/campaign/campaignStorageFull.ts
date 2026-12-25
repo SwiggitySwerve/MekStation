@@ -12,9 +12,11 @@ interface IQueuedResults {
   readonly pendingBattleOutcomes: readonly ICombatOutcome[];
 }
 
+const HOW_TO_MAKE_ROOM =
+  'in the Customizer, close units you no longer need and discard their changes.';
+
 /** What a player can do about a full browser storage. */
-export const MAKE_ROOM =
-  'Keep this page open and make room: in the Customizer, close units you no longer need and discard their changes.';
+export const MAKE_ROOM = `Keep this page open and make room: ${HOW_TO_MAKE_ROOM}`;
 
 /** Whether a queued battle result is missing from the browser's copy. */
 export function lacksStoredResult({
@@ -45,10 +47,19 @@ export function whatIsKept(state: IQueuedResults): string {
     : 'Nothing was lost.';
 }
 
-/** Tell the player that the result of the battle just fought does not fit. */
-export function toastResultNotStored(): void {
+/** Tell the player that the server alone has the result of the battle. */
+export function toastResultOnServerOnly(): void {
   toast({
-    message: `The result of this battle is not stored in this browser yet, because its storage is full. ${MAKE_ROOM} It is stored with the next change to the campaign.`,
+    message: `The result of this battle is kept on the server, because this browser's storage is full. To make room: ${HOW_TO_MAKE_ROOM}`,
+    variant: 'warning',
+    duration: 0,
+  });
+}
+
+/** Tell the player that neither has it, and why the server does not. */
+export function toastResultNotStored(reason: string): void {
+  toast({
+    message: `The result of this battle is not stored yet: this browser's storage is full, and the server did not take it (${reason}). If you leave this page now, the campaign does not have it. ${MAKE_ROOM} It is stored with the next change to the campaign.`,
     variant: 'error',
     // Stays until it is closed: it tells the player what to do.
     duration: 0,

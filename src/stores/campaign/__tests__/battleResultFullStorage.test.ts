@@ -16,6 +16,7 @@ import {
   resetCampaignStore,
   useCampaignStore as getCampaignStore,
 } from '@/stores/campaign/useCampaignStore';
+import { createHostCoopSession } from '@/types/campaign/CoopSession';
 import {
   CombatEndReason,
   COMBAT_OUTCOME_VERSION,
@@ -24,6 +25,9 @@ import {
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { toast } = require('@/components/shared/Toast') as { toast: jest.Mock };
 
 const MATCH = 'match-full';
 
@@ -143,6 +147,7 @@ const onServer = (): string[] =>
 
 beforeEach(() => {
   localStorage.clear();
+  toast.mockClear();
   server = { record: null, down: false, puts: 0 };
   serve();
 });
@@ -199,5 +204,112 @@ describe('saving and opening a campaign while the browser storage is full', () =
     expect(await persistence().loadCampaign(id)).toBe(true);
     expect(campaignStore().campaign?.name).toBe('Renamed Company');
     expect(persistence().dirty).toBe(true);
+  });
+});
+
+describe('a battle result offered while the browser storage is full', () => {
+  /** Lets the requests a publish started finish. */
+  const settled = () => new Promise((resolve) => setTimeout(resolve, 20));
+  const messages = (): string[] =>
+    toast.mock.calls.map(([config]) => (config as { message: string }).message);
+
+  it('reaches the server at once, and is taken when it is offered again', async () => {
+    await openSavedCampaign();
+    limitStorage(100);
+
+    expect(publish()).toBe(false);
+    await settled();
+
+    expect(onServer()).toEqual([MATCH]);
+    expect(messages()).toEqual([
+      expect.stringMatching(/kept on the server.*storage is full.*make room/),
+    ]);
+    expect(publish()).toBe(true);
+    expect(matchIds(campaignStore().pendingBattleOutcomes)).toEqual([MATCH]);
+  });
+
+  it('is not taken while neither has it, says so, and goes out when the server is back', async () => {
+    await openSavedCampaign();
+    limitStorage(100);
+    server.down = true;
+
+    expect(publish()).toBe(false);
+    await settled();
+    expect(publish()).toBe(false);
+    await settled();
+    expect(messages().filter((one) => /^The result/.test(one))).toEqual([
+      expect.stringMatching(
+        /not stored yet.*storage is full.*network down.*leave this page.*make room/,
+      ),
+    ]);
+
+    server.down = false;
+    expect(publish()).toBe(false);
+    await settled();
+    expect(onServer()).toEqual([MATCH]);
+    expect(publish()).toBe(true);
+  });
+
+  it('is offered again on a battle page after a reload: it joins the newer campaign', async () => {
+    await openSavedCampaign();
+    limitStorage(100);
+    // Another device renamed the company; this browser cannot store that.
+    server.record = {
+      ...server.record!,
+      version: 3,
+      body: { ...server.record!.body, name: 'Renamed Elsewhere' },
+    };
+    reload();
+
+    expect(publish()).toBe(false);
+    await settled();
+
+    expect(onServer()).toEqual([MATCH]);
+    expect(server.record?.body.name).toBe('Renamed Elsewhere');
+    expect(publish()).toBe(true);
+  });
+
+  it('is not counted twice when the server has already applied it', async () => {
+    await openSavedCampaign();
+    limitStorage(100);
+    server.record = {
+      ...server.record!,
+      version: 3,
+      body: { ...server.record!.body, processedBattleIds: [MATCH] },
+    };
+    reload();
+
+    publish();
+    await settled();
+
+    expect(onServer()).toEqual([]);
+    expect(server.record?.body.processedBattleIds).toEqual([MATCH]);
+    expect(campaignStore().pendingBattleOutcomes).toEqual([]);
+    expect(messages()).toEqual([]);
+    expect(publish()).toBe(true);
+  });
+
+  it('stays with a co-op host whose save was refused', async () => {
+    await openSavedCampaign();
+    const { campaign } = campaignStore();
+    getCampaignStore().setState({
+      campaign: {
+        ...campaign!,
+        coopSession: createHostCoopSession('ROOM13', 'match-room'),
+      },
+    });
+    await persistence().saveCampaign();
+    limitStorage(100);
+    server.down = true;
+
+    expect(publish()).toBe(false);
+    await settled();
+    expect(matchIds(campaignStore().pendingBattleOutcomes)).toEqual([MATCH]);
+
+    server.down = false;
+    publish();
+    await settled();
+    expect(onServer()).toEqual([MATCH]);
+    expect(publish()).toBe(true);
   });
 });

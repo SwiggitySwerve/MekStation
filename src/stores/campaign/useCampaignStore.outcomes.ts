@@ -3,7 +3,7 @@ import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 import { reconcileCoopOutcomeForCampaign } from '@/lib/campaign/coop/reconcileCoopOutcome';
 import { loadPilotVaultFor } from '@/lib/campaign/processors/pilotVaultReadiness';
 import { applyPostBattle } from '@/lib/campaign/processors/postBattleProcessor';
-import { isStorageFull } from '@/stores/utils/clientSafeStorage';
+import { isStorageFull, writeIfRoom } from '@/stores/utils/clientSafeStorage';
 
 import type { CampaignStore, MaybePromise } from './useCampaignStore.types';
 
@@ -14,7 +14,8 @@ import {
 import { emitBattleActivityEntries } from './campaignDayActivity';
 import { campaignDayStores } from './campaignDayStores';
 import { syncCampaignPilotRecords } from './campaignPilotRecords';
-import { lacksStoredResult, toastResultNotStored } from './campaignStorageFull';
+import { isResultOnServer, sendResultToServer } from './campaignResultKeeping';
+import { lacksStoredResult } from './campaignStorageFull';
 import { announceAwardGrants } from './useAwardNoticeStore';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 import { emitPendingOutcomeAddedEvent } from './useCampaignStore.persistence';
@@ -39,10 +40,45 @@ export function isCampaignLinkedOutcome(outcome: ICombatOutcome): boolean {
   return hasContract || hasScenario;
 }
 
+/** Queues a result in the store, in one write with the campaign that holds it. */
+function queueOutcome(
+  get: GetCampaignStore,
+  set: SetCampaignStore,
+  outcome: ICombatOutcome,
+): void {
+  const { campaign, pendingBattleOutcomes } = get();
+  const nextPending = [...pendingBattleOutcomes, outcome];
+  set({
+    pendingBattleOutcomes: nextPending,
+    campaign: campaign
+      ? { ...campaign, pendingBattleOutcomes: nextPending }
+      : null,
+  });
+}
+
+/**
+ * A result that did not fit goes to the server at once. It counts once: it is
+ * queued again only in a campaign that neither holds nor has applied it.
+ */
+function keepOnServer(
+  get: GetCampaignStore,
+  set: SetCampaignStore,
+  outcome: ICombatOutcome,
+): void {
+  const { matchId } = outcome;
+  const isApplied = () => isOutcomeApplied(get(), get().campaign, matchId);
+  const queueAgain = (): void => {
+    if (isApplied() || get().reviewReady(matchId)) return;
+    writeIfRoom(() => queueOutcome(get, set, outcome));
+  };
+  sendResultToServer(outcome, queueAgain, isApplied);
+}
+
 /**
  * Queue a battle result for the next day. When it does not fit in the browser
- * storage it is queued in this page only: the player is told and the call
- * throws, so the battle keeps its result and offers it again. A co-op host
+ * storage it is queued in this page and sent to the server, and the call
+ * throws, so the battle keeps its result and offers it again; it is taken once
+ * the browser has stored it or the server has confirmed it. A co-op host
  * shares the battle all the same: a later write may store it unnoticed, and the
  * server takes each battle once (CampaignMatchHostOutcomeInbox).
  */
@@ -53,26 +89,30 @@ export function enqueueCampaignOutcome(
 ): void {
   const { campaign, pendingBattleOutcomes } = get();
   if (pendingBattleOutcomes.some((o) => o.matchId === outcome.matchId)) {
-    // Offered again after it did not fit: any write stores the queue.
-    if (lacksStoredResult(get())) set({});
+    if (isResultOnServer(outcome.matchId) || !lacksStoredResult(get())) return;
+    try {
+      // Offered again after it did not fit: any write stores the queue.
+      set({});
+    } catch (error) {
+      if (isStorageFull(error)) keepOnServer(get, set, outcome);
+      throw error;
+    }
     return;
   }
   if (isOutcomeApplied(get(), campaign, outcome.matchId)) return;
-  const nextPending = [...pendingBattleOutcomes, outcome];
   let refused: unknown;
   try {
-    set({
-      pendingBattleOutcomes: nextPending,
-      campaign: campaign
-        ? { ...campaign, pendingBattleOutcomes: nextPending }
-        : null,
-    });
+    queueOutcome(get, set, outcome);
   } catch (error) {
     if (!isStorageFull(error)) throw error;
-    toastResultNotStored();
+    keepOnServer(get, set, outcome);
     refused = error;
   }
-  emitPendingOutcomeAddedEvent(campaign, outcome, nextPending.length);
+  emitPendingOutcomeAddedEvent(
+    campaign,
+    outcome,
+    pendingBattleOutcomes.length + 1,
+  );
   // D-4 remediation (2026-06-09 audit): a co-op HOST campaign reconciles
   // the battle's campaign-facing consequences (salvage, roster changes)
   // into the shared CO1 event log the moment the outcome lands — this is

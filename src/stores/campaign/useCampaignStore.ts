@@ -27,6 +27,7 @@ import {
 import type { CampaignStore } from './useCampaignStore.types';
 
 import { hydrateCampaignBattleState } from './campaignBattleOutcomeState';
+import { resetResultKeeping } from './campaignResultKeeping';
 import { registerCampaignStoreAccessor } from './campaignStoreAccessor';
 import {
   campaignWindowStorage,
@@ -204,6 +205,7 @@ export function resetCampaignStore(): void {
     busUnsubscribe = null;
   }
   campaignStoreInstance = null;
+  resetResultKeeping();
 }
 
 registerCampaignStoreAccessor(useCampaignStore);

@@ -13,6 +13,8 @@
  * whatever the built-in processors currently compute.
  */
 
+import { waitFor } from '@testing-library/react';
+
 import type { IMission } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
@@ -1221,10 +1223,12 @@ describe('a day the full browser storage refuses', () => {
     const messages = (): string[] =>
       toastMessages().filter((message) => !message.startsWith('Battle '));
     const undo = limitBrowserStorage(100);
+    world.server.putMode = 'fail';
 
     // Not taken: the battle offers its result again, also after a reload.
     expect(publishCombatOutcome(result)).toBe(false);
     expect(publishCombatOutcome(result)).toBe(false);
+    await waitFor(() => expect(messages()).not.toEqual([]));
 
     expect(messages()).toEqual([
       expect.stringMatching(
