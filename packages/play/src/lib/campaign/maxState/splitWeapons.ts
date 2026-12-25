@@ -4,7 +4,7 @@
  * read from the design and kept here, in memory only, for each unit and version
  * of its design.
  */
-import type { IAdaptedUnit } from '@/engine/adapters/CompendiumAdapter';
+import type { IAdaptedUnit } from '@/engine/types';
 import type {
   IUnitMaxState,
   IUnitMountedPart,
