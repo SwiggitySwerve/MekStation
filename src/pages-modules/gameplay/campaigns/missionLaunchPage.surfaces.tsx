@@ -25,10 +25,8 @@ import { RulesLevel } from '@/types/enums/RulesLevel';
 import { titleWords } from '@/utils/formatting/titleWords';
 import { generateUUID } from '@/utils/uuid';
 
-import {
-  arrivalWords,
-  MissionReadinessPanel,
-} from '../../../components/campaign/missionLaunchReadinessPanel';
+import { MissionReadinessPanel } from '../../../components/campaign/missionLaunchReadinessPanel';
+import { ArrivalNotes, arrivalSummary } from './ArrivalNotes';
 import { battleFacts } from './missionContractDisplay';
 import { groundWords, MissionGroundControl } from './MissionGroundControl';
 import { type MissionGround, missionMap } from './missionLaunchPage.helpers';
@@ -113,23 +111,6 @@ function NobodyCanFight({
       )}
     </Notice>
   );
-}
-
-/** How many of the chosen units arrive when, the late ones last. */
-function arrivalSummary(
-  { selectedRosterUnitIds }: IMissionReadinessProjection,
-  arrivalOf: ArrivalOf,
-): string {
-  const turnOf = (arrival: ReturnType<ArrivalOf>) =>
-    typeof arrival === 'object' ? arrival.turn : arrival === 'start' ? 0 : 99;
-  const counts = new Map<string, number>();
-  for (const arrival of selectedRosterUnitIds
-    .map(arrivalOf)
-    .toSorted((a, b) => turnOf(a) - turnOf(b))) {
-    const words = arrivalWords(arrival);
-    counts.set(words, (counts.get(words) ?? 0) + 1);
-  }
-  return Array.from(counts, ([words, count]) => `${count} ${words}`).join(', ');
 }
 
 function directLaunchButtonLabel({
@@ -219,14 +200,11 @@ export function SinglePlayerMissionLaunchSurface({
                 ...(battle ? battleFacts(battle, loadedCampaign.forces) : []),
               ]}
             />
-            {readinessProjection.selectedRosterUnitIds.some(
-              (unitId) => arrivalOf && arrivalOf(unitId) !== 'start',
-            ) && (
-              <p className="text-text-theme-secondary mt-3 text-sm">
-                Units from outside the battle&apos;s force arrive later. The
-                part of the enemy that answers them comes later too.
-              </p>
-            )}
+            <ArrivalNotes
+              arrivals={readinessProjection.selectedRosterUnitIds.map(
+                (unitId) => arrivalOf?.(unitId) ?? 'start',
+              )}
+            />
             <Notice className="mt-3" data-testid="mission-launch-error">
               {launchError}
             </Notice>

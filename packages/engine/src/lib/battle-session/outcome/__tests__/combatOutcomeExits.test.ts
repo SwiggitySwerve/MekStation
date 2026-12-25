@@ -90,6 +90,7 @@ it('marks who never reached the battle, whom nobody can take', () => {
   expect(own).not.toHaveProperty('neverArrived');
   expect(isSalvageFor(GameSide.Player, outcome, enemy)).toBe(true);
   expect(stayer.neverArrived).toBe(true);
+  expect(stayer).toMatchObject({ destroyed: false, finalStatus: 'intact' });
   expect(isSalvageFor(GameSide.Player, outcome, stayer)).toBe(false);
 });
 

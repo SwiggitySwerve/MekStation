@@ -28,7 +28,6 @@ import { loadStarMap } from '@/lib/starmap/starMap';
 import { encounterPath } from '@/services/encounter/encounterApiPath';
 import { TerrainPreset, VictoryConditionType } from '@/types/encounter';
 import { type ForceType, getForceTypeName } from '@/types/force';
-import { arrivalTurn } from '@/utils/gameplay/arrivalTurn';
 import { campaignOptionalRules } from '@/utils/gameplay/quirkModifiers';
 
 import type { AssignedForceUnit } from './materializeCampaignMissionEncounter.forceUnits';
@@ -46,7 +45,6 @@ import {
   type FetchImpl,
   readApiJson,
 } from './materializeCampaignMissionEncounter.api';
-import { designArrivalSpeed } from './missionArrivals';
 
 type CampaignMissionSource = Pick<ICampaign, 'id' | 'name' | 'missions'> &
   Partial<Pick<ICampaign, 'options'>>;
@@ -270,30 +268,31 @@ export async function opponentsFor({
 }
 
 /**
- * The enemy with the part that answers the player's late units coming later
- * too, all of it with its slowest unit and nobody's Strategy to speed it up.
- * MekHQ buys enemy reinforcements with support points, which there are none of
- * here; without this the first units would face an enemy sized for everybody.
+ * The enemy with the part that answers the player's late units arriving with
+ * them, on the same turns. MekHQ buys enemy reinforcements with support points,
+ * which there are none of here; without this the first units would face an
+ * enemy sized for everybody. One enemy at least starts on the map.
  */
-export async function withLateEnemies(
+export function withLateEnemies(
   enemies: readonly AssignedForceUnit[],
   playerUnits: readonly AssignedForceUnit[],
-): Promise<readonly AssignedForceUnit[]> {
-  const late = playerUnits.filter(({ arrivesOnTurn }) => arrivesOnTurn).length;
-  const count = Math.floor((enemies.length * late) / playerUnits.length);
-  if (count === 0) return enemies;
+): readonly AssignedForceUnit[] {
+  const turns = playerUnits
+    .flatMap(({ arrivesOnTurn }) => arrivesOnTurn ?? [])
+    .toSorted((a, b) => a - b);
+  const count = Math.floor(
+    (enemies.length * turns.length) / playerUnits.length,
+  );
   const first = enemies.length - count;
-  const speeds = await Promise.all(
-    enemies.slice(first).map(designArrivalSpeed),
+  return enemies.map((unit, index) =>
+    index < first
+      ? unit
+      : {
+          ...unit,
+          arrivesOnTurn:
+            turns[Math.floor(((index - first) * turns.length) / count)],
+        },
   );
-  const arrivesOnTurn = arrivalTurn(
-    speeds.flatMap((speed) => (speed === undefined ? [] : [speed])),
-  );
-  return arrivesOnTurn < 2
-    ? enemies
-    : enemies.map((unit, index) =>
-        index < first ? unit : { ...unit, arrivesOnTurn },
-      );
 }
 
 export async function attachEncounterForce({

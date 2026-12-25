@@ -10,8 +10,13 @@ import {
   reinforcementsAmong,
 } from '@/lib/campaign/encounter/missionArrivals';
 
+interface IShownArrival extends ILateArrival {
+  /** The battle's last turn, for a unit that comes after it. */
+  readonly battleEnds?: number;
+}
+
 /** When a unit would arrive beside the units now chosen. */
-export type ArrivalOf = (unitId: string) => ILateArrival | 'start' | 'later';
+export type ArrivalOf = (unitId: string) => IShownArrival | 'start' | 'later';
 
 /**
  * The arrival of each roster unit, or undefined when everybody starts on the
@@ -22,6 +27,7 @@ export function useMissionArrivals(
   terms: IReinforcementTerms | undefined,
   units: readonly IRosterUnitProjection[],
   selected: readonly string[],
+  lastTurn?: number,
 ): ArrivalOf | undefined {
   // One string carries everything read, so an equal roster never rereads.
   const key = useMemo(
@@ -64,7 +70,11 @@ export function useMissionArrivals(
       if (terms.present.has(unitId)) return 'start';
       if (!speeds) return 'later';
       const sent = selected.includes(unitId) ? selected : [...selected, unitId];
-      return missionArrivals(terms, sent, speeds).get(unitId) ?? 'start';
+      const arrival = missionArrivals(terms, sent, speeds).get(unitId);
+      if (!arrival) return 'start';
+      return lastTurn !== undefined && arrival.turn > lastTurn
+        ? { ...arrival, battleEnds: lastTurn }
+        : arrival;
     };
-  }, [terms, key, read, selected]);
+  }, [terms, key, read, selected, lastTurn]);
 }

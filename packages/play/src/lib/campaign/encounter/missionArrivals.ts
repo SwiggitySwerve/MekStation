@@ -172,7 +172,7 @@ export const reinforcementsAmong = <T extends { readonly unitId: string }>(
   terms ? units.filter(({ unitId }) => !terms.present.has(unitId)) : [];
 
 /** How fast a design comes to a battle. */
-export async function designArrivalSpeed({
+async function designArrivalSpeed({
   unitRef,
   sourceVersion,
 }: {

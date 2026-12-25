@@ -52,13 +52,17 @@ beforeEach(() => {
 afterEach(() => jest.restoreAllMocks());
 
 describe('planBattleOutcome', () => {
-  it('gives whoever never reached the battle no credit for it', () => {
+  it('counts whoever never reached the battle as not having fought', () => {
     const s = scenario('victory');
     const [own, ...others] = s.outcome.unitDeltas;
     const { pilotState: _wounded, ...rest } = own;
     const plan = (neverArrived?: true) =>
       planBattleOutcome(
         input(s, {
+          campaign: {
+            ...s.campaign,
+            options: { ...s.campaign.options, useFatigue: true },
+          },
           outcome: {
             ...s.outcome,
             report: {
@@ -83,6 +87,10 @@ describe('planBattleOutcome', () => {
       planned.pilotPatches.get('pilot-1');
     expect(patchOf(plan())).toMatchObject({ campaignMissions: 3, xp: 4 });
     expect(patchOf(plan(true))).toMatchObject({ campaignMissions: 2, xp: 3 });
+    expect(patchOf(plan())?.fatigue).toBe(1);
+    expect(patchOf(plan(true))).not.toHaveProperty('fatigue');
+    expect(s.roster[0]).toMatchObject({ pilotId: 'pilot-1', wounds: 2 });
+    expect(patchOf(plan(true))).toMatchObject({ wounds: 2 });
     expect(plan().battleRecords.size).toBe(1);
     expect(plan(true).battleRecords.size).toBe(0);
   });

@@ -188,14 +188,15 @@ export function applyPilotDelta(context: {
       : undefined;
 
   const patch: Partial<ICampaignRosterEntry> = {
-    ...(useFatigue && {
-      fatigue: fatigueAfterBattle(
-        entry,
-        fatigueRate,
-        Math.max(0, newWounds - entry.wounds),
-        newStatus === CampaignPilotStatus.KIA,
-      ),
-    }),
+    ...(useFatigue &&
+      !delta.neverArrived && {
+        fatigue: fatigueAfterBattle(
+          entry,
+          fatigueRate,
+          Math.max(0, newWounds - entry.wounds),
+          newStatus === CampaignPilotStatus.KIA,
+        ),
+      }),
     wounds: newWounds,
     status: newStatus,
     xp: entry.xp + xpDelta,

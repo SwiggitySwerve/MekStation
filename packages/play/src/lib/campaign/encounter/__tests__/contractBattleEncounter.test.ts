@@ -1,7 +1,4 @@
 /** Launching a contract battle: its own enemy, map, goal and encounter. */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContractBattle } from '@/types/campaign/ContractBattle';
 
@@ -23,21 +20,6 @@ import { selectBattleOpponents } from '../battleOpponents';
 import { battleSetup } from '../buildEncounterFromScenario';
 
 beforeAll(loadStarMap);
-
-/** Serves the committed designs, whose speeds decide when they arrive. */
-const realFetch = globalThis.fetch;
-beforeAll(() => {
-  globalThis.fetch = (async (url: string) => {
-    const file = join('public', decodeURIComponent(url));
-    return {
-      ok: true,
-      json: async () => JSON.parse(readFileSync(file, 'utf8')),
-    };
-  }) as unknown as typeof fetch;
-});
-afterAll(() => {
-  globalThis.fetch = realFetch;
-});
 
 const BATTLE: IContractBattle = {
   id: 'scn-1',
@@ -263,7 +245,10 @@ it('stores when the late units arrive, and brings their share of the enemy later
   ).length;
   const lateEnemies = arrivals.filter(([slot]) => slot.startsWith('slot-2-'));
   expect(lateEnemies).toHaveLength(Math.floor(enemies / 2));
-  expect(new Set(lateEnemies.map(([, turn]) => turn)).size).toBe(1);
+  // Each answers one of the player's and comes on the same turn.
+  expect(new Set(lateEnemies.map(([, turn]) => turn))).toEqual(
+    new Set([7, 16]),
+  );
 });
 
 it('stores no arrivals when everybody starts on the map', async () => {

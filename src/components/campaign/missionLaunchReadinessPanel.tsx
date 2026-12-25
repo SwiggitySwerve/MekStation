@@ -63,6 +63,26 @@ export function arrivalWords(arrival: ReturnType<ArrivalOf>): string {
   return `on Turn ${arrival.turn}${arrival.delayed ? ' (Delayed)' : ''}`;
 }
 
+/** Said of a unit that comes after the battle's last turn. */
+function MissedBattle({
+  arrival,
+  unitId,
+}: {
+  readonly arrival: ReturnType<ArrivalOf> | undefined;
+  readonly unitId: string;
+}): React.ReactElement | null {
+  if (typeof arrival !== 'object' || arrival.battleEnds === undefined)
+    return null;
+  return (
+    <p className="mt-2" role="status" data-testid={`mission-missed-${unitId}`}>
+      <ReadinessReasonText
+        severity="warning"
+        message={`Arrives on turn ${arrival.turn}${arrival.delayed ? ' because its force is delayed' : ''}, the battle ends on turn ${arrival.battleEnds}.`}
+      />
+    </p>
+  );
+}
+
 /** Shared reason and remediation display for campaign readiness surfaces. */
 export function UnitReadinessReasons({
   unitId,
@@ -207,6 +227,10 @@ export function MissionReadinessPanel({
                 <UnitReadinessReasons
                   unitId={unit.unitId}
                   reasons={unitProjection.reasons}
+                />
+                <MissedBattle
+                  arrival={arrivalOf?.(unit.unitId)}
+                  unitId={unit.unitId}
                 />
                 {buildCustomizeHref && isBattleMechReference(unit.unitRef) ? (
                   <a
