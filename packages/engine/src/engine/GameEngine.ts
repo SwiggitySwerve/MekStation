@@ -26,6 +26,7 @@ import { resolveSwarmsAfterMovement } from '@/utils/gameplay/battlearmor/swarmAf
 import { ALL_GAME_SIDES, lastSideStanding } from '@/utils/gameplay/battleSides';
 import { collapseBuildings } from '@/utils/gameplay/buildingCollapse';
 import { type D6Roller, diceRollerFromD6 } from '@/utils/gameplay/diceTypes';
+import { checkFaultsAtPhaseEnd } from '@/utils/gameplay/flawedCooling';
 import {
   checkAndQueueDamagePSRs,
   createGameSession,
@@ -54,7 +55,6 @@ import {
   runMoraleAndWithdrawalPass,
 } from '@/utils/gameplay/morale';
 import { rollSessionPilotWakeUps } from '@/utils/gameplay/pilotWakeUp';
-import { checkSearchlights } from '@/utils/gameplay/searchlights';
 import {
   applyChangedSessionTerrain,
   copySessionGrid,
@@ -268,7 +268,7 @@ export class GameEngine {
       const shelled = resolveIncomingArtillery(session, () => diceRoller, grid);
       if (shelled !== session)
         session = breached(checkAndQueueDamagePSRs(shelled));
-      session = checkSearchlights(session, diceRoller);
+      session = checkFaultsAtPhaseEnd(session, diceRoller);
       if (withdraws) session = runMoraleAndWithdrawalPass(session);
       session = advancePhase(session);
 
@@ -299,7 +299,7 @@ export class GameEngine {
         }),
       );
       session = checkAndQueueDamagePSRs(session);
-      session = checkSearchlights(session, diceRoller);
+      session = checkFaultsAtPhaseEnd(session, diceRoller);
       session = advancePhase(session);
       // Per `wire-bot-ai-helpers-and-capstone`: PhysicalAttack phase
       // body — declare melee attacks via the bot, then resolve them.
@@ -317,7 +317,7 @@ export class GameEngine {
         }),
       );
       session = checkAndQueueDamagePSRs(session);
-      session = checkSearchlights(session, diceRoller);
+      session = checkFaultsAtPhaseEnd(session, diceRoller);
       session = advancePhase(session);
       // The heat phase combines water depth with posture and working sinks.
       session = resolveHeatPhase(session, diceRoller, {
@@ -346,7 +346,7 @@ export class GameEngine {
       session = rollSessionControlRolls(session, d6Roller, grid);
       session = rollSessionPilotWakeUps(session, d6Roller);
       session = resolveSuffocation(session, d6Roller);
-      session = checkSearchlights(session, diceRoller);
+      session = checkFaultsAtPhaseEnd(session, diceRoller);
       if (withdraws) session = runMoraleAndWithdrawalPass(session);
       // A building that burned down falls on whoever is in it.
       const burned = collapseBuildings(

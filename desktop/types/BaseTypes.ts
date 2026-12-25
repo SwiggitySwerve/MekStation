@@ -151,6 +151,7 @@ export interface IDataCounts {
   readonly forces: number;
   readonly encounters: number;
   readonly matches: number;
+  readonly replays: number;
 }
 
 /** Outcome of picking and checking a file to import */

@@ -6,7 +6,6 @@ import {
   type IHexCoordinate,
   type IHexGrid,
   type IMovementCapability,
-  type IPendingPSR,
   type MovementType,
 } from '@/types/gameplay';
 import { createPSRTriggeredEvent } from '@/utils/gameplay/gameEvents/statusChecks';
@@ -58,14 +57,19 @@ export function queueMovementDamagePSRs(
   let currentState = options.currentState;
   const lastStep = steps[steps.length - 1];
   const unit = currentState.units[unitId];
+  const damagePsr = planRunningWithDamagePSR({
+    unitId,
+    unit,
+    movementType,
+    steps,
+    movementMode,
+    unitHeightProfile,
+    mekLegProfile,
+    standUpLegProfile,
+    convertingNow,
+  });
   const psrs = [
-    ...movementDamagePSRsForUnit(currentState, unitId, movementType, steps, {
-      movementMode,
-      unitHeightProfile,
-      mekLegProfile,
-      standUpLegProfile,
-      convertingNow,
-    }),
+    ...(damagePsr ? [damagePsr] : []),
     ...(unit && lastStep && options.sprint
       ? planSprintBoosterPSRs({
           ...options.sprint,
@@ -97,25 +101,4 @@ export function queueMovementDamagePSRs(
   }
 
   return currentState;
-}
-
-function movementDamagePSRsForUnit(
-  state: IGameState,
-  unitId: string,
-  movementType: MovementType,
-  steps: readonly MovementDamageStep[],
-  context: IRunningDamageContextOptions,
-): readonly IPendingPSR[] {
-  const psr = planRunningWithDamagePSR({
-    unitId,
-    unit: state.units[unitId],
-    movementType,
-    steps,
-    movementMode: context.movementMode,
-    unitHeightProfile: context.unitHeightProfile,
-    mekLegProfile: context.mekLegProfile,
-    standUpLegProfile: context.standUpLegProfile,
-    convertingNow: context.convertingNow,
-  });
-  return psr ? [psr] : [];
 }

@@ -8,10 +8,6 @@
  * @module campaign/awards/autoAwardTypes
  */
 
-// =============================================================================
-// Auto-Award Category Enum
-// =============================================================================
-
 /**
  * Award categories for the auto-award engine, each with at least one catalog
  * award. MekHQ's contract, faction hunter, theatre of war, training and misc
@@ -32,10 +28,6 @@ export enum AutoAwardCategory {
   SERVICE = 'service',
   SPECIAL = 'special',
 }
-
-// =============================================================================
-// Auto-Award Trigger Type
-// =============================================================================
 
 /**
  * Trigger types that initiate auto-award processing.
@@ -86,10 +78,6 @@ export const AUTO_AWARD_TRIGGER_CATEGORIES: Readonly<
   manual: EVERY_AUTO_AWARD_CATEGORY,
 };
 
-// =============================================================================
-// Auto-Award Configuration
-// =============================================================================
-
 /**
  * Configuration for the auto-award system.
  *
@@ -125,10 +113,6 @@ export function activeAutoAwardConfig(options: {
   return on ? (autoAwardConfig ?? createDefaultAutoAwardConfig()) : null;
 }
 
-// =============================================================================
-// Award Grant Event
-// =============================================================================
-
 /**
  * Event emitted when an award is automatically granted.
  *
@@ -154,10 +138,6 @@ export interface IAwardGrantEvent {
   /** ISO 8601 timestamp of when the award was granted */
   readonly timestamp: string;
 }
-
-// =============================================================================
-// Auto-Grant Criteria (Extension to IAward)
-// =============================================================================
 
 /**
  * Auto-grant criteria attached to an IAward.
@@ -188,10 +168,6 @@ export interface IAutoGrantCriteria {
   /** Optional: rank check mode for rank-based awards */
   readonly rankMode?: 'promotion' | 'inclusive' | 'exclusive';
 }
-
-// =============================================================================
-// Factory Functions
-// =============================================================================
 
 /**
  * Creates a default auto-award configuration with all categories enabled.

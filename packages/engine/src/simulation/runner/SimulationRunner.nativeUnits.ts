@@ -8,12 +8,10 @@ import {
   isInfantryDefinition,
 } from '@/engine/adapters/CompendiumAdapter.smallUnits';
 import { isVehicleDefinition } from '@/engine/adapters/CompendiumAdapter.vehicle';
-import {
-  deriveAdaptedUnitsFromSession,
-  isCustomCombatUnitRef,
-} from '@/engine/InteractiveSession.recovery';
+import { deriveAdaptedUnitsFromSession } from '@/engine/InteractiveSession.recovery';
 import { gameUnitsWithAdaptedCombatSeeds } from '@/engine/InteractiveSession.setup';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
+import { isCustomCombatReference } from '@/services/units/customCombatDefinition';
 import {
   GameEventType,
   GamePhase,
@@ -123,7 +121,7 @@ export async function runnerHydrationFromSession(
   session: IGameSession,
 ): Promise<Map<string, IRunnerHydratedUnitData>> {
   for (const unit of session.units)
-    if (isCustomCombatUnitRef(unit.unitRef) && !unit.customUnitDefinition)
+    if (isCustomCombatReference(unit.unitRef) && !unit.customUnitDefinition)
       throw new Error(
         `Runner requires recorded custom construction: ${unit.unitRef}`,
       );

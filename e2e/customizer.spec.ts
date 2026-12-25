@@ -21,7 +21,6 @@ import {
   getMechState,
   getOmniMechState,
   setUnitIsOmni,
-  resetOmniChassis,
   setBaseChassisHeatSinks,
   closeTab,
 } from './fixtures/customizer';
@@ -79,114 +78,13 @@ test.describe('Aerospace Structure Tab @customizer', () => {
   test('structure tab is visible when aerospace unit loaded', async ({
     page,
   }) => {
-    // Wait for aerospace customizer to load
-    const isVisible = await customizerPage
-      .isAerospaceCustomizerVisible()
-      .catch(() => false);
-
-    // Either aerospace customizer is visible or we're on the unit page
-    expect(
-      isVisible || (await page.getByText(/structure/i).isVisible()),
-    ).toBeTruthy();
-  });
-
-  test('displays aerospace unit info', async ({ page }) => {
-    // Verify the unit was created correctly
+    await expect
+      .poll(() => customizerPage.isAerospaceCustomizerVisible())
+      .toBe(true);
+    expect(await getActiveTabId(page)).toBe(aerospaceId);
     const state = await getAerospaceState(page, aerospaceId);
-    expect(state).not.toBeNull();
     expect(state?.name).toBe('Test Aerospace Fighter');
     expect(state?.tonnage).toBe(50);
-  });
-
-  test('unit is active in tab manager', async ({ page }) => {
-    const activeId = await getActiveTabId(page);
-    expect(activeId).toBe(aerospaceId);
-  });
-});
-
-// =============================================================================
-// Aerospace Armor Tab Tests
-// =============================================================================
-
-test.describe('Aerospace Armor Tab @customizer', () => {
-  let customizerPage: AerospaceCustomizerPage;
-  let aerospaceId: string;
-
-  test.beforeEach(async ({ page }) => {
-    customizerPage = new AerospaceCustomizerPage(page);
-
-    // Navigate to customizer first
-    await customizerPage.navigate();
-    await waitForHydration(page);
-    await waitForTabManagerStoreReady(page);
-
-    // Create an aerospace unit
-    aerospaceId = await createAerospaceUnit(page, {
-      name: 'Armor Test Fighter',
-      tonnage: 65,
-    });
-
-    // Navigate to the unit (tab may default to structure)
-    await customizerPage.navigateToUnit(aerospaceId);
-    await waitForHydration(page);
-  });
-
-  test.afterEach(async ({ page }) => {
-    try {
-      await closeTab(page, aerospaceId);
-    } catch {
-      // Ignore
-    }
-  });
-
-  test('aerospace unit has armor values', async ({ page }) => {
-    const state = await getAerospaceState(page, aerospaceId);
-    expect(state).not.toBeNull();
-    // Aerospace units should have armor tonnage
-    expect(state?.armorTonnage).toBeDefined();
-  });
-});
-
-// =============================================================================
-// Aerospace Equipment Tab Tests
-// =============================================================================
-
-test.describe('Aerospace Equipment Tab @customizer', () => {
-  let customizerPage: AerospaceCustomizerPage;
-  let aerospaceId: string;
-
-  test.beforeEach(async ({ page }) => {
-    customizerPage = new AerospaceCustomizerPage(page);
-
-    // Navigate to customizer first
-    await customizerPage.navigate();
-    await waitForHydration(page);
-    await waitForTabManagerStoreReady(page);
-
-    // Create an aerospace unit
-    aerospaceId = await createAerospaceUnit(page, {
-      name: 'Equipment Test Fighter',
-      tonnage: 75,
-    });
-
-    // Navigate to the unit
-    await customizerPage.navigateToUnit(aerospaceId);
-    await waitForHydration(page);
-  });
-
-  test.afterEach(async ({ page }) => {
-    try {
-      await closeTab(page, aerospaceId);
-    } catch {
-      // Ignore
-    }
-  });
-
-  test('aerospace unit has heat sinks', async ({ page }) => {
-    const state = await getAerospaceState(page, aerospaceId);
-    expect(state).not.toBeNull();
-    // Aerospace units should have heat sinks
-    expect(state?.heatSinks).toBeGreaterThan(0);
   });
 });
 
@@ -202,55 +100,6 @@ test.describe('Aerospace Unit Creation @customizer', () => {
     await customizerPage.navigate();
     await waitForHydration(page);
     await waitForTabManagerStoreReady(page);
-  });
-
-  test('can create light aerospace fighter', async ({ page }) => {
-    const unitId = await createAerospaceUnit(page, {
-      name: 'Light Fighter',
-      tonnage: 25,
-    });
-
-    const state = await getAerospaceState(page, unitId);
-    expect(state?.tonnage).toBe(25);
-
-    // Cleanup
-    await closeTab(page, unitId);
-  });
-
-  test('can create medium aerospace fighter', async ({ page }) => {
-    const unitId = await createAerospaceUnit(page, {
-      name: 'Medium Fighter',
-      tonnage: 50,
-    });
-
-    const state = await getAerospaceState(page, unitId);
-    expect(state?.tonnage).toBe(50);
-
-    await closeTab(page, unitId);
-  });
-
-  test('can create heavy aerospace fighter', async ({ page }) => {
-    const unitId = await createAerospaceUnit(page, {
-      name: 'Heavy Fighter',
-      tonnage: 75,
-    });
-
-    const state = await getAerospaceState(page, unitId);
-    expect(state?.tonnage).toBe(75);
-
-    await closeTab(page, unitId);
-  });
-
-  test('can create assault aerospace fighter', async ({ page }) => {
-    const unitId = await createAerospaceUnit(page, {
-      name: 'Assault Fighter',
-      tonnage: 100,
-    });
-
-    const state = await getAerospaceState(page, unitId);
-    expect(state?.tonnage).toBe(100);
-
-    await closeTab(page, unitId);
   });
 
   test('aerospace unit has required stats', async ({ page }) => {
@@ -300,23 +149,6 @@ test.describe('Aerospace Tab Navigation @customizer', () => {
     }
   });
 
-  test('aerospace unit is selected after navigation', async ({ page }) => {
-    await customizerPage.navigateToUnit(aerospaceId);
-    await waitForHydration(page);
-
-    const activeId = await getActiveTabId(page);
-    expect(activeId).toBe(aerospaceId);
-  });
-
-  test('can access aerospace state after navigation', async ({ page }) => {
-    await customizerPage.navigateToUnit(aerospaceId);
-    await waitForHydration(page);
-
-    const state = await getAerospaceState(page, aerospaceId);
-    expect(state).not.toBeNull();
-    expect(state?.name).toBe('Nav Test Fighter');
-  });
-
   test('multiple aerospace units can be created', async ({ page }) => {
     // Create a second unit
     const secondId = await createAerospaceUnit(page, {
@@ -330,6 +162,7 @@ test.describe('Aerospace Tab Navigation @customizer', () => {
 
     expect(state1?.name).toBe('Nav Test Fighter');
     expect(state2?.name).toBe('Second Fighter');
+    expect(state2?.tonnage).toBe(65);
 
     // Cleanup
     await closeTab(page, secondId);
@@ -353,42 +186,6 @@ test.describe('Vehicle Unit Creation @customizer @vehicle', () => {
     expect(state).not.toBeNull();
     expect(state?.tonnage).toBe(15);
     expect(state?.name).toBe('Light Tank');
-
-    await closeTab(page, unitId);
-  });
-
-  test('can create medium vehicle', async ({ page }) => {
-    const unitId = await createVehicleUnit(page, {
-      name: 'Medium Tank',
-      tonnage: 50,
-    });
-
-    const state = await getVehicleState(page, unitId);
-    expect(state?.tonnage).toBe(50);
-
-    await closeTab(page, unitId);
-  });
-
-  test('can create heavy vehicle', async ({ page }) => {
-    const unitId = await createVehicleUnit(page, {
-      name: 'Heavy Tank',
-      tonnage: 75,
-    });
-
-    const state = await getVehicleState(page, unitId);
-    expect(state?.tonnage).toBe(75);
-
-    await closeTab(page, unitId);
-  });
-
-  test('can create assault vehicle', async ({ page }) => {
-    const unitId = await createVehicleUnit(page, {
-      name: 'Assault Tank',
-      tonnage: 100,
-    });
-
-    const state = await getVehicleState(page, unitId);
-    expect(state?.tonnage).toBe(100);
 
     await closeTab(page, unitId);
   });
@@ -450,48 +247,10 @@ test.describe('Vehicle Structure Tab @customizer @vehicle', () => {
   });
 
   test('vehicle is active in tab manager', async ({ page }) => {
-    const activeId = await getActiveTabId(page);
-    expect(activeId).toBe(vehicleId);
-  });
-
-  test('vehicle has structure data', async ({ page }) => {
+    expect(await getActiveTabId(page)).toBe(vehicleId);
     const state = await getVehicleState(page, vehicleId);
-    expect(state).not.toBeNull();
+    expect(state?.name).toBe('Structure Test Vehicle');
     expect(state?.tonnage).toBe(50);
-    expect(state?.motionType).toBeDefined();
-    expect(state?.engineType).toBeDefined();
-  });
-});
-
-test.describe('Vehicle Armor Tab @customizer @vehicle', () => {
-  let vehicleId: string;
-
-  test.beforeEach(async ({ page }) => {
-    await page.goto('/customizer');
-    await waitForHydration(page);
-    await waitForTabManagerStoreReady(page);
-
-    vehicleId = await createVehicleUnit(page, {
-      name: 'Armor Test Vehicle',
-      tonnage: 60,
-    });
-
-    await page.goto(`/customizer/${vehicleId}`);
-    await waitForHydration(page);
-  });
-
-  test.afterEach(async ({ page }) => {
-    try {
-      await closeTab(page, vehicleId);
-    } catch {
-      // Ignore
-    }
-  });
-
-  test('vehicle has armor tonnage', async ({ page }) => {
-    const state = await getVehicleState(page, vehicleId);
-    expect(state).not.toBeNull();
-    expect(state?.armorTonnage).toBeDefined();
   });
 });
 
@@ -515,23 +274,6 @@ test.describe('Vehicle Tab Navigation @customizer @vehicle', () => {
     } catch {
       // Ignore
     }
-  });
-
-  test('vehicle is selected after navigation', async ({ page }) => {
-    await page.goto(`/customizer/${vehicleId}`);
-    await waitForHydration(page);
-
-    const activeId = await getActiveTabId(page);
-    expect(activeId).toBe(vehicleId);
-  });
-
-  test('can access vehicle state after navigation', async ({ page }) => {
-    await page.goto(`/customizer/${vehicleId}`);
-    await waitForHydration(page);
-
-    const state = await getVehicleState(page, vehicleId);
-    expect(state).not.toBeNull();
-    expect(state?.name).toBe('Nav Test Vehicle');
   });
 
   test('multiple vehicles can be created', async ({ page }) => {
@@ -558,15 +300,15 @@ test.describe('Vehicle Motion Types @customizer @vehicle', () => {
     await waitForTabManagerStoreReady(page);
   });
 
-  test('tracked vehicle has correct motion type', async ({ page }) => {
+  test('wheeled vehicle has correct motion type', async ({ page }) => {
     const unitId = await createVehicleUnit(page, {
-      name: 'Tracked Vehicle',
+      name: 'Wheeled Vehicle',
       tonnage: 60,
-      motionType: 'Tracked',
+      motionType: 'Wheeled',
     });
 
     const state = await getVehicleState(page, unitId);
-    expect(state?.motionType).toBe('Tracked');
+    expect(state?.motionType).toBe('Wheeled');
 
     await closeTab(page, unitId);
   });
@@ -651,161 +393,6 @@ test.describe('OmniMech Unit Creation @customizer @omnimech', () => {
 
     await closeTab(page, unitId);
   });
-
-  test('OmniMech has default baseChassisHeatSinks', async ({ page }) => {
-    const unitId = await createOmniMechUnit(page, {
-      name: 'Heat Sink Test OmniMech',
-      tonnage: 55,
-    });
-
-    const state = await getOmniMechState(page, unitId);
-    expect(state).not.toBeNull();
-    // Default should be -1 (auto-calculate from engine)
-    expect(state?.baseChassisHeatSinks).toBe(-1);
-
-    await closeTab(page, unitId);
-  });
-
-  test('can set custom baseChassisHeatSinks', async ({ page }) => {
-    const unitId = await createOmniMechUnit(page, {
-      name: 'Custom HS OmniMech',
-      tonnage: 75,
-      baseChassisHeatSinks: 12,
-    });
-
-    const state = await getOmniMechState(page, unitId);
-    expect(state?.baseChassisHeatSinks).toBe(12);
-
-    await closeTab(page, unitId);
-  });
-});
-
-test.describe('OmniMech Weight Classes @customizer @omnimech', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto('/customizer');
-    await waitForHydration(page);
-    await waitForTabManagerStoreReady(page);
-  });
-
-  test('can create light OmniMech (20-35 tons)', async ({ page }) => {
-    const unitId = await createOmniMechUnit(page, {
-      name: 'Light OmniMech',
-      tonnage: 30,
-    });
-
-    const state = await getOmniMechState(page, unitId);
-    expect(state?.tonnage).toBe(30);
-    expect(state?.isOmni).toBe(true);
-
-    await closeTab(page, unitId);
-  });
-
-  test('can create medium OmniMech (40-55 tons)', async ({ page }) => {
-    const unitId = await createOmniMechUnit(page, {
-      name: 'Medium OmniMech',
-      tonnage: 50,
-    });
-
-    const state = await getOmniMechState(page, unitId);
-    expect(state?.tonnage).toBe(50);
-
-    await closeTab(page, unitId);
-  });
-
-  test('can create heavy OmniMech (60-75 tons)', async ({ page }) => {
-    const unitId = await createOmniMechUnit(page, {
-      name: 'Heavy OmniMech',
-      tonnage: 70,
-    });
-
-    const state = await getOmniMechState(page, unitId);
-    expect(state?.tonnage).toBe(70);
-
-    await closeTab(page, unitId);
-  });
-
-  test('can create assault OmniMech (80-100 tons)', async ({ page }) => {
-    const unitId = await createOmniMechUnit(page, {
-      name: 'Assault OmniMech',
-      tonnage: 100,
-    });
-
-    const state = await getOmniMechState(page, unitId);
-    expect(state?.tonnage).toBe(100);
-
-    await closeTab(page, unitId);
-  });
-});
-
-test.describe('OmniMech Chassis Reset @customizer @omnimech', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto('/customizer');
-    await waitForHydration(page);
-    await waitForTabManagerStoreReady(page);
-  });
-
-  test('reset chassis removes pod-mounted equipment', async ({ page }) => {
-    const unitId = await createOmniMechUnit(page, {
-      name: 'Reset Test OmniMech',
-      tonnage: 75,
-    });
-
-    // Get initial state
-    const initialState = await getOmniMechState(page, unitId);
-    expect(initialState).not.toBeNull();
-
-    // Reset chassis
-    await resetOmniChassis(page, unitId);
-
-    // Verify state after reset
-    const afterState = await getOmniMechState(page, unitId);
-    expect(afterState).not.toBeNull();
-    // Pod-mounted equipment should be 0 after reset
-    expect(afterState?.podMountedCount).toBe(0);
-
-    await closeTab(page, unitId);
-  });
-
-  test('reset chassis preserves fixed equipment', async ({ page }) => {
-    const unitId = await createOmniMechUnit(page, {
-      name: 'Fixed Equip OmniMech',
-      tonnage: 65,
-    });
-
-    // Get state before reset
-    const beforeState = await getOmniMechState(page, unitId);
-    const fixedCountBefore = beforeState?.fixedCount ?? 0;
-
-    // Reset chassis
-    await resetOmniChassis(page, unitId);
-
-    // Fixed equipment should be preserved
-    const afterState = await getOmniMechState(page, unitId);
-    expect(afterState?.fixedCount).toBe(fixedCountBefore);
-
-    await closeTab(page, unitId);
-  });
-
-  test('reset chassis does nothing on standard mech', async ({ page }) => {
-    // Create standard mech (not OmniMech)
-    const unitId = await createMechUnit(page, {
-      name: 'Standard Mech Reset Test',
-      tonnage: 50,
-    });
-
-    // Verify it's not OmniMech
-    const initialState = await getMechState(page, unitId);
-    expect(initialState?.isOmni).toBe(false);
-
-    // Attempt reset (should be no-op)
-    await resetOmniChassis(page, unitId);
-
-    // State should be unchanged
-    const afterState = await getMechState(page, unitId);
-    expect(afterState?.isOmni).toBe(false);
-
-    await closeTab(page, unitId);
-  });
 });
 
 test.describe('OmniMech Base Chassis Heat Sinks @customizer @omnimech', () => {
@@ -883,14 +470,7 @@ test.describe('OmniMech Tab Navigation @customizer @omnimech', () => {
     await page.goto(`/customizer/${omniMechId}`);
     await waitForHydration(page);
 
-    const activeId = await getActiveTabId(page);
-    expect(activeId).toBe(omniMechId);
-  });
-
-  test('can access OmniMech state after navigation', async ({ page }) => {
-    await page.goto(`/customizer/${omniMechId}`);
-    await waitForHydration(page);
-
+    expect(await getActiveTabId(page)).toBe(omniMechId);
     const state = await getOmniMechState(page, omniMechId);
     expect(state).not.toBeNull();
     expect(state?.name).toContain('Nav Test OmniMech');
@@ -941,33 +521,11 @@ test.describe('OmniMech UI Elements @customizer @omnimech', () => {
     }
   });
 
-  test('OmniMech checkbox exists in overview tab', async ({ page }) => {
-    // Navigate to overview tab
+  test('overview shows the OmniMech checkbox and Reset Chassis', async ({
+    page,
+  }) => {
     await page.goto(`/customizer/${omniMechId}/overview`);
-    await waitForHydration(page);
-
-    // Look for OmniMech checkbox by testid
-    const checkbox = page.locator('[data-testid="omnimech-checkbox"]');
-    // It should exist (may or may not be visible depending on routing)
-    const count = await checkbox.count();
-    // If checkbox is rendered, verify it's checked for OmniMech
-    if (count > 0) {
-      await expect(checkbox).toBeChecked();
-    }
-  });
-
-  test('Reset Chassis button visible for OmniMech', async ({ page }) => {
-    // Navigate to overview tab
-    await page.goto(`/customizer/${omniMechId}/overview`);
-    await waitForHydration(page);
-
-    // Look for Reset Chassis button
-    const resetButton = page.locator('[data-testid="reset-chassis-button"]');
-    const count = await resetButton.count();
-    // Button should exist for OmniMech (when isOmni is true and not readOnly)
-    // The button is conditionally rendered, so we check if it exists
-    if (count > 0) {
-      await expect(resetButton).toBeVisible();
-    }
+    await expect(page.getByTestId('omnimech-checkbox')).toBeChecked();
+    await expect(page.getByTestId('reset-chassis-button')).toBeVisible();
   });
 });

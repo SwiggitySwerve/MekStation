@@ -386,13 +386,13 @@ function resolveShotOnBoard(
   currentState = spendPpcCharge(currentState, unitId, weaponId);
 
   // A fault in the feed takes the shot, whatever the roll had to beat.
-  const fed = findAvailableAmmoBin(
+  const bin = findAvailableAmmoBin(
     attackerBefore.ammoState ?? {},
     ammoWeaponType,
     baseWeapon.id,
   );
   let feedFailed = false;
-  if (fed) {
+  if (bin) {
     const logged = events.length;
     currentState = fault(currentState, (log) =>
       ammoFeedFault(
@@ -402,9 +402,9 @@ function resolveShotOnBoard(
           weaponId,
           weaponName: baseWeapon.name,
           attackRoll,
-          binId: fed.binId,
+          binId: bin.binId,
           roundsLeft:
-            fed.remainingRounds -
+            bin.remainingRounds -
             roundsPerShot(weaponId, baseWeapon.name) * shotsFired,
         },
         d6Roller,
@@ -461,11 +461,6 @@ function resolveShotOnBoard(
     targetManifest !== targetBefore.criticalSlotManifest
       ? { ...targetBefore, criticalSlotManifest: targetManifest }
       : targetBefore;
-  const bin = findAvailableAmmoBin(
-    attackerBefore.ammoState ?? {},
-    ammoWeaponType,
-    baseWeapon.id,
-  );
   const mode = shotMode(baseWeapon, declaredWeaponModes?.[weaponId], bin);
   const clusterContext = {
     ...missileShotContext(

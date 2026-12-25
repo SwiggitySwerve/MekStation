@@ -21,44 +21,6 @@ import {
 } from '../fixtures/campaignUnits';
 import { createTestPilot, PILOT_SKILL_PRESETS } from '../fixtures/pilot';
 
-// =============================================================================
-// Helper input shapes
-// =============================================================================
-
-export interface ISeedInjuredPilotOpts {
-  readonly pilotId: string;
-  readonly pilotName?: string;
-  readonly daysToRecovery: number;
-}
-
-export interface ISeedSalvageCandidate {
-  readonly partId: string;
-  readonly partName: string;
-  readonly value: number;
-  readonly status?: 'pending' | 'accepted' | 'declined';
-}
-
-export interface ISeedRepairTicket {
-  readonly ticketId: string;
-  readonly unitId: string;
-  readonly description: string;
-  readonly hours: number;
-}
-
-export interface ISeedMoraleStateOpts {
-  readonly state: 'Confident' | 'Steady' | 'Cautious' | 'Wavering' | 'Routed';
-  readonly transitions?: readonly {
-    readonly fromState: string;
-    readonly toState: string;
-    readonly atDay: number;
-  }[];
-}
-
-export interface ISeedRefitReadyUnit {
-  readonly unitId: string;
-  readonly unitName: string;
-}
-
 export interface ISeedHiringCandidate {
   readonly offerId: string;
   readonly pilotName: string;
@@ -213,93 +175,6 @@ export async function seedCareerPilot(
   );
 
   return { id, ...seededPilot };
-}
-
-/**
- * Seed an injured-pilot row on the medical bay. Surfaces in
- * `<MedicalBay>` as `medical-bay-row-{pilotId}`.
- */
-export async function seedInjuredPilot(
-  page: Page,
-  opts: ISeedInjuredPilotOpts,
-): Promise<void> {
-  await applyCampaignUpdate(page, {
-    medical: {
-      injuries: [
-        {
-          pilotId: opts.pilotId,
-          pilotName: opts.pilotName ?? `Pilot ${opts.pilotId}`,
-          daysToRecovery: opts.daysToRecovery,
-        },
-      ],
-    },
-  });
-}
-
-/**
- * Seed post-battle salvage candidates so the salvage acceptance panel
- * has rows to render.
- */
-export async function seedSalvageCandidates(
-  page: Page,
-  candidates: readonly ISeedSalvageCandidate[],
-): Promise<void> {
-  await applyCampaignUpdate(page, {
-    salvageBay: {
-      candidates: candidates.map((c) => ({
-        ...c,
-        status: c.status ?? 'pending',
-      })),
-    },
-  });
-}
-
-/**
- * Seed repair-bay tickets — Phase 6.1.C #2.7 spec consumes this to
- * drive the up/down priority reorder controls.
- */
-export async function seedRepairTickets(
-  page: Page,
-  tickets: readonly ISeedRepairTicket[],
-): Promise<void> {
-  await applyCampaignUpdate(page, {
-    repairBay: { tickets: [...tickets] },
-  });
-}
-
-/**
- * Seed the campaign's morale state + transition history so the
- * `<PrestigeMoralePanel>` renders a deterministic snapshot.
- */
-export async function seedMoraleState(
-  page: Page,
-  opts: ISeedMoraleStateOpts,
-): Promise<void> {
-  await applyCampaignUpdate(page, {
-    moraleState: opts.state,
-    moraleTransitions: opts.transitions ? [...opts.transitions] : [],
-  });
-}
-
-/**
- * Seed a unit ready for refit — the mech-bay spec uses this to open
- * the refit panel without running a campaign.
- */
-export async function seedRefitReadyUnit(
-  page: Page,
-  unit: ISeedRefitReadyUnit,
-): Promise<void> {
-  await applyCampaignUpdate(page, {
-    mechBay: {
-      units: [
-        {
-          ...unit,
-          readiness: 'Active',
-          damageState: 'undamaged',
-        },
-      ],
-    },
-  });
 }
 
 /**

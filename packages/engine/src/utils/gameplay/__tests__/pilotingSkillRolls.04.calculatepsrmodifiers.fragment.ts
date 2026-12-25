@@ -5,7 +5,7 @@ import {
   UNIT_QUIRK_IDS,
   calculatePSRModifiers,
   PSRTrigger,
-  createDamagePSR,
+  createPlainPSR,
   createFlankingAndTurningPSR,
   createLegDamagePSR,
   createRubblePSR,
@@ -26,7 +26,7 @@ describe('Piloting Skill Rolls', () => {
         pilotingSkill: 5,
       });
       const damageMods = calculatePSRModifiers({
-        psr: createDamagePSR('unit-1'),
+        psr: createPlainPSR('unit-1'),
         componentDamage: DEFAULT_COMP_DAMAGE,
         pilotWounds: 0,
         unitQuirks: [UNIT_QUIRK_IDS.EASY_TO_PILOT],
@@ -79,7 +79,7 @@ describe('Piloting Skill Rolls', () => {
         unitQuirks: [UNIT_QUIRK_IDS.UNBALANCED],
       });
       const damageMods = calculatePSRModifiers({
-        psr: createDamagePSR('unit-1'),
+        psr: createPlainPSR('unit-1'),
         componentDamage: DEFAULT_COMP_DAMAGE,
         pilotWounds: 0,
         unitQuirks: [UNIT_QUIRK_IDS.UNBALANCED],
@@ -103,7 +103,7 @@ describe('Piloting Skill Rolls', () => {
         unitQuirks: [UNIT_QUIRK_IDS.NO_ARMS],
       });
       const damageMods = calculatePSRModifiers({
-        psr: createDamagePSR('unit-1'),
+        psr: createPlainPSR('unit-1'),
         componentDamage: DEFAULT_COMP_DAMAGE,
         pilotWounds: 0,
         unitQuirks: [UNIT_QUIRK_IDS.NO_ARMS],
@@ -136,7 +136,7 @@ describe('Piloting Skill Rolls', () => {
       });
       const outOfControlMods = calculatePSRModifiers({
         psr: {
-          ...createDamagePSR('unit-1'),
+          ...createPlainPSR('unit-1'),
           reasonCode: PSRTrigger.OutOfControl,
           triggerSource: PSRTrigger.OutOfControl,
         },
@@ -146,7 +146,7 @@ describe('Piloting Skill Rolls', () => {
         pilotAbilities: ['maneuvering_ace'],
       });
       const damageMods = calculatePSRModifiers({
-        psr: createDamagePSR('unit-1'),
+        psr: createPlainPSR('unit-1'),
         componentDamage: DEFAULT_COMP_DAMAGE,
         pilotWounds: 0,
         unitQuirks: [],
@@ -179,7 +179,7 @@ describe('Piloting Skill Rolls', () => {
 
     it('should apply Animal Mimicry only to quad Mek PSRs', () => {
       const quadMods = calculatePSRModifiers({
-        psr: createDamagePSR('unit-1'),
+        psr: createPlainPSR('unit-1'),
         componentDamage: DEFAULT_COMP_DAMAGE,
         pilotWounds: 0,
         unitQuirks: [],
@@ -187,7 +187,7 @@ describe('Piloting Skill Rolls', () => {
         isQuadMek: true,
       });
       const bipedMods = calculatePSRModifiers({
-        psr: createDamagePSR('unit-1'),
+        psr: createPlainPSR('unit-1'),
         componentDamage: DEFAULT_COMP_DAMAGE,
         pilotWounds: 0,
         unitQuirks: [],

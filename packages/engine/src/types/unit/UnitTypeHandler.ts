@@ -145,11 +145,6 @@ export interface IUnitTypeHandler<T extends IBaseUnit = IBaseUnit> {
   canHandle(document: IBlkDocument): boolean;
 }
 
-// ============================================================================
-// Unit Category - Re-exported from validation interfaces
-// ============================================================================
-
-// UnitCategory is imported from validation interfaces to avoid duplication
 export { UnitCategory } from '../validation/UnitValidationInterfaces';
 
 /**

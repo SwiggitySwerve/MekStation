@@ -8,7 +8,6 @@
 
 import {
   expect,
-  type Locator,
   type Page,
   type Request,
   type Response,
@@ -39,24 +38,6 @@ export interface CampaignResult {
 
 export interface ContractAcceptOptions {
   readonly campaignId: string;
-}
-
-export interface MissionLaunchOptions {
-  readonly rosterSize?: number;
-}
-
-export interface MissionLaunchObservation {
-  readonly selectedUnitCount: number;
-  readonly preBattleUrl: string;
-  readonly encounterId: string;
-  readonly playerForceText: string;
-  readonly playerUnitListCount: number;
-  readonly playerForceBvText: string | null;
-}
-
-export interface MissionLaunchResult {
-  readonly step: number;
-  readonly observation: MissionLaunchObservation;
 }
 
 /**
@@ -364,25 +345,22 @@ export async function acceptContractAndOpenLaunch(
 
 /**
  * Select the available roster and launch to pre-battle. Assumes the mission
- * launch briefing is already open; leaves the browser on the pre-battle page.
+ * launch briefing is already open; leaves the browser on the pre-battle page
+ * and returns the encounter id.
  */
 export async function launchMissionToPreBattle(
   recorder: CampaignFlowRecorder,
   page: Page,
-  options: MissionLaunchOptions = {},
-): Promise<MissionLaunchResult> {
-  const rosterSize = options.rosterSize ?? CAMPAIGN_ROSTER_SIZE;
-  let observation: MissionLaunchObservation | null = null;
-  const step = await recorder.step(
+): Promise<string> {
+  await recorder.step(
     'select roster and launch mission to pre-battle',
     async () => {
-      await selectAvailableRoster(page, rosterSize);
-      const selectedUnitCount = await selectedRosterCount(page);
+      await selectAvailableRoster(page, CAMPAIGN_ROSTER_SIZE);
       await page.getByTestId('launch-mission-direct').click();
       await expect(page).toHaveURL(/\/gameplay\/encounters\/[^/]+/, {
         timeout: 30_000,
       });
-      if (!(await isVisible(page.getByTestId('pre-battle-page')))) {
+      if (!(await page.getByTestId('pre-battle-page').isVisible())) {
         await page.getByRole('button', { name: 'Launch Battle' }).click();
       }
       await expect(page).toHaveURL(
@@ -394,29 +372,12 @@ export async function launchMissionToPreBattle(
       await expect(page.getByTestId('pre-battle-page')).toBeVisible({
         timeout: 20_000,
       });
-      const playerForce = page.getByTestId('player-force-card');
-      await expect(playerForce).toBeVisible({ timeout: 20_000 });
-      const playerUnitListCount = await page
-        .getByTestId('player-unit-list')
-        .locator('> div')
-        .count();
-      observation = {
-        selectedUnitCount,
-        preBattleUrl: page.url(),
-        encounterId: encounterIdFromUrl(page),
-        playerForceText: (await playerForce.textContent())?.trim() ?? '',
-        playerUnitListCount,
-        playerForceBvText: await locatorText(
-          page.getByTestId('player-force-bv'),
-        ),
-      };
+      await expect(page.getByTestId('player-force-card')).toBeVisible({
+        timeout: 20_000,
+      });
     },
   );
-
-  if (!observation) {
-    throw new Error('Mission launch observation was not captured');
-  }
-  return { step, observation };
+  return encounterIdFromUrl(page);
 }
 
 function campaignIdFromUrl(page: Page): string {
@@ -437,17 +398,6 @@ function encounterIdFromUrl(page: Page): string {
   return decodeURIComponent(match[1]);
 }
 
-async function locatorText(locator: Locator): Promise<string | null> {
-  if ((await locator.count()) === 0) return null;
-  const text = await locator.first().textContent();
-  return text?.trim() ?? null;
-}
-
-async function isVisible(locator: Locator): Promise<boolean> {
-  if ((await locator.count()) === 0) return false;
-  return locator.first().isVisible();
-}
-
 async function selectAvailableRoster(
   page: Page,
   desiredCount: number,
@@ -466,20 +416,6 @@ async function selectAvailableRoster(
       await checkbox.check();
     }
   }
-}
-
-async function selectedRosterCount(page: Page): Promise<number> {
-  const checkboxes = page
-    .getByTestId('mission-readiness-panel')
-    .locator('input[type="checkbox"]');
-  const count = await checkboxes.count();
-  let selected = 0;
-  for (let index = 0; index < count; index += 1) {
-    if (await checkboxes.nth(index).isChecked()) {
-      selected += 1;
-    }
-  }
-  return selected;
 }
 
 type CreateCampaign = (

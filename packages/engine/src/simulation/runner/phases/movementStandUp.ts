@@ -2,7 +2,6 @@ import type { D6Roller } from '@/utils/gameplay/hitLocation';
 
 import {
   type Facing,
-  GamePhase,
   type IGameState,
   type IMovementDeclaredPayload,
   type IMovementCapability,
@@ -152,7 +151,7 @@ function resolveRunnerStandUpAttempt(
   if (!unit?.prone || unit.destroyed) return currentState;
 
   const psr = createStandingUpPSR(unitId);
-  const phase = currentState.phase ?? GamePhase.Movement;
+  const phase = currentState.phase;
   events.push(
     createPSRTriggeredEvent({
       gameId,

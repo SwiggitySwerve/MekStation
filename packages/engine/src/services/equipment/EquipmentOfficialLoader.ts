@@ -25,10 +25,6 @@ import {
   type IRawWeaponData,
 } from './EquipmentConverters';
 import {
-  isEquipmentReadAborted,
-  type EquipmentReadOutcome,
-} from './equipmentLoadAbort';
-import {
   AMMUNITION_SHAPE,
   ELECTRONICS_SHAPE,
   MISC_EQUIPMENT_SHAPE,
@@ -85,23 +81,9 @@ function readIndexFileLists(
   return lists;
 }
 
-/**
- * The document is unloading, so the remaining files would only be cancelled
- * too. Report what was loaded and flag the load as incomplete without
- * recording a single failure - nothing actually failed.
- */
-function interruptedLoadResult(
-  itemsLoaded: number,
-  errors: string[],
-  warnings: string[],
-): IEquipmentLoadResult {
-  return { success: false, itemsLoaded, errors, warnings, interrupted: true };
-}
-
 export async function loadOfficialEquipmentSource(
   basePath: string,
   targets: IEquipmentOfficialLoadTargets,
-  signal?: AbortSignal,
 ): Promise<IEquipmentLoadResult> {
   const errors: string[] = [];
   const warnings: string[] = [];
@@ -112,11 +94,7 @@ export async function loadOfficialEquipmentSource(
     const indexData = await readJsonFile<IEquipmentIndexData>(
       'index.json',
       basePath,
-      signal,
     );
-    if (isEquipmentReadAborted(indexData)) {
-      return interruptedLoadResult(itemsLoaded, errors, warnings);
-    }
     const fileLists = readIndexFileLists(indexData);
     if (!fileLists) {
       recordFileLoadFailure(errors, 'index', 'index.json');
@@ -129,23 +107,20 @@ export async function loadOfficialEquipmentSource(
       };
     }
 
-    // Request every listed file at once, then read the answers in index order
+    // Read every listed file at once, then read the answers in index order
     // below, so later files still overwrite earlier ones and failures are
     // reported in the same order. A reader never rejects.
     const reads = new Map(
       INDEX_CATEGORIES.flatMap((category) => fileLists[category]).map(
-        (file) => [file, readJsonFile<unknown>(file, basePath, signal)],
+        (file) => [file, readJsonFile<unknown>(file, basePath)],
       ),
     );
 
     // Load weapon files (data-driven from index.json)
     for (const weaponFile of fileLists.weapons) {
-      const weaponData = (await reads.get(weaponFile)) as EquipmentReadOutcome<
-        IEquipmentFile<IRawWeaponData>
-      >;
-      if (isEquipmentReadAborted(weaponData)) {
-        return interruptedLoadResult(itemsLoaded, errors, warnings);
-      }
+      const weaponData = (await reads.get(
+        weaponFile,
+      )) as IEquipmentFile<IRawWeaponData> | null;
       if (weaponData && Array.isArray(weaponData.items)) {
         // Schema-bridge gate.
         //
@@ -190,12 +165,9 @@ export async function loadOfficialEquipmentSource(
 
     // Load ammunition files (data-driven from index.json)
     for (const ammoFile of fileLists.ammunition) {
-      const ammoData = (await reads.get(ammoFile)) as EquipmentReadOutcome<
-        IEquipmentFile<IRawAmmunitionData>
-      >;
-      if (isEquipmentReadAborted(ammoData)) {
-        return interruptedLoadResult(itemsLoaded, errors, warnings);
-      }
+      const ammoData = (await reads.get(
+        ammoFile,
+      )) as IEquipmentFile<IRawAmmunitionData> | null;
       if (ammoData && Array.isArray(ammoData.items)) {
         // Schema-bridge gate. Ammunition files in the corpus today don't
         // carry `$schema` headers, so the default validator
@@ -221,10 +193,7 @@ export async function loadOfficialEquipmentSource(
     for (const elecFile of fileLists.electronics) {
       const electronicsData = (await reads.get(
         elecFile,
-      )) as EquipmentReadOutcome<IEquipmentFile<IRawElectronicsData>>;
-      if (isEquipmentReadAborted(electronicsData)) {
-        return interruptedLoadResult(itemsLoaded, errors, warnings);
-      }
+      )) as IEquipmentFile<IRawElectronicsData> | null;
       if (electronicsData && Array.isArray(electronicsData.items)) {
         // Schema-bridge gate. Electronics files all carry
         // `$schema: ../../_schema/electronics-schema.json` so the
@@ -249,12 +218,9 @@ export async function loadOfficialEquipmentSource(
 
     // Load misc equipment files (data-driven from index.json)
     for (const miscFile of fileLists.miscellaneous) {
-      const miscData = (await reads.get(miscFile)) as EquipmentReadOutcome<
-        IEquipmentFile<IRawMiscEquipmentData>
-      >;
-      if (isEquipmentReadAborted(miscData)) {
-        return interruptedLoadResult(itemsLoaded, errors, warnings);
-      }
+      const miscData = (await reads.get(
+        miscFile,
+      )) as IEquipmentFile<IRawMiscEquipmentData> | null;
       if (miscData && Array.isArray(miscData.items)) {
         // Schema-bridge gate. Misc files all carry
         // `$schema: ../../_schema/misc-equipment-schema.json`.

@@ -12,7 +12,7 @@ import {
   UNIT_QUIRK_IDS,
   createDFAAttackerPSR,
   createDFAMissPSR,
-  createDamagePSR,
+  createPlainPSR,
   createMASCFailurePSR,
   createShutdownPSR,
   getMASCOrSuperchargerFailureTargetNumber,
@@ -23,7 +23,7 @@ import {
 describe('Piloting Skill Rolls', () => {
   describe('resolvePSR', () => {
     it('should pass when 2d6 >= piloting skill (no modifiers)', () => {
-      const psr: IPendingPSR = createDamagePSR('unit-1');
+      const psr: IPendingPSR = createPlainPSR('unit-1');
       const roller = makeDiceSequence([4, 3]); // total = 7
       const result = resolvePSR({
         pilotingSkill: 5,
@@ -39,7 +39,7 @@ describe('Piloting Skill Rolls', () => {
     });
 
     it('should fail when 2d6 < piloting skill', () => {
-      const psr: IPendingPSR = createDamagePSR('unit-1');
+      const psr: IPendingPSR = createPlainPSR('unit-1');
       const roller = makeDiceSequence([1, 2]); // total = 3
       const result = resolvePSR({
         pilotingSkill: 5,
@@ -55,7 +55,7 @@ describe('Piloting Skill Rolls', () => {
     });
 
     it('should pass when roll exactly meets target number (meet-or-beat)', () => {
-      const psr: IPendingPSR = createDamagePSR('unit-1');
+      const psr: IPendingPSR = createPlainPSR('unit-1');
       const roller = makeDiceSequence([3, 2]); // total = 5
       const result = resolvePSR({
         pilotingSkill: 5,
@@ -71,7 +71,7 @@ describe('Piloting Skill Rolls', () => {
     });
 
     it('should add gyro damage modifier (+3 per hit)', () => {
-      const psr: IPendingPSR = createDamagePSR('unit-1');
+      const psr: IPendingPSR = createPlainPSR('unit-1');
       const compDamage: IComponentDamageState = {
         ...DEFAULT_COMP_DAMAGE,
         gyroHits: 1,
@@ -90,7 +90,7 @@ describe('Piloting Skill Rolls', () => {
     });
 
     it('should add actuator damage modifiers', () => {
-      const psr: IPendingPSR = createDamagePSR('unit-1');
+      const psr: IPendingPSR = createPlainPSR('unit-1');
       const compDamage: IComponentDamageState = {
         ...DEFAULT_COMP_DAMAGE,
         actuatorsByLocation: {
@@ -271,7 +271,7 @@ describe('Piloting Skill Rolls', () => {
     });
 
     it('does not apply Stable to non-kick/push PSR target numbers', () => {
-      const psr: IPendingPSR = createDamagePSR('unit-1');
+      const psr: IPendingPSR = createPlainPSR('unit-1');
       const roller = makeDiceSequence([2, 2]); // total = 4
       const result = resolvePSR({
         pilotingSkill: 5,

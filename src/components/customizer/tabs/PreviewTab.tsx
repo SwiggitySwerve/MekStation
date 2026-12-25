@@ -14,7 +14,6 @@ import { PreviewTabFrame } from '../preview/PreviewTabFrame';
 import { useRecordSheetToolbarActions } from '../preview/RecordSheetCanvasPreview';
 import { RecordSheetPreview } from '../preview/RecordSheetPreview';
 import { buildBattleMechPreviewProjection } from '../preview/recordSheetPreview.logic';
-import { RecordSheetPreviewUnavailable } from '../preview/RecordSheetPreviewUnavailable';
 import { usePreviewUnitState } from '../preview/usePreviewUnitState';
 
 // Keep the choice across editor tabs, including an edit that changes the
@@ -40,12 +39,7 @@ export function PreviewTab({
   className = '',
 }: PreviewTabProps): React.ReactElement {
   const [paperSize, setPaperSize] = useState<PaperSize>(PaperSize.LETTER);
-  const {
-    isReady: equipmentRegistryReady,
-    status: equipmentRegistryStatus,
-    error: equipmentRegistryError,
-    retry: retryEquipmentRegistry,
-  } = useEquipmentRegistry();
+  const { isReady: equipmentRegistryReady } = useEquipmentRegistry();
 
   // The sheet's unit state: the BV projection input from the one owner, plus the sheet-only fields.
   const previewState = usePreviewUnitState();
@@ -70,16 +64,6 @@ export function PreviewTab({
     setPaperSize,
     service,
   );
-
-  if (equipmentRegistryStatus === 'failed') {
-    return (
-      <RecordSheetPreviewUnavailable
-        className={className}
-        error={equipmentRegistryError}
-        onRetry={retryEquipmentRegistry}
-      />
-    );
-  }
 
   return (
     <PreviewTabFrame

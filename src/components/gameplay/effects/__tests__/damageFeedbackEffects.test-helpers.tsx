@@ -20,10 +20,7 @@ import {
 import { DebrisCloud } from '@/components/gameplay/effects/DebrisCloud';
 import { EngineFire } from '@/components/gameplay/effects/EngineFire';
 import { HitLocationFlash } from '@/components/gameplay/effects/HitLocationFlash';
-import {
-  DamageEffectDefinitions,
-  PersistentEffectsLayer,
-} from '@/components/gameplay/effects/PersistentEffectsLayer';
+import { PersistentEffectsLayer } from '@/components/gameplay/effects/PersistentEffectsLayer';
 import { SmokePuff } from '@/components/gameplay/effects/SmokePuff';
 import { HexMapDisplay } from '@/components/gameplay/HexMapDisplay/HexMapDisplay';
 import { hexToPixel } from '@/components/gameplay/HexMapDisplay/renderHelpers';
@@ -160,7 +157,6 @@ function expectedSmokeTransform(
 }
 
 export {
-  DamageEffectDefinitions,
   DebrisCloud,
   EngineFire,
   Facing,

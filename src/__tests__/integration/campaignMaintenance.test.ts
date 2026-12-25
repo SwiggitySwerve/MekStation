@@ -62,9 +62,9 @@ function seed(
     .getState()
     .addForce({ ...root, unitIds: [...unitIds] });
   store.getState().updateCampaign({
-    // A random seed leaves a part unbroken now and then.
-    rngSeed: 1,
     currentDate: DAY,
+    // The same dice in every run.
+    rngSeed: 1,
     forces: new Map([[root.id, { ...root, unitIds: [...unitIds] }]]),
     options: {
       ...live().options,

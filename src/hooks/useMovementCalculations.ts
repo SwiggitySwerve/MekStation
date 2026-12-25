@@ -132,8 +132,9 @@ export function useMovementCalculations(
     return calculateMaxRunMPWithModifiers(
       walkMP,
       getMovementModifiersFromEquipment([enhancement]),
+      armorType,
     );
-  }, [enhancement, walkMP]);
+  }, [enhancement, walkMP, armorType]);
 
   // Calculate max Jump MP based on walk MP and jump jet type
   const maxJumpMP = useMemo(

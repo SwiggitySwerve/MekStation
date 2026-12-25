@@ -49,6 +49,7 @@ test('a push repeats a complete pull request run of the same tree on the same, p
   assert.deepEqual(await repeatsTestedRun(push, github()), {
     repeat: true,
     reason: pullRun.html_url,
+    run: pullRun.id,
   });
   // An earlier failed main run of the parent does not matter once one passed.
   assert.equal(
