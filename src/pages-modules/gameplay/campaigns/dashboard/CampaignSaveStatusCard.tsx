@@ -21,7 +21,8 @@
  *
  * A reload that finds unsaved edits the server has moved past
  * (`local-edits-predate-server`) shows what each side holds - the browser's
- * campaign date and base version, the server's date and version - and offers
+ * campaign date and base version, the server's date and version, which of the
+ * two changed last and which one has a battle's result - and offers
  * only "Use Server Version". Nothing is pushed and nothing is replaced until
  * the player chooses, so the local state is kept as long as they take.
  * DESIGN NOTE / OPEN: there is no way today to keep a copy of the local state
@@ -40,7 +41,6 @@
  */
 
 import React, { useCallback, useState, useSyncExternalStore } from 'react';
-import { useStore } from 'zustand';
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import {
@@ -49,7 +49,6 @@ import {
 } from '@/components/campaign/campaignSaveStatus';
 import { isElectron } from '@/components/settings/useElectron';
 import { Badge, Button, Notice } from '@/components/ui';
-import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import {
   isLifecycleRefusalCode,
   LIFECYCLE_UNSUPPORTED_CODE,
@@ -64,70 +63,11 @@ import {
   CAMPAIGN_BLOCKED,
   useCampaignPersistenceStore,
 } from '@/stores/campaign/useCampaignPersistenceStore';
-import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 
-type PersistenceState = ReturnType<typeof useCampaignPersistenceStore.getState>;
-
-/** The date the dashboard header shows, for the same instant. */
-function campaignDateText(value: Date | string | null | undefined): string {
-  if (!value) return 'unknown';
-  const date = value instanceof Date ? value : new Date(value);
-  return Number.isNaN(date.getTime()) ? 'unknown' : formatCampaignDate(date);
-}
-
-/**
- * What the browser holds against what the server holds, for a reload that
- * found unsaved edits it must not push and must not throw away. The local date
- * is read live, so it stays true if the player keeps playing before choosing.
- */
-function PendingWriteConflictDetail({
-  conflict,
-  serverRecord,
-}: {
-  conflict: NonNullable<PersistenceState['saveConflict']>;
-  serverRecord: PersistenceState['conflictServerRecord'];
-}): React.ReactElement {
-  const campaignStore = useCampaignStore();
-  const localDate = useStore(campaignStore, (s) => s.campaign?.currentDate);
-  return (
-    <Notice data-testid="campaign-pending-write-conflict">
-      <p>
-        Unsaved changes from your last session were not saved, and the server
-        has moved on since. Nothing was sent and nothing was replaced.
-      </p>
-      <p data-testid="campaign-pending-write-local">
-        This browser: campaign date {campaignDateText(localDate)}, built on
-        version {conflict.localBaseVersion ?? 'unknown'}.
-      </p>
-      <p data-testid="campaign-pending-write-server">
-        The server: campaign date{' '}
-        {campaignDateText(serverRecord?.body.currentDate)}, at version{' '}
-        {conflict.currentVersion}.
-      </p>
-      <p>
-        Your changes stay in this window until you choose. Using the
-        server&apos;s version discards them for good.
-      </p>
-    </Notice>
-  );
-}
-
-/** Warn before the existing take-server action discards local battle results. */
-function BattleOutcomeDiscardWarning(): React.ReactElement | null {
-  const campaignStore = useCampaignStore();
-  const pendingCount = useStore(
-    campaignStore,
-    (s) => s.pendingBattleOutcomes.length,
-  );
-  if (pendingCount === 0) return null;
-  return (
-    <Notice data-testid="campaign-conflict-battle-warning">
-      This browser has pending battle results. Nothing is changed until you
-      choose. Use Server Version discards these battle results along with your
-      other local changes.
-    </Notice>
-  );
-}
+import {
+  ConflictBattles,
+  PendingWriteConflictDetail,
+} from './SaveConflictDetail';
 
 /** Format an ISO timestamp for display, or a fallback when never saved. */
 function formatLastSaved(lastSavedAt: string | null): string {
@@ -369,7 +309,9 @@ export function CampaignSaveStatusCard({
             Server Version opens it and drops them; then make them again.
           </Notice>
         )}
-        {saveState === 'conflict' && <BattleOutcomeDiscardWarning />}
+        {saveState === 'conflict' && (
+          <ConflictBattles serverRecord={conflictServerRecord} />
+        )}
         {launchConflict && (
           <Notice data-testid="campaign-launch-conflict">
             Launch refused ({launchConflict.code}): the campaign has moved on to

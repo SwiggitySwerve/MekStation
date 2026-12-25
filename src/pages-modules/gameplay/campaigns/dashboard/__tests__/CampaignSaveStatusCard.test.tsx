@@ -52,6 +52,8 @@ describe('CampaignSaveStatusCard launch resync', () => {
   );
 
   beforeEach(() => {
+    // A copy left by the row before would be a campaign read from storage.
+    localStorage.clear();
     resetCampaignStore();
     useCampaignStore()
       .getState()
@@ -607,6 +609,63 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
       screen.getByRole('button', { name: 'Use Server Version' }),
     ).toBeInTheDocument();
     act(() => store.getState().markBattleReviewed('conflicted-battle'));
+    expect(
+      screen.queryByTestId('campaign-conflict-battle-warning'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('says which copy is newer', () => {
+    useCampaignPersistenceStore.setState({
+      conflictServerRecord: buildSerializedCampaign(
+        { ...server, updatedAt: '2026-12-25T12:00:00.000Z' },
+        'device',
+        9,
+      ),
+    });
+    const store = useCampaignStore();
+    const changeHere = (updatedAt: string) =>
+      store.setState({ campaign: { ...localCampaign, updatedAt } });
+    changeHere('2026-12-25T11:00:00.000Z');
+    render(<CampaignSaveStatusCard />);
+    const local = screen.getByTestId('campaign-pending-write-local');
+    const remote = screen.getByTestId('campaign-pending-write-server');
+    expect(remote).toHaveTextContent('the newer one');
+    expect(local).toHaveTextContent('last changed');
+    expect(local).not.toHaveTextContent('the newer one');
+
+    act(() => changeHere('2026-12-25T13:00:00.000Z'));
+    expect(local).toHaveTextContent('the newer one');
+    expect(remote).not.toHaveTextContent('the newer one');
+  });
+
+  it('says that the server has the battle, and warns only of results it lacks', () => {
+    const record = buildSerializedCampaign(server, 'device', 9);
+    const battle = { matchId: 'sent-battle' } as never;
+    useCampaignPersistenceStore.setState({
+      conflictServerRecord: {
+        ...record,
+        body: {
+          ...record.body,
+          pendingBattleOutcomes: [
+            ...(record.body.pendingBattleOutcomes ?? []),
+            battle,
+          ],
+        },
+      },
+    });
+    const store = useCampaignStore();
+    render(<CampaignSaveStatusCard />);
+    expect(
+      screen.getByTestId('campaign-conflict-server-battles'),
+    ).toHaveTextContent(
+      "Only the server's version has the result of 1 battle.",
+    );
+
+    // The page closed before the answer: both have it, so nothing is lost.
+    act(() => store.setState({ pendingBattleOutcomes: [battle] }));
+    expect(
+      screen.queryByTestId('campaign-conflict-server-battles'),
+    ).not.toBeInTheDocument();
     expect(
       screen.queryByTestId('campaign-conflict-battle-warning'),
     ).not.toBeInTheDocument();
