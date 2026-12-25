@@ -154,13 +154,17 @@ function storeToken(playerId: string): void {
   });
 }
 
-function mount(role: 'host' | 'guest', dashboardMount = false) {
+function mount(
+  role: 'host' | 'guest',
+  dashboardMount = false,
+  routeId: 'dashboard' | 'finances' = 'dashboard',
+) {
   const campaign = campaignFor(role);
   campaignStoreApi().getState().switchCampaign(campaign);
   return render(
     <CampaignCoopRouteSurfaceConnected
       campaign={campaign}
-      routeId="dashboard"
+      routeId={routeId}
       dashboardMount={dashboardMount}
     />,
   );
@@ -369,6 +373,17 @@ describe('CampaignCoopRouteSurfaceConnected creator binding (P2CG1G2)', () => {
         expect(status()).toHaveTextContent('Up to date');
       },
     );
+
+    it('no longer promises that the host decides on proposals', async () => {
+      mount('guest', false, 'finances');
+      await settled();
+      say(legacyFrame(0, 'CampaignSnapshotPublished'));
+      expect(screen.getByText('Host approves your proposals')).toBeVisible();
+      say(refusal('no-active-membership'));
+      expect(status()).toHaveTextContent(ENDED);
+      expect(screen.queryByText('Host approves your proposals')).toBeNull();
+      expect(screen.queryByText('Guest proposal path')).toBeNull();
+    });
 
     it('stays so on a page loaded afterwards, without trying to connect again', async () => {
       jest.useFakeTimers();
