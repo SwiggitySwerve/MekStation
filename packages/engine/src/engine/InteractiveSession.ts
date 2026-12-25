@@ -346,8 +346,7 @@ export class InteractiveSession
       gameUnits,
       playerUnits,
       opponentUnits,
-      config.environmentalConditions?.temperature,
-      config.environmentalConditions?.atmosphere,
+      config.environmentalConditions,
     );
 
     this.session = createGameSession(config, gameUnitsWithCombatSeeds, {
@@ -873,6 +872,7 @@ export class InteractiveSession
   giveUnitOrder = (
     unitId: string,
     order: UnitOrder | MovementStateOrder,
+    troopers?: number,
   ): void => {
     assertActiveUnit(this.session, unitId);
     this.assertActiveForAction();
@@ -881,10 +881,16 @@ export class InteractiveSession
       return;
     }
     this.runtimeContext.setSession(
-      giveUnitOrder(this.session, unitId, order, {
-        d6Roller: this.d6Roller ?? (() => this.random.nextInt(6) + 1),
-        grid: this.grid,
-      }),
+      giveUnitOrder(
+        this.session,
+        unitId,
+        order,
+        {
+          d6Roller: this.d6Roller ?? (() => this.random.nextInt(6) + 1),
+          grid: this.grid,
+        },
+        troopers,
+      ),
     );
   };
 
@@ -1135,16 +1141,24 @@ export class InteractiveSession
   };
 
   /**
-   * Records a GM's exact new values as a battle event. Refuses, and records
-   * nothing, when the values do not fit the battle. A rescue that takes a
-   * side's last unit ends the battle.
+   * Records a GM's exact new values, each as a battle event. Refuses, and
+   * records nothing, when one of them does not fit the battle as it is now. A
+   * rescue that takes a side's last unit ends the battle.
    */
-  applyGmCorrection = (correction: IGmCorrectionAppliedPayload): void => {
-    const refusal = this.getGmCorrectionRefusal(correction);
-    if (refusal) throw new Error(refusal);
-    this.appendEvent(createGmCorrectionAppliedEvent(this.session, correction));
-    if (correction.family === 'rescue')
-      tryFinalizeAndPublishInteractiveSession(this.runtimeContext);
+  applyGmCorrection = (
+    ...corrections: readonly IGmCorrectionAppliedPayload[]
+  ): void => {
+    for (const correction of corrections) {
+      const refusal = this.getGmCorrectionRefusal(correction);
+      if (refusal) throw new Error(refusal);
+    }
+    for (const correction of corrections) {
+      this.appendEvent(
+        createGmCorrectionAppliedEvent(this.session, correction),
+      );
+      if (correction.family === 'rescue')
+        tryFinalizeAndPublishInteractiveSession(this.runtimeContext);
+    }
   };
 
   /** Why applyGmCorrection would refuse these values, or undefined. */

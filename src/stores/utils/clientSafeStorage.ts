@@ -79,6 +79,20 @@ export function writeIfRoom(write: () => void): boolean {
   }
 }
 
+/** Whether `characters` more would fit in the browser storage now. */
+export function hasRoomFor(characters: number): boolean {
+  if (typeof window === 'undefined') return true;
+  const key = 'room-check';
+  try {
+    localStorage.setItem(key, ' '.repeat(characters));
+    return true;
+  } catch {
+    return false;
+  } finally {
+    localStorage.removeItem(key);
+  }
+}
+
 /** A refused write for want of room, named so that a player can read it. */
 function namedWriteError(error: unknown): unknown {
   return error instanceof DOMException &&

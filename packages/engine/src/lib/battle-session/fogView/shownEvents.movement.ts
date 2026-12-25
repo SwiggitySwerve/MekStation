@@ -184,6 +184,8 @@ export const MOVEMENT_RULES = {
     facing: 'contact',
     hexesMoved: 'contact',
     mpSpent: 'exact',
+    movementType: 'contact',
+    heatChange: 'exact',
     path: 'contact',
     displaced: displacements,
     fallOnUnit: one(FALL_ON_UNIT),
@@ -257,6 +259,7 @@ export const MOVEMENT_RULES = {
   [GameEventType.UnitOrderGiven]: orderRule({
     unitId: 'owner',
     order: 'owner',
+    troopers: 'owner',
   } satisfies Record<keyof IUnitOrderGivenPayload, Field>),
   [GameEventType.C3NetworkChosen]: orderRule({
     unitId: 'owner',

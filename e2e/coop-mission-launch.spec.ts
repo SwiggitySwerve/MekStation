@@ -6,6 +6,7 @@
  * after a second battle, which is lost, and the next launch is a new battle.
  * At the end the host corrects a damaged unit, the date and the money while the
  * guest looks on.
+ * A second campaign's battle is settled without anyone playing it.
  */
 import { expect, test, type Page } from '@playwright/test';
 
@@ -19,7 +20,11 @@ import {
   takeFirstTurn,
 } from './helpers/coopMission';
 
-/** Renames a force as the host; no screen does it yet. */
+/**
+ * Renames a force as the host; no screen does it yet. Maintenance goes off as
+ * well: in the month this test skips it can break an engine, and that force
+ * would stay home from the last battle.
+ */
 async function renameForce(
   page: Page,
   from: string,
@@ -32,14 +37,15 @@ async function renameForce(
         __ZUSTAND_STORES__: {
           campaign: {
             getState: () => {
-              campaign: { forces: Forces };
-              updateCampaign: (patch: { forces: Forces }) => unknown;
+              campaign: { forces: Forces; options: object };
+              updateCampaign: (patch: object) => unknown;
             };
           };
         };
       };
       const state = win.__ZUSTAND_STORES__.campaign.getState();
       await state.updateCampaign({
+        options: { ...state.campaign.options, checkMaintenance: false },
         forces: new Map(
           Array.from(state.campaign.forces, ([id, force]) => [
             id,
@@ -222,6 +228,40 @@ test('two players launch a co-op mission, fight it and see it counted', async ({
     await expect(guest.getByText(/^2 \/ \d+ battles fought/)).toBeVisible();
     await Promise.all([host, guest].map((page) => page.goto(ledger)));
     await correctRecordsBeforeGuest(host, guest, campaignId);
+  } finally {
+    await Promise.all([host.context().close(), guest.context().close()]);
+  }
+});
+
+test('the host has the server settle a co-op battle, and it counts for both', async ({
+  browser,
+  request,
+}) => {
+  test.setTimeout(180_000);
+  const host = await (await browser.newContext()).newPage();
+  const guest = await (await browser.newContext()).newPage();
+  try {
+    const { campaignId, launchPath, missionsPath } =
+      await startCoopMissionCampaign(host, guest, request, 'Co-op Settling');
+    await pickForces(host, guest, launchPath);
+    await expect(
+      guest.getByRole('button', { name: 'Settle Without Playing' }),
+    ).toHaveCount(0);
+    await guest.goto(missionsPath);
+    await host.getByRole('button', { name: 'Settle Without Playing' }).click();
+    await host.getByRole('button', { name: 'Settle Battle' }).click();
+    await host.waitForURL(`**${missionsPath}`);
+
+    // Nobody has to look on while the server fights.
+    await host.goto(`/gameplay/campaigns/${campaignId}`);
+    await expect(async () => {
+      await host.reload();
+      await expect(host.getByText(/^1 \/ \d+ battles fought/)).toBeVisible();
+    }).toPass({ timeout: 90_000 });
+    // The guest never left the missions page, which counts it by itself.
+    await expect(guest.getByText(/^(1 \/ 0|0 \/ 1)$/)).toBeVisible({
+      timeout: 30_000,
+    });
   } finally {
     await Promise.all([host.context().close(), guest.context().close()]);
   }

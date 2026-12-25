@@ -17,6 +17,7 @@ import { itemAt } from '@/utils/indexed';
 import type { ISlideBattle } from './gameSessionSlideBattle';
 
 import { strikeInfantry } from './buildingCollapse';
+import { skillsInBattle } from './crewSeats';
 import {
   createPSRResolvedEvent,
   createPSRTriggeredEvent,
@@ -25,6 +26,7 @@ import {
 } from './gameEvents';
 import { buildUnitDestroyedEventOnce } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionEvents';
+import { breakRoof, fallWithRoof } from './gameSessionRoofLanding';
 import {
   appendCharge,
   appendShove,
@@ -112,6 +114,21 @@ export function applyConsequence(
         d6Roller() - 1,
       );
       return strike(session, unitId, groupsOfFive(damage), side);
+    }
+    case 'roof': {
+      const { hex } = consequence;
+      const under = { unitId, hex, grid: battle.grid, d6Roller };
+      const broken = breakRoof(session, under);
+      if (!broken) return session;
+      const unit = broken.session.currentState.units[unitId]!;
+      if (unit.destroyed) return broken.session;
+      if (slideKindOf(unit) === 'mek') {
+        return appendUnitFall(broken.session, fallWithRoof(broken, under));
+      }
+      // A vehicle takes no harm from one level (TWGameManager.java:24980-24985).
+      if (broken.floors < 2) return broken.session;
+      const fall = { type: 'fall', hex, levels: broken.floors } as const;
+      return applyConsequence(broken.session, battle, fall, context);
     }
     case 'air_crash': {
       const side = vehicleSideToward(self(), context.direction);
@@ -210,8 +227,7 @@ function appendSlideFall(
   const from = hexNeighbor(into, ((direction + 3) % 6) as Facing);
   return appendUnitFall(session, {
     unitId,
-    pilotingTarget:
-      session.units?.find((entry) => entry.id === unitId)?.piloting ?? 5,
+    pilotingTarget: skillsInBattle(session, unitId).piloting ?? 5,
     // Off or onto a roof, the hexes alone do not tell how far.
     drop: {
       waterDepth: fallDropBetween(grid, from, into)?.waterDepth ?? 0,
@@ -271,8 +287,7 @@ function appendAvoidRoll(
 ): IGameSession {
   const { turn } = session.currentState;
   const phase = GamePhase.Movement;
-  const skill =
-    session.units?.find((entry) => entry.id === unitId)?.piloting ?? 5;
+  const skill = skillsInBattle(session, unitId).piloting ?? 5;
   const reason = 'Avoiding collision';
   const triggered = appendEvent(
     session,

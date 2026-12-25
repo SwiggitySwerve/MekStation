@@ -1,29 +1,33 @@
 /**
  * The host GM's value corrections in a hosted battle: heat, ammunition,
  * damage, an attack, a critical hit, position, initiative, an objective, a
- * rescue. The server applies the order; `getGmCorrectionRefusal` says here beforehand why it would not.
+ * rescue. The server applies the order; `getGmCorrectionRefusal` says here
+ * beforehand why it would not.
  */
 import React, { useMemo, useState } from 'react';
 
-import type {
-  IGmCorrectionAppliedPayload,
-  IGameSession,
-} from '@/types/gameplay';
+import type { IGameSession } from '@/types/gameplay';
+import type { GmCombatInterventionCorrection } from '@/types/interventions';
 
 import {
   ChoiceField,
+  currentValueCorrection,
   GmValueEntry,
+  plannedCorrection,
   useFormInView,
 } from '@/components/gameplay/TacticalActionDock';
 import { Button, Disclosure } from '@/components/ui';
+import { matchesCanonicalImage } from '@/lib/events/replay/eventValues';
+import { type GmTacticalCommandId } from '@/lib/interventions';
 import {
-  type GmTacticalCommandId,
-  toGmCorrectionPayloads,
-} from '@/lib/interventions';
+  GameEventType,
+  type IGmCorrectionAppliedPayload,
+} from '@/types/gameplay';
 import {
   closedToGmCorrections,
   getGmCorrectionRefusal,
 } from '@/utils/gameplay/gmCorrectionRules';
+import { UNCHANGED } from '@/utils/gameplay/gmDamageRules';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 
 const BATTLE_VALUES: readonly GmTacticalCommandId[] = [
@@ -53,7 +57,34 @@ interface INetworkedGmCorrectionProps {
   readonly unitNames: ReadonlyMap<string, { readonly full: string }>;
   /** The battle waits, or this page catches up. Nothing is sent then. */
   readonly paused: boolean;
-  readonly onCorrect: (correction: IGmCorrectionAppliedPayload) => void;
+  readonly onCorrect: (
+    corrections: readonly IGmCorrectionAppliedPayload[],
+  ) => void;
+}
+
+interface ISentOrder {
+  readonly payloads: readonly IGmCorrectionAppliedPayload[];
+  /** The last event of the battle when the order left this page. */
+  readonly after: number;
+}
+
+/** The server recorded every value of the order. Leaving the page is no answer. */
+function isRecorded(
+  { events }: IGameSession,
+  { payloads, after }: ISentOrder,
+): boolean {
+  const recorded = events.flatMap(({ type, sequence, payload }) => {
+    if (type !== GameEventType.GmCorrectionApplied || sequence <= after)
+      return [];
+    // The server marks an order's first event with the order's id.
+    const { intentId: _order, ...value } = payload as { intentId?: string };
+    return [value];
+  });
+  return payloads.every((sent) => {
+    // As it goes over the wire, without fields that hold nothing.
+    const image: unknown = JSON.parse(JSON.stringify(sent));
+    return recorded.some((value) => matchesCanonicalImage(value, image));
+  });
 }
 
 export function NetworkedGmCorrection(
@@ -83,8 +114,8 @@ function CorrectionForm({
   const [commandId, setCommandId] =
     useState<GmTacticalCommandId>('gm.set-damage');
   const [chosenUnit, setChosenUnit] = useState<string | null>(null);
-  const [entered, setEntered] = useState<IGmCorrectionAppliedPayload>();
-  const [sent, setSent] = useState<IGmCorrectionAppliedPayload>();
+  const [entered, setEntered] = useState<GmCombatInterventionCorrection>();
+  const [sent, setSent] = useState<ISentOrder>();
   const form = useFormInView<HTMLDivElement>('correct-a-value');
   const grid = useMemo(
     () => createRecoveredGridFromSession(session),
@@ -100,13 +131,12 @@ function CorrectionForm({
     units.find(({ value }) => value === chosenUnit)?.value ??
     units[0]?.value ??
     null;
-  // A rescue has nothing to enter: it names the unit.
-  const correction: IGmCorrectionAppliedPayload | undefined =
-    commandId === 'gm.set-lifecycle' && unitId
-      ? { family: 'rescue', unitId }
-      : entered;
-  const refusal =
-    correction && getGmCorrectionRefusal(session, grid, correction);
+  const ctx = { selectedUnitId: unitId, activeUnitId: null };
+  const correction = entered ?? currentValueCorrection(session, commandId, ctx);
+  const { payloads, refusal } = plannedCorrection(
+    { commandId, correction },
+    (value) => getGmCorrectionRefusal(session, grid, value),
+  );
   const choose = (change: () => void): void => {
     setEntered(undefined);
     setSent(undefined);
@@ -147,15 +177,11 @@ function CorrectionForm({
           </div>
           <GmValueEntry
             key={`${commandId}:${unitId}`}
-            request={{
-              commandId,
-              ctx: { selectedUnitId: unitId, activeUnitId: null },
-            }}
+            request={{ commandId, ctx }}
             session={session}
-            oneAtATime
             onChange={(value) => {
               setSent(undefined);
-              setEntered(toGmCorrectionPayloads(value)[0]);
+              setEntered(value);
             }}
           />
           <p
@@ -165,21 +191,25 @@ function CorrectionForm({
           >
             {paused
               ? 'The battle is paused.'
-              : !correction
-                ? 'Change a value to correct it.'
-                : refusal && sent === correction
-                  ? 'Corrected. Every player sees the new value.'
-                  : refusal}
+              : refusal && sent && isRecorded(session, sent)
+                ? 'Corrected. Every player sees the new value.'
+                : refusal === UNCHANGED && !entered
+                  ? 'Change a value to correct it.'
+                  : refusal && sent && refusal !== UNCHANGED
+                    ? `Not corrected. ${refusal}`
+                    : refusal}
           </p>
           <Button
             type="button"
             variant="primary"
             className="self-start"
-            disabled={paused || !correction || refusal !== undefined}
+            disabled={paused || payloads.length === 0}
             onClick={() => {
-              if (!correction) return;
-              setSent(correction);
-              onCorrect(correction);
+              setSent({
+                payloads,
+                after: session.events.at(-1)?.sequence ?? -1,
+              });
+              onCorrect(payloads);
             }}
             data-testid="gm-correction-apply"
           >

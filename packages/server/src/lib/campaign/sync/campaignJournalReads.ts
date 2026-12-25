@@ -23,26 +23,32 @@ import {
   type ICampaignJournalEnvelope,
 } from './JournalCampaignEventStore';
 
-/** Every campaign event with sequence >= fromSeq, in order. */
+/** Every campaign event with sequence >= fromSeq, in order, up to `limit`. */
 export async function readCampaignJournalEvents(
   journal: IEventJournal<ICampaignJournalEnvelope>,
   campaignId: string,
   fromSeq = 0,
+  limit = Infinity,
 ): Promise<readonly ICampaignEvent[]> {
   const events: ICampaignEvent[] = [];
   let afterRevision = Math.max(0, fromSeq);
-  for (;;) {
+  while (events.length < limit) {
+    const pageSize = Math.min(
+      EVENT_JOURNAL_MAX_PAGE_SIZE,
+      limit - events.length,
+    );
     const page = await journal.readStream({
       streamType: CAMPAIGN_STREAM_TYPE,
       streamId: campaignId,
       branchId: ROOT_EVENT_BRANCH_ID,
       afterRevision,
-      limit: EVENT_JOURNAL_MAX_PAGE_SIZE,
+      limit: pageSize,
     });
     for (const stored of page) events.push(envelopeOf(stored));
-    if (page.length < EVENT_JOURNAL_MAX_PAGE_SIZE) return events;
+    if (page.length < pageSize) return events;
     afterRevision = itemAt(page, page.length - 1).streamRevision;
   }
+  return events;
 }
 
 /** A stream head as read: the last row's revision and its campaign sequence. */

@@ -93,7 +93,7 @@ export function PersonnelSidePanel({
   const noRecord = (
     <p className="text-text-theme-secondary p-4 text-sm">
       {skill
-        ? `${entry.primaryRole}, ${skill}. ${isFullTimeDoctor(entry) ? 'Training is on the Service tab, Edge and abilities on the Abilities tab.' : 'Skills and abilities can be bought for combat crew only.'}`
+        ? `${entry.primaryRole}, ${skill}. ${isFullTimeDoctor(entry) ? 'Training is on the Service tab, abilities on the Abilities tab.' : 'Skills and abilities can be bought for combat crew only.'}`
         : 'Pilot not found in vault — this campaign may reference a deleted pilot.'}
     </p>
   );

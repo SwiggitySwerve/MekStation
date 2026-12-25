@@ -15,6 +15,7 @@ import {
   expectCanonicalAtlasStoredConfiguration,
 } from './fixtures/campaignUnits';
 import { seedCampaignWithRoster } from './helpers/campaignSeeders';
+import { sentJson } from './helpers/sentBody';
 import { assertNoMekStationLoading } from './helpers/wait';
 
 const persistedCampaignIds = new Set<string>();
@@ -383,7 +384,7 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
       page.getByTestId(
         `mission-readiness-action-${ATLAS_AS7_D_E2E_UNIT_ID}-pilot_unassigned`,
       ),
-    ).toContainText('Assign pilot');
+    ).toContainText('Assign Pilot');
     await expect(
       page.getByTestId('mission-readiness-panel').getByRole('alert'),
     ).toContainText('No pilot assigned. Assign one before launch.');
@@ -548,7 +549,7 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
       if (request.method() !== 'PUT') {
         return route.continue();
       }
-      const json = request.postDataJSON() as {
+      const json = sentJson(request) as {
         envelope: { campaignId: string; body: Record<string, unknown> };
         baseVersion: number;
       };

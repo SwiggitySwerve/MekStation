@@ -72,7 +72,8 @@ export function keptMatchMeta(
   return {
     matchId: header.matchId,
     hostPlayerId: header.gmPlayerId,
-    playerIds: header.players.map(({ playerId }) => playerId),
+    // Someone on several sides is listed once for each.
+    playerIds: Array.from(new Set(header.players.map((each) => each.playerId))),
     sideAssignments: header.players.flatMap(({ playerId, side }) =>
       side ? [{ playerId, side }] : [],
     ),

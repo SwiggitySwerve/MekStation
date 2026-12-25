@@ -109,6 +109,21 @@ describe('a match with hidden information', () => {
   });
 });
 
+it('readies and leaves every seat of a host whose friends sit beside them', () => {
+  const { onIntent } = renderLobby(
+    'host',
+    duel({}, { occupant: { playerId: 'host', displayName: 'Hana' } }),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Ready' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Leave Seats' }));
+  expect(onIntent.mock.calls.map(([intent]) => intent)).toEqual([
+    { kind: 'SetReady', slotId: 'alpha-1', ready: true },
+    { kind: 'SetReady', slotId: 'bravo-1', ready: true },
+    { kind: 'LeaveSeat', slotId: 'alpha-1' },
+    { kind: 'LeaveSeat', slotId: 'bravo-1' },
+  ]);
+});
+
 const openMenu = (seat: string): HTMLElement => {
   fireEvent.click(screen.getByRole('button', { name: `Manage ${seat}` }));
   return screen.getByRole('menu');

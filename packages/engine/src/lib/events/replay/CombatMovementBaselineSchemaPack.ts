@@ -304,11 +304,14 @@ const COMBAT_MOVEMENT_PAYLOAD_SCHEMAS = {
         'backing',
         'destroyed',
         'mine',
+        'probe',
       ]),
       at: hexCoordinateSchema,
       facing: facingSchema,
       hexesMoved: finiteInt,
       mpSpent: finiteInt.optional(),
+      movementType: movementTypeSchema.optional(),
+      heatChange: finiteNumber.optional(),
       path: z.array(hexCoordinateSchema),
       displaced: z.array(physicalDisplacementSchema).optional(),
       fallOnUnit: fallOnUnitSchema.optional(),
@@ -356,7 +359,11 @@ const COMBAT_MOVEMENT_PAYLOAD_SCHEMAS = {
     .object({ unitId: z.string(), on: z.boolean() })
     .strict(),
   [GameEventType.UnitOrderGiven]: z
-    .object({ unitId: z.string(), order: z.enum(UNIT_ORDERS) })
+    .object({
+      unitId: z.string(),
+      order: z.enum(UNIT_ORDERS),
+      troopers: z.number().int().positive().optional(),
+    })
     .strict(),
   [GameEventType.C3NetworkChosen]: z
     .object({ unitId: z.string(), peerId: z.string().nullable() })

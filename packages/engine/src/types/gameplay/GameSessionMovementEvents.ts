@@ -129,14 +129,15 @@ export interface IMovementDeclaredPayload {
 
 /**
  * A move that ended before its declared end. It follows the `MovementDeclared`
- * it corrects, which stays as ordered; MP and heat stay as declared.
+ * it corrects, which stays as ordered.
  */
 export interface IMovementInterruptedPayload {
   readonly unitId: string;
   /**
    * 'backing': a vehicle failed to back over a level and stayed put.
    * 'destroyed': a wall it broke through was the end of it.
-   * 'mine': it made the whole move over a blast and may act again.
+   * 'mine': its move is over, a blast on the way lets it act again.
+   * 'probe': the same, for hidden mines it found on the way.
    */
   readonly cause:
     | 'fall'
@@ -145,7 +146,8 @@ export interface IMovementInterruptedPayload {
     | 'bog-down'
     | 'backing'
     | 'destroyed'
-    | 'mine';
+    | 'mine'
+    | 'probe';
   /** Where the unit is now. */
   readonly at: IHexCoordinate;
   readonly facing: Facing;
@@ -156,6 +158,13 @@ export interface IMovementInterruptedPayload {
    * order's `mpUsed`. Absent in battles saved before it was recorded.
    */
   readonly mpSpent?: number;
+  /**
+   * The kind of move it counts as, when that is not the declared one
+   * (`movement/kindReached.ts`). Battles saved before it was recorded lack it.
+   */
+  readonly movementType?: MovementType;
+  /** Heat that kind adds to what the declaration recorded; below 0 for less. */
+  readonly heatChange?: number;
   /** Every hex really entered, origin first; `at` may be another one. */
   readonly path: readonly IHexCoordinate[];
   /** Units pushed out of the hex the unit ended in. */
@@ -332,9 +341,15 @@ export const UNIT_ORDERS = [
 /**
  * An ECM suite's mode, the reactor's manual switch, a dodge, what Variable Range
  * Targeting is set to, clearing jammed Rotary autocannons, setting off
- * the suicide implants of a unit or of half its troopers, or laying, setting and exploding demolition charges.
+ * suicide implants, or laying, setting and exploding demolition charges.
  */
 export type UnitOrder = (typeof UNIT_ORDERS)[number];
+
+/**
+ * The orders a player is offered. `detonate-half` is only read: battles
+ * recorded before `detonate` took a number of troopers hold it.
+ */
+export type OfferedUnitOrder = Exclude<UnitOrder, 'detonate-half'>;
 
 /** Orders recorded as a changed movement state, not as an order given. */
 export const MOVEMENT_STATE_ORDERS = [
@@ -355,6 +370,8 @@ export function isMovementStateOrder(
 export interface IUnitOrderGivenPayload {
   readonly unitId: string;
   readonly order: UnitOrder;
+  /** How many of a platoon or squad set their implants off; all if absent. */
+  readonly troopers?: number;
 }
 
 /** The unit links with `peerId`'s network, or leaves its own when null. */

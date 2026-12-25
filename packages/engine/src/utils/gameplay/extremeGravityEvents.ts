@@ -44,9 +44,9 @@ export function extremeGravityEvents(
 ): readonly IGameEvent[] {
   const unit = log.currentState.units[unitId];
   if (!unit || unit.destroyed) return [];
-  // The simulator's log has no roster; its units carry their own skill.
+  // The simulator's log has no roster; its units carry all it needs.
   const roster = log.units?.find((entry) => entry.id === unitId);
-  const piloting = roster?.piloting ?? unit.piloting ?? DEFAULT_PILOTING;
+  const piloting = unit.piloting ?? roster?.piloting ?? DEFAULT_PILOTING;
   const { turn } = log.currentState;
   const phase = GamePhase.Movement;
   const { psr, damage } = check;
@@ -149,6 +149,22 @@ export function extremeGravityEvents(
     }
   }
   return current.events.slice(log.events.length);
+}
+
+/** Rolls `check` against a battle when called; nothing without one. */
+export function gravityRoll<Log extends ICombatLog>(
+  unitId: string,
+  check: IExtremeGravityCheck | null,
+  d6Roller: D6Roller,
+  grid: IHexGrid,
+): ((log: Log) => Log) | undefined {
+  return check
+    ? (log) =>
+        extremeGravityEvents(log, { unitId, check, d6Roller, grid }).reduce(
+          (next, event) => appendEvent(next, event),
+          log,
+        )
+    : undefined;
 }
 
 /** The roll: driving skill and the ground for a vehicle, a piloting roll for a

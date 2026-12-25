@@ -18,6 +18,7 @@ import { entryAt } from '@/utils/indexed';
 
 import type { D6Roller } from '../diceTypes';
 
+import { skillsInBattle } from '../crewSeats';
 import {
   createEmpMinefieldEffectAppliedEvent,
   createMinefieldChangedEvent,
@@ -156,9 +157,7 @@ export function appendMineEffects<Log extends ICombatLog>(
           reason: psr.reason,
           additionalModifier: psr.additionalModifier,
           triggerSource: psr.triggerSource,
-          basePilotingSkill:
-            sessionUnit(unitId)?.piloting ??
-            current.currentState.units[unitId]?.piloting,
+          basePilotingSkill: skillsInBattle(current, unitId).piloting,
           reasonCode: psr.reasonCode,
         }),
       ),

@@ -62,6 +62,7 @@ const MECH_STATE_SAVE_COVERAGE: {
   year: { savedAs: ['year'] },
   originalBuildYear: { savedAs: ['originalBuildYear'] },
   rulesLevel: { savedAs: ['rulesLevel'] },
+  unofficial: { savedAs: ['rulesLevel'] },
   tonnage: { savedAs: ['tonnage'] },
   techBase: { notSaved: 'Derived on load from the saved tech base mode.' },
   unitType: { savedAs: ['unitType'] },
@@ -111,6 +112,7 @@ function fullState(): Required<UnitState> {
   return {
     ...base,
     originalBuildYear: 3051,
+    unofficial: true,
     bvContext: {
       source: {
         id: 'coverage-source',

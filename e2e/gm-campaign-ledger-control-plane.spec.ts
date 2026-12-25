@@ -6,7 +6,11 @@ import {
   saveCampaignInContext,
 } from './fixtures/campaign';
 import { clearLiveCampaignClientState } from './helpers/campaignClientState';
-import { seedLedgerCharge } from './helpers/gmLedger';
+import {
+  seedLedgerCharge,
+  stampGuestCoopSession,
+  waitForCampaignStoreExposure,
+} from './helpers/gmLedger';
 import { assertNoMekStationLoading } from './helpers/wait';
 
 test.setTimeout(120_000);
@@ -37,21 +41,6 @@ async function generateCorrection(
 test.beforeEach(async ({ page }) => {
   page.setDefaultNavigationTimeout(GM_LEDGER_NAVIGATION_TIMEOUT_MS);
 });
-
-async function waitForCampaignStoreExposure(page: Page): Promise<void> {
-  await page.waitForFunction(
-    () =>
-      Boolean(
-        (
-          window as unknown as {
-            __ZUSTAND_STORES__?: { campaign?: unknown };
-          }
-        ).__ZUSTAND_STORES__?.campaign,
-      ),
-    undefined,
-    { timeout: 15_000 },
-  );
-}
 
 type CampaignTimeState = {
   readonly currentDate: string | null;
@@ -225,57 +214,6 @@ async function saveCampaignThroughDashboard(
   return {
     version: saved.version as number,
   };
-}
-
-async function stampGuestCoopSession(page: Page): Promise<void> {
-  await waitForCampaignStoreExposure(page);
-  await page.evaluate((staleCampaignName) => {
-    type CampaignStoreApi = {
-      getState: () => {
-        getCampaign: () => Record<string, unknown> | null;
-        switchCampaign: (campaign: Record<string, unknown>) => void;
-      };
-    };
-    type ExposedCampaignStore = CampaignStoreApi | (() => CampaignStoreApi);
-
-    const stores = (
-      window as unknown as {
-        __ZUSTAND_STORES__?: {
-          campaign?: ExposedCampaignStore;
-        };
-      }
-    ).__ZUSTAND_STORES__;
-
-    if (!stores?.campaign) {
-      throw new Error('Campaign store not exposed');
-    }
-
-    const exposed = stores.campaign;
-    const store = 'getState' in exposed ? exposed : exposed();
-    const state = store.getState();
-    const campaign = state.getCampaign();
-    if (!campaign) {
-      throw new Error('Campaign not loaded');
-    }
-    state.switchCampaign({
-      ...campaign,
-      name: staleCampaignName,
-      coopSession: {
-        mode: 'guest',
-        roomCode: 'GUESTGM',
-        hostMatchId: 'match-gm-ledger-host',
-      },
-    });
-  }, GUEST_CLIENT_STALE_CAMPAIGN_NAME);
-
-  await page.waitForFunction(() => {
-    const raw = localStorage.getItem('campaign-store');
-    if (!raw) return false;
-    const persisted = JSON.parse(raw) as {
-      state?: { campaign?: { coopSession?: { mode?: unknown } } };
-    };
-    return persisted.state?.campaign?.coopSession?.mode === 'guest';
-  });
 }
 
 async function readCampaignTimeState(page: Page): Promise<CampaignTimeState> {
@@ -875,7 +813,7 @@ test.describe('GM campaign ledger control plane @gm-ledger', () => {
         )
         .toContain('Funds corrected by +2,500 C-bills.');
 
-      await stampGuestCoopSession(page);
+      await stampGuestCoopSession(page, GUEST_CLIENT_STALE_CAMPAIGN_NAME);
       // Keep the page alive beyond AUTO_SAVE_DEBOUNCE_MS (2 seconds) so a
       // mistakenly scheduled guest-state save cannot be cancelled by navigation.
       await page.waitForTimeout(CAMPAIGN_AUTOSAVE_NEGATIVE_PROOF_MS);

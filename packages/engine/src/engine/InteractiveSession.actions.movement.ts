@@ -356,7 +356,6 @@ export function applyInteractiveSessionMovement(
           unitId: input.unitId,
           from,
           facing: unit.facing,
-          movementType: input.movementType,
           movementCapability,
           standUpMode,
           pendingConversion,
