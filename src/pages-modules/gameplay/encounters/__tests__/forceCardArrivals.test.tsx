@@ -72,6 +72,7 @@ it('starts only an aircraft on the ground, and names it once it is settled', () 
   const card = (props: object) => (
     <ForceCard
       title="Player Force"
+      name={forceRef.forceName}
       forceRef={forceRef}
       force={mixed}
       side="player"
@@ -117,6 +118,7 @@ describe('the vehicle a unit starts in', () => {
     return (
       <ForceCard
         title="Player Force"
+        name={forceRef.forceName}
         forceRef={forceRef}
         force={force}
         side="player"
@@ -150,6 +152,7 @@ describe('the vehicle a unit starts in', () => {
     render(
       <ForceCard
         title="Player Force"
+        name={forceRef.forceName}
         forceRef={forceRef}
         force={force}
         side="player"
