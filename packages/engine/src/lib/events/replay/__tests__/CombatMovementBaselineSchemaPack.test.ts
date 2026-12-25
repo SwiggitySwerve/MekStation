@@ -8,8 +8,9 @@
  * proving legacy compatibility is explicit in the baseline rather than
  * reconstructed (task 5.3).
  *
- * Valid fixtures, unknown types and versions are checked for every pack in
- * ReplayBaselineDomainRegistry.test.ts; the runtime import boundary in
+ * Valid fixtures are checked for every pack in
+ * ReplayBaselineDomainRegistry.test.ts, unknown types and versions in
+ * ReplaySchemaRegistry.test.ts; the runtime import boundary in
  * ReplayDependencyBoundary.test.ts.
  */
 

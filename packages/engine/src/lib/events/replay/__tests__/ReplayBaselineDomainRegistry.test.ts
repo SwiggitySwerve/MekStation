@@ -34,6 +34,12 @@ describe('complete replay baseline domain registry', () => {
     expect(offenders).toEqual([]);
   });
 
+  it('ships a valid fixture for exactly the canonical discriminant set', () => {
+    expect(Object.keys(VALID_REPLAY_BASELINE_EVENT_PAYLOADS).sort()).toEqual(
+      [...REPLAY_BASELINE_CANONICAL_EVENT_TYPES].sort(),
+    );
+  });
+
   it.each([...REPLAY_BASELINE_CANONICAL_EVENT_TYPES])(
     '%s reaches its single current target from baseline v1',
     (eventType) => {

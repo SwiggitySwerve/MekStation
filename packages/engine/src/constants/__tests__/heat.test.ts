@@ -352,6 +352,7 @@ describe('getPilotHeatDamage', () => {
   it('should return 1 at heat 15-24 with damaged life support', () => {
     expect(getPilotHeatDamage(15, 1)).toBe(1);
     expect(getPilotHeatDamage(24, 1)).toBe(1);
+    expect(getPilotHeatDamage(24, 2)).toBe(1);
   });
 
   it('should return 2 at heat 25+ with damaged life support', () => {

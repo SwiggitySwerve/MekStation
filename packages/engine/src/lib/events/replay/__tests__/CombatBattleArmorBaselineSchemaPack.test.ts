@@ -5,8 +5,9 @@
  * Pins: the pack is frozen and every variant refuses a
  * missing/extra/ill-typed mutation matrix.
  *
- * Valid fixtures, unknown types and versions are checked for every pack in
- * ReplayBaselineDomainRegistry.test.ts; the runtime import boundary in
+ * Valid fixtures are checked for every pack in
+ * ReplayBaselineDomainRegistry.test.ts, unknown types and versions in
+ * ReplaySchemaRegistry.test.ts; the runtime import boundary in
  * ReplayDependencyBoundary.test.ts.
  */
 

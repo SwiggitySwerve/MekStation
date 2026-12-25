@@ -7,8 +7,9 @@
  * nested cluster/displacement/domino shapes; the impossible-resolution
  * form; and the swamp-unstuck widening with its schema ids.
  *
- * Valid fixtures, unknown types and versions are checked for every pack in
- * ReplayBaselineDomainRegistry.test.ts; the runtime import boundary in
+ * Valid fixtures are checked for every pack in
+ * ReplayBaselineDomainRegistry.test.ts, unknown types and versions in
+ * ReplaySchemaRegistry.test.ts; the runtime import boundary in
  * ReplayDependencyBoundary.test.ts.
  */
 

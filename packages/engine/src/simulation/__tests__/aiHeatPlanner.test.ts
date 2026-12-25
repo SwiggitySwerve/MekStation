@@ -6,7 +6,11 @@
  * list reports no risk", and the `heatLookaheadTurns: 0` skip path.
  */
 
-import { effectiveHeatBudget, projectHeat } from '../ai/AIHeatPlanner';
+import {
+  SHUTDOWN_RISK_HEAT,
+  effectiveHeatBudget,
+  projectHeat,
+} from '../ai/AIHeatPlanner';
 
 describe('AIHeatPlanner.projectHeat', () => {
   describe('rising heat curve flags the shutdown turn', () => {
@@ -70,6 +74,10 @@ describe('AIHeatPlanner.projectHeat', () => {
       const b = projectHeat(8, 6, 12, 4);
       expect(a).toEqual(b);
     });
+  });
+
+  it('SHUTDOWN_RISK_HEAT is the canonical heat-14 ceiling', () => {
+    expect(SHUTDOWN_RISK_HEAT).toBe(14);
   });
 });
 

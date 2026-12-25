@@ -5,8 +5,9 @@
  * mutation matrix — including nested roster, pilot, contract, salvage, and
  * whole-snapshot payloads — that fails validation rather than establishing
  * support.
- * Valid fixtures, unknown types and versions are checked for every pack in
- * ReplayBaselineDomainRegistry.test.ts; the runtime import boundary in
+ * Valid fixtures are checked for every pack in
+ * ReplayBaselineDomainRegistry.test.ts, unknown types and versions in
+ * ReplaySchemaRegistry.test.ts; the runtime import boundary in
  * ReplayDependencyBoundary.test.ts.
  *
  * U35j pins: an unknown extra field and an ill-typed or out-of-range

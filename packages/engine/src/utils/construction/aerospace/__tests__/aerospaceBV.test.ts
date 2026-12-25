@@ -84,16 +84,6 @@ describe('calculateAerospaceOffensiveBV arc fire pool', () => {
 // ============================================================================
 
 describe('normalizeArcLocation', () => {
-  const directArcCases: readonly AerospaceArc[] = [
-    AerospaceArc.NOSE,
-    AerospaceArc.LEFT_WING,
-    AerospaceArc.RIGHT_WING,
-    AerospaceArc.LEFT_SIDE,
-    AerospaceArc.RIGHT_SIDE,
-    AerospaceArc.AFT,
-    AerospaceArc.FUSELAGE,
-  ];
-
   const legacyArcCases: ReadonlyArray<readonly [string, AerospaceArc]> = [
     ['Left Wing', AerospaceArc.LEFT_WING],
     ['Right Wing', AerospaceArc.RIGHT_WING],

@@ -7,8 +7,9 @@
  * its public and fog-of-war REDACTED stored forms and the redacted form has
  * its own mutation coverage.
  *
- * Valid fixtures, unknown types and versions are checked for every pack in
- * ReplayBaselineDomainRegistry.test.ts; the runtime import boundary in
+ * Valid fixtures are checked for every pack in
+ * ReplayBaselineDomainRegistry.test.ts, unknown types and versions in
+ * ReplaySchemaRegistry.test.ts; the runtime import boundary in
  * ReplayDependencyBoundary.test.ts.
  */
 
