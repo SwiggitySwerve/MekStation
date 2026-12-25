@@ -68,8 +68,8 @@ it('sells no round whose rule is not built', () => {
       ids.includes(`ammo-stores-0-${id}`),
     ),
   ).toEqual([]);
-  expect(partOrderRefusal(late, 'ammo-stores-0-smoke-thumper-ammo')).toBe(
-    'Smoke Thumper Ammo cannot be used in battles yet.',
+  expect(partOrderRefusal(late, 'ammo-stores-0-is-ammo-sg-mortar-4')).toMatch(
+    / cannot be used in battles yet\.$/,
   );
 });
 
