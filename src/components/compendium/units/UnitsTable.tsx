@@ -12,6 +12,7 @@ import {
 } from '@/components/ui';
 import { IUnitEntry } from '@/types/pages';
 import { isLookUpOnlyFamily, unitFamilyKey } from '@/types/unit/UnitIndex';
+import { fullChassis } from '@/utils/unit/composeUnitName';
 
 import { rulesLevelLabel, SortColumn, SortDirection } from './units.helpers';
 
@@ -182,7 +183,7 @@ function UnitDetailLink({
       className="group"
     >
       <span className="text-text-theme-primary group-hover:text-accent text-sm font-medium whitespace-nowrap transition-colors">
-        {unit.chassis}
+        {fullChassis(unit)}
       </span>
     </Link>
   );

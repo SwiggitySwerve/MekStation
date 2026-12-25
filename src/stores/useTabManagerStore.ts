@@ -49,6 +49,11 @@ export interface TabInfo {
   readonly unitType: UnitType;
   /** Last active sub-tab for this unit (structure, armor, etc.) */
   lastSubTab?: string;
+  /** The library entry of a read-only ship: it has no draft to reload from. */
+  readonly librarySource?: {
+    readonly source: 'canonical' | 'custom';
+    readonly id: string;
+  };
 }
 
 export { UNIT_TEMPLATES } from '@/unit-editor/unitTemplates';
@@ -397,6 +402,9 @@ export const useTabManagerStore = create<TabManagerState>()(
           techBase:
             tabInfo.techBase ?? unitState?.techBase ?? TechBase.INNER_SPHERE,
           unitType: tabInfo.unitType ?? UnitType.BATTLEMECH,
+          ...(tabInfo.librarySource && {
+            librarySource: tabInfo.librarySource,
+          }),
         };
 
         set((state) => ({

@@ -70,6 +70,12 @@
     {
       "id": "er-small-laser",
       "location": "RIGHT_TORSO"
+    },
+    {
+      "id": "retractable-blade",
+      "location": "LEFT_ARM",
+      "slots": [4, 5, 6, 7, 8, 9],
+      "isOmniPodMounted": true
     }
   ],
   "criticalSlots": {
@@ -186,5 +192,7 @@
   },
   "mulId": 5830,
   "role": "Juggernaut",
-  "source": "WoR,WoRS"
+  "source": "WoR,WoRS",
+  "isOmni": true,
+  "baseChassisHeatSinks": 10
 }

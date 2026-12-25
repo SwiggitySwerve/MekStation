@@ -5,8 +5,7 @@
  *
  * The numbers are `eraMods` of mm-data 50f7efef data/universe/factions:
  * MERC.yml:41 and PIR.yml:37, DC.yml:41, FS.yml:38, LA.yml:43 and FWL.yml:42,
- * CC.yml:39. CS.yml, WOB.yml and CLAN.yml list none. A House Command names no
- * House, so it reads the row Draconis, Davion, Lyran and Free Worlds share,
+ * CC.yml:39. CS.yml, WOB.yml and CLAN.yml list none. A House Command reads the row Draconis, Davion, Lyran and Free Worlds share,
  * unless its faction is Capellan.
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
@@ -23,7 +22,7 @@ const ERA_ENDS = [2570, 2598, 2785, 2828, 2864, 3028, 3050, 3067, 3086, 3151];
 const MERCENARY = [1, 1, 1, 1, 1, 2, 2, 1, 0, 1, 1];
 const FOUR_HOUSES = [0, 0, 0, 1, 1, 2, 2, 0, 0, 1, 0];
 const CAPELLAN = [1, 0, 0, 1, 1, 2, 2, 1, 0, 1, 0];
-const CAPELLAN_IDS = ['liao', 'capellan-confederation', 'CC'];
+const CAPELLAN_IDS = ['liao', 'capellan-confederation', 'cc'];
 
 const ROWS: Readonly<Record<CampaignType, readonly number[]>> = {
   [CampaignType.MERCENARY]: MERCENARY,
@@ -43,7 +42,9 @@ export function eraMaintenanceModifier(
   date: Date,
 ): number {
   if (!options.useEraMods) return 0;
-  const row = CAPELLAN_IDS.includes(factionId) ? CAPELLAN : ROWS[campaignType];
+  const row = CAPELLAN_IDS.includes(factionId.toLowerCase())
+    ? CAPELLAN
+    : ROWS[campaignType];
   const era = ERA_ENDS.findIndex((end) => date.getUTCFullYear() < end);
   return row[era < 0 ? ERA_ENDS.length : era] ?? 0;
 }

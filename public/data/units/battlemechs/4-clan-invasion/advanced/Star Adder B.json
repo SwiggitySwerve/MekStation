@@ -194,5 +194,8 @@
   },
   "mulId": 400,
   "role": "Missile Boat",
-  "source": "TR:3060"
+  "source": "TR:3060",
+  "isOmni": true,
+  "baseChassisHeatSinks": 14,
+  "clanName": "Blood Asp"
 }

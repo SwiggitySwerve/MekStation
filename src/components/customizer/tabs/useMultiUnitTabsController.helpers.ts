@@ -70,10 +70,19 @@ function openBattleMechState(state: UnitState): LoadedTab {
 /** Register the admitted family session or capital view; the tab type picks the shell. */
 function registerFamilyState(familyState: FamilyEditorState): LoadedTab {
   if (familyState.store === 'capital') {
-    const { id, name, tonnage, techBase, unitType } = registerCapitalShipView(
-      familyState.state,
-    );
-    return { id, name, tonnage, techBase, unitType };
+    const {
+      id,
+      name,
+      tonnage,
+      techBase,
+      unitType,
+      sourceId,
+      sourceDefinition,
+    } = registerCapitalShipView(familyState.state);
+    const librarySource = sourceDefinition
+      ? { source: 'custom' as const, id: sourceDefinition.id }
+      : { source: 'canonical' as const, id: sourceId };
+    return { id, name, tonnage, techBase, unitType, librarySource };
   }
   const state = (
     familyState.store === 'infantry'

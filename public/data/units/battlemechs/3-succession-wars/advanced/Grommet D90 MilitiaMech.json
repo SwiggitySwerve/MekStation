@@ -70,6 +70,16 @@
     {
       "id": "ac-5",
       "location": "RIGHT_ARM"
+    },
+    {
+      "id": "combine",
+      "location": "LEFT_ARM",
+      "slots": [8, 9, 10, 11]
+    },
+    {
+      "id": "chainsaw",
+      "location": "RIGHT_ARM",
+      "slots": [7, 8, 9, 10, 11]
     }
   ],
   "criticalSlots": {

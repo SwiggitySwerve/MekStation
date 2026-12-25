@@ -5,6 +5,7 @@ import type { IPendingWrite } from '@/lib/campaign/persistence/campaignPendingWr
 import type { ICampaign } from '@/types/campaign/Campaign';
 
 import type { CampaignPendingOutcomeSource } from './campaignBattleOutcomeState';
+import type { ForcesStore } from './useForcesStore';
 import type { MissionsStore } from './useMissionsStore';
 
 interface CampaignStoreForRosterState {
@@ -30,6 +31,7 @@ interface CampaignStoreForRosterState {
     pendingSource?: CampaignPendingOutcomeSource,
   ) => void;
   getMissionsStore?: () => StoreApi<MissionsStore> | null;
+  getForcesStore?: () => StoreApi<ForcesStore> | null;
 }
 
 type CampaignStoreForRoster = StoreApi<CampaignStoreForRosterState> & {

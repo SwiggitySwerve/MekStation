@@ -38,6 +38,9 @@ runs:
         path: ~/.cache/playwright-system-debs
         key: ${{ steps.key.outputs.key }}
 
+    # --auto-deconfigure: an update can break the installed version of a package
+    # that is updated in the same set (libasound2-data and libasound2t64), and
+    # plain dpkg refuses that.
     - name: Install system dependencies from the cached .deb set
       id: cached
       if: steps.restore.outputs.cache-hit == 'true'
@@ -47,7 +50,7 @@ runs:
         CACHE_KEY: ${{ steps.key.outputs.key }}
       run: |
         count="$(find "$DEB_DIR" -maxdepth 1 -name '*.deb' | wc -l)"
-        if [ "$count" -gt 0 ] && sudo dpkg -i "$DEB_DIR"/*.deb; then
+        if [ "$count" -gt 0 ] && sudo dpkg --auto-deconfigure -i "$DEB_DIR"/*.deb; then
           echo "installed=true" >> "$GITHUB_OUTPUT"
           echo "Installed $count cached .deb files from $CACHE_KEY (no apt-get update, no download)."
         else
@@ -60,7 +63,14 @@ runs:
       id: full
       if: steps.cached.outputs.installed != 'true'
       shell: bash
+      env:
+        CACHED_SET_INSTALLED: ${{ steps.cached.outputs.installed }}
       run: |
+        # A cached set that failed can leave half-installed packages, and
+        # install-deps stops on those.
+        if [ "$CACHED_SET_INSTALLED" = false ]; then
+          sudo apt-get update && sudo apt-get --fix-broken install -y
+        fi
         printf '%s\n' 'APT::Keep-Downloaded-Packages "true";' 'Binary::apt::APT::Keep-Downloaded-Packages "true";' | sudo tee /etc/apt/apt.conf.d/99playwright-keep-debs > /dev/null
         npx playwright install-deps chromium
 

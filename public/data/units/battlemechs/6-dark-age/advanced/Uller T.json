@@ -182,5 +182,8 @@
   },
   "mulId": 7743,
   "role": "Scout",
-  "source": "RG11"
+  "source": "RG11",
+  "isOmni": true,
+  "baseChassisHeatSinks": 7,
+  "clanName": "Kit Fox"
 }

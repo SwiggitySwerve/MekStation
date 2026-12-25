@@ -102,6 +102,35 @@ const commanderOf = (
     ?.pilotId;
 
 describe('force commanders', () => {
+  it("takes the senior person of a vehicle's crew, and only them", () => {
+    const base = give(lance(campaign(), 'alpha'), 'alpha', 'driver');
+    const crew = (gunner: ICampaignRosterEntry): ICommandRoster => ({
+      pilots: [person('driver', 1), gunner],
+      units: [{ unitId: 'u-driver', pilotId: 'driver', crewIds: ['gunner'] }],
+    });
+    const eligible = (people: ICommandRoster) =>
+      forceCommand(base.forces, base.forces.get('alpha')!, people).eligible.map(
+        ({ pilotId }) => pilotId,
+      );
+    expect(eligible(crew(person('gunner', 2)))).toEqual(['gunner']);
+    // A driver chosen earlier stays in command.
+    const chosen = done(
+      base,
+      new Map([
+        ...base.forces,
+        ['alpha', { ...base.forces.get('alpha')!, commanderId: 'driver' }],
+      ]),
+    );
+    expect(commanderOf(chosen, 'alpha', crew(person('gunner', 2)))).toBe(
+      'driver',
+    );
+    // Of equals the driver, as before crews had more than one person.
+    expect(eligible(crew(person('gunner', 1)))).toEqual(['driver']);
+    expect(
+      eligible(crew(person('gunner', 2, { status: CampaignPilotStatus.MIA }))),
+    ).toEqual(['driver']);
+  });
+
   const people = roster(
     person('green', 1, { experienceLevel: MarketExperienceLevel.GREEN }),
     person('elite', 1, { experienceLevel: MarketExperienceLevel.ELITE }),

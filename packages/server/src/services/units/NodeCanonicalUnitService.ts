@@ -34,6 +34,7 @@ import {
 import {
   mapRawIndexRows,
   type RawUnitIndexEntry,
+  withPublishedModel,
 } from '@/services/units/unitIndexMapper';
 import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
 import {
@@ -164,7 +165,10 @@ export class NodeCanonicalUnitService implements ICanonicalUnitService {
     this.bvEnricher = new NodeCatalogBVEnricher({
       chunkSize: options.bvChunkSize,
       calculateBV: options.calculateBV,
-      storedValuesPath: path.join(this.projectRoot, STORED_BATTLE_VALUES),
+      // `npm run start:server` names its own file (build-api-server.mjs).
+      storedValuesPath:
+        process.env.STORED_BATTLE_VALUES_FILE ??
+        path.join(this.projectRoot, STORED_BATTLE_VALUES),
     });
   }
 
@@ -413,9 +417,9 @@ export class NodeCanonicalUnitService implements ICanonicalUnitService {
 
     // The validated value is structurally an `IFullUnit` (the contract is a
     // permissive superset of the index shape, and `IFullUnit` carries a
-    // `[key: string]: unknown` catchall). Keep the original parsed object as
-    // the cached value so no schema-side field coercion changes the data.
-    const unit = parsedJson as IFullUnit;
+    // `[key: string]: unknown` catchall). Keep the original parsed object,
+    // not the schema's output, so no field coercion changes the data.
+    const unit = withPublishedModel(parsedJson as IFullUnit);
 
     // Cache and return the parsed unit.
     this.unitCache.set(key, unit);

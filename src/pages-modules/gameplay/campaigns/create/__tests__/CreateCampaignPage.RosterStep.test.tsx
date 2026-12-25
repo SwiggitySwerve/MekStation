@@ -84,6 +84,7 @@ describe('CreateCampaignPage RosterStep', () => {
         onAddPilot={noop}
         onRemovePilot={noop}
         onAssignPilot={noop}
+        onSelectTrade={noop}
       />,
     );
 
@@ -133,6 +134,7 @@ describe('CreateCampaignPage RosterStep', () => {
         onAddPilot={noop}
         onRemovePilot={noop}
         onAssignPilot={noop}
+        onSelectTrade={noop}
       />,
     );
 
@@ -163,6 +165,7 @@ describe('CreateCampaignPage RosterStep', () => {
         onAddPilot={noop}
         onRemovePilot={noop}
         onAssignPilot={noop}
+        onSelectTrade={noop}
         loadSavedDesignIndex={async () => []}
       />,
     );
@@ -220,6 +223,7 @@ describe('CreateCampaignPage RosterStep', () => {
         onAddPilot={noop}
         onRemovePilot={noop}
         onAssignPilot={noop}
+        onSelectTrade={noop}
         loadSavedDesignIndex={async () => []}
       />,
     );
@@ -276,6 +280,7 @@ describe('CreateCampaignPage RosterStep', () => {
         onAddPilot={noop}
         onRemovePilot={noop}
         onAssignPilot={noop}
+        onSelectTrade={noop}
         loadSavedDesignIndex={async () => {
           if (fail) throw new Error('unavailable');
           const mech = UnitType.BATTLEMECH;
@@ -320,5 +325,31 @@ describe('CreateCampaignPage RosterStep', () => {
     );
     expect(screen.getByText('Stock Templates')).toBeTruthy();
     expect(screen.getByText('1 saved design unavailable')).toBeTruthy();
+  });
+
+  it('asks only a reserve for a trade', () => {
+    const onSelectTrade = jest.fn();
+    render(
+      <RosterStep
+        selectedUnits={[{ id: 'mech', name: 'Locust LCT-1V', tonnage: 20 }]}
+        selectedPilots={[
+          { id: 'crew', name: 'MechWarrior 1' },
+          { id: 'reserve', name: 'MechWarrior 2' },
+        ]}
+        pilotAssignments={{ mech: 'crew' }}
+        onAddTemplateUnit={noop}
+        onRemoveUnit={noop}
+        onAddPilot={noop}
+        onRemovePilot={noop}
+        onAssignPilot={noop}
+        onSelectTrade={onSelectTrade}
+        loadSavedDesignIndex={() => Promise.resolve([])}
+      />,
+    );
+    expect(screen.queryByLabelText('Trade of MechWarrior 1')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Trade of MechWarrior 2'), {
+      target: { value: 'Vehicle Driver' },
+    });
+    expect(onSelectTrade).toHaveBeenCalledWith('reserve', 'Vehicle Driver');
   });
 });
