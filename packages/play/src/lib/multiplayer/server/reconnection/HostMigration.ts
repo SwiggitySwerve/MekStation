@@ -26,7 +26,10 @@
  * `RECONNECT_GRACE_MS` of losing it (`returnToFirstHost`); a reload is
  * enough to lose it. After that it stays where it is. Only the first host
  * has this right, never one who took over in between, so the role cannot
- * bounce between players. What the stand-in did meanwhile stays valid.
+ * bounce between players. They must still hold the seat they lost it in:
+ * a player whose seat went to the computer and who comes back to watch would
+ * otherwise see both sides of a match with hidden information. What the
+ * stand-in did meanwhile stays valid.
  * Exception: when the dropped host holds the durable
  * campaign GM seat (`campaign_session_participant.seat = 'gm'`),
  * migration is refused, `hostPlayerId` never changes, and that same
@@ -43,7 +46,7 @@ import { itemAt } from '@/utils/indexed';
 import type { IMatchMeta, IMatchStore } from '../IMatchStore';
 import type { ICampaignGmHostProbe } from './campaignGmHostProbe';
 
-import { isSpectatorPlayer } from '../lobby/spectatorSeats';
+import { isClaimedSeat, isSpectatorPlayer } from '../lobby/spectatorSeats';
 
 /**
  * The slice of host state `migrateHostIfNeeded` needs. The host
@@ -133,6 +136,9 @@ export async function migrateHostIfNeeded(
     return { migrated: false };
   }
 
+  const lostSeat = (meta.seats ?? []).find(
+    ({ occupant }) => occupant?.playerId === droppedPlayerId,
+  );
   try {
     await ctx.store.updateMatchMeta(ctx.matchId, {
       hostPlayerId: successor,
@@ -140,7 +146,12 @@ export async function migrateHostIfNeeded(
       ...((meta.firstHost?.playerId ?? droppedPlayerId) === droppedPlayerId && {
         firstHost: {
           playerId: droppedPlayerId,
-          returnBy: new Date(Date.now() + RECONNECT_GRACE_MS).toISOString(),
+          ...(lostSeat && {
+            claim: {
+              slotId: lostSeat.slotId,
+              returnBy: new Date(Date.now() + RECONNECT_GRACE_MS).toISOString(),
+            },
+          }),
         },
       }),
     });
@@ -166,10 +177,10 @@ export async function migrateHostIfNeeded(
 }
 
 /**
- * Gives the role back to the first host of a running match who connected
- * before their time ran out. Answers with the current host when the first
- * host came too late or the change was not stored, null when `playerId` lost
- * no role or has it again.
+ * Settles the claim of a first host who has joined a running match again. In
+ * the seat they lost and in time they are the host once more. Either way the
+ * claim is used up. Answers with the current host when they came too late or
+ * the change was not stored, else null.
  */
 export async function returnToFirstHost(
   ctx: Omit<IHostMigrationContext, 'campaignGmHost'>,
@@ -177,27 +188,25 @@ export async function returnToFirstHost(
 ): Promise<string | null> {
   const meta = await ctx.store.getMatchMeta(ctx.matchId);
   const { firstHost, hostPlayerId } = meta;
+  const connectedAt = ctx.connectedSince().get(playerId);
   if (
     meta.status !== 'active' ||
     firstHost?.playerId !== playerId ||
-    hostPlayerId === playerId
+    !firstHost.claim ||
+    connectedAt === undefined
   )
     return null;
-  const connectedAt = ctx.connectedSince().get(playerId);
-  const seated = (meta.seats ?? []).some(
-    ({ occupant }) => occupant?.playerId === playerId,
-  );
-  if (
-    !seated ||
-    connectedAt === undefined ||
-    connectedAt > Date.parse(firstHost.returnBy)
-  )
-    return hostPlayerId;
+  const seated = (meta.seats ?? []).some((seat) => isClaimedSeat(seat, meta));
+  const returns = seated && connectedAt <= Date.parse(firstHost.claim.returnBy);
   try {
-    await ctx.store.updateMatchMeta(ctx.matchId, { hostPlayerId: playerId });
+    await ctx.store.updateMatchMeta(ctx.matchId, {
+      firstHost: { playerId },
+      ...(returns && { hostPlayerId: playerId }),
+    });
   } catch {
     return hostPlayerId;
   }
+  if (!returns) return seated ? hostPlayerId : null;
   ctx.broadcast({
     kind: 'HostMigrated',
     matchId: ctx.matchId,

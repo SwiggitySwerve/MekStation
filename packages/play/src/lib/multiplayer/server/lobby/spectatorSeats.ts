@@ -86,6 +86,18 @@ export function isSpectatorPlayer(
   return findSpectatorSeat(seats, playerId) !== null;
 }
 
+/** The seat in which the first host can still get the role back. */
+export function isClaimedSeat(
+  seat: IMatchSeat,
+  { firstHost }: Pick<IMatchMeta, 'firstHost'>,
+): boolean {
+  return (
+    firstHost?.claim !== undefined &&
+    seat.slotId === firstHost.claim.slotId &&
+    seat.occupant?.playerId === firstHost.playerId
+  );
+}
+
 /**
  * True iff AUTOMATIC cleanup may release `seat`: the last-socket detach and the
  * boot sweep. Nothing else consults this. `removeSpectatorSeat`, `isSpectatorSeat`
@@ -105,20 +117,19 @@ export function isSpectatorPlayer(
  *   - a normal host always holds a PLAYING seat, which `addSpectatorSeat`
  *     refuses to double as a viewer registration, so its seat is never a
  *     spectator seat to begin with.
- * The first host of a match whose role moved on (`meta.firstHost`) keeps the
- * seat too: without it they could not come back for the role.
+ * A first host who can still get the role back (`meta.firstHost.claim`) keeps
+ * the seat they lost it in, because they get it back only there.
  * `multiplayerMatchHostSeat.test.ts` pins both facts.
  */
 export function isAutoReleasableSpectatorSeat(
   seat: IMatchSeat,
   meta: Pick<IMatchMeta, 'firstHost' | 'hostPlayerId' | 'status'>,
 ): boolean {
-  const playerId = seat.occupant?.playerId;
   return (
     isSpectatorSeat(seat) &&
     (meta.status === 'completed' ||
-      (playerId !== meta.hostPlayerId &&
-        (playerId === undefined || playerId !== meta.firstHost?.playerId)))
+      (seat.occupant?.playerId !== meta.hostPlayerId &&
+        !isClaimedSeat(seat, meta)))
   );
 }
 

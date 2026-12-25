@@ -6,8 +6,9 @@
 import '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
-import { RECONNECT_GRACE_MS } from '@/types/multiplayer/Protocol';
+import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 
+import { fogAccess } from '../fogFrames';
 import {
   CREW_MATCH,
   CrewBattle,
@@ -29,9 +30,13 @@ afterEach(async () => {
 const meta = () => battle.store.getMatchMeta(CREW_MATCH);
 const hostNow = async () => (await meta()).hostPlayerId;
 
-/** The clock moves on; the reconnect timers themselves do not fire. */
-function later(ms: number): void {
-  const now = Date.now() + ms;
+/**
+ * The clock stands `ms` after the last moment for the first host's return.
+ * The reconnect timers themselves do not fire.
+ */
+async function standAt(ms: number): Promise<void> {
+  const { firstHost } = await meta();
+  const now = Date.parse(firstHost!.claim!.returnBy) + ms;
   jest.spyOn(Date, 'now').mockReturnValue(now);
 }
 
@@ -86,7 +91,7 @@ describe('the first host of a hosted match', () => {
     expect(refusals(await battle.order('ally', takeOver))).toEqual([]);
     expect(refusals(await correctArmor('ally', 3))).toEqual([]);
 
-    later(RECONNECT_GRACE_MS - 1_000);
+    await standAt(-1);
     await battle.join('host');
 
     expect(await hostNow()).toBe('host');
@@ -106,13 +111,18 @@ describe('the first host of a hosted match', () => {
   it('does not get it back later, and is told who hosts', async () => {
     await open({ versus: true });
     await battle.drop('host');
-    later(RECONNECT_GRACE_MS + 1_000);
+    await standAt(1);
     await battle.join('host');
 
     expect(await hostNow()).toBe('guest');
     expect(told('guest')).toEqual([['host', 'guest', undefined]]);
     expect(told('host')).toEqual([['host', 'guest', undefined]]);
     expect(refusals(await correctArmor('host', 1))).toHaveLength(1);
+    // A later reload changes nothing and says nothing again.
+    await battle.drop('host');
+    await battle.join('host');
+    expect(await hostNow()).toBe('guest');
+    expect(told('host')).toEqual([]);
   });
 
   it('gets it back each time, also over a server restart', async () => {
@@ -151,7 +161,7 @@ describe('the first host of a hosted match', () => {
     for (const playerId of ['ally', 'guest']) await battle.drop(playerId);
     await battle.drop('host');
     expect(await hostNow()).toBe('rival');
-    later(RECONNECT_GRACE_MS + 1_000);
+    await standAt(1);
     await battle.join('host');
     await battle.drop('rival');
     expect(await hostNow()).toBe('host');
@@ -161,20 +171,37 @@ describe('the first host of a hosted match', () => {
     expect(await hostNow()).toBe('host');
   });
 
-  it('gets nothing back once the computer has their seat', async () => {
-    await open({ versus: true });
-    await battle.drop('host');
-    const { seats = [] } = await meta();
-    await battle.store.updateMatchMeta(CREW_MATCH, {
-      seats: seats.map((seat) =>
-        seat.slotId === 'alpha-1'
-          ? { ...seat, kind: 'ai', occupant: null }
-          : seat,
-      ),
-    });
-    await battle.join('host').catch(() => undefined);
-    expect(await hostNow()).toBe('guest');
-  });
+  it.each([true, false])(
+    'gets nothing back by watching once the computer has their seat, hidden information: %s',
+    async (fogOfWar) => {
+      await open({
+        versus: true,
+        meta: ({ coopMission: _mission, ...stored }) => ({
+          ...stored,
+          config: { ...stored.config, fogOfWar },
+        }),
+      });
+      await battle.drop('host');
+      const giveAway = { kind: 'MarkSeatAi', slotId: 'alpha-1' } as const;
+      expect(refusals(await battle.order('guest', giveAway))).toEqual([]);
+      // What the page of somebody who comes to watch writes.
+      const { seats = [] } = await meta();
+      await battle.store.updateMatchMeta(CREW_MATCH, {
+        seats: addSpectatorSeat(seats, {
+          playerId: 'host',
+          displayName: 'host',
+        }),
+      });
+      await battle.join('host');
+
+      expect(await hostNow()).toBe('guest');
+      expect(told('host')).toEqual([]);
+      const viewer = { principalId: 'host', role: 'player' } as const;
+      expect(fogAccess(await meta(), viewer)).toBe(
+        fogOfWar ? 'watcher' : 'all',
+      );
+    },
+  );
 
   it('keeps a watching game master in the match until they return', async () => {
     await open(ledByWatcher(false));
