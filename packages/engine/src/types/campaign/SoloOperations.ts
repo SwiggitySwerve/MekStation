@@ -4,6 +4,7 @@
  */
 import { z } from 'zod';
 
+import type { IEncounter } from '@/types/encounter';
 import type { IHouseRuleReview } from '@/utils/gameplay/houseRules';
 
 import { GRAVITY_RANGE } from '@/constants/scenario/battleConditions';
@@ -87,6 +88,13 @@ export interface ISoloOffer {
   /** The last mission's employer asks again; absent on any other offer. */
   readonly followUp?: true;
 }
+/** A battle edited after its review was prepared, with its settings now. */
+export interface ISoloEditedBattle {
+  readonly mapConfig: Omit<IEncounter['mapConfig'], 'board'>;
+  /** The name of a loaded board, which replaces the terrain. */
+  readonly mapName?: string;
+  readonly victoryConditions: IEncounter['victoryConditions'];
+}
 export type SoloOperationStatus =
   | {
       readonly kind: 'review';
@@ -94,6 +102,7 @@ export type SoloOperationStatus =
       readonly offer: ISoloOffer;
       readonly settings: SoloOperation;
       readonly opponents: readonly string[];
+      readonly edited?: ISoloEditedBattle;
     }
   | {
       readonly kind: 'unavailable';

@@ -6,7 +6,6 @@ import type {
   IGmPrivateMetadata,
   IGmPublicEffect,
 } from './GmInterventionAuthorityTypes';
-import type { IInterventionConflict } from './InterventionLedgerTypes';
 
 export type GmTimeCascadeInterventionDomain = 'time';
 
@@ -41,7 +40,6 @@ export interface IGmTimeCascadeInterventionCommandPayload {
   readonly privateMetadata: IGmPrivateMetadata;
   readonly publicSummary?: string;
   readonly visibleToPlayerIds?: readonly string[];
-  readonly conflicts?: readonly IInterventionConflict[];
 }
 
 export interface IGmTimeCascadeDaySummary {

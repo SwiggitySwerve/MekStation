@@ -102,7 +102,12 @@ export async function prepareCoopMission(
     campaign,
     missionKey,
     matchId,
-    encounter: buildLaunchEncounter(campaign, missionKey, input.battleKey),
+    encounter: buildLaunchEncounter(
+      campaign,
+      missionKey,
+      input.battleKey,
+      input.ground,
+    ),
     contributions,
     selectedUnits: roster.units,
     roster,

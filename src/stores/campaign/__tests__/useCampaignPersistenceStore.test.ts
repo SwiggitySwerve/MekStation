@@ -880,22 +880,20 @@ describe('useCampaignPersistenceStore', () => {
       });
     });
 
-    it('(SP02) a guest mirror sends the bearer stored for its host match', async () => {
-      mockStore.getState().switchCampaign({
-        ...campaign,
-        coopSession: createGuestCoopSession(MATCH, 'ROOM12'),
+    it("(SP02) a guest stays a guest when the host's record replaces theirs", async () => {
+      const guest = createGuestCoopSession(MATCH, 'ROOM12');
+      mockStore.getState().switchCampaign({ ...campaign, coopSession: guest });
+      useCampaignPersistenceStore.setState({
+        conflictServerRecord: buildSerializedCampaign(
+          { ...campaign, coopSession: createHostCoopSession('ROOM12', MATCH) },
+          'device-host',
+          2,
+        ),
       });
-      storeBearer(MATCH, 'wire-guest');
-      const fetchMock = jest
-        .spyOn(global, 'fetch')
-        .mockResolvedValue(
-          jsonResponse(200, buildSerializedCampaign(campaign, 'device-x', 1)),
-        );
 
-      useCampaignPersistenceStore.getState().markDirty();
-      await useCampaignPersistenceStore.getState().saveCampaign();
+      await useCampaignPersistenceStore.getState().resolveConflictTakeServer();
 
-      expect(lastPutHeaders(fetchMock).Authorization).toBe('Bearer wire-guest');
+      expect(mockStore.getState().campaign?.coopSession).toEqual(guest);
     });
 
     it('(SP03) a solo campaign, and a co-op campaign with no stored bearer, send none', async () => {

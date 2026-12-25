@@ -5,11 +5,14 @@ import type { IPSRTriggerTarget } from '@/types/gameplay/GameSessionStateTypes';
 export function projectPsrTriggerTarget(
   psr: IPSRTriggerTarget,
 ): IPSRTriggerTarget {
-  return psr.automaticFailure
-    ? { automaticFailure: true }
-    : psr.fixedTargetNumber !== undefined
-      ? { fixedTargetNumber: psr.fixedTargetNumber }
-      : {};
+  return {
+    ...(psr.automaticFailure
+      ? { automaticFailure: true }
+      : psr.fixedTargetNumber !== undefined
+        ? { fixedTargetNumber: psr.fixedTargetNumber }
+        : {}),
+    ...(psr.noGround ? { noGround: true } : {}),
+  };
 }
 
 /** The one PSRResolved payload arm rule: an automatic failure carries no

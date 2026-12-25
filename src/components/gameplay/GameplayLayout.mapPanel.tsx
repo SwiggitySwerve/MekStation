@@ -55,6 +55,7 @@ import { HexMapDisplay } from './HexMapDisplay/HexMapDisplay';
 import { useSelectedToken } from './HexMapDisplay/HexMapDisplay.derivedStateHooks';
 import { buildEffectiveHexTerrainFromProjectionFrame } from './HexMapDisplay/HexMapDisplay.stateDefaults';
 import { IncomingArtilleryLayer } from './HexMapDisplay/IncomingArtilleryLayer';
+import { ToldContactsLayer } from './HexMapDisplay/ToldContactsLayer';
 import { movementBudgets } from './MovementIntentComposer/movementDecision';
 import { FacingPickerOverlay } from './overlays/FacingPickerOverlay';
 import { PhysicalAttackIntentArrow } from './overlays/PhysicalAttackIntentArrow';
@@ -441,6 +442,7 @@ export function GameplayMapPanel({
         foregroundSvgChildren={
           <>
             <IncomingArtilleryLayer events={visibleEvents} />
+            <ToldContactsLayer fogView={session.currentState.fogView} />
             <BattleShotMarkers mapId={session.id} tokens={mapTokens} />
             <MovementCheckMarkers
               budget={budget}

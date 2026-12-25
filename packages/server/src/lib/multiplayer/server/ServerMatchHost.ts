@@ -774,6 +774,7 @@ export class ServerMatchHost {
       this.liveServedBranchId,
       this.journalAuthorityEnabled,
       this.deliveryCursors,
+      this.fogStreamChanges.last(playerId),
     );
   }
 
@@ -898,7 +899,7 @@ export class ServerMatchHost {
     const attached = this.lifecycle.attachedSockets();
     for (const playerId of new Set(attached.map((entry) => entry.playerId)))
       if (
-        this.fogStreamChanges.knows(playerId) &&
+        this.fogStreamChanges.last(playerId) !== undefined &&
         (await this.fogStreamChanges.changed(playerId))
       )
         changed.add(playerId);
@@ -1480,6 +1481,19 @@ export class ServerMatchHost {
       const previousBranch = this.liveServedBranchId;
       await this.retryPendingRewindRebuild(socket);
       await this.retryPendingPublication();
+      const streamNoted = this.fogStreamChanges.last(playerId) !== undefined;
+      const otherStream =
+        (await this.fogStreamChanges.changed(playerId)) &&
+        this.deliveryCursors.issued(playerId) > 0;
+      if (otherStream) {
+        this.deliveryCursors.forget(playerId);
+        // Only this join noticed: tabs that got the old stream start again too.
+        if (streamNoted)
+          await this.replayRebuiltStreamToAttachedViewers(
+            socket,
+            new Set([playerId]),
+          );
+      }
       const view = this.viewerHead(playerId);
       const streamGeneration = view?.streamGeneration;
       // A catch-up goes on from what this connection was handed. Read only
@@ -1502,10 +1516,6 @@ export class ServerMatchHost {
         heldStream === undefined &&
         (heldCursor !== undefined ||
           (lastSeq !== undefined && this.rewindResyncViewers.has(playerId)));
-      const otherStream =
-        (await this.fogStreamChanges.changed(playerId)) &&
-        this.deliveryCursors.issued(playerId) > 0;
-      if (otherStream) this.deliveryCursors.forget(playerId);
       const replacesStream =
         otherStream ||
         unmarkedResume ||

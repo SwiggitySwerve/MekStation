@@ -100,6 +100,9 @@ export const MAP_ARTILLERY_PAINT = {
   edge: '#4c0519',
 } as const;
 
+/** Places of units the player knows only from the game master. */
+export const MAP_TOLD_PAINT = { fill: '#c4b5fd', edge: '#2e1065' } as const;
+
 /** Hexes that burn, and hexes under smoke. */
 export const MAP_FIRE_PAINT = { fill: '#fde047', edge: '#7f1d1d' } as const;
 export const MAP_SMOKE_PAINT = { fill: '#e2e8f0', edge: '#334155' } as const;

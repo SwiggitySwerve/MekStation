@@ -1,6 +1,6 @@
 import type { ObjectiveSide } from '@/types/scenario/ScenarioInterfaces';
 
-import { isUnknownMinefield } from '@/lib/battle-session/hiddenMinefields';
+import { clearedInTheOpen } from '@/lib/battle-session/hiddenMinefields';
 /**
  * Battle-log sentences for everything outside the move, shoot, damage and
  * heat cycle: explosions, stand-ups, shutdowns, vehicles, infantry,
@@ -364,6 +364,9 @@ function equipmentOrderText(
   p: IEquipmentSwitchedPayload,
   name: (unitId: string) => string,
 ): string {
+  // Under fog the lighter may be missing; the units it lit are then our own.
+  if (!p.unitId)
+    return `An unseen unit lights up ${(p.litUnitIds ?? []).map(name).join(' and ')}`;
   if (p.weaponId && isSearchlightOrder(p.weaponId))
     return `${name(p.unitId)} ${searchlightOrderText(p.weaponId, p.on, name)}`;
   const ghost = ghostTargetOrder(p.weaponId);
@@ -587,10 +590,7 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
         ? `Minefield exploded at ${p.hex.q},${p.hex.r}`
         : p.reason === 'detection' && p.minefield?.revealed && p.hex
           ? `Active probe found a minefield at ${p.hex.q},${p.hex.r}`
-          : p.reason === 'clearing' &&
-              p.minefield &&
-              !isUnknownMinefield(p.minefield) &&
-              p.hex
+          : clearedInTheOpen(p) && p.hex
             ? `Shell cleared the minefield at ${p.hex.q},${p.hex.r}`
             : 'Minefield changed',
   ),
@@ -613,13 +613,13 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.GroundObjectPickedUp]: condition('Picked up an object'),
   [GameEventType.GroundObjectDropped]: condition('Dropped an object'),
   [GameEventType.RetreatTriggered]: condition<IRetreatTriggeredPayload>(
-    'Began to retreat',
-    (p) => `Began to retreat toward the ${p.edge} edge`,
+    'Withdrawing',
+    // Of an enemy only that it leaves is known, not where to.
+    (p) => (p.edge ? `Withdrawing: ${p.edge}` : 'Withdrawing'),
   ),
   [GameEventType.WithdrawalDeclared]: condition<IWithdrawalDeclaredPayload>(
     'Withdrawing',
-    (p) =>
-      `${p.declaredBy === 'forced' ? 'Forced to withdraw' : 'Withdrawing'} toward the ${p.edge} edge`,
+    (p) => (p.edge ? `Withdrawing: ${p.edge}` : 'Withdrawing'),
   ),
   [GameEventType.ForcedWithdrawalTriggered]:
     condition<IForcedWithdrawalTriggeredPayload>(

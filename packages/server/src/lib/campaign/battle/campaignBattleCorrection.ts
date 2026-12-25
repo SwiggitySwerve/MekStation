@@ -25,6 +25,7 @@ import {
   BattleCorrectionError,
   battleCorrectionLoss,
   battleResultSummary,
+  battlesGone,
   campaignBeforeBattle,
   canSpare,
 } from '@/lib/campaign/battle/battleCorrection';
@@ -46,6 +47,7 @@ import {
   readCampaign,
 } from '@/services/campaignPersistence/CampaignPersistenceService';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
+import { lostBattleIds } from '@/types/campaign/BattleCorrection';
 import { GameSide } from '@/types/gameplay';
 
 import type { ICampaignJournalEnvelope } from '../sync/JournalCampaignEventStore';
@@ -120,30 +122,47 @@ export function correctableBattles(
 }
 
 /**
- * What the correction changes in the salvage pool the players share. A hosted
- * battle's salvage is logged once, just before the battle counts, so the state
- * the campaign goes back to already holds what the first result brought.
+ * What going back to `save` changes in the salvage pool the players share. A
+ * hosted battle's salvage is logged once, just before the battle counts, so
+ * the state the campaign goes back to already holds what the first result of
+ * the corrected battle brought. It can also hold that of a battle in `gone`
+ * which ended at the same moment and counted just after; that is taken out, as
+ * long as the campaign keeps the save with its result.
  */
 function salvageChange(
   db: Database.Database,
   campaign: SalvageDiceCampaign,
-  matchId: string,
-  before: ICombatOutcome | undefined,
-  after: ICombatOutcome | undefined,
+  save: ICampaignBattleSave,
+  corrected: ICombatOutcome | undefined,
+  gone: readonly string[],
 ): number {
-  const logged = db
-    .prepare('SELECT 1 FROM campaign_combat_outcome_inbox WHERE outcome_id = ?')
-    .get(matchId);
-  if (!logged || !before || !after) return 0;
-  const salvageOf = (outcome: ICombatOutcome) =>
-    deriveCoopBattleConsequences({
+  const loggedAt = db
+    .prepare(
+      'SELECT last_stream_revision FROM campaign_combat_outcome_inbox WHERE outcome_id = ?',
+    )
+    .pluck();
+  /** Salvage of this result that the state gone back to holds. */
+  const held = (outcome: ICombatOutcome | undefined): number => {
+    const revision = outcome && loggedAt.get(outcome.matchId);
+    if (!outcome || !revision || Number(revision) > save.journalRevision)
+      return 0;
+    return deriveCoopBattleConsequences({
       outcome,
       campaign,
       playerSide: GameSide.Player,
       missionPayout: 0,
       designations: {},
     }).salvageValue;
-  return salvageOf(after) - salvageOf(before);
+  };
+  const resultOf = (id: string, from: ICampaignBattleSave | null) =>
+    from?.outcomes.find(({ matchId }) => matchId === id);
+  const lost = gone.reduce(
+    (sum, id) =>
+      sum + held(resultOf(id, readSaveBeforeBattle(db, campaign.id, id))),
+    0,
+  );
+  const first = corrected && resultOf(corrected.matchId, save);
+  return held(corrected) - held(first) - lost;
 }
 
 export interface ICorrectBattleRequest {
@@ -213,8 +232,11 @@ export async function correctCountedBattle({
       save,
       new Set([
         ...save.outcomes.map((one) => one.matchId),
-        ...(body.battleCorrections?.at(-1)?.lost.battleIds ?? []),
+        ...lostBattleIds(body),
       ]),
+      (current.body.rosterProjection?.pilots ?? []).map(
+        ({ pilotId }) => pilotId,
+      ),
     );
     dropBattleSaves(db, campaignId, save.record.version);
   };
@@ -232,9 +254,13 @@ export async function correctCountedBattle({
         salvageChange: salvageChange(
           db,
           { id: campaignId, rngSeed: body.rngSeed },
-          matchId,
-          save.outcomes.find((one) => one.matchId === matchId),
+          save,
           body.pendingBattleOutcomes?.find((one) => one.matchId === matchId),
+          battlesGone(
+            saved,
+            current.body,
+            save.outcomes.map((one) => one.matchId),
+          ),
         ),
       },
       alongside: after,
