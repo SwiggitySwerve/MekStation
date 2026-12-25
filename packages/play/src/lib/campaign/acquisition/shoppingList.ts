@@ -34,6 +34,19 @@ export function acquisitionInventoryId(requestId: string): string {
   return `acquisition-${requestId}`;
 }
 
+/** What a delivered order adds to stores. */
+export const deliveredLot = (
+  { id, partId, partName, quantity }: IAcquisitionRequest,
+  date: Date,
+): IPartsInventoryItem => ({
+  inventoryId: acquisitionInventoryId(id),
+  partId,
+  partName,
+  quantity,
+  source: 'acquisition',
+  acquiredAt: date.toISOString(),
+});
+
 export function createAcquisitionRequest(
   params: Pick<
     IAcquisitionRequest,

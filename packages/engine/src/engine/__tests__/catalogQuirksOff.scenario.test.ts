@@ -26,6 +26,7 @@ const battleOf = (name: string, rules: readonly string[] = []) => {
 
 const standUp = ({ state, movement }: ReturnType<typeof battleOf>) =>
   projectStandUpPsr({
+    grid: undefined,
     unitState: { ...state, prone: true },
     unitPiloting: 5,
     movementCapability: movement ?? undefined,

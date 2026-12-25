@@ -5,6 +5,7 @@
 import type { IAntiMekOrder } from '@/engine/aiLegAttack';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 
+import { holdsFireToLeave } from '@/engine/aiHoldFire';
 import {
   type IEnvironmentalConditions,
   type IGameEvent,
@@ -149,7 +150,12 @@ export function declareRunnerPhysicalAttack(
   // A swarming squad has no turn in the melee phase.
   if (
     isInactivePhysicalAttackUnit(unit) ||
-    swarmSitsOutPhase(unit, state.phase)
+    swarmSitsOutPhase(unit, state.phase) ||
+    (!options.antiMek &&
+      holdsFireToLeave(
+        { ...options, movementByUnit: options.movementCapabilitiesByUnit },
+        options.unitId,
+      ))
   )
     return [];
 

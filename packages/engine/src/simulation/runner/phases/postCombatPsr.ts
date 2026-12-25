@@ -173,6 +173,7 @@ export function runPSRPhase(options: {
       d6Roller: runtime.d6Roller,
       manifest: runtime.manifestsByUnit?.get(unitId),
       optionalRules: runtime.optionalRules,
+      grid: runtime.grid,
     });
 
     emitPsrResolvedEvents({
