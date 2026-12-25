@@ -36,13 +36,13 @@ import { slidingAfter } from './gameSessionMekSkid';
 import {
   type IMovesMines,
   lastMinedStep,
-  minesMetOnTheWay,
   minesOnTheWay,
 } from './gameSessionMoveMines';
 import { stopWhereMet, walkedTo } from './gameSessionMoveStop';
 import { resolvePSRNow } from './gameSessionPSRResolution';
 import { resolveVehicleControl } from './gameSessionVehicleSlide';
 import { coordToKey } from './hexMath';
+import { minesMetOnTheWay } from './minefields/mineState';
 
 /** The declared move being walked. */
 export interface IMidMove {

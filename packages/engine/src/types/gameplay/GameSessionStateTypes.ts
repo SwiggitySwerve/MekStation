@@ -447,6 +447,8 @@ export interface IUnitGameState {
     readonly hexesMoved: number;
     /** It set off a mine and is still up. */
     readonly mine?: true;
+    /** It found hidden mines on its way. */
+    readonly probe?: true;
   };
   /**
    * MP the unit's movement spent this turn and the turn before. Kept only for

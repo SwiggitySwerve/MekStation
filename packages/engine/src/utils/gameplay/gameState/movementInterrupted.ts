@@ -13,7 +13,12 @@ import { turretFacingAfterChassisTurn } from '../vehicleFiringArc';
 export function leavesMpToUse(
   cause: IMovementInterruptedPayload['cause'],
 ): boolean {
-  return cause === 'fall' || cause === 'sideslip' || cause === 'mine';
+  return (
+    cause === 'fall' ||
+    cause === 'sideslip' ||
+    cause === 'mine' ||
+    cause === 'probe'
+  );
 }
 
 /**
@@ -55,6 +60,7 @@ export function applyMovementInterrupted(
                 mpSpent: payload.mpSpent,
                 hexesMoved: payload.hexesMoved,
                 ...(payload.cause === 'mine' ? { mine: true as const } : {}),
+                ...(payload.cause === 'probe' ? { probe: true as const } : {}),
               },
             }
           : {}),

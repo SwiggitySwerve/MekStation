@@ -81,6 +81,10 @@ after them.
   the loop runs over a copy). If the blast came before its last step and it
   used less than its run MP, it acts again: `MovementInterrupted` with the cause
   `mine`. The computer and the simulator end the move there.
+- With the advanced probe rule the unit searches for hidden mines from every hex
+  it enters, before the mines of that hex. A find does not stop it either: it
+  walks on and acts again (`:4042`, `:1888`), with the cause `probe`. MegaMek
+  also gives that turn after a jump; here a jump ends the unit's movement.
 - A jump meets only the mine it lands on, and its rolls wait.
 
 Every battle says `minesMetOnTheWay` in its opening. One recorded before that

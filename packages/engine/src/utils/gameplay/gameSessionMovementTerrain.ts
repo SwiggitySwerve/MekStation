@@ -18,7 +18,7 @@ import {
   movementCheckEvent,
   walkMovementChecks,
 } from './gameSessionMidMoveChecks';
-import { minesMetOnTheWay } from './gameSessionMoveMines';
+import { minesMetOnTheWay } from './minefields/mineState';
 import { appendMovementMines } from './minefields/sessionMines';
 import {
   planDeclaredExtremeGravity,

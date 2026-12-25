@@ -309,6 +309,7 @@ const COMBAT_MOVEMENT_PAYLOAD_SCHEMAS = {
         'backing',
         'destroyed',
         'mine',
+        'probe',
       ]),
       at: hexCoordinateSchema,
       facing: facingSchema,

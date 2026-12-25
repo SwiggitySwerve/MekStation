@@ -136,7 +136,8 @@ export interface IMovementInterruptedPayload {
   /**
    * 'backing': a vehicle failed to back over a level and stayed put.
    * 'destroyed': a wall it broke through was the end of it.
-   * 'mine': it made the whole move over a blast and may act again.
+   * 'mine': its move is over, a blast on the way lets it act again.
+   * 'probe': the same, for hidden mines it found on the way.
    */
   readonly cause:
     | 'fall'
@@ -145,7 +146,8 @@ export interface IMovementInterruptedPayload {
     | 'bog-down'
     | 'backing'
     | 'destroyed'
-    | 'mine';
+    | 'mine'
+    | 'probe';
   /** Where the unit is now. */
   readonly at: IHexCoordinate;
   readonly facing: Facing;

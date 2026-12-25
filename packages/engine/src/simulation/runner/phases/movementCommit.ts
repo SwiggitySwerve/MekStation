@@ -13,8 +13,8 @@ import {
   type IMovementCapability,
   type IUnitPosition,
 } from '@/types/gameplay';
-import { minesMetOnTheWay } from '@/utils/gameplay/gameSessionMoveMines';
 import { hexEquals } from '@/utils/gameplay/hexMath';
+import { minesMetOnTheWay } from '@/utils/gameplay/minefields/mineState';
 import { groundEntries } from '@/utils/gameplay/minefields/sessionMines';
 import {
   clearPendingAltitudeControlMovementCost,
