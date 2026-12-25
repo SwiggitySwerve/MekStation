@@ -15,6 +15,7 @@ import type {
 import { IconButton } from '@/components/ui/IconButton';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { DEFAULT_MAP_LAYER_STATE } from '@/types/gameplay';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
 import { holdStatusLines } from '@/utils/gameplay/battlearmor/swarm';
 import { isPhaseActivationEligible } from '@/utils/gameplay/unitOperability';
 
@@ -389,17 +390,21 @@ export function WithdrawalTrailingActions({
           onDeclareWithdrawal={() => {}}
         />
       )}
-      {ownedInPlay && !selectedUnit.isWithdrawing && isPlayerTurn && (
-        <WithdrawDisclosure
-          unitId={selectedUnit.id}
-          onDeclareWithdrawal={(unitId, edge) => {
-            interactiveSession.declareWithdrawal(unitId, edge);
-            const state = useGameplayStore.getState();
-            if (state.interactiveSession === interactiveSession)
-              state.setSession(interactiveSession.getSession());
-          }}
-        />
-      )}
+      {/* An aircraft in flight leaves by its flight orders. */}
+      {ownedInPlay &&
+        !selectedUnit.isWithdrawing &&
+        !isInFlight(selectedUnit) &&
+        isPlayerTurn && (
+          <WithdrawDisclosure
+            unitId={selectedUnit.id}
+            onDeclareWithdrawal={(unitId, edge) => {
+              interactiveSession.declareWithdrawal(unitId, edge);
+              const state = useGameplayStore.getState();
+              if (state.interactiveSession === interactiveSession)
+                state.setSession(interactiveSession.getSession());
+            }}
+          />
+        )}
       <ConcedeButton
         interactiveSession={interactiveSession}
         sessionId={sessionId}

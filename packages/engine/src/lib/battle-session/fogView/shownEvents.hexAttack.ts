@@ -21,7 +21,8 @@ import {
 } from './shownEvents.rule';
 
 /** A shell that came down was seen by all, whoever fired it. */
-const hasLanded = ({ payload }: ICut): boolean => isRecord(payload.landed);
+const hasLanded = ({ payload }: ICut): boolean =>
+  payload.targetKind === 'artillery' && isRecord(payload.landed);
 
 /** Where a shell fell is for everyone; any other shot goes with the shooter. */
 const landing: Field = (value, cut) =>
@@ -72,7 +73,7 @@ export const HEX_ATTACK_RULES = {
     fields: {
       attackerId: BY,
       hex: landing,
-      landed: 'open',
+      landed: landing,
       firedTurn: BY,
       homing: homingTarget,
       spotter: { attacker: 'owner' },

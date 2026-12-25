@@ -27,14 +27,23 @@ const steady = {
   currentVelocity: 0,
 };
 
+const hover = {
+  path: [],
+  facings: [],
+  straightHexes: 0,
+  thrust: 0,
+  thrustInOneHex: 0,
+  descent: 0,
+};
+
 function modifier(
   state: Partial<IAerospaceCombatState> = {},
-  damageThisPhase = 1,
+  causes = 0,
   pilotWounds = 0,
 ): number {
   return aerospaceControlModifier({
     state: { ...steady, ...state } as IAerospaceCombatState,
-    damageThisPhase,
+    causes,
     pilotWounds,
   });
 }
@@ -147,15 +156,18 @@ describe('aerospaceControlModifier', () => {
     expect(modifier()).toBe(1);
   });
 
-  it('adds 1 for every full 20 damage this phase', () => {
-    expect([19, 20, 39, 40].map((damage) => modifier({}, damage))).toEqual([
-      1, 2, 2, 3,
-    ]);
+  it('adds what the causes of the turn add', () => {
+    expect(modifier({}, 2)).toBe(3);
+  });
+
+  it('adds 1 when the engine was pushed past its safe thrust', () => {
+    const flight = { ...hover, overThrust: true as const };
+    expect(modifier({ flight })).toBe(2);
   });
 
   it('adds avionics damage and pilot hits', () => {
     expect(modifier({ avionicsDamaged: true })).toBe(2);
-    expect(modifier({}, 1, 2)).toBe(3);
+    expect(modifier({}, 0, 2)).toBe(3);
   });
 
   it('adds the velocity above twice safe thrust', () => {

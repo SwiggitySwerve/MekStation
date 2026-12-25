@@ -4,6 +4,7 @@
  * Without such a declaration nothing is rolled or appended.
  */
 import type {
+  HexTargetKind,
   IGameEvent,
   IHexAttackDeclaredPayload,
   IHexAttackResolvedPayload,
@@ -16,6 +17,7 @@ import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 import { GameEventType, GamePhase } from '@/types/gameplay';
 import { entryAt } from '@/utils/indexed';
 
+import { isBombing } from './aerospace/bombs';
 import { isApolloGuided } from './apolloGuidance';
 import { isSupportShot } from './artillery/artillerySupport';
 import { artilleryWeapon, shellOfShot } from './artillery/artilleryWeapons';
@@ -30,6 +32,7 @@ import {
 } from './artilleryFlight';
 import { ammoFeedFault, explodeOnTwo } from './attackRollExplosion';
 import { jamOnAttackRoll, recordWeaponJam } from './autocannonJam';
+import { resolveBomb } from './bombAttack';
 import { harmInfantryInBuilding } from './buildingCollapse';
 import { isStrikeId } from './buildingStrikeOrder';
 import {
@@ -140,7 +143,7 @@ function hexShotDamage(input: {
 /** One weapon of one declaration. */
 function resolveHexShot<Log extends ICombatLog>(
   start: Log,
-  declared: IHexAttackDeclaredPayload,
+  declared: IHexAttackDeclaredPayload & { readonly targetKind: HexTargetKind },
   shot: IWeaponAttackData,
   diceRoller: DiceRoller,
   grid: IHexGrid | undefined,
@@ -446,12 +449,27 @@ export function resolveHexAttacks<Log extends ICombatLog>(
     )
     .reduce((board, event) => {
       const declared = event.payload as IHexAttackDeclaredPayload;
+      const { targetKind } = declared;
       // A strike waits for the melee phase (resolveBuildingStrikes).
       return declared.weaponAttacks
         .filter(({ weaponId }) => !isStrikeId(weaponId))
         .reduce(
           (next, shot) =>
-            resolveHexShot(next, declared, shot, diceRoller, grid),
+            isBombing(targetKind)
+              ? resolveBomb(
+                  next,
+                  { ...declared, targetKind },
+                  shot,
+                  diceRoller,
+                  grid,
+                )
+              : resolveHexShot(
+                  next,
+                  { ...declared, targetKind },
+                  shot,
+                  diceRoller,
+                  grid,
+                ),
           board,
         );
     }, session);

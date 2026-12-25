@@ -6,6 +6,7 @@ import React from 'react';
 
 import type { IQuickGameScenarioConfig } from '@/types/quickgame';
 
+import { loadFactionForces } from '@/constants/scenario/rats/factionForces';
 import { useQuickGameStore } from '@/stores/useQuickGameStore';
 
 import { QuickGameReview } from '../QuickGameReview';
@@ -20,6 +21,7 @@ const bv = (value: number) => `${value.toLocaleString()} BV`;
 async function review(
   config: Partial<IQuickGameScenarioConfig> = {},
   units = 2,
+  unitBV = 1897,
 ): Promise<void> {
   const store = useQuickGameStore.getState();
   store.startNewGame();
@@ -29,7 +31,7 @@ async function review(
       name: 'Atlas AS7-D',
       chassis: 'Atlas',
       variant: 'AS7-D',
-      bv: 1897,
+      bv: unitBV,
       tonnage: 100,
       gunnery: 4,
       piloting: 5,
@@ -42,6 +44,10 @@ async function review(
   render(<QuickGameReview />);
 }
 
+const idle = () =>
+  waitFor(() => expect(useQuickGameStore.getState().isLoading).toBe(false));
+
+beforeAll(loadFactionForces);
 afterEach(() => act(() => useQuickGameStore.getState().clearGame()));
 
 it('shows the asked-for and actual Battle Value, pilots and why they differ', async () => {
@@ -62,8 +68,8 @@ it('shows the asked-for and actual Battle Value, pilots and why they differ', as
 });
 
 it('says when the roster ran out of places', async () => {
-  // Pirates field light machines, so two units cannot reach twice an Atlas.
-  await review({ difficulty: 2, enemyFaction: 'PIRATES' }, 1);
+  // No two 'Mechs are worth twice a 6,000 BV unit.
+  await review({ difficulty: 2 }, 1, 6000);
   const { opFor } = game().scenario!;
   expect(opFor.units).toHaveLength(2);
   expect(opFor.totalBV).toBeLessThan(opFor.targetBV * 0.85);
@@ -81,6 +87,7 @@ it('draws another opponent and keeps the force, map and scenario', async () => {
   await userEvent.click(
     screen.getByRole('button', { name: 'Another Opponent' }),
   );
+  await idle();
   expect([...machines()].sort()).not.toEqual([...old].sort());
   const { scenario, opponentForce, ...rest } = game();
   const { scenario: oldScenario, opponentForce: _old, ...oldRest } = before;
@@ -100,4 +107,22 @@ it('expects the same Battle Value on the setup screen as the scenario asks for',
   expect(
     screen.getByText('Expected Opposition').nextElementSibling,
   ).toHaveTextContent(`~${bv(asked)}`);
+});
+
+it('keeps an edit made while the unit lists load, and leaves a closed game closed', async () => {
+  await review();
+  const store = () => useQuickGameStore.getState();
+  act(() => {
+    store().drawAnotherOpponent();
+    store().setScenarioConfig({ aiTier: 'Elite' });
+  });
+  await idle();
+  expect(game().scenarioConfig.aiTier).toBe('Elite');
+  expect(game().opponentForce!.units[0].gunnery).toBe(2);
+  act(() => {
+    store().generateScenario();
+    store().clearGame();
+  });
+  await idle();
+  expect(store().game).toBeNull();
 });

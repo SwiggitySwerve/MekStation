@@ -236,6 +236,7 @@ export const ATTACK_RULES = {
     modifiers: WORKING,
     range: BETWEEN,
     firingArc: ON,
+    strafing: BY,
   } satisfies Record<keyof IAttackDeclaredPayload, Field>),
   [GameEventType.AttacksRevealed]: publicRule({
     unitIds: (value, cut) =>

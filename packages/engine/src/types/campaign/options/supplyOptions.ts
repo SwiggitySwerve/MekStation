@@ -133,7 +133,7 @@ export const SUPPLY_OPTIONS = byKey([
   toggle(
     'useEraMods',
     'Use Era Modifiers',
-    "The faction's number for the era is added to maintenance checks, and a House Command that is not Capellan uses the one Davion, Kurita, Marik and Steiner share.",
+    "The faction's number for the era is added to maintenance checks and refit rolls, and a House Command that is not Capellan uses the one Davion, Kurita, Marik and Steiner share.",
   ),
   // 115 and 107.
   toggle(

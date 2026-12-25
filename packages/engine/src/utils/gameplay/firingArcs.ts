@@ -32,6 +32,20 @@ const ARC_HALF_WIDTHS = {
 // Arc Determination
 // =============================================================================
 
+/** Degrees from the facing to `target`, clockwise, from -180 to 180. */
+export function angleOffFacing(
+  { coord, facing }: Pick<IUnitPosition, 'coord' | 'facing'>,
+  target: IHexCoordinate,
+): number {
+  // Shared MegaMek-aligned hex geometry (hexMath.hexAngle): neighbor
+  // directions land on exact 60-degree increments, which the boundary
+  // comparisons below depend on.
+  let angle = hexAngle(coord, target) - facingToAngle(facing);
+  while (angle > 180) angle -= 360;
+  while (angle < -180) angle += 360;
+  return angle;
+}
+
 /**
  * Determine which arc a target is in relative to the attacker.
  *
@@ -71,16 +85,8 @@ export function determineArc(
     };
   }
 
-  // Shared MegaMek-aligned hex geometry (hexMath.hexAngle): neighbor
-  // directions land on exact 60-degree increments, which the boundary
-  // comparisons below depend on.
   const absoluteAngle = hexAngle(attacker.coord, target);
-  const facingAngle = facingToAngle(attacker.facing);
-
-  let relativeAngle = absoluteAngle - facingAngle;
-  while (relativeAngle > 180) relativeAngle -= 360;
-  while (relativeAngle < -180) relativeAngle += 360;
-
+  const relativeAngle = angleOffFacing(attacker, target);
   const absRelative = Math.abs(relativeAngle);
 
   let arc: FiringArc;

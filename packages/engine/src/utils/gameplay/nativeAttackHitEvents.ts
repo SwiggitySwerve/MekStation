@@ -55,6 +55,8 @@ export interface INativeAttackHit {
   readonly weaponData: IWeaponAttackData;
   readonly attackRollTotal: number;
   readonly toHitNumber: number;
+  /** A later group of a shot whose first group has hit already. */
+  readonly laterHit?: boolean;
   readonly attackDirection: VehicleAttackDirection;
   readonly ammoBinId?: string | null;
   readonly diceRoller: DiceRoller;
@@ -63,8 +65,11 @@ export interface INativeAttackHit {
   readonly physical?: boolean;
   /** A gas cloud, which open ground does not double on a platoon. */
   readonly gas?: boolean;
-  /** An artillery blast: a platoon takes double, every trooper of a squad all. */
-  readonly areaEffect?: boolean;
+  /**
+   * A blast, which harms a platoon twice as much and every trooper of a squad.
+   * It finds a platoon in the open always, or as the ground has it.
+   */
+  readonly areaEffect?: 'open' | 'terrain';
   /** A lance blow, which may pierce the armor it leaves. */
   readonly lance?: boolean;
   /** A melee blow that takes off the rotor of a VTOL it hits. */
@@ -159,7 +164,8 @@ export function resolveGroundedDropshipCoverHit(input: {
           sourceUnitId: attackerId,
           state: target.state,
           arc: hit.arc,
-          isTAC: hit.isTAC,
+          location: { direction: hit.direction, total: hit.roll.total },
+          unit: ship,
           damage,
           diceRoller: d6Roller,
         },
@@ -250,8 +256,8 @@ export function resolveNativeMeleeHitEvents(input: {
   readonly grid?: IHexGrid;
   readonly lance?: boolean;
   readonly gas?: boolean;
-  readonly areaEffect?: boolean;
   readonly fromFront?: boolean;
+  readonly areaEffect?: INativeAttackHit['areaEffect'];
   readonly destroysRotor?: boolean;
   /** The physical phase when left out. */
   readonly phase?: GamePhase;

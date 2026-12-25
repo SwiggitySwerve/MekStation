@@ -228,10 +228,12 @@ export function movedText({
   movementType,
   backward,
   backwardHexes,
+  flight,
 }: Pick<
   IMovementDeclaredPayload,
-  'movementType' | 'backward' | 'backwardHexes'
+  'movementType' | 'backward' | 'backwardHexes' | 'flight'
 >): string {
+  if (flight) return flight.exit ? 'Flew off the map' : 'Flew';
   const way = backward
     ? ' backwards'
     : backwardHexes
@@ -240,11 +242,21 @@ export function movedText({
   return `${MOVED[movementType] ?? 'Moved'}${way}`;
 }
 
+/** What a move used up: MP, or for a flight its speed, height and thrust. */
+export function moveCostText({
+  flight,
+  mpUsed,
+}: Pick<IMovementDeclaredPayload, 'flight' | 'mpUsed'>): string {
+  return flight
+    ? `velocity ${flight.velocity}, altitude ${flight.altitude}, thrust ${mpUsed}`
+    : `${mpUsed} MP`;
+}
+
 function formatMovementDeclared(event: IGameEvent): IEventFormatParts {
   const payload = event.payload as IMovementDeclaredPayload;
   return {
     unitId: payload.unitId,
-    text: `${movedText(payload)} (${payload.mpUsed} MP)`,
+    text: `${movedText(payload)} (${moveCostText(payload)})`,
   };
 }
 

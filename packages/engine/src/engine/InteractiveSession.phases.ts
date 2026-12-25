@@ -33,7 +33,6 @@ import {
   advancePhase,
   checkAndQueueDamagePSRs,
   lockAttack,
-  lockMovement,
   resolveAllPhysicalAttacks,
   resolveHeatPhase,
   resolvePendingPSRs,
@@ -57,6 +56,7 @@ import {
 import { burnUnitsInFire } from '@/utils/gameplay/unitsInFire';
 import { entryAt } from '@/utils/indexed';
 
+import { lockMovementOrFlyOn } from './InteractiveSession.actions.flight';
 import { missingDiceRoller } from './InteractiveSession.resolvers';
 import { resolveWeaponPhaseAttacks } from './resolveWeaponPhaseAttacks';
 
@@ -173,7 +173,10 @@ export function advanceInteractiveSessionPhase(
 
   if (phase === GamePhase.Movement) {
     // Lock any units that haven't been locked yet
-    if (!sequencedTurns) session = lockStragglers(session, lockMovement);
+    if (!sequencedTurns)
+      session = lockStragglers(session, (board, unitId) =>
+        lockMovementOrFlyOn(board, unitId, context.grid?.()),
+      );
     // Swarmed units that jumped try to shake their squads off.
     session = resolveJumpShakeOff(session, {
       d6Roller: context.d6RollerForResolvers() ?? missingDiceRoller,
@@ -305,6 +308,7 @@ export function advanceInteractiveSessionPhase(
     session = rollSessionControlRolls(
       session,
       context.d6RollerForResolvers() ?? missingDiceRoller,
+      context.grid?.(),
     );
     session = rollSessionPilotWakeUps(
       session,

@@ -33,6 +33,7 @@ import {
 } from './movement/occupancy';
 import { isMovementOccupant } from './movement/stacking';
 import {
+  type INativeAttackHit,
   hasNativeHitTable,
   resolveNativeMeleeHitEvents,
 } from './nativeAttackHitEvents';
@@ -232,9 +233,8 @@ export function struckInGroupsEvents(
     readonly fromFront?: boolean;
     /** Where the blow comes from when it is not the source's own hex. */
     readonly from?: IHexCoordinate;
-    /** An artillery blast. */
-    readonly areaEffect?: boolean;
     readonly table: PhysicalHitTable;
+    readonly areaEffect?: INativeAttackHit['areaEffect'];
   },
   options: { readonly d6Roller: D6Roller; readonly grid?: IHexGrid },
 ): readonly IGameEvent[] {
@@ -255,11 +255,11 @@ export function struckInGroupsEvents(
         roster: current.units,
         attackerId: sourceId,
         attackerPosition: blow.from ?? units[sourceId]?.position,
-        areaEffect: blow.areaEffect,
         targetState: target,
         damage,
         hitArc: arc,
         fromFront: blow.fromFront,
+        areaEffect: blow.areaEffect,
         d6Roller,
         grid,
       });

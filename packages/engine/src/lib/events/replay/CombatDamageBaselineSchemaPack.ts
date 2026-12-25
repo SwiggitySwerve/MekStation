@@ -165,6 +165,7 @@ const COMBAT_DAMAGE_PAYLOAD_SCHEMAS = {
       source: z.enum([
         'head_hit',
         'ammo_explosion',
+        'crew_critical',
         'mech_destruction',
         'fall',
         'heat',

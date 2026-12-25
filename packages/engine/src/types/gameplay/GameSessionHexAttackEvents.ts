@@ -7,11 +7,23 @@ import type { IHexCoordinate } from './HexGridInterfaces';
  */
 export type HexTargetKind = 'woods' | 'building' | 'ignite' | 'artillery';
 
-/** A unit's declared fire at a hex, with each weapon's target number. */
+/** How an aircraft drops bombs on a hex: out of a dive or in level flight. */
+export type BombingKind = 'dive-bomb' | 'altitude-bomb';
+
+/** High-explosive and cluster bombs. */
+export interface IBombLoad {
+  readonly he: number;
+  readonly cluster: number;
+}
+
+/**
+ * A unit's declared fire at a hex, with each weapon's target number. Of a
+ * bombing run there is one for each hex, with one shot for each bomb.
+ */
 export interface IHexAttackDeclaredPayload {
   readonly attackerId: string;
   readonly hex: IHexCoordinate;
-  readonly targetKind: HexTargetKind;
+  readonly targetKind: HexTargetKind | BombingKind;
   readonly range: number;
   readonly weaponAttacks: readonly IWeaponAttackData[];
   /** Indirect artillery: the friends that see the hex now. */
@@ -32,7 +44,7 @@ export interface IArtilleryFiredPayload {
 export interface IHexAttackResolvedPayload {
   readonly attackerId: string;
   readonly hex: IHexCoordinate;
-  readonly targetKind: HexTargetKind;
+  readonly targetKind: HexTargetKind | BombingKind;
   readonly weaponId: string;
   readonly weaponName: string;
   readonly roll: number;
@@ -41,7 +53,10 @@ export interface IHexAttackResolvedPayload {
   readonly damage: number;
   readonly heat: number;
   readonly shotsFired: number;
-  /** Where an artillery shell came down; absent when nothing landed on the map. */
+  /**
+   * Where an artillery shell, or a bomb that missed, came down; absent when
+   * nothing landed on the map.
+   */
   readonly landed?: IHexCoordinate;
   /** The turn an indirect shell was fired; absent when it lands at once. */
   readonly firedTurn?: number;

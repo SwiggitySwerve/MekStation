@@ -242,6 +242,7 @@ const COMBAT_RANGED_PAYLOAD_SCHEMAS = {
       modifiers: z.array(toHitModifierSchema),
       range: z.enum(['short', 'medium', 'long', 'extreme']).optional(),
       firingArc: arcLiteralSchema.optional(),
+      strafing: z.literal(true).optional(),
     })
     .strict(),
   [GameEventType.AttackInvalid]: z
@@ -288,7 +289,14 @@ const COMBAT_RANGED_PAYLOAD_SCHEMAS = {
     .object({
       attackerId: z.string(),
       hex: hexCoordinateSchema,
-      targetKind: z.enum(['woods', 'building', 'ignite', 'artillery']),
+      targetKind: z.enum([
+        'woods',
+        'building',
+        'ignite',
+        'artillery',
+        'dive-bomb',
+        'altitude-bomb',
+      ]),
       range: finiteNumber,
       weaponAttacks: z.array(weaponAttackDataSchema),
       spotterIds: z.array(z.string()).optional(),
@@ -307,7 +315,14 @@ const COMBAT_RANGED_PAYLOAD_SCHEMAS = {
     .object({
       attackerId: z.string(),
       hex: hexCoordinateSchema,
-      targetKind: z.enum(['woods', 'building', 'ignite', 'artillery']),
+      targetKind: z.enum([
+        'woods',
+        'building',
+        'ignite',
+        'artillery',
+        'dive-bomb',
+        'altitude-bomb',
+      ]),
       weaponId: z.string(),
       weaponName: z.string(),
       roll: finiteNumber,

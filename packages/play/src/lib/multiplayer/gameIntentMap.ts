@@ -18,7 +18,10 @@
  */
 
 import type { IVolleyGroup } from '@/engine/InteractiveSession.actions.attack';
+import type { IStrafeOrder } from '@/engine/InteractiveSession.strafing';
 import type { IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
+import type { IAircraftOrders } from '@/utils/gameplay/aerospace/flightState';
+import type { IBombOrder } from '@/utils/gameplay/bombAttack';
 import type { IHexAttackOrder } from '@/utils/gameplay/hexAttack';
 
 import { PHYSICAL_ATTACK_LIMBS } from '@/types/gameplay/GameSessionAttackEvents';
@@ -32,9 +35,12 @@ import {
 import {
   AttackIntentSchema,
   HexAttackIntentSchema,
+  BombIntentSchema,
+  StrafeIntentSchema,
   ClearWeaponJamIntentSchema,
   SwitchEquipmentIntentSchema,
   UnitOrderIntentSchema,
+  FlyIntentSchema,
   C3NetworkIntentSchema,
   ChangeAltitudeIntentSchema,
   MoveIntentSchema,
@@ -114,6 +120,11 @@ export interface ISwitchEquipmentPayload {
 export interface IUnitOrderPayload {
   readonly unitId: string;
   readonly order: UnitOrder;
+}
+
+export interface IFlyPayload {
+  readonly unitId: string;
+  readonly orders: IAircraftOrders;
 }
 
 export interface IChooseC3NetworkPayload {
@@ -268,6 +279,13 @@ export function unitOrderIntent(
   return { type: 'giveUnitOrder', payload, authorPeerId };
 }
 
+export function flyIntent(
+  authorPeerId: string,
+  payload: IFlyPayload,
+): IGameIntent {
+  return { type: 'fly', payload, authorPeerId };
+}
+
 export function chooseC3NetworkIntent(
   authorPeerId: string,
   payload: IChooseC3NetworkPayload,
@@ -288,6 +306,20 @@ export function declareHexAttackIntent(
 ): IGameIntent {
   const order = { ...payload, kind: 'HexAttack' as const };
   return { type: 'declareHexAttack', payload: order, authorPeerId };
+}
+
+export function strafeIntent(
+  authorPeerId: string,
+  payload: IStrafeOrder,
+): IGameIntent {
+  return { type: 'strafe', payload, authorPeerId };
+}
+
+export function bombIntent(
+  authorPeerId: string,
+  payload: IBombOrder,
+): IGameIntent {
+  return { type: 'bomb', payload, authorPeerId };
 }
 
 export function declarePhysicalIntent(
@@ -386,11 +418,14 @@ const SERVER_INTENT_MAPPERS: Partial<
     parsedAs('SwitchEquipment', SwitchEquipmentIntentSchema)(payload),
   giveUnitOrder: (payload) =>
     parsedAs('UnitOrder', UnitOrderIntentSchema)(payload),
+  fly: (payload) => parsedAs('Fly', FlyIntentSchema)(payload),
   chooseC3Network: (payload) =>
     parsedAs('ChooseC3Network', C3NetworkIntentSchema)(payload),
   declareAttack: toAttackIntent,
   declareHexAttack: (payload) =>
     HexAttackIntentSchema.safeParse(payload).data ?? null,
+  strafe: (payload) => parsedAs('Strafe', StrafeIntentSchema)(payload),
+  bomb: (payload) => parsedAs('Bomb', BombIntentSchema)(payload),
   declarePhysical: toPhysicalIntent,
   requestSpot: toRequestSpotIntent,
   endPhase: (payload) => {

@@ -110,6 +110,16 @@ export const excludedEntries: readonly ExcludedScreenEntry[] = [
       'e2e/multiplayer-live-vault-auth.spec.ts already goes through this page.',
   },
   {
+    id: 'excluded-multiplayer-joined',
+    class: 'excluded',
+    label: 'game joined on another computer',
+    manifestPaths: ['/multiplayer/joined/[matchId]'],
+    reason:
+      "Shows a game kept from another computer's MekStation, which no pack seeds.",
+    followUp:
+      'e2e/home-door-own-mekstation.spec.ts joins such a game and opens this page.',
+  },
+  {
     id: 'excluded-multiplayer-lobby',
     class: 'excluded',
     label: 'multiplayer lobby',

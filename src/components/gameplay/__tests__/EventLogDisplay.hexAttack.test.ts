@@ -48,3 +48,12 @@ it('says that a homing round found no mark', () => {
   const homing = { targetKind: 'artillery', homing: {} } as const;
   expect(row(false, homing).text).toContain('no unit marked by TAG nearby');
 });
+
+it('says where a bomb came down', () => {
+  const bomb = { targetKind: 'dive-bomb', weaponName: 'HE Bomb' } as const;
+  expect(row(true, bomb).text).toContain('Atlas: HE Bomb hit 0,3');
+  expect(row(false, { ...bomb, landed: { q: 1, r: 2 } }).text).toContain(
+    'HE Bomb missed 0,3 and fell at 1,2',
+  );
+  expect(row(false, bomb).text).toContain('missed 0,3 and fell off the map');
+});

@@ -91,29 +91,28 @@ function reportDamage(
   );
 }
 
-type IPlatoonHitKind = Pick<INativeAttackHit, 'gas' | 'areaEffect'>;
-
 /** Troopers a hit of `points` kills, never more than are left. */
 export function platoonLosses(
   target: Pick<IUnitGameState, 'position' | 'abilities' | 'structure'>,
   { damageDivisor }: Pick<IInfantryCombatState, 'damageDivisor'>,
   points: number,
   grid: INativeAttackHit['grid'],
-  { gas = false, areaEffect = false }: IPlatoonHitKind = {},
+  { areaEffect, gas }: Pick<INativeAttackHit, 'areaEffect' | 'gas'> = {},
 ): number {
   const casualties = platoonCasualties({
     points,
     // ToxinAttackAction's hit ignores the doubling (TWGameManager.java:13946).
     inOpen:
-      !gas &&
-      isPlatoonInOpen({
-        terrainTypes: terrainFeaturesAt(grid, target.position).map(
-          ({ type }) => type,
-        ),
-        abilities: target.abilities ?? [],
-      }),
+      areaEffect === 'open' ||
+      (!gas &&
+        isPlatoonInOpen({
+          terrainTypes: terrainFeaturesAt(grid, target.position).map(
+            ({ type }) => type,
+          ),
+          abilities: target.abilities ?? [],
+        })),
     damageDivisor,
-    areaEffect,
+    areaEffect: areaEffect !== undefined,
   });
   return Math.min(casualties, target.structure[PLATOON_LOCATION] ?? 0);
 }
@@ -176,8 +175,8 @@ export function rollTrooper(
 }
 
 /**
- * One hit on a squad: one trooper, or every one under an artillery blast
- * (AreaEffectHelper.java:686-694). Damage past his armor kills him and
+ * One hit on a squad: on the trooper a die names or, from a blast, on every
+ * one of them (AreaEffectHelper.java:680-690). Damage past his armor kills him and
  * the rest is lost. Shots of one phase land together, so a squad an earlier one
  * wiped out can be hit again: that is recorded without damage, because the
  * record carries the shooter's heat.
@@ -198,36 +197,37 @@ export function emitSquadAttackHit(
     return undefined;
   }
   if (isInfernoShot(input.weaponData)) return burnSquad(input, alive, output);
-  const { damage } = input.weaponData;
   const struck = input.areaEffect
     ? alive
     : [rollTrooper(alive, input.d6Roller)];
-  reportHit(input, output, struck[0], damage);
-  if (damage <= 0) return undefined;
   let left = alive.length;
   for (const location of struck)
-    if (strikeTrooper(input, output, location, left - 1)) left -= 1;
+    if (hitTrooper(input, output, location, left - 1)) left--;
   return left === 0 ? 'damage' : undefined;
 }
 
-/** Damage one trooper; true when it kills him. */
-function strikeTrooper(
+/** Hit one trooper; `survivors` are left if it kills him, which it returns. */
+function hitTrooper(
   input: INativeAttackHit,
   output: INativeHitEventWriter,
   location: string,
-  survivingTroopers: number,
+  survivors: number,
 ): boolean {
+  const { armor } = input.targetState;
   const { damage } = input.weaponData;
-  const plate = input.targetState.armor[location] ?? 0;
+  const plate = armor[location] ?? 0;
   const killed = damage > plate;
+  reportHit(input, output, location, damage);
+  if (damage <= 0) return false;
   reportDamage(input, output, {
     location,
     damage: Math.min(damage, plate + 1),
     armor: Math.max(0, plate - damage),
     structure: killed ? 0 : 1,
   });
-  if (killed) reportTrooperKilled(input, output, location, survivingTroopers);
-  return killed;
+  if (!killed) return false;
+  reportTrooperKilled(input, output, location, survivors);
+  return true;
 }
 
 function reportTrooperKilled(

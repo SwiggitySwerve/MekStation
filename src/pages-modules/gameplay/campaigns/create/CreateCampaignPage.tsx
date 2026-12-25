@@ -2,7 +2,7 @@ import { useRouter } from 'next/router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { useToast } from '@/components/shared/Toast';
-import { Button, Notice, PageLayout, StepIndicator } from '@/components/ui';
+import { Notice, PageLayout, StepIndicator } from '@/components/ui';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { CampaignPreset, ALL_PRESETS } from '@/types/campaign/CampaignPreset';
 import { CampaignType } from '@/types/campaign/CampaignType';
@@ -14,6 +14,7 @@ import type {
   SelectedUnit,
 } from './CreateCampaignPage.types';
 
+import { CampaignWizardActions } from './CreateCampaignPage.actions';
 import {
   useCampaignKind,
   useCampaignRosterDraft,
@@ -40,6 +41,7 @@ import {
   forgetFailedCreation,
   submitCampaignCreation,
 } from './CreateCampaignPage.submit';
+import { unitYearProblem } from './CreateCampaignPage.utils';
 
 const WIZARD_STEPS = ['Basic Info', 'Type', 'Preset', 'Roster', 'Review'];
 
@@ -70,15 +72,6 @@ interface StepContentInput extends Pick<
   onHomeFactionChange: (faction: string) => void;
   startDate: string;
   onStartDateChange: (day: string) => void;
-}
-
-interface CampaignWizardActionsProps {
-  currentStep: number;
-  isSubmitting: boolean;
-  onBack: () => void;
-  onCancel: () => void;
-  onNext: () => void;
-  onSubmit: () => void;
 }
 
 function renderStepContent({
@@ -139,6 +132,7 @@ function renderStepContent({
     case 3:
       return (
         <RosterStep
+          startDate={startDate}
           selectedUnits={selectedUnits}
           selectedPilots={selectedPilots}
           pilotAssignments={pilotAssignments}
@@ -169,52 +163,6 @@ function renderStepContent({
     default:
       return null;
   }
-}
-
-function CampaignWizardActions({
-  currentStep,
-  isSubmitting,
-  onBack,
-  onCancel,
-  onNext,
-  onSubmit,
-}: CampaignWizardActionsProps): React.ReactElement {
-  const isFirstStep = currentStep === 0;
-  const isReviewStep = currentStep === WIZARD_STEPS.length - 1;
-
-  return (
-    <div className="mx-auto flex max-w-3xl justify-between">
-      <Button
-        type="button"
-        variant="ghost"
-        onClick={isFirstStep ? onCancel : onBack}
-        data-testid={isFirstStep ? 'wizard-cancel-btn' : 'wizard-back-btn'}
-      >
-        {isFirstStep ? 'Cancel' : 'Back'}
-      </Button>
-
-      {isReviewStep ? (
-        <Button
-          type="button"
-          variant="primary"
-          onClick={onSubmit}
-          disabled={isSubmitting}
-          data-testid="wizard-submit-btn"
-        >
-          {isSubmitting ? 'Creating...' : 'Create Campaign'}
-        </Button>
-      ) : (
-        <Button
-          type="button"
-          variant="primary"
-          onClick={onNext}
-          data-testid="wizard-next-btn"
-        >
-          Continue
-        </Button>
-      )}
-    </div>
-  );
 }
 
 export default function CreateCampaignPage(): React.ReactElement {
@@ -251,6 +199,7 @@ export default function CreateCampaignPage(): React.ReactElement {
       campaignName: name,
       startDate,
       campaignType,
+      rosterProblem: unitYearProblem(selectedUnits, startDate),
     });
 
   const selectedPresetDef = useMemo(() => {
@@ -404,6 +353,7 @@ export default function CreateCampaignPage(): React.ReactElement {
 
       <CampaignWizardActions
         currentStep={currentStep}
+        stepCount={WIZARD_STEPS.length}
         isSubmitting={soloDerivation ? soloSubmit.isSubmitting : isSubmitting}
         onBack={handleBack}
         onCancel={handleCancel}

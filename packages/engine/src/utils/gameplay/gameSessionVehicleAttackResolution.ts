@@ -352,7 +352,7 @@ function strikeVehicle(
     armorTypeByLocation: unit.armorTypeByLocation,
     armoredMotiveSystem: definition?.vehicleInit?.armoredMotiveSystem,
     physical: physical && !params.areaEffect,
-    areaEffect: params.areaEffect,
+    areaEffect: params.areaEffect !== undefined,
     energy: hitKind === 'energy',
     armorPiercing: hitKind === 'armor-piercing',
     antiArmor: hitKind === 'anti-armor',

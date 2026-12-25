@@ -447,9 +447,8 @@ export class SimulationRunner {
       currentState = { ...currentState, phase: GamePhase.End };
       currentState = synchronizeNativeRunnerHeat(currentState);
       currentState = runControlRollPhase({
+        ...fallContext,
         state: currentState,
-        events,
-        gameId,
         random,
       });
       currentState = runWithdrawalPhase(currentState, fallContext, settings);

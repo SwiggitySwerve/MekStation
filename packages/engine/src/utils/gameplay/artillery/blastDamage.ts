@@ -183,7 +183,7 @@ export function artilleryBlastEvents(
             : calculateFiringArc(center, unit.position, unit.facing),
           fromFront: hexEquals(center, unit.position),
           table: 'normal',
-          areaEffect: true,
+          areaEffect: 'terrain',
         },
         { d6Roller, grid: now },
       ).reduce(appendEvent, current);

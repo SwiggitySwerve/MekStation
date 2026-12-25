@@ -221,8 +221,11 @@ const NO_SUCH_TARGET: Record<TerrainTargetKind, string> = {
   ignite: 'That hex cannot be set on fire',
 };
 
-function unitBlockedReason(context: IHexAttackContext): string | undefined {
-  const { session, attackerId, grid, hex, targetKind } = context;
+/** Why the unit gives no order to fire now, whatever its target. */
+export function cannotFireReason(
+  session: IHexFireLog,
+  attackerId: string,
+): string | undefined {
   if (session.currentState.phase !== GamePhase.WeaponAttack)
     return 'Not in the weapon attack phase';
   const unit = session.currentState.units[attackerId];
@@ -242,6 +245,14 @@ function unitBlockedReason(context: IHexAttackContext): string | undefined {
     demolitionBlockedReason(unit);
   if (held) return held;
   if (unit.sprintedThisTurn) return 'A sprinting unit cannot fire';
+  return undefined;
+}
+
+function unitBlockedReason(context: IHexAttackContext): string | undefined {
+  const { session, attackerId, grid, hex, targetKind } = context;
+  const idle = cannotFireReason(session, attackerId);
+  const unit = session.currentState.units[attackerId];
+  if (idle || !unit) return idle ?? 'This unit cannot fire';
   const kind = unit.combatState?.kind;
   if (kind === 'aero') return 'Aircraft cannot shoot at a hex';
   if (

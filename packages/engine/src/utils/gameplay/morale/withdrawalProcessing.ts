@@ -24,6 +24,7 @@ import type { GameSide, IGameSession, IUnitGameState } from '@/types/gameplay';
 import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
 import { hasReachedEdge, resolveEdge } from '@/simulation/ai/RetreatAI';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
 import {
   createForcedWithdrawalTriggeredEvent,
   createUnitRetreatedEvent,
@@ -148,6 +149,8 @@ export function applyWithdrawalEdgeExits<Log extends ICombatLog>(
     const unit = updated.currentState.units[unitId];
     if (!unit) continue;
     if (!getUnitOperability(unit).onField) continue;
+    // An aircraft leaves by its flight (gameSessionControlRolls.ts).
+    if (isInFlight(unit)) continue;
     if (!unit.isWithdrawing && !unit.isRetreating) continue;
     if (!unit.retreatTargetEdge) continue;
     if (

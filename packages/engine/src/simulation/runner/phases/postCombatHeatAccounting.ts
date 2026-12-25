@@ -11,6 +11,7 @@ import {
   type IHexGrid,
   type IUnitGameState,
 } from '@/types/gameplay';
+import { isRepresentedAerospaceAirborne } from '@/utils/gameplay/combatAirborne';
 import { tracksHeat } from '@/utils/gameplay/damage/plasmaCannon';
 import { externalHeatTaken } from '@/utils/gameplay/damage/targetHeat';
 import { empInterferenceHeat } from '@/utils/gameplay/empInterference';
@@ -181,15 +182,16 @@ export function computeHeatAccounting(options: {
     unit.heatSinkType,
     componentDamage.heatSinksDestroyed,
   );
-  const terrainHeatEffect = grid
-    ? getGridTerrainHeatEffect(
-        grid,
-        unit.position,
-        baseDissipation,
-        unit.prone,
-        legHeatSinkCapacity(unit, options.manifest),
-      )
-    : 0;
+  const terrainHeatEffect =
+    grid && !isRepresentedAerospaceAirborne(unit)
+      ? getGridTerrainHeatEffect(
+          grid,
+          unit.position,
+          baseDissipation,
+          unit.prone,
+          legHeatSinkCapacity(unit, options.manifest),
+        )
+      : 0;
   const environmentHeat = Math.max(0, terrainHeatEffect);
   const waterBonus = Math.max(0, -terrainHeatEffect);
   const environmentalModifier =

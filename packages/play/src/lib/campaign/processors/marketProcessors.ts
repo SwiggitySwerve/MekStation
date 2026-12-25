@@ -51,6 +51,15 @@ import {
 // =============================================================================
 
 /**
+ * Whether processing `date` draws new units, which needs the factions' tables
+ * (loadStarMap).
+ */
+export function refreshesUnitMarket(campaign: ICampaign, date: Date): boolean {
+  const method = campaign.options.unitMarketMethod;
+  return isFirstOfMonth(date) && !!method && method !== 'none';
+}
+
+/**
  * Refreshes the unit market on the first of each month.
  *
  * Checks `campaign.options.unitMarketMethod` — skips if 'none' or undefined.
@@ -65,12 +74,7 @@ export const unitMarketProcessor: IDayProcessor = {
 
   process(campaign: ICampaign, date: Date): IDayProcessorResult {
     campaign = normalizeMarketOffers(campaign, date);
-    const method = campaign.options.unitMarketMethod;
-    if (!method || method === 'none') {
-      return { events: [], campaign };
-    }
-
-    if (!isFirstOfMonth(date)) {
+    if (!refreshesUnitMarket(campaign, date)) {
       return { events: [], campaign };
     }
 

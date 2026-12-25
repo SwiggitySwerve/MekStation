@@ -226,17 +226,18 @@ describe('stealth armor beyond Meks', () => {
   });
 
   it('hides a Cheetah fighter and heats it by 10', () => {
-    expect(shootStealth(CHEETAH, 6)).toEqual({
+    expect(shootStealth(CHEETAH, 1)).toEqual({
       mayOrder: true,
-      stealthToHit: 1,
+      // One hex and altitude 4 make long range.
+      stealthToHit: 2,
       heat: 10,
     });
   });
 
   it('costs a conventional fighter no heat', () => {
-    expect(shootStealth(DRAKE, 6)).toEqual({
+    expect(shootStealth(DRAKE, 1)).toEqual({
       mayOrder: true,
-      stealthToHit: 1,
+      stealthToHit: 2,
       heat: 0,
     });
   });

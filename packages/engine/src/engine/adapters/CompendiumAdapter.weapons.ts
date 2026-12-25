@@ -207,6 +207,16 @@ function equipmentWeaponId(item: AdaptableEquipmentItem): string | undefined {
   );
 }
 
+/** The arc of an aircraft's mount, from where its unit file puts it. */
+export function aerospaceMountArc(location: string | undefined): AerospaceArc {
+  if (!location) throw new TypeError('Missing aerospace weapon location');
+  const arc =
+    normalizeArcLocation(location) ??
+    normalizeArcLocation(resolveAerospaceContractArc(location));
+  if (!arc) throw new TypeError(`Unknown aerospace weapon arc: ${location}`);
+  return arc;
+}
+
 function weaponMountArcsFromEquipment(
   item: AdaptableEquipmentItem,
   unitData: Record<string, unknown>,
@@ -218,24 +228,24 @@ function weaponMountArcsFromEquipment(
   | 'vehicleIsTurretMounted'
 > {
   if (isAerospaceUnitType({ unitType: stringField(unitData, 'unitType') })) {
-    const location = stringField(
-      item,
-      'location',
-      'mountLocation',
-      'locationKey',
+    const arc = aerospaceMountArc(
+      stringField(item, 'location', 'mountLocation', 'locationKey'),
     );
-    if (!location) throw new TypeError('Missing aerospace weapon location');
-    const arc =
-      normalizeArcLocation(location) ??
-      normalizeArcLocation(resolveAerospaceContractArc(location));
-    if (!arc) throw new TypeError(`Unknown aerospace weapon arc: ${location}`);
+    // Wing guns fire ahead, or behind when mounted so (Aero.java:1244-1257);
+    // which half of that arc a wing covers is in weaponMountFiringArc.ts.
+    const wing = equipmentBooleanField(item, 'isRearMounted')
+      ? [FiringArc.Rear]
+      : [FiringArc.Front];
+    const spheroid = /spheroid/i.test(
+      stringField(unitData, 'motionType') ?? '',
+    );
     const mapping: Record<AerospaceArc, readonly FiringArc[]> = {
       [AerospaceArc.NOSE]: [FiringArc.Front],
       [AerospaceArc.AFT]: [FiringArc.Rear],
-      [AerospaceArc.LEFT_WING]: [FiringArc.Left],
-      [AerospaceArc.LEFT_SIDE]: [FiringArc.Left],
-      [AerospaceArc.RIGHT_WING]: [FiringArc.Right],
-      [AerospaceArc.RIGHT_SIDE]: [FiringArc.Right],
+      [AerospaceArc.LEFT_WING]: wing,
+      [AerospaceArc.LEFT_SIDE]: spheroid ? [FiringArc.Left] : wing,
+      [AerospaceArc.RIGHT_WING]: wing,
+      [AerospaceArc.RIGHT_SIDE]: spheroid ? [FiringArc.Right] : wing,
       [AerospaceArc.FUSELAGE]: Object.values(FiringArc),
     };
     const mountingArcs = mapping[arc];
