@@ -150,6 +150,9 @@ export interface IAIUnitState {
   /** Where the battle's mission wants it; absent, it simply fights. */
   readonly missionGoal?: import('./AIMissionGoal').MissionGoal;
 
+  /** Where it looks for the enemy while its side sees none (`aiSearch.ts`). */
+  readonly searchHex?: import('@/types/gameplay').IHexCoordinate;
+
   /** Its side, the bins it fires from, and the teams with a homing pod on it. */
   readonly side?: import('@/types/gameplay').GameSide;
   readonly ammoState?: Readonly<

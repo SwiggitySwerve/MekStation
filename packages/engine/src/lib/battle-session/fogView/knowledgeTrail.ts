@@ -47,4 +47,12 @@ export class KnowledgeTrail {
     this.steps = steps;
     return knowledge;
   }
+
+  /** The battle at its opening and at the end of each turn, the last one so far. */
+  public turns(): readonly IGameState[] {
+    const states = this.steps.map(({ state }) => state);
+    return states.filter(
+      ({ turn }, index) => index === 0 || turn !== states[index + 1]?.turn,
+    );
+  }
 }
