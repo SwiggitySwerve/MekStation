@@ -246,6 +246,7 @@ describe('planMovementTerrainEffects (shared movement terrain PSR producer)', ()
     const turnAfter = (moved: number): TerrainBearingMovementStep[] => [
       ...Array.from({ length: moved }, (_, index) => forward(index, C, C)),
       { kind: 'turn', index: moved, at: A },
+      forward(moved + 1, A, B),
     ];
     const cases = [
       [1, -1],
@@ -414,6 +415,7 @@ describe('terrain PSR fall eligibility (MegaMek Mek.canFall and checkWaterMove)'
       forward(1, C, C),
       forward(2, C, C),
       { kind: 'turn', index: 3, at: A } as TerrainBearingMovementStep,
+      forward(4, A, B),
     ],
     movementType: MovementType.Run,
   };

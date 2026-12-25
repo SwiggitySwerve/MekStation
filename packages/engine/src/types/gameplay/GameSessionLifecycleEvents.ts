@@ -76,6 +76,12 @@ export interface IGameCreatedPayload {
    * recorded before this does not carry it.
    */
   readonly wholeTorsoLoss?: true;
+  /**
+   * A melee hit counts once in the damage of its phase, on the locations it
+   * lands on. An alternating battle and the automatic runner always count so. A
+   * battle recorded before this counts the attack's total as well.
+   */
+  readonly meleeDamageOnce?: true;
   /** Game configuration */
   readonly config: IGameConfig;
   /** Participating units */

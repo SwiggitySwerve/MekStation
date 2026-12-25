@@ -38,6 +38,7 @@ import {
   c3NetworkStateSchema,
   encounterMetaSchema,
   gameConfigSchema,
+  hexCoordinateSchema,
   recordedGameConfigSchema,
   gamePhaseSchema,
   gameSideSchema,
@@ -83,6 +84,7 @@ const COMBAT_LIFECYCLE_PAYLOAD_SCHEMAS = {
       directResolution: z.literal(true).optional(),
       searchlights: z.literal(true).optional(),
       wholeTorsoLoss: z.literal(true).optional(),
+      meleeDamageOnce: z.literal(true).optional(),
       hexTerrain: z.array(hexTerrainSchema).optional(),
       c3Network: c3NetworkStateSchema.optional(),
       encounterMeta: encounterMetaSchema.optional(),
@@ -176,6 +178,7 @@ const recordedGameUnitSchema = gameUnitSchema
     campaignCondition: campaignConditionSchema.optional(),
     crewFatigue: crewFatigueSchema.optional(),
     arrivesOnTurn: z.number().int().min(2).optional(),
+    startHex: hexCoordinateSchema.optional(),
   })
   .superRefine((unit, ctx) => {
     const ammo = ammoCapacityByBin(unit.ammoConstruction);
@@ -290,7 +293,7 @@ export const COMBAT_LIFECYCLE_BASELINE_SCHEMA_PACK: readonly IReplayEventSchemaR
             schemaVersion: 1,
             schemaId:
               eventType === GameEventType.GameCreated
-                ? 'combat.game_created.v1.custom-construction-1.quick-meta-1.native-snapshots-1.native-dni-transport-1.replay-fidelity-1.direct-resolution-1.searchlights-1.whole-torso-loss-1'
+                ? 'combat.game_created.v1.custom-construction-1.quick-meta-1.native-snapshots-1.native-dni-transport-1.replay-fidelity-1.direct-resolution-1.searchlights-1.whole-torso-loss-1.melee-damage-once-1.start-hex-1'
                 : `combat.${eventType}.v1`,
             parse: (payload: unknown) => schema.parse(payload),
           },
