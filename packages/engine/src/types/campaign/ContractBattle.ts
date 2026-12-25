@@ -3,9 +3,15 @@ import type { CombatRole, IScenarioConditions } from './scenario/scenarioTypes';
 
 /** What became of a force sent to a battle from elsewhere. */
 export interface IReinforcementResult {
-  readonly result: 'onTime' | 'late' | 'turnedBack';
+  /**
+   * An intercepted force fights a battle of its own (`interceptedFrom`). This
+   * stays its result after it wins that one and may come here after all.
+   */
+  readonly result: 'onTime' | 'late' | 'turnedBack' | 'intercepted';
   /** How many times as long a late force takes. */
   readonly delay?: 2 | 3;
+  /** It is late because it got away from an enemy that had caught it. */
+  readonly evaded?: true;
   /** Its units that were sent; they stay with this battle. */
   readonly unitIds: readonly string[];
 }
@@ -48,6 +54,14 @@ export interface IContractBattle {
    * through `battleAllies`.
    */
   readonly allies?: readonly IBattleAlly[];
+  /**
+   * Only on the battle of an intercepted force: the battle it was on its way
+   * to, and its units, the only ones that fight here.
+   */
+  readonly interceptedFrom?: {
+    readonly battleId: string;
+    readonly unitIds: readonly string[];
+  };
   /** The encounter opened for it, and the match that decided it. */
   readonly encounterId?: string;
   readonly matchId?: string;

@@ -19,7 +19,8 @@ export function useReinforcementTerms(
   units: readonly IRosterUnitProjection[],
 ): {
   readonly terms: IReinforcementTerms | undefined;
-  readonly turnedBack: ReadonlySet<string>;
+  /** Units that cannot reach the battle, and why. */
+  readonly unreachable: ReadonlyMap<string, string>;
   /** Units that were sent and are on their way. */
   readonly committed: ReadonlySet<string>;
 } {
@@ -34,18 +35,22 @@ export function useReinforcementTerms(
     [campaign, missionKey, battle, commandRoster],
   );
   const sent = useMemo(() => {
-    const turnedBack = new Set<string>();
+    const unreachable = new Map<string, string>();
     const committed = new Set<string>();
     if (terms)
       for (const { unitId } of units) {
-        const group = terms.groupOf(unitId);
         if (terms.present.has(unitId)) continue;
-        if (terms.resultOf(group)?.result === 'turnedBack')
-          turnedBack.add(unitId);
-        else if (battle?.reinforcements?.[group]?.unitIds.includes(unitId))
+        const refusal = terms.refusalOf(unitId);
+        const kept = battle?.reinforcements?.[terms.groupOf(unitId)];
+        if (refusal) unreachable.set(unitId, refusal);
+        // One that fought its way out may come, and does not have to.
+        else if (
+          kept?.result !== 'intercepted' &&
+          kept?.unitIds.includes(unitId)
+        )
           committed.add(unitId);
       }
-    return { turnedBack, committed };
+    return { unreachable, committed };
   }, [battle, terms, units]);
   return { terms, ...sent };
 }

@@ -2,8 +2,8 @@
  * Leadership, Strategy and Tactics: who may raise them and what a level costs,
  * the same for all three (MekHQ e7adc2c SkillType.java:2275-2341). Leadership
  * counts in the turnover management modifier (`modifiers/companyModifiers.ts`),
- * Strategy in when a force's reinforcements arrive
- * (`encounter/missionArrivals.ts`). Nothing reads Tactics yet.
+ * Strategy in when a force's reinforcements arrive, and Tactics in whether a
+ * force caught on its way gets away (`encounter/missionArrivals.ts`).
  */
 import type { CampaignSkillTerms } from '@/lib/campaign/progression/combatSkillUpgrade';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';

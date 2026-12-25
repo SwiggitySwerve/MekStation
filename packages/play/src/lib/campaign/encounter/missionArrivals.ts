@@ -4,12 +4,14 @@
  * starts on the map (MekHQ's own rule is the lance alone), and units from
  * anywhere else arrive with their force. Each such force rolls once, at the
  * launch (`StratConRulesManager.java:2491-2650`): a 2 turns it back whatever
- * the target is, any other failure makes it take two or three times as long.
- * MekHQ can also have it intercepted, which counts as late here. The result is
- * kept on the battle, and the dice belong to the battle and the force, so
- * another launch never rolls anew.
+ * the target is, any other failure makes it take two or three times as long,
+ * or the enemy catches it. Then its commander's Tactics may get it away, late;
+ * otherwise it fights a battle of its own (`../contracts/interception.ts`). The
+ * result is kept on the battle, and the dice belong to the battle and the
+ * force, so another launch never rolls anew.
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
+import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type {
   IContractBattle,
   IReinforcementResult,
@@ -34,12 +36,34 @@ import {
   type ICommandRoster,
   isCompany,
 } from '../campaignForces';
+import { brokeThrough } from '../contracts/interception';
 import { createKeyedRandom } from '../utils/campaignRng';
 
 /** `REINFORCEMENT_TARGET_NUMBER`, CampaignOption.java:1133. */
 const REINFORCEMENT_TARGET = 7;
 /** Regular among the skill levels an enemy is rated in (`enemySkill`). */
 const REGULAR = 2;
+
+/**
+ * The chance in percent that a late force is caught, before morale. Our own
+ * number: MekHQ takes the odds of a battle in the sector, which we do not have.
+ */
+const INTERCEPTION_CHANCE = 20;
+/** What the enemy's morale adds to it (`calculateScenarioOdds`, 4491). */
+const INTERCEPTION_BY_MORALE: Readonly<Record<AtBMoraleLevel, number>> = {
+  // A routed enemy catches nobody.
+  [AtBMoraleLevel.ROUTED]: -INTERCEPTION_CHANCE,
+  [AtBMoraleLevel.CRITICAL]: -10,
+  [AtBMoraleLevel.WEAKENED]: -5,
+  [AtBMoraleLevel.STALEMATE]: 0,
+  [AtBMoraleLevel.ADVANCING]: 5,
+  [AtBMoraleLevel.DOMINATING]: 20,
+  [AtBMoraleLevel.OVERWHELMING]: 50,
+};
+/** Tactics at level 0 (`SkillType.createTactics`). */
+const TACTICS_TARGET = 9;
+/** Without the skill: 18 and 4, less 5 each for two average attributes. */
+const UNTRAINED_TARGET = 12;
 
 export interface ILateArrival {
   readonly turn: number;
@@ -59,8 +83,10 @@ export interface IReinforcementTerms {
   readonly sooner: number;
   /** The force a unit comes with; a unit in none comes alone. */
   readonly groupOf: (unitId: string) => string;
-  /** How the roll can end, in percent. */
-  readonly chances: IReinforcementChances;
+  /** How a force's roll can end, in percent. */
+  readonly chancesOf: (group: string) => IReinforcementChances;
+  /** Why a unit cannot come to this battle, if it cannot. */
+  readonly refusalOf: (unitId: string) => string | undefined;
   /** The force's result, or undefined while it has not rolled. */
   readonly resultOf: (group: string) => ReinforcementRoll | undefined;
   readonly roll: (group: string) => ReinforcementRoll;
@@ -71,21 +97,49 @@ export type ReinforcementRoll = Omit<IReinforcementResult, 'unitIds'>;
 export interface IReinforcementChances {
   readonly onTime: number;
   readonly late: number;
+  readonly caught: number;
   readonly turnedBack: number;
 }
 
-/** The chances of two dice against `target`, in whole percent. */
-export function reinforcementChances(target: number): IReinforcementChances {
-  const totals = [1, 2, 3, 4, 5, 6].flatMap((a) =>
-    [1, 2, 3, 4, 5, 6].map((b) => a + b),
-  );
-  const percent = (count: number) => Math.round((100 * count) / totals.length);
-  const onTime = percent(
-    totals.filter((total) => total > 2 && total >= target).length,
-  );
-  const turnedBack = percent(1);
-  return { onTime, late: 100 - onTime - turnedBack, turnedBack };
+/** The share of two dice that reach `target` and are above `floor`. */
+const reaching = (target: number, floor = 0): number =>
+  [1, 2, 3, 4, 5, 6]
+    .flatMap((a) => [1, 2, 3, 4, 5, 6].map((b) => a + b))
+    .filter((total) => total > floor && total >= target).length / 36;
+
+/** What a force rolls against on its way. */
+interface IRoadTerms {
+  readonly target: number;
+  /** The chance in percent that the enemy catches it when it is late. */
+  readonly interception: number;
+  /** What its commander must roll to get away; none without a commander. */
+  readonly evasion: number | undefined;
 }
+
+/** The chances under `road`, in whole percent. */
+export function reinforcementChances({
+  target,
+  interception,
+  evasion,
+}: IRoadTerms): IReinforcementChances {
+  const success = reaching(target, 2);
+  const met = ((1 - success - 1 / 36) * interception) / 100;
+  // A caught force without a commander turns back.
+  const fights = evasion === undefined ? 0 : met * (1 - reaching(evasion));
+  const back = 1 / 36 + (evasion === undefined ? met : 0);
+  const onTime = Math.round(100 * success);
+  const caught = Math.round(100 * fights);
+  const turnedBack = Math.round(100 * back);
+  return {
+    onTime,
+    late: Math.max(0, 100 - onTime - caught - turnedBack),
+    caught,
+    turnedBack,
+  };
+}
+
+const evasionTarget = ({ tactics }: ICampaignRosterEntry): number =>
+  tactics === undefined ? UNTRAINED_TARGET : TACTICS_TARGET - tactics;
 
 /** The company the battle's lance is in, or that force itself. */
 function forceAtBattle(
@@ -134,7 +188,19 @@ export function reinforcementTerms(
     !force
   )
     return undefined;
-  const target = reinforcementTarget(contract);
+  const { interceptedFrom } = battle;
+  if (interceptedFrom) return interceptionTerms(interceptedFrom.unitIds);
+  const { moraleLevel = AtBMoraleLevel.STALEMATE } = contract;
+  const roadOf = (group: string): IRoadTerms => {
+    const from = campaign.forces.get(group);
+    const commander =
+      from && forceCommand(campaign.forces, from, roster).commander;
+    return {
+      target: reinforcementTarget(contract),
+      interception: INTERCEPTION_CHANCE + INTERCEPTION_BY_MORALE[moraleLevel],
+      evasion: commander && evasionTarget(commander),
+    };
+  };
   const kept = battle.reinforcements;
   // A unit that was sent stays with the force it came with.
   const sent = Object.entries(kept ?? {}).flatMap(([id, { unitIds }]) =>
@@ -159,17 +225,63 @@ export function reinforcementTerms(
     const die = () => Math.floor(random() * 6) + 1;
     const total = die() + die();
     if (total === 2 && !launchedBefore) return { result: 'turnedBack' };
+    const { target, interception, evasion } = roadOf(group);
     if (total > 2 && total >= target) return { result: 'onTime' };
-    return { result: 'late', delay: random() < 0.5 ? 2 : 3 };
+    const late = { result: 'late', delay: random() < 0.5 ? 2 : 3 } as const;
+    if (launchedBefore || random() * 100 >= interception) return late;
+    if (evasion === undefined) return { result: 'turnedBack' };
+    return die() + die() >= evasion
+      ? { ...late, evaded: true }
+      : { result: 'intercepted' };
+  };
+  const groupOf = (unitId: string) => groups.get(unitId) ?? unitId;
+  /** An intercepted force that won its own battle goes on without a roll. */
+  const resultOf = (group: string): ReinforcementRoll | undefined => {
+    if (launchedBefore) return roll(group);
+    const result = kept?.[group];
+    return result?.result === 'intercepted' &&
+      brokeThrough(contract, battle, group)
+      ? { result: 'onTime' }
+      : result;
   };
   return {
     present,
     sooner:
       forceCommand(campaign.forces, force, roster).commander?.strategy ?? 0,
-    groupOf: (unitId) => groups.get(unitId) ?? unitId,
-    chances: reinforcementChances(target),
-    resultOf: launchedBefore ? roll : (group) => kept?.[group],
+    groupOf,
+    chancesOf: (group) => reinforcementChances(roadOf(group)),
+    resultOf,
+    refusalOf: (unitId) => {
+      if (present.has(unitId)) return undefined;
+      const group = groupOf(unitId);
+      const result = resultOf(group)?.result;
+      if (result === 'turnedBack')
+        return 'Its force was turned back and cannot reach this battle.';
+      const stored = kept?.[group];
+      return result === 'intercepted' ||
+        // Only those who fought their way out go on.
+        (stored?.result === 'intercepted' && !stored.unitIds.includes(unitId))
+        ? 'Its force was caught on the way and cannot reach this battle.'
+        : undefined;
+    },
     roll,
+  };
+}
+
+/** Nobody but the intercepted units fights their battle, and all start there. */
+function interceptionTerms(unitIds: readonly string[]): IReinforcementTerms {
+  const present = new Set(unitIds);
+  return {
+    present,
+    sooner: 0,
+    groupOf: (unitId) => unitId,
+    chancesOf: () => ({ onTime: 100, late: 0, caught: 0, turnedBack: 0 }),
+    resultOf: () => undefined,
+    refusalOf: (unitId) =>
+      present.has(unitId)
+        ? undefined
+        : 'Only the force that was caught fights this battle.',
+    roll: () => ({ result: 'onTime' }),
   };
 }
 
@@ -187,12 +299,12 @@ function forcesSent(
   return groups;
 }
 
-/** Whether a launch with these units still has a force to roll for. */
-export const rollsOpen = (
+/** The forces a launch with these units still has to roll for. */
+export const forcesToRoll = (
   terms: IReinforcementTerms,
   sent: readonly string[],
-): boolean =>
-  Array.from(forcesSent(terms, sent).keys()).some(
+): readonly string[] =>
+  Array.from(forcesSent(terms, sent).keys()).filter(
     (group) => !terms.resultOf(group),
   );
 
@@ -223,7 +335,7 @@ export function withReinforcementRolls(
  * The late units among those sent. A force comes with its slowest unit; one
  * whose speed is not known holds nobody up and starts on the map. When nobody
  * would start on the map, the first to arrive do. A force that has not rolled
- * counts as on time, and one that was turned back is not among the units.
+ * counts as on time, and one that cannot come is not among the units.
  */
 export function missionArrivals(
   terms: IReinforcementTerms | undefined,
@@ -231,11 +343,7 @@ export function missionArrivals(
   speeds: ReadonlyMap<string, number>,
 ): MissionArrivals {
   if (!terms) return NO_ARRIVALS;
-  const coming = sent.filter(
-    (id) =>
-      terms.present.has(id) ||
-      terms.resultOf(terms.groupOf(id))?.result !== 'turnedBack',
-  );
+  const coming = sent.filter((id) => !terms.refusalOf(id));
   const groups = forcesSent(
     terms,
     coming.filter((id) => speeds.has(id)),

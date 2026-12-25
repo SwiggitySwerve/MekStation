@@ -60,6 +60,7 @@ export function arrivalWords(arrival: ReturnType<ArrivalOf>): string {
   if (arrival === 'start') return 'on the Map';
   if (arrival === 'later') return 'Later';
   if (arrival === 'turnedBack') return 'Turned Back';
+  if (arrival === 'caught') return 'Caught';
   const when = arrival.turn > 1 ? `on Turn ${arrival.turn}` : 'on the Map';
   if (arrival.open) return `${when} if on Time`;
   return arrival.delayed ? `${when} (Late)` : when;
@@ -68,7 +69,7 @@ export function arrivalWords(arrival: ReturnType<ArrivalOf>): string {
 /** The same after a verb, for one unit. */
 function arrivalFact(arrival: ReturnType<ArrivalOf>): string {
   const words = arrivalWords(arrival);
-  if (arrival === 'turnedBack') return words;
+  if (arrival === 'turnedBack' || arrival === 'caught') return words;
   const starts =
     arrival === 'start' || (typeof arrival === 'object' && arrival.turn === 1);
   return `${starts ? 'Starts' : 'Arrives'} ${words}`;

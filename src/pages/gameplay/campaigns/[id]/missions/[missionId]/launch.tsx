@@ -31,7 +31,7 @@ import {
 } from '@/lib/campaign/coop/coopMissionLaunchAttempt';
 import { whyCampaignUnitStaysHome } from '@/lib/campaign/coop/missionForces';
 import { battleLastTurn } from '@/lib/campaign/encounter/buildEncounterFromScenario';
-import { rollsOpen } from '@/lib/campaign/encounter/missionArrivals';
+import { forcesToRoll } from '@/lib/campaign/encounter/missionArrivals';
 import { useDayAdvanceInFlight } from '@/lib/campaign/hooks/useDayAdvanceInFlight';
 import { useHostsCoopSession } from '@/lib/campaign/hooks/useHostsCoopSession';
 import { harmfulBattleAir } from '@/lib/campaign/readiness/airReadiness';
@@ -121,9 +121,16 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
     catalog,
   );
   const mission = missionForCampaign(campaign, missionKey);
-  const battle = battleToFight(mission, battleKey);
+  // The forces whose reinforcement roll the player has yet to read, and the
+  // battle they rolled for: a roll can add a more urgent one.
+  const [rolled, setRolled] = useState<{
+    readonly battleId: string;
+    readonly forces: readonly string[];
+  } | null>(null);
+  const battle = battleToFight(mission, battleKey ?? rolled?.battleId);
+  const battleId = battle?.id;
   const airRefusals = useAirRefusals(rosterUnits, harmfulBattleAir(battle));
-  const { terms, turnedBack, committed } = useReinforcementTerms(
+  const { terms, unreachable, committed } = useReinforcementTerms(
     campaign,
     missionKey,
     battle,
@@ -147,7 +154,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
         repairBay: selectRepairBay(campaign ?? null),
         selectedRosterUnitIds: selectedRosterUnitIds ?? undefined,
         present: terms?.present,
-        turnedBack,
+        unreachable,
         committed,
         baseCampaignHref: campaign
           ? `/gameplay/campaigns/${encodeURIComponent(campaign.id)}`
@@ -165,12 +172,13 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
       rosterUnits,
       selectedRosterUnitIds,
       terms,
-      turnedBack,
+      unreachable,
       committed,
     ],
   );
   const arrivalOf = useMissionArrivals(
-    terms,
+    // Everybody in the battle of an intercepted force starts there.
+    battle?.interceptedFrom ? undefined : terms,
     rosterUnits,
     readinessProjection.selectedRosterUnitIds,
     battle && battleLastTurn(battle),
@@ -178,11 +186,9 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
 
   const [launchError, setLaunchError] = useState<string | null>(null);
   const [isLaunching, setIsLaunching] = useState(false);
-  // The forces whose reinforcement roll the player has yet to read.
-  const [rolledForces, setRolledForces] = useState<readonly string[]>([]);
 
   useEffect(() => {
-    setRolledForces([]);
+    setRolled(null);
     setSelectedRosterUnitIds(null);
     setGround(readMissionGround(groundKey));
     setHidden(readMissionHidden(groundKey));
@@ -271,7 +277,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
         localChoice: localPick.choice,
         matchId,
         missionKey,
-        battleKey,
+        battleKey: battleId ?? battleKey,
         ground,
         hidden,
         readinessProjection,
@@ -279,7 +285,9 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
         setIsLaunching,
         setLaunchError,
         store,
-        onReinforcementsRolled: setRolledForces,
+        onReinforcementsRolled: (forces) => {
+          if (battleId) setRolled({ battleId, forces });
+        },
         // A contract's next battle can have the same link, and its own choices.
         onLaunched: () => {
           changeGround(null);
@@ -295,6 +303,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
       matchId,
       missionKey,
       battleKey,
+      battleId,
       ground,
       changeGround,
       hidden,
@@ -322,19 +331,28 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
     return (
       <SinglePlayerMissionLaunchSurface
         arrivalOf={arrivalOf}
-        chances={
-          terms && rollsOpen(terms, readinessProjection.selectedRosterUnitIds)
-            ? terms.chances
-            : undefined
+        toRoll={
+          terms
+            ? forcesToRoll(
+                terms,
+                readinessProjection.selectedRosterUnitIds,
+              ).map((id) => ({
+                name: loadedCampaign.forces.get(id)?.name ?? 'Reinforcements',
+                chances: terms.chancesOf(id),
+              }))
+            : []
         }
         rollResults={
           <ReinforcementResults
-            forces={rolledForces}
+            forces={rolled?.forces ?? []}
             battle={battle}
             campaign={loadedCampaign}
             arrivalOf={arrivalOf}
             canLaunch={readinessProjection.canLaunch}
-            onClose={() => setRolledForces([])}
+            battleHref={(id) =>
+              `/gameplay/campaigns/${encodeURIComponent(loadedCampaign.id)}/missions/${encodeURIComponent(missionKey ?? '')}/launch?battle=${encodeURIComponent(id)}`
+            }
+            onClose={() => setRolled((last) => last && { ...last, forces: [] })}
             onLaunch={handleLaunch}
           />
         }

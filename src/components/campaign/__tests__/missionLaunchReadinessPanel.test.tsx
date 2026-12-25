@@ -54,6 +54,7 @@ it.each([
   [{ turn: 1, delayed: false, open: true }, 'Starts on the Map if on Time'],
   [{ turn: 5, delayed: false }, 'Arrives on Turn 5'],
   ['turnedBack', 'Turned Back'],
+  ['caught', 'Caught'],
   ['later', 'Arrives Later'],
 ] as const)('puts %j in words', (arrival, words) => {
   show(() => arrival);

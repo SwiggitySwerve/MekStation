@@ -4,6 +4,7 @@
  */
 import { fireEvent, render, renderHook, screen } from '@testing-library/react';
 
+import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type {
   IContractBattle,
   IReinforcementResult,
@@ -16,13 +17,19 @@ import {
   refusedBattles,
 } from '@/lib/campaign/contracts/contractBattles';
 import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
-import { reinforcementTerms } from '@/lib/campaign/encounter/missionArrivals';
+import {
+  type ReinforcementRoll,
+  reinforcementTerms,
+} from '@/lib/campaign/encounter/missionArrivals';
 import {
   buildMissionReadinessProjection,
   type IMissionReadinessProjection,
 } from '@/lib/campaign/readiness/missionReadinessProjection';
+import { commandRoster } from '@/stores/campaign/campaignForceActions';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
+import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { createCampaign, type ICampaign } from '@/types/campaign/Campaign';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { ForceRole, FormationLevel } from '@/types/campaign/enums';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { createContract, isContract } from '@/types/campaign/Mission';
@@ -73,10 +80,14 @@ const lance = (id: string, name: string): IForce => ({
 });
 
 /** A campaign in a store that keeps what a launch saves. */
-function openCampaign(battleId = 'scn-1') {
+function openCampaign(
+  battleId = 'scn-1',
+  options: Partial<ICampaign['options']> = {},
+) {
   let campaign: ICampaign = {
     ...createCampaign('Gray Dawn', 'mercenary', {
       reinforcementsArriveLater: true,
+      ...options,
     }),
     id: 'campaign-1',
     rngSeed: 7,
@@ -165,7 +176,7 @@ function openCampaign(battleId = 'scn-1') {
       mission: contract(),
       units,
       selectedRosterUnitIds: chosen,
-      turnedBack: result.current.turnedBack,
+      unreachable: result.current.unreachable,
       committed: result.current.committed,
     });
   };
@@ -226,21 +237,96 @@ it('opens the battle at once when nobody comes from elsewhere', async () => {
   expect(page.onReinforcementsRolled).toHaveBeenCalledWith(['far']);
 });
 
+/** A battle for which the dice give the far lance such a roll. */
+function battleWhere(wanted: (roll: ReinforcementRoll) => boolean): string {
+  for (let index = 1; ; index += 1) {
+    const id = `scn-${index}`;
+    const one = openCampaign(id);
+    const terms = reinforcementTerms(
+      one.campaign(),
+      'contract-1',
+      one.battle(),
+      commandRoster(),
+    )!;
+    if (wanted(terms.roll('far'))) return id;
+  }
+}
+
+describe('a force the enemy caught', () => {
+  beforeEach(() => {
+    useCampaignRosterStore.setState({
+      units: ['near', 'far'].map(
+        (id) =>
+          ({
+            unitId: `${id}-1`,
+            unitName: `${id} 'Mech`,
+            pilotId: `${id}-pilot`,
+            readiness: 'Ready',
+          }) as IRosterUnitProjection,
+      ),
+      pilots: ['near', 'far'].map(
+        (id) =>
+          ({
+            pilotId: `${id}-pilot`,
+            pilotName: id,
+            rankIndex: 0,
+            status: CampaignPilotStatus.Active,
+            wounds: 0,
+          }) as ICampaignRosterEntry,
+      ),
+    });
+  });
+  afterEach(() => useCampaignRosterStore.setState({ units: [], pilots: [] }));
+  const fatigueOf = (pilotId: string) =>
+    useCampaignRosterStore
+      .getState()
+      .pilots.find((entry) => entry.pilotId === pilotId)?.fatigue;
+
+  it('gets a battle of its own and leaves the first one', async () => {
+    const mission = openCampaign(
+      battleWhere(({ result }) => result === 'intercepted'),
+    );
+    await mission.launch(['near-1', 'far-1']);
+    expect(mission.setLaunchError).toHaveBeenLastCalledWith(null);
+    expect(mission.saves).toHaveLength(1);
+    const { battles } = mission.contract();
+    expect(battles).toHaveLength(2);
+    expect(battles![1]).toMatchObject({
+      forceId: 'far',
+      interceptedFrom: { battleId: mission.battle().id, unitIds: ['far-1'] },
+    });
+    // The first battle goes on without it, and offers no second interception.
+    expect(mission.page(['near-1', 'far-1']).selectedRosterUnitIds).toEqual([
+      'near-1',
+    ]);
+    await mission.launch(['near-1']);
+    expect(mission.router.push).toHaveBeenCalledTimes(1);
+    expect(mission.contract().battles).toHaveLength(2);
+    expect(fatigueOf('far-pilot')).toBeUndefined();
+  });
+
+  it.each([
+    [true, 1],
+    [false, undefined],
+  ])('tires those who got away with fatigue %s, once', async (on, fatigue) => {
+    const mission = openCampaign(
+      battleWhere(({ evaded }) => evaded === true),
+      { useFatigue: on },
+    );
+    await mission.launch(['near-1', 'far-1']);
+    await mission.launch(['near-1', 'far-1']);
+    expect(mission.battle().reinforcements!.far).toMatchObject({
+      result: 'late',
+      evaded: true,
+    });
+    expect(fatigueOf('far-pilot')).toBe(fatigue);
+    expect(fatigueOf('near-pilot')).toBeUndefined();
+  });
+});
+
 describe('a force that was turned back', () => {
-  /** A battle for which the dice turn the far lance back. */
-  const turnedBackAt = (): string => {
-    for (let index = 1; ; index += 1) {
-      const id = `scn-${index}`;
-      const one = openCampaign(id);
-      const terms = reinforcementTerms(
-        one.campaign(),
-        'contract-1',
-        one.battle(),
-        { units: [], pilots: [] },
-      )!;
-      if (terms.roll('far').result === 'turnedBack') return id;
-    }
-  };
+  const turnedBackAt = () =>
+    battleWhere(({ result }) => result === 'turnedBack');
 
   it('is not among the units the enemy is sized to', async () => {
     const mission = openCampaign(turnedBackAt());
@@ -283,14 +369,19 @@ describe('what the player reads', () => {
         forces={['far']}
         battle={
           {
+            id: 'scn-1',
             reinforcements: { far: { ...result, unitIds: ['far-1'] } },
           } as unknown as IContractBattle
         }
         campaign={
-          { forces: new Map([['far', lance('far', 'Far Lance')]]) } as ICampaign
+          {
+            forces: new Map([['far', lance('far', 'Far Lance')]]),
+            options: { useFatigue: true },
+          } as ICampaign
         }
         arrivalOf={() => ({ turn: 9, delayed: result.result === 'late' })}
         canLaunch={canLaunch}
+        battleHref={(id) => `/launch?battle=${id}`}
         onClose={jest.fn()}
         onLaunch={onLaunch}
       />,
@@ -305,6 +396,23 @@ describe('what the player reads', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Go to Battle' }));
     expect(onLaunch).toHaveBeenCalledTimes(1);
+  });
+
+  it('says that a force got away, and what that cost', () => {
+    show({ result: 'late', delay: 3, evaded: true });
+    expect(screen.getByRole('dialog')).toHaveTextContent(
+      /Far Lance: Late.*got away, and its crews are more tired\. It arrives on turn 9\./,
+    );
+  });
+
+  it('leads to the battle of a force that was caught', () => {
+    show({ result: 'intercepted' });
+    expect(screen.getByRole('dialog')).toHaveTextContent(
+      /Far Lance: Caught.*battle of its own today\. If it wins, its units can still join this one\./,
+    );
+    expect(
+      screen.getByRole('link', { name: 'Go to Its Battle' }),
+    ).toHaveAttribute('href', '/launch?battle=scn-1-intercepted-far');
   });
 
   it('offers no battle when nobody is left to fight it', () => {

@@ -186,7 +186,7 @@ describe('buildMissionReadinessProjection', () => {
       catalog: readyCatalog,
       selectedRosterUnitIds: ['own', 'back'],
       committed: new Set(['sent']),
-      turnedBack: new Set(['back']),
+      unreachable: new Map([['back', 'It was turned back.']]),
     });
     expect(projection.selectedRosterUnitIds).toEqual(['own', 'sent']);
     expect(projection.blockedUnitIds).toEqual(['back']);

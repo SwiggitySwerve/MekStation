@@ -72,8 +72,8 @@ export interface BuildMissionReadinessProjectionInput {
   readonly selectedRosterUnitIds?: readonly string[];
   /** Units at the battle from the start; only they are ticked beforehand. */
   readonly present?: ReadonlySet<string>;
-  /** Units whose force was turned back on the way to this battle. */
-  readonly turnedBack?: ReadonlySet<string>;
+  /** Units that cannot reach this battle, and why. */
+  readonly unreachable?: ReadonlyMap<string, string>;
   /** Units already sent to this battle; they cannot be taken off. */
   readonly committed?: ReadonlySet<string>;
   readonly catalog?: CanonicalCombatCatalogSnapshot;
@@ -108,7 +108,7 @@ function buildUnitProjection({
   campaign,
   authority,
   airRefusal,
-  turnedBack,
+  unreachable,
 }: {
   readonly unit: IRosterUnitProjection;
   readonly selected: boolean;
@@ -121,7 +121,7 @@ function buildUnitProjection({
   readonly campaign?: ReadinessCampaignFacts | null;
   readonly authority?: ReadinessAuthority;
   readonly airRefusal?: string;
-  readonly turnedBack?: boolean;
+  readonly unreachable?: string;
 }): IMissionReadinessUnitProjection {
   const reasons: IMissionReadinessReason[] = [];
   const parsedSource = parseRosterUnitSource(unit.unitSource);
@@ -151,12 +151,12 @@ function buildUnitProjection({
       message: airRefusal,
     });
 
-  if (turnedBack)
+  if (unreachable)
     reasons.push({
-      code: 'turned_back',
+      code: 'cannot_reach_battle',
       severity: 'blocker',
       subjectId: unit.unitId,
-      message: 'Its force was turned back and cannot reach this battle.',
+      message: unreachable,
     });
 
   return {
@@ -182,7 +182,7 @@ export function buildMissionReadinessProjection({
   authority,
   selectedRosterUnitIds,
   present,
-  turnedBack,
+  unreachable,
   committed,
   catalog,
   assignedDesigns,
@@ -213,7 +213,7 @@ export function buildMissionReadinessProjection({
       campaign,
       authority,
       airRefusal: airRefusals?.get(unit.unitId),
-      turnedBack: turnedBack?.has(unit.unitId),
+      unreachable: unreachable?.get(unit.unitId),
     }),
   );
   const ready = projected.filter((unit) => unit.status !== 'blocked');
@@ -227,7 +227,7 @@ export function buildMissionReadinessProjection({
     .map(({ unit }) => unit.unitId)
     .filter((unitId) => committed?.has(unitId));
   const selectedIds = uniqueIds([...chosenIds, ...committedIds]).filter(
-    (unitId) => !turnedBack?.has(unitId),
+    (unitId) => !unreachable?.has(unitId),
   );
   const selectedIdSet = new Set(selectedIds);
   const unitProjections = projected.map((unit) => ({

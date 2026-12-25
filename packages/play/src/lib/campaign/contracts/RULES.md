@@ -55,6 +55,22 @@ it is and no build that does not know it acts on it.
   of them ever counts there (`StratConDeploymentWizard.commit`). When every
   force sent is turned back the battle stays open for others until its last
   day. Only declining it or letting that day pass refuses it.
+- **An intercepted force** (`interception.ts`): a force that rolled late can be
+  caught. The chance is 20% plus the enemy's morale: -10 critical, -5 weakened,
+  +5 advancing, +20 dominating, +50 overwhelming, and never when routed. The
+  morale points are MekHQ's (`calculateScenarioOdds`); the 20% is our own number
+  (`INTERCEPTION_CHANCE`), since MekHQ takes the odds of the sector there. The
+  force's commander rolls 2d6 against 9 less their Tactics, or 12 without the
+  skill. Success: the force is late after all and, with fatigue on, everyone
+  aboard gains the fatigue of a battle. Failure: it fights a battle of its own
+  that day, with only the units sent, against an enemy as strong as they are.
+  Without a commander the force turns back, as in MekHQ.
+  Crippling 33% wins, for either side; in MekHQ the third counts for the player
+  only. The enemy keeps the field even when beaten, so there is no salvage, no
+  prisoner and no way to recover a wreck. It counts against the contract when
+  refused if the battle it was on its way to does. Once it is won, its units may
+  join that battle, while it is open, without another roll. This is read from the
+  result of the won battle, so a corrected result changes it too.
 - **The employer's units** (`employerAllies.ts`) are drawn when a mercenary
   company is offered a battle and saved with it: one 'Mech under House command, two under
   Integrated, medium ones, or light ones for a force on patrol or in training.

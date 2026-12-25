@@ -20,7 +20,7 @@ interface IShownArrival extends ILateArrival {
 /** When a unit would arrive beside the units now chosen. */
 export type ArrivalOf = (
   unitId: string,
-) => IShownArrival | 'start' | 'later' | 'turnedBack';
+) => IShownArrival | 'start' | 'later' | 'turnedBack' | 'caught';
 
 /**
  * The arrival of each roster unit, or undefined when everybody starts on the
@@ -73,7 +73,8 @@ export function useMissionArrivals(
     return (unitId) => {
       if (terms.present.has(unitId)) return 'start';
       const rolled = terms.resultOf(terms.groupOf(unitId));
-      if (rolled?.result === 'turnedBack') return 'turnedBack';
+      if (terms.refusalOf(unitId))
+        return rolled?.result === 'turnedBack' ? 'turnedBack' : 'caught';
       if (!speeds) return 'later';
       const sent = selected.includes(unitId) ? selected : [...selected, unitId];
       const arrival = missionArrivals(terms, sent, speeds).get(unitId);

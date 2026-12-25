@@ -18,7 +18,8 @@ const TERMS: IReinforcementTerms = {
   present: new Set(['own']),
   sooner: 0,
   groupOf: () => 'recon',
-  chances: { onTime: 58, late: 39, turnedBack: 3 },
+  chancesOf: () => ({ onTime: 58, late: 31, caught: 8, turnedBack: 3 }),
+  refusalOf: () => undefined,
   resultOf: () => ({ result: 'onTime' }),
   roll: () => ({ result: 'onTime' }),
 };
@@ -26,6 +27,7 @@ const NOT_ROLLED = { ...TERMS, resultOf: () => undefined };
 const BACK: IReinforcementTerms = {
   ...TERMS,
   resultOf: () => ({ result: 'turnedBack' }),
+  refusalOf: (unitId) => (unitId === 'own' ? undefined : 'It cannot come.'),
 };
 
 const realFetch = globalThis.fetch;
@@ -75,6 +77,14 @@ it('knows a unit was turned back before any design is read', () => {
   const { result } = renderHook(() => useMissionArrivals(BACK, UNITS, ['own']));
   expect(result.current?.('own')).toBe('start');
   expect(result.current?.('fast')).toBe('turnedBack');
+  const caught = renderHook(() =>
+    useMissionArrivals(
+      { ...BACK, resultOf: () => ({ result: 'intercepted' }) },
+      UNITS,
+      ['own'],
+    ),
+  ).result;
+  expect(caught.current?.('fast')).toBe('caught');
 });
 
 it('says when a unit comes after the battle’s last turn', async () => {

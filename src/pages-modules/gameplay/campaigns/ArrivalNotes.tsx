@@ -12,13 +12,38 @@ import {
 import { ReadinessReasonText } from '@/components/campaign/ReadinessReasonText';
 import { plural } from '@/utils/formatting/plural';
 
-/** How the reinforcement roll can end. */
-export const chanceWords = ({
+/** How the reinforcement roll can end; what cannot happen is left out. */
+const chanceWords = ({
   onTime,
   late,
+  caught,
   turnedBack,
 }: IReinforcementChances): string =>
-  `${onTime}% On Time, ${late}% Late, ${turnedBack}% Turned Back`;
+  [
+    [onTime, 'On Time'] as const,
+    [late, 'Late'] as const,
+    [caught, 'Caught'] as const,
+    [turnedBack, 'Turned Back'] as const,
+  ]
+    .filter(([share]) => share > 0)
+    .map(([share, words]) => `${share}% ${words}`)
+    .join(', ');
+
+/** The chances of the forces still to roll: one line where they are equal. */
+export function chanceFacts(
+  forces: readonly {
+    readonly name: string;
+    readonly chances: IReinforcementChances;
+  }[],
+): readonly { readonly label: string; readonly value: string }[] {
+  const facts = forces.map(({ name, chances }) => ({
+    label: name,
+    value: chanceWords(chances),
+  }));
+  return facts.every(({ value }) => value === facts[0].value)
+    ? facts.slice(0, 1).map(({ value }) => ({ label: 'Reinforcements', value }))
+    : facts;
+}
 
 /** What late units among the chosen mean for the battle. */
 export function ArrivalNotes({
@@ -39,7 +64,8 @@ export function ArrivalNotes({
       ) && (
         <p className="text-text-theme-secondary mt-2 text-sm">
           Each force from elsewhere rolls once, at the launch. A late one takes
-          two or three times as long; one turned back does not come.
+          two or three times as long; one turned back does not come. One that is
+          caught fights a battle of its own first.
         </p>
       )}
       {missed > 0 && (

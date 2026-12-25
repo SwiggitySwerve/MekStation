@@ -36,6 +36,7 @@ import { withoutUsedBombs } from '../battle/bombStores';
 import { planOutcomeUnitWrites } from '../battleUnitManifest';
 import { offerBattleLosses } from '../contracts/battleLossCompensation';
 import { offerFollowUp } from '../contracts/followUpContract';
+import { enemyKeepsField } from '../contracts/interception';
 import { personnelNews } from '../dayPipeline';
 import {
   applyContractStanding,
@@ -166,7 +167,13 @@ export function planBattleOutcome({
   const unitStates: Record<string, IUnitCombatState> = {
     ...(campaign.unitCombatStates ?? {}),
   };
-  const wonByPlayer = playerWon(outcome);
+  // Who can recover wrecks and take prisoners afterwards.
+  const holdsField =
+    playerWon(outcome) &&
+    !enemyKeepsField(
+      outcome.contractId ? missions.get(outcome.contractId) : undefined,
+      outcome,
+    );
   // T1: which roster unit each player delta is written under. A delta the
   // launch manifest does not name is written to no unit and flagged.
   const plan = planOutcomeUnitWrites(campaign, outcome);
@@ -184,7 +191,7 @@ export function planBattleOutcome({
     campaign,
     outcome,
     plan,
-    wonByPlayer,
+    wonByPlayer: holdsField,
     unitStates,
     nowIso,
     writesVault,
@@ -295,7 +302,7 @@ export function planBattleOutcome({
     unitPrestige: updatedPrestige,
     recentlyAppliedOutcomes: recentlyApplied,
     ...unapplied.campaignFields,
-    ...capturePrisoners(campaign, outcome, wonByPlayer),
+    ...capturePrisoners(campaign, outcome, holdsField),
     ...(captured.held.length && {
       capturedPeople: [...(campaign.capturedPeople ?? []), ...captured.held],
     }),

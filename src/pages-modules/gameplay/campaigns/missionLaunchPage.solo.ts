@@ -7,17 +7,19 @@ import {
   keepReinforcements,
   waitingResult,
 } from '@/lib/campaign/contracts/contractBattles';
+import { withInterceptions } from '@/lib/campaign/contracts/interception';
 import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
 import {
+  forcesToRoll,
   missionArrivals,
   readArrivalSpeeds,
   reinforcementsAmong,
   reinforcementTerms,
-  rollsOpen,
   withReinforcementRolls,
 } from '@/lib/campaign/encounter/missionArrivals';
 import { readCampaignLaunchHead } from '@/lib/campaign/encounter/readCampaignLaunchHead';
 import { resolveLaunchForces } from '@/lib/campaign/encounter/requestLaunchAuthority';
+import { evasionFatigue } from '@/lib/campaign/fatigue/evasionFatigue';
 import { readLaunchAssignedDesigns } from '@/lib/campaign/readiness/assignedDesignAdmission';
 import { fetchCanonicalCatalogSnapshot } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
 import { selectedRosterUnitsForLaunch } from '@/lib/campaign/readiness/missionReadinessProjection';
@@ -120,7 +122,9 @@ function unfoughtBattle({
 
 /**
  * Rolls for each force sent from elsewhere that has no result yet, and saves
- * the results before anything else happens. Returns the forces that rolled.
+ * the results before anything else happens, with the battle of a force that was
+ * intercepted and the fatigue of one that got away. Returns the forces that
+ * rolled.
  */
 async function rollReinforcements(
   launch: SoloLaunch,
@@ -135,12 +139,22 @@ async function rollReinforcements(
     commandRoster(),
   );
   const sent = readinessProjection.selectedRosterUnitIds;
-  if (!mission || !battle || !terms || !rollsOpen(terms, sent)) return [];
+  const forces = terms ? forcesToRoll(terms, sent) : [];
+  if (!mission || !battle || forces.length === 0) return [];
   const rolled = withReinforcementRolls(battle, terms, sent);
-  await saveSoloMission(campaign, keepReinforcements(mission, rolled), store);
-  return Object.keys(rolled.reinforcements ?? {}).filter(
-    (force) => !battle.reinforcements?.[force],
+  useCampaignRosterStore.getState().applyPilotPatches(
+    evasionFatigue(
+      campaign,
+      forces.filter((force) => rolled.reinforcements?.[force]?.evaded),
+      commandRoster(),
+    ),
   );
+  await saveSoloMission(
+    campaign,
+    withInterceptions(keepReinforcements(mission, rolled), rolled, campaign),
+    store,
+  );
+  return forces;
 }
 
 /**

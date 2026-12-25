@@ -1,4 +1,5 @@
 /** How the reinforcement rolls of a launch ended, before the battle opens. */
+import Link from 'next/link';
 import React from 'react';
 
 import type { ArrivalOf } from '@/lib/campaign/readiness/useMissionArrivals';
@@ -8,8 +9,10 @@ import type {
   IReinforcementResult,
 } from '@/types/campaign/ContractBattle';
 
-import { Button, Dialog } from '@/components/ui';
+import { Button, buttonClasses, Dialog } from '@/components/ui';
 import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
+import { interceptionId } from '@/lib/campaign/contracts/interception';
+import { fatigueOptions } from '@/lib/campaign/fatigue/fatigue';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 
 interface IRolledForce extends IReinforcementResult {
@@ -42,7 +45,30 @@ const WORDS: Record<
   onTime: { icon: 'check', words: 'On Time' },
   late: { icon: 'clock', words: 'Late' },
   turnedBack: { icon: 'close', words: 'Turned Back' },
+  intercepted: { icon: 'swords', words: 'Caught' },
 };
+
+/** What the result means for the battle, in a sentence or two. */
+function resultText(
+  { result, evaded }: IRolledForce,
+  arrival: ReturnType<ArrivalOf>,
+  tired: boolean,
+): string {
+  if (result === 'turnedBack')
+    return 'It could not get through and is not in this battle.';
+  if (result === 'intercepted')
+    return 'It fights a battle of its own today. If it wins, its units can still join this one.';
+  const arrives =
+    arrival === 'start'
+      ? 'It starts on the map.'
+      : typeof arrival === 'object'
+        ? `It arrives on turn ${arrival.turn}.`
+        : 'It arrives later.';
+  if (!evaded) return arrives;
+  return `The enemy caught it, but it got away${
+    tired ? ', and its crews are more tired' : ''
+  }. ${arrives}`;
+}
 
 export function ReinforcementResults({
   forces: ids,
@@ -50,6 +76,7 @@ export function ReinforcementResults({
   campaign,
   arrivalOf,
   canLaunch,
+  battleHref,
   onClose,
   onLaunch,
 }: {
@@ -60,6 +87,8 @@ export function ReinforcementResults({
   readonly arrivalOf?: ArrivalOf;
   /** Whether the units that are left can still go. */
   readonly canLaunch: boolean;
+  /** The launch page of another battle of the contract. */
+  readonly battleHref: (battleId: string) => string;
   readonly onClose: () => void;
   readonly onLaunch: () => void;
 }): React.ReactElement {
@@ -91,9 +120,9 @@ export function ReinforcementResults({
       }
     >
       <ul className="space-y-3">
-        {forces.map(({ id, name, result, unitIds }) => {
+        {forces.map((force) => {
+          const { id, name, result, unitIds } = force;
           const { icon, words } = WORDS[result];
-          const arrival = arrivalOf?.(unitIds[0]) ?? 'later';
           return (
             <li key={id} className="flex items-start gap-2 text-sm">
               <AppIcon
@@ -107,16 +136,21 @@ export function ReinforcementResults({
                   {name}: {words}
                 </p>
                 <p className="text-text-theme-secondary">
-                  {result === 'turnedBack'
-                    ? 'It could not get through and is not in this battle.'
-                    : arrival === 'start'
-                      ? 'It starts on the map.'
-                      : arrival === 'later'
-                        ? 'It arrives later.'
-                        : typeof arrival === 'object'
-                          ? `It arrives on turn ${arrival.turn}.`
-                          : null}
+                  {resultText(
+                    force,
+                    arrivalOf?.(unitIds[0]) ?? 'later',
+                    fatigueOptions(campaign).useFatigue,
+                  )}
                 </p>
+                {result === 'intercepted' && battle && (
+                  <Link
+                    prefetch={false}
+                    className={`mt-2 ${buttonClasses()}`}
+                    href={battleHref(interceptionId(battle, id))}
+                  >
+                    Go to Its Battle
+                  </Link>
+                )}
               </div>
             </li>
           );

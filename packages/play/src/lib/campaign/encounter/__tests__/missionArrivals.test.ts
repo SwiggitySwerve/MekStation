@@ -22,12 +22,12 @@ import { createContract, type IContract } from '@/types/campaign/Mission';
 import { AtBMoraleLevel } from '@/types/campaign/scenario/scenarioTypes';
 
 import {
+  forcesToRoll,
   type IReinforcementTerms,
   missionArrivals,
   reinforcementChances,
   reinforcementTarget,
   reinforcementTerms,
-  rollsOpen,
   withReinforcementRolls,
 } from '../missionArrivals';
 
@@ -132,10 +132,13 @@ const launched = (
   battle: IContractBattle = BATTLE,
 ) => withReinforcementRolls(battle, termsOf(campaign, [], battle), sent);
 
+/** Someone in command of Fire, without Tactics. */
+const FIRE_CHIEF = [person('fire-1')];
+
 /** Rolls of 1200 battles, each its own. */
-const manyRolls = (campaign: ICampaign) =>
+const manyRolls = (campaign: ICampaign, pilots = FIRE_CHIEF) =>
   Array.from({ length: 1200 }, (_, index) =>
-    termsOf(campaign, [], { ...BATTLE, id: `scn-${index}` })!.roll('fire'),
+    termsOf(campaign, pilots, { ...BATTLE, id: `scn-${index}` })!.roll('fire'),
   );
 
 const SPEEDS = new Map([
@@ -226,12 +229,11 @@ it('holds up a force that rolled late, by the delay it rolled', () => {
 });
 
 it('leaves out a force that was turned back', () => {
-  const terms = {
-    ...termsOf(company())!,
-    resultOf: (force: string) => ({
-      result: force === 'fire' ? ('turnedBack' as const) : ('onTime' as const),
-    }),
+  const reinforcements = {
+    recon: { result: 'onTime' as const, unitIds: ['recon-1'] },
+    fire: { result: 'turnedBack' as const, unitIds: ['fire-1'] },
   };
+  const terms = termsOf(company(), [], { ...BATTLE, reinforcements });
   expect(
     missionArrivals(terms, ['alpha-1', 'recon-1', 'fire-1'], SPEEDS),
   ).toEqual(new Map([['recon-1', { turn: 3, delayed: false }]]));
@@ -242,24 +244,132 @@ it('rolls as often each way as the chances say', () => {
   const share = (result: string) =>
     (100 * rolls.filter((roll) => roll.result === result).length) /
     rolls.length;
-  const chances = reinforcementChances(7);
-  expect(chances).toEqual({ onTime: 58, late: 39, turnedBack: 3 });
-  expect(termsOf(company())!.chances).toEqual(chances);
+  const chances = termsOf(company(), FIRE_CHIEF)!.chancesOf('fire');
+  // 14 of 36 rolls fail without a 2; the enemy catches one in five of those.
+  expect(chances).toEqual({ onTime: 58, late: 31, caught: 8, turnedBack: 3 });
   expect(Math.abs(share('onTime') - chances.onTime)).toBeLessThan(5);
   expect(Math.abs(share('late') - chances.late)).toBeLessThan(5);
+  expect(Math.abs(share('intercepted') - chances.caught)).toBeLessThan(3);
   expect(Math.abs(share('turnedBack') - chances.turnedBack)).toBeLessThan(2);
   expect(new Set(rolls.map(({ delay }) => delay))).toEqual(
     new Set([undefined, 2, 3]),
   );
 });
 
+describe('a force the enemy catches', () => {
+  const chances = (
+    terms: Partial<IContract>,
+    pilots: readonly ICampaignRosterEntry[] = FIRE_CHIEF,
+  ) => termsOf(company(undefined, terms), pilots)!.chancesOf('fire');
+
+  it('is met more often the better the enemy’s morale', () => {
+    const caughtAt = (moraleLevel: AtBMoraleLevel) =>
+      chances({ moraleLevel, enemySkill: 6 }).caught;
+    expect(
+      [
+        AtBMoraleLevel.ROUTED,
+        AtBMoraleLevel.CRITICAL,
+        AtBMoraleLevel.WEAKENED,
+        AtBMoraleLevel.STALEMATE,
+        AtBMoraleLevel.ADVANCING,
+        AtBMoraleLevel.DOMINATING,
+        AtBMoraleLevel.OVERWHELMING,
+      ].map(caughtAt),
+    ).toEqual([0, 7, 12, 17, 23, 38, 66]);
+  });
+
+  it('gets away late by its commander’s Tactics', () => {
+    const terms = { moraleLevel: AtBMoraleLevel.OVERWHELMING, enemySkill: 6 };
+    const led = (tactics?: number) => [person('fire-1', { tactics })];
+    expect([undefined, 1, 4, 7].map((one) => chances(terms, led(one)).caught))
+      // Two dice against 12, 8, 5 and 2.
+      .toEqual([66, 40, 11, 0]);
+    const rolls = manyRolls(company(undefined, terms), led(7));
+    expect(rolls.some(({ result }) => result === 'intercepted')).toBe(false);
+    const away = rolls.filter(({ evaded }) => evaded);
+    expect(away.length).toBeGreaterThan(600);
+    expect(away.every(({ result, delay }) => result === 'late' && delay)).toBe(
+      true,
+    );
+  });
+
+  it('turns back when nobody commands it', () => {
+    const terms = { moraleLevel: AtBMoraleLevel.OVERWHELMING };
+    expect(chances(terms, [])).toMatchObject({ caught: 0, turnedBack: 59 });
+    const results = manyRolls(company(undefined, terms), []);
+    expect(results.some(({ result }) => result === 'intercepted')).toBe(false);
+  });
+
+  it('cannot come before it has won its own battle, and then need not roll', () => {
+    const caught = {
+      ...BATTLE,
+      reinforcements: {
+        fire: { result: 'intercepted' as const, unitIds: ['fire-1'] },
+      },
+    };
+    const after = (result?: 'victory' | 'defeat') => {
+      const campaign = company();
+      const contract = campaign.missions.get('contract-1') as IContract;
+      const own = {
+        id: 'scn-1-intercepted-fire',
+        ...(result && { matchId: 'match-1' }),
+      } as IContractBattle;
+      return termsOf(
+        {
+          ...campaign,
+          missions: new Map([
+            [
+              contract.id,
+              {
+                ...contract,
+                battles: [caught, own],
+                lifecycle: {
+                  results: result
+                    ? [{ matchId: 'match-1', appliedOn: '3025-01-01', result }]
+                    : [],
+                },
+              } as unknown as IContract,
+            ],
+          ]),
+        },
+        [],
+        caught,
+      )!;
+    };
+    const REFUSED =
+      'Its force was caught on the way and cannot reach this battle.';
+    expect(after().refusalOf('fire-1')).toBe(REFUSED);
+    expect(after('defeat').refusalOf('fire-1')).toBe(REFUSED);
+    const won = after('victory');
+    expect(won.refusalOf('fire-1')).toBeUndefined();
+    // Its lance mate was not sent, so it did not fight its way out.
+    expect(won.refusalOf('fire-2')).toBe(REFUSED);
+    expect(forcesToRoll(won, ['fire-1'])).toEqual([]);
+    expect(missionArrivals(won, ['alpha-1', 'fire-1'], SPEEDS)).toEqual(
+      new Map([['fire-1', { turn: 8, delayed: false }]]),
+    );
+  });
+
+  it('fights its own battle alone, all of it on the map', () => {
+    const terms = termsOf(company(), [], {
+      ...BATTLE,
+      forceId: 'fire',
+      interceptedFrom: { battleId: 'scn-1', unitIds: ['fire-1'] },
+    })!;
+    expect([...terms.present]).toEqual(['fire-1']);
+    expect(terms.refusalOf('fire-1')).toBeUndefined();
+    expect(terms.refusalOf('alpha-1')).toBe(
+      'Only the force that was caught fights this battle.',
+    );
+    expect(forcesToRoll(terms, ['fire-1'])).toEqual([]);
+  });
+});
+
 it('turns a force back on a 2 however low the target is', () => {
   expect(reinforcementTarget(CERTAIN)).toBeLessThan(2);
-  expect(reinforcementChances(1)).toEqual({
-    onTime: 97,
-    late: 0,
-    turnedBack: 3,
-  });
+  expect(
+    reinforcementChances({ target: 1, interception: 20, evasion: 12 }),
+  ).toEqual({ onTime: 97, late: 0, caught: 0, turnedBack: 3 });
   const results = new Set(
     manyRolls(company(undefined, CERTAIN)).map(({ result }) => result),
   );
@@ -270,7 +380,7 @@ describe('a launch', () => {
   it('rolls once for each force from elsewhere and keeps its units', () => {
     const campaign = company();
     const sent = ['alpha-1', 'recon-1', 'recon-2', 'fire-1'];
-    expect(rollsOpen(termsOf(campaign)!, sent)).toBe(true);
+    expect(forcesToRoll(termsOf(campaign)!, sent)).toEqual(['recon', 'fire']);
     const battle = launched(campaign, sent);
     expect(battle.reinforcements).toEqual({
       recon: {
@@ -279,7 +389,7 @@ describe('a launch', () => {
       },
       fire: { ...termsOf(campaign)!.roll('fire'), unitIds: ['fire-1'] },
     });
-    expect(rollsOpen(termsOf(campaign, [], battle)!, sent)).toBe(false);
+    expect(forcesToRoll(termsOf(campaign, [], battle)!, sent)).toEqual([]);
   });
 
   it('keeps the result when the contract changed since', () => {
@@ -337,7 +447,7 @@ it('keeps the arrivals of a battle launched before results were kept', () => {
   const old = { ...BATTLE, id, encounterId: 'encounter-1' };
   const terms = termsOf(campaign, [], old)!;
   expect(terms.resultOf('fire')).toMatchObject({ result: 'late' });
-  expect(rollsOpen(terms, ['fire-1'])).toBe(false);
+  expect(forcesToRoll(terms, ['fire-1'])).toEqual([]);
   expect(launched(campaign, ['fire-1'], old)).toBe(old);
 });
 

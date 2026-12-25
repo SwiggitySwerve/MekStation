@@ -200,7 +200,7 @@ export function trainStaff(pilotId: string): ICommandActionResult {
 const payingForTraining = new Set<string>();
 
 /**
- * Spend experience on the next Leadership or Strategy level. Someone with a
+ * Spend experience on the next Leadership, Strategy or Tactics level. Someone with a
  * pilot record pays from it, by its server route; anyone else pays from their
  * roster entry. The level itself is kept on the roster entry.
  */

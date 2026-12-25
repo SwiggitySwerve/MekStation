@@ -2,7 +2,6 @@ import Link from 'next/link';
 import React from 'react';
 
 import type { BreadcrumbItem } from '@/components/ui';
-import type { IReinforcementChances } from '@/lib/campaign/encounter/missionArrivals';
 import type { IMissionReadinessProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
 import type { ArrivalOf } from '@/lib/campaign/readiness/useMissionArrivals';
 import type { ICampaign } from '@/types/campaign/Campaign';
@@ -28,7 +27,7 @@ import { titleWords } from '@/utils/formatting/titleWords';
 import { generateUUID } from '@/utils/uuid';
 
 import { MissionReadinessPanel } from '../../../components/campaign/missionLaunchReadinessPanel';
-import { ArrivalNotes, arrivalSummary, chanceWords } from './ArrivalNotes';
+import { ArrivalNotes, arrivalSummary, chanceFacts } from './ArrivalNotes';
 import { battleFacts } from './missionContractDisplay';
 import { groundWords, MissionGroundControl } from './MissionGroundControl';
 import { MissionHiddenControl } from './MissionHiddenControl';
@@ -52,8 +51,8 @@ interface ISinglePlayerMissionLaunchSurfaceProps {
   readonly nobodyCanFight: boolean;
   /** Absent when everybody starts on the map. */
   readonly arrivalOf?: ArrivalOf;
-  /** The reinforcement roll, while a force that was chosen has one open. */
-  readonly chances?: IReinforcementChances;
+  /** The chosen forces that have yet to roll as reinforcements. */
+  readonly toRoll: Parameters<typeof chanceFacts>[0];
   /** The reinforcement rolls the player has yet to read. */
   readonly rollResults?: React.ReactNode;
 }
@@ -148,7 +147,7 @@ export function SinglePlayerMissionLaunchSurface({
   readinessProjection,
   nobodyCanFight,
   arrivalOf,
-  chances,
+  toRoll,
   rollResults,
 }: ISinglePlayerMissionLaunchSurfaceProps): React.ReactElement {
   return (
@@ -210,9 +209,7 @@ export function SinglePlayerMissionLaunchSurface({
                       },
                     ]
                   : []),
-                ...(chances
-                  ? [{ label: 'Reinforcements', value: chanceWords(chances) }]
-                  : []),
+                ...chanceFacts(toRoll),
                 ...(battle ? battleFacts(battle, loadedCampaign) : []),
               ]}
             />
