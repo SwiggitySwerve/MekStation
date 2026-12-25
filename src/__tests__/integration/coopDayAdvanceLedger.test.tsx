@@ -275,8 +275,6 @@ describe('successful co-op host day advance and full-save financial checkpoint',
         playerId: bearer.playerId,
         role: 'host',
         sendHostIntent: (intent) => {
-          if (intent.kind === 'ReconcileBattle')
-            throw new Error('No co-op mission in this fixture');
           pending.push(
             entry.host
               .applyHostIntent(intent)

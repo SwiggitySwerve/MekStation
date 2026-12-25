@@ -75,6 +75,7 @@ import { getOrCreateHostInstanceId } from '@/lib/campaign/authority/campaignHost
 import { saveCampaignRecordThroughJournal } from '@/lib/campaign/authority/campaignRecordJournalSave';
 import { saveOrdinaryCampaign } from '@/lib/campaign/authority/newCampaignRules';
 import { resolveCampaignAuthorityFromStores } from '@/lib/campaign/authority/resolveCampaignAuthorityFromStores';
+import { shareCountedBattles } from '@/lib/campaign/battle/countedBattles';
 import { savedMoneyRefusal } from '@/lib/campaign/finances/savedMoneyRefusal';
 import { savedRefitRefusal } from '@/lib/campaign/refit/refitPipeline';
 import { SOLO_CAMPAIGN_CODE } from '@/lib/campaign/soloRoutes';
@@ -565,6 +566,13 @@ export default async function handler(
                 },
               );
         };
+        // Without a shared log the save cannot carry what a battle brings.
+        if (purpose === null && base)
+          await shareCountedBattles(
+            getCampaignHostRegistry().getOrCreate,
+            base,
+            body.envelope,
+          );
         // The live host's own save runs under its lock and is adopted.
         const result =
           live === null
