@@ -79,7 +79,7 @@ export function weaponImpactForStatus(
         facts: shooter?.smallUnitWeaponsById?.[weapon.id],
         weapon: rated,
         round: findAvailableAmmoBin(
-          shooter?.ammoState ?? {},
+          usableAmmo(shooter) ?? {},
           weapon.name,
           weapon.id,
         ),

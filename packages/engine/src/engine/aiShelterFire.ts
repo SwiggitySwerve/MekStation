@@ -24,6 +24,7 @@ import {
   turnToBestVolley,
 } from '@/simulation/ai/AttackAI.twist';
 import { findAvailableAmmoBin } from '@/utils/gameplay/ammoTracking/state';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import { withArmsFlipped } from '@/utils/gameplay/armFlip';
 import { averageHarmInside } from '@/utils/gameplay/buildingCollapse';
 import { averageBurnInside } from '@/utils/gameplay/buildingInfernos';
@@ -83,7 +84,9 @@ function damageToBuilding(
     everyShotHits: allShotsHit,
   });
   if (small !== undefined) return small;
-  if (isFragmentationBin(findAvailableAmmoBin(unit.ammoState ?? {}, name, id)))
+  if (
+    isFragmentationBin(findAvailableAmmoBin(usableAmmo(unit) ?? {}, name, id))
+  )
     return 0;
   const rack = allShotsHit ? undefined : clusterRackSize(id, name, distance);
   return rack === undefined

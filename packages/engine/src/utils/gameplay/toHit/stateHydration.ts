@@ -175,7 +175,9 @@ export function buildWeaponAttackAttackerToHitState(
         firesArmorPiercingRound: true,
       }),
     ...(weapon &&
-      firesPrecision(unit.ammoState, weapon) && { firesPrecisionRound: true }),
+      firesPrecision(usableAmmo(unit), weapon) && {
+        firesPrecisionRound: true,
+      }),
     ...prostheticPenalty(unit),
     ...(calledShotOptions.firingFacts?.infantrySecondary && {
       infantrySecondary: calledShotOptions.firingFacts.infantrySecondary,

@@ -6,6 +6,7 @@ import {
   GameEventType,
   type IAmmoSlotState,
   type IAttackDeclaredPayload,
+  type IUnitGameState,
   MovementType,
 } from '@/types/gameplay';
 
@@ -24,20 +25,28 @@ const MOVED = {
   movementThisTurn: MovementType.Run,
 };
 
-function toHit(munition?: IAmmoSlotState['munition']) {
-  const bin: IAmmoSlotState = {
-    binId: 'bin',
+function toHit(
+  munition?: IAmmoSlotState['munition'],
+  damage: Partial<IUnitGameState> = {},
+) {
+  const standard: IAmmoSlotState = {
+    binId: 'standard',
     weaponType: 'ac-20',
-    location: 'right_torso',
+    location: 'left_torso',
     remainingRounds: 5,
     maxRounds: 5,
     isExplosive: true,
+  };
+  const bin: IAmmoSlotState = {
+    ...standard,
+    binId: 'bin',
+    location: 'right_torso',
     ...(munition && { munition }),
   };
   const gun = { ...createAC20('gun'), name: 'AC/20', ammoWeaponType: 'ac-20' };
   const scenario = buildScenario({
     attackerWeapons: [gun],
-    attackerStateOverride: { ammoState: { bin } },
+    attackerStateOverride: { ammoState: { bin, standard }, ...damage },
     targetStateOverride: MOVED,
   });
   const [attacker, target] = Object.values(scenario.state.units);
@@ -62,4 +71,9 @@ it('are 2 easier to hit a target with that ran 7 hexes', () => {
   const precision = toHit('precision');
   expect(standard.fired - precision.fired).toBe(2);
   expect(standard.estimate - precision.estimate).toBe(2);
+});
+
+it('give nothing once their torso is gone', () => {
+  const lost = { destroyedLocations: ['right_torso'] };
+  expect(toHit('precision', lost)).toEqual(toHit(undefined, lost));
 });
