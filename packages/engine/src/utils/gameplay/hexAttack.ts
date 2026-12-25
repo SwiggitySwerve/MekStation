@@ -56,7 +56,11 @@ import {
   indirectReach,
   isIndirectOrder,
 } from './artillery/indirectFire';
-import { binsForShot, roundDamage } from './artillery/rounds';
+import {
+  binsForShot,
+  isArrowClusterBin,
+  roundDamage,
+} from './artillery/rounds';
 import { shellSpotterIds } from './artilleryFlight';
 import {
   canWeaponFireIndirectly,
@@ -798,6 +802,15 @@ export function previewHexAttack(
       toHit = artilleryDirectToHit({ ...aim, kind: artillery.kind });
     else return { ...named, blocked: NOT_ARTILLERY };
     const shell = artillery ? shotDamage(artillery, unit) : weapon.damage;
+    // Only infantry can tell this missile from a standard one.
+    const arrowCluster =
+      artillery !== undefined &&
+      !homing &&
+      !flyer &&
+      drawHexShotAmmo(attackerId, unit, weapon.weaponId, weapon.weaponName, {
+        round,
+      })?.some(({ event }) => isArrowClusterBin(event));
+    const fired = arrowCluster ? 'cluster' : round;
     const lights = ignition(weapon);
     return {
       ...named,
@@ -806,7 +819,7 @@ export function previewHexAttack(
         ...named,
         damage: homing
           ? homingDamage(weapon.weaponId, weapon.weaponName, shell)
-          : round
+          : round && !arrowCluster
             ? roundDamage(round, shell)
             : shell,
         heat: weapon.heat,
@@ -820,7 +833,7 @@ export function previewHexAttack(
         }),
         modifiers: toHit.modifiers,
         ...(homing && { homing }),
-        ...(round && { round }),
+        ...(fired && { round: fired }),
         ...(flyer && { flakTargetId: flyer.id }),
       },
     };
