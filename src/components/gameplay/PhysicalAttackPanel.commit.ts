@@ -163,7 +163,7 @@ function buildCommitArgs({
   return {
     interactiveSession,
     attackerId: selected.id,
-    attackerPiloting: selected.unit.piloting,
+    attackerPiloting: selected.state.piloting ?? selected.unit.piloting,
     attackerTonnage,
     targetTonnage,
     attackerUnitType: selected.unit.unitType,

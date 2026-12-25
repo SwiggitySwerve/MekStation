@@ -3,7 +3,10 @@
  * unit and pilot, and one control for the whole side. It knows only seats,
  * not the page around it.
  */
+import type { SeatPlayer } from '@/lib/multiplayer/client/matchDraft';
 import type { IMatchRosterSeatRow } from '@/lib/multiplayer/matchRoster';
+
+import { Select } from '@/components/ui';
 
 import { PilotButton, UnitButton } from './SeatUnitButtons';
 import { SidePanel } from './SidePanel';
@@ -29,6 +32,15 @@ function sideTotals(
   return `${tons} Tons${value === undefined ? '' : ` · ${value.toLocaleString()} BV`}`;
 }
 
+const PLAYER_OPTIONS: readonly {
+  readonly value: SeatPlayer;
+  readonly label: string;
+}[] = [
+  { value: 'invite', label: 'Invite' },
+  { value: 'here', label: 'This Computer' },
+  { value: 'computer', label: 'The Computer' },
+];
+
 export function SideRoster({
   rows,
   unitOf,
@@ -36,6 +48,8 @@ export function SideRoster({
   refusals,
   onPickUnit,
   onEditPilot,
+  playerOf,
+  onChoosePlayer,
 }: {
   /** The seats of one side, at least one. */
   readonly rows: readonly [IMatchRosterSeatRow, ...IMatchRosterSeatRow[]];
@@ -47,18 +61,31 @@ export function SideRoster({
   /** Asks for one unit for these seats; the title says whose it is. */
   readonly onPickUnit: (slotIds: readonly string[], title: string) => void;
   readonly onEditPilot: (slotId: string) => void;
+  readonly playerOf: (slotId: string) => SeatPlayer;
+  readonly onChoosePlayer: (slotId: string, player: SeatPlayer) => void;
 }): React.ReactElement {
   const [{ side, sideLabel, unitRef }] = rows;
   const several = rows.length > 1;
   const alike = rows.every((row) => row.unitRef === unitRef);
   const wholeSide = `Every ${sideLabel} Unit`;
+  const playerSelect = (row: IMatchRosterSeatRow) => (
+    <Select
+      variant="compact"
+      aria-label={`${seatName(row)} Player`}
+      value={playerOf(row.slotId)}
+      onChange={(event) =>
+        onChoosePlayer(row.slotId, event.target.value as SeatPlayer)
+      }
+      options={PLAYER_OPTIONS}
+    />
+  );
   return (
     <SidePanel
       name={sideLabel}
       battleSide={side}
       summary={sideTotals(rows.map((row) => unitOf(row.unitRef)))}
       control={
-        several && (
+        several ? (
           <div className="w-44 shrink-0 sm:w-60">
             <UnitButton
               label={wholeSide}
@@ -71,6 +98,9 @@ export function SideRoster({
               }
             />
           </div>
+        ) : (
+          // One seat: who plays it stands beside the name of the side.
+          <div className="w-40 shrink-0">{playerSelect(rows[0])}</div>
         )
       }
     >
@@ -101,6 +131,7 @@ export function SideRoster({
             piloting={row.piloting}
             onClick={() => onEditPilot(row.slotId)}
           />
+          {several && <div className="w-full pl-6">{playerSelect(row)}</div>}
           {refusals[row.slotId] && (
             <p role="alert" className="w-full text-sm text-red-400">
               {refusals[row.slotId]}

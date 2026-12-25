@@ -54,11 +54,11 @@ export interface ICampaignViewerProjection {
    * one addition is the committed battle rules from the latest admitted
    * snapshot (`withCampaignPublicHouseRules`), which are public. */
   readonly state: ICampaignAuthoritativeState;
-  /** Digest over the ordered viewer-visible facts. */
+  /** Digest over the ordered viewer-visible facts, computed when read. */
   readonly factsDigest: string;
-  /** Digest over the folded viewer-visible state. */
+  /** Digest over the folded viewer-visible state, computed when read. */
   readonly stateDigest: string;
-  /** Digest over both - the per-viewer projection digest. */
+  /** Digest over both - the per-viewer projection digest, computed when read. */
   readonly digest: string;
 }
 
@@ -212,7 +212,8 @@ export function campaignViewerProjectionDigest(
 /**
  * Project one campaign stream for one viewer: the visibility set, the
  * fold of exactly that set, and the digests that let another surface
- * prove it agrees.
+ * prove it agrees. A digest hashes the whole stream, so it is computed only
+ * when read: a join sends the state and reads none.
  */
 export function projectCampaignForViewer(
   campaignId: string,
@@ -225,13 +226,17 @@ export function projectCampaignForViewer(
     state = applyCampaignEvent(state, event);
   }
   state = withCampaignPublicHouseRules(state, events, admits);
-  const factsDigest = campaignViewerFactsDigest(visible);
-  const stateDigest = campaignViewerStateDigest(state);
   return Object.freeze({
     visible,
     state,
-    factsDigest,
-    stateDigest,
-    digest: campaignViewerProjectionDigest(factsDigest, stateDigest),
+    get factsDigest() {
+      return campaignViewerFactsDigest(visible);
+    },
+    get stateDigest() {
+      return campaignViewerStateDigest(state);
+    },
+    get digest() {
+      return campaignViewerProjectionDigest(this.factsDigest, this.stateDigest);
+    },
   });
 }

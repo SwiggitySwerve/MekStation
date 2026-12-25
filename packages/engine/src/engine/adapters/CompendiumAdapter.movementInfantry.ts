@@ -8,9 +8,10 @@ import type {
 } from '@/types/gameplay/HexGridInterfaces';
 
 import { getEquipmentEntry } from '@/utils/construction/equipmentBV/resolution';
-import { findCatalogInfantryWeapon } from '@/utils/construction/infantry/catalogInfantryWeapon';
 import { lookupDeclaredInfantryMotion } from '@/utils/construction/infantry/infantryMotionFacts';
 import { parseInfantryMount } from '@/utils/construction/infantry/infantryMounts';
+import { findInfantryWeapon } from '@/utils/construction/infantry/infantryWeaponResolver';
+import { isSlowedBySupportWeapons } from '@/utils/construction/infantry/platoonComposition';
 import { beastMountLimits } from '@/utils/gameplay/infantry/closeCombat';
 
 import {
@@ -78,9 +79,18 @@ function platoonMovement(
 
   const secondary = recordField(unitData.secondaryWeapon);
   const perSquad = numberField(secondary, 'count') ?? 0;
-  const support =
-    perSquad > 1 &&
-    findCatalogInfantryWeapon(stringField(secondary, 'id'))?.support === true;
+  const support = isSlowedBySupportWeapons({
+    supportWeapon:
+      findInfantryWeapon({
+        id: stringField(secondary, 'id'),
+        name: stringField(secondary, 'name'),
+      })?.support === true,
+    perSquad,
+    augmentations: Array.isArray(unitData.augmentations)
+      ? unitData.augmentations
+      : [],
+    specializations: numberField(unitData, 'specializations') ?? 0,
+  });
 
   let walk = ground;
   const flags = unitData.armorFlags;

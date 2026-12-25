@@ -18,6 +18,7 @@ import {
   reviewedEncounterRules,
   type EncounterRulePreview,
 } from '@/services/encounter/encounterRulePreview';
+import { whyResultHasNoPlace } from '@/stores/campaign/campaignResultKeeping';
 import { logger } from '@/utils/logger';
 
 import {
@@ -60,7 +61,11 @@ export interface IPreBattleLaunchOptions {
   setInteractiveSession: (session: InteractiveSession) => void;
   setSpectatorMode: (session: InteractiveSession, mode: SpectatorMode) => void;
   setIsResolving: (isResolving: boolean) => void;
-  showToast: (toast: { message: string; variant: 'success' | 'error' }) => void;
+  showToast: (toast: {
+    message: string;
+    variant: 'success' | 'error';
+    duration?: number;
+  }) => void;
   /**
    * Debug `?seed=N` override parsed by the pre-battle page (design D5).
    * When present it replaces `Date.now()` as the engine's dice seed so a
@@ -286,6 +291,20 @@ export function usePreBattleLaunch(
       if (launchInFlightRef.current) return;
       launchInFlightRef.current = true;
       try {
+        const refusal =
+          mode === 'auto' &&
+          latest.current.linkage?.campaignId &&
+          !pending.current
+            ? await whyResultHasNoPlace()
+            : null;
+        if (refusal) {
+          latest.current.showToast({
+            message: refusal,
+            variant: 'error',
+            duration: 0,
+          });
+          return;
+        }
         await launchPreBattle(mode, latest.current, pending, untilLeft());
       } finally {
         launchInFlightRef.current = false;

@@ -389,8 +389,8 @@ describe('Motive MP derivation', () => {
     expect(MOTIVE_MP[InfantryMotive.FOOT].jumpMP).toBe(0);
   });
 
-  it('Jump: ground MP 3, jump MP 3', () => {
-    expect(MOTIVE_MP[InfantryMotive.JUMP].groundMP).toBe(3);
+  it('Jump: ground MP 1, jump MP 3', () => {
+    expect(MOTIVE_MP[InfantryMotive.JUMP].groundMP).toBe(1);
     expect(MOTIVE_MP[InfantryMotive.JUMP].jumpMP).toBe(3);
   });
 
@@ -415,9 +415,9 @@ describe('Motive MP derivation', () => {
     expect(MOTIVE_MP[InfantryMotive.MECHANIZED_WHEELED].groundMP).toBe(4);
   });
 
-  it('Mechanized VTOL: MP 6 vertical', () => {
+  it('Mechanized VTOL: ground MP 1, VTOL MP 5, vertical', () => {
     const profile = INFANTRY_MOTIVE_PROFILES[InfantryMotive.MECHANIZED_VTOL];
-    expect(profile.movement.groundMP).toBe(6);
+    expect(profile.movement).toEqual({ groundMP: 1, jumpMP: 5 });
     expect(profile.movementMode).toBe('vertical');
   });
 });
@@ -482,7 +482,7 @@ describe('Infantry store construction state', () => {
     expect(persisted.state?.fieldGuns?.[0]?.ammoRounds).toBe(12);
   });
 
-  it('carrying weight follows TestInfantry.getWeight (includes field guns, adds zero armor kit mass)', () => {
+  it('carrying weight follows TestInfantry.getWeight (includes field guns and their ammunition, adds zero armor kit mass)', () => {
     const state = createDefaultInfantryState({
       id: storeId,
       platoonComposition: { squads: 7, troopersPerSquad: 4 },
@@ -493,7 +493,7 @@ describe('Infantry store construction state', () => {
       fieldGuns: [buildFieldGun(requiredFieldGunEntry('ac5'))],
     };
 
-    // TestInfantry.java:550-553,628,657: ceil(28 * 0.085 + 8, HALF_TON) = ceil(10.38, 0.5) = 10.5
-    expect(calculateInfantryTransportWeight(armoredState)).toBe(10.5);
+    // TestInfantry.java:550-553,628,654-655: ceil(28 * 0.085 + 8 + 1, HALF_TON) = ceil(11.38, 0.5) = 11.5
+    expect(calculateInfantryTransportWeight(armoredState)).toBe(11.5);
   });
 });

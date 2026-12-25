@@ -97,6 +97,11 @@ uses `Leg` and omits the armor kit ID when unequipped. See MegaMek
 `48fcb2f64`, `MiscType.java:11551–11557`, `EntityMovementMode.java:279–280`
 and `BLKInfantryFile.java:183–190`.
 
+Version 8 writes a weapon quirk on a pod weapon under the weapon's bare name
+(`LWG:0:ISMediumLaser`, not `…:OMNI`; MegaMek `48fcb2f64`,
+`BLKFile.java:836-849`) and keeps it on reopen. It writes a squad's armor
+technology from its tech base and armor, not from whether it was just saved.
+
 Earlier receipts retain their original bytes. A missing draft fingerprint
 gives `unknown`. With a draft fingerprint, an exact library match still
 gives `matched`. If an older writer's library copy differs and the draft

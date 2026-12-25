@@ -15,6 +15,7 @@ import {
   canReturnToDuty,
   isRosterPilotDeployable,
   isRosterPilotSalaryEligible,
+  statusForWounds,
 } from '@/lib/campaign/personnel/statusRules';
 import {
   EXPERIENCE_RANK,
@@ -347,7 +348,7 @@ export function fatigueMonday<T extends FatiguePerson>(
     next = { ...next, recoveringFromFatigue: false };
     if (leaveThreshold > 0 && next.status === CampaignPilotStatus.OnLeave) {
       news.push(`${next.pilotName} has returned from leave.`);
-      next = { ...next, status: CampaignPilotStatus.Active };
+      next = { ...next, status: statusForWounds(next) };
     }
   }
   return { entry: next, news };

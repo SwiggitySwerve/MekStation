@@ -11,6 +11,7 @@ import {
   shellOfShot,
 } from '@/utils/gameplay/artillery/artilleryWeapons';
 import { unitsInBlast } from '@/utils/gameplay/artillery/blastDamage';
+import { flakAt } from '@/utils/gameplay/artillery/flak';
 import { hasHomingRounds } from '@/utils/gameplay/artillery/homing';
 import { declaredAttacksForTurn } from '@/utils/gameplay/attackLegality';
 import { tracksHeat } from '@/utils/gameplay/damage/plasmaCannon';
@@ -19,6 +20,7 @@ import {
   type IHexAttackOrder,
   type IHexFireLog,
 } from '@/utils/gameplay/hexAttack';
+import { unitAltitudeLevels } from '@/utils/gameplay/physicalAttacks/elevation';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
 import { isRepresentedUnitImmobile } from '@/utils/gameplay/unitImmobility';
 
@@ -59,13 +61,20 @@ function heatRoom({ log, unitId }: IArtilleryChoice): number {
   return heatDissipationForAI(unit) + SPARE_HEAT - unit.heat - declared;
 }
 
-/** What the unit's shells are worth on this enemy's hex, and the order. */
+/** What the unit's shells are worth on this enemy's hex or, for `flak`, on the
+ * enemy in the air over it, and the order. */
 function weighOrder(
   { log, grid, unitId, weapons, known }: IArtilleryChoice,
   enemy: IUnitGameState,
   room: number,
-  /** The odds of a mark on this enemy, for homing rounds. */
-  mark?: number,
+  {
+    mark,
+    flak,
+  }: {
+    /** The odds of a mark on this enemy, for homing rounds. */
+    readonly mark?: number;
+    readonly flak?: true;
+  } = {},
 ): { readonly order: IHexAttackOrder; readonly worth: number } | undefined {
   const side = log.currentState.units[unitId]?.side;
   const homing = mark !== undefined && { homing: true as const };
@@ -74,6 +83,7 @@ function weighOrder(
     hex: enemy.position,
     targetKind: 'artillery' as const,
     ...homing,
+    ...(flak && { flakTargetId: enemy.id }),
   };
   const { weapons: options } = previewHexAttack({
     session: log,
@@ -95,6 +105,7 @@ function weighOrder(
           shellOfShot(shell, shot.damage),
           enemy.position,
           grid,
+          flak && flakAt(enemy),
         ).reduce(
           (sum, struck) =>
             known[struck.unitId]?.side === side
@@ -137,7 +148,10 @@ export function chooseArtilleryOrder(
       const mark = marks?.get(enemy.id);
       return [
         weighOrder(choice, enemy, room),
-        ...(mark ? [weighOrder(choice, enemy, room, mark)] : []),
+        ...(mark ? [weighOrder(choice, enemy, room, { mark })] : []),
+        ...(unitAltitudeLevels(enemy) > 0
+          ? [weighOrder(choice, enemy, room, { flak: true })]
+          : []),
       ];
     })
     .reduce<ReturnType<typeof weighOrder>>(
