@@ -7,7 +7,9 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 
 import { createMocks, type Body, type RequestMethod } from 'node-mocks-http';
 
+import { CAMPAIGN_STORE_PERSIST_NAME } from '@/lib/campaign/persistence/lifecycleStorage';
 import campaignHandler from '@/pages/api/campaigns/[id]';
+import { CAMPAIGN_ROSTER_STORE_NAME } from '@/services/persistence/browserStoreNames';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -317,6 +319,33 @@ it('keeps a refused trade whole when the server has stored it before', async () 
   });
   expect(await serverBalance()).toBe(START - PRICE);
 });
+
+it.each([
+  ['roster', CAMPAIGN_ROSTER_STORE_NAME, '"rosterLag":"page"'],
+  ['campaign', CAMPAIGN_STORE_PERSIST_NAME, ''],
+])(
+  'takes a refused trade back whole when the %s copy no longer fits',
+  async (_what, key, said) => {
+    const { setItem } = Storage.prototype;
+    answerSaves(async () => {
+      jest
+        .spyOn(Storage.prototype, 'setItem')
+        .mockImplementation(function (this: Storage, name, value) {
+          if (name === key)
+            throw new DOMException('exceeded the quota', 'QuotaExceededError');
+          setItem.call(this, name, value);
+        });
+      return answer(403, refusal);
+    });
+
+    const result = await buy();
+
+    expect(held()).toEqual(holding());
+    expect(result).toEqual({ committed: false, reason: 'Not allowed.' });
+    // The next page must not take the stored roster for the campaign's.
+    expect(localStorage.getItem(CAMPAIGN_STORE_PERSIST_NAME)).toContain(said);
+  },
+);
 
 const changes: [string, () => void][] = [
   [

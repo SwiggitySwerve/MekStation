@@ -3,6 +3,7 @@
  * change together and are saved. When the save is refused, all go back or, if
  * that would lose something, none does.
  */
+import { writeIfRoom } from '@/stores/utils/clientSafeStorage';
 import { NoAnswerError, untilAnswered } from '@/utils/loadJson';
 
 import type {
@@ -87,13 +88,21 @@ function commitRosterChangeAction(
         )
       );
     };
+    // Each store takes its part back although its copy does not fit in the
+    // browser storage. The roster goes first: the campaign written after it
+    // says when the roster copy beside it is behind.
     const rollback = (): void => {
-      if (get().campaign === nextCampaign) set({ campaign: expected });
       const currentRoster = useCampaignRosterStore.getState();
       if (currentRoster.units === nextUnits)
-        currentRoster.replaceUnitsForCampaign(expected.id, beforeUnits);
+        writeIfRoom(() =>
+          currentRoster.replaceUnitsForCampaign(expected.id, beforeUnits),
+        );
       if (currentRoster.pilots === nextPilots)
-        currentRoster.replacePilotsForCampaign(expected.id, beforePilots);
+        writeIfRoom(() =>
+          currentRoster.replacePilotsForCampaign(expected.id, beforePilots),
+        );
+      if (get().campaign === nextCampaign)
+        writeIfRoom(() => set({ campaign: expected }));
       if (forcesStore) {
         // A co-op conflict may already have adopted the server record. Keep
         // that record and align the child store with it instead of undoing it.
@@ -101,7 +110,7 @@ function commitRosterChangeAction(
         const kept = current?.id === expected.id ? current : expected;
         for (const { id } of changedForces) {
           const force = kept.forces.get(id);
-          if (force) forcesStore.getState().addForce(force);
+          if (force) writeIfRoom(() => forcesStore.getState().addForce(force));
         }
       }
     };
