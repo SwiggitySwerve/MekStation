@@ -7,21 +7,7 @@
  * @module campaign/scenario/opForGeneration
  */
 
-// =============================================================================
-// Random Function Type
-// =============================================================================
-
-/**
- * Injectable random function for deterministic testing.
- *
- * Returns a value between 0 (inclusive) and 1 (exclusive).
- * This allows tests to inject seeded random values for reproducibility.
- *
- * @example
- * const random: RandomFn = () => Math.random();
- * const seededRandom: RandomFn = () => 0.5;
- */
-export type RandomFn = () => number;
+import type { RandomFn } from './battleChance';
 
 // =============================================================================
 // OpFor BV Calculation

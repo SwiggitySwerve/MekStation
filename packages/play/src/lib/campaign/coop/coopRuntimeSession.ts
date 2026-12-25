@@ -19,7 +19,6 @@ import type {
   GuestProposalResult,
   IGuestProposal,
 } from '@/types/campaign/CoopCampaign';
-import type { ICoopSession } from '@/types/campaign/CoopSession';
 
 import { buildCampaignAuthoritativeState } from '@/lib/campaign/coop/campaignAuthoritativeState';
 import {
@@ -70,12 +69,6 @@ interface ICoopRuntimeRecord extends ICoopRuntimeSession {
 const runtimeByMatchId = new Map<string, ICoopRuntimeRecord>();
 
 export { getCoopMatchId };
-
-export function getCoopLocalPlayerId(
-  session: Pick<ICoopSession, 'mode'>,
-): 'host' | 'guest' {
-  return session.mode === 'host' ? 'host' : 'guest';
-}
 
 export async function openCoopRuntimeSession(
   campaign: ICampaign,
@@ -135,17 +128,11 @@ export async function openCoopRuntimeSession(
   return record;
 }
 
-export function getCoopRuntimeSessionByMatch(
-  matchId: string | undefined,
-): ICoopRuntimeSession | null {
-  return matchId ? (runtimeByMatchId.get(matchId) ?? null) : null;
-}
-
 export function subscribeCoopPendingProposals(
   matchId: string | undefined,
   listener: (pending: readonly IPendingProposal[]) => void,
 ): () => void {
-  const runtime = getRuntimeRecord(matchId);
+  const runtime = getCoopRuntimeSessionByMatch(matchId);
   if (!runtime) {
     listener([]);
     return () => undefined;
@@ -158,7 +145,7 @@ export async function submitGuestProposalToHost(
   matchId: string | undefined,
   proposal: IGuestProposal,
 ): Promise<GuestProposalResult> {
-  const runtime = getRuntimeRecord(matchId);
+  const runtime = getCoopRuntimeSessionByMatch(matchId);
   if (!runtime) {
     return sessionClosed(proposal.proposalId);
   }
@@ -195,7 +182,7 @@ export async function decideGuestProposal(
   proposalId: string,
   decision: GmDecision,
 ): Promise<GuestProposalResult | null> {
-  const runtime = getRuntimeRecord(matchId);
+  const runtime = getCoopRuntimeSessionByMatch(matchId);
   if (!runtime) return null;
 
   const result = await runtime.arbiter.decide(proposalId, decision);
@@ -224,7 +211,7 @@ export function _resetCoopRuntimeSessions(): void {
   participationByMission.clear();
 }
 
-function getRuntimeRecord(
+export function getCoopRuntimeSessionByMatch(
   matchId: string | undefined,
 ): ICoopRuntimeRecord | null {
   return matchId ? (runtimeByMatchId.get(matchId) ?? null) : null;

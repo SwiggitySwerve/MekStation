@@ -6,7 +6,9 @@
  * @module campaign/scenario/__tests__/opForGeneration
  */
 
-import { calculateOpForBV, type RandomFn } from '../opForGeneration';
+import type { RandomFn } from '../battleChance';
+
+import { calculateOpForBV } from '../opForGeneration';
 
 // =============================================================================
 // Test Helpers

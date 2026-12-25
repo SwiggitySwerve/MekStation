@@ -136,11 +136,11 @@ describe('recordTransaction', () => {
     expect(result.balance.amount).toBe(900);
   });
 
-  it('should add a miscellaneous transaction and decrease balance', () => {
+  it('adds a funds correction as it is signed', () => {
     const finances = createTestFinances({ balance: new Money(1000) });
     const tx = createTestTransaction({
       type: TransactionType.Miscellaneous,
-      amount: new Money(50),
+      amount: new Money(-50),
     });
 
     const result = recordTransaction(finances, tx);

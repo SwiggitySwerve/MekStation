@@ -1,9 +1,10 @@
+import type { RandomFn } from '../contractRandomHelpers';
+
 import {
   ContractEventType,
   BetrayalSubType,
   checkMonthlyEvents,
   EVENT_CHECK_CHANCE,
-  type RandomFn,
 } from '../contractEvents';
 
 // =============================================================================

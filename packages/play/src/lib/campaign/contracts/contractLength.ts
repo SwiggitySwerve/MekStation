@@ -12,8 +12,7 @@ import {
   CONTRACT_TYPE_DEFINITIONS,
 } from '@/types/campaign/contracts/contractTypes';
 
-/** Random number generator function type. Returns [0, 1). */
-export type RandomFn = () => number;
+import type { RandomFn } from './contractRandomHelpers';
 
 /**
  * Calculate variable contract length in months using MekHQ formula.
