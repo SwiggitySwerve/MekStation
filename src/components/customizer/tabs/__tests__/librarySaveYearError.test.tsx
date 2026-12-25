@@ -59,7 +59,7 @@ afterEach(() => {
   useTabManagerStore.setState({ tabs: [], activeTabId: null });
 });
 
-it('saves a copy of the Zeus-X with its year error, and still refuses another construction error', async () => {
+it('saves a copy of the Zeus-X with its year errors, and still refuses another construction error', async () => {
   await getEquipmentRegistry().initialize();
   await getEquipmentLookupService().initialize();
   const state = new UnitLoaderService().mapToUnitState(parseUnit(zeusX), true);
@@ -88,7 +88,10 @@ it('saves a copy of the Zeus-X with its year error, and still refuses another co
   await waitFor(() => expect(save).toBeEnabled());
   expect(
     screen.getAllByRole('listitem').map((item) => item.textContent),
-  ).toEqual(['CASE II has intro date of 3064']);
+  ).toEqual([
+    'CASE II has intro date of 3064',
+    'Composite has intro date of 3061',
+  ]);
 
   act(() => store.setState({ armorTonnage: state.armorTonnage + 40 }));
   expect(
