@@ -184,11 +184,10 @@ export function getSkirmishConfigError(
 /**
  * Convert one picker selection into the engine's `IGameUnit` shape.
  *
- * Pilot must already be present — `validateSkirmishConfig` guarantees
- * this. Defaults the pilot skills to (4, 5) only as a defensive
- * fallback; the validator should have rejected before we get here.
+ * Without a pilot, which `validateSkirmishConfig` refuses at a launch, the
+ * skills are 4 and 5: the start preview shows units before they have one.
  */
-function toGameUnit(
+export function skirmishGameUnit(
   selection: ISkirmishUnitSelection,
   side: GameSide,
   index: number,
@@ -244,10 +243,10 @@ export function buildFromSkirmishConfig(
   validateSkirmishConfig(config);
 
   const playerUnits = config.player.units.map((selection, index) =>
-    toGameUnit(selection, GameSide.Player, index),
+    skirmishGameUnit(selection, GameSide.Player, index),
   );
   const opponentUnits = config.opponent.units.map((selection, index) =>
-    toGameUnit(selection, GameSide.Opponent, index),
+    skirmishGameUnit(selection, GameSide.Opponent, index),
   );
 
   const gameConfig: IGameConfig = {
