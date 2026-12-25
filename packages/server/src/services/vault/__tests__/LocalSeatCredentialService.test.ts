@@ -5,7 +5,8 @@
  * that is still throttled and authenticated (CF-LSC0-17), operation-id
  * refusal and generation CAS, revoke-keeps / re-provision-clears the
  * lock (CF-LSC0-8), secret-free errors and logs (CF-LSC0-6) and the real
- * primary-vault check that never switches the active row.
+ * primary-vault check that never switches the active row. The module is
+ * looked up at run time so RED fails on assertions (F6).
  */
 
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -36,6 +37,7 @@ jest.mock('@/services/vault/IdentityService', () => {
   };
 });
 
+// Prospective LSC-1 runtime RED. No product admission or PR until LSC-1S closes.
 interface IPreparedMintResult {
   token: string;
   playerId: string;
@@ -49,7 +51,7 @@ interface IPreparedMintService extends IService {
   }): Promise<IPreparedMintResult>;
 }
 
-describe('local seat credential service', () => {
+describe('LSC-1 prospective runtime survivors', () => {
   let dir: string;
   let clock: number;
   let subject: IPreparedMintService;
