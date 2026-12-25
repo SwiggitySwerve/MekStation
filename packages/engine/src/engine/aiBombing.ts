@@ -14,6 +14,8 @@ import {
 } from '@/utils/gameplay/aerospace/state';
 import { planBombing, type IBombOrder } from '@/utils/gameplay/bombAttack';
 
+import { sparedBy } from './aiHonor';
+
 /** A bomber keeps this much safe thrust (TeamLoadOutGenerator.java:2213-2215). */
 const LEAST_THRUST = 3;
 
@@ -47,7 +49,8 @@ export function chooseAIBombs(
 /**
  * The computer dives on the hex it flew over with the most foes in it, never
  * on as many friends, and drops everything there (FireControl.java:2256-2365).
- * MegaMek weighs that against its guns; a load of bombs outweighs those.
+ * MegaMek weighs that against its guns; a load of bombs outweighs those. A
+ * crippled enemy it spares is no target (FireControl.java:3363-3368).
  */
 export function chooseAIBombing(
   session: IHexFireLog,
@@ -58,7 +61,11 @@ export function chooseAIBombing(
   const attacker = session.currentState.units[attackerId];
   const load = carriedBombs(attacker);
   if (!attacker || !load) return undefined;
-  const [target] = bombTargets(known, attacker);
+  const spared = sparedBy(session, attacker.side);
+  const wanted = Object.fromEntries(
+    Object.entries(known).filter(([id]) => !spared.has(id)),
+  );
+  const [target] = bombTargets(wanted, attacker);
   const foes = target?.units.filter(({ side }) => side !== attacker.side);
   if (!target || !foes || foes.length * 2 <= target.units.length)
     return undefined;

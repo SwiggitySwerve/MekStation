@@ -24,6 +24,21 @@ import {
   floodSearchSpace,
 } from '@/utils/gameplay/movement/pathfinding';
 
+/** The first turn the unit begins on its way out, or undefined if it stays. */
+export function leavesFromTurn(
+  events: readonly IGameEvent[],
+  unitId: string,
+): number | undefined {
+  const order = events.find(
+    ({ payload, type }) =>
+      (type === GameEventType.RetreatTriggered ||
+        type === GameEventType.WithdrawalDeclared) &&
+      (payload as IRetreatTriggeredPayload).unitId === unitId,
+  );
+  // One ordered as it moves was crippled before the turn began.
+  return order && order.turn + (order.phase === GamePhase.Movement ? 0 : 1);
+}
+
 /**
  * Whether the unit was attacked in an earlier turn that it began on its way
  * out. From the end of that turn it fights back for the rest of the battle, and
@@ -34,15 +49,8 @@ function wasAttackedOnTheWay(
   unitId: string,
   now: number,
 ): boolean {
-  const order = events.find(
-    ({ payload, type }) =>
-      (type === GameEventType.RetreatTriggered ||
-        type === GameEventType.WithdrawalDeclared) &&
-      (payload as IRetreatTriggeredPayload).unitId === unitId,
-  );
-  if (!order) return false;
-  // One ordered as it moves was crippled before the turn began.
-  const from = order.phase === GamePhase.Movement ? order.turn : order.turn + 1;
+  const from = leavesFromTurn(events, unitId);
+  if (from === undefined) return false;
   return events.some(
     ({ payload, turn, type }) =>
       turn >= from &&

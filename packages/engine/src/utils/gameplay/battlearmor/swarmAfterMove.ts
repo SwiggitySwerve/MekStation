@@ -17,6 +17,7 @@ import {
 
 import type { D6Roller } from '../diceTypes';
 
+import { skillsInBattle } from '../crewSeats';
 import { createPSRResolvedEvent } from '../gameEvents';
 import { appendEvent } from '../gameSessionEvents';
 import { isBurning } from '../hexFire';
@@ -64,8 +65,7 @@ function dropOnSwarmer<Log extends ICombatLog>(
   squadId: string,
   { d6Roller, grid }: IAfterMove,
 ): Log {
-  const piloting =
-    log.units?.find(({ id }) => id === unit.id)?.piloting ?? unit.piloting;
+  const { piloting } = skillsInBattle(log, unit.id);
   if (piloting === undefined) return log;
   const check: IPendingPSR = {
     entityId: unit.id,

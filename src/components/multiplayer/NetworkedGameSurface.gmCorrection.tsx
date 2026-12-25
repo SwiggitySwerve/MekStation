@@ -6,10 +6,7 @@
  */
 import React, { useMemo, useState } from 'react';
 
-import type {
-  IGmCorrectionAppliedPayload,
-  IGameSession,
-} from '@/types/gameplay';
+import type { IGameSession } from '@/types/gameplay';
 import type { GmCombatInterventionCorrection } from '@/types/interventions';
 
 import {
@@ -20,7 +17,12 @@ import {
   useFormInView,
 } from '@/components/gameplay/TacticalActionDock';
 import { Button, Disclosure } from '@/components/ui';
+import { matchesCanonicalImage } from '@/lib/events/replay/eventValues';
 import { type GmTacticalCommandId } from '@/lib/interventions';
+import {
+  GameEventType,
+  type IGmCorrectionAppliedPayload,
+} from '@/types/gameplay';
 import {
   closedToGmCorrections,
   getGmCorrectionRefusal,
@@ -60,6 +62,31 @@ interface INetworkedGmCorrectionProps {
   ) => void;
 }
 
+interface ISentOrder {
+  readonly payloads: readonly IGmCorrectionAppliedPayload[];
+  /** The last event of the battle when the order left this page. */
+  readonly after: number;
+}
+
+/** The server recorded every value of the order. Leaving the page is no answer. */
+function isRecorded(
+  { events }: IGameSession,
+  { payloads, after }: ISentOrder,
+): boolean {
+  const recorded = events.flatMap(({ type, sequence, payload }) => {
+    if (type !== GameEventType.GmCorrectionApplied || sequence <= after)
+      return [];
+    // The server marks an order's first event with the order's id.
+    const { intentId: _order, ...value } = payload as { intentId?: string };
+    return [value];
+  });
+  return payloads.every((sent) => {
+    // As it goes over the wire, without fields that hold nothing.
+    const image: unknown = JSON.parse(JSON.stringify(sent));
+    return recorded.some((value) => matchesCanonicalImage(value, image));
+  });
+}
+
 export function NetworkedGmCorrection(
   props: INetworkedGmCorrectionProps,
 ): React.ReactElement {
@@ -88,7 +115,7 @@ function CorrectionForm({
     useState<GmTacticalCommandId>('gm.set-damage');
   const [chosenUnit, setChosenUnit] = useState<string | null>(null);
   const [entered, setEntered] = useState<GmCombatInterventionCorrection>();
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState<ISentOrder>();
   const form = useFormInView<HTMLDivElement>('correct-a-value');
   const grid = useMemo(
     () => createRecoveredGridFromSession(session),
@@ -112,7 +139,7 @@ function CorrectionForm({
   );
   const choose = (change: () => void): void => {
     setEntered(undefined);
-    setSent(false);
+    setSent(undefined);
     change();
   };
 
@@ -153,7 +180,7 @@ function CorrectionForm({
             request={{ commandId, ctx }}
             session={session}
             onChange={(value) => {
-              setSent(false);
+              setSent(undefined);
               setEntered(value);
             }}
           />
@@ -164,11 +191,13 @@ function CorrectionForm({
           >
             {paused
               ? 'The battle is paused.'
-              : refusal && sent
+              : refusal && sent && isRecorded(session, sent)
                 ? 'Corrected. Every player sees the new value.'
                 : refusal === UNCHANGED && !entered
                   ? 'Change a value to correct it.'
-                  : refusal}
+                  : refusal && sent && refusal !== UNCHANGED
+                    ? `Not corrected. ${refusal}`
+                    : refusal}
           </p>
           <Button
             type="button"
@@ -176,7 +205,10 @@ function CorrectionForm({
             className="self-start"
             disabled={paused || payloads.length === 0}
             onClick={() => {
-              setSent(true);
+              setSent({
+                payloads,
+                after: session.events.at(-1)?.sequence ?? -1,
+              });
               onCorrect(payloads);
             }}
             data-testid="gm-correction-apply"

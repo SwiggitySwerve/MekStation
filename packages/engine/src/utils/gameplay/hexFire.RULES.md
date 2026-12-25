@@ -16,6 +16,11 @@ does; `unitsInFire.ts` owns the harm to units that keep no heat. MegaMek
   (`infantry/ignition.ts`).
 - Infernos do 4 a missile to woods and light what is left
   (`TWGameManager.java:7458-7490`).
+- With snow or ice on the woods or the building, a flamer or plasma weapon meant
+  to light it first rolls 2d6: 8 or more melts them where snow lies, 10 or more
+  where there is ice alone, and then nothing is lit. Infernos always melt them.
+  Ground without water turns to mud, and what stood on ice over water falls in
+  (`TWGameManager.java:11992-12015`, `:31498-31525`, `hexMelting.ts`).
 - A shot that misses a unit on the ground may light its hex: 3 or less on 2d6,
   then the weapon's number +2; not with a building or snow there
   (`WeaponHandler.java:538-551`).
@@ -44,6 +49,8 @@ State. A fire and the smoke clouds over a hex are features of its terrain, so
 first fire, rides on that event into `windDirection`.
 
 Limits. The board records no building class, so the class is read from the
-construction factor. No fuel tanks, melting snow or woods that burn down. The rolls for a walk through fire come at the
+construction factor. No fuel tanks or woods that burn down.
+Only shots melt snow and ice: a blast, a fire or an inferno bomb does not, nor
+does a hot gun that lights a building by accident. The rolls for a walk through fire come at the
 end of movement, not on the way. The computer keeps out of fires (`MoveAI.scoring.ts`) but lights
 none.

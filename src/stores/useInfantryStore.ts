@@ -39,6 +39,7 @@ import {
 } from '@/unit-editor/unitDraftPersistence';
 import { createUnitIdentityActions } from '@/unit-editor/unitStoreIdentityActions';
 import { normalizeInfantryFieldGun } from '@/utils/construction/infantry';
+import { maxFieldGunRounds } from '@/utils/construction/infantry/fieldGuns';
 import { removeMountedInstallationRow } from '@/utils/construction/infantry/infantrySourceMounts';
 import { createSmallUnitQuirkActions } from '@/utils/serialization/smallUnitQuirks';
 
@@ -193,7 +194,15 @@ export function createInfantryStore(
             setWithBV((state) => {
               if (idx < 0 || idx >= state.fieldGuns.length) return {};
               const updated = state.fieldGuns.map((g, i) =>
-                i === idx ? { ...g, ammoRounds: Math.max(0, rounds) } : g,
+                i === idx
+                  ? {
+                      ...g,
+                      ammoRounds: Math.min(
+                        Math.max(0, Math.floor(rounds)),
+                        maxFieldGunRounds(g.weaponId),
+                      ),
+                    }
+                  : g,
               );
               return {
                 fieldGuns: updated,

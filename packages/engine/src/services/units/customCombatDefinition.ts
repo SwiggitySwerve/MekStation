@@ -9,6 +9,7 @@ import {
   type CustomCombatSnapshot,
 } from '@/types/contracts/CustomCombatSnapshot';
 import { parseUnitReference } from '@/types/unit/UnitIndex';
+import { withAddedGunRounds } from '@/utils/construction/infantry/addedGunRounds';
 
 export { isCustomCombatReference };
 
@@ -23,7 +24,11 @@ export function parseCustomCombatDefinition(
 ): CustomCombatSnapshot | null {
   const reference = parseUnitReference(id);
   if (!isCustomCombatReference(id)) return null;
-  const definition = projectCustomCombatSnapshot(payload);
+  const definition = projectCustomCombatSnapshot(
+    payload && typeof payload === 'object'
+      ? withAddedGunRounds(payload)
+      : payload,
+  );
   if (
     !definition ||
     definition.id !== reference.id ||
