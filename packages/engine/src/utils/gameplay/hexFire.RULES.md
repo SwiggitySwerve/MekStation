@@ -32,13 +32,14 @@ does; `unitsInFire.ts` owns the harm to units that keep no heat. MegaMek
   A ProtoMech loses the location it rolls.
   It rolls as well for each burning hex it walked into.
   Fire-resistant battle armor is safe (`TWGameManager.java:17570-17690`).
+  Edge rerolls that check once (`:17517-17535`); the roll that lights a hex
+  takes none (`checkIgnition`, `:25401-25450`).
 
 State. A fire and the smoke clouds over a hex are features of its terrain, so
 `TerrainChanged` carries all of it; the wind's direction, one die rolled for the
 first fire, rides on that event into `windDirection`.
 
 Limits. The board records no building class, so the class is read from the
-construction factor. No fuel tanks, melting snow, woods that burn down, or Edge for
-the roll. The rolls for a walk through fire come at the
+construction factor. No fuel tanks, melting snow or woods that burn down. The rolls for a walk through fire come at the
 end of movement, not on the way. The computer keeps out of fires (`MoveAI.scoring.ts`) but lights
 none.

@@ -59,6 +59,7 @@ const OPENING_SIGNS: Readonly<Record<string, ISign>> = {
   Stuck: { icon: 'bogged', className: WARNING },
   'Piloting check': { icon: 'pilot', className: MOVE },
   'Control roll': { icon: 'pilot', className: MOVE },
+  'Fire check': { icon: 'flame', className: WARNING },
   'Stood up': { icon: 'arrow-up', className: MOVE },
   Sprinted: { icon: 'sprint', className: MOVE },
   Evaded: { icon: 'refresh', className: MOVE },
