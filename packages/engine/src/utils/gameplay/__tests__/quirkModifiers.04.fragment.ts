@@ -1,33 +1,12 @@
 import type { IAttackerState, ITargetState } from '@/types/gameplay';
 
-import { RangeBracket, MovementType, PSRTrigger } from '@/types/gameplay';
+import { RangeBracket, MovementType } from '@/types/gameplay';
 
 import {
   UNIT_QUIRK_IDS,
-  WEAPON_QUIRK_IDS,
-  calculateTargetingQuirkModifier,
-  hasLowProfile,
-  calculatePilotingQuirkPSRModifier,
-  getBattleFistPunchToHitModifier,
-  hasNoArms,
-  isLowArmsRestricted,
-  calculateInitiativeQuirkModifier,
-  calculateSensorGhostsModifier,
-  calculateMultiTracModifier,
-  getRuggedMaintenanceMultiplier,
-  getAntiMekActuatorTargetModifier,
-  calculateAccurateWeaponModifier,
-  calculateInaccurateWeaponModifier,
-  calculateStableWeaponModifier,
-  getWeaponCoolingHeatModifier,
-  getWeaponQuirks,
-  parseWeaponQuirksFromMTF,
-  parseWeaponQuirksFromBLK,
-  calculateAttackerQuirkModifiers,
   getQuirkCatalogSize,
   getQuirksForPipeline,
   getQuirksByCategory,
-  hasQuirk,
   QUIRK_CATALOG,
 } from '../quirkModifiers';
 import { calculateToHit } from '../toHit';
@@ -278,7 +257,3 @@ describe('Quirk Catalog', () => {
     });
   });
 });
-
-// =============================================================================
-// hasQuirk Utility
-// =============================================================================

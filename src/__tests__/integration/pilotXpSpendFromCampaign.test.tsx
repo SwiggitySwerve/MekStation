@@ -101,8 +101,6 @@ function makeVaultPilot(overrides?: Partial<IPilot>): IPilot {
       defeats: 0,
       draws: 0,
       totalKills: 0,
-      killRecords: [],
-      missionHistory: [],
       // The campaign's price for gunnery 4 → 3 is 12 XP, which leaves 8.
       xp: 20,
       totalXpEarned: 20,
@@ -257,8 +255,6 @@ describe('Pilot XP spend from campaign — integration', () => {
                 defeats: 0,
                 draws: 0,
                 totalKills: 0,
-                killRecords: [],
-                missionHistory: [],
                 xp: 8,
                 totalXpEarned: 20,
                 rank: 'MechWarrior',

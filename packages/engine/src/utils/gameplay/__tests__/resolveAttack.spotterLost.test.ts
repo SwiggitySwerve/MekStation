@@ -29,11 +29,9 @@ import {
   GameSide,
   Facing,
   MovementType,
-  RangeBracket,
   type IAttackResolvedPayload,
   type IGameSession,
   type IGameUnit,
-  type IWeaponAttack,
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 

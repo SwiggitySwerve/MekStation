@@ -182,6 +182,42 @@ it('pays monthly, keeps running after a battle and settles once at its end', () 
   ]);
 });
 
+it('offers a follow-up that outlasts the refresh of the day the contract ends', () => {
+  const offers = () =>
+    (campaign() as ICampaignWithCommand).contractMarket?.offers ?? [];
+  let led = 0;
+  for (let seed = 1; seed <= 8; seed++) {
+    sign({}, seed);
+    change({ moraleLevel: AtBMoraleLevel.STALEMATE });
+    advanceTo('3025-04-01');
+    change({ moraleLevel: AtBMoraleLevel.STALEMATE });
+    advanceTo('3025-04-02');
+    expect(contract().status).toBe(MissionStatus.SUCCESS);
+    const [first] = offers();
+    if (!first?.followUpOf) continue;
+    led += 1;
+    expect(offers()).toHaveLength(6);
+    expect(first).toMatchObject({ followUpOf: 'c1', employerId: 'davion' });
+    expect(
+      useCampaignStore()
+        .getState()
+        .activityLog.filter(
+          ({ campaignId, message }) =>
+            campaignId === campaign().id &&
+            /offers a follow-up contract/.test(message),
+        ),
+    ).toHaveLength(1);
+    expect(acceptContractOffer(first.id)).toEqual({ applied: true });
+    expect(campaign().missions.get(first.id)).toMatchObject({
+      status: MissionStatus.ACTIVE,
+      followUpOf: 'c1',
+    });
+    expect(offers()).toHaveLength(5);
+  }
+  expect(led).toBeGreaterThan(0);
+  expect(led).toBeLessThan(8);
+});
+
 it('fails a contract with more defeats than victories', () => {
   sign();
   fight('m1', GameSide.Opponent);

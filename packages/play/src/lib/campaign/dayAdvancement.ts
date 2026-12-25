@@ -272,6 +272,7 @@ const NEWS_EVENTS: ReadonlySet<string> = new Set([
   'battle_loss_price_unknown',
   'contract_battle_missed',
   'contract_event',
+  'contract_follow_up',
   'contract_installment',
   'contract_morale_changed',
   'contract_payment',

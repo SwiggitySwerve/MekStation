@@ -62,6 +62,24 @@ it('prices a round as the bin order does', () => {
   );
 });
 
+// MegaMek 48fcb2f64 BombType.java:486-511,569-593.
+it.each([
+  ['bomb-he', 'HE Bomb', 5000, 'C'],
+  ['bomb-cluster', 'Cluster Bomb', 8000, 'D'],
+])('sells %s by the piece', (id, partName, price, availability) => {
+  const partId = `ammo-stores-0-${id}`;
+  expect(partIdFor(partId)).toBe(partId);
+  expect(
+    orderableParts(campaign()).find((part) => part.partId === partId),
+  ).toMatchObject({
+    partName,
+    isAmmunition: true,
+    techSide: 'Inner Sphere and Clan',
+  });
+  expect(orderedPartPrice(campaign().options, partId, 3)).toBe(3 * price);
+  expect(partAvailability(campaign(), partId, 3025)).toBe(availability);
+});
+
 it('holds Clan ammunition to the campaign limits and its availability', () => {
   const clan = 'ammo-stores-0-clan-ammo-lrm-20-registry';
   expect(partOrderRefusal(campaign(), clan)).toBeUndefined();

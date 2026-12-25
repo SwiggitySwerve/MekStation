@@ -14,11 +14,13 @@ export function createPhaseChangedEvent(
   fromPhase: GamePhase,
   toPhase: GamePhase,
   sweptINarcPods: readonly string[] = [],
+  sittingOut: readonly string[] = [],
 ): IGameEvent {
   const payload: IPhaseChangedPayload = {
     fromPhase,
     toPhase,
     ...(sweptINarcPods.length ? { sweptINarcPods } : {}),
+    ...(sittingOut.length ? { sittingOut } : {}),
   };
   return {
     ...createEventBase(

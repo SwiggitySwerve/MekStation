@@ -34,8 +34,6 @@ const pilot = (xp: number): IPilot => ({
     defeats: 0,
     draws: 0,
     totalKills: 0,
-    killRecords: [],
-    missionHistory: [],
     xp,
     totalXpEarned: xp,
     rank: 'MechWarrior',

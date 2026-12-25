@@ -9,6 +9,7 @@ export const CATEGORY_KIND: Readonly<Record<ActivityLogCategory, LogKind>> = {
   acquisitions: 'bought',
   technical: 'repair',
   travel: 'travel',
+  'game-master': 'gameMaster',
 };
 
 export const CATEGORY_LABELS: Readonly<Record<ActivityLogCategory, string>> = {
@@ -19,6 +20,7 @@ export const CATEGORY_LABELS: Readonly<Record<ActivityLogCategory, string>> = {
   acquisitions: 'Acquisitions',
   technical: 'Technical',
   travel: 'Travel',
+  'game-master': 'Game Master',
 };
 
 /** A piece of a message; with a kind, words that an icon says. */

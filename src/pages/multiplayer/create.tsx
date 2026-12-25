@@ -39,6 +39,7 @@ import {
   buildMatchRoster,
   buildRosterSeatRows,
 } from '@/lib/multiplayer/matchRoster';
+import { PilotsNotLoadedNotice } from '@/pages-modules/gameplay/encounters/PilotsNotLoadedNotice';
 import { MatchPageHeader } from '@/pages-modules/multiplayer/LobbyMatchFrame';
 import { usePlayerSession } from '@/pages-modules/multiplayer/usePlayerSession';
 import { usePilotSelector } from '@/stores/usePilotStore';
@@ -119,6 +120,10 @@ export default function ChooseUnitsPage(): React.ReactElement {
   const pilots = usePilotSelector((state) => state.pilots);
   const loadPilots = usePilotSelector((state) => state.loadPilots);
   const pilotsError = usePilotSelector((state) => state.error);
+  const vaultLoaded = usePilotSelector((state) => state.vaultLoaded);
+  // Until then nobody knows the skills of the saved pilots in the seats.
+  const awaitsPilots =
+    !vaultLoaded && Object.values(seats).some((seat) => seat.savedPilotId);
   const signedIn = session !== null;
   useEffect(() => {
     if (signedIn) void loadPilots();
@@ -253,11 +258,12 @@ export default function ChooseUnitsPage(): React.ReactElement {
           ))}
         </div>
         <Notice>{error}</Notice>
+        {awaitsPilots && pilotsError && <PilotsNotLoadedNotice />}
         <MatchActionBar bare>
           <Button
             variant="primary"
             className="flex-1 md:ml-auto md:flex-none"
-            disabled={busy}
+            disabled={busy || awaitsPilots}
             onClick={() => void create()}
           >
             {busy ? 'Creating…' : 'Create Match'}

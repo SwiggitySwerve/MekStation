@@ -6,6 +6,7 @@ import {
   STARTING_FIRES,
   ECM_ENDS_ONLY,
   CAPPED_EXPLOSIONS,
+  EASIER_ARTILLERY,
   EASIER_WATER,
   IMMOBILE_CHARGES,
   LIGHTER_LEG_DAMAGE,
@@ -128,6 +129,14 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
     description: EASIER_WATER.description,
     type: 'boolean',
     defaultValue: defaults.coreWater ?? false,
+  },
+  coreArtillery: {
+    key: 'coreArtillery',
+    group: OptionGroupId.Combat,
+    label: EASIER_ARTILLERY.label,
+    description: EASIER_ARTILLERY.description,
+    type: 'boolean',
+    defaultValue: defaults.coreArtillery ?? false,
   },
   walkBackwardsLevels: {
     key: 'walkBackwardsLevels',
