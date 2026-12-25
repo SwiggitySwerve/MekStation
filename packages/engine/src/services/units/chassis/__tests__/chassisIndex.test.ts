@@ -52,6 +52,28 @@ describe('chassis identity foundation', () => {
     }
   });
 
+  it('puts a name in quotes under its first letter', () => {
+    const chassis = [
+      'Wasp',
+      "'Gestalt'",
+      'Atlas',
+      'Hatchetman',
+      "'Wing' Wraith",
+    ];
+    const { chassis: sorted } = buildChassisIndex(
+      catalog(
+        chassis.map((name, id) => ({ ...unit, id: `${id}`, chassis: name })),
+      ),
+    );
+    expect(sorted.map(({ name }) => name)).toEqual([
+      'Atlas',
+      "'Gestalt'",
+      'Hatchetman',
+      'Wasp',
+      "'Wing' Wraith",
+    ]);
+  });
+
   it('keeps IDs and ordering independent of input order', () => {
     expect(
       buildChassisIndex({ ...source, units: [...source.units].reverse() }),

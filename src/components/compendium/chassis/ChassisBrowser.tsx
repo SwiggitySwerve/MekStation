@@ -105,32 +105,38 @@ export function ChassisBrowser({
 
   return (
     <>
-      <div className="mb-4 grid items-center gap-3 sm:grid-cols-[1fr_12rem_auto]">
-        <SearchField
-          label="Search Chassis"
-          placeholder="Name, alternate name, or variant…"
-          value={query}
-          onChange={(value) => {
-            setQuery(value);
-            setPage(1);
-          }}
-        />
-        <Select
-          aria-label="Weight Class"
-          value={weightClass}
-          onChange={(event) => {
-            setWeightClass(event.target.value);
-            setPage(1);
-          }}
-          options={[
-            { value: '', label: 'All Classes' },
-            ...MECH_WEIGHT_CLASSES.map((value) => ({
-              value,
-              label: value,
-            })),
-          ]}
-        />
-        <Button onClick={clearFilters}>Clear Filters</Button>
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row">
+        <div className="flex-1">
+          <SearchField
+            label="Search Chassis"
+            placeholder="Name, alternate name, or variant…"
+            value={query}
+            onChange={(value) => {
+              setQuery(value);
+              setPage(1);
+            }}
+          />
+        </div>
+        <div className="sm:w-48">
+          <Select
+            aria-label="Weight Class"
+            value={weightClass}
+            onChange={(event) => {
+              setWeightClass(event.target.value);
+              setPage(1);
+            }}
+            options={[
+              { value: '', label: 'All Classes' },
+              ...MECH_WEIGHT_CLASSES.map((value) => ({
+                value,
+                label: value,
+              })),
+            ]}
+          />
+        </div>
+        {(query || weightClass) && (
+          <Button onClick={clearFilters}>Clear Filters</Button>
+        )}
       </div>
       <p role="status" className="text-text-theme-secondary mb-4 text-sm">
         {filtered.length} chassis found

@@ -224,11 +224,6 @@ const routeProofs: readonly RouteProof[] = [
     affordances: [
       { label: 'chassis search', role: 'textbox', name: /Search chassis/i },
       { label: 'weight class filter', role: 'combobox', name: /Weight class/i },
-      {
-        label: 'clear chassis filters',
-        role: 'button',
-        name: /Clear filters/i,
-      },
     ],
     stateAffordances: [
       { label: 'chassis result count', text: /\d+ chassis found/i },

@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 
 import type { IChassisEntry } from '@/types/unit/ChassisIndex';
 
@@ -42,7 +42,7 @@ const chassis: readonly IChassisEntry[] = [
 const row = (name: string) =>
   within(screen.getByRole('row', { name: new RegExp(name) }));
 
-test('each chassis is one row that says what its variants share', () => {
+const show = () =>
   render(
     <ChassisBrowser
       index={{
@@ -57,6 +57,22 @@ test('each chassis is one row that says what its variants share', () => {
       }}
     />,
   );
+
+test('offers to clear the filters only while there are some', () => {
+  show();
+  const clear = () => screen.queryByRole('button', { name: 'Clear Filters' });
+  expect(clear()).toBeNull();
+  fireEvent.change(screen.getByLabelText('Weight Class'), {
+    target: { value: WeightClass.LIGHT },
+  });
+  expect(screen.queryByText('Stormcrow')).toBeNull();
+  fireEvent.click(clear()!);
+  expect(screen.getByText('Stormcrow')).toBeTruthy();
+  expect(clear()).toBeNull();
+});
+
+test('each chassis is one row that says what its variants share', () => {
+  show();
 
   const crow = row('Stormcrow');
   expect(
