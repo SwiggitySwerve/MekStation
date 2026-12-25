@@ -486,7 +486,9 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
     (p) =>
       p.order === 'detonate' && p.troopers
         ? `Suicide implants of ${p.troopers} ${p.troopers === 1 ? 'trooper' : 'troopers'} set off; they go before this turn's fire`
-        : UNIT_ORDER_LOG_TEXT[p.order],
+        : p.charge
+          ? `The demolition charge at ${p.charge.hex.q},${p.charge.hex.r} explodes at the end of the turn, for ${p.charge.damage} damage`
+          : UNIT_ORDER_LOG_TEXT[p.order],
   ),
   [GameEventType.FacingChanged]: condition<IFacingChangedPayload>(
     'Turned',

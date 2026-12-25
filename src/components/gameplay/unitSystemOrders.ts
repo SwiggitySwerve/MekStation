@@ -1,4 +1,5 @@
 import type {
+  IChargeOrder,
   ICommandAmount,
   IGameSession,
   IWeaponJamOrder,
@@ -6,6 +7,7 @@ import type {
   OfferedUnitOrder,
 } from '@/types/gameplay';
 
+import { chargesToSetOff } from '@/utils/gameplay/demolitionOrders';
 import { mayOrderMovementEnhancement } from '@/utils/gameplay/movement/movementBoosterState';
 import {
   mayOrderStealthArmorSwitch,
@@ -113,7 +115,7 @@ export const UNIT_ORDER_TEXT: Readonly<
       'Ends the work. Your side can explode the charges in any later turn.',
   },
   'detonate-charges': {
-    label: 'Explode Charges',
+    label: 'Explode All Charges',
     detail:
       'All charges your side has set explode at the end of this turn. This unit can still attack.',
   },
@@ -167,6 +169,45 @@ export function detonationAmountFor(
     max: forecast.troopers,
     detail: (dying: number): string => detonationText(forecast, others, dying),
   };
+}
+
+/** The question before one charge explodes; its sentence says which. */
+export const CHARGE_QUESTION = {
+  title: 'Explode This Charge?',
+  confirm: 'Explode',
+} as const;
+
+const STRUCTURE_NAME = {
+  building: 'Building',
+  bridge: 'Bridge',
+  'fuel-tank': 'Fuel Tank',
+};
+
+/**
+ * One order for each charge while the side has several; the order for all does
+ * for a single one. Equal charges in a hex share an order, which sets off one.
+ */
+export function chargeOrdersFor(
+  session: IGameSession | null,
+  unitId: string | null,
+): readonly IChargeOrder[] {
+  if (
+    !session ||
+    !unitId ||
+    !mayGiveUnitOrder(session, unitId, 'detonate-charges')
+  )
+    return [];
+  const charges = chargesToSetOff(session, session.currentState.units[unitId]);
+  if (charges.length < 2) return [];
+  const orders = charges.map(({ structure, hex, damage }) => ({
+    charge: { hex, damage },
+    label: `Explode Charge: ${STRUCTURE_NAME[structure]} ${hex.q},${hex.r}, ${damage} Damage`,
+    detail: `The ${STRUCTURE_NAME[structure].toLowerCase()} at ${hex.q},${hex.r} takes ${damage} damage at the end of this turn. The other charges stay. This unit can still attack.`,
+  }));
+  return orders.filter(
+    ({ label }, index) =>
+      orders.findIndex((order) => order.label === label) === index,
+  );
 }
 
 export const stealthArmorOrder = (order: 'on' | 'off') => ({
