@@ -12,6 +12,10 @@ function percentOf(done: number, total: number): number {
   return Math.floor((share * 100) / STEP) * STEP;
 }
 
+/** Said when a copy is asked for while another is under way. */
+export const STILL_READING =
+  'Your data is already being read. Try again when that is done.';
+
 /** The app gathers one copy per page, so a second would mix with the first. */
 let sending = false;
 
@@ -23,11 +27,7 @@ export async function sendPageData(
   api: IElectronAPI,
   onPercent: OnPercent,
 ): Promise<void> {
-  if (sending) {
-    throw new Error(
-      'Your data is already being read. Try again when that is done.',
-    );
-  }
+  if (sending) throw new Error(STILL_READING);
   sending = true;
   try {
     await sendAll(api, onPercent);

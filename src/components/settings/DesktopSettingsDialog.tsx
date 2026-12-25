@@ -78,6 +78,7 @@ function DesktopSettingsDialogShell({
         className="max-w-[600px]"
         footer={
           <DesktopSettingsFooter
+            nothingToSave={dialog.activeTab === 'data' && !dialog.hasChanges}
             hasChanges={dialog.hasChanges}
             isSaving={dialog.isSaving}
             onApply={dialog.handleApply}
@@ -184,18 +185,28 @@ function DesktopSettingsTabContent({
 }
 
 function DesktopSettingsFooter({
+  nothingToSave,
   hasChanges,
   isSaving,
   onApply,
   onClose,
   onSave,
 }: {
+  /** The Data tab has no settings; changes made on another tab still count. */
+  readonly nothingToSave: boolean;
   readonly hasChanges: boolean;
   readonly isSaving: boolean;
   readonly onApply: () => void;
   readonly onClose: () => void;
   readonly onSave: () => void;
 }): React.ReactElement {
+  if (nothingToSave) {
+    return (
+      <Button variant="secondary" onClick={onClose} disabled={isSaving}>
+        Close
+      </Button>
+    );
+  }
   return (
     <>
       {hasChanges && (

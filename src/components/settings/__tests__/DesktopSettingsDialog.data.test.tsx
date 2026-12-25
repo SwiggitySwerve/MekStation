@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import React from 'react';
 
@@ -86,15 +87,18 @@ describe('Export Data', () => {
     expect(
       await screen.findByText('Your data was saved to /home/pilot/mine.zip'),
     ).toBeInTheDocument();
-    expect(screen.getByText('Share link codes')).toBeInTheDocument();
+    // The list of what is not in the file is there to open, not in the way.
+    const leftOut = screen.getByText('Share link codes').closest('details');
+    expect(leftOut).not.toHaveAttribute('open');
+    expect(screen.getByRole('status')).not.toContainElement(leftOut);
     expect(exported).toEqual(['{"units":["atlas"]}']);
   });
 
   it('claims nothing after a cancelled save dialog', async () => {
     show({ status: 'cancelled' });
-    expect(
-      await screen.findByRole('button', { name: 'Export Data' }),
-    ).toBeEnabled();
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Export Data' })).toBeEnabled(),
+    );
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
@@ -130,7 +134,11 @@ describe('Export Data', () => {
     expect(
       await screen.findByText('Reading your data: 45%'),
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Exporting...' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Export Data' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Import Data' })).toBeDisabled();
+    expect(
+      screen.getByText('The export goes on when you close this.'),
+    ).toBeInTheDocument();
     finish();
     await waitFor(() =>
       expect(screen.queryByRole('status')).not.toBeInTheDocument(),
@@ -150,9 +158,12 @@ describe('Export Data', () => {
     cleanup();
 
     const second = show({ status: 'cancelled' }, first.page);
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'The export failed. Your data is already being read. Try again when that is done.',
-    );
+    expect(
+      await screen.findByText(
+        'Your data is already being read. Try again when that is done.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     finish();
     await waitFor(() =>
       expect(first.exported).toEqual(['{"units":["atlas"]}']),
@@ -175,6 +186,16 @@ describe('Export Data', () => {
 });
 
 describe('Import Data', () => {
+  // jsdom has no modal dialogs.
+  beforeAll(() => {
+    HTMLDialogElement.prototype.showModal = function () {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close = function () {
+      this.open = false;
+    };
+  });
+
   const counts = {
     customUnits: 1,
     campaigns: 2,
@@ -237,7 +258,9 @@ describe('Import Data', () => {
       await screen.findByRole('row', { name: 'Campaigns 2 5' }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('row', { name: 'Window Storage Records 7 200' }),
+      screen.getByRole('row', {
+        name: 'Battle Log and Settings Entries 7 200',
+      }),
     ).toBeInTheDocument();
     expect(api.applyImport).not.toHaveBeenCalled();
     expect(
@@ -266,6 +289,18 @@ describe('Import Data', () => {
     expect(screen.queryByText(/separate ways/)).not.toBeInTheDocument();
   });
 
+  it('asks in a dialog of its own, with one row of actions', async () => {
+    open(ready);
+    const question = await screen.findByRole('dialog', {
+      name: 'Replace Your Data?',
+    });
+    const actions = within(question)
+      .getAllByRole('button')
+      .map((button) => button.textContent)
+      .filter(Boolean);
+    expect(actions).toEqual(['Cancel', 'Replace Everything']);
+  });
+
   it('drops the file when the player cancels', async () => {
     const api = open(ready);
     fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
@@ -277,7 +312,7 @@ describe('Import Data', () => {
   it('shows why a file was refused', async () => {
     open({ status: 'failed', error: 'The file is damaged.' });
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Nothing was imported. The file is damaged.',
+      'Nothing was imported. The file is damaged. Your data is as it was. Try again, or choose another export file.',
     );
   });
 
@@ -295,6 +330,8 @@ describe('Import Data', () => {
     expect(
       await screen.findByText('Checking the file: 50%'),
     ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Export Data' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Import Data' })).toBeDisabled();
     finish();
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Nothing was imported. The page data in the file is damaged.',

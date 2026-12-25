@@ -8,6 +8,7 @@ import React, { useState } from 'react';
 import {
   Button,
   DataTable,
+  Dialog,
   LoadingState,
   Notice,
   type DataColumn,
@@ -50,7 +51,7 @@ const ROWS: readonly (readonly [keyof ICounted, string])[] = [
   ['encounters', 'Encounters'],
   ['matches', 'Matches'],
   ['replays', 'Replays'],
-  ['windowRecords', 'Window Storage Records'],
+  ['windowRecords', 'Battle Log and Settings Entries'],
 ];
 
 type Side = 'incoming' | 'current';
@@ -100,11 +101,17 @@ async function review(
   };
 }
 
-export function ImportData({
-  api,
-}: {
-  readonly api: IElectronAPI | null;
-}): React.ReactElement {
+interface IImporting {
+  readonly state: State;
+  /** The file is checked, or the backup is made. */
+  readonly busy: boolean;
+  readonly choose: () => Promise<void>;
+  readonly replace: () => Promise<void>;
+  readonly cancel: () => void;
+}
+
+/** An import from the pick of the file to the restart, and what it shows. */
+export function useImport(api: IElectronAPI | null): IImporting {
   const [state, setState] = useState<State>({ step: 'idle' });
 
   const choose = async () => {
@@ -147,89 +154,140 @@ export function ImportData({
     setState({ step: 'idle' });
   };
 
+  return {
+    state,
+    busy: state.step === 'checking' || state.step === 'starting',
+    choose,
+    replace,
+    cancel,
+  };
+}
+
+/** One line about a running job, and what closing the dialog does to it. */
+export function JobProgress({
+  children,
+  note,
+}: {
+  readonly children: string;
+  readonly note: string;
+}): React.ReactElement {
   return (
-    <div className="border-border-theme-subtle space-y-3 border-t pt-4">
+    <div className="space-y-1">
+      <LoadingState inline message={children} />
+      <p className="text-text-theme-secondary text-xs">{note}</p>
+    </div>
+  );
+}
+
+export function ImportData({
+  disabled,
+  importing: { state, choose, replace, cancel },
+}: {
+  readonly disabled: boolean;
+  readonly importing: IImporting;
+}): React.ReactElement {
+  return (
+    <section className="border-border-theme-subtle space-y-3 border-t pt-4">
+      <h3 className="text-text-theme-primary text-lg font-semibold">Import</h3>
       <p className="text-text-theme-secondary text-sm">
         Bring back an export file. You see what it holds before anything
         changes.
       </p>
-      <Button
-        variant="secondary"
-        disabled={
-          !api || state.step === 'checking' || state.step === 'starting'
-        }
-        onClick={choose}
-      >
-        {state.step === 'checking' ? 'Checking...' : 'Import Data'}
+      <Button variant="secondary" disabled={disabled} onClick={choose}>
+        Import Data
       </Button>
 
       {state.step === 'failed' && (
-        <Notice>Nothing was imported. {state.error}</Notice>
+        <Notice>
+          Nothing was imported. {state.error} Your data is as it was. Try again,
+          or choose another export file.
+        </Notice>
       )}
 
       {state.step === 'checking' && state.percent !== null && (
-        <LoadingState message={`Checking the file: ${state.percent}%`} />
+        <JobProgress note="Nothing is imported when you close this.">
+          {`Checking the file: ${state.percent}%`}
+        </JobProgress>
       )}
 
       {state.step === 'starting' && (
-        <LoadingState
-          message={
-            state.percent !== null && state.percent < 100
-              ? `Reading your data for a backup: ${state.percent}%`
-              : 'Saving a backup, then MekStation restarts.'
-          }
-        />
+        <JobProgress note="The import goes on when you close this.">
+          {state.percent !== null && state.percent < 100
+            ? `Reading your data for a backup: ${state.percent}%`
+            : 'Saving a backup, then MekStation restarts.'}
+        </JobProgress>
       )}
 
       {state.step === 'review' && (
-        <div
-          role="group"
-          aria-label="Replace Your Data"
-          className="text-text-theme-primary space-y-3 text-sm break-words"
-        >
-          <p>
-            {state.fileName}, exported{' '}
-            {new Date(state.exportedAt).toLocaleString()}
-          </p>
-          <DataTable
-            label="File and Stored Counts"
-            columns={countColumns(state)}
-            rows={ROWS}
-            rowKey={([kind]) => kind}
-          />
-          <p>
-            Importing replaces everything stored in MekStation with what the
-            file holds. The two are not merged. Your current data is saved to an
-            export file first, then every MekStation window closes and
-            MekStation restarts.
-          </p>
-          {state.incoming.replays === 0 && state.current.replays > 0 && (
-            <Notice tone="info">
-              The file holds no replays, so the ones on this computer stay.
-            </Notice>
-          )}
-          {state.soloCampaigns > 0 && (
-            <Notice tone="info">
-              Solo campaigns you can play on this computer after the import:{' '}
-              {state.soloCampaigns}. If the file comes from another computer,
-              both computers keep a copy. From then on the copies go separate
-              ways: what you play on one never reaches the other.
-            </Notice>
-          )}
-          <p className="text-text-theme-secondary">
-            Export files hold no sign-ins or private keys. Those this computer
-            already has are kept.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="danger-confirm" onClick={replace}>
-              Replace Everything
-            </Button>
-            <Button variant="secondary" onClick={cancel}>
-              Cancel
-            </Button>
-          </div>
-        </div>
+        <ImportReview review={state} onReplace={replace} onCancel={cancel} />
       )}
-    </div>
+    </section>
+  );
+}
+
+/** What the file holds beside what is stored, and the question. */
+function ImportReview({
+  review,
+  onReplace,
+  onCancel,
+}: {
+  readonly review: Extract<State, { step: 'review' }>;
+  readonly onReplace: () => void;
+  readonly onCancel: () => void;
+}): React.ReactElement {
+  return (
+    <Dialog
+      topLayer
+      isOpen
+      onClose={onCancel}
+      title="Replace Your Data?"
+      className="max-w-[600px]"
+      footer={
+        <>
+          <Button variant="ghost" onClick={onCancel}>
+            Cancel
+          </Button>
+          <Button variant="danger-confirm" onClick={onReplace}>
+            Replace Everything
+          </Button>
+        </>
+      }
+    >
+      <div className="text-text-theme-primary space-y-3 text-sm break-words">
+        <p>
+          {review.fileName}, exported{' '}
+          {new Date(review.exportedAt).toLocaleString()}
+        </p>
+        <DataTable
+          label="File and Stored Counts"
+          columns={countColumns(review)}
+          rows={ROWS}
+          rowKey={([kind]) => kind}
+        />
+        <p>
+          Importing replaces everything stored in MekStation with what the file
+          holds. The two are not merged. Your current data is saved to an export
+          file first, then every MekStation window closes and MekStation
+          restarts.
+        </p>
+        {review.incoming.replays === 0 && review.current.replays > 0 && (
+          <Notice tone="info">
+            The file holds no replays, so the ones on this computer stay.
+          </Notice>
+        )}
+        {review.soloCampaigns > 0 && (
+          <Notice tone="info">
+            Solo campaigns you can play on this computer after the import:{' '}
+            {review.soloCampaigns}. If the file comes from another computer,
+            both computers keep a copy. From then on the copies go separate
+            ways: what you play on one never reaches the other.
+          </Notice>
+        )}
+        <p className="text-text-theme-secondary">
+          Export files hold no sign-ins or private keys. Those this computer
+          already has are kept.
+        </p>
+      </div>
+    </Dialog>
   );
 }
