@@ -6,6 +6,7 @@ import type { Transaction } from '@/types/campaign/Transaction';
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { Badge, Notice } from '@/components/ui';
 import { KindSign, type LogKind, LogMoney } from '@/components/ui/LogKind';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 
 import type { GmLedgerPreview } from './GmCampaignInterventionControlPlane.helpers';
 
@@ -15,7 +16,6 @@ import {
   findFundsEffect,
   findTimeEffect,
   formatCents,
-  formatDate,
   formatSignedCents,
   jumpEventLines,
   newEntryTotals,
@@ -179,7 +179,8 @@ export function GmPreviewPanel({
           className="text-text-theme-secondary mt-2 font-mono text-sm"
           data-testid="gm-ledger-preview-date"
         >
-          {formatDate(base.date)} → {formatDate(base.date)} (date unchanged)
+          {formatCampaignDate(base.date)} → {formatCampaignDate(base.date)}{' '}
+          (date unchanged)
         </p>
       ) : null}
       {timeEffect ? (
@@ -188,9 +189,9 @@ export function GmPreviewPanel({
             className="text-text-theme-secondary mt-2 font-mono text-sm"
             data-testid="gm-ledger-preview-time-effect"
           >
-            {formatDate(timeEffect.before.currentDate)} →{' '}
-            {formatDate(timeEffect.after.currentDate)} ({timeEffect.days}{' '}
-            {timeEffect.days === 1 ? 'day' : 'days'})
+            {formatCampaignDate(timeEffect.before.currentDate)} →{' '}
+            {formatCampaignDate(timeEffect.after.currentDate)} (
+            {timeEffect.days} {timeEffect.days === 1 ? 'day' : 'days'})
           </p>
           {jumpCosts.length > 0 ? (
             <ul
@@ -225,8 +226,8 @@ export function GmPreviewPanel({
                 <li key={text} className={EVENT_TONES[severity]}>
                   <span className="font-mono">
                     {from === to
-                      ? formatDate(from)
-                      : `${formatDate(from)} to ${formatDate(to)}`}
+                      ? formatCampaignDate(from)
+                      : `${formatCampaignDate(from)} to ${formatCampaignDate(to)}`}
                   </span>{' '}
                   {words(text)}
                 </li>

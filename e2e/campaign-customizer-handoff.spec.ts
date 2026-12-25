@@ -238,7 +238,7 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
       'Campaign refit limits',
     );
     await expect(page.getByTestId('campaign-refit-context')).toContainText(
-      '3025-01-03',
+      '1/3/3025',
     );
     await expect(page.getByTestId('campaign-refit-context')).not.toContainText(
       'campaign-owned-refit',
@@ -400,7 +400,7 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
       'Campaign refit limits',
     );
     await expect(page.getByTestId('campaign-refit-context')).toContainText(
-      '3025-01-03',
+      '1/3/3025',
     );
     await expect(page.getByTestId('campaign-refit-context')).not.toContainText(
       'campaign-owned-refit',
