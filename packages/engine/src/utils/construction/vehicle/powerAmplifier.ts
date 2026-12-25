@@ -28,9 +28,7 @@ const VEHICLE_FLAMER_IDS = new Set([
   'clheavyflamer-registry',
 ]);
 
-// =============================================================================
 // Power Amplifier Weight
-// =============================================================================
 
 /**
  * Compute power amplifier weight required for a given total energy-weapon weight.
@@ -91,9 +89,7 @@ export function isPowerAmplifierEnergyWeapon(
   );
 }
 
-// =============================================================================
 // Validation
-// =============================================================================
 
 export interface PowerAmpValidationResult {
   isValid: boolean;

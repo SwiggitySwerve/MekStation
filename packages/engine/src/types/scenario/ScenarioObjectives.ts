@@ -6,9 +6,7 @@ import type { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 
 import type { ScenarioObjectiveType } from './ScenarioEnums';
 
-// =============================================================================
 // Scenario Objective Engine
-// =============================================================================
 
 /**
  * Canonical hex-coordinate key — the `"q,r"` string produced by

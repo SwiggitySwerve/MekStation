@@ -1,6 +1,5 @@
 /**
- * S5-b of `adopt-combat-journal-cutover-and-gm-rewind` (task 1.6): the
- * WRITE-side journal-head consult, sibling of S4's
+ * The WRITE-side journal-head consult, sibling of
  * `MatchRecoveryJournalHead`.
  *
  * S4 asks the head what a restarting host must REBUILD. This asks it
@@ -85,6 +84,6 @@ export function resolveMatchCommitExpectedRevision(
   // The head's own revision, NOT a translation of the store's sequence:
   // on a rewound stream those two are the same number only while the
   // superseded tail and the candidate's base agree, and "only while"
-  // is exactly the assumption S5 refused to keep making.
+  // is not an assumption this may make.
   return { kind: 'journal', expectedRevision: head.revision };
 }

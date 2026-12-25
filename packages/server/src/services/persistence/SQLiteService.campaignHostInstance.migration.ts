@@ -1,5 +1,5 @@
 /**
- * Hosting-server instance singleton (design D2, task 1.1 remainder).
+ * Hosting-server instance singleton.
  *
  * One row (`id = 1`) holds the durable `instance_id` for this process.
  * Campaign envelopes copy that value; they never mint a per-write id.

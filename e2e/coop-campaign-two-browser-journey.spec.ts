@@ -10,6 +10,8 @@
  *   - guest mirror updates from rendered UI and survives reload
  *   - guest sees the campaign's name and House, also one named later
  *   - guest on Forces and Missions follows the days the host advances
+ *   - guest is told while the host is away, also after a reload, and may
+ *     propose again when they are back
  *   - a saved GM rule change invalidates both reviews and persists on reload
  *
  * Mission launch/post-battle browser proof is intentionally bounded here:
@@ -375,6 +377,24 @@ async function reviewSharedRules(host: Page, guest: Page): Promise<void> {
   );
 }
 
+/** The guest is on Finances; the host's page leaves the campaign and returns. */
+async function followGmAbsence(host: Page, guest: Page): Promise<void> {
+  const campaignUrl = host.url();
+  const banner = guest.getByTestId('campaign-sync-state');
+  const spend = guest.getByTestId('guest-action-SpendFunds');
+  const away = 'The game master is away. Proposals wait until they are back.';
+  await host.goto('about:blank');
+  await expect(banner).toHaveText(away, { timeout: 20_000 });
+  await expect(spend).toBeDisabled();
+  await guest.reload();
+  await expect(banner).toHaveText(away, { timeout: 20_000 });
+  await host.goto(campaignUrl);
+  await expect(banner).toHaveAttribute('data-sync-state', 'live', {
+    timeout: 20_000,
+  });
+  await expect(spend).toBeEnabled();
+}
+
 test.describe('live co-op campaign two-browser journey', () => {
   test('host and guest create, join, arbitrate, and reload through campaign-sync', async ({
     browser,
@@ -577,6 +597,8 @@ test.describe('live co-op campaign two-browser journey', () => {
       await expect(
         guestPage.getByTestId('guest-proposal-committed'),
       ).toBeVisible({ timeout: 20_000 });
+
+      await followGmAbsence(hostPage, guestPage);
 
       await guestPage.goto(`/gameplay/campaigns/${guestCampaignId}`);
       await expectGuestDashboardSynced(guestPage);

@@ -165,6 +165,14 @@ async function runLiveEquivalentSide(
 }
 
 describe('fastForwardCampaign — live-parity acceptance on seam invariants (design D7)', () => {
+  let fastForwardSide: RunResult;
+
+  // Both tests compare with this one run.
+  beforeAll(async () => {
+    primeWorld();
+    fastForwardSide = await runFastForwardSide();
+  });
+
   beforeEach(() => {
     primeWorld();
   });
@@ -175,10 +183,6 @@ describe('fastForwardCampaign — live-parity acceptance on seam invariants (des
   });
 
   it('parity holds between fast-forward and the identical-ordering discrete-step live-equivalent', async () => {
-    const fastForwardSide = await runFastForwardSide();
-
-    primeWorld();
-
     const liveSide = await runLiveEquivalentSide(0);
 
     // D7 rule 4: day counts (and the in-fiction date they land on) must
@@ -197,10 +201,6 @@ describe('fastForwardCampaign — live-parity acceptance on seam invariants (des
   });
 
   it('a deferred-fight ordering variation stays on the seam invariant set', async () => {
-    const fastForwardSide = await runFastForwardSide();
-
-    primeWorld();
-
     // Defers fighting the fixture Monday's bridged scenario(s) by one
     // extra day-advance within the SAME total day window (design D7 rule
     // 3) — the deferral-stable seed (design D4) means this tests

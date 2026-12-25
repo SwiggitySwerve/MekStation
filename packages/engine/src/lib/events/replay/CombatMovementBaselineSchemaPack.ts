@@ -1,6 +1,5 @@
 /**
- * Combat movement, locks, and facing baseline schema pack (replay-safety
- * PR 5).
+ * Combat movement, locks, and facing baseline schema pack.
  *
  * Strict concrete v1 payload schemas for the six movement discriminants
  * the frozen schema-pack-inventory row assigns to this pack:
@@ -85,9 +84,7 @@ const flownSchema = z
   })
   .strict();
 
-// =============================================================================
 // IMovementStep discriminated union (12 kinds)
-// =============================================================================
 
 const forwardStepSchema = z
   .object({
@@ -233,9 +230,7 @@ const movementStepSchema = z.discriminatedUnion('kind', [
   shakeOffSwarmStepSchema,
 ]);
 
-// =============================================================================
 // Payload schemas
-// =============================================================================
 
 const COMBAT_MOVEMENT_PAYLOAD_SCHEMAS = {
   [GameEventType.MovementDeclared]: z

@@ -12,7 +12,7 @@
  * decides every discriminant, so an unknown type fails closed rather
  * than projecting a partial state.
  *
- * The history read is the JOURNAL's (U21): the candidate is cut at the
+ * The history read is the JOURNAL's: the candidate is cut at the
  * journal's event for the target revision, so the path that verifies it
  * must come from the same journal - the match store's parallel line
  * carries other ids and digests and can never match that anchor.

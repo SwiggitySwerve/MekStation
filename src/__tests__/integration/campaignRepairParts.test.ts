@@ -6,7 +6,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IPartsInventoryItem } from '@/types/campaign/PartsInventory';
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 
-import { acquisitionProcessor } from '@/lib/campaign/processors/acquisitionProcessor';
+import { createAcquisitionProcessor } from '@/lib/campaign/processors/acquisitionProcessor';
 import { repairProgressProcessor } from '@/lib/campaign/processors/repairProgressProcessor';
 import { partsNeeded } from '@/lib/campaign/repair/partsNeeded';
 import { buildTicketsFromUnitState } from '@/lib/campaign/repair/repairQueueBuilder';
@@ -19,6 +19,8 @@ import {
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 import { campaignDateFrom } from '@/types/campaign/campaignStart';
 import { Money } from '@/types/campaign/Money';
+
+const acquisitionProcessor = createAcquisitionProcessor();
 
 const UNIT = 'roster-1';
 const NOW = '3025-06-01T00:00:00.000Z';

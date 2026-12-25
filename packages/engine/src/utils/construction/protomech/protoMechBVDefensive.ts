@@ -16,9 +16,7 @@ const ARMOR_BV_PER_POINT = 2.5;
 
 const STRUCTURE_BV_PER_POINT = 1.5;
 
-// =============================================================================
 // BV sub-calculations
-// =============================================================================
 
 interface DefensivePieces {
   readonly armorBV: number;

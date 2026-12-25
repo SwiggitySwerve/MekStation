@@ -1,6 +1,5 @@
 /**
- * getCampaignEventStore - environment-aware `ICampaignEventStore` selection
- * (umbrella task 8.1).
+ * getCampaignEventStore - environment-aware `ICampaignEventStore` selection.
  *
  * The server-resident campaign host used to pick its event store inline:
  * durable when SQLite happened to be open, in-memory otherwise, silently.

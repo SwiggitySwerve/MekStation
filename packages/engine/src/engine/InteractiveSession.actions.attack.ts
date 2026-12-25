@@ -77,10 +77,10 @@ export interface IDeclareAttackGroupOptions {
 
 /**
  * Declare one target group WITHOUT locking the attacker — the volley path
- * (`attack-phase-intent-composer` design D2) declares one group per target,
- * primary first, then locks once after the final group so a multi-target
- * volley commits atomically. The single-target `applyInteractiveSessionAttack`
- * wraps this with the lock, preserving its legacy byte-for-byte behavior.
+ * declares one group per target, primary first, then locks once after the final
+ * group so a multi-target volley commits atomically. The single-target
+ * `applyInteractiveSessionAttack` wraps this with the lock, preserving its
+ * legacy byte-for-byte behavior.
  */
 export function declareInteractiveSessionAttackGroup(
   request: IApplyAttackInput,
@@ -371,7 +371,7 @@ function declareAttackGroup(
   return session;
 }
 
-/** One target group of a composed volley (design D2 compile-down shape). */
+/** One target group of a composed volley (compile-down shape). */
 export interface IVolleyGroup {
   readonly targetId: string;
   readonly weaponIds: readonly string[];

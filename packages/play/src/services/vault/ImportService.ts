@@ -22,9 +22,7 @@ import {
   validateBundleMetadata,
 } from './BundleService';
 
-// =============================================================================
 // Import Processing
-// =============================================================================
 
 /**
  * Import a bundle from a string
@@ -171,9 +169,7 @@ export async function importBundle<T>(
   };
 }
 
-// =============================================================================
 // Conflict Detection
-// =============================================================================
 
 /**
  * Detect conflicts between bundle items and existing data
@@ -240,9 +236,7 @@ function getItemName(item: unknown): string {
   return 'Unknown';
 }
 
-// =============================================================================
 // File Import Helpers
-// =============================================================================
 
 /**
  * Read a bundle from a File object

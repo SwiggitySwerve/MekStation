@@ -13,9 +13,7 @@ import {
   type IUnitDestroyedPayload,
 } from '@/types/gameplay';
 
-// =============================================================================
 // Payload Extractors
-// =============================================================================
 
 /**
  * Extract GameCreated payload.

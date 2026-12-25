@@ -1,7 +1,7 @@
 /**
  * Campaign schema migration ladder
  *
- * Per design D4: every saved campaign carries a `schemaVersion`. On read
+ * Every saved campaign carries a `schemaVersion`. On read
  * an ordered ladder of steps runs until the snapshot matches
  * `CURRENT_CAMPAIGN_SCHEMA_VERSION`. v1 is the original envelope. v2
  * stamps D2 `instanceId` + `authority` onto records that lack them.

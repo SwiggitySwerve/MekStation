@@ -113,10 +113,9 @@ export function processAttackResolved(
   }
 
   // 17. Rear arc hit
-  // Audit 2026-06-09 G (W5.1b): emitters populate `attackerArc` on the
-  // canonical IAttackResolvedPayload (per wire-firing-arc-resolution); the
-  // old detector-local `attackerFacing` field never existed at runtime, so
-  // this moment could never fire.
+  // Emitters populate `attackerArc` on the canonical
+  // IAttackResolvedPayload; there is no `attackerFacing` field at runtime,
+  // so reading one would mean this moment never fires.
   if (payload.attackerArc === 'rear') {
     const attackerName = getUnitName(battleState.units, payload.attackerId);
     const targetName = getUnitName(battleState.units, payload.targetId);

@@ -24,6 +24,7 @@ import path from 'node:path';
 
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 
+import { appendCampaignEvent } from '@/lib/campaign/sync/__tests__/appendCampaignEvent.test-helpers';
 import { activateCandidateBranch } from '@/lib/events/journal/EventHistoryActivation';
 import { SQLiteEventHistoryArtifactManifestStore } from '@/lib/events/journal/EventHistoryArtifactManifest';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
@@ -106,7 +107,7 @@ describe('journal campaign branch rule', () => {
   it('R1: a store built the production way still writes on root', async () => {
     const db = database();
     const store = new JournalCampaignEventStore(journalOf(db));
-    await store.appendEvent(CAMPAIGN_ID, campaignEvent(0));
+    await appendCampaignEvent(store, CAMPAIGN_ID, campaignEvent(0));
 
     expect(storedBranchIds(db)).toStrictEqual(['root']);
   });
@@ -114,7 +115,7 @@ describe('journal campaign branch rule', () => {
   it('R3: an append naming a branch that is not effective is refused typed', async () => {
     const db = database();
     const seeded = new JournalCampaignEventStore(journalOf(db));
-    await seeded.appendEvent(CAMPAIGN_ID, campaignEvent(0));
+    await appendCampaignEvent(seeded, CAMPAIGN_ID, campaignEvent(0));
     const branches = new SQLiteEventHistoryBranchStore(db);
     branches.backfillGenesisBranches();
     const store = new JournalCampaignEventStore(journalOf(db), branches);
@@ -135,7 +136,7 @@ describe('journal campaign branch rule', () => {
   it('R3c: the refusal carries the code the client door keys on', async () => {
     const db = database();
     const seeded = new JournalCampaignEventStore(journalOf(db));
-    await seeded.appendEvent(CAMPAIGN_ID, campaignEvent(0));
+    await appendCampaignEvent(seeded, CAMPAIGN_ID, campaignEvent(0));
     const branches = new SQLiteEventHistoryBranchStore(db);
     branches.backfillGenesisBranches();
     const store = new JournalCampaignEventStore(journalOf(db), branches);
@@ -163,7 +164,7 @@ describe('journal campaign branch rule', () => {
   it('R3b: without a branch store, a non-root id is still refused', async () => {
     const db = database();
     const store = new JournalCampaignEventStore(journalOf(db));
-    await store.appendEvent(CAMPAIGN_ID, campaignEvent(0));
+    await appendCampaignEvent(store, CAMPAIGN_ID, campaignEvent(0));
 
     await expect(
       store.appendCommandBatch(CAMPAIGN_ID, {
@@ -251,8 +252,8 @@ describe('journal campaign branch rule', () => {
   it('R4: after a real activation the new branch is accepted and root refused', async () => {
     const db = database();
     const seeded = new JournalCampaignEventStore(journalOf(db));
-    await seeded.appendEvent(CAMPAIGN_ID, campaignEvent(0));
-    await seeded.appendEvent(CAMPAIGN_ID, campaignEvent(1));
+    await appendCampaignEvent(seeded, CAMPAIGN_ID, campaignEvent(0));
+    await appendCampaignEvent(seeded, CAMPAIGN_ID, campaignEvent(1));
     const branches = new SQLiteEventHistoryBranchStore(db);
     branches.backfillGenesisBranches();
 

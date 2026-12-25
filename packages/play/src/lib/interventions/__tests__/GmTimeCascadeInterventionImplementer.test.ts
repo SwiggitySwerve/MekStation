@@ -349,15 +349,6 @@ describe('GM time cascade intervention implementer', () => {
 
   it('records action-ledger projections while redacting GM-private context', () => {
     const actionLedger = new ActionLedger();
-    actionLedger.appendNormalAction({
-      id: 'player-action-1',
-      actorId: 'player-1',
-      domain: 'campaign',
-      action: 'advance-time-request',
-      targetRefs: ['campaign:campaign-1:currentDate'],
-      publicEffect: { summary: 'Player requested campaign time advance.' },
-      createdAt: '2026-06-22T00:04:00.000Z',
-    });
 
     const approved = approveCommand({
       command: makeCommand(
@@ -377,15 +368,15 @@ describe('GM time cascade intervention implementer', () => {
       days: 1,
       toDate: '3025-02-03T00:00:00.000Z',
     });
-    expect(playerActions).toHaveLength(2);
-    expect(playerActions[1]).toMatchObject({
+    expect(playerActions).toHaveLength(1);
+    expect(playerActions[0]).toMatchObject({
       recordKind: 'gm-intervention',
       interventionRecordId: approved.record.id,
       publicEffect: {
         summary: 'Campaign date corrected by one day.',
       },
     });
-    expect(gmActions[1]).toMatchObject({
+    expect(gmActions[0]).toMatchObject({
       privateMetadata: {
         hiddenNotes: 'Secret contract timing branch stays private.',
       },

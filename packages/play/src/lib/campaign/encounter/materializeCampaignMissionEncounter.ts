@@ -66,7 +66,7 @@ export interface MaterializeCampaignMissionEncounterInput {
   };
   readonly catalog?: CanonicalCombatCatalogSnapshot;
   /**
-   * Stored-copy verdicts read at launch for this campaign (task 1.2.2). A
+   * Stored-copy verdicts read at launch for this campaign. A
    * verified copy admits an instance whose catalog listing is gone; a
    * refused read stops the launch before any write.
    */

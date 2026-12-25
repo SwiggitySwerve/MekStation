@@ -315,12 +315,14 @@ describe('K13 host intent deadline', () => {
     ).length;
     jest.useFakeTimers();
 
+    // The transport keeps its own watch for an absent game master.
+    const idleListeners = host.listenerCount();
     const pending = store.getState().advanceDay();
-    expect(host.listenerCount()).toBeGreaterThan(0);
+    expect(host.listenerCount()).toBeGreaterThan(idleListeners);
     await jest.advanceTimersByTimeAsync(COOP_ADVANCE_TIMEOUT_MS);
 
     expect(await pending).toBeNull();
-    expect(host.listenerCount()).toBe(0);
+    expect(host.listenerCount()).toBe(idleListeners);
     expect(store.getState().dayAdvanceInFlight).toBe(false);
     expect(
       (global.fetch as jest.Mock).mock.calls.filter(

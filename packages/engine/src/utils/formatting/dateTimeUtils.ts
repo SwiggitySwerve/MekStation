@@ -9,9 +9,7 @@ export function formatNumberWithSeparators(num: number): string {
   return num.toLocaleString('en-US');
 }
 
-// =============================================================================
 // Date Formatting
-// =============================================================================
 
 /**
  * Format ISO date string into readable date
@@ -31,9 +29,7 @@ export function formatDate(
   return date.toLocaleDateString('en-US', options);
 }
 
-// =============================================================================
 // Relative Time Formatting
-// =============================================================================
 
 /**
  * Format ISO date into relative time (e.g., "5 min ago", "2d ago")

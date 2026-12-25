@@ -84,9 +84,7 @@ export function vehicleStructureBVType(type?: string | number): string {
   }
 }
 
-// =============================================================================
 // Structure Types
-// =============================================================================
 
 export enum VehicleStructureType {
   STANDARD = 'Standard',
@@ -103,9 +101,7 @@ const STRUCTURE_TYPE_MULTIPLIER: Record<VehicleStructureType, number> = {
   [VehicleStructureType.COMPOSITE]: 0.5,
 };
 
-// =============================================================================
 // Structure Weight
-// =============================================================================
 
 /**
  * Compute vehicle structure weight

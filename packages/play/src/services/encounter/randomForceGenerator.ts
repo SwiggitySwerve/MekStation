@@ -6,7 +6,7 @@
  * mixed-BV scenarios, and enforces a per-chassis duplicate cap to
  * prevent homogeneous forces.
  *
- * @design D5 — greedy fill, inverse-BV weights, chassis cap, no retry loop
+ * @design greedy fill, inverse-BV weights, chassis cap, no retry loop
  */
 
 import type { SeededRandom } from '@/simulation/core/SeededRandom';
@@ -24,9 +24,7 @@ import {
   createEmptyStats,
 } from '@/types/force/ForceInterfaces';
 
-// =============================================================================
 // Public Types
-// =============================================================================
 
 /**
  * Options for random force generation.
@@ -92,9 +90,7 @@ export class BudgetUnsatisfiableError extends Error {
   }
 }
 
-// =============================================================================
 // Internal Helpers
-// =============================================================================
 
 /**
  * Map IRandomForceOptions.techBase string to TechBase enum for comparison.
@@ -407,14 +403,12 @@ function buildGeneratedForce(
   };
 }
 
-// =============================================================================
 // Public Generator
-// =============================================================================
 
 /**
  * Generate a random IForce drawn from the provided catalog within a BV budget.
  *
- * Algorithm (D5):
+ * Algorithm:
  * 1. Filter catalog by era/techBase/tonnage.
  * 2. Build inverse-BV weighted table.
  * 3. Greedily fill `count` slots; each pick is drawn from the weighted table.

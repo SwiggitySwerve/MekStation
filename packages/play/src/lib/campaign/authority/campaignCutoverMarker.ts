@@ -22,7 +22,7 @@ export interface IImportedCampaignBaseline {
   readonly importedAt: string;
   /**
    * The GM decision that settled an ownership the durable claims left
-   * ambiguous (umbrella task 8.2). Absent when the claims settled it on
+   * ambiguous. Absent when the claims settled it on
    * their own - which is what lets a later reader tell a mapping that was
    * READ from the records apart from one a person DECIDED.
    */
@@ -37,7 +37,7 @@ export interface ICampaignCutoverMarker {
   readonly state: CampaignAuthorityMigrationState;
   readonly projectorVersion: number;
   readonly schemaPipelineFingerprint: string;
-  /** Null for a journal-native campaign created after cutover (task 5.7). */
+  /** Null for a journal-native campaign created after cutover. */
   readonly importedBaseline: IImportedCampaignBaseline | null;
   readonly firstJournalAuthorityCommandId: string | null;
   /** Populated only in `blocked`; both evidence digests are preserved. */

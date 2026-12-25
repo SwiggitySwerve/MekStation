@@ -13,9 +13,7 @@
  * gating is what keeps the single-player path untouched.
  */
 
-// =============================================================================
 // Co-op session role
-// =============================================================================
 
 /**
  * The local user's role in a co-op campaign session.
@@ -30,9 +28,7 @@
  */
 export type CoopSessionMode = 'host' | 'guest';
 
-// =============================================================================
 // Co-op session
-// =============================================================================
 
 /**
  * Per-campaign co-op session metadata. Stamped on `campaign.coopSession`
@@ -82,9 +78,7 @@ export function getCoopMatchId(
   return session?.matchId ?? session?.hostMatchId;
 }
 
-// =============================================================================
 // Convenience constructors
-// =============================================================================
 
 /**
  * Build a host-side co-op session — used by `createCampaign` when the user

@@ -1,7 +1,7 @@
 /**
  * Named AI behavior variant registry.
  *
- * Per `add-encounter-swarm-harness` design D4: exposes four preset
+ * Exposes four preset
  * `IBotBehavior` configurations the swarm harness selects by name via
  * `--ai-side-a` / `--ai-side-b` CLI flags.
  *
@@ -27,7 +27,7 @@ export type AIVariantName =
  * - `defensive`:  safeHeatThreshold 10, drops its hottest weapons sooner.
  * - `skirmisher`: safeHeatThreshold 11, between the two.
  *
- * Per `add-ai-terrain-aware-movement` design D3, each preset also pins an AI
+ * Each preset also pins an AI
  * difficulty `tier` so existing callers that select a variant inherit a
  * matching depth without any further wiring:
  *
