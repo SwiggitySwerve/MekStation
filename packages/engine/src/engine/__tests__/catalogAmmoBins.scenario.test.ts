@@ -106,11 +106,10 @@ describe('two ammunition bins sharing a superheavy slot', () => {
 });
 
 // Named in the unit files, but absent from the ammunition catalog.
-// AmmoType.java: ISFluidGun Ammo, IS Ammo Nail/Rivet - Full, Clan Ammo SC
-// Mortar-4 and CLArrowIVClusterAmmo.
+// AmmoType.java: ISFluidGun Ammo, IS Ammo Nail/Rivet - Full and
+// CLArrowIVClusterAmmo.
 const WITHOUT_CATALOG_RECORD = [
   'CLArrowIVClusterAmmo',
-  'Clan Ammo SC Mortar-4',
   'IS Ammo Nail/Rivet - Full',
   'ISFluidGun Ammo',
 ];

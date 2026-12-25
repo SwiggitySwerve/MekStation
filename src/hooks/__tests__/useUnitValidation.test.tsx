@@ -112,18 +112,22 @@ test.each([
       expect(input.allocatedWeight).toBe(name === 'bimodal LAM' ? 26.5 : 23.5);
     if (name === 'future armor') {
       // The control carries 120 points on a zero-ton armor budget. The
-      // independent capacity failure must survive the introduction check.
+      // independent capacity failure must survive the introduction warning.
       expect(result.current).toMatchObject({
         status: 'error',
         isValid: false,
-        errorCount: 2,
+        errorCount: 1,
       });
       expect(
         result.current.result?.results
           .filter((rule) => rule.errors.length > 0)
-          .map((rule) => rule.ruleId)
-          .sort(),
-      ).toEqual(['VAL-BM-011', 'VAL-BM-013']);
+          .map((rule) => rule.ruleId),
+      ).toEqual(['VAL-BM-013']);
+      expect(
+        result.current.result?.results.find(
+          (rule) => rule.ruleId === 'VAL-BM-011',
+        )?.warnings,
+      ).toHaveLength(1);
     }
   },
 );

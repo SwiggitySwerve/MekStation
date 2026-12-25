@@ -117,7 +117,7 @@ export interface IComponentDamageState {
    */
   readonly emergencyCoolantSystemDamaged?: boolean;
   /**
-   * Mount keys whose first autocannon critical was ignored by PLAYTEST_3.
+   * Autocannons whose first critical only damaged them (Core, PLAYTEST_3).
    * A later critical against the same mounted AC resolves normally.
    */
   readonly playtestAutocannonFirstCrits?: readonly string[];
@@ -236,6 +236,11 @@ export type IPendingPSR = {
    * or water. Without it the unit falls where it stands.
    */
   readonly fallDrop?: IFallDrop;
+  /**
+   * The leg an actuator hit was in, written only when the battle asks for one
+   * roll per leg and phase (`coreRules.ts`).
+   */
+  readonly actuatorLeg?: CombatLocation;
 } & IPSRTriggerTarget;
 
 /**
@@ -674,6 +679,13 @@ export interface IUnitGameState {
    */
   readonly ecmSuites?: readonly IECMSuiteMount[];
   readonly activeProbes?: readonly IActiveProbeMount[];
+  /** Mine dispensers built into the unit, with the loads each has left. */
+  readonly mineDispensers?: readonly IMineDispenser[];
+  /**
+   * This turn: ordered to lay mines after its move, or done laying them, which
+   * keeps it from firing.
+   */
+  readonly minelaying?: 'ordered' | 'laid';
   /** Armor remaining per location */
   readonly armor: Record<string, number>;
   /** Structure remaining per location */
@@ -844,6 +856,16 @@ export interface IUnitGameState {
   >;
   /** Set only when the battle plays the Core leg damage house rule. */
   readonly coreLegDamage?: true;
+  /** Set only when the battle plays the Core rule for 'Mechs without legs. */
+  readonly coreLeglessImmobile?: true;
+  /** Set only when the battle plays the Core rule for clearing jams. */
+  readonly coreJamClearing?: true;
+  /** Set only when the battle plays the Core rule for autocannon criticals. */
+  readonly coreAutocannonHits?: true;
+  /** Set only when the battle plays the Core rule for flamers. */
+  readonly coreFlamers?: true;
+  /** Set only when the battle plays one consciousness roll a phase. */
+  readonly coreConsciousness?: true;
   /** The battle's gravity, unless it is 1 G. */
   readonly gravity?: number;
   /** The battle's air, wind and temperature, unless all are ordinary. */
@@ -891,7 +913,7 @@ export interface IUnitGameState {
    * nothing more in it (one mark in MegaMek too, Entity.java:10801, 10976).
    */
   readonly cameOffHost?: boolean;
-  /** The crew clears them this turn and does not attack. */
+  /** The crew clears them this turn (`clearingTakesAttacks`). */
   readonly clearingJams?: boolean;
   /** Weapons that are jammed (UAC/RAC jam mechanic) */
   readonly jammedWeapons?: readonly string[];
@@ -1089,6 +1111,12 @@ export type RepresentedMinefieldType =
   | 'emp'
   | 'inferno';
 
+/** One mine dispenser: where it is mounted and the loads left in it. */
+export interface IMineDispenser {
+  readonly location: string;
+  readonly loads: number;
+}
+
 export interface IRepresentedMinefieldState {
   /** Omitted preserves legacy represented conventional mine fixtures. */
   readonly type?: RepresentedMinefieldType;
@@ -1139,6 +1167,10 @@ export interface IGameState {
   readonly rangedRules?: RangedRules;
   /** The house rule of the opening. Owner: `electronicWarfare/lineRule.ts`. */
   readonly ecmLineEndsOnly?: true;
+  /** House rules of the opening. Owner: `electronicWarfare/coreElectronics.ts`. */
+  readonly coreC3UnderEcm?: true;
+  readonly coreProbeSmoke?: true;
+  readonly coreProbeEcm?: true;
   /** An optional rule of the opening. Owner: `electronicWarfare/probeWoodsRule.ts`. */
   readonly probesSeeThroughWoods?: true;
   /** An optional rule of the opening. Owner: `electronicWarfare/ghostTargets.ts`. */

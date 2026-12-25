@@ -4,17 +4,13 @@ import type {
   ITargetState,
   IUnitGameState,
 } from '@/types/gameplay';
-import type {
-  IHexCoordinate,
-  Facing,
-  MovementType,
-  RangeBracket,
-} from '@/types/gameplay';
+import type { IHexCoordinate, Facing, MovementType } from '@/types/gameplay';
 /**
  * AI System Type Definitions
  * Interfaces for bot behavior, movement, and weapon handling.
  */
 import type { IWeapon } from '@/types/gameplay/CombatWeaponTypes';
+import type { IC3TargetingResult } from '@/utils/gameplay/c3Network';
 import type { IMountTurn } from '@/utils/gameplay/directionalTorsoMounts';
 import type { IVehicleTerrainFacts } from '@/utils/gameplay/movement/vehicleTerrain';
 import type { IRecordedFiringFacts } from '@/utils/gameplay/recordedFiringFacts';
@@ -404,7 +400,7 @@ export interface IAIUnitState {
   /** Direct-fire improvements only. The bot never receives network members or manifests. */
   readonly c3BracketsByTarget?: ReadonlyMap<
     string,
-    ReadonlyMap<string, RangeBracket>
+    ReadonlyMap<string, Pick<IC3TargetingResult, 'bestBracket' | 'underEcm'>>
   >;
   readonly nativeDamageUnavailable?: boolean;
   /** The one unit it may shoot while a chain whip grips it. */

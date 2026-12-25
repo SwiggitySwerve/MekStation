@@ -15,22 +15,23 @@ import {
   hexScale,
   hexSubtract,
 } from '../hexMath';
-import { blastRadius, type IArtilleryWeapon } from './artilleryWeapons';
+import {
+  blastRadius,
+  type IArtilleryWeapon,
+  type IShell,
+} from './artilleryWeapons';
 
 /** Every hex and level a shell reaches; on open ground the blast rises too. */
 export function shellBlast(
-  shell: Pick<IArtilleryWeapon, 'damage' | 'falloff'>,
+  shell: IShell,
   center: IHexCoordinate,
   impact: IHex,
 ): readonly IBlastCell[] {
-  const { damage, falloff } = shell;
+  const { damage, falloff, column = falloff } = shell;
   const rings = Array.from({ length: blastRadius(shell) }, (_, index) =>
     hexRing(center, index + 1),
   );
-  return blastCells(
-    { center, damage, rings, falloff, column: falloff },
-    impact,
-  );
+  return blastCells({ center, damage, rings, falloff, column }, impact);
 }
 
 /** Hexes a missed shell drifts (Scatter.java:52-68, ArtilleryCannonWeaponHandler.java:169). */

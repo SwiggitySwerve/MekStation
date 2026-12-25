@@ -142,7 +142,7 @@ export function dispatchVibroClawAttack(
     ).location;
 
     const damageResult = resolveDamage(
-      buildDamageStateFromUnit(targetState),
+      buildDamageStateFromUnit(targetState, phase),
       hitLocation as CombatLocation,
       clusterDamage,
       input.d6Roller,

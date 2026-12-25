@@ -250,6 +250,7 @@ export function buildWeaponAttackShotContext(options: {
     targetTagDesignated: options.targetNow.tagDesignated,
     isIndirectFire,
     indirectFirePenalty,
+    isBlindLob: isIndirectFire && indirectFireResolution?.basis === 'blind',
   };
   const toHitCalc = calculateWeaponAttackToHit({
     attackerState,
@@ -326,6 +327,9 @@ export function buildWeaponAttackShotContext(options: {
     target: options.targetNow,
     semiGuidedTagContext,
     currentState: options.currentState,
+    ...(isIndirectFire && {
+      lineFrom: lineOfSight.indirectFireResolution?.spotterId ?? null,
+    }),
     manifestsByUnit: options.manifestsByUnit,
   });
 

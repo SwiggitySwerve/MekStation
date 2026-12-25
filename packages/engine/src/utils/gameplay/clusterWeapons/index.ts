@@ -28,6 +28,7 @@ export {
   clusterRackSize,
   isMissileClusterWeapon,
   machineGunArraySize,
+  mechMortarShells,
   missileRackSize,
   roundsPerShot,
   weaponClusterModifier,

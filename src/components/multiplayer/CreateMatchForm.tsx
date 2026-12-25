@@ -13,13 +13,12 @@ import type { IMatchDraft } from '@/lib/multiplayer/client/matchDraft';
 import type { TeamLayout } from '@/types/multiplayer/Lobby';
 
 import { BattleConditionsControls } from '@/components/gameplay/BattleConditionsControls';
+import { CoreRuleFolds } from '@/components/gameplay/CoreRuleFolds';
 import { MapBoardControl } from '@/components/gameplay/MapBoardControl';
 import { Button, Checkbox, Input, Notice, Select } from '@/components/ui';
 import { Disclosure } from '@/components/ui/Disclosure';
 import { describeBattleConditions } from '@/constants/scenario/battleConditions';
 import {
-  CORE_RULES,
-  CORE_RULES_HEADING,
   HOSTED_BATTLE_RULES,
   isSetupRuleOn,
   ruleGroupTitle,
@@ -289,18 +288,13 @@ export function CreateMatchForm({
       <Disclosure
         title={ruleGroupTitle(
           'Battle Rules',
-          [...HOSTED_BATTLE_RULES, ...CORE_RULES],
+          HOSTED_BATTLE_RULES,
           optionalRules,
         )}
       >
-        <div className="space-y-4">
-          {HOSTED_BATTLE_RULES.map(ruleBox)}
-          <h3 className="text-text-theme-primary text-sm font-semibold">
-            {CORE_RULES_HEADING}
-          </h3>
-          {CORE_RULES.map(ruleBox)}
-        </div>
+        <div className="space-y-4">{HOSTED_BATTLE_RULES.map(ruleBox)}</div>
       </Disclosure>
+      <CoreRuleFolds folded stored={optionalRules} renderRule={ruleBox} />
       <Notice>{error}</Notice>
       <Button
         type="submit"

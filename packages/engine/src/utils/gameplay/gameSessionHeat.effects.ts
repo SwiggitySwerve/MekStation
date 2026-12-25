@@ -18,13 +18,10 @@ import type {
 } from './gameSessionHeat.types';
 
 import { selectHeatExplosionBin } from './ammoTracking/explosions';
-import {
-  crewRoster,
-  techOfficerHeatModifier,
-  skillsInBattle,
-} from './crewSeats';
+import { techOfficerHeatModifier, skillsInBattle } from './crewSeats';
 import {
   PILOT_DEATH_WOUND_THRESHOLD,
+  consciousnessOptions,
   resolvePilotConsciousnessCheck,
 } from './damage';
 import {
@@ -265,19 +262,18 @@ function appendPilotHeatDamageIfNeeded(
   const currentUnitState = entryAt(session.currentState.units, context.unitId);
   const totalWounds = currentUnitState.pilotWounds + pilotDamage;
   const d6Roller = () => itemAt(context.diceRoller().dice, 0);
+  const options = consciousnessOptions(
+    currentUnitState,
+    context.turn,
+    GamePhase.Heat,
+  );
   const consciousnessCheck = resolvePilotConsciousnessCheck(
     totalWounds,
     pilotDamage,
     currentUnitState.abilities ?? context.unit.abilities ?? [],
     d6Roller,
     currentUnitState.pilotToughness,
-    {
-      edgePointsRemaining: currentUnitState.edgePointsRemaining,
-      turn: context.turn,
-      unitId: context.unitId,
-      pilotConscious: currentUnitState.pilotConscious,
-      crew: crewRoster(currentUnitState),
-    },
+    options,
   );
   const consciousnessPassed =
     currentUnitState.pilotConscious &&
@@ -303,7 +299,7 @@ function appendPilotHeatDamageIfNeeded(
       pilotDamage,
       totalWounds,
       'heat',
-      currentUnitState.pilotConscious,
+      currentUnitState.pilotConscious && options.coreRoll !== 'owed',
       consciousnessPassed,
       edgeOutcome,
     ),

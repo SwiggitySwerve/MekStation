@@ -5,6 +5,7 @@ import type {
   AttackVisualCategory,
   HeatVisualThreshold,
 } from './GameSessionCoreTypes';
+import type { ArtilleryRound } from './GameSessionHexAttackEvents';
 /**
  * Game session attack, heat, and PSR event payloads
  */
@@ -131,6 +132,8 @@ export interface IWeaponAttackData {
   readonly landsTurn?: number;
   /** An artillery round that follows a TAG mark. */
   readonly homing?: true;
+  /** The special artillery round fired; absent for a standard or a homing one. */
+  readonly round?: ArtilleryRound;
   /** The enemy it follows if several are marked; otherwise the nearest. */
   readonly homingTargetId?: string;
   /** The enemy in the air an artillery shell bursts at. */
@@ -146,6 +149,7 @@ export interface IWeaponAttackData {
 }
 
 export type {
+  ArtilleryRound,
   BombingKind,
   HexTargetKind,
   StructureKind,
@@ -607,6 +611,11 @@ export type IPSRTriggeredPayload = {
   readonly fallDrop?: IFallDrop;
   /** Depth of the water entered, which Frogman reads. */
   readonly terrainLevel?: number;
+  /**
+   * The leg an actuator hit was in, written only when the battle asks for one
+   * roll per leg and phase (`coreRules.ts`).
+   */
+  readonly actuatorLeg?: import('./CombatLocationTypes').CombatLocation;
 } & IPSRTriggerTarget;
 
 export type IPSRResolutionTarget =

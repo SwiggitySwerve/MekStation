@@ -43,6 +43,9 @@ const STATE_KEYS = {
   sideOrder: 'open',
   rangedRules: 'open',
   ecmLineEndsOnly: 'open',
+  coreC3UnderEcm: 'open',
+  coreProbeSmoke: 'open',
+  coreProbeEcm: 'open',
   probesSeeThroughWoods: 'open',
   ghostTargets: 'open',
   gameId: 'open',
@@ -243,7 +246,7 @@ function ownNetworks(
       network.members.every((member) => own.has(member.entityId)),
     ),
   );
-  return known && { ...networks, networks: known };
+  return known && { networks: known };
 }
 
 /** The entries whose key the table calls `open`. */

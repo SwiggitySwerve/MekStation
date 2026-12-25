@@ -198,11 +198,18 @@ function buildCombatRangeHex(
   const spottedShot =
     indirectFire?.available === true &&
     targetState.projectedTargetUnitId !== undefined;
+  const lobbing = indirectCandidates.filter((weapon) =>
+    canWeaponFireIndirectly(
+      weapon.id,
+      weapon.mode,
+      weapon.name,
+      indirectFire?.basis,
+    ),
+  );
   const availableWeaponState =
-    spottedShot &&
-    indirectCandidates.length !== mountState.availableWeapons.length
+    spottedShot && lobbing.length !== mountState.availableWeapons.length
       ? availableWeaponStateFor(
-          indirectCandidates,
+          lobbing,
           rangeArc.distance,
           targetState.projectedTargetUnit,
           shelter,
@@ -211,7 +218,12 @@ function buildCombatRangeHex(
   const weaponRuleBlockedReason = (weapon: IWeaponStatus) =>
     ruleBlocker(weapon) ??
     (spottedShot &&
-    !canWeaponFireIndirectly(weapon.id, weapon.mode, weapon.name)
+    !canWeaponFireIndirectly(
+      weapon.id,
+      weapon.mode,
+      weapon.name,
+      indirectFire.basis,
+    )
       ? lineOfSightBlockedDetails(los)
       : undefined);
   const minimumRangeApplies =
@@ -407,6 +419,7 @@ function buildCombatRangeHex(
     c3BenefitApplied: toHitProjection?.c3BenefitApplied,
     c3SpotterId: toHitProjection?.c3SpotterId,
     c3SpotterRange: toHitProjection?.c3SpotterRange,
+    ...(toHitProjection?.c3UnderEcm && { c3UnderEcm: true }),
     firingArc: rangeArc.firingArc,
     hasTarget:
       targetState.shouldProjectSelectedTarget ||

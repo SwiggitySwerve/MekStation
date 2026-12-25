@@ -33,7 +33,7 @@ export function burnedAgain(
     return session;
   const { turn, phase } = session.currentState;
   const { result } = applyPilotDamage(
-    { ...buildDamageStateWithoutCriticals(unit), turn },
+    { ...buildDamageStateWithoutCriticals(unit, phase), turn },
     1,
     'head_hit',
     d6Roller,

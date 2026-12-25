@@ -48,7 +48,7 @@ export function weaponJamOrdersFor(
     .map(({ id, name }) => ({ weaponId: id, name }));
 }
 
-export const UNIT_ORDER_TEXT: Readonly<
+const UNIT_ORDER_TEXT: Readonly<
   Record<OfferedUnitOrder, { readonly label: string; readonly detail: string }>
 > = {
   ecm: { label: 'Switch to ECM', detail: 'Takes effect next turn.' },
@@ -119,7 +119,32 @@ export const UNIT_ORDER_TEXT: Readonly<
     detail:
       'All charges your side has set explode at the end of this turn. This unit can still attack.',
   },
+  'lay-mines': {
+    label: 'Lay Mines Here',
+    detail:
+      'Lays mines of strength 10 in this hex and spends one load. It can still move, but not fire this turn.',
+  },
+  'lay-mines-after-move': {
+    label: 'Lay Mines After Move',
+    detail:
+      'Lays mines of strength 10 where its move ends, unless it falls. Battle armor must jump or fly there. It cannot fire this turn. Order it again to take it back.',
+  },
 };
+
+/** What the player reads on an order; clearing a jam may leave its attacks. */
+export function unitOrderText(
+  order: OfferedUnitOrder,
+  attacksWhileClearing: true | undefined,
+): { readonly label: string; readonly detail: string } {
+  const text = UNIT_ORDER_TEXT[order];
+  return order === 'clear-jam' && attacksWhileClearing
+    ? {
+        ...text,
+        detail:
+          'It may then walk or stand still, but not run or jump. It can still attack, and it rolls to free each jammed Rotary autocannon.',
+      }
+    : text;
+}
 
 /** What a crew's own implants do to its unit. */
 const CREW_DETONATION: Readonly<Record<'mek' | 'vehicle' | 'aero', string>> = {

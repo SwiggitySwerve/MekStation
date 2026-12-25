@@ -10,10 +10,11 @@ import type {
 
 import { RECORDED_BATTLE_RELEASE } from '@/types/gameplay/ReplayFidelityVersion';
 import { readBattleOpening } from '@/utils/gameplay/battleOpening';
+import { withBattleCoreUnitRules } from '@/utils/gameplay/coreUnitRules';
+import { seedCoreElectronics } from '@/utils/gameplay/electronicWarfare/coreElectronics';
 import { seedGhostTargetsRule } from '@/utils/gameplay/electronicWarfare/ghostTargets';
 import { seedEcmLineRule } from '@/utils/gameplay/electronicWarfare/lineRule';
 import { seedProbeWoodsRule } from '@/utils/gameplay/electronicWarfare/probeWoodsRule';
-import { withBattleCoreLegDamage } from '@/utils/gameplay/movement/runtimeLegDamage';
 import { seedCrippleVictory } from '@/utils/gameplay/objectives/crippleVictory';
 import { seedRetreatVictory } from '@/utils/gameplay/objectives/retreatCondition';
 import { withBattleConditions } from '@/utils/gameplay/pilotingSkillRolls/weatherModifiers';
@@ -77,7 +78,7 @@ export function createRunnerOpening({
     ...initialState,
     ...seedTorsoLoss(opening),
     minesMetOnTheWay: true as const,
-    units: withBattleCoreLegDamage(
+    units: withBattleCoreUnitRules(
       withBattleConditions(
         withSearchlights(initialState.units, opening),
         opening.config.environmentalConditions,
@@ -90,6 +91,7 @@ export function createRunnerOpening({
     ...seedRetreatVictory(opening.config.victoryConditions),
     ...seedTurnLimitByDamage(opening.config.optionalRules, initialState.units),
     ...seedEcmLineRule(opening.config.optionalRules),
+    ...seedCoreElectronics(opening.config.optionalRules),
     ...seedProbeWoodsRule(opening.config.optionalRules),
     ...seedGhostTargetsRule(opening.config.optionalRules),
   };
