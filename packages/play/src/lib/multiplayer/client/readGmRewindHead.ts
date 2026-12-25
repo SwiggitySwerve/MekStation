@@ -58,7 +58,6 @@ export async function readGmRewindHead(
       typeof head.effectiveGeneration !== 'number' ||
       !('digest' in head) ||
       typeof head.digest !== 'string' ||
-      head.digest.length !== 64 ||
       !/^[0-9a-f]{64}$/.test(head.digest) ||
       !('rewindPoints' in head) ||
       !Array.isArray(head.rewindPoints) ||

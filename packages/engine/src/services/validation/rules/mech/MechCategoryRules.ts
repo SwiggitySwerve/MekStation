@@ -2,7 +2,7 @@
  * Mech Category Validation Rules
  *
  * Rules that apply to Mech category units (BattleMech, OmniMech, IndustrialMech, ProtoMech).
- * VAL-MECH-001 through VAL-MECH-007.
+ * VAL-MECH-001 through VAL-MECH-005.
  */
 
 import { mapEngineType } from '@/services/units/unitLoaderService/componentMappers';
@@ -18,176 +18,115 @@ import {
 import { getWeightFreeEngineHeatSinks } from '@/utils/construction/engineCalculations';
 import {
   isMechType,
-  requiresGyro,
   requiresMinimumHeatSinks,
 } from '@/utils/validation/UnitCategoryMapper';
 
-import {
-  createEmptyRuleResult,
-  addRuleDiagnostic,
-  createRuleResult,
-} from '../ruleResults';
+import { addRuleDiagnostic, createRuleResult } from '../ruleResults';
 
-const MECH_CATEGORY_RULES_CONSTRUCTION_CATEGORY =
-  ValidationCategory.CONSTRUCTION;
 const MECH_CATEGORY_RULES_HEAT_CATEGORY = ValidationCategory.HEAT;
-const MECH_CATEGORY_RULES_WEIGHT_CATEGORY = ValidationCategory.WEIGHT;
-const MECH_CATEGORY_RULES_SLOTS_CATEGORY = ValidationCategory.SLOTS;
+
+const MECH_UNIT_TYPES = [
+  UnitType.BATTLEMECH,
+  UnitType.OMNIMECH,
+  UnitType.INDUSTRIALMECH,
+  UnitType.PROTOMECH,
+];
+
+interface IRequiredComponent {
+  readonly id: string;
+  readonly name: string;
+  readonly description: string;
+  readonly priority: number;
+  readonly applicableUnitTypes: readonly UnitType[];
+  readonly field:
+    | 'engineType'
+    | 'gyroType'
+    | 'cockpitType'
+    | 'internalStructureType';
+  readonly message: string;
+  readonly suggestion: string;
+}
 
 /**
- * VAL-MECH-001: Engine Required
+ * Builds a construction rule that reports `message` as a critical error when the
+ * unit's `field` is empty. The registry limits it to `applicableUnitTypes`.
  */
-export const MechEngineRequired: IUnitValidationRuleDefinition = {
+function requiredComponentRule({
+  field,
+  message,
+  suggestion,
+  ...identity
+}: IRequiredComponent): IUnitValidationRuleDefinition {
+  return {
+    ...identity,
+    category: ValidationCategory.CONSTRUCTION,
+
+    validate(context: IUnitValidationContext): IUnitValidationRuleResult {
+      const errors: IUnitValidationError[] = [];
+
+      if (!context.unit[field]) {
+        addRuleDiagnostic(
+          errors,
+          this,
+          UnitValidationSeverity.CRITICAL_ERROR,
+          message,
+          { field, suggestion },
+        );
+      }
+
+      return createRuleResult(this, { errors });
+    },
+  };
+}
+
+export const MechEngineRequired = requiredComponentRule({
   id: 'VAL-MECH-001',
   name: 'Engine Required',
   description: 'All Mech category units must have an engine',
-  category: MECH_CATEGORY_RULES_CONSTRUCTION_CATEGORY,
   priority: 20,
-  applicableUnitTypes: [
-    UnitType.BATTLEMECH,
-    UnitType.OMNIMECH,
-    UnitType.INDUSTRIALMECH,
-    UnitType.PROTOMECH,
-  ],
+  applicableUnitTypes: MECH_UNIT_TYPES,
+  field: 'engineType',
+  message: 'Engine required',
+  suggestion: 'Select an engine for the unit',
+});
 
-  validate(context: IUnitValidationContext): IUnitValidationRuleResult {
-    const { unit } = context;
-    const errors: IUnitValidationError[] = [];
-
-    if (isMechType(unit.unitType) && !unit.engineType) {
-      addRuleDiagnostic(
-        errors,
-        this,
-        UnitValidationSeverity.CRITICAL_ERROR,
-        'Engine required',
-        {
-          field: 'engineType',
-          suggestion: 'Select an engine for the unit',
-        },
-      );
-    }
-
-    return createRuleResult(this, { errors });
-  },
-};
-
-/**
- * VAL-MECH-002: Gyro Required (except ProtoMech)
- */
-export const MechGyroRequired: IUnitValidationRuleDefinition = {
+// ProtoMechs are left out: they need no gyro.
+export const MechGyroRequired = requiredComponentRule({
   id: 'VAL-MECH-002',
   name: 'Gyro Required',
   description: 'BattleMech, OmniMech, and IndustrialMech require a gyro',
-  category: MECH_CATEGORY_RULES_CONSTRUCTION_CATEGORY,
   priority: 21,
   applicableUnitTypes: [
     UnitType.BATTLEMECH,
     UnitType.OMNIMECH,
     UnitType.INDUSTRIALMECH,
   ],
+  field: 'gyroType',
+  message: 'Gyro required',
+  suggestion: 'Select a gyro for the unit',
+});
 
-  canValidate(context: IUnitValidationContext): boolean {
-    return requiresGyro(context.unitType);
-  },
-
-  validate(context: IUnitValidationContext): IUnitValidationRuleResult {
-    const { unit } = context;
-    const errors: IUnitValidationError[] = [];
-
-    if (
-      isMechType(unit.unitType) &&
-      requiresGyro(unit.unitType) &&
-      !unit.gyroType
-    ) {
-      addRuleDiagnostic(
-        errors,
-        this,
-        UnitValidationSeverity.CRITICAL_ERROR,
-        'Gyro required',
-        {
-          field: 'gyroType',
-          suggestion: 'Select a gyro for the unit',
-        },
-      );
-    }
-
-    return createRuleResult(this, { errors });
-  },
-};
-
-/**
- * VAL-MECH-003: Cockpit Required
- */
-export const MechCockpitRequired: IUnitValidationRuleDefinition = {
+export const MechCockpitRequired = requiredComponentRule({
   id: 'VAL-MECH-003',
   name: 'Cockpit Required',
   description: 'All Mech category units must have a cockpit',
-  category: MECH_CATEGORY_RULES_CONSTRUCTION_CATEGORY,
   priority: 22,
-  applicableUnitTypes: [
-    UnitType.BATTLEMECH,
-    UnitType.OMNIMECH,
-    UnitType.INDUSTRIALMECH,
-    UnitType.PROTOMECH,
-  ],
+  applicableUnitTypes: MECH_UNIT_TYPES,
+  field: 'cockpitType',
+  message: 'Cockpit required',
+  suggestion: 'Select a cockpit for the unit',
+});
 
-  validate(context: IUnitValidationContext): IUnitValidationRuleResult {
-    const { unit } = context;
-    const errors: IUnitValidationError[] = [];
-
-    if (isMechType(unit.unitType) && !unit.cockpitType) {
-      addRuleDiagnostic(
-        errors,
-        this,
-        UnitValidationSeverity.CRITICAL_ERROR,
-        'Cockpit required',
-        {
-          field: 'cockpitType',
-          suggestion: 'Select a cockpit for the unit',
-        },
-      );
-    }
-
-    return createRuleResult(this, { errors });
-  },
-};
-
-/**
- * VAL-MECH-004: Internal Structure Required
- */
-export const MechStructureRequired: IUnitValidationRuleDefinition = {
+export const MechStructureRequired = requiredComponentRule({
   id: 'VAL-MECH-004',
   name: 'Internal Structure Required',
   description: 'All Mech category units must have internal structure',
-  category: MECH_CATEGORY_RULES_CONSTRUCTION_CATEGORY,
   priority: 23,
-  applicableUnitTypes: [
-    UnitType.BATTLEMECH,
-    UnitType.OMNIMECH,
-    UnitType.INDUSTRIALMECH,
-    UnitType.PROTOMECH,
-  ],
-
-  validate(context: IUnitValidationContext): IUnitValidationRuleResult {
-    const { unit } = context;
-    const errors: IUnitValidationError[] = [];
-
-    if (isMechType(unit.unitType) && !unit.internalStructureType) {
-      addRuleDiagnostic(
-        errors,
-        this,
-        UnitValidationSeverity.CRITICAL_ERROR,
-        'Internal structure required',
-        {
-          field: 'internalStructureType',
-          suggestion: 'Select internal structure type for the unit',
-        },
-      );
-    }
-
-    return createRuleResult(this, { errors });
-  },
-};
+  applicableUnitTypes: MECH_UNIT_TYPES,
+  field: 'internalStructureType',
+  message: 'Internal structure required',
+  suggestion: 'Select internal structure type for the unit',
+});
 
 /**
  * VAL-MECH-005: Minimum Heat Sinks (BattleMech/OmniMech/IndustrialMech)
@@ -240,52 +179,6 @@ export const MechMinimumHeatSinks: IUnitValidationRuleDefinition = {
 };
 
 /**
- * VAL-MECH-006: Exact Weight Match
- */
-export const MechExactWeightMatch: IUnitValidationRuleDefinition = {
-  id: 'VAL-MECH-006',
-  name: 'Exact Weight Match',
-  description: 'Total component weight must equal declared tonnage',
-  category: MECH_CATEGORY_RULES_WEIGHT_CATEGORY,
-  priority: 25,
-  applicableUnitTypes: [
-    UnitType.BATTLEMECH,
-    UnitType.OMNIMECH,
-    UnitType.INDUSTRIALMECH,
-    UnitType.PROTOMECH,
-  ],
-
-  validate(_context: IUnitValidationContext): IUnitValidationRuleResult {
-    // Weight validation is handled by the UI via totalWeight calculation
-    // This rule will be enhanced when totalWeight is added to IValidatableUnit
-    return createEmptyRuleResult(this);
-  },
-};
-
-/**
- * VAL-MECH-007: Critical Slot Limits
- */
-export const MechCriticalSlotLimits: IUnitValidationRuleDefinition = {
-  id: 'VAL-MECH-007',
-  name: 'Critical Slot Limits',
-  description: 'Per-location slot usage must not exceed limits',
-  category: MECH_CATEGORY_RULES_SLOTS_CATEGORY,
-  priority: 26,
-  applicableUnitTypes: [
-    UnitType.BATTLEMECH,
-    UnitType.OMNIMECH,
-    UnitType.INDUSTRIALMECH,
-    UnitType.PROTOMECH,
-  ],
-
-  validate(_context: IUnitValidationContext): IUnitValidationRuleResult {
-    // Critical slot validation is handled by the UI via slot counting
-    // This rule will be enhanced when criticalSlots data is added to IValidatableUnit
-    return createEmptyRuleResult(this);
-  },
-};
-
-/**
  * All mech category validation rules
  */
 export const MECH_CATEGORY_RULES: readonly IUnitValidationRuleDefinition[] = [
@@ -294,6 +187,4 @@ export const MECH_CATEGORY_RULES: readonly IUnitValidationRuleDefinition[] = [
   MechCockpitRequired,
   MechStructureRequired,
   MechMinimumHeatSinks,
-  MechExactWeightMatch,
-  MechCriticalSlotLimits,
 ];

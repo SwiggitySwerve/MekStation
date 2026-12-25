@@ -9,8 +9,8 @@
  *
  * This service is STATELESS for the public project() path: it returns
  * no cursor, epoch, or delivery sequence. projectWithIdentities pairs
- * each visible fact with eventDigest for PR 7; those identities stay
- * off the viewer-safe fact objects.
+ * each visible fact with its eventDigest; those identities stay off the
+ * viewer-safe fact objects.
  */
 
 import {
@@ -151,15 +151,6 @@ export class ViewerProjectionService {
   public constructor(private readonly deps: IViewerProjectionServiceDeps) {}
 
   /**
-   * Registry projector version for a stream type, without reading the
-   * journal. projectWithCursor needs this to validate a cursor BEFORE
-   * projecting so a stale epoch never assigns delivery identity.
-   */
-  public projectorVersionFor(streamType: string): number {
-    return this.deps.registry.projectorFor(streamType).projectorVersion;
-  }
-
-  /**
    * Projects a stream for one branded viewer. Order is binding:
    * (1) brand check, (2) stream scope vs viewer fields only, (3)
    * registry lookup, (4) journal read, (5) per-event audience apply.
@@ -175,10 +166,10 @@ export class ViewerProjectionService {
   }
 
   /**
-   * Internal pairing used by delivery epochs. Returns the same
-   * viewer-safe projection as project() plus identities alongside
-   * (not inside) each fact. Hidden and failed events still produce
-   * no fact and no identity, so PR 7 assigns no sequence for them.
+   * The read behind project(). Returns the same viewer-safe projection
+   * plus identities alongside (not inside) each fact. A hidden event
+   * produces no fact and no identity, so a caller that numbers
+   * identities for delivery numbers nothing for it.
    */
   public async projectWithIdentities(
     viewer: IAuthorizedViewer,
