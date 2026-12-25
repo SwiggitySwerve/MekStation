@@ -1,7 +1,7 @@
 /**
- * Hiring, ordering and cancelling an order, each in a save of its own. The
- * server judges a trade by the record it stores, and refuses a whole save for
- * one trade in it.
+ * Hiring, ordering a part or a refit, and cancelling a part's order, each in a
+ * save of its own. The server judges a trade by the record it stores, and
+ * refuses a whole save for one trade in it.
  */
 import type { ICommandActionResult } from './campaignCommandActions';
 
@@ -18,18 +18,18 @@ import { useCampaignStore as getCampaignStore } from './useCampaignStore';
  * room for: its write throws with the trade already in the store. A campaign
  * that is only in this browser has no save, so its trades just happen.
  */
-export async function saveTrade(
-  trade: () => ICommandActionResult,
-): Promise<ICommandActionResult> {
+export async function saveTrade<R extends ICommandActionResult>(
+  trade: () => R | Promise<R>,
+): Promise<R | ICommandActionResult> {
   const { legacyUnadopted } = useCampaignPersistenceStore.getState();
   const unsaved = legacyUnadopted ? null : await saveBeforeTrade();
   if (unsaved) return { applied: false, reason: unsaved };
   const store = getCampaignStore();
   const { campaign: before } = store.getState();
   const { pilots: pilotsBefore } = useCampaignRosterStore.getState();
-  let result: ICommandActionResult;
+  let result: R;
   try {
-    result = trade();
+    result = await trade();
   } catch (error) {
     try {
       store.setState({ campaign: before });

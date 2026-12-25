@@ -70,11 +70,11 @@ type StackedUnits = [IMovementStackingUnit, ...IMovementStackingUnit[]];
 
 /** The board's live footprint index, shared with forced movement and the declaration boundary.
  */
-function groundOccupantsByHex(
+export function groundOccupantsByHex(
   units: UnitCollection,
   capabilities?: CapabilityLookup,
   grid?: IHexGrid,
-) {
+): ReadonlyMap<string, Readonly<StackedUnits>> {
   const occupants = new Map<string, StackedUnits>();
   const place = (coord: IHexCoordinate, item: IMovementStackingUnit) => {
     const key = coordToKey(coord);

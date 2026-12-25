@@ -196,6 +196,7 @@ export function averageHarmInside(
           inOpen: false,
           damageDivisor: unit.combatState.state.damageDivisor,
           areaEffect: false,
+          air: { unit, d6Roller: () => 3.5 },
         }),
       )
     : points;

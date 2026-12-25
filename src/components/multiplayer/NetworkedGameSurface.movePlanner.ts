@@ -28,7 +28,7 @@ import {
   type NetworkedMovePreview,
 } from '@/lib/multiplayer/hostedMovementPlan';
 import { MovementType } from '@/types/gameplay';
-import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
 /**
  * Hosted v4 movement planning for the viewer's own active mover: contours,
  * the controlled mode and facing, and the pre-submit preview. Pure previews

@@ -3,6 +3,8 @@ import type { IEquipmentItem } from '@/types/equipment/EquipmentItem';
 import { convertAmmunition } from '@/services/equipment/EquipmentConverters';
 import { initializeUnitValidationRules } from '@/services/validation/initializeUnitValidation';
 import { validateUnit } from '@/services/validation/UnitValidationOrchestrator';
+import { HeatSinkType } from '@/types/construction/HeatSinkType';
+import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { TechBase, RulesLevel, Era } from '@/types/enums';
 import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
@@ -127,4 +129,32 @@ describe('BattleMech introductory ammunition legality', () => {
       expect(check(overrides).isValid).toBe(true);
     },
   );
+});
+
+// MegaMek 0.51.01.1 on the Hunchback HBK-4G with other parts: every heat sink is
+// a mount, so Clan ones are refused. A Clan engine, armor, structure or gyro
+// alone is not: it does not raise the design's lowest level.
+describe('Clan parts on an introductory Inner Sphere design', () => {
+  const refused = (overrides: Partial<IValidatableUnit>) =>
+    check({ mountedEquipment: [], introductionYear: 3150, ...overrides })
+      .results.find((rule) => rule.ruleId === 'VAL-BM-012')
+      ?.errors.map(({ message }) => message);
+  const heatSinkType = HeatSinkType.DOUBLE_CLAN;
+
+  it('refuses Clan double heat sinks', () => {
+    expect(refused({ heatSinkType })).toEqual([
+      expect.stringContaining('Double Heat Sink (Clan) is Clan technology'),
+    ]);
+  });
+
+  it.each([
+    { heatSinkType: HeatSinkType.SINGLE },
+    { heatSinkType: HeatSinkType.DOUBLE_IS },
+    { heatSinkType, rulesLevel: RulesLevel.STANDARD },
+    { heatSinkType, techBase: TechBase.CLAN },
+    { heatSinkType, techBaseMode: TechBaseMode.MIXED },
+    { engineType: 'XL (Clan)', armorType: 'Ferro-Fibrous (Clan)' },
+  ])('accepts %j', (overrides) => {
+    expect(refused(overrides)).toEqual([]);
+  });
 });

@@ -73,6 +73,7 @@ import {
   type IUnitControlChangedPayload,
   type IUnitRevealedPayload,
   type IUnitEjectedPayload,
+  type IArrivalHexChosenPayload,
   type IUnitArrivedPayload,
   type IUnitRetreatedPayload,
   type IUnitStoodPayload,
@@ -666,6 +667,15 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.UnitArrived]: condition<IUnitArrivedPayload>(
     'Reinforcement',
     () => 'Arrived as a reinforcement',
+  ),
+  [GameEventType.ArrivalHexChosen]: condition<IArrivalHexChosenPayload>(
+    'Arrival hex',
+    (p, name) =>
+      p.hex
+        ? `${name(p.unitId)} is to arrive at ${p.hex.q},${p.hex.r}`
+        : p.taken
+          ? `The hex chosen for ${name(p.unitId)} is not free. It arrives at the middle of its edge`
+          : `${name(p.unitId)} is to arrive at the middle of its edge`,
   ),
   [GameEventType.UnitEjected]: condition<IUnitEjectedPayload>(
     'Pilot ejected',

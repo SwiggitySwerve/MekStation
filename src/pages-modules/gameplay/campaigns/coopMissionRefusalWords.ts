@@ -1,4 +1,4 @@
-import { COOP_MISSION_UNIT_LIMIT } from '@/lib/campaign/coop/coopMissionMatchConfig';
+import { COOP_MISSION_UNIT_LIMIT } from '@/lib/campaign/coop/missionPlaces';
 
 const RELOAD = 'Reload the page and try again.';
 const CHOOSE_AGAIN = 'Check which units each player deploys and try again.';

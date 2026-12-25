@@ -4,7 +4,6 @@ import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 import {
   type CombatLocation,
   type CombatLocationValues,
-  FiringArc,
   GameEventType,
   GamePhase,
   type IGameEvent,
@@ -32,10 +31,6 @@ import {
 import { appendEvent } from './gameSessionCore';
 import { shieldFacts } from './shields';
 import { criticalSlotsNow } from './weaponExplosion';
-
-export function firingArcToString(arc: FiringArc): `${FiringArc}` {
-  return arc;
-}
 
 export function emitCriticalEvents<Log extends ICombatLog>(
   session: Log,
@@ -262,6 +257,7 @@ export function buildDamageStateWithoutCriticals(
     pilotConscious: unit.pilotConscious,
     crewType: unit.crewType,
     crewSeats: unit.crewSeats,
+    pilotExtraHits: unit.pilotExtraHits,
     pilotAbilities: unit.abilities,
     neuralInterfaceActive: unit.neuralInterfaceActive,
     edgePointsRemaining: unit.edgePointsRemaining,

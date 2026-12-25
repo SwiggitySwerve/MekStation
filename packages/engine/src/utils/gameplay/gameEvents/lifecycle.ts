@@ -81,6 +81,7 @@ export function createGameCreatedEvent(
     ...searchlightOpening(input.config),
     ...TORSO_LOSS_OPENING,
     minesMetOnTheWay: true,
+    movementHeatWaits: true,
     ...(input.encounterMeta !== undefined
       ? { encounterMeta: input.encounterMeta }
       : {}),

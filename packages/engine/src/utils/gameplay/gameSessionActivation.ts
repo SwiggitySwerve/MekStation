@@ -11,7 +11,7 @@ import {
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { entryAt } from '@/utils/indexed';
 
-import { isInFlight } from './aerospace/flightState';
+import { isInFlight } from './aerospace/flightStatus';
 import { alternatingOrder } from './alternatingOrder';
 import { battleSides } from './battleSides';
 import { choosesGhostTarget } from './electronicWarfare/ghostTargets';

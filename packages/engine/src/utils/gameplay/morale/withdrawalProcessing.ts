@@ -23,7 +23,7 @@ import type { GameSide, IGameSession, IUnitGameState } from '@/types/gameplay';
 import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
 import { resolveEdge } from '@/simulation/ai/RetreatAI';
-import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
 import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
 import {
   createForcedWithdrawalTriggeredEvent,

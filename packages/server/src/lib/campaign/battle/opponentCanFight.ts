@@ -6,7 +6,7 @@ import { airDoom } from '@/engine/adapters/CompendiumAdapter.air';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { readServerCustomCombatDefinition } from '@/services/units/serverCustomCombatDefinition';
 import { isCustomCombatReference } from '@/types/contracts/CustomCombatSnapshot';
-import { airRefusal, isAirless } from '@/types/unit/CombatUnitFamily';
+import { airRefusal, isHarmfulAir } from '@/types/unit/CombatUnitFamily';
 import { parseUnitReference } from '@/types/unit/UnitIndex';
 
 /** Why a deploying unit cannot; undefined too for a design nobody has. */
@@ -24,7 +24,7 @@ export function deployedAirRefusal(
 export function opponentCanFight(
   air: Partial<IEnvironmentalConditions> | undefined,
 ): ((unitRef: string) => boolean) | undefined {
-  if (!air?.taint && !isAirless(air?.atmosphere)) return undefined;
+  if (!air || !isHarmfulAir(air)) return undefined;
   const catalog = getNodeCanonicalUnitService();
   return (unitRef) => {
     const unit = catalog.getByIdSync(unitRef);
