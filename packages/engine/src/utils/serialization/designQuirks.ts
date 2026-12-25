@@ -192,17 +192,22 @@ export function mountedSourceQuirks(
   });
 }
 
-/** The name a unit file gives a mount, checked against the reader above. */
+/**
+ * The name a unit file gives a mount, checked against the reader above. A
+ * mount's qualifiers (`ISMediumLaser:OMNI`) are not part of it
+ * (BLKFile.java:836-849, MegaMek 48fcb2f64).
+ */
 export function weaponToken(mount: INamedMount): string {
-  const compact = mount.name.replace(/\s+/g, '');
+  const mountName = itemAt(mount.name.split(':', 1), 0);
+  const compact = mountName.replace(/\s+/g, '');
   const names = [
-    mountedCriticalName(mount.name, mount.equipmentId, true),
-    mount.name,
+    mountedCriticalName(mountName, mount.equipmentId, true),
+    mountName,
     `CL${compact}`,
-    `Clan ${mount.name}`,
+    `Clan ${mountName}`,
     `IS${compact}`,
   ];
-  return names.find((name) => isWeapon(name, mount)) ?? mount.name;
+  return names.find((name) => isWeapon(name, mount)) ?? mountName;
 }
 
 /** `LOCATION:SLOT:WEAPON`; undefined while the mount is not placed. */
