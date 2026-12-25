@@ -15,10 +15,34 @@ const scope = globalThis as unknown as {
   postMessage: (outcome: IBatchOutcome) => void;
 };
 
+const COLLECT_AFTER_MS = 1000;
+const COLLECT_BYTES = 100 * 1024 * 1024;
+
 let batch: Exclude<QuickResolveWorkerMessage, number>;
+let playedMs = 0;
+
+/**
+ * A battle leaves garbage behind that Chromium clears late: a worker grew by
+ * 150 to 200 MB with 40 MB in use. Dropping one large buffer makes it clear
+ * the garbage now. Nothing writes to the buffer, so it takes no real memory.
+ * Collecting once per second of battles makes a batch a few percent slower.
+ */
+function collectGarbage(): void {
+  playedMs = 0;
+  try {
+    void new ArrayBuffer(COLLECT_BYTES);
+  } catch {
+    // No room for the buffer: the browser is already short of memory.
+  }
+}
 
 scope.onmessage = ({ data }) => {
-  if (typeof data === 'number')
-    scope.postMessage(playRun(batch.battle, batch.baseSeed, data));
-  else batch = data;
+  if (typeof data !== 'number') {
+    batch = data;
+    return;
+  }
+  const outcome = playRun(batch.battle, batch.baseSeed, data);
+  scope.postMessage(outcome);
+  playedMs += outcome.durationMs;
+  if (playedMs > COLLECT_AFTER_MS) collectGarbage();
 };
