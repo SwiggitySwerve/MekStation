@@ -147,7 +147,6 @@ keep their old class, price and time.
   end needs no roll. The order records the difficulty, so older orders finish without a
   roll. Work done before a failed roll still counts as started: nothing is paid
   back.
-- Not taken over: renting a better repair site.
 
 ## Pinned MekHQ
 
