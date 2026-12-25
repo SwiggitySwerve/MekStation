@@ -6,11 +6,13 @@ import { render, screen, within } from '@testing-library/react';
 import fs from 'fs';
 import path from 'path';
 
-import type { SlotContent } from '@/components/customizer/critical-slots/criticalSlotTypes';
-
+import {
+  type SlotContent,
+  slotsToCritEntries,
+} from '@/components/customizer/critical-slots/criticalSlotTypes';
 import { LocationGrid } from '@/components/customizer/critical-slots/LocationGrid';
 import { ColorLegend } from '@/components/customizer/shared/ColorLegend';
-import { MechLocation } from '@/types/construction';
+import { LOCATION_SLOT_COUNTS, MechLocation } from '@/types/construction';
 import { EquipmentCategory } from '@/types/equipment';
 import {
   classifyEquipmentByName,
@@ -205,6 +207,18 @@ const locations: [MechLocation, SlotContent[]][] = [
   ],
 ];
 
+/** Every slot of the location, empty where `filled` names none. */
+function everyRow(
+  location: MechLocation,
+  filled: readonly SlotContent[],
+): SlotContent[] {
+  return Array.from(
+    { length: LOCATION_SLOT_COUNTS[location] },
+    (_, index) =>
+      filled.find((slot) => slot.index === index) ?? { index, type: 'empty' },
+  );
+}
+
 function renderLocations(): void {
   render(
     <>
@@ -212,7 +226,12 @@ function renderLocations(): void {
         <LocationGrid
           key={location}
           location={location}
-          data={{ location, slots, entries: [], isSuperheavy: false }}
+          data={{
+            location,
+            slots,
+            entries: slotsToCritEntries(everyRow(location, slots)),
+            isSuperheavy: false,
+          }}
           assignableSlots={[]}
           onSlotClick={jest.fn()}
           onEquipmentDrop={jest.fn()}

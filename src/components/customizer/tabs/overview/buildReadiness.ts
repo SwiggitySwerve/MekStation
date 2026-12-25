@@ -40,12 +40,12 @@ import {
   flattenErrors,
   noteHeading,
   OVERWEIGHT_FIX,
-  plural,
   UNDERWEIGHT_FIX,
 } from '@/components/customizer/shared/ValidationSummaryRows';
 import { calculateArmorPercentage } from '@/services/pilot-mech-card/PilotMechCardDataService';
 import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';
 import { formatTons } from '@/utils/formatting';
+import { plural } from '@/utils/formatting/plural';
 import { tonnageDifference } from '@/utils/physical/tonnage';
 
 import { formatValidationMessage } from '../../shared/validationMessageFormatting';

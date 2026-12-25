@@ -33,11 +33,11 @@ import { AerospaceStructureTab } from '@/components/customizer/aerospace/Aerospa
 import { AerospaceVelocityTab } from '@/components/customizer/aerospace/AerospaceVelocityTab';
 // BattleArmor tabs
 import { BattleArmorAPWeaponsTab } from '@/components/customizer/battlearmor/BattleArmorAPWeaponsTab';
-import { BattleArmorChassisTab } from '@/components/customizer/battlearmor/BattleArmorChassisTab';
 import { BattleArmorJumpUMUTab } from '@/components/customizer/battlearmor/BattleArmorJumpUMUTab';
 import { BattleArmorManipulatorsTab } from '@/components/customizer/battlearmor/BattleArmorManipulatorsTab';
 import { BattleArmorModularWeaponsTab } from '@/components/customizer/battlearmor/BattleArmorModularWeaponsTab';
 import { BattleArmorSquadTab } from '@/components/customizer/battlearmor/BattleArmorSquadTab';
+import { BattleArmorStructureTab } from '@/components/customizer/battlearmor/BattleArmorStructureTab';
 // Infantry tabs
 import { InfantryFieldGunsTab } from '@/components/customizer/infantry/InfantryFieldGunsTab';
 import { InfantryPlatoonTab } from '@/components/customizer/infantry/InfantryPlatoonTab';
@@ -288,7 +288,7 @@ export const BATTLE_ARMOR_TABS: TabSpec[] = [
     id: 'chassis',
     label: 'Chassis',
     icon: <AppIcon name="structure" size="inline" />,
-    component: BattleArmorChassisTab,
+    component: BattleArmorStructureTab,
   },
   {
     id: 'squad',

@@ -3,10 +3,12 @@ import { useMemo, useState } from 'react';
 import type { UnitFamily } from '@/types/unit/UnitIndex';
 
 import {
-  CatalogControls,
-  CatalogResults,
   filterCatalog,
   type TonnageFilter,
+} from '@/components/gameplay/UnitPicker.catalog';
+import {
+  CatalogControls,
+  CatalogResults,
   useCanonicalUnitCatalog,
 } from '@/components/gameplay/UnitPicker.parts';
 import { CANONICAL_LIBRARY_SOURCE_VERSION } from '@/lib/game-plugin/mekstationGamePlugin';

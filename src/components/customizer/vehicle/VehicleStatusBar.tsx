@@ -19,10 +19,7 @@ import {
   type IVehicleAllowanceSourceContext,
 } from '@/types/unit/VehicleInterfaces';
 import { getVehicleArmorProfile } from '@/utils/construction/vehicle/armorLimits';
-import {
-  getVehicleArmorEditorFigures,
-  selectVehicleBarMaterialRating,
-} from '@/utils/construction/vehicle/editorArmor';
+import { getVehicleArmorEditorFigures } from '@/utils/construction/vehicle/editorArmor';
 import { projectEditorVehicleSourceRuleInput } from '@/utils/construction/vehicle/editorSourceRules';
 import { computeFlankMP } from '@/utils/construction/vehicle/engine';
 import {
@@ -31,22 +28,26 @@ import {
 } from '@/utils/construction/vehicle/vehicleBVAdapter';
 import { validateVehicleConstruction } from '@/utils/construction/vehicle/vehicleValidation';
 import { resolveVehicleChargedWeight } from '@/utils/construction/vehicle/weightComposition';
-import { assessUnitWeight } from '@/utils/validation/unitWeight';
-
-import { BuildStatusChip } from '../shared/BuildStatusChip';
-import { getBuildStatusSummary } from '../shared/buildStatusSummary';
+import {
+  computeVehicleWeightBreakdown,
+  type VehicleWeightBreakdown,
+} from '@/utils/construction/vehicle/weightComposition';
+import { plural } from '@/utils/formatting/plural';
 import {
   formatNativeUnitMass,
   formatOptionalNativeKilograms,
   usesSmallSupportKilogramReadout,
-} from '../shared/unitMassFormatting';
+} from '@/utils/physical/unitMassFormatting';
+import { assessUnitWeight } from '@/utils/validation/unitWeight';
+
+import { BuildStatusChip } from '../shared/BuildStatusChip';
+import { getBuildStatusSummary } from '../shared/buildStatusSummary';
 import {
   EQUIPMENT_DATA_UNAVAILABLE_TEXT,
   getBattleValueReadout,
   getEquipmentDataUnavailableReason,
 } from '../shared/unitStatStatus';
 import { useBuildStatusPanel } from '../shared/useBuildStatusPanel';
-import { plural } from '../shared/ValidationSummaryRows';
 import {
   budgetText,
   StatusItem,
@@ -60,11 +61,9 @@ import {
 } from './vehicleCheckFeedback';
 import { VehicleChecksDialog } from './VehicleChecksDialog';
 import {
-  computeVehicleWeightBreakdown,
   formatVehicleWeight,
   formatVehicleWeightHint,
   getVehicleWeightStatus,
-  type VehicleWeightBreakdown,
 } from './VehicleStatusBar.utils';
 
 // =============================================================================
@@ -310,7 +309,7 @@ function selectVehicleStatusState(
     baseChassisSecondaryTurretWeight: state.baseChassisSecondaryTurretWeight,
     armorTonnage: state.armorTonnage,
     usesBarArmor: state.usesBarArmor,
-    barMaterialRating: selectVehicleBarMaterialRating(state),
+    barMaterialRating: state.barMaterialRating,
     armorTechRating: state.armorTechRating,
     isTrailer: state.isTrailer,
     techBaseMode: state.techBaseMode,

@@ -18,12 +18,11 @@ import {
   InfantrySpecialization,
 } from '@/types/unit/PersonnelInterfaces';
 import { findFieldGunCatalogEntry } from '@/utils/construction/infantry/fieldGuns';
-import { getInfantryKitDivisor } from '@/utils/construction/infantry/infantryBVAdapter';
 import {
   isScubaMotionDeclaration,
   MISSING_INFANTRY_BEAST_REASON,
   AMBIGUOUS_INFANTRY_MECHANIZED_REASON,
-} from '@/utils/construction/infantry/infantryEffectiveFacts';
+} from '@/utils/construction/infantry/infantryMotionFacts';
 import { parseInfantryMount } from '@/utils/construction/infantry/infantryMounts';
 import {
   infantryEditedEquipment,
@@ -38,7 +37,10 @@ import {
   SPEC_SCUBA,
   specializationBitFor,
 } from '@/utils/construction/infantry/libraryMappingHelpers';
-import { resolveInfantryArmorFlags } from '@/utils/construction/infantry/nativeArmorKits';
+import {
+  getInfantryKitDivisor,
+  resolveInfantryArmorFlags,
+} from '@/utils/construction/infantry/nativeArmorKits';
 
 import { parseBlkMovementMode } from './blkConstructionFields';
 import { validateBlkLine } from './BlkExportCommon';

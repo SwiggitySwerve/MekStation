@@ -2,8 +2,10 @@ import { useMemo, useRef } from 'react';
 
 import type { IGameState, IHexGrid, IHexTerrain } from '@/types/gameplay';
 
-import { hexTerrainFromGrid } from '@/engine/GameEngine.helpers';
-import { copySessionGrid } from '@/utils/gameplay/sessionTerrain';
+import {
+  copySessionGrid,
+  hexTerrainFromGrid,
+} from '@/utils/gameplay/sessionTerrain';
 import { applyTerrainOverridesToGrid } from '@/utils/gameplay/terrainState';
 
 const NO_TERRAIN: readonly IHexTerrain[] = [];

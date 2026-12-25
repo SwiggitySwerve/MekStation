@@ -1,7 +1,7 @@
 import type {
   IEnvironmentalConditions,
   LightCondition,
-} from '../environmentalModifiers';
+} from '@/types/gameplay/EnvironmentalConditions';
 
 import {
   DEFAULT_ENVIRONMENTAL_CONDITIONS,

@@ -10,11 +10,6 @@ import { WEAPON_QUIRK_IDS } from './catalog';
 
 const NATIVE_IMPROVED_COOLING_ID = 'imp_cooling';
 
-export {
-  parseMtfWeaponQuirkLines as parseWeaponQuirksFromMTF,
-  parseBlkWeaponQuirkEntries as parseWeaponQuirksFromBLK,
-} from '@/utils/serialization/weaponQuirkParsing';
-
 /**
  * Accurate weapon: -1 to-hit.
  */

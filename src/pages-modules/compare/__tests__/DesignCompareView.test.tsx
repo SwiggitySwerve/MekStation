@@ -7,8 +7,7 @@ import {
   within,
 } from '@testing-library/react';
 
-import type { CompareFetch } from '@/pages-modules/compare/designCompareLoader';
-
+import { type CompareFetch } from '@/pages-modules/compare/compareFetch';
 import { DesignCompareView } from '@/pages-modules/compare/DesignCompareView';
 import { TechBase } from '@/types/enums/TechBase';
 

@@ -7,7 +7,8 @@ import { describe, expect, it } from '@jest/globals';
 import { readdirSync } from 'node:fs';
 import path from 'node:path';
 
-import { toMovementCapability } from '../../GameEngine.helpers';
+import { toMovementCapability } from '@/utils/gameplay/adaptedUnitProjection';
+
 import {
   catalogTurnUnit,
   NOT_CATALOG_UNITS,

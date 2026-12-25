@@ -1,7 +1,7 @@
 /** The activity log entries a campaign day leaves. */
 
-import type { DayReport } from '@/lib/campaign/dayAdvancement';
 import type { IDayEvent } from '@/lib/campaign/dayPipeline';
+import type { DayReport } from '@/lib/campaign/dayReportTypes';
 import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { campaignDaysBetween } from '@/lib/campaign/campaignCalendar';

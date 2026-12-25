@@ -6,6 +6,7 @@ import {
   MovementType,
   type IUnitGameState,
 } from '@/types/gameplay';
+import { toMovementCapability } from '@/utils/gameplay/adaptedUnitProjection';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import { getEligiblePhysicalAttacks } from '@/utils/gameplay/physicalAttacks';
 import {
@@ -15,7 +16,6 @@ import {
 import { buildPsrUnitModifierInputs } from '@/utils/gameplay/pilotingSkillRolls/unitModifierInputs';
 import { torsoTwistRange } from '@/utils/gameplay/weaponMountFiringArc';
 
-import { toMovementCapability } from '../GameEngine.helpers';
 import { catalogBattle, type ICatalogBattle } from './catalogBattle';
 
 const AT = 'battlemechs/6-dark-age/experimental/';

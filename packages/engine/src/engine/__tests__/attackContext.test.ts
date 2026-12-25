@@ -39,13 +39,13 @@ describe('prepareAttackContext', () => {
     const state = buildState({
       a1: { position: { q: 0, r: 0 } },
     });
-    const result = prepareAttackContext(
-      'a1',
-      ['lrm-15-1'],
-      'missing-target',
-      state,
-      fakeGrid,
-    );
+    const result = prepareAttackContext({
+      attackerId: 'a1',
+      weaponIds: ['lrm-15-1'],
+      targetId: 'missing-target',
+      gameState: state,
+      grid: fakeGrid,
+    });
     expect(result.kind).toBe('direct');
   });
 
@@ -54,7 +54,13 @@ describe('prepareAttackContext', () => {
       a1: { position: { q: 0, r: 0 } },
       t1: { position: { q: 5, r: 0 } },
     });
-    const result = prepareAttackContext('a1', [], 't1', state, fakeGrid);
+    const result = prepareAttackContext({
+      attackerId: 'a1',
+      weaponIds: [],
+      targetId: 't1',
+      gameState: state,
+      grid: fakeGrid,
+    });
     expect(result.kind).toBe('direct');
   });
 

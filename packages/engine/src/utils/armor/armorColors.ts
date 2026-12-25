@@ -11,9 +11,6 @@ import { ARMOR_STATUS } from '@/constants/armorStatus';
 
 import { ARMOR_RATIOS } from './armorRatios';
 
-/** Status thresholds and colours live in constants/armorStatus (single owner). */
-export { ARMOR_STATUS };
-
 export const SELECTED_COLOR = '#3b82f6'; // blue-500
 export const SELECTED_STROKE = '#60a5fa'; // blue-400
 
@@ -21,13 +18,6 @@ export const SELECTED_STROKE = '#60a5fa'; // blue-400
 // rear), never a hue that equipment or 'Mech systems own.
 export const FRONT_ARMOR_COLOR = 'var(--text-primary)';
 export const REAR_ARMOR_COLOR = 'var(--text-secondary)';
-
-/**
- * Standard front/rear armor distribution ratio (75/25 split)
- * @deprecated Use ARMOR_RATIOS from armorRatios.ts instead
- */
-export const FRONT_RATIO = ARMOR_RATIOS.FRONT;
-export const REAR_RATIO = ARMOR_RATIOS.REAR;
 
 /**
  * Get status color based on armor percentage
@@ -57,7 +47,7 @@ export function getTorsoFrontStatusColor(
   frontCurrent: number,
   totalMax: number,
 ): string {
-  const expectedFrontMax = Math.round(totalMax * FRONT_RATIO);
+  const expectedFrontMax = Math.round(totalMax * ARMOR_RATIOS.FRONT);
   return getArmorStatusColor(frontCurrent, expectedFrontMax);
 }
 
@@ -74,7 +64,7 @@ export function getTorsoRearStatusColor(
   rearCurrent: number,
   totalMax: number,
 ): string {
-  const expectedRearMax = Math.round(totalMax * REAR_RATIO);
+  const expectedRearMax = Math.round(totalMax * ARMOR_RATIOS.REAR);
   return getArmorStatusColor(rearCurrent, expectedRearMax);
 }
 

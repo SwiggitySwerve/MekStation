@@ -38,7 +38,7 @@ import {
   TabletopDefs,
 } from './HexMapDisplay.tabletop';
 import { MapHtmlOverlays } from './HexMapDisplay.tooltips';
-import { TerrainPatternDefs } from './Overlays';
+import { TerrainPatternDefs } from './Overlays.patternDefs';
 import { BoardProjectionProvider } from './TabletopContext';
 import { useMapMenuTrigger } from './useMapMenuTrigger';
 import { useTabletopCursor } from './useTabletopCursor';

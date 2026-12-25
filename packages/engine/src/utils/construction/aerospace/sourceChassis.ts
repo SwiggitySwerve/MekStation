@@ -38,9 +38,6 @@ import { aerospaceEngineTons } from './engineTons';
 import { aerospaceFuelWeight } from './fuelCalculations';
 import { aerospaceStructureTons } from './siCalculations';
 import { aerospaceControlsTons } from './sourceControls';
-
-export { aerospaceControlsTons } from './sourceControls';
-
 import {
   type AerospaceCapitalChassisFamily,
   type AerospaceFighterChassisFamily,
@@ -50,11 +47,6 @@ import {
   resolveAerospaceChassisFamily,
   isAerospaceSourcePrimitive,
   resolveCapitalDriveCoreType,
-} from './sourceFamily';
-
-export {
-  resolveAerospaceChassisFamily,
-  isAerospaceSourcePrimitive,
 } from './sourceFamily';
 
 /** Typed BLK source projection accepted by source-driven aerospace chassis owners. */

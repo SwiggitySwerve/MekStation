@@ -30,6 +30,10 @@ import type {
 } from './editorMassTypes';
 
 import {
+  resolveFighterArmor,
+  resolveSmallCraftArmor,
+} from './aerospaceArmorIdentity';
+import {
   COCKPIT_CODE_BY_TYPE,
   PATCHWORK_TAG_BY_ARC,
   buildEquipmentByLocation,
@@ -37,8 +41,6 @@ import {
   isValidTechRating,
   resolveActiveEngineType,
   resolveEditorTransporters,
-  resolveFighterArmor,
-  resolveSmallCraftArmor,
 } from './editorMassMappings';
 import { isClanAerospaceChassis } from './engineRating';
 import { resolveFwsEditorEngineCode } from './fixedWingSupportFuel';

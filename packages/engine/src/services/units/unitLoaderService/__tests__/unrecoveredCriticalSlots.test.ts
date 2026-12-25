@@ -24,7 +24,7 @@ import rifleman from '../../../../../../../public/data/units/battlemechs/3-succe
 import celerity from '../../../../../../../public/data/units/battlemechs/6-dark-age/standard/Celerity CLR-03-O.json';
 import scarecrowFile from '../../../../../../../public/data/units/battlemechs/6-dark-age/standard/Scarecrow UCU-F4.json';
 import uni from '../../../../../../../public/data/units/battlemechs/6-dark-age/standard/Uni ATAE-70 ArtilleryMech.json';
-import { getCriticalSlotsForLocation } from '../criticalSlotEquipment';
+import { getCriticalSlotsForLocation } from '../criticalSlotGrid';
 import { parseUnit } from '../unitContractAdapter';
 import {
   byPosition,

@@ -20,9 +20,9 @@ import type { IUnitIndexEntry } from '@/types/unit/UnitIndex';
 import { generateRandomForce } from '@/services/encounter/randomForceGenerator';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { deriveSwarmUnitCounts } from '@/simulation/runner/swarmUnitCounts';
-import { Era } from '@/types/enums/Era';
 import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
+import { Era } from '@/types/temporal/Era';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 /** Build a minimal IUnitIndexEntry fixture. */

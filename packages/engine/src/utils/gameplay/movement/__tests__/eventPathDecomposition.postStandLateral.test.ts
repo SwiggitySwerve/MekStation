@@ -639,6 +639,7 @@ describe('eventPathDecomposition post-stand lateral decomposition (G9)', () => {
         path: [ORIGIN, LATERAL_RIGHT],
         grid: clearGrid,
         startedProne: true,
+        movementContext: {},
       });
       expect(unknownChassis.steps.map((s) => s.kind)).toEqual([
         'standUp',

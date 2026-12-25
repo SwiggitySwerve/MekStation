@@ -53,18 +53,18 @@ const dice = () => ({
 
 describe('session PSR automatic failure writers', () => {
   it('preserves the existing finite PSR payload bytes, including key order', () => {
-    const event = createPSRResolvedEvent(
-      'game',
-      1,
-      1,
-      GamePhase.End,
-      'mek',
-      5,
-      6,
-      0,
-      true,
-      'Damage',
-    );
+    const event = createPSRResolvedEvent({
+      gameId: 'game',
+      sequence: 1,
+      turn: 1,
+      phase: GamePhase.End,
+      unitId: 'mek',
+      targetNumber: 5,
+      roll: 6,
+      modifiers: 0,
+      passed: true,
+      reason: 'Damage',
+    });
     expect(JSON.stringify(event.payload)).toBe(
       '{"unitId":"mek","targetNumber":5,"roll":6,"modifiers":0,"passed":true,"reason":"Damage"}',
     );

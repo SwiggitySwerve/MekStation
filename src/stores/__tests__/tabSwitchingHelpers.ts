@@ -9,11 +9,9 @@ import { act } from '@testing-library/react';
 
 import { CustomizerTabId, VALID_TAB_IDS } from '@/hooks/useCustomizerRouter';
 import { clearAllStores } from '@/stores/unitStoreRegistry';
-import {
-  useTabManagerStore,
-  UNIT_TEMPLATES,
-} from '@/stores/useTabManagerStore';
+import { useTabManagerStore } from '@/stores/useTabManagerStore';
 import { TechBase } from '@/types/enums/TechBase';
+import { UNIT_TEMPLATES } from '@/unit-editor/unitTemplates';
 
 import { setupMockLocalStorage } from './storeTestHelpers';
 

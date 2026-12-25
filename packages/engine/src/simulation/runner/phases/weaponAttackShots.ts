@@ -604,8 +604,18 @@ function resolveShotOnBoard(
   }
   if (!isBurst && resolvedHits > 1) {
     const shotEvents = mergeHitGroupEvents(events.splice(firstEvent));
-    for (const { gameId: id, ...event } of shotEvents)
-      events.push(createGameEvent({ gameId: id, ...event }));
+    for (const event of shotEvents)
+      events.push(
+        createGameEvent(
+          event.gameId,
+          event.sequence,
+          event.type,
+          event.turn,
+          event.phase,
+          event.payload,
+          event.actorId,
+        ),
+      );
   }
 
   // Every hit of a burst spent its round; spend the shots that missed.

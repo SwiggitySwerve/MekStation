@@ -87,15 +87,6 @@ import {
 } from './campaignWindowCopies';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 
-// Preserve public import paths while the pure reducer owns these contracts.
-export type {
-  CampaignFlushSkipReason,
-  CampaignSaveState,
-  ICampaignFlushSkip,
-  ICampaignSaveConflict,
-  ICampaignSaveRefusal,
-} from './campaignSaveState';
-
 export const AUTO_SAVE_DEBOUNCE_MS = 2000;
 
 /** Waits before a failed save is tried again; the last one repeats. */

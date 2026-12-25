@@ -25,7 +25,7 @@ import {
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { customUnitApiService as api } from '@/services/units/CustomUnitApiService';
 import { mapCustomUnitIndexEntry } from '@/services/units/unitIndexMapper';
-import { getCapitalShipView } from '@/services/units/unitLoaderService/capitalShipView';
+import { getCapitalShipView } from '@/services/units/unitLoaderService/capitalShipViewRegistry';
 import { resetUnitRepository } from '@/services/units/UnitRepository';
 import { resetVersionRepository } from '@/services/units/VersionRepository';
 import { useTabManagerStore } from '@/stores/useTabManagerStore';

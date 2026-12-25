@@ -15,7 +15,6 @@ import {
   gyroCannotHold,
   type IPSRModifierCalculationInput,
   type IPSRResolutionOptions,
-  normalizeResolutionOptions,
 } from './modifierResolution';
 import { type IPSRResult, type IPSRBatchResult, PSRTrigger } from './types';
 
@@ -32,125 +31,19 @@ interface IPSRBatchResolveInput extends IPSRResolutionOptions {
   readonly diceRoller?: D6Roller;
 }
 
-type LegacyResolvePSRArgs = readonly [
-  pilotingSkill: number,
-  psr: IPendingPSR,
-  componentDamage: IComponentDamageState,
-  pilotWounds: number,
-  diceRoller?: D6Roller,
-  unitQuirks?: readonly string[] | IPSRResolutionOptions,
-  pilotAbilities?: readonly string[],
-  isQuadMek?: boolean,
-  unitType?: string,
-];
-
-type ResolvePSRArgs = readonly [input: IPSRResolveInput] | LegacyResolvePSRArgs;
-
-type LegacyResolveAllPSRsArgs = readonly [
-  pilotingSkill: number,
-  pendingPSRs: readonly IPendingPSR[],
-  componentDamage: IComponentDamageState,
-  pilotWounds: number,
-  diceRoller?: D6Roller,
-  unitQuirks?: readonly string[] | IPSRResolutionOptions,
-  pilotAbilities?: readonly string[],
-  isQuadMek?: boolean,
-  unitType?: string,
-];
-
-type ResolveAllPSRsArgs =
-  | readonly [input: IPSRBatchResolveInput]
-  | LegacyResolveAllPSRsArgs;
-
 function isStuckFailurePSR(psr: IPendingPSR): boolean {
   return (psr.reasonCode ?? psr.triggerSource) === PSRTrigger.SwampBogDown;
-}
-
-function normalizeResolvePSRInput(args: ResolvePSRArgs): IPSRResolveInput {
-  if (typeof args[0] === 'object') {
-    return args[0];
-  }
-
-  const legacyArgs = args as LegacyResolvePSRArgs;
-  const [
-    pilotingSkill,
-    psr,
-    componentDamage,
-    pilotWounds,
-    diceRoller,
-    unitQuirks,
-    pilotAbilities,
-    isQuadMek,
-    unitType,
-  ] = legacyArgs;
-  const options = normalizeResolutionOptions(
-    unitQuirks,
-    pilotAbilities ?? [],
-    isQuadMek ?? false,
-    unitType,
-    pilotingSkill,
-  );
-
-  return {
-    pilotingSkill,
-    psr,
-    componentDamage,
-    pilotWounds,
-    diceRoller,
-    ...options,
-  };
-}
-
-function normalizeResolveAllPSRsInput(
-  args: ResolveAllPSRsArgs,
-): IPSRBatchResolveInput {
-  if (typeof args[0] === 'object') {
-    return args[0];
-  }
-
-  const legacyArgs = args as LegacyResolveAllPSRsArgs;
-  const [
-    pilotingSkill,
-    pendingPSRs,
-    componentDamage,
-    pilotWounds,
-    diceRoller,
-    unitQuirks,
-    pilotAbilities,
-    isQuadMek,
-    unitType,
-  ] = legacyArgs;
-  const options = normalizeResolutionOptions(
-    unitQuirks,
-    pilotAbilities ?? [],
-    isQuadMek ?? false,
-    unitType,
-    pilotingSkill,
-  );
-
-  return {
-    pilotingSkill,
-    pendingPSRs,
-    componentDamage,
-    pilotWounds,
-    diceRoller,
-    ...options,
-  };
 }
 
 /**
  * Resolve a single PSR.
  * Formula: 2d6 >= (pilotingSkill + allModifiers) = success
  *
- * @param pilotingSkill - Base piloting skill (typically 4-6)
- * @param psr - The pending PSR to resolve
- * @param componentDamage - Current component damage state for modifier calculation
- * @param pilotWounds - Current pilot wound count
- * @param diceRoller - Injectable dice roller for deterministic testing
+ * @param input - Piloting skill, the pending PSR, the unit facts its modifiers
+ * read, and an injectable dice roller
  * @returns PSR result with roll details and pass/fail
  */
-export function resolvePSR(...args: ResolvePSRArgs): IPSRResult {
-  const input = normalizeResolvePSRInput(args);
+export function resolvePSR(input: IPSRResolveInput): IPSRResult {
   const { pilotingSkill, psr, diceRoller = defaultD6Roller } = input;
   const usesFixedTargetNumber = psr.fixedTargetNumber !== undefined;
   const modifiers = calculatePSRModifiers(input);
@@ -196,15 +89,11 @@ export function resolvePSR(...args: ResolvePSRArgs): IPSRResult {
  * - PSRs are resolved in order
  * - First failure causes fall and clears all remaining PSRs
  *
- * @param pilotingSkill - Base piloting skill
- * @param pendingPSRs - All pending PSRs for this unit
- * @param componentDamage - Current component damage
- * @param pilotWounds - Current pilot wounds
- * @param diceRoller - Injectable dice roller
+ * @param input - Piloting skill, all pending PSRs for this unit, the unit facts
+ * their modifiers read, and an injectable dice roller
  * @returns Batch result with all rolled PSRs and any cleared ones
  */
-export function resolveAllPSRs(...args: ResolveAllPSRsArgs): IPSRBatchResult {
-  const input = normalizeResolveAllPSRsInput(args);
+export function resolveAllPSRs(input: IPSRBatchResolveInput): IPSRBatchResult {
   const { pendingPSRs, diceRoller = defaultD6Roller } = input;
 
   if (pendingPSRs.length === 0) {

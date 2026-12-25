@@ -2,6 +2,7 @@ import React, { useLayoutEffect, useRef, useState } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 import { Button } from '@/components/ui/Button';
+import { revealedWeaponNames } from '@/lib/battle-session/battleWeaponNames';
 import {
   GameEventType,
   GameSide,
@@ -18,7 +19,7 @@ import { opposingSide } from '@/utils/gameplay/morale/moraleShift';
 import { useBattleSurface } from '../compactBattle/BattleSurface';
 import { RollText } from '../RollText';
 import { shotOutcome, type IShotOutcome } from './shotOutcome';
-import { attackSentence, revealedWeaponNames } from './shotSummary';
+import { attackSentence } from './shotSummary';
 import { initiativeRerolls, initiativeScores } from './turnPresentation';
 import styles from './VolleyEdge.module.css';
 

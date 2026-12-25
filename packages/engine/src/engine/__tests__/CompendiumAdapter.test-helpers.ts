@@ -1,6 +1,10 @@
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { IGameUnit, IDamageAppliedPayload } from '@/types/gameplay';
 
+import {
+  canonicalizeWeaponId,
+  getWeaponData,
+} from '@/engine/adapters/CompendiumAdapter.weaponData';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { UnitContract } from '@/types/contracts';
 import { GameSide, GameEventType, FiringArc } from '@/types/gameplay';
@@ -8,20 +12,15 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
 import { contractUnitToBVUnit } from '@/utils/construction/contractBVUnitAdapter';
+import { toMovementCapability } from '@/utils/gameplay/adaptedUnitProjection';
 import { resolveWeaponHit } from '@/utils/gameplay/gameSessionAttackResolution.hit';
 import { deriveState } from '@/utils/gameplay/gameState';
 
 import { movementOnlyUnit } from '../adapters/__tests__/catalogTurnUnit.test-support';
-import {
-  adaptUnit,
-  adaptUnitFromData,
-  canonicalizeWeaponId,
-  getWeaponData,
-} from '../adapters/CompendiumAdapter';
+import { adaptUnit, adaptUnitFromData } from '../adapters/CompendiumAdapter';
 import { WEAPON_DATABASE } from '../adapters/CompendiumWeaponData';
 import { createLiveBattleEngine } from '../createLiveBattleEngine';
 import { GameEngine } from '../GameEngine';
-import { toMovementCapability } from '../GameEngine.helpers';
 import { gameUnitsWithAdaptedCombatSeeds } from '../InteractiveSession.setup';
 
 jest.mock('@/services/units/CanonicalUnitService', () => {

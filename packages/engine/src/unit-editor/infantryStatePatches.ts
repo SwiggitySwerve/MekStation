@@ -9,21 +9,21 @@ import {
   InfantrySpecialization,
 } from '@/types/unit/PersonnelInterfaces';
 import { squadMotionTypeForMotive } from '@/utils/construction/infantry';
+import { resolveEffectiveInfantryFacts } from '@/utils/construction/infantry/infantryEffectiveFacts';
 import {
   hasExplicitInfantryCatalogFacts,
   isScubaMotionDeclaration,
-  resolveEffectiveInfantryFacts,
   syncMountedInstallationsAntiMek,
   syncMountedInstallationsArmorKit,
-} from '@/utils/construction/infantry/infantryEffectiveFacts';
+} from '@/utils/construction/infantry/infantryMotionFacts';
 import {
   getInfantryMountMovementTuple,
   parseInfantryMount,
 } from '@/utils/construction/infantry/infantryMounts';
-import { infantryMotiveForMotionType } from '@/utils/construction/infantry/libraryMapping';
 import {
   blkMotionTypeForEditor,
   EDITOR_ARMOR_KIT_TO_MEGAMEK,
+  infantryMotiveForMotionType,
   mapSourceArmorKit,
   SPEC_SCUBA,
   specializationBitFor,

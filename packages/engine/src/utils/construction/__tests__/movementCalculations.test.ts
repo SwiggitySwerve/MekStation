@@ -1,7 +1,6 @@
 import {
   calculateRunMP,
   getMaxJumpMP,
-  calculateEnhancedMaxRunMP,
   getJumpJetDefinition,
   calculateJumpJetWeight,
   calculateJumpJetSlots,
@@ -152,6 +151,15 @@ describe('movementCalculations', () => {
       const modifiers = { runMultiplierBonus: 0.5, flatMPBonus: 0 };
       expect(calculateMaxRunMPWithModifiers(0, modifiers)).toBe(0);
     });
+
+    it('should handle triple-strength myomer wording', () => {
+      const modifiers = getMovementModifiersFromEquipment([
+        'Triple-Strength Myomer',
+      ]);
+      expect(calculateMaxRunMPWithModifiers(6, modifiers)).toBe(
+        calculateRunMP(6 + 1),
+      );
+    });
   });
 
   describe('getMaxJumpMP()', () => {
@@ -220,42 +228,6 @@ describe('movementCalculations', () => {
       const result = validateJumpConfiguration(5, 5, JumpJetType.STANDARD);
       expect(result.isValid).toBe(true);
       expect(result.errors).toHaveLength(0);
-    });
-  });
-
-  describe('calculateEnhancedMaxRunMP() [deprecated]', () => {
-    it('should calculate enhanced max run MP with MASC', () => {
-      const enhanced = calculateEnhancedMaxRunMP(5, 'MASC', false);
-      expect(enhanced).toBe(10); // floor(5 * 2) = 10
-    });
-
-    it('should calculate enhanced max run MP with Supercharger', () => {
-      const enhanced = calculateEnhancedMaxRunMP(5, 'Supercharger', false);
-      expect(enhanced).toBe(10); // floor(5 * 2) = 10
-    });
-
-    it('should calculate enhanced max run MP with both MASC and Supercharger', () => {
-      const enhanced = calculateEnhancedMaxRunMP(5, 'MASC', true);
-      expect(enhanced).toBe(13); // ceil(5 * 2.5) = 13
-    });
-
-    it('should calculate enhanced run MP with TSM', () => {
-      const enhanced = calculateEnhancedMaxRunMP(5, 'TSM', false);
-      expect(enhanced).toBe(9); // ceil((5 + 1) * 1.5) = 9
-    });
-
-    it('should return undefined for no enhancement', () => {
-      expect(calculateEnhancedMaxRunMP(5, null, false)).toBeUndefined();
-      expect(calculateEnhancedMaxRunMP(5, undefined, false)).toBeUndefined();
-    });
-
-    it('should handle triple-strength myomer wording', () => {
-      const enhanced = calculateEnhancedMaxRunMP(
-        6,
-        'Triple-Strength Myomer',
-        false,
-      );
-      expect(enhanced).toBe(calculateRunMP(6 + 1));
     });
   });
 

@@ -19,10 +19,8 @@ import { gameUnitsWithAdaptedCombatSeeds } from '@/engine/InteractiveSession.set
 import { fetchAssignedDesign } from '@/lib/campaign/fetchAssignedDesign';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
-import {
-  usePreBattleLaunch,
-  type BattleMode,
-} from '@/pages-modules/gameplay/encounters/usePreBattleLaunch';
+import { type BattleMode } from '@/pages-modules/gameplay/encounters/preBattleLaunchCommit';
+import { usePreBattleLaunch } from '@/pages-modules/gameplay/encounters/usePreBattleLaunch';
 import {
   linkEncounterSession,
   completeEncounterSession,

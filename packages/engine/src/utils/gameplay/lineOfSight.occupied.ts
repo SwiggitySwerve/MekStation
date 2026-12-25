@@ -38,12 +38,11 @@ import {
   type ILOSUnitOccupantState,
 } from './lineOfSight';
 import { unitSightLevel } from './movement/stacking';
+import { unitUsesMekCover } from './terrainCover';
 import {
   groundedDropShipFootprint,
   groundedDropShipOccupant,
 } from './unitFootprint';
-export { isUnitActiveOnMap, unitToLosOccupantState } from './unitFootprint';
-import { unitUsesMekCover } from './terrainCover';
 
 const EMPTY_CLEAR_GRID: IHexGrid = {
   config: { radius: 0 },
