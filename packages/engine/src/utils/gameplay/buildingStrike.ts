@@ -85,6 +85,21 @@ const blowsOfStrike = (id: string): readonly string[] =>
     ? limbsOfOrder('bothArms').map((arm) => strikeId('punch', arm))
     : [id];
 
+/** What each blow of the strike does on average, tools with their dice. */
+export function averageBlows(
+  strikes: readonly IBuildingStrike[],
+  { id }: IBuildingStrike,
+): readonly IBuildingStrike[] {
+  return blowsOfStrike(id).flatMap((blow) =>
+    strikes
+      .filter((strike) => strike.id === blow)
+      .map((strike) => ({
+        ...strike,
+        damage: strike.damage + 3.5 * strike.extraDice,
+      })),
+  );
+}
+
 /** One way to strike the building; `reasons` say why it cannot be used. */
 export interface IBuildingStrike {
   readonly id: string;
@@ -151,13 +166,15 @@ export function buildingStrikes(input: {
   readonly grid: IHexGrid;
   readonly attackerId: string;
   readonly hex: IHexCoordinate;
+  /** The attacker's, or what its own state says. */
   readonly tonnage: number | undefined;
   /** Weapons that fire this turn: their arms and legs do not strike. */
   readonly firedWeaponIds: readonly string[];
   readonly unitWeapons?: readonly IWeaponLocationSource[];
 }): readonly IBuildingStrike[] {
-  const { attackerId, grid, hex, session, tonnage } = input;
+  const { attackerId, grid, hex, session } = input;
   const attacker = session.currentState.units[attackerId];
+  const tonnage = input.tonnage ?? attacker?.tonnage;
   const tile = grid.hexes.get(coordToKey(hex));
   const roster = session.units?.find(({ id }) => id === attackerId);
   const height = tile

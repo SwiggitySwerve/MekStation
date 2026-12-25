@@ -8,7 +8,8 @@
  * worth its points to whoever controls it when the battle ends (RAID,
  * ObjectiveScoringScheme.java). MekHQ e7adc2c6f scenario templates ask 66
  * percent of a force or a convoy to get through, and a crippled unit that leaves
- * does not count as having broken through.
+ * does not count as having broken through. "Convoy Interdiction.json" asks the
+ * other side to destroy 75 percent of the convoy.
  *
  * MekStation's own choices: the control radius is one hex, a base is secured
  * after two turns, and a secured base or a settled way out ends the battle at
@@ -35,6 +36,7 @@ import { GameSide } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 
 import { deriveTargetIsAirborne } from '../combatAirborne';
+import { CONVOY_TRUCK } from '../convoy/convoy';
 import { isUnitCrippled } from '../crippledUnit';
 import { OPPONENT_DEPLOY_ROW, PLAYER_DEPLOY_ROW } from '../deployRows';
 import { unitsPresent } from '../gameState/passengerState';
@@ -50,6 +52,8 @@ import { exitsNeeded } from './missionExit';
 export const CONTROL_RADIUS = 1;
 const BASE_HOLD_TURNS = 2;
 const EXIT_PERCENT = 66;
+/** More than the 25 percent an interdiction may let through. */
+const INTERDICTED_EXIT_PERCENT = 26;
 
 const otherSide = (side: MissionSide): MissionSide =>
   side === 'player' ? 'opponent' : 'player';
@@ -124,13 +128,17 @@ function missionPoints(
 export function battleMissionOpening(
   setting: IBattleMissionSetting | null | undefined,
   grid: IHexGrid,
-  units: readonly { readonly id: string; readonly side: GameSide }[],
+  units: readonly {
+    readonly id: string;
+    readonly side: GameSide;
+    readonly unitRef: string;
+  }[],
 ): {
   readonly mission?: IBattleMission;
   readonly objectives?: Record<string, IObjectiveMarker>;
 } {
   if (!setting) return {};
-  const { kind, attacker, convoy = [] } = setting;
+  const { kind, attacker, convoy } = setting;
   const points = missionPoints(setting, grid);
   if (points.length > 0) {
     return {
@@ -140,7 +148,11 @@ export function battleMissionOpening(
   }
   const own = units.filter((unit) => `${unit.side}` === attacker);
   const leaving =
-    kind === 'convoy' ? own.filter(({ id }) => convoy.includes(id)) : own;
+    kind === 'convoy'
+      ? own.filter(({ id, unitRef }) =>
+          convoy ? convoy.includes(id) : unitRef === CONVOY_TRUCK,
+        )
+      : own;
   // A convoy without a truck would be won before it starts.
   if (leaving.length === 0) return {};
   return {
@@ -149,7 +161,10 @@ export function battleMissionOpening(
       attacker,
       exit: {
         edge: farEdge(attacker),
-        percent: EXIT_PERCENT,
+        percent:
+          kind === 'convoy' && !convoy
+            ? INTERDICTED_EXIT_PERCENT
+            : EXIT_PERCENT,
         unitIds: leaving.map(({ id }) => id),
       },
     },

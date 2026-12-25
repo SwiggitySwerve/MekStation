@@ -1,4 +1,5 @@
 import type { InteractiveSession } from '@/engine/GameEngine';
+
 /**
  * Session lifecycle helpers for `useGameplayStore`.
  *
@@ -10,8 +11,6 @@ import type { InteractiveSession } from '@/engine/GameEngine';
  * Behavior is byte-for-byte identical to the original inline
  * implementation.
  */
-import type { IWeapon } from '@/simulation/ai/types';
-
 import { recoverInteractiveSession } from '@/engine/InteractiveSession';
 import {
   INTERACTIVE_SESSION_STORAGE_UNAVAILABLE_MESSAGE,
@@ -30,11 +29,10 @@ import {
   IPilotSpaSummary,
   IWeaponStatus,
 } from '@/types/gameplay';
-import { weaponRangeProfile } from '@/utils/gameplay/range';
 import { nameEchoesUnitIdentity } from '@/utils/gameplay/unitIdentityName';
-import { inferWeaponCategory } from '@/utils/gameplay/weaponAttackBuilder';
 
 import { InteractivePhase } from './useGameplayStore.helpers';
+import { weaponStatusFromEngineWeapon } from './weaponStatus';
 
 /**
  * Per-session UI flag — when set, the page renders the spectator
@@ -238,53 +236,6 @@ export function deriveSupplementalDisplayData(
   }
 
   return { maxArmor, maxStructure, pilotNames, heatSinks, unitWeapons };
-}
-
-// Known source location labels -> the snake_case keys the record sheet's
-// location tables use (same normalization rule as the armor adapter).
-function normalizeWeaponLocation(
-  location: string | undefined,
-  unplaced: string,
-): string {
-  if (!location) return unplaced;
-  return location.toLowerCase().replace(/[^a-z0-9]+/g, '_');
-}
-
-/**
- * Project an engine `IWeapon` (simulation/AI shape) into the display
- * `IWeaponStatus` the record sheet renders. `firedThisTurn` starts false at
- * adoption; ammo counters are omitted (optional fields — the inline ammo
- * display falls back gracefully) because bin-level ammo lives on the unit
- * state, not the weapon.
- */
-function weaponStatusFromEngineWeapon(
-  weapon: IWeapon,
-  unplaced: string,
-): IWeaponStatus {
-  return {
-    id: weapon.id,
-    name: weapon.name,
-    category: inferWeaponCategory(weapon),
-    location: normalizeWeaponLocation(weapon.location, unplaced),
-    ...(weapon.mountingArc !== undefined
-      ? { mountingArc: weapon.mountingArc }
-      : {}),
-    ...(weapon.mountingArcs !== undefined
-      ? { mountingArcs: weapon.mountingArcs }
-      : {}),
-    ...(weapon.vehicleMountLocation !== undefined
-      ? { vehicleMountLocation: weapon.vehicleMountLocation }
-      : {}),
-    ...(weapon.vehicleIsTurretMounted !== undefined
-      ? { vehicleIsTurretMounted: weapon.vehicleIsTurretMounted }
-      : {}),
-    ...(weapon.linkedGunIds ? { linkedGunIds: weapon.linkedGunIds } : {}),
-    destroyed: weapon.destroyed ?? false,
-    firedThisTurn: false,
-    heat: weapon.heat,
-    damage: weapon.damage,
-    ranges: weaponRangeProfile(weapon),
-  };
 }
 
 /**

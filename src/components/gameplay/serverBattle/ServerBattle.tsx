@@ -26,6 +26,7 @@ import {
   UNIT_ORDERS,
 } from '@/types/gameplay';
 import { projectAdaptedUnits } from '@/utils/gameplay/adaptedUnitProjection';
+import { weaponsNow } from '@/utils/gameplay/aerospace/podWeapons';
 import { unitsPresent } from '@/utils/gameplay/gameState/passengerState';
 import { orderedAltitudeDirection } from '@/utils/gameplay/movement/altitudeOrder';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
@@ -135,10 +136,13 @@ export function ServerBattle(props: IServerBattleProps): React.ReactElement {
   );
   const { playerAdapted } = props;
   // Only this player's own catalog loadouts are known to the screen.
+  const { units } = session.currentState;
   const weaponsOf = useCallback(
-    (id: string) =>
-      playerAdapted?.find((unit) => unit.id === id)?.weapons ?? [],
-    [playerAdapted],
+    (id: string) => {
+      const own = playerAdapted?.find((unit) => unit.id === id);
+      return own ? weaponsNow(own.weapons, units[id]) : [];
+    },
+    [playerAdapted, units],
   );
   const tonnageOf = useCallback(
     (id: string) => playerAdapted?.find((unit) => unit.id === id)?.tonnage,
@@ -205,7 +209,9 @@ function ProjectedBattle({
     const own = (playerAdapted ?? []).filter(
       (u) => present[u.id]?.side === playerSide,
     );
-    const mounts = new Map(own.map((u) => [u.id, u.weapons]));
+    const mounts = new Map(
+      own.map((u) => [u.id, weaponsNow(u.weapons, state.units[u.id])]),
+    );
     const { movementByUnit, tonnageByUnit } = projectAdaptedUnits(own);
     const grid = createRecoveredGridFromSession(session);
     const read: IGameplaySessionPort = {

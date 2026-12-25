@@ -13,9 +13,7 @@ import type {
   IGmTimeCascadePublicEffect,
 } from '@/types/interventions';
 
-import { useStarMap } from '@/components/campaign/useStarMap';
 import { Button, Notice } from '@/components/ui';
-import { loadPilotVaultFor } from '@/lib/campaign/processors/pilotVaultReadiness';
 import { ActionLedger } from '@/lib/interventions/ActionLedger';
 import { registerGmCampaignInterventionImplementers } from '@/lib/interventions/GmCampaignInterventionImplementer';
 import {
@@ -57,8 +55,15 @@ import { GmCampaignLedgerStatusCards } from './GmCampaignLedgerStatusCards';
 import { GmPreviewPanel, type IGmPreviewBase } from './GmCampaignPreviewPanels';
 import { useGmControlPlane, viewGmControl } from './gmControlPlaneState';
 import { buildGmLedgerPreview } from './gmLedgerPreview';
+import { useTimeJumpReads, type ITimeJumpWait } from './useTimeJumpReads';
 
-/** A preview not on the screen: it waits for the star map, or it failed. */
+const READS: Readonly<Record<ITimeJumpWait['what'], string>> = {
+  'star map': 'star map',
+  pilots: 'pilots',
+  salvage: 'salvage of the last battle',
+};
+
+/** A preview not on the screen: it waits for what its days read, or it failed. */
 type MissingPreview =
   | { readonly kind: 'waiting'; readonly request: GmCorrectionRequest }
   | { readonly kind: 'failed'; readonly reason: string };
@@ -130,27 +135,17 @@ export function GmCampaignInterventionControlPlane({
     [persistedRows, sessionGmRows],
   );
   const rosterUnits = useCampaignRosterStore((state) => state.units);
-  const { map: starMap, retry: retryStarMap } = useStarMap();
-  const hasMap = typeof starMap === 'object';
+  const { starMap, wait, retry } = useTimeJumpReads(campaign);
   const here = campaign.currentSystemId ?? 'terra';
   const systems = useMemo(
     () =>
-      typeof starMap === 'object'
+      starMap
         ? starMap
             .systemsOn(campaign.currentDate)
             .filter(({ id }) => id !== here)
         : [],
     [starMap, campaign.currentDate, here],
   );
-  // A queued battle is applied on the next day and needs the pilot records;
-  // load them now so the preview applies it as the jump will.
-  useEffect(() => {
-    void loadPilotVaultFor(
-      campaign,
-      getCampaignStore().getState().pendingBattleOutcomes,
-      campaignDayStores,
-    );
-  }, [campaign]);
 
   // Balance and date the current preview was computed from; the panel shows
   // them as "before", also after the campaign has moved on.
@@ -186,19 +181,19 @@ export function GmCampaignInterventionControlPlane({
     }
   };
 
-  // The days of a time jump need the star map: its preview waits for it.
+  // A time jump's preview waits for everything its days read.
   const handlePreview = (request: GmCorrectionRequest): void => {
-    if (request.type !== 'time' || hasMap) {
+    if (request.type !== 'time' || !wait) {
       showPreview(request);
       return;
     }
     dispatch({ type: 'inputs-changed' });
     setMissing({ kind: 'waiting', request });
-    if (starMap === 'failed') retryStarMap();
+    if (wait.failed) retry();
   };
   // Runs after each render, so the preview is of the campaign as it is then.
   useEffect(() => {
-    if (hasMap && missing?.kind === 'waiting') showPreview(missing.request);
+    if (!wait && missing?.kind === 'waiting') showPreview(missing.request);
   });
 
   const refreshSessionRows = (): void =>
@@ -347,7 +342,7 @@ export function GmCampaignInterventionControlPlane({
 
       <GmCampaignInterventionActions
         systems={systems}
-        tripDaysTo={(id) => (hasMap ? travelDaysTo(campaign, id) : undefined)}
+        tripDaysTo={(id) => (starMap ? travelDaysTo(campaign, id) : undefined)}
         transactions={campaign.finances.transactions}
         fixTargets={gmFixTargets(campaign, rosterUnits)}
         canGenerate={view.canGenerate}
@@ -365,27 +360,28 @@ export function GmCampaignInterventionControlPlane({
           The preview could not be made: {missing.reason}
         </Notice>
       ) : null}
-      {missing?.kind === 'waiting' ? (
-        starMap === 'failed' ? (
+      {missing?.kind === 'waiting' && wait ? (
+        wait.failed ? (
           <Notice
             data-testid="gm-ledger-preview-missing"
             action={
-              <Button variant="secondary" size="sm" onClick={retryStarMap}>
+              <Button variant="secondary" size="sm" onClick={retry}>
                 Try Again
               </Button>
             }
           >
-            The star map could not be loaded, and a time jump needs it. Check
-            the connection and try again.
+            The {READS[wait.what]} could not be loaded, and a time jump needs{' '}
+            {wait.what === 'pilots' ? 'them' : 'it'}. Check the connection and
+            try again.
           </Notice>
         ) : (
           <Notice tone="info" data-testid="gm-ledger-preview-missing">
-            Loading the star map. The preview follows by itself.
+            Loading the {READS[wait.what]}. The preview follows by itself.
           </Notice>
         )
       ) : null}
 
-      {preview ? (
+      {preview && !missing ? (
         <GmPreviewPanel
           preview={preview}
           base={previewBase}

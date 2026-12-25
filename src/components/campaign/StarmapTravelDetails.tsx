@@ -6,6 +6,7 @@ import type { IStarmapTravelPreview } from '@/lib/starmap/starmapTravelTypes';
 
 import { CampaignFactList } from '@/components/campaign/CampaignFactList';
 import { Notice } from '@/components/ui';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { plural } from '@/utils/formatting/plural';
 
 /** The journey to the selected system: costs, route and what waits on it. */
@@ -178,7 +179,7 @@ export function StarmapLensDetails({
 }
 
 function formatDate(value: string | undefined): string {
-  return value ? value.slice(0, 10) : '--';
+  return value ? formatCampaignDate(new Date(value)) : '--';
 }
 
 export function formatArrivalDate(

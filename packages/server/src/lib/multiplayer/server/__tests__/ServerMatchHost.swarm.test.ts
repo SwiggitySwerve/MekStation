@@ -186,18 +186,25 @@ it.each([
     expectLink('squad', 'atlas');
     if (vehicle) {
       // A swarm hit that stuns the crew keeps them from flanking for a turn.
-      for (let turn = 0; turn < 4 && !declaredShakeOffs().length; turn += 1) {
+      // The driver tries until the squad is off.
+      const held = () => session().currentState.units.atlas.swarmedByUnitId;
+      for (let turn = 0; turn < 8 && held(); turn += 1) {
+        if (turn > 0) await advanceTo(GamePhase.WeaponAttack);
         await shakeOff();
-        if (!declaredShakeOffs().length) {
-          await advanceTo(GamePhase.WeaponAttack);
-        }
       }
-      expect(declaredShakeOffs()).toHaveLength(1);
+      expect(declaredShakeOffs().length).toBeGreaterThan(0);
       const rolled = session().events.find(
         ({ type, actorId }) =>
           type === GameEventType.PSRResolved && actorId === 'atlas',
       );
       expect(rolled).toBeDefined();
+      // The squad thrown off has no turn in this phase, for either player.
+      expect(
+        session().currentState.units.atlas.swarmedByUnitId,
+      ).toBeUndefined();
+      expect(phase()).toBe(GamePhase.Movement);
+      expect(getActivePhaseUnitId(session())).toBeNull();
+      expect(mirrors().map(getActivePhaseUnitId)).toEqual([null, null]);
       for (const mirror of mirrors()) {
         expect(mirror.currentState.units.atlas.swarmedByUnitId).toBe(
           session().currentState.units.atlas.swarmedByUnitId,

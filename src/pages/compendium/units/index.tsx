@@ -32,7 +32,7 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import { IUnitEntry } from '@/types/pages';
 import { isUnitFamily, UNIT_FAMILIES } from '@/types/unit/UnitIndex';
 import { battleValueInRange } from '@/utils/battleValueList';
-import { loadJson } from '@/utils/loadJson';
+import { loadJson, untilAnswered } from '@/utils/loadJson';
 import { unitNameIncludes } from '@/utils/unit/composeUnitName';
 
 /** A gun emplacement has no weight, class or Battle Value to show. */
@@ -185,23 +185,33 @@ export default function CanonicalUnitsListPage(): React.ReactElement {
     // The index answers first, so matches show while the server is still
     // calculating Battle Value for the full catalog.
     const familyQuery = family === 'battlemechs' ? '' : `family=${family}`;
-    const index = fetchCatalog(
-      `/api/catalog?${familyQuery ? `${familyQuery}&` : ''}includeBV=false`,
-      signal,
-    ).catch(() => null);
-    const full = fetchCatalog(
-      `/api/catalog${familyQuery ? `?${familyQuery}` : ''}`,
-      signal,
-    );
     let settled = false;
+    let hasRows = false;
+    const showRows = (rows: IUnitEntry[]) => {
+      hasRows = true;
+      setError(null);
+      setLoadedUnits(rows);
+    };
+    const load = (url: string) =>
+      untilAnswered(
+        () => fetchCatalog(url, signal),
+        (sentence) => {
+          if (!hasRows) setError(sentence);
+        },
+        signal,
+      );
+    const index = load(
+      `/api/catalog?${familyQuery ? `${familyQuery}&` : ''}includeBV=false`,
+    ).catch(() => null);
+    const full = load(`/api/catalog${familyQuery ? `?${familyQuery}` : ''}`);
     void index.then((rows) => {
-      if (rows && !settled && !signal.aborted) setLoadedUnits(rows);
+      if (rows && !settled && !signal.aborted) showRows(rows);
     });
     full.then(
       (rows) => {
         if (signal.aborted) return;
         settled = true;
-        setLoadedUnits(rows);
+        showRows(rows);
         setBvStatus('ready');
       },
       async (reason: Error) => {
