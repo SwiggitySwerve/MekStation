@@ -67,8 +67,9 @@ function lessMissing(
       const held = current[key];
       if (held === undefined) return [key, max];
       const missing = Math.max(0, (before?.[key] ?? max) - held);
-      // Something still standing is not destroyed by a lower maximum.
-      return [key, Math.max(Math.min(held, 1), max - missing)];
+      // Something still standing is not destroyed by a lower maximum, and
+      // nothing stands where the new maximum is none.
+      return [key, Math.max(Math.min(held, max, 1), max - missing)];
     }),
   );
 }

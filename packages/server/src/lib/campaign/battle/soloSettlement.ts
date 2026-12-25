@@ -28,7 +28,7 @@ import { getPilotRepository } from '@/services/pilots/PilotRepository';
 
 import { campaignOutcome } from './campaignBattle';
 import { creditBattlePilots } from './creditBattlePilots';
-import { readSoloBattleForSettlement } from './soloEncounter';
+import { readSoloBattleSnapshot } from './soloEncounter';
 import {
   readOpponentNewPrices,
   soloSettlementDesignDigest,
@@ -42,7 +42,7 @@ export function applySoloBattle(
   const db = soloDatabase();
   return db
     .transaction(() => {
-      const { source, battle, digest } = readSoloBattleForSettlement(
+      const { source, battle, digest } = readSoloBattleSnapshot(
         access,
         matchId,
       );

@@ -48,7 +48,6 @@ export function ImportDialog<T>({
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const {
-    importing,
     preview,
     conflicts,
     result,
@@ -112,7 +111,6 @@ export function ImportDialog<T>({
         preview={preview}
         conflicts={conflicts}
         result={result}
-        importing={importing}
         fileInputRef={fileInputRef}
         onSelectFile={selectFile}
         onClearFile={clearFile}
@@ -122,5 +120,3 @@ export function ImportDialog<T>({
     </Dialog>
   );
 }
-
-export default ImportDialog;

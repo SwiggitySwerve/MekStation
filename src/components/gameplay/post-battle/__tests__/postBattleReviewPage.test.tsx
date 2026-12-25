@@ -146,7 +146,7 @@ describe('PostBattleReviewPage — Return to Campaign CTA', () => {
     fireEvent.click(screen.getByTestId('apply-outcome-cta'));
 
     expect(store.getState().reviewReady('match-001')).toBe(false);
-    expect(store.getState().getReviewedAt('match-001')).not.toBeNull();
+    expect(store.getState().reviewedBattleIds['match-001']).toBeDefined();
     expect(store.getState().getPendingOutcomeCount()).toBe(0);
   });
 });

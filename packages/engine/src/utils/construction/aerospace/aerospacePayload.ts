@@ -244,7 +244,7 @@ export function computeAerospacePayload(
       if (mass.addedIsCase) addedIsCaseInLocation = true;
       const { kind, weight } = mass;
 
-      const eqCategory = toEquipmentCategory(entry.category, false);
+      const eqCategory = toEquipmentCategory(entry.category);
       const usesSlot =
         kind !== 'excluded' && usesAerospaceWeaponSlot(entry, family);
       const weaponSlots = !usesSlot

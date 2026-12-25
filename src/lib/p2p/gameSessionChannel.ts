@@ -231,32 +231,6 @@ export function createGameSessionChannel(
   };
 }
 
-export function broadcastEvent(event: IGameEvent): void {
-  createGameSessionChannel().broadcastEvent(event);
-}
-
-export function onPeerEvent(callback: PeerEventCallback): () => void {
-  return createGameSessionChannel().onPeerEvent(callback);
-}
-
-export function broadcastIntent(intent: IGameIntent): void {
-  createGameSessionChannel().broadcastIntent(intent);
-}
-
-export function onPeerIntent(callback: PeerIntentCallback): () => void {
-  return createGameSessionChannel().onPeerIntent(callback);
-}
-
-export function broadcastRejection(
-  rejection: Omit<IPeerRejectedEnvelope, 'kind'>,
-): void {
-  createGameSessionChannel().broadcastRejection(rejection);
-}
-
-export function onPeerRejection(callback: PeerRejectedCallback): () => void {
-  return createGameSessionChannel().onPeerRejection(callback);
-}
-
 export function createReconnectRequestEnvelope(input: {
   readonly matchId: string;
   readonly lastLocalSeq: number;

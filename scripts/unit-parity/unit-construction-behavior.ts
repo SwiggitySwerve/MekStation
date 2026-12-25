@@ -30,7 +30,6 @@ import {
   checkOutcomesIntegrity,
   emptyCellResult,
   evaluateBlkDesign,
-  probeCellsById,
   toBehaviorLocalSetting,
   type BehaviorProbeStatus,
   type CatalogCheckFn,
@@ -643,27 +642,4 @@ export function behaviorLocalSetting(
       : probeCellShowUnderweight(ctx.family, ctx.verifierClass, merged);
 
   return toBehaviorLocalSetting(key, ctx.family, ctx.verifierClass, result);
-}
-
-/** Probe every pinned `(family, verifierClass)` cell for both `skip` and `showUnderweightEntity`. */
-export function probeAllBehaviorCells(options: IBehaviorProbeOptions = {}): {
-  readonly skip: Record<
-    BehaviorCellId,
-    IBehaviorCellResult<ISubtypeSkipObservation>
-  >;
-  readonly showUnderweightEntity: Record<
-    BehaviorCellId,
-    IBehaviorCellResult<ISubtypeUnderweightObservation>
-  >;
-} {
-  return {
-    skip: probeCellsById(BEHAVIOR_CELL_IDS, (family, verifierClass) =>
-      probeCellSkip(family, verifierClass, options),
-    ),
-    showUnderweightEntity: probeCellsById(
-      BEHAVIOR_CELL_IDS,
-      (family, verifierClass) =>
-        probeCellShowUnderweight(family, verifierClass, options),
-    ),
-  };
 }

@@ -39,7 +39,6 @@ describe('useEquipmentBrowser', () => {
       expect(result.current.pageSize).toBe(25);
       expect(result.current.search).toBe('');
       expect(result.current.techBaseFilter).toBeNull();
-      expect(result.current.categoryFilter).toBeNull();
       expect(result.current.sortColumn).toBe('name');
       expect(result.current.sortDirection).toBe('asc');
     });
@@ -163,18 +162,6 @@ describe('useEquipmentBrowser', () => {
       );
     });
 
-    it('should expose setCategoryFilter action', () => {
-      const { result } = renderHook(() => useEquipmentBrowser());
-
-      act(() => {
-        result.current.setCategoryFilter(EquipmentCategory.ENERGY_WEAPON);
-      });
-
-      expect(mockStoreState.setCategoryFilter).toHaveBeenCalledWith(
-        EquipmentCategory.ENERGY_WEAPON,
-      );
-    });
-
     it('should expose selectCategory action', () => {
       const { result } = renderHook(() => useEquipmentBrowser());
 
@@ -286,95 +273,6 @@ describe('useEquipmentBrowser', () => {
       });
 
       expect(mockStoreState.setPageSize).toHaveBeenCalledWith(50);
-    });
-
-    it('should expose goToFirstPage action', () => {
-      const { result } = renderHook(() => useEquipmentBrowser());
-
-      act(() => {
-        result.current.goToFirstPage();
-      });
-
-      expect(mockStoreState.setPage).toHaveBeenCalledWith(1);
-    });
-
-    it('should expose goToLastPage action', () => {
-      // Setup state with multiple pages
-      const paginatedState = createMockStoreState();
-      paginatedState.pagination.pageSize = 2;
-      paginatedState.getFilteredEquipment = jest.fn(() => mockEquipmentList);
-      mockUseEquipmentStore.mockReturnValue(paginatedState);
-
-      const { result } = renderHook(() => useEquipmentBrowser());
-
-      act(() => {
-        result.current.goToLastPage();
-      });
-
-      // 5 items / 2 per page = 3 pages
-      expect(paginatedState.setPage).toHaveBeenCalledWith(3);
-    });
-
-    it('should expose goToPreviousPage action', () => {
-      const paginatedState = createMockStoreState();
-      paginatedState.pagination.currentPage = 3;
-      paginatedState.pagination.pageSize = 2;
-      mockUseEquipmentStore.mockReturnValue(paginatedState);
-
-      const { result } = renderHook(() => useEquipmentBrowser());
-
-      act(() => {
-        result.current.goToPreviousPage();
-      });
-
-      expect(paginatedState.setPage).toHaveBeenCalledWith(2);
-    });
-
-    it('should not go below page 1 on goToPreviousPage', () => {
-      const paginatedState = createMockStoreState();
-      paginatedState.pagination.currentPage = 1;
-      mockUseEquipmentStore.mockReturnValue(paginatedState);
-
-      const { result } = renderHook(() => useEquipmentBrowser());
-
-      act(() => {
-        result.current.goToPreviousPage();
-      });
-
-      expect(paginatedState.setPage).toHaveBeenCalledWith(1);
-    });
-
-    it('should expose goToNextPage action', () => {
-      const paginatedState = createMockStoreState();
-      paginatedState.pagination.currentPage = 1;
-      paginatedState.pagination.pageSize = 2;
-      paginatedState.getFilteredEquipment = jest.fn(() => mockEquipmentList);
-      mockUseEquipmentStore.mockReturnValue(paginatedState);
-
-      const { result } = renderHook(() => useEquipmentBrowser());
-
-      act(() => {
-        result.current.goToNextPage();
-      });
-
-      expect(paginatedState.setPage).toHaveBeenCalledWith(2);
-    });
-
-    it('should not exceed total pages on goToNextPage', () => {
-      const paginatedState = createMockStoreState();
-      paginatedState.pagination.currentPage = 3;
-      paginatedState.pagination.pageSize = 2;
-      paginatedState.getFilteredEquipment = jest.fn(() => mockEquipmentList);
-      mockUseEquipmentStore.mockReturnValue(paginatedState);
-
-      const { result } = renderHook(() => useEquipmentBrowser());
-
-      act(() => {
-        result.current.goToNextPage();
-      });
-
-      // Already at last page (3), should stay at 3
-      expect(paginatedState.setPage).toHaveBeenCalledWith(3);
     });
 
     it('should calculate totalPages correctly', () => {

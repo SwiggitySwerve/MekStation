@@ -14,6 +14,7 @@
 
 import { getWeaponData } from '@/engine/adapters/CompendiumAdapter.weaponData';
 import { FiringArc } from '@/types/gameplay';
+import { normalizedWithoutTechPrefix } from '@/utils/equipment/equipmentNameKeys';
 import { isCriticalSlotRearMarked } from '@/utils/gameplay/criticalSlotMarkers';
 
 import type { IWeapon } from '../ai/types';
@@ -27,7 +28,6 @@ import { runnerCriticalLocationFromCatalogLocation } from './UnitHydrationLocati
 import {
   normalizeCriticalSlotText,
   normalizeEquipmentLocation,
-  normalizedWithoutTechPrefix,
   runtimeWeaponCatalogId,
 } from './UnitHydrationText';
 

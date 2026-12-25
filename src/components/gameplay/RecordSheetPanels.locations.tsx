@@ -1,7 +1,7 @@
 import React from 'react';
 
 import { ArmorPipRail } from './ArmorPipRail';
-import { LOCATION_NAMES, getStatusColor } from './recordSheet.helpers';
+import { getStatusColor } from './recordSheet.helpers';
 import {
   locationGrid,
   SHEET_DAMAGE_CHIP,
@@ -15,8 +15,8 @@ import {
 
 interface LocationStatusRowProps {
   location: string;
-  /** Display label; defaults to the biped name for `location`. */
-  label?: string;
+  /** Display label for `location`. */
+  label: string;
   armor: number;
   maxArmor: number;
   /** Absent, with `maxStructure`, for a row that keeps armor alone. */
@@ -56,7 +56,6 @@ export function LocationStatusRow({
   noRearColumn = false,
   damageHitCount = 0,
 }: LocationStatusRowProps): React.ReactElement {
-  const displayName = label ?? (LOCATION_NAMES[location] || location);
   const armorColor = getStatusColor(armor, maxArmor);
   const hasStructure = structure !== undefined && maxStructure !== undefined;
   const rearArmorColor =
@@ -77,7 +76,7 @@ export function LocationStatusRow({
           role="rowheader"
           className={`flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-[13px] font-medium ${SHEET_TONE.text}`}
         >
-          <span className="min-w-0 break-words">{displayName}</span>
+          <span className="min-w-0 break-words">{label}</span>
           {destroyed && (
             <span
               className={`${SHEET_DAMAGE_CHIP} no-underline`}

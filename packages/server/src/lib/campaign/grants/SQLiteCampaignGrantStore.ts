@@ -23,6 +23,7 @@ import {
   type ICampaignGrantStore,
   type IIssueCampaignGrant,
 } from '@/lib/campaign/grants/ICampaignGrantStore';
+import { isSqliteUniqueConstraintError } from '@/services/persistence/sqliteConstraintErrors';
 
 import {
   assertIssueGrantInput,
@@ -31,7 +32,6 @@ import {
   hydrateCampaignGrantRow,
   isNonempty,
   isOpaqueGrantId,
-  isUniqueViolation,
   serializeGrantScopes,
   MAX_GRANT_ID_ATTEMPTS,
   type ICampaignGrantRow,
@@ -174,7 +174,7 @@ export class SQLiteCampaignGrantStore implements ICampaignGrantStore {
         return grantId;
       } catch (error) {
         if (
-          !isUniqueViolation(error) ||
+          !isSqliteUniqueConstraintError(error) ||
           attempt === MAX_GRANT_ID_ATTEMPTS - 1
         ) {
           throw error;

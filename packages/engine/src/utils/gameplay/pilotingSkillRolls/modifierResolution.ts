@@ -16,6 +16,7 @@ import {
   type RepresentedGyroType,
   gyroPsrModifierForType,
   gyroPsrModifierName,
+  isGyroDestroyedForType,
 } from '../gyroRules';
 import { calculatePilotingQuirkPSRModifier } from '../quirkModifiers';
 import {
@@ -408,6 +409,22 @@ function appendUniversalSpaModifiers(
       'spa',
     );
   }
+}
+
+/**
+ * A 'Mech with a destroyed gyro fails its piloting rolls. A QuadVee on tracks
+ * or wheels, a landing AirMek and a MASC or supercharger check need no gyro
+ * (MegaMek 48fcb2f64 Entity.java:8873-8884, 16472).
+ */
+export function gyroCannotHold(input: IPSRModifierCalculationInput): boolean {
+  return (
+    input.psr.fixedTargetNumber === undefined &&
+    input.motiveDamage === undefined &&
+    !usesAirMekLandingSpecificDamageModifiers(input.psr) &&
+    isGyroDestroyedForType(input.componentDamage, input.gyroType, {
+      optionalRules: input.optionalRules,
+    })
+  );
 }
 
 function usesAirMekLandingSpecificDamageModifiers(psr: IPendingPSR): boolean {

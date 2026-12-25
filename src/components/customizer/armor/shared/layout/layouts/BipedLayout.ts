@@ -19,7 +19,6 @@ import type {
 import {
   connectAnchors,
   edgeAnchor,
-  gapConstraint,
   layoutConfig,
   offsetAnchor,
   pathPart,
@@ -210,19 +209,6 @@ export const HUMANOID_JOINTS: LayoutConstraint[] = [
   ),
 ];
 
-export const BIPED_CONSTRAINTS: LayoutConstraint[] = [
-  ...HUMANOID_JOINTS,
-
-  // Ensure legs don't overlap - require minimum gap between them
-  gapConstraint(
-    'leg-separation',
-    MechLocation.LEFT_LEG,
-    MechLocation.RIGHT_LEG,
-    10,
-    60,
-  ),
-];
-
 // ============================================================================
 // Layout Configuration
 // ============================================================================
@@ -244,7 +230,7 @@ export const GEOMETRIC_BIPED_LAYOUT: MechLayoutConfig = layoutConfig({
     LEFT_LEG,
     RIGHT_LEG,
   ],
-  constraints: BIPED_CONSTRAINTS,
+  constraints: HUMANOID_JOINTS,
   minGap: 5,
 });
 
@@ -265,31 +251,8 @@ export const REALISTIC_BIPED_LAYOUT: MechLayoutConfig = layoutConfig({
     resizePart(LEFT_LEG, 55, 150),
     resizePart(RIGHT_LEG, 55, 150),
   ],
-  constraints: BIPED_CONSTRAINTS,
+  constraints: HUMANOID_JOINTS,
   minGap: 5,
-});
-
-/**
- * MegaMek-style biped layout
- */
-export const MEGAMEK_BIPED_LAYOUT: MechLayoutConfig = layoutConfig({
-  id: 'megamek-biped',
-  name: 'MegaMek Biped',
-  style: 'megamek',
-  parts: [
-    resizePart(CENTER_TORSO, 60, 100),
-    resizePart(HEAD, 60, 44),
-    // Wider side torsos to create more separation between arms and legs
-    resizePart(LEFT_TORSO, 48, 96),
-    resizePart(RIGHT_TORSO, 48, 96),
-    resizePart(LEFT_ARM, 24, 120),
-    resizePart(RIGHT_ARM, 24, 120),
-    // Slightly narrower legs to avoid arm overlap
-    resizePart(LEFT_LEG, 46, 152),
-    resizePart(RIGHT_LEG, 46, 152),
-  ],
-  constraints: BIPED_CONSTRAINTS,
-  minGap: 4,
 });
 
 /**
@@ -309,24 +272,6 @@ export const BATTLEMECH_BIPED_LAYOUT: MechLayoutConfig = layoutConfig({
     resizePart(LEFT_LEG, 46, 110),
     resizePart(RIGHT_LEG, 46, 110),
   ],
-  constraints: BIPED_CONSTRAINTS,
+  constraints: HUMANOID_JOINTS,
   minGap: 2, // Compact layout allows tighter spacing
 });
-
-// ============================================================================
-// All Biped Layouts
-// ============================================================================
-
-const BIPED_LAYOUTS: MechLayoutConfig[] = [
-  GEOMETRIC_BIPED_LAYOUT,
-  REALISTIC_BIPED_LAYOUT,
-  MEGAMEK_BIPED_LAYOUT,
-  BATTLEMECH_BIPED_LAYOUT,
-];
-
-/**
- * Get a biped layout by ID
- */
-export function getBipedLayout(id: string): MechLayoutConfig | undefined {
-  return BIPED_LAYOUTS.find((layout) => layout.id === id);
-}

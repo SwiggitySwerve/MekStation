@@ -1,12 +1,4 @@
-import { WeaponCategory } from '@/types/equipment';
-
-import {
-  getDamageCode,
-  formatMissileDamage,
-  lookupWeapon,
-  isUnhittableEquipmentName,
-} from '../equipmentUtils';
-import { createMockWeapon } from './equipmentUtils.test-helpers';
+import { isUnhittableEquipmentName } from '../equipmentUtils';
 
 describe('isUnhittableEquipmentName', () => {
   describe('Endo Steel variants', () => {

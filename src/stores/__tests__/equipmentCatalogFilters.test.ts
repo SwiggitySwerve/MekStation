@@ -126,15 +126,6 @@ it('keeps Electronics independent of Other and ammunition visibility', () => {
   expect(ids()).toEqual([electronics.id, misc.id]);
 });
 
-it('clears legacy category restrictions on category selection and Show All', () => {
-  store().setCategoryFilter(EquipmentCategory.AMMUNITION);
-  store().selectCategory(EquipmentCategory.ELECTRONICS, false);
-  expect(ids()).toEqual([electronics.id]);
-  store().setCategoryFilter(EquipmentCategory.AMMUNITION);
-  store().showAllCategories();
-  expect(ids()).toContain(electronics.id);
-});
-
 it('represents deselecting the last category consistently as All', () => {
   store().selectCategory(EquipmentCategory.ELECTRONICS, false);
   store().selectCategory(EquipmentCategory.ELECTRONICS, true);
@@ -152,7 +143,7 @@ it('recognizes one-shot catalog names without hiding standard launchers', () => 
   expect(ids()).toEqual(['launcher-0']);
 });
 
-it('preserves secondary classifications for legacy and category-button selection', () => {
+it('preserves secondary classifications for category-button selection', () => {
   const ams = {
     ...misc,
     id: 'ams',
@@ -161,8 +152,6 @@ it('preserves secondary classifications for legacy and category-button selection
     additionalCategories: [EquipmentCategory.MISC_EQUIPMENT],
   };
   store().setEquipment([ams, electronics, misc]);
-  store().setCategoryFilter(EquipmentCategory.MISC_EQUIPMENT);
-  expect(ids()).toEqual(['ams', 'case']);
   store().selectCategory(EquipmentCategory.MISC_EQUIPMENT, false);
   expect(ids()).toEqual(['ams', 'case']);
 });

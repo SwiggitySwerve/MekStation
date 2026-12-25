@@ -13,28 +13,6 @@
  * and the rest of the `npx tsx` package scripts). The relative `../../src`
  * imports below follow that same precedent rather than the `@/` alias.
  *
- * WHAT IT DOES, and what it deliberately does not. The production flag
- * is on (U35d), so a campaign the PUT create makes is journal-native
- * already: the create writes its genesis and marker with the record.
- * `cutover` is for a campaign with no marker - one created before the
- * flag - and moves ONE such campaign onto journal authority. It has two
- * arms, because what is missing depends on what the campaign already
- * has, and both arms are production code:
- *
- *   - **The stream already exists** - the case once a co-op host has
- *     opened such a campaign, because `CampaignMatchHost` commits a
- *     `CampaignSnapshotPublished` baseline from its initial state on
- *     `open` of an empty stream, through the durable journal store
- *     `selectCampaignEventStore` hands it. Nothing is appended; the
- *     campaign is missing only its durable marker, so
- *     `writeCampaignMigrationMarker(createJournalNativeMarker(id))` is
- *     written exactly as `campaignAuthorityBlocked.test.ts` writes it.
- *   - **The stream is empty** - then a marker alone would resolve to
- *     `blocked` ("journal-authority-without-stream"), never to `journal`.
- *     `appendCampaignGenesis` writes the seq-0 genesis AND the marker;
- *     its genesis is the snapshot command the PUT create appends inside
- *     `saveCampaignRecordThroughJournal`, and it reads no flag of its own.
- *
  * `flags` reports the production flag and the resolver's answer as a
  * real Node process that loaded the modules sees them, so a caller can
  * assert them rather than trust a comment.
@@ -51,13 +29,11 @@
  *
  * Usage:
  *   npx tsx scripts/e2e/campaign-journal-authority.ts \
- *     --database <path> --campaign <id> --command cutover|marker|flags
+ *     --database <path> --campaign <id> --command marker|flags|stream
  */
 
 import * as fs from 'fs';
 
-import { createJournalNativeMarker } from '../../packages/server/src/lib/campaign/authority/campaignAuthorityMigration';
-import { appendCampaignGenesis } from '../../packages/server/src/lib/campaign/authority/campaignSourceGenesis';
 import { isCampaignJournalAuthorityEnabled } from '../../packages/server/src/lib/campaign/sync/campaignJournalAuthorityEnabled';
 import {
   CAMPAIGN_JOURNAL_AUTHORITY_ENABLED,
@@ -65,17 +41,13 @@ import {
   type ICampaignJournalEnvelope,
 } from '../../packages/server/src/lib/campaign/sync/JournalCampaignEventStore';
 import { SQLiteEventJournal } from '../../packages/server/src/lib/events/journal/SQLiteEventJournal';
-import {
-  readCampaignMigrationMarker,
-  writeCampaignMigrationMarker,
-} from '../../packages/server/src/services/campaignPersistence/CampaignMigrationMarkerStore';
-import { readCampaign } from '../../packages/server/src/services/campaignPersistence/CampaignPersistenceService';
+import { readCampaignMigrationMarker } from '../../packages/server/src/services/campaignPersistence/CampaignMigrationMarkerStore';
 import {
   getSQLiteService,
   resetSQLiteService,
 } from '../../packages/server/src/services/persistence/SQLiteService';
 
-type Command = 'cutover' | 'marker' | 'flags' | 'stream';
+type Command = 'marker' | 'flags' | 'stream';
 
 function readArg(name: string): string | undefined {
   const index = process.argv.indexOf(`--${name}`);
@@ -109,65 +81,6 @@ async function onDatabase<T>(
   } finally {
     resetSQLiteService();
   }
-}
-
-/**
- * Put one campaign on journal authority.
- *
- * Which arm runs is reported rather than assumed, so a receipt records
- * whether the stream was already seeded by the co-op host or had to be
- * given a genesis here. Either way the marker is the journal-native one
- * and no flag is consulted.
- */
-async function cutover(
-  databasePath: string,
-  campaignId: string,
-): Promise<Record<string, unknown>> {
-  return onDatabase(databasePath, async () => {
-    const stored = readCampaign(campaignId);
-    if (stored.kind !== 'ok') {
-      throw new Error(`campaign ${campaignId} is ${stored.kind} on disk`);
-    }
-    const journal = new SQLiteEventJournal<ICampaignJournalEnvelope>(
-      getSQLiteService().getDatabase(),
-      () => new Date().toISOString(),
-    );
-    const highestSequence = await new JournalCampaignEventStore(
-      journal,
-    ).highestSequence(campaignId);
-    if (highestSequence < 0) {
-      const result = await appendCampaignGenesis(
-        journal,
-        writeCampaignMigrationMarker,
-        { envelope: stored.record, occurredAt: new Date().toISOString() },
-      );
-      if (result.kind !== 'genesis-appended') {
-        throw new Error(`genesis refused: ${result.kind}`);
-      }
-      return {
-        ok: true,
-        path: 'genesis',
-        highestSequence,
-        stateDigest: result.stateDigest,
-        marker: result.marker,
-        ...flags(),
-      };
-    }
-    // The stream is already there, so only the durable marker is
-    // missing. Writing a genesis on top would be refused by the
-    // journal's own sequence guard anyway - and should be: this campaign
-    // already has a baseline, and a second one would be a fabricated
-    // history.
-    const marker = createJournalNativeMarker(campaignId);
-    writeCampaignMigrationMarker(marker);
-    return {
-      ok: true,
-      path: 'marker',
-      highestSequence,
-      marker,
-      ...flags(),
-    };
-  });
 }
 
 /**
@@ -220,11 +133,9 @@ async function main(): Promise<void> {
     throw new Error('--database and --campaign are required');
   }
   const result =
-    command === 'cutover'
-      ? await cutover(databasePath, campaignId)
-      : command === 'stream'
-        ? await stream(databasePath, campaignId)
-        : await marker(databasePath, campaignId);
+    command === 'stream'
+      ? await stream(databasePath, campaignId)
+      : await marker(databasePath, campaignId);
   process.stdout.write(`${JSON.stringify(result)}\n`);
 }
 

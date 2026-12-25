@@ -74,16 +74,12 @@ describe('useEquipmentStore', () => {
       filters: {
         search: '',
         techBase: null,
-        category: null,
         activeCategories: new Set<EquipmentCategory>(),
         showAllCategories: true,
         hidePrototype: false,
         hideOneShot: false,
         hideAmmoWithoutWeapon: false,
         hideUnavailable: true,
-        maxWeight: null,
-        maxCriticalSlots: null,
-        maxYear: null,
       },
       pagination: {
         currentPage: 1,
@@ -117,7 +113,6 @@ describe('useEquipmentStore', () => {
       const { result } = renderHook(() => useEquipmentStore());
       expect(result.current.filters.search).toBe('');
       expect(result.current.filters.techBase).toBeNull();
-      expect(result.current.filters.category).toBeNull();
       expect(result.current.filters.showAllCategories).toBe(true);
     });
 
@@ -274,34 +269,6 @@ describe('useEquipmentStore', () => {
     });
   });
 
-  describe('Category Filter', () => {
-    it('should set category filter', () => {
-      const { result } = renderHook(() => useEquipmentStore());
-
-      act(() => {
-        result.current.setCategoryFilter(EquipmentCategory.ENERGY_WEAPON);
-      });
-
-      expect(result.current.filters.category).toBe(
-        EquipmentCategory.ENERGY_WEAPON,
-      );
-    });
-
-    it('should filter equipment by category', () => {
-      const { result } = renderHook(() => useEquipmentStore());
-
-      act(() => {
-        result.current.setEquipment(mockEquipment);
-        result.current.setCategoryFilter(EquipmentCategory.ENERGY_WEAPON);
-      });
-
-      const filtered = result.current.getFilteredEquipment();
-      expect(
-        filtered.every((e) => e.category === EquipmentCategory.ENERGY_WEAPON),
-      ).toBe(true);
-    });
-  });
-
   describe('Category Selection (Multi-Select)', () => {
     it('should select single category (exclusive mode)', () => {
       const { result } = renderHook(() => useEquipmentStore());
@@ -405,76 +372,6 @@ describe('useEquipmentStore', () => {
     });
   });
 
-  describe('Weight and Slot Filters', () => {
-    it('should set max weight', () => {
-      const { result } = renderHook(() => useEquipmentStore());
-
-      act(() => {
-        result.current.setMaxWeight(5);
-      });
-
-      expect(result.current.filters.maxWeight).toBe(5);
-    });
-
-    it('should filter by max weight', () => {
-      const { result } = renderHook(() => useEquipmentStore());
-
-      act(() => {
-        result.current.setEquipment(mockEquipment);
-        result.current.setMaxWeight(5);
-      });
-
-      const filtered = result.current.getFilteredEquipment();
-      expect(filtered.every((e) => e.weight <= 5)).toBe(true);
-    });
-
-    it('should set max critical slots', () => {
-      const { result } = renderHook(() => useEquipmentStore());
-
-      act(() => {
-        result.current.setMaxCriticalSlots(3);
-      });
-
-      expect(result.current.filters.maxCriticalSlots).toBe(3);
-    });
-
-    it('should filter by max critical slots', () => {
-      const { result } = renderHook(() => useEquipmentStore());
-
-      act(() => {
-        result.current.setEquipment(mockEquipment);
-        result.current.setMaxCriticalSlots(2);
-      });
-
-      const filtered = result.current.getFilteredEquipment();
-      expect(filtered.every((e) => e.criticalSlots <= 2)).toBe(true);
-    });
-  });
-
-  describe('Year Filter', () => {
-    it('should set max year', () => {
-      const { result } = renderHook(() => useEquipmentStore());
-
-      act(() => {
-        result.current.setMaxYear(3050);
-      });
-
-      expect(result.current.filters.maxYear).toBe(3050);
-    });
-
-    it('should filter by max year', () => {
-      const { result } = renderHook(() => useEquipmentStore());
-
-      act(() => {
-        result.current.setEquipment(mockEquipment);
-        result.current.setMaxYear(2500);
-      });
-
-      const filtered = result.current.getFilteredEquipment();
-      expect(filtered.every((e) => e.introductionYear <= 2500)).toBe(true);
-    });
-  });
-
   describe('Clear Filters', () => {
     it('should clear all filters', () => {
       const { result } = renderHook(() => useEquipmentStore());
@@ -483,14 +380,12 @@ describe('useEquipmentStore', () => {
         result.current.setSearch('test');
         result.current.setTechBaseFilter(TechBase.CLAN);
         result.current.toggleHidePrototype();
-        result.current.setMaxWeight(10);
         result.current.clearFilters();
       });
 
       expect(result.current.filters.search).toBe('');
       expect(result.current.filters.techBase).toBeNull();
       expect(result.current.filters.hidePrototype).toBe(false);
-      expect(result.current.filters.maxWeight).toBeNull();
     });
 
     it('should reset page when clearing filters', () => {
@@ -535,33 +430,6 @@ describe('useEquipmentStore', () => {
       });
 
       expect(result.current.pagination.currentPage).toBe(1);
-    });
-
-    it('should paginate equipment correctly', () => {
-      const { result } = renderHook(() => useEquipmentStore());
-
-      act(() => {
-        result.current.setEquipment(mockEquipment);
-        result.current.setPageSize(2);
-        result.current.setPage(1);
-      });
-
-      const paginated = result.current.getPaginatedEquipment();
-      expect(paginated).toHaveLength(2);
-    });
-
-    it('should return correct page of equipment', () => {
-      const { result } = renderHook(() => useEquipmentStore());
-
-      act(() => {
-        result.current.setEquipment(mockEquipment);
-        result.current.setPageSize(2);
-        result.current.setPage(2);
-      });
-
-      const paginated = result.current.getPaginatedEquipment();
-      // Page 2 with 2 items per page should skip first 2 items
-      expect(paginated.length).toBeLessThanOrEqual(2);
     });
   });
 
@@ -684,20 +552,6 @@ describe('useEquipmentStore', () => {
             e.techBase === TechBase.INNER_SPHERE,
         ),
       ).toBe(true);
-    });
-
-    it('getPaginatedEquipment should respect page and page size', () => {
-      const { result } = renderHook(() => useEquipmentStore());
-
-      act(() => {
-        result.current.setEquipment(mockEquipment);
-        result.current.toggleHideUnavailable();
-        result.current.setPageSize(2);
-        result.current.setPage(1);
-      });
-
-      const paginated = result.current.getPaginatedEquipment();
-      expect(paginated).toHaveLength(2);
     });
   });
 });

@@ -1,41 +1,16 @@
 /**
  * Battle Armor Movement Utilities
  *
- * Validates movement type legality and MP caps by weight class.
+ * BV movement and MP caps by weight class.
  *
  * Requirement: Movement MP Caps by Class and Type
  */
 
 import {
-  BAMovementType,
   BAWeightClass,
-  BA_EXTRA_MP_MASS_KG,
   BA_VALIDATION_RULES,
   BA_WEIGHT_CLASS_LIMITS,
 } from '@/types/unit/BattleArmorInterfaces';
-
-/**
- * Base MP is free; every point beyond the first in the **dominant movement
- * track** (max of ground / jump / UMU) costs the weight-class kg-per-MP rate.
- *
- * Examples:
- *   PA(L) ground 2 + jump 0 + UMU 0 → extras = max(2,0,0) − 1 = 1 MP, mass = 25 kg
- *   Medium jump 3 + ground 1 + UMU 0 → extras = max(1,3,0) − 1 = 2 MP, mass = 160 kg
- *   Assault ground 1 + jump 0 → extras = max(1,0,0) − 1 = 0 MP, mass = 0 kg
- *
- * The free base point is paid from the chassis budget, so this helper only
- * bills the **extra** points (>= 2 MP in the dominant track).
- */
-export function extraMPMassKg(
-  groundMP: number,
-  jumpMP: number,
-  umuMP: number,
-  weightClass: BAWeightClass,
-): number {
-  const dominant = Math.max(groundMP, jumpMP, umuMP);
-  const extras = Math.max(0, dominant - 1);
-  return extras * BA_EXTRA_MP_MASS_KG[weightClass];
-}
 
 // Java internal and lookup names, EquipmentTypeLookup.java:97-103 and
 // MiscType.java:11906-12035 (pin 48fcb2f64).
@@ -97,26 +72,15 @@ export interface MovementValidationResult {
   readonly errors: readonly string[];
 }
 
-/**
- * Validate that the chosen movement type is legal for the weight class.
- *
- * Rules:
- * - VTOL requires PA(L), Light or Medium class (VAL-BA-MOVE-TYPE)
- * - JUMP with mp > 0 is forbidden for Assault (VAL-BA-MP via maxJumpMP = 0)
- */
-export function validateMovementType(
-  movementType: BAMovementType,
+/** VTOL movement requires PA(L), Light or Medium class. */
+export function validateVtolClass(
   weightClass: BAWeightClass,
 ): MovementValidationResult {
-  const errors: string[] = [];
-  const limits = BA_WEIGHT_CLASS_LIMITS[weightClass];
-
-  if (movementType === BAMovementType.VTOL && !limits.vtolAllowed) {
-    errors.push(
-      `${BA_VALIDATION_RULES.VAL_BA_MOVE_TYPE}: VTOL movement requires PA(L), Light or Medium class`,
-    );
-  }
-
+  const errors = BA_WEIGHT_CLASS_LIMITS[weightClass].vtolAllowed
+    ? []
+    : [
+        `${BA_VALIDATION_RULES.VAL_BA_MP}: VTOL movement requires PA(L), Light or Medium class`,
+      ];
   return { isValid: errors.length === 0, errors };
 }
 
@@ -181,33 +145,6 @@ export function validateUmuMP(
       `${BA_VALIDATION_RULES.VAL_BA_MP}: ${weightClass} class UMU MP cap is ${limits.maxUmuMP}`,
     );
   }
-
-  return { isValid: errors.length === 0, errors };
-}
-
-/**
- * Run all movement validations and aggregate results.
- */
-export function validateMovement(
-  movementType: BAMovementType,
-  groundMP: number,
-  jumpMP: number,
-  umuMP: number,
-  weightClass: BAWeightClass,
-): MovementValidationResult {
-  const errors: string[] = [];
-
-  const typeResult = validateMovementType(movementType, weightClass);
-  errors.push(...typeResult.errors);
-
-  const groundResult = validateGroundMP(groundMP, weightClass);
-  errors.push(...groundResult.errors);
-
-  const jumpResult = validateJumpMP(jumpMP, weightClass);
-  errors.push(...jumpResult.errors);
-
-  const umuResult = validateUmuMP(umuMP, weightClass);
-  errors.push(...umuResult.errors);
 
   return { isValid: errors.length === 0, errors };
 }

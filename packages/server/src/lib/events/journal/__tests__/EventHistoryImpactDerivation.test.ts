@@ -7,8 +7,9 @@ import path from 'node:path';
 import type { EventHistoryBranchErrorCode } from '@/lib/events/journal/EventHistoryBranchContract';
 import type { IProjectableBranchEvent } from '@/lib/events/journal/EventHistoryCandidateVerification';
 
+import { campaignBranchSegmentReader } from '@/lib/campaign/rebuild/campaignBranchSegmentReader';
+import { BranchCheckpointCache } from '@/lib/events/checkpoints/BranchCheckpointCache';
 import { EventHistoryBranchError } from '@/lib/events/journal/EventHistoryBranchContract';
-import { journalBranchSegmentReader } from '@/lib/events/journal/EventHistoryBranchResolver';
 import { ReplayProjector } from '@/lib/events/replay/ReplayProjectorRegistry';
 import { ReplaySchemaRegistry } from '@/lib/events/replay/ReplaySchemaRegistry';
 import { SQLiteService } from '@/services/persistence/SQLiteService';
@@ -147,9 +148,9 @@ describe('deriveAndSealCandidateImpact', () => {
   }
 
   function reader(): ReturnType<
-    typeof journalBranchSegmentReader<ProbePayload>
+    typeof campaignBranchSegmentReader<ProbePayload>
   > {
-    return journalBranchSegmentReader(journal());
+    return campaignBranchSegmentReader(journal());
   }
 
   /** Four real events through the shipped writer, plus the genesis branch. */
@@ -220,14 +221,21 @@ describe('deriveAndSealCandidateImpact', () => {
     ).digest;
   }
 
-  function seedCheckpoint(checkpointId: string, revision: number): void {
-    db.prepare(
-      `INSERT INTO replay_checkpoints
-         (checkpoint_id, stream_id, branch_id, revision,
-          schema_pipeline_fingerprint, projector_id, projector_version,
-          source_tail_digest, state_digest, state_json, recorded_at)
-       VALUES (?, 'stream-1', 'root', ?, ?, 'impact.probe', 1, ?, ?, '{}', ?)`,
-    ).run(checkpointId, revision, HEX, DIGEST_B, HEX, AT);
+  /** A checkpoint recorded by the real writer, under the id it derives. */
+  function seedCheckpoint(revision: number): string {
+    return new BranchCheckpointCache(db).record(
+      {
+        stream: STREAM,
+        branchId: 'root',
+        projectorId: 'impact.probe',
+        projectorVersion: 1,
+        schemaPipelineFingerprint: HEX,
+      },
+      revision,
+      DIGEST_B,
+      {},
+      AT,
+    ).checkpointId;
   }
 
   async function derive(
@@ -311,19 +319,16 @@ describe('deriveAndSealCandidateImpact', () => {
   it('lists checkpoints above the base revision and leaves the base itself alone', async () => {
     // A checkpoint AT the base revision describes history the candidate
     // keeps; only what sits above it is staled by the replacement.
-    seedCheckpoint('ckpt-at-base', BASE_REVISION);
-    seedCheckpoint('ckpt-above', BASE_REVISION + 1);
-    seedCheckpoint('ckpt-head', HEAD_REVISION);
-    seedCheckpoint('ckpt-below', BASE_REVISION - 1);
+    seedCheckpoint(BASE_REVISION);
+    const aboveId = seedCheckpoint(BASE_REVISION + 1);
+    const headId = seedCheckpoint(HEAD_REVISION);
+    seedCheckpoint(BASE_REVISION - 1);
 
     const derived = await derive();
-    expect(entryIds('checkpoint', derived.entries)).toEqual([
-      'ckpt-above',
-      'ckpt-head',
-    ]);
-    const above = derived.entries.find(
-      (entry) => entry.artifactId === 'ckpt-above',
+    expect(entryIds('checkpoint', derived.entries)).toEqual(
+      [aboveId, headId].sort(),
     );
+    const above = derived.entries.find((entry) => entry.artifactId === aboveId);
     expect(above?.sourceRevision).toBe(BASE_REVISION + 1);
   });
 
@@ -351,7 +356,7 @@ describe('deriveAndSealCandidateImpact', () => {
   });
 
   it('derives the same sealed digest twice for the same candidate', async () => {
-    seedCheckpoint('ckpt-above', BASE_REVISION + 1);
+    seedCheckpoint(BASE_REVISION + 1);
     const first = await derive();
 
     // 3a refuses a re-seal, so a second derivation compares against the

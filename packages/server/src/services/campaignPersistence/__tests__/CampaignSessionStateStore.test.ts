@@ -19,7 +19,6 @@ import {
   readCampaignSessionState,
   writeCampaignSessionActiveBranch,
   writeCampaignSessionReadinessRevision,
-  writeCampaignSessionState,
 } from '../CampaignSessionStateStore';
 
 const CAMPAIGN = 'camp-1';
@@ -99,12 +98,9 @@ describe('campaign session restart state', () => {
   });
 
   it('survives a process restart', () => {
-    writeCampaignSessionState({
-      campaignId: CAMPAIGN,
-      sessionId: SESSION,
-      readinessRevision: 4,
-      activeBranch: 'rewind-alpha',
-    });
+    const seed = { campaignId: CAMPAIGN, sessionId: SESSION };
+    writeCampaignSessionReadinessRevision({ ...seed, readinessRevision: 4 });
+    writeCampaignSessionActiveBranch({ ...seed, activeBranch: 'rewind-alpha' });
 
     resetSQLiteService();
     getSQLiteService({ path: dbPath }).initialize();

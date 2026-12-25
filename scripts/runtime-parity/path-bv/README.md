@@ -67,11 +67,8 @@ recorded in `receipt.scope` with `populationCount`, so a narrowed run can never 
 
 ## Compare tool
 
-`node scripts/runtime-parity/path-bv/compare.mjs --rows <rows.ndjson> --out <dir> [--scratch <C3 scratch rows.jsonl>] [--java-terms]`
+`node scripts/runtime-parity/path-bv/compare.mjs --rows <rows.ndjson> --out <dir> --java-terms`
 
-- `--scratch`: acceptance. Port rows against the scratch harness's rows on the same SHA, unit by unit (BV exactly, terms with C1's
-  tolerance, validity, the issue sequence); lists every differing and unmatched unit in `compare-differences.ndjson` and exits 1 on any.
-  Weight and MP are not in the scratch load rows and are reported as not comparable.
 - `--java-terms`: term-wise against the committed Java reference with C1's mapping (`compare-family.cjs`): raw keys, no folding,
   absent terms counted by category; unequal terms in `java-term-differences.ndjson`. It never fails the run.
 - The rules live in `scripts/runtime-parity/shared/compare.mjs` (shared with the reopen port).

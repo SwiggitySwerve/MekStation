@@ -83,10 +83,13 @@ const ENHANCEMENT_FALLBACKS: Record<string, IMiscEquipment> = {
   },
 };
 
+/** The catalog id of the mount the editor creates for an enhancement. It
+ * creates none for a Partial Wing: the unit's own wing cells or listed mount
+ * stay as they are. */
 export function getEnhancementEquipmentId(
   enhancementType: MovementEnhancementType,
   techBase: TechBase,
-): string {
+): string | undefined {
   switch (enhancementType) {
     case MovementEnhancementType.MASC:
       return techBase === TechBase.CLAN ? 'clan-masc' : 'masc';
@@ -94,8 +97,8 @@ export function getEnhancementEquipmentId(
       return 'supercharger';
     case MovementEnhancementType.TSM:
       return TSM_EQUIPMENT_ID;
-    default:
-      return 'masc';
+    case MovementEnhancementType.PARTIAL_WING:
+      return undefined;
   }
 }
 
@@ -104,6 +107,7 @@ export function getEnhancementEquipment(
   techBase: TechBase,
 ): IMiscEquipment | undefined {
   const id = getEnhancementEquipmentId(enhancementType, techBase);
+  if (!id) return undefined;
 
   const loader = getEquipmentLoader();
   if (loader.getIsLoaded()) {

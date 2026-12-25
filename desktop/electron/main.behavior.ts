@@ -140,10 +140,12 @@ export async function updateLinuxAutostart(enabled: boolean): Promise<void> {
   const desktopFile = path.join(autostartDir, 'mekstation.desktop');
 
   if (enabled) {
+    // An AppImage runs from a mount that is gone after it exits; APPIMAGE
+    // names the AppImage file itself.
     const desktopContent = `[Desktop Entry]
 Type=Application
 Name=MekStation
-Exec=${process.execPath}
+Exec=${process.env.APPIMAGE ?? process.execPath}
 Terminal=false
 StartupNotify=false
 X-GNOME-Autostart-enabled=true

@@ -19,7 +19,10 @@ import {
   PageLayout,
 } from '@/components/ui';
 import { useCampaignHostConnection } from '@/lib/campaign/hooks/useHostConnection';
-import { LIFECYCLE_UNSUPPORTED_CODE } from '@/lib/campaign/persistence/lifecycleReaderGate';
+import {
+  isLifecycleRefusalCode,
+  LIFECYCLE_UNSUPPORTED_CODE,
+} from '@/lib/campaign/persistence/lifecycleReaderGate';
 import { installCampaignPersistenceWiring } from '@/stores/campaign/campaignPersistenceWiring';
 import { deliverDueUnits } from '@/stores/campaign/unitDeliveryActions';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
@@ -31,7 +34,9 @@ import {
 import {
   type CampaignLoadFailure,
   CampaignLoadFailurePage,
+  isFinalAnswer,
   useCampaignLoadFailure,
+  useFailedLoad,
 } from './CampaignLoadFailure';
 import { campaignRouteIdFromRouter } from './campaignRouteIdentity';
 import { useGuestRecordRefresh } from './useGuestRecordRefresh';
@@ -166,6 +171,9 @@ interface CampaignRouteLoaderState {
   readonly loadFailure: CampaignLoadFailure | null;
 }
 
+/** How long a campaign page waits before it asks again after a failed read. */
+const LOAD_RETRY_MS = 5_000;
+
 export function useCampaignRouteLoader({
   campaign,
   isClient,
@@ -179,6 +187,8 @@ export function useCampaignRouteLoader({
   const saveState = useCampaignPersistenceStore((state) => state.saveState);
   const baseVersion = useCampaignPersistenceStore((state) => state.baseVersion);
   const dirty = useCampaignPersistenceStore((state) => state.dirty);
+  const saveRefusal = useCampaignPersistenceStore((state) => state.saveRefusal);
+  const failedLoad = useFailedLoad();
   const [requestedCampaignId, setRequestedCampaignId] = useState<string | null>(
     null,
   );
@@ -218,20 +228,36 @@ export function useCampaignRouteLoader({
     if (routeMatches && !guestNeedsServerRefresh && !cacheNeedsValidation) {
       return;
     }
-    // One request per route: a failed load is repeated only by the player
-    // (Try Again) or by opening a campaign page again.
-    if (requestedCampaignId === routeCampaignId) return;
+    // A reader-gate refusal (S1b) is final for this build: only a reload into
+    // a newer one clears it, so asking again would loop without end.
+    const refusedByReaderGate = isLifecycleRefusalCode(saveRefusal?.code);
+    if (
+      requestedCampaignId === routeCampaignId &&
+      (saveState !== 'error' ||
+        refusedByReaderGate ||
+        (!routeMatches && isFinalAnswer(failedLoad)))
+    ) {
+      return;
+    }
+
+    if (requestedCampaignId === routeCampaignId) {
+      const retry = setTimeout(() => load(routeCampaignId), LOAD_RETRY_MS);
+      return () => clearTimeout(retry);
+    }
     setRequestedCampaignId(routeCampaignId);
     load(routeCampaignId);
   }, [
     baseVersion,
     campaign,
     dirty,
+    failedLoad,
     isClient,
     load,
     rehydratedCampaignId,
     requestedCampaignId,
     routeCampaignId,
+    saveRefusal,
+    saveState,
   ]);
 
   const routeMatches = !routeCampaignId || campaign?.id === routeCampaignId;

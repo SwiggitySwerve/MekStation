@@ -152,7 +152,6 @@ export function buildRoomCodeGuestHydration(
   campaignId: string,
   hostEvents: readonly ICampaignEvent[],
   projectedItems: readonly ICampaignGrantDeliveryItem[],
-  deliveryEpochId: string,
   ts: string,
   authorPlayerId: string,
   grantView: (

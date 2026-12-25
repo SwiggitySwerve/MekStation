@@ -32,6 +32,7 @@ import {
   type ICapturedRecord,
   type ICapturedStore,
 } from './browserStoreTypes';
+import { byName, errorText } from './captureBrowserStores';
 import {
   reconcileBrowserStores,
   type IReconciliationReport,
@@ -79,12 +80,6 @@ interface IPlan {
 }
 
 class StageInterrupted extends Error {}
-
-function errorText(error: unknown): string {
-  return error instanceof Error
-    ? `${error.name}: ${error.message}`
-    : String(error);
-}
 
 function validateSnapshot(snapshot: IBrowserStoreSnapshot): IBrowserRefusal[] {
   if (
@@ -241,9 +236,7 @@ async function planDatabase(
       store.autoIncrement,
       store.indexes,
     ]);
-    const indexes = [...(raw?.indexes ?? [])].sort((a, b) =>
-      a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
-    );
+    const indexes = [...(raw?.indexes ?? [])].sort(byName);
     if (
       !raw ||
       JSON.stringify([raw.keyPath, raw.autoIncrement, indexes]) !== shape

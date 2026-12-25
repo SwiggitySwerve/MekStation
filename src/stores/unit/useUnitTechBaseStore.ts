@@ -42,7 +42,6 @@ export interface UnitTechBaseActions {
     component: keyof IComponentTechBases,
     techBase: TechBase,
   ) => void;
-  setAllComponentTechBases: (techBases: IComponentTechBases) => void;
 }
 
 const techBaseByMode: Partial<Record<TechBaseMode, TechBase>> = {
@@ -299,13 +298,6 @@ export function createTechBaseSlice(
           isModified: true,
           lastModifiedAt: Date.now(),
         };
-      }),
-
-    setAllComponentTechBases: (techBases) =>
-      set({
-        componentTechBases: techBases,
-        isModified: true,
-        lastModifiedAt: Date.now(),
       }),
   };
 }

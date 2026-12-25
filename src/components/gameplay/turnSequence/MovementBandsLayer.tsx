@@ -2,7 +2,6 @@ import React from 'react';
 
 import type {
   IMovementBandCell,
-  IMovementBandEdge,
   MovementBandEdgeKind,
 } from '@/lib/battle-session/planning/movementBands';
 
@@ -130,7 +129,7 @@ export const MovementBands = React.memo(function MovementBands({
   };
   for (const cell of cells) {
     const middle = center(cell.hex);
-    for (const edge of cell.edges as readonly IMovementBandEdge[]) {
+    for (const edge of cell.edges) {
       const [p, q] = sharedSide(
         cell.hex,
         edge.neighbor,

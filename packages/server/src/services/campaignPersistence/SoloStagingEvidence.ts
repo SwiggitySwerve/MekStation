@@ -10,6 +10,7 @@ import type Database from 'better-sqlite3';
 
 import { z } from 'zod';
 
+import { tableExists } from '@/services/persistence/tableExists';
 import { hashState } from '@/utils/events/hashUtils';
 
 export type StagedRecordKind = 'encounter' | 'force' | 'pilot';
@@ -108,11 +109,7 @@ export function readSoloStagingProof(
   campaignId: string,
   commandId: string,
 ): StagingProof | undefined {
-  const installed = db
-    .prepare(
-      "SELECT 1 FROM sqlite_master WHERE type='table' AND name='solo_operation_staging'",
-    )
-    .get();
+  const installed = tableExists(db, 'solo_operation_staging');
   if (!installed) return;
   const json = db
     .prepare(
