@@ -17,7 +17,10 @@ import {
 } from '@/lib/api/security';
 import { UnlockIdentityBodySchema } from '@/lib/api/securitySchemas';
 import { getIdentityRepository } from '@/services/vault/IdentityRepository';
-import { unlockIdentity } from '@/services/vault/IdentityService';
+import {
+  getPublicIdentity,
+  unlockIdentity,
+} from '@/services/vault/IdentityService';
 import { logger } from '@/utils/logger';
 
 export default async function handler(
@@ -68,12 +71,7 @@ export default async function handler(
       // The client is considered "unlocked" when password verified.
       return res.status(200).json({
         success: true,
-        publicIdentity: {
-          displayName: stored.displayName,
-          publicKey: stored.publicKey,
-          friendCode: stored.friendCode,
-          avatar: stored.avatar,
-        },
+        publicIdentity: getPublicIdentity(stored),
       });
     } catch (_decryptError) {
       // Decryption failed - wrong password

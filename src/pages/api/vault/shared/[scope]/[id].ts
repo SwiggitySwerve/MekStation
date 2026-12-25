@@ -7,7 +7,7 @@
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
-import type { IPermissionGrant, ShareableContentType } from '@/types/vault';
+import type { IPermissionGrant } from '@/types/vault';
 
 import {
   rejectMissingQueryString,
@@ -15,16 +15,10 @@ import {
   sendLoggedApiError,
   type ApiErrorResponse,
 } from '@/api-routes/routeHelpers';
+import { parseItemScope } from '@/api-routes/vaultRequestGuards';
 import { getIdentityRepository } from '@/services/vault/IdentityRepository';
 import { getPermissionService } from '@/services/vault/PermissionService';
 import { getVaultService } from '@/services/vault/VaultService';
-
-const SHAREABLE_TYPES: readonly ShareableContentType[] = [
-  'unit',
-  'pilot',
-  'force',
-  'encounter',
-];
 
 interface RevokeResponse {
   success: true;
@@ -132,23 +126,4 @@ function grantMatchesItemId(grant: IPermissionGrant, id: string): boolean {
 
   const parsed = parseItemScope(grant.scopeId);
   return parsed?.id === id;
-}
-
-function parseItemScope(scopeId: string | null): {
-  id: string;
-  type: ShareableContentType;
-} | null {
-  if (!scopeId) return null;
-  const separatorIndex = scopeId.indexOf(':');
-  if (separatorIndex <= 0 || separatorIndex === scopeId.length - 1) {
-    return null;
-  }
-
-  const type = scopeId.slice(0, separatorIndex);
-  if (!SHAREABLE_TYPES.includes(type as ShareableContentType)) return null;
-
-  return {
-    type: type as ShareableContentType,
-    id: scopeId.slice(separatorIndex + 1),
-  };
 }

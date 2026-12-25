@@ -24,7 +24,12 @@ import shareRedeemHandler from '@/pages/api/vault/share/redeem';
 import signHandler from '@/pages/api/vault/sign';
 
 // Mock services
-jest.mock('@/services/vault/IdentityService');
+jest.mock('@/services/vault/IdentityService', () => ({
+  ...jest.createMockFromModule<object>('@/services/vault/IdentityService'),
+  getPublicIdentity: jest.fn(
+    jest.requireActual('@/services/vault/IdentityService').getPublicIdentity,
+  ),
+}));
 jest.mock('@/services/vault/IdentityRepository');
 jest.mock('@/services/vault/VaultService');
 jest.mock('@/services/vault/ShareLinkService');

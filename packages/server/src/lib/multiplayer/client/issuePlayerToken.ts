@@ -1,13 +1,12 @@
 /**
- * Client-side token issuer.
+ * Player token issuer, used by `POST /api/multiplayer/auth/token`.
  *
- * Wave 2 of Phase 4. Takes the user's vault `IVaultIdentity` (which
+ * Takes the user's vault `IVaultIdentity` (which
  * contains the unlocked Ed25519 keypair), derives the network player id,
  * and signs a self-issued bearer token. The token can then be stamped
  * onto every REST request and WebSocket upgrade.
  *
- * Token issuance is local: the client never contacts the server. The
- * server verifies independently via the embedded public key + signature
+ * The server verifies a token via the embedded public key + signature
  * (`verifyPlayerToken`).
  */
 
