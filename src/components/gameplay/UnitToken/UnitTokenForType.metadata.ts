@@ -153,6 +153,9 @@ export function formatTokenAriaLabel({
     visibleToViewer && token.secondaryFacing !== undefined
       ? `torso facing ${token.secondaryFacing}`
       : null,
+    token.plannedTorso !== undefined
+      ? `torso about to turn to ${token.plannedTorso}`
+      : null,
     ...tokenTypeLabelParts(token),
     token.isActiveUnit && !token.isDestroyed ? 'active unit' : null,
     token.isProne && !token.isDestroyed ? 'prone' : null,

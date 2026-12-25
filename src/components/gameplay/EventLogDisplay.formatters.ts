@@ -47,6 +47,7 @@ import {
 } from '@/types/gameplay';
 import { plural } from '@/utils/formatting/plural';
 import { shotsOfMode } from '@/utils/gameplay/autocannonModes';
+import { isPopUpMineLauncher } from '@/utils/gameplay/battlearmor/popUpMines';
 import { ALL_GAME_SIDES } from '@/utils/gameplay/battleSides';
 import { mountJams } from '@/utils/gameplay/directionalTorsoMounts';
 import {
@@ -317,6 +318,8 @@ function formatAttackDeclared(
   const modes = (payload.weaponAttacks ?? [])
     .map((weapon) => {
       const shots = shotsOfMode(weapon.mode);
+      if (isPopUpMineLauncher(weapon.weaponId, weapon.weaponName))
+        return `, lays ${plural(shots, 'pop-up mine')}`;
       if (shots > 1) return `, ${weapon.weaponName} fires ${shots} shots`;
       if (weapon.mode === 'Pulse')
         return `, ${weapon.weaponName} in Pulse mode`;

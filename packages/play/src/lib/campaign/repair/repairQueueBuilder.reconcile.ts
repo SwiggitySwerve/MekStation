@@ -95,6 +95,7 @@ export function cancelSurplusRepairTickets(
   if (!queue) return queue;
   const open = new Map<string, IUnitCombatState>();
   const surplus = new Set<IRepairTicket>();
+  const battles = battlesByRepair(queue);
   for (const ticket of [...queue].reverse()) {
     const { unitId, kind } = ticket;
     const state = open.get(unitId) ?? campaign.unitCombatStates[unitId];
@@ -106,7 +107,7 @@ export function cancelSurplusRepairTickets(
       !state ||
       !maxState ||
       isBeyondRepair(state, maxState) ||
-      !queue.some((other) => repeatsRepair(ticket, other))
+      (battles.get(repairPlace(ticket))?.size ?? 0) < 2
     )
       continue;
     const rest = subtractOutstandingRepairWork(state, maxState, [ticket]);
@@ -157,17 +158,25 @@ export function cancelRepairsOfRemovedParts(
   );
 }
 
-/** Two battles' tickets for the same place or part of one unit. */
-function repeatsRepair(ticket: IRepairTicket, other: IRepairTicket): boolean {
-  return (
-    other.source === 'combat' &&
-    other.matchId !== ticket.matchId &&
-    other.unitId === ticket.unitId &&
-    other.kind === ticket.kind &&
-    other.location === ticket.location &&
-    other.ammoBinId === ticket.ammoBinId &&
-    other.componentName === ticket.componentName
-  );
+/** The place or part of one unit that a ticket repairs. */
+function repairPlace(ticket: IRepairTicket): string {
+  const { unitId, kind, location, ammoBinId, componentName } = ticket;
+  return JSON.stringify({ unitId, kind, location, ammoBinId, componentName });
+}
+
+/** The battles whose tickets repair each place, so a repeat needs no search. */
+function battlesByRepair(
+  queue: readonly IRepairTicket[],
+): ReadonlyMap<string, ReadonlySet<string | null>> {
+  const battles = new Map<string, Set<string | null>>();
+  for (const ticket of queue) {
+    if (ticket.source !== 'combat') continue;
+    const place = repairPlace(ticket);
+    const known = battles.get(place);
+    if (known) known.add(ticket.matchId);
+    else battles.set(place, new Set([ticket.matchId]));
+  }
+  return battles;
 }
 
 /** Unrecorded values count as work: only a known repair is a finished one. */

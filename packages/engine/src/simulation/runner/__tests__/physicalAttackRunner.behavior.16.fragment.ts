@@ -79,6 +79,8 @@ it('applies represented emp coordinate minefield effects during domino fallout w
     hex: mineCoord,
     operation: 'remove',
     reason: 'movement_detonation',
+    // Everybody sees a field go off, so the event names it.
+    minefield: expect.objectContaining({ type: 'emp' }),
     sourceUnitId: 'domino-tail',
   });
   // One EMP pulse uses the field up (TWGameManager.checkEMPMines :8532-8581).

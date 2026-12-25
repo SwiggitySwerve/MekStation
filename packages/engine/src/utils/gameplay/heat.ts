@@ -31,7 +31,6 @@ import {
 import { isLegLocation } from './hitLocation';
 import { radicalHeatSinkDamageHeat } from './radicalHeatSinks';
 import { terrainFeaturesFromString } from './terrainEncoding';
-import { isHeldAboveWater, parseWaterDepth } from './waterDepth';
 
 /** Capacity before terrain or environmental modifiers. */
 export function workingHeatSinkCapacity(
@@ -179,36 +178,18 @@ export function getWaterCoolingBonus(
 }
 
 /**
- * Get heat effect from terrain features.
- * Heating-only callers omit capacity and account for cooling in the heat phase.
- * @param terrainFeatures - Array of terrain features at the hex
- * @returns Net heat effect (negative = cooling, positive = heating)
+ * What the terrain adds to the heat of a unit in it. Water cools in the heat
+ * phase, by how the unit stands in it.
  */
 export function getTerrainHeatEffect(
   terrainFeatures: readonly ITerrainFeature[],
-  capacity?: number,
-  prone = false,
-  legCapacity?: number,
 ): number {
   let heatEffect = 0;
-  const held = isHeldAboveWater(terrainFeatures);
 
   for (const feature of terrainFeatures) {
-    const props = TERRAIN_PROPERTIES[feature.type];
-
-    // Special handling for water - use level as depth
-    if (feature.type === TerrainType.Water) {
-      if (capacity !== undefined && !held)
-        heatEffect -= getWaterCoolingBonus(
-          feature.level,
-          capacity,
-          prone,
-          legCapacity,
-        );
-    } else if (!feature.justLit) {
-      // A fire heats from the turn after it was lit (HeatResolver.java:253-262).
-      heatEffect += props.heatEffect;
-    }
+    // A fire heats from the turn after it was lit (HeatResolver.java:253-262).
+    if (feature.type !== TerrainType.Water && !feature.justLit)
+      heatEffect += TERRAIN_PROPERTIES[feature.type].heatEffect;
   }
 
   return heatEffect;
@@ -217,9 +198,6 @@ export function getTerrainHeatEffect(
 export function getGridTerrainHeatEffect(
   grid: IHexGrid,
   position: IHexCoordinate,
-  capacity?: number,
-  prone = false,
-  legCapacity?: number,
 ): number {
   const hex = grid.hexes.get(`${position.q},${position.r}`);
   if (!hex) return 0;
@@ -227,44 +205,9 @@ export function getGridTerrainHeatEffect(
   const terrainType = parseTerrainType(hex.terrain);
   // Woods that burn are two features in one hex.
   const features = terrainType
-    ? [
-        {
-          type: terrainType,
-          level:
-            terrainType === TerrainType.Water
-              ? parseWaterDepth(hex.terrain)
-              : 1,
-        },
-      ]
+    ? [{ type: terrainType, level: 1 }]
     : terrainFeaturesFromString(hex.terrain);
-  return getTerrainHeatEffect(features, capacity, prone, legCapacity);
-}
-
-/**
- * Calculate total heat dissipation including terrain effects.
- * @param baseHeatSinks - Working dissipation before water cooling
- * @param terrainFeatures - Terrain at unit's hex
- * @returns Total heat dissipation per turn
- */
-export function calculateHeatDissipation(
-  baseHeatSinks: number,
-  terrainFeatures: readonly ITerrainFeature[],
-  prone = false,
-  legCapacity?: number,
-): number {
-  const waterFeature = terrainFeatures.find(
-    (f) => f.type === TerrainType.Water,
-  );
-  const waterBonus = waterFeature
-    ? getWaterCoolingBonus(
-        waterFeature.level,
-        baseHeatSinks,
-        prone,
-        legCapacity,
-      )
-    : 0;
-
-  return baseHeatSinks + waterBonus;
+  return getTerrainHeatEffect(features);
 }
 
 function parseTerrainType(terrain: string): TerrainType | null {
