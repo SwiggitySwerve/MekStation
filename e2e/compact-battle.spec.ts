@@ -1263,17 +1263,22 @@ test('the battle menu opens the game master tools and they lead back @game', asy
     () =>
       window
         .__ZUSTAND_STORES__!.gameplay.getState()
-        .session!.units.find((u) => u.side === 'opponent')!,
+        .session!.units.find(
+          (u) => u.side === 'opponent' && u.ammoConstruction?.length,
+        )!,
   );
   await page.getByTestId('unit-token-' + enemy.id).tap();
   await expect(panel(page)).toBeVisible();
   await expect(panel(page).getByRole('heading').locator('..')).toContainText(
     enemy.name,
   );
+  await page.setViewportSize(viewport(390, 844));
   await page.getByTestId('command-btn-gm.set-damage').tap();
   const confirm = page.getByTestId('gm-intervention-confirmation');
-  await confirm.scrollIntoViewIfNeeded();
-  await expect(confirm).toBeInViewport();
+  const armor = confirm.getByLabel('Armor');
+  await expect(confirm).toBeFocused();
+  await expect(armor).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: info.outputPath('set-damage-390.png') });
   const damaged = () =>
     page.evaluate((id) => {
       const { session, ui } = window.__ZUSTAND_STORES__!.gameplay.getState();
@@ -1281,7 +1286,7 @@ test('the battle menu opens the game master tools and they lead back @game', asy
       return { left: armor.left_arm, picked: ui.selectedUnitId === id };
     }, enemy.id);
   await confirm.getByLabel('Location').selectOption({ label: 'Left Arm' });
-  await confirm.getByLabel('Armor').fill('3');
+  await armor.fill('3');
   await page.getByTestId('gm-intervention-approve').tap();
   await expect.poll(damaged).toEqual({ left: 3, picked: false });
   // The position takes numbers and needs no tap on the map.
@@ -1295,10 +1300,36 @@ test('the battle menu opens the game master tools and they lead back @game', asy
   const from = await placed();
   const to = { q: from.q, r: from.r + 1, facing: (from.facing + 1) % 6 };
   await page.getByTestId('command-btn-gm.set-position-facing').tap();
+  await expect(confirm).toBeFocused();
+  await expect(confirm.getByLabel('Hex r')).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: info.outputPath('set-position-390.png') });
   await confirm.getByLabel('Hex r').fill(String(to.r));
   await confirm.getByLabel('Facing').selectOption(String(to.facing));
   await page.getByTestId('gm-intervention-approve').tap();
   await expect.poll(placed).toEqual(to);
+  // One approval sets the heat and the rounds of a bin.
+  await page.getByTestId('command-btn-gm.set-heat-ammo').tap();
+  await expect(confirm).toBeFocused();
+  await confirm.getByLabel('Heat').fill('6');
+  await confirm.getByLabel('Rounds').fill('1');
+  await expect(page.getByTestId('gm-intervention-public-effect')).toContainText(
+    /Heat 6 · Ammo .*: 1 round$/,
+  );
+  await page.screenshot({ path: info.outputPath('set-heat-ammo-390.png') });
+  await page.getByTestId('gm-intervention-approve').tap();
+  await expect
+    .poll(() =>
+      page.evaluate((id) => {
+        const { heat, ammoState } =
+          window.__ZUSTAND_STORES__!.gameplay.getState().session!.currentState
+            .units[id];
+        return [
+          heat,
+          Object.values(ammoState ?? {}).some((b) => b.remainingRounds === 1),
+        ];
+      }, enemy.id),
+    )
+    .toEqual([6, true]);
   await close.tap();
   await expect(page).not.toHaveURL(/mode=gm/);
   // The unit whose turn it is has the player's orders again.
@@ -2194,7 +2225,11 @@ test('the game master corrects a shot on a phone and a wide screen @game', async
   const confirm = page.getByTestId('gm-intervention-confirmation');
   const ruleShot = async (landed: boolean, picture: string) => {
     await page.getByTestId('command-btn-gm.correct-attack').click();
-    await confirm.scrollIntoViewIfNeeded();
+    await expect(confirm).toBeFocused();
+    await expect(confirm.getByLabel('Attack', { exact: true })).toBeInViewport({
+      ratio: 1,
+    });
+    await page.screenshot({ path: info.outputPath(picture + '-opened.png') });
     await confirm
       .getByLabel('Attack', { exact: true })
       .selectOption(String(volley.sequence));

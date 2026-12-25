@@ -229,6 +229,3 @@ export const createContractMarketProcessor = (
     return { events, campaign: updated };
   },
 });
-
-/** Without stores a campaign paid by payroll keeps the pay by kind of work. */
-export const contractMarketProcessor = createContractMarketProcessor();

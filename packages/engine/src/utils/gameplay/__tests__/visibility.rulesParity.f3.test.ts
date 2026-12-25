@@ -32,7 +32,6 @@ import type {
 import { declareInteractiveSessionAttackGroup } from '@/engine/InteractiveSession.actions.attack';
 import {
   filterEventForPlayer,
-  filterEventForSpectator,
   FogOfWarVisibilityCache,
 } from '@/lib/multiplayer/server/fogOfWar';
 import {
@@ -645,13 +644,6 @@ describe('Phase 2 F3 authoritative visibility rules parity', () => {
             fogOfWar: true,
             optionalRules: ['ADVANCED_COMBAT_TAC_OPS_LOS1'],
           },
-          cache,
-        }),
-      ).toBeNull();
-      // Spectator stays redacted regardless of optionalRules
-      expect(
-        filterEventForSpectator(heatEvent, baseState, {
-          config: { fogOfWar: true, optionalRules: [] },
           cache,
         }),
       ).toBeNull();

@@ -27,10 +27,7 @@ import type {
   IUnitGameState,
 } from '@/types/gameplay';
 
-import {
-  filterEventForPlayer,
-  filterEventForSpectator,
-} from '@/lib/multiplayer/server/fogOfWar';
+import { filterEventForPlayer } from '@/lib/multiplayer/server/fogOfWar';
 import {
   Facing,
   GamePhase,
@@ -738,10 +735,5 @@ describe('shared occupied LOS owner (visibility + combatProjection.los parity)',
         config: { fogOfWar: true, optionalRules: [] },
       }),
     ).toBe(visibleHeat);
-    expect(
-      filterEventForSpectator(visibleHeat, sessionVis, {
-        config: { fogOfWar: true, optionalRules: [] },
-      }),
-    ).toBeNull();
   });
 });

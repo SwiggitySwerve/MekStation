@@ -196,6 +196,8 @@ export function generateRandomConditions(
  * @param conditions - Scenario environmental conditions
  * @returns Effects object with restriction flags and description
  *
+ * Not connected: only its tests call it.
+ *
  * @example
  * const effects = getConditionEffects({
  *   gravity: 0.15,

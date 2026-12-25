@@ -21,7 +21,7 @@
  *   6. broadcast each event to all connected clients.
  *
  * A rejected intent mutates nothing and returns a typed
- * `ICampaignIntentError` (`code: 'INVALID_CAMPAIGN_INTENT'`); the
+ * rejection (`code: 'INVALID_CAMPAIGN_INTENT'`); the
  * connection stays open so the guest can correct and retry — the same
  * contract `ServerMatchHostIntent` uses for combat.
  *

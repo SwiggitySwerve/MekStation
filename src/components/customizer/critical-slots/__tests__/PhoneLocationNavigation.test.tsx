@@ -168,3 +168,38 @@ it('shows displayed used occupancy in a single tablist, counting paired entries 
   fireEvent.click(headTab);
   expect(screen.getByText('Head grid')).toBeVisible();
 });
+
+it('stays on the location whose equipment was tapped, also when it is let go', () => {
+  const laser = {
+    index: 1,
+    type: 'equipment' as const,
+    name: 'Medium Laser',
+    equipmentId: 'laser',
+  };
+  const mounted = {
+    ...props,
+    getLocationData: (location: MechLocation): LocationData =>
+      location === MechLocation.RIGHT_TORSO
+        ? {
+            location,
+            slots: [laser],
+            entries: slotsToCritEntries([laser]),
+            isSuperheavy: false,
+          }
+        : props.getLocationData(location),
+    getAssignableSlots: (location: MechLocation) =>
+      location === MechLocation.RIGHT_ARM ? [1] : [],
+  };
+  const view = render(<PhoneLocationNavigation {...mounted} />);
+  fireEvent.click(screen.getByRole('tab', { name: /Right Torso/ }));
+
+  view.rerender(
+    <PhoneLocationNavigation {...mounted} selectedEquipmentId="laser" />,
+  );
+  expect(screen.getByText('Right Torso rows')).toBeVisible();
+
+  view.rerender(
+    <PhoneLocationNavigation {...mounted} selectedEquipmentId={null} />,
+  );
+  expect(screen.getByText('Right Torso rows')).toBeVisible();
+});

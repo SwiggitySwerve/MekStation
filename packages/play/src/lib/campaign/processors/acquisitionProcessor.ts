@@ -197,5 +197,3 @@ export function createAcquisitionProcessor(
     },
   };
 }
-
-export const acquisitionProcessor = createAcquisitionProcessor();
