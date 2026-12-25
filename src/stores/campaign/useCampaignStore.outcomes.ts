@@ -75,10 +75,9 @@ export function enqueueCampaignOutcome(
   emitPendingOutcomeAddedEvent(campaign, outcome, nextPending.length);
   // D-4 remediation (2026-06-09 audit): a co-op HOST campaign reconciles
   // the battle's campaign-facing consequences (salvage, roster changes)
-  // into the shared CO1 event log the moment the outcome lands — this is
-  // the production caller `reconcileCoopBattle` shipped without. Runs
-  // AFTER the dedup guards above so a re-published matchId can never
-  // double-reconcile. Fire-and-forget: the gate never throws, and it
+  // into the shared CO1 event log the moment the outcome lands. The
+  // guards above stop a repeat in this page, the server one after a reload.
+  // Fire-and-forget: the gate never throws, and it
   // resolves null for single-player campaigns, guest mirrors, or when no
   // live CampaignMatchHost is registered for this campaign.
   void reconcileCoopOutcomeForCampaign(

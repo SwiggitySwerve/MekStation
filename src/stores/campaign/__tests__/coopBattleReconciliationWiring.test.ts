@@ -329,7 +329,7 @@ describe('co-op battle completion reconciles over campaign sync (D-4)', () => {
     expect(toast).toHaveBeenCalledWith(
       expect.objectContaining({
         message:
-          'Co-op battle reconciliation was saved locally but the live host connection is unavailable. Guests may need to refetch.',
+          "The other players did not get this battle's salvage and roster changes, because the live connection is down. They may need to reload the campaign.",
         variant: 'warning',
       }),
     );
