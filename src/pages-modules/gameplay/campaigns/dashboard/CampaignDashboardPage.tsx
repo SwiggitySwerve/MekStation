@@ -373,6 +373,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
   if (!campaign) {
     return (
       <CampaignNotFoundState
+        campaignId={routeLoader.routeCampaignId}
         onCreateCampaign={() => router.push('/gameplay/campaigns/create')}
       />
     );

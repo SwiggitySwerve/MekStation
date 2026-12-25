@@ -216,26 +216,23 @@ describe('useCampaignRouteLoader route identity boundary', () => {
     expect(mockLoadCampaign).toHaveBeenCalledTimes(1);
   });
 
-  it('still re-requests after an error that is not a reader-gate refusal', async () => {
+  it('does not repeat a failed load by itself', async () => {
     mockPersistenceState.saveState = 'error';
+    window.history.replaceState({}, '', '/gameplay/campaigns/gone-campaign');
 
     const { rerender } = renderHook(() =>
       useCampaignRouteLoader({
-        campaign: campaignWithId('cached-campaign'),
+        campaign: null,
         isClient: true,
         router: {
-          query: { id: 'cached-campaign' },
-          asPath: '/gameplay/campaigns/cached-campaign',
+          query: { id: 'gone-campaign' },
+          asPath: '/gameplay/campaigns/gone-campaign',
         },
-        rehydratedCampaignId: 'cached-campaign',
       }),
     );
     rerender();
 
-    // Main's behavior for other errors is unchanged here (OPEN: unbounded).
-    await waitFor(() => {
-      expect(mockLoadCampaign.mock.calls.length).toBeGreaterThan(1);
-    });
+    expect(mockLoadCampaign).toHaveBeenCalledTimes(1);
   });
 
   it('falls through a placeholder query id to a concrete path', async () => {
