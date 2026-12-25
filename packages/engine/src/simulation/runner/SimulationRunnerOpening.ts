@@ -53,6 +53,7 @@ export function createRunnerOpening({
     units,
     ...searchlightOpening(config),
     ...TORSO_LOSS_OPENING,
+    minesMetOnTheWay: true,
     replayFidelityVersion: RECORDED_BATTLE_RELEASE.writer,
     // This log has no PhaseChanged or lock events; the fold must be told.
     directResolution: true,
@@ -73,6 +74,7 @@ export function createRunnerOpening({
   const state = {
     ...initialState,
     ...seedTorsoLoss(opening),
+    minesMetOnTheWay: true as const,
     units: withBattleCoreLegDamage(
       withBattleConditions(
         withSearchlights(initialState.units, opening),

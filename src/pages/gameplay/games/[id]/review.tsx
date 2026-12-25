@@ -388,17 +388,6 @@ export default function PostBattleReviewPage(): React.ReactElement {
         result.events,
       );
       state.markBattleReviewed(outcome.matchId);
-      if (result.summary.errors.length > 0) {
-        const error = result.summary.errors.join('; ');
-        store.setState({
-          outcomeApplyErrors: {
-            ...store.getState().outcomeApplyErrors,
-            [outcome.matchId]: error,
-          },
-        });
-        setRetryFailureMessage(error);
-        return;
-      }
       setApplied(true);
       // Per `wire-encounter-to-campaign-round-trip` Wave 5 (task 4.3):
       // navigate to the campaign dashboard with `?pendingBattle=<matchId>`

@@ -34483,7 +34483,7 @@
     "file": "miscellaneous/other.json",
     "index": 84,
     "id": "tree-club",
-    "sha256": "1e9e7ca2ed9b9cc649bfa7d35627355ff091b332f1c7591bf333066d4cdbb006",
+    "sha256": "ffe419bc7923dedc2830541474510868eea0f1b5d8a6c8731f34e8cb1b7d9428",
     "item": {
       "id": "tree-club",
       "name": "Tree Club",
@@ -34499,15 +34499,14 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": [],
-      "allowedUnitTypes": ["BattleMech", "OmniMech", "IndustrialMech"]
+      "special": []
     }
   },
   {
     "file": "miscellaneous/other.json",
     "index": 85,
     "id": "girder-club",
-    "sha256": "d22824b46e4b9b1ea0a64146db4e0d9e49de30cf54be13b4f2be172f6527eeb2",
+    "sha256": "eadf3d7629b1211998d878f24350226a62ef3f466dd1a91b5345b8fe3295aeba",
     "item": {
       "id": "girder-club",
       "name": "Girder Club",
@@ -34523,8 +34522,7 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": [],
-      "allowedUnitTypes": ["BattleMech", "OmniMech", "IndustrialMech"]
+      "special": []
     }
   },
   {

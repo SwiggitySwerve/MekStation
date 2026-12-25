@@ -28,6 +28,7 @@ import {
 } from '@/utils/gameplay/gameEvents';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 import { appendEvent } from '@/utils/gameplay/gameSessionEvents';
+import { pivotVehicleTurret } from '@/utils/gameplay/gameSessionVehiclePivot';
 
 import type { IAdaptedUnit } from '../types';
 
@@ -320,12 +321,15 @@ describe('InteractiveSession.pivotTurret (chin turret, local rule)', () => {
       body: { tn: 4, pivot: [] },
     });
 
-    // Turn 3 initiative puts e1 first: p1 may not pivot out of order.
+    // Turn 3 initiative puts e1 first. Where units take turns one by one, p1 may
+    // not pivot before its own; where a side acts as a whole it may.
     const fresh = live(reconstruct(engine.getSession()));
-    const outOfOrder = fresh.getSession();
-    fresh.pivotTurret('p1', Facing.Northeast);
-    expect(fresh.getSession()).toBe(outOfOrder);
-    fresh.applyVolley('e1', []);
+    const quick = fresh.getSession();
+    const oneByOne: IGameSession = {
+      ...quick,
+      currentState: { ...quick.currentState, sequencedTurns: true },
+    };
+    expect(pivotVehicleTurret(oneByOne, 'p1', Facing.Northeast)).toBe(oneByOne);
     const before = fresh.getSession();
     fresh.pivotTurret('p1', Facing.Northeast);
     expect(facingEvents(before, fresh.getSession())).toMatchObject([

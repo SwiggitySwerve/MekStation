@@ -3,7 +3,70 @@ import {
   normalizeFacing,
 } from '@/utils/gameplay/gameSessionTorsoTwist';
 
+import type { IAttackEvent } from './AIPlayerEvents';
 import type { IAIUnitState } from './types';
+
+/** How a plan turns the unit before it fires. */
+export type ITurnPlan = Pick<
+  IAttackEvent['payload'],
+  'flipArms' | 'frontTurretFacing' | 'secondaryFacing' | 'turnMounts'
+>;
+
+/** A retreating unit keeps its torso forward; a turret still covers the rear. */
+export function holdsTorso(attacker: IAIUnitState): boolean {
+  return (
+    attacker.isRetreating === true && attacker.combatStateKind !== 'vehicle'
+  );
+}
+
+/** The turns that make `aimed` out of `attacker`. */
+export function turnPlanOf(
+  attacker: IAIUnitState,
+  aimed: IAIUnitState,
+): ITurnPlan {
+  return {
+    ...(aimed.secondaryFacing !== attacker.secondaryFacing
+      ? { secondaryFacing: aimed.secondaryFacing }
+      : {}),
+    ...(aimed.frontTurretFacing !== attacker.frontTurretFacing
+      ? { frontTurretFacing: aimed.frontTurretFacing }
+      : {}),
+    ...(aimed.armsFlipped && !attacker.armsFlipped ? { flipArms: true } : {}),
+    ...(aimed.turnedMounts
+      ? {
+          turnMounts: aimed.turnedMounts.map(({ weaponId, on }) => ({
+            weaponId,
+            on,
+          })),
+        }
+      : {}),
+  };
+}
+
+/** `attacker` after the turns of its plan. */
+export function turnedAsPlanned(
+  attacker: IAIUnitState,
+  plan: ITurnPlan,
+): IAIUnitState {
+  const { flipArms, frontTurretFacing, secondaryFacing, turnMounts } = plan;
+  const mounts = attacker.mountTurns?.filter(({ on, weaponId }) =>
+    turnMounts?.some((turn) => turn.weaponId === weaponId && turn.on === on),
+  );
+  return {
+    ...attacker,
+    ...(secondaryFacing === undefined ? {} : { secondaryFacing }),
+    ...(frontTurretFacing === undefined ? {} : { frontTurretFacing }),
+    ...(flipArms ? { armsFlipped: true } : {}),
+    ...(mounts?.length
+      ? {
+          mountFacings: Object.assign(
+            { ...attacker.mountFacings },
+            ...mounts.map(({ facings }) => facings),
+          ),
+        }
+      : {}),
+  };
+}
 
 /**
  * `attacker` with its torso, turrets, arms and directional mounts turned to

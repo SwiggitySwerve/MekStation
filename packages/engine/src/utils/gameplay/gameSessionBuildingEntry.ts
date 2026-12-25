@@ -10,8 +10,8 @@ import { FiringArc, GamePhase } from '@/types/gameplay';
 import type {
   IMidMoveCheckResult,
   MidMoveCheckHandler,
-  walkedTo,
 } from './gameSessionMidMoveChecks';
+import type { walkedTo } from './gameSessionMoveStop';
 
 import { fallOnUnitsIn, harmInfantryInBuilding } from './buildingCollapse';
 import { phaseStartTerrain, standingBuildingOf } from './buildingShelter';
