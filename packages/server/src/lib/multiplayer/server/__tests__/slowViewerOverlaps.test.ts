@@ -401,7 +401,8 @@ describe('a slow connection whose receipts start no catch-up', () => {
   it('stays open while its receipts still arrive', async () => {
     await fallBehind(async () => undefined);
     const { streamGeneration } = headOf(slow.frames);
-    // One at a time, long after the 64 that isolate a viewer would allow.
+    // Its queue looks full, so no receipt starts the catch-up yet.
+    block(slow);
     for (const number of [0, 1, 2]) {
       heartbeat();
       await answer();
