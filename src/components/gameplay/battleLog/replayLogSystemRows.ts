@@ -199,7 +199,8 @@ function switchedRow(
       icon: 'status',
       sign: 'sensors',
       actor,
-      text: ghost.targetId ? 'Ghost target' : 'No ghost target',
+      text: ghost.targetId || ghost.secret ? 'Ghost target' : 'No ghost target',
+      ...(ghost.secret ? { result: 'Chosen' } : {}),
       ...(ghost.targetId ? { target: unit(ghost.targetId) } : {}),
     };
   if (ghostTargetSwitch(weaponId) !== undefined)

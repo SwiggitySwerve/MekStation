@@ -128,12 +128,9 @@ export function missileShotContext(
   // Artemis and ATM about the line of fire (MissileWeaponHandler.java:141,
   // ATMHandler.java:213, LRMHandler.java:244, MegaMek 48fcb2f64a1b).
   const targetEcmProtected = getECMProtectedFlag(
-    attacker.position,
-    attacker.side,
-    attackerId,
     target.position,
     target.side,
-    targetId,
+    attacker.side,
     ew,
   );
   return {
