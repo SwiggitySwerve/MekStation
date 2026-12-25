@@ -52,6 +52,7 @@ export function SoloRecoveryPanel({
   const [choice, setChoice] = useState('');
   const [sending, setSending] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const [showEarlier, setShowEarlier] = useState(false);
   const quotes = desk.recovery ?? [];
   // A refreshed desk can drop or requote an order; never keep a stale one.
   const selected = quotes.find((quote) => quote.id === choice);
@@ -191,14 +192,21 @@ export function SoloRecoveryPanel({
             </>
           )}
           {earlier.length > 0 && (
-            <Disclosure title={`Earlier Order Results (${earlier.length})`}>
-              <ol className="space-y-2">
-                {earlier.map((order) => (
-                  <li key={order.id}>
-                    <SoloOrderResults order={order} />
-                  </li>
-                ))}
-              </ol>
+            <Disclosure
+              title={`Earlier Order Results (${earlier.length})`}
+              open={showEarlier}
+              onOpenChange={setShowEarlier}
+            >
+              {/* A long campaign has hundreds: drawn only when looked at. */}
+              {showEarlier && (
+                <ol className="max-h-96 space-y-2 overflow-auto">
+                  {earlier.map((order) => (
+                    <li key={order.id}>
+                      <SoloOrderResults order={order} />
+                    </li>
+                  ))}
+                </ol>
+              )}
             </Disclosure>
           )}
         </div>
