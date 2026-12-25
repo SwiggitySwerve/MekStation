@@ -1,6 +1,9 @@
 import type { ObjectiveSide } from '@/types/scenario/ScenarioInterfaces';
 
-import { clearedInTheOpen } from '@/lib/battle-session/hiddenMinefields';
+import {
+  clearedInTheOpen,
+  isMinefieldFound,
+} from '@/lib/battle-session/hiddenMinefields';
 /**
  * Battle-log sentences for everything outside the move, shoot, damage and
  * heat cycle: explosions, stand-ups, shutdowns, vehicles, infantry,
@@ -186,6 +189,7 @@ const HEX_TARGET: Record<HexTargetKind, string> = {
   building: 'building at',
   ignite: 'hex',
   artillery: 'hex',
+  'micro-bomb': 'hex',
 };
 
 /** What a shot at a hex did; an artillery shell that misses lands elsewhere. */
@@ -491,7 +495,7 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.HexAttackDeclared]: condition<IHexAttackDeclaredPayload>(
     'Shooting at a hex',
     (p, name) =>
-      isBombing(p.targetKind)
+      isBombing(p.targetKind) || p.targetKind === 'micro-bomb'
         ? `${name(p.attackerId)} bombs ${p.hex.q},${p.hex.r}`
         : p.targetKind === 'ignite'
           ? `${name(p.attackerId)} shoots to light ${p.hex.q},${p.hex.r}`
@@ -507,7 +511,7 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.HexAttackResolved]: condition<IHexAttackResolvedPayload>(
     'Shot at a hex',
     (p, name) =>
-      isBombing(p.targetKind)
+      isBombing(p.targetKind) || p.targetKind === 'micro-bomb'
         ? `${name(p.attackerId)}: ${bombText(p)}`
         : p.targetKind === 'ignite'
           ? `${name(p.attackerId)}: ${p.weaponName} ${p.hit ? 'hit' : 'missed'} ${p.hex.q},${p.hex.r}${rollComparison(p.roll, p.toHitNumber)}${lightingText(p)}`
@@ -596,8 +600,8 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
     'Terrain changed',
     (p) => `${TERRAIN_CHANGE_TEXT[p.reason]} at ${p.hex.q},${p.hex.r}`,
   ),
-  // Only a detonation, a field a probe revealed and one a shell cleared in the
-  // open are public. Anything else stays unspecific so the row cannot give a
+  // Only a detonation, a field the viewer's side found and a known one that a
+  // shell cleared are told. Anything else stays unspecific so the row cannot give a
   // hidden field away.
   [GameEventType.MinefieldChanged]: condition<IMinefieldChangedPayload>(
     'Minefield changed',
@@ -605,7 +609,7 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
       (p.operation === 'detonate' || p.reason === 'movement_detonation') &&
       p.hex
         ? `Minefield exploded at ${p.hex.q},${p.hex.r}`
-        : p.reason === 'detection' && p.minefield?.revealed && p.hex
+        : isMinefieldFound(p) && p.hex
           ? `Active probe found a minefield at ${p.hex.q},${p.hex.r}`
           : clearedInTheOpen(p) && p.hex
             ? `Shell cleared the minefield at ${p.hex.q},${p.hex.r}`

@@ -61,6 +61,8 @@ it('names a laser fired in Pulse mode', () => {
 it.each([
   [{ mode: 'Burst2' }, ', Ultra AC/10 fires 2 shots'],
   [{ mode: 'Cluster' }, ', Ultra AC/10 with a cluster round'],
+  [{ weaponName: 'Pop-up Mine', mode: 'Direct' }, ', lays 1 pop-up mine'],
+  [{ weaponName: 'Pop-up Mine', mode: 'Burst3' }, ', lays 3 pop-up mines'],
   [{ mode: 'Direct' }, ''],
   [{ aimedLocation: 'left_leg' }, ', aimed at the Left Leg'],
 ])('says how the gun was fired: %j', (choice, text) => {

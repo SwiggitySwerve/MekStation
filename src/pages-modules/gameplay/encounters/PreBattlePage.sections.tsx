@@ -70,57 +70,21 @@ function useCanonicalUnitNameById(
 
     let cancelled = false;
     const loadUnitNames = async () => {
-      const requestedRefSet = new Set(requestedUnitRefs);
-      try {
-        const { unitSearchService } =
-          await import('@/services/units/UnitSearchService');
-        await unitSearchService.initialize();
-        const nextUnitNameById = new Map<string, string>();
-        for (const ref of requestedUnitRefs) {
-          try {
-            const entry = unitSearchService.getUnitById(ref);
-            if (entry && entry.name.trim().length > 0) {
-              nextUnitNameById.set(ref, entry.name);
-            }
-          } catch {
-            // Skip invalid/unresolvable references without breaking valid siblings
-          }
-        }
-        if (!cancelled) {
-          setUnitNameById(nextUnitNameById);
-        }
-      } catch {
-        try {
-          const { getCanonicalUnitService } =
-            await import('@/services/units/CanonicalUnitService');
-          const canonicalUnits = await getCanonicalUnitService().getIndex({
-            family: 'all',
-          });
-          const nextUnitNameById = new Map<string, string>();
-          for (const entry of canonicalUnits) {
-            const canonicalRef = normalizeUnitReferenceSafe(
-              entry.id,
-              entry.family,
-            );
-            if (
-              canonicalRef &&
-              requestedRefSet.has(canonicalRef) &&
-              entry.name.trim().length > 0
-            ) {
-              nextUnitNameById.set(canonicalRef, entry.name);
-            }
-          }
-          if (!cancelled) {
-            setUnitNameById(nextUnitNameById);
-          }
-        } catch {
-          if (!cancelled) {
-            setUnitNameById(new Map());
-          }
-        }
-      }
+      const { unitSearchService } =
+        await import('@/services/units/UnitSearchService');
+      const labels = await unitSearchService.getLabels(requestedUnitRefs);
+      if (cancelled) return;
+      setUnitNameById(
+        new Map(
+          Array.from(labels, ([ref, { name }]) => [ref, name] as const).filter(
+            ([, name]) => name.trim().length > 0,
+          ),
+        ),
+      );
     };
-    void loadUnitNames();
+    loadUnitNames().catch(() => {
+      if (!cancelled) setUnitNameById(new Map());
+    });
     return () => {
       cancelled = true;
     };

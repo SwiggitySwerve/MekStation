@@ -272,8 +272,6 @@ function runAction(s: IGameSession, action: TurnAction): IGameSession[] | null {
 
 export interface ITurnModelOptions {
   readonly fault?: HarnessFault;
-  /** Invariant names to leave out, to show which check kills a mutant. */
-  readonly omit?: readonly string[];
 }
 
 function applyFault(
@@ -333,10 +331,8 @@ export function turnModelSpec(
     },
     stateKey: (state) =>
       `${state.streetFighter}|${state.session.events.map(eventKey).join('\n')}`,
-    invariants: STATE_INVARIANTS.filter((i) => !options.omit?.includes(i.name)),
-    transitionInvariants: TRANSITION_INVARIANTS.filter(
-      (i) => !options.omit?.includes(i.name),
-    ),
+    invariants: STATE_INVARIANTS,
+    transitionInvariants: TRANSITION_INVARIANTS,
     isTerminal: (state) => isTerminal(model, state),
     checkDeadlocks: true,
     maxStates: model.maxStates,

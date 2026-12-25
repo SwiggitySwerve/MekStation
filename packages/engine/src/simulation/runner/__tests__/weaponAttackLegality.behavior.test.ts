@@ -1272,6 +1272,32 @@ describe('SimulationRunner weapon attack legality (A1 / A2 / A6e / A8a)', () => 
       ]);
       expect(brokenPathRun.random.rollsConsumed).toBe(0);
 
+      // 2b. The same water all the way, with the target on the ice over it.
+      const onIce = runScenario({
+        state: makeState({ p1: attacker, e1: target }),
+        grid: makeGrid({
+          '0,0': { terrain: 'water:1' },
+          '0,-1': { terrain: 'water:1' },
+          '0,-2': {
+            terrain: JSON.stringify([
+              { type: TerrainType.Water, level: 1 },
+              { type: TerrainType.Ice, level: 1 },
+            ]),
+          },
+        }),
+        weaponsByUnit: new Map([
+          ['p1', [torpedo]],
+          ['e1', []],
+        ]),
+        plans: { p1: { targetId: 'e1', weapons: ['srt-4-0'] } },
+      });
+      expect(invalidPayloads(onIce.events)).toEqual([
+        expect.objectContaining({
+          weaponId: 'srt-4-0',
+          details: 'Weapon can only fire underwater.',
+        }),
+      ]);
+
       // 3. Full depth-2 underwater channel: torpedo FIRES, non-torpedo laser is rejected!
       const underwaterGrid = makeGrid({
         '0,0': { terrain: 'water:2' },

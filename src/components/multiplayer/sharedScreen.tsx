@@ -11,6 +11,7 @@ import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
 import { freeForAllName } from '@/components/gameplay/sideLook';
 import { Button } from '@/components/ui';
+import { minefieldEventFor } from '@/lib/battle-session/hiddenMinefields';
 import { filterSealedChoices } from '@/lib/battle-session/sealedChoices';
 import { buildMirrorSessionGated } from '@/lib/multiplayer/mirrorMatchSession';
 import {
@@ -18,7 +19,7 @@ import {
   localSidesFromSeats,
 } from '@/lib/multiplayer/turnOwnership';
 import { GamePhase, GameSide, GameStatus } from '@/types/gameplay';
-import { sidesStanding } from '@/utils/gameplay/battleSides';
+import { battleSides, sidesStanding } from '@/utils/gameplay/battleSides';
 
 import { sideInk, SideMark } from './SidePanel';
 
@@ -44,8 +45,15 @@ function viewOf({ session, events }: IBattleView, side: GameSide): IBattleView {
   const own = new Set(
     session.units.flatMap((unit) => (unit.side === side ? [unit.id] : [])),
   );
-  const visible = filterSealedChoices({ events }, own);
-  if (visible.length === events.length) return { session, events };
+  const reader = { audience: side, sides: battleSides(session.units) };
+  const visible = filterSealedChoices({ events }, own).flatMap(
+    (event) => minefieldEventFor(event, reader) ?? [],
+  );
+  if (
+    visible.length === events.length &&
+    visible.every((event, index) => event === events[index])
+  )
+    return { session, events };
   const gate = buildMirrorSessionGated(visible);
   return gate.kind === 'session'
     ? { session: gate.session, events: gate.events }

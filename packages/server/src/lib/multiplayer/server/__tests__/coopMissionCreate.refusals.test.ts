@@ -621,7 +621,8 @@ describe('co-op mission create refusals leave durable state unchanged', () => {
       campaignId: fixture.entry.campaignId,
       sessionId: fixture.entry.matchId,
       participantId: fixture.host.playerId,
-      revokedAt: FIXTURE_AT,
+      // A removal from before the seat was given would leave it.
+      revokedAt: new Date().toISOString(),
     });
     const before = fixture.census();
     // When

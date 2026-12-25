@@ -10,9 +10,9 @@ import {
   declaredWeaponIdsForTurn,
   getLiveWeaponLegality,
   indirectTrajectoryBlockedReason,
+  weaponTargetBlockedReason,
 } from './attackLegality';
 import { sessionAttackLineOfSight } from './combatProjection.los';
-import { tagTargetBlockedReason } from './designatorMarkers';
 import {
   assertActiveUnit,
   isActivationComplete,
@@ -280,7 +280,7 @@ export const declareAttack: DeclareAttack = (...args) => {
     context.weapons.some(
       (weapon) =>
         weapon.mode === 'Indirect' ||
-        tagTargetBlockedReason(targetUnit, weapon) !== undefined,
+        weaponTargetBlockedReason(targetUnit, weapon) !== undefined,
     )
   ) {
     const board = grid ?? recordedSessionGrid(session);
