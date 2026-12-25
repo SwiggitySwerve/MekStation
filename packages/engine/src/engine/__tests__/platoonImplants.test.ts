@@ -9,6 +9,7 @@ import {
   type IDamageAppliedPayload,
   type IGameEvent,
 } from '@/types/gameplay';
+import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import {
   createDamageAppliedEvent,
   createPilotHitEvent,
@@ -83,6 +84,35 @@ describe('suicide implants', () => {
     expect(dealt).toBe(Math.round(men * 0.57));
     expect(units(battle).attacker.destroyed).toBe(true);
     expect(units(battle).attacker.structure.platoon).toBe(0);
+  });
+
+  it('explode the fuel tank the platoon stands on', () => {
+    const { q, r } = units(armed(PLATOON)).attacker.position;
+    const features = [
+      {
+        type: TerrainType.Building,
+        level: 1,
+        constructionFactor: 5,
+        fuelTankElevation: 1,
+        fuelTankMagnitude: 20,
+      },
+    ];
+    const battle = catalogBattle(PLATOON, 0, undefined, [], {
+      abilities,
+      terrain: [{ q, r, features }],
+    });
+    const men = units(battle).attacker.structure.platoon!;
+    const events = detonate(battle);
+    expect(
+      damageTo(events, 'target').reduce((sum, { damage }) => sum + damage, 0),
+    ).toBe(Math.round(men * 0.57) + 20);
+    expect(
+      events.filter(
+        ({ type, actorId }) =>
+          type === GameEventType.UnitDestroyed && actorId === 'attacker',
+      ),
+    ).toHaveLength(1);
+    expect(units(battle).attacker.destroyed).toBe(true);
   });
 
   it('do no damage at a distance', () => {

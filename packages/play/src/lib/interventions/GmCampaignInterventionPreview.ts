@@ -18,6 +18,7 @@ import {
   correctUnitCondition,
   unitConditionSummary,
 } from '@/lib/campaign/repair/unitConditionCorrection';
+import { salvagePool } from '@/lib/campaign/salvage/storedSalvage';
 import { formatCBills } from '@/types/campaign/Money';
 import { Money } from '@/types/campaign/Money';
 import { TransactionType } from '@/types/campaign/Transaction';
@@ -106,7 +107,9 @@ function buildSalvageAllocationEffect(
     );
   }
 
-  const before = state.salvageAllocations?.[correction.matchId];
+  const stored = state.salvageAllocations?.[correction.matchId];
+  // The correction may change the awards, so the pool stands on its own.
+  const before = stored && { ...stored, pool: salvagePool(stored) };
   const after = resolveObjectCorrection({
     before,
     replacement: correction.allocation,

@@ -308,7 +308,10 @@ export function advanceInteractiveSessionPhase(
   if (session.currentState.phase === GamePhase.End) {
     const grid = context.grid?.();
     const sinceEnd = session.events.length;
-    const blown = resolveDemolition(session, grid);
+    const blown = resolveDemolition(session, {
+      d6Roller: context.d6RollerForResolvers() ?? missingDiceRoller,
+      grid,
+    });
     applyChangedSessionTerrain(grid, session, blown);
     session = blown;
     // Drain the PSR queue for

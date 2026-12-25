@@ -5,7 +5,10 @@
  */
 
 import type { IAdaptedUnit } from '@/engine/types';
-import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
+import type {
+  IMatchMeta,
+  IMatchStore,
+} from '@/lib/multiplayer/server/IMatchStore';
 import type { IGameEvent, IGameUnit } from '@/types/gameplay';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
@@ -126,7 +129,7 @@ export function isolationMatchMeta(
  */
 export async function isolationLiveHost(
   matchId: string,
-  store: InMemoryMatchStore,
+  store: IMatchStore,
 ): Promise<ServerMatchHost> {
   const host = ServerMatchHost.create(matchId, store, {
     mapRadius: 6,

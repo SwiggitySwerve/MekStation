@@ -12,6 +12,7 @@ import {
   type IUnitConditionValue,
   unitConditionValues,
 } from '@/lib/campaign/repair/unitConditionCorrection';
+import { salvagePool } from '@/lib/campaign/salvage/storedSalvage';
 
 /** Corrections that act on one campaign record the GM picks. */
 export type GmRecordFixType = 'repair' | 'salvage' | 'unit-condition';
@@ -64,9 +65,9 @@ export function gmFixTargets(
       })),
     salvage: Object.entries(campaign.salvageAllocations ?? {})
       .filter(([, allocation]) => !allocation.processed)
-      .map(([matchId, { pool }]) => ({
+      .map(([matchId, allocation]) => ({
         id: matchId,
-        label: battleLabel(campaign, pool),
+        label: battleLabel(campaign, salvagePool(allocation)),
       })),
     'unit-condition': Object.values(campaign.unitCombatStates ?? {}).map(
       (state) => ({
