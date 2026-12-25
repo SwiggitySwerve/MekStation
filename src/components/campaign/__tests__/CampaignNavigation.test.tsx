@@ -1,4 +1,10 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 /**
  * Campaign Navigation — Bays group tests
  *
@@ -94,10 +100,8 @@ describe('CampaignNavigation — Bays group', () => {
     render(
       <CampaignNavigation campaignId="campaign-1" currentPage="dashboard" />,
     );
-    expect(screen.getByText('Dashboard')).toBeInTheDocument();
-    expect(screen.getByText('Personnel')).toBeInTheDocument();
-    expect(screen.getByText('Forces')).toBeInTheDocument();
-    expect(screen.getByText('Missions')).toBeInTheDocument();
+    for (const name of ['Dashboard', 'Personnel', 'Forces', 'Missions'])
+      expect(screen.getByRole('link', { name })).toBeInTheDocument();
   });
 });
 
@@ -181,6 +185,92 @@ describe('CampaignNavigation — Command group', () => {
     expect(
       within(commandGroup).getByText('Personnel & Hiring'),
     ).not.toHaveAttribute('aria-current');
+  });
+});
+
+describe('the section button of a phone', () => {
+  const button = () => screen.getByRole('button', { name: /^Section:/ });
+
+  it('names the current page and its place among all of them', () => {
+    render(
+      <CampaignNavigation campaignId="campaign-1" currentPage="finances" />,
+    );
+    expect(screen.getAllByRole('link', { name: /^(?!Back)/ })).toHaveLength(18);
+    expect(button()).toHaveAccessibleName(
+      'Section: Finances & Loans, 11 of 18',
+    );
+    expect(button()).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('opens every page, those of Bays and Command under their names', () => {
+    render(
+      <CampaignNavigation campaignId="campaign-1" currentPage="finances" />,
+    );
+    fireEvent.click(button());
+    expect(button()).toHaveAttribute('aria-expanded', 'true');
+    for (const name of ['Bays', 'Command'])
+      expect(screen.getByRole('group', { name })).toHaveAttribute('open');
+    expect(
+      screen.getByRole('link', { name: 'Finances & Loans' }),
+    ).toHaveFocus();
+
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect(button()).toHaveAttribute('aria-expanded', 'false');
+    expect(button()).toHaveFocus();
+    expect(screen.getByRole('group', { name: 'Bays' })).not.toHaveAttribute(
+      'open',
+    );
+  });
+
+  it('closes when a page is chosen', () => {
+    render(
+      <CampaignNavigation campaignId="campaign-1" currentPage="finances" />,
+    );
+    fireEvent.click(button());
+    const link = screen.getByRole('link', { name: 'Forces' });
+    link.addEventListener('click', (event) => event.preventDefault());
+    fireEvent.click(link);
+    expect(button()).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('has the way back to the campaign beside it, but not on the dashboard', () => {
+    const { rerender } = render(
+      <CampaignNavigation campaignId="campaign-1" currentPage="finances" />,
+    );
+    expect(
+      screen.getByRole('link', { name: 'Back to Campaign' }),
+    ).toHaveAttribute('href', '/gameplay/campaigns/campaign-1');
+
+    rerender(
+      <CampaignNavigation campaignId="campaign-1" currentPage="dashboard" />,
+    );
+    expect(screen.queryByRole('link', { name: 'Back to Campaign' })).toBeNull();
+
+    rerender(
+      <CampaignNavigation
+        campaignId="campaign-1"
+        currentPage="dashboard"
+        belowCurrentPage
+      />,
+    );
+    expect(
+      screen.getByRole('link', { name: 'Back to Campaign' }),
+    ).toBeInTheDocument();
+  });
+
+  it('leaves the co-op badge outside the list, so it shows while closed', () => {
+    render(
+      <CampaignNavigation
+        campaignId="campaign-1"
+        currentPage="missions"
+        coopSession={createGuestCoopSession('match-host', 'GUEST1')}
+      />,
+    );
+    expect(
+      document
+        .getElementById(button().getAttribute('aria-controls')!)!
+        .contains(screen.getByTestId('coop-session-badge')),
+    ).toBe(false);
   });
 });
 

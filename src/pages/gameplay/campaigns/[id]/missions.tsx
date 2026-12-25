@@ -274,6 +274,7 @@ export default function MissionsPage(): React.ReactElement {
       subtitle={campaign.name}
       maxWidth="wide"
       breadcrumbs={shell.breadcrumbs}
+      hideBreadcrumbsOnPhone
     >
       {/* Navigation Tabs */}
       <CampaignNavigation
