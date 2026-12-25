@@ -249,6 +249,7 @@ export function applyExplosion(
   if (seatFires) {
     entering = hurtPilot(state);
     const ejection = resolveEjection(entryAt(entering.units, targetId), {
+      phase: entering.phase,
       ...recordedBattlefield(events, entering),
       reason: 'automatic',
       turn: state.turn,
@@ -267,7 +268,7 @@ export function applyExplosion(
 
   const cascade = resolveExplosionDamage({
     unit,
-    damageState: buildDamageState(unit),
+    damageState: buildDamageState(unit, entering.phase),
     location: explosion.location,
     totalDamage: explosion.damage,
     d6Roller,

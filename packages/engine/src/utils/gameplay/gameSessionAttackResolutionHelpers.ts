@@ -20,6 +20,7 @@ import type { ICreateUnitDestroyedEventInput } from './gameEvents/status';
 import { buildDefaultComponentDamageState } from './componentDamage';
 import { skillsInBattle } from './crewSeats';
 import { cowlArmorAgainst } from './damage/cowl';
+import { coreRollIn } from './damage/pilot';
 import {
   createComponentDestroyedEvent,
   createCriticalHitEvent,
@@ -235,6 +236,7 @@ const DEFAULT_REAR_ARMOR: Record<
 /** What a hit on the unit reads, without its critical slots. */
 export function buildDamageStateWithoutCriticals(
   unit: IUnitGameState,
+  phase: GamePhase,
   attackerPosition?: IHexCoordinate,
 ): IUnitDamageState {
   const armorRecord = unit.armor as CombatLocationValues;
@@ -262,6 +264,7 @@ export function buildDamageStateWithoutCriticals(
     pilotAbilities: unit.abilities,
     neuralInterfaceActive: unit.neuralInterfaceActive,
     edgePointsRemaining: unit.edgePointsRemaining,
+    coreRoll: coreRollIn(unit, phase),
     unitId: unit.id,
     destroyed: unit.destroyed,
     ...shieldFacts(unit),
@@ -275,10 +278,11 @@ export function buildDamageStateWithoutCriticals(
  */
 export function buildDamageStateFromUnit(
   unit: IUnitGameState,
+  phase: GamePhase,
   attackerPosition?: IHexCoordinate,
 ): IUnitDamageState {
   return {
-    ...buildDamageStateWithoutCriticals(unit, attackerPosition),
+    ...buildDamageStateWithoutCriticals(unit, phase, attackerPosition),
     criticalContext: {
       unitId: unit.id,
       manifest: criticalSlotsNow(unit),

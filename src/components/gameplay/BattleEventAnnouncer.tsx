@@ -11,6 +11,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 
 import type {
+  IConsciousnessRolledPayload,
   IGameEvent,
   IPilotHitPayload,
   IUnitDestroyedPayload,
@@ -38,6 +39,8 @@ function spokenRank(event: IGameEvent): number | null {
       if (isPilotKilled(payload)) return 1;
       return isPilotUnconscious(payload) ? 4 : null;
     }
+    case GameEventType.ConsciousnessRolled:
+      return (event.payload as IConsciousnessRolledPayload).awake ? null : 4;
     case GameEventType.AmmoExplosion:
       return 2;
     case GameEventType.LocationDestroyed:

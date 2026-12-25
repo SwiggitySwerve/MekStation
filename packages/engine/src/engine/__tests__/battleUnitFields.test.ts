@@ -78,6 +78,7 @@ const SOURCE = {
   coreJamClearing: 'scenario',
   coreAutocannonHits: 'scenario',
   coreFlamers: 'scenario',
+  coreConsciousness: 'scenario',
   designatedClusterWeaponType: 'pilot',
   designatedUnitType: 'pilot',
   commandsForce: 'pilot',

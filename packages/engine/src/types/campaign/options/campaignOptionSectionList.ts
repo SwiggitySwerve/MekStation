@@ -274,6 +274,7 @@ export const CAMPAIGN_OPTION_SECTIONS: readonly IOptionSection[] = [
       { key: 'coreLargeInMelee' },
       { key: 'coreShieldBlows' },
       { key: 'cappedAmmoExplosions' },
+      { key: 'coreConsciousness' },
       { key: 'coreAutocannonHits' },
       { key: 'coreJamClearing' },
       { key: 'atmGroupsOfSix' },

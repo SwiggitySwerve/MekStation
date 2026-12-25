@@ -17,6 +17,7 @@
   "packages/server/src/lib/multiplayer/server/__tests__/hostedBloodStalker.test.ts": 4000,
   "packages/server/src/lib/multiplayer/server/__tests__/secretGhostTargets.test.ts": 4000,
   "packages/engine/src/engine/__tests__/battleMission.scenario.test.ts": 7000,
+  "packages/engine/src/engine/__tests__/coreConsciousness.scenario.test.ts": 4000,
   "packages/engine/src/engine/__tests__/bridgeCollapse.scenario.test.ts": 3500,
   "packages/engine/src/engine/__tests__/buildingInfernos.scenario.test.ts": 3000,
   "packages/engine/src/engine/__tests__/fuelTankBlast.scenario.test.ts": 3500,

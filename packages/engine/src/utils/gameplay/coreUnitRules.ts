@@ -2,6 +2,7 @@ import type { IUnitGameState } from '@/types/gameplay';
 
 import {
   usesCoreAutocannonHits,
+  usesCoreConsciousness,
   usesCoreFlamers,
   usesCoreJamClearing,
   usesCoreLegDamage,
@@ -15,6 +16,7 @@ const UNIT_RULES = {
   coreJamClearing: usesCoreJamClearing,
   coreAutocannonHits: usesCoreAutocannonHits,
   coreFlamers: usesCoreFlamers,
+  coreConsciousness: usesCoreConsciousness,
 } as const;
 
 /**

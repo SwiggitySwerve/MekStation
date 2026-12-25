@@ -61,6 +61,7 @@ import {
   type StructureKind,
   type IHexAttackResolvedPayload,
   type IPilotWakeUpRolledPayload,
+  type IConsciousnessRolledPayload,
   type IStartupAttemptPayload,
   type IStealthBonusPayload,
   type ISwarmAttachedPayload,
@@ -598,6 +599,11 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
     'Pilot recovery',
     (p) =>
       `${p.crewRole ?? 'Pilot'} ${p.awake ? 'came to' : 'still unconscious'}${rollComparison(p.roll, p.targetNumber)}`,
+  ),
+  [GameEventType.ConsciousnessRolled]: condition<IConsciousnessRolledPayload>(
+    'Consciousness roll',
+    (p) =>
+      `${p.crewRole ?? 'Pilot'} ${p.awake ? 'stayed conscious' : 'knocked unconscious'}${rollComparison(p.roll, p.targetNumber)}${p.edgeSupersededRoll === undefined ? '' : `, Edge replaced a ${p.edgeSupersededRoll}`}`,
   ),
   [GameEventType.StartupAttempt]: condition<IStartupAttemptPayload>(
     'Restart attempt',

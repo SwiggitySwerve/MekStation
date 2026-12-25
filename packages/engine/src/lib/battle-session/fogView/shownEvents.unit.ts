@@ -20,6 +20,7 @@ import type {
   INeuralInterfaceStateChangedPayload,
   IPilotHitPayload,
   IPilotWakeUpRolledPayload,
+  IConsciousnessRolledPayload,
   IPSRResolvedPayload,
   IPSRTriggeredPayload,
   IRadicalHeatSinksCheckedPayload,
@@ -264,6 +265,19 @@ export const UNIT_RULES = {
       awake: 'exact',
       crewRole: 'exact',
     } satisfies Record<keyof IPilotWakeUpRolledPayload, Field>,
+    'exact',
+  ),
+  [GameEventType.ConsciousnessRolled]: unitRule(
+    {
+      unitId: 'contact',
+      targetNumber: 'exact',
+      roll: 'exact',
+      awake: 'exact',
+      crewRole: 'exact',
+      edgeSupersededRoll: 'exact',
+      edgeTrigger: 'exact',
+      edgePointsRemaining: 'exact',
+    } satisfies Record<keyof IConsciousnessRolledPayload, Field>,
     'exact',
   ),
   [GameEventType.AmmoExplosion]: unitRule({

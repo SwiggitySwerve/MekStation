@@ -23,6 +23,7 @@ import {
   PROBES_THROUGH_WOODS,
   PRONE_ONE_ARM,
   SHIELD_BLOWS,
+  ONE_CONSCIOUSNESS_ROLL,
   SIMPLER_SEATBELT,
   SPRINTING,
   STARTING_FIRES,
@@ -255,6 +256,14 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
     description: BLOODHOUND_BEATS_ECM.description,
     type: 'boolean',
     defaultValue: defaults.coreProbeEcm ?? false,
+  },
+  coreConsciousness: {
+    key: 'coreConsciousness',
+    group: OptionGroupId.Combat,
+    label: ONE_CONSCIOUSNESS_ROLL.label,
+    description: ONE_CONSCIOUSNESS_ROLL.description,
+    type: 'boolean',
+    defaultValue: defaults.coreConsciousness ?? false,
   },
   walkBackwardsLevels: {
     key: 'walkBackwardsLevels',

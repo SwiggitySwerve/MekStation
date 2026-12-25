@@ -303,6 +303,7 @@ export interface ICampaignOptions
   readonly coreC3UnderEcm?: boolean;
   readonly coreProbeSmoke?: boolean;
   readonly coreProbeEcm?: boolean;
+  readonly coreConsciousness?: boolean;
   readonly walkBackwardsLevels?: boolean;
   /** Set to let 'Mechs sprint (TacOps, see `movement/sprint.ts`). */
   readonly tacopsSprint?: boolean;

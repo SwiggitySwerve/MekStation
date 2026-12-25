@@ -23,7 +23,6 @@ import type {
 import type { D6Roller } from './diceTypes';
 
 import { buildDefaultComponentDamageState } from './componentDamage';
-import { crewRoster } from './crewSeats';
 import { applyActuatorHit } from './criticalHitResolution/actuatorEffects';
 import { ENGINE_DESTRUCTION_THRESHOLD } from './criticalHitResolution/constants';
 import {
@@ -32,6 +31,7 @@ import {
 } from './criticalHitResolution/slotEffectPredicates';
 import {
   PILOT_DEATH_WOUND_THRESHOLD,
+  consciousnessOptions,
   resolvePilotConsciousnessCheck,
 } from './damage';
 import { hitKindArmorFor } from './damage/specialArmor';
@@ -264,13 +264,7 @@ export function resolveSuffocation(
       unit.abilities ?? [],
       d6Roller,
       unit.pilotToughness,
-      {
-        edgePointsRemaining: unit.edgePointsRemaining,
-        turn: session.currentState.turn,
-        unitId: unit.id,
-        pilotConscious: unit.pilotConscious,
-        crew: crewRoster(unit),
-      },
+      consciousnessOptions(unit, session.currentState.turn, GamePhase.End),
     );
     next = appendEvent(
       next,

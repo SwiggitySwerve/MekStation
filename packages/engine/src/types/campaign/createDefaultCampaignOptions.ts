@@ -212,6 +212,7 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     coreC3UnderEcm: false,
     coreProbeSmoke: false,
     coreProbeEcm: false,
+    coreConsciousness: false,
     walkBackwardsLevels: false,
     tacopsSprint: false,
     narcImprovesToHit: false,

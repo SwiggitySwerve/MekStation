@@ -835,6 +835,8 @@ export interface IUnitGameState {
   readonly coreAutocannonHits?: true;
   /** Set only when the battle plays the Core rule for flamers. */
   readonly coreFlamers?: true;
+  /** Set only when the battle plays one consciousness roll a phase. */
+  readonly coreConsciousness?: true;
   /** The battle's gravity, unless it is 1 G. */
   readonly gravity?: number;
   /** The battle's air, wind and temperature, unless all are ordinary. */

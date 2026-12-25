@@ -19,9 +19,11 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { AUTO_EJECT_OFF } from './autoEjectOff';
 import { isRepresentedAerospaceAirborne } from './combatAirborne';
-import { crewRoster } from './crewSeats';
 import { PILOT_DEATH_WOUND_THRESHOLD } from './damage/constants';
-import { resolvePilotConsciousnessCheck } from './damage/pilot';
+import {
+  consciousnessOptions,
+  resolvePilotConsciousnessCheck,
+} from './damage/pilot';
 import { defaultD6Roller, roll2d6, type D6Roller } from './diceTypes';
 import { foliageLevel } from './foliage';
 import { createPilotHitEvent, createUnitEjectedEvent } from './gameEvents';
@@ -150,6 +152,7 @@ function ejectionHits(unit: IUnitGameState, margin: number): number {
 export interface IEjectionInput {
   readonly reason: IUnitEjectedPayload['reason'];
   readonly turn: number;
+  readonly phase: GamePhase;
   readonly grid?: IHexGrid;
   readonly conditions?: IEnvironmentalConditions;
   readonly d6Roller?: D6Roller;
@@ -171,7 +174,7 @@ export function resolveEjection(
 ): IEjection | undefined {
   if (!getUnitOperability(unit).onField || !hasEjectionSystem(unit))
     return undefined;
-  const { d6Roller = defaultD6Roller, reason, turn } = input;
+  const { d6Roller = defaultD6Roller, phase, reason, turn } = input;
   if (!rollsToEject(unit))
     return { ejected: { unitId: unit.id, turn, reason } };
 
@@ -203,13 +206,7 @@ export function resolveEjection(
     unit.abilities ?? [],
     d6Roller,
     unit.pilotToughness,
-    {
-      edgePointsRemaining,
-      turn,
-      unitId: unit.id,
-      pilotConscious: unit.pilotConscious,
-      crew: crewRoster(unit),
-    },
+    { ...consciousnessOptions(unit, turn, phase), edgePointsRemaining },
   );
   return {
     ejected,
@@ -291,6 +288,7 @@ export function ejectionEvents(
   const ejection =
     unit &&
     resolveEjection(unit, {
+      phase: session.currentState.phase,
       ...recorded,
       ...input,
       turn,

@@ -205,6 +205,7 @@ const STATE_FIELDS = {
   coreJamClearing: 'exact',
   coreAutocannonHits: 'exact',
   coreFlamers: 'exact',
+  coreConsciousness: 'exact',
   gravity: 'exact',
   airConditions: 'exact',
   cowlDamage: 'exact',

@@ -604,6 +604,7 @@ function applyHitGroup(
   const damageState = {
     ...buildDamageStateFromUnit(
       targetStateForDamage,
+      currentSession.currentState.phase,
       currentSession.currentState.units[input.attackerId]?.position,
     ),
     turn: input.turn,

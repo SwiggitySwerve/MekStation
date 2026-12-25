@@ -34,7 +34,10 @@ import { resolveAircraftExplosionPilotDamage } from './ammoTracking/pilotDamage'
 import { GUN_DAMAGED } from './autocannonHolds';
 import { isPopUpMineLauncher } from './battlearmor/popUpMines';
 import { PILOT_DEATH_WOUND_THRESHOLD } from './damage/constants';
-import { resolvePilotConsciousnessCheck } from './damage/pilot';
+import {
+  consciousnessOptions,
+  resolvePilotConsciousnessCheck,
+} from './damage/pilot';
 import { tracksHeat } from './damage/plasmaCannon';
 import { weaponHitKind } from './damage/specialArmor';
 import {
@@ -327,6 +330,7 @@ function emitEjection(
 ): IUnitGameState {
   const recorded = recordedBattlefield(output.history, {});
   const ejection = resolveEjection(unit, {
+    phase: output.phase,
     ...recorded,
     grid: grid ?? recorded.grid,
     reason: 'automatic',
@@ -440,12 +444,7 @@ function emitPilotHit(
     abilities,
     d6Roller,
     unit.pilotToughness,
-    {
-      edgePointsRemaining: unit.edgePointsRemaining,
-      turn: output.turn,
-      unitId: unit.id,
-      pilotConscious: unit.pilotConscious,
-    },
+    consciousnessOptions(unit, output.turn, output.phase),
   );
   output.emit(
     createPilotHitEvent({

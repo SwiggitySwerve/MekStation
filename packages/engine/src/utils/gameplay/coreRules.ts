@@ -21,6 +21,7 @@ export const CORE_ANTI_MISSILE = 'core_anti_missile';
 export const CORE_C3_UNDER_ECM = 'core_c3_under_ecm';
 export const CORE_PROBE_SMOKE = 'core_probe_smoke';
 export const CORE_PROBE_ECM = 'core_probe_ecm';
+export const CORE_CONSCIOUSNESS = 'core_consciousness';
 
 /** Whether a destroyed hip costs 1 MP and a 'Mech short a leg can still run. */
 export function usesCoreLegDamage(
@@ -125,6 +126,13 @@ export function usesCoreC3UnderEcm(
   optionalRules: readonly string[] | undefined,
 ): boolean {
   return optionalRules?.includes(CORE_C3_UNDER_ECM) ?? false;
+}
+
+/** Whether a wounded pilot rolls once at the end of the phase to stay awake. */
+export function usesCoreConsciousness(
+  optionalRules: readonly string[] | undefined,
+): boolean {
+  return optionalRules?.includes(CORE_CONSCIOUSNESS) ?? false;
 }
 
 /** Whether the Core water rules apply. */

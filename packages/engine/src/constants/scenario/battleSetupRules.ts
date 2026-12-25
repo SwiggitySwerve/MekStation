@@ -12,6 +12,7 @@ import {
   CORE_AUTOCANNON_HITS,
   CORE_C3_UNDER_ECM,
   CORE_FLAMERS,
+  CORE_CONSCIOUSNESS,
   CORE_IMMOBILE_CHARGE,
   CORE_JAM_CLEARING,
   CORE_LARGE_IN_MELEE,
@@ -202,6 +203,13 @@ export const BLOODHOUND_BEATS_ECM: IBattleSetupRule = {
     'A Bloodhound probe works under any ECM but an Angel suite. A Beagle probe loses that and any enemy ECM stops it.',
 };
 
+export const ONE_CONSCIOUSNESS_ROLL: IBattleSetupRule = {
+  id: CORE_CONSCIOUSNESS,
+  label: 'One Consciousness Roll',
+  description:
+    'A wounded pilot rolls once at the end of the phase to stay conscious, against all wounds, instead of once for each wound. Wounds taken while moving are rolled for at once.',
+};
+
 export const BACKWARDS_BETWEEN_LEVELS: IBattleSetupRule = {
   id: WALK_BACKWARDS_LEVELS,
   label: 'Walk Backwards Up or Down',
@@ -255,6 +263,7 @@ export const CORE_RULE_GROUPS: readonly IBattleRuleGroup[] = [
     name: 'Weapons and Damage',
     rules: [
       CAPPED_EXPLOSIONS,
+      ONE_CONSCIOUSNESS_ROLL,
       TOUGHER_AUTOCANNONS,
       FIGHT_WHILE_CLEARING,
       ATM_GROUPS,
