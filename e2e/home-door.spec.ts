@@ -99,6 +99,11 @@ test('a friend joins the battle over the home network with the code', async ({
     };
     await enterAsEve({ url, code });
     await expect(door).toContainText('Eve');
+    // The door serves an outsider nothing more once the battle runs, not even
+    // the rest of a page that is still loading.
+    await expect(eve.getByTestId('multiplayer-lobby-full')).toBeVisible({
+      timeout: 30_000,
+    });
 
     await markReady(host, 'alpha-1');
     await markReady(friend, 'bravo-1');

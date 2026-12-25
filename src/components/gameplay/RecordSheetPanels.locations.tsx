@@ -26,15 +26,12 @@ interface LocationStatusRowProps {
   /** The table has no rear column, so the row has no rear cell. */
   noRearColumn?: boolean;
   /**
-   * Per `add-damage-feedback-ui` task 2.4: monotonic count of
-   * `DamageApplied` events this unit has absorbed at this location.
-   * Each increment flashes the armor numbers for 400ms, then the
+   * Monotonic count of `DamageApplied` events this unit has absorbed at this
+   * location. Each increment flashes the armor numbers for 400ms, then the
    * structure number for 400ms.
    *
-   * Per spec scenario "Unselected unit's damage does not animate" the
-   * parent (`RecordSheetDisplay`) only passes a non-zero count for
-   * the currently-selected unit — unselected units see no counter
-   * increment because the parent keys the projection by unitId.
+   * The parent (`RecordSheetDisplay`) counts only the events of the unit
+   * it shows, so damage to another unit does not animate.
    */
   damageHitCount?: number;
 }
