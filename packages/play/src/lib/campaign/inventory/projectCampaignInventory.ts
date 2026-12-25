@@ -35,25 +35,6 @@ import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { isTrooperLocation } from '@/utils/gameplay/infantry/smallUnitLocations';
 
 // =============================================================================
-// Projection Inputs
-// =============================================================================
-
-/**
- * Campaign extension fields the inventory projection reads. All
- * optional — a campaign with no battles fought has none of them, and
- * the projection yields an empty inventory.
- */
-export interface IInventoryProjectionSources {
-  /** Per-location repair tickets (from `repairQueueBuilderProcessor`). */
-  readonly repairQueue?: readonly IRepairTicket[];
-  /** Per-battle salvage allocations (from `salvageProcessor`). */
-  readonly salvageAllocations?: Readonly<Record<string, ISalvageAllocation>>;
-}
-
-/** Campaign narrowed to the projection's read surface. */
-export type ICampaignForInventory = ICampaign & IInventoryProjectionSources;
-
-// =============================================================================
 // Repair Bay Projection
 // =============================================================================
 
@@ -248,12 +229,10 @@ export function projectCampaignInventory(
   rosterPilots: readonly ICampaignRosterEntry[],
   generatedAt: string,
 ): ICampaignInventory {
-  const extended = campaign as ICampaignForInventory;
-
-  const repairBay = projectRepairBay(extended.repairQueue ?? []);
+  const repairBay = projectRepairBay(campaign.repairQueue ?? []);
   const salvageBay = projectSalvageBay(
     campaign,
-    extended.salvageAllocations ?? {},
+    campaign.salvageAllocations ?? {},
   );
   const medicalBay = projectMedicalBay(rosterPilots);
 

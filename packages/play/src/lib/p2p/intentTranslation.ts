@@ -71,7 +71,7 @@ import {
   translatePassActivation,
 } from './intentTranslationCommandTranslators';
 import {
-  asEjectPayload,
+  asUnitIdPayload,
   asPhysicalPayload,
   asRequestSpotPayload,
   asTorsoTwistPayload,
@@ -423,7 +423,7 @@ function translateEject(
   session: IGameSession,
   authority: IIntentTranslationAuthorityContext | undefined,
 ): IntentTranslationResult {
-  const payload = asEjectPayload(intent.payload);
+  const payload = asUnitIdPayload(intent.payload);
   if (!payload) {
     return { ok: false, reason: 'malformed-payload' };
   }

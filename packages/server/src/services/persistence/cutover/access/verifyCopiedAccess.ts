@@ -13,10 +13,13 @@
  *
  * @see docs/CAMPAIGN-HOUSE-RULES.md (Phase 5)
  */
-import { canonicalJson, sha256Hex } from '../sqlite/sqliteCanonical';
+import {
+  canonicalJson,
+  compareText,
+  sha256Hex,
+} from '../sqlite/sqliteCanonical';
 import {
   CAMPAIGN_ACCESS_TABLES,
-  compare,
   createAccessContext,
   MATCH_SESSION_TABLE,
 } from './accessContext';
@@ -54,7 +57,7 @@ export function verifyCopiedAccess(
   ) as string[];
   if (context.matches && !context.matches.has(MATCH_SESSION_TABLE))
     absentTables.push(MATCH_SESSION_TABLE);
-  absentTables.sort(compare);
+  absentTables.sort(compareText);
 
   const issues = context.issues.sorted();
   const counts = {
@@ -68,7 +71,9 @@ export function verifyCopiedAccess(
   const tables = [
     ...context.campaign.digestsRead(),
     ...(context.matches?.digestsRead() ?? []),
-  ].sort((a, b) => compare(`${a.store}\0${a.table}`, `${b.store}\0${b.table}`));
+  ].sort((a, b) =>
+    compareText(`${a.store}\0${a.table}`, `${b.store}\0${b.table}`),
+  );
   const clean = issues.length === 0;
   return {
     format: COPIED_ACCESS_REPORT_FORMAT,

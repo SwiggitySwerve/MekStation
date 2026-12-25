@@ -159,6 +159,7 @@ import {
 } from './DurableMatchStore.supersede';
 import {
   insertViewerDeliveryRecord,
+  insertViewerDeliveryRecords,
   selectViewerDeliveryRecords,
   VIEWER_DELIVERY_ACK_SCHEMA_SQL,
   VIEWER_DELIVERY_SCHEMA_SQL,
@@ -1706,6 +1707,12 @@ export class DurableMatchStore
     record: IViewerDeliveryRecord,
   ): Promise<void> => {
     insertViewerDeliveryRecord(this.db, record);
+  };
+
+  appendViewerDeliveryRecords = async (
+    records: readonly IViewerDeliveryRecord[],
+  ): Promise<void> => {
+    insertViewerDeliveryRecords(this.db, records);
   };
 
   listViewerDeliveryRecords = async (

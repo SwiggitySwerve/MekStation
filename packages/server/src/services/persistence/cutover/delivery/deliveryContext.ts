@@ -70,7 +70,3 @@ export const int = (row: ISqliteLinkRow, column: string): number | null =>
 
 export const str = (row: ISqliteLinkRow, column: string): string | null =>
   text(row.cells[column]);
-
-export function compareText(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
-}

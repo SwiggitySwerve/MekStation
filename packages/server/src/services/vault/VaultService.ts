@@ -4,11 +4,9 @@ import type {
   ShareableContentType,
   PermissionLevel,
   ContentCategory,
-  IPermissionGrant,
 } from '@/types/vault';
 
 import { createSingleton } from '@/services/core/createSingleton';
-import * as publicOps from '@/services/vault/VaultService.public';
 
 import {
   type PermissionService,
@@ -232,67 +230,6 @@ export class VaultService {
       contactFriendCode,
       newLevel,
     );
-  };
-
-  readonly makePublic = async (
-    itemId: string,
-    itemType: ShareableContentType,
-    level: PermissionLevel = 'read',
-  ): Promise<boolean> => {
-    return publicOps.makePublic(
-      this.permissionService,
-      itemId,
-      itemType,
-      level,
-    );
-  };
-
-  readonly makeFolderPublic = async (
-    folderId: string,
-    level: PermissionLevel = 'read',
-  ): Promise<boolean> => {
-    return publicOps.makeFolderPublic(
-      this.folderRepo,
-      this.permissionService,
-      folderId,
-      level,
-    );
-  };
-
-  readonly makeCategoryPublic = async (
-    category: ContentCategory,
-    level: PermissionLevel = 'read',
-  ): Promise<boolean> => {
-    return publicOps.makeCategoryPublic(
-      this.permissionService,
-      category,
-      level,
-    );
-  };
-
-  readonly removePublicAccess = async (
-    itemId: string,
-    itemType: ShareableContentType,
-  ): Promise<boolean> => {
-    return publicOps.removePublicAccess(
-      this.permissionService,
-      itemId,
-      itemType,
-    );
-  };
-
-  readonly removeFolderPublicAccess = async (
-    folderId: string,
-  ): Promise<boolean> => {
-    return publicOps.removeFolderPublicAccess(
-      this.folderRepo,
-      this.permissionService,
-      folderId,
-    );
-  };
-
-  readonly getPublicItems = async (): Promise<IPermissionGrant[]> => {
-    return this.permissionService.getGrantsForGrantee('public');
   };
 }
 

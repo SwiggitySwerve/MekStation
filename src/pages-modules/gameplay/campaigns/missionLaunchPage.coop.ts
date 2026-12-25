@@ -8,6 +8,7 @@ import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
 import { buildEncounterDetailHref } from '@/lib/encounters/encounterRouteIdentity';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
+import { lostBattleIds } from '@/types/campaign/BattleCorrection';
 import { contractBattleIds } from '@/types/campaign/Mission';
 
 import type {
@@ -70,7 +71,10 @@ export async function joinRecordedCoopMission(
         ? await readRecordedCoopEncounter(
             current.missions.get(missionKey)?.scenarioIds ?? [],
             undefined,
-            contractBattleIds(current.missions.get(missionKey)),
+            [
+              ...contractBattleIds(current.missions.get(missionKey)),
+              ...lostBattleIds(current),
+            ],
           )
         : null;
     const navigated = await router.push(

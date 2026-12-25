@@ -8,7 +8,7 @@ import type { ICampaignBattleSave } from '@/lib/campaign/battle/campaignBattle';
 import type { IGameEvent } from '@/types/gameplay';
 
 import { encounterSessionEvidenceError } from '@/services/encounter/EncounterLifecycle';
-import { tableExists } from '@/services/persistence/tableExists';
+import { tableExists } from '@/services/persistence/sqliteSchema';
 import {
   EncounterStatus,
   type IEncounter,

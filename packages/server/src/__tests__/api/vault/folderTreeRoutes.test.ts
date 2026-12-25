@@ -13,16 +13,12 @@ import folderHandler from '@/pages/api/vault/folders/[id]';
 import itemsHandler from '@/pages/api/vault/folders/[id]/items';
 import shareHandler from '@/pages/api/vault/folders/[id]/share';
 import bulkHandler from '@/pages/api/vault/permissions/bulk';
-import publicHandler from '@/pages/api/vault/public';
-import versionsHandler from '@/pages/api/vault/versions';
-import versionHandler from '@/pages/api/vault/versions/[id]';
 import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 import { getPermissionService } from '@/services/vault/PermissionService';
 import { getVaultService } from '@/services/vault/VaultService';
-import { getVersionHistoryService } from '@/services/vault/VersionHistoryService';
 
 const TEST_DB_PATH = './data/test-folder-tree-routes.db';
 
@@ -271,40 +267,21 @@ describe('a grant that could not be stored in bulk sharing', () => {
 
 describe('a failure inside a vault route', () => {
   const vault = () => getVaultService();
-  const versions = () => getVersionHistoryService();
 
   it.each([
-    ['folder', folderHandler, { id: 'x' }, vault, 'getFolder'],
-    ['folders', foldersHandler, {}, vault, 'getAllFolders'],
-    ['public', publicHandler, {}, vault, null],
-    [
-      'versions',
-      versionsHandler,
-      { itemId: 'x', contentType: 'unit' },
-      versions,
-      null,
-    ],
-    ['version', versionHandler, { id: 'x' }, versions, null],
-  ])(
+    ['folder', folderHandler, { id: 'x' }, 'getFolder'],
+    ['folders', foldersHandler, {}, 'getAllFolders'],
+  ] as const)(
     'is answered as a JSON error by the %s route',
-    async (_label, handler, query, service, method) => {
-      const target = service() as unknown as Record<string, unknown>;
-      // Every method of the service rejects, whichever the route calls.
-      const names = method ? [method] : Object.keys(target);
-      const spies = names
-        .filter((name) => typeof target[name] === 'function')
-        .map((name) =>
-          jest
-            .spyOn(target as Record<string, () => Promise<never>>, name)
-            .mockRejectedValue(diskGone()),
-        );
+    async (_label, handler, query, method) => {
+      const spy = jest.spyOn(vault(), method).mockRejectedValue(diskGone());
 
       const answer = await call(
         handler,
         'GET',
         query as Record<string, string>,
       );
-      spies.forEach((spy) => spy.mockRestore());
+      spy.mockRestore();
 
       expect(answer.status).toBe(500);
       expect(answer.body.error).toBeDefined();

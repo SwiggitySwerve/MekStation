@@ -36,10 +36,7 @@ import {
 } from '@/types/gameplay/GameSessionInterfaces';
 
 import { DurableMatchStore } from '../DurableMatchStore';
-import {
-  matchStoreNeedsSupersessionMigrate,
-  migrateMatchStoreSupersession,
-} from '../DurableMatchStore.supersede';
+import { migrateMatchStoreSupersession } from '../DurableMatchStore.supersede';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import {
   EVENTS_SUPERSEDED_TABLE,
@@ -583,9 +580,7 @@ describe('DurableMatchStore superseded combat result archive', () => {
     new DurableMatchStore({ path: dbPath }).close();
     withRaw((raw) => {
       raw.exec(`DROP TABLE ${OUTCOME_ARCHIVE_TABLE}`);
-      expect(matchStoreNeedsSupersessionMigrate(raw)).toBe(true);
       migrateMatchStoreSupersession(raw);
-      expect(matchStoreNeedsSupersessionMigrate(raw)).toBe(false);
       migrateMatchStoreSupersession(raw);
     });
     expect(tableExists(OUTCOME_ARCHIVE_TABLE)).toBe(true);

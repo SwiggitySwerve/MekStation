@@ -6,7 +6,7 @@
 import type Database from 'better-sqlite3';
 
 import { encounterTransitionError } from '@/services/encounter/EncounterLifecycle';
-import { tableExists } from '@/services/persistence/tableExists';
+import { tableExists } from '@/services/persistence/sqliteSchema';
 import { EncounterStatus, type IEncounter } from '@/types/encounter';
 
 import { rowToEncounter } from './EncounterRepository.helpers';

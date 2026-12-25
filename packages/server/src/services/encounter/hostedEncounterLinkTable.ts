@@ -1,7 +1,7 @@
 /** The table of hosted encounter links. Light: the server's start reads it. */
 import type Database from 'better-sqlite3';
 
-import { tableExists } from '@/services/persistence/tableExists';
+import { tableExists } from '@/services/persistence/sqliteSchema';
 import { EncounterStatus } from '@/types/encounter/EncounterInterfaces';
 
 export const HOSTED_ENCOUNTER_LINKS_TABLE = 'hosted_encounter_links';
