@@ -167,6 +167,7 @@ export function slideUnit(
     wallDamage: slideChargeDamage(session, unit, unit, input.hexesBefore)
       .toTarget,
     amphibious: input.amphibious,
+    fullyAmphibious: unit.terrainGear?.includes('amphibious'),
     driver: pilotMovementFacts(unit),
     altitude: input.altitude,
     start,

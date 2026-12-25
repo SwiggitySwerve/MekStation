@@ -21,13 +21,21 @@ import type { IContract } from '@/types/campaign/Mission';
 
 import { CampaignRow } from '@/components/campaign/CampaignRow';
 import { HostOnly } from '@/components/campaign/coop/HostOnly';
+import { useStarMap } from '@/components/campaign/useStarMap';
 import { Badge, Button, buttonClasses, EmptyState } from '@/components/ui';
+import {
+  contractPlanet,
+  planetWords,
+} from '@/lib/campaign/contracts/contractPlanet';
 import {
   contractSalvageShare,
   contractTermFacts,
 } from '@/pages-modules/gameplay/campaigns/missionContractDisplay';
+import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { contractInertReason } from '@/types/campaign/ContractLifecycleRules';
 import { plural } from '@/utils/formatting/plural';
+
+import { PlanetAirWarning } from './OfferPlanet';
 
 /** The id the page gives the line that says why the market is held. */
 const MARKET_BLOCKED_ID = 'market-blocked-reason';
@@ -109,6 +117,12 @@ export function OfferCard({
   isBusy,
   blockedReason,
 }: OfferCardProps): React.ReactElement {
+  const { map } = useStarMap();
+  const rosterUnits = useCampaignRosterStore((state) => state.units);
+  const planet =
+    typeof map !== 'string' && campaign
+      ? contractPlanet(offer, campaign.currentDate)
+      : undefined;
   // An offer this build cannot process cannot be accepted (S1b); it says why.
   const inertReason = contractInertReason(offer);
   const inertText =
@@ -178,6 +192,14 @@ export function OfferCard({
         </>
       }
     >
+      {planet && (
+        <p
+          className="text-text-theme-secondary mt-1 text-[13px]"
+          data-testid={`offer-planet-${offer.id}`}
+        >
+          On {planet.name}: {planetWords(planet.conditions)}
+        </p>
+      )}
       <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4 xl:grid-cols-[1.5fr_repeat(7,minmax(0,1fr))]">
         <Term label="Base Pay" testId={`offer-pay-${offer.id}`} strong>
           {offer.paymentTerms.basePayment.format()}
@@ -200,6 +222,9 @@ export function OfferCard({
           </Term>
         ))}
       </dl>
+      {planet && (
+        <PlanetAirWarning conditions={planet.conditions} units={rosterUnits} />
+      )}
       {inertText && (
         <p id={inertId} className="mt-1 text-xs text-amber-400">
           {inertText}
