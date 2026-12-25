@@ -247,7 +247,6 @@ export function GameplayMapPanel({
             : undefined,
           zoom: controls.camera.zoom,
           onPopLastWaypoint: intentComposer?.onPopLastWaypoint,
-          showConnections: false,
         }
       : undefined;
   // Fog: an enemy route needs an origin the viewer saw (2D and Orbit alike).

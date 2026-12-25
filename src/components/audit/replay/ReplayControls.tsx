@@ -32,8 +32,6 @@ export interface ReplayControlsProps {
   canStepForward: boolean;
   /** Whether stepping backward is possible */
   canStepBackward: boolean;
-  /** Optional additional class names */
-  className?: string;
 }
 
 // =============================================================================
@@ -50,16 +48,12 @@ export function ReplayControls({
   onStepBackward,
   canStepForward,
   canStepBackward,
-  className = '',
 }: ReplayControlsProps): React.ReactElement {
   const isPlaying = playbackState === 'playing';
   const atStoppedStart = playbackState === 'stopped' && !canStepBackward;
 
   return (
-    <div
-      className={`flex items-center gap-1 ${className}`}
-      data-testid="replay-controls"
-    >
+    <div className="flex items-center gap-1" data-testid="replay-controls">
       {/* Go to Start */}
       <Button
         variant="ghost"

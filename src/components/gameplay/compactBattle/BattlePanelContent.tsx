@@ -314,10 +314,8 @@ export function BattlePanelContent({
               )
             }
             fullscreen={fullscreen}
-            showFullscreen={false}
             open={panel === 'menu'}
             onHelp={openHelp}
-            iconOnly
           />
           {controls.battleLayout && (
             <BattleLayoutToggle iconOnly control={controls.battleLayout} />
