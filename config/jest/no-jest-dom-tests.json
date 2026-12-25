@@ -2816,6 +2816,8 @@
   "packages/server/src/lib/multiplayer/server/__tests__/sharedBattleRules.notice.socket.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/sharedBattleRules.socket.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/sharedBattleRules.test.ts",
+  "packages/server/src/lib/multiplayer/server/__tests__/slowViewerOverlaps.test.ts",
+  "packages/server/src/lib/multiplayer/server/__tests__/slowViewerSealedOrders.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/socketTokenScope.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/spectatorBootSweep.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/spectatorSeats.test.ts",
