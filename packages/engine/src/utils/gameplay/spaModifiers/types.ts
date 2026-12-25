@@ -21,6 +21,7 @@ export type EdgeTriggerType =
   | 'edge_when_risc_fail'
   | 'edge_when_eject_fails'
   | 'edge_when_fire'
+  | 'edge_when_breach'
   | 'edge_when_aero_alt_loss'
   | 'edge_when_aero_explosion'
   | 'edge_when_aero_ko'

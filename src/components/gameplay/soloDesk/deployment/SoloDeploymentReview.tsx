@@ -15,6 +15,7 @@ import { CampaignFactList } from '@/components/campaign/CampaignFactList';
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { BattleRulesSummary } from '@/components/gameplay/campaignRules/BattleRulesSummary';
 import { Button } from '@/components/ui';
+import { describeBattleConditions } from '@/constants/scenario/battleConditions';
 
 import {
   objectiveLabel,
@@ -87,7 +88,7 @@ export function SoloDeploymentReview({
     settings.forceId;
   const rows: ComponentProps<typeof CampaignFactList>['facts'] = [
     { label: 'Force', value: forceName },
-    { label: 'Objective', value: objectiveLabel(settings.mission) },
+    { label: 'Objective', value: objectiveLabel(settings) },
     { label: 'Terrain', value: TERRAIN_LABEL[settings.terrain] },
     { label: 'Map Radius', value: `${settings.radius} hexes` },
     {
@@ -95,6 +96,14 @@ export function SoloDeploymentReview({
       value: `Ends when turn ${settings.turnLimit} begins`,
     },
     { label: 'Opponent', value: opponentLabel(settings.opponentRef) },
+    ...(settings.conditions
+      ? [
+          {
+            label: 'Conditions',
+            value: describeBattleConditions(settings.conditions),
+          },
+        ]
+      : []),
     ...(settings.minefields
       ? [
           {

@@ -77,7 +77,7 @@ export interface IContractTypeDefinition {
   /** Typical contract duration in months */
   readonly durationMonths: number;
 
-  /** Operational tempo range (pay multiplier) */
+  /** Operational tempo range (pay multiplier); not connected, no pay uses it. */
   readonly opsTempo: {
     readonly min: number;
     readonly max: number;

@@ -10,7 +10,9 @@ import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { foldRoomCodeGuestReplica } from '@/lib/campaign/coop/roomCodeGuestHydration';
 import { EVENT_TS } from '@/lib/campaign/delivery/__tests__/grantProjectionHarness';
+import { appendCampaignEvent } from '@/lib/campaign/sync/__tests__/appendCampaignEvent.test-helpers';
 import { freezeCampaignEvent } from '@/lib/campaign/sync/campaignEventScope';
+import { selectCampaignEventStore } from '@/lib/multiplayer/server/getCampaignEventStore';
 import { roomCodeAdmitsGuest } from '@/lib/multiplayer/server/handleRoomCodeGuestJoin';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import { nowIso } from '@/types/multiplayer/Protocol';
@@ -348,7 +350,9 @@ async function appendWithheldRulesSave(
   host: NonNullable<ReturnType<CampaignHostRegistry['get']>>['host'],
 ): Promise<void> {
   const sequence = await host.getEventLog().nextSequence();
-  await host.getEventLog().append(
+  await appendCampaignEvent(
+    selectCampaignEventStore().store,
+    CAMPAIGN_ID,
     freezeCampaignEvent({
       type: 'CampaignSnapshotPublished',
       sequence,
@@ -378,7 +382,9 @@ async function appendGmFunds(
   balance: number,
 ): Promise<void> {
   const sequence = await host.getEventLog().nextSequence();
-  await host.getEventLog().append(
+  await appendCampaignEvent(
+    selectCampaignEventStore().store,
+    CAMPAIGN_ID,
     freezeCampaignEvent({
       type: 'FundsChanged',
       sequence,

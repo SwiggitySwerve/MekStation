@@ -52,7 +52,7 @@ beforeEach(() => size(390, 844));
 afterEach(() => size(original.width, original.height));
 
 function reach(phase: GamePhase, actor = playerId) {
-  let battle = open({ sequencedTurns: true, damaged: false, mapRadius: 5 });
+  let battle = open({ sequencedTurns: true, damaged: false, mapRadius: 4 });
   for (let i = 0; i < 30; i++) {
     const active = campaignActivation(battle.session);
     if (battle.session.currentState.phase === phase && active === actor)
@@ -573,7 +573,7 @@ it.each([
 
 it('tells a watcher who won initiative without offering the choice', () => {
   size(1440, 900);
-  let battle = open({ sequencedTurns: true, damaged: false, mapRadius: 5 });
+  let battle = open({ sequencedTurns: true, damaged: false, mapRadius: 4 });
   while (!pendingInitiativeWinner(battle.session))
     battle = resolveCampaignAction(battle, { kind: 'AdvancePhase' });
   const peer = hosted(battle);

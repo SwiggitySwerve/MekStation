@@ -15,6 +15,7 @@ import { QuickGameSetup } from '@/components/quickgame/QuickGameSetup';
 import { QuickGameWelcome } from '@/components/quickgame/QuickGameWelcome';
 import { StepIndicator } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
+import { useBattleWorkerEarly } from '@/hooks/useBattleWorkerEarly';
 import {
   useQuickGameSelector,
   useQuickGameStore,
@@ -108,6 +109,14 @@ export function QuickGameScreens({
     // Again, for what the page's own request did not get.
     void preloadQuickGame();
   }, []);
+
+  // Until the battle has taken the worker, which is after the step changes.
+  useBattleWorkerEarly(
+    game?.step === QuickGameStep.Review || isAutoResolving(),
+  );
+
+  // Its result must not replace a battle opened elsewhere in the meantime.
+  useEffect(() => () => useQuickGameStore.getState().stopBattle(), []);
 
   // Parse an optional `?seed=N` debug override from the query string once
   // the router has hydrated (design D5). Mirrors the MP WS upgrade

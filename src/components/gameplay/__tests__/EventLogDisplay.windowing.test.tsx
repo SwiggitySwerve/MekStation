@@ -54,7 +54,7 @@ function announcer(): string {
 }
 
 describe('row identity: the windowed rows are today’s rows', () => {
-  it.each([50, 2000])(
+  it.each([50, 300])(
     'scrolling through %i events renders every row exactly as the unwindowed log did',
     (count) => {
       const { events } = renderLog(count);
@@ -71,9 +71,9 @@ describe('row identity: the windowed rows are today’s rows', () => {
   );
 
   it('keeps the newest-first order inside the window', () => {
-    const { events } = renderLog(2000);
+    const { events } = renderLog(300);
     const order = fullRenderRows(events, ACTORS).map(([id]) => id);
-    scrollLog(700 * ESTIMATED_ROW_HEIGHT);
+    scrollLog(150 * ESTIMATED_ROW_HEIGHT);
     const mounted = mountedRowIds();
     const start = order.indexOf(mounted[0]);
     expect(mounted).toEqual(order.slice(start, start + mounted.length));

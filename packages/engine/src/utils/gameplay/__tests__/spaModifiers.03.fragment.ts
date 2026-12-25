@@ -24,6 +24,7 @@ describe('spaModifiers', () => {
         'edge_when_uac_jams_or_malfunctions',
         'edge_when_risc_fail',
         'edge_when_eject_fails',
+        'edge_when_breach',
       ]);
       expect(BATTLE_EDGE_TRIGGERS).toEqual([
         ...REPRESENTED_BATTLEMECH_EDGE_TRIGGERS,
