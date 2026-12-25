@@ -23,7 +23,7 @@ import {
   type IGameUnit,
 } from '@/types/gameplay';
 import { crippleVictoryToken } from '@/utils/gameplay/objectives/crippleCondition';
-import { RETREAT_VICTORY_TOKEN } from '@/utils/gameplay/objectives/retreatVictory';
+import { RETREAT_VICTORY_TOKEN } from '@/utils/gameplay/objectives/retreatCondition';
 import { projectAssignedPilotAbilities } from '@/utils/gameplay/pilotAbilityProjection';
 
 /** Default pilot skills when no pilot is assigned (standard regular pilot). */

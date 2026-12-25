@@ -15,7 +15,7 @@ import {
   MovementType,
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
-import { swarmDamage } from '@/utils/gameplay/battlearmor/swarm';
+import { swarmDamage } from '@/utils/gameplay/battlearmor/swarmDamage';
 import { resolveSwarmDamage } from '@/utils/gameplay/battlearmor/swarmSession';
 import {
   createUnitDestroyedEvent,

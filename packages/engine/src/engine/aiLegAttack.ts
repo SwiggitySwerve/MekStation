@@ -4,7 +4,8 @@ import type { IUnitGameState } from '@/types/gameplay/GameSessionInterfaces';
 import type { IHexGrid } from '@/types/gameplay/HexGridInterfaces';
 import type { PhysicalAttackType } from '@/utils/gameplay/physicalAttacks';
 
-import { swarmDamage, swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
+import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
+import { swarmDamage } from '@/utils/gameplay/battlearmor/swarmDamage';
 import { isSmallUnit } from '@/utils/gameplay/infantry/identity';
 import { getEligiblePhysicalAttacks } from '@/utils/gameplay/physicalAttacks';
 import { physicalAttackCircumstances } from '@/utils/gameplay/physicalAttacks/circumstances';

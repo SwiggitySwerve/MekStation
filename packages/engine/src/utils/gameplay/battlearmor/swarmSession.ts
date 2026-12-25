@@ -42,7 +42,8 @@ import {
 import { effectiveSessionGrid } from '../sessionTerrain';
 import { pilotingTargetFor } from '../unitFall';
 import { getUnitOperability } from '../unitOperability';
-import { swarmDamage, swarmHitLocation, swarmHostId } from './swarm';
+import { swarmHitLocation, swarmHostId } from './swarm';
+import { swarmDamage } from './swarmDamage';
 import {
   appendSwarmEnd,
   dislodgeByJump,

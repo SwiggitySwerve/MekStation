@@ -36,7 +36,7 @@ import { effectiveSessionGrid } from '../sessionTerrain';
 import { appendImplantReactions } from '../suicideImplants';
 import { getUnitOperability } from '../unitOperability';
 import { drivingTarget } from '../vehicleAirborneCrash';
-import { swarmDamage } from './swarm';
+import { swarmDamage } from './swarmDamage';
 import { dislodgeByShakeOff, swarmerFlies } from './swarmDislodge';
 
 /** The order's name on the movement bar and in hosted matches. */
