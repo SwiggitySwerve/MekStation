@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 
+import { battleConditions } from '@/constants/scenario/battleConditions';
+import { opponentCanFight } from '@/lib/campaign/battle/opponentCanFight';
 import * as selector from '@/lib/campaign/encounter/battleOpponents';
 import { MatchStoreSequenceCollisionError } from '@/lib/multiplayer/server/IMatchStore';
 import { getDefaultPlayerStore } from '@/lib/multiplayer/server/InMemoryPlayerStore';
@@ -132,6 +134,39 @@ describe('co-op mission create through real auth, SQLite and combat hosts', () =
       ]),
     );
     expect(events).toEqual(host.getSessionForTests().events);
+  });
+
+  it('meets nobody who needs air in a vacuum', async () => {
+    const fights = opponentCanFight('vacuum')!;
+    // A campaign that would meet such an enemy in ordinary air.
+    const campaignId = Array.from(
+      { length: 50 },
+      (_, n) => `airless-${n}`,
+    ).find(
+      (id) =>
+        !expectedOpponents(id, 'mission-1').every(({ unitRef }) =>
+          fights(unitRef),
+        ),
+    );
+    assert.ok(campaignId);
+    await fixture.close();
+    fixture = await openRouteFixture({ campaignId });
+    const response = await post(
+      {
+        ...fixture.request,
+        config: {
+          ...fixture.request.config,
+          environmentalConditions: battleConditions({ atmosphere: 'vacuum' }),
+        },
+      },
+      fixture.host,
+    );
+    assert.equal(response.status, 201, JSON.stringify(response.body));
+    const opponents = MissionReplySchema.parse(
+      response.body,
+    ).meta.unitBootstrap.filter(({ side }) => side === 'opponent');
+    expect(opponents.length).toBeGreaterThan(0);
+    expect(opponents.every(({ unitRef }) => fights(unitRef))).toBe(true);
   });
 
   it('names the players in the record of the battle', async () => {

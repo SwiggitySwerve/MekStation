@@ -1,5 +1,6 @@
 {
   "src/components/customizer/vehicle/__tests__/VehicleStatusBar.equipmentWeight.test.tsx": 1360,
+  "packages/server/src/lib/multiplayer/server/__tests__/drawnComputerUnit.test.ts": 5500,
   "packages/server/src/lib/multiplayer/server/__tests__/failedReadDelivery.test.ts": 8000,
   "packages/server/src/lib/multiplayer/server/__tests__/sealedDetonation.test.ts": 3500,
   "packages/engine/src/engine/__tests__/mountedInfantry.scenario.test.ts": 1500,
@@ -1314,6 +1315,7 @@
   "packages/engine/src/engine/__tests__/interactiveStuckRecovery.test.ts": 2570,
   "packages/engine/src/engine/__tests__/interactiveTerrainPsr.wiring.test.ts": 600,
   "packages/engine/src/engine/__tests__/movementBoosters.test.ts": 4000,
+  "packages/engine/src/engine/__tests__/pushedIntoBuilding.scenario.test.ts": 2500,
   "packages/engine/src/engine/__tests__/rangedFamilyAgreement.test.ts": 2170,
   "packages/engine/src/engine/__tests__/rangedGlancing.test.ts": 1340,
   "packages/engine/src/engine/__tests__/rangedGroundedDropShip.test.ts": 800,
@@ -1328,6 +1330,7 @@
   "packages/engine/src/engine/__tests__/seededBattles.test.ts": 32520,
   "packages/engine/src/engine/__tests__/sequencedInteractive.test.ts": 1200,
   "packages/engine/src/engine/__tests__/sixSideVehicleBattle.scenario.test.ts": 1420,
+  "packages/engine/src/engine/__tests__/slideIntoBuilding.scenario.test.ts": 1500,
   "packages/engine/src/engine/__tests__/vehicleCrewStun.test.ts": 1440,
   "packages/engine/src/engine/adapters/__tests__/CompendiumAdapter.turnRules.test.ts": 870,
   "packages/engine/src/engine/adapters/__tests__/adaptAssignedConstruction.test.ts": 710,

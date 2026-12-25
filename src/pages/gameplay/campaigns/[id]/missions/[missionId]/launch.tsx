@@ -48,6 +48,7 @@ import {
 import {
   battleKeyFromRouter,
   customizerResultFromRouter,
+  type MissionGround,
   missionKeyFromRouter,
 } from '@/pages-modules/gameplay/campaigns/missionLaunchPage.helpers';
 import {
@@ -133,10 +134,12 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
 
   const [launchError, setLaunchError] = useState<string | null>(null);
   const [isLaunching, setIsLaunching] = useState(false);
+  const [ground, setGround] = useState<MissionGround | null>(null);
 
   useEffect(() => {
     setSelectedRosterUnitIds(null);
-  }, [campaignKey, missionKey]);
+    setGround(null);
+  }, [campaignKey, missionKey, battleKey]);
 
   const handleToggleRosterUnit = useCallback(
     (unitId: string) => {
@@ -204,6 +207,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
       matchId,
       missionKey,
       battleKey,
+      ground,
       readinessProjection,
       router,
       setIsLaunching,
@@ -218,6 +222,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
     matchId,
     missionKey,
     battleKey,
+    ground,
     readinessProjection,
     router,
     store,
@@ -253,6 +258,11 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
   return (
     <CoopMissionLaunchSurface
       battle={battleToFight(mission, battleKey)}
+      ground={ground}
+      onGroundChange={(next) => {
+        setLaunchError(null);
+        setGround(next);
+      }}
       breadcrumbs={shell.breadcrumbs}
       isLaunching={isLaunching}
       dayAdvanceInFlight={dayAdvanceInFlight}

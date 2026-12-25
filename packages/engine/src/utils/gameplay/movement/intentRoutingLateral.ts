@@ -269,6 +269,7 @@ export function withSingleStepForwardLateralEnvelopeHexes(
     const standUpProjection = deriveStandUpProjection(
       unit,
       capability,
+      grid,
       standUpMode,
       ruleOptions,
     );

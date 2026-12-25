@@ -606,8 +606,8 @@ test('ten co-op missions in a row survive reloads and server kills, each counted
       await expectCounted(matchId);
     });
 
-    // Last of the ten, so that a fault here does not hide the others.
-    // Last, because it fights on: a wounded MechWarrior cannot deploy again.
+    // Last: a fault here hides no other mission, and it fights on, so a wounded
+    // MechWarrior might not deploy again.
     await test.step('mission 10: the ally drops, the guest commands for them, the ally returns', async () => {
       const matchId = await launch();
       const order = await fight();

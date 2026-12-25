@@ -300,6 +300,114 @@ it('takes the parts a refit ordered, and no order that drops its refit', async (
   expect((await put(envelope(freed), 2)).body.error).toMatch(/not paid/);
 });
 
+it('takes a paid order a refit took over in part and gave back', async () => {
+  const start = base();
+  const two = companyPartPrice(start, 'medium-laser', 2);
+  await put(envelope(start), 0);
+  const paid = ordered(two)(start);
+  await put(envelope(paid), 1);
+  const [whole] = paid.shoppingList!.items;
+  const id = batchId(whole!.id, start.currentDate, 1000, 0);
+  const split = (count: number, more: object) => ({
+    ...paid,
+    shoppingList: {
+      items: [
+        { ...whole!, quantity: 1 },
+        { ...whole!, id, quantity: count, splitFrom: whole!.id, ...more },
+      ],
+    },
+  });
+  const taken = { refitOrderId: 'refit-1', takenOver: true as const };
+  // More than was paid for is an order of its own, whoever holds it.
+  expect((await put(envelope(split(2, taken)), 2)).body.error).toMatch(
+    /not paid/,
+  );
+  expect((await put(envelope(split(1, taken)), 2)).status).toBe(200);
+  expect((await put(envelope(split(1, {})), 3)).status).toBe(200);
+});
+
+describe('a paid order whose units have left it', () => {
+  const start = base();
+  const price = companyPartPrice(start, 'medium-laser', 2);
+  const paid = ordered(price)(start);
+  const [whole] = paid.shoppingList!.items;
+  const holding = (campaign: ICampaign, ...items: object[]): ICampaign =>
+    ({ ...campaign, shoppingList: { items } }) as ICampaign;
+  const onItsWay = { ...whole!, status: 'in_transit' as const };
+  const share = {
+    ...onItsWay,
+    id: batchId('o-1', start.currentDate, 1000, 0),
+    splitFrom: 'o-1',
+  };
+  const one = { quantity: 1 };
+  const arrived = { ...whole!, status: 'delivered' as const };
+  const refundOf = (campaign: ICampaign, amount: number): ICampaign => ({
+    ...campaign,
+    finances: refunded(amount)(campaign).finances,
+  });
+  const store = async (campaign: ICampaign) => {
+    await put(envelope(start), 0);
+    expect((await put(envelope(campaign), 1)).status).toBe(200);
+  };
+
+  it.each([
+    ['replaced by', [share]],
+    ['kept beside', [arrived, share]],
+  ])('refuses a delivered order %s a new one', async (_how, items) => {
+    await store(holding(paid, arrived));
+    expect(
+      (await put(envelope(holding(paid, ...items)), 2)).body.error,
+    ).toMatch(/not paid/);
+  });
+
+  it('refuses to refund units that stay on their way', async () => {
+    await store(holding(paid, onItsWay));
+    const kept = holding(refundOf(paid, price), share);
+    expect((await put(envelope(kept), 2)).body.error).toMatch(/refund/);
+    const hidden = { ...share, id: `${share.id}0`, quantity: -2 };
+    const masked = holding(refundOf(paid, price), share, hidden);
+    expect((await put(envelope(masked), 2)).body.error).toMatch(/refund/);
+    // The same in two saves: first an honest split, then too large a refund.
+    const split = holding(paid, { ...onItsWay, ...one }, { ...share, ...one });
+    expect((await put(envelope(split), 2)).status).toBe(200);
+    const rest = { ...share, ...one };
+    const all = holding(refundOf(paid, price), rest);
+    expect((await put(envelope(all), 3)).body.error).toMatch(/refund/);
+    const half = holding(refundOf(paid, price / 2), rest);
+    expect((await put(envelope(half), 3)).status).toBe(200);
+  });
+
+  it('takes an order taken over in part and cancelled in one save', async () => {
+    await store(holding(paid, onItsWay));
+    const taken = { refitOrderId: 'refit-1', takenOver: true };
+    const both = holding(refundOf(paid, price / 2), {
+      ...share,
+      ...one,
+      ...taken,
+    });
+    expect((await put(envelope(both), 2)).status).toBe(200);
+  });
+
+  it('refunds the rest of an unevenly split order to the C-bill', async () => {
+    // A third of this price is rounded down, so the rest keeps a little more.
+    const three = companyPartPrice(start, 'medium-laser', 3) + 1;
+    const bought = ordered(three)(start);
+    await store(holding(bought, { ...onItsWay, quantity: 3 }));
+    const rest = three - Math.round(three / 3);
+    const kept = { ...share, ...one };
+    const more = holding(refundOf(bought, rest + 2), kept);
+    expect((await put(envelope(more), 2)).body.error).toMatch(/refund/);
+    const due = holding(refundOf(bought, rest), kept);
+    expect((await put(envelope(due), 2)).status).toBe(200);
+  });
+
+  it('takes a spare that arrived for a refit and is given back', async () => {
+    const taken = { refitOrderId: 'refit-1', takenOver: true };
+    await store(holding(paid, { ...arrived, ...taken }));
+    expect((await put(envelope(holding(paid, arrived)), 2)).status).toBe(200);
+  });
+});
+
 it('refunds an order of an earlier save once', async () => {
   const start = base();
   const two = companyPartPrice(start, 'medium-laser', 2);

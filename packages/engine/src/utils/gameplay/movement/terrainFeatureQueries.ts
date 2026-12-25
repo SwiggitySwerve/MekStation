@@ -1,9 +1,14 @@
-import type { IHexCoordinate, IHexGrid } from '@/types/gameplay';
+import type {
+  IHexCoordinate,
+  IHexGrid,
+  IVehicleCombatState,
+} from '@/types/gameplay';
 
 import {
   TerrainType,
   type ITerrainFeature,
 } from '@/types/gameplay/TerrainTypes';
+import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { foliageLevel } from '@/utils/gameplay/foliage';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { ULTRA_RUBBLE_MINIMUM_LEVEL } from '@/utils/gameplay/pilotingSkillRolls/environmentFactories';
@@ -66,6 +71,31 @@ export function vehicleTerrainModifier(
   return (
     terrainPilotingModifier(felt, abilities) +
     (hasTerrainFeature(terrainFeatures, TerrainType.Swamp) ? 1 : 0)
+  );
+}
+
+/**
+ * What the ground under a vehicle adds to its driving roll: nothing in the air
+ * (Entity.java:13623-13627), and 1 for thin snow under wheels
+ * (Tank.java:1494-1499).
+ */
+export function drivingGroundModifier(
+  { motionType, altitude = 0 }: IVehicleCombatState,
+  terrainFeatures: readonly ITerrainFeature[],
+  abilities: readonly string[] | undefined,
+): number {
+  if (altitude > 0) return 0;
+  const thinSnow =
+    motionType === GroundMotionType.WHEELED &&
+    terrainFeatures.some(
+      ({ type, level }) => type === TerrainType.Snow && level === 1,
+    );
+  const floats =
+    motionType === GroundMotionType.HOVER ||
+    motionType === GroundMotionType.WIGE;
+  return (
+    vehicleTerrainModifier(terrainFeatures, floats, abilities) +
+    (thinSnow ? 1 : 0)
   );
 }
 

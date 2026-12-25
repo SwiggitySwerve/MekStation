@@ -14,11 +14,26 @@
  */
 
 import type { IEquipmentSlotAllocation } from '@/types/equipment/MountedEquipment';
-import type { IBattleArmorMountedEquipment } from '@/types/unit/PersonnelInterfaces';
+import type {
+  IBattleArmor,
+  IBattleArmorMountedEquipment,
+} from '@/types/unit/PersonnelInterfaces';
+import type { BattleArmorState } from '@/unit-editor/battleArmorState';
 
+import { BattleArmorLocation } from '@/types/construction/UnitLocation';
+import { standardArmorTechLevel } from '@/types/formats/ArmorTechSide';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import {
+  resolveBattleArmorArmorSelection,
+  resolveBattleArmorSourceArmorTech,
+} from '@/utils/construction/battlearmor/armorSelection';
+import { unmountedManipulators } from '@/utils/construction/battlearmor/manipulators';
 import { battleArmorEquipmentBlock } from '@/utils/construction/battlearmor/sourceEquipment';
 import { getInfantryKitDivisor } from '@/utils/construction/infantry/nativeArmorKits';
+import {
+  ammunitionIdOfMegaMekName,
+  equipmentIdOfMegaMekName,
+} from '@/utils/construction/megaMekNames';
 import { getSlotParts } from '@/utils/construction/slotOperations/parts';
 import { itemAt } from '@/utils/indexed';
 
@@ -34,6 +49,13 @@ export interface IWritten {
 /** Catalog ids and BLK names spell one item differently ("lrm-20", "LRM 20"). */
 function spelling(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+/** A fighter keeps the file's text as the item id, so "ISLRM20" is "lrm-20". */
+function itemSpelling(id: string): string {
+  return spelling(
+    equipmentIdOfMegaMekName(id) ?? ammunitionIdOfMegaMekName(id) ?? id,
+  );
 }
 
 interface IPlacement {
@@ -69,6 +91,23 @@ function additionalCells(mount: IEquipmentSlotAllocation): string {
     .join('');
 }
 
+/** A new suit's manipulators, which the file mounts, as mounts. */
+function armSettings(state: object): object[] {
+  const suit = state as IBattleArmor & {
+    equipment: readonly IBattleArmorMountedEquipment[];
+  };
+  return unmountedManipulators(suit, suit.equipment).map(({ line }) => {
+    const [equipmentId, arm] = line.split(':');
+    return {
+      equipmentId,
+      location:
+        arm === 'LA'
+          ? BattleArmorLocation.LEFT_ARM
+          : BattleArmorLocation.RIGHT_ARM,
+    };
+  });
+}
+
 /**
  * Where each mount sits: item, location, rear facing and slots when the family
  * has them; Battle Armor adds the trooper and AP flag.
@@ -78,31 +117,33 @@ function placementsOf(state: object): IPlacement[] {
   const items: readonly unknown[] = Array.isArray(equipment) ? equipment : [];
   const battleArmor =
     'unitType' in state && state.unitType === UnitType.BATTLE_ARMOR;
-  return items.flatMap((item) => {
-    if (!item || typeof item !== 'object') return [];
-    const { equipmentId, location, slots, isRearMounted } = item as {
-      equipmentId?: unknown;
-      location?: unknown;
-      slots?: unknown;
-      isRearMounted?: unknown;
-    };
-    if (typeof equipmentId !== 'string') return [];
-    const where =
-      typeof location === 'string' && location ? ` in ${location}` : '';
-    const rear = isRearMounted === true ? ' (rear)' : '';
-    const cells = Array.isArray(slots) ? slotLabel(slots) : '';
-    const extra = additionalCells(item as IEquipmentSlotAllocation);
-    const suit = battleArmor
-      ? battleArmorPlace(item as IBattleArmorMountedEquipment)
-      : '';
-    const place = `${where}${rear}${cells}${extra}${suit}`;
-    return [
-      {
-        key: `${spelling(equipmentId)}${place}`,
-        label: `${equipmentId}${place}`,
-      },
-    ];
-  });
+  return [...items, ...(battleArmor ? armSettings(state) : [])].flatMap(
+    (item) => {
+      if (!item || typeof item !== 'object') return [];
+      const { equipmentId, location, slots, isRearMounted } = item as {
+        equipmentId?: unknown;
+        location?: unknown;
+        slots?: unknown;
+        isRearMounted?: unknown;
+      };
+      if (typeof equipmentId !== 'string') return [];
+      const where =
+        typeof location === 'string' && location ? ` in ${location}` : '';
+      const rear = isRearMounted === true ? ' (rear)' : '';
+      const cells = Array.isArray(slots) ? slotLabel(slots) : '';
+      const extra = additionalCells(item as IEquipmentSlotAllocation);
+      const suit = battleArmor
+        ? battleArmorPlace(item as IBattleArmorMountedEquipment)
+        : '';
+      const place = `${where}${rear}${cells}${extra}${suit}`;
+      return [
+        {
+          key: `${itemSpelling(equipmentId)}${place}`,
+          label: `${equipmentId}${place}`,
+        },
+      ];
+    },
+  );
 }
 
 /** Multiset difference: entries of `from` not matched one-for-one in `other`. */
@@ -269,9 +310,24 @@ function shownValue(value: unknown): string | undefined {
   return undefined;
 }
 
+/** A suit's armor as the file has to name it, where a draft leaves it open. */
+function withWrittenArmor(state: object): Record<string, unknown> {
+  if (!('unitType' in state) || state.unitType !== UnitType.BATTLE_ARMOR)
+    return { ...state };
+  const suit = state as BattleArmorState;
+  const { armorTypeCode, armorEdited } = resolveBattleArmorArmorSelection(suit);
+  return {
+    ...suit,
+    armorType: armorTypeCode,
+    sourceArmorTech:
+      resolveBattleArmorSourceArmorTech(suit, armorEdited) ??
+      standardArmorTechLevel(suit.chassisTechBase ?? suit.techBase),
+  };
+}
+
 export function settingCaveats(saved: object, readBack: object): string[] {
-  const before = saved as Record<string, unknown>;
-  const after = readBack as Record<string, unknown>;
+  const before = withWrittenArmor(saved);
+  const after = withWrittenArmor(readBack);
   const names = [...new Set([...Object.keys(before), ...Object.keys(after)])];
   const changed = names.flatMap((name) => {
     if (name === 'equipment' || NOT_SETTINGS.has(name)) return [];

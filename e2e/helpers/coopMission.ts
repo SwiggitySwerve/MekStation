@@ -139,12 +139,19 @@ async function reviewRules(page: Page): Promise<void> {
   await expect(reviewed).toBeVisible();
 }
 
-/** Deploy unless a mission before this one is remembered. */
-async function deploy(page: Page): Promise<void> {
+/**
+ * Deploy `force`, unless a mission before this one is remembered. Deploy takes
+ * the first free force, and with the host in Command HQ that can be the main one.
+ */
+async function deploy(page: Page, force: string): Promise<void> {
   const button = page.getByTestId('participation-deploy');
   if ((await button.getAttribute('aria-pressed')) !== 'true')
     await button.click();
   await expect(button).toHaveAttribute('aria-pressed', 'true');
+  const own = page.getByTestId('mission-force-own');
+  await own.selectOption(
+    await own.locator('option', { hasText: force }).getAttribute('value'),
+  );
 }
 
 /**
@@ -173,13 +180,13 @@ export async function pickForces(
   await expect(guest.getByTestId('mission-forces')).toContainText(
     /The Game Master: (?!Not Picked Yet)/,
   );
-  await deploy(guest);
+  await deploy(guest, 'Second Lance');
   if (ally) {
     // The same between the two guests: the ally takes what is left.
     await expect(ally.getByTestId('mission-forces')).toContainText(
       'Mission Guest: Second Lance',
     );
-    await deploy(ally);
+    await deploy(ally, 'Third Lance');
   }
   if ((await hostHq.getAttribute('aria-pressed')) !== 'true')
     await hostHq.click();

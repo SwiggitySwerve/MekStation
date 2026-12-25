@@ -6,6 +6,7 @@ import type { IAcquisitionRequest } from '@/types/campaign/acquisition/acquisiti
 import type { IPartsInventoryItem } from '@/types/campaign/PartsInventory';
 
 import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
+import { HostOnly } from '@/components/campaign/coop/HostOnly';
 import { Badge, Button } from '@/components/ui';
 import { displayPartNames } from '@/lib/campaign/repair/partDisplayName';
 import { formatCBills } from '@/types/campaign/Money';
@@ -97,19 +98,21 @@ export function AcquisitionRequestRow({
               Refund: {formatCBills(refundOf(request.price))}
             </span>
           ) : null}
-          <Button
-            type="button"
-            variant="ghost"
-            aria-describedby={
-              request.price && request.status !== 'delivered'
-                ? `acquisition-refund-${request.id}`
-                : undefined
-            }
-            onClick={() => onRemove(request.id)}
-            data-testid={`acquisition-remove-${request.id}`}
-          >
-            {request.status === 'delivered' ? 'Remove' : 'Cancel Order'}
-          </Button>
+          <HostOnly>
+            <Button
+              type="button"
+              variant="ghost"
+              aria-describedby={
+                request.price && request.status !== 'delivered'
+                  ? `acquisition-refund-${request.id}`
+                  : undefined
+              }
+              onClick={() => onRemove(request.id)}
+              data-testid={`acquisition-remove-${request.id}`}
+            >
+              {request.status === 'delivered' ? 'Remove' : 'Cancel Order'}
+            </Button>
+          </HostOnly>
         </>
       }
     >

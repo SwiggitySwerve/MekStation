@@ -171,6 +171,17 @@ describe('what a side knows of an enemy unit', () => {
       expect(seenByBlue(later)?.lastKnown?.position).toEqual(NORTH);
     });
 
+    it('remembers whose word a place is until the side sees for itself', () => {
+      const told = tell(NO_KNOWLEDGE, 'contact');
+      expect(seenByBlue(told)).toHaveProperty('told', true);
+      const later = look(told, { position: SOUTH }, { position: NORTH_TOO });
+      expect(seenByBlue(later)).toHaveProperty('told', true);
+      const found = look(later, { position: TOP }, { position: NORTH_TOO });
+      const lost = look(found, { position: SOUTH }, { position: NORTH_TOO });
+      for (const known of [found, lost, tell(met, 'exact', { position: TOP })])
+        expect(seenByBlue(known)).not.toHaveProperty('told');
+    });
+
     it('may tell more than the match allows, which then stops growing', () => {
       let known = tell(met, 'identified', undefined, 'contact');
       expect(seenByBlue(known)?.detail).toBe('identified');
