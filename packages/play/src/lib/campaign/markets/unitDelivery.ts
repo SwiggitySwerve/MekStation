@@ -71,13 +71,16 @@ export function unitArrivalDay(today: Date, days: number): string {
 
 /**
  * The deliveries whose day has come; none while the force travels and holds
- * its deliveries.
+ * its deliveries. A campaign that owes days has only come as far as the oldest
+ * of them, whatever its clock says.
  */
 export function dueUnitDeliveries(
   campaign: ICampaignWithCommand,
 ): readonly IUnitDelivery[] {
-  if (deliveriesHeld(campaign, campaign.currentDate)) return [];
-  const today = dayOf(campaign.currentDate);
+  const [owed] = campaign.owedDayWork ?? [];
+  const reached = owed ? new Date(owed) : campaign.currentDate;
+  if (deliveriesHeld(campaign, reached)) return [];
+  const today = dayOf(reached);
   return (campaign.unitDeliveries ?? []).filter(
     ({ arrivesOn }) => arrivesOn <= today,
   );
