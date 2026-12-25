@@ -16,7 +16,6 @@ import {
   calculateProfits,
   calculateMonthlyOverhead,
   calculateFoodAndHousing,
-  FOOD_AND_HOUSING_COSTS,
 } from '../taxService';
 
 // =============================================================================
@@ -325,6 +324,23 @@ describe('taxService', () => {
   });
 
   describe('calculateFoodAndHousing', () => {
+    const BOTH = { food: true, housing: true };
+
+    it('charges food and housing apart', () => {
+      const entries = [
+        makeRosterEntry({ pilotId: 'pilot-1' }),
+        makeRosterEntry({
+          pilotId: 'officer-1',
+          primaryRole: CampaignPersonnelRole.ADMIN_COMMAND,
+        }),
+      ];
+      const cost = (food: boolean, housing: boolean) =>
+        calculateFoodAndHousing(entries, { food, housing }).amount;
+      expect(cost(true, false)).toBe(240 + 480);
+      expect(cost(false, true)).toBe(312 + 780);
+      expect(cost(false, false)).toBe(0);
+    });
+
     it('should calculate food/housing for officer (ADMIN_COMMAND role)', () => {
       const entries = [
         makeRosterEntry({
@@ -334,8 +350,8 @@ describe('taxService', () => {
         }),
       ];
 
-      const cost = calculateFoodAndHousing(entries);
-      expect(cost.amount).toBe(FOOD_AND_HOUSING_COSTS.officer);
+      const cost = calculateFoodAndHousing(entries, BOTH);
+      expect(cost.amount).toBe(1260);
     });
 
     it('should calculate food/housing for enlisted (non-officer role)', () => {
@@ -347,8 +363,8 @@ describe('taxService', () => {
         }),
       ];
 
-      const cost = calculateFoodAndHousing(entries);
-      expect(cost.amount).toBe(FOOD_AND_HOUSING_COSTS.enlisted);
+      const cost = calculateFoodAndHousing(entries, BOTH);
+      expect(cost.amount).toBe(552);
     });
 
     it('should skip KIA personnel', () => {
@@ -366,8 +382,8 @@ describe('taxService', () => {
         }),
       ];
 
-      const cost = calculateFoodAndHousing(entries);
-      expect(cost.amount).toBe(FOOD_AND_HOUSING_COSTS.enlisted);
+      const cost = calculateFoodAndHousing(entries, BOTH);
+      expect(cost.amount).toBe(552);
     });
 
     it('should include Wounded, Critical, and MIA personnel (all alive statuses)', () => {
@@ -390,8 +406,8 @@ describe('taxService', () => {
         }),
       ];
 
-      const cost = calculateFoodAndHousing(entries);
-      expect(cost.amount).toBe(FOOD_AND_HOUSING_COSTS.enlisted * 3);
+      const cost = calculateFoodAndHousing(entries, BOTH);
+      expect(cost.amount).toBe(552 * 3);
     });
 
     it('should calculate total for multiple personnel (1 officer + 2 enlisted)', () => {
@@ -413,9 +429,8 @@ describe('taxService', () => {
         }),
       ];
 
-      const cost = calculateFoodAndHousing(entries);
-      const expected =
-        FOOD_AND_HOUSING_COSTS.officer + FOOD_AND_HOUSING_COSTS.enlisted * 2;
+      const cost = calculateFoodAndHousing(entries, BOTH);
+      const expected = 1260 + 552 * 2;
       expect(cost.amount).toBe(expected);
     });
   });

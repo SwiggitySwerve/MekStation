@@ -188,7 +188,7 @@ export const FINANCIAL_OPTIONS: Record<string, ICampaignOptionMeta> = {
     group: OptionGroupId.Financial,
     label: 'Salaries By Role',
     description:
-      'Pay a monthly salary by role and skill instead of the same daily amount for everyone. Overhead, housing and taxes come with it.',
+      'Pay a monthly salary by role and skill instead of the same daily amount for everyone. Overhead, food, housing and taxes come with it.',
     type: 'boolean',
     defaultValue: defaults.useRoleBasedSalaries,
   },
@@ -230,14 +230,6 @@ export const FINANCIAL_OPTIONS: Record<string, ICampaignOptionMeta> = {
     type: 'enum',
     enumValues: ['monthly', 'quarterly', 'annually'],
     defaultValue: defaults.taxFrequency,
-  },
-  useFoodAndHousing: {
-    key: 'useFoodAndHousing',
-    group: OptionGroupId.Financial,
-    label: 'Food And Housing',
-    description: 'Pay for food and housing each month.',
-    type: 'boolean',
-    defaultValue: defaults.useFoodAndHousing,
   },
   damagedEquipmentMultiplier: {
     key: 'damagedEquipmentMultiplier',
