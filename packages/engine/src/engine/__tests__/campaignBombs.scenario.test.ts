@@ -23,13 +23,20 @@ import { GameEngine } from '../GameEngine';
 import { adapted, pilot } from './catalogBattle';
 
 const STUKA = 'aerospace/Stuka STU-K5';
-const plane = (id: string, side = GameSide.Player) => adapted(STUKA, side, id);
+const TORRENT = 'aerospace/Torrent Heavy Bomber';
+const plane = (id: string, side = GameSide.Player, file = STUKA) =>
+  adapted(file, side, id);
 
 const own = (
   id: string,
   bombs: IBombLoad | undefined,
+  file = STUKA,
 ): IGameUnit & { readonly campaignCondition: CampaignCondition } => {
-  const { armor, structure, ammoConstruction } = plane(id);
+  const { armor, structure, ammoConstruction } = plane(
+    id,
+    GameSide.Player,
+    file,
+  );
   return {
     ...pilot(id, GameSide.Player),
     campaignCondition: {
@@ -44,15 +51,22 @@ const own = (
 };
 
 /** Two aircraft of the company and one enemy, about to move. */
-function battle(bombs: IBombLoad | undefined): InteractiveSession {
+function battle(
+  bombs: IBombLoad | undefined,
+  file = STUKA,
+): InteractiveSession {
   const session = new GameEngine({
     seed: 5,
     mapRadius: 12,
     turnLimit: 8,
   }).createInteractiveSession(
-    [plane('lead'), plane('wing')],
+    [plane('lead', GameSide.Player, file), plane('wing')],
     [plane('enemy', GameSide.Opponent)],
-    [own('lead', bombs), own('wing', bombs), pilot('enemy', GameSide.Opponent)],
+    [
+      own('lead', bombs, file),
+      own('wing', bombs),
+      pilot('enemy', GameSide.Opponent),
+    ],
   );
   for (let step = 0; session.getState().phase !== GamePhase.Movement; step++) {
     if (step > 10) throw new Error('Never reached the Movement phase');
@@ -90,11 +104,11 @@ it('shares the bombs in stores between the aircraft of the company', () => {
   expect(bombsToLoad(unitOf(session, 'lead'), 'cluster')).toBe(0);
   // The enemy brings its own.
   expect(bombsToLoad(unitOf(session, 'enemy'))).toBe(20);
-  expect(refusal(session, 'lead', 7)).toBe('It carries 6 bombs at most');
+  expect(refusal(session, 'lead', 7)).toBe('The stores hold 6 of its HE Bombs');
 
   session.fly('lead', orders(4));
   expect(bombsInStores(unitOf(session, 'wing'))).toEqual({ he: 2, cluster: 0 });
-  expect(refusal(session, 'wing', 3)).toBe('It carries 2 bombs at most');
+  expect(refusal(session, 'wing', 3)).toBe('The stores hold 2 of its HE Bombs');
   expect(refusal(session, 'wing', 2)).toBeUndefined();
   expect(bombsToLoad(unitOf(session, 'enemy'))).toBe(20);
 });
@@ -143,6 +157,26 @@ it('lets the computer load no more than the stores hold', () => {
   expect(load(20)).toEqual({ he: 5, cluster: 0 });
   expect(load(3)).toEqual({ he: 3, cluster: 0 });
   expect(load(0)).toBeUndefined();
+});
+
+it('takes the bombs of a bomb bay out of the same stores', () => {
+  const session = battle({ he: 6, cluster: 0 }, TORRENT);
+  const load = (bombs: number, bay: number) => ({
+    ...orders(bombs),
+    bayBombs: { he: bay, cluster: 0 },
+  });
+  const plan = planFlight(
+    unitOf(session, 'lead'),
+    load(3, 4),
+    session.getGrid(),
+  );
+  expect(plan).toEqual({
+    ok: false,
+    reason: 'The stores hold 6 of its HE Bombs',
+  });
+  session.fly('lead', load(1, 4));
+  expect(bombsInStores(unitOf(session, 'wing'))).toEqual({ he: 1, cluster: 0 });
+  expect(used(session, 'lead')).toBeUndefined();
 });
 
 it('replays to the same battle', () => {

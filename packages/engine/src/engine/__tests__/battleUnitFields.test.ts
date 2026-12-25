@@ -275,6 +275,7 @@ const SOURCE = {
   narcedBy: 'battle',
   iNarcPods: 'battle',
   tagDesignated: 'battle',
+  taggedBy: 'battle',
   narcPods: 'battle',
   pendingPods: 'battle',
   isRetreating: 'battle',

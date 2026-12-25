@@ -173,7 +173,6 @@ function readyProjection(): IMissionReadinessProjection {
     unresolvedBlockers: [],
     warnings: [],
     canLaunch: true,
-    launchConsequences: [],
   };
 }
 

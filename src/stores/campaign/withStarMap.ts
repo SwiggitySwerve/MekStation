@@ -1,4 +1,5 @@
 import { toast } from '@/components/shared/Toast';
+import { contractStartsNeedStarMap } from '@/lib/campaign/contracts/contractArrival';
 import { standingChangesHousingCost } from '@/lib/campaign/factionStanding/housingStanding';
 import { turnoverNeedsStarMap } from '@/lib/campaign/homeFaction';
 import { moraleNeedsStarMap } from '@/lib/campaign/processors/contractMoraleProcessor';
@@ -14,7 +15,8 @@ import type { MaybePromise } from './useCampaignStore.types';
 
 /**
  * Whether the work of any of `days` needs the star map: finding parts by the
- * planet the company is on, a contract battle, for its gravity, a housing bill
+ * planet the company is on, a contract battle, for its gravity, a contract that
+ * waits for the company, a housing bill
  * that standing changes, a refresh of either market, contract morale, and the
  * turnover of a force that names its House or Clan. A journey always does, and
  * its caller sees to that.
@@ -28,6 +30,7 @@ export function daysNeedStarMap(
     !!campaign.options.usePlanetaryCostReductions ||
     standingChangesHousingCost(campaign) ||
     mayOfferContractBattle(campaign) ||
+    contractStartsNeedStarMap(campaign) ||
     turnoverNeedsStarMap(campaign) ||
     days.some(
       (day) =>

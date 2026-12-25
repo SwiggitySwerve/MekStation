@@ -26,6 +26,7 @@ import {
   savedCampaign,
 } from './fixtures/campaign';
 import { gotoWithRetry } from './helpers/navigation';
+import { placeOffers } from './helpers/offerPlace';
 
 test.setTimeout(120_000);
 
@@ -200,6 +201,7 @@ test.describe(
         .first();
       await expect(card).toBeVisible();
       await setUpBargaining(page);
+      await placeOffers(page);
       const offerId = (await card.getAttribute('data-testid'))!.replace(
         'offer-card-',
         '',

@@ -123,6 +123,7 @@ function buildAerospaceCombatState(
     spheroid: init.spheroid,
     // A campaign's bombs come out of its stores; its opponents bring none.
     bombCapacity: condition && !condition.bombs ? undefined : init.bombCapacity,
+    bayCapacity: condition && !condition.bombs ? undefined : init.bayCapacity,
     bombStock: condition?.bombs,
   });
   // The factory also records the repair ceilings. Keep them independent

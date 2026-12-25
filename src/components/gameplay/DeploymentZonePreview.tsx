@@ -24,6 +24,7 @@ import { plural } from '@/utils/formatting/plural';
 import { deployPlacementsFor } from '@/utils/gameplay/deployPlacement';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { createEncounterGrid } from '@/utils/gameplay/sessionTerrain';
+import { rankHexes } from '@/utils/gameplay/startHexes';
 import { getPrimaryTerrainFeatureFromTerrainTag } from '@/utils/gameplay/terrainMovementCost';
 
 // =============================================================================
@@ -83,8 +84,10 @@ function startHexes(
   const units = [GameSide.Player, GameSide.Opponent].flatMap((side) =>
     Array.from({ length: unitsPerSide }, () => ({ side })),
   );
-  const keys = deployPlacementsFor(units, radius).map(({ position }) =>
-    coordToKey(position),
+  const placements = deployPlacementsFor(units, radius);
+  const ranks = rankHexes(placements, radius);
+  const keys = placements.map(({ position }, index) =>
+    coordToKey(ranks.get(index) ?? position),
   );
   return {
     player: new Set(keys.slice(0, unitsPerSide)),
