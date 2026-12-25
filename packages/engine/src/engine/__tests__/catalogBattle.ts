@@ -126,6 +126,12 @@ export interface ICatalogBattleSetting {
   readonly water?: readonly (IHexCoordinate & { readonly depth?: number })[];
   /** Hexes with a one-story building of this construction factor. */
   readonly buildings?: readonly (IHexCoordinate & { readonly cf: number })[];
+  /** Hexes with a bridge of this construction factor and level over water. */
+  readonly bridges?: readonly (IHexCoordinate & {
+    readonly cf: number;
+    readonly level: number;
+    readonly depth: number;
+  })[];
   /** Pilot abilities by unit id. */
   readonly abilities?: Readonly<Record<string, readonly string[]>>;
   /** What the attacker's pilot brings, such as abilities. */
@@ -150,6 +156,7 @@ function gridWith(setting: ICatalogBattleSetting): IHexGrid {
     water = [],
     hills = [],
     buildings = [],
+    bridges = [],
   } = setting;
   const grid = createMinimalGrid(20);
   const hexes = new Map(grid.hexes);
@@ -158,6 +165,16 @@ function gridWith(setting: ICatalogBattleSetting): IHexGrid {
     ...lightWoods.map((at) => [at, TerrainType.LightWoods] as const),
     ...water.map(
       ({ q, r, depth = 1 }) => [{ q, r }, waterTerrain(depth)] as const,
+    ),
+    ...bridges.map(
+      ({ q, r, cf, level, depth }) =>
+        [
+          { q, r },
+          terrainStringFromFeatures([
+            { type: TerrainType.Water, level: depth },
+            { type: TerrainType.Bridge, level, constructionFactor: cf },
+          ]),
+        ] as const,
     ),
     ...buildings.map(
       ({ q, r, cf }) =>

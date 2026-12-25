@@ -105,7 +105,7 @@ export const UNIT_ORDER_TEXT: Readonly<
   'lay-charges': {
     label: 'Lay Charges',
     detail:
-      'From next turn, each turn of work in this building adds damage, for up to six turns. It cannot move or attack meanwhile.',
+      'From next turn, each turn of work in this hex adds damage, for up to six turns. It cannot move or attack meanwhile.',
   },
   'set-charges': {
     label: 'Set Charges',
@@ -128,7 +128,7 @@ const CREW_DETONATION: Readonly<Record<'mek' | 'vehicle' | 'aero', string>> = {
 };
 
 function detonationText(
-  { building, kind, troopers }: IDetonation,
+  { structure, kind, troopers }: IDetonation,
   others: readonly string[],
   dying: number,
 ): string {
@@ -145,8 +145,8 @@ function detonationText(
       ? `${damage} damage to ${others.join(', ')}.`
       : 'No other unit is harmed.';
   const wall =
-    building && dying > 1
-      ? ` The building loses ${Math.floor(dying / 2)} CF.`
+    structure && dying > 1
+      ? ` The ${structure} loses ${Math.floor(dying / 2)} CF.`
       : '';
   return `${own} ${blast}${wall}`;
 }

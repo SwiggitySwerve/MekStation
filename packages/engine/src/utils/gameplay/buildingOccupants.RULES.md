@@ -27,6 +27,15 @@ construction factor (CF) does any of this.
   falls on everyone in its hex: CF before, times floors above the unit, divided
   by 10 and rounded up; doubled for battle armor and mechanized infantry,
   tripled for other infantry (`BuildingCollapseHandler.java:309-478`).
+- A bridge that is gone at the end of a phase falls the same way
+  (`structureFall.ts`). A unit on it takes a tenth of its CF, rounded up, on the
+  normal table, then falls: a 'Mech by the usual rules, 1 harder for its pilot
+  after 20 points or more, a vehicle or infantry with damage from two levels up,
+  each trooper of a squad half the levels, a platoon that many times 1 to 3 dice.
+  Water below takes what neither floats nor swims. A ship under it takes the
+  tenth times the levels between. Only charges and suicide implants damage a
+  bridge, and one without a CF stands forever. Whoever falls does not land on a
+  unit below, and a ground-effect craft just above the bridge stays up.
 - A 'Mech or vehicle that walks or drives into a building hex breaks through its
   wall and rolls (`movement/buildingWalls.ts`, `Entity.java:9703-9885`): 0, 1, 2
   or 5 more for light, medium, heavy and hardened, and more the further it has

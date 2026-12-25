@@ -1,7 +1,7 @@
 /**
  * Infantry's demolition charges (TO:AUE p. 152, MegaMek 48fcb2f64a1b,
- * LayExplosivesAttackAction.java). Troopers in a building's hex work on a
- * charge for up to six turns and do nothing else meanwhile. Once it is set,
+ * LayExplosivesAttackAction.java). Troopers in the hex of a building or bridge
+ * work on a charge for up to six turns and do nothing else meanwhile. Once it is set,
  * their side can set it off at the end of any later turn.
  */
 import type {
@@ -9,6 +9,7 @@ import type {
   IGameSession,
   IHexGrid,
   IUnitGameState,
+  StructureKind,
 } from '@/types/gameplay';
 
 import { GameEventType, GamePhase } from '@/types/gameplay';
@@ -17,7 +18,10 @@ import type { IOrderLog } from './orderLog';
 
 import { swarmHostId } from './battlearmor/swarm';
 import { airborneTerrainFeaturesFromSession } from './combatAirborneTerrain';
-import { computeBuildingDamageTerrainChange } from './damageableCover';
+import {
+  computeStructureDamageTerrainChange,
+  isStandingBridge,
+} from './damageableCover';
 import {
   carriesCharges,
   chargeDamage,
@@ -32,14 +36,14 @@ import { hexEquals } from './hexMath';
 import { isTargetableBuilding } from './hexTarget';
 import { effectiveSessionGrid } from './sessionTerrain';
 
-/** Whether a building that can be damaged stands in the hex. */
-export function buildingStands(
+/** What stands in the hex that a charge can damage. */
+export function structureIn(
   log: Pick<IGameSession, 'events' | 'currentState'>,
   hex: IDemolitionCharge['hex'],
-): boolean {
-  return airborneTerrainFeaturesFromSession(log, hex).some(
-    isTargetableBuilding,
-  );
+): 'building' | StructureKind | undefined {
+  const features = airborneTerrainFeaturesFromSession(log, hex);
+  if (features.some(isTargetableBuilding)) return 'building';
+  return features.some(isStandingBridge) ? 'bridge' : undefined;
 }
 
 /** Whether the unit may be given the order in its weapon phase turn. */
@@ -55,7 +59,7 @@ export function mayOrderDemolition(
         !unit.layingCharges &&
         carriesCharges(unit) &&
         swarmHostId(unit) === undefined &&
-        buildingStands(log, unit.position)
+        structureIn(log, unit.position) !== undefined
       );
     case 'set-charges':
       // Also when the building fell meanwhile, so the troopers are free again.
@@ -65,7 +69,7 @@ export function mayOrderDemolition(
         (charge) =>
           charge.side === unit.side &&
           !charge.setOffBy &&
-          buildingStands(log, charge.hex),
+          structureIn(log, charge.hex) !== undefined,
       );
   }
 }
@@ -105,19 +109,20 @@ export function resolveDemolition(
     const board = effectiveSessionGrid(next, grid);
     const change =
       board &&
-      computeBuildingDamageTerrainChange({
+      computeStructureDamageTerrainChange({
         grid: board,
         coord: charge.hex,
         damage: charge.damage,
         attackerId: charge.setOffBy,
       });
-    if (!change) continue;
+    const targetKind = structureIn(next, charge.hex);
+    if (!change || !targetKind) continue;
     next = appendEvent(next, {
       ...base(GameEventType.HexAttackResolved, charge.setOffBy),
       payload: {
         attackerId: charge.setOffBy,
         hex: charge.hex,
-        targetKind: 'building',
+        targetKind,
         weaponId: DEMOLITION_CHARGE_ID,
         weaponName: 'Demolition Charge',
         roll: 0,

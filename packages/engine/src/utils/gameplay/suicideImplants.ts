@@ -23,8 +23,8 @@ import type { D6Roller } from './diceTypes';
 import type { IOrderLog } from './orderLog';
 
 import { appendCrewKilledByImplants, detonateCrew } from './crewImplants';
-import { computeBuildingDamageTerrainChange } from './damageableCover';
-import { buildingStands } from './demolitionCharges';
+import { computeStructureDamageTerrainChange } from './damageableCover';
+import { structureIn } from './demolitionCharges';
 import { createDamageAppliedEvent } from './gameEvents';
 import { createEventBase } from './gameEvents/base';
 import { createTerrainChangedEvent } from './gameEvents/status';
@@ -59,8 +59,8 @@ export interface IDetonation {
   readonly troopers: number;
   /** The other units the blast reaches, friend or foe. */
   readonly unitIds: readonly string[];
-  /** A building stands there and is damaged. */
-  readonly building: boolean;
+  /** What stands there and is damaged. */
+  readonly structure: ReturnType<typeof structureIn>;
 }
 
 interface IImplantDice {
@@ -205,14 +205,14 @@ export function detonationForecast(
     kind,
     troopers: mostDetonating(unit),
     unitIds: blast ? sharingHex(log, unitId).map(({ id }) => id) : [],
-    building: blast && buildingStands(log, unit.position),
+    structure: blast ? structureIn(log, unit.position) : undefined,
   };
 }
 
 /**
  * Set off this turn's ordered detonations, of as many troopers as the order
  * says. A platoon does 0.57 damage a trooper to every unit in its hex and half
- * their number to a building there; a squad only kills its own
+ * their number to a building or bridge there; a squad only kills its own
  * (SuicideImplantsAttackAction.java:54-58,146-148), and a crew itself.
  */
 export function resolveDetonations<Log extends ICombatLog>(
@@ -256,7 +256,7 @@ export function resolveDetonations<Log extends ICombatLog>(
       const board = effectiveSessionGrid(next, dice.grid);
       const building =
         board &&
-        computeBuildingDamageTerrainChange({
+        computeStructureDamageTerrainChange({
           grid: board,
           coord: unit.position,
           damage: Math.floor(troopers / 2),

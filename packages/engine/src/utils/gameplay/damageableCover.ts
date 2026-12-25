@@ -322,8 +322,33 @@ export function computeBuildingDamageTerrainChange(options: {
   });
 }
 
+/** A bridge that can be blown up: the board gives it a construction factor. */
+export function isStandingBridge(
+  feature: ITerrainFeature,
+): feature is ITerrainFeature & { readonly constructionFactor: number } {
+  return (
+    feature.type === TerrainType.Bridge && (feature.constructionFactor ?? 0) > 0
+  );
+}
+
+/** What a charge does to the building of the hex, or else to its bridge. */
+export function computeStructureDamageTerrainChange(
+  options: Parameters<typeof computeBuildingDamageTerrainChange>[0],
+): ITerrainChangedPayload | undefined {
+  return (
+    computeBuildingDamageTerrainChange(options) ??
+    (options.damage > 0
+      ? reducedConstructionFactor({
+          ...options,
+          reason: 'weapons_fire',
+          matches: isStandingBridge,
+        })
+      : undefined)
+  );
+}
+
 /**
- * What a building or fuel tank leaves (Board.java:1660-1678). MegaMek's rubble
+ * What a building, bridge or fuel tank leaves (Board.java:1660-1678). MegaMek's rubble
  * also tells the class of the building, which only finding a club reads.
  */
 export const BUILDING_RUBBLE: ITerrainFeature = {

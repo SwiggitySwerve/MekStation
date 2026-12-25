@@ -54,6 +54,7 @@ import {
   type IArtilleryFiredPayload,
   type IHexAttackDeclaredPayload,
   type HexTargetKind,
+  type StructureKind,
   type IHexAttackResolvedPayload,
   type IPilotWakeUpRolledPayload,
   type IStartupAttemptPayload,
@@ -178,10 +179,11 @@ function condition<TPayload>(
   };
 }
 
-const HEX_TARGET: Record<HexTargetKind, string> = {
+const HEX_TARGET: Record<HexTargetKind | StructureKind, string> = {
   woods: 'woods at',
   ice: 'ice at',
   building: 'building at',
+  bridge: 'bridge at',
   ignite: 'hex',
   artillery: 'hex',
 };

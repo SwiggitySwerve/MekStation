@@ -74,6 +74,7 @@
   "packages/engine/src/engine/__tests__/battleUnitFields.test.ts",
   "packages/engine/src/engine/__tests__/bombing.scenario.test.ts",
   "packages/engine/src/engine/__tests__/bothArmsPunch.scenario.test.ts",
+  "packages/engine/src/engine/__tests__/bridgeCollapse.scenario.test.ts",
   "packages/engine/src/engine/__tests__/buildingEntry.scenario.test.ts",
   "packages/engine/src/engine/__tests__/buildingInfernos.scenario.test.ts",
   "packages/engine/src/engine/__tests__/buildingOccupants.scenario.test.ts",
