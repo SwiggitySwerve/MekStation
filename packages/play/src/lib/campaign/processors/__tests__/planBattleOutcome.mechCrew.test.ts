@@ -249,6 +249,21 @@ it('kills a pilot who came in wounded, and not those who did not', () => {
   expect(plan.battleRecords.get('gunner')?.survived).toBe(true);
 });
 
+it('keeps the hits of a pilot whose partner died of the same shot', () => {
+  const { ends } = settle(
+    {
+      wounds: 4,
+      finalStatus: PilotFinalStatus.Wounded,
+      crewSeats: ['active', 'dead'],
+    },
+    { mechCrew: 'COMMAND_CONSOLE', openingWounds: 3 },
+  );
+  expect(ends.slice(0, 2)).toEqual([
+    [Wounded, 4],
+    [KIA, 6],
+  ]);
+});
+
 it('reads the hits of a pilot who died before the rest of the crew', () => {
   // The others took six; the pilot's own count goes on from the five before.
   const allDead = {
