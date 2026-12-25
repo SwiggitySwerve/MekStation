@@ -3,7 +3,7 @@ import { resetCanonicalUnitService } from '@/services/units/CanonicalUnitService
 import { GameSide } from '@/types/gameplay';
 
 import atlas from '../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
-import { adaptUnits } from '../useQuickGameStore.helpers';
+import { adaptUnits } from '../useQuickGameStore.units';
 
 const UNIT_FILE = '/data/units/battlemechs/atlas.json';
 const originalFetch = global.fetch;

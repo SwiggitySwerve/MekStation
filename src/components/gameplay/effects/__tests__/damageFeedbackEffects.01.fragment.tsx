@@ -1,7 +1,6 @@
 import * as H from './damageFeedbackEffects.test-helpers';
 
 const {
-  DamageEffectDefinitions,
   DebrisCloud,
   EngineFire,
   Facing,
@@ -118,7 +117,6 @@ describe('damage feedback effects primitives', () => {
   it('SmokePuff is pointer-safe and exposes an accessibility title', () => {
     const { container } = svgRender(
       <>
-        <DamageEffectDefinitions />
         <SmokePuff unitId="u1" location="left_arm" prefersReducedMotion />
       </>,
     );
@@ -142,7 +140,6 @@ describe('damage feedback effects primitives', () => {
 
     svgRender(
       <>
-        <DamageEffectDefinitions />
         <SmokePuff unitId="u1" events={events} prefersReducedMotion />
       </>,
     );
@@ -177,7 +174,6 @@ describe('damage feedback effects primitives', () => {
 
     const { container } = svgRender(
       <>
-        <DamageEffectDefinitions />
         <EngineFire unitId="u1" events={events} prefersReducedMotion />
       </>,
     );
