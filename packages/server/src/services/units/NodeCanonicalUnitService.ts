@@ -164,7 +164,10 @@ export class NodeCanonicalUnitService implements ICanonicalUnitService {
     this.bvEnricher = new NodeCatalogBVEnricher({
       chunkSize: options.bvChunkSize,
       calculateBV: options.calculateBV,
-      storedValuesPath: path.join(this.projectRoot, STORED_BATTLE_VALUES),
+      // `npm run start:server` names its own file (build-api-server.mjs).
+      storedValuesPath:
+        process.env.STORED_BATTLE_VALUES_FILE ??
+        path.join(this.projectRoot, STORED_BATTLE_VALUES),
     });
   }
 

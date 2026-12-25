@@ -488,6 +488,29 @@ describe('ServerMatchHost lobby intents', () => {
     expect(broadcasts.some((b) => b.kind === 'Error')).toBe(true);
   });
 
+  it('keeps a host who left their seat in the match they launch', async () => {
+    const { host, store, matchId } = await makeLobbyHost();
+    await makeLaunchable(host, store, matchId);
+    const order = (payload: IIntent['intent']) =>
+      host.handleIntent(intent(matchId, 'pid_host', payload));
+    await order({ kind: 'LeaveSeat', slotId: 'alpha-1' });
+    await order({ kind: 'SetAiSlot', slotId: 'alpha-1' });
+
+    const seats = lastLobbyUpdate(await order({ kind: 'LaunchMatch' }));
+
+    expect(seats.filter(({ kind }) => kind === 'spectator')).toEqual([
+      expect.objectContaining({
+        occupant: expect.objectContaining({ playerId: 'pid_host' }),
+      }),
+    ]);
+    const meta = await store.getMatchMeta(matchId);
+    expect(meta.status).toBe('active');
+    expect(meta.sideAssignments.map(({ playerId }) => playerId)).toEqual([
+      'bravo-1',
+      'bravo-2',
+    ]);
+  });
+
   it('LaunchMatch flips status to active when canLaunch is satisfied', async () => {
     const { host, store, matchId } = await makeLobbyHost();
     // Host marks own ready, fills the rest with AI, then launches.

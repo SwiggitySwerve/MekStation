@@ -32,6 +32,13 @@ import { createGalleryVerifier } from './verify';
 
 type Tree = ReturnType<typeof meshTree>;
 
+// Looked up once: Jest's test environments make each global read dear.
+const { abs, atan2, PI, sqrt } = Math;
+
+/** Each vertex as seen from the point that `inside` asks about: x, y, z and
+ * its distance. Written anew by every call. */
+let seen = new Float64Array(0);
+
 /** A back corner farther than this in front of the armor is a fault, in body
  * units: about one hundredth of a mech's height. */
 export const HANG_LIMIT = 0.5;
@@ -168,23 +175,53 @@ function nearest(
  * back in that hollow is behind closed armor, so each shell counts alone too. */
 function inside(
   { positions, indices, shells }: IStripMesh,
-  at: Vector3,
+  { x, y, z }: Vector3,
 ): boolean {
-  const [a, b, c] = [new Vector3(), new Vector3(), new Vector3()];
+  // Plain numbers, and each vertex measured once: a body has some 27,000
+  // triangles here, and each vertex is a corner of about six.
+  if (seen.length < (4 * positions.length) / 3)
+    seen = new Float64Array((8 * positions.length) / 3);
+  const v = seen;
+  for (let p = 0, i = 0; p < positions.length; p += 3, i += 4) {
+    const dx = positions[p] - x,
+      dy = positions[p + 1] - y,
+      dz = positions[p + 2] - z;
+    v[i] = dx;
+    v[i + 1] = dy;
+    v[i + 2] = dz;
+    v[i + 3] = sqrt(dx * dx + dy * dy + dz * dz);
+  }
   // Half the solid angle of a full sphere is 2 pi.
-  const around = (angle: number) => Math.abs(angle) > Math.PI;
+  const around = (angle: number) => abs(angle) > PI;
   let total = 0;
   for (const { triangles } of shells) {
     let angle = 0;
     for (const t of triangles) {
-      const i = 3 * t;
-      a.fromArray(positions, 3 * indices[i]).sub(at);
-      b.fromArray(positions, 3 * indices[i + 1]).sub(at);
-      c.fromArray(positions, 3 * indices[i + 2]).sub(at);
-      const [la, lb, lc] = [a.length(), b.length(), c.length()];
+      const a = 4 * indices[3 * t],
+        b = 4 * indices[3 * t + 1],
+        c = 4 * indices[3 * t + 2];
+      const ax = v[a],
+        ay = v[a + 1],
+        az = v[a + 2],
+        la = v[a + 3];
+      const bx = v[b],
+        by = v[b + 1],
+        bz = v[b + 2],
+        lb = v[b + 3];
+      const cx = v[c],
+        cy = v[c + 1],
+        cz = v[c + 2],
+        lc = v[c + 3];
       const across =
-        la * lb * lc + a.dot(b) * lc + b.dot(c) * la + c.dot(a) * lb;
-      angle += Math.atan2(a.dot(b.cross(c)), across);
+        la * lb * lc +
+        (ax * bx + ay * by + az * bz) * lc +
+        (bx * cx + by * cy + bz * cz) * la +
+        (cx * ax + cy * ay + cz * az) * lb;
+      const volume =
+        ax * (by * cz - bz * cy) +
+        ay * (bz * cx - bx * cz) +
+        az * (bx * cy - by * cx);
+      angle += atan2(volume, across);
     }
     if (around(angle)) return true;
     total += angle;

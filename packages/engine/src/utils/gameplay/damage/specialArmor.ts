@@ -12,11 +12,17 @@ import type { ILocationDamage } from '@/types/gameplay';
  * fractional (7.5 is MegaMek's 8 with the flag set).
  *
  * Armor-piercing autocannon rounds are not reduced by hardened or
- * Ferro-Lamellor armor (:3485-3490,3615-3619).
+ * Ferro-Lamellor armor (:3485-3490,3615-3619). Anti-armor missiles do 3 to
+ * the armor their acid eats, which then reduces nothing (:3313-3328,3486-3490).
  */
 import type { IAmmoSlotState } from '@/types/gameplay';
 
 import { isEnergyWeapon } from '../ammoTracking/weapons';
+import {
+  ANTI_ARMOR_MISSILE_DAMAGE,
+  antiArmorRaisesDamage,
+  isAntiArmorBin,
+} from '../antiArmorMissiles';
 import { isArmorPiercingBin } from '../armorPiercing';
 import { weaponTypeText } from '../weaponTypeText';
 import { isPlasmaCannon, isPlasmaRifle } from './plasmaCannon';
@@ -25,10 +31,15 @@ type SpecialArmor = 'hardened' | 'ferrolamellor';
 
 /**
  * What a hit is, where armor cares: a hit of an energy or heat weapon, an
- * impact such as a punch, a kick, a charge or a fall (HitData.java:231-233), or
- * an armor-piercing round (ACAPHandler.java:66). Every other hit has no kind.
+ * impact such as a punch, a kick, a charge or a fall (HitData.java:231-233), an
+ * armor-piercing round (ACAPHandler.java:66) or an anti-armor missile
+ * (SRMAXHandler.java:60). Every other hit has no kind.
  */
-export type ArmorHitKind = 'energy' | 'physical' | 'armor-piercing';
+export type ArmorHitKind =
+  | 'energy'
+  | 'physical'
+  | 'armor-piercing'
+  | 'anti-armor';
 
 /** Armor type names per location, in catalog or display spelling. */
 export type ArmorTypeByLocation = Readonly<Record<string, string>>;
@@ -63,7 +74,7 @@ export function hitKindArmorFor(
 }
 
 /**
- * The kind of a weapon's hit: armor-piercing by the bin its round came from,
+ * The kind of a weapon's hit: armor-piercing or anti-armor by the bin its round came from,
  * energy for weapons that fire without ammunition and for plasma weapons. A
  * re-engineered laser ignores armor reductions
  * (ReengineeredLaserWeaponHandler.java:54), so it has no kind.
@@ -74,6 +85,7 @@ export function weaponHitKind(
   bin?: Pick<IAmmoSlotState, 'munition'> | null,
 ): ArmorHitKind | undefined {
   if (isArmorPiercingBin(bin)) return 'armor-piercing';
+  if (isAntiArmorBin(bin)) return 'anti-armor';
   const text = weaponTypeText(weaponId, weaponName);
   if (/re-?engineered/i.test(text)) return undefined;
   return isEnergyWeapon(text) ||
@@ -93,6 +105,16 @@ export function absorbWithArmor(
   isMek = true,
 ): IArmorAbsorption {
   if (armor <= 0) return { armorDamage: 0, remainingDamage: damage };
+
+  if (hitKind === 'anti-armor' && antiArmorRaisesDamage(armorType, isMek)) {
+    // Never more than the armor left, so nothing goes on (:3322).
+    const armorDamage = Math.min(armor, ANTI_ARMOR_MISSILE_DAMAGE);
+    return {
+      armorDamage,
+      remainingDamage: 0,
+      ...(armorDamage === damage ? {} : { armorPhaseDamage: armorDamage }),
+    };
+  }
 
   const special = specialArmorFor(armorType);
   if (special !== undefined && hitKind === 'armor-piercing') {
