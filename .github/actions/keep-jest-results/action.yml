@@ -1,0 +1,45 @@
+name: Keep Jest results
+description: Adds the passes in jest-results/jest-results-<name>.json, a report of scripts/jest/cached-tests.js, to main's saved Jest results. Without the report it does nothing.
+
+inputs:
+  name:
+    description: The package and shard in the cache key, such as web-1
+    required: true
+  path:
+    description: The result cache directory the test job saves (part of the cache's identity)
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Restore main's newest results
+      if: hashFiles(format('jest-results/jest-results-{0}.json', inputs.name)) != ''
+      uses: actions/cache/restore@v5
+      with:
+        path: ${{ inputs.path }}
+        key: ${{ runner.os }}-jest-results-${{ inputs.name }}-main-${{ github.run_id }}
+        restore-keys: |
+          ${{ runner.os }}-jest-results-${{ inputs.name }}-main-
+
+    - name: Add the passes of the pull request run
+      if: hashFiles(format('jest-results/jest-results-{0}.json', inputs.name)) != ''
+      shell: bash
+      env:
+        REPORT: jest-results/jest-results-${{ inputs.name }}.json
+        CACHE_DIR: ${{ inputs.path }}
+      run: node scripts/ci/keep-jest-results.mjs "$REPORT" "$CACHE_DIR"
+
+    - name: Save them as main's results
+      if: hashFiles(format('jest-results/jest-results-{0}.json', inputs.name)) != ''
+      uses: actions/cache/save@v5
+      with:
+        path: ${{ inputs.path }}
+        key: ${{ runner.os }}-jest-results-${{ inputs.name }}-main-${{ github.run_id }}
+
+    # The packages share one directory: the next one starts empty.
+    - name: Clear the directory
+      if: hashFiles(format('jest-results/jest-results-{0}.json', inputs.name)) != ''
+      shell: bash
+      env:
+        CACHE_DIR: ${{ inputs.path }}
+      run: rm -rf -- "$CACHE_DIR"
