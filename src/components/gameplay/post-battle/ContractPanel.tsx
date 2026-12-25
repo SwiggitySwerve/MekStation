@@ -16,6 +16,8 @@ import React from 'react';
 
 import { Badge } from '@/components/ui/Badge';
 import { Card, CardSection } from '@/components/ui/Card';
+import { LogSign } from '@/components/ui/Log';
+import { KindSign } from '@/components/ui/LogKind';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { type ICombatOutcome } from '@/types/combat/CombatOutcome';
 
@@ -30,14 +32,29 @@ export interface ContractPanelProps {
 
 const STATUS_BADGES: Record<
   MissionStatus,
-  { variant: 'emerald' | 'amber' | 'red' | 'slate'; label: string }
+  { variant: 'emerald' | 'amber' | 'red' | 'slate'; label: React.ReactNode }
 > = {
-  [MissionStatus.ACTIVE]: { variant: 'slate', label: 'In Progress' },
-  [MissionStatus.PENDING]: { variant: 'slate', label: 'Pending' },
-  [MissionStatus.SUCCESS]: { variant: 'emerald', label: 'Completed' },
+  [MissionStatus.ACTIVE]: {
+    variant: 'slate',
+    label: <LogSign icon="clock" word="In Progress" title="In Progress" />,
+  },
+  [MissionStatus.PENDING]: {
+    variant: 'slate',
+    label: <LogSign icon="circle" word="Pending" title="Pending" />,
+  },
+  [MissionStatus.SUCCESS]: {
+    variant: 'emerald',
+    label: <KindSign kind="passed" word="Completed" />,
+  },
   [MissionStatus.PARTIAL]: { variant: 'amber', label: 'Partial Success' },
-  [MissionStatus.FAILED]: { variant: 'red', label: 'Failed' },
-  [MissionStatus.BREACH]: { variant: 'red', label: 'Breach' },
+  [MissionStatus.FAILED]: {
+    variant: 'red',
+    label: <KindSign kind="failed" />,
+  },
+  [MissionStatus.BREACH]: {
+    variant: 'red',
+    label: <KindSign kind="warning" word="Breach" />,
+  },
 };
 
 export function ContractPanel({

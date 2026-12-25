@@ -70,6 +70,12 @@ function importBases(fromFile, root, specifier) {
 function importClosure(root, entries) {
   const seen = new Set();
   const missing = new Set();
+  // Many files import the same ones, and every lookup asks the disk.
+  const lookups = new Map();
+  const lookUp = (base) => {
+    if (!lookups.has(base)) lookups.set(base, resolveBase(root, base));
+    return lookups.get(base);
+  };
   const stack = entries.map((entry) => path.resolve(root, entry));
   while (stack.length > 0) {
     const file = stack.pop();
@@ -81,7 +87,7 @@ function importClosure(root, entries) {
       const specifier = m[1] ?? m[2] ?? m[3] ?? m[4] ?? m[5];
       const bases = importBases(file, root, specifier);
       let resolved = null;
-      for (const base of bases) resolved ??= resolveBase(root, base);
+      for (const base of bases) resolved ??= lookUp(base);
       if (resolved) {
         if (!seen.has(resolved)) stack.push(resolved);
         continue;

@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import type { ICommandActionResult } from '@/stores/campaign/campaignCommandActions';
 import type { ICampaign } from '@/types/campaign/Campaign';
 
+import { HostOnly } from '@/components/campaign/coop/HostOnly';
 import { Notice } from '@/components/ui';
 import { capturedPeopleView } from '@/lib/campaign/prisoners/heldPeople';
 import { ransomCaptives } from '@/stores/campaign/prisonerActions';
@@ -28,9 +29,12 @@ export function CapturedPeopleCard({
     <CapturedPeoplePanel
       view={view}
       className="mb-4"
-      onPayRansom={() => run(ransomCaptives())}
-      onBuyBack={(pilotId) => run(ransomCaptives(pilotId))}
+      {...(campaign.coopSession?.mode !== 'guest' && {
+        onPayRansom: () => run(ransomCaptives()),
+        onBuyBack: (pilotId: string) => run(ransomCaptives(pilotId)),
+      })}
     >
+      <HostOnly to="pay a ransom" />
       <Notice>{refusal}</Notice>
     </CapturedPeoplePanel>
   );

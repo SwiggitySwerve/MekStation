@@ -1,7 +1,8 @@
 /**
  * The company's own people in enemy hands: who holds them, what the enemy asks
  * and how they come home. The caller pays; `balance` greys out what the company
- * cannot afford, and without it the caller says so in `children`.
+ * cannot afford, and without it the caller says so in `children`. A choice
+ * without a handler has no button.
  */
 import type { ReactElement, ReactNode } from 'react';
 
@@ -24,8 +25,8 @@ export function CapturedPeoplePanel({
   readonly view: ICapturedPeopleView;
   readonly busy?: boolean;
   readonly balance?: number;
-  readonly onPayRansom: () => void;
-  readonly onBuyBack: (pilotId: string) => void;
+  readonly onPayRansom?: () => void;
+  readonly onBuyBack?: (pilotId: string) => void;
   readonly className?: string;
   readonly children?: ReactNode;
 }): ReactElement {
@@ -50,13 +51,17 @@ export function CapturedPeoplePanel({
               {offer.pilotIds.length} of {people.length}. The offer lapses at
               the start of next month.
             </p>
-            {short(offer.amount)}
-            <Button
-              disabled={busy || offer.amount > balance}
-              onClick={onPayRansom}
-            >
-              Pay Ransom
-            </Button>
+            {onPayRansom && (
+              <>
+                {short(offer.amount)}
+                <Button
+                  disabled={busy || offer.amount > balance}
+                  onClick={onPayRansom}
+                >
+                  Pay Ransom
+                </Button>
+              </>
+            )}
           </div>
         )}
         {children}
@@ -77,7 +82,7 @@ export function CapturedPeoplePanel({
                 actions={
                   <>
                     {asked && <Badge variant="amber">Ransom Asked</Badge>}
-                    {buyBackPrice !== undefined && (
+                    {onBuyBack && buyBackPrice !== undefined && (
                       <>
                         {short(buyBackPrice)}
                         <Button

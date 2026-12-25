@@ -1028,7 +1028,10 @@ describe('CAMPAIGN-LIVE-WRITE-1 F1 on the dashboard', () => {
       ).not.toBeInTheDocument();
       expect(useCampaignPersistenceStore.getState().dirty).toBe(false);
       expect(storedRow('lw-page-a').currentDate).toBe(edited);
-      expect(guestFrames).toEqual(['CampaignSnapshotPublished']);
+      expect(guestFrames).toEqual([
+        'CampaignSnapshotPublished',
+        'CampaignDayAdvanced',
+      ]);
     },
   );
 

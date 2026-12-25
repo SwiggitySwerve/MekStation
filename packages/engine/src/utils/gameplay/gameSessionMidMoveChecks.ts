@@ -41,6 +41,7 @@ import {
 } from './gameSessionMoveMines';
 import { stopWhereMet, walkedTo } from './gameSessionMoveStop';
 import { resolvePSRNow } from './gameSessionPSRResolution';
+import { landOnWeakRoof } from './gameSessionRoofLanding';
 import { resolveVehicleControl } from './gameSessionVehicleSlide';
 import { coordToKey } from './hexMath';
 import { hexOfStep } from './movement/movementCheckForecast';
@@ -107,8 +108,8 @@ export function movementCheckEvent(
 
 /**
  * Where a unit that fails here ends up: the lower of the two hexes, the
- * entered one when level (TWGameManager.java:9554-9570). A bog-down and a
- * collapsing building leave it in the entered hex.
+ * entered one when level (TWGameManager.java:9554-9570). A bog-down leaves it in
+ * the entered hex.
  */
 function fallHex(
   grid: IHexGrid,
@@ -116,11 +117,7 @@ function fallHex(
   psr: IPendingPSR,
 ): IHexCoordinate | undefined {
   if (step.kind === 'turn') return step.at;
-  if (
-    psr.reasonCode === PSRTrigger.SwampBogDown ||
-    psr.reasonCode === PSRTrigger.BuildingCollapse
-  )
-    return step.to;
+  if (psr.reasonCode === PSRTrigger.SwampBogDown) return step.to;
   const from = step.from && grid.hexes.get(coordToKey(step.from));
   const to = step.to && grid.hexes.get(coordToKey(step.to));
   return from && to && from.elevation < to.elevation ? step.from : step.to;
@@ -172,7 +169,6 @@ export const MID_MOVE_CHECK_HANDLERS: Partial<
   [PSRTrigger.BackwardLevelChange]: stayingBack(rollWhereMet, walkedTo),
   [PSRTrigger.MovingOnIce]: rollWhereMet,
   [PSRTrigger.SwampBogDown]: rollWhereMet,
-  [PSRTrigger.BuildingCollapse]: rollWhereMet,
   [PSRTrigger.EnteringBuilding]: enterBuilding,
   [PSRTrigger.Skidding]: slidingAfter(rollWhereMet),
 };
@@ -223,6 +219,13 @@ function walkChecks(
       });
       current = slid.session;
       if (slid.ended) return { session: current, ended: slid.ended, queued };
+      continue;
+    }
+    if (effect.kind === 'roof') {
+      const landed = landOnWeakRoof(current, { step, move });
+      current = landed.session;
+      if (landed.ended)
+        return { session: current, ended: landed.ended, queued };
       continue;
     }
     if (effect.kind === 'wall') {

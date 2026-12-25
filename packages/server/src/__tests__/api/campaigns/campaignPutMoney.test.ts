@@ -24,6 +24,7 @@ import { purchaseUnit } from '@/lib/campaign/markets/unitMarket';
 import { sellUnitFromCampaign } from '@/lib/campaign/markets/unitSale';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
+import { deserializeCampaignBody } from '@/lib/campaign/persistence/serializeCampaign';
 import { trainingTransactionId } from '@/lib/campaign/progression/skillTrainingEntry';
 import { payForOrder, refundOrder } from '@/lib/campaign/repair/orderPayment';
 import { recordTransaction } from '@/lib/finances/FinanceService';
@@ -358,6 +359,49 @@ describe('a paid order whose units have left it', () => {
     expect(
       (await put(envelope(holding(paid, ...items)), 2)).body.error,
     ).toMatch(/not paid/);
+  });
+
+  it.each<[string, object, ...object[]]>([
+    ['grows', whole!, { ...whole!, quantity: 3 }],
+    ['grows with a batch', whole!, { ...whole!, quantity: 3 }, share],
+    ['asks for another part', whole!, { ...whole!, partId: 'gauss-rifle' }],
+    ['is sent again from stores', arrived, onItsWay],
+  ])(
+    'refuses an order the record knows that %s',
+    async (_how, known, ...items) => {
+      await store(holding(paid, known));
+      expect(
+        (await put(envelope(holding(paid, ...items)), 2)).body.error,
+      ).toMatch(/not paid/);
+    },
+  );
+
+  it('refuses one payment for two parts', async () => {
+    await store(start);
+    const both = holding(paid, whole!, { ...share, partId: 'gauss-rifle' });
+    expect((await put(envelope(both), 2)).body.error).toMatch(/not paid/);
+  });
+
+  it('takes a known order that is found in two steps and arrives', async () => {
+    await store(paid);
+    const found = holding(paid, { ...whole!, ...one }, { ...share, ...one });
+    expect((await put(envelope(found), 2)).status).toBe(200);
+    const here = holding(
+      paid,
+      { ...onItsWay, ...one },
+      { ...share, ...one, status: 'delivered' },
+    );
+    expect((await put(envelope(here), 3)).status).toBe(200);
+  });
+
+  it('takes an old save whose repeated ids the page told apart', async () => {
+    const old = holding(paid, whole!, whole!);
+    await put(envelope(old), 0);
+    const opened = deserializeCampaignBody(envelope(old).body);
+    expect(opened.shoppingList!.items[1]!.id).not.toBe('o-1');
+    expect((await put(envelope(opened), 1)).status).toBe(200);
+    // Told apart in the record now, and still the same orders.
+    expect((await put(envelope(opened), 2)).status).toBe(200);
   });
 
   it('refuses to refund units that stay on their way', async () => {

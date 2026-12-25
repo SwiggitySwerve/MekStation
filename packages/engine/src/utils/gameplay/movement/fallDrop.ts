@@ -13,6 +13,7 @@ import {
   hasTerrainFeature,
   terrainAt,
   terrainFeaturesFromTag,
+  terrainLevelFromFeatures,
 } from './terrainFeatureQueries';
 
 /**
@@ -76,8 +77,9 @@ export function fallDropBetween(
 
 /**
  * The drop for a unit pushed off a ledge. A drop of one level or less is
- * undefined: the unit steps down and keeps its footing
- * (MegaMek 48fcb2f64 TWGameManager.doEntityDisplacement, L9737-9750).
+ * undefined: the unit steps down and keeps its footing. A building's roof
+ * catches it (MegaMek 48fcb2f64 TWGameManager.doEntityDisplacement, L9732-9750,
+ * and L9577).
  */
 export function displacementFallDrop(
   grid: IHexGrid,
@@ -88,9 +90,16 @@ export function displacementFallDrop(
   const destination = grid.hexes.get(coordToKey(to));
   if (!source || !destination) return undefined;
   const standing = source.elevation - fallWaterDepth(grid, from);
-  return standing - destination.elevation > 1
-    ? fallDropBetween(grid, from, to)
-    : undefined;
+  const roof =
+    terrainLevelFromFeatures(
+      terrainFeaturesFromTag(destination.terrain),
+      TerrainType.Building,
+    ) ?? 0;
+  if (standing - destination.elevation - roof <= 1) return undefined;
+  const drop = fallDropBetween(grid, from, to);
+  return drop && roof > 0
+    ? { ...drop, height: (drop.height ?? 0) - roof }
+    : drop;
 }
 
 /** The drop of a shove that ends in a fall, two levels or more. */

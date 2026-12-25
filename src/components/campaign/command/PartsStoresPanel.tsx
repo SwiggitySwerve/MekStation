@@ -8,6 +8,7 @@ import type { IStoredPart } from '@/lib/campaign/markets/partSale';
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignRow } from '@/components/campaign/CampaignRow';
+import { HostOnly } from '@/components/campaign/coop/HostOnly';
 import { Button, EmptyState, Input } from '@/components/ui';
 import { Money } from '@/types/campaign/Money';
 
@@ -43,37 +44,41 @@ function PartRow({
         </span>
       }
       actions={
-        <div className="flex items-end gap-2">
-          <div className="w-24">
-            <Input
-              variant="compact"
-              label="Quantity"
-              type="number"
-              min={1}
-              max={forSale}
-              step={1}
-              value={draft}
-              aria-label={`Quantity of ${partName} to sell`}
+        <HostOnly>
+          <div className="flex items-end gap-2">
+            <div className="w-24">
+              <Input
+                variant="compact"
+                label="Quantity"
+                type="number"
+                min={1}
+                max={forSale}
+                step={1}
+                value={draft}
+                aria-label={`Quantity of ${partName} to sell`}
+                aria-describedby={noteId}
+                onChange={(event) => setDraft(event.target.value)}
+              />
+            </div>
+            <Button
+              variant="danger"
               aria-describedby={noteId}
-              onChange={(event) => setDraft(event.target.value)}
-            />
+              disabled={!!refusal}
+              aria-label={`Sell ${partName}`}
+              onClick={() => onSell(partId, quantity)}
+            >
+              Sell
+            </Button>
           </div>
-          <Button
-            variant="danger"
-            aria-describedby={noteId}
-            disabled={!!refusal}
-            aria-label={`Sell ${partName}`}
-            onClick={() => onSell(partId, quantity)}
-          >
-            Sell
-          </Button>
-        </div>
+        </HostOnly>
       }
     >
-      <p id={noteId} className="text-text-theme-secondary mt-1 text-xs">
-        {refusal ??
-          `Sells for ${new Money(priceOf(partId, quantity)).format()}`}
-      </p>
+      <HostOnly>
+        <p id={noteId} className="text-text-theme-secondary mt-1 text-xs">
+          {refusal ??
+            `Sells for ${new Money(priceOf(partId, quantity)).format()}`}
+        </p>
+      </HostOnly>
     </CampaignRow>
   );
 }
@@ -91,11 +96,14 @@ export function PartsStoresPanel({
           data-testid="command-empty"
         />
       ) : (
-        <ul className="space-y-2">
-          {parts.map((part) => (
-            <PartRow key={part.partId} part={part} {...sale} />
-          ))}
-        </ul>
+        <>
+          <HostOnly to="sell parts" />
+          <ul className="space-y-2">
+            {parts.map((part) => (
+              <PartRow key={part.partId} part={part} {...sale} />
+            ))}
+          </ul>
+        </>
       )}
     </CampaignPanel>
   );
