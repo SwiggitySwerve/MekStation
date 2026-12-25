@@ -4,6 +4,7 @@
  * (Entity.java:2883-2900).
  */
 import { catalogBattle } from '@/engine/__tests__/catalogBattle';
+import { weaponOptions } from '@/lib/battle-session/soloBattleWeaponForecast';
 import { GameEventType, GamePhase, MovementType } from '@/types/gameplay';
 import { unitSightLevel } from '@/utils/gameplay/movement/stacking';
 
@@ -63,4 +64,32 @@ it('knows which gear a unit brings', () => {
   expect(drive(LIMITED).capability).toMatchObject({ limitedAmphibious: true });
   expect(drive(SEALED).capability).toMatchObject({ sealedDrive: true });
   expect(drive(TRAILER).capability).toBeUndefined();
+});
+
+it.each([
+  ['an amphibious tank', HUNTER],
+  ['a hovercraft', 'vehicles/Pegasus Scout Hover Tank'],
+])('%s on deep water can be shot at', (_name, target) => {
+  const { position } = catalogBattle(PLAIN, 10, target).session.getSession()
+    .currentState.units.target;
+  const battle = catalogBattle(PLAIN, 10, target, [], {
+    water: [{ ...position, depth: 2 }],
+  });
+  const { session, attacker } = battle;
+  const gun = attacker.weapons.find(({ id }) => /ac-5|autocannon/.test(id))!;
+  expect(session.getSession().currentState.units.target.position).toEqual(
+    position,
+  );
+  expect(
+    weaponOptions(
+      session.getSession(),
+      session.getGrid(),
+      { id: 'attacker', weapons: attacker.weapons },
+      'target',
+    ).find(({ id }) => id === gun.id)?.available,
+  ).toBe(true);
+  const { events } = battle.fire([gun.id], [6, 6]);
+  expect(events.map(({ type }) => type)).toContain(
+    GameEventType.AttackResolved,
+  );
 });

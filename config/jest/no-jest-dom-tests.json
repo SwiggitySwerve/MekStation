@@ -303,6 +303,7 @@
   "packages/engine/src/engine/__tests__/thinAir.scenario.test.ts",
   "packages/engine/src/engine/__tests__/torsoLoss.scenario.test.ts",
   "packages/engine/src/engine/__tests__/vehicleCrewStun.test.ts",
+  "packages/engine/src/utils/gameplay/movement/__tests__/amphibiousVehicles.scenario.test.ts",
   "packages/engine/src/engine/adapters/__tests__/CompendiumAdapter.smallUnits.test.ts",
   "packages/engine/src/engine/adapters/__tests__/CompendiumAdapter.turnRules.test.ts",
   "packages/engine/src/engine/adapters/__tests__/adaptAssignedConstruction.test.ts",
