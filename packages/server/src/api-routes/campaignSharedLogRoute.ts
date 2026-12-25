@@ -1,7 +1,8 @@
 /**
  * /api/campaigns/[id]/shared-log
  *
- * GET  - the backup made before the campaign got its shared log, or null.
+ * GET  - the backup made before the campaign got its shared log, or null; null
+ *        too for a copy or a campaign that is not stored here.
  * POST - `add`: backs up a campaign without a shared log and adds one; answers
  *        the backup, or null when nothing changed. `restore`: goes back to the
  *        backup; 409 when the campaign was saved since or is hosted.
@@ -91,7 +92,8 @@ export default async function handler(
       stored.record.authority.role !== 'source' ||
       findSoloWorkspace(getSQLiteService().getDatabase(), id)
     ) {
-      res.status(404).json({ error: 'not found' });
+      if (body) res.status(404).json({ error: 'not found' });
+      else res.status(200).json({ backup: null });
       return;
     }
     const { record } = stored;

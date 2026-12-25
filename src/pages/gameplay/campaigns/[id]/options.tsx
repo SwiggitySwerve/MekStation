@@ -88,7 +88,10 @@ export default function CampaignOptionsPage(): React.ReactElement {
           <CampaignPresetFileControls />
         </div>
       )}
-      {loaded && <CampaignBackupPanel campaignId={campaign.id} />}
+      {/* The backup is the host's, and a guest may not ask for it. */}
+      {loaded && campaign.coopSession?.mode !== 'guest' && (
+        <CampaignBackupPanel campaignId={campaign.id} />
+      )}
     </CampaignPageFrameFromShell>
   );
 }

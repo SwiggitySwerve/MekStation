@@ -327,6 +327,15 @@ describe('leaves the campaign as it is, and open', () => {
   });
 });
 
+it('has no backup and adds no log for a campaign that is not stored here', async () => {
+  expect(await call(sharedLogHandler, 'GET')).toMatchObject({
+    status: 200,
+    body: { backup: null },
+  });
+  expect(await add()).toMatchObject({ status: 404 });
+  expect(backups()).toEqual([]);
+});
+
 it('never writes over a backup', async () => {
   await saveOldCampaign();
   jest.useFakeTimers({ now: new Date('2026-12-25T10:00:00Z') });
