@@ -18,7 +18,7 @@ import {
   createDemoWeapons,
 } from '@/__fixtures__/gameplay';
 import { RecordSheetBody } from '@/components/gameplay/GameplayLayout.sections';
-import { createDefaultComponentDamage } from '@/utils/gameplay/gameSessionPSRResolution';
+import { buildDefaultComponentDamageState } from '@/utils/gameplay/componentDamage';
 
 const OWN = 'unit-player-1';
 
@@ -67,7 +67,7 @@ describe('record sheet weapons follow live critical damage', () => {
   it('marks a weapon destroyed by a critical hit during play', () => {
     renderSheet({
       componentDamage: {
-        ...createDefaultComponentDamage(),
+        ...buildDefaultComponentDamageState(),
         weaponsDestroyed: ['weapon-1'],
       },
     });
@@ -116,7 +116,7 @@ describe('record sheet heat dissipation follows the working sinks', () => {
   it('subtracts heat sinks destroyed by critical hits', () => {
     renderSheet({
       componentDamage: {
-        ...createDefaultComponentDamage(),
+        ...buildDefaultComponentDamageState(),
         heatSinksDestroyed: 3,
       },
     });

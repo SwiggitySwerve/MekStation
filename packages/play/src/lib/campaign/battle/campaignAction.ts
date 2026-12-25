@@ -32,7 +32,9 @@ import {
   SwitchStealthArmorIntentSchema,
   SwitchEquipmentIntentSchema,
   UnitOrderIntentSchema,
+  EjectIntentSchema,
   FlyIntentSchema,
+  WithdrawIntentSchema,
   C3NetworkIntentSchema,
 } from '@/types/multiplayer/Protocol';
 import { chooseC3Network } from '@/utils/gameplay/c3Network/order';
@@ -79,6 +81,8 @@ export const campaignActionSchema = z.discriminatedUnion('kind', [
   SwitchEquipmentIntentSchema.strict(),
   UnitOrderIntentSchema.strict(),
   FlyIntentSchema.strict(),
+  WithdrawIntentSchema.strict(),
+  EjectIntentSchema.strict(),
   C3NetworkIntentSchema.strict(),
   ActivateMovementEnhancementIntentSchema.strict(),
   // The engine refuses an order the unit may not give.

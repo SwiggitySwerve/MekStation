@@ -5,6 +5,7 @@ import type { IForce } from '@/types/force';
 
 import { BattleConditionsControls } from '@/components/gameplay/BattleConditionsControls';
 import { MAP_RADIUS_OPTIONS } from '@/components/gameplay/generatedEncounterMap';
+import { MapBoardControl } from '@/components/gameplay/MapBoardControl';
 import { Badge, Card, Select } from '@/components/ui';
 import {
   battleConditions,
@@ -21,7 +22,6 @@ import {
   minefieldSettingOf,
 } from '@/utils/gameplay/minefields/minefieldSetting';
 
-import { MapBoardControl } from './MapBoardControl';
 import { settingLabel } from './settingLabel';
 
 function resolveAssignedUnitName(
@@ -373,6 +373,9 @@ export function MapConfigEditor({
           </div>
         )}
         <div className="mt-4">
+          <h4 className="text-text-theme-secondary mb-2 text-sm font-medium">
+            Map
+          </h4>
           <MapBoardControl
             board={mapConfig.board}
             disabled={disabled}

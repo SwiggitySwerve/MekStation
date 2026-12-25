@@ -11,19 +11,14 @@ export type InterventionDomain = KnownInterventionDomain | (string & {});
 
 export type GmInterventionKind = 'add' | 'subtract' | 'fix' | 'undo' | 'reload';
 
-export type InterventionLedgerRecordStatus = 'approved' | 'manual';
+export type InterventionLedgerRecordStatus = 'approved';
 
-export type InterventionPreviewStatus =
-  | 'ready'
-  | 'requires-manual-takeover'
-  | 'blocked'
-  | 'unsupported';
+export type InterventionPreviewStatus = 'ready' | 'blocked' | 'unsupported';
 
 export interface IInterventionConflict {
   readonly code: string;
   readonly message: string;
   readonly affectedRefs?: readonly string[];
-  readonly requiresManualTakeover?: boolean;
 }
 
 export interface IInterventionLedgerCommand<TPayload = unknown> {

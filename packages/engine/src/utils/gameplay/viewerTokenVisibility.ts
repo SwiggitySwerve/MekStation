@@ -14,7 +14,7 @@ import type { ILastKnownInspectorView } from '@/types/gameplay/TacticalInspector
  */
 export type IFoggedContact = Pick<
   ILastKnownInspectorView,
-  'lastKnown' | 'seenOnTurn' | 'inSight'
+  'lastKnown' | 'seenOnTurn' | 'told' | 'inSight'
 >;
 
 /** The fogged contact for a hidden unit, read from its map token. */

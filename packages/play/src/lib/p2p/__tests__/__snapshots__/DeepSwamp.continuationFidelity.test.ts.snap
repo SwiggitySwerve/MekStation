@@ -94,7 +94,7 @@ exports[`preserves all four interactive swamp draws and replays every later turn
     {
       "actorId": "player-0",
       "payload": {
-        "additionalModifier": 4,
+        "additionalModifier": 3,
         "basePilotingSkill": 5,
         "reason": "Break free of swamp",
         "reasonCode": "swamp_unstuck",
@@ -759,7 +759,7 @@ exports[`preserves all four interactive swamp draws and replays every later turn
     {
       "actorId": "player-0",
       "payload": {
-        "additionalModifier": 4,
+        "additionalModifier": 3,
         "basePilotingSkill": 5,
         "reason": "Break free of swamp",
         "reasonCode": "swamp_unstuck",

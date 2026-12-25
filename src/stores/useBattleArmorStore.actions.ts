@@ -20,6 +20,10 @@ import {
 } from '@/unit-editor/equipmentStoreActions';
 import { modifiedPatch } from '@/unit-editor/unitStoreIdentityActions';
 import {
+  battleArmorBinShots,
+  withBattleArmorBinShots,
+} from '@/utils/construction/battlearmor/binShots';
+import {
   stripBattleArmorMountQualifiers,
   syncBattleArmorChassisType,
   syncBattleArmorFireResistantToggle,
@@ -250,6 +254,7 @@ export function createBattleArmorEquipmentActions(
   | 'setEquipmentAPMount'
   | 'setEquipmentTurretMount'
   | 'setEquipmentModular'
+  | 'setEquipmentShots'
   | 'clearAllEquipment'
 > {
   return {
@@ -353,6 +358,18 @@ export function createBattleArmorEquipmentActions(
         ),
         ...(isModular ? { hasModularMount: true } : {}),
       })),
+    setEquipmentShots: (instanceId: string, shots) =>
+      set((state) =>
+        updateMountedEquipment(
+          state,
+          instanceId,
+          (e) => e.id,
+          (e) =>
+            battleArmorBinShots(e)?.choices.includes(shots)
+              ? withBattleArmorBinShots(e, shots)
+              : e,
+        ),
+      ),
     clearAllEquipment: () =>
       set((state) => ({
         ...clearMountedEquipment(),

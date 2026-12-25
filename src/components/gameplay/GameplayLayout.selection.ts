@@ -104,6 +104,8 @@ export function resolveSelectedStandUpImpossibleReason({
     movementCapability: movementCapability ?? undefined,
     optionalRules,
     unitType: selectedUnitFromSession?.unitType,
+    // The ground makes no stand impossible.
+    grid: undefined,
   }).impossibleReason;
 }
 

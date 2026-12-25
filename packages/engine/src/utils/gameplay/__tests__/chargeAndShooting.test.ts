@@ -238,7 +238,6 @@ describe('the computer before shooting', () => {
       ],
     }) as unknown as IAIUnitState;
   const behavior = {
-    retreatThreshold: 0.5,
     retreatEdge: 'nearest',
     safeHeatThreshold: 13,
   } as const;

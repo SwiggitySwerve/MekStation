@@ -44,6 +44,7 @@ import { ForcePosition } from '@/types/force';
 import { PilotType } from '@/types/pilot';
 import { type IMinefieldSetting } from '@/utils/gameplay/minefields/minefieldSetting';
 
+import { opponentCanFight } from './opponentCanFight';
 import { createSoloScenarioEncounter } from './soloScenario';
 
 export interface ISoloDeploymentRequest {
@@ -104,7 +105,7 @@ function opponentUnits(
   missionId: string,
   player: readonly AssignedForceUnit[],
   opponentRef: string | undefined,
-  radius: number,
+  { radius, conditions }: Pick<ISoloDeploymentRequest, 'radius' | 'conditions'>,
 ): readonly AssignedForceUnit[] {
   if (opponentRef !== undefined) {
     if (!representativeUnitByRef(opponentRef))
@@ -127,6 +128,7 @@ function opponentUnits(
     playerUnits: player.length,
     unitLimit,
     seed: `${campaignId}:${missionId}`,
+    canFight: opponentCanFight(conditions?.atmosphere),
   }).map(({ unitRef }) => ({ unitRef }));
 }
 
@@ -229,7 +231,7 @@ export function materializeSoloDeployment(
     missionId,
     player,
     input.opponentRef,
-    settings.mapConfig.radius,
+    settings.mapConfig,
   );
   const mission = source.record.body.missions.find(
     ([id]) => id === missionId,
