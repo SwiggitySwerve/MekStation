@@ -8,6 +8,7 @@ import type {
 
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
 import { isGyroDestroyedForType } from '@/utils/gameplay/gyroRules';
 
 import { withAmmoDumpLimits } from '../gameState/ammoDump';
@@ -341,6 +342,28 @@ function conversionModeMovementHeatProfile(
   return quadVeeRuntimeMovementHeatProfile(unit, capability, profile);
 }
 
+export const TAXIING_AIRCRAFT_CANNOT_RUN_REASON =
+  'An aircraft on the ground taxis: it cannot run';
+
+/**
+ * An aircraft on the ground, or a Land-Air 'Mech there in fighter mode, moves
+ * at one speed and does not run (MegaMek 48fcb2f64 Aero.java:1656-1665,
+ * LandAirMek.java:416-423).
+ */
+function withTaxiLimit(
+  unit: IUnitGameState,
+  capability: IMovementCapability,
+): IMovementCapability {
+  const profile = capability.unitHeightProfile;
+  const taxis =
+    profile?.kind === 'lam'
+      ? isLamFighterMode(unit, profile) && !isAirborneAeroState(unit)
+      : unit.combatState?.kind === 'aero' && !isInFlight(unit);
+  return taxis && !capability.runBarred
+    ? { ...capability, runBarred: TAXIING_AIRCRAFT_CANNOT_RUN_REASON }
+    : capability;
+}
+
 function infantryMountHeight(
   unit: IUnitGameState,
   profile: MovementUnitHeightProfile | undefined,
@@ -433,7 +456,10 @@ export function resolveRuntimeMovementCapability(
       unit,
       withPowerReverse(
         unit,
-        withPoorPerformance(unit, withAmmoDumpLimits(unit, after)),
+        withPoorPerformance(
+          unit,
+          withAmmoDumpLimits(unit, withTaxiLimit(unit, after)),
+        ),
       ),
     );
   if (converted) return limited(adjusted);
