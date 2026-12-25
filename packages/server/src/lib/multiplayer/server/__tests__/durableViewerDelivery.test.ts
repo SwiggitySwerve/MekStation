@@ -25,7 +25,10 @@ import {
   type IMatchMeta,
   type IViewerDeliveryRecord,
 } from '@/lib/multiplayer/server/IMatchStore';
-import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
+import {
+  addSpectatorSeat,
+  findSpectatorSeat,
+} from '@/lib/multiplayer/server/lobby/spectatorSeats';
 import {
   MAX_VIEWER_UNACKED,
   ViewerDeliveryCursors,
@@ -701,6 +704,8 @@ describe('a first join late in a long match', () => {
   let disk: Database.Database;
 
   beforeEach(() => {
+    resetSQLiteService();
+    getSQLiteService({ path: ':memory:' }).initialize();
     dir = mkdtempSync(path.join(tmpdir(), 'late-join-'));
     store = new DurableMatchStore({ path: path.join(dir, 'm.db') });
     // A second connection sees only what is committed.
@@ -710,6 +715,7 @@ describe('a first join late in a long match', () => {
   afterEach(() => {
     disk.close();
     store.close();
+    resetSQLiteService();
     rmSync(dir, { recursive: true, force: true });
   });
 
@@ -726,8 +732,21 @@ describe('a first join late in a long match', () => {
     (disk.pragma('wal_checkpoint(PASSIVE)') as { log: number }[])[0].log;
   const emptyLog = () => disk.pragma('wal_checkpoint(TRUNCATE)');
 
+  /** Lets `watcher` watch; a server restart gives that seat up. */
+  async function seatWatcher(): Promise<void> {
+    const { seats } = await store.getMatchMeta(matchId);
+    await store.updateMatchMeta(matchId, {
+      seats: addSpectatorSeat(seats ?? [], {
+        playerId: 'watcher',
+        displayName: 'Watcher',
+      }),
+    });
+  }
+
+  /** A match that `watcher` has not opened yet. */
   async function longMatch() {
     const { host } = await seatedDurableHost(matchId, store, 0);
+    await seatWatcher();
     for (let step = 0; step < 30; step += 1) await advance(host, matchId, step);
     return host;
   }
@@ -738,10 +757,10 @@ describe('a first join late in a long match', () => {
     generation?: string,
     socket = makeSocket(),
   ) {
-    expect(await host.admitSocket(socket, 'pB')).not.toBeNull();
+    expect(await host.admitSocket(socket, 'watcher')).not.toBeNull();
     await host.handleSessionJoin(
       socket,
-      'pB',
+      'watcher',
       undefined,
       matchId,
       cursor,
@@ -755,13 +774,15 @@ describe('a first join late in a long match', () => {
     deliveredEvents(socket).map((event) => event.deliverySequence);
   const ids = (socket: { sent: unknown[] }) =>
     deliveredEvents(socket).map((event) => event.id);
+  const generation = (socket: { sent: unknown[] }) =>
+    headOf(socket.sent).streamGeneration;
   const upTo = (count: number) => Array.from({ length: count }, (_, i) => i);
 
   /** Refuse one row in the middle of the join, as a failing disk would. */
   const failRow = (sequence: number) =>
     disk.exec(
       `CREATE TRIGGER refuse_row BEFORE INSERT ON mp_viewer_delivery
-       WHEN NEW.player_id = 'pB' AND NEW.delivery_sequence = ${sequence}
+       WHEN NEW.player_id = 'watcher' AND NEW.delivery_sequence = ${sequence}
        BEGIN SELECT RAISE(ABORT, 'disk failure'); END`,
     );
 
@@ -775,7 +796,7 @@ describe('a first join late in a long match', () => {
     const socket = {
       ...plain,
       send(data: string) {
-        storedAtSend.push(storedRows('pB').length);
+        storedAtSend.push(storedRows('watcher').length);
         plain.send(data);
       },
     };
@@ -784,7 +805,7 @@ describe('a first join late in a long match', () => {
     const pages = logPages();
 
     expect(numbers(socket)).toEqual(upTo(total));
-    expect(storedRows('pB')).toEqual(
+    expect(storedRows('watcher')).toEqual(
       (await store.getEvents(matchId)).map((event, d) => ({
         d,
         a: event.sequence,
@@ -796,12 +817,14 @@ describe('a first join late in a long match', () => {
     expect(pages).toBeLessThan(total / 2);
 
     // Live events are still stored one by one, as they are sent.
-    await host.handleDeliveryAck('pB', total - 1);
+    await host.handleDeliveryAck('watcher', total - 1, generation(socket));
     await advance(host, matchId, 100);
     const after = numbers(socket);
     expect(after.length).toBeGreaterThan(total);
     expect(after).toEqual(upTo(after.length));
-    expect(storedRows('pB').map((row) => row.d)).toEqual(upTo(after.length));
+    expect(storedRows('watcher').map((row) => row.d)).toEqual(
+      upTo(after.length),
+    );
   });
 
   it('gives two sockets of one viewer the same numbers while the match goes on', async () => {
@@ -811,7 +834,11 @@ describe('a first join late in a long match', () => {
       advance(host, matchId, 100),
       join(host),
     ]);
-    await host.handleDeliveryAck('pB', host.viewerIssued('pB') - 1);
+    await host.handleDeliveryAck(
+      'watcher',
+      host.viewerIssued('watcher') - 1,
+      generation(first),
+    );
     await advance(host, matchId, 101);
 
     const total = (await store.getEvents(matchId)).length;
@@ -826,7 +853,7 @@ describe('a first join late in a long match', () => {
     const pairs = (socket: { sent: unknown[] }) =>
       new Map(deliveredEvents(socket).map((e) => [e.id, e.deliverySequence]));
     expect(pairs(second)).toEqual(pairs(first));
-    expect(storedRows('pB').map((row) => row.d)).toEqual(upTo(total));
+    expect(storedRows('watcher').map((row) => row.d)).toEqual(upTo(total));
   });
 
   it('stores none of the join when one row fails, and a restart sends the whole match again', async () => {
@@ -835,45 +862,44 @@ describe('a first join late in a long match', () => {
     failRow(20);
     const socket = await join(host);
     expect(numbers(socket)).toEqual(upTo(total));
-    expect(storedRows('pB')).toEqual([]);
+    expect(storedRows('watcher')).toEqual([]);
 
     // Live rows now start in the middle: no usable record.
-    await host.handleDeliveryAck('pB', total - 1);
+    await host.handleDeliveryAck('watcher', total - 1, generation(socket));
     await advance(host, matchId, 100);
     const held = numbers(socket);
     expect(held).toEqual(upTo(held.length));
-    expect(storedRows('pB')[0].d).toBe(total);
+    expect(storedRows('watcher')[0].d).toBe(total);
     disk.exec('DROP TRIGGER refuse_row');
     // A leftover row may name another event than the new numbering does.
     disk
       .prepare(
         `UPDATE mp_viewer_delivery SET authority_sequence = 1
-         WHERE player_id = 'pB' AND delivery_sequence = ?`,
+         WHERE player_id = 'watcher' AND delivery_sequence = ?`,
       )
       .run(total);
 
     const recovered = (await recoverActiveMatches(store)).hosts.get(matchId)!;
-    expect(recovered.viewerIssued('pB')).toBe(0);
+    await seatWatcher();
+    expect(recovered.viewerIssued('watcher')).toBe(0);
     expect(await recovered.admitSocket(makeSocket(), 'pA')).not.toBeNull();
-    const start = socket.sent.find(
-      (raw) => (raw as { kind?: string }).kind === 'ReplayStart',
-    ) as { streamGeneration?: string };
-    const again = await join(
-      recovered,
-      held.length - 1,
-      start.streamGeneration,
-    );
+    await connectRival(recovered);
+    const again = await join(recovered, held.length - 1, generation(socket));
 
     const all = (await store.getEvents(matchId)).map((event) => event.id);
     expect(ids(again)).toEqual(all);
     expect(numbers(again)).toEqual(upTo(all.length));
-    await recovered.handleDeliveryAck('pB', all.length - 1);
+    await recovered.handleDeliveryAck(
+      'watcher',
+      all.length - 1,
+      generation(again),
+    );
     await advance(recovered, matchId, 101);
     expect(numbers(again).length).toBeGreaterThan(all.length);
     expect(numbers(again)).toEqual(upTo(numbers(again).length));
     expect(new Set(ids(again)).size).toBe(ids(again).length);
     // The leftover rows do not keep the new numbers from being stored.
-    expect(storedRows('pB')).toEqual(
+    expect(storedRows('watcher')).toEqual(
       (await store.getEvents(matchId)).map((event, d) => ({
         d,
         a: event.sequence,
@@ -885,12 +911,15 @@ describe('a first join late in a long match', () => {
     const host = await longMatch();
     const socket = await join(host);
     // The state a kill before the commit leaves behind.
-    disk.prepare(`DELETE FROM mp_viewer_delivery WHERE player_id = 'pB'`).run();
+    disk
+      .prepare(`DELETE FROM mp_viewer_delivery WHERE player_id = 'watcher'`)
+      .run();
 
     const recovered = (await recoverActiveMatches(store)).hosts.get(matchId)!;
+    await seatWatcher();
     const again = await join(recovered);
     expect(deliveredEvents(again)).toEqual(deliveredEvents(socket));
-    expect(storedRows('pB').map((row) => row.d)).toEqual(
+    expect(storedRows('watcher').map((row) => row.d)).toEqual(
       upTo(numbers(again).length),
     );
   });
@@ -907,14 +936,23 @@ describe('a first join late in a long match', () => {
     };
     await join(host, undefined, undefined, cut).catch(() => undefined);
     host.detachSocket(cut);
-    const rows = storedRows('pB');
+    // The drop gives the seat up, so a real client asks to watch again.
+    while (
+      findSpectatorSeat(
+        (await store.getMatchMeta(matchId)).seats ?? [],
+        'watcher',
+      )
+    )
+      await new Promise((resolve) => setTimeout(resolve));
+    await seatWatcher();
+    const rows = storedRows('watcher');
     emptyLog();
 
     const again = await join(host);
     const total = (await store.getEvents(matchId)).length;
     expect(numbers(again)).toEqual(upTo(total));
     expect(rows).toHaveLength(total);
-    expect(storedRows('pB')).toEqual(rows);
+    expect(storedRows('watcher')).toEqual(rows);
     expect(logPages()).toBe(0);
   });
 });
