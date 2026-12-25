@@ -202,6 +202,26 @@ describe('campaignBaselineReachesViewer - the baseline law', () => {
 });
 
 describe('projectCampaignForViewer - the fold of exactly that set', () => {
+  it('serializes no fact for a caller that reads only the state', () => {
+    let serialized = 0;
+    const counted = {
+      ...hire(1, 'campaign', 'pilot-shared'),
+      toJSON: () => {
+        serialized += 1;
+        return {};
+      },
+    };
+    const projection = projectCampaignForViewer(
+      CAMPAIGN_ID,
+      [snapshot(0, 500_000), counted],
+      admitsAll,
+    );
+    expect(projection.state.pilots['pilot-shared']).toBeDefined();
+    expect(serialized).toBe(0);
+    expect(projection.factsDigest).toHaveLength(64);
+    expect(serialized).toBeGreaterThan(0);
+  });
+
   it('a viewer admitted to every scope reproduces the whole-log replay', () => {
     // The parity anchor. If the projected fold could drift from the ONE
     // reducer, the authority's own view would stop being the truth.
