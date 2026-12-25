@@ -72,6 +72,8 @@ export interface ICampaignOptions
   readonly xpPerMission: number;
   readonly xpPerKill: number;
   readonly xpCostMultiplier: number;
+  /** Each trade has skills of its own (`personnel/tradeSkills.ts`); absent means off. */
+  readonly useTradeSkills?: boolean;
   readonly trackTimeInService: boolean;
   readonly useEdge: boolean;
 
@@ -290,6 +292,20 @@ export interface ICampaignOptions
   readonly coreSeatbelt?: boolean;
   readonly coreWater?: boolean;
   readonly coreArtillery?: boolean;
+  readonly coreStandingUp?: boolean;
+  readonly coreLegRolls?: boolean;
+  readonly coreLeglessImmobile?: boolean;
+  readonly coreStrikeProne?: boolean;
+  readonly coreLargeInMelee?: boolean;
+  readonly coreShieldBlows?: boolean;
+  readonly coreJamClearing?: boolean;
+  readonly coreAutocannonHits?: boolean;
+  readonly coreFlamers?: boolean;
+  readonly coreAntiMissile?: boolean;
+  readonly coreC3UnderEcm?: boolean;
+  readonly coreProbeSmoke?: boolean;
+  readonly coreProbeEcm?: boolean;
+  readonly coreConsciousness?: boolean;
   readonly walkBackwardsLevels?: boolean;
   /** Set to let 'Mechs sprint (TacOps, see `movement/sprint.ts`). */
   readonly tacopsSprint?: boolean;
@@ -312,6 +328,13 @@ export interface ICampaignOptions
    */
   readonly reinforcementsArriveLater?: boolean;
   readonly difficultyMultiplier?: number;
+  /**
+   * How often an enemy lance is all 'Mechs, mixed or all vehicles, as weights
+   * (`enemyLances.ts`). Absent in older saves, whose enemies bring 'Mechs only.
+   */
+  readonly enemyMechLances?: number;
+  readonly enemyMixedLances?: number;
+  readonly enemyVehicleLances?: number;
 
   readonly maxUnitsPerLance: number;
   readonly maxLancesPerCompany: number;

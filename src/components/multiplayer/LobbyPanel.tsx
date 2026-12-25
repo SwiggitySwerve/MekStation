@@ -8,13 +8,16 @@ import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 import type { ILobbyUpdated } from '@/types/multiplayer/Protocol';
 import type { IIntentPayload, IOwnPicks } from '@/types/multiplayer/Protocol';
 
+import { DeploymentZonePreview } from '@/components/gameplay/DeploymentZonePreview';
 import { Button } from '@/components/ui';
+import { Disclosure } from '@/components/ui/Disclosure';
 import { playerLabel } from '@/lib/multiplayer/playerLabel';
 import {
   canLaunch,
   reassignSeat,
 } from '@/lib/multiplayer/server/lobby/lobbyStateMachine';
 import { battleSidesOfSeats } from '@/lib/multiplayer/server/sideAssignments';
+import { TerrainPreset } from '@/types/encounter';
 import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { isPlayingSeat } from '@/types/multiplayer/Lobby';
 
@@ -297,6 +300,19 @@ export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
   return (
     <div className="flex flex-1 flex-col gap-4">
       <MatchSummary {...lobbyState} />
+      {match && (match.terrain ?? match.mission) && (
+        <Disclosure
+          title="Map"
+          className="border-border-theme-subtle max-w-xl rounded border"
+        >
+          <DeploymentZonePreview
+            radius={match.mapRadius}
+            preset={match.terrain ?? TerrainPreset.Clear}
+            mapNumber={match.mapNumber}
+            mission={match.mission}
+          />
+        </Disclosure>
+      )}
       <div className="grid gap-4 md:grid-cols-2">
         {Array.from(grouped.entries()).map(([side, sideSeats]) => (
           <SidePanel

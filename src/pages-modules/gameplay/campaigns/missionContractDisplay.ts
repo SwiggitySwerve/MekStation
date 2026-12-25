@@ -115,8 +115,9 @@ function battleGoalLabel(battle: IContractBattle): string {
 /** What the player knows about an open battle before fighting it. */
 export function battleFacts(
   battle: IContractBattle,
-  campaign: {
+  campaign: Pick<ICampaign, 'coopSession'> & {
     readonly forces: ReadonlyMap<string, Pick<IForce, 'name'>>;
+    readonly coopSession?: unknown;
   },
   /** The words for the ground, where it is not simply the battle's own. */
   groundText = (own: string) => own,
@@ -142,9 +143,11 @@ export function battleFacts(
       : []),
     {
       label: 'Enemy Strength',
-      value: `${battle.strengthPercent}% of the units you send${
-        convoyTrucksIn(battle).length > 0 ? ', and the trucks' : ''
-      }`,
+      value: `${battle.strengthPercent}% of the units ${
+        campaign.coopSession
+          ? 'you send'
+          : `you start with, never less than ${campaign.forces.get(battle.forceId)?.name ?? 'its own force'}`
+      }${convoyTrucksIn(battle).length > 0 ? ', and the trucks' : ''}`,
     },
     { label: 'Goal', value: battleGoalLabel(battle) },
     { label: 'Ground', value: groundText(titleWords(terrain)) },

@@ -330,6 +330,7 @@ const ammoConstructionInitSchema = z
         'fragmentation',
         'inferno',
         'narc-capable',
+        'precision',
         'semi-guided',
         'swarm',
         'tandem-charge',
@@ -405,6 +406,8 @@ const aerospaceInitSchema = z
       .optional(),
     dogfightWith: z.string().optional(),
     spheroid: z.literal(true).optional(),
+    vstol: z.literal(true).optional(),
+    stol: z.literal(true).optional(),
   })
   .strict();
 

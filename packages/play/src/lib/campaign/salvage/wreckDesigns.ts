@@ -23,6 +23,14 @@ interface IWreckDesign {
   readonly price: ReturnType<typeof unitNewPrice>;
 }
 
+/** A design's name in salvage: a 'Mech has a variant, a vehicle a model. */
+export const wreckName = (design: {
+  readonly chassis: string;
+  readonly variant?: string;
+  readonly model?: string;
+}): string =>
+  [design.chassis, design.variant ?? design.model].filter(Boolean).join(' ');
+
 const known = new Map<string, IWreckDesign>();
 
 const keyOf = ({ unitRef, sourceVersion }: EnemyUnit): string =>
@@ -50,12 +58,11 @@ async function load(unit: EnemyUnit): Promise<void> {
       readonly techBase?: string;
       readonly unitType?: string;
     } | null;
-    if (!design?.chassis || !design.tonnage) return;
+    const { chassis } = design ?? {};
+    if (!design?.tonnage || !chassis) return;
     known.set(keyOf(unit), {
       meta: {
-        designation: [design.chassis, design.variant ?? design.model]
-          .filter(Boolean)
-          .join(' '),
+        designation: wreckName({ ...design, chassis }),
         tonnage: design.tonnage,
         techBase: design.techBase,
         unitType: design.unitType,

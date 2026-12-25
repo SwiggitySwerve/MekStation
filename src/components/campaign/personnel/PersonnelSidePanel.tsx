@@ -17,6 +17,7 @@
 
 import React, { useState } from 'react';
 
+import type { TradeSkillRule } from '@/lib/campaign/personnel/tradeTraining';
 import type { CampaignSkillTerms } from '@/lib/campaign/progression/combatSkillUpgrade';
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
@@ -28,6 +29,7 @@ import {
   isDoctor,
   supportSkillText,
 } from '@/lib/campaign/personnel/supportSkills';
+import { laterTrades, recordTrade } from '@/lib/campaign/personnel/tradeSkills';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { usePilotById } from '@/stores/usePilotStore';
 
@@ -61,7 +63,7 @@ interface PersonnelSidePanelProps {
   /** Close handler — called when the close button is clicked */
   onClose: () => void;
   /** The campaign's price terms for this pilot's upgrades. */
-  campaignTerms?: CampaignSkillTerms;
+  campaignTerms?: CampaignSkillTerms & TradeSkillRule;
   /** Only the owner of a campaign spends its pilots' experience. */
   readOnlyReason?: string;
 }
@@ -106,7 +108,16 @@ export function PersonnelSidePanel({
     if (!pilot) return noRecord;
     return (
       <>
-        <PilotProgressionPanel pilot={pilot} campaignTerms={campaignTerms} />
+        <PilotProgressionPanel
+          pilot={pilot}
+          campaignTerms={campaignTerms}
+          trade={
+            entry &&
+            laterTrades(entry, pilot.skills, campaignTerms ?? {}).length > 0
+              ? recordTrade(entry)
+              : undefined
+          }
+        />
         <div className="mt-4">
           <CommandSkills pilotId={pilotId} />
         </div>

@@ -37,7 +37,7 @@ it('warns of each unit that comes too late, and lets the battle start', () => {
     unitId === 'own' ? 'start' : { turn: 16, delayed: true, battleEnds: 10 },
   );
   expect(screen.getByTestId('mission-arrival-late')).toHaveTextContent(
-    'Arrives on Turn 16 (Delayed)',
+    'Arrives on Turn 16 (Late)',
   );
   expect(screen.getByTestId('mission-missed-late')).toHaveTextContent(
     'Too late: the battle ends on turn 10.',
@@ -47,6 +47,37 @@ it('warns of each unit that comes too late, and lets the battle start', () => {
   expect(summary).toHaveTextContent('Deploy 2 selected units');
   expect(summary).toHaveTextContent('1 warning');
   expect(summary).toHaveTextContent('Ready to launch');
+});
+
+it.each([
+  [{ turn: 5, delayed: false, open: true }, 'Arrives on Turn 5 if on Time'],
+  [{ turn: 1, delayed: false, open: true }, 'Starts on the Map if on Time'],
+  [{ turn: 5, delayed: false }, 'Arrives on Turn 5'],
+  ['turnedBack', 'Turned Back'],
+  ['caught', 'Caught'],
+  ['later', 'Arrives Later'],
+] as const)('puts %j in words', (arrival, words) => {
+  show(() => arrival);
+  expect(screen.getByTestId('mission-arrival-own')).toHaveTextContent(
+    new RegExp(`${words}$`),
+  );
+});
+
+it('does not let a unit that was sent be taken off', () => {
+  render(
+    <MissionReadinessPanel
+      projection={{
+        ...projection,
+        units: projection.units.map((unit) => ({ ...unit, committed: true })),
+      }}
+      onToggleUnit={jest.fn()}
+      arrivalOf={() => ({ turn: 5, delayed: false })}
+    />,
+  );
+  expect(screen.getByRole('checkbox', { name: 'Deploy own' })).toBeDisabled();
+  expect(screen.getByTestId('mission-arrival-own')).toHaveTextContent(
+    'Arrives on Turn 5, Already Sent',
+  );
 });
 
 it('has nothing to say of arrivals when everybody starts on the map', () => {

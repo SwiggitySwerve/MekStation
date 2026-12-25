@@ -26,9 +26,17 @@ const BURST_SHOTS: Partial<Record<WeaponFireMode, number>> = {
   Burst6: 6,
 };
 
+const AUTOCANNON =
+  /auto[\s-]?cannon|\b(?:u|r|l|hv)?ac(?:\b|\d)|\blb[\s-]?\d*[\s-]?x/i;
 const ULTRA = /\bultra[\s-]?(?:ac|autocannon)|(?:^|-)uac-?\d/i;
 const ROTARY = /\brotary[\s-]?(?:ac|autocannon)|(?:^|-)rac-?\d/i;
 const LBX = /\blb[\s-]?(\d+)-?x\b|\blb-?x[\s-]?ac[\s-]?(\d+)/i;
+
+/** An autocannon of any kind (MegaMek's ACWeapon), not a ship's naval one. */
+export function isAutocannon(id: string, name?: string): boolean {
+  const text = weaponTypeText(id, name);
+  return AUTOCANNON.test(text) && !/naval/i.test(text);
+}
 
 export function isUltraAutocannon(id: string, name?: string): boolean {
   return ULTRA.test(weaponTypeText(id, name));

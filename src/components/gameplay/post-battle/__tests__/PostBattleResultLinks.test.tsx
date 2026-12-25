@@ -172,7 +172,7 @@ describe('victory page result links', () => {
       await screen.findByTestId('victory-quick-game-results'),
     ).toHaveAttribute('href', '/gameplay/quick');
     expect(screen.getByTestId('victory-back')).toHaveTextContent(
-      'Back to Encounter Hub',
+      'Back to Encounters',
     );
   });
 

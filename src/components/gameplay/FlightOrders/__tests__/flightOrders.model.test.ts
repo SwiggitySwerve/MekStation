@@ -178,10 +178,12 @@ describe('who takes orders', () => {
 
   it('is only the own aircraft that has not moved', () => {
     const session = flightBattle();
-    expect(unitToFly(session, 'fighter', GameSide.Player)?.id).toBe('fighter');
-    expect(unitToFly(session, 'fighter', GameSide.Opponent)).toBeNull();
-    expect(unitToFly(session, 'atlas', GameSide.Opponent)).toBeNull();
+    expect(unitToFly(session, 'fighter', GameSide.Player, null)?.id).toBe(
+      'fighter',
+    );
+    expect(unitToFly(session, 'fighter', GameSide.Opponent, null)).toBeNull();
+    expect(unitToFly(session, 'atlas', GameSide.Opponent, null)).toBeNull();
     const locked = flightBattle({}, { lockState: LockState.Locked });
-    expect(unitToFly(locked, 'fighter', GameSide.Player)).toBeNull();
+    expect(unitToFly(locked, 'fighter', GameSide.Player, null)).toBeNull();
   });
 });

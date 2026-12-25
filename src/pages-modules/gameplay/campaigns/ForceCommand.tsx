@@ -39,18 +39,23 @@ export function useCommandRoster(needsSkills = true): ICommandRoster {
   );
 }
 
-export function ForceCommand({
-  campaign,
-  force,
-  indent,
-}: {
-  readonly campaign: ICampaign;
-  readonly force: IForce;
-  readonly indent: number;
-}): React.ReactElement | null {
+interface IForceCommandView {
+  readonly roster: ICommandRoster;
+  readonly eligible: readonly ICampaignRosterEntry[];
+  readonly companies: readonly IForce[];
+  readonly nameOf: (entry: ICampaignRosterEntry) => string;
+  /** By rank and name. */
+  readonly commander?: string;
+  readonly picks: boolean;
+  readonly moves: boolean;
+}
+
+/** Who commands a force, and what of it the player here can change. */
+export function useForceCommand(
+  campaign: ICampaign,
+  force: IForce,
+): IForceCommandView {
   const roster = useCommandRoster();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const guest = campaign.coopSession?.mode === 'guest';
   const { eligible, commander } = forceCommand(campaign.forces, force, roster);
   const companies =
@@ -58,16 +63,38 @@ export function ForceCommand({
     force.parentForceId !== undefined
       ? Array.from(campaign.forces.values()).filter(isCompany)
       : [];
-  const picks = !guest && eligible.length > 1;
-  const moves = !guest && companies.length > 0;
-  if (!commander && !moves) return null;
-
   const rankSystem = campaignRankSystem(campaign.options.rankSystemCode);
   const nameOf = (entry: ICampaignRosterEntry): string =>
     entry.rankIndex > 0 &&
     namedRankIndexes(entry.primaryRole, rankSystem).includes(entry.rankIndex)
       ? `${getRankName(entry, rankSystem)} ${entry.pilotName}`
       : entry.pilotName;
+  return {
+    roster,
+    eligible,
+    companies,
+    nameOf,
+    commander: commander && nameOf(commander),
+    picks: !guest && eligible.length > 1,
+    moves: !guest && companies.length > 0,
+  };
+}
+
+export function ForceCommand({
+  campaign,
+  force,
+}: {
+  readonly campaign: ICampaign;
+  readonly force: IForce;
+}): React.ReactElement | null {
+  const { roster, eligible, companies, nameOf, picks, moves } = useForceCommand(
+    campaign,
+    force,
+  );
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (!picks && !moves) return null;
+
   const run = async (change: Promise<string | null>): Promise<void> => {
     setBusy(true);
     setError(await change);
@@ -85,15 +112,7 @@ export function ForceCommand({
   ).commander;
 
   return (
-    <div
-      className="flex flex-wrap items-end gap-3 px-3 pb-3"
-      style={{ paddingLeft: `${indent + 40}px` }}
-    >
-      {commander && !picks && (
-        <p className="text-text-theme-secondary w-full text-sm">
-          Commander: {nameOf(commander)}
-        </p>
-      )}
+    <>
       {picks && automatic && (
         <div className="w-60 max-w-full">
           <Select
@@ -134,6 +153,6 @@ export function ForceCommand({
         </div>
       )}
       <Notice className="w-full">{error}</Notice>
-    </div>
+    </>
   );
 }

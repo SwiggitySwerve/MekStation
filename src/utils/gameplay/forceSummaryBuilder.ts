@@ -24,6 +24,7 @@ import { DEFAULT_GUNNERY, DEFAULT_PILOTING } from '@/constants/PilotConstants';
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { allyAssignments } from '@/lib/battle-session/allyAssignments';
 import { fetchAssignedDesign } from '@/lib/campaign/fetchAssignedDesign';
+import { withCrewSkills } from '@/lib/campaign/personnel/vehicleCrew';
 import { getOwnedSPADefinition, spaNoEffect } from '@/lib/spa';
 import {
   type CampaignDesignReader,
@@ -337,6 +338,21 @@ async function resolvePreBattleCampaignContext(
   };
 }
 
+/** The pilots with the skills their units take into battle. */
+function inTheirSeats(
+  pilots: readonly IPilot[],
+  units: Parameters<typeof withCrewSkills>[1],
+): readonly IPilot[] {
+  const { campaign } = getCampaignStore().getState();
+  return withCrewSkills(
+    pilots,
+    units,
+    campaign?.unitMaxStates,
+    useCampaignRosterStore.getState().pilots,
+    campaign?.options ?? {},
+  );
+}
+
 /** An employer's unit as the briefing lists it. */
 export interface IBriefedAlly {
   readonly name: string;
@@ -387,7 +403,9 @@ export async function buildPreBattleForceSummaries({
       ? buildForceSummaryInput({
           side: GameSide.Player,
           force: playerForce,
-          pilots,
+          pilots: playerCampaignContext.campaignRoster
+            ? inTheirSeats(pilots, playerCampaignContext.campaignRoster)
+            : pilots,
           ...playerCampaignContext,
         })
       : Promise.resolve(null),

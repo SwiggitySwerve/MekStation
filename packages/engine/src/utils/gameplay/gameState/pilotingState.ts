@@ -14,6 +14,7 @@ import { applyFallPosture } from '@/utils/gameplay/movement/fallPosture';
 import { clearStuck } from '@/utils/gameplay/movement/stuckState';
 import { withDeclaredMovementAttack } from '@/utils/gameplay/physicalAttacks/chargeAndFire';
 import { projectPsrTriggerTarget } from '@/utils/gameplay/pilotingSkillRolls/eventTargets';
+import { withPendingPsr } from '@/utils/gameplay/pilotingSkillRolls/pendingRolls';
 
 import { releaseChainWhipOnMove } from '../attackLinks';
 import { lockStateAfter } from './actionLocking';
@@ -24,29 +25,27 @@ export function applyPSRTriggered(
   payload: IPSRTriggeredPayload,
 ): IGameState {
   return updateUnitState(state, payload.unitId, (unit) => {
-    const pendingPSRs = unit.pendingPSRs ?? [];
-
     return {
       ...unit,
-      pendingPSRs: [
-        ...pendingPSRs,
-        {
-          entityId: payload.unitId,
-          reason: payload.reason,
-          additionalModifier: payload.additionalModifier,
-          triggerSource: payload.triggerSource,
-          ...(payload.reasonCode !== undefined
-            ? { reasonCode: payload.reasonCode }
-            : {}),
-          ...(payload.fallDrop !== undefined
-            ? { fallDrop: payload.fallDrop }
-            : {}),
-          ...(payload.terrainLevel !== undefined
-            ? { terrainLevel: payload.terrainLevel }
-            : {}),
-          ...projectPsrTriggerTarget(payload),
-        },
-      ],
+      pendingPSRs: withPendingPsr(unit.pendingPSRs, {
+        entityId: payload.unitId,
+        reason: payload.reason,
+        additionalModifier: payload.additionalModifier,
+        triggerSource: payload.triggerSource,
+        ...(payload.reasonCode !== undefined
+          ? { reasonCode: payload.reasonCode }
+          : {}),
+        ...(payload.fallDrop !== undefined
+          ? { fallDrop: payload.fallDrop }
+          : {}),
+        ...(payload.terrainLevel !== undefined
+          ? { terrainLevel: payload.terrainLevel }
+          : {}),
+        ...(payload.actuatorLeg !== undefined
+          ? { actuatorLeg: payload.actuatorLeg }
+          : {}),
+        ...projectPsrTriggerTarget(payload),
+      }),
     };
   });
 }

@@ -1,11 +1,10 @@
 /**
  * Which trade a unit needs, and whether a person has it: their first or
  * second role, as in MekHQ (`Person.canDrive` and `canGun`,
- * campaign/personnel/Person.java:7103-7201 at e7adc2c). Skills are not
- * checked, because this campaign keeps one gunnery and one piloting value for
- * every trade. Every seat of a unit asks for the same trade, except in a small
- * craft (`seatTrade` in `vehicleCrew.ts`). A larger vessel has one seat, its
- * pilot's.
+ * campaign/personnel/Person.java:7103-7201 at e7adc2c). What they do there is
+ * worked out by `skillsInTrade` (`tradeSkills.ts`). Every seat of a unit asks
+ * for the same trade, except in a small craft (`seatTrade` in
+ * `vehicleCrew.ts`). A larger vessel has one seat, its pilot's.
  */
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 
@@ -22,7 +21,7 @@ type Trades = Partial<
 /** What a seat asks for: one trade, or any of several. */
 export type SeatTrade = Role | readonly Role[];
 
-const tradeList = (trade: SeatTrade): readonly Role[] =>
+export const tradeList = (trade: SeatTrade): readonly Role[] =>
   typeof trade === 'string' ? [trade] : trade;
 
 /** "Vessel Pilot or Vessel Gunner". */

@@ -331,7 +331,8 @@ async function withMissingFacts(
       vesselCrew,
       ...facilities
     } = designFacts(design);
-    const seats = unit.unitSource === 'custom' ? {} : { mechCrew, vesselCrew };
+    const seats =
+      unit.unitSource === 'custom' ? {} : { crewRole, mechCrew, vesselCrew };
     rememberSeats(limits, seats);
     rememberSpares(limits, newPrice?.spares);
     if (whole) return null;

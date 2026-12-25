@@ -38,7 +38,7 @@ import {
   refineDamageAppliedAerospace,
 } from './CombatAerospaceDamageSchemas';
 
-/** The fourteen damage/heat/critical discriminants this pack owns. */
+/** The fifteen damage/heat/critical discriminants this pack owns. */
 export type CombatDamageEventType =
   | GameEventType.DamageApplied
   | GameEventType.HeatGenerated
@@ -46,6 +46,7 @@ export type CombatDamageEventType =
   | GameEventType.HeatEffectApplied
   | GameEventType.PilotHit
   | GameEventType.PilotWakeUpRolled
+  | GameEventType.ConsciousnessRolled
   | GameEventType.UnitDestroyed
   | GameEventType.AmmoExplosion
   | GameEventType.CriticalHit
@@ -200,6 +201,18 @@ const COMBAT_DAMAGE_PAYLOAD_SCHEMAS = {
       roll: finiteNumber,
       awake: z.boolean(),
       crewRole: z.enum(MECH_CREW_ROLES).optional(),
+    })
+    .strict(),
+  [GameEventType.ConsciousnessRolled]: z
+    .object({
+      unitId: z.string(),
+      targetNumber: finiteNumber,
+      roll: finiteNumber,
+      awake: z.boolean(),
+      crewRole: z.enum(MECH_CREW_ROLES).optional(),
+      edgeSupersededRoll: finiteNumber.optional(),
+      edgeTrigger: z.string().optional(),
+      edgePointsRemaining: finiteNumber.optional(),
     })
     .strict(),
   [GameEventType.UnitDestroyed]: z.union([

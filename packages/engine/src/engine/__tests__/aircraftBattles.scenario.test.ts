@@ -29,6 +29,7 @@ function played(
   ours: readonly IAdaptedUnit[],
   theirs: readonly IAdaptedUnit[],
   seed = 3,
+  piloting = 5,
 ): IGameSession {
   const session = new GameEngine({
     seed,
@@ -39,7 +40,7 @@ function played(
     [...ours],
     [...theirs],
     [
-      ...ours.map(({ id }) => pilot(id, GameSide.Player)),
+      ...ours.map(({ id }) => ({ ...pilot(id, GameSide.Player), piloting })),
       ...theirs.map(({ id }) => pilot(id, GameSide.Opponent)),
     ],
   );
@@ -90,7 +91,8 @@ it('plays a landed fighter that taxis at half its thrust while hot', () => {
     ...fighter,
     aerospaceInit: { ...fighter.aerospaceInit!, altitude: 0 },
   };
-  const session = played([landed], force([ATLAS], GameSide.Opponent), 5);
+  // Too poor a pilot to dare a take-off.
+  const session = played([landed], force([ATLAS], GameSide.Opponent), 5, 6);
   let heat = 0;
   const movedWhileHot: number[] = [];
   for (const { type, payload } of session.events) {

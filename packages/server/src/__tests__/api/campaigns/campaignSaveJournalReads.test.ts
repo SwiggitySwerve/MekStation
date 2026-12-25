@@ -486,11 +486,13 @@ describe('campaign saves and the length of the journal', () => {
     const saved = await save(record);
     const elsewhere = mkdtempSync(path.join(tmpdir(), 'campaign-export-'));
     const exported = path.join(elsewhere, 'export.zip');
+    const browserDataFile = path.join(elsewhere, 'browser-data.json');
+    writeFileSync(browserDataFile, '{}');
     mkdirSync(path.join(dir, 'data'));
     await exportUserData(
       {
         appVersion: '1.0.0',
-        browserData: '{}',
+        browserDataFile,
         databases: {
           main: file(),
           matches: path.join(dir, 'none.db'),

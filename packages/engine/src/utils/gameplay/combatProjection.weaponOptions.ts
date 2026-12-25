@@ -11,6 +11,7 @@ import { RangeBracket } from '@/types/gameplay';
 import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 
 import { airAttackValue, attackValueGroups } from './aerospace/airDamage';
+import { findAvailableAmmoBin } from './ammoTracking/state';
 import { shotsOfMode } from './autocannonModes';
 import { roundsPerShot } from './clusterWeapons';
 import { averageThroughShelter } from './clusterWeapons/projectileDamage';
@@ -100,6 +101,11 @@ export function weaponImpactForStatus(
         target,
         facts: shooter?.smallUnitWeaponsById?.[weapon.id],
         weapon: rated,
+        round: findAvailableAmmoBin(
+          usableAmmo(shooter) ?? {},
+          weapon.name,
+          weapon.id,
+        ),
         shotsFired: shotsOfMode(weapon.mode),
         clusterRound: weapon.mode === 'Cluster',
         distance: distance ?? 0,

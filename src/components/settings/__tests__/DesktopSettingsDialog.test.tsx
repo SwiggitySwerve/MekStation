@@ -709,6 +709,23 @@ describe('Desktop settings in-app decisions', () => {
     expect(mockUpdate).not.toHaveBeenCalled();
     expect(mockReset).not.toHaveBeenCalled();
   });
+  it('has only Close on the Data tab, unless another tab has unsaved changes', () => {
+    const onClose = jest.fn();
+    render(<DesktopSettingsDialog isOpen onClose={onClose} />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Data' }));
+    expect(
+      screen.queryByRole('button', { name: /^(Save|Apply|Cancel)$/ }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'General' }));
+    fireEvent.click(screen.getByLabelText('Launch at login'));
+    fireEvent.click(screen.getByRole('tab', { name: 'Data' }));
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+    fireEvent.click(screen.getByLabelText('Close dialog'));
+    expect(
+      screen.getByRole('dialog', { name: 'Discard unsaved changes?' }),
+    ).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+  });
   it('closes a clean dialog immediately without a confirmation', () => {
     const onClose = jest.fn();
     render(<DesktopSettingsDialog isOpen onClose={onClose} />);

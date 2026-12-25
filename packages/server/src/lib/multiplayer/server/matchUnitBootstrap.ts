@@ -303,10 +303,11 @@ export async function buildMatchHostBootstrapFromMeta(
     .filter((entry) => entry.gameUnit.side !== GameSide.Player)
     .map((entry) => entry.adapted);
 
-  const { mapRadius, terrain, board, mission } = meta.config;
+  const { mapRadius, terrain, mapNumber, board, mission } = meta.config;
   const grid = createEncounterGrid({
     radius: mapRadius,
     terrain,
+    mapNumber,
     board,
     mission,
   });

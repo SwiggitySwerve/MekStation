@@ -6,18 +6,26 @@
  * Sizes come from the layout table the server seats players by, and the
  * limits under a field from the values its control enforces.
  */
+import dynamic from 'next/dynamic';
+import { useState } from 'react';
+
 import type { IMatchDraft } from '@/lib/multiplayer/client/matchDraft';
 import type { TeamLayout } from '@/types/multiplayer/Lobby';
 
 import { BattleConditionsControls } from '@/components/gameplay/BattleConditionsControls';
-import { DeploymentZonePreview } from '@/components/gameplay/DeploymentZonePreview';
+import { CoreRuleFolds } from '@/components/gameplay/CoreRuleFolds';
 import { MapBoardControl } from '@/components/gameplay/MapBoardControl';
-import { Button, Checkbox, Input, Notice, Select } from '@/components/ui';
+import {
+  Button,
+  Checkbox,
+  Input,
+  LoadingState,
+  Notice,
+  Select,
+} from '@/components/ui';
 import { Disclosure } from '@/components/ui/Disclosure';
 import { describeBattleConditions } from '@/constants/scenario/battleConditions';
 import {
-  CORE_RULES,
-  CORE_RULES_HEADING,
   HOSTED_BATTLE_RULES,
   isSetupRuleOn,
   ruleGroupTitle,
@@ -52,6 +60,30 @@ import {
   playedObjective,
 } from './matchObjective';
 import { teamSize } from './teamSize';
+
+/** The drawing brings the battle map and rules code, so it comes when opened. */
+const DeploymentZonePreview = dynamic(
+  () =>
+    import('@/components/gameplay/DeploymentZonePreview').then(
+      (module) => module.DeploymentZonePreview,
+    ),
+  {
+    loading: ({ error, retry }) =>
+      error ? (
+        <Notice
+          action={
+            <Button type="button" variant="secondary" onClick={retry}>
+              Try Again
+            </Button>
+          }
+        >
+          The map preview could not be loaded.
+        </Notice>
+      ) : (
+        <LoadingState message="Loading map preview..." />
+      ),
+  },
+);
 
 export interface ICreateMatchFormProps {
   readonly draft: IMatchDraft;
@@ -107,6 +139,7 @@ export function CreateMatchForm({
   secondary,
 }: ICreateMatchFormProps): React.ReactElement {
   const { layout, mapRadius, board, turnLimit, optionalRules } = draft;
+  const [mapShown, setMapShown] = useState(false);
   const objective = playedObjective(draft);
   const radius = board?.radius ?? mapRadius;
   const ruleBox = (rule: IBattleSetupRule) => (
@@ -182,6 +215,7 @@ export function CreateMatchForm({
       />
       <Disclosure
         title={['Map Board', ...(board ? [board.name] : [])].join(' · ')}
+        onOpenChange={setMapShown}
       >
         <div className="space-y-2">
           <p className="text-text-theme-secondary text-sm">
@@ -193,11 +227,14 @@ export function CreateMatchForm({
             onChange={(next) => onChange({ board: next ?? undefined })}
           />
           {/* A radius still being typed can be any number. */}
-          {radius >= MAP_RADIUS.min && radius <= MAP_RADIUS.max && (
+          {mapShown && radius >= MAP_RADIUS.min && radius <= MAP_RADIUS.max && (
             <DeploymentZonePreview
               radius={radius}
               preset={draft.terrain ?? TerrainPreset.Clear}
+              mapNumber={draft.mapNumber}
               board={board}
+              onNewMap={(mapNumber) => onChange({ mapNumber })}
+              disabled={busy}
             />
           )}
         </div>
@@ -263,18 +300,13 @@ export function CreateMatchForm({
       <Disclosure
         title={ruleGroupTitle(
           'Battle Rules',
-          [...HOSTED_BATTLE_RULES, ...CORE_RULES],
+          HOSTED_BATTLE_RULES,
           optionalRules,
         )}
       >
-        <div className="space-y-4">
-          {HOSTED_BATTLE_RULES.map(ruleBox)}
-          <h3 className="text-text-theme-primary text-sm font-semibold">
-            {CORE_RULES_HEADING}
-          </h3>
-          {CORE_RULES.map(ruleBox)}
-        </div>
+        <div className="space-y-4">{HOSTED_BATTLE_RULES.map(ruleBox)}</div>
       </Disclosure>
+      <CoreRuleFolds folded stored={optionalRules} renderRule={ruleBox} />
       <Notice>{error}</Notice>
       <Button
         type="submit"

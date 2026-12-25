@@ -43,10 +43,12 @@ function SkillRow({
   skill,
   value,
   upgrades,
+  trade,
 }: {
   readonly skill: SkillName;
   readonly value: number;
   readonly upgrades?: ISkillUpgrades;
+  readonly trade?: string;
 }): React.ReactElement {
   const costId = useId();
   const cost = upgrades?.costs[skill] ?? null;
@@ -57,7 +59,7 @@ function SkillRow({
   return (
     <li
       aria-label={SKILL_LABELS[skill]}
-      className="flex items-center gap-3 py-3"
+      className={`flex items-center gap-3 py-3 ${trade ? 'flex-wrap' : ''}`}
     >
       <span
         className={`w-8 text-center text-2xl font-bold tabular-nums ${skillTextClass(value)}`}
@@ -95,7 +97,7 @@ function SkillRow({
           aria-describedby={costId}
           leftIcon={<AppIcon name="arrow-up" size="inline" />}
         >
-          Upgrade
+          {trade ? `Upgrade as ${trade}` : 'Upgrade'}
         </Button>
       )}
     </li>
@@ -107,11 +109,14 @@ export function CombatSkills({
   skills,
   upgrades,
   title = 'Combat Skills',
+  trade,
   children,
 }: {
   readonly skills: IPilotSkills;
   readonly upgrades?: ISkillUpgrades;
   readonly title?: string;
+  /** Named on the upgrades when the pilot has other trades. */
+  readonly trade?: string;
   readonly children?: React.ReactNode;
 }): React.ReactElement {
   return (
@@ -122,11 +127,13 @@ export function CombatSkills({
             skill="gunnery"
             value={skills.gunnery}
             upgrades={upgrades}
+            trade={trade}
           />
           <SkillRow
             skill="piloting"
             value={skills.piloting}
             upgrades={upgrades}
+            trade={trade}
           />
         </ul>
         {children}

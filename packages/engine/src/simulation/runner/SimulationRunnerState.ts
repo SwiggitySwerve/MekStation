@@ -181,7 +181,7 @@ export function applyMovementEvent(
     hexesMoved?: number;
     steps?: readonly IMovementStep[];
     hullDownExitAttempt?: boolean;
-  } & Pick<IMovementDeclaredPayload, 'path' | 'flight'>,
+  } & Pick<IMovementDeclaredPayload, 'path' | 'flight' | 'takeOff' | 'landing'>,
 ): IGameState {
   const unit = state.units[unitId];
   if (!unit) return state;
@@ -223,10 +223,11 @@ export function applyMovementEvent(
 /** The runner's phases bring their own critical slots. */
 export function buildDamageState(
   unit: IUnitGameState,
+  phase: GamePhase,
   attackerPosition?: IHexCoordinate,
 ): IUnitDamageState {
   return {
-    ...buildDamageStateWithoutCriticals(unit, attackerPosition),
+    ...buildDamageStateWithoutCriticals(unit, phase, attackerPosition),
     destructionCause: unit.destructionCause,
   };
 }

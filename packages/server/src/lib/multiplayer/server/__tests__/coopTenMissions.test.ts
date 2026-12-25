@@ -303,6 +303,12 @@ async function saveContract(): Promise<void> {
   });
   await saveRecord({
     ...stored.body,
+    // The dice of the fought missions are chosen for an enemy of 'Mechs.
+    options: {
+      ...stored.body.options,
+      enemyMixedLances: 0,
+      enemyVehicleLances: 0,
+    },
     coopSession: createHostCoopSession('ROOM', fixture.entry.matchId),
     missions: [['mission-1', { ...offer, ...newContractRules(offer) }]],
   });

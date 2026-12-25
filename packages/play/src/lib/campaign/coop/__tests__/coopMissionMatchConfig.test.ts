@@ -22,6 +22,7 @@ const PAGE: IEncounter = {
   mapConfig: {
     radius: 5,
     terrain: TerrainPreset.Urban,
+    mapNumber: 3,
     playerDeploymentZone: 'south',
     opponentDeploymentZone: 'north',
     conditions: { gravity: 0.5 } as IEncounter['mapConfig']['conditions'],
@@ -48,6 +49,10 @@ const PLAIN: ICoopMissionMatchConfig = {
 it.each<[string, ICoopMissionMatchConfig]>([
   ['neither objective nor conditions', PLAIN],
   ['a terrain preset', { ...PLAIN, terrain: TerrainPreset.Rough }],
+  [
+    'another map of a terrain',
+    { ...PLAIN, terrain: TerrainPreset.Rough, mapNumber: 7 },
+  ],
   [
     'a loaded board',
     {

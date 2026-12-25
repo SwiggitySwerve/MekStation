@@ -32,6 +32,24 @@ function getPremiumSections(
   };
 }
 
+/** Distance from a plate's top to the baseline of its label. */
+const LABEL_BASELINE = 12;
+
+/**
+ * Place and size of the front number. A plate too short for the usual badge
+ * under its label (the head of a quad or tripod) gets a smaller, lower one.
+ */
+function getFrontBadge(
+  pos: ArmorPosition,
+  showRear: boolean,
+  frontCenterY: number,
+): { y: number; size: number } {
+  if (showRear) return { y: frontCenterY + 2, size: pos.width < 50 ? 18 : 22 };
+  if (pos.height <= 50)
+    return { y: pos.y + (LABEL_BASELINE + pos.height) / 2, size: 22 };
+  return { y: frontCenterY + 2, size: pos.width < 50 ? 20 : 28 };
+}
+
 export function PremiumLocationContent({
   pos,
   data,
@@ -52,6 +70,7 @@ export function PremiumLocationContent({
     frontCenterY,
     rearCenterY,
   } = getPremiumSections(pos, showRear);
+  const frontBadge = getFrontBadge(pos, showRear, frontCenterY);
 
   return (
     <>
@@ -106,7 +125,7 @@ export function PremiumLocationContent({
         />
         <text
           x={center.x}
-          y={pos.y + 12}
+          y={pos.y + LABEL_BASELINE}
           textAnchor="middle"
           fontSize={showRear ? '7' : '9'}
           fill="rgba(255,255,255,0.8)"
@@ -117,12 +136,10 @@ export function PremiumLocationContent({
         </text>
         <NumberBadge
           x={center.x}
-          y={frontCenterY + 2}
+          y={frontBadge.y}
           value={current}
           color={frontColor}
-          size={
-            showRear ? (pos.width < 50 ? 18 : 22) : pos.width < 50 ? 20 : 28
-          }
+          size={frontBadge.size}
         />
       </g>
 

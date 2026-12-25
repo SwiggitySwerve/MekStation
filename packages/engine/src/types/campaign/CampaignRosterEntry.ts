@@ -210,6 +210,13 @@ export interface ICampaignRosterEntry {
   /** Crew trades learned here, which can be chosen as the second job. */
   readonly trades?: readonly CampaignPersonnelRole[];
 
+  /**
+   * Target numbers of skills this person has apart from their pilot record, by
+   * MekHQ's name ("Gunnery/Vehicle"). A skill not listed is the record's.
+   * Read through `skillsInTrade` (`personnel/tradeSkills.ts`).
+   */
+  readonly tradeSkills?: Readonly<Record<string, number>>;
+
   /** Finished jobs since the last experience earned for them. */
   readonly tasksTowardXp?: number;
 
@@ -254,4 +261,7 @@ export interface ICampaignRosterEntry {
 
   /** Strategy skill level bought here, 1 to 10; absent means none. */
   readonly strategy?: number;
+
+  /** Tactics skill level bought here, 1 to 10; absent means none. */
+  readonly tactics?: number;
 }

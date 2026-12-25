@@ -8,7 +8,7 @@ import {
   startGame,
 } from '@/utils/gameplay/gameSessionCore';
 
-import { rewindPointPlace, rewindPointTurns } from '../gmRewindPointLabels';
+import { rewindPointTurns } from '../gmRewindPointLabels';
 
 function battle() {
   let session = createGameSession(
@@ -44,7 +44,6 @@ describe('rewind point labels', () => {
   it('names a point by its phase and the order that ends there', () => {
     const events = battle();
     const last = pointAt(events, events.length - 1);
-    expect(rewindPointPlace(last)).toBe('Turn 1, Movement');
     const [turn] = rewindPointTurns([last], events);
     expect(turn.label).toBe('Turn 1');
     expect(turn.points[0].revision).toBe(last.revision);

@@ -126,7 +126,8 @@ those of side 3 and up yet.
   Everyone else in the aimed hex takes 5, a missed target there too, and woods 10.
 - Homing rounds do not count for adjusted fire.
 - Cluster rounds of the Arrow IV have the damage and the blast of the standard
-  round (`AreaEffectHelper.java:553-600, 885-900`) and are fired as such.
+  round and are drawn as such; only infantry outside a building takes them as in
+  the open (`AreaEffectHelper.java:553-600, 885-900`).
 - The computer fires TAG beside its guns while a friend has homing rounds, or one
   comes down this turn. Units with homing rounds choose last, and count a round
   by the odds of the mark, half of that when it lands later (`AITagMarks.ts`).

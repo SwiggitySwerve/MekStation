@@ -128,6 +128,14 @@ export const DEFAULT_DESKTOP_SETTINGS: IDesktopSettings = {
 // DATA EXPORT TYPES
 // ============================================================================
 
+/** Whether a part of the page's data was stored, or why not */
+export type IPageDataResult =
+  | { readonly success: true }
+  | { readonly success: false; readonly error: string };
+
+/** Whether the page may send its data, or another export or import runs */
+export type IPageDataStart = IPageDataResult | { readonly busy: true };
+
 /** Outcome of exporting the player's data to one file */
 export type IExportDataResult =
   | {
@@ -161,19 +169,21 @@ export type IImportInspection =
       readonly fileName: string;
       readonly appVersion: string;
       readonly exportedAt: string;
-      /** The browser storage in the file, for the page to check and count */
-      readonly browserData: string;
+      /** Bytes of browser storage in the file, for the page to check */
+      readonly pageDataSize: number;
       readonly incoming: IDataCounts;
       readonly current: IDataCounts;
       /** Solo campaigns in the file that this computer will own */
       readonly soloCampaigns: number;
     }
   | { readonly status: 'cancelled' }
+  | { readonly status: 'busy' }
   | { readonly status: 'failed'; readonly error: string };
 
 /** Outcome of confirming an import */
 export type IImportStartResult =
   | { readonly status: 'restarting' }
+  | { readonly status: 'busy' }
   | { readonly status: 'failed'; readonly error: string };
 
 // ============================================================================

@@ -198,12 +198,18 @@ describe('what a critical does', () => {
     ).toBe(1);
   });
 
-  it('records a part with no counterpart here and changes nothing', () => {
+  it('damages the landing gear, which lasts', () => {
     const hit = critical({ direction: FRONT, total: 11 });
-    expect(hit.state).toEqual(mkState());
+    expect(hit.state).toEqual({ ...mkState(), gearHit: true });
     expect(hit.events).toEqual([
       expect.objectContaining({ component: 'gear' }),
     ]);
+  });
+
+  it('changes nothing for a part with no counterpart here', () => {
+    expect(applyAerospaceCritical(mkState(true), 'door')).toEqual(
+      mkState(true),
+    );
   });
 
   it('wounds the pilot on a crew hit unless an implant takes it', () => {

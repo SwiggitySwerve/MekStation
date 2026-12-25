@@ -114,6 +114,8 @@ export function playersBattle(battle: InteractiveSession): InteractiveSession {
         open(unitId) ? battle.getMovementCapability(unitId) : null,
       getUnitWeapons: (unitId) =>
         open(unitId) ? battle.getUnitWeapons(unitId) : [],
+      getBuiltWeapons: (unitId) =>
+        open(unitId) ? battle.getBuiltWeapons(unitId) : [],
       hasUnitWeaponRoster: (unitId) =>
         open(unitId) && battle.hasUnitWeaponRoster(unitId),
       getUnitTonnage: (unitId) =>

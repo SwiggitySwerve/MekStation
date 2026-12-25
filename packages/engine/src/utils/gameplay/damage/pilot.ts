@@ -1,9 +1,12 @@
+import type { IUnitGameState } from '@/types/gameplay';
 import type { MechCrewRole } from '@/types/pilot/MechCrewType';
 
+import { GamePhase } from '@/types/gameplay';
 import { itemAt } from '@/utils/indexed';
 
 import type { D6Roller } from '../diceTypes';
 import type {
+  CoreRoll,
   IPilotDamageResultWithState,
   IUnitDamageState,
   PilotDamageSource,
@@ -29,8 +32,44 @@ interface IPilotConsciousnessEdgeOptions {
   readonly unitId?: string;
   /** `false` for a pilot who is out already: no roll is made. */
   readonly pilotConscious?: boolean;
+  /** Absent unless the Core rule is played. */
+  readonly coreRoll?: CoreRoll;
   /** A crew of several: each one awake rolls. Empty for a lone pilot. */
   readonly crew?: CrewRoster;
+}
+
+/** What a unit's pilot rolls with to stay awake after a wound in this phase. */
+export function consciousnessOptions(
+  unit: Pick<
+    IUnitGameState,
+    | 'id'
+    | 'edgePointsRemaining'
+    | 'pilotConscious'
+    | 'crewType'
+    | 'crewSeats'
+    | 'pilotExtraHits'
+    | 'coreConsciousness'
+  >,
+  turn: number,
+  phase: GamePhase,
+): IPilotConsciousnessEdgeOptions {
+  return {
+    edgePointsRemaining: unit.edgePointsRemaining,
+    turn,
+    unitId: unit.id,
+    pilotConscious: unit.pilotConscious,
+    crew: crewRoster(unit),
+    coreRoll: coreRollIn(unit, phase),
+  };
+}
+
+/** When the Core rule has a wound of this phase rolled for, if it is played. */
+export function coreRollIn(
+  { coreConsciousness }: Pick<IUnitGameState, 'coreConsciousness'>,
+  phase: GamePhase,
+): CoreRoll | undefined {
+  if (!coreConsciousness) return undefined;
+  return phase === GamePhase.Movement ? 'once' : 'owed';
 }
 
 interface IPilotConsciousnessCheckResult {
@@ -82,7 +121,8 @@ function getConsciousnessTarget(
 /**
  * Rolls once for each hit just taken and stops at the first failure (MegaMek
  * RulesPilot.java:68 pilotHits). The result describes the last roll made. Edge
- * can replace a failed roll once per hit while points remain.
+ * can replace a failed roll once per hit while points remain. Under the Core
+ * rule it is one roll for all, or none yet.
  */
 export function resolvePilotConsciousnessCheck(
   totalWounds: number,
@@ -111,14 +151,18 @@ export function resolvePilotConsciousnessCheck(
     edgeOptions.pilotConscious !== false &&
     !hasSPA(pilotAbilities, 'artificial_pain_shunt') &&
     woundsInflicted > 0 &&
-    totalWounds < PILOT_DEATH_WOUND_THRESHOLD;
+    totalWounds < PILOT_DEATH_WOUND_THRESHOLD &&
+    edgeOptions.coreRoll !== 'owed';
   if (!consciousnessCheckRequired) {
     return { consciousnessCheckRequired };
   }
 
   let result: IPilotConsciousnessCheckResult = { consciousnessCheckRequired };
   for (
-    let hit = Math.max(1, totalWounds - woundsInflicted + 1);
+    let hit =
+      edgeOptions.coreRoll === 'once'
+        ? totalWounds
+        : Math.max(1, totalWounds - woundsInflicted + 1);
     hit <= totalWounds;
     hit++
   ) {
@@ -288,6 +332,7 @@ export function applyPilotDamage(
       unitId: state.unitId,
       pilotConscious: state.pilotConscious,
       crew: crewRoster(state),
+      coreRoll: state.coreRoll,
     },
   );
   let newPilotConscious = state.pilotConscious;

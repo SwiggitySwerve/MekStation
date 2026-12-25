@@ -70,7 +70,11 @@ async function runOnceAndSnapshot(): Promise<{
     readonly injuries: readonly (readonly [string, unknown])[];
   };
 }> {
-  const fixture = buildFastForwardFixture({ useRoleBasedSalaries: false });
+  const fixture = buildFastForwardFixture({
+    // A seed whose battles take a prisoner and hurt pilots.
+    rngSeed: 4,
+    useRoleBasedSalaries: false,
+  });
   establishFastForwardCampaign(fixture.campaign);
   const store = useCampaignStore();
   const startingBalanceCents = fixture.campaign.finances.balance.centsValue;

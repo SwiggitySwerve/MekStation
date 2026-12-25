@@ -533,6 +533,7 @@ function resolveShotOnBoard(
         target: targetBefore,
         facts: attackerBefore.smallUnitWeaponsById?.[weaponId],
         weapon: shotWeapon,
+        round: bin,
         shotsFired,
         clusterRound: selectedMode?.id === 'Cluster',
         distance,

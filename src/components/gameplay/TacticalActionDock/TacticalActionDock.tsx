@@ -197,6 +197,7 @@ export function TacticalActionDock({
   // registry must know so movement builders drop the posture/traversal verbs
   // (the composer palette is their only home — re-audit VD-01/UXF-01/IS-02).
   const composerActive = Boolean(intentComposer?.active);
+  const takesFlightOrders = Boolean(flightOrders);
   // Single Attack Authority (D9): when the attack composer is active the
   // registry must know so weapon builders drop fire/clear and route the
   // declare command into composer state.
@@ -216,6 +217,9 @@ export function TacticalActionDock({
   const cannotEject =
     ctx.activeUnitId !== null &&
     !hasEjectionSystem(session?.currentState.units[ctx.activeUnitId]);
+  const attacksWhileClearing =
+    ctx.activeUnitId !== null &&
+    session?.currentState.units[ctx.activeUnitId]?.coreJamClearing;
   const weaponJams = useMemo(
     () => weaponJamOrdersFor(session, ctx.activeUnitId),
     [session, ctx.activeUnitId],
@@ -240,6 +244,8 @@ export function TacticalActionDock({
     const base: ITacticalCommandContext = {
       ...ctx,
       ...(composerActive ? { movementComposerActive: true } : {}),
+      // A drafted take-off leaves no ground order either.
+      ...(takesFlightOrders ? { activeUnitInFlight: true } : {}),
       ...(attackComposerIsActive ? { attackComposerActive: true } : {}),
       ...(canClearTurretJam ? { activeUnitCanClearTurretJam: true } : {}),
       ...(weaponJams.length > 0 ? { activeUnitWeaponJams: weaponJams } : {}),
@@ -250,6 +256,7 @@ export function TacticalActionDock({
       ...(unitOrders.length > 0 ? { activeUnitOrders: unitOrders } : {}),
       ...(charges.length > 0 ? { activeUnitCharges: charges } : {}),
       ...(detonation ? { activeUnitDetonation: detonation } : {}),
+      ...(attacksWhileClearing ? { activeUnitAttacksWhileClearing: true } : {}),
       ...(cannotEject ? { activeUnitCannotEject: true } : {}),
     };
     if (
@@ -282,6 +289,7 @@ export function TacticalActionDock({
   }, [
     ctx,
     composerActive,
+    takesFlightOrders,
     attackComposerIsActive,
     canClearTurretJam,
     weaponJams,
@@ -290,6 +298,7 @@ export function TacticalActionDock({
     unitOrders,
     charges,
     detonation,
+    attacksWhileClearing,
     previewInputs?.movementInfo,
     previewInputs?.combatInfo,
     previewInputs?.combatInfoByTargetId,

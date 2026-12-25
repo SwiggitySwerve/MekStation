@@ -178,6 +178,20 @@ export interface IPilotWakeUpRolledPayload {
   readonly crewRole?: MechCrewRole;
 }
 
+/** The one roll of a phase to stay conscious (see `coreConsciousness.ts`). */
+export interface IConsciousnessRolledPayload {
+  readonly unitId: string;
+  readonly targetNumber: number;
+  readonly roll: number;
+  readonly awake: boolean;
+  /** Of a crew of several: the one who rolled. */
+  readonly crewRole?: MechCrewRole;
+  /** The failed roll that a point of Edge replaced by `roll`. */
+  readonly edgeSupersededRoll?: number;
+  readonly edgeTrigger?: string;
+  readonly edgePointsRemaining?: number;
+}
+
 export interface ICommandResultPublishedPayload {
   readonly source: 'host-command' | 'host-gm-intervention';
   readonly result: unknown;
@@ -1020,6 +1034,8 @@ export interface IAircraftCrashedPayload {
   readonly displacements?: readonly IPhysicalDisplacement[];
   /** It is lost whatever the damage: in water or off the map. */
   readonly lost?: 'water' | 'off-map';
+  /** Rough ground or rubble broke its landing gear. */
+  readonly gearHit?: true;
 }
 
 /**
@@ -1059,6 +1075,7 @@ export type GameEventPayload =
   | IHeatPayload
   | IPilotHitPayload
   | IPilotWakeUpRolledPayload
+  | IConsciousnessRolledPayload
   | ICommandResultPublishedPayload
   | IAmmoExplosionPayload
   | IUnitDestroyedPayload

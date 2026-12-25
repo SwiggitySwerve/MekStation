@@ -2,12 +2,15 @@ import { useEffect, useMemo, useState } from 'react';
 
 import type { IForceReference, IMapConfiguration } from '@/types/encounter';
 import type { IForce } from '@/types/force';
+import type { EncounterMission } from '@/types/scenario/BattleMission';
 import type { IBriefedAlly } from '@/utils/gameplay/forceSummaryBuilder';
 
 import { BattleConditionsControls } from '@/components/gameplay/BattleConditionsControls';
+import { DeploymentZonePreview } from '@/components/gameplay/DeploymentZonePreview';
 import { MAP_RADIUS_OPTIONS } from '@/components/gameplay/generatedEncounterMap';
 import { MapBoardControl } from '@/components/gameplay/MapBoardControl';
 import { Badge, Card, Select } from '@/components/ui';
+import { Disclosure } from '@/components/ui/Disclosure';
 import {
   battleConditions,
   describeBattleConditions,
@@ -24,7 +27,13 @@ import {
 } from '@/utils/gameplay/minefields/minefieldSetting';
 
 import { settingLabel } from './settingLabel';
-import { ArrivalNote, SlotArrival, type SlotArrivals } from './SlotArrival';
+import {
+  ArrivalNote,
+  SlotArrival,
+  SlotOnGround,
+  type SlotArrivals,
+  type SlotsOnGround,
+} from './SlotArrival';
 import { rideOf, SlotRide, type SlotRides } from './SlotRide';
 
 function resolveAssignedUnitName(
@@ -95,8 +104,14 @@ function useCanonicalUnitNameById(
   return unitNameById;
 }
 
-interface ForceCardProps extends SlotArrivals, SlotRides {
+/** The slot holds an aircraft, by the family its reference names. */
+const isAircraft = (unitId: string | null): boolean =>
+  normalizeUnitReferenceSafe(unitId ?? '')?.startsWith('aerospace:') === true;
+
+interface ForceCardProps extends SlotArrivals, SlotsOnGround, SlotRides {
   title: string;
+  /** The force's name beside its encounter; the stored one repeats the mission. */
+  name: string | undefined;
   forceRef: IForceReference;
   force: IForce | undefined;
   side: 'player' | 'opponent';
@@ -106,11 +121,14 @@ interface ForceCardProps extends SlotArrivals, SlotRides {
 
 export function ForceCard({
   title,
+  name,
   forceRef,
   force,
   side,
   arrivals,
   onArrivals,
+  onGround,
+  onOnGround,
   aboard,
   rides,
   onAboard,
@@ -160,7 +178,7 @@ export function ForceCard({
             className="text-text-theme-primary font-medium"
             data-testid={`${side}-force-name`}
           >
-            {forceRef.forceName}
+            {name}
           </p>
           <p
             className="text-text-theme-muted mt-1 text-sm"
@@ -205,6 +223,13 @@ export function ForceCard({
                     unitName={assignment.name}
                     arrivals={arrivals}
                     onArrivals={onArrivals}
+                  />
+                )}
+                {isAircraft(assignment.unitId) && (
+                  <SlotOnGround
+                    slotId={assignment.id}
+                    onGround={onGround}
+                    onOnGround={onOnGround}
                   />
                 )}
               </div>
@@ -348,12 +373,18 @@ interface MapConfigEditorProps {
   mapConfig: IMapConfiguration;
   onChange: (next: Partial<IMapConfiguration>) => void;
   disabled?: boolean;
+  /** Set when no other part of the page draws the map. */
+  showMap?: boolean;
+  /** What the battle is about; a convoy has a road on the map. */
+  mission?: EncounterMission;
 }
 
 export function MapConfigEditor({
   mapConfig,
   onChange,
   disabled = false,
+  showMap = false,
+  mission,
 }: MapConfigEditorProps): React.ReactElement {
   const hexCount = (radius: number) => 1 + 3 * radius * (radius + 1);
 
@@ -396,7 +427,7 @@ export function MapConfigEditor({
         )}
         <div className="mt-4">
           <h4 className="text-text-theme-secondary mb-2 text-sm font-medium">
-            Map
+            Map Board
           </h4>
           <MapBoardControl
             board={mapConfig.board}
@@ -406,6 +437,22 @@ export function MapConfigEditor({
               onChange(board ? { board, radius: board.radius } : { board })
             }
           />
+          {showMap && (
+            <Disclosure
+              title="Map"
+              className="border-border-theme-subtle mt-3 max-w-xl rounded border"
+            >
+              <DeploymentZonePreview
+                radius={mapConfig.radius}
+                preset={mapConfig.terrain}
+                mapNumber={mapConfig.mapNumber}
+                board={mapConfig.board}
+                mission={mission}
+                onNewMap={(mapNumber) => onChange({ mapNumber })}
+                disabled={disabled}
+              />
+            </Disclosure>
+          )}
         </div>
         <div className="mt-4">
           <Select
