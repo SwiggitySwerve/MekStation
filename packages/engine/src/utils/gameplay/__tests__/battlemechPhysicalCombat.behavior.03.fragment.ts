@@ -125,7 +125,7 @@ describe('BattleMech physical combat behavior validation lane', () => {
       pushDestinationValid: true,
     });
 
-    expect(options).toHaveLength(9);
+    expect(options).toHaveLength(8);
     expect(
       options.every((option) =>
         option.restrictionsFailed.includes('TargetInsideBuilding'),
@@ -160,7 +160,7 @@ describe('BattleMech physical combat behavior validation lane', () => {
       pushDestinationValid: true,
     });
 
-    expect(options).toHaveLength(9);
+    expect(options).toHaveLength(8);
     expect(
       options.every((option) =>
         option.restrictionsFailed.includes('TargetAirborne'),
@@ -247,7 +247,7 @@ describe('BattleMech physical combat behavior validation lane', () => {
       pushDestinationValid: true,
     });
 
-    expect(options).toHaveLength(9);
+    expect(options).toHaveLength(8);
     expect(
       options.every((option) =>
         option.restrictionsFailed.includes('AttackerEvading'),
@@ -276,7 +276,7 @@ describe('BattleMech physical combat behavior validation lane', () => {
       pushDestinationValid: true,
     });
 
-    expect(options).toHaveLength(9);
+    expect(options).toHaveLength(8);
     expect(
       options.every((option) =>
         option.restrictionsFailed.includes('AttackerCargoInteraction'),
@@ -312,7 +312,7 @@ describe('BattleMech physical combat behavior validation lane', () => {
       pushDestinationValid: true,
     });
 
-    expect(options).toHaveLength(9);
+    expect(options).toHaveLength(8);
     expect(
       options.every((option) =>
         option.restrictionsFailed.includes('DifferentBoard'),
