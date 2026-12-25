@@ -72,5 +72,11 @@ test('registered draft and edits survive a full-page deep link @customizer', asy
       saved.id,
     ),
   ).toEqual(saved.unit.equipment);
+  // A tab only vehicles have: the 'Mech editor shows Structure and says so.
+  await reloaded.goto(`/customizer/${saved.id}/turret`);
+  await expect(reloaded).toHaveURL(new RegExp(`/${saved.id}/structure$`));
+  await expect(
+    reloaded.getByRole('tab', { name: 'Structure', exact: true }),
+  ).toHaveAttribute('aria-selected', 'true');
   await reloaded.close();
 });

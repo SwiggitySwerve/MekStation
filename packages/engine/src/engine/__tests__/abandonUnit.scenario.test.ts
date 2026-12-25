@@ -75,6 +75,17 @@ it.each<[string, Partial<IUnitGameState>, boolean]>([
     },
     true,
   ],
+  [
+    'only its stealth armor, which it can switch off, keeps hot',
+    {
+      ...LEAVING,
+      heat: 25,
+      heatSinks: 8,
+      hasStealthArmor: true,
+      ecmSuites: [{ type: 'guardian', sourceEquipmentId: 'ecm' }],
+    },
+    false,
+  ],
 ])('one that %s', (_name, state, expected) => {
   expect(ejects(state)).toBe(expected);
 });

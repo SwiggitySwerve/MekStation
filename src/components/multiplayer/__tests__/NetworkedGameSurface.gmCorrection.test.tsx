@@ -7,8 +7,15 @@ import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
 import { toServerIntent } from '@/lib/multiplayer/gameIntentMap';
 import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
-import { GameEventType, GamePhase, type IGameEvent } from '@/types/gameplay';
+import {
+  GameEventType,
+  GamePhase,
+  type IGameEvent,
+  type IGameSession,
+  type IGmCorrectionAppliedPayload,
+} from '@/types/gameplay';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
+import { gmCorrectionSchema } from '@/types/gameplay/GmCorrectionSchema';
 import { createGmCorrectionAppliedEvent } from '@/utils/gameplay/gameEvents/gmCorrection';
 import {
   advancePhase,
@@ -49,6 +56,19 @@ function battle(held: object = {}) {
   );
   return advancePhase(rollInitiative(started, GameSide.Player));
 }
+
+/** The recorded value; the server marks an order's first one with its id. */
+const recorded = (
+  session: IGameSession,
+  value: IGmCorrectionAppliedPayload,
+  intentId: string | undefined = 'order-1',
+) => {
+  const event = createGmCorrectionAppliedEvent(session, value);
+  return {
+    ...event,
+    payload: { ...value, ...(intentId && { intentId }) },
+  } as IGameEvent;
+};
 
 const seat = (
   slotId: string,
@@ -151,15 +171,98 @@ it('sends the value the host entered for a unit of the other side', async () => 
     correction,
   });
 
-  const corrected = appendEvent(
-    session,
-    createGmCorrectionAppliedEvent(session, correction),
-  );
+  const corrected = appendEvent(session, recorded(session, correction));
   rerender(surface(corrected.events));
   expect(status).toHaveTextContent(
     'Corrected. Every player sees the new value.',
   );
   expect(apply).toBeDisabled();
+});
+
+it('sends the heat and the rounds of a bin in one order', async () => {
+  const user = userEvent.setup();
+  const bin = {
+    binId: 'left_torso-0-ac-20-ammo',
+    weaponType: 'ac-20',
+    location: 'left_torso',
+    maxRounds: 5,
+    damagePerRound: 20,
+    isExplosive: true,
+  };
+  const session = battle({ ammoConstruction: [bin] });
+  const { rerender } = render(surface(session.events));
+  await user.click(screen.getByText('Correct a Value'));
+  await user.selectOptions(screen.getByLabelText('Correction'), 'Heat or Ammo');
+  for (const [field, value] of [
+    ['Heat', '9'],
+    ['Rounds', '2'],
+  ]) {
+    await user.clear(screen.getByLabelText(field));
+    await user.type(screen.getByLabelText(field), value);
+  }
+  await user.click(screen.getByRole('button', { name: 'Correct' }));
+  const correction = [
+    { family: 'heat', unitId: 'player-1', heat: 9 },
+    {
+      family: 'ammo',
+      unitId: 'player-1',
+      binId: bin.binId,
+      remainingRounds: 2,
+    },
+  ] as const;
+  expect(onSendGameIntent).toHaveBeenCalledTimes(1);
+  const order = toServerIntent(onSendGameIntent.mock.calls.flat()[0]);
+  expect(order).toEqual({ kind: 'GmCorrection', correction });
+  // A server from before the pair reads one value, and refuses this order.
+  expect(gmCorrectionSchema.safeParse(correction).success).toBe(false);
+  const corrected = correction.reduce(
+    (log, value) =>
+      appendEvent(log, recorded(log, value, log === session ? 'order-1' : '')),
+    session,
+  );
+  rerender(surface(corrected.events));
+  expect(screen.getByTestId('gm-correction-status')).toHaveTextContent(
+    'Corrected. Every player sees the new value.',
+  );
+});
+
+it.each([
+  ['the unit is destroyed first', GameEventType.UnitDestroyed],
+  ['another value was recorded', GameEventType.GmCorrectionApplied],
+])('does not say Corrected when %s', async (_name, type) => {
+  const user = userEvent.setup();
+  const session = battle();
+  const { rerender } = render(surface(session.events));
+  await user.click(screen.getByText('Correct a Value'));
+  await user.selectOptions(screen.getByLabelText('Correction'), 'Heat or Ammo');
+  const heat = screen.getByLabelText('Heat');
+  await user.clear(heat);
+  await user.type(heat, '9');
+  await user.click(screen.getByRole('button', { name: 'Correct' }));
+  // Another page of the host set 8, or the order never took effect.
+  const other = recorded(session, {
+    family: 'heat',
+    unitId: 'player-1',
+    heat: 8,
+  });
+  const lost = (log: IGameSession) =>
+    appendEvent(log, {
+      ...other,
+      id: 'lost',
+      sequence: log.events.length,
+      type: GameEventType.UnitDestroyed,
+      payload: { unitId: 'player-1', cause: 'damage' },
+    } as IGameEvent);
+  const next =
+    type === GameEventType.UnitDestroyed
+      ? lost(session)
+      : lost(appendEvent(session, other));
+  rerender(surface(next.events));
+  expect(screen.getByTestId('gm-correction-status')).toHaveTextContent(
+    'Not corrected. This unit has left the battle.',
+  );
+  // What was entered is still there to try again.
+  expect(screen.getByLabelText('Heat')).toHaveValue(9);
 });
 
 it('offers only hits that can be taken back, and sends the one chosen', async () => {
@@ -222,12 +325,7 @@ it('offers only hits that can be taken back, and sends the one chosen', async ()
     kind: 'GmCorrection',
     correction,
   });
-  rerender(
-    surface(
-      appendEvent(session, createGmCorrectionAppliedEvent(session, correction))
-        .events,
-    ),
-  );
+  rerender(surface(appendEvent(session, recorded(session, correction)).events));
   expect(screen.getByTestId('gm-correction-status')).toHaveTextContent(
     'Corrected. Every player sees the new value.',
   );
@@ -316,10 +414,15 @@ it('corrects an attack of this turn, and says beforehand what changes', async ()
     kind: 'GmCorrection',
     correction,
   });
-  const corrected = appendEvent(
-    session,
-    createGmCorrectionAppliedEvent(session, correction),
+  // The turn ended before the order reached the server.
+  let ended = session;
+  while (ended.currentState.turn === turn) ended = advancePhase(ended);
+  rerender(surface(ended.events));
+  expect(screen.getByTestId('gm-correction-status')).toHaveTextContent(
+    'Not corrected. Choose an attack of this turn on a BattleMech or vehicle still in the battle.',
   );
+
+  const corrected = appendEvent(session, recorded(session, correction));
   rerender(surface(corrected.events));
   expect(screen.getByTestId('gm-correction-status')).toHaveTextContent(
     'Corrected. Every player sees the new value.',
@@ -327,6 +430,22 @@ it('corrects an attack of this turn, and says beforehand what changes', async ()
   expect(screen.getByLabelText('Attack')).toHaveDisplayValue(
     'Atlas, Shot at Marauder: miss',
   );
+});
+
+it.each([
+  ['Attack', /^No attack of this turn can be corrected\./],
+  ['Lost Equipment', /^No equipment of this battle can be restored\./],
+  ['Damage', /^Damage can be corrected only on BattleMechs and vehicles\./],
+  ['Heat or Ammo', /^Change a value to correct it\.$/],
+])('says once why there is nothing to correct: %s', async (kind, reason) => {
+  const user = userEvent.setup();
+  render(surface(battle().events));
+  await user.click(screen.getByText('Correct a Value'));
+  await user.selectOptions(screen.getByLabelText('Correction'), kind);
+  expect(screen.getByText(reason)).toBe(
+    screen.getByTestId('gm-correction-status'),
+  );
+  expect(screen.getByRole('button', { name: 'Correct' })).toBeDisabled();
 });
 
 it('says why the battle does not take a value', async () => {

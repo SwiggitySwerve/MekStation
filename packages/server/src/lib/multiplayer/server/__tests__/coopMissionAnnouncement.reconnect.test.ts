@@ -14,10 +14,7 @@ import { ServerMessageSchema } from '@/types/multiplayer/Protocol';
 import type { ICampaignHostRegistryEntry } from '../CampaignHostRegistry';
 
 import { bindCampaignSyncConnection } from '../bindCampaignSyncConnection';
-import {
-  createCampaignGrantChannelDepsFromSqlite,
-  createCampaignReplicaStoreFromSqlite,
-} from '../campaignGrantChannelDeps';
+import { createCampaignGrantChannelDepsFromSqlite } from '../campaignGrantChannelDeps';
 import {
   _resetCampaignHostRegistry,
   getCampaignHostRegistry,
@@ -65,7 +62,7 @@ jest.mock('../handleCampaignGrantAck', () => ({
 
 const SECRET = 'PRIVATE-PILOT-SENTINEL';
 const signal = () => ({ signal: AbortSignal.timeout(10000) });
-type Path = 'member' | 'room-new' | 'room-retained' | 'fallback';
+type Path = 'member' | 'room-new' | 'room-returning' | 'fallback';
 
 // A deadline only bounds a missing signal; it never schedules test progress.
 async function bounded<T>(work: Promise<T>): Promise<T> {
@@ -209,7 +206,7 @@ describe('durable mission launch reconnect', () => {
       verifiedPlayerId: fixture.guest.playerId,
       logger: quietLogger,
       membership: createCampaignSessionMembershipPort(),
-      ...(fallback ? { grantChannel: null, replicaStore: null } : {}),
+      ...(fallback ? { grantChannel: null } : {}),
     });
     return socket;
   }
@@ -305,21 +302,14 @@ describe('durable mission launch reconnect', () => {
     return entry;
   }
 
-  async function seedReplica() {
+  async function joinAndLeave() {
     await reopen();
     const socket = await bind();
     await startJoin(socket);
     socket.close();
-    const grant = channel().projectDeps.grantStore.listGrants(
-      fixture.entry.campaignId,
-    )[0];
-    assert.ok(grant);
-    const replica = createCampaignReplicaStoreFromSqlite(() =>
-      new Date().toISOString(),
-    );
     expect(
-      await replica.lastCursor(grant.campaignId, grant.grantId),
-    ).not.toBeNull();
+      channel().projectDeps.grantStore.listGrants(fixture.entry.campaignId),
+    ).toHaveLength(1);
   }
 
   it('member: the actual live launch is replayed after an independent cold authority rebuild', async () => {
@@ -351,11 +341,11 @@ describe('durable mission launch reconnect', () => {
     await livePrivacy(socket, entry);
   });
 
-  it.each(['room-new', 'room-retained'] as const)(
+  it.each(['room-new', 'room-returning'] as const)(
     '%s: guest-before-GM reaches room-code hydration with durable membership intact',
     async (path) => {
       await privateHistory();
-      if (path === 'room-retained') await seedReplica();
+      if (path === 'room-returning') await joinAndLeave();
       const source = getCampaignHostRegistry().get(fixture.entry.matchId)!;
       const event = await createMission(source);
       const entry = await preparePath(path);
@@ -370,14 +360,9 @@ describe('durable mission launch reconnect', () => {
       expect(entry.syncSession.isPaused()).toBe(true);
       expect(await launch).toBeNull();
       expect(launches(socket).map((frame) => frame.event)).toEqual([event]);
-      const grant = channel().projectDeps.grantStore.listGrants(
-        entry.campaignId,
-      )[0];
       expect(
-        await createCampaignReplicaStoreFromSqlite(() =>
-          new Date().toISOString(),
-        ).lastCursor(entry.campaignId, grant.grantId),
-      ).not.toBeNull();
+        channel().projectDeps.grantStore.listGrants(entry.campaignId),
+      ).toHaveLength(1);
       await livePrivacy(socket, entry);
     },
   );
@@ -387,15 +372,15 @@ describe('durable mission launch reconnect', () => {
     ['member', 'after-read'],
     ['room-new', 'before-read'],
     ['room-new', 'after-read'],
-    ['room-retained', 'before-read'],
-    ['room-retained', 'after-read'],
+    ['room-returning', 'before-read'],
+    ['room-returning', 'after-read'],
     ['fallback', 'before-read'],
     ['fallback', 'after-read'],
   ] as const)(
     '%s race: pre-cut launch and append during hydration (%s) each arrive once',
     async (path, timing) => {
       await privateHistory();
-      if (path === 'room-retained') await seedReplica();
+      if (path === 'room-returning') await joinAndLeave();
       let source = getCampaignHostRegistry().get(fixture.entry.matchId)!;
       const first = await createMission(source);
       if (path === 'fallback') {

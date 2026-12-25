@@ -28,13 +28,25 @@ import {
 import { gmCorrectionSchema } from '@/types/gameplay/GmCorrectionSchema';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
-import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
+import {
+  GmCorrectionIntentSchema,
+  type IIntent,
+  nowIso,
+} from '@/types/multiplayer/Protocol';
 import { gmEquipmentCorrection } from '@/utils/gameplay/gmEquipmentCorrection';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost } from '../ServerMatchHost';
 
 const MATCH = 'm-seated';
+const BIN = {
+  binId: 'left_torso-0-ac-20-ammo',
+  weaponType: 'ac-20',
+  location: 'left_torso',
+  maxRounds: 5,
+  damagePerRound: 20,
+  isExplosive: true,
+} as const;
 
 function adapted(
   id: string,
@@ -168,7 +180,7 @@ async function makeHost(coop: boolean, sequencedTurns = false) {
     gameUnits: [
       gameUnit('unit-A', GameSide.Player),
       gameUnit('unit-A2', GameSide.Player),
-      gameUnit('unit-foe', GameSide.Opponent),
+      { ...gameUnit('unit-foe', GameSide.Opponent), ammoConstruction: [BIN] },
     ],
     diceSeed: 9,
   });
@@ -437,6 +449,49 @@ it('restores a gun for everyone, also for a guest who comes back', async () => {
   expect(seen?.currentState.units).toEqual(
     host.getSessionForTests().currentState.units,
   );
+});
+
+it('sets heat and the rounds of a bin with one order, or neither', async () => {
+  const { host, matchId, store } = await makeHost(false);
+  const unitId = 'unit-foe';
+  const order = async (heat: number, remainingRounds: number) => {
+    const intent = GmCorrectionIntentSchema.parse({
+      kind: 'GmCorrection',
+      correction: [
+        { family: 'heat', unitId, heat },
+        { family: 'ammo', unitId, binId: BIN.binId, remainingRounds },
+      ],
+    });
+    const frames = await host.handleIntent(
+      {
+        kind: 'Intent',
+        matchId,
+        ts: nowIso(),
+        playerId: 'pA',
+        intentId: `both-${heat}-${remainingRounds}`,
+        intent,
+      },
+      'conn-pA',
+      'pA',
+    );
+    return frames.find((frame) => frame.kind === 'Error');
+  };
+  const held = () => {
+    const foe = host.getSessionForTests().currentState.units[unitId];
+    return [foe.heat, foe.ammoState?.[BIN.binId].remainingRounds];
+  };
+
+  // Six rounds do not fit, so the heat stays too.
+  expect(await order(7, 6)).toMatchObject({ code: 'INVALID_INTENT' });
+  expect(held()).toEqual([0, 5]);
+  expect(await order(7, 2)).toBeUndefined();
+  expect(held()).toEqual([7, 2]);
+  expect(
+    (await store.getEvents(matchId)).slice(-2).map(({ payload }) => payload),
+  ).toMatchObject([
+    { family: 'heat', heat: 7 },
+    { family: 'ammo', remainingRounds: 2 },
+  ]);
 });
 
 it('takes a correction from the host alone, for a unit on either side', async () => {

@@ -39,6 +39,7 @@ export type TerrainTargetKind = Exclude<HexTargetKind, 'artillery'>;
 /** Terrain factors of untouched foliage, light first (Terrains.java:591-606). */
 const WOODS_FACTORS = [50, 90] as const;
 const JUNGLE_FACTORS = [60, 100, 130] as const;
+const ICE_FACTOR = 40;
 
 /** The level foliage thins to at this factor: 50 or less is light, 90 or less
  * at most heavy. */
@@ -67,9 +68,11 @@ export function hexTargetKinds(
   const features = terrainFeaturesFromString(hex.terrain);
   const building = features.some(isTargetableBuilding);
   const woods = features.some(isFoliage);
+  const ice = features.some(({ type }) => type === TerrainType.Ice);
   return [
     ...(building ? (['building'] as const) : []),
     ...(woods ? (['woods'] as const) : []),
+    ...(ice ? (['ice'] as const) : []),
     ...((building || woods) &&
     firesCanStart(optionalRules) &&
     !isBurning(features)
@@ -121,6 +124,28 @@ export function damagedWoodsTerrain(
   );
 }
 
+/**
+ * The hex's terrain after `damage` to its ice, or undefined without any. The
+ * ice is gone at 0; until then it keeps what is left of its factor
+ * (TWGameManager.java:12154-12163).
+ */
+function damagedIceTerrain(
+  terrain: string,
+  damage: number,
+): string | undefined {
+  const features = terrainFeaturesFromString(terrain);
+  const ice = features.find(({ type }) => type === TerrainType.Ice);
+  if (!ice || !(damage > 0)) return undefined;
+  const terrainFactor = (ice.terrainFactor ?? ICE_FACTOR) - damage;
+  return terrainStringFromFeatures(
+    terrainFactor > 0
+      ? features.map((each) =>
+          each === ice ? { ...ice, terrainFactor } : each,
+        )
+      : features.filter((each) => each !== ice),
+  );
+}
+
 /** The terrain change a hit on the hex makes, if any. Never mutates `grid`. */
 export function computeHexTargetTerrainChange(options: {
   readonly grid: IHexGrid;
@@ -140,7 +165,10 @@ export function computeHexTargetTerrainChange(options: {
       attackerId,
     });
   }
-  const terrain = damagedWoodsTerrain(hex.terrain, damage);
+  const terrain = (kind === 'ice' ? damagedIceTerrain : damagedWoodsTerrain)(
+    hex.terrain,
+    damage,
+  );
   if (terrain === undefined) return undefined;
   return {
     hex: options.hex,
@@ -154,7 +182,7 @@ export function computeHexTargetTerrainChange(options: {
 }
 
 /**
- * Every projectile lands: clearing woods, or a building next door, to damage or
+ * Every projectile lands: clearing woods or ice, or a building next door, to damage or
  * to light it (WeaponHandler.java:1933-1939).
  */
 export function hexTargetAllShotsHit(
@@ -162,7 +190,11 @@ export function hexTargetAllShotsHit(
   distance: number,
   hex: IHex | undefined,
 ): boolean {
-  return kind === 'woods' || isAdjacentBuilding(kind, distance, hex);
+  return (
+    kind === 'woods' ||
+    kind === 'ice' ||
+    isAdjacentBuilding(kind, distance, hex)
+  );
 }
 
 function isAdjacentBuilding(

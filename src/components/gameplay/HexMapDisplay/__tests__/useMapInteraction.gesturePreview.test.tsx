@@ -149,7 +149,7 @@ describe('map camera gesture preview', () => {
     const element = (cls: string): React.ReactElement => (
       <HexMapDisplay
         mapId="gesture-preview"
-        radius={6}
+        radius={3}
         tokens={[]}
         selectedHex={null}
         className={cls}

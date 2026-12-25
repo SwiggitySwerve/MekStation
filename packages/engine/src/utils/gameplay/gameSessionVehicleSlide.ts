@@ -16,6 +16,7 @@ import {
 
 import type { D6Roller } from './diceTypes';
 import type { ISlideBattle } from './gameSessionSlideBattle';
+import type { countedWhenSkidding } from './movement/kindReached';
 
 import { createMovementInterruptedEvent } from './gameEvents/movementInterrupted';
 import { appendEvent } from './gameSessionEvents';
@@ -65,6 +66,8 @@ export interface IVehicleControlRoll {
     readonly hexesMoved: number;
     readonly mpSpent?: number;
     readonly facing: Facing;
+    /** What the move counts as when it ends in this slide. */
+    readonly counted?: ReturnType<typeof countedWhenSkidding>;
   };
 }
 
@@ -188,6 +191,7 @@ export function slideUnit(
     hexesMoved: walked.hexesMoved + plan.entered.length,
     // Slid hexes cost no MP.
     ...(walked.mpSpent !== undefined ? { mpSpent: walked.mpSpent } : {}),
+    ...walked.counted,
     path,
   };
   let current = appendEvent(

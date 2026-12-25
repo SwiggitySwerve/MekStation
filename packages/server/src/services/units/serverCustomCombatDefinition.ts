@@ -31,8 +31,14 @@ export function readServerCustomCombatDefinition(
   return record && parseLibraryRecord(record, id);
 }
 
+/** What the combat check reads from a saved design's row. */
+type LibraryRecord = Pick<
+  ICustomUnitRecord,
+  'id' | 'chassis' | 'variant' | 'data'
+>;
+
 function parseLibraryRecord(
-  record: ICustomUnitRecord,
+  record: LibraryRecord,
   id: string,
 ): CustomCombatSnapshot | null {
   try {
@@ -67,17 +73,22 @@ export function readServerCustomCombatDefinitionVersion(
   }
 }
 
-function readLibraryRecord(id: string): ICustomUnitRecord | null {
+/** The row `id` names: `listed` when that is the one, else read from the library. */
+function readLibraryRecord(
+  id: string,
+  listed?: LibraryRecord,
+): LibraryRecord | null {
   if (!isCustomCombatId(id)) return null;
   const libraryId = parseUnitReference(id).id;
-  const record = getUnitRepository().getById(libraryId);
+  const record =
+    listed?.id === libraryId ? listed : getUnitRepository().getById(libraryId);
   return record && record.id === libraryId && isCustomCombatId(record.id)
     ? record
     : null;
 }
 
 function parseLibraryPayload(
-  record: ICustomUnitRecord,
+  record: LibraryRecord,
   data: Record<string, unknown>,
   id: string,
 ): CustomCombatSnapshot | null {
@@ -100,7 +111,7 @@ function parseLibraryPayload(
  */
 let lastVerdicts = new Map<string, string | null>();
 
-function verdictKey(id: string, record: ICustomUnitRecord): string {
+function verdictKey(id: string, record: LibraryRecord): string {
   const content = createHash('sha256').update(record.data).digest('base64');
   return JSON.stringify([id, record.chassis, record.variant, content]);
 }
@@ -108,8 +119,9 @@ function verdictKey(id: string, record: ICustomUnitRecord): string {
 /** Combat references of the saved designs that a battle accepts. */
 export function listServerCustomCombatRefs(): string[] {
   const verdicts = new Map<string, string | null>();
-  for (const { id } of getUnitRepository().list()) {
-    const record = readLibraryRecord(id);
+  for (const listed of getUnitRepository().listWithData()) {
+    const { id } = listed;
+    const record = readLibraryRecord(id, listed);
     if (!record) continue;
     const key = verdictKey(id, record);
     let ref = lastVerdicts.get(key);

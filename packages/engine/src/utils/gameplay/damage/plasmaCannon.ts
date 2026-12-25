@@ -48,6 +48,22 @@ function burn(weapon: IPlasmaShot): { points: number; dice: number } | null {
   return null;
 }
 
+/**
+ * What such a hit does to woods or a building: all its points, twice over;
+ * undefined for any other weapon (PlasmaRifleHandler.java:224-273,
+ * PlasmaCannonHandler.java:323-368).
+ */
+export function plasmaTerrainDamage(
+  weapon: IPlasmaShot,
+  d6: D6Roller,
+): number | undefined {
+  const roll = burn(weapon);
+  if (!roll) return undefined;
+  let points = roll.points;
+  for (let die = 0; die < roll.dice; die++) points += d6();
+  return points * 2;
+}
+
 /** What such a hit does on average; undefined for any other weapon. */
 export function averagePlasmaDamage(weapon: IPlasmaShot): number | undefined {
   const roll = burn(weapon);

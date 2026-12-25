@@ -16,7 +16,7 @@ import {
   type IMovementCostContext,
   movementCostContextForStep,
 } from './calculations';
-import { hexHasPavementRoadBonusSurface } from './pathfinding';
+import { keepsToPavementOrRoad } from './roadBonus';
 
 export function finalStepCost(
   grid: IHexGrid,
@@ -160,7 +160,7 @@ export function insufficientMpRangeHex({
 
 /**
  * The MP `path` may cost: the road bonus in `maxPathCost` counts only when
- * every hex entered has a surface that gives it, as the commit check rules.
+ * every hex, the start included, has a surface that gives it, as the commit check rules.
  */
 export function allowedPathCostFor(
   grid: IHexGrid,
@@ -169,10 +169,9 @@ export function allowedPathCostFor(
   pathBudget: number,
   maxPathCost: number,
 ): number {
-  const onRoad = path
-    .slice(1)
-    .every((step) => hexHasPavementRoadBonusSurface(grid, step, movementMode));
-  return maxPathCost > pathBudget && onRoad ? maxPathCost : pathBudget;
+  return maxPathCost > pathBudget && keepsToPavementOrRoad(grid, path)
+    ? maxPathCost
+    : pathBudget;
 }
 
 export function overBudgetRangeHex({

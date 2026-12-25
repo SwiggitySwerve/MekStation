@@ -221,7 +221,7 @@ export function buildPhysicalAttackOptions({
     targetState,
     {
       attackerTonnage,
-      attackerPilotingSkill: selected.unit.piloting,
+      attackerPilotingSkill: selected.state.piloting ?? selected.unit.piloting,
       targetTonnage,
       attackerUnitType: selected.unit.unitType,
       attackerMovementMode: selected.unit.movementMode,
@@ -273,7 +273,7 @@ export function buildPhysicalAttackForecastInput({
   return {
     attackerTonnage,
     targetTonnage,
-    pilotingSkill: selected.unit.piloting,
+    pilotingSkill: selected.state.piloting ?? selected.unit.piloting,
     pilotAbilities: selected.state.abilities,
     componentDamage: selected.state.componentDamage ?? EMPTY_DAMAGE,
     attackType: physicalAttackPlan.attackType,

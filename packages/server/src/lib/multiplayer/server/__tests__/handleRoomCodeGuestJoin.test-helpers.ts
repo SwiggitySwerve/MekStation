@@ -4,6 +4,7 @@
  */
 
 import type { ICampaignSessionMembershipPort } from '@/lib/multiplayer/server/bindCampaignSyncConnection';
+import type { ICampaignHostRegistryEntry } from '@/lib/multiplayer/server/CampaignHostRegistry';
 import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync';
 import type { CampaignHouseRules } from '@/types/gameplay/HouseRules';
 
@@ -13,11 +14,12 @@ import {
   closeCampaignDeliveryHarness,
   openCampaignDeliveryHarness,
 } from '@/lib/campaign/delivery/__tests__/grantProjectionHarness';
-import { SQLiteCampaignReplicaStore } from '@/lib/campaign/replica/SQLiteCampaignReplicaStore';
+import { appendCampaignEvent } from '@/lib/campaign/sync/__tests__/appendCampaignEvent.test-helpers';
+import { freezeCampaignEvent } from '@/lib/campaign/sync/campaignEventScope';
 import { bindCampaignSyncConnection } from '@/lib/multiplayer/server/bindCampaignSyncConnection';
 import { CampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
+import { selectCampaignEventStore } from '@/lib/multiplayer/server/getCampaignEventStore';
 import { _resetRoomCodeGuestIssuerForTest } from '@/lib/multiplayer/server/handleRoomCodeGuestJoin';
-import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import { nowIso } from '@/types/multiplayer/Protocol';
 
@@ -50,17 +52,10 @@ export const ISSUER = {
 
 export let harness: Awaited<ReturnType<typeof openCampaignDeliveryHarness>>;
 export let registry: CampaignHostRegistry;
-export let replica: SQLiteCampaignReplicaStore;
 
 /** Opens the delivery harness and registers the room-code campaign. */
 export async function openRoomCodeGuestSession(): Promise<void> {
   harness = await openCampaignDeliveryHarness();
-  replica = new SQLiteCampaignReplicaStore(
-    getSQLiteService().getDatabase(),
-    function () {
-      return EVENT_TS;
-    },
-  );
   registry = new CampaignHostRegistry();
   await registry.register(MATCH_ID, {
     campaignId: CAMPAIGN_ID,
@@ -91,7 +86,7 @@ export async function closeRoomCodeGuestSession(): Promise<void> {
   await closeCampaignDeliveryHarness(harness);
 }
 
-/** Binds a guest socket with grant channel, replica, and test issuer. */
+/** Binds a guest socket with grant channel and test issuer. */
 export async function bindGuest(
   socket: MockWireSocket,
   playerId = GUEST_ID,
@@ -104,7 +99,6 @@ export async function bindGuest(
     verifiedPlayerId: playerId,
     logger: quietLogger,
     grantChannel: harnessGrantChannel(harness, 'snapshot-plus-tail'),
-    replicaStore: replica,
     roomCodeGrantIssuer: ISSUER,
     membership,
   });
@@ -159,4 +153,61 @@ export function guestSnapshotState(
     readonly state: ICampaignAuthoritativeState;
   };
   return payload.state;
+}
+
+/**
+ * Appends a campaign-scope SetHouseRules save. Its whole state carries a
+ * GM-only pilot and balance, so only its committed rules may reach a guest;
+ * `undefined` clears them.
+ */
+export async function appendWithheldRulesSave(
+  host: ICampaignHostRegistryEntry['host'],
+  houseRules: CampaignHouseRules | undefined,
+): Promise<void> {
+  const sequence = await host.getEventLog().nextSequence();
+  await appendCampaignEvent(
+    selectCampaignEventStore().store,
+    CAMPAIGN_ID,
+    freezeCampaignEvent({
+      type: 'CampaignSnapshotPublished',
+      sequence,
+      campaignId: CAMPAIGN_ID,
+      ts: EVENT_TS,
+      authorPlayerId: HOST_ID,
+      scope: 'campaign',
+      payload: {
+        state: {
+          ...createEmptyCampaignState(CAMPAIGN_ID),
+          balance: 42,
+          pilots: {
+            [SAVE_SECRET_PILOT]: { pilotId: SAVE_SECRET_PILOT, name: 'Ghost' },
+          },
+          ...(houseRules === undefined ? {} : { houseRules }),
+        },
+        revision: sequence,
+      },
+    }),
+  );
+}
+
+/** Appends a gm-scope funds marker that must never reach the guest. */
+export async function appendGmFunds(
+  host: ICampaignHostRegistryEntry['host'],
+  reason: string,
+  balance: number,
+): Promise<void> {
+  const sequence = await host.getEventLog().nextSequence();
+  await appendCampaignEvent(
+    selectCampaignEventStore().store,
+    CAMPAIGN_ID,
+    freezeCampaignEvent({
+      type: 'FundsChanged',
+      sequence,
+      campaignId: CAMPAIGN_ID,
+      ts: EVENT_TS,
+      authorPlayerId: HOST_ID,
+      scope: 'gm',
+      payload: { delta: 0, reason, balance },
+    }),
+  );
 }

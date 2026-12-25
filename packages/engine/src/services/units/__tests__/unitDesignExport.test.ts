@@ -15,6 +15,7 @@ import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { TechBase } from '@/types/enums/TechBase';
 import { Era } from '@/types/temporal/Era';
 import { createDefaultBattleArmorState } from '@/unit-editor/battleArmorState';
+import { createDefaultInfantryState } from '@/unit-editor/infantryState';
 import { serializeCustomSmallUnitState } from '@/utils/serialization/CustomUnitSerializer.smallUnits';
 
 import {
@@ -374,6 +375,42 @@ describe('caveats name what does not survive', () => {
       expect(result.readBackMatches).toBe(true);
     },
   );
+
+  // The file says "Rifle (Bolt-Action)" for the editor's "Rifle".
+  it('reads a new platoon back without a difference', async () => {
+    const platoon = serializeCustomSmallUnitState(
+      {
+        ...createDefaultInfantryState({
+          name: 'Probe A',
+          techBase: TechBase.INNER_SPHERE,
+        }),
+        secondaryWeapon: 'SRM Launcher',
+        secondaryWeaponId: 'inf-srm2',
+        secondaryWeaponCount: 1,
+      },
+      {
+        id: 'saved-design-1',
+        chassis: 'Probe',
+        variant: 'A',
+        era: Era.CLAN_INVASION,
+      },
+    );
+    jest.mocked(customUnitApiService.getById).mockResolvedValue({
+      ...platoon,
+      currentVersion: SHOWN_VERSION,
+    } as unknown as IFullUnit);
+    const result = expectReady(
+      await exportSavedUnitDesign({
+        id: platoon.id,
+        chassis: String(platoon.chassis),
+        variant: 'A',
+        unitType: platoon.unitType,
+        currentVersion: SHOWN_VERSION,
+      }),
+    );
+    expect(result.file.content).toContain('SRM Launcher (Light)');
+    expect(result.caveats).toEqual([]);
+  });
 
   it('still names what a BA file does not carry once its mounts read back', async () => {
     const result = expectReady(

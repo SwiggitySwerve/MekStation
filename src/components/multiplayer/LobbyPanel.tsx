@@ -125,7 +125,8 @@ function nextStep(
   const isHost = hostPlayerId === myPlayerId;
   const people = seats.filter((seat) => seat.kind === 'human');
   const open = people.filter((seat) => !seat.occupant);
-  const mine = people.find((seat) => seat.occupant?.playerId === myPlayerId);
+  const own = people.filter((seat) => seat.occupant?.playerId === myPlayerId);
+  const mine = own.find((seat) => !seat.ready) ?? own[0];
   if (people.length === 0)
     return isHost
       ? 'Remove one AI. At least one player must take part.'
@@ -190,7 +191,9 @@ function ActionBar({
 }: ILobbyPanelProps & { readonly message: string }): React.ReactElement {
   const { seats, hostPlayerId, match, disconnectedSlots = [] } = lobbyState;
   const isHost = hostPlayerId === myPlayerId;
-  const mine = seats.find((seat) => seat.occupant?.playerId === myPlayerId);
+  // Several for a host whose friends play at the same computer.
+  const own = seats.filter((seat) => seat.occupant?.playerId === myPlayerId);
+  const mine = own.find((seat) => !seat.ready) ?? own[0];
   const wide = 'flex-1 sm:flex-none';
   return (
     <MatchActionBar data-testid="lobby-actions">
@@ -200,9 +203,12 @@ function ActionBar({
           <Button
             variant="ghost"
             className="shrink-0"
-            onClick={() => onIntent({ kind: 'LeaveSeat', slotId: mine.slotId })}
+            onClick={() => {
+              for (const { slotId } of own)
+                onIntent({ kind: 'LeaveSeat', slotId });
+            }}
           >
-            Leave Seat
+            {own.length > 1 ? 'Leave Seats' : 'Leave Seat'}
           </Button>
         )
       ) : (
@@ -225,13 +231,10 @@ function ActionBar({
               className={wide}
               disabled={lacksUnit(match, mine)}
               aria-describedby="lobby-next-step"
-              onClick={() =>
-                onIntent({
-                  kind: 'SetReady',
-                  slotId: mine.slotId,
-                  ready: !mine.ready,
-                })
-              }
+              onClick={() => {
+                for (const { slotId } of own)
+                  onIntent({ kind: 'SetReady', slotId, ready: !mine.ready });
+              }}
             >
               {mine.ready ? 'Cancel Ready' : 'Ready'}
             </Button>
