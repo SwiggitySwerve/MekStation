@@ -642,7 +642,7 @@ describe('GameEngine', () => {
         }
         expect(digestReplayCheckpointState(strippedEvents)).toBe(
           seed === 42
-            ? '2f58437c9f046acd5caee87bb839da4104898718e3dc2b28961ec3b5a0eed41b'
+            ? 'c866bc75631b51948992caa57debeba4b29c0ee2a49860ba06474c98e45cc248'
             : '7f0ed34418dc915deafebd549e7964139b176e4c1842eb338a669b0854ac9813',
         );
         const actual = {
@@ -675,20 +675,22 @@ describe('GameEngine', () => {
         // (KickAttackAction.java:338-350).
         // Both again: the heat total after a heat event includes the heat of each
         // try to stand (MovePathHandler.java:3046). Nothing else changed.
+        // Seed 42 again: an engine hit asks for no piloting roll
+        // (TWGameManager.java:21040-21063).
         expect(actual).toEqual(
           {
             '42': {
               seed: 42,
               declarations: 48,
               events:
-                '5b534c1dfac8b0800cab13d99c18a7aaeba143941a66b0df9adca5d927a6b4c0',
+                '43b6d76ef06ae9f1c4bdecc97367bb33cca469b7dddd5001ae16d4b66b7cfbc2',
               outcome: {
                 winner: 'opponent',
                 reason: 'destruction',
                 turns: 18,
               },
               units:
-                'b5d7620e13eaab6d6a9b641f9e847bcb1bbea56f4e9140a342048251080b8fb7',
+                '2e415b1cec78f2227c977f76dad840fea7a76359531da916547848814cd40004',
             },
             '111': {
               seed: 111,
