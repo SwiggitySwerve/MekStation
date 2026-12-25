@@ -157,13 +157,15 @@ describe('MechCategoryRules', () => {
       expect(result.warnings).toEqual([]);
     });
 
-    it('should skip validation for non-combat mechs', () => {
+    // MegaMek 48fcb2f64 TestMek.java:749 applies to every Mek.
+    it('applies to IndustrialMechs too', () => {
       const unit = createBaseUnit({
         unitType: UnitType.INDUSTRIALMECH,
         heatSinkCount: 5,
       });
       const context = createContext(unit);
-      expect(MechMinimumHeatSinks.canValidate?.(context)).toBe(false);
+      expect(MechMinimumHeatSinks.canValidate?.(context)).toBe(true);
+      expect(MechMinimumHeatSinks.validate(context).warnings).toHaveLength(1);
     });
   });
 

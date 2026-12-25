@@ -114,10 +114,10 @@ describe('UnitCategoryMapper', () => {
       expect(requiresGyro(UnitType.PROTOMECH)).toBe(false);
     });
 
-    it('requiresMinimumHeatSinks should return true for BATTLEMECH and OMNIMECH', () => {
+    it('requiresMinimumHeatSinks should return true for every Mek type', () => {
       expect(requiresMinimumHeatSinks(UnitType.BATTLEMECH)).toBe(true);
       expect(requiresMinimumHeatSinks(UnitType.OMNIMECH)).toBe(true);
-      expect(requiresMinimumHeatSinks(UnitType.INDUSTRIALMECH)).toBe(false);
+      expect(requiresMinimumHeatSinks(UnitType.INDUSTRIALMECH)).toBe(true);
     });
   });
 

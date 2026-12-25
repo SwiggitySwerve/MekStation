@@ -18,13 +18,13 @@ import {
   UnitValidationSeverity,
 } from '@/types/validation/UnitValidationInterfaces';
 
+import { MECH_CATEGORY_RULES } from '../../mech/MechCategoryRules';
 import {
   type IValidatableEquipmentItem,
   EquipmentUnitTypeCompatibility,
   EquipmentLocationCompatibility,
   TurretMountingRequirements,
   IncompatibleEquipmentCheck,
-  RequiredEquipmentCheck,
   EQUIPMENT_UNIT_TYPE_RULES,
 } from '../EquipmentUnitTypeRules';
 
@@ -90,7 +90,7 @@ describe('Equipment Unit Type Rules', () => {
   describe('EQUIPMENT_UNIT_TYPE_RULES export', () => {
     it('should export all equipment unit type rules', () => {
       expect(EQUIPMENT_UNIT_TYPE_RULES).toBeDefined();
-      expect(EQUIPMENT_UNIT_TYPE_RULES.length).toBe(6);
+      expect(EQUIPMENT_UNIT_TYPE_RULES.length).toBe(5);
     });
 
     it('should contain all expected rule IDs', () => {
@@ -99,12 +99,11 @@ describe('Equipment Unit Type Rules', () => {
       expect(ruleIds).toContain('VAL-EQUIP-UNIT-002');
       expect(ruleIds).toContain('VAL-EQUIP-UNIT-003');
       expect(ruleIds).toContain('VAL-EQUIP-UNIT-004');
-      expect(ruleIds).toContain('VAL-EQUIP-UNIT-005');
     });
 
     it('should have correct priorities (ascending order)', () => {
       const priorities = EQUIPMENT_UNIT_TYPE_RULES.map((r) => r.priority);
-      expect(priorities).toEqual([100, 101, 102, 103, 104, 105]);
+      expect(priorities).toEqual([100, 101, 102, 103, 105]);
     });
   });
 
@@ -848,133 +847,6 @@ describe('Equipment Unit Type Rules', () => {
   });
 
   // ===========================================================================
-  // VAL-EQUIP-UNIT-005: Required Equipment Check
-  // ===========================================================================
-
-  describe('VAL-EQUIP-UNIT-005: Required Equipment Check', () => {
-    describe('validate', () => {
-      it('should pass when mech has 10+ heat sinks', () => {
-        const unit = createTestUnit({
-          unitType: UnitType.BATTLEMECH,
-          heatSinkCount: 10,
-        });
-        const context = createTestContext(unit);
-        const result = RequiredEquipmentCheck.validate(context);
-
-        expect(result.passed).toBe(true);
-        expect(result.warnings.length).toBe(0);
-      });
-
-      it('should warn when BattleMech has less than 10 heat sinks', () => {
-        const unit = createTestUnit({
-          unitType: UnitType.BATTLEMECH,
-          heatSinkCount: 5,
-        });
-        const context = createTestContext(unit);
-        const result = RequiredEquipmentCheck.validate(context);
-
-        expect(result.passed).toBe(true); // Warnings don't fail
-        expect(result.warnings.length).toBe(1);
-        expect(result.warnings[0].severity).toBe(
-          UnitValidationSeverity.WARNING,
-        );
-        expect(result.warnings[0].message).toContain(
-          'requires minimum 10 heat sinks',
-        );
-      });
-
-      it('should warn when OmniMech has less than 10 heat sinks', () => {
-        const unit = createTestUnit({
-          unitType: UnitType.OMNIMECH,
-          heatSinkCount: 8,
-        });
-        const context = createTestContext(unit);
-        const result = RequiredEquipmentCheck.validate(context);
-
-        expect(result.passed).toBe(true);
-        expect(result.warnings.length).toBe(1);
-        expect(result.warnings[0].message).toContain('OmniMech');
-      });
-
-      it('should warn when IndustrialMech has less than 10 heat sinks', () => {
-        const unit = createTestUnit({
-          unitType: UnitType.INDUSTRIALMECH,
-          heatSinkCount: 3,
-        });
-        const context = createTestContext(unit);
-        const result = RequiredEquipmentCheck.validate(context);
-
-        expect(result.passed).toBe(true);
-        expect(result.warnings.length).toBe(1);
-        expect(result.warnings[0].message).toContain('IndustrialMech');
-      });
-
-      it('should not warn for vehicles (no heat sink requirement)', () => {
-        const unit = createTestUnit({
-          unitType: UnitType.VEHICLE,
-          heatSinkCount: 0,
-        });
-        const context = createTestContext(unit, UnitCategory.VEHICLE);
-        const result = RequiredEquipmentCheck.validate(context);
-
-        expect(result.passed).toBe(true);
-        expect(result.warnings.length).toBe(0);
-      });
-
-      it('should not warn for aerospace (no heat sink requirement in this rule)', () => {
-        const unit = createTestUnit({
-          unitType: UnitType.AEROSPACE,
-          heatSinkCount: 0,
-        });
-        const context = createTestContext(unit, UnitCategory.AEROSPACE);
-        const result = RequiredEquipmentCheck.validate(context);
-
-        expect(result.passed).toBe(true);
-        expect(result.warnings.length).toBe(0);
-      });
-
-      it('should treat undefined heatSinkCount as 0', () => {
-        const unit = createTestUnit({
-          unitType: UnitType.BATTLEMECH,
-          heatSinkCount: undefined,
-        });
-        const context = createTestContext(unit);
-        const result = RequiredEquipmentCheck.validate(context);
-
-        expect(result.warnings.length).toBe(1);
-        expect(result.warnings[0].actual).toBe('0');
-      });
-
-      it('should include condition details in warning', () => {
-        const unit = createTestUnit({
-          unitType: UnitType.BATTLEMECH,
-          heatSinkCount: 5,
-        });
-        const context = createTestContext(unit);
-        const result = RequiredEquipmentCheck.validate(context);
-
-        expect(result.warnings[0].details?.condition).toContain(
-          'integral heat sinks',
-        );
-      });
-
-      it('should include suggestion in warning', () => {
-        const unit = createTestUnit({
-          unitType: UnitType.BATTLEMECH,
-          heatSinkCount: 5,
-        });
-        const context = createTestContext(unit);
-        const result = RequiredEquipmentCheck.validate(context);
-
-        expect(result.warnings[0].suggestion).toContain('Add heat sinks');
-      });
-    });
-
-    // Note: RequiredEquipmentCheck does not have a canValidate method defined,
-    // so it always runs (defaults to returning true)
-  });
-
-  // ===========================================================================
   // Rule Metadata Tests
   // ===========================================================================
 
@@ -1014,12 +886,33 @@ describe('Equipment Unit Type Rules', () => {
       expect(IncompatibleEquipmentCheck.applicableUnitTypes).toBe('ALL');
       expect(IncompatibleEquipmentCheck.priority).toBe(103);
     });
+  });
+  describe('heat sink minimum', () => {
+    // MegaMek 48fcb2f64 TestMek.java:749: every Mek needs the sinks its engine
+    // carries weight-free (Engine.java:480-494).
+    it.each([
+      [UnitType.BATTLEMECH, 'Standard Fusion', 8, 1],
+      [UnitType.OMNIMECH, 'Standard Fusion', 8, 1],
+      [UnitType.INDUSTRIALMECH, 'Standard Fusion', 8, 1],
+      [UnitType.BATTLEMECH, 'ICE', 0, 0],
+      [UnitType.INDUSTRIALMECH, 'ICE', 0, 0],
+    ])(
+      'warns a %s with a %s engine and %i sinks %i time(s)',
+      (unitType, engineType, heatSinkCount, times) => {
+        const context = createTestContext(
+          createTestUnit({
+            unitType,
+            engineType,
+            heatSinkCount,
+          } as Partial<IEquipmentTestUnit>),
+        );
+        const warnings = [...EQUIPMENT_UNIT_TYPE_RULES, ...MECH_CATEGORY_RULES]
+          .filter((rule) => rule.canValidate?.(context) ?? true)
+          .flatMap((rule) => rule.validate(context).warnings)
+          .filter((warning) => warning.field === 'heatSinkCount');
 
-    it('RequiredEquipmentCheck should have correct metadata', () => {
-      expect(RequiredEquipmentCheck.id).toBe('VAL-EQUIP-UNIT-005');
-      expect(RequiredEquipmentCheck.name).toBe('Required Equipment Check');
-      expect(RequiredEquipmentCheck.applicableUnitTypes).toBe('ALL');
-      expect(RequiredEquipmentCheck.priority).toBe(104);
-    });
+        expect(warnings).toHaveLength(times);
+      },
+    );
   });
 });

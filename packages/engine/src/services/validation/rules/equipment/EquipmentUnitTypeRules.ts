@@ -21,10 +21,7 @@ import {
   createEmptyRuleResult,
   addRuleDiagnostic,
 } from '../ruleResults';
-import {
-  IncompatibleEquipmentCheck,
-  RequiredEquipmentCheck,
-} from './EquipmentUnitTypeRuleConstraintChecks';
+import { IncompatibleEquipmentCheck } from './EquipmentUnitTypeRuleConstraintChecks';
 import {
   type IValidatableEquipmentItem,
   isUnitTypeAllowed,
@@ -36,7 +33,7 @@ const EQUIPMENT_UNIT_TYPE_RULES_EQUIPMENT_CATEGORY =
   ValidationCategory.EQUIPMENT;
 
 export type { IValidatableEquipmentItem } from './EquipmentUnitTypeRuleTypes';
-export { IncompatibleEquipmentCheck, RequiredEquipmentCheck };
+export { IncompatibleEquipmentCheck };
 
 export const EquipmentUnitTypeCompatibility: IUnitValidationRuleDefinition = {
   id: 'VAL-EQUIP-UNIT-001',
@@ -251,6 +248,5 @@ export const EQUIPMENT_UNIT_TYPE_RULES: readonly IUnitValidationRuleDefinition[]
     EquipmentLocationCompatibility,
     TurretMountingRequirements,
     IncompatibleEquipmentCheck,
-    RequiredEquipmentCheck,
     MissingAmmunitionRule,
   ];
