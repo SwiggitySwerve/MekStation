@@ -15,7 +15,6 @@ import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { DEFAULT_COMPONENT_DAMAGE } from '@/utils/gameplay/componentDamage';
 import { ejectionEvents, hasEjectionSystem } from '@/utils/gameplay/ejection';
 import { appendEvent } from '@/utils/gameplay/gameSession';
-import { hasReachedEdge } from '@/utils/gameplay/mapEdge';
 import { getHeatAdjustedMovementCapability } from '@/utils/gameplay/movement/movementCapability';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import {
@@ -88,7 +87,11 @@ function cannotMove(
   );
 }
 
-/** Only a 'Mech has a seat to eject with; vehicle crews need an option. */
+/**
+ * Only a 'Mech has a seat to eject with; vehicle crews need an option. At its
+ * edge too, since a unit that cannot walk does not leave by it
+ * (Entity.java:11536-11543).
+ */
 export function abandonsUnit(
   { config, currentState }: Pick<ICombatLog, 'config' | 'currentState'>,
   unitId: string,
@@ -106,11 +109,6 @@ export function abandonsUnit(
     unit.combatState === undefined &&
     (unit.isRetreating || unit.isWithdrawing) === true &&
     hasEjectionSystem(unit) &&
-    // One that stands at its edge leaves by it.
-    !(
-      unit.retreatTargetEdge &&
-      hasReachedEdge(unit.position, unit.retreatTargetEdge, config.mapRadius)
-    ) &&
     cannotMove(unit, raw, grid, config.optionalRules)
   );
 }

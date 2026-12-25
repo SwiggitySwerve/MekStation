@@ -2,6 +2,7 @@
 import { findBattle } from '@/__tests__/helpers/findBattle';
 import { GameEventType, GamePhase, GameStatus } from '@/types/gameplay';
 import { isUnitCrippled } from '@/utils/gameplay/crippledUnit';
+import { stampFoldRevision } from '@/utils/gameplay/gameState/foldRevision';
 import { entryAt } from '@/utils/indexed';
 
 import type { ICampaignBattle } from '../campaignBattle';
@@ -10,7 +11,12 @@ import {
   chooseCampaignAction,
   stepCampaignAutomation,
 } from '../campaignAutomation';
-import { battleOf } from './systemOrders.test-helpers';
+import { playerId } from './campaignBattleFixture';
+import {
+  battleOf,
+  jammedGunBattle,
+  jammedTankBattle,
+} from './systemOrders.test-helpers';
 
 const COLOSSUS = 'battlemechs/4-clan-invasion/standard/Colossus CLS-5S';
 
@@ -74,4 +80,35 @@ it('gives up a withdrawing unit that cannot move', async () => {
   const unit = entryAt(battle.session.currentState.units, order.unitId);
   expect(unit.hasEjected).toBe(true);
   expect(unit.isRetreating || unit.isWithdrawing).toBe(true);
+});
+
+/** The battle with the player's unit on its way out. */
+function leaving(battle: ICampaignBattle): ICampaignBattle {
+  const { currentState, events } = battle.session;
+  const posed = {
+    ...currentState,
+    units: {
+      ...currentState.units,
+      [playerId]: {
+        ...entryAt(currentState.units, playerId),
+        isRetreating: true,
+        retreatTargetEdge: 'north' as const,
+      },
+    },
+  };
+  stampFoldRevision(posed, events);
+  return { ...battle, session: { ...battle.session, currentState: posed } };
+}
+
+it('clears a jam with a unit that holds its fire', async () => {
+  const [gun, weaponId] = await jammedGunBattle();
+  expect(chooseCampaignAction(leaving(gun))).toEqual({
+    kind: 'ClearWeaponJam',
+    unitId: playerId,
+    weaponId,
+  });
+  expect(chooseCampaignAction(leaving(await jammedTankBattle()))).toEqual({
+    kind: 'ClearTurretJam',
+    unitId: playerId,
+  });
 });
