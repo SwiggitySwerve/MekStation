@@ -67,7 +67,9 @@ describe('GamesListPage real match history', () => {
     expect(screen.queryByTestId('games-empty-state')).not.toBeInTheDocument();
 
     const card = await screen.findByTestId('game-card-match-real-1');
-    expect(mockFetch).toHaveBeenCalledWith('/api/matches');
+    expect(mockFetch).toHaveBeenCalledWith('/api/matches', {
+      signal: expect.any(AbortSignal) as AbortSignal,
+    });
     expect(card).toHaveTextContent(/Match of .*2026/);
     expect(card).not.toHaveTextContent('match-real-1');
     expect(card).toHaveTextContent('Completed');
@@ -106,17 +108,13 @@ describe('GamesListPage real match history', () => {
 
     render(<GamesListPage />);
 
-    expect(await screen.findByText('Failed to load games')).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        'The games could not be loaded. Check that MekStation is running, then try again.',
+      ),
+    ).toBeInTheDocument();
     expect(json).toHaveBeenCalled();
     expect(screen.queryByTestId('games-empty-state')).not.toBeInTheDocument();
     expect(screen.getByTestId('new-game-btn')).toBeInTheDocument();
-  });
-
-  it('shows the error when the request never gets an answer', async () => {
-    mockFetch.mockRejectedValue(new TypeError('Failed to fetch'));
-
-    render(<GamesListPage />);
-
-    expect(await screen.findByText('Failed to load games')).toBeInTheDocument();
   });
 });

@@ -98,14 +98,21 @@ describe('a vibroblade', () => {
       expect(blade(battle)).toEqual([['sword', 3, swordDamage]]);
       const cold = standingHeat(unit(battle));
       expect(orders(battle)).toMatchObject([
-        { on: true, weaponId: `vibroblade:${location}` },
+        {
+          on: true,
+          weaponId: `vibroblade:${location}`,
+          detail: `${location === 'left_arm' ? 'Left' : 'Right'} Arm. Hits for ${damage} at once. Makes ${heat} heat a turn while on.`,
+          question: { title: 'Turn On Vibroblade?', confirm: 'Turn On' },
+        },
       ]);
 
       switchBlade(battle);
       expect(blade(battle)).toEqual([['vibroblade', 3, damage]]);
       expect(blade(battle, true)).toEqual([['vibroblade', 3, damage]]);
       expect(standingHeat(unit(battle))).toBe(cold + heat);
-      expect(orders(battle)).toMatchObject([{ on: false }]);
+      expect(orders(battle)).toMatchObject([
+        { on: false, question: { title: 'Turn Off Vibroblade?' } },
+      ]);
 
       switchBlade(battle);
       expect(blade(battle)).toEqual([['sword', 3, swordDamage]]);

@@ -124,7 +124,7 @@ it('costs no thrust, unlike the bombs under its wings', () => {
 });
 
 it.each([
-  [{ bayBombs: HE(16) }, 'Its bomb bay holds 15 bombs at most', true],
+  [{ bayBombs: HE(16) }, 'Its bomb bay holds 15 bomb points at most', true],
   [{ bayBombs: HE(1) }, 'It takes no bombs aboard now', false],
   [{ bayBombs: HE(-1) }, 'Invalid number of bombs', true],
 ])('refuses %j', (load, reason, quirks) => {

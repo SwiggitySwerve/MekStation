@@ -1,9 +1,12 @@
 /** What the launch page says about each unit before anybody launches. */
 import { renderHook, waitFor } from '@testing-library/react';
 
-import type { IReinforcementTerms } from '@/lib/campaign/encounter/missionArrivals';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
+import {
+  type IReinforcementTerms,
+  readArrivalSpeeds,
+} from '@/lib/campaign/encounter/missionArrivals';
 import { useMissionArrivals } from '@/lib/campaign/readiness/useMissionArrivals';
 import { publicCatalogFetch } from '@/lib/multiplayer/server/__tests__/publicCatalogFetch.test-helpers';
 
@@ -31,8 +34,10 @@ const BACK: IReinforcementTerms = {
 };
 
 const realFetch = globalThis.fetch;
-beforeAll(() => {
+beforeAll(async () => {
   globalThis.fetch = publicCatalogFetch();
+  // The first read loads the catalog, which can take longer than waitFor waits.
+  await readArrivalSpeeds(UNITS);
 });
 afterAll(() => {
   globalThis.fetch = realFetch;

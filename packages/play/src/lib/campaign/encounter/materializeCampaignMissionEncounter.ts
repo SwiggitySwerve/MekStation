@@ -36,7 +36,7 @@ import type { OwnedForceMaterializationResult } from './campaignOwnedForceMateri
 import type { MissionArrivals } from './missionArrivals';
 
 import { battleAllies } from '../contracts/contractBattles';
-import { missionBattleTerms } from './battleOpponents';
+import { enemyForceName, missionBattleTerms } from './battleOpponents';
 import { ownedPlayerForceUnits } from './campaignOwnedForceMaterialization';
 import {
   encounterExists,
@@ -324,13 +324,14 @@ export async function materializeCampaignMissionEncounter({
         units: playerUnits,
         fetchImpl,
       });
+    const terms =
+      battle ?? missionBattleTerms(missionId, mission, campaign.currentDate);
     const { units: enemies } = await opponentsFor({
       // An encounter-id seed would be natural, but this materializer's
       // REST flow must create forces before the encounter id exists. Campaign
       // plus mission is stable before force creation, and true repeat launches
       // short-circuit through the existing-scenario reuse branch above.
-      battle:
-        battle ?? missionBattleTerms(missionId, mission, campaign.currentDate),
+      battle: terms,
       ...(await forceToAnswer({
         campaignId: campaign.id,
         playerForceId,
@@ -349,7 +350,7 @@ export async function materializeCampaignMissionEncounter({
       air,
     });
     const { forceId: opponentForceId } = await createAssignedForceWithUnits({
-      name: `${mission?.name ?? 'Campaign Mission'} OpFor`,
+      name: enemyForceName(terms.enemy),
       units: [...enemies, ...convoyTrucksIn(battle)],
       fetchImpl,
     });

@@ -33,6 +33,10 @@ import {
 import { createCampaignRootForce } from '../../campaignRootForce';
 import { getDayPipeline } from '../../dayPipeline';
 import { rentFacilities } from '../../facilities/rentals';
+import {
+  deserializeCampaignBody,
+  serializeCampaign,
+} from '../../persistence/serializeCampaign';
 import { registerBuiltinProcessors } from '../../processors';
 import {
   moveUnreachedStarts,
@@ -336,6 +340,37 @@ describe('contracts whose dates stay', () => {
           company({ missions: new Map([[older.id, older]]) }),
         ),
       ).toEqual([older]);
+    }
+  });
+
+  it('is a contract already running in a saved campaign, through a reload and a hundred days away', () => {
+    const signed = sign(company());
+    for (const lifecycleRulesVersion of [undefined, 1, 2]) {
+      const { lifecycle, ...rest } = contractOf(signed);
+      const running = {
+        ...rest,
+        lifecycleRulesVersion,
+        ...(lifecycleRulesVersion === 2 && {
+          lifecycle: { ...lifecycle!, termDays: 200 },
+        }),
+        startDate: addCampaignDays(TODAY, -30).toISOString(),
+        endDate: addCampaignDays(TODAY, 170).toISOString(),
+      } as IContract;
+      const saved = JSON.parse(
+        JSON.stringify(
+          serializeCampaign({ ...signed, missions: new Map([[ID, running]]) }),
+        ),
+      );
+      const { campaign, moves } = live(deserializeCampaignBody(saved), 100);
+      expect(moves).toEqual([]);
+      expect(contractOf(campaign)).toMatchObject({
+        status: MissionStatus.ACTIVE,
+        startDate: running.startDate,
+        endDate: running.endDate,
+      });
+      expect(contractOf(campaign).lifecycleRulesVersion).toBe(
+        lifecycleRulesVersion,
+      );
     }
   });
 
