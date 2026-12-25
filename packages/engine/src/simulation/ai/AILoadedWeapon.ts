@@ -25,8 +25,11 @@ type Loader = Pick<IAIUnitState, 'ammoState' | 'estimatedShotContext'>;
 /**
  * The rounds of an ATM, best first, at a distance. The order follows
  * `getAtmAmmo` of MegaMek 48fcb2f64a1b (FireControl.java:3856-3931), which only
- * a test calls there: its bot does not choose this way. Extended-Range rounds
- * count on past 15 hexes and are taken for their better odds past 10.
+ * a test calls there: its bot picks by expected damage, then odds (:2047-2091),
+ * and counts every round alike. The table is used here on purpose, because it
+ * allows for the 3 points of High-Explosive and the 1 of Extended-Range.
+ * Extended-Range rounds count on past 15 hexes and are taken for their better
+ * odds past 10.
  */
 function atmRoundsAt(distance: number): readonly ('he' | 'er' | 'standard')[] {
   if (distance > 10) return ['er', 'standard', 'he'];
