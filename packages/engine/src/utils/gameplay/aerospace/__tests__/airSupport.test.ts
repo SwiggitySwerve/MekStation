@@ -84,15 +84,24 @@ it.each([
   expect(over(withUnit(one, 'foe-1', change), 'foe-2')).toBe(true);
 });
 
-it('goes on while a unit is still on its way to the ground battle', () => {
-  const { currentState } = battle([ATLAS, ATLAS, STUKA]);
-  const { 'foe-1': late, ...units } = currentState.units;
-  const waiting: IGameState = {
-    ...withUnit({ ...currentState, units }, 'foe-0', { destroyed: true }),
-    reinforcements: { 'foe-1': { turn: 4, unit: late! } },
-  };
-  expect(over(waiting, 'foe-2')).toBe(false);
-});
+it.each(['on its way to the ground battle', 'aboard another'])(
+  'goes on while a unit is still %s',
+  (where) => {
+    const { currentState } = battle([ATLAS, ATLAS, STUKA]);
+    const { 'foe-1': late, ...units } = currentState.units;
+    const waiting: IGameState = {
+      ...withUnit({ ...currentState, units }, 'foe-0', { destroyed: true }),
+      ...(where === 'aboard another'
+        ? {
+            passengers: {
+              'foe-1': { carrierId: 'foe-0', room: 0, space: 1, unit: late! },
+            },
+          }
+        : { reinforcements: { 'foe-1': { turn: 4, unit: late! } } }),
+    };
+    expect(over(waiting, 'foe-2')).toBe(false);
+  },
+);
 
 it('never ends for a force that is mostly aircraft, nor for a unit on the ground', () => {
   const { currentState } = battle([ATLAS, STUKA, STUKA]);

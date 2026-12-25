@@ -9,7 +9,7 @@ import type { IGameState, IUnitGameState } from '@/types/gameplay';
 
 import type { IAerospaceArcArmor } from './state';
 
-import { unitsAndReinforcements } from '../gameState/reinforcementState';
+import { battleUnits } from '../gameState/reinforcementState';
 import { getUnitOperability } from '../unitOperability';
 import { aeroState } from './flightStatus';
 
@@ -21,17 +21,17 @@ const sumOf = (armor: IAerospaceArcArmor): number =>
 
 /**
  * Whether this aircraft has done its part: half its armor is gone, or its side
- * has no unit left on the ground that still fights or is on its way. False for
- * a side that brought more aircraft than ground units: its aircraft are the
- * force and not its support.
+ * has no unit left on the ground that still fights, rides or is on its way.
+ * False for a side that brought more aircraft than ground units: its aircraft
+ * are the force and not its support.
  */
 export function airSupportIsOver(
-  state: Pick<IGameState, 'units' | 'reinforcements'>,
+  state: Pick<IGameState, 'units' | 'reinforcements' | 'passengers'>,
   unit: IUnitGameState,
 ): boolean {
   const aircraft = aeroState(unit);
   if (!aircraft) return false;
-  const own = Object.values(unitsAndReinforcements(state)).filter(
+  const own = Object.values(battleUnits(state)).filter(
     ({ side }) => side === unit.side,
   );
   const ground = own.filter((each) => !aeroState(each));
