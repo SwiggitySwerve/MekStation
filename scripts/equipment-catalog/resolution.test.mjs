@@ -747,8 +747,9 @@ if (process.argv.includes('--record')) {
     await t.test(
       'five native IS aliases retain their existing unitLoaderClan identities',
       () => {
-        // These prefixes have no display marker to remove, so a Clan unit
-        // keeps the Clan item even though the name starts with IS.
+        // Older behaviour, not MegaMek's: there ISMG is the machine
+        // gun of both sides and the others are Inner Sphere items on every
+        // unit. No export writes these names.
         for (const [name, expectedId] of [
           ['ISArrowIVSystem', 'clan-arrow-iv-launcher'],
           ['ISLBXAC10Prototype', 'clan-lb-10-x-ac'],

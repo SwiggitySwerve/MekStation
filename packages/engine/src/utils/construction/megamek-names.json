@@ -1,6 +1,7 @@
 {
   "equipment": {
     "arrow-iv-launcher": "ISArrowIV",
+    "artemisiv": "ISArtemisIV",
     "b-pod": "ISBPod",
     "baclermediumpulselaser-registry": "BACLERMediumPulseLaser",
     "baisangelecmsuite-registry": "BAISAngelECMSuite",
@@ -39,6 +40,7 @@
     "c3-master": "ISC3MasterUnit",
     "c3-slave": "ISC3SlaveUnit",
     "c3i": "ISImprovedC3CPU",
+    "case": "ISCASE",
     "caseii": "ISCASEII",
     "cl-ba-ecm-registry": "CL BA ECM",
     "clan-active-probe": "CLActiveProbe",
@@ -377,6 +379,7 @@
     "ams": "IS Ammo AMS",
     "ams-ammo": "ISAMS Ammo",
     "ap-gauss-ammo": "CLAPGaussRifle Ammo",
+    "arrowivammo": "ISArrowIVAmmo",
     "bacl-ammo-lrm-3-registry": "BACL Ammo LRM-3",
     "bacl-ammo-lrm-4-registry": "BACL Ammo LRM-4",
     "bacl-ammo-lrm-5-registry": "BACL Ammo LRM-5",
@@ -412,6 +415,7 @@
     "clan-machine-gun-ammo-proto": "Clan Machine Gun Ammo - Proto",
     "clan-medium-chemical-laser-ammo": "CLMediumChemLaserAmmo",
     "clan-small-chemical-laser-ammo": "CLSmallChemLaserAmmo",
+    "clan-streak-srm-2": "Clan Streak SRM 2 Ammo",
     "clan-streak-srm-4": "Clan Streak SRM 4 Ammo",
     "clan-streak-srm-6": "Clan Streak SRM 6 Ammo",
     "clan-ultra-ac-10-ammo-registry": "Clan Ultra AC/10 Ammo",
