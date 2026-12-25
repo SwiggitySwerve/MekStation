@@ -23,9 +23,11 @@ import { logger } from '@/utils/logger';
 
 import {
   buildGameSessionRoute,
+  type IPreBattleLaunchLinkage,
+} from './gameSessionRoute';
+import {
   createBattleLaunchCommit,
   type BattleMode,
-  type IPreBattleLaunchLinkage,
 } from './preBattleLaunchCommit';
 import {
   prepareEncounterBattle,
