@@ -142,8 +142,9 @@ async function expectGuestDashboardSynced(page: Page): Promise<void> {
   await expect(page.getByTestId('guest-mirror-sync-summary')).toBeVisible({
     timeout: 20_000,
   });
-  await expect(page.getByTestId('guest-mirror-sync-status')).toContainText(
-    'synced',
+  await expect(page.getByTestId('campaign-sync-state')).toHaveAttribute(
+    'data-sync-state',
+    'live',
     { timeout: 20_000 },
   );
   await expect(page.getByTestId('host-gm-review-surface')).toHaveCount(0);

@@ -44,19 +44,19 @@ describe('ContractMarketPanel', () => {
     });
     const { rerender } = render(market('ankaa'));
     expect(await screen.findByTestId('offer-air-warning')).toHaveTextContent(
-      "1 of your 2 units cannot fight in this planet's air: Manticore.",
+      '1 of your 2 units cannot fight on this planet: Manticore.',
     );
     expect(
       screen.getByTestId(`offer-planet-${SAMPLE_OFFERS[0]!.id}`),
-    ).toHaveTextContent('On Ankaa: 0.7 G, Thin Air, Toxic Air');
+    ).toHaveTextContent(
+      'On Ankaa: 0.7 G, Thin Air, Poisonous Toxic Air, Extreme Heat',
+    );
 
     act(() =>
       useCampaignRosterStore.setState({ units: [unit('tank', 'Manticore')] }),
     );
     expect(
-      await screen.findByText(
-        "None of your units can fight in this planet's air.",
-      ),
+      await screen.findByText('None of your units can fight on this planet.'),
     ).toBeInTheDocument();
 
     rerender(market('terra'));

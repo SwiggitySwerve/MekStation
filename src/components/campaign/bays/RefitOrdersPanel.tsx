@@ -18,6 +18,8 @@ interface RefitOrdersPanelProps {
   readonly orders: readonly IRefitOrder[];
   /** Each roster unit's name, by unit id. */
   readonly unitNames?: ReadonlyMap<string, string>;
+  /** The name of each running order's technician, by order id. */
+  readonly technicianNames?: ReadonlyMap<string, string>;
   readonly readOnly?: boolean;
   /** The ordered parts an order waits for before work. */
   readonly waitFor?: (orderId: string) => IRefitWait | undefined;
@@ -56,6 +58,7 @@ function whatComesBack(
 export function RefitOrdersPanel({
   orders,
   unitNames,
+  technicianNames,
   readOnly = false,
   waitFor,
   refundOf,
@@ -132,6 +135,7 @@ export function RefitOrdersPanel({
         <ul className="space-y-2">
           {openOrders.map((order) => {
             const wait = waitFor?.(order.id);
+            const technician = technicianNames?.get(order.id);
             return (
               <CampaignRow
                 key={order.id}
@@ -149,6 +153,7 @@ export function RefitOrdersPanel({
                           : 'In Progress'}
                     </span>
                     <span>{refitClassLabel(order.refitClass)}</span>
+                    {technician && <span>Technician: {technician}</span>}
                     <CampaignFact icon="clock" word="Time">
                       {order.hoursCompleted}/{order.estimatedHours}h
                     </CampaignFact>

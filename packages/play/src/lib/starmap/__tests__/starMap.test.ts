@@ -140,14 +140,15 @@ describe('the star map', () => {
 
   it('knows the air of a planet, and names none that is standard', () => {
     const airOn = (id: string) => {
-      const { pressure, taint } = starMap().planetOn(id, in3025);
-      return [pressure, taint];
+      const { pressure, taint, temperature } = starMap().planetOn(id, in3025);
+      return [pressure, taint, temperature];
     };
-    expect(airOn('dark-nebula')).toEqual(['vacuum', undefined]);
-    expect(airOn('aalzorg')).toEqual(['thin', undefined]);
-    expect(airOn('bremen-hl')).toEqual([undefined, 'toxic_poison']);
-    expect(airOn('altair')).toEqual([undefined, 'tainted_poison']);
-    expect(airOn('terra')).toEqual([undefined, undefined]);
+    expect(airOn('dark-nebula')).toEqual(['vacuum', undefined, undefined]);
+    expect(airOn('aalzorg')).toEqual(['thin', undefined, undefined]);
+    expect(airOn('bremen-hl')).toEqual([undefined, 'toxic_poison', undefined]);
+    expect(airOn('altair')).toEqual([undefined, 'tainted_poison', 57]);
+    expect(airOn('hesperus-ii')).toEqual([undefined, undefined, 85]);
+    expect(airOn('terra')).toEqual([undefined, undefined, undefined]);
   });
 });
 

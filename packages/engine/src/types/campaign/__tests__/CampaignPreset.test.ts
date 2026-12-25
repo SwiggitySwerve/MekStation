@@ -79,7 +79,10 @@ describe('CampaignPreset', () => {
       expect(PRESET_FULL.overrides.useRandomEvents).toBe(true);
       expect(PRESET_FULL.overrides.useLoanSystem).toBe(true);
       expect(PRESET_FULL.overrides.useAcquisitionSystem).toBe(true);
-      expect(PRESET_FULL.overrides.useFoodAndHousing).toBe(true);
+      expect(PRESET_FULL.overrides).toMatchObject({
+        payForFood: true,
+        payForHousing: true,
+      });
     });
 
     it('should provide a positive starting bankroll', () => {

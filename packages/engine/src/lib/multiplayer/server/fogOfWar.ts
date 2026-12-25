@@ -10,6 +10,7 @@ import {
   type IUnitGameState,
 } from '@/types/gameplay';
 import { classifyGameEventVisibility } from '@/utils/gameplay/gameEventVisibility';
+import { battleUnit } from '@/utils/gameplay/gameState/reinforcementState';
 import {
   canPlayerSeeUnit,
   optionalRulesEqual,
@@ -411,7 +412,7 @@ function isUnitOwnedByPlayer(
   unitId: string,
   state: IGameState,
 ): boolean {
-  const unit = state.units[unitId];
+  const unit = battleUnit(state, unitId);
   return (
     unit !== undefined && ownerIdForUnit(unit, state as FogState) === playerId
   );
