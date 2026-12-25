@@ -22,6 +22,12 @@ import {
 import { type IWeapon, WeaponCategory } from '@/types/equipment/weapons';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
+jest.mock('@/services/equipment/EquipmentFileReader', () => ({
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/equipmentFetchReader.test-helpers',
+  ).fetchEquipmentJson,
+}));
+
 /**
  * Interface for accessing private maps on the service for testing.
  * This provides type-safe access to internal state for test setup.

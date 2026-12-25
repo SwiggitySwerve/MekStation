@@ -105,7 +105,6 @@ import { VehicleCustomizer } from '../vehicle/VehicleCustomizer';
 import { VehiclePreviewTab } from '../vehicle/VehiclePreviewTab';
 import { VehicleRecordSheetPreview } from '../vehicle/VehicleRecordSheetPreview';
 import { CustomizerCatalogBoundary } from './CustomizerCatalogBoundary';
-import { MechLoadingDiagram } from './MechLoadingDiagram';
 import { getTabSpecsForUnitType } from './tabRegistry';
 
 // =============================================================================
@@ -201,16 +200,10 @@ function createNonMechShell<S>(config: {
       () => getStore(activeTab.id) ?? hydrateOrCreate(activeTab.id, activeTab),
       [activeTab],
     );
-    const descriptor = getCustomizerDescriptor(activeTab.unitType);
-    const Diagram = descriptor.ArmorDiagramComponent;
     return (
       <ErrorBoundary key={activeTab.id} componentName={label}>
         <StoreContext.Provider value={store}>
-          <CustomizerCatalogBoundary
-            family={activeTab.unitType}
-            tabs={descriptor.tabs}
-            diagram={<Diagram />}
-          >
+          <CustomizerCatalogBoundary>
             <Customizer store={store} className="flex-1" />
           </CustomizerCatalogBoundary>
         </StoreContext.Provider>
@@ -244,11 +237,7 @@ function MechShell({
         activeTab={mechActiveTab}
         fallback={<CustomizerLoadingSkeleton label="Loading unit" />}
       >
-        <CustomizerCatalogBoundary
-          family={activeTab.unitType}
-          tabs={getCustomizerDescriptor(activeTab.unitType).tabs}
-          diagram={<MechLoadingDiagram />}
-        >
+        <CustomizerCatalogBoundary>
           <UnitEditorWithRouting
             key={activeTab.id}
             activeTabId={activeTabId}

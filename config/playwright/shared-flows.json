@@ -346,7 +346,7 @@
         "src/components/gameplay/{battleMiniatures,miniatureAssets,miniatureWorkshop,tabletop,BattleView3D}/**",
         "src/components/gameplay/GameplayLayout.mapPanel.tsx",
         "src/components/customizer/{UnitEditorWithRouting.tsx,miniature/**}",
-        "src/{pages/gameplay/{index,miniatures,quick/index}.tsx,pages-modules/gameplay/{MiniatureWorkshop*,miniatureWorkshop*}}",
+        "src/{pages/gameplay/{index,miniatures,quick/index}.tsx,pages-modules/gameplay/{MiniatureWorkshop*,miniatureWorkshop*,quick/QuickGameScreens*}}",
         "{scripts/miniatures/**,public/miniatures/**,public/miniature-mounts/**,config/miniature-packs.json,public/data/units/battlemechs/index.json}",
         "e2e/{helpers/{interactiveQuickSkirmish,customizerStock,miniatureMounts}.ts,miniature-assets.spec.ts,miniature-workshop.spec.ts,customizer-model.spec.ts}"
       ],
