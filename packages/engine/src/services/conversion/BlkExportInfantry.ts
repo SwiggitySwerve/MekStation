@@ -216,7 +216,7 @@ function resolveFreshDraftFacts(
       // The editor gave the ablative kit 1.5 until December 2026; the kit has 1.
       const oldAblative =
         unit.armorKit === InfantryArmorKit.ABLATIVE &&
-        unit.damageDivisor === 1.5;
+        unit.damageDivisor === 1.5 * mount;
       if (
         !oldAblative &&
         isNonUnitDivisor(unit.damageDivisor) &&

@@ -6,6 +6,7 @@
 
 import { importBlkOrThrow } from '@/services/units/__tests__/infantryBlkRoundTrip.test-helpers';
 import { TechBase } from '@/types/enums/TechBase';
+import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { InfantryArmorKit } from '@/types/unit/PersonnelInterfaces';
 import {
   createDefaultInfantryState,
@@ -118,14 +119,24 @@ it.each([
   expect(block(file, 'armordivisor')).toEqual([]);
 });
 
-it('writes the ablative kit of a design saved with the old divisor', () => {
-  const state = platoon({
-    armorKit: InfantryArmorKit.ABLATIVE,
-    damageDivisor: 1.5,
-  });
-  expect(block(state, 'armorKit')).toEqual(['Ablative, Standard']);
-  expect(block(state, 'armordivisor')).toEqual([]);
-});
+// The editor saved the divisor times that of the mount.
+it.each([
+  [undefined, 1.5],
+  ['Beast:Donkey', 1.5],
+  ['Beast:Elephant', 3],
+  ['Beast:Hipposaur', 6],
+])(
+  'writes the ablative kit of a design on %s saved with the old divisor %s',
+  (beastMount, damageDivisor) => {
+    const state = platoon({
+      armorKit: InfantryArmorKit.ABLATIVE,
+      damageDivisor,
+      ...(beastMount && { motionType: SquadMotionType.BEAST, beastMount }),
+    });
+    expect(block(state, 'armorKit')).toEqual(['Ablative, Standard']);
+    expect(block(state, 'armordivisor')).toEqual([]);
+  },
+);
 
 // Players may have files from before the names were corrected.
 it.each(getInfantryWeaponTable().map((weapon) => [weapon.name, weapon.id]))(
