@@ -241,6 +241,7 @@ export class GameEngine {
       withHullBreaches(next, session.events.length, d6Roller);
 
     for (let turn = 0; turn < autoResolveTurnLimit; turn++) {
+      // Ask again after movement once the computer takes off or lands.
       const weaponsByUnit = weaponsAboard(
         builtWeapons,
         session.currentState.units,

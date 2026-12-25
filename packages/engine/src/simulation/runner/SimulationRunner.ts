@@ -309,6 +309,7 @@ export class SimulationRunner {
 
     while (turn <= turnLimit) {
       currentState = { ...currentState, turn };
+      // Ask again after movement once the computer takes off or lands.
       const weaponsByUnit = weaponsAboard(
         this.weaponsByUnit,
         currentState.units,

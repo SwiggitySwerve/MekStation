@@ -7,13 +7,13 @@ import type { FiringArc } from './HexGridInterfaces';
 import type { ISmallUnitWeaponFacts } from './SmallUnitWeaponTypes';
 import type { VehicleArmorLocation } from './VehicleCombatInterfaces';
 
+/** The last bracket a weapon fires in from an aircraft in flight. */
+export type AirReach = 'short' | 'medium' | 'long' | 'extreme';
+
 /**
  * Simplified weapon interface for AI decision-making.
  * Contains only the fields needed to determine if a weapon can fire.
  */
-/** The last bracket a weapon fires in from an aircraft in flight. */
-export type AirReach = 'short' | 'medium' | 'long' | 'extreme';
-
 export interface IWeapon {
   /** How a platoon or a squad fires it; no other unit's weapon has this. */
   readonly smallUnit?: ISmallUnitWeaponFacts;
