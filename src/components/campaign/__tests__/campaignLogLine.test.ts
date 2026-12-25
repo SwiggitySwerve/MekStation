@@ -166,6 +166,11 @@ describe('campaignLogLine', () => {
     ],
     ['Monthly overhead (5% of salary)', 'overhead', '<overhead>(5% of salary)'],
     ['Monthly food and housing costs', 'food', 'Monthly <food>'],
+    [
+      'Contract market refreshed with 5 contracts',
+      'contract',
+      'Contract market refreshed with 5 contracts',
+    ],
     ['Taxes (10% on profits)', 'tax', '<tax>(10% on profits)'],
     ['Loan disbursement: 9 C-bills', 'moneyIn', '<moneyIn>9 C-bills'],
     [

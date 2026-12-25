@@ -200,7 +200,10 @@ const WORD_KINDS: readonly (readonly [RegExp, LogKind])[] = [
   [/(?<=^Salvage divided: \d+) for the company(?=, )/, 'company'],
   [/(?<=^Salvage divided: .*, \d+) for the employer$/, 'employer'],
   // Contracts and battles.
-  [/^(?:Final payment for contract|Accepted contract|Contract) /, 'contract'],
+  [
+    /^(?:Final payment for contract|Accepted contract|Contract(?! market)) /,
+    'contract',
+  ],
   [/(?<=^Contract ".*") final payment:/, 'moneyIn'],
   [/(?<=^Contract ".*") expired$/, 'timeUp'],
   [

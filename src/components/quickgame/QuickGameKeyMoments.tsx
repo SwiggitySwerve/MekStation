@@ -80,8 +80,7 @@ function momentFacts(
       last,
     ],
     'bv-swing-major': () => [
-      data.swingPercent,
-      '% BV:',
+      data.swingPercent === undefined ? undefined : `${data.swingPercent}% BV:`,
       signed(data.bvBefore),
       '→',
       signed(data.bvAfter),
