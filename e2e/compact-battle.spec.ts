@@ -1246,8 +1246,14 @@ test('the battle menu opens the game master tools and they lead back @game', asy
   await page.getByTestId('compact-menu').tap();
   await page.getByRole('link', { name: 'Game Master Tools' }).tap();
   await expect(page).toHaveURL(/[?&]mode=gm/);
-  await expect(page.getByTestId('command-btn-gm.set-damage')).toBeVisible();
-  await page.getByRole('link', { name: 'Close Game Master Tools' }).tap();
+  // In view at once, above the movement composer in the same scrolling dock.
+  for (const id of ['advance-phase', 'set-damage'])
+    await expect(page.getByTestId('command-btn-gm.' + id)).toBeInViewport({
+      ratio: 1,
+    });
+  const close = page.getByRole('link', { name: 'Close Game Master Tools' });
+  await expect(close).toBeInViewport({ ratio: 1 });
+  await close.tap();
   await expect(page).not.toHaveURL(/mode=gm/);
   await page.getByTestId('compact-menu').tap();
   await expect(

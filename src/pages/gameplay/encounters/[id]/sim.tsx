@@ -41,6 +41,7 @@ export default function QuickSimResultPage(): React.ReactElement {
   const getEncounter = useEncounterSelector((state) => state.getEncounter);
   const loadEncounters = useEncounterSelector((state) => state.loadEncounters);
   const encountersLoading = useEncounterSelector((state) => state.isLoading);
+  const encountersError = useEncounterSelector((state) => state.error);
   const forces = useForceSelector((state) => state.forces);
   const loadForces = useForceSelector((state) => state.loadForces);
   const pilots = usePilotSelector((state) => state.pilots);
@@ -140,6 +141,8 @@ export default function QuickSimResultPage(): React.ReactElement {
     encounter,
     encountersLoading,
     isInitialized,
+    error: encountersError,
+    onRetry: () => void loadEncounters(),
   });
   if (initialState) return initialState;
   const loadedEncounter = encounter!;
