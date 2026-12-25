@@ -78,6 +78,17 @@ export class SqliteHomeGuestBook implements IHomeGuestBook {
         now,
       );
   }
+
+  /** Whether the player joined this game through the home door. */
+  holds(matchId: string, playerId: string): boolean {
+    return (
+      this.db
+        .prepare(
+          'SELECT 1 FROM mp_home_guests WHERE match_id = ? AND player_id = ?',
+        )
+        .get(matchId, playerId) !== undefined
+    );
+  }
 }
 
 /** The dev store's book: gone with the process, like its matches. */
@@ -97,5 +108,14 @@ export class InMemoryHomeGuestBook implements IHomeGuestBook {
         this.guests.delete(key);
     }
     this.guests.set(JSON.stringify([matchId, guest.sessionDigest]), guest);
+  }
+
+  /** Whether the player joined this game through the home door. */
+  holds(matchId: string, playerId: string): boolean {
+    return Array.from(this.guests).some(
+      ([key, kept]) =>
+        kept.playerId === playerId &&
+        (JSON.parse(key) as [string, string])[0] === matchId,
+    );
   }
 }

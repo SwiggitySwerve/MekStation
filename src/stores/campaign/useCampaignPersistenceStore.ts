@@ -176,7 +176,8 @@ export interface ICampaignSaveOptions {
 }
 
 interface CampaignPersistenceActions {
-  loadCampaign: (id: string) => Promise<boolean>;
+  /** An aborted `signal` ends the read of the record as a failed load. */
+  loadCampaign: (id: string, signal?: AbortSignal) => Promise<boolean>;
   adoptLegacyCampaign: () => Promise<boolean>;
   saveCampaign: (
     options?: ICampaignSaveOptions,
@@ -883,10 +884,14 @@ async function putLiveCampaign(
  * path a load uses - same route, same no-store policy - instead of
  * opening a second read surface that could drift from it.
  */
-function fetchCampaignRecord(id: string): Promise<Response> {
+function fetchCampaignRecord(
+  id: string,
+  signal?: AbortSignal,
+): Promise<Response> {
   return fetch(`/api/campaigns/${encodeURIComponent(id)}`, {
     cache: 'no-store',
     headers: lifecycleRulesRequestHeaders(),
+    signal,
   });
 }
 
@@ -1255,9 +1260,10 @@ function startLoad(
   set: PersistenceSet,
   get: PersistenceGet,
   id: string,
+  signal?: AbortSignal,
 ): Promise<boolean> {
   loadGeneration += 1;
-  const load = runLoad(set, get, id);
+  const load = runLoad(set, get, id, undefined, false, signal);
   inFlightLoad = load;
   return load.finally(() => {
     if (inFlightLoad === load) {
@@ -1271,9 +1277,9 @@ function loadCampaignAction(
   set: PersistenceSet,
   get: PersistenceGet,
 ): CampaignPersistenceStore['loadCampaign'] {
-  return (id: string) => {
+  return (id, signal) => {
     restartSaveRetries();
-    return startLoad(set, get, id);
+    return startLoad(set, get, id, signal);
   };
 }
 
@@ -1296,13 +1302,14 @@ async function runLoad(
   id: string,
   guard?: () => boolean,
   refresh = false,
+  signal?: AbortSignal,
 ): Promise<boolean> {
   const current = guard ?? (() => true);
   {
     if (!current()) return false;
     if (!guard) dispatchSaveEvent(set, { type: 'operation-started' });
     try {
-      const response = await fetchCampaignRecord(id);
+      const response = await fetchCampaignRecord(id, signal);
       if (!current()) return false;
       if (response.status === 404) {
         // Not every missing record is an error. A campaign the browser
