@@ -114,8 +114,14 @@ describe('the first host of a hosted match', () => {
     await open({ versus: true });
     await battle.drop('host');
     await standAt(1);
-    await battle.join('host');
+    const page = await battle.join('host');
 
+    expect(page.frames).toContainEqual(
+      expect.objectContaining({
+        kind: 'LobbyUpdated',
+        firstHostPlayerId: 'host',
+      }),
+    );
     expect(await hostNow()).toBe('guest');
     expect(told('guest')).toEqual([['host', 'guest', undefined]]);
     expect(told('host')).toEqual([['host', 'guest', undefined]]);
@@ -142,6 +148,28 @@ describe('the first host of a hosted match', () => {
     await battle.join('host');
     expect(await hostNow()).toBe('host');
   });
+
+  it.each([
+    ['their time ran out before the restart', false],
+    ['they had come back too late before it', true],
+  ])(
+    'gets it back after a restart while the stand-in is away: %s',
+    async (_name, cameTooLate) => {
+      await open({ versus: true });
+      await battle.drop('host');
+      await standAt(1);
+      if (cameTooLate) {
+        await battle.join('host');
+        expect(await hostNow()).toBe('guest');
+      }
+      await battle.restartByBootSweep();
+      await battle.join('host');
+      expect(await hostNow()).toBe('host');
+      await battle.join('guest');
+      expect(await hostNow()).toBe('host');
+      expect(refusals(await correctArmor('host', 1))).toEqual([]);
+    },
+  );
 
   it('is the only one with this right, whoever took over in between', async () => {
     await open({ teams: true });
@@ -198,6 +226,10 @@ describe('the first host of a hosted match', () => {
 
       expect(await hostNow()).toBe('guest');
       expect(told('host')).toEqual([]);
+      // Nor once the present host has left as well.
+      await battle.drop('guest');
+      await battle.join('host');
+      expect(await hostNow()).toBe('guest');
       const viewer = { principalId: 'host', role: 'player' } as const;
       expect(fogAccess(await meta(), viewer)).toBe(
         fogOfWar ? 'watcher' : 'all',

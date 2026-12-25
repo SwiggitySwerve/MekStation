@@ -17,12 +17,17 @@ Everything is an allow-list. A new field of a unit, of the state or of an
 event does not compile until somebody decides who may know it, and unknown
 data is left out at run time. The last step drops every value and key that is
 the id of a unit the audience has never had a contact for.
+A list of which the audience may see nothing is left out: an empty one would
+tell that the other side has entries.
 
 ## Rules
 
-- The members of a side share what any of them sees. Sight is the sight of
-  the battle rules (`utils/gameplay/visibility.ts`). Wrecks and units that
-  left the map see nothing.
+- The members of a side share what any of them sees, a unit the computer plays
+  for them included. Sight is the sight of the battle rules
+  (`utils/gameplay/visibility.ts`). Wrecks and units that left the map see
+  nothing.
+- The computer plays each unit on what its side sees now
+  (`viewerKnownSessionUnits`), on either side.
 - An enemy unit is first a **contact**: a place, a facing, how it moved and
   stands. It is **identified** (design, size, rough condition in quarters) and
   then known **exactly** (the record sheet), one step at each change of phase

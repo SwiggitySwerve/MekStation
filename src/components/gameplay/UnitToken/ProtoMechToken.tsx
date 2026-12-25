@@ -61,8 +61,7 @@ export const ProtoMechToken = React.memo(function ProtoMechToken({
 }: ProtoMechTokenProps): React.ReactElement {
   const isDestroyed = token.isDestroyed || eventState.destroyed;
   // protoCount / isGlider / hasMainGun are wired from
-  // IProtoMechCombatState via the unitStateToToken adapter (per
-  // `wire-combat-behavior-dispatch`, Council #1 PR7).
+  // IProtoMechCombatState via the unitStateToToken adapter.
   const protoCount = Math.max(1, Math.min(5, token.protoCount));
   const isGlider = token.isGlider;
   const hasMainGun = token.hasMainGun;
@@ -76,7 +75,7 @@ export const ProtoMechToken = React.memo(function ProtoMechToken({
 
   return (
     <>
-      {/* Selection ring — smaller than mech ring (spec §Selection Scaling) */}
+      {/* Selection ring — smaller than mech ring */}
       <circle
         r={PROTO_RING_RADIUS}
         fill="none"

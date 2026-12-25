@@ -231,6 +231,7 @@ const EQUIPMENT_COLUMNS: readonly DataColumn<EquipmentEntry>[] = [
   {
     key: 'name',
     header: 'Name',
+    lead: true,
     cell: (eq) => (
       <Link
         prefetch={false}
@@ -247,6 +248,7 @@ const EQUIPMENT_COLUMNS: readonly DataColumn<EquipmentEntry>[] = [
   {
     key: 'type',
     header: 'Type',
+    lead: true,
     cell: (eq) => {
       const colors = getEquipmentDisplayColors(eq.category, eq.name);
       return (
@@ -262,6 +264,8 @@ const EQUIPMENT_COLUMNS: readonly DataColumn<EquipmentEntry>[] = [
     key: 'damage',
     header: 'Damage',
     numeric: true,
+    mark: <AppIcon name="impact" size="inline" />,
+    isBlank: (eq) => !weaponDamage(eq)?.short,
     cell: (eq) => (
       <span className="text-cyan-400">{weaponDamage(eq)?.short ?? '-'}</span>
     ),
@@ -270,41 +274,52 @@ const EQUIPMENT_COLUMNS: readonly DataColumn<EquipmentEntry>[] = [
     key: 'heat',
     header: 'Heat',
     numeric: true,
+    mark: <AppIcon name="flame" size="inline" />,
+    isBlank: (eq) => eq.heat === undefined,
     cell: (eq) => <span className="text-accent">{eq.heat ?? '-'}</span>,
   },
   {
     key: 'range',
     header: 'Range (S/M/L)',
     numeric: true,
+    mark: <AppIcon name="range" size="inline" />,
+    isBlank: (eq) => !weaponRangeText(eq),
     cell: (eq) => weaponRangeText(eq) ?? '-',
   },
   {
     key: 'minimum',
     header: 'Min Range',
     numeric: true,
+    mark: 'Min',
+    isBlank: (eq) => !eq.ranges?.minimum,
     cell: (eq) => eq.ranges?.minimum || '-',
   },
   {
     key: 'shots',
     header: 'Shots/Ton',
     numeric: true,
+    mark: <AppIcon name="ammo" size="inline" />,
+    isBlank: (eq) => !eq.ammoPerTon,
     cell: (eq) => eq.ammoPerTon || '-',
   },
   {
     key: 'weight',
     header: 'Weight',
     numeric: true,
+    mark: <AppIcon name="weight" size="inline" />,
     cell: (eq) => fixedAmount(eq.weight, eq) ?? 'Varies',
   },
   {
     key: 'slots',
     header: 'Slots',
     numeric: true,
+    mark: <AppIcon name="criticals" size="inline" />,
     cell: (eq) => fixedAmount(eq.criticalSlots, eq) ?? 'Varies',
   },
   {
     key: 'tech',
     header: 'Tech',
+    lead: true,
     cell: (eq) => <OwnerBadges eq={eq} />,
   },
 ];
@@ -317,9 +332,11 @@ export function EquipmentTableView({
     <div className="bg-surface-base/30 border-border-theme-subtle/50 overflow-hidden rounded-lg border">
       <DataTable
         label="Equipment"
+        lines
         columns={EQUIPMENT_COLUMNS}
         rows={equipment}
         rowKey={(eq) => eq.id}
+        rowProps={() => ({ className: '@max-[34rem]:px-3' })}
       />
     </div>
   );

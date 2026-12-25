@@ -1,12 +1,10 @@
 /**
  * PhysicalAttackIntentArrow
  *
- * Per `add-physical-attack-phase-ui` task 7.1-7.5 + `tactical-map-interface`
- * delta ADDED requirement "Physical Attack Intent Arrows": renders a
- * directional arrow from the attacker hex center to the target hex
- * center when a physical-attack row is hovered OR declared.
+ * Renders a directional arrow from the attacker hex center to the target
+ * hex center while a physical-attack row is hovered.
  *
- * Variants (task 9.1 — colorblind-safe by shape + dash pattern):
+ * Variants (colorblind-safe by shape + dash pattern):
  *  - `charge`: solid arrow, side-color stroke, chunky arrowhead.
  *  - `dfa`: dashed arc (lift + crash) — visually distinct from charge
  *    under simulated deuteranopia because the arc shape and dash
@@ -65,9 +63,8 @@ function sideStroke(side: GameSide | undefined): string {
 }
 
 /**
- * Per `add-physical-attack-phase-ui` task 7.1-7.3: arrow geometry
- * utility. Returns start/end pixel coordinates + a trimmed polyline
- * pulled slightly away from each hex center so the arrowhead doesn't
+ * Arrow geometry utility. Returns start/end pixel coordinates + a trimmed
+ * polyline pulled slightly away from each hex center so the arrowhead doesn't
  * clip the unit token visual.
  */
 function arrowGeometry(
@@ -129,7 +126,7 @@ function ArrowheadMarker({
 }
 
 /**
- * Per task 7.2: charge intent — solid arrow from attacker to target,
+ * Charge intent — solid arrow from attacker to target,
  * stroked in the attacker's side color, with a thick chunky
  * arrowhead.
  */
@@ -163,10 +160,9 @@ function ChargeArrow(
 }
 
 /**
- * Per task 7.3 + task 9.1: DFA intent — dashed arc (mid-point lifted
- * so the path reads as "up then down") + chunky arrowhead. Dash
- * pattern is intentionally long-short (8-4) to be distinguishable
- * from any future dashed style we add later.
+ * DFA intent — dashed arc (mid-point lifted so the path reads as "up then
+ * down") + chunky arrowhead. Dash pattern is intentionally long-short (8-4) to
+ * be distinguishable from any future dashed style we add later.
  */
 function DFAArrow(
   props: PhysicalAttackIntentArrowProps & {
@@ -214,8 +210,7 @@ function DFAArrow(
 }
 
 /**
- * Per task 7.4 + spec scenario "Push ghost hex shows displacement":
- * push intent — ghost outline on the displaced destination hex. When
+ * Push intent — ghost outline on the displaced destination hex. When
  * `pushDestinationValid === false`, renders red with an "X" overlay
  * so the player sees the attempted push would fail (off-map,
  * blocked).
@@ -282,9 +277,8 @@ function PushGhost(
 }
 
 /**
- * Per tasks 7.1-7.5: the intent arrow dispatcher. Parents mount this
- * when a physical-attack row is hovered OR declared and unmount on
- * mouse-out / deselect.
+ * The intent arrow dispatcher. Parents mount this while a
+ * physical-attack row is hovered and unmount it on mouse-out.
  */
 export function PhysicalAttackIntentArrow(
   props: PhysicalAttackIntentArrowProps,

@@ -328,6 +328,7 @@ export default function MissionsPage(): React.ReactElement {
       <CampaignCoopRouteSurfaceConnected
         campaign={campaign}
         routeId="missions"
+        onBattleNews={refresh}
       />
 
       {allMissions.length === 0 ? (

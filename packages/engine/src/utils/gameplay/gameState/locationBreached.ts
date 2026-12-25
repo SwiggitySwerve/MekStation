@@ -42,7 +42,7 @@ export function applyLocationBreached(
     ...state,
     units: {
       ...state.units,
-      // A vehicle is destroyed by the event that follows.
+      // What a hole does to a vehicle is told by the events that follow.
       [unitId]: unit.combatState ? unit : withSlotsBreached(unit, location),
     },
   };

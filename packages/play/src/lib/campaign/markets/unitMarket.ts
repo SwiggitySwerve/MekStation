@@ -4,10 +4,7 @@
  * `unitMarketSellers` lists who sells what and in which order. Which markets
  * sell, how many and at what price follow MekHQ e7adc2c6f
  * AtBMonthlyUnitMarket.java:88-345 and UnitMarketType.java:142-183, and how the
- * black market cheats a buyer follows UnitMarketPane.java:501-518. Neither
- * factory market sells: one needs a company rating (AtBMonthlyUnitMarket.java:246)
- * and the Clan one needs to know which Clan the company is (286-288); the game
- * records neither. DropShips and JumpShips, which MekHQ also offers (142, 145),
+ * black market cheats a buyer follows UnitMarketPane.java:501-518. DropShips and JumpShips, which MekHQ also offers (142, 145),
  * are not listed. The
  * employer's roll draws from its own unit table and the salvage roll from the
  * enemy's, where the game has one; no table names vehicles, aircraft or
@@ -49,6 +46,8 @@ import { Money } from '@/types/campaign/Money';
 import { unitPriceGroup } from '@/types/campaign/options/priceGroups';
 import { NEW_UNIT_MAINTENANCE } from '@/types/campaign/quality/IUnitQuality';
 import { itemAt } from '@/utils/indexed';
+
+import type { IContractCrew } from '../contracts/contractBase';
 
 import { roll1d6, roll2d6 } from '../utils/campaignDice';
 import {
@@ -226,11 +225,13 @@ function newOfferPrice(
 
 /**
  * The offers of one month. Ids come from the campaign's day, so the same day
- * run again makes the same offers.
+ * run again makes the same offers. Without `crew`, the company's people, no
+ * factory sells to a company that is not Clan.
  */
 export function generateUnitOffers(
   campaign: ICampaign,
   random: RandomFn,
+  crew?: IContractCrew,
 ): IUnitMarketOffer[] {
   const day = campaign.currentDate.toISOString().slice(0, 10);
   const expirationDate = getEndOfMonth(campaign.currentDate);
@@ -245,7 +246,7 @@ export function generateUnitOffers(
     standing = 0,
     kind,
     dice,
-  } of unitMarketRolls(campaign, day, random)) {
+  } of unitMarketRolls(campaign, day, random, crew)) {
     const draw = designDraw(campaign, kind, faction, dice);
     if (!draw) continue;
     const count = calculateItemCount(

@@ -16,12 +16,14 @@ export interface ILabelNameInput {
   readonly designName?: string;
   readonly designation: string;
   readonly side: GameSide;
+  /** Marked "AI": the computer plays it for its side. */
+  readonly playedBy?: 'computer';
 }
 
 export interface ILabelName {
-  /** "Wasp" or "Wasp 2" — the tag text at full size. */
+  /** "Wasp", "Wasp 2" or "Wasp (AI)" — the tag text at full size. */
   readonly full: string;
-  /** At most four letters plus the ordinal ("Wolv 2"), for crowded slots. */
+  /** At most four letters, then ordinal and mark ("Wolv 2 (AI)"), if crowded. */
   readonly short: string;
   /** The unit's own full name for accessible text ("Wasp WSP-1A"). */
   readonly accessible: string;
@@ -90,7 +92,9 @@ export function deriveLabelNames(
     ordered.forEach((input, index) => {
       const base = bases.get(input.unitId) ?? input.name;
       const ordinal = ordered.length > 1 ? index + 1 : null;
-      const suffix = ordinal === null ? '' : ` ${ordinal}`;
+      const suffix =
+        (ordinal === null ? '' : ` ${ordinal}`) +
+        (input.playedBy ? ' (AI)' : '');
       names.set(input.unitId, {
         full: `${base}${suffix}`,
         short: `${abbreviate(base)}${suffix}`,

@@ -68,6 +68,7 @@ export function lobbyUpdate(
     seats: [...(meta.seats ?? [])],
     status: meta.status,
     hostPlayerId: meta.hostPlayerId,
+    ...(meta.firstHost && { firstHostPlayerId: meta.firstHost.playerId }),
     ...(meta.status === 'lobby' && { match: matchSetup(meta, session) }),
     ...(lost.length > 0 && { disconnectedSlots: lost }),
   };
