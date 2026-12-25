@@ -7,16 +7,15 @@ import type {
   IMissionReadinessUnitProjection,
 } from '@/lib/campaign/readiness/missionReadinessProjection';
 import type { ArrivalOf } from '@/lib/campaign/readiness/useMissionArrivals';
-import type { RecordedHouseRules } from '@/types/gameplay/HouseRules';
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignFact } from '@/components/campaign/CampaignRow';
 import { ReadinessReasonText } from '@/components/campaign/ReadinessReasonText';
-import { BattleRulesSummary } from '@/components/gameplay/campaignRules/BattleRulesSummary';
 import { Badge, buttonClasses, Checkbox, LoadingState } from '@/components/ui';
 import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
 import { MISSION_UNIT_LIMIT } from '@/lib/campaign/readiness/missionReadinessProjection';
 import { isBattleMechReference } from '@/types/unit/UnitIndex';
+import { plural } from '@/utils/formatting/plural';
 
 export function readinessStatusVariant(
   status: IMissionReadinessUnitProjection['status'],
@@ -63,7 +62,12 @@ export function arrivalWords(arrival: ReturnType<ArrivalOf>): string {
   return `on Turn ${arrival.turn}${arrival.delayed ? ' (Delayed)' : ''}`;
 }
 
-/** Said of a unit that comes after the battle's last turn. */
+/** Whether a unit comes after the battle's last turn. */
+export const missesBattle = (
+  arrival: ReturnType<ArrivalOf> | undefined,
+): boolean => typeof arrival === 'object' && arrival.battleEnds !== undefined;
+
+/** The warning such a unit carries. */
 function MissedBattle({
   arrival,
   unitId,
@@ -77,7 +81,7 @@ function MissedBattle({
     <p className="mt-2" role="status" data-testid={`mission-missed-${unitId}`}>
       <ReadinessReasonText
         severity="warning"
-        message={`Arrives on turn ${arrival.turn}${arrival.delayed ? ' because its force is delayed' : ''}, the battle ends on turn ${arrival.battleEnds}.`}
+        message={`Too late: the battle ends on turn ${arrival.battleEnds}.`}
       />
     </p>
   );
@@ -126,16 +130,12 @@ export function UnitReadinessReasons({
 
 export function MissionReadinessPanel({
   arrivalOf,
-  battleRules,
   buildCustomizeHref,
   projection,
   onToggleUnit,
 }: {
   /** Absent when everybody starts on the map. */
   readonly arrivalOf?: ArrivalOf;
-  /** Resolved from the campaign's committed selection, never a draft. Public
-   * campaigns have none today, so their launch records no rules. */
-  readonly battleRules?: RecordedHouseRules;
   readonly buildCustomizeHref?: (unitId: string) => string;
   readonly projection: IMissionReadinessProjection;
   readonly onToggleUnit: (unitId: string) => void;
@@ -143,6 +143,9 @@ export function MissionReadinessPanel({
   if (projection.loading) {
     return <LoadingState message="Loading readiness..." />;
   }
+  const tooLate = projection.selectedRosterUnitIds.filter((unitId) =>
+    missesBattle(arrivalOf?.(unitId)),
+  ).length;
   return (
     <CampaignPanel
       title="Mission Readiness"
@@ -272,17 +275,16 @@ export function MissionReadinessPanel({
         className="text-text-theme-secondary mt-3 grid gap-1 text-xs md:grid-cols-3"
         data-testid="mission-readiness-consequences"
       >
-        {projection.launchConsequences.map((consequence) => (
-          <li key={consequence}>{consequence}</li>
-        ))}
+        <li>
+          Deploy {plural(projection.selectedUnits.length, 'selected unit')}
+        </li>
+        <li>{plural(projection.warnings.length + tooLate, 'warning')}</li>
+        <li>
+          {projection.canLaunch
+            ? 'Ready to launch'
+            : 'Launch blocked until blockers clear'}
+        </li>
       </ul>
-
-      <div className="mt-4">
-        <BattleRulesSummary
-          title="Battle rules for this mission"
-          rules={battleRules}
-        />
-      </div>
     </CampaignPanel>
   );
 }

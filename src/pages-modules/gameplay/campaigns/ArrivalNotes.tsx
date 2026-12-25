@@ -4,7 +4,10 @@ import React from 'react';
 import type { IMissionReadinessProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
 import type { ArrivalOf } from '@/lib/campaign/readiness/useMissionArrivals';
 
-import { arrivalWords } from '@/components/campaign/missionLaunchReadinessPanel';
+import {
+  arrivalWords,
+  missesBattle,
+} from '@/components/campaign/missionLaunchReadinessPanel';
 import { ReadinessReasonText } from '@/components/campaign/ReadinessReasonText';
 import { plural } from '@/utils/formatting/plural';
 
@@ -15,10 +18,7 @@ export function ArrivalNotes({
   readonly arrivals: readonly ReturnType<ArrivalOf>[];
 }): React.ReactElement | null {
   if (arrivals.every((arrival) => arrival === 'start')) return null;
-  const missed = arrivals.filter(
-    (arrival) =>
-      typeof arrival === 'object' && arrival.battleEnds !== undefined,
-  ).length;
+  const missed = arrivals.filter(missesBattle).length;
   return (
     <>
       <p className="text-text-theme-secondary mt-3 text-sm">
@@ -29,7 +29,7 @@ export function ArrivalNotes({
         <p className="mt-2" data-testid="mission-missed-count">
           <ReadinessReasonText
             severity="warning"
-            message={`${plural(missed, 'unit')} would arrive after the battle ends and not fight.`}
+            message={`${plural(missed, 'unit')} will arrive after the battle ends and not fight.`}
           />
         </p>
       )}
