@@ -1091,6 +1091,8 @@ export const LobbyUpdatedSchema = z.object({
   seats: z.array(MatchSeatSchema),
   status: z.enum(MATCH_STATUSES),
   hostPlayerId: z.string().min(1),
+  /** Who hosted first. Absent while the host role has never moved. */
+  firstHostPlayerId: z.string().min(1).optional(),
   /** What the host set up. Absent after the launch and from older servers. */
   match: z
     .object({

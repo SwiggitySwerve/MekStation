@@ -138,6 +138,7 @@ export interface IUnitSlide {
   readonly walked: IVehicleControlRoll['walked'];
   readonly mode: ISlideInput['mode'];
   readonly isMek: boolean;
+  readonly isHurt?: ISlideInput['isHurt'];
   readonly altitude: number;
   readonly amphibious?: boolean;
 }
@@ -163,6 +164,7 @@ export function slideUnit(
     grid,
     mode: input.mode,
     isMek: input.isMek,
+    isHurt: input.isHurt,
     tonnage: unitMass(unit, session.units),
     wallDamage: slideChargeDamage(session, unit, unit, input.hexesBefore)
       .toTarget,

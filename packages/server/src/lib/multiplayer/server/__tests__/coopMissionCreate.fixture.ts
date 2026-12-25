@@ -56,6 +56,7 @@ export function expectedOpponents(
   const { missions, currentDate } = buildPopulatedCampaign();
   return selectBattleOpponents({
     battle: missionBattleTerms(missionId, missions.get(missionId), currentDate),
+    equipment: undefined,
     playerBV: fieldedBattleValue(
       campaignId,
       playerRefs.map((unitRef) => ({ unitRef })),

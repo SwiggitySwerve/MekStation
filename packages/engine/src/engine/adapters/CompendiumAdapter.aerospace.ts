@@ -32,6 +32,7 @@ import {
   resolveAerospaceContractArc,
 } from '@/utils/construction/contractBVUnitAdapter';
 import { calculateHeatDissipation } from '@/utils/construction/heatSinkCalculations';
+import { withAirReach } from '@/utils/gameplay/aerospace/airReach';
 import { arcArmorKey } from '@/utils/gameplay/aerospace/state';
 import { ammoFromWeapons } from '@/utils/gameplay/ammoTracking/weapons';
 import { weaponFirepowerFromWeapons } from '@/utils/gameplay/crippledUnit';
@@ -225,7 +226,7 @@ export function tryAdaptAerospaceUnit(
   const weapons = extractWeapons(definition.equipment ?? [], fullUnit.id, {
     ...definition,
     unitType,
-  });
+  }).map(withAirReach);
   const ammoState = {
     ...hydrateAmmoStateFromFullUnit(fullUnit),
     ...oneShotAmmoState(weapons),
