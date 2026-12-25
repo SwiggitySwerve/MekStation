@@ -23,6 +23,7 @@ import { coordToKey } from '@/utils/gameplay/hexMath';
 import type { SideKnowledge } from './knowledge';
 
 import { minefieldFor } from '../hiddenMinefields';
+import { withKnownMarks } from './marks';
 import { knownRosterUnit, lostUnitState, seenUnitState } from './unitView';
 import { ViewCopy } from './viewCopy';
 
@@ -291,12 +292,13 @@ export function buildFogView(
     ),
   );
   const entries = new Map(session.units.map((unit) => [unit.id, unit]));
+  const sides = battleSides(state.units);
   const units: Record<string, IUnitGameState> = {};
   for (const [id, unit] of Object.entries(state.units)) {
     const shown = own.has(id)
       ? unit
       : unitOnBoard(unit, entries.get(id), contacts[id]);
-    if (shown) units[id] = shown;
+    if (shown) units[id] = withKnownMarks(shown, audience, sides);
   }
   const roster: Record<string, IGameUnit> = {};
   for (const unit of session.units) {
@@ -326,7 +328,7 @@ export function buildFogView(
         Object.entries(state.minefields ?? {}).flatMap(([key, field]) => {
           const known = minefieldFor(field, {
             audience,
-            sides: battleSides(state.units),
+            sides,
           });
           return known ? [[key, known]] : [];
         }),
