@@ -24,6 +24,7 @@ import { refitWait } from '@/lib/campaign/refit/refitDelivery';
 import { refitTechnicians } from '@/lib/campaign/refit/refitTechnicians';
 import { orderRefund } from '@/lib/campaign/repair/orderPayment';
 import * as CampaignShell from '@/pages-modules/gameplay/campaigns/campaignPageShell';
+import { RentBaysButton } from '@/pages-modules/gameplay/campaigns/RentBaysButton';
 import { listCampaignSavedDesigns } from '@/services/units/listCampaignSavedDesigns';
 import { cancelCampaignRefitOrder } from '@/stores/campaign/campaignRefitActions';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
@@ -249,6 +250,9 @@ export default function MechBayPage(): React.ReactElement {
           />
         </>
       )}
+      <div className="mt-4 flex justify-end empty:hidden">
+        <RentBaysButton units={units} />
+      </div>
       <RefitOrdersPanel
         key={campaign.id}
         waitFor={(orderId) => refitWait(campaign, orderId)}

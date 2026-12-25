@@ -80,6 +80,17 @@ export const FINANCIAL_OPTIONS: Record<string, ICampaignOptionMeta> = {
     step: 1000,
     defaultValue: defaults.rentedGuardPrice ?? 0,
   },
+  rentedRepairBayPrice: {
+    key: 'rentedRepairBayPrice',
+    group: OptionGroupId.Financial,
+    label: 'Rented Repair Bay A Week',
+    description:
+      'What a better bay costs for each unit, for easier maintenance and refits. Factory conditions cost 20 times as much. Rent them in the Mech Bay. 0 offers none.',
+    type: 'number',
+    min: 0,
+    step: 100,
+    defaultValue: defaults.rentedRepairBayPrice ?? 0,
+  },
   payForMaintenance: {
     key: 'payForMaintenance',
     group: OptionGroupId.Financial,

@@ -39,6 +39,7 @@ import type {
 } from './Prisoner';
 import type { IUnitMaintenance } from './quality/IUnitQuality';
 import type { IRefitOrder } from './Refit';
+import type { IRentedBays } from './RentedBays';
 import type { IRepairTicket } from './RepairTicket';
 import type { ISalvageAllocation, ISalvageReport } from './Salvage';
 import type { ICombatTeam } from './scenario/scenarioTypes';
@@ -261,6 +262,8 @@ export interface ICampaign {
 
   /** How well each unit is kept, by unit id. Absent means standard quality. */
   readonly unitMaintenance?: Readonly<Record<string, IUnitMaintenance>>;
+  /** Better repair sites rented for single units. Absent when none. */
+  readonly rentedBays?: IRentedBays;
   /** Wrecks the employer offers money for, until the player chooses. */
   readonly battleLossOffers?: readonly IBattleLossOffer[];
   /** Results the game master replaced after they had counted, oldest first. */
