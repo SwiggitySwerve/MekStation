@@ -664,6 +664,10 @@
         "Support Vehicle"
       ],
       "source": ["equipment/MiscType.java:9640,9667"]
+    },
+    {
+      "allowedUnitTypes": ["ProtoMech"],
+      "source": ["equipment/MiscType.java:2320"]
     }
   ],
   "entries": {
@@ -1774,7 +1778,8 @@
       "groundmobilehpg": 50,
       "risclaserpulsemodule": 51,
       "risc-viral-jammer-decoy": 52,
-      "risc-viral-jammer-homing": 52
+      "risc-viral-jammer-homing": 52,
+      "protomechpartialwing": 53
     },
     "miscellaneous/java-registry.json": {
       "ba-magnetic-clamp-registry": 17,
@@ -1992,7 +1997,6 @@
     },
     "The customizer cannot yet weigh it, spread it over locations or list it among the mounts": {
       "miscellaneous/other.json": [
-        "protomechpartialwing",
         "chameleon-light-polarization-shield",
         "extended-fuel-tank",
         "mek-null-signature-system",

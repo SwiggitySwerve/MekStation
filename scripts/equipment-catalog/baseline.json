@@ -32618,7 +32618,7 @@
     "file": "miscellaneous/other.json",
     "index": 8,
     "id": "protomechpartialwing",
-    "sha256": "771270cbfe321be871b0cbc0c81e223af9e8408e28c9b8a682ea66ee96130210",
+    "sha256": "ffeef2eb4b272f5523aa2371ded53effd3f3091f6632647ab12b265d43b22d02",
     "item": {
       "id": "protomechpartialwing",
       "name": "ProtoMech Partial Wing",
@@ -32634,7 +32634,8 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 3085,
-      "special": ["Variable weight"]
+      "special": ["Variable weight"],
+      "allowedUnitTypes": ["ProtoMech"]
     }
   },
   {
