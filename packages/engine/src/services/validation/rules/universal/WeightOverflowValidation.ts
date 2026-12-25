@@ -22,11 +22,7 @@ import {
   isKilogramWeightDiagnostic,
 } from '@/utils/validation/weightDiagnostics';
 
-import {
-  addRuleDiagnostic,
-  createRuleResult,
-  createEmptyRuleResult,
-} from '../ruleResults';
+import { addRuleDiagnostic, createRuleResult } from '../ruleResults';
 
 export const WeightOverflowValidation: IUnitValidationRuleDefinition = {
   id: 'VAL-UNIV-014',
@@ -54,7 +50,7 @@ export const WeightOverflowValidation: IUnitValidationRuleDefinition = {
     );
 
     if (evaluation.kind === 'skipped') {
-      return createEmptyRuleResult(this);
+      return createRuleResult(this);
     }
 
     const kilogramStandard = isKilogramWeightDiagnostic(

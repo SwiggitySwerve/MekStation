@@ -93,13 +93,7 @@ describe('Vehicle offensive BV - weapon modifiers', () => {
           { id: 'ppc', location: 'front', bvOverride: 176 },
           { id: 'lrm-10', location: 'front', bvOverride: 90 },
         ],
-        offensiveEquipment: [
-          {
-            id: 'targeting-computer',
-            location: 'body',
-            isTargetingComputer: true,
-          },
-        ],
+        chassisEquipment: ['targeting-computer'],
       }),
     );
     expect(off.weaponBV).toBeCloseTo(176 * 1.25 + 90, 4);

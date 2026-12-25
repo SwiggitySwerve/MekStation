@@ -16,6 +16,7 @@ import {
   tryResolveNativeRunnerHit,
 } from '@/simulation/runner/SimulationRunner.nativeUnits';
 import {
+  FiringArc,
   GameEventType,
   GameSide,
   MovementType,
@@ -136,7 +137,7 @@ it('destroys the same gun in the simulator', () => {
     weapon: laser,
     attackRoll: 12,
     toHitNumber: 4,
-    firingArc: 'front',
+    firingArc: FiringArc.Front,
     partialCover: false,
     d6Roller: () => queue.shift() ?? 3,
     getOrSeedManifest: () => ({}),

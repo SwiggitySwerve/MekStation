@@ -3,7 +3,7 @@
  * again keeps its mounts and armor facts.
  */
 
-import { getBlkExportService } from '@/services/conversion/BlkExportService';
+import { getBlkExportService } from '@/services/conversion/BlkExportServiceCore';
 import { importBLKDefinition } from '@/services/units/importBLKDefinition';
 import { UNIT_DEFINITION_FAMILIES } from '@/services/units/unitLoaderService/definitionTypes';
 import { mapFamilyState } from '@/services/units/unitLoaderService/unitLoader';

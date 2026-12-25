@@ -119,8 +119,13 @@ describe('GM battle corrections', () => {
     expect(deriveState(id, events).units.a).toEqual(live);
   });
 
-  it.each([
+  it.each<[string, Parameters<typeof battle>[0], boolean?]>([
     ['a plain battle', {}],
+    [
+      'a battle with hidden information, corrected before that was refused',
+      {},
+      true,
+    ],
     [
       'a recorded-rules battle',
       {
@@ -130,7 +135,7 @@ describe('GM battle corrections', () => {
         }).recorded,
       },
     ],
-  ])('survives a restart of %s', async (_name, config) => {
+  ])('survives a restart of %s', async (_name, config, hidden = false) => {
     const units = [
       adapted('a', GameSide.Player, 3),
       adapted('b', GameSide.Opponent, -3),
@@ -139,11 +144,10 @@ describe('GM battle corrections', () => {
     session.applyGmCorrection({ family: 'heat', unitId: 'a', heat: 12 });
     session.applyGmCorrection(moved);
 
+    const stored = JSON.parse(JSON.stringify(session.getSession().events));
+    stored[0].payload.config.fogOfWar = hidden;
     const restarted = await InteractiveSession.fromLocalSessionWithUnits(
-      hydrateGameSessionFromEvents(
-        session.getSession().id,
-        JSON.parse(JSON.stringify(session.getSession().events)),
-      ),
+      hydrateGameSessionFromEvents(session.getSession().id, stored),
       units,
     );
     expect(restarted.getState().units.a).toEqual(session.getState().units.a);

@@ -20,20 +20,16 @@ import {
 } from '@/types/gameplay';
 import { createMoraleShiftedEvent } from '@/utils/gameplay/gameEvents/morale';
 import { applyEvent, createInitialGameState } from '@/utils/gameplay/gameState';
+import {
+  DEFAULT_BATTLE_MORALE,
+  STARTING_MORALE,
+} from '@/utils/gameplay/gameState/unitExitState';
 
 import {
   computeMoraleShifts,
   shiftMoraleLevel,
   vitalCritUnitId,
 } from './moraleShift';
-
-/** Every side starts a battle at `STEADY`. */
-const STARTING_MORALE: MoraleLevel = 'STEADY';
-
-export const DEFAULT_BATTLE_MORALE: Readonly<SideRecord<MoraleLevel>> = {
-  [GameSide.Player]: STARTING_MORALE,
-  [GameSide.Opponent]: STARTING_MORALE,
-};
 
 /**
  * A morale shift the log implies but that has not yet been emitted as a

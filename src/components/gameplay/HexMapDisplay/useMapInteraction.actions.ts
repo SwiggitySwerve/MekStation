@@ -16,6 +16,7 @@ import type { IMapLayerInteractionState } from './useMapLayerState';
 import {
   clamp,
   clampPanToViewBox,
+  screenPointInPanUnits,
   cursorAnchoredPan,
   panForCenteredHex,
   type CameraPoint,
@@ -36,6 +37,10 @@ export interface CameraTarget {
 
 export interface MapCameraActions {
   readonly clampPan: (next: CameraPoint, currentZoom: number) => CameraPoint;
+  /** Where a pointer is, in the units of the pan. */
+  readonly pointerInPanUnits: (
+    pointer: Pick<Touch, 'clientX' | 'clientY'>,
+  ) => CameraPoint;
   /**
    * Move the live camera (refs only), carrying a drag in progress along
    * so its next move continues from here. Gestures then show/commit.
@@ -93,10 +98,20 @@ export function useMapCameraActions({
   const { commit, viewportRect } = preview;
   const { isPanningRef, panStartRef } = dragRefs;
 
+  const pointerInPanUnits = useCallback(
+    ({ clientX, clientY }: Pick<Touch, 'clientX' | 'clientY'>) =>
+      screenPointInPanUnits(
+        { x: clientX, y: clientY },
+        viewBoxRef.current,
+        viewportRect(),
+      ),
+    [viewBoxRef, viewportRect],
+  );
+
   const moveLiveCamera = useCallback(
     (next: CameraTarget) => {
       if (isPanningRef.current) {
-        // A drag pans to `pointer - panStart`; shift the anchor by the
+        // A drag pans to `pointer - panStart`, in pan units; shift the anchor by the
         // same amount so the drag doesn't snap back to its old camera.
         panStartRef.current = {
           x: panStartRef.current.x + panRef.current.x - next.pan.x,
@@ -240,6 +255,7 @@ export function useMapCameraActions({
 
   return {
     clampPan,
+    pointerInPanUnits,
     moveLiveCamera,
     setCamera,
     setPan,

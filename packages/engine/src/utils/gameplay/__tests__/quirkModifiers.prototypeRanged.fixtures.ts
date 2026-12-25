@@ -201,7 +201,7 @@ export function runnerPrototypeHit(
     weapon,
     attackRoll: glancing ? 6 : 8,
     toHitNumber: 6,
-    firingArc: 'front',
+    firingArc: FiringArc.Front,
     partialCover: false,
     d6Roller: scriptedD6([
       ...(tac ? [1, 1] : [3, 4]),

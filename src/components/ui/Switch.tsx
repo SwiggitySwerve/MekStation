@@ -47,7 +47,7 @@ export function Switch({
         disabled={disabled}
         data-testid={testId}
         onClick={() => onChange(!checked)}
-        className={`focus:ring-accent focus:ring-offset-surface-base relative h-7 w-12 flex-shrink-0 cursor-pointer rounded-md border-2 transition-colors duration-200 ease-in-out focus:ring-2 focus:ring-offset-2 focus:outline-none disabled:cursor-not-allowed ${
+        className={`focus:ring-accent focus:ring-offset-surface-base relative h-7 w-12 flex-shrink-0 cursor-pointer rounded-md border-2 transition-colors duration-200 ease-in-out before:absolute before:inset-x-0 before:-inset-y-2.5 focus:ring-2 focus:ring-offset-2 focus:outline-none disabled:cursor-not-allowed pointer-fine:before:hidden ${
           checked
             ? 'bg-accent border-accent-hover'
             : 'bg-surface-raised border-border-theme-strong hover:bg-surface-raised/80 hover:border-border-theme-strong'
