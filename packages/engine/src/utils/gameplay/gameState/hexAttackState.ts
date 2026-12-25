@@ -6,6 +6,7 @@ import type {
 } from '@/types/gameplay';
 
 import { isBombing, withBombDropped, withBombingRun } from '../aerospace/bombs';
+import { withStrafing } from '../aerospace/strafing';
 import { chargesAfterBlast } from '../demolitionState';
 import { spendPpcCharge } from './switchedEquipmentState';
 import { updateUnitState } from './unitStatePatch';
@@ -68,7 +69,8 @@ export function applyHexAttackResolved(
 
 /**
  * The declaration of a shot changes nothing: the lock that follows it does. A
- * bombing run counts from here.
+ * bombing run counts from here, and so does a strafing run, the only other way
+ * an aircraft in flight shoots at a hex.
  */
 export function applyHexAttackDeclared(
   state: IGameState,
@@ -78,5 +80,5 @@ export function applyHexAttackDeclared(
     ? updateUnitState(state, attackerId, (unit) =>
         withBombingRun(unit, targetKind),
       )
-    : state;
+    : updateUnitState(state, attackerId, (unit) => withStrafing(unit));
 }

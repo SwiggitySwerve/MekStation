@@ -19,8 +19,7 @@ beforeAll(() => {
   };
 });
 
-function show(altitude: number) {
-  const live = overflown(altitude);
+function show(altitude: number, live = overflown(altitude)) {
   const session = live.getSession();
   useGameplayStore.setState({ interactiveSession: live, session });
   render(
@@ -85,4 +84,24 @@ it('sends nothing without a weapon and leaves the missiles out', () => {
 it('is not offered above altitude 3', () => {
   show(4);
   expect(screen.queryByText('Strafe')).not.toBeInTheDocument();
+});
+
+it('names the building in a run and its odds', () => {
+  const live = overflown(3);
+  const { hexes } = live.getGrid();
+  const hex = hexes.get('0,5');
+  if (!hex) throw new Error('No hex');
+  (hexes as Map<string, typeof hex>).set('0,5', {
+    ...hex,
+    terrain: JSON.stringify([
+      { type: 'building', level: 1, buildingId: 'b', constructionFactor: 40 },
+    ]),
+  });
+  show(3, live);
+  fireEvent.click(screen.getByRole('button', { name: 'Strafe' }));
+  fireEvent.change(screen.getByLabelText('First Hex'), {
+    target: { value: '0,5' },
+  });
+  expect(screen.getByText('Building 0, 5')).toBeInTheDocument();
+  expect(screen.getByText(/To hit 4\+ \(92%\)/)).toBeInTheDocument();
 });
