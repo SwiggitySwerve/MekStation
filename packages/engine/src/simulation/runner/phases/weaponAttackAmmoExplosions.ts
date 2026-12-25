@@ -23,6 +23,7 @@ import {
   recordedBattlefield,
   resolveEjection,
 } from '@/utils/gameplay/ejection';
+import { findExplodingAmmoBin } from '@/utils/gameplay/gameSessionAttackResolution.ammoExplosions';
 import { dumpingBinsHit } from '@/utils/gameplay/gameState/ammoDump';
 import { applyPilotHit } from '@/utils/gameplay/gameState/damageResolution';
 import { applyUnitEjected } from '@/utils/gameplay/gameState/unitExitState';
@@ -38,11 +39,7 @@ import {
 import { applyAmmoExplosionPilotDamage } from './ammoExplosionPilotDamage';
 import { emitNeuralFeedbackPilotEvent } from './neuralFeedbackEvents';
 import { createGameEvent } from './utils';
-import {
-  damagePerRoundForBin,
-  emitCritEvents,
-  findExplodingAmmoBin,
-} from './weaponAttackHelpers';
+import { damagePerRoundForBin, emitCritEvents } from './weaponAttackHelpers';
 import {
   applyEquipmentCriticalEventsToState,
   persistDamageManifest,
