@@ -6,8 +6,12 @@
  * the launcher's own record says.
  */
 import type { IAmmoSlotState, IUnitGameState } from '@/types/gameplay';
-import type { AirReach } from '@/types/gameplay/CombatWeaponTypes';
+import type {
+  AirReach,
+  AttackValues,
+} from '@/types/gameplay/CombatWeaponTypes';
 
+import { atmValues } from '../aerospace/airDamage';
 import { flightRanges } from '../aerospace/flightRanges';
 import { atmRound, findAvailableAmmoBin } from '../ammoTracking/state';
 import { missileRackSize } from './missileRack';
@@ -53,6 +57,7 @@ export function atmLoad(
     readonly id: string;
     readonly name: string;
     readonly inFlight?: boolean;
+    readonly attackValues?: AttackValues;
   },
   ammoState: IUnitGameState['ammoState'],
   named?: IAmmoSlotState,
@@ -60,6 +65,7 @@ export function atmLoad(
   | (Omit<IRound, 'points' | 'airReach'> & {
       readonly damage: number;
       readonly extremeRange?: number;
+      readonly attackValues?: AttackValues;
     })
   | undefined {
   const rack = missileRackSize(weapon.id, weapon.name);
@@ -72,5 +78,8 @@ export function atmLoad(
   return {
     ...(weapon.inFlight ? flightRanges(airReach) : ranges),
     damage: points * rack,
+    ...(weapon.attackValues
+      ? { attackValues: atmValues(weapon.attackValues, round) }
+      : {}),
   };
 }

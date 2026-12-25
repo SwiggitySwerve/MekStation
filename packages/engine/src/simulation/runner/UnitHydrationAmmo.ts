@@ -55,11 +55,13 @@ export function isAmmunitionCriticalSlot(slotText: string): boolean {
  */
 function binMunition(name: string, ammoId: string): AmmoMunition | undefined {
   if (/^ac-\d+-ap-ammo$/.test(ammoId)) return 'armor-piercing';
+  if (/^ac-\d+-precision-ammo$/.test(ammoId)) return 'precision';
   if (/^ammo-(?:srm|mml)-.+-ax$/.test(ammoId)) return 'anti-armor';
+  // Loose rounds, `srm-tandem-charge-ammo`, and those of one launcher size.
   const special =
     /^(?:clan-)?ammo-[ls]rm-\d+-(fragmentation|inferno|swarm|tandem-charge|thunder)$/.exec(
       ammoId,
-    )?.[1];
+    )?.[1] ?? /^[ls]rm-(fragmentation|tandem-charge)-ammo$/.exec(ammoId)?.[1];
   if (special) return special as AmmoMunition;
   if (/semi-?guided/i.test(name) || /^is-ammo-sg-mortar-/.test(ammoId))
     return 'semi-guided';

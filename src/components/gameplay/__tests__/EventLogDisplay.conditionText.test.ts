@@ -32,6 +32,16 @@ it.each<[GameEventType, Record<string, unknown>, string]>([
   ],
   [
     GameEventType.EquipmentSwitched,
+    { unitId: 'a', weaponId: 'coolant-pod:dump', on: true },
+    'Atlas uses a coolant pod this turn',
+  ],
+  [
+    GameEventType.AmmoConsumed,
+    { unitId: 'a', weaponType: 'coolant-pod-registry', roundsConsumed: 1 },
+    'Used a coolant pod',
+  ],
+  [
+    GameEventType.EquipmentSwitched,
     { unitId: 'a', weaponId: 'stalk:b', on: true },
     'Atlas hunts Raven',
   ],
@@ -343,6 +353,22 @@ it.each<[GameEventType, Record<string, unknown>, string]>([
     GameEventType.PilotWakeUpRolled,
     { unitId: 'a', roll: 4, targetNumber: 5, awake: false },
     'Pilot still unconscious (rolled 4, needed 5+)',
+  ],
+  [
+    GameEventType.ConsciousnessRolled,
+    {
+      unitId: 'a',
+      roll: 6,
+      targetNumber: 5,
+      awake: true,
+      edgeSupersededRoll: 3,
+    },
+    'Pilot stayed conscious (rolled 6, needed 5+), Edge replaced a 3',
+  ],
+  [
+    GameEventType.ConsciousnessRolled,
+    { unitId: 'a', roll: 4, targetNumber: 5, awake: false, crewRole: 'Gunner' },
+    'Gunner knocked unconscious (rolled 4, needed 5+)',
   ],
   [
     GameEventType.ShutdownCheck,

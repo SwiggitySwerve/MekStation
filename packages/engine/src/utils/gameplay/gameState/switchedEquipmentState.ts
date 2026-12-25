@@ -26,6 +26,7 @@ import type { ICriticalSlotEntry } from '../criticalHitResolution/types';
 import { isAmmoFeedOrder, withAmmoFeed } from '../ammoFeedOrder';
 import { ARM_FLIP_ORDER_ID, withArmsFlipped } from '../armFlip';
 import { stalkedBy } from '../bloodStalker';
+import { coolantPodOrder, withCoolantPodMode } from '../coolantPods';
 import { nextTurnCrewSwap } from '../crewSeats';
 import { isMountOrder, mountFacingsAfter } from '../directionalTorsoMounts';
 import {
@@ -320,6 +321,9 @@ export function applyEquipmentSwitched(
     // Radical heat sinks switch at once, for this turn (MiscType.java:7141).
     if (weaponId === RADICAL_HEAT_SINKS_ORDER_ID)
       return { ...unit, radicalHeatSinksOn: on };
+    // So do coolant pods (AmmoType.java:15428).
+    const coolant = coolantPodOrder(weaponId);
+    if (coolant) return withCoolantPodMode(unit, coolant);
     if (weaponId === CREW_SWAP_ORDER_ID)
       return { ...unit, crewSwap: on ? 'ordered' : undefined };
     // A vibroblade switches at once (MiscType.java:4347, Mounted.java:540).

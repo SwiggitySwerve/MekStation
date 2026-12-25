@@ -187,6 +187,35 @@ it('sends the pilots of a campaign with Toughness out with their score', async (
   );
 });
 
+it("sends host's and guest's crews out with the skills of their unit's trade", async () => {
+  const vehicle = {
+    unitRef: 'atlas-as7-d',
+    crewRole: CampaignPersonnelRole.VEHICLE_DRIVER,
+    recruit: { gunnery: 3, piloting: 4 },
+    tradeSkills: { 'Gunnery/Vehicle': 6, 'Piloting/Ground': 7 },
+  };
+  fixture = await openRevisionFixture(() => ({
+    host: [
+      { ...vehicle, unitId: 'unit-host' },
+      {
+        ...vehicle,
+        unitId: 'unit-mek',
+        crewRole: CampaignPersonnelRole.PILOT,
+      },
+    ],
+    guest: [{ ...vehicle, unitId: 'unit-guest' }],
+  }));
+
+  const response = await post(fixture.request, fixture.host);
+  assert.equal(response.status, 201, JSON.stringify(response.body));
+  const { matchId } = CreatedSchema.parse(response.body);
+  const launched = await launchedUnits(fixture.store, matchId);
+  const asDriver = { gunnery: 6, piloting: 7 };
+  expect(launched.get('unit-host')).toMatchObject(asDriver);
+  expect(launched.get('unit-guest')).toMatchObject(asDriver);
+  expect(launched.get('unit-mek')).toMatchObject(vehicle.recruit);
+});
+
 it("sends the named seats of host's and guest's 'Mechs out with their own skills", async () => {
   const tripod = {
     unitRef: 'ares-ars-v1-zeus',

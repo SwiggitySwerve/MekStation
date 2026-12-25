@@ -26,6 +26,8 @@ import {
   rosterUnitSchema,
 } from '@/types/campaign/campaignSyncSchemas';
 import { sharedRulesIntentSchema } from '@/types/campaign/SharedBattleRules';
+import { TerrainPreset } from '@/types/encounter';
+import { mapNumberSchema } from '@/types/gameplay/BattleLimits';
 import {
   AIMED_LOCATIONS,
   CALLED_SHOTS_DIRECTIONS,
@@ -41,6 +43,7 @@ import {
 } from '@/types/gameplay/GameSessionMovementEvents';
 import { gmCorrectionOrderSchema } from '@/types/gameplay/GmCorrectionSchema';
 import { WEAPON_FIRE_MODES } from '@/types/gameplay/IndirectFireInterfaces';
+import { encounterMissionSchema } from '@/utils/gameplay/objectives/missionCondition';
 import { SUPPORTED_PHYSICAL_ATTACK_TYPES } from '@/utils/gameplay/physicalAttacks/types';
 
 import {
@@ -238,7 +241,7 @@ export const UnitOrderIntentSchema = z.object({
     .optional(),
 });
 
-/** The flight orders of an aircraft in the air (`IAircraftOrders`). */
+/** The flight, take-off or landing orders of an aircraft (`IAircraftOrders`). */
 export const FlyIntentSchema = z.object({
   kind: z.literal('Fly'),
   unitId: z.string().min(1),
@@ -268,6 +271,8 @@ export const FlyIntentSchema = z.object({
       leaveForGood: z.literal(true).optional(),
       bombs: bombLoad.strict().optional(),
       bayBombs: bombLoad.strict().optional(),
+      takeOff: z.enum(['runway', 'vertical']).optional(),
+      landing: z.enum(['runway', 'vertical']).optional(),
     })
     .strict(),
 });
@@ -839,6 +844,18 @@ export function isCampaignClientMessage(
 }
 
 /**
+ * Where the last rewind of a battle led: the turn and phase it goes on from,
+ * and when the game master went back, which also tells two rewinds apart. The
+ * same for every viewer, so it says nothing about hidden units.
+ */
+const WentBackToSchema = z.object({
+  turn: z.number().int().nonnegative(),
+  phase: z.enum(GamePhase),
+  at: tsSchema,
+});
+export type IWentBackTo = z.infer<typeof WentBackToSchema>;
+
+/**
  * ReplayStart / ReplayChunk / ReplayEnd — the replay stream the server
  * sends right after a successful `SessionJoin`. The chunked shape lets
  * us stream large match histories without a single megabyte payload.
@@ -874,6 +891,8 @@ const ReplayStartSchema = z.object({
    * The server stamps this marker after the viewer publication guard.
    */
   replacesStream: z.literal(true).optional(),
+  /** Present once the battle was rewound. An older page ignores it. */
+  wentBackTo: WentBackToSchema.optional(),
 });
 export type IReplayStart = z.infer<typeof ReplayStartSchema>;
 
@@ -1106,6 +1125,11 @@ export const LobbyUpdatedSchema = z.object({
   match: z
     .object({
       mapRadius: z.number(),
+      /** The ready-made terrain it is fought on; absent on open ground. */
+      terrain: z.enum(TerrainPreset).optional(),
+      mapNumber: mapNumberSchema.optional(),
+      /** What it is about, when that puts a road on the map. */
+      mission: encounterMissionSchema.optional(),
       /** What decides the battle, in the words the battle uses. */
       goal: z.string(),
       /** The battle rules the host changed, by name. */

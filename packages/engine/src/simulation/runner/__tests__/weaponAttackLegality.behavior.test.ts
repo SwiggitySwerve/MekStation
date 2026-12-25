@@ -1213,6 +1213,8 @@ describe('SimulationRunner weapon attack legality (A1 / A2 / A6e / A8a)', () => 
 
     it('enforces underwater and torpedo rules with zero side effects on rejection', () => {
       const torpedo = makeTorpedo('srt-4-0');
+      /** The same launcher where the unit stands in the water. */
+      const inWater = makeTorpedo('srt-4-0', { underWater: 'fires' });
       const laser = makeMediumLaser('medium-laser-0');
       const srtBin = makeAmmoBin('srt-4', 10);
 
@@ -1258,7 +1260,7 @@ describe('SimulationRunner weapon attack legality (A1 / A2 / A6e / A8a)', () => 
         state: makeState({ p1: attacker, e1: target }),
         grid: brokenWaterGrid,
         weaponsByUnit: new Map([
-          ['p1', [torpedo]],
+          ['p1', [inWater]],
           ['e1', []],
         ]),
         plans: { p1: { targetId: 'e1', weapons: ['srt-4-0'] } },
@@ -1286,7 +1288,7 @@ describe('SimulationRunner weapon attack legality (A1 / A2 / A6e / A8a)', () => 
           },
         }),
         weaponsByUnit: new Map([
-          ['p1', [torpedo]],
+          ['p1', [inWater]],
           ['e1', []],
         ]),
         plans: { p1: { targetId: 'e1', weapons: ['srt-4-0'] } },
@@ -1294,11 +1296,11 @@ describe('SimulationRunner weapon attack legality (A1 / A2 / A6e / A8a)', () => 
       expect(invalidPayloads(onIce.events)).toEqual([
         expect.objectContaining({
           weaponId: 'srt-4-0',
-          details: 'Weapon can only fire underwater.',
+          details: 'Weapon underwater, but not target.',
         }),
       ]);
 
-      // 3. Full depth-2 underwater channel: torpedo FIRES, non-torpedo laser is rejected!
+      // 3. Full depth-2 underwater channel: torpedo FIRES, a laser above the water is rejected!
       const underwaterGrid = makeGrid({
         '0,0': { terrain: 'water:2' },
         '0,-1': { terrain: 'water:2' },
@@ -1308,7 +1310,7 @@ describe('SimulationRunner weapon attack legality (A1 / A2 / A6e / A8a)', () => 
         state: makeState({ p1: attacker, e1: target }),
         grid: underwaterGrid,
         weaponsByUnit: new Map([
-          ['p1', [torpedo, laser]],
+          ['p1', [inWater, laser]],
           ['e1', []],
         ]),
         plans: {

@@ -5,6 +5,7 @@ import type {
   IWeaponStatus,
 } from '@/types/gameplay';
 
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import { classifyLOS } from '@/utils/overlays/losClassifier';
 
 import type { ICombatProjectionInput } from './combatProjection.types';
@@ -419,6 +420,7 @@ function buildCombatRangeHex(
     c3BenefitApplied: toHitProjection?.c3BenefitApplied,
     c3SpotterId: toHitProjection?.c3SpotterId,
     c3SpotterRange: toHitProjection?.c3SpotterRange,
+    ...(toHitProjection?.c3UnderEcm && { c3UnderEcm: true }),
     firingArc: rangeArc.firingArc,
     hasTarget:
       targetState.shouldProjectSelectedTarget ||
@@ -508,7 +510,7 @@ export function deriveCombatRangeHexes({
 }: ICombatProjectionInput): readonly ICombatRangeHex[] {
   if (!attacker) return [];
 
-  const ammoState = input.combatState?.units[attacker.unitId]?.ammoState;
+  const ammoState = usableAmmo(input.combatState?.units[attacker.unitId]);
   const operationalWeapons = input.weapons
     .filter(isOperationalWeaponStatus)
     .map((weapon) => loadedStatus(weapon, ammoState));

@@ -28,6 +28,7 @@ type ICreatePSRTriggeredEventInput =
       readonly reasonCode?: PSRTrigger;
       readonly fallDrop?: IFallDrop;
       readonly terrainLevel?: number;
+      readonly actuatorLeg?: IPSRTriggeredPayload['actuatorLeg'];
     };
 
 type ICreatePSRResolvedEventInput = statusCheckCommon.IStatusCheckEventContext &
@@ -63,6 +64,9 @@ export function createPSRTriggeredEvent(
     ...(input.fallDrop !== undefined ? { fallDrop: input.fallDrop } : {}),
     ...(input.terrainLevel !== undefined
       ? { terrainLevel: input.terrainLevel }
+      : {}),
+    ...(input.actuatorLeg !== undefined
+      ? { actuatorLeg: input.actuatorLeg }
       : {}),
     ...projectPsrTriggerTarget(input),
   };

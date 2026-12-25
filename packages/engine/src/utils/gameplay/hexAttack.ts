@@ -23,6 +23,7 @@ import {
   MovementType,
   RangeBracket,
 } from '@/types/gameplay';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 
 import { flightAttackModifier } from './aerospace/flightAttack';
 import { isStrafing } from './aerospace/strafing';
@@ -56,7 +57,11 @@ import {
   indirectReach,
   isIndirectOrder,
 } from './artillery/indirectFire';
-import { binsForShot, roundDamage } from './artillery/rounds';
+import {
+  binsForShot,
+  isArrowClusterBin,
+  roundDamage,
+} from './artillery/rounds';
 import { shellSpotterIds } from './artilleryFlight';
 import {
   canWeaponFireIndirectly,
@@ -126,6 +131,7 @@ import { mineLayingBlockedReason } from './minefields/mineDispensers';
 import { mmlAmmunition } from './mmlRounds';
 import { physicalAttackDeclarationsForTurn } from './physicalAttacks/actionCount';
 import { getWeaponRangeBracket, weaponRangeProfile } from './range';
+import { taserKind } from './tasers';
 import { terrainFeaturesFromString } from './terrainEncoding';
 import {
   buildWeaponAttackAttackerToHitState,
@@ -250,7 +256,7 @@ export function drawHexShotAmmo(
     readonly mode?: WeaponFireMode;
   } = {},
 ): ReturnType<typeof consumeShotAmmo> | undefined {
-  const ammoState = unit.ammoState ?? {};
+  const ammoState = usableAmmo(unit) ?? {};
   return firesWithoutAmmo(ammoState, weaponName, weaponId) ||
     platoonAmmunition(unit, { id: weaponId, name: weaponName }) === 'personal'
     ? undefined
@@ -396,6 +402,9 @@ function weaponBlockedReason(
   const rack = isMicroBombRack(weapon.weaponId, weapon.weaponName);
   if (rack !== (targetKind === 'micro-bomb'))
     return rack ? BOMB_RACK_ONLY_BELOW : NOT_A_BOMB_RACK;
+  // ComputeToHitIsImpossible.java:493-500.
+  if (taserKind(weapon.weaponId, weapon.weaponName))
+    return 'Tasers cannot target hexes';
   // A strafing run fires each weapon at everything in its hexes.
   if (
     !isStrafing(unit) &&
@@ -810,6 +819,15 @@ export function previewHexAttack(
       toHit = artilleryDirectToHit({ ...aim, kind: artillery.kind });
     else return { ...named, blocked: NOT_ARTILLERY };
     const shell = artillery ? shotDamage(artillery, unit) : weapon.damage;
+    // Only infantry can tell this missile from a standard one.
+    const arrowCluster =
+      artillery !== undefined &&
+      !homing &&
+      !flyer &&
+      drawHexShotAmmo(attackerId, unit, weapon.weaponId, weapon.weaponName, {
+        round,
+      })?.some(({ event }) => isArrowClusterBin(event));
+    const fired = arrowCluster ? 'cluster' : round;
     const lights = ignition(weapon);
     return {
       ...named,
@@ -818,7 +836,7 @@ export function previewHexAttack(
         ...named,
         damage: homing
           ? homingDamage(weapon.weaponId, weapon.weaponName, shell)
-          : round
+          : round && !arrowCluster
             ? roundDamage(round, shell)
             : shell,
         heat: weapon.heat,
@@ -832,7 +850,7 @@ export function previewHexAttack(
         }),
         modifiers: toHit.modifiers,
         ...(homing && { homing }),
-        ...(round && { round }),
+        ...(fired && { round: fired }),
         ...(flyer && { flakTargetId: flyer.id }),
       },
     };

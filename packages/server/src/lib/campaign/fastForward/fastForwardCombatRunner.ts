@@ -512,6 +512,7 @@ export async function runFastForwardBattle(
       roster.units,
       campaign.unitMaxStates,
       roster.pilots,
+      campaign.options,
     ),
     campaignRoster: rosterUnits,
     campaignDefinitionReader,

@@ -19,7 +19,10 @@ import type { IContractBattle } from '@/types/campaign/ContractBattle';
 import type { IMission } from '@/types/campaign/Mission';
 import type { IForce } from '@/types/force';
 
-import { loadRatedForces } from '@/constants/scenario/rats/factionForces';
+import {
+  loadRatedForces,
+  loadVehicleForces,
+} from '@/constants/scenario/rats/factionForces';
 import { soloFormationFor } from '@/lib/campaign/battle/soloDeploymentCapacity';
 import {
   type BattleAir,
@@ -33,12 +36,9 @@ import { campaignOptionalRules } from '@/utils/gameplay/quirkModifiers';
 
 import type { AssignedForceUnit } from './materializeCampaignMissionEncounter.forceUnits';
 
-import { selectBattleOpponents } from './battleOpponents';
-import {
-  battleSetup,
-  formatScenarioType,
-  missionMapRadius,
-} from './buildEncounterFromScenario';
+import { enemyEquipmentOf, selectBattleOpponents } from './battleOpponents';
+import { battleSetup, missionMapRadius } from './buildEncounterFromScenario';
+import { enemyLancesOf } from './enemyLances';
 import {
   type ApiFailurePayload,
   apiJsonHeaders,
@@ -146,7 +146,7 @@ export async function createAssignedForceWithUnits({
 export async function createConfiguredEncounter({
   campaign,
   mission,
-  missionId,
+  name,
   battle,
   playerUnits,
   arrivals,
@@ -154,7 +154,7 @@ export async function createConfiguredEncounter({
 }: {
   readonly campaign: CampaignMissionSource;
   readonly mission: IMission | undefined;
-  readonly missionId: string;
+  readonly name: string;
   readonly battle?: IContractBattle;
   /** How many units the player sends; a large force gets a larger map. */
   readonly playerUnits: number;
@@ -166,9 +166,7 @@ export async function createConfiguredEncounter({
     method: 'POST',
     headers: apiJsonHeaders(),
     body: JSON.stringify({
-      name: battle
-        ? `${mission?.name}: ${formatScenarioType(battle.scenarioType)}`
-        : (mission?.name ?? `Campaign Mission ${missionId}`),
+      name,
       description: mission?.description ?? `A battle of ${campaign.name}.`,
     }),
   });
@@ -213,6 +211,22 @@ export async function createConfiguredEncounter({
   assertOperationSuccess(patched, 'Failed to configure encounter');
   return encounterId;
 }
+
+/** How well the enemy is equipped, and whether it has vehicles there. */
+export const enemyBrings = (
+  { options }: CampaignMissionSource,
+  mission: IMission | undefined,
+  battle: IContractBattle | undefined,
+): Pick<
+  Parameters<typeof selectBattleOpponents>[0],
+  'equipment' | 'lances'
+> => ({
+  equipment: enemyEquipmentOf(mission),
+  lances: enemyLancesOf(
+    options,
+    battle && battleSetup(battle).mapConfig.conditions,
+  ),
+});
 
 /** What the enemy is measured against: a Battle Value and so many units. */
 interface IMeasuredForce {
@@ -306,7 +320,10 @@ export async function opponentsFor({
     throw new Error('The deployed force has no Battle Value.');
   // The tables of what a faction fields come with the map.
   await loadStarMap();
-  if (request.equipment !== undefined) await loadRatedForces();
+  await Promise.all([
+    request.equipment !== undefined && loadRatedForces(),
+    request.lances && loadVehicleForces(),
+  ]);
   // A design's file is read once it is drawn. One that would die in this air is
   // struck from the table and the enemy drawn again.
   const doomed = new Set<string>();

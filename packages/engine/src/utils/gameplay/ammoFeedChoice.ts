@@ -17,6 +17,7 @@ import type {
 import { getWeaponData } from '@/engine/adapters/CompendiumAdapter.weaponData';
 import { plainRoundNote } from '@/utils/equipment/roundBattleNote';
 import { plural } from '@/utils/formatting/plural';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 
 import {
   AMMO_FEED_ORDER_PREFIX,
@@ -93,7 +94,7 @@ export function ammoFeedOrders(
   unit: IUnitGameState,
   declared: readonly string[],
 ): readonly IEquipmentOrder[] {
-  const ammo = unit.ammoState;
+  const ammo = usableAmmo(unit);
   // A platoon's or a squad's rounds are counted by their own rules.
   if (!ammo || unit.smallUnitWeaponsById) return [];
   const weapons = Object.entries(unit.weaponFirepowerById ?? {});

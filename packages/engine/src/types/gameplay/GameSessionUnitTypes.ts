@@ -22,7 +22,7 @@ import type { ICrewFatigue } from './CrewFatigue';
 import type { IEnvironmentalConditions } from './EnvironmentalConditions';
 import type { FogDetail } from './FogView';
 import type { GameSide } from './GameSessionCoreTypes';
-import type { IUnitGameState } from './GameSessionStateTypes';
+import type { IPlaceAboard, IUnitGameState } from './GameSessionStateTypes';
 import type {
   IHexCoordinate,
   MovementMotiveMode,
@@ -190,6 +190,16 @@ export interface IGameUnit {
    * only. Owner: `utils/gameplay/startHexes.ts`.
    */
   readonly startHex?: IHexCoordinate;
+  /**
+   * The vehicle this unit is to start in. Only asked for, never recorded: the
+   * opening answers with `aboard`. Owner: `transport/startAboard.ts`.
+   */
+  readonly startAboard?: string;
+  /**
+   * Its place in the vehicle it starts in; absent for one that starts on the
+   * map. Recorded openings only. Owner: `transport/startAboard.ts`.
+   */
+  readonly aboard?: IPlaceAboard;
   /** Set only by a campaign with fatigue on (`CrewFatigue.ts`). */
   readonly crewFatigue?: ICrewFatigue;
   /** Unit ID */
@@ -570,6 +580,10 @@ export interface IGameUnit {
     readonly dogfightWith?: string;
     /** A small craft that hovers instead of flying forwards. */
     readonly spheroid?: true;
+    /** A conventional fighter that can take off and land straight up. */
+    readonly vstol?: true;
+    /** A support aircraft that needs a short runway only. */
+    readonly stol?: true;
     /** Bombs it can be loaded with; absent for none. */
     readonly bombCapacity?: number;
     /** Bombs its bomb bay holds; absent without the quirk for it. */
@@ -592,6 +606,7 @@ export interface IGameUnit {
     readonly hasMyomerBooster?: true;
     readonly hasPartialWing?: true;
     readonly meleeSystem?: 'standard' | 'quad';
+    readonly dischargeArmor?: true;
   };
   readonly battleArmorInit?: {
     readonly squadSize: number;

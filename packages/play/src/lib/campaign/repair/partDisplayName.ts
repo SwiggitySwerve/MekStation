@@ -35,22 +35,32 @@ export function ammoBinPlace(binId: string): string | undefined {
 }
 
 /**
- * "AC/20 Ammo, Left Torso" for the bin `left_torso-0-ac-20-ammo`; a second bin
- * of one slot ends in `-2`. "SRM 4 Ammo" for the round of a one-shot weapon,
- * `one-shot-srm-4-1`, which sits in no location. Undefined for an id that names
- * no catalog ammunition or weapon.
+ * "AC/20 Ammo" for the bin `left_torso-0-ac-20-ammo`; a second bin of one slot
+ * ends in `-2`. "SRM 4 Ammo" for the round of a one-shot weapon,
+ * `one-shot-srm-4-1`. Undefined for an id that names no catalog ammunition or
+ * weapon.
  */
-export function ammoBinTitle(binId: string): string | undefined {
+export function ammoBinAmmo(binId: string): string | undefined {
   const oneShot = /^one-shot-(.+)-\d+$/.exec(binId)?.[1];
   if (oneShot) {
     const weapon = getEquipmentEntry(oneShot);
     return weapon && `${weapon.name} Ammo`;
   }
-  const [, location, ammoId] = /^([a-z_]+)-\d+-(.+)$/i.exec(binId) ?? [];
-  if (!location || !ammoId) return undefined;
+  const ammoId = /^[a-z_]+-\d+-(.+)$/i.exec(binId)?.[1];
+  if (!ammoId) return undefined;
   const ammo =
     getEquipmentEntry(ammoId) ?? getEquipmentEntry(ammoId.replace(/-\d$/, ''));
-  return ammo && `${ammo.name}, ${locationWords(location)}`;
+  return ammo?.name;
+}
+
+/**
+ * `ammoBinAmmo` with where the bin sits: "AC/20 Ammo, Left Torso". A one-shot
+ * round sits in no location.
+ */
+export function ammoBinTitle(binId: string): string | undefined {
+  const ammo = ammoBinAmmo(binId);
+  const place = ammoBinPlace(binId);
+  return ammo && place ? `${ammo}, ${locationWords(place)}` : ammo;
 }
 
 /**

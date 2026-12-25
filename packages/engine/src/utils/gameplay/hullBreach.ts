@@ -29,7 +29,6 @@ import type { D6Roller } from './diceTypes';
 import { hitTrooper } from './battlearmor/swarmDislodge';
 import { burnedAgain } from './causticAir';
 import { buildDefaultComponentDamageState } from './componentDamage';
-import { crewRoster } from './crewSeats';
 import { applyActuatorHit } from './criticalHitResolution/actuatorEffects';
 import { ENGINE_DESTRUCTION_THRESHOLD } from './criticalHitResolution/constants';
 import {
@@ -38,6 +37,7 @@ import {
 } from './criticalHitResolution/slotEffectPredicates';
 import {
   PILOT_DEATH_WOUND_THRESHOLD,
+  consciousnessOptions,
   resolvePilotConsciousnessCheck,
 } from './damage';
 import { hitKindArmorFor } from './damage/specialArmor';
@@ -50,6 +50,7 @@ import {
 } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
 import { emitVehicleCriticalEvents } from './gameSessionVehicleCriticalResolution';
+import { isDumpingAmmo } from './gameState/ammoDump';
 import { buildNativeDamageBatch } from './nativeAttackHitEvents';
 import { rerollWithEdge } from './spaModifiers/edgeTriggers';
 import { airTooThin } from './thinAir';
@@ -191,9 +192,7 @@ function afterDamage(
     roll,
     ...(reroll ? { edgeSupersededRoll: first } : {}),
   };
-  const dumping =
-    (vehicle || torso) &&
-    Object.values(unit.ammoState ?? {}).some((bin) => bin.dump === 'dumping');
+  const dumping = (vehicle || torso) && isDumpingAmmo(unit);
   if (roll >= target || dumping)
     return breach(session, hit.unitId, base, rolled);
   return reroll
@@ -294,6 +293,7 @@ function breach(
           location,
           unit.componentDamage ?? buildDefaultComponentDamageState(),
           psrs,
+          { optionalRules: session.config.optionalRules },
         );
     }
   }
@@ -377,13 +377,7 @@ export function resolveSuffocation(
       unit.abilities ?? [],
       d6Roller,
       unit.pilotToughness,
-      {
-        edgePointsRemaining: unit.edgePointsRemaining,
-        turn: session.currentState.turn,
-        unitId: unit.id,
-        pilotConscious: unit.pilotConscious,
-        crew: crewRoster(unit),
-      },
+      consciousnessOptions(unit, session.currentState.turn, GamePhase.End),
     );
     next = appendEvent(
       next,

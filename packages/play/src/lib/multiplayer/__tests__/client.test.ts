@@ -195,6 +195,7 @@ function injectReplay(
   marker: {
     readonly replacesStream?: true;
     readonly streamGeneration?: string;
+    readonly [field: string]: unknown;
   } = {},
 ): void {
   const ts = new Date().toISOString();
@@ -1662,6 +1663,64 @@ describe('multiplayer client', () => {
     expect(intentIdsOn(f.lastSocket())).toEqual([]);
     expect(client.lifecycle().pendingIntentCount).toBe(0);
     expect(cleared).toEqual([{ matchId: 'm1', clearedPendingIntentCount: 1 }]);
+  });
+
+  it('tells of a rewind once, also when the stream is replaced again without one', () => {
+    const f = makeMockSocketFactory();
+    const replaced: unknown[] = [];
+    const named: unknown[] = [];
+    const client = connect(
+      'ws://localhost/x',
+      'm1',
+      { playerId: 'p1', token: 'tok' },
+      { socketFactory: f.factory, reconnect: false },
+    );
+    client.on('streamReplaced', (payload) => replaced.push(payload));
+    client.on('wentBackTo', (to) => named.push(to));
+    f.lastSocket().fireOpen();
+    const back = (at: string) => ({ turn: 1, phase: 'movement', at });
+    const first = back('2026-12-25T10:00:00.000Z');
+    const second = back('2026-12-25T10:05:00.000Z');
+    // A page opened after the rewind saw nothing go away.
+    injectReplay(f, ['a0'], {
+      streamGeneration: 'a'.repeat(32),
+      wentBackTo: first,
+    });
+    expect(replaced).toEqual([]);
+    expect(named).toEqual([first]);
+    // Hidden information can replace a stream by itself.
+    injectReplay(f, ['a0'], {
+      streamGeneration: 'b'.repeat(32),
+      wentBackTo: first,
+    });
+    // Going back to the same place again is another rewind.
+    injectReplay(f, ['a0'], {
+      streamGeneration: 'c'.repeat(32),
+      replacesStream: true,
+      wentBackTo: second,
+    });
+    const plain = { matchId: 'm1', clearedPendingIntentCount: 0 };
+    expect(replaced).toEqual([plain, { ...plain, wentBackTo: second }]);
+  });
+
+  it('reads a ReplayStart with a field it does not know as if it were not there', () => {
+    // What a page from before a new field does with it.
+    const f = makeMockSocketFactory();
+    const applied: unknown[] = [];
+    const errors: unknown[] = [];
+    const client = connect(
+      'ws://localhost/x',
+      'm1',
+      { playerId: 'p1', token: 'tok' },
+      { socketFactory: f.factory, reconnect: false },
+    );
+    client.on('event', (event) => applied.push((event as { id: string }).id));
+    client.on('error', (error) => errors.push(error));
+    f.lastSocket().fireOpen();
+    injectReplay(f, ['a0', 'a1'], { fromTomorrow: { turn: 2 } });
+    expect(applied).toEqual(['a0', 'a1']);
+    expect(errors).toEqual([]);
+    expect(client.lifecycle().ready).toBe(true);
   });
 
   it('a ReplayStart without the marker keeps an unanswered intent and retries it with the same id (control for the rewind row)', () => {

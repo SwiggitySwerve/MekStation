@@ -9,22 +9,19 @@ import {
   type IGameEvent,
   type IGameSession,
 } from '@/types/gameplay';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import { entryAt, itemAt } from '@/utils/indexed';
 
 import type {
   HeatCriticalContext,
   HeatPhaseUnitContext,
-  HeatPhaseUnitState,
 } from './gameSessionHeat.types';
 
 import { selectHeatExplosionBin } from './ammoTracking/explosions';
-import {
-  crewRoster,
-  techOfficerHeatModifier,
-  skillsInBattle,
-} from './crewSeats';
+import { techOfficerHeatModifier, skillsInBattle } from './crewSeats';
 import {
   PILOT_DEATH_WOUND_THRESHOLD,
+  consciousnessOptions,
   resolvePilotConsciousnessCheck,
 } from './damage';
 import {
@@ -46,8 +43,10 @@ import {
   canRollHeatStartup,
   getHeatShutdownCheck,
   getHeatStartupShutdownAction,
+  heatStartupNumber,
 } from './shutdownStartup';
 import { hasSPA } from './spaModifiers';
+import { heldDownByShock } from './tasers';
 
 function appendStartupAttemptIfEligible(
   session: IGameSession,
@@ -62,16 +61,21 @@ function appendStartupAttemptIfEligible(
     return session;
   }
 
-  const startupTN = getShutdownTN(
-    finalHeat,
-    context.hotDogTargetNumberModifier +
-      techOfficerHeatModifier(stateAfterDissipation),
+  const startupTN = heatStartupNumber(
+    stateAfterDissipation,
+    getShutdownTN(
+      finalHeat,
+      context.hotDogTargetNumberModifier +
+        techOfficerHeatModifier(stateAfterDissipation),
+    ),
   );
   const autoRestart = startupTN === 0;
   const startupRoll = canRollHeatStartup(stateAfterDissipation, startupTN)
     ? rollSkillCheck(
         context.diceRoller,
-        hasPilotingAptitude(stateAfterDissipation.abilities),
+        // The early start is plain dice.
+        !heldDownByShock(stateAfterDissipation) &&
+          hasPilotingAptitude(stateAfterDissipation.abilities),
       )
     : null;
   const startupSuccess = autoRestart
@@ -188,7 +192,7 @@ function appendHeatAmmoExplosionIfTriggered(
     return session;
   }
 
-  const unitAmmoState = unit.ammoState;
+  const unitAmmoState = usableAmmo(unit);
   if (!unitAmmoState) {
     return session;
   }
@@ -265,19 +269,18 @@ function appendPilotHeatDamageIfNeeded(
   const currentUnitState = entryAt(session.currentState.units, context.unitId);
   const totalWounds = currentUnitState.pilotWounds + pilotDamage;
   const d6Roller = () => itemAt(context.diceRoller().dice, 0);
+  const options = consciousnessOptions(
+    currentUnitState,
+    context.turn,
+    GamePhase.Heat,
+  );
   const consciousnessCheck = resolvePilotConsciousnessCheck(
     totalWounds,
     pilotDamage,
     currentUnitState.abilities ?? context.unit.abilities ?? [],
     d6Roller,
     currentUnitState.pilotToughness,
-    {
-      edgePointsRemaining: currentUnitState.edgePointsRemaining,
-      turn: context.turn,
-      unitId: context.unitId,
-      pilotConscious: currentUnitState.pilotConscious,
-      crew: crewRoster(currentUnitState),
-    },
+    options,
   );
   const consciousnessPassed =
     currentUnitState.pilotConscious &&
@@ -303,7 +306,7 @@ function appendPilotHeatDamageIfNeeded(
       pilotDamage,
       totalWounds,
       'heat',
-      currentUnitState.pilotConscious,
+      currentUnitState.pilotConscious && options.coreRoll !== 'owed',
       consciousnessPassed,
       edgeOutcome,
     ),

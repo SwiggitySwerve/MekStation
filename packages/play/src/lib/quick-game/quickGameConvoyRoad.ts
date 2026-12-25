@@ -16,6 +16,7 @@ export function withConvoyRoad(
   map: IGeneratedMap,
   radius: number,
   config: IQuickGameScenarioConfig | undefined,
+  deployRow?: number,
 ): IGeneratedMap {
   const side = quickGameConvoySide(config);
   if (!side) return map;
@@ -29,6 +30,7 @@ export function withConvoyRoad(
     side,
     radius,
     (hex) => tiles.get(keyOf(hex))?.elevation,
+    deployRow,
   );
   for (const { hex, elevation } of road) {
     const tile = tiles.get(keyOf(hex));

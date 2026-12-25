@@ -163,6 +163,20 @@ describe('EncounterRepository', () => {
       });
     });
 
+    it('keeps a map number only once one is chosen, and refuses a wrong one', () => {
+      const { id } = repository.createEncounter({ name: 'Numbered' });
+      const stored = () => repository.getEncounterById(id!)?.mapConfig;
+      repository.updateEncounter(id!, { mapConfig: { radius: 9 } });
+      expect(stored()).not.toHaveProperty('mapNumber');
+      repository.updateEncounter(id!, { mapConfig: { mapNumber: 7 } });
+      expect(stored()).toMatchObject({ radius: 9, mapNumber: 7 });
+      for (const mapNumber of [0, 1.5, 1_000_000])
+        expect(
+          repository.updateEncounter(id!, { mapConfig: { mapNumber } }),
+        ).toMatchObject({ success: false });
+      expect(stored()).toMatchObject({ mapNumber: 7 });
+    });
+
     it('keeps when late units arrive, until they are taken away', () => {
       const { id } = repository.createEncounter({ name: 'Late' });
       const store = (arrivals: Record<string, number> | null) => {
@@ -181,6 +195,33 @@ describe('EncounterRepository', () => {
       expect(store({})).not.toHaveProperty('arrivals');
       expect(store({ 'slot-1': 4 })).toHaveProperty('arrivals');
       expect(store(null)).not.toHaveProperty('arrivals');
+    });
+
+    it('keeps which aircraft start on the ground, until none does', () => {
+      const { id } = repository.createEncounter({ name: 'Parked' });
+      const store = (onGround: readonly string[] | null) => {
+        repository.updateEncounter(id!, { mapConfig: { onGround } });
+        return repository.getEncounterById(id!)?.mapConfig;
+      };
+      expect(store(['slot-1'])).toMatchObject({ onGround: ['slot-1'] });
+      repository.updateEncounter(id!, { mapConfig: { radius: 9 } });
+      expect(repository.getEncounterById(id!)?.mapConfig.onGround).toEqual([
+        'slot-1',
+      ]);
+      expect(store([])).not.toHaveProperty('onGround');
+    });
+
+    it('keeps who starts in which vehicle, until it is taken away', () => {
+      const { id } = repository.createEncounter({ name: 'Aboard' });
+      const store = (aboard: Record<string, string> | null) => {
+        repository.updateEncounter(id!, { mapConfig: { aboard } });
+        return repository.getEncounterById(id!)?.mapConfig;
+      };
+      const aboard = { 'slot-1': 'slot-2' };
+      expect(store(aboard)).toMatchObject({ radius: 6, aboard });
+      expect(store({})).not.toHaveProperty('aboard');
+      expect(store(aboard)).toHaveProperty('aboard');
+      expect(store(null)).not.toHaveProperty('aboard');
     });
 
     it('should use template defaults when template is specified', () => {

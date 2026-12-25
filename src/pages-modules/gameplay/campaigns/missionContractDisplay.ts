@@ -115,7 +115,7 @@ function battleGoalLabel(battle: IContractBattle): string {
 /** What the player knows about an open battle before fighting it. */
 export function battleFacts(
   battle: IContractBattle,
-  campaign: {
+  campaign: Pick<ICampaign, 'coopSession'> & {
     readonly forces: ReadonlyMap<string, Pick<IForce, 'name'>>;
     readonly coopSession?: unknown;
   },

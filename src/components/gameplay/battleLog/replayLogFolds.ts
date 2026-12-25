@@ -1,4 +1,5 @@
 import type {
+  IAmmoConsumedPayload,
   ICriticalHitResolvedPayload,
   IDamageAppliedPayload,
   IGameEvent,
@@ -18,6 +19,7 @@ import {
 import { damageLocationShortLabel } from '@/components/gameplay/effects/damageEffectHelpers';
 import { vehicleHitPlaceLabel } from '@/components/gameplay/recordSheetLiveFacts';
 import { GameEventType, GamePhase } from '@/types/gameplay';
+import { isCoolantPodBin } from '@/utils/gameplay/ammoTracking/state';
 import { pilotAfterHit } from '@/utils/gameplay/crewSeats';
 
 /** Steps with nothing to tell on their own: their action or result has a row. */
@@ -372,6 +374,12 @@ export function isRetold(
   const event = events[index];
   const previous = events[index - 1];
   if (RESULT_OF[event.type]) return isResolved(events, index);
+  // No shot's row tells that a coolant pod was used.
+  if (event.type === GameEventType.AmmoConsumed) {
+    // A damaged record may have no payload.
+    const spent = event.payload as Partial<IAmmoConsumedPayload> | null;
+    return !isCoolantPodBin({ weaponType: spent?.weaponType ?? '' });
+  }
   if (FOLDED.has(event.type)) return true;
   // Letting go: the row of the swarm's end tells it.
   if (

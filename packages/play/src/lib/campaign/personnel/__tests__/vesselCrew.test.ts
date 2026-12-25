@@ -201,6 +201,7 @@ describe('what the crew fights with', () => {
       limits,
       entries,
       ({ pilotId }) => skills[pilotId],
+      {},
     );
 
   it('takes piloting from the pilots and gunnery from the gunners', () => {

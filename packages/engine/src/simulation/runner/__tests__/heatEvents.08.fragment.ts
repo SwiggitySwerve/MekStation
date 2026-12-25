@@ -19,6 +19,7 @@ import {
   type IAmmoConsumedPayload,
   type IGameEvent,
   type IPilotHitPayload,
+  GamePhase,
 } from '@/types/gameplay';
 
 import { applyRunnerStartupAttempt } from '../phases/heatStartup';
@@ -137,7 +138,7 @@ describe('runAttackPhase ammo + pilot events (Phase 4)', () => {
     const events: IGameEvent[] = [];
     const target = scenario.state.units['opponent-1'];
     const damageResult: IResolveDamageResult = {
-      state: buildDamageState(target),
+      state: buildDamageState(target, GamePhase.WeaponAttack),
       result: {
         locationDamages: [],
         criticalHits: [],

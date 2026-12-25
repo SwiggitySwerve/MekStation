@@ -1,14 +1,14 @@
 /**
- * Writes which faction fields which 'Mech in which year, and which factions a
- * player may fight, from MegaMek's data repository (mm-data) and our unit
- * catalog:
+ * Writes which faction fields which 'Mech and vehicle in which year, and which
+ * factions a player may fight, from MegaMek's data repository (mm-data) and our
+ * unit catalog:
  *
  *   node --import tsx scripts/faction-forces/generate.ts \
  *     --source <mm-data checkout> [--check] [--unmatched]
  *
  * The checkout must be at the mm-data commit in `goalPins`. `--check` writes
  * nothing and fails when a committed file differs. `--unmatched` lists every
- * 'Mech of the source that our catalog does not hold.
+ * design of the source that our catalog does not hold.
  */
 import { DOMParser, type Element } from '@xmldom/xmldom';
 import { execFileSync } from 'node:child_process';
@@ -22,6 +22,7 @@ import type {
   IFactionForcesFile,
   IFactionForcesTables,
   IRatedForcesFile,
+  IVehicleForcesFile,
 } from '../../packages/engine/src/constants/scenario/rats/factionForcesFile';
 import type { IEnemyFactionsFile } from '../../packages/engine/src/constants/scenario/rats/ratTypes';
 import type { IFullUnit } from '../../packages/engine/src/services/units/CanonicalUnitService';
@@ -31,7 +32,13 @@ import { airDoom } from '../../packages/engine/src/engine/adapters/CompendiumAda
 import { calculateUnitBV } from '../../packages/engine/src/utils/construction/bvAdapter';
 import { buildFactionForces, type IForceFaction } from './build-faction-forces';
 import { createUnitMatcher, type ICatalogUnit } from './match-units';
-import { readEra, readFaction, type ISourceFaction } from './read-source';
+import { MECH_WEIGHTS, VEHICLE_WEIGHTS } from './rat-generator';
+import {
+  readEra,
+  readFaction,
+  type ISourceFaction,
+  type TableKind,
+} from './read-source';
 
 const REPO = path.resolve(__dirname, '../..');
 const SEED = path.join(
@@ -40,8 +47,9 @@ const SEED = path.join(
 );
 const OUTPUT = path.join(SEED, 'faction-forces.json');
 const RATED_OUTPUT = path.join(SEED, 'faction-forces-rated.json');
+const VEHICLES_OUTPUT = path.join(SEED, 'faction-forces-vehicles.json');
 const ENEMIES_OUTPUT = path.join(SEED, 'enemy-factions.json');
-const CATALOG = path.join(REPO, 'public/data/units/battlemechs');
+const CATALOG = path.join(REPO, 'public/data/units');
 const EQUIPMENT = path.join(REPO, 'public/data/equipment/official');
 const FIRST_YEAR = 2750;
 
@@ -76,7 +84,9 @@ function introductoryEquipment(): ReadonlySet<string> {
 }
 
 /** One design and one weight row on each line, so a new version shows why. */
-function format(file: IFactionForcesFile | IRatedForcesFile): string {
+function format(
+  file: IFactionForcesFile | IRatedForcesFile | IVehicleForcesFile,
+): string {
   const lines = (rows: readonly unknown[]): string =>
     rows.map((row) => JSON.stringify(row)).join(',\n');
   const factions = (tables: IFactionForcesTables): string =>
@@ -97,11 +107,12 @@ function format(file: IFactionForcesFile | IRatedForcesFile): string {
 "designs": [
 ${lines(file.designs)}
 ],
-${
-  'factions' in file
-    ? `"factions": ${factions(file.factions)}`
-    : `"ratings": [\n${file.ratings.map(factions).join(',\n')}\n]`
-}
+${[
+  ...('factions' in file ? [`"factions": ${factions(file.factions)}`] : []),
+  ...('ratings' in file
+    ? [`"ratings": [\n${file.ratings.map(factions).join(',\n')}\n]`]
+    : []),
+].join(',\n')}
 }
 `;
 }
@@ -179,33 +190,6 @@ function main(): void {
     readFaction,
   );
 
-  const catalog = readJson<{ units: readonly ICatalogUnit[] }>(
-    path.join(CATALOG, 'index.json'),
-  ).units;
-  const matcher = createUnitMatcher({
-    catalog,
-    // Not in a sparse checkout, so it is read from the commit.
-    nameChanges: git('show', `${pin}:data/mekfiles/name_changes.txt`),
-    readUnit: (unit) => readJson(path.join(CATALOG, unit.path)),
-    introductory: introductoryEquipment(),
-  });
-
-  const generatorFolder = path.join(data, 'forcegenerator');
-  const eras = readdirSync(generatorFolder)
-    .filter((name) => /^\d+\.xml$/.test(name))
-    .sort()
-    .map((name) => {
-      const document = new DOMParser().parseFromString(
-        readFileSync(path.join(generatorFolder, name), 'utf8'),
-        'text/xml',
-      );
-      return readEra(
-        Number(name.slice(0, -4)),
-        document.documentElement as Element,
-        matcher.match,
-      );
-    });
-
   const starMap = readJson<IStarMapFile>(
     path.join(REPO, 'packages/play/src/lib/starmap/seed/star-map.json'),
   );
@@ -229,22 +213,7 @@ function main(): void {
     leastRating: leastRatingOf(tags.get(code) ?? []),
   }));
 
-  const byId = new Map(catalog.map((unit) => [unit.id, unit]));
-  const design = (id: string): FactionForcesDesignRow => {
-    const unit = byId.get(id);
-    if (!unit) throw new Error(`No catalog unit ${id}`);
-    const file = readJson<IFullUnit>(path.join(CATALOG, unit.path));
-    const row = [
-      id,
-      unit.chassis,
-      unit.model,
-      unit.tonnage,
-      calculateUnitBV(file),
-      unit.year,
-    ] as const;
-    return airDoom(file).vacuumDoom ? [...row, 1] : row;
-  };
-
+  const generatorFolder = path.join(data, 'forcegenerator');
   const notice = readFileSync(path.join(generatorFolder, '3049.xml'), 'utf8')
     .split('<!--')[1]!
     .split('-->')[0]!
@@ -252,17 +221,91 @@ function main(): void {
     .split('\n')
     .map((line) => line.replace(/^# ?/, '').trimEnd());
 
-  const { ordinary, rated } = buildFactionForces({
-    commit,
-    notice,
-    source: { factions: factions.map((f) => f.faction), eras },
-    factions: wanted,
-    firstYear: FIRST_YEAR,
-    design,
-  });
+  // Not in a sparse checkout, so it is read from the commit.
+  const nameChanges = git('show', `${pin}:data/mekfiles/name_changes.txt`);
+  const introductory = introductoryEquipment();
+  const files = readdirSync(generatorFolder)
+    .filter((name) => /^\d+\.xml$/.test(name))
+    .sort();
+  const unmatched = values.unmatched ? Infinity : 25;
+
+  /** The tables of the units in one folder of the catalog. */
+  function forcesOf(
+    kind: TableKind,
+    folder: string,
+    label: string,
+    classWeights: readonly number[],
+  ) {
+    const catalog = readJson<{ units: readonly ICatalogUnit[] }>(
+      path.join(CATALOG, folder, 'index.json'),
+    ).units.map((unit) => ({
+      ...unit,
+      // A battle's name for it (`formatUnitReference`).
+      id: kind === 'mechs' ? unit.id : `${folder}:${unit.id}`,
+    }));
+    const byId = new Map(catalog.map((unit) => [unit.id, unit]));
+    const matcher = createUnitMatcher({
+      catalog,
+      nameChanges,
+      readUnit: (unit) => readJson(path.join(CATALOG, folder, unit.path)),
+      introductory,
+      kind: label,
+    });
+    const eras = files.map((name) => {
+      const document = new DOMParser().parseFromString(
+        readFileSync(path.join(generatorFolder, name), 'utf8'),
+        'text/xml',
+      );
+      return readEra(
+        Number(name.slice(0, -4)),
+        document.documentElement as Element,
+        matcher.match,
+        kind,
+      );
+    });
+    const design = (id: string): FactionForcesDesignRow => {
+      const unit = byId.get(id);
+      if (!unit) throw new Error(`No catalog unit ${id}`);
+      const file = readJson<IFullUnit>(path.join(CATALOG, folder, unit.path));
+      const row = [
+        id,
+        unit.chassis,
+        unit.model,
+        unit.tonnage,
+        calculateUnitBV(file),
+        unit.year,
+      ] as const;
+      return kind === 'mechs' && airDoom(file).vacuumDoom ? [...row, 1] : row;
+    };
+    const forces = buildFactionForces({
+      commit,
+      notice,
+      source: { factions: factions.map((f) => f.faction), eras },
+      factions: wanted,
+      firstYear: FIRST_YEAR,
+      design,
+      classWeights,
+    });
+    matcher.report(unmatched);
+    return forces;
+  }
+
+  const { ordinary, rated } = forcesOf(
+    'mechs',
+    'battlemechs',
+    "'Mech",
+    MECH_WEIGHTS,
+  );
+  const { whole: vehicles } = forcesOf(
+    'vehicles',
+    'vehicles',
+    'Vehicle',
+    VEHICLE_WEIGHTS,
+  );
   const outputs: readonly (readonly [string, string])[] = [
     [OUTPUT, format(ordinary)],
     [RATED_OUTPUT, format(rated)],
+    [VEHICLES_OUTPUT, format(vehicles)],
     [
       ENEMIES_OUTPUT,
       // Indented as oxfmt would leave it.
@@ -278,7 +321,6 @@ function main(): void {
       )}\n`,
     ],
   ];
-  matcher.report(values.unmatched ? Infinity : 25);
   if (values.check) {
     if (outputs.some(([file, text]) => readFileSync(file, 'utf8') !== text)) {
       throw new Error(

@@ -12,8 +12,8 @@ import type {
   IHexGrid,
   IToHitModifierDetail,
   IUnitGameState,
-  RangeBracket,
 } from '@/types/gameplay';
+import type { IC3TargetingResult } from '@/utils/gameplay/c3Network';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
 
 import { shelterAbsorption } from '@/utils/gameplay/buildingShelter';
@@ -32,7 +32,7 @@ import { overheadArmsSight } from '@/utils/gameplay/overheadArms';
 import { weaponRangeProfile } from '@/utils/gameplay/range';
 import { recordedFiringFacts } from '@/utils/gameplay/recordedFiringFacts';
 import { terrainFeaturesAt } from '@/utils/gameplay/sessionTerrain';
-import { probeWoodsRelief } from '@/utils/gameplay/toHit/probeRelief';
+import { probeRelief } from '@/utils/gameplay/toHit/probeRelief';
 import { volleyWeaponChoice } from '@/utils/gameplay/volleyFire';
 import { weaponAttackDistance } from '@/utils/gameplay/weaponAttackDistance';
 import { c3TargetingForAttack } from '@/utils/gameplay/weaponAttackRange';
@@ -49,7 +49,7 @@ interface IAIIndirectSight {
   /** A mortar that nobody spots for. */
   readonly blind: boolean;
   readonly spotterLos?: ILOSResult;
-  readonly probeRelief: IToHitModifierDetail | null;
+  readonly probeRelief: readonly IToHitModifierDetail[];
 }
 
 export interface IAIAttackSight {
@@ -57,7 +57,7 @@ export interface IAIAttackSight {
   /** That line as arm weapons see it, when Overhead Arms change it. */
   readonly fromArms?: ILOSResult;
   /** The active probe's relief on a direct shot. */
-  readonly probeRelief: IToHitModifierDetail | null;
+  readonly probeRelief: readonly IToHitModifierDetail[];
   readonly ghostTargets?: IGhostTargetEffect;
   readonly indirect: ReadonlyMap<string, IAIIndirectSight>;
   /** What the building around the target takes of each hit. */
@@ -161,7 +161,7 @@ export function withAttackSight(
   const sightByTarget = new Map<string, IAIAttackSight>();
   const c3BracketsByTarget = new Map<
     string,
-    ReadonlyMap<string, RangeBracket>
+    ReadonlyMap<string, IC3TargetingResult>
   >();
   for (const target of targets) {
     if (network?.networks.length) {
@@ -173,13 +173,13 @@ export function withAttackSight(
         targetPosition: target.position,
         targetId: target.unitId,
       });
-      const brackets = new Map<string, RangeBracket>();
+      const brackets = new Map<string, IC3TargetingResult>();
       const distance = weaponAttackDistance(attacker, target);
       for (const weapon of attacker.weapons) {
         const result = benefit(
           weaponRangeProfile(weaponAsFiredAt(attacker, weapon, distance)),
         );
-        if (result.benefitApplied) brackets.set(weapon.id, result.bestBracket);
+        if (result.benefitApplied) brackets.set(weapon.id, result);
       }
       if (brackets.size) c3BracketsByTarget.set(target.unitId, brackets);
     }
@@ -210,13 +210,14 @@ export function withAttackSight(
           { ...directLosOptions, attackerHeightBonus: 1 },
         ),
     );
-    const relief = (los: ILOSResult | undefined) =>
-      probeWoodsRelief({
+    const relief = (los: ILOSResult | undefined, lineFrom?: string | null) =>
+      probeRelief({
         state: currentState,
         attackerId: attacker.unitId,
         targetId: target.unitId,
         interveningEffects: los?.hasLOS ? los.interveningTerrainEffects : [],
         targetTerrain: terrainFeaturesAt(grid, target.position),
+        lineFrom,
         manifestsByUnit,
       });
     const indirect = new Map<string, IAIIndirectSight>();
@@ -232,7 +233,7 @@ export function withAttackSight(
             penalty: resolution.toHitPenalty,
             blind: resolution.basis === 'blind',
             spotterLos: spotterLosResult,
-            probeRelief: relief(spotterLosResult),
+            probeRelief: relief(spotterLosResult, resolution.spotterId),
           });
         }
       }

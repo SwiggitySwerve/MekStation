@@ -1,11 +1,12 @@
+import type { IGameEvent, IUnitGameState } from '@/types/gameplay';
+
+import { overflown } from '@/engine/__tests__/strafing.test-helpers';
 /**
  * What Edge saves an aircraft from
  * (MegaMek 48fcb2f64 TWGameManager.java:18735-18756, 21430-21462, 21777-21791,
  * 23091-23106).
  */
-import type { IGameEvent, IUnitGameState } from '@/types/gameplay';
-
-import { overflown } from '@/engine/__tests__/strafing.test-helpers';
+import { GamePhase } from '@/types/gameplay';
 import { AerospaceArc } from '@/types/unit/AerospaceInterfaces';
 import { emitAerospaceDamage } from '@/utils/gameplay/gameSessionAerospaceAttackResolution';
 import { applyEvent } from '@/utils/gameplay/gameState/eventDispatch';
@@ -54,6 +55,7 @@ function struck(
     {
       gameId: 'game',
       turn: 1,
+      phase: GamePhase.WeaponAttack,
       history: [],
       get nextSequence() {
         return events.length;

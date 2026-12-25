@@ -58,6 +58,7 @@ it.each([
   const request = {
     battle: { ...BATTLE, enemy },
     equipment: undefined,
+    lances: undefined,
     playerBV,
     playerUnits,
     seed: 'c',
@@ -86,6 +87,7 @@ it.each([
     const units = selectBattleOpponents({
       battle: { ...BATTLE, enemy },
       equipment: undefined,
+      lances: undefined,
       playerBV: 5200,
       playerUnits: 4,
       seed: `game-${game}`,
@@ -105,6 +107,7 @@ it('draws a well equipped enemy from other designs than a poor one', async () =>
       selectBattleOpponents({
         battle: { ...BATTLE, enemy: 'Kurita', offeredOn: '3052-01-01' },
         equipment,
+        lances: undefined,
         playerBV: 5200,
         playerUnits: 4,
         seed: `game-${game}`,
@@ -132,6 +135,7 @@ it('still fields the enemy of a campaign on a date before any unit was built', (
     selectBattleOpponents({
       battle: { ...BATTLE, offeredOn: '2026-12-24' },
       equipment: undefined,
+      lances: undefined,
       playerBV: 5200,
       playerUnits: 4,
       seed: 'c',
@@ -144,6 +148,7 @@ it('still fields one unit against a force lighter than any table entry', () => {
     selectBattleOpponents({
       battle: { ...BATTLE, enemy: 'Wolf' },
       equipment: undefined,
+      lances: undefined,
       playerBV: 100,
       playerUnits: 1,
       seed: 'c',
@@ -495,12 +500,18 @@ it.each([
       reused,
       encounterId: reused ? 'enc-old' : 'enc-new',
     });
-    if (!reused)
-      expect(
+    if (!reused) {
+      const namesSentTo = (path: string) =>
         fetchImpl.mock.calls
-          .filter(([url]) => url === '/api/forces')
-          .map(([, init]) => JSON.parse(String(init?.body)).name),
-      ).toEqual(['Gray Dawn Border Raid Lance', 'House Kurita']);
+          .filter(([url]) => url === path)
+          .map(([, init]) => JSON.parse(String(init?.body)).name);
+      const [encounterName] = namesSentTo('/api/encounters');
+      expect(encounterName).toMatch(/^Border Raid: ./);
+      expect(namesSentTo('/api/forces')).toEqual([
+        'Gray Dawn Border Raid Lance',
+        `House Kurita (${encounterName})`,
+      ]);
+    }
   },
 );
 

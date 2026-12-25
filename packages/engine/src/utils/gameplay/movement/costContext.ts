@@ -4,7 +4,6 @@ import type {
   MovementPavementRoadBonusProfile,
   MovementTerrainProfile,
   IMovementWaterCapability,
-  IUnitGameState,
 } from '@/types/gameplay';
 
 import { MovementType } from '@/types/gameplay';
@@ -16,6 +15,7 @@ import { hasQuirk } from '@/utils/gameplay/quirkModifiers/catalog';
 import { hasSPA } from '@/utils/gameplay/spaModifiers/canonicalize';
 
 import {
+  type DrivenChassis,
   vehicleTerrainFacts,
   type IVehicleTerrainFacts,
 } from './vehicleTerrain';
@@ -77,16 +77,12 @@ export interface IMovementCostContext {
  * 48fcb2f64a1b Terrain.java:470: Animal Mimicry needs four legs, or two and
  * the "animalistic" quirk.
  */
-export function pilotMovementFacts(unit: {
-  readonly abilities?: readonly string[];
-  readonly isQuad?: boolean;
-  readonly unitQuirks?: readonly string[];
-  readonly designatedEnvironment?: string;
-  readonly unitType?: string;
-  readonly motionType?: string;
-  readonly tonnage?: number;
-  readonly terrainGear?: IUnitGameState['terrainGear'];
-}): Pick<
+export function pilotMovementFacts(
+  unit: {
+    readonly abilities?: readonly string[];
+    readonly designatedEnvironment?: string;
+  } & DrivenChassis,
+): Pick<
   IMovementCostContext,
   | 'pilotAbilities'
   | 'animalMimicGait'

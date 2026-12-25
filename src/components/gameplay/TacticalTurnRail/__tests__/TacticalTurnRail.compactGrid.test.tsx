@@ -233,6 +233,16 @@ describe('shortUnitLabels with multiword chassis', () => {
     expect(shortUnitLabels([platoon]).get('p')).toBe('Foot');
   });
 
+  it.each([
+    ['Clan Field Gunners (LBX10)', 'Clan', 'Clan Field'],
+    ['Phalanx Battle Armor (B)(Sqd4)', 'Phalanx', 'Phalanx'],
+    ['Foot (Rifle 3047+ Early)', 'Foot', 'Foot'],
+  ])('ends %s before its brackets', (name, rail, pill) => {
+    const units = [{ id: 'p', name }];
+    expect(shortUnitLabels(units).get('p')).toBe(rail);
+    expect(shortUnitLabels(units, 'pill').get('p')).toBe(pill);
+  });
+
   it('distinguishes repeated multiword chassis by model code', () => {
     const labels = shortUnitLabels([
       { id: 'h1', name: 'Shadow Hawk SHD-2H' },

@@ -176,7 +176,8 @@ export class DataImport {
         throw new Error('The page data could not be read.');
       }
 
-      // Nothing else may write once the backup is taken.
+      // No other window may write once the backup is taken. The page that asked
+      // can still save as it closes; that goes to the data set aside.
       const release = this.context.holdOtherWindows(window);
       try {
         const folder = path.join(userDataPath, BACKUPS_DIR);

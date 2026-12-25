@@ -337,11 +337,17 @@ export function CompactVolleyLedger({
             'Weapon heat +' +
             ledger.totals.weaponHeat +
             ', end heat ' +
-            ledger.projectedHeat
+            ledger.projectedHeat +
+            (ledger.coolantPod === undefined
+              ? ''
+              : ', a coolant pod cools ' + ledger.coolantPod)
           }
         >
           <AppIcon name="flame" className="size-3.5" /> +
           {ledger.totals.weaponHeat} → <b>{ledger.projectedHeat}</b>
+          {ledger.coolantPod !== undefined && (
+            <small> (Coolant Pod −{ledger.coolantPod})</small>
+          )}
         </span>
       )}
       <span className={styles.chips}>

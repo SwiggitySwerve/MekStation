@@ -19,6 +19,7 @@ import improvePilotingHandler from '@/pages/api/pilots/[id]/improve-piloting';
 import learnTradeHandler from '@/pages/api/pilots/[id]/learn-trade';
 import purchaseAbilityHandler from '@/pages/api/pilots/[id]/purchase-ability';
 import trainCommandSkillHandler from '@/pages/api/pilots/[id]/train-command-skill';
+import trainTradeSkillHandler from '@/pages/api/pilots/[id]/train-trade-skill';
 import campaignRosterHandler from '@/pages/api/pilots/campaign-roster';
 import pilotsHandler from '@/pages/api/pilots/index';
 import { getPilotRepository } from '@/services/pilots';
@@ -32,6 +33,7 @@ const ACTIONS: Readonly<Record<string, NextApiHandler | undefined>> = {
   'learn-trade': learnTradeHandler,
   'purchase-ability': purchaseAbilityHandler,
   'train-command-skill': trainCommandSkillHandler,
+  'train-trade-skill': trainTradeSkillHandler,
 };
 
 export function createVaultPilot(name: string): string {

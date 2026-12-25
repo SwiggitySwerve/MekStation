@@ -35,11 +35,8 @@ import type { OwnedForceMaterializationResult } from './campaignOwnedForceMateri
 import type { MissionArrivals } from './missionArrivals';
 
 import { isBattleEncounter } from '../contracts/contractBattles';
-import {
-  enemyEquipmentOf,
-  enemyForceName,
-  missionBattleTerms,
-} from './battleOpponents';
+import { enemyForceName, missionBattleTerms } from './battleOpponents';
+import { formatScenarioType } from './buildEncounterFromScenario';
 import { ownedPlayerForceUnits } from './campaignOwnedForceMaterialization';
 import {
   encounterExists,
@@ -55,6 +52,7 @@ import {
   attachEncounterForce,
   createAssignedForceWithUnits,
   createConfiguredEncounter,
+  enemyBrings,
   forceToAnswer,
   opponentsFor,
 } from './materializeCampaignMissionEncounter.rest';
@@ -334,6 +332,7 @@ export async function materializeCampaignMissionEncounter({
       // plus mission is stable by then, and a true repeat launch has already
       // returned through the reuse of the existing scenario above.
       battle: terms,
+      ...enemyBrings(campaign, mission, battle),
       ...(await forceToAnswer({
         campaignId: campaign.id,
         playerForceId,
@@ -341,7 +340,6 @@ export async function materializeCampaignMissionEncounter({
         ownLance: rosterUnitsToForceUnits(ownLance),
         fetchImpl,
       })),
-      equipment: enemyEquipmentOf(mission),
       // A contract's later engagements meet other units.
       seed: battle
         ? campaign.id
@@ -352,15 +350,19 @@ export async function materializeCampaignMissionEncounter({
           ].join(':'),
       air,
     });
+    const encounterName = battle
+      ? `${mission?.name}: ${formatScenarioType(battle.scenarioType)}`
+      : (mission?.name ?? `Campaign Mission ${missionId}`);
     const { forceId: opponentForceId } = await createAssignedForceWithUnits({
-      name: enemyForceName(terms.enemy),
+      // The encounter tells it from other forces of that faction in a list.
+      name: `${enemyForceName(terms.enemy)} (${encounterName})`,
       units: [...enemies, ...convoyTrucksIn(battle)],
       fetchImpl,
     });
     const encounterId = await createConfiguredEncounter({
       campaign,
       mission,
-      missionId,
+      name: encounterName,
       battle,
       // The employer's units need room on the map too.
       playerUnits: playerUnits.length + (battle?.allies?.length ?? 0),

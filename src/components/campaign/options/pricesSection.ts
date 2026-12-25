@@ -102,7 +102,7 @@ function changedGroups(
 
 /**
  * What to show of the table, or undefined when the filters leave nothing of
- * it. "Changed From Default" keeps the groups with a value of their own. A
+ * it. "Changed Settings" keeps the groups with a value of their own. A
  * search for a group shows that group; a search that only matches the words of
  * the settings in Prices shows the two root rows.
  */

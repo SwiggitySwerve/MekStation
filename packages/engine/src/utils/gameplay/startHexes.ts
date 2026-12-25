@@ -1,10 +1,11 @@
 /**
- * Where the units of a new battle start when their start hex is impossible.
- * Such a unit takes the nearest hex it can start in, on its own half of the
- * board. MegaMek asks the same of a hex before a unit may deploy there
+ * Where the units of a new battle start when their start hex is impossible, or
+ * shuts a ground vehicle in. Such a unit takes the nearest hex it can start in,
+ * and drive away from, on its own side of the board. MegaMek asks of a hex, too,
+ * that the unit may be in it before it may deploy there
  * (48fcb2f64 AllowedDeploymentHelper.java:92,131, `isLocationProhibited`), but
  * lets the player choose. The rules on deep water (only what floats starts on
- * it), buildings and rocks with no way down are MekStation's own, since here
+ * it), buildings and places with no way out are MekStation's own, since here
  * nobody chose the hex.
  *
  * A force too wide for its row stands in ranks instead (`ranks`).
@@ -33,7 +34,7 @@ import { PLAYER_DEPLOY_ROW } from './deployRows';
 import { nearestHex } from './freeForAllPlacement';
 import { createInitialUnitState } from './gameState/initialization';
 import { getHex } from './hexGrid';
-import { coordToKey, hexesInRange, hexNeighbors } from './hexMath';
+import { coordToKey, hexDistance, hexesInRange, hexNeighbors } from './hexMath';
 import { maximumBuildingHeight } from './lineOfSight.terrain';
 import { getMovementStepCostBreakdown } from './movement/calculations';
 import {
@@ -45,6 +46,7 @@ import { isWaterDepthCostExemptMotive } from './movement/terrainRules';
 import { vehicleTerrainFacts } from './movement/vehicleTerrain';
 import { createGridFromHexTerrain } from './sessionTerrain';
 import { groundedDropShipFootprint, isDropShipUnit } from './unitFootprint';
+import { DEFAULT_SENSOR_RANGE } from './visibility';
 
 interface IStarter {
   readonly movementType: MovementTravelMode;
@@ -107,6 +109,44 @@ function canStartIn(
   return !blocked(hex) && hexNeighbors(hex).some((next) => !blocked(next, hex));
 }
 
+const DRIVES: ReadonlySet<string> = new Set(['tracked', 'wheeled', 'hover']);
+
+/**
+ * Whether a ground vehicle in this hex can drive to a good part of the map:
+ * the hexes it can reach are at least half as many as those of the largest
+ * connected ground. Of two banks of a river each will do; a clearing in heavy
+ * woods will not. Any other unit gets away from everywhere.
+ */
+function waysOut(
+  grid: IHexGrid,
+  { movementType, context, infantry }: IStarter,
+): (hex: IHexCoordinate) => boolean {
+  if (infantry || !DRIVES.has(movementType)) return () => true;
+  const enters = (to: IHexCoordinate, from?: IHexCoordinate) =>
+    getHex(grid, to) !== undefined &&
+    getMovementStepCostBreakdown(grid, to, movementType, from, context)
+      .blockedReason === undefined;
+  const grounds = new Map<string, { size: number }>();
+  let largest = 0;
+  for (const { coord } of grid.hexes.values()) {
+    if (grounds.has(coordToKey(coord)) || !enters(coord)) continue;
+    const ground = { size: 1 };
+    grounds.set(coordToKey(coord), ground);
+    const reached = [coord];
+    for (const hex of reached)
+      for (const next of hexNeighbors(hex)) {
+        const key = coordToKey(next);
+        if (grounds.has(key) || !enters(next, hex)) continue;
+        grounds.set(key, ground);
+        ground.size += 1;
+        reached.push(next);
+      }
+    largest = Math.max(largest, ground.size);
+  }
+  return (hex) =>
+    (grounds.get(coordToKey(hex))?.size ?? 0) * 2 >= Math.max(1, largest);
+}
+
 /**
  * A grounded DropShip needs all seven hexes free of woods, rough, water,
  * rubble, deep snow and buildings, like a wheeled vehicle, and no more than one
@@ -153,7 +193,7 @@ export function startNeeds(
  * it, and in front only when the board ends. Returns the hexes by the unit's
  * index in `placements`, for the units that move.
  */
-export function rankHexes(
+function rankHexes(
   placements: readonly IDeployPlacement[],
   mapRadius: number,
   deployRow = PLAYER_DEPLOY_ROW,
@@ -215,6 +255,17 @@ function ranks(
 export function withStartHexes(
   payload: IGameCreatedPayload,
 ): readonly IGameUnit[] {
+  // A unit inside another stands nowhere: it takes no hex from anybody.
+  const standing = payload.units.filter(({ aboard }) => !aboard);
+  if (standing.length < payload.units.length) {
+    const placed = new Map(
+      withStartHexes({ ...payload, units: standing }).map((unit) => [
+        unit.id,
+        unit,
+      ]),
+    );
+    return payload.units.map((unit) => placed.get(unit.id) ?? unit);
+  }
   const units = ranks(
     payload,
     payload.units.map(({ startHex: _, ...unit }) => unit),
@@ -224,14 +275,36 @@ export function withStartHexes(
   const { mapRadius } = payload.config;
   const grid = createGridFromHexTerrain(mapRadius, payload.hexTerrain);
   const { placements } = readBattleDeployment({ ...payload, units });
+  // Vehicles that move alike share one search of the map.
+  const searched = new Map<string, ReturnType<typeof waysOut>>();
+  const getsAwayFrom = (starter: IStarter) => {
+    const key = JSON.stringify([
+      starter.movementType,
+      starter.context,
+      starter.infantry,
+    ]);
+    const known = searched.get(key) ?? waysOut(grid, starter);
+    searched.set(key, known);
+    return known;
+  };
   const facts = units.map((unit, index) => {
     const { position, facing } = itemAt(placements, index);
     const state = createInitialUnitState(unit, position, facing);
-    return { position, ...startNeeds(grid, unit, state) };
+    const needs = startNeeds(grid, unit, state);
+    return {
+      position,
+      ...needs,
+      possible: needs.allows(position),
+      getsAway: isMovementOccupant(state)
+        ? getsAwayFrom(starterOf(unit))
+        : () => true,
+    };
   });
   const misplaced = [...facts.keys()].filter((index) => {
-    const { position, allows } = itemAt(facts, index);
-    return getHex(grid, position) !== undefined && !allows(position);
+    const { position, possible, getsAway } = itemAt(facts, index);
+    return (
+      getHex(grid, position) !== undefined && !(possible && getsAway(position))
+    );
   });
   if (misplaced.length === 0) return units;
 
@@ -242,31 +315,71 @@ export function withStartHexes(
     for (const cell of itemAt(facts, index).cells(hex))
       taken.add(coordToKey(cell));
   };
-  facts.forEach(({ position }, index) => {
-    if (!misplaced.includes(index)) hold(index, position);
+  // A vehicle that is shut in may have to stay, so its hex is not free either.
+  facts.forEach(({ position, possible }, index) => {
+    if (possible || !misplaced.includes(index)) hold(index, position);
   });
   const board = hexesInRange({ q: 0, r: 0 }, mapRadius);
   const halves = !isFreeForAll(battleSides(units));
+  const nearestStart = (hex: IHexCoordinate, of: readonly number[]) =>
+    Math.min(
+      ...of.map((other) => hexDistance(hex, itemAt(facts, other).position)),
+    );
+  const places = facts.map(({ position }) => position);
   const startHexes = new Map<number, IHexCoordinate>();
   // Ships first: they need seven free hexes together.
   const order = misplaced.toSorted(
     (a, b) => Number(itemAt(facts, b).ship) - Number(itemAt(facts, a).ship),
   );
   for (const index of order) {
-    const { position, cells, allows } = itemAt(facts, index);
-    const best = nearestHex(
-      board,
-      position,
-      (hex) =>
-        cells(hex).every(
-          (cell) =>
-            getHex(grid, cell) !== undefined &&
-            !taken.has(coordToKey(cell)) &&
-            (!halves || cell.r * position.r > 0),
-        ) && allows(hex),
+    const { position, cells, allows, possible, getsAway } = itemAt(
+      facts,
+      index,
     );
+    const { side } = itemAt(units, index);
+    const [friends, enemies] = [true, false].map((own) =>
+      [...facts.keys()].filter(
+        (other) => (itemAt(units, other).side === side) === own,
+      ),
+    ) as [number[], number[]];
+    // Its half of the board; in a free-for-all, nearer to its side's starts.
+    const ownGround = (hex: IHexCoordinate) =>
+      halves
+        ? hex.r * position.r > 0
+        : nearestStart(hex, friends) <= nearestStart(hex, enemies);
+    // Who starts out of sensor range (`hiddenDeployRow`) stays out of it. A
+    // small map has sides within it from the start.
+    const keepsApart = (hex: IHexCoordinate) =>
+      payload.config.deployRow === undefined ||
+      enemies.every(
+        (enemy) =>
+          hexDistance(hex, itemAt(places, enemy)) > DEFAULT_SENSOR_RANGE ||
+          hexDistance(position, itemAt(facts, enemy).position) <=
+            DEFAULT_SENSOR_RANGE,
+      );
+    const nearest = (suits: (hex: IHexCoordinate) => boolean) =>
+      nearestHex(
+        board,
+        position,
+        (hex) =>
+          cells(hex).every(
+            (cell) =>
+              getHex(grid, cell) !== undefined &&
+              !taken.has(coordToKey(cell)) &&
+              ownGround(cell),
+          ) &&
+          suits(hex) &&
+          allows(hex),
+      );
+    // To be shut in is better than to start in sight of others.
+    const best =
+      nearest((hex) => getsAway(hex) && keepsApart(hex)) ??
+      (possible ? undefined : (nearest(keepsApart) ?? nearest(() => true)));
     // A board with no such hex leaves the unit where it was.
-    if (best) startHexes.set(index, best);
+    if (best) {
+      startHexes.set(index, best);
+      places[index] = best;
+    }
     hold(index, best ?? position);
   }
   return units.map((unit, index) => {

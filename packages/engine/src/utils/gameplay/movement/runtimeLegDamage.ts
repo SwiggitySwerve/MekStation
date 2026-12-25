@@ -6,7 +6,6 @@ import type { IMovementCapability, IUnitGameState } from '@/types/gameplay';
 
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 
-import { usesCoreLegDamage } from '../coreRules';
 import { legDamage } from '../legDamage';
 import { withWalkMP } from './movementCapability';
 
@@ -90,24 +89,6 @@ export function withLegDamage(
   }
   left = Math.max(0, Math.min(walkMP, left));
   return { ...withWalkMP(capability, left), legDamageWalkMP: walkMP - left };
-}
-
-/**
- * The units of a battle that plays the Core leg damage house rule know it, so
- * every caller that resolves their movement applies it. The same units
- * otherwise.
- */
-export function withBattleCoreLegDamage(
-  units: Record<string, IUnitGameState>,
-  optionalRules: readonly string[] | undefined,
-): Record<string, IUnitGameState> {
-  if (!usesCoreLegDamage(optionalRules)) return units;
-  return Object.fromEntries(
-    Object.entries(units).map(([id, unit]) => [
-      id,
-      { ...unit, coreLegDamage: true as const },
-    ]),
-  );
 }
 
 /**

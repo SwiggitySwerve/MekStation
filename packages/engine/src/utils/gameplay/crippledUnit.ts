@@ -8,6 +8,7 @@ import {
   SuperHeavyVehicleLocation,
   VehicleLocation,
 } from '@/types/construction/UnitLocation';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 /**
  * Whether a unit is crippled. The Cripple victory condition and Forced
  * Withdrawal both read this one rule.
@@ -131,7 +132,7 @@ function weaponStatus(
     id,
     location: unit.weaponLocationById?.[id],
   }));
-  const bins = unit.ammoState ?? {};
+  const bins = usableAmmo(unit) ?? {};
   const asFought = withoutPassingBlocks(unit);
   return roster.map((weapon) => {
     const facts = entryAt(firepower, weapon.id);

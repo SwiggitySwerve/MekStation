@@ -52,7 +52,7 @@ export interface IUnfinishedSearch {
 /** So many battles are read and checked at a time. */
 const BATCH = 8;
 
-/** "Atlas AS7-D +3", or nothing for a side without units. */
+/** "Atlas AS7-D +3 more", or nothing for a side without units. */
 function sideName(units: readonly IGameUnit[]): string[] {
   const [first, ...rest] = units;
   if (!first) return [];
@@ -116,8 +116,8 @@ async function readMissions(
 
 /**
  * The battles of this browser that wait for the player, the last played first.
- * Of each it reads the first and the last event, and its encounter and campaign
- * where it has them. It writes nothing.
+ * Of each it reads the first and the last event, its stored match, and its
+ * encounter and campaign where it has them. It writes nothing.
  */
 export async function findUnfinishedBattles({
   limit = Infinity,
@@ -162,17 +162,18 @@ export async function findUnfinishedBattles({
       )
         return null;
     }
+    const watched = (await matchLogStorage.getMatchMetadata(matchId))?.watched;
     return {
       id: matchId,
       name: battleName(created),
       turn: Math.max(last.turn, 1),
       phase: phaseName(created, last),
       lastPlayed: lastActivity,
-      href: buildGameSessionRoute(matchId, {
-        campaignId,
-        contractId,
-        scenarioId,
-      }),
+      href: buildGameSessionRoute(
+        matchId,
+        { campaignId, contractId, scenarioId },
+        watched,
+      ),
       ...(encounterId ? { encounterId } : {}),
     };
   };

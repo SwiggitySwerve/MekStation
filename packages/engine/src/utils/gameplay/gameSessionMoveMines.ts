@@ -161,8 +161,10 @@ export function minesOnTheWay(move: IMidMove): IMovesMines {
     ended: IMovementInterruptedPayload | undefined,
   ): IGameSession => {
     if (!last) return session;
+    const walked = walkedTo(move, last);
+    const { roadBonusLost } = ended ?? walked.counted;
     const stopped = ended ?? {
-      ...walkedTo(move, last),
+      ...walked,
       at: declared.to,
       facing: declared.facing,
       mpSpent: declared.mpUsed,
@@ -180,6 +182,7 @@ export function minesOnTheWay(move: IMidMove): IMovesMines {
           facing: stopped.facing,
           hexesMoved: stopped.hexesMoved,
           mpSpent: stopped.mpSpent,
+          ...(roadBonusLost && { roadBonusLost }),
           path: stopped.path,
         },
       }),

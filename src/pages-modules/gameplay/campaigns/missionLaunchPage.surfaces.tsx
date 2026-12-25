@@ -22,6 +22,7 @@ import {
 } from '@/lib/campaign/coop/coopMissionLaunchAttempt';
 import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
 import { buildCampaignCustomizerHref } from '@/lib/campaign/customizer/campaignCustomizerRoute';
+import { battleSetup } from '@/lib/campaign/encounter/buildEncounterFromScenario';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { titleWords } from '@/utils/formatting/titleWords';
 import { generateUUID } from '@/utils/uuid';
@@ -347,6 +348,12 @@ export function CoopMissionLaunchSurface({
               ground={ground}
               own={ownGround}
               map={missionMap(battle, ground, playerUnits)}
+              mission={
+                battle &&
+                battleSetup(battle).victoryConditions.find(
+                  (condition) => condition.mission,
+                )?.mission
+              }
               playerUnits={playerUnits}
               disabled={isLaunching}
               onChange={onGroundChange}

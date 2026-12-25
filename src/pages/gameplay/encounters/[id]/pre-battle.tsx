@@ -62,6 +62,7 @@ import {
   type ILaunchRetry,
 } from '@/pages-modules/gameplay/encounters/usePreBattleLaunch';
 import { usePreBattleSkirmish } from '@/pages-modules/gameplay/encounters/usePreBattleSkirmish';
+import { useStartRides } from '@/pages-modules/gameplay/encounters/useStartRides';
 import { buildGameConfigFromEncounter } from '@/services/encounter/encounterToGameSession';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
@@ -323,6 +324,7 @@ export default function PreBattlePage(): React.ReactElement {
   const launchGameConfig = encounter
     ? buildGameConfigFromEncounter(encounter, launchLinkage)
     : undefined;
+  const mission = recordedMission(launchGameConfig?.victoryConditions);
 
   const {
     playerUnits: skirmishPlayerUnits,
@@ -401,6 +403,21 @@ export default function PreBattlePage(): React.ReactElement {
     router,
   });
 
+  // Its units always need pilots of the vault.
+  const offersSkirmish =
+    !resolvedCampaign.campaignId && !resolvedCampaign.conflict;
+  const edited = encounter && withEdits(encounter);
+  // A campaign battle takes nobody aboard (`transport/carrier.ts`).
+  const aboard = offersSkirmish ? edited?.mapConfig.aboard : undefined;
+  const playerRides = useStartRides(
+    offersSkirmish ? playerForce : undefined,
+    aboard,
+  );
+  const opponentRides = useStartRides(
+    offersSkirmish ? opponentForce : undefined,
+    aboard,
+  );
+
   // Saving a setting reloads the encounter; the open page stays as it is.
   if (!isInitialized || (encountersLoading && !encounter)) {
     // Hydration constraint: this branch is server-rendered, where
@@ -424,26 +441,28 @@ export default function PreBattlePage(): React.ReactElement {
     );
   }
 
-  if (!encounter) {
+  if (!encounter || !edited) {
     return <PreBattleNotFound home={encounterHome(campaignId)} />;
   }
 
-  const edited = withEdits(encounter);
   const hasBothForces = Boolean(
     encounter.playerForce && encounter.opponentForce,
   );
-  // Its units always need pilots of the vault.
-  const offersSkirmish =
-    !resolvedCampaign.campaignId && !resolvedCampaign.conflict;
   const settingsLocked = isResolving || isSkirmishLaunching || !!retry;
-  const arrivalTurns = {
+  const startSettings = {
     arrivals: edited.mapConfig.arrivals,
+    onGround: edited.mapConfig.onGround,
     // A campaign works its arrivals out itself.
     ...(offersSkirmish &&
       !settingsLocked && {
         onArrivals: (arrivals: Readonly<Record<string, number>>) =>
           change({ mapConfig: { ...edited.mapConfig, arrivals } }),
+        onOnGround: (onGround: readonly string[]) =>
+          change({ mapConfig: { ...edited.mapConfig, onGround } }),
+        onAboard: (next: Readonly<Record<string, string>>) =>
+          change({ mapConfig: { ...edited.mapConfig, aboard: next } }),
       }),
+    aboard,
   };
   const breadcrumbs = buildEncounterBreadcrumbs(
     encounter.name,
@@ -483,7 +502,8 @@ export default function PreBattlePage(): React.ReactElement {
                 force={playerForce}
                 side="player"
                 allies={briefedAllies}
-                {...arrivalTurns}
+                rides={playerRides}
+                {...startSettings}
               />
               <ForceCard
                 title="Opponent Force"
@@ -491,7 +511,8 @@ export default function PreBattlePage(): React.ReactElement {
                 forceRef={encounter.opponentForce}
                 force={opponentForce}
                 side="opponent"
-                {...arrivalTurns}
+                rides={opponentRides}
+                {...startSettings}
               />
             </div>
 
@@ -516,6 +537,8 @@ export default function PreBattlePage(): React.ReactElement {
         <MapConfigEditor
           mapConfig={edited.mapConfig}
           disabled={settingsLocked}
+          showMap={!offersSkirmish}
+          mission={mission}
           onChange={(next) => {
             change({ mapConfig: { ...edited.mapConfig, ...next } });
           }}
@@ -554,8 +577,11 @@ export default function PreBattlePage(): React.ReactElement {
             </p>
             <SkirmishLauncher
               encounterId={encounter.id}
-              mapConfig={encounter.mapConfig}
-              mission={recordedMission(launchGameConfig?.victoryConditions)}
+              mapConfig={edited.mapConfig}
+              onNewMap={(mapNumber) =>
+                change({ mapConfig: { ...edited.mapConfig, mapNumber } })
+              }
+              mission={mission}
               pilots={pilots}
               playerUnits={skirmishPlayerUnits}
               opponentUnits={skirmishOpponentUnits}

@@ -36,6 +36,8 @@ import {
   velocityLimits,
   type IFlightSummary,
 } from './flightOrders.model';
+import { LandingButtons, RunwayPanel } from './RunwayOrders';
+import { useFlightDraft } from './useFlightDraft';
 
 export interface IFlightOrdersProps {
   readonly session: IGameSession;
@@ -100,12 +102,14 @@ export function FlightOrders({
   describedBy,
   onCommit,
 }: IFlightOrdersProps): React.ReactElement | null {
-  const draft = useGameplaySelector((state) => state.flightOrders);
-  const setDraft = useGameplaySelector((state) => state.setFlightOrders);
+  const unit = session.currentState.units[unitId];
+  const draft = useFlightDraft(unit);
+  const setFlightOrders = useGameplaySelector((state) => state.setFlightOrders);
   const commitFlight = useGameplaySelector((state) => state.commitFlight);
   const [turnAt, setTurnAt] = useState(0);
-  const unit = session.currentState.units[unitId];
   if (!unit) return null;
+  const setDraft = (orders: IAircraftOrders | null) =>
+    setFlightOrders(orders && { unitId, orders });
 
   const commit =
     onCommit ??
@@ -130,6 +134,20 @@ export function FlightOrders({
       {children}
     </div>
   );
+
+  if (draft?.landing || draft?.takeOff)
+    return frame(
+      <RunwayPanel
+        session={session}
+        grid={grid}
+        unit={unit}
+        orders={draft}
+        disabled={disabled}
+        describedBy={describedBy}
+        onChange={setDraft}
+        onCommit={() => commit(draft)}
+      />,
+    );
 
   const unsteerable = steeringRefusal(unit, grid);
   if (unsteerable)
@@ -336,6 +354,10 @@ export function FlightOrders({
           Fly
         </Button>
         {passButton}
+        <LandingButtons
+          disabled={disabled}
+          onChoose={(landing) => change({ landing })}
+        />
       </div>
     </>,
   );

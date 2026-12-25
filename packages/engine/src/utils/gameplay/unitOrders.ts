@@ -73,6 +73,7 @@ import { UNIT_QUIRK_IDS, hasQuirk } from './quirkModifiers/catalog';
 import { type VariableRangeMode } from './quirkModifiers/types';
 import { shieldStatusLines } from './shields';
 import { shutdownLandingEvents } from './shutdownLanding';
+import { heldDownByShock } from './tasers';
 import { isDropShipUnit } from './unitFootprint';
 
 const ECM_ORDER_MODES = {
@@ -466,12 +467,12 @@ export function unitAfterOrder(
   switch (order) {
     case 'shut-down':
       return { ...unit, shutdown: true, manualShutdown: true };
-    // An EMP still holds the reactor down (Entity.java:1958-1969).
+    // An EMP or a taser still holds the reactor down (Entity.java:1958-1969).
     case 'start-up':
       return {
         ...unit,
         manualShutdown: false,
-        shutdown: (unit.empShutdownTurns ?? 0) > 0,
+        shutdown: (unit.empShutdownTurns ?? 0) > 0 || heldDownByShock(unit),
       };
     case 'dodge':
       return { ...unit, isDodging: true };

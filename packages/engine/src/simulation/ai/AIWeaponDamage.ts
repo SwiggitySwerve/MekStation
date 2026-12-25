@@ -20,6 +20,7 @@ import {
 } from '@/utils/gameplay/damage/targetHeat';
 import { damageThroughBlueShield } from '@/utils/gameplay/gameState/switchedEquipmentState';
 import { averageSmallUnitDamage } from '@/utils/gameplay/smallUnitFire';
+import { shockWorth } from '@/utils/gameplay/tasers';
 
 import type { IAIUnitState, IWeapon } from './types';
 
@@ -43,6 +44,17 @@ function landedDamage(
     : (weapon.damage * hits) / rack;
 }
 
+/** The bin this weapon draws from now. */
+const roundOf = (
+  weapon: IWeapon,
+  attacker: Pick<IAIUnitState, 'ammoState'> | undefined,
+) =>
+  findAvailableAmmoBin(
+    attacker?.ammoState ?? {},
+    selectedAmmoWeaponType(weapon),
+    weapon.id,
+  );
+
 /**
  * How much anti-armor rounds in the bin this weapon draws from change its
  * damage: fewer missiles land, and each does 3 instead of 2 to the locations
@@ -54,11 +66,7 @@ function antiArmorShare(
   attacker: Pick<IAIUnitState, 'ammoState'> | undefined,
 ): number {
   const rack = missileRackSize(weapon.id, weapon.name);
-  const bin = findAvailableAmmoBin(
-    attacker?.ammoState ?? {},
-    selectedAmmoWeaponType(weapon),
-    weapon.id,
-  );
+  const bin = roundOf(weapon, attacker);
   if (rack === undefined || !isAntiArmorBin(bin)) return 1;
   const landed =
     expectedClusterHitsForSize(rack, ANTI_ARMOR_CLUSTER_MODIFIER) /
@@ -74,7 +82,8 @@ function antiArmorShare(
 }
 
 /**
- * What one hit of the weapon does to this target on average. `attacker` says
+ * What one hit of the weapon does to this target on average, a taser's shock
+ * included. `attacker` says
  * which of its weapons fire indirectly at the target and what they are loaded
  * with.
  */
@@ -108,6 +117,7 @@ export function damageAgainst(
           },
           facts: undefined,
           weapon,
+          round: roundOf(weapon, attacker),
           shotsFired: 1,
           clusterRound: false,
           distance: 0,
@@ -116,17 +126,19 @@ export function damageAgainst(
       );
   if (onPlatoon !== undefined && share !== 1)
     return antiArmorPlatoonPoints(onPlatoon);
+  const unit = target.estimatedShotContext?.unit;
   return (
     onPlatoon ??
-    averageThroughShelter(
-      weapon,
-      weapon.damage,
-      undefined,
-      averageHitDamage(
-        { ...weapon, damage },
-        { unitType: target.unitType, combatState },
-      ),
-      shelter,
-    )
+    (unit ? shockWorth(weapon, unit) : 0) +
+      averageThroughShelter(
+        weapon,
+        weapon.damage,
+        undefined,
+        averageHitDamage(
+          { ...weapon, damage },
+          { unitType: target.unitType, combatState },
+        ),
+        shelter,
+      )
   );
 }

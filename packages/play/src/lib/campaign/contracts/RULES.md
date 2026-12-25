@@ -71,11 +71,12 @@ CampaignNewDayManager.java:2230-2258).
   sent, more for a better roll; there are none here, so reinforcements cost
   nothing. In a co-op campaign everybody sent starts on the map and counts. The
   enemy (`selectBattleOpponents`) comes from its faction's table where there is
-  one, at the contract's equipment rating. The percentage is the difficulty option times 85 to 120%, plus 5 points
-  for each level of enemy morale (our own rule). The enemy may have half as many
-  units again as the player, and at least two more (`largestEnemy`, our own
-  rule; MekHQ adds lances until the strength is met). A co-op mission with more
-  than nine player units gets a larger map (`missionMapRadius`).
+  one, at the contract's equipment rating. The percentage is the difficulty
+  option times 85 to 120%, plus 5 points for each level of enemy morale (our own
+  rule). The enemy may have half as many units again as the player, and at least
+  two more (`largestEnemy`, our own rule; MekHQ adds lances until the strength is
+  met). A co-op mission with more than nine player units gets a larger map
+  (`missionMapRadius`).
 - **Reinforcements** (`../encounter/missionArrivals.ts`): a force from outside
   the battle's company rolls once, when the player launches. Until then the page
   shows only the chances. The result is saved on the battle

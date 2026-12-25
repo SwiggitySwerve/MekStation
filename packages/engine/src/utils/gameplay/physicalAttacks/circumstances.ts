@@ -6,6 +6,7 @@ import type { IPhysicalAttackInput } from './types';
 import { hasDedicatedPilot, hasDualCockpitGunner } from '../crewSeats';
 import { determineArc } from '../firingArcs';
 import { isDrivingQuadVee } from '../movement/quadVee';
+import { shieldPunchBonus } from '../shields';
 import {
   calculateDodgeManeuverModifier,
   calculateJumpingJackModifier,
@@ -47,7 +48,9 @@ export function physicalAttackCircumstances(
   | 'targetIsAirborne'
   | 'attackerHasModularArmor'
   | 'attackerTripodPilot'
+  | 'targetIsLarge'
   | 'targetIsLargeSupport'
+  | 'shieldPunchBonus'
   | 'attackerCriticalSlots'
   | 'targetCriticalSlots'
   | 'targetArcFromTorso'
@@ -80,6 +83,7 @@ export function physicalAttackCircumstances(
     ...(attacker.isTripod &&
       hasDedicatedPilot(attacker) && { attackerTripodPilot: true }),
     attackerCriticalSlots: attacker.criticalSlotManifest,
+    shieldPunchBonus: shieldPunchBonus(attacker),
     ...((isDrivingQuadVee(attacker) ||
       normalizedLamConversionMode(attacker.conversionMode) === 'fighter') && {
       attackerOutOfMekMode: true,
@@ -105,7 +109,7 @@ export function physicalAttackCircumstances(
     target.position,
   ).arc;
   const swarm = swarmFacts(attacker, target);
-  const frenzy = frenzyFacts(attacker);
+  const frenzy = frenzyFacts(attacker, target);
   return {
     ...own,
     targetCriticalSlots: target.criticalSlotManifest,
@@ -114,6 +118,7 @@ export function physicalAttackCircumstances(
     ...(target.combatState?.kind === 'vehicle' &&
       vehicleSixSideClass(target.combatState.state.armor, target.unitType) ===
         'large_support' && { targetIsLargeSupport: true }),
+    ...(facts.largeTarget && { targetIsLarge: true }),
     ...(isDrivingQuadVee(target) && { targetIsDrivingQuadVee: true }),
     ...(swarm && { swarm }),
     ...(frenzy && { frenzy }),

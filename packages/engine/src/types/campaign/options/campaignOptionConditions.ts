@@ -255,6 +255,13 @@ export const weeklyBattles = turnedOn(
   (o) => o.useAtBScenarios === true,
   'useAtBScenarios',
 );
+/** The enemy brings vehicles; until then every lance is all 'Mechs. */
+export const enemyVehicles = when(
+  (o) => (o.enemyMixedLances ?? 0) + (o.enemyVehicleLances ?? 0) > 0,
+  `Set ${label('enemyMixedLances')} or ${label('enemyVehicleLances')} above 0 first.`,
+  'enemyMixedLances',
+  'enemyVehicleLances',
+);
 /** A force is stood down from the weekly battles, by people who tire. */
 export const standsDown = inOrder(tires, weeklyBattles);
 export const prisoners = turnedOn(

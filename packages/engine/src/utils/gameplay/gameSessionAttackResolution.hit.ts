@@ -1,16 +1,18 @@
-import type {
-  CombatLocation,
-  IAttackDeclaredPayload,
-  IGameSession,
-  IHexGrid,
-  IWeaponAttackData,
+import {
+  type CombatLocation,
+  GameEventType,
+  type IAttackDeclaredPayload,
+  type IGameSession,
+  type IHexGrid,
+  type IWeaponAttackData,
 } from '@/types/gameplay';
-
 import { entryAt, itemAt } from '@/utils/indexed';
 
 import type { ILiveWeaponCandidate } from './attackLegality';
 import type { calculateFiringArc } from './firingArc';
 
+import { airAttackValue, attackValueGroups } from './aerospace/airDamage';
+import { isInFlight } from './aerospace/flightStatus';
 import { isApolloGuided } from './apolloGuidance';
 import { isExplicitIndirectWeapon } from './attackResolutionLifecycle';
 import { isPopUpMineLauncher } from './battlearmor/popUpMines';
@@ -29,9 +31,14 @@ import {
   popUpMineCriticalModifier,
   weaponHitKind,
 } from './damage/specialArmor';
-import { hitEffect, infernoMissileGroups } from './damage/targetHeat';
+import {
+  hitEffect,
+  infernoMissileGroups,
+  withFlames,
+} from './damage/targetHeat';
 import { iNarcRoundDamage } from './designatorMarkers';
 import { d6RollerFromDice, type D6Roller, type DiceRoller } from './diceTypes';
+import { isFragmentationBin } from './fragmentation';
 import { createAttackResolvedEvent } from './gameEvents';
 import { appendDumpingAmmoExplosions } from './gameSessionAttackResolution.ammoExplosions';
 import {
@@ -66,6 +73,7 @@ import {
 import { effectiveSessionGrid } from './sessionTerrain';
 import { smallUnitDamageGroups } from './smallUnitFire';
 import { getPilotClusterModifier } from './specialWeaponMechanics';
+import { appendTaserShocks, rollTaserHit } from './taserHits';
 import { isDropShipUnit } from './unitFootprint';
 import { sessionCombatState } from './unitRosterTypes';
 import { weaponAttackGeometry } from './weaponAttackDistance';
@@ -121,7 +129,12 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
   const weaponDamage = iNarcRoundDamage(
     input.ammoBinIdForResolved ?? undefined,
     ppcHitDamage(
-      damageAtRange(input.weaponName, input.weaponData.damage, distance),
+      damageAtRange(
+        input.weaponName,
+        input.weaponData.damage,
+        distance,
+        isInFlight(attacker),
+      ),
       input.weaponName,
       holdsCharge(attacker.ppcCapacitors?.[input.weaponId]),
       target,
@@ -131,9 +144,22 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
     ...input.weaponData,
     damage: weaponDamage,
   };
+  const inAir = airAttackValue(
+    {
+      ...input.weaponData,
+      weaponId: input.weaponId,
+      weaponName: input.weaponName,
+      shotsFired: input.shotsFired,
+      clusterRound: input.clusterRound,
+    },
+    input.targetState,
+    distance,
+  );
+  if (inAir) return prepareAirHit(input, inAir);
   const smallUnitGroups = smallUnitDamageGroups({
     attacker,
     target: input.targetState,
+    round: attacker.ammoState?.[input.ammoBinIdForResolved ?? ''],
     facts: attacker.smallUnitWeaponsById?.[input.weaponId],
     weapon: {
       ...input.weaponData,
@@ -309,6 +335,39 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
 }
 
 /**
+ * A hit for the attack value of a gun in the air. A Low Profile target halves
+ * the value itself, and an anti-missile system takes points off it.
+ */
+function prepareAirHit(
+  input: IResolveWeaponHitInput,
+  { value, groups }: NonNullable<ReturnType<typeof airAttackValue>>,
+): ReturnType<typeof prepareWeaponHit> {
+  const { damage } = resolveLowProfileGlancingHit({
+    targetQuirks: input.targetState.unitQuirks,
+    attackRoll: input.attackRollTotal,
+    toHitNumber: input.weaponToHitNumber,
+    damage: value,
+    projectileResolved: false,
+  });
+  const engaged = resolveSelectedAMSCluster({
+    ...input,
+    damage,
+    attackValue: true,
+    incomingArc: input.firingArc,
+  });
+  const landed = engaged?.damage ?? damage;
+  return {
+    session: engaged?.session ?? input.session,
+    prepared: {
+      weaponData: { ...input.weaponData, damage: landed },
+      damageGroups: attackValueGroups(landed, groups),
+      isClusterRack: true,
+      isIndirectFire: false,
+    },
+  };
+}
+
+/**
  * Lower a hit by what the building around the target takes, and record the
  * building's loss. Undefined when no building shields the target.
  */
@@ -333,7 +392,10 @@ function shelterWeaponHit(
   return { damage: left, session: sheltered.session };
 }
 
-/** A hit on a unit that does not use 'Mech locations, stopped by its building. */
+/**
+ * A hit that does nothing: stopped by the building of a unit that does not use
+ * 'Mech locations, or by fragmentation missiles on anything but a platoon.
+ */
 function appendStoppedHit(
   session: IGameSession,
   input: IResolveWeaponHitInput,
@@ -362,8 +424,36 @@ function appendStoppedHit(
 /**
  * Apply every group of a hit in turn, each on the target the last one left,
  * then record them as one shot. Dice per group: location, then its criticals.
+ * A taser rolls for its shock first and gives it last.
  */
 export function applyWeaponHit(
+  input: IResolveWeaponHitInput,
+  prepared: IPreparedWeaponHit,
+): IGameSession {
+  const d6 = input.criticalD6Roller ?? d6RollerFromDice(input.diceRoller);
+  const taser = rollTaserHit(input.session, input, d6);
+  if (!taser) return applyDamageGroups(input, prepared);
+  const struck = applyDamageGroups(
+    input,
+    taser.takesTrooper
+      ? {
+          ...prepared,
+          weaponData: { ...prepared.weaponData, damage: 0 },
+          damageGroups: [0],
+        }
+      : prepared,
+  );
+  return appendTaserShocks(
+    struck,
+    taser,
+    struck.events
+      .slice(input.session.events.length)
+      .find(({ type }) => type === GameEventType.AttackResolved),
+    d6,
+  );
+}
+
+function applyDamageGroups(
   input: IResolveWeaponHitInput,
   prepared: IPreparedWeaponHit,
 ): IGameSession {
@@ -389,6 +479,15 @@ export function applyWeaponHit(
         input.ammoBinIdForResolved,
       ),
     );
+  const { ammoState } = entryAt(
+    input.session.currentState.units,
+    input.attackerId,
+  );
+  if (
+    prepared.weaponData.damage === 0 &&
+    isFragmentationBin(ammoState?.[input.ammoBinIdForResolved ?? ''])
+  )
+    return appendStoppedHit(input.session, input, prepared.weaponData);
   if (damageGroups.length < 2) return applyHitGroup(input, prepared);
   let board = input.session;
   for (const [index, damage] of damageGroups.entries()) {
@@ -511,6 +610,8 @@ function applyHitGroup(
         edgePayload,
       ),
     );
+    // Water takes no damage.
+    if (resolvedWeaponData.onlyLegs) return absorbed;
     return appendAbsorbedCoverDamage(
       absorbed,
       input,
@@ -525,7 +626,11 @@ function applyHitGroup(
       : shelterWeaponHit(currentSession, input, glancing.damage);
   if (shelter) currentSession = shelter.session;
   const { damage, targetHeat } = hitEffect(
-    { ...resolvedWeaponData, damage: shelter?.damage ?? glancing.damage },
+    withFlames(
+      currentSession.currentState.units[input.attackerId],
+      { ...resolvedWeaponData, damage: shelter?.damage ?? glancing.damage },
+      glancing.damage,
+    ),
     input.targetState,
     location,
     d6RollerFromDice(input.diceRoller),
@@ -596,6 +701,7 @@ function applyHitGroup(
   const damageState = {
     ...buildDamageStateFromUnit(
       targetStateForDamage,
+      currentSession.currentState.phase,
       currentSession.currentState.units[input.attackerId]?.position,
     ),
     turn: input.turn,

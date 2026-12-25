@@ -1,7 +1,7 @@
 /** What the player decides about one person on the campaign roster. */
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
-import type { IPilot } from '@/types/pilot/PilotInterfaces';
+import type { IPilot, IPilotSkills } from '@/types/pilot/PilotInterfaces';
 
 import { leaveRefusal } from '@/lib/campaign/fatigue/fatigue';
 import {
@@ -16,6 +16,11 @@ import {
   statusForWounds,
 } from '@/lib/campaign/personnel/statusRules';
 import { secondJobsFor } from '@/lib/campaign/personnel/supportSkills';
+import {
+  keptSkills,
+  learnedSkills,
+  tradeSkillStep,
+} from '@/lib/campaign/personnel/tradeSkills';
 import {
   learnableTrades,
   tradeCost,
@@ -253,16 +258,16 @@ export async function learnTrade(
     )
       return 'They cannot learn that trade.';
     const terms = priceTerms(campaign, entry);
-    const { primaryRole, secondaryRole, trades } = entry;
     record = {
       cost: tradeCost(entry, trade, pilot.skills, terms),
       route: 'learn-trade',
       request: {
         trade,
-        person: { primaryRole, secondaryRole, trades },
+        person: tradesOf(entry),
         campaign: terms,
       },
       gain: (now) => ({
+        ...learnedSkills(now, trade, terms),
         trades: [...(now.trades ?? []), trade],
         secondaryRole: now.secondaryRole ?? trade,
       }),
@@ -273,10 +278,80 @@ export async function learnTrade(
   return record ? payFromRecord(pilotId, record) : result;
 }
 
+/** Train one skill of a later trade by a level, paid from the pilot record. */
+export async function trainTradeSkill(
+  pilotId: string,
+  skill: string,
+): Promise<ICommandActionResult> {
+  let record: ITrainingPrice | undefined;
+  const result = changePerson(pilotId, (entry, { campaign, pilots }) => {
+    const pilot = pilots.get(pilotId);
+    const terms = priceTerms(campaign, entry);
+    const step =
+      pilot && isRosterPilotSalaryEligible(entry)
+        ? tradeSkillStep(entry, skill, pilot.skills, terms)
+        : undefined;
+    if (!step || step.cost === undefined)
+      return 'They cannot train that skill further.';
+    const { cost, value } = step;
+    record = {
+      cost,
+      route: 'train-trade-skill',
+      request: { skill, person: tradesOf(entry), campaign: terms },
+      gain: (now) => ({
+        tradeSkills: { ...now.tradeSkills, [skill]: value - 1 },
+      }),
+      refused: 'The skill was not raised.',
+    };
+    return 'Paying from the pilot record.';
+  });
+  return record ? payFromRecord(pilotId, record) : result;
+}
+
+/**
+ * Before the pilot record's skill is trained: save what the person's later
+ * trades have of it now, so that only the first trade gets better. Returns why
+ * that failed, or undefined.
+ */
+export async function keepLaterTrades(
+  { id, skills }: Pick<IPilot, 'id' | 'skills'>,
+  rating: keyof IPilotSkills,
+): Promise<string | undefined> {
+  const { campaign } = getCampaignStore().getState();
+  const entry = useCampaignRosterStore
+    .getState()
+    .pilots.find(({ pilotId }) => pilotId === id);
+  const kept =
+    campaign && entry && keptSkills(entry, rating, skills, campaign.options);
+  if (!kept?.tradeSkills) return undefined;
+  const { applied, reason } = changePerson(id, () => kept);
+  if (!applied) return reason;
+  const saved = await useCampaignPersistenceStore.getState().saveCampaign();
+  return saved.status === 'saved'
+    ? undefined
+    : 'The campaign could not be saved, so nothing was trained.';
+}
+
+const tradesOf = ({
+  primaryRole,
+  secondaryRole,
+  trades,
+  tradeSkills,
+}: ICampaignRosterEntry) => ({
+  primaryRole,
+  secondaryRole,
+  trades,
+  tradeSkills,
+});
+
 export const priceTerms = (
   { options }: ICampaign,
   { traits }: ICampaignRosterEntry,
-) => ({ xpCostMultiplier: options.xpCostMultiplier, traits });
+) => ({
+  xpCostMultiplier: options.xpCostMultiplier,
+  useTradeSkills: options.useTradeSkills,
+  traits,
+});
 
 export interface ITrainingPrice {
   readonly cost: number;

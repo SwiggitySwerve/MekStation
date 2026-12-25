@@ -13,13 +13,27 @@ import { AUTO_EJECT_OFF } from '../autoEjectOff';
 import { CALLED_SHOTS } from '../calledShotsId';
 import { ATM_GROUPS_OF_SIX } from '../clusterWeapons/atmGroups';
 import {
+  CORE_ANTI_MISSILE,
   CORE_ARTILLERY,
+  CORE_AUTOCANNON_HITS,
+  CORE_C3_UNDER_ECM,
+  CORE_FLAMERS,
+  CORE_CONSCIOUSNESS,
   CORE_IMMOBILE_CHARGE,
+  CORE_JAM_CLEARING,
+  CORE_LARGE_IN_MELEE,
+  CORE_LEGLESS_IMMOBILE,
   CORE_LEG_DAMAGE,
+  CORE_LEG_ROLLS,
+  CORE_PROBE_ECM,
+  CORE_PROBE_SMOKE,
   CORE_SEATBELT,
+  CORE_SHIELD_BLOWS,
+  CORE_STANDING_UP,
+  CORE_STRIKE_PRONE,
   CORE_WATER,
 } from '../coreRules';
-import { GHOST_TARGETS } from '../electronicWarfare/ghostTargets';
+import { GHOST_TARGETS } from '../electronicWarfare/ghostTargetsId';
 import { ECM_LINE_ENDS_ONLY } from '../electronicWarfare/lineRule';
 import { PROBES_SEE_THROUGH_WOODS } from '../electronicWarfare/probeWoodsRule';
 import { START_FIRES } from '../hexFireId';
@@ -49,6 +63,20 @@ const RULE_OF_OPTION = {
   coreSeatbelt: CORE_SEATBELT,
   coreWater: CORE_WATER,
   coreArtillery: CORE_ARTILLERY,
+  coreStandingUp: CORE_STANDING_UP,
+  coreLegRolls: CORE_LEG_ROLLS,
+  coreLeglessImmobile: CORE_LEGLESS_IMMOBILE,
+  coreStrikeProne: CORE_STRIKE_PRONE,
+  coreLargeInMelee: CORE_LARGE_IN_MELEE,
+  coreShieldBlows: CORE_SHIELD_BLOWS,
+  coreJamClearing: CORE_JAM_CLEARING,
+  coreAutocannonHits: CORE_AUTOCANNON_HITS,
+  coreFlamers: CORE_FLAMERS,
+  coreAntiMissile: CORE_ANTI_MISSILE,
+  coreC3UnderEcm: CORE_C3_UNDER_ECM,
+  coreProbeSmoke: CORE_PROBE_SMOKE,
+  coreProbeEcm: CORE_PROBE_ECM,
+  coreConsciousness: CORE_CONSCIOUSNESS,
   walkBackwardsLevels: WALK_BACKWARDS_LEVELS,
   tacopsSprint: TACOPS_SPRINT,
   proneFireWithOneArm: PRONE_FIRE_ONE_ARM,

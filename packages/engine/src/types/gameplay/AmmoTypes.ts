@@ -18,6 +18,7 @@ export type AmmoMunition =
   | 'fragmentation'
   | 'inferno'
   | 'narc-capable'
+  | 'precision'
   | 'semi-guided'
   | 'swarm'
   | 'tandem-charge'
@@ -43,7 +44,7 @@ export interface IAmmoConstructionData {
   readonly isExplosive: boolean;
   /** The one-shot weapon this round belongs to. No other weapon can use it. */
   readonly weaponId?: string;
-  /** The guidance its missiles take. Absent on every other round. */
+  /** What its rounds are made to do. Absent on ordinary ones. */
   readonly munition?: AmmoMunition;
 }
 

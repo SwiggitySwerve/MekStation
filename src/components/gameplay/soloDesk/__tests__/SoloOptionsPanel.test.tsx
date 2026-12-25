@@ -1,5 +1,5 @@
 /**
- * The two campaign options a Solo owner can change, sent as one closed command
+ * The campaign options a Solo owner can change, sent as one closed command
  * at the desk's head.
  */
 import { render, screen } from '@testing-library/react';
@@ -17,7 +17,7 @@ const desk: ISoloOperationDesk = {
   options: { medicalSystem: MedicalSystem.STANDARD, useFatigue: false },
 };
 
-it('shows both options with what they do and sends each change by keyboard', async () => {
+it('shows the options with what they do and sends each change by keyboard', async () => {
   const onSave = jest.fn(() => Promise.resolve(true));
   render(<SoloOptionsPanel desk={desk} busy={false} onSave={onSave} />);
   expect(
@@ -42,6 +42,15 @@ it('shows both options with what they do and sends each change by keyboard', asy
     expected: desk.head,
     medicalSystem: MedicalSystem.ADVANCED,
     useFatigue: false,
+  });
+  const vehicles = screen.getByRole('switch', { name: 'Enemy Vehicles' });
+  expect(vehicles).toHaveAccessibleDescription(/tanks and VTOLs/);
+  await userEvent.click(vehicles);
+  expect(onSave).toHaveBeenLastCalledWith({
+    kind: 'SetOptions',
+    expected: desk.head,
+    ...desk.options,
+    enemyVehicles: true,
   });
 });
 

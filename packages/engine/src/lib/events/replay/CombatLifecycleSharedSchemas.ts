@@ -330,6 +330,7 @@ const ammoConstructionInitSchema = z
         'fragmentation',
         'inferno',
         'narc-capable',
+        'precision',
         'semi-guided',
         'swarm',
         'tandem-charge',
@@ -405,6 +406,8 @@ const aerospaceInitSchema = z
       .optional(),
     dogfightWith: z.string().optional(),
     spheroid: z.literal(true).optional(),
+    vstol: z.literal(true).optional(),
+    stol: z.literal(true).optional(),
   })
   .strict();
 
@@ -610,6 +613,7 @@ const protoMechInitSchema = z
     hasMyomerBooster: z.literal(true).optional(),
     hasPartialWing: z.literal(true).optional(),
     meleeSystem: z.enum(['standard', 'quad']).optional(),
+    dischargeArmor: z.literal(true).optional(),
   })
   .strict();
 
@@ -813,6 +817,7 @@ export const gameUnitSchema = z
             'trooper',
             'support',
           ]),
+          trooper: z.string().optional(),
           damagePerTrooper: finiteNumber.optional(),
           burst: z.boolean().optional(),
           prostheticDamage: finiteNumber.optional(),

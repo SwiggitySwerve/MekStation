@@ -84,6 +84,11 @@ export interface IC3Network {
 export interface IC3NetworkState {
   /** All active C3 networks on the battlefield */
   readonly networks: readonly IC3Network[];
+  /**
+   * The networks as they would be with no ECM on the field. Set only when the
+   * battle plays the Core house rule, under which a jammed link still helps.
+   */
+  readonly withoutEcm?: readonly IC3Network[];
 }
 
 export interface IC3EquipmentNetworkFormationResult {
@@ -101,6 +106,8 @@ export interface IC3TargetingResult {
   readonly spotterId: string | null;
   /** Distance from spotter to target */
   readonly spotterRange: number | null;
+  /** Enemy ECM jams the spotter's data: the Core rule halves the help. */
+  readonly underEcm?: true;
   /** Reason if benefit was denied */
   readonly denialReason: string | null;
 }

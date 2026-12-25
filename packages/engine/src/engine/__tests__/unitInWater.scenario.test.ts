@@ -21,12 +21,14 @@ import { unitWaterDepth } from '@/utils/gameplay/unitInWater';
 
 import { toAIUnitState } from '../GameEngine.helpers';
 import { catalogBattle, type ICatalogBattle } from './catalogBattle';
+import { flood } from './flood';
 import { duel, strike } from './meleeBattle';
 import { runPhysicalAttackForUnit } from './runPhysicalAttackForUnit';
 import { hasFallen } from './unitCircumstances';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
-const JAVELIN = 'battlemechs/2-star-league/standard/Javelin JVN-10U';
+/** Its short-range torpedoes are in the legs, the long-range ones above. */
+const HATAMOTO = 'battlemechs/5-civil-war/standard/Hatamoto-Kaeru HTM-35X';
 const HOVER = 'vehicles/Saracen Medium Hover Tank';
 const TANK = 'vehicles/Manticore Heavy Tank';
 const SUBMARINE = 'vehicles/Neptune Submarine (LRT)';
@@ -53,13 +55,8 @@ function under(
 }
 
 /** Two units three hexes apart, in depth 1 as far as the eye can see. */
-function afloat(attacker: string, target: string): ICatalogBattle {
-  const battle = catalogBattle(attacker, 3, target);
-  const { hexes } = battle.session.getGrid();
-  const terrain = JSON.stringify([water(1)]);
-  for (const [key, hex] of hexes) hexes.set(key, { ...hex, terrain });
-  return battle;
-}
+const afloat = (attacker: string, target: string): ICatalogBattle =>
+  flood(catalogBattle(attacker, 3, target));
 
 it.each([
   ["a 'Mech on the bottom", ATLAS, [water(2)], 2],
@@ -121,7 +118,8 @@ describe('a torpedo', () => {
     const battle = afloat(shooter, target);
     for (const [id, terrain] of Object.entries(places))
       under(battle, id as Side, terrain);
-    const launcher = battle.attacker.weapons.find((w) => w.isTorpedo)!;
+    const weapons = battle.session.getUnitWeapons('attacker');
+    const launcher = weapons.find((w) => w.isTorpedo)!;
     const forecast = weaponOptions(
       battle.session.getSession(),
       battle.session.getGrid(),
@@ -130,7 +128,7 @@ describe('a torpedo', () => {
     ).find((option) => option.id === launcher.id)!;
     const { units } = battle.session.getSession().currentState;
     const computer = createWeaponPlanningLegalityCheck(
-      toAIUnitState(units.attacker, battle.attacker.weapons, 4),
+      toAIUnitState(units.attacker, weapons, 4),
       toAIUnitState(units.target, battle.target.weapons, 4),
       { grid: battle.session.getGrid() },
     )(launcher);
@@ -152,9 +150,17 @@ describe('a torpedo', () => {
     refused: 'Weapon can only fire underwater.',
   };
 
+  const MISSED = { ...REFUSED, refused: 'Weapon underwater, but not target.' };
+
   it.each([
-    ["reaches a 'Mech standing in the water", JAVELIN, ATLAS, {}, FIRES],
-    ['reaches a submarine', JAVELIN, SUBMARINE, {}, FIRES],
+    ["reaches a 'Mech standing in the water", HATAMOTO, ATLAS, {}, FIRES],
+    [
+      'reaches a submarine from the bottom',
+      HATAMOTO,
+      SUBMARINE,
+      { attacker: [water(2)] },
+      FIRES,
+    ],
     ['leaves a submarine', SUBMARINE, ATLAS, {}, FIRES],
     [
       'leaves a submarine under a bridge',
@@ -163,17 +169,17 @@ describe('a torpedo', () => {
       { attacker: [water(1), BRIDGE] },
       FIRES,
     ],
-    ['passes under a hovercraft', JAVELIN, HOVER, {}, REFUSED],
+    ['passes under a hovercraft', HATAMOTO, HOVER, {}, MISSED],
     [
       "does not reach a 'Mech on the ice",
-      JAVELIN,
+      HATAMOTO,
       ATLAS,
       { target: [water(1), ICE] },
-      REFUSED,
+      MISSED,
     ],
     [
       "does not leave a 'Mech on the ice",
-      JAVELIN,
+      HATAMOTO,
       ATLAS,
       { attacker: [water(1), ICE] },
       REFUSED,

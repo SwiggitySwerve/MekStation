@@ -31,12 +31,21 @@ import {
   type IAerospaceCombatState,
 } from './aerospace/state';
 import { resolveAircraftExplosionPilotDamage } from './ammoTracking/pilotDamage';
+import { GUN_DAMAGED } from './autocannonHolds';
 import { isPopUpMineLauncher } from './battlearmor/popUpMines';
 import { PILOT_DEATH_WOUND_THRESHOLD } from './damage/constants';
-import { resolvePilotConsciousnessCheck } from './damage/pilot';
+import {
+  consciousnessOptions,
+  resolvePilotConsciousnessCheck,
+} from './damage/pilot';
 import { tracksHeat } from './damage/plasmaCannon';
 import { weaponHitKind } from './damage/specialArmor';
-import { hitEffect, infernoTriples, isInfernoShot } from './damage/targetHeat';
+import {
+  hitEffect,
+  infernoTriples,
+  isInfernoShot,
+  withFlames,
+} from './damage/targetHeat';
 import {
   hasAutomaticSeat,
   recordedBattlefield,
@@ -195,7 +204,9 @@ export function emitAerospaceAttackHit(
   // Large craft ignore infernos (TWGameManager.java:7690-7695).
   const ignored = largeCraft && inferno;
   const { damage, targetHeat } = hitEffect(
-    ignored ? { ...input.weaponData, damage: 0 } : input.weaponData,
+    ignored
+      ? { ...input.weaponData, damage: 0 }
+      : withFlames(input.attackerState, input.weaponData),
     input.targetState,
     arcKey,
     diceRoller,
@@ -319,6 +330,7 @@ function emitEjection(
 ): IUnitGameState {
   const recorded = recordedBattlefield(output.history, {});
   const ejection = resolveEjection(unit, {
+    phase: output.phase,
     ...recorded,
     grid: grid ?? recorded.grid,
     reason: 'automatic',
@@ -379,8 +391,8 @@ function emitLostParts(
     slot,
     type,
     name,
-    gun ? 'weapon_destroyed' : 'heat_sink_destroyed',
-    true,
+    gun?.holds ? GUN_DAMAGED : gun ? 'weapon_destroyed' : 'heat_sink_destroyed',
+    !gun?.holds,
     undefined,
     undefined,
     gun?.id,
@@ -393,6 +405,7 @@ function emitLostParts(
           payload: { ...resolved.payload, explosionDamage: gun.explosion },
         },
   );
+  if (gun?.holds) return;
   output.emit(
     createComponentDestroyedEvent(
       output.gameId,
@@ -431,12 +444,7 @@ function emitPilotHit(
     abilities,
     d6Roller,
     unit.pilotToughness,
-    {
-      edgePointsRemaining: unit.edgePointsRemaining,
-      turn: output.turn,
-      unitId: unit.id,
-      pilotConscious: unit.pilotConscious,
-    },
+    consciousnessOptions(unit, output.turn, output.phase),
   );
   output.emit(
     createPilotHitEvent({

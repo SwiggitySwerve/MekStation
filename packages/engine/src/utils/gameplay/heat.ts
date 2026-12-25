@@ -30,6 +30,7 @@ import {
 } from './gameState/switchedEquipmentState';
 import { isLegLocation } from './hitLocation';
 import { radicalHeatSinkDamageHeat } from './radicalHeatSinks';
+import { shockInterferenceHeat } from './tasers';
 import { terrainFeaturesFromString } from './terrainEncoding';
 
 /** Capacity before terrain or environmental modifiers. */
@@ -69,7 +70,7 @@ export function engineHitHeat(unit: IUnitGameState): number {
 
 /**
  * Heat the coming heat phase adds whatever the unit does: engine damage,
- * stealth armor, EMP interference, PPC capacitors and switched on vibroblades. Forecasts add it to
+ * stealth armor, EMP and taser interference, PPC capacitors and switched on vibroblades. Forecasts add it to
  * the heat of moving and firing.
  */
 export function standingHeat(unit: IUnitGameState): number {
@@ -77,6 +78,7 @@ export function standingHeat(unit: IUnitGameState): number {
     engineHitHeat(unit) +
     stealthArmorHeat(unit) +
     empInterferenceHeat(unit) +
+    shockInterferenceHeat(unit) +
     ppcCapacitorHeat(unit) +
     vibrobladeHeat(unit) +
     radicalHeatSinkDamageHeat(unit, false)

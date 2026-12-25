@@ -23,6 +23,7 @@ import {
 import { createMinimalGrid } from '../GameEngine.helpers';
 import {
   catalogBattle,
+  type CatalogUnitFile,
   type ICatalogBattle,
   type ICatalogBattleSetting,
   readCatalogUnit,
@@ -267,6 +268,61 @@ describe('cluster rounds', () => {
       expect(total(battle.fire([], [6, 6]).events)).toBe(times);
     },
   );
+});
+
+// AreaEffectHelper.java:553-592, 885-897.
+describe('cluster missiles of an Arrow IV', () => {
+  const CARRIER = 'vehicles/Testudo Siege Tank';
+
+  /** The tank with only cluster missiles aboard, or only standard ones. */
+  function carrier(cluster: boolean): CatalogUnitFile {
+    const unit = readCatalogUnit(CARRIER);
+    return JSON.parse(
+      JSON.stringify(unit).replaceAll(
+        /isarrowiv(?:cluster)?ammo/g,
+        cluster ? 'isarrowivclusterammo' : 'isarrowivammo',
+      ),
+    ) as CatalogUnitFile;
+  }
+
+  function salvo(
+    cluster: boolean,
+    target?: string,
+    setting?: ICatalogBattleSetting,
+  ) {
+    const battle = catalogBattle(carrier(cluster), 10, target, [], setting);
+    const { q, r } = targetHex(battle);
+    order(battle, { q: q + 1, r });
+    return battle.fire([], [6, 6]).events;
+  }
+
+  it('do what a standard missile does to a machine', () => {
+    expect(shot(salvo(true))).toMatchObject({ round: 'cluster', damage: 20 });
+    expect(shot(salvo(false)).round).toBeUndefined();
+    expect(total(salvo(true))).toBe(total(salvo(false)));
+  });
+
+  it('meet infantry in woods as in the open', () => {
+    const at = targetHex(catalogBattle(carrier(true), 10));
+    const woods = { woods: [at] };
+    const inWoods = total(salvo(true, PLATOON, woods));
+    expect(inWoods).toBe(total(salvo(true, PLATOON)));
+    expect(inWoods).toBeGreaterThan(total(salvo(false, PLATOON, woods)));
+  });
+
+  it('land as cluster missiles turns after an indirect shot', () => {
+    const battle = catalogBattle(carrier(true), 20);
+    order(battle, targetHex(battle));
+    battle.fire([], []);
+    battle.load([6, 6]);
+    battle.nextWeaponPhase();
+    battle.load([6, 6]);
+    battle.nextWeaponPhase();
+    expect(shot(battle.session.getSession().events)).toMatchObject({
+      round: 'cluster',
+      damage: 20,
+    });
+  });
 });
 
 // AreaEffectHelper.java:593-673, 899-920, TWGameManager.java:32141.
