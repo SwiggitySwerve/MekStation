@@ -232,21 +232,6 @@ export class ServerMatchBroadcaster {
   };
 
   /**
-   * Snapshot the current socket count. Test/observability hook.
-   */
-  count = (): number => {
-    return this.sockets.size;
-  };
-
-  /**
-   * Snapshot the registered sockets. Returned as an array so callers
-   * can iterate without observing concurrent mutations to the set.
-   */
-  snapshot = (): readonly IMatchSocket[] => {
-    return Array.from(this.sockets);
-  };
-
-  /**
    * Send to every attached socket. Failures (closed socket, etc.) are
    * swallowed — the heartbeat timer will reap dead sockets.
    */

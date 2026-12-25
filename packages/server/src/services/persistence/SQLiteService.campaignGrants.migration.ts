@@ -26,7 +26,7 @@ const identityUnchanged = [
 ].join('\n      AND ');
 
 /**
- * Source-instance campaign grants (design D5, task 2.1).
+ * Source-instance campaign grants.
  *
  * ADDITIVE ONLY: one new table, no foreign keys into journal, audit,
  * delivery-epoch, or campaign tables, and no column or trigger changes

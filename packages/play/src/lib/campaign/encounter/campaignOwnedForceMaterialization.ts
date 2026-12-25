@@ -1,5 +1,5 @@
 /**
- * Authoritative owned-force materialization (umbrella task 10.3).
+ * Authoritative owned-force materialization.
  *
  * Scenario materialization builds its player force from a flat roster
  * list handed in by the caller. That list has no branch, no revision and
@@ -33,7 +33,7 @@
  * shipped co-op doctrine, not a shortcut - `composeCoopEncounter` builds
  * "ONE IEncounter whose force roster is the union of both players'
  * selected forces, all assigned to the SAME side against the encounter's
- * OpFor" (add-coop-campaign-play D1), and `IEncounter` carries a single
+ * OpFor", and `IEncounter` carries a single
  * `playerForceId`. Per-slot attribution survives on the returned units so
  * seat/unit-ownership validation can still reject a cross-player intent.
  */

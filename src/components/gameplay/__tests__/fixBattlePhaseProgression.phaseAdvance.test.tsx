@@ -62,7 +62,7 @@ const adapterModule = jest.requireMock(
 };
 const mockAdaptUnit = adapterModule.__mockAdaptUnit;
 
-const MAP_RADIUS = 7;
+const MAP_RADIUS = 5;
 
 if (typeof globalThis.structuredClone === 'undefined') {
   Object.defineProperty(globalThis, 'structuredClone', {

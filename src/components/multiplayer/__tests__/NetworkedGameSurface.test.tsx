@@ -64,7 +64,7 @@ import { useNativeDialogStub } from './nativeDialog.test-support';
 function buildAuthoritativeSession(): IGameSession {
   let session = createGameSession(
     {
-      mapRadius: 6,
+      mapRadius: 4,
       turnLimit: 0,
       victoryConditions: ['elimination'],
       optionalRules: [],
@@ -103,7 +103,7 @@ function buildServerPhaseSession(sequencedTurns = false): IGameSession {
   return startGame(
     createGameSession(
       {
-        mapRadius: 6,
+        mapRadius: 4,
         turnLimit: 0,
         victoryConditions: ['elimination'],
         optionalRules: [],

@@ -1,9 +1,9 @@
 /**
- * ServerMatchHostOutcomePublisher — the Wave 5 server-side
+ * ServerMatchHostOutcomePublisher — the server-side
  * `CombatOutcomeReady` publish safety net for one `ServerMatchHost`.
  *
  * Why a separate collaborator: outcome publishing is a self-contained
- * Wave 5 responsibility with its own idempotency guard. Extracting it
+ * responsibility with its own idempotency guard. Extracting it
  * keeps `ServerMatchHost` a thin orchestrator while preserving the
  * exact double-emit protection — the host now owns one of these and
  * calls `tryPublish()` from `closeMatch` and the `ForfeitMatch` path.

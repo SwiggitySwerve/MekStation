@@ -76,9 +76,7 @@ export class InMemoryPlayerStore implements IPlayerStore {
   };
 }
 
-// =============================================================================
 // Singleton accessor (mirrors InMemoryMatchStore)
-// =============================================================================
 
 const PLAYER_STORE_SINGLETON_KEY = Symbol.for(
   'mekstation.multiplayer.playerStore',

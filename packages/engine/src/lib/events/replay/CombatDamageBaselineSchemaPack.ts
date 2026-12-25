@@ -1,7 +1,6 @@
 import { z } from 'zod';
 /**
- * Combat damage, heat, and critical baseline schema pack (replay-safety
- * PR 7).
+ * Combat damage, heat, and critical baseline schema pack.
  *
  * Strict concrete v1 payload schemas for the thirteen damage/heat/critical
  * discriminants the frozen schema-pack-inventory row assigns to this
@@ -262,6 +261,10 @@ const COMBAT_DAMAGE_PAYLOAD_SCHEMAS = {
       location: z.string(),
       roll: finiteNumber.optional(),
       target: finiteNumber.optional(),
+      edgeTrigger: z.string().optional(),
+      edgePointsRemaining: finiteNumber.optional(),
+      edgeSupersededRoll: finiteNumber.optional(),
+      held: z.literal(true).optional(),
     })
     .strict(),
   [GameEventType.TransferDamage]: z

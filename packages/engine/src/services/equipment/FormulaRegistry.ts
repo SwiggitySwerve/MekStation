@@ -176,9 +176,7 @@ export class FormulaRegistry implements IFormulaRegistry {
     return Array.from(this.customFormulas.keys());
   };
 
-  // ============================================================================
   // PERSISTENCE HELPERS
-  // ============================================================================
 
   private async saveCustomFormula(
     equipmentId: string,

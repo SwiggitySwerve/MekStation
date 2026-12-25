@@ -322,6 +322,7 @@ function EquipmentBrowserContent({
           <div className="flex gap-1">
             <Button
               aria-label="First page"
+              className="pointer-coarse:min-w-11"
               disabled={isLoading || currentPage <= 1}
               onClick={() => browser.setPage(1)}
             >
@@ -329,6 +330,7 @@ function EquipmentBrowserContent({
             </Button>
             <Button
               aria-label="Previous page"
+              className="pointer-coarse:min-w-11"
               disabled={isLoading || currentPage <= 1}
               onClick={() => browser.setPage(Math.max(1, currentPage - 1))}
             >
@@ -336,6 +338,7 @@ function EquipmentBrowserContent({
             </Button>
             <Button
               aria-label="Next page"
+              className="pointer-coarse:min-w-11"
               disabled={isLoading || currentPage >= lastPage}
               onClick={() =>
                 browser.setPage(Math.min(lastPage, currentPage + 1))
@@ -345,6 +348,7 @@ function EquipmentBrowserContent({
             </Button>
             <Button
               aria-label="Last page"
+              className="pointer-coarse:min-w-11"
               disabled={isLoading || currentPage >= lastPage}
               onClick={() => browser.setPage(lastPage)}
             >

@@ -17,5 +17,5 @@ export * from './VaultSharingTypes';
 // 4. Contact: Contact, VaultFolder types
 export * from './VaultContactTypes';
 
-// 5. Sync: ChangeLog, SyncState, P2P types
+// 5. Sync: ChangeLog, P2P types
 export * from './VaultSyncTypes';

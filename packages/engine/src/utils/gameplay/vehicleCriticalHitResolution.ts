@@ -49,9 +49,7 @@ const VEHICLE_CRIT_ROLL_TABLE: readonly {
   { maxRoll: 12, kind: 'ammo_explosion' },
 ];
 
-// =============================================================================
 // Crit Table
-// =============================================================================
 
 /**
  * Vehicle 2d6 crit table (spec delta, authoritative):
@@ -92,9 +90,7 @@ export function rollVehicleCrit(
   return vehicleCritFromRoll(dicePair(rolled));
 }
 
-// =============================================================================
 // Crit Effect Application
-// =============================================================================
 
 interface IVehicleCritEffectContext {
   /** Engine type of the target (governs fuel-tank reroll). */
@@ -221,9 +217,7 @@ export function applyVehicleCritEffect(
   };
 }
 
-// =============================================================================
 // Turret Lock
-// =============================================================================
 
 /**
  * Apply a "turret locked" critical to the primary (or secondary) turret.
@@ -253,9 +247,7 @@ export function applyTurretJam(
     : applyTurretLocked(state, secondary);
 }
 
-// =============================================================================
 // Per-kind effect helpers
-// =============================================================================
 
 /** Driver/pilot wound counter; the second hit kills the crew. */
 function applyDriverHit(state: IVehicleCombatState): IVehicleCombatState {

@@ -58,9 +58,7 @@ export { createContract };
 export type { ICampaignOptions, TurnoverFrequency } from './CampaignOptions';
 export { createDefaultCampaignOptions } from './createDefaultCampaignOptions';
 
-// =============================================================================
 // Campaign Interface
-// =============================================================================
 
 /**
  * A journey a co-op host's clock made before its work was done: `days` days
@@ -345,10 +343,6 @@ export interface ICampaign {
   readonly capturedRansomOffer?: ICapturedRansomOffer;
 }
 
-// =============================================================================
-// Helper Functions
-// =============================================================================
-
 /**
  * Gets all unit IDs from all forces in the campaign.
  *
@@ -397,9 +391,7 @@ export function getMissionsByStatus(
   );
 }
 
-// =============================================================================
 // Factory Functions
-// =============================================================================
 
 /**
  * Creates a new campaign with default values.

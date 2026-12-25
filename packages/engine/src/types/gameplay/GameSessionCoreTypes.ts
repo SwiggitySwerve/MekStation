@@ -4,9 +4,7 @@
 
 import type { MovementType } from './HexGridInterfaces';
 
-// =============================================================================
 // Enums
-// =============================================================================
 
 /**
  * Game session lifecycle states.
@@ -433,9 +431,7 @@ export enum ReplaySource {
   Encounter = 'encounter',
 }
 
-// =============================================================================
 // Networked Game Intents
-// =============================================================================
 
 /**
  * Guest-to-host intent types for networked 1v1 game sessions.
@@ -533,7 +529,7 @@ export interface IGameEventBase {
    * "dissipation") and pilot-hit events ("head_hit"|"ammo_explosion"|...).
    *
    * Optional so legacy NDJSON streams written before this field landed
-   * replay unchanged. Per add-replay-library: consumers may infer
+   * replay unchanged. Consumers may infer
    * `ReplaySource.Swarm` for files discovered under the legacy
    * `simulation-reports/games/<ts>/` flat layout.
    */
@@ -565,9 +561,7 @@ export type HeatVisualThreshold =
   | 'overheat'
   | 'critical';
 
-// =============================================================================
 // Combat Morale
-// =============================================================================
 
 /**
  * The seven-level ordinal morale scale, ordered worst → best. Reuses the

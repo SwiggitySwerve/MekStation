@@ -1,6 +1,5 @@
 /**
- * Browser assigned-design admission for campaign readiness and launch
- * (preserve-design-and-campaign-unit-identity task 1.2.2).
+ * Browser assigned-design admission for campaign readiness and launch.
  *
  * A roster unit whose library design was deleted, or whose canonical ref
  * left the catalog, still has the construction the campaign stored for

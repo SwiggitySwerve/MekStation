@@ -9,9 +9,7 @@
 
 import type { RandomFn } from './battleChance';
 
-// =============================================================================
 // OpFor BV Calculation
-// =============================================================================
 
 /**
  * Calculate the target Battle Value for the opposing force.

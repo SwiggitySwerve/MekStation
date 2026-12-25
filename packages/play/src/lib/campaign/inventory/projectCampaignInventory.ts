@@ -1,7 +1,7 @@
 /**
  * Campaign inventory projection
  *
- * Per `add-campaign-combat-loop` D5: `projectCampaignInventory` is a
+ * `projectCampaignInventory` is a
  * pure function that reads the campaign's repair tickets, salvage
  * allocations, and roster pilot injury state and assembles the frozen
  * `ICampaignInventory` the bay UI (CP2a) renders.
@@ -34,9 +34,7 @@ import {
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { isTrooperLocation } from '@/utils/gameplay/infantry/smallUnitLocations';
 
-// =============================================================================
 // Repair Bay Projection
-// =============================================================================
 
 /** Terminal tickets stay in history only while their source can still be replayed. */
 export function projectRepairBay(
@@ -59,9 +57,7 @@ export function projectRepairBay(
   }));
 }
 
-// =============================================================================
 // Salvage Bay Projection
-// =============================================================================
 
 /**
  * Map an `ISalvageCandidate` disposition onto the frozen two-value bay
@@ -95,9 +91,7 @@ function projectSalvageBay(
   }));
 }
 
-// =============================================================================
 // Medical Bay Projection
-// =============================================================================
 
 /**
  * Map a roster entry's `CampaignPilotStatus` onto the frozen injury
@@ -174,9 +168,7 @@ function projectMedicalBay(
   return items;
 }
 
-// =============================================================================
 // Summary
-// =============================================================================
 
 /** Repair rows and every caller's totals share the same projection owner. */
 export function summarizeRepairBay(
@@ -209,9 +201,7 @@ function buildSummary(
   };
 }
 
-// =============================================================================
 // Projection Entry Point
-// =============================================================================
 
 /**
  * Project an `ICampaignInventory` from a campaign's post-battle state.

@@ -49,9 +49,7 @@ export function isGameSession(obj: unknown): obj is IGameSession {
   );
 }
 
-// =============================================================================
 // Side Ownership (Networked 1v1)
-// =============================================================================
 
 /**
  * Returns true when the local

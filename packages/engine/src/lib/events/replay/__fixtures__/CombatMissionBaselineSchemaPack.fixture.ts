@@ -1,6 +1,6 @@
 /**
  * Valid per-variant payload fixtures for the combat terrain/mission/
- * morale/withdrawal baseline schema pack (replay-safety PR 9B).
+ * morale/withdrawal baseline schema pack.
  *
  * The `command_result_published` fixture stores the projected
  * player-safe command-result envelope with a domain-specific JSON

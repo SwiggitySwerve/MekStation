@@ -219,8 +219,8 @@ export function terrainFeatureMovementCost(input: {
 
 /**
  * MP the pilot's abilities take off a hex's terrain cost. MegaMek
- * 48fcb2f64a1b Terrain.java:404-578 (`movementCost`); it has jungle too,
- * which this game's maps do not.
+ * 48fcb2f64a1b Terrain.java:404-578 (`movementCost`); woods and jungle
+ * give the same relief.
  */
 function pilotTerrainRelief(
   terrain: TerrainType,
@@ -236,7 +236,8 @@ function pilotTerrainRelief(
         footCavalryRelief(context)
       );
     case TerrainType.LightWoods:
-    case TerrainType.HeavyWoods: {
+    case TerrainType.HeavyWoods:
+    case TerrainType.Jungle: {
       const mimics =
         context.animalMimicGait === true &&
         context.movementTerrainProfile !== 'infantry' &&
@@ -260,8 +261,8 @@ function pilotTerrainRelief(
   }
 }
 
-/** Foot Cavalry spares leg movers 1 MP in rough, rubble and woods
- * (Terrain.java:441,464,580). */
+/** Foot Cavalry spares leg movers 1 MP in rough, rubble, woods
+ * and jungle (Terrain.java:441,464,580). */
 function footCavalryRelief(context: IMovementCostContext): number {
   return context.infantryTraits?.legs === true &&
     hasSPA(context.pilotAbilities ?? [], 'foot_cav')

@@ -5,8 +5,7 @@
  * events it implies, then exposes the suffix the engine still needs to
  * append. Because the derivation is a pure function of the log, the
  * pass is fully idempotent — running it twice appends nothing the
- * second time, and replaying the log reconstructs morale exactly
- * (per `add-combat-morale-and-withdrawal` design D2).
+ * second time, and replaying the log reconstructs morale exactly.
  */
 
 import {

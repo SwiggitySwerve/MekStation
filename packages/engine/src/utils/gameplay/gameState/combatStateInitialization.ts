@@ -27,9 +27,8 @@ type CombatStateBuilder = (
 ) => CombatStateEnvelope;
 type RequiredField = readonly [name: string, value: unknown];
 
-// Per Council #1 / wire-combat-behavior-dispatch: supported non-mech unit
-// families must seed a combatState envelope at session creation and throw
-// loudly when required construction input is missing.
+// Supported non-mech unit families must seed a combatState envelope at session
+// creation and throw loudly when required construction input is missing.
 const COMBAT_STATE_BUILDERS: Readonly<
   Partial<Record<UnitType, CombatStateBuilder>>
 > = {

@@ -1,15 +1,12 @@
 /**
  * SideKeyedAIPlayer — per-side AI dispatch wrapper.
  *
- * Phase 5 additive extension: wraps two `IAIPlayer` instances and routes
- * decisions to the correct player based on the unit's side. The dispatch
- * key is the `unitId` prefix ("player-" vs "opponent-") because the current
- * `IAIUnitState` interface does not carry an explicit side field.
+ * Wraps two `IAIPlayer` instances and routes decisions to the correct player
+ * based on the unit's side. The dispatch key is the `unitId` prefix ("player-"
+ * vs "opponent-") because the current `IAIUnitState` interface does not carry
+ * an explicit side field.
  *
- * This wrapper is additive — it does NOT modify `SimulationRunner`,
- * `BotPlayer`, or any Phase 1-4 file.
- *
- * Usage (Phase 5 CLI runner):
+ * Usage:
  *
  *   const factory: AIPlayerFactory = (random, _behavior) =>
  *     new SideKeyedAIPlayer(
@@ -17,8 +14,7 @@
  *       variantB(random, getBehaviorVariant(config.sideB.aiVariant)),
  *     );
  *
- * @design D12 sketch — side-keyed factory; Phase 5 additive, preserves Phase 3
- * single-factory backward compat.
+ * The single-factory form stays supported alongside this side-keyed one.
  */
 
 import type { IGameSession } from '@/types/gameplay';

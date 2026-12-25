@@ -131,18 +131,6 @@ export class EncounterService {
     return hydrateEncounters(this.repository.getAllEncounters());
   };
 
-  getReadyEncounters = (): readonly IEncounter[] => {
-    return hydrateEncounters(
-      this.repository.getEncountersByStatus(EncounterStatus.Ready),
-    );
-  };
-
-  getDraftEncounters = (): readonly IEncounter[] => {
-    return hydrateEncounters(
-      this.repository.getEncountersByStatus(EncounterStatus.Draft),
-    );
-  };
-
   updateEncounter = (
     id: string,
     input: IUpdateEncounterInput,
