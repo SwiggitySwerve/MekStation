@@ -30,6 +30,7 @@ interface Report {
   executed: number;
   verified: string[];
   stale: string[];
+  passes?: { file: string; key: string }[];
   exitCode: number;
 }
 const lib = require('../jest/cached-tests.js') as {
@@ -1248,6 +1249,35 @@ describe('runCached', () => {
     expect(second).toMatchObject({ hits: 3, executed: 0, exitCode: 0 });
     expect(calls).toHaveLength(1); // jest not invoked again
   });
+
+  it('reports the key of every pass it reused or recorded', async () => {
+    const { root, go } = setup();
+    const first = await go();
+    expect(first.passes?.map((pass) => pass.file)).toEqual(files);
+    write(root, { 'src/lib/solo.ts': 'export const o = 2;\n' });
+    const second = await go(); // a and b reused, c recorded under a new key
+    expect(second).toMatchObject({ hits: 2, executed: 1 });
+    expect(second.passes?.map((pass) => pass.file)).toEqual(files);
+    expect(second.passes?.slice(0, 2)).toEqual(first.passes?.slice(0, 2));
+    expect(second.passes?.[2].key).not.toBe(first.passes?.[2].key);
+  });
+
+  it.each([
+    ['a test fails', { c: 'failed', forceExit: null, verifyHits: 0 }],
+    ['Jest exits non-zero', { c: 'passed', forceExit: 1, verifyHits: 0 }],
+    ['a reused pass is stale', { c: 'failed', forceExit: null, verifyHits: 3 }],
+  ] as const)(
+    'reports no pass when %s',
+    async (_, { c, forceExit, verifyHits }) => {
+      const { outcome, knobs, go } = setup();
+      if (verifyHits > 0) await go();
+      outcome.set('src/c.test.ts', c);
+      knobs.forceExit = forceExit;
+      const report = await go({ verifyHits });
+      expect(report.exitCode).not.toBe(0);
+      expect(report.passes).toBeUndefined();
+    },
+  );
 
   it('re-runs exactly the files whose inputs changed', async () => {
     const { root, calls, go } = setup();

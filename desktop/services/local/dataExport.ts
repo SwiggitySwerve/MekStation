@@ -61,6 +61,14 @@ const ALWAYS_LEFT_OUT = [
 export const APP_FILE = /^(desktop-settings|recent-files)-[0-9a-f]{32}\.json/;
 export const SIDECAR = /-(wal|shm|journal)$/;
 
+/** The replay library's folder, below the server's REPLAY_LIBRARY_ROOT. */
+export const REPLAYS_DIR = 'simulation-reports';
+/** In the library: the older recordings this computer already copied there. */
+export const COPIED_REPLAYS_FILE = 'older-replays-copied.json';
+/** The library's files an export holds, named from its folder with `/`. */
+export const REPLAY_FILE =
+  /^(replay-index\.json|([\w-]+\/){1,2}[\w-]+\.jsonl)$/;
+
 /**
  * Writes everything of the player's to one zip file. The file appears under
  * `destination` only when it is complete, and an earlier file there survives
@@ -150,6 +158,11 @@ async function writeExport(
       continue;
     }
     await zip.addFile(`files/${name}`, file);
+  }
+
+  const library = path.join(sources.userDataPath, REPLAYS_DIR);
+  for (const name of await replayFiles(library)) {
+    await zip.addFile(`replays/${name}`, path.join(library, name));
   }
 
   const {
@@ -306,6 +319,15 @@ async function userFiles(dataPath: string): Promise<string[]> {
         !SIDECAR.test(name)
       );
     })
+    .sort();
+}
+
+/** The recordings and the index of a replay library; none without a folder. */
+export async function replayFiles(library: string): Promise<string[]> {
+  if (!(await exists(library))) return [];
+  return (await fs.readdir(library, { recursive: true }))
+    .map((name) => name.split(path.sep).join('/'))
+    .filter((name) => REPLAY_FILE.test(name))
     .sort();
 }
 

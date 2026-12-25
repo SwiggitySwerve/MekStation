@@ -476,7 +476,7 @@ test.describe('live co-op campaign two-browser journey', () => {
         .toBe(initialGuestBalance - GUEST_SPEND_AMOUNT);
 
       const campaignPath = `/api/campaigns/${encodeURIComponent(guestCampaignId)}`;
-      const [reloadCampaignGet] = await Promise.all([
+      await Promise.all([
         guestPage.waitForRequest(
           (request) =>
             new URL(request.url()).pathname === campaignPath &&
@@ -486,7 +486,6 @@ test.describe('live co-op campaign two-browser journey', () => {
         guestPage.reload(),
       ]);
       await expectGuestDashboardSynced(guestPage);
-      expect(new URL(reloadCampaignGet.url()).pathname).toBe(campaignPath);
       const savedRules = guestPage.getByTestId('shared-battle-rules');
       await expect(savedRules).toContainText('You reviewed these rules.');
       await expect(savedRules).toContainText(
