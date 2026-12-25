@@ -3,8 +3,7 @@
  * migration 33): operation-id replay and refusal, generation CAS,
  * revocation, durable failure count and lock (CF-LSC0-8, CF-LSC0-16),
  * and secret-free operation records (CF-LSC0-6). Never touches
- * vault_identities. The module is looked up at run time so RED fails on
- * assertions, not module resolution (F6).
+ * vault_identities.
  */
 
 import Database from 'better-sqlite3';
@@ -16,59 +15,17 @@ import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
-
-type SeatId = 'local-seat-1' | 'local-seat-2';
-interface IWrite {
-  operationId: string;
-  fingerprint: string;
-  seatId: SeatId;
-  expectedGeneration: number;
-  nowIso: string;
-}
-interface IProvision extends IWrite {
-  label: string;
-  publicKey: string;
-  encryptedPrivateKey: {
-    ciphertext: string;
-    iv: string;
-    salt: string;
-    algorithm: string;
-  };
-}
-interface IRepo {
-  get(seatId: SeatId): Record<string, unknown> | null;
-  provision(write: IProvision): Record<string, unknown>;
-  revoke(write: IWrite): Record<string, unknown>;
-  recordFailure(
-    seatId: SeatId,
-    generation: number,
-    nowMs: number,
-    policy: { maxFailures: number; lockoutMs: number },
-  ): void;
-  clearFailures(seatId: SeatId, generation: number): void;
-}
-
-function loadRepository(): new (database?: () => Database.Database) => IRepo {
-  let mod: {
-    LocalSeatCredentialRepository?: new (
-      database?: () => Database.Database,
-    ) => IRepo;
-  } = {};
-  try {
-    mod = jest.requireActual('@/services/vault/LocalSeatCredentialRepository');
-  } catch {
-    // Absent before GREEN; the assertion below reports it.
-  }
-  expect(typeof mod.LocalSeatCredentialRepository).toBe('function');
-  return mod.LocalSeatCredentialRepository as new (
-    database?: () => Database.Database,
-  ) => IRepo;
-}
+import {
+  type ILocalSeatProvisionWrite,
+  LocalSeatCredentialRepository,
+} from '@/services/vault/LocalSeatCredentialRepository';
 
 const POLICY = { maxFailures: 5, lockoutMs: 60_000 };
 const fp = (n: number): string => n.toString(16).padStart(64, '0');
 
-function provisionWrite(overrides: Partial<IProvision> = {}): IProvision {
+function provisionWrite(
+  overrides: Partial<ILocalSeatProvisionWrite> = {},
+): ILocalSeatProvisionWrite {
   return {
     operationId: 'op-provision-1',
     fingerprint: fp(1),
@@ -87,7 +44,9 @@ function provisionWrite(overrides: Partial<IProvision> = {}): IProvision {
   };
 }
 
-const revokeWrite = (overrides: Partial<IWrite> = {}): IWrite => ({
+type RevokeWrite = Parameters<LocalSeatCredentialRepository['revoke']>[0];
+
+const revokeWrite = (overrides: Partial<RevokeWrite> = {}): RevokeWrite => ({
   operationId: 'op-revoke-1',
   fingerprint: fp(9),
   seatId: 'local-seat-1',
@@ -98,7 +57,7 @@ const revokeWrite = (overrides: Partial<IWrite> = {}): IWrite => ({
 
 describe('LocalSeatCredentialRepository (LSC-1S)', () => {
   let dir: string;
-  let repository: IRepo;
+  let repository: LocalSeatCredentialRepository;
 
   beforeEach(async () => {
     dir = await mkdtemp(path.join(tmpdir(), 'local-seat-repo-'));
@@ -112,13 +71,13 @@ describe('LocalSeatCredentialRepository (LSC-1S)', () => {
     await rm(dir, { recursive: true, force: true, maxRetries: 3 });
   });
 
-  function repo(): IRepo {
-    repository ??= new (loadRepository())();
+  function repo(): LocalSeatCredentialRepository {
+    repository ??= new LocalSeatCredentialRepository();
     return repository;
   }
 
   beforeEach(() => {
-    repository = undefined as unknown as IRepo;
+    repository = undefined as unknown as LocalSeatCredentialRepository;
   });
 
   it('provisions generation 1 and reads back public and encrypted material only', () => {
@@ -209,7 +168,7 @@ describe('LocalSeatCredentialRepository (LSC-1S)', () => {
   it('records only the winning operation across two connections (CF-LSC1DB-2)', () => {
     const second = new Database(path.join(dir, 'seats.db'));
     try {
-      const other = new (loadRepository())(() => second);
+      const other = new LocalSeatCredentialRepository(() => second);
       repo().provision(provisionWrite());
       const before = other.get('local-seat-1');
       expect(other.provision(provisionWrite({ operationId: 'loser' }))).toEqual(
@@ -390,7 +349,9 @@ describe('LocalSeatCredentialRepository (LSC-1S)', () => {
 
     resetSQLiteService();
     getSQLiteService({ path: path.join(dir, 'seats.db') }).initialize();
-    expect(new (loadRepository())().get('local-seat-1')).toMatchObject({
+    expect(
+      new LocalSeatCredentialRepository().get('local-seat-1'),
+    ).toMatchObject({
       failedAttempts: 5,
       lockedUntilMs: 61_000,
     });

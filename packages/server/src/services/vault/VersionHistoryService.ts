@@ -5,6 +5,8 @@
  * tracking, diffing, and rollback functionality.
  */
 
+import { createHash } from 'node:crypto';
+
 import type {
   IVersionSnapshot,
   IVersionDiff,
@@ -87,7 +89,7 @@ export class VersionHistoryService {
     createdBy: string,
     options?: ISaveVersionOptions,
   ): Promise<IVersionSnapshot | null> => {
-    const contentHash = await this.computeHash(content);
+    const contentHash = this.computeHash(content);
 
     // Check if we should skip unchanged content
     if (options?.skipIfUnchanged) {
@@ -378,24 +380,8 @@ export class VersionHistoryService {
   /**
    * Compute content hash
    */
-  private async computeHash(content: string): Promise<string> {
-    // Use SubtleCrypto if available (browser/Node 15+)
-    if (typeof crypto !== 'undefined' && crypto.subtle) {
-      const encoder = new TextEncoder();
-      const data = encoder.encode(content);
-      const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-      const hashArray = Array.from(new Uint8Array(hashBuffer));
-      return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
-    }
-
-    // Fallback: simple hash for testing
-    let hash = 0;
-    for (let i = 0; i < content.length; i++) {
-      const char = content.charCodeAt(i);
-      hash = (hash << 5) - hash + char;
-      hash = hash & hash; // Convert to 32bit integer
-    }
-    return Math.abs(hash).toString(16).padStart(8, '0');
+  private computeHash(content: string): string {
+    return createHash('sha256').update(content, 'utf8').digest('hex');
   }
 }
 
