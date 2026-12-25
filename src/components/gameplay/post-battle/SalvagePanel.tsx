@@ -15,7 +15,7 @@ import React from 'react';
 
 import { Badge } from '@/components/ui/Badge';
 import { Card, CardSection } from '@/components/ui/Card';
-import { wholeCBills } from '@/types/campaign/Money';
+import { formatCBills } from '@/types/campaign/Money';
 import {
   DamageLevel,
   type ISalvageCandidate,
@@ -25,15 +25,6 @@ import {
 export interface SalvagePanelProps {
   /** The salvage report, recorded or previewed; null when there is none. */
   readonly report: ISalvageReport | null;
-}
-
-/**
- * Format an integer C-Bill amount as a localized string with the
- * "CB" suffix. Keeps formatting consistent with the rest of the
- * campaign UI.
- */
-function formatCBills(value: number): string {
-  return `${wholeCBills(value)} CB`;
 }
 
 function dispositionBadgeVariant(

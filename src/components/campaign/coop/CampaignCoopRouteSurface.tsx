@@ -478,8 +478,9 @@ export function CampaignCoopRouteSurface(
               <div>
                 <dt className="text-sky-300/80">Salvage</dt>
                 <dd data-testid="guest-mirror-salvage">
-                  {guestMirrorSummary.salvagePool?.toLocaleString() ??
-                    'pending'}
+                  {guestMirrorSummary.salvagePool === undefined
+                    ? 'pending'
+                    : wholeCBills(guestMirrorSummary.salvagePool)}
                 </dd>
               </div>
               <div>
