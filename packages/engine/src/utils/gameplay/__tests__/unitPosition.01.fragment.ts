@@ -22,16 +22,6 @@ import {
   getFacingDifference,
   getFacingRotationDirection,
   isUnitProne,
-  isSameHex,
-  getFacingName,
-  getFacingAbbreviation,
-  createPositionMap,
-  getUnitPosition,
-  setUnitPosition,
-  removeUnitPosition,
-  findUnitAtCoord,
-  getAllPositions,
-  getAllUnitIds,
 } from '../unitPosition';
 
 // =============================================================================

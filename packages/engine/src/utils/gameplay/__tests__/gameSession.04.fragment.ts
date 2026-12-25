@@ -7,37 +7,24 @@
 
 import {
   GamePhase,
-  GameStatus,
   GameSide,
   GameEventType,
   LockState,
-  Facing,
-  MovementType,
   type IGameConfig,
   type IGameUnit,
   type IGameSession,
   type IGameEvent,
-  IHexCoordinate,
 } from '@/types/gameplay';
 
 import {
   createGameSession,
   startGame,
-  endGame,
   appendEvent,
-  getEventsForTurn,
-  getEventsForPhase,
-  getNextPhase,
   advancePhase,
   canAdvancePhase,
   roll2d6,
   rollInitiative,
-  declareMovement,
-  lockMovement,
   lockAttack,
-  replayToSequence,
-  replayToTurn,
-  generateGameLog,
 } from '../gameSession';
 
 // =============================================================================
@@ -262,7 +249,3 @@ describe('roll2d6', () => {
     });
   });
 });
-
-// =============================================================================
-// rollInitiative Tests
-// =============================================================================

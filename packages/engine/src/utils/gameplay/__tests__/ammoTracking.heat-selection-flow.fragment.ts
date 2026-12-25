@@ -1,11 +1,9 @@
-import type { IUnitGameState } from '@/types/gameplay';
 import type { IAmmoSlotState } from '@/types/gameplay/GameSessionInterfaces';
 
 import {
   initializeAmmoState,
   consumeAmmo,
   hasAmmoForWeapon,
-  getFireableWeapons,
   resolveAmmoExplosion,
   getCASEProtection,
   getHeatAmmoExplosionTN,
@@ -13,11 +11,8 @@ import {
   selectRandomAmmoBin,
   getTotalAmmo,
   getAmmoBinsAtLocation,
-  findAvailableAmmoBin,
   isEnergyWeapon,
-  normalizeAmmoWeaponType,
   type IAmmoConstructionData,
-  caseProtectionForLocation,
   resolveBattleMechAmmoExplosionPilotDamage,
 } from '../ammoTracking';
 
@@ -49,16 +44,6 @@ function makeConstructionData(
     isExplosive: true,
     ...overrides,
   };
-}
-
-function makeCaseUnit(overrides: Partial<IUnitGameState> = {}): IUnitGameState {
-  return {
-    armor: {},
-    structure: {},
-    destroyedLocations: [],
-    caseProtection: {},
-    ...overrides,
-  } as IUnitGameState;
 }
 
 const fixedDiceRoller = (value: number) => () => value;
