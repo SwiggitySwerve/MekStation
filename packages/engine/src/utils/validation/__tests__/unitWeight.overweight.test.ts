@@ -476,7 +476,7 @@ describe('AbstractUnitTypeHandler overweight probe parity (4 differing cells + s
           makeBlk(
             'SmallCraft',
             100,
-            '<SafeThrust>\n4\n</SafeThrust>\n<structural_integrity>\n6\n</structural_integrity>\n<heatsinks>\n10\n</heatsinks>\n<fuel>\n400\n</fuel>\n<armor>\n10\n10\n10\n10\n</armor>',
+            '<SafeThrust>\n4\n</SafeThrust>\n<structural_integrity>\n6\n</structural_integrity>\n<heatsinks>\n10\n</heatsinks>\n<fuel>\n400\n</fuel>\n<armor>\n10\n10\n10\n10\n</armor>\n<crew>\n3\n</crew>',
           ),
         ),
       },

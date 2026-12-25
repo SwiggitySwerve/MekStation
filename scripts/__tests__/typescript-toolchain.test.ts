@@ -34,14 +34,19 @@ describe('TypeScript compiler gates', () => {
   });
 
   it('refuses browser objects in the engine', () => {
-    const probe = path.join(root, 'packages/engine/src/browserProbe.ts');
-    const config = path.join(root, 'packages/engine/tsconfig.probe.json');
-    fs.writeFileSync(probe, 'export const width = window.innerWidth;\n');
+    // Outside the source folders: other tests read every file there meanwhile.
+    // Inside node_modules, so that the engine's type packages are still found.
+    const dir = fs.mkdtempSync(path.join(root, 'node_modules/.engine-probe-'));
+    const config = path.join(dir, 'tsconfig.json');
+    fs.writeFileSync(
+      path.join(dir, 'browserProbe.ts'),
+      'export const width = window.innerWidth;\n',
+    );
     fs.writeFileSync(
       config,
       JSON.stringify({
-        extends: './tsconfig.json',
-        include: ['src/browserProbe.ts'],
+        extends: path.join(root, 'packages/engine/tsconfig.json'),
+        include: ['./browserProbe.ts'],
       }),
     );
     try {
@@ -52,8 +57,7 @@ describe('TypeScript compiler gates', () => {
       );
       expect(result.stdout).toContain("Cannot find name 'window'");
     } finally {
-      fs.rmSync(probe);
-      fs.rmSync(config);
+      fs.rmSync(dir, { recursive: true });
     }
   });
 
