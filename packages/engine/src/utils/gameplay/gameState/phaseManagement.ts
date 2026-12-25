@@ -147,7 +147,11 @@ export function applyTurnStarted(
     units[unitId] = {
       ...units[unitId],
       ...(held.crewFatigue && {
-        crewFatigue: { ...held.crewFatigue, round: event.turn },
+        crewFatigue: {
+          ...held.crewFatigue,
+          round:
+            (held.crewFatigue.round ?? state.turn) + event.turn - state.turn,
+        },
       }),
       ...crippledLastTurn(held, state.turn),
     };
