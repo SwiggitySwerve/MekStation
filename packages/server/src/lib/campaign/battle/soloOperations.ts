@@ -18,6 +18,7 @@ import { soloPersonnelMarket } from '@/lib/campaign/markets/soloPersonnelMarket'
 import { deserializeCampaignBody } from '@/lib/campaign/persistence/serializeCampaign';
 import { projectReadinessAuthority } from '@/lib/campaign/readiness/selectUnitReadiness';
 import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
+import { salvageReports } from '@/lib/campaign/salvage/storedSalvage';
 import { campaignRuleNotice } from '@/services/campaignPersistence/CampaignRuleMigrationStore';
 import {
   readSoloOperation,
@@ -192,7 +193,7 @@ export function soloOperationDesk(
           ...unitMarketOf(body),
         }),
         transactions: body.finances.transactions,
-        salvage: body.salvageReports ?? {},
+        salvage: salvageReports(body),
         receipts,
         operation,
         offers:

@@ -11,6 +11,7 @@ import {
   unitLocationDisplayLabel,
 } from '@/components/campaign/campaignStatusLabels';
 import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
+import { salvagePool } from '@/lib/campaign/salvage/storedSalvage';
 
 /** Corrections that act on one campaign record the GM picks. */
 export type GmRecordFixType = 'repair' | 'salvage' | 'unit-reload';
@@ -60,9 +61,9 @@ export function gmFixTargets(
       })),
     salvage: Object.entries(campaign.salvageAllocations ?? {})
       .filter(([, allocation]) => !allocation.processed)
-      .map(([matchId, { pool }]) => ({
+      .map(([matchId, allocation]) => ({
         id: matchId,
-        label: battleLabel(campaign, pool),
+        label: battleLabel(campaign, salvagePool(allocation)),
       })),
     'unit-reload': Object.values(campaign.unitCombatStates ?? {}).map(
       (state) => ({
