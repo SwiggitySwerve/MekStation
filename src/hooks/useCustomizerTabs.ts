@@ -1,14 +1,13 @@
 /**
  * useCustomizerTabs hook
  *
- * Per-type tab state management for the customizer.  Wraps activeTab and
- * dirtyTabs tracking so every per-type customizer stays thin: it delegates all
- * tab-state logic here.
+ * Per-type tab state management for the customizer.  Every
+ * per-type customizer delegates its tab-state logic here. Changing tabs loses no
+ * edits, since they live in the unit's store, so it asks nothing.
  */
 
 import { useState, useCallback, useLayoutEffect, useRef } from 'react';
 
-import { useCustomizerConfirmation } from '@/components/customizer/dialogs/CustomizerConfirmationProvider';
 import {
   TabSpec,
   filterVisibleTabs,
@@ -43,21 +42,6 @@ export interface UseCustomizerTabsResult<TState> {
   setActiveTab: (tabId: string) => void;
 
   /**
-   * Set of tab ids that have un-saved field changes. Leaving such a tab asks
-   * for confirmation first.
-   */
-  dirtyTabs: Set<string>;
-
-  /** Mark a tab as dirty (call from field onChange handlers) */
-  markDirty: (tabId: string) => void;
-
-  /** Clear dirty state for a tab (call after successful save) */
-  clearDirty: (tabId: string) => void;
-
-  /** Clear all dirty state (call after unit-wide save) */
-  clearAllDirty: () => void;
-
-  /**
    * True when the active tab id is not present in visibleSpecs (e.g. the
    * active tab was hidden by a visibleWhen predicate flip).  The customizer
    * should reset to the first visible tab in this case.
@@ -74,8 +58,7 @@ export interface UseCustomizerTabsResult<TState> {
  *
  * Usage:
  * ```tsx
- * const { visibleSpecs, activeTab, setActiveTab, dirtyTabs, markDirty } =
- *   useCustomizerTabs({ specs: AEROSPACE_TABS, state: aerospaceSnapshot });
+ * const { visibleSpecs, activeTab, setActiveTab } = useCustomizerTabs({ specs: AEROSPACE_TABS, state: aerospaceSnapshot });
  * ```
  */
 export function useCustomizerTabs<TState>({
@@ -101,81 +84,29 @@ export function useCustomizerTabs<TState>({
     setRequestedTabId(initialTabId);
     setActiveTabRaw(defaultTabId);
   }
-  const [dirtyTabs, setDirtyTabs] = useState<Set<string>>(new Set());
 
-  const { requestConfirmation } = useCustomizerConfirmation();
   const committed = useRef({
     activeTab,
-    dirtyTabs,
     visibleIds: visibleSpecs.map((spec) => spec.id),
     onTabChange,
   });
   useLayoutEffect(() => {
     committed.current = {
       activeTab,
-      dirtyTabs,
       visibleIds: visibleSpecs.map((spec) => spec.id),
       onTabChange,
     };
   });
 
-  // Approval uses committed UI state, so a delayed dialog cannot route a
-  // target that disappeared or replace a different active source tab.
-  const setActiveTab = useCallback(
-    (tabId: string) => {
-      const source = committed.current;
-      if (!source.visibleIds.includes(tabId) || tabId === source.activeTab)
-        return;
-      const commit = () => {
-        // Linearize accepted navigation before a reentrant callback/click.
-        committed.current = { ...committed.current, activeTab: tabId };
-        setActiveTabRaw(tabId);
-        committed.current.onTabChange?.(tabId);
-      };
-      if (!source.dirtyTabs.has(source.activeTab)) {
-        commit();
-        return;
-      }
-      requestConfirmation({
-        title: 'Leave this tab?',
-        message: 'You have unsaved changes on this tab. Leave anyway?',
-        confirmLabel: 'Leave tab',
-        isCurrent: () => {
-          const current = committed.current;
-          return (
-            current.activeTab === source.activeTab &&
-            current.dirtyTabs.has(source.activeTab) &&
-            current.visibleIds.includes(source.activeTab) &&
-            current.visibleIds.length === source.visibleIds.length &&
-            current.visibleIds.every(
-              (id, index) => id === source.visibleIds[index],
-            )
-          );
-        },
-        onConfirm: commit,
-      });
-    },
-    [requestConfirmation],
-  );
-
-  const markDirty = useCallback((tabId: string) => {
-    setDirtyTabs((prev) => {
-      if (prev.has(tabId)) return prev;
-      return new Set(prev).add(tabId);
-    });
-  }, []);
-
-  const clearDirty = useCallback((tabId: string) => {
-    setDirtyTabs((prev) => {
-      if (!prev.has(tabId)) return prev;
-      const next = new Set(prev);
-      next.delete(tabId);
-      return next;
-    });
-  }, []);
-
-  const clearAllDirty = useCallback(() => {
-    setDirtyTabs(new Set());
+  // It reads committed UI state, so it cannot route a tab that disappeared.
+  const setActiveTab = useCallback((tabId: string) => {
+    const source = committed.current;
+    if (!source.visibleIds.includes(tabId) || tabId === source.activeTab)
+      return;
+    // Linearize accepted navigation before a reentrant callback/click.
+    committed.current = { ...source, activeTab: tabId };
+    setActiveTabRaw(tabId);
+    source.onTabChange?.(tabId);
   }, []);
 
   const activeTabIsHidden = !visibleSpecs.some((s) => s.id === activeTab);
@@ -184,10 +115,6 @@ export function useCustomizerTabs<TState>({
     visibleSpecs,
     activeTab,
     setActiveTab,
-    dirtyTabs,
-    markDirty,
-    clearDirty,
-    clearAllDirty,
     activeTabIsHidden,
   };
 }
