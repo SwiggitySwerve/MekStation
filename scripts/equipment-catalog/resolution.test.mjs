@@ -110,11 +110,6 @@ const INTENDED_SHIFTS = [
       ['Prototype Rocket Launcher 20', 'rl2', PROTOTYPE_20, PRINTING],
     ],
   },
-  {
-    reason:
-      'An unprefixed name means the Inner Sphere item, not the battle armor laser.',
-    rows: [['small-vsp', 'basmallvsplaser', 'small-vsp-laser', ['registry']]],
-  },
 ];
 
 async function capture(root, inputs) {
