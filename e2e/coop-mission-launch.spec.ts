@@ -17,7 +17,11 @@ import {
   takeFirstTurn,
 } from './helpers/coopMission';
 
-/** Renames a force as the host; no screen does it yet. */
+/**
+ * Renames a force as the host; no screen does it yet. Maintenance goes off as
+ * well: in the month this test skips it can break an engine, and that force
+ * would stay home from the last battle.
+ */
 async function renameForce(
   page: Page,
   from: string,
@@ -30,14 +34,15 @@ async function renameForce(
         __ZUSTAND_STORES__: {
           campaign: {
             getState: () => {
-              campaign: { forces: Forces };
-              updateCampaign: (patch: { forces: Forces }) => unknown;
+              campaign: { forces: Forces; options: object };
+              updateCampaign: (patch: object) => unknown;
             };
           };
         };
       };
       const state = win.__ZUSTAND_STORES__.campaign.getState();
       await state.updateCampaign({
+        options: { ...state.campaign.options, checkMaintenance: false },
         forces: new Map(
           Array.from(state.campaign.forces, ([id, force]) => [
             id,
