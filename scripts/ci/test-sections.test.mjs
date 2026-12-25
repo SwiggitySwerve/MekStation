@@ -72,7 +72,7 @@ test('section names come first; everything after them goes to Jest', () => {
 test('an unknown section is refused with the names that exist', () => {
   assert.throws(
     () => otherSectionsPatterns('play', 'melee'),
-    /"melee" is not a section of play; expected campaign-days, /,
+    /"melee" is not a section of play; expected simulator, campaign-days, /,
   );
 });
 
@@ -84,7 +84,11 @@ test('changed files become one command per package', () => {
       'packages/engine/src/simulation/SimulationRunner.ts',
       'src/pages/api/units/index.ts',
     ]),
-    ['npm run test:engine -- melee simulator', 'npm run test:server -- api'],
+    [
+      'npm run test:engine -- melee',
+      'npm run test:play -- simulator',
+      'npm run test:server -- api',
+    ],
   );
 });
 
