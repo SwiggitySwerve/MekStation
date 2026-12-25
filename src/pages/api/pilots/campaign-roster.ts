@@ -3,7 +3,8 @@
  * a campaign's roster: recruits get a record, earned experience joins the
  * pilot's total, bought implants become abilities. Sending the same roster
  * again changes nothing. Answers with the pilots that changed and those sent
- * with implants.
+ * with implants, or 409 with the campaign's version to a page from before its
+ * last battle correction.
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';
@@ -16,7 +17,7 @@ import {
 import { campaignPilotRecordsSchema } from '@/lib/campaign/personnel/campaignPilotRecords';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotRepository } from '@/services/pilots';
-import { applyCampaignPilotRecords } from '@/services/pilots/campaignPilotRecords';
+import { takeCampaignPilotRecords } from '@/services/pilots/campaignPilotRecords';
 
 export default function handler(
   req: NextApiRequest,
@@ -32,10 +33,18 @@ export default function handler(
     return;
   }
   try {
-    const changed = applyCampaignPilotRecords(
+    const changed = takeCampaignPilotRecords(
       getSQLiteService().getDatabase(),
       body.data,
     );
+    if ('outdated' in changed) {
+      res.status(409).json({
+        success: false,
+        error: 'This campaign has changed since. Load it again.',
+        version: changed.outdated,
+      });
+      return;
+    }
     const repository = getPilotRepository();
     res.status(200).json({
       success: true,

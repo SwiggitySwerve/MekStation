@@ -17,6 +17,12 @@ const skill = z.number().int().min(MIN_SKILL_VALUE).max(MAX_SKILL_VALUE);
 
 export const campaignPilotRecordsSchema = z.object({
   campaignId: z.string().trim().min(1),
+  /**
+   * How many battle corrections the page's campaign has seen. Each one takes
+   * experience back, so a page that has seen fewer is refused. Missing from a
+   * page older than this field.
+   */
+  corrections: count.optional(),
   pilots: z
     .array(
       z.object({

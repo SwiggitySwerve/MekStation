@@ -8,20 +8,27 @@ import type { NextApiHandler, NextApiRequest, NextApiResponse } from 'next';
 import { createMocks, type RequestMethod } from 'node-mocks-http';
 
 import { storeCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
+import { campaignPilotRecords } from '@/lib/campaign/personnel/campaignPilotRecords';
 import campaignHandler from '@/pages/api/campaigns/[id]';
 import correctionHandler from '@/pages/api/campaigns/[id]/battle-corrections';
 import {
   answer,
   drain,
+  flush,
   jsonResponse,
   serverPilot,
   vaultPilot,
 } from '@/stores/__tests__/heldPilotRequests.test-helpers';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
+import { usePilotStore } from '@/stores/usePilotStore';
 import { createHostCoopSession } from '@/types/campaign/CoopSession';
 import { GameSide } from '@/types/gameplay';
 
+import {
+  resetCampaignPilotRecordsForTests,
+  syncCampaignPilotRecords,
+} from '../campaignPilotRecords';
 import {
   correctCountedBattle,
   loadCorrectableBattles,
@@ -187,4 +194,82 @@ it('changes nothing when the campaign was saved since the game master looked', a
     }),
   ).rejects.toThrow('The campaign has changed since');
   expect(store.getState().campaign).toBe(before);
+});
+
+describe('a page left open from before a correction', () => {
+  /** Another window corrects the battle; this one keeps what it had. */
+  async function leftOpen() {
+    const world = await countedBattle();
+    const { store, id, pilotId, held, save } = world;
+    const stores = [
+      store,
+      useCampaignRosterStore,
+      useCampaignPersistenceStore,
+      usePilotStore,
+    ];
+    const old = stores.map((each) => each.getState());
+    const { version } = await loadCorrectableBattles(id);
+    await correctCountedBattle(id, {
+      matchId: BATTLE,
+      baseVersion: version,
+      reason: 'It never took place like that.',
+      correction: { pilotHits: { 'unit-alpha': 6 } },
+    });
+    await drain(held);
+    await save();
+    expect(serverPilot(pilotId)!.career!.xp).toBe(2);
+    stores.forEach((each, index) =>
+      (each.setState as (state: unknown) => void)(old[index]),
+    );
+    resetCampaignPilotRecordsForTests();
+    expect(pilotEntry(pilotId).campaignXpEarned).toBe(3);
+    expect(store.getState().campaign!.battleCorrections).toBeUndefined();
+    return world;
+  }
+
+  it('does not add the old experience, and takes the corrected campaign', async () => {
+    const { store, held, pilotId } = await leftOpen();
+    expect(await syncCampaignPilotRecords()).toBe(false);
+    await flush();
+    await drain(held);
+    expect(serverPilot(pilotId)!.career!.xp).toBe(2);
+    expect(store.getState().campaign!.battleCorrections).toHaveLength(1);
+    expect(pilotEntry(pilotId).campaignXpEarned).toBe(2);
+    expect(vaultPilot(pilotId)!.career!.xp).toBe(2);
+    // From here on it is a page like any other.
+    expect(await syncCampaignPilotRecords()).toBe(true);
+    expect(serverPilot(pilotId)!.career!.xp).toBe(2);
+  });
+
+  it('keeps an unsaved change for the player to decide on', async () => {
+    const { store, held, pilotId } = await leftOpen();
+    const campaign = store.getState().campaign!;
+    store.setState({ campaign: { ...campaign, name: 'My new name' } });
+    useCampaignPersistenceStore.getState().markDirty();
+    expect(await syncCampaignPilotRecords()).toBe(false);
+    await flush();
+    await drain(held);
+    expect(serverPilot(pilotId)!.career!.xp).toBe(2);
+    expect(store.getState().campaign!.name).toBe('My new name');
+    expect(useCampaignPersistenceStore.getState()).toMatchObject({
+      saveState: 'conflict',
+      dirty: true,
+    });
+    // Asked again, it still decides nothing for the player.
+    expect(await syncCampaignPilotRecords()).toBe(false);
+    await flush();
+    expect(store.getState().campaign!.name).toBe('My new name');
+  });
+
+  it('is served without the lost experience when it runs an older version of the app', async () => {
+    const { pilotId, id } = await leftOpen();
+    const response = await fetch('/api/pilots/campaign-roster', {
+      method: 'POST',
+      body: JSON.stringify(
+        campaignPilotRecords(id, useCampaignRosterStore.getState().pilots),
+      ),
+    });
+    expect(response.status).toBe(200);
+    expect(serverPilot(pilotId)!.career!.xp).toBe(2);
+  });
 });

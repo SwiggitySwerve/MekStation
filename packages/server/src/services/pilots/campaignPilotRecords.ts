@@ -13,6 +13,7 @@
 import type Database from 'better-sqlite3';
 
 import type { CampaignPilotRecords } from '@/lib/campaign/personnel/campaignPilotRecords';
+import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
 import { pilotHeldBySoloWorkspace } from '@/api-routes/legacySoloWorkspaceGuard';
 import { PilotStatus, PilotType } from '@/types/pilot';
@@ -92,3 +93,63 @@ export function applyCampaignPilotRecords(
   }).immediate();
   return [...changed];
 }
+
+/**
+ * `applyCampaignPilotRecords` for what a page sends. A page from before the
+ * campaign's last battle correction still shows the experience that one took
+ * back, so nothing of it is applied and `outdated` names the version to read.
+ *
+ * A page that cannot say what it has seen runs an older version of the app. It
+ * is served, but in a corrected campaign gets no more experience than the
+ * saved roster shows; what it earned since is added once it sends it again.
+ */
+export function takeCampaignPilotRecords(
+  db: Database.Database,
+  sent: CampaignPilotRecords,
+): readonly string[] | { readonly outdated: number } {
+  return db
+    .transaction(() => {
+      const row = db
+        .prepare(
+          `SELECT version,
+                  json_array_length(payload, '$.body.battleCorrections') AS corrections,
+                  json_extract(payload, '$.body.rosterProjection.pilots') AS roster
+             FROM campaigns WHERE id = ? AND json_valid(payload)`,
+        )
+        .get(sent.campaignId) as
+        | {
+            readonly version: number;
+            readonly corrections: number | null;
+            readonly roster: string | null;
+          }
+        | undefined;
+      if (!row?.corrections) return applyCampaignPilotRecords(db, sent);
+      if (sent.corrections !== undefined)
+        return sent.corrections < row.corrections
+          ? { outdated: row.version }
+          : applyCampaignPilotRecords(db, sent);
+      const saved = new Map(
+        (JSON.parse(row.roster ?? '[]') as SavedPilots).map((pilot) => [
+          pilot.pilotId,
+          pilot,
+        ]),
+      );
+      return applyCampaignPilotRecords(db, {
+        ...sent,
+        pilots: sent.pilots.map((pilot) => {
+          const { campaignXpEarned = 0, xp = 0 } =
+            saved.get(pilot.pilotId) ?? {};
+          return {
+            ...pilot,
+            earned: Math.min(pilot.earned, campaignXpEarned),
+            unspent: Math.min(pilot.unspent, xp),
+          };
+        }),
+      });
+    })
+    .immediate();
+}
+
+type SavedPilots = NonNullable<
+  SerializedCampaign['body']['rosterProjection']
+>['pilots'];
