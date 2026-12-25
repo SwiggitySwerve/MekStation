@@ -91,6 +91,13 @@ export interface ICampaignHostRegistryEntry {
   readonly getParticipationRecords: (
     missionId: string,
   ) => readonly ICampaignParticipationRecord[];
+  /**
+   * The words for the ground the host chose for a mission, while this session
+   * runs. The host's page holds the choice and says it again when it connects.
+   */
+  readonly getMissionGround: (missionId: string) => string | undefined;
+  /** Returns whether the words changed; undefined takes them back. */
+  readonly setMissionGround: (missionId: string, words?: string) => boolean;
   readonly advanceRevision: (next: number) => void;
   readonly setActiveBranch: (next: string | null) => void;
   readonly hasReconciledBattle: (matchId: string) => boolean;
@@ -120,6 +127,7 @@ class CampaignHostRegistryEntry implements ICampaignHostRegistryEntry {
   private missionForces: MissionForces;
   private currentRevision: number;
   private currentActiveBranch: string | null;
+  private readonly missionGrounds = new Map<string, string>();
   private readonly reconciledBattleIds = new Set<string>();
   private readonly endedListeners = new Set<() => void>();
   private connections = 0;
@@ -181,6 +189,16 @@ class CampaignHostRegistryEntry implements ICampaignHostRegistryEntry {
     }).filter((record) =>
       participationIsFresh(record, rosterUnits ?? {}, staysHome),
     );
+  };
+
+  getMissionGround = (missionId: string): string | undefined =>
+    this.missionGrounds.get(missionId);
+
+  setMissionGround = (missionId: string, words?: string): boolean => {
+    if (this.missionGrounds.get(missionId) === words) return false;
+    if (words === undefined) this.missionGrounds.delete(missionId);
+    else this.missionGrounds.set(missionId, words);
+    return true;
   };
 
   advanceRevision = (next: number): void => {

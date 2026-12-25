@@ -59,6 +59,8 @@ function openingPick(campaign: ICampaign | null): MissionForcePick {
 export function useMissionForces(
   campaign: ICampaign | null,
   missionId: string | null,
+  /** The words for the ground the host chose; a guest has none to send. */
+  ground?: string,
 ): {
   readonly matchId: string | null;
   readonly localPlayerId: string;
@@ -96,6 +98,9 @@ export function useMissionForces(
   // A pick this player made that the server has not answered yet.
   const askedRef = useRef(false);
   const confirmedRef = useRef<MissionForcePick | null>(null);
+  const groundRef = useRef(ground);
+  groundRef.current = ground;
+  const sentGroundRef = useRef<string | undefined>(undefined);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [unconfirmed, setUnconfirmed] = useState(false);
   const [rulesPrompts, setRulesPrompts] = useState(0);
@@ -151,9 +156,13 @@ export function useMissionForces(
     // late A frame publishes nothing; B is told the current pick once.
     const stopFollowing = seat
       ? followCampaignSyncSeat(seat, (transport) => {
+          sentGroundRef.current = groundRef.current;
           transport.sendParticipation(
             { missionId, ...localPickRef.current },
-            askedRef.current ? {} : { asDefault: true },
+            {
+              ...(askedRef.current ? {} : { asDefault: true }),
+              ground: groundRef.current,
+            },
           );
           return transport.onFrame((message) => {
             if (promptsRulesRead(message, matchId))
@@ -207,6 +216,7 @@ export function useMissionForces(
               missionId,
               playerId: message.playerId,
               role: message.role,
+              ground: message.ground,
               ...pick,
             });
           });
@@ -217,6 +227,19 @@ export function useMissionForces(
       stopFollowing();
     };
   }, [campaignId, matchId, missionId, role, roomCode, seat, showLocalPick]);
+
+  // Tell the others when the host chooses other ground. Sent as a default, so
+  // the pick that stands stays; a page not connected yet says it on connecting.
+  useEffect(() => {
+    if (!missionId || !seat || sentGroundRef.current === ground) return;
+    const transport = boundCampaignSyncTransport(seat);
+    if (!transport) return;
+    sentGroundRef.current = ground;
+    transport.sendParticipation(
+      { missionId, ...localPickRef.current },
+      { asDefault: true, ground },
+    );
+  }, [ground, missionId, seat]);
 
   const choose = useCallback(
     (playerId: string, pick: MissionForcePick): void => {
@@ -229,7 +252,7 @@ export function useMissionForces(
       }
       (seat && boundCampaignSyncTransport(seat))?.sendParticipation(
         { missionId, ...pick },
-        local ? {} : { forPlayerId: playerId },
+        local ? { ground: groundRef.current } : { forPlayerId: playerId },
       );
     },
     [localPlayerId, missionId, seat, showLocalPick],

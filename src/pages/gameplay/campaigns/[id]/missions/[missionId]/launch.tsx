@@ -45,6 +45,12 @@ import {
   type IMissionPlayer,
   MissionForcesPanel,
 } from '@/pages-modules/gameplay/campaigns/MissionForcesPanel';
+import { groundWords } from '@/pages-modules/gameplay/campaigns/MissionGroundControl';
+import {
+  missionGroundKey,
+  readMissionGround,
+  saveMissionGround,
+} from '@/pages-modules/gameplay/campaigns/missionGroundDraft';
 import {
   battleKeyFromRouter,
   customizerResultFromRouter,
@@ -78,6 +84,8 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
   const dayAdvanceInFlight = useDayAdvanceInFlight();
   const campaign = shell.campaign;
   const readinessAuthority = useReadinessAuthority(campaign?.id, campaign);
+  const groundKey = missionGroundKey(campaignKey, missionKey, battleKey);
+  const [ground, setGround] = useState<MissionGround | null>(null);
   const {
     matchId,
     localPlayerId,
@@ -87,7 +95,11 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
     unconfirmed,
     rulesPrompts,
     choose,
-  } = useMissionForces(campaign, missionKey);
+  } = useMissionForces(
+    campaign,
+    missionKey,
+    ground ? groundWords(ground) : undefined,
+  );
   useGuestForces(campaign);
   const isGameMaster = useHostsCoopSession(campaign?.coopSession);
   const { list: members } = useCoopParticipants(
@@ -136,12 +148,11 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
 
   const [launchError, setLaunchError] = useState<string | null>(null);
   const [isLaunching, setIsLaunching] = useState(false);
-  const [ground, setGround] = useState<MissionGround | null>(null);
 
   useEffect(() => {
     setSelectedRosterUnitIds(null);
-    setGround(null);
-  }, [campaignKey, missionKey, battleKey]);
+    setGround(readMissionGround(groundKey));
+  }, [groundKey]);
 
   const handleToggleRosterUnit = useCallback(
     (unitId: string) => {
@@ -261,7 +272,9 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
       onGroundChange={(next) => {
         setLaunchError(null);
         setGround(next);
+        saveMissionGround(groundKey, next);
       }}
+      hostGround={records.find((record) => record.role === 'host')?.ground}
       breadcrumbs={shell.breadcrumbs}
       isLaunching={isLaunching}
       dayAdvanceInFlight={dayAdvanceInFlight}

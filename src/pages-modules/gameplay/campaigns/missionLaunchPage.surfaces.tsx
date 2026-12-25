@@ -48,6 +48,8 @@ interface ICoopMissionLaunchSurfaceProps {
   /** The ground the host chose; null: the mission's own. */
   readonly ground: MissionGround | null;
   readonly onGroundChange: (ground: MissionGround | null) => void;
+  /** For a guest: the words of the ground the host chose, if any. */
+  readonly hostGround?: string;
   readonly breadcrumbs: BreadcrumbItem[];
   readonly isLaunching: boolean;
   readonly dayAdvanceInFlight: boolean;
@@ -180,6 +182,7 @@ export function CoopMissionLaunchSurface({
   battle,
   ground,
   onGroundChange,
+  hostGround,
   breadcrumbs,
   isLaunching,
   dayAdvanceInFlight,
@@ -197,6 +200,11 @@ export function CoopMissionLaunchSurface({
   const { allChosen, canLaunch, noDeploy, tooManyDeploy } = readiness;
   const sessionId = getCoopMatchId(loadedCampaign.coopSession);
   const guest = loadedCampaign.coopSession.mode === 'guest';
+  const ownGround = titleWords(missionMap(battle).terrain);
+  const chosenGround = guest ? hostGround : ground && groundWords(ground);
+  const groundText =
+    chosenGround ??
+    (guest ? `${ownGround}, Unless the Host Changes It` : ownGround);
   const disabled =
     isLaunching ||
     (!guest && (!canLaunch || dayAdvanceInFlight || participationUnconfirmed));
@@ -222,21 +230,21 @@ export function CoopMissionLaunchSurface({
             refreshKey={rulesPrompts}
           />
         )}
-        {battle && (
+        {(battle || guest) && (
           <CampaignFactList
             className="max-w-xl"
             data-testid="coop-launch-battle"
-            facts={battleFacts(battle, loadedCampaign.forces, (own) =>
-              guest
-                ? `${own}, Unless the Host Changes It`
-                : groundWords(ground, own),
-            )}
+            facts={
+              battle
+                ? battleFacts(battle, loadedCampaign.forces, () => groundText)
+                : [{ label: 'Ground', value: groundText }]
+            }
           />
         )}
         {!guest && (
           <MissionGroundControl
             ground={ground}
-            own={titleWords(missionMap(battle).terrain)}
+            own={ownGround}
             disabled={isLaunching}
             onChange={onGroundChange}
           />
