@@ -153,55 +153,6 @@ describe('useEncounterStore — rawForceIds slot', () => {
   });
 });
 
-describe('encounter store lifecycle transport', () => {
-  const session = () =>
-    createGameSession(
-      {
-        mapRadius: 6,
-        turnLimit: 10,
-        victoryConditions: [],
-        optionalRules: [],
-        encounterId: 'enc-1',
-      },
-      [],
-    );
-  it.each(['linkSession'] as const)(
-    'reloads server state after %s',
-    async (operation) => {
-      const game = session();
-      mockFetchResponse({ success: true });
-      const expected = {
-        ...makeEncounter('enc-1', 'Local'),
-        status: EncounterStatus.Launched,
-        gameSessionId: game.id,
-      };
-      mockFetchResponse({ encounters: [expected] });
-      expect(await useEncounterStore.getState()[operation](game)).toBe(true);
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        1,
-        '/api/encounters/enc-1/session',
-        expect.objectContaining({
-          method: 'POST',
-        }),
-      );
-      expect(useEncounterStore.getState().encounters).toEqual([expected]);
-    },
-  );
-  it('keeps server state and surfaces a rejected link', async () => {
-    mockFetchResponse(
-      { success: false, error: 'Already launched' },
-      false,
-      400,
-    );
-    expect(await useEncounterStore.getState().linkSession(session())).toBe(
-      false,
-    );
-    expect(useEncounterStore.getState().error).toBe('Already launched');
-    expect(useEncounterStore.getState().encounters).toEqual([]);
-    expect(mockFetch).toHaveBeenCalledTimes(1);
-  });
-});
-
 describe('encounter request identity', () => {
   const id = 'enc/1 #a?b%';
   it.each([
@@ -224,7 +175,6 @@ describe('encounter request identity', () => {
       (s: EncounterStore) => s.clearOpponentForce(id),
     ],
     ['GET', '/validate', (s: EncounterStore) => s.validateEncounter(id)],
-    ['POST', '/launch', (s: EncounterStore) => s.launchEncounter(id)],
     ['POST', '/clone', (s: EncounterStore) => s.cloneEncounter(id, 'Copy')],
   ] as const)(
     'keeps the entire id in one segment for %s %s',
@@ -307,22 +257,10 @@ describe('encounter mutation refresh outcomes', () => {
       failure: null,
     },
     {
-      name: 'launchEncounter',
-      run: (s) => s.launchEncounter(encounter.id),
-      success: 'session-id',
-      failure: null,
-    },
-    {
       name: 'cloneEncounter',
       run: (s) => s.cloneEncounter(encounter.id, 'Clone'),
       success: 'new-id',
       failure: null,
-    },
-    {
-      name: 'linkSession',
-      run: (s) => s.linkSession(session),
-      success: true,
-      failure: false,
     },
   ];
 

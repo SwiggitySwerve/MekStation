@@ -94,6 +94,40 @@ function surface(
 
 beforeEach(() => onSendGameIntent.mockClear());
 
+it('brings the form into view and focuses it when the host opens it', async () => {
+  const scroll = jest.fn();
+  HTMLElement.prototype.scrollIntoView = scroll;
+  const user = userEvent.setup();
+  render(surface(battle().events));
+  await user.click(screen.getByText('Correct a Value'));
+  expect(screen.getByRole('group', { name: 'Correct a Value' })).toHaveFocus();
+  expect(scroll).toHaveBeenCalledWith({ block: 'start' });
+  // Choosing what to correct leaves the focus on that choice.
+  scroll.mockClear();
+  const what = screen.getByLabelText('Correction');
+  await user.selectOptions(what, 'Initiative');
+  expect(what).toHaveFocus();
+  expect(scroll).not.toHaveBeenCalled();
+});
+
+it('shows only why a battle with hidden information takes no corrections', async () => {
+  const [created, ...rest] = battle().events;
+  const payload = created.payload as { config: object };
+  const hidden = {
+    ...created,
+    payload: { ...payload, config: { ...payload.config, fogOfWar: true } },
+  } as IGameEvent;
+  const user = userEvent.setup();
+  render(surface([hidden, ...rest]));
+  await user.click(screen.getByText('Correct a Value'));
+  const form = screen.getByRole('group', { name: 'Correct a Value' });
+  expect(form).toHaveTextContent(
+    /^A battle with hidden information takes no corrections\.$/,
+  );
+  expect(form).toHaveFocus();
+  expect(screen.queryByLabelText('Correction')).not.toBeInTheDocument();
+});
+
 it('sends the value the host entered for a unit of the other side', async () => {
   const user = userEvent.setup();
   const session = battle();

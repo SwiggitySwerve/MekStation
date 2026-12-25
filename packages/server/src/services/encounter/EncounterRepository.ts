@@ -129,17 +129,6 @@ export class EncounterRepository {
     return this.getOrderedRows().map((row) => extractRawForceIds(row));
   };
 
-  getEncountersByStatus = (status: EncounterStatus): readonly IEncounter[] => {
-    this.initialize();
-    const db = getSQLiteService().getDatabase();
-    const rows = db
-      .prepare(
-        'SELECT * FROM encounters WHERE status = ? ORDER BY updated_at DESC',
-      )
-      .all(status) as EncounterRow[];
-    return rows.map((row) => rowToEncounter(row));
-  };
-
   updateEncounter = (
     id: string,
     input: IUpdateEncounterInput,

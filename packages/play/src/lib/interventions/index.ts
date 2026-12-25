@@ -33,4 +33,4 @@ export {
 export { projectInterventionRecordForPlayer } from './GmInterventionAuthority';
 
 export { InterventionLedger } from './InterventionLedger';
-export { toGmCorrectionPayload } from './GmCorrectionPayload';
+export { toGmCorrectionPayloads } from './GmCorrectionPayload';

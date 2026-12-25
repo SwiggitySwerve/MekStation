@@ -33,6 +33,7 @@ import type {
   ICampaignEvent,
 } from '@/types/campaign/CampaignSync';
 
+import { appendCampaignEvent } from '@/lib/campaign/sync/__tests__/appendCampaignEvent.test-helpers';
 import { replayCampaignEvents } from '@/lib/campaign/sync/applyCampaignEvent';
 import { CampaignEventLog } from '@/lib/campaign/sync/campaignEventLog';
 import { InMemoryCampaignEventStore } from '@/lib/campaign/sync/InMemoryCampaignEventStore';
@@ -120,7 +121,8 @@ async function seededStore(
   events: readonly ICampaignEvent[] = EVENTS,
 ): Promise<InMemoryCampaignEventStore> {
   const store = new InMemoryCampaignEventStore();
-  for (const event of events) await store.appendEvent(CAMPAIGN_ID, event);
+  for (const event of events)
+    await appendCampaignEvent(store, CAMPAIGN_ID, event);
   return store;
 }
 
@@ -244,9 +246,16 @@ describe('campaign event log recovery port adoption', () => {
       ),
       TS,
     );
-    const gapped = await seededStore(
-      EVENTS.filter((event) => event.sequence !== 4),
-    );
+    const store = await seededStore();
+    const { appendCommandBatch, highestSequence } = store;
+    const gapped = {
+      appendCommandBatch,
+      highestSequence,
+      getEvents: async (campaignId: string, fromSeq?: number) =>
+        (await store.getEvents(campaignId, fromSeq)).filter(
+          (event) => event.sequence !== 4,
+        ),
+    };
     const log = new CampaignEventLog(CAMPAIGN_ID, gapped, acceleratedPort(db));
 
     await expect(log.reconstructState()).rejects.toThrow(
