@@ -85,7 +85,13 @@ after them.
 - With the advanced probe rule the unit searches for hidden mines from every hex
   it enters, before the mines of that hex. A find does not stop it either: it
   walks on and acts again (`:4042`, `:1888`), with the cause `probe`. MegaMek
-  also gives that turn after a jump; here a jump ends the unit's movement.
+  also gives that turn after a jump, and then counts the whole turn as a walk or
+  run, so the heat and the to-hit penalty of the jump are gone. Decided on 25
+  December 2026: that is a side effect, not a rule, so here a jump ends the
+  unit's movement.
+- An EMP mine makes no hovercraft or WiGE skid. MegaMek adds the roll
+  (`EMPMineEffectResolver.java:321-351`), but `resolveControl` returns at once
+  for every vehicle (`TWGameManager.java:18636-18643`), so it is never made.
 - A jump meets only the mine it lands on, and its rolls wait.
 - The extreme gravity roll is owed once the unit is in its last hex, even if it
   falls there (`:4022`). A blast in that hex rolls it at once, before the rolls
