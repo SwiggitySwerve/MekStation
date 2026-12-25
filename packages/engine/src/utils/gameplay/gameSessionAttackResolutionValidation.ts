@@ -3,6 +3,7 @@ import type { IAttackInvalidPayload } from '@/types/gameplay/GameSessionAttackEv
 
 import type { IWeaponIdentityCandidate } from './criticalWeaponManifestStatus';
 
+import { isStrafing } from './aerospace/strafing';
 import { createAttackInvalidEvent } from './gameEvents';
 import { appendEvent } from './gameSessionEvents';
 import { canFireInSameHex } from './infantry/ranged';
@@ -101,7 +102,8 @@ function invalidTargetDetails(
   if (target.destroyed) return `Target '${targetId}' is destroyed`;
   if (target.hasRetreated) return `Target '${targetId}' has retreated`;
   if (target.hasEjected) return `Target '${targetId}' has ejected`;
-  if (target.side === attacker.side) {
+  // A strafing run hits friends in its hexes too (FiringDisplay.java:1494).
+  if (target.side === attacker.side && !isStrafing(attacker)) {
     return `Target '${targetId}' is on the same side as attacker`;
   }
   return null;

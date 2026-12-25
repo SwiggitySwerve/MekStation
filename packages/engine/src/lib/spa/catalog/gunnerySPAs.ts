@@ -31,7 +31,6 @@ export const GUNNERY_SPAS: readonly ISPADefinition[] = [
   }),
   gunnery({
     id: 'golden_goose',
-    missingSystem: 'bombing',
     displayName: 'Golden Goose',
     description: 'Reduced bombing to-hit penalty and scatter distance.',
     pipelines: ['to-hit'],

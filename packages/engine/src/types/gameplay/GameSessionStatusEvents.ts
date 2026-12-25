@@ -27,6 +27,7 @@ import type {
   IAttacksRevealedPayload,
   IPhysicalAttackDeclaredPayload,
   IPhysicalAttackResolvedPayload,
+  IPhysicalDisplacement,
   IPilotHitPayload,
   IPSRResolvedPayload,
   IPSRTriggeredPayload,
@@ -799,6 +800,24 @@ export interface ICoolingFlawCheckedPayload {
   readonly active: boolean;
 }
 
+/** An aircraft came down at altitude 0. Its damage follows as events. */
+export interface IAircraftCrashedPayload {
+  readonly unitId: string;
+  /** Where it comes to rest. */
+  readonly position: IHexCoordinate;
+  /** The last try to land it. Absent when nobody could try. */
+  readonly landing?: {
+    readonly targetNumber: number;
+    readonly roll: number;
+    readonly passed: boolean;
+  };
+  readonly damage: number;
+  /** Units pushed out of the hex it came down in. */
+  readonly displacements?: readonly IPhysicalDisplacement[];
+  /** It is lost whatever the damage: in water or off the map. */
+  readonly lost?: 'water' | 'off-map';
+}
+
 /**
  * Union type for all event payloads.
  */
@@ -822,6 +841,7 @@ export type GameEventPayload =
   | IBlueShieldCheckedPayload
   | IRadicalHeatSinksCheckedPayload
   | ICoolingFlawCheckedPayload
+  | IAircraftCrashedPayload
   | IUnitOrderGivenPayload
   | IC3NetworkChosenPayload
   | IAttackDeclaredPayload

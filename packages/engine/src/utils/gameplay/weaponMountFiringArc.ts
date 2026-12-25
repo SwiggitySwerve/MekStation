@@ -45,7 +45,7 @@ import {
   type IWeaponIdentityCandidate,
 } from './criticalWeaponManifestStatus';
 import { calculateFiringArc, recordedTorsoTwistFacing } from './firingArc';
-import { determineArc } from './firingArcs';
+import { angleOffFacing, determineArc } from './firingArcs';
 import { hexEquals } from './hexMath';
 import { isLegMountedWeaponLocation } from './hullDownRestrictions';
 import { canFireInSameHex } from './infantry/ranged';
@@ -377,6 +377,21 @@ export function resolveWeaponMountFacing(
 }
 
 /**
+ * A wing gun covers its own half of the arc, straight ahead and straight
+ * behind included (ComputeArc.java:287-321). Vehicles have mounts of their own.
+ */
+function wingCovers(
+  weapon: Pick<IWeaponMountFacingProfile, 'location' | 'vehicleMountLocation'>,
+  angle: number,
+): boolean {
+  if (weapon.vehicleMountLocation != null) return true;
+  const [, side] =
+    /^(left|right)_(?:wing|side)$/i.exec(weapon.location ?? '') ?? [];
+  if (!side || angle === 0 || Math.abs(angle) === 180) return true;
+  return side.toLowerCase() === 'left' ? angle < 0 : angle > 0;
+}
+
+/**
  * Evaluate a single weapon mount's effective facing, target arc, and arc
  * coverage against `targetPosition`. Only eligible infantry mounts can
  * use the front table at the origin.
@@ -409,16 +424,17 @@ export function evaluateWeaponMountArc(
     facing,
     prone: attacker.prone === true,
   };
+  const covers = (hex: IHexCoordinate) =>
+    weaponMountCoversTargetArc(weapon, determineArc(origin, hex).arc) &&
+    wingCovers(weapon, angleOffFacing(origin, hex));
   const targetArc = determineArc(origin, targetPosition).arc;
   // The center labels the arc. Any occupied target hex may qualify the mount
   // from the attacker's center (48fcb2f64, ComputeArc.java:162-163,
   // UnitPosition.java:92-103, FacingArc.java:153-166).
   const inArc =
     attacker.chainWhipGripped === true ||
-    weaponMountCoversTargetArc(weapon, targetArc) ||
-    targetFootprint?.some((hex) =>
-      weaponMountCoversTargetArc(weapon, determineArc(origin, hex).arc),
-    ) === true;
+    covers(targetPosition) ||
+    targetFootprint?.some(covers) === true;
 
   return {
     facing,

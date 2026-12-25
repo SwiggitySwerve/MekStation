@@ -26,7 +26,13 @@ export function GameSessionPlanningPanel({
   selectedUnitId,
   showPlanningPanel,
 }: GameSessionPlanningPanelProps): React.ReactElement | null {
-  if (!showPlanningPanel || movement.composerActive || !selectedUnitId) {
+  // The composer or the flight orders stand in for the panel.
+  if (
+    !showPlanningPanel ||
+    movement.composerActive ||
+    movement.flying ||
+    !selectedUnitId
+  ) {
     return null;
   }
 

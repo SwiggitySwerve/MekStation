@@ -220,6 +220,23 @@ export function calculateOutOfControlModifier(
   };
 }
 
+/** ComputeAeroAttackerToHitMods.java:301-319. */
+export function calculateAircraftSystemModifiers(
+  hits: { readonly sensor: number; readonly fcs: number } | undefined,
+): readonly IToHitModifierDetail[] {
+  const { sensor = 0, fcs = 0 } = hits ?? {};
+  const modifier = (name: string, value: number): IToHitModifierDetail => ({
+    name,
+    value,
+    source: 'other',
+    description: `${name}: +${value}`,
+  });
+  return [
+    ...(sensor > 0 ? [modifier('Sensor Damage', sensor > 2 ? 5 : sensor)] : []),
+    ...(fcs > 0 ? [modifier('Fire Control Damage', fcs * 2)] : []),
+  ];
+}
+
 /** `value` depends on the unit's legs (`proneFireModifier`). */
 export function calculateAttackerProneModifier(
   attackerProne: boolean,
