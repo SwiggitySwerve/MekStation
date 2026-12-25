@@ -56,8 +56,9 @@ function buildBattleRecord(
     !pilotState.killed && pilotState.finalStatus !== PilotFinalStatus.KIA;
   const ejected = readDeltaExitReason(outcome, delta) === 'ejected';
   const result = battleResultForSide(outcome.report.winner);
-  const team = outcome.unitDeltas.filter((d) => d.side === GameSide.Player);
-  const enemies = outcome.unitDeltas.length - team.length;
+  const fought = outcome.unitDeltas.filter((d) => !d.neverArrived);
+  const team = fought.filter((d) => d.side === GameSide.Player);
+  const enemies = fought.length - team.length;
   const soleSurvivor =
     team.length > 1 &&
     survived &&
@@ -236,7 +237,7 @@ export function applyOutcomeDeltas({
       pilotsUpdated.push(resolvedPilotId);
       // The career record goes with the roster patch that moves this pilot's
       // per-campaign counters: one owner of outcome application (RULES.md).
-      if (pilot && writesVault) {
+      if (pilot && writesVault && !delta.neverArrived) {
         battleRecords.set(
           resolvedPilotId,
           buildBattleRecord(
@@ -284,7 +285,7 @@ export function applyOutcomeDeltas({
       if (!result) continue;
       pilotPatches.set(memberId, result.patch);
       pilotsUpdated.push(memberId);
-      if (record && writesVault) {
+      if (record && writesVault && !delta.neverArrived) {
         battleRecords.set(
           memberId,
           buildBattleRecord(

@@ -114,6 +114,11 @@ export interface IUnitCombatDelta {
    * which falls back to the outcome's `report.log`.
    */
   readonly exitReason?: UnitExitReason;
+  /**
+   * The battle ended before this unit reached it, so the unit fought nobody
+   * and nobody can take it. Omitted for a unit that was on the map.
+   */
+  readonly neverArrived?: true;
   /** Coarse status used by salvage / repair routing. */
   readonly finalStatus: UnitFinalStatus;
   /** Armor remaining per location at end of combat. */
