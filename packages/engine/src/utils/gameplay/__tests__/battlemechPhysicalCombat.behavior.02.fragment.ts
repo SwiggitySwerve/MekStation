@@ -170,7 +170,7 @@ describe('BattleMech physical combat behavior validation lane', () => {
       pushDestinationValid: true,
     });
 
-    expect(options).toHaveLength(8);
+    expect(options).toHaveLength(9);
     expect(
       options.every((option) =>
         option.restrictionsFailed.includes('TargetPassenger'),
@@ -265,7 +265,7 @@ describe('BattleMech physical combat behavior validation lane', () => {
       pushDestinationValid: true,
     });
 
-    expect(options).toHaveLength(8);
+    expect(options).toHaveLength(9);
     expect(
       options.every((option) =>
         option.restrictionsFailed.includes('TargetSwarming'),
@@ -300,7 +300,7 @@ describe('BattleMech physical combat behavior validation lane', () => {
       pushDestinationValid: true,
     });
 
-    expect(options).toHaveLength(8);
+    expect(options).toHaveLength(9);
     expect(
       options.every((option) =>
         option.restrictionsFailed.includes('TargetMakingDFA'),
