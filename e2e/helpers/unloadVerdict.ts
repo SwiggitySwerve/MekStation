@@ -9,7 +9,7 @@
  */
 import { isDeepStrictEqual } from 'node:util';
 
-import type { ReloadTiming } from './campaignUnload';
+import type { FinalSaveState, ReloadTiming } from './campaignUnload';
 import type { DeliveryResult } from './unloadDelivery';
 import type {
   CampaignRecord,
@@ -28,6 +28,8 @@ export interface IJudgedTrial {
     readonly after: CampaignRecord;
     readonly puts: readonly CapturedCampaignPut[];
     readonly delivery: Pick<DeliveryResult, 'class' | 'reason'>;
+    /** Absent in old records. */
+    readonly finalSaveState?: FinalSaveState;
   };
   readonly control: {
     readonly timing: ReloadTiming;
@@ -114,6 +116,11 @@ const LOST: Record<Exclude<FinalContent, 'kept'>, string> = {
   changed: 'the server holds something else than the value that was queued',
 };
 
+const NOT_SAVED: Record<Exclude<FinalSaveState, 'saved'>, string> = {
+  conflict: 'the page ends with a question about a conflict',
+  unsettled: 'the page never finished saving',
+};
+
 /** The verdict, every reason for it, and the numbers behind it. */
 export function judgeSweep({
   trials,
@@ -129,7 +136,7 @@ export function judgeSweep({
   const measured = trials.filter((trial) => trial.measured);
   const count = <T extends string>(
     of: (trial: IJudgedTrial) => T,
-    among = measured,
+    among: readonly IJudgedTrial[] = measured,
   ) => {
     const counts: Partial<Record<T, number>> = {};
     for (const trial of among) {
@@ -141,6 +148,7 @@ export function judgeSweep({
   const contents = count(({ app }) => finalContent(app));
   const deliveries = count(({ app }) => app.delivery.class);
   const moments = count(({ app }) => closeMoment(app));
+  const closedBefore = moments['before-the-save'] ?? 0;
   const controlLost = measured.filter(({ control }) => !control.delivered);
 
   // Warm-up trials are not counted, but a value lost in one is lost.
@@ -148,6 +156,12 @@ export function judgeSweep({
     const content = finalContent(app);
     return content === 'kept' ? [] : [`trial ${trial}: ${LOST[content]}`];
   });
+  // Nor may a page be left with a save it cannot finish, wherever the value is.
+  const notSaved = trials.flatMap(({ trial, app: { finalSaveState } }) =>
+    finalSaveState === undefined || finalSaveState === 'saved'
+      ? []
+      : [`trial ${trial}: ${NOT_SAVED[finalSaveState]}`],
+  );
   const unsaved = measured.flatMap(({ trial, app: { delivery } }) =>
     delivery.class === 'undelivered' || delivery.class === 'unattributable'
       ? [`trial ${trial}: ${delivery.class}: ${delivery.reason}`]
@@ -163,14 +177,16 @@ export function judgeSweep({
           `the control without the app's fix lost only ${controlLost.length} of ${measured.length} writes, so this browser does not show the fault`,
         ]
       : []),
-    ...(moments['before-the-save']
-      ? []
-      : ['no page closed before its ordinary save']),
+    ...(closedBefore < measured.length / 2
+      ? [
+          `only ${closedBefore} of ${measured.length} pages closed before their ordinary save`,
+        ]
+      : []),
   ].map((reason) => `proves nothing: ${reason}`);
-  const failures = [...lost, ...unsaved, ...provesNothing];
+  const failures = [...lost, ...notSaved, ...unsaved, ...provesNothing];
   return {
     verdict:
-      lost.length + unsaved.length > 0
+      lost.length + notSaved.length + unsaved.length > 0
         ? 'FAIL'
         : provesNothing.length > 0
           ? 'PROVES NOTHING'
@@ -184,6 +200,10 @@ export function judgeSweep({
       unattributable: deliveries.unattributable ?? 0,
       deliveries,
       controlLost: controlLost.length,
+      finalSaveStates: count(
+        ({ app }) => app.finalSaveState ?? 'not recorded',
+        trials,
+      ),
     },
     moments,
     closedLateMs: {

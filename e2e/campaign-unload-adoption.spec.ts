@@ -7,14 +7,16 @@
  * with the value once, as it was sent, and a save of the CLOSING page must have
  * put it there. The reloaded page sends an unsaved value again; that alone is
  * undelivered. Delivery requires observation or an unbroken captured CAS chain.
+ * The page after the reload must end saved, without a question to the player.
  *
  * How late a page closes is reported and decides nothing: it depends on how
  * busy the computer is. So does the split between the page-close save and the
  * ordinary save, above all at 2000 ms, where the ordinary save is due.
  *
  * A run PROVES NOTHING, and fails, when the bare fetch-listener positive
- * control keeps more than half its writes, when no page closed before its
- * ordinary save, or when a trial had no worker or no witness.
+ * control keeps more than half its writes, when fewer than half of the pages
+ * closed before their ordinary save, or when a trial had no worker or no
+ * witness.
  *
  * Browser request reports are never arrival evidence. The outside witness of
  * the page's writes is the loopback relay it uses: since Playwright 1.66 the
@@ -33,6 +35,7 @@ import {
   waitForCleanCampaign,
   waitForFinalSave,
   type ControllerProbe,
+  type FinalSaveState,
   type ReloadTiming,
 } from './helpers/campaignUnload';
 import { test } from './helpers/relayedTest';
@@ -95,7 +98,7 @@ interface Trial {
     delivery: ReturnType<typeof classifyUnloadDelivery>;
     flushAcceptance: ReturnType<typeof assessFlushAcceptance>;
     valuesPresent: boolean;
-    finalSaveState: Awaited<ReturnType<typeof waitForFinalSave>>;
+    finalSaveState: FinalSaveState;
   };
   control: {
     controller: ControllerProbe;

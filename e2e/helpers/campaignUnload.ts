@@ -49,6 +49,9 @@ export async function waitForCleanCampaign(page: Page): Promise<void> {
   await expect(page.getByTestId('advance-day-btn')).toBeEnabled();
 }
 
+/** `unsettled`: the page still owed the server a save when the wait ended. */
+export type FinalSaveState = 'saved' | 'conflict' | 'unsettled';
+
 /**
  * Waits until the page has nothing more to send (`saved`) or asks the player
  * about a conflict. `unsettled` when that takes longer than the limit.
@@ -56,7 +59,7 @@ export async function waitForCleanCampaign(page: Page): Promise<void> {
 export async function waitForFinalSave(
   page: Page,
   timeout: number,
-): Promise<'saved' | 'conflict' | 'unsettled'> {
+): Promise<FinalSaveState> {
   try {
     const settled = await page.waitForFunction(
       () => {

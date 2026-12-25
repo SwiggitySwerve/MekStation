@@ -602,6 +602,7 @@ function judged(
       },
       puts: [flush],
       delivery: { class: 'delivered-observed', reason: 'seen' },
+      finalSaveState: 'saved',
     },
     control: {
       timing: {
@@ -692,6 +693,38 @@ test.each(['undelivered', 'unattributable'] as const)(
   },
 );
 
+test.each([
+  ['conflict', true, 'a question about a conflict'],
+  ['conflict', false, 'a question about a conflict'],
+  ['unsettled', true, 'never finished saving'],
+  ['unsettled', false, 'never finished saving'],
+] as const)(
+  'a sweep fails when a page ends in %s (measured: %s) with its value stored',
+  (finalSaveState, measured, reason) => {
+    const trial = judged(1);
+    const app = { ...trial.app, finalSaveState };
+    const sweep = sweepWith({ ...trial, measured, app });
+    const result = judgeSweep({
+      ...sweep,
+      trials: [...sweep.trials, judged(101)],
+    });
+    expect(result).toMatchObject({
+      verdict: 'FAIL',
+      failures: [expect.stringContaining(reason)],
+      counts: { valuesLost: 0, finalSaveStates: { [finalSaveState]: 1 } },
+    });
+  },
+);
+
+test('a record from before the save state was noted is judged without it', () => {
+  const trial = judged(1);
+  const app = { ...trial.app, finalSaveState: undefined };
+  expect(judgeSweep(sweepWith({ ...trial, app }))).toMatchObject({
+    verdict: 'PASS',
+    counts: { finalSaveStates: { 'not recorded': 1, saved: 99 } },
+  });
+});
+
 test('pages that close late are reported and do not fail the sweep', () => {
   const sweep = sweepWith();
   const trials = sweep.trials.map((trial) => ({
@@ -720,13 +753,15 @@ test('a sweep that could not have shown the fault proves nothing', () => {
   expect(verdict(sweep.trials.slice(1))).toBe('PROVES NOTHING');
   expect(verdict([])).toBe('PROVES NOTHING');
   expect(verdict(sweep.trials, ['no worker'])).toBe('PROVES NOTHING');
-  // Every page had already begun, or finished, its ordinary save.
+  // The page had already begun, or finished, its ordinary save.
   const closedAfterItsSave = sweep.trials.map((trial) => ({
     ...trial,
     app: { ...trial.app, puts: [{ ...put(1), documentOriginMs: 500 }] },
   }));
-  expect(verdict(closedAfterItsSave)).toBe('PROVES NOTHING');
-  expect(verdict([sweep.trials[0], ...closedAfterItsSave.slice(1)])).toBe(
-    'PASS',
-  );
+  const closedBefore = (pages: number) => [
+    ...sweep.trials.slice(0, pages),
+    ...closedAfterItsSave.slice(pages),
+  ];
+  expect(verdict(closedBefore(50))).toBe('PASS');
+  expect(verdict(closedBefore(49))).toBe('PROVES NOTHING');
 });
