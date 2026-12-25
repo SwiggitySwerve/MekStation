@@ -11,7 +11,7 @@ const {
   TerrainType,
   TokenUnitType,
   UnitType,
-  buildCommandPreviewInputs,
+  buildLayoutPreviewInputs,
   coordToKey,
   createMinimalGrid,
   gridWithTerrain,
@@ -52,7 +52,7 @@ describe('buildCommandPreviewInputs', () => {
       },
     });
 
-    const inputs = buildCommandPreviewInputs({
+    const inputs = buildLayoutPreviewInputs({
       currentState,
       selectedUnitId: 'a1',
       activeTargetId: null,
@@ -108,7 +108,7 @@ describe('buildCommandPreviewInputs', () => {
       },
     });
 
-    const inputs = buildCommandPreviewInputs({
+    const inputs = buildLayoutPreviewInputs({
       currentState,
       selectedUnitId: 'a1',
       activeTargetId: null,
@@ -167,7 +167,7 @@ describe('buildCommandPreviewInputs', () => {
       movementInvalidDetails: 'Destination hex is occupied',
     };
 
-    const inputs = buildCommandPreviewInputs({
+    const inputs = buildLayoutPreviewInputs({
       currentState: makeState({ phase: GamePhase.Movement }),
       selectedUnitId: 'a1',
       activeTargetId: null,

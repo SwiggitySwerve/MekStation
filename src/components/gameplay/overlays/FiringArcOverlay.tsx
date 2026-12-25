@@ -7,7 +7,6 @@ import type {
 import type { ICombatRangeHex, IHexCoordinate } from '@/types/gameplay';
 import type {
   ArcClassifierUnit,
-  ArcMapBounds,
   UiFiringArc,
 } from '@/utils/overlays/arcClassifier';
 
@@ -35,12 +34,10 @@ export interface FiringArcOverlayProps {
   readonly unit: ArcClassifierUnit | null;
   readonly hexes: readonly IHexCoordinate[];
   readonly maxRange: number;
-  readonly mapHexes?: ArcMapBounds;
   readonly enabled?: boolean;
   readonly visibleArcs?: readonly UiFiringArc[];
   readonly combatProjectionLookup?: ReadonlyMap<string, ICombatRangeHex>;
   readonly zoom?: number;
-  readonly labelZoomThreshold?: number;
   readonly testId?: string;
   /**
    * Quiet presentation for when another layer (the movement range) owns the
@@ -65,7 +62,7 @@ const ARC_STYLES: Record<Exclude<UiFiringArc, 'out-of-arc'>, ArcStyle> = {
   rear: { paint: 'rear', label: 'Rear arc', shortLabel: 'REAR' },
 };
 
-const DEFAULT_LABEL_ZOOM_THRESHOLD = 0.75;
+const LABEL_ZOOM_THRESHOLD = 0.75;
 const ARC_BADGE_FONT_SIZE = 8;
 const MIN_TABLETOP_BADGE_PX = 9;
 
@@ -86,33 +83,6 @@ function arcListEqual(
   if (!left || !right) return left === right;
   if (left.length !== right.length) return false;
   return left.every((arc, index) => arc === right[index]);
-}
-
-function isCoordinateBounds(
-  bounds: ArcMapBounds,
-): bounds is readonly IHexCoordinate[] {
-  return Array.isArray(bounds);
-}
-
-function mapBoundsKeys(bounds: ArcMapBounds): readonly string[] {
-  if (isCoordinateBounds(bounds)) {
-    return bounds.map(coordToKey);
-  }
-  return Array.from(bounds);
-}
-
-function mapBoundsEqual(
-  left: ArcMapBounds | undefined,
-  right: ArcMapBounds | undefined,
-): boolean {
-  if (left === right) return true;
-  if (!left || !right) return left === right;
-
-  const leftKeys = mapBoundsKeys(left);
-  const rightKeys = mapBoundsKeys(right);
-
-  if (leftKeys.length !== rightKeys.length) return false;
-  return leftKeys.every((key, index) => key === rightKeys[index]);
 }
 
 function unitsEqual(
@@ -139,11 +109,9 @@ export function areFiringArcOverlayPropsEqual(
     previous.enabled === next.enabled &&
     previous.testId === next.testId &&
     previous.zoom === next.zoom &&
-    previous.labelZoomThreshold === next.labelZoomThreshold &&
     (previous.subdued ?? false) === (next.subdued ?? false) &&
     previous.outlineFront === next.outlineFront &&
     previous.combatProjectionLookup === next.combatProjectionLookup &&
-    mapBoundsEqual(previous.mapHexes, next.mapHexes) &&
     arcListEqual(previous.visibleArcs, next.visibleArcs)
   );
 }
@@ -256,12 +224,10 @@ function FiringArcOverlayComponent({
   unit,
   hexes,
   maxRange,
-  mapHexes,
   enabled = true,
   visibleArcs,
   combatProjectionLookup,
   zoom = 1,
-  labelZoomThreshold = DEFAULT_LABEL_ZOOM_THRESHOLD,
   testId = 'firing-arc-overlay',
   subdued = false,
   outlineFront = false,
@@ -272,12 +238,11 @@ function FiringArcOverlayComponent({
     if (!enabled || !unit) return [];
 
     return classifyFiringArcHexes(unit, hexes, {
-      mapHexes,
       maxRange,
       includeOrigin: false,
       visibleArcs,
     }).filter((classification) => classification.arc !== 'out-of-arc');
-  }, [enabled, hexes, mapHexes, maxRange, unit, visibleArcs]);
+  }, [enabled, hexes, maxRange, unit, visibleArcs]);
   const frontEdge = useMemo(() => {
     if (!outlineFront) return '';
     const front = arcHexes
@@ -299,7 +264,7 @@ function FiringArcOverlayComponent({
   const scale = useTabletopScale();
   const showBadges =
     !subdued &&
-    zoom >= labelZoomThreshold &&
+    zoom >= LABEL_ZOOM_THRESHOLD &&
     (!projection || scale * ARC_BADGE_FONT_SIZE >= MIN_TABLETOP_BADGE_PX);
   const renderedArcHexes = useMemo(
     () =>

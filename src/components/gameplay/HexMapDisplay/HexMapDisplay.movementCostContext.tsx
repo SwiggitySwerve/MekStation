@@ -23,24 +23,6 @@ interface MovementContextRowProps {
   readonly testIdPrefix: string;
 }
 
-function hasMovementCostContext(
-  movementInfo: IMovementRangeHex,
-  pathSummaryLabel: string | undefined,
-): boolean {
-  return (
-    movementInfo.terrainCost !== undefined ||
-    movementInfo.turningCost !== undefined ||
-    movementInfo.elevationDelta !== undefined ||
-    movementInfo.heatGenerated !== undefined ||
-    movementInfo.conversionStepCount !== undefined ||
-    movementInfo.conversionMpCost !== undefined ||
-    movementInfo.altitudeControlStepCount !== undefined ||
-    movementInfo.altitudeControlMpCost !== undefined ||
-    movementInfo.automaticLandingRequired === true ||
-    Boolean(pathSummaryLabel)
-  );
-}
-
 function formatStepCount(count: number): string {
   return count === 1 ? '1 step' : `${count} steps`;
 }
@@ -249,12 +231,10 @@ export function MovementCostContextRows({
   readonly movementInfo: IMovementRangeHex;
   readonly projection?: ITacticalMapHexProjection;
   readonly testIdPrefix: string;
-}): React.ReactElement | null {
+}): React.ReactElement {
   const sourceAttributes = movementSourceAttributes(movementInfo, projection);
   const pathSummaryLabel =
     formatMovementPathSummaryLabel(movementInfo) ?? undefined;
-
-  if (!hasMovementCostContext(movementInfo, pathSummaryLabel)) return null;
 
   return (
     <>

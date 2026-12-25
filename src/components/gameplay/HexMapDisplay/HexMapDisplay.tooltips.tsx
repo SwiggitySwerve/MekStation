@@ -173,8 +173,6 @@ export function MapHtmlOverlays({
         hoverTerrainInfo,
         hoverProjectionInfo,
         hoverIsometricOccluderInfo,
-        mpLegend,
-        onMovementModeSelect,
         compactTabletop,
         tokens,
       })}

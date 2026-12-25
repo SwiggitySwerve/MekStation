@@ -25,7 +25,6 @@ export interface SmokePuffProps {
   readonly y?: number;
   readonly variant?: 'live' | 'wreck';
   readonly prefersReducedMotion?: boolean;
-  readonly symbolId?: string;
 }
 
 export function SmokePuff({
@@ -36,7 +35,6 @@ export function SmokePuff({
   y = 0,
   variant = 'live',
   prefersReducedMotion,
-  symbolId = DAMAGE_EFFECT_SMOKE_SYMBOL_ID,
 }: SmokePuffProps): React.ReactElement | null {
   const systemPrefersReducedMotion = usePrefersReducedMotion();
   const reducedMotion = prefersReducedMotion ?? systemPrefersReducedMotion;
@@ -58,7 +56,6 @@ export function SmokePuff({
           y={y}
           variant={variant}
           reducedMotion={reducedMotion}
-          symbolId={symbolId}
         />
       ))}
     </>
@@ -72,7 +69,6 @@ function SmokePuffVisual({
   y,
   variant,
   reducedMotion,
-  symbolId,
 }: {
   readonly unitId: string;
   readonly smokeLocation: SmokeLocation;
@@ -80,7 +76,6 @@ function SmokePuffVisual({
   readonly y: number;
   readonly variant: 'live' | 'wreck';
   readonly reducedMotion: boolean;
-  readonly symbolId: string;
 }): React.ReactElement {
   const anchor = effectAnchorForLocation(smokeLocation);
   const label = effectLocationLabel(smokeLocation);
@@ -110,7 +105,7 @@ function SmokePuffVisual({
           ? `Wreck smoke from ${unitId}`
           : `Smoke venting from ${label} on ${unitId}`}
       </title>
-      <use href={`#${symbolId}`} opacity={opacity} />
+      <use href={`#${DAMAGE_EFFECT_SMOKE_SYMBOL_ID}`} opacity={opacity} />
     </g>
   );
 }

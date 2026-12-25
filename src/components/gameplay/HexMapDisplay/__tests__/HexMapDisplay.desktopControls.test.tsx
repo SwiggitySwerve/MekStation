@@ -405,8 +405,8 @@ describe('Edge map view controls without a battle surface', () => {
 
   it.each([
     [0, 'strip'],
-    [559, 'row'],
-    [560, 'strip'],
+    [211, 'row'],
+    [212, 'strip'],
     [900, 'strip'],
   ] as const)('lays out a %ipx map as a %s', (height, layout) => {
     expect(desktopControlsLayout(height)).toBe(layout);
@@ -466,11 +466,11 @@ describe('Edge map view controls without a battle surface', () => {
           // The camera keeps its own height-based orientation either way.
           expect(group).toHaveAttribute(
             'data-camera-layout',
-            desktopControlsLayout(height, false),
+            desktopControlsLayout(height),
           );
           expect(screen.getByTestId('zoom-controls')).toHaveAttribute(
             'data-desktop-controls-layout',
-            desktopControlsLayout(height, false),
+            desktopControlsLayout(height),
           );
         } finally {
           spy.mockRestore();

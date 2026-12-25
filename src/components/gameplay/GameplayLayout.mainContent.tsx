@@ -161,7 +161,7 @@ export function GameplayMainContentArea({
         selectedWeaponIds={selectedWeaponIds}
         {...equipment}
         highlightPath={highlightPath}
-        hoverMpCost={hoverMpCost ?? undefined}
+        hoverMpCost={hoverMpCost}
         hoverUnreachable={hoverUnreachable}
         mpLegend={mpLegend}
         onMovementModeSelect={onMovementModeSelect}

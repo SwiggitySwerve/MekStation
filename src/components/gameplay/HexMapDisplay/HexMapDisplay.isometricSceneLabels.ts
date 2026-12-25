@@ -33,14 +33,12 @@ export function formatIsometricSceneHexLabel(
 export function formatIsometricSceneTokenLabel({
   token,
   displayPosition,
-  occlusionInfo,
-  occlusionInfos = occlusionInfo ? [occlusionInfo] : [],
+  occlusionInfos = [],
   foregroundBoost,
   combatProjectionValidTarget,
 }: {
   readonly token: IUnitToken;
   readonly displayPosition: IHexCoordinate;
-  readonly occlusionInfo: IsometricTerrainOcclusionInfo | undefined;
   readonly occlusionInfos?: readonly IsometricTerrainOcclusionInfo[];
   readonly foregroundBoost: boolean;
   readonly combatProjectionValidTarget: boolean | undefined;

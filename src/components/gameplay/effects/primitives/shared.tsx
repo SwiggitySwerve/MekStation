@@ -42,6 +42,8 @@ export type AttackEffectStyle = React.CSSProperties & {
 };
 
 const DEFAULT_REDUCED_MOTION_DURATION_MS = 300;
+/** The glow filter `AttackEffectDefs` defines and the laser beam uses. */
+export const ATTACK_GLOW_FILTER_ID = 'attack-effect-glow';
 
 export function useEffectiveReducedMotion(
   override: boolean | undefined,
@@ -145,15 +147,11 @@ export function AttackEffectStyles(): React.ReactElement {
   );
 }
 
-export function AttackEffectDefs({
-  glowFilterId = 'attack-effect-glow',
-}: {
-  readonly glowFilterId?: string;
-}): React.ReactElement {
+export function AttackEffectDefs(): React.ReactElement {
   return (
     <defs>
       <filter
-        id={glowFilterId}
+        id={ATTACK_GLOW_FILTER_ID}
         x="-35%"
         y="-120%"
         width="170%"

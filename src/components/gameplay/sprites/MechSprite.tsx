@@ -81,9 +81,7 @@ const SHAPE_OVERLAY_SIZE = 10;
  * from the original flat-disc marker palette without forcing other callers
  * to re-theme.
  *
- * @why Sides three to eight take their hue from `sideLook`. A unit on no side
- *      of the engagement (eject pilots, turrets) gets a grey `tintOverride`
- *      from the caller.
+ * @why Sides three to eight take their hue from `sideLook`.
  */
 function sideTint(side: GameSide): string {
   return sideColor(side, '#3b82f6', '#ef4444'); // blue, red
@@ -189,11 +187,6 @@ export interface MechSpriteProps {
   readonly zoom?: number;
   /** Whether the unit is currently selected — drives the ring. */
   readonly isSelected?: boolean;
-  /**
-   * Optional tint override. Normally the tint is derived from `token.side`;
-   * callers may pass an explicit value for dead/destroyed/bot states.
-   */
-  readonly tintOverride?: string;
 }
 
 /**
@@ -208,7 +201,6 @@ export const MechSprite = React.memo(function MechSprite({
   token,
   zoom = 1,
   isSelected = false,
-  tintOverride,
 }: MechSpriteProps): React.ReactElement {
   const bundle = selectSprite({
     weightClass: token.weightClass,
@@ -231,8 +223,7 @@ export const MechSprite = React.memo(function MechSprite({
     transition: reducedMotion ? 'none' : 'transform 150ms ease-out',
   };
 
-  const tint =
-    tintOverride ?? (token.isDestroyed ? '#6b7280' : sideTint(token.side));
+  const tint = token.isDestroyed ? '#6b7280' : sideTint(token.side);
 
   const lowZoom = zoom < LOW_ZOOM_GLYPH_THRESHOLD;
   const glyphSvg = ARCHETYPE_GLYPHS[bundle.archetype];
@@ -244,7 +235,7 @@ export const MechSprite = React.memo(function MechSprite({
   const palette = miniaturePalette({
     side: token.side,
     isDestroyed: Boolean(token.isDestroyed),
-    hasTintOverride: tintOverride !== undefined,
+    hasTintOverride: false,
   });
   const { span } = miniatureLayout(bundle.archetype, bundle.weight, profile);
 

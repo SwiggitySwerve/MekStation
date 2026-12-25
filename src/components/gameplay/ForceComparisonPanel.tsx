@@ -54,8 +54,6 @@ export interface ForceComparisonPanelProps {
    * expand when both sides are configured (per spec § 7.2).
    */
   readonly defaultCollapsed?: boolean;
-  /** Optional class name for layout overrides. */
-  readonly className?: string;
 }
 
 // =============================================================================
@@ -99,7 +97,10 @@ interface MetricRowProps {
   metric: ForceComparisonMetric;
   player: IForceSummary | null;
   opponent: IForceSummary | null;
-  showDelta: boolean;
+  /** This metric's difference; absent until both sides are configured. */
+  delta:
+    | ReturnType<typeof compareForces>['deltas'][ForceComparisonMetric]
+    | undefined;
 }
 
 /**
@@ -111,7 +112,7 @@ function MetricRow({
   metric,
   player,
   opponent,
-  showDelta,
+  delta,
 }: MetricRowProps): React.ReactElement {
   const label = FORCE_COMPARISON_METRIC_LABEL[metric];
   const playerCell = formatMetricValue(metric, player?.[metric] ?? null);
@@ -119,10 +120,6 @@ function MetricRow({
 
   let badgeContent: React.ReactNode = null;
   let badgeAriaLabel = '';
-  const delta =
-    showDelta && player && opponent
-      ? compareForces(player, opponent).deltas[metric]
-      : null;
   if (delta) {
     const playerAdv = isPlayerAdvantage(metric, delta.value);
     const text = formatDelta(metric, delta.value);
@@ -238,7 +235,6 @@ export function ForceComparisonPanel({
   player,
   opponent,
   defaultCollapsed,
-  className = '',
 }: ForceComparisonPanelProps): React.ReactElement {
   const bothConfigured = player !== null && opponent !== null;
   // Default expanded when both sides have units; collapsed otherwise so
@@ -262,7 +258,7 @@ export function ForceComparisonPanel({
   if (!player && !opponent) {
     return (
       <section
-        className={`bg-surface-base border-border-theme-subtle rounded-lg border p-4 ${className}`}
+        className="bg-surface-base border-border-theme-subtle rounded-lg border p-4"
         data-testid="force-comparison-panel"
         data-state="empty"
       >
@@ -280,7 +276,7 @@ export function ForceComparisonPanel({
 
   return (
     <section
-      className={`bg-surface-base border-border-theme-subtle rounded-lg border ${className}`}
+      className="bg-surface-base border-border-theme-subtle rounded-lg border"
       data-testid="force-comparison-panel"
       data-state={bothConfigured ? 'comparison' : 'partial'}
     >
@@ -402,7 +398,7 @@ export function ForceComparisonPanel({
                   metric={metric}
                   player={player}
                   opponent={opponent}
-                  showDelta={bothConfigured}
+                  delta={comparison?.deltas[metric]}
                 />
               ))}
             </tbody>

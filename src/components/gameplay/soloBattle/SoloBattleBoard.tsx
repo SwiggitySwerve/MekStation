@@ -213,9 +213,8 @@ function LegacySoloBoard({
   onAction,
   onOpponent,
   onSimulate,
-}: ISoloBattleBoardProps): React.ReactElement | null {
-  const { phase, units, status } = session.currentState;
-  const isActive = status === GameStatus.Active;
+}: ISoloBattleBoardProps): React.ReactElement {
+  const { phase, units } = session.currentState;
   const { playerIds, movementByUnit, tonnageByUnit, weaponNames } = useMemo(
     () => projectSoloRoster(playerAdapted),
     [playerAdapted],
@@ -253,7 +252,7 @@ function LegacySoloBoard({
 
   const destinations = useMemo(
     () =>
-      isActive && playerUnitId && phase === GamePhase.Movement
+      playerUnitId && phase === GamePhase.Movement
         ? reachableDestinations(
             session,
             movementByUnit,
@@ -264,7 +263,6 @@ function LegacySoloBoard({
           )
         : [],
     [
-      isActive,
       playerUnitId,
       phase,
       session,
@@ -276,7 +274,6 @@ function LegacySoloBoard({
   );
   /** Only the active local mover, and only while its orders are open. */
   const moverId =
-    isActive &&
     playerUnitId &&
     phase === GamePhase.Movement &&
     !pendingInitiativeWinner(session)
@@ -293,14 +290,13 @@ function LegacySoloBoard({
   );
   const targets = useMemo(
     () =>
-      isActive && playerUnitId && !passReason
+      playerUnitId && !passReason
         ? enemyTargets(session, playerUnitId, playerIds)
         : [],
-    [isActive, playerUnitId, session, playerIds, passReason],
+    [playerUnitId, session, playerIds, passReason],
   );
   const physicalByTarget = useMemo(
     () =>
-      isActive &&
       playerUnitId &&
       !passReason &&
       hasPhysicalOrders(phase, session.currentState.units[playerUnitId])
@@ -313,26 +309,13 @@ function LegacySoloBoard({
             movement?.jumpMP,
           )
         : {},
-    [
-      isActive,
-      playerUnitId,
-      phase,
-      session,
-      tonnageByUnit,
-      grid,
-      passReason,
-      movement,
-    ],
+    [playerUnitId, phase, session, tonnageByUnit, grid, passReason, movement],
   );
   const physicalTargets = targets.filter(
     (target) => legalPhysicalOptions(physicalByTarget[target.unitId]).length,
   );
   const weaponPhase = Boolean(
-    isActive &&
-    adapted &&
-    attacker &&
-    !passReason &&
-    phase === GamePhase.WeaponAttack,
+    adapted && attacker && !passReason && phase === GamePhase.WeaponAttack,
   );
   const weapons = useMemo(
     () =>
@@ -387,8 +370,6 @@ function LegacySoloBoard({
     if (phase === GamePhase.WeaponAttack) aimWeapons(unitId);
     if (phase === GamePhase.PhysicalAttack) aimPhysical(unitId);
   };
-
-  if (!isActive) return null;
 
   const inspectedUnitId =
     (inspected && units[inspected] ? inspected : null) ??
@@ -457,7 +438,7 @@ function LegacySoloBoard({
     if (phase === GamePhase.Movement && movement && attacker)
       return (
         <MovementControls
-          movement={attacker ? withPowerReverse(attacker, movement) : movement}
+          movement={withPowerReverse(attacker, movement)}
           unit={attacker}
           movementType={plan.movementType}
           backward={plan.backward}

@@ -265,7 +265,6 @@ export const HexCell = React.memo(function HexCell({
     elevationLabel,
     elevationStackMetrics,
     hex,
-    isInPath,
     isIsometricOccluder,
     isUnreachableHover,
     movementInfo,

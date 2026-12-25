@@ -145,7 +145,9 @@ export function SoloCampaignHistory({
       .map((row) => [row.matchId, row]),
   );
   const finished = desk.missions
-    .filter((m) => m.result !== 'pending')
+    .flatMap(({ result, ...mission }) =>
+      result === 'pending' ? [] : [{ ...mission, result }],
+    )
     .reverse();
   return (
     <div className="space-y-4">
@@ -202,14 +204,8 @@ export function SoloCampaignHistory({
             return (
               <li key={mission.id} className="py-1">
                 <KindLogRow
-                  kind={
-                    mission.result === 'pending' ? 'battle' : mission.result
-                  }
-                  word={
-                    mission.result === 'pending'
-                      ? 'Pending'
-                      : OUTCOME_LABEL[mission.result]
-                  }
+                  kind={mission.result}
+                  word={OUTCOME_LABEL[mission.result]}
                   text={
                     <h3 className="inline font-semibold">{mission.name}</h3>
                   }

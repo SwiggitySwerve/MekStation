@@ -142,7 +142,6 @@ export function IsometricSceneLayer({
         const sceneTokenLabel = formatIsometricSceneTokenLabel({
           token: item.token,
           displayPosition,
-          occlusionInfo,
           occlusionInfos,
           foregroundBoost: item.foregroundBoost,
           combatProjectionValidTarget: projectedTargetState,
@@ -221,7 +220,6 @@ export function IsometricSceneLayer({
               combatProjectionValidTargetUnitIds={
                 combatProjectionValidTargetUnitIds
               }
-              isometricOcclusionInfoByUnit={occlusionInfoByUnit}
               isometricOcclusionInfosByUnit={occlusionInfosByUnit}
             />
           </g>

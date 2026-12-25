@@ -44,17 +44,7 @@ export function MovementStandUpContextRows({
   readonly movementInfo: IMovementRangeHex;
   readonly projection?: ITacticalMapHexProjection;
   readonly testIdPrefix: string;
-}): React.ReactElement | null {
-  if (
-    !movementInfo.standUpRequired &&
-    !movementInfo.hullDownExitRequired &&
-    !movementInfo.standUpPsrRequired &&
-    !movementInfo.standUpPsrAutomaticSuccessReason &&
-    !movementInfo.standUpPsrModifierDetails?.length
-  ) {
-    return null;
-  }
-
+}): React.ReactElement {
   const sourceAttributes = movementSourceAttributes(movementInfo, projection);
   const hasStandUpPsrContext =
     movementInfo.standUpPsrRequired ||

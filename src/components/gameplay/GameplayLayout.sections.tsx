@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 
 import type {
+  GameSide,
   IGameEvent,
   IGameUnit,
   IUnitGameState,
@@ -188,7 +189,7 @@ interface RecordSheetBodyProps {
   readonly selectedUnit: IUnitGameState | null;
   readonly selectedUnitInfo: {
     readonly name: string;
-    readonly side: unknown;
+    readonly side: GameSide;
   } | null;
   readonly selectedUnitFromSession: IGameUnit | null;
   /** Set when fog hides the selected unit; `selectedUnit` is then null. */
@@ -262,8 +263,7 @@ export function RecordSheetBody({
         selectedUnitFromSession,
         selectedUnit,
       )}
-      side={selectedUnitInfo.side as never}
-      chassis={selectedUnitInfo.name}
+      side={selectedUnitInfo.side}
       spas={selectedUnitId ? (unitSpas[selectedUnitId] ?? []) : []}
       unitId={selectedUnitId ?? undefined}
       events={visibleEvents}
@@ -354,7 +354,7 @@ export interface WithdrawalTrailingActionsProps {
   /** Session id used to build the post-battle / victory route. */
   readonly sessionId: string;
   /** Side this UI player controls. */
-  readonly playerSide: import('@/types/gameplay').GameSide;
+  readonly playerSide: GameSide;
   /** Currently selected unit, or `null` / `undefined` when none. */
   readonly selectedUnit: IUnitGameState | null | undefined;
   /** Whether it is the player's turn to act. */
@@ -387,7 +387,6 @@ export function WithdrawalTrailingActions({
           unitId={selectedUnit.id}
           isWithdrawing
           edge={selectedUnit.retreatTargetEdge}
-          enabled={false}
           onDeclareWithdrawal={() => {}}
         />
       )}

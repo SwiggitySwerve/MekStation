@@ -162,7 +162,6 @@ export function TacticalTurnRail({
         shortName: shortNames.get(unitId),
         side: unitStates[unitId]?.side ?? gameUnit?.side ?? null,
         status,
-        isActive: status === 'active',
         prone: !hidden && unitStates[unitId]?.prone === true,
       };
     });

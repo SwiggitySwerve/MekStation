@@ -18,7 +18,6 @@ export interface EngineFireProps {
   readonly x?: number;
   readonly y?: number;
   readonly prefersReducedMotion?: boolean;
-  readonly symbolId?: string;
 }
 
 export function EngineFire({
@@ -28,7 +27,6 @@ export function EngineFire({
   x = 0,
   y = 0,
   prefersReducedMotion,
-  symbolId = DAMAGE_EFFECT_FIRE_SYMBOL_ID,
 }: EngineFireProps): React.ReactElement | null {
   const systemPrefersReducedMotion = usePrefersReducedMotion();
   const reducedMotion = prefersReducedMotion ?? systemPrefersReducedMotion;
@@ -59,7 +57,7 @@ export function EngineFire({
       <title id={titleId}>
         {`Engine fire on ${unitId}, intensity ${intensity}`}
       </title>
-      <use href={`#${symbolId}`} />
+      <use href={`#${DAMAGE_EFFECT_FIRE_SYMBOL_ID}`} />
     </g>
   );
 }

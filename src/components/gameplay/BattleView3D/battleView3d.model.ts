@@ -168,11 +168,6 @@ export function buildBoard3D(
   };
 }
 
-/** Side colours: the SVG token palette (`tokenSideBodyColor`). */
-export function tokenBodyColour(token: IUnitToken): string {
-  return tokenSideBodyColor(token.side, token.isDestroyed);
-}
-
 /**
  * Only MechToken draws target-lock markers; every other SVG token type rings
  * a locked or secondary target like any valid target.
@@ -270,7 +265,6 @@ export interface IToken3D {
   readonly rotationY: number;
   readonly scale: number;
   readonly shape: TokenShape3D;
-  readonly hasShoulderPods: boolean;
   readonly bodyColour: string;
   /** Selection / valid-target ring colour, or null for no ring. */
   readonly selectionRingColour: string | null;
@@ -319,7 +313,6 @@ function withheldContact3D(
     rotationY: 0,
     scale: CONTACT_SCALE,
     shape: 'contact',
-    hasShoulderPods: false,
     bodyColour: CONTACT_COLOUR,
     selectionRingColour: null,
     targetMark: null,
@@ -371,11 +364,8 @@ export function buildTokens3D(
       rotationY: (-token.facing * Math.PI) / 3,
       scale: WEIGHT_SCALE[weightClass ?? WeightClass.MEDIUM] ?? 0.86,
       shape: shapeFor(token),
-      hasShoulderPods:
-        weightClass === WeightClass.HEAVY ||
-        weightClass === WeightClass.ASSAULT ||
-        weightClass === WeightClass.SUPERHEAVY,
-      bodyColour: tokenBodyColour(token),
+      // Side colours: the SVG token palette.
+      bodyColour: tokenSideBodyColor(token.side, token.isDestroyed),
       selectionRingColour: tokenSelectionRingColour(
         token,
         validTargetUnitIds?.has(token.unitId) ?? token.isValidTarget,

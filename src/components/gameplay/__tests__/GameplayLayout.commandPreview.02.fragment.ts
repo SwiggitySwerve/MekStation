@@ -11,7 +11,7 @@ const {
   TerrainType,
   TokenUnitType,
   UnitType,
-  buildCommandPreviewInputs,
+  buildLayoutPreviewInputs,
   coordToKey,
   createMinimalGrid,
   gridWithTerrain,
@@ -49,7 +49,7 @@ describe('buildCommandPreviewInputs', () => {
       },
     });
 
-    const inputs = buildCommandPreviewInputs({
+    const inputs = buildLayoutPreviewInputs({
       currentState,
       selectedUnitId: 'a1',
       activeTargetId: null,
@@ -103,7 +103,7 @@ describe('buildCommandPreviewInputs', () => {
       },
     });
 
-    const inputs = buildCommandPreviewInputs({
+    const inputs = buildLayoutPreviewInputs({
       currentState,
       selectedUnitId: 'a1',
       activeTargetId: null,
@@ -150,7 +150,7 @@ describe('buildCommandPreviewInputs', () => {
       },
     });
 
-    const inputs = buildCommandPreviewInputs({
+    const inputs = buildLayoutPreviewInputs({
       currentState,
       selectedUnitId: 'a1',
       activeTargetId: null,
@@ -205,7 +205,7 @@ describe('buildCommandPreviewInputs', () => {
       },
     });
 
-    const inputs = buildCommandPreviewInputs({
+    const inputs = buildLayoutPreviewInputs({
       currentState,
       selectedUnitId: 'a1',
       activeTargetId: null,
@@ -255,7 +255,7 @@ describe('buildCommandPreviewInputs', () => {
       },
     });
 
-    const inputs = buildCommandPreviewInputs({
+    const inputs = buildLayoutPreviewInputs({
       currentState,
       selectedUnitId: 'a1',
       activeTargetId: null,

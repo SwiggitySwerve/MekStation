@@ -111,7 +111,6 @@ export function QuickResolveLauncher({
               </Button>
               <Button
                 variant="primary"
-                disabled={isRunning}
                 onClick={() => void handleRun()}
                 data-testid="quick-resolve-run-btn"
               >

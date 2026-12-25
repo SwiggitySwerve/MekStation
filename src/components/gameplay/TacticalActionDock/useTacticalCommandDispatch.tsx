@@ -1,10 +1,4 @@
-import React, {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 import type {
   ITacticalCommand,
@@ -93,14 +87,10 @@ export function useTacticalCommandDispatch(
     [],
   );
 
-  const dispatchCommand = useMemo(
-    () =>
-      createTacticalCommandDispatcher({
-        ...inputs,
-        onConfirmCommand: requestConfirmation,
-      }),
-    [inputs, requestConfirmation],
-  );
+  const dispatchCommand = createTacticalCommandDispatcher({
+    ...inputs,
+    onConfirmCommand: requestConfirmation,
+  });
 
   const leavesBattle = pending !== null && isDangerCommand(pending.command);
   const inBattleMenu = surface && leavesBattle;

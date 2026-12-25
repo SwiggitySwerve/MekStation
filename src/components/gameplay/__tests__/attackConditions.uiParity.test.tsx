@@ -707,8 +707,10 @@ describe('Phase 2 UI consumer wiring: optionalRules & environmentalConditions pa
           expectC3,
         );
 
-        // 2. GameplayLayout.commandPreview (fallback without frame)
+        // 2. GameplayLayout.commandPreview (reads the frame)
         const preview = buildCommandPreviewInputs({
+          tacticalProjectionFrame: frame,
+          physicalAttackOptionsByTargetId: {},
           currentState: session.currentState,
           selectedUnitId: 'a1',
           activeTargetId: 't1',
@@ -821,8 +823,10 @@ describe('Phase 2 UI consumer wiring: optionalRules & environmentalConditions pa
       expect(envFrameByWeapon.get(AC_5.id)).toBe(6);
       expect(envFrameByWeapon.get(LRM_10.id)).toBe(7);
 
-      // 2. GameplayLayout.commandPreview (fallback without frame)
+      // 2. GameplayLayout.commandPreview (reads the frame)
       const preview = buildCommandPreviewInputs({
+        tacticalProjectionFrame: envFrame,
+        physicalAttackOptionsByTargetId: {},
         currentState: session.currentState,
         selectedUnitId: 'a1',
         activeTargetId: 't1',

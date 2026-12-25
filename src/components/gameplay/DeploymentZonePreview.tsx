@@ -158,11 +158,6 @@ export function DeploymentZonePreview({
   const playerHexCount = zones.player.size;
   const opponentHexCount = zones.opponent.size;
 
-  // Spec § "Empty zones handled" — flag if either side ends up with no
-  // valid deployment hexes (only possible at very small radii).
-  const playerEmpty = playerHexCount === 0;
-  const opponentEmpty = opponentHexCount === 0;
-
   // Build the legend list: each terrain type present on the map, then the
   // deployment zones.
   const legendEntries = useMemo(() => {
@@ -171,22 +166,20 @@ export function DeploymentZonePreview({
       color: TERRAIN_COLORS[terrain],
       key: `terrain-${terrain}`,
     }));
-    if (playerHexCount > 0) {
-      entries.push({
+    entries.push(
+      {
         label: 'Player Deployment',
         color: PLAYER_OVERLAY,
         key: 'zone-player',
-      });
-    }
-    if (opponentHexCount > 0) {
-      entries.push({
+      },
+      {
         label: 'Opponent Deployment',
         color: OPPONENT_OVERLAY,
         key: 'zone-opponent',
-      });
-    }
+      },
+    );
     return entries;
-  }, [terrains, playerHexCount, opponentHexCount]);
+  }, [terrains]);
 
   return (
     <Card className="mb-6" data-testid="deployment-zone-preview">
@@ -199,15 +192,6 @@ export function DeploymentZonePreview({
             r={radius} · {hexes.length} hexes
           </span>
         </div>
-
-        {(playerEmpty || opponentEmpty) && (
-          <p
-            className="mb-3 rounded border border-amber-500/40 bg-amber-500/10 p-2 text-sm text-amber-300"
-            data-testid="deployment-zone-warning"
-          >
-            No valid deployment hexes for {playerEmpty ? 'Player' : 'Opponent'}
-          </p>
-        )}
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-[1fr_auto]">
           <div

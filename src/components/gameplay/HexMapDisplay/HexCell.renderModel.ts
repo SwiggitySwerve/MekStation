@@ -44,7 +44,6 @@ export interface HexCellRenderModelOptions extends HexTacticalProjectionProps {
   readonly elevationLabel: string;
   readonly elevationStackMetrics: IsometricElevationStackMetrics;
   readonly hex: IHexCoordinate;
-  readonly isInPath: boolean;
   readonly isIsometricOccluder: boolean;
   readonly isUnreachableHover?: boolean;
   readonly movementInfo?: IMovementRangeHex;

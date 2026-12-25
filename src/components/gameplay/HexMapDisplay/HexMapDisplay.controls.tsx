@@ -102,7 +102,7 @@ export function MapControls(props: MapControlsProps): React.ReactElement {
   const rememberFocus = useMapControlFocus();
   const railId = useId();
   const { interaction, layerAvailability, boardOverridden } = props;
-  const layers = availableLayerToggles(interaction, layerAvailability);
+  const layers = availableLayerToggles(layerAvailability);
   const size = interaction.viewportSize;
   // The camera occupies the top of the same edge as pinned layers.
   const extraHeight = surface ? (surface.fullscreen?.supported ? 124 : 78) : 0;
@@ -117,7 +117,6 @@ export function MapControls(props: MapControlsProps): React.ReactElement {
     return edge ? (
       <EdgeMapControls
         {...props}
-        reserveOrderSpace={false}
         showLayers={showLayers}
         setShowLayers={setShowLayers}
         rememberFocus={rememberFocus}
@@ -288,7 +287,7 @@ function MapToolbar({
           }
           data-layer-names={showLayerNames ? 'shown' : 'hidden'}
         >
-          {availableLayerToggles(interaction, layerAvailability)
+          {availableLayerToggles(layerAvailability)
             .filter((spec) => !group || spec.group === group)
             .map((spec) => (
               <LayerToggle

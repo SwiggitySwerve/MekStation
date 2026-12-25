@@ -326,9 +326,6 @@ export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
                   combatProjectionValidTargetUnitIds={
                     combatProjectionValidTargetUnitIds
                   }
-                  isometricOcclusionInfoByUnit={
-                    isometricTerrainOcclusionInfoByUnit
-                  }
                   tacticalMapProjectionLookup={tacticalMapProjectionLookup}
                 />
               )}

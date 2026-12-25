@@ -44,10 +44,7 @@ const CONTACT: readonly IPartSpec[] = [
   { position: [0, 0.32, 0], size: [0.3, 0.48, 0.3], tone: 'body' },
 ];
 
-export function partsFor(
-  shape: TokenShape3D,
-  _hasShoulderPods = false,
-): readonly IPartSpec[] {
+export function partsFor(shape: TokenShape3D): readonly IPartSpec[] {
   if (shape === 'vehicle') return VEHICLE;
   if (shape === 'small') return SMALL;
   if (shape === 'contact') return CONTACT;

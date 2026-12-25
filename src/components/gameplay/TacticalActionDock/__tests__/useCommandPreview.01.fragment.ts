@@ -35,7 +35,7 @@ describe('buildCommandPreview', () => {
     expect(buildCommandPreview(walk, makeCtx(), {})).toBeNull();
   });
 
-  it('movement preview reads path / mpCost / unreachable / finalFacing from inputs', () => {
+  it('movement preview reads path / mpCost / unreachable from inputs', () => {
     const preview = buildCommandPreview(walk, makeCtx(), {
       highlightPath: [
         { q: 0, r: 0 },
@@ -44,15 +44,13 @@ describe('buildCommandPreview', () => {
       ],
       hoverMpCost: 3,
       hoverUnreachable: false,
-      movementMode: 'walk',
-      previewFacing: 2,
     });
     expect(preview).not.toBeNull();
     if (preview && preview.kind === 'movement') {
       expect(preview.path).toHaveLength(3);
       expect(preview.mpCost).toBe(3);
       expect(preview.unreachable).toBe(false);
-      expect(preview.finalFacing).toBe(2);
+      expect(preview.finalFacing).toBe(0);
       expect(preview.mode).toBe('walk');
     } else {
       throw new Error('expected movement preview');
@@ -98,7 +96,6 @@ describe('buildCommandPreview', () => {
       highlightPath: [{ q: 0, r: 0 }],
       hoverMpCost: 99,
       hoverUnreachable: false,
-      movementMode: 'walk',
       movementInfo,
     });
 
@@ -171,7 +168,7 @@ describe('buildCommandPreview', () => {
     const preview = buildCommandPreview(
       fire,
       makeCtx({ phase: GamePhase.WeaponAttack, targetUnitId: 'enemy-x' }),
-      { hitChance: 8, weaponRangeBand: 'medium' },
+      { hitChance: 8 },
     );
     expect(preview).not.toBeNull();
     if (preview && preview.kind === 'weapon-attack') {

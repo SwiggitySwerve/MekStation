@@ -75,16 +75,8 @@ export interface ICommandPreviewInputs {
   readonly hoverUnreachable?: boolean;
   /** Shared rules-backed movement projection for the hovered destination. */
   readonly movementInfo?: IMovementRangeHex;
-  /** Player-facing blocked reason when no full movement projection is present. */
-  readonly movementBlockedReason?: string;
-  /** Active movement mode (walk / run / jump). */
-  readonly movementMode?: 'walk' | 'run' | 'jump';
-  /** Final facing the previewed movement ends on (0..5). */
-  readonly previewFacing?: number;
   /** To-hit number for the current weapon attack (2..12 or null). */
   readonly hitChance?: number | null;
-  /** Range band for the current weapon attack. */
-  readonly weaponRangeBand?: 'short' | 'medium' | 'long' | 'extreme' | 'out';
   /** Shared rules-backed combat projection for the hovered/target hex. */
   readonly combatInfo?: ICombatRangeHex;
   /** Target-id keyed shared combat projections for command availability. */
@@ -146,18 +138,14 @@ function buildMovementPreview(
   const blockedReason =
     movementInfo?.movementInvalidDetails ??
     movementInfo?.blockedReason ??
-    movementInfo?.movementInvalidReason ??
-    inputs.movementBlockedReason;
+    movementInfo?.movementInvalidReason;
 
   return {
     kind: 'movement',
     path,
     mpCost: movementInfo?.mpCost ?? inputs.hoverMpCost ?? 0,
-    finalFacing: inputs.previewFacing ?? 0,
-    mode: toPreviewMovementMode(
-      movementInfo?.movementType,
-      inputs.movementMode,
-    ),
+    finalFacing: 0,
+    mode: toPreviewMovementMode(movementInfo?.movementType),
     movementMode: movementInfo?.movementMode,
     terrainCost: movementInfo?.terrainCost,
     turningCost: movementInfo?.turningCost,
@@ -174,11 +162,10 @@ function buildMovementPreview(
 
 function toPreviewMovementMode(
   movementType?: IMovementRangeHex['movementType'],
-  fallback?: IMovementCommandPreview['mode'],
 ): IMovementCommandPreview['mode'] {
   if (movementType === 'run') return 'run';
   if (movementType === 'jump') return 'jump';
-  return fallback ?? 'walk';
+  return 'walk';
 }
 
 function buildWeaponPreview(
@@ -208,10 +195,7 @@ function buildWeaponPreview(
     targetUnitId,
     attackable,
     toHit,
-    rangeBand: toPreviewRangeBand(
-      inputs.combatInfo?.rangeBracket,
-      inputs.weaponRangeBand,
-    ),
+    rangeBand: toPreviewRangeBand(inputs.combatInfo?.rangeBracket),
     attackInvalidReason: inputs.combatInfo?.attackInvalidReason,
     attackInvalidDetails: inputs.combatInfo?.attackInvalidDetails,
     blockedReason,
@@ -231,7 +215,6 @@ function buildWeaponPreview(
 
 function toPreviewRangeBand(
   rangeBracket: ICombatRangeHex['rangeBracket'] | undefined,
-  fallback: IWeaponAttackCommandPreview['rangeBand'] | undefined,
 ): IWeaponAttackCommandPreview['rangeBand'] {
   switch (rangeBracket) {
     case RangeBracket.Short:
@@ -245,7 +228,7 @@ function toPreviewRangeBand(
     case RangeBracket.OutOfRange:
       return 'out';
     default:
-      return fallback ?? 'medium';
+      return 'medium';
   }
 }
 
@@ -334,11 +317,7 @@ export function useCommandPreview(
       inputs.hoverMpCost,
       inputs.hoverUnreachable,
       inputs.movementInfo,
-      inputs.movementBlockedReason,
-      inputs.movementMode,
-      inputs.previewFacing,
       inputs.hitChance,
-      inputs.weaponRangeBand,
       inputs.combatInfo,
       inputs.physicalTargetUnitId,
       inputs.physicalAttackType,
