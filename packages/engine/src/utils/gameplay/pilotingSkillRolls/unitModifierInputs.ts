@@ -11,6 +11,7 @@ import {
 } from '../movement/quadVee';
 import { isRuntimeConversionInProgress } from '../movement/runtimeConversionMode';
 import { destroyedSensorSlots } from '../sensorDamage';
+import { groundUnder, type IRollGround } from './ground';
 import { weatherPilotingModifiers } from './weatherModifiers';
 
 /** The unit facts `calculatePSRModifiers` reads, besides damage and skill. */
@@ -34,18 +35,26 @@ type IPsrUnitModifierInputs = Required<
     | 'weatherModifiers'
     | 'sprintedThisTurn'
     | 'fatigueModifier'
+    | 'groundModifier'
   >;
 
 /**
  * The single builder of PSR modifier inputs: every roll, forecast and fall
  * reads the unit through it, in a session and in the simulation runner. The
  * unit state wins; the session unit, when there is one, fills what the state
- * leaves unset.
+ * leaves unset. `ground` says where the roll is made, so no caller can leave
+ * the ground out by accident.
  */
 export function buildPsrUnitModifierInputs(
   state: IUnitGameState,
+  ground: IRollGround,
   unit?: Partial<IGameUnit>,
 ): IPsrUnitModifierInputs {
+  const groundModifier = groundUnder(
+    state,
+    ground,
+    state.abilities ?? unit?.abilities ?? [],
+  );
   return {
     unitQuirks: state.unitQuirks ?? unit?.unitQuirks ?? [],
     pilotAbilities: state.abilities ?? unit?.abilities ?? [],
@@ -61,6 +70,7 @@ export function buildPsrUnitModifierInputs(
     ...(isDrivingQuadVee(state)
       ? { motiveDamage: lostQuadVeeDrives(state) > 0 }
       : {}),
+    ...(groundModifier ? { groundModifier } : {}),
     isTripodMek: state.isTripod ?? unit?.isTripod,
     destroyedLocations: state.destroyedLocations,
     pilotConscious: state.pilotConscious,

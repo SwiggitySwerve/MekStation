@@ -365,6 +365,9 @@ function equipmentOrderText(
   p: IEquipmentSwitchedPayload,
   name: (unitId: string) => string,
 ): string {
+  // Under fog the lighter may be missing; the units it lit are then our own.
+  if (!p.unitId)
+    return `An unseen unit lights up ${(p.litUnitIds ?? []).map(name).join(' and ')}`;
   if (p.weaponId && isSearchlightOrder(p.weaponId))
     return `${name(p.unitId)} ${searchlightOrderText(p.weaponId, p.on, name)}`;
   const ghost = ghostTargetOrder(p.weaponId);
@@ -611,13 +614,13 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.GroundObjectPickedUp]: condition('Picked up an object'),
   [GameEventType.GroundObjectDropped]: condition('Dropped an object'),
   [GameEventType.RetreatTriggered]: condition<IRetreatTriggeredPayload>(
-    'Began to retreat',
-    (p) => `Began to retreat toward the ${p.edge} edge`,
+    'Withdrawing',
+    // Of an enemy only that it leaves is known, not where to.
+    (p) => (p.edge ? `Withdrawing: ${p.edge}` : 'Withdrawing'),
   ),
   [GameEventType.WithdrawalDeclared]: condition<IWithdrawalDeclaredPayload>(
     'Withdrawing',
-    (p) =>
-      `${p.declaredBy === 'forced' ? 'Forced to withdraw' : 'Withdrawing'} toward the ${p.edge} edge`,
+    (p) => (p.edge ? `Withdrawing: ${p.edge}` : 'Withdrawing'),
   ),
   [GameEventType.ForcedWithdrawalTriggered]:
     condition<IForcedWithdrawalTriggeredPayload>(

@@ -305,6 +305,7 @@ describe('CompendiumAdapter & InteractiveSession.setup Quad/QuadVee hydration', 
 
     // Standing up: intact Quad auto-succeeds; destroyed front leg requires PSR.
     const intactStand = projectStandUpPsr({
+      grid: undefined,
       unitState: { ...ordinaryUnit, prone: true },
       unitPiloting: 5,
       movementCapability: ordinaryCap,
@@ -312,6 +313,7 @@ describe('CompendiumAdapter & InteractiveSession.setup Quad/QuadVee hydration', 
     expect(intactStand.required).toBe(false);
 
     const damagedStand = projectStandUpPsr({
+      grid: undefined,
       unitState: {
         ...ordinaryUnit,
         prone: true,
@@ -369,6 +371,7 @@ describe('CompendiumAdapter & InteractiveSession.setup Quad/QuadVee hydration', 
     expect(mekMaMove.mpUsed).toBe(1);
 
     const mekStand = projectStandUpPsr({
+      grid: undefined,
       unitState: { ...mekUnit, prone: true },
       unitPiloting: 5,
       movementCapability: mekCap,

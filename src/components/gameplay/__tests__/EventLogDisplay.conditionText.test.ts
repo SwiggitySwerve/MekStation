@@ -40,6 +40,11 @@ it.each<[GameEventType, Record<string, unknown>, string]>([
   ],
   [
     GameEventType.EquipmentSwitched,
+    { weaponId: 'light:a', on: true, litUnitIds: ['a', 'b'] },
+    'An unseen unit lights up Atlas and Raven',
+  ],
+  [
+    GameEventType.EquipmentSwitched,
     { unitId: 'a', on: true, weaponId: 'ghost:ecm:' },
     'Atlas makes no ghost target',
   ],
