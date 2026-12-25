@@ -175,7 +175,6 @@ describe('encounter request identity', () => {
       (s: EncounterStore) => s.clearOpponentForce(id),
     ],
     ['GET', '/validate', (s: EncounterStore) => s.validateEncounter(id)],
-    ['POST', '/launch', (s: EncounterStore) => s.launchEncounter(id)],
     ['POST', '/clone', (s: EncounterStore) => s.cloneEncounter(id, 'Copy')],
   ] as const)(
     'keeps the entire id in one segment for %s %s',
@@ -255,12 +254,6 @@ describe('encounter mutation refresh outcomes', () => {
       name: 'seedSampleEncounters',
       run: (s) => s.seedSampleEncounters(),
       success: ['new-id'],
-      failure: null,
-    },
-    {
-      name: 'launchEncounter',
-      run: (s) => s.launchEncounter(encounter.id),
-      success: 'session-id',
       failure: null,
     },
     {

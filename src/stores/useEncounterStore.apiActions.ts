@@ -12,8 +12,6 @@ import { generateUUID } from '@/utils/uuid';
 import type {
   EncounterResponse,
   EncounterStore,
-  LaunchEncounterOptions,
-  LaunchResponse,
   SeedSamplesResponse,
   ValidationResponse,
 } from './useEncounterStoreTypes';
@@ -318,40 +316,6 @@ function validateEncounterAction(
   };
 }
 
-function launchEncounterAction(
-  set: EncounterSet,
-  get: EncounterGet,
-): EncounterStore['launchEncounter'] {
-  return async (id: string, options?: LaunchEncounterOptions) =>
-    runLoadingStoreAction(
-      set,
-      async () => {
-        const { data } = await encounterChanges.sendChange(async () =>
-          readJson<LaunchResponse>(
-            await fetch(`${encounterPath(id)}/launch`, {
-              method: 'POST',
-              headers: options
-                ? { 'Content-Type': 'application/json' }
-                : undefined,
-              body: options ? JSON.stringify(options) : undefined,
-            }),
-          ),
-        );
-        if (!data.success) {
-          set({
-            error: data.error ?? 'Failed to launch encounter',
-            isLoading: false,
-          });
-          return null;
-        }
-        return (await reloadEncountersAfterMutation(set, get))
-          ? (data.gameSessionId ?? null)
-          : null;
-      },
-      null,
-    );
-}
-
 function cloneEncounterAction(
   set: EncounterSet,
   get: EncounterGet,
@@ -397,7 +361,6 @@ export function createEncounterApiActions(
   | 'clearOpponentForce'
   | 'seedSampleEncounters'
   | 'validateEncounter'
-  | 'launchEncounter'
   | 'cloneEncounter'
 > {
   return {
@@ -411,7 +374,6 @@ export function createEncounterApiActions(
     clearOpponentForce: clearOpponentForceAction(set, get),
     seedSampleEncounters: seedSampleEncountersAction(set, get),
     validateEncounter: validateEncounterAction(set, get),
-    launchEncounter: launchEncounterAction(set, get),
     cloneEncounter: cloneEncounterAction(set, get),
   };
 }

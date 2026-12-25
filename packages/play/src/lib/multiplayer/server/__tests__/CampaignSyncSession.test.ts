@@ -15,6 +15,7 @@ import type { ICampaignProgressionReaders } from '@/lib/multiplayer/server/Campa
 import type { ICoordinatedCorrectionSaga } from '@/lib/multiplayer/server/history/CoordinatedCorrectionSagaTypes';
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 
+import { appendCampaignEvent } from '@/lib/campaign/sync/__tests__/appendCampaignEvent.test-helpers';
 import { InMemoryCampaignEventStore } from '@/lib/campaign/sync/InMemoryCampaignEventStore';
 import { CampaignMatchHost } from '@/lib/multiplayer/server/CampaignMatchHost';
 import {
@@ -954,7 +955,7 @@ describe('CampaignSyncSession — a checkpoint the viewer may not see', () => {
 
   async function migratedSessionWithGuest() {
     const store = new InMemoryCampaignEventStore();
-    await store.appendEvent(CAMPAIGN_ID, checkpoint(0, 'migration'));
+    await appendCampaignEvent(store, CAMPAIGN_ID, checkpoint(0, 'migration'));
     const host = new CampaignMatchHost({
       campaignId: CAMPAIGN_ID,
       hostPlayerId: HOST_ID,
@@ -967,7 +968,7 @@ describe('CampaignSyncSession — a checkpoint the viewer may not see', () => {
     await session.joinMember((e) => saw.push(e), 'guest');
     const save = (sequence: number) =>
       host.adoptSavedCheckpoint(() =>
-        store.appendEvent(CAMPAIGN_ID, checkpoint(sequence, 'system')),
+        appendCampaignEvent(store, CAMPAIGN_ID, checkpoint(sequence, 'system')),
       );
     return { host, session, saw, save };
   }

@@ -295,7 +295,6 @@ describe('grant channel delivery', () => {
         }
         return journalStore.appendCommandBatch(id, input);
       },
-      appendEvent: (id, event) => journalStore.appendEvent(id, event),
       getEvents: (id, from) => journalStore.getEvents(id, from),
       highestSequence: (id) => journalStore.highestSequence(id),
     };

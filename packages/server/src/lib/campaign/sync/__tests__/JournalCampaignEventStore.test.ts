@@ -31,10 +31,10 @@ import {
   CampaignSourcePrivateReplayError,
   replayCampaignSourceContracts,
 } from '@/lib/campaign/authority/campaignSourcePrivateEnvelope';
+import { appendCampaignEvent } from '@/lib/campaign/sync/__tests__/appendCampaignEvent.test-helpers';
 import { computeCampaignStateDigest } from '@/lib/campaign/sync/campaignStateDigest';
 import {
   CAMPAIGN_APPEND_CONTROLS_UNSUPPORTED,
-  CampaignEventSequenceCollisionError,
   type ICampaignCommittedBatch,
   type ICampaignEventStore,
 } from '@/lib/campaign/sync/ICampaignEventStore';
@@ -164,9 +164,9 @@ describe('JournalCampaignEventStore (in-memory journal)', () => {
     expect(await store.highestSequence('campaign-journal')).toBe(-1);
     expect(await store.getEvents('campaign-journal')).toEqual([]);
 
-    await store.appendEvent('campaign-journal', campaignEvent(0));
-    await store.appendEvent('campaign-journal', campaignEvent(1));
-    await store.appendEvent('campaign-journal', campaignEvent(2));
+    await appendCampaignEvent(store, 'campaign-journal', campaignEvent(0));
+    await appendCampaignEvent(store, 'campaign-journal', campaignEvent(1));
+    await appendCampaignEvent(store, 'campaign-journal', campaignEvent(2));
 
     const all = await store.getEvents('campaign-journal');
     expect(all.map((event) => event.sequence)).toEqual([0, 1, 2]);
@@ -176,24 +176,6 @@ describe('JournalCampaignEventStore (in-memory journal)', () => {
     ).toEqual([2]);
     expect(await store.highestSequence('campaign-journal')).toBe(2);
     expect(await store.getEvents('campaign-other')).toEqual([]);
-  });
-
-  it('rejects a sequence collision with the typed error and an untouched log', async () => {
-    await store.appendEvent('campaign-journal', campaignEvent(0));
-    await expect(
-      store.appendEvent(
-        'campaign-journal',
-        campaignEvent(0, 'FundsChanged', {
-          delta: 1,
-          reason: 'race',
-          balance: 1,
-        }),
-      ),
-    ).rejects.toThrow(CampaignEventSequenceCollisionError);
-
-    const all = await store.getEvents('campaign-journal');
-    expect(all).toHaveLength(1);
-    expect(all[0].type).toBe('CampaignDayAdvanced');
   });
 
   it('commits a multi-event command batch atomically with the digest on the terminal event', async () => {
