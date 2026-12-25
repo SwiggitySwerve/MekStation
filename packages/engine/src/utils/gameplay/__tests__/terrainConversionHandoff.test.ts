@@ -500,6 +500,7 @@ describe('G3 post-declare terrain & running-damage handoff for converting QuadVe
         botPlayer: makeDeterministicBot(north, Facing.North, MovementType.Walk),
         weaponsByUnit: new Map(),
         gunneryByUnit: new Map(),
+        d6Roller: () => 6,
       });
 
       expect(
@@ -756,13 +757,14 @@ describe('G3 post-declare terrain & running-damage handoff for converting QuadVe
         facing: Facing.North,
         movementType: MovementType.Walk,
         path: [start, north],
+        diceRoller: diceRollerFromD6(() => 6),
       });
 
       expect(triggeredPsrCodes(movedAfterRecovery.events)).toEqual([
         PSRTrigger.EnteringRubble,
       ]);
 
-      // Full replay of emitted events reproduces exact unit state (PSR queued, reserves cleared).
+      // Full replay of emitted events reproduces exact unit state (PSR rolled, reserves cleared).
       const replayedSession = hydrateGameSessionFromEvents(
         movedAfterRecovery.id,
         movedAfterRecovery.events,
@@ -779,11 +781,10 @@ describe('G3 post-declare terrain & running-damage handoff for converting QuadVe
       expect(replayedAtEnd.units['arion-replay']).toEqual(
         movedAfterRecovery.currentState.units['arion-replay'],
       );
-      expect(
-        replayedAtEnd.units['arion-replay'].pendingPSRs?.map(
-          (psr) => psr.reasonCode,
-        ),
-      ).toEqual([PSRTrigger.EnteringRubble]);
+      expect(movedAfterRecovery.events.map(({ type }) => type)).toContain(
+        GameEventType.PSRResolved,
+      );
+      expect(replayedAtEnd.units['arion-replay'].pendingPSRs).toEqual([]);
       expect(
         replayedAtEnd.units['arion-replay'].pendingConversionStepCount,
       ).toBeUndefined();

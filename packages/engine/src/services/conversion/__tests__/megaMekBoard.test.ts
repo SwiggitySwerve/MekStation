@@ -131,7 +131,10 @@ describe('parseMegaMekBoard', () => {
         '5,4': [0, 'building:4;bldg_elev:1;bldg_class:2'],
         '5,3': [0, 'building:1;bldg_cf:15'],
         '6,5': [0, 'water:2;bridge:1:9;bridge_elev:0;bridge_cf:30'],
-        '4,5': [0, 'fuel_tank:1;fuel_tank_elev:2;fuel_tank_cf:20'],
+        '4,5': [
+          0,
+          'fuel_tank:1;fuel_tank_elev:2;fuel_tank_cf:20;fuel_tank_magn:40',
+        ],
       }),
     );
 
@@ -155,12 +158,12 @@ describe('parseMegaMekBoard', () => {
       expect.objectContaining({
         type: TerrainType.Building,
         fuelTankElevation: 2,
+        fuelTankMagnitude: 40,
         constructionFactor: 20,
       }),
     ]);
     expect(board.leftOut).toEqual([
       'buildings without a height',
-      'fuel tank explosions',
       'hangar, fortress and gun emplacement rules',
     ]);
   });

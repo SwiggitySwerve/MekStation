@@ -10,10 +10,10 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
 import {
-  classifyEquipmentByName,
   EQUIPMENT_CATEGORY_COLORS,
   getEquipmentSurfaceClasses,
   HEATSINK_COLORS,
+  isHeatSinkName,
 } from '@/utils/colors/equipmentColors';
 import {
   getSlotColorClasses,
@@ -28,13 +28,19 @@ import {
 } from '../critical-slots/SlotVisualHelpers';
 import styles from '../CustomizerWorkbench.module.css';
 
+/** What decides an item's colour. */
+export interface ColouredItem {
+  readonly category: EquipmentCategory;
+  readonly name: string;
+}
+
 interface ColorLegendProps {
   /** Initially expanded */
   defaultExpanded?: boolean;
   /** Additional CSS classes */
   className?: string;
   /** Show the categories used by this unit inline on desktop. */
-  equipmentNames?: readonly string[];
+  equipment?: readonly ColouredItem[];
 }
 
 interface ColorSwatchProps {
@@ -97,24 +103,20 @@ function ColorSwatch({
 export function ColorLegend({
   defaultExpanded = false,
   className = '',
-  equipmentNames,
+  equipment,
 }: ColorLegendProps): React.ReactElement {
   const [isExpanded, setIsExpanded] = useState(defaultExpanded);
   const panelId = useId();
-  // One representative name per category, styled exactly as its slots are.
-  const presentCategories = new Map(
-    equipmentNames?.map((name) => [classifyEquipmentByName(name), name]),
-  );
-  const inlineColors = [...presentCategories].map(([category, name]) =>
-    category === EquipmentCategory.AMMUNITION
-      ? AMMO_KEY
-      : {
-          label:
-            category === 'heatsink'
-              ? HEATSINK_COLORS.label
-              : EQUIPMENT_CATEGORY_COLORS[category].label,
-          slotClasses: getEquipmentSlotClasses(name),
-        },
+  // One entry per label, styled exactly as its slots are.
+  const inlineColors = new Map(
+    equipment?.map(({ category, name }) => {
+      if (category === EquipmentCategory.AMMUNITION)
+        return [AMMO_KEY.label, AMMO_KEY.slotClasses];
+      const { label } = isHeatSinkName(name)
+        ? HEATSINK_COLORS
+        : EQUIPMENT_CATEGORY_COLORS[category];
+      return [label, getEquipmentSlotClasses(category, name)];
+    }),
   );
 
   const equipmentTypes = [
@@ -129,7 +131,10 @@ export function ColorLegend({
     ),
     {
       label: 'Heat Sinks',
-      slotClasses: getEquipmentSlotClasses(HEATSINK_COLORS.label),
+      slotClasses: getEquipmentSlotClasses(
+        EquipmentCategory.MISC_EQUIPMENT,
+        HEATSINK_COLORS.label,
+      ),
     },
   ];
 
@@ -140,7 +145,7 @@ export function ColorLegend({
 
   return (
     <div className={`bg-surface-base relative ${className}`}>
-      {equipmentNames && (
+      {equipment && (
         <div
           role="group"
           aria-label="Colour key"
@@ -150,7 +155,7 @@ export function ColorLegend({
               categories, then (after a full-width line break, which adds a
               second 2px row gap) the fixed systems and Empty. Swatches stay direct children of the key so
               each item is one swatch + label. */}
-          {inlineColors.map(({ label, slotClasses }) => (
+          {[...inlineColors].map(([label, slotClasses]) => (
             <ColorSwatch
               key={label}
               compact
@@ -188,7 +193,7 @@ export function ColorLegend({
         onClick={() => setIsExpanded(!isExpanded)}
         // Boxed like the toolbar buttons beside it (secondary border and
         // fill, cream text), not bare text with a chevron.
-        className={`text-text-theme-primary border-border-theme bg-surface-raised hover:bg-border-theme focus-visible:outline-accent flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border !px-3 !py-0 text-sm transition-colors focus-visible:outline-2 max-sm:gap-1 max-sm:!px-1 ${equipmentNames ? 'sm:hidden' : ''}`}
+        className={`text-text-theme-primary border-border-theme bg-surface-raised hover:bg-border-theme focus-visible:outline-accent flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border !px-3 !py-0 text-sm transition-colors focus-visible:outline-2 max-sm:gap-1 max-sm:!px-1 ${equipment ? 'sm:hidden' : ''}`}
       >
         <span className="font-medium sm:whitespace-nowrap">Colour Key</span>
         <span
@@ -201,7 +206,7 @@ export function ColorLegend({
       {isExpanded && (
         <div
           id={panelId}
-          className={`border-border-theme bg-surface-base absolute top-full right-0 z-20 max-h-[60dvh] w-[32rem] max-w-[calc(100vw-2rem)] space-y-4 overflow-y-auto rounded-lg border p-3 shadow-xl ${equipmentNames ? 'sm:hidden' : ''}`}
+          className={`border-border-theme bg-surface-base absolute top-full right-0 z-20 max-h-[60dvh] w-[32rem] max-w-[calc(100vw-2rem)] space-y-4 overflow-y-auto rounded-lg border p-3 shadow-xl ${equipment ? 'sm:hidden' : ''}`}
         >
           <p className="text-text-theme-secondary text-xs">
             Each slot is tinted in its equipment category or system colour, with

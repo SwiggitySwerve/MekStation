@@ -33,6 +33,7 @@ import {
 import { FOG_DETAILS } from '@/types/gameplay/FogView';
 import { PHYSICAL_ORDER_LIMBS } from '@/types/gameplay/GameSessionAttackEvents';
 import { GamePhase, GameSide } from '@/types/gameplay/GameSessionCoreTypes';
+import { bombLoadShape } from '@/types/gameplay/GameSessionHexAttackEvents';
 import {
   MOVEMENT_STATE_ORDERS,
   UNIT_ORDERS,
@@ -151,10 +152,7 @@ const DeliveryAckSchema = z.object({
  * broadcasts the resulting events or replies with an `Error` envelope.
  */
 const orderHex = z.object({ q: z.number().int(), r: z.number().int() });
-const bombLoad = z.object({
-  he: z.number().int().min(0).max(100),
-  cluster: z.number().int().min(0).max(100),
-});
+const bombLoad = z.object(bombLoadShape(z.number().int().min(0).max(100)));
 export const MoveIntentSchema = z.object({
   kind: z.literal('Move'),
   unitId: z.string().min(1),
@@ -225,6 +223,10 @@ export const UnitOrderIntentSchema = z.object({
   order: z.enum([...UNIT_ORDERS, ...MOVEMENT_STATE_ORDERS]),
   /** With `detonate`: how many troopers go; all if absent. */
   troopers: z.number().int().positive().optional(),
+  /** With `detonate-charges`: the one that explodes; all if absent. */
+  charge: z
+    .object({ hex: orderHex, damage: z.number().int().positive() })
+    .optional(),
 });
 
 /** The flight orders of an aircraft in the air (`IAircraftOrders`). */
@@ -256,6 +258,7 @@ export const FlyIntentSchema = z.object({
         .optional(),
       leaveForGood: z.literal(true).optional(),
       bombs: bombLoad.strict().optional(),
+      bayBombs: bombLoad.strict().optional(),
     })
     .strict(),
 });
@@ -995,6 +998,9 @@ export type IErrorCode = z.infer<typeof ErrorCodeSchema>;
 /** Reason of an `INTERNAL_ERROR` Close: the match is stored but could not be
  * read. The client tries again. */
 export const MATCH_LOAD_FAILED = 'match-load-failed';
+
+/** The same, when what is stored was read and is not valid JSON. */
+export const MATCH_RECORD_UNREADABLE = 'match-record-unreadable';
 
 /** The command committed. Request its publication using the original envelope. */
 export const RETRY_COMMITTED_ORDER = 'retry-committed-order';

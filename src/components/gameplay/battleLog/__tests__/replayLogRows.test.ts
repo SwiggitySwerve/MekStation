@@ -75,6 +75,20 @@ it('puts a cluster volley and all its damage on one row', () => {
   expect(rows(events)).toEqual(['LRM 10: 5 LA, 4 RT', 'Damaged: 5 LA']);
 });
 
+it('says that hard flying took structure, and names no place', () => {
+  const strained = {
+    unitId: 'o1',
+    location: 'StructuralIntegrity',
+    damage: 1,
+    armorRemaining: 0,
+    structureRemaining: 4,
+    locationDestroyed: false,
+  };
+  expect(rows([opening, event(1, T.DamageApplied, strained)])).toEqual([
+    'Structure damaged: 4 structural integrity left',
+  ]);
+});
+
 it('shows a critical hit taken back beside the hit, with the icon of a repair', () => {
   const hit = {
     unitId: 'o1',

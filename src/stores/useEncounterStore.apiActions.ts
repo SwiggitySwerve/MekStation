@@ -7,11 +7,13 @@ import {
   EDIT_ORDER_HEADER,
   encounterPath,
 } from '@/services/encounter/encounterApiPath';
+import { sendRequest, untilAnswered } from '@/utils/loadJson';
 import { generateUUID } from '@/utils/uuid';
 
 import type {
   EncounterResponse,
   EncounterStore,
+  ListEncountersResponse,
   SeedSamplesResponse,
   ValidationResponse,
 } from './useEncounterStoreTypes';
@@ -19,11 +21,13 @@ import type {
 import {
   encounterChanges,
   loadEncountersAction,
+  readEncounters,
   reloadEncountersAfterMutation,
   type EncounterGet,
   type EncounterSet,
 } from './useEncounterStore.loading';
 import { readJson, runLoadingStoreAction } from './utils/apiStoreActions';
+import { answerFrom, sendOnce } from './utils/lostAnswer';
 
 function createEncounterAction(
   set: EncounterSet,
@@ -55,6 +59,21 @@ function createEncounterAction(
     );
 }
 
+/** Sends one change; when its answer is lost, the list tells what became of it. */
+function sendEncounterChange(
+  set: EncounterSet,
+  request: () => Promise<Response>,
+  wasStored: (now: ListEncountersResponse) => boolean,
+): Promise<{ data: EncounterResponse; overlapped: boolean }> {
+  return encounterChanges.sendChange(() =>
+    sendOnce<EncounterResponse>(
+      async () => readJson<EncounterResponse>(await request()),
+      async () => answerFrom(wasStored(await readEncounters(set))),
+      (error) => set({ error, isLoading: false }),
+    ),
+  );
+}
+
 /**
  * Sends one change of an existing encounter. The answer carries the changed
  * encounter, so only that one is replaced. The whole list is loaded when the
@@ -64,15 +83,13 @@ function createEncounterAction(
 function changeEncounter(
   set: EncounterSet,
   get: EncounterGet,
-  request: () => Promise<Response>,
+  sending: () => ReturnType<typeof sendEncounterChange>,
   errorMessage: string,
 ): Promise<boolean> {
   return runLoadingStoreAction(
     set,
     async () => {
-      const { data, overlapped } = await encounterChanges.sendChange(async () =>
-        readJson<EncounterResponse>(await request()),
-      );
+      const { data, overlapped } = await sending();
       if (!data.success) {
         set({ error: data.error ?? errorMessage, isLoading: false });
         return false;
@@ -107,8 +124,6 @@ function changeEncounter(
     false,
   );
 }
-
-const RETRY_AFTER_MS = 2000;
 
 /** This page and its number of edits sent, so the server can order them. */
 const pageId = generateUUID();
@@ -151,16 +166,20 @@ function updateEncounterAction(
     changeEncounter(
       set,
       get,
-      async () => {
-        for (;;) {
-          try {
-            return await fetch(encounterPath(id), encounterPatch(input));
-          } catch {
-            set({ error: 'The server did not answer. Saving again…' });
-            await new Promise((resolve) => setTimeout(resolve, RETRY_AFTER_MS));
-          }
-        }
-      },
+      () =>
+        encounterChanges.sendChange(async () =>
+          readJson<EncounterResponse>(
+            await untilAnswered(
+              () =>
+                sendRequest(
+                  'The encounter could not be saved',
+                  encounterPath(id),
+                  encounterPatch(input),
+                ),
+              () => set({ error: 'The server did not answer. Saving again…' }),
+            ),
+          ),
+        ),
       'Failed to update encounter',
     );
 }
@@ -173,12 +192,10 @@ function deleteEncounterAction(
     runLoadingStoreAction(
       set,
       async () => {
-        const { data } = await encounterChanges.sendChange(async () =>
-          readJson<EncounterResponse>(
-            await fetch(encounterPath(id), {
-              method: 'DELETE',
-            }),
-          ),
+        const { data } = await sendEncounterChange(
+          set,
+          () => fetch(encounterPath(id), { method: 'DELETE' }),
+          ({ encounters }) => !encounters.some((one) => one.id === id),
         );
         if (!data.success) {
           set({
@@ -196,6 +213,32 @@ function deleteEncounterAction(
     );
 }
 
+/** Sends the force of one side; null leaves the side without one. */
+function sendForceChoice(
+  set: EncounterSet,
+  encounterId: string,
+  side: 'player' | 'opponent',
+  forceId: string | null,
+): ReturnType<typeof sendEncounterChange> {
+  const path = `${encounterPath(encounterId)}/${side}-force`;
+  return sendEncounterChange(
+    set,
+    () =>
+      fetch(
+        path,
+        forceId === null
+          ? { method: 'DELETE' }
+          : {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ forceId }),
+            },
+      ),
+    ({ rawForceIds }) =>
+      rawForceIds?.[encounterId]?.[`${side}ForceId`] === forceId,
+  );
+}
+
 function setPlayerForceAction(
   set: EncounterSet,
   get: EncounterGet,
@@ -204,12 +247,7 @@ function setPlayerForceAction(
     changeEncounter(
       set,
       get,
-      () =>
-        fetch(`${encounterPath(encounterId)}/player-force`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ forceId }),
-        }),
+      () => sendForceChoice(set, encounterId, 'player', forceId),
       'Failed to set player force',
     );
 }
@@ -222,10 +260,7 @@ function clearPlayerForceAction(
     changeEncounter(
       set,
       get,
-      () =>
-        fetch(`${encounterPath(encounterId)}/player-force`, {
-          method: 'DELETE',
-        }),
+      () => sendForceChoice(set, encounterId, 'player', null),
       'Failed to clear player force',
     );
 }
@@ -238,12 +273,7 @@ function setOpponentForceAction(
     changeEncounter(
       set,
       get,
-      () =>
-        fetch(`${encounterPath(encounterId)}/opponent-force`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ forceId }),
-        }),
+      () => sendForceChoice(set, encounterId, 'opponent', forceId),
       'Failed to set opponent force',
     );
 }
@@ -256,10 +286,7 @@ function clearOpponentForceAction(
     changeEncounter(
       set,
       get,
-      () =>
-        fetch(`${encounterPath(encounterId)}/opponent-force`, {
-          method: 'DELETE',
-        }),
+      () => sendForceChoice(set, encounterId, 'opponent', null),
       'Failed to clear opponent force',
     );
 }
@@ -364,7 +391,7 @@ export function createEncounterApiActions(
   | 'cloneEncounter'
 > {
   return {
-    loadEncounters: loadEncountersAction(set, get),
+    loadEncounters: loadEncountersAction(set),
     createEncounter: createEncounterAction(set, get),
     updateEncounter: updateEncounterAction(set, get),
     deleteEncounter: deleteEncounterAction(set, get),

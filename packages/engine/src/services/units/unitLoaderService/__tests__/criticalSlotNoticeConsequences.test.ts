@@ -494,7 +494,7 @@ describe('1.2.3a: source placements the editor cannot edit survive an unedited s
     ['5-civil-war/standard/Quickdraw QKD-8X', ['ISHeadTurret']],
     ['5-civil-war/experimental/UrbanMech LAM UM-A07', ['LAM Fuel Tank']],
     ['2-star-league/advanced/Screamer LAM SCR-1X-LAM', ['Avionics']],
-    ['2-star-league/advanced/King Crab KGC-000', ['IS Ferro-Fibrous']],
+    ['4-clan-invasion/standard/Zeus-X ZEU-X', ['IS Reactive']],
   ] as const)('keeps identity cells and BV: %s', (file, tokens) => {
     let kept: ReturnType<typeof expectKept> | undefined;
     for (const token of tokens) kept = expectKept(file, token);

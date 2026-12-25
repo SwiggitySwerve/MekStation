@@ -36,7 +36,6 @@ interface IBaseFilterInput {
   readonly activeSources: ReadonlySet<SPASource>;
   readonly search: string;
   readonly mode: SPAPickerProps['mode'];
-  readonly availableXP: number | undefined;
 }
 
 function deriveCategories(allSpas: readonly ISPADefinition[]): string[] {
@@ -84,12 +83,9 @@ function matchesSearch(spa: ISPADefinition, loweredSearch: string): boolean {
 function isVisibleForPurchaseMode(
   spa: ISPADefinition,
   mode: SPAPickerProps['mode'],
-  availableXP: number | undefined,
 ): boolean {
   if (mode !== 'purchase') return true;
-  if (spaCreationRefusal(spa, false)) return false;
-  if (availableXP === undefined) return true;
-  return spa.xpCost !== null && spa.xpCost <= availableXP;
+  return spa.xpCost !== null && !spaCreationRefusal(spa, false);
 }
 
 function filterBaseSpas({
@@ -98,7 +94,6 @@ function filterBaseSpas({
   activeSources,
   search,
   mode,
-  availableXP,
 }: IBaseFilterInput): readonly ISPADefinition[] {
   const loweredSearch = search.trim().toLowerCase();
 
@@ -107,7 +102,7 @@ function filterBaseSpas({
       matchesAllowedSources(spa, allowedSources) &&
       matchesActiveSources(spa, activeSources) &&
       matchesSearch(spa, loweredSearch) &&
-      isVisibleForPurchaseMode(spa, mode, availableXP),
+      isVisibleForPurchaseMode(spa, mode),
   );
 }
 
@@ -252,9 +247,8 @@ export function SPAPicker({
         activeSources,
         search,
         mode,
-        availableXP,
       }),
-    [allSpas, allowedSources, activeSources, search, mode, availableXP],
+    [allSpas, allowedSources, activeSources, search, mode],
   );
   const counts = useMemo(
     () => countSpasByCategory(baseFiltered, categories),

@@ -27,6 +27,7 @@ import type { ShellMode } from '@/types/gameplay/TacticalShellInterfaces';
 import type { ITacticalMapProjectionFrame } from '@/utils/gameplay/tacticalMapProjection';
 
 import { Notice } from '@/components/ui';
+import { heatToCome } from '@/utils/gameplay/heatToCome';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import type { IAttackComposerContext } from './AttackIntentComposer';
@@ -69,6 +70,8 @@ type PhaseQueueProjection = React.ComponentProps<
 
 export interface IGameplayLayoutViewProps {
   readonly serverBattle?: import('./GameplayLayout.types').IServerBattleControls;
+  /** Who commands a unit of this side that is not this player's to order. */
+  readonly commandedBy: (unitId: string) => string | undefined;
   readonly compact: boolean;
   readonly phoneLayout?: boolean;
   readonly className: string;
@@ -238,7 +241,7 @@ export function GameplayLayoutView(
     viewerSideOf(view) &&
     activeId &&
     session.currentState.units[activeId]?.side === playerSide &&
-    !view.serverBattle?.commandedBy?.(activeId)
+    !view.commandedBy(activeId)
       ? {
           unitName: eventActorLookup[activeId] ?? activeId,
           disabled: busy,
@@ -291,12 +294,13 @@ export function GameplayLayoutView(
         {...supplemental}
         unitSpas={unitSpas}
         visibleEvents={visibleEvents}
+        heatToCome={id && !contact ? heatToCome(session, id) : 0}
         roster={session.units}
       />
     );
     return (
       <>
-        {id && !contact && !view.serverBattle?.commandedBy?.(id) && (
+        {id && !contact && !view.commandedBy(id) && (
           <C3NetworkOrder
             session={session}
             unitId={id}
@@ -311,7 +315,7 @@ export function GameplayLayoutView(
   };
   const recordSheetBody = sheetFor(selectedUnitId);
   const inspectSheet = (id: string | null) => {
-    const commander = id && view.serverBattle?.commandedBy?.(id);
+    const commander = id && view.commandedBy(id);
     return (
       <>
         {commander && (

@@ -663,9 +663,18 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     },
   );
 
-  it.each(['joining', 'lobby', 'active'])(
-    'says at once that the server could not load the match (%s), with a way out',
-    async (stage) => {
+  const TRYING = 'The server could not load this match. Trying again...';
+  const DAMAGED =
+    'The record of this match is damaged, so the server cannot open it. If it is repaired, the match opens here.';
+  it.each([
+    ['joining', 'retrying', TRYING],
+    ['lobby', 'retrying', TRYING],
+    ['active', 'retrying', TRYING],
+    ['joining', 'damaged', DAMAGED],
+    ['active', 'damaged', DAMAGED],
+  ] as const)(
+    'says at once that the server could not load the match (%s, %s), with a way out',
+    async (stage, loadFailed, text) => {
       const base = baseSession(stage === 'active' ? 'active' : 'lobby');
       mockSession = {
         ...base,
@@ -678,16 +687,12 @@ describe('Multiplayer lobby page — surface swap on status', () => {
           ready: false,
           reconnectScheduled: true,
           recoveringFromGap: false,
-          loadFailed: true,
+          loadFailed,
         },
       };
       render(<LobbyPage />);
       await unlockVault();
-      expect(
-        await screen.findByText(
-          'The server could not load this match. Trying again...',
-        ),
-      ).toBeVisible();
+      expect(await screen.findByText(text)).toBeVisible();
       expect(
         screen.getAllByRole('link', { name: 'Back to Multiplayer' })[0],
       ).toHaveAttribute('href', '/multiplayer');
@@ -731,6 +736,19 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     [404, 'Lobby Not Found', 0],
     [500, 'Could Not Open the Lobby', 1],
   ])('after a %s for the invite says "%s"', async (status, title, tryAgain) => {
+    // The Multiplayer page keeps the sign-in before it opens a lobby.
+    const key = 'mekstation.multiplayer.token.ROOM01';
+    window.sessionStorage.setItem(
+      key,
+      JSON.stringify({
+        state: {
+          wireToken: 'wire',
+          token: { playerId: 'p1' },
+          displayName: 'Hana',
+        },
+        matchId: null,
+      }),
+    );
     global.fetch = jest.fn(async () => ({
       ok: false,
       status,
@@ -743,6 +761,7 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     expect(screen.queryAllByRole('button', { name: 'Try Again' })).toHaveLength(
       tryAgain,
     );
+    expect(window.sessionStorage.getItem(key)).toBeNull();
   });
 
   it('asks for the invite again on Try Again, without a page reload', async () => {

@@ -393,6 +393,7 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
     ).toBeInTheDocument();
     expect(screen.queryByTestId('coop-launch-mission')).not.toBeInTheDocument();
     expect(screen.queryByTestId('coop-mission-ground')).toBeNull();
+    expect(screen.queryByTestId('coop-mission-hidden')).toBeNull();
     expect(
       screen.getByRole('button', { name: 'Join Mission' }),
     ).toBeInTheDocument();
@@ -808,6 +809,83 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
     expect(mockLaunchCoopMission.mock.calls[0][0].mapConfig.terrain).toBe(
       terrain,
     );
+  });
+
+  it.each([
+    ['open, as before,', '', undefined],
+    [
+      'with hidden information',
+      'identified',
+      { fogOfWar: true, fogDetail: 'identified' },
+    ],
+  ])('launches a co-op mission %s', async (_name, pick, hidden) => {
+    const campaign = makeSoloLaunchCampaign('Hidden');
+    const own = makeForce(campaign.rootForceId, ['u-host-1']);
+    const theirs = makeForce('force-guest', ['u-guest-1']);
+    mockGetCampaign.mockReturnValue({
+      ...campaign,
+      forces: new Map([
+        [own.id, own],
+        [theirs.id, theirs],
+      ]),
+      coopSession: createHostCoopSession('ABC234', 'match-launch-1'),
+    });
+    publishCoopParticipation({
+      matchId: 'match-launch-1',
+      missionId: 'mission-alpha',
+      playerId: 'guest',
+      role: 'guest',
+      choice: 'deploy',
+      forceId: theirs.id,
+    });
+    let page!: ReturnType<typeof render>;
+    const open = async () => {
+      await act(async () => {
+        page = render(<CoopMissionLaunchPage />);
+      });
+    };
+    const setting = () => screen.getByLabelText('Hidden Information');
+    await open();
+    expect(setting()).toHaveValue('');
+    // The fold's title already says it, so the list has a name for screen readers only.
+    expect(screen.getAllByText(/Hidden Information/)).toHaveLength(1);
+    expect(screen.getByTestId('coop-mission-hidden')).toHaveTextContent(
+      /it cannot be rewound/,
+    );
+    fireEvent.change(setting(), { target: { value: pick } });
+    // A reload keeps the choice.
+    page.unmount();
+    await open();
+    expect(setting()).toHaveValue(pick);
+
+    const launchButton = await screen.findByTestId('coop-launch-mission');
+    await waitFor(() => expect(launchButton).not.toBeDisabled());
+    // Only a campaign with a shared log can start a shared battle.
+    const head = { branchId: 'main', revision: 3, effectiveGeneration: 1 };
+    const reply = (body: object) =>
+      ({ ok: true, status: 200, json: async () => body }) as Response;
+    const answer = global.fetch;
+    global.fetch = async (url, init) => {
+      if (String(url).endsWith('/head'))
+        return reply({ kind: 'head', ...head });
+      if (String(url).endsWith('/launch-authority'))
+        return reply({ kind: 'current', head });
+      return answer(url, init);
+    };
+    try {
+      await act(async () => {
+        launchButton.click();
+      });
+    } finally {
+      global.fetch = answer;
+    }
+    expect(mockLaunchCoopMission.mock.calls[0][3].mission.hidden).toEqual(
+      hidden,
+    );
+    // The contract's next battle, by the same link, is open again.
+    page.unmount();
+    await open();
+    expect(setting()).toHaveValue('');
   });
 
   it('launches a co-op mission and has the server settle it', async () => {

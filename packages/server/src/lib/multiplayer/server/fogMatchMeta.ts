@@ -9,6 +9,8 @@ import { recordIsClosed } from './fogMatchAdmission';
  * pilot: a player gets the entries of their own side. The host runs the match
  * and gets all of them only when they do not play in it. What the players chose
  * in the lobby nobody reads here; each is told their own over their connection.
+ * A mission's request fingerprint is a plain hash of all units: whoever knows
+ * their own side could test guesses about the enemy against it.
  */
 export function matchMetaFor(
   { sealedPicks: _sealed, ...meta }: IMatchMeta,
@@ -21,5 +23,8 @@ export function matchMetaFor(
   return {
     ...meta,
     unitBootstrap: meta.unitBootstrap.filter(({ side }) => side === access),
+    ...(meta.coopMission && {
+      coopMission: { ...meta.coopMission, requestFingerprint: '' },
+    }),
   };
 }

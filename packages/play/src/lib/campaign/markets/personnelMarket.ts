@@ -15,6 +15,7 @@ import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExten
 import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 import type { IPersonnelMarketOffer } from '@/types/campaign/markets/marketTypes';
 
+import { addCampaignDays } from '@/lib/campaign/campaignCalendar';
 import {
   createDailyRandom,
   resolveCampaignSeed,
@@ -83,6 +84,18 @@ const RARE_TRADES = [
     role: CampaignPersonnelRole.VESSEL_PILOT,
     innerSphere: 117 / 1888,
     clan: 117 / 943,
+  },
+  {
+    key: 'vessel-gunner',
+    role: CampaignPersonnelRole.VESSEL_GUNNER,
+    innerSphere: 195 / 1888,
+    clan: 195 / 943,
+  },
+  {
+    key: 'vessel-crew',
+    role: CampaignPersonnelRole.VESSEL_CREW,
+    innerSphere: 74 / 1888,
+    clan: 74 / 943,
   },
 ] as const;
 
@@ -350,15 +363,16 @@ export function initializePersonnelMarket(
     !isPersonnelMarketEnabled(campaign)
   )
     return campaign;
+  // The day before's applicants: the first day adds its own to them.
+  const eve = {
+    ...campaign,
+    currentDate: addCampaignDays(campaign.currentDate, -1),
+  };
   return {
     ...campaign,
     personnelMarket: generatePersonnelForDay(
-      campaign,
-      createDailyRandom(
-        campaign,
-        campaign.currentDate,
-        PERSONNEL_MARKET_STREAM_ID,
-      ),
+      eve,
+      createDailyRandom(eve, eve.currentDate, PERSONNEL_MARKET_STREAM_ID),
     ),
   };
 }

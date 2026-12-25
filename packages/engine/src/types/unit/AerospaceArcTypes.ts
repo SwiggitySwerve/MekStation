@@ -20,6 +20,9 @@ export function isAerospaceArc(location: string): location is AerospaceArc {
   return AEROSPACE_ARCS.has(location);
 }
 
+/** The place of damage that takes structural integrity and strikes no arc. */
+export const STRUCTURE_ALONE = 'StructuralIntegrity';
+
 /** Fuselage is a firing arc. It has no armor pool of its own. */
 export function isAerospaceHitArc(
   location: string,
