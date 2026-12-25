@@ -124,6 +124,9 @@ export class SettingsService extends EventEmitter implements IService {
 
   private settings: IDesktopSettings;
   private initialized = false;
+  // The saved file exists but could not be read. Until the player changes a
+  // setting, nothing is written over it.
+  private savedFileUnread = false;
 
   constructor(config: ISettingsServiceConfig) {
     super();
@@ -147,7 +150,11 @@ export class SettingsService extends EventEmitter implements IService {
           SETTINGS_STORAGE_KEY,
         );
 
-      if (result.success && result.data) {
+      if (!result.success) {
+        // Run on the defaults the constructor set; the file stays as it is.
+        console.error('❌ Could not read saved settings:', result.error);
+        this.savedFileUnread = true;
+      } else if (result.data) {
         // Migrate if needed
         const migrated = await this.migrateSettings(result.data);
 
@@ -167,6 +174,7 @@ export class SettingsService extends EventEmitter implements IService {
       console.error('❌ Failed to initialize SettingsService:', error);
       // Fall back to defaults on error
       this.settings = { ...DEFAULT_DESKTOP_SETTINGS };
+      this.savedFileUnread = true;
       this.initialized = true;
     }
   }
@@ -176,7 +184,7 @@ export class SettingsService extends EventEmitter implements IService {
    */
   async cleanup(): Promise<void> {
     // Ensure settings are persisted before cleanup
-    await this.persistSettings();
+    if (!this.savedFileUnread) await this.persistSettings();
     this.removeAllListeners();
     console.log('🧹 SettingsService cleanup completed');
   }
@@ -314,34 +322,16 @@ export class SettingsService extends EventEmitter implements IService {
   }
 
   /**
-   * Reset all settings to defaults
+   * Reset all settings to defaults. Each setting that differs is announced as
+   * a change, like one the player made, then 'reset' is emitted.
    */
   async reset(): Promise<ResultType<void, string>> {
-    try {
-      const oldSettings = { ...this.settings };
-
-      // Reset to defaults
-      this.settings = { ...DEFAULT_DESKTOP_SETTINGS };
-
-      // Persist to storage
-      const saveResult = await this.persistSettings();
-      if (!saveResult.success) {
-        // Rollback on save failure
-        this.settings = oldSettings;
-        return saveResult;
-      }
-
-      // Emit reset event
-      this.emit('reset', {
-        oldSettings,
-        newSettings: this.settings,
-      });
-
-      return Result.success(undefined);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Unknown error';
-      return Result.error(`Failed to reset settings: ${message}`);
+    const oldSettings = { ...this.settings };
+    const result = await this.setMultiple(DEFAULT_DESKTOP_SETTINGS);
+    if (result.success) {
+      this.emit('reset', { oldSettings, newSettings: this.settings });
     }
+    return result;
   }
 
   /**
@@ -361,6 +351,9 @@ export class SettingsService extends EventEmitter implements IService {
   async updateWindowBounds(
     bounds: Partial<IWindowBounds>,
   ): Promise<ResultType<void, string>> {
+    // Closing a window is not the player asking to save.
+    if (this.savedFileUnread) return Result.success(undefined);
+
     const currentBounds = this.settings.windowBounds;
     const newBounds: IWindowBounds = {
       ...currentBounds,
@@ -403,7 +396,13 @@ export class SettingsService extends EventEmitter implements IService {
    * Persist settings to storage
    */
   private async persistSettings(): Promise<ResultType<void, string>> {
-    return this.localStorage.set(SETTINGS_STORAGE_KEY, this.settings);
+    const result = await this.localStorage.set(
+      SETTINGS_STORAGE_KEY,
+      this.settings,
+    );
+    // A written file is readable again.
+    if (result.success) this.savedFileUnread = false;
+    return result;
   }
 
   /**

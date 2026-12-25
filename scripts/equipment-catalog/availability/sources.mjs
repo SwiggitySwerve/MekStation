@@ -264,9 +264,9 @@ export function availabilityFor(record, item) {
         ? 'INNER_SPHERE'
         : item.techBase;
   const side = techBase === 'CLAN' ? 'Clan' : 'IS';
-  const dates = record.advancements[side] ?? record.advancements.Both;
+  const dates = record.advancements[side];
   if (!dates) return null;
-  const approximate = record.approximates?.[side] ?? record.approximates?.Both;
+  const approximate = record.approximates?.[side];
   // TechAdvancement.java:691–699,720–735. The first positive phase
   // determines introduction, even when a later phase has an earlier date.
   let introductionYear = null;

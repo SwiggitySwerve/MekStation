@@ -302,7 +302,6 @@ export interface InfantryStoreActions
   removeFieldGun: (equipmentId: string) => void;
   removeFieldGunAssignment: (assignmentId: string) => void;
   removeMountedInstallation: (id: string) => void;
-  clearFieldGuns: () => void;
 
   // Metadata Actions
   markModified: (modified?: boolean) => void;

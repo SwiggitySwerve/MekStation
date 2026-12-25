@@ -52,8 +52,6 @@ function toOption(value: unknown): ISavedDesignOption | null {
   return {
     id: entry.id,
     label: name || entry.id,
-    currentVersion:
-      typeof entry.currentVersion === 'number' ? entry.currentVersion : 1,
   };
 }
 

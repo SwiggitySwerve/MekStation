@@ -142,6 +142,20 @@ export function updateForceOperation(
   }
 }
 
+/** The result of a write to one assignment, a failure when no row has its id. */
+export function assignmentWriteResult(
+  assignmentId: string,
+  changes: number,
+): IForceOperationResult {
+  return changes > 0
+    ? { success: true, id: assignmentId }
+    : {
+        success: false,
+        error: 'Assignment not found',
+        errorCode: ForceErrorCode.NotFound,
+      };
+}
+
 export function updateAssignmentOperation(
   assignmentId: string,
   request: IUpdateAssignmentRequest,
@@ -198,11 +212,13 @@ export function updateAssignmentOperation(
 
     params.push(assignmentId);
 
-    db.prepare(
-      `UPDATE force_assignments SET ${updates.join(', ')} WHERE id = ?`,
-    ).run(...params);
+    const { changes } = db
+      .prepare(
+        `UPDATE force_assignments SET ${updates.join(', ')} WHERE id = ?`,
+      )
+      .run(...params);
 
-    return { success: true, id: assignmentId };
+    return assignmentWriteResult(assignmentId, changes);
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown error';
     return {

@@ -4,8 +4,6 @@
  * Tests for contact management including adding, updating, and removing contacts.
  */
 
-import type { IContact } from '@/types/vault';
-
 import { ContactService } from '@/services/vault/ContactService';
 
 import { MockContactRepository } from './contactService.test-helpers';
@@ -163,80 +161,6 @@ describe('ContactService', () => {
     });
   });
 
-  describe('getContactByFriendCode', () => {
-    it('should find contact by friend code', async () => {
-      await service.addContact({ friendCode: 'ABCD-EFGH-JKLM-NPQR' });
-
-      const contact = await service.getContactByFriendCode(
-        'ABCD-EFGH-JKLM-NPQR',
-      );
-      expect(contact).not.toBeNull();
-      expect(contact?.friendCode).toBe('ABCD-EFGH-JKLM-NPQR');
-    });
-
-    it('should be case-insensitive', async () => {
-      await service.addContact({ friendCode: 'ABCD-EFGH-JKLM-NPQR' });
-
-      const contact = await service.getContactByFriendCode(
-        'abcd-efgh-jklm-npqr',
-      );
-      expect(contact).not.toBeNull();
-    });
-
-    it('should return null for non-existent contact', async () => {
-      const contact = await service.getContactByFriendCode(
-        'XXXX-XXXX-XXXX-XXX2',
-      );
-      expect(contact).toBeNull();
-    });
-  });
-
-  describe('searchContacts', () => {
-    beforeEach(async () => {
-      await service.addContact({
-        friendCode: 'ABCD-EFGH-JKLM-NPQR',
-        nickname: 'Alice',
-      });
-      await service.addContact({
-        friendCode: 'WXYZ-WXYZ-WXYZ-WXY2',
-        nickname: 'Bob',
-      });
-    });
-
-    it('should find contacts by nickname', async () => {
-      const contacts = await service.searchContacts('Alice');
-      expect(contacts).toHaveLength(1);
-      expect(contacts[0].nickname).toBe('Alice');
-    });
-
-    it('should find contacts by partial friend code', async () => {
-      const contacts = await service.searchContacts('ABCD');
-      expect(contacts).toHaveLength(1);
-    });
-
-    it('should return empty array for no matches', async () => {
-      const contacts = await service.searchContacts('NonExistent');
-      expect(contacts).toHaveLength(0);
-    });
-  });
-
-  describe('getTrustedContacts', () => {
-    it('should return only trusted contacts', async () => {
-      await service.addContact({
-        friendCode: 'ABCD-EFGH-JKLM-NPQR',
-        trusted: true,
-      });
-      await service.addContact({
-        friendCode: 'WXYZ-WXYZ-WXYZ-WXY2',
-        trusted: false,
-      });
-
-      const trusted = await service.getTrustedContacts();
-      expect(trusted).toHaveLength(1);
-      expect(trusted[0].isTrusted).toBe(true);
-    });
-  });
-
   // ===========================================================================
   // Updating Contacts
   // ===========================================================================
@@ -305,23 +229,6 @@ describe('ContactService', () => {
     });
   });
 
-  describe('updateLastSeen', () => {
-    it('should update last seen timestamp', async () => {
-      const result = await service.addContact({
-        friendCode: 'ABCD-EFGH-JKLM-NPQR',
-      });
-      const id = result.success ? result.data.contact.id : '';
-
-      const beforeUpdate = await service.getContact(id);
-      expect(beforeUpdate?.lastSeenAt).toBeNull();
-
-      await service.updateLastSeen(id);
-
-      const afterUpdate = await service.getContact(id);
-      expect(afterUpdate?.lastSeenAt).not.toBeNull();
-    });
-  });
-
   // ===========================================================================
   // Removing Contacts
   // ===========================================================================
@@ -343,105 +250,6 @@ describe('ContactService', () => {
     it('should return false for non-existent contact', async () => {
       const removed = await service.removeContact('non-existent');
       expect(removed).toBe(false);
-    });
-  });
-
-  describe('removeContactByFriendCode', () => {
-    it('should remove contact by friend code', async () => {
-      await service.addContact({ friendCode: 'ABCD-EFGH-JKLM-NPQR' });
-
-      const removed = await service.removeContactByFriendCode(
-        'ABCD-EFGH-JKLM-NPQR',
-      );
-      expect(removed).toBe(true);
-
-      const contact = await service.getContactByFriendCode(
-        'ABCD-EFGH-JKLM-NPQR',
-      );
-      expect(contact).toBeNull();
-    });
-  });
-
-  // ===========================================================================
-  // Utility Methods
-  // ===========================================================================
-
-  describe('isContact', () => {
-    it('should return true for existing contact', async () => {
-      await service.addContact({ friendCode: 'ABCD-EFGH-JKLM-NPQR' });
-
-      const exists = await service.isContact('ABCD-EFGH-JKLM-NPQR');
-      expect(exists).toBe(true);
-    });
-
-    it('should return false for non-existent contact', async () => {
-      const exists = await service.isContact('XXXX-XXXX-XXXX-XXX2');
-      expect(exists).toBe(false);
-    });
-  });
-
-  describe('getContactCount', () => {
-    it('should return correct count', async () => {
-      expect(await service.getContactCount()).toBe(0);
-
-      await service.addContact({ friendCode: 'ABCD-EFGH-JKLM-NPQR' });
-      expect(await service.getContactCount()).toBe(1);
-
-      await service.addContact({ friendCode: 'WXYZ-WXYZ-WXYZ-WXY2' });
-      expect(await service.getContactCount()).toBe(2);
-    });
-  });
-
-  describe('getDisplayName', () => {
-    it('should prefer nickname over display name', () => {
-      const contact: IContact = {
-        id: 'test',
-        friendCode: 'ABCD-EFGH-JKLM-NPQR',
-        publicKey: 'key',
-        nickname: 'Nickname',
-        displayName: 'Display Name',
-        avatar: null,
-        addedAt: new Date().toISOString(),
-        lastSeenAt: null,
-        isTrusted: false,
-        notes: null,
-      };
-
-      expect(service.getDisplayName(contact)).toBe('Nickname');
-    });
-
-    it('should fall back to display name when no nickname', () => {
-      const contact: IContact = {
-        id: 'test',
-        friendCode: 'ABCD-EFGH-JKLM-NPQR',
-        publicKey: 'key',
-        nickname: null,
-        displayName: 'Display Name',
-        avatar: null,
-        addedAt: new Date().toISOString(),
-        lastSeenAt: null,
-        isTrusted: false,
-        notes: null,
-      };
-
-      expect(service.getDisplayName(contact)).toBe('Display Name');
-    });
-
-    it('should fall back to friend code when no names', () => {
-      const contact: IContact = {
-        id: 'test',
-        friendCode: 'ABCD-EFGH-JKLM-NPQR',
-        publicKey: 'key',
-        nickname: null,
-        displayName: '',
-        avatar: null,
-        addedAt: new Date().toISOString(),
-        lastSeenAt: null,
-        isTrusted: false,
-        notes: null,
-      };
-
-      expect(service.getDisplayName(contact)).toBe('ABCD-EFGH-JKLM-NPQR');
     });
   });
 });

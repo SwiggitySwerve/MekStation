@@ -244,8 +244,6 @@ export interface IUnitValidationRule {
   readonly overrides?: string;
   /** ID of rule this extends (if any) */
   readonly extends?: string;
-  /** Whether the rule is currently enabled */
-  readonly isEnabled: boolean;
 
   /** Execute the validation */
   validate(context: IUnitValidationContext): IUnitValidationRuleResult;
@@ -382,12 +380,6 @@ export interface IUnitValidationRegistry {
 
   /** Get unit-type-specific rules */
   getUnitTypeRules(unitType: UnitType): readonly IUnitValidationRule[];
-
-  /** Enable a rule */
-  enableRule(ruleId: string): void;
-
-  /** Disable a rule */
-  disableRule(ruleId: string): void;
 
   /** Clear all rules */
   clear(): void;

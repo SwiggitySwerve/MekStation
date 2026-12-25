@@ -129,30 +129,21 @@ export function resolveBattleArmorArmorSelection(
       };
     }
 
-    if (typedChanged && !numericChanged) {
-      const canonical = canonicalCodeForTypedArmor(typed);
-      if (canonical !== undefined) {
-        return { armorTypeCode: canonical, armorEdited: true };
-      }
-      return { armorTypeCode: normalizeCode(numeric), armorEdited: true };
-    }
-
-    if (numericChanged && !typedChanged) {
-      return { armorTypeCode: normalizeCode(numeric), armorEdited: true };
-    }
-
-    // Both fields changed relative to librarySource.
-    if (currentMatchesTyped) {
-      return { armorTypeCode: normalizeCode(numeric), armorEdited: true };
-    }
-    if (resolvedFromNumeric === undefined && typed === BAArmorType.STANDARD) {
-      return { armorTypeCode: normalizeCode(numeric), armorEdited: true };
-    }
-    const canonical = canonicalCodeForTypedArmor(typed);
-    if (canonical !== undefined) {
-      return { armorTypeCode: canonical, armorEdited: true };
-    }
-    return { armorTypeCode: normalizeCode(numeric), armorEdited: true };
+    // An edited typed armor wins, unless the edited numeric code agrees with it
+    // or is an unknown code beside plain Standard.
+    const keepNumeric =
+      !typedChanged ||
+      (numericChanged &&
+        (currentMatchesTyped ||
+          (resolvedFromNumeric === undefined &&
+            typed === BAArmorType.STANDARD)));
+    const canonical = keepNumeric
+      ? undefined
+      : canonicalCodeForTypedArmor(typed);
+    return {
+      armorTypeCode: canonical ?? normalizeCode(numeric),
+      armorEdited: true,
+    };
   }
 
   // Detached / draft state (no active librarySource baseline).

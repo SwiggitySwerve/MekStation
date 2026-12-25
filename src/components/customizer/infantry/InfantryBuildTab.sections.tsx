@@ -69,19 +69,18 @@ export function InfantryPlatoonConfigurationSection({
 
 export function InfantryWeaponsSection({
   readOnly,
-  focus = 'both',
+  focus,
 }: ReadOnlyProps & {
-  focus?: 'primary' | 'secondary' | 'both';
+  focus: 'primary' | 'secondary';
 }): React.ReactElement {
   const controls = useInfantryWeaponControls(readOnly);
   const prefix = React.useId();
   const fields = ['primary', 'secondary'] as const;
   return (
     <div className={cs.panel.main}>
-      {focus === 'both' && <h3 className={cs.text.sectionTitle}>Weapons</h3>}
       <FieldGrid>
         {fields.map((kind) => {
-          if (focus !== 'both' && focus !== kind) return null;
+          if (focus !== kind) return null;
           const primary = kind === 'primary';
           const name = primary
             ? controls.primaryWeapon

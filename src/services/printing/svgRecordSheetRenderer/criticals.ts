@@ -207,18 +207,14 @@ function renderLocationCriticals(
  */
 function identifyMultiSlotGroups(
   slots: readonly IRecordSheetCriticalSlot[],
-): Array<{ startIndex: number; endIndex: number; content: string }> {
+): Array<{ startIndex: number; endIndex: number }> {
   interface SlotGroup {
     startIndex: number;
     content: string;
     equipmentId?: string;
   }
 
-  const groups: Array<{
-    startIndex: number;
-    endIndex: number;
-    content: string;
-  }> = [];
+  const groups: Array<{ startIndex: number; endIndex: number }> = [];
   let currentGroup: SlotGroup | null = null;
 
   for (let index = 0; index < slots.length; index++) {
@@ -247,7 +243,6 @@ function identifyMultiSlotGroups(
       groups.push({
         startIndex: currentGroup.startIndex,
         endIndex: index - 1,
-        content: currentGroup.content,
       });
     }
 
@@ -268,7 +263,6 @@ function identifyMultiSlotGroups(
     groups.push({
       startIndex: currentGroup.startIndex,
       endIndex: slots.length - 1,
-      content: currentGroup.content,
     });
   }
 

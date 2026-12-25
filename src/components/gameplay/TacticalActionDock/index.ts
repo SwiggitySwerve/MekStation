@@ -14,8 +14,4 @@ export type {
   IGmTacticalInterventionSurface,
 } from './TacticalActionDock.gmIntervention';
 
-export { buildCommandRegistry } from './useCommandRegistry';
-
 export { type ICommandPreviewInputs } from './useCommandPreview';
-
-export { buildWeaponAttackCommands } from './commands/weaponAttackCommands';

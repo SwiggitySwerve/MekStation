@@ -9,13 +9,13 @@
 
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+import { getExpectedArmorCapacity } from '@/utils/armor/armorRatios';
 
 import {
   calculateArmorPoints,
   calculateArmorWeight,
   calculateOptimalArmorAllocation,
   getArmorCriticalSlots,
-  getExpectedArmorCapacity,
   getMaxArmorForLocation,
   getMaxTotalArmor,
   MAX_HEAD_ARMOR,

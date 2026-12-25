@@ -107,7 +107,7 @@ interface IObjectiveControlChange {
   readonly marker: IObjectiveMarker;
   /** `controlSide` changed to a non-neutral side this turn. */
   readonly captured: boolean;
-  /** A previously-controlled marker became contested/vacated/flipped. */
+  /** A side lost a marker it controlled: it flipped, or a contest ended a hold. */
   readonly lost: boolean;
   /** `holdProgress` value changed this turn. */
   readonly progressChanged: boolean;
@@ -176,9 +176,10 @@ export function advanceObjectiveControl(
   };
 
   const captured = controlChanged && afterControl.controlSide !== 'neutral';
+  // A hex that stays contested has no hold left to lose.
   const lost =
     previousControlSide !== 'neutral' &&
-    (contested || afterControl.controlSide !== previousControlSide);
+    (controlChanged || (contested && marker.holdProgress > 0));
 
   return {
     marker: nextMarker,

@@ -218,8 +218,10 @@ describe('canAdvancePhase', () => {
     // Advance to End phase
     session = advancePhase(session); // -> Movement
     session = advancePhase(session); // -> WeaponAttack
+    session = advancePhase(session); // -> PhysicalAttack
     session = advancePhase(session); // -> Heat
     session = advancePhase(session); // -> End
+    expect(session.currentState.phase).toBe(GamePhase.End);
 
     expect(canAdvancePhase(session)).toBe(true);
   });

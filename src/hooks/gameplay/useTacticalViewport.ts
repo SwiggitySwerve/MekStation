@@ -8,8 +8,7 @@
  * over width-based breakpoints when the viewport height falls below
  * `TACTICAL_MIN_HEIGHT_PX` (600 px).
  *
- * Input-mode detection uses the same fingerprinting approach as
- * `src/hooks/useDeviceType.ts` (ontouchstart + hover media query). User
+ * Input-mode detection uses ontouchstart + hover media query. User
  * density preference from `useTacticalSettingsStore` (§2.2) overlays the
  * breakpoint default when set.
  */

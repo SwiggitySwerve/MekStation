@@ -133,6 +133,15 @@ function rectCentre(): { x: number; y: number } {
   };
 }
 
+/** jsdom has no PointerEvent; a MouseEvent carries the fields the map reads. */
+function sendPointer(
+  target: Element,
+  type: 'pointerdown' | 'pointermove' | 'pointerup',
+  init: MouseEventInit,
+): void {
+  fireEvent(target, new MouseEvent(type, { bubbles: true, ...init }));
+}
+
 /** The camera pan that centres the main map on a projected screen point. */
 function panOver(point: { x: number; y: number }, zoom: number) {
   return { x: -point.x * zoom, y: -point.y * zoom };
@@ -216,7 +225,8 @@ describe.each(ROTATIONS)('Tabletop locator at rotation step %i', (step) => {
     ] as const) {
       onCenterAt.mockClear();
       const at = dotCentre(unitId);
-      fireEvent.mouseDown(svg, { clientX: at.x, clientY: at.y, button: 0 });
+      sendPointer(svg, 'pointerdown', { clientX: at.x, clientY: at.y });
+      sendPointer(svg, 'pointerup', {});
       expect(onCenterAt).toHaveBeenCalledTimes(1);
       const world = onCenterAt.mock.calls[0][0] as { x: number; y: number };
       const flat = hexToPixel(hex.q, hex.r);
@@ -244,10 +254,9 @@ describe.each(ROTATIONS)('Tabletop locator at rotation step %i', (step) => {
     // nearer the unlifted ground of the cell behind it than its own.
     expect(projection.lift(RAISED)).toBeGreaterThan(20);
     const at = dotCentre('raised');
-    fireEvent.mouseDown(svg, {
+    sendPointer(svg, 'pointerdown', {
       clientX: at.x,
       clientY: at.y - 14 * pxPerWorld,
-      button: 0,
     });
     const world = onCenterAt.mock.calls[0][0] as { x: number; y: number };
     expect(pixelToHex(world.x, world.y)).toEqual(RAISED);
@@ -265,9 +274,12 @@ describe.each(ROTATIONS)('Tabletop locator at rotation step %i', (step) => {
     );
     const worldPerPx = worldWidth / frame.width;
     const start = rectCentre();
-    fireEvent.mouseDown(svg, { clientX: start.x, clientY: start.y, button: 0 });
-    fireEvent.mouseMove(svg, { clientX: start.x + 10, clientY: start.y - 4 });
-    fireEvent.mouseUp(svg);
+    sendPointer(svg, 'pointerdown', { clientX: start.x, clientY: start.y });
+    sendPointer(svg, 'pointermove', {
+      clientX: start.x + 10,
+      clientY: start.y - 4,
+    });
+    sendPointer(svg, 'pointerup', {});
     const total = onDragPan.mock.calls.reduce(
       (sum, [d]: [{ x: number; y: number }]) => ({
         x: sum.x + d.x,
@@ -340,7 +352,7 @@ describe('Locator without the tabletop context', () => {
     });
     const board = screen.getByTestId('minimap-board');
     expect(board).not.toHaveAttribute('data-projection');
-    fireEvent.mouseDown(svg, { clientX: 5, clientY: 5, button: 0 });
+    sendPointer(svg, 'pointerdown', { clientX: 5, clientY: 5 });
     const bounds = minimapBoundsForRadius(RADIUS);
     const world = onCenterAt.mock.calls[0][0] as { x: number; y: number };
     expect(world.x).toBeLessThan(bounds.minX + 60);

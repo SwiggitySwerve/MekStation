@@ -31,7 +31,6 @@ interface MovementPlanningSectionProps {
   readonly mpCost: number;
   readonly jumpHexes?: number;
   readonly movementHeatProfile?: MovementHeatProfile;
-  readonly onTypeChange: (type: MovementType) => void;
   readonly onFacingSelect: (facing: Facing) => void;
   readonly onCommit: () => void;
 }

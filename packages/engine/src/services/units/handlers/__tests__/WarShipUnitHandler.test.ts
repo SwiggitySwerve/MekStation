@@ -4,10 +4,8 @@
  * Tests for WarShip BLK parsing and validation
  */
 
-import { TechBase, RulesLevel } from '@/types/enums';
-import { IBlkDocument } from '@/types/formats/BlkFormat';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { CapitalArc, KFDriveType } from '@/types/unit/CapitalShipInterfaces';
+import { CapitalArc } from '@/types/unit/CapitalShipInterfaces';
 
 import {
   type WarShipUnitHandler,
