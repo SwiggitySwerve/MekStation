@@ -16,6 +16,7 @@ import {
   unitConditionChanges,
 } from '@/lib/campaign/repair/unitConditionCorrection';
 import { frameLost } from '@/lib/finances/beyondRepair';
+import { plural } from '@/utils/formatting/plural';
 
 type RepairEffect = Extract<
   IGmCampaignProjectedEffect,
@@ -55,7 +56,7 @@ function RepairRow({
           <KindSign kind="cancelled" word="" /> cancelled
         </>
       ) : (
-        `${change} (${after.pointsToRestore ?? 0} to restore, ${hours / 10} hours left)`
+        `${change} (${after.pointsToRestore ?? 0} to restore, ${plural(hours / 10, 'hour')} left)`
       )}
     </li>
   );
@@ -84,16 +85,19 @@ export function GmUnitConditionPreview({
       data-testid="gm-ledger-preview-condition"
     >
       {changes.length > 0 ? (
-        <ul className="grid list-disc gap-x-6 gap-y-1 pl-5 sm:grid-cols-2">
-          {changes.map(({ label, from, to }, index) => (
-            <li
-              key={index}
-              className={to < from ? 'text-red-300' : 'text-emerald-300'}
-            >
-              {label}: {from} → {to}
-            </li>
-          ))}
-        </ul>
+        <div>
+          <h4 className="text-text-theme-primary font-medium">Changes</h4>
+          <ul className="mt-1 list-disc space-y-1 pl-5">
+            {changes.map(({ label, from, to }, index) => (
+              <li
+                key={index}
+                className={to < from ? 'text-red-300' : 'text-emerald-300'}
+              >
+                {label}: {from} → {to}
+              </li>
+            ))}
+          </ul>
+        </div>
       ) : null}
       {lost.length > 0 ? (
         <p>

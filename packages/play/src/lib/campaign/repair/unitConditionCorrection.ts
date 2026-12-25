@@ -81,14 +81,13 @@ function valueLabel(kind: UnitConditionKind, key: string): string {
 const frontOf = (key: string): string =>
   (isRearCombatLocation(key) && torsoStructureMirror(key)) || key;
 
-/** A 'Mech's places as a player reads them; others stay as they are saved. */
-function placeRank(key: string): number {
-  const place = frontOf(key);
-  return (
-    MEK_AIMED_LOCATIONS.findIndex((each) => each === place) * 2 +
-    Number(place !== key)
-  );
-}
+/** A 'Mech's locations as a player reads them; others stay as they are saved. */
+const locationRank = (key: string): number =>
+  MEK_AIMED_LOCATIONS.findIndex((each) => each === frontOf(key));
+
+/** The front of a location before its rear. */
+const placeRank = (key: string): number =>
+  locationRank(key) * 2 + Number(frontOf(key) !== key);
 
 /** Everything the design gives a full amount for; a missing value is full. */
 export function unitConditionValues(
@@ -111,7 +110,10 @@ export function unitConditionValues(
   });
 }
 
-/** What differs between two conditions of one unit; a missing value is full. */
+/**
+ * What differs between two conditions of one unit, location by location; a
+ * missing value is full.
+ */
 export function unitConditionChanges(
   before: IUnitCombatState,
   after: IUnitCombatState,
@@ -119,13 +121,20 @@ export function unitConditionChanges(
 ): readonly IUnitConditionChange[] {
   return UNIT_CONDITION_KINDS.flatMap((kind) => {
     const [current, max] = VALUES[kind];
-    return Object.entries(after[current]).flatMap(([key, to]) => {
-      const from = before[current][key] ?? maxState?.[max][key];
-      return from === undefined || from === to
-        ? []
-        : [{ label: valueLabel(kind, key), from, to }];
-    });
-  });
+    const values = Object.entries(after[current]).map(([key, to]) => ({
+      place: kind === 'ammo' ? (ammoBinPlace(key) ?? key) : key,
+      label: valueLabel(kind, key),
+      from: before[current][key] ?? maxState?.[max][key],
+      to,
+    }));
+    return values
+      .sort((a, b) => placeRank(a.place) - placeRank(b.place))
+      .flatMap(({ from, ...value }) =>
+        from === undefined || from === value.to ? [] : [{ ...value, from }],
+      );
+  })
+    .sort((a, b) => locationRank(a.place) - locationRank(b.place))
+    .map(({ label, from, to }) => ({ label, from, to }));
 }
 
 /** What the preview and the log's line for a corrected unit begin with. */

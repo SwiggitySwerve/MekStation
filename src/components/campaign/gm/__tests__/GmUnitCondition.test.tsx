@@ -223,3 +223,21 @@ it('offers readiness only while the unit cannot fight', async () => {
     'Change a value first.',
   );
 });
+
+it('lists the changes location by location, and one hour as one hour', () => {
+  type(structure, '0');
+  type('gm-ledger-condition-armor-center_torso', '20');
+  type('gm-ledger-condition-structure-center_torso', '20');
+  preview();
+  const shown = within(screen.getByTestId('gm-ledger-preview-condition'));
+  const list = shown.getByRole('heading', { name: 'Changes' }).nextSibling;
+  expect(Array.from(list!.childNodes, (row) => row.textContent)).toEqual([
+    'Center Torso Armor: 30 → 20',
+    'Center Torso Structure: 21 → 20',
+    'Left Arm Armor: 6 → 0',
+    'Left Arm Structure: 11 → 0',
+  ]);
+  expect(
+    shown.getByText('Center Torso Armor added (10 to restore, 1 hour left)'),
+  ).toBeInTheDocument();
+});
