@@ -9,15 +9,14 @@ import { CampaignPersonnelRole as Role } from '@/types/campaign/enums/CampaignPe
 import {
   compositeCrewSkills,
   crewSeats,
-  designCrewSize,
   fightingCrew,
-  loadCrewCatalog,
   mostTired,
   rollWreckHits,
   seatCount,
   seatFor,
   vehicleCrewSkills,
 } from '../vehicleCrew';
+import { designCrewSize, loadCrewCatalog } from '../vehicleCrewSize';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
   readJsonFile: async (file: string) =>
