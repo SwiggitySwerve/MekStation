@@ -250,12 +250,13 @@ test('E2E-42 all contexts converge on new head @rewind-pack @E2E-42', async ({
         (token) => readLineage(request, launched.match.matchId, token),
       ),
     );
-    for (const lineage of heads) {
+    // Only the host is told how many events the battle holds.
+    heads.forEach((lineage, index) => {
       expect(lineage.effectiveHead?.branchId).toBe(committed.activatedBranchId);
-      expect(lineage.effectiveHead?.revision).toBe(
-        heads[0]?.effectiveHead?.revision,
+      expect(lineage.effectiveHead?.revision).toEqual(
+        index === 0 ? expect.any(Number) : undefined,
       );
-    }
+    });
   } finally {
     await deleteIdentities(request, identityIds).catch(() => undefined);
     await hostPage.context().close();

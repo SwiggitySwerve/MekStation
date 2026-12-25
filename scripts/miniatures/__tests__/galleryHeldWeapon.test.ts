@@ -191,7 +191,7 @@ itWithModels(
     const print = selectGalleryPrint(job, recipes, rosters, directory);
     expect(print.asset.id).toBe('rokurokubi-rk-4t');
     expect(rosters.get(print.stockId)!.warnings).toContainEqual(
-      expect.stringContaining('missing-style:mount:recovered:sword:Right Arm'),
+      expect.stringContaining('missing-style:mount:Right Arm:sword:0'),
     );
     const retained = printWithToolRetained(print);
     let previous: ISeatHardpoint[] | undefined;

@@ -61,14 +61,26 @@ export function carriedBombs(unit: Carrier | undefined): IBombLoad | undefined {
 }
 
 /**
- * Bombs the aircraft may still take aboard: it is loaded before the battle, so
- * only its first flight takes a load. 0 for one that carries none.
+ * Bombs the aircraft may still take aboard, of one `type` or of all: it is
+ * loaded before the battle, so only its first flight takes a load, and in a
+ * campaign no more than the stores hold. 0 for one that carries none.
  */
-export function bombsToLoad(unit: Carrier | undefined): number {
+export function bombsToLoad(
+  unit: Carrier | undefined,
+  type?: BombType,
+): number {
   const state = stateOf(unit);
-  return state && !state.flight && !state.offMap
-    ? (state.bombCapacity ?? 0)
-    : 0;
+  if (!state || state.flight || state.offMap) return 0;
+  const { bombCapacity = 0, bombStock } = state;
+  if (!bombStock) return bombCapacity;
+  return Math.min(bombCapacity, type ? bombStock[type] : bombCount(bombStock));
+}
+
+/** What the campaign's stores have left, where a battle counts them. */
+export function bombsInStores(
+  unit: Carrier | undefined,
+): IBombLoad | undefined {
+  return stateOf(unit)?.bombStock;
 }
 
 /** Why the aircraft cannot take off with this load. */
@@ -82,6 +94,11 @@ export function loadBlockedReason(
     BOMB_TYPES.some((type) => !Number.isInteger(bombs[type]) || bombs[type] < 0)
   )
     return 'Invalid number of bombs';
+  const short = BOMB_TYPES.find(
+    (type) => bombs[type] > bombsToLoad(unit, type),
+  );
+  if (short && bombCount(bombs) <= places)
+    return `The stores hold ${bombsToLoad(unit, short)} of its ${BOMBS[short].weaponName}s`;
   return bombCount(bombs) > places
     ? `It carries ${places} bombs at most`
     : undefined;
@@ -94,6 +111,33 @@ export function withBombs<T extends Carrier>(
 ): T {
   const state = stateOf(unit);
   return state && bombs ? withState(unit, { ...state, bombs }) : unit;
+}
+
+/**
+ * The units after `loaderId` took `bombs` out of the campaign's stores: every
+ * aircraft of its side finds that many fewer there.
+ */
+export function withStoresLoaded<
+  T extends Carrier & Pick<IUnitGameState, 'side'>,
+>(
+  units: Readonly<Record<string, T>>,
+  loaderId: string,
+  bombs: IBombLoad | undefined,
+): Readonly<Record<string, T>> {
+  const loader = units[loaderId];
+  if (!bombs || !stateOf(loader)?.bombStock) return units;
+  return Object.fromEntries(
+    Object.entries(units).map(([id, unit]) => {
+      const state = stateOf(unit);
+      const stock = state?.bombStock;
+      if (!state || !stock || unit.side !== loader?.side) return [id, unit];
+      const left = {
+        he: Math.max(0, stock.he - bombs.he),
+        cluster: Math.max(0, stock.cluster - bombs.cluster),
+      };
+      return [id, withState(unit, { ...state, bombStock: left })];
+    }),
+  );
 }
 
 /** The aircraft with one bomb fewer. */

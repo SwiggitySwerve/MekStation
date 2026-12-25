@@ -1,40 +1,12 @@
-import { RangeBracket } from '@/types/gameplay';
-import { MovementType, IAttackerState, ITargetState } from '@/types/gameplay';
-
-import type { IWeaponRangeProfile } from '../range';
-
 import {
   createC3MasterSlaveNetwork,
   createC3iNetwork,
-  createC3NovaNetwork,
   createEmptyC3State,
   addC3Network,
-  removeC3Network,
   getUnitNetwork,
-  updateC3UnitPosition,
-  updateC3UnitECMStatus,
-  updateC3UnitOperationalStatus,
   destroyC3Unit,
-  getC3TargetingBenefit,
-  isBetterBracket,
   createC3Unit,
-  C3_MASTER_SLAVE_MAX_UNITS,
-  C3I_MAX_UNITS,
-  C3_NOVA_MAX_UNITS,
-  IC3NetworkUnit,
-  IC3Network,
 } from '../c3Network';
-import {
-  createEmptyEWState,
-  resolveC3ECMDisruption,
-} from '../electronicWarfare';
-import { calculateToHitWithC3 } from '../toHit';
-
-const MEDIUM_LASER: IWeaponRangeProfile = {
-  short: 3,
-  medium: 6,
-  long: 9,
-};
 
 // =============================================================================
 // Network Formation
@@ -125,7 +97,3 @@ describe('C3i Peer Loss', () => {
     expect(updated.networks).toHaveLength(0);
   });
 });
-
-// =============================================================================
-// C3 Targeting Benefit (Range Bracket Sharing)
-// =============================================================================

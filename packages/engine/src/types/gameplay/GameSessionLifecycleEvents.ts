@@ -71,6 +71,11 @@ export interface IGameCreatedPayload {
    * A battle recorded before them does not carry it.
    */
   readonly searchlights?: true;
+  /**
+   * A torso goes with the armor of both arcs (`torsoLoss.ts`). A battle
+   * recorded before this does not carry it.
+   */
+  readonly wholeTorsoLoss?: true;
   /** Game configuration */
   readonly config: IGameConfig;
   /** Participating units */
@@ -179,6 +184,11 @@ export interface IPhaseChangedPayload {
   readonly toPhase: GamePhase;
   /** Vehicles whose crews picked off their iNarc pods as the turn ended. */
   readonly sweptINarcPods?: readonly string[];
+  /**
+   * Units that take no turn in the new phase for a reason only their side is
+   * told. Whose turn it is stays known to all, so this is told without the why.
+   */
+  readonly sittingOut?: readonly string[];
 }
 
 /** One side's initiative in a free-for-all battle. */

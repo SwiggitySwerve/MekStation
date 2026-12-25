@@ -369,7 +369,7 @@ describe('authored scenario rules editor smoke test', () => {
       target: { value: '120' },
     });
     fireEvent.change(screen.getByTestId('cripple-threshold-input'), {
-      target: { value: '0' },
+      target: { value: '250' },
     });
 
     expect(onChange).toHaveBeenNthCalledWith(1, {
@@ -380,7 +380,7 @@ describe('authored scenario rules editor smoke test', () => {
     });
     expect(onChange).toHaveBeenNthCalledWith(2, {
       victoryConditions: [
-        { type: VictoryConditionType.Cripple, threshold: 1 },
+        { type: VictoryConditionType.Cripple, threshold: 100 },
         { type: VictoryConditionType.TurnLimit, turnLimit: 15 },
       ],
     });

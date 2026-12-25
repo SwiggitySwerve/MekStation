@@ -9,7 +9,7 @@ import type {
   ISoloRosterUnit,
 } from '@/types/campaign/SoloOperations';
 
-import { Button, Checkbox, Input, Select } from '@/components/ui';
+import { Badge, Button, Checkbox, Input, Select } from '@/components/ui';
 import { WIZARD_REPRESENTATIVE_UNITS } from '@/lib/campaign/wizard/representativeUnits';
 import { TerrainPreset } from '@/types/encounter';
 import {
@@ -228,6 +228,11 @@ export function SoloDeploymentForm({
                   <span className="text-sm">
                     <span className="text-text-theme-primary block font-medium">
                       {item.name}
+                      {item.followUp && (
+                        <Badge variant="cyan" size="sm" className="ml-2">
+                          Follow-Up
+                        </Badge>
+                      )}
                     </span>
                     <span className="text-text-theme-secondary block">
                       {`${item.employer} vs ${item.target}, ${item.system}`}

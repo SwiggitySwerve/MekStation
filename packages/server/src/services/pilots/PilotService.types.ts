@@ -2,6 +2,7 @@ import type { CampaignSkillTerms } from '@/lib/campaign/progression/combatSkillU
 import type { IPilotOperationResult } from '@/services/pilots/PilotRepository';
 import type {
   IPilot,
+  IPilotWithHistory,
   IPilotAbilityDesignation,
   ICreatePilotOptions,
   IPilotIdentity,
@@ -25,7 +26,7 @@ export interface IPilotService {
   createStatblock(statblock: IPilotStatblock): IPilot;
   updatePilot(id: string, updates: Partial<IPilot>): IPilotOperationResult;
   deletePilot(id: string): IPilotOperationResult;
-  getPilot(id: string): IPilot | null;
+  getPilot(id: string): IPilotWithHistory | null;
   listPilots(): readonly IPilot[];
   listActivePilots(): readonly IPilot[];
   improveGunnery(

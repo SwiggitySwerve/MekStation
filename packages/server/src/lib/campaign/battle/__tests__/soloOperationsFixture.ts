@@ -15,6 +15,7 @@ import { createSoloCampaign } from '@/lib/campaign/authority/soloCampaign';
 import { buildSoloEnrollment } from '@/lib/campaign/authority/soloEnrollment';
 import { saveSoloProgress } from '@/lib/campaign/authority/soloProgress';
 import { registerSoloWorkspace } from '@/lib/campaign/authority/soloWorkspace';
+import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { CampaignPreset } from '@/types/campaign/CampaignPreset';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import {
@@ -159,6 +160,26 @@ export function enrollSeededPair(
   enrollSeededCompany(access, mode, enrollment, { currentDate, rngSeed });
 }
 
+/**
+ * Builds the company with fixed dice. The first hiring list is drawn while the
+ * company is built, so setting `rngSeed` afterwards would leave it random.
+ */
+function buildSeededEnrollment(
+  campaignId: string,
+  enrollment: SoloEnrollment,
+  rngSeed: number,
+) {
+  const dice = new SeededRandom(rngSeed);
+  const random = jest
+    .spyOn(Math, 'random')
+    .mockImplementation(() => dice.next());
+  try {
+    return buildSoloEnrollment(campaignId, enrollment);
+  } finally {
+    random.mockRestore();
+  }
+}
+
 export function enrollSeededCompany(
   access: ISoloCampaignAccess,
   mode: SoloMode,
@@ -167,7 +188,11 @@ export function enrollSeededCompany(
 ) {
   soloDatabase()
     .transaction(() => {
-      const envelope = buildSoloEnrollment(access.campaignId, enrollment);
+      const envelope = buildSeededEnrollment(
+        access.campaignId,
+        enrollment,
+        rngSeed,
+      );
       const body = {
         ...envelope.body,
         currentDate,

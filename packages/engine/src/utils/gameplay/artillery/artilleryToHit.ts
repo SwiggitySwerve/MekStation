@@ -16,8 +16,8 @@ import { calculateToHit } from '../toHit/calculate';
 const DIRECT_MINIMUM = 7;
 /** One map sheet: beyond it a piece fires indirectly. */
 export const MAP_SHEET = 17;
-/** TWRulesArtillery.java. */
-const DIRECT_FIRE_MODIFIER = 4;
+/** TWRulesArtillery.java; CoreRulesArtillery.java has it for every shot. */
+export const DIRECT_FIRE_MODIFIER = 4;
 
 /**
  * Why the weapon cannot fire directly over this distance. A piece needs no

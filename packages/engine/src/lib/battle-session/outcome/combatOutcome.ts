@@ -15,6 +15,7 @@
  */
 
 import type { CarriedCriticalHit } from '@/types/gameplay/CampaignCondition';
+import type { IBombLoad } from '@/types/gameplay/GameSessionHexAttackEvents';
 import type { AerospaceCritCategory } from '@/utils/gameplay/aerospace/criticalHits';
 
 import {
@@ -35,14 +36,17 @@ import {
   type IGameSession,
   type IGameUnit,
   type IMotiveDamagedPayload,
+  type IMovementDeclaredPayload,
   type IUnitGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { isAerospaceHitArc } from '@/types/unit/AerospaceArcTypes';
+import { bombCount, carriedBombs } from '@/utils/gameplay/aerospace/bombs';
 import { AerospaceEventType } from '@/utils/gameplay/aerospace/events';
 import { arcArmorKey } from '@/utils/gameplay/aerospace/state';
 import { isUnitCrippled } from '@/utils/gameplay/crippledUnit';
 import { PILOT_DEATH_WOUND_THRESHOLD } from '@/utils/gameplay/damage/constants';
 import { derivePostBattleReport } from '@/utils/gameplay/postBattleReport';
+import { lostLocationsByName } from '@/utils/gameplay/torsoLoss';
 import { getUnitExitReason } from '@/utils/gameplay/unitOperability';
 
 /** Options consumed by `deriveCombatOutcome`. */
@@ -301,12 +305,50 @@ function lastingCriticalHits(
   return byUnit;
 }
 
+/** What each unit took aboard out of a campaign's stores. */
+function bombsLoaded({
+  events,
+  units,
+}: IGameSession): ReadonlyMap<string, IBombLoad> {
+  const counted = new Set(
+    units.flatMap(({ id, campaignCondition }) =>
+      campaignCondition?.bombs ? [id] : [],
+    ),
+  );
+  return new Map(
+    events.flatMap(({ type, payload }) => {
+      if (type !== GameEventType.MovementDeclared) return [];
+      const { unitId, flight } = payload as IMovementDeclaredPayload;
+      return flight?.bombs && counted.has(unitId)
+        ? [[unitId, flight.bombs] as const]
+        : [];
+    }),
+  );
+}
+
+/** Bombs taken aboard that are not back; a lost aircraft brings none. */
+function bombsUsed(
+  loaded: IBombLoad | undefined,
+  state: IUnitGameState | undefined,
+): IBombLoad | undefined {
+  if (!loaded) return undefined;
+  const lost = state?.destroyed === true || state?.hasEjected === true;
+  const back = lost ? undefined : carriedBombs(state);
+  const used = {
+    he: loaded.he - (back?.he ?? 0),
+    cluster: loaded.cluster - (back?.cluster ?? 0),
+  };
+  return bombCount(used) > 0 ? used : undefined;
+}
+
 /** Build the per-unit delta from the session's derived state. */
 function unitToDelta(
   unit: IGameUnit,
   state: IUnitGameState | undefined,
   criticalHits: readonly CarriedCriticalHit[] | undefined,
+  loaded: IBombLoad | undefined,
 ): IUnitCombatDelta {
+  const used = bombsUsed(loaded, state);
   // Defensive default when a unit is in `IGameSession.units` but has no
   // entry in `currentState.units` yet (shouldn't happen for completed
   // sessions but keeps the function total).
@@ -354,12 +396,13 @@ function unitToDelta(
       ]),
     ),
     internalsRemaining: { ...structure },
-    destroyedLocations: state?.destroyedLocations ?? [],
+    destroyedLocations: lostLocationsByName(state?.destroyedLocations ?? []),
     destroyedComponents: state?.destroyedEquipment ?? [],
     ...(unit.campaignCondition && {
       openingCondition: unit.campaignCondition,
     }),
     ...(criticalHits && { criticalHits }),
+    ...(used && { bombsUsed: used }),
     heatEnd: state?.heat ?? 0,
     ammoRemaining,
     pilotState: {
@@ -378,11 +421,13 @@ export function deriveUnitCombatDeltas(
   session: IGameSession,
 ): IUnitCombatDelta[] {
   const criticalHits = lastingCriticalHits(session.events);
+  const loaded = bombsLoaded(session);
   return session.units.map((unit) =>
     unitToDelta(
       unit,
       session.currentState.units[unit.id],
       criticalHits.get(unit.id),
+      loaded.get(unit.id),
     ),
   );
 }

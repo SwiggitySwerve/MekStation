@@ -18,6 +18,7 @@ import {
   type IUnitGameState,
   MovementType,
 } from '@/types/gameplay';
+import { withStoresLoaded } from '@/utils/gameplay/aerospace/bombs';
 import { aircraftNewRound } from '@/utils/gameplay/aerospace/flightState';
 import {
   clearAttackLinks,
@@ -32,6 +33,7 @@ import { evaluateObjectiveOutcome } from '@/utils/gameplay/objectives/objectiveE
 import { resetPerTurnUnitFields } from '@/utils/gameplay/perTurnUnitFields';
 import { applyDestroyedLocationPhysicalEquipmentState } from '@/utils/gameplay/physicalAttacks/equipmentLifecycle';
 import { shieldFacts, withShieldHits } from '@/utils/gameplay/shields';
+import { withLocationLost } from '@/utils/gameplay/torsoLoss';
 import { resolveTurnLimitWinner } from '@/utils/gameplay/turnLimitOutcome';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 import { advanceVehicleCrewStun } from '@/utils/gameplay/vehicleCrewStun';
@@ -201,7 +203,14 @@ export function applyMovementEvent(
   };
 
   return releaseChainWhipOnMove(
-    { ...state, units: { ...state.units, [unitId]: updatedUnit } },
+    {
+      ...state,
+      units: withStoresLoaded(
+        { ...state.units, [unitId]: updatedUnit },
+        unitId,
+        payload.flight?.bombs,
+      ),
+    },
     unitId,
     payload.mpUsed,
   );
@@ -279,33 +288,10 @@ export function applyDamageResultToState(
 
   const newArmor = { ...target.armor };
   const newStructure = { ...target.structure };
-  const newDestroyedLocations = [...target.destroyedLocations];
 
   for (const locDamage of damageResult.locationDamages) {
     newArmor[locDamage.location] = locDamage.armorRemaining;
     newStructure[locDamage.location] = locDamage.structureRemaining;
-    if (
-      locDamage.destroyed &&
-      !newDestroyedLocations.includes(locDamage.location)
-    ) {
-      newDestroyedLocations.push(locDamage.location);
-      if (
-        locDamage.location === 'left_torso' &&
-        !newDestroyedLocations.includes('left_arm')
-      ) {
-        newDestroyedLocations.push('left_arm');
-        newArmor.left_arm = 0;
-        newStructure.left_arm = 0;
-      }
-      if (
-        locDamage.location === 'right_torso' &&
-        !newDestroyedLocations.includes('right_arm')
-      ) {
-        newDestroyedLocations.push('right_arm');
-        newArmor.right_arm = 0;
-        newStructure.right_arm = 0;
-      }
-    }
   }
 
   newArmor.center_torso_rear = damageState.rearArmor.center_torso;
@@ -324,6 +310,18 @@ export function applyDamageResultToState(
     newStructure.right_torso_rear = damageState.structure.right_torso;
   }
 
+  const held = damageResult.locationDamages
+    .filter(({ destroyed }) => destroyed)
+    .reduce(
+      (lost, { location }) =>
+        withLocationLost(lost, location, state.wholeTorsoLoss),
+      {
+        armor: newArmor,
+        structure: newStructure,
+        destroyedLocations: target.destroyedLocations,
+      },
+    );
+
   const destructionCause = damageResult.unitDestroyed
     ? (damageResult.destructionCause ?? target.destructionCause ?? 'damage')
     : target.destructionCause;
@@ -332,9 +330,7 @@ export function applyDamageResultToState(
     applyDestroyedLocationPhysicalEquipmentState(
       {
         ...target,
-        armor: newArmor,
-        structure: newStructure,
-        destroyedLocations: newDestroyedLocations,
+        ...held,
         ...addCowlDamage(target, damageResult.locationDamages),
         pilotWounds: damageState.pilotWounds,
         pilotConscious: damageState.pilotConscious,
@@ -350,7 +346,7 @@ export function applyDamageResultToState(
         // (3 engine hits → destruction) can never accumulate.
         ...(componentDamage !== undefined ? { componentDamage } : {}),
       },
-      newDestroyedLocations,
+      held.destroyedLocations,
     );
 
   return clearAttackLinks(

@@ -674,7 +674,9 @@ describe('viewer publication boundary', () => {
       expect(MATCH_WIRE_PROJECTOR_VERSION).toBe(2);
       for (const eventType of types) {
         expect(MATCH_WIRE_V2_DECISIONS[eventType].kind).toBe(
-          MATCH_WIRE_SEALED_DECLARATION_TYPES.has(eventType)
+          MATCH_WIRE_SEALED_DECLARATION_TYPES.has(eventType) ||
+            // Some unit orders are secret; the reveal lets the others through.
+            eventType === GameEventType.UnitOrderGiven
             ? 'sealed-to-actor-until-revealed'
             : 'public',
         );

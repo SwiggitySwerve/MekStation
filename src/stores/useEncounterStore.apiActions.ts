@@ -1,5 +1,3 @@
-import type { StateCreator } from 'zustand';
-
 import type {
   ICreateEncounterInput,
   IUpdateEncounterInput,
@@ -21,68 +19,19 @@ import type {
   EncounterStore,
   LaunchEncounterOptions,
   LaunchResponse,
-  ListEncountersResponse,
   SeedSamplesResponse,
   ValidationResponse,
 } from './useEncounterStoreTypes';
 
 import {
-  readJson,
-  runLoadingStoreAction,
-  type LoadingStorePatch,
-} from './utils/apiStoreActions';
-import { createChangeOverlap } from './utils/changeOverlap';
-
-type EncounterSet = Parameters<StateCreator<EncounterStore>>[0];
-type EncounterGet = Parameters<StateCreator<EncounterStore>>[1];
-
-function loadingSetter(set: EncounterSet): (patch: LoadingStorePatch) => void {
-  return (patch) => set(patch);
-}
-
-const { sendChange, startList } = createChangeOverlap();
-
-function loadEncountersAction(
-  set: EncounterSet,
-  get: EncounterGet,
-): EncounterStore['loadEncounters'] {
-  return async () => {
-    await runLoadingStoreAction(
-      loadingSetter(set),
-      async () => {
-        const isStale = startList();
-        const response = await fetch('/api/encounters');
-        if (!response.ok) {
-          throw new Error('Failed to load encounters');
-        }
-        const data = await readJson<ListEncountersResponse>(response);
-        // The list may have been read before a change that finished meanwhile.
-        if (isStale()) return get().loadEncounters();
-        set({
-          encounters: data.encounters,
-          rawForceIds: data.rawForceIds ?? {},
-          isLoading: false,
-        });
-      },
-      undefined,
-    );
-  };
-}
-
-/** A saved mutation cannot be retried safely just because its list reload failed. */
-async function reloadEncountersAfterMutation(
-  set: EncounterSet,
-  get: EncounterGet,
-): Promise<boolean> {
-  await get().loadEncounters();
-  const { error } = get();
-  if (error === null) return true;
-  set({
-    error: `Encounter saved, but the list could not be refreshed. Reload to see it. ${error}`,
-    isLoading: false,
-  });
-  return false;
-}
+  encounterChanges,
+  loadEncountersAction,
+  loadingSetter,
+  reloadEncountersAfterMutation,
+  type EncounterGet,
+  type EncounterSet,
+} from './useEncounterStore.loading';
+import { readJson, runLoadingStoreAction } from './utils/apiStoreActions';
 
 function createEncounterAction(
   set: EncounterSet,
@@ -92,7 +41,7 @@ function createEncounterAction(
     runLoadingStoreAction(
       loadingSetter(set),
       async () => {
-        const { data } = await sendChange(async () =>
+        const { data } = await encounterChanges.sendChange(async () =>
           readJson<EncounterResponse>(
             await fetch('/api/encounters', {
               method: 'POST',
@@ -129,7 +78,7 @@ function changeEncounter(
   return runLoadingStoreAction(
     loadingSetter(set),
     async () => {
-      const { data, overlapped } = await sendChange(async () =>
+      const { data, overlapped } = await encounterChanges.sendChange(async () =>
         readJson<EncounterResponse>(await request()),
       );
       if (!data.success) {
@@ -232,7 +181,7 @@ function deleteEncounterAction(
     runLoadingStoreAction(
       loadingSetter(set),
       async () => {
-        const { data } = await sendChange(async () =>
+        const { data } = await encounterChanges.sendChange(async () =>
           readJson<EncounterResponse>(
             await fetch(encounterPath(id), {
               method: 'DELETE',
@@ -331,7 +280,7 @@ function seedSampleEncountersAction(
     runLoadingStoreAction(
       loadingSetter(set),
       async () => {
-        const { data } = await sendChange(async () =>
+        const { data } = await encounterChanges.sendChange(async () =>
           readJson<SeedSamplesResponse>(
             await fetch('/api/encounters/seed-samples', {
               method: 'POST',
@@ -401,7 +350,7 @@ function launchEncounterAction(
     runLoadingStoreAction(
       loadingSetter(set),
       async () => {
-        const { data } = await sendChange(async () =>
+        const { data } = await encounterChanges.sendChange(async () =>
           readJson<LaunchResponse>(
             await fetch(`${encounterPath(id)}/launch`, {
               method: 'POST',
@@ -435,7 +384,7 @@ function cloneEncounterAction(
     runLoadingStoreAction(
       loadingSetter(set),
       async () => {
-        const { data } = await sendChange(async () =>
+        const { data } = await encounterChanges.sendChange(async () =>
           readJson<EncounterResponse>(
             await fetch(`${encounterPath(id)}/clone`, {
               method: 'POST',
@@ -483,7 +432,9 @@ export function createEncounterApiActions(
       runLoadingStoreAction(
         loadingSetter(set),
         async () => {
-          await sendChange(() => linkEncounterSession(session));
+          await encounterChanges.sendChange(() =>
+            linkEncounterSession(session),
+          );
           return reloadEncountersAfterMutation(set, get);
         },
         false,
@@ -492,7 +443,9 @@ export function createEncounterApiActions(
       runLoadingStoreAction(
         loadingSetter(set),
         async () => {
-          await sendChange(() => completeEncounterSession(session));
+          await encounterChanges.sendChange(() =>
+            completeEncounterSession(session),
+          );
           return reloadEncountersAfterMutation(set, get);
         },
         false,

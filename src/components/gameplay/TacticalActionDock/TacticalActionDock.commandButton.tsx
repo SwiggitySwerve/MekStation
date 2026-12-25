@@ -17,6 +17,7 @@ import type {
 } from '@/types/gameplay';
 
 import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
+import { ARM_FLIP_ORDER_ID } from '@/utils/gameplay/armFlip';
 import { isMountOrder } from '@/utils/gameplay/directionalTorsoMounts';
 
 import { useBattleSurface } from '../compactBattle/BattleSurface';
@@ -56,17 +57,21 @@ const COMPACT_ICONS: Readonly<Partial<Record<string, AppIconName>>> = {
   'movement.activate-supercharger': 'flame',
   'movement.altitudeUp': 'arrow-up',
   'movement.altitudeDown': 'arrow-down',
-  'movement.infantryMount': 'panel-right-open',
-  'movement.infantryDismount': 'panel-right-close',
   'movement.convert.mek': 'mech',
   'movement.convert.airmek': 'chevron-up',
   'movement.convert.fighter': 'play',
   'movement.convert.vehicle': 'chevrons-right',
 };
 
-/** An order whose icon stands before its words; a phone may drop the words. */
+/**
+ * An order whose icon stands before its words. On a small screen two or more of
+ * them share one row as icons (`data-icon-order` in CompactBattle.module.css);
+ * an order without an icon takes a row of its own there.
+ */
 const leadingIcon = (id: string): AppIconName | undefined => {
   if (id === 'utility.request-spot') return 'spotter';
+  if (id === `${SWITCH_EQUIPMENT_COMMAND}.${ARM_FLIP_ORDER_ID}`)
+    return 'firing-arc';
   return isMountOrder(id.slice(SWITCH_EQUIPMENT_COMMAND.length + 1))
     ? 'rotate-right'
     : undefined;
@@ -97,6 +102,7 @@ export function CommandButton({
   return (
     <div
       className="relative"
+      data-icon-order={(leading && !showReason) || undefined}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
       onFocus={() => setHover(true)}

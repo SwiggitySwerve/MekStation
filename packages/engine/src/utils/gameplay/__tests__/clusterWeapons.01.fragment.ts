@@ -21,10 +21,6 @@ import {
   resolveClusterAttack,
   CLUSTER_WEAPON_SIZES,
   getClusterSizeForWeapon,
-  isStreakWeapon,
-  resolveStreakAttack,
-  groupClusterHitsByLocation,
-  formatClusterResult,
 } from '../clusterWeapons';
 
 // =============================================================================
@@ -344,7 +340,3 @@ describe('getClusterSizeForWeapon', () => {
     expect(getClusterSizeForWeapon('unknown-weapon')).toBeUndefined();
   });
 });
-
-// =============================================================================
-// Streak Weapon Tests
-// =============================================================================

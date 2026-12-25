@@ -14,30 +14,22 @@
 
 import { describe, it, expect } from '@jest/globals';
 
-import type {
-  IHex,
-  IHexCoordinate,
-  IHexGrid,
-  IMovementCapability,
-} from '@/types/gameplay';
+import type { IHex, IHexCoordinate, IHexGrid } from '@/types/gameplay';
 
 import {
-  AttackAI,
   applyHeatBudget,
   orderWeaponsByEfficiency,
-  scoreTarget,
 } from '@/simulation/ai/AttackAI';
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { MoveAI, scoreMove } from '@/simulation/ai/MoveAI';
 import {
   DEFAULT_BEHAVIOR,
   type IAIUnitState,
-  type IBotBehavior,
   type IMove,
   type IWeapon,
 } from '@/simulation/ai/types';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { Facing, FiringArc, MovementType } from '@/types/gameplay';
+import { Facing, MovementType } from '@/types/gameplay';
 
 // =============================================================================
 // Test Fixtures

@@ -1252,6 +1252,27 @@ const CampaignRulesChangedMessageSchema = z.strictObject({
   ts: tsSchema,
 });
 
+/**
+ * CampaignForcesChanged: which units a force holds, or who commands it,
+ * changed in a committed save. As bare as `CampaignRulesChanged`, for the same
+ * reason: a guest reads the saved campaign again.
+ */
+const CampaignForcesChangedMessageSchema = z.strictObject({
+  kind: z.literal('CampaignForcesChanged'),
+  matchId: matchIdSchema,
+  ts: tsSchema,
+});
+
+/**
+ * GameMasterActed: the game master did something guests may not see. This is
+ * all they are told; the frame must never carry more.
+ */
+const GameMasterActedMessageSchema = z.strictObject({
+  kind: z.literal('GameMasterActed'),
+  matchId: matchIdSchema,
+  ts: tsSchema,
+});
+
 /** A private receipt. Event ranges and server-side request fingerprints
  * remain on the host, including when the command's events are concealed. */
 const IntentAckSchema = z.object({
@@ -1284,6 +1305,8 @@ export const ServerMessageSchema = z.discriminatedUnion('kind', [
   CampaignGrantRebaselineSchema,
   CampaignGrantSnapshotSchema,
   CampaignRulesChangedMessageSchema,
+  CampaignForcesChangedMessageSchema,
+  GameMasterActedMessageSchema,
 ]);
 export type IServerMessage = z.infer<typeof ServerMessageSchema>;
 

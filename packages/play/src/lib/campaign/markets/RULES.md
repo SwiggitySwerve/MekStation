@@ -23,7 +23,7 @@ still initialize it on first open.
   Accepting consumes the offer and its decline marker.
 - Personnel/unit explicit expiration dates are inclusive. Contracts have mission
   dates rather than a separate offer deadline: monthly refresh replaces the
-  pool; a contract whose end date is past cannot be accepted.
+  pool, except a follow-up made since the last one (`followUpsToKeep`); a contract whose end date is past cannot be accepted.
 - A hire checks funds, records payment and consumes the offer before adding the
   pilot. A synchronous enrollment failure restores campaign and roster state.
   Reentrant/repeated attempts see the consumed offer. Finance loan fields survive.

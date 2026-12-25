@@ -1,55 +1,24 @@
 import {
   GameEventType,
   GamePhase,
-  GameStatus,
   GameSide,
   LockState,
-  Facing,
   MovementType,
   type IGameEvent,
   type IGameUnit,
-  IUnitGameState,
   type IGameConfig,
-  IGameState,
   type IGameCreatedPayload,
-  IGameStartedPayload,
-  IGameEndedPayload,
   type IPhaseChangedPayload,
   type IInitiativeOrderSetPayload,
   type IInitiativeRolledPayload,
-  IAttacksRevealedPayload,
-  IMovementDeclaredPayload,
-  IDamageAppliedPayload,
-  IDesignatorMarkerAppliedPayload,
-  IHeatPayload,
-  IMinefieldChangedPayload,
-  IPilotHitPayload,
-  IPhysicalAttackResolvedPayload,
-  ISwarmDismountedPayload,
-  IUnitDestroyedPayload,
 } from '@/types/gameplay';
 /**
  * Game State Tests
  *
  * Tests for event-sourced game state derivation.
  */
-import { UnitType } from '@/types/unit';
-import { coordToKey } from '@/utils/gameplay/hexMath';
 
-import {
-  createInitialUnitState,
-  createInitialGameState,
-  applyEvent,
-  deriveState,
-  deriveStateAtSequence,
-  deriveStateAtTurn,
-  getActiveUnits,
-  getUnitsAwaitingAction,
-  allUnitsLocked,
-  isGameOver,
-  checkVictoryConditions,
-} from '../gameState';
-import { createStateWithUnits } from './gameState.test-helpers';
+import { createInitialGameState, applyEvent } from '../gameState';
 
 // =============================================================================
 // Test Fixtures
@@ -249,7 +218,3 @@ describe('applyEvent - InitiativeOrderSet', () => {
     expect(newState.activationIndex).toBe(0);
   });
 });
-
-// =============================================================================
-// applyEvent Tests - MovementDeclared
-// =============================================================================

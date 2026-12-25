@@ -848,6 +848,8 @@ export interface IUnitGameState {
     readonly hex: IHexCoordinate;
     readonly turns: number;
   };
+  /** The phase it was recorded to sit out (`IPhaseChangedPayload.sittingOut`). */
+  readonly sitsOutPhase?: GamePhase;
   /** The crew clears them this turn and does not attack. */
   readonly clearingJams?: boolean;
   /** Weapons that are jammed (UAC/RAC jam mechanic) */
@@ -1054,6 +1056,8 @@ export interface IDemolitionCharge {
 export interface IGameState {
   /** From the opening; see `IGameCreatedPayload.directResolution`. */
   readonly directResolution?: true;
+  /** From the opening; see `IGameCreatedPayload.wholeTorsoLoss`. */
+  readonly wholeTorsoLoss?: true;
   /** Derived only from the recorded live turn release. Absent for older battles. */
   readonly sequencedTurns?: true;
   /** Immutable projection of the opening choices, never an editable encounter option. */

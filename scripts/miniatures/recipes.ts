@@ -12,6 +12,8 @@ import { MechPartMaterial as M } from '@/components/gameplay/tabletop/mechKitPar
 
 import type { IModelTreatment, IPaintRegion } from './convert';
 
+import { partFinishes } from './bodies/sculpted';
+import { SCULPTED } from './bodies/sculptedBodies';
 import sources from './sources.json';
 
 const slug = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
@@ -211,6 +213,9 @@ export function modelTreatment(
     ...row.treatment,
     ...entry.alignment,
   };
+  const sculpted = Object.values(SCULPTED).find(
+    (body) => body.sha256 === entry.sha256,
+  );
   // Keep the furthest vertex inside its own hex at any camera heading.
   // Legs, arms and weapons share the same uniform conversion factor.
   const radius =
@@ -220,5 +225,8 @@ export function modelTreatment(
     paint: markings({ ...frame, cockpit, panels }),
     height: Math.min(54, 44 + tonnage * 0.1),
     radius,
+    ...(sculpted && {
+      vertexFinishes: (mesh, remap) => partFinishes(sculpted, mesh, remap),
+    }),
   };
 }

@@ -175,7 +175,8 @@ describe('S1b reader gate: redeem', () => {
       issuerPublicKey: b64(keys.publicKey),
       scopes: ['campaign'],
       issuedAt: '2026-08-23T00:00:00.000Z',
-      expiresAt: '2026-12-31T00:00:00.000Z',
+      // Read against the real clock, so a fixed date would one day be in the past.
+      expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
     });
     if (issued.kind !== 'ok') throw new Error('grant issue failed');
     // The consuming device does not hold the source row.
