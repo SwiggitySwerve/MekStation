@@ -351,6 +351,7 @@ export function unitStateToToken(
   const base: IUnitTokenBase = {
     unitId,
     name: unitInfo.name,
+    ...(unitInfo.designName ? { designName: unitInfo.designName } : {}),
     side: unitInfo.side,
     position: state.position,
     facing: state.facing,

@@ -5,6 +5,8 @@
 interface ILabelledUnit {
   readonly id: string;
   readonly name: string;
+  /** The design alone, where `name` also tells the pilot. */
+  readonly designName?: string;
   readonly side?: string;
 }
 
@@ -19,22 +21,6 @@ function leadingWords(name: string, limit: number): string {
   return fit;
 }
 
-/**
- * Campaign names append the pilot after the model or configuration. A number
- * in "Atlas AS7-D (Pilot 2)" must never become the model code.
- */
-export function splitPilot(name: string): {
-  readonly design: string;
-  readonly pilot: string | null;
-} {
-  const match = /^(.*(?:\S*\d\S*|\(?\bPrime\)?|\s[A-Z]))\s+\(([^()]*)\)$/.exec(
-    name.trim(),
-  );
-  return match
-    ? { design: match[1], pilot: match[2] }
-    : { design: name.trim(), pilot: null };
-}
-
 export function shortUnitLabels(
   units: readonly ILabelledUnit[],
   surface: 'rail' | 'pill' = 'rail',
@@ -42,8 +28,13 @@ export function shortUnitLabels(
   const limit = surface === 'pill' ? 12 : 9;
   const labels = new Map<string, string>();
   const used = new Set<string>();
-  const candidates = units.map(({ id, name }) => {
-    const { design } = splitPilot(name);
+  const candidates = units.map(({ id, name, designName }) => {
+    // What follows a model in brackets is no part of the label: a name in the
+    // design itself, "SCP-1N (Wendall 2)", or the pilot of a unit that does not
+    // tell its design apart.
+    const design = (designName ?? name)
+      .trim()
+      .replace(/(\S*\d\S*)\s+\([^()]*\)$/, '$1');
     const words = (design || 'Unit').split(/\s+/);
     // Strip an instance number first. Only a recognisable model or
     // configuration ends the chassis, so a callsign can span several words.

@@ -79,8 +79,18 @@ describe('TeamList', () => {
               ...session,
               config: { contractId: 'contract-1' },
               units: [
-                { id: 'a1', name: 'Atlas AS7-D (Ari Voss)', side: 'player' },
-                { id: 'w1', name: 'Dire Wolf Prime (Lena 2)', side: 'player' },
+                {
+                  id: 'a1',
+                  name: 'Atlas AS7-D (Ari Voss)',
+                  designName: 'Atlas AS7-D',
+                  side: 'player',
+                },
+                {
+                  id: 'w1',
+                  name: 'Dire Wolf Prime (Lena Kerensky)',
+                  designName: 'Dire Wolf Prime',
+                  side: 'player',
+                },
               ],
             },
           } as unknown as TeamView
@@ -94,7 +104,7 @@ describe('TeamList', () => {
     expect(within(atlas).getByText('Atlas')).toBeInTheDocument();
     expect(within(atlas).getByText('Ari Voss')).toBeInTheDocument();
     expect(within(wolf).getByText('Dire Wolf')).toBeInTheDocument();
-    expect(within(wolf).getByText('Lena 2')).toBeInTheDocument();
+    expect(within(wolf).getByText('Lena Kerensky')).toBeInTheDocument();
   });
 
   it('shows active, acted and pending state as text', () => {

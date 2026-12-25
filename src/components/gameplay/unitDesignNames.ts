@@ -33,12 +33,10 @@ function knownDesign(unit: IGameUnit): string | undefined {
 }
 
 /**
- * Names a recorded unit by its design, with its pilot in brackets. A battle
- * records a unit under its pilot's name alone, or under its design's file name
- * when it has no pilot. Until the catalog answers, or when it does not know the
- * design, the result is undefined and the recorded name stays.
+ * The design's name for a recorded unit; undefined until the catalog answers,
+ * or when it does not know the design.
  */
-export function useUnitDesignNames(
+function useDesigns(
   units: readonly IGameUnit[],
 ): (unit: IGameUnit) => string | undefined {
   const [catalog, setCatalog] = useState(NO_DESIGNS);
@@ -68,32 +66,71 @@ export function useUnitDesignNames(
     };
   }, [unknown]);
   return useCallback(
-    (unit) => {
-      const design = knownDesign(unit) ?? catalog[unit.unitRef];
-      if (!design) return undefined;
-      return nameEchoesUnitIdentity(unit) || unit.name.includes(design)
-        ? design
-        : `${design} (${unit.name})`;
-    },
+    (unit) => knownDesign(unit) ?? catalog[unit.unitRef],
     [catalog],
   );
 }
 
-/** The units under the names of useUnitDesignNames; the same array when no name changes. */
+/** The design, with the recorded name in brackets when that is a pilot's. */
+function withPilot(design: string, unit: IGameUnit): string {
+  return nameEchoesUnitIdentity(unit) || unit.name.includes(design)
+    ? design
+    : `${design} (${unit.name})`;
+}
+
+/**
+ * The pilot in the name of a unit of useNamedUnits; undefined when the name
+ * tells none. A design's name can hold brackets and a pilot's name several
+ * words, so the text alone does not say where the one ends.
+ */
+export function pilotInName({
+  name,
+  designName,
+}: Pick<IGameUnit, 'name' | 'designName'>): string | undefined {
+  return designName && name !== designName
+    ? name.slice(designName.length + 2, -1)
+    : undefined;
+}
+
+/**
+ * Names a recorded unit by its design, with its pilot in brackets. A battle
+ * records a unit under its pilot's name alone, or under its design's file name
+ * when it has no pilot. While the design is not known the result is undefined
+ * and the recorded name stays.
+ */
+export function useUnitDesignNames(
+  units: readonly IGameUnit[],
+): (unit: IGameUnit) => string | undefined {
+  const designOf = useDesigns(units);
+  return useCallback(
+    (unit) => {
+      const design = designOf(unit);
+      return design && withPilot(design, unit);
+    },
+    [designOf],
+  );
+}
+
+/**
+ * The units under the names of useUnitDesignNames, each with its design apart;
+ * the same array when no name changes.
+ */
 export function useNamedUnits(
   units: readonly IGameUnit[],
 ): readonly IGameUnit[] {
-  const nameOf = useUnitDesignNames(units);
+  const designOf = useDesigns(units);
   return useMemo(() => {
-    const named = units.map((unit) => ({
-      ...unit,
+    const named = units.map((unit) => {
       // A unit recorded under its own id is one the recording does not name.
-      name: (unit.name !== unit.id && nameOf(unit)) || unit.name,
-    }));
+      const design = unit.name === unit.id ? undefined : designOf(unit);
+      return design
+        ? { ...unit, name: withPilot(design, unit), designName: design }
+        : unit;
+    });
     return named.every(({ name }, index) => name === units[index].name)
       ? units
       : named;
-  }, [units, nameOf]);
+  }, [units, designOf]);
 }
 
 /**

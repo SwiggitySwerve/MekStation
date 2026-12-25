@@ -4,9 +4,15 @@ import type { IGameSession, IGameUnit } from '@/types/gameplay';
 
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { GameSide } from '@/types/gameplay';
+import { buildUnitInfoLookup } from '@/utils/gameplay/viewerVisibility';
 
 import { deriveLabelNames } from '../tabletop/labelNames';
-import { useNamedBattle, useUnitDesignNames } from '../unitDesignNames';
+import { shortUnitLabels } from '../TacticalTurnRail/TacticalTurnRail.labels';
+import {
+  pilotInName,
+  useNamedBattle,
+  useUnitDesignNames,
+} from '../unitDesignNames';
 
 const unit = (name: string, unitRef: string, own?: object) =>
   ({
@@ -116,6 +122,55 @@ describe('useNamedBattle', () => {
       'MechWarrior 2',
       'MechWarrior 3',
     ]);
+  });
+
+  it('labels a design without a number by the design, never by the pilot', async () => {
+    const platoon = { chassis: 'Rifle Platoon', model: '' };
+    getById.mockImplementation(
+      async (ref) =>
+        (({
+          wolf: { chassis: 'Dire Wolf', model: 'Prime' },
+          rifles: platoon,
+          vedette: { chassis: 'Vedette', model: 'Medium Tank' },
+        })[ref] ?? null) as never,
+    );
+    const recorded = {
+      config: { contractId: 'contract-1' },
+      units: [
+        unit('Lena Kerensky', 'wolf'),
+        unit('Ana Ruiz', 'rifles'),
+        unit('Bo de la Cruz', 'rifles'),
+        unit('Kim (Ace) Lee', 'vedette'),
+      ],
+    } as unknown as IGameSession;
+    const { result } = renderHook(() => useNamedBattle(recorded));
+    await waitFor(() =>
+      expect(result.current.units.map(pilotInName)).toEqual([
+        'Lena Kerensky',
+        'Ana Ruiz',
+        'Bo de la Cruz',
+        'Kim (Ace) Lee',
+      ]),
+    );
+    const { units: named } = result.current;
+    const tokens = Object.entries(buildUnitInfoLookup(named)).map(
+      ([unitId, info]) => ({ ...info, unitId, designation: unitId }),
+    );
+    expect(
+      [...deriveLabelNames(tokens).values()].map(({ full }) => full),
+    ).toEqual([
+      'Dire Wolf Prime',
+      'Rifle Platoon 1',
+      'Rifle Platoon 2',
+      'Vedette Medium Ta…',
+    ]);
+    // The lists read the same labels as for the designs without their pilots.
+    expect(shortUnitLabels(named, 'pill')).toEqual(
+      shortUnitLabels(
+        named.map(({ id, designName = '' }) => ({ id, name: designName })),
+        'pill',
+      ),
+    );
   });
 
   it('asks nothing again when an update brings a new list of the same units', async () => {

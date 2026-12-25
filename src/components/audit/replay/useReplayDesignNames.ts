@@ -7,6 +7,7 @@ import type {
 } from '@/types/gameplay';
 
 import { useNamedUnits } from '@/components/gameplay/unitDesignNames';
+import { useHexMapStateFromEvents } from '@/hooks/replay/useHexMapStateFromEvents';
 import { GameEventType } from '@/types/gameplay';
 
 const NO_UNITS: readonly IGameUnit[] = [];
@@ -42,4 +43,33 @@ export function useReplayDesignNames(
         : event,
     );
   }, [events, at, units, named]);
+}
+
+/**
+ * The replay's map at the cursor, from the events of useReplayDesignNames. Each
+ * token gets its design apart from its pilot, so that its label is the design.
+ */
+export function useNamedReplayMap(
+  events: readonly IGameEvent[],
+  currentSequence: number,
+): ReturnType<typeof useHexMapStateFromEvents> {
+  const state = useHexMapStateFromEvents(events, currentSequence);
+  const units = campaignUnits(
+    events.find((e) => e.type === GameEventType.GameCreated),
+  );
+  return useMemo(() => {
+    const designs = new Map(
+      units.flatMap(({ id, designName }) =>
+        designName ? [[id, designName] as const] : [],
+      ),
+    );
+    if (designs.size === 0) return state;
+    return {
+      ...state,
+      tokens: state.tokens.map((token) => {
+        const designName = designs.get(token.unitId);
+        return designName ? { ...token, designName } : token;
+      }),
+    };
+  }, [state, units]);
 }
