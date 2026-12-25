@@ -150,10 +150,13 @@ function resolveEquipmentLineWithIdFallback(
     readonly fallbackPrefix: 'Clan ' | 'IS ';
   },
 ): IBattleArmorMountedEquipment {
+  // An item added in the editor names its catalog record. Its display name can
+  // belong to another record: "Angel ECM Suite" is the 'Mech item.
+  const addedInEditor = eq.sourceRow === null;
   if (
     !eq.equipmentId ||
     eq.equipmentId === eq.name ||
-    eq.equipmentId.includes(':')
+    (eq.equipmentId.includes(':') && !addedInEditor)
   ) {
     return eq;
   }
@@ -161,11 +164,11 @@ function resolveEquipmentLineWithIdFallback(
     parseBattleArmorEquipmentLine(formatBattleArmorEquipmentLine(eq), 0),
     context,
   );
-  if (byName.ok) return eq;
+  if (byName.ok && !addedInEditor) return eq;
 
   const byIdMount: IBattleArmorMountedEquipment = {
     ...eq,
-    name: eq.equipmentId,
+    name: parseBattleArmorEquipmentLine(eq.equipmentId, 0).equipName,
   };
   const byId = resolveBattleArmorMount(
     parseBattleArmorEquipmentLine(formatBattleArmorEquipmentLine(byIdMount), 0),
