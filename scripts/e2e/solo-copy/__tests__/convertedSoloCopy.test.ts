@@ -146,7 +146,7 @@ it.each(['snapshot', 'journal'] as const)(
     const { access, launch, end, player, receipt, desk } = await findBattle({
       needs:
         "damage to the Catapult's right torso structure that leaves it deployable",
-      firstSeed: 1,
+      firstSeed: 9,
       play: async (rngSeed) => {
         close();
         rmSync(dir, { recursive: true, force: true });

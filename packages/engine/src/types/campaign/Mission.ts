@@ -42,8 +42,6 @@ export type SalvageRights = 'None' | 'Exchange' | 'Integrated';
  * - House: Employer provides strategic direction, unit handles tactics
  * - Liaison: A liaison officer coordinates with the employer
  * - Integrated: Unit is fully integrated into employer's command structure
- *
- * Recorded on the contract only: no rule reads it yet.
  */
 export type CommandRights = 'Independent' | 'House' | 'Liaison' | 'Integrated';
 

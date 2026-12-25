@@ -538,6 +538,41 @@ function snapshotComparableRunState(
   });
 }
 
+/**
+ * One mint per fixture for every test that only reads it: the battles take
+ * seconds, and the "two mints" tests prove that another mint is the same. Each
+ * call puts back the roster and pilots the mint left, and fails when an earlier
+ * test changed the minted campaign.
+ */
+function mintedOnce<T extends { readonly campaign: ICampaign }>(
+  mint: () => Promise<T>,
+): () => Promise<T> {
+  let kept: { result: T; image: string; restoreStores: () => void } | undefined;
+  const imageOf = ({ campaign }: T) =>
+    JSON.stringify(buildSerializedCampaign(campaign, 'image', 0).body);
+  return async () => {
+    if (!kept) {
+      const result = await mint();
+      const roster = useCampaignRosterStore.getState();
+      const pilots = usePilotStore.getState();
+      kept = {
+        result,
+        image: imageOf(result),
+        restoreStores: () => {
+          useCampaignRosterStore.setState(roster, true);
+          usePilotStore.setState(pilots, true);
+        },
+      };
+    }
+    kept.restoreStores();
+    expect(imageOf(kept.result)).toBe(kept.image);
+    return kept.result;
+  };
+}
+
+const economyMint = mintedOnce(runEconomyFastForward);
+const maintenanceMint = mintedOnce(runMaintenanceFastForward);
+
 /** Asserts a canonicalized payload's campaign-id-family fields are byte-identical between two mints — the pure/deterministic half of design D11's "true id-templates" property. */
 function assertIdenticalCanonicalIdGraph(
   a: CampaignPackPayload,
@@ -590,7 +625,7 @@ describe('mint-from-fast-forward — economy fixture (task 5.1/5.2 acceptance)',
   });
 
   it('mints a payload that round-trips campaignPackSchema and carries no cross-store references', async () => {
-    const result = await runEconomyFastForward();
+    const result = await economyMint();
     const { payload } = dumpAndCanonicalizeFastForwardCampaign(
       result.campaign,
       { packId: ECONOMY_PACK_ID },
@@ -614,7 +649,7 @@ describe('mint-from-fast-forward — economy fixture (task 5.1/5.2 acceptance)',
   });
 
   it('two mints of the identical fixture agree on the seam invariant set and carry an identical canonical id graph', async () => {
-    const runA = await runEconomyFastForward();
+    const runA = await economyMint();
     const snapshotA = snapshotComparableRunState(runA);
     const { payload: payloadA } = dumpAndCanonicalizeFastForwardCampaign(
       runA.campaign,
@@ -689,7 +724,7 @@ describe('mint-from-fast-forward — maintenance fixture (task 5.1/5.3 acceptanc
   });
 
   it('mints a payload that round-trips campaignPackSchema, carries no cross-store references, and queues untouched (parts-needed) tickets', async () => {
-    const result = await runMaintenanceFastForward();
+    const result = await maintenanceMint();
     const { payload } = dumpAndCanonicalizeFastForwardCampaign(
       result.campaign,
       { packId: MAINTENANCE_PACK_ID },
@@ -711,7 +746,7 @@ describe('mint-from-fast-forward — maintenance fixture (task 5.1/5.3 acceptanc
   });
 
   it('two mints of the identical fixture agree on the seam invariant set and carry an identical canonical id graph', async () => {
-    const runA = await runMaintenanceFastForward();
+    const runA = await maintenanceMint();
     const snapshotA = snapshotComparableRunState(runA);
     const { payload: payloadA } = dumpAndCanonicalizeFastForwardCampaign(
       runA.campaign,
@@ -737,7 +772,7 @@ describe('mint-from-fast-forward — maintenance fixture (task 5.1/5.3 acceptanc
   });
 
   it('a minted pack leaves visible partial work only after one production day (design D8)', async () => {
-    const result = await runMaintenanceFastForward();
+    const result = await maintenanceMint();
     const { payload } = dumpAndCanonicalizeFastForwardCampaign(
       result.campaign,
       { packId: MAINTENANCE_PACK_ID },
@@ -896,7 +931,7 @@ describe('a minted pack carries no retained-outcome history, and loses nothing d
   }
 
   it('omits the key (the form the pack schema already treats as absent) and keeps the ledgers', async () => {
-    const result = await runMaintenanceFastForward();
+    const result = await maintenanceMint();
     const raw = buildSerializedCampaign(
       result.campaign,
       'strip-form',
@@ -931,7 +966,7 @@ describe('a minted pack carries no retained-outcome history, and loses nothing d
   });
 
   it('gives the same moraleState and transitions every day for 33 days as the unstripped campaign, across the 31-day boundary', async () => {
-    const result = await runMaintenanceFastForward();
+    const result = await maintenanceMint();
     const roster = {
       units: useCampaignRosterStore.getState().units,
       pilots: useCampaignRosterStore.getState().pilots,
@@ -976,7 +1011,7 @@ describe('a minted pack carries no retained-outcome history, and loses nothing d
   });
 
   it('cannot apply an outcome twice when its record was stripped: the door, the processor and the repair builder still refuse', async () => {
-    const result = await runMaintenanceFastForward();
+    const result = await maintenanceMint();
     const roster = {
       units: useCampaignRosterStore.getState().units,
       pilots: useCampaignRosterStore.getState().pilots,

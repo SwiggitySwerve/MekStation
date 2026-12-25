@@ -4,7 +4,7 @@ import {
   DEFAULT_COMP_DAMAGE,
   PSRTrigger,
   calculatePSRModifiers,
-  createDamagePSR,
+  createPlainPSR,
   createEnteringWaterPSR,
   createRubblePSR,
   createSwampBogDownPSR,
@@ -68,7 +68,7 @@ describe('Piloting Skill Rolls', () => {
         ['terrain-master-mountaineer'],
       );
       const damageMods = calculatePSRModifiers(
-        createDamagePSR('unit-1'),
+        createPlainPSR('unit-1'),
         DEFAULT_COMP_DAMAGE,
         0,
         [],
@@ -94,7 +94,7 @@ describe('Piloting Skill Rolls', () => {
         ['terrain-master-swamp-beast'],
       );
       const damageMods = calculatePSRModifiers(
-        createDamagePSR('unit-1'),
+        createPlainPSR('unit-1'),
         DEFAULT_COMP_DAMAGE,
         0,
         [],

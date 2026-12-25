@@ -29,16 +29,6 @@ export enum AerospaceSubType {
 }
 
 // ============================================================================
-// Aerospace Arc Enum (construction-canonical)
-// ============================================================================
-
-/**
- * Arc names used during construction and validation.
- * ASF/CF share NOSE/LEFT_WING/RIGHT_WING/AFT.
- * Small craft replaces LEFT_WING/RIGHT_WING with LEFT_SIDE/RIGHT_SIDE.
- * FUSELAGE is an internal location with no arc-slot cap.
- */
-// ============================================================================
 // Aerospace Engine Type (construction-canonical)
 // ============================================================================
 
@@ -73,10 +63,6 @@ export interface ISmallCraftCrew {
   /** Total tonnage consumed by quarters and life support */
   readonly quartersTons: number;
 }
-
-// ============================================================================
-// Aerospace Weight Breakdown
-// ============================================================================
 
 // ============================================================================
 // Aerospace Equipment

@@ -85,25 +85,7 @@ export class ShareLinkRepository {
     const bytes = new Uint8Array(TOKEN_LENGTH);
     crypto.getRandomValues(bytes);
 
-    // Convert to base64url (URL-safe base64 without padding)
-    // In Node.js environment
-    if (typeof Buffer !== 'undefined') {
-      return Buffer.from(bytes)
-        .toString('base64')
-        .replace(/\+/g, '-')
-        .replace(/\//g, '_')
-        .replace(/=/g, '');
-    }
-
-    // In browser environment
-    let binary = '';
-    for (const byte of bytes) {
-      binary += String.fromCharCode(byte);
-    }
-    return btoa(binary)
-      .replace(/\+/g, '-')
-      .replace(/\//g, '_')
-      .replace(/=/g, '');
+    return Buffer.from(bytes).toString('base64url');
   }
 
   /**

@@ -12,6 +12,7 @@ import {
   campaignSkillUpgradeCost,
   type CampaignSkillTerms,
 } from '@/lib/campaign/progression/combatSkillUpgrade';
+import { SKILL_PRICE_RULE } from '@/lib/campaign/progression/skillCostTraits';
 import { skillTrainingPrice } from '@/lib/campaign/progression/skillTrainingCost';
 import { usePilotSelector } from '@/stores/usePilotStore';
 import {
@@ -111,6 +112,10 @@ export function PilotProgressionPanel({
           onUpgrade: handleUpgrade,
         }}
       />
+
+      {campaignTerms && (
+        <p className="text-text-theme-secondary text-sm">{SKILL_PRICE_RULE}</p>
+      )}
 
       <Notice>{refusal ?? error}</Notice>
     </div>
