@@ -152,7 +152,7 @@ export function deriveHexOverlayState({
   });
 }
 
-function hasLegacyAttackRangeSource(
+export function hasLegacyAttackRangeSource(
   sourceReferences:
     | readonly ITacticalMapProjectionSourceReference[]
     | undefined,

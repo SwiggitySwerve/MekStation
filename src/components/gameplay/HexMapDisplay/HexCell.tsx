@@ -7,21 +7,14 @@ import type {
   IHexTerrain,
   MapProjectionMode,
 } from '@/types/gameplay';
-import type {
-  ITacticalMapProjectionSourceReference,
-  ITacticalMapCombatLosBlockerReference,
-  TacticalMapCombatProjectionStatus,
-  TacticalMapHexProjectionIntent,
-  TacticalMapHexProjectionStatus,
-  TacticalMapMovementHazardProjectionStatus,
-  TacticalMapMovementCostProjectionStatus,
-  TacticalMapMovementProjectionStatus,
-} from '@/utils/gameplay/tacticalMapProjection';
+import type { ITacticalMapCombatLosBlockerReference } from '@/utils/gameplay/tacticalMapProjection';
 
 import { TERRAIN_GRID_STROKE } from '@/components/gameplay/terrain/TerrainArtLayer.layers';
 import { HEX_COLORS } from '@/constants/hexMap';
 import { MovementType } from '@/types/gameplay';
 import { coordToKey } from '@/utils/gameplay/hexMath';
+
+import type { HexTacticalProjectionProps } from './HexCell.overlayAttributes';
 
 import { TabletopTile } from '../tabletop/TabletopTile';
 import { HexCellBadgeStack } from './HexCell.badgeStack';
@@ -91,7 +84,7 @@ function hasRenderableIsometricOccluder(
   );
 }
 
-export interface HexCellProps {
+export interface HexCellProps extends HexTacticalProjectionProps {
   hex: IHexCoordinate;
   terrain?: IHexTerrain;
   /**
@@ -115,17 +108,6 @@ export interface HexCellProps {
   isInAttackRange: boolean;
   isInPath: boolean;
   pathIndex?: number;
-  tacticalProjectionIntent?: TacticalMapHexProjectionIntent;
-  tacticalProjectionStatus?: TacticalMapHexProjectionStatus;
-  tacticalProjectionMovementStatus?: TacticalMapMovementProjectionStatus;
-  tacticalProjectionMovementCostStatus?: TacticalMapMovementCostProjectionStatus;
-  tacticalProjectionMovementCostReasons?: readonly string[];
-  tacticalProjectionMovementHazardStatus?: TacticalMapMovementHazardProjectionStatus;
-  tacticalProjectionMovementHazardReasons?: readonly string[];
-  tacticalProjectionCombatStatus?: TacticalMapCombatProjectionStatus;
-  tacticalProjectionBlockedReasons?: readonly string[];
-  tacticalProjectionSourceReferences?: readonly ITacticalMapProjectionSourceReference[];
-  tacticalProjectionExplanation?: string;
   isometricOccluderInfo?: IsometricTerrainOccluderInfo;
   showCoordinate: boolean;
   showElevationBadge?: boolean;

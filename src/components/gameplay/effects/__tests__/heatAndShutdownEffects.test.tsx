@@ -106,15 +106,13 @@ describe('ShutdownOverlay', () => {
     mockUsePrefersReducedMotion.mockReturnValue(false);
   });
 
-  it('desaturates child token content and labels the powered-down state', () => {
+  it('desaturates the dim disc and labels the powered-down state', () => {
     const svg = renderInSvg(
-      <ShutdownOverlay active idSuffix="atlas" unitName="Atlas">
-        <circle data-testid="token-body" r="20" />
-      </ShutdownOverlay>,
+      <ShutdownOverlay active idSuffix="atlas" unitName="Atlas" />,
     );
 
     const root = getByTestId(svg, 'shutdown-overlay');
-    const filteredContent = getByTestId(svg, 'shutdown-desaturated-content');
+    const filteredContent = getByTestId(svg, 'shutdown-dim-disc');
 
     expect(root).toHaveAttribute('pointer-events', 'none');
     expect(root).toHaveAttribute('data-suppresses-heat-glow', 'true');

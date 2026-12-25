@@ -29,11 +29,11 @@ import {
   MovementType,
   type IMovementDeclaredPayload,
 } from '@/types/gameplay';
+import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 
 import {
   previewMoveOrder,
   reachableDestinations,
-  soloBattleGrid,
   type MoveOrderPreview,
 } from '../soloBattleBoard.model';
 
@@ -113,7 +113,7 @@ describe('previewMoveOrder', () => {
     const { movementByUnit } = projectSoloRoster(
       battle.deployment.playerAdapted,
     );
-    const grid = soloBattleGrid(battle.session);
+    const grid = createRecoveredGridFromSession(battle.session);
     const kinds = new Set<string>();
     for (const [movementType, backward] of [
       [MovementType.Walk, false],
@@ -178,7 +178,7 @@ describe('previewMoveOrder', () => {
     const { movementByUnit } = projectSoloRoster(
       battle.deployment.playerAdapted,
     );
-    const grid = soloBattleGrid(battle.session);
+    const grid = createRecoveredGridFromSession(battle.session);
     const spy = jest.mocked(occupancy.gridWithUnitOccupants);
     spy.mockClear();
     const [offer] = reachableDestinations(

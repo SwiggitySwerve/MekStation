@@ -20,7 +20,10 @@ import { GamePhase, GameSide, GameStatus } from '@/types/gameplay';
 import { shakeOffSwarmOffer } from '@/utils/gameplay/battlearmor/swarmShakeOff';
 import { withPowerReverse } from '@/utils/gameplay/movement/backwardMove';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
-import { hexTerrainFromGrid } from '@/utils/gameplay/sessionTerrain';
+import {
+  createRecoveredGridFromSession,
+  hexTerrainFromGrid,
+} from '@/utils/gameplay/sessionTerrain';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 import { scrollArrivalToTop } from '@/utils/scrollParent';
 
@@ -56,7 +59,6 @@ import {
   previewMoveOrder,
   publicEvents,
   reachableDestinations,
-  soloBattleGrid,
   unitNames,
 } from './soloBattleBoard.model';
 import {
@@ -234,7 +236,11 @@ function LegacySoloBoard({
   const [inspected, setInspected] = useState<string | null>(null);
   const board = useArrivalScroll();
 
-  const grid = useMemo(() => soloBattleGrid(session), [session]);
+  // The board the server recorded, including terrain changes so far.
+  const grid = useMemo(
+    () => createRecoveredGridFromSession(session),
+    [session],
+  );
   const hexTerrain = useMemo(() => hexTerrainFromGrid(grid), [grid]);
   const names = useMemo(
     () => unitNames(session, tonnageByUnit),

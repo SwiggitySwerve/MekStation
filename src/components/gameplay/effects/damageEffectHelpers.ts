@@ -1,15 +1,15 @@
 import type {
   ArmorPipState,
-  BipedPipLocation,
   ICriticalHitResolvedPayload,
   IDamageAppliedPayload,
   IGameEvent,
   ILocationDestroyedPayload,
   IUnitDestroyedPayload,
-  QuadPipLocation,
 } from '@/types/gameplay';
 
 import { GameEventType } from '@/types/gameplay';
+
+import type { EffectPoint } from './primitives';
 
 export const DAMAGE_EFFECT_SMOKE_SYMBOL_ID = 'damage-effect-smoke-symbol';
 export const DAMAGE_EFFECT_FIRE_SYMBOL_ID = 'damage-effect-fire-symbol';
@@ -31,11 +31,6 @@ const EFFECT_LOCATION_ORDER = [
 
 export type EffectLocation = (typeof EFFECT_LOCATION_ORDER)[number];
 export type SmokeLocation = EffectLocation | 'wreck';
-
-export interface EffectPoint {
-  readonly x: number;
-  readonly y: number;
-}
 
 type TypedGameEvent<TType extends GameEventType, TPayload> = IGameEvent & {
   readonly type: TType;
@@ -159,26 +154,6 @@ const LOCATION_ORDER_INDEX: Readonly<Record<EffectLocation, number>> =
     (acc, location, index) => ({ ...acc, [location]: index }),
     {} as Record<EffectLocation, number>,
   );
-
-const BIPED_LOCATION_MAP: Readonly<Record<BipedPipLocation, EffectLocation>> = {
-  head: 'head',
-  centerTorso: 'centerTorso',
-  leftTorso: 'leftTorso',
-  rightTorso: 'rightTorso',
-  leftArm: 'leftArm',
-  rightArm: 'rightArm',
-  leftLeg: 'leftLeg',
-  rightLeg: 'rightLeg',
-};
-
-const QUAD_LOCATION_MAP: Readonly<Record<QuadPipLocation, EffectLocation>> = {
-  head: 'head',
-  centerTorso: 'centerTorso',
-  frontLeftLeg: 'frontLeftLeg',
-  frontRightLeg: 'frontRightLeg',
-  rearLeftLeg: 'rearLeftLeg',
-  rearRightLeg: 'rearRightLeg',
-};
 
 export function isDamageAppliedEvent(
   event: IGameEvent,
@@ -306,26 +281,16 @@ export function destroyedLocationsFromArmorState(
 ): readonly EffectLocation[] {
   if (!state) return [];
 
-  const destroyed: EffectLocation[] = [];
-  if (state.archetype === 'quad') {
-    const entries = Object.entries(state.locations) as readonly [
-      QuadPipLocation,
-      string,
-    ][];
-    for (const [location, value] of entries) {
-      if (value === 'destroyed') destroyed.push(QUAD_LOCATION_MAP[location]);
-    }
-    return uniqueEffectLocations(destroyed);
-  }
-
+  // Every biped and quad pip location is also an effect location.
   const entries = Object.entries(state.locations) as readonly [
-    BipedPipLocation,
+    EffectLocation,
     string,
   ][];
-  for (const [location, value] of entries) {
-    if (value === 'destroyed') destroyed.push(BIPED_LOCATION_MAP[location]);
-  }
-  return uniqueEffectLocations(destroyed);
+  return uniqueEffectLocations(
+    entries
+      .filter(([, value]) => value === 'destroyed')
+      .map(([location]) => location),
+  );
 }
 
 export function uniqueEffectLocations(

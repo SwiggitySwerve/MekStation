@@ -2,30 +2,28 @@ import React from 'react';
 
 import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
 
+import { stableSvgId } from './primitives/shared';
+
 export interface ShutdownOverlayProps {
   readonly active: boolean;
-  readonly children?: React.ReactNode;
   readonly idSuffix?: string;
-  readonly radius?: number;
   readonly unitName?: string;
 }
 
-const DEFAULT_RADIUS = 34;
+const RADIUS = 34;
 const DESATURATION_MATRIX =
   '0.33 0.33 0.33 0 0 0.33 0.33 0.33 0 0 0.33 0.33 0.33 0 0 0 0 0 1 0';
 
 export function ShutdownOverlay({
   active,
-  children,
   idSuffix = 'unit',
-  radius = DEFAULT_RADIUS,
   unitName,
 }: ShutdownOverlayProps): React.ReactElement | null {
   const reducedMotion = usePrefersReducedMotion();
 
   if (!active) return null;
 
-  const filterId = `shutdown-desaturation-${toSvgIdSuffix(idSuffix)}`;
+  const filterId = `shutdown-desaturation-${stableSvgId(idSuffix)}`;
   const announcement = unitName
     ? `${unitName} powered down`
     : 'Unit powered down';
@@ -47,21 +45,11 @@ export function ShutdownOverlay({
         </filter>
       </defs>
 
-      {children && (
-        <g
-          data-testid="shutdown-desaturated-content"
-          filter={`url(#${filterId})`}
-          pointerEvents="none"
-        >
-          {children}
-        </g>
-      )}
-
       <circle
         data-testid="shutdown-dim-disc"
         cx="0"
         cy="0"
-        r={radius}
+        r={RADIUS}
         fill="#0f172a"
         opacity="0.58"
         filter={`url(#${filterId})`}
@@ -111,8 +99,4 @@ export function ShutdownOverlay({
       </text>
     </g>
   );
-}
-
-function toSvgIdSuffix(value: string): string {
-  return value.replace(/[^a-zA-Z0-9_-]/g, '-');
 }

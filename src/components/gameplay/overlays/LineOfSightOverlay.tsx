@@ -20,10 +20,10 @@ import {
   useOverlayTabletopProjection,
 } from '@/components/gameplay/HexMapDisplay/Overlays.tabletopAnchor';
 import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
-import { hexEquals } from '@/utils/gameplay/hexMath';
 import { losOptionsForEndpoints } from '@/utils/gameplay/lineOfSight.occupied';
 import { classifyLOS } from '@/utils/overlays/losClassifier';
 
+import { coordsEqual } from './areaBoundary';
 import { BlockerAnnotation } from './LineOfSightOverlay.annotations';
 import {
   combatProjectionDataAttributes,
@@ -64,14 +64,6 @@ const LOS_STYLES: Record<LOSOverlayState, LOSStyle> = {
   partial: { stroke: '#ca8a04', dash: '6,4' },
   blocked: { stroke: '#dc2626' },
 };
-
-function coordsEqual(
-  left: IHexCoordinate | null | undefined,
-  right: IHexCoordinate | null | undefined,
-): boolean {
-  if (!left || !right) return left === right;
-  return hexEquals(left, right);
-}
 
 function optionalRulesEqual(
   left: readonly string[] | undefined,

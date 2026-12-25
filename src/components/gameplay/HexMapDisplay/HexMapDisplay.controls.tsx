@@ -39,7 +39,7 @@ import {
   availableLayerToggles,
   LayerToggle,
 } from './HexMapDisplay.layerToggles';
-import { supportsCameraRotation } from './HexMapDisplay.projectionControls';
+import { canTurnCamera } from './HexMapDisplay.projectionControls';
 import {
   OverriddenBoardControls,
   View3dToggleButton,
@@ -52,7 +52,6 @@ import {
   ZoomButtons,
   returnToTabletop,
 } from './HexMapDisplay.viewControls';
-import { isIsometricProjection } from './projection';
 export { desktopControlsLayout } from './HexMapDisplay.edgeControls';
 
 /**
@@ -182,7 +181,7 @@ export function MapControls(props: MapControlsProps): React.ReactElement {
         )}
         {!boardOverridden && <ZoomButtons interaction={interaction} />}
       </div>
-      {!boardOverridden && canTurn(interaction.projectionMode) && (
+      {!boardOverridden && canTurnCamera(interaction.projectionMode) && (
         <div
           className={`${mapStyles.spin} ${styles.roundTools}`}
           data-map-fit-inset
@@ -196,12 +195,6 @@ export function MapControls(props: MapControlsProps): React.ReactElement {
       {tools}
     </>
   );
-}
-
-function canTurn(
-  mode: MapControlsProps['interaction']['projectionMode'],
-): boolean {
-  return isIsometricProjection(mode) || supportsCameraRotation(mode);
 }
 
 function MapToolbar({
@@ -246,7 +239,7 @@ function MapToolbar({
       extraClass="lg:col-span-full"
     />
   );
-  const showRotation = canTurn(mode);
+  const showRotation = canTurnCamera(mode);
 
   return (
     <div

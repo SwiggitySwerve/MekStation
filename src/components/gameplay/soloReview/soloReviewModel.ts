@@ -14,7 +14,11 @@ import {
   pilotOrCrewState,
   type PilotOrCrewState,
 } from '../recordSheetLiveFacts';
-import { remainingStructure, soloUnitPresentation } from '../soloUnitDisplay';
+import {
+  remainingStructure,
+  soloUnitPresentation,
+  type SoloUnitIdentity,
+} from '../soloUnitDisplay';
 import { UNIT_STATUS_LABEL, unitStatusKind } from './unitStatusWording';
 
 export {
@@ -50,11 +54,8 @@ export interface IReviewUnitRow {
   readonly status: string;
 }
 
-type ReviewRosterUnit = Pick<
-  IGameUnit,
-  'id' | 'name' | 'unitRef' | 'structureByLocation'
-> &
-  Partial<Pick<IGameUnit, 'tonnage' | 'customUnitDefinition'>>;
+type ReviewRosterUnit = SoloUnitIdentity &
+  Pick<IGameUnit, 'structureByLocation'>;
 
 /** Rows in roster order, read straight from one folded state. Units the
  * state does not hold yet are left out rather than guessed. */

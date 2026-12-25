@@ -10,12 +10,7 @@ import type {
   ISoloRosterUnit,
 } from '@/types/campaign/SoloOperations';
 
-import {
-  pilotStatusDisplayLabel,
-  repairStatusDisplayLabel,
-  repairWorkLabel,
-  unitLocationDisplayLabel,
-} from '@/components/campaign/campaignStatusLabels';
+import { unitLocationDisplayLabel } from '@/components/campaign/campaignStatusLabels';
 import { crewOf } from '@/lib/campaign/personnel/pilotSeats';
 import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
 import { formatTechHours } from '@/lib/campaign/repair/techHours';
@@ -75,10 +70,6 @@ export const ELIGIBILITY_LABEL: Record<MissionReadinessUnitStatus, string> = {
   risky: 'Eligible With Risk',
   blocked: 'Not Eligible',
 };
-
-export function pilotStatusLabel(pilot: SerializedCampaignRosterEntry): string {
-  return pilotStatusDisplayLabel(pilot.status);
-}
 
 /**
  * The chassis and variant to show after a unit's name, or empty when the name
@@ -186,14 +177,6 @@ function condition(unit: ISoloRosterUnit): RosterCondition {
     ),
     heatEnd: state.heatEnd,
   };
-}
-
-export function repairKindLabel(ticket: IRepairTicket): string {
-  return repairWorkLabel(ticket);
-}
-
-export function repairStatusLabel(ticket: IRepairTicket): string {
-  return repairStatusDisplayLabel(ticket.status);
 }
 
 export function repairTarget(ticket: IRepairTicket): string {

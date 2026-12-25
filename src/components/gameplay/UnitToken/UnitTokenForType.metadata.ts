@@ -9,6 +9,7 @@ import { TokenUnitType, VehicleMotionType } from '@/types/gameplay';
 import {
   battleArmorPassengerHostId,
   battleArmorPassengerSlot,
+  formatTokenHex,
 } from './BattleArmorPassengerBadges';
 import { tokenCombatProjectionData } from './UnitTokenForType.state';
 
@@ -33,13 +34,6 @@ export function tokenTweenPath(
 export function createAnimationDoneHandler(
   movementAnimationId: string | undefined,
 ): () => void {
-  return () => completeAnimation(movementAnimationId);
-}
-
-export function createAnimationCleanup(
-  movementAnimationId: string | undefined,
-): (() => void) | undefined {
-  if (!movementAnimationId) return undefined;
   return () => completeAnimation(movementAnimationId);
 }
 
@@ -268,10 +262,6 @@ function formatVehicleMotionTypeLabel(
     default:
       return null;
   }
-}
-
-function formatTokenHex(hex: IHexCoordinate): string {
-  return `${hex.q},${hex.r}`;
 }
 
 function completeAnimation(movementAnimationId: string | undefined): void {

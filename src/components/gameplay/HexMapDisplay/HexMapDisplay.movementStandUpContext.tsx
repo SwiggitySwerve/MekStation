@@ -3,27 +3,7 @@ import React from 'react';
 import type { IMovementRangeHex } from '@/types/gameplay';
 import type { ITacticalMapHexProjection } from '@/utils/gameplay/tacticalMapProjection';
 
-import {
-  movementProjectionSourceMetadata,
-  tacticalProjectionDataAttributes,
-} from './HexMapDisplay.tacticalProjectionAttributes';
-
-function movementSourceAttributes(
-  movementInfo: IMovementRangeHex,
-  projection?: ITacticalMapHexProjection,
-): Record<string, string | number | undefined> {
-  const source = movementProjectionSourceMetadata(projection?.sourceReferences);
-
-  return {
-    ...tacticalProjectionDataAttributes(source),
-    'data-movement-reachable': movementInfo.reachable ? 'true' : 'false',
-    'data-movement-type': movementInfo.movementType,
-    'data-movement-mode': movementInfo.movementMode,
-    'data-movement-mp-cost': movementInfo.mpCost,
-    'data-movement-source-refs': source.sourceRefs,
-    'data-movement-rule-refs': source.ruleRefs,
-  };
-}
+import { movementSourceAttributes } from './HexMapDisplay.tacticalProjectionAttributes';
 
 function finiteNumberAttribute(value: number | undefined): number | undefined {
   return value === undefined || !Number.isFinite(value) ? undefined : value;

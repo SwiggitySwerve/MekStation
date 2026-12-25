@@ -18,8 +18,8 @@ import {
   LayerToggle,
 } from './HexMapDisplay.layerToggles';
 import {
+  canTurnCamera,
   formatIsometricRotationDegrees,
-  supportsCameraRotation,
 } from './HexMapDisplay.projectionControls';
 import {
   OrbitOverlayHint,
@@ -35,7 +35,6 @@ import {
   ResetViewButton,
   returnToTabletop,
 } from './HexMapDisplay.viewControls';
-import { isIsometricProjection } from './projection';
 
 const DESKTOP_SURFACE_CLASS =
   'rounded-xl border border-tactical-border bg-tactical-surface/92 text-tactical-text-secondary shadow-lg shadow-black/40 backdrop-blur-sm';
@@ -234,8 +233,7 @@ export function EdgeMapControls({
     : desktopControlsLayout(mapHeight, reserveOrderSpace);
   const views = view3dToggle ? 'Tabletop, 2D, Orbit' : 'Tabletop, 2D';
   const mode = interaction.projectionMode;
-  const showRotation =
-    isIsometricProjection(mode) || supportsCameraRotation(mode);
+  const showRotation = canTurnCamera(mode);
   const headingDegrees = showRotation
     ? formatIsometricRotationDegrees(interaction.isometricRotationStep)
     : undefined;

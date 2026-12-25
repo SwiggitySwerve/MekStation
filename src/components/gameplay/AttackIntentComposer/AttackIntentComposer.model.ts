@@ -25,7 +25,11 @@ import type {
   IWeaponStatus,
 } from '@/types/gameplay';
 
-import { getAmmoExplosionTN, getShutdownTN } from '@/constants/heat';
+import {
+  HEAT_THRESHOLDS,
+  getAmmoExplosionTN,
+  getShutdownTN,
+} from '@/constants/heat';
 import {
   composedWeaponIds,
   firedTargetsOf,
@@ -523,7 +527,7 @@ export function buildLedgerModel(
           ? 'Automatic shutdown'
           : shutdownTN > 0
             ? `TN ${shutdownTN} to avoid`
-            : `Safe below heat 14 (at ${projectedHeat})`,
+            : `Safe below heat ${HEAT_THRESHOLDS.SHUTDOWN_CHECK} (at ${projectedHeat})`,
     },
     {
       id: 'ammo',
@@ -535,7 +539,7 @@ export function buildLedgerModel(
           ? 'Automatic explosion'
           : ammoTN > 0
             ? `TN ${ammoTN} to avoid explosion`
-            : `Safe below heat 19 (at ${projectedHeat})`,
+            : `Safe below heat ${HEAT_THRESHOLDS.AMMO_EXPLOSION_1} (at ${projectedHeat})`,
     },
   ];
   return { totals, projectedHeat, chips };

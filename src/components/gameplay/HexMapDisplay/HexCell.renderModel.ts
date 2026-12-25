@@ -4,24 +4,16 @@ import type {
   IHexTerrain,
   IMovementRangeHex,
 } from '@/types/gameplay';
-import type {
-  ITacticalMapCombatLosBlockerReference,
-  ITacticalMapProjectionSourceReference,
-  TacticalMapCombatProjectionStatus,
-  TacticalMapHexProjectionIntent,
-  TacticalMapHexProjectionStatus,
-  TacticalMapMovementCostProjectionStatus,
-  TacticalMapMovementHazardProjectionStatus,
-  TacticalMapMovementProjectionStatus,
-} from '@/utils/gameplay/tacticalMapProjection';
+import type { ITacticalMapCombatLosBlockerReference } from '@/utils/gameplay/tacticalMapProjection';
 
-import type { ElevationStackAttributeState } from './HexCell.elevationStackAttributes';
+import type { IsometricElevationStackMetrics } from './HexCell.isometricStack';
 import type { HexOverlayState } from './HexCell.overlayModel';
 
 import { formatCombatLabel, formatMovementLabel } from './HexCell.labels';
 import {
   buildOverlayAttributes,
   formatHexOverlayLabel,
+  type HexTacticalProjectionProps,
   type SvgDataAttributes,
 } from './HexCell.overlayAttributes';
 import {
@@ -45,12 +37,12 @@ import {
 } from './HexMapDisplay.terrainMetadata';
 import { getPrimaryTerrainFeature } from './renderHelpers';
 
-export interface HexCellRenderModelOptions {
+export interface HexCellRenderModelOptions extends HexTacticalProjectionProps {
   readonly combatInfo?: ICombatRangeHex;
   readonly combatLosBlockerFor?: readonly ITacticalMapCombatLosBlockerReference[];
   readonly elevation: number;
   readonly elevationLabel: string;
-  readonly elevationStackMetrics: ElevationStackAttributeState;
+  readonly elevationStackMetrics: IsometricElevationStackMetrics;
   readonly hex: IHexCoordinate;
   readonly isInPath: boolean;
   readonly isIsometricOccluder: boolean;
@@ -62,17 +54,6 @@ export interface HexCellRenderModelOptions {
   readonly occlusionReasons?: string;
   readonly overlayState: HexOverlayState;
   readonly pathIndex?: number;
-  readonly tacticalProjectionBlockedReasons?: readonly string[];
-  readonly tacticalProjectionCombatStatus?: TacticalMapCombatProjectionStatus;
-  readonly tacticalProjectionExplanation?: string;
-  readonly tacticalProjectionIntent?: TacticalMapHexProjectionIntent;
-  readonly tacticalProjectionMovementCostReasons?: readonly string[];
-  readonly tacticalProjectionMovementCostStatus?: TacticalMapMovementCostProjectionStatus;
-  readonly tacticalProjectionMovementHazardReasons?: readonly string[];
-  readonly tacticalProjectionMovementHazardStatus?: TacticalMapMovementHazardProjectionStatus;
-  readonly tacticalProjectionMovementStatus?: TacticalMapMovementProjectionStatus;
-  readonly tacticalProjectionSourceReferences?: readonly ITacticalMapProjectionSourceReference[];
-  readonly tacticalProjectionStatus?: TacticalMapHexProjectionStatus;
   readonly terrain?: IHexTerrain;
 }
 
@@ -136,7 +117,6 @@ export function buildHexCellRenderModel(
   const terrainCliffExitDirections =
     terrainCliffExitDirectionsAttribute(terrain);
   const terrainCliffExitLabels = terrainCliffExitLabelsAttribute(terrain);
-  const movementOptionCount = movementInfo?.movementModeOptions?.length;
   const movementOptions = movementOptionsForRootAttributes(movementInfo);
   const combatLosBlockerTargetHexes =
     formatCombatLosBlockerTargetHexes(combatLosBlockerFor);
@@ -209,7 +189,6 @@ export function buildHexCellRenderModel(
     isUnreachableHover,
     movementInfo,
     occluderElevation,
-    movementOptionCount,
     movementOptions,
     occludedUnitIds,
     occlusionReasons,

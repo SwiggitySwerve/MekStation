@@ -6,6 +6,7 @@ import type {
 } from '@/types/gameplay';
 import type { ITacticalMapHexProjection } from '@/utils/gameplay/tacticalMapProjection';
 
+import { formatDamageValue } from './HexCell.labels';
 import {
   combatProjectionSourceMetadata,
   tacticalProjectionDataAttributes,
@@ -36,10 +37,6 @@ function formatMinimumRangeLabel(option: ICombatWeaponRangeOption): string {
 
 function formatToHitLabel(option: ICombatWeaponRangeOption): string {
   return option.toHitNumber === undefined ? '' : `; TN ${option.toHitNumber}`;
-}
-
-function formatDamageValue(value: number): string {
-  return Number.isInteger(value) ? `${value}` : value.toFixed(1);
 }
 
 function formatExpectedDamageLabel(option: ICombatWeaponRangeOption): string {

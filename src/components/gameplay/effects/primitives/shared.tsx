@@ -96,6 +96,11 @@ export function stableSvgId(value: string): string {
   return value.replace(/[^a-zA-Z0-9_-]/g, '-');
 }
 
+/** Two decimals, for the numbers written into SVG attributes. */
+export function roundSvgNumber(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
 export function AttackEffectStyles(): React.ReactElement {
   return (
     <style>{`

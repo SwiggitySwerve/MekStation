@@ -14,7 +14,6 @@ import type { ITacticalMapHexProjection } from '@/utils/gameplay/tacticalMapProj
 
 import type { IsometricTerrainOccluderInfo } from './projection';
 
-import { BattleOutlet } from '../compactBattle/BattleSurface';
 import { CombatC3ContextRows } from './HexMapDisplay.combatC3Context';
 import { CombatCoverContextRows } from './HexMapDisplay.combatCoverContext';
 import { CombatEnvironmentContextRows } from './HexMapDisplay.combatEnvironmentContext';
@@ -32,7 +31,7 @@ import { MovementCostContextRows } from './HexMapDisplay.movementCostContext';
 import { MovementModeOptionRows } from './HexMapDisplay.movementOptionRows';
 import { MovementReasonContextRows } from './HexMapDisplay.movementReasonContext';
 import { MovementStandUpContextRows } from './HexMapDisplay.movementStandUpContext';
-import { MapMovementPointLegend } from './HexMapDisplay.mpLegend';
+import { MovementLegendOutlet } from './HexMapDisplay.mpLegend';
 import { ProjectionContextRows } from './HexMapDisplay.projectionTooltipRows';
 import {
   IsometricOccluderContextRows,
@@ -180,13 +179,11 @@ export function MapHtmlOverlays({
         tokens,
       })}
       {mpLegend && (
-        <BattleOutlet into="legend">
-          <MapMovementPointLegend
-            {...mpLegend}
-            onMovementModeSelect={onMovementModeSelect}
-            paintKey={paintKey}
-          />
-        </BattleOutlet>
+        <MovementLegendOutlet
+          {...mpLegend}
+          onMovementModeSelect={onMovementModeSelect}
+          paintKey={paintKey}
+        />
       )}
     </>
   );

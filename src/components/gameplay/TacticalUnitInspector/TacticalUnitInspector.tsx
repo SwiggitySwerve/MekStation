@@ -29,11 +29,8 @@ import { holdStatusLines } from '@/utils/gameplay/battlearmor/swarm';
 
 import { FoggedContactPanel } from '../FoggedContactPanel';
 import { smallUnitKind, SmallUnitStatus } from '../SmallUnitStatus';
-import {
-  FriendlyView,
-  RedactedView,
-  TargetView,
-} from './TacticalUnitInspectorViews';
+import { FriendlyView } from './TacticalUnitInspectorFriendlyView';
+import { RedactedView, TargetView } from './TacticalUnitInspectorTargetViews';
 
 export interface TacticalUnitInspectorProps {
   /**

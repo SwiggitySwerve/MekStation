@@ -28,8 +28,9 @@ import {
   projectRecordSheetLocations,
   vehicleCrewState,
 } from './recordSheetLiveFacts';
-import { WeaponRow, SimpleHeatDisplay, PilotStatus } from './RecordSheetPanels';
 import { RecordSheetHeader } from './RecordSheetPanels.header';
+import { SimpleHeatDisplay } from './RecordSheetPanels.heat';
+import { PilotStatus } from './RecordSheetPanels.pilot';
 import {
   LocationRows,
   SheetHeading,
@@ -41,6 +42,7 @@ import {
   SHEET_TONE,
 } from './RecordSheetPanels.styles';
 import { smallUnitKind, SmallUnitStatus } from './SmallUnitStatus';
+import { WeaponRow } from './WeaponRow';
 
 // =============================================================================
 // Types

@@ -7,8 +7,9 @@ import type {
 
 import { HEX_COLORS } from '@/constants/hexMap';
 
+import { BattleOutlet } from '../compactBattle/BattleSurface';
 import { GAIT_CHEVRONS } from '../turnSequence/movementTraceModel';
-import { formatMovementModeLabel } from './HexCell.labels';
+import { formatMovementModeTitleLabel } from './HexCell.movementOptionSummaries';
 import {
   BLOCKED_TILE,
   bandEdgeFor,
@@ -250,7 +251,7 @@ export function MapMovementPointLegend({
   paintKey,
 }: MapMovementPointLegendProps): React.ReactElement {
   const movementModeLabel = movementMode
-    ? formatMovementModeLabel(movementMode)
+    ? formatMovementModeTitleLabel(movementMode)
     : undefined;
   const mpByKind = {
     walk: walkMP,
@@ -321,5 +322,16 @@ export function MapMovementPointLegend({
       {/* No width of its own: the panel stays as wide as its buttons. */}
       {paintKey && <div className="w-0 min-w-full">{paintKey}</div>}
     </div>
+  );
+}
+
+/** The movement legend, placed in the battle surface's legend slot. */
+export function MovementLegendOutlet(
+  props: MapMovementPointLegendProps,
+): React.ReactElement {
+  return (
+    <BattleOutlet into="legend">
+      <MapMovementPointLegend {...props} />
+    </BattleOutlet>
   );
 }

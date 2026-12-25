@@ -28,7 +28,8 @@ import type { IMechToken } from '@/types/gameplay';
 
 import { MECH_SPRITE_DIAMETER } from '@/constants/hexMap';
 import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
-import { Facing, GameSide } from '@/types/gameplay';
+import { hex6ToRotationDeg } from '@/lib/battle-session/facingRules';
+import { GameSide } from '@/types/gameplay';
 import {
   ARCHETYPE_GLYPHS,
   SPRITE_ANCHOR_X,
@@ -86,19 +87,6 @@ const SHAPE_OVERLAY_SIZE = 10;
  */
 function sideTint(side: GameSide): string {
   return sideColor(side, '#3b82f6', '#ef4444'); // blue, red
-}
-
-// =============================================================================
-// Facing helpers
-// =============================================================================
-
-/**
- * Map the `Facing` enum to rotation degrees (0/60/120/180/240/300).
- * Kept local to avoid pulling in `renderHelpers` — this function is pure
- * and trivial and we want `MechSprite` to have zero hex-math dependency.
- */
-function facingToDegrees(facing: Facing): number {
-  return ((Number(facing) % 6) * 60 + 360) % 360;
 }
 
 // =============================================================================
@@ -229,7 +217,7 @@ export const MechSprite = React.memo(function MechSprite({
     isLAM: token.isLAM,
   });
 
-  const rotationDeg = facingToDegrees(token.facing);
+  const rotationDeg = hex6ToRotationDeg(token.facing);
   const reducedMotion = usePrefersReducedMotion();
 
   // CSS transition — the <g> that holds the silhouette rotates; animation

@@ -3,32 +3,10 @@ import React from 'react';
 import type { IHexCoordinate, IMovementRangeHex } from '@/types/gameplay';
 import type { ITacticalMapHexProjection } from '@/utils/gameplay/tacticalMapProjection';
 
-import {
-  formatElevationLabel,
-  formatMovementModeLabel,
-} from './HexCell.labels';
-import {
-  movementProjectionSourceMetadata,
-  tacticalProjectionDataAttributes,
-} from './HexMapDisplay.tacticalProjectionAttributes';
+import { formatElevationLabel } from './HexCell.labels';
+import { formatMovementModeTitleLabel } from './HexCell.movementOptionSummaries';
+import { movementSourceAttributes } from './HexMapDisplay.tacticalProjectionAttributes';
 import { formatMovementPathSummaryLabel } from './HexMapDisplay.tooltipFormatters';
-
-function movementSourceAttributes(
-  movementInfo: IMovementRangeHex,
-  projection?: ITacticalMapHexProjection,
-): Record<string, string | number | undefined> {
-  const source = movementProjectionSourceMetadata(projection?.sourceReferences);
-
-  return {
-    ...tacticalProjectionDataAttributes(source),
-    'data-movement-reachable': movementInfo.reachable ? 'true' : 'false',
-    'data-movement-type': movementInfo.movementType,
-    'data-movement-mode': movementInfo.movementMode,
-    'data-movement-mp-cost': movementInfo.mpCost,
-    'data-movement-source-refs': source.sourceRefs,
-    'data-movement-rule-refs': source.ruleRefs,
-  };
-}
 
 function movementPathCoordinatesAttribute(
   path: readonly IHexCoordinate[] | undefined,
@@ -226,7 +204,8 @@ function AutomaticLandingContextRow({
       }
       {...sourceAttributes}
     >
-      Automatic {formatMovementModeLabel(movementInfo.automaticLandingMode)}{' '}
+      Automatic{' '}
+      {formatMovementModeTitleLabel(movementInfo.automaticLandingMode ?? '')}{' '}
       landing: {movementInfo.automaticLandingDistance ?? 0}/
       {movementInfo.automaticLandingMinimumDistance ?? 0} hexes
     </div>

@@ -58,6 +58,8 @@ import type {
 import { RangeBracket } from '@/types/gameplay';
 
 import { REASON_COPY } from '../PhysicalAttackPanel.helpers';
+import { isPhysicalOptionAvailable } from './commands/physicalAttackAvailability';
+import { combatProjectionBlockReason } from './commands/weaponAttackCommands';
 
 /**
  * Auxiliary inputs the preview hook needs that don't live on
@@ -192,9 +194,10 @@ function buildWeaponPreview(
 
   const toHit = inputs.combatInfo?.toHitNumber ?? inputs.hitChance ?? null;
   const attackable = inputs.combatInfo?.attackable ?? true;
-  const blockedReason = inputs.combatInfo
-    ? combatBlockedReason(inputs.combatInfo)
-    : undefined;
+  const blockedReason =
+    inputs.combatInfo && !inputs.combatInfo.attackable
+      ? combatProjectionBlockReason(inputs.combatInfo)
+      : undefined;
   const availableWeaponImpacts =
     attackable && inputs.combatInfo
       ? inputs.combatInfo.availableWeaponImpacts
@@ -224,17 +227,6 @@ function buildWeaponPreview(
         ? (inputs.combatInfo.expectedDamage ?? 0)
         : 0,
   };
-}
-
-function combatBlockedReason(combatInfo: ICombatRangeHex): string | undefined {
-  if (combatInfo.attackable) return undefined;
-  return (
-    combatInfo.attackInvalidDetails ??
-    combatInfo.blockedReason ??
-    combatInfo.lineOfSightBlockerReason ??
-    combatInfo.visibilityBlockedReason ??
-    combatInfo.attackInvalidReason
-  );
 }
 
 function toPreviewRangeBand(
@@ -280,9 +272,7 @@ function buildPhysicalPreview(
   if (!targetUnitId) return null;
   if (!attackType) return null;
   const option = inputs.physicalAttackOption;
-  const attackable = option
-    ? option.toHit.allowed && option.restrictionsFailed.length === 0
-    : true;
+  const attackable = option ? isPhysicalOptionAvailable(option) : true;
   const restrictionReasonCodes = option?.restrictionsFailed;
   const blockedReasons = restrictionReasonCodes
     ?.map((reason) => REASON_COPY[reason])

@@ -24,7 +24,7 @@ import { MAP_ARC_PAINT, MAP_FRONT_EDGE } from '@/constants/mapOverlays';
 import { coordToKey, hexEquals } from '@/utils/gameplay/hexMath';
 import { classifyFiringArcHexes } from '@/utils/overlays/arcClassifier';
 
-import { areaBoundary } from './areaBoundary';
+import { areaBoundary, coordsEqual } from './areaBoundary';
 import {
   firingArcCombatProjectionAttributes,
   firingArcCombatProjectionSummary,
@@ -68,14 +68,6 @@ const ARC_STYLES: Record<Exclude<UiFiringArc, 'out-of-arc'>, ArcStyle> = {
 const DEFAULT_LABEL_ZOOM_THRESHOLD = 0.75;
 const ARC_BADGE_FONT_SIZE = 8;
 const MIN_TABLETOP_BADGE_PX = 9;
-
-function coordsEqual(
-  left: IHexCoordinate | null | undefined,
-  right: IHexCoordinate | null | undefined,
-): boolean {
-  if (!left || !right) return left === right;
-  return hexEquals(left, right);
-}
 
 function coordListEqual(
   left: readonly IHexCoordinate[],

@@ -12,7 +12,9 @@ function formatIds(ids: readonly string[]): string | undefined {
   return ids.length > 0 ? ids.join(',') : undefined;
 }
 
-function formatRangeBracket(rangeBracket: ICombatRangeHex['rangeBracket']) {
+export function formatRangeBracket(
+  rangeBracket: ICombatRangeHex['rangeBracket'],
+): string {
   return rangeBracket.replace(/_/g, ' ');
 }
 

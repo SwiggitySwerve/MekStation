@@ -301,13 +301,6 @@ function formatMovementInvalid(event: IGameEvent): IEventFormatParts {
   };
 }
 
-function formatRuntimeMovementStateChanged(
-  event: IGameEvent,
-): IEventFormatParts {
-  const formatted = formatRuntimeMovementStateChangedEvent(event);
-  return { text: formatted.text, unitId: formatted.unitId };
-}
-
 function formatAttackDeclared(
   event: IGameEvent,
   { unitName }: IEventFormatContext,
@@ -760,7 +753,7 @@ const EVENT_FORMATTERS: Partial<Record<GameEventType, EventFormatter>> = {
   [GameEventType.PhysicalAttackLocked]: orderLock('Melee locked'),
   [GameEventType.MovementInvalid]: formatMovementInvalid,
   [GameEventType.RuntimeMovementStateChanged]:
-    formatRuntimeMovementStateChanged,
+    formatRuntimeMovementStateChangedEvent,
   [GameEventType.AttackDeclared]: formatAttackDeclared,
   [GameEventType.AttackResolved]: formatAttackResolved,
   [GameEventType.HexAttackResolved]: (event, { unitName, sides }) => ({
