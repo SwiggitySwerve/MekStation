@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "campaignId": "pack:economy-midcampaign:campaign",
-  "savedAt": "2026-12-25T16:02:37.984Z",
-  "originDeviceId": "db85df95-0e1c-4e91-a6f8-40d2fa310819",
+  "savedAt": "2026-12-25T16:29:14.627Z",
+  "originDeviceId": "8a57101a-0485-4a0e-84c3-ec7ecee8fd1d",
   "version": 1,
   "body": {
     "id": "pack:economy-midcampaign:campaign",
@@ -49,8 +49,8 @@
           },
           "salvageRights": "None",
           "commandRights": "House",
-          "createdAt": "2026-12-25T16:02:36.421Z",
-          "updatedAt": "2026-12-25T16:02:37.965Z",
+          "createdAt": "2026-12-25T16:29:12.900Z",
+          "updatedAt": "2026-12-25T16:29:14.606Z",
           "battles": [
             {
               "id": "scn-fast-forward-fixture-contract-3025-06-13-ff-team-force-1",
@@ -84,7 +84,7 @@
           "description": "Daily salaries for 4 personnel"
         },
         {
-          "id": "tx-contract-close-fast-forward-fixture-contract-2026-12-25T16:02:37.965Z",
+          "id": "tx-contract-close-fast-forward-fixture-contract-2026-12-25T16:29:14.606Z",
           "type": "income",
           "amount": 450000,
           "date": "3025-06-14T00:00:00.000Z",
@@ -149,6 +149,7 @@
       "medicalSystem": "standard",
       "tougherHealing": true,
       "useToughness": false,
+      "useSupportEdge": false,
       "maxPatientsPerDoctor": 25,
       "doctorsUseAdministration": false,
       "useMASHTheatres": false,
@@ -413,7 +414,7 @@
     },
     "campaignType": "mercenary",
     "createdAt": "3025-06-13T00:00:00.000Z",
-    "updatedAt": "2026-12-25T16:02:37.976Z",
+    "updatedAt": "2026-12-25T16:29:14.619Z",
     "unitCombatStates": {
       "ff-roster-unit-1": {
         "unitId": "ff-roster-unit-1",
@@ -440,7 +441,7 @@
         "ammoRemaining": {},
         "combatReady": true,
         "lastCombatOutcomeId": null,
-        "lastUpdated": "2026-12-25T16:02:37.965Z"
+        "lastUpdated": "2026-12-25T16:29:14.606Z"
       }
     },
     "rosterProjection": {
@@ -637,7 +638,7 @@
             "delta": -1,
             "scoreAfter": 49,
             "reason": "Defeat, survived intact",
-            "appliedAt": "2026-12-25T16:02:37.965Z"
+            "appliedAt": "2026-12-25T16:29:14.606Z"
           }
         ]
       }
@@ -646,7 +647,7 @@
       "match-scn-fast-forward-fixture-contract-3025-06-13-ff-team-force-1"
     ]
   },
-  "instanceId": "db85df95-0e1c-4e91-a6f8-40d2fa310819",
+  "instanceId": "8a57101a-0485-4a0e-84c3-ec7ecee8fd1d",
   "authority": {
     "role": "source"
   }
