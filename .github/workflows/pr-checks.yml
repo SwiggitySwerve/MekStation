@@ -102,9 +102,7 @@ jobs:
           fetch-depth: 2
 
       - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
+        uses: ./.github/actions/node-from-image
 
       - name: Filter paths
         id: filter
@@ -338,6 +336,20 @@ jobs:
           path: ${{ env.electron_config_cache }}
           key: ${{ steps.electron-cache.outputs.cache-primary-key }}
 
+      # next-env.d.ts imports the generated route types, so both compilers
+      # need them, as they had after Static Checks generated them; typegen
+      # also writes them when the build did not.
+      - name: Generate Next.js route types
+        if: ${{ !cancelled() && needs.detect-changes.outputs.compilers == 'true' }}
+        run: npx next typegen
+
+      # Beside Linux packaging, which writes only under desktop/ and
+      # .next/standalone, where neither compiler looks. "Compare Microsoft
+      # TypeScript and tsrs diagnostics" below reports the result.
+      - name: Start the compiler comparison
+        if: ${{ !cancelled() && needs.detect-changes.outputs.compilers == 'true' }}
+        run: node scripts/ci/background-step.mjs start compilers -- "node scripts/qc/tsrs-side-check.mjs"
+
       # Without a packaging change, build the unpacked app: the same config, asar,
       # afterPack copy, native modules and server closure, without the
       # archive step. The full installer below runs when packaging inputs
@@ -424,13 +436,6 @@ jobs:
         if: ${{ !cancelled() && needs.detect-changes.outputs.packaging == 'true' }}
         run: node scripts/ci/package-contents.mjs installers
 
-      # next-env.d.ts imports the generated route types, so both compilers
-      # need them, as they had after Static Checks generated them; typegen
-      # also writes them when the build did not.
-      - name: Generate Next.js route types
-        if: ${{ !cancelled() && needs.detect-changes.outputs.compilers == 'true' }}
-        run: npx next typegen
-
       # `npm run typecheck` gates with tsrs; this compares it with Microsoft's
       # compiler and fails this job on a difference. A compiler that keeps
       # timing out or crashing only raises a warning
@@ -440,7 +445,7 @@ jobs:
       - name: Compare Microsoft TypeScript and tsrs diagnostics
         if: ${{ !cancelled() && needs.detect-changes.outputs.compilers == 'true' }}
         timeout-minutes: 10
-        run: node scripts/qc/tsrs-side-check.mjs
+        run: node scripts/ci/background-step.mjs wait compilers
 
   # One job per package (config/jest/test-packages.js), except the short play
   # tests, which share the runner of the catalog suites below; a change runs the
@@ -694,6 +699,15 @@ jobs:
           path: .jest-result-cache
           key: ${{ runner.os }}-jest-results-play-1-${{ github.event_name == 'pull_request' && 'pr' || 'main' }}-${{ github.run_id }}
 
+      # The package tests leave this perf-sensitive file out, and Simulation
+      # Checks plays it with small batches; here it plays its full counts. It is
+      # one file on one core and holds no time budget (no perf env), so it runs
+      # beside the corpus tests, which leave a core free, and the pack download.
+      # "Finish full-size combat proofs" prints its log and fails when it failed.
+      - name: Run full-size combat proofs
+        if: ${{ !cancelled() && needs.detect-changes.outputs.combat == 'true' }}
+        run: node scripts/ci/background-step.mjs start combat-proofs -- npx jest --selectProjects unit --ci --cacheDirectory=.jest-cache --runTestsByPath packages/engine/src/simulation/__tests__/simulation-combat-integration.test.ts
+
       # The whole-catalog suites (config/jest/corpus-suites.js), with the same
       # per-file result cache as the package tests.
       - name: Restore corpus Jest result seed from main
@@ -733,12 +747,6 @@ jobs:
           path: .jest-result-cache-corpus
           key: ${{ runner.os }}-jest-results-corpus-${{ github.event_name == 'pull_request' && 'pr' || 'main' }}-${{ github.run_id }}
 
-      # The package tests leave this perf-sensitive file out, and Simulation
-      # Checks plays it with small batches; here it plays its full counts.
-      - name: Run full-size combat proofs
-        if: ${{ !cancelled() && needs.detect-changes.outputs.combat == 'true' }}
-        run: npx jest --selectProjects unit --ci --cacheDirectory=.jest-cache --runTestsByPath packages/engine/src/simulation/__tests__/simulation-combat-integration.test.ts
-
       # The Jest files that read miniature model bytes. Git holds only the two
       # pack manifests, so the package tests run without the model files and
       # skip those tests. Here the pack is downloaded from the release pinned
@@ -748,11 +756,17 @@ jobs:
       # test was skipped. It runs the pr part only: the gallery tests under
       # scripts/miniatures rebuild model bodies for hours, so Nightly
       # Validation runs them (gallery-model-tests). No Actions cache: the pack
-      # is 1.7 GB and the cache holds 10 GB for the whole repository. Last, so
-      # nothing before it sees the pack.
+      # is 1.7 GB and the cache holds 10 GB for the whole repository. After
+      # the corpus tests, whose saved results must not depend on the pack.
       - name: Fetch the miniature model pack
         if: ${{ !cancelled() && needs.detect-changes.outputs.miniatures == 'true' }}
         run: npm run miniatures:fetch
+
+      # Before the model tests, which use every core.
+      - name: Finish full-size combat proofs
+        if: ${{ !cancelled() && needs.detect-changes.outputs.combat == 'true' }}
+        timeout-minutes: 10
+        run: node scripts/ci/background-step.mjs wait combat-proofs
 
       - name: Miniature model tests
         if: ${{ !cancelled() && needs.detect-changes.outputs.miniatures == 'true' }}
@@ -789,14 +803,16 @@ jobs:
   #     anchor can never retry to green, and with
   #     --trace=retain-on-failure, because the config's
   #     `trace: 'on-first-retry'` records nothing at zero retries. They
-  #     run on one worker against their own server: two workers on one
-  #     server timed out under --retries=0 (main runs 47783922390 and
+  #     run in lanes side by side: each lane has one worker, its own server
+  #     and its own database (`lanes` in ci-e2e-plan.mjs). Two workers on
+  #     one server failed under --retries=0 (main runs 47783922390 and
   #     47785466093).
   #   - the data suite runs only what change detection selected: specs that
   #     name a changed unit file, plus the PR-tier flows of
-  #     config/playwright/shared-flows.json whose paths the PR changed. One
-  #     worker, after the other suites: beside the gates or the smoke specs
-  #     tests passed their time limits (runs 51278328141 and 51282292819).
+  #     config/playwright/shared-flows.json whose paths the PR changed. They
+  #     run in lanes too, after the other suites: beside the gates or the
+  #     smoke specs tests passed their time limits (runs 51278328141 and
+  #     51282292819).
   #   - smoke specs keep the config's CI retries. The customizer library
   #     suite (each test saves under a unique per-worker/UUID chassis/model)
   #     and the tactical-map visual smoke run as one Playwright invocation on
