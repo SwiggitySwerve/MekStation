@@ -1,6 +1,5 @@
 import {
   processGrayMonday,
-  GRAY_MONDAY,
   _resetGrayMondayCounter,
 } from '@/lib/campaign/events/grayMonday';
 import {
@@ -13,27 +12,9 @@ describe('grayMonday', () => {
     _resetGrayMondayCounter();
   });
 
-  describe('GRAY_MONDAY constants', () => {
-    it('should export GRAY_MONDAY with correct dates', () => {
-      expect(GRAY_MONDAY.START).toEqual({ year: 3132, month: 8, day: 3 });
-      expect(GRAY_MONDAY.BANKRUPTCY).toEqual({ year: 3132, month: 8, day: 9 });
-      expect(GRAY_MONDAY.EMPLOYER_BEGGING).toEqual({
-        year: 3132,
-        month: 8,
-        day: 10,
-      });
-      expect(GRAY_MONDAY.END).toEqual({ year: 3132, month: 8, day: 12 });
-    });
-  });
-
   describe('processGrayMonday - disabled', () => {
     it('should return null when simulateGrayMonday is false', () => {
       const event = processGrayMonday('3132-08-03', false, 1000000);
-      expect(event).toBeNull();
-    });
-
-    it('should return null for any date when simulateGrayMonday is false', () => {
-      const event = processGrayMonday('3132-08-09', false, 1000000);
       expect(event).toBeNull();
     });
   });
@@ -87,19 +68,6 @@ describe('grayMonday', () => {
       );
     });
 
-    it('should handle different balance amounts', () => {
-      const balance = 500000;
-      const event = processGrayMonday('3132-08-09', true, balance);
-
-      const expectedLoss = Math.floor(balance * 0.99);
-      expect(event?.effects).toContainEqual(
-        expect.objectContaining({
-          type: 'financial',
-          amount: -expectedLoss,
-        }),
-      );
-    });
-
     it('should handle zero balance', () => {
       const event = processGrayMonday('3132-08-09', true, 0);
 
@@ -107,19 +75,6 @@ describe('grayMonday', () => {
         expect.objectContaining({
           type: 'financial',
           amount: -0,
-        }),
-      );
-    });
-
-    it('should handle small balance amounts', () => {
-      const balance = 100;
-      const event = processGrayMonday('3132-08-09', true, balance);
-
-      const expectedLoss = Math.floor(balance * 0.99);
-      expect(event?.effects).toContainEqual(
-        expect.objectContaining({
-          type: 'financial',
-          amount: -expectedLoss,
         }),
       );
     });

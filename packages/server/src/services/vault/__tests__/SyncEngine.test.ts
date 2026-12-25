@@ -6,12 +6,7 @@
  * sync state management, and folder-level sync operations.
  */
 
-import type {
-  IChangeLogEntry,
-  ISyncConflict,
-  ShareableContentType,
-  ChangeType,
-} from '@/types/vault';
+import type { IChangeLogEntry, ISyncConflict } from '@/types/vault';
 
 import { SyncEngine, resetSyncEngine, type ContentHashFn } from '../SyncEngine';
 
@@ -104,16 +99,6 @@ describe('SyncEngine', () => {
   // ===========================================================================
 
   describe('constructor', () => {
-    it('should create SyncEngine with provided ChangeLogRepository', () => {
-      const engine = new SyncEngine(mockChangeLogRepository as never);
-      expect(engine).toBeInstanceOf(SyncEngine);
-    });
-
-    it('should create SyncEngine with default ChangeLogRepository when none provided', () => {
-      const engine = new SyncEngine();
-      expect(engine).toBeInstanceOf(SyncEngine);
-    });
-
     it('should initialize with empty sync states', () => {
       const engine = new SyncEngine(mockChangeLogRepository as never);
       expect(engine.getAllSyncStates()).toEqual([]);
@@ -125,32 +110,6 @@ describe('SyncEngine', () => {
   // ===========================================================================
 
   describe('setContentHashFn', () => {
-    it('should set the content hash function', async () => {
-      const hashFn: ContentHashFn = jest
-        .fn()
-        .mockResolvedValue('computed-hash');
-      syncEngine.setContentHashFn(hashFn);
-
-      mockRecordChange.mockResolvedValue(
-        createMockChangeLogEntry({ contentHash: 'computed-hash' }),
-      );
-
-      await syncEngine.recordChange('create', 'unit', 'unit-123');
-
-      expect(hashFn).toHaveBeenCalledWith('unit-123', 'unit');
-    });
-
-    it('should pass itemId and contentType to hash function', async () => {
-      const hashFn: ContentHashFn = jest.fn().mockResolvedValue('hash');
-      syncEngine.setContentHashFn(hashFn);
-
-      mockRecordChange.mockResolvedValue(createMockChangeLogEntry());
-
-      await syncEngine.recordChange('update', 'pilot', 'pilot-kerensky');
-
-      expect(hashFn).toHaveBeenCalledWith('pilot-kerensky', 'pilot');
-    });
-
     it('should allow changing the hash function', async () => {
       const hashFn1: ContentHashFn = jest.fn().mockResolvedValue('hash1');
       const hashFn2: ContentHashFn = jest.fn().mockResolvedValue('hash2');
@@ -216,6 +175,7 @@ describe('SyncEngine', () => {
         'computed-hash',
         null,
       );
+      expect(hashFn).toHaveBeenCalledWith('unit-123', 'unit');
     });
 
     it('should record a change with data', async () => {
@@ -239,48 +199,6 @@ describe('SyncEngine', () => {
         '{"name":"Test Unit"}',
       );
       expect(result.data).toBe('{"name":"Test Unit"}');
-    });
-
-    it('should record changes for all content types', async () => {
-      const contentTypes: Array<ShareableContentType | 'folder'> = [
-        'unit',
-        'pilot',
-        'force',
-        'encounter',
-        'folder',
-      ];
-
-      for (const contentType of contentTypes) {
-        mockRecordChange.mockResolvedValue(
-          createMockChangeLogEntry({ contentType }),
-        );
-
-        const result = await syncEngine.recordChange(
-          'create',
-          contentType,
-          `${contentType}-123`,
-        );
-
-        expect(result.contentType).toBe(contentType);
-      }
-    });
-
-    it('should record all change types', async () => {
-      const changeTypes: ChangeType[] = ['create', 'update', 'delete', 'move'];
-
-      for (const changeType of changeTypes) {
-        mockRecordChange.mockResolvedValue(
-          createMockChangeLogEntry({ changeType }),
-        );
-
-        const result = await syncEngine.recordChange(
-          changeType,
-          'unit',
-          'unit-123',
-        );
-
-        expect(result.changeType).toBe(changeType);
-      }
     });
 
     it('should handle null hash from hash function', async () => {

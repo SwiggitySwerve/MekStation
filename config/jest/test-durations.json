@@ -1688,7 +1688,6 @@
   "packages/server/src/lib/multiplayer/server/__tests__/matchCreatePathJournalSeed.sqlite.test.ts": 1290,
   "packages/server/src/lib/multiplayer/server/__tests__/matchJournalBatchRecovery.sqlite.test.ts": 1920,
   "packages/server/src/lib/multiplayer/server/__tests__/matchMarkerRetirementRecovery.sqlite.test.ts": 1390,
-  "packages/server/src/lib/multiplayer/server/__tests__/matchMarkerWriteRetired.test.ts": 2600,
   "packages/server/src/lib/multiplayer/server/__tests__/matchPublicationOutbox.test.ts": 1190,
   "packages/server/src/lib/multiplayer/server/__tests__/matchQuarantineIsolation.test.ts": 2050,
   "packages/server/src/lib/multiplayer/server/__tests__/matchRecoveryBlockedVerdict.test.ts": 880,

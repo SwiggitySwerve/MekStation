@@ -232,34 +232,6 @@ describe('GET /api/encounters', () => {
     });
   });
 
-  it('returns null rawForceIds for an encounter with no forces stored', async () => {
-    const encounter = createMockEncounter({ id: 'enc-empty' });
-    mockEncounterService.getAllEncounters.mockReturnValue([encounter]);
-    mockEncounterRepository.getAllEncountersWithRawIds.mockReturnValue([
-      {
-        encounter,
-        rawForceIds: { playerForceId: null, opponentForceId: null },
-      },
-    ]);
-
-    const req = createMockRequest({ method: 'GET' });
-    const res = createMockResponse();
-
-    await encountersHandler(req, res);
-
-    expect(res.status).toHaveBeenCalledWith(200);
-    const responseJson = res.json.mock.calls[0]?.[0] as {
-      rawForceIds: Record<
-        string,
-        { playerForceId: string | null; opponentForceId: string | null }
-      >;
-    };
-    expect(responseJson.rawForceIds['enc-empty']).toEqual({
-      playerForceId: null,
-      opponentForceId: null,
-    });
-  });
-
   it('should handle service errors', async () => {
     mockEncounterService.getAllEncounters.mockImplementation(() => {
       throw new Error('Database error');

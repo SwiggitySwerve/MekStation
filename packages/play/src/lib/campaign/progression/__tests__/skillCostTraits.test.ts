@@ -127,31 +127,19 @@ function makeOptions(
 
 describe('isTechSkill', () => {
   it('should return true for tech-mech skill', () => {
-    const skill = SKILL_CATALOG['tech-mech'];
-    if (skill) {
-      expect(isTechSkill(skill)).toBe(true);
-    }
+    expect(isTechSkill(SKILL_CATALOG['tech-mech'])).toBe(true);
   });
 
   it('should return true for tech-aero skill', () => {
-    const skill = SKILL_CATALOG['tech-aero'];
-    if (skill) {
-      expect(isTechSkill(skill)).toBe(true);
-    }
+    expect(isTechSkill(SKILL_CATALOG['tech-aero'])).toBe(true);
   });
 
   it('should return false for gunnery skill', () => {
-    const skill = SKILL_CATALOG['gunnery'];
-    if (skill) {
-      expect(isTechSkill(skill)).toBe(false);
-    }
+    expect(isTechSkill(SKILL_CATALOG['gunnery'])).toBe(false);
   });
 
   it('should return false for piloting skill', () => {
-    const skill = SKILL_CATALOG['piloting'];
-    if (skill) {
-      expect(isTechSkill(skill)).toBe(false);
-    }
+    expect(isTechSkill(SKILL_CATALOG['piloting'])).toBe(false);
   });
 });
 
@@ -238,22 +226,6 @@ describe('calculateTraitMultiplier', () => {
       0.7,
     );
   });
-
-  it('should floor multiplier at 0.1 when heavily discounted', () => {
-    // Fast Learner + Tech Empathy + additional discount scenario — ensure floor at 0.1
-    const entry = makeEntry({
-      traits: { fastLearner: true, techEmpathy: true },
-    });
-    const pilot = makePilot();
-    const result = calculateTraitMultiplier(entry, pilot, 'tech-mech');
-    expect(result).toBeGreaterThanOrEqual(0.1);
-  });
-
-  it('should return 1.0 when traits is undefined', () => {
-    const entry = makeEntry({ traits: undefined });
-    const pilot = makePilot();
-    expect(calculateTraitMultiplier(entry, pilot, 'gunnery')).toBe(1.0);
-  });
 });
 
 // =============================================================================
@@ -261,92 +233,40 @@ describe('calculateTraitMultiplier', () => {
 // =============================================================================
 
 describe('getSkillImprovementCostWithTraits', () => {
-  it('should return base cost for NPC (null pilot)', () => {
-    const entry = makeEntry({ traits: { slowLearner: true } });
-    const options = makeOptions();
-    // NPC: no trait modifiers applied (pilot === null)
-    const baseCost = getSkillImprovementCostWithTraits(
-      'gunnery',
-      0,
-      entry,
-      null,
-      options,
-    );
-    const normalCost = getSkillImprovementCostWithTraits(
-      'gunnery',
-      0,
-      makeEntry(),
-      null,
-      options,
-    );
-    // Both should be same (no traits applied for null pilot)
-    expect(baseCost).toBe(normalCost);
-  });
-
   it('should apply Slow Learner +20% to base cost', () => {
-    const entryNoTraits = makeEntry();
-    const entrySlowLearner = makeEntry({ traits: { slowLearner: true } });
-    const pilot = makePilot();
-    const options = makeOptions();
-    const baseCost = getSkillImprovementCostWithTraits(
+    const cost = getSkillImprovementCostWithTraits(
       'gunnery',
-      0,
-      entryNoTraits,
-      pilot,
-      options,
+      1,
+      makeEntry({ traits: { slowLearner: true } }),
+      makePilot(),
+      makeOptions(),
     );
-    const withTrait = getSkillImprovementCostWithTraits(
-      'gunnery',
-      0,
-      entrySlowLearner,
-      pilot,
-      options,
-    );
-    expect(withTrait).toBe(Math.max(1, Math.round(baseCost * 1.2)));
+    // The catalog cost at level 1 is 8.
+    expect(cost).toBe(10);
   });
 
   it('should apply Fast Learner -20% to base cost', () => {
-    const entryNoTraits = makeEntry();
-    const entryFastLearner = makeEntry({ traits: { fastLearner: true } });
-    const pilot = makePilot();
-    const options = makeOptions();
-    const baseCost = getSkillImprovementCostWithTraits(
+    const cost = getSkillImprovementCostWithTraits(
       'gunnery',
-      0,
-      entryNoTraits,
-      pilot,
-      options,
+      1,
+      makeEntry({ traits: { fastLearner: true } }),
+      makePilot(),
+      makeOptions(),
     );
-    const withTrait = getSkillImprovementCostWithTraits(
-      'gunnery',
-      0,
-      entryFastLearner,
-      pilot,
-      options,
-    );
-    expect(withTrait).toBe(Math.max(1, Math.round(baseCost * 0.8)));
+    // The catalog cost at level 1 is 8.
+    expect(cost).toBe(6);
   });
 
   it('should apply Gremlins +10% to tech-mech skill', () => {
-    const entryNoTraits = makeEntry();
-    const entryGremlins = makeEntry({ traits: { gremlins: true } });
-    const pilot = makePilot();
-    const options = makeOptions();
-    const baseCost = getSkillImprovementCostWithTraits(
+    const cost = getSkillImprovementCostWithTraits(
       'tech-mech',
-      0,
-      entryNoTraits,
-      pilot,
-      options,
+      4,
+      makeEntry({ traits: { gremlins: true } }),
+      makePilot(),
+      makeOptions(),
     );
-    const withTrait = getSkillImprovementCostWithTraits(
-      'tech-mech',
-      0,
-      entryGremlins,
-      pilot,
-      options,
-    );
-    expect(withTrait).toBe(Math.max(1, Math.round(baseCost * 1.1)));
+    // The catalog cost at level 4 is 20.
+    expect(cost).toBe(22);
   });
 
   it('should return minimum cost of 1 even with heavy discounts', () => {

@@ -13,7 +13,6 @@
  *  - 10.5 Integration: double-click unit → camera centers on it,
  *         selection updates
  *  - 10.6 Integration: minimap click → camera pans
- *  - 10.7 Integration: `?` opens help overlay; Esc closes it
  *
  * Why a single file: the camera primitives share state and fixtures
  * (radius, hex coords, DOM refs). Splitting would force fresh
@@ -48,7 +47,6 @@ import {
 } from '@/components/gameplay/minimap/minimapGeometry';
 import { HEX_WIDTH } from '@/constants/hexMap';
 import { useCameraControls } from '@/hooks/useCameraControls';
-import { useGameplayHotkeys } from '@/hooks/useGameplayHotkeys';
 import { GameSide, TokenUnitType, type IUnitToken } from '@/types/gameplay';
 
 // =============================================================================
@@ -412,39 +410,6 @@ describe('HotkeyHelpOverlay (task 10.7)', () => {
     expect(screen.getByTestId('hotkey-help-overlay')).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText(/close shortcuts help/i));
     expect(onClose).toHaveBeenCalled();
-  });
-
-  it('? hotkey toggles help via useGameplayHotkeys', () => {
-    const calls: string[] = [];
-    const camera = {
-      zoom: 1,
-      pan: { x: 0, y: 0 },
-      panBy: () => {},
-      panByHex: () => {},
-      zoomTo: () => {},
-      zoomIn: () => {},
-      zoomOut: () => {},
-      centerOn: () => {},
-      prefersReducedMotion: false,
-    };
-    function Probe(): React.ReactElement {
-      useGameplayHotkeys({
-        camera,
-        selectedUnitHex: null,
-        onToggleMinimap: () => calls.push('minimap'),
-        onToggleArcs: () => calls.push('arcs'),
-        onToggleLOS: () => calls.push('los'),
-        onToggleHelp: () => calls.push('help'),
-        onEscape: () => calls.push('escape'),
-        modalOpen: false,
-      });
-      return <div />;
-    }
-    render(<Probe />);
-    fireEvent.keyDown(window, { key: '?' });
-    expect(calls).toContain('help');
-    fireEvent.keyDown(window, { key: 'Escape' });
-    expect(calls).toContain('escape');
   });
 });
 

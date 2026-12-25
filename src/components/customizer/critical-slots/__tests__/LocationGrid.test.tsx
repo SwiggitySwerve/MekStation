@@ -121,50 +121,6 @@ describe('LocationGrid', () => {
     expect(defaultProps.onSlotClick).toHaveBeenCalledWith(0);
   });
 
-  it('should highlight assignable slots', () => {
-    render(<LocationGrid {...defaultProps} assignableSlots={[0, 1]} />);
-
-    expect(screen.getByTestId('slot-0')).toBeInTheDocument();
-    expect(screen.getByTestId('slot-1')).toBeInTheDocument();
-  });
-
-  it('should highlight selected equipment', () => {
-    const data = {
-      location: MechLocation.HEAD,
-      slots: [
-        {
-          index: 0,
-          type: 'equipment' as const,
-          equipmentId: 'equip-1',
-          equipmentName: 'Medium Laser',
-        },
-      ],
-      entries: [
-        {
-          index: 0,
-          primary: {
-            index: 0,
-            type: 'equipment' as const,
-            equipmentId: 'equip-1',
-            equipmentName: 'Medium Laser',
-          },
-          isDoubleSlot: false,
-        },
-      ],
-      isSuperheavy: false,
-    };
-
-    render(
-      <LocationGrid
-        {...defaultProps}
-        data={data}
-        selectedEquipmentId="equip-1"
-      />,
-    );
-
-    expect(screen.getByText('Medium Laser')).toBeInTheDocument();
-  });
-
   it('should render different location labels', () => {
     const { rerender } = render(
       <LocationGrid {...defaultProps} location={MechLocation.CENTER_TORSO} />,

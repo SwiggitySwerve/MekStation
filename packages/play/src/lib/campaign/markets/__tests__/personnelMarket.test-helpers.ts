@@ -175,15 +175,6 @@ describe('Personnel Market', () => {
   });
 
   describe('generateDefaultSkills', () => {
-    it('should return gunnery and piloting for combat roles', () => {
-      const skills = generateDefaultSkills(
-        CampaignPersonnelRole.PILOT,
-        MarketExperienceLevel.REGULAR,
-      );
-      expect(skills).toHaveProperty('gunnery');
-      expect(skills).toHaveProperty('piloting');
-    });
-
     it('should return technician for support roles', () => {
       const skills = generateDefaultSkills(
         CampaignPersonnelRole.MEK_TECH,
@@ -246,30 +237,6 @@ describe('Personnel Market', () => {
   });
 
   describe('calculateHireCost', () => {
-    it('should cost more for combat roles than support roles at same experience', () => {
-      const combatCost = calculateHireCost(
-        CampaignPersonnelRole.PILOT,
-        MarketExperienceLevel.REGULAR,
-      );
-      const supportCost = calculateHireCost(
-        CampaignPersonnelRole.MEK_TECH,
-        MarketExperienceLevel.REGULAR,
-      );
-      expect(combatCost).toBeGreaterThan(supportCost);
-    });
-
-    it('should cost more for elite than green at same role', () => {
-      const eliteCost = calculateHireCost(
-        CampaignPersonnelRole.PILOT,
-        MarketExperienceLevel.ELITE,
-      );
-      const greenCost = calculateHireCost(
-        CampaignPersonnelRole.PILOT,
-        MarketExperienceLevel.GREEN,
-      );
-      expect(eliteCost).toBeGreaterThan(greenCost);
-    });
-
     it('should calculate combat REGULAR as 50000', () => {
       expect(
         calculateHireCost(

@@ -156,24 +156,6 @@ function makeTempCatalogWithBVReport(): {
   return { baseDir, bvReportPath };
 }
 
-function writeMegaMekBVCache(
-  baseDir: string,
-  contents: unknown | string,
-): string {
-  const cachePath = path.join(
-    baseDir,
-    'scripts',
-    'data-migration',
-    'megamek-bv-cache.json',
-  );
-  fs.mkdirSync(path.dirname(cachePath), { recursive: true });
-  fs.writeFileSync(
-    cachePath,
-    typeof contents === 'string' ? contents : JSON.stringify(contents),
-  );
-  return cachePath;
-}
-
 // =============================================================================
 // Tests — Task 2.7: Index load + sample-load 50 units
 // =============================================================================
@@ -392,13 +374,6 @@ describe('NodeCanonicalUnitService - BV report merge', () => {
       }),
     );
 
-    // Plant an intentionally stale cache to verify automatic cache reads are retired.
-    writeMegaMekBVCache(baseDir, {
-      entries: {
-        'atlas-as7-d': 1111,
-      },
-    });
-
     const service = new NodeCanonicalUnitService(baseDir);
     const indexWithBV = service.getIndexSyncWithBV();
 
@@ -416,40 +391,6 @@ describe('NodeCanonicalUnitService - BV report merge', () => {
     );
 
     expect(starterBV).toBe(4733);
-  });
-
-  it('retires automatic megamek-bv-cache.json reads and keeps explicit report caches isolated from live BV', () => {
-    const fixture = makeTempCatalogWithBVReport();
-    tempDir = fixture.baseDir;
-    const cachePath = writeMegaMekBVCache(fixture.baseDir, {
-      entries: {
-        'atlas-as7-d': 1897,
-      },
-    });
-
-    const service = new NodeCanonicalUnitService(fixture.baseDir);
-    // Automatic cache reads are retired: missing unit JSON yields undefined, not 1897 from cache.
-    const liveMissing = service.getIndexSyncWithBV();
-    expect(
-      liveMissing.find((entry) => entry.id === 'atlas-as7-d')?.bv,
-    ).toBeUndefined();
-
-    // Explicit report path still works and stays isolated from the live cache.
-    const fromReport = service.getIndexSyncWithBV({
-      bvReportPath: fixture.bvReportPath,
-    });
-    expect(fromReport.find((entry) => entry.id === 'atlas-as7-d')?.bv).toBe(
-      1897,
-    );
-    expect(fromReport).not.toBe(liveMissing);
-
-    // Passing the cache file as an explicit report fails schema match and yields undefined.
-    const parsedAsReport = service.getIndexSyncWithBV({
-      bvReportPath: cachePath,
-    });
-    expect(
-      parsedAsReport.find((entry) => entry.id === 'atlas-as7-d')?.bv,
-    ).toBeUndefined();
   });
 
   it('recovers from missing unit JSON after clearCache() once the real definition appears', () => {

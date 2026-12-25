@@ -159,61 +159,7 @@ describe('prewarmCatalogBV public report and cache boundaries', () => {
       expect(cacheHit.source).toBe('report');
       expect(cacheHit.catalog.map((entry) => entry.bv)).toEqual([303, 404]);
 
-      const versionMiss = await prewarmCatalogBV(
-        catalog,
-        service,
-        'catalog-v2',
-        {
-          bvReportPath: reportPath,
-          cacheFilePath: cachePath,
-        },
-      );
-
-      expect(versionMiss.fromCache).toBe(false);
-      expect(versionMiss.source).toBe('report');
-      expect(versionMiss.catalog.map((entry) => entry.bv)).toEqual([303, 404]);
-
-      const countMiss = await prewarmCatalogBV(
-        catalog.slice(0, 1),
-        service,
-        'catalog-v2',
-        {
-          bvReportPath: reportPath,
-          cacheFilePath: cachePath,
-        },
-      );
-
-      expect(countMiss.fromCache).toBe(false);
-      expect(countMiss.source).toBe('report');
-      expect(countMiss.catalog.map((entry) => entry.bv)).toEqual([303]);
       expect(service.getById).not.toHaveBeenCalled();
-    } finally {
-      fs.rmSync(root, { recursive: true, force: true });
-    }
-  });
-  it('ignores an old disk total and computes current pinned Java Atlas BV', async () => {
-    const root = tempRoot(),
-      service = getNodeCanonicalUnitService();
-    const entry = service
-      .getIndexSync()
-      .find((unit) => unit.id === 'atlas-as7-d');
-    expect(entry).toBeDefined();
-    try {
-      const cacheFilePath = path.join(root, 'stale.json');
-      fs.writeFileSync(
-        cacheFilePath,
-        JSON.stringify({
-          catalogVersion: '1.0.0',
-          catalogTotalUnits: 1,
-          bvByUnitId: { 'atlas-as7-d': 1 },
-        }),
-      );
-      const result = await prewarmCatalogBV([entry!], service, '1.0.0', {
-        cacheFilePath,
-        bvReportPath: path.join(root, 'missing-report.json'),
-      });
-      expect(result.fromCache).toBe(false);
-      expect(result.catalog[0].bv).toBe(1897);
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }

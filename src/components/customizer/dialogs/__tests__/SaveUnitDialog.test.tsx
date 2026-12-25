@@ -173,28 +173,6 @@ describe('SaveUnitDialog', () => {
     expect(defaultProps.onCancel).toHaveBeenCalledTimes(1);
   });
 
-  it('should validate name when inputs change', async () => {
-    const user = userEvent.setup({ delay: null });
-    (unitNameValidator.validateUnitName as jest.Mock).mockResolvedValue({
-      isValid: true,
-      isCanonicalConflict: false,
-      isCustomConflict: false,
-    });
-
-    render(<SaveUnitDialog {...defaultProps} />);
-
-    const chassisInput = screen.getByDisplayValue('Atlas');
-    await user.clear(chassisInput);
-    await user.type(chassisInput, 'New');
-
-    await waitFor(
-      () => {
-        expect(unitNameValidator.validateUnitName).toHaveBeenCalled();
-      },
-      { timeout: 1000 },
-    );
-  });
-
   it('accepts Save while the name is validating and waits for the result', () => {
     (unitNameValidator.validateUnitName as jest.Mock).mockImplementation(
       () => new Promise(() => {}), // Never resolves
@@ -209,30 +187,6 @@ describe('SaveUnitDialog', () => {
     expect(defaultProps.onSave).not.toHaveBeenCalled();
     expect(screen.getByRole('status')).toHaveTextContent(
       'Checking the design… the save will continue when the check finishes.',
-    );
-  });
-
-  it('should enable save button when name is valid', async () => {
-    const user = userEvent.setup();
-    (unitNameValidator.validateUnitName as jest.Mock).mockResolvedValue({
-      isValid: true,
-      isCanonicalConflict: false,
-      isCustomConflict: false,
-    });
-
-    render(<SaveUnitDialog {...defaultProps} />);
-
-    // Trigger validation by modifying input
-    const variantInput = screen.getByDisplayValue('AS7-D');
-    await user.type(variantInput, 'X');
-
-    // Wait for validation to complete
-    await waitFor(
-      () => {
-        const saveButton = screen.getByRole('button', { name: /Save/i });
-        expect(saveButton).not.toBeDisabled();
-      },
-      { timeout: 2000 },
     );
   });
 
@@ -359,61 +313,6 @@ describe('SaveUnitDialog', () => {
     );
     expect(defaultProps.onSave).toHaveBeenCalledTimes(1);
     expect(defaultProps.onSave).toHaveBeenCalledWith('Atlas', 'AS7-DX');
-  });
-
-  it('should handle custom conflict by allowing save with overwrite', async () => {
-    const user = userEvent.setup();
-    const conflictResult = {
-      isValid: false,
-      isCanonicalConflict: false,
-      isCustomConflict: true,
-      conflictingUnitId: 'conflict-id',
-    };
-    (unitNameValidator.validateUnitName as jest.Mock).mockResolvedValue(
-      conflictResult,
-    );
-
-    render(<SaveUnitDialog {...defaultProps} />);
-
-    // Trigger validation by modifying input
-    const variantInput = screen.getByDisplayValue('AS7-D');
-    await user.type(variantInput, 'X');
-
-    // Wait for validation to be called
-    await waitFor(
-      () => {
-        expect(unitNameValidator.validateUnitName).toHaveBeenCalled();
-      },
-      { timeout: 2000 },
-    );
-
-    // Verify the validation returned the expected conflict result
-    expect(unitNameValidator.validateUnitName).toHaveReturnedWith(
-      expect.any(Promise),
-    );
-  });
-
-  it('should call validation when input changes', async () => {
-    const user = userEvent.setup();
-    (unitNameValidator.validateUnitName as jest.Mock).mockResolvedValue({
-      isValid: true,
-      isCanonicalConflict: false,
-      isCustomConflict: false,
-    });
-
-    render(<SaveUnitDialog {...defaultProps} />);
-
-    // Trigger validation by modifying input
-    const variantInput = screen.getByDisplayValue('AS7-D');
-    await user.type(variantInput, 'X');
-
-    // Wait for validation to be called
-    await waitFor(
-      () => {
-        expect(unitNameValidator.validateUnitName).toHaveBeenCalled();
-      },
-      { timeout: 2000 },
-    );
   });
 
   it('validates the existing designation whenever the dialog opens', async () => {

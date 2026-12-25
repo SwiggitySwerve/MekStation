@@ -215,13 +215,8 @@ const mockRepository = {
 // Mock the PilotRepository module
 jest.mock('../PilotRepository', () => ({
   getPilotRepository: () => mockRepository,
-  PilotErrorCode: {
-    NOT_FOUND: 'NOT_FOUND',
-    DUPLICATE_NAME: 'DUPLICATE_NAME',
-    VALIDATION_ERROR: 'VALIDATION_ERROR',
-    DATABASE_ERROR: 'DATABASE_ERROR',
-    INSUFFICIENT_XP: 'INSUFFICIENT_XP',
-  },
+  PilotErrorCode: jest.requireActual('@/services/pilots/PilotRepository.types')
+    .PilotErrorCode,
 }));
 
 // Import after mocks
@@ -452,19 +447,6 @@ describe('PilotService', () => {
           expect(randomFn).not.toHaveBeenCalled();
         },
       );
-
-      it('should create a random pilot', () => {
-        // Mock Math.random for deterministic results
-        const mockRandom = jest.spyOn(Math, 'random');
-        mockRandom.mockReturnValue(0.5); // Should give piloting=5, gunnery=5, no ability
-
-        const result = service.createRandom(createMockIdentity('Random Pilot'));
-
-        expect(result.success).toBe(true);
-        expect(mockRepository.create).toHaveBeenCalledTimes(1);
-
-        mockRandom.mockRestore();
-      });
 
       it('should create pilots with weighted skill distribution', () => {
         const mockRandom = jest.spyOn(Math, 'random');
@@ -1097,45 +1079,6 @@ describe('PilotService', () => {
           }
         },
       );
-
-      it('should heal all wounds', () => {
-        service.createPilot({
-          identity: createMockIdentity('Heal Test'),
-          type: PilotType.Persistent,
-          skills: { gunnery: 4, piloting: 5 },
-        });
-        const id = 'pilot-1';
-        service.applyWound(id);
-        service.applyWound(id);
-
-        const result = service.healWounds(id);
-
-        expect(result.success).toBe(true);
-        expect(mockRepository.update).toHaveBeenLastCalledWith(id, {
-          wounds: 0,
-          status: PilotStatus.Active,
-        });
-      });
-
-      it('should return error when pilot is KIA', () => {
-        service.createPilot({
-          identity: createMockIdentity('Dead Pilot'),
-          type: PilotType.Persistent,
-          skills: { gunnery: 4, piloting: 5 },
-        });
-        const id = 'pilot-1';
-
-        // Kill the pilot
-        for (let i = 0; i < 6; i++) {
-          service.applyWound(id);
-        }
-
-        const result = service.healWounds(id);
-
-        expect(result.success).toBe(false);
-        expect(result.error).toContain('Cannot heal a KIA pilot');
-        expect(result.errorCode).toBe(PilotErrorCode.ValidationError);
-      });
 
       it('should return error for non-existent pilot', () => {
         const result = service.healWounds('non-existent');

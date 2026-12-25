@@ -129,18 +129,6 @@ describe('GlobalLoadoutTray', () => {
     expect(screen.getByText('1 item')).toBeInTheDocument();
   });
 
-  it('should have clickable section headers', async () => {
-    const user = userEvent.setup();
-    render(<GlobalLoadoutTray {...defaultProps} />);
-
-    // Click on the "Unallocated" section header button
-    const sectionButton = screen.getByRole('button', { name: /^Unassigned/i });
-    await user.click(sectionButton);
-
-    // Verify the section header was found and clicked (no error = success)
-    expect(sectionButton).toBeInTheDocument();
-  });
-
   it('should call onSelectEquipment when equipment is clicked', async () => {
     const user = userEvent.setup();
     render(<GlobalLoadoutTray {...defaultProps} />);
@@ -208,18 +196,6 @@ describe('GlobalLoadoutTray', () => {
 
     expect(screen.getByText('Allocated Laser')).toBeInTheDocument();
     expect(screen.getByText(/RT/i)).toBeInTheDocument();
-  });
-
-  it('should display unallocated equipment in unallocated section', () => {
-    const unallocated = createEquipment({
-      instanceId: 'unallocated-1',
-      name: 'Unallocated Laser',
-      isAllocated: false,
-    });
-
-    render(<GlobalLoadoutTray {...defaultProps} equipment={[unallocated]} />);
-
-    expect(screen.getByText('Unallocated Laser')).toBeInTheDocument();
   });
 
   it('should highlight selected equipment', () => {

@@ -198,8 +198,8 @@ describe('VersionHistoryRepository', () => {
 
     it('should calculate size in bytes correctly for unicode content', async () => {
       const unicodeContent = JSON.stringify({
-        name: '????????????',
-        emoji: '????????????',
+        name: '\u30a2\u30c8\u30e9\u30b9',
+        emoji: '\u{1F916}\u{1F680}',
       });
 
       const result = await repository.saveVersion(
@@ -233,59 +233,6 @@ describe('VersionHistoryRepository', () => {
   });
 
   describe('getVersions', () => {
-    it('should return versions sorted by version number descending (newest first)', async () => {
-      const mockRows = [
-        {
-          id: 'ver-3',
-          content_type: 'unit',
-          item_id: TEST_ITEM_ID,
-          version: 3,
-          content_hash: 'hash3',
-          content: '{"v":3}',
-          created_at: '2024-01-03T00:00:00Z',
-          created_by: 'local',
-          message: null,
-          size_bytes: 10,
-        },
-        {
-          id: 'ver-2',
-          content_type: 'unit',
-          item_id: TEST_ITEM_ID,
-          version: 2,
-          content_hash: 'hash2',
-          content: '{"v":2}',
-          created_at: '2024-01-02T00:00:00Z',
-          created_by: 'local',
-          message: null,
-          size_bytes: 10,
-        },
-        {
-          id: 'ver-1',
-          content_type: 'unit',
-          item_id: TEST_ITEM_ID,
-          version: 1,
-          content_hash: 'hash1',
-          content: '{"v":1}',
-          created_at: '2024-01-01T00:00:00Z',
-          created_by: 'local',
-          message: null,
-          size_bytes: 10,
-        },
-      ];
-
-      mockDb.prepare.mockReturnValue(createMockStatement(mockRows));
-
-      const versions = await repository.getVersions(
-        TEST_ITEM_ID,
-        TEST_CONTENT_TYPE,
-      );
-
-      expect(versions).toHaveLength(3);
-      expect(versions[0].version).toBe(3);
-      expect(versions[1].version).toBe(2);
-      expect(versions[2].version).toBe(1);
-    });
-
     it('should respect limit parameter', async () => {
       const mockRows = [
         {
@@ -360,13 +307,16 @@ describe('VersionHistoryRepository', () => {
         size_bytes: 50,
       };
 
-      mockDb.prepare.mockReturnValue(createMockStatement([mockRow]));
+      mockDb.prepare.mockReturnValue(
+        createMockStatement([mockRow, { ...mockRow, id: 'ver-0', version: 0 }]),
+      );
 
       const versions = await repository.getVersions(
         TEST_ITEM_ID,
         TEST_CONTENT_TYPE,
       );
 
+      expect(versions.map((version) => version.id)).toEqual(['ver-1', 'ver-0']);
       expect(versions[0]).toEqual({
         id: 'ver-1',
         contentType: 'unit',

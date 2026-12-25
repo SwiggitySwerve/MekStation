@@ -251,6 +251,7 @@ describe('checkTurnover', () => {
     const random = randomFor2d6(1, 1);
     const result = checkTurnover(entry, pilot, campaignNoImmunity, random);
     expect(result.personId).toBe('person-001');
+    expect(result.modifiers.length).toBeGreaterThan(0);
   });
 
   it('should set departureType to deserted when roll < targetNumber - 4', () => {
@@ -311,6 +312,7 @@ describe('checkTurnover', () => {
     const result = checkTurnover(entry, pilot, campaign, random);
     expect(result.passed).toBe(false);
     expect(result.departureType).toBe('deserted');
+    expect(result.payout.amount).toBe(0);
   });
 
   it('should set departureType to retired when roll < targetNumber but >= targetNumber - 4', () => {
@@ -423,65 +425,6 @@ describe('checkTurnover', () => {
     expect(result.payout.amount).toBe(0);
   });
 
-  it('should return zero payout for deserters', () => {
-    const entry = createTestEntry({
-      injuries: [
-        {
-          id: 'i1',
-          type: 'X',
-          location: 'X',
-          severity: 5,
-          daysToHeal: 0,
-          permanent: true,
-          acquired: new Date(),
-        },
-        {
-          id: 'i2',
-          type: 'X',
-          location: 'X',
-          severity: 5,
-          daysToHeal: 0,
-          permanent: true,
-          acquired: new Date(),
-        },
-        {
-          id: 'i3',
-          type: 'X',
-          location: 'X',
-          severity: 5,
-          daysToHeal: 0,
-          permanent: true,
-          acquired: new Date(),
-        },
-        {
-          id: 'i4',
-          type: 'X',
-          location: 'X',
-          severity: 5,
-          daysToHeal: 0,
-          permanent: true,
-          acquired: new Date(),
-        },
-        {
-          id: 'i5',
-          type: 'X',
-          location: 'X',
-          severity: 5,
-          daysToHeal: 0,
-          permanent: true,
-          acquired: new Date(),
-        },
-      ],
-    });
-    const pilot = createTestPilot();
-    const campaign = createTestCampaign();
-    const random = randomFor2d6(1, 1);
-    const result = checkTurnover(entry, pilot, campaign, random);
-    if (result.departureType === 'deserted') {
-      expect(result.payout.amount).toBe(0);
-    }
-  });
-
   it('should apply NPC behavior: null pilot still processes turnover roll', () => {
     const entry = createTestEntry();
     const campaign = createTestCampaign();
@@ -538,9 +481,9 @@ describe('runTurnoverChecks', () => {
       campaign,
       random,
     );
-    expect(report.totalChecked).toBeDefined();
-    expect(report.totalDepartures).toBeDefined();
-    expect(report.totalPayout).toBeDefined();
+    expect(report.totalChecked).toBe(1);
+    expect(report.totalDepartures).toBe(0);
+    expect(report.totalPayout.amount).toBe(0);
   });
 
   it('should return empty results for empty entries array', () => {

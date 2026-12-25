@@ -6,7 +6,6 @@ import {
 import {
   RandomEventCategory,
   RandomEventSeverity,
-  LifeEventType,
 } from '@/types/campaign/events/randomEventTypes';
 
 describe('lifeEvents', () => {
@@ -17,42 +16,6 @@ describe('lifeEvents', () => {
   describe('CALENDAR_CELEBRATIONS', () => {
     it('should have exactly 4 calendar celebrations', () => {
       expect(CALENDAR_CELEBRATIONS.length).toBe(4);
-    });
-
-    it('should have New Years Day on Jan 1', () => {
-      const newYears = CALENDAR_CELEBRATIONS.find(
-        (c) => c.eventType === LifeEventType.NEW_YEARS,
-      );
-      expect(newYears).toBeDefined();
-      expect(newYears?.month).toBe(1);
-      expect(newYears?.day).toBe(1);
-    });
-
-    it('should have Commanders Day on Mar 15', () => {
-      const commandersDay = CALENDAR_CELEBRATIONS.find(
-        (c) => c.eventType === LifeEventType.COMMANDERS_DAY,
-      );
-      expect(commandersDay).toBeDefined();
-      expect(commandersDay?.month).toBe(3);
-      expect(commandersDay?.day).toBe(15);
-    });
-
-    it('should have Freedom Day on Jul 4', () => {
-      const freedomDay = CALENDAR_CELEBRATIONS.find(
-        (c) => c.eventType === LifeEventType.FREEDOM_DAY,
-      );
-      expect(freedomDay).toBeDefined();
-      expect(freedomDay?.month).toBe(7);
-      expect(freedomDay?.day).toBe(4);
-    });
-
-    it('should have Winter Holiday on Dec 25', () => {
-      const winterHoliday = CALENDAR_CELEBRATIONS.find(
-        (c) => c.eventType === LifeEventType.WINTER_HOLIDAY,
-      );
-      expect(winterHoliday).toBeDefined();
-      expect(winterHoliday?.month).toBe(12);
-      expect(winterHoliday?.day).toBe(25);
     });
   });
 

@@ -570,49 +570,6 @@ describe('selectTrainingScenario', () => {
 // =============================================================================
 
 describe('selectScenarioType', () => {
-  describe('Maneuver role routing', () => {
-    it('should route to selectManeuverScenario for MANEUVER role', () => {
-      const result = selectScenarioType(CombatRole.MANEUVER, seededRandom(0.5));
-      expect(result.scenarioType).toBeDefined();
-      expect([true, false]).toContain(result.isAttacker);
-    });
-  });
-
-  describe('Patrol role routing', () => {
-    it('should route to selectPatrolScenario for PATROL role', () => {
-      const result = selectScenarioType(CombatRole.PATROL, seededRandom(0.5));
-      expect(result.scenarioType).toBeDefined();
-      expect([true, false]).toContain(result.isAttacker);
-    });
-  });
-
-  describe('Frontline role routing', () => {
-    it('should route to selectFrontlineScenario for FRONTLINE role', () => {
-      const result = selectScenarioType(
-        CombatRole.FRONTLINE,
-        seededRandom(0.5),
-      );
-      expect(result.scenarioType).toBeDefined();
-      expect([true, false]).toContain(result.isAttacker);
-    });
-  });
-
-  describe('Training role routing', () => {
-    it('should route to selectTrainingScenario for TRAINING role', () => {
-      const result = selectScenarioType(CombatRole.TRAINING, seededRandom(0.5));
-      expect(result.scenarioType).toBeDefined();
-      expect([true, false]).toContain(result.isAttacker);
-    });
-  });
-
-  describe('Cadre role routing', () => {
-    it('should route to selectTrainingScenario for CADRE role (same table)', () => {
-      const result = selectScenarioType(CombatRole.CADRE, seededRandom(0.5));
-      expect(result.scenarioType).toBeDefined();
-      expect([true, false]).toContain(result.isAttacker);
-    });
-  });
-
   describe('All roles', () => {
     it('should work with every role that has a table', () => {
       const roles = [
@@ -631,21 +588,6 @@ describe('selectScenarioType', () => {
   });
 
   describe('Edge cases', () => {
-    it('should handle random value of 0.0', () => {
-      const result = selectScenarioType(CombatRole.MANEUVER, seededRandom(0.0));
-      expect(result.scenarioType).toBeDefined();
-      expect(typeof result.isAttacker).toBe('boolean');
-    });
-
-    it('should handle random value of 0.99', () => {
-      const result = selectScenarioType(
-        CombatRole.MANEUVER,
-        seededRandom(0.99),
-      );
-      expect(result.scenarioType).toBeDefined();
-      expect(typeof result.isAttacker).toBe('boolean');
-    });
-
     it('should return readonly IScenarioTypeResult', () => {
       const result = selectScenarioType(CombatRole.MANEUVER, seededRandom(0.5));
       expect(Object.isFrozen(result) || !Object.isExtensible(result)).toBe(

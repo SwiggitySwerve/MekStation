@@ -129,36 +129,5 @@ describe('VersionHistoryRepository', () => {
 
       expect(result.sizeBytes).toBe(1000000);
     });
-
-    it('should handle special characters in item ID', async () => {
-      const specialItemId = 'item-with-special!@#$%^&*()_+';
-      const stmt = createMockStatement([]);
-      mockDb.prepare.mockReturnValue(stmt);
-
-      await repository.getVersions(specialItemId, TEST_CONTENT_TYPE);
-
-      expect(stmt.all).toHaveBeenCalledWith(
-        specialItemId,
-        TEST_CONTENT_TYPE,
-        50,
-      );
-    });
-
-    it('should handle all shareable content types', async () => {
-      const contentTypes: ShareableContentType[] = [
-        'unit',
-        'pilot',
-        'force',
-        'encounter',
-      ];
-      const stmt = createMockStatement([]);
-      mockDb.prepare.mockReturnValue(stmt);
-
-      for (const contentType of contentTypes) {
-        await repository.getVersions('item-1', contentType);
-      }
-
-      expect(stmt.all).toHaveBeenCalledTimes(4);
-    });
   });
 });

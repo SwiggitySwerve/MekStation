@@ -36,19 +36,9 @@ describe('StatDisplay Components', () => {
       expect(screen.getByText('100')).toHaveClass('text-text-theme-primary');
     });
 
-    it('should apply amber color', () => {
-      render(<StatRow label="Value" value="100" valueColor="amber" />);
-      expect(screen.getByText('100')).toHaveClass('text-accent');
-    });
-
     it('should apply cyan color', () => {
       render(<StatRow label="Value" value="100" valueColor="cyan" />);
       expect(screen.getByText('100')).toHaveClass('text-cyan-400');
-    });
-
-    it('should apply emerald color', () => {
-      render(<StatRow label="Value" value="100" valueColor="emerald" />);
-      expect(screen.getByText('100')).toHaveClass('text-emerald-400');
     });
 
     it('should apply red color', () => {

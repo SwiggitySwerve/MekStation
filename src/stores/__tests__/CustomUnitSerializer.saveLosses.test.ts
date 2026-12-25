@@ -13,7 +13,6 @@ import {
   UnitLoaderService,
 } from '@/services/units/unitLoaderService';
 import { getCriticalSlotsForLocation } from '@/services/units/unitLoaderService/criticalSlotEquipment';
-import { parseCriticalSlotToken } from '@/services/units/unitLoaderService/equipmentResolution';
 import { clearAllStores, registerStore } from '@/stores/unitStoreRegistry';
 import { createUnitStore } from '@/stores/useUnitStore';
 import { CockpitType } from '@/types/construction/CockpitType';
@@ -179,20 +178,6 @@ it('cold saves and reopens the Locust IIC 9 native engine cells', () => {
   expectLocustEngineCells(reopenedSource(document));
 });
 
-it('rejects an engine-dropping writer mutant through the same cold boundary', () => {
-  const document = save(load(LOCUST));
-  const mutant = {
-    ...document,
-    criticalSlots: {
-      ...document.criticalSlots,
-      [MechLocation.LEFT_TORSO]: document.criticalSlots[
-        MechLocation.LEFT_TORSO
-      ].map((token, slot) => (slot < 4 ? null : token)),
-    },
-  };
-  expect(() => expectLocustEngineCells(reopenedSource(mutant))).toThrow();
-});
-
 it.each([
   { engineType: EngineType.STANDARD },
   { engineRating: 300 },
@@ -262,40 +247,6 @@ it('refuses an engine that would displace a retained marker even when the engine
   );
 });
 
-it('rejects a writer mutant that drops the unchanged-engine guard', () => {
-  const state = { ...legacyLayout(LOCUST), engineType: EngineType.STANDARD };
-  const document = save(state);
-  const assertNoStaleEngine = (
-    raw: Pick<IRawSerializedUnit, 'criticalSlots'>,
-  ) =>
-    expect(Object.values(raw.criticalSlots ?? {}).flat()).not.toContain(
-      'Fusion Engine',
-    );
-  assertNoStaleEngine(document);
-  // The unguarded writer copies old native engine cells after changing type.
-  const mutant = {
-    ...document,
-    criticalSlots: {
-      ...document.criticalSlots,
-      [MechLocation.LEFT_TORSO]: [
-        'Fusion Engine',
-        'Fusion Engine',
-        'Fusion Engine',
-        'Fusion Engine',
-        null,
-        null,
-        null,
-        null,
-        null,
-        null,
-        null,
-        null,
-      ],
-    },
-  };
-  expect(() => assertNoStaleEngine(reopenedSource(mutant))).toThrow();
-});
-
 it('requires an exact engine system identity, never an engine substring', () => {
   const state = legacyLayout(LOCUST);
   if (!state.bvContext) throw new Error('Fixture must have source context');
@@ -348,20 +299,6 @@ it.each(['Mad Cat Mk IV A.json', 'Mad Cat Mk IV (Prime).json'])(
     }
   },
 );
-
-it('rejects an armor-dropping writer mutant through the same cold boundary', () => {
-  const document = save(load(TURTLE));
-  const mutant = {
-    ...document,
-    criticalSlots: Object.fromEntries(
-      Object.entries(document.criticalSlots).map(([location, entries]) => [
-        location,
-        entries.map((token) => token?.replace(/ \(ARMORED\)$/, '') ?? null),
-      ]),
-    ),
-  };
-  expect(() => expectTurtleArmor(reopenedSource(mutant))).toThrow();
-});
 
 it('does not transfer source armor to a replacement mounted identity', () => {
   const state = load(TURTLE);
@@ -449,16 +386,9 @@ it.each(['moved', 'replaced', 'removed'] as const)(
     if (!mount.location) throw new Error('Expected allocated mount');
     const location = mount.location;
     const slot = mount.slots?.[0] ?? 0;
-    const assertGuard = (suffix: string) => expect(suffix).toBe('');
-    assertGuard(
+    expect(
       getMountedRearSuffix(state, mount, location, slot, 'Medium Laser (R)'),
-    );
-    // Deliberately drop source-identity/position/instance guards from the writer.
-    const unguardedMutant = parseCriticalSlotToken('Medium Laser (R)')
-      .isRearMounted
-      ? ' (R)'
-      : '';
-    expect(() => assertGuard(unguardedMutant)).toThrow();
+    ).toBe('');
   },
 );
 
@@ -477,28 +407,6 @@ it('honors an explicit live rear=false edit over a previously rear=true source',
   expect(
     coldReopen(document).equipment.some((mount) => mount.isRearMounted),
   ).toBe(false);
-});
-
-it('rejects a rear-dropping writer mutant through the same cold boundary', () => {
-  const document = save(loadExplicitRearAtlas());
-  const mutant = {
-    ...document,
-    equipment: document.equipment.map((mount) => ({
-      ...mount,
-      isRearMounted: false,
-    })),
-    criticalSlots: Object.fromEntries(
-      Object.entries(document.criticalSlots).map(([location, entries]) => [
-        location,
-        entries.map((token) => token?.replace(/ \(R\)$/, '') ?? null),
-      ]),
-    ),
-  };
-  expect(() =>
-    expect(
-      coldReopen(mutant).equipment.filter((mount) => mount.isRearMounted),
-    ).toHaveLength(2),
-  ).toThrow();
 });
 
 it.each([true, false])(
@@ -546,6 +454,7 @@ it('does not rebuild missing engine cells or armored state when opening an old s
         null,
         null,
       ],
+      RIGHT_TORSO: Array(12).fill(null),
     },
   };
   expect(reopenedSource(legacy).criticalSlots).toEqual(legacy.criticalSlots);

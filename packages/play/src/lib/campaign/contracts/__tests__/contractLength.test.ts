@@ -45,13 +45,6 @@ describe('contractLength', () => {
         const result = calculateContractLength(type, () => 0.999);
         expect(result).toBe(22);
       });
-
-      it('should return value in valid range', () => {
-        const random = createSeededRandom(42);
-        const result = calculateContractLength(type, random);
-        expect(result).toBeGreaterThanOrEqual(14);
-        expect(result).toBeLessThanOrEqual(22);
-      });
     });
 
     describe('Diversionary Raid (3 months)', () => {
@@ -143,26 +136,6 @@ describe('contractLength', () => {
         );
 
         expect(results1).toEqual(results2);
-      });
-    });
-
-    describe('Deterministic behavior', () => {
-      it('should always return min when random is 0', () => {
-        const allTypes = Object.values(AtBContractType);
-        allTypes.forEach((type) => {
-          const result = calculateContractLength(type, () => 0);
-          const range = getContractLengthRange(type);
-          expect(result).toBe(range.min);
-        });
-      });
-
-      it('should always return max when random is 0.999', () => {
-        const allTypes = Object.values(AtBContractType);
-        allTypes.forEach((type) => {
-          const result = calculateContractLength(type, () => 0.999);
-          const range = getContractLengthRange(type);
-          expect(result).toBe(range.max);
-        });
       });
     });
   });

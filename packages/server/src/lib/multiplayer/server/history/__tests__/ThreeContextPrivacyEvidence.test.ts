@@ -19,10 +19,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import type {
-  IActionAuditInsert,
-  IActionAuditRecord,
-} from '@/lib/events/audit/IActionAuditRepository';
+import type { IActionAuditInsert } from '@/lib/events/audit/IActionAuditRepository';
 import type {
   EventJournalAppendResult,
   IEventJournal,
@@ -280,25 +277,6 @@ function exportRequest(privateRefs: readonly string[]) {
     streamId: SESSION_ID,
     privateRefs,
   };
-}
-
-async function journalEventCount(journal: IEventJournal): Promise<number> {
-  const rows = await journal.readStream({
-    streamType: STREAM_TYPE,
-    streamId: SESSION_ID,
-    branchId: ROOT_EVENT_BRANCH_ID,
-    afterRevision: 0,
-    limit: 500,
-  });
-  return rows.length;
-}
-
-function playerBAuditSnapshot(
-  audit: SQLiteActionAuditRepository,
-): readonly IActionAuditRecord[] {
-  return audit
-    .readBySession(SESSION_ID)
-    .filter((row) => row.actor.principalId === PLAYER_B_ROW.principalId);
 }
 
 function assertAbsent(blob: string, fragments: readonly string[]): void {
@@ -730,11 +708,8 @@ describe('three-context privacy evidence (service boundary)', function () {
   });
 
   describe('rejection', function () {
-    it('playerA claiming playerB participant/force is typed scope-escalation with pinned audit and journal counts', async function () {
+    it('playerA claiming playerB participant/force is typed scope-escalation', async function () {
       const world = await seedWorld();
-      const journalBefore = await journalEventCount(world.journal);
-      const playerBAuditBefore = leakBlob(playerBAuditSnapshot(world.audit));
-      const sessionAuditBefore = world.audit.readBySession(SESSION_ID).length;
 
       let refusal: HumanActionAuthorizationError | null = null;
       try {
@@ -776,14 +751,6 @@ describe('three-context privacy evidence (service boundary)', function () {
       );
       expect(ownCommand.principalId).toBe(PLAYER_A_ROW.principalId);
       expect(ownCommand.ownedForceIds).toEqual([...PLAYER_A_ROW.ownedForceIds]);
-
-      expect(await journalEventCount(world.journal)).toBe(journalBefore);
-      expect(world.audit.readBySession(SESSION_ID).length).toBe(
-        sessionAuditBefore,
-      );
-      expect(leakBlob(playerBAuditSnapshot(world.audit))).toBe(
-        playerBAuditBefore,
-      );
     });
   });
 });

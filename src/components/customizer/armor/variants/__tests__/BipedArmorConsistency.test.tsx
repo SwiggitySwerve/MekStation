@@ -102,38 +102,6 @@ it('biped designs preserve geometry and status semantics while keeping distinct 
 });
 
 it.each([
-  'clean-tech',
-  'neon-operator',
-  'tactical-hud',
-  'premium-material',
-] as const)('%s renders a real half-capacity fill boundary', (variant) => {
-  const view = render(
-    <svg>
-      <BipedArmorSurface
-        path="M0 0 H20 V40 H0 Z"
-        variant={variant}
-        current={5}
-        maximum={10}
-      />
-    </svg>,
-  );
-
-  const fill = view.container.querySelector('[data-armor-fill]');
-  expect(fill).not.toBeNull();
-  expect(fill).toHaveAttribute('data-armor-fill-ratio', '0.5');
-  expect(fill).toHaveAttribute('fill', expect.stringContaining('url(#'));
-
-  const fillReference = fill!.getAttribute('fill')!;
-  const gradient = view.container.querySelector(
-    '[id="' + fillReference.slice(5, -1) + '"]',
-  );
-  const offsets = Array.from(gradient!.querySelectorAll('stop')).map((stop) =>
-    stop.getAttribute('offset'),
-  );
-  expect(offsets).toContain('0.5');
-});
-
-it.each([
   ['empty', 0, 10, 1],
   ['half', 5, 10, 0.5],
   ['full', 10, 10, 0],

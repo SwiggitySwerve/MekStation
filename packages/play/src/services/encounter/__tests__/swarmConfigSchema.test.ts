@@ -43,11 +43,6 @@ const VALID_CONFIG = {
 
 describe('SwarmSideConfigSchema', () => {
   describe('accepts valid side configs', () => {
-    it('parses minimal required fields', () => {
-      const result = SwarmSideConfigSchema.safeParse(VALID_SIDE);
-      expect(result.success).toBe(true);
-    });
-
     it('applies default pilotStrategy = template', () => {
       const result = SwarmSideConfigSchema.parse(VALID_SIDE);
       expect(result.pilotStrategy).toBe('template');
@@ -80,6 +75,7 @@ describe('SwarmSideConfigSchema', () => {
           pilotSkillBand: band,
         });
         expect(result.success).toBe(true);
+        expect(result.data?.pilotSkillBand).toBe(band);
       }
     });
 
@@ -115,20 +111,6 @@ describe('SwarmSideConfigSchema', () => {
         pilotSkillBand: 'godlike',
       });
       expect(result.success).toBe(false);
-    });
-
-    it('pilotStrategy and pilotSkillBand are independent fields', () => {
-      // Setting one should not constrain the other; both can be set together.
-      const result = SwarmSideConfigSchema.safeParse({
-        ...VALID_SIDE,
-        pilotStrategy: 'template',
-        pilotSkillBand: 'elite',
-      });
-      expect(result.success).toBe(true);
-      if (result.success) {
-        expect(result.data.pilotStrategy).toBe('template');
-        expect(result.data.pilotSkillBand).toBe('elite');
-      }
     });
 
     it('accepts optional tonnageMin and tonnageMax', () => {
@@ -231,11 +213,6 @@ describe('SwarmSideConfigSchema', () => {
 
 describe('SwarmConfigSchema', () => {
   describe('accepts valid top-level configs', () => {
-    it('parses minimal required fields', () => {
-      const result = SwarmConfigSchema.safeParse(VALID_CONFIG);
-      expect(result.success).toBe(true);
-    });
-
     it('applies default mapRadius = 12', () => {
       const result = SwarmConfigSchema.parse(VALID_CONFIG);
       expect(result.mapRadius).toBe(12);
@@ -275,10 +252,6 @@ describe('SwarmConfigSchema', () => {
         process.cwd(),
         'scripts/simulation/configs/duel-3kbv-temperate.json',
       );
-      if (!fs.existsSync(configPath)) {
-        // Skip if running from a different cwd — not a test failure.
-        return;
-      }
       const raw = JSON.parse(fs.readFileSync(configPath, 'utf-8'));
       const result = SwarmConfigSchema.safeParse(raw);
       expect(result.success).toBe(true);

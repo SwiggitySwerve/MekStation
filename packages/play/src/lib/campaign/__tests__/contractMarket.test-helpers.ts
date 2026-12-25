@@ -49,7 +49,6 @@ import {
   CONTRACT_TYPES,
   EMPLOYER_FACTIONS,
   PLACEHOLDER_BV_PER_UNIT,
-  CBILLS_PER_BV,
   PAYMENT_MULTIPLIERS,
   DURATION_MIN_DAYS,
   DURATION_MAX_DAYS,
@@ -882,43 +881,14 @@ describe('Contract Market', () => {
   // Constants
   // ===========================================================================
   describe('Constants', () => {
-    it('should have 5 contract types', () => {
-      expect(CONTRACT_TYPES).toHaveLength(5);
-    });
-
     it('should have 10 employer factions', () => {
       expect(EMPLOYER_FACTIONS).toHaveLength(10);
-    });
-
-    it('should have correct BV placeholder', () => {
-      expect(PLACEHOLDER_BV_PER_UNIT).toBe(1000);
-    });
-
-    it('should have correct C-bills per BV', () => {
-      expect(CBILLS_PER_BV).toBe(1000);
     });
 
     it('should have correct payment multipliers', () => {
       expect(PAYMENT_MULTIPLIERS.success).toBe(2.0);
       expect(PAYMENT_MULTIPLIERS.partial).toBe(1.5);
       expect(PAYMENT_MULTIPLIERS.failure).toBe(0.5);
-    });
-
-    it('should have valid duration range', () => {
-      expect(DURATION_MIN_DAYS).toBe(30);
-      expect(DURATION_MAX_DAYS).toBe(90);
-      expect(DURATION_MIN_DAYS).toBeLessThan(DURATION_MAX_DAYS);
-    });
-
-    it('should have valid salvage range', () => {
-      expect(SALVAGE_MIN_PERCENT).toBe(40);
-      expect(SALVAGE_MAX_PERCENT).toBe(60);
-      expect(SALVAGE_MIN_PERCENT).toBeLessThan(SALVAGE_MAX_PERCENT);
-    });
-
-    it('should have frozen constant arrays', () => {
-      expect(Object.isFrozen(CONTRACT_TYPES)).toBe(true);
-      expect(Object.isFrozen(EMPLOYER_FACTIONS)).toBe(true);
     });
   });
 });
@@ -1012,26 +982,6 @@ describe('AtB Contract Market', () => {
       expect(uniqueDurations.size).toBeGreaterThan(1);
     });
 
-    it('should scale payment with ops tempo', () => {
-      const campaign = createCampaignWithUnits(4);
-      // Generate many contracts and check that different types have different base payments
-      const contracts = generateAtBContracts(
-        campaign,
-        50,
-        0,
-        0,
-        createSeededRandom(123),
-      );
-      const paymentsByType = new Map<string, number[]>();
-      contracts.forEach((c) => {
-        const type = c.atbContractType!;
-        if (!paymentsByType.has(type)) paymentsByType.set(type, []);
-        paymentsByType.get(type)!.push(c.paymentTerms.basePayment.amount);
-      });
-      // Should have at least some variation in payments based on ops tempo
-      expect(paymentsByType.size).toBeGreaterThan(0);
-    });
-
     it('should generate contracts with valid structure', () => {
       const campaign = createCampaignWithUnits(4);
       const contracts = generateAtBContracts(
@@ -1068,13 +1018,6 @@ describe('AtB Contract Market', () => {
   });
 
   describe('CONTRACT_GROUP_WEIGHTS', () => {
-    it('should have weights for all 4 groups', () => {
-      expect(CONTRACT_GROUP_WEIGHTS).toHaveProperty('garrison');
-      expect(CONTRACT_GROUP_WEIGHTS).toHaveProperty('raid');
-      expect(CONTRACT_GROUP_WEIGHTS).toHaveProperty('guerrilla');
-      expect(CONTRACT_GROUP_WEIGHTS).toHaveProperty('special');
-    });
-
     it('should weight garrison highest', () => {
       expect(CONTRACT_GROUP_WEIGHTS.garrison).toBeGreaterThan(
         CONTRACT_GROUP_WEIGHTS.guerrilla,

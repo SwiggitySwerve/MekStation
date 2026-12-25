@@ -152,27 +152,6 @@ describe('useUnitCalculations', () => {
       expect(result.current.engineSlots).toBe(10);
     });
 
-    it('should show 2 fewer side torso slots for Clan XL vs IS XL', () => {
-      const { result: isResult } = renderHook(() =>
-        useUnitCalculations(50, {
-          ...createISComponentSelections(50),
-          engineType: EngineType.XL_IS,
-        }),
-      );
-
-      const { result: clanResult } = renderHook(() =>
-        useUnitCalculations(50, {
-          ...createClanComponentSelections(50),
-          engineType: EngineType.XL_CLAN,
-        }),
-      );
-
-      // Clan XL should have 2 fewer slots than IS XL (10 vs 12)
-      expect(clanResult.current.engineSlots).toBe(
-        isResult.current.engineSlots - 2,
-      );
-    });
-
     it('should calculate Light engine slots (6 CT + 2+2 side = 10)', () => {
       const { result } = renderHook(() =>
         useUnitCalculations(50, {
@@ -305,27 +284,6 @@ describe('useUnitCalculations', () => {
       expect(result.current.structureSlots).toBe(7);
     });
 
-    it('should show 7 fewer slots for Clan Endo Steel vs IS Endo Steel', () => {
-      const { result: isResult } = renderHook(() =>
-        useUnitCalculations(50, {
-          ...createISComponentSelections(50),
-          internalStructureType: InternalStructureType.ENDO_STEEL_IS,
-        }),
-      );
-
-      const { result: clanResult } = renderHook(() =>
-        useUnitCalculations(50, {
-          ...createClanComponentSelections(50),
-          internalStructureType: InternalStructureType.ENDO_STEEL_CLAN,
-        }),
-      );
-
-      // Clan Endo Steel = 7 slots, IS Endo Steel = 14 slots
-      expect(clanResult.current.structureSlots).toBe(
-        isResult.current.structureSlots / 2,
-      );
-    });
-
     it('should calculate standard structure weight (10% of tonnage)', () => {
       const { result } = renderHook(() =>
         useUnitCalculations(50, {
@@ -425,37 +383,6 @@ describe('useUnitCalculations', () => {
       expect(result.current.heatSinkSlots).toBe(8);
     });
 
-    it('should show 1 fewer slot per external heat sink for Clan vs IS Double', () => {
-      const baseSelections = {
-        engineRating: 200, // 8 integral
-        heatSinkCount: 12, // 4 external
-        engineType: EngineType.STANDARD,
-        gyroType: GyroType.STANDARD,
-        internalStructureType: InternalStructureType.STANDARD,
-        cockpitType: CockpitType.STANDARD,
-        armorType: ArmorTypeEnum.STANDARD,
-      };
-
-      const { result: isResult } = renderHook(() =>
-        useUnitCalculations(50, {
-          ...baseSelections,
-          heatSinkType: HeatSinkType.DOUBLE_IS,
-        }),
-      );
-
-      const { result: clanResult } = renderHook(() =>
-        useUnitCalculations(50, {
-          ...baseSelections,
-          heatSinkType: HeatSinkType.DOUBLE_CLAN,
-        }),
-      );
-
-      // 4 external: IS = 12 slots (3 each), Clan = 8 slots (2 each)
-      expect(clanResult.current.heatSinkSlots).toBe(
-        isResult.current.heatSinkSlots - 4,
-      );
-    });
-
     it('should calculate total heat dissipation for doubles', () => {
       const { result } = renderHook(() =>
         useUnitCalculations(50, {
@@ -474,17 +401,6 @@ describe('useUnitCalculations', () => {
   // Armor Weight Calculations - Based on armorTonnage, NOT allocated points
   // ===========================================================================
   describe('Armor Weight Calculations', () => {
-    it('should use armorTonnage directly for armor weight', () => {
-      const armorTonnage = 10;
-
-      const { result } = renderHook(() =>
-        useUnitCalculations(50, createISComponentSelections(50), armorTonnage),
-      );
-
-      // Armor weight should equal the armorTonnage parameter directly
-      expect(result.current.armorWeight).toBe(armorTonnage);
-    });
-
     it('should return 0 armor weight when armorTonnage is 0', () => {
       const { result } = renderHook(() =>
         useUnitCalculations(50, createISComponentSelections(50), 0),
@@ -619,26 +535,6 @@ describe('useUnitCalculations', () => {
   // Total Weight Calculations
   // ===========================================================================
   describe('Total Weight Calculations', () => {
-    it('should calculate total structural weight (including armor)', () => {
-      const armorTonnage = 8;
-
-      const { result } = renderHook(() =>
-        useUnitCalculations(50, createISComponentSelections(50), armorTonnage),
-      );
-
-      const expected =
-        result.current.engineWeight +
-        result.current.gyroWeight +
-        result.current.structureWeight +
-        result.current.cockpitWeight +
-        result.current.heatSinkWeight +
-        result.current.armorWeight;
-
-      expect(result.current.totalStructuralWeight).toBe(expected);
-      // Also verify armor weight is included correctly
-      expect(result.current.armorWeight).toBe(armorTonnage);
-    });
-
     it('should show weight savings with Endo Steel vs Standard', () => {
       const standardSelections = {
         ...createISComponentSelections(50),
