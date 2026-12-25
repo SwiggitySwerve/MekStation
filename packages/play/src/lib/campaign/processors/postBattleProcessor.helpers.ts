@@ -47,7 +47,11 @@ import { transitionMissionStatus } from '../missionStatusMachine';
 import { battleXP } from '../progression/xpAwards';
 import { damagedPartsAfterRefit } from '../refit/refitDamagedParts';
 import { recoverWreck } from '../repair/beyondRepair';
-import { withNewHits, withPartsLostIn } from '../repair/damagedParts';
+import {
+  hitsOnParts,
+  withNewHits,
+  withPartsLostIn,
+} from '../repair/damagedParts';
 import { createDailyRandom } from '../utils/campaignRng';
 
 // Pilot Application
@@ -439,6 +443,10 @@ export function applyUnitDelta(
       )
     : delta.ammoRemaining;
 
+  // What was lost before this battle is as the record has it.
+  const newlyLost = lostNow.filter(
+    (place) => !base.destroyedLocations.includes(place),
+  );
   const knockedOut =
     delta.finalStatus === UnitFinalStatus.Destroyed || delta.destroyed;
   const { wreckRecovered } = base;
@@ -460,7 +468,12 @@ export function applyUnitDelta(
     destroyedComponents: [
       ...withNewHits(
         base.destroyedComponents,
-        damaged.flatMap((component) => component.hits ?? []),
+        hitsOnParts(
+          damaged.flatMap((component) => component.hits ?? []),
+          base,
+          newlyLost,
+          maxState,
+        ),
         matchId,
       ),
       ...damaged.filter((component) => !component.hits),
@@ -477,13 +490,7 @@ export function applyUnitDelta(
     ...(wreckRecovered && !lostOnField && { wreckRecovered }),
     ...(lostOnField && { leftOnField: true }),
   };
-  // What was lost before this battle is as the record has it.
-  const next = withPartsLostIn(
-    merged,
-    lostNow.filter((place) => !base.destroyedLocations.includes(place)),
-    maxState,
-    matchId,
-  );
+  const next = withPartsLostIn(merged, newlyLost, maxState, matchId);
   // A unit that already could not fight and is not a recovered wreck stays so.
   return knockedOut &&
     !lostOnField &&

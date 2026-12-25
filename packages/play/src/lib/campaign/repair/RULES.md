@@ -34,9 +34,10 @@ A vehicle's motive system and its wounded crew positions are component tickets w
 A location destroyed in a battle takes everything mounted in it ([`withPartsLostIn`](damagedParts.ts)): each weapon, heat sink, jump jet, actuator and other item is on the repair list and needs a new part, and its ammunition bins are empty. A side torso takes its arm, so what the arm held goes too. Engine, gyro, sensor and life support slots there count as hits on that one system. Structure such as Endo Steel or Ferro-Fibrous is no part and is never asked for.
 
 - MegaMek marks the mounts of a destroyed location destroyed and those of a limb that was blown off missing (`MULParser.java:3454-3512`); MekHQ wants a new part for both (`EquipmentPart.java:459-491`). It re-attaches a blown-off limb without a new one in 180 minutes (`MekLocation.java:494-500`). A battle result does not say how a limb was lost, so here it is always rebuilt.
+- Blowing a limb off hits every slot in it. Those hits ask for each part once and for no structure ([`hitsOnParts`](damagedParts.ts)).
 - A part already on the list is not added again, and a location lost before the battle adds nothing. Units damaged before 25 December 2026 therefore keep the shorter list they have.
 - Repairing the location brings back its structure only. A rebuilt arm has no laser until the laser is replaced.
-- A weapon split between two locations (118 catalog 'Mechs) is lost with either of them. The save names only the inner one; the other is read from the design at each load and settlement and kept in memory ([`partsMountedIn`](../maintenance/maintenanceParts.ts)).
+- A weapon split between two locations (118 catalog 'Mechs) is lost with either of them. The save names only the inner one; the other is read from the design at each load and settlement and kept in memory for each unit and version of its design ([`splitWeapons.ts`](../maxState/splitWeapons.ts)).
 - A wreck taken as salvage joins with the same losses and with repair orders for all of its damage ([`salvageUnitEnrollment.ts`](../../../../../../src/stores/campaign/salvageUnitEnrollment.ts)). Its salvage value and the employer's share go by its damage level, which counts lost locations and no single parts.
 
 ## Lost troopers

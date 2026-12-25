@@ -54,6 +54,17 @@ export interface IMaintenanceBreakage {
   readonly tickets: readonly IRepairTicket[];
 }
 
+/** Whether this hit took the item out of use. */
+export const isHitOn = (part: ICheckedPart, hit: CarriedCriticalHit): boolean =>
+  // A weapon's id names it. A battle records every vehicle hit at slot 0, so a
+  // slot alone says nothing about another weapon.
+  part.weaponId !== undefined && hit.weaponId !== undefined
+    ? hit.weaponId === part.weaponId
+    : hit.componentType === part.componentType &&
+      hit.location === part.location &&
+      hit.slotIndex >= part.slotIndex &&
+      hit.slotIndex < part.slotIndex + part.slotCount;
+
 /** Whether the record already lists this item as out of use. */
 export function isBroken(
   { destroyedComponents }: IUnitCombatState,
@@ -61,16 +72,7 @@ export function isBroken(
 ): boolean {
   return destroyedComponents.some((component) =>
     component.hits
-      ? component.hits.some((hit) =>
-          // A weapon's id names it. A battle records every vehicle hit at
-          // slot 0, so a slot alone says nothing about another weapon.
-          part.weaponId !== undefined && hit.weaponId !== undefined
-            ? hit.weaponId === part.weaponId
-            : hit.componentType === part.componentType &&
-              hit.location === part.location &&
-              hit.slotIndex >= part.slotIndex &&
-              hit.slotIndex < part.slotIndex + part.slotCount,
-        )
+      ? component.hits.some((hit) => isHitOn(part, hit))
       : // Older records name the item alone.
         component.name === part.componentName &&
         (component.location === part.location ||
@@ -127,19 +129,20 @@ function brokenSystems(
     // An older record names the system without its hits: nothing to add to.
     if (entries.some(({ hits }) => !hits)) return [];
     const taken = entries.flatMap(({ hits }) => hits ?? []);
-    const open = slots.filter(
+    const untouched = slots.filter(
       ({ location, slotIndex }) =>
-        !gone(location) &&
         !taken.some(
           (hit) => hit.location === location && hit.slotIndex === slotIndex,
         ),
     );
-    // Engine slots lost with their location count against the unit as well.
+    const open = untouched.filter(({ location }) => !gone(location));
+    // Engine slots lost with their location count against the unit as well,
+    // each once: a battle has most of them on record already.
     const room =
       system === 'engine'
         ? ENGINE_DESTRUCTION_THRESHOLD -
           taken.length -
-          slots.filter(({ location }) => gone(location)).length
+          (untouched.length - open.length)
         : open.length;
     if (open.length === 0 || room <= 0) return [];
     const cost = check();

@@ -55,6 +55,11 @@ import { mountedPartsOf } from '../maintenance/maintenanceParts';
 import { crewTradeOf } from '../personnel/crewTrade';
 import { rememberSpares, sparesOf, withSparesAsSaved } from './knownSpares';
 import { readUnitDesign } from './readUnitDesign';
+import {
+  lacksSplitWeapons,
+  rememberSplitWeapons,
+  sameSplitWeapons,
+} from './splitWeapons';
 import { facilitiesOf, lacksFacilities } from './unitFacilities';
 import { unitNewPrice } from './unitNewPrice';
 
@@ -151,7 +156,7 @@ export function unitMaxStateFromAdapted(
       ? vehicleInit.originalCruiseMP
       : undefined;
   const safeThrust = aerospaceInit?.safeThrust;
-  return {
+  const limits: IUnitMaxState = {
     unitId,
     ...provenance,
     ...(quirks.length > 0 ? { maintenanceQuirks: quirks } : {}),
@@ -163,6 +168,8 @@ export function unitMaxStateFromAdapted(
     maxAmmoPerBin,
     ...(mountedParts.length > 0 ? { mountedParts } : {}),
   };
+  rememberSplitWeapons(limits, adapted);
+  return limits;
 }
 
 /** What the campaign reads from the raw design next to its limits. */
@@ -287,6 +294,10 @@ async function withMissingFacts(
   limits: IUnitMaxState,
   readCustom?: CustomUnitDefinitionReader,
 ): Promise<IUnitMaxState | null> {
+  if (lacksSplitWeapons(limits)) {
+    const read = await resolveUnitMaxState(unit, readCustom);
+    if (read) sameSplitWeapons(read, limits);
+  }
   const { unitRef, sourceVersion } = unit;
   const saved = limits.newPrice;
   const mech = saved?.priceGroup?.startsWith('mech');
@@ -523,6 +534,7 @@ async function nextAssignedLimits(
         limits.newPrice?.upkeep?.infantryMotion;
     if (!same) return next;
     rememberSpares(limits, spares);
+    sameSplitWeapons(read, limits);
     return KEEP;
   }
   logger.warn('Assigned design refused; repair limits withheld', {
