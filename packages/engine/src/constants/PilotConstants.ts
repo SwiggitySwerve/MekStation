@@ -43,22 +43,6 @@ export const MAX_WOUNDS = 6;
 // =============================================================================
 
 /**
- * XP awarded for various actions.
- */
-export const XP_AWARDS = {
-  /** XP for surviving a mission */
-  missionSurvival: 10,
-  /** XP per kill */
-  kill: 15,
-  /** Bonus XP for mission victory */
-  victoryBonus: 10,
-  /** Bonus XP for first blood */
-  firstBlood: 5,
-  /** Bonus XP for defeating higher BV opponent */
-  higherBVOpponent: 5,
-} as const;
-
-/**
  * XP costs to improve gunnery skill.
  * Key is the current skill level, value is cost to improve by 1.
  */

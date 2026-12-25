@@ -7,9 +7,9 @@ import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 import { createLegacyMarker } from '@/lib/campaign/authority/campaignAuthorityMigration';
 import { getOrCreateHostInstanceId } from '@/lib/campaign/authority/campaignHostInstance';
 import { saveCampaignRecordThroughJournal } from '@/lib/campaign/authority/campaignRecordJournalSave';
+import { OrdinaryRulesRefused } from '@/lib/campaign/authority/ordinaryCampaignRules';
 import {
   establishFastForwardCampaign,
-  FastForwardRulesRefused,
   readFastForwardBattleRules,
 } from '@/lib/campaign/fastForward/fastForwardBattleRules';
 import { buildFastForwardFixture } from '@/lib/campaign/fastForward/fastForwardFixture';
@@ -40,7 +40,7 @@ const campaign = () =>
 describe('fast-forward battle rules', () => {
   it('refuses an in-memory campaign with no saved row instead of defaulting', () => {
     expect(() => readFastForwardBattleRules(campaign().id)).toThrow(
-      FastForwardRulesRefused,
+      OrdinaryRulesRefused,
     );
   });
 
@@ -132,7 +132,7 @@ describe('fast-forward battle rules', () => {
       fixture.id,
     );
     expect(() => readFastForwardBattleRules(fixture.id)).toThrow(
-      FastForwardRulesRefused,
+      OrdinaryRulesRefused,
     );
   });
 

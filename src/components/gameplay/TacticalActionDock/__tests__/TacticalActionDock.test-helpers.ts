@@ -160,10 +160,8 @@ function makePhysicalOption(
 }
 
 export {
-  CoverLevel,
   GamePhase,
   MovementType,
-  RangeBracket,
   TacticalActionDock,
   fireEvent,
   makeCombatInfo,

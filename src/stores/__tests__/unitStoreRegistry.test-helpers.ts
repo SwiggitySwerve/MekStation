@@ -14,7 +14,6 @@ import {
   registerStore,
   hydrateOrCreateUnit,
   unregisterStore,
-  deleteUnit,
   clearAllStores,
   duplicateUnit,
   createUnitFromFullState,
@@ -323,30 +322,6 @@ describe('unitStoreRegistry', () => {
       const removed = unregisterStore('non-existent');
 
       expect(removed).toBe(false);
-    });
-  });
-
-  describe('deleteUnit()', () => {
-    it('should remove store and localStorage entry', () => {
-      const store = createAndRegisterUnit(createTestUnitOptions());
-      const unitId = store.getState().id;
-
-      // Force localStorage persistence
-      store.getState().setName('Trigger Save');
-
-      const storageKey = `megamek-unit-${unitId}`;
-
-      const deleted = deleteUnit(unitId);
-
-      expect(deleted).toBe(true);
-      expect(hasUnitStore(unitId)).toBe(false);
-      expect(mockStorage.mockStorage.getItem(storageKey)).toBeNull();
-    });
-
-    it('should return false for non-existent unit', () => {
-      const deleted = deleteUnit('non-existent');
-
-      expect(deleted).toBe(false);
     });
   });
 

@@ -216,7 +216,7 @@ describe('Battle armor catalog trooper identity acceptance', () => {
           ...rest,
         ],
       };
-      return { ...bindings, pips: pipCounts, pipCounts };
+      return { ...bindings, pipCounts };
     });
     expect(fields('achileus-light-battle-armor-wobsqd4')).toEqual([
       'troopers.column',

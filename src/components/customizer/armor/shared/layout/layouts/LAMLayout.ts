@@ -17,7 +17,7 @@ import { MechLocation } from '@/types/construction';
 
 import type { MechLayoutConfig, PartDefinition } from '../LayoutTypes';
 
-import { BIPED_CONSTRAINTS } from './BipedLayout';
+import { HUMANOID_JOINTS } from './BipedLayout';
 import {
   edgeAnchor,
   layoutConfig,
@@ -120,7 +120,7 @@ export const GEOMETRIC_LAM_LAYOUT: MechLayoutConfig = layoutConfig({
     LEFT_LEG,
     RIGHT_LEG,
   ],
-  constraints: BIPED_CONSTRAINTS,
+  constraints: HUMANOID_JOINTS,
   minGap: 5,
 });
 
@@ -141,22 +141,6 @@ export const BATTLEMECH_LAM_LAYOUT: MechLayoutConfig = layoutConfig({
     resizePart(LEFT_LEG, 40, 105),
     resizePart(RIGHT_LEG, 40, 105),
   ],
-  constraints: BIPED_CONSTRAINTS,
+  constraints: HUMANOID_JOINTS,
   minGap: 4,
 });
-
-// ============================================================================
-// All LAM Layouts
-// ============================================================================
-
-const LAM_LAYOUTS: MechLayoutConfig[] = [
-  GEOMETRIC_LAM_LAYOUT,
-  BATTLEMECH_LAM_LAYOUT,
-];
-
-/**
- * Get a LAM layout by ID
- */
-export function getLAMLayout(id: string): MechLayoutConfig | undefined {
-  return LAM_LAYOUTS.find((layout) => layout.id === id);
-}

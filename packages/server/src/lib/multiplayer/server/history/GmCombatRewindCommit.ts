@@ -54,7 +54,7 @@ import {
   type IGmCombatRewindCommitDeps,
   type IGmCombatRewindCommitRequest,
 } from './GmCombatRewindCommitTypes';
-import { matchStreamRef } from './GmCombatRewindPreview';
+import { isBelowRewindFloor, matchStreamRef } from './GmCombatRewindPreview';
 import { splitsAnOrder } from './gmRewindPoints';
 
 export {
@@ -117,10 +117,7 @@ export async function commitGmCombatRewind<TState>(
     );
   }
   const parent = deps.branches.requireBranch(stream, priorHead.branchId);
-  if (
-    request.targetRevision < parent.baseRevision ||
-    request.targetRevision < 1
-  ) {
+  if (isBelowRewindFloor(request.targetRevision, parent.baseRevision)) {
     return refuseCommit(
       'rewind-target-below-branch-base',
       `Revision ${request.targetRevision} precedes branch '${parent.branchId}' base revision ${parent.baseRevision}`,

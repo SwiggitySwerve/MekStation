@@ -119,13 +119,12 @@ function fillPairedLocations(
       );
       if (location === undefined) break;
 
-      const assigned = assignToLocation(
+      assignToLocation(
         itemAt(unhittables, unhittableIndex),
         location,
         availableByLocation,
         assignments,
       );
-      if (!assigned) break;
 
       unhittableIndex++;
       useLeft = !useLeft;
@@ -158,13 +157,6 @@ function fillSingleLocations(
   }
 
   return unhittableIndex;
-}
-
-function collectUnassigned(
-  unhittables: readonly IMountedEquipmentInstance[],
-  startIndex: number,
-): string[] {
-  return unhittables.slice(startIndex).map((eq) => eq.instanceId);
 }
 
 export function fillUnhittableSlots(
@@ -204,7 +196,7 @@ export function fillUnhittableSlots(
     availableByLocation,
     assignments,
   );
-  const unassigned = collectUnassigned(unhittables, filledIndex);
+  const unassigned = unhittables.slice(filledIndex).map((eq) => eq.instanceId);
 
   return { assignments, unassigned };
 }

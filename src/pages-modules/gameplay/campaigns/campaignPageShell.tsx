@@ -34,7 +34,9 @@ import {
 import {
   type CampaignLoadFailure,
   CampaignLoadFailurePage,
+  isFinalAnswer,
   useCampaignLoadFailure,
+  useFailedLoad,
 } from './CampaignLoadFailure';
 import { campaignRouteIdFromRouter } from './campaignRouteIdentity';
 import { useGuestRecordRefresh } from './useGuestRecordRefresh';
@@ -186,6 +188,7 @@ export function useCampaignRouteLoader({
   const baseVersion = useCampaignPersistenceStore((state) => state.baseVersion);
   const dirty = useCampaignPersistenceStore((state) => state.dirty);
   const saveRefusal = useCampaignPersistenceStore((state) => state.saveRefusal);
+  const failedLoad = useFailedLoad();
   const [requestedCampaignId, setRequestedCampaignId] = useState<string | null>(
     null,
   );
@@ -220,7 +223,9 @@ export function useCampaignRouteLoader({
     const refusedByReaderGate = isLifecycleRefusalCode(saveRefusal?.code);
     if (
       requestedCampaignId === routeCampaignId &&
-      (saveState !== 'error' || refusedByReaderGate)
+      (saveState !== 'error' ||
+        refusedByReaderGate ||
+        (!routeMatches && isFinalAnswer(failedLoad)))
     ) {
       return;
     }
@@ -240,6 +245,7 @@ export function useCampaignRouteLoader({
     baseVersion,
     campaign,
     dirty,
+    failedLoad,
     isClient,
     loadCampaign,
     rehydratedCampaignId,

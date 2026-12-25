@@ -10,8 +10,6 @@ import path from 'node:path';
 
 import { expandPattern } from '../../src/services/assets/mmDataPatterns.cjs';
 
-export { expandPattern };
-
 /**
  * @param {{ patterns: Record<string, string[]> }} config
  * @returns {string[]} paths relative to public/record-sheets/

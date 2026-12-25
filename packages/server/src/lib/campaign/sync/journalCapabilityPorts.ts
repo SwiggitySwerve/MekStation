@@ -225,7 +225,6 @@ export function bindSqliteSessionPorts(
 export function bindJournalCapabilityPorts(
   store: CapabilityTarget,
   branches: SQLiteEventHistoryBranchStore | undefined,
-  getDb: () => Database.Database = defaultCapabilityDb,
 ): void {
   Object.assign(store, {
     rewriteRecordAfterCommand: rewriteCampaignRecordAfterCommand,
@@ -249,5 +248,5 @@ export function bindJournalCapabilityPorts(
       ) => branches.transitionBranchStatus(stream, branchId, to),
     });
   }
-  bindSqliteSessionPorts(store, getDb);
+  bindSqliteSessionPorts(store);
 }

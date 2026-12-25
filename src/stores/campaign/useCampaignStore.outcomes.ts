@@ -95,40 +95,6 @@ function buildRosterDesignations(): Record<string, string> {
   return Object.fromEntries(units.map((u) => [u.unitId, u.unitName]));
 }
 
-export function dequeueCampaignOutcome(
-  get: GetCampaignStore,
-  set: SetCampaignStore,
-  matchId: string,
-): boolean {
-  const {
-    campaign,
-    pendingBattleOutcomes,
-    processedBattleIds,
-    reviewedBattleIds,
-  } = get();
-  const next = pendingBattleOutcomes.filter((o) => o.matchId !== matchId);
-  if (next.length === pendingBattleOutcomes.length) return false;
-  const nextCampaign = campaign
-    ? { ...campaign, pendingBattleOutcomes: next }
-    : null;
-  const nextErrors = { ...get().outcomeApplyErrors };
-  delete nextErrors[matchId];
-  set({
-    pendingBattleOutcomes: next,
-    campaign: nextCampaign,
-    outcomeApplyErrors: nextErrors,
-  });
-  if (nextCampaign) {
-    persistCampaignRecord(
-      nextCampaign,
-      next,
-      processedBattleIds,
-      reviewedBattleIds,
-    );
-  }
-  return true;
-}
-
 export function markCampaignBattleReviewed(
   get: GetCampaignStore,
   set: SetCampaignStore,

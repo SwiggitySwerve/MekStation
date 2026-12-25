@@ -37,6 +37,16 @@ export function mpSpentBeforeFall(
   return unit.movingOnAfterFall?.mpSpent ?? 0;
 }
 
+/** What a player reads for that MP, or null when the move was not cut short. */
+export function cutShortMoveLabel(
+  unit: Pick<IUnitGameState, 'movingOnAfterFall' | 'combatState'>,
+): string | null {
+  if (mpSpentBeforeFall(unit) === 0) return null;
+  return unit.combatState?.kind === 'vehicle'
+    ? 'the move before the sideslip'
+    : 'the move before the fall';
+}
+
 /**
  * Why an order cannot follow a fall or sideslip: it cannot jump, nor change
  * facing without moving. MegaMek refuses a jump while prone

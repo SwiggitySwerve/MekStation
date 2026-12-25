@@ -263,6 +263,27 @@ describe('#77 - the outcome inbox is a writer door too', () => {
     });
   }
 
+  it('answers a redelivered outcome duplicate when its debit is no longer affordable', async () => {
+    const host = journalHost();
+    await host.open();
+    const outcome = {
+      campaignId: CAMPAIGN_ID,
+      matchId: 'combat-twice',
+      fundsDelta: -800_000,
+      fundsReason: 'battle',
+      salvageValue: 0,
+      rosterChanges: [],
+    };
+    await expect(
+      host.commitCombatOutcomeConsequences(outcome),
+    ).resolves.toMatchObject({ kind: 'committed' });
+
+    await expect(
+      host.commitCombatOutcomeConsequences(outcome),
+    ).resolves.toEqual({ kind: 'duplicate', events: [] });
+    expect(host.getState().balance).toBe(200_000);
+  });
+
   it('serializes two outcomes committed at once', async () => {
     const host = journalHost();
     expect(host.hasCombatOutcomeInbox()).toBe(true);

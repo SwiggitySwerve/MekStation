@@ -207,7 +207,6 @@ describe('Overview build readiness', () => {
     expect(rows.slots.label).toBe('Slots');
     expect(rows.slots.status).toBe('normal');
     expect(rows.slots.severity).toBe('ok');
-    expect(rows.slots.pending).toBeUndefined();
     expect(rows.unplaced.severity).toBe('error');
     // Same title as the status panel; the sentence adds what it leaves out.
     expect(rows.unplaced.label).toBe('PPC needs a location');
@@ -322,7 +321,6 @@ describe('Overview build readiness', () => {
     const rows = byId(getReadinessRows(balanced, null));
     expect(rows.slots.sentence).toBe('62 of 78 slots filled, 16 free.');
     expect(rows.slots.severity).toBe('ok');
-    expect(rows.slots.pending).toBeUndefined();
   });
 
   it('checks the slot budget while an item is unplaced, without adding warnings', () => {

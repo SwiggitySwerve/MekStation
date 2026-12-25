@@ -701,16 +701,6 @@ export function findDifference(
   return { path: at, left: '?', right: '? (prototype or symbol keys)' };
 }
 
-/** Path to the first difference between two values, for assert messages. */
-export function firstDifference(
-  a: unknown,
-  b: unknown,
-  at = 'state',
-): string | null {
-  const diff = findDifference(a, b, at);
-  return diff ? `${diff.path}: ${diff.left} vs ${diff.right}` : null;
-}
-
 /**
  * Hard tracking checks, run at the end of every scenario:
  * 1. deriveState over the session's events deep-equals its current state;

@@ -45,14 +45,20 @@ test('metadata preflight precedes every full-generation write and leaves aliases
     new URL('./generate.mjs', import.meta.url),
     'utf8',
   );
-  const full = source.slice(source.indexOf('  const documents = new Map('));
+  // Where `needle` is in `text`; a needle that is gone fails instead of being -1.
+  const position = (text, needle) => {
+    const index = text.indexOf(needle);
+    assert.notEqual(index, -1, `generate.mjs no longer has: ${needle}`);
+    return index;
+  };
+  const fullStart = position(source, '  const documents = new Map(');
+  const full = source.slice(fullStart);
   assert(
-    full.indexOf('result.items = retainNativeTechnologyReferences') <
-      full.indexOf('write(expectationsFile'),
+    position(full, 'result.items = retainNativeTechnologyReferences') <
+      position(full, 'write(expectationsFile'),
   );
   assert(
-    source.indexOf("process.argv.includes('--aliases-only')") <
-      source.indexOf('  const documents = new Map('),
+    position(source, "process.argv.includes('--aliases-only')") < fullStart,
   );
 });
 

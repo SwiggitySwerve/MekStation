@@ -4,15 +4,7 @@
  * Tests for exporting ISerializedUnit objects to MTF (MegaMek Text Format) strings.
  */
 
-import {
-  MTFExportService,
-  getMTFExportService,
-} from '@/services/conversion/MTFExportService';
-import { getMTFParserService } from '@/services/conversion/MTFParserService';
-import {
-  type ISerializedUnit,
-  ISerializedFluff,
-} from '@/types/unit/UnitSerialization';
+import { type ISerializedUnit } from '@/types/unit/UnitSerialization';
 
 // Helper: Create Minimal Valid Unit
 // ============================================================================

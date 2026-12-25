@@ -145,9 +145,7 @@ const mockRosterState = {
   pilots: [],
   missionCount: 0,
   createMission: jest.fn(),
-  getUnitsWithReadiness: () => [],
   getMissionHistory: () => [],
-  getDeployableUnits: () => [],
 };
 jest.mock('@/stores/campaign/useCampaignRosterStore', () => ({
   useCampaignRosterStore: Object.assign(

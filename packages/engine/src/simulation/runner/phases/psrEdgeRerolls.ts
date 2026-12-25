@@ -21,6 +21,7 @@ export function resolveRunnerPSRs(options: {
   readonly d6Roller: D6Roller;
   /** The runner keeps the critical slots beside the unit. */
   readonly manifest?: CriticalSlotManifest;
+  readonly optionalRules?: readonly string[];
 }): IPSRBatchResult {
   const { unit } = options;
   return resolveAllPSRs({
@@ -33,5 +34,6 @@ export function resolveRunnerPSRs(options: {
       ...unit,
       criticalSlotManifest: options.manifest ?? unit.criticalSlotManifest,
     }),
+    optionalRules: options.optionalRules,
   });
 }

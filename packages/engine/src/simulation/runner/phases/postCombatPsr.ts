@@ -172,6 +172,7 @@ export function runPSRPhase(options: {
       pilotingSkill: unit.piloting ?? DEFAULT_PILOTING,
       d6Roller: runtime.d6Roller,
       manifest: runtime.manifestsByUnit?.get(unitId),
+      optionalRules: runtime.optionalRules,
     });
 
     emitPsrResolvedEvents({

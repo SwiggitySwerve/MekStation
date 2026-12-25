@@ -175,9 +175,7 @@ export async function runSwampLaunchContract(
       throw new Error('Launch produced no session');
     };
     let commands = 0;
-    let boundaries = 0;
     const intentIdByFirstSequence = new Map<number, string>();
-    const hostedStampCounts: number[] = [];
     async function send(
       intent: IIntent['intent'],
       side: GameSide = GameSide.Player,
@@ -231,12 +229,10 @@ export async function runSwampLaunchContract(
       // With journal authority the live session applies the committed,
       // stamped batch, so live and replay must be strictly equal.
       if (store && !authority) {
-        hostedStampCounts.push(
-          expectHostedStateWithIntentStamps(
-            live.currentState,
-            replay.currentState,
-            intentIdByFirstSequence,
-          ),
+        expectHostedStateWithIntentStamps(
+          live.currentState,
+          replay.currentState,
+          intentIdByFirstSequence,
         );
       } else
         expect(boundaryState(replay.currentState)).toStrictEqual(
@@ -278,7 +274,6 @@ export async function runSwampLaunchContract(
           ),
         ).toStrictEqual(boundaryState(live.currentState));
       }
-      boundaries += 1;
     }
     await send({ kind: 'AdvancePhase' });
     const initiativeWinner = pendingInitiativeWinner(session());
@@ -406,29 +401,14 @@ export async function runSwampLaunchContract(
       expect(loaded.kind === 'blocked' ? loaded.blockedLines : []).toEqual([]);
       if (loaded.kind !== 'loaded') throw new Error('Swamp NDJSON blocked');
       expect(loaded.events).toHaveLength(live.events.length);
-      const sourceCounts = expectLibraryRecordingSourceAtEveryBoundary(
+      expectLibraryRecordingSourceAtEveryBoundary(
         live.id,
         live.events,
         loaded.events,
         live.currentState,
         ReplaySource.Encounter,
       );
-      console.info('SWAMP_LIBRARY_SOURCE_COUNTS', JSON.stringify(sourceCounts));
     }
-    console.info(
-      'SWAMP_LAUNCH_CONTRACT',
-      JSON.stringify({
-        mode,
-        seed: SEED,
-        commands,
-        boundaries,
-        events: live.events.length,
-        automaticTriggers: trigger.length,
-        automaticResolutions: resolved.length,
-        marked: 0,
-        hostedStampCounts,
-      }),
-    );
   } finally {
     await host?.closeMatch();
     store?.close();

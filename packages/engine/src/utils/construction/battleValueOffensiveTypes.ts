@@ -41,8 +41,6 @@ export interface OffensiveBVConfig {
   jumpHeatMP?: number;
   physicalWeaponBV?: number;
   offensiveEquipmentBV?: number;
-  hasMASC?: boolean;
-  hasSupercharger?: boolean;
   hasSCM?: boolean;
 }
 
