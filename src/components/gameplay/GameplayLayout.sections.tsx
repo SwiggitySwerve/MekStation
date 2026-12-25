@@ -16,7 +16,7 @@ import type {
 import { IconButton } from '@/components/ui/IconButton';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { DEFAULT_MAP_LAYER_STATE } from '@/types/gameplay';
-import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
 import { holdStatusLines } from '@/utils/gameplay/battlearmor/swarm';
 import { isPhaseActivationEligible } from '@/utils/gameplay/unitOperability';
 
@@ -192,6 +192,8 @@ interface RecordSheetBodyProps {
   readonly heatSinks: Record<string, number>;
   readonly unitSpas: Record<string, readonly IPilotSpaSummary[]>;
   readonly visibleEvents: readonly IGameEvent[];
+  /** Heat made this turn that the Heat phase still has to add. */
+  readonly heatToCome?: number;
   /** Every unit of the battle, to name who swarms whom. */
   readonly roster?: readonly IGameUnit[];
 }
@@ -209,6 +211,7 @@ export function RecordSheetBody({
   heatSinks,
   unitSpas,
   visibleEvents,
+  heatToCome,
   roster,
 }: RecordSheetBodyProps): React.ReactElement {
   if (selectedUnitFogContact && selectedUnitInfo) {
@@ -236,7 +239,8 @@ export function RecordSheetBody({
     <RecordSheetDisplay
       // A new sheet per unit, so its counts start at that unit's history.
       key={unitId}
-      unitName={selectedUnitInfo.name}
+      // The sheet names the pilot on a line of its own.
+      unitName={selectedUnitFromSession.designName ?? selectedUnitInfo.name}
       designation={selectedUnitFromSession.unitRef}
       state={selectedUnit}
       maxArmor={maxArmor[unitId] || {}}
@@ -260,6 +264,7 @@ export function RecordSheetBody({
       spas={selectedUnitId ? (unitSpas[selectedUnitId] ?? []) : []}
       unitId={selectedUnitId ?? undefined}
       events={visibleEvents}
+      heatToCome={heatToCome}
       swarmLines={holdStatusLines(selectedUnit, roster ?? [])}
       armorPerTrooper={
         selectedUnitFromSession.battleArmorInit?.armorPointsPerTrooper

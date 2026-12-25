@@ -16,7 +16,6 @@ import { isCustomCombatReference } from '@/types/contracts/CustomCombatSnapshot'
 import {
   assertCombatFamily,
   assertFamilyCanBattle,
-  assertPlatoonCanFight,
   assertSurvivesAir,
   UnsupportedBattleUnitError,
 } from '@/types/unit/CombatUnitFamily';
@@ -95,12 +94,6 @@ async function refusal(
       adapted = adaptUnitFromData(unit, family ? { family } : {});
     }
     if (adapted) assertSurvivesAir(name, adapted, conditions);
-    if (adapted?.infantryInit)
-      assertPlatoonCanFight(
-        name,
-        conditions?.temperature,
-        adapted.infantryInit.temperatureProtection,
-      );
     return undefined;
   } catch (error) {
     if (error instanceof UnsupportedBattleUnitError) return error.message;

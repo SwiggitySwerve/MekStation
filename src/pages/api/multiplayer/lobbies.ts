@@ -25,6 +25,7 @@ import {
   type IJoinableLobby,
   type ISpectatableMatch,
 } from '@/lib/multiplayer/server/joinableLobbies';
+import { getMatchHostRegistry } from '@/lib/multiplayer/server/MatchHostRegistry';
 
 // =============================================================================
 // Response types
@@ -76,7 +77,10 @@ async function handler(
   try {
     const lobbies = await getJoinableLobbies(store);
     if (includeSpectatable) {
-      const spectatable = await getSpectatableMatches(store);
+      const spectatable = await getSpectatableMatches(store, {
+        playerId: auth.playerId,
+        isAttended: getMatchHostRegistry().isAttended,
+      });
       res.status(200).json({ lobbies, spectatable });
       return;
     }

@@ -139,6 +139,16 @@ export const LOG_KINDS = kinds({
   },
   news: { icon: 'info', word: 'News', className: 'text-cyan-400' },
   warning: { icon: 'warning', word: 'Warning', className: 'text-red-400' },
+  better: {
+    icon: 'arrow-up',
+    word: 'Improved',
+    className: 'text-emerald-400',
+  },
+  worse: {
+    icon: 'arrow-down',
+    word: 'Worsened',
+    className: 'text-red-400',
+  },
   passed: { icon: 'check', word: 'Passed', className: 'text-emerald-400' },
   failed: { icon: 'close', word: 'Failed', className: 'text-red-400' },
   gameOver: {

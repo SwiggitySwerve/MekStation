@@ -18,7 +18,7 @@ import type { IRefitPart } from './refitParts';
 
 import { shownArrival } from '../acquisition/heldDeliveries';
 import { partAvailability } from '../acquisition/partTechnology';
-import { isBarredAsExtinct } from '../acquisition/searchPlaces';
+import { asOrdered } from '../acquisition/searchPlaces';
 import {
   batchId,
   createAcquisitionRequest,
@@ -34,7 +34,7 @@ import { displayPartNames } from '../repair/partDisplayName';
 
 /** One order for each kind of part; the refit's price already paid for them. */
 export function refitRequests(
-  campaign: Pick<ICampaign, 'campaignType' | 'currentDate'>,
+  campaign: ICampaign,
   orderId: string,
   toBuy: readonly IRefitPart[],
 ): readonly IAcquisitionRequest[] {
@@ -49,14 +49,17 @@ export function refitRequests(
   }
   const year = campaign.currentDate.getUTCFullYear();
   return Array.from(wanted, ([partId, { name, quantity }]) => ({
-    ...createAcquisitionRequest({
-      partId,
-      partName: name,
-      quantity,
-      availability:
-        partAvailability(campaign, partId, year) ?? DEFAULT_PART_AVAILABILITY,
-      isConsumable: BIN_PART.test(partId),
-    }),
+    ...asOrdered(
+      campaign,
+      createAcquisitionRequest({
+        partId,
+        partName: name,
+        quantity,
+        availability:
+          partAvailability(campaign, partId, year) ?? DEFAULT_PART_AVAILABILITY,
+        isConsumable: BIN_PART.test(partId),
+      }),
+    ),
     refitOrderId: orderId,
   }));
 }
@@ -72,7 +75,7 @@ export const barredParts = (
 ): readonly string[] =>
   campaign.options.useAcquisitionSystem
     ? refitRequests(campaign, '', toBuy)
-        .filter((one) => isBarredAsExtinct(campaign, one, campaign.currentDate))
+        .filter(({ barredWhenOrdered }) => barredWhenOrdered)
         .map(({ partName }) => displayPartNames(partName))
     : [];
 
@@ -123,13 +126,9 @@ export const sparesOnTheWay = (
     .filter(
       ({ status, refitOrderId }) => status === 'in_transit' && !refitOrderId,
     )
-    .map(({ id, partId, partName, quantity }) => ({
-      inventoryId: id,
-      partId,
-      partName,
-      quantity,
-      source: 'acquisition',
-      acquiredAt: '',
+    .map((order) => ({
+      ...deliveredLot(order, new Date(0)),
+      inventoryId: order.id,
     }));
 
 /** Batch ids count searches from 0; a refit's share of an order starts here. */

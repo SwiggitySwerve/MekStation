@@ -8,6 +8,8 @@ import {
   intentHasForbiddenDiceField,
   type IClientMessage,
   type IErrorCode,
+  MATCH_LOAD_FAILED,
+  MATCH_RECORD_UNREADABLE,
 } from '@/types/multiplayer/Protocol';
 
 import type { ServerMatchHost } from './ServerMatchHost';
@@ -21,6 +23,7 @@ import {
 } from './campaignSocketFrames';
 import {
   getMatchHostRegistry,
+  isUnreadableRecord,
   type MatchHostRegistry,
 } from './MatchHostRegistry';
 
@@ -37,6 +40,7 @@ type HostLike = Pick<
   | 'handleSessionJoin'
   | 'handleDeliveryAck'
   | 'handleIntent'
+  | 'noteHeartbeat'
   | 'noteInbound'
   | 'notePong'
   | 'releaseConnection'
@@ -141,7 +145,19 @@ export async function bindMultiplayerSocketConnection({
   socket.on('error', cleanupBoundSocket);
 
   const options = diceSeed != null ? { diceSeed } : {};
-  const host = await registry.getOrCreate(matchId, options);
+  let host: HostLike | null;
+  try {
+    host = await registry.getOrCreate(matchId, options);
+  } catch (error) {
+    // No Error frame: the page says itself that it tries again.
+    logger.error(`[mp-socket] could not load matchId=${matchId}`, error);
+    const reason = isUnreadableRecord(error)
+      ? MATCH_RECORD_UNREADABLE
+      : MATCH_LOAD_FAILED;
+    send(socket, closeFrame(matchId, 'INTERNAL_ERROR', reason));
+    socket.close(1011, reason);
+    return null;
+  }
   if (!host) {
     const refusal = refusalForMissingHost(registry, matchId);
     send(socket, intentRefusalMessage(matchId, refusal.code, refusal.reason));
@@ -314,6 +330,7 @@ async function dispatchEnvelope({
 }: IDispatchEnvelopeDeps): Promise<void> {
   switch (envelope.kind) {
     case 'Heartbeat':
+      host.noteHeartbeat(socket, envelope.ts);
       return;
     case 'DeliveryAck':
       // The receipt moves only the VERIFIED principal's own row - the

@@ -60,7 +60,7 @@ describe('home door route table', () => {
   it('reaches exactly the listed routes for a co-op campaign', () => {
     // Routes that need a query are in homeDoorPolicy.test.ts.
     expect(
-      reachable({ matchId: 'match-1', roomCode: ROOM, campaignId: ROOM }),
+      reachable({ matchId: ROOM, roomCode: ROOM, campaignId: ROOM }),
     ).toEqual([
       `GET /api/campaigns/${ROOM}/assigned-design`,
       `GET /api/campaigns/${ROOM}/head`,
@@ -70,6 +70,7 @@ describe('home door route table', () => {
       `GET /api/encounters/${ROOM}/validate`,
       'GET /api/encounters/other/validate',
       'GET /api/encounters',
+      `GET /api/multiplayer/matches/${ROOM}/participants`,
       'GET /api/units/custom/combat-catalog',
       'GET /api/units',
     ]);

@@ -1,7 +1,7 @@
 {
   "genesisSource": "fast-forward:economy-midcampaign",
-  "mintedAt": "2026-12-25T09:49:58.808Z",
-  "baseCommit": "0a4fb4b4130b7bebcb12f4410c41e876da7ae272",
+  "mintedAt": "2026-12-25T16:29:14.665Z",
+  "baseCommit": "b80a4a44f1f2041a162929107742592771d116b3",
   "invariantSummary": {
     "battles": [
       {

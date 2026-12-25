@@ -14,6 +14,7 @@
  */
 
 import type { CarriedCriticalHit } from '@/types/gameplay/CampaignCondition';
+import type { MechCrewType } from '@/types/pilot/MechCrewType';
 
 import type { CampaignPersonnelRole } from './enums/CampaignPersonnelRole';
 
@@ -131,12 +132,25 @@ export interface IUnitNewPrice {
    */
   readonly enginePart?: string;
   /**
+   * What stores call a 'Mech's own gyro, cockpit and frames. Absent in older
+   * saves, for which each load reads them again (`knownSpares.ts`).
+   */
+  readonly spares?: IUnitSpares;
+  /**
    * The part name of a squad's own suit (`smallUnitParts.ts`). Absent in older
    * saves until a load fills it.
    */
   readonly suitPart?: string;
   /** Absent in older saves until a load fills it. */
   readonly upkeep?: IUnitUpkeepFacts;
+}
+
+/** Part names by `spareSystem.ts`; one the design does not tell is absent. */
+export interface IUnitSpares {
+  readonly gyro?: string;
+  readonly cockpit?: string;
+  /** Without the location, which goes in front. */
+  readonly frame?: string;
 }
 
 /** What a unit's design says about the cost of keeping it. */
@@ -246,6 +260,11 @@ export interface IUnitMaxState {
    * older saves until a load fills it, and when it cannot be derived.
    */
   readonly crewSize?: number;
+  /**
+   * Whom a 'Mech's cockpit seats; null for one pilot. Absent for other units
+   * and in older saves, for which it is read again (`knownMechCrews.ts`).
+   */
+  readonly mechCrew?: MechCrewType | null;
   /**
    * Field kitchens a vehicle or conventional aircraft mounts
    * (`facilitiesOf`). Absent on other units, and on older saves until a

@@ -28,15 +28,17 @@ const desk: ISoloOperationDesk = {
 function setup(overrides: Partial<ISoloOperationDesk> = {}, busy = false) {
   const onAssign = jest.fn();
   const onUnassign = jest.fn();
+  const onReseat = jest.fn();
   const view = render(
     <SoloAssignmentPanel
       desk={{ ...desk, ...overrides }}
       busy={busy}
       onAssign={onAssign}
       onUnassign={onUnassign}
+      onReseat={onReseat}
     />,
   );
-  return { onAssign, onUnassign, ...view };
+  return { onAssign, onUnassign, onReseat, ...view };
 }
 
 const unitSelect = () => screen.getByLabelText('Unit');
@@ -158,6 +160,12 @@ describe('SoloAssignmentPanel', () => {
     expect(screen.queryByRole('button', { name: /^Assign/ })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Unassign Gil Moss' }));
     expect(full.onUnassign).toHaveBeenCalledWith('p-gil');
+    // Whoever drives is offered no swap.
+    expect(screen.getAllByRole('button', { name: /^Swap/ })).toHaveLength(1);
+    await user.click(
+      screen.getByRole('button', { name: 'Swap Gil Moss to Driver' }),
+    );
+    expect(full.onReseat).toHaveBeenCalledWith('u-locust', ['p-gil', 'p-tom']);
   });
 
   it('locks every control while a send is running', () => {
@@ -194,6 +202,7 @@ describe('SoloAssignmentPanel', () => {
         busy={false}
         onAssign={onAssign}
         onUnassign={jest.fn()}
+        onReseat={jest.fn()}
       />,
     );
     await user.selectOptions(unitSelect(), 'u-locust');
@@ -214,6 +223,7 @@ describe('SoloAssignmentPanel', () => {
         busy={false}
         onAssign={onAssign}
         onUnassign={jest.fn()}
+        onReseat={jest.fn()}
       />,
     );
     expect(optionLabels(pilotSelect())).toEqual([

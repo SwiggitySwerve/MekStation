@@ -194,7 +194,7 @@ export function selectUnitReadiness({
       code: 'unit_record_missing',
       severity: 'blocker',
       subjectId: unit.unitId,
-      message: 'Unit is missing from the authoritative roster.',
+      message: "This unit is no longer in the campaign's roster.",
     });
   const blockingRepairTickets = repairTickets.filter(
     (ticket) => ticket.status === 'in-progress',

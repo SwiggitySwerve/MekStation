@@ -98,6 +98,17 @@ export interface IDesk {
     pointsToRestore?: number;
   }[];
   transactions: unknown[];
+  unitMarket?: {
+    offers: {
+      id: string;
+      unitId: string;
+      unitName: string;
+      marketType: string;
+      baseCost: number;
+      pricePercent: number;
+    }[];
+    onTheWay: { unitId: string; unitName: string; arrivesOn: string }[];
+  };
   rules: { recorded: IRules };
 }
 export function pilotOf(desk: IDesk, pilotId: string): IDesk['pilots'][number] {
@@ -227,7 +238,10 @@ export function command<Kind extends RequestKind, Status extends number = 200>(
   return after(page, kind, () => button(page, label).click(), status);
 }
 
-export async function createCompany(page: Page): Promise<IDesk> {
+export async function createCompany(
+  page: Page,
+  preset: 'standard' | 'casual' = 'standard',
+): Promise<IDesk> {
   await page.goto('/gameplay/campaigns/create', {
     waitUntil: 'domcontentloaded',
     timeout: 90_000,
@@ -237,6 +251,7 @@ export async function createCompany(page: Page): Promise<IDesk> {
   const next = page.getByTestId('wizard-next-btn');
   await next.click();
   await next.click();
+  await page.getByTestId(`template-${preset}`).click();
   await page.getByRole('radio', { name: '0', exact: true }).check();
   await page.getByRole('radio', { name: 'Stack', exact: true }).check();
   await page.getByRole('textbox', { name: 'Preset Name' }).fill('Valley rules');

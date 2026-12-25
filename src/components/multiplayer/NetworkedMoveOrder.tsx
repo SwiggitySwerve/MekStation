@@ -28,7 +28,7 @@ import {
   type Facing,
   type IMovementCapability,
 } from '@/types/gameplay';
-import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
 import { shakeOffSwarmOffer } from '@/utils/gameplay/battlearmor/swarmShakeOff';
 import { validateCommitReadiness } from '@/utils/gameplay/movement/commitValidationContext';
 import { validateProneTurn } from '@/utils/gameplay/movement/proneTurn';

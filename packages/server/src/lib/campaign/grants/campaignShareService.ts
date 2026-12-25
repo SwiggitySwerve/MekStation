@@ -27,6 +27,7 @@ import type { ICampaignGrant } from '@/lib/campaign/grants/ICampaignGrantStore';
 
 import { evaluateSourceMutationGate } from '@/lib/campaign/authority/campaignAuthority';
 import { CampaignGrantError } from '@/lib/campaign/grants/ICampaignGrantStore';
+import { removeCampaignPlayer } from '@/lib/multiplayer/server/removeCampaignPlayer';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 import {
   campaignHasAnyActiveSeat,
@@ -43,6 +44,7 @@ export type CampaignShareRefusalReason =
   | 'not-source'
   | 'not-campaign-gm'
   | 'solo-workspace'
+  | 'player-not-removed'
   | 'invalid-request';
 
 export type CampaignShareResult<T> =
@@ -219,14 +221,19 @@ export function listShareGrants(
 /**
  * Revokes one grant. Revocation is a mutation of who may read the
  * campaign, so it carries the same source-only gate as issuing.
+ *
+ * A holder who plays in a running session of the campaign is removed from it
+ * first: a seat alone lets them back in, so the grant stays open, and its
+ * Revoke on offer, until the seat is gone. Asking again after that answers
+ * with the revoked grant.
  */
-export function revokeShareGrant(
+export async function revokeShareGrant(
   db: Database.Database,
   campaignId: string,
   grantId: string,
   revokedAt: string,
   callerId: string,
-): CampaignShareResult<ICampaignGrant> {
+): Promise<CampaignShareResult<ICampaignGrant>> {
   const owned = requireSourceCampaign(db, campaignId);
   if (owned.kind !== 'ok') return owned;
   const authorized = requireCampaignGm(campaignId, callerId);
@@ -244,5 +251,11 @@ export function revokeShareGrant(
     // them apart would let a caller probe which grant ids exist.
     return { kind: 'refused', reason: 'invalid-request' };
   }
+  const player = await removeCampaignPlayer(campaignId, existing.participantId);
+  if (player === 'refused') {
+    return { kind: 'refused', reason: 'player-not-removed' };
+  }
+  const current = player === 'removed' ? store.getGrant(grantId) : null;
+  if (current?.revokedAt) return { kind: 'ok', value: current };
   return writeGrant(() => store.revokeGrant(grantId, revokedAt));
 }

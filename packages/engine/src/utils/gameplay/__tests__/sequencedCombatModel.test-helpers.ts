@@ -87,17 +87,10 @@ export const COMBAT_TRANSITION_INVARIANTS: readonly CombatTransition[] = [
   },
 ];
 
-export interface ICombatModelOptions {
-  /** Negative control that runs just the common checks and fixed-dice replay. */
-  readonly omitCasualtyChecks?: boolean;
-}
-
 export function combatModelSpec(
   model: ICombatModelBounds,
-  options: ICombatModelOptions = {},
   onState: (state: ITurnModelState) => void = () => undefined,
 ): IStateMachineSpec<ITurnModelState, CombatAction> {
-  const extra = options.omitCasualtyChecks ? undefined : oracleFailure;
   return {
     initialState: initialCombatState(),
     actions: (state) => enabledCombatActions(model, state.session),
@@ -113,11 +106,9 @@ export function combatModelSpec(
       return next;
     },
     stateKey: (state) => state.session.events.map(eventKey).join('\n'),
-    invariants: extra
-      ? [...STATE_INVARIANTS, ...COMBAT_STATE_INVARIANTS]
-      : STATE_INVARIANTS,
+    invariants: [...STATE_INVARIANTS, ...COMBAT_STATE_INVARIANTS],
     transitionInvariants: [
-      ...turnTransitions(extra),
+      ...turnTransitions(oracleFailure),
       ...COMBAT_TRANSITION_INVARIANTS,
     ],
     isTerminal: (state) => isCombatTerminal(model, state.session),
@@ -150,16 +141,13 @@ export function openingKey(
 }
 
 /** Runs the checker; the checker alone owns exploration order and limits. */
-export function exploreCombatModel(
-  model: ICombatModelBounds,
-  options: ICombatModelOptions = {},
-): {
+export function exploreCombatModel(model: ICombatModelBounds): {
   result: ModelCheckResult<ITurnModelState, CombatAction>;
   coverage: ICombatCoverage;
 } {
   const openings = new Set<string>();
   const terminals = new Map<string, IGameSession>();
-  const spec = combatModelSpec(model, options, ({ session }) => {
+  const spec = combatModelSpec(model, ({ session }) => {
     const { turn, phase, firstMover } = session.currentState;
     const opened = session.events.at(-1)?.type === Event.PhaseChanged;
     if (opened && firstMover && ACTION_PHASES.has(phase))

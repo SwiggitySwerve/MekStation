@@ -19,6 +19,7 @@ import {
 } from '@/utils/gameplay/gameSessionCore';
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
 import { setHex } from '@/utils/gameplay/movement/__tests__/reachable.test-helpers';
+import { declaredMovementHeatForUnit } from '@/utils/gameplay/movement/declaredHeat';
 import { chooseFirstMover } from '@/utils/gameplay/turnSequence';
 
 function fixture(
@@ -158,7 +159,9 @@ it('forecasts a turn on paved ground for Run only, with the exact declaration co
     additionalModifier: triggered.additionalModifier,
     targetNumber: 5 + triggered.additionalModifier,
   });
-  expect(result.currentState.units.p.heat).toBe(run?.heatGenerated);
+  expect(declaredMovementHeatForUnit(result.events, 'p')).toBe(
+    run?.heatGenerated,
+  );
   expect(result.currentState.units.p.facing).toBe(Facing.Northeast);
   expect(
     commit(MovementType.Walk).events.filter(

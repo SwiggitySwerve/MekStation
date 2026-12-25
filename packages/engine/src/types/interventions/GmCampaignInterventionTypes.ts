@@ -77,12 +77,28 @@ export interface IGmCampaignBaseUnitStateCorrection {
   readonly removeConfiguration?: boolean;
 }
 
+/**
+ * New values for a unit's condition between battles, by location or ammunition
+ * bin; what is left out stays. It is never stored: its effects are a
+ * 'base-unit-state' and the 'repair-ticket' ones that follow from it.
+ */
+export interface IGmCampaignUnitConditionCorrection {
+  readonly family: 'unit-condition';
+  readonly unitId: string;
+  readonly armor?: Readonly<Record<string, number>>;
+  readonly structure?: Readonly<Record<string, number>>;
+  readonly ammo?: Readonly<Record<string, number>>;
+  /** Makes a unit that cannot fight ready for battle. */
+  readonly setReady?: boolean;
+}
+
 export type GmCampaignInterventionCorrection =
   | IGmCampaignSalvageAllocationCorrection
   | IGmCampaignRepairTicketCorrection
   | IGmCampaignFundsTransactionCorrection
   | IGmCampaignInventoryLotCorrection
-  | IGmCampaignBaseUnitStateCorrection;
+  | IGmCampaignBaseUnitStateCorrection
+  | IGmCampaignUnitConditionCorrection;
 
 export interface IGmCampaignInterventionCommandPayload {
   readonly correction: GmCampaignInterventionCorrection;

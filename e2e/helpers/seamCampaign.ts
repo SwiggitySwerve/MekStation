@@ -72,8 +72,8 @@ export async function createUniqueSeamCampaign(
 /**
  * Click the FIRST available `add-unit-*` wizard template button twice —
  * guaranteeing two roster units share one canonical `unitRef` — plus one
- * click each on the next `extraTemplates` distinct templates, then add
- * and assign one pilot per unit. Returns the total unit count added.
+ * click each on the next `extraTemplates` distinct templates and one on the
+ * saved design named `savedDesign`, then add and assign one pilot per unit. Returns the total unit count added.
  *
  * WHY not `createCampaignViaWizard`'s own roster step (design D3's
  * mirrored-ref requirement, W2 group 4): that step cycles
@@ -92,10 +92,11 @@ export async function createUniqueSeamCampaign(
 export async function addMirroredCanonicalRefRosterUnits(
   page: Page,
   extraTemplates = 0,
+  savedDesign?: string,
 ): Promise<number> {
   const addUnitButtons = page.locator('[data-testid^="add-unit-"]');
   await expect(addUnitButtons.first()).toBeVisible({ timeout: 10_000 });
-  const totalUnits = 2 + extraTemplates;
+  const totalUnits = 2 + extraTemplates + (savedDesign ? 1 : 0);
 
   // The mirrored pair: same template, distinct roster entries.
   await addUnitButtons.nth(0).click();
@@ -104,6 +105,10 @@ export async function addMirroredCanonicalRefRosterUnits(
   for (let index = 0; index < extraTemplates; index += 1) {
     await addUnitButtons.nth(index + 1).click();
   }
+  if (savedDesign)
+    await page
+      .getByRole('button', { name: `Add saved design ${savedDesign}` })
+      .click();
 
   for (let index = 0; index < totalUnits; index += 1) {
     await page.getByTestId('add-pilot-btn').click();
@@ -127,6 +132,8 @@ export interface MirroredRosterCampaignOptions {
    * inside the 4-unit mission-readiness launch cap).
    */
   readonly extraTemplates?: number;
+  /** Name of a design in the library that joins as the last unit. */
+  readonly savedDesign?: string;
 }
 
 /**
@@ -178,7 +185,11 @@ export async function createUniqueSeamCampaignWithMirroredRoster(
     page.getByRole('heading', { name: 'Configure Roster' }),
   ).toBeVisible();
 
-  await addMirroredCanonicalRefRosterUnits(page, options.extraTemplates ?? 0);
+  await addMirroredCanonicalRefRosterUnits(
+    page,
+    options.extraTemplates ?? 0,
+    options.savedDesign,
+  );
 
   await page.getByTestId('wizard-next-btn').click();
   await expect(
@@ -280,6 +291,51 @@ export async function launchSelectedRosterToPreBattle(
     encounterId: encounterIdFromUrl(page),
     preBattleUrl: page.url(),
   };
+}
+
+/**
+ * The units both forces of a launched encounter hold. The player's side must
+ * be the `playerUnits` sent. The enemy is drawn by Battle Value with the
+ * campaign's id in the seed, so a new campaign meets one, two or more units.
+ */
+export async function launchedForces(
+  page: Page,
+  encounterId: string,
+  playerUnits: number,
+): Promise<{ readonly forceIds: readonly string[]; readonly units: number }> {
+  const read = async <T>(path: string): Promise<T> => {
+    const response = await page.request.get(path);
+    expect(
+      response.ok(),
+      `GET ${path} returned ${response.status()}`,
+    ).toBeTruthy();
+    return (await response.json()) as T;
+  };
+  const { encounter } = await read<{
+    readonly encounter: Record<
+      'playerForce' | 'opponentForce',
+      { readonly forceId: string }
+    >;
+  }>(`/api/encounters/${encodeURIComponent(encounterId)}`);
+  const forceIds = [
+    encounter.playerForce.forceId,
+    encounter.opponentForce.forceId,
+  ];
+  const [player, enemy] = await Promise.all(
+    forceIds.map(async (id) => {
+      const { force } = await read<{
+        readonly force: {
+          readonly assignments: readonly { readonly unitId: string | null }[];
+        };
+      }>(`/api/forces/${encodeURIComponent(id)}`);
+      return force.assignments.filter(({ unitId }) => unitId).length;
+    }),
+  );
+  expect(player, 'every selected unit is in the launched force').toBe(
+    playerUnits,
+  );
+  expect(enemy, 'the battle has an enemy').toBeGreaterThan(0);
+  return { forceIds, units: player + enemy };
 }
 
 function encounterIdFromUrl(page: Page): string {

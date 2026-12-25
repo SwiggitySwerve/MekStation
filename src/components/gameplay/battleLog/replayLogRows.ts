@@ -159,9 +159,10 @@ function mapUnits(
     (opening?.payload as IGameCreatedPayload | undefined)?.units ?? []
   ).filter((unit) => unit && Object.hasOwn(names, unit.id));
   const labels = deriveLabelNames(
-    units.map(({ id, name, side }) => ({
+    units.map(({ id, name, designName, side }) => ({
       unitId: id,
       name,
+      designName,
       side,
       designation: name,
     })),

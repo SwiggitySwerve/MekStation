@@ -4,6 +4,7 @@ import {
   type IMovementInterruptedPayload,
 } from '@/types/gameplay';
 
+import { heatWithMove } from '../movement/declaredHeat';
 import { turretFacingAfterChassisTurn } from '../vehicleFiringArc';
 
 /**
@@ -54,10 +55,7 @@ export function applyMovementInterrupted(
               sprintedThisTurn: payload.movementType === MovementType.Sprint,
             }
           : {}),
-        // The runner adds movement heat in the Heat phase (actionLocking.ts).
-        ...(payload.heatChange !== undefined && !state.directResolution
-          ? { heat: unit.heat + payload.heatChange }
-          : {}),
+        heat: heatWithMove(state, unit, payload.heatChange ?? 0),
         ...(payload.cause === 'skid' ? { skiddedThisTurn: true } : {}),
         // A screen told of the order after the fall would otherwise stand it up.
         ...(payload.cause === 'fall' ? { prone: true } : {}),
