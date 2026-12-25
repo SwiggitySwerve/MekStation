@@ -1,5 +1,6 @@
 /**
- * What kind of battle it is. The units come on the next page, so this form
+ * What kind of battle it is. The units come on the next page, or in the lobby
+ * with hidden information, so this form
  * has the same height for every team size.
  *
  * Sizes come from the layout table the server seats players by, and the
@@ -11,6 +12,7 @@ import type { TeamLayout } from '@/types/multiplayer/Lobby';
 import { BattleConditionsControls } from '@/components/gameplay/BattleConditionsControls';
 import { Button, Checkbox, Input, Notice, Select } from '@/components/ui';
 import { Disclosure } from '@/components/ui/Disclosure';
+import { describeBattleConditions } from '@/constants/scenario/battleConditions';
 import {
   CORE_RULES,
   CORE_RULES_HEADING,
@@ -29,6 +31,7 @@ import {
 } from '@/types/multiplayer/Lobby';
 import {
   canHideInformation,
+  hidesInformation,
   HIDDEN_INFORMATION_HELP,
   HIDDEN_INFORMATION_NEEDS_TWO_SIDES,
   HIDDEN_INFORMATION_OPTIONS,
@@ -36,6 +39,8 @@ import {
 import {
   MINEFIELD_HELP,
   MINEFIELD_OPTIONS,
+  minefieldSettingOf,
+  minefieldSummary,
 } from '@/utils/gameplay/minefields/minefieldSetting';
 
 import {
@@ -50,7 +55,7 @@ import { teamSize } from './teamSize';
 export interface ICreateMatchFormProps {
   readonly draft: IMatchDraft;
   readonly onChange: (patch: Partial<IMatchDraft>) => void;
-  /** Goes on to the units. */
+  /** Goes on to the units, or creates the match when they come later. */
   readonly onSubmit: () => void;
   readonly busy?: boolean;
   readonly error?: string | null;
@@ -74,6 +79,17 @@ const PLAYER_LIMITS = `${Math.min(...SEATS)} to ${Math.max(...SEATS)} seats, up 
 
 const MAP_RADIUS = { min: 4, max: 20 };
 const TURN_LIMIT = { min: 5, max: 50 };
+
+/** The heading of the folded conditions, with what is set in them. */
+function conditionsTitle({ conditions, minefields }: IMatchDraft): string {
+  const chosen = [
+    minefieldSummary(minefieldSettingOf(minefields ?? '')),
+    conditions &&
+      Object.keys(conditions).length > 0 &&
+      describeBattleConditions(conditions),
+  ].filter(Boolean);
+  return ['Battle Conditions', ...chosen].join(' · ');
+}
 
 export function CreateMatchForm({
   draft,
@@ -176,20 +192,22 @@ export function CreateMatchForm({
           onChange={(e) => onChange({ customObjective: e.target.value })}
         />
       )}
-      <Select
-        id="cm-minefields"
-        label="Minefields"
-        description={<span className="text-sm">{MINEFIELD_HELP}</span>}
-        variant="compact"
-        value={draft.minefields ?? ''}
-        onChange={(e) => onChange({ minefields: e.target.value })}
-        options={[...MINEFIELD_OPTIONS]}
-      />
-      <Disclosure title="Battle Conditions">
-        <BattleConditionsControls
-          conditions={draft.conditions}
-          onChange={(conditions) => onChange({ conditions })}
-        />
+      <Disclosure title={conditionsTitle(draft)}>
+        <div className="space-y-4">
+          <Select
+            id="cm-minefields"
+            label="Minefields"
+            description={<span className="text-sm">{MINEFIELD_HELP}</span>}
+            variant="compact"
+            value={draft.minefields ?? ''}
+            onChange={(e) => onChange({ minefields: e.target.value })}
+            options={[...MINEFIELD_OPTIONS]}
+          />
+          <BattleConditionsControls
+            conditions={draft.conditions}
+            onChange={(conditions) => onChange({ conditions })}
+          />
+        </div>
       </Disclosure>
       <Select
         id="cm-hiddenInformation"
@@ -229,7 +247,7 @@ export function CreateMatchForm({
         fullWidth
         disabled={busy}
       >
-        Choose Units
+        {hidesInformation(draft) ? 'Create Match' : 'Choose Units'}
       </Button>
     </form>
   );

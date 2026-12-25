@@ -7,9 +7,7 @@ import {
   PROBABILITY_TABLE,
   RangeBracket,
   calculateToHit,
-  calculateToHitFromContext,
   createTestAttackerState,
-  createTestCombatContext,
   createTestTargetState,
 } from './toHit.test-helpers';
 
@@ -160,48 +158,5 @@ describe('calculateToHit', () => {
 
     // Gunnery 3 + Extreme 6 + Walk 1 + TMM 2 (5 hexes) = 12
     expect(result.finalToHit).toBe(12);
-  });
-});
-
-// =============================================================================
-// calculateToHitFromContext Tests
-// =============================================================================
-
-describe('calculateToHitFromContext', () => {
-  it('should calculate to-hit from combat context', () => {
-    const context = createTestCombatContext({
-      attacker: createTestAttackerState({ gunnery: 4 }),
-      target: createTestTargetState(),
-      range: 3,
-    });
-    const result = calculateToHitFromContext(context);
-
-    // Should use default ranges (3, 6, 15) - range 3 is Short
-    expect(result.finalToHit).toBe(4);
-  });
-
-  it('should determine range bracket automatically', () => {
-    const context = createTestCombatContext({
-      attacker: createTestAttackerState({ gunnery: 4 }),
-      target: createTestTargetState(),
-      range: 5,
-    });
-    const result = calculateToHitFromContext(context);
-
-    // Range 5 with default short=3 should be Medium (+2)
-    // Gunnery 4 + Medium 2 = 6
-    expect(result.finalToHit).toBe(6);
-  });
-
-  it('should apply minimum range when provided', () => {
-    const context = createTestCombatContext({
-      attacker: createTestAttackerState({ gunnery: 4 }),
-      target: createTestTargetState(),
-      range: 2,
-    });
-    const result = calculateToHitFromContext(context, 5);
-
-    // Gunnery 4 + Min range penalty 4 = 8
-    expect(result.finalToHit).toBe(8);
   });
 });

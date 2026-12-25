@@ -135,9 +135,10 @@ describe('declared affected families', () => {
     // Advancing time moves the date; the repair ticket burns hours. Both
     // families are declared, and every declared family is in the closed
     // vocabulary.
-    expect(result.affectedFamilies).toContain('date');
-    expect(result.affectedFamilies).toContain('repairs');
-    for (const family of result.affectedFamilies) {
+    const families = declareAffectedFamilies(state.id, result.changedStateRefs);
+    expect(families).toContain('date');
+    expect(families).toContain('repairs');
+    for (const family of families) {
       expect(CAMPAIGN_AFFECTED_FAMILIES).toContain(family);
     }
   });

@@ -5,7 +5,6 @@ import type { CampaignArtifactUseReader } from '@/lib/interventions/GmCampaignAr
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 import type {
   ICampaignClientMessage,
-  IErrorCode,
   IServerMessage,
 } from '@/types/multiplayer/Protocol';
 
@@ -46,7 +45,12 @@ import {
   createCampaignReplicaStoreFromSqlite,
 } from './campaignGrantChannelDeps';
 import { getCampaignHostRegistry } from './CampaignHostRegistry';
-import { errorFrame, send } from './campaignSocketFrames';
+import {
+  errorFrame,
+  parseJsonPayload,
+  send,
+  typedCloser,
+} from './campaignSocketFrames';
 import { refusedWhileCampaignRebuilding } from './campaignSyncRebuildAdmission';
 import { getDefaultMatchStore } from './getDefaultMatchStore';
 import {
@@ -185,6 +189,8 @@ const UNKNOWN_CAMPAIGN_MATCH = {
   reason: 'unknown-campaign-match',
 } as const;
 
+// This binder's Error frames carry the reason as given.
+const closeWithTypedError = typedCloser(errorFrame);
 /** Each socket's latest join; it resolves once the join has been answered. */
 const joinsBySocket = new WeakMap<object, Promise<void>>();
 const socketsByMatch = new Map<string, Set<IWireCampaignSocket>>();
@@ -489,23 +495,10 @@ async function handleInbound({
   }
 }
 
-interface IDispatchCampaignEnvelopeDeps {
-  envelope: ICampaignClientMessage;
-  socket: IWireCampaignSocket;
-  entry: ICampaignHostRegistryEntry;
-  matchId: string;
-  verifiedPlayerId: string;
-  cleanup: () => void;
-  cleanupFns: Set<() => void>;
-  boundGrants: Map<string, IBoundGrantSession>;
-  logger: Pick<Console, 'error' | 'warn' | 'log'>;
-  grantChannel?: ICampaignGrantChannelDeps | null;
-  grantLiveSource?: ICampaignGrantLiveSource;
-  replicaStore?: SQLiteCampaignReplicaStore | null;
-  roomCodeGrantIssuer?: ICampaignGrantSigner;
-  membership?: ICampaignSessionMembershipPort | null;
-  artifactUse?: CampaignArtifactUseReader;
-}
+type IDispatchCampaignEnvelopeDeps = Omit<
+  IHandleInboundDeps,
+  'data' | 'lifecycle'
+> & { envelope: ICampaignClientMessage };
 
 async function dispatchCampaignEnvelope({
   envelope,
@@ -1190,40 +1183,56 @@ async function handleCampaignJoin({
     return;
   }
 
+  // No fallback to `entry.roomCode`. Substituting the session's OWN
+  // code for a missing one made omitting the invite equivalent to
+  // presenting the correct invite, so any authenticated player who knew
+  // the match id could join a campaign they were never invited to - the
+  // room code protected nothing against them. A newcomer must present a
+  // code; a durable member never reaches here, because the membership
+  // path above already admitted them. Presenting the CURRENT invite is
+  // also what distinguishes a returning guest (quoting `lastSeq`) from
+  // anyone who merely knows the match id.
+  // Seat before stream. The durable seat is claimed, and only then does
+  // resyncGuest or joinGuest hydrate - a refused newcomer must never
+  // leave with the baseline in hand. The store's bind transaction stays
+  // the single authority on seat count (two newcomers racing for the
+  // last seat are separated by the database, not by this pre-check),
+  // and a bound-but-unstreamed member is simply a durable member: a
+  // transient stream failure does not unseat them, and their retry
+  // takes the membership path.
+  const issuedInvite = entry.syncSession.getRoomCode();
+  if (
+    issuedInvite === null ||
+    normalizeRoomCode(envelope.roomCode ?? '') !== issuedInvite
+  ) {
+    send(socket, errorFrame(matchId, 'UNKNOWN_MATCH', 'unknown-room-code'));
+    return;
+  }
+  // The resync arm below is only reached when the grant/replica route
+  // fell back (for example explicit unavailable adapters). It can
+  // therefore be a never-bound newcomer even though the grant route
+  // binds seats, so the durable seat is reserved before it streams.
+  const seat = membership?.bind({
+    campaignId: entry.campaignId,
+    sessionId: matchId,
+    participantId: verifiedPlayerId,
+    seat: 'player',
+  });
+  if (seat?.kind === 'tactical-seats-full') {
+    send(
+      socket,
+      errorFrame(matchId, 'AUTH_REJECTED', 'campaign-tactical-seats-full'),
+    );
+    return;
+  }
+
   // A rejoiner quoting `lastSeq` gets the missing tail (or a fresh
   // snapshot past RESYNC_SNAPSHOT_GAP) instead of a full re-join. The
-  // code check matches the newcomer rule below - presenting the CURRENT
-  // invite is what distinguishes a returning guest from anyone who
-  // merely knows the match id. The verified playerId rides along so the
-  // frames this path streams raise the participant's delivered
-  // watermark; their convergence still requires their OWN ack of what
-  // arrived (`resyncGuest` deliberately never reseeds `acknowledged`).
+  // verified playerId rides along so the frames this path streams raise
+  // the participant's delivered watermark; their convergence still
+  // requires their OWN ack of what arrived (`resyncGuest` deliberately
+  // never reseeds `acknowledged`).
   if (envelope.lastSeq !== undefined) {
-    const issued = entry.syncSession.getRoomCode();
-    if (
-      issued === null ||
-      normalizeRoomCode(envelope.roomCode ?? '') !== issued
-    ) {
-      send(socket, errorFrame(matchId, 'UNKNOWN_MATCH', 'unknown-room-code'));
-      return;
-    }
-    // This arm is only reached when the grant/replica route fell back
-    // (for example explicit unavailable adapters). It can therefore be
-    // a never-bound newcomer even though the normal grant route binds
-    // seats above; reserve the durable seat before resync streams.
-    const seat = membership?.bind({
-      campaignId: entry.campaignId,
-      sessionId: matchId,
-      participantId: verifiedPlayerId,
-      seat: 'player',
-    });
-    if (seat?.kind === 'tactical-seats-full') {
-      send(
-        socket,
-        errorFrame(matchId, 'AUTH_REJECTED', 'campaign-tactical-seats-full'),
-      );
-      return;
-    }
     const resync = await entry.syncSession.resyncGuest(
       envelope.lastSeq,
       (event) => {
@@ -1241,43 +1250,6 @@ async function handleCampaignJoin({
     return;
   }
 
-  // No fallback to `entry.roomCode`. Substituting the session's OWN
-  // code for a missing one made omitting the invite equivalent to
-  // presenting the correct invite, so any authenticated player who knew
-  // the match id could join a campaign they were never invited to - the
-  // room code protected nothing against them. A newcomer must present a
-  // code; a durable member never reaches here, because the membership
-  // path above already admitted them.
-  // Seat before stream. The invite is validated the same way the
-  // resync path above validates it, the durable seat is claimed, and
-  // only then does joinGuest hydrate - a refused newcomer must never
-  // leave with the baseline in hand. The store's bind transaction stays
-  // the single authority on seat count (two newcomers racing for the
-  // last seat are separated by the database, not by this pre-check),
-  // and a bound-but-unstreamed member is simply a durable member: a
-  // transient stream failure does not unseat them, and their retry
-  // takes the membership path.
-  const issuedInvite = entry.syncSession.getRoomCode();
-  if (
-    issuedInvite === null ||
-    normalizeRoomCode(envelope.roomCode ?? '') !== issuedInvite
-  ) {
-    send(socket, errorFrame(matchId, 'UNKNOWN_MATCH', 'unknown-room-code'));
-    return;
-  }
-  const seat = membership?.bind({
-    campaignId: entry.campaignId,
-    sessionId: matchId,
-    participantId: verifiedPlayerId,
-    seat: 'player',
-  });
-  if (seat?.kind === 'tactical-seats-full') {
-    send(
-      socket,
-      errorFrame(matchId, 'AUTH_REJECTED', 'campaign-tactical-seats-full'),
-    );
-    return;
-  }
   const join = await entry.syncSession.joinGuest(
     envelope.roomCode ?? '',
     (event) => {
@@ -1605,30 +1577,6 @@ function armTimeoutOutcomeBroadcast(
   });
 }
 
-function parseJsonPayload(
-  data: unknown,
-): { ok: true; value: unknown } | { ok: false; reason: string } {
-  const text = payloadToString(data);
-  if (text == null) {
-    return { ok: false, reason: 'unsupported-payload' };
-  }
-  try {
-    return { ok: true, value: JSON.parse(text) };
-  } catch {
-    return { ok: false, reason: 'malformed-json' };
-  }
-}
-
-function payloadToString(data: unknown): string | null {
-  if (typeof data === 'string') return data;
-  if (data instanceof Buffer) return data.toString('utf8');
-  if (data instanceof ArrayBuffer) return Buffer.from(data).toString('utf8');
-  if (Array.isArray(data) && data.every((item) => item instanceof Buffer)) {
-    return Buffer.concat(data).toString('utf8');
-  }
-  return null;
-}
-
 function readKind(value: unknown): unknown {
   if (typeof value !== 'object' || value === null || !('kind' in value)) {
     return null;
@@ -1686,38 +1634,5 @@ function hostAppendLiveSource(
       entry.host.subscribe(() => {
         listener();
       }),
-  };
-}
-
-function closeWithTypedError({
-  socket,
-  matchId,
-  cleanup,
-  code,
-  reason,
-}: {
-  socket: IWireCampaignSocket;
-  matchId: string;
-  cleanup: () => void;
-  code: IErrorCode;
-  reason: string;
-}): void {
-  send(socket, errorFrame(matchId, code, reason));
-  send(socket, closeFrame(matchId, code, reason));
-  socket.close(1008, reason);
-  cleanup();
-}
-
-function closeFrame(
-  matchId: string,
-  code: IErrorCode,
-  reason: string,
-): Extract<IServerMessage, { kind: 'Close' }> {
-  return {
-    kind: 'Close',
-    matchId,
-    ts: nowIso(),
-    code,
-    reason,
   };
 }

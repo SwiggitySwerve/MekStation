@@ -76,6 +76,9 @@ function savedPosture(): Extract<CampaignSavePosture, { saveState: 'saved' }> {
   };
 }
 
+/** The error message when the server does not have the campaign. */
+export const CAMPAIGN_NOT_FOUND = 'campaign not found';
+
 function errorPosture(
   errorMessage: string,
   saveRefusal: ICampaignSaveRefusal | null,
@@ -284,7 +287,7 @@ export function reduceCampaignSaveState(
           }
         : {
             ...contextOf(state),
-            ...errorPosture('campaign not found', null),
+            ...errorPosture(CAMPAIGN_NOT_FOUND, null),
           };
     case 'record-loaded': {
       const loaded = acknowledgedClean(state, event, {

@@ -23,6 +23,7 @@ import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
 import { Badge, Button, EmptyState, Input } from '@/components/ui';
 import { computeDailyRepayment } from '@/types/campaign/CampaignLoan';
 import { Money } from '@/types/campaign/Money';
+import { plural } from '@/utils/formatting/plural';
 
 import { FinanceLedgerSection } from './FinanceLedgerSection';
 import { FinanceSummarySection } from './FinanceSummarySection';
@@ -145,7 +146,7 @@ function OutstandingLoans({
                 Repays {new Money(loan.dailyRepayment).format()} / day
               </span>
               <CampaignFact icon="clock" word="Term">
-                {loan.termDays} days
+                {plural(loan.termDays, 'day')}
               </CampaignFact>
               <span>Rate {(loan.interestRate * 100).toFixed(1)}%</span>
             </>

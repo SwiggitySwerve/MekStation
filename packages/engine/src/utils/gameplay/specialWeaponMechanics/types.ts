@@ -1,63 +1,8 @@
 /**
  * Special Weapon Mechanics Types
  *
- * Shared type definitions for weapon equipment flags, fire modes, and target status.
+ * Shared type definitions for weapon equipment flags and target status.
  */
-
-import type { CombatLocation } from '@/types/gameplay';
-import type { IWeaponAttack, IDiceRoll } from '@/types/gameplay';
-
-// =============================================================================
-// Fire Modes
-// =============================================================================
-
-/** Weapon fire mode selection */
-export type WeaponFireMode =
-  | 'standard' // Normal single-shot
-  | 'ultra' // UAC: 2 shots
-  | 'rotary' // RAC: 1-6 shots
-  | 'lbx-slug' // LB-X: standard AC behavior
-  | 'lbx-cluster'; // LB-X: cluster/shotgun behavior
-
-// =============================================================================
-// Special Weapon Result Types
-// =============================================================================
-
-/** Result of an LBX cluster attack */
-export interface ILBXClusterResult {
-  /** Weapon that fired */
-  readonly weapon: IWeaponAttack;
-  /** Cluster table roll */
-  readonly clusterRoll: IDiceRoll;
-  /** Number of cluster hits (1-damage pellets) */
-  readonly hitsScored: number;
-  /** Hit distribution across locations */
-  readonly hitDistribution: readonly {
-    location: CombatLocation;
-    roll: IDiceRoll;
-    damage: number;
-  }[];
-  /** Total damage */
-  readonly totalDamage: number;
-}
-
-/** Result of AMS intercept */
-export interface IAMSResult {
-  /** Number of missile hits reduced */
-  readonly hitsReduced: number;
-  /** Number of missile hits remaining after AMS applies */
-  readonly hitsRemaining: number;
-  /** AMS ammo consumed */
-  readonly ammoConsumed: number;
-  /** Roll used for the cluster-table lookup */
-  readonly roll: IDiceRoll;
-  /** Original cluster roll before AMS */
-  readonly clusterRoll: number;
-  /** AMS cluster-table modifier */
-  readonly clusterModifier: number;
-  /** Cluster roll after AMS, clamped to table bounds */
-  readonly modifiedClusterRoll: number;
-}
 
 /** Cluster roll modifiers from equipment */
 export interface IClusterModifiers {

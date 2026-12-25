@@ -50,9 +50,17 @@ import {
   disconnectedSlots,
   LAUNCH_WAITS_FOR_DISCONNECTED,
 } from './lobby/lobbyPresence';
+import { LobbyRefusal } from './lobby/lobbyRefusal';
+import {
+  assertPickAdmitted,
+  assertUnitPicked,
+  picksUnitsInLobby,
+  withPick,
+} from './lobby/sealedPicks';
 import { updateMatchSeats, type SeatUpdateResult } from './lobby/seatUpdate';
 import { lobbyUpdate } from './lobbyUpdate';
 import { markMatchCompleted } from './matchCompletion';
+import { metaRevision } from './matchRoomCodes';
 
 export interface IServerMatchHostLobbyContext extends IServerMatchHostCaptureContext {
   readonly matchId: string;
@@ -77,6 +85,8 @@ export interface IServerMatchHostLobbyContext extends IServerMatchHostCaptureCon
   readonly noteSeatReplaced: (playerId: string) => Promise<() => Promise<void>>;
   /** Seats past their reconnect time with nobody to stand in yet. */
   readonly unattendedSlots: readonly string[];
+  /** Builds the battle from the sealed choices; throws what the host reads. */
+  readonly prepareBattle: (meta: IMatchMeta) => Promise<IPreparedBattle>;
   /** Whether the player has an open connection to this match. */
   readonly isConnected: (playerId: string) => boolean;
   /**
@@ -89,12 +99,19 @@ export interface IServerMatchHostLobbyContext extends IServerMatchHostCaptureCon
   ) => Promise<readonly IServerMessage[] | null>;
 }
 
-/** A launch refused because a seated player has no connection. */
-class LaunchWaitsError extends LobbyStateError {}
+/** The battle of a lobby whose players chose their own units, built and not yet open. */
+export interface IPreparedBattle {
+  readonly units: NonNullable<IMatchMeta['unitBootstrap']>;
+  /** The lobby it was built from; a later change makes it void. */
+  readonly revision: number;
+  /** Serves the battle in place of the lobby. Rejects when it is not stored. */
+  readonly open: () => Promise<void>;
+}
 
 interface ILobbyIntentMutation {
   readonly seats: IMatchSeat[];
   readonly status?: IMatchMeta['status'];
+  readonly sealedPicks?: IMatchMeta['sealedPicks'];
   readonly clearRoomCode?: boolean;
   /**
    * Pending-peer entry to drop once the seat write is applied. The handler
@@ -115,6 +132,7 @@ type LobbyIntentHandler<K extends LobbyIntent['kind']> = (
   seats: readonly IMatchSeat[],
   envelope: IIntent,
   intent: Extract<LobbyIntent, { readonly kind: K }>,
+  meta: IMatchMeta,
 ) => ILobbyIntentMutation;
 
 type LobbyIntentHandlers = {
@@ -145,13 +163,19 @@ const LOBBY_INTENT_HANDLERS: LobbyIntentHandlers = {
   SetHumanSlot: (_ctx, seats, _envelope, intent) => ({
     seats: setHumanSlot(seats, intent.slotId),
   }),
-  SetReady: (_ctx, seats, envelope, intent) => ({
-    seats: handleSetReady(
+  SetReady: (_ctx, seats, envelope, intent, meta) => {
+    const next = handleSetReady(
       seats,
       intent.slotId,
       envelope.playerId,
       intent.ready,
-    ),
+    );
+    if (intent.ready) assertUnitPicked(meta, intent.slotId);
+    return { seats: next };
+  },
+  PickUnit: (_ctx, seats, envelope, intent, meta) => ({
+    seats: seats.slice(),
+    sealedPicks: withPick(meta, envelope.playerId, intent),
   }),
   LaunchMatch: (ctx, seats, envelope) => {
     const nextSeats = seats.slice();
@@ -215,7 +239,13 @@ function deriveLobbyMutation(
       `Unhandled lobby intent: ${(intent as { kind: string }).kind}`,
     );
   }
-  const mutation = handler(ctx, meta.seats ?? [], envelope, intent as never);
+  const mutation = handler(
+    ctx,
+    meta.seats ?? [],
+    envelope,
+    intent as never,
+    meta,
+  );
   // A battle that starts without a player would only wait for them. Whoever
   // sent this order is here.
   const isHere = (playerId: string) =>
@@ -224,7 +254,7 @@ function deriveLobbyMutation(
     intent.kind === 'LaunchMatch' &&
     disconnectedSlots(meta, isHere).length > 0
   )
-    throw new LaunchWaitsError(LAUNCH_WAITS_FOR_DISCONNECTED);
+    throw new LobbyRefusal(LAUNCH_WAITS_FOR_DISCONNECTED);
   return mutation;
 }
 
@@ -253,7 +283,7 @@ export async function handleLobbyIntent(
     reject(
       'INVALID_INTENT',
       e instanceof Error ? e.message : 'Lobby state machine rejected',
-      e instanceof LaunchWaitsError ? e.message : undefined,
+      e instanceof LobbyRefusal ? e.message : undefined,
     );
 
   if (
@@ -311,6 +341,29 @@ export async function handleLobbyIntent(
     return ctx.takeOverSeat(playerId);
   }
 
+  // Whether a unit can fight, and the battle itself, take longer to work out
+  // than a guarded write may last, so both come before it.
+  let battle: IPreparedBattle | undefined;
+  if (picksUnitsInLobby(meta)) {
+    try {
+      if (intent.kind === 'PickUnit') {
+        deriveLobbyMutation(ctx, meta, envelope);
+        await assertPickAdmitted(meta, intent.unit);
+      }
+      if (intent.kind === 'LaunchMatch') {
+        deriveLobbyMutation(ctx, meta, envelope);
+        battle = await ctx.prepareBattle(meta);
+      }
+    } catch (e) {
+      if (!(e instanceof LobbyStateError))
+        logger.error(
+          `[ServerMatchHost ${ctx.matchId}] ${intent.kind} failed`,
+          e,
+        );
+      return refuse(e);
+    }
+  }
+
   // Every other lobby intent is derived from the metadata at write time and
   // stored with the revision it was derived from, so a concurrent seat write
   // (REST spectate, detach, another intent) is merged, never overwritten.
@@ -328,6 +381,8 @@ export async function handleLobbyIntent(
       let mutation: ILobbyIntentMutation;
       try {
         mutation = deriveLobbyMutation(ctx, current, envelope);
+        if (battle && battle.revision !== metaRevision(current))
+          throw new LobbyRefusal('The lobby just changed. Launch it again.');
       } catch (e) {
         attempt.refusal = e;
         return null;
@@ -338,9 +393,11 @@ export async function handleLobbyIntent(
         playerIds: lobbyPlayerIds(mutation.seats),
         sideAssignments: lobbySideAssignments(
           mutation.seats,
-          meta.unitBootstrap,
+          battle?.units ?? meta.unitBootstrap,
         ),
         status: mutation.status ?? current.status,
+        ...(mutation.sealedPicks && { sealedPicks: mutation.sealedPicks }),
+        ...(battle && { unitBootstrap: battle.units, sealedPicks: undefined }),
         ...(mutation.clearRoomCode ? { roomCode: null } : {}),
       };
     });
@@ -376,6 +433,14 @@ export async function handleLobbyIntent(
     return reject(
       'STORE_FAILURE',
       'Lobby update conflicted with concurrent changes; retry',
+    );
+  }
+  try {
+    await battle?.open();
+  } catch (e) {
+    return reject(
+      'STORE_FAILURE',
+      e instanceof Error ? e.message : 'The battle could not be stored',
     );
   }
   const replaced = attempt.mutation?.clearPendingFor;

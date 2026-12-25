@@ -71,7 +71,7 @@ function battleArmorPassengersForHost(
   );
 }
 
-function formatTokenHex(hex: IHexCoordinate): string {
+export function formatTokenHex(hex: IHexCoordinate): string {
   return `${hex.q},${hex.r}`;
 }
 

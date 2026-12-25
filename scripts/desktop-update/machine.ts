@@ -179,6 +179,45 @@ export const appExe = (directory: string): string =>
 export const oldDatabase = (directory: string): string =>
   path.join(directory, 'resources', 'next-standalone', 'data', MATCH_DB);
 
+/** Where 2.1.3 keeps its replays, below its server's folder. */
+const oldReplays = (directory: string): string =>
+  path.join(directory, 'resources', 'next-standalone', 'simulation-reports');
+
+const recording = (id: string): string => path.join('quick', `${id}.jsonl`);
+
+/** Saves a replay in an install folder, as 2.1.3 does after a quick game. */
+export function saveReplay(directory: string, id: string): void {
+  const file = path.join(oldReplays(directory), recording(id));
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, `replay ${id}`);
+  const entry = {
+    id,
+    replaySource: 'quick',
+    path: `quick/${id}.jsonl`,
+    createdAt: new Date().toISOString(),
+    turns: 3,
+    winner: 'player',
+    bvTotal: 3000,
+  };
+  fs.writeFileSync(
+    path.join(oldReplays(directory), 'replay-index.json'),
+    JSON.stringify([entry]),
+  );
+}
+
+/** The running app lists the replay, and its recording is in user data. */
+export async function expectReplay(id: string): Promise<void> {
+  const response = await fetch('http://127.0.0.1:3001/api/replay-library');
+  const { entries } = (await response.json()) as { entries: { id: string }[] };
+  assert.ok(
+    entries.some((entry) => entry.id === id),
+    `${id} is listed: ${JSON.stringify(entries)}`,
+  );
+  const file = path.join(userData, 'simulation-reports', recording(id));
+  assert.equal(fs.readFileSync(file, 'utf8'), `replay ${id}`);
+  log(`replay ${id} kept`);
+}
+
 function writer(directory: string, args: readonly string[]) {
   return spawn(
     appExe(directory),

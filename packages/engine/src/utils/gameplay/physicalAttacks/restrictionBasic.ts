@@ -11,6 +11,14 @@ import { kickLegLocation } from './kickLeg';
 import {
   anyFrontLegDestroyed,
   anyKickLegDestroyed,
+  selectedArmActuatorDestroyed,
+  selectedArmCarryingCargo,
+  selectedArmLocation,
+  selectedArmShieldRaised,
+  selectedPunchArmDestroyed,
+  zweihanderDeclarationRestriction,
+} from './restrictionLimbValidationHelpers';
+import {
   meleeWeaponArcRestriction,
   meleeWeaponArmRestriction,
   meleeWeaponCarriedRestriction,
@@ -20,13 +28,7 @@ import {
   meleeWeaponIsArmMounted,
   meleeWeaponNeedsHand,
   meleeWeaponPriorActionRestriction,
-  selectedArmActuatorDestroyed,
-  selectedArmCarryingCargo,
-  selectedArmLocation,
-  selectedArmShieldRaised,
-  selectedPunchArmDestroyed,
-  zweihanderDeclarationRestriction,
-} from './restrictionActionValidationHelpers';
+} from './restrictionMeleeWeaponValidationHelpers';
 import {
   canonicalUnitType,
   explicitNonMekUnitType,

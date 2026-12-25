@@ -88,9 +88,8 @@ function mapLayer(
   id: MapLayerId,
   visible: boolean,
   locked = false,
-  intensity = 1,
 ): IMapLayerState {
-  return { id, visible, locked, intensity };
+  return { id, visible, locked, intensity: 1 };
 }
 
 /**

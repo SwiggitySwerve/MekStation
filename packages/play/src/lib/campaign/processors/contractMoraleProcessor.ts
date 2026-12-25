@@ -62,6 +62,7 @@ import {
   performMoraleCheck,
   type IMoraleScenario,
 } from '../scenario/contractMorale';
+import { roll1d6, roll2d6 } from '../utils/campaignDice';
 import { createDailyRandom } from '../utils/campaignRng';
 
 /** This contract's applied outcomes, as the scenarios the pin's performance modifier counts. */
@@ -201,7 +202,7 @@ export const contractMoraleProcessor: IDayProcessor = {
         date,
         `contract-morale:${contract.id}`,
       );
-      const d6 = () => Math.floor(random() * 6) + 1;
+      const d6 = () => roll1d6(random);
       const from = contract.moraleLevel ?? AtBMoraleLevel.STALEMATE;
       const routedUntil = contract.lifecycle?.routedUntil;
       if (routedUntil) {
@@ -223,7 +224,7 @@ export const contractMoraleProcessor: IDayProcessor = {
         continue;
       }
 
-      const roll = d6() + d6();
+      const roll = roll2d6(random);
       const result = performMoraleCheck({
         level: from,
         today: date.toISOString().slice(0, 10),

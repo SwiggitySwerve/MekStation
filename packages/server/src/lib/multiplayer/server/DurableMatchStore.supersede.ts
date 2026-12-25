@@ -128,10 +128,6 @@ export function matchStoreNeedsSupersessionMigrate(
   );
 }
 
-function stampSupersessionUserVersion(db: Database.Database): void {
-  db.pragma(`user_version = ${MATCH_STORE_USER_VERSION}`);
-}
-
 export function migrateMatchStoreSupersession(db: Database.Database): void {
   db.transaction(() => {
     db.exec(SUPERSESSION_SIBLING_SCHEMA_SQL);
@@ -141,7 +137,7 @@ export function migrateMatchStoreSupersession(db: Database.Database): void {
       DROP INDEX IF EXISTS idx_mp_match_events_live;
       DROP INDEX IF EXISTS idx_mp_match_outbox_live;
     `);
-    stampSupersessionUserVersion(db);
+    db.pragma(`user_version = ${MATCH_STORE_USER_VERSION}`);
   })();
 }
 

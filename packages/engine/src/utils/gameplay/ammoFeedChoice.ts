@@ -15,6 +15,7 @@ import type {
 } from '@/types/gameplay';
 
 import { getWeaponData } from '@/engine/adapters/CompendiumAdapter.weaponData';
+import { plural } from '@/utils/formatting/plural';
 
 import {
   AMMO_FEED_ORDER_PREFIX,
@@ -122,7 +123,7 @@ export function ammoFeedOrders(
       return {
         weaponId: `${AMMO_FEED_ORDER_PREFIX}${weaponId}:${bin.binId}`,
         on: true,
-        label: `Feed ${name} from ${from}, ${roundsInBin(bin, ammoType)} rounds`,
+        label: `Feed ${name} from ${from}, ${plural(roundsInBin(bin, ammoType), 'round')}`,
         detail:
           'The weapon draws from this bin until it is empty or another is chosen.',
       };

@@ -22,19 +22,13 @@ import type { IGameSession } from '@/types/gameplay';
 import { readPilot } from '@/services/pilots/PilotRepository.helpers';
 import { GameSide } from '@/types/gameplay';
 
-import type { SqliteHistoryCollector } from './historyCollector';
-
 import {
   type ISqliteLinkRow,
   type SqliteLinkReader,
   text,
 } from '../links/sqliteLinkReader';
+import { refusedBy, type SqliteHistoryCollector } from './historyCollector';
 import { SqliteHistoryIssueCode } from './sqliteHistoryTypes';
-
-/** Only the error class: owner messages can quote stored content. */
-function refusedBy(error: unknown): string {
-  return error instanceof Error ? error.name : typeof error;
-}
 
 /** Settlement looks its receipt up by match, owner and campaign. */
 function hasReceipt(campaign: SqliteLinkReader, battle: ISqliteLinkRow) {

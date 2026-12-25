@@ -9,7 +9,7 @@
  * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
  */
 
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 
@@ -18,6 +18,7 @@ import type { IFileCutoverFailure } from '@/services/persistence/cutover/files/f
 import { FileCutoverFailureCode } from '@/services/persistence/cutover/files/fileCutoverTypes';
 import { fsyncDir } from '@/services/persistence/cutover/sqlite/sqliteCopyFiles';
 
+import { sha256Hex } from '../sqlite/sqliteCanonical';
 import { checkRelativePath, resolveUnderRoot } from './fileCutoverPaths';
 
 export interface IReadFile {
@@ -31,10 +32,6 @@ export type ProbeResult =
   | { readonly state: 'absent' }
   | ({ readonly state: 'present' } & IReadFile)
   | { readonly state: 'failed'; readonly failure: IFileCutoverFailure };
-
-export function sha256Hex(bytes: Uint8Array): string {
-  return createHash('sha256').update(bytes).digest('hex');
-}
 
 function errorCode(error: unknown): string | undefined {
   return (error as NodeJS.ErrnoException | null)?.code;

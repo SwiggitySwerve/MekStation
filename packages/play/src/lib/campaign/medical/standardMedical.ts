@@ -38,26 +38,6 @@ export function roll2d6(random: RandomFn): number {
 }
 
 /**
- * Gets shorthanded modifier based on doctor's patient load.
- *
- * @stub Plan 7 - Replace with actual patient count lookup
- *
- * @param _doctorEntry - The doctor roster entry
- * @param _pilot - The doctor's vault pilot (null for NPC doctors)
- * @param _options - Campaign options
- * @returns Shorthanded modifier (0 if not overloaded)
- */
-function getShorthandedModifier(
-  doctorEntry: ICampaignRosterEntry,
-  _pilot: IPilot | null,
-  _options: ICampaignOptions,
-): number {
-  const patientCount = doctorEntry.assignedPatientIds?.length ?? 0;
-  const capacity = doctorEntry.patientCapacity ?? 6;
-  return Math.max(0, patientCount - capacity);
-}
-
-/**
  * Natural healing without a doctor.
  * Much slower than with medical care.
  *
@@ -98,7 +78,6 @@ export function naturalHealing(
  *
  * Modifiers:
  * - Tougher Healing: +1 per injury beyond 2 (if enabled)
- * - Shorthanded: +X if doctor overloaded (Plan 7)
  *
  * NPC behavior: NPCs heal too (medical domain = PROCESS). Pass
  * `doctorEntry = null` when no doctor is available (natural healing path).
@@ -144,16 +123,6 @@ export function standardMedicalCheck(
       : Math.max(0, patientInjuries.length - 2);
   if (tougherHealingModifier > 0) {
     modifiers.push({ name: 'Tougher Healing', value: tougherHealingModifier });
-  }
-
-  // Shorthanded modifier (Plan 7)
-  const shorthandedModifier = getShorthandedModifier(
-    doctorEntry,
-    doctorPilot,
-    options,
-  );
-  if (shorthandedModifier > 0) {
-    modifiers.push({ name: 'Shorthanded', value: shorthandedModifier });
   }
 
   // Calculate target number

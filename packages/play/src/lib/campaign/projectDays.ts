@@ -52,15 +52,5 @@ export function sumDailyCosts(events: readonly IDayEvent[]): Money {
 
 function moneyFromUnknown(value: unknown): Money {
   if (value instanceof Money) return value;
-  if (typeof value === 'number') return new Money(value);
-  if (value && typeof value === 'object') {
-    const maybe = value as {
-      readonly amount?: unknown;
-      readonly centsValue?: unknown;
-    };
-    if (typeof maybe.amount === 'number') return new Money(maybe.amount);
-    if (typeof maybe.centsValue === 'number')
-      return Money.fromCents(maybe.centsValue);
-  }
-  return Money.ZERO;
+  return typeof value === 'number' ? new Money(value) : Money.ZERO;
 }

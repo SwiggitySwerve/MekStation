@@ -14,58 +14,28 @@
 
 import type { StoreApi } from 'zustand';
 
-import { createStore } from 'zustand/vanilla';
-
 import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 
-import { registerCampaignStoreAccessor } from '../campaignStoreAccessor';
 import { useCampaignPersistenceStore } from '../useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '../useCampaignRosterStore';
+import {
+  jsonResponse,
+  registerStubCampaignStore,
+  type StubCampaignStore,
+} from './stubCampaignStore.test-helpers';
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
 
-interface MockCampaignStore {
-  campaign: ICampaign | null;
-  rehydratedCampaignId: string | null;
-  updateCampaign: (updates: Partial<ICampaign>) => void;
-  switchCampaign: (campaign: ICampaign) => void;
-}
-
-type MockAccessor = Parameters<typeof registerCampaignStoreAccessor>[0];
-
-function jsonResponse(status: number, body: unknown): Response {
-  return {
-    ok: status >= 200 && status < 300,
-    status,
-    json: async () => body,
-  } as Response;
-}
-
 describe('legacy campaign adoption', () => {
   let campaign: ICampaign;
-  let mockStore: StoreApi<MockCampaignStore>;
+  let mockStore: StoreApi<StubCampaignStore>;
 
   /** Registers the campaign-store seam with the given rehydration mark. */
   function seedBrowserCopy(rehydratedCampaignId: string | null): void {
-    mockStore = createStore<MockCampaignStore>((set, get) => ({
-      campaign,
-      rehydratedCampaignId,
-      updateCampaign: (updates) => {
-        const current = get().campaign;
-        set({
-          campaign: current
-            ? { ...current, ...updates }
-            : (updates as ICampaign),
-        });
-      },
-      switchCampaign: (next) => set({ campaign: next }),
-    }));
-    registerCampaignStoreAccessor(
-      () => mockStore as unknown as ReturnType<MockAccessor>,
-    );
+    mockStore = registerStubCampaignStore(campaign, { rehydratedCampaignId });
   }
 
   beforeEach(() => {

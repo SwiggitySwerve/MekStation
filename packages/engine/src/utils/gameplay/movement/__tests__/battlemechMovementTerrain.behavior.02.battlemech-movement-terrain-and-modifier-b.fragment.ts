@@ -5,8 +5,7 @@ import {
   MovementType,
   TerrainType,
   assertMovementStepConservation,
-  calculateManeuveringAceBipedLateralShiftCost,
-  calculateManeuveringAceQuadLateralStepCost,
+  calculateSingleForwardLateralShiftCost,
   createHexGrid,
   decomposeMovementSteps,
   maneuveringAceLateralShiftDirection,
@@ -59,12 +58,15 @@ describe('BattleMech movement, terrain, and modifier behavior', () => {
       }),
     ).toBe('right');
     expect(
-      calculateManeuveringAceBipedLateralShiftCost({
-        grid,
-        from: { q: 0, r: 0 },
-        to: lateralRight,
-        movementType: 'walk',
-      }),
+      calculateSingleForwardLateralShiftCost(
+        {
+          grid,
+          from: { q: 0, r: 0 },
+          to: lateralRight,
+          movementType: 'walk',
+        },
+        1,
+      ),
     ).toBe(2);
     expect(withoutAbility.valid).toBe(false);
     expect(withoutAbility.error).toContain('costs 3 MP');
@@ -101,22 +103,28 @@ describe('BattleMech movement, terrain, and modifier behavior', () => {
     grid = setHex(grid, lateralRight, { terrain: TerrainType.LightWoods });
 
     expect(
-      calculateManeuveringAceBipedLateralShiftCost({
-        grid,
-        from: { q: 0, r: 0 },
-        to: lateralRight,
-        movementType: 'walk',
-        movementContext: maneuveringAce,
-      }),
+      calculateSingleForwardLateralShiftCost(
+        {
+          grid,
+          from: { q: 0, r: 0 },
+          to: lateralRight,
+          movementType: 'walk',
+          movementContext: maneuveringAce,
+        },
+        1,
+      ),
     ).toBe(3);
     expect(
-      calculateManeuveringAceQuadLateralStepCost({
-        grid,
-        from: { q: 0, r: 0 },
-        to: lateralRight,
-        movementType: 'walk',
-        movementContext: maneuveringAce,
-      }),
+      calculateSingleForwardLateralShiftCost(
+        {
+          grid,
+          from: { q: 0, r: 0 },
+          to: lateralRight,
+          movementType: 'walk',
+          movementContext: maneuveringAce,
+        },
+        0,
+      ),
     ).toBe(2);
 
     const bipedValidation = validateMovement(
@@ -183,24 +191,30 @@ describe('BattleMech movement, terrain, and modifier behavior', () => {
 
     grid = setHex(grid, lateralRight, { terrain: TerrainType.HeavyWoods });
     expect(
-      calculateManeuveringAceQuadLateralStepCost({
-        grid,
-        from: { q: 0, r: 0 },
-        to: lateralRight,
-        movementType: 'walk',
-        movementContext: maneuveringAce,
-      }),
+      calculateSingleForwardLateralShiftCost(
+        {
+          grid,
+          from: { q: 0, r: 0 },
+          to: lateralRight,
+          movementType: 'walk',
+          movementContext: maneuveringAce,
+        },
+        0,
+      ),
     ).toBe(3);
 
     grid = setHex(grid, lateralRight, { elevation: 3 });
     expect(
-      calculateManeuveringAceQuadLateralStepCost({
-        grid,
-        from: { q: 0, r: 0 },
-        to: lateralRight,
-        movementType: 'walk',
-        movementContext: maneuveringAce,
-      }),
+      calculateSingleForwardLateralShiftCost(
+        {
+          grid,
+          from: { q: 0, r: 0 },
+          to: lateralRight,
+          movementType: 'walk',
+          movementContext: maneuveringAce,
+        },
+        0,
+      ),
     ).toBe(Infinity);
 
     grid = setHex(grid, lateralRight, {
@@ -209,13 +223,16 @@ describe('BattleMech movement, terrain, and modifier behavior', () => {
       occupantId: 'enemy-1',
     });
     expect(
-      calculateManeuveringAceQuadLateralStepCost({
-        grid,
-        from: { q: 0, r: 0 },
-        to: lateralRight,
-        movementType: 'walk',
-        movementContext: maneuveringAce,
-      }),
+      calculateSingleForwardLateralShiftCost(
+        {
+          grid,
+          from: { q: 0, r: 0 },
+          to: lateralRight,
+          movementType: 'walk',
+          movementContext: maneuveringAce,
+        },
+        0,
+      ),
     ).toBe(1);
     expect(
       validateMovement(

@@ -29,7 +29,6 @@ import type { InteractiveSession } from '@/engine/InteractiveSession';
 import { ConcedeButton } from '@/components/gameplay/ConcedeButton';
 import { GameplayLayout } from '@/components/gameplay/GameplayLayout';
 import { GameEngine } from '@/engine/GameEngine';
-import { MECH_LOCATIONS } from '@/lib/battle-session/DamageCalculator';
 import {
   flushMatchLogWrites,
   matchLogStorage,
@@ -52,6 +51,7 @@ import {
   type IGameSession,
   type IGameUnit,
 } from '@/types/gameplay';
+import { MEK_AIMED_LOCATIONS } from '@/types/gameplay/CombatLocationTypes';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 import { derivePostBattleReport } from '@/utils/gameplay/postBattleReport';
 
@@ -90,8 +90,9 @@ function makeWeapon(id: string): IWeapon {
 function makeAdaptedUnit(id: string, side: GameSide): IAdaptedUnit {
   // The seeded volley can hit any location. Supply a complete test unit
   // so the persisted damage event always has both remaining values.
+  const locations = MEK_AIMED_LOCATIONS.filter((l) => l !== 'center_leg');
   const points = (value: number) =>
-    Object.fromEntries(MECH_LOCATIONS.map((location) => [location, value]));
+    Object.fromEntries(locations.map((location) => [location, value]));
   return {
     id,
     side,

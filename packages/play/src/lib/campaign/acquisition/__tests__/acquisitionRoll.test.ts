@@ -257,18 +257,6 @@ describe('performAcquisitionRoll', () => {
     expect(result.success).toBe(true); // 6 >= 6
   });
 
-  it('should set transitDays to 0 (calculated by delivery module)', () => {
-    const random = randomFor2d6(3, 3);
-    const result = performAcquisitionRoll(
-      'req-001',
-      AvailabilityRating.D,
-      false,
-      [],
-      random,
-    );
-    expect(result.transitDays).toBe(0);
-  });
-
   it('should succeed on exact TN match', () => {
     const random = randomFor2d6(4, 4); // rolls 8
     const result = performAcquisitionRoll(

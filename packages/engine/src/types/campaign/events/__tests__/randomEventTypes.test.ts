@@ -3,13 +3,9 @@ import {
   RandomEventSeverity,
   PrisonerEventType,
   LifeEventType,
-  HistoricalEventType,
   MINOR_PRISONER_EVENTS,
   MAJOR_PRISONER_EVENTS,
   ALL_PRISONER_EVENT_TYPES,
-  isRandomEventCategory,
-  isRandomEventSeverity,
-  isPrisonerEventType,
 } from '../randomEventTypes';
 
 describe('randomEventTypes', () => {
@@ -71,18 +67,6 @@ describe('randomEventTypes', () => {
     });
   });
 
-  describe('HistoricalEventType', () => {
-    it('has exactly 4 values', () => {
-      const values = Object.values(HistoricalEventType);
-      expect(values).toHaveLength(4);
-    });
-
-    it('contains Gray Monday events', () => {
-      expect(HistoricalEventType.GRAY_MONDAY_START).toBe('gray_monday_start');
-      expect(HistoricalEventType.GRAY_MONDAY_END).toBe('gray_monday_end');
-    });
-  });
-
   // ===========================================================================
   // Prisoner Event Classification Arrays
   // ===========================================================================
@@ -132,55 +116,6 @@ describe('randomEventTypes', () => {
     it('contains no duplicates', () => {
       const unique = new Set(ALL_PRISONER_EVENT_TYPES);
       expect(unique.size).toBe(ALL_PRISONER_EVENT_TYPES.length);
-    });
-  });
-
-  // ===========================================================================
-  // Type Guards
-  // ===========================================================================
-
-  describe('isRandomEventCategory', () => {
-    it('returns true for valid categories', () => {
-      expect(isRandomEventCategory('prisoner')).toBe(true);
-      expect(isRandomEventCategory('life')).toBe(true);
-      expect(isRandomEventCategory('contract')).toBe(true);
-      expect(isRandomEventCategory('historical')).toBe(true);
-    });
-
-    it('returns false for invalid values', () => {
-      expect(isRandomEventCategory('invalid')).toBe(false);
-      expect(isRandomEventCategory('')).toBe(false);
-      expect(isRandomEventCategory(42)).toBe(false);
-      expect(isRandomEventCategory(null)).toBe(false);
-      expect(isRandomEventCategory(undefined)).toBe(false);
-    });
-  });
-
-  describe('isRandomEventSeverity', () => {
-    it('returns true for valid severities', () => {
-      expect(isRandomEventSeverity('minor')).toBe(true);
-      expect(isRandomEventSeverity('major')).toBe(true);
-      expect(isRandomEventSeverity('critical')).toBe(true);
-    });
-
-    it('returns false for invalid values', () => {
-      expect(isRandomEventSeverity('extreme')).toBe(false);
-      expect(isRandomEventSeverity(0)).toBe(false);
-      expect(isRandomEventSeverity(null)).toBe(false);
-    });
-  });
-
-  describe('isPrisonerEventType', () => {
-    it('returns true for valid prisoner event types', () => {
-      expect(isPrisonerEventType('argument')).toBe(true);
-      expect(isPrisonerEventType('breakout')).toBe(true);
-      expect(isPrisonerEventType('united')).toBe(true);
-    });
-
-    it('returns false for invalid values', () => {
-      expect(isPrisonerEventType('nonexistent')).toBe(false);
-      expect(isPrisonerEventType(123)).toBe(false);
-      expect(isPrisonerEventType(undefined)).toBe(false);
     });
   });
 });

@@ -3,7 +3,11 @@
  * the battle, the campaign and the amounts awarded after combat.
  */
 import type { ICampaignBattle } from '@/lib/campaign/battle/campaignBattle';
-import type { SoloCommand, SoloReply } from '@/lib/campaign/battle/soloCommand';
+import type {
+  SoloCommand,
+  SoloReply,
+  SoloSignInKind,
+} from '@/lib/campaign/battle/soloCommand';
 
 import { executeSoloCampaignCommand } from '@/lib/campaign/authority/campaignCommandPipeline';
 import {
@@ -40,7 +44,7 @@ async function played(access: ISoloCampaignAccess, battle: ICampaignBattle) {
 
 export async function executeSoloRequest(
   access: ISoloCampaignAccess,
-  command: Exclude<SoloCommand, { kind: 'Begin' }>,
+  command: Exclude<SoloCommand, { kind: SoloSignInKind }>,
 ): Promise<{ campaignId: string } | SoloReply> {
   switch (command.kind) {
     case 'Create':

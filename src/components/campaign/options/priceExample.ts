@@ -8,6 +8,7 @@ import { partPriceTech } from '@/lib/finances/equipmentPrice';
 import { partPriceGroup } from '@/lib/finances/partPriceGroup';
 import { groupMultiplier } from '@/lib/finances/priceSettings';
 import { catalogPrice } from '@/lib/unit-cost/catalogPrice';
+import { formatCBills } from '@/types/campaign/Money';
 import {
   priceGroup,
   priceGroupPath,
@@ -304,9 +305,6 @@ const TECH_NAMES: Readonly<Record<PriceTech, readonly [string, string]>> = {
   shared: ['Mixed', 'Common'],
 };
 
-const cBills = (amount: number): string =>
-  `${Math.round(amount).toLocaleString('en-US')} C-bills`;
-
 /**
  * "Medium Laser: 40,000 C-bills becomes 60,000 C-bills" for one row. Takes an
  * example of the asked technology when the row has one, and one whose own
@@ -338,6 +336,6 @@ export function priceExample(
       : example.name;
   const factor = times(example);
   return factor === 1
-    ? `${name}: ${cBills(example.price)}, unchanged`
-    : `${name}: ${cBills(example.price)} becomes ${cBills(example.price * factor)}`;
+    ? `${name}: ${formatCBills(example.price)}, unchanged`
+    : `${name}: ${formatCBills(example.price)} becomes ${formatCBills(example.price * factor)}`;
 }

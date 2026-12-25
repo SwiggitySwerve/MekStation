@@ -13,6 +13,7 @@ import {
   captureEquipmentMutationPolicy,
   matchesEquipmentMutationPolicy,
 } from '@/utils/construction/equipmentMutationPolicy';
+import { plural } from '@/utils/formatting/plural';
 
 import type {
   EquipmentDisplayGroup,
@@ -236,7 +237,7 @@ export function GlobalLoadoutTray({
         <button
           type="button"
           onClick={onToggleExpand}
-          aria-label={`Expand loadout with ${equipmentCount} items`}
+          aria-label={`Expand loadout with ${plural(equipmentCount, 'item')}`}
           className="text-text-theme-secondary focus-visible:ring-text-theme-primary hover:text-text-theme-primary flex min-h-11 w-11 flex-col items-center gap-1 !px-0 transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
           title="Expand loadout"
         >
